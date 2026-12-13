@@ -286,6 +286,20 @@ public partial class Main : Node3D
     private bool _diagNoSsao;
     private bool _diagNoVolFog;
     private bool _diagNoMsaa;
+    // Spec 0037 experiment: --aa-mode / --aa-scale / --aa-keep-ssao override the preset's
+    // anti-aliasing so identical camera paths can be captured per AA technique.
+    private string? _diagAaMode;
+    private float _diagAaScale = 1.0f;
+    private bool _diagAaKeepSsao;
+    private bool _diagAaLogged;
+    // Spec 0037 experiment: --frame-dump <dir> writes consecutive lossless frames after a
+    // warm-up, for use with Godot's --fixed-fps so every AA variant sees the same camera path.
+    private string? _frameDumpDir;
+    private int _frameDumpStart = 600;
+    private int _frameDumpCount = 120;
+    private int _frameDumpIndex;
+    private int _frameDumpFirstTick;
+    private long _frameDumpOriginEpoch;
     private bool _diagShadowMedium;
     private GCLatencyMode? _savedGcLatencyMode;
     private bool _gcLatencySet;
@@ -1125,6 +1139,25 @@ public partial class Main : Node3D
 
         _autopilot = HasUserFlag("--autopilot");
         _benchmarkMode = HasUserFlag("--benchmark");
+        _frameDumpDir = ReadUserOption("--frame-dump");
+        if (_frameDumpDir is not null && DisplayServer.GetName() != "headless")
+        {
+            if (int.TryParse(ReadUserOption("--frame-dump-start"), out int dumpStart) && dumpStart >= 0)
+            {
+                _frameDumpStart = dumpStart;
+            }
+            if (int.TryParse(ReadUserOption("--frame-dump-count"), out int dumpCount) && dumpCount > 0)
+            {
+                _frameDumpCount = Math.Min(dumpCount, 2000);
+            }
+            System.IO.Directory.CreateDirectory(_frameDumpDir);
+            RenderingServer.Singleton.Connect(
+                RenderingServer.SignalName.FramePostDraw, Callable.From(OnFrameDumpPostDraw));
+        }
+        else
+        {
+            _frameDumpDir = null;
+        }
         if (double.TryParse(
                 ReadUserOption("--benchmark-seconds"),
                 NumberStyles.Float,
@@ -4031,6 +4064,55 @@ public partial class Main : Node3D
         _structuresSpeed = _traversalSpeed;
         GD.Print($"[traversal] configured {_traversalKm:F1} km corridor "
             + $"theatre={_heightmap.Meta.Id} globe={_globe} agl={_traversalAgl:F0} m speed={_traversalSpeed:F0} m/s");
+    }
+
+    /// <summary>
+    /// Spec 0037 diagnostic: saves <c>--frame-dump-count</c> consecutive frames as PNG after
+    /// <c>--frame-dump-start</c> flight frames. The warm-up frames sleep so asynchronous
+    /// streaming settles in wall time while the fixed-step camera path stays identical.
+    /// </summary>
+    private void OnFrameDumpPostDraw()
+    {
+        if (_frameDumpDir is null || _tick <= 0 || _quitAfterInit)
+        {
+            return;
+        }
+
+        _frameDumpIndex++;
+        if (_frameDumpIndex <= _frameDumpStart)
+        {
+            OS.DelayMsec(20);
+            return;
+        }
+
+        int n = _frameDumpIndex - _frameDumpStart;
+        if (n == 1)
+        {
+            _frameDumpFirstTick = _tick;
+        }
+        if (_renderOrigin.Epoch != _frameDumpOriginEpoch)
+        {
+            if (n > 1)
+            {
+                GD.Print(FormattableString.Invariant(
+                    $"[frame-dump] render-origin rebase before frame {n} (epoch {_renderOrigin.Epoch})"));
+            }
+            _frameDumpOriginEpoch = _renderOrigin.Epoch;
+        }
+        Image image = GetViewport().GetTexture().GetImage();
+        Error error = image.SavePng(System.IO.Path.Combine(
+            _frameDumpDir, string.Format(CultureInfo.InvariantCulture, "f{0:D4}.png", n)));
+        if (error != Error.Ok)
+        {
+            GD.PushError($"Frame dump failed: {error}");
+        }
+        if (n >= _frameDumpCount || error != Error.Ok)
+        {
+            GD.Print(FormattableString.Invariant(
+                $"[frame-dump] frames={n} size={image.GetWidth()}x{image.GetHeight()} firstTick={_frameDumpFirstTick} lastTick={_tick} dir={_frameDumpDir}"));
+            _quitAfterInit = true;
+            GetTree().Quit(error == Error.Ok ? 0 : 1);
+        }
     }
 
     private async void CaptureScreenshot(string path, bool quit = true)
@@ -9340,6 +9422,17 @@ public partial class Main : Node3D
         _diagNoSsao = HasUserFlag("--no-ssao");
         _diagNoVolFog = HasUserFlag("--no-volfog");
         _diagNoMsaa = HasUserFlag("--no-msaa");
+        _diagAaMode = ReadUserOption("--aa-mode")?.Trim().ToLowerInvariant();
+        _diagAaKeepSsao = HasUserFlag("--aa-keep-ssao");
+        if (float.TryParse(
+                ReadUserOption("--aa-scale"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out float aaScale)
+            && float.IsFinite(aaScale))
+        {
+            _diagAaScale = Mathf.Clamp(aaScale, 0.25f, 2.0f);
+        }
         _diagShadowMedium = HasUserFlag("--shadow-medium");
 
         GraphicsQualityApplier.Apply(
@@ -9378,11 +9471,85 @@ public partial class Main : Node3D
             vp.ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Fxaa;
         }
 
+        ApplyDiagnosticAaOverride();
+
         if (_diagShadowMedium && DisplayServer.GetName() != "headless")
         {
             RenderingServer.DirectionalShadowAtlasSetSize(2048, is16Bits: true);
             RenderingServer.DirectionalSoftShadowFilterSetQuality(
                 RenderingServer.ShadowQuality.SoftMedium);
+        }
+    }
+
+    /// <summary>
+    /// Spec 0037 diagnostic: replaces the preset's anti-aliasing with one named technique.
+    /// <c>--aa-mode none|fxaa|smaa|msaa2|msaa4|taa|fsr2|ssaa</c>, <c>--aa-scale</c> sets the 3D
+    /// render scale (FSR2 upscales from it; <c>ssaa</c> defaults to 2.0), and
+    /// <c>--aa-keep-ssao</c> restores the preset's SSAO where the 4K High path drops it.
+    /// </summary>
+    private void ApplyDiagnosticAaOverride()
+    {
+        if (_diagAaMode is null || GetViewport() is not { } vp)
+        {
+            return;
+        }
+
+        Viewport.Msaa msaa = Viewport.Msaa.Disabled;
+        Viewport.ScreenSpaceAAEnum screenSpace = Viewport.ScreenSpaceAAEnum.Disabled;
+        Viewport.Scaling3DModeEnum scaling = Viewport.Scaling3DModeEnum.Bilinear;
+        float scale = _diagAaScale;
+        bool taa = false;
+        switch (_diagAaMode)
+        {
+            case "none":
+                break;
+            case "fxaa":
+                screenSpace = Viewport.ScreenSpaceAAEnum.Fxaa;
+                break;
+            case "smaa":
+                screenSpace = Viewport.ScreenSpaceAAEnum.Smaa;
+                break;
+            case "msaa2":
+                msaa = Viewport.Msaa.Msaa2X;
+                break;
+            case "msaa4":
+                msaa = Viewport.Msaa.Msaa4X;
+                break;
+            case "taa":
+                taa = true;
+                break;
+            case "fsr2":
+                scaling = Viewport.Scaling3DModeEnum.Fsr2;
+                break;
+            case "ssaa":
+                msaa = Viewport.Msaa.Msaa4X;
+                if (ReadUserOption("--aa-scale") is null)
+                {
+                    scale = 2.0f;
+                }
+                break;
+            default:
+                GD.PushWarning($"--aa-mode '{_diagAaMode}' is not recognised; preset AA kept.");
+                return;
+        }
+
+        vp.Msaa3D = msaa;
+        vp.ScreenSpaceAA = screenSpace;
+        vp.UseTaa = taa;
+        vp.Scaling3DMode = scaling;
+        vp.Scaling3DScale = scale;
+        if (_diagAaKeepSsao && _environment is not null)
+        {
+            _environment.SsaoEnabled =
+                GraphicsQualityModel.ProfileFor(GameSettings.GraphicsQuality).SsaoEnabled;
+        }
+
+        if (!_diagAaLogged)
+        {
+            _diagAaLogged = true;
+            Vector2 size = vp.GetVisibleRect().Size;
+            GD.Print(FormattableString.Invariant(
+                $"[aa] mode={_diagAaMode} msaa={msaa} screenSpace={screenSpace} taa={taa} scaling={scaling} scale={scale:F2} ssao={_environment?.SsaoEnabled} viewport={size.X:F0}x{size.Y:F0}"));
         }
     }
 

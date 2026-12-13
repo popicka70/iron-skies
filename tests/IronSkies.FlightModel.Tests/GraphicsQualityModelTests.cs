@@ -101,11 +101,86 @@ public sealed class GraphicsQualityModelTests
         Assert.Equal(1.00, high.StructureDetailScale, 12);
         Assert.Equal(1.00, ultra.StructureDetailScale, 12);
 
-        // Anti-aliasing progression: Off -> FXAA -> MSAA 2x -> MSAA 4x.
+        // Anti-aliasing progression: Off -> FXAA -> MSAA 4x -> MSAA 4x (spec 0037 raised
+        // High from MSAA 2x after the measured comparison).
         Assert.Equal(GraphicsAntiAliasingMode.Off, low.AntiAliasing);
         Assert.Equal(GraphicsAntiAliasingMode.Fxaa, med.AntiAliasing);
-        Assert.Equal(GraphicsAntiAliasingMode.Msaa2x, high.AntiAliasing);
+        Assert.Equal(GraphicsAntiAliasingMode.Msaa4x, high.AntiAliasing);
+        Assert.Equal(4, high.MsaaSamples);
         Assert.Equal(GraphicsAntiAliasingMode.Msaa4x, ultra.AntiAliasing);
+    }
+
+    [Fact]
+    public void AutoAntiAliasingFollowsThePresetAndTheUhdHighBudget()
+    {
+        GraphicsQualityProfile low = GraphicsQualityModel.ProfileFor(GraphicsQualityPreset.Low);
+        GraphicsQualityProfile med = GraphicsQualityModel.ProfileFor(GraphicsQualityPreset.Medium);
+        GraphicsQualityProfile high = GraphicsQualityModel.ProfileFor(GraphicsQualityPreset.High);
+
+        Assert.Equal(
+            new ResolvedAntiAliasing(0, GraphicsScreenSpaceAa.Off, false, false),
+            GraphicsQualityModel.ResolveAntiAliasing(in low, GraphicsAntiAliasingSetting.Auto, false));
+        Assert.Equal(
+            new ResolvedAntiAliasing(0, GraphicsScreenSpaceAa.Fxaa, false, false),
+            GraphicsQualityModel.ResolveAntiAliasing(in med, GraphicsAntiAliasingSetting.Auto, false));
+        Assert.Equal(
+            new ResolvedAntiAliasing(4, GraphicsScreenSpaceAa.Off, false, false),
+            GraphicsQualityModel.ResolveAntiAliasing(in high, GraphicsAntiAliasingSetting.Auto, false));
+
+        // 4K High keeps FXAA on Auto: MSAA does not fit that budget.
+        Assert.Equal(
+            new ResolvedAntiAliasing(0, GraphicsScreenSpaceAa.Fxaa, false, false),
+            GraphicsQualityModel.ResolveAntiAliasing(in high, GraphicsAntiAliasingSetting.Auto, true));
+    }
+
+    [Fact]
+    public void ExplicitAntiAliasingOverridesThePresetAtAnyResolution()
+    {
+        GraphicsQualityProfile high = GraphicsQualityModel.ProfileFor(GraphicsQualityPreset.High);
+        var expected = new (GraphicsAntiAliasingSetting Setting, ResolvedAntiAliasing State)[]
+        {
+            (GraphicsAntiAliasingSetting.Off, new(0, GraphicsScreenSpaceAa.Off, false, false)),
+            (GraphicsAntiAliasingSetting.Fxaa, new(0, GraphicsScreenSpaceAa.Fxaa, false, false)),
+            (GraphicsAntiAliasingSetting.Smaa, new(0, GraphicsScreenSpaceAa.Smaa, false, false)),
+            (GraphicsAntiAliasingSetting.Msaa2x, new(2, GraphicsScreenSpaceAa.Off, false, false)),
+            (GraphicsAntiAliasingSetting.Msaa4x, new(4, GraphicsScreenSpaceAa.Off, false, false)),
+            (GraphicsAntiAliasingSetting.Taa, new(0, GraphicsScreenSpaceAa.Off, true, false)),
+            (GraphicsAntiAliasingSetting.Fsr2, new(0, GraphicsScreenSpaceAa.Off, false, true)),
+        };
+
+        foreach ((GraphicsAntiAliasingSetting setting, ResolvedAntiAliasing state) in expected)
+        {
+            foreach (bool uhdHigh in new[] { false, true })
+            {
+                Assert.Equal(
+                    state, GraphicsQualityModel.ResolveAntiAliasing(in high, setting, uhdHigh));
+            }
+        }
+    }
+
+    [Fact]
+    public void AntiAliasingSettingRoundTripsAndFallsBackToAuto()
+    {
+        Assert.Equal(GraphicsAntiAliasingSetting.Auto, GraphicsQualityModel.DefaultAntiAliasingSetting);
+        Assert.Equal(
+            Enum.GetValues<GraphicsAntiAliasingSetting>().Length,
+            GraphicsQualityModel.AntiAliasingSettings.Length);
+
+        int index = 0;
+        foreach (GraphicsAntiAliasingSetting setting in GraphicsQualityModel.AntiAliasingSettings)
+        {
+            // The menus select by enum value, so menu order must equal the enum order.
+            Assert.Equal(index++, (int)setting);
+            string raw = GraphicsQualityModel.ToConfigString(setting);
+            Assert.Equal(setting, GraphicsQualityModel.ParseAntiAliasingSetting(raw));
+            Assert.Equal(
+                setting, GraphicsQualityModel.ParseAntiAliasingSetting($"  {raw.ToUpperInvariant()} "));
+            Assert.False(string.IsNullOrWhiteSpace(GraphicsQualityModel.DisplayName(setting)));
+        }
+
+        Assert.Equal(GraphicsAntiAliasingSetting.Auto, GraphicsQualityModel.ParseAntiAliasingSetting(null));
+        Assert.Equal(GraphicsAntiAliasingSetting.Auto, GraphicsQualityModel.ParseAntiAliasingSetting(""));
+        Assert.Equal(GraphicsAntiAliasingSetting.Auto, GraphicsQualityModel.ParseAntiAliasingSetting("msaa16"));
     }
 
     [Fact]

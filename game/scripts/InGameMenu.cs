@@ -44,6 +44,8 @@ public sealed partial class InGameMenu : CanvasLayer
     private HSlider _volumeSlider = null!;
     private CheckButton _fullscreenCheck = null!;
     private OptionButton _graphicsQualityOption = null!;
+    private Label _antiAliasingLabel = null!;
+    private OptionButton _antiAliasingOption = null!;
     private Label _cockpitFovModeLabel = null!;
     private OptionButton _cockpitFovModeOption = null!;
     private CheckBox _headTrackingEnabledCheck = null!;
@@ -407,6 +409,24 @@ public sealed partial class InGameMenu : CanvasLayer
         };
         body.AddChild(_graphicsQualityOption);
         _settingsFocusControls.Add(_graphicsQualityOption);
+
+        // Anti-aliasing (spec 0037)
+        _antiAliasingLabel = new Label { Text = LocalizationService.Tr("settings.anti_aliasing") };
+        RegisterFontScale(_antiAliasingLabel, 14);
+        body.AddChild(_antiAliasingLabel);
+        _antiAliasingOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
+        RegisterFontScale(_antiAliasingOption, 14);
+        PopulateAntiAliasingOptions();
+        _antiAliasingOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.AntiAliasing =
+                (GraphicsAntiAliasingSetting)_antiAliasingOption.GetItemMetadata((int)index).AsInt32();
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_antiAliasingOption);
+        _settingsFocusControls.Add(_antiAliasingOption);
 
         // Cockpit FOV control mode
         _cockpitFovModeLabel = new Label { Text = LocalizationService.Tr("settings.cockpit_fov_control") };
@@ -797,6 +817,7 @@ public sealed partial class InGameMenu : CanvasLayer
             _volumeValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100.0f)}%";
             _fullscreenCheck.ButtonPressed = GameSettings.Fullscreen;
             _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
+            _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
             _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;
             _headTrackingEnabledCheck.ButtonPressed = GameSettings.HeadTrackingEnabled;
             _headTrackingPortSpin.Value = GameSettings.HeadTrackingUdpPort;
@@ -837,6 +858,22 @@ public sealed partial class InGameMenu : CanvasLayer
         }
 
         _colorVisionOption.Selected = (int)GameSettings.ColorVision;
+    }
+
+    private void PopulateAntiAliasingOptions()
+    {
+        bool wasSyncing = _syncingSettings;
+        _syncingSettings = true;
+        _antiAliasingOption.Clear();
+        foreach (GraphicsAntiAliasingSetting setting in GraphicsQualityModel.AntiAliasingSettings)
+        {
+            int idx = _antiAliasingOption.ItemCount;
+            _antiAliasingOption.AddItem(LocalizationService.Tr(
+                "settings.anti_aliasing." + GraphicsQualityModel.ToConfigString(setting)));
+            _antiAliasingOption.SetItemMetadata(idx, (int)setting);
+        }
+        _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
+        _syncingSettings = wasSyncing;
     }
 
     private void PopulateCockpitFovModeOptions()
@@ -951,6 +988,8 @@ public sealed partial class InGameMenu : CanvasLayer
             _fullscreenCheck.Text = LocalizationService.Tr("settings.fullscreen");
             _cockpitFovModeLabel.Text = LocalizationService.Tr("settings.cockpit_fov_control");
             PopulateCockpitFovModeOptions();
+            _antiAliasingLabel.Text = LocalizationService.Tr("settings.anti_aliasing");
+            PopulateAntiAliasingOptions();
             _headTrackingEnabledCheck.Text = LocalizationService.Tr("settings.head_tracking_enabled");
             _headTrackingPortLabel.Text = LocalizationService.Tr("settings.head_tracking_port");
             _headTracking6DofCheck.Text = LocalizationService.Tr("settings.head_tracking_6dof");

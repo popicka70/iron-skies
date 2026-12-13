@@ -38,6 +38,42 @@ public enum GraphicsAntiAliasingMode
 }
 
 /// <summary>
+/// User-selectable anti-aliasing technique. <see cref="Auto"/> follows the quality preset
+/// (and its 4K budget rule); every other value overrides the preset at any resolution.
+/// </summary>
+public enum GraphicsAntiAliasingSetting
+{
+    Auto = 0,
+    Off = 1,
+    Fxaa = 2,
+    Smaa = 3,
+    Msaa2x = 4,
+    Msaa4x = 5,
+    Taa = 6,
+    Fsr2 = 7,
+}
+
+/// <summary>
+/// Screen-space (post-process) anti-aliasing filter.
+/// </summary>
+public enum GraphicsScreenSpaceAa
+{
+    Off = 0,
+    Fxaa = 1,
+    Smaa = 2,
+}
+
+/// <summary>
+/// The concrete viewport anti-aliasing state resolved from a preset and the user setting.
+/// <see cref="Fsr2"/> means FSR 2.2 at native resolution (render scale 1.0).
+/// </summary>
+public readonly record struct ResolvedAntiAliasing(
+    int MsaaSamples,
+    GraphicsScreenSpaceAa ScreenSpace,
+    bool Taa,
+    bool Fsr2);
+
+/// <summary>
 /// Engine-free rendering quality parameter bundle for a <see cref="GraphicsQualityPreset"/>.
 /// All continuous values use deterministic double-precision scalars.
 /// </summary>
@@ -101,6 +137,20 @@ public readonly record struct BenchmarkSummary(
 public static class GraphicsQualityModel
 {
     public const GraphicsQualityPreset DefaultPreset = GraphicsQualityPreset.High;
+    public const GraphicsAntiAliasingSetting DefaultAntiAliasingSetting = GraphicsAntiAliasingSetting.Auto;
+
+    /// <summary>Every anti-aliasing setting in menu order (allocation-free enumeration).</summary>
+    public static ReadOnlySpan<GraphicsAntiAliasingSetting> AntiAliasingSettings =>
+    [
+        GraphicsAntiAliasingSetting.Auto,
+        GraphicsAntiAliasingSetting.Off,
+        GraphicsAntiAliasingSetting.Fxaa,
+        GraphicsAntiAliasingSetting.Smaa,
+        GraphicsAntiAliasingSetting.Msaa2x,
+        GraphicsAntiAliasingSetting.Msaa4x,
+        GraphicsAntiAliasingSetting.Taa,
+        GraphicsAntiAliasingSetting.Fsr2,
+    ];
     public const double MinExposure = 0.50;
     public const double MaxExposure = 2.00;
     public const double DefaultExposure = 1.00;
@@ -200,8 +250,8 @@ public static class GraphicsQualityModel
         DirectionalShadowFilterQuality: 3,
         DirectionalShadowSplitBias: 0.018,
         DirectionalShadowMaxDistance: 3500.0,
-        AntiAliasing: GraphicsAntiAliasingMode.Msaa2x,
-        MsaaSamples: 2,
+        AntiAliasing: GraphicsAntiAliasingMode.Msaa4x,
+        MsaaSamples: 4,
         FxaaEnabled: false,
         TerrainLodScale: 1.00,
         VegetationDetailScale: 1.00,
@@ -318,6 +368,75 @@ public static class GraphicsQualityModel
         GraphicsQualityPreset.High => "High",
         GraphicsQualityPreset.Ultra => "Ultra",
         _ => "High",
+    };
+
+    /// <summary>
+    /// Resolves the viewport anti-aliasing state. <paramref name="uhdHighBudget"/> is the
+    /// 4K <c>High</c> budget rule (FXAA instead of MSAA); it applies only to
+    /// <see cref="GraphicsAntiAliasingSetting.Auto"/>, never to an explicit user choice.
+    /// </summary>
+    public static ResolvedAntiAliasing ResolveAntiAliasing(
+        in GraphicsQualityProfile profile,
+        GraphicsAntiAliasingSetting setting,
+        bool uhdHighBudget) => setting switch
+        {
+            GraphicsAntiAliasingSetting.Off => new(0, GraphicsScreenSpaceAa.Off, false, false),
+            GraphicsAntiAliasingSetting.Fxaa => new(0, GraphicsScreenSpaceAa.Fxaa, false, false),
+            GraphicsAntiAliasingSetting.Smaa => new(0, GraphicsScreenSpaceAa.Smaa, false, false),
+            GraphicsAntiAliasingSetting.Msaa2x => new(2, GraphicsScreenSpaceAa.Off, false, false),
+            GraphicsAntiAliasingSetting.Msaa4x => new(4, GraphicsScreenSpaceAa.Off, false, false),
+            GraphicsAntiAliasingSetting.Taa => new(0, GraphicsScreenSpaceAa.Off, true, false),
+            GraphicsAntiAliasingSetting.Fsr2 => new(0, GraphicsScreenSpaceAa.Off, false, true),
+            _ => uhdHighBudget
+                ? new(0, GraphicsScreenSpaceAa.Fxaa, false, false)
+                : new(
+                    profile.MsaaSamples,
+                    profile.FxaaEnabled ? GraphicsScreenSpaceAa.Fxaa : GraphicsScreenSpaceAa.Off,
+                    false,
+                    false),
+        };
+
+    public static GraphicsAntiAliasingSetting ParseAntiAliasingSetting(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return DefaultAntiAliasingSetting;
+        }
+
+        ReadOnlySpan<char> trimmed = value.AsSpan().Trim();
+        foreach (GraphicsAntiAliasingSetting setting in AntiAliasingSettings)
+        {
+            if (trimmed.Equals(ToConfigString(setting), StringComparison.OrdinalIgnoreCase))
+            {
+                return setting;
+            }
+        }
+
+        return DefaultAntiAliasingSetting;
+    }
+
+    public static string ToConfigString(GraphicsAntiAliasingSetting setting) => setting switch
+    {
+        GraphicsAntiAliasingSetting.Off => "off",
+        GraphicsAntiAliasingSetting.Fxaa => "fxaa",
+        GraphicsAntiAliasingSetting.Smaa => "smaa",
+        GraphicsAntiAliasingSetting.Msaa2x => "msaa2",
+        GraphicsAntiAliasingSetting.Msaa4x => "msaa4",
+        GraphicsAntiAliasingSetting.Taa => "taa",
+        GraphicsAntiAliasingSetting.Fsr2 => "fsr2",
+        _ => "auto",
+    };
+
+    public static string DisplayName(GraphicsAntiAliasingSetting setting) => setting switch
+    {
+        GraphicsAntiAliasingSetting.Off => "Off",
+        GraphicsAntiAliasingSetting.Fxaa => "FXAA",
+        GraphicsAntiAliasingSetting.Smaa => "SMAA",
+        GraphicsAntiAliasingSetting.Msaa2x => "MSAA 2×",
+        GraphicsAntiAliasingSetting.Msaa4x => "MSAA 4×",
+        GraphicsAntiAliasingSetting.Taa => "TAA (experimental)",
+        GraphicsAntiAliasingSetting.Fsr2 => "FSR 2 (experimental)",
+        _ => "Automatic",
     };
 
     public static double ClampExposure(double exposure) =>

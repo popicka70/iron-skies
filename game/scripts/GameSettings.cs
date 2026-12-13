@@ -40,6 +40,9 @@ public static class GameSettings
     public static float UiTextScale { get; set; } = (float)AccessibilityModel.DefaultUiTextScale;
     public static string Language { get; set; } = LocalizationCatalog.CanonicalLocaleCode;
     public static GraphicsQualityPreset GraphicsQuality { get; set; } = GraphicsQualityModel.DefaultPreset;
+    /// <summary>Anti-aliasing technique; <c>Auto</c> follows the quality preset (spec 0037).</summary>
+    public static GraphicsAntiAliasingSetting AntiAliasing { get; set; } =
+        GraphicsQualityModel.DefaultAntiAliasingSetting;
     public static string RegistryUrl { get; set; } = "";
     public static bool CrashReportingEnabled { get; set; }
     public static bool AutoUpdateCheckEnabled { get; set; }
@@ -104,6 +107,9 @@ public static class GameSettings
             "graphics", "graphics_quality",
             GraphicsQualityModel.ToConfigString(GraphicsQualityModel.DefaultPreset));
         GraphicsQuality = GraphicsQualityModel.ParsePreset(qualityRaw);
+        AntiAliasing = GraphicsQualityModel.ParseAntiAliasingSetting((string)config.GetValue(
+            "graphics", "anti_aliasing",
+            GraphicsQualityModel.ToConfigString(GraphicsQualityModel.DefaultAntiAliasingSetting)));
         RegistryUrl = ((string)config.GetValue("network", "registry_url", "")).Trim();
         CrashReportingEnabled = (bool)config.GetValue("diagnostics", "crash_reporting_enabled", false);
         AutoUpdateCheckEnabled = (bool)config.GetValue("diagnostics", "auto_update_check_enabled", false);
@@ -143,6 +149,8 @@ public static class GameSettings
         config.SetValue("general", "language", LocalizationCatalog.NormalizeOrDefault(Language));
         config.SetValue("graphics", "graphics_quality",
             GraphicsQualityModel.ToConfigString(GraphicsQuality));
+        config.SetValue("graphics", "anti_aliasing",
+            GraphicsQualityModel.ToConfigString(AntiAliasing));
         config.SetValue("network", "registry_url", (RegistryUrl ?? "").Trim());
         config.SetValue("diagnostics", "crash_reporting_enabled", CrashReportingEnabled);
         config.SetValue("diagnostics", "auto_update_check_enabled", AutoUpdateCheckEnabled);
