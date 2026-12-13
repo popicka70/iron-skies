@@ -149,19 +149,22 @@ class PacingReportTests(unittest.TestCase):
         self.assertGreater(r["judder_rms_ms"], 1.5)
         self.assertGreater(r["judder_p99_ms"], 2.5)
 
-    def test_judder_against_frame_start_removes_pre_draw_cpu_variation(self) -> None:
-        # Frames start every 7 ms (GPU-paced); the CPU work before the draw (physics +
-        # _Process) alternates 0.5 / 2.5 ms, so the end of the idle pass (frame_ms) is
-        # +-2 ms off that cadence while a pose sampled at the frame start (shown_ms) is not.
-        pre = [0.5 if i % 2 == 0 else 2.5 for i in range(3000)]
-        frames = []
-        for i in range(3000):
-            prev = pre[i - 1] if i else pre[0]
-            frames.append({"frame_ms": 7.0 + pre[i] - prev, "ticks": 2, "shown_ms": 7.0,
-                           "physics_ms": 0.25, "process_ms": pre[i] - 0.25})
-        r = analyse(write_trace(self.dir / "prework.csv", frames))
-        self.assertGreater(r["judder_rms_ms"], 1.9)
-        self.assertLess(r["judder_start_rms_ms"], 1e-9)
+    def test_judder_against_the_held_refresh_ignores_cpu_side_frame_noise(self) -> None:
+        # VSync at 160 fps: every frame is on screen for one 6.25 ms refresh, while the CPU-side
+        # interval wobbles +-1 ms. A pose that advances one refresh per frame has no judder
+        # against the display even though shown - frame_ms says ~1 ms.
+        frame_ms = [6.25 + (1.0 if i % 2 else -1.0) for i in range(3200)]
+        frames = [{"frame_ms": f, "ticks": 1 + i % 2, "shown_ms": 6.25} for i, f in enumerate(frame_ms)]
+        frames[100]["shown_ms"] = 12.5  # one missed refresh
+        frames[101]["shown_ms"] = 6.30
+        r = analyse(write_trace(self.dir / "held.csv", frames, vsync="Enabled"))
+        self.assertGreater(r["judder_rms_ms"], 0.9)
+        rj = r["refresh_judder"]
+        self.assertAlmostEqual(rj["missed_share"], 1 / 3200)
+        self.assertLess(rj["rms_ms"], 0.002)
+        self.assertAlmostEqual(rj["p99_ms"], 0.0, places=6)
+        off = analyse(write_trace(self.dir / "off.csv", frames, vsync="Disabled"))
+        self.assertEqual(off["refresh_judder"], {})
 
     def test_head_pose_held_between_packets_is_reported_stale(self) -> None:
         # 7 ms frames, yaw sweeping at 5 deg/s but only updated by 60 Hz head packets.
