@@ -515,11 +515,11 @@ public partial class Main : Node3D
     private string? _structuresTestPath;
     private bool _structuresTest;
     // --autopilot: scripted captures fly wings-level at the spawn heading and altitude
-    // (BomberPilot). Off by default; never used by the gated tests.
+    // (SteadyCruiseAutopilot). Off by default; never used by the gated tests.
     private bool _autopilot;
     private double _autopilotAltitude;
     private double _autopilotTrueHeading;
-    private readonly IronSkies.FlightModel.Combat.BomberPilot _levelPilot = new();
+    private readonly IronSkies.FlightModel.Combat.SteadyCruiseAutopilot _levelPilot = new();
     private bool _forestsTest;
     private double _structuresAgl = 150.0;
     private double _structuresSpeed = 120.0;
@@ -2308,7 +2308,6 @@ public partial class Main : Node3D
                     _sim.State.Position.Y + 50_000.0 * System.Math.Cos(autopilotHeading),
                     _autopilotAltitude);
             }
-            Controls level = _levelPilot.Compute(autopilotState, ahead, PhysicsDt);
             bool approachAutopilot = _hasScenarioOverride && _scenario.UseApproachGeometry;
             if (approachAutopilot)
             {
@@ -2346,12 +2345,13 @@ public partial class Main : Node3D
             }
             else
             {
+                Controls level = _levelPilot.Compute(autopilotState, ahead, _throttle, PhysicsDt);
                 playerControls = playerControls with
                 {
                     Elevator = level.Elevator,
                     Aileron = level.Aileron,
                     Rudder = level.Rudder,
-                    Throttle = System.Math.Max(level.Throttle, 0.8),
+                    Throttle = level.Throttle,
                     GearDown = 0.0,
                     Flaps = 0.0,
                     Fire = false,
@@ -7318,6 +7318,8 @@ public partial class Main : Node3D
         _flybyDistance = 28.0f;
         _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
+        _levelPilot.Reset();
+        _autopilotAltitude = 0.0;
         _lastTrackTargetKind = CinemaTargetKind.None;
 
         // The strike test holds the release altitude for the whole level pass.

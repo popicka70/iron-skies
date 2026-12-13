@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-13
 covers:
   - "tools/**"
   - "game/scripts/**"
@@ -36,6 +36,7 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Worktree cleanup order:** Always run `git worktree remove <path>` **before** `git branch -d <branch>`; Git refuses to delete a branch checked out in any worktree. Note worktrees must never commit `game/default_bus_layout.tres` or `game/assets/terrain/*.import` touched by `godot --import` — run `git checkout -- game/default_bus_layout.tres game/assets/terrain` after imports.
 - **`pgrep -f` self-match trap:** Always anchor `pgrep -f` patterns with `^` (e.g., `^godot `). Unanchored `pgrep -f` matches the shell waiting loop itself and hangs forever.
 - **Conflict guard before builds/gates:** Running `dotnet build` or Godot on an unresolved conflict leaves the previous `IronSkies.Game.dll` on disk and silently tests stale code. Always check `git diff --diff-filter=U` (automated in `tools/run_gates.sh`).
+- **Scripted `--autopilot` uses `SteadyCruiseAutopilot` (`Main.cs`, `SteadyCruiseAutopilot.cs`):** Never route low-altitude showcase/capture `--autopilot` through AI `BomberPilot`, which enforces a hardcoded `< 300 m` `0.3 rad` pull-up and full-authority stick gains; `SteadyCruiseAutopilot` preserves the auto-trimmed cruise throttle and slew-rate-limits stick/rudder at `0.30 / s`.
 - **Missing local build in main checkout after merge:** `game/IronSkies.Game.csproj` and `game/.godot/imported/` must be rebuilt + reimported in `/home/pavel/GitHub/iron-skies` after merging branches to `main`, or the owner launches stale binaries when testing locally.
 
 ## Key Entry Points
