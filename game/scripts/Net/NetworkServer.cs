@@ -732,7 +732,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         LoadoutDefinition? loadout = StoreCatalog.Find(definition.Id, _loadoutName);
         var sim = new AircraftSimulator(
             definition, spawn, flight ?? _map, aircraftSeed, SimBridge.ObstaclesFor(_obstacles, flight),
-            loadout: loadout, storeCatalogue: StoreCatalog.Catalogue);
+            loadout: loadout, storeCatalogue: StoreCatalog.Catalogue,
+            ammoCatalogue: AmmoCatalog.Catalogue);
         sim.Stores.StructureImpactHandler = _impactHandler;
         var player = new ServerPlayer
         {
@@ -1323,7 +1324,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             player.Definition, spawn, player.Globe ?? ground,
             WeatherSeed.DeriveAircraftSeed(_weatherSeed, player.Id),
             SimBridge.ObstaclesFor(_obstacles, player.Globe),
-            loadout: loadout, storeCatalogue: StoreCatalog.Catalogue);
+            loadout: loadout, storeCatalogue: StoreCatalog.Catalogue,
+            ammoCatalogue: AmmoCatalog.Catalogue);
         newSim.Stores.StructureImpactHandler = _impactHandler;
         // Keep this player's damage against other aircraft; only the respawned
         // aircraft's own hitbox is reset below.

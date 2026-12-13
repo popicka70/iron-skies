@@ -338,4 +338,85 @@ public sealed class BallisticsAndBeltsTests
 
         Assert.Equal(0L, allocated);
     }
+
+    [Fact]
+    public void IdleFlightBeforeFiring_DoesNotDumpAmmoAt240Rps()
+    {
+        AircraftDefinition fw190d9 = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "fw190-d9"));
+        AmmunitionCatalogue catalogue = LoadCatalogue();
+        var ws = new WeaponSystem(fw190d9, 77UL, catalogue);
+        Quat q = Quat.FromHeading(0.0);
+        var pos = new Vec3(0.0, 0.0, 1500.0);
+        var vel = new Vec3(0.0, 130.0, 0.0);
+
+        // Fly idle for 30 seconds before touching the trigger.
+        for (int i = 0; i < 240 * 30; i++)
+        {
+            ws.Step(false, q, pos, vel, FlatGround.Instance, Dt);
+        }
+
+        // Fire continuously for 1.0 second: MG 131 (850 RPM -> ~14-15 rounds), MG 151/20 (600 RPM -> ~10-11 rounds).
+        for (int i = 0; i < 240; i++)
+        {
+            ws.Step(true, q, pos, vel, FlatGround.Instance, Dt);
+        }
+
+        Assert.InRange(ws.SlotFiredCount(0), 13, 16); // MG 131 left
+        Assert.InRange(ws.SlotFiredCount(2), 9, 12);  // MG 151/20 left
+        Assert.True(ws.SlotAmmo(2) > 235);            // Must not dump 250 cannon rounds in 1 s
+    }
+
+    [Fact]
+    public void ExplicitBeltId_EquipsFw190D9WithTracerBeltsWhenCatalogueLoaded()
+    {
+        AmmunitionCatalogue catalogue = LoadCatalogue();
+        var def = new AircraftDefinition
+        {
+            Id = "fw190-d9",
+            DisplayName = "Fw 190 D-9",
+            Weapons = new[]
+            {
+                new WeaponDefinition
+                {
+                    Name = "MG 131",
+                    MuzzleVelocityMs = 750.0,
+                    RoundsPerMinute = 850.0,
+                    Ammo = 475,
+                    Damage = 3.0,
+                    DispersionRad = 0.015,
+                    ProjectileMassKg = 0.036,
+                    BeltId = "lw-mg131-mix",
+                    MuzzleOffsetBody = new Vec3(3.97, -0.17, -0.22),
+                },
+                new WeaponDefinition
+                {
+                    Name = "MG 151/20",
+                    MuzzleVelocityMs = 790.0,
+                    RoundsPerMinute = 600.0,
+                    Ammo = 250,
+                    Damage = 10.0,
+                    DispersionRad = 0.010,
+                    ProjectileMassKg = 0.092,
+                    BeltId = "lw-mg151-mgeschoss",
+                    MuzzleOffsetBody = new Vec3(1.9, -1.08, 0.45),
+                },
+            },
+        };
+        var ws = new WeaponSystem(def, 77UL, catalogue);
+
+        Assert.True(ws.SlotHasBelt(0));
+        Assert.True(ws.SlotHasBelt(1));
+
+        Quat q = Quat.FromHeading(0.0);
+        var pos = new Vec3(0.0, 0.0, 1500.0);
+        var vel = new Vec3(0.0, 130.0, 0.0);
+        for (int i = 0; i < 120; i++)
+        {
+            ws.Step(true, q, pos, vel, FlatGround.Instance, Dt);
+        }
+
+        bool sawTracer = ws.Projectiles.Any(p => p.TracerColor != TracerColorKind.None);
+        Assert.True(sawTracer);
+    }
 }

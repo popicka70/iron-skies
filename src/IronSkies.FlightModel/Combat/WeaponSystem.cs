@@ -209,6 +209,10 @@ public sealed class WeaponSystem
     /// <summary>Gun definition for slot <paramref name="index"/> (read-only).</summary>
     public WeaponDefinition SlotDefinition(int index) => _slots[index].Definition;
 
+    /// <summary>True when slot <paramref name="index"/> fires a loaded cartridge belt from <c>ammunition.json</c>.</summary>
+    public bool SlotHasBelt(int index) =>
+        (uint)index < (uint)_slots.Count && _slots[index].Belt is not null;
+
     public int TotalAmmo
     {
         get
@@ -257,11 +261,21 @@ public sealed class WeaponSystem
         for (int s = 0; s < _slots.Count; s++)
         {
             Slot slot = _slots[s];
-            slot.Cooldown -= dt;
             WeaponFireMask slotBit = slot.Definition.Group == WeaponGroup.Secondary
                 ? WeaponFireMask.Secondary
                 : WeaponFireMask.Primary;
-            if (!fire || (fireMask & slotBit) == 0 || slot.Ammo <= 0 || slot.Cooldown > 0.0)
+            bool slotWantsFire = fire && (fireMask & slotBit) != 0 && slot.Ammo > 0;
+            if (!slotWantsFire)
+            {
+                if (slot.Cooldown > 0.0)
+                {
+                    slot.Cooldown = DeterministicMath.Max(0.0, slot.Cooldown - dt);
+                }
+                continue;
+            }
+
+            slot.Cooldown -= dt;
+            if (slot.Cooldown > 0.0)
             {
                 continue;
             }
