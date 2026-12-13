@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-13
 covers:
   - "*"
 related_adrs:
@@ -7,11 +7,13 @@ related_adrs:
   - "0015"
   - "0017"
   - "0018"
+  - "0022"
 related_specs:
   - "0016"
   - "0024"
   - "0026"
   - "0028"
+  - "0035"
 ---
 
 # Owner Preferences & Product Taste
@@ -42,6 +44,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Weather & clouds:** Continental `europe-1944` uses rich, drop-in JSON weather maps inspired by Windy (radar/clouds/rain/winds/thunderstorms) with 36 monthly ERA5 presets; clouds are 3D translucent moving layers with bases/tops that cast synchronized ground shadows and allow clear horizontal views above tops.
 - **Promotional videos & cockpit gate:** Only the **Spitfire LF Mk IX (`spitfire-mk9`)** hero 3D cockpit is approved for promotional videos — never showcase other aircraft cockpits in YouTube promos. Promotional shorts should vary aircraft, altitudes, constant-position vs swaying/orbiting cameras, weather, time of day, and building destruction by bombing.
 - **Performance benchmarks match real flight:** Performance tests and benchmarks must keep the camera aimed at the landscape (never drifting upward into the sky) and stay completely isolated from live HOTAS switches, OpenTrack UDP, and mouse input.
+- **Continental 1940–1945 airfields & mission-date availability ([ADR-0022](../adr/0022-continental-multi-runway-airfields.md), [Spec 0035](../specs/0035-ww2-military-airfields-1940-1945.md)):** Implement all ~1,030 airfields across Tiers 1–3 (including neutral nations and historically authentic 1940–1945 sites later urbanized, clearing post-war OSM structures/trees inside active strips) with explicit `activeFrom`/`activeTo`/`periods[]` availability adjusted dynamically by mission date (`MissionDate`), multi-runway geometry, lazy `RunwayGradeProfile` caching, and `O(1)` spatial indexing.
 
 ## Key Entry Points
 
