@@ -164,7 +164,7 @@ Source code & docs: https://github.com/popicka70/iron-skies
 
 ---
 
-## 7. Promotional Shorts Series (8 Ready-to-Upload 1080p60 Clips)
+## 6. Promotional Shorts Series — Batch 1 (8 Ready-to-Upload 1080p60 Clips)
 
 Eight curated promotional shorts (`1920x1080 @ 60 fps`, AV1 + AAC, `16–20 s`) live under `build/youtube-clips/` with matching `1280x720` thumbnails, covering European & North African capitals, landmarks, mountain ranges, Mediterranean islands, the Spitfire hero cockpit, and 1944 city bombing destruction:
 
@@ -202,7 +202,45 @@ python3 tools/youtube_upload.py \
 
 ---
 
-## 6. Official CLI Upload Setup (Google Cloud OAuth2)
+## 7. High-Altitude Overhead City Shorts — Batch 2 (8 Ready-to-Upload 1080p60 Clips)
+
+Eight curated high-altitude overhead shorts (`1920x1080 @ 60 fps`, AV1 + AAC, `18 s`) live under `build/youtube-clips/` with matching `1280x720` thumbnails. Every shot frames the aircraft from **above** (`42°` oblique to `78°` near-vertical recon) across `950 m` to `4,200 m` altitude, showcasing European cities, rivers, lagoons, and coastlines from a high-altitude perspective:
+
+| Preset / Video File | Aircraft & Overhead Angle | City / Altitude / Weather | Suggested YouTube Title (`<= 100` chars) & Playlist |
+| --- | --- | --- | --- |
+| `promo-hi-venice-b24j-1080p60.mp4` | B-24J Liberator · Steep `64°` overhead swaying orbit | Venice (`1,350 m`, `08-mediterranean-meltemi-high`) | `B-24J Liberator High Above 1944 Venice — Lagoon & Grand Canal \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-hi-berlin-ar234-1080p60.mp4` | Ar 234 B-2 · `56°` overhead swaying orbit | Berlin (`2,500 m`, `03-continental-spring-high`) | `Ar 234 B-2 Jet High Over 1944 Berlin — Tiergarten & Spree \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-hi-athens-p47d-1080p60.mp4` | P-47D-25 Thunderbolt · `44°` oblique overhead (`--globe`) | Athens (`1,150 m`, `04-azores-ridge-fair`) | `P-47D Thunderbolt Above Athens & Acropolis in Globe Mode \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-hi-vienna-halifax-1080p60.mp4` | Halifax B.III · `50°` overhead swaying orbit | Vienna (`2,100 m`, `09-indian-summer-morning-mist`) | `Halifax B.III Overhead 1944 Vienna — Ringstraße & Danube \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-hi-dresden-he111-1080p60.mp4` | He 111 H-16 · Steep `66°` overhead swaying orbit | Dresden (`3,300 m`, `04-azores-ridge-fair`) | `He 111 H-16 High Altitude Above 1944 Dresden & Elbe Bend \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-hi-edinburgh-spitfire14-1080p60.mp4` | Spitfire Mk XIVe · `42°` oblique overhead chase | Edinburgh (`1,650 m`, `clear-summer`) | `Spitfire Mk XIVe Oblique Overhead — Edinburgh & Firth of Forth \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-hi-cologne-ju88-1080p60.mp4` | Ju 88 A-4 · Steady `54°` constant-position overhead chase | Cologne (`950 m`, `breezy`) | `Ju 88 A-4 Overhead 1944 Cologne — Cathedral & Rhine River \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-hi-marseille-tempest-1080p60.mp4` | Tempest V · `78°` near-vertical overhead recon | Marseille (`4,200 m`, `07-heatwave-continental-dome`) | `Tempest V Recon Overhead at 4,200 m — Marseille & Mediterranean \| Iron Skies` *(Theatre & Landmarks)* |
+
+Re-render any Batch 2 high-altitude clip at `1080p60` or `4K60`:
+
+```bash
+./tools/capture_showcase_clip.sh --preset promo-hi-venice-b24j \
+  --resolution 1920x1080 --fps 60 --seconds 18 \
+  --out build/youtube-clips/promo-hi-venice-b24j-1080p60.mp4 \
+  --thumbnail build/youtube-clips/promo-hi-venice-b24j-thumb.jpg
+```
+
+Upload via `tools/youtube_upload.py` (swap `--video`, `--thumbnail`, and `--title` per row above):
+
+```bash
+python3 tools/youtube_upload.py \
+  --video build/youtube-clips/promo-hi-venice-b24j-1080p60.mp4 \
+  --thumbnail build/youtube-clips/promo-hi-venice-b24j-thumb.jpg \
+  --title "B-24J Liberator High Above 1944 Venice — Lagoon & Grand Canal | Iron Skies" \
+  --description "Real-time 1080p60 in-engine capture from Iron Skies (Godot 4.7 + .NET 10): Consolidated B-24J Liberator at 1,350 m viewed from above over 1944 Venice, the Grand Canal, Doge's Palace, and the Venetian Lagoon. Source code: https://github.com/popicka70/iron-skies" \
+  --tags "Iron Skies,WW2 flight simulator,B-24J Liberator,Venice 1944,Godot 4,6-DOF,open source" \
+  --privacy private
+```
+
+---
+
+## 8. Official CLI Upload Setup (Google Cloud OAuth2)
 
 [`tools/youtube_upload.py`](../../../tools/youtube_upload.py) uses Google's official OAuth 2.0 Installed App loopback flow (`PKCE S256`) and YouTube Data API v3 Resumable Upload. **Secrets and tokens must always live outside the git repository** (the script hard-rejects any path inside the repo).
 

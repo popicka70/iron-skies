@@ -247,6 +247,14 @@ class TestCaptureShowcaseClip(unittest.TestCase):
             "promo-malta-mosquito",
             "promo-giza-b17g",
             "promo-caen-lancaster-bombing",
+            "promo-hi-venice-b24j",
+            "promo-hi-berlin-ar234",
+            "promo-hi-athens-p47d",
+            "promo-hi-vienna-halifax",
+            "promo-hi-dresden-he111",
+            "promo-hi-edinburgh-spitfire14",
+            "promo-hi-cologne-ju88",
+            "promo-hi-marseille-tempest",
         )
         for preset in promo_presets:
             self.assertIn(preset, listed.stdout)
@@ -259,8 +267,9 @@ class TestCaptureShowcaseClip(unittest.TestCase):
             cmd_line = dry.stdout.splitlines()[0]
             self.assertIn("--lock-cockpit-look", cmd_line)
             if "--camera cockpit" in cmd_line:
-                self.assertTrue(
-                    "--aircraft spitfire-mk9" in cmd_line or "--aircraft spitfire-mk14" in cmd_line,
+                self.assertIn(
+                    "--aircraft spitfire-mk9",
+                    cmd_line,
                     f"Non-Spitfire cockpit found in promo preset {preset}: {cmd_line}",
                 )
 

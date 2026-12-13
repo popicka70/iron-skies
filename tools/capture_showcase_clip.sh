@@ -75,6 +75,14 @@ promo-tatras-fw190d         Fw 190 D-9 medium-altitude swaying chase over High T
 promo-malta-mosquito        Mosquito FB Mk VI low-level fixed-vantage pass over Valletta Bastions & Fort St Elmo
 promo-giza-b17g             B-17G Flying Fortress swaying orbit in --globe mode over Giza Pyramids & Sphinx (dusk)
 promo-caen-lancaster-bombing Lancaster B.I fixed-vantage bombing run destroying 1944 Caen buildings (channel front)
+promo-hi-venice-b24j        B-24J Liberator high-altitude (1,350 m) overhead swaying orbit over Venice lagoon
+promo-hi-berlin-ar234       Ar 234 B-2 jet high-altitude (2,500 m) overhead pass over Berlin & Tiergarten
+promo-hi-athens-p47d        P-47D-25 Thunderbolt (1,150 m) overhead --globe pass over Athens & Acropolis
+promo-hi-vienna-halifax     Halifax B.III (2,100 m) overhead swaying pass over Vienna & Danube
+promo-hi-dresden-he111      He 111 H-16 high-altitude (3,300 m) steep overhead view over Dresden & Elbe
+promo-hi-edinburgh-spitfire14 Spitfire Mk XIVe (1,650 m) oblique overhead chase over Edinburgh & Forth
+promo-hi-cologne-ju88       Ju 88 A-4 (950 m) steady overhead chase pass over Cologne Cathedral & Rhine
+promo-hi-marseille-tempest  Tempest V high-altitude (4,200 m) near-vertical recon over Marseille & Mediterranean
 custom                Use only user flags passed after '--'
 EOF
 }
@@ -122,6 +130,30 @@ preset_args_for() {
       ;;
     promo-caen-lancaster-bombing)
       echo "--theatre europe-1944 --aircraft lancaster-b1 --loadout cookie+12x500lb --weather breezy --bandits 0 --wingmen 0 --spawn-east 385 --spawn-north -4900 --altitude 260 --heading 0 --sun-elevation 24 --camera chase --cam-fixed-offset 125,640,-85,38 --cam-fixed-target bombs --release-at 1.8,2.3,2.8,3.3"
+      ;;
+    promo-hi-venice-b24j)
+      echo "--theatre europe-1944 --aircraft b24j --weather 08-mediterranean-meltemi-high --bandits 0 --wingmen 0 --spawn-east 1006800 --spawn-north -308900 --altitude 1350 --heading 62 --sun-elevation 28 --camera chase --chase-yaw -40 --chase-pitch 64 --chase-distance 28.0 --chase-sway 14,3.0,15 --chase-orbit-rate 5.5"
+      ;;
+    promo-hi-berlin-ar234)
+      echo "--theatre europe-1944 --aircraft ar234-b2 --weather 03-continental-spring-high --bandits 0 --wingmen 0 --spawn-east 914300 --spawn-north 489900 --altitude 2500 --heading 72 --sun-elevation 16 --camera chase --chase-yaw 35 --chase-pitch 56 --chase-distance 19.0 --chase-sway 12,3.5,14 --chase-orbit-rate -6.0"
+      ;;
+    promo-hi-athens-p47d)
+      echo "--theatre europe-1944 --globe --aircraft p47d-25 --weather 04-azores-ridge-fair --bandits 0 --wingmen 0 --spawn-lat 37.961 --spawn-lon 23.715 --altitude 1150 --heading 38 --sun-elevation 34 --camera chase --chase-yaw -115 --chase-pitch 44 --chase-distance 14.0 --chase-sway 16,4.0,13 --chase-orbit-rate 4.0"
+      ;;
+    promo-hi-vienna-halifax)
+      echo "--theatre europe-1944 --aircraft halifax-b3 --weather 09-indian-summer-morning-mist --bandits 0 --wingmen 0 --spawn-east 1243200 --spawn-north 67500 --altitude 2100 --heading 42 --sun-elevation 21 --camera chase --chase-yaw 135 --chase-pitch 50 --chase-distance 30.0 --chase-sway 14,3.5,16 --chase-orbit-rate -4.5"
+      ;;
+    promo-hi-dresden-he111)
+      echo "--theatre europe-1944 --aircraft he111-h16 --weather 04-azores-ridge-fair --bandits 0 --wingmen 0 --spawn-east 976700 --spawn-north 334600 --altitude 3300 --heading 72 --sun-elevation 30 --camera chase --chase-yaw -25 --chase-pitch 66 --chase-distance 24.0 --chase-sway 10,2.5,14 --chase-orbit-rate 6.5"
+      ;;
+    promo-hi-edinburgh-spitfire14)
+      echo "--theatre europe-1944 --aircraft spitfire-mk14 --weather clear-summer --bandits 0 --wingmen 0 --spawn-east -202850 --spawn-north 744600 --altitude 1650 --heading 296 --sun-elevation 15 --camera chase --chase-yaw -145 --chase-pitch 42 --chase-distance 13.0 --chase-sway 18,4.0,14 --chase-orbit-rate 5.0"
+      ;;
+    promo-hi-cologne-ju88)
+      echo "--theatre europe-1944 --aircraft ju88-a4 --weather breezy --bandits 0 --wingmen 0 --spawn-east 507050 --spawn-north 234500 --altitude 950 --heading 18 --sun-elevation 22 --camera chase --chase-yaw -28 --chase-pitch 54 --chase-distance 20.0"
+      ;;
+    promo-hi-marseille-tempest)
+      echo "--theatre europe-1944 --aircraft tempest-v --weather 07-heatwave-continental-dome --bandits 0 --wingmen 0 --spawn-east 486000 --spawn-north -626600 --altitude 4200 --heading 135 --sun-elevation 46 --camera chase --chase-yaw 0 --chase-pitch 78 --chase-distance 16.0 --chase-sway 12,2.0,16 --chase-orbit-rate 8.0"
       ;;
     custom)
       echo ""
