@@ -1,6 +1,6 @@
 # 0034 — Combat simulation, ballistics, payloads and in-flight structural damage
 
-**Status:** proposed (Phase 0 complete; Phases 1–6 queued behind owner acceptance of ADR-0017 §2 and ADR-0019..0021)
+**Status:** active (Phase 0 complete; ADR-0017 §2 and ADR-0019..0021 accepted 2026-12-13; Phases 1–6 active)
 **Updated:** 2026-12-13
 **Area:** flight-model, combat, net, rendering, aircraft data
 

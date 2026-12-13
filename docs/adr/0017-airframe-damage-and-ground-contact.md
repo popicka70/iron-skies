@@ -1,6 +1,6 @@
 # ADR-0017: component airframe damage, structural failure and ground contact
 
-- **Status:** Accepted (Ground Contact §1 — Phases 2–4 approved by owner 2026-12-10; Battle Damage §2 remains Proposed)
+- **Status:** Accepted (Ground Contact §1 accepted 2026-12-10; Battle Damage §2 accepted 2026-12-13 via [Spec 0034](../specs/0034-combat-simulation-and-structural-damage.md) and [ADR-0020](0020-inflight-structural-failure-and-damage-model.md))
 - **Date:** 2026-12-09
 - **Area:** flight-model, combat, net, aircraft data, art
 - **Related:** [ADR-0002](0002-flight-model.md), [ADR-0004](0004-networking.md),
