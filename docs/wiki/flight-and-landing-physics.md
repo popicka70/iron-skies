@@ -5,6 +5,8 @@ covers:
   - "src/IronSkies.FlightModel/Aero/**"
   - "src/IronSkies.FlightModel/Propulsion/**"
   - "src/IronSkies.FlightModel/Control/AutoTrim*"
+  - "src/IronSkies.FlightModel/Ai/**"
+  - "src/IronSkies.FlightModel/Combat/*Pilot.cs"
   - "src/IronSkies.FlightModel/World/GradedAirfieldGround.cs"
   - "src/IronSkies.FlightModel/World/RunwayGradeProfile.cs"
   - "game/assets/aircraft/*/aircraft.json"
@@ -26,6 +28,7 @@ related_specs:
   - "0023"
   - "0027"
   - "0034"
+  - "0036"
 ---
 
 # Flight & Landing Physics
@@ -36,6 +39,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 
 - **Engine-free & deterministic core:** `src/IronSkies.FlightModel` never references Godot. Inside `AircraftSimulator.Step`, **zero allocations**, fixed `1/240 s` timestep, **no `float`**, **no `System.Math` transcendentals** (`Sin/Cos/Atan2/Exp/Log/Pow` must go through `DeterministicMath`), no FMA, and deterministic iteration order.
 - **No weakening goldens:** Physics or aero edits must preserve or deliberately re-verify all 27 takeoff goldens (`tests/data/takeoff_goldens.json`), `--mission-test`, `--formation-test`, `--strike-test`, `--gunner-test`, and `FleetEnvelopeTests`.
+- **AI flies by the player's rules (spec 0036):** AI pilots act only through `Controls` on the real `AircraftSimulator`; with `PilotPerception` they act only on what they have seen (view/blind sectors, sun, reaction delay, noise, memory). G physiology is one shared integrator, `Ai/PilotGPhysiology` (player overlay and AI) — never fork its thresholds. Perception randomness is seeded `DeterministicRandom`, a fixed 25 draws per update.
 - **Inertial translational integration (ADR-0018):** Integrate velocity in the inertial world frame rather than pre-step body `-omega x v` projection, eliminating upward catapult spikes during hard turns and gear springback.
 
 ## Owner Feedback & Lessons Learned
@@ -53,6 +57,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 - Simulation step: `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs`
 - Aerodynamics & cruise stability: `src/IronSkies.FlightModel/Aero/AeroModel.cs`
 - Graded runway surface & landing tests: `RunwayGradeProfile.cs`, `tests/IronSkies.FlightModel.Tests/LandingPhysicsTests.cs`
+- AI senses: `Ai/PilotPerception.cs`, `Ai/PerceptionProfile.cs`, `Ai/PilotGPhysiology.cs`; throughput: `tools/sim_bench`
 
 ## Verification
 

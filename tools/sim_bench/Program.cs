@@ -5,7 +5,8 @@
 //             control signal, not steady cruise); episode resets on crash, low altitude,
 //             non-finite state or 120 s simulated.
 //   pursuit — 1v1 environment: two Spitfire Mk IX simulators, each driven by
-//             PursuitPilot against the other (two Step calls + two Compute calls per tick).
+//             PursuitPilot against the other (two Step calls + two Compute calls per tick),
+//             once all-seeing and once through PilotPerception (spec 0036 step 2).
 //   scaling — the single Spitfire scenario on 1..N independent threads (one simulator
 //             per thread). Parallelism lives only in this harness; the flight model
 //             itself stays single-threaded and deterministic.
@@ -14,6 +15,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
@@ -66,10 +68,13 @@ Console.WriteLine("| case | aircraft-steps/s | env ticks/s | µs/env tick | rese
 Console.WriteLine("| --- | ---: | ---: | ---: | ---: |");
 {
     AircraftDefinition def = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftDir, "spitfire-mk9"));
-    var r = RunPursuit(def, measureSeconds);
-    results.Add(r);
-    Console.WriteLine($"| {r.Case} | {r.StepsPerSecond:N0} | {r.StepsPerSecond / 2:N0} | " +
-        $"{2e6 / r.StepsPerSecond:F2} | {r.Resets} |");
+    foreach (bool perceive in new[] { false, true })
+    {
+        var r = RunPursuit(def, measureSeconds, perceive);
+        results.Add(r);
+        Console.WriteLine($"| {r.Case} | {r.StepsPerSecond:N0} | {r.StepsPerSecond / 2:N0} | " +
+            $"{2e6 / r.StepsPerSecond:F2} | {r.Resets} |");
+    }
 }
 Console.WriteLine();
 
@@ -96,7 +101,7 @@ Console.WriteLine();
 
 Result best = results.Where(r => r.Case.StartsWith("scaling", StringComparison.Ordinal))
     .OrderByDescending(r => r.StepsPerSecond).First();
-Result pursuit = results.Single(r => r.Case.StartsWith("pursuit", StringComparison.Ordinal));
+Result pursuit = results.Single(r => r.Case == "pursuit-spitfire-mk9-1v1");
 double pursuitScale = best.StepsPerSecond / results.Single(r => r.Case == "scaling-1").StepsPerSecond;
 double envTicksAllCores = pursuit.StepsPerSecond / 2 * pursuitScale;
 double decisionsPerSecond = envTicksAllCores / TicksPerDecision;
@@ -204,7 +209,7 @@ static Result RunSingle(AircraftDefinition def, string label, double seconds)
     return new Result(label, steps / sw.Elapsed.TotalSeconds, resets, env);
 }
 
-static Result RunPursuit(AircraftDefinition def, double seconds)
+static Result RunPursuit(AircraftDefinition def, double seconds, bool perceive)
 {
     AircraftSimulator a = null!, b = null!;
     PursuitPilot pa = null!, pb = null!;
@@ -217,15 +222,15 @@ static Result RunPursuit(AircraftDefinition def, double seconds)
         a = new AircraftSimulator(def, AircraftState.CreateAirborne(def, 3000.0, 140.0, 0.0, 0.0, 0.0));
         b = new AircraftSimulator(def, AircraftState.CreateAirborne(def, 3200.0, 140.0,
             DeterministicMath.Pi, 300.0 + 50.0 * (episode % 5), 2500.0));
-        pa = new PursuitPilot();
-        pb = new PursuitPilot();
+        pa = perceive ? new PursuitPilot(new PilotPerception(seed: 1UL + (ulong)episode)) : new PursuitPilot();
+        pb = perceive ? new PursuitPilot(new PilotPerception(seed: 1000UL + (ulong)episode)) : new PursuitPilot();
         t = 0.0;
     }
 
     void Tick()
     {
-        Controls ca = pa.Compute(a.State, b.State, Dt);
-        Controls cb = pb.Compute(b.State, a.State, Dt);
+        Controls ca = pa.Compute(a.State, b.State, Dt, null, a.Telemetry.LoadFactorG);
+        Controls cb = pb.Compute(b.State, a.State, Dt, null, b.Telemetry.LoadFactorG);
         a.Step(ca, Dt);
         b.Step(cb, Dt);
         t += Dt;
@@ -255,7 +260,8 @@ static Result RunPursuit(AircraftDefinition def, double seconds)
         ticks += 2400;
     }
     sw.Stop();
-    return new Result("pursuit-spitfire-mk9-1v1", 2 * ticks / sw.Elapsed.TotalSeconds, resets);
+    return new Result(perceive ? "pursuit-spitfire-mk9-1v1-perception" : "pursuit-spitfire-mk9-1v1",
+        2 * ticks / sw.Elapsed.TotalSeconds, resets);
 }
 
 static Result RunScaling(AircraftDefinition def, int threads, double seconds)
