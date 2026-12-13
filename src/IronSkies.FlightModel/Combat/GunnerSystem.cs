@@ -380,7 +380,10 @@ public sealed class GunnerSystem
             return;
         }
 
-        m.Cooldown -= dt;
+        if (m.Cooldown > 0.0)
+        {
+            m.Cooldown = DeterministicMath.Max(0.0, m.Cooldown - dt);
+        }
 
         // Per-skill gunnery parameters (rework 3): the aim-wobble amplitude, the
         // lead-bias draw, the bias decay time constant (tracer correction), the
@@ -607,7 +610,7 @@ public sealed class GunnerSystem
         }
 
         m.Ammo--;
-        m.Cooldown += 60.0 / m.Def.Gun.RoundsPerMinute;
+        m.Cooldown = 60.0 / m.Def.Gun.RoundsPerMinute;
     }
 
     private void SpawnProjectile(int mountIndex, Vec3 position, Vec3 velocity, double damage, int burstId)

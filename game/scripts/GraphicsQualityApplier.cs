@@ -126,27 +126,9 @@ internal static class GraphicsQualityApplier
             environment.VolumetricFogTemporalReprojectionAmount = 0.85f;
         }
 
-        bool sdfgiOn = profile.SdfgiEnabled && volumetric.SdfgiEnabled;
-        environment.SdfgiEnabled = sdfgiOn;
-        if (sdfgiOn)
-        {
-            float minCell = (float)profile.SdfgiMinCellSize;
-            float cascade0 = minCell * 64.0f;
-            float maxDist = cascade0 * Mathf.Pow(2.0f, Math.Max(0, profile.SdfgiCascades - 1));
-            environment.SdfgiCascades = profile.SdfgiCascades;
-            environment.SdfgiMinCellSize = minCell;
-            environment.SdfgiCascade0Distance = cascade0;
-            environment.SdfgiMaxDistance = maxDist;
-            environment.SdfgiBounceFeedback = (float)(volumetric.SdfgiBounceFeedback > 0.0
-                ? volumetric.SdfgiBounceFeedback
-                : profile.SdfgiBounceFeedback);
-            environment.SdfgiEnergy = (float)(volumetric.SdfgiEnergy > 0.0
-                ? volumetric.SdfgiEnergy
-                : profile.SdfgiEnergy);
-            environment.SdfgiUseOcclusion = true;
-            environment.SdfgiReadSkyLight = true;
-            environment.SdfgiYScale = Godot.Environment.SdfgiyScale.Scale100Percent;
-        }
+        // World meshes/terrain use GIMode.Disabled (Spec 0031), so enabling SDFGI at runtime triggers
+        // synchronous Vulkan shader compilation and 6-cascade voxelization stalls for no outdoor gain.
+        environment.SdfgiEnabled = false;
     }
 
     private static void ApplyEnvironment(
@@ -229,7 +211,7 @@ internal static class GraphicsQualityApplier
     private static void ApplyRenderingServerQuality(in GraphicsQualityProfile profile, bool uhdHigh)
     {
         RenderingServer.DirectionalShadowAtlasSetSize(
-            profile.DirectionalShadowResolution,
+            Math.Min(profile.DirectionalShadowResolution, 4096),
             is16Bits: true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(
             uhdHigh
@@ -260,17 +242,7 @@ internal static class GraphicsQualityApplier
             RenderingServer.EnvironmentSetVolumetricFogFilterActive(true);
         }
 
-        if (profile.SdfgiEnabled)
-        {
-            RenderingServer.EnvironmentSetSdfgiRayCount(
-                profile.SdfgiCascades >= 6
-                    ? RenderingServer.EnvironmentSdfgiRayCount.Count16
-                    : RenderingServer.EnvironmentSdfgiRayCount.Count8);
-            RenderingServer.EnvironmentSetSdfgiFramesToConverge(
-                RenderingServer.EnvironmentSdfgiFramesToConverge.In10Frames);
-            RenderingServer.EnvironmentSetSdfgiFramesToUpdateLight(
-                RenderingServer.EnvironmentSdfgiFramesToUpdateLight.In4Frames);
-        }
+        // Skip runtime SDFGI tuning to match environment.SdfgiEnabled = false above.
     }
 
     private static Godot.Environment.ToneMapper MapTonemap(GraphicsTonemapMode mode) => mode switch

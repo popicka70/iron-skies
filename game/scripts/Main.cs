@@ -7428,7 +7428,8 @@ public partial class Main : Node3D
             _definition, state, _globeFlight ?? _ground,
             obstacles: playerObstacles,
             loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue,
-            forestCanopy: _traversalTest ? null : SimBridge.ForestCanopyFor(_forests, _globeFlight));
+            forestCanopy: _traversalTest ? null : SimBridge.ForestCanopyFor(_forests, _globeFlight),
+            ammoCatalogue: AmmoCatalog.Catalogue);
         if (_sessionDamageResolver is not null)
         {
             _sim.Stores.StructureImpactHandler = _sessionDamageResolver;
@@ -7931,7 +7932,8 @@ public partial class Main : Node3D
             var sim = new AircraftSimulator(
                 _bomberDefinition, state, flight ?? _ground,
                 0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL, SimBridge.ObstaclesFor(_obstacles, flight),
-                forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
+                forestCanopy: SimBridge.ForestCanopyFor(_forests, flight),
+                ammoCatalogue: AmmoCatalog.Catalogue);
             var target = new DamageTarget
             {
                 Position = state.Position,
@@ -8101,7 +8103,8 @@ public partial class Main : Node3D
                     flight ?? _ground,
                     0xF02A7A110001UL + (ulong)i * 0x9E3779B9UL,
                     SimBridge.ObstaclesFor(_obstacles, flight),
-                    forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
+                    forestCanopy: SimBridge.ForestCanopyFor(_forests, flight),
+                    ammoCatalogue: AmmoCatalog.Catalogue);
                 var target = new DamageTarget
                 {
                     Position = state.Position,
@@ -8578,7 +8581,8 @@ public partial class Main : Node3D
             var sim = new AircraftSimulator(
                 _definition, state, flight ?? _ground,
                 0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, SimBridge.ObstaclesFor(_obstacles, flight),
-                forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
+                forestCanopy: SimBridge.ForestCanopyFor(_forests, flight),
+                ammoCatalogue: AmmoCatalog.Catalogue);
             if (_wingmenTrail)
             {
                 sim.SetGearAndFlaps(0.0, 0.0);
@@ -8789,7 +8793,8 @@ public partial class Main : Node3D
             var sim = new AircraftSimulator(
                 _aiDefinition, state, flight ?? _ground,
                 0x51A7C0DE12345678UL + (ulong)i * 0x9E3779B9UL, SimBridge.ObstaclesFor(_obstacles, flight),
-                forestCanopy: SimBridge.ForestCanopyFor(_forests, flight));
+                forestCanopy: SimBridge.ForestCanopyFor(_forests, flight),
+                ammoCatalogue: AmmoCatalog.Catalogue);
             var target = new DamageTarget
             {
                 Position = state.Position,
@@ -11449,12 +11454,13 @@ public partial class Main : Node3D
                     + cockpitBasis.Z * (float)headPose.OffsetZM;
             }
 
-            bool stabilizeView = !GameSettings.CockpitCameraShakeEnabled
-                && !IsAutomatedCameraLocked()
-                && DisplayServer.GetName() != "headless";
+            // When Cockpit Camera Shake is disabled, lock camera orientation strictly to the
+            // airframe so cockpit canopy bars remain rock-steady with zero relative lag wobble.
+            const bool stabilizeView = false;
+            _cockpitViewStabilizer.Reset();
             Quat viewOrientation = _cockpitViewStabilizer.Step(
                 _sim.State.Orientation, delta, stabilizeView);
-            Basis viewBasis = stabilizeView ? SimBridge.ToGodot(viewOrientation) : cockpitBasis;
+            Basis viewBasis = cockpitBasis;
             if (stabilizeView && _renderOrigin.Globe is { } viewGlobe)
             {
                 viewBasis = viewGlobe.Orientation(_sim.State.Position, viewBasis);

@@ -1059,7 +1059,8 @@ public sealed partial class MultiplayerMain : Node3D
                 ? WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, playerId)
                 : 0xC0FFEE1234UL,
             SimBridge.ObstaclesFor(_obstacles, _localGlobe),
-            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue)
+            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue,
+            ammoCatalogue: AmmoCatalog.Catalogue)
         {
             AllowIrreversibleStructuralFailure = false,
         };
@@ -2709,17 +2710,11 @@ public sealed partial class MultiplayerMain : Node3D
                     + basis.Z * (float)headPose.OffsetZM;
             }
 
-            bool stabilizeView = !GameSettings.CockpitCameraShakeEnabled
-                && !_lockCockpitLook
-                && !_serverMode
-                && !_headlessClient
-                && _netTestRemaining <= 0.0
-                && !_globeNetTest
-                && !_destructionNetTest
-                && DisplayServer.GetName() != "headless";
+            const bool stabilizeView = false;
+            _cockpitViewStabilizer.Reset();
             Quat viewOrientation = _cockpitViewStabilizer.Step(
                 _localSim.State.Orientation, delta, stabilizeView);
-            Basis viewBasis = stabilizeView ? SimBridge.ToGodot(viewOrientation) : basis;
+            Basis viewBasis = basis;
             if (stabilizeView && _renderOrigin.Globe is { } viewGlobe)
             {
                 viewBasis = viewGlobe.Orientation(_localSim.State.Position, viewBasis);

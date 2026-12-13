@@ -217,8 +217,6 @@ public sealed partial class CombatVisual : Node3D
     private MultiMesh? _tracerSmoke;
     private MultiMeshInstance3D? _tracerSmokeNode;
     private ShaderMaterial? _tracerSmokeMat;
-    private OmniLight3D? _muzzleFlashLight;
-    private float _muzzleFlashTimer;
     private float _lastNightBoost = 1.0f;
     private int _tracerCount;
 
@@ -373,16 +371,6 @@ public sealed partial class CombatVisual : Node3D
             };
             AddChild(_tracerSmokeNode);
         }
-
-        _muzzleFlashLight = new OmniLight3D
-        {
-            Name = "PlayerNightMuzzleFlash",
-            LightColor = new Color(1.0f, 0.72f, 0.35f),
-            LightEnergy = 0.0f,
-            OmniRange = 22.0f,
-            Visible = false,
-        };
-        AddChild(_muzzleFlashLight);
         if (Globe is not null)
         {
             _netStores = new MultiMesh
@@ -612,11 +600,11 @@ public sealed partial class CombatVisual : Node3D
         int spitfireCount = 0;
         int calibratedCount = 0;
         int smokeCount = 0;
-        bool playerFreshShot = false;
 
         // Fixed-gun rounds: belt-configured ammunition uses pyrotechnic TracerVisualModel
         // (ignition delay, velocity-proportional shutter streak, spectral glow/Glimmspur, and
-        // trailing smoke ribbon). Non-belt legacy tests keep FleetCombatFxModel classification.
+        // trailing smoke ribbon). Non-belt guns keep FleetCombatFxModel classification with
+        // daylight presentation thickness and smoke ribbons.
         for (int s = 0; s < _sims.Count; s++)
         {
             AircraftSimulator sim = _sims[s];
@@ -626,15 +614,7 @@ public sealed partial class CombatVisual : Node3D
             for (int p = 0; p < sim.Weapons.Projectiles.Count; p++)
             {
                 Projectile projectile = sim.Weapons.Projectiles[p];
-                if (s == 0 && projectile.Age < 0.03)
-                {
-                    playerFreshShot = true;
-                }
-
-                WeaponDefinition? slotDef = projectile.SlotIndex >= 0 && projectile.SlotIndex < sim.Weapons.SlotCount
-                    ? sim.Weapons.SlotDefinition(projectile.SlotIndex)
-                    : null;
-                if (slotDef?.BeltId is not null)
+                if (sim.Weapons.SlotHasBelt(projectile.SlotIndex))
                 {
                     if (projectile.TracerColor == TracerColorKind.None)
                     {
@@ -731,13 +711,25 @@ public sealed partial class CombatVisual : Node3D
                             tail += shift;
                         }
                     }
+                    float visThickness = style.ThicknessM * 2.4f * thicknessBoost;
                     AddSpitfireTracer(
                         head,
                         tail,
-                        style.ThicknessM * thicknessBoost,
+                        visThickness,
                         style.Kind == SpitfireCombatFxModel.TracerKind.BrowningMg ? 1.0f : 0.0f,
                         (float)projectile.Age,
                         ref spitfireCount);
+                    if (_tracerSmoke is not null && projectile.Age > 0.035 && projectile.Age < 2.2)
+                    {
+                        Vector3 smokeTail = CombatPosition(projectile.Position - projectile.Velocity * System.Math.Min(projectile.Age, 0.085));
+                        AddTracerSmoke(
+                            tail,
+                            smokeTail,
+                            visThickness * 1.9f,
+                            (projectile.RoundIndex * 0.53f) % 1.0f,
+                            0.30f,
+                            ref smokeCount);
+                    }
                     continue;
                 }
 
@@ -863,26 +855,6 @@ public sealed partial class CombatVisual : Node3D
         {
             _tracerSmoke.VisibleInstanceCount = smokeCount;
             _tracerSmokeNode.Visible = smokeCount > 0;
-        }
-        if (_muzzleFlashLight is not null)
-        {
-            float flashEnergy = TracerVisualModel.ComputeNightMuzzleFlashEnergy(sunElev);
-            if (playerFreshShot && flashEnergy > 0.05f && _sims.Count > 0)
-            {
-                _muzzleFlashTimer = 0.045f;
-                Vec3 muzzlePos = _sims[0].State.Position + _sims[0].State.Orientation.Rotate(new Vec3(1.8, 0.0, 0.0));
-                _muzzleFlashLight.Position = CombatPosition(muzzlePos);
-                _muzzleFlashLight.LightEnergy = flashEnergy;
-                _muzzleFlashLight.Visible = true;
-            }
-            else if (_muzzleFlashTimer > 0.0f)
-            {
-                _muzzleFlashTimer -= (float)delta;
-                if (_muzzleFlashTimer <= 0.0f)
-                {
-                    _muzzleFlashLight.Visible = false;
-                }
-            }
         }
         _tracerCount = count + spitfireCount + calibratedCount;
     }
@@ -1021,6 +993,8 @@ public sealed partial class CombatVisual : Node3D
             return;
         }
 
+        const int maxImpactsPerFrame = 12;
+        int spawnedThisFrame = 0;
         int gunnerLimit = System.Math.Min(_trackedGunnerCount, _gunners.Count);
         for (int g = 0; g < gunnerLimit; g++)
         {
@@ -1034,7 +1008,7 @@ public sealed partial class CombatVisual : Node3D
                 ref TrackedGunnerSlot prev = ref _gunnerTrack[baseIdx + slot];
                 bool nowActive = gunner.TryGetProjectile(slot, out int id, out Vec3 pos, out Vec3 vel);
 
-                if (prev.Active && (!nowActive || id != prev.Id))
+                if (prev.Active && (!nowActive || id != prev.Id) && spawnedThisFrame < maxImpactsPerFrame)
                 {
                     if (prev.AgeEstimate < 3.65f)
                     {
@@ -1057,6 +1031,7 @@ public sealed partial class CombatVisual : Node3D
                         if (targetHit)
                         {
                             SpawnLiveImpact(predicted, ProjectileImpactKind.Target, 12.7, explosive: false);
+                            spawnedThisFrame++;
                         }
                         else if (Globe is null && _groundHeightAt is not null)
                         {
@@ -1068,6 +1043,7 @@ public sealed partial class CombatVisual : Node3D
                                     ProjectileImpactKind.Ground,
                                     12.7,
                                     explosive: false);
+                                spawnedThisFrame++;
                             }
                         }
                     }

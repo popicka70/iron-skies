@@ -2610,6 +2610,34 @@ public sealed partial class AircraftVisual : Node3D
             0.0f, 0.0f, Mathf.DegToRad(startDegrees + fraction * sweepDegrees));
     }
 
+    private void CachePartNodes(Node root)
+    {
+        if (root is Node3D node3D)
+        {
+            string name = node3D.Name.ToString();
+            if (name.StartsWith("Part_", StringComparison.Ordinal))
+            {
+                if (Enum.TryParse(name.AsSpan(5), out AirframePartId partId))
+                {
+                    _partNodes[(int)partId] = node3D;
+                }
+            }
+            else if (name.StartsWith("Stub_", StringComparison.Ordinal))
+            {
+                if (Enum.TryParse(name.AsSpan(5), out AirframePartId partId))
+                {
+                    _stubNodes[(int)partId] = node3D;
+                }
+            }
+        }
+
+        int childCount = root.GetChildCount();
+        for (int i = 0; i < childCount; i++)
+        {
+            CachePartNodes(root.GetChild(i));
+        }
+    }
+
     public void UpdateRemoteAirframeDamage(
         AirframeDamageState? damage,
         Vec3 positionEnu,
@@ -2633,12 +2661,7 @@ public sealed partial class AircraftVisual : Node3D
         if (!_partNodesCached)
         {
             _partNodesCached = true;
-            for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
-            {
-                string partName = ((AirframePartId)i).ToString();
-                _partNodes[i] = FindChild($"Part_{partName}", true, false) as Node3D;
-                _stubNodes[i] = FindChild($"Stub_{partName}", true, false) as Node3D;
-            }
+            CachePartNodes(this);
         }
 
         uint newMask = damage.DetachedMask;

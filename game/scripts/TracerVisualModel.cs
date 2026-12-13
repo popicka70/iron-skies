@@ -61,18 +61,18 @@ public static class TracerVisualModel
         float speed = float.IsFinite((float)speedMs) ? MathF.Max(50.0f, (float)speedMs) : 750.0f;
         float length = Math.Clamp(speed * ShutterExposureSeconds, MinStreakMeters, MaxStreakMeters);
         float calNorm = Math.Clamp((float)(caliberMm / 20.0), 0.35f, 1.6f);
-        float thickness = Math.Clamp(0.055f + 0.045f * calNorm, 0.05f, 0.14f);
+        float thickness = Math.Clamp(0.14f + 0.10f * calNorm, 0.14f, 0.28f);
 
         (float r, float g, float b, float boostCap) = color switch
         {
-            TracerColorKind.Red => (1.60f, 0.26f, 0.06f, 2.4f),
-            TracerColorKind.Orange => (1.65f, 0.68f, 0.14f, 2.4f),
-            TracerColorKind.YellowWhite => (1.58f, 1.40f, 0.85f, 2.2f),
-            TracerColorKind.White => (1.55f, 1.50f, 1.38f, 2.1f),
-            TracerColorKind.Green => (0.35f, 1.55f, 0.48f, 2.2f),
+            TracerColorKind.Red => (2.20f, 0.35f, 0.08f, 2.4f),
+            TracerColorKind.Orange => (2.30f, 0.95f, 0.18f, 2.4f),
+            TracerColorKind.YellowWhite => (2.20f, 1.95f, 1.15f, 2.2f),
+            TracerColorKind.White => (2.10f, 2.05f, 1.85f, 2.1f),
+            TracerColorKind.Green => (0.45f, 2.15f, 0.62f, 2.2f),
             // Night-fighter Glimmspur: subdued ember glow that preserves dark adaptation.
-            TracerColorKind.DimGlimmspur => (0.48f, 0.22f, 0.07f, 1.15f),
-            _ => (1.50f, 0.60f, 0.12f, 2.0f),
+            TracerColorKind.DimGlimmspur => (0.55f, 0.25f, 0.08f, 1.15f),
+            _ => (2.10f, 0.85f, 0.16f, 2.0f),
         };
 
         float clampedBoost = MathF.Min(MathF.Max(1.0f, nightBoost), boostCap);
@@ -80,7 +80,7 @@ public static class TracerVisualModel
         float intensity = baseIntensity * igniteRamp * burnEnvelope * clampedBoost;
         float smokeOpacity = color == TracerColorKind.DimGlimmspur
             ? 0.08f * burnEnvelope
-            : Math.Clamp(0.28f * igniteRamp * burnEnvelope * calNorm, 0.0f, 0.42f);
+            : Math.Clamp(0.36f * igniteRamp * burnEnvelope * calNorm, 0.0f, 0.52f);
 
         return new TracerVisualSample(
             Visible: intensity > 0.005f,

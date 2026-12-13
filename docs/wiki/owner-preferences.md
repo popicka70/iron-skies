@@ -7,12 +7,14 @@ related_adrs:
   - "0015"
   - "0017"
   - "0018"
+  - "0021"
   - "0022"
 related_specs:
   - "0016"
   - "0024"
   - "0026"
   - "0028"
+  - "0034"
   - "0035"
 ---
 
@@ -35,7 +37,8 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Camera defaults & controls feel:**
   - `C` cycles `Cockpit <-> Chase` only (`Top` stays on `F5`).
   - **Fly-By (`F3`)** must behave as a true fly-by pass when automatic and stay cleanly where placed when positioned with the mouse — never drift overhead or snap away.
-  - **Cockpit camera shake** defaults to **OFF** and must visibly stabilize the pilot's view against airframe vibration, recoil, and turbulence micro-tremors while still tracking intentional flight maneuvers.
+  - **Cockpit camera shake** defaults to **OFF**, and when disabled the camera stays rigidly locked to the airframe with zero relative canopy-bar lag or wobble (do not run view-stabilizer angular lag against cockpit frames when shake is off).
+  - **Daylight tracer visibility & instant Ultra switching:** Gunfire tracers must read clearly in bright sunlight via view-space screen-space minimum pixel expansion + HDR core contrast + subtle smoke ribbons (`tracer_streak.gdshader`, `spitfire_tracer.gdshader`), and switching graphics presets to **Ultra** must remain responsive without synchronous multi-second SDFGI stalls.
   - **Cockpit head movement** supports ±145° horizontal neck rotation, HAT/key panning, and filtered 6-DOF OpenTrack UDP without injecting artificial in-game head wobble on top.
   - **Cockpit FOV** defaults to 3 hotkey presets (`[` / `\` / `]`) with optional joystick-axis mode in settings.
 - **Flight & landing believability:**
