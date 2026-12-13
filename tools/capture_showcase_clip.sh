@@ -1,0 +1,276 @@
+#!/usr/bin/env bash
+# Record a YouTube-ready 4K/HD showcase MP4 directly from Iron Skies (Godot Movie Maker + ffmpeg).
+#
+# Uses isolated XDG_DATA_HOME via tools/lib/godot_profile.sh and serializes GPU access
+# via /tmp/iron-skies-gpu.lock so user settings.cfg is never touched.
+#
+# Usage:
+#   ./tools/capture_showcase_clip.sh --preset normandy-p51d [options] [-- <extra Main.tscn flags>]
+#   ./tools/capture_showcase_clip.sh --list-presets
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+PRESET="normandy-p51d"
+RESOLUTION="3840x2160"
+FPS=60
+SECONDS_LEN=12
+OUT_FILE=""
+THUMB_FILE=""
+CRF=""
+CODEC="auto"
+DRY_RUN=0
+EXTRA_ARGS=()
+
+usage() {
+  cat <<'EOF'
+Usage: capture_showcase_clip.sh [options] [-- <extra Main.tscn flags>]
+
+Options:
+  --preset <name>       Curated preset (default: normandy-p51d). Use 'custom' with '-- ...'
+  --list-presets        Print available curated presets and exit
+  --resolution <WxH>    Render resolution (default: 3840x2160)
+  --fps <int>           Fixed Movie Maker FPS (default: 60)
+  --seconds <int>       Clip duration in seconds (default: 12)
+  --out <file.mp4>      Output MP4 path (default: build/youtube-clips/<preset>-<WxH>-<fps>fps.mp4)
+  --thumbnail <file>    Optional 1280x720 thumbnail JPEG extracted at 40% clip duration
+  --codec <name>        Video encoder: auto|libx264|libsvtav1|libvpx-vp9|libopenh264 (default: auto)
+  --crf <int>           Codec CRF quality override (default: 16 x264, 22 av1/vp9)
+  --dry-run             Print planned Godot + ffmpeg commands without running them
+  -h, --help            Show this help
+EOF
+}
+
+pick_video_encoder() {
+  if [ "$CODEC" != "auto" ]; then
+    echo "$CODEC"
+    return 0
+  fi
+  local available
+  available="$(ffmpeg -hide_banner -encoders 2>/dev/null || true)"
+  for candidate in libx264 libsvtav1 libvpx-vp9 libopenh264; do
+    if grep -qE "(^|[[:space:]])${candidate}([[:space:]]|$)" <<< "$available"; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+  echo "capture_showcase_clip.sh: no supported video encoder (libx264/libsvtav1/libvpx-vp9/libopenh264) in ffmpeg" >&2
+  return 1
+}
+
+list_presets() {
+  cat <<'EOF'
+normandy-p51d         P-51D-25 Mustang over the Normandy coast (clear-summer golden hour)
+carpathians-clouds    Spitfire LF Mk IX over the Carpathians in volumetric thunderstorms
+paris-b17g            B-17G Flying Fortress past the Eiffel Tower, Les Invalides & Seine
+spitfire-cockpit-alps Spitfire LF Mk IX 3D hero cockpit over snow-capped Alpine peaks
+bf110-night-caen      Bf 110 G-4 UV Schwarzlicht night cockpit over 1944 blackout Caen
+giza-he111            He 111 H-16 in round-Earth --globe mode over Giza Pyramids & Nile
+custom                Use only user flags passed after '--'
+EOF
+}
+
+preset_args_for() {
+  case "$1" in
+    normandy-p51d)
+      echo "--theatre europe-1944 --aircraft p51d-25 --weather clear-summer --bandits 0 --wingmen 0 --spawn-east 1400 --spawn-north 10400 --altitude 380 --heading 285 --sun-elevation 14 --camera chase --chase-yaw -134 --chase-pitch 10 --chase-distance 11.5"
+      ;;
+    carpathians-clouds)
+      echo "--theatre europe-1944 --aircraft spitfire-mk9 --weather 08-rhine-elba-thunderstorms --bandits 0 --wingmen 0 --spawn-lat 49.05 --spawn-lon 19.65 --altitude 2200 --heading 85 --sun-elevation 16 --camera chase --chase-yaw -122 --chase-pitch 9 --chase-distance 11.0"
+      ;;
+    paris-b17g)
+      echo "--theatre europe-1944 --aircraft b17g --weather calm --bandits 0 --wingmen 0 --spawn-east 195180 --spawn-north -30820 --altitude 540 --heading 72 --sun-elevation 24 --camera chase --chase-yaw -34 --chase-pitch 15 --chase-distance 27"
+      ;;
+    spitfire-cockpit-alps)
+      echo "--theatre europe-1944 --aircraft spitfire-mk9 --weather calm --bandits 0 --wingmen 0 --spawn-east 785000 --spawn-north -214000 --altitude 3800 --heading 60 --sun-elevation 24 --camera cockpit --look-yaw 0.04 --look-pitch -0.08 --cockpit-fov 68"
+      ;;
+    bf110-night-caen)
+      echo "--theatre europe-1944 --aircraft bf110-g4 --weather calm --bandits 0 --wingmen 0 --spawn-east -300 --spawn-north -4800 --altitude 480 --heading 12 --sun-elevation -10 --camera cockpit --look-yaw 0.0 --look-pitch -0.10 --cockpit-fov 72"
+      ;;
+    giza-he111)
+      echo "--theatre europe-1944 --globe --aircraft he111-h16 --weather desert-clear --bandits 0 --wingmen 0 --spawn-lat 29.954 --spawn-lon 31.116 --altitude 410 --heading 42 --sun-elevation 13.5 --camera chase --chase-yaw -22 --chase-pitch 13 --chase-distance 17.0"
+      ;;
+    custom)
+      echo ""
+      ;;
+    *)
+      echo "capture_showcase_clip.sh: unknown preset '$1' (use --list-presets)" >&2
+      return 2
+      ;;
+  esac
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --preset)
+      PRESET="${2:-}"; shift 2 ;;
+    --list-presets)
+      list_presets; exit 0 ;;
+    --resolution)
+      RESOLUTION="${2:-}"; shift 2 ;;
+    --fps)
+      FPS="${2:-}"; shift 2 ;;
+    --seconds)
+      SECONDS_LEN="${2:-}"; shift 2 ;;
+    --out)
+      OUT_FILE="${2:-}"; shift 2 ;;
+    --thumbnail)
+      THUMB_FILE="${2:-}"; shift 2 ;;
+    --codec)
+      CODEC="${2:-}"; shift 2 ;;
+    --crf)
+      CRF="${2:-}"; shift 2 ;;
+    --dry-run)
+      DRY_RUN=1; shift ;;
+    -h|--help)
+      usage; exit 0 ;;
+    --)
+      shift
+      EXTRA_ARGS=("$@")
+      break ;;
+    *)
+      echo "capture_showcase_clip.sh: unknown argument '$1'" >&2
+      usage >&2
+      exit 2 ;;
+  esac
+done
+
+if ! [[ "$RESOLUTION" =~ ^[0-9]+x[0-9]+$ ]]; then
+  echo "capture_showcase_clip.sh: --resolution must be WxH (got '$RESOLUTION')" >&2
+  exit 2
+fi
+if ! [[ "$FPS" =~ ^[0-9]+$ ]] || [ "$FPS" -le 0 ]; then
+  echo "capture_showcase_clip.sh: --fps must be a positive integer (got '$FPS')" >&2
+  exit 2
+fi
+if ! [[ "$SECONDS_LEN" =~ ^[0-9]+$ ]] || [ "$SECONDS_LEN" -le 0 ]; then
+  echo "capture_showcase_clip.sh: --seconds must be a positive integer (got '$SECONDS_LEN')" >&2
+  exit 2
+fi
+case "$CODEC" in
+  auto|libx264|libsvtav1|libvpx-vp9|libopenh264) ;;
+  *)
+    echo "capture_showcase_clip.sh: unsupported --codec '$CODEC'" >&2
+    exit 2 ;;
+esac
+
+PRESET_STR="$(preset_args_for "$PRESET")"
+read -r -a PRESET_ARGS <<< "$PRESET_STR"
+
+if [ -z "$OUT_FILE" ]; then
+  OUT_FILE="$ROOT/build/youtube-clips/${PRESET}-${RESOLUTION}-${FPS}fps.mp4"
+elif [[ "$OUT_FILE" != /* ]]; then
+  OUT_FILE="$ROOT/$OUT_FILE"
+fi
+if [ -n "$THUMB_FILE" ] && [[ "$THUMB_FILE" != /* ]]; then
+  THUMB_FILE="$ROOT/$THUMB_FILE"
+fi
+
+FRAMES=$((FPS * SECONDS_LEN))
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/iron-skies-clip.XXXXXX")"
+RAW_AVI="$TMP_DIR/capture.avi"
+cleanup() {
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
+
+# Important: --quit-after <frames> BEFORE '--' is Godot's Movie Maker frame cap,
+# whereas '--quit-after <sec>' after '--' is Main.cs's wall-clock quit timer.
+GODOT_CMD=(
+  godot --path game
+  --windowed
+  --resolution "$RESOLUTION"
+  --fixed-fps "$FPS"
+  --write-movie "$RAW_AVI"
+  --quit-after "$FRAMES"
+  scenes/Main.tscn
+  --
+  --no-fullscreen --air-start --autopilot --no-hud
+)
+if [ "${#PRESET_ARGS[@]}" -gt 0 ]; then
+  GODOT_CMD+=("${PRESET_ARGS[@]}")
+fi
+if [ "${#EXTRA_ARGS[@]}" -gt 0 ]; then
+  GODOT_CMD+=("${EXTRA_ARGS[@]}")
+fi
+
+if [ "$DRY_RUN" -eq 1 ]; then
+  printf 'GODOT_CMD:'
+  printf ' %q' "${GODOT_CMD[@]}"
+  printf '\n'
+  printf 'OUT_FILE: %s\n' "$OUT_FILE"
+  printf 'FRAMES: %s (%ss @ %sfps)\n' "$FRAMES" "$SECONDS_LEN" "$FPS"
+  printf 'CODEC: %s\n' "$CODEC"
+  if [ -n "$THUMB_FILE" ]; then
+    printf 'THUMB_FILE: %s\n' "$THUMB_FILE"
+  fi
+  exit 0
+fi
+
+for bin in godot ffmpeg ffprobe flock; do
+  if ! command -v "$bin" >/dev/null 2>&1; then
+    echo "capture_showcase_clip.sh: required tool '$bin' not found in PATH" >&2
+    exit 1
+  fi
+done
+
+source "$ROOT/tools/lib/godot_profile.sh"
+isolate_godot_profile showcase_clip
+
+mkdir -p "$(dirname "$OUT_FILE")"
+rm -f game/assets/terrain/rock/rock
+
+TIMEOUT_SECS=$((SECONDS_LEN * 10 + 180))
+flock --no-fork -w 300 /tmp/iron-skies-gpu.lock timeout "$TIMEOUT_SECS" "${GODOT_CMD[@]}"
+
+if [ ! -s "$RAW_AVI" ]; then
+  echo "capture_showcase_clip.sh: Godot did not produce '$RAW_AVI'" >&2
+  exit 1
+fi
+
+HAS_AUDIO=0
+if [ -n "$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "$RAW_AVI" || true)" ]; then
+  HAS_AUDIO=1
+fi
+
+SELECTED_ENCODER="$(pick_video_encoder)"
+TARGET_W="${RESOLUTION%x*}"
+TARGET_H="${RESOLUTION#*x}"
+RAW_DIMS="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$RAW_AVI" | head -n 1 || true)"
+
+FFMPEG_CMD=(ffmpeg -y -v warning -i "$RAW_AVI")
+if [ -n "$RAW_DIMS" ] && [ "$RAW_DIMS" != "$RESOLUTION" ]; then
+  FFMPEG_CMD+=(-vf "scale=${TARGET_W}:${TARGET_H}:flags=lanczos")
+fi
+
+case "$SELECTED_ENCODER" in
+  libx264)
+    FFMPEG_CMD+=(-c:v libx264 -preset slow -crf "${CRF:-16}" -pix_fmt yuv420p) ;;
+  libsvtav1)
+    FFMPEG_CMD+=(-c:v libsvtav1 -preset 6 -crf "${CRF:-22}" -pix_fmt yuv420p) ;;
+  libvpx-vp9)
+    FFMPEG_CMD+=(-c:v libvpx-vp9 -b:v 0 -crf "${CRF:-22}" -pix_fmt yuv420p) ;;
+  libopenh264)
+    FFMPEG_CMD+=(-c:v libopenh264 -b:v 35M -pix_fmt yuv420p) ;;
+esac
+FFMPEG_CMD+=(-movflags +faststart)
+
+if [ "$HAS_AUDIO" -eq 1 ]; then
+  FFMPEG_CMD+=(-c:a aac -b:a 384k -ar 48000)
+else
+  FFMPEG_CMD+=(-an)
+fi
+FFMPEG_CMD+=("$OUT_FILE")
+echo "Transcoding with $SELECTED_ENCODER (source=$RAW_DIMS -> target=$RESOLUTION)..."
+"${FFMPEG_CMD[@]}"
+
+if [ -n "$THUMB_FILE" ]; then
+  mkdir -p "$(dirname "$THUMB_FILE")"
+  THUMB_AT="$(python3 -c "print(f'{max(0.0, $SECONDS_LEN * 0.40):.2f}')")"
+  ffmpeg -y -v warning -ss "$THUMB_AT" -i "$OUT_FILE" -frames:v 1 -update 1 \
+    -vf "scale=1280:720:flags=lanczos" -q:v 2 "$THUMB_FILE"
+fi
+
+echo "Wrote showcase clip: $OUT_FILE"
+ffprobe -v error -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate -of compact "$OUT_FILE"

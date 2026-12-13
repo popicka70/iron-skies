@@ -1,0 +1,209 @@
+# Iron Skies — YouTube Channel Launch Kit
+
+This directory holds the ready-to-upload YouTube channel branding assets, copy, playlist taxonomy, showcase production plan, and official OAuth2 upload workflow for **Iron Skies** (under your **Rum2Cajs** Google / YouTube account).
+
+---
+
+## 1. Quick 30-Second Channel Creation (YouTube Web UI)
+
+YouTube Data API v3 does not support creating new channels or Brand Accounts programmatically, so create the channel once in your browser:
+
+1. Sign in to [youtube.com/account](https://www.youtube.com/account) under your **Rum2Cajs** Google account.
+2. Click **"Add or manage your channel(s)"** -> **"Create a channel"**.
+3. Name the channel **Iron Skies** and claim a handle:
+   - Primary preference: `@IronSkiesSim`
+   - Fallbacks: `@IronSkiesFlightSim`, `@IronSkiesWW2`
+
+---
+
+## 2. Branding Assets (`YouTube Studio -> Customization -> Branding`)
+
+All branding assets are generated deterministically by [`tools/textures/gen_youtube_branding.py`](../../../tools/textures/gen_youtube_branding.py) from project-original vector art (`iron-skies.svg`), `BlackOpsOne-Regular.ttf` (SIL OFL 1.1), and an unedited 4K in-game Iron Skies hero capture. Protected under [ADR-0015](../../adr/0015-open-code-protected-assets.md) / [`LICENSE-ASSETS.md`](../../../LICENSE-ASSETS.md).
+
+| YouTube Studio Slot | File | Dimensions | File Size | Spec Cap | Notes |
+| --- | --- | --- | ---: | ---: | --- |
+| **Picture** | [`avatar-800x800.png`](avatar-800x800.png) | `800 x 800` PNG | `238 KB` | `<= 4 MB` | Official Gunsight Emblem centered on twilight navy gradient; brass bezel clears circular avatar crop cleanly. |
+| **Banner image** | [`banner-2560x1440.jpg`](banner-2560x1440.jpg) | `2560 x 1440` JPEG | `900 KB` | `<= 6 MB` | Full-bleed 4K in-game backdrop with wordmark lockup centered inside the `1546 x 423` all-device safe zone. |
+| **Video watermark** | [`watermark-150x150.png`](watermark-150x150.png) | `150 x 150` RGBA PNG | `26 KB` | `<= 1 MB` | Semi-transparent (`88%` alpha) emblem for bottom-right overlay (`Display time: Entire video`). |
+| *Safe-zone check* | [`banner-safezone-preview.jpg`](banner-safezone-preview.jpg) | `1280 x 720` JPEG | `187 KB` | *Preview only* | Shows TV (`2560x1440`), Desktop (`2560x423`), and Mobile safe (`1546x423`) crop boxes — do not upload. |
+
+Regenerate from a fresh 4K capture:
+
+```bash
+python3 tools/textures/gen_youtube_branding.py \
+  --backdrop build/youtube-raw/hero-p51d-clear-4k.png \
+  --backdrop-crop 0,440,2464,1826 --lockup-align left
+```
+
+---
+
+## 3. Ready-to-Paste Channel Copy (`YouTube Studio -> Customization -> Basic info`)
+
+### Channel Name & Handle
+
+- **Name:** `Iron Skies`
+- **Handle:** `@IronSkiesSim` *(or `@IronSkiesFlightSim` / `@IronSkiesWW2`)*
+
+### Channel Description (About)
+
+```text
+Iron Skies — an open-code WW2 combat flight simulator for Linux and Windows, built on Godot 4.7 and .NET 10.
+
+This is the official showcase and development channel featuring real-time 4K captures straight from the simulator:
+
+• 26 Flyable WW2 Aircraft (RAF, USAAF & Luftwaffe) — blueprint-scored 4K PBR exteriors, motion-blur propellers, exhaust flames, wingtip vortices & zero-sample procedural engine sound
+• 26/26 Hero 3D Cockpits — live 2K gauges, collimated reflector gunsights, sloped armoured-glass optics & historical RAF crimson / USAAF amber / Luftwaffe UV Schwarzlicht night lighting
+• Deterministic 240 Hz 6-DOF Flight Model — MIL-F-8785C turn/stability tuning, asymmetric torque rigging, Dryden gusts, stall/spin dynamics & airframe/gear ground-contact physics
+• 4,000+ km Europe & North Africa 1944 Theatre — flat or WGS84 round-Earth (--globe) world with Copernicus terrain, Sentinel-2 mosaics, 49 destructible 1944 structure regions, 297 authored landmarks, volumetric forests & rivers
+• Dynamic Weather & Volumetric Clouds — 36 monthly ERA5 continental weather maps + drop-in presets with wind advection, storm walls & ground shadows
+• Built for Sim Pilots — clean-room OpenTrack 6-DOF UDP head tracking, HOTAS/joystick binding, and authoritative multiplayer load-tested to 64 players
+
+Source code is MIT-licensed; original art assets are protected under LICENSE-ASSETS.md.
+Fly along, track releases, and read the architecture specs on GitHub!
+```
+
+### Channel Links (`Customization -> Basic info -> Links`)
+
+1. **GitHub Repository:** `https://github.com/popicka70/iron-skies`
+2. **Releases & Builds:** `https://github.com/popicka70/iron-skies/releases`
+3. **Architecture & Specs:** `https://github.com/popicka70/iron-skies/tree/main/docs`
+
+### Channel Keywords (`YouTube Studio -> Settings -> Channel -> Basic info -> Keywords`)
+
+```text
+Iron Skies, WW2 flight simulator, combat flight sim, open source flight simulator, Godot 4 flight simulator, 6-DOF aerodynamics, Spitfire Mk IX, P-51D Mustang, P-47D Thunderbolt, Bf 109 G-6, Fw 190, Me 262, B-17G, Europe 1944, round earth flight sim, volumetric clouds, OpenTrack 6DOF, Linux flight sim
+```
+
+---
+
+## 4. Initial Playlist Structure
+
+Create these six playlists in YouTube Studio so videos stay cleanly organized as development progresses:
+
+| Playlist Title | Purpose & Description |
+| --- | --- |
+| **Devlogs & Milestones** | Major feature showcases, release announcements, performance milestones, and simulator evolution clips. |
+| **4K Hero Cockpits & Night Lighting** | 4K walkthroughs of all 26 3D cockpits, collimated sights, armoured-glass optics, and RAF/USAAF/Luftwaffe night illumination. |
+| **Flight Model, Landings & Stability** | 240 Hz 6-DOF aerodynamics demos: take-offs, crosswind landings, stalls, spins, and turn stability tuning. |
+| **Europe & North Africa 1944 — Theatre & Landmarks** | Low-level flights over Paris, Prague, London, the Alps, Carpathians, and North Africa landmarks in flat and `--globe` modes. |
+| **Volumetric Weather, Clouds & Atmosphere** | Real-time weather fronts, cloud bases/tops, storm shadows, dusk flare-lit airfields, and 1944 blackout towns. |
+| **Air Combat, Bombers & Multiplayer** | Formation bombing runs, defensive gunners, destructible 1944 cities, and authoritative multiplayer sorties. |
+
+---
+
+## 5. Showcase Video #1 Blueprint ("World Premiere / Alpha Feature Tour")
+
+- **Suggested Title:** `Iron Skies — 4K WW2 Combat Flight Simulator Showcase (6-DOF, 26 Cockpits, Europe & North Africa 1944)`
+- **Target Duration:** `~70–90 s` (`6` segments of `10–15 s` at `3840x2160 @ 60 fps`)
+- **Capture All 6 Clips with [`tools/capture_showcase_clip.sh`](../../../tools/capture_showcase_clip.sh):**
+
+```bash
+# Clip 1 — Bare-metal P-51D-25 over Normandy coast in clear-summer golden hour
+./tools/capture_showcase_clip.sh --preset normandy-p51d --seconds 14 \
+  --thumbnail build/youtube-clips/showcase-01-thumb.jpg
+
+# Clip 2 — Spitfire LF Mk IX banking over Carpathians volumetric clouds
+./tools/capture_showcase_clip.sh --preset carpathians-clouds --seconds 14
+
+# Clip 3 — B-17G Flying Fortress past the Eiffel Tower, Les Invalides & Seine
+./tools/capture_showcase_clip.sh --preset paris-b17g --seconds 14
+
+# Clip 4 — Spitfire LF Mk IX daylight 3D cockpit over the Alps
+./tools/capture_showcase_clip.sh --preset spitfire-cockpit-alps --seconds 12
+
+# Clip 5 — Bf 110 G-4 UV Schwarzlicht night cockpit over blackout Caen
+./tools/capture_showcase_clip.sh --preset bf110-night-caen --seconds 12
+
+# Clip 6 — He 111 H-16 in round-Earth --globe mode over Giza Pyramids & Nile
+./tools/capture_showcase_clip.sh --preset giza-he111 --seconds 14
+```
+
+Concatenate the 6 MP4s cleanly when ready (`ffmpeg` concat demuxer on identical resolution/fps clips):
+
+```bash
+printf "file '%s'\n" \
+  "$PWD/build/youtube-clips/normandy-p51d-3840x2160-60fps.mp4" \
+  "$PWD/build/youtube-clips/carpathians-clouds-3840x2160-60fps.mp4" \
+  "$PWD/build/youtube-clips/paris-b17g-3840x2160-60fps.mp4" \
+  "$PWD/build/youtube-clips/spitfire-cockpit-alps-3840x2160-60fps.mp4" \
+  "$PWD/build/youtube-clips/bf110-night-caen-3840x2160-60fps.mp4" \
+  "$PWD/build/youtube-clips/giza-he111-3840x2160-60fps.mp4" \
+  > build/youtube-clips/showcase-01.txt
+ffmpeg -y -f concat -safe 0 -i build/youtube-clips/showcase-01.txt -c copy \
+  -movflags +faststart build/youtube-clips/iron-skies-showcase-01-4k60.mp4
+```
+
+- **Suggested Video #1 Description:**
+
+```text
+First look at Iron Skies — an open-code WW2 combat flight simulator built for Linux and Windows on Godot 4.7 and .NET 10.
+
+All footage is captured directly in-engine at 4K (3840x2160) 60 fps.
+
+Chapters:
+00:00 P-51D-25 Mustang — Normandy Coast (Golden Hour)
+00:14 Spitfire LF Mk IX — Carpathians & Volumetric Cloud Decks
+00:28 B-17G Flying Fortress — 1944 Paris & Authored Landmarks
+00:42 Spitfire Hero 3D Cockpit — Alpine Flight & Live 2K Gauges
+00:54 Bf 110 G-4 Night Fighter — UV Schwarzlicht & Blackout Caen
+01:06 He 111 H-16 — Round-Earth WGS84 Mode over Giza & Nile Valley
+
+Key features in the current build:
+• 26 flyable WW2 aircraft with blueprint-scored 4K PBR exteriors & hero 3D cockpits
+• Zero-allocation deterministic 240 Hz 6-DOF aerodynamics & asymmetric torque rigging
+• 4,000+ km Europe & North Africa theatre with 49 1944 structure regions & 297 landmarks
+• Drop-in ERA5 continental weather presets, volumetric clouds & ground shadows
+• Clean-room OpenTrack 6-DOF UDP head tracking & 64-player authoritative multiplayer
+
+Source code & docs: https://github.com/popicka70/iron-skies
+```
+
+- **Suggested Tags:** `Iron Skies,WW2 flight simulator,combat flight sim,Godot 4,6-DOF flight model,P-51D Mustang,Spitfire Mk IX,B-17G,Bf 110,He 111,Europe 1944,North Africa 1944,volumetric clouds,Linux gaming,open source`
+
+---
+
+## 6. Official CLI Upload Setup (Google Cloud OAuth2)
+
+[`tools/youtube_upload.py`](../../../tools/youtube_upload.py) uses Google's official OAuth 2.0 Installed App loopback flow (`PKCE S256`) and YouTube Data API v3 Resumable Upload. **Secrets and tokens must always live outside the git repository** (the script hard-rejects any path inside the repo).
+
+### One-Time Credential Setup
+
+1. Open [console.cloud.google.com](https://console.cloud.google.com) under your Google account and create/select a project (e.g. `Iron Skies YouTube`).
+2. Enable **YouTube Data API v3** (*APIs & Services -> Library -> YouTube Data API v3 -> Enable*).
+3. Configure **OAuth consent screen** (*External* -> add your **Rum2Cajs** Gmail under *Test users* while in Testing mode so you don't need public Google app verification for personal/devlog uploads).
+4. Create credentials: **APIs & Services -> Credentials -> Create Credentials -> OAuth client ID -> Desktop app** (name it `Iron Skies CLI Uploader`), then download the JSON.
+5. Save the file outside git with restricted permissions:
+
+```bash
+mkdir -p ~/.config/iron-skies/youtube
+mv ~/Downloads/client_secret_*.json ~/.config/iron-skies/youtube/client_secrets.json
+chmod 600 ~/.config/iron-skies/youtube/client_secrets.json
+```
+
+### Verify & Upload (`private` first!)
+
+```bash
+# 1. Authenticate in browser (select your "Iron Skies" Brand Account channel when prompted!)
+python3 tools/youtube_upload.py --check-auth
+
+# 2. List playlists on the authenticated channel
+python3 tools/youtube_upload.py --list-playlists
+
+# 3. Validate metadata offline before uploading
+python3 tools/youtube_upload.py \
+  --video build/youtube-clips/iron-skies-showcase-01-4k60.mp4 \
+  --title "Iron Skies — 4K WW2 Combat Flight Simulator Showcase" \
+  --description "Captured directly in-engine at 4K 60fps." \
+  --tags "Iron Skies,WW2 flight simulator,Godot 4,6-DOF,Linux gaming" \
+  --thumbnail build/youtube-clips/showcase-01-thumb.jpg \
+  --privacy private --dry-run
+
+# 4. Upload as private, inspect in YouTube Studio, then flip to public when happy
+python3 tools/youtube_upload.py \
+  --video build/youtube-clips/iron-skies-showcase-01-4k60.mp4 \
+  --title "Iron Skies — 4K WW2 Combat Flight Simulator Showcase" \
+  --description "Captured directly in-engine at 4K 60fps." \
+  --tags "Iron Skies,WW2 flight simulator,Godot 4,6-DOF,Linux gaming" \
+  --thumbnail build/youtube-clips/showcase-01-thumb.jpg \
+  --privacy private
+```
