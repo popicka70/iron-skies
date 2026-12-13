@@ -108,6 +108,8 @@ public sealed partial class Airfield : Node3D
     {
         AirfieldCatalog.DefaultNormandyPlacement,
     };
+    private static AirfieldSpatialIndex _registeredIndex = new(_registeredAirfields);
+    private static AirfieldCatalog _registeredCatalog = AirfieldCatalog.Fallback;
     private static AirfieldCatalog? _cachedCatalog;
     private static AirfieldProfileLibrary? _cachedProfileLibrary;
 
@@ -177,20 +179,26 @@ public sealed partial class Airfield : Node3D
     private static readonly string[] DrapedMeshNames = { "Runway", "Apron", "PerimeterTrack" };
 
     /// <summary>Registers the active resolved airfield roster used by <see cref="IsInClearZone"/>.</summary>
-    public static void RegisterCatalog(AirfieldPlacementSpec[] airfields)
+    public static void RegisterCatalog(AirfieldPlacementSpec[] airfields, AirfieldCatalog? catalog = null)
     {
         _registeredAirfields = airfields is { Length: > 0 }
             ? airfields
             : new[] { AirfieldCatalog.DefaultNormandyPlacement };
+        _registeredIndex = new AirfieldSpatialIndex(_registeredAirfields);
+        _registeredCatalog = catalog ?? AirfieldCatalog.Fallback;
     }
 
     public static AirfieldPlacementSpec[] RegisteredAirfields => _registeredAirfields;
+
+    public static AirfieldSpatialIndex RegisteredSpatialIndex => _registeredIndex;
+
+    public static AirfieldCatalog RegisteredCatalog => _registeredCatalog;
 
     /// <summary>True inside any registered airfield runway plus its approach/departure corridor.
     /// OSM buildings, structures, rivers and trees are filtered out here so every strip stays usable.</summary>
     public static bool IsInClearZone(double east, double north, double margin = 0.0)
     {
-        return AirfieldCatalog.IsInAnyClearZone(_registeredAirfields, east, north, margin);
+        return _registeredIndex.IsInAnyClearZone(east, north, margin);
     }
 
     public static AirfieldCatalog LoadCatalog()

@@ -2215,9 +2215,14 @@ public static class NetProtocol
         return value;
     }
 
-    public readonly record struct NetSessionTime(bool HasTimeOfDay, double UtcHours, int DayOfYear);
+    public readonly record struct NetSessionTime(
+        bool HasTimeOfDay,
+        double UtcHours,
+        int DayOfYear,
+        int MissionDatePacked = 0);
 
-    private const int SessionTimeSize = 1 + 1 + 8 + 4;
+    private const int LegacySessionTimeSize = 1 + 1 + 8 + 4;
+    private const int SessionTimeSize = LegacySessionTimeSize + 4;
 
     public static byte[] EncodeSessionTime(in NetSessionTime sessionTime)
     {
@@ -2227,16 +2232,23 @@ public static class NetProtocol
         span[1] = sessionTime.HasTimeOfDay ? (byte)1 : (byte)0;
         double cleanHours = IronSkies.FlightModel.World.SessionWorldMetadata.SanitizeUtcHours(sessionTime.UtcHours);
         int cleanDay = IronSkies.FlightModel.World.SessionWorldMetadata.SanitizeDayOfYear(sessionTime.DayOfYear);
+        int cleanDate = IronSkies.FlightModel.World.MissionDate.TryFromPacked(sessionTime.MissionDatePacked, out var parsed)
+            ? parsed.Packed
+            : 0;
         int offset = 2;
         WriteDouble(span, ref offset, cleanHours);
         BinaryPrimitives.WriteInt32LittleEndian(span.Slice(offset), cleanDay);
+        offset += 4;
+        BinaryPrimitives.WriteInt32LittleEndian(span.Slice(offset), cleanDate);
         return data;
     }
 
     public static bool TryDecodeSessionTime(byte[]? data, out NetSessionTime sessionTime)
     {
         sessionTime = default;
-        if (data is null || data.Length != SessionTimeSize || data[0] != TypeSessionTime)
+        if (data is null
+            || (data.Length != LegacySessionTimeSize && data.Length != SessionTimeSize)
+            || data[0] != TypeSessionTime)
         {
             return false;
         }
@@ -2250,10 +2262,22 @@ public static class NetProtocol
         }
 
         int rawDay = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset));
+        offset += 4;
+        int missionDatePacked = 0;
+        if (data.Length == SessionTimeSize)
+        {
+            int rawDate = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset));
+            if (IronSkies.FlightModel.World.MissionDate.TryFromPacked(rawDate, out var parsed))
+            {
+                missionDatePacked = parsed.Packed;
+            }
+        }
+
         sessionTime = new NetSessionTime(
             hasTime,
             IronSkies.FlightModel.World.SessionWorldMetadata.SanitizeUtcHours(rawHours),
-            IronSkies.FlightModel.World.SessionWorldMetadata.SanitizeDayOfYear(rawDay));
+            IronSkies.FlightModel.World.SessionWorldMetadata.SanitizeDayOfYear(rawDay),
+            missionDatePacked);
         return true;
     }
 }
