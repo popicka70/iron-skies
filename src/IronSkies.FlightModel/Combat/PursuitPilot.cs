@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 
@@ -9,6 +10,12 @@ namespace IronSkies.FlightModel.Combat;
 /// error drives pitch, rates are damped, and guns fire inside a narrow cone. When it
 /// gets too close without a firing solution it extends straight, then re-engages.
 /// This is not a tactical AI.
+/// <para>
+/// Without a <see cref="PilotPerception"/> it reads the exact target state (legacy,
+/// byte-identical). With one (spec 0036) it acts only on what its pilot has seen: delayed,
+/// noisy, lost behind the tail, in the sun or in a blackout; it fires only at a target in
+/// sight and searches when it has none.
+/// </para>
 /// </summary>
 public sealed class PursuitPilot
 {
@@ -18,15 +25,47 @@ public sealed class PursuitPilot
         Extend,
     }
 
+    private const double SearchBankRad = 0.45;
+    private const double SearchPitchRad = 0.03;
+    private const double SearchThrottle = 0.8;
+
     private Mode _mode = Mode.Attack;
     private double _extendSeconds;
 
+    /// <summary>Legacy all-seeing pilot.</summary>
+    public PursuitPilot()
+    {
+    }
+
+    /// <summary>Pilot that acts only on <paramref name="perception"/> (spec 0036).</summary>
+    public PursuitPilot(PilotPerception perception)
+    {
+        Perception = perception ?? throw new ArgumentNullException(nameof(perception));
+    }
+
+    /// <summary>The pilot's senses, or null for the legacy all-seeing pilot.</summary>
+    public PilotPerception? Perception { get; }
+
     public bool FireRequested { get; private set; }
     public double DesiredBankRad { get; private set; }
+
+    /// <summary>Distance to the target as the pilot believes it (true distance without
+    /// perception); <see cref="double.PositiveInfinity"/> while searching.</summary>
     public double DistanceMeters { get; private set; }
     public bool Extending => _mode == Mode.Extend;
 
-    public Controls Compute(AircraftState self, AircraftState target, double dt, Vec3? localDisplacement = null)
+    /// <summary>True while a perceiving pilot has no idea where the target is.</summary>
+    public bool Searching { get; private set; }
+
+    /// <param name="self">Own state.</param>
+    /// <param name="target">True target state (perception decides what the pilot learns of it).</param>
+    /// <param name="dt">Tick length in seconds.</param>
+    /// <param name="localDisplacement">Target minus self in the own local frame (globe), or null.</param>
+    /// <param name="loadFactorG">Own normal load factor (perception only: G physiology).</param>
+    /// <param name="sunDirection">Unit vector toward the sun, own ENU (perception only).</param>
+    /// <param name="lineOfSight">Cloud/terrain occlusion (perception only).</param>
+    public Controls Compute(AircraftState self, AircraftState target, double dt, Vec3? localDisplacement = null,
+        double loadFactorG = 1.0, Vec3? sunDirection = null, ILineOfSightQuery? lineOfSight = null)
     {
         Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
         Vec3 right = self.Orientation.Rotate(Vec3.UnitY);
@@ -38,6 +77,21 @@ public sealed class PursuitPilot
         double bank = DeterministicMath.Atan2(-right.Z, up.Z);
 
         Vec3 toTarget = localDisplacement ?? (target.Position - self.Position);
+        bool inSight = true;
+        if (Perception is not null)
+        {
+            Perception.Update(self, loadFactorG, toTarget, target.VelocityEnu, dt, sunDirection, lineOfSight);
+            PerceivedContact contact = Perception.Contact;
+            Searching = !contact.Known;
+            if (Searching)
+            {
+                return Search(self, pitch, bank);
+            }
+
+            toTarget = contact.RelativePosition;
+            inSight = contact.Visible;
+        }
+
         DistanceMeters = toTarget.Length;
         double horizontal = DeterministicMath.Sqrt(
             toTarget.X * toTarget.X + toTarget.Y * toTarget.Y);
@@ -77,10 +131,26 @@ public sealed class PursuitPilot
                 DeterministicMath.Atan2(toTarget.Z, DeterministicMath.Min(horizontal, 800.0)),
                 -0.35, 0.35);
             throttle = DistanceMeters < 260.0 ? 0.55 : 0.85;
-            FireRequested = DistanceMeters > 90.0 && DistanceMeters < 750.0
+            FireRequested = inSight && DistanceMeters > 90.0 && DistanceMeters < 750.0
                 && aimAngle < 0.10 && self.VelocityEnu.Length > 40.0;
         }
 
+        return Fly(self, pitch, bank, desiredPitch, headingError, throttle);
+    }
+
+    /// <summary>No idea where the target is: level, gentle turn to look around, guns cold.</summary>
+    private Controls Search(AircraftState self, double pitch, double bank)
+    {
+        _mode = Mode.Attack;
+        FireRequested = false;
+        DistanceMeters = double.PositiveInfinity;
+        DesiredBankRad = SearchBankRad;
+        return Fly(self, pitch, bank, SearchPitchRad, 0.0, SearchThrottle);
+    }
+
+    private Controls Fly(AircraftState self, double pitch, double bank, double desiredPitch,
+        double headingError, double throttle)
+    {
         // Never let the AI fly itself into the terrain.
         if (self.Position.Z < 280.0)
         {

@@ -82,6 +82,11 @@ threshold). It is a draped 1200 × 44 m strip on the smooth section south of the
 ridge, with a raised 1 m platform, tapered shoulders, markings, a hangar, a control tower
 and a windsock.
 
+`--ai-senses` (spec 0036) gives bandits human-like senses: they act only on what their pilot
+has seen (blind sector astern and under the nose, sun glare, 0.25 s reaction, range-dependent
+spotting, noisy estimates, 10 s memory) and grey out/black out under the same G rules as the
+player. Without the flag bandits keep the legacy all-seeing behaviour.
+
 `--mission-test`, `--hunt-test`, `--bomber-test` and `--strike-test` run the sorties headless,
 destroy the objectives and land the aircraft programmatically (the strike test releases real
 bombs and counts the hits). CI uses these to verify the completion paths without a pilot.

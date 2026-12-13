@@ -56,7 +56,7 @@ public partial class Main : Node3D
         public required AircraftVisual Visual { get; init; }
         public required DamageSmoke Smoke { get; init; }
         public GlobeFlight? Globe { get; init; }
-        public PursuitPilot Pilot { get; } = new();
+        public PursuitPilot Pilot { get; init; } = new();
         public bool Down;
     }
 
@@ -496,6 +496,8 @@ public partial class Main : Node3D
         public float Yaw;
     }
     private bool _damageTest;
+    // --ai-senses (spec 0036 step 2): bandits act only on what their pilots perceive.
+    private bool _aiSenses;
     private bool _takeoffTest;
     private bool _takeoffTrace;
     private int _takeoffTraceEvery = 1;
@@ -948,6 +950,7 @@ public partial class Main : Node3D
         _strikeTest = HasUserFlag("--strike-test") || _strikeShotsDir is not null;
         _destructionTest = HasUserFlag("--destruction-test");
         _damageTest = HasUserFlag("--damage-test");
+        _aiSenses = HasUserFlag("--ai-senses");
         _takeoffTest = HasUserFlag("--takeoff-test");
 
         // Defensive gunners (spec 0011 S2b): --gunner-skill sets the default skill for
@@ -2704,7 +2707,8 @@ public partial class Main : Node3D
                 Controls aiControls = enemy.Sim.Destroyed
                     ? new Controls(GearDown: 0.0, Mixture: 0.9)
                     : enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt,
-                        enemy.Globe?.GridDirectionTo(_playerTarget.Position));
+                        enemy.Globe?.GridDirectionTo(_playerTarget.Position),
+                        enemy.Sim.Telemetry.LoadFactorG);
                 double enemyHealthBefore = enemy.Sim.Health;
                 if (enemy.Globe is { } enemyFlight)
                     enemyFlight.Step(enemy.Sim, aiControls, PhysicsDt);
@@ -8824,6 +8828,10 @@ public partial class Main : Node3D
                 Visual = visual,
                 Smoke = smoke,
                 Globe = flight,
+                // Fixed per-bandit seeds keep replays and restarts deterministic.
+                Pilot = _aiSenses
+                    ? new PursuitPilot(new PilotPerception(seed: 0x0036_0000UL + (ulong)i))
+                    : new PursuitPilot(),
             });
         }
 

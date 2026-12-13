@@ -1,0 +1,161 @@
+# 0036 — Learned AI pilots (reinforcement + imitation learning)
+
+**Status:** active (steps 1–2 done: throughput measured, perception layer shipped)
+**Updated:** 2026-12-13
+**Area:** flight-model (AI), tools, net, docs
+
+## Goal
+
+Replace the hand-tuned fighter AI with **small learned policies** that fly the real
+flight and damage model through `Controls` only, see the world through a human-like
+sensor model, and behave like people: varied, imperfect, sometimes cunning. "Done" means a
+deterministic, zero-allocation C# policy runs server-side at 30 Hz for every AI fighter,
+beats the current `PursuitPilot` in 1v1, survives flying a damaged airframe, and passes a
+blind "bot or human?" review by the owner.
+
+**Not an LLM.** Recorded on 2026-12-13: a language model as the pilot fails the 30 Hz ×
+many-aircraft latency budget, cannot be bit-reproducible on GPUs (breaks ADR-0002/0004
+determinism and authoritative replay), and is weak at continuous control. The pilot is a
+small MLP/GRU (≈ 0.1–1 M parameters). An LLM may later drive only the ~1 Hz tactical-intent
+layer or radio chatter (optional, Phase 6).
+
+## Current state
+
+- AI pilots (all output `Controls`, never set state — spec 0013 rule):
+  `Combat/PursuitPilot.cs` (131 lines, bank-to-turn pursuit + attack/extend cycle; its own
+  doc says "not a tactical AI"), `Combat/BomberPilot.cs`, `Combat/SteadyCruiseAutopilot.cs`,
+  `Ai/FormationLeaderPilot.cs`, `Ai/FormationSlotPilot.cs`.
+- **Information cheats (legacy default):** `PursuitPilot()` reads the exact target
+  `AircraftState`. Step 2 added `PursuitPilot(PilotPerception)`, opt-in in the game with
+  `--ai-senses` (bandits only; wingmen and bombers still all-seeing):
+  - `Ai/PilotPerception.cs` — view limits (20° rear blind cone, 10° under the nose / 30°
+    over the side), spotting hazard 1.5/s inside 800 m falling with range² to 0 at 6 km,
+    ×0.5 behind the wing line, ×4 re-acquiring, sun glare 8°, `ILineOfSightQuery` hook,
+    10 s memory with dead reckoning, Gauss–Markov estimate errors (0.6°, 12 % range,
+    10 % closure, τ 1.5 s), 0.25 s reaction delay; fires only at a target in sight, searches
+    (gentle level turn) when it has none.
+  - `Ai/PerceptionProfile.cs` — `Average`, `Novice`, `Veteran` presets (reaction 0.40 /
+    0.25 / 0.18 s, G tolerance −0.5 / 0 / +0.5 G, …).
+  - `Ai/PilotGPhysiology.cs` — the player's grey-out/blackout/redout integrator moved into
+    the core; `PilotGVisionModel` now delegates (bit-identical, tested). AI vision acuity and
+    field of view shrink with the same curves; no G-LOC for either (matches the player).
+  - Cost: ≈ 0.25 µs per AI aircraft per 240 Hz tick (1v1 env 1.81 → 2.34 µs/tick), zero
+    allocation; 64 AI ≈ 0.4 % of one core.
+- **Over-G failure (spec 0034, merged 2026-12-13):** wings snap at ultimate load
+  = 1.5 × `limitLoadPositiveG` (Spitfire IX 8 G → 12 G; less with a combat-damaged spar).
+  Between limit and ultimate load there is no structural cost: the benchmark Spitfire holds
+  11.8 G intact. A human blacks out there; a policy without `PilotPerception` would not care.
+- **Step throughput (step 1, `tools/sim_bench`, 2026-12-13, Ryzen 7 5800X3D 8C/16T,
+  .NET 10.0.15, flat earth, null environment, no guns, 240 Hz, median of 3 runs;
+  other sessions were active so treat as ±30 %):**
+
+| case | result |
+| --- | --- |
+| one fighter, 1 thread (Spitfire IX / Bf 109 G-6 / Fw 190 A-8 / P-51D) | 1.03 / 1.17 / 1.11 / 1.16 M steps/s (≈ 0.9 µs/step, ≈ 4,500 × real time) |
+| Me 262 / B-17G, 1 thread | 1.01 / 0.94 M steps/s |
+| 1v1 env (2 × `Step` + 2 × `PursuitPilot.Compute`), 1 thread | 0.57 M env ticks/s (1.75 µs/tick) |
+| scaling, independent sims, 8 / 16 threads | 4.4–8.7 M / 5.4–10.3 M steps/s (SMT adds only 20–40 %) |
+| RL budget, 1v1, 30 Hz decisions (8 ticks), all cores | 0.33–0.68 M decisions/s → **10⁹ decisions ≈ 25–50 min of physics** |
+
+  **Conclusion:** physics is not the bottleneck. Training cost will be dominated by policy
+  inference, the C#↔Python bridge and the learner; budget ~10–50 k decisions/s end to end,
+  i.e. 10⁸ decisions in roughly 1–3 h, 10⁹ in about 1 day on this machine.
+  Re-measure when guns/projectiles (spec 0034) and `--globe` environments are in the loop.
+  After merging spec 0034 a run under heavy load (load average 20) gave 1.25–1.5 µs/step;
+  re-measure on a quiet machine before sizing step 3.
+
+## Requirements and constraints
+
+- **Engine-free, deterministic, zero-alloc runtime:** inference and the sensor model live
+  under `src/IronSkies.FlightModel/Ai/`, use `double` + `DeterministicMath` + fixed loop
+  order (no SIMD/FMA, no `float`), allocate only at construction, get an allocation test.
+  Stochastic action sampling uses seeded `DeterministicRandom` so replays and the
+  authoritative server reproduce bit-for-bit.
+- **Physics is untouchable by AI:** policy output is `Controls` only; no AI-specific
+  aero, damage or structural rules. Training never patches the flight model to make
+  learning easier.
+- **Training lives outside the core:** `tools/ai_training/` (Python + a C# env host). No
+  training dependency in `IronSkies.FlightModel` or the game export.
+- **Licensing (ADR-0015):** training stack must be MIT/BSD/Apache (PyTorch BSD-3,
+  Gymnasium MIT, Stable-Baselines3 MIT / CleanRL MIT). Trained weights are project-original
+  data; their licence (code-like MIT vs. asset all-rights-reserved) is an owner decision.
+- **Human recordings (Phase 5)** are personal data of players under GDPR: opt-in,
+  anonymised (no names/IPs), retention defined, before any are collected.
+- **Budgets:** policy inference ≤ 20 µs per aircraft per decision on one core; ≤ 2 % of
+  the 64-player server tick; weights ≤ 2 MB per personality, shipped as data.
+
+## Plan
+
+1. [x] **Measure `Step` throughput** — `tools/sim_bench`.
+2. [x] **Perception layer (no ML)** — `PilotPerception`, `PerceptionProfile`, shared
+   `PilotGPhysiology`, `PursuitPilot(PilotPerception)`, game flag `--ai-senses`.
+   Deviation: G affects *vision* only, not control authority — the player keeps the stick
+   in a blackout too, so the AI must as well (same rules).
+3. [ ] **Env host + bridge:** headless C# `TrainingEnv` (N envs per process, batched
+   observations/actions over shared memory or a pipe), Gymnasium wrapper, observation and
+   action spec documented, determinism test (same seed → same episode hash).
+4. [ ] **Single-skill PPO:** tracking/pursuit, defensive break, energy recovery, damaged-
+   airframe flight (random damage injected at reset). Opponent: current `PursuitPilot`.
+5. [ ] **C# inference:** `Ai/PolicyNetwork` loads exported weights (versioned binary),
+   bit-exact vs. a reference vector, allocation test, ≤ 20 µs/decision; `LearnedPilot` with
+   the same `Compute(...) → Controls` shape as `PursuitPilot`; behind a mission flag.
+6. [ ] **Self-play league + personalities:** frozen past opponents, reward variants
+   (turn-fighter, boom-and-zoom, survival-first), skill tiers via reaction time/noise.
+7. [ ] **Imitation (style):** behavioural cloning / GAIL from opt-in recorded human
+   sorties (replay format already exists); blind owner review.
+8. [ ] **Optional tactical layer:** ~1 Hz intent (engage / extend / bait / disengage /
+   RTB-damaged) — behaviour tree first, LLM only if it earns its cost.
+
+### Sub-task table (for smaller models)
+
+| # | Task | Inputs to read | Output | Check |
+| --- | --- | --- | --- | --- |
+| 2d | Sun direction into `--ai-senses` | `Main.cs` sky/celestial code | pass `sunDirection` to `Compute` | glare test in game trace |
+| 2e | Cloud occlusion `ILineOfSightQuery` | spec 0028 weather field | game-side implementation | unit test with a cloud slab |
+| 2f | Per-aircraft canopy visibility | `aircraft.json`, playbook | optional `perception` block | data loader test |
+| 3a | `TrainingEnv` (reset/step/obs/reward) | this spec, `tools/sim_bench` | `tools/ai_training/env/` | episode-hash determinism test |
+| 3b | Python Gymnasium wrapper + random-policy smoke | 3a | `tools/ai_training/py/` | ≥ 10 k decisions/s |
+| 5a | `PolicyNetwork` + weight format | 4 | `Ai/PolicyNetwork.cs` | bit-exact reference vector |
+
+## Acceptance and verification
+
+- `dotnet run -c Release --project tools/sim_bench -- --seconds 3` prints the tables
+  above; numbers within ±30 % on the reference machine.
+- Step 2: `dotnet test tests/IronSkies.FlightModel.Tests -c Release --filter
+  "FullyQualifiedName~PilotPerception|FullyQualifiedName~PilotGVision|FullyQualifiedName~AiCombat"`
+  → 40/40 (blind sectors, sun, occlusion, range falloff, 60-tick reaction lag, memory
+  expiry, blackout, tunnel vision, noise σ, determinism, 0-byte allocation, bit-identical
+  player physiology). `--hunt-test --ai-senses` completes (`complete=True landed=1`).
+- Per step: `dotnet test tests/IronSkies.FlightModel.Tests -c Release`, allocation tests,
+  determinism test (same seed → same state hash), `tools/run_gates.sh --changed main`.
+- Final: learned fighter wins ≥ 70 % of 1v1s vs. `PursuitPilot` without over-G events
+  once ADR-0020 is live; owner blind review of 10 clips.
+
+## Risks and decisions
+
+- **Reward hacking / physics exploits** — RL finds every flight-model gap, e.g. the free
+  band between limit and ultimate load. Train with `PilotPerception` on (blackout blinds the
+  policy) and a reward penalty above limit load; log exploits as flight-model bugs.
+- **Flight-model churn** — every aero/damage change can invalidate policies. Keep a
+  retrain + evaluation pipeline, version weights against an aircraft-data hash.
+- **Network determinism** — sampling with `DeterministicRandom` on the server only;
+  clients never run policies.
+- **ADR needed before step 5** (learned policies as shipped data, weight format).
+- **Weights licence: MIT** (owner, 2026-12-13). Weights are generated by MIT code from the
+  simulation, so they follow the code side of ADR-0015. Exception to watch: a policy
+  imitating recorded *players* (step 7) needs their consent for that use; the licence
+  doesn't fix that.
+- **Perception draws a fixed 25 randoms per update** so the stream position depends only
+  on tick count — keeps replays stable when branches change.
+
+## Remaining work
+
+Next: owner fly-test of `--ai-senses` (`godot --path game scenes/Main.tscn -- --hunt
+--ai-senses`), then 2d (sun) and 2e (clouds), then step 3 (training env). Decide whether
+`--ai-senses` becomes the default after the fly-test.
+Owner decision pending: whether to collect opt-in human telemetry (step 7).
+
+## Changelog
+
+- 2026-12-13 — step 1 — spec created; `tools/sim_bench` throughput benchmark and results.
+- 2026-12-13 — step 2 — `PilotPerception`, shared `PilotGPhysiology`, `--ai-senses`; weights MIT.
