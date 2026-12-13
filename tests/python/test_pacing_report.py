@@ -121,6 +121,23 @@ class PacingReportTests(unittest.TestCase):
         self.assertLess(attr["normal"], 0.05)
         self.assertLess(attr["spike"], 0.05)
 
+    def test_wall_clock_locked_spikes_report_phase(self) -> None:
+        frames, t = [], 0.0
+        start_unix_ms = 1_765_000_000_250.0
+        for i in range(3000):
+            # One long frame each time the wall clock passes 600 ms into a second.
+            wall = (start_unix_ms + t) % 1000.0
+            spike = 600.0 <= wall < 607.0
+            frames.append({"frame_ms": 12.0 if spike else 7.0, "ticks": 2})
+            t += frames[-1]["frame_ms"]
+        path = write_trace(self.dir / "wall.csv", frames)
+        text = path.read_text(encoding="utf-8").replace(
+            '"vsync"', f'"window_start_unix_ms": {start_unix_ms}, "vsync"', 1)
+        path.write_text(text, encoding="utf-8")
+        per = analyse(path)["periodicity"]
+        self.assertGreater(per["wall_phase_r"], 0.95)
+        self.assertAlmostEqual(per["wall_phase_ms"], 610.0, delta=15.0)
+
     def test_tick_quantised_motion_shows_judder(self) -> None:
         frame_ms = [7.0] * 3000
         ticks = accumulate_ticks(frame_ms)
@@ -161,6 +178,24 @@ class PacingReportTests(unittest.TestCase):
         self.assertAlmostEqual(hist["3"], 0.5, places=3)
         self.assertLess(r["refresh"]["same_multiple"], 0.6)
         self.assertEqual(r["refresh"]["within_1_multiple"], 1.0)
+
+    def test_display_model_shows_rate_mismatch_judder(self) -> None:
+        refresh = 1000.0 / 160.0
+        # Exactly one frame per refresh: every frame shown for one refresh.
+        r = analyse(write_trace(self.dir / "locked.csv", [{"frame_ms": refresh, "ticks": 1}] * 1600,
+                                vsync="Enabled"))
+        dm = r["display_model"]
+        self.assertGreater(dm["displayed"]["1"], 0.999)
+        self.assertLess(dm["never_shown_share"], 0.001)
+        # 130 fps on 160 Hz: steady CPU intervals, yet ~23 % of frames stay up for two refreshes.
+        r = analyse(write_trace(self.dir / "mismatch.csv", [{"frame_ms": 1000.0 / 130.0, "ticks": 2}] * 1300,
+                                vsync="Enabled"))
+        dm = r["display_model"]
+        self.assertAlmostEqual(dm["displayed"]["2"], 30.0 / 130.0, delta=0.02)
+        self.assertLess(r["spike_ms"], 0.01)
+        # 200 fps on 160 Hz: a fifth of the frames are never shown.
+        r = analyse(write_trace(self.dir / "fast.csv", [{"frame_ms": 5.0, "ticks": 1}] * 2000, vsync="Enabled"))
+        self.assertAlmostEqual(r["display_model"]["never_shown_share"], 0.2, delta=0.01)
 
     def test_cli_compare_and_json(self) -> None:
         frames = [{"frame_ms": 7.0 + (i % 3) * 0.1, "ticks": 2} for i in range(500)]

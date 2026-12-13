@@ -21,8 +21,10 @@ Per trace:
 ``view motion``      for a turning view (head tracking): per-frame yaw step error against the
                      smoothed rate, and the share of frames that repeat the previous head pose.
 ``refresh``          frame intervals in multiples of the display refresh: histogram, the
-                     share at the median multiple and within +-1 multiple of it. Printed
-                     for VSync runs (or with --refresh-hz).
+                     share at the median multiple and within +-1 multiple of it; and a
+                     modelled on-screen cadence (each refresh shows the newest finished
+                     frame): displayed intervals in refreshes and frames never shown.
+                     Printed for VSync runs (or with --refresh-hz).
 
     python3 tools/pacing_report.py <trace.csv>... [--refresh-hz 160] [--json out.json]
     python3 tools/pacing_report.py --compare a.csv b.csv
@@ -113,10 +115,21 @@ def spike_mask(frame_ms: np.ndarray, rel_excess: float, min_excess_ms: float) ->
 
 
 def periodicity(t_ms: np.ndarray, frame_ms: np.ndarray, spikes: np.ndarray,
-                max_lag_ms: float = 1000.0, grid_ms: float = 0.5) -> dict:
-    """Dominant period of the spike train: median gap and autocorrelation peak."""
+                max_lag_ms: float = 1000.0, grid_ms: float = 0.5,
+                window_start_unix_ms: float | None = None) -> dict:
+    """Dominant period of the spike train: median gap and autocorrelation peak.
+
+    With the window's wall-clock start, also the circular mean of the spikes' phase within
+    the wall-clock second and its concentration R (0 random .. 1 locked): spikes locked to
+    the system clock in separate runs come from outside the game process.
+    """
     out: dict = {"spikes": int(spikes.sum())}
     times = t_ms[spikes]
+    if window_start_unix_ms and times.size >= 3:
+        angle = 2.0 * math.pi * (((window_start_unix_ms + times) % 1000.0) / 1000.0)
+        c, s = float(np.mean(np.cos(angle))), float(np.mean(np.sin(angle)))
+        out["wall_phase_ms"] = (math.atan2(s, c) / (2.0 * math.pi) * 1000.0) % 1000.0
+        out["wall_phase_r"] = math.hypot(c, s)
     if times.size >= 3:
         gaps = np.diff(times)
         out["gap_median_ms"] = float(np.median(gaps))
@@ -186,6 +199,34 @@ def refresh_histogram(frame_ms: np.ndarray, refresh_hz: float) -> dict:
         "within_1_multiple": float(np.mean(np.abs(multiples - median_multiple) <= 1)),
         "within_1_refresh_ms": float(np.mean(np.abs(frame_ms - pct(frame_ms, 0.5)) <= refresh_ms)),
     }
+
+
+def display_model(t_ms: np.ndarray, refresh_hz: float, phases: int = 16) -> dict:
+    """Modelled on-screen cadence: each refresh shows the newest finished frame.
+
+    The trace times frames on the CPU; a compositor (or mailbox/FIFO swapchain) shows a frame
+    at the first refresh after it is ready, and a frame overtaken before that refresh is never
+    shown. Averaged over ``phases`` vblank phases. Shares of displayed intervals of 1, 2, 3...
+    refreshes and of frames never shown: a 130 fps stream on 160 Hz shows ~1/4 of its frames
+    for two refreshes (judder) even though no frame is late.
+    """
+    refresh_ms = 1000.0 / refresh_hz
+    counts = np.zeros(8)
+    dropped = 0
+    frames = 0
+    for p in range(phases):
+        k = np.ceil((t_ms + p * refresh_ms / phases) / refresh_ms).astype(np.int64)
+        shown = np.unique(k)
+        dropped += t_ms.size - shown.size
+        frames += t_ms.size
+        d = np.clip(np.diff(shown), 1, 7)
+        counts += np.bincount(d, minlength=8)
+    total = counts[1:].sum() or 1.0
+    hist = {f"{m}": float(counts[m] / total) for m in range(1, 7)}
+    hist["7+"] = float(counts[7] / total)
+    modal = max(hist, key=hist.get)
+    return {"refresh_hz": refresh_hz, "displayed": hist, "modal": modal,
+            "off_modal_share": 1.0 - hist[modal], "never_shown_share": dropped / frames if frames else 0.0}
 
 
 def attribution(trace: Trace, spikes: np.ndarray) -> dict:
@@ -310,10 +351,12 @@ def analyse(trace: Trace, refresh_hz: float | None, spike_rel: float, spike_min_
         "view_yaw_deg_range": [float(np.nanmin(trace["view_yaw_deg"])), float(np.nanmax(trace["view_yaw_deg"]))],
         "view_pitch_deg_mean": float(np.nanmean(trace["view_pitch_deg"])),
         "view_motion": view_motion(trace["t_ms"], frame, trace["view_yaw_deg"], trace["ht_age_ms"]),
-        "periodicity": periodicity(trace["t_ms"], frame, spikes),
+        "periodicity": periodicity(trace["t_ms"], frame, spikes,
+                                   window_start_unix_ms=trace.meta.get("window_start_unix_ms")),
         "attribution": attribution(trace, spikes),
         "vsync_on": vsync_on,
         "refresh": refresh_histogram(frame, float(hz)),
+        "display_model": display_model(trace["t_ms"], float(hz)),
     }
     return result
 
@@ -331,14 +374,15 @@ def ticks_text(counts: dict) -> str:
 
 def print_table(results: dict[str, dict]) -> None:
     print(f"{'trace':<44}{'frames':>7}{'p50':>7}{'p95':>7}{'p99':>7}{'max':>7}{'spike':>7}"
-          f"{'>1.5x':>7}{'judder':>7}{'gpu50':>7}{'vs=':>6}{'vs±1':>6}  ticks/frame")
+          f"{'>1.5x':>7}{'judder':>7}{'gpu50':>7}{'vs=':>6}{'vs±1':>6}{'disp≠':>6}  ticks/frame")
     for name, r in results.items():
         refresh = r["refresh"]
         same = f"{100 * refresh['same_multiple']:5.1f}" if r["vsync_on"] else f"{'-':>5}"
         within = f"{100 * refresh['within_1_multiple']:5.1f}" if r["vsync_on"] else f"{'-':>5}"
+        off_modal = f"{100 * r['display_model']['off_modal_share']:5.1f}" if r["vsync_on"] else f"{'-':>5}"
         print(f"{name:<44}{r['frames']:>7d}{fmt(r['p50_ms'])}{fmt(r['p95_ms'])}{fmt(r['p99_ms'])}"
               f"{fmt(r['max_ms'])}{fmt(r['spike_ms'])}{fmt(100 * r['over_1_5x_median'], 6, 1)}%"
-              f"{fmt(r['judder_rms_ms'])}{fmt(r['gpu_p50_ms'])} {same} {within}  {ticks_text(r['ticks'])}")
+              f"{fmt(r['judder_rms_ms'])}{fmt(r['gpu_p50_ms'])} {same} {within} {off_modal}  {ticks_text(r['ticks'])}")
 
 
 def print_detail(name: str, r: dict, show_refresh: bool) -> None:
@@ -372,6 +416,8 @@ def print_detail(name: str, r: dict, show_refresh: bool) -> None:
         line += f"  spectrum {per['spectral_hz']:.1f} Hz"
     if "acf_period_ms" in per:
         line += f"  autocorr {per['acf_period_ms']:.1f} ms (r={per['acf_peak']:.2f})"
+    if "wall_phase_ms" in per:
+        line += f"  wall-clock phase {per['wall_phase_ms']:.0f} ms (R={per['wall_phase_r']:.2f})"
     print(line)
     if per["spikes"]:
         print(f"  {'attribution':<18}{'normal':>9}{'spike':>9}{'spike-1':>9}{'spike-2':>9}")
@@ -388,6 +434,10 @@ def print_detail(name: str, r: dict, show_refresh: bool) -> None:
         print(f"  median multiple {ref['median_multiple']}  same {100 * ref['same_multiple']:.1f} %  "
               f"within ±1 multiple {100 * ref['within_1_multiple']:.1f} %  "
               f"within ±1 refresh (ms) {100 * ref['within_1_refresh_ms']:.1f} %")
+        dm = r["display_model"]
+        shown = "  ".join(f"{k}x:{100 * v:.1f}%" for k, v in dm["displayed"].items() if v >= 0.0005)
+        print(f"  modelled display (newest frame each refresh): {shown}  off-modal "
+              f"{100 * dm['off_modal_share']:.1f} %  never shown {100 * dm['never_shown_share']:.1f} %")
 
 
 COMPARE_KEYS = ("p50_ms", "p95_ms", "p99_ms", "max_ms", "spike_ms", "over_1_5x_median", "spike_share",
