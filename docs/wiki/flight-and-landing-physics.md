@@ -46,13 +46,17 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
   - Every touchdown has physical consequences: normal landings compress oleo gear (`ReboundDampingMultiplier`), fast touches bounce, hard sinks or gear-up belly impacts score structural/prop/gear damage, and fatal impacts crash/burn — gentle touchdowns must **not** falsely destroy gear or ignite the aircraft.
   - Graded C¹ level-crossways runway decks (`RunwayGradeProfile` + `GradedAirfieldGround`) prevent quantized 25 m `int16` DEM steps from shaking gear during rollouts.
   - Propeller blade tips (`AirframeContactKind.Propeller`) score prop strikes instead of fatal terrain explosions.
-- **Pending spec 0027 / 0034 work:** Battle damage & in-flight structural failure (`ADR-0017` §2, `ADR-0019`–`0021`, `Spec 0034` Phases 1–6: gun drag/belts, 32-part `damage.json`, 3-stage `V_ne` flutter & over-G wing/tail separation, tracers) remain queued behind ADR sign-off. Phase 0 shipped 24 stores in `stores.json` and `loadouts.json` across 25/26 aircraft (`c47` stays unarmed).
+- **Combat ballistics & 32-part structural failure (`ADR-0017` §2, `ADR-0019`–`0021`, `Spec 0034`):**
+  - `ammunition.json` (22 cartridges, 9 belts) drives quadratic projectile drag (`DeterministicMath`), convergence harmonization, and AP/HE/Zerleger terminal ballistics (`BallisticHitResolver`).
+  - `AirframeDamageState` tracks 32 hierarchical parts, fuel leaks/fires, and coolant/oil thermal seizure; `IsIntact` short-circuits intact aircraft so normal flight stays bit-identical.
+  - All 26 `aircraft.json` declare sourced `vneIasMs`, `criticalMachLimit`, `limitLoadPositiveG/NegativeG`, `vfeFlapsMs`, `vleGearMs`. Synthetic wind-tunnel high-speed probes running bombers past `V_ne` set `StructuralEnvelopeEnabled = false`; MP clients set `AllowIrreversibleStructuralFailure = false` so only the server detaches wings.
 
 ## Key Entry Points
 
-- Simulation step: `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs`
+- Simulation step & structural limits: `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs`, `AirframeDamageState.cs`, `AirframeMassProperties.cs`
+- Ballistics & belts: `src/IronSkies.FlightModel/Combat/WeaponSystem.cs`, `BallisticHitResolver.cs`, `game/assets/weapons/ammunition.json`
 - Aerodynamics & cruise stability: `src/IronSkies.FlightModel/Aero/AeroModel.cs`
-- Graded runway surface & landing tests: `RunwayGradeProfile.cs`, `tests/IronSkies.FlightModel.Tests/LandingPhysicsTests.cs`
+- Graded runway surface & landing tests: `RunwayGradeProfile.cs`, `LandingPhysicsTests.cs`, `InFlightStructuralFailureTests.cs`
 
 ## Verification
 

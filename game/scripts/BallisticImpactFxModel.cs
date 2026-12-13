@@ -154,6 +154,11 @@ public static class BallisticImpactFxModel
         double caliberMm,
         bool explosive)
     {
+        if (hitKind == ProjectileImpactKind.Airburst)
+        {
+            return BallisticImpactVisualKind.GroundHeBurst;
+        }
+
         BallisticImpactSurface surface = ClassifySurface(hitKind, isWaterSurface);
         return ClassifyImpact(surface, SanitizeCaliberMm(caliberMm), explosive);
     }

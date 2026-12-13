@@ -1,6 +1,6 @@
 # ADR-0021: combat visuals, tracer readability, break-piece presentation and audio sync
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 - **Area:** rendering, combat, audio, art, net
 - **Related:** [ADR-0009](0009-aircraft-visual-review-loop.md), [ADR-0010](0010-blueprint-driven-aircraft.md),

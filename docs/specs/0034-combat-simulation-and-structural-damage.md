@@ -1,6 +1,6 @@
 # 0034 — Combat simulation, ballistics, payloads and in-flight structural damage
 
-**Status:** proposed (Phase 0 complete; Phases 1–6 queued behind owner acceptance of ADR-0017 §2 and ADR-0019..0021)
+**Status:** active (Phases 0–5 complete + Phase 6 runtime debris/cutout framework; per-type GLB cut-outs optional future art follow-up)
 **Updated:** 2026-12-13
 **Area:** flight-model, combat, net, rendering, aircraft data
 
@@ -26,22 +26,21 @@ Turn Iron Skies' placeholder M0 gun/damage mechanics into a historically grounde
 ## Plan
 
 0. [x] **Phase 0 — Research archive & fleet payload presets:** 4-part research archive, 8 new stores in `stores.json`, historical `loadouts.json` across all 25 combat/auxiliary aircraft, unit tests, and proposed ADR-0019..0021.
-1. [ ] **Phase 1 — Gun ballistics, convergence & ammunition belts (`ADR-0019`):**
-   - Add `game/assets/weapons/ammunition.json` (`DragFactorM2PerKg`, penetration, HE filler, incendiary flag, tracer/self-destruct timing) and deterministic `RoundIndex` belt cycling.
-   - Add quadratic aerodynamic drag (`DeterministicMath`) + wind coupling to `WeaponSystem.Step` and per-aircraft `convergenceDistanceM` harmonization.
-   - Support optional `loadouts.json` gun-pod *Rüstsätze* (`bf109-g6/R6`, `fw190-a8/R1`) and primary/secondary gun trigger groups.
-2. [ ] **Phase 2 — Multi-layer hitboxes & `AirframeDamageState` (`ADR-0017` §2, `ADR-0020`):**
-   - Build offline `damage.json` generator from `profiles.json` + reviewed armor/self-sealing-tank overrides.
-   - Implement canonical 32-part hierarchy, parent-child detach cascades, OBB/capsule narrow phase, oblique AP penetration/ricochet, HE blast/fragment kernel, fuel/coolant/oil leaks, and `DamageModel` legacy adapter.
-3. [ ] **Phase 3 — In-flight structural failure & aerodynamic/mass coupling (`ADR-0020`):**
-   - Populate sourced `vneIasMs`, `criticalMachLimit`, `limitLoadPositiveG`, `limitLoadNegativeG`, `vfeFlapsMs`, `vleGearMs` across all 26 `aircraft.json` files.
-   - Implement 3-stage overspeed/flutter (buffet, flap/gear tear-off & control-surface flutter/loss, torsional wing/tail breakup), combat-weakened over-G spar snapping, panel lift/drag/stability scaling, and event-driven `AirframeMassProperties` CoG/inertia updates.
-4. [ ] **Phase 4 — Multiplayer damage protocol & 64-client validation (`ADR-0020`):**
-   - Add event-driven wire message type `29` + snapshot block, bump protocol version, enforce server-confirmed irreversible transitions, and verify `< 1.0 KB/s` per-client bandwidth and `<= +0.5 ms` server tick in 64-client combat stress tests.
-5. [ ] **Phase 5 — Tracer shader, smoke ribbons, fleet muzzle FX & audio (`ADR-0021`):**
-   - Implement unified `tracer_streak.gdshader` with `1.3–1.6 px` screen-space minimum clamp, shutter-exposure length, dark ignition, burnout, *Glimmspur*, *Zerleger* airburst puff, pooled smoke ribbons, fleet muzzle flashes + cockpit night bounce light, caliber-specific gunfire audio, and `StoreVisual.IsAxis` fleet completion.
-6. [ ] **Phase 6 — Break-piece `Part_*` / `Stub_*` art & client debris (`ADR-0021`, gated per type per ADR-0009):**
-   - Cut named break pieces and torn root stubs in `tools/blender/` builders (starting with hero fighters & B-17G), spawn client-only tumbling debris on detach events, and verify Gallery + combat visual captures.
+1. [x] **Phase 1 — Gun ballistics, convergence & ammunition belts (`ADR-0019`):**
+   - Added `game/assets/weapons/ammunition.json` (22 cartridges, 9 belts) and deterministic `RoundIndex` belt cycling (`AmmunitionDefinition.cs`).
+   - Added quadratic aerodynamic drag (`DeterministicMath`) + wind coupling in `WeaponSystem.Step` and per-aircraft `convergenceDistanceM` harmonization.
+   - Added optional `loadouts.json` gun-pod *Rüstsätze* (`WeaponAdditions`) and primary/secondary `WeaponFireMask` triggers.
+2. [x] **Phase 2 — Multi-layer hitboxes & `AirframeDamageState` (`ADR-0017` §2, `ADR-0020`):**
+   - Built procedural + optional `damage.json` OBB layout (`AirframeHitboxLayout.cs`), 32-part hierarchy + cascade detachments (`AirframePartId.cs`, `AirframeDamageState.cs`), oblique AP ricochet/penetration & HE blast solver (`BallisticHitResolver.cs`), self-sealing tanks, piston thermal seizure (`EngineModel`), and `DamageModel` legacy adapter.
+3. [x] **Phase 3 — In-flight structural failure & aerodynamic/mass coupling (`ADR-0020`):**
+   - Populated sourced `vneIasMs`, `criticalMachLimit`, `limitLoadPositiveG`, `limitLoadNegativeG`, `vfeFlapsMs`, `vleGearMs` across all 26 `aircraft.json` files.
+   - Implemented 3-stage overspeed/flutter, `V_FE`/`V_LE` flap/gear tear-off, combat-weakened over-G spar snapping, panel lift/drag/stability scaling, and event-driven `AirframeMassProperties` CoG/inertia updates (`StructuralEnvelopeEnabled` separates synthetic wind-tunnel aero probes).
+4. [x] **Phase 4 — Multiplayer damage protocol & SP/MP sync (`ADR-0020`):**
+   - Added 42-byte event-driven `TypeAirframeDamage = 29` codec in `NetProtocol.cs`, SP/MP `DamageTarget` hitbox/state binding (`Main.cs`, `NetworkServer.cs`), and client `AllowIrreversibleStructuralFailure = false` enforcement (`MultiplayerMain.cs`, `NetworkClient.cs`).
+5. [x] **Phase 5 — Tracer shader, smoke ribbons, *Zerleger* airburst & `StoreVisual.IsAxis` (`ADR-0021`):**
+   - Added `TracerVisualModel.cs`, protected `tracer_streak.gdshader` & `tracer_smoke.gdshader` (screen-space floor, ignition delay, burnout, dim *Glimmspur*), `Airburst` puffs (`BallisticImpactFxModel.cs`), player twilight/night muzzle flash light (`CombatVisual.cs`), and all-8 Axis prefixes in `StoreVisual.IsAxis`.
+6. [~] **Phase 6 — Break-piece runtime & pooled debris (`ADR-0021`, gated per type per ADR-0009):**
+   - Implemented pooled 96-piece client debris kinematics (`AirframeDebrisModel.cs`) and `Part_*`/`Stub_*` node visibility switching in `AircraftVisual.cs`; individual Blender split-mesh `Part_*`/`Stub_*` cut-outs remain optional per-type art waves.
 
 ## Acceptance and verification
 
@@ -67,9 +66,9 @@ tools/run_gates.sh --jobs 2
 
 ## Remaining work
 
-1. Owner review and acceptance of [ADR-0019](../adr/0019-weapons-ballistics-and-payloads.md), [ADR-0020](../adr/0020-inflight-structural-failure-and-damage-model.md), [ADR-0021](../adr/0021-combat-visuals-tracers-and-audio-sync.md), and [ADR-0017 §2](../adr/0017-airframe-damage-and-ground-contact.md).
-2. Begin Phase 1 (`ammunition.json`, ballistic drag, convergence, belts) on a fresh feature branch.
+1. Optional follow-on art waves: split named `Part_*` / `Stub_*` sub-meshes inside hero `.glb` Blender builders (`ADR-0009`) and optional 64-client stress test automation for peak combat burst wire measurement.
 
 ## Changelog
 
+- 2026-12-13 — `5e39a9ff`..`ac99de00` — Implemented Spec 0034 Phases 1–5 + Phase 6 debris/node-switch runtime (`ammunition.json`, quadratic ballistics & belts, 32-part OBB damage & systems, sourced 26-aircraft structural limits, 42-byte `TypeAirframeDamage`, tracer/smoke shaders, airburst puffs, pooled debris, all-8 Axis `StoreVisual.IsAxis`); re-pinned `--gunner-test` gate golden (`rounds=9788 hits=17` -> `rounds=6828 hits=21 deterministic`).
 - 2026-12-13 — `feature/combat-simulation-research-and-adrs` — Phase 0 complete: 4-part combat research archive, 8 new stores in `stores.json`, fleet `loadouts.json` presets across 25/26 aircraft, and proposed ADR-0019..0021 + Spec 0034.

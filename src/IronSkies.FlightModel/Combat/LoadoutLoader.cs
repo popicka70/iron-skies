@@ -81,11 +81,52 @@ public static class LoadoutLoader
                 };
             }
 
+            WeaponAddition[] weaponAdditions = Array.Empty<WeaponAddition>();
+            if (row.WeaponAdditions is { Length: > 0 } additionsDto)
+            {
+                weaponAdditions = new WeaponAddition[additionsDto.Length];
+                for (int w = 0; w < additionsDto.Length; w++)
+                {
+                    WeaponAdditionDto wa = additionsDto[w];
+                    if (wa.Weapon is null)
+                    {
+                        throw new InvalidDataException($"loadout '{name}' weaponAdditions[{w}] missing 'weapon'.");
+                    }
+                    Vec3 muzzle = wa.Weapon.Muzzle is { Length: 3 }
+                        ? new Vec3(wa.Weapon.Muzzle[0], wa.Weapon.Muzzle[1], wa.Weapon.Muzzle[2])
+                        : new Vec3(1.0, 0.0, 0.0);
+                    weaponAdditions[w] = new WeaponAddition
+                    {
+                        PodMassKg = wa.PodMassKg,
+                        PodDragAreaM2 = wa.PodDragAreaM2,
+                        Weapon = new WeaponDefinition
+                        {
+                            Name = wa.Weapon.Name ?? $"pod-{w}",
+                            MuzzleVelocityMs = wa.Weapon.MuzzleVelocity,
+                            RoundsPerMinute = wa.Weapon.Rpm,
+                            Ammo = wa.Weapon.Ammo,
+                            Damage = wa.Weapon.Damage,
+                            DispersionRad = wa.Weapon.Dispersion,
+                            ProjectileMassKg = wa.Weapon.ProjectileMassKg,
+                            RecoilGasFactor = wa.Weapon.RecoilGasFactor ?? 1.0,
+                            MuzzleOffsetBody = muzzle,
+                            BeltId = wa.Weapon.BeltId,
+                            DragFactorM2PerKg = wa.Weapon.DragFactorM2PerKg,
+                            ConvergenceDistanceM = wa.Weapon.ConvergenceDistanceM,
+                            Group = string.Equals(wa.Weapon.Group, "secondary", StringComparison.OrdinalIgnoreCase)
+                                ? WeaponGroup.Secondary
+                                : WeaponGroup.Primary,
+                        },
+                    };
+                }
+            }
+
             var loadout = new LoadoutDefinition
             {
                 Name = name,
                 Stations = stationList,
                 ReleaseMode = ParseMode(row.ReleaseMode),
+                WeaponAdditions = weaponAdditions,
                 Source = row.Source ?? "",
             };
             loadout.Validate();
@@ -122,7 +163,32 @@ internal sealed class LoadoutDto
     public string? Name { get; init; }
     public string? ReleaseMode { get; init; }
     public StationDto[]? Stations { get; init; }
+    public WeaponAdditionDto[]? WeaponAdditions { get; init; }
     public string? Source { get; init; }
+}
+
+internal sealed class WeaponAdditionDto
+{
+    public double PodMassKg { get; init; }
+    public double PodDragAreaM2 { get; init; }
+    public PodWeaponDto? Weapon { get; init; }
+}
+
+internal sealed class PodWeaponDto
+{
+    public string? Name { get; init; }
+    public double MuzzleVelocity { get; init; } = 800.0;
+    public double Rpm { get; init; } = 700.0;
+    public int Ammo { get; init; } = 135;
+    public double Damage { get; init; } = 10.0;
+    public double Dispersion { get; init; } = 0.004;
+    public double ProjectileMassKg { get; init; }
+    public double? RecoilGasFactor { get; init; }
+    public double[]? Muzzle { get; init; }
+    public string? BeltId { get; init; }
+    public double DragFactorM2PerKg { get; init; }
+    public double ConvergenceDistanceM { get; init; }
+    public string? Group { get; init; }
 }
 
 internal sealed class StationDto

@@ -107,6 +107,8 @@ public sealed class JetEngineModel : IEngineModel
     public double ExhaustGasTempC => _egtC;
 
     public double PowerScale { get; set; } = 1.0;
+    public double CoolantLevel { get; set; } = 1.0;
+    public double OilLevel { get; set; } = 1.0;
 
     private bool _externalSeized;
     public bool Seized

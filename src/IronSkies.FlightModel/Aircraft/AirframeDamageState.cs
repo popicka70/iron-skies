@@ -1,0 +1,582 @@
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Aircraft;
+
+/// <summary>
+/// Single simulation-owned 32-part structural damage, systems, and failure state
+/// (ADR-0017 §2, ADR-0020). Preallocated once at construction; all runtime methods
+/// allocate zero bytes and use <see cref="DeterministicMath"/> only.
+/// </summary>
+public sealed class AirframeDamageState
+{
+    public const int MaxEngines = 4;
+    public const int MaxFuelZones = 3; // 0 = main/center, 1 = wing L, 2 = wing R
+
+    private readonly double[] _integrity = new double[AirframePartHierarchy.PartCount];
+    private readonly double[] _jammedDeflection = new double[AirframePartHierarchy.PartCount];
+    private readonly double[] _engineCoolant = new double[MaxEngines];
+    private readonly double[] _engineOil = new double[MaxEngines];
+    private readonly double[] _engineCoolantLeak = new double[MaxEngines];
+    private readonly double[] _engineOilLeak = new double[MaxEngines];
+    private readonly double[] _tankLeakAreaCm2 = new double[MaxFuelZones];
+    private readonly bool[] _tankSelfSealing = new bool[MaxFuelZones];
+    private readonly double[] _zoneFire = new double[MaxFuelZones];
+
+    private int _engineCount = 1;
+    private uint _detachedMask;
+    private uint _jammedMask;
+    private uint _freeMask;
+    private uint _burningMask;
+    private double _overstressFraction;
+    private double _flutterFatigue;
+    private PilotCondition _pilot = PilotCondition.Ok;
+    private ushort _revision;
+
+    public AirframeDamageState(int engineCount = 1)
+    {
+        _engineCount = System.Math.Clamp(engineCount, 1, MaxEngines);
+        Reset();
+    }
+
+    public int EngineCount => _engineCount;
+    public uint DetachedMask => _detachedMask;
+    public uint JammedMask => _jammedMask;
+    public uint FreeFloatingMask => _freeMask;
+    public uint BurningMask => _burningMask;
+    public double OverstressFraction => _overstressFraction;
+    public double FlutterFatigue => _flutterFatigue;
+    public PilotCondition Pilot => _pilot;
+    public ushort Revision => _revision;
+
+    /// <summary>Fast-path guard so intact aircraft stay bit-identical to pre-0020 flight.</summary>
+    public bool IsIntact => _revision == 0 && _flutterFatigue == 0.0 && _overstressFraction == 0.0;
+
+    public bool IsPilotKilled => _pilot == PilotCondition.Killed;
+
+    public bool IsDestroyed =>
+        _pilot == PilotCondition.Killed ||
+        IsDetached(AirframePartId.FuselageCenter) ||
+        IsDetached(AirframePartId.FuselageRear) ||
+        GetIntegrity(AirframePartId.FuselageCenter) <= 0.05 ||
+        (IsDetached(AirframePartId.WingInnerL) && IsDetached(AirframePartId.WingInnerR));
+
+    public void Reset()
+    {
+        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+        {
+            _integrity[i] = 1.0;
+            _jammedDeflection[i] = 0.0;
+        }
+        for (int e = 0; e < MaxEngines; e++)
+        {
+            _engineCoolant[e] = 1.0;
+            _engineOil[e] = 1.0;
+            _engineCoolantLeak[e] = 0.0;
+            _engineOilLeak[e] = 0.0;
+        }
+        for (int z = 0; z < MaxFuelZones; z++)
+        {
+            _tankLeakAreaCm2[z] = 0.0;
+            _tankSelfSealing[z] = false;
+            _zoneFire[z] = 0.0;
+        }
+        _detachedMask = 0u;
+        _jammedMask = 0u;
+        _freeMask = 0u;
+        _burningMask = 0u;
+        _overstressFraction = 0.0;
+        _flutterFatigue = 0.0;
+        _pilot = PilotCondition.Ok;
+        _revision = 0;
+    }
+
+    public double GetIntegrity(AirframePartId part) => _integrity[(int)part];
+
+    public bool IsDetached(AirframePartId part) =>
+        (_detachedMask & AirframePartHierarchy.Mask(part)) != 0u;
+
+    public bool IsJammed(AirframePartId part) =>
+        (_jammedMask & AirframePartHierarchy.Mask(part)) != 0u;
+
+    public bool IsFreeFloating(AirframePartId part) =>
+        (_freeMask & AirframePartHierarchy.Mask(part)) != 0u;
+
+    public double JammedDeflection(AirframePartId part) => _jammedDeflection[(int)part];
+
+    public double EngineCoolantLevel(int index) =>
+        (uint)index < MaxEngines ? _engineCoolant[index] : 1.0;
+
+    public double EngineOilLevel(int index) =>
+        (uint)index < MaxEngines ? _engineOil[index] : 1.0;
+
+    public double EngineCoolantAt(int index) => EngineCoolantLevel(index);
+    public double EngineOilAt(int index) => EngineOilLevel(index);
+
+    public double EngineIntegrityAt(int index) =>
+        (uint)index < _engineCount ? _integrity[(int)AirframePartId.Engine0 + index] : 1.0;
+
+    public double SurfaceEffectiveness(AirframePartId part)
+    {
+        if (IsDetached(part) || IsFreeFloating(part))
+        {
+            return 0.0;
+        }
+        return IsJammed(part)
+            ? 0.25 * _integrity[(int)part]
+            : _integrity[(int)part];
+    }
+
+    public double ParasiteDragIncrement()
+    {
+        double cd = 0.0;
+        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+        {
+            var id = (AirframePartId)i;
+            bool structuralPanel = id is AirframePartId.WingInnerL or AirframePartId.WingInnerR
+                or AirframePartId.WingOuterL or AirframePartId.WingOuterR
+                or AirframePartId.TailplaneL or AirframePartId.TailplaneR
+                or AirframePartId.Fin or AirframePartId.FuselageRear;
+            if (!structuralPanel)
+            {
+                continue;
+            }
+            if (IsDetached(id))
+            {
+                cd += 0.014;
+            }
+            else if (_integrity[i] < 0.999)
+            {
+                cd += 0.008 * (1.0 - _integrity[i]);
+            }
+        }
+        return DeterministicMath.Clamp(cd, 0.0, 0.12);
+    }
+
+    public double ZoneFire(int zone) =>
+        (uint)zone < MaxFuelZones ? _zoneFire[zone] : 0.0;
+
+    public double TotalFuelLeakKgPerSecond()
+    {
+        double total = 0.0;
+        for (int z = 0; z < MaxFuelZones; z++)
+        {
+            total += _tankLeakAreaCm2[z] * 0.12 + _zoneFire[z] * 2.5;
+        }
+        return DeterministicMath.Clamp(total, 0.0, 8.0);
+    }
+
+    public double MaxFireIntensity()
+    {
+        double m = 0.0;
+        for (int z = 0; z < MaxFuelZones; z++)
+        {
+            if (_zoneFire[z] > m)
+            {
+                m = _zoneFire[z];
+            }
+        }
+        return m;
+    }
+
+    public void DamagePart(AirframePartId part, double amount)
+    {
+        if (amount <= 0.0 || IsDetached(part))
+        {
+            return;
+        }
+
+        int idx = (int)part;
+        double next = DeterministicMath.Clamp(_integrity[idx] - amount, 0.0, 1.0);
+        if (next != _integrity[idx])
+        {
+            _integrity[idx] = next;
+            _revision++;
+        }
+
+        // Control surfaces jam or go free when heavily damaged; structural panels detach at zero.
+        if (AirframePartHierarchy.IsControlSurface(part))
+        {
+            if (next <= 0.12)
+            {
+                DetachPart(part);
+            }
+            else if (next <= 0.45 && !IsJammed(part) && !IsFreeFloating(part))
+            {
+                SetFreeFloating(part);
+            }
+        }
+        else if (part != AirframePartId.Cockpit &&
+                 part is not (AirframePartId.Engine0 or AirframePartId.Engine1 or
+                              AirframePartId.Engine2 or AirframePartId.Engine3) &&
+                 part is not (AirframePartId.FuelTankMain or AirframePartId.FuelTankWingL or
+                              AirframePartId.FuelTankWingR) &&
+                 next <= 0.05)
+        {
+            DetachPart(part);
+        }
+    }
+
+    public void DetachPart(AirframePartId part)
+    {
+        uint cascade = AirframePartHierarchy.DescendantMaskOf(part);
+        uint added = cascade & ~_detachedMask;
+        if (added == 0u)
+        {
+            return;
+        }
+
+        _detachedMask |= cascade;
+        _jammedMask &= ~cascade;
+        _freeMask &= ~cascade;
+        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+        {
+            if ((added & (1u << i)) != 0u)
+            {
+                _integrity[i] = 0.0;
+            }
+        }
+        _revision++;
+    }
+
+    public void JamPart(AirframePartId part, double deflection)
+    {
+        uint bit = AirframePartHierarchy.Mask(part);
+        if ((_detachedMask & bit) != 0u)
+        {
+            return;
+        }
+        double clamped = DeterministicMath.Clamp(deflection, -1.0, 1.0);
+        if ((_jammedMask & bit) == 0u || DeterministicMath.Abs(_jammedDeflection[(int)part] - clamped) > 0.01)
+        {
+            _jammedMask |= bit;
+            _freeMask &= ~bit;
+            _jammedDeflection[(int)part] = clamped;
+            _revision++;
+        }
+    }
+
+    public void SetFreeFloating(AirframePartId part)
+    {
+        uint bit = AirframePartHierarchy.Mask(part);
+        if ((_detachedMask & bit) != 0u || (_freeMask & bit) != 0u)
+        {
+            return;
+        }
+        _freeMask |= bit;
+        _jammedMask &= ~bit;
+        _revision++;
+    }
+
+    public void SetOverstress(double fraction)
+    {
+        _overstressFraction = DeterministicMath.Clamp(fraction, 0.0, 1.0);
+    }
+
+    public void AddOverstress(double delta)
+    {
+        if (delta <= 0.0)
+        {
+            return;
+        }
+        double next = DeterministicMath.Clamp(_overstressFraction + delta, 0.0, 1.0);
+        if (next != _overstressFraction)
+        {
+            _overstressFraction = next;
+            _revision++;
+        }
+    }
+
+    public void AddFlutterFatigue(double delta)
+    {
+        if (delta <= 0.0)
+        {
+            return;
+        }
+        _flutterFatigue = DeterministicMath.Clamp(_flutterFatigue + delta, 0.0, 2.0);
+    }
+
+    public void DecayFlutterFatigue(double delta)
+    {
+        if (_flutterFatigue > 0.0 && delta > 0.0)
+        {
+            _flutterFatigue = DeterministicMath.Max(0.0, _flutterFatigue - delta);
+        }
+    }
+
+    public void DamageEngineFluid(int engineIndex, double coolantLeakRate, double oilLeakRate)
+    {
+        if ((uint)engineIndex >= MaxEngines)
+        {
+            return;
+        }
+        if (coolantLeakRate > 0.0)
+        {
+            _engineCoolantLeak[engineIndex] = DeterministicMath.Clamp(
+                _engineCoolantLeak[engineIndex] + coolantLeakRate, 0.0, 0.35);
+            _revision++;
+        }
+        if (oilLeakRate > 0.0)
+        {
+            _engineOilLeak[engineIndex] = DeterministicMath.Clamp(
+                _engineOilLeak[engineIndex] + oilLeakRate, 0.0, 0.35);
+            _revision++;
+        }
+    }
+
+    public void PunctureTank(
+        int zone, double holeAreaCm2, bool selfSealing, bool incendiary, ref DeterministicRandom rng)
+    {
+        if ((uint)zone >= MaxFuelZones)
+        {
+            return;
+        }
+        _tankSelfSealing[zone] = selfSealing;
+        _tankLeakAreaCm2[zone] = DeterministicMath.Clamp(_tankLeakAreaCm2[zone] + holeAreaCm2, 0.0, 35.0);
+
+        double ignitionChance = incendiary ? 0.38 : 0.06;
+        if (selfSealing)
+        {
+            ignitionChance *= holeAreaCm2 > 6.0 ? 0.45 : 0.14;
+        }
+        if (rng.NextDouble() < ignitionChance && _zoneFire[zone] < 0.25)
+        {
+            IgniteZone(zone, 0.35);
+        }
+        _revision++;
+    }
+
+    public void IgniteZone(int zone, double initialIntensity = 0.4)
+    {
+        if ((uint)zone >= MaxFuelZones)
+        {
+            return;
+        }
+        double next = DeterministicMath.Clamp(DeterministicMath.Max(_zoneFire[zone], initialIntensity), 0.0, 1.0);
+        if (next > 0.0)
+        {
+            _zoneFire[zone] = next;
+            _burningMask |= (1u << zone);
+            _revision++;
+        }
+    }
+
+    public void DamagePilot(bool severe)
+    {
+        PilotCondition next = severe ? PilotCondition.Killed : PilotCondition.Wounded;
+        if (next > _pilot)
+        {
+            _pilot = next;
+            _revision++;
+        }
+    }
+
+    public void TickSystems(double dt, bool extinguish)
+    {
+        if (dt <= 0.0)
+        {
+            return;
+        }
+
+        for (int e = 0; e < _engineCount; e++)
+        {
+            if (_engineCoolantLeak[e] > 0.0 && _engineCoolant[e] > 0.0)
+            {
+                _engineCoolant[e] = DeterministicMath.Max(0.0, _engineCoolant[e] - _engineCoolantLeak[e] * dt);
+            }
+            if (_engineOilLeak[e] > 0.0 && _engineOil[e] > 0.0)
+            {
+                _engineOil[e] = DeterministicMath.Max(0.0, _engineOil[e] - _engineOilLeak[e] * dt);
+            }
+        }
+
+        uint newBurning = 0u;
+        for (int z = 0; z < MaxFuelZones; z++)
+        {
+            if (_tankLeakAreaCm2[z] > 0.0 && _tankSelfSealing[z] && _tankLeakAreaCm2[z] <= 6.0)
+            {
+                // Minor punctures seal exponentially over ~8-12 s.
+                _tankLeakAreaCm2[z] = DeterministicMath.Max(0.0, _tankLeakAreaCm2[z] * (1.0 - 0.12 * dt));
+                if (_tankLeakAreaCm2[z] < 0.05)
+                {
+                    _tankLeakAreaCm2[z] = 0.0;
+                }
+            }
+
+            if (_zoneFire[z] > 0.0)
+            {
+                if (extinguish)
+                {
+                    _zoneFire[z] = DeterministicMath.Max(0.0, _zoneFire[z] - 0.85 * dt);
+                }
+                else if (_tankLeakAreaCm2[z] > 0.5)
+                {
+                    _zoneFire[z] = DeterministicMath.Clamp(_zoneFire[z] + 0.14 * dt, 0.0, 1.0);
+                }
+                else
+                {
+                    _zoneFire[z] = DeterministicMath.Max(0.0, _zoneFire[z] - 0.12 * dt);
+                }
+
+                if (_zoneFire[z] > 0.05)
+                {
+                    newBurning |= (1u << z);
+                    // Fire gradually burns adjacent structure.
+                    AirframePartId targetPart = z switch
+                    {
+                        1 => AirframePartId.WingInnerL,
+                        2 => AirframePartId.WingInnerR,
+                        _ => AirframePartId.FuselageCenter,
+                    };
+                    DamagePart(targetPart, _zoneFire[z] * 0.025 * dt);
+                }
+                else
+                {
+                    _zoneFire[z] = 0.0;
+                }
+            }
+        }
+
+        if (newBurning != _burningMask)
+        {
+            _burningMask = newBurning;
+            _revision++;
+        }
+    }
+
+    public double DerivedHealthFraction()
+    {
+        if (IsDestroyed)
+        {
+            return 0.0;
+        }
+        double minStruct = DeterministicMath.Min(
+            _integrity[(int)AirframePartId.FuselageCenter],
+            _integrity[(int)AirframePartId.FuselageRear]);
+        double avgWing = 0.25 * (
+            _integrity[(int)AirframePartId.WingInnerL] +
+            _integrity[(int)AirframePartId.WingOuterL] +
+            _integrity[(int)AirframePartId.WingInnerR] +
+            _integrity[(int)AirframePartId.WingOuterR]);
+        double frac = DeterministicMath.Clamp(0.55 * minStruct + 0.45 * avgWing, 0.05, 1.0);
+        return frac;
+    }
+
+    /// <summary>Projects 32-part state onto the legacy <see cref="DamageModel"/> adapter.</summary>
+    public void ProjectToLegacy(DamageModel legacy)
+    {
+        double maxEngDmg = 0.0;
+        for (int e = 0; e < _engineCount; e++)
+        {
+            double partDmg = 1.0 - _integrity[(int)AirframePartId.Engine0 + e];
+            double fluidDmg = DeterministicMath.Max(1.0 - _engineCoolant[e], 1.0 - _engineOil[e]) * 0.65;
+            double combined = DeterministicMath.Clamp(DeterministicMath.Max(partDmg, fluidDmg), 0.0, 1.0);
+            if (combined > maxEngDmg)
+            {
+                maxEngDmg = combined;
+            }
+        }
+
+        double ctrlDmg = 0.0;
+        ctrlDmg = DeterministicMath.Max(ctrlDmg, 1.0 - _integrity[(int)AirframePartId.AileronL]);
+        ctrlDmg = DeterministicMath.Max(ctrlDmg, 1.0 - _integrity[(int)AirframePartId.AileronR]);
+        ctrlDmg = DeterministicMath.Max(ctrlDmg, 1.0 - _integrity[(int)AirframePartId.ElevatorL]);
+        ctrlDmg = DeterministicMath.Max(ctrlDmg, 1.0 - _integrity[(int)AirframePartId.ElevatorR]);
+        ctrlDmg = DeterministicMath.Max(ctrlDmg, 1.0 - _integrity[(int)AirframePartId.Rudder]);
+
+        double fuelDmg = 0.0;
+        for (int z = 0; z < MaxFuelZones; z++)
+        {
+            double zoneDmg = DeterministicMath.Clamp(_tankLeakAreaCm2[z] / 12.0, 0.0, 1.0);
+            if (zoneDmg > fuelDmg)
+            {
+                fuelDmg = zoneDmg;
+            }
+        }
+
+        legacy.SetComponents(maxEngDmg, ctrlDmg, fuelDmg);
+        double maxFire = MaxFireIntensity();
+        if (maxFire > legacy.Fire)
+        {
+            legacy.SetFire(maxFire);
+        }
+    }
+
+    /// <summary>Packs compact 4-bit integrities and bitmasks into a wire frame (ADR-0020).</summary>
+    public void CopyPartNibbles(Span<byte> dest16)
+    {
+        for (int i = 0; i < 16; i++)
+        {
+            int lo = (int)(DeterministicMath.Clamp(_integrity[i * 2], 0.0, 1.0) * 15.0 + 0.5);
+            int hi = (int)(DeterministicMath.Clamp(_integrity[i * 2 + 1], 0.0, 1.0) * 15.0 + 0.5);
+            dest16[i] = (byte)((lo & 0x0F) | ((hi & 0x0F) << 4));
+        }
+    }
+
+    /// <summary>Applies authoritative wire masks and 4-bit part integrities from the server.</summary>
+    public void ApplyWireState(
+        uint detachedMask,
+        uint jammedMask,
+        uint freeMask,
+        uint burningMask,
+        PilotCondition pilot,
+        double overstressFraction,
+        ReadOnlySpan<byte> partNibbles16,
+        ReadOnlySpan<byte> engineFluidBytes4)
+    {
+        _detachedMask = detachedMask;
+        _jammedMask = jammedMask;
+        _freeMask = freeMask;
+        _burningMask = burningMask;
+        _pilot = pilot;
+        _overstressFraction = DeterministicMath.Clamp(overstressFraction, 0.0, 1.0);
+
+        for (int i = 0; i < 16 && i < partNibbles16.Length; i++)
+        {
+            byte packed = partNibbles16[i];
+            _integrity[i * 2] = (packed & 0x0F) / 15.0;
+            _integrity[i * 2 + 1] = ((packed >> 4) & 0x0F) / 15.0;
+            if ((_detachedMask & (1u << (i * 2))) != 0u)
+            {
+                _integrity[i * 2] = 0.0;
+            }
+            if ((_detachedMask & (1u << (i * 2 + 1))) != 0u)
+            {
+                _integrity[i * 2 + 1] = 0.0;
+            }
+        }
+
+        for (int e = 0; e < _engineCount && e < engineFluidBytes4.Length; e++)
+        {
+            byte fluid = engineFluidBytes4[e];
+            _engineCoolant[e] = (fluid & 0x0F) / 15.0;
+            _engineOil[e] = ((fluid >> 4) & 0x0F) / 15.0;
+        }
+
+        for (int z = 0; z < MaxFuelZones; z++)
+        {
+            if ((_burningMask & (1u << z)) != 0u)
+            {
+                if (_zoneFire[z] < 0.5)
+                {
+                    _zoneFire[z] = 0.65;
+                }
+            }
+            else
+            {
+                _zoneFire[z] = 0.0;
+            }
+        }
+
+        _revision++;
+    }
+
+    public void PackEngineFluidBytes(Span<byte> dest4)
+    {
+        for (int e = 0; e < MaxEngines; e++)
+        {
+            int c = (int)(DeterministicMath.Clamp(_engineCoolant[e], 0.0, 1.0) * 15.0 + 0.5);
+            int o = (int)(DeterministicMath.Clamp(_engineOil[e], 0.0, 1.0) * 15.0 + 0.5);
+            dest4[e] = (byte)((c & 0x0F) | ((o & 0x0F) << 4));
+        }
+    }
+}

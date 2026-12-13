@@ -57,6 +57,26 @@ public sealed class StoreStation
 }
 
 /// <summary>
+/// Optional underwing gun-pod / Rüstsatz addition carried by a loadout (ADR-0019).
+/// </summary>
+public sealed class WeaponAddition
+{
+    public double PodMassKg { get; init; }
+    public double PodDragAreaM2 { get; init; }
+    public required WeaponDefinition Weapon { get; init; }
+
+    public void Validate(string loadoutName, int index)
+    {
+        if (!double.IsFinite(PodMassKg) || PodMassKg < 0.0 || !double.IsFinite(PodDragAreaM2) || PodDragAreaM2 < 0.0)
+        {
+            throw new InvalidOperationException($"{loadoutName}: weaponAddition {index} has invalid mass/drag.");
+        }
+
+        Weapon.Validate(loadoutName, index);
+    }
+}
+
+/// <summary>
 /// A named loadout for one aircraft: a list of stations plus the release mode. Kept in a
 /// separate <c>loadouts.json</c> per aircraft so it never collides with the
 /// <c>aircraft.json</c> edits of another lane (spec 0011 S5 goal 2). Absent file = no
@@ -67,6 +87,7 @@ public sealed class LoadoutDefinition
     public required string Name { get; init; }
     public StoreStation[] Stations { get; init; } = Array.Empty<StoreStation>();
     public ReleaseMode ReleaseMode { get; init; } = ReleaseMode.Single;
+    public WeaponAddition[] WeaponAdditions { get; init; } = Array.Empty<WeaponAddition>();
 
     /// <summary>Citation for the loadout (the aircraft's published fit).</summary>
     public string Source { get; init; } = "";
@@ -81,6 +102,11 @@ public sealed class LoadoutDefinition
         for (int i = 0; i < Stations.Length; i++)
         {
             Stations[i].Validate(Name, i);
+        }
+
+        for (int i = 0; i < WeaponAdditions.Length; i++)
+        {
+            WeaponAdditions[i].Validate(Name, i);
         }
     }
 }

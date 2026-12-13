@@ -727,7 +727,11 @@ public sealed class FleetEnvelopeTests
     {
         AtmosphereSample atm = Isa.Sample(altM);
         double tasMs = iasMs / DeterministicMath.Sqrt(atm.DensityRatio);
-        var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, altM, tasMs));
+        var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, altM, tasMs))
+        {
+            // Wind-tunnel aero stiffening probe runs bombers up to 700 km/h IAS above structural Vne.
+            StructuralEnvelopeEnabled = false,
+        };
         sim.SetGearAndFlaps(0.0, 0.0);
         double peak = 0.0;
         for (int i = 0; i < 480; i++)
