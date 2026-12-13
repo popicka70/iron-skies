@@ -120,6 +120,14 @@ public sealed class DamageTarget
     /// <summary>Victim body orientation, used to classify hit zones.</summary>
     public Quat Orientation = Quat.Identity;
 
+    /// <summary>
+    /// Optional 32-part component damage state &amp; hitbox layout (ADR-0017 §2, ADR-0020).
+    /// When both are non-null, <see cref="WeaponSystem"/> resolves hits via
+    /// <see cref="BallisticHitResolver"/> instead of the legacy spherical hit zones.
+    /// </summary>
+    public AirframeDamageState? AirframeDamage { get; set; }
+    public AirframeHitboxLayout? HitboxLayout { get; set; }
+
     public double Radius = 4.0;
     public double MaxHealth = 100.0;
     public double Health = 100.0;
@@ -185,6 +193,7 @@ public sealed class DamageTarget
         {
             EngineDamageByEngine[i] = 0.0;
         }
+        AirframeDamage?.Reset();
     }
 
     /// <summary>Static props are drawn by CombatVisual. Aircraft use their own visual.</summary>

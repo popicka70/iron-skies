@@ -22,6 +22,9 @@ public sealed class EngineModel : IEngineModel
     private double _oilC;
     private double _boostSeconds;
     private double _takeoffSeconds;
+    private bool _externalSeized;
+    private bool _selfSeized;
+    private double _overheatSeconds;
 
     public EngineModel(EngineDefinition config, double ambientC = 15.0)
     {
@@ -44,8 +47,18 @@ public sealed class EngineModel : IEngineModel
     /// <summary>Battle-damage power multiplier supplied by the aircraft.</summary>
     public double PowerScale { get; set; } = 1.0;
 
+    /// <summary>Remaining coolant fraction (0…1); 1 = intact.</summary>
+    public double CoolantLevel { get; set; } = 1.0;
+
+    /// <summary>Remaining oil fraction (0…1); 1 = intact.</summary>
+    public double OilLevel { get; set; } = 1.0;
+
     /// <summary>A seized engine produces no power and winds down to zero RPM.</summary>
-    public bool Seized { get; set; }
+    public bool Seized
+    {
+        get => _externalSeized || _selfSeized;
+        set => _externalSeized = value;
+    }
 
     /// <summary>A feathered engine is stopped and its propeller drag is minimised.</summary>
     public bool Feathered { get; set; }
@@ -56,8 +69,8 @@ public sealed class EngineModel : IEngineModel
     /// <summary>Piston engines are never the turbojet model.</summary>
     public bool IsJet => false;
 
-    /// <summary>A piston engine never self-seizes from overspeed/over-temperature.</summary>
-    public bool SelfSeized => false;
+    /// <summary>True once coolant or oil loss caused fatal thermal seizure (ADR-0020).</summary>
+    public bool SelfSeized => _selfSeized;
 
     /// <summary>A piston engine never flames out.</summary>
     public bool FlamedOut => false;
@@ -202,6 +215,14 @@ public sealed class EngineModel : IEngineModel
         }
 
         double cooling = 0.020 + 0.060 * radiatorInput;
+        bool fluidLoss = CoolantLevel < 0.99 || OilLevel < 0.99;
+        double coolantCooling = fluidLoss
+            ? cooling * DeterministicMath.Clamp(CoolantLevel, 0.05, 1.0)
+            : cooling;
+        double oilCooling = fluidLoss
+            ? (0.010 + 0.030 * radiatorInput) * DeterministicMath.Clamp(OilLevel, 0.05, 1.0)
+            : (0.010 + 0.030 * radiatorInput);
+
         if (!_config.MixtureLeaningEnabled)
         {
             double mixture = mixtureInput > 0.1 ? 1.0 : 0.0;
@@ -210,8 +231,10 @@ public sealed class EngineModel : IEngineModel
             PowerWatts = maxPowerW * throttle * mixture * boostDerate * PowerScale;
 
             double heat = maxPowerW > 0.0 ? PowerWatts / maxPowerW : 0.0;
-            _coolantC += (4.25 * heat - cooling * (_coolantC - ambientC)) * dt;
-            _oilC += (2.0 * heat - (0.010 + 0.030 * radiatorInput) * (_oilC - ambientC)) * dt;
+            double extraCoolantHeat = fluidLoss && heat > 0.1 ? (1.0 - CoolantLevel) * 4.5 * heat : 0.0;
+            double extraOilHeat = fluidLoss && heat > 0.1 ? (1.0 - OilLevel) * 4.0 * heat : 0.0;
+            _coolantC += (4.25 * heat + extraCoolantHeat - coolantCooling * (_coolantC - ambientC)) * dt;
+            _oilC += (2.0 * heat + extraOilHeat - oilCooling * (_oilC - ambientC)) * dt;
             _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
             _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
 
@@ -228,8 +251,10 @@ public sealed class EngineModel : IEngineModel
 
             double heat = maxPowerW > 0.0 ? PowerWatts / maxPowerW : 0.0;
             double thermalHeat = heat * mixEval.ThermalFactor;
-            _coolantC += (4.25 * thermalHeat - cooling * (_coolantC - ambientC)) * dt;
-            _oilC += (2.0 * thermalHeat - (0.010 + 0.030 * radiatorInput) * (_oilC - ambientC)) * dt;
+            double extraCoolantHeat = fluidLoss && heat > 0.1 ? (1.0 - CoolantLevel) * 4.5 * heat : 0.0;
+            double extraOilHeat = fluidLoss && heat > 0.1 ? (1.0 - OilLevel) * 4.0 * heat : 0.0;
+            _coolantC += (4.25 * thermalHeat + extraCoolantHeat - coolantCooling * (_coolantC - ambientC)) * dt;
+            _oilC += (2.0 * thermalHeat + extraOilHeat - oilCooling * (_oilC - ambientC)) * dt;
             _coolantC = DeterministicMath.Clamp(_coolantC, ambientC, 250.0);
             _oilC = DeterministicMath.Clamp(_oilC, ambientC, 200.0);
 
@@ -237,6 +262,15 @@ public sealed class EngineModel : IEngineModel
                 ? 0.0
                 : _config.FuelBurnKgPerSecondAtFullThrottle
                     * (0.05 + 0.95 * heat) * mixEval.FuelScale;
+        }
+
+        if (fluidLoss && (_coolantC > _config.CoolantMaxC + 25.0 || _oilC > _config.OilMaxC + 25.0 || OilLevel <= 0.05))
+        {
+            _overheatSeconds += dt;
+            if (_overheatSeconds >= 12.0)
+            {
+                _selfSeized = true;
+            }
         }
 
         if (takeoffRatingActive)

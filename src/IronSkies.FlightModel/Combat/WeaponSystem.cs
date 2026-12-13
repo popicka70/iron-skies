@@ -345,6 +345,35 @@ public sealed class WeaponSystem
                     continue;
                 }
 
+                if (target.AirframeDamage is { } airframe && target.HitboxLayout is { } layout)
+                {
+                    double broadRadius = layout.BoundingRadiusM;
+                    double broadDist = DistanceSquaredToSegment(
+                        previous, projectile.Position, target.Position, out _);
+                    if (broadDist > broadRadius * broadRadius)
+                    {
+                        continue;
+                    }
+
+                    if (!BallisticHitResolver.ResolveProjectileHit(
+                        previous, projectile.Position, projectile,
+                        target.Position, target.Orientation, layout, airframe,
+                        ref _random, out Vec3 impactWorld))
+                    {
+                        continue;
+                    }
+
+                    Vec3 localHit = target.Orientation.InverseRotate(impactWorld - target.Position);
+                    target.RecordHitPointBody(localHit);
+                    target.Health = airframe.IsDestroyed
+                        ? 0.0
+                        : target.MaxHealth * airframe.DerivedHealthFraction();
+                    SyncTargetAggregatesFromAirframe(target, airframe);
+                    RecordImpact(impactWorld, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Target);
+                    hit = true;
+                    break;
+                }
+
                 double radius = target.Radius;
                 double distance = DistanceSquaredToSegment(
                     previous, projectile.Position, target.Position, out Vec3 hitPoint);
@@ -484,6 +513,43 @@ public sealed class WeaponSystem
         double t = (-bb - DeterministicMath.Sqrt(discriminant)) / (2.0 * aa);
         t = DeterministicMath.Clamp(t, 0.0, 1.0);
         return a + d * t;
+    }
+
+    private static void SyncTargetAggregatesFromAirframe(
+        DamageTarget target, AirframeDamageState airframe)
+    {
+        double maxEng = 0.0;
+        for (int e = 0; e < airframe.EngineCount; e++)
+        {
+            double dmg = DeterministicMath.Clamp(
+                DeterministicMath.Max(
+                    1.0 - airframe.GetIntegrity((AirframePartId)((int)AirframePartId.Engine0 + e)),
+                    DeterministicMath.Max(1.0 - airframe.EngineCoolantLevel(e), 1.0 - airframe.EngineOilLevel(e)) * 0.65),
+                0.0, 1.0);
+            if (e < target.EngineDamageByEngine.Length)
+            {
+                target.EngineDamageByEngine[e] = dmg;
+            }
+            if (dmg > maxEng)
+            {
+                maxEng = dmg;
+            }
+        }
+        target.EngineDamage = maxEng;
+
+        double ctrl = 0.0;
+        ctrl = DeterministicMath.Max(ctrl, 1.0 - airframe.GetIntegrity(AirframePartId.AileronL));
+        ctrl = DeterministicMath.Max(ctrl, 1.0 - airframe.GetIntegrity(AirframePartId.AileronR));
+        ctrl = DeterministicMath.Max(ctrl, 1.0 - airframe.GetIntegrity(AirframePartId.ElevatorL));
+        ctrl = DeterministicMath.Max(ctrl, 1.0 - airframe.GetIntegrity(AirframePartId.ElevatorR));
+        ctrl = DeterministicMath.Max(ctrl, 1.0 - airframe.GetIntegrity(AirframePartId.Rudder));
+        target.ControlDamage = DeterministicMath.Clamp(ctrl, 0.0, 1.0);
+
+        target.FuelDamage = DeterministicMath.Clamp(
+            DeterministicMath.Max(
+                1.0 - airframe.GetIntegrity(AirframePartId.FuelTankMain),
+                airframe.MaxFireIntensity()),
+            0.0, 1.0);
     }
 
     internal static void ApplyZoneDamage(
