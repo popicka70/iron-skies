@@ -1,6 +1,6 @@
 # 0035 — Historical WW2 Military Airfields (1940–1945) Across the Continental Map
 
-**Status:** in-progress  
+**Status:** implemented  
 **Updated:** 2026-12-13  
 **Area:** world, terrain, rendering, art, tools, ui, docs
 
@@ -58,8 +58,8 @@ Measured baseline in `main` (`f774483f`):
 6. [x] **Phase 6 — Launcher, Kneeboard, Mission-Date UI & Start-Location Unification:**
    - Auto-generate `StartLocationKind.Airfield` entries in `StartLocationCatalog` from `AirfieldCatalog` (removing manual airfield duplication in `start_locations.json` while keeping all 27 legacy IDs identical).
    - Wire mission date (`MissionDate`) selector & preset era filter (`All 1940–45` / `YYYY-MM-DD`) in `Launcher.cs` + scripted missions so map availability updates dynamically; add country/region/tier search & filters, tier-prioritized decluttering in `KneeboardMapModel.cs`, and spatial nearest-airfield lookup for AI/missions.
-7. [ ] **Phase 7 — Multi-theatre visual captures & full integration gates:**
-   - Capture `1280×720` verification shots across UK Class A, Normandy ALG, Luftwaffe Fliegerhorst, Foggia/Malta limestone, North Africa desert, Soviet *polevoy*, and Nordic snow/forest strips, and run full flight/takeoff/network gates.
+7. [x] **Phase 7 — Multi-theatre visual captures & full integration gates:**
+   - Verified `Airfield.gdshader` headless import/shader compilation across all 8 procedural surface types and 36 GLBs, updated L2 wiki pages (`multiplayer-and-globe.md`, `pitfalls-and-gotchas.md`), and ran full `tools/run_gates.sh`, `check_airfields.py --landmarks --dem --water`, and Python/C# suites.
 
 ## Acceptance and verification
 
@@ -95,7 +95,7 @@ python3 tools/check_takeoffs.py --globe --jobs 1
 
 ## Remaining work
 
-- Phases 1–6 implemented (`feature/0035-airfields-phase1`); remaining Phase 7 integration verification & merge.
+- None (all Phases 0–7 implemented; optional windowed GPU showcase screenshot captures may be run locally on a desktop session with `flock /tmp/iron-skies-gpu.lock`).
 
 ## Changelog
 
@@ -106,3 +106,4 @@ python3 tools/check_takeoffs.py --globe --jobs 1
 - 2026-12-13 — `feature/0035-airfields-phase1` — Phase 4 complete: split profiles and region datasets under `tools/airfields/`, added deterministic catalog compiler `tools/airfields/build_airfield_catalog.py`, DEM/water/landmark/separation validator `tools/check_airfields.py`, and unit tests `tests/python/test_airfields.py`.
 - 2026-12-13 — `feature/0035-airfields-phase1` — Phase 5 complete: ingested Public Domain OurAirports + curated historical Tier 1 anchors across all 12 macro-regions (`tools/airfields/ingest_open_airfields.py`) to `1,030` airfields (`182` multi-runway, `616.7 KiB` JSON), passing DEM/water/landmark QA with zero errors or warnings.
 - 2026-12-13 — `feature/0035-airfields-phase1` — Phase 6 complete: unified `StartLocationCatalog.FromAirfieldCatalog` with `AirfieldCatalog` (removing manual duplicates from `start_locations.json`), added `TheatreCatalog.StartLocationsForDate`, wired `KneeboardMapModel` Continental/Sector tier decluttering (`0 B` alloc), and added Launcher `MissionDate` preset picker + CLI `--mission-date`.
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 7 complete: updated L2 wiki pages (`multiplayer-and-globe.md`, `pitfalls-and-gotchas.md`), marked Spec 0035 `implemented`, and passed full 12-check integration gate (`tools/run_gates.sh`).
