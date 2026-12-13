@@ -11,6 +11,22 @@ public class FleetExteriorKinematicsTests
 {
     private readonly record struct GlbNodeInfo(string Name, bool HasMesh, string[] ChildNames);
 
+    private static string RepoRoot()
+    {
+        string? dir = AppContext.BaseDirectory;
+        while (dir is not null)
+        {
+            if (Directory.Exists(Path.Combine(dir, "game", "assets", "aircraft")))
+            {
+                return dir;
+            }
+
+            dir = Directory.GetParent(dir)?.FullName;
+        }
+
+        throw new InvalidOperationException("Could not locate repository root from test directory.");
+    }
+
     private static Dictionary<string, GlbNodeInfo> ParseGlbNodes(string glbPath)
     {
         byte[] bytes = File.ReadAllBytes(glbPath);
@@ -140,7 +156,7 @@ public class FleetExteriorKinematicsTests
         foreach (AircraftCatalogEntry entry in catalog)
         {
             string id = entry.Id;
-            string glbPath = Path.Combine(aircraftRoot, id, "model", $"{id}_lod0.glb");
+            string glbPath = Path.Combine(RepoRoot(), "game", "assets", "aircraft", id, "model", $"{id}_lod0.glb");
             Assert.True(File.Exists(glbPath), $"Missing LOD0 GLB for {id}: {glbPath}");
 
             Dictionary<string, GlbNodeInfo> nodes = ParseGlbNodes(glbPath);
