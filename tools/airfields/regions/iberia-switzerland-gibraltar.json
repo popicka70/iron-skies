@@ -1,0 +1,543 @@
+{
+  "region": "iberia-switzerland-gibraltar",
+  "airfields": [
+    {
+      "id": "ch-alpnach-air-base",
+      "name": "Alpnach Air Base",
+      "country": "Switzerland",
+      "profile": "alpine-valley-base",
+      "lat": 46.943901,
+      "lon": 8.28417,
+      "headingDeg": 11.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Swiss Air Force"
+      ],
+      "source": "OurAirports PD (LSMA)"
+    },
+    {
+      "id": "ch-grenchen-airfield",
+      "name": "Grenchen Airfield",
+      "country": "Switzerland",
+      "profile": "alpine-valley-base",
+      "lat": 47.181599,
+      "lon": 7.41719,
+      "headingDeg": 64.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Swiss Air Force"
+      ],
+      "source": "OurAirports PD (LSZG)",
+      "runways": [
+        {
+          "id": "ch-grenchen-airfield-rwy1",
+          "lat": 47.181599,
+          "lon": 7.41719,
+          "headingDeg": 64.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "ch-grenchen-airfield-rwy2",
+          "lat": 47.181599,
+          "lon": 7.41719,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "ch-grenchen-airfield-rwy3",
+          "lat": 47.181599,
+          "lon": 7.41719,
+          "headingDeg": 70.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "ch-interlaken-air-base",
+      "name": "Interlaken Air Base",
+      "country": "Switzerland",
+      "profile": "alpine-valley-base",
+      "lat": 46.676601,
+      "lon": 7.87908,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 39.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Swiss Air Force"
+      ],
+      "source": "OurAirports PD (CH-0042)"
+    },
+    {
+      "id": "ch-payerne-air-base",
+      "name": "Payerne Air Base",
+      "country": "Switzerland",
+      "profile": "alpine-valley-base",
+      "lat": 46.8432,
+      "lon": 6.91506,
+      "headingDeg": 48.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Swiss Air Force"
+      ],
+      "source": "OurAirports PD (LSMP)"
+    },
+    {
+      "id": "ch-porrentruy-airfield",
+      "name": "Porrentruy Airfield",
+      "country": "Switzerland",
+      "profile": "alpine-valley-base",
+      "lat": 47.410599,
+      "lon": 7.05167,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Swiss Air Force"
+      ],
+      "source": "OurAirports PD (CH-0045)"
+    },
+    {
+      "id": "dubendorf",
+      "name": "Dübendorf Air Base",
+      "country": "Switzerland",
+      "profile": "alpine-valley-base",
+      "lat": 47.3986,
+      "lon": 8.6481,
+      "headingDeg": 114.0,
+      "lengthMeters": 1450.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Swiss Air Force"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "emmen",
+      "name": "Emmen Air Base",
+      "country": "Switzerland",
+      "profile": "alpine-valley-base",
+      "lat": 47.0922,
+      "lon": 8.3044,
+      "headingDeg": 42.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Swiss Air Force"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "es-albacete-airport-los-llanos-air-base",
+      "name": "Albacete Airport / Los Llanos Air Base",
+      "country": "Spain",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.948502,
+      "lon": -1.86352,
+      "headingDeg": 87.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Ejército del Aire"
+      ],
+      "source": "OurAirports PD (LEAB)"
+    },
+    {
+      "id": "es-alcantarilla-air-base",
+      "name": "Alcantarilla Air Base",
+      "country": "Spain",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.951099,
+      "lon": -1.23032,
+      "headingDeg": 64.9,
+      "lengthMeters": 950.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Ejército del Aire"
+      ],
+      "source": "OurAirports PD (LERI)"
+    },
+    {
+      "id": "es-armilla-air-base",
+      "name": "Armilla Air Base",
+      "country": "Spain",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.133202,
+      "lon": -3.63569,
+      "headingDeg": 181.4,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Ejército del Aire"
+      ],
+      "source": "OurAirports PD (LEGA)"
+    },
+    {
+      "id": "es-beas-de-segura-airfield",
+      "name": "Beas de Segura Airfield",
+      "country": "Spain",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.271949,
+      "lon": -2.952914,
+      "headingDeg": 88.0,
+      "lengthMeters": 1450.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Ejército del Aire"
+      ],
+      "source": "OurAirports PD (LEBE)"
+    },
+    {
+      "id": "es-madridtorrejon-airport-torrejon-air-base",
+      "name": "Madrid–Torrejón Airport / Torrejón Air Base",
+      "country": "Spain",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.487875,
+      "lon": -3.456808,
+      "headingDeg": 43.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Ejército del Aire"
+      ],
+      "source": "OurAirports PD (LETO)"
+    },
+    {
+      "id": "es-moron-air-base",
+      "name": "Moron Air Base",
+      "country": "Spain",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.1749,
+      "lon": -5.61594,
+      "headingDeg": 19.8,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Ejército del Aire"
+      ],
+      "source": "OurAirports PD (LEMO)"
+    },
+    {
+      "id": "es-tablada-airport",
+      "name": "Tablada Airport",
+      "country": "Spain",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.3517,
+      "lon": -6.01456,
+      "headingDeg": 177.0,
+      "lengthMeters": 1850.0,
+      "widthMeters": 35.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Ejército del Aire"
+      ],
+      "source": "OurAirports PD (ES-0358)"
+    },
+    {
+      "id": "getafe",
+      "name": "Madrid–Getafe Air Base",
+      "country": "Spain",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.2958,
+      "lon": -3.725,
+      "headingDeg": 50.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Ejército del Aire"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "gibraltar-north-front",
+      "name": "RAF Gibraltar (North Front)",
+      "country": "Gibraltar",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.1511,
+      "lon": -5.3497,
+      "headingDeg": 92.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "RAF",
+        "FAA"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "meiringen",
+      "name": "Meiringen Alpine Airfield",
+      "country": "Switzerland",
+      "profile": "alpine-valley-base",
+      "lat": 46.7433,
+      "lon": 8.11,
+      "headingDeg": 102.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 40.0,
+      "tier": 1,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Swiss Air Force"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "pt-alverca-air-base",
+      "name": "Alverca Air Base",
+      "country": "Portugal",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.883301,
+      "lon": -9.0301,
+      "headingDeg": 33.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Portuguese AF"
+      ],
+      "source": "OurAirports PD (LPAR)"
+    },
+    {
+      "id": "pt-braga-municipal-aerodrome",
+      "name": "Braga Municipal Aerodrome",
+      "country": "Portugal",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.587,
+      "lon": -8.445189,
+      "headingDeg": 62.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Portuguese AF"
+      ],
+      "source": "OurAirports PD (LPBR)"
+    },
+    {
+      "id": "pt-evora-airfield",
+      "name": "Évora Airfield",
+      "country": "Portugal",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.533501,
+      "lon": -7.88964,
+      "headingDeg": 4.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Portuguese AF"
+      ],
+      "source": "OurAirports PD (LPEV)",
+      "runways": [
+        {
+          "id": "pt-evora-airfield-rwy1",
+          "lat": 38.533501,
+          "lon": -7.88964,
+          "headingDeg": 4.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "pt-evora-airfield-rwy2",
+          "lat": 38.533501,
+          "lon": -7.88964,
+          "headingDeg": 71.5,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "pt-monte-real-air-base",
+      "name": "Monte Real Air Base",
+      "country": "Portugal",
+      "profile": "regia-aeronautica-med",
+      "lat": 39.828335,
+      "lon": -8.8875,
+      "headingDeg": 2.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Portuguese AF"
+      ],
+      "source": "OurAirports PD (LPMR)"
+    },
+    {
+      "id": "pt-montijo-air-base",
+      "name": "Montijo Air Base",
+      "country": "Portugal",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.70929,
+      "lon": -9.03368,
+      "headingDeg": 6.5,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Portuguese AF"
+      ],
+      "source": "OurAirports PD (LPMT)",
+      "runways": [
+        {
+          "id": "pt-montijo-air-base-rwy1",
+          "lat": 38.70929,
+          "lon": -9.03368,
+          "headingDeg": 6.5,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "pt-montijo-air-base-rwy2",
+          "lat": 38.70929,
+          "lon": -9.03368,
+          "headingDeg": 72.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "pt-ovar-air-base",
+      "name": "Ovar Air Base",
+      "country": "Portugal",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.915901,
+      "lon": -8.64592,
+      "headingDeg": 176.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Portuguese AF"
+      ],
+      "source": "OurAirports PD (LPOV)"
+    },
+    {
+      "id": "pt-vilar-de-luz-airfield",
+      "name": "Vilar de Luz Airfield",
+      "country": "Portugal",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.27729,
+      "lon": -8.516209,
+      "headingDeg": 155.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Portuguese AF"
+      ],
+      "source": "OurAirports PD (LPVL)"
+    },
+    {
+      "id": "sintra",
+      "name": "Sintra Air Base (BA 1)",
+      "country": "Portugal",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.8311,
+      "lon": -9.3394,
+      "headingDeg": 45.0,
+      "lengthMeters": 1350.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "iberia-switzerland-gibraltar",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-12-31",
+      "operators": [
+        "Portuguese AF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    }
+  ]
+}

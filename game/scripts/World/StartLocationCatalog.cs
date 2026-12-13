@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -31,7 +32,11 @@ public sealed record StartLocationEntry(
     bool Airborne,
     string LayerId,
     string RegionId,
-    bool GlobeOnly)
+    bool GlobeOnly,
+    int Tier = 1,
+    string AirfieldRegion = "",
+    MissionDate? ActiveFrom = null,
+    MissionDate? ActiveTo = null)
 {
     public bool RequiresEurope => LayerId.Length > 0 || GlobeOnly;
 
@@ -164,6 +169,65 @@ public static class StartLocationCatalog
         return merged.ToArray();
     }
 
+    public static StartLocationEntry[] FromAirfieldCatalog(
+        AirfieldCatalog catalog,
+        MissionDate? missionDate = null)
+    {
+        AirfieldCatalog active = missionDate.HasValue ? catalog.FilterForDate(missionDate.Value) : catalog;
+        var entries = new StartLocationEntry[active.Specs.Count];
+        for (int i = 0; i < active.Specs.Count; i++)
+        {
+            AirfieldSpec spec = active.Specs[i];
+            if (spec.IsDefault && string.Equals(spec.Id, "airfield", StringComparison.Ordinal))
+            {
+                entries[i] = new StartLocationEntry(
+                    spec.Id,
+                    "Normandy — Carpiquet Airfield (runway)",
+                    spec.Country,
+                    StartLocationKind.Airfield,
+                    49.268483,
+                    -0.357798,
+                    0.0,
+                    0.0,
+                    Airborne: false,
+                    LayerId: "",
+                    RegionId: "",
+                    GlobeOnly: false,
+                    Tier: spec.Tier,
+                    AirfieldRegion: spec.Region,
+                    ActiveFrom: spec.ActiveFrom,
+                    ActiveTo: spec.ActiveTo);
+                continue;
+            }
+
+            AirfieldPlacementSpec resolved = AirfieldCatalog.Resolve(spec);
+            (double spawnLat, double spawnLon) = AirfieldCatalog.LocalGridToGeodeticDegrees(
+                resolved.SpawnEast, resolved.SpawnNorth);
+            bool globeOnly = Math.Abs(resolved.SpawnEast) > FlatSquareHalfExtentMeters
+                || Math.Abs(resolved.SpawnNorth) > FlatSquareHalfExtentMeters
+                || string.Equals(spec.Region, "north-africa", StringComparison.OrdinalIgnoreCase);
+            entries[i] = new StartLocationEntry(
+                spec.Id,
+                spec.Name,
+                spec.Country,
+                StartLocationKind.Airfield,
+                spawnLat,
+                spawnLon,
+                0.0,
+                resolved.TrueHeadingDeg,
+                Airborne: false,
+                LayerId: EuropeLayerId,
+                RegionId: "",
+                GlobeOnly: globeOnly,
+                Tier: spec.Tier,
+                AirfieldRegion: spec.Region,
+                ActiveFrom: spec.ActiveFrom,
+                ActiveTo: spec.ActiveTo);
+        }
+
+        return entries;
+    }
+
     public static StartLocationEntry? FindById(
         IReadOnlyList<StartLocationEntry> entries, string? id)
     {
@@ -238,6 +302,10 @@ public static class StartLocationCatalog
                     && !ContainsIgnoreCase(entry.Id, token)
                     && !ContainsIgnoreCase(KindGroupLabel(entry.Kind), token)
                     && !ContainsIgnoreCase(KindSingularLabel(entry.Kind), token)
+                    && !(entry.Kind == StartLocationKind.Airfield
+                        && ((entry.Tier == 1 && token.Equals("t1", StringComparison.OrdinalIgnoreCase))
+                            || (entry.Tier == 2 && token.Equals("t2", StringComparison.OrdinalIgnoreCase))
+                            || (entry.Tier == 3 && token.Equals("t3", StringComparison.OrdinalIgnoreCase))))
                     && !(entry.GlobeOnly && ContainsIgnoreCase("globe", token)))
                 {
                     allMatch = false;

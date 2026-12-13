@@ -16,7 +16,7 @@ namespace IronSkies.FlightModel.World;
 /// Catmull–Rom spline. The deck has no crossfall and is shifted up by a constant (never a local
 /// bump) when needed so it stays <see cref="MinimumDeckClearanceMeters"/> above the DEM under it.
 ///
-/// Built at construction (allocates); <see cref="DeckAt"/> is allocation-free and deterministic.
+/// Built on demand (allocates); <see cref="DeckAt"/> is allocation-free and deterministic.
 /// Physics (<c>AirfieldSurface</c>) and the visual strip mesh (<c>Airfield</c>) use the same
 /// profile so the wheels stay on the drawn runway.
 /// </summary>
@@ -24,6 +24,7 @@ public sealed class RunwayGradeProfile
 {
     public const double StationSpacingMeters = 12.5;
     public const double MinimumDeckClearanceMeters = 0.25;
+    public const double IntersectionBlendHalfLengthMeters = 120.0;
     private const int SmoothingHalfWidth = 4;
     private const int SmoothingPasses = 3;
     private const double EndMarginMeters = 75.0;
@@ -44,23 +45,32 @@ public sealed class RunwayGradeProfile
     public int StationCount => _deck.Length;
 
     /// <summary>
-    /// Builds the profile for <paramref name="airfield"/> from <paramref name="terrain"/> (the raw
-    /// ground without the airfield lift). <paramref name="groundOffset"/> is the deck lift used by
-    /// the caller; the clearance shift accounts for it.
+    /// Builds the profile for <paramref name="airfield"/>'s primary runway from
+    /// <paramref name="terrain"/> (the raw ground without the airfield lift).
     /// </summary>
     public static RunwayGradeProfile Build(
         in AirfieldPlacementSpec airfield,
         IGroundSurface terrain,
         double groundOffset = AirfieldCatalog.GroundOffset,
+        double shoulderMeters = AirfieldCatalog.ShoulderMeters) =>
+        Build(airfield.PrimaryRunway, terrain, groundOffset, shoulderMeters);
+
+    /// <summary>
+    /// Builds the profile for an individual <paramref name="runway"/> from <paramref name="terrain"/>.
+    /// </summary>
+    public static RunwayGradeProfile Build(
+        in AirfieldRunwayPlacement runway,
+        IGroundSurface terrain,
+        double groundOffset = AirfieldCatalog.GroundOffset,
         double shoulderMeters = AirfieldCatalog.ShoulderMeters)
     {
-        double halfLength = airfield.LengthMeters * 0.5;
+        double halfLength = runway.LengthMeters * 0.5;
         double reach = halfLength + shoulderMeters + EndMarginMeters;
         int count = (int)DeterministicMath.Floor(2.0 * reach / StationSpacingMeters) + 2;
         double first = -reach;
         var raw = new double[count];
         var rawMax = new double[count];
-        double halfWidth = airfield.HalfWidthMeters;
+        double halfWidth = runway.HalfWidthMeters;
         for (int k = 0; k < count; k++)
         {
             double s = first + k * StationSpacingMeters;
@@ -69,8 +79,8 @@ public sealed class RunwayGradeProfile
             for (int j = -2; j <= 2; j++)
             {
                 double lateral = halfWidth * 0.5 * j;
-                double east = airfield.CenterEast + s * airfield.FwdE + lateral * airfield.RightE;
-                double north = airfield.CenterNorth + s * airfield.FwdN + lateral * airfield.RightN;
+                double east = runway.CenterEast + s * runway.FwdE + lateral * runway.RightE;
+                double north = runway.CenterNorth + s * runway.FwdN + lateral * runway.RightN;
                 double h = terrain.HeightAt(east, north);
                 sum += h;
                 max = DeterministicMath.Max(max, h);
@@ -118,6 +128,76 @@ public sealed class RunwayGradeProfile
         }
 
         return new RunwayGradeProfile(first, deck) { ClearanceShiftMeters = shift };
+    }
+
+    /// <summary>
+    /// Builds a secondary runway grade profile tied continuously in elevation to any intersecting
+    /// <paramref name="primary"/> runway (<paramref name="primaryGrade"/>) using a C¹ raised-cosine
+    /// taper over <see cref="IntersectionBlendHalfLengthMeters"/> so wheels cross intersections smoothly.
+    /// </summary>
+    public static RunwayGradeProfile BuildWithIntersectionTieIn(
+        in AirfieldRunwayPlacement runway,
+        in AirfieldRunwayPlacement primary,
+        RunwayGradeProfile primaryGrade,
+        IGroundSurface terrain,
+        double groundOffset = AirfieldCatalog.GroundOffset,
+        double shoulderMeters = AirfieldCatalog.ShoulderMeters)
+    {
+        RunwayGradeProfile baseProfile = Build(in runway, terrain, groundOffset, shoulderMeters);
+
+        // Solve P_sec + sSec * Fwd_sec = P_pri + sPri * Fwd_pri in 2D ENU.
+        double det = runway.FwdE * (-primary.FwdN) - runway.FwdN * (-primary.FwdE);
+        if (DeterministicMath.Abs(det) < 1e-4)
+        {
+            return baseProfile;
+        }
+
+        double rhsE = primary.CenterEast - runway.CenterEast;
+        double rhsN = primary.CenterNorth - runway.CenterNorth;
+        double sSec = (rhsE * (-primary.FwdN) - rhsN * (-primary.FwdE)) / det;
+        double sPri = (runway.FwdE * rhsN - runway.FwdN * rhsE) / det;
+
+        double secReach = runway.LengthMeters * 0.5 + shoulderMeters;
+        double priReach = primary.LengthMeters * 0.5 + shoulderMeters;
+        if (DeterministicMath.Abs(sSec) > secReach || DeterministicMath.Abs(sPri) > priReach)
+        {
+            return baseProfile;
+        }
+
+        double delta = primaryGrade.DeckAt(sPri) - baseProfile.DeckAt(sSec);
+        if (DeterministicMath.Abs(delta) < 1e-6)
+        {
+            return baseProfile;
+        }
+
+        var tiedDeck = (double[])baseProfile._deck.Clone();
+        var tiedProfile = new RunwayGradeProfile(baseProfile._firstStation, tiedDeck)
+        {
+            ClearanceShiftMeters = baseProfile.ClearanceShiftMeters,
+        };
+
+        double targetHeight = primaryGrade.DeckAt(sPri);
+        for (int iter = 0; iter < 3; iter++)
+        {
+            double residual = targetHeight - tiedProfile.DeckAt(sSec);
+            if (DeterministicMath.Abs(residual) < 1e-8)
+            {
+                break;
+            }
+
+            for (int k = 0; k < tiedDeck.Length; k++)
+            {
+                double s = baseProfile._firstStation + k * StationSpacingMeters;
+                double dist = DeterministicMath.Abs(s - sSec);
+                if (dist < IntersectionBlendHalfLengthMeters)
+                {
+                    double weight = 0.5 * (1.0 + DeterministicMath.Cos(DeterministicMath.Pi * dist / IntersectionBlendHalfLengthMeters));
+                    tiedDeck[k] += residual * weight;
+                }
+            }
+        }
+
+        return tiedProfile;
     }
 
     /// <summary>

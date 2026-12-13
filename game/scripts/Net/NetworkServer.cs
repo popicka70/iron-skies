@@ -147,12 +147,14 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     internal string? BackupSessionDest { get; init; }
     internal double? TimeOfDayUtcHours { get; init; }
     internal int DayOfYear { get; init; } = CelestialEphemeris.DefaultSolsticeDayOfYear;
+    internal int MissionDatePacked { get; init; }
     internal double QuitAfterSeconds { get; init; } = -1.0;
     internal bool SessionSmokeMutate { get; init; }
     private SessionPersistenceHost? _persistence;
     private string? _backupSessionDest;
     private double? _timeOfDayUtcHours;
     private int _dayOfYear = CelestialEphemeris.DefaultSolsticeDayOfYear;
+    private int _missionDatePacked;
     private double _quitAfterSeconds = -1.0;
     private double _uptimeSeconds;
     private ulong _nextSortieId = 1;
@@ -187,6 +189,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _backupSessionDest = BackupSessionDest;
         _timeOfDayUtcHours = TimeOfDayUtcHours;
         _dayOfYear = DayOfYear;
+        _missionDatePacked = MissionDatePacked;
         _quitAfterSeconds = QuitAfterSeconds;
         if (_persistence is not null)
         {
@@ -803,12 +806,18 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         });
         _multiplayer.SendBytes(compat, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
 
-        if (_timeOfDayUtcHours.HasValue)
+        if (_timeOfDayUtcHours.HasValue || _missionDatePacked != 0)
         {
-            (double utc, int day) = SessionWorldMetadata.AdvanceCelestialTime(
-                _timeOfDayUtcHours.Value, _dayOfYear, _simStep / 240.0);
+            double utc = 12.0;
+            int day = _dayOfYear;
+            if (_timeOfDayUtcHours.HasValue)
+            {
+                (utc, day) = SessionWorldMetadata.AdvanceCelestialTime(
+                    _timeOfDayUtcHours.Value, _dayOfYear, _simStep / 240.0);
+            }
+
             byte[] timePacket = NetProtocol.EncodeSessionTime(
-                new NetProtocol.NetSessionTime(true, utc, day));
+                new NetProtocol.NetSessionTime(_timeOfDayUtcHours.HasValue, utc, day, _missionDatePacked));
             _multiplayer.SendBytes(timePacket, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
         }
 

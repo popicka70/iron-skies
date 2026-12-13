@@ -1,0 +1,1149 @@
+{
+  "region": "baltics-belarus",
+  "airfields": [
+    {
+      "id": "by-babruisk-air-base",
+      "name": "Babruisk Air Base",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 53.105,
+      "lon": 29.205,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UMNB)"
+    },
+    {
+      "id": "by-baranavichi-air-base",
+      "name": "Baranavichi Air Base",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 53.099998,
+      "lon": 26.049999,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UMMA)"
+    },
+    {
+      "id": "by-dzerzhinsky-highway-strip",
+      "name": "Dzerzhinsky Highway Strip",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 53.68874,
+      "lon": 27.339573,
+      "headingDeg": 77.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BY-0022)"
+    },
+    {
+      "id": "by-gomel-airport",
+      "name": "Gomel Airport",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 52.527,
+      "lon": 31.016701,
+      "headingDeg": 112.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 43.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UMGG)"
+    },
+    {
+      "id": "by-hrodna-airport",
+      "name": "Hrodna Airport",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 53.602001,
+      "lon": 24.053801,
+      "headingDeg": 88.9,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UMMG)"
+    },
+    {
+      "id": "by-lida-air-base",
+      "name": "Lida Air Base",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 53.877,
+      "lon": 25.377,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BY-0009)"
+    },
+    {
+      "id": "by-lipki-air-base",
+      "name": "Lipki Air Base",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 53.913545,
+      "lon": 27.708775,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 38.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BY-0014)"
+    },
+    {
+      "id": "by-luninets-air-base",
+      "name": "Luninets Air Base",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 52.275673,
+      "lon": 26.774629,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 42.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BY-9934)"
+    },
+    {
+      "id": "by-minsk-national-airport",
+      "name": "Minsk National Airport",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 53.888071,
+      "lon": 28.039964,
+      "headingDeg": 138.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UMMS)"
+    },
+    {
+      "id": "by-mogilev-airport",
+      "name": "Mogilev Airport",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 53.954899,
+      "lon": 30.0951,
+      "headingDeg": 136.6,
+      "lengthMeters": 2000.0,
+      "widthMeters": 42.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UMOO)"
+    },
+    {
+      "id": "by-novo-pashkovo-airfield",
+      "name": "Novo-Pashkovo Airfield",
+      "country": "Belarus",
+      "profile": "vvs-forward-steppe",
+      "lat": 53.945,
+      "lon": 30.244,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UMNM)"
+    },
+    {
+      "id": "by-pruzhany-air-base",
+      "name": "Pruzhany Air Base",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 52.582296,
+      "lon": 24.379864,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UMNV)"
+    },
+    {
+      "id": "by-shchuchyn-airport",
+      "name": "Shchuchyn Airport",
+      "country": "Belarus",
+      "profile": "vvs-forward-steppe",
+      "lat": 53.598205,
+      "lon": 24.763224,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BY-9938)"
+    },
+    {
+      "id": "by-vitebsk-vostochny-airport",
+      "name": "Vitebsk Vostochny Airport",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 55.126499,
+      "lon": 30.3496,
+      "headingDeg": 62.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 42.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (UMII)"
+    },
+    {
+      "id": "ee-amari-air-base",
+      "name": "Ämari Air Base",
+      "country": "Estonia",
+      "profile": "vvs-permanent",
+      "lat": 59.259599,
+      "lon": 24.204799,
+      "headingDeg": 62.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EEEI)"
+    },
+    {
+      "id": "ee-antsla-airfield",
+      "name": "Antsla Airfield",
+      "country": "Estonia",
+      "profile": "vvs-forward-steppe",
+      "lat": 57.826111,
+      "lon": 26.4925,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EEAA)"
+    },
+    {
+      "id": "ee-johvi-airfield",
+      "name": "Jõhvi Airfield",
+      "country": "Estonia",
+      "profile": "vvs-forward-steppe",
+      "lat": 59.325974,
+      "lon": 27.392883,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EEJI)"
+    },
+    {
+      "id": "ee-kardla-airport",
+      "name": "Kärdla Airport",
+      "country": "Estonia",
+      "profile": "vvs-permanent",
+      "lat": 58.990799,
+      "lon": 22.8307,
+      "headingDeg": 147.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EEKA)"
+    },
+    {
+      "id": "ee-karksi-airfield",
+      "name": "Karksi Airfield",
+      "country": "Estonia",
+      "profile": "vvs-forward-steppe",
+      "lat": 58.117078,
+      "lon": 25.552783,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 49.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EEKI)"
+    },
+    {
+      "id": "ee-kuressaare-airport",
+      "name": "Kuressaare Airport",
+      "country": "Estonia",
+      "profile": "vvs-permanent",
+      "lat": 58.2299,
+      "lon": 22.509501,
+      "headingDeg": 59.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EEKE)"
+    },
+    {
+      "id": "ee-narva-airfield",
+      "name": "Narva Airfield",
+      "country": "Estonia",
+      "profile": "vvs-forward-steppe",
+      "lat": 59.388599,
+      "lon": 28.1136,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EENA)"
+    },
+    {
+      "id": "ee-parnu-airport",
+      "name": "Pärnu Airport",
+      "country": "Estonia",
+      "profile": "vvs-permanent",
+      "lat": 58.418999,
+      "lon": 24.472799,
+      "headingDeg": 35.0,
+      "lengthMeters": 1950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EEPU)"
+    },
+    {
+      "id": "ee-rakvere-airfield",
+      "name": "Rakvere Airfield",
+      "country": "Estonia",
+      "profile": "vvs-forward-steppe",
+      "lat": 59.363911,
+      "lon": 26.360496,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EE-9281)"
+    },
+    {
+      "id": "ee-ridali-airfield",
+      "name": "Ridali Airfield",
+      "country": "Estonia",
+      "profile": "vvs-forward-steppe",
+      "lat": 57.939999,
+      "lon": 26.979,
+      "headingDeg": 0.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EERI)"
+    },
+    {
+      "id": "ee-riidaja-airfield",
+      "name": "Riidaja Airfield",
+      "country": "Estonia",
+      "profile": "vvs-forward-steppe",
+      "lat": 58.08457,
+      "lon": 25.89877,
+      "headingDeg": 87.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EERD)"
+    },
+    {
+      "id": "ee-ruhnu-airfield",
+      "name": "Ruhnu Airfield",
+      "country": "Estonia",
+      "profile": "vvs-forward-steppe",
+      "lat": 57.78559,
+      "lon": 23.262377,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EERU)"
+    },
+    {
+      "id": "ee-tartu-airport",
+      "name": "Tartu Airport",
+      "country": "Estonia",
+      "profile": "vvs-permanent",
+      "lat": 58.307438,
+      "lon": 26.686473,
+      "headingDeg": 88.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EETU)"
+    },
+    {
+      "id": "ee-viljandi-airfield",
+      "name": "Viljandi Airfield",
+      "country": "Estonia",
+      "profile": "vvs-forward-steppe",
+      "lat": 58.348374,
+      "lon": 25.494831,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EEVI)"
+    },
+    {
+      "id": "lt-akmene-airfield",
+      "name": "Akmenė Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-forward-steppe",
+      "lat": 56.242199,
+      "lon": 22.733101,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYNA)"
+    },
+    {
+      "id": "lt-barysiai-airfield",
+      "name": "Barysiai Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-permanent",
+      "lat": 56.070599,
+      "lon": 23.5581,
+      "headingDeg": 104.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYSB)"
+    },
+    {
+      "id": "lt-druskininkai-airfield",
+      "name": "Druskininkai Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-forward-steppe",
+      "lat": 54.015793,
+      "lon": 23.944797,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYDR)"
+    },
+    {
+      "id": "lt-jonava-air-base",
+      "name": "Jonava Air Base",
+      "country": "Lithuania",
+      "profile": "vvs-permanent",
+      "lat": 55.010146,
+      "lon": 24.363481,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LT-9520)"
+    },
+    {
+      "id": "lt-kedainiai-air-base",
+      "name": "Kėdainiai Air Base",
+      "country": "Lithuania",
+      "profile": "vvs-permanent",
+      "lat": 55.311699,
+      "lon": 23.9564,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYKD)"
+    },
+    {
+      "id": "lt-klaipeda-airfield",
+      "name": "Klaipėda Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-forward-steppe",
+      "lat": 55.712021,
+      "lon": 21.242892,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 42.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYKL)"
+    },
+    {
+      "id": "lt-nida-airfield",
+      "name": "Nida Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-permanent",
+      "lat": 55.327778,
+      "lon": 21.045834,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 34.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYND)"
+    },
+    {
+      "id": "lt-paluknys-airfield",
+      "name": "Paluknys Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-forward-steppe",
+      "lat": 54.479745,
+      "lon": 24.9898,
+      "headingDeg": 36.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYVP)"
+    },
+    {
+      "id": "lt-panevezys-air-base",
+      "name": "Panevėžys Air Base",
+      "country": "Lithuania",
+      "profile": "vvs-permanent",
+      "lat": 55.729401,
+      "lon": 24.4608,
+      "headingDeg": 137.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYPP)"
+    },
+    {
+      "id": "lt-panevezys-istra-airfield",
+      "name": "Panevėžys Istra Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-permanent",
+      "lat": 55.828144,
+      "lon": 24.35704,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYPI)"
+    },
+    {
+      "id": "lt-pociunai-airfield",
+      "name": "Pociūnai Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-permanent",
+      "lat": 54.652212,
+      "lon": 24.058748,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYPR)",
+      "runways": [
+        {
+          "id": "lt-pociunai-airfield-rwy1",
+          "lat": 54.652212,
+          "lon": 24.058748,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "lt-pociunai-airfield-rwy2",
+          "lat": 54.652212,
+          "lon": 24.058748,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "lt-pociunai-airfield-rwy3",
+          "lat": 54.652212,
+          "lon": 24.058748,
+          "headingDeg": 0.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "lt-rojunai-airfield",
+      "name": "Rojūnai Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-forward-steppe",
+      "lat": 55.610802,
+      "lon": 24.2208,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYRO)"
+    },
+    {
+      "id": "lt-sasnava-airfield",
+      "name": "Sasnava Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-forward-steppe",
+      "lat": 54.66433,
+      "lon": 23.455279,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYMM)"
+    },
+    {
+      "id": "lt-seduva-airfield",
+      "name": "Šeduva Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-forward-steppe",
+      "lat": 55.745938,
+      "lon": 23.804506,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYSE)"
+    },
+    {
+      "id": "lt-silute-airfield",
+      "name": "Šilute Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-forward-steppe",
+      "lat": 55.336308,
+      "lon": 21.526765,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYSI)"
+    },
+    {
+      "id": "lt-telsiai-airfield",
+      "name": "Telšiai Airfield",
+      "country": "Lithuania",
+      "profile": "vvs-forward-steppe",
+      "lat": 55.987345,
+      "lon": 22.292993,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EYTL)"
+    },
+    {
+      "id": "lv-adazi-airfield",
+      "name": "Ādaži Airfield",
+      "country": "Latvia",
+      "profile": "vvs-forward-steppe",
+      "lat": 57.098591,
+      "lon": 24.266718,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EVAD)"
+    },
+    {
+      "id": "lv-daugavpils-international-airport",
+      "name": "Daugavpils International Airport",
+      "country": "Latvia",
+      "profile": "vvs-permanent",
+      "lat": 55.944721,
+      "lon": 26.665001,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LV-8040)"
+    },
+    {
+      "id": "lv-jekabpils-air-base",
+      "name": "Jēkabpils Air Base",
+      "country": "Latvia",
+      "profile": "vvs-permanent",
+      "lat": 56.534698,
+      "lon": 25.8925,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EVKA)"
+    },
+    {
+      "id": "lv-jurmala-airport",
+      "name": "Jūrmala Airport",
+      "country": "Latvia",
+      "profile": "vvs-permanent",
+      "lat": 56.9422,
+      "lon": 23.2239,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EVTA)"
+    },
+    {
+      "id": "lv-lielvarde-air-base",
+      "name": "Lielvarde Air Base",
+      "country": "Latvia",
+      "profile": "vvs-permanent",
+      "lat": 56.778301,
+      "lon": 24.853901,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EVGA)"
+    },
+    {
+      "id": "lv-ventspils-international-airport",
+      "name": "Ventspils International Airport",
+      "country": "Latvia",
+      "profile": "vvs-permanent",
+      "lat": 57.3578,
+      "lon": 21.544201,
+      "headingDeg": 35.5,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (EVVA)"
+    },
+    {
+      "id": "minsk-machulishchy",
+      "name": "Minsk–Machulishchy",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 53.7736,
+      "lon": 27.5772,
+      "headingDeg": 130.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "orsha-balbasovo",
+      "name": "Orsha–Balbasovo",
+      "country": "Belarus",
+      "profile": "vvs-permanent",
+      "lat": 54.44,
+      "lon": 30.2967,
+      "headingDeg": 152.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "riga-spilve",
+      "name": "Riga–Spilve",
+      "country": "Latvia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 56.9911,
+      "lon": 24.075,
+      "headingDeg": 140.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "siauliai-zokniai",
+      "name": "Šiauliai (Zokniai)",
+      "country": "Lithuania",
+      "profile": "vvs-permanent",
+      "lat": 55.8939,
+      "lon": 23.3947,
+      "headingDeg": 142.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "siauliai-zokniai-rwy1",
+          "lat": 55.8939,
+          "lon": 23.3947,
+          "headingDeg": 142.0,
+          "lengthMeters": 1600.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "siauliai-zokniai-rwy2",
+          "lat": 55.895,
+          "lon": 23.397,
+          "headingDeg": 52.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "tallinn-ulemiste",
+      "name": "Tallinn–Ülemiste",
+      "country": "Estonia",
+      "profile": "vvs-permanent",
+      "lat": 59.4133,
+      "lon": 24.8325,
+      "headingDeg": 83.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "baltics-belarus",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VVS",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    }
+  ]
+}

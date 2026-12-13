@@ -9,6 +9,7 @@ using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.World;
 using IronSkies.Game.Net;
 using IronSkies.Game.UI;
 using IronSkies.Game.World;
@@ -63,6 +64,8 @@ public sealed partial class Launcher : Control
     private int _selectedWeatherMonth = WeatherPresetHelper.DefaultContinentalMonth;
     private double _selectedTimeOfDayHours = TimeOfDayModel.DefaultUtcHours;
     private string _selectedScenarioId = SingleMissionScenarioModel.DefaultKey;
+    private MissionDate? _selectedMissionDate;
+    private OptionButton _singleDateOption = null!;
     private bool _syncingWeatherPickers;
     private bool _syncingTimePicker;
     private bool _syncingScenarioPickers;
@@ -1148,6 +1151,14 @@ public sealed partial class Launcher : Control
         };
         searchRow.AddChild(_singleSearchClear);
 
+        _singleDateOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(185.0f, 30.0f),
+        };
+        PopulateSingleMissionDateOptions();
+        _singleDateOption.ItemSelected += OnSingleMissionDateSelected;
+        searchRow.AddChild(_singleDateOption);
+
         // Two-level picker: Level 1 = Countries, Level 2 = Locations grouped by kind.
         var split = new HBoxContainer
         {
@@ -1360,10 +1371,59 @@ public sealed partial class Launcher : Control
         SyncAircraftPickers();
     }
 
+    private void PopulateSingleMissionDateOptions()
+    {
+        if (_singleDateOption is null)
+        {
+            return;
+        }
+
+        _singleDateOption.Clear();
+        (string Label, string DateText)[] presets =
+        {
+            ("All 1940–45 (Sandbox)", ""),
+            ("1940-08-15 · Battle of Britain", "1940-08-15"),
+            ("1941-06-22 · Barbarossa", "1941-06-22"),
+            ("1942-10-23 · El Alamein", "1942-10-23"),
+            ("1943-07-10 · Sicily / Kursk", "1943-07-10"),
+            ("1944-06-20 · Normandy D-Day", "1944-06-20"),
+            ("1945-04-15 · Endgame Europe", "1945-04-15"),
+        };
+        for (int i = 0; i < presets.Length; i++)
+        {
+            _singleDateOption.AddItem(presets[i].Label);
+            _singleDateOption.SetItemMetadata(i, presets[i].DateText);
+        }
+
+        _singleDateOption.Select(0);
+    }
+
+    private void OnSingleMissionDateSelected(long index)
+    {
+        if (_singleDateOption is null || index < 0 || index >= _singleDateOption.ItemCount)
+        {
+            return;
+        }
+
+        string raw = _singleDateOption.GetItemMetadata((int)index).AsString();
+        _selectedMissionDate = !string.IsNullOrEmpty(raw) && MissionDate.TryParse(raw, out MissionDate parsed)
+            ? parsed
+            : null;
+        PopulateCountryList();
+        if (!string.IsNullOrWhiteSpace(_singleSearch.Text))
+        {
+            PopulateSearchResults(_singleSearch.Text);
+        }
+        else
+        {
+            PopulateLocationsForCountry(_selectedCountry);
+        }
+    }
+
     private void PopulateCountryList()
     {
         _countryList.Clear();
-        IReadOnlyList<StartLocationEntry> all = TheatreCatalog.StartLocations;
+        IReadOnlyList<StartLocationEntry> all = TheatreCatalog.StartLocationsForDate(_selectedMissionDate);
         string[] countries = StartLocationCatalog.Countries(all);
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < all.Count; i++)
@@ -1437,7 +1497,7 @@ public sealed partial class Launcher : Control
     {
         _locationList.Clear();
         StartLocationEntry[] entries = StartLocationCatalog.ForCountry(
-            TheatreCatalog.StartLocations, country);
+            TheatreCatalog.StartLocationsForDate(_selectedMissionDate), country);
         _locationHeader.Text = LocalizationService.Tr(
             "single.locations_country_count",
             country.ToUpperInvariant(),
@@ -1486,7 +1546,7 @@ public sealed partial class Launcher : Control
     {
         _locationList.Clear();
         StartLocationEntry[] matches = StartLocationCatalog.Search(
-            TheatreCatalog.StartLocations, query);
+            TheatreCatalog.StartLocationsForDate(_selectedMissionDate), query);
         _locationHeader.Text = LocalizationService.Tr(
             "single.search_results_header",
             matches.Length,
@@ -1686,7 +1746,9 @@ public sealed partial class Launcher : Control
 
     private void StartSinglePlayer(string locationId, bool mapEditor = false)
     {
-        StartLocationEntry? location = TheatreCatalog.FindStartLocation(locationId);
+        StartLocationEntry? location = StartLocationCatalog.FindById(
+            TheatreCatalog.StartLocationsForDate(_selectedMissionDate), locationId)
+            ?? TheatreCatalog.FindStartLocation(locationId);
         if (location is null)
         {
             return;
@@ -1715,6 +1777,7 @@ public sealed partial class Launcher : Control
         LaunchConfig.StartLocation = location.Id;
         LaunchConfig.Weather = _selectedWeather;
         LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
+        LaunchConfig.MissionDate = _selectedMissionDate;
         LaunchConfig.Globe = location.GlobeOnly;
         LaunchConfig.MapEditor = mapEditor;
         HideSinglePlayer();

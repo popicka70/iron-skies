@@ -1,0 +1,742 @@
+{
+  "region": "malta-greece-aegean",
+  "airfields": [
+    {
+      "id": "cy-nicosia-international-airport",
+      "name": "Nicosia International Airport",
+      "country": "Cyprus",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.154952,
+      "lon": 33.272855,
+      "headingDeg": 50.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (CY-0087)"
+    },
+    {
+      "id": "cy-raf-akrotiri",
+      "name": "RAF Akrotiri",
+      "country": "Cyprus",
+      "profile": "regia-aeronautica-med",
+      "lat": 34.590401,
+      "lon": 32.9879,
+      "headingDeg": 108.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (LCRA)"
+    },
+    {
+      "id": "eleusis",
+      "name": "Eleusis (Elefsina)",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.0681,
+      "lon": 23.5539,
+      "headingDeg": 179.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-10-28",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RHAF",
+        "RAF",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "gr-agrinion-air-base",
+      "name": "Agrinion Air Base",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.602001,
+      "lon": 21.3512,
+      "headingDeg": 92.8,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (GR-0096)"
+    },
+    {
+      "id": "gr-alexandria-gidas-airfield",
+      "name": "Alexandria (Gidas) Airfield",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.6511,
+      "lon": 22.488701,
+      "headingDeg": 128.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGAX)"
+    },
+    {
+      "id": "gr-alexandroupoli-democritus-airport",
+      "name": "Alexandroupoli Democritus Airport",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.8559,
+      "lon": 25.956301,
+      "headingDeg": 73.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGAL)"
+    },
+    {
+      "id": "gr-andravida-air-base",
+      "name": "Andravida Air Base",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.9207,
+      "lon": 21.292601,
+      "headingDeg": 165.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGAD)"
+    },
+    {
+      "id": "gr-athens-ellinikon-international-airport",
+      "name": "Athens Ellinikon International Airport",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.89162,
+      "lon": 23.730211,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (GR-0098)"
+    },
+    {
+      "id": "gr-chios-island-national-airport",
+      "name": "Chios Island National Airport",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.343201,
+      "lon": 26.1406,
+      "headingDeg": 10.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGHI)"
+    },
+    {
+      "id": "gr-kalamata-airport",
+      "name": "Kalamata Airport",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.068298,
+      "lon": 22.025499,
+      "headingDeg": 169.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGKL)"
+    },
+    {
+      "id": "gr-kasteli-hellenic-air-force-base",
+      "name": "(*)Kasteli Hellenic Air Force Base",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.191341,
+      "lon": 25.326588,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (GR-0109)"
+    },
+    {
+      "id": "gr-kavala-amygdaleon-lydia-airfield",
+      "name": "Kavala Amygdaleon Lydia Airfield",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.972801,
+      "lon": 24.3414,
+      "headingDeg": 137.0,
+      "lengthMeters": 1350.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGKM)"
+    },
+    {
+      "id": "gr-kopaida-dimitra-airfield",
+      "name": "Kopaida Dimitra Airfield",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.456549,
+      "lon": 23.134646,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (GR-0009)"
+    },
+    {
+      "id": "gr-lamia-air-base",
+      "name": "Lamia Air Base",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.874599,
+      "lon": 22.434999,
+      "headingDeg": 133.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (GR-0095)"
+    },
+    {
+      "id": "gr-larissa-air-base",
+      "name": "Larissa Air Base",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 39.650253,
+      "lon": 22.4655,
+      "headingDeg": 79.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGLR)",
+      "runways": [
+        {
+          "id": "gr-larissa-air-base-rwy1",
+          "lat": 39.650253,
+          "lon": 22.4655,
+          "headingDeg": 79.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "gr-larissa-air-base-rwy2",
+          "lat": 39.650253,
+          "lon": 22.4655,
+          "headingDeg": 79.1,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "gr-megara-air-base",
+      "name": "Megara Air Base",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.981098,
+      "lon": 23.3654,
+      "headingDeg": 82.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 38.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGMG)"
+    },
+    {
+      "id": "gr-myrini-karditsa-airfield",
+      "name": "Myrini - Karditsa Airfield",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 39.407445,
+      "lon": 21.995921,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (GR-0014)"
+    },
+    {
+      "id": "gr-nea-anchialos-national-airport",
+      "name": "Nea Anchialos National Airport",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 39.219601,
+      "lon": 22.7943,
+      "headingDeg": 81.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGBL)"
+    },
+    {
+      "id": "gr-olimpoi-aerodrome",
+      "name": "Olimpoi Aerodrome",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.236208,
+      "lon": 25.938721,
+      "headingDeg": 86.6,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LG56)"
+    },
+    {
+      "id": "gr-patras-araxos-agamemnon-airport",
+      "name": "Patras Araxos Agamemnon Airport",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.1511,
+      "lon": 21.4256,
+      "headingDeg": 183.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGRX)"
+    },
+    {
+      "id": "gr-sparti-airfield",
+      "name": "Sparti Airfield",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.9738,
+      "lon": 22.525708,
+      "headingDeg": 61.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGSP)"
+    },
+    {
+      "id": "gr-stefanovikion-air-base",
+      "name": "Stefanovikion Air Base",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 39.478521,
+      "lon": 22.769105,
+      "headingDeg": 61.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (GR-0097)"
+    },
+    {
+      "id": "gr-tanagra-air-base",
+      "name": "Tanagra Air Base",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.339802,
+      "lon": 23.565001,
+      "headingDeg": 105.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGTG)"
+    },
+    {
+      "id": "gr-triodos-airfield",
+      "name": "Triodos Airfield",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.094387,
+      "lon": 21.990736,
+      "headingDeg": 152.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LG55)"
+    },
+    {
+      "id": "gr-tripolis-air-base",
+      "name": "Tripolis Air Base",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.530602,
+      "lon": 22.403601,
+      "headingDeg": 23.0,
+      "lengthMeters": 1950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LGTP)"
+    },
+    {
+      "id": "gr-tympaki-air-base",
+      "name": "Tympaki Air Base",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.063702,
+      "lon": 24.767401,
+      "headingDeg": 88.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 49.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "RHAF"
+      ],
+      "source": "OurAirports PD (LG54)"
+    },
+    {
+      "id": "heraklion",
+      "name": "Heraklion (Crete)",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.3397,
+      "lon": 25.1803,
+      "headingDeg": 92.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-11-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "maleme",
+      "name": "Maleme (Crete)",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.5292,
+      "lon": 23.8322,
+      "headingDeg": 110.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 42.0,
+      "tier": 1,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "mt-ta-lambert-airfield",
+      "name": "Ta' Lambert Airfield",
+      "country": "Malta",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.03082,
+      "lon": 14.264878,
+      "headingDeg": 0.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD (MT-0006)"
+    },
+    {
+      "id": "raf-hal-far",
+      "name": "RAF Ħal Far",
+      "country": "Malta",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.8142,
+      "lon": 14.5108,
+      "headingDeg": 108.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 42.0,
+      "tier": 1,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "FAA"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "clusterId": "malta-island"
+    },
+    {
+      "id": "raf-luqa",
+      "name": "RAF Luqa",
+      "country": "Malta",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.8575,
+      "lon": 14.4775,
+      "headingDeg": 134.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "clusterId": "malta-island",
+      "runways": [
+        {
+          "id": "raf-luqa-rwy1",
+          "lat": 35.8575,
+          "lon": 14.4775,
+          "headingDeg": 134.0,
+          "lengthMeters": 1650.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "raf-luqa-rwy2",
+          "lat": 35.8585,
+          "lon": 14.479,
+          "headingDeg": 56.0,
+          "lengthMeters": 1350.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "raf-ta-qali",
+      "name": "RAF Ta' Qali",
+      "country": "Malta",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.895,
+      "lon": 14.4208,
+      "headingDeg": 120.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 42.0,
+      "tier": 1,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "clusterId": "malta-island"
+    },
+    {
+      "id": "rhodes-gadurra",
+      "name": "Rhodes–Gadurra (Kalathos)",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.1439,
+      "lon": 28.0689,
+      "headingDeg": 20.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "rhodes-maritsa",
+      "name": "Rhodes–Maritsa",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.3844,
+      "lon": 28.1178,
+      "headingDeg": 138.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "tatoi-dekeleia",
+      "name": "Tatoi (Dekeleia)",
+      "country": "Greece",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.1094,
+      "lon": 23.7842,
+      "headingDeg": 31.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "malta-greece-aegean",
+      "activeFrom": "1940-10-28",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RHAF",
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    }
+  ]
+}

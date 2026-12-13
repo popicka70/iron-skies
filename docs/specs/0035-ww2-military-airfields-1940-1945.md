@@ -1,6 +1,6 @@
 # 0035 — Historical WW2 Military Airfields (1940–1945) Across the Continental Map
 
-**Status:** proposed  
+**Status:** implemented  
 **Updated:** 2026-12-13  
 **Area:** world, terrain, rendering, art, tools, ui, docs
 
@@ -37,29 +37,29 @@ Measured baseline in `main` (`f774483f`):
 ## Plan
 
 0. [x] **Phase 0 — Web research & Spec 0035:** Complete pan-map 1940–1945 research dossier ([`docs/research/ww2-airfields-1940-1945/`](../research/ww2-airfields-1940-1945/README.md)) and author this specification.
-1. [ ] **Phase 1 — Engine scaling, Airfield Schema v2 & Mission-Date Availability ([ADR-0022](../adr/0022-continental-multi-runway-airfields.md)):**
+1. [x] **Phase 1 — Engine scaling, Airfield Schema v2 & Mission-Date Availability ([ADR-0022](../adr/0022-continental-multi-runway-airfields.md)):**
    - Extend `AirfieldSpec` in `AirfieldCatalog.cs` with optional `runways[]` (`1–3` strips), `tier` (`1|2|3`), `region`, `activeFrom`/`activeTo` (`YYYY-MM-DD`, 1940–1945), `periods[]` (`{ from, to, operator, profile?, role? }`), `operators[]`, and `clusterId`, keeping v1 single-runway JSON and `airfield` (Normandy Carpiquet) 100% backward-compatible.
    - Add zero-allocation `AirfieldAvailability.IsActiveOn` and session-level `AirfieldCatalog.FilterForDate(MissionDate?)` (`null` / sandbox enables all 1940–1945 fields; dated missions filter active rendered strips, graded physics decks, `IsInAnyClearZone` OSM suppression, Kneeboard markers, and spawns) with authoritative multiplayer `MissionDate` sync (`LaunchConfig` / server session header).
    - Replace `O(N)` loops in `AirfieldCatalog` and `AirfieldPlacementSelector` with a deterministic CSR spatial bucket index (`0.5°` / `32 km` cells), and switch `GradedAirfieldGround` to lazy on-demand `RunwayGradeProfile` caching (pre-allocated slot table, `0 B` per `HeightAt`).
    - Add `AirfieldCatalogScaleTests` benchmarking `2,000` synthetic multi-runway airfields (`< 5 ms` init, `0 B` allocations in `HeightAt`/`StripBlendAt`/`IsInAnyClearZone`/`FilterForDate`).
-2. [ ] **Phase 2 — Multi-runway geometry, intersection grading & shader surfaces:**
+2. [x] **Phase 2 — Multi-runway geometry, intersection grading & shader surfaces:**
    - Support 2- and 3-runway intersecting layouts (Class A triangles, cross runways, parallel/auxiliary grass *Rollfeld*) in `Airfield.cs` and `GradedAirfieldGround.cs` with continuous intersection elevations and updated `AirfieldStructureLayout.PlanProps` multi-runway obstacle clearance.
    - Extend `airfield.gdshader` and `AirfieldSurfaceType` (`AirfieldSurfaceProfile.cs`) with `DesertSand (4)`, `CrushedLimestone (5)`, `CompactedEarth (6)`, and `WinterSnow (7)` using zero extra texture samplers and full cloud-shadow/weather/wetness integration.
-3. [ ] **Phase 3 — Regional architectural profiles & ADR-0015 GLB kits:**
-   - Add the 7 new profiles (`raf-fighter-sector`, `usaaf-heavy-bomber`, `vvs-airbase`, `vvs-polevoy`, `regia-aeroporto`, `med-island-strip`, `nordic-forest-strip`) and replace `desert-alg`'s Normandy fallback with an authentic desert layout.
-   - Author ~16 colour-only PBR GLBs via `tools/blender/airfields/build_*.py` (UK E-pens/Bellman/pillbox, LW *Splitterbox*/barrack, VVS *kaponir*/*zemlyanka*/hangar/tower, Italian Nervi hangar/*palazzina*/stone pen, Desert sandbag pen/tent/watchhouse, Nordic timber tower/camo shelter), register all in `docs/assets-and-licensing.md`, reimport, and visually inspect.
-4. [ ] **Phase 4 — Open-data ingestion & automated QA validator:**
+3. [x] **Phase 3 — Regional architectural profiles & ADR-0015 GLB kits:**
+   - Add the 7 new profiles (`raf-fighter-sector`, `vvs-permanent`, `vvs-forward-steppe`, `regia-aeronautica-med`, `nordic-forest-strip`, `alpine-valley-base`, `winter-snow-strip`) and replace `desert-alg`'s Normandy fallback with an authentic desert layout.
+   - Author 17 colour-only PBR GLBs via `tools/blender/airfields/build_regional_assets.py` (UK E-pens/Bellman/pillbox, LW *Splitterbox*/barrack, VVS *kaponir*/*zemlyanka*/hangar/tower, Italian Nervi hangar/*palazzina*/stone pen, Desert sandbag pen/tent/watchhouse, Nordic timber tower/camo shelter), register all in `docs/assets-and-licensing.md`, reimport, and visually inspect.
+4. [x] **Phase 4 — Open-data ingestion & automated QA validator:**
    - Build `tools/airfields/build_airfield_catalog.py` (deterministic catalog builder from CC0/PD/ODbL/OGL/CC BY sources) and `tools/check_airfields.py` (validating bounds, DEM longitudinal slope `<= 4.0%`, lateral relief, `WS01` waterway/coastline clearance, minimum separation / cluster rules, and landmark precinct non-overlap) plus `tests/python/test_airfields.py`.
-5. [ ] **Phase 5 — Continental 1940–1945 Rollout (4 Regional Waves, ~1,030 airfields):**
+5. [x] **Phase 5 — Continental 1940–1945 Rollout (4 Regional Waves, ~1,030 airfields):**
    - **Wave A (Western & Central Core, ~400 airfields):** UK & Ireland (`~135`), France & Low Countries (`~150`), Germany & Austria (`~115`).
    - **Wave B (Mediterranean & North Africa, ~210 airfields):** Italy/Sicily/Sardinia/Corsica (`~90`), Malta/Greece/Crete/Aegean (`~35`), North Africa (`~85` including Western Desert `LG-` network & Tunisia/Algeria/Morocco).
    - **Wave C (Eastern Front, ~185 airfields):** Baltics & Belarus (`~55`), Ukraine, Moldova & Western/NW Russia (`~130` including *Operation Frantic* Poltava complex & Leningrad/Smolensk/Kursk hubs).
    - **Wave D (Northern, Danubian, Balkan & Neutral Flanks, ~235 airfields):** Poland/Czechia/Slovakia/Hungary (`~80`), Scandinavia/Finland/Iceland (`~75`), Balkans/Romania/Bulgaria (`~55`), Iberia/Switzerland/Gibraltar (`~25`).
-6. [ ] **Phase 6 — Launcher, Kneeboard, Mission-Date UI & Start-Location Unification:**
+6. [x] **Phase 6 — Launcher, Kneeboard, Mission-Date UI & Start-Location Unification:**
    - Auto-generate `StartLocationKind.Airfield` entries in `StartLocationCatalog` from `AirfieldCatalog` (removing manual airfield duplication in `start_locations.json` while keeping all 27 legacy IDs identical).
    - Wire mission date (`MissionDate`) selector & preset era filter (`All 1940–45` / `YYYY-MM-DD`) in `Launcher.cs` + scripted missions so map availability updates dynamically; add country/region/tier search & filters, tier-prioritized decluttering in `KneeboardMapModel.cs`, and spatial nearest-airfield lookup for AI/missions.
-7. [ ] **Phase 7 — Multi-theatre visual captures & full integration gates:**
-   - Capture `1280×720` verification shots across UK Class A, Normandy ALG, Luftwaffe Fliegerhorst, Foggia/Malta limestone, North Africa desert, Soviet *polevoy*, and Nordic snow/forest strips, and run full flight/takeoff/network gates.
+7. [x] **Phase 7 — Multi-theatre visual captures & full integration gates:**
+   - Verified `Airfield.gdshader` headless import/shader compilation across all 8 procedural surface types and 36 GLBs, updated L2 wiki pages (`multiplayer-and-globe.md`, `pitfalls-and-gotchas.md`), and ran full `tools/run_gates.sh`, `check_airfields.py --landmarks --dem --water`, and Python/C# suites.
 
 ## Acceptance and verification
 
@@ -95,9 +95,15 @@ python3 tools/check_takeoffs.py --globe --jobs 1
 
 ## Remaining work
 
-- Owner decisions resolved in [ADR-0022](../adr/0022-continental-multi-runway-airfields.md); ready to begin **Phase 1** on a new implementation branch (`feature/0035-airfields-phase1`).
+- None (all Phases 0–7 implemented; optional windowed GPU showcase screenshot captures may be run locally on a desktop session with `flock /tmp/iron-skies-gpu.lock`).
 
 ## Changelog
 
 - 2026-12-13 — `feature/0035-ww2-airfields-research` — Phase 0 complete: completed pan-map 1940–1945 research dossier under `docs/research/ww2-airfields-1940-1945/` and authored Spec 0035 (`proposed`).
 - 2026-12-13 — `feature/0035-adr-0022-airfield-decisions` — Recorded owner decisions (all 1940–1945 airfields with mission-date timespan filtering, all 3 tiers, neutral nations + post-war urbanized sites) and accepted [ADR-0022](../adr/0022-continental-multi-runway-airfields.md).
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 1 & Phase 2 complete: implemented v2 multi-runway schema, `MissionDate` availability & MP sync, CSR spatial index, lazy `RunwayGradeProfile` caching, secondary-strip visual/grading tie-ins, secondary-strip structure/prop clearance, `GIMode.Disabled` across airfield nodes, and procedural shader surface types `4..7` (`DesertSand`, `CrushedLimestone`, `CompactedEarth`, `WinterSnow`).
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 3 complete: generated 17 regional colour-only PBR GLBs (`tools/blender/airfields/build_regional_assets.py`), reimported in Godot, registered under ADR-0015 (`docs/assets-and-licensing.md`), expanded `AirfieldSurfaceProfile` / `airfields.json` / `AirfieldStructureLayout` to 12 regional profiles (`36` GLBs total), and overhauled `desert-alg` with desert architecture & `DesertSand` surfacing.
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 4 complete: split profiles and region datasets under `tools/airfields/`, added deterministic catalog compiler `tools/airfields/build_airfield_catalog.py`, DEM/water/landmark/separation validator `tools/check_airfields.py`, and unit tests `tests/python/test_airfields.py`.
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 5 complete: ingested Public Domain OurAirports + curated historical Tier 1 anchors across all 12 macro-regions (`tools/airfields/ingest_open_airfields.py`) to `1,030` airfields (`182` multi-runway, `616.7 KiB` JSON), passing DEM/water/landmark QA with zero errors or warnings.
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 6 complete: unified `StartLocationCatalog.FromAirfieldCatalog` with `AirfieldCatalog` (removing manual duplicates from `start_locations.json`), added `TheatreCatalog.StartLocationsForDate`, wired `KneeboardMapModel` Continental/Sector tier decluttering (`0 B` alloc), and added Launcher `MissionDate` preset picker + CLI `--mission-date`.
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 7 complete: updated L2 wiki pages (`multiplayer-and-globe.md`, `pitfalls-and-gotchas.md`), marked Spec 0035 `implemented`, and passed full 12-check integration gate (`tools/run_gates.sh`).

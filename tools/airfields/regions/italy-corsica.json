@@ -1,0 +1,2009 @@
+{
+  "region": "italy-corsica",
+  "airfields": [
+    {
+      "id": "bastia-poretta",
+      "name": "Bastia–Poretta (Corsica)",
+      "country": "France",
+      "profile": "regia-aeronautica-med",
+      "lat": 42.5525,
+      "lon": 9.4836,
+      "headingDeg": 160.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "italy-corsica",
+      "activeFrom": "1943-09-15",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "catania-fontanarossa",
+      "name": "Catania–Fontanarossa (Sicily)",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.4672,
+      "lon": 15.065,
+      "headingDeg": 77.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "comiso",
+      "name": "Comiso (Sicily)",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.9917,
+      "lon": 14.6069,
+      "headingDeg": 46.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "foggia-tortorella",
+      "name": "Foggia–Tortorella",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.4853,
+      "lon": 15.6514,
+      "headingDeg": 155.0,
+      "lengthMeters": 1850.0,
+      "widthMeters": 48.0,
+      "tier": 1,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "clusterId": "foggia-complex"
+    },
+    {
+      "id": "gerbini",
+      "name": "Gerbini Main (Sicily)",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.4644,
+      "lon": 14.8728,
+      "headingDeg": 70.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "Regia Aeronautica",
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "guidonia",
+      "name": "Guidonia (Montecelio)",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.9903,
+      "lon": 12.7408,
+      "headingDeg": 177.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "it-ali-sul-graticolato-airfield",
+      "name": "Ali sul Graticolato Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.558333,
+      "lon": 11.973889,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0393)"
+    },
+    {
+      "id": "it-aliscarlino-airfield",
+      "name": "Aliscarlino Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 42.912222,
+      "lon": 10.816667,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0181)"
+    },
+    {
+      "id": "it-amendola-air-base",
+      "name": "Amendola Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.538443,
+      "lon": 15.717181,
+      "headingDeg": 114.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIBA)"
+    },
+    {
+      "id": "it-asiago-romeo-sartori-airfield",
+      "name": "Asiago Romeo Sartori Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.886155,
+      "lon": 11.515861,
+      "headingDeg": 76.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIDA)",
+      "runways": [
+        {
+          "id": "it-asiago-romeo-sartori-airfield-rwy1",
+          "lat": 45.886155,
+          "lon": 11.515861,
+          "headingDeg": 76.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "it-asiago-romeo-sartori-airfield-rwy2",
+          "lat": 45.886155,
+          "lon": 11.515861,
+          "headingDeg": 75.2,
+          "lengthMeters": 1100.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "it-aviano-air-base",
+      "name": "Aviano Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 46.031898,
+      "lon": 12.596503,
+      "headingDeg": 48.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIPA)"
+    },
+    {
+      "id": "it-bedizzole-airfield",
+      "name": "Bedizzole Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.51851,
+      "lon": 10.449577,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0366)"
+    },
+    {
+      "id": "it-biella-cerrione-airfield",
+      "name": "Biella-Cerrione Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.4953,
+      "lon": 8.10278,
+      "headingDeg": 156.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LILE)"
+    },
+    {
+      "id": "it-boglietto-airfield",
+      "name": "Boglietto Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.758611,
+      "lon": 8.183056,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0043)"
+    },
+    {
+      "id": "it-brescia-gabriele-d-annunzio-airport",
+      "name": "Brescia Gabriele d'Annunzio Airport",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.428902,
+      "lon": 10.3306,
+      "headingDeg": 135.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIPO)"
+    },
+    {
+      "id": "it-ca-del-conte-airfield",
+      "name": "Cà del Conte Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.870165,
+      "lon": 9.938164,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0146)"
+    },
+    {
+      "id": "it-cameri-air-base",
+      "name": "Cameri Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.529598,
+      "lon": 8.66922,
+      "headingDeg": 168.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIMN)"
+    },
+    {
+      "id": "it-carolina-airfield",
+      "name": "Carolina Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.253154,
+      "lon": 7.898977,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0074)"
+    },
+    {
+      "id": "it-cascina-colombare-airfield",
+      "name": "Cascina Colombare Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.49611,
+      "lon": 8.52527,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0045)"
+    },
+    {
+      "id": "it-castelnuovo-don-bosco-airfield",
+      "name": "Castelnuovo Don Bosco Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.024444,
+      "lon": 7.966389,
+      "headingDeg": 150.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0048)"
+    },
+    {
+      "id": "it-celano-airfield",
+      "name": "Celano Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 42.05167,
+      "lon": 13.55722,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0279)"
+    },
+    {
+      "id": "it-ceraso-airfield-aero-club-i-templari",
+      "name": "Ceraso Airfield/Aero Club I Templari",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.93769,
+      "lon": 16.497,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0117)"
+    },
+    {
+      "id": "it-cervia-air-base",
+      "name": "Cervia Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.224201,
+      "lon": 12.3072,
+      "headingDeg": 116.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIPC)"
+    },
+    {
+      "id": "it-cesare-rossi-airfield",
+      "name": "Cesare Rossi Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 43.102879,
+      "lon": 13.557816,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 34.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0280)"
+    },
+    {
+      "id": "it-chavez-marini-airfield",
+      "name": "Chavez-Marini Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 46.134167,
+      "lon": 8.306333,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0049)",
+      "runways": [
+        {
+          "id": "it-chavez-marini-airfield-rwy1",
+          "lat": 46.134167,
+          "lon": 8.306333,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "it-chavez-marini-airfield-rwy2",
+          "lat": 46.134167,
+          "lon": 8.306333,
+          "headingDeg": 178.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "it-chiusdino-airfield",
+      "name": "Chiusdino Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 43.189768,
+      "lon": 11.146924,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0131)"
+    },
+    {
+      "id": "it-colli-euganei-airfield",
+      "name": "Colli Euganei Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.202641,
+      "lon": 11.793715,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0257)"
+    },
+    {
+      "id": "it-corte-airfield",
+      "name": "Corte Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.107104,
+      "lon": 18.257618,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0242)"
+    },
+    {
+      "id": "it-cosenza-airfield",
+      "name": "Cosenza Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 39.525868,
+      "lon": 16.230087,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0028)"
+    },
+    {
+      "id": "it-curtatone-city-san-silvestro-airfield",
+      "name": "Curtatone City San Silvestro Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.101547,
+      "lon": 10.7492,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0325)"
+    },
+    {
+      "id": "it-decimomannu-air-base",
+      "name": "Decimomannu Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 39.354198,
+      "lon": 8.97248,
+      "headingDeg": 167.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIED)",
+      "runways": [
+        {
+          "id": "it-decimomannu-air-base-rwy1",
+          "lat": 39.354198,
+          "lon": 8.97248,
+          "headingDeg": 167.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "it-decimomannu-air-base-rwy2",
+          "lat": 39.354198,
+          "lon": 8.97248,
+          "headingDeg": 167.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "it-delta-club-conselice-airfield",
+      "name": "Delta Club Conselice Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.541928,
+      "lon": 11.792177,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0340)"
+    },
+    {
+      "id": "it-delta-club-napoli-airfield",
+      "name": "Delta Club Napoli Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.065757,
+      "lon": 13.962901,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0126)"
+    },
+    {
+      "id": "it-dominio-di-bagnoli-airfield",
+      "name": "Dominio di Bagnoli Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.183946,
+      "lon": 11.857326,
+      "headingDeg": 0.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0307)"
+    },
+    {
+      "id": "it-enrico-mattei-airfield",
+      "name": "Enrico Mattei Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.431896,
+      "lon": 16.5538,
+      "headingDeg": 128.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0177)"
+    },
+    {
+      "id": "it-falcone-airfield",
+      "name": "Falcone Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.105084,
+      "lon": 15.876483,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0278)"
+    },
+    {
+      "id": "it-fondone-airfield",
+      "name": "Fondone Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.355883,
+      "lon": 18.232425,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0206)"
+    },
+    {
+      "id": "it-francesco-baracca-airfield",
+      "name": "Francesco Baracca Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.842203,
+      "lon": 12.193594,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0150)"
+    },
+    {
+      "id": "it-ghedi-air-base",
+      "name": "Ghedi Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.432551,
+      "lon": 10.268612,
+      "headingDeg": 135.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIPL)"
+    },
+    {
+      "id": "it-gioia-del-colle-antonio-ramirez-air-base",
+      "name": "Gioia del Colle Antonio Ramirez Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.767799,
+      "lon": 16.9333,
+      "headingDeg": 141.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIBV)",
+      "runways": [
+        {
+          "id": "it-gioia-del-colle-antonio-ramirez-air-base-rwy1",
+          "lat": 40.767799,
+          "lon": 16.9333,
+          "headingDeg": 141.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "it-gioia-del-colle-antonio-ramirez-air-base-rwy2",
+          "lat": 40.767799,
+          "lon": 16.9333,
+          "headingDeg": 141.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "it-gli-aironi-airfield",
+      "name": "Gli Aironi Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.462771,
+      "lon": 11.789613,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0339)"
+    },
+    {
+      "id": "it-gorizia-duca-d-aosta-airfield",
+      "name": "Gorizia Duca d'Aosta Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.906898,
+      "lon": 13.5993,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIPG)",
+      "runways": [
+        {
+          "id": "it-gorizia-duca-d-aosta-airfield-rwy1",
+          "lat": 45.906898,
+          "lon": 13.5993,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "it-gorizia-duca-d-aosta-airfield-rwy2",
+          "lat": 45.906898,
+          "lon": 13.5993,
+          "headingDeg": 85.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "it-grazzanise-air-base",
+      "name": "Grazzanise Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.060799,
+      "lon": 14.0819,
+      "headingDeg": 60.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIRM)"
+    },
+    {
+      "id": "it-grosseto-corrado-baccarini-air-base-grosse",
+      "name": "Grosseto Corrado Baccarini Air Base / Grosseto Airport",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 42.759701,
+      "lon": 11.0719,
+      "headingDeg": 31.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIRS)",
+      "runways": [
+        {
+          "id": "it-grosseto-corrado-baccarini-air-base-grosse-rwy1",
+          "lat": 42.759701,
+          "lon": 11.0719,
+          "headingDeg": 31.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "it-grosseto-corrado-baccarini-air-base-grosse-rwy2",
+          "lat": 42.759701,
+          "lon": 11.0719,
+          "headingDeg": 31.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "it-guglielmo-zamboni-airfield",
+      "name": "Guglielmo Zamboni Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.475,
+      "lon": 11.541664,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0087)"
+    },
+    {
+      "id": "it-il-falco-airfield",
+      "name": "Il Falco Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.269254,
+      "lon": 7.950733,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0001)"
+    },
+    {
+      "id": "it-il-gabbione-airfield",
+      "name": "Il Gabbione Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.50326,
+      "lon": 11.81415,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0363)"
+    },
+    {
+      "id": "it-istrana-air-base",
+      "name": "Istrana Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.684382,
+      "lon": 12.086594,
+      "headingDeg": 82.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIPS)"
+    },
+    {
+      "id": "it-ivrea-montalto-dora-airfield",
+      "name": "Ivrea Montalto Dora Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.487546,
+      "lon": 7.84323,
+      "headingDeg": 143.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0035)"
+    },
+    {
+      "id": "it-l-aquila-airfield",
+      "name": "L'Aquila Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 42.300878,
+      "lon": 13.517175,
+      "headingDeg": 110.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0216)"
+    },
+    {
+      "id": "it-latina-air-base",
+      "name": "Latina Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.5424,
+      "lon": 12.909,
+      "headingDeg": 124.5,
+      "lengthMeters": 1700.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIRL)"
+    },
+    {
+      "id": "it-le-panizze-airfield",
+      "name": "Le Panizze Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.419359,
+      "lon": 10.557346,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0293)"
+    },
+    {
+      "id": "it-lecce-galatina-air-base-galatina-fortunato",
+      "name": "Lecce Galatina Air Base / Galatina Fortunato Cesari Airport",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.239201,
+      "lon": 18.133301,
+      "headingDeg": 146.0,
+      "lengthMeters": 1900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIBN)"
+    },
+    {
+      "id": "it-massalengo-airfield",
+      "name": "Massalengo Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.275425,
+      "lon": 9.482934,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0359)"
+    },
+    {
+      "id": "it-mensanello-airfield",
+      "name": "Mensanello Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 43.373582,
+      "lon": 11.123145,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0090)"
+    },
+    {
+      "id": "it-mezzana-bigli-airfield",
+      "name": "Mezzana Bigli Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.065409,
+      "lon": 8.835176,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0118)"
+    },
+    {
+      "id": "it-molinella-airfield",
+      "name": "Molinella Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.5982,
+      "lon": 11.656286,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0255)"
+    },
+    {
+      "id": "it-montagnana-airfield",
+      "name": "Montagnana Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.245222,
+      "lon": 11.424673,
+      "headingDeg": 110.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0221)"
+    },
+    {
+      "id": "it-montecchio-podere-santa-apollonia-airfield",
+      "name": "Montecchio Podere Santa Apollonia Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 43.297074,
+      "lon": 11.906888,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0248)"
+    },
+    {
+      "id": "it-monticchio-airfield",
+      "name": "Monticchio Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.377022,
+      "lon": 17.386017,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0224)"
+    },
+    {
+      "id": "it-novi-ligure-eugenio-mossi-airfield",
+      "name": "Novi Ligure Eugenio Mossi Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.779999,
+      "lon": 8.78639,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIMR)"
+    },
+    {
+      "id": "it-oasi-dei-re-airfield",
+      "name": "Oasi dei Re Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.722558,
+      "lon": 14.774708,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0014)"
+    },
+    {
+      "id": "it-padova-gino-allegri-airfield",
+      "name": "Padova Gino Allegri Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.395316,
+      "lon": 11.847124,
+      "headingDeg": 40.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIPU)"
+    },
+    {
+      "id": "it-peter-pan-airfield",
+      "name": "Peter Pan Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 42.97183,
+      "lon": 12.371257,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0214)"
+    },
+    {
+      "id": "it-piacenza-san-damiano-air-base",
+      "name": "Piacenza San Damiano Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.91442,
+      "lon": 9.722318,
+      "headingDeg": 118.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIMS)"
+    },
+    {
+      "id": "it-piana-cinque-miglia-airfield",
+      "name": "Piana Cinque Miglia Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.879201,
+      "lon": 14.011133,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0281)"
+    },
+    {
+      "id": "it-piancada-airfield",
+      "name": "Piancada Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.76417,
+      "lon": 13.07304,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0171)"
+    },
+    {
+      "id": "it-policastro-airfield",
+      "name": "Policastro Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.114874,
+      "lon": 15.495315,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0236)"
+    },
+    {
+      "id": "it-pratica-di-mare-air-base",
+      "name": "Pratica di Mare Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.654499,
+      "lon": 12.4452,
+      "headingDeg": 130.1,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIRE)",
+      "runways": [
+        {
+          "id": "it-pratica-di-mare-air-base-rwy1",
+          "lat": 41.654499,
+          "lon": 12.4452,
+          "headingDeg": 130.1,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "it-pratica-di-mare-air-base-rwy2",
+          "lat": 41.654499,
+          "lon": 12.4452,
+          "headingDeg": 129.9,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "it-prealpi-musine-airfield",
+      "name": "Prealpi-Musinè Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.124499,
+      "lon": 7.521442,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0058)"
+    },
+    {
+      "id": "it-punto-volo-airfield",
+      "name": "Punto Volo Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.437917,
+      "lon": 9.607472,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0300)"
+    },
+    {
+      "id": "it-reggio-calabria-airport",
+      "name": "Reggio Calabria Airport",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 38.071201,
+      "lon": 15.6516,
+      "headingDeg": 113.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LICR)",
+      "runways": [
+        {
+          "id": "it-reggio-calabria-airport-rwy1",
+          "lat": 38.071201,
+          "lon": 15.6516,
+          "headingDeg": 113.0,
+          "lengthMeters": 1700.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "it-reggio-calabria-airport-rwy2",
+          "lat": 38.071201,
+          "lon": 15.6516,
+          "headingDeg": 153.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "it-rieti-airfield",
+      "name": "Rieti Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 42.4272,
+      "lon": 12.8517,
+      "headingDeg": 161.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 39.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIQN)",
+      "runways": [
+        {
+          "id": "it-rieti-airfield-rwy1",
+          "lat": 42.4272,
+          "lon": 12.8517,
+          "headingDeg": 161.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 39.0
+        },
+        {
+          "id": "it-rieti-airfield-rwy2",
+          "lat": 42.4272,
+          "lon": 12.8517,
+          "headingDeg": 161.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 39.0
+        }
+      ]
+    },
+    {
+      "id": "it-rivoli-avro-airfield",
+      "name": "Rivoli Avro Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 46.233786,
+      "lon": 13.072443,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0189)"
+    },
+    {
+      "id": "it-san-sepolcro-airfield",
+      "name": "San Sepolcro Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 43.55916,
+      "lon": 12.155903,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0003)"
+    },
+    {
+      "id": "it-san-terenziano-airfield",
+      "name": "San Terenziano Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 42.85723,
+      "lon": 12.473179,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0312)"
+    },
+    {
+      "id": "it-sant-elia-airfield",
+      "name": "Sant'Elia Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.741963,
+      "lon": 7.70987,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0071)"
+    },
+    {
+      "id": "it-santa-lucia-airfield",
+      "name": "Santa Lucia Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.483966,
+      "lon": 9.953184,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0194)"
+    },
+    {
+      "id": "it-santa-rita-airfield",
+      "name": "Santa Rita Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 42.75654,
+      "lon": 13.01628,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0232)"
+    },
+    {
+      "id": "it-sibari-fly-airfield",
+      "name": "Sibari Fly Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 39.757785,
+      "lon": 16.437453,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0179)"
+    },
+    {
+      "id": "it-sigonella-navy-air-base",
+      "name": "Sigonella Navy Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.401699,
+      "lon": 14.9224,
+      "headingDeg": 98.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LICZ)",
+      "runways": [
+        {
+          "id": "it-sigonella-navy-air-base-rwy1",
+          "lat": 37.401699,
+          "lon": 14.9224,
+          "headingDeg": 98.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "it-sigonella-navy-air-base-rwy2",
+          "lat": 37.401699,
+          "lon": 14.9224,
+          "headingDeg": 98.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "it-torre-sant-andrea-airfield",
+      "name": "Torre Sant'Andrea Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 40.247662,
+      "lon": 18.436303,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0265)"
+    },
+    {
+      "id": "it-trasimeno-airfield",
+      "name": "Trasimeno Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 43.136353,
+      "lon": 12.030371,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0089)"
+    },
+    {
+      "id": "it-udine-rivolto-air-base",
+      "name": "Udine-Rivolto Air Base",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.978699,
+      "lon": 13.0493,
+      "headingDeg": 59.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LIPI)"
+    },
+    {
+      "id": "it-valbelice-airfield",
+      "name": "Valbelice Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.674242,
+      "lon": 12.774611,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0006)"
+    },
+    {
+      "id": "it-valbrembo-airfield",
+      "name": "Valbrembo Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.719864,
+      "lon": 9.593954,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (LILV)",
+      "runways": [
+        {
+          "id": "it-valbrembo-airfield-rwy1",
+          "lat": 45.719864,
+          "lon": 9.593954,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "it-valbrembo-airfield-rwy2",
+          "lat": 45.719864,
+          "lon": 9.593954,
+          "headingDeg": 20.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "it-vigarolo-airfield",
+      "name": "Vigarolo Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 45.217533,
+      "lon": 9.467232,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0136)"
+    },
+    {
+      "id": "it-villa-fontana-airfield",
+      "name": "Villa Fontana Airfield",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 44.51585,
+      "lon": 11.59218,
+      "headingDeg": 35.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "USAAF"
+      ],
+      "source": "OurAirports PD (IT-0361)"
+    },
+    {
+      "id": "rome-ciampino",
+      "name": "Rome–Ciampino",
+      "country": "Italy",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.7994,
+      "lon": 12.5914,
+      "headingDeg": 152.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "italy-corsica",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "solenzara",
+      "name": "Solenzara (Corsica ALG)",
+      "country": "France",
+      "profile": "regia-aeronautica-med",
+      "lat": 41.9244,
+      "lon": 9.4056,
+      "headingDeg": 179.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "italy-corsica",
+      "activeFrom": "1943-10-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    }
+  ]
+}

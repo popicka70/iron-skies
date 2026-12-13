@@ -335,12 +335,34 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         GD.Print($"Theatre: {theatreId}");
+        MissionDate? missionDate = null;
+        if (ReadOption("--mission-date") is { } rawMissionDate)
+        {
+            if (MissionDate.TryParse(rawMissionDate, out MissionDate parsedDate))
+            {
+                missionDate = parsedDate;
+            }
+            else
+            {
+                GD.PushError("--mission-date requires YYYY-MM-DD (or YYYY / YYYY-MM)");
+            }
+        }
+        else if (LaunchConfig.MissionDate is { } launchDate)
+        {
+            missionDate = launchDate;
+        }
+
+        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog().FilterForDate(missionDate);
+        AirfieldPlacementSpec[] resolvedAirfields = airfieldCatalog.ResolveAll(
+            _map.Meta.Origin.Easting, _map.Meta.Origin.Northing);
+        Airfield.RegisterCatalog(resolvedAirfields, airfieldCatalog);
+
         _waterMask = WaterMaskLoader.Load(_map.Meta.WaterMaskFile);
         RiverData? collisionRivers = _geographicCollision is { } collision
             ? RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, collision) : null;
         _ground = _geographicCollision is { } pages
-            ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask).Surface
-            : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask));
+            ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask, resolvedAirfields).Surface
+            : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask), resolvedAirfields);
         LoadingScreen.Step("Indexing towns and structures");
         _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"), terrainSource: _map);
         _structureObstacles = _obstacles as StructureObstacleField;
@@ -367,7 +389,7 @@ public sealed partial class MultiplayerMain : Node3D
                 Heightmap normandy = Heightmap.Load(TheatreCatalog.Directory(TheatreCatalog.DefaultId));
                 groundFactory = () => GlobeNetworkGround.Create(
                     new GeodeticTerrain(_map.Meta, globeCatalog, normandy, authoritative: true),
-                    collisionRivers!, _waterMask);
+                    collisionRivers!, _waterMask, resolvedAirfields);
             }
             int destructionCap = int.TryParse(ReadOption("--destruction-cap"), out int parsedCap) && parsedCap >= 1
                 ? parsedCap
@@ -446,6 +468,7 @@ public sealed partial class MultiplayerMain : Node3D
                 BackupSessionDest = backupSessionDir,
                 TimeOfDayUtcHours = serverTimeOfDay,
                 DayOfYear = serverDayOfYear,
+                MissionDatePacked = missionDate?.Packed ?? 0,
                 QuitAfterSeconds = quitAfterSec,
                 SessionSmokeMutate = sessionSmokeMutate,
             };
@@ -926,6 +949,15 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void OnSessionTime(NetProtocol.NetSessionTime sessionTime)
     {
+        if (ReadOption("--mission-date") is null
+            && MissionDate.TryFromPacked(sessionTime.MissionDatePacked, out MissionDate netMissionDate))
+        {
+            AirfieldCatalog filtered = Airfield.LoadCatalog().FilterForDate(netMissionDate);
+            AirfieldPlacementSpec[] resolved = filtered.ResolveAll(
+                _map.Meta.Origin.Easting, _map.Meta.Origin.Northing);
+            Airfield.RegisterCatalog(resolved, filtered);
+        }
+
         if (ReadOption("--time-of-day") is not null)
         {
             return;
@@ -939,7 +971,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         GD.Print(FormattableString.Invariant(
-            $"[mp] session-time: hasTime={sessionTime.HasTimeOfDay} utc={sessionTime.UtcHours:F4} day={sessionTime.DayOfYear}"));
+            $"[mp] session-time: hasTime={sessionTime.HasTimeOfDay} utc={sessionTime.UtcHours:F4} day={sessionTime.DayOfYear} date={sessionTime.MissionDatePacked}"));
     }
 
     private void ApplyReceivedWeather(WeatherPreset preset, ulong sessionSeed, bool isRegionalMap)

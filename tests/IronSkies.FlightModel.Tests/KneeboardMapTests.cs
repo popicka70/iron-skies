@@ -139,7 +139,7 @@ public class KneeboardMapTests
             airfields[i] = new KneeboardAirfieldEntry(
                 KneeboardMapModel.ShortenAirfieldName(s.Name),
                 r.CenterEast, r.CenterNorth, r.Latitude, r.Longitude,
-                r.TrueHeadingDeg, r.LengthMeters, r.IsDefault);
+                r.TrueHeadingDeg, r.LengthMeters, r.IsDefault, s.Tier);
         }
 
         var cityList = Array.FindAll(starts, e => e.Kind == StartLocationKind.City);
@@ -264,6 +264,49 @@ public class KneeboardMapTests
         }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
+        Assert.Equal(0L, allocated);
+    }
+
+    [Fact]
+    public void TierDecluttering_ContinentalExcludesTier2And3WithZeroAllocationsOver1030Airfields()
+    {
+        string afPath = Path.Combine(AppContext.BaseDirectory, "airfields", "airfields.json");
+        AirfieldCatalog catalog = AirfieldCatalog.Load(File.ReadAllText(afPath));
+        Assert.True(catalog.Specs.Count >= 950);
+
+        var entries = new KneeboardAirfieldEntry[catalog.Specs.Count];
+        for (int i = 0; i < catalog.Specs.Count; i++)
+        {
+            AirfieldSpec s = catalog.Specs[i];
+            AirfieldPlacementSpec r = AirfieldCatalog.Resolve(s);
+            entries[i] = new KneeboardAirfieldEntry(
+                KneeboardMapModel.ShortenAirfieldName(s.Name),
+                r.CenterEast, r.CenterNorth, r.Latitude, r.Longitude,
+                r.TrueHeadingDeg, r.LengthMeters, r.IsDefault, s.Tier);
+        }
+
+        var tier2Or3Label = entries.First(e => e.Tier >= 2 && !e.IsDefault).ShortLabel;
+        var model = new KneeboardMapModel();
+        model.SetCatalogs(entries, Array.Empty<KneeboardCityEntry>());
+        model.SetZoom(KneeboardZoomScale.Continental);
+
+        var snap = new KneeboardPlayerSnapshot(
+            EastM: 700.0, NorthM: 5900.0,
+            LatDeg: 51.3, LonDeg: 0.2, UseGlobeGeodetic: true,
+            HeadingDeg: 0.0, SpeedMs: 120.0, AltitudeMslM: 2500.0, AltitudeAglM: 2400.0,
+            WindFromHeadingDeg: 270.0, WindSpeedMs: 8.0, SunElevationDeg: 25.0);
+
+        model.Update(snap);
+        Assert.True(model.VisibleAirfields.Length > 0);
+        Assert.DoesNotContain(model.VisibleAirfields.ToArray(), a => a.Label == tier2Or3Label);
+
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                model.Update(snap);
+            }
+        });
         Assert.Equal(0L, allocated);
     }
 

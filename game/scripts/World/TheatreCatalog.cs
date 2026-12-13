@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 using Godot;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
 
@@ -34,10 +35,24 @@ public static class TheatreCatalog
     private const string LandmarkStartLocationsPath = "res://assets/starts/start_locations_landmarks.json";
 
     private static StartLocationEntry[]? _startLocations;
+    private static StartLocationEntry[]? _nonAirfieldStartLocations;
     private static string[]? _mountainPatchLayerIds;
 
     public static IReadOnlyList<StartLocationEntry> StartLocations =>
         _startLocations ??= LoadStartLocations();
+
+    public static IReadOnlyList<StartLocationEntry> StartLocationsForDate(MissionDate? missionDate)
+    {
+        if (!missionDate.HasValue)
+        {
+            return StartLocations;
+        }
+
+        _nonAirfieldStartLocations ??= LoadNonAirfieldStartLocations();
+        StartLocationEntry[] airfields = StartLocationCatalog.FromAirfieldCatalog(
+            Airfield.LoadCatalog(), missionDate);
+        return StartLocationCatalog.Merge(airfields, _nonAirfieldStartLocations);
+    }
 
     /// <summary>
     /// Distinct 50 m mountain-patch terrain layer ids declared by the start-location
@@ -61,7 +76,7 @@ public static class TheatreCatalog
         StartLocationCatalog.CheckAvailability(
             entry, IsInstalled, IsRegionInstalled, IsGeodeticInstalled());
 
-    private static StartLocationEntry[] LoadStartLocations()
+    private static StartLocationEntry[] LoadNonAirfieldStartLocations()
     {
         var sources = new List<StartLocationEntry[]>();
         if (FileAccess.FileExists(StartLocationsPath))
@@ -72,13 +87,6 @@ public static class TheatreCatalog
         else
         {
             GD.PushError($"Missing start locations catalog: {StartLocationsPath}");
-            sources.Add(new[]
-            {
-                new StartLocationEntry(
-                    "airfield", "Normandy — Carpiquet Airfield (runway)", "France",
-                    StartLocationKind.Airfield, 49.268483, -0.357798, 0.0, 0.0,
-                    Airborne: false, LayerId: "", RegionId: "", GlobeOnly: false),
-            });
         }
 
         if (FileAccess.FileExists(LandmarkStartLocationsPath))
@@ -88,6 +96,13 @@ public static class TheatreCatalog
         }
 
         return StartLocationCatalog.Merge(sources.ToArray());
+    }
+
+    private static StartLocationEntry[] LoadStartLocations()
+    {
+        _nonAirfieldStartLocations ??= LoadNonAirfieldStartLocations();
+        StartLocationEntry[] airfields = StartLocationCatalog.FromAirfieldCatalog(Airfield.LoadCatalog());
+        return StartLocationCatalog.Merge(airfields, _nonAirfieldStartLocations);
     }
 
     public static bool IsInstalled(string id) =>

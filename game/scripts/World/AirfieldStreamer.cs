@@ -27,6 +27,7 @@ public sealed partial class AirfieldStreamer : Node3D
     private readonly string? _surfaceOverride;
     private readonly (Texture2D? Texture, Vector4 Rect)? _terrainOrtho;
     private readonly GlobeRender? _globe;
+    private readonly AirfieldSurface? _airfieldSurface;
     private readonly bool _enableProps;
     private Func<WeatherPreset?>? _weatherProvider;
     private VolumetricCloudShadowBinding _volumetricCloudShadow;
@@ -43,7 +44,8 @@ public sealed partial class AirfieldStreamer : Node3D
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho,
         Func<WeatherPreset?>? weatherProvider,
         GlobeRender? globe,
-        bool enableProps = true)
+        bool enableProps = true,
+        AirfieldSurface? airfieldSurface = null)
     {
         Name = "Airfields";
         _terrain = terrain;
@@ -57,7 +59,10 @@ public sealed partial class AirfieldStreamer : Node3D
         _weatherProvider = weatherProvider;
         _globe = globe;
         _enableProps = enableProps;
-        _selector = new AirfieldPlacementSelector(airfields);
+        _airfieldSurface = airfieldSurface;
+        _selector = new AirfieldPlacementSelector(
+            airfields,
+            spatialIndex: airfieldSurface?.SpatialIndex ?? Airfield.RegisteredSpatialIndex);
     }
 
     public int ActiveCount => _active.Count;
@@ -154,6 +159,7 @@ public sealed partial class AirfieldStreamer : Node3D
             }
 
             AirfieldPlacementSpec spec = _airfields[idx];
+            _airfieldSurface?.WarmAirfield(idx);
             AirfieldSurfaceProfile profile = ResolveProfile(in spec);
             var airfield = new Airfield
             {

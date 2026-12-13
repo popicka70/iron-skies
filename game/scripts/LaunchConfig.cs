@@ -1,3 +1,5 @@
+using IronSkies.FlightModel.World;
+
 namespace IronSkies.Game;
 
 /// <summary>Carries the join/host target from the launcher into the multiplayer scene.</summary>
@@ -30,6 +32,7 @@ public static class LaunchConfig
     public static bool MapEditor { get; set; }
     public static bool OpenSinglePlayerSetup { get; set; }
     public static double? TimeOfDayUtcHours { get; set; }
+    public static MissionDate? MissionDate { get; set; }
 
     public static void Reset()
     {
@@ -48,5 +51,6 @@ public static class LaunchConfig
         MapEditor = false;
         OpenSinglePlayerSetup = false;
         TimeOfDayUtcHours = null;
+        MissionDate = null;
     }
 }

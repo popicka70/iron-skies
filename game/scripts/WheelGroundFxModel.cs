@@ -162,6 +162,10 @@ public static class WheelGroundFxModel
             AirfieldSurfaceType.Tarmac => GroundSurfaceKind.PavedTarmac,
             AirfieldSurfaceType.SommerfeldTrack => GroundSurfaceKind.UnpavedPsp,
             AirfieldSurfaceType.Grass => GroundSurfaceKind.UnpavedGrass,
+            AirfieldSurfaceType.DesertSand => GroundSurfaceKind.DesertSand,
+            AirfieldSurfaceType.CrushedLimestone => GroundSurfaceKind.UnpavedPsp,
+            AirfieldSurfaceType.CompactedEarth => GroundSurfaceKind.UnpavedGrass,
+            AirfieldSurfaceType.WinterSnow => GroundSurfaceKind.UnpavedGrass,
             _ => GroundSurfaceKind.UnpavedPsp,
         };
     }
