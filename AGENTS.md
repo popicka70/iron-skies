@@ -39,14 +39,14 @@ Distill and **replace in place** — never append a chronological log. Every fea
 1. **Sync:** inspect `git status` first (never overwrite dirty work), `git fetch origin`, `git switch main`, `git pull --ff-only`.
 2. **Read context:** check the active spec, matching `docs/wiki/*.md` via `wiki_for_paths.py`, and relevant ADRs. Start or update a numbered spec (`docs/specs/README.md`) if needed.
 3. **Branch:** work in a feature branch/worktree (`feature/<spec-or-topic>`), never commit directly to `main`, never rewrite published history.
-4. **Implement & test:** one logical change per commit. Never weaken tests, physics, or determinism to make a check pass.
+4. **Implement & test:** one logical change per commit. Run only targeted subsystem checks per intermediate commit (never full `run_gates.sh` on every commit). Never weaken tests, physics, or determinism to make a check pass.
 5. **Update docs/specs/wiki:** update the spec checkboxes/changelog, impacted architecture/ADRs, and L2 wiki page(s).
-6. **Commit & push branch**, then **merge when green** with `git merge --no-ff`, run `tools/run_gates.sh --jobs 2` on the merged tree, push `main`, and report branch, commit(s), test numbers, changed files, and wiki delta.
+6. **Commit & push branch**, then **merge when green** with `git merge --no-ff`, run `tools/run_gates.sh --changed main` (or full `tools/run_gates.sh` for flight-model, aircraft data, `Main.cs`, multiplayer, or releases) on the merged tree, push `main`, and report branch, commit(s), test numbers, changed files, and wiki delta.
 
 ## Required checks
 
 ```bash
-dotnet test
+dotnet test tests/IronSkies.FlightModel.Tests -c Release
 dotnet build game/IronSkies.Game.csproj
 python3 tools/check_licenses.py
 python3 tools/check_docs.py            # docs links, indexes, line caps
@@ -54,7 +54,10 @@ python3 tools/check_takeoffs.py        # all-aircraft take-off goldens
 ./tools/net_smoke_test.sh 7801         # server + 2 clients
 ```
 
-**`tools/run_gates.sh` runs the full merge gate** (`build`, `unittest`, `python`, `licenses`, `docs`, `takeoffs`, `mission`, `formation`, `strike`, `gunner`, `destruction`, `net`) using isolated `XDG_DATA_HOME=build/gates/xdg` (never touches user `settings.cfg`), logs under `build/gates/<timestamp>/`, and refuses to start on conflicts (exit 2). See [`docs/agent-orchestration.md`](docs/agent-orchestration.md) §Evaluation.
+**Gate tiers (`tools/run_gates.sh`):**
+- **Per-commit:** run only targeted unit/doc/tool checks for the touched files.
+- **Per-merge (`tools/run_gates.sh --changed main`):** docs-only -> `docs` (+`licenses`); tools/Python/theatres -> `python,licenses,docs`; non-FM game/UI/art -> `build,unittest,licenses,docs`; flight model, aircraft data, `Main.cs`, multiplayer, obstacles/destruction, or build tooling -> full 12-check gate.
+- **Release / integration sweep:** full `tools/run_gates.sh` (`--quick` runs `build,unittest,python,licenses,docs`; `--force-import` forces `godot --import`). Runs headless under isolated absolute `XDG_DATA_HOME=$PWD/build/gates/xdg`, logs under `build/gates/<timestamp>/`, aborts on build failure or conflicts (exit 2). See [`docs/agent-orchestration.md`](docs/agent-orchestration.md) §Evaluation.
 
 Visual/art changes require a reimport first (`godot --headless --path game --import`, then revert stray `game/default_bus_layout.tres` / `game/assets/terrain/*.import`) before `--gallery` or `./tools/capture_aircraft_snapshots.sh`. Wrap windowed GPU captures in `flock /tmp/iron-skies-gpu.lock` and Blender runs in `flock /tmp/iron-skies-blender.lock`. Terrain generators: `tools/build_height_tiles.py`, `tools/check_height_tiles.py`, `tools/build_ortho_tiles.py`, `tools/mapgen/mapgen.py`. Packaging: `./tools/export_builds.sh` (keep Windows sidecar `.pck`).
 

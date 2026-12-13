@@ -20,8 +20,8 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 
 ## Non-Negotiable Invariants
 
-- **Reimport before any GLB visual check:** Running Godot directly after editing/rebuilding `.glb` models serves stale cached meshes from `game/.godot/imported/`. Always run `XDG_DATA_HOME=build/gates/xdg godot --headless --path game --import` first.
-- **Isolate Godot `XDG_DATA_HOME`:** Never invoke `godot` without `XDG_DATA_HOME=...` (use `build/gates/xdg` or `~/.cache/iron-skies/<lane>/xdg`). Unisolated Godot runs overwrite `~/.local/share/godot/app_userdata/Iron Skies/settings.cfg` and make takeoff goldens flaky.
+- **Reimport before any GLB visual check:** Running Godot directly after editing/rebuilding `.glb` models serves stale cached meshes from `game/.godot/imported/`. Always run `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import` first.
+- **Isolate Godot with an absolute `XDG_DATA_HOME`:** Never invoke `godot` without an **absolute** `XDG_DATA_HOME` (e.g. `XDG_DATA_HOME="$PWD/build/gates/xdg"` or `"$HOME/.cache/iron-skies/<lane>/xdg"`). Per the XDG Base Directory spec, a relative `XDG_DATA_HOME` is ignored and Godot silently falls back to `~/.local/share/godot/app_userdata/Iron Skies/settings.cfg`, tainting takeoff goldens and active theatre selection.
 - **Serialize GPU & Blender locks:** Always wrap GPU/windowed Godot captures in `flock /tmp/iron-skies-gpu.lock ...` and Blender builds/checks in `flock /tmp/iron-skies-blender.lock blender ...`. Never take `/tmp/iron-skies-gpu.lock` inside `--headless` gates.
 
 ## Owner Feedback & Lessons Learned
@@ -39,13 +39,17 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Scripted `--autopilot` uses `SteadyCruiseAutopilot` (`Main.cs`, `SteadyCruiseAutopilot.cs`):** Never route low-altitude showcase/capture `--autopilot` through AI `BomberPilot`, which enforces a hardcoded `< 300 m` `0.3 rad` pull-up and full-authority stick gains; `SteadyCruiseAutopilot` preserves the auto-trimmed cruise throttle and slew-rate-limits stick/rudder at `0.30 / s`.
 - **Missing local build in main checkout after merge:** `game/IronSkies.Game.csproj` and `game/.godot/imported/` must be rebuilt + reimported in `/home/pavel/GitHub/iron-skies` after merging branches to `main`, or the owner launches stale binaries when testing locally.
 - **`--globe` auto-trim UTM30 easting overflow (`Main.cs`):** `GlobeFlight.ContactAt(point)` expects local offsets from `_integrationFrame.Origin`, whereas `_sim.State.Position` holds UTM30 grid coordinates before `ResetPoseFromGrid`. Calling `AirborneSpawnTrimmer.SolveAndSettle` directly with far eastern/southern UTM30 coords (e.g. Giza) throws `ArgumentOutOfRangeException: Outside supported extended zone-30 grid`; zero horizontal `(X, Y)` to `(0, 0, Z)` across `SolveAndSettle` and restore before `ResetPoseFromGrid`.
+- **Never place `.gdignore` in exported terrain/asset directories:** Godot skips `.gdignore` directories during export packing even when paths are listed in `export_presets.cfg` `include_filter`. Keep `game/assets/terrain/` `.gdignore`-free and rely on `tools/run_gates.sh` skipping `--import` when no Godot-imported resource changed (or `--force-import`).
+- **Structure manifest bounds filtering (`StructureStreamer.cs`, `StructureObstacleField.cs`):** Regional theatres (`HalfExtent < 1,000,000 m`) filter `game/assets/terrain/*/structures/manifest.json` using header `origin` + `boundsMeters` (read from the leading 16 KiB prefix) before deserializing cells, and `Main.cs` hands `StructureStreamer`'s parsed catalog to `StructureObstacleField.FromPreloaded` so manifests are never parsed twice. Any new structure generator format must keep `origin` and `boundsMeters` near the top of `manifest.json` (or omit both so `TryReadManifestBounds` falls back safely to unbounded).
 
 ## Key Entry Points
 
-- Release gate runner: `tools/run_gates.sh`
+- Release gate runner: `tools/run_gates.sh` (`--changed main`, `--quick`, `--force-import`)
+- Parallel Python test runner: `tools/run_python_tests.py`
 - Docs health gate: `tools/check_docs.py`
 - Wiki context resolver: `tools/wiki_for_paths.py`
 
 ## Verification
 
-- Before merging any branch to `main`, run `./tools/run_gates.sh --jobs 2` in an isolated merge worktree and confirm clean `git status` after `--import`.
+- Per-commit: run targeted checks for the modified subsystem only.
+- Before merging any branch to `main`, run `./tools/run_gates.sh --changed main` (or full `./tools/run_gates.sh` for flight-model, aircraft data, `Main.cs`, multiplayer, or releases) and confirm clean `git status` after `--import`.
