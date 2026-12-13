@@ -405,6 +405,26 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | R34 SE France | `iron-skies-wt/r34` / `feature/0010-r34-france-southeast` | **local DeepSeek V4.1 Flash** | `r34.md` | `france-southeast-1944`, europe/france clip [3.0, 42.3, 7.2, 48.0] minus PACA/Alsace/Swiss owners: Lyon, Vichy, Le Creusot, Clermont, Grenoble, Dijon, Montpellier; era `rhodanien`; parallel with R33 (disjoint at 3.0 E) |
 | L2 palette rebuild | main checkout (detached at `898891b`) | orchestrator script | `~/.cache/iron-skies/orchestration/l2-rebuild/rebuild_all.sh` | every installed bundle rebuilt `--force` for the merged-block palette (LOD merge `898891b`); resumable via `done.txt`, per-region backups in `~/.cache/iron-skies/backup/20261206-122246-l2-palette`; progress in `progress.txt` |
 
+**Spec 0038 (cockpit frame pacing), from 2026-12-13.** Orchestrator: Claude Fable; workers are Claude Code
+subagents (Opus for design-heavy lanes, Sonnet for measurement and settings lanes), each in
+`iron-skies-wt/0038-<lane>` on `feature/0038-<lane>`, branched from the integration branch
+`feature/0038-frame-pacing` (worktree `iron-skies-wt/0038-frame-pacing`). Briefs:
+`~/.cache/iron-skies/orchestration/briefs/0038-*.md` (`0038-common.md` is binding for all). Every `godot`,
+`dotnet build --disable-build-servers`, `dotnet test` and gate run goes through
+`flock /tmp/iron-skies-gpu.lock` so one lane's build never lands inside another lane's frame-time run.
+The resume point is the plan table in [`specs/0038-cockpit-frame-pacing.md`](specs/0038-cockpit-frame-pacing.md):
+a ticked row is merged into the integration branch; an unticked lane with commits on its branch needs
+review (re-measure with `tools/pacing_bench.sh`, read the diff, gate). **Merging to `main` waits for the owner.**
+
+| Lane | Worktree / branch | Model | Brief | State |
+| --- | --- | --- | --- | --- |
+| P0 harness | integration worktree | Opus | `0038-p0-harness.md` | merged (`924a7118`), reviewed |
+| L1 interpolation | `0038-l1-interpolation` | Opus | `0038-l1-interpolation.md` | launched 2026-12-13 night |
+| L2 cockpit spikes | `0038-l2-cockpit-spikes` | Opus | `0038-l2-cockpit-spikes.md` | launched 2026-12-13 night |
+| L3 GPU budget | `0038-l3-gpu-budget` | Sonnet | `0038-l3-gpu-budget.md` | launched 2026-12-13 night |
+| L4 pacing settings | `0038-l4-pacing-settings` | Sonnet | `0038-l4-pacing-settings.md` | launched 2026-12-13 night |
+| L5 render thread, L6 GC, L7 head tracking | not created yet | Sonnet | `0038-l5…`, `0038-l6…`, `0038-l7…` | wave 2: L6 after L2, L7 after L1 is merged |
+
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
 Queued after these: the original queue is done (London/Paris optional landmarks remain, low priority). Remaining wave-2 roster
