@@ -30,6 +30,8 @@ public sealed partial class MultiplayerMain : Node3D
         // first-appearance hitch is not on the frame the peer is first shown.
         public AircraftVisual? Visual { get; set; }
         public DamageSmoke? Smoke { get; set; }
+        public AirframeDamageState? AirframeDamage;
+        public ushort LastDamageRevision;
         public byte AircraftType;
         public double MaxHealth = 1000.0;
         public NetPlayerState Current = new();
@@ -502,6 +504,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.WeatherReceived += OnWeather;
         _client.WeatherMapReceived += OnWeatherMap;
         _client.SessionTimeReceived += OnSessionTime;
+        _client.AirframeDamageReceived += OnAirframeDamage;
         _client.GunnerFireReceived += OnGunnerFire;
         _client.StructureCompatReceived += OnStructureCompat;
         _client.DestructionPacketReceived += OnDestructionPacket;
@@ -1024,7 +1027,10 @@ public sealed partial class MultiplayerMain : Node3D
                 ? WeatherSeed.DeriveAircraftSeed(_weatherSessionSeed, playerId)
                 : 0xC0FFEE1234UL,
             SimBridge.ObstaclesFor(_obstacles, _localGlobe),
-            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue);
+            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue)
+        {
+            AllowIrreversibleStructuralFailure = false,
+        };
         if (_globe)
             _netEngineDamage = new double[_localSim.EngineCount];
         _localSim.Health = state.Health;
@@ -1261,12 +1267,13 @@ public sealed partial class MultiplayerMain : Node3D
         {
             // Defer the visual: queue the type for the warm-up (ProcessWarmQueue builds it
             // on a later frame), so the first-appearance frame is not the warm.
+            AircraftDefinition remoteDef = _definitions[
+                System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1)];
             remote = new RemotePlayer
             {
                 AircraftType = state.AircraftType,
-                MaxHealth = _definitions[
-                    System.Math.Clamp((int)state.AircraftType, 0, _definitions.Length - 1)]
-                    .StructuralHealth,
+                MaxHealth = remoteDef.StructuralHealth,
+                AirframeDamage = new AirframeDamageState(remoteDef.EngineCount),
             };
             _remotes[state.PlayerId] = remote;
             string typeName = RemoteTypeName(state.AircraftType);
@@ -1370,6 +1377,23 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 target.Health = 0.0;
             }
+        }
+    }
+
+    private void OnAirframeDamage(NetProtocol.NetAirframeDamage frame)
+    {
+        if (_localSim is not null && frame.PlayerId == _localId)
+        {
+            frame.ApplyTo(_localSim.AirframeDamage);
+            return;
+        }
+
+        if (_remotes.TryGetValue(frame.PlayerId, out RemotePlayer? remote))
+        {
+            remote.AirframeDamage ??= new AirframeDamageState(
+                _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)].EngineCount);
+            frame.ApplyTo(remote.AirframeDamage);
+            remote.LastDamageRevision = frame.Revision;
         }
     }
 

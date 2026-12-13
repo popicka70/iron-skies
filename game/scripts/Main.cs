@@ -7934,6 +7934,8 @@ public partial class Main : Node3D
                 MaxHealth = _bomberDefinition.StructuralHealth,
                 Health = _bomberDefinition.StructuralHealth,
                 Static = false,
+                AirframeDamage = sim.AirframeDamage,
+                HitboxLayout = sim.HitboxLayout,
             };
             target.ConfigureEngines(_bomberDefinition.EngineUnits);
             if (flight is null)
@@ -8102,6 +8104,8 @@ public partial class Main : Node3D
                     MaxHealth = _bomberDefinition.StructuralHealth,
                     Health = _bomberDefinition.StructuralHealth,
                     Static = false,
+                    AirframeDamage = sim.AirframeDamage,
+                    HitboxLayout = sim.HitboxLayout,
                 };
                 target.ConfigureEngines(_bomberDefinition.EngineUnits);
                 if (flight is null)
@@ -8719,6 +8723,8 @@ public partial class Main : Node3D
             MaxHealth = _definition.StructuralHealth,
             Health = _definition.StructuralHealth,
             Static = false,
+            AirframeDamage = _sim.AirframeDamage,
+            HitboxLayout = _sim.HitboxLayout,
         };
         if (_definition.EngineCount > 1)
         {
@@ -8785,6 +8791,8 @@ public partial class Main : Node3D
                 MaxHealth = _aiDefinition.StructuralHealth,
                 Health = _aiDefinition.StructuralHealth,
                 Static = false,
+                AirframeDamage = sim.AirframeDamage,
+                HitboxLayout = sim.HitboxLayout,
             };
 
             var visual = new AircraftVisual();
