@@ -366,6 +366,15 @@ public sealed partial class Launcher : Control
         BuildUi();
         StartScan();
 
+        // --display-settings-selftest <vsync>:<cap> (e.g. adaptive:half_refresh): picks the entries in the
+        // VSync and Frame-rate limit option buttons exactly as a click would, prints the applied engine
+        // state and quits (spec 0038 acceptance: settings apply live and persist).
+        if (ReadOption("--display-settings-selftest") is { } displaySelfTest)
+        {
+            RunDisplaySettingsSelfTest(displaySelfTest);
+            return;
+        }
+
         if (LaunchConfig.OpenSinglePlayerSetup)
         {
             LaunchConfig.OpenSinglePlayerSetup = false;
@@ -4362,6 +4371,20 @@ public sealed partial class Launcher : Control
         }
 
         _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
+    }
+
+    private void RunDisplaySettingsSelfTest(string spec)
+    {
+        string[] parts = spec.Split(':');
+        DisplayVsyncMode vsync = DisplayPacingModel.ParseVsyncMode(parts[0]);
+        FrameRateCapSetting cap = DisplayPacingModel.ParseFrameRateCap(parts.Length > 1 ? parts[1] : "");
+        _vsyncOption.Select((int)vsync);
+        _vsyncOption.EmitSignal(OptionButton.SignalName.ItemSelected, (int)vsync);
+        _frameRateCapOption.Select((int)cap);
+        _frameRateCapOption.EmitSignal(OptionButton.SignalName.ItemSelected, (int)cap);
+        GD.Print(FormattableString.Invariant(
+            $"[display-selftest] picked vsync={DisplayPacingModel.ToConfigString(vsync)} cap={DisplayPacingModel.ToConfigString(cap)} -> engine vsync={DisplayServer.WindowGetVsyncMode()} maxFps={Engine.MaxFps}"));
+        GetTree().Quit();
     }
 
     private void PopulateVsyncOptions()
