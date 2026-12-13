@@ -70,5 +70,5 @@ tools/run_gates.sh --jobs 2
 
 ## Changelog
 
-- 2026-12-13 — `5e39a9ff`..`ac99de00` — Implemented Spec 0034 Phases 1–5 + Phase 6 debris/node-switch runtime (`ammunition.json`, quadratic ballistics & belts, 32-part OBB damage & systems, sourced 26-aircraft structural limits, 42-byte `TypeAirframeDamage`, tracer/smoke shaders, airburst puffs, pooled debris, all-8 Axis `StoreVisual.IsAxis`).
+- 2026-12-13 — `5e39a9ff`..`ac99de00` — Implemented Spec 0034 Phases 1–5 + Phase 6 debris/node-switch runtime (`ammunition.json`, quadratic ballistics & belts, 32-part OBB damage & systems, sourced 26-aircraft structural limits, 42-byte `TypeAirframeDamage`, tracer/smoke shaders, airburst puffs, pooled debris, all-8 Axis `StoreVisual.IsAxis`); re-pinned `--gunner-test` gate golden (`rounds=9788 hits=17` -> `rounds=6828 hits=21 deterministic`).
 - 2026-12-13 — `feature/combat-simulation-research-and-adrs` — Phase 0 complete: 4-part combat research archive, 8 new stores in `stores.json`, fleet `loadouts.json` presets across 25/26 aircraft, and proposed ADR-0019..0021 + Spec 0034.
