@@ -149,6 +149,20 @@ class PacingReportTests(unittest.TestCase):
         self.assertGreater(r["judder_rms_ms"], 1.5)
         self.assertGreater(r["judder_p99_ms"], 2.5)
 
+    def test_judder_against_frame_start_removes_pre_draw_cpu_variation(self) -> None:
+        # Frames start every 7 ms (GPU-paced); the CPU work before the draw (physics +
+        # _Process) alternates 0.5 / 2.5 ms, so the end of the idle pass (frame_ms) is
+        # +-2 ms off that cadence while a pose sampled at the frame start (shown_ms) is not.
+        pre = [0.5 if i % 2 == 0 else 2.5 for i in range(3000)]
+        frames = []
+        for i in range(3000):
+            prev = pre[i - 1] if i else pre[0]
+            frames.append({"frame_ms": 7.0 + pre[i] - prev, "ticks": 2, "shown_ms": 7.0,
+                           "physics_ms": 0.25, "process_ms": pre[i] - 0.25})
+        r = analyse(write_trace(self.dir / "prework.csv", frames))
+        self.assertGreater(r["judder_rms_ms"], 1.9)
+        self.assertLess(r["judder_start_rms_ms"], 1e-9)
+
     def test_head_pose_held_between_packets_is_reported_stale(self) -> None:
         # 7 ms frames, yaw sweeping at 5 deg/s but only updated by 60 Hz head packets.
         frames, t = [], 0.0

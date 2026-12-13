@@ -16,7 +16,11 @@ Per trace:
                      before a spike versus normal frames (attribution: work requested in
                      frame k is often paid one or two frames later).
 ``judder``           RMS and p99 of shown_ms - frame_ms (motion shown per frame versus real
-                     time per frame); also for sim_ms and the camera.
+                     time per frame); also for sim_ms and the camera. ``judder vs frame start``
+                     uses the interval between frame starts instead (Godot's frame clock,
+                     frame_ms - change of physics_ms + process_ms): frame_ms ends after the
+                     frame's physics and _Process work, whose variation a GPU-bound frame
+                     absorbs in its present wait (spec 0038 L1).
 ``ticks``            how often 0/1/2/3/... physics steps ran per frame.
 ``view motion``      for a turning view (head tracking): per-frame yaw step error against the
                      smoothed rate, and the share of frames that repeat the previous head pose.
@@ -106,6 +110,14 @@ def pct(values: np.ndarray, p: float) -> float:
 def rms(values: np.ndarray) -> float:
     v = values[np.isfinite(values)]
     return float(np.sqrt(np.mean(v * v))) if v.size else math.nan
+
+
+def frame_start_intervals(trace: "Trace") -> np.ndarray:
+    """Interval between the starts of consecutive frames (first physics or idle callback),
+    rebuilt as frame_ms - (physics_ms + process_ms) + the previous frame's physics_ms + process_ms.
+    The first frame has no previous start (NaN)."""
+    pre = trace["physics_ms"] + trace["process_ms"]
+    return trace["frame_ms"] - np.diff(pre, prepend=np.nan)
 
 
 def spike_mask(frame_ms: np.ndarray, rel_excess: float, min_excess_ms: float) -> tuple[np.ndarray, float]:
@@ -332,6 +344,8 @@ def analyse(trace: Trace, refresh_hz: float | None, spike_rel: float, spike_min_
         "spike_share": float(np.mean(spikes)),
         "judder_rms_ms": rms(shown),
         "judder_p99_ms": pct(np.abs(shown), 0.99),
+        "judder_start_rms_ms": rms(trace["shown_ms"] - frame_start_intervals(trace)),
+        "judder_start_p99_ms": pct(np.abs(trace["shown_ms"] - frame_start_intervals(trace)), 0.99),
         "sim_judder_rms_ms": rms(trace["sim_ms"] - frame),
         "cam_judder_rms_ms": rms(trace["shown_cam_ms"] - frame) if "shown_cam_ms" in trace else math.nan,
         "ticks": tick_counts,
@@ -394,6 +408,7 @@ def print_detail(name: str, r: dict, show_refresh: bool) -> None:
           f"other (render+present wait) {r['other_p50_ms']:.2f}  gpu(main viewport) {r['gpu_p50_ms']:.2f} ms")
     print(f"  judder shown-frame rms {r['judder_rms_ms']:.2f} ms  p99 {r['judder_p99_ms']:.2f} ms   "
           f"(sim {r['sim_judder_rms_ms']:.2f}, camera {r['cam_judder_rms_ms']:.2f})   ticks {ticks_text(r['ticks'])}")
+    print(f"  judder vs frame start rms {r['judder_start_rms_ms']:.2f} ms  p99 {r['judder_start_p99_ms']:.2f} ms")
     print(f"  gc0/1/2 {r['gc']['gc0']}/{r['gc']['gc1']}/{r['gc']['gc2']}  pause {r['gc_pause_ms']:.2f} ms "
           f"(max {r['gc_pause_max_ms']:.2f})  alloc main {r['alloc_main_mb_s']:.2f} MB/s  total "
           f"{r['alloc_total_mb_s']:.2f} MB/s   subviewport renders {r['subviewport_hz']:.1f}/s   "
@@ -441,7 +456,7 @@ def print_detail(name: str, r: dict, show_refresh: bool) -> None:
 
 
 COMPARE_KEYS = ("p50_ms", "p95_ms", "p99_ms", "max_ms", "spike_ms", "over_1_5x_median", "spike_share",
-                "judder_rms_ms", "judder_p99_ms", "gpu_p50_ms", "process_p50_ms", "physics_p50_ms",
+                "judder_rms_ms", "judder_p99_ms", "judder_start_rms_ms", "gpu_p50_ms", "process_p50_ms", "physics_p50_ms",
                 "other_p50_ms", "gc_pause_ms", "alloc_main_mb_s", "subviewport_hz")
 
 
