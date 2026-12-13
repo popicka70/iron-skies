@@ -16,9 +16,39 @@ internal static class GraphicsQualityApplier
 {
     internal const long UhdHighPixelThreshold = 4_500_000;
 
-    internal static bool IsUhdHighViewport(GraphicsQualityPreset preset, Viewport? viewport)
+    internal static bool IsUhdHighViewport(GraphicsQualityPreset preset, Viewport? viewport) =>
+        preset == GraphicsQualityPreset.High && IsUhdViewport(viewport);
+
+    /// <summary>
+    /// Spec 0038 (L3): the proposed 4K budget rule for <c>Ultra</c>. Default off: it is applied only
+    /// with <c>--uhd-ultra-budget</c> until the owner decides (see the spec's L3 results).
+    /// </summary>
+    internal static bool IsUhdUltraBudgetViewport(GraphicsQualityPreset preset, Viewport? viewport) =>
+        GpuBudgetDiagnostics.UhdUltraBudget && preset == GraphicsQualityPreset.Ultra && IsUhdViewport(viewport);
+
+    /// <summary>True when the 4K budget rule of <paramref name="preset"/> is active.</summary>
+    internal static bool IsUhdBudgetViewport(GraphicsQualityPreset preset, Viewport? viewport) =>
+        IsUhdHighViewport(preset, viewport) || IsUhdUltraBudgetViewport(preset, viewport);
+
+    /// <summary>The preset's profile with the 4K budget for the current viewport applied.</summary>
+    internal static GraphicsQualityProfile ResolveProfile(GraphicsQualityPreset preset, Viewport? viewport)
     {
-        if (preset != GraphicsQualityPreset.High || DisplayServer.GetName() == "headless")
+        GraphicsQualityProfile profile = GraphicsQualityModel.ProfileFor(preset);
+        return IsUhdUltraBudgetViewport(profile.Preset, viewport)
+            ? GraphicsQualityModel.UhdUltraBudgetProfile(in profile)
+            : profile;
+    }
+
+    /// <summary>The preset volumetric clouds render with (the 4K Ultra budget uses a cheaper one).</summary>
+    internal static GraphicsQualityPreset CloudQuality(GraphicsQualityPreset preset, Viewport? viewport) =>
+        IsUhdUltraBudgetViewport(preset, viewport)
+            ? GraphicsQualityModel.CloudQualityPreset(GraphicsQualityModel.UhdUltraBudgetProfile(
+                GraphicsQualityModel.ProfileFor(preset)))
+            : preset;
+
+    private static bool IsUhdViewport(Viewport? viewport)
+    {
+        if (DisplayServer.GetName() == "headless")
         {
             return false;
         }
@@ -57,7 +87,7 @@ internal static class GraphicsQualityApplier
         VolumetricAtmosphereState? volumetric = null,
         StructureStreamer? structures = null)
     {
-        GraphicsQualityProfile profile = GraphicsQualityModel.ProfileFor(preset);
+        GraphicsQualityProfile profile = ResolveProfile(preset, viewport);
         bool uhdHigh = IsUhdHighViewport(profile.Preset, viewport);
 
         if (environment is not null)
@@ -205,7 +235,7 @@ internal static class GraphicsQualityApplier
         bool applyShadowDistance)
     {
         sun.ShadowBias = (float)profile.DirectionalShadowSplitBias;
-        sun.DirectionalShadowBlendSplits = profile.Preset >= GraphicsQualityPreset.Ultra;
+        sun.DirectionalShadowBlendSplits = profile.DirectionalShadowBlendSplits;
         if (applyShadowDistance)
         {
             sun.DirectionalShadowMaxDistance = (float)profile.DirectionalShadowMaxDistance;
@@ -223,7 +253,7 @@ internal static class GraphicsQualityApplier
                 : MapShadowFilterQuality(profile.DirectionalShadowFilterQuality));
         RenderingServer.EnvironmentSetSsaoQuality(
             MapSsaoQuality(profile.SsaoQuality),
-            halfSize: profile.Preset < GraphicsQualityPreset.Ultra,
+            halfSize: profile.SsaoHalfSize,
             adaptiveTarget: 0.5f,
             blurPasses: 2,
             fadeOutFrom: 50.0f,

@@ -193,17 +193,36 @@ public static class VolumetricCloudModel
             return (16, 16);
         }
 
-        VolumetricCloudQualityConfig cfg = QualityFor(preset);
+        return ComputeLowResolution(fullWidth, fullHeight, QualityFor(preset), 0);
+    }
+
+    /// <summary>
+    /// Same as the preset overload for an explicit <paramref name="cfg"/>; a
+    /// <paramref name="maxExtentOverride"/> above zero replaces the preset's longest-edge cap.
+    /// </summary>
+    public static (int Width, int Height) ComputeLowResolution(
+        int fullWidth,
+        int fullHeight,
+        in VolumetricCloudQualityConfig cfg,
+        int maxExtentOverride)
+    {
+        if (fullWidth <= 0 || fullHeight <= 0)
+        {
+            return (16, 16);
+        }
+
         double scaledW = fullWidth * cfg.ResolutionScale;
         double scaledH = fullHeight * cfg.ResolutionScale;
-        int maxExtent = preset switch
-        {
-            GraphicsQualityPreset.Low => MaxLowResExtentLow,
-            GraphicsQualityPreset.Medium => MaxLowResExtentMedium,
-            GraphicsQualityPreset.High => MaxLowResExtentHigh,
-            GraphicsQualityPreset.Ultra => MaxLowResExtentUltra,
-            _ => MaxLowResExtentHigh,
-        };
+        int maxExtent = maxExtentOverride > 0
+            ? maxExtentOverride
+            : cfg.Preset switch
+            {
+                GraphicsQualityPreset.Low => MaxLowResExtentLow,
+                GraphicsQualityPreset.Medium => MaxLowResExtentMedium,
+                GraphicsQualityPreset.High => MaxLowResExtentHigh,
+                GraphicsQualityPreset.Ultra => MaxLowResExtentUltra,
+                _ => MaxLowResExtentHigh,
+            };
 
         double longest = scaledW > scaledH ? scaledW : scaledH;
         if (longest > maxExtent)

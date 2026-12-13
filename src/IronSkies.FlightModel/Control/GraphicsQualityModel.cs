@@ -111,7 +111,10 @@ public readonly record struct GraphicsQualityProfile(
     double SdfgiMinCellSize = 2.5,
     double SdfgiBounceFeedback = 0.0,
     double SdfgiEnergy = 0.0,
-    double StructureDetailScale = 1.0);
+    double StructureDetailScale = 1.0,
+    bool SsaoHalfSize = true,
+    bool DirectionalShadowBlendSplits = false,
+    GraphicsQualityPreset? VolumetricCloudQuality = null);
 
 /// <summary>
 /// Deterministic frame-time statistics collected across a fixed benchmark window.
@@ -300,7 +303,9 @@ public static class GraphicsQualityModel
         SdfgiMinCellSize: 2.0,
         SdfgiBounceFeedback: 0.48,
         SdfgiEnergy: 0.90,
-        StructureDetailScale: 1.00);
+        StructureDetailScale: 1.00,
+        SsaoHalfSize: false,
+        DirectionalShadowBlendSplits: true);
 
     public static GraphicsQualityProfile ProfileFor(GraphicsQualityPreset preset) => preset switch
     {
@@ -310,6 +315,19 @@ public static class GraphicsQualityModel
         GraphicsQualityPreset.Ultra => UltraProfile,
         _ => HighProfile,
     };
+
+    /// <summary>The preset volumetric clouds render with (the profile's own preset unless overridden).</summary>
+    public static GraphicsQualityPreset CloudQualityPreset(in GraphicsQualityProfile profile) =>
+        profile.VolumetricCloudQuality ?? profile.Preset;
+
+    /// <summary>
+    /// Spec 0038 (L3) proposal, default off (<c>--uhd-ultra-budget</c>): <c>Ultra</c> at <c>&gt;= 4.5M</c>
+    /// pixels, the counterpart of the 4K <c>High</c> rule. PLACEHOLDER until the L3 numbers are in.
+    /// </summary>
+    public static GraphicsQualityProfile UhdUltraBudgetProfile(in GraphicsQualityProfile ultra) =>
+        ultra.Preset != GraphicsQualityPreset.Ultra
+            ? ultra
+            : ultra with { };
 
     public static GraphicsQualityPreset ParsePreset(string? value) =>
         TryParsePreset(value, out GraphicsQualityPreset preset) ? preset : DefaultPreset;

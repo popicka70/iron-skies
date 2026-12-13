@@ -205,7 +205,7 @@ internal sealed class WeatherVisualController
                     _outerRangeProvider?.Invoke() ?? TerrainWorld.DefaultViewRangeMeters,
                     _environment,
                     camera,
-                    currentPreset);
+                    GraphicsQualityApplier.CloudQuality(currentPreset, camera.GetViewport()));
                 _volumetricClouds.SyncPublishedTexturesOnMainThread();
                 _terrain.SetVolumetricCloudBuffer(
                     _volumetricClouds.CloudBufferTexture,
@@ -365,7 +365,8 @@ internal sealed class WeatherVisualController
                 useExactMoonDirection: hasTimeOfDay);
             _lastAppliedSunModEnergy = float.NaN;
 
-            GraphicsQualityProfile qualityProfile = GraphicsQualityModel.ProfileFor(currentPreset);
+            GraphicsQualityProfile qualityProfile =
+                GraphicsQualityApplier.ResolveProfile(currentPreset, camera.GetViewport());
             double hazeTopM = sample.FogTopMslM is double fogTopMsl
                 ? Math.Max(200.0, fogTopMsl - (sample.AltitudeMslM - sample.AltitudeAglM))
                 : (preset.HazeTopM ?? 2500.0);
@@ -443,7 +444,7 @@ internal sealed class WeatherVisualController
                 _outerRangeProvider?.Invoke() ?? TerrainWorld.DefaultViewRangeMeters,
                 _environment,
                 camera,
-                currentPreset,
+                GraphicsQualityApplier.CloudQuality(currentPreset, camera.GetViewport()),
                 forceReset: force);
             _volumetricClouds.SyncPublishedTexturesOnMainThread();
             _terrain.SetVolumetricCloudBuffer(

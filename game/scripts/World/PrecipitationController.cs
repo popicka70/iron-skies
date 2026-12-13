@@ -155,9 +155,10 @@ public sealed partial class PrecipitationController : Node3D
             return;
         }
 
-        if (!Visible)
+        bool showVolume = !GpuBudgetDiagnostics.NoPrecipitation;
+        if (Visible != showVolume)
         {
-            Visible = true;
+            Visible = showVolume;
         }
 
         GlobalPosition = cameraWorldPos;
@@ -207,6 +208,17 @@ public sealed partial class PrecipitationController : Node3D
             ElapsedTimeSec: _elapsedTime,
             Active: true,
             CloudMistIntensity: safeCloudMist);
+    }
+
+    /// <summary>Spec 0038 L3 sweep: re-applies <c>--no-precipitation</c> while the scene is paused.</summary>
+    internal void ApplyDiagnosticVisibility()
+    {
+        bool active = Current.RainIntensity + Current.SnowIntensity > 0.001f;
+        bool show = active && !GpuBudgetDiagnostics.NoPrecipitation;
+        if (_built && Visible != show)
+        {
+            Visible = show;
+        }
     }
 
     private static float WrapMod(float value, float period)
