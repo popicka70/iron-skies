@@ -12,6 +12,7 @@ related_adrs:
   - "0014"
   - "0016"
   - "0020"
+  - "0022"
 related_specs:
   - "0018"
   - "0021"
@@ -19,6 +20,7 @@ related_specs:
   - "0024"
   - "0025"
   - "0034"
+  - "0035"
 ---
 
 # Multiplayer & Round-Earth (`--globe`) Boundary
@@ -31,6 +33,7 @@ Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms,
 - **WGS84 `--globe` coordinate separation:** `GlobeFlight` owns ECEF state while publishing mirrored theatre-local grid ENU into `state.Position`. Whenever querying theatre-local heightmaps, structures, forests, or obstacles from `GlobeFlight` integration-local space, convert explicitly via `GlobeFlight.IntegrationLocalToGrid` / `SimBridge.ObstaclesFor` / `SimBridge.ForestCanopyFor`.
 - **Match `globe.Orientation` between aircraft and cockpit camera:** Both `Main.cs` and `MultiplayerMain.cs` must apply `_renderOrigin.Globe?.Orientation(...)` to cockpit `cockpitBasis` (matching `_aircraft.GlobalTransform`), avoiding horizon tilt drift far from the projection origin.
 - **Share pure policies between SP and MP:** Keep camera/HUD/eye-datum/weather logic in pure shared classes (`SpitfireCockpitMotionModel`, `HudMessagePolicy`, `ArmoredWindscreenView`, `CockpitViewStabilizer`) instead of duplicating diverge-prone logic in `MultiplayerMain.cs`.
+- **Continental airfields, `MissionDate` sync & `O(1)` spatial index ([ADR-0022](../adr/0022-continental-multi-runway-airfields.md), Spec 0035):** Authoritative MP session header `NetSessionTime.MissionDatePacked` (`18 B` frame) locks mission date so SP/MP filter the 1,030-airfield v2 catalog identically (`AirfieldCatalog.FilterForDate`). All clear-zone, blend, and closest-field lookups use immutable `AirfieldSpatialIndex` CSR buckets (`0.5°` / `32 km`, `0 B` heap alloc), and `GradedAirfieldGround` constructs multi-runway `RunwayGradeProfile` entries lazily on demand.
 
 ## Owner Feedback & Lessons Learned
 
@@ -41,6 +44,7 @@ Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms,
 ## Key Entry Points
 
 - Network protocol & destruction sync: `src/IronSkies.FlightModel/Net/NetProtocol.cs`, `DestructionNetProtocol.cs`
+- Continental airfield catalog, dates & spatial index: `src/IronSkies.FlightModel/World/AirfieldCatalog.cs`, `AirfieldSpatialIndex.cs`, `MissionDate.cs`, `GradedAirfieldGround.cs`
 - Geodesy & globe frame: `game/scripts/World/GlobeFlight.cs`, `GlobeGeodesy.cs`, `game/scripts/SimBridge.cs`
 - Multiplayer host/client: `game/scripts/MultiplayerMain.cs`, `tools/net_smoke_test.sh`
 

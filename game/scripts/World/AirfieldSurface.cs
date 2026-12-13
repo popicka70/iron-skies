@@ -32,5 +32,12 @@ public sealed class AirfieldSurface : IGroundSurface
 
     public IReadOnlyList<AirfieldPlacementSpec> Airfields => _graded.Airfields;
 
+    public AirfieldSpatialIndex SpatialIndex => _graded.SpatialIndex;
+
+    public void WarmAirfield(int airfieldIndex) => _graded.WarmAirfield(airfieldIndex);
+
+    public RunwayGradeProfile GradeFor(int airfieldIndex, int runwayIndex = 0) =>
+        _graded.GradeFor(airfieldIndex, runwayIndex);
+
     public double HeightAt(double eastMeters, double northMeters) => _graded.HeightAt(eastMeters, northMeters);
 }

@@ -7,21 +7,20 @@ namespace IronSkies.FlightModel.Tests;
 
 public sealed class NightAirfieldAndNavLightsTests
 {
-    private static readonly AirfieldSurfaceProfile DesertAlgProfile = new(
-        "desert-alg",
-        "North Africa Desert ALG (PSP / Graded Sand)",
-        AirfieldSurfaceType.SommerfeldTrack,
-        AirfieldSurfaceType.SommerfeldTrack,
-        PaintedCentreline: false,
-        ThresholdMarkers: true);
-
     private static readonly AirfieldSurfaceProfile[] AllProfiles =
     [
         AirfieldSurfaceProfile.NormandyAlg,
         AirfieldSurfaceProfile.RafBomberClassA,
         AirfieldSurfaceProfile.LuftwaffeFliegerhorst,
         AirfieldSurfaceProfile.LuftwaffeFeldflugplatz,
-        DesertAlgProfile,
+        AirfieldSurfaceProfile.DesertAlg,
+        AirfieldSurfaceProfile.RafFighterSector,
+        AirfieldSurfaceProfile.VvsPermanent,
+        AirfieldSurfaceProfile.VvsForwardSteppe,
+        AirfieldSurfaceProfile.RegiaAeronauticaMed,
+        AirfieldSurfaceProfile.NordicForestStrip,
+        AirfieldSurfaceProfile.AlpineValleyBase,
+        AirfieldSurfaceProfile.WinterSnowStrip,
     ];
 
     [Fact]

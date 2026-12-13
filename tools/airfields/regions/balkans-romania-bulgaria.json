@@ -1,0 +1,1119 @@
+{
+  "region": "balkans-romania-bulgaria",
+  "airfields": [
+    {
+      "id": "al-gjader-air-base",
+      "name": "Gjadër Air Base",
+      "country": "Albania",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 41.895199,
+      "lon": 19.5987,
+      "headingDeg": 153.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (AL-0013)",
+      "runways": [
+        {
+          "id": "al-gjader-air-base-rwy1",
+          "lat": 41.895199,
+          "lon": 19.5987,
+          "headingDeg": 153.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "al-gjader-air-base-rwy2",
+          "lat": 41.895199,
+          "lon": 19.5987,
+          "headingDeg": 169.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "al-gjirokaster-airfield",
+      "name": "Gjirokastër Airfield",
+      "country": "Albania",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 40.087301,
+      "lon": 20.152302,
+      "headingDeg": 142.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (AL-0012)"
+    },
+    {
+      "id": "al-korce-airfield",
+      "name": "Korçë Airfield",
+      "country": "Albania",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 40.649879,
+      "lon": 20.741211,
+      "headingDeg": 11.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (AL-0014)"
+    },
+    {
+      "id": "al-kucove-air-base",
+      "name": "Kuçovë Air Base",
+      "country": "Albania",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 40.7719,
+      "lon": 19.901899,
+      "headingDeg": 137.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LAKV)"
+    },
+    {
+      "id": "al-vlore-air-base",
+      "name": "Vlorë Air Base",
+      "country": "Albania",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 40.476101,
+      "lon": 19.474199,
+      "headingDeg": 161.6,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (AL-0015)"
+    },
+    {
+      "id": "ba-brcko-brod-airfield",
+      "name": "Brčko-Brod Airfield",
+      "country": "Bosnia and Herzegovina",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.846235,
+      "lon": 18.761888,
+      "headingDeg": 10.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BA-0003)"
+    },
+    {
+      "id": "belgrade-zemun",
+      "name": "Belgrade–Zemun",
+      "country": "Serbia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.8167,
+      "lon": 20.4,
+      "headingDeg": 120.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "bg-balchik-airfield",
+      "name": "Balchik Airfield",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.423801,
+      "lon": 28.181299,
+      "headingDeg": 158.5,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LBWB)"
+    },
+    {
+      "id": "bg-bezmer-air-base",
+      "name": "Bezmer Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 42.454899,
+      "lon": 26.3522,
+      "headingDeg": 119.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BG-JAM)"
+    },
+    {
+      "id": "bg-cheshnegirovo-air-base",
+      "name": "Cheshnegirovo Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 42.114101,
+      "lon": 24.992901,
+      "headingDeg": 102.6,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BG-0171)"
+    },
+    {
+      "id": "bg-dobrich-air-base",
+      "name": "Dobrich Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.6096,
+      "lon": 27.8365,
+      "headingDeg": 158.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BG-0178)"
+    },
+    {
+      "id": "bg-dobroslavtsi-air-base",
+      "name": "Dobroslavtsi Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 42.811795,
+      "lon": 23.300114,
+      "headingDeg": 95.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BG-0169)"
+    },
+    {
+      "id": "bg-dolna-mitropoliya-air-base",
+      "name": "Dolna Mitropoliya Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 43.451771,
+      "lon": 24.502423,
+      "headingDeg": 102.5,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LBPL)",
+      "runways": [
+        {
+          "id": "bg-dolna-mitropoliya-air-base-rwy1",
+          "lat": 43.451771,
+          "lon": 24.502423,
+          "headingDeg": 102.5,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "bg-dolna-mitropoliya-air-base-rwy2",
+          "lat": 43.451771,
+          "lon": 24.502423,
+          "headingDeg": 102.6,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "bg-gabrovnitsa-air-base",
+      "name": "Gabrovnitsa Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.5443,
+      "lon": 23.272499,
+      "headingDeg": 110.3,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BG-0166)"
+    },
+    {
+      "id": "bg-graf-ignatievo-air-base",
+      "name": "Graf Ignatievo Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 42.290401,
+      "lon": 24.714001,
+      "headingDeg": 80.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LBPG)"
+    },
+    {
+      "id": "bg-ihtiman-airfield",
+      "name": "Ihtiman Airfield",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 42.42189,
+      "lon": 23.767221,
+      "headingDeg": 130.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LBHT)"
+    },
+    {
+      "id": "bg-kamenets-air-base",
+      "name": "Kamenets Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.327301,
+      "lon": 25.003401,
+      "headingDeg": 94.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LB42)"
+    },
+    {
+      "id": "bg-levski-airfield",
+      "name": "Levski Airfield",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 43.3694,
+      "lon": 25.149099,
+      "headingDeg": 119.7,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LB31)"
+    },
+    {
+      "id": "bg-mustrak-air-base",
+      "name": "Mustrak Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 41.840185,
+      "lon": 26.309205,
+      "headingDeg": 36.9,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BG-0176)"
+    },
+    {
+      "id": "bg-petrich-air-base",
+      "name": "Petrich Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 41.448806,
+      "lon": 23.216229,
+      "headingDeg": 56.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BG-0179)"
+    },
+    {
+      "id": "bg-sliven-barshen-airfield",
+      "name": "Sliven Barshen Airfield",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 42.645272,
+      "lon": 26.358791,
+      "headingDeg": 90.3,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LBSL)"
+    },
+    {
+      "id": "bg-sofia-west-airfield",
+      "name": "Sofia West Airfield",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 42.444199,
+      "lon": 22.9835,
+      "headingDeg": 113.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 49.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LB13)"
+    },
+    {
+      "id": "bg-targovishte-airport-buhovtsi-airfield",
+      "name": "Targovishte Airport / Buhovtsi Airfield",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 43.306599,
+      "lon": 26.700899,
+      "headingDeg": 113.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 43.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BG-0167)"
+    },
+    {
+      "id": "bg-uzundzhovo-air-base",
+      "name": "Uzundzhovo Air Base",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 41.976398,
+      "lon": 25.5898,
+      "headingDeg": 104.8,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (BG-0165)"
+    },
+    {
+      "id": "bg-vidin-smurdan-airfield",
+      "name": "Vidin Smurdan Airfield",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.0224,
+      "lon": 22.816099,
+      "headingDeg": 90.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LBVD)"
+    },
+    {
+      "id": "bucharest-otopeni",
+      "name": "Bucharest–Otopeni",
+      "country": "Romania",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.5711,
+      "lon": 26.085,
+      "headingDeg": 77.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "ARR",
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "hr-airfield-ravnice",
+      "name": "Airfield Ravnice",
+      "country": "Croatia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 45.995186,
+      "lon": 17.204908,
+      "headingDeg": 18.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (HR-0047)"
+    },
+    {
+      "id": "hr-daruvar-airfield",
+      "name": "Daruvar Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 45.585073,
+      "lon": 17.211387,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (HR-0001)"
+    },
+    {
+      "id": "hr-grobnicko-polje-airfield",
+      "name": "Grobničko Polje Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 45.379501,
+      "lon": 14.5038,
+      "headingDeg": 75.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LDRG)"
+    },
+    {
+      "id": "hr-hvar-airfield",
+      "name": "Hvar Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 43.181702,
+      "lon": 16.633301,
+      "headingDeg": 102.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LDSH)"
+    },
+    {
+      "id": "hr-nova-raca-airfield",
+      "name": "Nova Rača Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 45.78696,
+      "lon": 16.96387,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (HR-0004)"
+    },
+    {
+      "id": "hr-osijek-cepin-airfield",
+      "name": "Osijek-Čepin Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 45.542778,
+      "lon": 18.631944,
+      "headingDeg": 103.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LDOC)"
+    },
+    {
+      "id": "hr-sinj-piket-airfield",
+      "name": "Sinj Piket Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 43.700298,
+      "lon": 16.6714,
+      "headingDeg": 0.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LDSS)"
+    },
+    {
+      "id": "hr-udbina-airfield",
+      "name": "Udbina Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.557598,
+      "lon": 15.7744,
+      "headingDeg": 126.7,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (HR-0034)"
+    },
+    {
+      "id": "hr-unije-airfield",
+      "name": "Unije Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 44.6283,
+      "lon": 14.2411,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LDPN)"
+    },
+    {
+      "id": "hr-varazdin-airfield",
+      "name": "Varaždin Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.294668,
+      "lon": 16.383222,
+      "headingDeg": 160.3,
+      "lengthMeters": 1750.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LDVA)"
+    },
+    {
+      "id": "hr-vinkovci-sopot-airfield",
+      "name": "Vinkovci Sopot Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 45.251099,
+      "lon": 18.759199,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LDOV)"
+    },
+    {
+      "id": "hr-vrsar-crljenka-airfield",
+      "name": "Vrsar Crljenka Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 45.141701,
+      "lon": 13.6306,
+      "headingDeg": 19.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LDPV)"
+    },
+    {
+      "id": "hr-vukovar-borovo-recreational-airfield",
+      "name": "Vukovar Borovo Recreational Airfield",
+      "country": "Croatia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 45.386398,
+      "lon": 18.962799,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LDOB)"
+    },
+    {
+      "id": "me-cemovsko-polje-spiro-mugosa-airfield",
+      "name": "Ćemovsko Polje / Špiro Mugoša Airfield",
+      "country": "Montenegro",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 42.422306,
+      "lon": 19.291018,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LYPO)"
+    },
+    {
+      "id": "mk-mavrovica-airfield",
+      "name": "Mavrovica Airfield",
+      "country": "North Macedonia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 41.912399,
+      "lon": 21.9554,
+      "headingDeg": 10.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 47.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (MK-0022)"
+    },
+    {
+      "id": "ploiesti-targsor",
+      "name": "Ploiești–Târgșoru Nou",
+      "country": "Romania",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.8886,
+      "lon": 25.9214,
+      "headingDeg": 90.0,
+      "lengthMeters": 1450.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1944-09-01",
+      "operators": [
+        "ARR",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "ro-boboc-air-base",
+      "name": "Boboc Air Base",
+      "country": "Romania",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 45.2164,
+      "lon": 26.9786,
+      "headingDeg": 43.5,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "ARR"
+      ],
+      "source": "OurAirports PD (LR82)"
+    },
+    {
+      "id": "ro-campia-turzii-air-base",
+      "name": "Câmpia Turzii Air Base",
+      "country": "Romania",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.5023,
+      "lon": 23.8859,
+      "headingDeg": 156.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "ARR"
+      ],
+      "source": "OurAirports PD (LRCT)"
+    },
+    {
+      "id": "ro-deveselu-air-base",
+      "name": "Deveselu Air Base",
+      "country": "Romania",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.077301,
+      "lon": 24.416401,
+      "headingDeg": 105.5,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "ARR"
+      ],
+      "source": "OurAirports PD (RO-0107)"
+    },
+    {
+      "id": "ro-fetesti-borcea-air-base",
+      "name": "Feteşti Borcea Air Base",
+      "country": "Romania",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.3923,
+      "lon": 27.7267,
+      "headingDeg": 185.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "ARR"
+      ],
+      "source": "OurAirports PD (LR80)"
+    },
+    {
+      "id": "ro-ploiesti-strejnicu-airfield",
+      "name": "Ploiești-Strejnicu Airfield",
+      "country": "Romania",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 44.92367,
+      "lon": 25.963418,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "ARR"
+      ],
+      "source": "OurAirports PD (LRPV)"
+    },
+    {
+      "id": "rs-batajnica-air-base",
+      "name": "Batajnica Air Base",
+      "country": "Serbia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 44.935299,
+      "lon": 20.2575,
+      "headingDeg": 125.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LYBT)",
+      "runways": [
+        {
+          "id": "rs-batajnica-air-base-rwy1",
+          "lat": 44.935299,
+          "lon": 20.2575,
+          "headingDeg": 125.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "rs-batajnica-air-base-rwy2",
+          "lat": 44.935299,
+          "lon": 20.2575,
+          "headingDeg": 125.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "rs-batajnica-air-base-rwy3",
+          "lat": 44.935299,
+          "lon": 20.2575,
+          "headingDeg": 125.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "rs-vrsac-airfield",
+      "name": "Vršac Airfield",
+      "country": "Serbia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 45.147736,
+      "lon": 21.309374,
+      "headingDeg": 12.2,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LYVR)"
+    },
+    {
+      "id": "si-cerklje-ob-krki-air-base",
+      "name": "Cerklje ob Krki Air Base",
+      "country": "Slovenia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 45.900002,
+      "lon": 15.5302,
+      "headingDeg": 89.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LJCE)"
+    },
+    {
+      "id": "si-divaca-airfield",
+      "name": "Divača Airfield",
+      "country": "Slovenia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 45.682778,
+      "lon": 14.003234,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LJDI)"
+    },
+    {
+      "id": "si-lesce-airfield",
+      "name": "Lesce Airfield",
+      "country": "Slovenia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.357201,
+      "lon": 14.1739,
+      "headingDeg": 0.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LJBL)"
+    },
+    {
+      "id": "si-murska-sobota-airfield",
+      "name": "Murska Sobota Airfield",
+      "country": "Slovenia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 46.629398,
+      "lon": 16.174999,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD (LJMS)"
+    },
+    {
+      "id": "sofia-vrazhdebna",
+      "name": "Sofia–Vrazhdebna",
+      "country": "Bulgaria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 42.695,
+      "lon": 23.4083,
+      "headingDeg": 93.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "VNVV",
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "zagreb-lucko",
+      "name": "Zagreb–Lučko",
+      "country": "Croatia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 45.7667,
+      "lon": 15.8486,
+      "headingDeg": 110.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "balkans-romania-bulgaria",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    }
+  ]
+}

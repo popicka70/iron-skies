@@ -4703,22 +4703,24 @@ public partial class Main : Node3D
     private void InitializeKneeboardCatalog(KneeboardMapPanel panel)
     {
         TerrainOrigin origin = _heightmap.Meta.Origin;
-        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog();
-        IReadOnlyList<AirfieldSpec> specs = airfieldCatalog.Specs;
-        var airfields = new KneeboardAirfieldEntry[specs.Count];
-        for (int i = 0; i < specs.Count; i++)
+        AirfieldCatalog airfieldCatalog = Airfield.RegisteredCatalog;
+        AirfieldPlacementSpec[] specs = Airfield.RegisteredAirfields;
+        var airfields = new KneeboardAirfieldEntry[specs.Length];
+        for (int i = 0; i < specs.Length; i++)
         {
-            AirfieldSpec spec = specs[i];
-            AirfieldPlacementSpec resolved = AirfieldCatalog.Resolve(spec, origin.Easting, origin.Northing);
+            AirfieldPlacementSpec resolved = specs[i];
+            AirfieldSpec? afSpec = airfieldCatalog.FindById(resolved.Id);
+            string displayName = afSpec?.Name ?? resolved.Id;
             airfields[i] = new KneeboardAirfieldEntry(
-                KneeboardMapModel.ShortenAirfieldName(spec.Name),
+                KneeboardMapModel.ShortenAirfieldName(displayName),
                 resolved.CenterEast,
                 resolved.CenterNorth,
                 resolved.Latitude,
                 resolved.Longitude,
                 resolved.TrueHeadingDeg,
                 resolved.LengthMeters,
-                resolved.IsDefault);
+                resolved.IsDefault,
+                afSpec?.Tier ?? 1);
         }
 
         IReadOnlyList<StartLocationEntry> starts = TheatreCatalog.StartLocations;
@@ -9427,12 +9429,13 @@ public partial class Main : Node3D
         else
             _heightmap = TheatreCatalog.LoadTerrain(theatreId, out directory, out osmPath);
         _patchManager = _heightmap as MountainPatchManager;
-        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog();
+        MissionDate? missionDate = ResolveMissionDate();
+        AirfieldCatalog airfieldCatalog = Airfield.LoadCatalog().FilterForDate(missionDate);
         AirfieldPlacementSpec[] resolvedAirfields = FilterAirfieldsForTerrain(
             airfieldCatalog.ResolveAll(_heightmap.Meta.Origin.Easting, _heightmap.Meta.Origin.Northing),
             _heightmap.HalfExtent,
             _globe);
-        Airfield.RegisterCatalog(resolvedAirfields);
+        Airfield.RegisterCatalog(resolvedAirfields, airfieldCatalog);
         RiverData riverData = RiverData.Load(
             "res://assets/water/europe-rivers.json", osmPath, _heightmap);
         if (riverData.Lines.Count > 0 || riverData.Waterways is not null)
@@ -9609,7 +9612,8 @@ public partial class Main : Node3D
             _terrain.GetAirfieldOrtho(),
             () => _weatherPreset,
             _renderOrigin.Globe,
-            enableProps: !HasUserFlag("--no-airfield-props"));
+            enableProps: !HasUserFlag("--no-airfield-props"),
+            airfieldSurface: _ground as AirfieldSurface);
         _worldRoot.AddChild(_airfields);
         if (!HasUserFlag("--no-clouds") && _volumetricClouds is null)
         {
@@ -9662,6 +9666,21 @@ public partial class Main : Node3D
         }
 
         return filtered.Count > 0 ? filtered.ToArray() : new[] { AirfieldCatalog.DefaultNormandyPlacement };
+    }
+
+    private MissionDate? ResolveMissionDate()
+    {
+        if (ReadUserOption("--mission-date") is { } rawDate)
+        {
+            if (MissionDate.TryParse(rawDate, out MissionDate parsed))
+            {
+                return parsed;
+            }
+
+            GD.PushError("--mission-date requires YYYY-MM-DD (or YYYY / YYYY-MM)");
+        }
+
+        return LaunchConfig.MissionDate;
     }
 
     /// <summary>

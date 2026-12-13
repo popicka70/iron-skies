@@ -98,6 +98,30 @@ public static class AirfieldWeatherSurfaceModel
                     rippleStrength = Math.Clamp(MathF.Pow(safeRain, 0.85f) * 0.24f, 0.0f, 0.26f);
                     break;
 
+                case AirfieldSurfaceType.DesertSand:
+                    wetness = Math.Clamp(rainCurve * 0.58f * evapFactor, 0.0f, 0.70f);
+                    puddleFill = Math.Clamp(SmoothStep(0.35f, 0.98f, safeRain) * 0.12f * evapFactor, 0.0f, 0.12f);
+                    rippleStrength = Math.Clamp(MathF.Pow(safeRain, 0.88f) * 0.15f, 0.0f, 0.15f);
+                    break;
+
+                case AirfieldSurfaceType.CrushedLimestone:
+                    wetness = Math.Clamp(rainCurve * 0.85f * evapFactor, 0.0f, 1.0f);
+                    puddleFill = Math.Clamp(SmoothStep(0.18f, 0.92f, safeRain) * 0.45f * evapFactor, 0.0f, 0.45f);
+                    rippleStrength = Math.Clamp(MathF.Pow(safeRain, 0.82f) * 0.55f, 0.0f, 0.55f);
+                    break;
+
+                case AirfieldSurfaceType.CompactedEarth:
+                    wetness = Math.Clamp(rainCurve * 0.90f * evapFactor, 0.0f, 1.0f);
+                    puddleFill = Math.Clamp(SmoothStep(0.14f, 0.90f, safeRain) * 0.65f * evapFactor, 0.0f, 0.65f);
+                    rippleStrength = Math.Clamp(MathF.Pow(safeRain, 0.80f) * 0.72f, 0.0f, 0.72f);
+                    break;
+
+                case AirfieldSurfaceType.WinterSnow:
+                    wetness = Math.Clamp(rainCurve * 0.45f * evapFactor, 0.0f, 0.55f);
+                    puddleFill = Math.Clamp(SmoothStep(0.28f, 0.96f, safeRain) * 0.20f * evapFactor, 0.0f, 0.20f);
+                    rippleStrength = Math.Clamp(MathF.Pow(safeRain, 0.85f) * 0.24f, 0.0f, 0.25f);
+                    break;
+
                 case AirfieldSurfaceType.SommerfeldTrack:
                 default:
                     // Rain saturates the underlying Normandy clay/earth to muddy wet brown-slate
@@ -116,9 +140,13 @@ public static class AirfieldWeatherSurfaceModel
             float surfaceSnowScale = surfaceType switch
             {
                 AirfieldSurfaceType.Grass => 1.00f,
+                AirfieldSurfaceType.WinterSnow => 1.00f,
+                AirfieldSurfaceType.CompactedEarth => 0.98f,
                 AirfieldSurfaceType.SommerfeldTrack => 0.94f,
                 AirfieldSurfaceType.Concrete => 0.90f,
                 AirfieldSurfaceType.Tarmac => 0.88f,
+                AirfieldSurfaceType.CrushedLimestone => 0.88f,
+                AirfieldSurfaceType.DesertSand => 0.78f,
                 _ => 0.92f,
             };
 

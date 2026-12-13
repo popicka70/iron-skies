@@ -82,7 +82,8 @@ public readonly record struct KneeboardAirfieldEntry(
     double LonDeg,
     double HeadingDeg,
     double LengthMeters,
-    bool IsDefault);
+    bool IsDefault,
+    int Tier = 1);
 
 public readonly record struct KneeboardCityEntry(
     string Label,
@@ -275,6 +276,7 @@ public sealed class KneeboardMapModel
     private struct CandidateAirfield
     {
         public int CatalogIndex;
+        public byte PriorityTier;
         public double U;
         public double V;
         public double DistanceSq;
@@ -492,8 +494,16 @@ public sealed class KneeboardMapModel
         AddPlacedLabel(0.5 + rIn * ringSin - 0.06, 0.5 + rIn * ringSin + 0.06, 0.5 + rIn * ringCosDown - 0.03, 0.5 + rIn * ringCosDown + 0.04);
         AddPlacedLabel(0.5 + rOut * ringSin - 0.06, 0.5 + rOut * ringSin + 0.06, 0.5 + rOut * ringCosDown - 0.03, 0.5 + rOut * ringCosDown + 0.04);
 
-        ProjectAirfields(east, north, lat, lon, rawPlayer.UseGlobeGeodetic, cosLat, halfExtent);
-        ProjectCities(east, north, lat, lon, rawPlayer.UseGlobeGeodetic, cosLat, halfExtent);
+        if (halfExtent >= 150_000.0)
+        {
+            ProjectCities(east, north, lat, lon, rawPlayer.UseGlobeGeodetic, cosLat, halfExtent);
+            ProjectAirfields(east, north, lat, lon, rawPlayer.UseGlobeGeodetic, cosLat, halfExtent);
+        }
+        else
+        {
+            ProjectAirfields(east, north, lat, lon, rawPlayer.UseGlobeGeodetic, cosLat, halfExtent);
+            ProjectCities(east, north, lat, lon, rawPlayer.UseGlobeGeodetic, cosLat, halfExtent);
+        }
         ProjectEntities(east, north, lat, lon, rawPlayer.UseGlobeGeodetic, cosLat, halfExtent);
     }
 
@@ -825,11 +835,18 @@ public sealed class KneeboardMapModel
         double cosLat,
         double halfExtentMeters)
     {
+        bool isContinental = halfExtentMeters >= 150_000.0;
+        bool isSector = !isContinental && halfExtentMeters >= 50_000.0;
         int count = 0;
         KneeboardAirfieldEntry[] catalog = _airfieldCatalog;
         for (int i = 0; i < catalog.Length; i++)
         {
             ref readonly KneeboardAirfieldEntry af = ref catalog[i];
+            if (isContinental && !af.IsDefault && af.Tier > 1)
+            {
+                continue;
+            }
+
             bool inBounds = useGlobeGeodetic
                 ? ProjectGeodeticWithCos(
                     playerLatDeg, playerLonDeg, cosLat, af.LatDeg, af.LonDeg,
@@ -843,14 +860,16 @@ public sealed class KneeboardMapModel
                 continue;
             }
 
-            // Deterministic insertion sort into top MaxVisibleAirfields by DistanceSq, then CatalogIndex.
+            byte prio = isSector
+                ? (af.IsDefault ? (byte)0 : (byte)(af.Tier < 1 ? 1 : af.Tier > 3 ? 3 : af.Tier))
+                : (byte)1;
+
             int pos = count;
             if (count < MaxVisibleAirfields)
             {
                 count++;
             }
-            else if (distSq > _airfieldScratch[count - 1].DistanceSq
-                || (distSq == _airfieldScratch[count - 1].DistanceSq && i >= _airfieldScratch[count - 1].CatalogIndex))
+            else if (IsWorseAirfield(prio, distSq, i, in _airfieldScratch[count - 1], isSector))
             {
                 continue;
             }
@@ -862,7 +881,7 @@ public sealed class KneeboardMapModel
             while (pos > 0)
             {
                 ref readonly CandidateAirfield prev = ref _airfieldScratch[pos - 1];
-                if (prev.DistanceSq < distSq || (prev.DistanceSq == distSq && prev.CatalogIndex < i))
+                if (!IsWorseAirfield(prev.PriorityTier, prev.DistanceSq, prev.CatalogIndex, prio, distSq, i, isSector))
                 {
                     break;
                 }
@@ -874,6 +893,7 @@ public sealed class KneeboardMapModel
             _airfieldScratch[pos] = new CandidateAirfield
             {
                 CatalogIndex = i,
+                PriorityTier = prio,
                 U = u,
                 V = v,
                 DistanceSq = distSq,
@@ -916,6 +936,36 @@ public sealed class KneeboardMapModel
                 alignY,
                 af.IsDefault);
         }
+    }
+
+    private static bool IsWorseAirfield(
+        byte prioA,
+        double distSqA,
+        int idxA,
+        in CandidateAirfield b,
+        bool prioritizeTier) =>
+        IsWorseAirfield(prioA, distSqA, idxA, b.PriorityTier, b.DistanceSq, b.CatalogIndex, prioritizeTier);
+
+    private static bool IsWorseAirfield(
+        byte prioA,
+        double distSqA,
+        int idxA,
+        byte prioB,
+        double distSqB,
+        int idxB,
+        bool prioritizeTier)
+    {
+        if (prioritizeTier && prioA != prioB)
+        {
+            return prioA > prioB;
+        }
+
+        if (distSqA != distSqB)
+        {
+            return distSqA > distSqB;
+        }
+
+        return idxA > idxB;
     }
 
     private void ProjectCities(

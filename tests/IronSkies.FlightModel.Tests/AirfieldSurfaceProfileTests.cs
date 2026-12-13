@@ -12,15 +12,22 @@ public sealed class AirfieldSurfaceProfileTests
     }
 
     [Fact]
-    public void ShippedCatalogLoadsAllFour1944SurfaceTypes()
+    public void ShippedCatalogLoadsAllTwelveRegionalProfilesAndAllSurfaceTypes()
     {
         AirfieldProfileLibrary lib = LoadShipped();
-        Assert.True(lib.Profiles.Count >= 5);
+        Assert.Equal(12, lib.Profiles.Count);
         Assert.Equal(AirfieldSurfaceType.SommerfeldTrack, lib.Resolve("normandy-1944").Surface);
         Assert.Equal(AirfieldSurfaceType.Concrete, lib.Resolve("normandy-1944", profileOverride: "raf-bomber-class-a").Surface);
         Assert.Equal(AirfieldSurfaceType.Tarmac, lib.Resolve("normandy-1944", profileOverride: "luftwaffe-fliegerhorst").Surface);
         Assert.Equal(AirfieldSurfaceType.Grass, lib.Resolve("normandy-1944", profileOverride: "luftwaffe-feldflugplatz").Surface);
-        Assert.Equal(AirfieldSurfaceType.SommerfeldTrack, lib.Resolve("europe-1944", profileOverride: "desert-alg").Surface);
+        Assert.Equal(AirfieldSurfaceType.DesertSand, lib.Resolve("europe-1944", profileOverride: "desert-alg").Surface);
+        Assert.Equal(AirfieldSurfaceType.Grass, lib.Resolve("europe-1944", profileOverride: "raf-fighter-sector").Surface);
+        Assert.Equal(AirfieldSurfaceType.Concrete, lib.Resolve("europe-1944", profileOverride: "vvs-permanent").Surface);
+        Assert.Equal(AirfieldSurfaceType.CompactedEarth, lib.Resolve("europe-1944", profileOverride: "vvs-forward-steppe").Surface);
+        Assert.Equal(AirfieldSurfaceType.CrushedLimestone, lib.Resolve("europe-1944", profileOverride: "regia-aeronautica-med").Surface);
+        Assert.Equal(AirfieldSurfaceType.Tarmac, lib.Resolve("europe-1944", profileOverride: "nordic-forest-strip").Surface);
+        Assert.Equal(AirfieldSurfaceType.Tarmac, lib.Resolve("europe-1944", profileOverride: "alpine-valley-base").Surface);
+        Assert.Equal(AirfieldSurfaceType.WinterSnow, lib.Resolve("europe-1944", profileOverride: "winter-snow-strip").Surface);
     }
 
     [Fact]
@@ -55,6 +62,16 @@ public sealed class AirfieldSurfaceProfileTests
     [InlineData("sommerfeld", AirfieldSurfaceType.SommerfeldTrack)]
     [InlineData("psp", AirfieldSurfaceType.SommerfeldTrack)]
     [InlineData("SMT", AirfieldSurfaceType.SommerfeldTrack)]
+    [InlineData("desert-sand", AirfieldSurfaceType.DesertSand)]
+    [InlineData("sand", AirfieldSurfaceType.DesertSand)]
+    [InlineData("crushed-limestone", AirfieldSurfaceType.CrushedLimestone)]
+    [InlineData("limestone", AirfieldSurfaceType.CrushedLimestone)]
+    [InlineData("compacted-earth", AirfieldSurfaceType.CompactedEarth)]
+    [InlineData("earth", AirfieldSurfaceType.CompactedEarth)]
+    [InlineData("dirt", AirfieldSurfaceType.CompactedEarth)]
+    [InlineData("winter-snow", AirfieldSurfaceType.WinterSnow)]
+    [InlineData("snow", AirfieldSurfaceType.WinterSnow)]
+    [InlineData("ice", AirfieldSurfaceType.WinterSnow)]
     public void SurfaceAliasesParseCleanly(string input, AirfieldSurfaceType expected)
     {
         Assert.True(AirfieldSurfaceProfile.TryParseSurface(input, out AirfieldSurfaceType parsed));

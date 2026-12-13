@@ -1,0 +1,1968 @@
+{
+  "region": "poland-danube",
+  "airfields": [
+    {
+      "id": "budapest-budaors",
+      "name": "Budapest–Budaörs",
+      "country": "Hungary",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.4514,
+      "lon": 18.98,
+      "headingDeg": 90.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "MKHL",
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "budapest-ferihegy",
+      "name": "Budapest–Ferihegy",
+      "country": "Hungary",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.4394,
+      "lon": 19.2619,
+      "headingDeg": 132.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "poland-danube",
+      "activeFrom": "1942-05-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "MKHL",
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "cz-benesov-airfield",
+      "name": "Benešov Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 49.740799,
+      "lon": 14.6447,
+      "headingDeg": 60.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKBE)",
+      "runways": [
+        {
+          "id": "cz-benesov-airfield-rwy1",
+          "lat": 49.740799,
+          "lon": 14.6447,
+          "headingDeg": 60.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "cz-benesov-airfield-rwy2",
+          "lat": 49.740799,
+          "lon": 14.6447,
+          "headingDeg": 87.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "cz-benesov-airfield-rwy3",
+          "lat": 49.740799,
+          "lon": 14.6447,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "cz-bubovice-airfield",
+      "name": "Bubovice Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 49.9744,
+      "lon": 14.1781,
+      "headingDeg": 102.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKBU)"
+    },
+    {
+      "id": "cz-caslav-air-base",
+      "name": "Čáslav Air Base",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 49.939701,
+      "lon": 15.3818,
+      "headingDeg": 0.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKCV)",
+      "runways": [
+        {
+          "id": "cz-caslav-air-base-rwy1",
+          "lat": 49.939701,
+          "lon": 15.3818,
+          "headingDeg": 0.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "cz-caslav-air-base-rwy2",
+          "lat": 49.939701,
+          "lon": 15.3818,
+          "headingDeg": 137.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "cz-cheb-airfield",
+      "name": "Cheb Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.066101,
+      "lon": 12.4117,
+      "headingDeg": 53.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKCB)"
+    },
+    {
+      "id": "cz-chomutov-airfield",
+      "name": "Chomutov Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.468899,
+      "lon": 13.4681,
+      "headingDeg": 38.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKCH)"
+    },
+    {
+      "id": "cz-erpuzice-airfield",
+      "name": "Erpužice Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 49.802799,
+      "lon": 13.0381,
+      "headingDeg": 108.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKER)"
+    },
+    {
+      "id": "cz-hosin-airfield",
+      "name": "Hosín Airfield",
+      "country": "Czechia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.040001,
+      "lon": 14.495,
+      "headingDeg": 58.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKHS)"
+    },
+    {
+      "id": "cz-jaromer-airfield",
+      "name": "Jaroměř Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.331402,
+      "lon": 15.9539,
+      "headingDeg": 142.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 48.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKJA)"
+    },
+    {
+      "id": "cz-jindrichuv-hradec-airfield",
+      "name": "Jindřichův Hradec Airfield",
+      "country": "Czechia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.150682,
+      "lon": 14.972413,
+      "headingDeg": 69.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKJH)"
+    },
+    {
+      "id": "cz-klatovy-josef-hubac-airfield",
+      "name": "Klatovy - Josef Hubáč Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 49.418301,
+      "lon": 13.3219,
+      "headingDeg": 87.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKKT)"
+    },
+    {
+      "id": "cz-kolin-airfield",
+      "name": "Kolín Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.0019,
+      "lon": 15.1733,
+      "headingDeg": 26.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKKO)"
+    },
+    {
+      "id": "cz-liberec-airfield",
+      "name": "Liberec Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.767053,
+      "lon": 15.023071,
+      "headingDeg": 162.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKLB)"
+    },
+    {
+      "id": "cz-marianske-lazne-airfield",
+      "name": "Mariánské Lázně Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 49.922798,
+      "lon": 12.7247,
+      "headingDeg": 147.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (CZ-0193)",
+      "runways": [
+        {
+          "id": "cz-marianske-lazne-airfield-rwy1",
+          "lat": 49.922798,
+          "lon": 12.7247,
+          "headingDeg": 147.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "cz-marianske-lazne-airfield-rwy2",
+          "lat": 49.922798,
+          "lon": 12.7247,
+          "headingDeg": 0.0,
+          "lengthMeters": 1050.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "cz-mlada-boleslav-airfield",
+      "name": "Mladá Boleslav Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.3983,
+      "lon": 14.8983,
+      "headingDeg": 45.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKMB)"
+    },
+    {
+      "id": "cz-moravska-trebova-airfield",
+      "name": "Moravská Třebová Airfield",
+      "country": "Czechia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.798302,
+      "lon": 16.687799,
+      "headingDeg": 78.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKMK)"
+    },
+    {
+      "id": "cz-most-airfield",
+      "name": "Most Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.525002,
+      "lon": 13.6831,
+      "headingDeg": 18.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKMO)"
+    },
+    {
+      "id": "cz-namest-air-base",
+      "name": "Náměšť Air Base",
+      "country": "Czechia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.166272,
+      "lon": 16.123981,
+      "headingDeg": 129.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKNA)"
+    },
+    {
+      "id": "cz-nove-mesto-nad-metuji-airfield",
+      "name": "Nové Město nad Metují Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.364201,
+      "lon": 16.1136,
+      "headingDeg": 78.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKNM)"
+    },
+    {
+      "id": "cz-podhorany-airfield",
+      "name": "Podhořany Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 49.939201,
+      "lon": 15.5497,
+      "headingDeg": 69.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKPN)"
+    },
+    {
+      "id": "cz-prerov-air-base",
+      "name": "Přerov Air Base",
+      "country": "Czechia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.4258,
+      "lon": 17.404699,
+      "headingDeg": 66.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKPO)"
+    },
+    {
+      "id": "cz-pribram-airfield",
+      "name": "Příbram Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 49.7201,
+      "lon": 14.1006,
+      "headingDeg": 56.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKPM)"
+    },
+    {
+      "id": "cz-rana-loumy-airfield",
+      "name": "Rana Loumy Airfield",
+      "country": "Czechia",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.4039,
+      "lon": 13.7519,
+      "headingDeg": 108.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKRA)"
+    },
+    {
+      "id": "cz-vysoke-myto-airfield",
+      "name": "Vysoké Mýto Airfield",
+      "country": "Czechia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.928102,
+      "lon": 16.185029,
+      "headingDeg": 120.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKVM)",
+      "runways": [
+        {
+          "id": "cz-vysoke-myto-airfield-rwy1",
+          "lat": 49.928102,
+          "lon": 16.185029,
+          "headingDeg": 120.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "cz-vysoke-myto-airfield-rwy2",
+          "lat": 49.928102,
+          "lon": 16.185029,
+          "headingDeg": 120.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "cz-vysoke-myto-airfield-rwy3",
+          "lat": 49.928102,
+          "lon": 16.185029,
+          "headingDeg": 135.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "cz-zlin-otrokovice-airfield",
+      "name": "Zlín Otrokovice Airfield",
+      "country": "Czechia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 49.198299,
+      "lon": 17.517799,
+      "headingDeg": 167.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LKOT)"
+    },
+    {
+      "id": "deblin-irena",
+      "name": "Dęblin (Irena)",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.5514,
+      "lon": 21.8933,
+      "headingDeg": 122.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "hu-atkar-airfield",
+      "name": "Atkár Airfield",
+      "country": "Hungary",
+      "profile": "vvs-forward-steppe",
+      "lat": 47.720908,
+      "lon": 19.904652,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (HU-0029)"
+    },
+    {
+      "id": "hu-bekescsaba-airfield",
+      "name": "Békéscsaba Airfield",
+      "country": "Hungary",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.677132,
+      "lon": 21.161188,
+      "headingDeg": 174.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LHBC)"
+    },
+    {
+      "id": "hu-csakvar-air-base",
+      "name": "Csákvár Air Base",
+      "country": "Hungary",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.350899,
+      "lon": 18.43,
+      "headingDeg": 40.6,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (HU-0074)"
+    },
+    {
+      "id": "hu-ersekcsanad-airfield",
+      "name": "Érsekcsanád Airfield",
+      "country": "Hungary",
+      "profile": "vvs-forward-steppe",
+      "lat": 46.249608,
+      "lon": 18.927609,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (HU-0077)"
+    },
+    {
+      "id": "hu-jakabszallas-airfield",
+      "name": "Jakabszállás Airfield",
+      "country": "Hungary",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.747855,
+      "lon": 19.604754,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LHJK)"
+    },
+    {
+      "id": "hu-kalocsa-fokto-airfield",
+      "name": "Kalocsa-Foktő Airfield",
+      "country": "Hungary",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.55149,
+      "lon": 18.942299,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (HU-0002)"
+    },
+    {
+      "id": "hu-kaposvar-kaposujlak-airfield",
+      "name": "Kaposvar Kaposújlak Airfield",
+      "country": "Hungary",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.386398,
+      "lon": 17.733479,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LHKV)"
+    },
+    {
+      "id": "hu-kecskemet-air-base",
+      "name": "Kecskemét Air Base",
+      "country": "Hungary",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 46.9175,
+      "lon": 19.749201,
+      "headingDeg": 123.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LHKE)"
+    },
+    {
+      "id": "hu-kenderes-airfield",
+      "name": "Kenderes Airfield",
+      "country": "Hungary",
+      "profile": "vvs-forward-steppe",
+      "lat": 47.269824,
+      "lon": 20.689702,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (HU-0009)"
+    },
+    {
+      "id": "hu-miskolc-airfield",
+      "name": "Miskolc Airfield",
+      "country": "Hungary",
+      "profile": "vvs-forward-steppe",
+      "lat": 48.13603,
+      "lon": 20.789641,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (HU-0075)"
+    },
+    {
+      "id": "hu-nyiregyhaza-airfield",
+      "name": "Nyíregyháza Airfield",
+      "country": "Hungary",
+      "profile": "vvs-forward-steppe",
+      "lat": 47.983898,
+      "lon": 21.692301,
+      "headingDeg": 181.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LHNY)"
+    },
+    {
+      "id": "hu-szentkiralyszabadja-airfield",
+      "name": "Szentkirályszabadja Airfield",
+      "country": "Hungary",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.0779,
+      "lon": 17.968399,
+      "headingDeg": 159.1,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LHSA)"
+    },
+    {
+      "id": "hu-szolnok-air-base",
+      "name": "Szolnok Air Base",
+      "country": "Hungary",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 47.122897,
+      "lon": 20.2355,
+      "headingDeg": 21.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LHSN)"
+    },
+    {
+      "id": "hu-taszar-air-base",
+      "name": "Taszár Air Base",
+      "country": "Hungary",
+      "profile": "vvs-forward-steppe",
+      "lat": 46.393101,
+      "lon": 17.9175,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LHTA)"
+    },
+    {
+      "id": "krakow-rakowice",
+      "name": "Kraków–Rakowice–Czyżyny",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.0833,
+      "lon": 19.9944,
+      "headingDeg": 95.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "piestany",
+      "name": "Piešťany",
+      "country": "Slovakia",
+      "profile": "luftwaffe-feldflugplatz",
+      "lat": 48.6153,
+      "lon": 17.8375,
+      "headingDeg": 11.0,
+      "lengthMeters": 1300.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Slovak AF",
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "pl-ask-air-base",
+      "name": "Łask Air Base",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.551701,
+      "lon": 19.1791,
+      "headingDeg": 108.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPLK)"
+    },
+    {
+      "id": "pl-biaystok-krywlany-airfield",
+      "name": "Białystok-Krywlany Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 53.101398,
+      "lon": 23.170601,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPBK)"
+    },
+    {
+      "id": "pl-cewice-naval-air-base",
+      "name": "Cewice Naval Air Base",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 54.416525,
+      "lon": 17.765734,
+      "headingDeg": 76.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPCE)"
+    },
+    {
+      "id": "pl-deputycze-krolewskie-airfield",
+      "name": "Depułtycze Królewskie Airfield",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.082067,
+      "lon": 23.437014,
+      "headingDeg": 0.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPCD)"
+    },
+    {
+      "id": "pl-elblag-airfield",
+      "name": "Elbląg Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 54.1408,
+      "lon": 19.4233,
+      "headingDeg": 80.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPEL)"
+    },
+    {
+      "id": "pl-gliwice-trynek-airfield",
+      "name": "Gliwice-Trynek Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.268743,
+      "lon": 18.672466,
+      "headingDeg": 87.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPGL)",
+      "runways": [
+        {
+          "id": "pl-gliwice-trynek-airfield-rwy1",
+          "lat": 50.268743,
+          "lon": 18.672466,
+          "headingDeg": 87.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "pl-gliwice-trynek-airfield-rwy2",
+          "lat": 50.268743,
+          "lon": 18.672466,
+          "headingDeg": 87.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "pl-gliwice-trynek-airfield-rwy3",
+          "lat": 50.268743,
+          "lon": 18.672466,
+          "headingDeg": 103.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "pl-inowrocaw-airfield",
+      "name": "Inowrocław Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 52.806155,
+      "lon": 18.283133,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPIN)"
+    },
+    {
+      "id": "pl-katowice-muchowiec-airfield",
+      "name": "Katowice-Muchowiec Airfield",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.238184,
+      "lon": 19.033685,
+      "headingDeg": 49.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPKM)"
+    },
+    {
+      "id": "pl-kielce-masow-airfield",
+      "name": "Kielce-Masłów Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.896702,
+      "lon": 20.731701,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPKA)"
+    },
+    {
+      "id": "pl-krosno-airfield",
+      "name": "Krosno Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 49.683807,
+      "lon": 21.740953,
+      "headingDeg": 0.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPKR)",
+      "runways": [
+        {
+          "id": "pl-krosno-airfield-rwy1",
+          "lat": 49.683807,
+          "lon": 21.740953,
+          "headingDeg": 0.0,
+          "lengthMeters": 1050.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "pl-krosno-airfield-rwy2",
+          "lat": 49.683807,
+          "lon": 21.740953,
+          "headingDeg": 0.0,
+          "lengthMeters": 1100.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "pl-krosno-airfield-rwy3",
+          "lat": 49.683807,
+          "lon": 21.740953,
+          "headingDeg": 16.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "pl-krzesiny-military-air-base",
+      "name": "Krzesiny Military Air Base",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.331699,
+      "lon": 16.9664,
+      "headingDeg": 75.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPKS)",
+      "runways": [
+        {
+          "id": "pl-krzesiny-military-air-base-rwy1",
+          "lat": 52.331699,
+          "lon": 16.9664,
+          "headingDeg": 75.0,
+          "lengthMeters": 1800.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "pl-krzesiny-military-air-base-rwy2",
+          "lat": 52.331699,
+          "lon": 16.9664,
+          "headingDeg": 118.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "pl-leszno-strzyzewice-airfield",
+      "name": "Leszno-Strzyzewice Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 51.834999,
+      "lon": 16.5219,
+      "headingDeg": 53.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPLS)",
+      "runways": [
+        {
+          "id": "pl-leszno-strzyzewice-airfield-rwy1",
+          "lat": 51.834999,
+          "lon": 16.5219,
+          "headingDeg": 53.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "pl-leszno-strzyzewice-airfield-rwy2",
+          "lat": 51.834999,
+          "lon": 16.5219,
+          "headingDeg": 53.0,
+          "lengthMeters": 1300.0,
+          "widthMeters": 50.0
+        },
+        {
+          "id": "pl-leszno-strzyzewice-airfield-rwy3",
+          "lat": 51.834999,
+          "lon": 16.5219,
+          "headingDeg": 178.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 50.0
+        }
+      ]
+    },
+    {
+      "id": "pl-leznica-wielka-air-base",
+      "name": "Leźnica Wielka Air Base",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.004945,
+      "lon": 19.143792,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPLY)"
+    },
+    {
+      "id": "pl-lubin-airfield",
+      "name": "Lubin Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 51.423,
+      "lon": 16.196199,
+      "headingDeg": 114.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPLU)",
+      "runways": [
+        {
+          "id": "pl-lubin-airfield-rwy1",
+          "lat": 51.423,
+          "lon": 16.196199,
+          "headingDeg": 114.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "pl-lubin-airfield-rwy2",
+          "lat": 51.423,
+          "lon": 16.196199,
+          "headingDeg": 130.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "pl-lubin-airfield-rwy3",
+          "lat": 51.423,
+          "lon": 16.196199,
+          "headingDeg": 307.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "pl-malbork-krolewo-air-base",
+      "name": "Malbork Królewo Air Base",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 54.026598,
+      "lon": 19.135718,
+      "headingDeg": 79.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 50.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPMB)"
+    },
+    {
+      "id": "pl-mielec-airfield",
+      "name": "Mielec Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.3223,
+      "lon": 21.462099,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPML)",
+      "runways": [
+        {
+          "id": "pl-mielec-airfield-rwy1",
+          "lat": 50.3223,
+          "lon": 21.462099,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "pl-mielec-airfield-rwy2",
+          "lat": 50.3223,
+          "lon": 21.462099,
+          "headingDeg": 90.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "pl-mielec-airfield-rwy3",
+          "lat": 50.3223,
+          "lon": 21.462099,
+          "headingDeg": 180.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "pl-minsk-mazowiecki-military-air-base",
+      "name": "Minsk Mazowiecki Military Air Base",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.195499,
+      "lon": 21.655899,
+      "headingDeg": 90.3,
+      "lengthMeters": 2000.0,
+      "widthMeters": 43.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPMM)"
+    },
+    {
+      "id": "pl-mirosawice-private-airfield",
+      "name": "Mirosławice Private Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.957802,
+      "lon": 16.7703,
+      "headingDeg": 91.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPMR)"
+    },
+    {
+      "id": "pl-miroslawiec-military-air-base",
+      "name": "Miroslawiec Military Air Base",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.3951,
+      "lon": 16.0828,
+      "headingDeg": 125.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPMI)"
+    },
+    {
+      "id": "pl-oksywie-air-base-gdynia-kosakowo-airfield",
+      "name": "Oksywie Air Base / Gdynia-Kosakowo Airfield",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 54.5797,
+      "lon": 18.5172,
+      "headingDeg": 87.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPOK)"
+    },
+    {
+      "id": "pl-olsztyn-dajtki-airfield",
+      "name": "Olsztyn-Dajtki Airfield",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.773889,
+      "lon": 20.413468,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPOD)"
+    },
+    {
+      "id": "pl-ostrow-wielkopolski-michakow-airfield",
+      "name": "Ostrów Wielkopolski Michałków Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 51.700767,
+      "lon": 17.84663,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPOM)"
+    },
+    {
+      "id": "pl-pobiednik-wielki-airfield",
+      "name": "Pobiednik Wielki Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.08644,
+      "lon": 20.200253,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPKP)",
+      "runways": [
+        {
+          "id": "pl-pobiednik-wielki-airfield-rwy1",
+          "lat": 50.08644,
+          "lon": 20.200253,
+          "headingDeg": 0.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "pl-pobiednik-wielki-airfield-rwy2",
+          "lat": 50.08644,
+          "lon": 20.200253,
+          "headingDeg": 0.0,
+          "lengthMeters": 1000.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "pl-pobiednik-wielki-airfield-rwy3",
+          "lat": 50.08644,
+          "lon": 20.200253,
+          "headingDeg": 0.0,
+          "lengthMeters": 1050.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "pl-powidz-military-air-base",
+      "name": "Powidz Military Air Base",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.380087,
+      "lon": 17.853155,
+      "headingDeg": 107.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPPW)",
+      "runways": [
+        {
+          "id": "pl-powidz-military-air-base-rwy1",
+          "lat": 52.380087,
+          "lon": 17.853155,
+          "headingDeg": 107.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "pl-powidz-military-air-base-rwy2",
+          "lat": 52.380087,
+          "lon": 17.853155,
+          "headingDeg": 107.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "pl-poznan-kobylnica-airfield",
+      "name": "Poznań-Kobylnica Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 52.434582,
+      "lon": 17.044036,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPPK)"
+    },
+    {
+      "id": "pl-rzeszow-sports-airfield",
+      "name": "Rzeszów Sports Airfield",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 50.104169,
+      "lon": 22.047029,
+      "headingDeg": 0.0,
+      "lengthMeters": 900.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPRJ)"
+    },
+    {
+      "id": "pl-swidwin-military-air-base",
+      "name": "Swidwin Military Air Base",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.7906,
+      "lon": 15.8263,
+      "headingDeg": 111.1,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPSN)"
+    },
+    {
+      "id": "pl-tomaszow-mazowiecki-military-air-base",
+      "name": "Tomaszów Mazowiecki Military Air Base",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 51.5844,
+      "lon": 20.097799,
+      "headingDeg": 116.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPTM)"
+    },
+    {
+      "id": "pl-torun-airfield",
+      "name": "Toruń Airfield",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 53.029202,
+      "lon": 18.5459,
+      "headingDeg": 0.0,
+      "lengthMeters": 1200.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPTO)",
+      "runways": [
+        {
+          "id": "pl-torun-airfield-rwy1",
+          "lat": 53.029202,
+          "lon": 18.5459,
+          "headingDeg": 0.0,
+          "lengthMeters": 1200.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "pl-torun-airfield-rwy2",
+          "lat": 53.029202,
+          "lon": 18.5459,
+          "headingDeg": 105.0,
+          "lengthMeters": 900.0,
+          "widthMeters": 52.0
+        },
+        {
+          "id": "pl-torun-airfield-rwy3",
+          "lat": 53.029202,
+          "lon": 18.5459,
+          "headingDeg": 104.0,
+          "lengthMeters": 1250.0,
+          "widthMeters": 52.0
+        }
+      ]
+    },
+    {
+      "id": "pl-warsaw-babice-airport",
+      "name": "Warsaw Babice Airport",
+      "country": "Poland",
+      "profile": "vvs-forward-steppe",
+      "lat": 52.269199,
+      "lon": 20.907203,
+      "headingDeg": 98.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPBC)"
+    },
+    {
+      "id": "pl-zielona-gora-babimost-airport",
+      "name": "Zielona Góra-Babimost Airport",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.1385,
+      "lon": 15.7986,
+      "headingDeg": 65.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (EPZG)"
+    },
+    {
+      "id": "prague-kbely",
+      "name": "Prague–Kbely",
+      "country": "Czechia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.1211,
+      "lon": 14.5431,
+      "headingDeg": 61.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "prague-ruzyne",
+      "name": "Prague–Ruzyně",
+      "country": "Czechia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 50.1017,
+      "lon": 14.2633,
+      "headingDeg": 62.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "prague-ruzyne-rwy1",
+          "lat": 50.1017,
+          "lon": 14.2633,
+          "headingDeg": 62.0,
+          "lengthMeters": 1800.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "prague-ruzyne-rwy2",
+          "lat": 50.1008,
+          "lon": 14.264,
+          "headingDeg": 124.0,
+          "lengthMeters": 1500.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "sk-malacky-kuchyna-air-base",
+      "name": "Malacky/Kuchyňa Air Base",
+      "country": "Slovakia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 48.402,
+      "lon": 17.118401,
+      "headingDeg": 18.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (LZMC)"
+    },
+    {
+      "id": "sk-vajnory-slovaki-airfield",
+      "name": "Vajnory Slovaki Airfield",
+      "country": "Slovakia",
+      "profile": "vvs-forward-steppe",
+      "lat": 48.204399,
+      "lon": 17.1917,
+      "headingDeg": 0.0,
+      "lengthMeters": 950.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD (SK-0098)",
+      "runways": [
+        {
+          "id": "sk-vajnory-slovaki-airfield-rwy1",
+          "lat": 48.204399,
+          "lon": 17.1917,
+          "headingDeg": 0.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "sk-vajnory-slovaki-airfield-rwy2",
+          "lat": 48.204399,
+          "lon": 17.1917,
+          "headingDeg": 0.0,
+          "lengthMeters": 950.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "tri-duby-sliac",
+      "name": "Tri Duby (Sliač)",
+      "country": "Slovakia",
+      "profile": "vvs-forward-steppe",
+      "lat": 48.6372,
+      "lon": 19.1342,
+      "headingDeg": 178.0,
+      "lengthMeters": 1250.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "poland-danube",
+      "activeFrom": "1944-08-29",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Slovak Insurgent AF",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "warsaw-okecie",
+      "name": "Warsaw–Okęcie",
+      "country": "Poland",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 52.1658,
+      "lon": 20.9672,
+      "headingDeg": 113.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "poland-danube",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Luftwaffe",
+        "VVS"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "runways": [
+        {
+          "id": "warsaw-okecie-rwy1",
+          "lat": 52.1658,
+          "lon": 20.9672,
+          "headingDeg": 113.0,
+          "lengthMeters": 1600.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "warsaw-okecie-rwy2",
+          "lat": 52.167,
+          "lon": 20.965,
+          "headingDeg": 152.0,
+          "lengthMeters": 1400.0,
+          "widthMeters": 44.0
+        }
+      ]
+    }
+  ]
+}

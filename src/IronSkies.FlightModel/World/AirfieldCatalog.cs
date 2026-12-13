@@ -6,7 +6,33 @@ using IronSkies.FlightModel.Math;
 namespace IronSkies.FlightModel.World;
 
 /// <summary>
-/// Data-driven definition of a single 1944 European airfield loaded from
+/// Data-driven definition of one runway strip on a single- or multi-runway
+/// 1940–1945 airfield (ADR-0022).
+/// </summary>
+public sealed record AirfieldRunwaySpec(
+    string Id,
+    double Latitude,
+    double Longitude,
+    double HeadingDeg,
+    double LengthMeters = 1200.0,
+    double WidthMeters = 44.0,
+    string? SurfaceOverride = null,
+    double? ExactLocalEast = null,
+    double? ExactLocalNorth = null,
+    double? ExactGridHeadingDeg = null);
+
+/// <summary>
+/// Historical operator and surface/profile transition window within 1940–1945 (ADR-0022).
+/// </summary>
+public sealed record AirfieldPeriodSpec(
+    MissionDate From,
+    MissionDate To,
+    string Operator,
+    string? ProfileId = null,
+    string? Role = null);
+
+/// <summary>
+/// Data-driven definition of a single- or multi-runway 1940–1945 military airfield loaded from
 /// <c>game/assets/airfields/airfields.json</c>. Pure engine-free data.
 /// </summary>
 public sealed record AirfieldSpec(
@@ -23,7 +49,42 @@ public sealed record AirfieldSpec(
     double? ExactLocalEast = null,
     double? ExactLocalNorth = null,
     double? ExactGridHeadingDeg = null,
-    string Source = "");
+    string Source = "",
+    AirfieldRunwaySpec[]? Runways = null,
+    MissionDate? ActiveFrom = null,
+    MissionDate? ActiveTo = null,
+    AirfieldPeriodSpec[]? Periods = null,
+    string[]? Operators = null,
+    int Tier = 1,
+    string Region = "",
+    string ClusterId = "",
+    bool GeodeticDetail = true);
+
+/// <summary>
+/// Resolved geometry for one individual runway strip in local theatre ENU metres (ADR-0022).
+/// Value-type struct so physics and streaming loops allocate zero bytes.
+/// </summary>
+public readonly record struct AirfieldRunwayPlacement(
+    string Id,
+    double CenterEast,
+    double CenterNorth,
+    double GridHeadingRad,
+    double FwdE,
+    double FwdN,
+    double RightE,
+    double RightN,
+    double LengthMeters,
+    double WidthMeters,
+    double HalfWidthMeters,
+    double ClearBoundingHalfEast,
+    double ClearBoundingHalfNorth,
+    double StripBoundingHalfEast,
+    double StripBoundingHalfNorth,
+    double SpawnEast,
+    double SpawnNorth,
+    double TrueHeadingDeg,
+    string? SurfaceOverride,
+    bool IsDefault);
 
 /// <summary>
 /// Resolved airfield geometry in both extended UTM Zone 30N local theatre metres
@@ -55,14 +116,103 @@ public readonly record struct AirfieldPlacementSpec(
     double Latitude,
     double Longitude,
     double TrueHeadingDeg,
-    bool IsDefault)
+    bool IsDefault,
+    AirfieldRunwayPlacement[]? SecondaryRunways = null,
+    int Tier = 1,
+    string Region = "",
+    string ActiveOperator = "")
 {
     public const double SpawnAlongMeters = 120.0;
+
+    public int RunwayCount => 1 + (SecondaryRunways?.Length ?? 0);
+
+    public AirfieldRunwayPlacement PrimaryRunway => new(
+        Id: Id,
+        CenterEast: CenterEast,
+        CenterNorth: CenterNorth,
+        GridHeadingRad: GridHeadingRad,
+        FwdE: FwdE,
+        FwdN: FwdN,
+        RightE: RightE,
+        RightN: RightN,
+        LengthMeters: LengthMeters,
+        WidthMeters: WidthMeters,
+        HalfWidthMeters: HalfWidthMeters,
+        ClearBoundingHalfEast: ClearBoundingHalfEast,
+        ClearBoundingHalfNorth: ClearBoundingHalfNorth,
+        StripBoundingHalfEast: StripBoundingHalfEast,
+        StripBoundingHalfNorth: StripBoundingHalfNorth,
+        SpawnEast: SpawnEast,
+        SpawnNorth: SpawnNorth,
+        TrueHeadingDeg: TrueHeadingDeg,
+        SurfaceOverride: null,
+        IsDefault: IsDefault);
+
+    public AirfieldRunwayPlacement GetRunway(int runwayIndex)
+    {
+        if (runwayIndex <= 0 || SecondaryRunways is null)
+        {
+            return PrimaryRunway;
+        }
+
+        return SecondaryRunways[runwayIndex - 1];
+    }
+}
+
+/// <summary>
+/// Pure engine-free helper evaluating 1940–1945 mission-date timespan availability
+/// (<see cref="AirfieldSpec.ActiveFrom"/> / <see cref="AirfieldSpec.ActiveTo"/> /
+/// <see cref="AirfieldSpec.Periods"/>) with zero allocations.
+/// </summary>
+public static class AirfieldAvailability
+{
+    public static bool IsActiveOn(
+        AirfieldSpec spec,
+        MissionDate date,
+        out string resolvedProfileId,
+        out string resolvedOperator)
+    {
+        resolvedProfileId = spec.ProfileId;
+        resolvedOperator = spec.Operators is { Length: > 0 } ? spec.Operators[0] : "";
+
+        if (spec.ActiveFrom is { } from && date < from)
+        {
+            return false;
+        }
+
+        if (spec.ActiveTo is { } to && date > to)
+        {
+            return false;
+        }
+
+        if (spec.Periods is { Length: > 0 } periods)
+        {
+            for (int i = 0; i < periods.Length; i++)
+            {
+                AirfieldPeriodSpec p = periods[i];
+                if (date >= p.From && date <= p.To)
+                {
+                    if (!string.IsNullOrWhiteSpace(p.ProfileId))
+                    {
+                        resolvedProfileId = p.ProfileId;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(p.Operator))
+                    {
+                        resolvedOperator = p.Operator;
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
 }
 
 /// <summary>
 /// Pure engine-free airfield roster loader, coordinate resolver (flat UTM Zone 30N +
-/// round-Earth WGS84 ECEF), and zero-allocation surface/clear-zone query engine.
+/// round-Earth WGS84 ECEF), mission-date availability filter, and zero-allocation
+/// surface/clear-zone query engine.
 /// </summary>
 public sealed class AirfieldCatalog
 {
@@ -145,6 +295,43 @@ public sealed class AirfieldCatalog
         return _indexById.TryGetValue(id.Trim(), out int idx) ? _specs[idx] : null;
     }
 
+    /// <summary>
+    /// Returns a catalog containing only airfields active on <paramref name="missionDate"/>
+    /// with period-resolved <see cref="AirfieldSpec.ProfileId"/> and active operator metadata.
+    /// When <paramref name="missionDate"/> is <c>null</c> (sandbox), returns <c>this</c>.
+    /// </summary>
+    public AirfieldCatalog FilterForDate(MissionDate? missionDate)
+    {
+        if (missionDate is not { } date)
+        {
+            return this;
+        }
+
+        var active = new List<AirfieldSpec>(_specs.Length);
+        for (int i = 0; i < _specs.Length; i++)
+        {
+            AirfieldSpec spec = _specs[i];
+            if (!AirfieldAvailability.IsActiveOn(spec, date, out string profileId, out string op))
+            {
+                continue;
+            }
+
+            if (!string.Equals(profileId, spec.ProfileId, StringComparison.OrdinalIgnoreCase)
+                || (op.Length > 0 && (spec.Operators is null || spec.Operators.Length == 0 || spec.Operators[0] != op)))
+            {
+                spec = spec with
+                {
+                    ProfileId = profileId,
+                    Operators = op.Length > 0 ? new[] { op } : spec.Operators,
+                };
+            }
+
+            active.Add(spec);
+        }
+
+        return active.Count > 0 ? new AirfieldCatalog(active) : Fallback;
+    }
+
     public AirfieldPlacementSpec[] ResolveAll(
         double originEasting = DefaultEuropeOriginEasting,
         double originNorthing = DefaultEuropeOriginNorthing)
@@ -178,15 +365,23 @@ public sealed class AirfieldCatalog
             string profileId = item.TryGetProperty("profile", out JsonElement pEl)
                 ? pEl.GetString() ?? "normandy-alg"
                 : "normandy-alg";
-            double lat = item.GetProperty("lat").GetDouble();
-            double lon = item.GetProperty("lon").GetDouble();
-            if (!double.IsFinite(lat) || lat < -85.0 || lat > 85.0
-                || !double.IsFinite(lon) || lon < -180.0 || lon > 180.0)
-            {
-                throw new JsonException($"Airfield '{id}' has out-of-range WGS84 coordinates ({lat}, {lon}).");
-            }
 
-            double headingDeg = item.GetProperty("headingDeg").GetDouble();
+            AirfieldRunwaySpec[]? runways = ParseRunways(id, item);
+
+            double lat = item.TryGetProperty("lat", out JsonElement latEl)
+                ? latEl.GetDouble()
+                : runways is { Length: > 0 } ? runways[0].Latitude
+                    : throw new JsonException($"Airfield '{id}' missing lat.");
+            double lon = item.TryGetProperty("lon", out JsonElement lonEl)
+                ? lonEl.GetDouble()
+                : runways is { Length: > 0 } ? runways[0].Longitude
+                    : throw new JsonException($"Airfield '{id}' missing lon.");
+            ValidateLatLon(id, lat, lon);
+
+            double headingDeg = item.TryGetProperty("headingDeg", out JsonElement hdgEl)
+                ? hdgEl.GetDouble()
+                : runways is { Length: > 0 } ? runways[0].HeadingDeg
+                    : throw new JsonException($"Airfield '{id}' missing headingDeg.");
             if (!double.IsFinite(headingDeg))
             {
                 throw new JsonException($"Airfield '{id}' has non-finite headingDeg.");
@@ -195,14 +390,11 @@ public sealed class AirfieldCatalog
             headingDeg = NormalizeDegrees(headingDeg);
             double lengthM = item.TryGetProperty("lengthMeters", out JsonElement lEl)
                 ? lEl.GetDouble()
-                : DefaultLengthMeters;
+                : runways is { Length: > 0 } ? runways[0].LengthMeters : DefaultLengthMeters;
             double widthM = item.TryGetProperty("widthMeters", out JsonElement wEl)
                 ? wEl.GetDouble()
-                : DefaultWidthMeters;
-            if (!double.IsFinite(lengthM) || lengthM < 400.0 || !double.IsFinite(widthM) || widthM < 15.0)
-            {
-                throw new JsonException($"Airfield '{id}' has invalid runway dimensions ({lengthM} x {widthM}).");
-            }
+                : runways is { Length: > 0 } ? runways[0].WidthMeters : DefaultWidthMeters;
+            ValidateDimensions(id, lengthM, widthM);
 
             bool isDefault = item.TryGetProperty("isDefault", out JsonElement defEl) && defEl.GetBoolean();
             double? exactEast = item.TryGetProperty("exactLocalEast", out JsonElement eeEl)
@@ -218,9 +410,24 @@ public sealed class AirfieldCatalog
                 ? sEl.GetString() ?? ""
                 : "";
 
+            MissionDate? activeFrom = ParseOptionalDate(id, item, "activeFrom", isUpperBound: false);
+            MissionDate? activeTo = ParseOptionalDate(id, item, "activeTo", isUpperBound: true);
+            if (activeFrom is { } af && activeTo is { } at && af > at)
+            {
+                throw new JsonException($"Airfield '{id}' has activeFrom ({af}) > activeTo ({at}).");
+            }
+
+            AirfieldPeriodSpec[]? periods = ParsePeriods(id, item);
+            string[]? operators = ParseStringArray(item, "operators");
+            int tier = item.TryGetProperty("tier", out JsonElement tierEl) ? tierEl.GetInt32() : 1;
+            string region = item.TryGetProperty("region", out JsonElement regEl) ? regEl.GetString() ?? "" : "";
+            string clusterId = item.TryGetProperty("clusterId", out JsonElement clEl) ? clEl.GetString() ?? "" : "";
+            bool geodeticDetail = !item.TryGetProperty("geodeticDetail", out JsonElement gdEl) || gdEl.GetBoolean();
+
             specs.Add(new AirfieldSpec(
                 id, name, country, profileId, lat, lon, headingDeg,
-                lengthM, widthM, isDefault, exactEast, exactNorth, exactGridHeading, source));
+                lengthM, widthM, isDefault, exactEast, exactNorth, exactGridHeading, source,
+                runways, activeFrom, activeTo, periods, operators, tier, region, clusterId, geodeticDetail));
         }
 
         return new AirfieldCatalog(specs);
@@ -231,80 +438,81 @@ public sealed class AirfieldCatalog
         double originEasting = DefaultEuropeOriginEasting,
         double originNorthing = DefaultEuropeOriginNorthing)
     {
-        double latRad = spec.Latitude * DeterministicMath.DegToRad;
-        double lonRad = spec.Longitude * DeterministicMath.DegToRad;
-        Wgs84Projection.Utm utm = Wgs84Projection.Project(latRad, lonRad);
+        AirfieldRunwaySpec primarySpec = spec.Runways is { Length: > 0 }
+            ? spec.Runways[0]
+            : new AirfieldRunwaySpec(
+                spec.Id, spec.Latitude, spec.Longitude, spec.HeadingDeg,
+                spec.LengthMeters, spec.WidthMeters, null,
+                spec.ExactLocalEast, spec.ExactLocalNorth, spec.ExactGridHeadingDeg);
+
+        AirfieldRunwayPlacement primary = ResolveRunway(
+            primarySpec, spec.IsDefault, originEasting, originNorthing);
+
+        double latRad = primarySpec.Latitude * DeterministicMath.DegToRad;
+        double lonRad = primarySpec.Longitude * DeterministicMath.DegToRad;
         Wgs84Projection.Ecef ecef = Wgs84Projection.ToEcef(latRad, lonRad, 0.0);
 
-        double centerEast = spec.ExactLocalEast ?? (utm.East - originEasting);
-        double centerNorth = spec.ExactLocalNorth ?? (utm.North - originNorthing);
+        double unionClearHalfE = primary.ClearBoundingHalfEast;
+        double unionClearHalfN = primary.ClearBoundingHalfNorth;
+        double unionStripHalfE = primary.StripBoundingHalfEast;
+        double unionStripHalfN = primary.StripBoundingHalfNorth;
 
-        double gridHeadingRad;
-        if (spec.ExactGridHeadingDeg is { } exactHeadingDeg)
+        AirfieldRunwayPlacement[]? secondary = null;
+        if (spec.Runways is { Length: > 1 } rwySpecs)
         {
-            gridHeadingRad = exactHeadingDeg * DeterministicMath.DegToRad;
+            secondary = new AirfieldRunwayPlacement[rwySpecs.Length - 1];
+            for (int i = 1; i < rwySpecs.Length; i++)
+            {
+                AirfieldRunwayPlacement sec = ResolveRunway(
+                    rwySpecs[i], isDefault: false, originEasting, originNorthing);
+                secondary[i - 1] = sec;
+
+                double dE = DeterministicMath.Abs(sec.CenterEast - primary.CenterEast);
+                double dN = DeterministicMath.Abs(sec.CenterNorth - primary.CenterNorth);
+                unionClearHalfE = DeterministicMath.Max(unionClearHalfE, dE + sec.ClearBoundingHalfEast);
+                unionClearHalfN = DeterministicMath.Max(unionClearHalfN, dN + sec.ClearBoundingHalfNorth);
+                unionStripHalfE = DeterministicMath.Max(unionStripHalfE, dE + sec.StripBoundingHalfEast);
+                unionStripHalfN = DeterministicMath.Max(unionStripHalfN, dN + sec.StripBoundingHalfNorth);
+            }
         }
-        else
-        {
-            double trueHeadingRad = spec.HeadingDeg * DeterministicMath.DegToRad;
-            gridHeadingRad = WrapRadians(trueHeadingRad - utm.Convergence);
-        }
 
-        double fwdE = DeterministicMath.Sin(gridHeadingRad);
-        double fwdN = DeterministicMath.Cos(gridHeadingRad);
-        double rightE = fwdN;
-        double rightN = -fwdE;
-
-        double halfWidth = spec.WidthMeters * 0.5;
-        double halfLength = spec.LengthMeters * 0.5;
-        double absCos = DeterministicMath.Abs(fwdN);
-        double absSin = DeterministicMath.Abs(fwdE);
-
-        double clearHalfW = halfWidth + ClearCorridorHalfWidth;
-        double clearHalfL = halfLength + ClearCorridorEnds;
-        double clearBoundingHalfEast = clearHalfW * absCos + clearHalfL * absSin;
-        double clearBoundingHalfNorth = clearHalfW * absSin + clearHalfL * absCos;
-
-        double stripHalfW = halfWidth + ShoulderMeters;
-        double stripHalfL = halfLength + ShoulderMeters;
-        double stripBoundingHalfEast = stripHalfW * absCos + stripHalfL * absSin;
-        double stripBoundingHalfNorth = stripHalfW * absSin + stripHalfL * absCos;
-
-        double spawnOffsetFromCenter = AirfieldPlacementSpec.SpawnAlongMeters - halfLength;
-        double spawnEast = centerEast + spawnOffsetFromCenter * fwdE;
-        double spawnNorth = centerNorth + spawnOffsetFromCenter * fwdN;
+        string activeOp = spec.Operators is { Length: > 0 } ? spec.Operators[0] : "";
 
         return new AirfieldPlacementSpec(
             Id: spec.Id,
             ProfileId: spec.ProfileId,
-            CenterEast: centerEast,
-            CenterNorth: centerNorth,
-            GridHeadingRad: gridHeadingRad,
-            FwdE: fwdE,
-            FwdN: fwdN,
-            RightE: rightE,
-            RightN: rightN,
-            LengthMeters: spec.LengthMeters,
-            WidthMeters: spec.WidthMeters,
-            HalfWidthMeters: halfWidth,
-            ClearBoundingHalfEast: clearBoundingHalfEast,
-            ClearBoundingHalfNorth: clearBoundingHalfNorth,
-            StripBoundingHalfEast: stripBoundingHalfEast,
-            StripBoundingHalfNorth: stripBoundingHalfNorth,
-            SpawnEast: spawnEast,
-            SpawnNorth: spawnNorth,
+            CenterEast: primary.CenterEast,
+            CenterNorth: primary.CenterNorth,
+            GridHeadingRad: primary.GridHeadingRad,
+            FwdE: primary.FwdE,
+            FwdN: primary.FwdN,
+            RightE: primary.RightE,
+            RightN: primary.RightN,
+            LengthMeters: primary.LengthMeters,
+            WidthMeters: primary.WidthMeters,
+            HalfWidthMeters: primary.HalfWidthMeters,
+            ClearBoundingHalfEast: unionClearHalfE,
+            ClearBoundingHalfNorth: unionClearHalfN,
+            StripBoundingHalfEast: unionStripHalfE,
+            StripBoundingHalfNorth: unionStripHalfN,
+            SpawnEast: primary.SpawnEast,
+            SpawnNorth: primary.SpawnNorth,
             EcefX: ecef.X,
             EcefY: ecef.Y,
             EcefZ: ecef.Z,
-            Latitude: spec.Latitude,
-            Longitude: spec.Longitude,
-            TrueHeadingDeg: spec.HeadingDeg,
-            IsDefault: spec.IsDefault);
+            Latitude: primarySpec.Latitude,
+            Longitude: primarySpec.Longitude,
+            TrueHeadingDeg: primary.TrueHeadingDeg,
+            IsDefault: spec.IsDefault,
+            SecondaryRunways: secondary,
+            Tier: spec.Tier,
+            Region: spec.Region,
+            ActiveOperator: activeOp);
     }
 
     /// <summary>
-    /// Zero-allocation check whether <paramref name="east"/>/<paramref name="north"/> lies
-    /// within any registered airfield's rotated runway + clear corridor. Thread-safe on
+    /// Zero-allocation check whether (<paramref name="east"/>, <paramref name="north"/>) lies
+    /// within any registered airfield's rotated runway(s) + clear corridor. Thread-safe on
     /// immutable <paramref name="airfields"/> arrays.
     /// </summary>
     public static bool IsInAnyClearZone(
@@ -315,39 +523,57 @@ public sealed class AirfieldCatalog
     {
         for (int i = 0; i < airfields.Length; i++)
         {
-            ref readonly AirfieldPlacementSpec a = ref airfields[i];
-            double de = east - a.CenterEast;
-            if (DeterministicMath.Abs(de) > a.ClearBoundingHalfEast + margin)
+            if (IsInAirfieldClearZone(in airfields[i], east, north, margin))
             {
-                continue;
+                return true;
             }
+        }
 
-            double dn = north - a.CenterNorth;
-            if (DeterministicMath.Abs(dn) > a.ClearBoundingHalfNorth + margin)
-            {
-                continue;
-            }
+        return false;
+    }
 
-            if (a.IsDefault && a.GridHeadingRad == 0.0)
+    internal static bool IsInAirfieldClearZone(
+        in AirfieldPlacementSpec a,
+        double east,
+        double north,
+        double margin)
+    {
+        double de = east - a.CenterEast;
+        if (DeterministicMath.Abs(de) > a.ClearBoundingHalfEast + margin)
+        {
+            return false;
+        }
+
+        double dn = north - a.CenterNorth;
+        if (DeterministicMath.Abs(dn) > a.ClearBoundingHalfNorth + margin)
+        {
+            return false;
+        }
+
+        if (IsInRunwayClearZone(
+            a.CenterEast, a.CenterNorth, a.GridHeadingRad,
+            a.FwdE, a.FwdN, a.RightE, a.RightN,
+            a.LengthMeters, a.HalfWidthMeters,
+            a.ClearBoundingHalfEast, a.ClearBoundingHalfNorth,
+            a.IsDefault, east, north, margin))
+        {
+            return true;
+        }
+
+        if (a.SecondaryRunways is { Length: > 0 } secondary)
+        {
+            for (int r = 0; r < secondary.Length; r++)
             {
-                double south = a.CenterNorth - a.LengthMeters * 0.5;
-                double halfW = a.HalfWidthMeters + ClearCorridorHalfWidth + margin;
-                if (DeterministicMath.Abs(de) <= halfW
-                    && north >= south - ClearCorridorEnds - margin
-                    && north <= south + a.LengthMeters + ClearCorridorEnds + margin)
+                ref readonly AirfieldRunwayPlacement s = ref secondary[r];
+                if (IsInRunwayClearZone(
+                    s.CenterEast, s.CenterNorth, s.GridHeadingRad,
+                    s.FwdE, s.FwdN, s.RightE, s.RightN,
+                    s.LengthMeters, s.HalfWidthMeters,
+                    s.ClearBoundingHalfEast, s.ClearBoundingHalfNorth,
+                    s.IsDefault, east, north, margin))
                 {
                     return true;
                 }
-
-                continue;
-            }
-
-            double localX = de * a.RightE + dn * a.RightN;
-            double localAlongCentered = de * a.FwdE + dn * a.FwdN;
-            if (DeterministicMath.Abs(localX) <= a.HalfWidthMeters + ClearCorridorHalfWidth + margin
-                && DeterministicMath.Abs(localAlongCentered) <= a.LengthMeters * 0.5 + ClearCorridorEnds + margin)
-            {
-                return true;
             }
         }
 
@@ -370,7 +596,7 @@ public sealed class AirfieldCatalog
     /// <summary>
     /// Strongest strip blend at a point: 1 on the paved runway, linear to 0 across the shoulders,
     /// 0 outside every strip. Returns the owning airfield index and the signed along-track
-    /// distance from its centre (+ toward the runway heading). Zero allocations.
+    /// distance from its runway centre (+ toward the runway heading). Zero allocations.
     /// </summary>
     public static double StripBlendAt(
         AirfieldPlacementSpec[] airfields,
@@ -378,44 +604,98 @@ public sealed class AirfieldCatalog
         double north,
         double shoulderMeters,
         out int airfieldIndex,
+        out double alongCentered) =>
+        StripBlendAt(airfields, east, north, shoulderMeters, out airfieldIndex, out _, out alongCentered);
+
+    /// <summary>
+    /// Strongest strip blend at a point across all primary and secondary runways, also returning
+    /// the winning <paramref name="runwayIndex"/> (0 = primary, 1+ = secondary). Zero allocations.
+    /// </summary>
+    public static double StripBlendAt(
+        AirfieldPlacementSpec[] airfields,
+        double east,
+        double north,
+        double shoulderMeters,
+        out int airfieldIndex,
+        out int runwayIndex,
         out double alongCentered)
     {
         double maxBlend = 0.0;
         airfieldIndex = -1;
+        runwayIndex = -1;
         alongCentered = 0.0;
         for (int i = 0; i < airfields.Length; i++)
         {
-            ref readonly AirfieldPlacementSpec a = ref airfields[i];
-            double de = east - a.CenterEast;
-            if (DeterministicMath.Abs(de) > a.StripBoundingHalfEast)
-            {
-                continue;
-            }
-
-            double dn = north - a.CenterNorth;
-            if (DeterministicMath.Abs(dn) > a.StripBoundingHalfNorth)
-            {
-                continue;
-            }
-
-            double lateral = DeterministicMath.Abs(de * a.RightE + dn * a.RightN);
-            double along = de * a.FwdE + dn * a.FwdN;
-            double halfLength = a.LengthMeters * 0.5;
-            double absAlong = DeterministicMath.Abs(along);
-            double longitudinal = absAlong > halfLength ? absAlong - halfLength : 0.0;
-            double lateralBlend = 1.0 - DeterministicMath.Clamp(
-                (lateral - a.HalfWidthMeters) / shoulderMeters, 0.0, 1.0);
-            double longitudinalBlend = 1.0 - DeterministicMath.Clamp(
-                longitudinal / shoulderMeters, 0.0, 1.0);
-            double blend = DeterministicMath.Min(lateralBlend, longitudinalBlend);
+            double blend = EvaluateAirfieldStripBlend(
+                in airfields[i], east, north, shoulderMeters,
+                out int rwyIdx, out double along);
             if (blend > maxBlend)
             {
                 maxBlend = blend;
                 airfieldIndex = i;
+                runwayIndex = rwyIdx;
                 alongCentered = along;
                 if (maxBlend >= 1.0)
                 {
                     break;
+                }
+            }
+        }
+
+        return maxBlend;
+    }
+
+    internal static double EvaluateAirfieldStripBlend(
+        in AirfieldPlacementSpec a,
+        double east,
+        double north,
+        double shoulderMeters,
+        out int runwayIndex,
+        out double alongCentered)
+    {
+        runwayIndex = -1;
+        alongCentered = 0.0;
+
+        double de = east - a.CenterEast;
+        if (DeterministicMath.Abs(de) > a.StripBoundingHalfEast)
+        {
+            return 0.0;
+        }
+
+        double dn = north - a.CenterNorth;
+        if (DeterministicMath.Abs(dn) > a.StripBoundingHalfNorth)
+        {
+            return 0.0;
+        }
+
+        double maxBlend = EvaluateRunwayStripBlend(
+            a.CenterEast, a.CenterNorth, a.FwdE, a.FwdN, a.RightE, a.RightN,
+            a.LengthMeters, a.HalfWidthMeters, a.StripBoundingHalfEast, a.StripBoundingHalfNorth,
+            east, north, shoulderMeters, out double primaryAlong);
+        if (maxBlend > 0.0)
+        {
+            runwayIndex = 0;
+            alongCentered = primaryAlong;
+        }
+
+        if (maxBlend < 1.0 && a.SecondaryRunways is { Length: > 0 } secondary)
+        {
+            for (int r = 0; r < secondary.Length; r++)
+            {
+                ref readonly AirfieldRunwayPlacement s = ref secondary[r];
+                double secBlend = EvaluateRunwayStripBlend(
+                    s.CenterEast, s.CenterNorth, s.FwdE, s.FwdN, s.RightE, s.RightN,
+                    s.LengthMeters, s.HalfWidthMeters, s.StripBoundingHalfEast, s.StripBoundingHalfNorth,
+                    east, north, shoulderMeters, out double secAlong);
+                if (secBlend > maxBlend)
+                {
+                    maxBlend = secBlend;
+                    runwayIndex = r + 1;
+                    alongCentered = secAlong;
+                    if (maxBlend >= 1.0)
+                    {
+                        break;
+                    }
                 }
             }
         }
@@ -459,6 +739,16 @@ public sealed class AirfieldCatalog
     }
 
     /// <summary>
+    /// Converts WGS84 ECEF metres to approximate geodetic (LatitudeDeg, LongitudeDeg)
+    /// using engine-free <see cref="DeterministicMath"/>. Zero allocations.
+    /// </summary>
+    internal static (double LatitudeDeg, double LongitudeDeg) EcefToGeodeticDegrees(
+        double ecefX,
+        double ecefY,
+        double ecefZ) =>
+        Wgs84Projection.EcefToDegrees(ecefX, ecefY, ecefZ);
+
+    /// <summary>
     /// Converts local theatre grid metres (relative to <paramref name="originEasting"/> /
     /// <paramref name="originNorthing"/>) to WGS84 latitude/longitude in degrees.
     /// </summary>
@@ -469,6 +759,325 @@ public sealed class AirfieldCatalog
         double originNorthing = DefaultEuropeOriginNorthing)
     {
         return Wgs84Projection.UnprojectToDegrees(originEasting + east, originNorthing + north);
+    }
+
+    private static AirfieldRunwayPlacement ResolveRunway(
+        AirfieldRunwaySpec spec,
+        bool isDefault,
+        double originEasting,
+        double originNorthing)
+    {
+        double latRad = spec.Latitude * DeterministicMath.DegToRad;
+        double lonRad = spec.Longitude * DeterministicMath.DegToRad;
+        Wgs84Projection.Utm utm = Wgs84Projection.Project(latRad, lonRad);
+
+        double centerEast = spec.ExactLocalEast ?? (utm.East - originEasting);
+        double centerNorth = spec.ExactLocalNorth ?? (utm.North - originNorthing);
+
+        double gridHeadingRad;
+        if (spec.ExactGridHeadingDeg is { } exactHeadingDeg)
+        {
+            gridHeadingRad = exactHeadingDeg * DeterministicMath.DegToRad;
+        }
+        else
+        {
+            double trueHeadingRad = spec.HeadingDeg * DeterministicMath.DegToRad;
+            gridHeadingRad = WrapRadians(trueHeadingRad - utm.Convergence);
+        }
+
+        double fwdE = DeterministicMath.Sin(gridHeadingRad);
+        double fwdN = DeterministicMath.Cos(gridHeadingRad);
+        double rightE = fwdN;
+        double rightN = -fwdE;
+
+        double halfWidth = spec.WidthMeters * 0.5;
+        double halfLength = spec.LengthMeters * 0.5;
+        double absCos = DeterministicMath.Abs(fwdN);
+        double absSin = DeterministicMath.Abs(fwdE);
+
+        double clearHalfW = halfWidth + ClearCorridorHalfWidth;
+        double clearHalfL = halfLength + ClearCorridorEnds;
+        double clearBoundingHalfEast = clearHalfW * absCos + clearHalfL * absSin;
+        double clearBoundingHalfNorth = clearHalfW * absSin + clearHalfL * absCos;
+
+        double stripHalfW = halfWidth + ShoulderMeters;
+        double stripHalfL = halfLength + ShoulderMeters;
+        double stripBoundingHalfEast = stripHalfW * absCos + stripHalfL * absSin;
+        double stripBoundingHalfNorth = stripHalfW * absSin + stripHalfL * absCos;
+
+        double spawnOffsetFromCenter = AirfieldPlacementSpec.SpawnAlongMeters - halfLength;
+        double spawnEast = centerEast + spawnOffsetFromCenter * fwdE;
+        double spawnNorth = centerNorth + spawnOffsetFromCenter * fwdN;
+
+        return new AirfieldRunwayPlacement(
+            Id: spec.Id,
+            CenterEast: centerEast,
+            CenterNorth: centerNorth,
+            GridHeadingRad: gridHeadingRad,
+            FwdE: fwdE,
+            FwdN: fwdN,
+            RightE: rightE,
+            RightN: rightN,
+            LengthMeters: spec.LengthMeters,
+            WidthMeters: spec.WidthMeters,
+            HalfWidthMeters: halfWidth,
+            ClearBoundingHalfEast: clearBoundingHalfEast,
+            ClearBoundingHalfNorth: clearBoundingHalfNorth,
+            StripBoundingHalfEast: stripBoundingHalfEast,
+            StripBoundingHalfNorth: stripBoundingHalfNorth,
+            SpawnEast: spawnEast,
+            SpawnNorth: spawnNorth,
+            TrueHeadingDeg: spec.HeadingDeg,
+            SurfaceOverride: spec.SurfaceOverride,
+            IsDefault: isDefault);
+    }
+
+    private static bool IsInRunwayClearZone(
+        double centerEast,
+        double centerNorth,
+        double gridHeadingRad,
+        double fwdE,
+        double fwdN,
+        double rightE,
+        double rightN,
+        double lengthMeters,
+        double halfWidthMeters,
+        double clearBoundingHalfEast,
+        double clearBoundingHalfNorth,
+        bool isDefault,
+        double east,
+        double north,
+        double margin)
+    {
+        double de = east - centerEast;
+        if (DeterministicMath.Abs(de) > clearBoundingHalfEast + margin)
+        {
+            return false;
+        }
+
+        double dn = north - centerNorth;
+        if (DeterministicMath.Abs(dn) > clearBoundingHalfNorth + margin)
+        {
+            return false;
+        }
+
+        if (isDefault && gridHeadingRad == 0.0)
+        {
+            double south = centerNorth - lengthMeters * 0.5;
+            double halfW = halfWidthMeters + ClearCorridorHalfWidth + margin;
+            return DeterministicMath.Abs(de) <= halfW
+                && north >= south - ClearCorridorEnds - margin
+                && north <= south + lengthMeters + ClearCorridorEnds + margin;
+        }
+
+        double localX = de * rightE + dn * rightN;
+        double localAlongCentered = de * fwdE + dn * fwdN;
+        return DeterministicMath.Abs(localX) <= halfWidthMeters + ClearCorridorHalfWidth + margin
+            && DeterministicMath.Abs(localAlongCentered) <= lengthMeters * 0.5 + ClearCorridorEnds + margin;
+    }
+
+    private static double EvaluateRunwayStripBlend(
+        double centerEast,
+        double centerNorth,
+        double fwdE,
+        double fwdN,
+        double rightE,
+        double rightN,
+        double lengthMeters,
+        double halfWidthMeters,
+        double stripBoundingHalfEast,
+        double stripBoundingHalfNorth,
+        double east,
+        double north,
+        double shoulderMeters,
+        out double alongCentered)
+    {
+        alongCentered = 0.0;
+        double de = east - centerEast;
+        if (DeterministicMath.Abs(de) > stripBoundingHalfEast)
+        {
+            return 0.0;
+        }
+
+        double dn = north - centerNorth;
+        if (DeterministicMath.Abs(dn) > stripBoundingHalfNorth)
+        {
+            return 0.0;
+        }
+
+        double lateral = DeterministicMath.Abs(de * rightE + dn * rightN);
+        double along = de * fwdE + dn * fwdN;
+        double halfLength = lengthMeters * 0.5;
+        double absAlong = DeterministicMath.Abs(along);
+        double longitudinal = absAlong > halfLength ? absAlong - halfLength : 0.0;
+        double lateralBlend = 1.0 - DeterministicMath.Clamp(
+            (lateral - halfWidthMeters) / shoulderMeters, 0.0, 1.0);
+        double longitudinalBlend = 1.0 - DeterministicMath.Clamp(
+            longitudinal / shoulderMeters, 0.0, 1.0);
+        double blend = DeterministicMath.Min(lateralBlend, longitudinalBlend);
+        alongCentered = along;
+        return blend;
+    }
+
+    private static AirfieldRunwaySpec[]? ParseRunways(string airfieldId, JsonElement item)
+    {
+        if (!item.TryGetProperty("runways", out JsonElement arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        int count = arr.GetArrayLength();
+        if (count == 0)
+        {
+            return null;
+        }
+
+        if (count > 3)
+        {
+            throw new JsonException($"Airfield '{airfieldId}' specifies {count} runways (max 3 supported).");
+        }
+
+        var list = new AirfieldRunwaySpec[count];
+        for (int i = 0; i < count; i++)
+        {
+            JsonElement r = arr[i];
+            string rId = r.TryGetProperty("id", out JsonElement idEl)
+                ? idEl.GetString() ?? $"rwy-{i}"
+                : $"rwy-{i}";
+            double lat = r.GetProperty("lat").GetDouble();
+            double lon = r.GetProperty("lon").GetDouble();
+            ValidateLatLon($"{airfieldId}/{rId}", lat, lon);
+
+            double headingDeg = r.GetProperty("headingDeg").GetDouble();
+            if (!double.IsFinite(headingDeg))
+            {
+                throw new JsonException($"Runway '{airfieldId}/{rId}' has non-finite headingDeg.");
+            }
+
+            headingDeg = NormalizeDegrees(headingDeg);
+            double lengthM = r.TryGetProperty("lengthMeters", out JsonElement lEl)
+                ? lEl.GetDouble()
+                : DefaultLengthMeters;
+            double widthM = r.TryGetProperty("widthMeters", out JsonElement wEl)
+                ? wEl.GetDouble()
+                : DefaultWidthMeters;
+            ValidateDimensions($"{airfieldId}/{rId}", lengthM, widthM);
+
+            string? surfaceOverride = r.TryGetProperty("surfaceOverride", out JsonElement soEl)
+                ? soEl.GetString()
+                : null;
+            double? exactEast = r.TryGetProperty("exactLocalEast", out JsonElement eeEl)
+                ? eeEl.GetDouble()
+                : null;
+            double? exactNorth = r.TryGetProperty("exactLocalNorth", out JsonElement enEl)
+                ? enEl.GetDouble()
+                : null;
+            double? exactGridHeading = r.TryGetProperty("exactGridHeadingDeg", out JsonElement egEl)
+                ? egEl.GetDouble()
+                : null;
+
+            list[i] = new AirfieldRunwaySpec(
+                rId, lat, lon, headingDeg, lengthM, widthM,
+                surfaceOverride, exactEast, exactNorth, exactGridHeading);
+        }
+
+        return list;
+    }
+
+    private static MissionDate? ParseOptionalDate(
+        string airfieldId, JsonElement item, string propertyName, bool isUpperBound)
+    {
+        if (!item.TryGetProperty(propertyName, out JsonElement el) || el.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        string? raw = el.GetString();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        if (!MissionDate.TryParseRangeBound(raw, isUpperBound, out MissionDate date))
+        {
+            throw new JsonException($"Airfield '{airfieldId}' has invalid {propertyName} '{raw}'.");
+        }
+
+        return date;
+    }
+
+    private static AirfieldPeriodSpec[]? ParsePeriods(string airfieldId, JsonElement item)
+    {
+        if (!item.TryGetProperty("periods", out JsonElement arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        int count = arr.GetArrayLength();
+        if (count == 0)
+        {
+            return null;
+        }
+
+        var list = new AirfieldPeriodSpec[count];
+        for (int i = 0; i < count; i++)
+        {
+            JsonElement p = arr[i];
+            string fromRaw = p.GetProperty("from").GetString() ?? "";
+            string toRaw = p.GetProperty("to").GetString() ?? "";
+            if (!MissionDate.TryParseRangeBound(fromRaw, isUpperBound: false, out MissionDate from)
+                || !MissionDate.TryParseRangeBound(toRaw, isUpperBound: true, out MissionDate to)
+                || from > to)
+            {
+                throw new JsonException($"Airfield '{airfieldId}' period[{i}] has invalid date range '{fromRaw}'..'{toRaw}'.");
+            }
+
+            string op = p.TryGetProperty("operator", out JsonElement opEl) ? opEl.GetString() ?? "" : "";
+            string? prof = p.TryGetProperty("profile", out JsonElement prEl) ? prEl.GetString() : null;
+            string? role = p.TryGetProperty("role", out JsonElement roEl) ? roEl.GetString() : null;
+            list[i] = new AirfieldPeriodSpec(from, to, op, prof, role);
+        }
+
+        return list;
+    }
+
+    private static string[]? ParseStringArray(JsonElement item, string propertyName)
+    {
+        if (!item.TryGetProperty(propertyName, out JsonElement arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        int count = arr.GetArrayLength();
+        if (count == 0)
+        {
+            return null;
+        }
+
+        var result = new string[count];
+        for (int i = 0; i < count; i++)
+        {
+            result[i] = arr[i].GetString() ?? "";
+        }
+
+        return result;
+    }
+
+    private static void ValidateLatLon(string id, double lat, double lon)
+    {
+        if (!double.IsFinite(lat) || lat < -85.0 || lat > 85.0
+            || !double.IsFinite(lon) || lon < -180.0 || lon > 180.0)
+        {
+            throw new JsonException($"Airfield '{id}' has out-of-range WGS84 coordinates ({lat}, {lon}).");
+        }
+    }
+
+    private static void ValidateDimensions(string id, double lengthM, double widthM)
+    {
+        if (!double.IsFinite(lengthM) || lengthM < 400.0 || !double.IsFinite(widthM) || widthM < 15.0)
+        {
+            throw new JsonException($"Airfield '{id}' has invalid runway dimensions ({lengthM} x {widthM}).");
+        }
     }
 
     private static double NormalizeDegrees(double deg)
@@ -541,6 +1150,22 @@ public sealed class AirfieldCatalog
                 (radius + height) * cos * cosLon,
                 (radius + height) * cos * sinLon,
                 (radius * (1.0 - E2) + height) * sin);
+        }
+
+        internal static (double LatitudeDeg, double LongitudeDeg) EcefToDegrees(double x, double y, double z)
+        {
+            double p = DeterministicMath.Sqrt(x * x + y * y);
+            double lonRad = Atan2(y, x);
+            double latRad = Atan2(z, p * (1.0 - E2));
+            for (int i = 0; i < 3; i++)
+            {
+                var (sinLat, cosLat) = SinCos(latRad);
+                double n = A / DeterministicMath.Sqrt(1.0 - E2 * sinLat * sinLat);
+                double h = cosLat > 1e-6 ? p / cosLat - n : 0.0;
+                latRad = Atan2(z, p * (1.0 - E2 * (n / (n + h))));
+            }
+
+            return (latRad / DeterministicMath.DegToRad, lonRad / DeterministicMath.DegToRad);
         }
 
         internal static Utm Project(double latRad, double lonRad)
@@ -689,7 +1314,8 @@ public sealed class AirfieldCatalog
 }
 
 /// <summary>
-/// Pure, deterministic, zero-allocation airfield streaming selector with hysteresis.
+/// Pure, deterministic, zero-allocation airfield streaming selector with hysteresis
+/// backed by <see cref="AirfieldSpatialIndex"/> (O(1) lookup, ADR-0022).
 /// Activates airfields entering <see cref="LoadRadiusMeters"/> and unloads them only once
 /// they exit <see cref="UnloadRadiusMeters"/>, avoiding boundary thrashing.
 /// Supports both flat grid coordinates and <c>--globe</c> ECEF 3D chord distances.
@@ -702,12 +1328,20 @@ public sealed class AirfieldPlacementSelector
     public const int DefaultMaxActiveAirfields = 8;
 
     private readonly AirfieldPlacementSpec[] _airfields;
+    private readonly AirfieldSpatialIndex _spatialIndex;
     private readonly bool[] _active;
     private readonly double[] _activeDistSq;
+    private readonly int[] _activeIndices;
+    private readonly List<int> _candidateScratch = new(32);
+    private readonly int[] _dedupEpoch;
+    private readonly double _loadRadiusMeters;
+    private readonly double _unloadRadiusMeters;
     private readonly double _loadRadiusSq;
     private readonly double _unloadRadiusSq;
     private readonly double _refocusDistanceSq;
     private readonly int _maxActive;
+    private int _activeCount;
+    private int _epoch;
     private double _lastFocusX;
     private double _lastFocusY;
     private double _lastFocusZ;
@@ -718,7 +1352,8 @@ public sealed class AirfieldPlacementSelector
         double loadRadiusMeters = DefaultLoadRadiusMeters,
         double unloadRadiusMeters = DefaultUnloadRadiusMeters,
         double refocusDistanceMeters = DefaultRefocusDistanceMeters,
-        int maxActiveAirfields = DefaultMaxActiveAirfields)
+        int maxActiveAirfields = DefaultMaxActiveAirfields,
+        AirfieldSpatialIndex? spatialIndex = null)
     {
         if (loadRadiusMeters <= 0.0)
         {
@@ -732,38 +1367,30 @@ public sealed class AirfieldPlacementSelector
         }
 
         _airfields = airfields ?? Array.Empty<AirfieldPlacementSpec>();
+        _spatialIndex = spatialIndex ?? new AirfieldSpatialIndex(_airfields);
         _active = new bool[_airfields.Length];
         _activeDistSq = new double[_airfields.Length];
+        _dedupEpoch = new int[_airfields.Length];
+        _loadRadiusMeters = loadRadiusMeters;
+        _unloadRadiusMeters = unloadRadiusMeters;
         _loadRadiusSq = loadRadiusMeters * loadRadiusMeters;
         _unloadRadiusSq = unloadRadiusMeters * unloadRadiusMeters;
         _refocusDistanceSq = refocusDistanceMeters * refocusDistanceMeters;
         _maxActive = maxActiveAirfields > 0 ? maxActiveAirfields : int.MaxValue;
+        int cap = System.Math.Min(_maxActive, _airfields.Length);
+        _activeIndices = cap > 0 ? new int[cap] : Array.Empty<int>();
     }
 
     public int TotalCount => _airfields.Length;
 
-    public int ActiveCount
-    {
-        get
-        {
-            int count = 0;
-            for (int i = 0; i < _active.Length; i++)
-            {
-                if (_active[i])
-                {
-                    count++;
-                }
-            }
-
-            return count;
-        }
-    }
+    public int ActiveCount => _activeCount;
 
     public bool IsActive(int index) => index >= 0 && index < _active.Length && _active[index];
 
     public void Reset()
     {
         Array.Clear(_active, 0, _active.Length);
+        _activeCount = 0;
         _hasLastFocus = false;
     }
 
@@ -796,7 +1423,10 @@ public sealed class AirfieldPlacementSelector
         _lastFocusZ = 0.0;
         _hasLastFocus = true;
 
-        Evaluate(useEcef: false, focusEast, focusNorth, 0.0, toActivate, toDeactivate);
+        _spatialIndex.QueryFlatRadius(
+            focusEast, focusNorth, _loadRadiusMeters,
+            _candidateScratch, _dedupEpoch, ref _epoch);
+        EvaluateCandidates(useEcef: false, focusEast, focusNorth, 0.0, toActivate, toDeactivate);
     }
 
     /// <summary>
@@ -830,30 +1460,21 @@ public sealed class AirfieldPlacementSelector
         _lastFocusZ = ecefZ;
         _hasLastFocus = true;
 
-        Evaluate(useEcef: true, ecefX, ecefY, ecefZ, toActivate, toDeactivate);
+        (double latDeg, double lonDeg) = AirfieldCatalog.EcefToGeodeticDegrees(ecefX, ecefY, ecefZ);
+        // Pad geodetic search slightly beyond load radius because ECEF chord <= arc distance.
+        _spatialIndex.QueryGeodeticRadius(
+            latDeg, lonDeg, _loadRadiusMeters + 50_000.0,
+            _candidateScratch, _dedupEpoch, ref _epoch);
+        EvaluateCandidates(useEcef: true, ecefX, ecefY, ecefZ, toActivate, toDeactivate);
     }
 
     /// <summary>
-    /// Zero-allocation lookup of the closest airfield index in flat grid space, or -1 if empty.
+    /// Zero-allocation O(1) average lookup of the closest airfield index in flat grid space, or -1 if empty.
     /// </summary>
-    public int ClosestAirfieldIndexFlat(double east, double north)
-    {
-        int bestIdx = -1;
-        double bestDistSq = double.PositiveInfinity;
-        for (int i = 0; i < _airfields.Length; i++)
-        {
-            double distSq = AirfieldCatalog.DistanceSquaredFlat(in _airfields[i], east, north);
-            if (distSq < bestDistSq)
-            {
-                bestDistSq = distSq;
-                bestIdx = i;
-            }
-        }
+    public int ClosestAirfieldIndexFlat(double east, double north) =>
+        _spatialIndex.ClosestAirfieldIndexFlat(east, north);
 
-        return bestIdx;
-    }
-
-    private void Evaluate(
+    private void EvaluateCandidates(
         bool useEcef,
         double fx,
         double fy,
@@ -861,74 +1482,87 @@ public sealed class AirfieldPlacementSelector
         List<int> toActivate,
         List<int> toDeactivate)
     {
-        int activeCount = 0;
-        for (int i = 0; i < _airfields.Length; i++)
+        // 1. Deactivate any active airfield that exited the unload radius.
+        int write = 0;
+        for (int k = 0; k < _activeCount; k++)
         {
+            int idx = _activeIndices[k];
             double distSq = useEcef
-                ? AirfieldCatalog.DistanceSquaredEcef(in _airfields[i], fx, fy, fz)
-                : AirfieldCatalog.DistanceSquaredFlat(in _airfields[i], fx, fy);
-            _activeDistSq[i] = distSq;
+                ? AirfieldCatalog.DistanceSquaredEcef(in _airfields[idx], fx, fy, fz)
+                : AirfieldCatalog.DistanceSquaredFlat(in _airfields[idx], fx, fy);
+            _activeDistSq[idx] = distSq;
 
-            if (_active[i])
+            if (distSq > _unloadRadiusSq)
             {
-                if (distSq > _unloadRadiusSq)
-                {
-                    _active[i] = false;
-                    toDeactivate.Add(i);
-                }
-                else
-                {
-                    activeCount++;
-                }
+                _active[idx] = false;
+                toDeactivate.Add(idx);
+            }
+            else
+            {
+                _activeIndices[write++] = idx;
             }
         }
 
-        for (int i = 0; i < _airfields.Length; i++)
+        _activeCount = write;
+
+        // 2. Activate nearby candidates in ascending airfieldIndex order (or swap out farthest).
+        _candidateScratch.Sort();
+        for (int c = 0; c < _candidateScratch.Count; c++)
         {
+            int i = _candidateScratch[c];
             if (_active[i])
             {
                 continue;
             }
 
-            if (_activeDistSq[i] <= _loadRadiusSq)
+            double distSq = useEcef
+                ? AirfieldCatalog.DistanceSquaredEcef(in _airfields[i], fx, fy, fz)
+                : AirfieldCatalog.DistanceSquaredFlat(in _airfields[i], fx, fy);
+            _activeDistSq[i] = distSq;
+
+            if (distSq > _loadRadiusSq)
             {
-                if (activeCount < _maxActive)
+                continue;
+            }
+
+            if (_activeCount < _maxActive)
+            {
+                _active[i] = true;
+                _activeIndices[_activeCount++] = i;
+                toActivate.Add(i);
+            }
+            else if (_activeCount > 0)
+            {
+                int farthestPos = -1;
+                double farthestDistSq = distSq;
+                for (int k = 0; k < _activeCount; k++)
                 {
-                    _active[i] = true;
-                    toActivate.Add(i);
-                    activeCount++;
+                    int activeIdx = _activeIndices[k];
+                    if (_activeDistSq[activeIdx] > farthestDistSq)
+                    {
+                        farthestDistSq = _activeDistSq[activeIdx];
+                        farthestPos = k;
+                    }
                 }
-                else
+
+                if (farthestPos >= 0)
                 {
-                    // Replace the farthest currently active airfield if this candidate is closer.
-                    int farthestIdx = -1;
-                    double farthestDistSq = _activeDistSq[i];
-                    for (int j = 0; j < _airfields.Length; j++)
+                    int farthestIdx = _activeIndices[farthestPos];
+                    _active[farthestIdx] = false;
+
+                    int justActivatedPos = toActivate.IndexOf(farthestIdx);
+                    if (justActivatedPos >= 0)
                     {
-                        if (_active[j] && _activeDistSq[j] > farthestDistSq)
-                        {
-                            farthestDistSq = _activeDistSq[j];
-                            farthestIdx = j;
-                        }
+                        toActivate.RemoveAt(justActivatedPos);
+                    }
+                    else
+                    {
+                        toDeactivate.Add(farthestIdx);
                     }
 
-                    if (farthestIdx >= 0)
-                    {
-                        _active[farthestIdx] = false;
-                        // Avoid duplicate if it was just activated in this loop.
-                        int justActivatedPos = toActivate.IndexOf(farthestIdx);
-                        if (justActivatedPos >= 0)
-                        {
-                            toActivate.RemoveAt(justActivatedPos);
-                        }
-                        else
-                        {
-                            toDeactivate.Add(farthestIdx);
-                        }
-
-                        _active[i] = true;
-                        toActivate.Add(i);
-                    }
+                    _active[i] = true;
+                    _activeIndices[farthestPos] = i;
+                    toActivate.Add(i);
                 }
             }
         }

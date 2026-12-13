@@ -2,10 +2,14 @@
 // Protected project-original shader (ADR-0015).
 //
 // Surface types (surface_type uniform):
-//   0 = Concrete (1944 RAF Bomber Command Class A / permanent Fliegerhorst 4.5 m slabs)
-//   1 = Tarmac   (weathered tarred macadam / asphalt paving lanes)
-//   2 = Grass    (forward Feldflugplatz / grass ALG rolled turf + compacted wheel tracks)
-//   3 = SommerfeldTrack / PSP (1944 Normandy Allied ALG interlocking steel matting over earth)
+//   0 = Concrete         (1944 RAF Bomber Command Class A / permanent Fliegerhorst 4.5 m slabs)
+//   1 = Tarmac           (weathered tarred macadam / asphalt paving lanes)
+//   2 = Grass            (forward Feldflugplatz / grass ALG rolled turf + compacted wheel tracks)
+//   3 = SommerfeldTrack  (1944 Normandy Allied ALG interlocking PSP/SMT steel matting over earth)
+//   4 = DesertSand       (North Africa compacted desert sand & gravel flat + wind ripples)
+//   5 = CrushedLimestone (Mediterranean crushed pale limestone macadam + terracotta dust)
+//   6 = CompactedEarth   (Eastern Front rolled black-earth / clay strip + wheel ruts)
+//   7 = WinterSnow       (Winter compacted snow/ice strip + packed gear tracks)
 //
 // Vertex attributes:
 //   UV   = (metres across from centreline, metres along from south threshold)
@@ -21,6 +25,8 @@ uniform float runway_length = 1200.0;
 uniform float runway_half_width = 22.0;
 uniform bool painted_centreline = false;
 uniform bool threshold_markers = true;
+uniform vec3 verge_tint : source_color = vec3(0.165, 0.138, 0.101);
+uniform float verge_tint_strength = 0.0;
 
 uniform sampler2D ortho_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 ortho_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
@@ -168,6 +174,10 @@ void fragment() {
     // Compacted dusty Normandy earth / verge soil (bridges surface -> terrain grass).
     vec3 earth_col = mix(vec3(0.135, 0.112, 0.082), vec3(0.195, 0.165, 0.120), mid_n);
     earth_col = mix(earth_col, terrain_col * vec3(1.06, 0.96, 0.82), 0.38);
+    if (verge_tint_strength > 0.001) {
+        earth_col = mix(earth_col, verge_tint * (0.82 + 0.36 * mid_n), clamp(verge_tint_strength, 0.0, 1.0));
+    }
+    vec3 verge_earth = earth_col;
 
     // Base surface shading outputs (in linear space).
     vec3 surf_col = vec3(0.18, 0.175, 0.16);
@@ -315,7 +325,7 @@ void fragment() {
 
         slope = vec2(blade_n - 0.5, fine_n - 0.5) * 0.22 * fine_aa;
         surf_rough = clamp(0.94 - oil_stain * 0.16 + (fine_n - 0.5) * 0.05, 0.68, 0.98);
-    } else {
+    } else if (surface_type == 3) {
         // ---- SOMMERFELD TRACK / PSP MAT (1944 Allied Normandy ALG) ----
         // Interlocking Marston Mat (Pierced Steel Planking): 3.05 m x 0.38 m transverse planks
         // laid in staggered running bond with flat stamped steel faces, narrow longitudinal
@@ -470,6 +480,102 @@ void fragment() {
             slope = vec2(hole_slope.x, hole_slope.y + flute_slope)
                 + vec2(fine_n - 0.5, micro_n - 0.5) * 0.07 * fine_aa;
         }
+    } else if (surface_type == 4) {
+        // ---- COMPACTED DESERT SAND & GRAVEL FLAT (North Africa / Levant) ----
+        float aeolian = value_noise(vec2(across * 1.4, along * 0.18 + macro_n * 1.8));
+        float ripple_fine = value_noise(vec2(across * 8.0 + mid_n * 2.0, along * 2.2));
+        float gravel_speck = smoothstep(0.62, 0.88, micro_n) * fine_aa;
+        vec3 sand_ochre = mix(vec3(0.355, 0.275, 0.175), vec3(0.435, 0.355, 0.240), broad_n);
+        vec3 alkali_salt = vec3(0.485, 0.435, 0.345);
+        float alkali = smoothstep(0.56, 0.86, ultra_broad_n) * (1.0 - track_band * 0.45);
+        surf_col = mix(sand_ochre, alkali_salt, alkali * 0.35);
+        surf_col *= 0.90 + 0.18 * aeolian + (fine_n - 0.5) * 0.07;
+        surf_col = mix(surf_col, surf_col * 0.72, gravel_speck * 0.25);
+
+        float desert_rut = runway_body * (
+            exp(-pow((abs_x - 2.6) / 2.2, 2.0)) * 0.78
+            + exp(-pow((abs_x - 5.2) / 2.6, 2.0)) * 0.40
+        ) * (0.45 + 0.55 * streak_n);
+        surf_rut = clamp(desert_rut + tyre_wear * 0.35, 0.0, 1.0);
+        surf_col = mix(surf_col, vec3(0.285, 0.215, 0.135), surf_rut * 0.36);
+        surf_col = mix(surf_col, vec3(0.115, 0.095, 0.072), oil_stain * 0.58);
+
+        verge_earth = mix(vec3(0.34, 0.265, 0.175), terrain_col * vec3(1.04, 1.00, 0.92), 0.35);
+        if (verge_tint_strength > 0.001) {
+            verge_earth = mix(verge_earth, verge_tint * (0.85 + 0.30 * mid_n), clamp(verge_tint_strength, 0.0, 1.0));
+        }
+        slope = vec2(ripple_fine - 0.5, (aeolian - 0.5) * 0.6) * 0.16 * fine_aa;
+        surf_rough = clamp(0.93 - surf_rut * 0.06 - oil_stain * 0.15 + (fine_n - 0.5) * 0.05, 0.72, 0.98);
+    } else if (surface_type == 5) {
+        // ---- CRUSHED LIMESTONE MACADAM (Mediterranean / Sicily / Italy / Greece) ----
+        float coarse_stone = value_noise(p * 1.9);
+        float aggregate = smoothstep(0.30, 0.78, micro_n * 0.55 + fine_n * 0.45);
+        vec3 lime_pale = vec3(0.395, 0.368, 0.312);
+        vec3 lime_buff = vec3(0.325, 0.285, 0.228);
+        vec3 terra_dust = vec3(0.285, 0.210, 0.150);
+        surf_col = mix(lime_buff, lime_pale, smoothstep(0.25, 0.78, macro_n * 0.55 + coarse_stone * 0.45));
+        surf_col *= 0.88 + 0.24 * aggregate * fine_aa + 0.12 * broad_n;
+        float roller_seam = smoothstep(0.86, 0.98, abs(sin(across * (3.14159 / 3.8)))) * mid_aa * 0.15;
+        surf_col *= 1.0 - roller_seam;
+
+        float edge_terra = smoothstep(runway_half_width - 7.5, runway_half_width - 0.4, abs_x) * (0.45 + 0.55 * mid_n);
+        surf_col = mix(surf_col, terra_dust, edge_terra * 0.42);
+        float track_dark = clamp(tyre_wear * 0.64, 0.0, 0.68);
+        surf_col = mix(surf_col, vec3(0.085, 0.080, 0.072), track_dark);
+        surf_col = mix(surf_col, vec3(0.068, 0.060, 0.050), oil_stain * 0.64);
+
+        verge_earth = mix(terra_dust * 0.88, terrain_col * vec3(1.06, 0.98, 0.88), 0.40);
+        if (verge_tint_strength > 0.001) {
+            verge_earth = mix(verge_earth, verge_tint * (0.85 + 0.30 * mid_n), clamp(verge_tint_strength, 0.0, 1.0));
+        }
+        slope = vec2(fine_n - 0.5, micro_n - 0.5) * 0.21 * fine_aa;
+        surf_rough = clamp(0.89 - track_dark * 0.12 - oil_stain * 0.18 + (coarse_stone - 0.5) * 0.07, 0.60, 0.97);
+    } else if (surface_type == 6) {
+        // ---- COMPACTED BLACK-EARTH / CLAY STRIP (Eastern Front VVS / Forward Feldflugplatz) ----
+        vec3 black_earth = vec3(0.095, 0.084, 0.068);
+        vec3 clay_loam = vec3(0.165, 0.136, 0.098);
+        surf_col = mix(black_earth, clay_loam, smoothstep(0.28, 0.76, broad_n * 0.6 + macro_n * 0.4));
+        float turf_patch = smoothstep(0.52, 0.82, macro_n * 0.6 + mid_n * 0.4) * (1.0 - tyre_wear * 0.65);
+        surf_col = mix(surf_col, terrain_col * vec3(0.88, 1.02, 0.78), turf_patch * 0.38);
+
+        float earth_rut = runway_body * (
+            exp(-pow((abs_x - 2.4) / 1.8, 2.0)) * 0.85
+            + exp(-pow((abs_x - 4.9) / 2.2, 2.0)) * 0.44
+        ) * (0.48 + 0.52 * streak_n);
+        surf_rut = clamp(earth_rut + tyre_wear * 0.42, 0.0, 1.0);
+        surf_col = mix(surf_col, vec3(0.062, 0.052, 0.040), surf_rut * 0.55);
+        surf_col = mix(surf_col, vec3(0.048, 0.042, 0.032), oil_stain * 0.68);
+        surf_col *= 0.92 + 0.16 * mid_n + (fine_n - 0.5) * 0.08 * fine_aa;
+
+        verge_earth = mix(vec3(0.115, 0.098, 0.076), terrain_col * vec3(0.95, 0.98, 0.86), 0.42);
+        if (verge_tint_strength > 0.001) {
+            verge_earth = mix(verge_earth, verge_tint * (0.85 + 0.30 * mid_n), clamp(verge_tint_strength, 0.0, 1.0));
+        }
+        slope = vec2(fine_n - 0.5, (mid_n - 0.5) * 0.7) * 0.24 * fine_aa;
+        surf_rough = clamp(0.92 - surf_rut * 0.14 - oil_stain * 0.18 + (fine_n - 0.5) * 0.06, 0.64, 0.98);
+    } else {
+        // ---- WINTER COMPACTED SNOW / ICE STRIP (East Prussia / Russia / Finland) ----
+        vec3 snow_shadow = vec3(0.495, 0.560, 0.655);
+        vec3 snow_packed = vec3(0.715, 0.750, 0.800);
+        surf_col = mix(snow_shadow, snow_packed, smoothstep(0.24, 0.78, broad_n * 0.5 + macro_n * 0.5));
+        float wind_sastrugi = value_noise(vec2(across * 0.85, along * 0.22 + macro_n * 1.2));
+        surf_col *= 0.90 + 0.16 * wind_sastrugi + (fine_n - 0.5) * 0.06 * fine_aa;
+
+        float ice_rut = runway_body * (
+            exp(-pow((abs_x - 2.6) / 1.9, 2.0)) * 0.84
+            + exp(-pow((abs_x - 5.2) / 2.2, 2.0)) * 0.40
+        ) * (0.45 + 0.55 * streak_n);
+        surf_rut = clamp(ice_rut + tyre_wear * 0.35, 0.0, 1.0);
+        vec3 slush_ice = vec3(0.245, 0.265, 0.285);
+        surf_col = mix(surf_col, slush_ice, surf_rut * 0.58);
+        surf_col = mix(surf_col, vec3(0.115, 0.110, 0.105), oil_stain * 0.55);
+
+        verge_earth = mix(vec3(0.56, 0.61, 0.68), terrain_col * vec3(1.05, 1.05, 1.08), 0.30);
+        if (verge_tint_strength > 0.001) {
+            verge_earth = mix(verge_earth, verge_tint * (0.85 + 0.30 * mid_n), clamp(verge_tint_strength, 0.0, 1.0));
+        }
+        slope = vec2(wind_sastrugi - 0.5, fine_n - 0.5) * 0.18 * fine_aa;
+        surf_rough = clamp(0.76 - surf_rut * 0.34 - oil_stain * 0.16 + (fine_n - 0.5) * 0.08, 0.32, 0.92);
     }
 
     // ---- PERIOD-CORRECT 1944 MARKINGS (integrated into surface, zero floating meshes) ----
@@ -514,7 +620,7 @@ void fragment() {
     float edge_jitter = (macro_n - 0.5) * 0.30 + (mid_n - 0.5) * 0.16;
     float deck_blend = smoothstep(0.16, 0.88, deck_w + edge_jitter);
     float verge_dirt = (1.0 - deck_blend) * smoothstep(0.15, 0.78, shoulder_w + edge_jitter * 0.5);
-    vec3 verge_col = mix(terrain_col, earth_col, verge_dirt * 0.70);
+    vec3 verge_col = mix(terrain_col, verge_earth, verge_dirt * 0.70);
     vec3 final_col = mix(verge_col, surf_col, deck_blend);
     float final_rough = mix(0.96, surf_rough, deck_blend);
     float final_metal = mix(0.0, surf_metal, deck_blend);
@@ -562,15 +668,32 @@ void fragment() {
                 // Grass: strictly localized to compacted muddy wheel ruts — never a glassy sheet on turf.
                 hard_deck = 0.08;
                 puddle_h = puddle_h * 0.52 + surf_rut * 0.48 - 0.18;
-            } else {
+            } else if (surface_type == 3) {
                 // SommerfeldTrack / PSP: muddy hollows & perforated channels gleam between steel ribs.
                 puddle_h += track_band * 0.09 + surf_joint * 0.17 - surf_steel * 0.06 * (1.0 - weather_puddles * 0.45);
+            } else if (surface_type == 4) {
+                // DesertSand: rapid percolation except in compacted camel/tyre ruts.
+                hard_deck = 0.12;
+                puddle_h = puddle_h * 0.44 + surf_rut * 0.52 - 0.22;
+            } else if (surface_type == 5) {
+                // CrushedLimestone: porous rolled aggregate holds shallow cloudy pools in low dips.
+                hard_deck = 0.55;
+                puddle_h += track_band * 0.12 - 0.05;
+            } else if (surface_type == 6) {
+                // CompactedEarth: deep muddy waterlogged wheel ruts during rainfall.
+                hard_deck = 0.24;
+                puddle_h = puddle_h * 0.56 + surf_rut * 0.54 - 0.08;
+            } else {
+                // WinterSnow: glazed meltwater ruts along packed ice tracks.
+                hard_deck = 0.35;
+                puddle_h = puddle_h * 0.45 + surf_rut * 0.55 - 0.10;
             }
 
             float p_thresh = mix(0.84, 0.50, weather_puddles);
             float puddle_raw = smoothstep(p_thresh - 0.055, p_thresh + 0.045, puddle_h);
-            float puddle_area = (surface_type == 2)
-                ? deck_blend * smoothstep(0.28, 0.72, surf_rut) * weather_puddles
+            bool rut_limited = (surface_type == 2 || surface_type == 4 || surface_type == 6 || surface_type == 7);
+            float puddle_area = rut_limited
+                ? deck_blend * smoothstep(0.24, 0.70, surf_rut) * weather_puddles
                 : mix(shoulder_w * 0.16, 1.0, deck_blend) * smoothstep(0.02, 0.14, weather_puddles);
             puddle_mask = clamp(puddle_raw * puddle_area, 0.0, 1.0);
 
@@ -592,6 +715,22 @@ void fragment() {
                 damp_rough_target = mix(0.38, 0.21, surf_steel);
                 puddle_rough_target = 0.065;
                 final_metal = mix(final_metal, min(final_metal + 0.06 * surf_steel, 0.28), wet_surface * deck_blend);
+            } else if (surface_type == 4) {
+                wet_darken = vec3(0.54, 0.50, 0.44);
+                damp_rough_target = 0.68;
+                puddle_rough_target = 0.26;
+            } else if (surface_type == 5) {
+                wet_darken = vec3(0.60, 0.59, 0.57);
+                damp_rough_target = 0.44;
+                puddle_rough_target = 0.12;
+            } else if (surface_type == 6) {
+                wet_darken = vec3(0.44, 0.42, 0.40);
+                damp_rough_target = 0.56;
+                puddle_rough_target = 0.18;
+            } else if (surface_type == 7) {
+                wet_darken = vec3(0.76, 0.80, 0.86);
+                damp_rough_target = 0.34;
+                puddle_rough_target = 0.08;
             }
 
             // Markings darken more modestly than raw concrete/asphalt so runway cues stay readable.
@@ -735,12 +874,15 @@ void fragment() {
                 float apron_drift = smoothstep(0.46, 0.80, drift_field) * (1.0 - oil_stain * 0.72) * 0.56;
                 float apron_joint = surf_joint * smoothstep(0.36, 0.76, drift_field) * 0.46;
                 deck_snow = max(apron_drift, apron_joint);
-            } else if (surface_type == 2) {
-                // Grass strip: snow blankets rolled turf while compacted muddy wheel tracks cut through.
+            } else if (surface_type == 2 || surface_type == 4 || surface_type == 6) {
+                // Unpaved grass / sand / compacted-earth strip: snow blankets deck while wheel ruts cut through.
                 float turf_snow = smoothstep(0.26, 0.70, drift_field) * (0.82 - surf_rut * 0.58);
                 deck_snow = turf_snow;
+            } else if (surface_type == 7) {
+                // Compacted winter snow strip: already frozen/snowbound, preserve dark glazed wheel ruts.
+                deck_snow = clamp(0.70 - surf_rut * 0.52, 0.10, 0.78);
             } else {
-                // Paved / PSP runway: snow drifts encroach irregularly from outer shoulders and pack
+                // Paved / limestone / PSP runway: snow drifts encroach irregularly from outer shoulders and pack
                 // into windblown patches of joints/seams, while the swept central strip stays dark & readable.
                 float edge_encroach = smoothstep(runway_half_width * 0.46, runway_half_width - 0.3, abs_x);
                 float edge_drift = edge_encroach * smoothstep(0.28, 0.70, drift_field) * 0.82;

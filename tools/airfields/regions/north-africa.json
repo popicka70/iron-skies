@@ -1,0 +1,1960 @@
+{
+  "region": "north-africa",
+  "airfields": [
+    {
+      "id": "abu-sueir",
+      "name": "RAF Abu Sueir (LG-205)",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.5722,
+      "lon": 32.0958,
+      "headingDeg": 120.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "airfield-algiers-maison-blanche",
+      "name": "Algiers–Maison Blanche (Aerodrome)",
+      "country": "Algeria",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 36.691,
+      "lon": 3.2154,
+      "headingDeg": 50.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Vichy France",
+        "RAF",
+        "USAAF"
+      ],
+      "source": "Algiers-Maison Blanche wartime Allied Torch hub (36°41'28\"N 003°12'55\"E, RWY 05/23, 1942-44)"
+    },
+    {
+      "id": "airfield-benghazi-benina",
+      "name": "Benghazi–Benina (ALG)",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 32.0969,
+      "lon": 20.2694,
+      "headingDeg": 150.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "Luftwaffe",
+        "RAF",
+        "USAAF"
+      ],
+      "source": "Benina wartime aerodrome (32°05'49\"N 020°16'10\"E, RWY 15/33, 1941-43)"
+    },
+    {
+      "id": "airfield-cairo-west",
+      "name": "Cairo West (LG-224)",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.1164,
+      "lon": 30.9153,
+      "headingDeg": 160.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "USAAF"
+      ],
+      "source": "RAF Cairo West / LG-224 wartime staging base (30°06'59\"N 030°54'55\"E, RWY 16/34, 1941-44)"
+    },
+    {
+      "id": "airfield-casablanca-cazes",
+      "name": "Casablanca–Cazes (ALG)",
+      "country": "Morocco",
+      "profile": "desert-alg",
+      "lat": 33.5569,
+      "lon": -7.6594,
+      "headingDeg": 30.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Vichy France",
+        "USAAF"
+      ],
+      "source": "Casablanca-Anfa / Cazes wartime USAAF Torch hub (33°33'25\"N 007°39'34\"W, RWY 03/21, 1942-44)"
+    },
+    {
+      "id": "airfield-el-alamein-lg104",
+      "name": "El Alamein (LG-104)",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.805,
+      "lon": 28.885,
+      "headingDeg": 110.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1941-04-01",
+      "activeTo": "1943-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "RAF / DAF El Alamein Landing Ground 104 sector (30°48'18\"N 028°53'06\"E, RWY 11/29, 1942)"
+    },
+    {
+      "id": "airfield-tobruk-el-adem",
+      "name": "Tobruk–El Adem (LG-144)",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 31.855,
+      "lon": 23.918,
+      "headingDeg": 100.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "RAF",
+        "Luftwaffe"
+      ],
+      "source": "RAF El Adem / LG-144 desert landing ground (31°51'18\"N 023°55'05\"E, RWY 10/28, 1941-43)"
+    },
+    {
+      "id": "airfield-tripoli-castel-benito",
+      "name": "Tripoli–Castel Benito (ALG)",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 32.6636,
+      "lon": 13.159,
+      "headingDeg": 90.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Regia Aeronautica",
+        "Luftwaffe",
+        "RAF"
+      ],
+      "source": "Regia Aeronautica / RAF Castel Benito (32°39'49\"N 013°09'32\"E, RWY 09/27, 1941-43)"
+    },
+    {
+      "id": "airfield-tunis-el-aouina",
+      "name": "Tunis–El Aouina (Aerodrome)",
+      "country": "Tunisia",
+      "profile": "luftwaffe-fliegerhorst",
+      "lat": 36.851,
+      "lon": 10.2272,
+      "headingDeg": 110.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Vichy France",
+        "Luftwaffe",
+        "RAF",
+        "USAAF"
+      ],
+      "source": "Tunis-Carthage / El Aouina wartime aerodrome (36°51'04\"N 010°13'38\"E, RWY 11/29, 1942-43)"
+    },
+    {
+      "id": "bizerte-sidi-ahmed",
+      "name": "Bizerte–Sidi Ahmed",
+      "country": "Tunisia",
+      "profile": "regia-aeronautica-med",
+      "lat": 37.2428,
+      "lon": 9.81,
+      "headingDeg": 109.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Vichy France",
+        "Luftwaffe",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "blida",
+      "name": "Blida Airfield",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.5039,
+      "lon": 2.8144,
+      "headingDeg": 52.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Vichy France",
+        "RAF",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "dz-abdelhafid-boussouf-bou-chekif-airport",
+      "name": "Abdelhafid Boussouf Bou Chekif Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.341099,
+      "lon": 1.46315,
+      "headingDeg": 81.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAOB)"
+    },
+    {
+      "id": "dz-ain-arnat-airport",
+      "name": "Ain Arnat Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.178488,
+      "lon": 5.329909,
+      "headingDeg": 0.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAAS)"
+    },
+    {
+      "id": "dz-ain-beida-airport",
+      "name": "Ain Beida Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 31.9172,
+      "lon": 5.41278,
+      "headingDeg": 16.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAUU)"
+    },
+    {
+      "id": "dz-annaba-rabah-bitat-airport",
+      "name": "Annaba Rabah Bitat Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.826781,
+      "lon": 7.81334,
+      "headingDeg": 51.8,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DABB)",
+      "runways": [
+        {
+          "id": "dz-annaba-rabah-bitat-airport-rwy1",
+          "lat": 36.826781,
+          "lon": 7.81334,
+          "headingDeg": 51.8,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "dz-annaba-rabah-bitat-airport-rwy2",
+          "lat": 36.826781,
+          "lon": 7.81334,
+          "headingDeg": 186.9,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "dz-bechar-boudghene-ben-ali-lotfi-airport",
+      "name": "Béchar Boudghene Ben Ali Lotfi Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 31.6457,
+      "lon": -2.26986,
+      "headingDeg": 60.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAOR)"
+    },
+    {
+      "id": "dz-bou-saada-airport",
+      "name": "Bou Saada Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.3325,
+      "lon": 4.20639,
+      "headingDeg": 42.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAAD)"
+    },
+    {
+      "id": "dz-boufarik-air-base",
+      "name": "Boufarik Air Base",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.545799,
+      "lon": 2.87611,
+      "headingDeg": 44.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAAK)"
+    },
+    {
+      "id": "dz-bousfer-air-base",
+      "name": "Bousfer Air Base",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.735401,
+      "lon": -0.805389,
+      "headingDeg": 64.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAOE)"
+    },
+    {
+      "id": "dz-cheikh-larbi-tebessi-airport",
+      "name": "Cheikh Larbi Tébessi Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.431599,
+      "lon": 8.12072,
+      "headingDeg": 113.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DABS)"
+    },
+    {
+      "id": "dz-chlef-aboubakr-belkaid-international-airpo",
+      "name": "Chlef Aboubakr Belkaid International Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.216614,
+      "lon": 1.341114,
+      "headingDeg": 66.0,
+      "lengthMeters": 1650.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAOI)",
+      "runways": [
+        {
+          "id": "dz-chlef-aboubakr-belkaid-international-airpo-rwy1",
+          "lat": 36.216614,
+          "lon": 1.341114,
+          "headingDeg": 66.0,
+          "lengthMeters": 1650.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "dz-chlef-aboubakr-belkaid-international-airpo-rwy2",
+          "lat": 36.216614,
+          "lon": 1.341114,
+          "headingDeg": 0.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "dz-el-abiodh-sidi-cheikh-airport",
+      "name": "El Abiodh Sidi Cheikh Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 32.898499,
+      "lon": 0.524694,
+      "headingDeg": 115.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DA12)"
+    },
+    {
+      "id": "dz-el-golea-airport",
+      "name": "El Golea Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 30.580732,
+      "lon": 2.861595,
+      "headingDeg": 102.0,
+      "lengthMeters": 1800.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAUE)"
+    },
+    {
+      "id": "dz-ghriss-airport",
+      "name": "Ghriss Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.207699,
+      "lon": 0.147142,
+      "headingDeg": 80.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAOV)"
+    },
+    {
+      "id": "dz-guemar-airport",
+      "name": "Guemar Airport - مطار قمار بالوادي",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 33.511398,
+      "lon": 6.77679,
+      "headingDeg": 18.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAUO)"
+    },
+    {
+      "id": "dz-hassi-messaoud-oued-irara-krim-belkacem-ai",
+      "name": "Hassi Messaoud-Oued Irara Krim Belkacem Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 31.673,
+      "lon": 6.14044,
+      "headingDeg": 184.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAUH)"
+    },
+    {
+      "id": "dz-hassi-r-mel-airport",
+      "name": "Hassi R'Mel Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 32.930401,
+      "lon": 3.31154,
+      "headingDeg": 79.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAFH)"
+    },
+    {
+      "id": "dz-illizi-takhamalt-airport",
+      "name": "Illizi Takhamalt Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 26.723499,
+      "lon": 8.62265,
+      "headingDeg": 90.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAAP)"
+    },
+    {
+      "id": "dz-in-salah-airport",
+      "name": "In Salah Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 27.250999,
+      "lon": 2.51202,
+      "headingDeg": 51.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAUI)"
+    },
+    {
+      "id": "dz-jijel-ferhat-abbas-airport",
+      "name": "Jijel Ferhat Abbas Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.794125,
+      "lon": 5.873652,
+      "headingDeg": 171.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAAV)"
+    },
+    {
+      "id": "dz-laghouat-molay-ahmed-medeghri-airport",
+      "name": "Laghouat - Molay Ahmed Medeghri Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 33.7644,
+      "lon": 2.92834,
+      "headingDeg": 157.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAUL)"
+    },
+    {
+      "id": "dz-mecheria-airport",
+      "name": "Mecheria Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 33.5359,
+      "lon": -0.242353,
+      "headingDeg": 51.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 46.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAAY)"
+    },
+    {
+      "id": "dz-noumerat-moufdi-zakaria-airport",
+      "name": "Noumérat - Moufdi Zakaria Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 32.384102,
+      "lon": 3.79411,
+      "headingDeg": 122.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAUG)"
+    },
+    {
+      "id": "dz-reggane-air-base",
+      "name": "Reggane Air Base",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 26.712418,
+      "lon": 0.288219,
+      "headingDeg": 71.3,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAAN)"
+    },
+    {
+      "id": "dz-relizane-airport",
+      "name": "Relizane Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.752955,
+      "lon": 0.625877,
+      "headingDeg": 66.9,
+      "lengthMeters": 1300.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAAZ)"
+    },
+    {
+      "id": "dz-sidi-bel-abbes-airport",
+      "name": "Sidi Bel Abbes Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.171799,
+      "lon": -0.593275,
+      "headingDeg": 97.7,
+      "lengthMeters": 1500.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAOS)"
+    },
+    {
+      "id": "dz-soummamabane-ramdane-airport",
+      "name": "Soummam–Abane Ramdane Airport",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.712547,
+      "lon": 5.069909,
+      "headingDeg": 80.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAAE)"
+    },
+    {
+      "id": "dz-tindouf-airport",
+      "name": "Tindouf Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 27.700399,
+      "lon": -8.1671,
+      "headingDeg": 76.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAOF)"
+    },
+    {
+      "id": "dz-tindouf-east-airport",
+      "name": "Tindouf East Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 27.585899,
+      "lon": -7.50011,
+      "headingDeg": 82.5,
+      "lengthMeters": 2000.0,
+      "widthMeters": 43.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DA16)"
+    },
+    {
+      "id": "dz-touat-cheikh-sidi-mohamed-belkebir-airport",
+      "name": "Touat-Cheikh Sidi Mohamed Belkebir Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 27.837601,
+      "lon": -0.186414,
+      "headingDeg": 40.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAUA)"
+    },
+    {
+      "id": "dz-touggourt-sidi-madhi-airport",
+      "name": "Touggourt Sidi Madhi Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 33.067799,
+      "lon": 6.08867,
+      "headingDeg": 9.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAUK)"
+    },
+    {
+      "id": "dz-zarzaitine-in-amenas-airport",
+      "name": "Zarzaitine - In Aménas Airport",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 28.0515,
+      "lon": 9.64291,
+      "headingDeg": 47.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DAUZ)"
+    },
+    {
+      "id": "eg-abu-rish-valley-airport",
+      "name": "Abu Rish Valley Airport",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 28.968086,
+      "lon": 31.701586,
+      "headingDeg": 14.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 37.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HE38)",
+      "runways": [
+        {
+          "id": "eg-abu-rish-valley-airport-rwy1",
+          "lat": 28.968086,
+          "lon": 31.701586,
+          "headingDeg": 14.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 37.0
+        },
+        {
+          "id": "eg-abu-rish-valley-airport-rwy2",
+          "lat": 28.968086,
+          "lon": 31.701586,
+          "headingDeg": 14.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 32.0
+        }
+      ]
+    },
+    {
+      "id": "eg-al-ismailiyya-air-base",
+      "name": "Al Ismailiyya Air Base",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.597951,
+      "lon": 32.235689,
+      "headingDeg": 129.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HEIS)"
+    },
+    {
+      "id": "eg-al-mansurah-airbase",
+      "name": "Al Mansurah Airbase",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.9676,
+      "lon": 31.4342,
+      "headingDeg": 139.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HE32)"
+    },
+    {
+      "id": "eg-almaza-air-force-base",
+      "name": "Almaza Air Force Base",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.091702,
+      "lon": 31.359739,
+      "headingDeg": 46.9,
+      "lengthMeters": 1200.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HEAZ)"
+    },
+    {
+      "id": "eg-as-salihiyah-airport",
+      "name": "As Salihiyah Airport",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.7952,
+      "lon": 32.044102,
+      "headingDeg": 17.3,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HE39)"
+    },
+    {
+      "id": "eg-bani-sweif-air-base",
+      "name": "Bani Sweif Air Base",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 29.20224,
+      "lon": 31.013471,
+      "headingDeg": 9.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HEBS)",
+      "runways": [
+        {
+          "id": "eg-bani-sweif-air-base-rwy1",
+          "lat": 29.20224,
+          "lon": 31.013471,
+          "headingDeg": 9.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "eg-bani-sweif-air-base-rwy2",
+          "lat": 29.20224,
+          "lon": 31.013471,
+          "headingDeg": 55.8,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "eg-bilbeis-air-base",
+      "name": "Bilbeis Air Base",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.394899,
+      "lon": 31.6014,
+      "headingDeg": 45.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HE37)",
+      "runways": [
+        {
+          "id": "eg-bilbeis-air-base-rwy1",
+          "lat": 30.394899,
+          "lon": 31.6014,
+          "headingDeg": 45.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "eg-bilbeis-air-base-rwy2",
+          "lat": 30.394899,
+          "lon": 31.6014,
+          "headingDeg": 96.0,
+          "lengthMeters": 1550.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "eg-bilbeis-air-base-rwy3",
+          "lat": 30.394899,
+          "lon": 31.6014,
+          "headingDeg": 93.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "eg-capital-international-airport",
+      "name": "Capital International Airport",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.06465,
+      "lon": 31.839974,
+      "headingDeg": 15.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HECP)"
+    },
+    {
+      "id": "eg-el-jora-airport",
+      "name": "El Jora Airport",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 31.078138,
+      "lon": 34.153131,
+      "headingDeg": 75.5,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HEGR)"
+    },
+    {
+      "id": "eg-gabal-el-zeit-airport",
+      "name": "Gabal El Zeit Airport",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 27.834596,
+      "lon": 33.525982,
+      "headingDeg": 138.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HE20)"
+    },
+    {
+      "id": "eg-gebel-el-basur-air-base",
+      "name": "Gebel El Basur Air Base",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.540501,
+      "lon": 30.5602,
+      "headingDeg": 152.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HE28)",
+      "runways": [
+        {
+          "id": "eg-gebel-el-basur-air-base-rwy1",
+          "lat": 30.540501,
+          "lon": 30.5602,
+          "headingDeg": 152.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "eg-gebel-el-basur-air-base-rwy2",
+          "lat": 30.540501,
+          "lon": 30.5602,
+          "headingDeg": 186.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "eg-habata-airport",
+      "name": "Habata Airport",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 31.108875,
+      "lon": 25.456717,
+      "headingDeg": 165.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HE18)",
+      "runways": [
+        {
+          "id": "eg-habata-airport-rwy1",
+          "lat": 31.108875,
+          "lon": 25.456717,
+          "headingDeg": 165.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        },
+        {
+          "id": "eg-habata-airport-rwy2",
+          "lat": 31.108875,
+          "lon": 25.456717,
+          "headingDeg": 165.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "eg-inshas-air-base",
+      "name": "Inshas Air Base",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.332373,
+      "lon": 31.448109,
+      "headingDeg": 47.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 43.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HE12)",
+      "runways": [
+        {
+          "id": "eg-inshas-air-base-rwy1",
+          "lat": 30.332373,
+          "lon": 31.448109,
+          "headingDeg": 47.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 43.0
+        },
+        {
+          "id": "eg-inshas-air-base-rwy2",
+          "lat": 30.332373,
+          "lon": 31.448109,
+          "headingDeg": 90.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 40.0
+        }
+      ]
+    },
+    {
+      "id": "eg-jiyanklis-air-base",
+      "name": "Jiyanklis Air Base",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.819799,
+      "lon": 30.1912,
+      "headingDeg": 113.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 44.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HEGS)",
+      "runways": [
+        {
+          "id": "eg-jiyanklis-air-base-rwy1",
+          "lat": 30.819799,
+          "lon": 30.1912,
+          "headingDeg": 113.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 44.0
+        },
+        {
+          "id": "eg-jiyanklis-air-base-rwy2",
+          "lat": 30.819799,
+          "lon": 30.1912,
+          "headingDeg": 124.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 44.0
+        }
+      ]
+    },
+    {
+      "id": "eg-osman-air-base",
+      "name": "Osman Air Base",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 29.552626,
+      "lon": 25.584583,
+      "headingDeg": 111.1,
+      "lengthMeters": 2000.0,
+      "widthMeters": 38.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HE27)"
+    },
+    {
+      "id": "eg-taba-international-airport",
+      "name": "Taba International Airport",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 29.594496,
+      "lon": 34.775752,
+      "headingDeg": 41.8,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HETB)",
+      "runways": [
+        {
+          "id": "eg-taba-international-airport-rwy1",
+          "lat": 29.594496,
+          "lon": 34.775752,
+          "headingDeg": 41.8,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "eg-taba-international-airport-rwy2",
+          "lat": 29.594496,
+          "lon": 34.775752,
+          "headingDeg": 41.7,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "el-daba",
+      "name": "El Daba (LG-105)",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.9997,
+      "lon": 28.4664,
+      "headingDeg": 110.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1941-04-01",
+      "activeTo": "1943-06-01",
+      "operators": [
+        "RAF",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "clusterId": "fuka-eldaba"
+    },
+    {
+      "id": "fuka",
+      "name": "Fuka Landing Ground",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 31.0667,
+      "lon": 28.5,
+      "headingDeg": 100.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1941-04-01",
+      "activeTo": "1943-06-01",
+      "operators": [
+        "RAF",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry",
+      "clusterId": "fuka-eldaba"
+    },
+    {
+      "id": "gambut-lg139",
+      "name": "Gambut / Kambut (LG-139)",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 31.8681,
+      "lon": 24.4847,
+      "headingDeg": 105.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1941-04-01",
+      "activeTo": "1943-06-01",
+      "operators": [
+        "DAF",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "gazala-lg149",
+      "name": "Gazala (LG-149)",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 32.1417,
+      "lon": 23.4264,
+      "headingDeg": 115.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1941-04-01",
+      "activeTo": "1943-06-01",
+      "operators": [
+        "DAF",
+        "Luftwaffe"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "kabrit",
+      "name": "RAF Kabrit (LG-213)",
+      "country": "Egypt",
+      "profile": "desert-alg",
+      "lat": 30.2458,
+      "lon": 32.49,
+      "headingDeg": 135.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "RAF",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "ly-abu-aisha-agricultural-aviation-airport",
+      "name": "Abu Aisha Agricultural Aviation Airport",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 32.495112,
+      "lon": 13.289911,
+      "headingDeg": 128.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HL53)"
+    },
+    {
+      "id": "ly-ajdabiya-airport",
+      "name": "Ajdabiya Airport",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 30.7651,
+      "lon": 20.191401,
+      "headingDeg": 147.0,
+      "lengthMeters": 1000.0,
+      "widthMeters": 42.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HL58)"
+    },
+    {
+      "id": "ly-al-abraq-international-airport",
+      "name": "Al Abraq International Airport",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 32.789036,
+      "lon": 21.954864,
+      "headingDeg": 30.0,
+      "lengthMeters": 1900.0,
+      "widthMeters": 52.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HLLQ)"
+    },
+    {
+      "id": "ly-amal-v12-airport",
+      "name": "Amal V12 Airport",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 29.4795,
+      "lon": 21.1224,
+      "headingDeg": 87.0,
+      "lengthMeters": 1050.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HLAM)"
+    },
+    {
+      "id": "ly-ghadames-airport",
+      "name": "Ghadames Airport",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 30.145484,
+      "lon": 9.702095,
+      "headingDeg": 8.4,
+      "lengthMeters": 2000.0,
+      "widthMeters": 40.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HLTD)"
+    },
+    {
+      "id": "ly-ghat-airport",
+      "name": "Ghat Airport",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 25.145599,
+      "lon": 10.1426,
+      "headingDeg": 60.8,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HLGT)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ly-okba-ibn-nafa-air-base",
+      "name": "Okba Ibn Nafa Air Base",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 32.4734,
+      "lon": 11.8979,
+      "headingDeg": 97.1,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HL77)",
+      "runways": [
+        {
+          "id": "ly-okba-ibn-nafa-air-base-rwy1",
+          "lat": 32.4734,
+          "lon": 11.8979,
+          "headingDeg": 97.1,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        },
+        {
+          "id": "ly-okba-ibn-nafa-air-base-rwy2",
+          "lat": 32.4734,
+          "lon": 11.8979,
+          "headingDeg": 97.1,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "ly-sabha-airport",
+      "name": "Sabha Airport",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 26.992452,
+      "lon": 14.466162,
+      "headingDeg": 61.0,
+      "lengthMeters": 1700.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HLLS)",
+      "runways": [
+        {
+          "id": "ly-sabha-airport-rwy1",
+          "lat": 26.992452,
+          "lon": 14.466162,
+          "headingDeg": 61.0,
+          "lengthMeters": 1700.0,
+          "widthMeters": 32.0
+        },
+        {
+          "id": "ly-sabha-airport-rwy2",
+          "lat": 26.992452,
+          "lon": 14.466162,
+          "headingDeg": 133.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 45.0
+        }
+      ]
+    },
+    {
+      "id": "ly-sirt-international-airport-ghardabiya-airb",
+      "name": "Sirt International Airport / Ghardabiya Airbase",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 31.058578,
+      "lon": 16.597095,
+      "headingDeg": 134.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HLGD)"
+    },
+    {
+      "id": "ly-waw-al-kabir-airport",
+      "name": "Waw Al Kabir Airport",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 25.3568,
+      "lon": 16.809999,
+      "headingDeg": 59.2,
+      "lengthMeters": 2000.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "RAF",
+        "DAF"
+      ],
+      "source": "OurAirports PD (HL79)",
+      "geodeticDetail": false
+    },
+    {
+      "id": "ma-bassatine-airport",
+      "name": "Bassatine Airport",
+      "country": "Morocco",
+      "profile": "desert-alg",
+      "lat": 33.879101,
+      "lon": -5.51512,
+      "headingDeg": 77.4,
+      "lengthMeters": 1950.0,
+      "widthMeters": 50.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (GMFM)"
+    },
+    {
+      "id": "ma-casablanca-tit-mellil-airport",
+      "name": "Casablanca Tit Mellil Airport",
+      "country": "Morocco",
+      "profile": "desert-alg",
+      "lat": 33.5975,
+      "lon": -7.465,
+      "headingDeg": 0.0,
+      "lengthMeters": 1100.0,
+      "widthMeters": 32.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (GMMT)"
+    },
+    {
+      "id": "ma-kenitra-air-base",
+      "name": "Kenitra Air Base",
+      "country": "Morocco",
+      "profile": "desert-alg",
+      "lat": 34.298901,
+      "lon": -6.59588,
+      "headingDeg": 19.0,
+      "lengthMeters": 1850.0,
+      "widthMeters": 46.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (GMMY)",
+      "runways": [
+        {
+          "id": "ma-kenitra-air-base-rwy1",
+          "lat": 34.298901,
+          "lon": -6.59588,
+          "headingDeg": 19.0,
+          "lengthMeters": 1850.0,
+          "widthMeters": 46.0
+        },
+        {
+          "id": "ma-kenitra-air-base-rwy2",
+          "lat": 34.298901,
+          "lon": -6.59588,
+          "headingDeg": 63.0,
+          "lengthMeters": 2000.0,
+          "widthMeters": 46.0
+        }
+      ]
+    },
+    {
+      "id": "ma-rabat-sale-airport",
+      "name": "Rabat-Salé Airport",
+      "country": "Morocco",
+      "profile": "desert-alg",
+      "lat": 34.051498,
+      "lon": -6.75152,
+      "headingDeg": 33.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 3,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (GMME)"
+    },
+    {
+      "id": "martuba",
+      "name": "Martuba Airfield",
+      "country": "Libya",
+      "profile": "desert-alg",
+      "lat": 32.525,
+      "lon": 22.7111,
+      "headingDeg": 125.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1943-06-01",
+      "operators": [
+        "Regia Aeronautica",
+        "Luftwaffe",
+        "DAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "oran-la-senia",
+      "name": "Oran–La Sénia",
+      "country": "Algeria",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.6206,
+      "lon": -0.6189,
+      "headingDeg": 71.0,
+      "lengthMeters": 1600.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "operators": [
+        "Vichy France",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "tafaraoui",
+      "name": "Tafaraoui",
+      "country": "Algeria",
+      "profile": "desert-alg",
+      "lat": 35.5417,
+      "lon": -0.5333,
+      "headingDeg": 85.0,
+      "lengthMeters": 1500.0,
+      "widthMeters": 46.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1942-11-08",
+      "activeTo": "1944-08-01",
+      "operators": [
+        "Vichy France",
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "thelepte",
+      "name": "Thélepte Airfield",
+      "country": "Tunisia",
+      "profile": "desert-alg",
+      "lat": 35.0042,
+      "lon": 8.5936,
+      "headingDeg": 130.0,
+      "lengthMeters": 1400.0,
+      "widthMeters": 44.0,
+      "tier": 1,
+      "region": "north-africa",
+      "activeFrom": "1942-11-15",
+      "activeTo": "1943-06-01",
+      "operators": [
+        "USAAF"
+      ],
+      "source": "OurAirports PD / Historical military airfield registry"
+    },
+    {
+      "id": "tn-gabes-matmata-international-airport",
+      "name": "Gabès Matmata International Airport",
+      "country": "Tunisia",
+      "profile": "desert-alg",
+      "lat": 33.733691,
+      "lon": 9.91941,
+      "headingDeg": 61.0,
+      "lengthMeters": 1150.0,
+      "widthMeters": 32.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DTTG)"
+    },
+    {
+      "id": "tn-monastir-habib-bourguiba-international-air",
+      "name": "Monastir Habib Bourguiba International Airport",
+      "country": "Tunisia",
+      "profile": "regia-aeronautica-med",
+      "lat": 35.758099,
+      "lon": 10.7547,
+      "headingDeg": 74.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DTMB)"
+    },
+    {
+      "id": "tn-remada-air-base",
+      "name": "Remada Air Base",
+      "country": "Tunisia",
+      "profile": "desert-alg",
+      "lat": 32.306198,
+      "lon": 10.3821,
+      "headingDeg": 23.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DTTD)"
+    },
+    {
+      "id": "tn-tabarka-ain-draham-international-airport",
+      "name": "Tabarka-Aïn Draham International Airport",
+      "country": "Tunisia",
+      "profile": "regia-aeronautica-med",
+      "lat": 36.98,
+      "lon": 8.87694,
+      "headingDeg": 93.0,
+      "lengthMeters": 2000.0,
+      "widthMeters": 45.0,
+      "tier": 2,
+      "region": "north-africa",
+      "activeFrom": "1940-06-10",
+      "activeTo": "1944-06-01",
+      "operators": [
+        "USAAF",
+        "FAF"
+      ],
+      "source": "OurAirports PD (DTKA)"
+    }
+  ]
+}

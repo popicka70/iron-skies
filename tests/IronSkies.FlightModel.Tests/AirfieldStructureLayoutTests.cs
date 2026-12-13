@@ -18,6 +18,14 @@ public sealed class AirfieldStructureLayoutTests
         AirfieldSurfaceProfile.RafBomberClassA,
         AirfieldSurfaceProfile.LuftwaffeFliegerhorst,
         AirfieldSurfaceProfile.LuftwaffeFeldflugplatz,
+        AirfieldSurfaceProfile.DesertAlg,
+        AirfieldSurfaceProfile.RafFighterSector,
+        AirfieldSurfaceProfile.VvsPermanent,
+        AirfieldSurfaceProfile.VvsForwardSteppe,
+        AirfieldSurfaceProfile.RegiaAeronauticaMed,
+        AirfieldSurfaceProfile.NordicForestStrip,
+        AirfieldSurfaceProfile.AlpineValleyBase,
+        AirfieldSurfaceProfile.WinterSnowStrip,
     };
 
     private static string RepoRoot()
@@ -40,12 +48,14 @@ public sealed class AirfieldStructureLayoutTests
     public void EveryCatalogModelHasShippedGlbAndValidMetrics()
     {
         string modelsDir = Path.Combine(RepoRoot(), "game", "assets", "airfields", "models");
-        Assert.Equal(19, AirfieldStructureLayout.Catalog.Count);
+        Assert.Equal(36, AirfieldStructureLayout.Catalog.Count);
 
         foreach (AirfieldModelSpec spec in AirfieldStructureLayout.Catalog.Values)
         {
             string glb = Path.Combine(modelsDir, $"{spec.ModelId}.glb");
+            string importSidecar = Path.Combine(modelsDir, $"{spec.ModelId}.glb.import");
             Assert.True(File.Exists(glb), $"Missing authored GLB: {glb}");
+            Assert.True(File.Exists(importSidecar), $"Missing Godot .import sidecar: {importSidecar}");
             Assert.True(new FileInfo(glb).Length > 1000, $"GLB unexpectedly empty: {glb}");
             Assert.InRange(spec.Triangles, 50, 3000);
             Assert.InRange(spec.MaterialSurfaces, 1, 6);
@@ -141,6 +151,26 @@ public sealed class AirfieldStructureLayoutTests
         Assert.Contains("lw-flak-position", feldModels);
         Assert.Contains("raf-blast-pen-camo", feldModels);
 
+        var desertModels = AirfieldStructureLayout.PlacementsFor(AirfieldSurfaceProfile.DesertAlg)
+            .Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("desert-sandbag-pen", desertModels);
+        Assert.Contains("desert-tent-camp", desertModels);
+        Assert.Contains("desert-stone-watchhouse", desertModels);
+        Assert.DoesNotContain("raf-blister-hangar", desertModels);
+        Assert.DoesNotContain("raf-nissen-hut", desertModels);
+
+        var vvsModels = AirfieldStructureLayout.PlacementsFor(AirfieldSurfaceProfile.VvsPermanent)
+            .Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("vvs-hangar-arch", vvsModels);
+        Assert.Contains("vvs-kaponir", vvsModels);
+        Assert.Contains("vvs-control-tower", vvsModels);
+
+        var medModels = AirfieldStructureLayout.PlacementsFor(AirfieldSurfaceProfile.RegiaAeronauticaMed)
+            .Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("ita-hangar-nervi", medModels);
+        Assert.Contains("ita-palazzina-comando", medModels);
+        Assert.Contains("med-stone-blast-pen", medModels);
+
         foreach (AirfieldSurfaceProfile profile in AllProfiles)
         {
             AirfieldProfileBudget budget = AirfieldStructureLayout.ComputeBudget(profile);
@@ -234,7 +264,7 @@ public sealed class AirfieldStructureLayoutTests
         AirfieldCatalog catalog = AirfieldCatalog.Load(airfieldsJson);
         AirfieldProfileLibrary library = AirfieldProfileLibrary.Load(airfieldsJson);
 
-        Assert.Equal(27, catalog.Specs.Count);
+        Assert.True(catalog.Specs.Count >= 950, $"Expected >= 950 airfields, got {catalog.Specs.Count}");
 
         foreach (AirfieldSpec airfield in catalog.Specs)
         {
@@ -350,6 +380,49 @@ public sealed class AirfieldStructureLayoutTests
                 seat.NormalX * seat.NormalX + seat.NormalY * seat.NormalY + seat.NormalZ * seat.NormalZ);
             Assert.InRange(normLen, 0.9999, 1.0001);
             Assert.InRange(seat.NormalY, 0.98, 1.0);
+        }
+    }
+
+    [Fact]
+    public void SecondaryRunwayClearance_ExcludesCrossingStripEncroachmentFromProps()
+    {
+        var spec = new AirfieldSpec(
+            Id: "test-tri",
+            Name: "Test Triangular",
+            Country: "GB",
+            ProfileId: "raf-bomber-class-a",
+            Latitude: 52.8,
+            Longitude: 0.4,
+            HeadingDeg: 0.0,
+            LengthMeters: 1600.0,
+            WidthMeters: 45.0,
+            Runways: new[]
+            {
+                new AirfieldRunwaySpec("rwy-00", 52.8, 0.4, 0.0, 1600.0, 45.0),
+                new AirfieldRunwaySpec("rwy-06", 52.8, 0.4, 60.0, 1200.0, 45.0),
+            });
+        AirfieldPlacementSpec placement = AirfieldCatalog.Resolve(spec);
+
+        // Along x = +80, along = 800 + 80 / tan(60 deg) = 846.19 lies directly on secondary strip centreline -> blocked.
+        Assert.False(AirfieldStructureLayout.IsClearOfSecondaryRunways(
+            in placement, localX: 80.0, localAlong: 846.19, halfWidthX: 2.0, halfLengthY: 2.0, yawDeg: 0.0));
+        // Far away in southeast clear quadrant -> clear.
+        Assert.True(AirfieldStructureLayout.IsClearOfSecondaryRunways(
+            in placement, localX: 120.0, localAlong: 200.0, halfWidthX: 2.0, halfLengthY: 2.0, yawDeg: 0.0));
+
+        IReadOnlyList<AirfieldPropPlacement> planned = AirfieldStructureLayout.PlanProps(
+            AirfieldSurfaceProfile.RafBomberClassA,
+            placement.LengthMeters,
+            placement.WidthMeters,
+            placement.Id,
+            placement);
+        foreach (AirfieldPropPlacement prop in planned)
+        {
+            AirfieldPropSpec pSpec = AirfieldStructureLayout.PropCatalog[prop.Kind];
+            Assert.True(
+                AirfieldStructureLayout.IsClearOfSecondaryRunways(
+                    in placement, prop.EastOffset, prop.Along, pSpec.HalfWidthMeters, pSpec.HalfLengthMeters, prop.YawDeg),
+                $"Prop {prop.Tag} encroaches secondary runway.");
         }
     }
 }
