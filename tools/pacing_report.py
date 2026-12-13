@@ -1,0 +1,458 @@
+#!/usr/bin/env python3
+"""Frame-pacing metrics for ``--pacing-trace`` CSVs (spec 0038).
+
+Each CSV row is one presented frame (see ``game/scripts/World/PacingTraceModel.cs``):
+``frame_ms`` is the wall-clock interval between two ends of Godot's idle pass, ``ticks``
+the physics steps run in that interval and ``shown_ms`` the simulated time the drawn
+aircraft pose advanced (displacement along the velocity divided by the speed).
+
+Per trace:
+
+``p50/p95/p99/max``  frame-interval percentiles (nearest rank, as ``[globe-profile]``).
+``spike``            p95 - p50, and the share of frames longer than 1.5 x the median.
+``spike frames``     frames longer than median + max(1 ms, 10 % of the median); their
+                     dominant period (median gap, spectral peak, autocorrelation) and, for every
+                     other column, the mean in spike frames and in the one and two frames
+                     before a spike versus normal frames (attribution: work requested in
+                     frame k is often paid one or two frames later).
+``judder``           RMS and p99 of shown_ms - frame_ms (motion shown per frame versus real
+                     time per frame); also for sim_ms and the camera.
+``ticks``            how often 0/1/2/3/... physics steps ran per frame.
+``view motion``      for a turning view (head tracking): per-frame yaw step error against the
+                     smoothed rate, and the share of frames that repeat the previous head pose.
+``refresh``          frame intervals in multiples of the display refresh: histogram, the
+                     share at the median multiple and within +-1 multiple of it. Printed
+                     for VSync runs (or with --refresh-hz).
+
+    python3 tools/pacing_report.py <trace.csv>... [--refresh-hz 160] [--json out.json]
+    python3 tools/pacing_report.py --compare a.csv b.csv
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+
+SKIP_ATTRIBUTION = {"frame", "t_ms", "frame_ms", "origin_epoch", "view_yaw_deg", "view_pitch_deg",
+                    "speed_mps", "shown_ms", "shown_cam_ms", "sim_ms"}
+STREAM_COLUMNS = ("st_terrain_ms", "st_far_ms", "st_struct_ms", "st_osm_ms", "st_forest_ms",
+                  "st_water_ms", "st_aircraft_ms")
+KEY_ATTRIBUTION = ("subviewports", "draw_calls", "ticks", "physics_ms", "process_ms", "other_ms",
+                   "gpu_ms", "render_cpu_ms", "render_setup_ms", "stream_ms", "gc0", "gc1", "gc_pause_ms",
+                   "alloc_kb", "alloc_total_kb", "ht_packets")
+
+
+class Trace:
+    def __init__(self, path: Path, meta: dict, columns: dict[str, np.ndarray]):
+        self.path = path
+        self.meta = meta
+        self.columns = columns
+
+    @property
+    def name(self) -> str:
+        return self.path.stem
+
+    def __getitem__(self, key: str) -> np.ndarray:
+        return self.columns[key]
+
+    def __contains__(self, key: str) -> bool:
+        return key in self.columns
+
+
+def load_trace(path: Path) -> Trace:
+    meta: dict = {}
+    header: list[str] | None = None
+    rows: list[list[float]] = []
+    with path.open(encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith("#"):
+                try:
+                    meta = json.loads(line[1:].strip())
+                except json.JSONDecodeError:
+                    meta = {}
+                continue
+            if header is None:
+                header = line.split(",")
+                continue
+            rows.append([float(v) if v not in ("", "nan") else math.nan for v in line.split(",")])
+    if header is None:
+        raise ValueError(f"{path}: no CSV header")
+    data = np.array(rows, dtype=np.float64).reshape(len(rows), len(header))
+    columns = {name: data[:, i] for i, name in enumerate(header)}
+    stream = [columns[c] for c in STREAM_COLUMNS if c in columns]
+    if stream:
+        columns["stream_ms"] = np.sum(stream, axis=0)
+    return Trace(path, meta, columns)
+
+
+def pct(values: np.ndarray, p: float) -> float:
+    """Nearest-rank percentile (values[ceil(n p) - 1] of the sorted array)."""
+    v = np.sort(values[np.isfinite(values)])
+    if v.size == 0:
+        return math.nan
+    return float(v[max(0, min(v.size - 1, math.ceil(v.size * p) - 1))])
+
+
+def rms(values: np.ndarray) -> float:
+    v = values[np.isfinite(values)]
+    return float(np.sqrt(np.mean(v * v))) if v.size else math.nan
+
+
+def spike_mask(frame_ms: np.ndarray, rel_excess: float, min_excess_ms: float) -> tuple[np.ndarray, float]:
+    median = pct(frame_ms, 0.5)
+    threshold = median + max(min_excess_ms, rel_excess * median)
+    return frame_ms > threshold, threshold
+
+
+def periodicity(t_ms: np.ndarray, frame_ms: np.ndarray, spikes: np.ndarray,
+                max_lag_ms: float = 1000.0, grid_ms: float = 0.5) -> dict:
+    """Dominant period of the spike train: median gap and autocorrelation peak."""
+    out: dict = {"spikes": int(spikes.sum())}
+    times = t_ms[spikes]
+    if times.size >= 3:
+        gaps = np.diff(times)
+        out["gap_median_ms"] = float(np.median(gaps))
+        out["gap_p25_ms"] = float(np.percentile(gaps, 25))
+        out["gap_p75_ms"] = float(np.percentile(gaps, 75))
+        out["gap_hz"] = 1000.0 / out["gap_median_ms"] if out["gap_median_ms"] > 0 else math.nan
+    if times.size < 4 or t_ms.size < 8:
+        return out
+    # Impulse train on a uniform grid, one pulse per spike frame spread over its duration;
+    # autocorrelation peak beyond two median frames is the dominant period.
+    start = float(t_ms[0] - frame_ms[0])
+    n = int(math.ceil((float(t_ms[-1]) - start) / grid_ms)) + 1
+    series = np.zeros(n)
+    for t, f in zip(times, frame_ms[spikes]):
+        a = int((t - f - start) / grid_ms)
+        b = max(a + 1, int((t - start) / grid_ms))
+        series[max(0, a):min(n, b)] = 1.0
+    series -= series.mean()
+    size = 1 << int(math.ceil(math.log2(2 * n)))
+    spectrum = np.fft.rfft(series, size)
+    # Spectral peak of the spike train (the pulses span a frame, so harmonics are damped).
+    freqs = np.fft.rfftfreq(size, d=grid_ms / 1000.0)
+    median_frame = pct(frame_ms, 0.5)
+    band = (freqs >= 0.5) & (freqs <= min(60.0, 500.0 / median_frame))
+    if band.any():
+        power = np.abs(spectrum[band]) ** 2
+        k = int(np.argmax(power))
+        out["spectral_hz"] = float(freqs[band][k])
+        out["spectral_period_ms"] = 1000.0 / out["spectral_hz"]
+    # Autocorrelation: first local maximum at least half the highest one, beyond two frames
+    # (beats between the spike source and the frame rate make later multiples stronger).
+    acf = np.fft.irfft(spectrum * np.conj(spectrum), size)[:n]
+    if acf[0] <= 0:
+        return out
+    acf /= acf[0]
+    lo = int(2.0 * median_frame / grid_ms)
+    hi = min(n - 1, int(max_lag_ms / grid_ms))
+    if hi <= lo + 2:
+        return out
+    window = acf[lo:hi]
+    peak = float(window.max())
+    idx = int(np.argmax(window))
+    for i in range(1, window.size - 1):
+        if window[i] >= window[i - 1] and window[i] >= window[i + 1] and window[i] >= 0.5 * peak:
+            idx = i
+            break
+    lag = (lo + idx) * grid_ms
+    out["acf_period_ms"] = lag
+    out["acf_hz"] = 1000.0 / lag
+    out["acf_peak"] = float(window[idx])
+    return out
+
+
+def refresh_histogram(frame_ms: np.ndarray, refresh_hz: float) -> dict:
+    refresh_ms = 1000.0 / refresh_hz
+    multiples = np.maximum(1, np.rint(frame_ms / refresh_ms)).astype(int)
+    median_multiple = int(max(1, round(pct(frame_ms, 0.5) / refresh_ms)))
+    hist = {}
+    for m in range(1, 7):
+        hist[str(m)] = float(np.mean(multiples == m))
+    hist["7+"] = float(np.mean(multiples >= 7))
+    return {
+        "refresh_hz": refresh_hz,
+        "median_multiple": median_multiple,
+        "histogram": hist,
+        "same_multiple": float(np.mean(multiples == median_multiple)),
+        "within_1_multiple": float(np.mean(np.abs(multiples - median_multiple) <= 1)),
+        "within_1_refresh_ms": float(np.mean(np.abs(frame_ms - pct(frame_ms, 0.5)) <= refresh_ms)),
+    }
+
+
+def attribution(trace: Trace, spikes: np.ndarray) -> dict:
+    """Mean of each column in normal frames, spike frames and the 1-2 frames before a spike."""
+    n = spikes.size
+    normal = ~spikes
+    # Exclude frames adjacent to spikes from the normal baseline.
+    near = np.zeros(n, dtype=bool)
+    for lag in (1, 2):
+        near[:-lag] |= spikes[lag:]
+        near[lag:] |= spikes[:-lag]
+    normal &= ~near
+    before1 = np.zeros(n, dtype=bool)
+    before1[:-1] = spikes[1:]
+    before2 = np.zeros(n, dtype=bool)
+    before2[:-2] = spikes[2:]
+    out = {}
+    for name, values in trace.columns.items():
+        if name in SKIP_ATTRIBUTION:
+            continue
+
+        def mean(mask: np.ndarray) -> float:
+            v = values[mask]
+            v = v[np.isfinite(v)]
+            return float(v.mean()) if v.size else math.nan
+
+        out[name] = {"normal": mean(normal), "spike": mean(spikes),
+                     "before1": mean(before1), "before2": mean(before2)}
+    return out
+
+
+def view_motion(t_ms: np.ndarray, frame_ms: np.ndarray, yaw_deg: np.ndarray, ht_age_ms: np.ndarray,
+                smooth_ms: float = 150.0) -> dict:
+    """Angular view judder (head tracking): per-frame yaw step versus the smoothed yaw rate.
+
+    ``yaw_step_rms_deg`` is the RMS of (yaw step - smoothed rate x frame interval);
+    ``yaw_stale_share`` the share of frames whose yaw did not change while the view was
+    turning (> 0.5 deg/s), i.e. frames that repeat the previous head pose.
+    """
+    out: dict = {}
+    if yaw_deg.size < 8 or float(np.nanmax(yaw_deg) - np.nanmin(yaw_deg)) < 1.0:
+        return out
+    step = np.diff(np.unwrap(np.radians(yaw_deg))) * 180.0 / math.pi
+    dt = frame_ms[1:]
+    t = t_ms[1:]
+    # Smoothed angular rate: least-squares slope of yaw over a +-smooth_ms/2 window.
+    yaw = np.unwrap(np.radians(yaw_deg)) * 180.0 / math.pi
+    rate = np.empty(step.size)
+    half = smooth_ms / 2.0
+    lo = hi = 0
+    for i in range(step.size):
+        centre = t[i]
+        while t_ms[lo] < centre - half:
+            lo += 1
+        while hi + 1 < t_ms.size and t_ms[hi + 1] <= centre + half:
+            hi += 1
+        tt = t_ms[lo:hi + 1]
+        yy = yaw[lo:hi + 1]
+        rate[i] = np.polyfit(tt, yy, 1)[0] if tt.size >= 3 else math.nan
+    expected = rate * dt
+    err = step - expected
+    turning = np.abs(rate) * 1000.0 > 0.5
+    out["yaw_rate_rms_deg_s"] = rms(rate * 1000.0)
+    out["yaw_step_rms_deg"] = rms(err)
+    out["yaw_step_p99_deg"] = pct(np.abs(err), 0.99)
+    out["yaw_stale_share"] = float(np.mean(np.abs(step[turning]) < 1e-4)) if turning.any() else math.nan
+    ages = ht_age_ms[ht_age_ms >= 0]
+    if ages.size:
+        out["ht_age_p50_ms"] = pct(ages, 0.5)
+        out["ht_age_p99_ms"] = pct(ages, 0.99)
+    return out
+
+
+def analyse(trace: Trace, refresh_hz: float | None, spike_rel: float, spike_min_ms: float) -> dict:
+    frame = trace["frame_ms"]
+    seconds = float(np.nansum(frame)) / 1000.0
+    p50, p95 = pct(frame, 0.5), pct(frame, 0.95)
+    spikes, threshold = spike_mask(frame, spike_rel, spike_min_ms)
+    shown = trace["shown_ms"] - frame
+    ticks = trace["ticks"].astype(int)
+    tick_counts = {str(t): int(np.sum(ticks == t)) for t in range(int(ticks.min()), int(ticks.max()) + 1)} \
+        if ticks.size else {}
+    vsync = str(trace.meta.get("vsync", "")).lower()
+    vsync_on = vsync not in ("", "disabled", "headless")
+    hz = refresh_hz or trace.meta.get("refresh_hz") or 160.0
+    if not hz or hz <= 0:
+        hz = 160.0
+    result = {
+        "file": str(trace.path),
+        "vsync": trace.meta.get("vsync"),
+        "quality": trace.meta.get("quality"),
+        "size": trace.meta.get("render_size") or trace.meta.get("size"),
+        "frames": int(frame.size),
+        "seconds": seconds,
+        "fps": frame.size / seconds if seconds > 0 else math.nan,
+        "p50_ms": p50,
+        "p95_ms": p95,
+        "p99_ms": pct(frame, 0.99),
+        "max_ms": float(np.nanmax(frame)) if frame.size else math.nan,
+        "spike_ms": p95 - p50,
+        "over_1_5x_median": float(np.mean(frame > 1.5 * p50)),
+        "spike_threshold_ms": threshold,
+        "spike_share": float(np.mean(spikes)),
+        "judder_rms_ms": rms(shown),
+        "judder_p99_ms": pct(np.abs(shown), 0.99),
+        "sim_judder_rms_ms": rms(trace["sim_ms"] - frame),
+        "cam_judder_rms_ms": rms(trace["shown_cam_ms"] - frame) if "shown_cam_ms" in trace else math.nan,
+        "ticks": tick_counts,
+        "gpu_p50_ms": pct(trace["gpu_ms"], 0.5),
+        "gpu_p99_ms": pct(trace["gpu_ms"], 0.99),
+        "process_p50_ms": pct(trace["process_ms"], 0.5),
+        "physics_p50_ms": pct(trace["physics_ms"], 0.5),
+        "other_p50_ms": pct(trace["other_ms"], 0.5),
+        "gc": {k: int(np.nansum(trace[k])) for k in ("gc0", "gc1", "gc2")},
+        "gc_pause_ms": float(np.nansum(trace["gc_pause_ms"])),
+        "gc_pause_max_ms": float(np.nanmax(trace["gc_pause_ms"])) if frame.size else 0.0,
+        "alloc_main_mb_s": float(np.nansum(trace["alloc_kb"])) / 1024.0 / seconds if seconds > 0 else math.nan,
+        "alloc_total_mb_s": float(np.nansum(trace["alloc_total_kb"])) / 1024.0 / seconds if seconds > 0 else math.nan,
+        "subviewport_hz": float(np.nansum(trace["subviewports"])) / seconds if seconds > 0 else math.nan,
+        "ht_packet_hz": float(np.nansum(trace["ht_packets"])) / seconds if seconds > 0 else math.nan,
+        "view_yaw_deg_mean": float(np.nanmean(trace["view_yaw_deg"])),
+        "view_yaw_deg_range": [float(np.nanmin(trace["view_yaw_deg"])), float(np.nanmax(trace["view_yaw_deg"]))],
+        "view_pitch_deg_mean": float(np.nanmean(trace["view_pitch_deg"])),
+        "view_motion": view_motion(trace["t_ms"], frame, trace["view_yaw_deg"], trace["ht_age_ms"]),
+        "periodicity": periodicity(trace["t_ms"], frame, spikes),
+        "attribution": attribution(trace, spikes),
+        "vsync_on": vsync_on,
+        "refresh": refresh_histogram(frame, float(hz)),
+    }
+    return result
+
+
+def fmt(v: float, width: int = 7, digits: int = 2) -> str:
+    if v is None or (isinstance(v, float) and not math.isfinite(v)):
+        return f"{'-':>{width}}"
+    return f"{v:>{width}.{digits}f}"
+
+
+def ticks_text(counts: dict) -> str:
+    total = sum(counts.values()) or 1
+    return " ".join(f"{k}:{100.0 * v / total:.0f}%" for k, v in counts.items() if v)
+
+
+def print_table(results: dict[str, dict]) -> None:
+    print(f"{'trace':<44}{'frames':>7}{'p50':>7}{'p95':>7}{'p99':>7}{'max':>7}{'spike':>7}"
+          f"{'>1.5x':>7}{'judder':>7}{'gpu50':>7}{'vs=':>6}{'vs±1':>6}  ticks/frame")
+    for name, r in results.items():
+        refresh = r["refresh"]
+        same = f"{100 * refresh['same_multiple']:5.1f}" if r["vsync_on"] else f"{'-':>5}"
+        within = f"{100 * refresh['within_1_multiple']:5.1f}" if r["vsync_on"] else f"{'-':>5}"
+        print(f"{name:<44}{r['frames']:>7d}{fmt(r['p50_ms'])}{fmt(r['p95_ms'])}{fmt(r['p99_ms'])}"
+              f"{fmt(r['max_ms'])}{fmt(r['spike_ms'])}{fmt(100 * r['over_1_5x_median'], 6, 1)}%"
+              f"{fmt(r['judder_rms_ms'])}{fmt(r['gpu_p50_ms'])} {same} {within}  {ticks_text(r['ticks'])}")
+
+
+def print_detail(name: str, r: dict, show_refresh: bool) -> None:
+    print(f"\n== {name}  ({r['quality']}, {r['size']}, vsync={r['vsync']}, {r['frames']} frames, "
+          f"{r['seconds']:.1f} s, {r['fps']:.1f} fps)")
+    print(f"  frame p50/p95/p99/max  {r['p50_ms']:.2f} / {r['p95_ms']:.2f} / {r['p99_ms']:.2f} / {r['max_ms']:.2f} ms"
+          f"   spike p95-p50 {r['spike_ms']:.2f} ms   >1.5x median {100 * r['over_1_5x_median']:.1f} %")
+    print(f"  split p50: process {r['process_p50_ms']:.2f}  physics {r['physics_p50_ms']:.2f}  "
+          f"other (render+present wait) {r['other_p50_ms']:.2f}  gpu(main viewport) {r['gpu_p50_ms']:.2f} ms")
+    print(f"  judder shown-frame rms {r['judder_rms_ms']:.2f} ms  p99 {r['judder_p99_ms']:.2f} ms   "
+          f"(sim {r['sim_judder_rms_ms']:.2f}, camera {r['cam_judder_rms_ms']:.2f})   ticks {ticks_text(r['ticks'])}")
+    print(f"  gc0/1/2 {r['gc']['gc0']}/{r['gc']['gc1']}/{r['gc']['gc2']}  pause {r['gc_pause_ms']:.2f} ms "
+          f"(max {r['gc_pause_max_ms']:.2f})  alloc main {r['alloc_main_mb_s']:.2f} MB/s  total "
+          f"{r['alloc_total_mb_s']:.2f} MB/s   subviewport renders {r['subviewport_hz']:.1f}/s   "
+          f"head-tracking packets {r['ht_packet_hz']:.1f}/s")
+    print(f"  view yaw {r['view_yaw_deg_mean']:.1f} deg (range {r['view_yaw_deg_range'][0]:.1f}.."
+          f"{r['view_yaw_deg_range'][1]:.1f})  pitch {r['view_pitch_deg_mean']:.1f} deg")
+    vm = r.get("view_motion") or {}
+    if vm:
+        line = (f"  view motion: yaw rate rms {vm['yaw_rate_rms_deg_s']:.1f} deg/s  step error rms "
+                f"{vm['yaw_step_rms_deg']:.4f} deg (p99 {vm['yaw_step_p99_deg']:.4f})  "
+                f"stale-pose frames {100 * vm['yaw_stale_share']:.1f} %")
+        if "ht_age_p50_ms" in vm:
+            line += f"  head sample age p50/p99 {vm['ht_age_p50_ms']:.1f}/{vm['ht_age_p99_ms']:.1f} ms"
+        print(line)
+    per = r["periodicity"]
+    line = f"  spikes (> {r['spike_threshold_ms']:.2f} ms): {per['spikes']} ({100 * r['spike_share']:.1f} %)"
+    if "gap_median_ms" in per:
+        line += f"  median gap {per['gap_median_ms']:.1f} ms ({per['gap_hz']:.1f} Hz, IQR {per['gap_p25_ms']:.1f}-{per['gap_p75_ms']:.1f})"
+    if "spectral_hz" in per:
+        line += f"  spectrum {per['spectral_hz']:.1f} Hz"
+    if "acf_period_ms" in per:
+        line += f"  autocorr {per['acf_period_ms']:.1f} ms (r={per['acf_peak']:.2f})"
+    print(line)
+    if per["spikes"]:
+        print(f"  {'attribution':<18}{'normal':>9}{'spike':>9}{'spike-1':>9}{'spike-2':>9}")
+        attr = r["attribution"]
+        for key in KEY_ATTRIBUTION:
+            if key in attr:
+                a = attr[key]
+                print(f"  {key:<18}{fmt(a['normal'], 9, 3)}{fmt(a['spike'], 9, 3)}{fmt(a['before1'], 9, 3)}"
+                      f"{fmt(a['before2'], 9, 3)}")
+    if show_refresh:
+        ref = r["refresh"]
+        hist = "  ".join(f"{k}x:{100 * v:.1f}%" for k, v in ref["histogram"].items() if v > 0)
+        print(f"  refresh {ref['refresh_hz']:.0f} Hz multiples: {hist}")
+        print(f"  median multiple {ref['median_multiple']}  same {100 * ref['same_multiple']:.1f} %  "
+              f"within ±1 multiple {100 * ref['within_1_multiple']:.1f} %  "
+              f"within ±1 refresh (ms) {100 * ref['within_1_refresh_ms']:.1f} %")
+
+
+COMPARE_KEYS = ("p50_ms", "p95_ms", "p99_ms", "max_ms", "spike_ms", "over_1_5x_median", "spike_share",
+                "judder_rms_ms", "judder_p99_ms", "gpu_p50_ms", "process_p50_ms", "physics_p50_ms",
+                "other_p50_ms", "gc_pause_ms", "alloc_main_mb_s", "subviewport_hz")
+
+
+def print_compare(a_name: str, a: dict, b_name: str, b: dict) -> dict:
+    print(f"\n{'metric':<20}{a_name[:24]:>26}{b_name[:24]:>26}{'delta':>10}{'rel':>9}")
+    out = {}
+    for key in COMPARE_KEYS:
+        va, vb = a[key], b[key]
+        delta = vb - va
+        rel = delta / va if va not in (0, None) and math.isfinite(va) and va != 0 else math.nan
+        out[key] = {"a": va, "b": vb, "delta": delta, "rel": rel}
+        rel_text = f"{100 * rel:8.1f}%" if math.isfinite(rel) else f"{'-':>9}"
+        print(f"{key:<20}{fmt(va, 26, 3)}{fmt(vb, 26, 3)}{fmt(delta, 10, 3)}{rel_text}")
+    return out
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("traces", nargs="*", type=Path)
+    parser.add_argument("--refresh-hz", type=float, help="display refresh (default: the trace's, else 160)")
+    parser.add_argument("--spike-rel", type=float, default=0.10,
+                        help="spike frame: longer than median + max(min-ms, rel x median)")
+    parser.add_argument("--spike-min-ms", type=float, default=1.0)
+    parser.add_argument("--compare", nargs=2, type=Path, metavar=("A", "B"))
+    parser.add_argument("--table", action="store_true", help="summary table only, no per-trace detail")
+    parser.add_argument("--json", type=Path)
+    args = parser.parse_args(argv)
+
+    paths = list(args.traces)
+    if args.compare:
+        paths = [p for p in paths if p not in args.compare] + list(args.compare)
+    if not paths:
+        parser.error("no trace CSV given")
+    results: dict[str, dict] = {}
+    for path in paths:
+        try:
+            trace = load_trace(path)
+        except (OSError, ValueError) as exc:
+            print(f"{path}: {exc}", file=sys.stderr)
+            return 1
+        if trace["frame_ms"].size < 8:
+            print(f"{path}: only {trace['frame_ms'].size} frames", file=sys.stderr)
+            return 1
+        key = trace.name if trace.name not in results else str(path)
+        results[key] = analyse(trace, args.refresh_hz, args.spike_rel, args.spike_min_ms)
+
+    print_table(results)
+    if not args.table:
+        for name, r in results.items():
+            print_detail(name, r, show_refresh=r["vsync_on"] or args.refresh_hz is not None)
+    output: dict = {"traces": results}
+    if args.compare:
+        a = load_trace(args.compare[0]).name
+        b = load_trace(args.compare[1]).name
+        a_key = a if a in results else str(args.compare[0])
+        b_key = b if b in results and b != a else str(args.compare[1])
+        output["compare"] = print_compare(a_key, results[a_key], b_key, results[b_key])
+    if args.json:
+        args.json.write_text(json.dumps(output, indent=2, default=float) + "\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,181 @@
+"""Unit tests for the frame-pacing report (spec 0038).
+
+Run: python3 -m unittest tests/python/test_pacing_report.py
+Synthetic traces only; no game run.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import math
+import re
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+import pacing_report  # noqa: E402
+
+TICK_MS = 1000.0 / 240.0
+
+
+def csharp_columns() -> list[str]:
+    """The CSV header the game writes (PacingTraceBuffer.Columns)."""
+    source = (ROOT / "game/scripts/World/PacingTraceModel.cs").read_text(encoding="utf-8")
+    block = re.search(r"Columns\s*=\s*\[(.*?)\];", source, re.S)
+    assert block, "Columns array not found"
+    return re.findall(r'"([a-z0-9_]+)"', block.group(1))
+
+
+COLUMNS = csharp_columns()
+
+
+def write_trace(path: Path, frames: list[dict], vsync: str = "Disabled", refresh_hz: float = 160.0) -> Path:
+    meta = {"vsync": vsync, "refresh_hz": refresh_hz, "quality": "ultra", "size": "3608x2030"}
+    lines = ["# " + json.dumps(meta), ",".join(COLUMNS)]
+    t = 0.0
+    for i, f in enumerate(frames):
+        t += f["frame_ms"]
+        row = {c: 0.0 for c in COLUMNS}
+        row.update({"frame": i, "t_ms": t, "view_yaw_deg": -90.0, "view_pitch_deg": -10.0, "speed_mps": 120.0})
+        row.update(f)
+        row.setdefault("sim_ms", row["ticks"] * TICK_MS)
+        row.setdefault("shown_ms", row["sim_ms"])
+        row.setdefault("shown_cam_ms", row["shown_ms"])
+        lines.append(",".join(str(row[c]) for c in COLUMNS))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def accumulate_ticks(frame_ms: list[float]) -> list[int]:
+    acc, out = 0.0, []
+    for f in frame_ms:
+        acc += f
+        n = int(acc // TICK_MS)
+        acc -= n * TICK_MS
+        out.append(n)
+    return out
+
+
+def analyse(path: Path, **kwargs) -> dict:
+    return pacing_report.analyse(pacing_report.load_trace(path), kwargs.get("refresh_hz"), 0.10, 1.0)
+
+
+class PacingReportTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_report_reads_every_column_the_game_writes(self) -> None:
+        for name in ("frame_ms", "t_ms", "ticks", "sim_ms", "shown_ms", "physics_ms", "process_ms",
+                     "other_ms", "gpu_ms", "subviewports", "gc0", "gc_pause_ms", "alloc_kb",
+                     "alloc_total_kb", "ht_packets", "view_yaw_deg", "st_struct_ms"):
+            self.assertIn(name, COLUMNS)
+
+    def test_clean_interpolated_trace_has_no_spikes_or_judder(self) -> None:
+        frame_ms = [6.25 + 0.05 * math.sin(i * 0.7) for i in range(3000)]
+        ticks = accumulate_ticks(frame_ms)
+        frames = [{"frame_ms": f, "ticks": n, "shown_ms": f, "gpu_ms": 5.5} for f, n in zip(frame_ms, ticks)]
+        r = analyse(write_trace(self.dir / "clean.csv", frames, vsync="Enabled"))
+        self.assertLess(r["spike_ms"], 0.2)
+        self.assertLess(r["judder_rms_ms"], 0.01)
+        self.assertEqual(r["over_1_5x_median"], 0.0)
+        self.assertEqual(r["periodicity"]["spikes"], 0)
+        self.assertTrue(r["vsync_on"])
+        self.assertEqual(r["refresh"]["median_multiple"], 1)
+        self.assertGreater(r["refresh"]["same_multiple"], 0.999)
+        # Tick-quantised sim advance is still visible in the sim column.
+        self.assertGreater(r["sim_judder_rms_ms"], 1.0)
+
+    def test_15hz_spike_train_is_detected_and_attributed(self) -> None:
+        frames, t, next_spike = [], 0.0, 1000.0 / 15.0
+        for i in range(3600):
+            spike = t >= next_spike
+            if spike:
+                next_spike += 1000.0 / 15.0
+            frames.append({"frame_ms": 11.0 if spike else 7.0, "gpu_ms": 6.6})
+            t += frames[-1]["frame_ms"]
+        # The renders are requested two frames before the long frame (as the mirror is).
+        for i, f in enumerate(frames):
+            if i + 2 < len(frames) and frames[i + 2]["frame_ms"] > 10.0:
+                f["subviewports"] = 1
+        ticks = accumulate_ticks([f["frame_ms"] for f in frames])
+        for f, n in zip(frames, ticks):
+            f["ticks"] = n
+        r = analyse(write_trace(self.dir / "spikes.csv", frames))
+        self.assertGreater(r["spike_ms"], 3.5)
+        per = r["periodicity"]
+        self.assertAlmostEqual(per["gap_median_ms"], 1000.0 / 15.0, delta=8.0)
+        self.assertAlmostEqual(per["spectral_hz"], 15.0, delta=1.0)
+        self.assertAlmostEqual(per["acf_period_ms"], 1000.0 / 15.0, delta=8.0)
+        attr = r["attribution"]["subviewports"]
+        self.assertGreater(attr["before2"], 0.9)
+        self.assertLess(attr["normal"], 0.05)
+        self.assertLess(attr["spike"], 0.05)
+
+    def test_tick_quantised_motion_shows_judder(self) -> None:
+        frame_ms = [7.0] * 3000
+        ticks = accumulate_ticks(frame_ms)
+        frames = [{"frame_ms": f, "ticks": n} for f, n in zip(frame_ms, ticks)]
+        r = analyse(write_trace(self.dir / "quantised.csv", frames))
+        self.assertLess(r["spike_ms"], 0.01)
+        self.assertEqual(set(r["ticks"]), {"1", "2"})
+        # 7 ms frames drawn at 4.17 / 8.33 ms of sim advance: RMS error ~2 ms.
+        self.assertGreater(r["judder_rms_ms"], 1.5)
+        self.assertGreater(r["judder_p99_ms"], 2.5)
+
+    def test_head_pose_held_between_packets_is_reported_stale(self) -> None:
+        # 7 ms frames, yaw sweeping at 5 deg/s but only updated by 60 Hz head packets.
+        frames, t = [], 0.0
+        for i in range(2000):
+            t += 7.0
+            packet_t = math.floor(t / (1000.0 / 60.0)) * (1000.0 / 60.0)
+            frames.append({"frame_ms": 7.0, "ticks": 2, "view_yaw_deg": -90.0 + 0.005 * packet_t,
+                           "ht_age_ms": t - packet_t})
+        r = analyse(write_trace(self.dir / "head.csv", frames))
+        vm = r["view_motion"]
+        self.assertAlmostEqual(vm["yaw_rate_rms_deg_s"], 5.0, delta=0.3)
+        self.assertGreater(vm["yaw_stale_share"], 0.5)
+        self.assertGreater(vm["yaw_step_rms_deg"], 0.02)
+        # A smooth per-frame yaw has no stale frames and a negligible step error.
+        smooth = [dict(f, view_yaw_deg=-90.0 + 0.005 * 7.0 * (i + 1)) for i, f in enumerate(frames)]
+        vm = analyse(write_trace(self.dir / "smooth.csv", smooth))["view_motion"]
+        self.assertEqual(vm["yaw_stale_share"], 0.0)
+        self.assertLess(vm["yaw_step_rms_deg"], 1e-6)
+
+    def test_vsync_histogram_counts_refresh_multiples(self) -> None:
+        refresh = 1000.0 / 160.0
+        frame_ms = [refresh * (2 if i % 2 else 3) for i in range(2000)]
+        frames = [{"frame_ms": f, "ticks": 3} for f in frame_ms]
+        r = analyse(write_trace(self.dir / "vsync.csv", frames, vsync="Enabled"))
+        hist = r["refresh"]["histogram"]
+        self.assertAlmostEqual(hist["2"], 0.5, places=3)
+        self.assertAlmostEqual(hist["3"], 0.5, places=3)
+        self.assertLess(r["refresh"]["same_multiple"], 0.6)
+        self.assertEqual(r["refresh"]["within_1_multiple"], 1.0)
+
+    def test_cli_compare_and_json(self) -> None:
+        frames = [{"frame_ms": 7.0 + (i % 3) * 0.1, "ticks": 2} for i in range(500)]
+        a = write_trace(self.dir / "a.csv", frames)
+        b = write_trace(self.dir / "b.csv", frames)
+        out_json = self.dir / "out.json"
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = pacing_report.main([str(a), "--compare", str(a), str(b), "--json", str(out_json)])
+        self.assertEqual(rc, 0)
+        data = json.loads(out_json.read_text(encoding="utf-8"))
+        self.assertEqual(set(data["traces"]), {"a", "b"})
+        self.assertAlmostEqual(data["compare"]["p50_ms"]["delta"], 0.0)
+        self.assertIn("spike", buf.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
