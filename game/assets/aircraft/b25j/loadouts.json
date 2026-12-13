@@ -12,6 +12,31 @@
         { "store": "an-m64-500", "count": 1, "position": [0.0, 0.6, 1.40], "internal": true },
         { "store": "an-m64-500", "count": 1, "position": [-1.0, 0.6, 1.40], "internal": true }
       ]
+    },
+    {
+      "name": "3x1000lb-bay",
+      "releaseMode": "salvo",
+      "source": "B-25J Mitchell heavy-bay fit: 3 x 1,000 lb AN-M65 GP bombs (3,000 lb) in the internal bomb bay. T.O. 01-60GB-1; all stations internal. Body-frame estimates.",
+      "stations": [
+        { "store": "an-m65-1000", "count": 1, "position": [1.0, 0.0, 1.40], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [0.0, 0.0, 1.40], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-1.0, 0.0, 1.40], "internal": true }
+      ]
+    },
+    {
+      "name": "8x250lb-bay",
+      "releaseMode": "salvo",
+      "source": "B-25J Mitchell fragmentation/light-GP bay fit: 8 x 250 lb AN-M57 GP bombs (2,000 lb) in the internal bomb bay. T.O. 01-60GB-1; all stations internal. Body-frame estimates.",
+      "stations": [
+        { "store": "an-m57-250", "count": 1, "position": [1.2, -0.55, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [0.4, -0.55, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-0.4, -0.55, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-1.2, -0.55, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [1.2, 0.55, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [0.4, 0.55, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-0.4, 0.55, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-1.2, 0.55, 1.40], "internal": true }
+      ]
     }
   ]
 }

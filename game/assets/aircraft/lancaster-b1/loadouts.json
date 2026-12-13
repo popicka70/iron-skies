@@ -40,6 +40,27 @@
         { "store": "uk-mc-1000", "count": 1, "position": [-1.6, 0.9, 1.50], "internal": true },
         { "store": "uk-mc-1000", "count": 1, "position": [-2.4, 0.9, 1.50], "internal": true }
       ]
+    },
+    {
+      "name": "14x500lb",
+      "releaseMode": "salvo",
+      "source": "Lancaster B.I area/precision tactical load: 14 x 500 lb British MC bombs in the internal bomb bay (two columns of seven, 7,000 lb). AP 2062A; all stations internal. Body-frame estimates.",
+      "stations": [
+        { "store": "uk-mc-500", "count": 1, "position": [2.4, -0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [1.6, -0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [0.8, -0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [0.0, -0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [-0.8, -0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [-1.6, -0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [-2.4, -0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [2.4, 0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [1.6, 0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [0.8, 0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [0.0, 0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [-0.8, 0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [-1.6, 0.9, 1.50], "internal": true },
+        { "store": "uk-mc-500", "count": 1, "position": [-2.4, 0.9, 1.50], "internal": true }
+      ]
     }
   ]
 }

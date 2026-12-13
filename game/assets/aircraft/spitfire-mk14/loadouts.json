@@ -7,6 +7,32 @@
       "stations": [
         { "store": "uk-mc-500", "count": 1, "position": [0.4, 0.0, 1.05], "internal": false }
       ]
+    },
+    {
+      "name": "1x500lb+2x250lb",
+      "releaseMode": "pairs",
+      "source": "Spitfire F Mk XIVe tactical fighter-bomber fit: one 500 lb MC bomb on the centreline plus two 250 lb MC bombs under the wings (y = +/-1.8 m). Body-frame estimates.",
+      "stations": [
+        { "store": "uk-mc-250", "count": 1, "position": [0.35, -1.80, 0.95], "internal": false },
+        { "store": "uk-mc-250", "count": 1, "position": [0.35, 1.80, 0.95], "internal": false },
+        { "store": "uk-mc-500", "count": 1, "position": [0.4, 0.0, 1.05], "internal": false }
+      ]
+    },
+    {
+      "name": "1x45gal-slipper",
+      "releaseMode": "single",
+      "source": "Spitfire F Mk XIVe escort/sweep range fit: one 45 imp gal (205 L) drop tank on the centreline shackle. Body-frame estimate.",
+      "stations": [
+        { "store": "tank-45imp", "count": 1, "position": [0.35, 0.0, 1.05], "internal": false }
+      ]
+    },
+    {
+      "name": "1x90gal-slipper",
+      "releaseMode": "single",
+      "source": "Spitfire F Mk XIVe long-range fit: one 90 imp gal (409 L) conformal belly slipper tank. Body-frame estimate.",
+      "stations": [
+        { "store": "tank-90imp-slipper", "count": 1, "position": [0.30, 0.0, 1.00], "internal": false }
+      ]
     }
   ]
 }

@@ -18,6 +18,14 @@
         { "store": "sc-500", "count": 1, "position": [0.00, -2.00, 0.95], "internal": false },
         { "store": "sc-500", "count": 1, "position": [0.00, 2.00, 0.95], "internal": false }
       ]
+    },
+    {
+      "name": "1xsc1000",
+      "releaseMode": "single",
+      "source": "Ar 234 B-2 heavy single-bomb fit: one SC 1000 (1,000 kg) 'Hermann' bomb on the semi-recessed centreline ETC 504 rack. Ar 234 B-2 Flughandbuch; body-frame estimate.",
+      "stations": [
+        { "store": "sc-1000", "count": 1, "position": [-0.10, 0.0, 1.15], "internal": false }
+      ]
     }
   ]
 }

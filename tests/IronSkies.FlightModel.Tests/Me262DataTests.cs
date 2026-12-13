@@ -108,11 +108,11 @@ public sealed class Me262DataTests
         LoadoutDefinition[] loadouts = LoadoutLoader.LoadFromDirectory(
             Path.Combine(AppContext.BaseDirectory, "aircraft", "me262-a1a"));
 
-        LoadoutDefinition rockets = Assert.Single(loadouts);
-        Assert.Equal("24xr4m", rockets.Name);
+        LoadoutDefinition rockets = Assert.Single(loadouts, l => l.Name == "24xr4m");
         Assert.Equal(24, rockets.Stations.Length);
         Assert.All(rockets.Stations, station => Assert.Equal("r4m-orkan", station.StoreId));
         Assert.All(rockets.Stations, station => Assert.False(station.Internal));
+        Assert.Contains(loadouts, l => l.Name == "2xsc250");
     }
 
     [Fact]

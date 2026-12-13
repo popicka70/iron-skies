@@ -36,8 +36,61 @@ public sealed class LoadoutLoaderTests
     [Fact]
     public void AbsentFile_MeansNoLoadouts()
     {
-        // spitfire-mk9 has no loadouts.json (a pre-S5 fighter).
-        Assert.Empty(Load("spitfire-mk9"));
+        // c47 is an unarmed tactical transport with no loadouts.json.
+        Assert.Empty(Load("c47"));
+    }
+
+    [Fact]
+    public void AllCombatAndAuxiliaryAircraft_HaveValidResolvedLoadouts()
+    {
+        StoreDefinition[] catalogue = Catalogue();
+        Dictionary<string, StoreDefinition> byId = catalogue.ToDictionary(s => s.Id, StringComparer.Ordinal);
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        string[] dirs = Directory.GetDirectories(aircraftRoot)
+            .Where(d => File.Exists(Path.Combine(d, "aircraft.json")))
+            .OrderBy(d => Path.GetFileName(d), StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(26, dirs.Length);
+
+        int armedCount = 0;
+        foreach (string dir in dirs)
+        {
+            string id = Path.GetFileName(dir);
+            LoadoutDefinition[] loadouts = Load(id);
+            if (id == "c47")
+            {
+                Assert.Empty(loadouts);
+                continue;
+            }
+
+            armedCount++;
+            Assert.NotEmpty(loadouts);
+            AssertStationsResolve(loadouts, catalogue);
+
+            foreach (LoadoutDefinition loadout in loadouts)
+            {
+                double totalMassKg = loadout.Stations.Sum(s => s.Count * byId[s.StoreId].MassKg);
+                Assert.True(totalMassKg > 0.0, $"{id}/{loadout.Name}: total store mass must be positive");
+
+                if (loadout.ReleaseMode == ReleaseMode.Pairs)
+                {
+                    var offCenter = loadout.Stations
+                        .Where(s => System.Math.Abs(s.PositionBody.Y) > 0.05)
+                        .ToArray();
+                    foreach (StoreStation station in offCenter)
+                    {
+                        bool hasMirror = offCenter.Any(other =>
+                            other.StoreId == station.StoreId &&
+                            System.Math.Abs(other.PositionBody.Y + station.PositionBody.Y) < 0.02 &&
+                            System.Math.Abs(other.PositionBody.X - station.PositionBody.X) < 0.02);
+                        Assert.True(hasMirror,
+                            $"{id}/{loadout.Name}: paired station at y={station.PositionBody.Y} lacks mirror");
+                    }
+                }
+            }
+        }
+
+        Assert.Equal(25, armedCount);
     }
 
     [Fact]

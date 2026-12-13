@@ -1,0 +1,53 @@
+{
+  "loadouts": [
+    {
+      "name": "2x75gal",
+      "releaseMode": "pairs",
+      "source": "P-51D-25 escort fighter standard fit: two 75 US gal (284 L) metal/paper drop tanks on underwing shackles (y = +/-1.95 m, outboard of main gear). T.O. 01-60JE-1; body-frame station estimates.",
+      "stations": [
+        { "store": "tank-75us", "count": 1, "position": [0.35, -1.95, 1.05], "internal": false },
+        { "store": "tank-75us", "count": 1, "position": [0.35, 1.95, 1.05], "internal": false }
+      ]
+    },
+    {
+      "name": "2x108gal",
+      "releaseMode": "pairs",
+      "source": "P-51D-25 deep-penetration escort fit: two 108/110 US gal (409 L) paper drop tanks on underwing shackles. T.O. 01-60JE-1 (8th AF 1944-45 Berlin escort fit); body-frame station estimates.",
+      "stations": [
+        { "store": "tank-108us", "count": 1, "position": [0.35, -1.95, 1.05], "internal": false },
+        { "store": "tank-108us", "count": 1, "position": [0.35, 1.95, 1.05], "internal": false }
+      ]
+    },
+    {
+      "name": "2x500lb",
+      "releaseMode": "pairs",
+      "source": "P-51D-25 fighter-bomber recommended combat load: two 500 lb AN-M64 GP bombs on underwing pylons. T.O. 01-60JE-1; body-frame estimates.",
+      "stations": [
+        { "store": "an-m64-500", "count": 1, "position": [0.35, -1.95, 1.05], "internal": false },
+        { "store": "an-m64-500", "count": 1, "position": [0.35, 1.95, 1.05], "internal": false }
+      ]
+    },
+    {
+      "name": "2x1000lb",
+      "releaseMode": "pairs",
+      "source": "P-51D-25 maximum external bomb load: two 1,000 lb AN-M65 GP bombs on underwing pylons. T.O. 01-60JE-1; body-frame estimates.",
+      "stations": [
+        { "store": "an-m65-1000", "count": 1, "position": [0.35, -1.95, 1.05], "internal": false },
+        { "store": "an-m65-1000", "count": 1, "position": [0.35, 1.95, 1.05], "internal": false }
+      ]
+    },
+    {
+      "name": "6xHVAR",
+      "releaseMode": "pairs",
+      "source": "P-51D-25 late-war ground-attack fit: six 5 in HVAR rockets on zero-length underwing rails, three per wing (y = +/-2.1, 2.7, 3.3 m). T.O. 01-60JE-1; body-frame estimates.",
+      "stations": [
+        { "store": "hvar-5in", "count": 1, "position": [0.30, -2.10, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.30, -2.70, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.30, -3.30, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.30, 2.10, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.30, 2.70, 0.85], "internal": false },
+        { "store": "hvar-5in", "count": 1, "position": [0.30, 3.30, 0.85], "internal": false }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "loadouts": [
+    {
+      "name": "12x500lb",
+      "releaseMode": "salvo",
+      "source": "B-24J Liberator normal tactical bomb load: 12 x 500 lb AN-M64 GP bombs (6,000 lb) in the dual side-by-side internal bomb bays. T.O. 01-5E-1; all stations internal (no drag while carried). Body-frame estimates.",
+      "stations": [
+        { "store": "an-m64-500", "count": 1, "position": [1.5, -0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.9, -0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.3, -0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.3, -0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.9, -0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-1.5, -0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [1.5, 0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.9, 0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.3, 0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.3, 0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.9, 0.75, 1.40], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-1.5, 0.75, 1.40], "internal": true }
+      ]
+    },
+    {
+      "name": "8x1000lb",
+      "releaseMode": "salvo",
+      "source": "B-24J Liberator maximum normal internal load: 8 x 1,000 lb AN-M65 GP bombs (8,000 lb) in the forward and aft internal bays. T.O. 01-5E-1; all stations internal. Body-frame estimates.",
+      "stations": [
+        { "store": "an-m65-1000", "count": 1, "position": [1.35, -0.75, 1.40], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [0.45, -0.75, 1.40], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-0.45, -0.75, 1.40], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-1.35, -0.75, 1.40], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [1.35, 0.75, 1.40], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [0.45, 0.75, 1.40], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-0.45, 0.75, 1.40], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-1.35, 0.75, 1.40], "internal": true }
+      ]
+    },
+    {
+      "name": "4x2000lb",
+      "releaseMode": "salvo",
+      "source": "B-24J Liberator heavy-demolition internal load: 4 x 2,000 lb AN-M66 GP bombs (8,000 lb) in the dual bomb bays. T.O. 01-5E-1; all stations internal. Body-frame estimates.",
+      "stations": [
+        { "store": "an-m66-2000", "count": 1, "position": [0.90, -0.75, 1.40], "internal": true },
+        { "store": "an-m66-2000", "count": 1, "position": [-0.90, -0.75, 1.40], "internal": true },
+        { "store": "an-m66-2000", "count": 1, "position": [0.90, 0.75, 1.40], "internal": true },
+        { "store": "an-m66-2000", "count": 1, "position": [-0.90, 0.75, 1.40], "internal": true }
+      ]
+    }
+  ]
+}

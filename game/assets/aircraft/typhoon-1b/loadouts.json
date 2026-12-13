@@ -23,6 +23,24 @@
         { "store": "rp3-60", "count": 1, "position": [0.3, 3.0, 0.90], "internal": false },
         { "store": "rp3-60", "count": 1, "position": [0.3, 3.6, 0.90], "internal": false }
       ]
+    },
+    {
+      "name": "2x500lb",
+      "releaseMode": "pairs",
+      "source": "Typhoon Mk Ib standard 'Bomphoon' strike fit: two 500 lb British MC bombs on the underwing racks (y = +/-2.2 m). AP 1804A; body-frame estimates.",
+      "stations": [
+        { "store": "uk-mc-500", "count": 1, "position": [0.3, -2.2, 1.25], "internal": false },
+        { "store": "uk-mc-500", "count": 1, "position": [0.3, 2.2, 1.25], "internal": false }
+      ]
+    },
+    {
+      "name": "2x45gal",
+      "releaseMode": "pairs",
+      "source": "Typhoon Mk Ib long-range armed-reconnaissance fit: two 45 imp gal (205 L) streamlined drop tanks on the underwing racks. AP 1804A; body-frame estimates.",
+      "stations": [
+        { "store": "tank-45imp", "count": 1, "position": [0.3, -2.2, 1.20], "internal": false },
+        { "store": "tank-45imp", "count": 1, "position": [0.3, 2.2, 1.20], "internal": false }
+      ]
     }
   ]
 }

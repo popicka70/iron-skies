@@ -1,0 +1,42 @@
+{
+  "loadouts": [
+    {
+      "name": "2x300l-tank",
+      "releaseMode": "pairs",
+      "source": "Bf 110 G-4 long-range night-fighter patrol fit: two 300 L drop tanks on underwing pylons outboard of the engine nacelles (y = +/-3.5 m). Bf 110 G Handbuch; body-frame estimates.",
+      "stations": [
+        { "store": "tank-300l-lw", "count": 1, "position": [0.25, -3.50, 0.95], "internal": false },
+        { "store": "tank-300l-lw", "count": 1, "position": [0.25, 3.50, 0.95], "internal": false }
+      ]
+    },
+    {
+      "name": "2xsc250",
+      "releaseMode": "pairs",
+      "source": "Bf 110 G fighter-bomber fit: two SC 250 (250 kg) bombs side-by-side on ventral ETC 500 fuselage racks. Bf 110 G Handbuch; body-frame estimates.",
+      "stations": [
+        { "store": "sc-250", "count": 1, "position": [0.20, -0.45, 1.05], "internal": false },
+        { "store": "sc-250", "count": 1, "position": [0.20, 0.45, 1.05], "internal": false }
+      ]
+    },
+    {
+      "name": "2xsc500",
+      "releaseMode": "pairs",
+      "source": "Bf 110 G heavy Jabo fit: two SC 500 (500 kg) bombs side-by-side on ventral ETC 500 fuselage racks. Bf 110 G Handbuch; body-frame estimates.",
+      "stations": [
+        { "store": "sc-500", "count": 1, "position": [0.20, -0.50, 1.10], "internal": false },
+        { "store": "sc-500", "count": 1, "position": [0.20, 0.50, 1.10], "internal": false }
+      ]
+    },
+    {
+      "name": "4xwgr21",
+      "releaseMode": "pairs",
+      "source": "Bf 110 G-2/G-4 anti-bomber fit: four 21 cm WGr 21 mortar-rockets in twin underwing tube launchers, two per outer wing (y = +/-3.4, 4.0 m). Luftwaffe 1943-44 Reichsverteidigung fit; body-frame estimates.",
+      "stations": [
+        { "store": "wgr-21", "count": 1, "position": [0.15, -3.40, 0.85], "internal": false },
+        { "store": "wgr-21", "count": 1, "position": [0.15, -4.00, 0.85], "internal": false },
+        { "store": "wgr-21", "count": 1, "position": [0.15, 3.40, 0.85], "internal": false },
+        { "store": "wgr-21", "count": 1, "position": [0.15, 4.00, 0.85], "internal": false }
+      ]
+    }
+  ]
+}
