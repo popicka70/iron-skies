@@ -440,7 +440,8 @@ public sealed class AircraftSimulator
         IObstacleField? obstacles = null,
         LoadoutDefinition? loadout = null,
         IReadOnlyDictionary<string, StoreDefinition>? storeCatalogue = null,
-        IForestCanopyQuery? forestCanopy = null)
+        IForestCanopyQuery? forestCanopy = null,
+        AmmunitionCatalogue? ammoCatalogue = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         definition.Validate();
@@ -465,7 +466,17 @@ public sealed class AircraftSimulator
             _engineMixtureOverride[i] = -1.0;
         }
 
-        _weapons = new WeaponSystem(definition, randomSeed);
+        WeaponDefinition[]? extraWeapons = null;
+        if (loadout is { WeaponAdditions.Length: > 0 })
+        {
+            extraWeapons = new WeaponDefinition[loadout.WeaponAdditions.Length];
+            for (int i = 0; i < extraWeapons.Length; i++)
+            {
+                extraWeapons[i] = loadout.WeaponAdditions[i].Weapon;
+            }
+        }
+
+        _weapons = new WeaponSystem(definition, randomSeed, ammoCatalogue, 0.0, extraWeapons);
         _stores = new StoreSystem(loadout, storeCatalogue);
         _fuelMassModel = definition.FuelTanks is null ? null : new FuelMassModel(definition);
         _lastGearCompressionM = new double[definition.GearLegs.Length];
@@ -1061,7 +1072,8 @@ public sealed class AircraftSimulator
         }
         _lastStepPosition = State.Position;
         _lastStepOrientation = State.Orientation;
-        _weapons.Step(c.Fire && !Crashed, State.Orientation, State.Position, State.VelocityEnu, _ground, dt, combatFrame);
+        _weapons.Step(c.Fire && !Crashed, State.Orientation, State.Position, State.VelocityEnu,
+            _ground, dt, combatFrame, WindVelocityEnu, WeaponFireMask.All);
         _stores.Step(c.Release && !Crashed, c.Jettison && !Crashed, State.Orientation, State.Position,
             State.VelocityEnu, _ground, dt, combatFrame);
 

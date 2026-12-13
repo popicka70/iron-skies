@@ -362,6 +362,9 @@ public sealed class AircraftDefinition
     // Gun installations. Empty means unarmed.
     public WeaponDefinition[] Weapons { get; init; } = Array.Empty<WeaponDefinition>();
 
+    /// <summary>Optional default wing-gun harmonization distance (m); 0 = parallel bore-sight (legacy).</summary>
+    public double ConvergenceDistanceM { get; init; }
+
     // Landing gear (taildragger by default). Override per aircraft.
     public GearLeg[] GearLegs { get; init; } = DefaultGear();
 

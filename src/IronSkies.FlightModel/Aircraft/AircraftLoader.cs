@@ -113,6 +113,12 @@ public static class AircraftLoader
                     ProjectileMassKg = weapon.ProjectileMassKg,
                     RecoilGasFactor = weapon.RecoilGasFactor ?? 1.0,
                     MuzzleOffsetBody = muzzle,
+                    BeltId = weapon.BeltId,
+                    DragFactorM2PerKg = weapon.DragFactorM2PerKg,
+                    ConvergenceDistanceM = weapon.ConvergenceDistanceM,
+                    Group = string.Equals(weapon.Group, "secondary", StringComparison.OrdinalIgnoreCase)
+                        ? WeaponGroup.Secondary
+                        : WeaponGroup.Primary,
                 };
             }
         }
@@ -242,6 +248,7 @@ public static class AircraftLoader
             RichCutoutRatio = dto.RichCutoutRatio ?? 2.4,
             LeanCutoutRatio = dto.LeanCutoutRatio ?? 0.45,
             StructuralHealth = dto.StructuralHealth > 0.0 ? dto.StructuralHealth : 1000.0,
+            ConvergenceDistanceM = dto.ConvergenceDistanceM,
             Weapons = weapons,
             Engines = engines,
         };
@@ -639,6 +646,7 @@ internal sealed class AircraftDto
     public double? LeanCutoutRatio { get; init; }
     public TakeoffDto? Takeoff { get; init; }
     public double StructuralHealth { get; init; } = 1000.0;
+    public double ConvergenceDistanceM { get; init; }
     public WeaponDto[]? Weapons { get; init; }
     public EngineDto[]? Engines { get; init; }
 }
@@ -736,6 +744,10 @@ internal sealed class WeaponDto
     public double ProjectileMassKg { get; init; }
     public double? RecoilGasFactor { get; init; }
     public double[]? Muzzle { get; init; }
+    public string? BeltId { get; init; }
+    public double DragFactorM2PerKg { get; init; }
+    public double ConvergenceDistanceM { get; init; }
+    public string? Group { get; init; }
 }
 
 internal sealed class GearDto

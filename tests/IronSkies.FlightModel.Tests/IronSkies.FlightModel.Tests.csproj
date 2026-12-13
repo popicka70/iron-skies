@@ -34,6 +34,9 @@
     <Content Include="../../game/assets/stores/**/*"
              Link="stores/%(RecursiveDir)%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../game/assets/weapons/**/*"
+             Link="weapons/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../game/assets/structures/destruction.json"
              Link="structures/destruction.json"
              CopyToOutputDirectory="PreserveNewest" />
