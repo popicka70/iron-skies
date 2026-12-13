@@ -235,6 +235,35 @@ class TestCaptureShowcaseClip(unittest.TestCase):
         self.assertIn("--aircraft me262-a1a", after)
         self.assertIn("CODEC: libsvtav1", dry.stdout)
 
+    def test_promo_presets_listed_and_only_spitfire_uses_cockpit_camera(self) -> None:
+        script = TOOLS_DIR / "capture_showcase_clip.sh"
+        listed = subprocess.run([str(script), "--list-presets"], capture_output=True, text=True, check=True)
+        promo_presets = (
+            "promo-paris-p38j",
+            "promo-prague-me262",
+            "promo-rome-p51d",
+            "promo-alps-spitfire-cockpit",
+            "promo-tatras-fw190d",
+            "promo-malta-mosquito",
+            "promo-giza-b17g",
+            "promo-caen-lancaster-bombing",
+        )
+        for preset in promo_presets:
+            self.assertIn(preset, listed.stdout)
+            dry = subprocess.run(
+                [str(script), "--preset", preset, "--resolution", "1920x1080", "--fps", "60", "--seconds", "16", "--dry-run"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            cmd_line = dry.stdout.splitlines()[0]
+            self.assertIn("--lock-cockpit-look", cmd_line)
+            if "--camera cockpit" in cmd_line:
+                self.assertTrue(
+                    "--aircraft spitfire-mk9" in cmd_line or "--aircraft spitfire-mk14" in cmd_line,
+                    f"Non-Spitfire cockpit found in promo preset {preset}: {cmd_line}",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

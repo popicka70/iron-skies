@@ -111,8 +111,8 @@ Create these six playlists in YouTube Studio so videos stay cleanly organized as
 # Clip 4 — Spitfire LF Mk IX daylight 3D cockpit over the Alps
 ./tools/capture_showcase_clip.sh --preset spitfire-cockpit-alps --seconds 12
 
-# Clip 5 — Bf 110 G-4 UV Schwarzlicht night cockpit over blackout Caen
-./tools/capture_showcase_clip.sh --preset bf110-night-caen --seconds 12
+# Clip 5 — Avro Lancaster B.I bombing destruction run over 1944 Caen (exterior only; only the Spitfire cockpit is promotion-ready)
+./tools/capture_showcase_clip.sh --preset promo-caen-lancaster-bombing --seconds 20
 
 # Clip 6 — He 111 H-16 in round-Earth --globe mode over Giza Pyramids & Nile
 ./tools/capture_showcase_clip.sh --preset giza-he111 --seconds 14
@@ -126,7 +126,7 @@ printf "file '%s'\n" \
   "$PWD/build/youtube-clips/carpathians-clouds-3840x2160-60fps.mp4" \
   "$PWD/build/youtube-clips/paris-b17g-3840x2160-60fps.mp4" \
   "$PWD/build/youtube-clips/spitfire-cockpit-alps-3840x2160-60fps.mp4" \
-  "$PWD/build/youtube-clips/bf110-night-caen-3840x2160-60fps.mp4" \
+  "$PWD/build/youtube-clips/promo-caen-lancaster-bombing-3840x2160-60fps.mp4" \
   "$PWD/build/youtube-clips/giza-he111-3840x2160-60fps.mp4" \
   > build/youtube-clips/showcase-01.txt
 ffmpeg -y -f concat -safe 0 -i build/youtube-clips/showcase-01.txt -c copy \
@@ -145,8 +145,8 @@ Chapters:
 00:14 Spitfire LF Mk IX — Carpathians & Volumetric Cloud Decks
 00:28 B-17G Flying Fortress — 1944 Paris & Authored Landmarks
 00:42 Spitfire Hero 3D Cockpit — Alpine Flight & Live 2K Gauges
-00:54 Bf 110 G-4 Night Fighter — UV Schwarzlicht & Blackout Caen
-01:06 He 111 H-16 — Round-Earth WGS84 Mode over Giza & Nile Valley
+00:54 Avro Lancaster B.I — 1944 Caen Bombing & Building Destruction
+01:14 He 111 H-16 — Round-Earth WGS84 Mode over Giza & Nile Valley
 
 Key features in the current build:
 • 26 flyable WW2 aircraft with blueprint-scored 4K PBR exteriors & hero 3D cockpits
@@ -158,7 +158,47 @@ Key features in the current build:
 Source code & docs: https://github.com/popicka70/iron-skies
 ```
 
-- **Suggested Tags:** `Iron Skies,WW2 flight simulator,combat flight sim,Godot 4,6-DOF flight model,P-51D Mustang,Spitfire Mk IX,B-17G,Bf 110,He 111,Europe 1944,North Africa 1944,volumetric clouds,Linux gaming,open source`
+- **Suggested Tags:** `Iron Skies,WW2 flight simulator,combat flight sim,Godot 4,6-DOF flight model,P-51D Mustang,Spitfire Mk IX,B-17G,Lancaster B.I,He 111,Europe 1944,North Africa 1944,volumetric clouds,Linux gaming,open source`
+
+> **Cockpit policy for promotions:** Only the **Spitfire LF Mk IX (`spitfire-mk9`)** hero 3D cockpit is approved for promotional videos. Do **not** showcase other aircraft cockpits in channel trailers or shorts.
+
+---
+
+## 7. Promotional Shorts Series (8 Ready-to-Upload 1080p60 Clips)
+
+Eight curated promotional shorts (`1920x1080 @ 60 fps`, AV1 + AAC, `16–20 s`) live under `build/youtube-clips/` with matching `1280x720` thumbnails, covering European & North African capitals, landmarks, mountain ranges, Mediterranean islands, the Spitfire hero cockpit, and 1944 city bombing destruction:
+
+| Preset / Video File | Aircraft & Camera | Theatre / Altitude / Weather | Suggested YouTube Title (`<= 100` chars) & Playlist |
+| --- | --- | --- | --- |
+| `promo-paris-p38j-1080p60.mp4` | P-38J Lightning · Swaying + orbiting chase | Paris (`380 m`, golden hour, `clear-summer`) | `P-38J Lightning Low Over 1944 Paris — Eiffel Tower & Seine \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-prague-me262-1080p60.mp4` | Me 262 A-1a · Fixed-position spectator pan | Prague (`340 m`, morning, `09-indian-summer-morning-mist`) | `Me 262 Jet Sweeping Past Prague Castle & Vltava River \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-rome-p51d-1080p60.mp4` | P-51D-25 Mustang · Swaying + orbiting chase | Rome (`420 m`, late afternoon, `08-mediterranean-meltemi-high`) | `P-51D Mustang Over 1944 Rome — Colosseum, Vittoriano & Tiber \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-alps-spitfire-cockpit-1080p60.mp4` | Spitfire LF Mk IX · Hero 3D cockpit | Alps (`3,350 m`, crisp spring sun, `03-continental-spring-high`) | `Spitfire Mk IX Hero 3D Cockpit Over the Snow-Capped Alps \| Iron Skies` *(4K Hero Cockpits)* |
+| `promo-tatras-fw190d-1080p60.mp4` | Fw 190 D-9 · Swaying + orbiting chase | High Tatras (`2,850 m`, dusk storm, `08-rhine-elba-thunderstorms`) | `Fw 190 D-9 Through High Tatras Volumetric Thunderstorms \| Iron Skies` *(Volumetric Weather)* |
+| `promo-malta-mosquito-1080p60.mp4` | Mosquito FB Mk VI · Fixed-position coastal pass | Malta (`190 m`, midday, `04-azores-ridge-fair`) | `Mosquito FB Mk VI Skimming Valletta & Grand Harbour, Malta \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-giza-b17g-1080p60.mp4` | B-17G Flying Fortress · `--globe` swaying orbit | Giza, Egypt (`380 m`, sunset, `desert-clear`) | `B-17G Over Giza Pyramids in Round-Earth WGS84 Mode \| Iron Skies` *(Theatre & Landmarks)* |
+| `promo-caen-lancaster-bombing-1080p60.mp4` | Lancaster B.I · Fixed-position bomb-tracking pan | Caen (`260 m`, daylight, `breezy`, `cookie+12x500lb`) | `Lancaster 4,000 lb Cookie Bombing 1944 Caen — Live Destruction \| Iron Skies` *(Air Combat, Bombers & Multiplayer)* |
+
+Re-render any short at `1080p60` or `4K60`:
+
+```bash
+./tools/capture_showcase_clip.sh --preset promo-caen-lancaster-bombing \
+  --resolution 1920x1080 --fps 60 --seconds 20 \
+  --out build/youtube-clips/promo-caen-lancaster-bombing-1080p60.mp4 \
+  --thumbnail build/youtube-clips/promo-caen-lancaster-bombing-thumb.jpg
+```
+
+Upload each short as `private` first via `tools/youtube_upload.py` (swap `--video`, `--thumbnail`, and `--title` per row above):
+
+```bash
+python3 tools/youtube_upload.py \
+  --video build/youtube-clips/promo-paris-p38j-1080p60.mp4 \
+  --thumbnail build/youtube-clips/promo-paris-p38j-thumb.jpg \
+  --title "P-38J Lightning Low Over 1944 Paris — Eiffel Tower & Seine | Iron Skies" \
+  --description "Real-time 1080p60 in-engine capture from Iron Skies (Godot 4.7 + .NET 10): P-38J-25-LO Lightning skimming 1944 Paris past the Eiffel Tower, Les Invalides, and the Seine at golden hour. Source code: https://github.com/popicka70/iron-skies" \
+  --tags "Iron Skies,WW2 flight simulator,P-38J Lightning,Paris 1944,Godot 4,6-DOF,open source" \
+  --privacy private
+```
 
 ---
 

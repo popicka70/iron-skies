@@ -431,6 +431,110 @@ public class CameraCinemaTests
         Assert.Equal(0L, bytes);
     }
 
+    [Fact]
+    public void EvaluateChaseSway_ZeroAmplitudesReturnsBaseAnglesAndClampsPitch()
+    {
+        CameraCinemaModel.EvaluateChaseSway(
+            elapsedSeconds: 5.0,
+            baseYawRad: -0.5,
+            basePitchDeg: 14.0,
+            yawAmpDeg: 0.0,
+            pitchAmpDeg: 0.0,
+            periodSeconds: 12.0,
+            orbitRateDegPerSec: 0.0,
+            out double yawRad,
+            out double pitchDeg);
+
+        Assert.Equal(-0.5, yawRad, 9);
+        Assert.Equal(14.0, pitchDeg, 9);
+
+        CameraCinemaModel.EvaluateChaseSway(
+            elapsedSeconds: 3.0,
+            baseYawRad: 0.0,
+            basePitchDeg: 80.0,
+            yawAmpDeg: 15.0,
+            pitchAmpDeg: 20.0,
+            periodSeconds: 10.0,
+            orbitRateDegPerSec: 5.0,
+            out double swayYaw,
+            out double swayPitch);
+
+        Assert.True(double.IsFinite(swayYaw));
+        Assert.InRange(swayPitch, -12.0, 85.0);
+
+        CameraCinemaModel.EvaluateChaseSway(
+            elapsedSeconds: double.NaN,
+            baseYawRad: 0.25,
+            basePitchDeg: -30.0,
+            yawAmpDeg: 10.0,
+            pitchAmpDeg: 5.0,
+            periodSeconds: 0.0,
+            orbitRateDegPerSec: 2.0,
+            out double safeYaw,
+            out double safePitch);
+
+        Assert.Equal(0.25, safeYaw, 9);
+        Assert.Equal(-12.0, safePitch, 9);
+    }
+
+    [Fact]
+    public void EvaluateChaseSway_ProducesBoundedSinusoidAndLinearOrbitDrift()
+    {
+        double baseYaw = 0.2;
+        double basePitch = 12.0;
+        double yawAmp = 14.0;
+        double pitchAmp = 4.0;
+        double period = 12.0;
+        double orbitRate = 3.0;
+
+        for (int i = 0; i <= 180; i++)
+        {
+            double t = i * 0.1;
+            CameraCinemaModel.EvaluateChaseSway(
+                t, baseYaw, basePitch, yawAmp, pitchAmp, period, orbitRate,
+                out double yawRad, out double pitchDeg);
+
+            double expectedOrbitRad = orbitRate * t * DeterministicMath.DegToRad;
+            double swayDeltaDeg = (yawRad - baseYaw - expectedOrbitRad) / DeterministicMath.DegToRad;
+            Assert.InRange(swayDeltaDeg, -yawAmp - 1e-6, yawAmp + 1e-6);
+            Assert.InRange(pitchDeg, basePitch - pitchAmp - 1e-6, basePitch + pitchAmp + 1e-6);
+        }
+    }
+
+    [Fact]
+    public void StepFixedVantageCamera_SnapsFirstFrameSmoothsTargetAndAllocatesZeroBytes()
+    {
+        var state = new FixedVantageState();
+        var anchor = new Vec3(200.0, 800.0, 220.0);
+        var planePos = new Vec3(0.0, 100.0, 300.0);
+        var impactPos = new Vec3(0.0, 900.0, 30.0);
+
+        CameraCinemaPose first = CameraCinemaModel.StepFixedVantageCamera(
+            ref state, anchor, planePos, fovDegrees: 44.0, deltaSeconds: 1.0 / 60.0, lookSmoothingTauSeconds: 0.25);
+
+        AssertFinitePose(in first);
+        Assert.Equal(anchor, first.PositionEnu);
+        Assert.Equal(planePos, first.LookTargetEnu);
+        Assert.Equal(44.0, first.FovDegrees, 6);
+
+        CameraCinemaPose clampedFov = CameraCinemaModel.StepFixedVantageCamera(
+            ref state, anchor, impactPos, fovDegrees: 120.0, deltaSeconds: 0.05, lookSmoothingTauSeconds: 0.25);
+        Assert.Equal(80.0, clampedFov.FovDegrees, 6);
+        Assert.True(clampedFov.LookTargetEnu.Y > planePos.Y && clampedFov.LookTargetEnu.Y < impactPos.Y);
+
+        long bytes = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => state.Reset(),
+            body: () =>
+            {
+                for (int i = 0; i < 600; i++)
+                {
+                    _ = CameraCinemaModel.StepFixedVantageCamera(
+                        ref state, anchor, impactPos, 44.0, 1.0 / 60.0, 0.25);
+                }
+            });
+        Assert.Equal(0L, bytes);
+    }
+
     private static void AssertFinitePose(in CameraCinemaPose pose)
     {
         Assert.True(double.IsFinite(pose.PositionEnu.X) && double.IsFinite(pose.PositionEnu.Y) && double.IsFinite(pose.PositionEnu.Z));
