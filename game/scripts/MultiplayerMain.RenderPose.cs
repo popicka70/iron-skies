@@ -14,7 +14,7 @@ namespace IronSkies.Game;
 /// </summary>
 public sealed partial class MultiplayerMain
 {
-    private const RenderPoseMode DefaultRenderPoseMode = RenderPoseMode.Latest;
+    private const RenderPoseMode DefaultRenderPoseMode = RenderPoseMode.Extrapolate;
 
     private RenderPoseMode _poseMode = RenderPoseMode.Latest;
     // Grid-frame state (camera, flat-world visual) and, in --globe, the ECEF state the

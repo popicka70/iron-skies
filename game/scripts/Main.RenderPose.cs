@@ -22,7 +22,7 @@ namespace IronSkies.Game;
 public partial class Main
 {
     /// <summary>Mode used when <c>--pose-mode</c> is absent.</summary>
-    private const RenderPoseMode DefaultRenderPoseMode = RenderPoseMode.Latest;
+    private const RenderPoseMode DefaultRenderPoseMode = RenderPoseMode.Extrapolate;
 
     private RenderPoseMode _poseMode = RenderPoseMode.Latest;
     private RenderPoseTrack _playerPose;
