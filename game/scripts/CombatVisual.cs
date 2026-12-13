@@ -211,6 +211,14 @@ public sealed partial class CombatVisual : Node3D
     private MultiMesh? _spitfireTracers;
     private MultiMeshInstance3D? _spitfireTracersNode;
     private ShaderMaterial? _spitfireTracersMat;
+    private MultiMesh? _calibratedTracers;
+    private MultiMeshInstance3D? _calibratedTracersNode;
+    private ShaderMaterial? _calibratedTracersMat;
+    private MultiMesh? _tracerSmoke;
+    private MultiMeshInstance3D? _tracerSmokeNode;
+    private ShaderMaterial? _tracerSmokeMat;
+    private OmniLight3D? _muzzleFlashLight;
+    private float _muzzleFlashTimer;
     private float _lastNightBoost = 1.0f;
     private int _tracerCount;
 
@@ -308,6 +316,73 @@ public sealed partial class CombatVisual : Node3D
             };
             AddChild(_spitfireTracersNode);
         }
+
+        Shader? calibratedTracerShader = ResourceLoader.Load<Shader>("res://assets/shaders/tracer_streak.gdshader");
+        if (calibratedTracerShader is not null)
+        {
+            _calibratedTracersMat = new ShaderMaterial
+            {
+                Shader = calibratedTracerShader,
+                RenderPriority = 2,
+            };
+            _calibratedTracers = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                UseCustomData = true,
+                InstanceCount = MaxTracers,
+                VisibleInstanceCount = 0,
+                Mesh = tracerMesh,
+            };
+            _calibratedTracersNode = new MultiMeshInstance3D
+            {
+                Name = "CalibratedTracers",
+                Multimesh = _calibratedTracers,
+                MaterialOverride = _calibratedTracersMat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                CustomAabb = new Aabb(new Vector3(-50_000f, -50_000f, -50_000f), new Vector3(100_000f, 100_000f, 100_000f)),
+                Visible = false,
+            };
+            AddChild(_calibratedTracersNode);
+        }
+
+        Shader? smokeRibbonShader = ResourceLoader.Load<Shader>("res://assets/shaders/tracer_smoke.gdshader");
+        if (smokeRibbonShader is not null)
+        {
+            _tracerSmokeMat = new ShaderMaterial
+            {
+                Shader = smokeRibbonShader,
+                RenderPriority = 1,
+            };
+            _tracerSmoke = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseCustomData = true,
+                InstanceCount = MaxTracers,
+                VisibleInstanceCount = 0,
+                Mesh = tracerMesh,
+            };
+            _tracerSmokeNode = new MultiMeshInstance3D
+            {
+                Name = "TracerSmokeRibbons",
+                Multimesh = _tracerSmoke,
+                MaterialOverride = _tracerSmokeMat,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                CustomAabb = new Aabb(new Vector3(-50_000f, -50_000f, -50_000f), new Vector3(100_000f, 100_000f, 100_000f)),
+                Visible = false,
+            };
+            AddChild(_tracerSmokeNode);
+        }
+
+        _muzzleFlashLight = new OmniLight3D
+        {
+            Name = "PlayerNightMuzzleFlash",
+            LightColor = new Color(1.0f, 0.72f, 0.35f),
+            LightEnergy = 0.0f,
+            OmniRange = 22.0f,
+            Visible = false,
+        };
+        AddChild(_muzzleFlashLight);
         if (Globe is not null)
         {
             _netStores = new MultiMesh
@@ -528,17 +603,20 @@ public sealed partial class CombatVisual : Node3D
             _lastNightBoost = nightBoost;
             _spitfireTracersMat?.SetShaderParameter(NightBoostParam, nightBoost);
             _tracersMat?.SetShaderParameter(NightBoostParam, nightBoost);
+            _calibratedTracersMat?.SetShaderParameter(NightBoostParam, nightBoost);
         }
 
         float thicknessBoost = 1.0f + (nightBoost - 1.0f) * 0.35f;
 
         int count = 0;
         int spitfireCount = 0;
+        int calibratedCount = 0;
+        int smokeCount = 0;
+        bool playerFreshShot = false;
 
-        // Fixed-gun rounds: all aircraft using Showcase Combat FX use period-calibrated
-        // tracer belting (1-in-4 cannon yellow-white, 1-in-5 MG crimson-orange) with luminous
-        // crossed-quad streaks. Spitfire LF Mk IX additionally preserves its exact C-wing
-        // barrel muzzle-origin blend onto the authoritative ballistic path.
+        // Fixed-gun rounds: belt-configured ammunition uses pyrotechnic TracerVisualModel
+        // (ignition delay, velocity-proportional shutter streak, spectral glow/Glimmspur, and
+        // trailing smoke ribbon). Non-belt legacy tests keep FleetCombatFxModel classification.
         for (int s = 0; s < _sims.Count; s++)
         {
             AircraftSimulator sim = _sims[s];
@@ -548,6 +626,74 @@ public sealed partial class CombatVisual : Node3D
             for (int p = 0; p < sim.Weapons.Projectiles.Count; p++)
             {
                 Projectile projectile = sim.Weapons.Projectiles[p];
+                if (s == 0 && projectile.Age < 0.03)
+                {
+                    playerFreshShot = true;
+                }
+
+                WeaponDefinition? slotDef = projectile.SlotIndex >= 0 && projectile.SlotIndex < sim.Weapons.SlotCount
+                    ? sim.Weapons.SlotDefinition(projectile.SlotIndex)
+                    : null;
+                if (slotDef?.BeltId is not null)
+                {
+                    if (projectile.TracerColor == TracerColorKind.None)
+                    {
+                        continue;
+                    }
+
+                    TracerVisualSample sample = TracerVisualModel.Evaluate(
+                        projectile.TracerColor,
+                        projectile.Age,
+                        projectile.TracerIgnitionDelaySeconds,
+                        projectile.TracerBurnSeconds,
+                        projectile.Velocity.Length,
+                        nightBoost,
+                        projectile.CaliberMm);
+                    if (!sample.Visible)
+                    {
+                        continue;
+                    }
+
+                    Vector3 cHead = CombatPosition(projectile.Position);
+                    double speedMs = System.Math.Max(1.0, projectile.Velocity.Length);
+                    double distTraveled = speedMs * projectile.Age;
+                    float visLen = (float)System.Math.Min(distTraveled, sample.TailLengthMeters);
+                    if (visLen < 0.10f)
+                    {
+                        continue;
+                    }
+
+                    Vector3 dirNorm = CombatPosition(projectile.Position - projectile.Velocity * (visLen / speedMs));
+                    if (_calibratedTracers is not null)
+                    {
+                        AddCalibratedTracer(
+                            cHead,
+                            dirNorm,
+                            sample.ThicknessMeters * thicknessBoost,
+                            new Color(sample.R, sample.G, sample.B, sample.Intensity),
+                            (projectile.RoundIndex * 0.37f) % 1.0f,
+                            (float)projectile.Age,
+                            ref calibratedCount);
+                    }
+                    else
+                    {
+                        AddTracer(cHead, dirNorm, ref count, (projectile.RoundIndex * 0.37f) % 1.0f, (float)projectile.Age, sample.Intensity, thicknessBoost);
+                    }
+
+                    if (_tracerSmoke is not null && sample.SmokeOpacity > 0.04f && projectile.Age > 0.035)
+                    {
+                        Vector3 smokeTail = CombatPosition(projectile.Position - projectile.Velocity * System.Math.Min(projectile.Age, 0.085));
+                        AddTracerSmoke(
+                            dirNorm,
+                            smokeTail,
+                            sample.ThicknessMeters * 2.2f,
+                            (projectile.RoundIndex * 0.53f) % 1.0f,
+                            sample.SmokeOpacity,
+                            ref smokeCount);
+                    }
+                    continue;
+                }
+
                 if (showcaseFx)
                 {
                     double projMassKg = projectile.SlotIndex >= 0 && projectile.SlotIndex < sim.Weapons.SlotCount
@@ -708,7 +854,37 @@ public sealed partial class CombatVisual : Node3D
             _spitfireTracers.VisibleInstanceCount = spitfireCount;
             _spitfireTracersNode.Visible = spitfireCount > 0;
         }
-        _tracerCount = count + spitfireCount;
+        if (_calibratedTracers is not null && _calibratedTracersNode is not null)
+        {
+            _calibratedTracers.VisibleInstanceCount = calibratedCount;
+            _calibratedTracersNode.Visible = calibratedCount > 0;
+        }
+        if (_tracerSmoke is not null && _tracerSmokeNode is not null)
+        {
+            _tracerSmoke.VisibleInstanceCount = smokeCount;
+            _tracerSmokeNode.Visible = smokeCount > 0;
+        }
+        if (_muzzleFlashLight is not null)
+        {
+            float flashEnergy = TracerVisualModel.ComputeNightMuzzleFlashEnergy(sunElev);
+            if (playerFreshShot && flashEnergy > 0.05f && _sims.Count > 0)
+            {
+                _muzzleFlashTimer = 0.045f;
+                Vec3 muzzlePos = _sims[0].State.Position + _sims[0].State.Orientation.Rotate(new Vec3(1.8, 0.0, 0.0));
+                _muzzleFlashLight.Position = CombatPosition(muzzlePos);
+                _muzzleFlashLight.LightEnergy = flashEnergy;
+                _muzzleFlashLight.Visible = true;
+            }
+            else if (_muzzleFlashTimer > 0.0f)
+            {
+                _muzzleFlashTimer -= (float)delta;
+                if (_muzzleFlashTimer <= 0.0f)
+                {
+                    _muzzleFlashLight.Visible = false;
+                }
+            }
+        }
+        _tracerCount = count + spitfireCount + calibratedCount;
     }
 
     private static ArrayMesh BuildBaseAnchoredQuadMesh()
@@ -1238,6 +1414,57 @@ public sealed partial class CombatVisual : Node3D
         var basis = new Basis(x * thickness, y * thickness, z * len);
         _spitfireTracers.SetInstanceTransform(count, new Transform3D(basis, (head + tail) * 0.5f));
         _spitfireTracers.SetInstanceCustomData(count, new Color(isMg, age, phase, opacity));
+        count++;
+    }
+
+    private void AddCalibratedTracer(
+        Vector3 head, Vector3 tail, float thickness, Color colorAndIntensity, float phase, float age, ref int count)
+    {
+        if (_calibratedTracers is null || count >= MaxTracers)
+        {
+            return;
+        }
+
+        Vector3 d = tail - head;
+        float len = d.Length();
+        if (len < 0.05f)
+        {
+            return;
+        }
+
+        Vector3 z = d / len;
+        Vector3 helper = Mathf.Abs(z.Y) < 0.9f ? Vector3.Up : Vector3.Right;
+        Vector3 x = z.Cross(helper).Normalized();
+        Vector3 y = z.Cross(x);
+        var basis = new Basis(x * thickness, y * thickness, z * len);
+        _calibratedTracers.SetInstanceTransform(count, new Transform3D(basis, (head + tail) * 0.5f));
+        _calibratedTracers.SetInstanceColor(count, colorAndIntensity);
+        _calibratedTracers.SetInstanceCustomData(count, new Color(0.0f, age, phase, 1.0f));
+        count++;
+    }
+
+    private void AddTracerSmoke(
+        Vector3 head, Vector3 tail, float thickness, float phase, float opacity, ref int count)
+    {
+        if (_tracerSmoke is null || count >= MaxTracers)
+        {
+            return;
+        }
+
+        Vector3 d = tail - head;
+        float len = d.Length();
+        if (len < 0.25f)
+        {
+            return;
+        }
+
+        Vector3 z = d / len;
+        Vector3 helper = Mathf.Abs(z.Y) < 0.9f ? Vector3.Up : Vector3.Right;
+        Vector3 x = z.Cross(helper).Normalized();
+        Vector3 y = z.Cross(x);
+        var basis = new Basis(x * thickness, y * thickness, z * len);
+        _tracerSmoke.SetInstanceTransform(count, new Transform3D(basis, (head + tail) * 0.5f));
+        _tracerSmoke.SetInstanceCustomData(count, new Color(0.0f, 0.0f, phase, opacity));
         count++;
     }
 

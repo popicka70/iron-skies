@@ -1423,6 +1423,11 @@ public sealed partial class MultiplayerMain : Node3D
             visual.GlobalTransform = _renderOrigin.Globe?.EcefTransform(orientation, position)
                 ?? SimBridge.ToGodot(orientation, position, _renderOrigin);
             visual.UpdateExternal(rpm, flap, gear, delta);
+            if (_renderOrigin.Globe is null && remote.AirframeDamage is not null)
+            {
+                visual.UpdateRemoteAirframeDamage(
+                    remote.AirframeDamage, position, orientation, remote.Current.Velocity, delta);
+            }
             if (_fleetContrails is not null && _definitions.Length > 0)
             {
                 AircraftDefinition remoteDef = _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)];
