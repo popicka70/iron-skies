@@ -46,6 +46,10 @@ public sealed partial class InGameMenu : CanvasLayer
     private OptionButton _graphicsQualityOption = null!;
     private Label _antiAliasingLabel = null!;
     private OptionButton _antiAliasingOption = null!;
+    private Label _vsyncLabel = null!;
+    private OptionButton _vsyncOption = null!;
+    private Label _frameRateCapLabel = null!;
+    private OptionButton _frameRateCapOption = null!;
     private Label _cockpitFovModeLabel = null!;
     private OptionButton _cockpitFovModeOption = null!;
     private CheckBox _headTrackingEnabledCheck = null!;
@@ -386,6 +390,43 @@ public sealed partial class InGameMenu : CanvasLayer
         };
         body.AddChild(_fullscreenCheck);
         _settingsFocusControls.Add(_fullscreenCheck);
+
+        // VSync mode and frame-rate limit (spec 0038); applied immediately.
+        _vsyncLabel = new Label { Text = LocalizationService.Tr("settings.vsync") };
+        RegisterFontScale(_vsyncLabel, 14);
+        body.AddChild(_vsyncLabel);
+        _vsyncOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
+        RegisterFontScale(_vsyncOption, 14);
+        PopulateVsyncOptions();
+        _vsyncOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.VsyncMode =
+                (DisplayVsyncMode)_vsyncOption.GetItemMetadata((int)index).AsInt32();
+            DisplayPacingApplier.Apply();
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_vsyncOption);
+        _settingsFocusControls.Add(_vsyncOption);
+
+        _frameRateCapLabel = new Label { Text = LocalizationService.Tr("settings.frame_rate_cap") };
+        RegisterFontScale(_frameRateCapLabel, 14);
+        body.AddChild(_frameRateCapLabel);
+        _frameRateCapOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
+        RegisterFontScale(_frameRateCapOption, 14);
+        PopulateFrameRateCapOptions();
+        _frameRateCapOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.FrameRateCap =
+                (FrameRateCapSetting)_frameRateCapOption.GetItemMetadata((int)index).AsInt32();
+            DisplayPacingApplier.Apply();
+            GameSettings.Save();
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_frameRateCapOption);
+        _settingsFocusControls.Add(_frameRateCapOption);
 
         // Graphics quality
         var qualityLabel = new Label { Text = "Graphics quality" };
@@ -816,6 +857,8 @@ public sealed partial class InGameMenu : CanvasLayer
             _volumeSlider.Value = GameSettings.MasterVolume;
             _volumeValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100.0f)}%";
             _fullscreenCheck.ButtonPressed = GameSettings.Fullscreen;
+            _vsyncOption.Selected = (int)GameSettings.VsyncMode;
+            _frameRateCapOption.Selected = (int)GameSettings.FrameRateCap;
             _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
             _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
             _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;
@@ -858,6 +901,38 @@ public sealed partial class InGameMenu : CanvasLayer
         }
 
         _colorVisionOption.Selected = (int)GameSettings.ColorVision;
+    }
+
+    private void PopulateVsyncOptions()
+    {
+        bool wasSyncing = _syncingSettings;
+        _syncingSettings = true;
+        _vsyncOption.Clear();
+        foreach (DisplayVsyncMode mode in DisplayPacingModel.VsyncModes)
+        {
+            int idx = _vsyncOption.ItemCount;
+            _vsyncOption.AddItem(LocalizationService.Tr(
+                "settings.vsync." + DisplayPacingModel.ToConfigString(mode)));
+            _vsyncOption.SetItemMetadata(idx, (int)mode);
+        }
+        _vsyncOption.Selected = (int)GameSettings.VsyncMode;
+        _syncingSettings = wasSyncing;
+    }
+
+    private void PopulateFrameRateCapOptions()
+    {
+        bool wasSyncing = _syncingSettings;
+        _syncingSettings = true;
+        _frameRateCapOption.Clear();
+        foreach (FrameRateCapSetting cap in DisplayPacingModel.FrameRateCaps)
+        {
+            int idx = _frameRateCapOption.ItemCount;
+            _frameRateCapOption.AddItem(LocalizationService.Tr(
+                "settings.frame_rate_cap." + DisplayPacingModel.ToConfigString(cap)));
+            _frameRateCapOption.SetItemMetadata(idx, (int)cap);
+        }
+        _frameRateCapOption.Selected = (int)GameSettings.FrameRateCap;
+        _syncingSettings = wasSyncing;
     }
 
     private void PopulateAntiAliasingOptions()
@@ -990,6 +1065,10 @@ public sealed partial class InGameMenu : CanvasLayer
             PopulateCockpitFovModeOptions();
             _antiAliasingLabel.Text = LocalizationService.Tr("settings.anti_aliasing");
             PopulateAntiAliasingOptions();
+            _vsyncLabel.Text = LocalizationService.Tr("settings.vsync");
+            PopulateVsyncOptions();
+            _frameRateCapLabel.Text = LocalizationService.Tr("settings.frame_rate_cap");
+            PopulateFrameRateCapOptions();
             _headTrackingEnabledCheck.Text = LocalizationService.Tr("settings.head_tracking_enabled");
             _headTrackingPortLabel.Text = LocalizationService.Tr("settings.head_tracking_port");
             _headTracking6DofCheck.Text = LocalizationService.Tr("settings.head_tracking_6dof");
@@ -1048,6 +1127,15 @@ public sealed partial class InGameMenu : CanvasLayer
                     ? LocalizationService.Tr("pause.confirm_restart")
                     : LocalizationService.Tr("pause.confirm_leave_server"),
                 () => { });
+        }
+    }
+
+    /// <summary>Review capture (<c>--menu-shot</c> with <c>--menu-settings</c>): the settings overlay.</summary>
+    public void ShowSettingsForScreenshot()
+    {
+        if (IsOpen)
+        {
+            OpenSettings();
         }
     }
 

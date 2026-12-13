@@ -16,6 +16,10 @@ public static class GameSettings
 
     public static float MasterVolume { get; set; } = 0.8f;
     public static bool Fullscreen { get; set; }
+    /// <summary>Presentation mode (spec 0038); <c>On</c> is the engine default the game always used.</summary>
+    public static DisplayVsyncMode VsyncMode { get; set; } = DisplayPacingModel.DefaultVsyncMode;
+    /// <summary>Frame-rate limiter (spec 0038); <c>Off</c> is the uncapped behaviour the game always had.</summary>
+    public static FrameRateCapSetting FrameRateCap { get; set; } = DisplayPacingModel.DefaultFrameRateCap;
     public static string PlayerAircraft { get; set; } = "spitfire-mk9";
     public static string PlayerLoadout { get; set; } = "";
     public static string Theatre { get; set; } = "normandy-1944";
@@ -60,6 +64,12 @@ public static class GameSettings
         MasterVolume = Mathf.Clamp(
             (float)config.GetValue("audio", "master", 0.8f), 0.0f, 1.0f);
         Fullscreen = (bool)config.GetValue("display", "fullscreen", false);
+        VsyncMode = DisplayPacingModel.ParseVsyncMode(config.GetValue(
+            "display", "vsync_mode",
+            DisplayPacingModel.ToConfigString(DisplayPacingModel.DefaultVsyncMode)).AsString());
+        FrameRateCap = DisplayPacingModel.ParseFrameRateCap(config.GetValue(
+            "display", "frame_rate_cap",
+            DisplayPacingModel.ToConfigString(DisplayPacingModel.DefaultFrameRateCap)).AsString());
         PlayerAircraft = (string)config.GetValue("game", "aircraft", "spitfire-mk9");
         PlayerLoadout = (string)config.GetValue("game", "loadout", "");
         string savedTheatre = (string)config.GetValue("game", "theatre", "");
@@ -123,6 +133,8 @@ public static class GameSettings
         var config = new ConfigFile();
         config.SetValue("audio", "master", MasterVolume);
         config.SetValue("display", "fullscreen", Fullscreen);
+        config.SetValue("display", "vsync_mode", DisplayPacingModel.ToConfigString(VsyncMode));
+        config.SetValue("display", "frame_rate_cap", DisplayPacingModel.ToConfigString(FrameRateCap));
         config.SetValue("game", "aircraft", PlayerAircraft);
         config.SetValue("game", "loadout", PlayerLoadout);
         config.SetValue("game", "theatre", Theatre);
@@ -197,6 +209,14 @@ public static class GameSettings
             else if (arg == "--quality" && i + 1 < args.Length)
             {
                 GraphicsQuality = GraphicsQualityModel.ParsePreset(args[++i]);
+            }
+            else if (arg == "--vsync-mode" && i + 1 < args.Length)
+            {
+                VsyncMode = DisplayPacingModel.ParseVsyncMode(args[++i]);
+            }
+            else if (arg == "--frame-cap" && i + 1 < args.Length)
+            {
+                FrameRateCap = DisplayPacingModel.ParseFrameRateCap(args[++i]);
             }
             else if (arg == "--registry-url" && i + 1 < args.Length)
             {
@@ -287,6 +307,7 @@ public static class GameSettings
         AudioServer.SetBusMute(bus, MasterVolume <= 0.0f);
     }
 
+    /// <summary>Applies the window mode, then the VSync mode and frame-rate cap (spec 0038).</summary>
     public static void ApplyDisplay()
     {
         if (DisplayServer.GetName() == "headless")
@@ -294,6 +315,12 @@ public static class GameSettings
             return;
         }
 
+        ApplyWindowMode();
+        DisplayPacingApplier.Apply();
+    }
+
+    private static void ApplyWindowMode()
+    {
         if (Fullscreen)
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
