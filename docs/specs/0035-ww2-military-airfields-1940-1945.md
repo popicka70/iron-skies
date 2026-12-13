@@ -1,0 +1,101 @@
+# 0035 — Historical WW2 Military Airfields (1940–1945) Across the Continental Map
+
+**Status:** proposed  
+**Updated:** 2026-12-13  
+**Area:** world, terrain, rendering, art, tools, ui, docs
+
+> **Related specs, ADRs & research:** [0009 — World structures: Normandy slice](0009-world-structures-normandy.md), [0010 — World structures across Europe](0010-europe-structures.md), [0021 — Round-Earth world](0021-round-earth-world.md), [0022 — Destructible buildings](0022-destructible-buildings.md), [0025 — North Africa theatre expansion](0025-north-africa-theatre.md), [0027 — Airframe damage and ground contact](0027-airframe-damage-and-ground-contact.md), [0029 — Rendering frame pacing](0029-rendering-frame-pacing.md), [ADR-0011](../adr/0011-world-structures.md), [ADR-0013](../adr/0013-content-distribution.md), [ADR-0014](../adr/0014-round-earth-world.md), [ADR-0015](../adr/0015-open-code-protected-assets.md), [ADR-0018](../adr/0018-inertial-translational-integration.md), and [WW2 Airfields Research Archive](../research/ww2-airfields-1940-1945/README.md).
+
+## Goal
+
+Populate the entire Iron Skies continental & `--globe` map (`25.0°–72.0° N`, `50.0° W–50.0° E`; geodetic `26.0°–64.0° N`, `14.0° W–42.0° E`; all 49 OSM structure regions) with historically authentic 1940–1945 military airfields (~950–1,150 tiered airfields across 12 national/regional profiles), adding multi-runway geometry, 8 procedural surface types, era/operator metadata, `O(1)` spatial lookup, lazy ground grading, automated DEM/water/OSM conflict QA, and a filterable Launcher/Kneeboard browser.
+
+## Current state
+
+Measured baseline in `main` (`f774483f`):
+
+- **Catalog (`game/assets/airfields/airfields.json`):** `27` single-runway airfields (`19` Europe across `France`, `UK`, `Belgium`, `Netherlands`, `Germany`, `Austria`; `8` North Africa across `Tunisia`, `Libya`, `Egypt`, `Algeria`, `Morocco`).
+- **Profiles (`AirfieldSurfaceProfile.cs`):** `5` profiles (`normandy-alg`, `raf-bomber-class-a`, `luftwaffe-fliegerhorst`, `luftwaffe-feldflugplatz`, `desert-alg`) backed by `4` shader surfaces in `game/assets/shaders/airfield.gdshader` (`Concrete=0`, `Tarmac=1`, `Grass=2`, `SommerfeldTrack=3`).
+- **Architectural GLBs (`game/assets/airfields/models/`):** `19` low-poly GLBs (`14` RAF ALG, `2` RAF Class A, `3` Luftwaffe). In `AirfieldStructureLayout.cs`, `desert-alg` currently has no layout branch and falls back to `NormandyAlgPlacements` (Normandy green tents, Nissen huts, and grass-sod blast pens in North Africa).
+- **Scaling bottlenecks (`AirfieldCatalog.cs`, `GradedAirfieldGround.cs`, `KneeboardMapModel.cs`):**
+  - `AirfieldCatalog.IsInAnyClearZone`, `StripBlendAt`, and `AirfieldPlacementSelector.Evaluate` perform linear `O(N)` loops over all registered airfields.
+  - `GradedAirfieldGround` eagerly constructs `RunwayGradeProfile.Build(...)` for every airfield in the catalog at initialization — at `1,000` airfields across Europe/Africa this would spike startup latency and sample unstreamed DEM tiles.
+  - `AirfieldSpec` supports only a single runway (`headingDeg`, `lengthMeters`, `widthMeters`); RAF Class A 3-runway triangles and major 2-runway bases cannot be represented.
+  - Every airfield in `airfields.json` is manually duplicated in `game/assets/starts/start_locations.json` (`27` of `215` entries), and `KneeboardMapModel.ProjectAirfields` linearly scans all entries with no tier prioritization.
+
+## Requirements and constraints
+
+- **Engine-free & deterministic simulation core:** `IronSkies.FlightModel` (`AirfieldCatalog`, `GradedAirfieldGround`, `RunwayGradeProfile`, `AirfieldPlacementSelector`) must stay engine-free (`DeterministicMath`, `double`), bit-deterministic across flat/globe/MP, and allocate `0 B` per 240 Hz `AircraftSimulator.Step` and per render frame.
+- **Legacy Normandy golden invariance:** Default legacy `airfield` (`Normandy — Carpiquet Airfield (ALG)` at local ENU `700, 5900`, `1200×44 m`, heading `0°`) and all existing `takeoff_goldens.json` / `globe_takeoff_goldens.json` runs must remain bit-identical.
+- **Scaling & runtime budgets:**
+  - Catalog load + spatial index init for `2,000` airfields: `< 5 ms` (`GradedAirfieldGround` builds `RunwayGradeProfile` lazily only when an airfield enters streaming range or physics query bounds).
+  - `IsInAnyClearZone`, `StripBlendAt`, and `AirfieldPlacementSelector` queries: `O(1)` bucket lookup (`0.5°` geodetic / `32 km` grid cells), `0 B` heap allocation.
+  - Active streamed airfields (`AirfieldStreamer.cs`): capped at `<= 8` (`28 km` load / `34 km` unload hysteresis), `<= 35,000` tris and `<= 28` draw calls per Tier 1 airfield, `<= 16,000` tris for Tier 2/3, `GIMode.Disabled` on all meshes (Spec 0031–0033).
+- **Package size budget:** `airfields.json` (v2 schema, ~1,030 airfields) `< 1.0 MiB` plain JSON; `~16` new colour-only PBR GLBs under `game/assets/airfields/models/` `< 2.5 MiB` total (combined folder `< 3.5 MiB`, zero external textures).
+- **Open-data & ADR-0015 licensing:** Automated catalog assembly (`tools/airfields/build_airfield_catalog.py`) may ingest only CC0 / Public Domain / ODbL 1.0 / OGL v3.0 / CC BY sources (`Wikidata`, `OurAirports`, `OSM`, `Historic England`, `AFHRA/NARA`, `Zenodo Foggia`). Copyrighted sites (`ww2.dk`, `forgottenairfields.com`, `allaces.ru`) must never be scraped or copied. All original GLBs and Blender builder scripts fall under `LICENSE-ASSETS.md` (ADR-0015 — never CC BY).
+
+## Plan
+
+0. [x] **Phase 0 — Web research & Spec 0035:** Complete pan-map 1940–1945 research dossier ([`docs/research/ww2-airfields-1940-1945/`](../research/ww2-airfields-1940-1945/README.md)) and author this specification.
+1. [ ] **Phase 1 — Engine scaling & Airfield Schema v2:**
+   - Extend `AirfieldSpec` in `AirfieldCatalog.cs` with optional `runways[]` (`1–3` strips), `tier` (`1|2|3`), `region`, `activeFrom`/`activeTo` (`1940..1945`), `operators[]`, and `clusterId`, keeping v1 single-runway JSON and `airfield` (Normandy Carpiquet) 100% backward-compatible.
+   - Replace `O(N)` loops in `AirfieldCatalog` and `AirfieldPlacementSelector` with a deterministic spatial bucket index, and switch `GradedAirfieldGround` to lazy on-demand `RunwayGradeProfile` caching (pre-allocated slot array, `0 B` per `HeightAt`).
+   - Add `AirfieldCatalogScaleTests` benchmarking `2,000` synthetic multi-runway airfields (`< 5 ms` init, `0 B` allocations in `HeightAt`/`StripBlendAt`/`IsInAnyClearZone`).
+2. [ ] **Phase 2 — Multi-runway geometry, intersection grading & shader surfaces:**
+   - Support 2- and 3-runway intersecting layouts (Class A triangles, cross runways, parallel/auxiliary grass *Rollfeld*) in `Airfield.cs` and `GradedAirfieldGround.cs` with continuous intersection elevations and updated `AirfieldStructureLayout.PlanProps` multi-runway obstacle clearance.
+   - Extend `airfield.gdshader` and `AirfieldSurfaceType` (`AirfieldSurfaceProfile.cs`) with `DesertSand (4)`, `CrushedLimestone (5)`, `CompactedEarth (6)`, and `WinterSnow (7)` using zero extra texture samplers and full cloud-shadow/weather/wetness integration.
+3. [ ] **Phase 3 — Regional architectural profiles & ADR-0015 GLB kits:**
+   - Add the 7 new profiles (`raf-fighter-sector`, `usaaf-heavy-bomber`, `vvs-airbase`, `vvs-polevoy`, `regia-aeroporto`, `med-island-strip`, `nordic-forest-strip`) and replace `desert-alg`'s Normandy fallback with an authentic desert layout.
+   - Author ~16 colour-only PBR GLBs via `tools/blender/airfields/build_*.py` (UK E-pens/Bellman/pillbox, LW *Splitterbox*/barrack, VVS *kaponir*/*zemlyanka*/hangar/tower, Italian Nervi hangar/*palazzina*/stone pen, Desert sandbag pen/tent/watchhouse, Nordic timber tower/camo shelter), register all in `docs/assets-and-licensing.md`, reimport, and visually inspect.
+4. [ ] **Phase 4 — Open-data ingestion & automated QA validator:**
+   - Build `tools/airfields/build_airfield_catalog.py` (deterministic catalog builder from CC0/PD/ODbL/OGL/CC BY sources) and `tools/check_airfields.py` (validating bounds, DEM longitudinal slope `<= 4.0%`, lateral relief, `WS01` waterway/coastline clearance, minimum separation / cluster rules, and landmark precinct non-overlap) plus `tests/python/test_airfields.py`.
+5. [ ] **Phase 5 — Continental 1940–1945 Rollout (4 Regional Waves, ~1,030 airfields):**
+   - **Wave A (Western & Central Core, ~400 airfields):** UK & Ireland (`~135`), France & Low Countries (`~150`), Germany & Austria (`~115`).
+   - **Wave B (Mediterranean & North Africa, ~210 airfields):** Italy/Sicily/Sardinia/Corsica (`~90`), Malta/Greece/Crete/Aegean (`~35`), North Africa (`~85` including Western Desert `LG-` network & Tunisia/Algeria/Morocco).
+   - **Wave C (Eastern Front, ~185 airfields):** Baltics & Belarus (`~55`), Ukraine, Moldova & Western/NW Russia (`~130` including *Operation Frantic* Poltava complex & Leningrad/Smolensk/Kursk hubs).
+   - **Wave D (Northern, Danubian, Balkan & Neutral Flanks, ~235 airfields):** Poland/Czechia/Slovakia/Hungary (`~80`), Scandinavia/Finland/Iceland (`~75`), Balkans/Romania/Bulgaria (`~55`), Iberia/Switzerland/Gibraltar (`~25`).
+6. [ ] **Phase 6 — Launcher, Kneeboard & Start-Location Unification:**
+   - Auto-generate `StartLocationKind.Airfield` entries in `StartLocationCatalog` from `AirfieldCatalog` (removing manual airfield duplication in `start_locations.json` while keeping all 27 legacy IDs identical).
+   - Add country/region/tier/year (`1940–1945`) search & filters in `Launcher.cs`, tier-prioritized decluttering in `KneeboardMapModel.cs`, and spatial nearest-airfield lookup for AI/missions.
+7. [ ] **Phase 7 — Multi-theatre visual captures & full integration gates:**
+   - Capture `1280×720` verification shots across UK Class A, Normandy ALG, Luftwaffe Fliegerhorst, Foggia/Malta limestone, North Africa desert, Soviet *polevoy*, and Nordic snow/forest strips, and run full flight/takeoff/network gates.
+
+## Acceptance and verification
+
+```bash
+dotnet test tests/IronSkies.FlightModel.Tests -c Release
+dotnet build game/IronSkies.Game.csproj
+python3 -m unittest discover -s tests/python
+python3 tools/check_airfields.py --dem --water --landmarks
+python3 tools/check_licenses.py
+python3 tools/check_docs.py
+python3 tools/check_takeoffs.py --jobs 2
+python3 tools/check_takeoffs.py --globe --jobs 1
+./tools/net_smoke_test.sh 7801
+./tools/run_gates.sh --changed main
+```
+
+- `check_airfields.py` reports `0` errors across all registered airfields (zero submerged strips, zero DEM slope violations `> 4%`, zero landmark collisions, zero unpermitted overlaps).
+- `AirfieldCatalogScaleTests` verifies `2,000` multi-runway airfields initialize in `< 5 ms` and execute `HeightAt` / `StripBlendAt` / `IsInAnyClearZone` with `0 B` heap allocations.
+- All existing take-off goldens (`normandy` flat + `--globe`) pass bit-identically with zero regression.
+- Full `tools/run_gates.sh` passes before Wave merges touching `AirfieldCatalog.cs`, `Main.cs`, or `airfields.json`.
+
+## Risks and decisions
+
+### Owner Decisions Needed Before Phase 1
+1. **Default Era Filter (`1940–1945`):** Should all 1940–1945 airfields appear active by default in Free Flight / Multiplayer (maximizing playable strips) with an optional year filter (`All 1940–45` / `1940`..`1945`) in Mission/Launcher, or should `1944` be the default active year?
+2. **Target Density Rollout:** Proceed with the full ~1,030-airfield 3-tier rollout across Waves A–D, or cap initial rollout at ~450 Tier 1–2 major bases before adding Tier 3 forward ALGs/LGs/*polevye*?
+3. **Neutral Nations & Post-War Urbanized Sites:** Confirm inclusion of neutral military airfields (Switzerland, Sweden, Spain, Portugal, Ireland) and aggressive OSM building/tree clearing over historically authentic sites built over after 1945 (Munich-Riem, Vienna-Aspern, RAF Croydon/Hendon, Berlin-Tempelhof, Kraków-Rakowice).
+4. **Dedicated ADR:** Confirm whether to codify the multi-runway schema, lazy grading, and `O(1)` spatial index in a new ADR (`ADR-0022`) prior to Phase 1 implementation.
+
+### Known Trade-offs
+- **Outer-continent strips (`> 64° N`, e.g., Bardufoss, Banak, Rovaniemi, Reykjavík):** Lie north of `europe-geodetic-1944` (`26°–64° N`) and fall back to continental/mountain terrain DEMs; mark as `geodeticDetail: false` in metadata and validate slope against the coarse/mountain stack.
+- **Historical vs modern OSM runway drift:** Where post-war runways lengthened or shifted (e.g., Schiphol, Munich-Riem), prioritize 1940–1945 historical alignment/lengths (`1,200–2,000 m`) so vintage WW2 warbirds do not face anachronistic 4,000 m jet runways.
+
+## Remaining work
+
+- Resolve the 4 owner decisions above, then start **Phase 1** on a new implementation branch (`feature/0035-airfields-phase1`).
+
+## Changelog
+
+- 2026-12-13 — `feature/0035-ww2-airfields-research` — Phase 0 complete: completed pan-map 1940–1945 research dossier under `docs/research/ww2-airfields-1940-1945/` and authored Spec 0035 (`proposed`).
