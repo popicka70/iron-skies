@@ -83,6 +83,70 @@ public sealed record AirfieldSurfaceProfile(
         PaintedCentreline: false,
         ThresholdMarkers: true);
 
+    public static readonly AirfieldSurfaceProfile DesertAlg = new(
+        "desert-alg",
+        "North Africa Desert ALG (Compacted Desert Sand / Hardpan)",
+        AirfieldSurfaceType.DesertSand,
+        AirfieldSurfaceType.DesertSand,
+        PaintedCentreline: false,
+        ThresholdMarkers: true);
+
+    public static readonly AirfieldSurfaceProfile RafFighterSector = new(
+        "raf-fighter-sector",
+        "RAF Fighter Command Sector Station (Grass Strip + Paved Dispersals)",
+        AirfieldSurfaceType.Grass,
+        AirfieldSurfaceType.Tarmac,
+        PaintedCentreline: false,
+        ThresholdMarkers: true);
+
+    public static readonly AirfieldSurfaceProfile VvsPermanent = new(
+        "vvs-permanent",
+        "Soviet VVS Permanent Airfield (Concrete Strip + Compacted Earth)",
+        AirfieldSurfaceType.Concrete,
+        AirfieldSurfaceType.CompactedEarth,
+        PaintedCentreline: true,
+        ThresholdMarkers: true);
+
+    public static readonly AirfieldSurfaceProfile VvsForwardSteppe = new(
+        "vvs-forward-steppe",
+        "Soviet VVS Polevoy Aerodrom (Compacted Earth / Black Soil)",
+        AirfieldSurfaceType.CompactedEarth,
+        AirfieldSurfaceType.CompactedEarth,
+        PaintedCentreline: false,
+        ThresholdMarkers: true);
+
+    public static readonly AirfieldSurfaceProfile RegiaAeronauticaMed = new(
+        "regia-aeronautica-med",
+        "Mediterranean / Regia Aeronautica Airfield (Crushed Limestone)",
+        AirfieldSurfaceType.CrushedLimestone,
+        AirfieldSurfaceType.CrushedLimestone,
+        PaintedCentreline: false,
+        ThresholdMarkers: true);
+
+    public static readonly AirfieldSurfaceProfile NordicForestStrip = new(
+        "nordic-forest-strip",
+        "Nordic Forest Airbase (Tarmac Strip + Compacted Earth Verges)",
+        AirfieldSurfaceType.Tarmac,
+        AirfieldSurfaceType.CompactedEarth,
+        PaintedCentreline: true,
+        ThresholdMarkers: true);
+
+    public static readonly AirfieldSurfaceProfile AlpineValleyBase = new(
+        "alpine-valley-base",
+        "Alpine Valley Airfield (Asphalt Strip + Concrete Dispersals)",
+        AirfieldSurfaceType.Tarmac,
+        AirfieldSurfaceType.Concrete,
+        PaintedCentreline: true,
+        ThresholdMarkers: true);
+
+    public static readonly AirfieldSurfaceProfile WinterSnowStrip = new(
+        "winter-snow-strip",
+        "Winter / Arctic Packed-Snow Strip (Scraped Snow & Ice)",
+        AirfieldSurfaceType.WinterSnow,
+        AirfieldSurfaceType.WinterSnow,
+        PaintedCentreline: false,
+        ThresholdMarkers: true);
+
     public static readonly AirfieldSurfaceProfile DesertSandDefault = new(
         "desert-sand",
         "Graded Desert Hardpan / Sand Strip",
@@ -249,6 +313,14 @@ public sealed class AirfieldProfileLibrary
             AirfieldSurfaceProfile.RafBomberClassA,
             AirfieldSurfaceProfile.LuftwaffeFliegerhorst,
             AirfieldSurfaceProfile.LuftwaffeFeldflugplatz,
+            AirfieldSurfaceProfile.DesertAlg,
+            AirfieldSurfaceProfile.RafFighterSector,
+            AirfieldSurfaceProfile.VvsPermanent,
+            AirfieldSurfaceProfile.VvsForwardSteppe,
+            AirfieldSurfaceProfile.RegiaAeronauticaMed,
+            AirfieldSurfaceProfile.NordicForestStrip,
+            AirfieldSurfaceProfile.AlpineValleyBase,
+            AirfieldSurfaceProfile.WinterSnowStrip,
         },
         new Dictionary<string, string>
         {

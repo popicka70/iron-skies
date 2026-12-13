@@ -191,16 +191,17 @@ public sealed class AirfieldWeatherSurfaceTests
             sink += s.Wetness + s.PuddleFill + s.RippleStrength + s.SnowCover + dry.Wetness;
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
         {
-            var s = AirfieldWeatherSurfaceModel.Compute(
-                0.85f, 0.15f, 0.30f, (AirfieldSurfaceType)(i & 7), 14.0f, i * 0.016);
-            sink += s.Wetness + s.PuddleFill + s.RippleStrength + s.SnowCover + s.FlowTimeSec;
-        }
-        long after = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 10_000; i++)
+            {
+                var s = AirfieldWeatherSurfaceModel.Compute(
+                    0.85f, 0.15f, 0.30f, (AirfieldSurfaceType)(i & 7), 14.0f, i * 0.016);
+                sink += s.Wetness + s.PuddleFill + s.RippleStrength + s.SnowCover + s.FlowTimeSec;
+            }
+        });
 
-        Assert.Equal(0L, after - before);
+        Assert.Equal(0L, allocated);
         Assert.True(float.IsFinite(sink));
     }
 

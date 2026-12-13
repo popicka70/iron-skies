@@ -18,6 +18,14 @@ public sealed class AirfieldStructureLayoutTests
         AirfieldSurfaceProfile.RafBomberClassA,
         AirfieldSurfaceProfile.LuftwaffeFliegerhorst,
         AirfieldSurfaceProfile.LuftwaffeFeldflugplatz,
+        AirfieldSurfaceProfile.DesertAlg,
+        AirfieldSurfaceProfile.RafFighterSector,
+        AirfieldSurfaceProfile.VvsPermanent,
+        AirfieldSurfaceProfile.VvsForwardSteppe,
+        AirfieldSurfaceProfile.RegiaAeronauticaMed,
+        AirfieldSurfaceProfile.NordicForestStrip,
+        AirfieldSurfaceProfile.AlpineValleyBase,
+        AirfieldSurfaceProfile.WinterSnowStrip,
     };
 
     private static string RepoRoot()
@@ -40,12 +48,14 @@ public sealed class AirfieldStructureLayoutTests
     public void EveryCatalogModelHasShippedGlbAndValidMetrics()
     {
         string modelsDir = Path.Combine(RepoRoot(), "game", "assets", "airfields", "models");
-        Assert.Equal(19, AirfieldStructureLayout.Catalog.Count);
+        Assert.Equal(36, AirfieldStructureLayout.Catalog.Count);
 
         foreach (AirfieldModelSpec spec in AirfieldStructureLayout.Catalog.Values)
         {
             string glb = Path.Combine(modelsDir, $"{spec.ModelId}.glb");
+            string importSidecar = Path.Combine(modelsDir, $"{spec.ModelId}.glb.import");
             Assert.True(File.Exists(glb), $"Missing authored GLB: {glb}");
+            Assert.True(File.Exists(importSidecar), $"Missing Godot .import sidecar: {importSidecar}");
             Assert.True(new FileInfo(glb).Length > 1000, $"GLB unexpectedly empty: {glb}");
             Assert.InRange(spec.Triangles, 50, 3000);
             Assert.InRange(spec.MaterialSurfaces, 1, 6);
@@ -140,6 +150,26 @@ public sealed class AirfieldStructureLayoutTests
             .Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         Assert.Contains("lw-flak-position", feldModels);
         Assert.Contains("raf-blast-pen-camo", feldModels);
+
+        var desertModels = AirfieldStructureLayout.PlacementsFor(AirfieldSurfaceProfile.DesertAlg)
+            .Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("desert-sandbag-pen", desertModels);
+        Assert.Contains("desert-tent-camp", desertModels);
+        Assert.Contains("desert-stone-watchhouse", desertModels);
+        Assert.DoesNotContain("raf-blister-hangar", desertModels);
+        Assert.DoesNotContain("raf-nissen-hut", desertModels);
+
+        var vvsModels = AirfieldStructureLayout.PlacementsFor(AirfieldSurfaceProfile.VvsPermanent)
+            .Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("vvs-hangar-arch", vvsModels);
+        Assert.Contains("vvs-kaponir", vvsModels);
+        Assert.Contains("vvs-control-tower", vvsModels);
+
+        var medModels = AirfieldStructureLayout.PlacementsFor(AirfieldSurfaceProfile.RegiaAeronauticaMed)
+            .Select(p => p.ModelId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("ita-hangar-nervi", medModels);
+        Assert.Contains("ita-palazzina-comando", medModels);
+        Assert.Contains("med-stone-blast-pen", medModels);
 
         foreach (AirfieldSurfaceProfile profile in AllProfiles)
         {

@@ -45,12 +45,75 @@
     },
     {
       "id": "desert-alg",
-      "name": "North Africa Desert ALG (PSP / Graded Sand)",
-      "surface": "sommerfeld",
-      "apronSurface": "sommerfeld",
+      "name": "North Africa Desert ALG (Compacted Desert Sand / Hardpan)",
+      "surface": "desert-sand",
+      "apronSurface": "desert-sand",
       "paintedCentreline": false,
       "thresholdMarkers": true,
-      "notes": "1941-43 North African desert Landing Grounds and ALGs (El Alamein LG-104, Tobruk El Adem, Benghazi Benina, Tripoli Castel Benito, Cairo West, Casablanca Cazes): Pierced Steel Planking (PSP / Marston Mat) and Sommerfeld wire matting laid over graded desert sand and hardpan; no painted centreline and minimal whitewashed stone/drum threshold markers."
+      "notes": "1940-43 North African desert Landing Grounds and ALGs (El Alamein LG-104, Tobruk El Adem, Benghazi Benina, Tripoli Castel Benito, Cairo West, Casablanca Cazes): graded desert sand and caliche hardpan with sandbagged dispersal bays, khaki tented squadron camps, whitewashed watchhouses, and minimal whitewashed stone/drum threshold markers."
+    },
+    {
+      "id": "raf-fighter-sector",
+      "name": "RAF Fighter Command Sector Station (Grass Strip + Paved Dispersals)",
+      "surface": "grass",
+      "apronSurface": "tarmac",
+      "paintedCentreline": false,
+      "thresholdMarkers": true,
+      "notes": "1940-45 UK Fighter Command sector station & satellite aerodrome (Biggin Hill, Kenley, Tangmere, Hornchurch, North Weald): rolled turf flying field with brick E-shaped fighter pens, Bellman transportable hangars, FW3/24 concrete pillboxes, and tarred dispersal aprons."
+    },
+    {
+      "id": "vvs-permanent",
+      "name": "Soviet VVS Permanent Airfield (Concrete Strip + Compacted Earth)",
+      "surface": "concrete",
+      "apronSurface": "compacted-earth",
+      "paintedCentreline": true,
+      "thresholdMarkers": true,
+      "notes": "1940-45 Soviet VVS main-force aerodrome (Poltava, Kubinka, Kiev-Zhuliany, Vitebsk, Minsk-Lipki): poured concrete main strip, bowstring arch hangars, crescent kaponir berms, and timber SKP control hut."
+    },
+    {
+      "id": "vvs-forward-steppe",
+      "name": "Soviet VVS Polevoy Aerodrom (Compacted Earth / Black Soil)",
+      "surface": "compacted-earth",
+      "apronSurface": "compacted-earth",
+      "paintedCentreline": false,
+      "thresholdMarkers": true,
+      "notes": "1941-45 Eastern Front forward steppe/chernozem field strip (Kursk, Prokhorovka, Stalingrad/Saratov forward strips): compacted black earth/clay runway with crescent kaponir berms, log zemlyanka dugouts, and portable SKP cabin."
+    },
+    {
+      "id": "regia-aeronautica-med",
+      "name": "Mediterranean / Regia Aeronautica Airfield (Crushed Limestone)",
+      "surface": "crushed-limestone",
+      "apronSurface": "crushed-limestone",
+      "paintedCentreline": false,
+      "thresholdMarkers": true,
+      "notes": "1940-45 Mediterranean / Sicily / Italian / Greek crushed-limestone aerodrome (Foggia, Gerbini, Comiso, Luqa Malta, Maleme, Heraklion): rolled pale limestone macadam strip with terracotta verges, Nervi concrete arch hangars, stucco palazzina comando, and dry-stone dispersal pens."
+    },
+    {
+      "id": "nordic-forest-strip",
+      "name": "Nordic Forest Airbase (Tarmac Strip + Compacted Earth Verges)",
+      "surface": "tarmac",
+      "apronSurface": "compacted-earth",
+      "paintedCentreline": true,
+      "thresholdMarkers": true,
+      "notes": "1940-45 Scandinavian / Finnish forest clearing strip (Malmi, Utti, Luonetjarvi, Bardufoss, Barkarby, Vaerlose): paved or rolled-gravel clearing strip with dark timber control towers and camouflaged splinter shelters."
+    },
+    {
+      "id": "alpine-valley-base",
+      "name": "Alpine Valley Airfield (Asphalt Strip + Concrete Dispersals)",
+      "surface": "tarmac",
+      "apronSurface": "concrete",
+      "paintedCentreline": true,
+      "thresholdMarkers": true,
+      "notes": "1940-45 Swiss / Austrian / Alpine valley military aerodrome (Meiringen, Dubendorf, Payerne, Zeltweg, Klagenfurt): tarred valley strip with steep-roofed timber control buildings, timber-framed fighter shelters, and mountain-sloped dispersal hardstands."
+    },
+    {
+      "id": "winter-snow-strip",
+      "name": "Winter / Arctic Packed-Snow Strip (Scraped Snow & Ice)",
+      "surface": "winter-snow",
+      "apronSurface": "winter-snow",
+      "paintedCentreline": false,
+      "thresholdMarkers": true,
+      "notes": "Winter 1941-45 Eastern Front / Finnish Lapland / Arctic frozen-airfield configuration (Rovaniemi, Alakurtti, Petsamo, Leningrad ice/snow strips): scraped and rolled packed snow deck with timber SKP tower, zemlyanka dugouts, and evergreen camouflage shelters."
     }
   ],
   "airfields": [

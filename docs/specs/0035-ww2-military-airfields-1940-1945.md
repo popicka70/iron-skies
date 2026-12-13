@@ -45,9 +45,9 @@ Measured baseline in `main` (`f774483f`):
 2. [x] **Phase 2 — Multi-runway geometry, intersection grading & shader surfaces:**
    - Support 2- and 3-runway intersecting layouts (Class A triangles, cross runways, parallel/auxiliary grass *Rollfeld*) in `Airfield.cs` and `GradedAirfieldGround.cs` with continuous intersection elevations and updated `AirfieldStructureLayout.PlanProps` multi-runway obstacle clearance.
    - Extend `airfield.gdshader` and `AirfieldSurfaceType` (`AirfieldSurfaceProfile.cs`) with `DesertSand (4)`, `CrushedLimestone (5)`, `CompactedEarth (6)`, and `WinterSnow (7)` using zero extra texture samplers and full cloud-shadow/weather/wetness integration.
-3. [ ] **Phase 3 — Regional architectural profiles & ADR-0015 GLB kits:**
-   - Add the 7 new profiles (`raf-fighter-sector`, `usaaf-heavy-bomber`, `vvs-airbase`, `vvs-polevoy`, `regia-aeroporto`, `med-island-strip`, `nordic-forest-strip`) and replace `desert-alg`'s Normandy fallback with an authentic desert layout.
-   - Author ~16 colour-only PBR GLBs via `tools/blender/airfields/build_*.py` (UK E-pens/Bellman/pillbox, LW *Splitterbox*/barrack, VVS *kaponir*/*zemlyanka*/hangar/tower, Italian Nervi hangar/*palazzina*/stone pen, Desert sandbag pen/tent/watchhouse, Nordic timber tower/camo shelter), register all in `docs/assets-and-licensing.md`, reimport, and visually inspect.
+3. [x] **Phase 3 — Regional architectural profiles & ADR-0015 GLB kits:**
+   - Add the 7 new profiles (`raf-fighter-sector`, `vvs-permanent`, `vvs-forward-steppe`, `regia-aeronautica-med`, `nordic-forest-strip`, `alpine-valley-base`, `winter-snow-strip`) and replace `desert-alg`'s Normandy fallback with an authentic desert layout.
+   - Author 17 colour-only PBR GLBs via `tools/blender/airfields/build_regional_assets.py` (UK E-pens/Bellman/pillbox, LW *Splitterbox*/barrack, VVS *kaponir*/*zemlyanka*/hangar/tower, Italian Nervi hangar/*palazzina*/stone pen, Desert sandbag pen/tent/watchhouse, Nordic timber tower/camo shelter), register all in `docs/assets-and-licensing.md`, reimport, and visually inspect.
 4. [ ] **Phase 4 — Open-data ingestion & automated QA validator:**
    - Build `tools/airfields/build_airfield_catalog.py` (deterministic catalog builder from CC0/PD/ODbL/OGL/CC BY sources) and `tools/check_airfields.py` (validating bounds, DEM longitudinal slope `<= 4.0%`, lateral relief, `WS01` waterway/coastline clearance, minimum separation / cluster rules, and landmark precinct non-overlap) plus `tests/python/test_airfields.py`.
 5. [ ] **Phase 5 — Continental 1940–1945 Rollout (4 Regional Waves, ~1,030 airfields):**
@@ -95,10 +95,11 @@ python3 tools/check_takeoffs.py --globe --jobs 1
 
 ## Remaining work
 
-- Phases 1 & 2 implemented (`feature/0035-airfields-phase1`); remaining Phases 3–7 in progress.
+- Phases 1–3 implemented (`feature/0035-airfields-phase1`); remaining Phases 4–7 in progress.
 
 ## Changelog
 
 - 2026-12-13 — `feature/0035-ww2-airfields-research` — Phase 0 complete: completed pan-map 1940–1945 research dossier under `docs/research/ww2-airfields-1940-1945/` and authored Spec 0035 (`proposed`).
 - 2026-12-13 — `feature/0035-adr-0022-airfield-decisions` — Recorded owner decisions (all 1940–1945 airfields with mission-date timespan filtering, all 3 tiers, neutral nations + post-war urbanized sites) and accepted [ADR-0022](../adr/0022-continental-multi-runway-airfields.md).
 - 2026-12-13 — `feature/0035-airfields-phase1` — Phase 1 & Phase 2 complete: implemented v2 multi-runway schema, `MissionDate` availability & MP sync, CSR spatial index, lazy `RunwayGradeProfile` caching, secondary-strip visual/grading tie-ins, secondary-strip structure/prop clearance, `GIMode.Disabled` across airfield nodes, and procedural shader surface types `4..7` (`DesertSand`, `CrushedLimestone`, `CompactedEarth`, `WinterSnow`).
+- 2026-12-13 — `feature/0035-airfields-phase1` — Phase 3 complete: generated 17 regional colour-only PBR GLBs (`tools/blender/airfields/build_regional_assets.py`), reimported in Godot, registered under ADR-0015 (`docs/assets-and-licensing.md`), expanded `AirfieldSurfaceProfile` / `airfields.json` / `AirfieldStructureLayout` to 12 regional profiles (`36` GLBs total), and overhauled `desert-alg` with desert architecture & `DesertSand` surfacing.

@@ -173,6 +173,25 @@ public static class AirfieldStructureLayout
             ["lw-hangar"] = new("lw-hangar", 23.2, 18.8, 1.4, AirfieldSeatingMode.PlumbWithFootings, 454, 5, 7500f, true, 0.56f),
             ["lw-flak-position"] = new("lw-flak-position", 3.7, 3.7, 0.32, AirfieldSeatingMode.FollowTerrainSlope, 572, 4, 3000f, true, 0.44f),
             ["lw-control-building"] = new("lw-control-building", 6.2, 5.2, 1.2, AirfieldSeatingMode.PlumbWithFootings, 298, 5, 6000f, true, 0.52f),
+
+            // Regional 1940-1945 continental airfield kits (17 models; ADR-0015 colour-only PBR)
+            ["raf-e-pen-brick"] = new("raf-e-pen-brick", 9.3, 5.4, 0.80, AirfieldSeatingMode.PlumbWithFootings, 156, 4, 5200f, true, 0.44f),
+            ["raf-bellman-hangar"] = new("raf-bellman-hangar", 14.6, 11.1, 1.10, AirfieldSeatingMode.PlumbWithFootings, 260, 4, 7200f, true, 0.54f),
+            ["raf-pillbox-fw3"] = new("raf-pillbox-fw3", 2.6, 2.6, 0.65, AirfieldSeatingMode.PlumbWithFootings, 152, 3, 2800f, true, 0.44f),
+            ["lw-splitterbox"] = new("lw-splitterbox", 9.4, 7.3, 0.55, AirfieldSeatingMode.FollowTerrainSlope, 96, 3, 5200f, true, 0.42f),
+            ["lw-barrack-wood"] = new("lw-barrack-wood", 9.1, 3.7, 0.90, AirfieldSeatingMode.PlumbWithFootings, 296, 5, 4800f, true, 0.50f),
+            ["vvs-kaponir"] = new("vvs-kaponir", 9.2, 7.1, 0.50, AirfieldSeatingMode.FollowTerrainSlope, 236, 3, 5000f, true, 0.42f),
+            ["vvs-zemlyanka"] = new("vvs-zemlyanka", 3.3, 2.7, 0.90, AirfieldSeatingMode.PlumbWithFootings, 124, 3, 3000f, true, 0.46f),
+            ["vvs-hangar-arch"] = new("vvs-hangar-arch", 14.1, 11.1, 1.10, AirfieldSeatingMode.PlumbWithFootings, 164, 3, 7200f, true, 0.54f),
+            ["vvs-control-tower"] = new("vvs-control-tower", 3.3, 3.2, 1.00, AirfieldSeatingMode.PlumbWithFootings, 100, 5, 6000f, true, 0.52f),
+            ["ita-hangar-nervi"] = new("ita-hangar-nervi", 17.1, 12.1, 1.20, AirfieldSeatingMode.PlumbWithFootings, 648, 3, 7800f, true, 0.56f),
+            ["ita-palazzina-comando"] = new("ita-palazzina-comando", 6.9, 4.5, 1.00, AirfieldSeatingMode.PlumbWithFootings, 144, 4, 6200f, true, 0.52f),
+            ["med-stone-blast-pen"] = new("med-stone-blast-pen", 9.3, 7.3, 0.50, AirfieldSeatingMode.FollowTerrainSlope, 72, 3, 5200f, true, 0.42f),
+            ["desert-sandbag-pen"] = new("desert-sandbag-pen", 8.5, 6.9, 0.40, AirfieldSeatingMode.FollowTerrainSlope, 84, 3, 4800f, true, 0.40f),
+            ["desert-tent-camp"] = new("desert-tent-camp", 4.8, 3.3, 0.15, AirfieldSeatingMode.FollowTerrainSlope, 156, 3, 2800f, true, 0.44f),
+            ["desert-stone-watchhouse"] = new("desert-stone-watchhouse", 3.4, 3.2, 0.90, AirfieldSeatingMode.PlumbWithFootings, 116, 4, 5800f, true, 0.52f),
+            ["nordic-timber-tower"] = new("nordic-timber-tower", 3.4, 3.4, 1.10, AirfieldSeatingMode.PlumbWithFootings, 80, 4, 6000f, true, 0.52f),
+            ["nordic-camo-shelter"] = new("nordic-camo-shelter", 8.3, 6.9, 0.60, AirfieldSeatingMode.PlumbWithFootings, 108, 3, 5200f, true, 0.46f),
         };
 
     // -------------------------------------------------------------------------
@@ -325,6 +344,236 @@ public static class AirfieldStructureLayout
         new("raf-blast-pen",         -72.0, 760.0,  -90.0, "feld-pen-w3"),
     };
 
+    // -------------------------------------------------------------------------
+    // Profile 5: North Africa Desert ALG (desert-alg)
+    // -------------------------------------------------------------------------
+    private static readonly AirfieldPlacement[] DesertAlgPlacements =
+    {
+        new("desert-stone-watchhouse", 54.0,  84.0,   90.0, "desert-watchhouse"),
+        new("raf-windsock",            46.5, 102.0,   25.0, "windsock"),
+        new("raf-signals-square",      68.0,  64.0,    0.0, "signals-square"),
+        new("desert-tent-camp",        84.0,  66.0,   80.0, "desert-east-camp-1"),
+        new("desert-tent-camp",        84.0,  86.0,   95.0, "desert-east-camp-2"),
+        new("raf-fuel-bowser",         54.0,  60.0,   40.0, "desert-east-bowser-1"),
+        new("raf-fuel-bowser",         62.0,  48.0,   20.0, "desert-east-bowser-2"),
+        new("raf-service-truck",       72.0,  46.0,   12.0, "desert-east-truck"),
+        new("raf-tractor",             56.0, 114.0,  -45.0, "desert-east-tractor"),
+        new("raf-supply-stack",        62.0,  94.0,   10.0, "desert-east-supply"),
+        new("desert-sandbag-pen",      72.0, 290.0,   90.0, "desert-pen-e1"),
+        new("desert-sandbag-pen",      72.0, 610.0,   90.0, "desert-pen-e2"),
+
+        new("desert-tent-camp",       -84.0, 110.0,  -90.0, "desert-west-camp-1"),
+        new("desert-tent-camp",       -84.0, 520.0,  -90.0, "desert-west-camp-2"),
+        new("raf-fuel-bowser",        -52.0, 104.0,  -30.0, "desert-bay0-bowser"),
+        new("raf-tractor",            -52.0, 134.0,  -50.0, "desert-bay0-tractor"),
+        new("raf-supply-stack",       -54.0, 120.0,    0.0, "desert-bay0-supply"),
+        new("raf-service-truck",      -54.0, 502.0,  -25.0, "desert-bay1-truck"),
+        new("raf-fuel-bowser",        -54.0, 540.0,  -60.0, "desert-bay1-bowser"),
+        new("raf-supply-stack",       -62.0, 558.0,   15.0, "desert-bay1-supply"),
+        new("desert-sandbag-pen",     -74.0, 240.0,  -90.0, "desert-pen-w1"),
+        new("desert-sandbag-pen",     -74.0, 380.0,  -90.0, "desert-pen-w2"),
+        new("desert-sandbag-pen",     -74.0, 680.0,  -90.0, "desert-pen-w3"),
+        new("raf-supply-stack",       -62.0, 698.0,    0.0, "desert-west-supply"),
+    };
+
+    // -------------------------------------------------------------------------
+    // Profile 6: RAF Fighter Command Sector Station (raf-fighter-sector)
+    // -------------------------------------------------------------------------
+    private static readonly AirfieldPlacement[] RafFighterSectorPlacements =
+    {
+        new("raf-watch-office-12779",  54.0,  86.0,   90.0, "sector-watch-office"),
+        new("raf-windsock",            46.5, 108.0,   25.0, "windsock"),
+        new("raf-signals-square",      68.0,  64.0,    0.0, "signals-square"),
+        new("raf-pillbox-fw3",         52.0,  42.0,   45.0, "sector-pillbox-se"),
+        new("raf-pillbox-fw3",        -58.0, 186.0,  -45.0, "sector-pillbox-sw"),
+        new("raf-pillbox-fw3",         62.0, 640.0,   15.0, "sector-pillbox-ne"),
+        new("raf-fuel-bowser",         54.0,  60.0,   35.0, "sector-east-bowser"),
+        new("raf-service-truck",       64.0,  46.0,   15.0, "sector-east-truck"),
+        new("raf-supply-stack",        72.0,  46.0,    0.0, "sector-east-supply"),
+        new("raf-e-pen-brick",         72.0, 280.0,   90.0, "sector-epen-e1"),
+        new("raf-e-pen-brick",         72.0, 560.0,   90.0, "sector-epen-e2"),
+
+        new("raf-bellman-hangar",     -80.0, 504.0,  -90.0, "sector-bellman-south"),
+        new("raf-bellman-hangar",     -80.0, 558.0,  -90.0, "sector-bellman-north"),
+        new("raf-nissen-hut",         -88.0, 464.0,    0.0, "sector-nissen-1"),
+        new("raf-nissen-hut",        -102.0, 464.0,    0.0, "sector-nissen-2"),
+        new("raf-fuel-bowser",        -50.0, 518.0,  -35.0, "sector-bay1-bowser"),
+        new("raf-service-truck",      -48.0, 544.0,  -20.0, "sector-bay1-truck"),
+        new("raf-tractor",            -50.0, 128.0,  -55.0, "sector-bay0-tractor"),
+        new("raf-fuel-bowser",        -50.0,  96.0,  -20.0, "sector-bay0-bowser"),
+        new("raf-supply-stack",       -52.0,  82.0,    0.0, "sector-bay0-supply"),
+        new("raf-e-pen-brick",        -74.0, 260.0,  -90.0, "sector-epen-w1"),
+        new("raf-e-pen-brick",        -74.0, 680.0,  -90.0, "sector-epen-w2"),
+        new("raf-supply-stack",       -62.0, 700.0,    0.0, "sector-west-supply"),
+    };
+
+    // -------------------------------------------------------------------------
+    // Profile 7: Soviet VVS Permanent Base (vvs-permanent)
+    // -------------------------------------------------------------------------
+    private static readonly AirfieldPlacement[] VvsPermanentPlacements =
+    {
+        new("vvs-control-tower",       54.0,  86.0,   90.0, "vvs-skp-tower"),
+        new("raf-windsock",            46.5, 106.0,   25.0, "windsock"),
+        new("vvs-zemlyanka",           68.0,  62.0,   90.0, "vvs-dugout-se"),
+        new("vvs-zemlyanka",          -68.0, 120.0,  -90.0, "vvs-dugout-sw"),
+        new("raf-fuel-bowser",         54.0,  60.0,   40.0, "vvs-east-bowser-1"),
+        new("raf-fuel-bowser",         64.0,  48.0,   15.0, "vvs-east-bowser-2"),
+        new("raf-service-truck",       74.0,  46.0,   10.0, "vvs-east-truck"),
+        new("raf-tractor",             58.0, 114.0,  -30.0, "vvs-east-tractor"),
+        new("raf-supply-stack",        64.0,  94.0,    0.0, "vvs-east-supply"),
+        new("vvs-kaponir",             74.0, 300.0,   90.0, "vvs-kaponir-e1"),
+        new("vvs-kaponir",             74.0, 610.0,   90.0, "vvs-kaponir-e2"),
+
+        new("vvs-hangar-arch",        -80.0, 504.0,  -90.0, "vvs-arch-hangar-south"),
+        new("vvs-hangar-arch",        -80.0, 558.0,  -90.0, "vvs-arch-hangar-north"),
+        new("raf-fuel-bowser",        -50.0, 518.0,  -35.0, "vvs-bay1-bowser"),
+        new("raf-service-truck",      -48.0, 544.0,  -20.0, "vvs-bay1-truck"),
+        new("raf-tractor",            -50.0, 128.0,  -55.0, "vvs-bay0-tractor"),
+        new("raf-fuel-bowser",        -50.0,  96.0,  -20.0, "vvs-bay0-bowser"),
+        new("raf-supply-stack",       -52.0,  82.0,    0.0, "vvs-bay0-supply"),
+        new("vvs-kaponir",            -74.0, 260.0,  -90.0, "vvs-kaponir-w1"),
+        new("vvs-kaponir",            -74.0, 680.0,  -90.0, "vvs-kaponir-w2"),
+        new("raf-supply-stack",       -62.0, 700.0,    0.0, "vvs-west-supply"),
+    };
+
+    // -------------------------------------------------------------------------
+    // Profile 8: Soviet VVS Forward Steppe Strip (vvs-forward-steppe)
+    // -------------------------------------------------------------------------
+    private static readonly AirfieldPlacement[] VvsForwardSteppePlacements =
+    {
+        new("vvs-control-tower",       54.0,  84.0,   90.0, "steppe-skp-tower"),
+        new("raf-windsock",            46.5, 102.0,   25.0, "windsock"),
+        new("vvs-zemlyanka",           68.0,  62.0,   90.0, "steppe-dugout-e1"),
+        new("vvs-zemlyanka",           78.0,  76.0,   90.0, "steppe-dugout-e2"),
+        new("vvs-zemlyanka",          -76.0, 118.0,  -90.0, "steppe-dugout-w1"),
+        new("vvs-zemlyanka",          -76.0, 530.0,  -90.0, "steppe-dugout-w2"),
+        new("raf-fuel-bowser",         54.0,  58.0,   45.0, "steppe-east-bowser-1"),
+        new("raf-fuel-bowser",         62.0,  46.0,   15.0, "steppe-east-bowser-2"),
+        new("raf-service-truck",       72.0,  46.0,   20.0, "steppe-east-truck"),
+        new("raf-tractor",             56.0, 112.0,  -40.0, "steppe-east-tractor"),
+        new("raf-supply-stack",        62.0,  94.0,    0.0, "steppe-east-supply"),
+        new("vvs-kaponir",             74.0, 280.0,   90.0, "steppe-kaponir-e1"),
+        new("vvs-kaponir",             74.0, 590.0,   90.0, "steppe-kaponir-e2"),
+        new("vvs-kaponir",            -74.0, 250.0,  -90.0, "steppe-kaponir-w1"),
+        new("vvs-kaponir",            -74.0, 390.0,  -90.0, "steppe-kaponir-w2"),
+        new("vvs-kaponir",            -74.0, 680.0,  -90.0, "steppe-kaponir-w3"),
+        new("raf-fuel-bowser",        -52.0, 102.0,  -25.0, "steppe-bay0-bowser"),
+        new("raf-tractor",            -52.0, 134.0,  -55.0, "steppe-bay0-tractor"),
+        new("raf-supply-stack",       -54.0,  86.0,    0.0, "steppe-bay0-supply"),
+        new("raf-service-truck",      -52.0, 512.0,  -20.0, "steppe-bay1-truck"),
+        new("raf-fuel-bowser",        -52.0, 546.0,  -45.0, "steppe-bay1-bowser"),
+        new("raf-supply-stack",       -60.0, 700.0,    0.0, "steppe-west-supply"),
+    };
+
+    // -------------------------------------------------------------------------
+    // Profile 9: Regia Aeronautica / Mediterranean Strip (regia-aeronautica-med)
+    // -------------------------------------------------------------------------
+    private static readonly AirfieldPlacement[] RegiaAeronauticaMedPlacements =
+    {
+        new("ita-palazzina-comando",   54.0,  88.0,   90.0, "med-palazzina-comando"),
+        new("raf-windsock",            46.5, 110.0,   25.0, "windsock"),
+        new("raf-signals-square",      72.0,  64.0,    0.0, "signals-square"),
+        new("raf-fuel-bowser",         54.0,  58.0,   35.0, "med-east-bowser"),
+        new("raf-service-truck",       64.0,  46.0,   15.0, "med-east-truck"),
+        new("raf-tractor",             58.0, 114.0,  -25.0, "med-east-tractor"),
+        new("raf-supply-stack",        72.0,  46.0,    0.0, "med-east-supply"),
+        new("med-stone-blast-pen",     74.0, 290.0,   90.0, "med-pen-e1"),
+        new("med-stone-blast-pen",     74.0, 610.0,   90.0, "med-pen-e2"),
+
+        new("ita-hangar-nervi",       -84.0, 526.0,  -90.0, "med-nervi-hangar"),
+        new("med-stone-blast-pen",    -74.0, 260.0,  -90.0, "med-pen-w1"),
+        new("med-stone-blast-pen",    -74.0, 680.0,  -90.0, "med-pen-w2"),
+        new("raf-fuel-bowser",        -50.0, 502.0,  -30.0, "med-bay1-bowser"),
+        new("raf-service-truck",      -50.0, 550.0,  -20.0, "med-bay1-truck"),
+        new("raf-fuel-bowser",        -50.0,  96.0,  -20.0, "med-bay0-bowser"),
+        new("raf-tractor",            -50.0, 128.0,  -55.0, "med-bay0-tractor"),
+        new("raf-supply-stack",       -52.0,  82.0,    0.0, "med-bay0-supply"),
+        new("raf-supply-stack",       -62.0, 700.0,    0.0, "med-west-supply"),
+    };
+
+    // -------------------------------------------------------------------------
+    // Profile 10: Nordic Forest Airbase (nordic-forest-strip)
+    // -------------------------------------------------------------------------
+    private static readonly AirfieldPlacement[] NordicForestStripPlacements =
+    {
+        new("nordic-timber-tower",     54.0,  86.0,   90.0, "nordic-tower"),
+        new("raf-windsock",            46.5, 106.0,   25.0, "windsock"),
+        new("lw-barrack-wood",         74.0,  64.0,   90.0, "nordic-barrack-e1"),
+        new("raf-fuel-bowser",         54.0,  60.0,   35.0, "nordic-east-bowser-1"),
+        new("raf-fuel-bowser",         62.0,  46.0,   15.0, "nordic-east-bowser-2"),
+        new("raf-service-truck",       72.0,  46.0,   10.0, "nordic-east-truck"),
+        new("raf-tractor",             58.0, 114.0,  -30.0, "nordic-east-tractor"),
+        new("raf-supply-stack",        62.0,  96.0,    0.0, "nordic-east-supply"),
+        new("nordic-camo-shelter",     74.0, 280.0,   90.0, "nordic-shelter-e1"),
+        new("nordic-camo-shelter",     74.0, 590.0,   90.0, "nordic-shelter-e2"),
+
+        new("raf-bellman-hangar",     -80.0, 526.0,  -90.0, "nordic-hangar-west"),
+        new("lw-barrack-wood",        -86.0, 476.0,    0.0, "nordic-barrack-w1"),
+        new("nordic-camo-shelter",    -74.0, 260.0,  -90.0, "nordic-shelter-w1"),
+        new("nordic-camo-shelter",    -74.0, 680.0,  -90.0, "nordic-shelter-w2"),
+        new("raf-fuel-bowser",        -50.0, 514.0,  -35.0, "nordic-bay1-bowser"),
+        new("raf-service-truck",      -50.0, 540.0,  -20.0, "nordic-bay1-truck"),
+        new("raf-fuel-bowser",        -50.0,  96.0,  -20.0, "nordic-bay0-bowser"),
+        new("raf-tractor",            -50.0, 128.0,  -55.0, "nordic-bay0-tractor"),
+        new("raf-supply-stack",       -52.0,  82.0,    0.0, "nordic-bay0-supply"),
+        new("raf-supply-stack",       -62.0, 700.0,    0.0, "nordic-west-supply"),
+    };
+
+    // -------------------------------------------------------------------------
+    // Profile 11: Alpine Valley Airfield (alpine-valley-base)
+    // -------------------------------------------------------------------------
+    private static readonly AirfieldPlacement[] AlpineValleyBasePlacements =
+    {
+        new("nordic-timber-tower",     54.0,  86.0,   90.0, "alpine-tower"),
+        new("raf-windsock",            46.5, 106.0,   25.0, "windsock"),
+        new("lw-barrack-wood",         74.0,  64.0,   90.0, "alpine-barrack-e1"),
+        new("lw-flak-position",        54.0,  44.0,   35.0, "alpine-flak-se"),
+        new("lw-flak-position",       -60.0, 186.0,  -45.0, "alpine-flak-sw"),
+        new("raf-fuel-bowser",         54.0,  60.0,   35.0, "alpine-east-bowser"),
+        new("raf-service-truck",       72.0,  46.0,   10.0, "alpine-east-truck"),
+        new("raf-tractor",             58.0, 114.0,  -30.0, "alpine-east-tractor"),
+        new("raf-supply-stack",        62.0,  96.0,    0.0, "alpine-east-supply"),
+        new("lw-splitterbox",          74.0, 290.0,   90.0, "alpine-splitter-e1"),
+        new("lw-splitterbox",          74.0, 610.0,   90.0, "alpine-splitter-e2"),
+
+        new("lw-hangar",              -80.0, 526.0,  -90.0, "alpine-hangar-west"),
+        new("nordic-camo-shelter",    -74.0, 260.0,  -90.0, "alpine-shelter-w1"),
+        new("nordic-camo-shelter",    -74.0, 680.0,  -90.0, "alpine-shelter-w2"),
+        new("raf-fuel-bowser",        -50.0, 514.0,  -35.0, "alpine-bay1-bowser"),
+        new("raf-service-truck",      -50.0, 540.0,  -20.0, "alpine-bay1-truck"),
+        new("raf-fuel-bowser",        -50.0,  96.0,  -20.0, "alpine-bay0-bowser"),
+        new("raf-tractor",            -50.0, 128.0,  -55.0, "alpine-bay0-tractor"),
+        new("raf-supply-stack",       -52.0,  82.0,    0.0, "alpine-bay0-supply"),
+        new("raf-supply-stack",       -62.0, 700.0,    0.0, "alpine-west-supply"),
+    };
+
+    // -------------------------------------------------------------------------
+    // Profile 12: Winter / Arctic Packed-Snow Strip (winter-snow-strip)
+    // -------------------------------------------------------------------------
+    private static readonly AirfieldPlacement[] WinterSnowStripPlacements =
+    {
+        new("vvs-control-tower",       54.0,  84.0,   90.0, "winter-skp-tower"),
+        new("raf-windsock",            46.5, 102.0,   25.0, "windsock"),
+        new("vvs-zemlyanka",           68.0,  62.0,   90.0, "winter-dugout-e1"),
+        new("vvs-zemlyanka",          -76.0, 118.0,  -90.0, "winter-dugout-w1"),
+        new("raf-fuel-bowser",         54.0,  58.0,   45.0, "winter-east-bowser-1"),
+        new("raf-fuel-bowser",         62.0,  46.0,   15.0, "winter-east-bowser-2"),
+        new("raf-service-truck",       72.0,  46.0,   20.0, "winter-east-truck"),
+        new("raf-tractor",             56.0, 112.0,  -40.0, "winter-east-tractor"),
+        new("raf-supply-stack",        62.0,  94.0,    0.0, "winter-east-supply"),
+        new("nordic-camo-shelter",     74.0, 280.0,   90.0, "winter-shelter-e1"),
+        new("nordic-camo-shelter",     74.0, 590.0,   90.0, "winter-shelter-e2"),
+        new("nordic-camo-shelter",    -74.0, 260.0,  -90.0, "winter-shelter-w1"),
+        new("nordic-camo-shelter",    -74.0, 526.0,  -90.0, "winter-shelter-w2"),
+        new("nordic-camo-shelter",    -74.0, 680.0,  -90.0, "winter-shelter-w3"),
+        new("raf-fuel-bowser",        -52.0, 102.0,  -25.0, "winter-bay0-bowser"),
+        new("raf-tractor",            -52.0, 134.0,  -55.0, "winter-bay0-tractor"),
+        new("raf-supply-stack",       -54.0,  86.0,    0.0, "winter-bay0-supply"),
+        new("raf-service-truck",      -52.0, 502.0,  -20.0, "winter-bay1-truck"),
+        new("raf-fuel-bowser",        -52.0, 540.0,  -45.0, "winter-bay1-bowser"),
+        new("raf-supply-stack",       -62.0, 700.0,    0.0, "winter-west-supply"),
+    };
+
     /// <summary>Returns the period-correct placement list for the active airfield profile.</summary>
     public static IReadOnlyList<AirfieldPlacement> PlacementsFor(AirfieldSurfaceProfile profile)
     {
@@ -334,31 +583,28 @@ public static class AirfieldStructureLayout
         }
 
         string id = profile.Id.Trim().ToLowerInvariant();
-        if (id == AirfieldSurfaceProfile.RafBomberClassA.Id)
-        {
-            return RafBomberClassAPlacements;
-        }
-
-        if (id == AirfieldSurfaceProfile.LuftwaffeFliegerhorst.Id)
-        {
-            return LuftwaffeFliegerhorstPlacements;
-        }
-
-        if (id == AirfieldSurfaceProfile.LuftwaffeFeldflugplatz.Id)
-        {
-            return LuftwaffeFeldflugplatzPlacements;
-        }
-
-        if (id == AirfieldSurfaceProfile.NormandyAlg.Id)
-        {
-            return NormandyAlgPlacements;
-        }
+        if (id == AirfieldSurfaceProfile.RafBomberClassA.Id) return RafBomberClassAPlacements;
+        if (id == AirfieldSurfaceProfile.LuftwaffeFliegerhorst.Id) return LuftwaffeFliegerhorstPlacements;
+        if (id == AirfieldSurfaceProfile.LuftwaffeFeldflugplatz.Id) return LuftwaffeFeldflugplatzPlacements;
+        if (id == AirfieldSurfaceProfile.NormandyAlg.Id) return NormandyAlgPlacements;
+        if (id == AirfieldSurfaceProfile.DesertAlg.Id) return DesertAlgPlacements;
+        if (id == AirfieldSurfaceProfile.RafFighterSector.Id) return RafFighterSectorPlacements;
+        if (id == AirfieldSurfaceProfile.VvsPermanent.Id) return VvsPermanentPlacements;
+        if (id == AirfieldSurfaceProfile.VvsForwardSteppe.Id) return VvsForwardSteppePlacements;
+        if (id == AirfieldSurfaceProfile.RegiaAeronauticaMed.Id) return RegiaAeronauticaMedPlacements;
+        if (id == AirfieldSurfaceProfile.NordicForestStrip.Id) return NordicForestStripPlacements;
+        if (id == AirfieldSurfaceProfile.AlpineValleyBase.Id) return AlpineValleyBasePlacements;
+        if (id == AirfieldSurfaceProfile.WinterSnowStrip.Id) return WinterSnowStripPlacements;
 
         return profile.Surface switch
         {
             AirfieldSurfaceType.Concrete => RafBomberClassAPlacements,
             AirfieldSurfaceType.Tarmac => LuftwaffeFliegerhorstPlacements,
             AirfieldSurfaceType.Grass => LuftwaffeFeldflugplatzPlacements,
+            AirfieldSurfaceType.DesertSand => DesertAlgPlacements,
+            AirfieldSurfaceType.CrushedLimestone => RegiaAeronauticaMedPlacements,
+            AirfieldSurfaceType.CompactedEarth => VvsForwardSteppePlacements,
+            AirfieldSurfaceType.WinterSnow => WinterSnowStripPlacements,
             _ => NormandyAlgPlacements,
         };
     }
@@ -1230,6 +1476,38 @@ public static class AirfieldNightLightingModel
                     sizeM: 1.85f, intensity: 1.55f, hasPot: false, tag: "beacon-lw-flugleitung");
                 Add(AirfieldNightLightKind.ControlWindowGlow, p.EastOffset - 4.2, p.Along, 4.6,
                     sizeM: 2.15f, intensity: 0.70f, hasPot: false, tag: "window-lw-flugleitung");
+                controlPlaced = true;
+            }
+            else if (string.Equals(p.ModelId, "desert-stone-watchhouse", StringComparison.OrdinalIgnoreCase))
+            {
+                Add(AirfieldNightLightKind.ControlObstructionBeacon, p.EastOffset, p.Along, 8.45,
+                    sizeM: 1.70f, intensity: 1.48f, hasPot: false, tag: "beacon-desert-watchhouse");
+                Add(AirfieldNightLightKind.ControlWindowGlow, p.EastOffset - 3.2, p.Along, 2.35,
+                    sizeM: 1.75f, intensity: 0.68f, hasPot: false, tag: "window-desert-watchhouse");
+                controlPlaced = true;
+            }
+            else if (string.Equals(p.ModelId, "vvs-control-tower", StringComparison.OrdinalIgnoreCase))
+            {
+                Add(AirfieldNightLightKind.ControlObstructionBeacon, p.EastOffset, p.Along, 10.35,
+                    sizeM: 1.75f, intensity: 1.50f, hasPot: false, tag: "beacon-vvs-tower");
+                Add(AirfieldNightLightKind.ControlWindowGlow, p.EastOffset - 2.8, p.Along, 5.40,
+                    sizeM: 1.85f, intensity: 0.68f, hasPot: false, tag: "window-vvs-tower");
+                controlPlaced = true;
+            }
+            else if (string.Equals(p.ModelId, "ita-palazzina-comando", StringComparison.OrdinalIgnoreCase))
+            {
+                Add(AirfieldNightLightKind.ControlObstructionBeacon, p.EastOffset, p.Along, 8.55,
+                    sizeM: 1.80f, intensity: 1.52f, hasPot: false, tag: "beacon-ita-palazzina");
+                Add(AirfieldNightLightKind.ControlWindowGlow, p.EastOffset - 4.4, p.Along, 4.90,
+                    sizeM: 2.05f, intensity: 0.70f, hasPot: false, tag: "window-ita-palazzina");
+                controlPlaced = true;
+            }
+            else if (string.Equals(p.ModelId, "nordic-timber-tower", StringComparison.OrdinalIgnoreCase))
+            {
+                Add(AirfieldNightLightKind.ControlObstructionBeacon, p.EastOffset, p.Along, 8.85,
+                    sizeM: 1.75f, intensity: 1.50f, hasPot: false, tag: "beacon-nordic-tower");
+                Add(AirfieldNightLightKind.ControlWindowGlow, p.EastOffset - 2.8, p.Along, 5.85,
+                    sizeM: 1.85f, intensity: 0.68f, hasPot: false, tag: "window-nordic-tower");
                 controlPlaced = true;
             }
             else if (!controlPlaced && string.Equals(p.Tag, "feld-ops-hut", StringComparison.OrdinalIgnoreCase))

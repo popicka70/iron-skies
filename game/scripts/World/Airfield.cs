@@ -596,7 +596,12 @@ public sealed partial class Airfield : Node3D
             return ClassAWestApronBays;
         }
 
-        if (id == AirfieldSurfaceProfile.LuftwaffeFliegerhorst.Id)
+        if (id == AirfieldSurfaceProfile.LuftwaffeFliegerhorst.Id
+            || id == AirfieldSurfaceProfile.RafFighterSector.Id
+            || id == AirfieldSurfaceProfile.VvsPermanent.Id
+            || id == AirfieldSurfaceProfile.RegiaAeronauticaMed.Id
+            || id == AirfieldSurfaceProfile.NordicForestStrip.Id
+            || id == AirfieldSurfaceProfile.AlpineValleyBase.Id)
         {
             return FliegerhorstWestApronBays;
         }

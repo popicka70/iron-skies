@@ -343,7 +343,7 @@ public sealed class NorthAfricaTheatreTests
 
         AirfieldSurfaceProfile desertAlg = profiles.Resolve("europe-1944", profileOverride: "desert-alg");
         Assert.Equal("desert-alg", desertAlg.Id);
-        Assert.Equal(AirfieldSurfaceType.SommerfeldTrack, desertAlg.Surface);
+        Assert.Equal(AirfieldSurfaceType.DesertSand, desertAlg.Surface);
         Assert.False(desertAlg.PaintedCentreline);
         Assert.True(desertAlg.ThresholdMarkers);
 
