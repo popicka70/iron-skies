@@ -185,6 +185,74 @@ class PacingReportTests(unittest.TestCase):
         self.assertEqual(vm["yaw_stale_share"], 0.0)
         self.assertLess(vm["yaw_step_rms_deg"], 1e-6)
 
+    def sweep_frames(self, packet_hz: float, delay_ms: float, mode: str, count: int = 4000) -> tuple[list[dict], dict]:
+        """160 fps frames of a 0.25 Hz +-20 deg yaw sweep fed at ``packet_hz``.
+
+        ``latest`` draws the newest packet; ``interpolate`` draws the sweep ``delay_ms`` behind the
+        frame. The feed started at unix 1000.0 s, the trace window at 1000.0 s + 3 s.
+        """
+        period_ms = 1000.0 / 160.0
+        w = 2.0 * math.pi * 0.25
+        feed = {"start_unix_s": 1000.0, "hz": 0.0, "sweep_deg": 20.0, "sweep_period_s": 4.0}
+        frames = []
+        for i in range(count):
+            t_s = 3.0 + (i + 1) * period_ms / 1000.0  # feed clock
+            if mode == "latest":
+                packet_t = math.floor(t_s * packet_hz) / packet_hz
+                yaw = 20.0 * math.sin(w * packet_t)
+            else:
+                yaw = 20.0 * math.sin(w * (t_s - delay_ms / 1000.0))
+            frames.append({"frame_ms": period_ms, "ticks": 1, "view_yaw_deg": -(90.0 + yaw)})
+        return frames, feed
+
+    def test_head_sweep_reports_stale_poses_and_the_lag_of_the_latest_packet(self) -> None:
+        frames, feed = self.sweep_frames(60.0, 0.0, "latest")
+        path = write_trace(self.dir / "sweep_latest.csv", frames, vsync="Enabled")
+        text = path.read_text(encoding="utf-8").replace("# {", '# {"window_start_unix_ms": 1003000.0, ', 1)
+        path.write_text(text, encoding="utf-8")
+        trace = pacing_report.load_trace(path)
+        hs = pacing_report.analyse(trace, None, 0.10, 1.0, feed)["head_sweep"]
+        self.assertAlmostEqual(hs["sweep_hz"], 0.25, delta=0.002)
+        self.assertAlmostEqual(hs["sweep_amplitude_deg"], 20.0, delta=0.2)
+        # 60 Hz packets at 160 fps: 2.67 frames per packet, so most moving frames repeat the pose.
+        self.assertGreater(hs["zero_step_share"], 0.5)
+        self.assertGreater(hs["step_err_share"], 1.0)
+        self.assertGreater(hs["held_step_err_share"], 1.0)
+        # The newest packet is on average half an interval old; at 160 fps the eight frames of a
+        # 50 ms cycle see ages 6.25, 12.5, 2.1, 8.3, 14.6, 4.2, 10.4 and 0 ms: mean 7.3 ms.
+        self.assertAlmostEqual(hs["lag_ms"], 7.3, delta=0.3)
+        self.assertAlmostEqual(hs["gain"], 1.0, delta=0.01)
+
+    def test_head_sweep_interpolated_view_is_smooth_and_one_packet_late(self) -> None:
+        frames, feed = self.sweep_frames(60.0, 1000.0 / 60.0, "interpolate")
+        path = write_trace(self.dir / "sweep_interp.csv", frames, vsync="Enabled")
+        text = path.read_text(encoding="utf-8").replace("# {", '# {"window_start_unix_ms": 1003000.0, ', 1)
+        path.write_text(text, encoding="utf-8")
+        hs = pacing_report.analyse(pacing_report.load_trace(path), None, 0.10, 1.0, feed)["head_sweep"]
+        self.assertLess(hs["step_err_share"], 0.01)
+        self.assertLess(hs["held_step_err_share"], 0.01)
+        self.assertEqual(hs["zero_step_share"], 0.0)
+        self.assertAlmostEqual(hs["lag_ms"], 1000.0 / 60.0, delta=0.3)
+
+    def test_head_sweep_finds_the_frequency_without_feed_metadata_and_skips_static_views(self) -> None:
+        frames, _ = self.sweep_frames(250.0, 0.0, "latest")
+        hs = analyse(write_trace(self.dir / "nometa.csv", frames, vsync="Enabled"))["head_sweep"]
+        self.assertAlmostEqual(hs["sweep_hz"], 0.25, delta=0.002)
+        self.assertNotIn("lag_ms", hs)
+        still = [{"frame_ms": 6.25, "ticks": 1} for _ in range(800)]
+        self.assertEqual(analyse(write_trace(self.dir / "still.csv", still))["head_sweep"], {})
+
+    def test_head_sweep_held_refresh_ignores_cpu_side_frame_noise(self) -> None:
+        # Frames alternate 5.5 / 7.0 ms on the CPU clock but the display shows one refresh each.
+        frames, feed = self.sweep_frames(60.0, 1000.0 / 60.0, "interpolate", count=4000)
+        noisy = [dict(f, frame_ms=5.5 if i % 2 else 7.0) for i, f in enumerate(frames)]
+        # t_ms is rebuilt from frame_ms by write_trace, so the head sweep is re-timed with it:
+        # build the yaw on the display clock (6.25 ms) and let only frame_ms jitter.
+        path = write_trace(self.dir / "noisy.csv", noisy, vsync="Enabled")
+        hs = pacing_report.analyse(pacing_report.load_trace(path), None, 0.10, 1.0, None)["head_sweep"]
+        self.assertGreater(hs["step_err_share"], 0.05)
+        self.assertLess(hs["held_step_err_share"], 0.01)
+
     def test_vsync_histogram_counts_refresh_multiples(self) -> None:
         refresh = 1000.0 / 160.0
         frame_ms = [refresh * (2 if i % 2 else 3) for i in range(2000)]
