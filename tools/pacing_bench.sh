@@ -55,7 +55,7 @@ scenario_flags() {  # <name> -> game flags (after the scene)
     spit-side-london-clear-nomirror) echo "${spit[*]} ${london[*]} ${side[*]} --no-cockpit-mirror" ;;
     spit-headtrack-london-clear) echo "${spit[*]} ${london[*]} --camera cockpit --head-tracking --opentrack-port $HT_PORT" ;;
     turn-fight-london) echo "${spit[*]} --start-location capital-london --altitude 450 --camera cockpit --bandits 2 --wingmen 0 --autopilot --autopilot-bank-deg 55 --head-tracking --opentrack-port $HT_PORT --pacing-window-mode fullscreen" ;;
-    turn-fight-brussels) echo "${spit[*]} --start-location capital-brussels --altitude 450 --camera cockpit --bandits 2 --wingmen 0 --autopilot --autopilot-bank-deg 55 --head-tracking --opentrack-port $HT_PORT --pacing-window-mode fullscreen" ;;
+    turn-fight-brussels) echo "${spit[*]} --start-location capital-brussels --altitude 600 --weather 06-azores-summer-fair --camera cockpit --bandits 2 --wingmen 0 --autopilot --autopilot-bank-deg 55 --head-tracking --opentrack-port $HT_PORT --pacing-window-mode fullscreen" ;;
     *) return 1 ;;
   esac
 }

@@ -516,19 +516,23 @@ public sealed class PacingTrace
 
     private string ReadViewportSizeText()
     {
-        if (!_host.IsInsideTree())
+        if (_host.IsInsideTree() && DisplayServer.GetName() != "headless")
         {
-            Vector2I win = DisplayServer.WindowGetSize();
-            return win.X > 0 && win.Y > 0
-                ? FormattableString.Invariant($"{win.X}x{win.Y}")
-                : "unknown";
+            if (_host.GetViewport()?.GetTexture() is { } tex)
+            {
+                Vector2 texSize = tex.GetSize();
+                int w = (int)Math.Round(texSize.X);
+                int h = (int)Math.Round(texSize.Y);
+                if (w > 0 && h > 0)
+                {
+                    return FormattableString.Invariant($"{w}x{h}");
+                }
+            }
         }
 
-        Vector2I size = DisplayServer.GetName() == "headless"
-            ? DisplayServer.WindowGetSize()
-            : (Vector2I)_host.GetViewport().GetVisibleRect().Size;
-        return size.X > 0 && size.Y > 0
-            ? FormattableString.Invariant($"{size.X}x{size.Y}")
+        Vector2I win = DisplayServer.WindowGetSize();
+        return win.X > 0 && win.Y > 0
+            ? FormattableString.Invariant($"{win.X}x{win.Y}")
             : "unknown";
     }
 
