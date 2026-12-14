@@ -491,6 +491,58 @@ All numbers are `latest → interpolate`:
 
 Wiki delta proposal (`camera-and-hud.md`, "Cockpit head movement & OpenTrack"): **Head packets are sampled at render time (spec 0038 L7):** the receiver keeps every packet, stamped with the monotonic clock, in `HeadTrackingSampleRing`; `HeadTrackingModel` (`HeadTrackingSampling.Interpolate`) draws the pose at `now − RenderDelaySeconds` (one packet interval plus twice the arrival jitter, learned, so 4–40 ms) from a regularised packet timeline, once per drawn frame — never feed the view from the newest packet or from accumulated frame deltas. `--head-tracking-sampling latest` is the A/B; judge with `tools/head_tracking_bench.sh` and the `pacing_report.py` head sweep (zero-step frames, step error, lag).
 
+### L2 results
+
+`feature/0038-l2-cockpit-spikes`, measured 2026-12-14 with `tools/pacing_bench.sh` (3608×2030, VSync off, London 500 m, isolated profile); logs and CSVs under `~/.cache/iron-skies/0038-l2-cockpit-spikes/` (`baseline/`, `m1/`, `x1/`–`x3/`, `a1/`).
+
+**Cost of each source** (Spitfire cockpit sideways, London clear):
+
+| Source | `High` | `Ultra` | Evidence |
+| --- | --- | --- | --- |
+| Rear-view mirror, 15 Hz re-render (also off screen) | spike `3.07` vs `1.19 ms` without the mirror; spike frames wait `+2.4 ms` for the GPU | spike `3.78` vs `2.36` / `1.59 ms` (two sessions); one re-render is `3.21 ms` of mirror-viewport GPU and `0.56 ms` render CPU | `baseline/`; `x1/` (`--mirror-exp every,gpu`) |
+| `SpitfireSoundscapeSynth` on the main thread | `_Process` mean `0.67 → 0.45 ms` (p50 unchanged: the mixer drains in chunks, so the fill lands on some frames only); spike `1.03 → 0.59 ms` | `_Process` p50 `0.93 → 0.21 ms`, mean `1.28 → 0.71 ms`; spike `1.16 → 0.97 ms` | `x1/*audio*` (worker vs `--soundscape-main-thread`) |
+| Cockpit life, glass refraction, clouds | — | no effect (P0 bisect, not re-measured) | P0 |
+
+**Mirror re-render, by part** (mirror-viewport GPU per render, `Ultra`, forward, re-rendered every frame): full world `3.21 ms` → lite environment (no SSAO, SSIL, volumetric fog, SDFGI, SSR) `2.64` → plus an unshadowed sun copy (no shadow cascades; draw calls per render `787 → 518`) `1.88` → plus no merged L2 blocks `0.61` / no instanced cells `1.49` → plus no streamed structures at all `0.22 ms` (render CPU `0.25 ms`). Forests cost nothing measurable (`1.86`). Every-frame re-rendering raises frame p50 by `+3.26 ms` (full) and `+0.22 ms` (all savings).
+
+**Changes.** (1) `CockpitMirrorDriver` (end of the idle pass) re-renders the mirror only while the corners of its glass are inside the main camera's frustum widened by `5°`, and immediately on the frame it comes back into view. (2) `RearViewMirrorRig`: lite environment + empty compositor, unshadowed sun copy (the shadowed sun moves to user layer 19), and no merged L2 city blocks (`StructureStreamer.BlockLayer`, user layer 18; after the orchestrator review — the first version also dropped the building cells, `VisualLayer`, user layer 17); building cells, landmarks, terrain, forests, water, sky and aircraft stay; still 15 Hz. (3) `EngineAudio` synthesises the soundscape on a worker thread (64-sample blocks every 2 ms, one lock around every synth call; `--record-audio` and `--soundscape-main-thread` keep the main-thread path). Diagnostics, default off: `--mirror-exp legacy|full-env|shadow|structures|no-structures|every|gpu|far=|lod=` (parsed by the unit-tested `MirrorOptions`), `--soundscape-main-thread`.
+
+**Audio underruns** (orchestrator review; `b2/`, `--seconds 60`, Spitfire cockpit sideways, London clear and storm, `Ultra` 3608×2030, two runs each; `[engine-audio] … underrun skips` lines give each increase of `GetSkips()` with its time): worker `0 / 0` (storm) and `0 / 8` (clear) skips — the 8 at `0.01 s` after `Play()`, before the worker's first block (start-up priming, while the world is still loading); `--soundscape-main-thread` `4161 / 4109` (storm) and `4149 / 4141` (clear) — about `4,000` while the main thread loads the world before its first fill (`11.5–11.7 s` after `Play()`, silence), `25–50` in the first `0.2 s` after it, and about `100` after the last frame the main thread polled (the end of the traced window, when the trace writes its CSV and screenshot; not attributed further). Neither path skipped in flight; the nine 15 s mirror runs with the worker (`b1/`) had none either. The worker stays the default.
+
+**Head-tracking sweep** (synthetic 60 Hz feed, yaw `40 ± 60°`, period 5 s, `a1/sweep.ultra.csv`): in every cycle the mirror is requested on the first frame inside its visibility edge (at view yaw `-19.1` to `-20.3°`, the previous frame at `-20.3` to `-22.7°`, with the glass-corner test; at `-33.7°` with the earlier bounding-sphere test, `x1/sweep.high.csv`), never outside it, and every 71 ms (15 Hz on whole frames) while visible.
+
+**Acceptance, first version** (mirror without any streamed structures, build of `27755b82`; mirror vs `--no-cockpit-mirror` in the same session, interleaved; spike = p95 − p50 in ms; the sideways cases ran once to save time on the shared GPU lock — `m1/` holds a second sideways clear pair, `High` `1.11 / 1.09`, `Ultra` `2.66 / 1.59`, with the audio still on the main thread):
+
+| View | Preset | spike, mirror (r1 / r2) | spike, `--no-cockpit-mirror` (r1 / r2) | mean difference | mirror renders/s | frame p50 mirror / control | 15 Hz train |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Sideways, clear | High | 0.58 / — | 0.56 / — | +0.02 | 0.0 | 7.37 / 7.36 | no |
+| Sideways, clear | Ultra | 1.10 / — | 0.89 / — | +0.21 | 0.0 | 17.04 / 17.02 | no |
+| Forward, clear | High | 0.69 / 0.64 | 0.67 / 0.60 | +0.03 | 15.0 / 15.0 | 7.41 / 7.38 | no / no |
+| Forward, clear | Ultra | 1.17 / 0.95 | 0.88 / 0.90 | +0.17 | 15.0 / 15.0 | 17.35 / 17.28 | no / no |
+| Sideways, storm | High | 0.93 / — | 0.95 / — | -0.02 | 0.0 | 9.07 / 9.07 | no |
+| Sideways, storm | Ultra | 1.55 / — | 1.60 / — | -0.05 | 0.0 | 23.98 / 23.96 | no |
+| Forward, storm | High | 3.40 / 0.92 | 0.79 / 0.95 | +1.29 | 15.0 / 15.0 | 9.06 / 9.00 | no / no |
+| Forward, storm | Ultra | 1.83 / 2.47 | 1.79 / 2.37 | +0.07 | 15.0 / 15.0 | 25.17 / 25.08 | no / no |
+
+Sideways the mirror never re-renders, so mirror and control runs execute the same work; their differences (`-0.05` to `+0.21 ms`) are the run-to-run noise, which on this busy machine is larger than P0's A/A (`±0.2 %`): `Ultra` spike frames are irregular `+2.5 ms` waits outside the game (`3–6 %` of frames, 1 s autocorrelation), and p95 jumps when their share crosses 5 %. The forward storm `High` r1 outlier (`3.40 ms`) had `11.8 %` such frames, not aligned with mirror re-renders (r2 `0.92`). The remaining cost of one cheap re-render shows as `+0.07` to `+0.32 ms` (median) on the frame two after the request (forward `High`/`Ultra` clear, `High` storm), against `+2.6 ms` before; forward frame p50 `+0.03` to `+0.09 ms`. No run has a 15 Hz train (spectral peak at 15 Hz with a 15 Hz autocorrelation peak above 0.3). Re-rendering every frame instead would cost `+0.22 ms` p50 on `Ultra`.
+
+**Other cockpits** (`Ultra`, sideways, London clear, one run each): Bf 109 K-4 spike `0.95 ms` (p50 `16.19`), P-51D `1.19` (`16.65`), Fw 190 D-9 `1.27` (`16.41`), Mosquito FB.VI `1.31 ms` (`17.95`); no secondary-viewport renders, no 15 Hz train, spike frames follow the external 1 Hz frame (autocorrelation peak at 1 s), `_Process` p50 `0.21 ms` with the soundscape worker (`a1/audit/`). The Spitfire is the only cockpit with a live mirror. No other cockpit or HUD script uses a `SubViewport`; the contrail model re-evaluates every `65 ms` per track with staggered phases.
+
+**Default after review: near city kept** (`b1/`, `--seconds 15`, forward London, mirror vs `--no-cockpit-mirror` in the same session, two runs each): mirror-viewport GPU per re-render `0.62 ms` (render CPU `0.31`; `--mirror-exp every,gpu`, every-frame p50 `+0.59 ms`).
+
+| View | Preset | spike, mirror (r1 / r2) | spike, control (r1 / r2) | frame p50 mirror / control (mean) | frame two after a re-render, median | 15 Hz train |
+| --- | --- | --- | --- | --- | --- | --- |
+| Forward, clear | High | 0.81 / 0.79 | 2.38 / 0.56 | 7.48 / 7.44 | +0.60 / +0.60 | no / no |
+| Forward, clear | Ultra | 1.24 / 1.18 | 1.01 / 1.07 | 17.52 / 17.39 | +0.55 / +0.58 | no / no |
+| Forward, storm | High | 1.19 / 0.96 | 0.78 / 0.76 | 9.14 / 9.09 | +0.65 / +0.66 | no / no |
+| Forward, storm | Ultra | 2.90 / 2.43 | 1.65 / 1.56 | 25.68 / 25.41 | +0.80 / +0.73 | no / no |
+
+The `High` clear control r1 (`2.38`) is a noisy run. Each re-render adds `+0.55–0.80 ms` to the frame two after it, at 15 Hz; the spike stays above the control by more than the `0.15 ms` acceptance margin: `High` clear `+0.23` (r2), storm `+0.31`, `Ultra` clear `+0.17`, storm `+1.06 ms` (means); forward frame p50 `+0.04–0.27 ms`. The no-structures version met the margin. No run has a 15 Hz train by the spectral + autocorrelation test, but the per-re-render bump is real (`b1/*.csv`, column `subviewports`).
+
+**No pop, but a fixed limit:** building cells fade out per pixel between `4` and `6 km` camera distance (height weighted `0.35`), where the main view hands over to the merged blocks; the mirror has no blocks, so it shows no buildings beyond that band. At 500 m the band ends `4.8°` below the horizon (the top ~9 of the 64 mirror rows of ground are bare, as in `x3/shots/sheet-clear.png`, "no L2 blocks"); in level flight, with the mirror looking at most `13°` down, the cells leave the mirror above `920–1380 m` AGL on `High`/`Ultra` (`Medium` `690–1040 m`, `Low` `510–760 m`), above which the mirror shows no city at all. Confirmed at 1500 m MSL: the default mirror shows almost no buildings where `--mirror-exp structures` shows the city (`b1/shots/sheet-alt1500.png`). Crops legacy / new default / no structures, clear and storm: `b1/shots/sheet-review.png`.
+
+**Owner decisions.** *City in the mirror* (15 Hz, `Ultra` London, GPU per re-render / extra time on the frame two after it): near buildings only — the default (`0.62 ms` / `+0.55–0.80 ms`); none, `--mirror-exp no-structures` (`0.22 ms` / `+0.07–0.32 ms`, meets the spike criterion); all, `--mirror-exp structures` (`1.88 ms` / about `+1.9 ms`, the every-frame p50 cost). In storm the mirror shows less haze than before (no volumetric fog in the mirror). The main view is unchanged (mean colour of the city band and cockpit within `0.3/255` of the full-world build).
+
 ## Requirements and constraints
 
 - **Simulation untouched:** no change to `src/IronSkies.FlightModel/**` step results, tick rate, determinism or replay/takeoff goldens. Interpolation is a render-side read of two already-computed states.
@@ -508,7 +560,7 @@ Sub-tasks are lanes. Each lane works in its own worktree branched from `feature/
 | --- | --- | --- | --- | --- |
 | **P0** `0038-p0-harness` | Pacing harness: per-frame trace (`--pacing-trace`), `tools/pacing_bench.sh` scenario matrix, `tools/pacing_report.py` metrics incl. motion-judder and spike periodicity; VSync-on runs; synthetic OpenTrack feed; baseline table | Opus | — | [x] |
 | **L1** `0038-l1-interpolation` | Render-pose interpolation between physics ticks (SP and MP local aircraft, camera, cockpit) | Opus | P0 | [x] |
-| **L2** `0038-l2-cockpit-spikes` | Remove the 15 Hz rear-view-mirror spike (no re-render while off screen, cheap pass when visible), move `SpitfireSoundscapeSynth` off the frame, check the other hero cockpits | Opus | P0 | [ ] |
+| **L2** `0038-l2-cockpit-spikes` | Remove the 15 Hz rear-view-mirror spike (no re-render while off screen, cheap pass when visible), move `SpitfireSoundscapeSynth` off the frame, check the other hero cockpits | Opus | P0 | [x] |
 | **L3** `0038-l3-gpu-budget` | Attribute `Ultra`/`High` GPU cost at 4K per feature; propose and implement a 4K rule for `Ultra` and storm-weather savings with measured image impact | Sonnet | P0 | [x] |
 | **L4** `0038-l4-pacing-settings` | VSync mode and frame-rate cap settings (launcher + in-game, five locales); measure caps at refresh divisors and fullscreen/VRR; recommended default for high-refresh displays | Sonnet | P0 | [x] |
 | **L5** `0038-l5-render-thread` | A/B Godot's separate rendering thread; adopt only if clean | Sonnet | P0 | [ ] |
@@ -554,3 +606,4 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 - 2026-12-14 — `feature/0038-l8-frame-clock` — L8: frame-clock policy (`FrameClockGovernor`/`FrameClockPolicy`: Godot delta smoothing only on a held whole-fps cadence, drift guard; owner's case clock `1.0069 → 0.9999`, held refresh `0.002 ms`), `auto` Frame-rate limit (`AutoFrameCapModel`, default `off`), trace columns `engine_ms`/`smoothing`/`cap_fps`, `tools/frame_clock_table.py`; exact divisors measured as not worth building.
 - 2026-12-14 — `feature/0038-l7-head-tracking` — L7: head-tracking packets sampled at render time (`HeadTrackingSampleRing`, interpolating `HeadTrackingModel`, `--head-tracking-sampling latest|interpolate`, default `interpolate`); `pacing_report.py` head-sweep metrics, jittered 6-DOF `opentrack_feed.py`, `tools/head_tracking_bench.sh`.
 - 2026-12-14 — `feature/0038-frame-pacing` — L3, L7 and L8 merged after the orchestrator's re-runs on the merged tree (3608×2030, London `Ultra`): GPU p50 clear `15.97 ms` (P0 `16.76`), storm `19.52` (P0 `23.78`), `--uhd-ultra-budget` `10.72`; game-clock rate VSync on `0.9999` (forced smoothing `1.0035`); `auto` cap picks 53 fps, off-modal `34.2 → 7.6 %`; head tracking at 250 Hz step error `31.8 → 9.8 %`, lag `2.8 → 4.8 ms`. Merged tree: build 0 warnings, 2,847 unit tests, 709 Python tests.
+- 2026-12-14 — `feature/0038-l2-cockpit-spikes` — L2: mirror re-rendered only while on screen and through a cheap pass (lite environment, unshadowed sun copy, no merged city blocks after review; `3.2 → 0.6 ms` GPU per re-render on `Ultra`, `0.2 ms` without any structures — owner decision), soundscape synthesis on a worker thread (`_Process` p50 `0.93 → 0.21 ms` `Ultra`); results under L2 results.

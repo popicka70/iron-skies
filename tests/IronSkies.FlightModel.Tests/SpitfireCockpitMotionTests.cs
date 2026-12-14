@@ -248,6 +248,109 @@ public class SpitfireCockpitMotionTests
         Assert.Equal(0.0, acc);
     }
 
+    // Corners of a 0.24 x 0.08 x 0.02 m mirror glass box centred at (cx, cy, cz) in camera space.
+    private static double[] MirrorBox(double cx, double cy, double cz)
+    {
+        var xyz = new double[24];
+        for (int i = 0; i < 8; i++)
+        {
+            xyz[3 * i] = cx + ((i & 1) == 0 ? -0.12 : 0.12);
+            xyz[3 * i + 1] = cy + ((i & 2) == 0 ? -0.04 : 0.04);
+            xyz[3 * i + 2] = cz + ((i & 4) == 0 ? -0.01 : 0.01);
+        }
+        return xyz;
+    }
+
+    [Fact]
+    public void MirrorFrustum_VisibleAheadHiddenLookingSidewaysOrAft()
+    {
+        // 75 deg vertical FOV on a 16:9 view: tan(37.5 deg) = 0.767, horizontal 0.767 * 1.78.
+        const double tanV = 0.7673;
+        const double tanH = tanV * 3608.0 / 2030.0;
+        double margin = SpitfireCockpitMotionModel.MirrorFrustumMarginDeg * System.Math.PI / 180.0;
+
+        // Mirror 0.6 m ahead and 0.25 m up of the eye, camera looking forward: visible.
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(MirrorBox(0.0, 0.25, -0.6), tanH, tanV, margin));
+        // Head turned 90 deg right: the mirror is at the camera's left (-X), level with the eye.
+        Assert.False(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(MirrorBox(-0.6, 0.25, 0.0), tanH, tanV, margin));
+        // Head turned 90 deg left.
+        Assert.False(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(MirrorBox(0.6, 0.25, 0.0), tanH, tanV, margin));
+        // Looking aft over the shoulder: behind the camera.
+        Assert.False(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(MirrorBox(0.0, 0.25, 0.6), tanH, tanV, margin));
+        // Looking steeply down at the floor: the mirror is above the top edge.
+        Assert.False(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(MirrorBox(0.0, 0.65, 0.05), tanH, tanV, margin));
+    }
+
+    [Fact]
+    public void MirrorFrustum_PointsJustOutsideTheEdgeCountAsVisibleWithinTheMargin()
+    {
+        const double tan45 = 1.0;
+        double margin = 5.0 * System.Math.PI / 180.0;
+        static double X(double deg) => System.Math.Tan(deg * System.Math.PI / 180.0);
+        // 3 deg outside the right edge (48 deg off axis): inside the 5 deg margin.
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView([X(48.0), 0.0, -1.0], tan45, tan45, margin));
+        // 8 deg outside: hidden; visible once one corner reaches back inside.
+        Assert.False(SpitfireCockpitMotionModel.ArePointsInPerspectiveView([X(53.0), 0.0, -1.0], tan45, tan45, margin));
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(
+            [X(53.0), 0.0, -1.0, X(40.0), 0.0, -1.0], tan45, tan45, margin));
+        // Corners on opposite sides of the view (a box straddling it) are visible although
+        // none is inside: the box is hidden only when all corners are outside the same plane.
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(
+            [X(60.0), 0.0, -1.0, -X(60.0), 0.0, -1.0], tan45, tan45, 0.0));
+        // Invalid input fails visible.
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView([double.NaN, 0.0, 1.0], tan45, tan45, margin));
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView([0.0, 0.0, 1.0], double.PositiveInfinity, tan45, margin));
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView([], tan45, tan45, margin));
+    }
+
+    [Fact]
+    public void MirrorOptions_DefaultKeepsNearCellsWithoutBlocksAndFlagsSelectTheAlternatives()
+    {
+        MirrorOptions d = MirrorOptions.Parse(["--quality", "ultra"], out string? unknown);
+        Assert.Null(unknown);
+        Assert.Equal(MirrorOptions.Default, d);
+        Assert.True(d.LiteEnvironment);
+        Assert.True(d.UnshadowedSun);
+        Assert.Equal(MirrorStructures.NearCells, d.Structures);
+        Assert.False(d.Every);
+
+        Assert.Equal(MirrorStructures.None, MirrorOptions.Parse(["--mirror-exp", "no-structures"], out _).Structures);
+        Assert.Equal(MirrorStructures.All, MirrorOptions.Parse(["--mirror-exp", "structures"], out _).Structures);
+
+        MirrorOptions legacy = MirrorOptions.Parse(["--mirror-exp", "legacy"], out _);
+        Assert.False(legacy.LiteEnvironment);
+        Assert.False(legacy.UnshadowedSun);
+        Assert.Equal(MirrorStructures.All, legacy.Structures);
+
+        MirrorOptions combo = MirrorOptions.Parse(["--mirror-exp", "every, gpu,shadow,far=6000,lod=8,bogus"], out unknown);
+        Assert.True(combo.Every);
+        Assert.True(combo.GpuStats);
+        Assert.False(combo.UnshadowedSun);
+        Assert.True(combo.LiteEnvironment);
+        Assert.Equal(MirrorStructures.NearCells, combo.Structures);
+        Assert.Equal(6000.0f, combo.Far);
+        Assert.Equal(8.0f, combo.Lod);
+        Assert.Equal("bogus", unknown);
+
+        // A trailing flag without a value keeps the default.
+        Assert.Equal(MirrorOptions.Default, MirrorOptions.Parse(["--mirror-exp"], out _));
+    }
+
+    [Fact]
+    public void MirrorScheduler_RefreshesOnTheFrameTheMirrorReturnsIntoView()
+    {
+        // StepMirror re-arms the immediate refresh whenever the mirror is hidden, so the first
+        // visible frame after a head turn renders at once instead of waiting for the 15 Hz slot.
+        double acc = 0.0;
+        bool force = true;
+        double interval = SpitfireCockpitMotionModel.MirrorUpdateIntervalSec;
+        Assert.True(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.01, interval, true, ref force));
+        Assert.False(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.01, interval, true, ref force));
+        force = true; // hidden for a frame
+        Assert.False(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.01, interval, false, ref force));
+        Assert.True(SpitfireCockpitMotionModel.ShouldUpdateMirror(ref acc, 0.01, interval, true, ref force));
+    }
+
     [Fact]
     public void PilotLife_ZeroWhenDisabledOrEngineOffAt1G()
     {
