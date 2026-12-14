@@ -625,6 +625,38 @@ The longest frames at `Ultra` are **not** garbage collections: `35.4 / 34.3 ms` 
 
 Wiki delta proposal (`rendering-and-performance.md`, streaming rules): **Airfields are built in slices** (`Airfield.BuildSteps`: any new phase of an airfield build must `yield` between rows or phases, never a 20+ ms call); **buffers handed to `MeshSurfaceUpdate*Region` come from fixed-size pools and go through the `ReadOnlySpan` overloads**, and zero placeholders are one shared array; **GC cadence is set by the allocation of all threads, pause by what is alive** (~1 ms per MB promoted): count worker allocation (`GC.GetAllocatedBytesForCurrentThread` around each work item) before blaming the main thread; the P0 trace's `alloc_main_mb_s` alone cannot see it.
 
+### Final matrix on the merged tree (INT, 2026-12-14 07:20, `a14e7ce1`)
+
+`tools/pacing_bench.sh ~/.cache/iron-skies/0038-frame-pacing/final/matrix` after a reboot, default settings, 25 runs; P0 baseline in brackets. Spike = p95 − p50, motion = P0 judder RMS, ms.
+
+| Scenario, VSync off | Preset | frame p50 | spike | motion | longest frame |
+| --- | --- | --- | --- | --- | --- |
+| Spitfire side, London clear | High | `7.40` (`7.46`) | `0.56` (`2.84`) | `0.34` (`1.73`) | `18.1` (`22.2`) |
+| Spitfire side, London clear | Ultra | `16.28`, repeat `16.14` (`17.29`) | `0.75`, `0.72` (`3.62`) | `0.46` (`2.14`) | `19.9` (`30.9`) |
+| Spitfire side, London storm | High | `9.12` (`9.33`) | `0.88` (`3.32`) | `0.57` (`2.36`) | `22.5` (`65.6`) |
+| Spitfire side, London storm | Ultra | `19.62` (`24.73`) | `1.14` (`4.38`) | `0.66` (`3.01`) | `31.5` (`88.4`) |
+| Spitfire side, Sofia clear | High | `5.19` (`5.18`) | `0.42` (`1.07`) | `0.48` (`1.81`) | `13.0` (`12.8`) |
+| Spitfire side, Sofia clear | Ultra | `12.62` (`13.62`) | `0.70` (`1.56`) | `1.40` (`2.48`) | `25.8` (`30.4`) |
+| Spitfire forward, London clear | High / Ultra | `7.48` / `16.64` | `0.68` / `0.86` (`2.77` / `3.72`) | `0.34` / `0.43` | `13.1` / `19.5` |
+| Controls: no mirror, side | High / Ultra | `7.28` / `16.15` | `0.54` / `0.74` | `0.34` / `0.45` | |
+| Controls: P-47 side; chase | Ultra | `15.50`; `14.53` | `0.77`; `0.76` | `0.48`; `0.48` | |
+| Head tracking (60 Hz feed) | High / Ultra | `7.39` / `16.18` | `0.53` / `0.73` (`2.90` / `3.74`) | `0.36` / `0.43` | |
+
+| Scenario, VSync on (no cap) | Preset | fps | on-screen cadence | off the common duration | game-clock rate |
+| --- | --- | --- | --- | --- | --- |
+| London clear | High | 135.9 | 1×82 % 2×18 % | `17.8 %` (`23 %`) | `0.9999` |
+| London clear | Ultra | 61.9 | 2×42 % 3×58 % | `41.6 %` (`26 %`) | `1.0000` |
+| London storm | High | 110.2 | 1×55 % 2×45 % | `45.1 %` (`52 %`) | `1.0000` |
+| London storm | Ultra | 51.4 | 3×86 % 4×13 % | `14.3 %` (`32 %`) | `1.0000` |
+| Sofia clear | High | 160.0 | 1×97 % | `2.6 %` (`5 %`) | `1.0003` |
+| Sofia clear | Ultra | 79.7 | 2×95 % | `4.7 %` (`20 %`) | `1.0010` |
+
+- **Spikes: met.** Spitfire sideways equals the mirror-less control (`0.56` vs `0.54` High, `0.75`/`0.72` vs `0.74` Ultra) and forward is within `0.14 ms` of it; no 15 Hz train in any run.
+- **L6 confirmed:** no `[stream] OSM focus update` stall line in any of the 25 logs; storm longest frame `65.6 → 22.5 ms` (High), `88.4 → 31.5 ms` (Ultra).
+- **Budget: not met by default over London.** Uncapped, London `Ultra` now runs 62 fps, between the 80 and 53 fps divisors, and mixes 2 and 3 refreshes (`41.6 %` off the common duration — worse than P0's `26 %` at 56 fps, because the frame rate moved closer to the midpoint). The cap (`auto`: `7.6 %` at 53 fps), the 4K `Ultra` rule or variable refresh are the cures; all three are owner decisions. Sofia `Ultra` (79.7 fps) and the `Ultra` storm (51.4 fps) happen to sit next to a divisor.
+- **Open:** Sofia `Ultra` motion `1.40 ms` and clock `1.0010` (streaming stalls and a cadence held just under 80 fps); longest frames of `20–31 ms` remain (GC, the roadside-tree step).
+- Audio: worker underrun skips `0` in 22 runs, `1–8` at start-up in three.
+
 ## Requirements and constraints
 
 - **Simulation untouched:** no change to `src/IronSkies.FlightModel/**` step results, tick rate, determinism or replay/takeoff goldens. Interpolation is a render-side read of two already-computed states.
@@ -673,7 +705,7 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 
 State at the 2026-12-14 reboot, experiments, conclusions and owner decisions: [`../handover-0038-frame-pacing.md`](../handover-0038-frame-pacing.md).
 
-1. Final pacing matrix on the merged tree (stopped after 2 of 25 runs before the reboot), results table here; it is also the orchestrator's check of L6.
+1. Final pacing matrix: done (see "Final matrix on the merged tree").
 2. Owner flight test of `feature/0038-frame-pacing` and the decisions listed in the handover (mirror content, 4K `Ultra` rule, frame-rate limit default, fullscreen/variable refresh, pose mode, GC tuning).
 3. L5 (rendering thread) not started. Open: the `ForestStreamer` roadside step (`14–18 ms` on `Ultra`), a GC pacer, the per-tick visual block, structure GPU cost (`5.1 ms` on `Ultra`).
 4. INT: apply the decisions, tick the row, merge to `main`.
@@ -694,3 +726,4 @@ State at the 2026-12-14 reboot, experiments, conclusions and owner decisions: [`
 - 2026-12-14 — `feature/0038-l2-cockpit-spikes` — L2: mirror re-rendered only while on screen and through a cheap pass (lite environment, unshadowed sun copy, no merged city blocks after review; `3.2 → 0.6 ms` GPU per re-render on `Ultra`, `0.2 ms` without any structures — owner decision), soundscape synthesis on a worker thread (`_Process` p50 `0.93 → 0.21 ms` `Ultra`); results under L2 results.
 - 2026-12-14 — `feature/0038-l6-gc` — L6: the `55–60 ms` "OSM focus" stall is synchronous airfield construction (`Airfield.Build`, `25–55 ms`, clear weather too); airfields now build in `1.5 ms` slices (`Airfield.BuildSteps`, `AirfieldStreamer._Process`); structure-streamer surface/upload buffers recycled (commit-step allocation `8.01 → 0.04 KB/frame`, main thread `2.3 → 0.8 MB/s` over the first 25 s of London); allocation and GC audit with worker-thread attribution, `DOTNET_GCgen0size=0x400000` measured (longest frame of a 120 s flight `27.0 → 15.2 ms`, needs an environment variable, not shipped); `Ultra` roadside-forest stall (`14–18 ms`) found, not fixed.
 - 2026-12-14 — `feature/0038-frame-pacing` — L2 and L6 merged (orchestrator re-run of L2: sideways spike `High` `0.49 ms`, `Ultra` `1.26 ms`, 0 mirror renders; forward `Ultra` `0.89` against `0.70` without the mirror). Full gate on the merged tree: 12/12. Final matrix stopped after 2 runs for a reboot (`High` spike `0.52`, `Ultra` `1.11 ms`); handover written.
+- 2026-12-14 — `feature/0038-frame-pacing` — Final 25-run matrix on the merged tree: spike `0.4–1.1 ms` in every scenario (P0 `1.1–4.4`), motion `0.34–0.66 ms` over London, no airfield stall, game clock `0.9999–1.0010`; uncapped on-screen cadence over London still mixed (owner decisions).

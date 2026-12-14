@@ -111,7 +111,7 @@ Three acceptance numbers were amended during the night, each with its reason in 
 
 ## 6. Not done — continue here after the reboot
 
-1. **Final pacing matrix on the merged tree** (stopped after 2 of 25 runs): `XDG_DATA_HOME=~/.cache/iron-skies/0038-frame-pacing/xdg tools/pacing_bench.sh ~/.cache/iron-skies/0038-frame-pacing/final/matrix` in the integration worktree, about 35 minutes; then write the results table into the spec. This is also the orchestrator's own check of L6 (the storm stall).
+1. **Done 2026-12-14 07:20** — results in the spec, "Final matrix on the merged tree". Original note: final pacing matrix (stopped after 2 of 25 runs): `XDG_DATA_HOME=~/.cache/iron-skies/0038-frame-pacing/xdg tools/pacing_bench.sh ~/.cache/iron-skies/0038-frame-pacing/final/matrix` in the integration worktree, about 35 minutes; then write the results table into the spec. This is also the orchestrator's own check of L6 (the storm stall).
 2. **Lane L5** — A/B of Godot's separate rendering thread. Brief: `~/.cache/iron-skies/orchestration/briefs/0038-l5-render-thread.md`.
 3. **Open stall on `Ultra`:** the two longest frames (about 35 ms) are the roadside-tree step of `ForestStreamer` taking 14–18 ms on the main thread; the cause inside it is not isolated (L6).
 4. **GC:** an in-process collection pacer or a launcher wrapper; reduce worker-thread allocation in the streaming decoders (`struct.Decode` 2.3 MB/s).
