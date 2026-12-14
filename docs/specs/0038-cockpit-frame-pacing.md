@@ -671,9 +671,12 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 
 ## Remaining work
 
-1. L1 and L4 merged; L2, L3, L7 and L8 running; then L5, L6; review each (re-measure, read diff, gates).
-2. Owner check, cannot be measured from the game: whether the monitor switches to variable refresh in fullscreen (`Vrr: Automatic` applies to fullscreen windows only; the owner plays windowed), and whether closing the desktop system monitor removes the 1 Hz `+4 ms` frame.
-3. INT: merged matrix, full gate, results table here, wiki delta in `rendering-and-performance.md`.
+State at the 2026-12-14 reboot, experiments, conclusions and owner decisions: [`../handover-0038-frame-pacing.md`](../handover-0038-frame-pacing.md).
+
+1. Final pacing matrix on the merged tree (stopped after 2 of 25 runs before the reboot), results table here; it is also the orchestrator's check of L6.
+2. Owner flight test of `feature/0038-frame-pacing` and the decisions listed in the handover (mirror content, 4K `Ultra` rule, frame-rate limit default, fullscreen/variable refresh, pose mode, GC tuning).
+3. L5 (rendering thread) not started. Open: the `ForestStreamer` roadside step (`14–18 ms` on `Ultra`), a GC pacer, the per-tick visual block, structure GPU cost (`5.1 ms` on `Ultra`).
+4. INT: apply the decisions, tick the row, merge to `main`.
 
 ## Changelog
 
@@ -690,3 +693,4 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 - 2026-12-14 — `feature/0038-frame-pacing` — L3, L7 and L8 merged after the orchestrator's re-runs on the merged tree (3608×2030, London `Ultra`): GPU p50 clear `15.97 ms` (P0 `16.76`), storm `19.52` (P0 `23.78`), `--uhd-ultra-budget` `10.72`; game-clock rate VSync on `0.9999` (forced smoothing `1.0035`); `auto` cap picks 53 fps, off-modal `34.2 → 7.6 %`; head tracking at 250 Hz step error `31.8 → 9.8 %`, lag `2.8 → 4.8 ms`. Merged tree: build 0 warnings, 2,847 unit tests, 709 Python tests.
 - 2026-12-14 — `feature/0038-l2-cockpit-spikes` — L2: mirror re-rendered only while on screen and through a cheap pass (lite environment, unshadowed sun copy, no merged city blocks after review; `3.2 → 0.6 ms` GPU per re-render on `Ultra`, `0.2 ms` without any structures — owner decision), soundscape synthesis on a worker thread (`_Process` p50 `0.93 → 0.21 ms` `Ultra`); results under L2 results.
 - 2026-12-14 — `feature/0038-l6-gc` — L6: the `55–60 ms` "OSM focus" stall is synchronous airfield construction (`Airfield.Build`, `25–55 ms`, clear weather too); airfields now build in `1.5 ms` slices (`Airfield.BuildSteps`, `AirfieldStreamer._Process`); structure-streamer surface/upload buffers recycled (commit-step allocation `8.01 → 0.04 KB/frame`, main thread `2.3 → 0.8 MB/s` over the first 25 s of London); allocation and GC audit with worker-thread attribution, `DOTNET_GCgen0size=0x400000` measured (longest frame of a 120 s flight `27.0 → 15.2 ms`, needs an environment variable, not shipped); `Ultra` roadside-forest stall (`14–18 ms`) found, not fixed.
+- 2026-12-14 — `feature/0038-frame-pacing` — L2 and L6 merged (orchestrator re-run of L2: sideways spike `High` `0.49 ms`, `Ultra` `1.26 ms`, 0 mirror renders; forward `Ultra` `0.89` against `0.70` without the mirror). Full gate on the merged tree: 12/12. Final matrix stopped after 2 runs for a reboot (`High` spike `0.52`, `Ultra` `1.11 ms`); handover written.

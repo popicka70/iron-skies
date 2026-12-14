@@ -414,18 +414,18 @@ subagents (Opus for design-heavy lanes, Sonnet for measurement and settings lane
 `flock /tmp/iron-skies-gpu.lock` so one lane's build never lands inside another lane's frame-time run.
 The resume point is the plan table in [`specs/0038-cockpit-frame-pacing.md`](specs/0038-cockpit-frame-pacing.md):
 a ticked row is merged into the integration branch; an unticked lane with commits on its branch needs
-review (re-measure with `tools/pacing_bench.sh`, read the diff, gate). **Merging to `main` waits for the owner.**
+review (re-measure with `tools/pacing_bench.sh`, read the diff, gate). **Merging to `main` waits for the owner.** State at the 2026-12-14 reboot: [`handover-0038-frame-pacing.md`](handover-0038-frame-pacing.md).
 
 | Lane | Worktree / branch | Model | Brief | State |
 | --- | --- | --- | --- | --- |
 | P0 harness | integration worktree | Opus | `0038-p0-harness.md` | merged (`924a7118`), reviewed |
 | L1 interpolation | `0038-l1-interpolation` | Opus | `0038-l1-interpolation.md` | merged 2026-12-14, reviewed |
-| L2 cockpit spikes | `0038-l2-cockpit-spikes` | Opus | `0038-l2-cockpit-spikes.md` | reported 03:40; sent back (keep the near city in the mirror, audio underrun check) |
+| L2 cockpit spikes | `0038-l2-cockpit-spikes` | Opus | `0038-l2-cockpit-spikes.md` | merged 2026-12-14, reviewed |
 | L3 GPU budget | `0038-l3-gpu-budget` | Sonnet | `0038-l3-gpu-budget.md` | merged 2026-12-14, reviewed |
 | L4 pacing settings | `0038-l4-pacing-settings` | Sonnet | `0038-l4-pacing-settings.md` | merged 2026-12-14, reviewed |
 | L8 frame clock + auto cap | `0038-l8-frame-clock` | Opus | `0038-l8-frame-clock.md` | merged 2026-12-14, reviewed |
 | L7 head tracking | `0038-l7-head-tracking` | Sonnet | `0038-l7-head-tracking.md` | merged 2026-12-14, reviewed |
-| L6 stall + GC | `0038-l6-gc` | Sonnet | `0038-l6-gc.md` | launched 2026-12-14 03:50 (scope: OSM focus stall, London allocators) |
+| L6 stall + GC | `0038-l6-gc` | Sonnet | `0038-l6-gc.md` | merged 2026-12-14 on the lane's numbers and gate; orchestrator re-run pending (final matrix) |
 | L5 render thread | not created | Sonnet | `0038-l5-render-thread.md` | not started (no GPU time left in the first night) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
