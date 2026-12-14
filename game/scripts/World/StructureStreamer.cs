@@ -111,6 +111,7 @@ public sealed partial class StructureStreamer : Node3D
     private const int MinPooledBufferBytes = 4 * 1024;
     private const int MaxPooledPerSize = 4;
     private readonly Dictionary<int, Stack<byte[]>> _bufferPool = new();
+    private byte[]? _zeroBytes;
     private long _pooledBufferBytes;
     private static readonly int[] FlatRoofColours = { 0, 1, 5 };
 
@@ -5143,23 +5144,17 @@ public sealed partial class StructureStreamer : Node3D
             steps.Add(() =>
             {
                 mesh = new ArrayMesh();
-                byte[] vertexData = RentBuffer(count * _vertexStride);
-                byte[] attributeData = RentBuffer(count * _attributeStride);
-                Array.Clear(vertexData);
-                Array.Clear(attributeData);
                 var surface = new Godot.Collections.Dictionary
                 {
                     { "primitive", (long)RenderingServer.PrimitiveType.Triangles },
                     { "format", (long)_surfaceFormat },
-                    { "vertex_data", vertexData },
-                    { "attribute_data", attributeData },
+                    { "vertex_data", ZeroBytes(count * _vertexStride) },
+                    { "attribute_data", ZeroBytes(count * _attributeStride) },
                     { "vertex_count", count },
                     { "aabb", aabb },
                 };
                 RenderingServer.MeshAddSurface(mesh.GetRid(), surface);
                 mesh.CustomAabb = aabb;
-                ReturnBuffer(vertexData);
-                ReturnBuffer(attributeData);
                 bool startOpaque = opaqueKind != OpaqueMaterialKind.None
                     && IsNodeStrictlyOpaque(visibilityGroup, opaqueCenterEast, opaqueCenterNorth,
                         opaqueHalfDiagMeters, _currentAgl);
@@ -5202,14 +5197,17 @@ public sealed partial class StructureStreamer : Node3D
                 int sliceCount = Math.Min(MaxVerticesPerUpload, count - start);
                 steps.Add(() =>
                 {
-                    byte[] vertexData = RentBuffer(sliceCount * _vertexStride);
-                    byte[] attributeData = RentBuffer(sliceCount * _attributeStride);
+                    // Full-slice buffers, so every slice (the short last one of a surface
+                    // included) rents the same two arrays; the span overloads upload only
+                    // the filled part. An exact-length buffer per slice never recycled.
+                    byte[] vertexData = RentBuffer(MaxVerticesPerUpload * _vertexStride);
+                    byte[] attributeData = RentBuffer(MaxVerticesPerUpload * _attributeStride);
                     EncodeVertices(vertices, from + sliceStart, sliceCount, vertexData);
                     EncodeAttributes(uv, uv2, colors, from + sliceStart, sliceCount, attributeData);
                     RenderingServer.MeshSurfaceUpdateVertexRegion(mesh!.GetRid(), 0,
-                        sliceStart * _vertexStride, vertexData);
+                        sliceStart * _vertexStride, vertexData.AsSpan(0, sliceCount * _vertexStride));
                     RenderingServer.MeshSurfaceUpdateAttributeRegion(mesh!.GetRid(), 0,
-                        sliceStart * _attributeStride, attributeData);
+                        sliceStart * _attributeStride, attributeData.AsSpan(0, sliceCount * _attributeStride));
                     ReturnBuffer(vertexData);
                     ReturnBuffer(attributeData);
                 });
@@ -5318,6 +5316,17 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         return new byte[length];
+    }
+
+    /// <summary>
+    /// All-zero placeholder data for a new surface. The engine copies it and nothing writes
+    /// to it, so one array serves every surface; a fresh exact-length array per surface
+    /// (up to 3 MB) never recycled.
+    /// </summary>
+    private Span<byte> ZeroBytes(int length)
+    {
+        _zeroBytes ??= new byte[MaxVerticesPerSurface * Math.Max(_vertexStride, _attributeStride)];
+        return _zeroBytes.AsSpan(0, length);
     }
 
     private void ReturnBuffer(byte[] buffer)

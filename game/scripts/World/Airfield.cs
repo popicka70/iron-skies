@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
@@ -274,6 +275,26 @@ public sealed partial class Airfield : Node3D
         Func<WeatherPreset?>? weatherProvider = null,
         bool enableProps = true)
     {
+        IEnumerator steps = BuildSteps(map, placement, profile, terrainOrtho, weatherProvider, enableProps);
+        while (steps.MoveNext())
+        {
+        }
+    }
+
+    /// <summary>
+    /// The same work as <c>Build</c> split into steps: each <c>MoveNext</c> runs one construction phase (grade, runway strip,
+    /// aprons, structures, ...) and returns, so a streamer can spread an airfield over several
+    /// frames instead of paying 25-55 ms in one (spec 0038 L6). Build the node before adding it to
+    /// the tree, exactly as <c>Build</c> does; the result is identical.
+    /// </summary>
+    internal IEnumerator BuildSteps(
+        ITerrainSource map,
+        AirfieldPlacementSpec placement,
+        AirfieldSurfaceProfile? profile = null,
+        (Texture2D? Texture, Vector4 Rect)? terrainOrtho = null,
+        Func<WeatherPreset?>? weatherProvider = null,
+        bool enableProps = true)
+    {
         _placement = placement;
         _weatherProvider = weatherProvider;
         _surfaceMaterials.Clear();
@@ -286,16 +307,36 @@ public sealed partial class Airfield : Node3D
         _grade = RunwayGradeProfile.Build(placement, map, GroundOffset, ShoulderMeters);
         _gradeTerrain = map;
         BuildSecondaryGrades(placement, map);
-        BuildStrip(map, active, bays, terrainOrtho);
-        BuildSecondaryStrips(map, active, terrainOrtho);
-        BuildAprons(map, active, bays, terrainOrtho);
-        BuildPerimeterTrack(map, active, bays, terrainOrtho);
+        yield return null;
+        foreach (object? step in BuildStrip(map, active, bays, terrainOrtho))
+        {
+            yield return step;
+        }
+
+        foreach (object? step in BuildSecondaryStrips(map, active, terrainOrtho))
+        {
+            yield return step;
+        }
+
+        foreach (object? step in BuildAprons(map, active, bays, terrainOrtho))
+        {
+            yield return step;
+        }
+
+        foreach (object? step in BuildPerimeterTrack(map, active, bays, terrainOrtho))
+        {
+            yield return step;
+        }
+
         BuildStructures(map, active, bays);
+        yield return null;
         if (enableProps)
         {
             BuildProceduralProps(map, active, bays);
+            yield return null;
         }
         BuildNightLighting(map, active, bays);
+        yield return null;
         SetProcess(_windsockSwivels.Count > 0 || _nightFlaresMesh is not null || _surfaceMaterials.Count > 0);
         UpdateWindsocks(0.0);
         UpdateNightLighting(0.0);
@@ -609,7 +650,7 @@ public sealed partial class Airfield : Node3D
         return DefaultWestApronBays;
     }
 
-    private void BuildStrip(
+    private IEnumerable BuildStrip(
         ITerrainSource map,
         AirfieldSurfaceProfile profile,
         ApronBay[] bays,
@@ -641,6 +682,8 @@ public sealed partial class Airfield : Node3D
 
                 AddRunwayQuad(tool, map, x0, x1, a0, a1);
             }
+
+            yield return null;
         }
 
         AddMesh(tool, "Runway", CreateSurfaceMaterial(
@@ -666,7 +709,7 @@ public sealed partial class Airfield : Node3D
         }
     }
 
-    private void BuildSecondaryStrips(
+    private IEnumerable BuildSecondaryStrips(
         ITerrainSource map,
         AirfieldSurfaceProfile profile,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho)
@@ -674,13 +717,13 @@ public sealed partial class Airfield : Node3D
         AirfieldRunwayPlacement[]? secondary = _placement.SecondaryRunways;
         if (secondary is null || secondary.Length == 0)
         {
-            return;
+            yield break;
         }
 
         int count = System.Math.Min(secondary.Length, 2);
         for (int r = 0; r < count; r++)
         {
-            ref readonly AirfieldRunwayPlacement sec = ref secondary[r];
+            AirfieldRunwayPlacement sec = secondary[r];
             RunwayGradeProfile? secGrade = _secondaryGrades is not null && r < _secondaryGrades.Length
                 ? _secondaryGrades[r]
                 : null;
@@ -703,6 +746,8 @@ public sealed partial class Airfield : Node3D
                     double x1 = crossStations[j + 1];
                     AddSecondaryRunwayQuad(tool, map, in sec, secGrade, x0, x1, a0, a1, crossingBias);
                 }
+
+                yield return null;
             }
 
             AirfieldSurfaceType secSurface = AirfieldSurfaceProfile.TryParseSurface(sec.SurfaceOverride, out AirfieldSurfaceType parsed)
@@ -714,7 +759,7 @@ public sealed partial class Airfield : Node3D
         }
     }
 
-    private void BuildAprons(
+    private IEnumerable BuildAprons(
         ITerrainSource map,
         AirfieldSurfaceProfile profile,
         ApronBay[] bays,
@@ -739,6 +784,8 @@ public sealed partial class Airfield : Node3D
                     double x1 = xs[j + 1];
                     AddApronQuad(tool, map, bay, x0, x1, a0, a1);
                 }
+
+                yield return null;
             }
         }
 
@@ -752,7 +799,7 @@ public sealed partial class Airfield : Node3D
     /// Bay 0, the perimeter blast pens, and Bay 1 (strictly outside Bay 0/Bay 1 spans and
     /// runway shoulders so there is zero overlap or z-fighting).
     /// </summary>
-    private void BuildPerimeterTrack(
+    private IEnumerable BuildPerimeterTrack(
         ITerrainSource map,
         AirfieldSurfaceProfile profile,
         ApronBay[] bays,
@@ -772,22 +819,31 @@ public sealed partial class Airfield : Node3D
 
         // Two non-overlapping west perimeter track segments between/beyond the apron bays.
         double trackEnd = System.Math.Min(980.0, _placement.LengthMeters - 60.0);
-        AddPerimeterSegment(tool, map, bay0End + 4.0, bay1Start - 4.0, -54.0, peakDeck, peakShoulder);
-        AddPerimeterSegment(tool, map, bay1End + 4.0, trackEnd, -54.0, peakDeck, peakShoulder);
+        foreach (object? step in AddPerimeterSegment(
+            tool, map, bay0End + 4.0, bay1Start - 4.0, -54.0, peakDeck, peakShoulder))
+        {
+            yield return step;
+        }
+
+        foreach (object? step in AddPerimeterSegment(
+            tool, map, bay1End + 4.0, trackEnd, -54.0, peakDeck, peakShoulder))
+        {
+            yield return step;
+        }
 
         AddMesh(tool, "PerimeterTrack", CreateSurfaceMaterial(
             profile.ApronSurface, paintedCentreline: false, thresholdMarkers: false,
             _placement.LengthMeters, _placement.HalfWidthMeters, terrainOrtho));
     }
 
-    private void AddPerimeterSegment(
+    private IEnumerable AddPerimeterSegment(
         SurfaceTool tool, ITerrainSource map,
         double alongStart, double alongEnd, double centerX,
         float peakDeck, float peakShoulder)
     {
         if (alongEnd - alongStart < 30.0)
         {
-            return;
+            yield break;
         }
 
         // Cross-section around centerX = -54 m: outer verges stay inside [-63.5, -44.5]
@@ -811,6 +867,8 @@ public sealed partial class Airfield : Node3D
                 double x1 = centerX + offsets[j + 1];
                 AddTrackQuad(tool, map, x0, x1, a0, a1, centerX, alongStart, alongEnd, peakDeck, peakShoulder);
             }
+
+            yield return null;
         }
     }
 
