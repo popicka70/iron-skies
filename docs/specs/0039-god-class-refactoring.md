@@ -1,6 +1,6 @@
 # 0039 — Tier 1 God-Class Refactoring & 1,200-Line File-Size Gate
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-14
 **Area:** codebase, tools, rendering
 
@@ -14,17 +14,17 @@ Eliminate the 7 Tier 1 C# mega-monoliths (`> 3,000` lines each) by decomposing t
 
 Tier 1 C# mega-monoliths (`> 3,000` lines):
 
-| File | Initial lines | Target split |
-| --- | ---: | --- |
-| `game/scripts/Main.cs` | 12,588 | `Main*.cs` + `MainSupportTypes.cs` |
-| `game/scripts/World/StructureStreamer.cs` | 7,743 | `StructureStreamer*.cs` |
-| `game/scripts/Launcher.cs` | 5,978 | `Launcher*.cs` |
-| `game/scripts/AircraftVisual.cs` | 4,617 | `AircraftVisual*.cs` |
-| `game/scripts/World/LandmarkKit.cs` | 3,502 | `LandmarkKit*.cs` |
-| `game/scripts/MultiplayerMain.cs` | 3,282 | `MultiplayerMain*.cs` |
-| `game/scripts/World/TerrainWorld.cs` | 3,228 | `TerrainWorld*.cs` |
+| File | Initial lines | After split (files) | Max file lines |
+| --- | ---: | --- | ---: |
+| `game/scripts/Main.cs` | 12,588 | 20 (`Main*.cs`, `MainSupportTypes.cs`) | 919 |
+| `game/scripts/World/StructureStreamer.cs` | 7,743 | 11 (`StructureStreamer*.cs`) | 912 |
+| `game/scripts/Launcher.cs` | 5,978 | 11 (`Launcher*.cs`) | 888 |
+| `game/scripts/AircraftVisual.cs` | 4,617 | 8 (`AircraftVisual*.cs`) | 900 |
+| `game/scripts/World/LandmarkKit.cs` | 3,502 | 5 (`LandmarkKit*.cs`) | 891 |
+| `game/scripts/MultiplayerMain.cs` | 3,282 | 6 (`MultiplayerMain*.cs`) | 861 |
+| `game/scripts/World/TerrainWorld.cs` | 3,228 | 5 (`TerrainWorld*.cs`) | 882 |
 
-Baseline inventory across the whole repo: `40` C# files (`src/`, `game/scripts/`, `tests/IronSkies.FlightModel.Tests/`) and `6` Python files (`tools/`, `tests/python/`, excluding single-asset Blender scripts `tools/blender/**/build_*.py`) exceed `1,200` lines.
+Baseline inventory: reduced from `46` baselined files (`40` C# + `6` Python) to `39` remaining Tier 2 C#/Python files (`1,201–2,903` lines), all locked against growth in `tools/file_size_baseline.json`. All 7 Tier 1 files were removed from the baseline.
 
 ## Requirements and constraints
 
@@ -42,7 +42,7 @@ Baseline inventory across the whole repo: `40` C# files (`src/`, `game/scripts/`
 6. [x] Refactor `game/scripts/Launcher.cs` (`<= 1,200` lines per file).
 7. [x] Refactor `game/scripts/World/StructureStreamer.cs` (`<= 1,200` lines per file).
 8. [x] Refactor `game/scripts/Main.cs` (`<= 1,200` lines per file).
-9. [ ] Update wiki `covers:` globs, `owner-preferences.md`, `AGENTS.md`, and close spec `0039`.
+9. [x] Update wiki `covers:` globs, `owner-preferences.md`, `AGENTS.md`, and close spec `0039`.
 
 ## Acceptance and verification
 
@@ -63,8 +63,8 @@ All 13 checks in `tools/run_gates.sh` must pass on the merged `main` tree, with 
 
 ## Remaining work
 
-- Steps 1–9 above.
+- None for Tier 1 (`> 3,000`-line files) and the `1,200`-line gate. Remaining `1,201–2,903`-line files stay locked in `tools/file_size_baseline.json` for future incremental decomposition.
 
 ## Changelog
 
-- 2026-12-14 — created spec 0039 on `feature/0039-god-class-refactoring`.
+- 2026-12-14 — `02f1f578`..`34466616` — added `tools/check_file_sizes.py` (`1,200`-line cap + ratchet baseline) wired as `sizes` in `tools/run_gates.sh`, refactored all 7 Tier 1 C# god classes (`<= 919` lines/file), updated wiki/docs, and verified full 13-check gate.

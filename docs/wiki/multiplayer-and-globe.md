@@ -1,7 +1,7 @@
 ---
-updated: 2026-12-13
+updated: 2026-12-14
 covers:
-  - "game/scripts/MultiplayerMain.cs"
+  - "game/scripts/MultiplayerMain*.cs"
   - "game/scripts/World/Globe*.cs"
   - "game/scripts/SimBridge.cs"
   - "src/IronSkies.FlightModel/Net/**"

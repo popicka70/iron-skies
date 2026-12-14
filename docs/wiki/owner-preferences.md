@@ -18,6 +18,7 @@ related_specs:
   - "0035"
   - "0037"
   - "0038"
+  - "0039"
 ---
 
 # Owner Preferences & Product Taste
@@ -30,6 +31,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Historical authenticity over cartoons:** Drop exaggerated/cartoonish artwork (e.g., old inflated Tempest canopy renders) and ground aircraft/cockpit geometry, markings, and landmarks (e.g., true stepped/smooth pyramids in Egypt, Prague Castle, Slovakian landmarks) in real historical proportions and reference photos.
 - **Armoured windscreen periscope matters:** Thick angled fighter windscreen armour refracts the outside view upward by a few centimetres; never dismiss this effect — gunsights (`Revi 16 B`, `EZ 42`, `K-14A`) sit behind that sloped glass and depend on the eye-point + periscopic lift to see over the engine cowling.
 - **Protect user configuration & open-code / protected-assets boundary:** Never mutate `~/.local/share/godot/app_userdata/Iron Skies/settings.cfg`, never commit `reference-photos/`, and never label new original art CC BY (ADR-0015).
+- **No god classes (`<= 1,200` lines) & zero-alloc refactoring (spec 0039):** All C# (`src/`, `game/scripts/`, `tests/`) and Python tool/test files (excluding single-asset Blender scripts `tools/blender/**/build_*.py`) are capped at `1,200` lines via `tools/check_file_sizes.py` (`sizes` gate in `tools/run_gates.sh`) with a strict ratchet in `tools/file_size_baseline.json` so grandfathered files can never grow. Decompose large Godot roots/streamers via `partial class` splits, `struct`s, and `static` helpers — never introduce hot-path heap allocations, LINQ, closures, or Gen2 object-graph bloat.
 
 ## Owner Feedback & Lessons Learned
 
