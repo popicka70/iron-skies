@@ -14,6 +14,7 @@ related_adrs:
   - "0007"
   - "0011"
   - "0014"
+  - "0024"
 related_specs:
   - "0015"
   - "0029"
@@ -23,6 +24,7 @@ related_specs:
   - "0033"
   - "0037"
   - "0038"
+  - "0041"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -39,6 +41,7 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - **16 km floating origin & staggered evictions:** Keep `RenderOrigin` cell rebases spaced cleanly (`16 km`) and stagger chunk/tile evictions per frame.
 - **Render-time poses (spec 0038 L1):** never place a visual from `_sim.State` directly. Aircraft, cameras and everything derived from them use the render pose (`RenderPoseTrack`, `_viewPosition`/`_viewOrientation` in `Main.RenderPose.cs`); tracers and falling stores use `RenderTimeOffsetSeconds`. The pose is evaluated at Godot's fixed-step remainder with physics jitter fix `0` (default `--pose-mode extrapolate`; `latest` reproduces the tick-quantised frames, headless runs always use `latest`). The simulation state is only read.
 - **Frame clock (spec 0038 L8):** `FrameClockGovernor` owns `OS.DeltaSmoothing` — on only while the frame rate holds a whole-number cadence (the refresh rate or a held cap). Left on while GPU-bound between divisors, Godot's smoothing rounds the rate to whole fps and the game clock, simulation included, runs up to `1.3 %` fast. Never set `OS.DeltaSmoothing` or `Engine.MaxFps` elsewhere; go through `DisplayPacingApplier`.
+- **Distant aircraft visibility (ADR-0024 / spec 0041):** `AircraftVisibilityFx` renders resolution/FOV-independent 3D oriented far silhouettes (`aircraft_silhouette.gdshader`), analytical canopy/wing sun glint (`aircraft_glint.gdshader`), and extended `4–480 m` AGL cruciform ground shadows (`aircraft_ground_shadow.gdshader`) from engine-free `AircraftVisibilityModel` via preallocated `MultiMesh` pools (`0 B/frame`, `Visible = false` when empty, `Scale.X` dirty-checked after `GlobalTransform`).
 
 ## Owner Feedback & Lessons Learned
 

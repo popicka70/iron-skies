@@ -1,6 +1,6 @@
 # 0041 — Realistic Distant Aircraft Visibility & Ground-Contrast Spotting
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-14
 **Area:** rendering, flight-model, ui, net
 
@@ -32,7 +32,7 @@ Make distant WW2 aircraft realistically detectable and trackable against texture
 3. [x] Step 3 — Shaders (`aircraft_silhouette.gdshader`, `aircraft_glint.gdshader`, `aircraft_ground_shadow.gdshader`) and headless Godot import.
 4. [x] Step 4 — Batched runtime renderer (`AircraftVisibilityFx.cs`) & integration in `AircraftVisual`, `Main`, and `MultiplayerMain`.
 5. [x] Step 5 — `GameSettings` persistence (`graphics/aircraft_visibility`), `--visibility-mode` CLI override, Launcher/InGameMenu UI, 5-locale translations, and `--visibility-test` headless gate.
-6. [ ] Step 6 — GPU look-down visual verification (`off` vs `realistic` vs `enhanced`), wiki delta, full `run_gates.sh --changed main`, and merge to `main`.
+6. [x] Step 6 — GPU look-down visual verification (`off` vs `realistic` vs `enhanced`), wiki delta, full `run_gates.sh --changed main`, and merge to `main`.
 
 ## Acceptance and verification
 
@@ -50,8 +50,9 @@ Make distant WW2 aircraft realistically detectable and trackable against texture
 
 ## Remaining work
 
-Steps 2–6.
+None.
 
 ## Changelog
 
 - 2026-12-14 — branch init — Created ADR-0024 and Spec 0041 on `feature/0041-aircraft-visibility-spotting`.
+- 2026-12-14 — completed — Shipped 4-layer realistic visibility pipeline (`AircraftVisibilityModel`, 3 protected shaders, batched `AircraftVisibilityFx`, SP/MP integration, `GameSettings` + UI + 5 locales + `--visibility-mode`): `15/15` `AircraftVisibilityModelTests` (incl. `0 B` allocation probe), `[visibility-test] PASS realistic=(3,1,1) enhanced=(3,1,1) farScale=1.55 off=(0,0,0)`, and matched 1600×900 Normandy look-down GPU verification (`off` vs `realistic` vs `enhanced`).

@@ -9,6 +9,7 @@ related_adrs:
   - "0018"
   - "0021"
   - "0022"
+  - "0024"
 related_specs:
   - "0016"
   - "0024"
@@ -19,6 +20,7 @@ related_specs:
   - "0037"
   - "0038"
   - "0039"
+  - "0041"
 ---
 
 # Owner Preferences & Product Taste
@@ -45,6 +47,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
   - **Anti-aliasing (spec 0037):** `High` defaults to MSAA 4×; players choose the technique in Settings (`Automatic`, `Off`, `FXAA`, `SMAA`, `MSAA 2×/4×`, experimental `TAA`/`FSR 2`). Decide AA and other image-quality changes from measured side-by-side evidence, not from engine feature lists.
 - **Cockpit frame pacing & display defaults (spec 0038, owner decisions 2026-12-14):** Spitfire rear-view mirror renders only when visible and keeps near buildings only (no distant blocks); `Ultra` 4K keeps SSAO/SSIL on (`--uhd-ultra-budget` remains off by default); `display/frame_rate_cap` defaults to `auto` (`FrameClockGovernor` caps windowed play to the highest held refresh divisor and parks uncapped in fullscreen VRR); Linux/Windows launch wrappers (`tools/launch.sh`, `tools/launch.cmd`, shipped `iron-skies.sh`/`iron-skies.cmd`/`iron-skies-server.sh`, and `Dockerfile`) export `DOTNET_GCgen0size=0x400000` by default to eliminate `>10 ms` Gen1 pauses.
   - **Daylight tracer visibility & instant Ultra switching:** Gunfire tracers must read clearly in bright sunlight via view-space screen-space minimum pixel expansion + HDR core contrast + subtle smoke ribbons (`tracer_streak.gdshader`, `spitfire_tracer.gdshader`), and switching graphics presets to **Ultra** must remain responsive without synchronous multi-second SDFGI stalls.
+  - **Realistic distant aircraft spotting (ADR-0024 / spec 0041):** Avoid arcade HUD flags or floating markers; improve air-to-air and look-down ground-contrast spotting via resolution/FOV-independent 3D oriented silhouettes, analytical canopy/airframe sun glint, and extended low-AGL ground shadows (`graphics/aircraft_visibility`, default `Realistic`, options `Off` / `Realistic` / `Enhanced`).
   - **Cockpit head movement** supports ±145° horizontal neck rotation, HAT/key panning, and filtered 6-DOF OpenTrack UDP without injecting artificial in-game head wobble on top.
   - **Cockpit FOV** defaults to 3 hotkey presets (`[` / `\` / `]`) with optional joystick-axis mode in settings.
 - **Flight & landing believability:**
