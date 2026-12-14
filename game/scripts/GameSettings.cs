@@ -30,6 +30,8 @@ public static class GameSettings
     public static int HeadTrackingUdpPort { get; set; } = OpenTrackUdpReceiver.DefaultPort;
     public static bool HeadTrackingTranslationEnabled { get; set; } = true;
     public static bool HeadTrackingRollEnabled { get; set; } = true;
+    /// <summary>Diagnostic (<c>--head-tracking-sampling latest|interpolate</c>, never saved): spec 0038 L7.</summary>
+    public static HeadTrackingSampling HeadTrackingSampling { get; set; } = HeadTrackingSampling.Interpolate;
     public static bool CockpitCameraShakeEnabled { get; set; }
     /// <summary>Armoured windscreen refraction (periscope lift through the thick flat front panel).</summary>
     public static bool ArmoredGlassRefractionEnabled { get; set; } = true;
@@ -246,6 +248,22 @@ public static class GameSettings
             else if (arg == "--no-head-tracking")
             {
                 HeadTrackingEnabled = false;
+            }
+            else if (arg == "--head-tracking-sampling" && i + 1 < args.Length)
+            {
+                string sampling = args[++i];
+                if (string.Equals(sampling, "latest", StringComparison.OrdinalIgnoreCase))
+                {
+                    HeadTrackingSampling = HeadTrackingSampling.Latest;
+                }
+                else if (string.Equals(sampling, "interpolate", StringComparison.OrdinalIgnoreCase))
+                {
+                    HeadTrackingSampling = HeadTrackingSampling.Interpolate;
+                }
+                else
+                {
+                    GD.PushWarning($"--head-tracking-sampling must be latest|interpolate, got '{sampling}'");
+                }
             }
             else if (arg == "--opentrack-port" && i + 1 < args.Length
                      && int.TryParse(args[++i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int otPort))

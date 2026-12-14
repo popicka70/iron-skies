@@ -11,7 +11,9 @@ namespace IronSkies.Game;
 /// <summary>
 /// Lock-free, zero-allocation OpenTrack UDP receiver (<c>127.0.0.1:4242</c> by default).
 /// Reads 48-byte little-endian IEEE-754 <c>double[6]</c> datagrams on a background thread
-/// and publishes the latest valid sample via a sequence-locked value slot.
+/// and publishes every valid sample, stamped with its arrival time, into a lock-free ring
+/// (<see cref="HeadTrackingSampleRing"/>): the game thread drains the packets that arrived since
+/// its last frame (spec 0038 L7) or copies just the newest.
 /// </summary>
 public sealed class OpenTrackUdpReceiver : IDisposable
 {
@@ -25,9 +27,8 @@ public sealed class OpenTrackUdpReceiver : IDisposable
     private Socket? _socket;
     private int _running;
     private int _configuredPort;
-    private long _seq;
     private long _packetsReceived;
-    private HeadTrackingRawSample _latestSample;
+    private readonly HeadTrackingSampleRing _ring = new();
 
     public string? LastError { get; private set; }
     public bool IsRunning => Volatile.Read(ref _running) != 0;
@@ -58,7 +59,7 @@ public sealed class OpenTrackUdpReceiver : IDisposable
 
             StopLocked();
             LastError = null;
-            Volatile.Write(ref _seq, 0);
+            _ring.Reset();
             Volatile.Write(ref _packetsReceived, 0);
             Volatile.Write(ref _configuredPort, clampedPort);
 
@@ -90,37 +91,13 @@ public sealed class OpenTrackUdpReceiver : IDisposable
     /// <summary>
     /// Copies the latest valid sample without blocking or allocating managed memory.
     /// </summary>
-    public bool TryCopyLatestSample(out HeadTrackingRawSample sample)
-    {
-        for (int attempt = 0; attempt < 4; attempt++)
-        {
-            long s1 = Volatile.Read(ref _seq);
-            if (s1 <= 0)
-            {
-                sample = default;
-                return false;
-            }
+    public bool TryCopyLatestSample(out HeadTrackingRawSample sample) => _ring.TryCopyLatest(out sample);
 
-            if ((s1 & 1) != 0)
-            {
-                Thread.SpinWait(1);
-                continue;
-            }
-
-            Thread.MemoryBarrier();
-            HeadTrackingRawSample candidate = _latestSample;
-            Thread.MemoryBarrier();
-            long s2 = Volatile.Read(ref _seq);
-            if (s1 == s2)
-            {
-                sample = candidate;
-                return true;
-            }
-        }
-
-        sample = default;
-        return false;
-    }
+    /// <summary>
+    /// Hands every packet that arrived since the previous call to <paramref name="model"/>, oldest
+    /// first, without blocking or allocating; returns how many.
+    /// </summary>
+    public int DrainInto(HeadTrackingModel model) => _ring.DrainInto(model);
 
     public void Stop()
     {
@@ -197,12 +174,7 @@ public sealed class OpenTrackUdpReceiver : IDisposable
                 continue;
             }
 
-            long nextOdd = _seq + 1;
-            Volatile.Write(ref _seq, nextOdd);
-            Thread.MemoryBarrier();
-            _latestSample = sample;
-            Thread.MemoryBarrier();
-            Volatile.Write(ref _seq, nextOdd + 1);
+            _ring.Publish(in sample);
             Volatile.Write(ref _packetsReceived, Volatile.Read(ref _packetsReceived) + 1);
         }
     }
