@@ -43,7 +43,8 @@ public struct PacingWorldSample
 /// 25); then the CSV and a one-line <c>[pacing] {json}</c> summary are written, an optional
 /// downscaled screenshot is saved, and the host quits. <c>--pacing-vsync off|on|adaptive|mailbox</c>
 /// (default off) and <c>--pacing-max-fps</c> (default 0) set the presentation for the run;
-/// <c>--pacing-cap &lt;setting&gt;</c> resolves a frame-rate-limit setting against the display refresh and
+/// <c>--pacing-cap &lt;setting&gt;</c> resolves a frame-rate-limit setting against the display refresh (<c>auto</c>
+/// runs the automatic limit, spec 0038 L8) and
 /// <c>--pacing-window-mode windowed|fullscreen|exclusive</c> switches the window mode (spec 0038, L4).
 /// </summary>
 public sealed class PacingTrace
@@ -162,13 +163,19 @@ public sealed class PacingTrace
         // Spec 0038 (L4): --pacing-cap <off|refresh|half_refresh|third_refresh|60|90|120> resolves the
         // setting against the display refresh like the Frame-rate limit option (--pacing-max-fps wins).
         string? capOption = readOption("--pacing-cap");
+        bool autoCap = false;
         if (capOption is not null && DisplayServer.GetName() != "headless")
         {
             FrameRateCapSetting cap = DisplayPacingModel.ParseFrameRateCap(capOption);
             if (!string.Equals(DisplayPacingModel.ToConfigString(cap), capOption.Trim(),
                     StringComparison.OrdinalIgnoreCase))
             {
-                GD.PushError($"--pacing-cap must be off|refresh|half_refresh|third_refresh|60|90|120, got '{capOption}'; using off");
+                GD.PushError($"--pacing-cap must be off|refresh|half_refresh|third_refresh|60|90|120|auto, got '{capOption}'; using off");
+            }
+            else if (cap == FrameRateCapSetting.Auto)
+            {
+                // Spec 0038 L8: the automatic limit, run by FrameClockGovernor (applied below, after the window mode).
+                autoCap = readOption("--pacing-max-fps") is null;
             }
             else if (readOption("--pacing-max-fps") is null)
             {
@@ -195,6 +202,12 @@ public sealed class PacingTrace
                     GD.PushError($"--pacing-window-mode must be windowed|fullscreen|exclusive, got '{windowMode}'");
                     break;
             }
+        }
+
+        if (autoCap)
+        {
+            Engine.MaxFps = 0;
+            FrameClockGovernor.Ensure()?.SetAutoCap(true);
         }
 
         string fullPath = Path.GetFullPath(csvPath);
@@ -288,6 +301,9 @@ public sealed class PacingTrace
             f.DrawCalls = (int)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
             f.OriginEpoch = _sample.OriginEpoch;
             f.SpeedMps = Math.Sqrt(_sample.Velocity.Dot(_sample.Velocity));
+            f.EngineMs = _host.GetProcessDeltaTime() * 1000.0;
+            f.Smoothing = OS.DeltaSmoothing ? 1 : 0;
+            f.CapFps = Engine.MaxFps;
             if (!_buffer.TryAppend(in f))
             {
                 _truncated = true;

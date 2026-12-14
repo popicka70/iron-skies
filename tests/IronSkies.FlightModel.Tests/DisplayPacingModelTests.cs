@@ -90,6 +90,7 @@ public sealed class DisplayPacingModelTests
 
     [Theory]
     [InlineData(FrameRateCapSetting.Off, 160.0, 0)]
+    [InlineData(FrameRateCapSetting.Auto, 160.0, 0)] // starts uncapped; FrameClockGovernor sets the cap
     [InlineData(FrameRateCapSetting.Refresh, 160.0, 160)]
     [InlineData(FrameRateCapSetting.HalfRefresh, 160.0, 80)]
     [InlineData(FrameRateCapSetting.ThirdRefresh, 160.0, 53)]

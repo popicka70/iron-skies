@@ -269,6 +269,7 @@
     "settings.frame_rate_cap.60": "60 FPS",
     "settings.frame_rate_cap.90": "90 FPS",
     "settings.frame_rate_cap.120": "120 FPS",
+    "settings.frame_rate_cap.auto": "Automatique (diviseur du rafraîchissement)",
     "settings.cockpit_fov_control": "Contrôle du FOV cockpit",
     "settings.cockpit_fov_presets": "Préréglages (3 touches : [ \\ ])",
     "settings.cockpit_fov_axis": "Axe joystick / HOTAS",
