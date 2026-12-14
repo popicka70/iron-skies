@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using IronSkies.FlightModel.World;
 using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game.World;
@@ -66,7 +67,7 @@ public readonly record struct DetailTileChange(int X, int Y, bool Loaded);
 /// texture stays bound until its replacement is decoded, so a 64 km transition
 /// never blocks the frame that crosses the boundary.
 /// </summary>
-public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
+public sealed partial class TiledDetailTerrain : ITerrainSource, IDisposable
 {
     public const int MaxResidentTiles = 9;
     public const int MaxResidentTilesFull = 128;
@@ -75,9 +76,9 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     /// Start reading the tiles that the next focus ring will need while still this
     /// close to a tile boundary, so crossing it is a no-op for the loader.
     /// </summary>
-    public const double PreloadMarginMeters = 8_000.0;
+    public const double PreloadMarginMeters = DetailPreloadPolicy.DefaultPreloadMarginMeters;
 
-    private const int MaxPreloadTiles = 6;
+    private const int MaxPreloadTiles = DetailPreloadPolicy.DefaultMaxRetainedPreloadTiles;
     private const double MinOrthoRingSpacingMeters = 60.0;
 
     private static readonly JsonSerializerOptions Options = new()
@@ -155,9 +156,10 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
     private readonly ConcurrentQueue<OrthoResult> _orthoResults = new();
     private readonly ConcurrentBag<short[]> _samplePool = new();
     private readonly ReaderWriterLockSlim _fullLock = new();
-    private const int MaxPooledSampleArrays = 6;
+    private const int MaxPooledSampleArrays = 12;
     private readonly Thread? _worker;
     private volatile bool _stopping;
+    private long _workerFocusPacked = -1L;
 
     private double _focusEast;
     private double _focusNorth;
@@ -710,6 +712,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                 _fullLock.ExitWriteLock();
             }
 
+            Interlocked.Exchange(ref _workerFocusPacked, ((long)tileX << 32) | (uint)tileY);
             FocusTileChanged = true;
             RebuildDesired();
             RequestOrtho(tileX, tileY);
@@ -1198,16 +1201,23 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                 continue;
             }
 
+            if (result.Samples is null)
+            {
+                continue;
+            }
+
             bool needed = _desiredSet.Contains(key);
             bool preload = _preload.Contains(key);
-            if (!needed && !preload)
+            if (!needed && !preload && !ShouldKeepPreload(result.Entry))
             {
                 // The focus moved away before the read finished.
+                ReturnSamples(result.Samples);
                 continue;
             }
 
             if (_tiles.ContainsKey(key))
             {
+                ReturnSamples(result.Samples);
                 continue;
             }
 
@@ -1307,6 +1317,22 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
 
     private void DecodeHeight(HeightWork work)
     {
+        long packed = Interlocked.Read(ref _workerFocusPacked);
+        if (packed != -1L)
+        {
+            int fx = (int)(packed >> 32);
+            int fy = (int)packed;
+            if (Math.Abs(work.Entry.X - fx) > 2 || Math.Abs(work.Entry.Y - fy) > 2)
+            {
+                _heightResults.Enqueue(new HeightResult
+                {
+                    Entry = work.Entry,
+                    QueuedTimestamp = work.QueuedTimestamp,
+                });
+                return;
+            }
+        }
+
         try
         {
             short[] samples = ReadTileSamples(work.Entry);
@@ -1442,38 +1468,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         }
     }
 
-    private void UnloadOutsideDesired()
-    {
-        _unload.Clear();
-        foreach (int key in _tiles.Keys)
-        {
-            if (!_desiredSet.Contains(key) && !_preload.Contains(key))
-            {
-                _unload.Add(key);
-            }
-        }
-
-        if (_unload.Count > 0)
-        {
-            _fullLock.EnterWriteLock();
-            try
-            {
-                foreach (int key in _unload)
-                {
-                    if (_tiles.Remove(key, out Tile? tile))
-                    {
-                        _changes.Add(new DetailTileChange(
-                            tile.Entry.X, tile.Entry.Y, false));
-                        ReturnSamples(tile.Samples);
-                    }
-                }
-            }
-            finally
-            {
-                _fullLock.ExitWriteLock();
-            }
-        }
-    }
+    private void UnloadOutsideDesired() => UnloadOutsideDesiredCore();
 
     private Tile? LoadTile(HeightTileEntry entry)
     {
