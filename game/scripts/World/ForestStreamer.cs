@@ -149,28 +149,11 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         public void WriteBulk(int buffer, List<Instance> list)
         {
             int count = Math.Min(list.Count, Capacity);
-            if (count > 0 && count <= 512)
+            if (count > 0)
             {
-                MultiMesh mm = Buffers[buffer];
-                if (_useCustomData)
-                {
-                    for (int i = 0; i < count; i++)
-                    {
-                        Instance inst = list[i];
-                        mm.SetInstanceTransform(i, inst.Transform);
-                        mm.SetInstanceCustomData(i, inst.Custom);
-                    }
-                }
-                else
-                {
-                    for (int i = 0; i < count; i++)
-                    {
-                        mm.SetInstanceTransform(i, list[i].Transform);
-                    }
-                }
-            }
-            else if (count > 0)
-            {
+                // Always upload via MultiMesh.Buffer instead of SetInstanceTransform: the first
+                // SetInstanceTransform on an uncached MultiMesh triggers _multimesh_make_local ->
+                // RD::buffer_get_data and stalls the main thread for a full GPU frame (~12-15 ms on Ultra).
                 float[] buf = _sharedBuffer;
                 if (_useCustomData)
                 {
@@ -273,14 +256,20 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
     private sealed class RoadsideJob
     {
+        public GlobeRender? Globe;
         public GlobeGeodesy.Frame? Anchor;
         public double East, North, Agl;
         public double MidBuildRadius;
-        public int BlockIndex;
-        public int CandidateIndex;
+        public double NearRadius;
+        public double NearLod0Radius;
+        public bool ShadowsEnabled;
+        public readonly List<int> TileKeys = new(16);
+        public readonly Dictionary<int, ForestTile> TileMap = new(16);
+        public readonly List<RoadsideBlockData> Blocks = new(16);
+        public readonly StructureStreamer.RoadsideExclusionSnapshot Exclusions = new();
+        public Task? Worker;
         public bool Uploading;
         public int UploadLayer;
-        public int UploadIndex;
     }
 
     private readonly Dictionary<int, ForestTileEntry> _catalog = new();
@@ -303,7 +292,6 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     private ForestLayer? _shadowBroadleaf;
     private ForestLayer? _shadowConifer;
     private ForestLayer? _shadowPoplar;
-    private readonly List<RoadsideBlockData> _roadsideBlocksScratch = new(16);
     private readonly List<Instance> _poplarNear0List = new(1024);
     private readonly List<Instance> _poplarNear1List = new(2048);
     private readonly List<Instance> _poplarMidList = new(4096);
@@ -346,6 +334,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     private MidJob? _midJob;
     private readonly NearJob _nearJobPool = new();
     private readonly MidJob _midJobPool = new();
+    private readonly RoadsideJob _roadsideJobPool = new();
     private RoadsideJob? _roadsideJob;
     private long _workFrames;
     private double _worstBuildMs;
@@ -533,6 +522,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     {
         awaitTaskSafe(_nearJob?.Worker);
         awaitTaskSafe(_midJob?.Worker);
+        awaitTaskSafe(_roadsideJob?.Worker);
         try
         {
             _canopyWorker?.GetAwaiter().GetResult();
@@ -874,7 +864,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
         if (RoadsideEnabled)
         {
-            StartRoadsideJob();
+            StartRoadsideJob(synchronous: true);
             while (_roadsideJob is not null)
             {
                 StepRoadside(long.MaxValue);
@@ -1008,8 +998,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         }
         else if (_roadsideJob is not null)
         {
-            StepRoadside(start);
-            worked = true;
+            worked = StepRoadside(start);
         }
 
         if (worked)
@@ -1096,6 +1085,14 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         if (_midJob is not null)
         {
             foreach (int key in _midJob.TileKeys)
+            {
+                _keepSet.Add(key);
+            }
+        }
+
+        if (_roadsideJob is not null)
+        {
+            foreach (int key in _roadsideJob.TileKeys)
             {
                 _keepSet.Add(key);
             }
@@ -1765,7 +1762,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             BeginUpload(layer, buffer, job.East, job.North);
             layer.WriteBulk(buffer, list);
             job.UploadLayer++;
-            if (list.Count > 512)
+            if (list.Count > 0 && (list.Count > 512 || layer.Capacity >= 16384))
             {
                 bulkUploads++;
             }
@@ -1936,7 +1933,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             BeginUpload(layer, buffer, job.East, job.North);
             layer.WriteBulk(buffer, list);
             job.UploadLayer++;
-            if (list.Count > 512)
+            if (list.Count > 0 && (list.Count > 512 || layer.Capacity >= 16384))
             {
                 bulkUploads++;
             }
@@ -1982,7 +1979,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             layer.Begin(buffer, new Vector3((float)east, 0, -(float)north));
     }
 
-    private void StartRoadsideJob()
+    private void StartRoadsideJob(bool synchronous = false)
     {
         if (!RoadsideEnabled)
         {
@@ -1999,141 +1996,212 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         _poplarNear1List.Clear();
         _poplarMidList.Clear();
         _shadowPoplarList.Clear();
-        _roadsideBlocksScratch.Clear();
-        if (_agl <= 2000.0 && _structures is { IsEnabled: true })
-        {
-            _structures.CopyRoadsideBlocks(_roadsideBlocksScratch);
-        }
 
         double midRadius = _agl < 450.0 ? Math.Min(6000.0, _midRadius) : _midRadius;
-        _roadsideJob = new RoadsideJob
+        RoadsideJob job = _roadsideJobPool;
+        job.Globe = Globe;
+        job.Anchor = Globe?.UnitAt(_focusEast, _focusNorth).Basis;
+        job.East = _focusEast;
+        job.North = _focusNorth;
+        job.Agl = _agl;
+        job.MidBuildRadius = midRadius + 200.0;
+        job.NearRadius = _nearRadius;
+        job.NearLod0Radius = _nearLod0Radius;
+        job.ShadowsEnabled = _shadowsEnabled;
+        job.Worker = null;
+        job.Uploading = false;
+        job.UploadLayer = 0;
+
+        job.Blocks.Clear();
+        if (_agl <= 2000.0 && _structures is { IsEnabled: true })
         {
-            Anchor = Globe?.UnitAt(_focusEast, _focusNorth).Basis,
-            East = _focusEast,
-            North = _focusNorth,
-            Agl = _agl,
-            MidBuildRadius = midRadius + 200.0,
-        };
+            _structures.CopyRoadsideBlocks(job.Blocks);
+            _structures.CopyRoadsideExclusions(job.Exclusions);
+        }
+        else
+        {
+            job.Exclusions.CopyFrom(0.0, EmptyCellExclusions, 0.0, EmptyBlockExclusions);
+        }
+
+        job.TileKeys.Clear();
+        job.TileMap.Clear();
+        if (_agl <= 2000.0)
+        {
+            double tileSearchRadius = job.MidBuildRadius + 32.0;
+            int minTx = TileIndex(job.East - tileSearchRadius);
+            int maxTx = TileIndex(job.East + tileSearchRadius);
+            int minTy = TileIndex(job.North - tileSearchRadius);
+            int maxTy = TileIndex(job.North + tileSearchRadius);
+            lock (_tiles)
+            {
+                for (int ty = minTy; ty <= maxTy; ty++)
+                {
+                    for (int tx = minTx; tx <= maxTx; tx++)
+                    {
+                        int key = Key(tx, ty);
+                        if (_tiles.TryGetValue(key, out ForestTile? tile))
+                        {
+                            job.TileKeys.Add(key);
+                            job.TileMap.Add(key, tile);
+                        }
+                    }
+                }
+            }
+        }
+
+        _roadsideJob = job;
+
+        if (synchronous)
+        {
+            BuildRoadsideInstances(job);
+            job.Uploading = true;
+            job.UploadLayer = 0;
+        }
+        else
+        {
+            job.Worker = Task.Run(() => BuildRoadsideInstances(job));
+        }
     }
 
-    private void StepRoadside(long start)
+    private static readonly Dictionary<long, List<RoadsideExclusionIndex>> EmptyCellExclusions = new();
+    private static readonly Dictionary<long, List<RoadsideBlockData>> EmptyBlockExclusions = new();
+
+    private bool StepRoadside(long start)
     {
         RoadsideJob job = _roadsideJob!;
-        if (job.Uploading)
+        if (job.Worker is { } worker)
         {
-            StepRoadsideUpload(job, start);
+            if (!worker.IsCompleted)
+            {
+                return false;
+            }
+
+            try
+            {
+                worker.GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                ReportError($"Roadside forest worker failed: {ex.GetBaseException().Message}");
+                job.Worker = null;
+                _roadsideJob = null;
+                return true;
+            }
+
+            job.Worker = null;
+            job.Uploading = true;
+            job.UploadLayer = 0;
+        }
+
+        StepRoadsideUpload(job, start);
+        return true;
+    }
+
+    private void BuildRoadsideInstances(RoadsideJob job)
+    {
+        if (job.Agl > 2000.0 || job.Blocks.Count == 0)
+        {
             return;
         }
 
         double midMaxSq = job.MidBuildRadius * job.MidBuildRadius;
-        double nearMaxSq = _nearRadius * _nearRadius;
-        double lod0MaxSq = _nearLod0Radius * _nearLod0Radius;
+        double nearMaxSq = job.NearRadius * job.NearRadius;
+        double lod0MaxSq = job.NearLod0Radius * job.NearLod0Radius;
         double midMinSq = MidMinRadius * MidMinRadius;
-        int budgetCounter = 0;
 
-        while (job.BlockIndex < _roadsideBlocksScratch.Count)
+        for (int bIdx = 0; bIdx < job.Blocks.Count; bIdx++)
         {
-            RoadsideBlockData block = _roadsideBlocksScratch[job.BlockIndex];
-            if (job.CandidateIndex == 0)
+            RoadsideBlockData block = job.Blocks[bIdx];
+            RoadsideTreeCandidate[] candidates = block.Candidates;
+            if (candidates.Length == 0)
             {
-                if (block.Candidates.Length == 0)
-                {
-                    job.BlockIndex++;
-                    continue;
-                }
-
-                double bMinE = block.BlockX * block.BlockSize;
-                double bMinN = block.BlockY * block.BlockSize;
-                double dxBox = Math.Max(0.0, Math.Max(bMinE - job.East, job.East - (bMinE + block.BlockSize)));
-                double dnBox = Math.Max(0.0, Math.Max(bMinN - job.North, job.North - (bMinN + block.BlockSize)));
-                if (dxBox * dxBox + dnBox * dnBox > midMaxSq)
-                {
-                    job.BlockIndex++;
-                    continue;
-                }
+                continue;
             }
 
-            RoadsideTreeCandidate[] candidates = block.Candidates;
-            while (job.CandidateIndex < candidates.Length)
+            double bMinE = block.BlockX * block.BlockSize;
+            double bMinN = block.BlockY * block.BlockSize;
+            double dxBox = Math.Max(0.0, Math.Max(bMinE - job.East, job.East - (bMinE + block.BlockSize)));
+            double dnBox = Math.Max(0.0, Math.Max(bMinN - job.North, job.North - (bMinN + block.BlockSize)));
+            if (dxBox * dxBox + dnBox * dnBox > midMaxSq)
             {
-                RoadsideTreeCandidate c = candidates[job.CandidateIndex++];
+                continue;
+            }
+
+            for (int cIdx = 0; cIdx < candidates.Length; cIdx++)
+            {
+                RoadsideTreeCandidate c = candidates[cIdx];
                 double dx = c.East - job.East;
                 double dn = c.North - job.North;
                 double distSq = dx * dx + dn * dn;
-                if (distSq <= midMaxSq)
+                if (distSq > midMaxSq)
                 {
-                    bool wantNear = distSq <= nearMaxSq
-                        && (job.Agl <= 1500.0 || distSq <= 300.0 * 300.0);
-                    bool wantMid = distSq >= midMinSq;
-                    if ((wantNear || wantMid)
-                        && !Airfield.IsInClearZone(c.East, c.North, 40.0)
-                        && _precincts?.Contains(c.East, c.North) != true
-                        && _structures?.IsRoadsideBlocked(c.East, c.North) != true
-                        && !IsInResidentForest(c.East, c.North))
+                    continue;
+                }
+
+                bool wantNear = distSq <= nearMaxSq
+                    && (job.Agl <= 1500.0 || distSq <= 300.0 * 300.0);
+                bool wantMid = distSq >= midMinSq;
+                if ((!wantNear && !wantMid)
+                    || Airfield.IsInClearZone(c.East, c.North, 40.0)
+                    || _precincts?.Contains(c.East, c.North) == true
+                    || job.Exclusions.IsBlocked(c.East, c.North)
+                    || IsInResidentForest(job.TileMap, c.East, c.North))
+                {
+                    continue;
+                }
+
+                double ground = _map.HeightAt(c.East, c.North);
+                if (IsWaterAt(c.East, c.North, ground))
+                {
+                    continue;
+                }
+
+                var basis = Basis.Identity.Rotated(Vector3.Up, c.Yaw)
+                    .Scaled(new Vector3(c.Scale, c.Scale, c.Scale));
+                var instance = new Instance
+                {
+                    Transform = TreeTransform(job.Globe, job.Anchor, c.East, c.North, (float)ground, basis),
+                    Custom = new Color(
+                        c.Phase,
+                        1.0f,
+                        ForestAssets.PoplarAtlasColumn / (float)SpeciesCount,
+                        0.0f),
+                };
+
+                if (wantNear)
+                {
+                    if (distSq <= lod0MaxSq && _poplarNear0List.Count < MaxPoplarNear0)
                     {
-                        double ground = _map.HeightAt(c.East, c.North);
-                        if (!IsWaterAt(c.East, c.North, ground))
+                        _poplarNear0List.Add(instance);
+                        if (job.ShadowsEnabled && _shadowPoplar is not null && _shadowPoplarList.Count < _shadowPoplar.Capacity)
                         {
-                            var basis = Basis.Identity.Rotated(Vector3.Up, c.Yaw)
-                                .Scaled(new Vector3(c.Scale, c.Scale, c.Scale));
-                            var instance = new Instance
+                            var shadowBasis = Basis.Identity.Rotated(Vector3.Up, c.Yaw)
+                                .Scaled(new Vector3(4.2f * c.Scale, 25.0f * c.Scale, 4.2f * c.Scale));
+                            _shadowPoplarList.Add(new Instance
                             {
-                                Transform = TreeTransform(Globe, job.Anchor, c.East, c.North, (float)ground, basis),
-                                Custom = new Color(
-                                    c.Phase,
-                                    1.0f,
-                                    ForestAssets.PoplarAtlasColumn / (float)SpeciesCount,
-                                    0.0f),
-                            };
-
-                            if (wantNear)
-                            {
-                                if (distSq <= lod0MaxSq && _poplarNear0List.Count < MaxPoplarNear0)
-                                {
-                                    _poplarNear0List.Add(instance);
-                                    if (_shadowsEnabled && _shadowPoplar is not null && _shadowPoplarList.Count < _shadowPoplar.Capacity)
-                                    {
-                                        var shadowBasis = Basis.Identity.Rotated(Vector3.Up, c.Yaw)
-                                            .Scaled(new Vector3(4.2f * c.Scale, 25.0f * c.Scale, 4.2f * c.Scale));
-                                        _shadowPoplarList.Add(new Instance
-                                        {
-                                            Transform = TreeTransform(Globe, job.Anchor, c.East, c.North, (float)ground, shadowBasis),
-                                        });
-                                    }
-                                }
-
-                                if (_poplarNear1List.Count < MaxPoplarNear1)
-                                {
-                                    _poplarNear1List.Add(instance);
-                                }
-                            }
-
-                            if (wantMid && _poplarMidList.Count < MaxPoplarMid)
-                            {
-                                _poplarMidList.Add(instance);
-                            }
+                                Transform = TreeTransform(job.Globe, job.Anchor, c.East, c.North, (float)ground, shadowBasis),
+                            });
                         }
+                    }
+
+                    if (_poplarNear1List.Count < MaxPoplarNear1)
+                    {
+                        _poplarNear1List.Add(instance);
                     }
                 }
 
-                if ((++budgetCounter & 15) == 0 && Exceeded(start))
+                if (wantMid && _poplarMidList.Count < MaxPoplarMid)
                 {
-                    return;
+                    _poplarMidList.Add(instance);
                 }
             }
-
-            job.BlockIndex++;
-            job.CandidateIndex = 0;
         }
-
-        job.Uploading = true;
-        job.UploadLayer = 0;
-        job.UploadIndex = 0;
     }
 
     private void StepRoadsideUpload(RoadsideJob job, long start)
     {
         int totalLayers = _shadowPoplar is not null ? 4 : 3;
+        int bulkUploads = 0;
         while (job.UploadLayer < totalLayers)
         {
             ForestLayer layer = job.UploadLayer switch
@@ -2154,7 +2222,14 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             BeginUpload(layer, buffer, job.East, job.North);
             layer.WriteBulk(buffer, list);
             job.UploadLayer++;
-            if (list.Count > 0 && Exceeded(start))
+            if (list.Count > 0 && (list.Count > 512 || layer.Capacity >= 16384))
+            {
+                bulkUploads++;
+            }
+
+            if (start != long.MaxValue
+                && job.UploadLayer < totalLayers
+                && (bulkUploads >= 1 || (list.Count > 0 && Exceeded(start))))
             {
                 return;
             }
@@ -2165,21 +2240,21 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         _roadsideJob = null;
     }
 
-    private bool IsInResidentForest(double east, double north)
+    private static bool IsInResidentForest(Dictionary<int, ForestTile> tiles, double east, double north)
     {
         const double edgeClearance = 10.0;
-        return IsForestCellCovered(east, north)
-            || IsForestCellCovered(east + edgeClearance, north)
-            || IsForestCellCovered(east - edgeClearance, north)
-            || IsForestCellCovered(east, north + edgeClearance)
-            || IsForestCellCovered(east, north - edgeClearance);
+        return IsForestCellCovered(tiles, east, north)
+            || IsForestCellCovered(tiles, east + edgeClearance, north)
+            || IsForestCellCovered(tiles, east - edgeClearance, north)
+            || IsForestCellCovered(tiles, east, north + edgeClearance)
+            || IsForestCellCovered(tiles, east, north - edgeClearance);
     }
 
-    private bool IsForestCellCovered(double east, double north)
+    private static bool IsForestCellCovered(Dictionary<int, ForestTile> tiles, double east, double north)
     {
         int tx = TileIndex(east);
         int ty = TileIndex(north);
-        if (!_tiles.TryGetValue(Key(tx, ty), out ForestTile? tile) || tile.Coverage.Length == 0)
+        if (!tiles.TryGetValue(Key(tx, ty), out ForestTile? tile) || tile.Coverage.Length == 0)
         {
             return false;
         }

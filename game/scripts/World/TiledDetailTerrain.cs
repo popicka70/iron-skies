@@ -548,6 +548,7 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
         if (_full)
         {
             weight = 1.0;
+            bool failed = false;
             _fullLock.EnterReadLock();
             try
             {
@@ -559,34 +560,77 @@ public sealed class TiledDetailTerrain : ITerrainSource, IDisposable
                     tileHeight = SampleTile(tile, tileX, tileY, eastMeters, northMeters);
                     sampled = true;
                 }
+                else
+                {
+                    failed = _failed.Contains(key);
+                }
             }
             finally
             {
                 _fullLock.ExitReadLock();
             }
 
+            if (failed)
+            {
+                return _base.HeightAt(eastMeters, northMeters);
+            }
+
             if (!sampled)
             {
+                if (!_catalogByKey.TryGetValue(key, out HeightTileEntry? entry))
+                {
+                    return _base.HeightAt(eastMeters, northMeters);
+                }
+
+                // Read and decompress outside _fullLock so worker threads never stall the main
+                // thread or other readers behind disk I/O.
+                short[] samples;
+                try
+                {
+                    samples = ReadTileSamples(entry);
+                }
+                catch (Exception error)
+                {
+                    _fullLock.EnterWriteLock();
+                    try
+                    {
+                        _failed.Add(key);
+                    }
+                    finally
+                    {
+                        _fullLock.ExitWriteLock();
+                    }
+
+                    GD.PushError($"Could not load {_catalog.Spacing:0} m tile "
+                                 + $"{entry.X},{entry.Y}: {error.Message}");
+                    return _base.HeightAt(eastMeters, northMeters);
+                }
+
                 _fullLock.EnterWriteLock();
                 try
                 {
                     if (!_tiles.TryGetValue(key, out Tile? tile))
                     {
-                        if (!_catalogByKey.TryGetValue(key, out HeightTileEntry? entry))
+                        tile = new Tile
                         {
-                            return _base.HeightAt(eastMeters, northMeters);
-                        }
-
-                        tile = LoadTile(entry);
-                        if (tile is null)
-                        {
-                            return _base.HeightAt(eastMeters, northMeters);
-                        }
-
+                            Samples = samples,
+                            Entry = entry,
+                            LastUsed = Interlocked.Increment(ref _clock),
+                        };
+                        _tiles.Add(key, tile);
                         EvictFull();
+                        if (_tiles.Count == 1 || _tiles.Count % 64 == 0)
+                        {
+                            GD.Print($"{_catalog.Spacing:0} m tiles (full): resident {_tiles.Count}, "
+                                     + $"{ResidentMegabytes:0.0} MB");
+                        }
+                    }
+                    else
+                    {
+                        ReturnSamples(samples);
+                        tile.LastUsed = Interlocked.Increment(ref _clock);
                     }
 
-                    tile.LastUsed = Interlocked.Increment(ref _clock);
                     tileHeight = SampleTile(tile, tileX, tileY, eastMeters, northMeters);
                 }
                 finally

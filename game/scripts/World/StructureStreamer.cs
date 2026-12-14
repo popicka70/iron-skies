@@ -789,6 +789,71 @@ public sealed partial class StructureStreamer : Node3D
     public bool IsEnabled => _enabled;
     internal int RoadsideRevision { get; private set; }
 
+    /// <summary>
+    /// Reusable, thread-isolated snapshot of resident roadside exclusion indices so
+    /// <see cref="ForestStreamer"/> can filter roadside tree candidates on a worker thread.
+    /// </summary>
+    internal sealed class RoadsideExclusionSnapshot
+    {
+        private readonly Dictionary<long, List<RoadsideExclusionIndex>> _cells = new();
+        private readonly Dictionary<long, List<RoadsideBlockData>> _blocks = new();
+        private readonly Stack<List<RoadsideExclusionIndex>> _cellListPool = new();
+        private readonly Stack<List<RoadsideBlockData>> _blockListPool = new();
+        private double _cellSize;
+        private double _blockSize;
+
+        internal void CopyFrom(
+            double cellSize,
+            Dictionary<long, List<RoadsideExclusionIndex>> cells,
+            double blockSize,
+            Dictionary<long, List<RoadsideBlockData>> blocks)
+        {
+            foreach (List<RoadsideExclusionIndex> list in _cells.Values)
+            {
+                list.Clear();
+                _cellListPool.Push(list);
+            }
+            _cells.Clear();
+
+            foreach (List<RoadsideBlockData> list in _blocks.Values)
+            {
+                list.Clear();
+                _blockListPool.Push(list);
+            }
+            _blocks.Clear();
+
+            _cellSize = cellSize;
+            _blockSize = blockSize;
+
+            foreach ((long key, List<RoadsideExclusionIndex> src) in cells)
+            {
+                List<RoadsideExclusionIndex> dst = _cellListPool.Count > 0
+                    ? _cellListPool.Pop()
+                    : new List<RoadsideExclusionIndex>(src.Count);
+                for (int i = 0; i < src.Count; i++)
+                {
+                    dst.Add(src[i]);
+                }
+                _cells.Add(key, dst);
+            }
+
+            foreach ((long key, List<RoadsideBlockData> src) in blocks)
+            {
+                List<RoadsideBlockData> dst = _blockListPool.Count > 0
+                    ? _blockListPool.Pop()
+                    : new List<RoadsideBlockData>(src.Count);
+                for (int i = 0; i < src.Count; i++)
+                {
+                    dst.Add(src[i]);
+                }
+                _blocks.Add(key, dst);
+            }
+        }
+
+        internal bool IsBlocked(double east, double north) =>
+            IsBlockedInTables(east, north, _cellSize, _cells, _blockSize, _blocks);
+    }
+
     internal void CopyRoadsideBlocks(List<RoadsideBlockData> dest)
     {
         dest.Clear();
@@ -801,24 +866,36 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
-    internal bool IsRoadsideBlocked(double east, double north)
+    internal void CopyRoadsideExclusions(RoadsideExclusionSnapshot dest) =>
+        dest.CopyFrom(_cellSize, _roadsideCells, _blockSize, _roadsideBlocks);
+
+    internal bool IsRoadsideBlocked(double east, double north) =>
+        IsBlockedInTables(east, north, _cellSize, _roadsideCells, _blockSize, _roadsideBlocks);
+
+    private static bool IsBlockedInTables(
+        double east,
+        double north,
+        double cellSize,
+        Dictionary<long, List<RoadsideExclusionIndex>> roadsideCells,
+        double blockSize,
+        Dictionary<long, List<RoadsideBlockData>> roadsideBlocks)
     {
         const double borderMargin = 24.0;
-        if (_cellSize > 0.0)
+        if (cellSize > 0.0)
         {
-            int cx = (int)Math.Floor(east / _cellSize);
-            int cy = (int)Math.Floor(north / _cellSize);
-            double localE = east - cx * _cellSize;
-            double localN = north - cy * _cellSize;
+            int cx = (int)Math.Floor(east / cellSize);
+            int cy = (int)Math.Floor(north / cellSize);
+            double localE = east - cx * cellSize;
+            double localN = north - cy * cellSize;
             int minDx = localE < borderMargin ? -1 : 0;
-            int maxDx = _cellSize - localE < borderMargin ? 1 : 0;
+            int maxDx = cellSize - localE < borderMargin ? 1 : 0;
             int minDy = localN < borderMargin ? -1 : 0;
-            int maxDy = _cellSize - localN < borderMargin ? 1 : 0;
+            int maxDy = cellSize - localN < borderMargin ? 1 : 0;
             for (int dy = minDy; dy <= maxDy; dy++)
             {
                 for (int dx = minDx; dx <= maxDx; dx++)
                 {
-                    if (!_roadsideCells.TryGetValue(Key(Kind.Cell, cx + dx, cy + dy), out List<RoadsideExclusionIndex>? cells))
+                    if (!roadsideCells.TryGetValue(Key(Kind.Cell, cx + dx, cy + dy), out List<RoadsideExclusionIndex>? cells))
                     {
                         continue;
                     }
@@ -834,21 +911,21 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        if (_blockSize > 0.0)
+        if (blockSize > 0.0)
         {
-            int bx = (int)Math.Floor(east / _blockSize);
-            int by = (int)Math.Floor(north / _blockSize);
-            double localE = east - bx * _blockSize;
-            double localN = north - by * _blockSize;
+            int bx = (int)Math.Floor(east / blockSize);
+            int by = (int)Math.Floor(north / blockSize);
+            double localE = east - bx * blockSize;
+            double localN = north - by * blockSize;
             int minDx = localE < borderMargin ? -1 : 0;
-            int maxDx = _blockSize - localE < borderMargin ? 1 : 0;
+            int maxDx = blockSize - localE < borderMargin ? 1 : 0;
             int minDy = localN < borderMargin ? -1 : 0;
-            int maxDy = _blockSize - localN < borderMargin ? 1 : 0;
+            int maxDy = blockSize - localN < borderMargin ? 1 : 0;
             for (int dy = minDy; dy <= maxDy; dy++)
             {
                 for (int dx = minDx; dx <= maxDx; dx++)
                 {
-                    if (!_roadsideBlocks.TryGetValue(Key(Kind.Block, bx + dx, by + dy), out List<RoadsideBlockData>? blocks))
+                    if (!roadsideBlocks.TryGetValue(Key(Kind.Block, bx + dx, by + dy), out List<RoadsideBlockData>? blocks))
                     {
                         continue;
                     }
