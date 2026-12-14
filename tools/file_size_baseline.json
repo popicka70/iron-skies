@@ -8,7 +8,6 @@
     "game/scripts/InGameMenu.cs": 1206,
     "game/scripts/Launcher.cs": 5978,
     "game/scripts/Main.cs": 12588,
-    "game/scripts/MultiplayerMain.cs": 3282,
     "game/scripts/Net/NetworkServer.cs": 1721,
     "game/scripts/SpitfireCockpit.cs": 1452,
     "game/scripts/SpitfireCombatFx.cs": 1950,

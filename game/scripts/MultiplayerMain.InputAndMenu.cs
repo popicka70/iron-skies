@@ -1,0 +1,597 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Godot;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Input;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.World;
+using IronSkies.Game.Net;
+using IronSkies.Game.World;
+
+namespace IronSkies.Game;
+
+public sealed partial class MultiplayerMain : Node3D
+{
+    private void BuildInGameMenu()
+    {
+        _inGameMenu = new InGameMenu();
+        AddChild(_inGameMenu);
+        _inGameMenu.Configure(
+            InGameMenu.MenuKind.Multiplayer,
+            ResumeNoOp,
+            ResumeNoOp,
+            LeaveServer,
+            BackToMainMenu,
+            ExitGame);
+        _inGameMenu.Opened += OnInGameMenuOpened;
+        _inGameMenu.Continued += OnInGameMenuContinued;
+        _inGameMenu.SettingsChanged += OnInGameSettingsChanged;
+    }
+
+    private void ApplyHudAccessibilityStyle()
+    {
+        AccessibilityPalette palette = GameSettings.CurrentPalette;
+        if (_hud is not null)
+        {
+            _hud.Scale = new Vector2(GameSettings.HudScale, GameSettings.HudScale);
+            _hud.AddThemeColorOverride(
+                "font_color",
+                GameSettings.HudHighContrast
+                    ? new Color(0.99f, 1.00f, 0.99f)
+                    : UiAccessibility.ToColor(palette.TextPrimary));
+            if (GameSettings.HudHighContrast)
+            {
+                _hud.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 8.0f, 5.0f));
+            }
+            else
+            {
+                _hud.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        if (_keyLegend is not null)
+        {
+            _keyLegend.AddThemeColorOverride(
+                "font_color",
+                GameSettings.HudHighContrast
+                    ? new Color(0.96f, 0.98f, 0.96f)
+                    : UiAccessibility.ToColor(palette.TextMuted, 0.95f));
+            if (GameSettings.HudHighContrast)
+            {
+                _keyLegend.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 6.0f, 2.0f));
+            }
+            else
+            {
+                _keyLegend.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        if (_crosshair is not null)
+        {
+            _crosshair.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.TargetReticle));
+        }
+
+        if (_message is not null)
+        {
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
+            if (GameSettings.HudHighContrast)
+            {
+                _message.AddThemeStyleboxOverride(
+                    "normal", UiAccessibility.CreateHudBackdropStyle(palette, highContrast: true, 12.0f, 6.0f));
+            }
+            else
+            {
+                _message.RemoveThemeStyleboxOverride("normal");
+            }
+        }
+
+        _compassPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+        _enginePanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+        _telemetryGraphPanel?.ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
+    }
+
+    private void ApplyGraphicsQuality()
+    {
+        GraphicsQualityApplier.Apply(
+            _environment,
+            GetViewport(),
+            _sun,
+            GameSettings.GraphicsQuality,
+            clouds: _clouds,
+            moon: _moon,
+            structures: _structures);
+    }
+
+    private void OnInGameSettingsChanged()
+    {
+        if (_keyLegend is not null)
+        {
+            _keyLegend.Text = LocalizationService.Tr("hud.key_legend_mp");
+        }
+
+        ApplyGraphicsQuality();
+        ApplyHudAccessibilityStyle();
+        SyncHeadTrackingConfig();
+        if (!GameSettings.CockpitCameraShakeEnabled)
+        {
+            _cockpitViewStabilizer.Reset();
+        }
+        if (_localSim is not null)
+        {
+            Vector2 viewport = GetViewport().GetVisibleRect().Size;
+            _compassPanel?.RefreshPresentation(
+                GameSettings.HudScale, viewport, GameSettings.ColorVision, GameSettings.HudHighContrast);
+            _enginePanel?.SyncFrom(
+                _localSim, in _lastAppliedControls, GameSettings.HudScale, viewport,
+                GameSettings.ColorVision, GameSettings.HudHighContrast);
+            _telemetryGraphPanel?.RefreshPresentation(
+                GameSettings.HudScale, viewport, GameSettings.ColorVision, GameSettings.HudHighContrast);
+            _visualCaptionsPanel?.RefreshPresentation(
+                GameSettings.HudScale, GameSettings.UiTextScale, viewport,
+                GameSettings.ColorVision, GameSettings.HudHighContrast);
+        }
+    }
+
+    private static void ResumeNoOp()
+    {
+    }
+
+    private void OnInGameMenuOpened()
+    {
+        _heldControls = _lastControls;
+        _menuOpenedTick = _tick;
+        if (_compassPanel is not null)
+        {
+            _compassPanel.Visible = false;
+        }
+        if (_enginePanel is not null)
+        {
+            _enginePanel.Visible = false;
+        }
+        if (_telemetryGraphPanel is not null)
+        {
+            _telemetryGraphPanel.Visible = false;
+        }
+        if (_visualCaptionsPanel is not null)
+        {
+            _visualCaptionsPanel.Visible = false;
+        }
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        GD.Print($"[menu] multiplayer opened paused={GetTree().Paused} " +
+                 "controlsHeld=True");
+    }
+
+    private void OnInGameMenuContinued()
+    {
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+        GD.Print($"[menu] multiplayer closed ticksAdvanced={_tick - _menuOpenedTick}");
+    }
+
+    private void LeaveServer()
+    {
+        _client?.Disconnect();
+        LoadingScreen.Go("res://scenes/Launcher.tscn", "Leaving the server");
+    }
+
+    private void BackToMainMenu()
+    {
+        _client?.Disconnect();
+        LoadingScreen.Go("res://scenes/Launcher.tscn", "Leaving the server");
+    }
+
+    private void ExitGame()
+    {
+        _client?.Disconnect();
+        GetTree().Quit();
+    }
+
+    private Controls ReadControls()
+    {
+        double pitch = (FlightInput.Pressed(FlightAction.PitchUp) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.PitchDown) ? 1.0 : 0.0);
+        double roll = (FlightInput.Pressed(FlightAction.RollRight) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.RollLeft) ? 1.0 : 0.0);
+        double yaw = (FlightInput.Pressed(FlightAction.RudderRight) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.RudderLeft) ? 1.0 : 0.0);
+
+        if (HotasInput.HasAxis(HotasAxis.Pitch))
+        {
+            double value = HotasInput.GetAxis(HotasAxis.Pitch);
+            if (System.Math.Abs(value) > 0.001) pitch = value;
+        }
+
+        if (HotasInput.HasAxis(HotasAxis.Roll))
+        {
+            double value = HotasInput.GetAxis(HotasAxis.Roll);
+            if (System.Math.Abs(value) > 0.001) roll = value;
+        }
+
+        if (HotasInput.HasAxis(HotasAxis.Yaw))
+        {
+            double value = HotasInput.GetAxis(HotasAxis.Yaw);
+            if (System.Math.Abs(value) > 0.001) yaw = value;
+        }
+
+        if (GameSettings.InvertPitch)
+        {
+            pitch = -pitch;
+        }
+
+        double targetPitch = StickResponse.ApplyExpo(pitch, GameSettings.StickExpo);
+        double targetRoll = StickResponse.ApplyExpo(roll, GameSettings.StickExpo);
+        double targetYaw = StickResponse.ApplyExpo(yaw, GameSettings.StickExpo);
+        _elevator = StickResponse.FilterAxis(
+            _elevator, targetPitch, PhysicsDt, StickResponse.DefaultElevatorTauSeconds);
+        _aileron = StickResponse.FilterAxis(
+            _aileron, targetRoll, PhysicsDt, StickResponse.DefaultAileronTauSeconds);
+        _rudder = StickResponse.FilterAxis(
+            _rudder, targetYaw, PhysicsDt, StickResponse.DefaultRudderTauSeconds);
+
+        double throttleDelta = (FlightInput.Pressed(FlightAction.ThrottleUp) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.ThrottleDown) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.ThrottleUp) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.ThrottleDown) ? 1.0 : 0.0);
+        if (HotasInput.IsAxisAvailable(HotasAxis.Throttle))
+        {
+            _throttle = HotasInput.GetAxis(HotasAxis.Throttle);
+        }
+        else
+        {
+            _throttle = Mathf.Clamp(_throttle + throttleDelta * 0.4 * PhysicsDt, 0.0, 1.0);
+        }
+
+        double brake = FlightInput.Pressed(FlightAction.Brake) ? 1.0 : 0.0;
+        if (HotasInput.Pressed(HotasButton.Brake))
+        {
+            brake = 1.0;
+        }
+
+        if (HotasInput.IsAxisAvailable(HotasAxis.Brake))
+        {
+            brake = System.Math.Max(brake, HotasInput.GetAxis(HotasAxis.Brake));
+        }
+
+        double brakeLeft = FlightInput.Pressed(FlightAction.BrakeLeft) ? 1.0 : 0.0;
+        if (HotasInput.Pressed(HotasButton.BrakeLeft))
+        {
+            brakeLeft = 1.0;
+        }
+
+        if (HotasInput.IsAxisAvailable(HotasAxis.BrakeLeft))
+        {
+            brakeLeft = System.Math.Max(brakeLeft, HotasInput.GetAxis(HotasAxis.BrakeLeft));
+        }
+
+        double brakeRight = FlightInput.Pressed(FlightAction.BrakeRight) ? 1.0 : 0.0;
+        if (HotasInput.Pressed(HotasButton.BrakeRight))
+        {
+            brakeRight = 1.0;
+        }
+
+        if (HotasInput.IsAxisAvailable(HotasAxis.BrakeRight))
+        {
+            brakeRight = System.Math.Max(brakeRight, HotasInput.GetAxis(HotasAxis.BrakeRight));
+        }
+
+        _brake = brake;
+        _brakeLeft = brakeLeft;
+        _brakeRight = brakeRight;
+        _fire = FlightInput.Pressed(FlightAction.Fire)
+            || HotasInput.Pressed(HotasButton.Fire)
+            || Input.IsMouseButtonPressed(MouseButton.Left);
+
+        // Store release/jettison (spec 0011 S5b). The server owns the release; the
+        // client only sends the held state and renders the server's result.
+        _release = FlightInput.Pressed(FlightAction.Release)
+            || HotasInput.Pressed(HotasButton.Release);
+        _jettison = FlightInput.Pressed(FlightAction.Jettison)
+            || HotasInput.Pressed(HotasButton.Jettison);
+
+        double radiatorDelta = (FlightInput.Pressed(FlightAction.RadiatorUp) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.RadiatorDown) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.RadiatorUp) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.RadiatorDown) ? 1.0 : 0.0);
+        _radiator = HotasInput.IsAxisAvailable(HotasAxis.Radiator)
+            ? HotasInput.GetAxis(HotasAxis.Radiator)
+            : Mathf.Clamp(_radiator + radiatorDelta * 0.4 * PhysicsDt, 0.0, 1.0);
+
+        double mixtureDelta = (FlightInput.Pressed(FlightAction.MixtureRich) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.MixtureLean) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.MixtureRich) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.MixtureLean) ? 1.0 : 0.0);
+        _mixture = HotasInput.IsAxisAvailable(HotasAxis.Mixture)
+            ? HotasInput.GetAxis(HotasAxis.Mixture)
+            : Mathf.Clamp(_mixture + mixtureDelta * 0.4 * PhysicsDt, 0.0, 1.0);
+
+        bool flapKey = FlightInput.Pressed(FlightAction.Flaps)
+            || HotasInput.Pressed(HotasButton.Flaps);
+        if (flapKey && !_prevFlap)
+        {
+            _flapTarget = _flapTarget > 0.5 ? 0.0 : 1.0;
+        }
+
+        _prevFlap = flapKey;
+
+        bool gearKey = FlightInput.Pressed(FlightAction.Gear)
+            || HotasInput.Pressed(HotasButton.Gear);
+        if (gearKey && !_prevGear && _localSim is { Telemetry.OnGround: false })
+        {
+            _gearTarget = _gearTarget > 0.5 ? 0.0 : 1.0;
+        }
+
+        _prevGear = gearKey;
+
+        bool trimReset = FlightInput.Pressed(FlightAction.TrimReset)
+            || HotasInput.JustPressed(HotasButton.TrimReset);
+        double trimElevatorDelta = (FlightInput.Pressed(FlightAction.TrimUp) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.TrimDown) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.TrimUp) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.TrimDown) ? 1.0 : 0.0);
+        double trimAileronDelta =
+            (FlightInput.Pressed(FlightAction.TrimAileronRight) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.TrimAileronLeft) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.TrimAileronRight) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.TrimAileronLeft) ? 1.0 : 0.0);
+        double trimRudderDelta =
+            (FlightInput.Pressed(FlightAction.TrimRudderRight) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.TrimRudderLeft) ? 1.0 : 0.0)
+            + (HotasInput.Pressed(HotasButton.TrimRudderRight) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.TrimRudderLeft) ? 1.0 : 0.0);
+        _trimElevator = trimReset ? 0.0
+            : HotasInput.IsAxisAvailable(HotasAxis.TrimElevator)
+            ? HotasInput.GetAxis(HotasAxis.TrimElevator)
+            : Mathf.Clamp(
+                _trimElevator + trimElevatorDelta * 0.6 * PhysicsDt, -1.0, 1.0);
+        _trimAileron = trimReset ? 0.0
+            : HotasInput.IsAxisAvailable(HotasAxis.TrimAileron)
+            ? HotasInput.GetAxis(HotasAxis.TrimAileron)
+            : Mathf.Clamp(
+                _trimAileron + trimAileronDelta * 0.6 * PhysicsDt, -1.0, 1.0);
+        _trimRudder = trimReset ? 0.0
+            : HotasInput.IsAxisAvailable(HotasAxis.TrimRudder)
+            ? HotasInput.GetAxis(HotasAxis.TrimRudder)
+            : Mathf.Clamp(
+                _trimRudder + trimRudderDelta * 0.6 * PhysicsDt, -1.0, 1.0);
+
+        bool headTrackKey = FlightInput.Pressed(FlightAction.HeadTrackToggle);
+        if ((headTrackKey && !_prevHeadTrackToggleKey)
+            || HotasInput.JustPressed(HotasButton.HeadTrackToggle))
+        {
+            if (GameSettings.HeadTrackingEnabled && !IsHeadTrackingBypassed())
+            {
+                bool paused = _headTrackingModel.TogglePaused();
+                ShowHeadTrackStatus(LocalizationService.Tr(
+                    paused ? "hud.head_tracking_paused" : "hud.head_tracking_resumed"));
+            }
+        }
+        _prevHeadTrackToggleKey = headTrackKey;
+
+        bool cameraKey = FlightInput.Pressed(FlightAction.Camera)
+            || HotasInput.Pressed(HotasButton.Camera);
+        if (cameraKey && !_prevCamera)
+        {
+            _cameraMode = _cameraMode switch
+            {
+                CameraMode.Chase => CameraMode.Cockpit,
+                _ => CameraMode.Chase,
+            };
+        }
+
+        _prevCamera = cameraKey;
+
+        bool camF1Key = Input.IsPhysicalKeyPressed(Key.F1);
+        if (camF1Key && !_prevCamF1Key)
+        {
+            _cameraMode = CameraMode.Cockpit;
+        }
+        _prevCamF1Key = camF1Key;
+
+        bool camF2Key = Input.IsPhysicalKeyPressed(Key.F2);
+        if (camF2Key && !_prevCamF2Key)
+        {
+            _cameraMode = CameraMode.Chase;
+        }
+        _prevCamF2Key = camF2Key;
+
+        bool camF5Key = Input.IsPhysicalKeyPressed(Key.F5);
+        if (camF5Key && !_prevCamF5Key)
+        {
+            _cameraMode = CameraMode.Top;
+        }
+        _prevCamF5Key = camF5Key;
+
+        if ((!FlightInput.ConflictsWithFlightAction(FlightAction.LookCenter)
+                && FlightInput.Pressed(FlightAction.LookCenter))
+            || Input.IsPhysicalKeyPressed(Key.Home)
+            || HotasInput.JustPressed(HotasButton.CameraCenter))
+        {
+            ResetView();
+        }
+
+        // Keep the local HUD remaining counts in step with the predicted release.
+        if (_release && !_prevRelease)
+        {
+            _storeHud.ApplyRelease();
+        }
+
+        if (_jettison && !_prevJettison)
+        {
+            _storeHud.Clear();
+        }
+
+        _prevRelease = _release;
+        _prevJettison = _jettison;
+
+        bool hudKey = Input.IsPhysicalKeyPressed(Key.H);
+        if (hudKey && !_prevHudKey)
+        {
+            _hudVisible = !_hudVisible;
+        }
+
+        _prevHudKey = hudKey;
+
+        bool engineHudKey = Input.IsPhysicalKeyPressed(Key.F9);
+        if (engineHudKey && !_prevEnginePanelKey)
+        {
+            _enginePanelVisible = !_enginePanelVisible;
+        }
+
+        _prevEnginePanelKey = engineHudKey;
+
+        bool telemetryGraphsKey = Input.IsPhysicalKeyPressed(Key.F10);
+        if (telemetryGraphsKey && !_prevTelemetryGraphsKey)
+        {
+            _telemetryGraphsVisible = !_telemetryGraphsVisible;
+        }
+
+        _prevTelemetryGraphsKey = telemetryGraphsKey;
+        bool debugHudTextKey = Input.IsPhysicalKeyPressed(Key.F11);
+        if (debugHudTextKey && !_prevDebugHudTextKey)
+        {
+            _debugHudTextVisible = !_debugHudTextVisible;
+        }
+
+        _prevDebugHudTextKey = debugHudTextKey;
+
+        double cameraYaw = HotasInput.IsAxisAvailable(HotasAxis.CameraYaw)
+            ? HotasInput.GetAxis(HotasAxis.CameraYaw) : 0.0;
+        double cameraPitch = HotasInput.IsAxisAvailable(HotasAxis.CameraPitch)
+            ? HotasInput.GetAxis(HotasAxis.CameraPitch) : 0.0;
+        bool allowKeyLookLeft = !FlightInput.ConflictsWithFlightAction(FlightAction.LookLeft);
+        bool allowKeyLookRight = !FlightInput.ConflictsWithFlightAction(FlightAction.LookRight);
+        bool allowKeyLookUp = !FlightInput.ConflictsWithFlightAction(FlightAction.LookUp);
+        bool allowKeyLookDown = !FlightInput.ConflictsWithFlightAction(FlightAction.LookDown);
+        cameraYaw += (HotasInput.Pressed(HotasButton.CameraLeft) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.CameraRight) ? 1.0 : 0.0)
+            + (allowKeyLookLeft && FlightInput.Pressed(FlightAction.LookLeft) ? 1.0 : 0.0)
+            - (allowKeyLookRight && FlightInput.Pressed(FlightAction.LookRight) ? 1.0 : 0.0);
+        cameraPitch += (HotasInput.Pressed(HotasButton.CameraUp) ? 1.0 : 0.0)
+            - (HotasInput.Pressed(HotasButton.CameraDown) ? 1.0 : 0.0)
+            + (allowKeyLookUp && FlightInput.Pressed(FlightAction.LookUp) ? 1.0 : 0.0)
+            - (allowKeyLookDown && FlightInput.Pressed(FlightAction.LookDown) ? 1.0 : 0.0);
+        ApplyCameraLook(cameraYaw, cameraPitch);
+
+        return new Controls(
+            Elevator: _elevator,
+            Aileron: _aileron,
+            Rudder: _rudder,
+            Throttle: _throttle,
+            Flaps: _flapTarget,
+            GearDown: _gearTarget,
+            Brake: _brake,
+            BrakeLeft: _brakeLeft,
+            BrakeRight: _brakeRight,
+            Radiator: _radiator,
+            TrimElevator: _trimElevator,
+            TrimAileron: _trimAileron,
+            TrimRudder: _trimRudder,
+            Mixture: HotasInput.IsAxisAvailable(HotasAxis.Mixture)
+                ? HotasInput.GetAxis(HotasAxis.Mixture) : _mixture,
+            Fire: _fire,
+            Extinguish: FlightInput.Pressed(FlightAction.Extinguish)
+                || HotasInput.Pressed(HotasButton.Extinguish),
+            Release: _release,
+            Jettison: _jettison);
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (_serverMode || _headlessClient || _inGameMenu is null)
+        {
+            return;
+        }
+
+        if (IsInGameMenuEvent(@event))
+        {
+            if (!_inGameMenu.IsOpen)
+            {
+                _inGameMenu.Open();
+            }
+
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (@event is InputEventMouseButton button && button.Pressed)
+        {
+            if (button.ButtonIndex == MouseButton.WheelUp)
+            {
+                _chaseDistance = Mathf.Clamp(_chaseDistance - 2.0f, 8.0f, 90.0f);
+                GetViewport().SetInputAsHandled();
+            }
+            else if (button.ButtonIndex == MouseButton.WheelDown)
+            {
+                _chaseDistance = Mathf.Clamp(_chaseDistance + 2.0f, 8.0f, 90.0f);
+                GetViewport().SetInputAsHandled();
+            }
+
+            return;
+        }
+
+        if (@event is InputEventMouseMotion motion
+            && Input.IsMouseButtonPressed(MouseButton.Right))
+        {
+            if (_cameraMode == CameraMode.Cockpit)
+            {
+                if (!_lockCockpitLook)
+                {
+                    _cockpitLook.ApplyMouseDelta(motion.Relative.X, motion.Relative.Y);
+                }
+            }
+            else if (_cameraMode == CameraMode.Chase)
+            {
+                _chaseYaw = Mathf.Wrap(
+                    _chaseYaw - motion.Relative.X * 0.004f, -Mathf.Pi, Mathf.Pi);
+                _chasePitch = Mathf.Clamp(
+                    _chasePitch + motion.Relative.Y * 0.15f, -12.0f, 85.0f);
+            }
+
+            GetViewport().SetInputAsHandled();
+        }
+    }
+
+    private static bool IsInGameMenuEvent(InputEvent @event)
+    {
+        if (@event is InputEventKey key && key.Pressed && !key.Echo)
+        {
+            return key.Keycode == Key.Escape || key.PhysicalKeycode == Key.Escape;
+        }
+
+        return @event is InputEventJoypadButton button && button.Pressed
+            && button.ButtonIndex == JoyButton.Start;
+    }
+
+    private void TickMenuTest(double delta)
+    {
+        if (!_menuTest || _menuTestClosed || _inGameMenu is null)
+        {
+            return;
+        }
+
+        _menuTestElapsed += delta;
+        if (!_menuTestOpened && _menuTestElapsed >= 2.0)
+        {
+            _menuTestOpened = true;
+            _inGameMenu.Open();
+            if (_menuConfirmTest)
+            {
+                _inGameMenu.ShowConfirmationForScreenshot();
+            }
+        }
+        else if (_menuTestOpened && _menuTestElapsed >= 3.0
+                 && _screenshotPath is null)
+        {
+            _menuTestClosed = true;
+            _inGameMenu.Continue();
+        }
+    }
+
+}
