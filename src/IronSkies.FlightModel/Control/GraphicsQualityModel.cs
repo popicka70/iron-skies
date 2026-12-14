@@ -54,6 +54,19 @@ public enum GraphicsAntiAliasingSetting
 }
 
 /// <summary>
+/// How <c>Ultra</c> gives up GPU time at 4K (spec 0038 L3, owner decision pending): see
+/// <see cref="GraphicsQualityModel.UhdUltraBudgetProfile"/>.
+/// </summary>
+public enum UhdUltraBudgetMode
+{
+    /// <summary>Keeps MSAA 4x and every detail setting; drops SSAO and SSIL (the same trade as 4K <c>High</c>).</summary>
+    AoOff = 0,
+
+    /// <summary>Keeps SSAO (half resolution); drops SSIL, MSAA 4x to 2x on Automatic AA, High-quality volumetric clouds.</summary>
+    KeepAo = 1,
+}
+
+/// <summary>
 /// Screen-space (post-process) anti-aliasing filter.
 /// </summary>
 public enum GraphicsScreenSpaceAa
@@ -322,12 +335,39 @@ public static class GraphicsQualityModel
 
     /// <summary>
     /// Spec 0038 (L3) proposal, default off (<c>--uhd-ultra-budget</c>): <c>Ultra</c> at <c>&gt;= 4.5M</c>
-    /// pixels, the counterpart of the 4K <c>High</c> rule. PLACEHOLDER until the L3 numbers are in.
+    /// pixels, the counterpart of the 4K <c>High</c> rule. Measured on the RX 9060 XT at 3608x2030
+    /// (Spitfire cockpit sideways over London, main-viewport GPU p50, clear / storm):
+    /// <c>Ultra</c> 16.9 / 23.9 ms; <see cref="UhdUltraBudgetMode.AoOff"/> 10.7 / 17.7 ms;
+    /// <see cref="UhdUltraBudgetMode.KeepAo"/> 11.6 / 13.6 ms. SSAO and SSIL share a normal-roughness
+    /// pre-pass, so switching only one of them off saves 1.2-1.5 ms but both save 6.1 ms.
+    /// Other presets are returned unchanged.
     /// </summary>
-    public static GraphicsQualityProfile UhdUltraBudgetProfile(in GraphicsQualityProfile ultra) =>
-        ultra.Preset != GraphicsQualityPreset.Ultra
-            ? ultra
-            : ultra with { };
+    public static GraphicsQualityProfile UhdUltraBudgetProfile(
+        in GraphicsQualityProfile ultra,
+        UhdUltraBudgetMode mode = UhdUltraBudgetMode.AoOff)
+    {
+        if (ultra.Preset != GraphicsQualityPreset.Ultra)
+        {
+            return ultra;
+        }
+
+        return mode switch
+        {
+            UhdUltraBudgetMode.KeepAo => ultra with
+            {
+                SsilEnabled = false,
+                SsaoHalfSize = true,
+                AntiAliasing = GraphicsAntiAliasingMode.Msaa2x,
+                MsaaSamples = 2,
+                VolumetricCloudQuality = GraphicsQualityPreset.High,
+            },
+            _ => ultra with
+            {
+                SsaoEnabled = false,
+                SsilEnabled = false,
+            },
+        };
+    }
 
     public static GraphicsQualityPreset ParsePreset(string? value) =>
         TryParsePreset(value, out GraphicsQualityPreset preset) ? preset : DefaultPreset;

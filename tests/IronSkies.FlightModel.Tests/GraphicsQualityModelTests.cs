@@ -134,6 +134,77 @@ public sealed class GraphicsQualityModelTests
     }
 
     [Fact]
+    public void ProfileFlagsThatReplacedPresetComparisonsKeepTheirValues()
+    {
+        // Spec 0038 L3: SSAO resolution, split blending and the cloud preset moved from
+        // "Preset < Ultra" style comparisons in the applier into the profile; values are unchanged.
+        foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
+        {
+            GraphicsQualityProfile p = GraphicsQualityModel.ProfileFor(preset);
+            Assert.Equal(preset < GraphicsQualityPreset.Ultra, p.SsaoHalfSize);
+            Assert.Equal(preset >= GraphicsQualityPreset.Ultra, p.DirectionalShadowBlendSplits);
+            Assert.Equal(preset, GraphicsQualityModel.CloudQualityPreset(in p));
+        }
+    }
+
+    [Fact]
+    public void UhdUltraBudgetOnlyTouchesUltra()
+    {
+        foreach (UhdUltraBudgetMode mode in Enum.GetValues<UhdUltraBudgetMode>())
+        {
+            foreach (GraphicsQualityPreset preset in new[]
+                {
+                    GraphicsQualityPreset.Low, GraphicsQualityPreset.Medium, GraphicsQualityPreset.High,
+                })
+            {
+                GraphicsQualityProfile p = GraphicsQualityModel.ProfileFor(preset);
+                Assert.Equal(p, GraphicsQualityModel.UhdUltraBudgetProfile(in p, mode));
+            }
+        }
+    }
+
+    [Fact]
+    public void UhdUltraBudgetAoOffDropsOnlySsaoAndSsil()
+    {
+        GraphicsQualityProfile ultra = GraphicsQualityModel.ProfileFor(GraphicsQualityPreset.Ultra);
+        GraphicsQualityProfile budget = GraphicsQualityModel.UhdUltraBudgetProfile(in ultra);
+
+        Assert.Equal(UhdUltraBudgetMode.AoOff, default(UhdUltraBudgetMode));
+        Assert.Equal(ultra with { SsaoEnabled = false, SsilEnabled = false }, budget);
+        // MSAA 4x, shadows, fog and clouds stay Ultra; an explicit AA choice never reads the profile.
+        Assert.Equal(
+            new ResolvedAntiAliasing(4, GraphicsScreenSpaceAa.Off, false, false),
+            GraphicsQualityModel.ResolveAntiAliasing(in budget, GraphicsAntiAliasingSetting.Auto, false));
+        Assert.Equal(GraphicsQualityPreset.Ultra, GraphicsQualityModel.CloudQualityPreset(in budget));
+    }
+
+    [Fact]
+    public void UhdUltraBudgetKeepAoTradesMsaaSsilAndCloudsForAmbientOcclusion()
+    {
+        GraphicsQualityProfile ultra = GraphicsQualityModel.ProfileFor(GraphicsQualityPreset.Ultra);
+        GraphicsQualityProfile budget = GraphicsQualityModel.UhdUltraBudgetProfile(
+            in ultra, UhdUltraBudgetMode.KeepAo);
+
+        Assert.True(budget.SsaoEnabled);
+        Assert.True(budget.SsaoHalfSize);
+        Assert.False(budget.SsilEnabled);
+        Assert.Equal(GraphicsQualityPreset.High, GraphicsQualityModel.CloudQualityPreset(in budget));
+        Assert.Equal(GraphicsQualityPreset.Ultra, budget.Preset);
+        Assert.Equal(ultra.DirectionalShadowMaxDistance, budget.DirectionalShadowMaxDistance, 6);
+
+        // MSAA 2x applies to Automatic anti-aliasing only; explicit choices win at any resolution.
+        Assert.Equal(
+            new ResolvedAntiAliasing(2, GraphicsScreenSpaceAa.Off, false, false),
+            GraphicsQualityModel.ResolveAntiAliasing(in budget, GraphicsAntiAliasingSetting.Auto, false));
+        Assert.Equal(
+            new ResolvedAntiAliasing(4, GraphicsScreenSpaceAa.Off, false, false),
+            GraphicsQualityModel.ResolveAntiAliasing(in budget, GraphicsAntiAliasingSetting.Msaa4x, false));
+        Assert.Equal(
+            new ResolvedAntiAliasing(0, GraphicsScreenSpaceAa.Fxaa, false, false),
+            GraphicsQualityModel.ResolveAntiAliasing(in budget, GraphicsAntiAliasingSetting.Fxaa, false));
+    }
+
+    [Fact]
     public void ExplicitAntiAliasingOverridesThePresetAtAnyResolution()
     {
         GraphicsQualityProfile high = GraphicsQualityModel.ProfileFor(GraphicsQualityPreset.High);

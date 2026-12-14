@@ -137,6 +137,13 @@ class FrameTests(unittest.TestCase):
         # 64 of 3072 pixels differ by 4: mse = 16 * 64 / 3072 = 1/3 -> about 52.9 dB
         self.assertAlmostEqual(res["luma_psnr_min"], 10 * __import__("math").log10(255 * 255 * 3), places=1)
 
+    def test_roi_restricts_the_comparison(self) -> None:
+        a = self.write_frames("a", 0)
+        diff = self.write_frames("diff", 4)
+        # the changed 8x8 block is at the top-left: a region elsewhere is identical
+        self.assertEqual(gar.compare(a, diff, (16, 16, 32, 24))["luma_psnr_min"], float("inf"))
+        self.assertLess(gar.compare(a, diff, (0, 0, 16, 16))["luma_psnr_min"], 45.0)
+
     def test_sheet_is_at_most_1200_px_wide(self) -> None:
         a = self.write_frames("a", 0)
         b = self.write_frames("b", 4)

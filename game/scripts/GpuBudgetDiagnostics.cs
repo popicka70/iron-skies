@@ -22,8 +22,11 @@ namespace IronSkies.Game;
 /// <item><c>--gpu-sweep "name=flag:value:flag,name2=..."</c>: after the spawn hand-off, apply each step's
 /// flags in turn inside one process with the flight paused (<c>--gpu-sweep-after</c> 14 s after the hand-off,
 /// <c>--gpu-sweep-settle</c> 3 s, <c>--gpu-sweep-measure</c> 4 s), print <c>[gpu-sweep] name gpu_p50=...</c>
-/// per step and quit; <c>tools/gpu_attribution.sh sweep</c>.</item>
-/// <item><c>--uhd-ultra-budget</c>: the proposed 4K rule for Ultra (see <see cref="GraphicsQualityApplier"/>), an owner decision.</item>
+/// per step and quit; <c>--gpu-sweep-shots &lt;dir&gt;</c> also saves the view of every step as
+/// <c>&lt;dir&gt;/&lt;step&gt;/f0001.png</c> (lossless, as <c>--frame-dump</c>) for PSNR comparison;
+/// <c>tools/gpu_attribution.sh sweep</c>.</item>
+/// <item><c>--uhd-ultra-budget [--uhd-ultra-budget-mode ao-off|keep-ao]</c>: the proposed 4K rule for Ultra
+/// (see <see cref="GraphicsQualityModel.UhdUltraBudgetProfile"/>), an owner decision.</item>
 /// </list>
 /// </summary>
 internal static class GpuBudgetDiagnostics
@@ -64,6 +67,9 @@ internal static class GpuBudgetDiagnostics
     /// <summary>The proposed 4K budget rule for <c>Ultra</c> (default off; owner decision).</summary>
     internal static bool UhdUltraBudget { get; private set; }
 
+    /// <summary><c>--uhd-ultra-budget-mode ao-off|keep-ao</c> (default <c>ao-off</c>).</summary>
+    internal static UhdUltraBudgetMode UhdUltraBudgetMode { get; private set; }
+
     internal static bool AnyCloudOverride =>
         CloudSteps > 0 || CloudLightSteps > 0 || CloudChecker > 0 || CloudScale > 0.0 || CloudMaxExtent > 0;
 
@@ -89,6 +95,9 @@ internal static class GpuBudgetDiagnostics
         HideNodes = SplitList(readOption("--hide-nodes"));
         HideMaterials = SplitList(readOption("--hide-material"));
         UhdUltraBudget = hasFlag("--uhd-ultra-budget");
+        UhdUltraBudgetMode = readOption("--uhd-ultra-budget-mode")?.Trim().ToLowerInvariant() == "keep-ao"
+            ? UhdUltraBudgetMode.KeepAo
+            : UhdUltraBudgetMode.AoOff;
     }
 
     /// <summary>Applies the environment / light / rendering-server overrides (idempotent).</summary>
@@ -231,7 +240,8 @@ internal static class GpuBudgetDiagnostics
                 applySweepStep,
                 ParseDouble(readOption("--gpu-sweep-after"), 14.0),
                 ParseDouble(readOption("--gpu-sweep-settle"), 3.0),
-                ParseDouble(readOption("--gpu-sweep-measure"), 4.0)));
+                ParseDouble(readOption("--gpu-sweep-measure"), 4.0),
+                readOption("--gpu-sweep-shots")));
         }
 
         if (NoShadows || readOption("--gpu-sweep") is not null)
@@ -392,6 +402,7 @@ internal sealed partial class GpuSweepRunner : Node
     private readonly double _after;
     private readonly double _settle;
     private readonly double _measure;
+    private readonly string? _shotsDir;
     private readonly List<double> _gpu = new(512);
     private readonly List<double> _frame = new(512);
     private Rid _viewport;
@@ -399,8 +410,10 @@ internal sealed partial class GpuSweepRunner : Node
     private int _index;
     private double _phaseStart;
 
-    public GpuSweepRunner(string spec, Action<string[]> apply, double after, double settle, double measure)
+    public GpuSweepRunner(
+        string spec, Action<string[]> apply, double after, double settle, double measure, string? shotsDir)
     {
+        _shotsDir = shotsDir;
         var steps = new List<(string, string[])>();
         foreach (string raw in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -488,8 +501,25 @@ internal sealed partial class GpuSweepRunner : Node
         _phaseStart = now;
     }
 
+    private void SaveShot()
+    {
+        if (_shotsDir is null)
+        {
+            return;
+        }
+
+        string dir = System.IO.Path.Combine(_shotsDir, _steps[_index].Name);
+        System.IO.Directory.CreateDirectory(dir);
+        Image? image = GetViewport().GetTexture().GetImage();
+        if (image is null || image.SavePng(System.IO.Path.Combine(dir, "f0001.png")) != Error.Ok)
+        {
+            GD.PushError($"[gpu-sweep] cannot save {dir}/f0001.png");
+        }
+    }
+
     private void Report()
     {
+        SaveShot();
         GD.Print(string.Create(CultureInfo.InvariantCulture,
             $"[gpu-sweep] {_steps[_index].Name} gpu_p50={Percentile(_gpu, 0.5):F3} gpu_p95={Percentile(_gpu, 0.95):F3} frame_p50={Percentile(_frame, 0.5):F3} frames={_gpu.Count}"));
     }

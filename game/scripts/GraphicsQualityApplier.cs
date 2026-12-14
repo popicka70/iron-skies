@@ -35,7 +35,7 @@ internal static class GraphicsQualityApplier
     {
         GraphicsQualityProfile profile = GraphicsQualityModel.ProfileFor(preset);
         return IsUhdUltraBudgetViewport(profile.Preset, viewport)
-            ? GraphicsQualityModel.UhdUltraBudgetProfile(in profile)
+            ? GraphicsQualityModel.UhdUltraBudgetProfile(in profile, GpuBudgetDiagnostics.UhdUltraBudgetMode)
             : profile;
     }
 
@@ -43,7 +43,7 @@ internal static class GraphicsQualityApplier
     internal static GraphicsQualityPreset CloudQuality(GraphicsQualityPreset preset, Viewport? viewport) =>
         IsUhdUltraBudgetViewport(preset, viewport)
             ? GraphicsQualityModel.CloudQualityPreset(GraphicsQualityModel.UhdUltraBudgetProfile(
-                GraphicsQualityModel.ProfileFor(preset)))
+                GraphicsQualityModel.ProfileFor(preset), GpuBudgetDiagnostics.UhdUltraBudgetMode))
             : preset;
 
     private static bool IsUhdViewport(Viewport? viewport)

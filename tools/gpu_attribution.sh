@@ -6,6 +6,7 @@
 #                                    [--only <variant>...] [--seconds N] [--res WxH]
 #   tools/gpu_attribution.sh profile <out-dir> [--quality ...]... [--scenario ...]... [--only <variant>...]
 #   tools/gpu_attribution.sh sweep   <out-dir> [--quality ...]... [--scenario ...]... [--only <variant>...] [--chunk N]
+#                                    [--shots <dir>]
 #   tools/gpu_attribution.sh frames  <out-dir> [--quality ...]... [--scenario ...]... [--only <variant>...] [--count N]
 #   tools/gpu_attribution.sh report  <out-dir>
 #   tools/gpu_attribution.sh --list                     # variant names and their game flags
@@ -19,7 +20,11 @@
 # sweep    like ablate, but every variant of a chunk (default 14) is applied in turn inside ONE game
 #          process (--gpu-sweep: 3 s settle + 4 s measurement per variant, [gpu-sweep] lines in the log),
 #          so one lock hold of about two minutes replaces fourteen 45-second runs. Variants that need
-#          a restart (cockpit mirror, glass hide, ...) are skipped; use ablate for them.
+#          a restart (cockpit mirror, glass hide, ...) are skipped; use ablate for them. --shots <dir>
+#          also saves each step's view as <dir>/<scenario>.<quality>/c<chunk>/<variant>/f0001.png: the
+#          flight is paused, so the frames of one chunk (one process) are the same camera pose and
+#          `gpu_attribution_report.py compare/sheet` give the PSNR and the crop sheets. Frames from
+#          different chunks are different poses (the pause lands on a different tick): compare within a chunk.
 # profile  the same scenario with Godot's --gpu-profile (per-pass GPU times, averaged over the stable
 #          window after the spawn hand-off); default variant: base.
 # frames   fixed-timestep (--fixed-fps 60) lossless frame dumps of the same path per variant under
@@ -86,8 +91,22 @@ variant_flags() {
     no-mirror) echo "--no-cockpit-mirror" ;;
     no-cockpit-life) echo "--no-cockpit-life" ;;
     hide-glass) echo "--hide-material Glass" ;;
-    # the proposed rule
+    # candidate 4K rules for Ultra (spec 0038 L3): combinations of the switches above
+    rule-ao-off) echo "--no-ssao --no-ssil" ;;
+    rule-ao-off-msaa2) echo "--no-ssao --no-ssil --aa-mode msaa2" ;;
+    rule-fxaa) echo "--aa-mode fxaa" ;;
+    rule-fxaa-no-ssil) echo "--aa-mode fxaa --no-ssil" ;;
+    rule-fxaa-ssao-half) echo "--aa-mode fxaa --no-ssil --ssao-half" ;;
+    rule-smaa-no-ssil) echo "--aa-mode smaa --no-ssil" ;;
+    rule-msaa2-no-ssil) echo "--aa-mode msaa2 --no-ssil --ssao-half" ;;
+    rule-ao-off-shadow) echo "--no-ssao --no-ssil --shadow-filter medium --shadow-distance 3500 --no-shadow-blend --volfog-size 64" ;;
+    rule-ao-off-cloud) echo "--no-ssao --no-ssil --cloud-steps 48 --cloud-checker 2 --cloud-max-extent 960" ;;
+    rule-ao-off-all) echo "--no-ssao --no-ssil --shadow-filter medium --shadow-distance 3500 --no-shadow-blend --volfog-size 64 --cloud-steps 48 --cloud-checker 2 --cloud-max-extent 960" ;;
+    rule-msaa2-all) echo "--aa-mode msaa2 --no-ssil --ssao-half --shadow-filter medium --shadow-distance 3500 --no-shadow-blend --volfog-size 64 --cloud-steps 48 --cloud-checker 2 --cloud-max-extent 960" ;;
+    rule-fxaa-all) echo "--aa-mode fxaa --no-ssil --ssao-half --shadow-filter medium --shadow-distance 3500 --no-shadow-blend --volfog-size 64 --cloud-steps 48 --cloud-checker 2 --cloud-max-extent 960" ;;
+    # the proposed rule itself (a build flag; see GraphicsQualityModel.UhdUltraBudgetProfile)
     uhd-ultra-budget) echo "--uhd-ultra-budget" ;;
+    uhd-ultra-budget-keep-ao) echo "--uhd-ultra-budget --uhd-ultra-budget-mode keep-ao" ;;
     *) return 1 ;;
   esac
 }
@@ -97,13 +116,18 @@ ALL_VARIANTS=(base aa-msaa2 aa-fxaa aa-smaa aa-none no-ssao ssao-half ssao-q2 no
   cloud-scale-025 cloud-high no-shadows shadow-filter-medium shadow-filter-low shadow-atlas-2048
   shadow-atlas-8192 shadow-dist-3500 shadow-no-blend shadow-high no-structures no-forests
   no-forest-shadows no-canopy no-roadside-trees no-ground-detail no-rock-shader no-airfield-props
-  no-precip no-glass-refraction no-mirror no-cockpit-life hide-glass uhd-ultra-budget)
+  no-precip no-glass-refraction no-mirror no-cockpit-life hide-glass rule-ao-off rule-ao-off-msaa2 rule-fxaa
+  rule-fxaa-no-ssil rule-fxaa-ssao-half rule-smaa-no-ssil rule-msaa2-no-ssil rule-ao-off-shadow rule-ao-off-cloud
+  rule-ao-off-all rule-msaa2-all rule-fxaa-all uhd-ultra-budget uhd-ultra-budget-keep-ao)
 
 # Variants a running process can switch (no mirror / cockpit rebuild, no node hiding by material).
 SWEEP_VARIANTS=(base aa-msaa2 aa-fxaa aa-none no-ssao ssao-half ssao-q2 no-ssil no-ssao-ssil no-glow no-volfog
   volfog-64 no-clouds cloud-steps-48 cloud-light-4 cloud-checker-2 cloud-scale-025 cloud-high no-shadows
   shadow-filter-medium shadow-filter-low shadow-atlas-2048 shadow-atlas-8192 shadow-dist-3500 shadow-no-blend
   shadow-high no-structures no-forests no-forest-shadows no-precip base-r2)
+
+# clear / storm are the London sideways scenarios; any other name is a tools/pacing_bench.sh scenario.
+scen_name() { case "$1" in clear|storm) echo "spit-side-london-$1" ;; *) echo "$1" ;; esac; }
 
 usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' >&2; }
 
@@ -123,7 +147,7 @@ if [ "$MODE" = report ]; then
   exec python3 "$ROOT/tools/gpu_attribution_report.py" "$OUT"
 fi
 
-QUALITIES=(); SCENARIOS=(); ONLY=(); SECONDS_LEN=12; RES=""; COUNT=6; CHUNK=14
+QUALITIES=(); SCENARIOS=(); ONLY=(); SECONDS_LEN=12; RES=""; COUNT=6; CHUNK=14; SHOTS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --quality) QUALITIES+=("$2"); shift 2 ;;
@@ -133,6 +157,7 @@ while [ $# -gt 0 ]; do
     --res) RES="$2"; shift 2 ;;
     --count) COUNT="$2"; shift 2 ;;
     --chunk) CHUNK="$2"; shift 2 ;;
+    --shots) SHOTS="$2"; shift 2 ;;
     *) echo "gpu_attribution.sh: unknown option '$1'" >&2; usage; exit 2 ;;
   esac
 done
@@ -167,9 +192,9 @@ if [ "$MODE" = sweep ]; then
         if [ "$n" -ge "$CHUNK" ] || [ "$variant" = "${ONLY[${#ONLY[@]}-1]}" ]; then
           chunk=$((chunk + 1))
           tag="s-$chunk$tag_res"
-          "$BENCH" "$OUT" --scenario "spit-side-london-$scenario" --quality "$quality" --seconds 900 --warmup 2 \
-            --extra "--gpu-sweep $spec" --suffix "$tag" 2>&1 | grep -E '^==|WARNING' || true
-          grep '^\[gpu-sweep\]' "$OUT/spit-side-london-$scenario.$quality.vsync-off.$tag.log" | sed 's/^/   /'
+          "$BENCH" "$OUT" --scenario "$(scen_name "$scenario")" --quality "$quality" --seconds 900 --warmup 2 \
+            --extra "--gpu-sweep $spec${SHOTS:+ --gpu-sweep-shots $SHOTS/$scenario.$quality/c$chunk}" --suffix "$tag" 2>&1 | grep -E '^==|WARNING' || true
+          grep '^\[gpu-sweep\]' "$OUT/$(scen_name "$scenario").$quality.vsync-off.$tag.log" | sed 's/^/   /'
           n=0; spec=""
         fi
       done
@@ -196,7 +221,7 @@ for scenario in "${SCENARIOS[@]}"; do
           flags="$flags --frame-dump $dump --frame-dump-start 600 --frame-dump-count $COUNT"
           suffix="f-$variant$tag_res"; seconds=24 ;;
       esac
-      "$BENCH" "$OUT" --scenario "spit-side-london-$scenario" --quality "$quality" --seconds "$seconds" --warmup "$warmup" \
+      "$BENCH" "$OUT" --scenario "$(scen_name "$scenario")" --quality "$quality" --seconds "$seconds" --warmup "$warmup" \
         --extra "$flags" --suffix "$suffix" 2>&1 | grep -E '^==|^   |WARNING' | grep -v '^trace' || true
     done
   done

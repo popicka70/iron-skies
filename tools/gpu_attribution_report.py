@@ -17,7 +17,7 @@ Reads what ``tools/gpu_attribution.sh`` (``tools/pacing_bench.sh`` underneath) l
 
 Frame comparison (the "no visible difference" proof; needs numpy and Pillow):
 
-    python3 tools/gpu_attribution_report.py compare <frames-a> <frames-b>      # PSNR of f*.png pairs
+    python3 tools/gpu_attribution_report.py compare <frames-a> <frames-b> [--roi x,y,w,h]   # PSNR of f*.png pairs
     python3 tools/gpu_attribution_report.py sheet <out.png> --crop x,y,w,h --frame f0030.png \
         --label a=<frames-a> --label b=<frames-b>                               # crop sheet, <= 1200 px wide
 """
@@ -187,8 +187,9 @@ def frame_pairs(dir_a: Path, dir_b: Path) -> list[str]:
     return sorted(n for n in names_a if (dir_b / n).exists())
 
 
-def compare(dir_a: Path, dir_b: Path) -> dict:
-    """Pixel difference of the f*.png frames two runs produced on the same fixed-timestep path."""
+def compare(dir_a: Path, dir_b: Path, roi: tuple[int, int, int, int] | None = None) -> dict:
+    """Pixel difference of the f*.png frames two runs produced on the same fixed-timestep path
+    (or the same paused view); ``roi`` = x, y, w, h restricts the comparison to one region."""
     import numpy as np
     from PIL import Image
 
@@ -207,6 +208,9 @@ def compare(dir_a: Path, dir_b: Path) -> dict:
             b = np.asarray(ib.convert("RGB"), dtype=np.float32)
         if a.shape != b.shape:
             raise SystemExit(f"{n}: size mismatch {a.shape} vs {b.shape}")
+        if roi is not None:
+            x, y, w, h = roi
+            a, b = a[y:y + h, x:x + w], b[y:y + h, x:x + w]
         d = a - b
         rgb_psnr.append(psnr(float(np.mean(d * d))))
         dl = d @ luma
@@ -241,7 +245,13 @@ def sheet(out: Path, frame: str, crop: tuple[int, int, int, int], labels: list[t
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "compare":
-        res = compare(Path(argv[1]), Path(argv[2]))
+        cp = argparse.ArgumentParser(prog="gpu_attribution_report.py compare")
+        cp.add_argument("a", type=Path)
+        cp.add_argument("b", type=Path)
+        cp.add_argument("--roi", help="x,y,w,h in frame pixels")
+        ca = cp.parse_args(argv[1:])
+        roi = tuple(int(v) for v in ca.roi.split(",")) if ca.roi else None
+        res = compare(ca.a, ca.b, roi)
         print(f"frames={res['frames']} luma PSNR min {res['luma_psnr_min']:.2f} dB "
               f"mean {res['luma_psnr_mean']:.2f} dB, RGB PSNR min {res['rgb_psnr_min']:.2f} dB, "
               f"luma MAE {res['luma_mae']:.4f}, max |diff| {res['max_abs_diff']:.0f}/255")
