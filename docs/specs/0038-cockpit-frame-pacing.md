@@ -625,6 +625,31 @@ The longest frames at `Ultra` are **not** garbage collections: `35.4 / 34.3 ms` 
 
 Wiki delta proposal (`rendering-and-performance.md`, streaming rules): **Airfields are built in slices** (`Airfield.BuildSteps`: any new phase of an airfield build must `yield` between rows or phases, never a 20+ ms call); **buffers handed to `MeshSurfaceUpdate*Region` come from fixed-size pools and go through the `ReadOnlySpan` overloads**, and zero placeholders are one shared array; **GC cadence is set by the allocation of all threads, pause by what is alive** (~1 ms per MB promoted): count worker allocation (`GC.GetAllocatedBytesForCurrentThread` around each work item) before blaming the main thread; the P0 trace's `alloc_main_mb_s` alone cannot see it.
 
+### L5 results (A/B Godot separate rendering thread, 2026-12-14)
+
+Godot 4.7.2 supports `--render-thread separate` (`RenderingServerWrapMT`, project setting `rendering/driver/threads/thread_model=2`). A/B measured on `e7b25cb6` with `tools/pacing_bench.sh` (`PACING_ENGINE_ARGS="--render-thread separate"`, 3608×2030, default `auto` cap on VSync on, uncapped on VSync off):
+
+| Scenario | Safe `p50 / p99 / max` (spike) `proc` ms | Separate `p50 / p99 / max` (spike) `proc` ms |
+| --- | --- | --- |
+| `spit-side-london-clear` High VSync off | `7.27 / 8.45 / 19.62` (`0.56`) `0.26` | `7.28 / 8.35 / 18.57` (`0.59`) `0.23` |
+| `spit-side-london-clear` High VSync off 60 s | `7.04 / 8.02 / 24.05` (`0.56`) `0.25` | `7.17 / 8.24 / 18.28` (`0.60`) `0.23` |
+| `spit-side-london-clear` High VSync on | `12.50 / 13.44 / 16.24` (`0.58`) `0.25` | `12.49 / 13.50 / 64.01` (`0.51`) `0.44` |
+| `spit-side-london-clear` Ultra VSync off (r1 / r2) | `16.06 / 17.25 / 19.52` (`0.71`) `0.24` / `16.08 / 17.31 / 19.06` (`0.67`) `0.25` | `16.11 / 17.58 / 27.36` (`0.73`) `0.22` / `16.21 / 17.64 / 26.96` (`0.70`) `0.22` |
+| `spit-side-london-clear` Ultra VSync on | `18.87 / 19.93 / 20.75` (`0.64`) `0.26` | `18.88 / 20.11 / 29.64` (`0.61`) `0.42` |
+| `spit-side-london-storm` High VSync off | `9.00 / 10.41 / 27.59` (`0.79`) `0.35` | `8.98 / 10.56 / 27.91` (`0.99`) `0.35` |
+| `spit-side-london-storm` High VSync on | `12.51 / 13.77 / 27.49` (`0.60`) `0.38` | `12.51 / 13.65 / 23.75` (`0.63`) `0.60` |
+| `spit-side-london-storm` Ultra VSync off | `19.44 / 20.98 / 25.84` (`1.00`) `0.41` | `19.61 / 21.39 / 31.42` (`1.06`) `0.42` |
+| `spit-side-london-storm` Ultra VSync on | `19.41 / 21.08 / 26.00` (`1.10`) `0.41` | `19.48 / 20.81 / 27.31` (`0.79`) **`17.50`** |
+| `spit-chase-london-clear` Ultra VSync off | `14.32 / 15.51 / 16.72` (`0.71`) `0.24` | `14.60 / 15.95 / 25.17` (`0.72`) `0.21` |
+
+**Safety & thread-sync findings (`l5-separate/*.log`):**
+- Godot 4.7.2 prints: `WARNING: The separate rendering thread feature is experimental... set "rendering/driver/threads/thread_model" to 'Safe'.`
+- `RenderingServer.ViewportGetMeasuredRenderTimeGpu/Cpu` (used every frame by `FrameClockGovernor` under `auto` cap, `PacingTrace`, `PerfTrace`, and `RearViewMirrorRig`) triggers `WARNING: Call to viewport_get_measured_render_time_* causing RenderingServer synchronizations on every frame`, stalling `_Process` up to `17.50 ms` on `spit-side-london-storm` Ultra VSync on (`0.41 → 17.50 ms`).
+- `VolumetricCloudsCompositorEffect` cleanup from the main thread emits `ERROR: This function (finalize/free_rid) can only be called from the render thread` and leaks `RenderingDevice` RIDs at exit (texture/shader/pipeline/uniform-set/framebuffer allocations).
+- Even with VSync off (no `FrameClockGovernor` GPU polling), `separate` worsened `p50`, `p99`, `spike`, and `max` (`+0.3–0.4 ms` p99, `+7.8 ms` max on clear Ultra, `64.0 ms` hitch on clear High VSync on, `2→8` Gen0 GCs on 60 s High).
+
+**Verdict: REJECTED.** Keep the default `Safe` single-thread model in `game/project.godot`.
+
 ### Final matrix on the merged tree (INT, 2026-12-14 07:20, `a14e7ce1`)
 
 `tools/pacing_bench.sh ~/.cache/iron-skies/0038-frame-pacing/final/matrix` after a reboot, default settings, 25 runs; P0 baseline in brackets. Spike = p95 − p50, motion = P0 judder RMS, ms.
@@ -691,7 +716,7 @@ Sub-tasks are lanes. Each lane works in its own worktree branched from `feature/
 | **L2** `0038-l2-cockpit-spikes` | Remove the 15 Hz rear-view-mirror spike (no re-render while off screen, cheap pass when visible), move `SpitfireSoundscapeSynth` off the frame, check the other hero cockpits | Opus | P0 | [x] |
 | **L3** `0038-l3-gpu-budget` | Attribute `Ultra`/`High` GPU cost at 4K per feature; propose and implement a 4K rule for `Ultra` and storm-weather savings with measured image impact | Sonnet | P0 | [x] |
 | **L4** `0038-l4-pacing-settings` | VSync mode and frame-rate cap settings (launcher + in-game, five locales); measure caps at refresh divisors and fullscreen/VRR; recommended default for high-refresh displays | Sonnet | P0 | [x] |
-| **L5** `0038-l5-render-thread` | A/B Godot's separate rendering thread; adopt only if clean | Sonnet | P0 | [ ] |
+| **L5** `0038-l5-render-thread` | A/B Godot's separate rendering thread; adopt only if clean | Sonnet | P0 | [x] |
 | **L6** `0038-l6-gc` | Allocation audit over cities (`2.28 MB/s` over London), Gen0 budget A/B, the `55–60 ms` OSM focus stall | Sonnet | P0 | [x] |
 | **L7** `0038-l7-head-tracking` | Measure view judder with a synthetic 30/60/120 Hz OpenTrack feed; fix filtering if it shows | Sonnet | P0 | [x] |
 | **L8** `0038-l8-frame-clock` | Frame-clock policy (Godot's delta smoothing runs the game clock `1.0–1.3 %` fast off a held cadence), `auto` frame-rate cap at the largest refresh divisor the GPU holds, exact non-integer divisors | Opus | L1, L4 | [x] |
@@ -720,7 +745,7 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 Merged to `main` on 2026-12-14 after the owner's check. Follow-ups, none blocking:
 
 1. Owner decisions applied (2026-12-14): near buildings kept in mirror, `--uhd-ultra-budget` kept off, `display/frame_rate_cap` default changed to `auto`. Still open: GC tuning (`DOTNET_GCgen0size`, needs a wrapper or an in-game pacer). See [`../handover-0038-frame-pacing.md`](../handover-0038-frame-pacing.md) section 5.
-2. L5 (separate rendering thread) not started.
+2. L5 (separate rendering thread) evaluated and **rejected** (see L5 results).
 3. Open stalls: the `ForestStreamer` roadside step (`14–18 ms` on `Ultra`), GC pauses of `4–21 ms` from worker-thread decoders.
 4. Per-tick visual block runs 4–5 times per frame on `Ultra`; structure GPU cost `5.1 ms` on `Ultra` not investigated.
 5. Move the per-lane result sections out of this spec into `docs/architecture/rendering.md` when the follow-ups close.
@@ -744,3 +769,4 @@ Merged to `main` on 2026-12-14 after the owner's check. Follow-ups, none blockin
 - 2026-12-14 — `feature/0038-frame-pacing` — Final 25-run matrix on the merged tree: spike `0.4–1.1 ms` in every scenario (P0 `1.1–4.4`), motion `0.34–0.66 ms` over London, no airfield stall, game clock `0.9999–1.0010`; uncapped on-screen cadence over London still mixed (owner decisions).
 - 2026-12-14 — `main` — Fullscreen runs: variable refresh engaged, motion error `0.36–0.61 ms` against `2.1–3.1 ms` on a fixed refresh; owner confirmed on the monitor and approved the merge. INT ticked; merged to `main`.
 - 2026-12-14 — `feature/0038-frame-pacing-followups` — Owner decisions applied: `display/frame_rate_cap` default changed to `auto` (mirror near-buildings and `--uhd-ultra-budget` off confirmed); `PacingTrace` updated so VSync-off runs stay uncapped and explicit caps override `auto`.
+- 2026-12-14 — `feature/0038-frame-pacing-followups` — L5 evaluated (`--render-thread separate` vs `safe`, 11 runs each): **rejected** (`p50`/`p99`/max worse, `64.0 ms` hitch on High VSync on, `17.50 ms` `_Process` sync stall with `FrameClockGovernor` GPU queries, `free_rid` render-thread errors & RD RID leaks in `VolumetricCloudsCompositorEffect`). `game/project.godot` kept on `Safe`.

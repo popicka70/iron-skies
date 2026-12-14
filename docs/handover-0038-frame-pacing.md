@@ -8,7 +8,7 @@ A snapshot for whoever continues after the reboot (the same orchestrator in a ne
 - The merge holds the harness and seven lanes: P0, L1, L2, L3, L4, L6, L7, L8. The integration branch `feature/0038-frame-pacing`, its worktree and all lane worktrees and branches were removed after the merge (local and remote).
 - **Full gate on the merged lanes: `GATE PASSED — 12 check(s)`** (2026-12-14 06:15; 2,851 unit tests, 709 Python tests, take-off goldens, destruction hash `77E3D1D587FD8C2A`, deterministic gunner, net smoke). After the merge to `main` only the build and the unit tests were re-run (docs-only commits in between).
 - The game assembly in the main checkout is built from the merged tree.
-- Lane L5 (separate rendering thread) was **not started**.
+- Lane L5 (separate rendering thread) was **evaluated and rejected** (worse p99/max, `RenderingServer` sync stalls with GPU render-time queries, RD RID leaks at exit). Keep `Safe`.
 - The 14 GB of anti-aliasing frame dumps from spec 0037 were deleted; spec 0038 traces and logs remain under `~/.cache/iron-skies/0038-*`.
 
 ## 2. The problem and how it was measured
@@ -35,7 +35,7 @@ Noise floor of the harness: spike ±0.2 %, frame p50 ±0.1 %, trace overhead +0.
 | L6 | What are the long single frames? | Airfields built in one go; garbage collection | merged on the lane's numbers and gate; orchestrator re-run not done |
 | L7 | Does head tracking add view judder? | Yes; fixed by sampling the packet stream at render time | merged, re-measured |
 | L8 | Why does the game clock run fast with VSync on? | Godot's frame-time smoothing; now switched by a policy | merged, re-measured |
-| L5 | Does a separate rendering thread help? | Not tested | not started |
+| L5 | Does a separate rendering thread help? | No — worse p99/max, `ViewportGetMeasuredRenderTime` sync stalls (`17.5 ms`), RD RID exit leaks; rejected | tested, rejected |
 
 ### 3.1 Cause 1 — the rear-view mirror (L2)
 
@@ -112,7 +112,7 @@ Three acceptance numbers were amended during the night, each with its reason in 
 ## 6. Not done — continue here after the reboot
 
 1. **Done 2026-12-14 07:20** — final pacing matrix; results in the spec, "Final matrix on the merged tree". To repeat it: `XDG_DATA_HOME=~/.cache/iron-skies/0038-frame-pacing/xdg tools/pacing_bench.sh <out-dir>` (about 35 minutes).
-2. **Lane L5** — A/B of Godot's separate rendering thread. Brief: `~/.cache/iron-skies/orchestration/briefs/0038-l5-render-thread.md`.
+2. ~~**Lane L5**~~ — **done & rejected 2026-12-14** (see spec `L5 results`; keep `Safe`).
 3. **Open stall on `Ultra`:** the two longest frames (about 35 ms) are the roadside-tree step of `ForestStreamer` taking 14–18 ms on the main thread; the cause inside it is not isolated (L6).
 4. **GC:** an in-process collection pacer or a launcher wrapper; reduce worker-thread allocation in the streaming decoders (`struct.Decode` 2.3 MB/s).
 5. **.NET runtime config:** L6 found that `godot --path game` does not load the project's runtime config (concurrent GC reads as unset). Check an exported build.
