@@ -18,6 +18,7 @@ public sealed class DestructionClientSync
     private readonly WorldDestructionState _state;
     private readonly CellFullReassembler _cellReassembler = new();
     private readonly LandmarkFullReassembler _landmarkReassembler = new();
+    private readonly SegmentedFullReassembler _segmentedReassembler = new();
     private readonly Dictionary<long, NetStructureBlockSummary> _blockSummaries = new();
     private readonly Dictionary<long, uint> _pendingCellAcks = new();
     private readonly Dictionary<long, uint> _pendingBlockAcks = new();
@@ -25,6 +26,8 @@ public sealed class DestructionClientSync
 
     private bool _pendingLandmarkAck;
     private uint _pendingLandmarkAckRev;
+    private bool _pendingSegmentedAck;
+    private uint _pendingSegmentedAckRev;
     private double _lastAckSentAt = double.NegativeInfinity;
 
     public DestructionClientSync(WorldDestructionState state)
@@ -42,6 +45,7 @@ public sealed class DestructionClientSync
     public long FullCellsApplied { get; private set; }
     public long BlockSummariesApplied { get; private set; }
     public long LandmarksApplied { get; private set; }
+    public long SegmentedApplied { get; private set; }
     public long DetonationsReceived { get; private set; }
     public long InvalidPacketsIgnored { get; private set; }
     public long AcksSent { get; private set; }
@@ -184,6 +188,31 @@ public sealed class DestructionClientSync
                 DetonationReceived?.Invoke(det);
                 return true;
 
+            case DestructionNetProtocol.TypeStructSegmented:
+                if (!DestructionNetProtocol.TryDecodeSegmentedChunk(packet, out NetStructureSegmentedChunk segChunk))
+                {
+                    InvalidPacketsIgnored++;
+                    return false;
+                }
+
+                if (segChunk.SegmentedRev <= _state.SegmentedRevision)
+                {
+                    QueueSegmentedAck(_state.SegmentedRevision);
+                    return true;
+                }
+
+                if (_segmentedReassembler.TryAddChunk(
+                        in segChunk, out uint segRev, out bool segIsFull, out SegmentedStructureSnapshot[] segEntries))
+                {
+                    if (_state.ApplySegmentedWireChunk(segRev, segIsFull, segEntries))
+                    {
+                        SegmentedApplied++;
+                        QueueSegmentedAck(segRev);
+                    }
+                }
+
+                return true;
+
             default:
                 InvalidPacketsIgnored++;
                 return false;
@@ -246,7 +275,7 @@ public sealed class DestructionClientSync
     }
 
     public bool HasPendingAcks =>
-        _pendingLandmarkAck || _pendingCellAcks.Count > 0 || _pendingBlockAcks.Count > 0;
+        _pendingLandmarkAck || _pendingSegmentedAck || _pendingCellAcks.Count > 0 || _pendingBlockAcks.Count > 0;
 
     /// <summary>
     /// Builds a <see cref="DestructionNetProtocol.TypeStructAck"/> packet when pending acks exist
@@ -311,8 +340,11 @@ public sealed class DestructionClientSync
         bool hasLm = _pendingLandmarkAck;
         uint lmRev = _pendingLandmarkAckRev;
         _pendingLandmarkAck = false;
+        bool hasSeg = _pendingSegmentedAck;
+        uint segRev = _pendingSegmentedAckRev;
+        _pendingSegmentedAck = false;
 
-        packet = DestructionNetProtocol.EncodeAck(hasLm, lmRev, cells, blocks);
+        packet = DestructionNetProtocol.EncodeAck(hasLm, lmRev, hasSeg, segRev, cells, blocks);
         _lastAckSentAt = nowSeconds;
         AcksSent++;
         return true;
@@ -344,5 +376,15 @@ public sealed class DestructionClientSync
         }
 
         _pendingLandmarkAck = true;
+    }
+
+    private void QueueSegmentedAck(uint rev)
+    {
+        if (rev > _pendingSegmentedAckRev)
+        {
+            _pendingSegmentedAckRev = rev;
+        }
+
+        _pendingSegmentedAck = true;
     }
 }

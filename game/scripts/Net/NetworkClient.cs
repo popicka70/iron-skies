@@ -297,6 +297,7 @@ public sealed partial class NetworkClient : Node
             case DestructionNetProtocol.TypeStructBlockSummary:
             case DestructionNetProtocol.TypeStructLandmarks:
             case DestructionNetProtocol.TypeStructDetonation:
+            case DestructionNetProtocol.TypeStructSegmented:
                 DestructionPacketReceived?.Invoke(packet);
                 break;
         }

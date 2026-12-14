@@ -95,12 +95,21 @@ public sealed partial class WorldDestructionState
             ReservoirDrawdownMeters);
     }
 
+    private struct SegmentedDeltaRecord
+    {
+        public uint Revision;
+        public SegmentedStructureSnapshot Snapshot;
+    }
+
     private readonly Dictionary<ulong, int> _segmentedMap = new(InitialSegmentedCapacity);
     private SegmentedEntry[] _segmented = new SegmentedEntry[InitialSegmentedCapacity];
     private int _segmentedCount;
     private int _segmentedFireCount;
     private ulong[] _sortSegIds = new ulong[InitialSegmentedCapacity];
     private int[] _sortSegIndices = new int[InitialSegmentedCapacity];
+    private readonly SegmentedDeltaRecord[] _segDeltaRing = new SegmentedDeltaRecord[DeltaRingCapacity];
+    private int _segDeltaHead;
+    private int _segDeltaCount;
 
     public uint SegmentedRevision { get; private set; }
 
@@ -142,6 +151,7 @@ public sealed partial class WorldDestructionState
         {
             entry.Revision = ++SegmentedRevision;
             snapshot = entry.ToSnapshot();
+            RecordSegmentedDelta(in snapshot, entry.Revision);
             SegmentedMutated?.Invoke(snapshot);
             return true;
         }
@@ -214,8 +224,138 @@ public sealed partial class WorldDestructionState
 
         entry.Revision = ++SegmentedRevision;
         snapshot = entry.ToSnapshot();
+        RecordSegmentedDelta(in snapshot, entry.Revision);
         SegmentedMutated?.Invoke(snapshot);
         return true;
+    }
+
+    public bool ApplySegmentedWireChunk(
+        uint segmentedRev,
+        bool isFullSnapshot,
+        ReadOnlySpan<SegmentedStructureSnapshot> entries)
+    {
+        if (segmentedRev == 0 || segmentedRev <= SegmentedRevision)
+        {
+            return false;
+        }
+
+        if (isFullSnapshot)
+        {
+            _segmentedMap.Clear();
+            _segmentedCount = 0;
+            _segmentedFireCount = 0;
+            _segDeltaHead = 0;
+            _segDeltaCount = 0;
+        }
+
+        for (int i = 0; i < entries.Length; i++)
+        {
+            SegmentedStructureSnapshot s = entries[i];
+            int idx = GetOrCreateSegmentedEntry(
+                s.CanonicalId,
+                s.Kind,
+                s.SectionCount,
+                (ushort)1800,
+                (ushort)_config.Segmented.BridgePierHp);
+            ref SegmentedEntry entry = ref _segmented[idx];
+            byte prevFire = entry.FireMask;
+            entry.Kind = s.Kind;
+            entry.SectionCount = s.SectionCount;
+            entry.StageBits = s.StageBits;
+            entry.PierCollapsedMask = s.PierCollapsedMask;
+            entry.FireMask = s.FireMask;
+            entry.BreachFraction = s.BreachFraction;
+            entry.FloodAgeSeconds = s.FloodAgeSeconds;
+            entry.ReservoirDrawdownMeters = s.ReservoirDrawdownMeters;
+            entry.Revision = segmentedRev;
+
+            if (prevFire == 0 && entry.FireMask != 0)
+            {
+                _segmentedFireCount++;
+            }
+            else if (prevFire != 0 && entry.FireMask == 0)
+            {
+                _segmentedFireCount--;
+            }
+
+            SegmentedStructureSnapshot updated = entry.ToSnapshot();
+            RecordSegmentedDelta(in updated, segmentedRev);
+            SegmentedMutated?.Invoke(updated);
+        }
+
+        SegmentedRevision = segmentedRev;
+        return true;
+    }
+
+    public bool TryGetSegmentedDeltasSince(
+        uint fromRev,
+        Span<SegmentedStructureSnapshot> destination,
+        out int count)
+    {
+        count = 0;
+        if (fromRev == 0 || fromRev >= SegmentedRevision || _segDeltaCount == 0)
+        {
+            return false;
+        }
+
+        if (_segDeltaCount == DeltaRingCapacity)
+        {
+            int oldestPos = (_segDeltaHead - _segDeltaCount + DeltaRingCapacity) % DeltaRingCapacity;
+            if (fromRev < _segDeltaRing[oldestPos].Revision - 1)
+            {
+                return false;
+            }
+        }
+
+        for (int n = 0; n < _segDeltaCount; n++)
+        {
+            int pos = (_segDeltaHead - _segDeltaCount + n + DeltaRingCapacity) % DeltaRingCapacity;
+            ref readonly SegmentedDeltaRecord rec = ref _segDeltaRing[pos];
+            if (rec.Revision <= fromRev)
+            {
+                continue;
+            }
+
+            int replaceIdx = -1;
+            for (int k = 0; k < count; k++)
+            {
+                if (destination[k].CanonicalId == rec.Snapshot.CanonicalId)
+                {
+                    replaceIdx = k;
+                    break;
+                }
+            }
+
+            if (replaceIdx >= 0)
+            {
+                destination[replaceIdx] = rec.Snapshot;
+            }
+            else
+            {
+                if (count >= destination.Length)
+                {
+                    return false;
+                }
+
+                destination[count++] = rec.Snapshot;
+            }
+        }
+
+        return count > 0;
+    }
+
+    private void RecordSegmentedDelta(in SegmentedStructureSnapshot snapshot, uint rev)
+    {
+        _segDeltaRing[_segDeltaHead] = new SegmentedDeltaRecord
+        {
+            Revision = rev,
+            Snapshot = snapshot,
+        };
+        _segDeltaHead = (_segDeltaHead + 1) % DeltaRingCapacity;
+        if (_segDeltaCount < DeltaRingCapacity)
+        {
+            _segDeltaCount++;
+        }
     }
 
     public void ApplySegmentedClientSnapshot(in SegmentedStructureSnapshot snapshot)
@@ -586,6 +726,8 @@ public sealed partial class WorldDestructionState
         _segmentedMap.Clear();
         _segmentedCount = 0;
         _segmentedFireCount = 0;
+        _segDeltaHead = 0;
+        _segDeltaCount = 0;
         SegmentedRevision = 0;
     }
 
@@ -610,7 +752,9 @@ public sealed partial class WorldDestructionState
                 entry.FireMask = 0;
                 _segmentedFireCount--;
                 entry.Revision = ++SegmentedRevision;
-                SegmentedMutated?.Invoke(entry.ToSnapshot());
+                SegmentedStructureSnapshot updated = entry.ToSnapshot();
+                RecordSegmentedDelta(in updated, entry.Revision);
+                SegmentedMutated?.Invoke(updated);
                 extinguished++;
             }
         }

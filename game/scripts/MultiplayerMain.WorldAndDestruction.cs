@@ -580,6 +580,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         double nowSeconds = Time.GetTicksMsec() / 1000.0;
+        _clientDestructionState?.StepSegmentedAndFloods(delta, (uint)Math.Round(nowSeconds * 240.0));
         if (_clientDestructionSync.TryBuildAck(nowSeconds, out byte[] ack))
         {
             _client?.SendStructureAck(ack);

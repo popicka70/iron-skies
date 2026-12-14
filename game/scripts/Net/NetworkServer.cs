@@ -1161,7 +1161,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 _damageResolver.CurrentTick = (uint)_simStep;
             }
 
-            _destructionState.StepFire((uint)_simStep);
+            StepServerSegmentedAndFire((uint)_simStep);
 
             foreach (ServerPlayer player in _players.Values)
             {
