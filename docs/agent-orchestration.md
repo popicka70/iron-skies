@@ -405,7 +405,7 @@ Policy: **one Sol lane at a time**; ERNIE ≤ 2 sessions on atomik.
 | R34 SE France | `iron-skies-wt/r34` / `feature/0010-r34-france-southeast` | **local DeepSeek V4.1 Flash** | `r34.md` | `france-southeast-1944`, europe/france clip [3.0, 42.3, 7.2, 48.0] minus PACA/Alsace/Swiss owners: Lyon, Vichy, Le Creusot, Clermont, Grenoble, Dijon, Montpellier; era `rhodanien`; parallel with R33 (disjoint at 3.0 E) |
 | L2 palette rebuild | main checkout (detached at `898891b`) | orchestrator script | `~/.cache/iron-skies/orchestration/l2-rebuild/rebuild_all.sh` | every installed bundle rebuilt `--force` for the merged-block palette (LOD merge `898891b`); resumable via `done.txt`, per-region backups in `~/.cache/iron-skies/backup/20261206-122246-l2-palette`; progress in `progress.txt` |
 
-**Spec 0038 (cockpit frame pacing), from 2026-12-13.** Orchestrator: Claude Fable; workers are Claude Code
+**Spec 0038 (cockpit frame pacing), 2026-12-13/14 — merged to `main` on 2026-12-14 (`998398e6`); every worktree and branch below is removed, the table is kept as the record of who did what.** Orchestrator: Claude Fable; workers are Claude Code
 subagents (Opus for design-heavy lanes, Sonnet for measurement and settings lanes), each in
 `iron-skies-wt/0038-<lane>` on `feature/0038-<lane>`, branched from the integration branch
 `feature/0038-frame-pacing` (worktree `iron-skies-wt/0038-frame-pacing`). Briefs:

@@ -1,15 +1,15 @@
-# Handover — spec 0038 cockpit frame pacing (2026-12-14, written 06:30 CET before a reboot)
+# Handover — spec 0038 cockpit frame pacing (written 2026-12-14 06:30 CET, updated after the merge)
 
 A snapshot for whoever continues after the reboot (the same orchestrator in a new session, or another model). The specification with every table is [`specs/0038-cockpit-frame-pacing.md`](specs/0038-cockpit-frame-pacing.md); standing orchestration rules are in [`agent-orchestration.md`](agent-orchestration.md). This file is the state at the reboot, what each experiment showed, and what is left. Delete it once section 6 is done. **Update 2026-12-14 08:15:** the final matrix and the fullscreen runs are in the spec, the owner approved, and the branch is merged to `main`; sections 5 (open decisions) and 6 (items 2–7) remain current.
 
 ## 1. State at the reboot
 
-- **Nothing is running.** Every worker lane has reported and stopped; the orchestrator's final pacing matrix was stopped on purpose after 2 of 25 runs (the owner asked for no further tests before the reboot).
-- **Integration branch `feature/0038-frame-pacing`** (worktree `iron-skies-wt/0038-frame-pacing`) holds the harness and seven merged lanes: P0, L1, L2, L3, L4, L6, L7, L8. It is pushed. **Nothing from spec 0038 is on `main`** — merging waits for the owner's flight test.
-- **Full gate on the final merged tree: `GATE PASSED — 12 check(s)`** (2026-12-14 06:15, log `build/gates/20261214-061555` in the integration worktree; 2,851 unit tests, 709 Python tests, take-off goldens, destruction hash `77E3D1D587FD8C2A`, deterministic gunner, net smoke).
-- The game assembly in the integration worktree is built from the final tree.
+- **Merged to `main` on 2026-12-14 (`998398e6`)** after the final 25-run matrix, the fullscreen runs and the owner's approval. Nothing is running.
+- The merge holds the harness and seven lanes: P0, L1, L2, L3, L4, L6, L7, L8. The integration branch `feature/0038-frame-pacing`, its worktree and all lane worktrees and branches were removed after the merge (local and remote).
+- **Full gate on the merged lanes: `GATE PASSED — 12 check(s)`** (2026-12-14 06:15; 2,851 unit tests, 709 Python tests, take-off goldens, destruction hash `77E3D1D587FD8C2A`, deterministic gunner, net smoke). After the merge to `main` only the build and the unit tests were re-run (docs-only commits in between).
+- The game assembly in the main checkout is built from the merged tree.
 - Lane L5 (separate rendering thread) was **not started**.
-- Lane worktrees `iron-skies-wt/0038-l{1,2,3,4,6,7,8}-*` and their branches are merged and can be removed.
+- The 14 GB of anti-aliasing frame dumps from spec 0037 were deleted; spec 0038 traces and logs remain under `~/.cache/iron-skies/0038-*`.
 
 ## 2. The problem and how it was measured
 
@@ -99,11 +99,11 @@ Three acceptance numbers were amended during the night, each with its reason in 
 
 ## 5. Decisions for the owner
 
-1. **Merge to `main`** after a flight test of the integration branch (section 7).
+1. ~~Merge to `main`~~ — done 2026-12-14.
 2. **City in the mirror.** Default now: near buildings only (0.62 ms per update; no buildings above about 1.4 km over ground). Alternatives: none (`--mirror-exp no-structures`, 0.22 ms, meets the spike target) or all (`--mirror-exp structures`, 1.88 ms).
 3. **4K rule for `Ultra`** (`--uhd-ultra-budget`): drop SSAO and SSIL at 4K as `High` already does (10.7 / 14.2 ms), or keep SSAO and lower MSAA and cloud quality (`--uhd-ultra-budget-mode keep-ao`, 12.2 / 14.3 ms), or neither.
 4. **Frame-rate limit default:** `off` today. `auto` evens the cadence for a lower frame rate (128 → 80 on `High`, 58 → 53 on `Ultra`).
-5. **Fullscreen with variable refresh** instead of the window: only the monitor's own refresh readout can confirm it follows the frame rate.
+5. ~~Fullscreen with variable refresh~~ — the owner checked it on the monitor on 2026-12-14 and found it fine; it is the recorded cure for the uneven cadence.
 6. **Pose mode:** extrapolation (default) or interpolation (`--pose-mode interpolate`, up to 4 ms of visual latency, never draws a state the simulation did not produce).
 7. **Head-tracking sampling:** interpolated (default, +2 ms at 250 Hz) or newest packet (`--head-tracking-sampling latest`).
 8. **GC tuning:** `DOTNET_GCgen0size=0x400000` in the environment cut pauses to 0.6–4.4 ms in the lane's 120 s run. It needs a launcher wrapper or an in-game collection pacer; neither is built.
@@ -111,14 +111,14 @@ Three acceptance numbers were amended during the night, each with its reason in 
 
 ## 6. Not done — continue here after the reboot
 
-1. **Done 2026-12-14 07:20** — results in the spec, "Final matrix on the merged tree". Original note: final pacing matrix (stopped after 2 of 25 runs): `XDG_DATA_HOME=~/.cache/iron-skies/0038-frame-pacing/xdg tools/pacing_bench.sh ~/.cache/iron-skies/0038-frame-pacing/final/matrix` in the integration worktree, about 35 minutes; then write the results table into the spec. This is also the orchestrator's own check of L6 (the storm stall).
+1. **Done 2026-12-14 07:20** — final pacing matrix; results in the spec, "Final matrix on the merged tree". To repeat it: `XDG_DATA_HOME=~/.cache/iron-skies/0038-frame-pacing/xdg tools/pacing_bench.sh <out-dir>` (about 35 minutes).
 2. **Lane L5** — A/B of Godot's separate rendering thread. Brief: `~/.cache/iron-skies/orchestration/briefs/0038-l5-render-thread.md`.
 3. **Open stall on `Ultra`:** the two longest frames (about 35 ms) are the roadside-tree step of `ForestStreamer` taking 14–18 ms on the main thread; the cause inside it is not isolated (L6).
 4. **GC:** an in-process collection pacer or a launcher wrapper; reduce worker-thread allocation in the streaming decoders (`struct.Decode` 2.3 MB/s).
 5. **.NET runtime config:** L6 found that `godot --path game` does not load the project's runtime config (concurrent GC reads as unset). Check an exported build.
 6. **Per-tick visual block:** the visual update runs once per physics tick, 4–5 times per frame on `Ultra`, about 0.23 ms each; only the last one is seen. The focus calls are the safe part to move to once per frame.
 7. **City buildings cost 5.1 ms on `Ultra`** — the largest remaining GPU item, not investigated.
-8. After the owner's decisions: apply them, tick the INT row, update the spec status, merge `--no-ff` to `main`.
+8. After the owner's remaining decisions (section 5, items 2–4 and 8): apply them as new defaults and set the spec status to done once the follow-ups close.
 
 **Not verified by anyone:**
 
@@ -130,11 +130,11 @@ Three acceptance numbers were amended during the night, each with its reason in 
 - The source of a `+4 ms` frame about once a second that comes from outside the game; a desktop system monitor is suspected.
 - L8's description of Godot's smoothing internals comes from the engine source as remembered, not from a check on this machine.
 
-## 7. How to fly the integration branch
+## 7. How to fly it and compare
 
 ```bash
-cd /home/pavel/GitHub/iron-skies-wt/0038-frame-pacing
-dotnet build game/IronSkies.Game.csproj --disable-build-servers   # already built from the final tree
+cd /home/pavel/GitHub/iron-skies            # everything is on main
+dotnet build game/IronSkies.Game.csproj --disable-build-servers   # already built
 godot --path game                                                 # your own settings; add flags after " -- "
 ```
 
@@ -159,5 +159,4 @@ Flags for a side-by-side comparison (all optional, after `--`):
 - **Scratch data:** `~/.cache/iron-skies/0038-<lane>/` per lane; orchestrator re-runs in `~/.cache/iron-skies/0038-frame-pacing/{p0-review,l1-review,l4-review,l7-review,l2-review,int-review,final}`.
 - **L6 probes** are saved, not committed: `~/.cache/iron-skies/0038-l6-gc/probe-final.patch` and `L6Probe.cs.final`.
 - **Stale worktree:** `iron-skies-wt/merge-main` sits at an old commit with 246 phantom staged changes. Merge to `main` from the main checkout, or reset that worktree first.
-- **Disk:** about 12 GB of deletable frames from spec 0037 in `~/.cache/iron-skies/0037-temporal-aa/`.
 - **Spec length:** the spec's "Current state" now holds every lane's full results (about 700 lines). When the work closes, move the detail to `docs/architecture/rendering.md` or an appendix and keep the summary.
