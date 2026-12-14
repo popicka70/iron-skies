@@ -419,11 +419,12 @@ review (re-measure with `tools/pacing_bench.sh`, read the diff, gate). **Merging
 | Lane | Worktree / branch | Model | Brief | State |
 | --- | --- | --- | --- | --- |
 | P0 harness | integration worktree | Opus | `0038-p0-harness.md` | merged (`924a7118`), reviewed |
-| L1 interpolation | `0038-l1-interpolation` | Opus | `0038-l1-interpolation.md` | launched 2026-12-13 night |
+| L1 interpolation | `0038-l1-interpolation` | Opus | `0038-l1-interpolation.md` | merged 2026-12-14, reviewed |
 | L2 cockpit spikes | `0038-l2-cockpit-spikes` | Opus | `0038-l2-cockpit-spikes.md` | launched 2026-12-13 night |
 | L3 GPU budget | `0038-l3-gpu-budget` | Sonnet | `0038-l3-gpu-budget.md` | launched 2026-12-13 night |
 | L4 pacing settings | `0038-l4-pacing-settings` | Sonnet | `0038-l4-pacing-settings.md` | launched 2026-12-13 night |
-| L5 render thread, L6 GC, L7 head tracking | not created yet | Sonnet | `0038-l5…`, `0038-l6…`, `0038-l7…` | wave 2: L6 after L2, L7 after L1 is merged |
+| L7 head tracking | `0038-l7-head-tracking` | Sonnet | `0038-l7-head-tracking.md` | launched 2026-12-14 01:45 |
+| L5 render thread, L6 GC | not created yet | Sonnet | `0038-l5…`, `0038-l6…` | wave 2: L6 after L2 |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 

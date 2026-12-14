@@ -149,7 +149,7 @@ Step 0 (done): first-pass baseline, `--no-cockpit-mirror` diagnostic, this spec.
 Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's configuration:
 
 - **Spikes:** with VSync off, frame p95 − p50 in the Spitfire cockpit within `0.15 ms` of the mirror-less control (`--no-cockpit-mirror`, `1.05–1.2 ms`) in every scenario, and no periodic spike train (today `2.8–4.4 ms` at 15.0 Hz). *Amended after P0:* the original `≤ 1.0 ms` is below what any view reaches on this machine (P-47 and chase `1.0–1.1 ms`: tick-count variation, streaming, GC and a 1 Hz frame from outside the game).
-- **Motion:** judder RMS (`shown_ms` − `frame_ms`) ≤ `0.3 ms` (today `1.3–3.0 ms`).
+- **Motion:** *amended after L1* — at a held refresh (VSync on, 160 fps) the drawn motion per frame matches the refresh period to ≤ `0.1 ms` RMS (`pacing_report.py` "judder vs refresh"; `2.08 ms` before L1, `0.005 ms` after, orchestrator re-run), and the P0 judder (`shown_ms` − `frame_ms`) at least halves in every scenario (today `1.3–3.0 ms`). The original `≤ 0.3 ms` on the P0 metric is unreachable: `frame_ms` is taken after the frame's physics and `_Process` work, whose frame-to-frame variation (`0.7–0.8 ms` RMS) is absorbed by the present wait and never reaches the screen (L1 finding 2).
 - **Budget:** *amended after P0* — VSync on is only a rate cap in the owner's windowed session, so the CPU-side "±1 refresh" share cannot fail. Criterion: in the modelled on-screen cadence each scenario shows ≥ `95 %` of frames for the same number of refreshes, or the report names the setting that restores it (cap at a refresh divisor, fullscreen with variable refresh, or a lower preset).
 - `tools/run_gates.sh` full gate green; takeoff goldens and replay hashes unchanged.
 
@@ -162,7 +162,8 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 
 ## Remaining work
 
-1. L1–L4 running (wave 1); then L5–L7 as lanes finish; review each (re-measure, read diff, gates).
+1. L1 merged; L2–L4 and L7 running; then L5, L6 as lanes finish; review each (re-measure, read diff, gates).
+1a. Frame clock: Godot's delta smoothing runs the game clock `1.0–1.3 %` fast when VSync is on and frames are not refresh multiples (L1 finding 3) — decide the policy once L4's cap/fullscreen numbers are in.
 2. Owner check, cannot be measured from the game: whether the monitor switches to variable refresh in fullscreen (`Vrr: Automatic` applies to fullscreen windows only; the owner plays windowed), and whether closing the desktop system monitor removes the 1 Hz `+4 ms` frame.
 3. INT: merged matrix, full gate, results table here, wiki delta in `rendering-and-performance.md`.
 
@@ -172,3 +173,4 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 - 2026-12-13 — `feature/0038-frame-pacing` — P0: `--pacing-trace`, `tools/pacing_bench.sh`, `tools/pacing_report.py`, `tools/opentrack_feed.py`; full baseline matrix and H2 bisect replace the first-pass table (Sofia had crashed at spawn; the unexplained `~3.3 ms` did not reproduce).
 - 2026-12-13 — `feature/0038-frame-pacing` — P0 reviewed by the orchestrator (three scenarios re-measured); acceptance amended: spike criterion relative to the mirror-less control, budget criterion on the modelled on-screen cadence.
 - 2026-12-14 — `feature/0038-l1-interpolation` — L1: render-time poses (`RenderPoseTrack`, `--pose-mode`, default `extrapolate`, physics jitter fix `0`) for aircraft, cameras, tracers and stores in SP and MP; `refresh_judder` in `pacing_report.py`; delta-smoothing clock finding and `--frame-delta-smoothing` diagnostic.
+- 2026-12-14 — `feature/0038-frame-pacing` — L1 merged after the orchestrator's re-run (held refresh: `latest` 2.083 ms, `interpolate` 0.044 ms, `extrapolate` 0.005 ms); motion criterion amended to the held-refresh metric.
