@@ -1,4 +1,5 @@
 using System;
+using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Control;
 
@@ -220,8 +221,8 @@ public sealed class FrameClockPolicy
             return false;
         }
 
-        double limit = System.Math.Max(DriftGuardMinMs, DriftGuardPeriods * 1000.0 / CadenceFps);
-        if (System.Math.Abs(_offsetMs) <= limit)
+        double limit = DeterministicMath.Max(DriftGuardMinMs, DriftGuardPeriods * 1000.0 / CadenceFps);
+        if (DeterministicMath.Abs(_offsetMs) <= limit)
         {
             _driftStrikes = 0;
             return false;
@@ -236,7 +237,7 @@ public sealed class FrameClockPolicy
         Reason = FrameClockReason.ClockDrift;
         // Repeated trips on the same cadence (Godot's estimate locked on another rate) back off
         // exponentially, so the clock error they leave stays far below 0.1 %.
-        _backoffMs = _driftTrips > 0 ? System.Math.Min(MaxBackoffMs, _backoffMs * 2.0) : BackoffMs;
+        _backoffMs = _driftTrips > 0 ? DeterministicMath.Min(MaxBackoffMs, _backoffMs * 2.0) : BackoffMs;
         _driftTrips++;
         _backoffUntilMs = _clockMs + _backoffMs;
         _driftStrikes = 0;
@@ -257,7 +258,7 @@ public sealed class FrameClockPolicy
                 continue;
             }
 
-            double dev = System.Math.Abs(_sumTrimMs[i] / _countTrim[i] / _periodMs[i] - 1.0);
+            double dev = DeterministicMath.Abs(_sumTrimMs[i] / _countTrim[i] / _periodMs[i] - 1.0);
             if (dev < bestDev)
             {
                 bestDev = dev;
@@ -360,7 +361,7 @@ public sealed class FrameClockPolicy
             }
 
             int whole = (int)(rate + 0.5);
-            if (System.Math.Abs(rate - whole) <= IntegerCadenceTolerance * rate)
+            if (DeterministicMath.Abs(rate - whole) <= IntegerCadenceTolerance * rate)
             {
                 fps[count++] = whole;
             }
