@@ -19,7 +19,6 @@
     "game/scripts/World/Cloudscape.cs": 1251,
     "game/scripts/World/FarTerrainLod.cs": 2104,
     "game/scripts/World/ForestStreamer.cs": 2423,
-    "game/scripts/World/LandmarkKit.cs": 3502,
     "game/scripts/World/MapEditorController.cs": 1394,
     "game/scripts/World/OsmDetail.cs": 1503,
     "game/scripts/World/StructureStreamer.cs": 7743,

@@ -35,7 +35,7 @@ Baseline inventory across the whole repo: `40` C# files (`src/`, `game/scripts/`
 ## Plan
 
 1. [x] Add `tools/check_file_sizes.py`, `tools/file_size_baseline.json`, `sizes` gate in `tools/run_gates.sh`, and unit tests.
-2. [ ] Refactor `game/scripts/World/LandmarkKit.cs` (`<= 1,200` lines per file).
+2. [x] Refactor `game/scripts/World/LandmarkKit.cs` (`<= 1,200` lines per file).
 3. [ ] Refactor `game/scripts/World/TerrainWorld.cs` (`<= 1,200` lines per file).
 4. [ ] Refactor `game/scripts/MultiplayerMain.cs` (`<= 1,200` lines per file).
 5. [ ] Refactor `game/scripts/AircraftVisual.cs` (`<= 1,200` lines per file).
