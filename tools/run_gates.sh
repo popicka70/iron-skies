@@ -15,7 +15,7 @@
 #   3. remaining checks in parallel under an atomic flock-guarded Godot-process
 #      semaphore (never takes /tmp/iron-skies-gpu.lock), longest checks first:
 #      takeoffs, net, formation, gunner, unittest (Release), python (parallel),
-#      mission, strike, destruction, licenses, docs.
+#      mission, strike, destruction, licenses, docs, sizes.
 #   4. prints a summary table (check, result, key number, seconds) and exits
 #      non-zero if anything failed. Logs stay under build/gates/<timestamp>/.
 #
@@ -24,16 +24,16 @@
 # touch — the developer's settings.cfg.
 #
 # Usage:
-#   tools/run_gates.sh                      # the full 12-check gate
+#   tools/run_gates.sh                      # the full 13-check gate
 #   tools/run_gates.sh --changed [base-ref] # path-scoped checks vs base-ref (default origin/main or main)
-#   tools/run_gates.sh --quick              # build + unittest + python + licenses + docs
+#   tools/run_gates.sh --quick              # build + unittest + python + licenses + docs + sizes
 #   tools/run_gates.sh --only mission,net
 #   tools/run_gates.sh --skip takeoffs,net
 #   tools/run_gates.sh --jobs 6             # at most 6 concurrent Godot processes
 #   tools/run_gates.sh --force-import       # always run godot --import in build
 #   tools/run_gates.sh --print-plan         # print selected checks and exit 0
 #
-# Checks: build unittest python licenses docs takeoffs mission formation strike
+# Checks: build unittest python licenses docs sizes takeoffs mission formation strike
 # gunner destruction net. `--only` runs exactly the named checks (no implicit build — the
 # Godot checks use the compiled assembly in game/.godot/mono, so rebuild or
 # include `build` after code changes). `--skip` removes checks from whatever
@@ -45,9 +45,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || exit 2
 
-ALL_CHECKS=(build unittest python licenses docs takeoffs mission formation strike gunner destruction net)
-QUICK_CHECKS=(build unittest python licenses docs)
-PRIORITY_ORDER=(takeoffs net formation gunner unittest python mission strike destruction licenses docs)
+ALL_CHECKS=(build unittest python licenses docs sizes takeoffs mission formation strike gunner destruction net)
+QUICK_CHECKS=(build unittest python licenses docs sizes)
+PRIORITY_ORDER=(takeoffs net formation gunner unittest python mission strike destruction licenses docs sizes)
 
 _nproc="$(nproc 2>/dev/null || echo 8)"
 _half=$(( _nproc / 2 ))
@@ -205,11 +205,11 @@ classify_changed_checks() {  # reads newline-separated paths on stdin; prints ch
       game/assets/stores/*|\
       game/assets/ai/*|\
       game/assets/structures/destruction.json|\
-      game/scripts/Main.cs|\
+      game/scripts/Main*.cs|\
       game/scripts/Multiplayer*|\
       game/scripts/World/*Obstacle*|\
       game/scripts/World/*Destruction*|\
-      game/scripts/World/StructureStreamer.cs|\
+      game/scripts/World/StructureStreamer*.cs|\
       game/project.godot|\
       IronSkies.sln|\
       *.csproj|\
@@ -240,9 +240,9 @@ classify_changed_checks() {  # reads newline-separated paths on stdin; prints ch
   if [ "$need_game" -eq 1 ]; then
     wanted+=(build unittest)
     [ "$need_python" -eq 1 ] && wanted+=(python)
-    wanted+=(licenses docs)
+    wanted+=(licenses docs sizes)
   elif [ "$need_python" -eq 1 ]; then
-    wanted+=(python licenses docs)
+    wanted+=(python licenses docs sizes)
   else
     [ "$need_licenses" -eq 1 ] && wanted+=(licenses)
     wanted+=(docs)
@@ -526,6 +526,17 @@ gate_docs() {
     finish WARN "$key"
   else
     finish PASS "${key:-DOCS OK}"
+  fi
+}
+
+gate_sizes() {
+  local log="$1" rc=0 key
+  run_timed "$log" 120 python3 tools/check_file_sizes.py || rc=$?
+  key="$(grep -v '^[[:space:]]*$' "$log" 2>/dev/null | tail -1)"
+  if [ "$rc" -eq 0 ]; then
+    finish PASS "${key:-FILE SIZES OK}"
+  else
+    finish FAIL "exit=$rc ${key:-}"
   fi
 }
 
