@@ -304,6 +304,39 @@ public class SpitfireCockpitMotionTests
     }
 
     [Fact]
+    public void MirrorOptions_DefaultKeepsNearCellsWithoutBlocksAndFlagsSelectTheAlternatives()
+    {
+        MirrorOptions d = MirrorOptions.Parse(["--quality", "ultra"], out string? unknown);
+        Assert.Null(unknown);
+        Assert.Equal(MirrorOptions.Default, d);
+        Assert.True(d.LiteEnvironment);
+        Assert.True(d.UnshadowedSun);
+        Assert.Equal(MirrorStructures.NearCells, d.Structures);
+        Assert.False(d.Every);
+
+        Assert.Equal(MirrorStructures.None, MirrorOptions.Parse(["--mirror-exp", "no-structures"], out _).Structures);
+        Assert.Equal(MirrorStructures.All, MirrorOptions.Parse(["--mirror-exp", "structures"], out _).Structures);
+
+        MirrorOptions legacy = MirrorOptions.Parse(["--mirror-exp", "legacy"], out _);
+        Assert.False(legacy.LiteEnvironment);
+        Assert.False(legacy.UnshadowedSun);
+        Assert.Equal(MirrorStructures.All, legacy.Structures);
+
+        MirrorOptions combo = MirrorOptions.Parse(["--mirror-exp", "every, gpu,shadow,far=6000,lod=8,bogus"], out unknown);
+        Assert.True(combo.Every);
+        Assert.True(combo.GpuStats);
+        Assert.False(combo.UnshadowedSun);
+        Assert.True(combo.LiteEnvironment);
+        Assert.Equal(MirrorStructures.NearCells, combo.Structures);
+        Assert.Equal(6000.0f, combo.Far);
+        Assert.Equal(8.0f, combo.Lod);
+        Assert.Equal("bogus", unknown);
+
+        // A trailing flag without a value keeps the default.
+        Assert.Equal(MirrorOptions.Default, MirrorOptions.Parse(["--mirror-exp"], out _));
+    }
+
+    [Fact]
     public void MirrorScheduler_RefreshesOnTheFrameTheMirrorReturnsIntoView()
     {
         // StepMirror re-arms the immediate refresh whenever the mirror is hidden, so the first

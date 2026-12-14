@@ -26,11 +26,19 @@ namespace IronSkies.Game.World;
 public sealed partial class StructureStreamer : Node3D
 {
     /// <summary>
-    /// Visibility layer (user layer 17) of the streamed cell and block buildings, networks and
-    /// damage overlays. Every default camera draws it; the Spitfire rear-view mirror camera
-    /// leaves it out (spec 0038: at 192x64 px they were most of the mirror's GPU time).
+    /// Visibility layer (user layer 17) of the instanced building cells (L0/L1, out to the 4-6 km
+    /// hand-over), their road/rail networks and the damage overlays. Every default camera draws
+    /// it; the Spitfire rear-view mirror draws it too unless <c>--mirror-exp no-structures</c>.
     /// </summary>
     public const uint VisualLayer = 1u << 16;
+
+    /// <summary>
+    /// Visibility layer (user layer 18) of the merged L2 block cells (buildings and the far-band
+    /// networks from the 4-6 km hand-over to ~22 km). Every default camera draws it; the Spitfire
+    /// rear-view mirror leaves it out by default (spec 0038: 1.3 ms of its 1.9 ms GPU per
+    /// re-render on Ultra over London, for detail a 192x64 image shows as one or two pixels).
+    /// </summary>
+    public const uint BlockLayer = 1u << 17;
 
     // Distance bands (metres, 3D camera distance in the shader; 2D focus distance
     // for loading). See docs/architecture/structures.md "Level of detail".
@@ -4879,7 +4887,7 @@ public sealed partial class StructureStreamer : Node3D
                 var instance = new MultiMeshInstance3D
                 {
                     Name = $"Roof{(StructureCell.Roof)r}",
-                    Layers = VisualLayer,
+                    Layers = block ? BlockLayer : VisualLayer,
                     Multimesh = multiMesh,
                     MaterialOverride = startOpaque ? palette.InstancedMaterialOpaque : palette.InstancedMaterial,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -5161,7 +5169,7 @@ public sealed partial class StructureStreamer : Node3D
                 instance = new MeshInstance3D
                 {
                     Name = surfaceName,
-                    Layers = VisualLayer,
+                    Layers = job.Decoded.Request.Kind == Kind.Block ? BlockLayer : VisualLayer,
                     Mesh = mesh,
                     MaterialOverride = effectiveMaterial,
                     CastShadow = shadows

@@ -17,15 +17,13 @@ namespace IronSkies.Game;
 /// <item>an unshadowed copy of the sun instead of the shadowed sun, so the mirror camera
 /// triggers no directional shadow-cascade render (the shadowed sun moves to
 /// <see cref="SunLayer"/>, which every other camera still draws);</item>
-/// <item>no streamed structures (<see cref="StructureStreamer.VisualLayer"/>): at 192x64 a
-/// building 2 km behind is one or two pixels, yet the city's instanced cells and merged
-/// blocks were 1.7 ms of the mirror's GPU time. Landmarks, terrain, forests, water, sky and
-/// aircraft stay.</item>
+/// <item>no merged L2 city blocks (<see cref="StructureStreamer.BlockLayer"/>): they were 1.3 ms of
+/// the mirror's 1.9 ms GPU per re-render on Ultra over London, for detail the 192x64 image shows
+/// as one or two pixels. The instanced building cells and their networks (out to the 4-6 km
+/// hand-over), landmarks, terrain, forests, water, sky and aircraft stay.</item>
 /// </list>
-/// Diagnostic flag <c>--mirror-exp a,b,...</c> (off by default) for A/B measurement:
-/// <c>legacy</c> (the full-world mirror), <c>full-env</c>, <c>shadow</c>, <c>structures</c>
-/// (undo one saving), <c>every</c> (re-render every visible frame), <c>gpu</c> (log the
-/// mirror viewport's measured render time at exit), <c>far=&lt;m&gt;</c>, <c>lod=&lt;px&gt;</c>.
+/// Diagnostic flag <c>--mirror-exp a,b,...</c> (off by default, parsed by
+/// <see cref="MirrorOptions.Parse"/>) for A/B measurement.
 /// </summary>
 internal sealed class RearViewMirrorRig
 {
@@ -34,14 +32,7 @@ internal sealed class RearViewMirrorRig
     /// <summary>Engine-reserved layer 21: the mirror's unshadowed sun; no default camera draws it.</summary>
     internal const uint MirrorSunLayer = 1u << 20;
 
-    internal readonly record struct Options(
-        bool LiteEnvironment, bool UnshadowedSun, bool ExcludeStructures,
-        bool Every, bool GpuStats, float Far, float Lod)
-    {
-        internal static readonly Options Default = new(true, true, true, false, false, 0.0f, 0.0f);
-    }
-
-    internal static readonly Options Current = Parse(OS.GetCmdlineUserArgs());
+    internal static readonly MirrorOptions Current = ParseCommandLine();
 
     private readonly SubViewport _viewport;
     private readonly Camera3D _camera;
@@ -63,11 +54,13 @@ internal sealed class RearViewMirrorRig
         _viewport = viewport;
         _camera = camera;
         _viewportRid = viewport.GetViewportRid();
-        Options o = Current;
-        if (o.ExcludeStructures)
+        MirrorOptions o = Current;
+        camera.CullMask &= ~(o.Structures switch
         {
-            camera.CullMask &= ~StructureStreamer.VisualLayer;
-        }
+            MirrorStructures.NearCells => StructureStreamer.BlockLayer,
+            MirrorStructures.None => StructureStreamer.VisualLayer | StructureStreamer.BlockLayer,
+            _ => 0u,
+        });
         if (o.LiteEnvironment)
         {
             // An empty compositor replaces the world's for this camera: no effect callbacks.
@@ -129,7 +122,7 @@ internal sealed class RearViewMirrorRig
 
     internal void Report()
     {
-        if (Current == Options.Default)
+        if (Current == MirrorOptions.Default)
         {
             return;
         }
@@ -141,7 +134,7 @@ internal sealed class RearViewMirrorRig
 
     private void Resolve()
     {
-        Options o = Current;
+        MirrorOptions o = Current;
         _sourceEnv = null;
         _liteEnv = null;
         if (o.LiteEnvironment && _camera.GetWorld3D()?.Environment is Godot.Environment source)
@@ -261,27 +254,12 @@ internal sealed class RearViewMirrorRig
         if (d.AdjustmentSaturation != s.AdjustmentSaturation) d.AdjustmentSaturation = s.AdjustmentSaturation;
     }
 
-    private static Options Parse(string[] args)
+    private static MirrorOptions ParseCommandLine()
     {
-        int i = Array.IndexOf(args, "--mirror-exp");
-        if (i < 0 || i + 1 >= args.Length)
+        MirrorOptions o = MirrorOptions.Parse(OS.GetCmdlineUserArgs(), out string? unknown);
+        if (unknown is not null)
         {
-            return Options.Default;
-        }
-        Options o = Options.Default;
-        foreach (string raw in args[i + 1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (raw == "legacy") o = o with { LiteEnvironment = false, UnshadowedSun = false, ExcludeStructures = false };
-            else if (raw == "full-env") o = o with { LiteEnvironment = false };
-            else if (raw == "shadow") o = o with { UnshadowedSun = false };
-            else if (raw == "structures") o = o with { ExcludeStructures = false };
-            else if (raw == "every") o = o with { Every = true };
-            else if (raw == "gpu") o = o with { GpuStats = true };
-            else if (raw.StartsWith("far=", StringComparison.Ordinal)
-                && float.TryParse(raw.AsSpan(4), NumberStyles.Float, CultureInfo.InvariantCulture, out float f)) o = o with { Far = f };
-            else if (raw.StartsWith("lod=", StringComparison.Ordinal)
-                && float.TryParse(raw.AsSpan(4), NumberStyles.Float, CultureInfo.InvariantCulture, out float l)) o = o with { Lod = l };
-            else GD.PushWarning($"--mirror-exp: unknown option '{raw}'");
+            GD.PushWarning($"--mirror-exp: unknown option(s) '{unknown}'");
         }
         return o;
     }
