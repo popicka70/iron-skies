@@ -93,7 +93,9 @@ variant_flags() {
     no-glass-refraction) echo "--no-glass-refraction" ;;
     no-mirror) echo "--no-cockpit-mirror" ;;
     no-cockpit-life) echo "--no-cockpit-life" ;;
-    hide-glass) echo "--hide-material Glass" ;;
+    hide-glass) echo "--hide-material Glass" ;;   # coarse: also hides airfield and fuselage meshes that carry a glass surface
+    hide-cockpit-glass) echo "--hide-nodes spitfire-mk9_lod0/Canopy,CanopyHoodGlass,ReflectorPane,ArmourPane,HoodPane,QuarterPanes,GaugeGlazing" ;;
+    hide-cockpit) echo "--hide-nodes CockpitInteriorHero" ;;
     # candidate 4K rules for Ultra (spec 0038 L3): combinations of the switches above
     rule-ao-off) echo "--no-ssao --no-ssil" ;;
     rule-ao-off-msaa2) echo "--no-ssao --no-ssil --aa-mode msaa2" ;;
@@ -119,7 +121,7 @@ ALL_VARIANTS=(base aa-msaa2 aa-fxaa aa-smaa aa-none no-ssao ssao-half ssao-full 
   cloud-scale-025 cloud-high no-shadows shadow-filter-medium shadow-filter-low shadow-atlas-2048
   shadow-atlas-8192 shadow-dist-3500 shadow-no-blend shadow-high no-structures no-forests
   no-forest-shadows no-canopy no-roadside-trees no-ground-detail no-rock-shader no-airfield-props
-  no-precip no-glass-refraction no-mirror no-cockpit-life hide-glass rule-ao-off rule-ao-off-msaa2 rule-fxaa
+  no-precip no-glass-refraction no-mirror no-cockpit-life hide-glass hide-cockpit-glass hide-cockpit rule-ao-off rule-ao-off-msaa2 rule-fxaa
   rule-fxaa-no-ssil rule-fxaa-ssao-half rule-smaa-no-ssil rule-msaa2-no-ssil rule-ao-off-shadow rule-ao-off-cloud
   rule-ao-off-all rule-msaa2-all rule-fxaa-all uhd-ultra-budget uhd-ultra-budget-keep-ao)
 

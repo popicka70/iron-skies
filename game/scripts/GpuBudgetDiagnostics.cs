@@ -284,10 +284,10 @@ internal static class GpuBudgetDiagnostics
 }
 
 /// <summary>
-/// <c>--hide-nodes</c> / <c>--hide-material</c>: once a second hides every 3D visual whose node
-/// name (or any surface material's resource name) contains one of the given substrings, and
-/// logs the first matches, so a cockpit or scene part can be taken out of a measurement
-/// without touching the code that owns it.
+/// <c>--hide-nodes</c> / <c>--hide-material</c>: once a second hides every 3D node whose name
+/// contains one of the given substrings (<c>=Name</c>: equals) and every mesh surface whose material
+/// resource name does, and logs the first matches, so a cockpit or scene part can be taken out of a
+/// measurement without touching the code that owns it (a pattern with a <c>/</c> must end the node path).
 /// </summary>
 internal sealed partial class GpuBudgetNodeHider : Node
 {
@@ -318,17 +318,13 @@ internal sealed partial class GpuBudgetNodeHider : Node
 
     private void Scan(Node node)
     {
-        if (node is GeometryInstance3D geometry && Matches(geometry))
+        if (node is Node3D node3D && NameMatches(node3D))
         {
-            if (geometry.Visible)
-            {
-                geometry.Visible = false;
-            }
-
-            if (_hidden.Add(geometry.GetInstanceId()) && _logged++ < 24)
-            {
-                GD.Print($"[hide] {geometry.GetPath()}");
-            }
+            HideInstance(node3D);
+        }
+        else if (_materialPatterns.Length > 0 && node is GeometryInstance3D geometry)
+        {
+            HideMatchingSurfaces(geometry);
         }
 
         foreach (Node child in node.GetChildren())
@@ -337,42 +333,112 @@ internal sealed partial class GpuBudgetNodeHider : Node
         }
     }
 
-    private bool Matches(GeometryInstance3D geometry)
+    private void HideInstance(Node3D node)
     {
-        string name = geometry.Name.ToString();
+        if (node.Visible)
+        {
+            node.Visible = false;
+        }
+
+        if (_hidden.Add(node.GetInstanceId()) && _logged++ < 40)
+        {
+            GD.Print($"[hide] {node.GetPath()}");
+        }
+    }
+
+    // A pattern starting with '=' must equal the node name; one containing '/' must be a suffix of the
+    // node path; any other pattern is a substring of the name.
+    private bool NameMatches(Node3D node)
+    {
+        string name = node.Name.ToString();
         foreach (string p in _nodePatterns)
         {
-            if (name.Contains(p, StringComparison.OrdinalIgnoreCase))
+            bool match;
+            if (p.Contains('/'))
+            {
+                match = name.Equals(p[(p.LastIndexOf('/') + 1)..], StringComparison.OrdinalIgnoreCase)
+                    && node.GetPath().ToString().EndsWith(p, StringComparison.OrdinalIgnoreCase);
+            }
+            else if (p.StartsWith('='))
+            {
+                match = name.Equals(p[1..], StringComparison.OrdinalIgnoreCase);
+            }
+            else
+            {
+                match = name.Contains(p, StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (match)
             {
                 return true;
             }
         }
 
-        if (_materialPatterns.Length == 0)
-        {
-            return false;
-        }
+        return false;
+    }
 
+    /// <summary>
+    /// Hides an instance whose surfaces all use a matching material, otherwise only the matching
+    /// surfaces (a vertex shader that clips every vertex), so a merged mesh with one glass surface keeps
+    /// the rest of its geometry in the measurement.
+    /// </summary>
+    private void HideMatchingSurfaces(GeometryInstance3D geometry)
+    {
         if (geometry.MaterialOverride is { } over && MaterialMatches(over))
         {
-            return true;
+            HideInstance(geometry);
+            return;
         }
 
-        if (geometry is MeshInstance3D { Mesh: { } mesh } mi)
+        if (geometry is not MeshInstance3D { Mesh: { } mesh } mi)
         {
-            int surfaces = mesh.GetSurfaceCount();
-            for (int s = 0; s < surfaces; s++)
+            return;
+        }
+
+        int surfaces = mesh.GetSurfaceCount();
+        int matching = 0;
+        for (int s = 0; s < surfaces; s++)
+        {
+            if (mi.GetActiveMaterial(s) is { } m && MaterialMatches(m))
             {
-                Material? m = mi.GetActiveMaterial(s);
-                if (m is not null && MaterialMatches(m))
-                {
-                    return true;
-                }
+                matching++;
             }
         }
 
-        return false;
+        if (matching == 0)
+        {
+            return;
+        }
+
+        if (matching == surfaces)
+        {
+            HideInstance(mi);
+            return;
+        }
+
+        for (int s = 0; s < surfaces; s++)
+        {
+            if (mi.GetActiveMaterial(s) is { } m && MaterialMatches(m))
+            {
+                mi.SetSurfaceOverrideMaterial(s, ClipMaterial());
+                if (_logged++ < 40)
+                {
+                    GD.Print($"[hide] {mi.GetPath()} surface {s} ({m.ResourceName})");
+                }
+            }
+        }
     }
+
+    private static ShaderMaterial? s_clip;
+
+    private static ShaderMaterial ClipMaterial() => s_clip ??= new ShaderMaterial
+    {
+        Shader = new Shader
+        {
+            Code = "shader_type spatial; render_mode unshaded; "
+                + "void vertex() { POSITION = vec4(2.0, 2.0, 2.0, 1.0); } void fragment() { ALBEDO = vec3(0.0); }",
+        },
+    };
 
     private bool MaterialMatches(Material material)
     {
