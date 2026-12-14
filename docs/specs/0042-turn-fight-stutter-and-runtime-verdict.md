@@ -89,8 +89,11 @@ Each step is a lane in its own worktree branched from `feature/0042-turn-fight-s
 
 ## Remaining work
 
-Everything; S0 is next. Open owner input: one recorded 3-minute flight once S0 lands.
+S0 instrumentation (`tools/launch.sh --record`, `F7` felt-stutter marker, JIT / synchronous obstacle / physics-split / CPU-wait trace columns, `pacing_report.py --hitches`, and initial `turn-fight-london` / `turn-fight-brussels` scenarios) is landed and verified (`--overhead` `-0.43 %` of p50, `< 0.5 %` gate).
+
+Open owner input to close S0: one recorded 3-minute flight (`tools/launch.sh --record`, press `F7` when stutter is felt), then tune `turn-fight-london` / `turn-fight-brussels` to match its hitch attribution table before branching S1–S6.
 
 ## Changelog
 
+- 2026-12-14 — `feature/0042-turn-fight-stutter` — S0 instrumentation landed: obstacle-load telemetry, `JitInfo` + physics-split + `cpu_wait_ms` + `F7` `felt_marker` trace columns, `--pacing-interactive` flush-on-exit mode, `tools/launch.sh --record`, `tools/pacing_report.py --hitches`, and initial `turn-fight-london`/`-brussels` scenarios (`--overhead` `-0.034 ms` / `-0.43 %` p50).
 - 2026-12-14 — `feature/0042-turn-fight-stutter` — Spec opened from the city-stutter assessment, the orchestrator's review of it, and the owner's report that the stutter persists with `tools/launch.sh`.

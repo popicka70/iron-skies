@@ -457,6 +457,7 @@ public partial class Main : Node3D
     private bool _autopilot;
     private double _autopilotAltitude;
     private double _autopilotTrueHeading;
+    private double _autopilotBankDeg;
     private readonly IronSkies.FlightModel.Combat.SteadyCruiseAutopilot _levelPilot = new();
     private bool _forestsTest;
     private double _structuresAgl = 150.0;
@@ -765,6 +766,7 @@ public partial class Main : Node3D
             GCSettings.LatencyMode = prevGc;
             _gcLatencySet = false;
         }
+        _pacing?.FlushIfRecording();
         (_obstacles as IDisposable)?.Dispose();
         _headTrackingReceiver.Dispose();
         _terrain?.SetVolumetricCloudBuffer(null, false);
@@ -859,6 +861,11 @@ public partial class Main : Node3D
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMCloseRequest)
+        {
+            _pacing?.FlushIfRecording();
+        }
+
         // Never leave the desktop cursor captured if the window loses focus
         // mid-orbit (e.g. alt-tab while holding the right mouse button).
         if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut)

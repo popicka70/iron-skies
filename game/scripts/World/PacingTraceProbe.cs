@@ -24,7 +24,18 @@ public partial class PacingTraceProbe : Node
         };
         probe._trace = trace;
         probe._isEnd = isEnd;
+        probe.SetProcessInput(isEnd);
         return probe;
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (_isEnd && _trace is not null
+            && @event is InputEventKey key && key.Pressed && !key.Echo
+            && (key.Keycode == Key.F7 || key.PhysicalKeycode == Key.F7))
+        {
+            _trace.MarkFeltStutter();
+        }
     }
 
     public override void _PhysicsProcess(double delta)

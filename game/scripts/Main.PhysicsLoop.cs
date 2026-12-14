@@ -114,16 +114,18 @@ public partial class Main : Node3D
         bool forceSingleStep = _headlessFastForward || _takeoffTest || _strikeTest || _gunnerTest || _destructionTest;
         _stepClock.BeginFrame(delta, PhysicsDt, forceSingleStep);
 
+        long splitStart = (_pacing is not null || _perfBox) ? Stopwatch.GetTimestamp() : 0;
         if (_perfBox)
         {
-            _perfBoxSimStart = Stopwatch.GetTimestamp();
+            _perfBoxSimStart = splitStart;
         }
 
-        if (!StepSimulationSubsteps(delta, ref playerControls, out int steps))
+        if (!StepSimulationSubsteps(delta, ref playerControls, out int steps, out long aiTicks))
         {
             return;
         }
 
+        long simEnd = _pacing is not null ? Stopwatch.GetTimestamp() : 0;
         if (_perfBox)
         {
             // Accumulate the fixed-step cost for the per-second [perf-box] line. The
@@ -135,6 +137,13 @@ public partial class Main : Node3D
         }
 
         SyncVisualsAndCameraAfterTick(delta, in playerControls, updateVisuals);
+        if (_pacing is not null)
+        {
+            long visEnd = Stopwatch.GetTimestamp();
+            long simTicks = System.Math.Max(0L, (simEnd - splitStart) - aiTicks);
+            long visTicks = visEnd - simEnd;
+            _pacing.AddPhysicsSplit(simTicks, aiTicks, visTicks);
+        }
         EvaluatePostTickTestsAndRecovery(delta);
     }
 
@@ -244,6 +253,30 @@ public partial class Main : Node3D
                     Fire = false,
                 };
             }
+            else if (_autopilotBankDeg != 0.0 && !_hasScenarioOverride)
+            {
+                Vec3 right = _sim.State.Orientation.Rotate(Vec3.UnitY);
+                Vec3 up = -_sim.State.Orientation.Rotate(Vec3.UnitZ);
+                Vec3 omega = _sim.State.AngularVelocityBody;
+                double bank = System.Math.Atan2(-right.Z, up.Z);
+                double alt = _globeFlight is { } altGlobe ? altGlobe.PositionMsl.Height : _sim.State.Position.Z;
+                double bankScale = alt < 220.0 ? System.Math.Clamp((alt - 100.0) / 120.0, 0.0, 1.0) : 1.0;
+                double targetBankRad = _autopilotBankDeg * (System.Math.PI / 180.0) * bankScale;
+                double desiredVz = System.Math.Clamp((_autopilotAltitude - alt) * 0.25, -18.0, 18.0);
+                double baseTurnPull = 0.22 * System.Math.Abs(System.Math.Sin(bank));
+                playerControls = playerControls with
+                {
+                    Elevator = System.Math.Clamp(
+                        baseTurnPull + (desiredVz - _sim.State.VelocityEnu.Z) * 0.045 - omega.Y * 0.35,
+                        -0.45, 0.70),
+                    Aileron = System.Math.Clamp((targetBankRad - bank) * 2.2 - omega.X * 0.45, -1.0, 1.0),
+                    Rudder = System.Math.Clamp(-omega.Z * 0.35, -0.3, 0.3),
+                    Throttle = 0.92,
+                    GearDown = 0.0,
+                    Flaps = 0.0,
+                    Fire = false,
+                };
+            }
             else
             {
                 Controls level = _levelPilot.Compute(autopilotState, ahead, _throttle, PhysicsDt);
@@ -327,9 +360,10 @@ public partial class Main : Node3D
         }
     }
 
-    private bool StepSimulationSubsteps(double delta, ref Controls playerControls, out int steps)
+    private bool StepSimulationSubsteps(double delta, ref Controls playerControls, out int steps, out long aiTicks)
     {
         steps = 0;
+        aiTicks = 0;
         BeginRenderPoseTick();
         Span<ActiveDamFlood> activeFloods = stackalloc ActiveDamFlood[8];
         while (steps < 8 && _stepClock.TryTakeStep(PhysicsDt))
@@ -406,7 +440,16 @@ public partial class Main : Node3D
                 }
             }
 
-            StepAiUnitsFixedTick();
+            if (_pacing is not null)
+            {
+                long aiStart = Stopwatch.GetTimestamp();
+                StepAiUnitsFixedTick();
+                aiTicks += Stopwatch.GetTimestamp() - aiStart;
+            }
+            else
+            {
+                StepAiUnitsFixedTick();
+            }
 
             _sim.Damage.SetComponents(
                 _playerTarget.EngineDamage,

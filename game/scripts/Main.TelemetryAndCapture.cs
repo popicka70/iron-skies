@@ -463,6 +463,21 @@ public partial class Main : Node3D
         sample.PendForest = _forests.PendingCount;
         sample.PendWater = _terrain.PendingWaterCount;
         sample.OriginEpoch = _renderOrigin.Epoch;
+        if (_obstacles is StructureObstacleField obstacleField)
+        {
+            sample.ObsLoadsTotal = obstacleField.SyncCellLoadCount;
+            sample.ObsLoadTotalMs = obstacleField.SyncCellLoadTotalMs;
+        }
+        else if (_obstacles is FrameProjectedObstacleField projectedField)
+        {
+            sample.ObsLoadsTotal = projectedField.SyncCellLoadCount;
+            sample.ObsLoadTotalMs = projectedField.SyncCellLoadTotalMs;
+        }
+        else
+        {
+            sample.ObsLoadsTotal = 0;
+            sample.ObsLoadTotalMs = 0.0;
+        }
     }
 
     private void OnPacingTraceFinished()

@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Runtime;
 using System.Text;
 using System.Text.Json;
 using Godot;
@@ -30,6 +31,8 @@ public struct PacingWorldSample
     public int PendForest;
     public int PendWater;
     public long OriginEpoch;
+    public long ObsLoadsTotal;
+    public double ObsLoadTotalMs;
 }
 
 /// <summary>
@@ -54,10 +57,13 @@ public sealed class PacingTrace
 
     private const int ScreenshotMaxWidth = 1200;
     private const int MaxFramesPerSecond = 1500;
+    private const int InteractiveMaxFramesPerSecond = 300;
+    private const int MaxInteractiveCapacity = 300_000;
 
     // Secondary-viewport re-render requests. Always counted (one int add, so the cockpits can
     // call it unconditionally); the trace reports the per-frame delta.
     private static int s_subViewportRequests;
+    private static int s_interactiveSequence;
 
     private enum Phase { WaitingHandoff, Warmup, Recording, Done }
 
@@ -66,6 +72,7 @@ public sealed class PacingTrace
     private readonly string? _screenshotPath;
     private readonly double _warmupSeconds;
     private readonly double _windowSeconds;
+    private readonly bool _interactive;
     private readonly WorldSampler _sampler;
     private readonly Action _onFinished;
     private readonly Rid _viewport;
@@ -75,6 +82,7 @@ public sealed class PacingTrace
 
     private Phase _phase = Phase.WaitingHandoff;
     private bool _truncated;
+    private bool _wroteCsv;
     private string _renderSize = "unknown";
     private double _windowStartUnixMs;
     private long _handoffTs;
@@ -83,6 +91,9 @@ public sealed class PacingTrace
     private long _processStartTs;
     private long _physicsStartTs;
     private long _physicsAccum;
+    private long _physSimAccum;
+    private long _physAiAccum;
+    private long _physVisAccum;
     private int _physSteps;
 
     private PacingWorldSample _sample;
@@ -96,23 +107,32 @@ public sealed class PacingTrace
     private TimeSpan _prevPause;
     private long _prevAllocMain;
     private long _prevAllocTotal;
+    private TimeSpan _prevJitTime;
+    private long _prevJitMethods;
+    private long _prevObsLoads;
+    private double _prevObsLoadMs;
     private int _prevSubViewports;
     private long _prevHtPackets;
+    private int _pendingMarkers;
 
     private PacingTrace(
         Node host, string csvPath, string? screenshotPath, double warmupSeconds, double windowSeconds,
-        WorldSampler sampler, Action onFinished)
+        bool interactive, WorldSampler sampler, Action onFinished)
     {
         _host = host;
         _csvPath = csvPath;
         _screenshotPath = screenshotPath;
         _warmupSeconds = warmupSeconds;
         _windowSeconds = windowSeconds;
+        _interactive = interactive;
         _sampler = sampler;
         _onFinished = onFinished;
         _viewport = host.GetViewport().GetViewportRid();
         _tickMs = 1000.0 / Engine.PhysicsTicksPerSecond;
-        _buffer = new PacingTraceBuffer((int)Math.Ceiling(windowSeconds * MaxFramesPerSecond) + 256);
+        int fpsEstimate = interactive ? InteractiveMaxFramesPerSecond : MaxFramesPerSecond;
+        int rawCapacity = (int)Math.Ceiling(windowSeconds * fpsEstimate) + 256;
+        int capacity = interactive ? Math.Min(MaxInteractiveCapacity, rawCapacity) : rawCapacity;
+        _buffer = new PacingTraceBuffer(capacity);
     }
 
     /// <summary>A cockpit asked a secondary viewport to re-render this frame.</summary>
@@ -132,9 +152,11 @@ public sealed class PacingTrace
             return null;
         }
 
-        double warmup = ParseNonNegative(readOption("--pacing-warmup"), 8.0);
-        double seconds = Math.Max(1.0, ParseNonNegative(readOption("--pacing-seconds"), 25.0));
-        string vsyncOption = readOption("--pacing-vsync") ?? "off";
+        bool interactive = HasCmdlineFlag("--pacing-interactive");
+        double warmup = ParseNonNegative(readOption("--pacing-warmup"), interactive ? 2.0 : 8.0);
+        double seconds = Math.Max(1.0, ParseNonNegative(readOption("--pacing-seconds"), interactive ? 600.0 : 25.0));
+        string? explicitVsync = readOption("--pacing-vsync");
+        string vsyncOption = explicitVsync ?? "off";
         DisplayServer.VSyncMode vsync = vsyncOption.ToLowerInvariant() switch
         {
             "on" or "enabled" => DisplayServer.VSyncMode.Enabled,
@@ -149,7 +171,8 @@ public sealed class PacingTrace
             vsync = DisplayServer.VSyncMode.Disabled;
         }
 
-        if (DisplayServer.GetName() != "headless")
+        bool applyVsync = (!interactive || explicitVsync is not null) && DisplayServer.GetName() != "headless";
+        if (applyVsync)
         {
             DisplayServer.WindowSetVsyncMode(vsync);
         }
@@ -159,7 +182,7 @@ public sealed class PacingTrace
         string? capOption = readOption("--pacing-cap");
         bool autoCap = false;
 
-        if (DisplayServer.GetName() != "headless")
+        if (DisplayServer.GetName() != "headless" && (!interactive || hasMaxFps || capOption is not null))
         {
             if (hasMaxFps)
             {
@@ -235,19 +258,30 @@ public sealed class PacingTrace
             FrameClockGovernor.Ensure()?.SetAutoCap(true);
         }
 
-        FrameClockGovernor.Instance?.Reconfigure();
+        if (!interactive || explicitVsync is not null || hasMaxFps || capOption is not null || windowMode is not null)
+        {
+            FrameClockGovernor.Instance?.Reconfigure();
+        }
 
         string fullPath = Path.GetFullPath(csvPath);
+        if (interactive)
+        {
+            fullPath = ResolveInteractiveCsvPath(fullPath);
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath) ?? ".");
         var trace = new PacingTrace(
-            host, fullPath, readOption("--pacing-screenshot"), warmup, seconds, sampler, onFinished);
+            host, fullPath, readOption("--pacing-screenshot"), warmup, seconds, interactive, sampler, onFinished);
         PerfTrace.Pacing = true;
         RenderingServer.ViewportSetMeasureRenderTime(trace._viewport, true);
 
         host.AddChild(PacingTraceProbe.Create(trace, isEnd: false));
         host.AddChild(PacingTraceProbe.Create(trace, isEnd: true));
+        string activeVsync = DisplayServer.GetName() == "headless"
+            ? "headless"
+            : DisplayServer.WindowGetVsyncMode().ToString();
         GD.Print(FormattableString.Invariant(
-            $"[pacing] armed csv={fullPath} warmup={warmup:F1}s seconds={seconds:F1}s vsync={vsync} maxFps={Engine.MaxFps}"));
+            $"[pacing] armed csv={fullPath} interactive={interactive} warmup={warmup:F1}s seconds={seconds:F1}s vsync={activeVsync} maxFps={Engine.MaxFps}"));
         return trace;
     }
 
@@ -269,6 +303,30 @@ public sealed class PacingTrace
         _physSteps++;
     }
 
+    internal void AddPhysicsSplit(long simTicks, long aiTicks, long visTicks)
+    {
+        _physSimAccum += simTicks;
+        _physAiAccum += aiTicks;
+        _physVisAccum += visTicks;
+    }
+
+    /// <summary>Records an owner-pressed "felt stutter" marker for the current frame.</summary>
+    public void MarkFeltStutter() => _pendingMarkers++;
+
+    /// <summary>Writes any in-progress interactive recording cleanly when exiting the scene/window.</summary>
+    public void FlushIfRecording()
+    {
+        if (_phase == Phase.Recording && !_wroteCsv && _buffer.Count > 0)
+        {
+            _phase = Phase.Done;
+            WriteCsvAndSummary(captureImage: false);
+        }
+        else
+        {
+            _phase = Phase.Done;
+        }
+    }
+
     internal void ProcessBegin() => _processStartTs = Stopwatch.GetTimestamp();
 
     /// <summary>End of the idle pass: the pose is now what Godot draws next.</summary>
@@ -281,6 +339,14 @@ public sealed class PacingTrace
             return;
         }
 
+        if (_host.GetTree().Paused)
+        {
+            _havePrev = false;
+            _pendingMarkers = 0;
+            EndFrame(now);
+            return;
+        }
+
         _sampler(ref _sample);
         int gc0 = GC.CollectionCount(0);
         int gc1 = GC.CollectionCount(1);
@@ -288,6 +354,8 @@ public sealed class PacingTrace
         TimeSpan pause = GC.GetTotalPauseDuration();
         long allocMain = GC.GetAllocatedBytesForCurrentThread();
         long allocTotal = GC.GetTotalAllocatedBytes(false);
+        TimeSpan jitTime = JitInfo.GetCompilationTime(currentThread: true);
+        long jitMethods = JitInfo.GetCompiledMethodCount(currentThread: true);
         int subViewports = s_subViewportRequests;
 
         bool finish = false;
@@ -331,6 +399,16 @@ public sealed class PacingTrace
             f.EngineMs = _host.GetProcessDeltaTime() * 1000.0;
             f.Smoothing = OS.DeltaSmoothing ? 1 : 0;
             f.CapFps = Engine.MaxFps;
+            f.JitMs = Math.Max(0.0, (jitTime - _prevJitTime).TotalMilliseconds);
+            f.JitMethods = (int)Math.Max(0L, jitMethods - _prevJitMethods);
+            f.ObsLoads = (int)Math.Max(0L, _sample.ObsLoadsTotal - _prevObsLoads);
+            f.ObsLoadMs = Math.Max(0.0, _sample.ObsLoadTotalMs - _prevObsLoadMs);
+            f.PhysSimMs = _physSimAccum * _msPerTimestamp;
+            f.PhysAiMs = _physAiAccum * _msPerTimestamp;
+            f.PhysVisMs = _physVisAccum * _msPerTimestamp;
+            f.CpuWaitMs = f.OtherMs - f.RenderCpuMs - f.RenderSetupMs;
+            f.FeltMarker = _pendingMarkers;
+            _pendingMarkers = 0;
             if (!_buffer.TryAppend(in f))
             {
                 _truncated = true;
@@ -348,6 +426,8 @@ public sealed class PacingTrace
             // Wall clock of t_ms = 0, so the report can test whether spikes lock to the system
             // clock's seconds (a periodic source outside this process).
             _windowStartUnixMs = (DateTime.UtcNow - DateTime.UnixEpoch).TotalMilliseconds;
+            _renderSize = ReadViewportSizeText();
+            _pendingMarkers = 0;
         }
 
         _prevTick = _sample.Tick;
@@ -359,6 +439,10 @@ public sealed class PacingTrace
         _prevPause = pause;
         _prevAllocMain = allocMain;
         _prevAllocTotal = allocTotal;
+        _prevJitTime = jitTime;
+        _prevJitMethods = jitMethods;
+        _prevObsLoads = _sample.ObsLoadsTotal;
+        _prevObsLoadMs = _sample.ObsLoadTotalMs;
         _prevSubViewports = subViewports;
         _prevHtPackets = _sample.HtPacketsTotal;
         _havePrev = true;
@@ -373,16 +457,45 @@ public sealed class PacingTrace
     {
         _lastEndTs = now;
         _physicsAccum = 0;
+        _physSimAccum = 0;
+        _physAiAccum = 0;
+        _physVisAccum = 0;
         _physSteps = 0;
     }
 
     private void Finish()
     {
         _phase = Phase.Done;
-        // The last drawn frame: its size is the real 3D render size (the window can be
-        // clamped by the desktop), and it is the optional end-of-window screenshot.
-        Image? image = _host.GetViewport().GetTexture().GetImage();
-        _renderSize = image is null ? "unknown" : FormattableString.Invariant($"{image.GetWidth()}x{image.GetHeight()}");
+        WriteCsvAndSummary(captureImage: !_interactive);
+        if (!_interactive)
+        {
+            _onFinished();
+        }
+    }
+
+    private void WriteCsvAndSummary(bool captureImage)
+    {
+        if (_wroteCsv)
+        {
+            return;
+        }
+
+        _wroteCsv = true;
+        Image? image = null;
+        if (captureImage)
+        {
+            // The last drawn frame: its size is the real 3D render size (the window can be
+            // clamped by the desktop), and it is the optional end-of-window screenshot.
+            image = _host.GetViewport().GetTexture().GetImage();
+            _renderSize = image is null
+                ? ReadViewportSizeText()
+                : FormattableString.Invariant($"{image.GetWidth()}x{image.GetHeight()}");
+        }
+        else if (_renderSize == "unknown")
+        {
+            _renderSize = ReadViewportSizeText();
+        }
+
         string meta = MetaJson();
         try
         {
@@ -395,12 +508,64 @@ public sealed class PacingTrace
         }
 
         GD.Print("[pacing] " + _buffer.SummaryJson(_csvPath, _truncated, WriteMetaFields));
-        if (_screenshotPath is not null)
+        if (captureImage && _screenshotPath is not null)
         {
             SaveScreenshot(image, _screenshotPath);
         }
+    }
 
-        _onFinished();
+    private string ReadViewportSizeText()
+    {
+        if (!_host.IsInsideTree())
+        {
+            Vector2I win = DisplayServer.WindowGetSize();
+            return win.X > 0 && win.Y > 0
+                ? FormattableString.Invariant($"{win.X}x{win.Y}")
+                : "unknown";
+        }
+
+        Vector2I size = DisplayServer.GetName() == "headless"
+            ? DisplayServer.WindowGetSize()
+            : (Vector2I)_host.GetViewport().GetVisibleRect().Size;
+        return size.X > 0 && size.Y > 0
+            ? FormattableString.Invariant($"{size.X}x{size.Y}")
+            : "unknown";
+    }
+
+    private static bool HasCmdlineFlag(string flag)
+    {
+        foreach (string arg in OS.GetCmdlineUserArgs())
+        {
+            if (string.Equals(arg, flag, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string ResolveInteractiveCsvPath(string fullPath)
+    {
+        int seq = ++s_interactiveSequence;
+        if (seq == 1 && !File.Exists(fullPath))
+        {
+            return fullPath;
+        }
+
+        string dir = Path.GetDirectoryName(fullPath) ?? ".";
+        string stem = Path.GetFileNameWithoutExtension(fullPath);
+        string ext = Path.GetExtension(fullPath);
+        int suffix = Math.Max(2, seq);
+        string candidate;
+        do
+        {
+            candidate = Path.Combine(dir, FormattableString.Invariant($"{stem}-{suffix}{ext}"));
+            suffix++;
+        }
+        while (File.Exists(candidate));
+
+        return candidate;
     }
 
     private static void SaveScreenshot(Image? image, string path)
@@ -452,6 +617,7 @@ public sealed class PacingTrace
         json.WriteString("quality", GraphicsQualityModel.ToConfigString(GameSettings.GraphicsQuality));
         json.WriteNumber("physics_hz", Engine.PhysicsTicksPerSecond);
         json.WriteNumber("window_start_unix_ms", Math.Round(_windowStartUnixMs, 3));
+        json.WriteBoolean("interactive", _interactive);
         json.WriteNumber("warmup_s", _warmupSeconds);
         json.WriteNumber("window_s", _windowSeconds);
         json.WriteString("adapter", RenderingServer.GetVideoAdapterName());

@@ -60,6 +60,24 @@ public struct PacingFrame
     public int Smoothing;
     /// <summary><c>Engine.MaxFps</c> this frame (0 = uncapped; changes under the automatic cap).</summary>
     public int CapFps;
+    /// <summary>Main-thread .NET JIT compilation time in this frame (ms, <c>JitInfo</c>; spec 0042).</summary>
+    public double JitMs;
+    /// <summary>Methods JIT-compiled on the main thread in this frame (spec 0042).</summary>
+    public int JitMethods;
+    /// <summary>Synchronous obstacle-cell cache misses decoded inside simulation/query calls (spec 0042).</summary>
+    public int ObsLoads;
+    /// <summary>Time spent in synchronous obstacle-cell decodes this frame (ms; spec 0042).</summary>
+    public double ObsLoadMs;
+    /// <summary>Per-tick physics simulation substeps minus AI cost (ms; spec 0042).</summary>
+    public double PhysSimMs;
+    /// <summary>Per-tick AI unit updates inside physics substeps (ms; spec 0042).</summary>
+    public double PhysAiMs;
+    /// <summary>Per-tick visual/camera/audio updates called at the end of physics ticks (ms; spec 0042).</summary>
+    public double PhysVisMs;
+    /// <summary>Unaccounted idle/present wait: <c>other_ms - render_cpu_ms - render_setup_ms</c> (ms; spec 0042).</summary>
+    public double CpuWaitMs;
+    /// <summary>Count of owner "felt it" hotkey presses captured during this frame (spec 0042).</summary>
+    public int FeltMarker;
 }
 
 /// <summary>
@@ -80,6 +98,8 @@ public sealed class PacingTraceBuffer
         "st_terrain_ms", "st_far_ms", "st_struct_ms", "st_osm_ms", "st_forest_ms", "st_water_ms",
         "st_aircraft_ms", "pend_chunks", "pend_struct", "pend_forest", "pend_water",
         "draw_calls", "origin_epoch", "speed_mps", "engine_ms", "smoothing", "cap_fps",
+        "jit_ms", "jit_methods", "obs_loads", "obs_load_ms",
+        "phys_sim_ms", "phys_ai_ms", "phys_vis_ms", "cpu_wait_ms", "felt_marker",
     ];
 
     private readonly PacingFrame[] _frames;
@@ -132,7 +152,7 @@ public sealed class PacingTraceBuffer
         writer.Write("# ");
         writer.WriteLine(metaJson);
         writer.WriteLine(string.Join(",", Columns));
-        var row = new StringBuilder(512);
+        var row = new StringBuilder(768);
         for (int i = 0; i < Count; i++)
         {
             row.Clear();
@@ -160,6 +180,9 @@ public sealed class PacingTraceBuffer
         b.Append(',').Append(f.OriginEpoch.ToString(c));
         Num(b, f.SpeedMps, "F3");
         Num(b, f.EngineMs, "F4"); Int(b, f.Smoothing); Int(b, f.CapFps);
+        Num(b, f.JitMs, "F4"); Int(b, f.JitMethods); Int(b, f.ObsLoads); Num(b, f.ObsLoadMs, "F4");
+        Num(b, f.PhysSimMs, "F4"); Num(b, f.PhysAiMs, "F4"); Num(b, f.PhysVisMs, "F4");
+        Num(b, f.CpuWaitMs, "F4"); Int(b, f.FeltMarker);
 
         static void Num(StringBuilder sb, double v, string format)
         {
@@ -197,7 +220,8 @@ public sealed class PacingTraceBuffer
         int judderN = 0;
         var ticks = new int[10];
         int gc0 = 0, gc1 = 0, gc2 = 0, subViewports = 0, htPackets = 0;
-        double gcPauseMs = 0.0, allocKb = 0.0, allocTotalKb = 0.0;
+        long jitMethods = 0, obsLoads = 0, feltMarkers = 0;
+        double gcPauseMs = 0.0, allocKb = 0.0, allocTotalKb = 0.0, jitMs = 0.0, obsLoadMs = 0.0;
         for (int i = 0; i < n; i++)
         {
             ref readonly PacingFrame f = ref _frames[i];
@@ -218,6 +242,11 @@ public sealed class PacingTraceBuffer
             allocTotalKb += f.AllocTotalKb;
             subViewports += f.SubViewports;
             htPackets += f.HtPackets;
+            jitMs += f.JitMs;
+            jitMethods += f.JitMethods;
+            obsLoads += f.ObsLoads;
+            obsLoadMs += f.ObsLoadMs;
+            feltMarkers += f.FeltMarker;
         }
 
         Array.Sort(frameMs);
@@ -256,6 +285,11 @@ public sealed class PacingTraceBuffer
             json.WriteNumber("alloc_total_mb_s", Round(seconds > 0 ? allocTotalKb / 1024.0 / seconds : 0.0));
             json.WriteNumber("subviewports", subViewports);
             json.WriteNumber("ht_packets", htPackets);
+            json.WriteNumber("jit_ms", Round(jitMs));
+            json.WriteNumber("jit_methods", jitMethods);
+            json.WriteNumber("obs_loads", obsLoads);
+            json.WriteNumber("obs_load_ms", Round(obsLoadMs));
+            json.WriteNumber("felt_markers", feltMarkers);
             writeExtra?.Invoke(json);
             json.WriteEndObject();
         }

@@ -405,6 +405,15 @@ public partial class Main : Node3D
         }
 
         _autopilot = HasUserFlag("--autopilot");
+        if (double.TryParse(
+                ReadUserOption("--autopilot-bank-deg"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double autopilotBankDeg)
+            && double.IsFinite(autopilotBankDeg))
+        {
+            _autopilotBankDeg = System.Math.Clamp(autopilotBankDeg, -70.0, 70.0);
+        }
         _benchmarkMode = HasUserFlag("--benchmark");
         _frameDumpDir = ReadUserOption("--frame-dump");
         if (_frameDumpDir is not null && DisplayServer.GetName() != "headless")

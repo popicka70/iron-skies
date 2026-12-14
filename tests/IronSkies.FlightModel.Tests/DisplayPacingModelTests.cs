@@ -143,4 +143,18 @@ public sealed class DisplayPacingModelTests
             Assert.True(third < half, $"third {third} < half {half} at {hz} Hz");
         }
     }
+
+    [Theory]
+    [InlineData(new string[0], false)]
+    [InlineData(new[] { "--air-start", "--quality", "medium" }, false)]
+    [InlineData(new[] { "--pacing-trace", "out.csv" }, true)]
+    [InlineData(new[] { "--pacing-trace", "out.csv", "--pacing-interactive" }, false)]
+    [InlineData(new[] { "--pacing-interactive", "--pacing-trace", "out.csv" }, false)]
+    [InlineData(new[] { "--pacing-trace", "out.csv", "--pacing-interactive", "--benchmark" }, true)]
+    [InlineData(new[] { "--globe-profile" }, true)]
+    [InlineData(new[] { "--traversal-test" }, true)]
+    public void IsDiagnosticRunRespectsInteractivePacing(string[] args, bool expected)
+    {
+        Assert.Equal(expected, DisplayPacingModel.IsDiagnosticRun(args));
+    }
 }

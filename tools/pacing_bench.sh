@@ -33,6 +33,7 @@ RUN_TIMEOUT="${PACING_RUN_TIMEOUT:-300}"
 ALL_SCENARIOS=(spit-side-london-clear spit-side-london-storm spit-side-sofia-clear
   spit-fwd-london-clear spit-chase-london-clear p47-side-london-clear
   spit-side-london-clear-nomirror spit-headtrack-london-clear)
+TURN_FIGHT_SCENARIOS=(turn-fight-london turn-fight-brussels)
 VSYNC_ON_SCENARIOS=(spit-side-london-clear spit-side-london-storm spit-side-sofia-clear
   spit-headtrack-london-clear)
 
@@ -53,6 +54,8 @@ scenario_flags() {  # <name> -> game flags (after the scene)
     p47-side-london-clear) echo "--aircraft p47d-25 ${london[*]} ${side[*]}" ;;
     spit-side-london-clear-nomirror) echo "${spit[*]} ${london[*]} ${side[*]} --no-cockpit-mirror" ;;
     spit-headtrack-london-clear) echo "${spit[*]} ${london[*]} --camera cockpit --head-tracking --opentrack-port $HT_PORT" ;;
+    turn-fight-london) echo "${spit[*]} --start-location capital-london --altitude 450 --camera cockpit --bandits 2 --wingmen 0 --autopilot --autopilot-bank-deg 55 --head-tracking --opentrack-port $HT_PORT --pacing-window-mode fullscreen" ;;
+    turn-fight-brussels) echo "${spit[*]} --start-location capital-brussels --altitude 450 --camera cockpit --bandits 2 --wingmen 0 --autopilot --autopilot-bank-deg 55 --head-tracking --opentrack-port $HT_PORT --pacing-window-mode fullscreen" ;;
     *) return 1 ;;
   esac
 }
@@ -90,10 +93,19 @@ run_one() {
   shift 7
   local scen_args
   read -r -a scen_args <<< "$(scenario_flags "$scenario")"
+  local common=("${COMMON[@]}")
+  local window=("${WINDOW[@]}")
   local feed_pid="" probe_pid=""
   if [ "$scenario" = spit-headtrack-london-clear ]; then
     python3 "$ROOT/tools/opentrack_feed.py" --hz 60 --port "$HT_PORT" --seconds $((RUN_TIMEOUT + 30)) \
       >"$out/$tag.feed.log" 2>&1 &
+    feed_pid=$!
+  elif [[ "$scenario" == turn-fight-* ]]; then
+    common=(--air-start --no-hud --theatre europe-1944)
+    window=(--fullscreen)
+    python3 "$ROOT/tools/opentrack_feed.py" --hz 250 --port "$HT_PORT" --seconds $((RUN_TIMEOUT + 30)) \
+      --yaw 0 --pitch -8 --sweep-deg 115 --sweep-period 3.5 --translate-cm 3 \
+      --meta "$out/$tag.feed.json" >"$out/$tag.feed.log" 2>&1 &
     feed_pid=$!
   fi
   if [ "${PACING_DRM_PROBE:-0}" = 1 ]; then  # read-only: is the output in variable refresh? (spec 0038, L4)
@@ -101,8 +113,8 @@ run_one() {
     probe_pid=$!
   fi
   cd "$ROOT" || return 2
-  timeout "$RUN_TIMEOUT" godot --path game "${WINDOW[@]}" "${ENGINE_ARGS[@]}" scenes/Main.tscn -- \
-    "${COMMON[@]}" --quality "$quality" "${scen_args[@]}" "$@" \
+  timeout "$RUN_TIMEOUT" godot --path game "${window[@]}" "${ENGINE_ARGS[@]}" scenes/Main.tscn -- \
+    "${common[@]}" --quality "$quality" "${scen_args[@]}" "$@" \
     --pacing-trace "$out/$tag.csv" --pacing-warmup "$warmup" --pacing-seconds "$seconds" \
     --pacing-vsync "$vsync" --pacing-screenshot "$out/$tag.png" >"$out/$tag.log" 2>&1
   local rc=$?
@@ -141,7 +153,7 @@ if [ "${1:-}" = --run-overhead ]; then
   exit $?
 fi
 if [ "${1:-}" = --list ]; then
-  printf '%s\n' "${ALL_SCENARIOS[@]}"
+  printf '%s\n' "${ALL_SCENARIOS[@]}" "${TURN_FIGHT_SCENARIOS[@]}"
   exit 0
 fi
 
@@ -205,8 +217,10 @@ fi
 
 read -r -a EXTRA_ARGS <<< "$EXTRA"
 CSVS=()
+HAS_TURN_FIGHT=0
 for run in "${RUNS[@]}"; do
   read -r scenario quality vsync tag <<< "$run"
+  [[ "$scenario" == turn-fight-* ]] && HAS_TURN_FIGHT=1
   echo "== $tag"
   flock -w 3600 "$LOCK" "$SELF" --run-one "$OUT" "$scenario" "$quality" "$vsync" "$tag" \
     "$SECONDS_LEN" "$WARMUP" "${EXTRA_ARGS[@]}" || echo "   run failed (exit $?) — see $OUT/$tag.log"
@@ -218,5 +232,8 @@ done
 if [ "${#CSVS[@]}" -gt 0 ]; then
   python3 "$ROOT/tools/pacing_report.py" "${CSVS[@]}" --json "$OUT/report.json" >"$OUT/report.txt"
   python3 "$ROOT/tools/pacing_report.py" "${CSVS[@]}" --table
+  if [ "$HAS_TURN_FIGHT" -eq 1 ]; then
+    python3 "$ROOT/tools/pacing_report.py" "${CSVS[@]}" --hitches | tee "$OUT/hitches.txt"
+  fi
   echo "full report: $OUT/report.txt"
 fi

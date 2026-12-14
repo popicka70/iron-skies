@@ -20,14 +20,6 @@ namespace IronSkies.Game;
 /// </summary>
 public static class DisplayPacingApplier
 {
-    private static readonly string[] DiagnosticFlags =
-    [
-        "--globe-profile",
-        "--traversal-test",
-        "--benchmark",
-        "--pacing-trace",
-    ];
-
     private static bool? s_diagnosticRun;
     private static string s_lastLogged = "";
 
@@ -93,19 +85,6 @@ public static class DisplayPacingApplier
         }
     }
 
-    internal static bool DetectDiagnosticRun(string[] userArgs)
-    {
-        foreach (string arg in userArgs)
-        {
-            foreach (string flag in DiagnosticFlags)
-            {
-                if (string.Equals(arg, flag, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
+    internal static bool DetectDiagnosticRun(string[] userArgs) =>
+        DisplayPacingModel.IsDiagnosticRun(userArgs);
 }
