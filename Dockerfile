@@ -14,4 +14,6 @@ COPY build/server/ /app/
 
 EXPOSE 7777/udp
 
+ENV DOTNET_GCgen0size=0x400000
+
 ENTRYPOINT ["./iron-skies-server.x86_64", "--headless", "--", "--server", "--port", "7777"]

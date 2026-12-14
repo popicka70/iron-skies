@@ -106,7 +106,7 @@ Three acceptance numbers were amended during the night, each with its reason in 
 5. ~~Fullscreen with variable refresh~~ — the owner checked it on the monitor on 2026-12-14 and found it fine; it is the recorded cure for the uneven cadence.
 6. **Pose mode:** extrapolation (default) or interpolation (`--pose-mode interpolate`, up to 4 ms of visual latency, never draws a state the simulation did not produce).
 7. **Head-tracking sampling:** interpolated (default, +2 ms at 250 Hz) or newest packet (`--head-tracking-sampling latest`).
-8. **GC tuning:** `DOTNET_GCgen0size=0x400000` in the environment cut pauses to 0.6–4.4 ms in the lane's 120 s run. It needs a launcher wrapper or an in-game collection pacer; neither is built.
+8. ~~**GC tuning:**~~ **Decided & shipped 2026-12-14:** `DOTNET_GCgen0size=0x400000` verified on current `main` (`25.64 → 11.14 ms` max `High`, `34.91 → 22.91 ms` max `Ultra`, `0` pauses `>10 ms`, `0` Gen2 over 240 s) and shipped via Linux/Windows launch wrappers (`tools/launch.sh`, `tools/launch.cmd`, `tools/launchers/iron-skies.*`, `Dockerfile`).
 9. **The two shipped `Ultra` savings** can be vetoed: `--ssao-full`, `--cloud-checker 1`.
 
 ## 6. Follow-up status (updated 2026-12-14)
@@ -114,7 +114,7 @@ Three acceptance numbers were amended during the night, each with its reason in 
 1. ~~**Final pacing matrix:**~~ **done 2026-12-14** (`0038-followups/final` on `ce89a70e`: London clear `Ultra` `p50=15.41 / gpu50=15.03 / max=17.37 ms`, `High` `6.69 / 6.45 / 20.18 ms`, `st_forest_ms` max `0.51–0.68 ms`, `>1.5×` `0.0–0.1 %`, `auto` cap `disp≠` `2.5–7.1 %` on clear/High storm).
 2. ~~**Lane L5:**~~ **done & rejected 2026-12-14** (see spec `L5 results`; keep `Safe`).
 3. ~~**Open stall on `Ultra`:**~~ **fixed 2026-12-14 (`543cfe5d`)** — `ForestLayer.WriteBulk` `SetInstanceTransform` (`count <= 512`) GPU readback stall removed, large uploads capped `1/frame`, `StepRoadside` offloaded to `Task.Run`, `TiledDetailTerrain.HeightAt` lock split (`st_forest_ms` max `15.05 → 0.51–1.45 ms`).
-4. **GC & decoder pooling:** **partially done (`a348b5af`)** — `StructureCell.Decode` zlib/mask buffers & `WaterwayData` pooled (`4.72 → 4.16 MB/s`, 60 s Ultra GC `3/2 → 2/1`). Still open: owner choice on `DOTNET_GCgen0size=0x400000` launcher wrapper or in-game pacer (`18–23 ms` pauses remain from record parsing).
+4. ~~**GC & decoder pooling:**~~ **done (`a348b5af` + launch wrappers)** — `StructureCell.Decode` zlib/mask buffers & `WaterwayData` pooled (`4.72 → 4.16 MB/s`, 60 s Ultra GC `3/2 → 2/1`), and `DOTNET_GCgen0size=0x400000` shipped in Linux/Windows/Docker launch wrappers (120 s A/B on `main`: `>10 ms` GC pauses `3 → 0`; 240 s soak `0` Gen2).
 5. ~~**.NET runtime config:**~~ **checked 2026-12-14** — exported builds emit `System.GC.Concurrent=true` and `System.Runtime.TieredCompilation=false` (`IronSkies.Game.runtimeconfig.json`).
 6. ~~**Per-tick visual block:**~~ **fixed 2026-12-14 (`e7b25cb6`)** — world-streamer `SetFocus` moved to `UpdateWorldStreamerFocus()` once per rendered frame (`Main.cs`, `MultiplayerMain.cs`; London `physics_ms` `0.916 → 0.883 ms` Ultra).
 7. ~~**City buildings GPU investigation:**~~ **done 2026-12-14 (`ce89a70e`)** — London structures (`+5.16 ms` Ultra) broken down by pass & bucket; fixed `Bridges` `shadows: true` bug and added 8 km `BridgeQuadrants` (`Ultra gpu50` `16.03 → 15.10 ms`, `High` `7.14 → 6.51 ms`, PSNR `63.1 dB`). Remaining `Roof*`/`Blocks_Q*`/`Bridges` depth+opaque (`~3.4 ms`) deferred for future work.
@@ -135,7 +135,7 @@ Three acceptance numbers were amended during the night, each with its reason in 
 ```bash
 cd /home/pavel/GitHub/iron-skies            # everything is on main
 dotnet build game/IronSkies.Game.csproj --disable-build-servers   # already built
-godot --path game                                                 # your own settings; add flags after " -- "
+./tools/launch.sh                                                 # Linux wrapper (DOTNET_GCgen0size=0x400000); Windows: tools\launch.cmd
 ```
 
 Flags for a side-by-side comparison (all optional, after `--`):

@@ -24,6 +24,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+build_dir="${BUILD_DIR:-$root/build}"
 cd "$root"
 
 if ! command -v godot >/dev/null 2>&1; then
@@ -40,6 +41,17 @@ ship_licences() {
   done
 }
 
+# Launch wrappers apply DOTNET_GCgen0size=0x400000 (spec 0038).
+ship_launcher() {
+  local platform="$1" dir="$2"
+  case "$platform" in
+    linux)   install -m 0755 "$root/tools/launchers/iron-skies.sh" "$dir/iron-skies.sh" ;;
+    windows) cp "$root/tools/launchers/iron-skies.cmd" "$dir/iron-skies.cmd" ;;
+    server)  install -m 0755 "$root/tools/launchers/iron-skies-server.sh" "$dir/iron-skies-server.sh" ;;
+    *) echo "error: unknown launcher platform '$platform'" >&2; return 2 ;;
+  esac
+}
+
 mode="${1:-full}"
 case "$mode" in
   -h|--help)
@@ -47,45 +59,49 @@ case "$mode" in
     exit 0
     ;;
   --minimal)
-    mkdir -p build/minimal/linux build/minimal/windows
+    mkdir -p "$build_dir/minimal/linux" "$build_dir/minimal/windows"
 
     echo "==> Linux Minimal (Normandy sample + structures/forests; optional terrain downloaded)"
     godot --headless --path game --export-release "Linux Minimal" \
-      "$root/build/minimal/linux/iron-skies.x86_64"
+      "$build_dir/minimal/linux/iron-skies.x86_64"
 
     echo "==> Windows Minimal"
     godot --headless --path game --export-release "Windows Minimal" \
-      "$root/build/minimal/windows/iron-skies.exe"
+      "$build_dir/minimal/windows/iron-skies.exe"
 
-    ship_licences build/minimal/linux build/minimal/windows
+    ship_licences "$build_dir/minimal/linux" "$build_dir/minimal/windows"
+    ship_launcher linux "$build_dir/minimal/linux"
+    ship_launcher windows "$build_dir/minimal/windows"
     echo
-    ls -lh build/minimal/linux build/minimal/windows
+    ls -lh "$build_dir/minimal/linux" "$build_dir/minimal/windows"
     echo
     echo "Optional terrain bundles are packaged separately by tools/package_terrain.py."
     exit 0
     ;;
   --minimal-linux)
-    mkdir -p build/minimal/linux
+    mkdir -p "$build_dir/minimal/linux"
 
     echo "==> Linux Minimal (Normandy sample + structures/forests; optional terrain downloaded)"
     godot --headless --path game --export-release "Linux Minimal" \
-      "$root/build/minimal/linux/iron-skies.x86_64"
+      "$build_dir/minimal/linux/iron-skies.x86_64"
 
-    ship_licences build/minimal/linux
+    ship_licences "$build_dir/minimal/linux"
+    ship_launcher linux "$build_dir/minimal/linux"
     echo
-    ls -lh build/minimal/linux
+    ls -lh "$build_dir/minimal/linux"
     exit 0
     ;;
   --minimal-windows)
-    mkdir -p build/minimal/windows
+    mkdir -p "$build_dir/minimal/windows"
 
     echo "==> Windows Minimal"
     godot --headless --path game --export-release "Windows Minimal" \
-      "$root/build/minimal/windows/iron-skies.exe"
+      "$build_dir/minimal/windows/iron-skies.exe"
 
-    ship_licences build/minimal/windows
+    ship_licences "$build_dir/minimal/windows"
+    ship_launcher windows "$build_dir/minimal/windows"
     echo
-    ls -lh build/minimal/windows
+    ls -lh "$build_dir/minimal/windows"
     exit 0
     ;;
   full|--full)
@@ -96,17 +112,20 @@ case "$mode" in
     ;;
 esac
 
-mkdir -p build/linux build/windows build/server
+mkdir -p "$build_dir/linux" "$build_dir/windows" "$build_dir/server"
 
 echo "==> Linux"
-godot --headless --path game --export-release "Linux" "$root/build/linux/iron-skies.x86_64"
+godot --headless --path game --export-release "Linux" "$build_dir/linux/iron-skies.x86_64"
 
 echo "==> Windows"
-godot --headless --path game --export-release "Windows" "$root/build/windows/iron-skies.exe"
+godot --headless --path game --export-release "Windows" "$build_dir/windows/iron-skies.exe"
 
 echo "==> Linux dedicated server"
-godot --headless --path game --export-release "Linux Server" "$root/build/server/iron-skies-server.x86_64"
+godot --headless --path game --export-release "Linux Server" "$build_dir/server/iron-skies-server.x86_64"
 
-ship_licences build/linux build/windows build/server
+ship_licences "$build_dir/linux" "$build_dir/windows" "$build_dir/server"
+ship_launcher linux "$build_dir/linux"
+ship_launcher windows "$build_dir/windows"
+ship_launcher server "$build_dir/server"
 echo
-ls -lh build/linux build/windows build/server
+ls -lh "$build_dir/linux" "$build_dir/windows" "$build_dir/server"

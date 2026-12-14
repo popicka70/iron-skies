@@ -719,6 +719,15 @@ Logs in `/home/pavel/.cache/iron-skies/0038-followups/final`. `Auto` cap applies
 | Spitfire forward, London clear | High | `6.98` / `6.71` / `20.65` (`0.0 %`) | `12.50` / `9.85` (`2.9 %`) |
 | Spitfire forward, London clear | Ultra | `16.06` / `15.64` / `18.29` (`0.0 %`) | `18.88` / `15.72` (`5.8 %`) |
 
+#### `DOTNET_GCgen0size=0x400000` verification & launch wrappers (`feature/0038-gc-launch-wrappers`)
+
+Read-only A/B traces on `73cf3e09` (Spitfire side, London clear, `3608×2030`, logs in `/home/pavel/.cache/iron-skies/0038-followups/gc-verify`):
+
+- **120 s VSync-off A/B:** `High` `gc0/1/2` `3/3/0 → 41/10/0`, max GC pause **`20.85 → 5.46 ms`**, `>10 ms` pauses `3 → 0`, max frame **`25.64 → 11.14 ms`** (`total pause 53.26 → 87.91 ms`); `Ultra` `3/3/0 → 40/11/0`, max GC pause **`20.15 → 7.49 ms`**, `>10 ms` pauses `3 → 0`, max frame **`34.91 → 22.91 ms`**.
+- **60 s `Ultra` VSync-on A/B:** `2/2/0 → 24/6/0`, max GC pause **`19.25 → 4.88 ms`**, `>10 ms` pauses `2 → 0`, judder `0.52 → 0.41 ms`.
+- **240 s `High` soak (`0x400000`):** `69/17/0` (`42,702` frames), **`0` Gen2 collections**, max GC pause `5.93 ms` (`12.05 ms` max frame).
+- **Shipped wrappers:** `tools/launch.sh` (Linux dev), `tools/launch.cmd` (Windows dev), `tools/launchers/iron-skies.sh` / `iron-skies.cmd` / `iron-skies-server.sh` (shipped via `tools/export_builds.sh`), and `ENV DOTNET_GCgen0size=0x400000` in `Dockerfile`, all respecting any caller-supplied `DOTNET_GCgen0size`.
+
 ## Requirements and constraints
 
 - **Simulation untouched:** no change to `src/IronSkies.FlightModel/**` step results, tick rate, determinism or replay/takeoff goldens. Interpolation is a render-side read of two already-computed states.
@@ -765,11 +774,10 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 
 ## Remaining work
 
-Merged to `main` on 2026-12-14 and follow-ups closed except owner/future choices:
+Merged to `main` on 2026-12-14 and follow-ups closed (non-blocking future GPU headroom noted):
 
-1. **Done (2026-12-14):** Owner decisions applied (`frame_rate_cap = auto`, near buildings kept in mirror, `--uhd-ultra-budget` off); L5 evaluated and **rejected**; `ForestStreamer` roadside stall & `TiledDetailTerrain` lock fixed (`st_forest_ms` `15.05 → 0.51–1.45 ms`); `StructureCell.Decode`/`WaterwayData` scratch & zlib buffers pooled (`4.72 → 4.16 MB/s`); exported `.runtimeconfig.json` confirmed; world-streamer `SetFocus` moved to once per rendered frame; `Bridges` shadows disabled and 8 km `BridgeQuadrants` added (`Ultra gpu50` `16.03 → 15.10 ms`).
-2. **Open owner choice — GC tuning:** `DOTNET_GCgen0size=0x400000` (requires launcher wrapper or in-game collection pacer) to trim remaining `18–23 ms` worker/Gen1 pauses from `StructureCell.Decode` record parsing (`2–3` per minute over London).
-3. **Future GPU headroom (non-blocking):** Remaining London building GPU cost (`Bridges` no-shadow depth/opaque `~1.2 ms`, instanced `Roof*` `-1.13 ms`, baked `Blocks_Q*` `-1.03 ms`) plus moving per-lane result tables out of this spec into `docs/architecture/rendering.md`.
+1. **Done (2026-12-14):** Owner decisions applied (`frame_rate_cap = auto`, near buildings kept in mirror, `--uhd-ultra-budget` off); L5 evaluated and **rejected**; `ForestStreamer` roadside stall & `TiledDetailTerrain` lock fixed (`st_forest_ms` `15.05 → 0.51–1.45 ms`); `StructureCell.Decode`/`WaterwayData` scratch & zlib buffers pooled (`4.72 → 4.16 MB/s`); exported `.runtimeconfig.json` confirmed; world-streamer `SetFocus` moved to once per rendered frame; `Bridges` shadows disabled and 8 km `BridgeQuadrants` added (`Ultra gpu50` `16.03 → 15.10 ms`); `DOTNET_GCgen0size=0x400000` verified (`>10 ms` pauses `3 → 0`, `0` Gen2 in 240 s) and shipped in Linux/Windows/server/Docker launch wrappers.
+2. **Future GPU headroom (non-blocking):** Remaining London building GPU cost (`Bridges` no-shadow depth/opaque `~1.2 ms`, instanced `Roof*` `-1.13 ms`, baked `Blocks_Q*` `-1.03 ms`) plus moving per-lane result tables out of this spec into `docs/architecture/rendering.md`.
 
 ## Changelog
 
@@ -792,3 +800,4 @@ Merged to `main` on 2026-12-14 and follow-ups closed except owner/future choices
 - 2026-12-14 — `feature/0038-frame-pacing-followups` — Owner decisions applied: `display/frame_rate_cap` default changed to `auto` (mirror near-buildings and `--uhd-ultra-budget` off confirmed); `PacingTrace` updated so VSync-off runs stay uncapped and explicit caps override `auto`.
 - 2026-12-14 — `feature/0038-frame-pacing-followups` — L5 evaluated (`--render-thread separate` vs `safe`, 11 runs each): **rejected** (`p50`/`p99`/max worse, `64.0 ms` hitch on High VSync on, `17.50 ms` `_Process` sync stall with `FrameClockGovernor` GPU queries, `free_rid` render-thread errors & RD RID leaks in `VolumetricCloudsCompositorEffect`). `game/project.godot` kept on `Safe`.
 - 2026-12-14 — `feature/0038-frame-pacing-followups` — Fixed `ForestLayer.WriteBulk` `SetInstanceTransform` GPU readback stall (`st_forest_ms` max `15.05 → 0.51–1.45 ms`), offloaded `StepRoadside`, pooled `StructureCell.Decode`/`WaterwayData` buffers (`4.72 → 4.16 MB/s`), moved `SetFocus` to once per rendered frame (`physics_ms` `0.916 → 0.883 ms` Ultra), fixed `Bridges` shadows bug and added 8 km `BridgeQuadrants` (`Ultra` London `gpu50` `16.03 → 15.10 ms`, PSNR `63.1 dB`), and verified final 16-run matrix (`0.0–0.1 % >1.5×`).
+- 2026-12-14 — `feature/0038-gc-launch-wrappers` — Verified `DOTNET_GCgen0size=0x400000` (`>10 ms` GC pauses `3 → 0`, `max` `25.64 → 11.14 ms` High / `34.91 → 22.91 ms` Ultra over 120 s, `0` Gen2 over 240 s) and shipped Linux/Windows/server/Docker wrappers (`tools/launch.sh`, `tools/launch.cmd`, `tools/launchers/iron-skies*`, `tools/export_builds.sh`, `Dockerfile`).
