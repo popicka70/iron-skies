@@ -1,0 +1,870 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime;
+using System.Text;
+using System.Text.Json;
+using Godot;
+using IronSkies.FlightModel.Ai;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Input;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Mission;
+using IronSkies.FlightModel.Replay;
+using IronSkies.FlightModel.World;
+using IronSkies.Game.World;
+
+namespace IronSkies.Game;
+
+public partial class Main : Node3D
+{
+    private void SyncVisualsAndCameraAfterTick(double delta, in Controls playerControls, bool updateVisuals)
+    {
+        long poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
+        if (updateVisuals || _globe)
+        {
+            UpdateRenderOrigin();
+        }
+        _lastPlayerControls = playerControls;
+
+        if (updateVisuals)
+        {
+            EndRenderPoseTick();
+            Transform3D playerXform = SimBridge.ToGodot(
+                _viewOrientation, _viewPosition, _renderOrigin);
+            _aircraft.GlobalTransform = playerXform;
+            if (PerfTrace.GlobeStages)
+                PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+            double relHumidity;
+            double? ambientTempK = null;
+            double tempOffsetC = _weatherPreset?.SurfaceTemperatureOffsetC ?? 0.0;
+            if (_weatherPreset is not null && _weatherPreset.HasRegions)
+            {
+                WeatherSample wxSample = WeatherPresetDiscovery.SampleAtObserver(
+                    _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _tick * PhysicsDt, _globeFlight);
+                relHumidity = _humidityOverride >= 0.0
+                    ? _humidityOverride
+                    : FleetContrailModel.EstimateHumidity(in wxSample, _weatherPreset.Name);
+                ambientTempK = wxSample.TemperatureK;
+            }
+            else
+            {
+                relHumidity = _humidityOverride >= 0.0
+                    ? _humidityOverride
+                    : FleetContrailModel.EstimateHumidity(_weatherPreset);
+            }
+            _fleetContrails?.BeginFrame(
+                delta, _renderOrigin, relHumidity, ambientTempK, tempOffsetC, _sun);
+            _aircraft.UpdateFrom(_sim, delta, playerControls,
+                _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null,
+                _playerTarget,
+                relHumidity);
+            _fleetContrails?.UpdateAircraft(_sim, _aircraft, _renderOrigin, playerXform);
+            _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
+            UpdateStrikeTrucks();
+            _storeVisual.Update(
+                _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
+                _storeHud.StationRemaining);
+            if (AircraftVisual.UsesShowcaseCombatFx(_definition.Id))
+            {
+                _playerSmoke.Update(0.0, 0.0);
+            }
+            else
+            {
+                _playerSmoke.Update(_sim.Damage.Smoke, _sim.Damage.Fire);
+            }
+            foreach (Enemy enemy in _enemies)
+            {
+                if (AircraftVisual.UsesShowcaseCombatFx(enemy.Sim.Definition.Id))
+                {
+                    enemy.Smoke.Update(0.0, 0.0);
+                }
+                else
+                {
+                    enemy.Smoke.Update(enemy.Sim.Damage.Smoke, enemy.Sim.Damage.Fire);
+                }
+                Transform3D enemyXform = AiRenderTransform(enemy.Sim, ref enemy.Pose);
+                enemy.Visual.GlobalTransform = enemyXform;
+                enemy.Visual.UpdateFrom(enemy.Sim, delta, damageTarget: enemy.Target, relativeHumidity: relHumidity);
+                _fleetContrails?.UpdateAircraft(enemy.Sim, enemy.Visual, _renderOrigin, enemyXform);
+                enemy.Visual.Visible = !enemy.Sim.Destroyed
+                    || enemy.Sim.State.Position.Z > _heightmap.HeightAt(
+                        enemy.Sim.State.Position.X, enemy.Sim.State.Position.Y) + 2.0;
+                enemy.Visual.UpdateGroundContact(
+                    _ground, _renderOrigin, enemy.Sim.State.Position, enemy.Sim.GearPosition);
+                if (enemy.Sim.Destroyed)
+                {
+                    enemy.Down = true;
+                }
+            }
+
+            foreach (Bomber bomber in _bombers)
+            {
+                if (AircraftVisual.UsesShowcaseCombatFx(bomber.Sim.Definition.Id))
+                {
+                    bomber.Smoke.Update(0.0, 0.0);
+                }
+                else
+                {
+                    bomber.Smoke.Update(bomber.Sim.Damage.Smoke, bomber.Sim.Damage.Fire);
+                }
+                Transform3D bomberXform = AiRenderTransform(bomber.Sim, ref bomber.Pose);
+                bomber.Visual.GlobalTransform = bomberXform;
+                bomber.Visual.UpdateFrom(bomber.Sim, delta, damageTarget: bomber.Target, relativeHumidity: relHumidity);
+                _fleetContrails?.UpdateAircraft(bomber.Sim, bomber.Visual, _renderOrigin, bomberXform);
+                bomber.Visual.Visible = !bomber.Sim.Destroyed
+                    || bomber.Sim.State.Position.Z > _heightmap.HeightAt(
+                        bomber.Sim.State.Position.X, bomber.Sim.State.Position.Y) + 2.0;
+                bomber.Visual.UpdateGroundContact(
+                    _ground, _renderOrigin, bomber.Sim.State.Position, bomber.Sim.GearPosition);
+                if (bomber.Sim.Destroyed)
+                {
+                    bomber.Down = true;
+                }
+            }
+
+            foreach (Wingman wingman in _wingmen)
+            {
+                if (AircraftVisual.UsesShowcaseCombatFx(wingman.Sim.Definition.Id))
+                {
+                    wingman.Smoke.Update(0.0, 0.0);
+                }
+                else
+                {
+                    wingman.Smoke.Update(wingman.Sim.Damage.Smoke, wingman.Sim.Damage.Fire);
+                }
+                Transform3D wingmanXform = AiRenderTransform(wingman.Sim, ref wingman.Pose);
+                wingman.Visual.GlobalTransform = wingmanXform;
+                wingman.Visual.UpdateFrom(wingman.Sim, delta, relativeHumidity: relHumidity);
+                _fleetContrails?.UpdateAircraft(wingman.Sim, wingman.Visual, _renderOrigin, wingmanXform);
+                wingman.Visual.Visible = !wingman.Sim.Destroyed
+                    || wingman.Sim.State.Position.Z > _heightmap.HeightAt(
+                        wingman.Sim.State.Position.X, wingman.Sim.State.Position.Y) + 2.0;
+                wingman.Visual.UpdateGroundContact(
+                    _ground, _renderOrigin, wingman.Sim.State.Position, wingman.Sim.GearPosition);
+            }
+            _fleetContrails?.EndFrame();
+        }
+        else
+        {
+            foreach (Enemy enemy in _enemies)
+            {
+                if (enemy.Sim.Destroyed)
+                {
+                    enemy.Down = true;
+                }
+            }
+
+            foreach (Bomber bomber in _bombers)
+            {
+                if (bomber.Sim.Destroyed)
+                {
+                    bomber.Down = true;
+                }
+            }
+        }
+        if (_sim.Crashed && !_structureCrashLogged)
+        {
+            _structureCrashLogged = true;
+            double ground = _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
+            string cause = AircraftSimulator.CrashCauseLabel(_sim.CrashCause);
+            GD.Print($"[crash] {cause} impact east={_sim.State.Position.X:F1} "
+                     + $"north={_sim.State.Position.Y:F1} "
+                     + $"altitude={_sim.State.Position.Z:F1} "
+                     + $"agl={_sim.State.Position.Z - ground:F1} "
+                     + $"speed={_sim.Telemetry.SpeedMs:F1}");
+        }
+
+        if (updateVisuals)
+        {
+            _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
+            _keyLegend.Visible = _hudVisible;
+            if (!_hudVisible)
+            {
+                _message.Visible = false;
+                _compassPanel.Visible = false;
+                _enginePanel.Visible = false;
+                _telemetryGraphPanel.Visible = false;
+                _visualCaptionsPanel.Visible = false;
+                if (_kneeboardPanel is not null)
+                {
+                    _kneeboardPanel.Visible = false;
+                }
+                if (_cinemaCameraBadge is not null)
+                {
+                    _cinemaCameraBadge.Visible = false;
+                }
+            }
+            _viewRange.Tick(delta);
+            if (_renderOrigin.Globe is { } rangeGlobe)
+            {
+                _clouds?.SetOuterRange(
+                    rangeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
+            }
+
+            if (_headlessFastForward)
+            {
+                UpdateWorldStreamerFocus();
+            }
+
+            UpdateFlakAndSearchlightFx(delta);
+
+            poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
+            UpdateCamera(delta);
+            if (PerfTrace.GlobeStages)
+                PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
+
+            _weatherVisual?.Update(
+                _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
+                _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
+                _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
+                _aircraft.CanopyOpenFraction);
+
+            if (_pilotGVisionOverlay is not null)
+            {
+                double normalG = _demoGLoadOverride ?? _sim.Telemetry.LoadFactorG;
+                bool inCockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
+                _pilotGVisionOverlay.Step(normalG, delta, inCockpit);
+            }
+
+            if (_sortieDebriefPanel is not null && !GetTree().Paused && !_replaying)
+            {
+                UpdateSortieDebrief(delta);
+            }
+
+            if (_demoStrafeImpactsMode is not null && !ShouldSuppressDemoStrafeImpacts())
+            {
+                UpdateDemoStrafeImpacts();
+            }
+
+            UpdateAudioFromScene(delta);
+        }
+    }
+
+    private void UpdateWorldStreamerFocus()
+    {
+        if (_sim is null || _lastFocusUpdateTick == _tick)
+        {
+            return;
+        }
+
+        _lastFocusUpdateTick = _tick;
+        _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
+        long osmStart = Stopwatch.GetTimestamp();
+        _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
+            _sim.State.Position.Z);
+        _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        double osmMilliseconds =
+            (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
+        if (osmMilliseconds > 16.0)
+        {
+            GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_quitAfterInit)
+        {
+            return;
+        }
+
+        RenderPoseWithoutTick();
+
+        if (!TickQuitAndGlobeProfile(delta))
+        {
+            return;
+        }
+        if (!TickBenchmarkMode(delta))
+        {
+            return;
+        }
+        if (!TickTraversalTest())
+        {
+            return;
+        }
+
+        // Stream-stall: reset the shared per-frame streaming budget and log the
+        // per-subsystem breakdown of the frame that just ended (one frame of lag: the
+        // streamers run after Main in the same idle frame). Both are no-ops when
+        // --perf-trace is off, except the budget reset which is always needed.
+        PerfTrace.MarkFrameStart(delta);
+        PerfTrace.LogSlowFrame(delta * 1000.0);
+        StreamBudget.BeginFrame();
+        PerfTrace.BeginFrame();
+        if (!_headlessFastForward && _mapEditor is not { IsEditing: true })
+        {
+            UpdateWorldStreamerFocus();
+        }
+
+        TickPerfMonitorsAndBoxes(delta);
+
+        _graphLastFrameMs = delta * 1000.0;
+        if (_graphLastFrameMs > _graphMaxFrameMs)
+        {
+            _graphMaxFrameMs = _graphLastFrameMs;
+        }
+
+        EmitTelemetry(delta);
+
+        // The HUD is not a hot path: update it at 10 Hz and reuse one builder.
+        _captionDeltaAccum += delta;
+        _hudTimer += delta;
+        if (_hudTimer < 0.1)
+        {
+            return;
+        }
+
+        _hudTimer = 0.0;
+        UpdateHudBannersAndScreenshots();
+    }
+
+    private bool TickQuitAndGlobeProfile(double delta)
+    {
+
+        // --quit-after <s>: wall-clock quit so a headless probe of a normal sortie
+        // ends cleanly (the test flags quit on their own verdict). Default off.
+        if (_quitAfterSeconds > 0.0 || _globeProfileFrames is not null)
+        {
+            double elapsed = delta;
+            if (_globeProfileFrames is not null)
+            {
+                long now = Stopwatch.GetTimestamp();
+                elapsed = _globeProfileTimestamp == 0 ? 0 :
+                    Stopwatch.GetElapsedTime(_globeProfileTimestamp, now).TotalSeconds;
+                _globeProfileTimestamp = now;
+            }
+            _quitAfterElapsed += elapsed;
+            if (_quitAfterElapsed >= 1.0)
+            {
+                _globeProfileFrames?.Add(elapsed * 1000);
+                if (PerfTrace.GlobeStages)
+                    PerfTrace.SampleGlobeStages(GetViewport().GetViewportRid());
+            }
+            if (_quitAfterSeconds > 0 && _quitAfterElapsed >= _quitAfterSeconds)
+            {
+                PrintGlobeProfile();
+                GD.Print($"[quit-after] {_quitAfterElapsed:F1} s elapsed; quitting");
+                _mapEditor?.FlushOnExit();
+                if (_mapEditorShowcase)
+                {
+                    _mapEditor?.Model.MarkSaved();
+                }
+                _sessionPersistence?.FlushAndClose(_tick * PhysicsDt, (uint)_tick, _backupSessionDest);
+                _quitAfterInit = true;
+                GetTree().Quit();
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool TickBenchmarkMode(double delta)
+    {
+
+        if (_benchmarkMode)
+        {
+            long now = Stopwatch.GetTimestamp();
+            double frameMs = _benchmarkLastTimestamp == 0
+                ? delta * 1000.0
+                : Stopwatch.GetElapsedTime(_benchmarkLastTimestamp, now).TotalMilliseconds;
+            _benchmarkLastTimestamp = now;
+            double dtSec = frameMs / 1000.0;
+            if (_benchmarkWarmupElapsed < _benchmarkWarmupSeconds)
+            {
+                _benchmarkWarmupElapsed += dtSec;
+            }
+            else
+            {
+                _benchmarkMeasureElapsed += dtSec;
+                _benchmarkWindow.RecordFrame(frameMs);
+                if (_benchmarkMeasureElapsed >= _benchmarkSeconds || _benchmarkWindow.IsFull)
+                {
+                    BenchmarkSummary summary = _benchmarkWindow.ComputeSummary();
+                    GD.Print(string.Format(
+                        CultureInfo.InvariantCulture,
+                        "[benchmark] preset={0} frames={1} min_ms={2:F2} mean_ms={3:F2} p50_ms={4:F2} p95_ms={5:F2} p99_ms={6:F2} max_ms={7:F2} fps={8:F1}",
+                        GraphicsQualityModel.ToConfigString(GameSettings.GraphicsQuality),
+                        summary.FrameCount,
+                        summary.MinMs,
+                        summary.MeanMs,
+                        summary.P50Ms,
+                        summary.P95Ms,
+                        summary.P99Ms,
+                        summary.MaxMs,
+                        summary.EffectiveFps));
+                    _quitAfterInit = true;
+                    GetTree().Quit(0);
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private bool TickTraversalTest()
+    {
+
+        if (_traversalTest)
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (_traversalWarmupFrames < 3)
+            {
+                _traversalWarmupFrames++;
+                _traversalLastTimestamp = now;
+                _traversalRecordedDistance = _traversalDistanceMeters;
+            }
+            else if (_traversalLastTimestamp == 0)
+            {
+                _traversalLastTimestamp = now;
+                _traversalRecordedDistance = _traversalDistanceMeters;
+            }
+            else
+            {
+                double frameMs = Stopwatch.GetElapsedTime(_traversalLastTimestamp, now).TotalMilliseconds;
+                _traversalLastTimestamp = now;
+                double distDelta = Math.Max(0.0, _traversalDistanceMeters - _traversalRecordedDistance);
+                _traversalRecordedDistance = _traversalDistanceMeters;
+                var queues = new StreamingQueueDepths(
+                    _terrain.PendingChunkCount,
+                    _structures.PendingCount,
+                    _forests.PendingCount,
+                    _terrain.PendingWaterCount,
+                    _terrain.PendingOrthoCount);
+                _traversalModel.RecordSample(frameMs, distDelta, frameMs * 0.001, in queues);
+                if (_traversalModel.TotalDistanceMeters >= _traversalKm * 1000.0)
+                {
+                    _structuresFinished = true;
+                }
+            }
+
+            if (_structuresFinished && !_traversalReported)
+            {
+                _traversalReported = true;
+                TraversalSummary summary = _traversalModel.ComputeSummary(
+                    targetDistanceMeters: _traversalKm * 1000.0);
+                GD.Print(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "[traversal] theatre={0} globe={1} dist_km={2:F2} duration_s={3:F1} frames={4} fps={5:F1} min_ms={6:F2} mean_ms={7:F2} p50_ms={8:F2} p95_ms={9:F2} p99_ms={10:F2} max_ms={11:F2} hitches_16ms={12} hitches_33ms={13} hitches_50ms={14} peak_chunks={15} peak_struct={16} peak_forest={17} peak_water={18} peak_ortho={19} pass={20}",
+                    _heightmap.Meta.Id,
+                    _globe,
+                    summary.TotalDistanceKm,
+                    summary.DurationSeconds,
+                    summary.FrameCount,
+                    summary.EffectiveFps,
+                    summary.MinMs,
+                    summary.MeanMs,
+                    summary.P50Ms,
+                    summary.P95Ms,
+                    summary.P99Ms,
+                    summary.MaxMs,
+                    summary.Hitches16Ms,
+                    summary.Hitches33Ms,
+                    summary.Hitches50Ms,
+                    summary.PeakPendingChunks,
+                    summary.PeakPendingStructures,
+                    summary.PeakPendingForests,
+                    summary.PeakPendingWater,
+                    summary.PeakPendingOrtho,
+                    summary.Passed));
+                _quitAfterInit = true;
+                GetTree().Quit(summary.Passed ? 0 : 1);
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void TickPerfMonitorsAndBoxes(double delta)
+    {
+
+        // Strike-test shots must be checked every frame, before the 10 Hz HUD early-return.
+        if (_strikeShotsDir is not null)
+        {
+            UpdateStrikeShots();
+        }
+
+        // Gunner-test shots (spec 0011 S2b) are checked every frame too.
+        if (_gunnerShotsDir is not null)
+        {
+            UpdateGunnerShots();
+        }
+
+        // The player hit flash (a gunner round hit the player) fades over a few frames.
+        // Guarded: it is not built with --gunner-no-visuals.
+        if (_playerHitFlash is not null)
+        {
+            if (_playerHitFlashTimer > 0.0)
+            {
+                _playerHitFlashTimer -= delta;
+                _playerHitFlash.Visible = _playerHitFlashTimer > 0.0;
+            }
+            else if (_playerHitFlash.Visible)
+            {
+                _playerHitFlash.Visible = false;
+            }
+        }
+
+        // Rework goal 1: [perf] once a second in the gunner test — the steady-state frame
+        // time, the tracer/flash counts and the draw calls, so the gunner visuals' cost is
+        // measurable (run with and without --gunner-no-visuals for the comparison).
+        if (_gunnerTest)
+        {
+            _perfFrameSumMs += delta * 1000.0;
+            _perfFrameCount++;
+            _perfTimer += delta;
+            if (_perfTimer >= 1.0)
+            {
+                double avg = _perfFrameSumMs / _perfFrameCount;
+                int drawCalls = (int)Performance.GetMonitor(
+                    Performance.Monitor.RenderTotalDrawCallsInFrame);
+                // Stream-stall diagnostic: main-thread process time (all _Process
+                // callbacks) vs the frame delta. When frameMs is 33 but processMs is
+                // ~6 the frame is GPU/vsync-bound, not main-thread streaming.
+                double processMs = Performance.GetMonitor(
+                    Performance.Monitor.TimeProcess) * 1000.0;
+                GD.Print($"[perf] frameMs={avg:F2} processMs={processMs:F2} "
+                    + $"tracers={_combat.TracerCount} "
+                    + $"flashes={_gunnerVisual.ActiveFlashCount} drawCalls={drawCalls}");
+                _perfTimer = 0.0;
+                _perfFrameSumMs = 0.0;
+                _perfFrameCount = 0;
+            }
+        }
+
+        // Render-stall: sample the five pipeline-compilation monitors every frame and
+        // log the per-second sum/max next to the frame time. A 33 ms frame that lines up
+        // with a non-zero pipeline count is a first-use pipeline compile (the orchestrator
+        // hypothesis); a zero count with the stall still present rules it out. The
+        // monitors are RenderingServer-wide, so this also covers the second spawn.
+        if (PerfTrace.Enabled)
+        {
+            SamplePipelineMonitors(delta);
+        }
+
+        // Render-stall: one extra ResetFlight (a second spawn at the same point) after
+        // --perf-respawn seconds, so the same spawn runs twice in one process.
+        if (_perfRespawnAt > 0.0 && !_perfRespawnDone)
+        {
+            _perfRespawnTimer += delta;
+            if (_perfRespawnTimer >= _perfRespawnAt)
+            {
+                _perfRespawnDone = true;
+                GD.Print($"[perf-respawn] second spawn at {_perfRespawnTimer:F1} s");
+                ResetFlight();
+            }
+        }
+
+        // --perf-box measurement scene (spec 0011 W2-09 follow-up): once a second log the
+        // draw calls, the mean frame time and the mean fixed-step sim cost, then quit after
+        // the requested duration. The escorts follow the leader so the 36 + 16 mix stays in
+        // the same LOD band. Draw calls are read from the previous frame (the same monitor
+        // the gunner [perf] line uses), so a real GPU window is required.
+        if (_perfBox)
+        {
+            UpdatePerfEscorts();
+            _perfBoxFrameSumMs += delta * 1000.0;
+            _perfBoxFrameCount++;
+            _perfBoxTimer += delta;
+            _perfBoxElapsed += delta;
+            if (_perfBoxTimer >= 1.0)
+            {
+                if (!_perfBoxSurfacesLogged)
+                {
+                    _perfBoxSurfacesLogged = true;
+                    // Match the terrain-free gallery the 2,877 figure was measured in: hide
+                    // the streamed terrain/forest/OSM meshes (the sim keeps _ground) so the
+                    // draw-call count is the aircraft cost, not the ~1,000-call terrain base.
+                    if (_worldRoot is not null)
+                    {
+                        _worldRoot.Visible = false;
+                    }
+                    if (_bombers.Count > 0)
+                    {
+                        GD.Print($"[perf-box] surfaces bomber0={CountSurfaces(_bombers[0].Visual)}");
+                    }
+                    if (_perfEscortVisuals.Count > 0)
+                    {
+                        GD.Print($"[perf-box] surfaces escort0={CountSurfaces(_perfEscortVisuals[0])}");
+                    }
+                }
+                double avgFrame = _perfBoxFrameSumMs / _perfBoxFrameCount;
+                double avgSim = _perfBoxSimSteps > 0 ? _perfBoxSimSumMs / _perfBoxSimSteps : 0.0;
+                int drawCalls = (int)Performance.GetMonitor(
+                    Performance.Monitor.RenderTotalDrawCallsInFrame);
+                // VRAM for the merge-on vs --no-merge comparison (rework defect 2:
+                // per-instance merged meshes would multiply the buffer memory).
+                long videoMem = (long)Performance.GetMonitor(
+                    Performance.Monitor.RenderVideoMemUsed);
+                long textureMem = (long)Performance.GetMonitor(
+                    Performance.Monitor.RenderTextureMemUsed);
+                long bufferMem = (long)Performance.GetMonitor(
+                    Performance.Monitor.RenderBufferMemUsed);
+                GD.Print($"[perf-box] t={_perfBoxElapsed:F1} size={_bombers.Count} "
+                    + $"escorts={_perfEscortVisuals.Count} drawCalls={drawCalls} "
+                    + $"frameMs={avgFrame:F2} simMs={avgSim:F3} simSteps={_perfBoxSimSteps} "
+                    + $"vram={videoMem / 1048576.0:F1}MiB tex={textureMem / 1048576.0:F1}MiB "
+                    + $"buf={bufferMem / 1048576.0:F1}MiB");
+                _perfBoxTimer = 0.0;
+                _perfBoxFrameSumMs = 0.0;
+                _perfBoxFrameCount = 0;
+                _perfBoxSimSumMs = 0.0;
+                _perfBoxSimSteps = 0;
+            }
+
+            if (_perfBoxElapsed >= _perfSeconds && !_perfBoxQuit)
+            {
+                _perfBoxQuit = true;
+                GD.Print($"[perf-box] done t={_perfBoxElapsed:F1} size={_bombers.Count} "
+                    + $"escorts={_perfEscortVisuals.Count}");
+                PrintGlobeProfile();
+                GetTree().Quit();
+            }
+        }
+
+        // --warmup-test: spawn the five probe types ~20 s in and log each first-appearance
+        // frame (the frame that paid the build). Runs before the HUD early-return so it
+        // sees every frame.
+        if (_warmupTest)
+        {
+            RunWarmupTest(delta);
+        }
+    }
+
+    private void UpdateHudBannersAndScreenshots()
+    {
+        Vector2 viewport = GetViewport().GetVisibleRect().Size;
+        _crosshair.Position = new Vector2(viewport.X * 0.5f - 16.0f, viewport.Y * 0.5f - 18.0f);
+        _message.Position = new Vector2(viewport.X * 0.5f - 210.0f, viewport.Y * 0.5f + 48.0f);
+        bool allBanditsDown = EnemiesDown() == _enemies.Count && _enemies.Count > 0;
+        bool allBombersDown = _bombers.Count > 0 && BombersDown() == _bombers.Count;
+        bool missionOver = _mission is { Active: false };
+        bool showCrashBanner = _sim.Crashed && !IsAutomatedOrHeadlessRun();
+        bool takeoffPrompt = HudMessagePolicy.ShouldShowTakeoffPrompt(
+            _hudVisible, _replaying, _sim.Telemetry.OnGround, _tick);
+        _message.Visible = HudMessagePolicy.ShouldShowBanner(
+            _hudVisible, _playerDown || showCrashBanner, allBanditsDown, allBombersDown, missionOver,
+            _replaying, _sim.Telemetry.OnGround, _tick);
+        AccessibilityPalette palette = GameSettings.CurrentPalette;
+        if (showCrashBanner)
+        {
+            _message.Size = new Vector2(560.0f, 84.0f);
+            _message.Position = new Vector2(viewport.X * 0.5f - 280.0f, viewport.Y * 0.34f);
+            _message.Text = FormatCrashBanner(_sim.CrashCause);
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
+        }
+        else if (_mission is { Failed: true })
+        {
+            _message.Size = new Vector2(420.0f, 44.0f);
+            _message.Text = LocalizationService.Tr("hud.banner.mission_failed");
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
+        }
+        else if (_mission is { Complete: true })
+        {
+            _message.Size = new Vector2(420.0f, 44.0f);
+            _message.Text = LocalizationService.Tr("hud.banner.mission_complete", _mission.ElapsedText());
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
+        }
+        else if (_playerDown)
+        {
+            _message.Size = new Vector2(420.0f, 44.0f);
+            _message.Text = LocalizationService.Tr("hud.banner.shot_down_resetting");
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Danger));
+        }
+        else if (!_replaying && _sim.Telemetry.OnGround && _tick > 30)
+        {
+            _message.Size = new Vector2(420.0f, 44.0f);
+            _message.Text = LocalizationService.Tr("hud.banner.takeoff_prompt");
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Caution));
+        }
+        else if (allBombersDown)
+        {
+            _message.Size = new Vector2(420.0f, 44.0f);
+            _message.Text = LocalizationService.Tr("hud.banner.bombers_down");
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
+        }
+        else if (allBanditsDown)
+        {
+            _message.Size = new Vector2(420.0f, 44.0f);
+            _message.Text = LocalizationService.Tr("hud.banner.all_bandits_down");
+            _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
+        }
+
+        UpdateHud();
+
+        if (_screenshotPath is not null && !_screenshotStarted && _tick >= _screenshotTicks)
+        {
+            _screenshotStarted = true;
+            if (HasUserFlag("--lod-pair"))
+                CaptureLodPair(_screenshotPath, forest: false);
+            else if (HasUserFlag("--forest-lod-pair"))
+                CaptureLodPair(_screenshotPath, forest: true);
+            else
+                CaptureScreenshot(_screenshotPath, quit: !_traversalTest);
+        }
+    }
+
+    private void UpdateFlakAndSearchlightFx(double delta)
+    {
+        if (_flakFx is null)
+        {
+            return;
+        }
+
+        if (_takeoffTest || _missionTest || _strikeTest || _formationTest || _gunnerTest
+            || _destructionTest || _warmupTest || _benchmarkMode || _perfBox
+            || _replaying || _structuresTest || _forestsTest || _traversalTest
+            || _damageTest || _mapEditorMode)
+        {
+            _flakFx.HideAll();
+            return;
+        }
+
+        bool flakEnabled = _flakFlag
+            || _missionKind == MissionKind.Bomber
+            || _missionKind == MissionKind.Strike;
+        bool searchlightsEnabled = _searchlightsFlag
+            || _missionKind == MissionKind.Bomber
+            || _missionKind == MissionKind.Strike
+            || _airfields.ActiveCount > 0
+            || _structures.IsEnabled;
+
+        double playerE = _sim.State.Position.X;
+        double playerN = _sim.State.Position.Y;
+        double playerAlt = _sim.State.Position.Z;
+
+        bool hasTarget = false;
+        double tgtE = playerE;
+        double tgtN = playerN;
+        double tgtAlt = playerAlt;
+        double focusE = playerE;
+        double focusN = playerN;
+
+        int aliveBombers = 0;
+        double sumBE = 0.0;
+        double sumBN = 0.0;
+        double sumBAlt = 0.0;
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            Bomber b = _bombers[i];
+            if (b.Down || b.Sim.Destroyed)
+            {
+                continue;
+            }
+
+            aliveBombers++;
+            sumBE += b.Sim.State.Position.X;
+            sumBN += b.Sim.State.Position.Y;
+            sumBAlt += b.Sim.State.Position.Z;
+        }
+
+        if (aliveBombers > 0)
+        {
+            hasTarget = true;
+            tgtE = sumBE / aliveBombers;
+            tgtN = sumBN / aliveBombers;
+            tgtAlt = sumBAlt / aliveBombers;
+            focusE = 0.5 * (playerE + tgtE);
+            focusN = 0.5 * (playerN + tgtN);
+        }
+        else if (_missionKind == MissionKind.Strike && _missionTargets.Count > 0)
+        {
+            double se = 0.0;
+            double sn = 0.0;
+            double sa = 0.0;
+            for (int i = 0; i < _missionTargets.Count; i++)
+            {
+                Vec3 p = CombatGridPosition(_missionTargets[i].Position);
+                se += p.X;
+                sn += p.Y;
+                sa += p.Z;
+            }
+
+            double inv = 1.0 / _missionTargets.Count;
+            hasTarget = true;
+            tgtE = se * inv;
+            tgtN = sn * inv;
+            tgtAlt = Math.Max(sa * inv + 220.0, playerAlt);
+            focusE = 0.5 * (playerE + tgtE);
+            focusN = 0.5 * (playerN + tgtN);
+        }
+        else if (!_sim.Telemetry.OnGround)
+        {
+            hasTarget = true;
+            tgtE = playerE;
+            tgtN = playerN;
+            tgtAlt = playerAlt;
+        }
+
+        if (flakEnabled)
+        {
+            _flakFx.ClearFlakAnchors();
+            if (aliveBombers > 0)
+            {
+                int stride = Math.Max(1, _bombers.Count / 6);
+                int added = 0;
+                for (int i = 0; i < _bombers.Count && added < 6; i += stride)
+                {
+                    Bomber b = _bombers[i];
+                    if (b.Down || b.Sim.Destroyed)
+                    {
+                        continue;
+                    }
+
+                    Vec3 bp = b.Sim.State.Position;
+                    Vec3 bv = b.Sim.State.VelocityEnu;
+                    _flakFx.AddFlakAnchor(
+                        bp.X, bp.Y, bp.Z,
+                        bv.X, bv.Y, bv.Z,
+                        radiusScale: 1.0f,
+                        seed: unchecked((uint)(i + 1) * 0x9E3779B9u));
+                    added++;
+                }
+            }
+            else if (_missionKind == MissionKind.Strike && _missionTargets.Count > 0)
+            {
+                _flakFx.AddFlakAnchor(
+                    tgtE, tgtN, tgtAlt,
+                    0.0, 0.0, 0.0,
+                    radiusScale: 1.2f,
+                    seed: 0x57A1CE01u);
+            }
+            else if (_flakFlag)
+            {
+                Vec3 vel = _sim.State.VelocityEnu;
+                double hSpeed = Math.Sqrt(vel.X * vel.X + vel.Y * vel.Y);
+                double fwdE = hSpeed > 5.0 ? vel.X / hSpeed : 0.0;
+                double fwdN = hSpeed > 5.0 ? vel.Y / hSpeed : 1.0;
+                _flakFx.AddFlakAnchor(
+                    playerE + fwdE * 520.0,
+                    playerN + fwdN * 520.0,
+                    Math.Max(playerAlt, _heightmap.HeightAt(playerE, playerN) + 250.0),
+                    vel.X, vel.Y, vel.Z,
+                    radiusScale: 1.0f,
+                    seed: 0xF1AC0001u);
+            }
+        }
+
+        _flakFx.StepFx(
+            _tick * PhysicsDt,
+            delta,
+            focusE,
+            focusN,
+            flakEnabled,
+            searchlightsEnabled,
+            hasTarget,
+            tgtE,
+            tgtN,
+            tgtAlt);
+    }
+}

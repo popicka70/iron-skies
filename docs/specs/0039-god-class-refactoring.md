@@ -41,7 +41,7 @@ Baseline inventory across the whole repo: `40` C# files (`src/`, `game/scripts/`
 5. [x] Refactor `game/scripts/AircraftVisual.cs` (`<= 1,200` lines per file).
 6. [x] Refactor `game/scripts/Launcher.cs` (`<= 1,200` lines per file).
 7. [x] Refactor `game/scripts/World/StructureStreamer.cs` (`<= 1,200` lines per file).
-8. [ ] Refactor `game/scripts/Main.cs` (`<= 1,200` lines per file).
+8. [x] Refactor `game/scripts/Main.cs` (`<= 1,200` lines per file).
 9. [ ] Update wiki `covers:` globs, `owner-preferences.md`, `AGENTS.md`, and close spec `0039`.
 
 ## Acceptance and verification
