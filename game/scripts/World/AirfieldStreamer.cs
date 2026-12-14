@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
@@ -22,6 +24,7 @@ public sealed partial class AirfieldStreamer : Node3D
     private readonly Dictionary<int, Airfield> _active = new();
     private readonly List<int> _toActivate = new(4);
     private readonly List<int> _toDeactivate = new(4);
+    private readonly List<PendingBuild> _building = new(2);
     private readonly string _theatreId;
     private readonly string? _profileOverride;
     private readonly string? _surfaceOverride;
@@ -32,6 +35,14 @@ public sealed partial class AirfieldStreamer : Node3D
     private Func<WeatherPreset?>? _weatherProvider;
     private VolumetricCloudShadowBinding _volumetricCloudShadow;
     private bool _hasAppliedVolumetricCloudShadow;
+
+    /// <summary>An airfield node whose construction is spread over frames (spec 0038 L6).</summary>
+    private sealed class PendingBuild
+    {
+        public int Index;
+        public Airfield Node = null!;
+        public IEnumerator Steps = null!;
+    }
 
     internal AirfieldStreamer(
         ITerrainSource terrain,
@@ -148,6 +159,10 @@ public sealed partial class AirfieldStreamer : Node3D
             {
                 node.QueueFree();
             }
+            else
+            {
+                CancelBuild(idx);
+            }
         }
 
         for (int i = 0; i < _toActivate.Count; i++)
@@ -158,6 +173,17 @@ public sealed partial class AirfieldStreamer : Node3D
                 continue;
             }
 
+            if (IsBuilding(idx))
+            {
+                if (!immediate)
+                {
+                    continue;
+                }
+
+                // A synchronous request (spawn, teleport) finishes the airfield now.
+                CancelBuild(idx);
+            }
+
             AirfieldPlacementSpec spec = _airfields[idx];
             _airfieldSurface?.WarmAirfield(idx);
             AirfieldSurfaceProfile profile = ResolveProfile(in spec);
@@ -165,24 +191,111 @@ public sealed partial class AirfieldStreamer : Node3D
             {
                 Name = $"Airfield_{spec.Id}",
             };
-            airfield.Build(_terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps);
-            AddChild(airfield);
-            if (_globe is not null)
+            if (immediate)
             {
-                airfield.ProjectRunway(_globe);
-            }
-            else
-            {
-                airfield.SyncWeatherSurfaces();
+                airfield.Build(_terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps);
+                Activate(idx, airfield);
+                continue;
             }
 
-            if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
+            // Streaming in flight: a whole airfield costs 25-55 ms on the main thread, so it is
+            // built a phase per frame while still outside the tree (it lies ~28 km away) and
+            // added once complete, which is the order the synchronous path uses.
+            _building.Add(new PendingBuild
             {
-                airfield.SetVolumetricCloudShadowMap(in _volumetricCloudShadow, force: true);
-            }
-
-            _active[idx] = airfield;
+                Index = idx,
+                Node = airfield,
+                Steps = airfield.BuildSteps(
+                    _terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps),
+            });
         }
+    }
+
+    /// <summary>Main-thread time one frame may spend building an airfield in flight.</summary>
+    private const double BuildSliceMilliseconds = 1.5;
+
+    public override void _Process(double delta)
+    {
+        if (_building.Count == 0)
+        {
+            return;
+        }
+
+        // One slice per frame: steps run until the slice is spent (at least one always runs, so a
+        // starved shared budget cannot stop the build).
+        long start = Stopwatch.GetTimestamp();
+        double slice = Math.Min(BuildSliceMilliseconds, StreamBudget.RemainingMilliseconds);
+        PendingBuild build = _building[0];
+        do
+        {
+            if (!build.Steps.MoveNext())
+            {
+                _building.RemoveAt(0);
+                Activate(build.Index, build.Node);
+                break;
+            }
+        }
+        while (Stopwatch.GetElapsedTime(start).TotalMilliseconds < slice);
+
+        StreamBudget.Consume(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+    }
+
+    public override void _ExitTree()
+    {
+        // Pending nodes are not in the tree yet, so tearing the tree down does not free them.
+        for (int i = 0; i < _building.Count; i++)
+        {
+            _building[i].Node.Free();
+        }
+
+        _building.Clear();
+    }
+
+    private bool IsBuilding(int index)
+    {
+        for (int i = 0; i < _building.Count; i++)
+        {
+            if (_building[i].Index == index)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void CancelBuild(int index)
+    {
+        for (int i = 0; i < _building.Count; i++)
+        {
+            if (_building[i].Index == index)
+            {
+                _building[i].Node.Free();
+                _building.RemoveAt(i);
+                return;
+            }
+        }
+    }
+
+    /// <summary>Adds a fully built airfield to the tree and makes it the active node for its index.</summary>
+    private void Activate(int idx, Airfield airfield)
+    {
+        AddChild(airfield);
+        if (_globe is not null)
+        {
+            airfield.ProjectRunway(_globe);
+        }
+        else
+        {
+            airfield.SyncWeatherSurfaces();
+        }
+
+        if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
+        {
+            airfield.SetVolumetricCloudShadowMap(in _volumetricCloudShadow, force: true);
+        }
+
+        _active[idx] = airfield;
     }
 
     private AirfieldSurfaceProfile ResolveProfile(in AirfieldPlacementSpec spec)
