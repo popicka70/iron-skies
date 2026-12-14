@@ -19,11 +19,15 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests" / "python"))
 
 import pacing_modes_table  # noqa: E402
-from test_pacing_report import accumulate_ticks, write_trace  # noqa: E402
+from test_pacing_report import TICK_MS, accumulate_ticks, write_trace  # noqa: E402
 
 
 def frames(intervals: list[float]) -> list[dict]:
-    return [{"frame_ms": f, "ticks": t} for f, t in zip(intervals, accumulate_ticks(intervals))]
+    out = []
+    for f, t in zip(intervals, accumulate_ticks(intervals)):
+        sim = t * TICK_MS  # the drawn pose advances by whole physics ticks
+        out.append({"frame_ms": f, "ticks": t, "sim_ms": sim, "shown_ms": sim, "shown_cam_ms": sim})
+    return out
 
 
 class PacingModesTableTests(unittest.TestCase):
@@ -51,6 +55,20 @@ class PacingModesTableTests(unittest.TestCase):
         self.assertGreater(row["off_modal_pct"], 15.0)
         self.assertIn("1x:", row["cadence"])
         self.assertIn("2x:", row["cadence"])
+
+    def test_onscreen_judder_is_zero_when_motion_matches_the_screen_time(self) -> None:
+        # 80 fps, three whole 240 Hz ticks per frame: the pose advances 12.5 ms and stays 12.5 ms.
+        path = write_trace(self.dir / "locked.csv", frames([12.5] * 2000), vsync="Enabled")
+        row = pacing_modes_table.row(path)
+        self.assertLess(row["onscreen_judder_ms"], 0.1)
+        self.assertLess(row["judder_vrr_ms"], 0.1)
+
+    def test_onscreen_judder_grows_with_refresh_quantisation(self) -> None:
+        # 130 fps (ticks accumulate to whole numbers) on 160 Hz: durations of 1 and 2 refreshes alternate.
+        interval = 1000.0 / 130.0
+        path = write_trace(self.dir / "mixed.csv", frames([interval] * 3000), vsync="Enabled")
+        row = pacing_modes_table.row(path)
+        self.assertGreater(row["onscreen_judder_ms"], 1.5)
 
     def test_interval_spread_of_an_imprecise_limiter_is_reported(self) -> None:
         # A limiter that oversleeps every tenth frame by 1.5 ms.
