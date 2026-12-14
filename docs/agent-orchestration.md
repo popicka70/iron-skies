@@ -420,12 +420,13 @@ review (re-measure with `tools/pacing_bench.sh`, read the diff, gate). **Merging
 | --- | --- | --- | --- | --- |
 | P0 harness | integration worktree | Opus | `0038-p0-harness.md` | merged (`924a7118`), reviewed |
 | L1 interpolation | `0038-l1-interpolation` | Opus | `0038-l1-interpolation.md` | merged 2026-12-14, reviewed |
-| L2 cockpit spikes | `0038-l2-cockpit-spikes` | Opus | `0038-l2-cockpit-spikes.md` | launched 2026-12-13 night |
-| L3 GPU budget | `0038-l3-gpu-budget` | Sonnet | `0038-l3-gpu-budget.md` | launched 2026-12-13 night |
+| L2 cockpit spikes | `0038-l2-cockpit-spikes` | Opus | `0038-l2-cockpit-spikes.md` | reported 03:40; sent back (keep the near city in the mirror, audio underrun check) |
+| L3 GPU budget | `0038-l3-gpu-budget` | Sonnet | `0038-l3-gpu-budget.md` | merged 2026-12-14, reviewed |
 | L4 pacing settings | `0038-l4-pacing-settings` | Sonnet | `0038-l4-pacing-settings.md` | merged 2026-12-14, reviewed |
-| L8 frame clock + auto cap | `0038-l8-frame-clock` | Opus | `0038-l8-frame-clock.md` | launched 2026-12-14 03:30 |
-| L7 head tracking | `0038-l7-head-tracking` | Sonnet | `0038-l7-head-tracking.md` | launched 2026-12-14 01:45 |
-| L5 render thread, L6 GC | not created yet | Sonnet | `0038-l5…`, `0038-l6…` | wave 2: L6 after L2 |
+| L8 frame clock + auto cap | `0038-l8-frame-clock` | Opus | `0038-l8-frame-clock.md` | merged 2026-12-14, reviewed |
+| L7 head tracking | `0038-l7-head-tracking` | Sonnet | `0038-l7-head-tracking.md` | merged 2026-12-14, reviewed |
+| L6 stall + GC | `0038-l6-gc` | Sonnet | `0038-l6-gc.md` | launched 2026-12-14 03:50 (scope: OSM focus stall, London allocators) |
+| L5 render thread | not created | Sonnet | `0038-l5-render-thread.md` | not started (no GPU time left in the first night) |
 
 Polish noted on review: the S5b smoke column reads as discrete puffs (effects pass later).
 
