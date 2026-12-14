@@ -159,10 +159,13 @@ public static class VolumetricCloudModel
         PrimarySteps: 48,
         LightSteps: 6);
 
+    // Spec 0038 L3: CheckerboardSize 2 (a quarter of the rays per frame, history fills the rest) saves
+    // 3.6 ms in the London storm at 3608x2030 and the frames stay within PSNR 53-62 dB of the full march
+    // in three moving views (storm sideways, convective sky, storm with a rotating camera).
     private static readonly VolumetricCloudQualityConfig UltraQuality = new(
         Preset: GraphicsQualityPreset.Ultra,
         ResolutionScale: 0.50,
-        CheckerboardSize: 1,
+        CheckerboardSize: 2,
         PrimarySteps: 64,
         LightSteps: 6);
 

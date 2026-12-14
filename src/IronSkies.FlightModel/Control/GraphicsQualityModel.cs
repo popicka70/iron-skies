@@ -317,7 +317,9 @@ public static class GraphicsQualityModel
         SdfgiBounceFeedback: 0.48,
         SdfgiEnergy: 0.90,
         StructureDetailScale: 1.00,
-        SsaoHalfSize: false,
+        // Spec 0038 L3: half-resolution SSAO costs 0.85-0.91 ms less at 3608x2030 and its frames match
+        // the full-resolution ones within the run-to-run noise (PSNR 64-71 dB, A/A 61-70 dB).
+        SsaoHalfSize: true,
         DirectionalShadowBlendSplits: true);
 
     public static GraphicsQualityProfile ProfileFor(GraphicsQualityPreset preset) => preset switch

@@ -137,11 +137,12 @@ public sealed class GraphicsQualityModelTests
     public void ProfileFlagsThatReplacedPresetComparisonsKeepTheirValues()
     {
         // Spec 0038 L3: SSAO resolution, split blending and the cloud preset moved from
-        // "Preset < Ultra" style comparisons in the applier into the profile; values are unchanged.
+        // "Preset < Ultra" style comparisons in the applier into the profile. Ultra now runs SSAO at
+        // half resolution too (measured invisible: PSNR >= 64 dB against full resolution in three views).
         foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
         {
             GraphicsQualityProfile p = GraphicsQualityModel.ProfileFor(preset);
-            Assert.Equal(preset < GraphicsQualityPreset.Ultra, p.SsaoHalfSize);
+            Assert.True(p.SsaoHalfSize);
             Assert.Equal(preset >= GraphicsQualityPreset.Ultra, p.DirectionalShadowBlendSplits);
             Assert.Equal(preset, GraphicsQualityModel.CloudQualityPreset(in p));
         }

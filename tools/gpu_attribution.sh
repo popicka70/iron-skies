@@ -52,6 +52,9 @@ variant_flags() {
     # screen-space effects
     no-ssao) echo "--no-ssao" ;;
     ssao-half) echo "--ssao-half" ;;
+    ssao-full) echo "--ssao-full" ;;
+    cloud-checker-1) echo "--cloud-checker 1" ;;
+    before-l3) echo "--ssao-full --cloud-checker 1" ;;   # Ultra as it was before spec 0038 L3
     ssao-q2) echo "--ssao-quality 2" ;;
     no-ssil) echo "--no-ssil" ;;
     no-ssao-ssil) echo "--no-ssao --no-ssil" ;;
@@ -111,7 +114,7 @@ variant_flags() {
   esac
 }
 
-ALL_VARIANTS=(base aa-msaa2 aa-fxaa aa-smaa aa-none no-ssao ssao-half ssao-q2 no-ssil no-ssao-ssil no-glow
+ALL_VARIANTS=(base aa-msaa2 aa-fxaa aa-smaa aa-none no-ssao ssao-half ssao-full before-l3 ssao-q2 no-ssil no-ssao-ssil no-glow
   no-volfog volfog-64 volfog-no-temporal no-clouds cloud-steps-48 cloud-light-4 cloud-checker-2
   cloud-scale-025 cloud-high no-shadows shadow-filter-medium shadow-filter-low shadow-atlas-2048
   shadow-atlas-8192 shadow-dist-3500 shadow-no-blend shadow-high no-structures no-forests
@@ -172,6 +175,8 @@ for v in "${ONLY[@]}"; do
   variant_flags "${v%-r[0-9]*}" >/dev/null || { echo "gpu_attribution.sh: unknown variant '$v' (see --list)" >&2; exit 2; }
 done
 
+# GPU_ATTR_EXTRA="--weather 05-central-europe-convection" adds game flags to every run (a different sky).
+EXTRA_ALL="${GPU_ATTR_EXTRA:-}"
 [ -n "$RES" ] && export PACING_RESOLUTION="$RES"
 tag_res=""
 [ -n "$RES" ] && tag_res=".$RES"
@@ -193,7 +198,7 @@ if [ "$MODE" = sweep ]; then
           chunk=$((chunk + 1))
           tag="s-$chunk$tag_res"
           "$BENCH" "$OUT" --scenario "$(scen_name "$scenario")" --quality "$quality" --seconds 900 --warmup 2 \
-            --extra "--gpu-sweep $spec${SHOTS:+ --gpu-sweep-shots $SHOTS/$scenario.$quality/c$chunk}" --suffix "$tag" 2>&1 | grep -E '^==|WARNING' || true
+            --extra "--gpu-sweep $spec${SHOTS:+ --gpu-sweep-shots $SHOTS/$scenario.$quality/c$chunk} $EXTRA_ALL" --suffix "$tag" 2>&1 | grep -E '^==|WARNING' || true
           grep '^\[gpu-sweep\]' "$OUT/$(scen_name "$scenario").$quality.vsync-off.$tag.log" | sed 's/^/   /'
           n=0; spec=""
         fi
@@ -222,7 +227,7 @@ for scenario in "${SCENARIOS[@]}"; do
           suffix="f-$variant$tag_res"; seconds=24 ;;
       esac
       "$BENCH" "$OUT" --scenario "$(scen_name "$scenario")" --quality "$quality" --seconds "$seconds" --warmup "$warmup" \
-        --extra "$flags" --suffix "$suffix" 2>&1 | grep -E '^==|^   |WARNING' | grep -v '^trace' || true
+        --extra "$flags $EXTRA_ALL" --suffix "$suffix" 2>&1 | grep -E '^==|^   |WARNING' | grep -v '^trace' || true
     done
   done
 done

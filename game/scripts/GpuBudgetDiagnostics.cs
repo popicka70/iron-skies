@@ -14,7 +14,8 @@ namespace IronSkies.Game;
 /// after <see cref="GraphicsQualityApplier.Apply"/> (and again whenever it re-runs).
 /// <list type="bullet">
 /// <item><c>--no-ssil</c>, <c>--no-glow</c>, <c>--no-shadows</c>, <c>--no-shadow-blend</c>, <c>--no-precipitation</c></item>
-/// <item><c>--ssao-half</c>, <c>--ssao-quality 0..4</c></item>
+/// <item><c>--ssao-half</c>, <c>--ssao-full</c> (the pre-0038-L3 Ultra), <c>--ssao-quality 0..4</c>; <c>--cloud-checker 1</c> restores the
+/// pre-0038-L3 Ultra cloud march</item>
 /// <item><c>--shadow-atlas N</c>, <c>--shadow-distance M</c>, <c>--shadow-filter hard|very-low|low|medium|high|ultra</c></item>
 /// <item><c>--volfog-size N</c> (volume width and depth), <c>--no-volfog-temporal</c></item>
 /// <item><c>--cloud-steps N</c>, <c>--cloud-light-steps N</c>, <c>--cloud-checker N</c>, <c>--cloud-scale F</c>, <c>--cloud-max-extent N</c></item>
@@ -38,6 +39,7 @@ internal static class GpuBudgetDiagnostics
     internal static bool NoPrecipitation { get; private set; }
     internal static bool NoVolFogTemporal { get; private set; }
     internal static bool SsaoHalf { get; private set; }
+    internal static bool SsaoFull { get; private set; }
     internal static int SsaoQuality { get; private set; } = -1;
     internal static int ShadowAtlas { get; private set; }
     internal static double ShadowDistance { get; private set; }
@@ -82,6 +84,7 @@ internal static class GpuBudgetDiagnostics
         NoPrecipitation = hasFlag("--no-precipitation");
         NoVolFogTemporal = hasFlag("--no-volfog-temporal");
         SsaoHalf = hasFlag("--ssao-half");
+        SsaoFull = hasFlag("--ssao-full");
         SsaoQuality = ParseInt(readOption("--ssao-quality"), -1);
         ShadowAtlas = ParseInt(readOption("--shadow-atlas"), 0);
         ShadowDistance = ParseDouble(readOption("--shadow-distance"));
@@ -142,11 +145,11 @@ internal static class GpuBudgetDiagnostics
             RenderingServer.DirectionalSoftShadowFilterSetQuality(filter);
         }
 
-        if (SsaoHalf || SsaoQuality >= 0)
+        if (SsaoHalf || SsaoFull || SsaoQuality >= 0)
         {
             GraphicsQualityProfile profile = GraphicsQualityModel.ProfileFor(GameSettings.GraphicsQuality);
             int quality = SsaoQuality >= 0 ? SsaoQuality : profile.SsaoQuality;
-            bool half = SsaoHalf || profile.Preset < GraphicsQualityPreset.Ultra;
+            bool half = !SsaoFull && (SsaoHalf || profile.SsaoHalfSize);
             RenderingServer.EnvironmentSetSsaoQuality(
                 quality switch
                 {
