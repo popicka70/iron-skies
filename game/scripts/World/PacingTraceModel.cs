@@ -54,6 +54,12 @@ public struct PacingFrame
     public int DrawCalls;
     public long OriginEpoch;
     public double SpeedMps;
+    /// <summary>Engine frame clock: the process delta Godot handed to this frame (spec 0038 L8).</summary>
+    public double EngineMs;
+    /// <summary>1 when Godot's delta smoothing was on for this frame, else 0 (spec 0038 L8).</summary>
+    public int Smoothing;
+    /// <summary><c>Engine.MaxFps</c> this frame (0 = uncapped; changes under the automatic cap).</summary>
+    public int CapFps;
 }
 
 /// <summary>
@@ -73,7 +79,7 @@ public sealed class PacingTraceBuffer
         "subviewports", "view_yaw_deg", "view_pitch_deg", "ht_packets", "ht_age_ms",
         "st_terrain_ms", "st_far_ms", "st_struct_ms", "st_osm_ms", "st_forest_ms", "st_water_ms",
         "st_aircraft_ms", "pend_chunks", "pend_struct", "pend_forest", "pend_water",
-        "draw_calls", "origin_epoch", "speed_mps",
+        "draw_calls", "origin_epoch", "speed_mps", "engine_ms", "smoothing", "cap_fps",
     ];
 
     private readonly PacingFrame[] _frames;
@@ -153,6 +159,7 @@ public sealed class PacingTraceBuffer
         Int(b, f.PendForest); Int(b, f.PendWater); Int(b, f.DrawCalls);
         b.Append(',').Append(f.OriginEpoch.ToString(c));
         Num(b, f.SpeedMps, "F3");
+        Num(b, f.EngineMs, "F4"); Int(b, f.Smoothing); Int(b, f.CapFps);
 
         static void Num(StringBuilder sb, double v, string format)
         {

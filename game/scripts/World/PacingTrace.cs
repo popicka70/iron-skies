@@ -288,6 +288,9 @@ public sealed class PacingTrace
             f.DrawCalls = (int)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame);
             f.OriginEpoch = _sample.OriginEpoch;
             f.SpeedMps = Math.Sqrt(_sample.Velocity.Dot(_sample.Velocity));
+            f.EngineMs = _host.GetProcessDeltaTime() * 1000.0;
+            f.Smoothing = OS.DeltaSmoothing ? 1 : 0;
+            f.CapFps = Engine.MaxFps;
             if (!_buffer.TryAppend(in f))
             {
                 _truncated = true;
