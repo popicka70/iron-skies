@@ -2014,7 +2014,7 @@ public partial class Main : Node3D
         ApplyGraphicsQuality();
         if (GetViewport() is { } mainViewport && !_viewportSizeHooked)
         {
-            _lastUhdHighActive = GraphicsQualityApplier.IsUhdHighViewport(
+            _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
                 GameSettings.GraphicsQuality, mainViewport);
             mainViewport.SizeChanged += OnViewportSizeChanged;
             _viewportSizeHooked = true;
@@ -7879,6 +7879,7 @@ public partial class Main : Node3D
         double handoffMs = (Stopwatch.GetTimestamp() - handoffStart) * 1000.0 / Stopwatch.Frequency;
         GD.Print($"[spawn] handoff={handoffMs:0.0} ms (terrainFocus={setFocusMs:0.0} ms terrainPrewarm={terrainPrewarmMs:0.0} ms streamers={streamersMs:0.0} ms)");
         _pacing?.MarkHandoff();
+        GpuBudgetDiagnostics.MarkHandoff();
         CompactHeapForFlight();
     }
 
@@ -9477,17 +9478,19 @@ public partial class Main : Node3D
             _diagAaScale = Mathf.Clamp(aaScale, 0.25f, 2.0f);
         }
         _diagShadowMedium = HasUserFlag("--shadow-medium");
+        GpuBudgetDiagnostics.Parse(HasUserFlag, ReadUserOption);
+        GpuBudgetDiagnostics.AddProbes(this, ApplyGpuSweepStep, ReadUserOption);
 
         GraphicsQualityApplier.Apply(
             _environment, GetViewport(), _sun, GameSettings.GraphicsQuality, moon: _moon);
-        _lastUhdHighActive = GraphicsQualityApplier.IsUhdHighViewport(
+        _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
         ApplyDiagnosticQualityOverrides();
     }
 
     private void OnViewportSizeChanged()
     {
-        bool uhdHigh = GraphicsQualityApplier.IsUhdHighViewport(
+        bool uhdHigh = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
         if (uhdHigh != _lastUhdHighActive)
         {
@@ -9522,6 +9525,48 @@ public partial class Main : Node3D
             RenderingServer.DirectionalSoftShadowFilterSetQuality(
                 RenderingServer.ShadowQuality.SoftMedium);
         }
+
+        GpuBudgetDiagnostics.Apply(_environment, _sun, _moon);
+    }
+
+    /// <summary>
+    /// Spec 0038 (L3) <c>--gpu-sweep</c> step: sets every GPU-budget diagnostic from <paramref name="args"/>
+    /// (the command-line vocabulary: <c>--no-ssao</c>, <c>--aa-mode msaa2</c>, <c>--no-clouds</c>,
+    /// <c>--no-structures</c>, ...), so one process can measure many switches.
+    /// </summary>
+    private void ApplyGpuSweepStep(string[] args)
+    {
+        bool Has(string name) => Array.IndexOf(args, name) >= 0;
+        string? Read(string name)
+        {
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+
+        _diagNoSsao = Has("--no-ssao");
+        _diagNoVolFog = Has("--no-volfog");
+        _diagNoMsaa = Has("--no-msaa");
+        _diagAaMode = Read("--aa-mode")?.Trim().ToLowerInvariant();
+        _diagAaKeepSsao = Has("--aa-keep-ssao");
+        _diagAaScale = 1.0f;
+        _diagShadowMedium = Has("--shadow-medium");
+        GpuBudgetDiagnostics.Parse(Has, Read);
+        if (_weatherVisual is not null)
+        {
+            _weatherVisual.ForceDisableVolumetricFog = _diagNoVolFog;
+        }
+
+        if (_volumetricClouds is not null)
+        {
+            _volumetricClouds.Enabled = !Has("--no-clouds");
+        }
+
+        _structures.Visible = !Has("--no-structures");
+        _forests.Visible = !Has("--no-forests");
+        _precipitation?.ApplyDiagnosticVisibility();
+        ApplyGraphicsQuality();
+        _forests.SetShadowsEnabled(!Has("--no-forest-shadows")
+            && GameSettings.GraphicsQuality >= GraphicsQualityPreset.High);
     }
 
     /// <summary>
@@ -9629,7 +9674,7 @@ public partial class Main : Node3D
             moon: _moon,
             volumetric: vol,
             structures: _structures);
-        _lastUhdHighActive = GraphicsQualityApplier.IsUhdHighViewport(
+        _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
         ApplyDiagnosticQualityOverrides();
     }

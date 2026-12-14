@@ -54,6 +54,19 @@ public enum GraphicsAntiAliasingSetting
 }
 
 /// <summary>
+/// How <c>Ultra</c> gives up GPU time at 4K (spec 0038 L3, owner decision pending): see
+/// <see cref="GraphicsQualityModel.UhdUltraBudgetProfile"/>.
+/// </summary>
+public enum UhdUltraBudgetMode
+{
+    /// <summary>Keeps MSAA 4x and every detail setting; drops SSAO and SSIL (the same trade as 4K <c>High</c>).</summary>
+    AoOff = 0,
+
+    /// <summary>Keeps SSAO (half resolution); drops SSIL, MSAA 4x to 2x on Automatic AA, High-quality volumetric clouds.</summary>
+    KeepAo = 1,
+}
+
+/// <summary>
 /// Screen-space (post-process) anti-aliasing filter.
 /// </summary>
 public enum GraphicsScreenSpaceAa
@@ -111,7 +124,10 @@ public readonly record struct GraphicsQualityProfile(
     double SdfgiMinCellSize = 2.5,
     double SdfgiBounceFeedback = 0.0,
     double SdfgiEnergy = 0.0,
-    double StructureDetailScale = 1.0);
+    double StructureDetailScale = 1.0,
+    bool SsaoHalfSize = true,
+    bool DirectionalShadowBlendSplits = false,
+    GraphicsQualityPreset? VolumetricCloudQuality = null);
 
 /// <summary>
 /// Deterministic frame-time statistics collected across a fixed benchmark window.
@@ -300,7 +316,11 @@ public static class GraphicsQualityModel
         SdfgiMinCellSize: 2.0,
         SdfgiBounceFeedback: 0.48,
         SdfgiEnergy: 0.90,
-        StructureDetailScale: 1.00);
+        StructureDetailScale: 1.00,
+        // Spec 0038 L3: half-resolution SSAO costs 0.85-0.91 ms less at 3608x2030 and its frames match
+        // the full-resolution ones within the run-to-run noise (PSNR 64-71 dB, A/A 61-70 dB).
+        SsaoHalfSize: true,
+        DirectionalShadowBlendSplits: true);
 
     public static GraphicsQualityProfile ProfileFor(GraphicsQualityPreset preset) => preset switch
     {
@@ -310,6 +330,43 @@ public static class GraphicsQualityModel
         GraphicsQualityPreset.Ultra => UltraProfile,
         _ => HighProfile,
     };
+
+    /// <summary>The preset volumetric clouds render with (the profile's own preset unless overridden).</summary>
+    public static GraphicsQualityPreset CloudQualityPreset(in GraphicsQualityProfile profile) =>
+        profile.VolumetricCloudQuality ?? profile.Preset;
+
+    /// <summary>
+    /// Spec 0038 (L3) proposal, default off (<c>--uhd-ultra-budget</c>): <c>Ultra</c> at <c>&gt;= 4.5M</c>
+    /// pixels, the counterpart of the 4K <c>High</c> rule. Measurements and crop sheets are in the
+    /// spec's "L3 results". SSAO and SSIL share a normal-roughness pre-pass, so dropping only one of
+    /// them saves 1.2-1.5 ms while dropping both saves about 5-6 ms. Other presets are returned unchanged.
+    /// </summary>
+    public static GraphicsQualityProfile UhdUltraBudgetProfile(
+        in GraphicsQualityProfile ultra,
+        UhdUltraBudgetMode mode = UhdUltraBudgetMode.AoOff)
+    {
+        if (ultra.Preset != GraphicsQualityPreset.Ultra)
+        {
+            return ultra;
+        }
+
+        return mode switch
+        {
+            UhdUltraBudgetMode.KeepAo => ultra with
+            {
+                SsilEnabled = false,
+                SsaoHalfSize = true,
+                AntiAliasing = GraphicsAntiAliasingMode.Msaa2x,
+                MsaaSamples = 2,
+                VolumetricCloudQuality = GraphicsQualityPreset.High,
+            },
+            _ => ultra with
+            {
+                SsaoEnabled = false,
+                SsilEnabled = false,
+            },
+        };
+    }
 
     public static GraphicsQualityPreset ParsePreset(string? value) =>
         TryParsePreset(value, out GraphicsQualityPreset preset) ? preset : DefaultPreset;

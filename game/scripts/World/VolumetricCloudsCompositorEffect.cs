@@ -631,6 +631,13 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         VolumetricCloudQualityConfig qualityCfg = VolumetricCloudModel.QualityFor(state.Quality);
         (int lowW, int lowH) = VolumetricCloudModel.ComputeLowResolution(
             fullSize.X, fullSize.Y, state.Quality);
+        if (GpuBudgetDiagnostics.AnyCloudOverride)
+        {
+            // Spec 0038 L3 diagnostic (--cloud-steps/-light-steps/-checker/-scale/-max-extent).
+            qualityCfg = GpuBudgetDiagnostics.Override(in qualityCfg);
+            (lowW, lowH) = VolumetricCloudModel.ComputeLowResolution(
+                fullSize.X, fullSize.Y, in qualityCfg, GpuBudgetDiagnostics.CloudMaxExtent);
+        }
         Vector2I lowSize = new(lowW, lowH);
 
         bool resized = EnsureResolutionBuffers(rd, fullSize, lowSize);

@@ -58,7 +58,10 @@ scenario_flags() {  # <name> -> game flags (after the scene)
 }
 
 COMMON=(--no-fullscreen --air-start --autopilot --no-hud --theatre europe-1944 --bandits 0 --wingmen 0)
-WINDOW=(--windowed --resolution 3840x2160)
+# PACING_RESOLUTION=WxH changes the window (default 3840x2160); PACING_ENGINE_ARGS="--gpu-profile"
+# adds engine arguments (spec 0038 L3, tools/gpu_attribution.sh).
+WINDOW=(--windowed --resolution "${PACING_RESOLUTION:-3840x2160}")
+read -r -a ENGINE_ARGS <<< "${PACING_ENGINE_ARGS:-}"
 
 summary_line() {  # <tag> <log>
   python3 - "$1" "$2" <<'PY'
@@ -98,7 +101,7 @@ run_one() {
     probe_pid=$!
   fi
   cd "$ROOT" || return 2
-  timeout "$RUN_TIMEOUT" godot --path game "${WINDOW[@]}" scenes/Main.tscn -- \
+  timeout "$RUN_TIMEOUT" godot --path game "${WINDOW[@]}" "${ENGINE_ARGS[@]}" scenes/Main.tscn -- \
     "${COMMON[@]}" --quality "$quality" "${scen_args[@]}" "$@" \
     --pacing-trace "$out/$tag.csv" --pacing-warmup "$warmup" --pacing-seconds "$seconds" \
     --pacing-vsync "$vsync" --pacing-screenshot "$out/$tag.png" >"$out/$tag.log" 2>&1
