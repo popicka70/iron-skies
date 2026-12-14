@@ -138,8 +138,20 @@ public sealed partial class StructureStreamer : Node3D
             StructureCell.Line line = data.Lines[job.LineIndex];
             if (!LineInClearZone(line, originEast, originNorth))
             {
+                int cellX = request.Kind == Kind.Cell ? request.X : 0;
+                int cellY = request.Kind == Kind.Cell ? request.Y : 0;
+                if ((line.Flags & StructureCell.LineBridge) != 0
+                    && line.Bridge != StructureCell.Bridge.None
+                    && request.Kind == Kind.Cell)
+                {
+                    job.BridgeIds ??= new HashSet<ulong>();
+                    job.BridgeIds.Add(BridgeGeometry.ComputeCellBridgeId(cellX, cellY, line));
+                }
+
                 StructureNetwork.AddLine(
-                    job.Roads, job.Bridges, line, frame, _map, isBlock: request.Kind == Kind.Block);
+                    job.Roads, job.Bridges, line, frame, _map,
+                    isBlock: request.Kind == Kind.Block,
+                    cellX: cellX, cellY: cellY, segmentedDamage: _destructionState);
             }
 
             job.LineIndex++;

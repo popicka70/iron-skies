@@ -194,6 +194,12 @@ public static partial class LandmarkKit
 
         /// <summary>Optional dam crest altitude override in local metres above baseY.</summary>
         public float? CrestAltitudeMeters { get; init; }
+
+        /// <summary>Optional authored string ID (e.g. "barrage-de-vezins") for dam bay layout lookup.</summary>
+        public string LandmarkId { get; init; } = "";
+
+        /// <summary>Optional segmented damage reader for multi-section bridges and dams.</summary>
+        public ISegmentedDamageReader? SegmentedDamage { get; init; }
     }
 
     [ThreadStatic]

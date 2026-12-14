@@ -133,15 +133,17 @@ public sealed class StructurePhase5Tests
     }
 
     [Fact]
-    public void LandmarkDamageSelector_RespectsDeferredBridgesAndDamsAndAuthoredFallbacks()
+    public void LandmarkDamageSelector_SelectsSegmentedBridgeDamAndAuthoredFallbacks()
     {
-        // Deferred bridges & dams must never mutate in v1.
+        // Spec 0040: bridges & dams transition through Intact -> Light (scorched) -> ProceduralGutted (segmented breach).
         Assert.Equal(LandmarkVisualMode.ProceduralIntact,
-            LandmarkDamageSelector.SelectVisualMode("bridge_arch", hasAuthoredModel: false, hasRuinGlb: false, DamageStage.Rubble));
-        Assert.Equal(LandmarkVisualMode.ProceduralIntact,
-            LandmarkDamageSelector.SelectVisualMode("bridge_bascule", hasAuthoredModel: false, hasRuinGlb: false, DamageStage.Gutted));
-        Assert.Equal(LandmarkVisualMode.AuthoredIntact,
-            LandmarkDamageSelector.SelectVisualMode("dam", hasAuthoredModel: true, hasRuinGlb: true, DamageStage.Rubble));
+            LandmarkDamageSelector.SelectVisualMode("bridge_arch", hasAuthoredModel: false, hasRuinGlb: false, DamageStage.Intact));
+        Assert.Equal(LandmarkVisualMode.AuthoredScorched,
+            LandmarkDamageSelector.SelectVisualMode("bridge_bascule", hasAuthoredModel: true, hasRuinGlb: false, DamageStage.Light));
+        Assert.Equal(LandmarkVisualMode.ProceduralGutted,
+            LandmarkDamageSelector.SelectVisualMode("bridge_bascule", hasAuthoredModel: true, hasRuinGlb: false, DamageStage.Gutted));
+        Assert.Equal(LandmarkVisualMode.ProceduralGutted,
+            LandmarkDamageSelector.SelectVisualMode("dam", hasAuthoredModel: false, hasRuinGlb: false, DamageStage.Rubble));
 
         // Procedural landmark stages.
         Assert.Equal(LandmarkVisualMode.ProceduralIntact,

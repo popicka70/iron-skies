@@ -382,6 +382,7 @@ public sealed partial class StructureStreamer : Node3D
         public DamageStage AppliedStage;
         public byte AppliedScorch;
         public byte AppliedBreach;
+        public uint AppliedSegmentedRev;
         public int GeometryInstances;
         public long Triangles;
         public long Bytes;
@@ -495,6 +496,7 @@ public sealed partial class StructureStreamer : Node3D
         public List<NetMesh>? QuadrantMeshes;
         public Vector4 CommitFade;
         public float CommitRangeEnd;
+        public HashSet<ulong>? BridgeIds;
         public readonly List<TrackedGeometry> TrackedGeometries = new();
     }
 
@@ -512,6 +514,7 @@ public sealed partial class StructureStreamer : Node3D
         public bool Shadows;
         public List<CellGeometryBatch>? Batches;
         public List<BlockGeometryBatch>? BlockBatches;
+        public HashSet<ulong>? BridgeIds;
         public readonly List<TrackedGeometry> TrackedGeometries = new();
     }
 

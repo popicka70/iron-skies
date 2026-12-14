@@ -290,7 +290,8 @@ public static partial class StructureNetwork
 
     /// <summary>Adds one network line; returns the number of height samples taken.</summary>
     public static int AddLine(NetMesh roads, NetMesh bridges, StructureCell.Line line,
-        in Frame frame, ITerrainSource map, bool isBlock = false)
+        in Frame frame, ITerrainSource map, bool isBlock = false,
+        int cellX = 0, int cellY = 0, ISegmentedDamageReader? segmentedDamage = null)
     {
         if (line.Points.Length < 4)
         {
@@ -300,7 +301,7 @@ public static partial class StructureNetwork
         if ((line.Flags & StructureCell.LineBridge) != 0
             && line.Bridge != StructureCell.Bridge.None)
         {
-            return AddBridge(bridges, line, frame, map);
+            return AddBridge(bridges, line, frame, map, cellX, cellY, segmentedDamage);
         }
 
         List<Sample> samples = Densify(line, frame, DrapeStep);
