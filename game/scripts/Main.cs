@@ -10949,6 +10949,10 @@ public partial class Main : Node3D
         {
             _inGameMenu.ShowConfirmationForScreenshot();
         }
+        else if (HasUserFlag("--menu-settings"))
+        {
+            _inGameMenu.ShowSettingsForScreenshot();
+        }
 
         await ToSignal(
             GetTree().CreateTimer(0.5, processAlways: true),

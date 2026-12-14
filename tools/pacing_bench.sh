@@ -21,6 +21,7 @@
 # high+ultra, off). spit-headtrack-london-clear runs tools/opentrack_feed.py (60 Hz, yaw
 # +90 deg with a +-10 deg sweep) on UDP port $PACING_HT_PORT (default 5242, never 4242)
 # and enables head tracking by flag (--head-tracking --opentrack-port), without look lock.
+# PACING_DRM_PROBE=1 additionally records tools/drm_vrr_probe.py (read-only DRM VRR state) to <tag>.drm.log.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -86,11 +87,15 @@ run_one() {
   shift 7
   local scen_args
   read -r -a scen_args <<< "$(scenario_flags "$scenario")"
-  local feed_pid=""
+  local feed_pid="" probe_pid=""
   if [ "$scenario" = spit-headtrack-london-clear ]; then
     python3 "$ROOT/tools/opentrack_feed.py" --hz 60 --port "$HT_PORT" --seconds $((RUN_TIMEOUT + 30)) \
       >"$out/$tag.feed.log" 2>&1 &
     feed_pid=$!
+  fi
+  if [ "${PACING_DRM_PROBE:-0}" = 1 ]; then  # read-only: is the output in variable refresh? (spec 0038, L4)
+    python3 "$ROOT/tools/drm_vrr_probe.py" --watch "$RUN_TIMEOUT" --interval 2 >"$out/$tag.drm.log" 2>&1 &
+    probe_pid=$!
   fi
   cd "$ROOT" || return 2
   timeout "$RUN_TIMEOUT" godot --path game "${WINDOW[@]}" scenes/Main.tscn -- \
@@ -101,6 +106,10 @@ run_one() {
   if [ -n "$feed_pid" ]; then
     kill "$feed_pid" 2>/dev/null
     wait "$feed_pid" 2>/dev/null
+  fi
+  if [ -n "$probe_pid" ]; then
+    kill "$probe_pid" 2>/dev/null
+    wait "$probe_pid" 2>/dev/null
   fi
   return "$rc"
 }

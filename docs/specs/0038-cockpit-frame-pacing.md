@@ -117,6 +117,85 @@ Main-thread allocation unchanged (`2.25–2.28 MB/s` London High in every mode, 
 
 Wiki delta proposal (`rendering-and-performance.md`, Non-Negotiable Invariants): **Render-time poses (spec 0038 L1):** never place a visual from `_sim.State` directly; aircraft, cameras and anything derived from them use the render pose (`RenderPoseTrack`, `_viewPosition`/`_viewOrientation`) and time-shifted bodies use `RenderTimeOffsetSeconds`, at Godot's fixed-step remainder with physics jitter fix `0`; `--pose-mode latest` reproduces the tick-quantised frames. Judge motion against a held refresh (`refresh_judder`), not `frame_ms`, which includes CPU-side pre-draw variation.
 
+### L4 results
+
+**What shipped (defaults unchanged).** Two persisted settings, `display/vsync_mode` (`on` default, `adaptive`, `mailbox`, `off`) and `display/frame_rate_cap` (`off` default, `refresh`, `half_refresh`, `third_refresh`, `60`, `90`, `120`), in the launcher Settings (a row under *Graphics quality*) and the in-game settings (under *Fullscreen*), five locales. `DisplayPacingApplier` applies them (`DisplayServer.WindowSetVsyncMode`, `Engine.MaxFps`) from `GameSettings.ApplyDisplay()` (launcher, `Main` and `MultiplayerMain` at startup, so those two carry no apply hunk) and from both menus on every change. `--globe-profile`, `--traversal-test`, `--benchmark`, `--pacing-trace` and the headless display server skip the settings, so their own VSync/cap rules keep winning; `--vsync-mode` / `--frame-cap` override one run without saving. `DisplayPacingModel.ResolveCapFps` (engine-free, unit-tested) gives the nearest whole fps of refresh/n (159.98 Hz: 160 / 80 / 53) and `0` (uncapped) when the refresh is unknown. The defaults leave the engine's own state: the launcher logs `[display] vsync=on engine=Enabled cap=off maxFps=0 refresh=159.98`. Evidence from an isolated profile: `--display-settings-selftest adaptive:half_refresh` drives the launcher options like a click and prints `engine vsync=Adaptive maxFps=80`; `settings.cfg` then holds `[display]` `vsync_mode="adaptive"`, `frame_rate_cap="half_refresh"`; a second start without flags logs `[display] vsync=adaptive engine=Adaptive cap=half_refresh maxFps=80`; a windowed multiplayer client with `--vsync-mode mailbox --frame-cap half_refresh` logs `engine=Mailbox maxFps=80`. Screenshots at 1600×900 in English and Czech (launcher `--open-settings --launcher-shot`, in-game `--menu-shot … --menu-settings`) show both rows without crowding. The refresh rate is read when the settings are applied (start, menu change, fullscreen toggle), not when the window moves to another monitor.
+
+**Method.** `tools/pacing_settings_bench.sh <out> --set probe|windowed|fullscreen` calls `pacing_bench.sh` once per run under the GPU lock (new trace flags `--pacing-cap <setting>` and `--pacing-window-mode windowed|fullscreen|exclusive`; the trace meta gains `window_mode`); `tools/pacing_modes_table.py` makes the tables. Spitfire cockpit sideways, `europe-1944`, 25 s after an 8 s warm-up, isolated profile, 3840×2160 window (KWin maximizes it: 3608×2030 rendered; fullscreen renders 3840×2160, +14 % pixels), 159.98 Hz. **Off-modal** is the modelled share of displayed frames not at the modal on-screen duration (`pacing_report.py` model: each refresh shows the newest finished frame). **On-screen judder** is the RMS, in ms, of (time the drawn pose advances − time it stays on screen) under the same model. Both come from CPU-side idle-pass timestamps, not from the panel: they rank modes, they do not measure what the monitor shows. Logs and CSVs: `~/.cache/iron-skies/0038-l4-pacing-settings/matrix/{probe,windowed,fullscreen,fullscreen-sofia,rounding,rawcap,repeat}/`.
+
+**What the engine reports versus what happens (Wayland, KWin, RADV).** `WindowGetVsyncMode()` returns the requested mode for all four (`Enabled`, `Adaptive`, `Mailbox`, `Disabled`), so it cannot reveal a fallback. Sofia `High` runs 190 fps uncapped and tells the modes apart:
+
+| Mode | fps | interval p50 / p95 / p99 ms | never shown | VRR samples |
+|---|---|---|---|---|
+| windowed, VSync off | 190.5 | 5.18 / 6.30 / 8.32 | 16.8 % | - |
+| windowed, VSync on | 160.0 | 6.23 / 7.33 / 8.72 | 4.8 % | - |
+| windowed, adaptive | 160.0 | 6.22 / 7.31 / 8.84 | 4.7 % | - |
+| windowed, mailbox | 190.8 | 5.18 / 6.25 / 8.26 | 16.9 % | - |
+| fullscreen, VSync off | 173.7 | 5.72 / 6.91 / 8.46 | - | 24/25 |
+| fullscreen, VSync on | 159.9 | 6.26 / 7.35 / 7.75 | - | 24/25 |
+| fullscreen, VSync on, cap 157 | 157.0 | 6.37 / 7.52 / 7.75 | - | 23/25 |
+
+`adaptive` behaves exactly like `on` (160.0 fps, same cadence); `mailbox` behaves like `off` (no 160 fps ceiling; 17 % of the frames are rendered and never shown). Below 160 fps both change nothing (next table).
+
+**Windowed, 160 Hz fixed refresh.**
+
+| Scenario | Preset | Mode | fps | interval p50 / p95 / p99 ms | on-screen cadence (refreshes per frame) | off-modal | on-screen judder RMS |
+|---|---|---|---|---|---|---|---|
+| London clear | High | VSync on, no cap (today) | 130.3 | 7.48 / 10.20 / 10.91 | 1×77 2×23 | 22.9 % | 2.94 |
+| London clear | High | on + `half_refresh` (80) | 80.0 | 12.49 / 13.47 / 14.21 | 1×5 2×90 3×5 | 10.4 % | 2.02 |
+| London clear | High | on + `third_refresh` (53) | 53.0 | 18.88 / 19.80 / 20.34 | 2×3 3×92 4×5 | 7.7 % | 2.54 |
+| London clear | High | adaptive | 130.2 | 7.47 / 10.35 / 10.91 | 1×77 2×23 | 23.0 % | 2.93 |
+| London clear | High | mailbox | 130.3 | 7.48 / 10.26 / 11.00 | 1×77 2×23 | 22.9 % | 2.95 |
+| London clear | High | off + `half_refresh` (80) | 80.0 | 12.51 / 13.43 / 14.11 | 1×5 2×90 3×5 | 10.5 % | 2.02 |
+| London clear | Ultra | VSync on, no cap (today) | 55.4 | 17.29 / 21.07 / 23.84 | 2×20 3×71 4×9 | 28.6 % | 3.85 |
+| London clear | Ultra | on + `half_refresh` (80) | 55.7 | 17.29 / 20.90 / 21.62 | 2×20 3×72 4×7 | 27.9 % | 3.38 |
+| London clear | Ultra | on + `third_refresh` (53) | 53.0 | 18.87 / 19.85 / 20.67 | 2×3 3×92 4×5 | 7.9 % | 2.58 |
+| London clear | Ultra | adaptive | 55.8 | 17.25 / 20.86 / 21.41 | 2×20 3×72 4×7 | 27.9 % | 3.45 |
+| London clear | Ultra | mailbox | 55.7 | 17.28 / 20.90 / 21.56 | 2×20 3×72 4×8 | 28.2 % | 3.48 |
+| London clear | Ultra | off + `third_refresh` (53) | 53.0 | 18.87 / 19.83 / 20.64 | 2×3 3×92 4×5 | 7.7 % | 2.58 |
+| London storm | High | VSync on, no cap (today) | 104.5 | 9.36 / 12.79 / 13.79 | 1×48 2×51 3×1 | 48.9 % | 3.67 |
+| London storm | High | on + `half_refresh` (80) | 79.9 | 12.49 / 13.60 / 13.96 | 1×6 2×88 3×6 | 12.0 % | 2.52 |
+| London storm | High | on + `third_refresh` (53) | 52.9 | 18.87 / 19.97 / 21.11 | 2×4 3×91 4×5 | 9.3 % | 3.17 |
+| London storm | High | adaptive | 104.8 | 9.37 / 12.73 / 13.83 | 1×49 2×51 3×1 | 49.5 % | 3.66 |
+| London storm | High | mailbox | 105.0 | 9.36 / 12.59 / 13.39 | 1×48 2×51 3×1 | 48.9 % | 3.69 |
+| London storm | High | off + `half_refresh` (80) | 79.9 | 12.50 / 13.57 / 14.16 | 1×6 2×88 3×6 | 11.8 % | 2.59 |
+| London storm | Ultra | VSync on, no cap (today) | 39.4 | 24.53 / 29.14 / 31.55 | 3×13 4×68 5×18 | 32.1 % | 3.92 |
+| London storm | Ultra | on + `half_refresh` (80) | 39.4 | 24.56 / 29.29 / 31.55 | 3×14 4×67 5×19 | 33.2 % | 3.93 |
+| London storm | Ultra | on + `third_refresh` (53), first run (outlier) | 38.3 | 26.07 / 31.49 / 32.68 | 3×11 4×62 5×27 6×1 | 38.2 % | 4.10 |
+| London storm | Ultra | on + `third_refresh` (53), repeat | 39.4 | 24.67 / 28.91 / 30.25 | 3×13 4×69 5×18 | 31.4 % | 3.97 |
+| London storm | Ultra | adaptive | 39.3 | 24.85 / 28.91 / 30.05 | 3×13 4×68 5×19 | 31.8 % | 4.01 |
+| London storm | Ultra | mailbox | 39.3 | 24.65 / 29.41 / 31.64 | 3×13 4×67 5×19 | 32.9 % | 4.02 |
+| London storm | Ultra | off + `third_refresh` (53) | 39.1 | 24.67 / 30.04 / 34.84 | 3×14 4×65 5×20 6×1 7+×1 | 35.2 % | 4.23 |
+
+(1) A cap at a refresh divisor that the GPU holds makes the cadence uniform: London clear `High` off-modal `22.9 → 10.4 %` (80 fps) and `7.7 %` (53 fps), `Ultra` `28.6 → 7.9 %` (53 fps), storm `High` `48.9 → 12.0 %` (80 fps); on-screen judder `2.94 → 2.02`, `3.85 → 2.58`, `3.67 → 2.52 ms`; at 80 fps exactly three 240 Hz ticks fall in every frame (`ticks 3:2000`). It stays short of the 95 % budget criterion. The limiter keeps the exact average period (`12.5002 ms` for 80, `18.8676 ms` for 53) and its spread is the same with VSync off and on (p95 `13.43` / `13.47 ms`), so FIFO adds none; the 8–12 % off-modal is `_Process` jitter inside the capped frame (`process_ms` p50 `0.91`, p95 `2.48 ms`; streaming, GC and the Spitfire mirror/soundscape, see H2 and H6), which moves a present across a vblank edge. Removing that jitter (lanes L2, L6) should lift it; I did not test that. (2) A cap above what the GPU holds changes nothing: `Ultra` clear with 80 fps `55.7` vs `55.4` fps; storm `Ultra` with 53 fps `39.4` vs `39.4` fps on the repeat (the first run read `38.3` fps and `38.2 %`, outside the noise floor, so I repeated it). Storm `Ultra` (GPU `23.8 ms`) is held by no setting in the list: raw `--pacing-max-fps 40` gives `39.1` fps, `32` gives `32.0` fps with 5× at 74 % but a `44 ms` p99 (`rawcap/`). (3) The cap is the frame rate, not a lock to the refresh: refresh/3 as 53 fps (`18.87 ms`) and as 54 fps (`18.52 ms`) both show 3× at `92 %`, and 81 fps reads `81.0` fps, so a cap just above a divisor does not make the swapchain back-pressure to it in this session; nearest-integer rounding stays. (4) `adaptive` and `mailbox` equal "VSync on, no cap" in every London scenario.
+
+**Fullscreen and variable refresh (VSync on).** KWin switches the output to variable refresh for the fullscreen window. `tools/drm_vrr_probe.py` (read-only: connector `vrr_capable`, CRTC `VRR_ENABLED`; `/sys/class/drm/*/vrr_capable` does not exist on this kernel) reads `vrr_capable=1` on DP-1 and `VRR_ENABLED=1` on its CRTC in every two-second sample of every fullscreen run except the first one or two, and `0` on the idle windowed desktop. Borderless and exclusive fullscreen are the same on Wayland: identical numbers, trace meta `ExclusiveFullscreen`, `3840x2160`.
+
+| Scenario | Preset | Window | Cap | fps | interval p50 / p95 / p99 ms | judder (VRR) RMS | CRTC `VRR_ENABLED=1` samples |
+|---|---|---|---|---|---|---|---|
+| London clear | High | windowed (maximized) | none | 130.3 | 7.48 / 10.20 / 10.91 | 2.94 (fixed model) | - |
+| London clear | High | borderless fullscreen | none | 124.9 | 7.82 / 10.59 / 11.15 | 1.44 | 27/28 |
+| London clear | High | borderless fullscreen | 157 | 125.0 | 7.80 / 10.62 / 11.12 | 1.45 | 27/29 |
+| London clear | High | exclusive fullscreen | none | 125.0 | 7.81 / 10.51 / 11.06 | 1.48 | 27/28 |
+| London clear | High | exclusive fullscreen | 157 | 125.0 | 7.80 / 10.58 / 11.09 | 1.46 | 27/28 |
+| London clear | Ultra | windowed (maximized) | none | 55.4 | 17.29 / 21.07 / 23.84 | 3.85 (fixed model) | - |
+| London clear | Ultra | borderless fullscreen | none | 51.7 | 18.66 / 22.13 / 23.13 | 2.62 | 27/28 |
+| London clear | Ultra | borderless fullscreen | 157 | 51.7 | 18.69 / 22.19 / 23.06 | 2.37 | 27/28 |
+| London clear | Ultra | exclusive fullscreen | none | 51.8 | 18.64 / 22.26 / 22.99 | 2.02 | 27/28 |
+| London clear | Ultra | exclusive fullscreen | 157 | 51.7 | 18.61 / 22.37 / 23.04 | 2.04 | 27/28 |
+| London storm | High | windowed (maximized) | none | 104.5 | 9.36 / 12.79 / 13.79 | 3.67 (fixed model) | - |
+| London storm | High | borderless fullscreen | none | 100.2 | 9.76 / 13.20 / 13.89 | 2.36 | 27/28 |
+| London storm | High | borderless fullscreen | 157 | 100.3 | 9.76 / 13.10 / 13.75 | 2.40 | 27/28 |
+| London storm | Ultra | windowed (maximized) | none | 39.4 | 24.53 / 29.14 / 31.55 | 3.92 (fixed model) | - |
+| London storm | Ultra | borderless fullscreen | none | 36.2 | 27.09 / 31.19 / 32.31 | 3.11 | 27/28 |
+| London storm | Ultra | borderless fullscreen | 157 | 36.2 | 27.12 / 31.21 / 32.10 | 3.07 | 27/28 |
+
+With variable refresh a frame stays on screen for its own render interval, so the fixed-refresh cadence model does not apply and the cadence problem is gone by construction. What is left is the pose/tick quantisation, which lane L1 targets: modelled judder `1.44` fullscreen vs `2.94` windowed on London clear `High`, `2.0–2.6` vs `3.85` on `Ultra`, `2.4` vs `3.67` on storm `High`, `3.1` vs `3.92` on storm `Ultra` (two different models; fullscreen runs also slower). Fullscreen costs GPU time at native 4K (`High` clear `130.3 → 124.9` fps, `Ultra` `55.4 → 51.7`, storm `Ultra` `39.4 → 36.2`). A cap 3 fps under the refresh changes nothing while the game runs below 157 fps (every London row); above that the ceiling behaves as before: Sofia `High` in fullscreen stays at `159.9` fps with VSync on (`160.0` windowed), reaches `173.7` with VSync off, and a 157 cap holds `157.0` fps with p99 `7.75 ms` (Sofia table above).
+
+**Only the owner can confirm** that the monitor's own refresh-rate readout follows the frame rate in fullscreen: the compositor requested VRR, but the panel's range, and low-framerate compensation below its floor (relevant for storm `Ultra` at `36` fps), are not visible from here.
+
+**Recommendation (owner decision; defaults not changed).** (1) Keep `on` / `off` as the default. A static cap is wrong for some GPUs: `half_refresh` would cut `High` from 130 to 80 fps on a card that holds 130 and does nothing on one that holds 56. What fits every machine is an automatic divisor cap, the largest `refresh/n` whose period covers the measured p95 frame time; it is not built and is the next step if the owner wants a default for high-refresh displays. (2) Owner's case (`Ultra`, about 56 fps, 160 Hz VRR display): **borderless fullscreen, VSync on, no cap**. VRR was engaged in every run, the cadence is uniform by construction, no cap is needed; the price is 4–8 % of frame rate at native 4K. If staying windowed: **VSync on + `third_refresh` (53 fps)** takes London clear `Ultra` from 2×/3×/4× `20/71/9 %` to 3× `92 %` (off-modal `28.6 → 7.9 %`, judder `3.85 → 2.58 ms`) for 4 % of frame rate; `High` windowed: `half_refresh` (80 fps), if uniform cadence is worth giving up 130 fps. Storm `Ultra` is not fixable with these settings (GPU over budget, lane L3). (3) `adaptive` equals `on` and `mailbox` equals `off` on this stack; they stay in the list for other platforms and can be hidden if the owner prefers a shorter menu.
+
 ## Requirements and constraints
 
 - **Simulation untouched:** no change to `src/IronSkies.FlightModel/**` step results, tick rate, determinism or replay/takeoff goldens. Interpolation is a render-side read of two already-computed states.
@@ -136,10 +215,11 @@ Sub-tasks are lanes. Each lane works in its own worktree branched from `feature/
 | **L1** `0038-l1-interpolation` | Render-pose interpolation between physics ticks (SP and MP local aircraft, camera, cockpit) | Opus | P0 | [x] |
 | **L2** `0038-l2-cockpit-spikes` | Remove the 15 Hz rear-view-mirror spike (no re-render while off screen, cheap pass when visible), move `SpitfireSoundscapeSynth` off the frame, check the other hero cockpits | Opus | P0 | [ ] |
 | **L3** `0038-l3-gpu-budget` | Attribute `Ultra`/`High` GPU cost at 4K per feature; propose and implement a 4K rule for `Ultra` and storm-weather savings with measured image impact | Sonnet | P0 | [ ] |
-| **L4** `0038-l4-pacing-settings` | VSync mode and frame-rate cap settings (launcher + in-game, five locales); measure caps at refresh divisors and fullscreen/VRR; recommended default for high-refresh displays | Sonnet | P0 | [ ] |
+| **L4** `0038-l4-pacing-settings` | VSync mode and frame-rate cap settings (launcher + in-game, five locales); measure caps at refresh divisors and fullscreen/VRR; recommended default for high-refresh displays | Sonnet | P0 | [x] |
 | **L5** `0038-l5-render-thread` | A/B Godot's separate rendering thread; adopt only if clean | Sonnet | P0 | [ ] |
 | **L6** `0038-l6-gc` | Allocation audit over cities (`2.28 MB/s` over London), Gen0 budget A/B, the `55–60 ms` OSM focus stall | Sonnet | P0 | [ ] |
 | **L7** `0038-l7-head-tracking` | Measure view judder with a synthetic 30/60/120 Hz OpenTrack feed; fix filtering if it shows | Sonnet | P0 | [ ] |
+| **L8** `0038-l8-frame-clock` | Frame-clock policy (Godot's delta smoothing runs the game clock `1.0–1.3 %` fast off a held cadence), `auto` frame-rate cap at the largest refresh divisor the GPU holds, exact non-integer divisors | Opus | L1, L4 | [ ] |
 | **INT** | Orchestrator: merge lanes, re-run the full matrix, full gate, report | Fable | all | [ ] |
 
 Step 0 (done): first-pass baseline, `--no-cockpit-mirror` diagnostic, this spec. P0 (done): harness and the baseline above.
@@ -162,8 +242,7 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 
 ## Remaining work
 
-1. L1 merged; L2–L4 and L7 running; then L5, L6 as lanes finish; review each (re-measure, read diff, gates).
-1a. Frame clock: Godot's delta smoothing runs the game clock `1.0–1.3 %` fast when VSync is on and frames are not refresh multiples (L1 finding 3) — decide the policy once L4's cap/fullscreen numbers are in.
+1. L1 and L4 merged; L2, L3, L7 and L8 running; then L5, L6; review each (re-measure, read diff, gates).
 2. Owner check, cannot be measured from the game: whether the monitor switches to variable refresh in fullscreen (`Vrr: Automatic` applies to fullscreen windows only; the owner plays windowed), and whether closing the desktop system monitor removes the 1 Hz `+4 ms` frame.
 3. INT: merged matrix, full gate, results table here, wiki delta in `rendering-and-performance.md`.
 
@@ -174,3 +253,5 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 - 2026-12-13 — `feature/0038-frame-pacing` — P0 reviewed by the orchestrator (three scenarios re-measured); acceptance amended: spike criterion relative to the mirror-less control, budget criterion on the modelled on-screen cadence.
 - 2026-12-14 — `feature/0038-l1-interpolation` — L1: render-time poses (`RenderPoseTrack`, `--pose-mode`, default `extrapolate`, physics jitter fix `0`) for aircraft, cameras, tracers and stores in SP and MP; `refresh_judder` in `pacing_report.py`; delta-smoothing clock finding and `--frame-delta-smoothing` diagnostic.
 - 2026-12-14 — `feature/0038-frame-pacing` — L1 merged after the orchestrator's re-run (held refresh: `latest` 2.083 ms, `interpolate` 0.044 ms, `extrapolate` 0.005 ms); motion criterion amended to the held-refresh metric.
+- 2026-12-14 — `feature/0038-l4-pacing-settings` — L4: VSync mode and Frame-rate limit settings (launcher + in-game, five locales, defaults unchanged), `--pacing-cap` / `--pacing-window-mode`, `tools/pacing_settings_bench.sh`, `pacing_modes_table.py`, read-only `drm_vrr_probe.py`; measured caps at refresh divisors, adaptive/mailbox and fullscreen/VRR; recommendation left to the owner.
+- 2026-12-14 — `feature/0038-frame-pacing` — L4 merged after the orchestrator's re-run on top of L1 (London `Ultra` windowed VSync on: off-modal `28.0 %` uncapped, `7.7 %` with `third_refresh`; fullscreen `VRR_ENABLED=1`); lane L8 (frame clock, automatic cap) added.
