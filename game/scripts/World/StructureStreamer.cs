@@ -5185,14 +5185,17 @@ public sealed partial class StructureStreamer : Node3D
                 int sliceCount = Math.Min(MaxVerticesPerUpload, count - start);
                 steps.Add(() =>
                 {
-                    byte[] vertexData = RentBuffer(sliceCount * _vertexStride);
-                    byte[] attributeData = RentBuffer(sliceCount * _attributeStride);
+                    // Full-slice buffers, so every slice (the short last one of a surface
+                    // included) rents the same two arrays; the span overloads upload only
+                    // the filled part. An exact-length buffer per slice never recycled.
+                    byte[] vertexData = RentBuffer(MaxVerticesPerUpload * _vertexStride);
+                    byte[] attributeData = RentBuffer(MaxVerticesPerUpload * _attributeStride);
                     EncodeVertices(vertices, from + sliceStart, sliceCount, vertexData);
                     EncodeAttributes(uv, uv2, colors, from + sliceStart, sliceCount, attributeData);
                     RenderingServer.MeshSurfaceUpdateVertexRegion(mesh!.GetRid(), 0,
-                        sliceStart * _vertexStride, vertexData);
+                        sliceStart * _vertexStride, vertexData.AsSpan(0, sliceCount * _vertexStride));
                     RenderingServer.MeshSurfaceUpdateAttributeRegion(mesh!.GetRid(), 0,
-                        sliceStart * _attributeStride, attributeData);
+                        sliceStart * _attributeStride, attributeData.AsSpan(0, sliceCount * _attributeStride));
                     ReturnBuffer(vertexData);
                     ReturnBuffer(attributeData);
                 });
