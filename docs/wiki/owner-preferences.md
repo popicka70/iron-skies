@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-13
+updated: 2026-12-14
 covers:
   - "*"
 related_adrs:
@@ -17,6 +17,7 @@ related_specs:
   - "0034"
   - "0035"
   - "0037"
+  - "0038"
 ---
 
 # Owner Preferences & Product Taste
@@ -40,6 +41,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
   - **Fly-By (`F3`)** must behave as a true fly-by pass when automatic and stay cleanly where placed when positioned with the mouse — never drift overhead or snap away.
   - **Cockpit camera shake** defaults to **OFF**, and when disabled the camera stays rigidly locked to the airframe with zero relative canopy-bar lag or wobble (do not run view-stabilizer angular lag against cockpit frames when shake is off).
   - **Anti-aliasing (spec 0037):** `High` defaults to MSAA 4×; players choose the technique in Settings (`Automatic`, `Off`, `FXAA`, `SMAA`, `MSAA 2×/4×`, experimental `TAA`/`FSR 2`). Decide AA and other image-quality changes from measured side-by-side evidence, not from engine feature lists.
+- **Cockpit frame pacing & display defaults (spec 0038, owner decisions 2026-12-14):** Spitfire rear-view mirror renders only when visible and keeps near buildings only (no distant blocks); `Ultra` 4K keeps SSAO/SSIL on (`--uhd-ultra-budget` remains off by default); `display/frame_rate_cap` defaults to `auto` (`FrameClockGovernor` caps windowed play to the highest held refresh divisor and parks uncapped in fullscreen VRR).
   - **Daylight tracer visibility & instant Ultra switching:** Gunfire tracers must read clearly in bright sunlight via view-space screen-space minimum pixel expansion + HDR core contrast + subtle smoke ribbons (`tracer_streak.gdshader`, `spitfire_tracer.gdshader`), and switching graphics presets to **Ultra** must remain responsive without synchronous multi-second SDFGI stalls.
   - **Cockpit head movement** supports ±145° horizontal neck rotation, HAT/key panning, and filtered 6-DOF OpenTrack UDP without injecting artificial in-game head wobble on top.
   - **Cockpit FOV** defaults to 3 hotkey presets (`[` / `\` / `]`) with optional joystick-axis mode in settings.

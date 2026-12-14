@@ -100,9 +100,9 @@ Three acceptance numbers were amended during the night, each with its reason in 
 ## 5. Decisions for the owner
 
 1. ~~Merge to `main`~~ — done 2026-12-14.
-2. **City in the mirror.** Default now: near buildings only (0.62 ms per update; no buildings above about 1.4 km over ground). Alternatives: none (`--mirror-exp no-structures`, 0.22 ms, meets the spike target) or all (`--mirror-exp structures`, 1.88 ms).
-3. **4K rule for `Ultra`** (`--uhd-ultra-budget`): drop SSAO and SSIL at 4K as `High` already does (10.7 / 14.2 ms), or keep SSAO and lower MSAA and cloud quality (`--uhd-ultra-budget-mode keep-ao`, 12.2 / 14.3 ms), or neither.
-4. **Frame-rate limit default:** `off` today. `auto` evens the cadence for a lower frame rate (128 → 80 on `High`, 58 → 53 on `Ultra`).
+2. ~~**City in the mirror.**~~ **Decided 2026-12-14:** keep current default (near buildings only, `0.62 ms` per update; no buildings above about 1.4 km over ground).
+3. ~~**4K rule for `Ultra`** (`--uhd-ultra-budget`)~~ **Decided 2026-12-14:** keep off by default.
+4. ~~**Frame-rate limit default:**~~ **Decided 2026-12-14:** changed from `off` to `auto` (`DisplayPacingModel.DefaultFrameRateCap = FrameRateCapSetting.Auto`).
 5. ~~Fullscreen with variable refresh~~ — the owner checked it on the monitor on 2026-12-14 and found it fine; it is the recorded cure for the uneven cadence.
 6. **Pose mode:** extrapolation (default) or interpolation (`--pose-mode interpolate`, up to 4 ms of visual latency, never draws a state the simulation did not produce).
 7. **Head-tracking sampling:** interpolated (default, +2 ms at 250 Hz) or newest packet (`--head-tracking-sampling latest`).

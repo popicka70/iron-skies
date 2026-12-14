@@ -154,32 +154,57 @@ public sealed class PacingTrace
             DisplayServer.WindowSetVsyncMode(vsync);
         }
 
-        if (int.TryParse(readOption("--pacing-max-fps"), NumberStyles.Integer, CultureInfo.InvariantCulture,
-                out int maxFps) && maxFps >= 0)
-        {
-            Engine.MaxFps = maxFps;
-        }
-
-        // Spec 0038 (L4): --pacing-cap <off|refresh|half_refresh|third_refresh|60|90|120> resolves the
-        // setting against the display refresh like the Frame-rate limit option (--pacing-max-fps wins).
+        bool hasMaxFps = int.TryParse(readOption("--pacing-max-fps"), NumberStyles.Integer, CultureInfo.InvariantCulture,
+            out int maxFps) && maxFps >= 0;
         string? capOption = readOption("--pacing-cap");
         bool autoCap = false;
-        if (capOption is not null && DisplayServer.GetName() != "headless")
+
+        if (DisplayServer.GetName() != "headless")
         {
-            FrameRateCapSetting cap = DisplayPacingModel.ParseFrameRateCap(capOption);
-            if (!string.Equals(DisplayPacingModel.ToConfigString(cap), capOption.Trim(),
-                    StringComparison.OrdinalIgnoreCase))
+            if (hasMaxFps)
             {
-                GD.PushError($"--pacing-cap must be off|refresh|half_refresh|third_refresh|60|90|120|auto, got '{capOption}'; using off");
+                FrameClockGovernor.Instance?.SetAutoCap(false);
+                Engine.MaxFps = maxFps;
             }
-            else if (cap == FrameRateCapSetting.Auto)
+            else if (capOption is not null)
             {
-                // Spec 0038 L8: the automatic limit, run by FrameClockGovernor (applied below, after the window mode).
-                autoCap = readOption("--pacing-max-fps") is null;
+                // Spec 0038 (L4): --pacing-cap <off|refresh|half_refresh|third_refresh|60|90|120|auto>
+                // resolves the setting against the display refresh like the Frame-rate limit option.
+                FrameRateCapSetting cap = DisplayPacingModel.ParseFrameRateCap(capOption);
+                if (!string.Equals(DisplayPacingModel.ToConfigString(cap), capOption.Trim(),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    GD.PushError($"--pacing-cap must be off|refresh|half_refresh|third_refresh|60|90|120|auto, got '{capOption}'; using off");
+                    FrameClockGovernor.Instance?.SetAutoCap(false);
+                    Engine.MaxFps = 0;
+                }
+                else if (cap == FrameRateCapSetting.Auto)
+                {
+                    // Spec 0038 L8: the automatic limit, run by FrameClockGovernor (applied below, after the window mode).
+                    autoCap = true;
+                }
+                else
+                {
+                    FrameClockGovernor.Instance?.SetAutoCap(false);
+                    Engine.MaxFps = DisplayPacingModel.ResolveCapFps(cap, DisplayPacingApplier.CurrentRefreshRateHz());
+                }
             }
-            else if (readOption("--pacing-max-fps") is null)
+            else if (vsync == DisplayServer.VSyncMode.Disabled)
             {
-                Engine.MaxFps = DisplayPacingModel.ResolveCapFps(cap, DisplayPacingApplier.CurrentRefreshRateHz());
+                // Raw VSync-off runs stay uncapped unless a cap was explicitly requested.
+                FrameClockGovernor.Instance?.SetAutoCap(false);
+                Engine.MaxFps = 0;
+            }
+            else if (GameSettings.FrameRateCap == FrameRateCapSetting.Auto)
+            {
+                // VSync-on/adaptive/mailbox runs without an explicit cap exercise the default FrameRateCap setting.
+                autoCap = true;
+            }
+            else
+            {
+                FrameClockGovernor.Instance?.SetAutoCap(false);
+                Engine.MaxFps = DisplayPacingModel.ResolveCapFps(
+                    GameSettings.FrameRateCap, DisplayPacingApplier.CurrentRefreshRateHz());
             }
         }
 
@@ -209,6 +234,8 @@ public sealed class PacingTrace
             Engine.MaxFps = 0;
             FrameClockGovernor.Ensure()?.SetAutoCap(true);
         }
+
+        FrameClockGovernor.Instance?.Reconfigure();
 
         string fullPath = Path.GetFullPath(csvPath);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath) ?? ".");

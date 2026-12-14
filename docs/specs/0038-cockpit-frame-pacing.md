@@ -719,7 +719,7 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 
 Merged to `main` on 2026-12-14 after the owner's check. Follow-ups, none blocking:
 
-1. Owner decisions still open (defaults unchanged until decided): city in the mirror (near buildings today), 4K rule for `Ultra` (`--uhd-ultra-budget`, off), frame-rate limit default (`off`; `auto` exists), GC tuning (`DOTNET_GCgen0size`, needs a wrapper or an in-game pacer). See [`../handover-0038-frame-pacing.md`](../handover-0038-frame-pacing.md) section 5.
+1. Owner decisions applied (2026-12-14): near buildings kept in mirror, `--uhd-ultra-budget` kept off, `display/frame_rate_cap` default changed to `auto`. Still open: GC tuning (`DOTNET_GCgen0size`, needs a wrapper or an in-game pacer). See [`../handover-0038-frame-pacing.md`](../handover-0038-frame-pacing.md) section 5.
 2. L5 (separate rendering thread) not started.
 3. Open stalls: the `ForestStreamer` roadside step (`14–18 ms` on `Ultra`), GC pauses of `4–21 ms` from worker-thread decoders.
 4. Per-tick visual block runs 4–5 times per frame on `Ultra`; structure GPU cost `5.1 ms` on `Ultra` not investigated.
@@ -743,3 +743,4 @@ Merged to `main` on 2026-12-14 after the owner's check. Follow-ups, none blockin
 - 2026-12-14 — `feature/0038-frame-pacing` — L2 and L6 merged (orchestrator re-run of L2: sideways spike `High` `0.49 ms`, `Ultra` `1.26 ms`, 0 mirror renders; forward `Ultra` `0.89` against `0.70` without the mirror). Full gate on the merged tree: 12/12. Final matrix stopped after 2 runs for a reboot (`High` spike `0.52`, `Ultra` `1.11 ms`); handover written.
 - 2026-12-14 — `feature/0038-frame-pacing` — Final 25-run matrix on the merged tree: spike `0.4–1.1 ms` in every scenario (P0 `1.1–4.4`), motion `0.34–0.66 ms` over London, no airfield stall, game clock `0.9999–1.0010`; uncapped on-screen cadence over London still mixed (owner decisions).
 - 2026-12-14 — `main` — Fullscreen runs: variable refresh engaged, motion error `0.36–0.61 ms` against `2.1–3.1 ms` on a fixed refresh; owner confirmed on the monitor and approved the merge. INT ticked; merged to `main`.
+- 2026-12-14 — `feature/0038-frame-pacing-followups` — Owner decisions applied: `display/frame_rate_cap` default changed to `auto` (mirror near-buildings and `--uhd-ultra-budget` off confirmed); `PacingTrace` updated so VSync-off runs stay uncapped and explicit caps override `auto`.

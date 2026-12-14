@@ -24,27 +24,27 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SELF="$ROOT/tools/pacing_settings_bench.sh"
 
 WINDOWED_MODES=(
-  "on-uncapped|on|"
+  "on-uncapped|on|--pacing-cap off"
   "on-half|on|--pacing-cap half_refresh"
   "on-third|on|--pacing-cap third_refresh"
-  "adaptive|adaptive|"
-  "mailbox|mailbox|"
+  "adaptive|adaptive|--pacing-cap off"
+  "mailbox|mailbox|--pacing-cap off"
   "off-half|off|--pacing-cap half_refresh|high"
   "off-third|off|--pacing-cap third_refresh|ultra"
 )
 FULLSCREEN_MODES=(
-  "fs-on-uncapped|on|--pacing-window-mode fullscreen"
+  "fs-on-uncapped|on|--pacing-window-mode fullscreen --pacing-cap off"
   "fs-on-cap157|on|--pacing-window-mode fullscreen --pacing-max-fps 157"
-  "xfs-on-uncapped|on|--pacing-window-mode exclusive"
+  "xfs-on-uncapped|on|--pacing-window-mode exclusive --pacing-cap off"
   "xfs-on-cap157|on|--pacing-window-mode exclusive --pacing-max-fps 157"
 )
 PROBE_MODES=(
-  "probe-off|off|"
-  "probe-on|on|"
-  "probe-adaptive|adaptive|"
-  "probe-mailbox|mailbox|"
-  "probe-fs-off|off|--pacing-window-mode fullscreen"
-  "probe-fs-on|on|--pacing-window-mode fullscreen"
+  "probe-off|off|--pacing-cap off"
+  "probe-on|on|--pacing-cap off"
+  "probe-adaptive|adaptive|--pacing-cap off"
+  "probe-mailbox|mailbox|--pacing-cap off"
+  "probe-fs-off|off|--pacing-window-mode fullscreen --pacing-cap off"
+  "probe-fs-on|on|--pacing-window-mode fullscreen --pacing-cap off"
   "probe-fs-cap157|on|--pacing-window-mode fullscreen --pacing-max-fps 157"
 )
 
