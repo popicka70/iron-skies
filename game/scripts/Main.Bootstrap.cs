@@ -821,6 +821,11 @@ public partial class Main : Node3D
             WarmUp(_definition);
         }
         ResetFlight();
+        RunMarshalProbeIfRequested();
+        if (_quitAfterInit)
+        {
+            return;
+        }
         if (ctx.GlobeTerrainCheck)
         {
             bool pass = _terrain.ReportGlobeChunkPlacement();

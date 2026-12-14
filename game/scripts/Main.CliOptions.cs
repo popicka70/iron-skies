@@ -533,6 +533,15 @@ public partial class Main : Node3D
                 _allocProbeMaxSimBytes = allocProbeMaxSimBytes;
             }
         }
+        if (double.TryParse(
+                ReadUserOption("--inject-stall-ms"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double injectStallMs)
+            && double.IsFinite(injectStallMs) && injectStallMs > 0.0)
+        {
+            _injectStallMs = System.Math.Clamp(injectStallMs, 0.5, 500.0);
+        }
         ConfigureRenderPose();
         return true;
     }

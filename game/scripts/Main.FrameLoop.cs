@@ -248,11 +248,33 @@ public partial class Main : Node3D
         }
     }
 
+    private double _injectStallMs;
+    private bool _injectStallFired;
+    private long _injectStallStartTs;
+
     public override void _Process(double delta)
     {
         if (_quitAfterInit)
         {
             return;
+        }
+
+        if (_injectStallMs > 0.0 && !_injectStallFired)
+        {
+            if (_injectStallStartTs == 0L)
+            {
+                _injectStallStartTs = Stopwatch.GetTimestamp();
+            }
+            else if (Stopwatch.GetElapsedTime(_injectStallStartTs).TotalSeconds >= 12.0)
+            {
+                _injectStallFired = true;
+                long stallStart = Stopwatch.GetTimestamp();
+                while (Stopwatch.GetElapsedTime(stallStart).TotalMilliseconds < _injectStallMs)
+                {
+                }
+                GD.Print(FormattableString.Invariant(
+                    $"[inject-stall] injected={_injectStallMs:F2}ms actual={Stopwatch.GetElapsedTime(stallStart).TotalMilliseconds:F2}ms t=12.0s"));
+            }
         }
 
         if (_allocProbe)

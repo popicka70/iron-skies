@@ -589,6 +589,80 @@ public partial class Main : Node3D
         _allocProbePrevEndBytes = GC.GetAllocatedBytesForCurrentThread();
     }
 
+    private void RunMarshalProbeIfRequested()
+    {
+        if (!HasUserFlag("--marshal-probe"))
+        {
+            return;
+        }
+
+        const int smallInstances = 64;
+        const int largeInstances = 4096;
+        const int itersSmall = 2000;
+        const int itersLarge = 200;
+        const int itersXform = 10000;
+
+        var mesh = new QuadMesh();
+        var mmSmall = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            InstanceCount = smallInstances,
+            VisibleInstanceCount = smallInstances,
+            Mesh = mesh,
+        };
+        var mmLarge = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            InstanceCount = largeInstances,
+            VisibleInstanceCount = largeInstances,
+            Mesh = mesh,
+        };
+        var smallBuf = new float[smallInstances * 20];
+        var largeBuf = new float[largeInstances * 20];
+        var node = new Node3D();
+        AddChild(node);
+        Transform3D xform = Transform3D.Identity;
+
+        // Warm JIT
+        mmSmall.Buffer = smallBuf;
+        mmLarge.Buffer = largeBuf;
+        node.GlobalTransform = xform;
+
+        long t0 = Stopwatch.GetTimestamp();
+        for (int i = 0; i < itersSmall; i++)
+        {
+            smallBuf[0] = 1.0f + (i & 1) * 0.001f;
+            mmSmall.Buffer = smallBuf;
+        }
+        double smallUs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds * 1000.0 / itersSmall;
+
+        long t1 = Stopwatch.GetTimestamp();
+        for (int i = 0; i < itersLarge; i++)
+        {
+            largeBuf[0] = 1.0f + (i & 1) * 0.001f;
+            mmLarge.Buffer = largeBuf;
+        }
+        double largeUs = Stopwatch.GetElapsedTime(t1).TotalMilliseconds * 1000.0 / itersLarge;
+
+        long t2 = Stopwatch.GetTimestamp();
+        for (int i = 0; i < itersXform; i++)
+        {
+            xform.Origin = new Vector3(i * 0.01f, 0.0f, 0.0f);
+            node.GlobalTransform = xform;
+        }
+        double xformUs = Stopwatch.GetElapsedTime(t2).TotalMilliseconds * 1000.0 / itersXform;
+
+        node.QueueFree();
+        GD.Print(FormattableString.Invariant(
+            $"[marshal-probe] mm64_us={smallUs:F3} mm4096_us={largeUs:F3} global_xform_us={xformUs:F3}"));
+        _quitAfterInit = true;
+        GetTree().Quit(0);
+    }
+
     private void OnPacingTraceFinished()
     {
         PrintGlobeProfile();
