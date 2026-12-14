@@ -32,6 +32,7 @@ public sealed partial class PrecipitationAudio : AudioStreamPlayer
         if (headless)
         {
             _headlessSilent = true;
+            SetProcess(false);
             return;
         }
 

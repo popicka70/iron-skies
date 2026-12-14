@@ -17,6 +17,10 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
 {
     private const float BreachRebuildIntervalSec = 0.25f;
 
+    private static readonly StringName ParamTimeSec = "time_sec";
+    private static readonly StringName ParamSunDir = "sun_dir";
+    private static readonly StringName ParamSunColor = "sun_color";
+
     private sealed class DamEntry
     {
         public required StructureStreamer.DamLandmarkInfo Info;
@@ -196,23 +200,23 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
         float t = (float)_elapsedSec;
         if (_calmMaterial is not null)
         {
-            _calmMaterial.SetShaderParameter("time_sec", t);
-            _calmMaterial.SetShaderParameter("sun_dir", sunDir);
-            _calmMaterial.SetShaderParameter("sun_color", new Vector3(sunColor.R, sunColor.G, sunColor.B));
+            _calmMaterial.SetShaderParameter(ParamTimeSec, t);
+            _calmMaterial.SetShaderParameter(ParamSunDir, sunDir);
+            _calmMaterial.SetShaderParameter(ParamSunColor, new Vector3(sunColor.R, sunColor.G, sunColor.B));
         }
 
         if (_floodMaterial is not null)
         {
-            _floodMaterial.SetShaderParameter("time_sec", t);
-            _floodMaterial.SetShaderParameter("sun_dir", sunDir);
-            _floodMaterial.SetShaderParameter("sun_color", new Vector3(sunColor.R, sunColor.G, sunColor.B));
+            _floodMaterial.SetShaderParameter(ParamTimeSec, t);
+            _floodMaterial.SetShaderParameter(ParamSunDir, sunDir);
+            _floodMaterial.SetShaderParameter(ParamSunColor, new Vector3(sunColor.R, sunColor.G, sunColor.B));
         }
 
         if (_waterfallMaterial is not null)
         {
-            _waterfallMaterial.SetShaderParameter("time_sec", t);
-            _waterfallMaterial.SetShaderParameter("sun_dir", sunDir);
-            _waterfallMaterial.SetShaderParameter("sun_color", new Vector3(sunColor.R, sunColor.G, sunColor.B));
+            _waterfallMaterial.SetShaderParameter(ParamTimeSec, t);
+            _waterfallMaterial.SetShaderParameter(ParamSunDir, sunDir);
+            _waterfallMaterial.SetShaderParameter(ParamSunColor, new Vector3(sunColor.R, sunColor.G, sunColor.B));
         }
 
         if (_destructionState is null || _dams.Length == 0)

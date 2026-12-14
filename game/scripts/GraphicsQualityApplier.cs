@@ -14,6 +14,8 @@ namespace IronSkies.Game;
 /// </summary>
 internal static class GraphicsQualityApplier
 {
+    private static readonly bool IsHeadlessDisplay = DisplayServer.GetName() == "headless";
+
     internal const long UhdHighPixelThreshold = 4_500_000;
 
     internal static bool IsUhdHighViewport(GraphicsQualityPreset preset, Viewport? viewport) =>
@@ -48,7 +50,7 @@ internal static class GraphicsQualityApplier
 
     private static bool IsUhdViewport(Viewport? viewport)
     {
-        if (DisplayServer.GetName() == "headless")
+        if (IsHeadlessDisplay)
         {
             return false;
         }

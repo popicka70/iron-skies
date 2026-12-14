@@ -1142,12 +1142,12 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         if (strength != _canopyStrength)
         {
             _canopyStrength = strength;
-            SetCanopyParam("forest_page_strength", strength);
+            SetCanopyParam(ForestAssets.ParamForestPageStrength, strength);
         }
         if (understory != _understoryStrength)
         {
             _understoryStrength = understory;
-            SetCanopyParam("forest_understory_strength", understory);
+            SetCanopyParam(ForestAssets.ParamForestUnderstoryStrength, understory);
         }
     }
 
@@ -1161,11 +1161,11 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             if (_canopyResidents[i] is { } tile && InCanopyWindow(tile.X, tile.Y))
                 visible |= 1 << i;
         }
-        SetCanopyParam("forest_page_center", new Vector2(_tileX, _tileY));
+        SetCanopyParam(ForestAssets.ParamForestPageCenter, new Vector2(_tileX, _tileY));
         if (visible != _canopyVisible)
         {
             _canopyVisible = visible;
-            SetCanopyParam("forest_page_visible", visible);
+            SetCanopyParam(ForestAssets.ParamForestPageVisible, visible);
         }
     }
 
@@ -1188,7 +1188,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             return false;
         }
         _canopyPages = pages;
-        SetCanopyParam("forest_pages", pages);
+        SetCanopyParam(ForestAssets.ParamForestPages, pages);
         return true;
     }
 

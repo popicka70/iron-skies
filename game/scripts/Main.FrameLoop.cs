@@ -68,9 +68,14 @@ public partial class Main : Node3D
         _fleetContrails?.UpdateAircraft(_sim, _aircraft, _renderOrigin, playerXform);
         _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
         UpdateStrikeTrucks();
+        long storeAllocStart = _allocProbeRecording ? GC.GetAllocatedBytesForCurrentThread() : 0L;
         _storeVisual.Update(
             _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
+        if (_allocProbeRecording)
+        {
+            _allocProbeFrameVisualCombatBytes += GC.GetAllocatedBytesForCurrentThread() - storeAllocStart;
+        }
         if (AircraftVisual.UsesShowcaseCombatFx(_definition.Id))
         {
             _playerSmoke.Update(0.0, 0.0);
@@ -186,7 +191,12 @@ public partial class Main : Node3D
             _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
             _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
             _aircraft.CanopyOpenFraction);
+        long visFxAllocStart = _allocProbeRecording ? GC.GetAllocatedBytesForCurrentThread() : 0L;
         UpdateAircraftVisibilityFx();
+        if (_allocProbeRecording)
+        {
+            _allocProbeFrameVisualCombatBytes += GC.GetAllocatedBytesForCurrentThread() - visFxAllocStart;
+        }
 
         if (_pilotGVisionOverlay is not null)
         {
@@ -245,6 +255,10 @@ public partial class Main : Node3D
             return;
         }
 
+        if (_allocProbe)
+        {
+            BeginAllocProbeFrame();
+        }
         PerfTrace.MarkFrameStart(delta);
         PerfTrace.LogSlowFrame(delta * 1000.0);
         StreamBudget.BeginFrame();
@@ -252,10 +266,21 @@ public partial class Main : Node3D
         if (!_headlessFastForward && _mapEditor is not { IsEditing: true })
         {
             double visualDelta = Math.Clamp(delta, 0.0, 0.1);
+            long visAllocStart = _allocProbeRecording ? GC.GetAllocatedBytesForCurrentThread() : 0L;
             SyncVisualsAndCameraForFrame(visualDelta);
+            if (_allocProbeRecording)
+            {
+                _allocProbeFrameVisualAllBytes += GC.GetAllocatedBytesForCurrentThread() - visAllocStart;
+            }
+            long streamAllocStart = _allocProbeRecording ? GC.GetAllocatedBytesForCurrentThread() : 0L;
             UpdateWorldStreamerFocus();
+            if (_allocProbeRecording)
+            {
+                _allocProbeFrameStreamersBytes += GC.GetAllocatedBytesForCurrentThread() - streamAllocStart;
+            }
         }
 
+        long hudAllocStart = _allocProbeRecording ? GC.GetAllocatedBytesForCurrentThread() : 0L;
         TickPerfMonitorsAndBoxes(delta);
 
         _graphLastFrameMs = delta * 1000.0;
@@ -269,13 +294,19 @@ public partial class Main : Node3D
         // The HUD is not a hot path: update it at 10 Hz and reuse one builder.
         _captionDeltaAccum += delta;
         _hudTimer += delta;
-        if (_hudTimer < 0.1)
+        if (_hudTimer >= 0.1)
         {
-            return;
+            _hudTimer = 0.0;
+            UpdateHudBannersAndScreenshots();
         }
-
-        _hudTimer = 0.0;
-        UpdateHudBannersAndScreenshots();
+        if (_allocProbeRecording)
+        {
+            _allocProbeFrameHudBytes += GC.GetAllocatedBytesForCurrentThread() - hudAllocStart;
+        }
+        if (_allocProbe)
+        {
+            EndAllocProbeFrame();
+        }
     }
 
     private bool TickQuitAndGlobeProfile(double delta)

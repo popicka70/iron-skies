@@ -63,6 +63,8 @@ internal sealed class CountingObstacleField : IObstacleField
 /// </summary>
 internal sealed partial class FrameTimer : Node
 {
+    public override void _Ready() => SetProcess(PerfTrace.Enabled);
+
     public override void _Process(double delta)
     {
         if (!PerfTrace.Enabled)

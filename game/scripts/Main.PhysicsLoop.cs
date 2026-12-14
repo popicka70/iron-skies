@@ -29,6 +29,7 @@ public partial class Main : Node3D
             return;
         }
 
+        long allocStart = _allocProbeRecording ? GC.GetAllocatedBytesForCurrentThread() : 0L;
         if (_headlessFastForward)
         {
             int burst = _destructionTest ? (_destructionTestDetonated ? 1 : 32) : (_bridgeDamTest || _visibilityTest) ? 1 : 64;
@@ -37,10 +38,18 @@ public partial class Main : Node3D
                 StepPhysicsTick(PhysicsDt, updateVisuals: i == burst - 1);
             }
 
+            if (_allocProbeRecording)
+            {
+                _allocProbeFramePhysicsAllBytes += GC.GetAllocatedBytesForCurrentThread() - allocStart;
+            }
             return;
         }
 
         StepPhysicsTick(delta, updateVisuals: true);
+        if (_allocProbeRecording)
+        {
+            _allocProbeFramePhysicsAllBytes += GC.GetAllocatedBytesForCurrentThread() - allocStart;
+        }
     }
 
     private void StepPhysicsTick(double delta, bool updateVisuals)
@@ -594,6 +603,7 @@ public partial class Main : Node3D
                 }
             }
 
+            long aiAllocStart = _allocProbeRecording ? GC.GetAllocatedBytesForCurrentThread() : 0L;
             if (_pacing is not null)
             {
                 long aiStart = Stopwatch.GetTimestamp();
@@ -603,6 +613,10 @@ public partial class Main : Node3D
             else
             {
                 StepAiUnitsFixedTick();
+            }
+            if (_allocProbeRecording)
+            {
+                _allocProbeFramePhysicsCombatBytes += GC.GetAllocatedBytesForCurrentThread() - aiAllocStart;
             }
 
             _sim.Damage.SetComponents(

@@ -77,7 +77,7 @@ class RunGatesTests(unittest.TestCase):
     def test_classify_full_gate_triggers(self) -> None:
         full = [
             "build", "unittest", "python", "licenses", "docs", "sizes",
-            "takeoffs", "mission", "formation", "strike", "gunner", "destruction", "net",
+            "takeoffs", "mission", "formation", "strike", "gunner", "destruction", "net", "alloc",
         ]
         for trigger in (
             "src/IronSkies.FlightModel/AircraftSimulator.cs",

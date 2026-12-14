@@ -40,6 +40,12 @@ public sealed class ForestAssets
     public const float MidHandoverStart = 1800.0f;
     public const float MidHandoverEnd = 2000.0f;
 
+    internal static readonly StringName ParamForestPageStrength = "forest_page_strength";
+    internal static readonly StringName ParamForestUnderstoryStrength = "forest_understory_strength";
+    internal static readonly StringName ParamForestPageCenter = "forest_page_center";
+    internal static readonly StringName ParamForestPageVisible = "forest_page_visible";
+    internal static readonly StringName ParamForestPages = "forest_pages";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,

@@ -15,7 +15,7 @@
 #   3. remaining checks in parallel under an atomic flock-guarded Godot-process
 #      semaphore (never takes /tmp/iron-skies-gpu.lock), longest checks first:
 #      takeoffs, net, formation, gunner, unittest (Release), python (parallel),
-#      mission, strike, destruction, licenses, docs, sizes.
+#      mission, strike, destruction, alloc, licenses, docs, sizes.
 #   4. prints a summary table (check, result, key number, seconds) and exits
 #      non-zero if anything failed. Logs stay under build/gates/<timestamp>/.
 #
@@ -34,7 +34,7 @@
 #   tools/run_gates.sh --print-plan         # print selected checks and exit 0
 #
 # Checks: build unittest python licenses docs sizes takeoffs mission formation strike
-# gunner destruction net. `--only` runs exactly the named checks (no implicit build — the
+# gunner destruction net alloc. `--only` runs exactly the named checks (no implicit build — the
 # Godot checks use the compiled assembly in game/.godot/mono, so rebuild or
 # include `build` after code changes). `--skip` removes checks from whatever
 # set is selected. Exit codes: 0 all selected checks passed, 1 any failed,
@@ -45,9 +45,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT" || exit 2
 
-ALL_CHECKS=(build unittest python licenses docs sizes takeoffs mission formation strike gunner destruction net)
+ALL_CHECKS=(build unittest python licenses docs sizes takeoffs mission formation strike gunner destruction net alloc)
 QUICK_CHECKS=(build unittest python licenses docs sizes)
-PRIORITY_ORDER=(takeoffs net formation gunner unittest python mission strike destruction licenses docs sizes)
+PRIORITY_ORDER=(takeoffs net formation gunner unittest python mission strike destruction alloc licenses docs sizes)
 
 _nproc="$(nproc 2>/dev/null || echo 8)"
 _half=$(( _nproc / 2 ))
@@ -398,7 +398,7 @@ slots_for() {  # <check> -> Godot processes the check runs at once
   case "$1" in
     takeoffs) echo "$TAKEOFFS_JOBS" ;;
     net) echo 3 ;;       # server + 2 clients
-    mission|formation|strike|gunner|destruction) echo 1 ;;
+    mission|formation|strike|gunner|destruction|alloc) echo 1 ;;
     *) echo 0 ;;
   esac
 }
@@ -609,6 +609,19 @@ gate_destruction() {
     finish PASS "${key:-ok}"
   else
     finish FAIL "exit=$rc ${key:-no PASS line}"
+  fi
+}
+
+gate_alloc() {  # headless combat main-thread allocation gate (spec 0042 S4)
+  local log="$1" rc=0 key
+  run_timed "$log" 300 godot --headless --path game scenes/Main.tscn \
+    -- --air-start --autopilot --bandits 2 --no-hud \
+    --alloc-probe --alloc-probe-seconds 5 --alloc-probe-max-sim-bytes 0 --alloc-probe-max-bytes 900 || rc=$?
+  key="$(last_match "$log" 'avg_b_per_frame=[0-9.]+')"
+  if [ "$rc" -eq 0 ] && grep -q '\[alloc-probe\]' "$log"; then
+    finish PASS "${key:-ok}"
+  else
+    finish FAIL "exit=$rc ${key:-no alloc-probe line}"
   fi
 }
 

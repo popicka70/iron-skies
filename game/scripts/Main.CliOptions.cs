@@ -24,6 +24,7 @@ public partial class Main : Node3D
 {
     private bool InitializeDisplayAndEarlyChecks()
     {
+        _isHeadlessDisplay = DisplayServer.GetName() == "headless";
         // Fewer full blocking collections while flying; the hot path allocates nothing.
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
         GameSettings.Load();
@@ -501,6 +502,37 @@ public partial class Main : Node3D
         // Spec 0038: --pacing-trace <csv> records one row per presented frame after a warm-up
         // from the spawn hand-off, writes the CSV and a [pacing] summary, then quits.
         _pacing = PacingTrace.FromCommandLine(this, ReadUserOption, FillPacingSample, OnPacingTraceFinished);
+        if (HasUserFlag("--alloc-probe"))
+        {
+            _allocProbe = true;
+            if (double.TryParse(
+                    ReadUserOption("--alloc-probe-seconds"),
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out double allocProbeSec)
+                && double.IsFinite(allocProbeSec) && allocProbeSec > 0.0)
+            {
+                _allocProbeSeconds = System.Math.Clamp(allocProbeSec, 0.5, 60.0);
+            }
+            if (double.TryParse(
+                    ReadUserOption("--alloc-probe-max-bytes"),
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out double allocProbeMaxBytes)
+                && double.IsFinite(allocProbeMaxBytes) && allocProbeMaxBytes >= 0.0)
+            {
+                _allocProbeMaxBytes = allocProbeMaxBytes;
+            }
+            if (double.TryParse(
+                    ReadUserOption("--alloc-probe-max-sim-bytes"),
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out double allocProbeMaxSimBytes)
+                && double.IsFinite(allocProbeMaxSimBytes) && allocProbeMaxSimBytes >= 0.0)
+            {
+                _allocProbeMaxSimBytes = allocProbeMaxSimBytes;
+            }
+        }
         ConfigureRenderPose();
         return true;
     }

@@ -698,8 +698,10 @@ public partial class Main : Node3D
     private bool _replaying;
     private int _replayIndex;
 
+    private bool _isHeadlessDisplay;
+
     private bool IsAutomatedOrHeadlessRun() =>
-        DisplayServer.GetName() == "headless"
+        _isHeadlessDisplay
         || _takeoffTest || _missionTest || _strikeTest || _formationTest
         || _gunnerTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _visibilityTest || _damageTest || _warmupTest
         || _structuresTest || _forestsTest || _traversalTest

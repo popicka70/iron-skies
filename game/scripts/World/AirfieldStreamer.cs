@@ -75,6 +75,7 @@ public sealed partial class AirfieldStreamer : Node3D
         _selector = new AirfieldPlacementSelector(
             airfields,
             spatialIndex: airfieldSurface?.SpatialIndex ?? Airfield.RegisteredSpatialIndex);
+        SetProcess(false);
     }
 
     public int ActiveCount => _active.Count;
@@ -210,6 +211,7 @@ public sealed partial class AirfieldStreamer : Node3D
                     _terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps),
                 WeatherProvider = _weatherProvider,
             });
+            SetProcess(true);
         }
     }
 
@@ -220,6 +222,7 @@ public sealed partial class AirfieldStreamer : Node3D
     {
         if (_building.Count == 0)
         {
+            SetProcess(false);
             return;
         }
 
