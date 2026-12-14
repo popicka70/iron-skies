@@ -39,7 +39,7 @@ class RunGatesTests(unittest.TestCase):
             capture_output=True,
             check=True,
         )
-        self.assertIn("checks: build unittest python licenses\n", proc.stdout)
+        self.assertIn("checks: build unittest python licenses sizes\n", proc.stdout)
 
     def test_mutually_exclusive_flags_exit_2(self) -> None:
         proc = subprocess.run(
@@ -61,22 +61,22 @@ class RunGatesTests(unittest.TestCase):
     def test_classify_python_tools_only(self) -> None:
         self.assertEqual(
             _classify(["tools/mapgen/era/france.toml", "tests/python/test_landmarks.py"]),
-            ["python", "licenses", "docs"],
+            ["python", "licenses", "docs", "sizes"],
         )
 
     def test_classify_game_non_fm(self) -> None:
         self.assertEqual(
             _classify(["game/scripts/CameraCinemaModel.cs", "game/assets/shaders/sky.gdshader"]),
-            ["build", "unittest", "licenses", "docs"],
+            ["build", "unittest", "licenses", "docs", "sizes"],
         )
         self.assertEqual(
             _classify(["game/scripts/CameraCinemaModel.cs", "tools/capture_showcase_clip.sh"]),
-            ["build", "unittest", "python", "licenses", "docs"],
+            ["build", "unittest", "python", "licenses", "docs", "sizes"],
         )
 
     def test_classify_full_gate_triggers(self) -> None:
         full = [
-            "build", "unittest", "python", "licenses", "docs",
+            "build", "unittest", "python", "licenses", "docs", "sizes",
             "takeoffs", "mission", "formation", "strike", "gunner", "destruction", "net",
         ]
         for trigger in (
@@ -84,8 +84,11 @@ class RunGatesTests(unittest.TestCase):
             "game/assets/aircraft/spitfire-mk9/aircraft.json",
             "game/assets/aircraft/spitfire-mk9/aero.csv",
             "game/scripts/Main.cs",
+            "game/scripts/Main.Camera.cs",
             "game/scripts/MultiplayerMain.cs",
+            "game/scripts/MultiplayerMain.Network.cs",
             "game/scripts/World/StructureStreamer.cs",
+            "game/scripts/World/StructureStreamer.Landmarks.cs",
             "game/project.godot",
             "tools/run_gates.sh",
         ):

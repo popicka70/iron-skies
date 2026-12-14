@@ -1,0 +1,316 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Godot;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
+using FileAccess = Godot.FileAccess;
+
+namespace IronSkies.Game.World;
+
+public sealed partial class TerrainWorld : Node3D
+{
+    private void ConfigureInsets()
+    {
+        _insetCache.Clear();
+        _insets.Clear();
+        SyncInsets();
+    }
+
+    /// <summary>
+    /// Loads textures for newly resident layers and drops textures for unloaded ones,
+    /// reusing already decoded textures. Called at build and when patches change.
+    /// </summary>
+    private void SyncInsets()
+    {
+        if (_material is null)
+        {
+            return;
+        }
+
+        var wanted = new HashSet<string>();
+        foreach (TerrainLayer layer in _map.Layers)
+        {
+            if (layer.Map.SourceDirectory == _textureDirectory)
+            {
+                continue;
+            }
+
+            string id = layer.Map.Meta.Id;
+            wanted.Add(id);
+            if (_insetCache.TryGetValue(id, out Inset? cached))
+            {
+                cached.Layer = layer;
+                continue;
+            }
+
+            string path = $"{layer.Map.SourceDirectory}/{layer.Map.Meta.OrthoFile}";
+            if (!FileAccess.FileExists(path))
+            {
+                continue;
+            }
+
+            if (_ready)
+            {
+                if (!_pendingInsets.ContainsKey(id))
+                {
+                    string asyncPath = path;
+                    _pendingInsets[id] = (layer, Task.Run(() => DecodeImage(asyncPath)));
+                }
+                continue;
+            }
+
+            Texture2D? texture = LoadTexture(path);
+            if (texture is null)
+            {
+                continue;
+            }
+
+            _insetCache[id] = new Inset { Layer = layer, Texture = texture };
+        }
+
+        var stale = new List<string>();
+        foreach (string id in _insetCache.Keys)
+        {
+            if (!wanted.Contains(id))
+            {
+                stale.Add(id);
+            }
+        }
+
+        foreach (string id in stale)
+        {
+            _insetCache.Remove(id);
+        }
+
+        var stalePending = new List<string>();
+        foreach (string id in _pendingInsets.Keys)
+        {
+            if (!wanted.Contains(id))
+            {
+                stalePending.Add(id);
+            }
+        }
+
+        foreach (string id in stalePending)
+        {
+            _pendingInsets.Remove(id);
+        }
+
+        _insets.Clear();
+        _insets.AddRange(_insetCache.Values);
+        _insetKey = "";
+        UpdateInsets();
+    }
+
+    private void DrainPendingInsets()
+    {
+        if (_pendingInsets.Count == 0)
+        {
+            return;
+        }
+
+        string? finishedId = null;
+        foreach ((string id, (TerrainLayer _, Task<Image?> task)) in _pendingInsets)
+        {
+            if (task.IsCompleted)
+            {
+                finishedId = id;
+                break;
+            }
+        }
+
+        if (finishedId is null)
+        {
+            return;
+        }
+
+        (TerrainLayer layer, Task<Image?> doneTask) = _pendingInsets[finishedId];
+        _pendingInsets.Remove(finishedId);
+        using Image? image = doneTask.IsCompletedSuccessfully ? doneTask.Result : null;
+        if (image is null)
+        {
+            return;
+        }
+
+        _insetCache[finishedId] = new Inset
+        {
+            Layer = layer,
+            Texture = ImageTexture.CreateFromImage(image),
+        };
+        _insets.Clear();
+        _insets.AddRange(_insetCache.Values);
+        _insetKey = "";
+        UpdateInsets();
+    }
+
+    private void UpdateInsets()
+    {
+        if (_material is null || _insets.Count == 0)
+        {
+            return;
+        }
+
+        double east = _focus.X;
+        double north = -_focus.Z;
+        Inset? mid = null;
+        Inset? local = null;
+        foreach (Inset inset in _insets)
+        {
+            TerrainLayer layer = inset.Layer;
+            double half = layer.Map.HalfExtent;
+            if (Math.Abs(east - layer.OffsetEast) > half
+                || Math.Abs(north - layer.OffsetNorth) > half)
+            {
+                continue;
+            }
+
+            if (half <= 50_000.0)
+            {
+                if (IsBetterInset(local, inset, east, north))
+                {
+                    local = inset;
+                }
+            }
+            else if (IsBetterInset(mid, inset, east, north))
+            {
+                mid = inset;
+            }
+        }
+
+        string key = $"{mid?.Layer.Map.Meta.Id ?? "-"}|{local?.Layer.Map.Meta.Id ?? "-"}";
+        if (key == _insetKey)
+        {
+            return;
+        }
+
+        _insetKey = key;
+        ApplyInset("mid", mid);
+        ApplyInset("local", local);
+    }
+
+    /// <summary>
+    /// Prefer the finest layer covering the focus. At equal extent (the 400 km regional
+    /// and 400 km mountain layers) prefer the one whose centre is nearest, so a resident
+    /// mountain patch wins over the regional background inside its coverage.
+    /// </summary>
+    private static bool IsBetterInset(
+        Inset? current, Inset candidate, double east, double north)
+    {
+        if (current is null)
+        {
+            return true;
+        }
+
+        double half = candidate.Layer.Map.HalfExtent;
+        double currentHalf = current.Layer.Map.HalfExtent;
+        if (half < currentHalf)
+        {
+            return true;
+        }
+
+        if (half > currentHalf)
+        {
+            return false;
+        }
+
+        double spacing = candidate.Layer.Map.Spacing;
+        double currentSpacing = current.Layer.Map.Spacing;
+        if (spacing < currentSpacing)
+        {
+            return true;
+        }
+
+        if (spacing > currentSpacing)
+        {
+            return false;
+        }
+
+        double dx = east - candidate.Layer.OffsetEast;
+        double dn = north - candidate.Layer.OffsetNorth;
+        double cdx = east - current.Layer.OffsetEast;
+        double cdn = north - current.Layer.OffsetNorth;
+        return dx * dx + dn * dn < cdx * cdx + cdn * cdn;
+    }
+
+    private void ApplyDetailOrtho()
+    {
+        if (_patchManager is null || _patchManager.DetailOrthoTexture is null)
+        {
+            SetTerrainParameter("detail_enabled", 0.0f);
+            return;
+        }
+
+        Vector4 rect = _patchManager.DetailOrthoRect;
+        float ox = (float)(_renderOrigin?.East ?? 0.0);
+        float oz = (float)(_renderOrigin?.North ?? 0.0);
+        SetTerrainParameter("detail_tex", _patchManager.DetailOrthoTexture);
+        SetTerrainParameter(
+            "detail_rect", new Vector4(rect.X - ox, rect.Y + oz, rect.Z, rect.W));
+        SetTerrainParameter("ortho_tile_coverage", _patchManager.DetailOrthoCoverage);
+        SetTerrainParameter("ortho_coarse_tiles", _patchManager.DetailOrthoCoarseCoverage);
+        SetTerrainParameter("detail_enabled", 1.0f);
+    }
+
+    private void ApplyInset(string prefix, Inset? inset)
+    {
+        if (inset is null)
+        {
+            SetTerrainParameter($"{prefix}_enabled", 0.0f);
+            return;
+        }
+
+        TerrainLayer layer = inset.Layer;
+        float half = (float)layer.Map.HalfExtent;
+        float ox = (float)(_renderOrigin?.East ?? 0.0);
+        float oz = (float)(_renderOrigin?.North ?? 0.0);
+        float centerX = (float)layer.OffsetEast - ox;
+        float centerZ = (float)(-layer.OffsetNorth) + oz;
+        SetTerrainParameter($"{prefix}_tex", inset.Texture);
+        SetTerrainParameter(
+            $"{prefix}_rect",
+            new Vector4(centerX - half, centerZ - half, half * 2.0f, half * 2.0f));
+        SetTerrainParameter($"{prefix}_enabled", 1.0f);
+    }
+
+    private static Texture2D? LoadTexture(string path)
+    {
+        using Image? image = DecodeImage(path);
+        return image is null ? null : ImageTexture.CreateFromImage(image);
+    }
+
+    private static Image? DecodeImage(string path)
+    {
+        // Plain .bin buffers are used instead of imported images so the source survives
+        // export (imported .jpg/.png originals are not shipped in the PCK).
+        string global = ProjectSettings.GlobalizePath(path);
+        byte[] bytes = !string.IsNullOrEmpty(global)
+            && !global.StartsWith("res://", StringComparison.Ordinal)
+            && File.Exists(global)
+            ? File.ReadAllBytes(global)
+            : FileAccess.GetFileAsBytes(path);
+        if (bytes.Length == 0)
+        {
+            GD.PushError($"Terrain texture missing or unreadable: {path}");
+            return null;
+        }
+
+        var image = new Image();
+        Error error = path.EndsWith(".jpg.bin")
+            ? image.LoadJpgFromBuffer(bytes)
+            : image.LoadPngFromBuffer(bytes);
+        if (error != Error.Ok)
+        {
+            GD.PushError($"Terrain texture decode failed ({error}): {path}");
+            return null;
+        }
+
+        image.GenerateMipmaps();
+        return image;
+    }
+
+}

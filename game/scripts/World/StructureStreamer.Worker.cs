@@ -1,0 +1,343 @@
+using System;
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Threading;
+using Godot;
+using FileAccess = Godot.FileAccess;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.World;
+
+namespace IronSkies.Game.World;
+
+public sealed partial class StructureStreamer : Node3D
+{
+    private void WorkerLoop()
+    {
+        try
+        {
+            foreach (Request request in _requests.GetConsumingEnumerable())
+            {
+                if (request.WarmLandmark is { } warmLandmark)
+                {
+                    WarmLandmarkTerrain(warmLandmark);
+                    continue;
+                }
+
+                _results.Enqueue(Decode(request));
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Collection completed during shutdown.
+        }
+    }
+
+    private Decoded Decode(Request request)
+    {
+        long started = MeasureCells ? Stopwatch.GetTimestamp() : 0;
+        List<Vector3>? vertices = null;
+        List<Vector2>? uv = null;
+        List<Vector2>? uv2 = null;
+        List<Color>? colors = null;
+        NetMesh? roads = null;
+        NetMesh? bridges = null;
+        bool[]? recordInWater = null;
+        bool[]? meshInWater = null;
+        try
+        {
+            (byte[] compressed, int compressedLength, bool pooledCompressed) = ReadFileBytesPooled(request.Path);
+            StructureCell.Data data;
+            try
+            {
+                data = StructureCell.Decode(compressed, compressedLength);
+            }
+            finally
+            {
+                if (pooledCompressed)
+                {
+                    ArrayPool<byte>.Shared.Return(compressed);
+                }
+            }
+            // Group records by roof so each roof type fills one contiguous buffer.
+            Array.Sort(data.Records, (a, b) => a.Roof.CompareTo(b.Roof));
+            var start = new int[StructureCell.RoofCount];
+            var count = new int[StructureCell.RoofCount];
+            for (int i = 0; i < data.Records.Length; i++)
+            {
+                int roof = (int)data.Records[i].Roof;
+                if (count[roof]++ == 0)
+                {
+                    start[roof] = i;
+                }
+            }
+
+            // Instance buffers are allocated here on the worker thread; the main
+            // thread only fills them (spec 0009 step 16c).
+            var buffers = new float[StructureCell.RoofCount][];
+            for (int roof = 0; roof < StructureCell.RoofCount; roof++)
+            {
+                buffers[roof] = new float[count[roof] * FloatsPerInstance];
+            }
+
+            // Upper bound for the baked-vertex lists (walls 6 per ring edge plus
+            // the roof triangulation); pre-sizing avoids list regrowth on the
+            // main thread. Block prisms emit directly into quadrant NetMeshes.
+            if (request.Kind == Kind.Cell)
+            {
+                int baked = 0;
+                foreach (StructureCell.Mesh mesh in data.Meshes)
+                {
+                    foreach (int ring in mesh.RingSizes)
+                    {
+                        baked += ring * 6;
+                    }
+
+                    baked += mesh.Triangles.Length;
+                }
+
+                vertices = RentVec3(baked);
+                uv = RentVec2(baked);
+                uv2 = RentVec2(baked);
+                colors = RentColor(baked);
+            }
+            else
+            {
+                vertices = EmptyVec3;
+                uv = EmptyVec2;
+                uv2 = EmptyVec2;
+                colors = EmptyColor;
+            }
+
+            double size = request.Kind == Kind.Cell ? _cellSize : _blockSize;
+            double originEast = request.X * size;
+            double originNorth = request.Y * size;
+            if (_waterways is { } waterways)
+            {
+                Vector2I tileKey = WaterwayData.Key(originEast, originNorth);
+                WaterwayData.Tile? waterTile = waterways.Get(tileKey);
+                double tileOriginE = tileKey.X * (double)WaterwayData.TileSize;
+                double tileOriginN = tileKey.Y * (double)WaterwayData.TileSize;
+
+                bool PointInWater(double worldE, double worldN)
+                {
+                    if (Airfield.IsInClearZone(worldE, worldN, 40.0))
+                    {
+                        return false;
+                    }
+                    double lx = worldE - tileOriginE;
+                    double ly = worldN - tileOriginN;
+                    if (lx >= 0.0 && lx < WaterwayData.TileSize
+                        && ly >= 0.0 && ly < WaterwayData.TileSize)
+                    {
+                        return waterTile is not null && waterTile.ContainsPoint(lx, ly);
+                    }
+                    return waterways.IsWater(worldE, worldN);
+                }
+
+                for (int i = 0; i < data.Records.Length; i++)
+                {
+                    ref readonly StructureCell.Record rec = ref data.Records[i];
+                    if (PointInWater(originEast + rec.East, originNorth + rec.North))
+                    {
+                        if (recordInWater is null)
+                        {
+                            recordInWater = ArrayPool<bool>.Shared.Rent(data.Records.Length);
+                            Array.Clear(recordInWater, 0, data.Records.Length);
+                        }
+                        recordInWater[i] = true;
+                    }
+                }
+
+                for (int i = 0; i < data.Meshes.Length; i++)
+                {
+                    StructureCell.Mesh mesh = data.Meshes[i];
+                    int points = mesh.Points.Length / 2;
+                    int outer = mesh.RingSizes.Length > 0 ? Math.Min(mesh.RingSizes[0], points) : points;
+                    if (outer >= 3)
+                    {
+                        double sumE = 0.0, sumN = 0.0;
+                        for (int p = 0; p < outer; p++)
+                        {
+                            sumE += mesh.Points[p * 2];
+                            sumN += mesh.Points[p * 2 + 1];
+                        }
+                        if (PointInWater(originEast + sumE / outer, originNorth + sumN / outer))
+                        {
+                            if (meshInWater is null)
+                            {
+                                meshInWater = ArrayPool<bool>.Shared.Rent(data.Meshes.Length);
+                                Array.Clear(meshInWater, 0, data.Meshes.Length);
+                            }
+                            meshInWater[i] = true;
+                        }
+                    }
+                }
+            }
+
+            var polish = new NetworkPolishPlan();
+            t_polishWorkspace ??= new NetworkPolishWorkspace();
+            NetworkPolishPlanner.Plan(data, originEast, originNorth, polish, t_polishWorkspace);
+            (int roadVerts, int bridgeVerts) = NetworkCapacity(data, polish);
+            RoadsideBlockData? roadsideBlock = request.Kind == Kind.Block
+                ? RoadsideAvenuePlanner.PlanBlock(
+                    request.X, request.Y, _blockSize, data,
+                    Precincts, static (e, n) => Airfield.IsInClearZone(e, n, 40.0))
+                : null;
+            RoadsideExclusionIndex? roadsideCell = request.Kind == Kind.Cell
+                ? RoadsideAvenuePlanner.BuildCellExclusion(request.X, request.Y, _cellSize, data)
+                : null;
+            roads = RentNetMesh(roadVerts);
+            bridges = RentNetMesh(bridgeVerts);
+            return new Decoded
+            {
+                Request = request,
+                Data = data,
+                RoofStart = start,
+                RoofCount = count,
+                Buffers = buffers,
+                Vertices = vertices,
+                Uv = uv,
+                Uv2 = uv2,
+                Colors = colors,
+                Roads = roads,
+                Bridges = bridges,
+                RecordInWater = recordInWater,
+                MeshInWater = meshInWater,
+                RoadsideBlock = roadsideBlock,
+                RoadsideCell = roadsideCell,
+                Polish = polish,
+                LoadMilliseconds = started == 0 ? 0 : Elapsed(started),
+            };
+        }
+        catch (Exception error)
+        {
+            if (vertices is not null) ReturnVec3(vertices);
+            if (uv is not null) ReturnVec2(uv);
+            if (uv2 is not null) ReturnVec2(uv2);
+            if (colors is not null) ReturnColor(colors);
+            if (roads is not null) ReturnNetMesh(roads);
+            if (bridges is not null) ReturnNetMesh(bridges);
+            if (recordInWater is not null) ArrayPool<bool>.Shared.Return(recordInWater);
+            if (meshInWater is not null) ArrayPool<bool>.Shared.Return(meshInWater);
+            return new Decoded { Request = request, Error = error.Message };
+        }
+    }
+
+    /// <summary>
+    /// Upper-bound vertex counts for the road and bridge accumulators, from the
+    /// same densify step and segment cap as <see cref="StructureNetwork"/>. Sizing
+    /// the lists here (worker thread) keeps large network meshes from regrowing
+    /// and copying on the main thread.
+    /// </summary>
+    [ThreadStatic]
+    private static NetworkPolishWorkspace? t_polishWorkspace;
+
+    private static (int Roads, int Bridges) NetworkCapacity(
+        StructureCell.Data data, NetworkPolishPlan polish)
+    {
+        int roads = 0, bridges = 0;
+        foreach (StructureCell.Line line in data.Lines)
+        {
+            if (line.Points.Length < 4)
+            {
+                continue;
+            }
+
+            bool bridge = (line.Flags & StructureCell.LineBridge) != 0
+                && line.Bridge != StructureCell.Bridge.None;
+            int samples = NetworkSamples(
+                line, bridge ? StructureNetwork.DeckStep : StructureNetwork.DrapeStep);
+            if (samples < 2)
+            {
+                continue;
+            }
+
+            if (bridge)
+            {
+                // Deck, walkway, sides and parapets are ~102 vertices per segment;
+                // piers, arches and trusses add a bounded extra per bridge.
+                bridges += (samples - 1) * 120 + 4_000;
+            }
+            else
+            {
+                roads += (samples - 1) * 6;
+            }
+        }
+
+        roads += polish.JunctionCaps.Count * StructureNetwork.JunctionCapVertices
+            + polish.LevelCrossings.Count * StructureNetwork.LevelCrossingVertices;
+        for (int i = 0; i < polish.Embankments.Count; i++)
+        {
+            roads += (polish.Embankments[i].NodeCount - 1)
+                * StructureNetwork.EmbankmentVerticesPerSegment;
+        }
+
+        return (roads, bridges);
+    }
+
+    private static int NetworkSamples(StructureCell.Line line, double step)
+    {
+        int samples = 0;
+        int points = line.Points.Length / 2;
+        for (int i = 0; i < points - 1; i++)
+        {
+            double e0 = line.Points[i * 2], n0 = line.Points[i * 2 + 1];
+            double e1 = line.Points[i * 2 + 2], n1 = line.Points[i * 2 + 3];
+            double length = Math.Sqrt((e1 - e0) * (e1 - e0) + (n1 - n0) * (n1 - n0));
+            if (length < 0.05)
+            {
+                continue;
+            }
+
+            int steps = Math.Clamp((int)Math.Ceiling(length / step), 1, 200);
+            samples += samples == 0 ? steps + 1 : steps;
+        }
+
+        return samples;
+    }
+
+    private static (byte[] Buffer, int Length, bool Pooled) ReadFileBytesPooled(string path)
+    {
+        string global = ProjectSettings.GlobalizePath(path);
+        if (!string.IsNullOrEmpty(global)
+            && !global.StartsWith("res://", StringComparison.Ordinal)
+            && File.Exists(global))
+        {
+            using var fs = new FileStream(
+                global,
+                FileMode.Open,
+                System.IO.FileAccess.Read,
+                FileShare.Read,
+                bufferSize: 16384);
+            int length = checked((int)fs.Length);
+            if (length == 0)
+            {
+                return (Array.Empty<byte>(), 0, false);
+            }
+
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                fs.ReadExactly(buffer.AsSpan(0, length));
+                return (buffer, length, true);
+            }
+            catch
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+                throw;
+            }
+        }
+
+        byte[] bytes = FileAccess.GetFileAsBytes(path);
+        return (bytes, bytes.Length, false);
+    }
+
+}

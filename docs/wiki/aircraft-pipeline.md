@@ -1,11 +1,11 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-14
 covers:
   - "art/aircraft/**"
   - "tools/blueprint_score.py"
   - "tools/capture_aircraft_snapshots.sh"
   - "tools/blender/build_*aircraft*.py"
-  - "game/scripts/AircraftVisual.cs"
+  - "game/scripts/AircraftVisual*.cs"
   - "docs/aircraft-playbook.md"
 related_adrs:
   - "0009"

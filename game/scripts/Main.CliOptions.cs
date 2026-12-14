@@ -1,0 +1,751 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime;
+using System.Text;
+using System.Text.Json;
+using Godot;
+using IronSkies.FlightModel.Ai;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Input;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Mission;
+using IronSkies.FlightModel.Replay;
+using IronSkies.FlightModel.World;
+using IronSkies.Game.World;
+
+namespace IronSkies.Game;
+
+public partial class Main : Node3D
+{
+    private bool InitializeDisplayAndEarlyChecks()
+    {
+        // Fewer full blocking collections while flying; the hot path allocates nothing.
+        GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
+        GameSettings.Load();
+        GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
+        LocalizationService.ApplyFromSettings();
+        GameSettings.ApplyAudio();
+        // Evidence captures run windowed even when the user normally plays fullscreen;
+        // --resolution then decides the render size instead of the monitor. The flag
+        // is read before ApplyDisplay and never saved back to settings.cfg.
+        if (HasUserFlag("--no-fullscreen"))
+        {
+            GameSettings.Fullscreen = false;
+        }
+
+        GameSettings.ApplyDisplay();
+        if (HasUserFlag("--fixed-window"))
+            GetWindow().Unresizable = true;
+        if (HasUserFlag("--precision-test"))
+        {
+            GD.Print(RenderOrigin.PrecisionReport());
+            _quitAfterInit = true;
+            GetTree().Quit();
+            return false;
+        }
+
+        if (HasUserFlag("--globe-check"))
+        {
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = GlobeCheck.Run();
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
+            return false;
+        }
+
+        if (HasUserFlag("--globe-phase2-check") || HasUserFlag("--globe-replay-hash")
+            || HasUserFlag("--globe-takeoff-golden") || HasUserFlag("--globe-takeoff-gap"))
+        {
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = HasUserFlag("--globe-phase2-check") ? GlobePhase2.Check()
+                    : HasUserFlag("--globe-replay-hash") ? GlobePhase2.Replay()
+                    : HasUserFlag("--globe-takeoff-golden")
+                        ? GlobePhase2.Golden(ReadUserOption("--aircraft") ?? "spitfire-mk9")
+                        : GlobePhase2.TakeoffGap();
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
+            return false;
+        }
+
+        bool formationReplay = HasUserFlag("--globe-formation-replay-hash");
+        bool strikeRoute = HasUserFlag("--globe-strike-route-test");
+        if (formationReplay || strikeRoute || HasUserFlag("--globe-formation-route-test"))
+        {
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = GlobeFormationCheck.Run(formationReplay, strikeRoute);
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
+            return false;
+        }
+
+        if (HasUserFlag("--dive-strike-test"))
+        {
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = GlobeCombatCheck.Dive(HasUserFlag("--globe"));
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool ParseCoreCliOptions(ref StartupContext ctx)
+    {
+
+        _screenshotPath = ReadUserOption("--screenshot");
+        if (_screenshotPath is not null && ReadUserOption("--screenshot-target") is { } framing)
+        {
+            string[] coordinates = framing.Split(',');
+            if (coordinates.Length != 3
+                || !double.TryParse(coordinates[0], System.Globalization.CultureInfo.InvariantCulture, out double e)
+                || !double.TryParse(coordinates[1], System.Globalization.CultureInfo.InvariantCulture, out double n)
+                || !double.TryParse(coordinates[2], System.Globalization.CultureInfo.InvariantCulture, out double h)
+                || !double.IsFinite(e) || !double.IsFinite(n) || !double.IsFinite(h))
+            {
+                GD.PushError("--screenshot-target requires east,north,altitude (metres MSL)");
+                _quitAfterInit = true;
+                GetTree().Quit(2);
+                return false;
+            }
+            _screenshotTarget = new Vec3(e, n, h);
+        }
+        if (_screenshotPath is not null && ReadUserOption("--screenshot-look") is { } look)
+        {
+            string[] parts = look.Split(',');
+            if (parts.Length == 2
+                && double.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out double lookHeading)
+                && double.TryParse(parts[1], System.Globalization.CultureInfo.InvariantCulture, out double lookDistance)
+                && double.IsFinite(lookHeading) && lookDistance > 0.0)
+                _screenshotLook = (lookHeading, lookDistance);
+            else
+                GD.PushError("--screenshot-look requires heading_deg,distance_m");
+        }
+        if (_screenshotPath is not null && ReadUserOption("--screenshot-offset-cam") is { } offCam)
+        {
+            string[] parts = offCam.Split(',');
+            if ((parts.Length == 3 || parts.Length == 4)
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double ce)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double cn)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double cu)
+                && double.IsFinite(ce) && double.IsFinite(cn) && double.IsFinite(cu))
+            {
+                float fov = 56.0f;
+                if (parts.Length == 4 && float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedFov) && float.IsFinite(parsedFov))
+                    fov = Mathf.Clamp(parsedFov, 25.0f, 95.0f);
+                _screenshotOffsetCam = (ce, cn, cu, fov);
+            }
+        }
+        if (_screenshotPath is not null && ReadUserOption("--screenshot-offset-target") is { } offTgt)
+        {
+            string[] parts = offTgt.Split(',');
+            if (parts.Length == 3
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double te)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double tn)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double tu)
+                && double.IsFinite(te) && double.IsFinite(tn) && double.IsFinite(tu))
+            {
+                _screenshotOffsetTarget = new Vec3(te, tn, tu);
+            }
+        }
+        _recordPath = ReadUserOption("--record");
+        _replayPath = ReadUserOption("--replay");
+        _verifyGlobeReplay = HasUserFlag("--globe-replay-verify");
+        int.TryParse(ReadUserOption("--globe-replay-check-ticks"), out _globeReplayCheckTicks);
+        if (_replayPath is not null)
+        {
+            try
+            {
+                byte[] bytes = FileAccess.GetFileAsBytes(_replayPath);
+                if (ReplayCodec.TryDecode(bytes, out ReplayData? replay))
+                {
+                    _replayData = replay;
+                    _replaying = true;
+                    _recordPath = null;
+                }
+                else
+                {
+                    GD.PushError($"Could not decode replay {_replayPath}");
+                }
+            }
+            catch (Exception error)
+            {
+                GD.PushError($"Could not read replay {_replayPath}: {error.Message}");
+            }
+        }
+
+        _airStart = HasUserFlag("--air-start");
+        _telemetryEnabled = HasUserFlag("--telemetry");
+        _telemetryGraphsVisible = HasUserFlag("--telemetry-graphs");
+        _kneeboardOpen = HasUserFlag("--kneeboard");
+        if (int.TryParse(
+            ReadUserOption("--kneeboard-zoom"),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out int kneeboardZoom))
+        {
+            _kneeboardInitialZoom = Math.Clamp(kneeboardZoom, 0, KneeboardMapModel.ZoomScaleCount - 1);
+        }
+        _missionTest = HasUserFlag("--mission-test") || HasUserFlag("--hunt-test");
+        _strikeShotsDir = ReadUserOption("--strike-shots");
+        _strikeSmokeShots = HasUserFlag("--strike-smoke-shots");
+        if (_strikeShotsDir is not null)
+        {
+            string shotsDir = ProjectSettings.GlobalizePath(_strikeShotsDir);
+            System.IO.Directory.CreateDirectory(shotsDir);
+        }
+
+        _strikeTest = HasUserFlag("--strike-test") || _strikeShotsDir is not null;
+        _destructionTest = HasUserFlag("--destruction-test");
+        _damageTest = HasUserFlag("--damage-test");
+        _aiSenses = HasUserFlag("--ai-senses");
+        _takeoffTest = HasUserFlag("--takeoff-test");
+
+        // Defensive gunners (spec 0011 S2b): --gunner-skill sets the default skill for
+        // every gunner; --gunner-test flies a scripted fighter attack on a B-17G box so
+        // the mounts fire, hit and damage the player (deterministic, two runs identical);
+        // --gunner-shots <dir> captures the three framed screenshots.
+        string? gunnerSkill = ReadUserOption("--gunner-skill");
+        if (gunnerSkill is not null)
+        {
+            _gunnerSkill = gunnerSkill.ToLowerInvariant() switch
+            {
+                "novice" => GunnerSkill.Novice,
+                "veteran" => GunnerSkill.Veteran,
+                _ => GunnerSkill.Average,
+            };
+        }
+
+        _gunnerShotsDir = ReadUserOption("--gunner-shots");
+        if (_gunnerShotsDir is not null)
+        {
+            string shotsDir = ProjectSettings.GlobalizePath(_gunnerShotsDir);
+            System.IO.Directory.CreateDirectory(shotsDir);
+        }
+
+        // Rework goal 1: --gunner-no-visuals runs the same scripted scene without binding
+        // the gunner tracers/flashes, so the frame cost of the visuals is measurable.
+        _gunnerNoVisuals = HasUserFlag("--gunner-no-visuals");
+
+        // Stream-stall: --perf-trace logs the per-subsystem main-thread breakdown of any
+        // frame longer than 16.7 ms (zero cost when off). See PerfTrace.
+        PerfTrace.Enabled = HasUserFlag("--perf-trace");
+
+        // Render-stall: --perf-respawn <seconds> runs the same spawn a second time in the
+        // same process (one extra ResetFlight after the delay), so a first-use pipeline
+        // compile (which stays compiled) can be told apart from a per-spawn cost.
+        if (double.TryParse(ReadUserOption("--perf-respawn"), out double perfRespawn))
+        {
+            _perfRespawnAt = perfRespawn;
+        }
+
+        _gunnerGlobeGate = HasUserFlag("--gunner-globe-gate");
+        _gunnerTest = HasUserFlag("--gunner-test")
+            || _gunnerGlobeGate
+            || _gunnerShotsDir is not null;
+        _gunnerParityTrace = _gunnerTest && HasUserFlag("--gunner-parity-trace");
+        _gunnerFineTrace = _gunnerTest && HasUserFlag("--gunner-fine-trace");
+        _gunnerGlobeFlatPhysics = _gunnerTest
+            && HasUserFlag("--globe-gunner-flat-physics");
+        if (double.TryParse(ReadUserOption("--gunner-start-perturb-east"),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out double perturb))
+        {
+            _gunnerStartPerturbEast = perturb;
+        }
+        _globeCombatDiagnostics = _gunnerGlobeFlatPhysics
+            ? new GlobeFlightDiagnostics(
+                FlatGravity: true,
+                NoCoriolis: true,
+                FlatAtmosphere: true,
+                FlatContact: true)
+            : default;
+
+        _formationTest = HasUserFlag("--formation-test");
+        _formationTrace = _formationTest && HasUserFlag("--formation-trace");
+        _formationId = ReadUserOption("--formation");
+        if (_formationTest && _formationId is null)
+        {
+            _formationId = "combat-box";
+        }
+
+        // --perf-box measurement scene (spec 0011 W2-09 follow-up): parse the box size,
+        // escort count, duration and bomber type up front so the mission setup below can
+        // use them. The draw-call measurement needs a real GPU (windowed run).
+        _perfBox = HasUserFlag("--perf-box");
+        // --no-merge disables the AircraftVisual static-surface merge (spec 0011 W2-09
+        // follow-up) so the pre-merge draw-call baseline can be measured on this branch.
+        AircraftVisual.MergeEnabled = !HasUserFlag("--no-merge");
+
+        // --warmup-test / --no-warmup: the first-appearance measurement scene and the
+        // switch that disables the load-time warm-up (the pre-warm baseline).
+        _warmupTest = HasUserFlag("--warmup-test");
+        _noWarmup = HasUserFlag("--no-warmup");
+        if (_perfBox)
+        {
+            if (int.TryParse(ReadUserOption("--perf-size"), out int perfSize))
+            {
+                _perfSize = System.Math.Clamp(perfSize, 1, 54);
+            }
+
+            if (int.TryParse(ReadUserOption("--perf-escorts"), out int perfEscorts))
+            {
+                _perfEscorts = System.Math.Clamp(perfEscorts, 0, 32);
+            }
+
+            if (double.TryParse(ReadUserOption("--perf-seconds"), out double perfSeconds))
+            {
+                _perfSeconds = System.Math.Clamp(perfSeconds, 1.0, 120.0);
+            }
+
+            string? perfType = ReadUserOption("--perf-type");
+            if (!string.IsNullOrWhiteSpace(perfType))
+            {
+                _perfType = perfType;
+            }
+        }
+
+        if (_formationId is not null)
+        {
+            if (int.TryParse(ReadUserOption("--formation-size"), out int formationSize))
+            {
+                _formationSize = System.Math.Clamp(formationSize, 1, 54);
+            }
+
+            string? formationType = ReadUserOption("--formation-type");
+            if (!string.IsNullOrWhiteSpace(formationType))
+            {
+                _formationTypeId = formationType;
+            }
+        }
+
+        _takeoffTrace = _takeoffTest && HasUserFlag("--takeoff-trace");
+        if (_takeoffTrace
+            && int.TryParse(ReadUserOption("--takeoff-trace-every"),
+                out int takeoffTraceEvery)
+            && takeoffTraceEvery > 0)
+        {
+            _takeoffTraceEvery = takeoffTraceEvery;
+        }
+        if (double.TryParse(ReadUserOption("--spawn-east"), out double spawnEast)
+            && double.TryParse(ReadUserOption("--spawn-north"), out double spawnNorth))
+        {
+            _spawnSet = true;
+            _spawnEast = spawnEast;
+            _spawnNorth = spawnNorth;
+        }
+        if (HasUserFlag("--spawn-lat") || HasUserFlag("--spawn-lon"))
+        {
+            if (HasUserFlag("--spawn-east") || HasUserFlag("--spawn-north")
+                || !LauncherCommandLine.TryGeodeticCoordinates(
+                    ReadUserOption("--spawn-lat"), ReadUserOption("--spawn-lon"),
+                    out double latitude, out double longitude))
+            {
+                GD.PushError("Use paired decimal WGS84 --spawn-lat/--spawn-lon, without --spawn-east/--spawn-north.");
+                _quitAfterInit = true;
+                GetTree().Quit(2);
+                return false;
+            }
+            _geodeticSpawn = GlobeGeodesy.Geodetic.FromDegrees(latitude, longitude);
+        }
+
+        // --quit-after <seconds>: wall-clock quit for headless probes of a normal
+        // sortie (the test flags quit on their own verdict). Default off.
+        if (double.TryParse(ReadUserOption("--quit-after"), out double quitAfter)
+            && quitAfter > 0.0)
+        {
+            _quitAfterSeconds = quitAfter;
+        }
+        else if (ReadUserOption("--quit-after") is not null)
+        {
+            GD.PushError("--quit-after requires seconds > 0");
+        }
+
+        if (double.TryParse(ReadUserOption("--altitude"), out double altitude))
+        {
+            _spawnAltitude = altitude;
+        }
+
+        if (double.TryParse(ReadUserOption("--heading"), out double headingDegrees))
+        {
+            _spawnHeadingRad = Mathf.DegToRad(headingDegrees);
+            _spawnHeadingSet = true;
+        }
+
+        _autopilot = HasUserFlag("--autopilot");
+        _benchmarkMode = HasUserFlag("--benchmark");
+        _frameDumpDir = ReadUserOption("--frame-dump");
+        if (_frameDumpDir is not null && DisplayServer.GetName() != "headless")
+        {
+            if (int.TryParse(ReadUserOption("--frame-dump-start"), out int dumpStart) && dumpStart >= 0)
+            {
+                _frameDumpStart = dumpStart;
+            }
+            if (int.TryParse(ReadUserOption("--frame-dump-count"), out int dumpCount) && dumpCount > 0)
+            {
+                _frameDumpCount = Math.Min(dumpCount, 2000);
+            }
+            System.IO.Directory.CreateDirectory(_frameDumpDir);
+            RenderingServer.Singleton.Connect(
+                RenderingServer.SignalName.FramePostDraw, Callable.From(OnFrameDumpPostDraw));
+        }
+        else
+        {
+            _frameDumpDir = null;
+        }
+        if (double.TryParse(
+                ReadUserOption("--benchmark-seconds"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double benchmarkSeconds)
+            && double.IsFinite(benchmarkSeconds) && benchmarkSeconds > 0.0)
+        {
+            _benchmarkSeconds = System.Math.Clamp(benchmarkSeconds, 0.5, 60.0);
+        }
+        if (double.TryParse(
+                ReadUserOption("--benchmark-warmup"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double benchmarkWarmup)
+            && double.IsFinite(benchmarkWarmup) && benchmarkWarmup >= 0.0)
+        {
+            _benchmarkWarmupSeconds = System.Math.Clamp(benchmarkWarmup, 0.0, 30.0);
+        }
+
+        // Diagnostic baseline for spec 0015 captures: the pre-0015 base mesh and
+        // exponential fog, without the far LOD. Off by default.
+        _legacyFar = HasUserFlag("--legacy-far");
+        _noContrails = HasUserFlag("--no-contrails");
+        _globe = HasUserFlag("--globe") || _replayData?.Globe is not null;
+        if ((_globe && _replayPath is not null && _replayData?.Globe is null)
+            || (_replayData?.Globe is { } replayFrame
+                && (replayFrame.GeoidSha256 != GlobeDatum.PayloadHash || _replayData.Dt != PhysicsDt)))
+        {
+            GD.PushError("Replay world frame, EGM2008 grid or simulation timestep does not match.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return false;
+        }
+        if (HasUserFlag("--globe-route"))
+        {
+            if (!_globe || ReadUserOption("--globe-route") != "milan" || _formationId is null || _formationTest)
+            {
+                GD.PushError("--globe-route milan requires --globe and --formation, without --formation-test.");
+                _quitAfterInit = true;
+                GetTree().Quit(2);
+                return false;
+            }
+            _milanRoute = true;
+            if (string.IsNullOrWhiteSpace(ReadUserOption("--formation-type")))
+                _formationTypeId = GlobeNavigation.MilanAircraft;
+        }
+        ctx.GlobeTerrainCheck = HasUserFlag("--globe-terrain-check");
+        if ((ctx.GlobeTerrainCheck || HasUserFlag("--globe-horizon")) && !_globe)
+        {
+            GD.PushError("--globe-terrain-check and --globe-horizon require --globe.");
+            _quitAfterInit = true;
+            GetTree().Quit(2);
+            return false;
+        }
+        if (HasUserFlag("--globe-profile"))
+        {
+            if (DisplayServer.GetName() != "headless")
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            Engine.MaxFps = 0;
+            _globeProfileFrames = new List<double>(2048);
+            PerfTrace.GlobeStages = HasUserFlag("--globe-profile-stages");
+            if (PerfTrace.GlobeStages)
+                RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        }
+        // Spec 0038: --pacing-trace <csv> records one row per presented frame after a warm-up
+        // from the spawn hand-off, writes the CSV and a [pacing] summary, then quits.
+        _pacing = PacingTrace.FromCommandLine(this, ReadUserOption, FillPacingSample, OnPacingTraceFinished);
+        ConfigureRenderPose();
+        return true;
+    }
+
+    private void ParseCameraDemoAndCaptureOptions()
+    {
+
+        string? cameraOption = ReadUserOption("--camera");
+        if (string.Equals(cameraOption, "cockpit", StringComparison.OrdinalIgnoreCase))
+        {
+            _cameraMode = CameraMode.Cockpit;
+        }
+        else if (string.Equals(cameraOption, "top", StringComparison.OrdinalIgnoreCase))
+        {
+            _cameraMode = CameraMode.Top;
+        }
+        else if (string.Equals(cameraOption, "flyby", StringComparison.OrdinalIgnoreCase))
+        {
+            _cameraMode = CameraMode.Flyby;
+        }
+        else if (string.Equals(cameraOption, "track", StringComparison.OrdinalIgnoreCase))
+        {
+            _cameraMode = CameraMode.Track;
+        }
+        _forceCockpitOverlay = HasUserFlag("--cockpit-overlay");
+        _useHeroCockpit = !HasUserFlag("--legacy-cockpit");
+        _lockCockpitLook = HasUserFlag("--lock-cockpit-look");
+        _cockpitLifeOptOut = HasUserFlag("--no-cockpit-life");
+        SpitfireCockpit.MirrorDisabledForDiagnostics = HasUserFlag("--no-cockpit-mirror");
+        _wingmenTrail = HasUserFlag("--wingmen-trail");
+        _seedGearFlaps = HasUserFlag("--seed-gear-flaps");
+        _flakFlag = HasUserFlag("--flak");
+        _searchlightsFlag = HasUserFlag("--searchlights");
+        if (ReadUserOption("--canopy") is { } canopyOpt)
+        {
+            if (string.Equals(canopyOpt, "open", StringComparison.OrdinalIgnoreCase))
+            {
+                _canopyOverrideMode = SpitfireExteriorMotionModel.CanopyOverrideMode.ForceOpen;
+            }
+            else if (string.Equals(canopyOpt, "closed", StringComparison.OrdinalIgnoreCase))
+            {
+                _canopyOverrideMode = SpitfireExteriorMotionModel.CanopyOverrideMode.ForceClosed;
+            }
+            else if (float.TryParse(
+                         canopyOpt, System.Globalization.NumberStyles.Float,
+                         System.Globalization.CultureInfo.InvariantCulture, out float frac)
+                     && float.IsFinite(frac))
+            {
+                _canopyOverrideMode = SpitfireExteriorMotionModel.CanopyOverrideMode.FixedFraction;
+                _canopyOverrideFraction = Mathf.Clamp(frac, 0.0f, 1.0f);
+            }
+        }
+        if (ReadUserOption("--demo-controls") is { } demoSpec)
+        {
+            string[] parts = demoSpec.Split(',');
+            double ParsePart(int index, double fallback) =>
+                index < parts.Length && double.TryParse(
+                    parts[index], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v)
+                    ? v : fallback;
+            _demoControls = new Controls(
+                Elevator: ParsePart(0, 0.0),
+                Aileron: ParsePart(1, 0.0),
+                Rudder: ParsePart(2, 0.0),
+                Throttle: ParsePart(3, 0.85),
+                Flaps: ParsePart(4, 0.0),
+                GearDown: ParsePart(5, 0.0),
+                Radiator: ParsePart(8, 0.5),
+                Brake: 0.0,
+                TrimElevator: ParsePart(6, 0.0),
+                TrimAileron: 0.0,
+                TrimRudder: ParsePart(7, 0.0),
+                Mixture: 0.85).Clamped();
+        }
+        if (ReadUserOption("--humidity") is { } humOpt
+            && double.TryParse(humOpt, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double humVal)
+            && double.IsFinite(humVal))
+        {
+            _humidityOverride = System.Math.Clamp(humVal, 0.0, 1.0);
+        }
+        if (ReadUserOption("--demo-damage") is { } dmgOpt)
+        {
+            string[] parts = dmgOpt.Split(',');
+            double ParseDmg(int index, double fallback) =>
+                index < parts.Length && double.TryParse(
+                    parts[index], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out double v) && double.IsFinite(v)
+                    ? System.Math.Clamp(v, 0.0, 1.0) : fallback;
+            _demoDamage = (
+                StructuralLoss: ParseDmg(0, 0.35),
+                Engine: ParseDmg(1, 0.45),
+                Fuel: ParseDmg(2, 0.0),
+                Fire: ParseDmg(3, 0.0));
+        }
+        if (ReadUserOption("--demo-g-load") is { } demoGOpt
+            && double.TryParse(
+                demoGOpt,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double demoG)
+            && double.IsFinite(demoG))
+        {
+            _demoGLoadOverride = System.Math.Clamp(
+                demoG, PilotGVisionModel.MinSafeG, PilotGVisionModel.MaxSafeG);
+        }
+        _demoStrafeImpactsMode = ReadUserOption("--demo-strafe-impacts");
+        _demoDebriefMode = SortieDebriefModel.ParseDemoMode(ReadUserOption("--demo-debrief"));
+        _demoCockpitImpulseMode = CockpitCameraImpulseModel.ParseDemoMode(
+            ReadUserOption("--demo-cockpit-impulse"));
+        if (SortieDebriefModel.DemoLocaleOverride(_demoDebriefMode) is { } demoDebriefLocale)
+        {
+            LocalizationService.SetLanguage(demoDebriefLocale);
+        }
+        _recordAudioPath = ReadUserOption("--record-audio");
+        if (ReadUserOption("--record-audio-seconds") is { } recSecOpt
+            && double.TryParse(recSecOpt, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double recSec)
+            && double.IsFinite(recSec) && recSec > 0.1)
+        {
+            _recordAudioSeconds = System.Math.Clamp(recSec, 0.5, 30.0);
+        }
+        _demoAudioSequence = ReadUserOption("--demo-audio-sequence");
+
+        if (double.TryParse(
+                ReadUserOption("--look-yaw"),
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out double lookYaw))
+        {
+            _cockpitLook.SetImmediate(lookYaw, _cockpitLook.PitchRadians);
+        }
+
+        if (double.TryParse(
+                ReadUserOption("--look-pitch"),
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out double lookPitch))
+        {
+            _cockpitLook.SetImmediate(_cockpitLook.YawRadians, lookPitch);
+        }
+
+        if (float.TryParse(ReadUserOption("--cockpit-fov"), out float cockpitFov) && float.IsFinite(cockpitFov))
+        {
+            _cockpitFovModel.SetImmediate(Mathf.Clamp(cockpitFov, 30.0f, 90.0f));
+        }
+        if (HasUserFlag("--debug-hud-text"))
+        {
+            _debugHudTextVisible = true;
+        }
+
+        if (float.TryParse(ReadUserOption("--seat-height"), out float seatHeight))
+        {
+            _seatHeight = Mathf.Clamp(seatHeight, 0.58f, 0.86f);
+        }
+
+        if (HasUserFlag("--no-hud"))
+        {
+            _hudVisible = false;
+        }
+
+        if (float.TryParse(ReadUserOption("--chase-yaw"), out float chaseYaw))
+        {
+            _chaseYaw = Mathf.DegToRad(chaseYaw);
+        }
+
+        if (float.TryParse(ReadUserOption("--chase-pitch"), out float chasePitch))
+        {
+            _chasePitch = Mathf.Clamp(chasePitch, -12.0f, 85.0f);
+        }
+
+        if (float.TryParse(ReadUserOption("--chase-distance"), out float chaseDistance))
+        {
+            _chaseDistance = Mathf.Clamp(chaseDistance, 8.0f, 2_000.0f);
+        }
+
+        if (ReadUserOption("--chase-sway") is { } chaseSwayOpt)
+        {
+            string[] parts = chaseSwayOpt.Split(',');
+            if (parts.Length >= 3
+                && float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float yawAmp)
+                && float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float pitchAmp)
+                && float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float period)
+                && float.IsFinite(yawAmp) && float.IsFinite(pitchAmp) && float.IsFinite(period)
+                && period > 0.1f)
+            {
+                _chaseSwayEnabled = true;
+                _chaseSwayYawAmpDeg = yawAmp;
+                _chaseSwayPitchAmpDeg = pitchAmp;
+                _chaseSwayPeriodSec = period;
+            }
+            else
+            {
+                GD.PushError("--chase-sway requires yawAmpDeg,pitchAmpDeg,periodSec (periodSec > 0.1).");
+            }
+        }
+
+        if (float.TryParse(ReadUserOption("--chase-orbit-rate"), NumberStyles.Float, CultureInfo.InvariantCulture, out float chaseOrbitRate)
+            && float.IsFinite(chaseOrbitRate))
+        {
+            _chaseOrbitRateDegPerSec = chaseOrbitRate;
+        }
+
+        if (ReadUserOption("--cam-fixed-offset") is { } camFixedOpt)
+        {
+            string[] parts = camFixedOpt.Split(',');
+            if (parts.Length >= 3
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double rightM)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double fwdM)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double upM)
+                && double.IsFinite(rightM) && double.IsFinite(fwdM) && double.IsFinite(upM))
+            {
+                float fovDeg = 44.0f;
+                if (parts.Length >= 4
+                    && float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedFov)
+                    && float.IsFinite(parsedFov))
+                {
+                    fovDeg = Mathf.Clamp(parsedFov, 18.0f, 80.0f);
+                }
+                _camFixedOffset = (rightM, fwdM, upM, fovDeg);
+            }
+            else
+            {
+                GD.PushError("--cam-fixed-offset requires rightM,fwdM,upFromAircraftM[,fovDeg].");
+            }
+        }
+
+        if (string.Equals(ReadUserOption("--cam-fixed-target"), "bombs", StringComparison.OrdinalIgnoreCase))
+        {
+            _camFixedTrackBombs = true;
+        }
+
+        if (ReadUserOption("--release-at") is { } releaseAtOpt)
+        {
+            string[] parts = releaseAtOpt.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var ticks = new List<int>(parts.Length);
+            foreach (string part in parts)
+            {
+                if (double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out double sec)
+                    && double.IsFinite(sec) && sec >= 0.0)
+                {
+                    ticks.Add((int)System.Math.Round(sec * 240.0));
+                }
+            }
+            ticks.Sort();
+            _scriptedReleaseTicks = ticks.ToArray();
+        }
+
+        if (int.TryParse(ReadUserOption("--screenshot-delay"), out int delaySeconds))
+        {
+            _screenshotTicks = delaySeconds * 240;
+            _editorScreenshotDelay = System.Math.Max(0.25, delaySeconds);
+        }
+
+        _mapEditorShowcase = HasUserFlag("--map-editor-showcase");
+        _mapEditorSmoke = HasUserFlag("--map-editor-smoke");
+        _mapEditorMode = HasUserFlag("--map-editor") || LaunchConfig.MapEditor || _mapEditorShowcase;
+        _editorDeltasPath = ReadUserOption("--editor-deltas");
+        LaunchConfig.MapEditor = false;
+    }
+}

@@ -1,11 +1,13 @@
 ---
-updated: 2026-12-12
+updated: 2026-12-14
 covers:
   - "game/scripts/CameraCinemaModel.cs"
   - "game/scripts/HudMessagePolicy.cs"
   - "game/scripts/FlightInput.cs"
   - "game/scripts/CockpitCameraImpulseModel.cs"
   - "game/scripts/FleetCockpitLifeModel.cs"
+  - "game/scripts/Main*.cs"
+  - "game/scripts/MultiplayerMain*.cs"
   - "game/scripts/Input/OpenTrackUdpReceiver.cs"
   - "src/IronSkies.FlightModel/Control/CockpitLookModel.cs"
   - "src/IronSkies.FlightModel/Control/CockpitViewStabilizer.cs"

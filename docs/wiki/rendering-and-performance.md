@@ -5,9 +5,10 @@ covers:
   - "game/scripts/World/Structure*.cs"
   - "game/scripts/World/Forest*.cs"
   - "game/scripts/World/FarTerrainLod.cs"
-  - "game/scripts/World/TerrainWorld.cs"
+  - "game/scripts/World/TerrainWorld*.cs"
   - "game/scripts/World/WaterwayStreamer.cs"
   - "game/scripts/GraphicsQuality*.cs"
+  - "game/scripts/Main*.cs"
 related_adrs:
   - "0006"
   - "0007"

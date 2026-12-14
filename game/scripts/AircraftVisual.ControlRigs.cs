@@ -1,0 +1,478 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Godot;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
+using IronSkies.Game.World;
+
+namespace IronSkies.Game;
+
+public sealed partial class AircraftVisual : Node3D
+{
+    private readonly record struct LiberatorMechanisms(
+        Node3D? Left, Node3D? Right, Node3D? Nose, Node3D? Ball, float BallRestY);
+    private readonly record struct AftFoldingGear(Node3D? Left, Node3D? Right, Node3D? Tail);
+    private readonly record struct SpitfireExteriorRig(
+        Node3D? AileronL,
+        Node3D? AileronR,
+        Node3D? ElevatorL,
+        Node3D? ElevatorR,
+        Node3D? Rudder,
+        Node3D? FlapL,
+        Node3D? FlapR,
+        Node3D? GearMainL,
+        Node3D? GearMainR,
+        Node3D? GearTail,
+        Node3D? GearOleoL,
+        Vector3 GearOleoLRest,
+        Node3D? GearOleoR,
+        Vector3 GearOleoRRest,
+        Node3D? GearWheelL,
+        Node3D? GearWheelR,
+        Node3D? GearWheelTail,
+        Node3D? PropBlade0,
+        Node3D? PropBlade1,
+        Node3D? PropBlade2,
+        Node3D? PropBlade3,
+        Node3D? CanopyHood,
+        Vector3 CanopyHoodRest,
+        Node3D? RadiatorFlapL,
+        Node3D? RadiatorFlapR);
+
+    private void BindSpitfireExterior(Node3D model)
+    {
+        var canopyHood = model.FindChild("CanopyHood", true, false) as Node3D;
+        var gearOleoL = model.FindChild("GearOleoL", true, false) as Node3D;
+        var gearOleoR = model.FindChild("GearOleoR", true, false) as Node3D;
+        _spitfireExteriorRigs.Add(new SpitfireExteriorRig(
+            AileronL: model.FindChild("AileronL", true, false) as Node3D,
+            AileronR: model.FindChild("AileronR", true, false) as Node3D,
+            ElevatorL: model.FindChild("ElevatorL", true, false) as Node3D,
+            ElevatorR: model.FindChild("ElevatorR", true, false) as Node3D,
+            Rudder: model.FindChild("Rudder", true, false) as Node3D,
+            FlapL: model.FindChild("FlapL", true, false) as Node3D,
+            FlapR: model.FindChild("FlapR", true, false) as Node3D,
+            GearMainL: model.FindChild("GearMainL", true, false) as Node3D,
+            GearMainR: model.FindChild("GearMainR", true, false) as Node3D,
+            GearTail: model.FindChild("GearTail", true, false) as Node3D,
+            GearOleoL: gearOleoL,
+            GearOleoLRest: gearOleoL?.Position ?? Vector3.Zero,
+            GearOleoR: gearOleoR,
+            GearOleoRRest: gearOleoR?.Position ?? Vector3.Zero,
+            GearWheelL: model.FindChild("GearWheelL", true, false) as Node3D,
+            GearWheelR: model.FindChild("GearWheelR", true, false) as Node3D,
+            GearWheelTail: model.FindChild("GearWheelTail", true, false) as Node3D,
+            PropBlade0: model.FindChild("PropBlade0", true, false) as Node3D,
+            PropBlade1: model.FindChild("PropBlade1", true, false) as Node3D,
+            PropBlade2: model.FindChild("PropBlade2", true, false) as Node3D,
+            PropBlade3: model.FindChild("PropBlade3", true, false) as Node3D,
+            CanopyHood: canopyHood,
+            CanopyHoodRest: canopyHood?.Position ?? Vector3.Zero,
+            RadiatorFlapL: model.FindChild("RadiatorFlapL", true, false) as Node3D,
+            RadiatorFlapR: model.FindChild("RadiatorFlapR", true, false) as Node3D));
+    }
+
+    private void UpdateShowcaseExterior(
+        double elevator,
+        double aileron,
+        double rudder,
+        double flapPosition,
+        double gearPosition,
+        double coolantC,
+        bool onGround,
+        double speedMs,
+        double forwardSpeedMs,
+        double engineRpm,
+        bool feathered,
+        double manualRadiator,
+        double brake,
+        double gearLeftCompM,
+        double gearLeftLoadN,
+        double gearRightCompM,
+        double gearRightLoadN,
+        double gearTailLoadN,
+        double delta)
+    {
+        SpitfireExteriorMotionModel.ControlSurfaceAngles cs =
+            SpitfireExteriorMotionModel.ComputeControlSurfacesDeg(elevator, aileron, rudder);
+        float flapDeg = SpitfireExteriorMotionModel.ComputeSplitFlapDeg(flapPosition);
+        SpitfireExteriorMotionModel.MainGearAngles gear =
+            SpitfireExteriorMotionModel.ComputeMainGearRetractionDeg(gearPosition);
+        float canopyOffsetM = SpitfireExteriorMotionModel.StepCanopySlideOffsetM(
+            ref _canopyState, delta, onGround, speedMs, engineRpm,
+            _canopyOverrideMode, _canopyOverrideFraction);
+        _lastCanopyOffsetM = canopyOffsetM;
+        float radDeg = SpitfireExteriorMotionModel.ComputeRadiatorFlapDeg(
+            coolantC, onGround, speedMs, manualRadiator);
+
+        // Ground detail (r8): Vickers oleo compression, Dunlop tyre spin, and visual Rotol blade pitch.
+        float oleoLeftM = SpitfireExteriorMotionModel.ComputeOleoOffsetM(gearLeftCompM, gearLeftLoadN, gearPosition);
+        float oleoRightM = SpitfireExteriorMotionModel.ComputeOleoOffsetM(gearRightCompM, gearRightLoadN, gearPosition);
+        float spinLeftRad = SpitfireExteriorMotionModel.StepWheelSpinRad(
+            ref _wheelLeftSpin, delta, forwardSpeedMs, gearLeftLoadN > 100.0, brake, gearPosition,
+            SpitfireExteriorMotionModel.MainTyreRadiusM);
+        float spinRightRad = SpitfireExteriorMotionModel.StepWheelSpinRad(
+            ref _wheelRightSpin, delta, forwardSpeedMs, gearRightLoadN > 100.0, brake, gearPosition,
+            SpitfireExteriorMotionModel.MainTyreRadiusM);
+        float spinTailRad = SpitfireExteriorMotionModel.StepWheelSpinRad(
+            ref _wheelTailSpin, delta, forwardSpeedMs, gearTailLoadN > 50.0, 0.0, 1.0,
+            SpitfireExteriorMotionModel.TailTyreRadiusM);
+        float propPitchRad = Mathf.DegToRad(
+            SpitfireExteriorMotionModel.ComputePropBladePitchDeltaDeg(speedMs, engineRpm, feathered));
+
+        Basis aileronLBasis = new(SpitfireAileronLeftAxis, Mathf.DegToRad(cs.AileronLeftDeg));
+        Basis aileronRBasis = new(SpitfireAileronRightAxis, Mathf.DegToRad(cs.AileronRightDeg));
+        Basis elevatorLBasis = new(SpitfireElevatorLeftAxis, Mathf.DegToRad(cs.ElevatorLeftDeg));
+        Basis elevatorRBasis = new(SpitfireElevatorRightAxis, Mathf.DegToRad(cs.ElevatorRightDeg));
+        Basis rudderBasis = new(SpitfireRudderAxis, Mathf.DegToRad(cs.RudderDeg));
+        Basis flapLBasis = new(SpitfireFlapLeftAxis, Mathf.DegToRad(flapDeg));
+        Basis flapRBasis = new(SpitfireFlapRightAxis, Mathf.DegToRad(flapDeg));
+        Basis gearLBasis = new(SpitfireGearLeftAxis, Mathf.DegToRad(gear.LeftDeg));
+        Basis gearRBasis = new(SpitfireGearRightAxis, Mathf.DegToRad(gear.RightDeg));
+        Basis radBasis = new(SpitfireRadiatorFlapAxis, Mathf.DegToRad(radDeg));
+        Vector3 oleoLOffset = SpitfireOleoLeftUpAxis * oleoLeftM;
+        Vector3 oleoROffset = SpitfireOleoRightUpAxis * oleoRightM;
+        Basis wheelLBasis = new(Vector3.Right, spinLeftRad);
+        Basis wheelRBasis = new(Vector3.Right, spinRightRad);
+        Basis wheelTailBasis = new(Vector3.Right, spinTailRad);
+        Basis blade0Basis = new(SpitfirePropBladeAxes[0], propPitchRad);
+        Basis blade1Basis = new(SpitfirePropBladeAxes[1], propPitchRad);
+        Basis blade2Basis = new(SpitfirePropBladeAxes[2], propPitchRad);
+        Basis blade3Basis = new(SpitfirePropBladeAxes[3], propPitchRad);
+
+        for (int i = 0; i < _spitfireExteriorRigs.Count; i++)
+        {
+            SpitfireExteriorRig rig = _spitfireExteriorRigs[i];
+            if (rig.AileronL is not null) rig.AileronL.Basis = aileronLBasis;
+            if (rig.AileronR is not null) rig.AileronR.Basis = aileronRBasis;
+            if (rig.ElevatorL is not null) rig.ElevatorL.Basis = elevatorLBasis;
+            if (rig.ElevatorR is not null) rig.ElevatorR.Basis = elevatorRBasis;
+            if (rig.Rudder is not null) rig.Rudder.Basis = rudderBasis;
+            if (rig.FlapL is not null) rig.FlapL.Basis = flapLBasis;
+            if (rig.FlapR is not null) rig.FlapR.Basis = flapRBasis;
+            if (rig.GearMainL is not null)
+            {
+                rig.GearMainL.Visible = true;
+                rig.GearMainL.Basis = gearLBasis;
+            }
+            if (rig.GearMainR is not null)
+            {
+                rig.GearMainR.Visible = true;
+                rig.GearMainR.Basis = gearRBasis;
+            }
+            if (rig.GearOleoL is not null) rig.GearOleoL.Position = rig.GearOleoLRest + oleoLOffset;
+            if (rig.GearOleoR is not null) rig.GearOleoR.Position = rig.GearOleoRRest + oleoROffset;
+            if (rig.GearWheelL is not null) rig.GearWheelL.Basis = wheelLBasis;
+            if (rig.GearWheelR is not null) rig.GearWheelR.Basis = wheelRBasis;
+            if (rig.GearWheelTail is not null) rig.GearWheelTail.Basis = wheelTailBasis;
+            if (rig.PropBlade0 is not null) rig.PropBlade0.Basis = blade0Basis;
+            if (rig.PropBlade1 is not null) rig.PropBlade1.Basis = blade1Basis;
+            if (rig.PropBlade2 is not null) rig.PropBlade2.Basis = blade2Basis;
+            if (rig.PropBlade3 is not null) rig.PropBlade3.Basis = blade3Basis;
+            if (rig.GearTail is not null)
+            {
+                rig.GearTail.Visible = gear.TailWheelVisible;
+                rig.GearTail.Scale = Vector3.One;
+            }
+            if (rig.CanopyHood is not null)
+            {
+                rig.CanopyHood.Position = rig.CanopyHoodRest + new Vector3(0.0f, 0.0f, canopyOffsetM);
+            }
+            if (rig.RadiatorFlapL is not null) rig.RadiatorFlapL.Basis = radBasis;
+            if (rig.RadiatorFlapR is not null) rig.RadiatorFlapR.Basis = radBasis;
+        }
+    }
+
+    private readonly record struct BoundSurface(Node3D? Node, Basis RestBasis, Vector3 RestPosition)
+    {
+        public static BoundSurface Bind(Node3D? node) =>
+            node is not null ? new BoundSurface(node, node.Basis, node.Position) : default;
+    }
+
+    private readonly record struct FleetControlRig(
+        BoundSurface AileronL,
+        BoundSurface AileronR,
+        BoundSurface ElevatorL,
+        BoundSurface ElevatorR,
+        BoundSurface RudderLeftOrSingle,
+        BoundSurface RudderRight,
+        BoundSurface RadiatorFlapLOrCenter,
+        BoundSurface RadiatorFlapR,
+        BoundSurface WheelLeft,
+        BoundSurface WheelRight,
+        BoundSurface WheelThird,
+        Node3D? CanopyHood,
+        Vector3 CanopyHoodRest);
+
+    private static Vector3 ToGodotVec(FleetExteriorKinematicsModel.Vec3F v) =>
+        new(v.X, v.Y, v.Z);
+
+    private static void ApplyPivotRotation(
+        in BoundSurface bound,
+        in Basis localRot,
+        in Vector3 localPivot)
+    {
+        Node3D? node = bound.Node;
+        if (node is null)
+        {
+            return;
+        }
+
+        node.Basis = bound.RestBasis * localRot;
+        if (localPivot != Vector3.Zero)
+        {
+            node.Position = bound.RestPosition + bound.RestBasis * (localPivot - localRot * localPivot);
+        }
+    }
+
+    private void BindFleetControlRig(Node3D model)
+    {
+        // Twin-tail aircraft carry RudderL and RudderR under an empty Rudder parent node:
+        // bind ONLY RudderL/RudderR (NEVER parent + children) to prevent double rotation.
+        Node3D? rudderLeftOrSingle;
+        Node3D? rudderRight = null;
+        if (_fleetKinematics.HasTwinRudder)
+        {
+            rudderLeftOrSingle = model.FindChild("RudderL", true, false) as Node3D;
+            rudderRight = model.FindChild("RudderR", true, false) as Node3D;
+        }
+        else
+        {
+            rudderLeftOrSingle = model.FindChild("Rudder", true, false) as Node3D;
+        }
+
+        Node3D? radLeftOrCenter = null;
+        Node3D? radRight = null;
+        if (_fleetKinematics.Radiator.HasRadiator)
+        {
+            if (_fleetKinematics.Radiator.IsSingleCenter)
+            {
+                radLeftOrCenter = model.FindChild("RadiatorFlap", true, false) as Node3D;
+            }
+            else
+            {
+                radLeftOrCenter = model.FindChild("RadiatorFlapL", true, false) as Node3D;
+                radRight = model.FindChild("RadiatorFlapR", true, false) as Node3D;
+            }
+        }
+
+        Node3D? wheelL = _fleetKinematics.MainWheelLeft.Enabled
+            ? (model.FindChild("GearWheelL", true, false) as Node3D
+               ?? model.FindChild("GearTyreMainL", true, false) as Node3D)
+            : null;
+        Node3D? wheelR = _fleetKinematics.MainWheelRight.Enabled
+            ? (model.FindChild("GearWheelR", true, false) as Node3D
+               ?? model.FindChild("GearTyreMainR", true, false) as Node3D)
+            : null;
+        Node3D? wheelThird = _fleetKinematics.ThirdWheel.Enabled
+            ? (model.FindChild("GearWheelTail", true, false) as Node3D
+               ?? model.FindChild("GearTailWheel", true, false) as Node3D
+               ?? model.FindChild("GearNoseWheel", true, false) as Node3D
+               ?? model.FindChild("GearTyreTail", true, false) as Node3D)
+            : null;
+
+        Node3D? canopyHood = _fleetKinematics.SlidingCanopyTravelM > 0.0f
+            ? model.FindChild("CanopyHood", true, false) as Node3D
+            : null;
+
+        _fleetControlRigs.Add(new FleetControlRig(
+            AileronL: BoundSurface.Bind(model.FindChild("AileronL", true, false) as Node3D),
+            AileronR: BoundSurface.Bind(model.FindChild("AileronR", true, false) as Node3D),
+            ElevatorL: BoundSurface.Bind(model.FindChild("ElevatorL", true, false) as Node3D),
+            ElevatorR: BoundSurface.Bind(model.FindChild("ElevatorR", true, false) as Node3D),
+            RudderLeftOrSingle: BoundSurface.Bind(rudderLeftOrSingle),
+            RudderRight: BoundSurface.Bind(rudderRight),
+            RadiatorFlapLOrCenter: BoundSurface.Bind(radLeftOrCenter),
+            RadiatorFlapR: BoundSurface.Bind(radRight),
+            WheelLeft: BoundSurface.Bind(wheelL),
+            WheelRight: BoundSurface.Bind(wheelR),
+            WheelThird: BoundSurface.Bind(wheelThird),
+            CanopyHood: canopyHood,
+            CanopyHoodRest: canopyHood?.Position ?? Vector3.Zero));
+    }
+
+    private void UpdateFleetLivingExterior(
+        double elevator,
+        double aileron,
+        double rudder,
+        double gearPosition,
+        double coolantC,
+        bool onGround,
+        double speedMs,
+        double forwardSpeedMs,
+        double engineRpm,
+        double manualRadiator,
+        double brake,
+        double gearLeftLoadN,
+        double gearRightLoadN,
+        double gearThirdLoadN,
+        double delta)
+    {
+        if (_fleetControlRigs.Count == 0)
+        {
+            return;
+        }
+
+        FleetExteriorKinematicsModel.ControlSurfaceAngles cs =
+            FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(
+                in _fleetKinematics, elevator, aileron, rudder);
+
+        float radDeg = FleetExteriorKinematicsModel.ComputeRadiatorFlapDeg(
+            in _fleetKinematics, coolantC, onGround, speedMs, manualRadiator);
+
+        float canopyOffsetM = FleetExteriorKinematicsModel.StepCanopySlideOffsetM(
+            in _fleetKinematics, ref _canopyState, delta, onGround, speedMs, engineRpm,
+            _canopyOverrideMode, _canopyOverrideFraction);
+        _lastCanopyOffsetM = canopyOffsetM;
+
+        float spinLeftRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
+            _fleetKinematics.MainWheelLeft, ref _wheelLeftSpin, delta, forwardSpeedMs,
+            gearLeftLoadN > 100.0, brake, gearPosition);
+        float spinRightRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
+            _fleetKinematics.MainWheelRight, ref _wheelRightSpin, delta, forwardSpeedMs,
+            gearRightLoadN > 100.0, brake, gearPosition);
+        float spinThirdRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
+            _fleetKinematics.ThirdWheel, ref _wheelTailSpin, delta, forwardSpeedMs,
+            gearThirdLoadN > 50.0, 0.0, gearPosition);
+
+        Basis aileronLRot = new(ToGodotVec(_fleetKinematics.AileronLeft.Axis), Mathf.DegToRad(cs.AileronLeftDeg));
+        Basis aileronRRot = new(ToGodotVec(_fleetKinematics.AileronRight.Axis), Mathf.DegToRad(cs.AileronRightDeg));
+        Basis elevatorLRot = new(ToGodotVec(_fleetKinematics.ElevatorLeft.Axis), Mathf.DegToRad(cs.ElevatorLeftDeg));
+        Basis elevatorRRot = new(ToGodotVec(_fleetKinematics.ElevatorRight.Axis), Mathf.DegToRad(cs.ElevatorRightDeg));
+        float rudderRad = Mathf.DegToRad(cs.RudderDeg);
+        Basis rudderLRot = new(ToGodotVec(_fleetKinematics.RudderLeftOrSingle.Axis), rudderRad);
+        Basis rudderRRot = _fleetKinematics.HasTwinRudder
+            ? new(ToGodotVec(_fleetKinematics.RudderRight.Axis), rudderRad)
+            : Basis.Identity;
+
+        Basis radRot = _fleetKinematics.Radiator.HasRadiator
+            ? new(ToGodotVec(_fleetKinematics.Radiator.Hinge.Axis), Mathf.DegToRad(radDeg))
+            : Basis.Identity;
+
+        Basis wheelLRot = _fleetKinematics.MainWheelLeft.Enabled
+            ? new(ToGodotVec(_fleetKinematics.MainWheelLeft.AxleAxis), spinLeftRad)
+            : Basis.Identity;
+        Basis wheelRRot = _fleetKinematics.MainWheelRight.Enabled
+            ? new(ToGodotVec(_fleetKinematics.MainWheelRight.AxleAxis), spinRightRad)
+            : Basis.Identity;
+        Basis wheelThirdRot = _fleetKinematics.ThirdWheel.Enabled
+            ? new(ToGodotVec(_fleetKinematics.ThirdWheel.AxleAxis), spinThirdRad)
+            : Basis.Identity;
+
+        Vector3 aileronLPivot = ToGodotVec(_fleetKinematics.AileronLeft.Pivot);
+        Vector3 aileronRPivot = ToGodotVec(_fleetKinematics.AileronRight.Pivot);
+        Vector3 elevatorLPivot = ToGodotVec(_fleetKinematics.ElevatorLeft.Pivot);
+        Vector3 elevatorRPivot = ToGodotVec(_fleetKinematics.ElevatorRight.Pivot);
+        Vector3 rudderLPivot = ToGodotVec(_fleetKinematics.RudderLeftOrSingle.Pivot);
+        Vector3 rudderRPivot = ToGodotVec(_fleetKinematics.RudderRight.Pivot);
+        Vector3 radPivot = ToGodotVec(_fleetKinematics.Radiator.Hinge.Pivot);
+        Vector3 wheelLPivot = ToGodotVec(_fleetKinematics.MainWheelLeft.LocalCenter);
+        Vector3 wheelRPivot = ToGodotVec(_fleetKinematics.MainWheelRight.LocalCenter);
+        Vector3 wheelThirdPivot = ToGodotVec(_fleetKinematics.ThirdWheel.LocalCenter);
+        Vector3 canopyOffset = new(0.0f, 0.0f, canopyOffsetM);
+
+        for (int i = 0; i < _fleetControlRigs.Count; i++)
+        {
+            FleetControlRig rig = _fleetControlRigs[i];
+            ApplyPivotRotation(rig.AileronL, in aileronLRot, in aileronLPivot);
+            ApplyPivotRotation(rig.AileronR, in aileronRRot, in aileronRPivot);
+            ApplyPivotRotation(rig.ElevatorL, in elevatorLRot, in elevatorLPivot);
+            ApplyPivotRotation(rig.ElevatorR, in elevatorRRot, in elevatorRPivot);
+            ApplyPivotRotation(rig.RudderLeftOrSingle, in rudderLRot, in rudderLPivot);
+            if (_fleetKinematics.HasTwinRudder)
+            {
+                ApplyPivotRotation(rig.RudderRight, in rudderRRot, in rudderRPivot);
+            }
+            if (_fleetKinematics.Radiator.HasRadiator)
+            {
+                ApplyPivotRotation(rig.RadiatorFlapLOrCenter, in radRot, in radPivot);
+                if (!_fleetKinematics.Radiator.IsSingleCenter)
+                {
+                    ApplyPivotRotation(rig.RadiatorFlapR, in radRot, in radPivot);
+                }
+            }
+            if (_fleetKinematics.MainWheelLeft.Enabled)
+            {
+                ApplyPivotRotation(rig.WheelLeft, in wheelLRot, in wheelLPivot);
+            }
+            if (_fleetKinematics.MainWheelRight.Enabled)
+            {
+                ApplyPivotRotation(rig.WheelRight, in wheelRRot, in wheelRPivot);
+            }
+            if (_fleetKinematics.ThirdWheel.Enabled)
+            {
+                ApplyPivotRotation(rig.WheelThird, in wheelThirdRot, in wheelThirdPivot);
+            }
+            if (rig.CanopyHood is not null)
+            {
+                rig.CanopyHood.Position = rig.CanopyHoodRest + canopyOffset;
+            }
+        }
+    }
+
+    private void BindAftFoldingGear(Node3D model) => _aftFoldingGear.Add(new AftFoldingGear(
+        model.FindChild("GearMainL", true, false) as Node3D,
+        model.FindChild("GearMainR", true, false) as Node3D,
+        model.FindChild("GearTail", true, false) as Node3D));
+
+    private static void SetAftFoldingMainGear(Node3D? leg, bool visible, double extension)
+    {
+        if (leg is not null)
+        {
+            // Fold aft about the nacelle trunnion; the fully stowed wheel is behind the skin.
+            leg.Rotation = new Vector3(Mathf.Lerp(-1.68f, 0.0f, (float)extension), 0.0f, 0.0f);
+            leg.Visible = visible;
+        }
+    }
+
+    private void BindMe262Gear(Node3D model) => _me262Gear.Add((
+        model.FindChild("GearMainL", true, false) as Node3D,
+        model.FindChild("GearMainR", true, false) as Node3D,
+        model.FindChild("GearTail", true, false) as Node3D));
+
+    private static void SetMe262MainGear(Node3D? leg, bool visible, double extension, float side)
+    {
+        if (leg is not null)
+        {
+            leg.Rotation = new Vector3(0.0f, 0.0f, side * (1.0f - (float)extension) * Mathf.Pi * 0.5f);
+            leg.Visible = visible;
+        }
+    }
+
+    private void BindLiberatorMechanisms(Node3D model)
+    {
+        var ball = model.FindChild("BallTurretLift", true, false) as Node3D;
+        _liberatorMechanisms.Add(new LiberatorMechanisms(
+            model.FindChild("GearMainL", true, false) as Node3D,
+            model.FindChild("GearMainR", true, false) as Node3D,
+            model.FindChild("GearTail", true, false) as Node3D,
+            ball, ball?.Position.Y ?? 0.0f));
+    }
+
+    private static void SetLiberatorMainGear(Node3D? leg, double extension, float side)
+    {
+        if (leg is null)
+        {
+            return;
+        }
+
+        float folding = 1.0f - (float)extension;
+        // The leg shortens into the well as it swings outboard.
+        leg.Rotation = new Vector3(0.0f, 0.0f, side * folding * Mathf.Pi * 0.5f);
+        leg.Scale = new Vector3(1.0f, 1.0f - 0.24f * folding, 1.0f);
+    }
+
+    private static void SetGearLeg(Node3D? leg, bool down, float scale)
+    {
+        if (leg is null)
+        {
+            return;
+        }
+
+        leg.Visible = down;
+        leg.Scale = new Vector3(1.0f, scale, 1.0f);
+    }
+
+}

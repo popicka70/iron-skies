@@ -50,14 +50,15 @@ dotnet test tests/IronSkies.FlightModel.Tests -c Release
 dotnet build game/IronSkies.Game.csproj
 python3 tools/check_licenses.py
 python3 tools/check_docs.py            # docs links, indexes, line caps
+python3 tools/check_file_sizes.py      # <= 1200-line file-size ratchet
 python3 tools/check_takeoffs.py        # all-aircraft take-off goldens
 ./tools/net_smoke_test.sh 7801         # server + 2 clients
 ```
 
 **Gate tiers (`tools/run_gates.sh`):**
 - **Per-commit:** run only targeted unit/doc/tool checks for the touched files.
-- **Per-merge (`tools/run_gates.sh --changed main`):** docs-only -> `docs` (+`licenses`); tools/Python/theatres -> `python,licenses,docs`; non-FM game/UI/art -> `build,unittest,licenses,docs`; flight model, aircraft data, `Main.cs`, multiplayer, obstacles/destruction, or build tooling -> full 12-check gate.
-- **Release / integration sweep:** full `tools/run_gates.sh` (`--quick` runs `build,unittest,python,licenses,docs`; `--force-import` forces `godot --import`). Runs headless under isolated absolute `XDG_DATA_HOME=$PWD/build/gates/xdg`, logs under `build/gates/<timestamp>/`, aborts on build failure or conflicts (exit 2). See [`docs/agent-orchestration.md`](docs/agent-orchestration.md) §Evaluation.
+- **Per-merge (`tools/run_gates.sh --changed main`):** docs-only -> `docs` (+`licenses`); tools/Python/theatres -> `python,licenses,docs,sizes`; non-FM game/UI/art -> `build,unittest,licenses,docs,sizes`; flight model, aircraft data, `Main*.cs`, multiplayer, obstacles/destruction, or build tooling -> full 13-check gate.
+- **Release / integration sweep:** full `tools/run_gates.sh` (`--quick` runs `build,unittest,python,licenses,docs,sizes`; `--force-import` forces `godot --import`). Runs headless under isolated absolute `XDG_DATA_HOME=$PWD/build/gates/xdg`, logs under `build/gates/<timestamp>/`, aborts on build failure or conflicts (exit 2). See [`docs/agent-orchestration.md`](docs/agent-orchestration.md) §Evaluation.
 
 Visual/art changes require a reimport first (`godot --headless --path game --import`, then revert stray `game/default_bus_layout.tres` / `game/assets/terrain/*.import`) before `--gallery` or `./tools/capture_aircraft_snapshots.sh`. Wrap windowed GPU captures in `flock /tmp/iron-skies-gpu.lock` and Blender runs in `flock /tmp/iron-skies-blender.lock`. Terrain generators: `tools/build_height_tiles.py`, `tools/check_height_tiles.py`, `tools/build_ortho_tiles.py`, `tools/mapgen/mapgen.py`. Packaging: `./tools/export_builds.sh` (keep Windows sidecar `.pck`).
 

@@ -1,0 +1,544 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Godot;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
+using IronSkies.Game.World;
+
+namespace IronSkies.Game;
+
+public sealed partial class AircraftVisual : Node3D
+{
+    public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls = default,
+        double? trueHeadingDegrees = null, DamageTarget? damageTarget = null, double relativeHumidity = 0.55)
+    {
+        double rpm0 = sim.EngineRpmAt(0);
+        double rpm1 = sim.EngineCount > 1 ? sim.EngineRpmAt(1) : rpm0;
+        double rpm2 = sim.EngineCount > 2 ? sim.EngineRpmAt(2) : rpm1;
+        double rpm3 = sim.EngineCount > 3 ? sim.EngineRpmAt(3) : rpm2;
+        if (_spitfireCombatFx is not null)
+        {
+            _spitfireCombatFx.UpdateFrom(sim, GlobalTransform, delta, damageTarget, relativeHumidity);
+        }
+        if (_wheelGroundFx is not null)
+        {
+            _wheelGroundFx.UpdateFrom(sim, GlobalTransform, delta, controls.Throttle);
+        }
+        if (!sim.AirframeDamage.IsIntact || _syncedDetachedMask != 0u || _debrisModel.ActiveCount > 0)
+        {
+            SyncAirframeDamage(
+                sim.AirframeDamage,
+                sim.State.Position,
+                sim.State.Orientation,
+                sim.State.VelocityEnu,
+                delta);
+        }
+        UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
+        if (_useShowcaseExterior)
+        {
+            double fwdSpeed = sim.State.Orientation.InverseRotate(sim.State.VelocityEnu).X;
+            UpdateShowcaseExterior(
+                sim.LastElevatorDeflection,
+                sim.LastAileronDeflection,
+                sim.LastRudderDeflection,
+                sim.FlapPosition,
+                sim.GearPosition,
+                sim.CoolantC,
+                sim.Telemetry.OnGround,
+                sim.Telemetry.SpeedMs,
+                fwdSpeed,
+                rpm0,
+                sim.EngineFeatheredAt(0),
+                controls.Radiator,
+                System.Math.Max(controls.Brake, 0.5 * (controls.BrakeLeft + controls.BrakeRight)),
+                sim.LastGearCompressionAt(0),
+                sim.LastGearNormalLoadAt(0),
+                sim.LastGearCompressionAt(1),
+                sim.LastGearNormalLoadAt(1),
+                sim.LastGearNormalLoadAt(2),
+                delta);
+        }
+        else if (_useFleetLivingExterior)
+        {
+            double fwdSpeed = sim.State.Orientation.InverseRotate(sim.State.VelocityEnu).X;
+            UpdateFleetLivingExterior(
+                sim.LastElevatorDeflection,
+                sim.LastAileronDeflection,
+                sim.LastRudderDeflection,
+                sim.GearPosition,
+                sim.CoolantC,
+                sim.Telemetry.OnGround,
+                sim.Telemetry.SpeedMs,
+                fwdSpeed,
+                rpm0,
+                controls.Radiator,
+                System.Math.Max(controls.Brake, 0.5 * (controls.BrakeLeft + controls.BrakeRight)),
+                sim.LastGearNormalLoadAt(0),
+                sim.LastGearNormalLoadAt(1),
+                sim.LastGearNormalLoadAt(2),
+                delta);
+        }
+        if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+        {
+            spitfireCockpit.SetCanopySlideOffset(_lastCanopyOffsetM);
+            if (spitfireCockpit.Root.Visible)
+            {
+                spitfireCockpit.UpdateFrom(sim, delta, controls, trueHeadingDegrees);
+            }
+        }
+        else if (_heroCockpit is { Root.Visible: true } heroCockpit)
+        {
+            heroCockpit.UpdateFrom(sim, trueHeadingDegrees);
+        }
+        else if (_fighterCockpit is { Root.Visible: true } fighterCockpit)
+        {
+            fighterCockpit.UpdateFrom(sim, delta, controls, trueHeadingDegrees);
+        }
+        else if (_cockpitView)
+        {
+            UpdateNeedles(sim);
+        }
+        _damageDecals?.Update(sim.Damage, damageTarget);
+    }
+
+    /// <summary>
+    /// Drives the 3D gauge needles from sim telemetry. The 2D CockpitPanel stays
+    /// authoritative; these needles only add depth to the 3D interior.
+    /// </summary>
+    private void UpdateNeedles(AircraftSimulator sim)
+    {
+        if (_needles.Count == 0)
+        {
+            return;
+        }
+        SetNeedle("NeedleAirspeed", sim.Telemetry.SpeedMs * 2.23693629, 0.0, 400.0, -135.0f, 270.0f);
+        SetNeedle("NeedleAltimeter", sim.State.AltitudeMeters * 3.2808399 % 1000.0,
+            0.0, 1000.0, -150.0f, 300.0f);
+        SetNeedle("NeedleRpm", sim.EngineRpm, 0.0, 3500.0, -135.0f, 270.0f);
+        SetNeedle("NeedleManifold", sim.ManifoldPressureInHg, 0.0, 70.0, -135.0f, 270.0f);
+        SetNeedle("NeedleCoolant", sim.CoolantC, 0.0, 150.0, -135.0f, 270.0f);
+        SetNeedle("NeedleFuel", sim.State.FuelKg, 0.0, 900.0, -135.0f, 270.0f);
+        SetNeedle("NeedleOil", sim.OilC, 0.0, 120.0, -135.0f, 270.0f);
+    }
+
+    private void SetNeedle(
+        string name, double value, double min, double max,
+        float startDegrees, float sweepDegrees)
+    {
+        if (!_needles.TryGetValue(name, out Node3D? needle))
+        {
+            return;
+        }
+        float fraction = (float)Math.Clamp((value - min) / (max - min), 0.0, 1.0);
+        needle.Rotation = new Vector3(
+            0.0f, 0.0f, Mathf.DegToRad(startDegrees + fraction * sweepDegrees));
+    }
+
+    private void CachePartNodes(Node root)
+    {
+        if (root is Node3D node3D)
+        {
+            string name = node3D.Name.ToString();
+            if (name.StartsWith("Part_", StringComparison.Ordinal))
+            {
+                if (Enum.TryParse(name.AsSpan(5), out AirframePartId partId))
+                {
+                    _partNodes[(int)partId] = node3D;
+                }
+            }
+            else if (name.StartsWith("Stub_", StringComparison.Ordinal))
+            {
+                if (Enum.TryParse(name.AsSpan(5), out AirframePartId partId))
+                {
+                    _stubNodes[(int)partId] = node3D;
+                }
+            }
+        }
+
+        int childCount = root.GetChildCount();
+        for (int i = 0; i < childCount; i++)
+        {
+            CachePartNodes(root.GetChild(i));
+        }
+    }
+
+    public void UpdateRemoteAirframeDamage(
+        AirframeDamageState? damage,
+        Vec3 positionEnu,
+        Quat orientation,
+        Vec3 velocityEnu,
+        double delta)
+    {
+        if (damage is not null && (!damage.IsIntact || _syncedDetachedMask != 0u || _debrisModel.ActiveCount > 0))
+        {
+            SyncAirframeDamage(damage, positionEnu, orientation, velocityEnu, delta);
+        }
+    }
+
+    private void SyncAirframeDamage(
+        AirframeDamageState damage,
+        Vec3 positionEnu,
+        Quat orientation,
+        Vec3 velocityEnu,
+        double delta)
+    {
+        if (!_partNodesCached)
+        {
+            _partNodesCached = true;
+            CachePartNodes(this);
+        }
+
+        uint newMask = damage.DetachedMask;
+        if (newMask != _syncedDetachedMask)
+        {
+            for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+            {
+                bool detached = (newMask & (1u << i)) != 0u;
+                if (_partNodes[i] is { } pn)
+                {
+                    pn.Visible = !detached;
+                }
+                if (_stubNodes[i] is { } sn)
+                {
+                    sn.Visible = detached;
+                }
+            }
+
+            _debrisModel.SpawnForDetachedMask(
+                _syncedDetachedMask,
+                newMask,
+                positionEnu,
+                orientation,
+                velocityEnu);
+            _syncedDetachedMask = newMask;
+        }
+
+        _debrisModel.Step(delta);
+        if (_debrisModel.ActiveCount <= 0)
+        {
+            if (_debrisNode is not null && _debrisNode.Visible)
+            {
+                _debrisMultiMesh!.VisibleInstanceCount = 0;
+                _debrisNode.Visible = false;
+            }
+            return;
+        }
+
+        if (_debrisMultiMesh is null)
+        {
+            _debrisMultiMesh = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                InstanceCount = AirframeDebrisModel.MaxPieces,
+                VisibleInstanceCount = 0,
+                Mesh = new BoxMesh { Size = Vector3.One },
+            };
+            _debrisNode = new MultiMeshInstance3D
+            {
+                Name = "AirframeDebrisPool",
+                TopLevel = true,
+                Multimesh = _debrisMultiMesh,
+                MaterialOverride = _airframeMaterial ?? new StandardMaterial3D
+                {
+                    AlbedoColor = new Color(0.28f, 0.30f, 0.27f),
+                    Roughness = 0.65f,
+                    Metallic = 0.25f,
+                },
+            };
+            AddChild(_debrisNode);
+        }
+
+        Transform3D parentXform = GlobalTransform;
+        Vec3 simPos = positionEnu;
+        int vis = 0;
+        ReadOnlySpan<AirframeDebrisModel.Piece> pieces = _debrisModel.Pieces;
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            ref readonly AirframeDebrisModel.Piece piece = ref pieces[i];
+            if (!piece.Active)
+            {
+                continue;
+            }
+
+            Vec3 relEnu = piece.Position - simPos;
+            Vector3 relGodot = new((float)relEnu.X, (float)relEnu.Z, -(float)relEnu.Y);
+            Basis rot = SimBridge.ToGodot(piece.Orientation);
+            Vector3 scale = new(
+                (float)piece.HalfExtents.Y * 2.0f,
+                (float)piece.HalfExtents.Z * 2.0f,
+                (float)piece.HalfExtents.X * 2.0f);
+            _debrisMultiMesh.SetInstanceTransform(vis++, new Transform3D(rot.Scaled(scale), parentXform.Origin + relGodot));
+        }
+
+        _debrisMultiMesh.VisibleInstanceCount = vis;
+        _debrisNode!.Visible = vis > 0;
+    }
+
+    public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta)
+    {
+        UpdateEngines(rpm, rpm, rpm, rpm, flapPosition, gearPosition, delta);
+        if (_useShowcaseExterior)
+        {
+            // External callers (Gallery apron, multiplayer remote players): apply true
+            // 85 deg split flaps, outward-up hydraulic main gear, and fixed Mk IX tailwheel;
+            // keep canopy closed unless explicitly overridden so Gallery views stay consistent.
+            UpdateShowcaseExterior(
+                elevator: 0.0,
+                aileron: 0.0,
+                rudder: 0.0,
+                flapPosition: flapPosition,
+                gearPosition: gearPosition,
+                coolantC: 70.0,
+                onGround: false,
+                speedMs: 100.0,
+                forwardSpeedMs: 0.0,
+                engineRpm: rpm,
+                feathered: false,
+                manualRadiator: 0.5,
+                brake: 0.0,
+                gearLeftCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
+                gearLeftLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                gearRightCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
+                gearRightLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                gearTailLoadN: 0.0,
+                delta: delta);
+        }
+        else if (_useFleetLivingExterior)
+        {
+            UpdateFleetLivingExterior(
+                elevator: 0.0,
+                aileron: 0.0,
+                rudder: 0.0,
+                gearPosition: gearPosition,
+                coolantC: 70.0,
+                onGround: false,
+                speedMs: 100.0,
+                forwardSpeedMs: 0.0,
+                engineRpm: rpm,
+                manualRadiator: 0.5,
+                brake: 0.0,
+                gearLeftLoadN: 0.0,
+                gearRightLoadN: 0.0,
+                gearThirdLoadN: 0.0,
+                delta: delta);
+        }
+    }
+
+    /// <summary>
+    /// Showcase update driven by the interactive Aircraft Gallery (living demo, flaps/gear
+    /// toggles, and cockpit night/day lighting sync). Leaves <see cref="UpdateExternal"/>
+    /// bit-identical for batch snapshot capture and multiplayer callers.
+    /// </summary>
+    public void UpdateShowcaseExternal(
+        double rpm,
+        double flapPosition,
+        double gearPosition,
+        double elevator,
+        double aileron,
+        double rudder,
+        double radiator,
+        double throttle,
+        double delta)
+    {
+        _wheelGroundFx?.HideAndClear(disableForGallery: true);
+        UpdateEngines(rpm, rpm, rpm, rpm, flapPosition, gearPosition, delta);
+        double clampedRad = System.Math.Clamp(radiator, 0.0, 1.0);
+        double manualRad = 0.5 + 0.5 * clampedRad;
+        double coolantC = 70.0 + 38.0 * clampedRad;
+
+        if (_useShowcaseExterior)
+        {
+            UpdateShowcaseExterior(
+                elevator: elevator,
+                aileron: aileron,
+                rudder: rudder,
+                flapPosition: flapPosition,
+                gearPosition: gearPosition,
+                coolantC: coolantC,
+                onGround: false,
+                speedMs: 100.0,
+                forwardSpeedMs: 0.0,
+                engineRpm: rpm,
+                feathered: false,
+                manualRadiator: manualRad,
+                brake: 0.0,
+                gearLeftCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
+                gearLeftLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                gearRightCompM: SpitfireExteriorMotionModel.OleoStaticReferenceM,
+                gearRightLoadN: SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                gearTailLoadN: 0.0,
+                delta: delta);
+        }
+        else if (_useFleetLivingExterior)
+        {
+            UpdateFleetLivingExterior(
+                elevator: elevator,
+                aileron: aileron,
+                rudder: rudder,
+                gearPosition: gearPosition,
+                coolantC: coolantC,
+                onGround: false,
+                speedMs: 100.0,
+                forwardSpeedMs: 0.0,
+                engineRpm: rpm,
+                manualRadiator: manualRad,
+                brake: 0.0,
+                gearLeftLoadN: 0.0,
+                gearRightLoadN: 0.0,
+                gearThirdLoadN: 0.0,
+                delta: delta);
+        }
+
+        if (_cockpitView)
+        {
+            SyncCockpitAtmosphere();
+            if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+            {
+                spitfireCockpit.UpdateShowcaseIndicators(
+                    elevator, aileron, rudder, throttle, rpm, flapPosition, gearPosition);
+            }
+            else if (_fighterCockpit is not null)
+            {
+                _fighterCockpit.UpdateShowcaseIndicators(gearPosition, flapPosition);
+            }
+        }
+    }
+
+    private void UpdateEngines(
+        double rpm0, double rpm1, double rpm2, double rpm3,
+        double flapPosition, double gearPosition, double delta)
+    {
+        SyncExteriorCanopyAtmosphere();
+
+        if (_fallbackPlane is not null)
+        {
+            _fallbackPlane.UpdateExternal(rpm0, flapPosition, gearPosition, delta);
+            return;
+        }
+
+        if (_fallbackBomber is not null)
+        {
+            _fallbackBomber.UpdateExternal(rpm0, flapPosition, gearPosition, delta);
+            return;
+        }
+
+        // Engine order is the aircraft.json engines array; the model contract nodes
+        // are Propeller (single), PropellerL then PropellerR (twins), etc.
+        float tipVapour = _spitfireCombatFx?.LastPropTipVapour ?? 0.0f;
+        float cockpitViewParam = _cockpitView ? 1.0f : 0.0f;
+        for (int i = 0; i < _propellers.Count; i++)
+        {
+            double rpm = i switch
+            {
+                0 => rpm0,
+                1 => rpm1,
+                2 => rpm2,
+                _ => rpm3,
+            };
+            float spinSign = (_propBlurProfile.CounterRotatingPortEngine && i == 0) ? -1.0f : 1.0f;
+            float rpmFraction = (float)(rpm / 3000.0);
+            _propellers[i].RotateZ(spinSign * rpmFraction * 90.0f * (float)delta);
+            if (i < _propDiscs.Count)
+            {
+                if (_useShowcasePropBlur && i < _propBlurMaterials.Count)
+                {
+                    FleetExhaustAndPropModel.PropBlurUpdate propUpdate = FleetExhaustAndPropModel.StepPropBlur(
+                        _aircraftId, in _propBlurProfile, i, rpm, delta, _propBlurPhases[i]);
+                    _propDiscs[i].Visible = propUpdate.DiscVisible;
+                    if (i < _propBladeGroups.Count && _propBladeGroups[i].Length > 0)
+                    {
+                        // Hide only the rotating blade meshes so spinners, hub domes, and cooling fans stay visible.
+                        Node3D[] blades = _propBladeGroups[i];
+                        for (int b = 0; b < blades.Length; b++)
+                        {
+                            blades[b].Visible = propUpdate.BladesVisible;
+                        }
+                        _propellers[i].Visible = true;
+                    }
+                    else
+                    {
+                        _propellers[i].Visible = propUpdate.BladesVisible;
+                    }
+
+                    if (propUpdate.DiscVisible)
+                    {
+                        _propBlurPhases[i] = propUpdate.SpinPhaseRad;
+                        ShaderMaterial mat = _propBlurMaterials[i];
+                        mat.SetShaderParameter(PropBlurRpmNorm, propUpdate.RpmNorm);
+                        mat.SetShaderParameter(PropBlurSpinPhase, propUpdate.SpinPhaseRad);
+                        mat.SetShaderParameter(PropBlurCockpitView, cockpitViewParam);
+                        mat.SetShaderParameter(PropBlurTipVapour, tipVapour);
+                    }
+                }
+                else
+                {
+                    _propDiscs[i].Visible = rpm > 350.0;
+                    _propellers[i].Visible = !HasActiveHeroCockpit || !_propDiscs[i].Visible;
+                }
+            }
+        }
+
+        UpdateShowcaseExhaust(rpm0, rpm1, rpm2, rpm3, gearPosition, delta);
+        UpdateNavAndLandingLights(gearPosition, delta);
+
+        if (_useShowcaseExterior)
+        {
+            return;
+        }
+
+        float flap = (float)flapPosition * 0.7f;
+        if (_flapLeft is not null)
+        {
+            _flapLeft.Rotation = new Vector3(flap, 0.0f, 0.0f);
+        }
+        if (_flapRight is not null)
+        {
+            _flapRight.Rotation = new Vector3(flap, 0.0f, 0.0f);
+        }
+
+        bool gearDown = gearPosition > 0.04;
+        float gearScale = (float)Math.Max(0.05, gearPosition);
+        if (_aircraftId == "b24j")
+        {
+            foreach (var (left, right, nose, ball, ballRestY) in _liberatorMechanisms)
+            {
+                SetLiberatorMainGear(left, gearPosition, -1.0f);
+                SetLiberatorMainGear(right, gearPosition, 1.0f);
+                SetGearLeg(nose, gearDown, gearScale);
+                if (ball is not null)
+                {
+                    // Stow for landing; there is no separate player-operated turret lift.
+                    ball.Position = new Vector3(ball.Position.X,
+                        ballRestY + Mathf.Lerp(-0.33f, 0.55f, (float)gearPosition), ball.Position.Z);
+                }
+            }
+        }
+        else if (_me262Gear.Count > 0)
+        {
+            foreach (var (left, right, nose) in _me262Gear)
+            {
+                SetMe262MainGear(left, gearDown, gearPosition, 1.0f);
+                SetMe262MainGear(right, gearDown, gearPosition, -1.0f);
+                SetGearLeg(nose, gearDown, gearScale);
+            }
+        }
+        else if (_aftFoldingGear.Count > 0)
+        {
+            foreach (var (left, right, tail) in _aftFoldingGear)
+            {
+                SetAftFoldingMainGear(left, gearDown, gearPosition);
+                SetAftFoldingMainGear(right, gearDown, gearPosition);
+                SetGearLeg(tail, gearDown, gearScale);
+            }
+        }
+        else
+        {
+            SetGearLeg(_gearMainLeft, gearDown, gearScale);
+            SetGearLeg(_gearMainRight, gearDown, gearScale);
+            SetGearLeg(_gearTail, gearDown, gearScale);
+        }
+    }
+
+}

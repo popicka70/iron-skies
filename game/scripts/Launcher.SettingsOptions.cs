@@ -1,0 +1,623 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+using Godot;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Mission;
+using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.World;
+using IronSkies.Game.Net;
+using IronSkies.Game.UI;
+using IronSkies.Game.World;
+
+namespace IronSkies.Game;
+
+public sealed partial class Launcher : Control
+{
+    private static void PopulateAircraftOption(OptionButton option)
+    {
+        option.Clear();
+        IReadOnlyList<AircraftCatalogEntry> all = AircraftRegistry.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            option.AddItem(all[i].DisplayName);
+            option.SetItemMetadata(i, all[i].Id);
+        }
+    }
+
+    private void SelectPlayerAircraft(string aircraftId)
+    {
+        if (string.IsNullOrEmpty(aircraftId))
+        {
+            return;
+        }
+
+        GameSettings.PlayerAircraft = aircraftId;
+        SyncAircraftPickers();
+        GameSettings.Save();
+        RefreshSinglePlayerSummary();
+    }
+
+    private void SelectPlayerLoadout(string loadoutName)
+    {
+        GameSettings.PlayerLoadout = loadoutName ?? "";
+        SyncAircraftPickers();
+        GameSettings.Save();
+        RefreshSinglePlayerSummary();
+    }
+
+    /// <summary>
+    /// Synchronises the aircraft and loadout pickers in both Settings and Single Player
+    /// from <see cref="GameSettings"/> (one code path). A saved loadout the selected
+    /// aircraft does not carry falls back to None so switching type never keeps a stale fit.
+    /// </summary>
+    private void SyncAircraftPickers()
+    {
+        _syncingAircraftPickers = true;
+        try
+        {
+            int aircraftIdx = AircraftRegistry.IndexOf(GameSettings.PlayerAircraft);
+            if (_aircraftOption is not null && aircraftIdx >= 0)
+            {
+                _aircraftOption.Selected = aircraftIdx;
+            }
+
+            if (_singleAircraftOption is not null && aircraftIdx >= 0)
+            {
+                _singleAircraftOption.Selected = aircraftIdx;
+            }
+
+            LoadoutDefinition[] loadouts = StoreCatalog.LoadFor(GameSettings.PlayerAircraft);
+            int selectedLoadout = 0;
+            for (int i = 0; i < loadouts.Length; i++)
+            {
+                if (loadouts[i].Name == GameSettings.PlayerLoadout)
+                {
+                    selectedLoadout = i + 1;
+                    break;
+                }
+            }
+
+            if (selectedLoadout == 0 && !string.IsNullOrEmpty(GameSettings.PlayerLoadout))
+            {
+                GameSettings.PlayerLoadout = "";
+            }
+
+            PopulateLoadoutOption(_loadoutOption, loadouts, selectedLoadout);
+            PopulateLoadoutOption(_singleLoadoutOption, loadouts, selectedLoadout);
+        }
+        finally
+        {
+            _syncingAircraftPickers = false;
+        }
+    }
+
+    private static void PopulateLoadoutOption(
+        OptionButton? option, LoadoutDefinition[] loadouts, int selectedIndex)
+    {
+        if (option is null)
+        {
+            return;
+        }
+
+        option.Clear();
+        option.AddItem(LocalizationService.Tr("single.loadout_none"));
+        for (int i = 0; i < loadouts.Length; i++)
+        {
+            option.AddItem(loadouts[i].Name);
+            option.SetItemMetadata(i + 1, loadouts[i].Name);
+        }
+
+        option.Selected = selectedIndex;
+    }
+
+    private void PopulateGraphicsQualityOptions()
+    {
+        if (_graphicsQualityOption is null)
+        {
+            return;
+        }
+
+        _graphicsQualityOption.Clear();
+        foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
+        {
+            int idx = _graphicsQualityOption.ItemCount;
+            _graphicsQualityOption.AddItem(LocalizedGraphicsQualityName(preset));
+            _graphicsQualityOption.SetItemMetadata(idx, (int)preset);
+        }
+
+        _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
+    }
+
+    private void PopulateAntiAliasingOptions()
+    {
+        if (_antiAliasingOption is null)
+        {
+            return;
+        }
+
+        _antiAliasingOption.Clear();
+        foreach (GraphicsAntiAliasingSetting setting in GraphicsQualityModel.AntiAliasingSettings)
+        {
+            int idx = _antiAliasingOption.ItemCount;
+            _antiAliasingOption.AddItem(LocalizationService.Tr(
+                "settings.anti_aliasing." + GraphicsQualityModel.ToConfigString(setting)));
+            _antiAliasingOption.SetItemMetadata(idx, (int)setting);
+        }
+
+        _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
+    }
+
+    private void RunDisplaySettingsSelfTest(string spec)
+    {
+        string[] parts = spec.Split(':');
+        DisplayVsyncMode vsync = DisplayPacingModel.ParseVsyncMode(parts[0]);
+        FrameRateCapSetting cap = DisplayPacingModel.ParseFrameRateCap(parts.Length > 1 ? parts[1] : "");
+        _vsyncOption.Select((int)vsync);
+        _vsyncOption.EmitSignal(OptionButton.SignalName.ItemSelected, (int)vsync);
+        _frameRateCapOption.Select((int)cap);
+        _frameRateCapOption.EmitSignal(OptionButton.SignalName.ItemSelected, (int)cap);
+        GD.Print(FormattableString.Invariant(
+            $"[display-selftest] picked vsync={DisplayPacingModel.ToConfigString(vsync)} cap={DisplayPacingModel.ToConfigString(cap)} -> engine vsync={DisplayServer.WindowGetVsyncMode()} maxFps={Engine.MaxFps}"));
+        GetTree().Quit();
+    }
+
+    private void PopulateVsyncOptions()
+    {
+        if (_vsyncOption is null)
+        {
+            return;
+        }
+
+        _vsyncOption.Clear();
+        foreach (DisplayVsyncMode mode in DisplayPacingModel.VsyncModes)
+        {
+            int idx = _vsyncOption.ItemCount;
+            _vsyncOption.AddItem(LocalizationService.Tr(
+                "settings.vsync." + DisplayPacingModel.ToConfigString(mode)));
+            _vsyncOption.SetItemMetadata(idx, (int)mode);
+        }
+
+        _vsyncOption.Selected = (int)GameSettings.VsyncMode;
+    }
+
+    private void PopulateFrameRateCapOptions()
+    {
+        if (_frameRateCapOption is null)
+        {
+            return;
+        }
+
+        _frameRateCapOption.Clear();
+        foreach (FrameRateCapSetting cap in DisplayPacingModel.FrameRateCaps)
+        {
+            int idx = _frameRateCapOption.ItemCount;
+            _frameRateCapOption.AddItem(LocalizationService.Tr(
+                "settings.frame_rate_cap." + DisplayPacingModel.ToConfigString(cap)));
+            _frameRateCapOption.SetItemMetadata(idx, (int)cap);
+        }
+
+        _frameRateCapOption.Selected = (int)GameSettings.FrameRateCap;
+    }
+
+    private void PopulateTheatreOptions()
+    {
+        PopulateTheatreOptionControl(_theatreOption);
+        PopulateTheatreOptionControl(_singleTheatreOption);
+    }
+
+    private static void PopulateTheatreOptionControl(OptionButton? option)
+    {
+        if (option is null)
+        {
+            return;
+        }
+
+        option.Clear();
+        int selectedTheatre = 0;
+        for (int i = 0; i < TheatreCatalog.All.Length; i++)
+        {
+            TheatreCatalog.Entry entry = TheatreCatalog.All[i];
+            bool installed = TheatreCatalog.IsInstalled(entry.Id);
+            string displayName = LocalizedTheatreName(entry.Id);
+            option.AddItem(
+                installed
+                    ? displayName
+                    : LocalizationService.Tr("settings.theatre_not_installed", displayName));
+            option.SetItemMetadata(i, entry.Id);
+            if (entry.Id == GameSettings.Theatre)
+            {
+                selectedTheatre = i;
+            }
+        }
+
+        option.Selected = selectedTheatre;
+    }
+
+    private void SelectTheatre(string theatreId)
+    {
+        if (string.IsNullOrWhiteSpace(theatreId))
+        {
+            return;
+        }
+
+        GameSettings.Theatre = theatreId;
+        GameSettings.Save();
+        _syncingSettings = true;
+        try
+        {
+            PopulateTheatreOptions();
+        }
+        finally
+        {
+            _syncingSettings = false;
+        }
+
+        RefreshTheatreStatus();
+        RefreshWeatherPresets();
+        UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
+        RefreshSinglePlayerSummary();
+    }
+
+    private void SelectWeatherMonth(int month)
+    {
+        _selectedWeatherMonth = WeatherPresetHelper.ClampMonthSetting(month);
+        GameSettings.WeatherMonth = _selectedWeatherMonth;
+        GameSettings.Save();
+        RefreshWeatherPresets();
+        RefreshSinglePlayerSummary();
+    }
+
+    private void PopulateColorVisionOptions()
+    {
+        if (_colorVisionOption is null)
+        {
+            return;
+        }
+
+        _colorVisionOption.Clear();
+        foreach (ColorVisionMode mode in Enum.GetValues<ColorVisionMode>())
+        {
+            int idx = _colorVisionOption.ItemCount;
+            _colorVisionOption.AddItem(LocalizationService.ColorVisionDisplayName(mode));
+            _colorVisionOption.SetItemMetadata(idx, (int)mode);
+        }
+
+        _colorVisionOption.Selected = (int)GameSettings.ColorVision;
+    }
+
+    private void PopulateLanguageOptions()
+    {
+        if (_languageOption is null)
+        {
+            return;
+        }
+
+        _languageOption.Clear();
+        IReadOnlyList<LocaleDescriptor> locales = LocalizationService.AvailableLocales;
+        for (int i = 0; i < locales.Count; i++)
+        {
+            _languageOption.AddItem(locales[i].DisplayLabel);
+            _languageOption.SetItemMetadata(i, locales[i].Code);
+        }
+
+        SelectLanguageOption(LocalizationService.CurrentLanguage);
+    }
+
+    private void SelectLanguageOption(string languageCode)
+    {
+        if (_languageOption is null || _languageOption.ItemCount == 0)
+        {
+            return;
+        }
+
+        string resolved = LocalizationService.Catalog.ResolveAvailableCode(languageCode);
+        for (int i = 0; i < _languageOption.ItemCount; i++)
+        {
+            if (string.Equals(_languageOption.GetItemMetadata(i).AsString(), resolved, StringComparison.Ordinal))
+            {
+                _languageOption.Selected = i;
+                return;
+            }
+        }
+
+        _languageOption.Selected = 0;
+    }
+
+    private void OnLanguageChanged()
+    {
+        ApplyLocalizedTexts();
+    }
+
+    private void ApplyLocalizedTexts()
+    {
+        _syncingSettings = true;
+        try
+        {
+            if (_mainTitleLabel is not null) _mainTitleLabel.Text = LocalizationService.Tr("menu.title");
+            if (_mainSubtitleLabel is not null) _mainSubtitleLabel.Text = LocalizationService.Tr("menu.subtitle");
+            if (_mainSingleButton is not null) _mainSingleButton.Text = LocalizationService.Tr("menu.single_player");
+            if (_mainMissionsButton is not null) _mainMissionsButton.Text = LocalizationService.Tr("menu.missions");
+            if (_mainDuelButton is not null) _mainDuelButton.Text = LocalizationService.Tr("menu.duel");
+            if (_mainGalleryButton is not null) _mainGalleryButton.Text = LocalizationService.Tr("menu.aircraft_gallery");
+            if (_mainHostButton is not null) _mainHostButton.Text = LocalizationService.Tr("menu.host_and_play");
+            if (_mainHostWeatherLabel is not null) _mainHostWeatherLabel.Text = LocalizationService.Tr("menu.host_weather");
+            if (_mainLanLabel is not null) _mainLanLabel.Text = LocalizationService.Tr("menu.servers");
+            if (_mainScanButton is not null) _mainScanButton.Text = LocalizationService.Tr("menu.refresh_servers");
+            if (_registryUrlInput is not null) _registryUrlInput.PlaceholderText = LocalizationService.Tr("menu.registry_url_placeholder");
+            PopulateServerSourceFilterOptions();
+            if (_address is not null) _address.PlaceholderText = LocalizationService.Tr("menu.address_placeholder");
+            if (_port is not null) _port.PlaceholderText = LocalizationService.Tr("menu.port_placeholder");
+            if (_password is not null) _password.PlaceholderText = LocalizationService.Tr("menu.password_placeholder");
+            if (_mainJoinButton is not null) _mainJoinButton.Text = LocalizationService.Tr("menu.join_server");
+            if (_mainSettingsButton is not null) _mainSettingsButton.Text = LocalizationService.Tr("menu.settings");
+            if (_mainQuitButton is not null) _mainQuitButton.Text = LocalizationService.Tr("menu.quit");
+            if (_mainHintLabel is not null) _mainHintLabel.Text = LocalizationService.Tr("menu.dedicated_hint");
+
+            if (_singleTitleLabel is not null) _singleTitleLabel.Text = LocalizationService.Tr("single.title");
+            if (_singleAircraftLabel is not null) _singleAircraftLabel.Text = LocalizationService.Tr("single.aircraft");
+            if (_singleLoadoutLabel is not null) _singleLoadoutLabel.Text = LocalizationService.Tr("single.loadout");
+            if (_singleTheatreLabel is not null) _singleTheatreLabel.Text = LocalizationService.Tr("settings.theatre");
+            if (_singleMonthLabel is not null) _singleMonthLabel.Text = LocalizationService.Tr("single.weather_month");
+            if (_singleWeatherLabel is not null) _singleWeatherLabel.Text = LocalizationService.Tr("single.weather");
+            if (_singleWeatherMapHeader is not null) _singleWeatherMapHeader.Text = LocalizationService.Tr("weather.map.header");
+            if (_hostWeatherMapHeader is not null) _hostWeatherMapHeader.Text = LocalizationService.Tr("weather.map.host_header");
+            if (_hostWeatherMapButton is not null) _hostWeatherMapButton.Text = LocalizationService.Tr("weather.map.toggle_button");
+            _singleWeatherMapPreview?.ApplyLocalizedTexts();
+            _hostWeatherMapPreview?.ApplyLocalizedTexts();
+            if (_singleTimeLabel is not null) _singleTimeLabel.Text = LocalizationService.Tr("single.time_of_day");
+            if (_singleTimeOption is not null)
+            {
+                PopulateSingleTimeOptions();
+                SyncSingleTimePicker();
+            }
+            if (_singleConditionsLabel is not null) _singleConditionsLabel.Text = LocalizationService.Tr("single.conditions");
+            if (_singleScenarioLabel is not null) _singleScenarioLabel.Text = LocalizationService.Tr("single.scenario");
+            if (_singleScenarioOption is not null) PopulateSingleScenarioOptions();
+            if (_singleAlternativeLabel is not null) _singleAlternativeLabel.Text = LocalizationService.Tr("single.alternative");
+            if (_singleAlternativeOption is not null) SyncSingleScenarioPickers();
+            if (_singleSearch is not null) _singleSearch.PlaceholderText = LocalizationService.Tr("single.search_placeholder");
+            if (_singleSearchClear is not null) _singleSearchClear.Text = LocalizationService.Tr("single.search_clear");
+            if (_singleCountryHeader is not null) _singleCountryHeader.Text = LocalizationService.Tr("single.countries");
+            if (_singleBackButton is not null) _singleBackButton.Text = LocalizationService.Tr("menu.back");
+            if (_singleSettingsButton is not null) _singleSettingsButton.Text = LocalizationService.Tr("single.settings_theatre");
+            if (_singleMissionsButton is not null) _singleMissionsButton.Text = LocalizationService.Tr("single.missions_builder");
+            if (_singleMapEditorButton is not null) _singleMapEditorButton.Text = LocalizationService.Tr("single.map_editor");
+
+            if (_missionsTitleLabel is not null) _missionsTitleLabel.Text = LocalizationService.Tr("missions.builder_title");
+            if (_missionsQuickLabel is not null) _missionsQuickLabel.Text = LocalizationService.Tr("missions.quick_sortie");
+            if (_missionsQuickStrikeButton is not null) _missionsQuickStrikeButton.Text = LocalizationService.Tr("missions.quick_strike");
+            if (_missionsQuickHuntButton is not null) _missionsQuickHuntButton.Text = LocalizationService.Tr("missions.quick_hunt");
+            if (_missionsQuickBombersButton is not null) _missionsQuickBombersButton.Text = LocalizationService.Tr("missions.quick_bombers");
+            if (_missionsListHeader is not null) _missionsListHeader.Text = LocalizationService.Tr("missions.list_header");
+            if (_missionNewButton is not null) _missionNewButton.Text = LocalizationService.Tr("missions.new_custom");
+            if (_missionEditButton is not null) _missionEditButton.Text = LocalizationService.Tr("missions.edit_clone");
+            if (_missionDeleteButton is not null) _missionDeleteButton.Text = LocalizationService.Tr("missions.delete_custom");
+            if (_missionEditorHeader is not null) _missionEditorHeader.Text = LocalizationService.Tr("missions.editor_header");
+            for (int i = 0; i < _missionEditorFieldLabels.Count; i++)
+            {
+                _missionEditorFieldLabels[i].Label.Text = LocalizationService.Tr(_missionEditorFieldLabels[i].Key);
+            }
+            PopulateMissionEditorTheatreOptions();
+            RefreshMissionEditorWeatherOptions();
+            if (_missionObjLabel is not null) _missionObjLabel.Text = LocalizationService.Tr("missions.editor.objectives");
+            if (_missionObjAirCombat is not null) _missionObjAirCombat.Text = LocalizationService.Tr("missions.obj.air_combat");
+            if (_missionObjStrikeDump is not null) _missionObjStrikeDump.Text = LocalizationService.Tr("missions.obj.strike_dump");
+            if (_missionObjInterceptBombers is not null) _missionObjInterceptBombers.Text = LocalizationService.Tr("missions.obj.intercept_bombers");
+            if (_missionObjReturnToBase is not null) _missionObjReturnToBase.Text = LocalizationService.Tr("missions.obj.return_to_base");
+            if (_missionBriefLabel is not null) _missionBriefLabel.Text = LocalizationService.Tr("missions.editor.briefing");
+            if (_missionEditBriefing is not null) _missionEditBriefing.PlaceholderText = LocalizationService.Tr("missions.editor.briefing_placeholder");
+            if (_missionSaveButton is not null) _missionSaveButton.Text = LocalizationService.Tr("missions.editor.save");
+            if (_missionCancelButton is not null) _missionCancelButton.Text = LocalizationService.Tr("missions.editor.cancel");
+            if (_missionsBackButton is not null) _missionsBackButton.Text = LocalizationService.Tr("menu.back");
+
+            if (_settingsTitleLabel is not null) _settingsTitleLabel.Text = LocalizationService.Tr("settings.title");
+            if (_settingsVolLabel is not null) _settingsVolLabel.Text = LocalizationService.Tr("settings.master_volume");
+            if (_settingsHudScaleLabel is not null) _settingsHudScaleLabel.Text = LocalizationService.Tr("settings.hud_scale");
+            if (_fullscreenCheck is not null) _fullscreenCheck.Text = LocalizationService.Tr("settings.fullscreen");
+            if (_invertPitchCheck is not null) _invertPitchCheck.Text = LocalizationService.Tr("settings.invert_pitch");
+            if (_settingsQualityLabel is not null) _settingsQualityLabel.Text = LocalizationService.Tr("settings.graphics_quality");
+            PopulateGraphicsQualityOptions();
+            if (_settingsAntiAliasingLabel is not null) _settingsAntiAliasingLabel.Text = LocalizationService.Tr("settings.anti_aliasing");
+            PopulateAntiAliasingOptions();
+            if (_settingsVsyncLabel is not null) _settingsVsyncLabel.Text = LocalizationService.Tr("settings.vsync");
+            PopulateVsyncOptions();
+            if (_settingsFrameRateCapLabel is not null) _settingsFrameRateCapLabel.Text = LocalizationService.Tr("settings.frame_rate_cap");
+            PopulateFrameRateCapOptions();
+            if (_settingsFovModeLabel is not null) _settingsFovModeLabel.Text = LocalizationService.Tr("settings.cockpit_fov_control");
+            if (_cockpitFovModeOption is not null) PopulateCockpitFovModeOptions(_cockpitFovModeOption);
+            if (_headTrackingEnabledCheck is not null) _headTrackingEnabledCheck.Text = LocalizationService.Tr("settings.head_tracking_enabled");
+            if (_headTrackingPortLabel is not null) _headTrackingPortLabel.Text = LocalizationService.Tr("settings.head_tracking_port");
+            if (_headTracking6DofCheck is not null) _headTracking6DofCheck.Text = LocalizationService.Tr("settings.head_tracking_6dof");
+            if (_cockpitCameraShakeCheck is not null) _cockpitCameraShakeCheck.Text = LocalizationService.Tr("settings.cockpit_camera_shake");
+            if (_armoredGlassRefractionCheck is not null) _armoredGlassRefractionCheck.Text = LocalizationService.Tr("settings.armored_glass_refraction");
+            if (_settingsAircraftLabel is not null) _settingsAircraftLabel.Text = LocalizationService.Tr("settings.player_aircraft");
+            if (_settingsLoadoutLabel is not null) _settingsLoadoutLabel.Text = LocalizationService.Tr("settings.loadout");
+            if (_settingsTheatreLabel is not null) _settingsTheatreLabel.Text = LocalizationService.Tr("settings.theatre");
+            PopulateTheatreOptions();
+            if (_settingsAccessHeader is not null) _settingsAccessHeader.Text = LocalizationService.Tr("settings.accessibility_section");
+            if (_settingsCvLabel is not null) _settingsCvLabel.Text = LocalizationService.Tr("settings.color_vision_mode");
+            PopulateColorVisionOptions();
+            if (_settingsTsLabel is not null) _settingsTsLabel.Text = LocalizationService.Tr("settings.ui_text_scale");
+            if (_highContrastCheck is not null) _highContrastCheck.Text = LocalizationService.Tr("settings.hud_high_contrast");
+            if (_visualCaptionsCheck is not null) _visualCaptionsCheck.Text = LocalizationService.Tr("settings.visual_captions");
+            if (_settingsLanguageLabel is not null) _settingsLanguageLabel.Text = LocalizationService.Tr("settings.language");
+            SelectLanguageOption(LocalizationService.CurrentLanguage);
+            if (_settingsDiagHeader is not null) _settingsDiagHeader.Text = LocalizationService.Tr("settings.diagnostics_section");
+            if (_crashReportingCheck is not null) _crashReportingCheck.Text = LocalizationService.Tr("settings.crash_reporting");
+            if (_autoUpdateCheck is not null) _autoUpdateCheck.Text = LocalizationService.Tr("settings.auto_update_check");
+            if (_exportDiagnosticButton is not null) _exportDiagnosticButton.Text = LocalizationService.Tr("settings.export_diagnostic_bundle");
+            if (_settingsHotasButton is not null) _settingsHotasButton.Text = LocalizationService.Tr("settings.hotas");
+            if (_settingsKeysButton is not null) _settingsKeysButton.Text = LocalizationService.Tr("settings.key_bindings");
+            if (_settingsBackButton is not null) _settingsBackButton.Text = LocalizationService.Tr("menu.back");
+
+            if (_keysTitleLabel is not null) _keysTitleLabel.Text = LocalizationService.Tr("settings.keys_title");
+            if (_keysResetButton is not null) _keysResetButton.Text = LocalizationService.Tr("settings.reset_defaults");
+            if (_keysBackButton is not null) _keysBackButton.Text = LocalizationService.Tr("menu.back");
+
+            if (_hotasTitleLabel is not null) _hotasTitleLabel.Text = LocalizationService.Tr("settings.hotas_title");
+            if (_hotasRefreshButton is not null) _hotasRefreshButton.Text = LocalizationService.Tr("settings.hotas_refresh");
+            if (_hotasDeadzoneLabel is not null) _hotasDeadzoneLabel.Text = LocalizationService.Tr("settings.hotas_deadzone");
+            if (_hotasAxesLabel is not null) _hotasAxesLabel.Text = LocalizationService.Tr("settings.hotas_axes_section");
+            if (_hotasButtonsLabel is not null) _hotasButtonsLabel.Text = LocalizationService.Tr("settings.hotas.buttons_section");
+            foreach (CheckButton invertCheck in _hotasInvertChecks.Values)
+            {
+                invertCheck.Text = LocalizationService.Tr("settings.hotas.invert");
+            }
+            for (int i = 0; i < _hotasClearButtons.Count; i++)
+            {
+                _hotasClearButtons[i].Text = LocalizationService.Tr("settings.hotas.clear");
+            }
+            if (_hotasStatus is not null && _awaitingHotasAxis is null && _awaitingHotasButton is null && _calibratingAxis is null)
+            {
+                _hotasStatus.Text = LocalizationService.Tr("settings.hotas.hint");
+            }
+            if (_hotasResetButton is not null) _hotasResetButton.Text = LocalizationService.Tr("settings.hotas.reset");
+            if (_hotasBackButton is not null) _hotasBackButton.Text = LocalizationService.Tr("menu.back");
+        }
+        finally
+        {
+            _syncingSettings = false;
+        }
+
+        SyncAircraftPickers();
+        RefreshWeatherPresets();
+        RefreshTheatreStatus();
+        RefreshHotas();
+        UpdateScanStatusLabel();
+        if (_countryList is not null && _countryList.ItemCount > 0)
+        {
+            OnSingleSearchChanged(_singleSearch?.Text ?? "");
+        }
+        else if (_singleFlyButton is not null)
+        {
+            UpdateLocationDetail(TheatreCatalog.FindStartLocation(_selectedStartId));
+        }
+        if (_missionList is not null && _missionEntries.Count > 0)
+        {
+            RefreshMissionsOverlay();
+        }
+        RefreshSinglePlayerSummary();
+    }
+
+    private void NavigateTo(LauncherScreen screen)
+    {
+        LauncherScreen previous = _navigation.Current;
+        _navigation.Navigate(screen);
+        ApplyScreen(previous, returning: false);
+    }
+
+    private void Back()
+    {
+        LauncherScreen previous = _navigation.Current;
+        if (!_navigation.Back())
+        {
+            return;
+        }
+
+        ApplyScreen(previous, returning: true);
+    }
+
+    private void ApplyScreen(LauncherScreen previous, bool returning)
+    {
+        HideSinglePlayer();
+        HideMissions();
+        HideSettings();
+        HideKeys();
+        HideHotas();
+
+        switch (_navigation.Current)
+        {
+            case LauncherScreen.MainMenu:
+                        RefreshWeatherPresets();
+                Control mainTarget = previous switch
+                {
+                    LauncherScreen.SinglePlayer => _mainSingleButton,
+                    LauncherScreen.Missions => _mainMissionsButton,
+                    LauncherScreen.Settings => _mainSettingsButton,
+                    _ => _mainSingleButton,
+                };
+                mainTarget.CallDeferred(Control.MethodName.GrabFocus);
+                break;
+            case LauncherScreen.SinglePlayer:
+                        RefreshWeatherPresets();
+                RefreshSinglePlayerSummary();
+                _singleOverlay.Visible = true;
+                Control spTarget = returning && previous == LauncherScreen.Settings
+                    ? _singleSettingsButton
+                    : _countryList;
+                if (ReadOption("--launcher-shot") is null)
+                {
+                    spTarget.CallDeferred(Control.MethodName.GrabFocus);
+                }
+                break;
+            case LauncherScreen.Missions:
+                _missionsOverlay.Visible = true;
+                _missionFirstButton.CallDeferred(Control.MethodName.GrabFocus);
+                break;
+            case LauncherScreen.Settings:
+                _settingsOverlay.Visible = true;
+                Control settingsTarget = HasFlag("--launcher-focus-accessibility")
+                    ? _colorVisionOption
+                    : returning && previous == LauncherScreen.Keys
+                        ? _settingsKeysButton
+                        : returning && previous == LauncherScreen.Hotas
+                            ? _settingsHotasButton
+                            : _volumeSlider;
+                settingsTarget.CallDeferred(Control.MethodName.GrabFocus);
+                break;
+            case LauncherScreen.Keys:
+                _keysOverlay.Visible = true;
+                _keysFirstButton?.CallDeferred(Control.MethodName.GrabFocus);
+                break;
+            case LauncherScreen.Hotas:
+                _hotasOverlay.Visible = true;
+                _hotasRefreshButton?.CallDeferred(Control.MethodName.GrabFocus);
+                break;
+        }
+    }
+
+    private void OnExportDiagnosticBundlePressed()
+    {
+        DiagnosticExportResult result = CrashReporterService.ExportDiagnosticBundle(
+            reason: "launcher_settings_export",
+            mode: "launcher");
+        if (_diagnosticStatusLabel is null)
+        {
+            return;
+        }
+
+        _diagnosticStatusLabel.Text = result.Ok
+            ? LocalizationService.Tr("settings.diagnostic_exported", System.IO.Path.GetFileName(result.JsonPath))
+            : LocalizationService.Tr("settings.diagnostic_export_failed");
+    }
+
+    private void RefreshTheatreStatus()
+    {
+        if (_theatreStatus is null)
+        {
+            return;
+        }
+
+        bool installed = TheatreCatalog.IsInstalled(GameSettings.Theatre);
+        _theatreStatus.Text = !installed
+            ? LocalizationService.Tr("settings.theatre_status_missing")
+            : GameSettings.Theatre == TheatreCatalog.EuropeId
+                ? (TheatreCatalog.IsInstalled(TheatreCatalog.LargeId)
+                    ? LocalizationService.Tr("settings.theatre_status_europe_full")
+                    : LocalizationService.Tr("settings.theatre_status_europe_base"))
+                : GameSettings.Theatre == TheatreCatalog.LargeId
+                    ? LocalizationService.Tr("settings.theatre_status_regional")
+                    : LocalizationService.Tr("settings.theatre_status_sample");
+        _theatreStatus.AddThemeColorOverride(
+            "font_color",
+            installed
+                ? new Color(0.62f, 0.85f, 0.58f)
+                : new Color(0.92f, 0.76f, 0.45f));
+    }
+
+}
