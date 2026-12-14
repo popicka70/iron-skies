@@ -223,6 +223,7 @@ public sealed partial class MultiplayerMain : Node3D
     private int _screenshotTicks = 480;
     private bool _screenshotStarted;
     private long _tick;
+    private long _lastFocusUpdateTick = -1;
     private bool _globe;
     private bool _globeNetTest;
     private bool _globeCombatTest;
@@ -668,18 +669,9 @@ public sealed partial class MultiplayerMain : Node3D
             _storeHud.StationRemaining);
         _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
         _audio.UpdateFrom(_localSim, _throttle, _cameraMode == CameraMode.Cockpit);
-        _terrain.SetFocus(SimBridge.ToGodot(_localSim.State.Position));
-        ulong osmStart = Time.GetTicksUsec();
-        _osm.SetFocus(
-            _localSim.State.Position.X, _localSim.State.Position.Y);
-        _structures?.SetFocus(
-            _localSim.State.Position.X, _localSim.State.Position.Y);
-        _structureDamageFx?.SetFocus(
-            _localSim.State.Position.X, _localSim.State.Position.Y);
-        double osmMilliseconds = (Time.GetTicksUsec() - osmStart) / 1000.0;
-        if (osmMilliseconds > 16.0)
+        if (_headlessClient)
         {
-            GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
+            UpdateWorldStreamerFocus();
         }
 
         UpdateCamera(delta);
@@ -708,6 +700,29 @@ public sealed partial class MultiplayerMain : Node3D
             _localSim!.Step(controls, PhysicsDt);
     }
 
+    private void UpdateWorldStreamerFocus()
+    {
+        if (_localSim is null || _lastFocusUpdateTick == _tick)
+        {
+            return;
+        }
+
+        _lastFocusUpdateTick = _tick;
+        _terrain.SetFocus(SimBridge.ToGodot(_localSim.State.Position));
+        ulong osmStart = Time.GetTicksUsec();
+        _osm.SetFocus(
+            _localSim.State.Position.X, _localSim.State.Position.Y);
+        _structures?.SetFocus(
+            _localSim.State.Position.X, _localSim.State.Position.Y);
+        _structureDamageFx?.SetFocus(
+            _localSim.State.Position.X, _localSim.State.Position.Y);
+        double osmMilliseconds = (Time.GetTicksUsec() - osmStart) / 1000.0;
+        if (osmMilliseconds > 16.0)
+        {
+            GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
+        }
+    }
+
     public override void _Process(double delta)
     {
         if (_serverMode)
@@ -723,6 +738,10 @@ public sealed partial class MultiplayerMain : Node3D
         // there: terrain chunks (UpdateChunks stops below 0.5 ms remaining),
         // structures, forests, OSM and water streaming starve for the whole session.
         StreamBudget.BeginFrame();
+        if (!_headlessClient && _localSim is not null)
+        {
+            UpdateWorldStreamerFocus();
+        }
         if (_telemetry && _localGlobe is { } flight && (_globeTelemetryTimer += delta) >= 1)
         {
             _globeTelemetryTimer -= 1;
