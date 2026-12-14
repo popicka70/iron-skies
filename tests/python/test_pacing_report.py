@@ -234,6 +234,23 @@ class PacingReportTests(unittest.TestCase):
         self.assertEqual(hs["zero_step_share"], 0.0)
         self.assertAlmostEqual(hs["lag_ms"], 1000.0 / 60.0, delta=0.3)
 
+    def test_head_sweep_scores_the_camera_update_instant_separately(self) -> None:
+        # The view follows the fed sweep exactly at the camera update, 0.5-2 ms before the frame
+        # ends (process_ms varies): against the frame end the steps look noisy, against the update
+        # instant they are exact.
+        period = 1000.0 / 160.0
+        w = 2.0 * math.pi * 0.25
+        frames, t_end = [], 0.0
+        for i in range(4000):
+            process = 0.5 + 1.5 * ((i * 7919) % 13) / 12.0
+            t_end += period
+            camera_time = (t_end - process) / 1000.0
+            frames.append({"frame_ms": period, "ticks": 1, "process_ms": process,
+                           "view_yaw_deg": -(90.0 + 20.0 * math.sin(w * camera_time))})
+        hs = analyse(write_trace(self.dir / "cam.csv", frames, vsync="Enabled"))["head_sweep"]
+        self.assertGreater(hs["step_err_share"], 0.05)
+        self.assertLess(hs["cam_step_err_share"], 0.01)
+
     def test_head_sweep_finds_the_frequency_without_feed_metadata_and_skips_static_views(self) -> None:
         frames, _ = self.sweep_frames(250.0, 0.0, "latest")
         hs = analyse(write_trace(self.dir / "nometa.csv", frames, vsync="Enabled"))["head_sweep"]

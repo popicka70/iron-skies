@@ -365,7 +365,8 @@ def sweep_fit(t_s: np.ndarray, yaw_deg: np.ndarray, hz: float | None = None) -> 
 
 
 def head_sweep(t_ms: np.ndarray, frame_ms: np.ndarray, yaw_deg: np.ndarray, refresh_hz: float,
-               vsync_on: bool, feed: dict | None = None, window_start_unix_ms: float | None = None) -> dict:
+               vsync_on: bool, feed: dict | None = None, window_start_unix_ms: float | None = None,
+               process_ms: np.ndarray | None = None) -> dict:
     """View motion of a sinusoidal head sweep against the smooth sinusoid fitted to the same trace.
 
     ``step_err_*``: RMS of (drawn yaw step - the fitted sinusoid's step over the frame's ``frame_ms``)
@@ -373,6 +374,11 @@ def head_sweep(t_ms: np.ndarray, frame_ms: np.ndarray, yaw_deg: np.ndarray, refr
     (one refresh per frame) for VSync runs holding the refresh (as ``refresh_judder``); ``frame_ms``
     is CPU-side and varies by ~0.8 ms RMS where the display does not. ``zero_step_share``: frames in
     which the view was moving (ideal step above 2 % of its peak) but the drawn yaw did not change.
+    ``cam_step_err_share``: the same against the instant the camera was updated, which is the end
+    of the frame minus its idle pass (``process_ms``): how exactly the view follows the fed motion
+    when the time reference is the sampling instant and not the CPU-side end of the frame (the head
+    pose is a function of the wall clock at the camera update; a pose that follows the fed signal
+    exactly scores near 0 here and ``step_err_share`` shows the frame-end timing noise on top).
     With the feed's metadata: ``lag_ms`` is how far the drawn yaw trails the fed signal (measured at
     the frame's end, so it includes the part of the frame between the camera update and the end of
     the idle pass, about 0.5-1 ms) and ``gain`` the amplitude ratio.
@@ -398,6 +404,14 @@ def head_sweep(t_ms: np.ndarray, frame_ms: np.ndarray, yaw_deg: np.ndarray, refr
     out["step_err_rms_deg"] = rms(err)
     out["step_err_share"] = rms(err) / rms(ideal)
     out["zero_step_share"] = float(np.mean(np.abs(steps[moving]) < 1e-4)) if moving.any() else math.nan
+    if process_ms is not None and process_ms.size == t_ms.size:
+        axis = t_s - process_ms / 1000.0
+        cam_fit = sweep_fit(axis, yaw_deg, fit["hz"])
+        if cam_fit is not None:
+            ca, cb = cam_fit["a"], cam_fit["b"]
+            cam_ideal = (ca * np.sin(w * axis[1:]) + cb * np.cos(w * axis[1:])
+                         - ca * np.sin(w * axis[:-1]) - cb * np.cos(w * axis[:-1]))
+            out["cam_step_err_share"] = rms(np.diff(cam_fit["yaw"]) - cam_ideal) / rms(cam_ideal)
     period = 1.0 / refresh_hz if refresh_hz > 0 else math.nan
     seconds = float(np.nansum(frame_ms)) / 1000.0
     if vsync_on and seconds > 0 and abs(frame_ms.size / seconds - refresh_hz) <= 0.01 * refresh_hz:
@@ -474,7 +488,8 @@ def analyse(trace: Trace, refresh_hz: float | None, spike_rel: float, spike_min_
         "view_pitch_deg_mean": float(np.nanmean(trace["view_pitch_deg"])),
         "view_motion": view_motion(trace["t_ms"], frame, trace["view_yaw_deg"], trace["ht_age_ms"]),
         "head_sweep": head_sweep(trace["t_ms"], frame, trace["view_yaw_deg"], float(hz), vsync_on, feed,
-                                 trace.meta.get("window_start_unix_ms")),
+                                 trace.meta.get("window_start_unix_ms"),
+                                 trace["process_ms"] if "process_ms" in trace else None),
         "periodicity": periodicity(trace["t_ms"], frame, spikes,
                                    window_start_unix_ms=trace.meta.get("window_start_unix_ms")),
         "attribution": attribution(trace, spikes),
@@ -542,6 +557,8 @@ def print_detail(name: str, r: dict, show_refresh: bool) -> None:
         line = (f"  head sweep {hs['sweep_hz']:.3f} Hz +-{hs['sweep_amplitude_deg']:.1f} deg: step error rms "
                 f"{hs['step_err_rms_deg']:.4f} deg = {100 * hs['step_err_share']:.1f} % of the ideal step "
                 f"({hs['ideal_step_rms_deg']:.4f})  zero-step frames {100 * hs['zero_step_share']:.1f} %")
+        if "cam_step_err_share" in hs:
+            line += f"  vs camera-update instant {100 * hs['cam_step_err_share']:.1f} %"
         if "held_step_err_share" in hs:
             line += (f"  held-refresh error {hs['held_step_err_rms_deg']:.4f} deg = "
                      f"{100 * hs['held_step_err_share']:.1f} %")
