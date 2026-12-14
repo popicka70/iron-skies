@@ -16,7 +16,10 @@ Per trace:
                      before a spike versus normal frames (attribution: work requested in
                      frame k is often paid one or two frames later).
 ``judder``           RMS and p99 of shown_ms - frame_ms (motion shown per frame versus real
-                     time per frame); also for sim_ms and the camera.
+                     time per frame); also for sim_ms and the camera. frame_ms is CPU-side (end
+                     of the idle pass), not the display cadence. ``judder vs refresh``: for VSync
+                     runs that hold the refresh rate every frame is on screen for one refresh, so
+                     shown_ms is scored against the refresh period itself (spec 0038 L1).
 ``ticks``            how often 0/1/2/3/... physics steps ran per frame.
 ``view motion``      for a turning view (head tracking): per-frame yaw step error against the
                      smoothed rate, and the share of frames that repeat the previous head pose.
@@ -106,6 +109,27 @@ def pct(values: np.ndarray, p: float) -> float:
 def rms(values: np.ndarray) -> float:
     v = values[np.isfinite(values)]
     return float(np.sqrt(np.mean(v * v))) if v.size else math.nan
+
+
+def refresh_judder(shown_ms: np.ndarray, frame_ms: np.ndarray, refresh_hz: float, vsync_on: bool) -> dict:
+    """Judder against the display itself, for VSync runs that hold the refresh rate.
+
+    At one frame per refresh every frame is on screen for exactly one refresh period, so the
+    motion it should show is that period, whatever the CPU-side frame_ms says. Frames more than
+    half a period off (a missed refresh) are counted, not scored. Empty when VSync is off or the
+    frame rate is more than 1 % from the refresh rate.
+    """
+    seconds = float(np.nansum(frame_ms)) / 1000.0
+    if not vsync_on or seconds <= 0 or refresh_hz <= 0 \
+            or abs(frame_ms.size / seconds - refresh_hz) > 0.01 * refresh_hz:
+        return {}
+    period = 1000.0 / refresh_hz
+    err = shown_ms - period
+    finite = np.isfinite(err)
+    missed = finite & (np.abs(err) > 0.5 * period)
+    scored = err[finite & ~missed]
+    return {"refresh_hz": refresh_hz, "rms_ms": rms(scored), "p99_ms": pct(np.abs(scored), 0.99),
+            "missed_share": float(np.mean(missed[finite])) if finite.any() else math.nan}
 
 
 def spike_mask(frame_ms: np.ndarray, rel_excess: float, min_excess_ms: float) -> tuple[np.ndarray, float]:
@@ -357,6 +381,7 @@ def analyse(trace: Trace, refresh_hz: float | None, spike_rel: float, spike_min_
         "vsync_on": vsync_on,
         "refresh": refresh_histogram(frame, float(hz)),
         "display_model": display_model(trace["t_ms"], float(hz)),
+        "refresh_judder": refresh_judder(trace["shown_ms"], frame, float(hz), vsync_on),
     }
     return result
 
@@ -394,6 +419,10 @@ def print_detail(name: str, r: dict, show_refresh: bool) -> None:
           f"other (render+present wait) {r['other_p50_ms']:.2f}  gpu(main viewport) {r['gpu_p50_ms']:.2f} ms")
     print(f"  judder shown-frame rms {r['judder_rms_ms']:.2f} ms  p99 {r['judder_p99_ms']:.2f} ms   "
           f"(sim {r['sim_judder_rms_ms']:.2f}, camera {r['cam_judder_rms_ms']:.2f})   ticks {ticks_text(r['ticks'])}")
+    rj = r.get("refresh_judder") or {}
+    if rj:
+        print(f"  judder vs refresh ({rj['refresh_hz']:.0f} Hz held) rms {rj['rms_ms']:.3f} ms  p99 "
+              f"{rj['p99_ms']:.3f} ms  missed refreshes {100 * rj['missed_share']:.2f} %")
     print(f"  gc0/1/2 {r['gc']['gc0']}/{r['gc']['gc1']}/{r['gc']['gc2']}  pause {r['gc_pause_ms']:.2f} ms "
           f"(max {r['gc_pause_max_ms']:.2f})  alloc main {r['alloc_main_mb_s']:.2f} MB/s  total "
           f"{r['alloc_total_mb_s']:.2f} MB/s   subviewport renders {r['subviewport_hz']:.1f}/s   "
