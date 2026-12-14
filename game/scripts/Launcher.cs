@@ -159,6 +159,8 @@ public sealed partial class Launcher : Control
     private Label _settingsHudScaleLabel = null!;
     private Label _settingsQualityLabel = null!;
     private Label _settingsAntiAliasingLabel = null!;
+    private Label _settingsVsyncLabel = null!;
+    private Label _settingsFrameRateCapLabel = null!;
     private Label _settingsAircraftLabel = null!;
     private Label _settingsLoadoutLabel = null!;
     private Label _settingsTheatreLabel = null!;
@@ -214,6 +216,8 @@ public sealed partial class Launcher : Control
     private CheckBox _armoredGlassRefractionCheck = null!;
     private OptionButton _graphicsQualityOption = null!;
     private OptionButton _antiAliasingOption = null!;
+    private OptionButton _vsyncOption = null!;
+    private OptionButton _frameRateCapOption = null!;
     private OptionButton _colorVisionOption = null!;
     private CheckButton _highContrastCheck = null!;
     private CheckButton _visualCaptionsCheck = null!;
@@ -361,6 +365,15 @@ public sealed partial class Launcher : Control
 
         BuildUi();
         StartScan();
+
+        // --display-settings-selftest <vsync>:<cap> (e.g. adaptive:half_refresh): picks the entries in the
+        // VSync and Frame-rate limit option buttons exactly as a click would, prints the applied engine
+        // state and quits (spec 0038 acceptance: settings apply live and persist).
+        if (ReadOption("--display-settings-selftest") is { } displaySelfTest)
+        {
+            RunDisplaySettingsSelfTest(displaySelfTest);
+            return;
+        }
 
         if (LaunchConfig.OpenSinglePlayerSetup)
         {
@@ -3729,6 +3742,45 @@ public sealed partial class Launcher : Control
         };
         fovCol.AddChild(_cockpitFovModeOption);
 
+        // Row 2b2: VSync | Frame-rate limit (spec 0038); both apply immediately.
+        var pacingRow = new HBoxContainer();
+        pacingRow.AddThemeConstantOverride("separation", 16);
+        content.AddChild(pacingRow);
+
+        var vsyncCol = MakeCol(pacingRow);
+        _settingsVsyncLabel = new Label { Text = LocalizationService.Tr("settings.vsync") };
+        RegisterFontScale(_settingsVsyncLabel, 13);
+        vsyncCol.AddChild(_settingsVsyncLabel);
+        _vsyncOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
+        RegisterFontScale(_vsyncOption, 14);
+        PopulateVsyncOptions();
+        _vsyncOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.VsyncMode =
+                (DisplayVsyncMode)_vsyncOption.GetItemMetadata((int)index).AsInt32();
+            DisplayPacingApplier.Apply();
+            GameSettings.Save();
+        };
+        vsyncCol.AddChild(_vsyncOption);
+
+        var frameRateCapCol = MakeCol(pacingRow);
+        _settingsFrameRateCapLabel = new Label { Text = LocalizationService.Tr("settings.frame_rate_cap") };
+        RegisterFontScale(_settingsFrameRateCapLabel, 13);
+        frameRateCapCol.AddChild(_settingsFrameRateCapLabel);
+        _frameRateCapOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
+        RegisterFontScale(_frameRateCapOption, 14);
+        PopulateFrameRateCapOptions();
+        _frameRateCapOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.FrameRateCap =
+                (FrameRateCapSetting)_frameRateCapOption.GetItemMetadata((int)index).AsInt32();
+            DisplayPacingApplier.Apply();
+            GameSettings.Save();
+        };
+        frameRateCapCol.AddChild(_frameRateCapOption);
+
         // Row 2c: Head tracking (OpenTrack UDP) | Port
         var headTrackRow = new HBoxContainer();
         headTrackRow.AddThemeConstantOverride("separation", 16);
@@ -4110,6 +4162,7 @@ public sealed partial class Launcher : Control
         UiAccessibility.WireHorizontalChain(new Control[] { _volumeSlider, _hudScaleSlider });
         UiAccessibility.WireHorizontalChain(new Control[] { _fullscreenCheck, _invertPitchCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _graphicsQualityOption, _antiAliasingOption, _cockpitFovModeOption });
+        UiAccessibility.WireHorizontalChain(new Control[] { _vsyncOption, _frameRateCapOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _headTrackingEnabledCheck, _headTrackingPortSpin });
         UiAccessibility.WireHorizontalChain(new Control[] { _headTracking6DofCheck, _cockpitCameraShakeCheck, _armoredGlassRefractionCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _aircraftOption, _loadoutOption });
@@ -4123,6 +4176,7 @@ public sealed partial class Launcher : Control
             _volumeSlider,
             _fullscreenCheck,
             _graphicsQualityOption,
+            _vsyncOption,
             _headTrackingEnabledCheck,
             _headTracking6DofCheck,
             _aircraftOption,
@@ -4146,10 +4200,14 @@ public sealed partial class Launcher : Control
 
         _cockpitFovModeOption.FocusMode = FocusModeEnum.All;
         _cockpitFovModeOption.FocusNeighborTop = _invertPitchCheck.GetPath();
-        _cockpitFovModeOption.FocusNeighborBottom = _headTrackingPortSpin.GetPath();
+        _cockpitFovModeOption.FocusNeighborBottom = _frameRateCapOption.GetPath();
+
+        _frameRateCapOption.FocusMode = FocusModeEnum.All;
+        _frameRateCapOption.FocusNeighborTop = _cockpitFovModeOption.GetPath();
+        _frameRateCapOption.FocusNeighborBottom = _headTrackingPortSpin.GetPath();
 
         _headTrackingPortSpin.FocusMode = FocusModeEnum.All;
-        _headTrackingPortSpin.FocusNeighborTop = _cockpitFovModeOption.GetPath();
+        _headTrackingPortSpin.FocusNeighborTop = _frameRateCapOption.GetPath();
         _headTrackingPortSpin.FocusNeighborBottom = _cockpitCameraShakeCheck.GetPath();
 
         _cockpitCameraShakeCheck.FocusMode = FocusModeEnum.All;
@@ -4313,6 +4371,58 @@ public sealed partial class Launcher : Control
         }
 
         _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
+    }
+
+    private void RunDisplaySettingsSelfTest(string spec)
+    {
+        string[] parts = spec.Split(':');
+        DisplayVsyncMode vsync = DisplayPacingModel.ParseVsyncMode(parts[0]);
+        FrameRateCapSetting cap = DisplayPacingModel.ParseFrameRateCap(parts.Length > 1 ? parts[1] : "");
+        _vsyncOption.Select((int)vsync);
+        _vsyncOption.EmitSignal(OptionButton.SignalName.ItemSelected, (int)vsync);
+        _frameRateCapOption.Select((int)cap);
+        _frameRateCapOption.EmitSignal(OptionButton.SignalName.ItemSelected, (int)cap);
+        GD.Print(FormattableString.Invariant(
+            $"[display-selftest] picked vsync={DisplayPacingModel.ToConfigString(vsync)} cap={DisplayPacingModel.ToConfigString(cap)} -> engine vsync={DisplayServer.WindowGetVsyncMode()} maxFps={Engine.MaxFps}"));
+        GetTree().Quit();
+    }
+
+    private void PopulateVsyncOptions()
+    {
+        if (_vsyncOption is null)
+        {
+            return;
+        }
+
+        _vsyncOption.Clear();
+        foreach (DisplayVsyncMode mode in DisplayPacingModel.VsyncModes)
+        {
+            int idx = _vsyncOption.ItemCount;
+            _vsyncOption.AddItem(LocalizationService.Tr(
+                "settings.vsync." + DisplayPacingModel.ToConfigString(mode)));
+            _vsyncOption.SetItemMetadata(idx, (int)mode);
+        }
+
+        _vsyncOption.Selected = (int)GameSettings.VsyncMode;
+    }
+
+    private void PopulateFrameRateCapOptions()
+    {
+        if (_frameRateCapOption is null)
+        {
+            return;
+        }
+
+        _frameRateCapOption.Clear();
+        foreach (FrameRateCapSetting cap in DisplayPacingModel.FrameRateCaps)
+        {
+            int idx = _frameRateCapOption.ItemCount;
+            _frameRateCapOption.AddItem(LocalizationService.Tr(
+                "settings.frame_rate_cap." + DisplayPacingModel.ToConfigString(cap)));
+            _frameRateCapOption.SetItemMetadata(idx, (int)cap);
+        }
+
+        _frameRateCapOption.Selected = (int)GameSettings.FrameRateCap;
     }
 
     private void PopulateTheatreOptions()
@@ -4535,6 +4645,10 @@ public sealed partial class Launcher : Control
             PopulateGraphicsQualityOptions();
             if (_settingsAntiAliasingLabel is not null) _settingsAntiAliasingLabel.Text = LocalizationService.Tr("settings.anti_aliasing");
             PopulateAntiAliasingOptions();
+            if (_settingsVsyncLabel is not null) _settingsVsyncLabel.Text = LocalizationService.Tr("settings.vsync");
+            PopulateVsyncOptions();
+            if (_settingsFrameRateCapLabel is not null) _settingsFrameRateCapLabel.Text = LocalizationService.Tr("settings.frame_rate_cap");
+            PopulateFrameRateCapOptions();
             if (_settingsFovModeLabel is not null) _settingsFovModeLabel.Text = LocalizationService.Tr("settings.cockpit_fov_control");
             if (_cockpitFovModeOption is not null) PopulateCockpitFovModeOptions(_cockpitFovModeOption);
             if (_headTrackingEnabledCheck is not null) _headTrackingEnabledCheck.Text = LocalizationService.Tr("settings.head_tracking_enabled");
@@ -4625,6 +4739,8 @@ public sealed partial class Launcher : Control
             _invertPitchCheck.ButtonPressed = GameSettings.InvertPitch;
             _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
             _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
+            _vsyncOption.Selected = (int)GameSettings.VsyncMode;
+            _frameRateCapOption.Selected = (int)GameSettings.FrameRateCap;
             _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;
             _headTrackingEnabledCheck.ButtonPressed = GameSettings.HeadTrackingEnabled;
             _headTrackingPortSpin.Value = GameSettings.HeadTrackingUdpPort;

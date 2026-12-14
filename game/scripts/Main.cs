@@ -58,6 +58,7 @@ public partial class Main : Node3D
         public GlobeFlight? Globe { get; init; }
         public PursuitPilot Pilot { get; init; } = new();
         public bool Down;
+        public RenderPoseTrack Pose;
     }
 
     private AircraftSimulator _sim = null!;
@@ -147,6 +148,7 @@ public partial class Main : Node3D
         public GunnerSystem? Gunner;
         public Vec3 Waypoint;
         public bool Down;
+        public RenderPoseTrack Pose;
     }
 
     private sealed class Wingman
@@ -157,6 +159,7 @@ public partial class Main : Node3D
         public GlobeFlight? Globe { get; init; }
         public PursuitPilot Pilot { get; } = new();
         public int Side;
+        public RenderPoseTrack Pose;
     }
 
     private sealed class CountingObstacleField : IObstacleField
@@ -563,6 +566,8 @@ public partial class Main : Node3D
     private bool _navigationMapOpen, _prevNavigationMapKey;
     private List<double>? _globeProfileFrames;
     private long _globeProfileTimestamp;
+    // Spec 0038 diagnostic: per-frame pacing trace (--pacing-trace); null when off.
+    private PacingTrace? _pacing;
     private Godot.Environment _environment = null!;
     private DirectionalLight3D? _sun;
     private DirectionalLight3D? _moon;
@@ -1222,6 +1227,10 @@ public partial class Main : Node3D
             if (PerfTrace.GlobeStages)
                 RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
         }
+        // Spec 0038: --pacing-trace <csv> records one row per presented frame after a warm-up
+        // from the spawn hand-off, writes the CSV and a [pacing] summary, then quits.
+        _pacing = PacingTrace.FromCommandLine(this, ReadUserOption, FillPacingSample, OnPacingTraceFinished);
+        ConfigureRenderPose();
 
         string? cliScenario = SingleMissionScenarioModel.ParseCliScenario(OS.GetCmdlineUserArgs());
         string? requestedScenario = cliScenario
@@ -1549,6 +1558,7 @@ public partial class Main : Node3D
         _useHeroCockpit = !HasUserFlag("--legacy-cockpit");
         _lockCockpitLook = HasUserFlag("--lock-cockpit-look");
         _cockpitLifeOptOut = HasUserFlag("--no-cockpit-life");
+        SpitfireCockpit.MirrorDisabledForDiagnostics = HasUserFlag("--no-cockpit-mirror");
         _wingmenTrail = HasUserFlag("--wingmen-trail");
         _seedGearFlaps = HasUserFlag("--seed-gear-flaps");
         _flakFlag = HasUserFlag("--flak");
@@ -2004,7 +2014,7 @@ public partial class Main : Node3D
         ApplyGraphicsQuality();
         if (GetViewport() is { } mainViewport && !_viewportSizeHooked)
         {
-            _lastUhdHighActive = GraphicsQualityApplier.IsUhdHighViewport(
+            _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
                 GameSettings.GraphicsQuality, mainViewport);
             mainViewport.SizeChanged += OnViewportSizeChanged;
             _viewportSizeHooked = true;
@@ -2586,6 +2596,7 @@ public partial class Main : Node3D
             _perfBoxSimStart = Stopwatch.GetTimestamp();
         }
 
+        BeginRenderPoseTick();
         while (steps < 8 && _stepClock.TryTakeStep(PhysicsDt))
         {
             if (_sessionDestructionState is not null)
@@ -2976,8 +2987,9 @@ public partial class Main : Node3D
 
         if (updateVisuals)
         {
+            EndRenderPoseTick();
             Transform3D playerXform = SimBridge.ToGodot(
-                _sim.State.Orientation, _sim.State.Position, _renderOrigin);
+                _viewOrientation, _viewPosition, _renderOrigin);
             _aircraft.GlobalTransform = playerXform;
             if (PerfTrace.GlobeStages)
                 PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);
@@ -3029,9 +3041,7 @@ public partial class Main : Node3D
                 {
                     enemy.Smoke.Update(enemy.Sim.Damage.Smoke, enemy.Sim.Damage.Fire);
                 }
-                Transform3D enemyXform = SimBridge.ToGodot(
-                    enemy.Sim.State.Orientation, enemy.Sim.State.Position,
-                    _renderOrigin);
+                Transform3D enemyXform = AiRenderTransform(enemy.Sim, ref enemy.Pose);
                 enemy.Visual.GlobalTransform = enemyXform;
                 enemy.Visual.UpdateFrom(enemy.Sim, delta, damageTarget: enemy.Target, relativeHumidity: relHumidity);
                 _fleetContrails?.UpdateAircraft(enemy.Sim, enemy.Visual, _renderOrigin, enemyXform);
@@ -3056,9 +3066,7 @@ public partial class Main : Node3D
                 {
                     bomber.Smoke.Update(bomber.Sim.Damage.Smoke, bomber.Sim.Damage.Fire);
                 }
-                Transform3D bomberXform = SimBridge.ToGodot(
-                    bomber.Sim.State.Orientation, bomber.Sim.State.Position,
-                    _renderOrigin);
+                Transform3D bomberXform = AiRenderTransform(bomber.Sim, ref bomber.Pose);
                 bomber.Visual.GlobalTransform = bomberXform;
                 bomber.Visual.UpdateFrom(bomber.Sim, delta, damageTarget: bomber.Target, relativeHumidity: relHumidity);
                 _fleetContrails?.UpdateAircraft(bomber.Sim, bomber.Visual, _renderOrigin, bomberXform);
@@ -3083,9 +3091,7 @@ public partial class Main : Node3D
                 {
                     wingman.Smoke.Update(wingman.Sim.Damage.Smoke, wingman.Sim.Damage.Fire);
                 }
-                Transform3D wingmanXform = SimBridge.ToGodot(
-                    wingman.Sim.State.Orientation, wingman.Sim.State.Position,
-                    _renderOrigin);
+                Transform3D wingmanXform = AiRenderTransform(wingman.Sim, ref wingman.Pose);
                 wingman.Visual.GlobalTransform = wingmanXform;
                 wingman.Visual.UpdateFrom(wingman.Sim, delta, relativeHumidity: relHumidity);
                 _fleetContrails?.UpdateAircraft(wingman.Sim, wingman.Visual, _renderOrigin, wingmanXform);
@@ -3487,6 +3493,8 @@ public partial class Main : Node3D
         {
             return;
         }
+
+        RenderPoseWithoutTick();
 
         // --quit-after <s>: wall-clock quit so a headless probe of a normal sortie
         // ends cleanly (the test flags quit on their own verdict). Default off.
@@ -4191,6 +4199,40 @@ public partial class Main : Node3D
             double At(double p) => samples[(int)Math.Ceiling(p * samples.Count) - 1];
             return FormattableString.Invariant($"{At(0.50):F3}/{At(0.95):F3}/{At(0.99):F3}ms");
         }
+    }
+
+    /// <summary>
+    /// Spec 0038 pacing trace: the drawn player-aircraft and camera poses (absolute, so render
+    /// origin rebases cancel), the view direction relative to the airframe, head-tracking
+    /// packets and streaming queue depths. Called once per frame at the end of the idle pass.
+    /// </summary>
+    private void FillPacingSample(ref PacingWorldSample sample)
+    {
+        Transform3D aircraft = _aircraft.GlobalTransform;
+        Transform3D camera = _camera.GlobalTransform;
+        sample.Tick = _tick;
+        sample.AircraftAbs = SimBridge.ToSim(aircraft.Origin, _renderOrigin);
+        sample.CameraAbs = SimBridge.ToSim(camera.Origin, _renderOrigin);
+        sample.Velocity = _sim.State.VelocityEnu;
+        Vector3 look = aircraft.Basis.Orthonormalized().Transposed() * -camera.Basis.Z;
+        sample.ViewYawDeg = Mathf.RadToDeg(Math.Atan2(-look.X, -look.Z));
+        sample.ViewPitchDeg = Mathf.RadToDeg(Math.Asin(Math.Clamp(look.Y, -1.0f, 1.0f)));
+        sample.HtPacketsTotal = _headTrackingReceiver.PacketsReceived;
+        sample.HtAgeMs = _headTrackingReceiver.TryCopyLatestSample(out HeadTrackingRawSample head)
+            ? (OpenTrackUdpReceiver.GetTimestampSeconds() - head.TimestampSeconds) * 1000.0
+            : -1.0;
+        sample.PendChunks = _terrain.PendingChunkCount;
+        sample.PendStruct = _structures.PendingCount;
+        sample.PendForest = _forests.PendingCount;
+        sample.PendWater = _terrain.PendingWaterCount;
+        sample.OriginEpoch = _renderOrigin.Epoch;
+    }
+
+    private void OnPacingTraceFinished()
+    {
+        PrintGlobeProfile();
+        _quitAfterInit = true;
+        GetTree().Quit();
     }
 
     private void UpdateHud()
@@ -7836,6 +7878,8 @@ public partial class Main : Node3D
         }
         double handoffMs = (Stopwatch.GetTimestamp() - handoffStart) * 1000.0 / Stopwatch.Frequency;
         GD.Print($"[spawn] handoff={handoffMs:0.0} ms (terrainFocus={setFocusMs:0.0} ms terrainPrewarm={terrainPrewarmMs:0.0} ms streamers={streamersMs:0.0} ms)");
+        _pacing?.MarkHandoff();
+        GpuBudgetDiagnostics.MarkHandoff();
         CompactHeapForFlight();
     }
 
@@ -9434,17 +9478,19 @@ public partial class Main : Node3D
             _diagAaScale = Mathf.Clamp(aaScale, 0.25f, 2.0f);
         }
         _diagShadowMedium = HasUserFlag("--shadow-medium");
+        GpuBudgetDiagnostics.Parse(HasUserFlag, ReadUserOption);
+        GpuBudgetDiagnostics.AddProbes(this, ApplyGpuSweepStep, ReadUserOption);
 
         GraphicsQualityApplier.Apply(
             _environment, GetViewport(), _sun, GameSettings.GraphicsQuality, moon: _moon);
-        _lastUhdHighActive = GraphicsQualityApplier.IsUhdHighViewport(
+        _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
         ApplyDiagnosticQualityOverrides();
     }
 
     private void OnViewportSizeChanged()
     {
-        bool uhdHigh = GraphicsQualityApplier.IsUhdHighViewport(
+        bool uhdHigh = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
         if (uhdHigh != _lastUhdHighActive)
         {
@@ -9479,6 +9525,48 @@ public partial class Main : Node3D
             RenderingServer.DirectionalSoftShadowFilterSetQuality(
                 RenderingServer.ShadowQuality.SoftMedium);
         }
+
+        GpuBudgetDiagnostics.Apply(_environment, _sun, _moon);
+    }
+
+    /// <summary>
+    /// Spec 0038 (L3) <c>--gpu-sweep</c> step: sets every GPU-budget diagnostic from <paramref name="args"/>
+    /// (the command-line vocabulary: <c>--no-ssao</c>, <c>--aa-mode msaa2</c>, <c>--no-clouds</c>,
+    /// <c>--no-structures</c>, ...), so one process can measure many switches.
+    /// </summary>
+    private void ApplyGpuSweepStep(string[] args)
+    {
+        bool Has(string name) => Array.IndexOf(args, name) >= 0;
+        string? Read(string name)
+        {
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+
+        _diagNoSsao = Has("--no-ssao");
+        _diagNoVolFog = Has("--no-volfog");
+        _diagNoMsaa = Has("--no-msaa");
+        _diagAaMode = Read("--aa-mode")?.Trim().ToLowerInvariant();
+        _diagAaKeepSsao = Has("--aa-keep-ssao");
+        _diagAaScale = 1.0f;
+        _diagShadowMedium = Has("--shadow-medium");
+        GpuBudgetDiagnostics.Parse(Has, Read);
+        if (_weatherVisual is not null)
+        {
+            _weatherVisual.ForceDisableVolumetricFog = _diagNoVolFog;
+        }
+
+        if (_volumetricClouds is not null)
+        {
+            _volumetricClouds.Enabled = !Has("--no-clouds");
+        }
+
+        _structures.Visible = !Has("--no-structures");
+        _forests.Visible = !Has("--no-forests");
+        _precipitation?.ApplyDiagnosticVisibility();
+        ApplyGraphicsQuality();
+        _forests.SetShadowsEnabled(!Has("--no-forest-shadows")
+            && GameSettings.GraphicsQuality >= GraphicsQualityPreset.High);
     }
 
     /// <summary>
@@ -9586,7 +9674,7 @@ public partial class Main : Node3D
             moon: _moon,
             volumetric: vol,
             structures: _structures);
-        _lastUhdHighActive = GraphicsQualityApplier.IsUhdHighViewport(
+        _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
         ApplyDiagnosticQualityOverrides();
     }
@@ -10906,6 +10994,10 @@ public partial class Main : Node3D
         {
             _inGameMenu.ShowConfirmationForScreenshot();
         }
+        else if (HasUserFlag("--menu-settings"))
+        {
+            _inGameMenu.ShowSettingsForScreenshot();
+        }
 
         await ToSignal(
             GetTree().CreateTimer(0.5, processAlways: true),
@@ -11153,6 +11245,7 @@ public partial class Main : Node3D
     {
         bool active = GameSettings.HeadTrackingEnabled && !IsHeadTrackingBypassed();
         _headTrackingReceiver.Configure(active, GameSettings.HeadTrackingUdpPort);
+        _headTrackingModel.Sampling = GameSettings.HeadTrackingSampling;
         if (!active)
         {
             _headTrackingModel.Reset();
@@ -11337,11 +11430,11 @@ public partial class Main : Node3D
             _aircraft.SetCockpitPanelOffset(Vector3.Zero);
             if (!_camFixedAnchorInitialized)
             {
-                Vec3 acPos = _sim.State.Position;
+                Vec3 acPos = _viewPosition;
                 Vec3 upDir = _globe
                     ? CameraCinemaModel.ComputeGlobeLocalUpFromEcef(acPos)
                     : Vec3.UnitZ;
-                Vec3 rawFwd = _sim.State.Orientation.Rotate(Vec3.UnitX);
+                Vec3 rawFwd = _viewOrientation.Rotate(Vec3.UnitX);
                 Vec3 horizFwd = (rawFwd - upDir * rawFwd.Dot(upDir)).NormalizedOrZero();
                 if (horizFwd.LengthSquared < 1e-6)
                 {
@@ -11366,7 +11459,7 @@ public partial class Main : Node3D
                 _camFixedAnchorInitialized = true;
             }
 
-            Vec3 desiredLook = _sim.State.Position;
+            Vec3 desiredLook = _viewPosition;
             if (_camFixedTrackBombs)
             {
                 if (_camFixedImpactCount > 0)
@@ -11453,7 +11546,7 @@ public partial class Main : Node3D
         if (_cameraMode == CameraMode.Top)
         {
             StepCockpitCameraImpulse(delta, inCockpit: false);
-            Vector3 target = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
+            Vector3 target = SimBridge.ToGodot(_viewPosition, _renderOrigin);
             _camera.GlobalPosition = target + new Vector3(0.0f, 700.0f, 0.0f);
             _camera.LookAt(target, new Vector3(0.0f, 0.0f, -1.0f));
             return;
@@ -11463,13 +11556,13 @@ public partial class Main : Node3D
         {
             StepCockpitCameraImpulse(delta, inCockpit: false);
             _aircraft.SetCockpitPanelOffset(Vector3.Zero);
-            Vec3 acPos = _sim.State.Position;
+            Vec3 acPos = _viewPosition;
             CinemaAircraftInput acInput = new(
                 PositionEnu: acPos,
-                VelocityEnu: _sim.State.VelocityEnu,
-                ForwardEnu: _sim.State.Orientation.Rotate(Vec3.UnitX),
-                RightEnu: _sim.State.Orientation.Rotate(Vec3.UnitY),
-                UpEnu: -_sim.State.Orientation.Rotate(Vec3.UnitZ),
+                VelocityEnu: _viewVelocity,
+                ForwardEnu: _viewOrientation.Rotate(Vec3.UnitX),
+                RightEnu: _viewOrientation.Rotate(Vec3.UnitY),
+                UpEnu: -_viewOrientation.Rotate(Vec3.UnitZ),
                 GroundHeightM: SampleCinemaGroundHeight(acPos.X, acPos.Y));
             FlybyConfig flyCfg = FlybyConfig.Default;
             CameraCinemaPose pose;
@@ -11521,13 +11614,13 @@ public partial class Main : Node3D
         {
             StepCockpitCameraImpulse(delta, inCockpit: false);
             _aircraft.SetCockpitPanelOffset(Vector3.Zero);
-            Vec3 acPos = _sim.State.Position;
+            Vec3 acPos = _viewPosition;
             CinemaAircraftInput acInput = new(
                 PositionEnu: acPos,
-                VelocityEnu: _sim.State.VelocityEnu,
-                ForwardEnu: _sim.State.Orientation.Rotate(Vec3.UnitX),
-                RightEnu: _sim.State.Orientation.Rotate(Vec3.UnitY),
-                UpEnu: -_sim.State.Orientation.Rotate(Vec3.UnitZ),
+                VelocityEnu: _viewVelocity,
+                ForwardEnu: _viewOrientation.Rotate(Vec3.UnitX),
+                RightEnu: _viewOrientation.Rotate(Vec3.UnitY),
+                UpEnu: -_viewOrientation.Rotate(Vec3.UnitZ),
                 GroundHeightM: SampleCinemaGroundHeight(acPos.X, acPos.Y));
             TrackConfig trkCfg = TrackConfig.Default;
             CinemaTargetInput targetInput = ResolveTrackCinemaTarget(acPos);
@@ -11544,13 +11637,13 @@ public partial class Main : Node3D
 
         if (_cameraMode == CameraMode.Cockpit)
         {
-            var cockpitBasis = SimBridge.ToGodot(_sim.State.Orientation);
+            var cockpitBasis = SimBridge.ToGodot(_viewOrientation);
             if (_renderOrigin.Globe is { } cockpitGlobe)
             {
-                cockpitBasis = cockpitGlobe.Orientation(_sim.State.Position, cockpitBasis);
+                cockpitBasis = cockpitGlobe.Orientation(_viewPosition, cockpitBasis);
             }
             Vector3 aircraft = SimBridge.ToGodot(
-                _sim.State.Position, _renderOrigin);
+                _viewPosition, _renderOrigin);
             // Hero eye datums follow the authored seats and reflector apertures; one table
             // (SpitfireCockpitMotionModel.GetPilotEyeDatum) serves single player, multiplayer
             // and the cockpit rigs.
@@ -11606,11 +11699,7 @@ public partial class Main : Node3D
             HeadTrackingPose headPose = default;
             if (GameSettings.HeadTrackingEnabled && !IsHeadTrackingBypassed())
             {
-                if (_headTrackingReceiver.TryCopyLatestSample(out HeadTrackingRawSample rawSample))
-                {
-                    _headTrackingModel.UpdateSample(in rawSample);
-                }
-
+                _headTrackingReceiver.DrainInto(_headTrackingModel);
                 headPose = _headTrackingModel.Evaluate(
                     OpenTrackUdpReceiver.GetTimestampSeconds(),
                     CockpitHeadBox.ForAircraftId(_definition.Id),
@@ -11630,11 +11719,11 @@ public partial class Main : Node3D
             const bool stabilizeView = false;
             _cockpitViewStabilizer.Reset();
             Quat viewOrientation = _cockpitViewStabilizer.Step(
-                _sim.State.Orientation, delta, stabilizeView);
+                _viewOrientation, delta, stabilizeView);
             Basis viewBasis = cockpitBasis;
             if (stabilizeView && _renderOrigin.Globe is { } viewGlobe)
             {
-                viewBasis = viewGlobe.Orientation(_sim.State.Position, viewBasis);
+                viewBasis = viewGlobe.Orientation(_viewPosition, viewBasis);
             }
 
             float cockpitYawRad = headPose.IsActive ? (float)headPose.YawRad : (float)_cockpitLook.YawRadians;
@@ -11682,10 +11771,10 @@ public partial class Main : Node3D
         StepCockpitCameraImpulse(delta, inCockpit: false);
         _aircraft.SetCockpitPanelOffset(Vector3.Zero);
 
-        Vector3 position = SimBridge.ToGodot(_sim.State.Position, _renderOrigin);
-        var basis = SimBridge.ToGodot(_sim.State.Orientation);
+        Vector3 position = SimBridge.ToGodot(_viewPosition, _renderOrigin);
+        var basis = SimBridge.ToGodot(_viewOrientation);
         if (_renderOrigin.Globe is { } globe)
-            basis = globe.Orientation(_sim.State.Position, basis);
+            basis = globe.Orientation(_viewPosition, basis);
         Vector3 up = basis.Y;
 
         float effectiveChaseYaw = _chaseYaw;
@@ -11693,7 +11782,7 @@ public partial class Main : Node3D
         if (_chaseSwayEnabled || _chaseOrbitRateDegPerSec != 0.0f)
         {
             CameraCinemaModel.EvaluateChaseSway(
-                _tick * PhysicsDt,
+                _tick * PhysicsDt + _viewTimeOffset,
                 _chaseYaw,
                 _chasePitch,
                 _chaseSwayEnabled ? _chaseSwayYawAmpDeg : 0.0,
@@ -11972,7 +12061,7 @@ public partial class Main : Node3D
                 continue;
             }
 
-            Vec3 bp = b.Sim.State.Position;
+            Vec3 bp = RenderTimePosition(b.Sim);
             double dSq = (bp - playerPos).LengthSquared;
             if (dSq < nearestBomberDistSq)
             {
@@ -11995,7 +12084,7 @@ public partial class Main : Node3D
                     continue;
                 }
 
-                Vec3 bp = b.Sim.State.Position;
+                Vec3 bp = RenderTimePosition(b.Sim);
                 if ((bp - nearestBomberPos).LengthSquared <= clusterRadiusSq)
                 {
                     sum += bp;
@@ -12019,7 +12108,7 @@ public partial class Main : Node3D
                 continue;
             }
 
-            Vec3 ep = e.Sim.State.Position;
+            Vec3 ep = RenderTimePosition(e.Sim);
             double dSq = (ep - playerPos).LengthSquared;
             if (dSq < nearestEnemyDistSq)
             {

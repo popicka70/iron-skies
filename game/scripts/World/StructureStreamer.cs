@@ -25,6 +25,21 @@ namespace IronSkies.Game.World;
 /// </summary>
 public sealed partial class StructureStreamer : Node3D
 {
+    /// <summary>
+    /// Visibility layer (user layer 17) of the instanced building cells (L0/L1, out to the 4-6 km
+    /// hand-over), their road/rail networks and the damage overlays. Every default camera draws
+    /// it; the Spitfire rear-view mirror draws it too unless <c>--mirror-exp no-structures</c>.
+    /// </summary>
+    public const uint VisualLayer = 1u << 16;
+
+    /// <summary>
+    /// Visibility layer (user layer 18) of the merged L2 block cells (buildings and the far-band
+    /// networks from the 4-6 km hand-over to ~22 km). Every default camera draws it; the Spitfire
+    /// rear-view mirror leaves it out by default (spec 0038: 1.3 ms of its 1.9 ms GPU per
+    /// re-render on Ultra over London, for detail a 192x64 image shows as one or two pixels).
+    /// </summary>
+    public const uint BlockLayer = 1u << 17;
+
     // Distance bands (metres, 3D camera distance in the shader; 2D focus distance
     // for loading). See docs/architecture/structures.md "Level of detail".
     private static float NearFadeStart => LodReference ? 9500.0f : 4000.0f;
@@ -96,6 +111,7 @@ public sealed partial class StructureStreamer : Node3D
     private const int MinPooledBufferBytes = 4 * 1024;
     private const int MaxPooledPerSize = 4;
     private readonly Dictionary<int, Stack<byte[]>> _bufferPool = new();
+    private byte[]? _zeroBytes;
     private long _pooledBufferBytes;
     private static readonly int[] FlatRoofColours = { 0, 1, 5 };
 
@@ -4872,6 +4888,7 @@ public sealed partial class StructureStreamer : Node3D
                 var instance = new MultiMeshInstance3D
                 {
                     Name = $"Roof{(StructureCell.Roof)r}",
+                    Layers = block ? BlockLayer : VisualLayer,
                     Multimesh = multiMesh,
                     MaterialOverride = startOpaque ? palette.InstancedMaterialOpaque : palette.InstancedMaterial,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -5127,23 +5144,17 @@ public sealed partial class StructureStreamer : Node3D
             steps.Add(() =>
             {
                 mesh = new ArrayMesh();
-                byte[] vertexData = RentBuffer(count * _vertexStride);
-                byte[] attributeData = RentBuffer(count * _attributeStride);
-                Array.Clear(vertexData);
-                Array.Clear(attributeData);
                 var surface = new Godot.Collections.Dictionary
                 {
                     { "primitive", (long)RenderingServer.PrimitiveType.Triangles },
                     { "format", (long)_surfaceFormat },
-                    { "vertex_data", vertexData },
-                    { "attribute_data", attributeData },
+                    { "vertex_data", ZeroBytes(count * _vertexStride) },
+                    { "attribute_data", ZeroBytes(count * _attributeStride) },
                     { "vertex_count", count },
                     { "aabb", aabb },
                 };
                 RenderingServer.MeshAddSurface(mesh.GetRid(), surface);
                 mesh.CustomAabb = aabb;
-                ReturnBuffer(vertexData);
-                ReturnBuffer(attributeData);
                 bool startOpaque = opaqueKind != OpaqueMaterialKind.None
                     && IsNodeStrictlyOpaque(visibilityGroup, opaqueCenterEast, opaqueCenterNorth,
                         opaqueHalfDiagMeters, _currentAgl);
@@ -5153,6 +5164,7 @@ public sealed partial class StructureStreamer : Node3D
                 instance = new MeshInstance3D
                 {
                     Name = surfaceName,
+                    Layers = job.Decoded.Request.Kind == Kind.Block ? BlockLayer : VisualLayer,
                     Mesh = mesh,
                     MaterialOverride = effectiveMaterial,
                     CastShadow = shadows
@@ -5185,14 +5197,17 @@ public sealed partial class StructureStreamer : Node3D
                 int sliceCount = Math.Min(MaxVerticesPerUpload, count - start);
                 steps.Add(() =>
                 {
-                    byte[] vertexData = RentBuffer(sliceCount * _vertexStride);
-                    byte[] attributeData = RentBuffer(sliceCount * _attributeStride);
+                    // Full-slice buffers, so every slice (the short last one of a surface
+                    // included) rents the same two arrays; the span overloads upload only
+                    // the filled part. An exact-length buffer per slice never recycled.
+                    byte[] vertexData = RentBuffer(MaxVerticesPerUpload * _vertexStride);
+                    byte[] attributeData = RentBuffer(MaxVerticesPerUpload * _attributeStride);
                     EncodeVertices(vertices, from + sliceStart, sliceCount, vertexData);
                     EncodeAttributes(uv, uv2, colors, from + sliceStart, sliceCount, attributeData);
                     RenderingServer.MeshSurfaceUpdateVertexRegion(mesh!.GetRid(), 0,
-                        sliceStart * _vertexStride, vertexData);
+                        sliceStart * _vertexStride, vertexData.AsSpan(0, sliceCount * _vertexStride));
                     RenderingServer.MeshSurfaceUpdateAttributeRegion(mesh!.GetRid(), 0,
-                        sliceStart * _attributeStride, attributeData);
+                        sliceStart * _attributeStride, attributeData.AsSpan(0, sliceCount * _attributeStride));
                     ReturnBuffer(vertexData);
                     ReturnBuffer(attributeData);
                 });
@@ -5301,6 +5316,17 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         return new byte[length];
+    }
+
+    /// <summary>
+    /// All-zero placeholder data for a new surface. The engine copies it and nothing writes
+    /// to it, so one array serves every surface; a fresh exact-length array per surface
+    /// (up to 3 MB) never recycled.
+    /// </summary>
+    private Span<byte> ZeroBytes(int length)
+    {
+        _zeroBytes ??= new byte[MaxVerticesPerSurface * Math.Max(_vertexStride, _attributeStride)];
+        return _zeroBytes.AsSpan(0, length);
     }
 
     private void ReturnBuffer(byte[] buffer)
@@ -6705,6 +6731,7 @@ public sealed partial class StructureStreamer : Node3D
         var instance = new MultiMeshInstance3D
         {
             Name = $"DamageOverlay_{kind}",
+            Layers = VisualLayer,
             Multimesh = mm,
             MaterialOverride = palette.DamagedInstancedMaterial,
             CastShadow = shadows

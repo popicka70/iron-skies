@@ -443,6 +443,13 @@ public sealed partial class StoreVisual : Node3D
 
     // --- per-frame update -----------------------------------------------------
 
+    /// <summary>
+    /// Spec 0038 L1: render time minus the latest physics tick's time (seconds). Falling
+    /// stores are drawn <c>offset</c> seconds along their velocity (never before their release
+    /// point), matching aircraft drawn at render time. 0 draws the latest tick.
+    /// </summary>
+    public double RenderTimeOffsetSeconds { get; set; }
+
     public void Update(
         AircraftSimulator sim, Transform3D aircraftTransform, RenderOrigin origin,
         double delta, int[]? stationRemaining = null)
@@ -479,6 +486,13 @@ public sealed partial class StoreVisual : Node3D
             Vec3 pos = sim.Stores.FallingPositionAt(i);
             Vec3 vel = sim.Stores.FallingVelocityAt(i);
             double age = sim.Stores.FallingAgeAt(i);
+            if (RenderTimeOffsetSeconds != 0.0)
+            {
+                double shift = Math.Max(RenderTimeOffsetSeconds, -age);
+                pos += vel * shift;
+                age += shift;
+            }
+
             StoreKind kind = i < _releasedKinds.Count ? _releasedKinds[i] : StoreKind.Bomb;
             node.Visible = true;
             Vector3 gpos = origin.Globe?.EcefPosition(pos) ?? SimBridge.ToGodot(pos, origin);

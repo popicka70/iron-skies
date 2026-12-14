@@ -159,10 +159,13 @@ public static class VolumetricCloudModel
         PrimarySteps: 48,
         LightSteps: 6);
 
+    // Spec 0038 L3: CheckerboardSize 2 (a quarter of the rays per frame, history fills the rest) saves
+    // 3.6 ms in the London storm at 3608x2030 and the frames stay within PSNR 53-62 dB of the full march
+    // in three moving views (storm sideways, convective sky, storm with a rotating camera).
     private static readonly VolumetricCloudQualityConfig UltraQuality = new(
         Preset: GraphicsQualityPreset.Ultra,
         ResolutionScale: 0.50,
-        CheckerboardSize: 1,
+        CheckerboardSize: 2,
         PrimarySteps: 64,
         LightSteps: 6);
 
@@ -193,17 +196,36 @@ public static class VolumetricCloudModel
             return (16, 16);
         }
 
-        VolumetricCloudQualityConfig cfg = QualityFor(preset);
+        return ComputeLowResolution(fullWidth, fullHeight, QualityFor(preset), 0);
+    }
+
+    /// <summary>
+    /// Same as the preset overload for an explicit <paramref name="cfg"/>; a
+    /// <paramref name="maxExtentOverride"/> above zero replaces the preset's longest-edge cap.
+    /// </summary>
+    public static (int Width, int Height) ComputeLowResolution(
+        int fullWidth,
+        int fullHeight,
+        in VolumetricCloudQualityConfig cfg,
+        int maxExtentOverride)
+    {
+        if (fullWidth <= 0 || fullHeight <= 0)
+        {
+            return (16, 16);
+        }
+
         double scaledW = fullWidth * cfg.ResolutionScale;
         double scaledH = fullHeight * cfg.ResolutionScale;
-        int maxExtent = preset switch
-        {
-            GraphicsQualityPreset.Low => MaxLowResExtentLow,
-            GraphicsQualityPreset.Medium => MaxLowResExtentMedium,
-            GraphicsQualityPreset.High => MaxLowResExtentHigh,
-            GraphicsQualityPreset.Ultra => MaxLowResExtentUltra,
-            _ => MaxLowResExtentHigh,
-        };
+        int maxExtent = maxExtentOverride > 0
+            ? maxExtentOverride
+            : cfg.Preset switch
+            {
+                GraphicsQualityPreset.Low => MaxLowResExtentLow,
+                GraphicsQualityPreset.Medium => MaxLowResExtentMedium,
+                GraphicsQualityPreset.High => MaxLowResExtentHigh,
+                GraphicsQualityPreset.Ultra => MaxLowResExtentUltra,
+                _ => MaxLowResExtentHigh,
+            };
 
         double longest = scaledW > scaledH ? scaledW : scaledH;
         if (longest > maxExtent)

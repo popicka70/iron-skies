@@ -19,6 +19,28 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 {
     private const double MixRate = EngineSynth.Rate;
 
+    // Spec 0038: the showcase soundscape is synthesised on a worker thread that keeps the
+    // generator buffer topped up, instead of up to ~0.7 ms of main-thread time a frame. Every
+    // call into the synth (state, shots, hits, remote voices, sequences) holds _synthLock; the
+    // worker holds it for one block of WorkerBlockFrames samples (~30 us) at a time. The
+    // deterministic --record-audio path and --soundscape-main-thread (A/B diagnostic) keep the
+    // original per-frame synthesis on the main thread.
+    private const int WorkerBlockFrames = 64;
+    private const int WorkerPollMs = 2;
+    private static readonly bool s_soundscapeOnMainThread =
+        Array.IndexOf(OS.GetCmdlineUserArgs(), "--soundscape-main-thread") >= 0;
+    private readonly object _synthLock = new();
+    private System.Threading.Thread? _worker;
+    private volatile bool _workerStop;
+    private long _workerBlocks;
+    private int _workerMinFreeFrames = int.MaxValue;
+    private int _workerMaxFreeFrames;
+    // Underrun log (spec 0038): GetSkips() is polled by whichever thread fills the buffer and
+    // every increase is printed with its time, so start-up and mid-flight underruns can be told
+    // apart in either path.
+    private int _skipsSeen;
+    private long _playbackStartTimestamp;
+
     /// <summary>Per-aircraft opt-in for the full showcase soundscape (guns, airflow, mechanisms, damage, Doppler).</summary>
     public static bool UsesShowcaseSoundscape(string aircraftId) =>
         SpitfireAudioMath.IsShowcaseAircraftId(aircraftId);
@@ -85,6 +107,14 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     public bool RecordingCompleted => _wavTargetFrames > 0 && _wavFramesWritten >= _wavTargetFrames;
 
     public void Configure(AircraftDefinition aircraft, bool legacy, bool roarOff, bool allowShowcaseSoundscape = true)
+    {
+        // The worker renders the current synth; stop it before replacing it (respawn in MP).
+        StopSoundscapeWorker();
+        ConfigureVoices(aircraft, legacy, roarOff, allowShowcaseSoundscape);
+        StartSoundscapeWorker();
+    }
+
+    private void ConfigureVoices(AircraftDefinition aircraft, bool legacy, bool roarOff, bool allowShowcaseSoundscape)
     {
         _synth = null;
         _soundscape = null;
@@ -210,22 +240,48 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             BufferLength = 0.15f,
         };
         Play();
+        _playbackStartTimestamp = Stopwatch.GetTimestamp();
+        _skipsSeen = 0;
         _playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;
         if (_playback is null)
         {
             GD.PushWarning("Audio generator unavailable; running silent.");
         }
+        StartSoundscapeWorker();
     }
 
-    public void BeginStartupSequence() => _soundscape?.BeginStartupSequence();
-    public void BeginShutdownSequence(double initialRpm = 700.0) => _soundscape?.BeginShutdownSequence(initialRpm);
-    public void TriggerAirframeHit(double bodyY, double strength = 1.0) => _soundscape?.TriggerAirframeHit(bodyY, strength);
+    public void BeginStartupSequence()
+    {
+        lock (_synthLock)
+        {
+            _soundscape?.BeginStartupSequence();
+        }
+    }
+
+    public void BeginShutdownSequence(double initialRpm = 700.0)
+    {
+        lock (_synthLock)
+        {
+            _soundscape?.BeginShutdownSequence(initialRpm);
+        }
+    }
+
+    public void TriggerAirframeHit(double bodyY, double strength = 1.0)
+    {
+        lock (_synthLock)
+        {
+            _soundscape?.TriggerAirframeHit(bodyY, strength);
+        }
+    }
 
     public void UpdateRemoteAircraft(int slot, in RemoteAircraftAudioState remote, double delta)
     {
         if (_soundscape is not null && _haveSoundscapeState && !_headlessSilent)
         {
-            _soundscape.SetRemoteAircraft(slot, remote, _soundscapeState, delta);
+            lock (_synthLock)
+            {
+                _soundscape.SetRemoteAircraft(slot, remote, _soundscapeState, delta);
+            }
         }
     }
 
@@ -233,7 +289,10 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     {
         if (_soundscape is not null && !_headlessSilent)
         {
-            _soundscape.ClearRemoteAircraftFrom(startSlot);
+            lock (_synthLock)
+            {
+                _soundscape.ClearRemoteAircraftFrom(startSlot);
+            }
         }
     }
 
@@ -286,9 +345,15 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                         continue;
                     }
                     int emit = Math.Min(deltaShots, 2); // Cap catch-up on frame hitch to avoid burst stack
-                    for (int k = 0; k < emit; k++)
+                    if (emit > 0)
                     {
-                        _soundscape.TriggerGunShot(_slotCalibres[s], _slotPans[s]);
+                        lock (_synthLock)
+                        {
+                            for (int k = 0; k < emit; k++)
+                            {
+                                _soundscape.TriggerGunShot(_slotCalibres[s], _slotPans[s]);
+                            }
+                        }
                     }
                     _lastSlotFired[s] = now;
                 }
@@ -312,7 +377,10 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                     double bodyY = count > 0
                         ? playerTarget.HitPointBody((hitTotal - 1 - h) % Math.Max(1, count)).Y
                         : 0.0;
-                    _soundscape.TriggerAirframeHit(bodyY);
+                    lock (_synthLock)
+                    {
+                        _soundscape.TriggerAirframeHit(bodyY);
+                    }
                 }
                 _lastHitTotal = hitTotal;
             }
@@ -320,7 +388,10 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         if (_lastPlayerHealth >= 0.0 && sim.Health < _lastPlayerHealth - 1.5
             && (playerTarget is null || playerTarget.HitPointTotal == _lastHitTotal))
         {
-            _soundscape.TriggerAirframeHit(0.0, strength: 0.85);
+            lock (_synthLock)
+            {
+                _soundscape.TriggerAirframeHit(0.0, strength: 0.85);
+            }
         }
         _lastPlayerHealth = sim.Health;
 
@@ -537,17 +608,26 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         // Showcase soundscape path (all 26 fleet aircraft; Spitfire LF Mk IX bit-identical).
         if (_soundscape is { } soundscape && _buffer is { } ssBuffer)
         {
-            long started = _profileMs is null ? 0 : Stopwatch.GetTimestamp();
+            long started = _profileMs is null || _worker is not null ? 0 : Stopwatch.GetTimestamp();
             if (_haveSoundscapeState)
             {
-                if (!soundscape.Profile.IsSpitfireShowcase && _haveSoundscapeEngines && _inputs is { } ssInputs)
+                lock (_synthLock)
                 {
-                    soundscape.SetState(_soundscapeState, ssInputs, delta);
+                    if (!soundscape.Profile.IsSpitfireShowcase && _haveSoundscapeEngines && _inputs is { } ssInputs)
+                    {
+                        soundscape.SetState(_soundscapeState, ssInputs, delta);
+                    }
+                    else
+                    {
+                        soundscape.SetState(_soundscapeState, delta);
+                    }
                 }
-                else
-                {
-                    soundscape.SetState(_soundscapeState, delta);
-                }
+            }
+
+            // The worker thread synthesises the samples (spec 0038).
+            if (_worker is not null)
+            {
+                return;
             }
 
             // Deterministic WAV capture driven directly by simulation frame delta when --record-audio is active.
@@ -593,6 +673,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             }
             if (avail > 0)
                 _playback.PushBuffer(ssBuffer.AsSpan(0, avail));
+            LogNewSkips(_playback, "main-thread");
             if (avail > 0 && _profileMs is { } ssTimings)
             {
                 ssTimings[_profileCount++] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -696,11 +777,119 @@ public sealed partial class EngineAudio : AudioStreamPlayer
 
     public override void _ExitTree()
     {
+        if (_worker is null && _soundscape is not null && _playback is not null)
+        {
+            GD.Print($"[engine-audio] soundscape main-thread fill: skips={_playback.GetSkips()}");
+        }
+        StopSoundscapeWorker();
         if (_profileMs is { } timings && _profileCount > 0)
             ReportProfile(timings);
         CloseWavRecorder();
         Stop();
         _playback = null;
+    }
+
+    /// <summary>Prints every increase of the playback's underrun count (rare; allocates only then).</summary>
+    private void LogNewSkips(AudioStreamGeneratorPlayback playback, string path)
+    {
+        int skips = playback.GetSkips();
+        if (skips <= _skipsSeen)
+        {
+            return;
+        }
+        double seconds = Stopwatch.GetElapsedTime(_playbackStartTimestamp).TotalSeconds;
+        double unixMs = (DateTime.UtcNow - DateTime.UnixEpoch).TotalMilliseconds;
+        GD.Print(FormattableString.Invariant(
+            $"[engine-audio] {path} underrun skips {_skipsSeen} -> {skips} at t={seconds:F2} s after playback start (unix_ms={unixMs:F0})"));
+        _skipsSeen = skips;
+    }
+
+    private void StartSoundscapeWorker()
+    {
+        if (_worker is not null || s_soundscapeOnMainThread || _headlessSilent || _wavWriter is not null
+            || _soundscape is null || _playback is null)
+        {
+            return;
+        }
+
+        _workerStop = false;
+        _workerBlocks = 0;
+        _workerMinFreeFrames = int.MaxValue;
+        _workerMaxFreeFrames = 0;
+        _worker = new System.Threading.Thread(SoundscapeWorkerLoop)
+        {
+            IsBackground = true,
+            Name = "IronSkies soundscape",
+        };
+        _worker.Start();
+    }
+
+    private void StopSoundscapeWorker()
+    {
+        if (_worker is null)
+        {
+            return;
+        }
+
+        _workerStop = true;
+        _worker.Join();
+        _worker = null;
+        GD.Print(FormattableString.Invariant(
+            $"[engine-audio] soundscape worker stopped: blocks={_workerBlocks} frames/block={WorkerBlockFrames} ")
+            + FormattableString.Invariant(
+            $"free frames min/max={(_workerMinFreeFrames == int.MaxValue ? -1 : _workerMinFreeFrames)}/{_workerMaxFreeFrames} skips={_playback?.GetSkips() ?? 0}"));
+    }
+
+    /// <summary>
+    /// Worker thread (spec 0038): every <see cref="WorkerPollMs"/> ms, tops the generator buffer
+    /// up in blocks of <see cref="WorkerBlockFrames"/> samples, keeping it as full as the
+    /// main-thread fill did (same latency). The playback's ring buffer has one producer (this
+    /// thread) and one consumer (Godot's mixer). Allocation-free after start.
+    /// </summary>
+    private void SoundscapeWorkerLoop()
+    {
+        AudioStreamGeneratorPlayback? playback = _playback;
+        var block = new Vector2[WorkerBlockFrames];
+        bool primed = false; // buffer statistics start once the initial fill is done
+        while (!_workerStop && playback is not null)
+        {
+            int free = playback.GetFramesAvailable();
+            primed |= free < WorkerBlockFrames;
+            if (primed)
+            {
+                _workerMinFreeFrames = Math.Min(_workerMinFreeFrames, free);
+                _workerMaxFreeFrames = Math.Max(_workerMaxFreeFrames, free);
+            }
+            while (free >= WorkerBlockFrames && !_workerStop)
+            {
+                long started = _profileMs is null ? 0 : Stopwatch.GetTimestamp();
+                lock (_synthLock)
+                {
+                    SpitfireSoundscapeSynth? synth = _soundscape;
+                    if (synth is null)
+                    {
+                        break;
+                    }
+                    for (int i = 0; i < WorkerBlockFrames; i++)
+                    {
+                        synth.Next(out float l, out float r);
+                        block[i] = new Vector2(l, r);
+                    }
+                }
+                playback.PushBuffer(block.AsSpan());
+                free -= WorkerBlockFrames;
+                _workerBlocks++;
+                if (_profileMs is { } timings)
+                {
+                    timings[_profileCount++] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                    _profileFrames += WorkerBlockFrames;
+                    if (_profileCount == timings.Length)
+                        ReportProfile(timings);
+                }
+            }
+            LogNewSkips(playback, "worker");
+            System.Threading.Thread.Sleep(WorkerPollMs);
+        }
     }
 
     private void OpenWavRecorder(string path, double seconds)

@@ -18,6 +18,14 @@ public sealed partial class CombatVisual : Node3D
 {
     internal GlobeRender? Globe { get; set; }
     internal RenderOrigin? RenderOrigin { get; set; }
+
+    /// <summary>
+    /// Spec 0038 L1: render time minus the latest physics tick's time (seconds). Projectiles
+    /// are drawn at <c>position + velocity · offset</c> and <c>age + offset</c>, so tracers
+    /// line up with aircraft drawn at render time; rounds not yet fired at render time are
+    /// skipped. 0 (the default, <c>--pose-mode latest</c>) draws the latest tick.
+    /// </summary>
+    internal double RenderTimeOffsetSeconds { get; set; }
     private long _lastOriginEpoch = -1;
     private NetGlobeEntity[] _netEntities = [];
     private double _netAge;
@@ -631,9 +639,23 @@ public sealed partial class CombatVisual : Node3D
             bool showcaseFx = _spitfireTracers is not null
                 && AircraftVisual.UsesShowcaseCombatFx(sim.Definition.Id);
             bool isSpitfireMk9 = string.Equals(sim.Definition.Id, "spitfire-mk9", System.StringComparison.Ordinal);
+            double renderOffset = RenderTimeOffsetSeconds;
             for (int p = 0; p < sim.Weapons.Projectiles.Count; p++)
             {
                 Projectile projectile = sim.Weapons.Projectiles[p];
+                Vec3 projectilePosition = projectile.Position;
+                double projectileAge = projectile.Age;
+                if (renderOffset != 0.0)
+                {
+                    projectileAge += renderOffset;
+                    if (projectileAge < 0.0)
+                    {
+                        continue;
+                    }
+
+                    projectilePosition += projectile.Velocity * renderOffset;
+                }
+
                 if (sim.Weapons.SlotHasBelt(projectile.SlotIndex))
                 {
                     if (projectile.TracerColor == TracerColorKind.None)
@@ -643,7 +665,7 @@ public sealed partial class CombatVisual : Node3D
 
                     TracerVisualSample sample = TracerVisualModel.Evaluate(
                         projectile.TracerColor,
-                        projectile.Age,
+                        projectileAge,
                         projectile.TracerIgnitionDelaySeconds,
                         projectile.TracerBurnSeconds,
                         projectile.Velocity.Length,
@@ -654,16 +676,16 @@ public sealed partial class CombatVisual : Node3D
                         continue;
                     }
 
-                    Vector3 cHead = CombatPosition(projectile.Position);
+                    Vector3 cHead = CombatPosition(projectilePosition);
                     double speedMs = System.Math.Max(1.0, projectile.Velocity.Length);
-                    double distTraveled = speedMs * projectile.Age;
+                    double distTraveled = speedMs * projectileAge;
                     float visLen = (float)System.Math.Min(distTraveled, sample.TailLengthMeters);
                     if (visLen < 0.10f)
                     {
                         continue;
                     }
 
-                    Vector3 dirNorm = CombatPosition(projectile.Position - projectile.Velocity * (visLen / speedMs));
+                    Vector3 dirNorm = CombatPosition(projectilePosition - projectile.Velocity * (visLen / speedMs));
                     if (_calibratedTracers is not null)
                     {
                         AddCalibratedTracer(
@@ -672,17 +694,17 @@ public sealed partial class CombatVisual : Node3D
                             sample.ThicknessMeters * thicknessBoost,
                             new Color(sample.R, sample.G, sample.B, sample.Intensity),
                             (projectile.RoundIndex * 0.37f) % 1.0f,
-                            (float)projectile.Age,
+                            (float)projectileAge,
                             ref calibratedCount);
                     }
                     else
                     {
-                        AddTracer(cHead, dirNorm, ref count, (projectile.RoundIndex * 0.37f) % 1.0f, (float)projectile.Age, sample.Intensity, thicknessBoost);
+                        AddTracer(cHead, dirNorm, ref count, (projectile.RoundIndex * 0.37f) % 1.0f, (float)projectileAge, sample.Intensity, thicknessBoost);
                     }
 
-                    if (_tracerSmoke is not null && sample.SmokeOpacity > 0.04f && projectile.Age > 0.035)
+                    if (_tracerSmoke is not null && sample.SmokeOpacity > 0.04f && projectileAge > 0.035)
                     {
-                        Vector3 smokeTail = CombatPosition(projectile.Position - projectile.Velocity * System.Math.Min(projectile.Age, 0.18));
+                        Vector3 smokeTail = CombatPosition(projectilePosition - projectile.Velocity * System.Math.Min(projectileAge, 0.18));
                         AddTracerSmoke(
                             dirNorm,
                             smokeTail,
@@ -706,18 +728,18 @@ public sealed partial class CombatVisual : Node3D
                         continue;
                     }
 
-                    Vector3 head = CombatPosition(projectile.Position);
+                    Vector3 head = CombatPosition(projectilePosition);
                     // Never extend a brand-new tracer streak backward behind the gun muzzle.
-                    double tailSec = System.Math.Min(projectile.Age, style.TailSeconds * 1.45);
+                    double tailSec = System.Math.Min(projectileAge, style.TailSeconds * 1.45);
                     if (tailSec < 0.002)
                     {
                         continue;
                     }
                     Vector3 tail = CombatPosition(
-                        projectile.Position - projectile.Velocity * tailSec);
+                        projectilePosition - projectile.Velocity * tailSec);
                     if (isSpitfireMk9)
                     {
-                        float blend = SpitfireCombatFxModel.ComputeMuzzleBlendWeight(projectile.Age);
+                        float blend = SpitfireCombatFxModel.ComputeMuzzleBlendWeight(projectileAge);
                         if (blend > 0.001f && projectile.SlotIndex >= 0 && projectile.SlotIndex < sim.Weapons.SlotCount)
                         {
                             // Smoothly blend visual origin from C-wing barrel tip to authoritative ballistic path.
@@ -737,11 +759,11 @@ public sealed partial class CombatVisual : Node3D
                         tail,
                         visThickness,
                         style.Kind == SpitfireCombatFxModel.TracerKind.BrowningMg ? 1.0f : 0.0f,
-                        (float)projectile.Age,
+                        (float)projectileAge,
                         ref spitfireCount);
-                    if (_tracerSmoke is not null && projectile.Age > 0.035 && projectile.Age < 2.2)
+                    if (_tracerSmoke is not null && projectileAge > 0.035 && projectileAge < 2.2)
                     {
-                        Vector3 smokeTail = CombatPosition(projectile.Position - projectile.Velocity * System.Math.Min(projectile.Age, 0.18));
+                        Vector3 smokeTail = CombatPosition(projectilePosition - projectile.Velocity * System.Math.Min(projectileAge, 0.18));
                         AddTracerSmoke(
                             tail,
                             smokeTail,
@@ -753,16 +775,16 @@ public sealed partial class CombatVisual : Node3D
                     continue;
                 }
 
-                Vector3 gHead = CombatPosition(projectile.Position);
-                double gTailSec = System.Math.Min(projectile.Age, 0.02);
+                Vector3 gHead = CombatPosition(projectilePosition);
+                double gTailSec = System.Math.Min(projectileAge, 0.02);
                 if (gTailSec < 0.002)
                 {
                     continue;
                 }
                 Vector3 gTail = CombatPosition(
-                    projectile.Position - projectile.Velocity * gTailSec);
+                    projectilePosition - projectile.Velocity * gTailSec);
                 float phase = (projectile.RoundIndex * 0.37f) % 1.0f;
-                AddTracer(gHead, gTail, ref count, phase, (float)projectile.Age, 1.0f, thicknessBoost);
+                AddTracer(gHead, gTail, ref count, phase, (float)projectileAge, 1.0f, thicknessBoost);
             }
         }
 
@@ -784,6 +806,11 @@ public sealed partial class CombatVisual : Node3D
                 if (id % TracerEveryNth != 0)
                 {
                     continue;
+                }
+
+                if (RenderTimeOffsetSeconds != 0.0)
+                {
+                    position += velocity * RenderTimeOffsetSeconds;
                 }
 
                 Vector3 head = CombatPosition(position);

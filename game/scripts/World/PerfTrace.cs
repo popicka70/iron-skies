@@ -43,6 +43,10 @@ public static class PerfTrace
     private static bool _hasFrameStart;
     private static double _totalSeconds;
     internal static bool GlobeStages { get; set; }
+
+    /// <summary>Set by <see cref="PacingTrace"/> (<c>--pacing-trace</c>) so the per-subsystem
+    /// streaming time is accumulated for its per-frame record.</summary>
+    internal static bool Pacing { get; set; }
     private static readonly List<double[]> StageFrames = new();
 
     internal static void SampleGlobeStages(Rid viewport)
@@ -105,7 +109,7 @@ public static class PerfTrace
     /// <summary>Reports the main-thread milliseconds a subsystem spent this frame.</summary>
     private static void Add(Subsystem subsystem, double milliseconds)
     {
-        if (!(_enabled || GlobeStages) || milliseconds <= 0.0)
+        if (!(_enabled || GlobeStages || Pacing) || milliseconds <= 0.0)
         {
             return;
         }
@@ -163,10 +167,27 @@ public static class PerfTrace
             + $" aircraft={_accum[(int)Subsystem.Aircraft]:F2}");
     }
 
+    /// <summary>
+    /// Main-thread streaming milliseconds accumulated since <see cref="BeginFrame"/> (read
+    /// by <see cref="PacingTrace"/> at the end of the idle pass).
+    /// </summary>
+    internal static void ReadStreaming(
+        out double terrain, out double far, out double structures, out double osm,
+        out double forest, out double water, out double aircraft)
+    {
+        terrain = _accum[(int)Subsystem.Terrain];
+        far = _accum[(int)Subsystem.Far];
+        structures = _accum[(int)Subsystem.Struct];
+        osm = _accum[(int)Subsystem.Osm];
+        forest = _accum[(int)Subsystem.Forest];
+        water = _accum[(int)Subsystem.Water];
+        aircraft = _accum[(int)Subsystem.Aircraft];
+    }
+
     /// <summary>Clears the per-subsystem accumulation for the new frame.</summary>
     public static void BeginFrame()
     {
-        if (!(_enabled || GlobeStages))
+        if (!(_enabled || GlobeStages || Pacing))
         {
             return;
         }

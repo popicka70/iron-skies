@@ -108,3 +108,4 @@ offsetting the eye along `cockpitBasis`:
 - 2026-12-09 — `7bb23b85` — `OpenTrackUdpReceiver`, `[head_tracking]` settings/CLI, `F8` toggle, `en.json`, and `Launcher`/`InGameMenu` UI.
 - 2026-12-09 — `8e015245` — Single-player (`Main`) and multiplayer (`MultiplayerMain`) 6-DOF cockpit camera integration.
 - 2026-12-09 — final — Added `tools/test_opentrack_udp.py`, 3 verified `1280x720` visual proof JPEGs (`docs/media/cockpits/opentrack/`), and passed all gates.
+- 2026-12-14 — `feature/0038-l7-head-tracking` — Spec 0038 L7: the receiver keeps every packet in a lock-free ring (`HeadTrackingSampleRing`) and `HeadTrackingModel` samples the packet timeline at render time (`--head-tracking-sampling latest|interpolate`, default `interpolate`).

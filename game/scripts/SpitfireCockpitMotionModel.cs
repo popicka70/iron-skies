@@ -160,6 +160,11 @@ public static class SpitfireCockpitMotionModel
     // disabled outside cockpit view for 0 ms overhead).
     public const double MirrorUpdateIntervalSec = 1.0 / 15.0;
 
+    // Spec 0038: the mirror is re-rendered only while its glass can be on screen. Its bounding
+    // sphere counts as visible up to this angle outside the view frustum, so a head turn that
+    // overshoots the pose used for the test still never shows a stale image.
+    public const double MirrorFrustumMarginDeg = 5.0;
+
     // Pilot-eye life (engine-RPM vibration & G-induced head offset):
     // Strictly zero vibration at engine off (<= 50 RPM) and strictly zero G-offset at 1.0 G.
     public const double EngineOffRpmThreshold = 50.0;
@@ -243,6 +248,49 @@ public static class SpitfireCockpitMotionModel
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Conservative visibility test of a convex point set (the corners of the mirror glass box)
+    /// against a symmetric perspective view frustum (spec 0038 rear-view mirror skip). The
+    /// points are in camera space (the camera looks down -Z), packed as x, y, z triples in
+    /// <paramref name="cameraSpaceXyz"/>; <paramref name="tanHalfWidth"/> and
+    /// <paramref name="tanHalfHeight"/> are the tangents of the horizontal and vertical half
+    /// field of view (1 / P[0][0] and 1 / P[1][1] of the projection), each widened by
+    /// <paramref name="marginRad"/>. The set is hidden only when every point lies outside the
+    /// same side plane; the near and far planes are not tested. Any non-finite input returns
+    /// true (render rather than risk a stale image).
+    /// </summary>
+    public static bool ArePointsInPerspectiveView(
+        ReadOnlySpan<double> cameraSpaceXyz, double tanHalfWidth, double tanHalfHeight, double marginRad)
+    {
+        if (cameraSpaceXyz.Length < 3 || !double.IsFinite(tanHalfWidth) || !double.IsFinite(tanHalfHeight)
+            || !double.IsFinite(marginRad) || tanHalfWidth <= 0.0 || tanHalfHeight <= 0.0)
+        {
+            return true;
+        }
+
+        const double MaxHalfAngle = Math.PI * 0.5 - 1e-3;
+        double halfW = Math.Min(Math.Atan(tanHalfWidth) + Math.Max(0.0, marginRad), MaxHalfAngle);
+        double halfH = Math.Min(Math.Atan(tanHalfHeight) + Math.Max(0.0, marginRad), MaxHalfAngle);
+        double sinW = Math.Sin(halfW), cosW = Math.Cos(halfW);
+        double sinH = Math.Sin(halfH), cosH = Math.Cos(halfH);
+        // A point is outside a side plane when its signed distance along the plane's unit
+        // normal (+-cos, sin) in the x-z or y-z plane is positive.
+        bool allRight = true, allLeft = true, allTop = true, allBottom = true;
+        for (int i = 0; i + 2 < cameraSpaceXyz.Length; i += 3)
+        {
+            double x = cameraSpaceXyz[i], y = cameraSpaceXyz[i + 1], z = cameraSpaceXyz[i + 2];
+            if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z))
+            {
+                return true;
+            }
+            allRight &= x * cosW + z * sinW > 0.0;
+            allLeft &= -x * cosW + z * sinW > 0.0;
+            allTop &= y * cosH + z * sinH > 0.0;
+            allBottom &= -y * cosH + z * sinH > 0.0;
+        }
+        return !(allRight || allLeft || allTop || allBottom);
     }
 
     /// <summary>
@@ -772,5 +820,62 @@ public static class SpitfireCockpitMotionModel
             return 0.0;
         }
         return Math.Clamp(value, min, max);
+    }
+}
+
+/// <summary>Which streamed structures the Spitfire rear-view mirror draws (spec 0038).</summary>
+public enum MirrorStructures
+{
+    /// <summary>Instanced building cells and merged blocks (the full city; legacy).</summary>
+    All,
+    /// <summary>Instanced building cells and their networks, out to the 4-6 km hand-over (default).</summary>
+    NearCells,
+    /// <summary>No streamed structures (landmarks, terrain, forests and aircraft only).</summary>
+    None,
+}
+
+/// <summary>
+/// What each rear-view mirror re-render draws, from <c>--mirror-exp a,b,...</c> (spec 0038).
+/// Default: lite environment, unshadowed sun copy, near building cells without the merged
+/// blocks. Tokens: <c>legacy</c> (full-world mirror), <c>full-env</c>, <c>shadow</c>,
+/// <c>structures</c> (cells and blocks), <c>no-structures</c>, <c>every</c> (re-render every
+/// visible frame), <c>gpu</c> (log the mirror viewport's render time), <c>far=&lt;m&gt;</c>,
+/// <c>lod=&lt;px&gt;</c>. Engine-free so the parsing is unit-tested.
+/// </summary>
+public readonly record struct MirrorOptions(
+    bool LiteEnvironment, bool UnshadowedSun, MirrorStructures Structures,
+    bool Every, bool GpuStats, float Far, float Lod)
+{
+    public static readonly MirrorOptions Default =
+        new(true, true, MirrorStructures.NearCells, false, false, 0.0f, 0.0f);
+
+    /// <summary>Parses the value after <c>--mirror-exp</c> in <paramref name="args"/>; unknown tokens are returned.</summary>
+    public static MirrorOptions Parse(string[] args, out string? unknown)
+    {
+        unknown = null;
+        int i = Array.IndexOf(args, "--mirror-exp");
+        if (i < 0 || i + 1 >= args.Length)
+        {
+            return Default;
+        }
+        MirrorOptions o = Default;
+        foreach (string raw in args[i + 1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (raw == "legacy") o = o with { LiteEnvironment = false, UnshadowedSun = false, Structures = MirrorStructures.All };
+            else if (raw == "full-env") o = o with { LiteEnvironment = false };
+            else if (raw == "shadow") o = o with { UnshadowedSun = false };
+            else if (raw == "structures") o = o with { Structures = MirrorStructures.All };
+            else if (raw == "no-structures") o = o with { Structures = MirrorStructures.None };
+            else if (raw == "every") o = o with { Every = true };
+            else if (raw == "gpu") o = o with { GpuStats = true };
+            else if (raw.StartsWith("far=", StringComparison.Ordinal)
+                && float.TryParse(raw.AsSpan(4), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out float f)) o = o with { Far = f };
+            else if (raw.StartsWith("lod=", StringComparison.Ordinal)
+                && float.TryParse(raw.AsSpan(4), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out float l)) o = o with { Lod = l };
+            else unknown = unknown is null ? raw : unknown + "," + raw;
+        }
+        return o;
     }
 }

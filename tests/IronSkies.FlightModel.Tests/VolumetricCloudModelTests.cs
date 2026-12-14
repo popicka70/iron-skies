@@ -139,7 +139,8 @@ public sealed class VolumetricCloudModelTests
         Assert.Equal(6, high.LightSteps);
 
         Assert.Equal(0.50, ultra.ResolutionScale);
-        Assert.Equal(1, ultra.CheckerboardSize);
+        // Spec 0038 L3: Ultra's march is checkerboarded like High's (measured invisible), at 3.8x High's rays.
+        Assert.Equal(2, ultra.CheckerboardSize);
         Assert.Equal(64, ultra.PrimarySteps);
         Assert.Equal(6, ultra.LightSteps);
     }
