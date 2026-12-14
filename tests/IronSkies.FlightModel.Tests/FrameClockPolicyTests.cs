@@ -144,8 +144,9 @@ public class FrameClockPolicyTests
         Assert.True(tripped);
         Assert.False(policy.Smoothing);
         Assert.Equal(FrameClockReason.ClockDrift, policy.Reason);
-        Assert.InRange(t, 2000.0, 3000.0); // 25 ms of drift at 1 %
-        Assert.True(System.Math.Abs(policy.ClockOffsetMs) <= 26.0);
+        // 25 ms of drift at 1 % after 2.5 s, confirmed at the next window end.
+        Assert.InRange(t, 3000.0, 4600.0);
+        Assert.True(System.Math.Abs(policy.ClockOffsetMs) <= 50.0);
 
         // Held windows do not turn it back on during the 10 s back-off; afterwards they do.
         for (int i = 0; i < (int)(9.0 * Refresh); i++)
@@ -178,12 +179,41 @@ public class FrameClockPolicyTests
             }
         }
 
-        // 2 s to qualify + ~1.3 s to drift 25 ms at 2 %, then 10, 20, 40, 80 s off.
+        // 2 s to qualify + ~2.3 s to a confirmed 25 ms drift at 2 %, then 10, 20, 40, 80 s off.
         Assert.InRange(trips.Count, 4, 5);
         for (int i = 2; i < trips.Count; i++)
         {
             Assert.True(trips[i] - trips[i - 1] > 1.8 * (trips[i - 1] - trips[i - 2]) - 4000.0);
         }
+    }
+
+    [Fact]
+    public void LongFrameSeenOneFrameApartByTheTwoClocksDoesNotTripTheGuard()
+    {
+        // A 60 ms stall inside the physics tick: the wall-clock interval and Godot's frame delta can
+        // book it to neighbouring frames, so for one frame the clocks look 60 ms apart.
+        var policy = Configured(0);
+        double period = 1000.0 / Refresh;
+        for (int i = 0; i < 600; i++)
+        {
+            policy.Push(period, period);
+        }
+
+        Assert.True(policy.Smoothing);
+        int switches = 0;
+        for (int k = 0; k < 20; k++)
+        {
+            for (int i = 0; i < 151; i++)
+            {
+                switches += policy.Push(period, period) ? 1 : 0;
+            }
+
+            switches += policy.Push(period + 60.0, period) ? 1 : 0;
+            switches += policy.Push(period, period + 60.0) ? 1 : 0;
+        }
+
+        Assert.Equal(0, switches);
+        Assert.True(policy.Smoothing);
     }
 
     [Fact]

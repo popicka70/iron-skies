@@ -27,6 +27,8 @@ public sealed partial class FrameClockGovernor : Node
 
     private bool _policyEnabled;
     private long _lastTimestamp;
+    private long _iterationTimestamp;
+    private ulong _iterationFrame = ulong.MaxValue;
     private double _sinceConfigMs;
 
     /// <summary>The installed governor, or null (headless, <c>--fixed-fps</c>, not yet installed).</summary>
@@ -53,8 +55,10 @@ public sealed partial class FrameClockGovernor : Node
         {
             Name = "FrameClockGovernor",
             ProcessMode = ProcessModeEnum.Always,
-            // First in the idle pass, so the frame interval is taken at the same point every frame.
+            // First in the physics and idle passes: the frame interval is taken where the engine
+            // iteration starts (see MarkIteration), the point Godot times its own frame delta.
             ProcessPriority = int.MinValue,
+            ProcessPhysicsPriority = int.MinValue,
         };
         governor.ConfigureOverride();
         s_instance = governor;
@@ -72,7 +76,8 @@ public sealed partial class FrameClockGovernor : Node
 
     public override void _Ready()
     {
-        _lastTimestamp = Stopwatch.GetTimestamp();
+        MarkIteration();
+        _lastTimestamp = _iterationTimestamp;
         Reconfigure();
         if (_policyEnabled)
         {
@@ -89,9 +94,12 @@ public sealed partial class FrameClockGovernor : Node
         }
     }
 
+    public override void _PhysicsProcess(double delta) => MarkIteration();
+
     public override void _Process(double delta)
     {
-        long now = Stopwatch.GetTimestamp();
+        MarkIteration();
+        long now = _iterationTimestamp;
         double rawMs = (now - _lastTimestamp) * _msPerTimestamp;
         _lastTimestamp = now;
 
@@ -108,6 +116,21 @@ public sealed partial class FrameClockGovernor : Node
         {
             OS.DeltaSmoothing = _clock.Smoothing;
             LogClock();
+        }
+    }
+
+    /// <summary>
+    /// Timestamps the start of the engine iteration: its first physics tick, or its idle pass when it
+    /// ran none. Measured after the physics ticks, a stall inside a tick would land one frame before
+    /// Godot's own frame delta counts it.
+    /// </summary>
+    private void MarkIteration()
+    {
+        ulong frame = Engine.GetProcessFrames();
+        if (frame != _iterationFrame)
+        {
+            _iterationFrame = frame;
+            _iterationTimestamp = Stopwatch.GetTimestamp();
         }
     }
 

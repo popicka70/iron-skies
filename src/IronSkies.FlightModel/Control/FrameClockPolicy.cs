@@ -37,8 +37,8 @@ public enum FrameClockReason
 /// of the frames are late (over 1.5 P). Measured windows: held 0.994–1.007, every non-held case 1.20+ or
 /// 0.94−. Smoothing turns on after two consecutive held windows and off after two consecutive windows
 /// that are not held, or at once when a window is more than 10 % off, the configuration changes, or the
-/// smoothed engine clock drifts more than max(25 ms, 3 P) from the wall clock since smoothing was turned
-/// on (then it stays off for 10 s, doubling on every further trip up to 320 s: Godot locks its estimate
+/// smoothed engine clock is more than max(25 ms, 3 P) from the wall clock, counted since smoothing was
+/// turned on, at two consecutive window ends (then it stays off for 10 s, doubling on every further trip up to 320 s: Godot locks its estimate
 /// after about 1,200 smoothed frames and never re-estimates, so a later cadence it did not lock on can
 /// only be followed unsmoothed). Allocation-free per frame.
 /// </para>
@@ -55,6 +55,7 @@ public sealed class FrameClockPolicy
     public const int DisableWindows = 2;
     public const double DriftGuardMinMs = 25.0;
     public const double DriftGuardPeriods = 3.0;
+    public const int DriftGuardWindows = 2;
     public const double BackoffMs = 10000.0;
     public const double MaxBackoffMs = 320000.0;
 
@@ -90,6 +91,7 @@ public sealed class FrameClockPolicy
     private double _backoffUntilMs;
     private double _backoffMs = BackoffMs;
     private int _driftTrips;
+    private int _driftStrikes;
     private double _offsetMs;
 
     /// <summary>True when Godot's delta smoothing should be on.</summary>
@@ -171,21 +173,6 @@ public sealed class FrameClockPolicy
         if (Smoothing && double.IsFinite(engineMs))
         {
             _offsetMs += engineMs - rawMs;
-            double limit = System.Math.Max(DriftGuardMinMs, DriftGuardPeriods * 1000.0 / CadenceFps);
-            if (System.Math.Abs(_offsetMs) > limit)
-            {
-                Smoothing = false;
-                Reason = FrameClockReason.ClockDrift;
-                // Repeated trips on the same cadence (Godot's estimate locked on another rate) back off
-                // exponentially, so the clock error they leave stays far below 0.1 %.
-                _backoffMs = _driftTrips > 0 ? System.Math.Min(MaxBackoffMs, _backoffMs * 2.0) : BackoffMs;
-                _driftTrips++;
-                _backoffUntilMs = _clockMs + _backoffMs;
-                _heldStreak = 0;
-                _missStreak = 0;
-                ResetWindow();
-                return true;
-            }
         }
 
         if (_candidates == 0)
@@ -215,9 +202,47 @@ public sealed class FrameClockPolicy
             return false;
         }
 
-        bool changed = EvaluateWindow();
+        bool changed = CheckDriftGuard() || EvaluateWindow();
         ResetWindow();
         return changed;
+    }
+
+    /// <summary>
+    /// At a window end: a smoothed engine clock more than max(25 ms, 3 P) away from the wall clock at two
+    /// consecutive window ends turns smoothing off. Checked once per window and only when sustained, so a
+    /// single long frame that the two clocks attribute to neighbouring frames cannot trip it.
+    /// </summary>
+    private bool CheckDriftGuard()
+    {
+        if (!Smoothing)
+        {
+            _driftStrikes = 0;
+            return false;
+        }
+
+        double limit = System.Math.Max(DriftGuardMinMs, DriftGuardPeriods * 1000.0 / CadenceFps);
+        if (System.Math.Abs(_offsetMs) <= limit)
+        {
+            _driftStrikes = 0;
+            return false;
+        }
+
+        if (++_driftStrikes < DriftGuardWindows)
+        {
+            return false;
+        }
+
+        Smoothing = false;
+        Reason = FrameClockReason.ClockDrift;
+        // Repeated trips on the same cadence (Godot's estimate locked on another rate) back off
+        // exponentially, so the clock error they leave stays far below 0.1 %.
+        _backoffMs = _driftTrips > 0 ? System.Math.Min(MaxBackoffMs, _backoffMs * 2.0) : BackoffMs;
+        _driftTrips++;
+        _backoffUntilMs = _clockMs + _backoffMs;
+        _driftStrikes = 0;
+        _heldStreak = 0;
+        _missStreak = 0;
+        return true;
     }
 
     private bool EvaluateWindow()
