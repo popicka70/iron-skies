@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
@@ -107,16 +108,75 @@ public static class StructureCell
 
     public static Data Decode(byte[] compressed)
     {
-        byte[] bytes;
-        using (var input = new MemoryStream(compressed))
-        using (var zlib = new ZLibStream(input, CompressionMode.Decompress))
-        using (var output = new MemoryStream(compressed.Length * 4))
+        ArgumentNullException.ThrowIfNull(compressed);
+        return Decode(compressed, compressed.Length);
+    }
+
+    public static Data Decode(byte[] compressed, int length)
+    {
+        ArgumentNullException.ThrowIfNull(compressed);
+        if ((uint)length > (uint)compressed.Length)
         {
-            zlib.CopyTo(output);
-            bytes = output.ToArray();
+            throw new ArgumentOutOfRangeException(nameof(length));
         }
 
-        ReadOnlySpan<byte> span = bytes;
+        using var input = new MemoryStream(compressed, 0, length, writable: false);
+        return DecodeFromCompressedStream(input, length);
+    }
+
+    public static Data Decode(ReadOnlySpan<byte> compressed)
+    {
+        byte[] rented = ArrayPool<byte>.Shared.Rent(compressed.Length);
+        try
+        {
+            compressed.CopyTo(rented);
+            return Decode(rented, compressed.Length);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(rented);
+        }
+    }
+
+    private static Data DecodeFromCompressedStream(Stream input, int compressedLength)
+    {
+        int initialCapacity = System.Math.Max(4096, compressedLength * 4);
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(initialCapacity);
+        try
+        {
+            int totalRead = 0;
+            using (var zlib = new ZLibStream(input, CompressionMode.Decompress, leaveOpen: true))
+            {
+                while (true)
+                {
+                    if (totalRead == buffer.Length)
+                    {
+                        byte[] next = ArrayPool<byte>.Shared.Rent(buffer.Length * 2);
+                        Buffer.BlockCopy(buffer, 0, next, 0, totalRead);
+                        ArrayPool<byte>.Shared.Return(buffer);
+                        buffer = next;
+                    }
+
+                    int read = zlib.Read(buffer, totalRead, buffer.Length - totalRead);
+                    if (read == 0)
+                    {
+                        break;
+                    }
+
+                    totalRead += read;
+                }
+            }
+
+            return ParseSpan(buffer.AsSpan(0, totalRead));
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private static Data ParseSpan(ReadOnlySpan<byte> span)
+    {
         if (span.Length < HeaderSize
             || span[0] != (byte)'I' || span[1] != (byte)'S'
             || span[2] != (byte)'S' || span[3] != (byte)'T')

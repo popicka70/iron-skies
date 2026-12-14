@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -350,6 +351,42 @@ internal sealed class WaterwayData
     internal (Vector3[] Vertices, int[] Indices)? ReadGeometry(Vector2I key) =>
         _paths.TryGetValue(key, out string? path) ? ReadGeometryFile(path) : null;
 
+    private static (byte[] Buffer, int Length, bool Pooled) ReadFileBytesPooled(string path)
+    {
+        string global = ProjectSettings.GlobalizePath(path);
+        if (!string.IsNullOrEmpty(global)
+            && !global.StartsWith("res://", StringComparison.Ordinal)
+            && File.Exists(global))
+        {
+            using var fs = new FileStream(
+                global,
+                FileMode.Open,
+                System.IO.FileAccess.Read,
+                FileShare.Read,
+                bufferSize: 16384);
+            int length = checked((int)fs.Length);
+            if (length == 0)
+            {
+                return (Array.Empty<byte>(), 0, false);
+            }
+
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                fs.ReadExactly(buffer.AsSpan(0, length));
+                return (buffer, length, true);
+            }
+            catch
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+                throw;
+            }
+        }
+
+        byte[] bytes = FileAccess.GetFileAsBytes(path);
+        return (bytes, bytes.Length, false);
+    }
+
     // Optional visual-only edges; don't load them in the ground or far-mask path.
     internal int[] ReadQuays(Vector2I key, int vertexCount)
     {
@@ -358,72 +395,92 @@ internal sealed class WaterwayData
         path = Path.ChangeExtension(path, ".quays");
         if (!FileAccess.FileExists(path))
             return [];
-        byte[] bytes = FileAccess.GetFileAsBytes(path);
-        using var reader = new BinaryReader(new MemoryStream(bytes, writable: false));
-        if (bytes.Length >= 8 && reader.ReadUInt32() == 0x31305157)
+        (byte[] bytes, int length, bool pooled) = ReadFileBytesPooled(path);
+        try
         {
-            uint count = reader.ReadUInt32();
-            if (count > 0 && count % 2 == 0 && count <= 6L * vertexCount
-                && bytes.LongLength == 8L + 4L * count)
+            using var reader = new BinaryReader(new MemoryStream(bytes, 0, length, writable: false));
+            if (length >= 8 && reader.ReadUInt32() == 0x31305157)
             {
-                var indices = new int[count];
-                for (int i = 0; i < indices.Length; i++)
+                uint count = reader.ReadUInt32();
+                if (count > 0 && count % 2 == 0 && count <= 6L * vertexCount
+                    && length == 8L + 4L * count)
                 {
-                    uint index = reader.ReadUInt32();
-                    if (index >= vertexCount)
+                    var indices = new int[count];
+                    for (int i = 0; i < indices.Length; i++)
                     {
-                        GD.PushError($"Water: invalid quay vertex index in {path}");
-                        return [];
+                        uint index = reader.ReadUInt32();
+                        if (index >= vertexCount)
+                        {
+                            GD.PushError($"Water: invalid quay vertex index in {path}");
+                            return [];
+                        }
+                        indices[i] = (int)index;
                     }
-                    indices[i] = (int)index;
+                    return indices;
                 }
-                return indices;
+            }
+            GD.PushError($"Water: invalid quay edges {path}");
+            return [];
+        }
+        finally
+        {
+            if (pooled)
+            {
+                ArrayPool<byte>.Shared.Return(bytes);
             }
         }
-        GD.PushError($"Water: invalid quay edges {path}");
-        return [];
     }
 
     private static (Vector3[] Vertices, int[] Indices)? ReadGeometryFile(string path)
     {
-        byte[] bytes = FileAccess.GetFileAsBytes(path);
-        if (bytes.Length < 12)
+        (byte[] bytes, int length, bool pooled) = ReadFileBytesPooled(path);
+        try
         {
-            GD.PushError($"Water: missing or invalid tile {path}");
-            return null;
-        }
-        using var reader = new BinaryReader(new MemoryStream(bytes, writable: false));
-        uint magic = reader.ReadUInt32(), count = reader.ReadUInt32(), numIndices = reader.ReadUInt32();
-        if (magic != 0x31305357 || count == 0 || count > 1_000_000 || numIndices == 0
-            || numIndices > 6_000_000 || numIndices % 3 != 0
-            || bytes.LongLength != 12L + 12L * count + 4L * numIndices)
-        {
-            GD.PushError($"Water: invalid tile length {path}");
-            return null;
-        }
-        var vertices = new Vector3[count];
-        for (int i = 0; i < vertices.Length; i++)
-        {
-            float east = reader.ReadSingle(), north = reader.ReadSingle(), altitude = reader.ReadSingle();
-            if (!(east >= 0 && east <= TileSize && north >= 0 && north <= TileSize)
-                || !float.IsFinite(altitude))
+            if (length < 12)
             {
-                GD.PushError($"Water: invalid vertex in {path}");
+                GD.PushError($"Water: missing or invalid tile {path}");
                 return null;
             }
-            vertices[i] = new Vector3(east, altitude, -north);
-        }
-        var indices = new int[numIndices];
-        for (int i = 0; i < indices.Length; i++)
-        {
-            uint index = reader.ReadUInt32();
-            if (index >= count)
+            using var reader = new BinaryReader(new MemoryStream(bytes, 0, length, writable: false));
+            uint magic = reader.ReadUInt32(), count = reader.ReadUInt32(), numIndices = reader.ReadUInt32();
+            if (magic != 0x31305357 || count == 0 || count > 1_000_000 || numIndices == 0
+                || numIndices > 6_000_000 || numIndices % 3 != 0
+                || length != 12L + 12L * count + 4L * numIndices)
             {
-                GD.PushError($"Water: invalid vertex index in {path}");
+                GD.PushError($"Water: invalid tile length {path}");
                 return null;
             }
-            indices[i] = (int)index;
+            var vertices = new Vector3[count];
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                float east = reader.ReadSingle(), north = reader.ReadSingle(), altitude = reader.ReadSingle();
+                if (!(east >= 0 && east <= TileSize && north >= 0 && north <= TileSize)
+                    || !float.IsFinite(altitude))
+                {
+                    GD.PushError($"Water: invalid vertex in {path}");
+                    return null;
+                }
+                vertices[i] = new Vector3(east, altitude, -north);
+            }
+            var indices = new int[numIndices];
+            for (int i = 0; i < indices.Length; i++)
+            {
+                uint index = reader.ReadUInt32();
+                if (index >= count)
+                {
+                    GD.PushError($"Water: invalid vertex index in {path}");
+                    return null;
+                }
+                indices[i] = (int)index;
+            }
+            return (vertices, indices);
         }
-        return (vertices, indices);
+        finally
+        {
+            if (pooled)
+            {
+                ArrayPool<byte>.Shared.Return(bytes);
+            }
+        }
     }
 }

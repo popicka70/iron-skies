@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -521,8 +522,8 @@ public sealed partial class StructureStreamer : Node3D
         public List<Color> Colors { get; init; } = new();
         public NetMesh Roads { get; init; } = new();
         public NetMesh Bridges { get; init; } = new();
-        public bool[]? RecordInWater { get; init; }
-        public bool[]? MeshInWater { get; init; }
+        public bool[]? RecordInWater { get; set; }
+        public bool[]? MeshInWater { get; set; }
         public RoadsideBlockData? RoadsideBlock { get; init; }
         public RoadsideExclusionIndex? RoadsideCell { get; init; }
         public NetworkPolishPlan? Polish { get; init; }
@@ -3998,9 +3999,23 @@ public sealed partial class StructureStreamer : Node3D
         List<Color>? colors = null;
         NetMesh? roads = null;
         NetMesh? bridges = null;
+        bool[]? recordInWater = null;
+        bool[]? meshInWater = null;
         try
         {
-            StructureCell.Data data = StructureCell.Decode(ReadFileBytes(request.Path));
+            (byte[] compressed, int compressedLength, bool pooledCompressed) = ReadFileBytesPooled(request.Path);
+            StructureCell.Data data;
+            try
+            {
+                data = StructureCell.Decode(compressed, compressedLength);
+            }
+            finally
+            {
+                if (pooledCompressed)
+                {
+                    ArrayPool<byte>.Shared.Return(compressed);
+                }
+            }
             // Group records by roof so each roof type fills one contiguous buffer.
             Array.Sort(data.Records, (a, b) => a.Roof.CompareTo(b.Roof));
             var start = new int[StructureCell.RoofCount];
@@ -4054,8 +4069,6 @@ public sealed partial class StructureStreamer : Node3D
             double size = request.Kind == Kind.Cell ? _cellSize : _blockSize;
             double originEast = request.X * size;
             double originNorth = request.Y * size;
-            bool[]? recordInWater = null;
-            bool[]? meshInWater = null;
             if (_waterways is { } waterways)
             {
                 Vector2I tileKey = WaterwayData.Key(originEast, originNorth);
@@ -4084,7 +4097,11 @@ public sealed partial class StructureStreamer : Node3D
                     ref readonly StructureCell.Record rec = ref data.Records[i];
                     if (PointInWater(originEast + rec.East, originNorth + rec.North))
                     {
-                        recordInWater ??= new bool[data.Records.Length];
+                        if (recordInWater is null)
+                        {
+                            recordInWater = ArrayPool<bool>.Shared.Rent(data.Records.Length);
+                            Array.Clear(recordInWater, 0, data.Records.Length);
+                        }
                         recordInWater[i] = true;
                     }
                 }
@@ -4104,7 +4121,11 @@ public sealed partial class StructureStreamer : Node3D
                         }
                         if (PointInWater(originEast + sumE / outer, originNorth + sumN / outer))
                         {
-                            meshInWater ??= new bool[data.Meshes.Length];
+                            if (meshInWater is null)
+                            {
+                                meshInWater = ArrayPool<bool>.Shared.Rent(data.Meshes.Length);
+                                Array.Clear(meshInWater, 0, data.Meshes.Length);
+                            }
                             meshInWater[i] = true;
                         }
                     }
@@ -4154,6 +4175,8 @@ public sealed partial class StructureStreamer : Node3D
             if (colors is not null) ReturnColor(colors);
             if (roads is not null) ReturnNetMesh(roads);
             if (bridges is not null) ReturnNetMesh(bridges);
+            if (recordInWater is not null) ArrayPool<bool>.Shared.Return(recordInWater);
+            if (meshInWater is not null) ArrayPool<bool>.Shared.Return(meshInWater);
             return new Decoded { Request = request, Error = error.Message };
         }
     }
@@ -4231,17 +4254,40 @@ public sealed partial class StructureStreamer : Node3D
         return samples;
     }
 
-    private static byte[] ReadFileBytes(string path)
+    private static (byte[] Buffer, int Length, bool Pooled) ReadFileBytesPooled(string path)
     {
         string global = ProjectSettings.GlobalizePath(path);
         if (!string.IsNullOrEmpty(global)
             && !global.StartsWith("res://", StringComparison.Ordinal)
             && File.Exists(global))
         {
-            return File.ReadAllBytes(global);
+            using var fs = new FileStream(
+                global,
+                FileMode.Open,
+                System.IO.FileAccess.Read,
+                FileShare.Read,
+                bufferSize: 16384);
+            int length = checked((int)fs.Length);
+            if (length == 0)
+            {
+                return (Array.Empty<byte>(), 0, false);
+            }
+
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                fs.ReadExactly(buffer.AsSpan(0, length));
+                return (buffer, length, true);
+            }
+            catch
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+                throw;
+            }
         }
 
-        return FileAccess.GetFileAsBytes(path);
+        byte[] bytes = FileAccess.GetFileAsBytes(path);
+        return (bytes, bytes.Length, false);
     }
 
     // ---------------------------------------------------------------- finishing
@@ -5764,6 +5810,21 @@ public sealed partial class StructureStreamer : Node3D
         (cap <= SmallScratchPoolThreshold ? _smallNetMeshPool : _largeNetMeshPool).Return(mesh);
     }
 
+    private static void ReturnDecodedWaterArrays(Decoded decoded)
+    {
+        if (decoded.RecordInWater is { } rw)
+        {
+            decoded.RecordInWater = null;
+            ArrayPool<bool>.Shared.Return(rw);
+        }
+
+        if (decoded.MeshInWater is { } mw)
+        {
+            decoded.MeshInWater = null;
+            ArrayPool<bool>.Shared.Return(mw);
+        }
+    }
+
     private void ReturnDecodedBuffers(Decoded decoded)
     {
         ReturnVec3(decoded.Vertices);
@@ -5772,10 +5833,12 @@ public sealed partial class StructureStreamer : Node3D
         ReturnColor(decoded.Colors);
         ReturnNetMesh(decoded.Roads);
         ReturnNetMesh(decoded.Bridges);
+        ReturnDecodedWaterArrays(decoded);
     }
 
     private void ReturnJobBuffers(Job job, bool retainExtrudedAttrs)
     {
+        ReturnDecodedWaterArrays(job.Decoded);
         ReturnVec3(job.Vertices);
         job.Vertices = EmptyVec3;
         if (!retainExtrudedAttrs)
