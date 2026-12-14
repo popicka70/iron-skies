@@ -162,7 +162,8 @@ Build, test and fly:
 ```bash
 dotnet test                                     # 2,143 pure .NET sim/world tests (no Godot needed)
 dotnet build game/IronSkies.Game.csproj
-godot --path game                               # launcher (Single Player / Host & Play / Join)
+./tools/launch.sh                               # Linux launcher (sets DOTNET_GCgen0size=0x400000)
+                                                # Windows: tools\launch.cmd (or godot --path game)
 
 # Fly directly over Paris, North Africa (Giza) in --globe mode, or Normandy at night
 godot --path game scenes/Main.tscn -- --theatre europe-1944 --aircraft b17g --start-location capital-paris

@@ -9,8 +9,11 @@
 Outputs:
 
 ```
+build/linux/iron-skies.sh                  client wrapper (sets DOTNET_GCgen0size=0x400000)
 build/linux/iron-skies.x86_64              client (launcher)
+build/windows/iron-skies.cmd               client wrapper (sets DOTNET_GCgen0size=0x400000)
 build/windows/iron-skies.exe               client (launcher)
+build/server/iron-skies-server.sh          server wrapper (sets DOTNET_GCgen0size=0x400000)
 build/server/iron-skies-server.x86_64      dedicated server
 ```
 
@@ -21,7 +24,7 @@ includes it.
 
 ```bash
 cd build/server
-./iron-skies-server.x86_64 --headless -- --server --port 7777 \
+./iron-skies-server.sh --headless -- --server --port 7777 \
   --name "Normandy 1944" --password secret
 ```
 
@@ -46,7 +49,7 @@ docker logs -f iron-skies
 ```
 
 The image is based on `mcr.microsoft.com/dotnet/runtime:10.0`, includes the server
-package and runs the launcher in `--server` mode. Only UDP 7777 is exposed, so LAN
+package, exports `DOTNET_GCgen0size=0x400000`, and runs the launcher in `--server` mode. Only UDP 7777 is exposed, so LAN
 discovery does not reach the host; use `--network host` and publish both UDP ports if
 you want the server to appear in the browser:
 

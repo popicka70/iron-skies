@@ -5,10 +5,10 @@
 ```bash
 dotnet test
 dotnet build game/IronSkies.Game.csproj
-godot --path game
+./tools/launch.sh          # Linux (sets DOTNET_GCgen0size=0x400000; Windows: tools\launch.cmd)
 ```
 
-Requirements: .NET SDK 10, Godot 4.7.2 .NET build. The simulation library builds without
+Passing args (`./tools/launch.sh -- ...`) forwards flags after `--path game`, and `godot --path game` still works directly. Requirements: .NET SDK 10, Godot 4.7.2 .NET build. The simulation library builds without
 Godot.
 
 ## Getting the generated content (fresh clone)
@@ -87,11 +87,14 @@ Then:
 Outputs:
 
 ```
+build/linux/iron-skies.sh
 build/linux/iron-skies.x86_64
 build/linux/data_IronSkies.Game_linuxbsd_x86_64/
+build/windows/iron-skies.cmd
 build/windows/iron-skies.exe
 build/windows/iron-skies.pck
 build/windows/data_IronSkies.Game_windows_x86_64/
+build/server/iron-skies-server.sh
 build/server/iron-skies-server.x86_64
 build/server/data_IronSkies.Game_linuxbsd_x86_64/
 ```
