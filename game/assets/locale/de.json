@@ -269,6 +269,7 @@
     "settings.frame_rate_cap.60": "60 FPS",
     "settings.frame_rate_cap.90": "90 FPS",
     "settings.frame_rate_cap.120": "120 FPS",
+    "settings.frame_rate_cap.auto": "Automatisch (Teiler der Bildwiederholrate)",
     "settings.cockpit_fov_control": "Cockpit-Sichtfeld (FOV)",
     "settings.cockpit_fov_presets": "Stufen (3 Tasten: [ \\ ])",
     "settings.cockpit_fov_axis": "Joystick- / HOTAS-Achse",

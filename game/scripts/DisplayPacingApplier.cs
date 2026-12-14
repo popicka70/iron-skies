@@ -10,7 +10,8 @@ namespace IronSkies.Game;
 /// engine: <c>DisplayServer.WindowSetVsyncMode</c> and <c>Engine.MaxFps</c>. Called from
 /// <see cref="GameSettings.ApplyDisplay"/> at startup and again by both settings menus on every change,
 /// so single-player, multiplayer, the launcher and the in-game menu share one path. It also installs the
-/// <see cref="FrameClockGovernor"/> (spec 0038 L8: frame-clock policy).
+/// <see cref="FrameClockGovernor"/> (spec 0038 L8: frame-clock policy and the <c>auto</c> limit), which
+/// owns <c>Engine.MaxFps</c> while the limit is <c>auto</c>.
 /// <para>
 /// Diagnostic and benchmark runs keep winning: with <c>--globe-profile</c>, <c>--traversal-test</c>,
 /// <c>--benchmark</c> or <c>--pacing-trace</c> on the command line, and on the headless display server
@@ -73,7 +74,9 @@ public static class DisplayPacingApplier
         }
 
         double refreshHz = CurrentRefreshRateHz();
-        int capFps = DisplayPacingModel.ResolveCapFps(GameSettings.FrameRateCap, refreshHz);
+        bool auto = GameSettings.FrameRateCap == FrameRateCapSetting.Auto && governor is not null;
+        governor?.SetAutoCap(auto);
+        int capFps = auto ? governor!.AutoCapFps : DisplayPacingModel.ResolveCapFps(GameSettings.FrameRateCap, refreshHz);
         if (Engine.MaxFps != capFps)
         {
             Engine.MaxFps = capFps;

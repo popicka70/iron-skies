@@ -503,6 +503,7 @@ public sealed class LocalizationModelTests
             "settings.frame_rate_cap.60",
             "settings.frame_rate_cap.90",
             "settings.frame_rate_cap.120",
+            "settings.frame_rate_cap.auto",
             "settings.hotas.buttons_section",
             "settings.hotas.reset",
             "settings.keys.press_key",

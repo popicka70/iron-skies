@@ -17,6 +17,8 @@ public enum DisplayVsyncMode
 /// <summary>
 /// Frame-rate limiter the player picks. <see cref="Off"/> is today's behaviour (uncapped, only the
 /// VSync mode paces the game). The refresh-relative values resolve against the display refresh rate.
+/// <see cref="Auto"/> (spec 0038 L8) caps at the largest refresh divisor the game currently holds
+/// (<see cref="AutoFrameCapModel"/>); it is last so the menu index equals the enum value.
 /// </summary>
 public enum FrameRateCapSetting
 {
@@ -27,6 +29,7 @@ public enum FrameRateCapSetting
     Fps60 = 4,
     Fps90 = 5,
     Fps120 = 6,
+    Auto = 7,
 }
 
 /// <summary>
@@ -61,6 +64,7 @@ public static class DisplayPacingModel
         FrameRateCapSetting.Fps60,
         FrameRateCapSetting.Fps90,
         FrameRateCapSetting.Fps120,
+        FrameRateCapSetting.Auto,
     ];
 
     public static bool IsPlausibleRefresh(double refreshHz) =>
@@ -71,6 +75,7 @@ public static class DisplayPacingModel
     /// (Godot's <c>Engine.MaxFps</c> convention). Refresh-relative caps resolve to the nearest whole
     /// frame rate (160 Hz: 160 / 80 / 53) and to <c>0</c> when the display refresh rate is unknown, so
     /// an unreadable refresh never produces a surprising slow-down. Fixed caps ignore the refresh rate.
+    /// <see cref="FrameRateCapSetting.Auto"/> starts uncapped; <c>FrameClockGovernor</c> sets the cap it picks.
     /// </summary>
     public static int ResolveCapFps(FrameRateCapSetting cap, double refreshHz)
     {
@@ -158,6 +163,7 @@ public static class DisplayPacingModel
         FrameRateCapSetting.Fps60 => "60",
         FrameRateCapSetting.Fps90 => "90",
         FrameRateCapSetting.Fps120 => "120",
+        FrameRateCapSetting.Auto => "auto",
         _ => "off",
     };
 
@@ -177,6 +183,7 @@ public static class DisplayPacingModel
         FrameRateCapSetting.Fps60 => "60 fps",
         FrameRateCapSetting.Fps90 => "90 fps",
         FrameRateCapSetting.Fps120 => "120 fps",
+        FrameRateCapSetting.Auto => "Automatic (refresh divisor)",
         _ => "Off",
     };
 }

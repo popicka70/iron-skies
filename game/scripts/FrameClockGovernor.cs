@@ -8,14 +8,15 @@ namespace IronSkies.Game;
 
 /// <summary>
 /// Spec 0038 L8: runs the frame-clock policy (<see cref="FrameClockPolicy"/>: Godot's delta smoothing
-/// only while the frame rate holds a whole-number cadence) once per frame. One instance under the
-/// scene-tree root, installed by <see cref="DisplayPacingApplier.Apply"/>, so the launcher, single player
-/// and multiplayer share it and it survives scene changes.
+/// only while the frame rate holds a whole-number cadence) and the <c>auto</c> frame-rate limit
+/// (<see cref="AutoFrameCapModel"/>) once per frame. One instance under the scene-tree root, installed by
+/// <see cref="DisplayPacingApplier.Apply"/>, so the launcher, single player and multiplayer share it and it
+/// survives scene changes.
 /// <para>
 /// Not installed on the headless display server or with <c>--fixed-fps</c> (the engine then ignores the
 /// frame clock; gate runs and frame-dump captures stay untouched). <c>--frame-delta-smoothing on|off</c>
 /// fixes <c>OS.DeltaSmoothing</c> for the run and disables the policy. Every switch is logged once as
-/// <c>[display] frame clock …</c>.
+/// <c>[display] frame clock …</c> or <c>[display] auto cap …</c>.
 /// </para>
 /// </summary>
 public sealed partial class FrameClockGovernor : Node
@@ -23,16 +24,27 @@ public sealed partial class FrameClockGovernor : Node
     private static FrameClockGovernor? s_instance;
 
     private readonly FrameClockPolicy _clock = new();
+    private readonly AutoFrameCapModel _autoCap = new();
     private readonly double _msPerTimestamp = 1000.0 / Stopwatch.Frequency;
 
     private bool _policyEnabled;
+    private bool _autoCapRequested;
+    private bool _autoCapActive;
     private long _lastTimestamp;
     private long _iterationTimestamp;
     private ulong _iterationFrame = ulong.MaxValue;
     private double _sinceConfigMs;
+    private Rid _viewport;
+    private bool _measuringGpu;
 
     /// <summary>The installed governor, or null (headless, <c>--fixed-fps</c>, not yet installed).</summary>
     public static FrameClockGovernor? Instance => s_instance;
+
+    /// <summary>True when the <c>auto</c> limit owns <c>Engine.MaxFps</c>.</summary>
+    public bool AutoCapActive => _autoCapActive;
+
+    /// <summary>The cap the <c>auto</c> limit currently wants (0 = uncapped).</summary>
+    public int AutoCapFps => _autoCap.CapFps;
 
     /// <summary>
     /// Installs the governor once (deferred under the scene-tree root) and returns it; null where the
@@ -66,16 +78,58 @@ public sealed partial class FrameClockGovernor : Node
         return governor;
     }
 
-    /// <summary>Re-reads refresh rate, VSync mode and cap (settings applied, window changed).</summary>
+    /// <summary>
+    /// Whether the <c>auto</c> frame-rate limit should run (the setting, or <c>--pacing-cap auto</c>).
+    /// Turning it off leaves <c>Engine.MaxFps</c> to the caller.
+    /// </summary>
+    public void SetAutoCap(bool requested)
+    {
+        if (_autoCapRequested == requested)
+        {
+            return;
+        }
+
+        _autoCapRequested = requested;
+        Reconfigure();
+    }
+
+    /// <summary>Re-reads refresh rate, VSync mode, window mode and cap (settings applied, window changed).</summary>
     public void Reconfigure()
     {
         double refreshHz = DisplayPacingApplier.CurrentRefreshRateHz();
         DisplayServer.VSyncMode vsync = DisplayServer.WindowGetVsyncMode();
+        DisplayServer.WindowMode window = DisplayServer.WindowGetMode();
+        // Fullscreen engages variable refresh on capable displays (L4: KWin, VRR_ENABLED=1 in every
+        // fullscreen run), where a frame stays on screen for its own interval: no divisor cap there.
+        bool fullscreen = window is DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen;
+        bool vsyncPaces = vsync is DisplayServer.VSyncMode.Enabled or DisplayServer.VSyncMode.Adaptive;
+        bool wasActive = _autoCapActive;
+        _autoCapActive = _autoCapRequested && !fullscreen;
+        if (_autoCap.Configure(refreshHz, vsyncPaces, _autoCapActive) || wasActive != _autoCapActive)
+        {
+            // While the setting is auto the governor owns the cap, also when fullscreen parks it at 0.
+            if (_autoCapRequested)
+            {
+                Engine.MaxFps = _autoCap.CapFps;
+            }
+
+            LogAutoCap(refreshHz);
+        }
+
+        // GPU timestamps for the auto limit's headroom test; left on afterwards (the pacing trace
+        // may share the viewport's measurement).
+        if (_autoCapActive && !_measuringGpu && _viewport.IsValid)
+        {
+            _measuringGpu = true;
+            RenderingServer.ViewportSetMeasureRenderTime(_viewport, true);
+        }
+
         ConfigureClock(refreshHz, vsync);
     }
 
     public override void _Ready()
     {
+        _viewport = GetTree().Root.GetViewportRid();
         MarkIteration();
         _lastTimestamp = _iterationTimestamp;
         Reconfigure();
@@ -116,6 +170,19 @@ public sealed partial class FrameClockGovernor : Node
         {
             OS.DeltaSmoothing = _clock.Smoothing;
             LogClock();
+        }
+
+        if (_autoCapActive)
+        {
+            double gpuMs = _measuringGpu ? RenderingServer.ViewportGetMeasuredRenderTimeGpu(_viewport) : double.NaN;
+            if (_autoCap.Push(rawMs, gpuMs))
+            {
+                Engine.MaxFps = _autoCap.CapFps;
+                double refreshHz = DisplayPacingApplier.CurrentRefreshRateHz();
+                LogAutoCap(refreshHz);
+                // A new cap is a new cadence: smoothing off until it is measured as held.
+                ConfigureClock(refreshHz, DisplayServer.WindowGetVsyncMode());
+            }
         }
     }
 
@@ -171,6 +238,12 @@ public sealed partial class FrameClockGovernor : Node
     {
         GD.Print(string.Create(CultureInfo.InvariantCulture,
             $"[display] frame clock smoothing={(_clock.Smoothing ? "on" : "off")} cadence={_clock.CadenceFps} reason={FrameClockPolicy.ToLogString(_clock.Reason)} candidates={_clock.CandidateCount} maxFps={Engine.MaxFps} t={Time.GetTicksMsec() / 1000.0:F1}s"));
+    }
+
+    private void LogAutoCap(double refreshHz)
+    {
+        GD.Print(string.Create(CultureInfo.InvariantCulture,
+            $"[display] auto cap active={_autoCapActive} fps={_autoCap.CapFps} divisor={_autoCap.Divisor} reason={AutoFrameCapModel.ToLogString(_autoCap.Reason)} mean={_autoCap.LastMeanMs:F2}ms gpu_p95={_autoCap.LastGpuP95Ms:F2}ms refresh={refreshHz:F2} changes={_autoCap.Changes} t={Time.GetTicksMsec() / 1000.0:F1}s"));
     }
 
     private static bool HasEngineArg(string flag)
