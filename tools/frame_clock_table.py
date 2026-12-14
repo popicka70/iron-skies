@@ -19,8 +19,8 @@ Columns:
 ``smooth``        share of frames with Godot's delta smoothing on (trace column ``smoothing``).
 ``quantised``     share of frames whose engine delta is a whole multiple of the most common one (to 2 us):
                   the frames Godot's smoother actually advanced by its estimated period.
-``clock sw``      frame-clock switches logged in the run's ``.log`` next to the CSV (``[display] frame
-                  clock``), when that log exists.
+``clock sw``      frame-clock policy switches logged in the run's ``.log`` next to the CSV (``[display]
+                  frame clock``, startup state and overrides not counted), when that log exists.
 """
 
 from __future__ import annotations
@@ -60,7 +60,8 @@ def clock_switches(csv_path: Path) -> int | None:
     count = 0
     with log.open(encoding="utf-8", errors="replace") as fh:
         for line in fh:
-            if line.startswith("[display] frame clock"):
+            # Policy switches only: not the startup state or a --frame-delta-smoothing override.
+            if line.startswith("[display] frame clock") and " reason=" in line and "reason=startup" not in line:
                 count += 1
     return count
 
@@ -113,7 +114,8 @@ def main(argv: list[str]) -> int:
         table.append([x["name"], x["vsync"], x["max_fps"], str(x["window_mode"]).replace("Fullscreen", "FS"),
                       fmt(x["fps"], 1), fmt(x["sim_rate"], 4), fmt(x["engine_rate"], 4), fmt(x["drawn_rate"], 4),
                       fmt(x["motion_vs_engine_ms"], 3), fmt(x["held_rms_ms"], 3), fmt(x["onscreen_judder_ms"], 2),
-                      fmt(x["off_modal_pct"], 1), fmt(x["judder_vrr_ms"], 2), fmt(x["smoothing_share"], 2), fmt(x["quantised_share"], 2),
+                      fmt(x["off_modal_pct"], 1), fmt(x["judder_vrr_ms"], 2), fmt(x["smoothing_share"], 2),
+                      fmt(x["quantised_share"], 2),
                       "-" if x["clock_switches"] is None else str(x["clock_switches"])])
     if args.markdown:
         print("| " + " | ".join(head) + " |")

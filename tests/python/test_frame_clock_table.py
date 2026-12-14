@@ -64,8 +64,12 @@ class FrameClockTableTests(unittest.TestCase):
         csv = write_trace(self.dir / "held.csv", frames, vsync="Enabled")
         csv.with_suffix(".log").write_text(
             "[display] frame clock smoothing=off cadence=160 reason=startup\n"
-            "[display] frame clock smoothing=on cadence=160 reason=held\n[pose] x\n", encoding="utf-8")
+            "[display] frame clock smoothing=on cadence=160 reason=held\n[pose] x\n"
+            "[display] frame clock smoothing=off cadence=160 reason=not-held\n", encoding="utf-8")
         self.assertEqual(frame_clock_table.row(csv)["clock_switches"], 2)
+        csv.with_suffix(".log").write_text(
+            "[display] frame clock smoothing=on (fixed by --frame-delta-smoothing)\n", encoding="utf-8")
+        self.assertEqual(frame_clock_table.row(csv)["clock_switches"], 0)
 
 
 if __name__ == "__main__":
