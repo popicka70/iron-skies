@@ -230,7 +230,7 @@ public static partial class LandmarkKit
         ground ??= Flat;
         parts ??= new Dictionary<string, int>();
 
-        if (DestructionConfig.IsDeferredStructureKind(kind))
+        if (DestructionConfig.IsBridgeOrDamKind(kind))
         {
             damageStage = DamageStage.Intact;
         }

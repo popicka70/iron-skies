@@ -73,6 +73,24 @@ public static class BridgeGeometry
     }
 
     /// <summary>
+    /// Number of independently destructible sections (<c>1..8</c>) for a landmark bridge.
+    /// Shared identically by <c>LandmarkBridgeDamObstacles</c> and <c>LandmarkKit</c>.
+    /// </summary>
+    public static int ComputeLandmarkBridgeSectionCount(double lengthMeters, int authoredSpans)
+    {
+        if (authoredSpans >= 2)
+        {
+            return System.Math.Clamp(authoredSpans, 2, MaxSections);
+        }
+
+        if (lengthMeters >= 180.0) return 5;
+        if (lengthMeters >= 100.0) return 4;
+        if (lengthMeters >= 65.0) return 3;
+        if (lengthMeters >= 35.0) return 2;
+        return 1;
+    }
+
+    /// <summary>
     /// Maps a visual span or deck sample fraction <paramref name="t"/> in <c>[0, 1]</c>
     /// into a discrete section index <c>[0, sectionCount - 1]</c>.
     /// </summary>

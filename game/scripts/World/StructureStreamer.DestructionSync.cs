@@ -215,7 +215,7 @@ public sealed partial class StructureStreamer : Node3D
 
         foreach (Landmark landmark in _landmarks)
         {
-            if (DestructionConfig.IsDeferredStructureKind(landmark.Kind))
+            if (DestructionConfig.IsBridgeOrDamKind(landmark.Kind))
             {
                 continue;
             }
@@ -408,7 +408,7 @@ public sealed partial class StructureStreamer : Node3D
             for (int i = 0; i < _landmarks.Count && written < dest.Length; i++)
             {
                 Landmark lm = _landmarks[i];
-                if (DestructionConfig.IsDeferredStructureKind(lm.Kind))
+                if (DestructionConfig.IsBridgeOrDamKind(lm.Kind))
                 {
                     continue;
                 }

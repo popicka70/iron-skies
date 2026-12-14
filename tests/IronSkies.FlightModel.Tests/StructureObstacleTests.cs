@@ -832,13 +832,12 @@ public class StructureObstacleTests
         Assert.Equal((byte)15, boxes[4].Archetype);
         Assert.True(boxes[4].IsDestructible);
 
-        // bridge line boxes are deferred (non-destructible, BuildingId == 0).
+        // Spec 0040: bridge line boxes are segmented destructible obstacles with stable cell-bridge IDs.
         Assert.True(boxes.Length > 5);
         for (int i = 5; i < boxes.Length; i++)
         {
-            Assert.Equal(0UL, boxes[i].BuildingId);
-            Assert.True(boxes[i].IsDeferredBridgeOrDam);
-            Assert.False(boxes[i].IsDestructible);
+            Assert.True(BridgeGeometry.IsCellBridgeId(boxes[i].BuildingId));
+            Assert.True(boxes[i].IsSegmentedStructure && boxes[i].IsDestructible && !boxes[i].IsDeferredBridgeOrDam);
         }
     }
 
@@ -885,13 +884,13 @@ public class StructureObstacleTests
         Assert.Contains(churchBoxes, b => b.IsUpperPart);
         Assert.Contains(churchBoxes, b => !b.IsUpperPart);
 
-        foreach (string deferredKind in new[] { "bridge_arch", "bridge_bascule", "dam" })
+        foreach (string segKind in new[] { "bridge_arch", "bridge_bascule", "dam" })
         {
-            var deferred = new LandmarkDefinition
+            var lm = new LandmarkDefinition
             {
                 Key = StructureIdentity.LandmarkKeyBase | 0x3333UL,
-                Id = $"test-{deferredKind}",
-                Kind = deferredKind,
+                Id = $"test-{segKind}",
+                Kind = segKind,
                 Style = "through",
                 HeightMeters = 25.0,
                 Spans = 2,
@@ -899,14 +898,14 @@ public class StructureObstacleTests
                 CentreNorth = 0.0,
                 Ring = new[] { -60.0, -6.0, 60.0, -6.0, 60.0, 6.0, -60.0, 6.0 },
             };
-            ObstacleBox[] deferredBoxes = LandmarkObstacles.Build(deferred, FlatGround.Instance);
-            Assert.NotEmpty(deferredBoxes);
-            Assert.All(deferredBoxes, b =>
+            ObstacleBox[] segBoxes = LandmarkObstacles.Build(lm, FlatGround.Instance);
+            Assert.NotEmpty(segBoxes);
+            Assert.All(segBoxes, b =>
             {
-                Assert.Equal(deferred.Key, b.BuildingId);
-                Assert.True(b.IsLandmark);
-                Assert.True(b.IsDeferredBridgeOrDam);
-                Assert.False(b.IsDestructible);
+                Assert.Equal(lm.Key, b.BuildingId);
+                Assert.True(b.IsLandmark && b.IsSegmentedStructure && b.IsDestructible);
+                Assert.False(b.IsDeferredBridgeOrDam);
+                Assert.True(b.SectionCount >= 1);
             });
         }
     }

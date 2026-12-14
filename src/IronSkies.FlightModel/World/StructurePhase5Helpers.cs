@@ -371,7 +371,7 @@ public static class LandmarkDamageSelector
         bool hasRuinGlb,
         DamageStage stage)
     {
-        if (DestructionConfig.IsDeferredStructureKind(kind) || stage == DamageStage.Intact)
+        if (DestructionConfig.IsBridgeOrDamKind(kind) || stage == DamageStage.Intact)
         {
             return hasAuthoredModel ? LandmarkVisualMode.AuthoredIntact : LandmarkVisualMode.ProceduralIntact;
         }

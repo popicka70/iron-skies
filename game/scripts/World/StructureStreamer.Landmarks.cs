@@ -197,7 +197,7 @@ public sealed partial class StructureStreamer : Node3D
     {
         invalidOrMissingModel = false;
         BuildingDamageFlags dmgFlags = _destructionState is not null
-            && !DestructionConfig.IsDeferredStructureKind(landmark.Kind)
+            && !DestructionConfig.IsBridgeOrDamKind(landmark.Kind)
             ? _destructionState.GetLandmarkFlags(landmark.Key)
             : BuildingDamageFlags.Intact;
 

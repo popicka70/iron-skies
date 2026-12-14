@@ -28,7 +28,7 @@ public sealed partial class StructureStreamer : Node3D
 
         long start = Stopwatch.GetTimestamp();
         BuildingDamageFlags dmgFlags = _destructionState is not null
-            && !DestructionConfig.IsDeferredStructureKind(landmark.Kind)
+            && !DestructionConfig.IsBridgeOrDamKind(landmark.Kind)
             ? _destructionState.GetLandmarkFlags(landmark.Key)
             : BuildingDamageFlags.Intact;
         float scorchF = StructureDestructionMapping.ScorchFactor(dmgFlags);
@@ -122,7 +122,7 @@ public sealed partial class StructureStreamer : Node3D
         float rubbleHeightM = _destructionState is not null
             ? (float)_destructionState.GetRubbleHeightM(archIdx)
             : 2.6f;
-        DamageStage procStage = DestructionConfig.IsDeferredStructureKind(landmark.Kind)
+        DamageStage procStage = DestructionConfig.IsBridgeOrDamKind(landmark.Kind)
             ? DamageStage.Intact
             : dmgFlags.Stage;
         var nearParts = new Dictionary<string, int>();

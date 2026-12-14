@@ -346,10 +346,14 @@ public sealed class DestructionConfig
             : UnknownArchetypeIndex;
 
     /// <summary>
-    /// True for bridge and dam kinds (<c>bridge_*</c>, <c>dam</c>) deferred to Phase 7
-    /// (spec 0022 owner decision 2026-12-07: bridges and dams skipped entirely in v1).
+    /// Deprecated v1 placeholder (spec 0022): returns false now that Spec 0040 implements
+    /// progressive multi-section bridge and dam destruction. Use <see cref="IsBridgeOrDamKind"/>
+    /// to identify segmented bridge/dam landmark kinds.
     /// </summary>
-    public static bool IsDeferredStructureKind(string? kind)
+    public static bool IsDeferredStructureKind(string? kind) => false;
+
+    /// <summary>True for bridge and dam landmark kinds (<c>bridge_*</c>, <c>dam</c>).</summary>
+    public static bool IsBridgeOrDamKind(string? kind)
     {
         if (string.IsNullOrEmpty(kind))
         {

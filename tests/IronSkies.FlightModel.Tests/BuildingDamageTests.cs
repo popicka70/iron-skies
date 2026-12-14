@@ -214,11 +214,12 @@ public sealed class BuildingDamageTests
             Assert.Equal(lm, config.GetHardness(idx));
         }
 
-        Assert.True(DestructionConfig.IsDeferredStructureKind("bridge_arch"));
-        Assert.True(DestructionConfig.IsDeferredStructureKind("bridge_bascule"));
-        Assert.True(DestructionConfig.IsDeferredStructureKind("dam"));
-        Assert.False(DestructionConfig.IsDeferredStructureKind("cathedral"));
-        Assert.False(DestructionConfig.IsDeferredStructureKind("pen"));
+        Assert.True(DestructionConfig.IsBridgeOrDamKind("bridge_arch"));
+        Assert.True(DestructionConfig.IsBridgeOrDamKind("bridge_bascule"));
+        Assert.True(DestructionConfig.IsBridgeOrDamKind("dam"));
+        Assert.False(DestructionConfig.IsBridgeOrDamKind("cathedral"));
+        Assert.False(DestructionConfig.IsBridgeOrDamKind("pen"));
+        Assert.False(DestructionConfig.IsDeferredStructureKind("bridge_arch"));
 
         // Ordering sanity: shed < house < townhouse < industrial < church < cathedral < fort < dam
         Assert.True(config.GetHardness("shed").MaxHp < config.GetHardness("house").MaxHp);
