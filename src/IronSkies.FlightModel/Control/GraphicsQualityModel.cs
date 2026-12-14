@@ -337,12 +337,9 @@ public static class GraphicsQualityModel
 
     /// <summary>
     /// Spec 0038 (L3) proposal, default off (<c>--uhd-ultra-budget</c>): <c>Ultra</c> at <c>&gt;= 4.5M</c>
-    /// pixels, the counterpart of the 4K <c>High</c> rule. Measured on the RX 9060 XT at 3608x2030
-    /// (Spitfire cockpit sideways over London, main-viewport GPU p50, clear / storm):
-    /// <c>Ultra</c> 16.9 / 23.9 ms; <see cref="UhdUltraBudgetMode.AoOff"/> 10.7 / 17.7 ms;
-    /// <see cref="UhdUltraBudgetMode.KeepAo"/> 11.6 / 13.6 ms. SSAO and SSIL share a normal-roughness
-    /// pre-pass, so switching only one of them off saves 1.2-1.5 ms but both save 6.1 ms.
-    /// Other presets are returned unchanged.
+    /// pixels, the counterpart of the 4K <c>High</c> rule. Measurements and crop sheets are in the
+    /// spec's "L3 results". SSAO and SSIL share a normal-roughness pre-pass, so dropping only one of
+    /// them saves 1.2-1.5 ms while dropping both saves about 5-6 ms. Other presets are returned unchanged.
     /// </summary>
     public static GraphicsQualityProfile UhdUltraBudgetProfile(
         in GraphicsQualityProfile ultra,
