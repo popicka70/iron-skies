@@ -19,8 +19,8 @@ Columns:
 ``smooth``        share of frames with Godot's delta smoothing on (trace column ``smoothing``).
 ``quantised``     share of frames whose engine delta is a whole multiple of the most common one (to 2 us):
                   the frames Godot's smoother actually advanced by its estimated period.
-``clock sw``      frame-clock policy switches logged in the run's ``.log`` next to the CSV (``[display]
-                  frame clock``, startup state and overrides not counted), when that log exists.
+``clock sw``      smoothing on/off changes of the frame-clock policy in the run's ``.log`` next to the CSV
+                  (``[display] frame clock``; overrides not counted), when that log exists.
 """
 
 from __future__ import annotations
@@ -58,11 +58,16 @@ def clock_switches(csv_path: Path) -> int | None:
     if not log.exists():
         return None
     count = 0
+    state = "off"  # the policy starts with smoothing off
     with log.open(encoding="utf-8", errors="replace") as fh:
         for line in fh:
-            # Policy switches only: not the startup state or a --frame-delta-smoothing override.
-            if line.startswith("[display] frame clock") and " reason=" in line and "reason=startup" not in line:
+            # Policy state changes only (not --frame-delta-smoothing overrides, not repeated states).
+            if not line.startswith("[display] frame clock smoothing=") or " reason=" not in line:
+                continue
+            new = line.split("smoothing=", 1)[1].split()[0]
+            if new != state:
                 count += 1
+                state = new
     return count
 
 
