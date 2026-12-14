@@ -159,6 +159,7 @@ public sealed partial class Launcher : Control
     private Label _settingsHudScaleLabel = null!;
     private Label _settingsQualityLabel = null!;
     private Label _settingsAntiAliasingLabel = null!;
+    private Label _settingsAircraftVisibilityLabel = null!;
     private Label _settingsVsyncLabel = null!;
     private Label _settingsFrameRateCapLabel = null!;
     private Label _settingsAircraftLabel = null!;
@@ -216,6 +217,7 @@ public sealed partial class Launcher : Control
     private CheckBox _armoredGlassRefractionCheck = null!;
     private OptionButton _graphicsQualityOption = null!;
     private OptionButton _antiAliasingOption = null!;
+    private OptionButton _aircraftVisibilityOption = null!;
     private OptionButton _vsyncOption = null!;
     private OptionButton _frameRateCapOption = null!;
     private OptionButton _colorVisionOption = null!;

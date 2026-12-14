@@ -468,6 +468,7 @@ public sealed partial class InGameMenu : CanvasLayer
         };
         body.AddChild(_antiAliasingOption);
         _settingsFocusControls.Add(_antiAliasingOption);
+        BuildAircraftVisibilitySetting(body);
 
         // Cockpit FOV control mode
         _cockpitFovModeLabel = new Label { Text = LocalizationService.Tr("settings.cockpit_fov_control") };
@@ -861,6 +862,7 @@ public sealed partial class InGameMenu : CanvasLayer
             _frameRateCapOption.Selected = (int)GameSettings.FrameRateCap;
             _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
             _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
+            SyncAircraftVisibilityOption();
             _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;
             _headTrackingEnabledCheck.ButtonPressed = GameSettings.HeadTrackingEnabled;
             _headTrackingPortSpin.Value = GameSettings.HeadTrackingUdpPort;
@@ -1034,17 +1036,14 @@ public sealed partial class InGameMenu : CanvasLayer
             {
                 _restartButton.Text = LocalizationService.Tr("pause.restart_mission");
             }
-
             if (_changeFlightButton is not null)
             {
                 _changeFlightButton.Text = LocalizationService.Tr("pause.change_mission");
             }
-
             if (_mapEditorButton is not null)
             {
                 _mapEditorButton.Text = LocalizationService.Tr("pause.map_editor");
             }
-
             if (_leaveServerButton is not null)
             {
                 _leaveServerButton.Text = LocalizationService.Tr("pause.leave_server");
@@ -1065,6 +1064,7 @@ public sealed partial class InGameMenu : CanvasLayer
             PopulateCockpitFovModeOptions();
             _antiAliasingLabel.Text = LocalizationService.Tr("settings.anti_aliasing");
             PopulateAntiAliasingOptions();
+            RefreshAircraftVisibilityLocalization();
             _vsyncLabel.Text = LocalizationService.Tr("settings.vsync");
             PopulateVsyncOptions();
             _frameRateCapLabel.Text = LocalizationService.Tr("settings.frame_rate_cap");

@@ -152,6 +152,25 @@ public sealed partial class Launcher : Control
         _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
     }
 
+    private void PopulateAircraftVisibilityOptions()
+    {
+        if (_aircraftVisibilityOption is null)
+        {
+            return;
+        }
+
+        _aircraftVisibilityOption.Clear();
+        foreach (AircraftVisibilityMode mode in Enum.GetValues<AircraftVisibilityMode>())
+        {
+            int idx = _aircraftVisibilityOption.ItemCount;
+            _aircraftVisibilityOption.AddItem(LocalizationService.Tr(
+                "settings.aircraft_visibility." + AircraftVisibilityModel.ToConfigString(mode)));
+            _aircraftVisibilityOption.SetItemMetadata(idx, (int)mode);
+        }
+
+        _aircraftVisibilityOption.Selected = (int)GameSettings.AircraftVisibility;
+    }
+
     private void RunDisplaySettingsSelfTest(string spec)
     {
         string[] parts = spec.Split(':');
@@ -424,6 +443,8 @@ public sealed partial class Launcher : Control
             PopulateGraphicsQualityOptions();
             if (_settingsAntiAliasingLabel is not null) _settingsAntiAliasingLabel.Text = LocalizationService.Tr("settings.anti_aliasing");
             PopulateAntiAliasingOptions();
+            if (_settingsAircraftVisibilityLabel is not null) _settingsAircraftVisibilityLabel.Text = LocalizationService.Tr("settings.aircraft_visibility");
+            PopulateAircraftVisibilityOptions();
             if (_settingsVsyncLabel is not null) _settingsVsyncLabel.Text = LocalizationService.Tr("settings.vsync");
             PopulateVsyncOptions();
             if (_settingsFrameRateCapLabel is not null) _settingsFrameRateCapLabel.Text = LocalizationService.Tr("settings.frame_rate_cap");

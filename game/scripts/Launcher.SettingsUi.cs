@@ -295,6 +295,22 @@ public sealed partial class Launcher : Control
         };
         frameRateCapCol.AddChild(_frameRateCapOption);
 
+        var visibilityCol = MakeSettingsColumn(pacingRow);
+        _settingsAircraftVisibilityLabel = new Label { Text = LocalizationService.Tr("settings.aircraft_visibility") };
+        RegisterFontScale(_settingsAircraftVisibilityLabel, 13);
+        visibilityCol.AddChild(_settingsAircraftVisibilityLabel);
+        _aircraftVisibilityOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 30.0f) };
+        RegisterFontScale(_aircraftVisibilityOption, 14);
+        PopulateAircraftVisibilityOptions();
+        _aircraftVisibilityOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.AircraftVisibility =
+                (AircraftVisibilityMode)_aircraftVisibilityOption.GetItemMetadata((int)index).AsInt32();
+            GameSettings.Save();
+        };
+        visibilityCol.AddChild(_aircraftVisibilityOption);
+
         // Row 2c: Head tracking (OpenTrack UDP) | Port
         var headTrackRow = new HBoxContainer();
         headTrackRow.AddThemeConstantOverride("separation", 16);
@@ -683,7 +699,7 @@ public sealed partial class Launcher : Control
         UiAccessibility.WireHorizontalChain(new Control[] { _volumeSlider, _hudScaleSlider });
         UiAccessibility.WireHorizontalChain(new Control[] { _fullscreenCheck, _invertPitchCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _graphicsQualityOption, _antiAliasingOption, _cockpitFovModeOption });
-        UiAccessibility.WireHorizontalChain(new Control[] { _vsyncOption, _frameRateCapOption });
+        UiAccessibility.WireHorizontalChain(new Control[] { _vsyncOption, _frameRateCapOption, _aircraftVisibilityOption });
         UiAccessibility.WireHorizontalChain(new Control[] { _headTrackingEnabledCheck, _headTrackingPortSpin });
         UiAccessibility.WireHorizontalChain(new Control[] { _headTracking6DofCheck, _cockpitCameraShakeCheck, _armoredGlassRefractionCheck });
         UiAccessibility.WireHorizontalChain(new Control[] { _aircraftOption, _loadoutOption });
@@ -726,6 +742,10 @@ public sealed partial class Launcher : Control
         _frameRateCapOption.FocusMode = FocusModeEnum.All;
         _frameRateCapOption.FocusNeighborTop = _cockpitFovModeOption.GetPath();
         _frameRateCapOption.FocusNeighborBottom = _headTrackingPortSpin.GetPath();
+
+        _aircraftVisibilityOption.FocusMode = FocusModeEnum.All;
+        _aircraftVisibilityOption.FocusNeighborTop = _cockpitFovModeOption.GetPath();
+        _aircraftVisibilityOption.FocusNeighborBottom = _headTrackingPortSpin.GetPath();
 
         _headTrackingPortSpin.FocusMode = FocusModeEnum.All;
         _headTrackingPortSpin.FocusNeighborTop = _frameRateCapOption.GetPath();
@@ -774,6 +794,7 @@ public sealed partial class Launcher : Control
             _invertPitchCheck.ButtonPressed = GameSettings.InvertPitch;
             _graphicsQualityOption.Selected = (int)GameSettings.GraphicsQuality;
             _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
+            _aircraftVisibilityOption.Selected = (int)GameSettings.AircraftVisibility;
             _vsyncOption.Selected = (int)GameSettings.VsyncMode;
             _frameRateCapOption.Selected = (int)GameSettings.FrameRateCap;
             _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;

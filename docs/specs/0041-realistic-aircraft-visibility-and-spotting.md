@@ -31,7 +31,7 @@ Make distant WW2 aircraft realistically detectable and trackable against texture
 2. [x] Step 2 — Engine-free deterministic core (`AircraftVisibilityModel.cs`) & `AircraftVisibilityModelTests.cs`.
 3. [x] Step 3 — Shaders (`aircraft_silhouette.gdshader`, `aircraft_glint.gdshader`, `aircraft_ground_shadow.gdshader`) and headless Godot import.
 4. [x] Step 4 — Batched runtime renderer (`AircraftVisibilityFx.cs`) & integration in `AircraftVisual`, `Main`, and `MultiplayerMain`.
-5. [ ] Step 5 — `GameSettings` persistence (`graphics/aircraft_visibility`), `--visibility-mode` CLI override, Launcher/InGameMenu UI, 5-locale translations, and `--visibility-test` headless gate.
+5. [x] Step 5 — `GameSettings` persistence (`graphics/aircraft_visibility`), `--visibility-mode` CLI override, Launcher/InGameMenu UI, 5-locale translations, and `--visibility-test` headless gate.
 6. [ ] Step 6 — GPU look-down visual verification (`off` vs `realistic` vs `enhanced`), wiki delta, full `run_gates.sh --changed main`, and merge to `main`.
 
 ## Acceptance and verification
