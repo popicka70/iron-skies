@@ -14,8 +14,9 @@
 #   fullscreen  fs-on-uncapped, fs-on-cap157, xfs-on-uncapped, xfs-on-cap157 (borderless / exclusive
 #               fullscreen, VSync on, without and with a cap 3 fps under the 160 Hz refresh); the
 #               read-only DRM probe (tools/drm_vrr_probe.py) records the output's VRR state to <tag>.drm.log
-#   probe       Sofia High (about 190 fps uncapped): off / on / adaptive / mailbox — does the mode change
-#               the rate cap the compositor applies?  (scenario/quality options do not apply)
+#   probe       Sofia High (about 190 fps uncapped): off / on / adaptive / mailbox, then fullscreen with VSync
+#               off / on / on + cap 157 — does the mode change the rate cap the compositor applies?
+#               (scenario/quality options do not apply)
 # Set XDG_DATA_HOME to an absolute isolated profile first (see tools/lib/godot_profile.sh).
 set -uo pipefail
 
@@ -42,6 +43,9 @@ PROBE_MODES=(
   "probe-on|on|"
   "probe-adaptive|adaptive|"
   "probe-mailbox|mailbox|"
+  "probe-fs-off|off|--pacing-window-mode fullscreen"
+  "probe-fs-on|on|--pacing-window-mode fullscreen"
+  "probe-fs-cap157|on|--pacing-window-mode fullscreen --pacing-max-fps 157"
 )
 
 usage() { sed -n '2,24p' "$SELF" | sed 's/^# \{0,1\}//' >&2; }
@@ -91,7 +95,7 @@ run_set() {  # <set-name> <scenario> <quality> <mode-spec>...
     wanted "$name" || continue
     [ -z "$only_quality" ] || [ "$only_quality" = "$quality" ] || continue
     echo "== $set $scenario $quality $name"
-    PACING_DRM_PROBE=$([ "$set" = fullscreen ] && echo 1 || echo 0) \
+    PACING_DRM_PROBE=$([[ "$extra" == *--pacing-window-mode* ]] && echo 1 || echo 0) \
       "$ROOT/tools/pacing_bench.sh" "$OUT/$set" --scenario "$scenario" --quality "$quality" \
       --vsync "$vsync" --extra "$extra" --suffix "$name" --seconds "$SECONDS_LEN" --no-repeat 2>&1 \
       | grep -E '^==|^   ' 
