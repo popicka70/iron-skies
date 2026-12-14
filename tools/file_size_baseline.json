@@ -1,7 +1,6 @@
 {
   "max_lines": 1200,
   "files": {
-    "game/scripts/AircraftVisual.cs": 4617,
     "game/scripts/CombatVisual.cs": 1561,
     "game/scripts/FleetExhaustAndPropModel.cs": 1354,
     "game/scripts/Gallery.cs": 1799,

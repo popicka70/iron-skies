@@ -38,7 +38,7 @@ Baseline inventory across the whole repo: `40` C# files (`src/`, `game/scripts/`
 2. [x] Refactor `game/scripts/World/LandmarkKit.cs` (`<= 1,200` lines per file).
 3. [x] Refactor `game/scripts/World/TerrainWorld.cs` (`<= 1,200` lines per file).
 4. [x] Refactor `game/scripts/MultiplayerMain.cs` (`<= 1,200` lines per file).
-5. [ ] Refactor `game/scripts/AircraftVisual.cs` (`<= 1,200` lines per file).
+5. [x] Refactor `game/scripts/AircraftVisual.cs` (`<= 1,200` lines per file).
 6. [ ] Refactor `game/scripts/Launcher.cs` (`<= 1,200` lines per file).
 7. [ ] Refactor `game/scripts/World/StructureStreamer.cs` (`<= 1,200` lines per file).
 8. [ ] Refactor `game/scripts/Main.cs` (`<= 1,200` lines per file).
