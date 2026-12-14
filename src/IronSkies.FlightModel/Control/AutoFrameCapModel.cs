@@ -1,4 +1,5 @@
 using System;
+using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Control;
 
@@ -249,7 +250,7 @@ public sealed class AutoFrameCapModel
             // Missing the cap, the limiter does not sleep: the window's mean is what the game can do.
             int missed = Divisor;
             _blockMs = _blockedDivisor == missed && _clockMs < _blockedUntilMs + _blockMs
-                ? System.Math.Min(MaxBlockMs, _blockMs * 2.0)
+                ? DeterministicMath.Min(MaxBlockMs, _blockMs * 2.0)
                 : BlockMs;
             _blockedDivisor = missed;
             _blockedUntilMs = _clockMs + _blockMs;
@@ -273,7 +274,7 @@ public sealed class AutoFrameCapModel
     /// <summary>Smallest divisor ≥ <paramref name="from"/> whose period covers <paramref name="meanMs"/> with margin; 0 if none.</summary>
     private int FitDivisor(double meanMs, int from)
     {
-        for (int d = System.Math.Max(1, from); ; d++)
+        for (int d = from < 1 ? 1 : from; ; d++)
         {
             int cap = CapForDivisor(_refreshHz, d);
             if (cap < MinCapFps)
@@ -325,8 +326,16 @@ public sealed class AutoFrameCapModel
     {
         Array.Copy(values, _scratch, count);
         Array.Sort(_scratch, 0, count);
-        int index = (int)System.Math.Ceiling(count * p) - 1;
-        return _scratch[System.Math.Clamp(index, 0, count - 1)];
+        double rank = count * p;
+        int index = (int)rank;
+        if (index < rank)
+        {
+            index++;
+        }
+
+        index--;
+        index = index < 0 ? 0 : index > count - 1 ? count - 1 : index;
+        return _scratch[index];
     }
 
     public static string ToLogString(AutoFrameCapReason reason) => reason switch
