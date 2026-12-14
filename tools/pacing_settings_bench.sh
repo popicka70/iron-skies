@@ -9,7 +9,7 @@
 # Runs tools/pacing_bench.sh once per (scenario, quality, mode) — one run at a time under the GPU lock,
 # it takes the lock itself — and prints tools/pacing_modes_table.py over the traces of every set.
 # Sets (default: windowed + fullscreen; default scenarios spit-side-london-clear and -storm, high + ultra):
-#   windowed    on-uncapped, on-half, on-third, adaptive, mailbox, off-uncapped, off-half, off-third
+#   windowed    on-uncapped, on-half, on-third, adaptive, mailbox, off-half (High only), off-third (Ultra only)
 #               (half/third = --pacing-cap half_refresh/third_refresh, i.e. the Frame-rate limit setting)
 #   fullscreen  fs-on-uncapped, fs-on-cap157, xfs-on-uncapped, xfs-on-cap157 (borderless / exclusive
 #               fullscreen, VSync on, without and with a cap 3 fps under the 160 Hz refresh); the
@@ -28,9 +28,8 @@ WINDOWED_MODES=(
   "on-third|on|--pacing-cap third_refresh"
   "adaptive|adaptive|"
   "mailbox|mailbox|"
-  "off-uncapped|off|"
-  "off-half|off|--pacing-cap half_refresh"
-  "off-third|off|--pacing-cap third_refresh"
+  "off-half|off|--pacing-cap half_refresh|high"
+  "off-third|off|--pacing-cap third_refresh|ultra"
 )
 FULLSCREEN_MODES=(
   "fs-on-uncapped|on|--pacing-window-mode fullscreen"
@@ -48,7 +47,7 @@ PROBE_MODES=(
 usage() { sed -n '2,24p' "$SELF" | sed 's/^# \{0,1\}//' >&2; }
 
 if [ "${1:-}" = --list ]; then
-  printf '%s\n' "${WINDOWED_MODES[@]}" "${FULLSCREEN_MODES[@]}" "${PROBE_MODES[@]}" | cut -d'|' -f1,3 | tr '|' ' '
+  printf '%s\n' "${WINDOWED_MODES[@]}" "${FULLSCREEN_MODES[@]}" "${PROBE_MODES[@]}" | cut -d'|' -f1,3,4 | tr '|' ' '
   exit 0
 fi
 OUT="${1:-}"
@@ -86,10 +85,11 @@ wanted() {  # <mode-name>: true when no --only filter or the mode is listed
 run_set() {  # <set-name> <scenario> <quality> <mode-spec>...
   local set="$1" scenario="$2" quality="$3"
   shift 3
-  local spec name vsync extra
+  local spec name vsync extra only_quality
   for spec in "$@"; do
-    IFS='|' read -r name vsync extra <<< "$spec"
+    IFS='|' read -r name vsync extra only_quality <<< "$spec"
     wanted "$name" || continue
+    [ -z "$only_quality" ] || [ "$only_quality" = "$quality" ] || continue
     echo "== $set $scenario $quality $name"
     PACING_DRM_PROBE=$([ "$set" = fullscreen ] && echo 1 || echo 0) \
       "$ROOT/tools/pacing_bench.sh" "$OUT/$set" --scenario "$scenario" --quality "$quality" \
