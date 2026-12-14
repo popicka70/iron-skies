@@ -78,6 +78,11 @@ public sealed partial class StructureStreamer : Node3D
         Vector2 centre = landmark.Centre;
         LandmarkKit.GroundHeight ground = (east, north) =>
             (float)_map.HeightAt(centre.X + east, centre.Y + north) - baseY;
+        LandmarkKit.WaterHeight? water = _map is IWaterSurfaceProvider wp
+            ? (east, north) => wp.TryGetWaterSurface(centre.X + east, centre.Y + north, out double wz)
+                ? (float)wz - baseY
+                : null
+            : null;
         Color palette = LandmarkColour(landmark);
         var parameters = new LandmarkKit.Params
         {
@@ -101,6 +106,7 @@ public sealed partial class StructureStreamer : Node3D
             Bays = landmark.Bays,
             WaterDegrees = landmark.WaterDegrees,
             Key = landmark.Key,
+            Water = water,
         };
         byte archIdx = DestructionConfig.ArchetypeIndexForName(landmark.Kind);
         float rubbleHeightM = _destructionState is not null
@@ -244,6 +250,24 @@ public sealed partial class StructureStreamer : Node3D
         // (Nesvizh).
         Vector3 contact = root.Transform * (grade?.Position ?? Vector3.Zero);
         float groundY = (float)_map.HeightAt(contact.X, -contact.Z);
+        if (landmark.Kind.StartsWith("bridge_", StringComparison.Ordinal)
+            && _map is IWaterSurfaceProvider waterProvider)
+        {
+            if (waterProvider.TryGetWaterSurface(contact.X, -contact.Z, out double contactWater))
+            {
+                groundY = Math.Max(groundY, (float)contactWater);
+            }
+
+            for (int i = 0; i < landmark.Ring.Length; i++)
+            {
+                Vector2 pt = landmark.Ring[i];
+                if (waterProvider.TryGetWaterSurface(
+                    landmark.Centre.X + pt.X, landmark.Centre.Y + pt.Y, out double ringWater))
+                {
+                    groundY = Math.Max(groundY, (float)ringWater);
+                }
+            }
+        }
         if (landmark.GroundFit == "max_skirt")
         {
             float maxGround = float.MinValue;

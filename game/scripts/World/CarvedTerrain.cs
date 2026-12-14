@@ -5,7 +5,7 @@ using IronSkies.FlightModel.World;
 namespace IronSkies.Game.World;
 
 /// <summary>Wraps a terrain source and subtracts river-channel depth from it.</summary>
-public sealed class CarvedTerrain : ITerrainSource
+public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider
 {
     private readonly ITerrainSource _base;
     private readonly RiverCarver _carver;
@@ -28,6 +28,22 @@ public sealed class CarvedTerrain : ITerrainSource
 
     internal bool IsNearRiver(double east, double north, double marginMeters) =>
         _carver.IsNearRiver(east, north, marginMeters);
+
+    public bool TryGetWaterSurface(double eastMeters, double northMeters, out double waterSurfaceMeters)
+    {
+        if (Waterways?.Covers(eastMeters, northMeters) == true)
+        {
+            double surface = Waterways.SurfaceAt(eastMeters, northMeters);
+            if (double.IsFinite(surface))
+            {
+                waterSurfaceMeters = surface;
+                return true;
+            }
+        }
+
+        waterSurfaceMeters = 0.0;
+        return false;
+    }
 
     public double HeightAt(double eastMeters, double northMeters) =>
         HeightAt(eastMeters, northMeters, 0, out _);
@@ -60,8 +76,31 @@ public sealed class CarvedTerrain : ITerrainSource
     }
 
     private sealed class DetailedGround(CarvedTerrain map, WaterwayData waterways, WaterMask? mask)
-        : IGroundSurface
+        : IGroundSurface, IWaterSurfaceProvider
     {
+        public bool TryGetWaterSurface(double eastMeters, double northMeters, out double waterSurfaceMeters)
+        {
+            if (waterways.Covers(eastMeters, northMeters))
+            {
+                double river = waterways.SurfaceAt(eastMeters, northMeters);
+                if (double.IsFinite(river))
+                {
+                    waterSurfaceMeters = river;
+                    return true;
+                }
+            }
+
+            double ground = map.UncarvedHeightAt(eastMeters, northMeters);
+            if (mask?.IsWater(eastMeters, northMeters, ground) == true)
+            {
+                waterSurfaceMeters = Math.Max(0.0, ground);
+                return true;
+            }
+
+            waterSurfaceMeters = 0.0;
+            return false;
+        }
+
         public double HeightAt(double east, double north)
         {
             double ground = map.HeightAt(east, north);

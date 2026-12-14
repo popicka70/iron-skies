@@ -34,22 +34,18 @@ public static partial class LandmarkKit
         Vector2 across = new(-dir.Y, dir.X);
         float along = obb.Length;
         const float roadLift = 0.55f;
-        float deckWest = ground(westEnd.X, westEnd.Y) + roadLift;
-        float deckEast = ground(eastEnd.X, eastEnd.Y) + roadLift;
-
-        // Hump the deck if the coarse terrain pokes through (as AddBridge does)
-        // instead of lifting the abutments.
-        float raise = 0.0f;
-        const int checks = 8;
-        for (int i = 0; i <= checks; i++)
-        {
-            float t = i / (float)checks;
-            Vector2 point = westEnd.Lerp(eastEnd, t);
-            raise = Math.Max(raise,
-                ground(point.X, point.Y) + 1.0f - Mathf.Lerp(deckWest, deckEast, t));
-        }
-
-        raise = Math.Max(raise, 0.0f);
+        const float depth = 1.3f;
+        BridgeGeometry.ComputeStraightDeckParameters(
+            westEnd.X, westEnd.Y, eastEnd.X, eastEnd.Y,
+            roadLift, depth,
+            (e, n) => ground((float)e, (float)n),
+            parameters.Water is { } w
+                ? (e, n) => w((float)e, (float)n) is float wz ? wz : null
+                : null,
+            out double deckWestD, out double deckEastD, out double raiseD);
+        float deckWest = (float)deckWestD;
+        float deckEast = (float)deckEastD;
+        float raise = (float)raiseD;
         float DeckAt(float t) => Mathf.Lerp(deckWest, deckEast, t)
             + raise * Mathf.Sin(Mathf.Pi * t);
 
@@ -83,7 +79,6 @@ public static partial class LandmarkKit
 
             float u0 = (float)deckUv, u1 = (float)next;
             deckUv = next;
-            const float depth = 1.3f;
             b.Quad(P(l0, y0), P(l1, y1), P(l1, y1 - depth), P(l0, y0 - depth),
                 new Vector2(u0, y0), new Vector2(u1, y1),
                 new Vector2(u1, y1 - depth), new Vector2(u0, y0 - depth),
@@ -278,27 +273,24 @@ public static partial class LandmarkKit
         Vector2 across = new(-dir.Y, dir.X);
         float along = obb.Length;
         const float roadLift = 0.55f;
-        float deckWest = ground(westEnd.X, westEnd.Y) + roadLift;
-        float deckEast = ground(eastEnd.X, eastEnd.Y) + roadLift;
-
-        float raise = 0.0f;
-        const int checks = 8;
-        for (int i = 0; i <= checks; i++)
-        {
-            float t = i / (float)checks;
-            Vector2 point = westEnd.Lerp(eastEnd, t);
-            raise = Math.Max(raise, ground(point.X, point.Y) + 1.0f
-                - Mathf.Lerp(deckWest, deckEast, t));
-        }
-
-        raise = Math.Max(raise, 0.0f);
+        const float deckDepth = 1.25f;
+        BridgeGeometry.ComputeStraightDeckParameters(
+            westEnd.X, westEnd.Y, eastEnd.X, eastEnd.Y,
+            roadLift, deckDepth,
+            (e, n) => ground((float)e, (float)n),
+            parameters.Water is { } w
+                ? (e, n) => w((float)e, (float)n) is float wz ? wz : null
+                : null,
+            out double deckWestD, out double deckEastD, out double raiseD);
+        float deckWest = (float)deckWestD;
+        float deckEast = (float)deckEastD;
+        float raise = (float)raiseD;
         float DeckAt(float t) => Mathf.Lerp(deckWest, deckEast, t)
             + raise * Mathf.Sin(Mathf.Pi * t);
         Vector2 PointAt(float s) => westEnd + dir * s;
 
         Color steel = new(10f / 15f, palette.G, 0.0f, palette.A);
         Color masonry = new(0f / 15f, palette.G, 0.0f, palette.A);
-        const float deckDepth = 1.25f;
 
         // Deck: road surface on top, steel sides and soffit below (as Bascule).
         b.Begin("deck");
@@ -533,7 +525,8 @@ public static partial class LandmarkKit
 
         DamGeometry.Plan plan = DamGeometry.Compute(ringEastNorth,
             (east, north) => ground((float)east, (float)north), height,
-            style == "arch", parameters.UpstreamDegrees);
+            style == "arch", parameters.UpstreamDegrees,
+            parameters.ReservoirWaterLevelMeters, parameters.CrestAltitudeMeters);
         if (plan.Segments.Count == 0)
         {
             return b.Mesh;

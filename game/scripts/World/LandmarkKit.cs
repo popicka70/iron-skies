@@ -67,6 +67,12 @@ public static partial class LandmarkKit
     /// </summary>
     public delegate float GroundHeight(float east, float north);
 
+    /// <summary>
+    /// Optional river/lake water surface height in the same local frame as
+    /// <see cref="GroundHeight"/>, returning null over dry land.
+    /// </summary>
+    public delegate float? WaterHeight(float east, float north);
+
     /// <summary>Optional per-kind parameters carried by <c>landmarks.json</c>.</summary>
     public readonly struct Params
     {
@@ -179,6 +185,15 @@ public static partial class LandmarkKit
         /// plot grid (no runtime randomness); other recipes ignore it.
         /// </summary>
         public ulong Key { get; init; }
+
+        /// <summary>Optional water surface sampler in landmark-local metres.</summary>
+        public WaterHeight? Water { get; init; }
+
+        /// <summary>Optional target reservoir waterline override in local metres above baseY.</summary>
+        public float? ReservoirWaterLevelMeters { get; init; }
+
+        /// <summary>Optional dam crest altitude override in local metres above baseY.</summary>
+        public float? CrestAltitudeMeters { get; init; }
     }
 
     [ThreadStatic]
