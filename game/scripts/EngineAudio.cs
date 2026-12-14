@@ -35,6 +35,11 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     private long _workerBlocks;
     private int _workerMinFreeFrames = int.MaxValue;
     private int _workerMaxFreeFrames;
+    // Underrun log (spec 0038): GetSkips() is polled by whichever thread fills the buffer and
+    // every increase is printed with its time, so start-up and mid-flight underruns can be told
+    // apart in either path.
+    private int _skipsSeen;
+    private long _playbackStartTimestamp;
 
     /// <summary>Per-aircraft opt-in for the full showcase soundscape (guns, airflow, mechanisms, damage, Doppler).</summary>
     public static bool UsesShowcaseSoundscape(string aircraftId) =>
@@ -235,6 +240,8 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             BufferLength = 0.15f,
         };
         Play();
+        _playbackStartTimestamp = Stopwatch.GetTimestamp();
+        _skipsSeen = 0;
         _playback = GetStreamPlayback() as AudioStreamGeneratorPlayback;
         if (_playback is null)
         {
@@ -666,6 +673,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             }
             if (avail > 0)
                 _playback.PushBuffer(ssBuffer.AsSpan(0, avail));
+            LogNewSkips(_playback, "main-thread");
             if (avail > 0 && _profileMs is { } ssTimings)
             {
                 ssTimings[_profileCount++] = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -781,6 +789,21 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         _playback = null;
     }
 
+    /// <summary>Prints every increase of the playback's underrun count (rare; allocates only then).</summary>
+    private void LogNewSkips(AudioStreamGeneratorPlayback playback, string path)
+    {
+        int skips = playback.GetSkips();
+        if (skips <= _skipsSeen)
+        {
+            return;
+        }
+        double seconds = Stopwatch.GetElapsedTime(_playbackStartTimestamp).TotalSeconds;
+        double unixMs = (DateTime.UtcNow - DateTime.UnixEpoch).TotalMilliseconds;
+        GD.Print(FormattableString.Invariant(
+            $"[engine-audio] {path} underrun skips {_skipsSeen} -> {skips} at t={seconds:F2} s after playback start (unix_ms={unixMs:F0})"));
+        _skipsSeen = skips;
+    }
+
     private void StartSoundscapeWorker()
     {
         if (_worker is not null || s_soundscapeOnMainThread || _headlessSilent || _wavWriter is not null
@@ -864,6 +887,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                         ReportProfile(timings);
                 }
             }
+            LogNewSkips(playback, "worker");
             System.Threading.Thread.Sleep(WorkerPollMs);
         }
     }
