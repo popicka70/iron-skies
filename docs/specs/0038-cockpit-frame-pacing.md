@@ -1,7 +1,7 @@
 # 0038 — Cockpit frame pacing: stutter when looking sideways
 
 **Status:** active
-**Updated:** 2026-12-13
+**Updated:** 2026-12-14
 **Area:** rendering, simulation boundary, input, settings, tools
 
 > **Related:** [`0033`](0033-forest-gc-and-megacity-gpu.md), [`0037`](0037-temporal-aa-experiment.md), [`0026`](0026-opentrack-head-tracking.md), [ADR-0007](../adr/0007-csharp-runtime.md), [`../wiki/rendering-and-performance.md`](../wiki/rendering-and-performance.md), orchestration: [`../agent-orchestration.md`](../agent-orchestration.md).
@@ -657,6 +657,20 @@ Wiki delta proposal (`rendering-and-performance.md`, streaming rules): **Airfiel
 - **Open:** Sofia `Ultra` motion `1.40 ms` and clock `1.0010` (streaming stalls and a cadence held just under 80 fps); longest frames of `20–31 ms` remain (GC, the roadside-tree step).
 - Audio: worker underrun skips `0` in 22 runs, `1–8` at start-up in three.
 
+### Fullscreen with variable refresh (INT, 2026-12-14, owner at the monitor)
+
+`PACING_DRM_PROBE=1 tools/pacing_bench.sh <out> --scenario <s> --quality <q> --vsync on --extra "--pacing-window-mode fullscreen"`, 3840×2160, no cap; logs in `~/.cache/iron-skies/0038-frame-pacing/final/fullscreen`. The CRTC reported `VRR_ENABLED=1` in 26 of 27–28 samples of every run, and **the owner confirmed the result looked fine on the monitor**. "Motion error" is the modelled on-screen judder RMS: with variable refresh each frame is shown for its own duration; the fixed-160 Hz column is the windowed model for the same trace.
+
+| Scenario | Preset | fps | frame p50 / p95 ms | motion error, variable refresh | motion error, fixed 160 Hz | game clock |
+| --- | --- | --- | --- | --- | --- | --- |
+| London clear | High | 129.5 | `7.73 / 8.25` | `0.36` | `2.65` | `1.0000` |
+| London clear | Ultra | 57.2 | `17.49 / 18.35` | `0.48` | `2.52` | `1.0000` |
+| London clear | Ultra + `--uhd-ultra-budget` | 85.2 | `11.75 / 12.40` | `0.41` | `2.09` | `0.9999` |
+| London storm | High | 104.4 | `9.54 / 10.49` | `0.61` | `3.12` | `1.0001` |
+| London storm | Ultra | 47.1 | `21.26 / 22.54` | `0.60` | `3.01` | `0.9998` |
+
+**Budget criterion: met by a named setting** — fullscreen (variable refresh), VSync on, no cap. It renders about 13 % more pixels than the owner's window (`Ultra` 62 → 57 fps clear, 51 → 47 fps storm). Windowed play still needs a cap (`auto`) or the 4K `Ultra` rule for an even cadence.
+
 ## Requirements and constraints
 
 - **Simulation untouched:** no change to `src/IronSkies.FlightModel/**` step results, tick rate, determinism or replay/takeoff goldens. Interpolation is a render-side read of two already-computed states.
@@ -681,7 +695,7 @@ Sub-tasks are lanes. Each lane works in its own worktree branched from `feature/
 | **L6** `0038-l6-gc` | Allocation audit over cities (`2.28 MB/s` over London), Gen0 budget A/B, the `55–60 ms` OSM focus stall | Sonnet | P0 | [x] |
 | **L7** `0038-l7-head-tracking` | Measure view judder with a synthetic 30/60/120 Hz OpenTrack feed; fix filtering if it shows | Sonnet | P0 | [x] |
 | **L8** `0038-l8-frame-clock` | Frame-clock policy (Godot's delta smoothing runs the game clock `1.0–1.3 %` fast off a held cadence), `auto` frame-rate cap at the largest refresh divisor the GPU holds, exact non-integer divisors | Opus | L1, L4 | [x] |
-| **INT** | Orchestrator: merge lanes, re-run the full matrix, full gate, report | Fable | all | [ ] |
+| **INT** | Orchestrator: merge lanes, re-run the full matrix, full gate, report | Fable | all | [x] |
 
 Step 0 (done): first-pass baseline, `--no-cockpit-mirror` diagnostic, this spec. P0 (done): harness and the baseline above.
 
@@ -703,12 +717,13 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 
 ## Remaining work
 
-State at the 2026-12-14 reboot, experiments, conclusions and owner decisions: [`../handover-0038-frame-pacing.md`](../handover-0038-frame-pacing.md).
+Merged to `main` on 2026-12-14 after the owner's check. Follow-ups, none blocking:
 
-1. Final pacing matrix: done (see "Final matrix on the merged tree").
-2. Owner flight test of `feature/0038-frame-pacing` and the decisions listed in the handover (mirror content, 4K `Ultra` rule, frame-rate limit default, fullscreen/variable refresh, pose mode, GC tuning).
-3. L5 (rendering thread) not started. Open: the `ForestStreamer` roadside step (`14–18 ms` on `Ultra`), a GC pacer, the per-tick visual block, structure GPU cost (`5.1 ms` on `Ultra`).
-4. INT: apply the decisions, tick the row, merge to `main`.
+1. Owner decisions still open (defaults unchanged until decided): city in the mirror (near buildings today), 4K rule for `Ultra` (`--uhd-ultra-budget`, off), frame-rate limit default (`off`; `auto` exists), GC tuning (`DOTNET_GCgen0size`, needs a wrapper or an in-game pacer). See [`../handover-0038-frame-pacing.md`](../handover-0038-frame-pacing.md) section 5.
+2. L5 (separate rendering thread) not started.
+3. Open stalls: the `ForestStreamer` roadside step (`14–18 ms` on `Ultra`), GC pauses of `4–21 ms` from worker-thread decoders.
+4. Per-tick visual block runs 4–5 times per frame on `Ultra`; structure GPU cost `5.1 ms` on `Ultra` not investigated.
+5. Move the per-lane result sections out of this spec into `docs/architecture/rendering.md` when the follow-ups close.
 
 ## Changelog
 
@@ -727,3 +742,4 @@ State at the 2026-12-14 reboot, experiments, conclusions and owner decisions: [`
 - 2026-12-14 — `feature/0038-l6-gc` — L6: the `55–60 ms` "OSM focus" stall is synchronous airfield construction (`Airfield.Build`, `25–55 ms`, clear weather too); airfields now build in `1.5 ms` slices (`Airfield.BuildSteps`, `AirfieldStreamer._Process`); structure-streamer surface/upload buffers recycled (commit-step allocation `8.01 → 0.04 KB/frame`, main thread `2.3 → 0.8 MB/s` over the first 25 s of London); allocation and GC audit with worker-thread attribution, `DOTNET_GCgen0size=0x400000` measured (longest frame of a 120 s flight `27.0 → 15.2 ms`, needs an environment variable, not shipped); `Ultra` roadside-forest stall (`14–18 ms`) found, not fixed.
 - 2026-12-14 — `feature/0038-frame-pacing` — L2 and L6 merged (orchestrator re-run of L2: sideways spike `High` `0.49 ms`, `Ultra` `1.26 ms`, 0 mirror renders; forward `Ultra` `0.89` against `0.70` without the mirror). Full gate on the merged tree: 12/12. Final matrix stopped after 2 runs for a reboot (`High` spike `0.52`, `Ultra` `1.11 ms`); handover written.
 - 2026-12-14 — `feature/0038-frame-pacing` — Final 25-run matrix on the merged tree: spike `0.4–1.1 ms` in every scenario (P0 `1.1–4.4`), motion `0.34–0.66 ms` over London, no airfield stall, game clock `0.9999–1.0010`; uncapped on-screen cadence over London still mixed (owner decisions).
+- 2026-12-14 — `main` — Fullscreen runs: variable refresh engaged, motion error `0.36–0.61 ms` against `2.1–3.1 ms` on a fixed refresh; owner confirmed on the monitor and approved the merge. INT ticked; merged to `main`.

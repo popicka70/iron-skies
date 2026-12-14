@@ -1,6 +1,6 @@
 # Handover — spec 0038 cockpit frame pacing (2026-12-14, written 06:30 CET before a reboot)
 
-A snapshot for whoever continues after the reboot (the same orchestrator in a new session, or another model). The specification with every table is [`specs/0038-cockpit-frame-pacing.md`](specs/0038-cockpit-frame-pacing.md); standing orchestration rules are in [`agent-orchestration.md`](agent-orchestration.md). This file is the state at the reboot, what each experiment showed, and what is left. Delete it once section 6 is done.
+A snapshot for whoever continues after the reboot (the same orchestrator in a new session, or another model). The specification with every table is [`specs/0038-cockpit-frame-pacing.md`](specs/0038-cockpit-frame-pacing.md); standing orchestration rules are in [`agent-orchestration.md`](agent-orchestration.md). This file is the state at the reboot, what each experiment showed, and what is left. Delete it once section 6 is done. **Update 2026-12-14 08:15:** the final matrix and the fullscreen runs are in the spec, the owner approved, and the branch is merged to `main`; sections 5 (open decisions) and 6 (items 2–7) remain current.
 
 ## 1. State at the reboot
 
