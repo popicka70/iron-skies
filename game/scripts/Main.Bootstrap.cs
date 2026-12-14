@@ -813,9 +813,13 @@ public partial class Main : Node3D
     private void FinalizeStartupAndDiagnostics(in StartupContext ctx)
     {
         // Pre-build the types this sortie can show (opponents, bomber/formation, perf-box
-        // escort) so the first real instance is a cache hit, not a mid-flight hitch. The
-        // player's own type is already built by BuildAircraft. --no-warmup skips it.
+        // escort) and warm core flight/AI/combat JIT before ResetFlight() compacts the heap.
+        // --no-warmup skips it.
         WarmAircraftVisuals();
+        if (!_noWarmup)
+        {
+            WarmUp(_definition);
+        }
         ResetFlight();
         if (ctx.GlobeTerrainCheck)
         {
@@ -824,7 +828,6 @@ public partial class Main : Node3D
             GetTree().Quit(pass ? 0 : 1);
             return;
         }
-        WarmUp(_definition);
         ResetTelemetryCounters();
         InitializeMapEditor();
         if (_mapEditorSmoke)

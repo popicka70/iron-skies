@@ -353,29 +353,7 @@ public partial class Main : Node3D
 
     private void UpdateObstaclePrewarmAndWeather()
     {
-
-        if (_obstacles is StructureObstacleField obstacleField)
-        {
-            obstacleField.DrainPrewarmed();
-            if (_globeFlight is { } globeFlight
-                && globeFlight.TryIntegrationLocalToObstacleSpace(
-                    Vec3.Zero, out Vec3 obsPos, out double scale))
-            {
-                double radius = scale > 1.0 ? Math.Min(3000.0 * scale, 5000.0) : 3000.0;
-                obstacleField.QueuePrewarm(obsPos.X, obsPos.Y, radius);
-            }
-            else
-            {
-                obstacleField.QueuePrewarm(_sim.State.Position.X, _sim.State.Position.Y, 3000.0);
-            }
-        }
-        else if (_obstacles is FrameProjectedObstacleField projectedField)
-        {
-            projectedField.DrainPrewarmed();
-            projectedField.QueuePrewarm(
-                _globeFlight is not null ? Vec3.Zero : _sim.State.Position,
-                3000.0);
-        }
+        QueueObstaclePrewarmsForTick();
 
         // Weather (spec 0012 step 7): sample the preset wind/turbulence at each
         // aircraft's height above the terrain once per frame (the field varies over
@@ -399,6 +377,139 @@ public partial class Main : Node3D
             foreach (Wingman wingman in _wingmen)
             {
                 ApplyWeather(wingman.Sim);
+            }
+        }
+    }
+
+    private void QueueObstaclePrewarmsForTick()
+    {
+        if (_obstacles is StructureObstacleField obstacleField)
+        {
+            obstacleField.DrainPrewarmed();
+            QueueAircraftObstaclePrewarm(obstacleField, _sim, _globeFlight, 3000.0, leadSeconds: 2.5,
+                firingLead: _fire || _lastPlayerControls.Fire);
+            foreach (Enemy enemy in _enemies)
+            {
+                if (!enemy.Down && !enemy.Sim.Destroyed)
+                {
+                    QueueAircraftObstaclePrewarm(obstacleField, enemy.Sim, enemy.Globe, 2500.0, leadSeconds: 2.5,
+                        firingLead: enemy.Sim.Weapons.TotalAmmo > 0 && (_sim.State.Position - enemy.Sim.State.Position).LengthSquared <= 1500.0 * 1500.0);
+                }
+            }
+            foreach (Bomber bomber in _bombers)
+            {
+                if (!bomber.Down && !bomber.Sim.Destroyed)
+                {
+                    QueueAircraftObstaclePrewarm(obstacleField, bomber.Sim, bomber.Globe, 2500.0, leadSeconds: 2.5,
+                        firingLead: false);
+                }
+            }
+            foreach (Wingman wingman in _wingmen)
+            {
+                if (!wingman.Sim.Destroyed)
+                {
+                    QueueAircraftObstaclePrewarm(obstacleField, wingman.Sim, wingman.Globe, 2500.0, leadSeconds: 2.5,
+                        firingLead: false);
+                }
+            }
+            QueueFallingStoresObstaclePrewarm(obstacleField, _sim, _globeFlight);
+        }
+        else if (_obstacles is FrameProjectedObstacleField projectedField)
+        {
+            projectedField.DrainPrewarmed();
+            Vec3 origin = _globeFlight is not null ? Vec3.Zero : _sim.State.Position;
+            projectedField.QueuePrewarm(origin, 3000.0);
+            if (_sim.State.VelocityEnu.LengthSquared > 1.0)
+            {
+                projectedField.QueuePrewarm(origin + _sim.State.VelocityEnu * 2.5, 3000.0);
+            }
+            if ((_fire || _lastPlayerControls.Fire))
+            {
+                Vec3 forward = _sim.State.Orientation.Rotate(Vec3.UnitX);
+                projectedField.QueuePrewarm(origin + forward * 1200.0, 2000.0);
+            }
+        }
+    }
+
+    private static void QueueAircraftObstaclePrewarm(
+        StructureObstacleField obstacleField,
+        AircraftSimulator sim,
+        GlobeFlight? globeFlight,
+        double radiusMeters,
+        double leadSeconds,
+        bool firingLead)
+    {
+        if (globeFlight is not null)
+        {
+            if (!globeFlight.TryIntegrationLocalToObstacleSpace(Vec3.Zero, out Vec3 obsPos, out double scale))
+            {
+                return;
+            }
+            double baseRadius = scale > 1.0 ? Math.Min(radiusMeters * scale, 5000.0) : radiusMeters;
+            obstacleField.QueuePrewarm(obsPos.X, obsPos.Y, baseRadius);
+            if (leadSeconds > 0.0
+                && sim.State.VelocityEnu.LengthSquared > 1.0
+                && globeFlight.TryIntegrationLocalToObstacleSpace(
+                    sim.State.VelocityEnu * leadSeconds, out Vec3 leadObs, out double leadScale))
+            {
+                double leadRadius = leadScale > 1.0 ? Math.Min(radiusMeters * leadScale, 5000.0) : radiusMeters;
+                obstacleField.QueuePrewarm(leadObs.X, leadObs.Y, leadRadius);
+            }
+            if (firingLead)
+            {
+                Vec3 muzzleLead = sim.State.Orientation.Rotate(Vec3.UnitX) * 1200.0;
+                if (globeFlight.TryIntegrationLocalToObstacleSpace(muzzleLead, out Vec3 gunObs, out double gunScale))
+                {
+                    double gunRadius = gunScale > 1.0 ? Math.Min(2000.0 * gunScale, 5000.0) : 2000.0;
+                    obstacleField.QueuePrewarm(gunObs.X, gunObs.Y, gunRadius);
+                }
+            }
+            return;
+        }
+
+        obstacleField.QueuePrewarm(sim.State.Position.X, sim.State.Position.Y, radiusMeters);
+        if (leadSeconds > 0.0 && sim.State.VelocityEnu.LengthSquared > 1.0)
+        {
+            Vec3 leadPos = sim.State.Position + sim.State.VelocityEnu * leadSeconds;
+            obstacleField.QueuePrewarm(leadPos.X, leadPos.Y, radiusMeters);
+        }
+        if (firingLead)
+        {
+            Vec3 forward = sim.State.Orientation.Rotate(Vec3.UnitX);
+            Vec3 gunPos = sim.State.Position + forward * 1200.0;
+            obstacleField.QueuePrewarm(gunPos.X, gunPos.Y, 2000.0);
+        }
+    }
+
+    private static void QueueFallingStoresObstaclePrewarm(
+        StructureObstacleField obstacleField,
+        AircraftSimulator sim,
+        GlobeFlight? globeFlight)
+    {
+        if (sim.Stores is not { FallingCount: > 0 } stores)
+        {
+            return;
+        }
+
+        int count = stores.FallingCount;
+        for (int i = 0; i < count; i++)
+        {
+            Vec3 pos = stores.FallingPositionAt(i);
+            Vec3 vel = stores.FallingVelocityAt(i);
+            Vec3 leadPos = pos + vel * 3.0;
+            if (globeFlight is not null)
+            {
+                if (GlobeObstacleMapping.TryEcefToObstacleSpace(
+                    leadPos, globeFlight.Origin.Easting, globeFlight.Origin.Northing,
+                    globeFlight.Datum, out Vec3 obsPos, out double scale))
+                {
+                    double radius = scale > 1.0 ? Math.Min(2000.0 * scale, 5000.0) : 2000.0;
+                    obstacleField.QueuePrewarm(obsPos.X, obsPos.Y, radius);
+                }
+            }
+            else
+            {
+                obstacleField.QueuePrewarm(leadPos.X, leadPos.Y, 2000.0);
             }
         }
     }

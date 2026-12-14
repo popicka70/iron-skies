@@ -94,4 +94,83 @@ public class StructureObstacleTelemetryTests
             }
         }
     }
+
+    [Fact]
+    public void QueuePrewarm_MultiAircraftLookAhead_CoversDistantCellsWithZeroSyncLoadsAndMatchesHits()
+    {
+        string tempRoot = Path.Combine(
+            Path.GetTempPath(), $"iron-skies-obs-multi-{Guid.NewGuid():N}");
+        string bundleDir = Path.Combine(tempRoot, "test-region", "structures");
+        Directory.CreateDirectory(bundleDir);
+        try
+        {
+            string fixtureBin = Path.Combine(
+                AppContext.BaseDirectory, "structures", "obstacle-fixture.bin");
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_0_0.bin"));
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_3_0.bin"));
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_4_0.bin"));
+
+            File.WriteAllText(Path.Combine(bundleDir, "manifest.json"), """
+                {
+                  "version": 2,
+                  "cellSizeMeters": 2000.0,
+                  "registry": ["test-region"],
+                  "cells": [
+                    { "x": 0, "y": 0, "file": "c_0_0.bin" },
+                    { "x": 3, "y": 0, "file": "c_3_0.bin" },
+                    { "x": 4, "y": 0, "file": "c_4_0.bin" }
+                  ]
+                }
+                """);
+
+            using StructureObstacleField syncBaseline = StructureObstacleField.Discover(
+                tempRoot, FlatGround.Instance)!;
+            using StructureObstacleField prewarmedField = StructureObstacleField.Discover(
+                tempRoot, FlatGround.Instance)!;
+
+            // Player in cell (0,0); distant bandit moving east from cell (3,0) toward (4,0).
+            prewarmedField.QueuePrewarm(200.0, 200.0, 1500.0);
+            Vec3 banditPos = new(6100.0, 200.0, 15.0);
+            Vec3 banditVel = new(800.0, 0.0, 0.0);
+            Vec3 banditLead = banditPos + banditVel * 2.5; // 8100.0 -> cell (4,0)
+            prewarmedField.QueuePrewarm(banditPos.X, banditPos.Y, 1500.0);
+            prewarmedField.QueuePrewarm(banditLead.X, banditLead.Y, 1500.0);
+
+            DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+            while (prewarmedField.LoadedCells < 3 && DateTime.UtcNow < deadline)
+            {
+                prewarmedField.DrainPrewarmed();
+                Thread.Sleep(5);
+            }
+
+            Assert.Equal(3, prewarmedField.LoadedCells);
+            Assert.Equal(0L, prewarmedField.SyncCellLoadCount);
+
+            // Sample cells (0,0), (3,0), (4,0) -> identical collision results, 0 sync cell loads.
+            var probes = new[]
+            {
+                new Vec3(100.0, 100.0, 5.0),
+                new Vec3(6100.0, 100.0, 5.0),
+                new Vec3(8100.0, 100.0, 5.0),
+            };
+            foreach (Vec3 probe in probes)
+            {
+                bool expected = syncBaseline.Intersects(probe);
+                bool actual = prewarmedField.Intersects(probe);
+                Assert.Equal(expected, actual);
+            }
+            Assert.Equal(0L, prewarmedField.SyncCellLoadCount);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+            catch
+            {
+                // Best-effort cleanup of temp fixture directory.
+            }
+        }
+    }
 }

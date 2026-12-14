@@ -831,6 +831,10 @@ public partial class Main : Node3D
         _aircraft.SetCanopyOverride(_canopyOverrideMode, _canopyOverrideFraction);
         _aircraft.SetHumidityOverride(_humidityOverride);
         _aircraft.SetContrailsEnabled(!_noContrails);
+        if (!_headlessFastForward && DisplayServer.GetName() != "headless" && !_noWarmup)
+        {
+            _aircraft.PrewarmCockpit(_useHeroCockpit);
+        }
         AddChild(_aircraft);
 
         _fleetContrails = new FleetContrailFx { Enabled = !_noContrails };

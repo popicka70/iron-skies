@@ -595,17 +595,54 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_structureObstacles is { } obstacleField)
         {
-            if (_localGlobe is { } localGlobe
-                && localGlobe.TryIntegrationLocalToObstacleSpace(
-                    Vec3.Zero, out Vec3 obsPos, out double scale))
+            obstacleField.DrainPrewarmed();
+            if (_localGlobe is { } localGlobe)
             {
-                obstacleField.Prewarm(obsPos.X, obsPos.Y,
-                    scale > 1.0 ? 1000.0 * scale : 1000.0);
+                if (localGlobe.TryIntegrationLocalToObstacleSpace(Vec3.Zero, out Vec3 obsPos, out double scale))
+                {
+                    obstacleField.QueuePrewarm(obsPos.X, obsPos.Y,
+                        scale > 1.0 ? System.Math.Min(3000.0 * scale, 5000.0) : 3000.0);
+                }
+                if (_localSim.State.VelocityEnu.LengthSquared > 1.0
+                    && localGlobe.TryIntegrationLocalToObstacleSpace(
+                        _localSim.State.VelocityEnu * 2.5, out Vec3 leadObs, out double leadScale))
+                {
+                    obstacleField.QueuePrewarm(leadObs.X, leadObs.Y,
+                        leadScale > 1.0 ? System.Math.Min(3000.0 * leadScale, 5000.0) : 3000.0);
+                }
+                foreach (RemotePlayer remote in _remotes.Values)
+                {
+                    if (!remote.HasState)
+                    {
+                        continue;
+                    }
+                    Vec3 remoteLeadEcef = remote.Current.Position + remote.Current.Velocity * 2.5;
+                    if (GlobeObstacleMapping.TryEcefToObstacleSpace(
+                        remoteLeadEcef, localGlobe.Origin.Easting, localGlobe.Origin.Northing,
+                        localGlobe.Datum, out Vec3 remObs, out double remScale))
+                    {
+                        obstacleField.QueuePrewarm(remObs.X, remObs.Y,
+                            remScale > 1.0 ? System.Math.Min(2500.0 * remScale, 5000.0) : 2500.0);
+                    }
+                }
             }
             else
             {
-                obstacleField.Prewarm(_localSim.State.Position.X, _localSim.State.Position.Y,
-                    1000.0);
+                obstacleField.QueuePrewarm(_localSim.State.Position.X, _localSim.State.Position.Y, 3000.0);
+                if (_localSim.State.VelocityEnu.LengthSquared > 1.0)
+                {
+                    Vec3 leadPos = _localSim.State.Position + _localSim.State.VelocityEnu * 2.5;
+                    obstacleField.QueuePrewarm(leadPos.X, leadPos.Y, 3000.0);
+                }
+                foreach (RemotePlayer remote in _remotes.Values)
+                {
+                    if (!remote.HasState)
+                    {
+                        continue;
+                    }
+                    Vec3 remLead = remote.Current.Position + remote.Current.Velocity * 2.5;
+                    obstacleField.QueuePrewarm(remLead.X, remLead.Y, 2500.0);
+                }
             }
         }
 
