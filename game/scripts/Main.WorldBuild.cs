@@ -837,6 +837,10 @@ public partial class Main : Node3D
         _fleetContrails.Build();
         AddChild(_fleetContrails);
 
+        _aircraftVisibility = new AircraftVisibilityFx();
+        _aircraftVisibility.Build();
+        AddChild(_aircraftVisibility);
+
         // Warm fill light for the enclosed cockpit, visible only in cockpit view.
         _cockpitLight = new OmniLight3D
         {

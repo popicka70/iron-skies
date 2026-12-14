@@ -787,7 +787,7 @@ public partial class Main : Node3D
         _cockpitImpulseSuppressed = _lockCockpitLook
             || DisplayServer.GetName() == "headless"
             || _takeoffTest || _missionTest || _strikeTest || _formationTest
-            || _gunnerTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _damageTest
+            || _gunnerTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _visibilityTest || _damageTest
             || _structuresTest || _forestsTest || _traversalTest
             || _warmupTest || _benchmarkMode || _perfBox
             || _mapEditorSmoke
@@ -801,7 +801,7 @@ public partial class Main : Node3D
             && (_takeoffTest || _formationTest
                 || (_strikeTest && _strikeShotsDir is null)
                 || (_gunnerTest && _gunnerShotsDir is null)
-                || _missionTest || _destructionTest || _bridgeDamTest);
+                || _missionTest || _destructionTest || _bridgeDamTest || _visibilityTest);
         if (_headlessFastForward)
         {
             Engine.MaxFps = 0;

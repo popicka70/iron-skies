@@ -785,7 +785,7 @@ public sealed partial class AircraftVisual : Node3D
             }
 
             float begin = level == 1 ? 140.0f : 500.0f;
-            float end = level == 1 ? 520.0f : 1600.0f;
+            float end = level == 1 ? 520.0f : 1700.0f;
             foreach (Node node in lod.FindChildren("*", "MeshInstance3D", true, false))
             {
                 if (node is not MeshInstance3D mesh)

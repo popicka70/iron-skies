@@ -145,6 +145,7 @@ public partial class Main : Node3D
         }
         _aircraft?.ResetCombatFx();
         _fleetContrails?.ResetState();
+        _aircraftVisibility?.ResetState();
         if (_replaying && _replayData is not null)
         {
             ResetReplayFlight();

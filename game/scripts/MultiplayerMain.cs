@@ -89,6 +89,7 @@ public sealed partial class MultiplayerMain : Node3D
     private AircraftVisual _playerVisual = null!;
     private DamageSmoke _playerSmoke = null!;
     private FleetContrailFx? _fleetContrails;
+    private AircraftVisibilityFx? _aircraftVisibility;
     private bool _noContrails;
     private EngineAudio _audio = null!;
     private CombatVisual _combat = null!;
@@ -777,12 +778,31 @@ public sealed partial class MultiplayerMain : Node3D
             relHumidity,
             surfaceTemperatureOffsetC: _weatherPreset?.SurfaceTemperatureOffsetC ?? 0.0,
             sun: _sun);
+        double visMeters = (_weatherVisual?.LatestSample?.EffectiveVisibilityKm()
+            ?? _weatherPreset?.VisibilityKm
+            ?? 40.0) * 1000.0;
+        _aircraftVisibility?.BeginFrame(_camera, GetViewport(), _sun, visMeters);
         if (_localSim is not null)
         {
             _fleetContrails?.UpdateAircraft(_localSim, _playerVisual, _renderOrigin);
+            double localLen = _localSim.Definition.FuselageLengthM > 1.0
+                ? _localSim.Definition.FuselageLengthM
+                : _localSim.Definition.MeanChordM * 4.5;
+            _aircraftVisibility?.SubmitAircraft(
+                _localSim.Definition.Id,
+                _localSim.Definition.WingSpanM,
+                localLen,
+                _playerVisual.GlobalTransform,
+                _localSim.State.Position,
+                _ground,
+                _renderOrigin,
+                isLocalPlayer: true,
+                cockpitView: _cameraMode == CameraMode.Cockpit,
+                _playerVisual);
         }
         UpdateRemotes(delta);
         _fleetContrails?.EndFrame();
+        _aircraftVisibility?.EndFrame();
         RemoveStaleRemotes();
 
         if (_localSim is not null)
