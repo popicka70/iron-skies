@@ -25,4 +25,6 @@ public partial class CockpitMirrorDriver : Node
     }
 
     public override void _Process(double delta) => _cockpit?.StepMirror(delta);
+
+    public override void _ExitTree() => _cockpit?.ReportMirror();
 }

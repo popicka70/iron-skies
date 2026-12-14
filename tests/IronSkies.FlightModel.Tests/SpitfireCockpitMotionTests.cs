@@ -248,6 +248,19 @@ public class SpitfireCockpitMotionTests
         Assert.Equal(0.0, acc);
     }
 
+    // Corners of a 0.24 x 0.08 x 0.02 m mirror glass box centred at (cx, cy, cz) in camera space.
+    private static double[] MirrorBox(double cx, double cy, double cz)
+    {
+        var xyz = new double[24];
+        for (int i = 0; i < 8; i++)
+        {
+            xyz[3 * i] = cx + ((i & 1) == 0 ? -0.12 : 0.12);
+            xyz[3 * i + 1] = cy + ((i & 2) == 0 ? -0.04 : 0.04);
+            xyz[3 * i + 2] = cz + ((i & 4) == 0 ? -0.01 : 0.01);
+        }
+        return xyz;
+    }
+
     [Fact]
     public void MirrorFrustum_VisibleAheadHiddenLookingSidewaysOrAft()
     {
@@ -255,37 +268,39 @@ public class SpitfireCockpitMotionTests
         const double tanV = 0.7673;
         const double tanH = tanV * 3608.0 / 2030.0;
         double margin = SpitfireCockpitMotionModel.MirrorFrustumMarginDeg * System.Math.PI / 180.0;
-        const double r = 0.12;
 
         // Mirror 0.6 m ahead and 0.25 m up of the eye, camera looking forward: visible.
-        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.0, 0.25, -0.6, r, tanH, tanV, margin));
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(MirrorBox(0.0, 0.25, -0.6), tanH, tanV, margin));
         // Head turned 90 deg right: the mirror is at the camera's left (-X), level with the eye.
-        Assert.False(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(-0.6, 0.25, 0.0, r, tanH, tanV, margin));
+        Assert.False(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(MirrorBox(-0.6, 0.25, 0.0), tanH, tanV, margin));
         // Head turned 90 deg left.
-        Assert.False(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.6, 0.25, 0.0, r, tanH, tanV, margin));
+        Assert.False(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(MirrorBox(0.6, 0.25, 0.0), tanH, tanV, margin));
         // Looking aft over the shoulder: behind the camera.
-        Assert.False(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.0, 0.25, 0.6, r, tanH, tanV, margin));
+        Assert.False(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(MirrorBox(0.0, 0.25, 0.6), tanH, tanV, margin));
         // Looking steeply down at the floor: the mirror is above the top edge.
-        Assert.False(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.0, 0.65, 0.05, r, tanH, tanV, margin));
+        Assert.False(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(MirrorBox(0.0, 0.65, 0.05), tanH, tanV, margin));
     }
 
     [Fact]
-    public void MirrorFrustum_SphereJustOutsideTheEdgeCountsAsVisibleWithinTheMargin()
+    public void MirrorFrustum_PointsJustOutsideTheEdgeCountAsVisibleWithinTheMargin()
     {
         const double tan45 = 1.0;
-        const double depth = 1.0;
         double margin = 5.0 * System.Math.PI / 180.0;
-        // Centre 3 deg outside the right edge (48 deg off axis), point-sized: inside the 5 deg margin.
-        double x3 = depth * System.Math.Tan(48.0 * System.Math.PI / 180.0);
-        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(x3, 0.0, -depth, 0.0, tan45, tan45, margin));
-        // 8 deg outside: hidden without a radius, visible once the sphere reaches back inside.
-        double x8 = depth * System.Math.Tan(53.0 * System.Math.PI / 180.0);
-        Assert.False(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(x8, 0.0, -depth, 0.0, tan45, tan45, margin));
-        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(x8, 0.0, -depth, 0.2, tan45, tan45, margin));
-        // A sphere around the eye is always visible; invalid input fails visible.
-        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.0, 0.0, 0.05, 0.1, tan45, tan45, 0.0));
-        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(double.NaN, 0.0, 1.0, 0.1, tan45, tan45, margin));
-        Assert.True(SpitfireCockpitMotionModel.IsSphereInPerspectiveView(0.0, 0.0, 1.0, 0.1, double.PositiveInfinity, tan45, margin));
+        static double X(double deg) => System.Math.Tan(deg * System.Math.PI / 180.0);
+        // 3 deg outside the right edge (48 deg off axis): inside the 5 deg margin.
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView([X(48.0), 0.0, -1.0], tan45, tan45, margin));
+        // 8 deg outside: hidden; visible once one corner reaches back inside.
+        Assert.False(SpitfireCockpitMotionModel.ArePointsInPerspectiveView([X(53.0), 0.0, -1.0], tan45, tan45, margin));
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(
+            [X(53.0), 0.0, -1.0, X(40.0), 0.0, -1.0], tan45, tan45, margin));
+        // Corners on opposite sides of the view (a box straddling it) are visible although
+        // none is inside: the box is hidden only when all corners are outside the same plane.
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView(
+            [X(60.0), 0.0, -1.0, -X(60.0), 0.0, -1.0], tan45, tan45, 0.0));
+        // Invalid input fails visible.
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView([double.NaN, 0.0, 1.0], tan45, tan45, margin));
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView([0.0, 0.0, 1.0], double.PositiveInfinity, tan45, margin));
+        Assert.True(SpitfireCockpitMotionModel.ArePointsInPerspectiveView([], tan45, tan45, margin));
     }
 
     [Fact]

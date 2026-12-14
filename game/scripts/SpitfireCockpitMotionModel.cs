@@ -251,36 +251,46 @@ public static class SpitfireCockpitMotionModel
     }
 
     /// <summary>
-    /// Conservative visibility test of a sphere against a symmetric perspective view frustum
-    /// (spec 0038 rear-view mirror skip). The centre is in camera space (the camera looks down
-    /// -Z); <paramref name="tanHalfWidth"/> and <paramref name="tanHalfHeight"/> are the
-    /// tangents of the horizontal and vertical half field of view (1 / P[0][0] and 1 / P[1][1]
-    /// of the projection), each widened by <paramref name="marginRad"/>. Only the four side
-    /// planes are tested, so a sphere around the eye or straddling the near plane is visible.
-    /// Any non-finite input returns true (render rather than risk a stale image).
+    /// Conservative visibility test of a convex point set (the corners of the mirror glass box)
+    /// against a symmetric perspective view frustum (spec 0038 rear-view mirror skip). The
+    /// points are in camera space (the camera looks down -Z), packed as x, y, z triples in
+    /// <paramref name="cameraSpaceXyz"/>; <paramref name="tanHalfWidth"/> and
+    /// <paramref name="tanHalfHeight"/> are the tangents of the horizontal and vertical half
+    /// field of view (1 / P[0][0] and 1 / P[1][1] of the projection), each widened by
+    /// <paramref name="marginRad"/>. The set is hidden only when every point lies outside the
+    /// same side plane; the near and far planes are not tested. Any non-finite input returns
+    /// true (render rather than risk a stale image).
     /// </summary>
-    public static bool IsSphereInPerspectiveView(
-        double centreX, double centreY, double centreZ, double radius,
-        double tanHalfWidth, double tanHalfHeight, double marginRad)
+    public static bool ArePointsInPerspectiveView(
+        ReadOnlySpan<double> cameraSpaceXyz, double tanHalfWidth, double tanHalfHeight, double marginRad)
     {
-        if (!double.IsFinite(centreX) || !double.IsFinite(centreY) || !double.IsFinite(centreZ)
-            || !double.IsFinite(radius) || !double.IsFinite(tanHalfWidth) || !double.IsFinite(tanHalfHeight)
+        if (cameraSpaceXyz.Length < 3 || !double.IsFinite(tanHalfWidth) || !double.IsFinite(tanHalfHeight)
             || !double.IsFinite(marginRad) || tanHalfWidth <= 0.0 || tanHalfHeight <= 0.0)
         {
             return true;
         }
 
         const double MaxHalfAngle = Math.PI * 0.5 - 1e-3;
-        double r = Math.Max(0.0, radius);
         double halfW = Math.Min(Math.Atan(tanHalfWidth) + Math.Max(0.0, marginRad), MaxHalfAngle);
         double halfH = Math.Min(Math.Atan(tanHalfHeight) + Math.Max(0.0, marginRad), MaxHalfAngle);
         double sinW = Math.Sin(halfW), cosW = Math.Cos(halfW);
         double sinH = Math.Sin(halfH), cosH = Math.Cos(halfH);
-        // Signed distance outside each side plane: unit normal (+-cos, sin) in the x-z or y-z plane.
-        return centreX * cosW + centreZ * sinW <= r
-            && -centreX * cosW + centreZ * sinW <= r
-            && centreY * cosH + centreZ * sinH <= r
-            && -centreY * cosH + centreZ * sinH <= r;
+        // A point is outside a side plane when its signed distance along the plane's unit
+        // normal (+-cos, sin) in the x-z or y-z plane is positive.
+        bool allRight = true, allLeft = true, allTop = true, allBottom = true;
+        for (int i = 0; i + 2 < cameraSpaceXyz.Length; i += 3)
+        {
+            double x = cameraSpaceXyz[i], y = cameraSpaceXyz[i + 1], z = cameraSpaceXyz[i + 2];
+            if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z))
+            {
+                return true;
+            }
+            allRight &= x * cosW + z * sinW > 0.0;
+            allLeft &= -x * cosW + z * sinW > 0.0;
+            allTop &= y * cosH + z * sinH > 0.0;
+            allBottom &= -y * cosH + z * sinH > 0.0;
+        }
+        return !(allRight || allLeft || allTop || allBottom);
     }
 
     /// <summary>

@@ -25,6 +25,13 @@ namespace IronSkies.Game.World;
 /// </summary>
 public sealed partial class StructureStreamer : Node3D
 {
+    /// <summary>
+    /// Visibility layer (user layer 17) of the streamed cell and block buildings, networks and
+    /// damage overlays. Every default camera draws it; the Spitfire rear-view mirror camera
+    /// leaves it out (spec 0038: at 192x64 px they were most of the mirror's GPU time).
+    /// </summary>
+    public const uint VisualLayer = 1u << 16;
+
     // Distance bands (metres, 3D camera distance in the shader; 2D focus distance
     // for loading). See docs/architecture/structures.md "Level of detail".
     private static float NearFadeStart => LodReference ? 9500.0f : 4000.0f;
@@ -4872,6 +4879,7 @@ public sealed partial class StructureStreamer : Node3D
                 var instance = new MultiMeshInstance3D
                 {
                     Name = $"Roof{(StructureCell.Roof)r}",
+                    Layers = VisualLayer,
                     Multimesh = multiMesh,
                     MaterialOverride = startOpaque ? palette.InstancedMaterialOpaque : palette.InstancedMaterial,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -5153,6 +5161,7 @@ public sealed partial class StructureStreamer : Node3D
                 instance = new MeshInstance3D
                 {
                     Name = surfaceName,
+                    Layers = VisualLayer,
                     Mesh = mesh,
                     MaterialOverride = effectiveMaterial,
                     CastShadow = shadows
@@ -6705,6 +6714,7 @@ public sealed partial class StructureStreamer : Node3D
         var instance = new MultiMeshInstance3D
         {
             Name = $"DamageOverlay_{kind}",
+            Layers = VisualLayer,
             Multimesh = mm,
             MaterialOverride = palette.DamagedInstancedMaterial,
             CastShadow = shadows
