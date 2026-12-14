@@ -196,6 +196,88 @@ With variable refresh a frame stays on screen for its own render interval, so th
 
 **Recommendation (owner decision; defaults not changed).** (1) Keep `on` / `off` as the default. A static cap is wrong for some GPUs: `half_refresh` would cut `High` from 130 to 80 fps on a card that holds 130 and does nothing on one that holds 56. What fits every machine is an automatic divisor cap, the largest `refresh/n` whose period covers the measured p95 frame time; it is not built and is the next step if the owner wants a default for high-refresh displays. (2) Owner's case (`Ultra`, about 56 fps, 160 Hz VRR display): **borderless fullscreen, VSync on, no cap**. VRR was engaged in every run, the cadence is uniform by construction, no cap is needed; the price is 4–8 % of frame rate at native 4K. If staying windowed: **VSync on + `third_refresh` (53 fps)** takes London clear `Ultra` from 2×/3×/4× `20/71/9 %` to 3× `92 %` (off-modal `28.6 → 7.9 %`, judder `3.85 → 2.58 ms`) for 4 % of frame rate; `High` windowed: `half_refresh` (80 fps), if uniform cadence is worth giving up 130 fps. Storm `Ultra` is not fixable with these settings (GPU over budget, lane L3). (3) `adaptive` equals `on` and `mailbox` equals `off` on this stack; they stay in the list for other platforms and can be hidden if the owner prefers a shorter menu.
 
+### L6 results
+
+**The 55–60 ms stall is airfield construction, not OSM.** `[stream] OSM focus update 54.0–57.5 ms` times the whole focus block of `StepPhysicsTick`, and `AirfieldStreamer.SetFocus` runs inside it: `Airfield.Build` (runway strip, aprons, perimeter track, structures, props, lights) ran synchronously, `25–55 ms` each, every time an airfield came inside the 28 km load radius. A per-call probe on every call of the block (`--scenario spit-side-london-storm`, High, 30 s, probe build) gave `af:Build 54.1 ms` of `55.6 ms` (airfields) against `0.00–0.05 ms` for the OSM, forest, structure, damage-FX and flak/searchlight calls; the other `~31 ms` line in every P0 log (Denham, at 29 s) is the same function. It is **not weather-specific**: P0's clear windows (25 s) ended before the next airfield; a 60 s clear window has three (Denham `31 ms`, North Weald `55 ms`, Panshanger `33 ms`, frames of `66.5` and `41.9 ms`). Phase costs of one build (`[l6-step]`, ms, Denham / North Weald): grade `0.4 / 0.8`, **runway strip `18.1 / 38.5`** (a `SurfaceTool` grid, six vertices per cell and four interop calls per vertex), aprons `5.0 / 5.0`, perimeter track `2.5 / 3.1`, structures `0.9 / 1.0`, props `1.2 / 1.8`, night lights `1.5 / 2.3`. The first airfield of a process costs `0.45–0.6 s` (GLB model loads, the spawn hand-off) and the spawn hand-off builds seven in a row (`25–125 ms` each after the first): unchanged, it is inside the load screen.
+
+**Change.** `Airfield.Build` now drains `Airfield.BuildSteps`, an iterator that yields after each phase and after every row of the runway, apron and track grids (same meshes, same order). `AirfieldStreamer` builds the node outside the tree, as before, one `1.5 ms` slice per frame (at least one step; charged to `StreamBudget`), and adds it, projects it and binds the cloud-shadow map when it is complete. Spawn and teleport (`immediate`) stay synchronous. The work is the same, `30–55 ms` per airfield, spread over 19–33 frames (`0.15–0.25 s`, the airfield lies 28 km away).
+
+| Run (probe build, High, Spitfire cockpit sideways, VSync off) | Longest frames before | after |
+| --- | --- | --- |
+| `tools/pacing_bench.sh $OUT --scenario spit-side-london-storm --quality high --seconds 30 --no-repeat` | `67.7 ms` (`physics_ms 56.7` at t = 24.4 s; `[stream] OSM focus update 55.6 ms`) | `23.4 ms` (a Gen1 collection, `15.1 ms` pause); no frame above 17 ms comes from an airfield; slices median `1.6 ms`, worst `3.0 ms` |
+| `… --scenario spit-side-london-clear --quality high --seconds 60 --no-repeat` | `66.5 ms` and `41.9 ms` (builds: `physics_ms 56.6` / `33.5`) | `26.2 ms` and `25.2 ms` (both Gen1 collections); slices median `1.6 ms`, worst `3.9 ms` (North Weald: the strip's `GenerateNormals` + `Commit`, one native call) |
+
+Logs and CSVs: `~/.cache/iron-skies/0038-l6-gc/s1` (before), `s5` (after, `af2`); per-frame explanation of the longest frames: `big.py`, `gcframes.py` in the same directory.
+
+**Allocation.** Method: temporary `GC.GetAllocatedBytesForCurrentThread()` probes (never committed) around every call of the visual block of `StepPhysicsTick`, every node's `_Process` that owns streaming, `AircraftVisual.UpdateFrom` and its parts, every step of a structure commit and every worker-thread work item; a table every 10 s. `spit-side-london-clear`, High, 60 s window (`--seconds 60`), main-thread allocation over the first 25 s `2.26 MB/s` (P0 `2.28`), over 60 s `1.46 MB/s`, all threads `6.7 / 5.7 MB/s`.
+
+*Top sites, main thread, before (KB per frame, intervals 1–5 = 50 s after the spawn interval; 134 fps, so 1 KB/frame = `0.13 MB/s`):*
+
+| # | Site | KB/frame | Note |
+| --- | --- | --- | --- |
+| 1 | `StructureStreamer` commit steps (`sj:CommitStep`) | `8.01` | per new surface a fresh zero `byte[]` pair (`32 B` per vertex, up to 3 MB) and, for every short last upload slice, a fresh exact-length pair (up to `300 KB`): the pools are keyed by exact length, so they almost never hit |
+| 2 | `StructureStreamer.AddBakedMesh` | `2.65` | bursty (`5.6 MB` in one call: `List<T>` growth of a rented block quadrant); not changed |
+| 3 | `ForestStreamer._Process` | `0.61` | steady (four `SetShaderParameter` calls and job polling); not changed |
+| 4 | `tick:total` (visual block, per frame) | `0.22` | steady; `0.11` is `TerrainWorld.SetFocus` (`SetShaderParameter` with a `Vector2`); in storm the weather update adds `0.10–0.13` |
+| 5 | `StructureStreamer.StartJob` | `0.21` | per job |
+| 6 | `StructureStreamer.PartitionQuadrants` | `0.15` | per block job |
+| 7 | `TerrainWorld._Process` | `0.09` | steady |
+| 8 | `StructureStreamer.AddLine` | `0.08` | per cell |
+| 9 | `sj:PrepareCommit` / `FinishCommit` | `0.02 / 0.01` | |
+| 10 | everything else (HUD, cockpit, weather, audio, input, camera) | `0.00` | the whole `AircraftVisual.UpdateFrom` tree allocates `0.00 KB` |
+
+So the allocator over a city is the structure streamer's commit path, not the cockpit (consistent with P0's `0.3 MB/s` floor over Sofia, where almost no cells stream; not re-measured). The worker threads allocate more than the main thread (they decide how often the GC runs): `w:struct.Decode` `17.6 KB/frame` (`2.3 MB/s`, one decode up to `14.6 MB`), `w:detail.DecodeHeight` `4.1` (`8.9 MB` per tile), `w:waterway.ComputeTileMesh` (storm: `11.9`, one call `84 ms`, `8.4 MB`), `w:terrain.BuildChunk` `0.5`, `w:forest.*` `0.4`; at spawn `w:farwater.Rasterize` `206 KB/frame` for 10 s.
+
+*Removed (one site per commit; the two rows were measured together, one run before and one after both):*
+
+| Commit | Site | Main thread, 50 s | Main thread total |
+| --- | --- | --- | --- |
+| `perf(structures): recycle the mesh upload slice buffers` | upload slices rent the full-size pair, upload through the `ReadOnlySpan` overloads | commit steps `8.01 → 0.04 KB/frame` (`52,850 → 266 KB`) with the next row | `1.63 → 0.60 MB/s` (60 s trace `1.481 → 0.537`); first 25 s `2.31 → 0.77` |
+| `perf(structures): one shared zero buffer for new mesh surfaces` | one array passed as a span for every new surface | `StructureStreamer._Process 11.12 → 3.12 KB/frame` | all threads `5.42 → 4.39 MB/s` |
+
+Not removed, with the reason: `AddBakedMesh` growth (needs the capacity estimate of a block quadrant from the decoder; bursty, `~0.35 MB/s`), the `0.1–0.6 KB/frame` steady sites (`~0.1 MB/s` together: they do not change the GC cadence), and the worker decode buffers.
+
+**Garbage collection.** *Why a collection still happens:* the gen0 budget on this machine is `48 MB` and a collection comes every `20–30 s` at `4.8–5.8 MB/s` from **all** threads (the LOH is `3.1–4.1 GB`, mostly resident terrain, forest and structure data, not broken down further, and is not collected in these); the main thread is now `0.54 MB/s` of `4.8 MB/s`, so removing its allocation cannot stop collections. A collection's pause is the copy of what is alive when it runs: `promoted 6.1 MB → 4.1 ms`, `11.9 MB → 12.4 ms`, about `1 ms per MB`, and what is alive is the streaming pipeline (decoded cells waiting for their commit, `2.3 MB/s` of worker decode output living a few seconds). Frames over `1.5×` the median caused by a collection: **2–3 per minute** in every London run (`4–5 ms`, `12–13 ms` and `17–21 ms` pauses; storm `2` per 30 s); the longest frame of a clear 60 s window is a Gen1 (`26 ms` before and after this lane's airfield fix; `15–17 ms` of it pause).
+
+*Knob A/B* (env var, same binary and flight as `s6`; `l6-gc` lines show what the runtime reports): 
+
+| Setting (60 s, London clear, High) | collections (Gen0 / Gen1) | pauses | longest frame | frames > 1.5× median from GC |
+| --- | --- | --- | --- | --- |
+| default (`gen0 48 MB`) | 3 / 2 | `4.1, 12.4, 20.9 ms` (`37.5` total) | `26.8 ms` | 2 per min |
+| `DOTNET_GCgen0MaxBudget=0x2000000` (32 MB), `0x1000000` (16 MB) | 3 / 2 | unchanged (`gen0 48 MB`): **not honoured** | `25.5`, `29.6` | 3, 2 |
+| `DOTNET_GCgen0size=0x10000000` (256 MB, previous build) | 1 / 0 | `31.1 ms` | `40.0 ms` | 1 |
+| `DOTNET_GCgen0size=0x1000000` (16 MB) | 7 / 3 | `2.3–8.0 ms` (`35.5` total) | **`16.3 ms`** | 2 |
+| `DOTNET_GCgen0size=0x400000` (4 MB) | 26 / 7 | `0.6–5.2 ms`, mostly `1–2` (`52.9` total) | **`15.0 ms`** | 5 |
+
+The same flight for **120 s** (`--seconds 120`, the acceptance window; the machine was quieter, p50 `6.75 ms`):
+
+| Setting | collections (Gen1) | pauses | longest frame | GC frames > 1.5× median | gen2 size |
+| --- | --- | --- | --- | --- | --- |
+| default (`gen0 48 MB`) | 4 (3) | `3.8, 10.7, 19.4, 18.9 ms` (`52.8` total) | `27.0 ms` | 3 | `152 → 179 MB` |
+| `GCgen0size=0x1000000` (16 MB) | 12 (6) | `2.5–15.0`, median `6.3` (`81.6` total) | `24.6 ms` | 6 | `→ 185 MB` |
+| `GCgen0size=0x400000` (4 MB) | 45 (10) | `0.6–4.4`, median `1.7`, none above `5 ms` (`86.4` total) | **`15.2 ms`** | 6 | `→ 193 MB` |
+
+**Owner's configuration (`Ultra`, London clear, 60 s, probe build; p50 `16.9 ms`, 56.6 fps).** Same collections, but a `2–8 ms` pause is no longer a visible frame:
+
+| Setting | collections | pauses | frames > 1.5× median from GC | longest GC frame |
+| --- | --- | --- | --- | --- |
+| default | 3 | `3.4, 11.7, 18.9 ms` | 1 | `30.3 ms` |
+| `GCgen0size=0x1000000` (16 MB) | 7 | `2.3–8.8 ms` | 0 | `25.0 ms` |
+| `GCgen0size=0x400000` (4 MB) | 26 | `0.7–3.8 ms` (`47.4` total) | 1 (`25.6 ms`, pause `3.8` + `5.2 ms` of physics) | `25.6 ms` |
+
+The longest frames at `Ultra` are **not** garbage collections: `35.4 / 34.3 ms` in the default run (`36.4 / 35.2` with 16 MB, `35.4 / 34.6` with 4 MB: deterministic, at t = 27.9 s and 31.2 s of the window) are `ForestStreamer._Process` taking `14–19 ms` of main-thread time (`st_forest_ms` in the trace) with zero allocation. With probes on the forest steps the time is inside `StepRoadside` (the roadside-poplar job: `17.8` and `14.3 ms`; every other forest step stays under `2.1 ms`, the `WriteBulk` uploads under `2.1 ms`). The cause inside it is not isolated (candidates: the budget is checked every 16 candidates while each calls `HeightAt`, `IsRoadsideBlocked` and `IsInResidentForest`; the bulk upload copies the whole layer capacity, `MaxPoplarMid = 24,576` instances). It is the next main-thread stall to remove at `Ultra`; not changed here. Logs: `s11`, `s11c`.
+
+
+*Shipping a knob.* `DOTNET_GCgen0size` is read from the environment only (the GC has no public config name for it). Adding `System.GC.Gen0Size` to the runtime config does not help: in this launch mode (`godot --path game`, how every measurement and the dev runs start) the project's `runtimeconfig.json` is not loaded at all (`AppContext.GetData("System.GC.Concurrent")` is `null` although the generated file says `true`; the csproj's `TieredCompilation=false` very likely does not apply either, not checked), and with the property added to the file the run equals the default (`s9`: 3 collections, pauses `5.3, 12.2, 22.6 ms`, gen0 `48 MB`, `gen0size.cfg` empty). An export does carry the file (`game/.godot/mono/temp/bin/ExportRelease/linux-x64/IronSkies.Game.runtimeconfig.json`: `System.GC.Concurrent: true`, `TieredCompilation: false`), so csproj settings reach exports, but the GC would still ignore a Gen0Size property there; an exported build was not run. What remains: a launch script that exports `DOTNET_GCgen0size=0x1000000` (a `tools/` script, a `.desktop` entry), or an in-process pacer (an induced `GC.Collect(0)` every N MB of `GC.GetTotalAllocatedBytes`, `Collect(1)` every few) which is a behaviour change for the owner to decide and is not built here.
+
+*Verdict.* The acceptance line "no GC pause > 2 ms in a 120 s steady flight" is **not met**, and the reason is structural: a collection's pause is the copy of what is alive (`~0.8–1 ms per MB promoted`; the 120 s default run promoted `6, 12, 27, 23 MB` for `3.8, 10.7, 19.4, 18.9 ms`), and what is alive is `6–27 MB` of streaming pipeline (decoded cells waiting for their commit, `2.3 MB/s` of worker decode output). The best tested setting is **`DOTNET_GCgen0size=0x400000` (4 MB)**: collections every `2.7 s` instead of every `~30 s`, no pause above `4.4 ms` (median `1.7`), longest frame of the 120 s flight `15.2 ms` instead of `27.0 ms`; the price is more collections (45 against 4; total pause `86` against `53 ms` per 120 s, `0.07 %` of the time) and a gen2 that grows faster (`+41` against `+27 MB` in 2 min; no gen2 collection happened in either, a longer flight was not run). 16 MB is in between and still has a `15 ms` pause. `GCgen0MaxBudget` has no effect, and the setting needs an environment variable, which the game cannot set for itself after the runtime has started. Collections cannot be removed from the main thread's side; that needs the worker decode output pooled (`StructureCell.Decode` records, the per-cell `float[]` instance buffers, `ReadAllBytes`), a refactor of its own and the next step.
+
+**Per-tick visual update (measured, not restructured).** `StepPhysicsTick` runs once per physics tick, `1.8` times per frame at High (`4–5` at Ultra), and its whole visual block runs each time; only the last run before a draw is seen. Per frame at High, London clear (`1.8` ticks): the tick `0.414 ms` (`0.23 ms` per tick), of which the simulation step loop `0.087`, `AircraftVisual.UpdateFrom` `0.073` (combat FX `0.009`, wheel FX `0.005`, engines `0.014`, exterior `0.023`, cockpit `0.018`), contrails + ground contact `0.082`, camera `0.029`, weather `0.023` (storm `0.13`), terrain/forest/structure/airfield/damage-FX/flak/OSM focus `0.015 + 0.010 + 0.003 + 0.002 + 0.001 + 0.002 + 0.001 = 0.034`, audio `0.006`, store visual `0.004`, render origin `0.001`; the remaining `~0.075 ms` is input, autopilot, weather sampling and obstacle prewarm before the loop. Allocation: `0.22 KB/frame` (terrain focus `0.11`, weather in storm). Everything after the sim step could run once per frame without changing any frame (`~0.28 ms` of which `(n−1)/n` is repeated: `~0.12 ms` at High, `~0.22 ms` at Ultra) provided the per-call side effects (contrail/smoke emission per `dt`, camera impulse, audio ramps) are made `dt`-independent first; the focus calls are the safest (`0.034 ms`, positions move `0.5 m` per tick). Not done: L1's render pose, L7 and L8 depend on the order.
+
+**Not done.** The brief's 250 m/s traversal (the Spitfire cruises at `123 m/s` and `--traversal-test` starts at the theatre's west edge, not over a city); Sofia, Ultra and storm runs after the allocation fix (only London clear High was re-measured; storm `2.65–2.84 MB/s` before); `TieredPGO` and concurrent-GC A/B (no signal expected: the pauses are blocking ephemeral collections); exported-build verification of a shipped knob (see above).
+
+Wiki delta proposal (`rendering-and-performance.md`, streaming rules): **Airfields are built in slices** (`Airfield.BuildSteps`: any new phase of an airfield build must `yield` between rows or phases, never a 20+ ms call); **buffers handed to `MeshSurfaceUpdate*Region` come from fixed-size pools and go through the `ReadOnlySpan` overloads**, and zero placeholders are one shared array; **GC cadence is set by the allocation of all threads, pause by what is alive** (~1 ms per MB promoted): count worker allocation (`GC.GetAllocatedBytesForCurrentThread` around each work item) before blaming the main thread; the P0 trace's `alloc_main_mb_s` alone cannot see it.
+
 ## Requirements and constraints
 
 - **Simulation untouched:** no change to `src/IronSkies.FlightModel/**` step results, tick rate, determinism or replay/takeoff goldens. Interpolation is a render-side read of two already-computed states.
@@ -217,7 +299,7 @@ Sub-tasks are lanes. Each lane works in its own worktree branched from `feature/
 | **L3** `0038-l3-gpu-budget` | Attribute `Ultra`/`High` GPU cost at 4K per feature; propose and implement a 4K rule for `Ultra` and storm-weather savings with measured image impact | Sonnet | P0 | [ ] |
 | **L4** `0038-l4-pacing-settings` | VSync mode and frame-rate cap settings (launcher + in-game, five locales); measure caps at refresh divisors and fullscreen/VRR; recommended default for high-refresh displays | Sonnet | P0 | [x] |
 | **L5** `0038-l5-render-thread` | A/B Godot's separate rendering thread; adopt only if clean | Sonnet | P0 | [ ] |
-| **L6** `0038-l6-gc` | Allocation audit over cities (`2.28 MB/s` over London), Gen0 budget A/B, the `55–60 ms` OSM focus stall | Sonnet | P0 | [ ] |
+| **L6** `0038-l6-gc` | Allocation audit over cities (`2.28 MB/s` over London), Gen0 budget A/B, the `55–60 ms` OSM focus stall | Sonnet | P0 | [x] |
 | **L7** `0038-l7-head-tracking` | Measure view judder with a synthetic 30/60/120 Hz OpenTrack feed; fix filtering if it shows | Sonnet | P0 | [ ] |
 | **L8** `0038-l8-frame-clock` | Frame-clock policy (Godot's delta smoothing runs the game clock `1.0–1.3 %` fast off a held cadence), `auto` frame-rate cap at the largest refresh divisor the GPU holds, exact non-integer divisors | Opus | L1, L4 | [ ] |
 | **INT** | Orchestrator: merge lanes, re-run the full matrix, full gate, report | Fable | all | [ ] |
@@ -255,3 +337,4 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 - 2026-12-14 — `feature/0038-frame-pacing` — L1 merged after the orchestrator's re-run (held refresh: `latest` 2.083 ms, `interpolate` 0.044 ms, `extrapolate` 0.005 ms); motion criterion amended to the held-refresh metric.
 - 2026-12-14 — `feature/0038-l4-pacing-settings` — L4: VSync mode and Frame-rate limit settings (launcher + in-game, five locales, defaults unchanged), `--pacing-cap` / `--pacing-window-mode`, `tools/pacing_settings_bench.sh`, `pacing_modes_table.py`, read-only `drm_vrr_probe.py`; measured caps at refresh divisors, adaptive/mailbox and fullscreen/VRR; recommendation left to the owner.
 - 2026-12-14 — `feature/0038-frame-pacing` — L4 merged after the orchestrator's re-run on top of L1 (London `Ultra` windowed VSync on: off-modal `28.0 %` uncapped, `7.7 %` with `third_refresh`; fullscreen `VRR_ENABLED=1`); lane L8 (frame clock, automatic cap) added.
+- 2026-12-14 — `feature/0038-l6-gc` — L6: the `55–60 ms` "OSM focus" stall is synchronous airfield construction (`Airfield.Build`, `25–55 ms`, clear weather too); airfields now build in `1.5 ms` slices (`Airfield.BuildSteps`, `AirfieldStreamer._Process`); structure-streamer surface/upload buffers recycled (commit-step allocation `8.01 → 0.04 KB/frame`, main thread `2.3 → 0.8 MB/s` over the first 25 s of London); allocation and GC audit with worker-thread attribution, `DOTNET_GCgen0size=0x400000` measured (longest frame of a 120 s flight `27.0 → 15.2 ms`, needs an environment variable, not shipped); `Ultra` roadside-forest stall (`14–18 ms`) found, not fixed.
