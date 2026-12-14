@@ -84,6 +84,14 @@ public sealed partial class StructureStreamer : Node3D
                 : null
             : null;
         Color palette = LandmarkColour(landmark);
+        float? reservoirLocal = null;
+        float? crestLocal = null;
+        if (string.Equals(landmark.Kind, "dam", StringComparison.OrdinalIgnoreCase)
+            && DamConfigCatalog.TryGet(landmark.Id, out DamConfig damCfg))
+        {
+            reservoirLocal = (float)damCfg.ReservoirWaterLevelM - baseY;
+            crestLocal = (float)damCfg.CrestAltitudeM - baseY;
+        }
         var parameters = new LandmarkKit.Params
         {
             Chimneys = landmark.Chimneys,
@@ -107,6 +115,8 @@ public sealed partial class StructureStreamer : Node3D
             WaterDegrees = landmark.WaterDegrees,
             Key = landmark.Key,
             Water = water,
+            ReservoirWaterLevelMeters = reservoirLocal,
+            CrestAltitudeMeters = crestLocal,
         };
         byte archIdx = DestructionConfig.ArchetypeIndexForName(landmark.Kind);
         float rubbleHeightM = _destructionState is not null

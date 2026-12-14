@@ -275,7 +275,7 @@ public readonly record struct PersistentLandmarkEntry(
 ///   <item><description>Zero managed heap allocations on apply, fire step, query, and hash after warm-up (ADR-0007).</description></item>
 /// </list>
 /// </summary>
-public sealed class WorldDestructionState : IBuildingDamageReader
+public sealed partial class WorldDestructionState : IBuildingDamageReader, ISegmentedDamageReader
 {
     public const int DefaultMaxTrackedPerCell = 1024;
     public const int DefaultMaxTrackedGlobal = 65536;
@@ -482,9 +482,8 @@ public sealed class WorldDestructionState : IBuildingDamageReader
         _totalTrackedBuildings = 0;
         _activeFireCount = 0;
         _touchCounter = 0;
+        ResetSegmented();
     }
-
-    /// <summary>
     /// Maps cell-local metres (<c>[0, 2000)</c>, clamped for cell-edge overhangs) to the
     /// 16x16 razed sub-sector index <c>(sy &lt;&lt; 4) | sx</c> in <c>[0, 255]</c>.
     /// </summary>
@@ -968,12 +967,11 @@ public sealed class WorldDestructionState : IBuildingDamageReader
     /// </summary>
     public int StepFire(uint currentTick)
     {
-        if (_activeFireCount == 0)
+        if (_activeFireCount == 0 && _segmentedFireCount == 0)
         {
             return 0;
         }
-
-        int transitions = 0;
+        int transitions = StepSegmentedFire(currentTick);
 
         for (int c = 0; c < _cellCount; c++)
         {
@@ -2098,8 +2096,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
             hash = MixU64(hash, e.Key);
             hash = MixU32(hash, e.Flags.Raw);
         }
-
-        return hash;
+        return HashSegmentedWireState(hash);
     }
 
     private void UpdateFireCounts(CellState cell, FireState prev, FireState next)
@@ -2216,8 +2213,7 @@ public sealed class WorldDestructionState : IBuildingDamageReader
                 hash = MixU32(hash, e.FireStartTick);
             }
         }
-
-        return hash;
+        return HashSegmentedState(hash);
     }
 
     // ------------------------------------------------------------------ cap enforcement helpers

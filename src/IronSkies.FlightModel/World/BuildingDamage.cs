@@ -231,6 +231,7 @@ public sealed class DestructionConfig
     public int ActiveFireSeconds { get; }
     public int SmoulderingSeconds { get; }
     public BuildingArchetypeHardness DefaultHardness { get; }
+    public SegmentedDestructionConfig Segmented { get; }
 
     public int ArchetypeCount => _byName.Count;
 
@@ -242,6 +243,27 @@ public sealed class DestructionConfig
         int smoulderingSeconds,
         BuildingArchetypeHardness defaultHardness,
         IReadOnlyDictionary<string, BuildingArchetypeHardness> archetypes)
+        : this(
+            lightThresholdPercent,
+            guttedThresholdPercent,
+            rubbleThresholdPercent,
+            activeFireSeconds,
+            smoulderingSeconds,
+            defaultHardness,
+            archetypes,
+            SegmentedDestructionConfig.Default)
+    {
+    }
+
+    public DestructionConfig(
+        int lightThresholdPercent,
+        int guttedThresholdPercent,
+        int rubbleThresholdPercent,
+        int activeFireSeconds,
+        int smoulderingSeconds,
+        BuildingArchetypeHardness defaultHardness,
+        IReadOnlyDictionary<string, BuildingArchetypeHardness> archetypes,
+        SegmentedDestructionConfig? segmented)
     {
         if (rubbleThresholdPercent < 0
             || guttedThresholdPercent <= rubbleThresholdPercent
@@ -273,6 +295,7 @@ public sealed class DestructionConfig
         ActiveFireSeconds = activeFireSeconds;
         SmoulderingSeconds = smoulderingSeconds;
         DefaultHardness = defaultHardness;
+        Segmented = segmented ?? SegmentedDestructionConfig.Default;
 
         _byName = new Dictionary<string, BuildingArchetypeHardness>(
             archetypes.Count, StringComparer.OrdinalIgnoreCase);
@@ -553,8 +576,30 @@ public static class DestructionConfigLoader
             activeSec,
             smoulderSec,
             defaultHardness,
-            map);
+            map,
+            ToSegmented(dto.BridgesAndDams));
     }
+
+    private static SegmentedDestructionConfig ToSegmented(BridgesAndDamsDto? s) => s is null
+        ? SegmentedDestructionConfig.Default
+        : new SegmentedDestructionConfig
+        {
+            BridgeLightHp = s.BridgeLightHp,
+            BridgeSteelHp = s.BridgeSteelHp,
+            BridgeMasonryHp = s.BridgeMasonryHp,
+            BridgePierHp = s.BridgePierHp,
+            DamGravityBayHp = s.DamGravityBayHp,
+            DamArchBayHp = s.DamArchBayHp,
+            DamEarthBayHp = s.DamEarthBayHp,
+            DamagedThresholdPercent = s.DamagedThresholdPercent,
+            ArchDamFlankCascadeRatio = s.ArchDamFlankCascadeRatio,
+            HydrostaticDepthFactorPerMeter = s.HydrostaticDepthFactorPerMeter,
+            HydrostaticMaxBoost = s.HydrostaticMaxBoost,
+            MinBlastDamage = s.MinBlastDamage,
+            FloodDestroyMinDepthM = s.FloodDestroyMinDepthM,
+            FloodDestroyMinSpeedMps = s.FloodDestroyMinSpeedMps,
+            FloodDamagePerSecond = s.FloodDamagePerSecond,
+        };
 
     private static BuildingArchetypeHardness ToHardness(ArchetypeHardnessDto row, string id)
     {
@@ -580,6 +625,7 @@ internal sealed class DestructionConfigDto
     public string? Notes { get; init; }
     public StageThresholdsDto? StageThresholds { get; init; }
     public FireTimingDto? Fire { get; init; }
+    public BridgesAndDamsDto? BridgesAndDams { get; init; }
     public ArchetypeHardnessDto? Default { get; init; }
     public ArchetypeHardnessDto[]? Archetypes { get; init; }
 }
@@ -607,6 +653,26 @@ internal sealed class ArchetypeHardnessDto
     public double FireChance { get; init; }
     public double RubbleHeightM { get; init; } = DestructionConfig.DefaultRubbleHeightM;
     public string? Notes { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed class BridgesAndDamsDto
+{
+    public int BridgeLightHp { get; init; } = 600;
+    public int BridgeSteelHp { get; init; } = 1800;
+    public int BridgeMasonryHp { get; init; } = 2600;
+    public int BridgePierHp { get; init; } = 1600;
+    public int DamGravityBayHp { get; init; } = 7500;
+    public int DamArchBayHp { get; init; } = 5000;
+    public int DamEarthBayHp { get; init; } = 11000;
+    public double DamagedThresholdPercent { get; init; } = 65.0;
+    public double ArchDamFlankCascadeRatio { get; init; } = 0.40;
+    public double HydrostaticDepthFactorPerMeter { get; init; } = 0.033;
+    public double HydrostaticMaxBoost { get; init; } = 1.825;
+    public double MinBlastDamage { get; init; } = 50.0;
+    public double FloodDestroyMinDepthM { get; init; } = 2.0;
+    public double FloodDestroyMinSpeedMps { get; init; } = 4.0;
+    public double FloodDamagePerSecond { get; init; } = 850.0;
 }
 
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
