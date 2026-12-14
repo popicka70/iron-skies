@@ -207,9 +207,9 @@ With variable refresh a frame stays on screen for its own render interval, so th
 | `tools/pacing_bench.sh $OUT --scenario spit-side-london-storm --quality high --seconds 30 --no-repeat` | `67.7 ms` (`physics_ms 56.7` at t = 24.4 s; `[stream] OSM focus update 55.6 ms`) | `23.4 ms` (a Gen1 collection, `15.1 ms` pause); no frame above 17 ms comes from an airfield; slices median `1.6 ms`, worst `3.0 ms` |
 | `… --scenario spit-side-london-clear --quality high --seconds 60 --no-repeat` | `66.5 ms` and `41.9 ms` (builds: `physics_ms 56.6` / `33.5`) | `26.2 ms` and `25.2 ms` (both Gen1 collections); slices median `1.6 ms`, worst `3.9 ms` (North Weald: the strip's `GenerateNormals` + `Commit`, one native call) |
 
-Logs and CSVs: `~/.cache/iron-skies/0038-l6-gc/s1` (before), `s5` (after, `af2`); per-frame explanation of the longest frames: `big.py`, `gcframes.py` in the same directory.
+Logs and CSVs: `~/.cache/iron-skies/0038-l6-gc/s1` (before), `s5` (after, `af2`); per-frame explanation of the longest frames: `big.py`, `gcframes.py` in the same directory. **Final tree, no probes** (`s12`, after build and unit tests): storm High 30 s longest frame `23.7 ms` (two collections, pauses `16.7` and `12.4 ms`), no `[stream] OSM focus update` line, p50/p95/p99 `9.22 / 12.83 / 13.38 ms`; clear High 60 s longest `24.3 ms` (a Gen1, `19.6 ms` pause), no stall line, p50/p95/p99 `7.26 / 10.27 / 11.01 ms` (P0: `7.46 / 10.29 / 10.94`), spike `3.0 ms` (the mirror's, lane L2).
 
-**Allocation.** Method: temporary `GC.GetAllocatedBytesForCurrentThread()` probes (never committed) around every call of the visual block of `StepPhysicsTick`, every node's `_Process` that owns streaming, `AircraftVisual.UpdateFrom` and its parts, every step of a structure commit and every worker-thread work item; a table every 10 s. `spit-side-london-clear`, High, 60 s window (`--seconds 60`), main-thread allocation over the first 25 s `2.26 MB/s` (P0 `2.28`), over 60 s `1.46 MB/s`, all threads `6.7 / 5.7 MB/s`.
+**Allocation.** Method: temporary `GC.GetAllocatedBytesForCurrentThread()` probes (never committed) around every call of the visual block of `StepPhysicsTick`, every node's `_Process` that owns streaming, `AircraftVisual.UpdateFrom` and its parts, every step of a structure commit and every worker-thread work item; a table every 10 s. `spit-side-london-clear`, High, 60 s window (`--seconds 60`), main-thread allocation over the first 25 s `2.26 MB/s` (P0 `2.28`), over 60 s `1.46 MB/s`, all threads `6.7 / 5.7 MB/s`; storm, 30 s: `2.65–2.84 MB/s` (P0 `2.67`).
 
 *Top sites, main thread, before (KB per frame, intervals 1–5 = 50 s after the spawn interval; 134 fps, so 1 KB/frame = `0.13 MB/s`):*
 
@@ -232,7 +232,7 @@ So the allocator over a city is the structure streamer's commit path, not the co
 
 | Commit | Site | Main thread, 50 s | Main thread total |
 | --- | --- | --- | --- |
-| `perf(structures): recycle the mesh upload slice buffers` | upload slices rent the full-size pair, upload through the `ReadOnlySpan` overloads | commit steps `8.01 → 0.04 KB/frame` (`52,850 → 266 KB`) with the next row | `1.63 → 0.60 MB/s` (60 s trace `1.481 → 0.537`); first 25 s `2.31 → 0.77` |
+| `perf(structures): recycle the mesh upload slice buffers` | upload slices rent the full-size pair, upload through the `ReadOnlySpan` overloads | commit steps `8.01 → 0.04 KB/frame` (`52,850 → 266 KB`) with the next row | `1.63 → 0.60 MB/s` (60 s trace `1.481 → 0.537`); first 25 s `2.31 → 0.77` (final tree, no probes: `0.75`; storm first 25 s `2.65 → 0.99`) |
 | `perf(structures): one shared zero buffer for new mesh surfaces` | one array passed as a span for every new surface | `StructureStreamer._Process 11.12 → 3.12 KB/frame` | all threads `5.42 → 4.39 MB/s` |
 
 Not removed, with the reason: `AddBakedMesh` growth (needs the capacity estimate of a block quadrant from the decoder; bursty, `~0.35 MB/s`), the `0.1–0.6 KB/frame` steady sites (`~0.1 MB/s` together: they do not change the GC cadence), and the worker decode buffers.
@@ -246,7 +246,7 @@ Not removed, with the reason: `AddBakedMesh` growth (needs the capacity estimate
 | default (`gen0 48 MB`) | 3 / 2 | `4.1, 12.4, 20.9 ms` (`37.5` total) | `26.8 ms` | 2 per min |
 | `DOTNET_GCgen0MaxBudget=0x2000000` (32 MB), `0x1000000` (16 MB) | 3 / 2 | unchanged (`gen0 48 MB`): **not honoured** | `25.5`, `29.6` | 3, 2 |
 | `DOTNET_GCgen0size=0x10000000` (256 MB, previous build) | 1 / 0 | `31.1 ms` | `40.0 ms` | 1 |
-| `DOTNET_GCgen0size=0x1000000` (16 MB) | 7 / 3 | `2.3–8.0 ms` (`35.5` total) | **`16.3 ms`** | 2 |
+| `DOTNET_GCgen0size=0x1000000` (16 MB) | 7 / 3 | `2.3–8.0 ms` (`35.5` total); repeat on the final tree `3.1–12.8 ms` (`46.2`) | **`16.3 ms`**; repeat `18.6` | 2; repeat 3 |
 | `DOTNET_GCgen0size=0x400000` (4 MB) | 26 / 7 | `0.6–5.2 ms`, mostly `1–2` (`52.9` total) | **`15.0 ms`** | 5 |
 
 The same flight for **120 s** (`--seconds 120`, the acceptance window; the machine was quieter, p50 `6.75 ms`):
