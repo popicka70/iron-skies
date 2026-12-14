@@ -22,7 +22,6 @@
     "game/scripts/World/MapEditorController.cs": 1394,
     "game/scripts/World/OsmDetail.cs": 1503,
     "game/scripts/World/StructureStreamer.cs": 7743,
-    "game/scripts/World/TerrainWorld.cs": 3228,
     "game/scripts/World/TiledDetailTerrain.cs": 1735,
     "game/scripts/World/VolumetricCloudsCompositorEffect.cs": 1603,
     "src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs": 2372,
