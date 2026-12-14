@@ -141,7 +141,7 @@ public partial class Main : Node3D
             && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
             && !_formationTest && !_warmupTest && !_benchmarkMode && !_perfBox
             && !_replaying && !_structuresTest && !_forestsTest && !_traversalTest
-            && !_destructionTest;
+            && !_destructionTest && !_bridgeDamTest && !_bridgeDamVisualProof;
         if (allowScriptedMission)
         {
             ScriptedMissionEntry? scriptedEntry = MissionCatalogLoader.FindById(requestedMissionId);
@@ -272,7 +272,7 @@ public partial class Main : Node3D
         }
 
         if (_strikeTest || _gunnerTest || _perfBox || _replaying || _warmupTest
-            || _benchmarkMode || _destructionTest || _takeoffTest || _formationTest
+            || _benchmarkMode || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _takeoffTest || _formationTest
             || _missionTest || _milanRoute || _damageTest)
         {
             _scenario = SingleMissionScenarioModel.Default;
@@ -282,7 +282,7 @@ public partial class Main : Node3D
         _banditCount = _replaying ? 0 : int.TryParse(
             ReadUserOption("--bandits"), out int bandits)
             ? System.Math.Clamp(bandits, 0, 6)
-            : _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode || _destructionTest ? 0
+            : _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof ? 0
             : _scriptedMission is not null ? System.Math.Clamp(_scriptedMission.Bandits, 0, ScriptedMissionCatalog.MaxBandits)
             : _hasScenarioOverride ? _scenario.DefaultBandits
             : _strikeStart || _huntStart ? 2 : 1;
@@ -298,7 +298,7 @@ public partial class Main : Node3D
         {
             _wingmanCount = int.TryParse(ReadUserOption("--wingmen"), out int wingmen)
                 ? System.Math.Clamp(wingmen, 0, 3)
-                : _duel || _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode || _destructionTest ? 0
+                : _duel || _strikeTest || _gunnerTest || _warmupTest || _benchmarkMode || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof ? 0
                 : _scriptedMission is not null ? System.Math.Clamp(_scriptedMission.Escorts, 0, ScriptedMissionCatalog.MaxEscorts)
                 : _hasScenarioOverride ? _scenario.DefaultWingmen
                 : 2;
@@ -532,7 +532,7 @@ public partial class Main : Node3D
         {
             ConfigureTraversalPath();
         }
-        if (_structures.IsEnabled || _obstacles is StructureObstacleField || _sessionPersistence is not null || _destructionTest)
+        if (_structures.IsEnabled || _obstacles is StructureObstacleField || _sessionPersistence is not null || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof)
         {
             DestructionConfig destructionConfig = StructureObstacleBootstrap.LoadDestructionConfig();
             _sessionDestructionState = new WorldDestructionState(destructionConfig);
@@ -787,7 +787,7 @@ public partial class Main : Node3D
         _cockpitImpulseSuppressed = _lockCockpitLook
             || DisplayServer.GetName() == "headless"
             || _takeoffTest || _missionTest || _strikeTest || _formationTest
-            || _gunnerTest || _destructionTest || _damageTest
+            || _gunnerTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _damageTest
             || _structuresTest || _forestsTest || _traversalTest
             || _warmupTest || _benchmarkMode || _perfBox
             || _mapEditorSmoke
@@ -801,7 +801,7 @@ public partial class Main : Node3D
             && (_takeoffTest || _formationTest
                 || (_strikeTest && _strikeShotsDir is null)
                 || (_gunnerTest && _gunnerShotsDir is null)
-                || _missionTest || _destructionTest);
+                || _missionTest || _destructionTest || _bridgeDamTest);
         if (_headlessFastForward)
         {
             Engine.MaxFps = 0;
@@ -847,6 +847,12 @@ public partial class Main : Node3D
         if (ReadUserOption("--menu-shot") is { } menuShot)
         {
             CaptureInGameMenu(menuShot, HasUserFlag("--menu-confirm"));
+        }
+
+        if (_bridgeDamVisualProof && !_bridgeDamProofStarted)
+        {
+            _bridgeDamProofStarted = true;
+            _ = RunBridgeDamVisualProofAsync();
         }
 
         if (ReadUserOption("--terrain-lod-capture") is { } terrainLodPlan)

@@ -77,6 +77,12 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
                 continue;
             }
 
+            if (Globe is null && (Math.Abs(info.Centre.X) > map.HalfExtent - 100.0
+                || Math.Abs(info.Centre.Y) > map.HalfExtent - 100.0))
+            {
+                continue;
+            }
+
             var ringEN = new double[info.Ring.Length * 2];
             for (int r = 0; r < info.Ring.Length; r++)
             {
@@ -226,10 +232,12 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
             float breach = (float)breachD;
             float age = (float)ageD;
             float drawdown = (float)drawdownD;
-            if (Mathf.Abs(drawdown - d.LastDrawdownM) > 0.02f && d.ReservoirNode is not null)
+            float maxVisualDrop = (float)Math.Max(0.25, d.Reservoir.WaterLevelM - d.Reservoir.ValleyFloorM - 0.35);
+            float visualDrawdown = Math.Min(drawdown, maxVisualDrop);
+            if (Mathf.Abs(visualDrawdown - d.LastDrawdownM) > 0.02f && d.ReservoirNode is not null)
             {
-                d.LastDrawdownM = drawdown;
-                d.ReservoirNode.SetInstanceShaderParameter("level_offset", drawdown);
+                d.LastDrawdownM = visualDrawdown;
+                d.ReservoirNode.SetInstanceShaderParameter("level_offset", visualDrawdown);
             }
 
             d.TimeSinceFloodRebuild += (float)deltaSeconds;
@@ -279,17 +287,28 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
                 float z0 = (float)-(oN + r * cs - refN) + padS;
                 float z1 = (float)-(oN + (r + 1) * cs - refN) - padN;
 
+                float upE = (float)d.UpstreamEast;
+                float upN = (float)d.UpstreamNorth;
+                Vector2 v0 = ClampToWall(x0, z0, upE, upN, out float d0);
+                Vector2 v1 = ClampToWall(x1, z0, upE, upN, out float d1);
+                Vector2 v2 = ClampToWall(x1, z1, upE, upN, out float d2);
+                Vector2 v3 = ClampToWall(x0, z1, upE, upN, out float d3);
+                if (d0 < -2.0f && d1 < -2.0f && d2 < -2.0f && d3 < -2.0f)
+                {
+                    continue;
+                }
+
                 int baseIdx = verts.Count;
-                verts.Add(new Vector3(x0, waterY, z0));
-                verts.Add(new Vector3(x1, waterY, z0));
-                verts.Add(new Vector3(x1, waterY, z1));
-                verts.Add(new Vector3(x0, waterY, z1));
+                verts.Add(new Vector3(v0.X, waterY, v0.Y));
+                verts.Add(new Vector3(v1.X, waterY, v1.Y));
+                verts.Add(new Vector3(v2.X, waterY, v2.Y));
+                verts.Add(new Vector3(v3.X, waterY, v3.Y));
 
                 for (int k = 0; k < 4; k++) normals.Add(Vector3.Up);
-                uvs.Add(new Vector2(x0, z0));
-                uvs.Add(new Vector2(x1, z0));
-                uvs.Add(new Vector2(x1, z1));
-                uvs.Add(new Vector2(x0, z1));
+                uvs.Add(v0);
+                uvs.Add(v1);
+                uvs.Add(v2);
+                uvs.Add(v3);
 
                 indices.Add(baseIdx);
                 indices.Add(baseIdx + 1);
@@ -325,6 +344,18 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
         AddChild(node);
         Globe?.Place(node, refE, refN, exactMesh: true);
         return node;
+
+        static Vector2 ClampToWall(float vx, float vz, float upE, float upN, out float rawDot)
+        {
+            rawDot = vx * upE - vz * upN;
+            if (rawDot < -1.5f)
+            {
+                float shift = -1.5f - rawDot;
+                vx += upE * shift;
+                vz -= upN * shift;
+            }
+            return new Vector2(vx, vz);
+        }
     }
 
     private void RebuildBreachVisuals(DamEntry d, float breach, float age, float drawdown)
@@ -477,7 +508,8 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
             double lN = sec.CenterNorth + perpN * lW - d.WallNorth;
             double rE = sec.CenterEast - perpE * rW - d.WallEast;
             double rN = sec.CenterNorth - perpN * rW - d.WallNorth;
-            float y = (float)floodZ;
+            double demCenter = _map?.HeightAt(sec.CenterEast, sec.CenterNorth) ?? sec.ThalwegElevationM;
+            float y = (float)Math.Max(floodZ, demCenter + 0.9);
 
             verts.Add(new Vector3((float)lE, y, (float)-lN));
             verts.Add(new Vector3((float)rE, y, (float)-rN));

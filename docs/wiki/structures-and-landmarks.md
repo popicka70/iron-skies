@@ -1,22 +1,25 @@
 ---
-updated: 2026-12-13
+updated: 2026-12-14
 covers:
   - "tools/mapgen/**"
   - "theatres/**"
   - "tools/blender/build_*landmark*.py"
   - "tools/check_structures.py"
   - "game/assets/landmarks/**"
+  - "game/assets/structures/dams.json"
   - "docs/structures-playbook.md"
 related_adrs:
   - "0011"
   - "0013"
   - "0015"
   - "0016"
+  - "0023"
 related_specs:
   - "0009"
   - "0010"
   - "0022"
   - "0025"
+  - "0040"
 ---
 
 # World Structures & Historical Landmarks
@@ -34,17 +37,21 @@ Compact L2 operational guide for continental OSM structures (`0009`/`0010`) and 
 
 - **Regional authenticity & polish:** Owner explicitly prioritizes iconic European/North African landmarks matching real architecture (e.g., Prague Castle, Slovakian landmarks, Egyptian pyramids rendered as stepped/true pyramids rather than generic box buildings).
 - **Use capable spatial models for flagship landmarks:** Assign flagship landmark geometry/proportion passes to Claude or `grog3d` multi-angle evaluation when available; verify every landmark visually against cropped reference images before merging.
-- **Destruction parity (spec 0022):** Buildings stream cleanly in 2 km cells / 8 km L2 blocks with CW `cull_back` winding and integrate with `StructureObstacleField` and `DestructionNetProtocol`.
+- **Destruction parity (spec 0022 / 0040):** Buildings stream cleanly in 2 km cells / 8 km L2 blocks with CW `cull_back` winding and integrate with `StructureObstacleField` and `DestructionNetProtocol`. Bridges and dams use progressive multi-section state (`<= 8` spans/bays in `WorldDestructionState.Segmented.cs`, wire message `TypeStructSegmented = 25`), where collapsing one span opens a passable gap (`ObstacleBox.EffectiveTopZ(SectionStage)`) while leaving surviving neighbor spans solid and pier collapses cascade onto adjacent bays.
+- **Bridge water clearance (spec 0040, `BridgeGeometry.cs`, `IWaterSurfaceProvider`):** Riverbeds under waterways carve below water level (`CarvedTerrain`). Generic cell bridges (`StructureNetwork.Bridges.cs`), procedural bridges (`LandmarkKit.BridgesAndDams.cs`), and authored GLB bridge landmarks (`StructureStreamer.LandmarkMeshes.cs`) must query `IWaterSurfaceProvider` (`WaterwayData` + legacy `RiverCarver.IsInLegacyRiverChannel` + `DamReservoirAndFloodRenderer`) and seat decks above the water surface rather than raw carved terrain.
+- **Dam calibration, reservoirs & flood waves (`game/assets/structures/dams.json`, `DamHydrology.cs`, `DamReservoirAndFloodRenderer.cs`):** All 7 dams load waterline/crest overrides and reservoir/flood tuning from `dams.json`. Demolished historical 1944 reservoirs (`barrage-de-vezins`, `barrage-de-la-roche-qui-boit`) and upstream gap seals behind dam faces are restored from DEM contours (`ReservoirGrid.BuildContour`), clamped cleanly at the wall plane, while breached bays spawn cascading waterfalls (`flood_water.gdshader`) and terrain-following valley flood waves (`FloodChannel.TraceValley`) that draw down the lake, immerse aircraft/ordnance via `CarvedTerrain.DynamicWaterSampler`, and collapse flooded downstream buildings (`StepDamFloodDestruction`).
 - **No riverborne OSM buildings (`StructureStreamer.cs`, `WaterwayData.cs`, `era/england.toml`):** `StructureStreamer.Decode()` skips generic instanced/baked buildings whose centre lies inside an installed `WaterwayData` (`WS01`) polygon (`WaterwayData.Tile.ContainsPoint`), while `england.toml` adds pre-`[keep]` `[drop]` tags for ships/houseboats/floating piers (`building=ship|houseboat|bridge`, `man_made=pier`, `floating=yes`), keeping authored landmarks and bridge decks intact.
 
 ## Key Entry Points
 
 - Full L3 playbook & recipes: [`docs/structures-playbook.md`](../structures-playbook.md)
 - Pipeline scripts: `tools/mapgen/build_structures.py`, `tools/mapgen/landmarks.py`, `tools/check_structures.py`
+- Destruction & hydrology configs: `game/assets/structures/destruction.json`, `game/assets/structures/dams.json`
 - Region specs: `theatres/<id>/structures.toml`, `theatres/structures-regions.toml`
 
 ## Verification
 
 - `python3 -m unittest discover -s tests/python`
 - `python3 tools/check_structures.py --digest <bundle>/manifest.json`
-- `python3 tools/check_licenses.py` and in-game flyover verification around `start_locations_landmarks.json`.
+- `python3 tools/check_licenses.py` and in-game flyover verification around `start_locations_landmarks.json`
+- `godot --headless --path game scenes/Main.tscn -- --bridge-dam-test` (plus `--globe --start landmark-barrage-de-vezins`) and `./tools/net_destruction_test.sh 7805`

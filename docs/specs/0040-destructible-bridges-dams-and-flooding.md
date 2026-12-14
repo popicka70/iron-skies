@@ -1,6 +1,6 @@
 # 0040 — Destructible Bridges & Dams, Reservoir Restoration, Bridge Seating & Dam-Breach Flooding
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-14
 **Area:** world, combat, net, rendering, tools
 
@@ -35,13 +35,13 @@ Fix partially sunk bridges and dry/unfilled 1944 dam reservoirs across the Europ
 ## Plan
 
 1. [x] Step 1 — Branch setup, Spec 0040, and ADR-0023.
-2. [ ] Step 2 — Unified bridge water-clearance geometry (`BridgeGeometry.cs`, `IWaterSurfaceProvider`), `StructureNetwork.Bridges.cs` split, landmark bridge & GLB seating fixes, and `DamGeometry` crest/waterline clamping.
-3. [ ] Step 3 — Data-driven `dams.json` + `destruction.json` `bridgesAndDams` config, engine-free `SegmentedDamage` + `WorldDestructionState.Segmented.cs`, and `DamHydrology.cs` (DEM reservoir contour BFS + downstream valley flood wave).
-4. [ ] Step 4 — Per-section bridge & dam `ObstacleBox`es (`BridgeObstacles.cs`, `LandmarkBridgeDamObstacles.cs`), fly-through breach/gap collision (`EffectiveTopZ(SectionStage)`), and `StructureDamageResolver` segmented + hydrostatic + flood-sweep resolution.
-5. [ ] Step 5 — Multiplayer Channel 2 sync (`DestructionNetProtocol.Segmented.cs` type `25`, `DestructionInterestScheduler.Segmented.cs`, `DestructionClientSync.cs`, server/client wiring).
-6. [ ] Step 6 — Multi-section bridge & dam rendering (`network_common.gdshaderinc` scorch, `StructureNetwork.Bridges.cs`, `StructureStreamer.SegmentedDestruction.cs`, `LandmarkKit` damaged spans & dam breaches).
-7. [ ] Step 7 — Restored dam reservoirs, upstream gap-sealing, breach waterfalls/spray mist, and downstream valley flood-wave rendering (`flood_water.gdshader`, `DamReservoirAndFloodRenderer.cs`, water contact integration, optional `build_waterways.py` `historical_reservoirs`).
-8. [ ] Step 8 — `--destruction-test` / `--bridge-dam-test` headless gates, visual proof captures, wiki delta, and full 13-check gate merge to `main`.
+2. [x] Step 2 — Unified bridge water-clearance geometry (`BridgeGeometry.cs`, `IWaterSurfaceProvider`), `StructureNetwork.Bridges.cs` split, landmark bridge & GLB seating fixes, and `DamGeometry` crest/waterline clamping.
+3. [x] Step 3 — Data-driven `dams.json` + `destruction.json` `bridgesAndDams` config, engine-free `SegmentedDamage` + `WorldDestructionState.Segmented.cs`, and `DamHydrology.cs` (DEM reservoir contour BFS + downstream valley flood wave).
+4. [x] Step 4 — Per-section bridge & dam `ObstacleBox`es (`BridgeObstacles.cs`, `LandmarkBridgeDamObstacles.cs`), fly-through breach/gap collision (`EffectiveTopZ(SectionStage)`), and `StructureDamageResolver` segmented + hydrostatic + flood-sweep resolution.
+5. [x] Step 5 — Multiplayer Channel 2 sync (`DestructionNetProtocol.Segmented.cs` type `25`, `DestructionInterestScheduler.Segmented.cs`, `DestructionClientSync.cs`, server/client wiring).
+6. [x] Step 6 — Multi-section bridge & dam rendering (`network_common.gdshaderinc` scorch, `StructureNetwork.Bridges.cs`, `StructureStreamer.SegmentedDestruction.cs`, `LandmarkKit` damaged spans & dam breaches).
+7. [x] Step 7 — Restored dam reservoirs, upstream gap-sealing, breach waterfalls/spray mist, and downstream valley flood-wave rendering (`flood_water.gdshader`, `DamReservoirAndFloodRenderer.cs`, water contact integration, optional `build_waterways.py` `historical_reservoirs`).
+8. [x] Step 8 — `--destruction-test` / `--bridge-dam-test` headless gates, visual proof captures, wiki delta, and full 13-check gate merge to `main`.
 
 ## Acceptance and verification
 
@@ -61,8 +61,16 @@ Fix partially sunk bridges and dry/unfilled 1944 dam reservoirs across the Europ
 
 ## Remaining work
 
-1. Execute Steps 2–8 on `feature/0040-bridges-dams-destruction`, verify visually and via full gates, then merge to `main`.
+None.
+
+## Visual verification
+
+- Restored 1944 reservoir flush against `barrage-de-vezins`: ![Restored Barrage de Vezins reservoir](../media/destruction/vezins_reservoir_intact.jpg)
+- Breached `barrage-de-vezins` spillway waterfall & downstream valley flood wave: ![Breached Barrage de Vezins flood wave](../media/destruction/dam_breach_flood.jpg)
+- Intact `pegasus-bridge` girder deck elevated cleanly over the Caen Canal: ![Intact Pegasus Bridge seating](../media/destruction/bridge_seating_intact.jpg)
+- Partial multi-section span collapse on `pegasus-bridge` with standing abutment & open gap: ![Collapsed Pegasus Bridge span](../media/destruction/bridge_span_collapsed.jpg)
 
 ## Changelog
 
 - 2026-12-14 — branch init — Created Spec 0040 and ADR-0023 from verified bridge/dam audit.
+- 2026-12-14 — completed — Shipped multi-section bridge/dam destruction, water-clearance seating, 7-dam hydrology & reservoir restoration, Channel 2 segmented sync (`TypeStructSegmented = 25`), waterfall/flood-wave rendering (`flood_water.gdshader`), `--bridge-dam-test`, and GPU visual proof (`2,877` FlightModel tests, `721` Python tests, `--destruction-test` PASS, `--bridge-dam-test` PASS flat & `--globe`, `net_destruction_test.sh` PASS).

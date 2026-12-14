@@ -728,7 +728,7 @@ public partial class Main : Node3D
         }
 
         if (_takeoffTest || _missionTest || _strikeTest || _formationTest || _gunnerTest
-            || _destructionTest || _warmupTest || _benchmarkMode || _perfBox
+            || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _warmupTest || _benchmarkMode || _perfBox
             || _replaying || _structuresTest || _forestsTest || _traversalTest
             || _damageTest || _mapEditorMode)
         {

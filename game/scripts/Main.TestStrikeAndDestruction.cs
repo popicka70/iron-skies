@@ -530,7 +530,8 @@ public partial class Main : Node3D
         double castleGround = _ground.HeightAt(castlePos.East, castlePos.North);
         double bridgeGround = _ground.HeightAt(bridgePos.East, bridgePos.North);
 
-        // Multiple 500 lb hits on caen-castle advance Intact -> Light -> Gutted -> Rubble; pegasus-bridge stays Intact.
+        // Multiple 500 lb hits on caen-castle advance Intact -> Light -> Gutted -> Rubble.
+        // Bridges route to multi-section segmented destruction rather than legacy whole-box _landmarks.
         bool sawLmLight = false, sawLmGutted = false, sawLmRubble = false;
         for (int hit = 1; hit <= 8; hit++)
         {
@@ -540,11 +541,15 @@ public partial class Main : Node3D
             if (st == DamageStage.Gutted) sawLmGutted = true;
             if (st == DamageStage.Rubble) { sawLmRubble = true; break; }
         }
-        lmResolver.ResolveDetonation(new Vec3(bridgePos.East, bridgePos.North, bridgeGround), 42.0, 1360.0, 20u);
-        if (!sawLmLight || !sawLmGutted || !sawLmRubble || lmState.GetLandmarkFlags(bridgeKey) != BuildingDamageFlags.Intact)
+        lmResolver.ResolveDetonation(new Vec3(bridgePos.East, bridgePos.North, bridgeGround + 6.0), 42.0, 1360.0, 20u);
+        bool bridgeSegmentedHit = lmState.TryGetSegmentedState(bridgeKey, out SegmentedStructureSnapshot bridgeSeg)
+            && bridgeSeg.StageBits != 0;
+        if (!sawLmLight || !sawLmGutted || !sawLmRubble
+            || lmState.GetLandmarkFlags(bridgeKey) != BuildingDamageFlags.Intact
+            || !bridgeSegmentedHit)
         {
             field.DamageReader = _sessionDestructionState;
-            Fail($"Landmark progression/bridge check failed: light={sawLmLight} gutted={sawLmGutted} rubble={sawLmRubble} bridge={lmState.GetLandmarkFlags(bridgeKey)}.");
+            Fail($"Landmark progression/bridge check failed: light={sawLmLight} gutted={sawLmGutted} rubble={sawLmRubble} bridgeLegacy={lmState.GetLandmarkFlags(bridgeKey)} segStageBits=0x{bridgeSeg.StageBits:X}.");
             return;
         }
 
@@ -610,13 +615,13 @@ public partial class Main : Node3D
     /// </summary>
     private void UpdateStrikeShotCamera()
     {
-        _camPosOverride = null;
-        _camTargetOverride = null;
-        _camFovOverride = null;
         if (_strikeShotsDir is null || _strikeShots.Count == 0)
         {
             return;
         }
+        _camPosOverride = null;
+        _camTargetOverride = null;
+        _camFovOverride = null;
 
         StrikeShot? next = null;
         for (int i = 0; i < _strikeShots.Count; i++)

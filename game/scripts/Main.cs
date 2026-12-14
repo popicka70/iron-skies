@@ -510,6 +510,11 @@ public partial class Main : Node3D
     private bool _destructionTestReleased;
     private bool _destructionTestDetonated;
     private bool _destructionTestDone;
+    private bool _bridgeDamTest;
+    private bool _bridgeDamTestDone;
+    private bool _bridgeDamVisualProof;
+    private string? _bridgeDamProofScene;
+    private bool _bridgeDamProofStarted;
     private int _destructionTestPostDetTicks;
     private double _destructionTestHoldAltitude;
     private double _destructionTestTrackIntegral;
@@ -692,7 +697,7 @@ public partial class Main : Node3D
     private bool IsAutomatedOrHeadlessRun() =>
         DisplayServer.GetName() == "headless"
         || _takeoffTest || _missionTest || _strikeTest || _formationTest
-        || _gunnerTest || _destructionTest || _damageTest || _warmupTest
+        || _gunnerTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _damageTest || _warmupTest
         || _structuresTest || _forestsTest || _traversalTest
         || _benchmarkMode || _replaying || _perfBox || _mapEditorSmoke
         || _milanRoute || _globeProfileFrames is not null

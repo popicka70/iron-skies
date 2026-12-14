@@ -322,23 +322,15 @@ public sealed class FloodChannel
         int maxSteps = System.Math.Max(4, (int)DeterministicMath.Floor(config.FloodMaxLengthM / StepMeters));
         var list = new List<FloodCrossSection>(maxSteps + 1);
 
-        double curE = wallEastM + dirE * 25.0;
-        double curN = wallNorthM + dirN * 25.0;
+        double curE = wallEastM + dirE * 8.0;
+        double curN = wallNorthM + dirN * 8.0;
         double prevE = curE;
         double prevN = curN;
         double totalDist = 0.0;
-        double prevThalweg = terrainHeightAt(curE, curN);
 
         for (int step = 0; step <= maxSteps; step++)
         {
-            double z = terrainHeightAt(curE, curN);
-            // Smooth noise/bumps along thalweg so local ridges do not make flood height negative.
-            double thalweg = step == 0 ? z : System.Math.Min(prevThalweg + 0.5, z);
-            if (z < prevThalweg)
-            {
-                thalweg = z;
-            }
-            prevThalweg = thalweg;
+            double thalweg = terrainHeightAt(curE, curN);
 
             MeasureWidths(terrainHeightAt, curE, curN, dirE, dirN, thalweg, out double leftW, out double rightW);
             list.Add(new FloodCrossSection(totalDist, curE, curN, dirE, dirN, thalweg, leftW, rightW));

@@ -31,7 +31,7 @@ public partial class Main : Node3D
 
         if (_headlessFastForward)
         {
-            int burst = _destructionTest ? (_destructionTestDetonated ? 1 : 32) : 64;
+            int burst = _destructionTest ? (_destructionTestDetonated ? 1 : 32) : _bridgeDamTest ? 1 : 64;
             for (int i = 0; i < burst && !_quitAfterInit; i++)
             {
                 StepPhysicsTick(PhysicsDt, updateVisuals: i == burst - 1);
@@ -90,6 +90,12 @@ public partial class Main : Node3D
         if (_destructionTest)
         {
             RunDestructionTestControls();
+        }
+
+        if (_bridgeDamTest && !_bridgeDamTestDone && _tick >= 10)
+        {
+            RunBridgeDamTest();
+            return;
         }
 
         Controls playerControls = BuildPlayerControlsForTick(delta);

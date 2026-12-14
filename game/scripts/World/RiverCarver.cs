@@ -107,6 +107,9 @@ public sealed class RiverCarver
         return -best;
     }
 
+    public bool IsInLegacyRiverChannel(double eastMeters, double northMeters) =>
+        IsNearRiver(eastMeters, northMeters, 1.0);
+
     public bool IsNearRiver(double eastMeters, double northMeters, double marginMeters)
     {
         long key = Key(

@@ -49,6 +49,16 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider
             }
         }
 
+        if (!found && _carver.IsInLegacyRiverChannel(eastMeters, northMeters))
+        {
+            double riverSurface = Math.Max(0.0, HeightAt(eastMeters, northMeters) + 1.2);
+            if (double.IsFinite(riverSurface))
+            {
+                best = riverSurface;
+                found = true;
+            }
+        }
+
         if (DynamicWaterSampler is { } dyn && dyn(eastMeters, northMeters, out double dynW)
             && double.IsFinite(dynW))
         {
