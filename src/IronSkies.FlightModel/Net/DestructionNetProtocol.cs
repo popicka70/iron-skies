@@ -63,6 +63,8 @@ public readonly struct NetStructureAck
 {
     public bool HasLandmarkRev { get; init; }
     public uint LandmarkRev { get; init; }
+    public bool HasSegmentedRev { get; init; }
+    public uint SegmentedRev { get; init; }
     public NetStructureCellAck[] Cells { get; init; }
     public NetStructureBlockAck[] Blocks { get; init; }
 }
@@ -99,12 +101,12 @@ public readonly struct NetStructureCompat
 /// <see cref="BuildingDamageFlags"/>; P9 procedural-fill IDs travel in a separate sorted
 /// section.</para>
 /// </summary>
-public static class DestructionNetProtocol
+public static partial class DestructionNetProtocol
 {
     public const byte ProtocolVersion = 1;
     public const int MaxPacketBytes = 1100;
 
-    /// <summary>Dedicated ENet channel for unreliable destruction state sync (types 18..23).</summary>
+    /// <summary>Dedicated ENet channel for unreliable destruction state sync (types 18..25).</summary>
     public const int DestructionChannel = 2;
 
     /// <summary>AuthFailed reason code when client/server destruction protocol versions differ.</summary>
@@ -117,6 +119,7 @@ public static class DestructionNetProtocol
     public const byte TypeStructAck = 22;
     public const byte TypeStructDetonation = 23;
     public const byte TypeStructCompat = 24;
+    public const byte TypeStructSegmented = 25;
 
     public const int MaxFullChunks = 64;
     public const int MaxEntriesPerPacket = 1024;
@@ -127,6 +130,7 @@ public static class DestructionNetProtocol
 
     private const byte FlagHasRazedMask = 1 << 0;
     private const byte FlagHasLandmarkRev = 1 << 0;
+    private const byte FlagHasSegmentedRev = 1 << 1;
     private const byte FlagFullLandmarkSnapshot = 1 << 0;
     private const byte FlagDetonationEcef = 1 << 0;
 
@@ -136,10 +140,10 @@ public static class DestructionNetProtocol
     private const int LandmarkHeader = 9;       // type(1)+ver(1)+rev(4)+idx(1)+cnt(1)+flags(1)
 
     public static bool IsDestructionChannelMessage(byte messageType) =>
-        messageType is >= TypeStructCellDelta and <= TypeStructDetonation;
+        messageType is >= TypeStructCellDelta and <= TypeStructDetonation || messageType == TypeStructSegmented;
 
     public static bool IsDestructionMessage(byte messageType) =>
-        messageType is >= TypeStructCellDelta and <= TypeStructCompat;
+        messageType is >= TypeStructCellDelta and <= TypeStructSegmented;
 
     // ------------------------------------------------------------------ Type 18: CellDelta
 
@@ -802,134 +806,17 @@ public static class DestructionNetProtocol
         return true;
     }
 
-    // ------------------------------------------------------------------ Type 22: Ack
+    // ------------------------------------------------------------------ Type 22: Ack (implemented in DestructionNetProtocol.Segmented.cs)
 
-    /// <summary>
-    /// Encodes a client → server <see cref="TypeStructAck"/> (type 22), bounded to
-    /// <see cref="MaxAckCells"/> cells and <see cref="MaxAckBlocks"/> blocks (max 969 B).
-    /// </summary>
     public static byte[] EncodeAck(
         bool hasLandmarkRev,
         uint landmarkRev,
         ReadOnlySpan<NetStructureCellAck> cells,
-        ReadOnlySpan<NetStructureBlockAck> blocks)
-    {
-        int cellCount = System.Math.Min(cells.Length, MaxAckCells);
-        int blockCount = System.Math.Min(blocks.Length, MaxAckBlocks);
-        int size = 3 + (hasLandmarkRev ? 4 : 0) + 1 + cellCount * 12 + 1 + blockCount * 12;
-        byte[] data = new byte[size];
-        Span<byte> span = data;
-        span[0] = TypeStructAck;
-        span[1] = ProtocolVersion;
-        span[2] = hasLandmarkRev ? FlagHasLandmarkRev : (byte)0;
+        ReadOnlySpan<NetStructureBlockAck> blocks) =>
+        EncodeAck(hasLandmarkRev, landmarkRev, false, 0u, cells, blocks);
 
-        int offset = 3;
-        if (hasLandmarkRev)
-        {
-            BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(offset), landmarkRev);
-            offset += 4;
-        }
-
-        span[offset++] = (byte)cellCount;
-        for (int i = 0; i < cellCount; i++)
-        {
-            BinaryPrimitives.WriteInt32LittleEndian(span.Slice(offset), cells[i].CellX);
-            BinaryPrimitives.WriteInt32LittleEndian(span.Slice(offset + 4), cells[i].CellY);
-            BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(offset + 8), cells[i].AckedRev);
-            offset += 12;
-        }
-
-        span[offset++] = (byte)blockCount;
-        for (int i = 0; i < blockCount; i++)
-        {
-            BinaryPrimitives.WriteInt32LittleEndian(span.Slice(offset), blocks[i].BlockX);
-            BinaryPrimitives.WriteInt32LittleEndian(span.Slice(offset + 4), blocks[i].BlockY);
-            BinaryPrimitives.WriteUInt32LittleEndian(span.Slice(offset + 8), blocks[i].AckedRev);
-            offset += 12;
-        }
-
-        return data;
-    }
-
-    public static bool TryDecodeAck(ReadOnlySpan<byte> data, out NetStructureAck ack)
-    {
-        ack = default;
-        if (data.Length < 5 || data.Length > MaxPacketBytes)
-        {
-            return false;
-        }
-
-        if (data[0] != TypeStructAck || data[1] != ProtocolVersion)
-        {
-            return false;
-        }
-
-        byte flags = data[2];
-        if ((flags & ~FlagHasLandmarkRev) != 0)
-        {
-            return false;
-        }
-
-        bool hasLm = (flags & FlagHasLandmarkRev) != 0;
-        int offset = 3;
-        uint lmRev = 0;
-        if (hasLm)
-        {
-            if (data.Length - offset < 4)
-            {
-                return false;
-            }
-
-            lmRev = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset));
-            offset += 4;
-        }
-
-        if (offset >= data.Length)
-        {
-            return false;
-        }
-
-        int cellCount = data[offset++];
-        if (cellCount > MaxAckCells || data.Length - offset < cellCount * 12 + 1)
-        {
-            return false;
-        }
-
-        var cells = cellCount == 0 ? Array.Empty<NetStructureCellAck>() : new NetStructureCellAck[cellCount];
-        for (int i = 0; i < cellCount; i++)
-        {
-            int cx = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset));
-            int cy = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset + 4));
-            uint rev = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 8));
-            cells[i] = new NetStructureCellAck(cx, cy, rev);
-            offset += 12;
-        }
-
-        int blockCount = data[offset++];
-        if (blockCount > MaxAckBlocks || data.Length - offset != blockCount * 12)
-        {
-            return false;
-        }
-
-        var blocks = blockCount == 0 ? Array.Empty<NetStructureBlockAck>() : new NetStructureBlockAck[blockCount];
-        for (int i = 0; i < blockCount; i++)
-        {
-            int bx = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset));
-            int by = BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset + 4));
-            uint rev = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 8));
-            blocks[i] = new NetStructureBlockAck(bx, by, rev);
-            offset += 12;
-        }
-
-        ack = new NetStructureAck
-        {
-            HasLandmarkRev = hasLm,
-            LandmarkRev = lmRev,
-            Cells = cells,
-            Blocks = blocks,
-        };
-        return true;
-    }
+    public static bool TryDecodeAck(ReadOnlySpan<byte> data, out NetStructureAck ack) =>
+        TryDecodeAckCore(data, out ack);
 
     // ------------------------------------------------------------------ Type 23: Detonation (cosmetic)
 

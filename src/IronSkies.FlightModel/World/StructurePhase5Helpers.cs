@@ -376,6 +376,19 @@ public static class LandmarkDamageSelector
             return hasAuthoredModel ? LandmarkVisualMode.AuthoredIntact : LandmarkVisualMode.ProceduralIntact;
         }
 
+        if (DestructionConfig.IsBridgeOrDamKind(kind))
+        {
+            // Bridge/dam GLBs stay intact/scorched while spans remain intact, then drop to
+            // segmented procedural geometry so collapsed spans/bays show open breach gaps.
+            return stage switch
+            {
+                DamageStage.Light => hasAuthoredModel
+                    ? LandmarkVisualMode.AuthoredScorched
+                    : LandmarkVisualMode.ProceduralLight,
+                _ => LandmarkVisualMode.ProceduralGutted,
+            };
+        }
+
         return stage switch
         {
             DamageStage.Light => hasAuthoredModel

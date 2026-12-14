@@ -50,7 +50,7 @@ public readonly struct BlastResolutionSummary
 ///   <item><description>Zero managed heap allocations per detonation after construction and obstacle/state <c>Prewarm</c>.</description></item>
 /// </list>
 /// </summary>
-public sealed class StructureDamageResolver : IStructureImpactHandler
+public sealed partial class StructureDamageResolver : IStructureImpactHandler
 {
     public const int DefaultQueryCapacity = 1024;
 
@@ -80,6 +80,12 @@ public sealed class StructureDamageResolver : IStructureImpactHandler
     /// when invoked via <see cref="IStructureImpactHandler.OnDetonation"/>.
     /// </summary>
     public uint CurrentTick { get; set; }
+
+    /// <summary>
+    /// Optional water surface query (e.g. from <c>IWaterSurfaceProvider</c> + active reservoir grids)
+    /// used to amplify underwater/upstream blasts against dams via hydrostatic tamping (spec 0040).
+    /// </summary>
+    public Func<double, double, double?>? WaterLevelSampler { get; set; }
 
     public int MaxQueryBoxes => _queryBuffer.Length;
 
@@ -251,6 +257,7 @@ public sealed class StructureDamageResolver : IStructureImpactHandler
         int prevCellX = 0;
         int prevCellY = 0;
         ulong prevId = 0UL;
+        int prevSectionKey = -1;
 
         for (int i = 0; i < validCount; i++)
         {
@@ -259,12 +266,16 @@ public sealed class StructureDamageResolver : IStructureImpactHandler
             int cellX = isLandmark ? 0 : hit.CellX;
             int cellY = isLandmark ? 0 : hit.CellY;
             ulong id = hit.Box.BuildingId;
+            int sectionKey = hit.Box.IsSegmentedStructure
+                ? (hit.Box.IsBridgePier ? (0x80 | hit.Box.SectionIndex) : hit.Box.SectionIndex)
+                : -1;
 
             if (hasPrev
                 && isLandmark == prevIsLandmark
                 && cellX == prevCellX
                 && cellY == prevCellY
-                && id == prevId)
+                && id == prevId
+                && sectionKey == prevSectionKey)
             {
                 continue;
             }
@@ -274,10 +285,18 @@ public sealed class StructureDamageResolver : IStructureImpactHandler
             prevCellX = cellX;
             prevCellY = cellY;
             prevId = id;
+            prevSectionKey = sectionKey;
 
             double blastDamage = ComputeBlastDamage(hit.DistanceM, damageRadiusM, explosiveMassKg);
             if (blastDamage <= 0.0)
             {
+                continue;
+            }
+
+            if (hit.Box.IsSegmentedStructure)
+            {
+                ResolveSegmentedHit(in hit.Box, breachPosition, blastDamage, tick,
+                    ref buildingsDamaged, ref landmarksDamaged, ref stageTransitions);
                 continue;
             }
 
@@ -399,6 +418,11 @@ public sealed class StructureDamageResolver : IStructureImpactHandler
 
         int cmpId = a.Box.BuildingId.CompareTo(b.Box.BuildingId);
         if (cmpId != 0) return cmpId;
+
+        int aSec = a.Box.IsSegmentedStructure ? (a.Box.IsBridgePier ? (0x80 | a.Box.SectionIndex) : a.Box.SectionIndex) : -1;
+        int bSec = b.Box.IsSegmentedStructure ? (b.Box.IsBridgePier ? (0x80 | b.Box.SectionIndex) : b.Box.SectionIndex) : -1;
+        int cmpSec = aSec.CompareTo(bSec);
+        if (cmpSec != 0) return cmpSec;
 
         int cmpDist = a.DistanceM.CompareTo(b.DistanceM);
         if (cmpDist != 0) return cmpDist;

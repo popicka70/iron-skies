@@ -280,7 +280,7 @@ def merge_water_configs(regions):
     for flag in ("drop_reservoirs", "include_salt_ponds", "allow_depressions"):
         if any(cfg.get(flag) for cfg in configs):
             merged[flag] = True
-    for key in ("keep_reservoir_names", "exclude_names", "exclude_way_names"):
+    for key in ("keep_reservoir_names", "exclude_names", "exclude_way_names", "historical_reservoirs"):
         seen = []
         for cfg in configs:
             for item in cfg.get(key, ()):
@@ -289,6 +289,24 @@ def merge_water_configs(regions):
         if seen:
             merged[key] = seen
     return merged
+
+
+def inject_historical_reservoirs(water_config, extent, lakes):
+    """Append opt-in ``[water] historical_reservoirs`` lon/lat polygons into ``lakes``."""
+    entries = (water_config or {}).get("historical_reservoirs")
+    if not entries:
+        return 0
+    added = 0
+    for entry in entries:
+        coords = entry.get("coordinates") or entry.get("ring")
+        if not coords or len(coords) < 3:
+            continue
+        poly = make_valid(Polygon(project(coords)))
+        for p in polygons(poly):
+            if p.area >= 25 and p.intersects(extent):
+                lakes.append(p)
+                added += 1
+    return added
 
 
 def build_profiles(nodes, ways, lakes, sample):
@@ -708,6 +726,7 @@ def main():
     ports = [p.buffer(10) for kind, p in areas if kind == "port"]
     bars = [p for kind, p in areas if kind == "bar"]
     lakes.extend(docks)
+    inject_historical_reservoirs(water_config, extent, lakes)
     chains, heights, lake_heights = build_profiles(nodes, ways, lakes, surface_sample)
     if args.list_names:
         for metres, count, name in chain_names(chains)[:args.list_names]:

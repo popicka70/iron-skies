@@ -68,6 +68,7 @@ public sealed partial class MultiplayerMain : Node3D
     private TerrainWorld _terrain = null!;
     private StructureStreamer? _structures;
     private StructureDamageFx? _structureDamageFx;
+    private DamReservoirAndFloodRenderer? _damHydrologyRenderer;
     private OsmDetail _osm = null!;
     private Cloudscape? _clouds;
     private VolumetricCloudsCompositorEffect? _volumetricClouds;
@@ -515,6 +516,15 @@ public sealed partial class MultiplayerMain : Node3D
         _structures?.SetDestructionSync(_clientDestructionSync);
         _structureDamageFx?.Bind(
             _structures, _clientDestructionState, _clientDestructionSync, _map, _renderOrigin);
+        if (_damHydrologyRenderer is not null && _structures is not null)
+        {
+            _damHydrologyRenderer.Initialize(
+                _structures.CollectLoadedDams(), _map, _clientDestructionState);
+            if (_map is CarvedTerrain carvedTerrain)
+            {
+                carvedTerrain.DynamicWaterSampler = _damHydrologyRenderer.TryGetWaterSurface;
+            }
+        }
         if (_destructionNetTest)
         {
             _clientDestructionSync.CellSynced += OnClientCellSynced;
@@ -716,6 +726,7 @@ public sealed partial class MultiplayerMain : Node3D
             _localSim.State.Position.X, _localSim.State.Position.Y);
         _structureDamageFx?.SetFocus(
             _localSim.State.Position.X, _localSim.State.Position.Y);
+        _damHydrologyRenderer?.Update(GetProcessDeltaTime(), new Vector3(0.4f, 0.7f, -0.5f), Colors.White);
         double osmMilliseconds = (Time.GetTicksUsec() - osmStart) / 1000.0;
         if (osmMilliseconds > 16.0)
         {

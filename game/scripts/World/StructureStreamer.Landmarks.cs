@@ -196,15 +196,27 @@ public sealed partial class StructureStreamer : Node3D
         out bool invalidOrMissingModel)
     {
         invalidOrMissingModel = false;
-        BuildingDamageFlags dmgFlags = _destructionState is not null
-            && !DestructionConfig.IsDeferredStructureKind(landmark.Kind)
-            ? _destructionState.GetLandmarkFlags(landmark.Key)
-            : BuildingDamageFlags.Intact;
+        DamageStage effectiveStage = DamageStage.Intact;
+        if (_destructionState is not null)
+        {
+            if (DestructionConfig.IsBridgeOrDamKind(landmark.Kind))
+            {
+                if (_destructionState.TryGetSegmentedState(landmark.Key, out SegmentedStructureSnapshot seg))
+                {
+                    effectiveStage = seg.HasAnyCollapsedSection ? DamageStage.Gutted
+                        : (seg.StageBits != 0 || seg.PierCollapsedMask != 0) ? DamageStage.Light : DamageStage.Intact;
+                }
+            }
+            else
+            {
+                effectiveStage = _destructionState.GetLandmarkFlags(landmark.Key).Stage;
+            }
+        }
 
         bool hasRuinGlb = landmark.Model is { } m
             && LandmarkResourceExists($"res://assets/landmarks/{m.Id}_ruin.glb");
         visualMode = LandmarkDamageSelector.SelectVisualMode(
-            landmark.Kind, landmark.Model is not null, hasRuinGlb, dmgFlags.Stage);
+            landmark.Kind, landmark.Model is not null, hasRuinGlb, effectiveStage);
 
         if (landmark.Model is not { } model
             || (visualMode is not (LandmarkVisualMode.AuthoredIntact

@@ -26,11 +26,19 @@ public enum ObstacleBoxFlags : byte
     /// </summary>
     DeferredBridgeOrDam = 1 << 2,
 
-    /// <summary>
-    /// Elevated upper part of a multi-box landmark (church spire slice or upper lattice
-    /// tower shaft/mast) whose base sits above ground; disappears when Gutted or Rubble.
-    /// </summary>
     UpperPart = 1 << 3,
+
+    /// <summary>Box belongs to a multi-section bridge or dam managed by <see cref="ISegmentedDamageReader"/>.</summary>
+    SegmentedStructure = 1 << 4,
+
+    /// <summary>Box is an individual bridge pier whose collapse drops adjacent spans.</summary>
+    BridgePier = 1 << 5,
+
+    /// <summary>Box is a bay/crest element of a segmented dam whose breach drops to a sill.</summary>
+    DamStructure = 1 << 6,
+
+    /// <summary>Box belongs to an arch dam with lateral thrust transfer.</summary>
+    DamArch = 1 << 7,
 }
 
 /// <summary>
@@ -52,6 +60,9 @@ public readonly struct ObstacleBox
     public readonly ulong BuildingId;
     public readonly byte Archetype;
     public readonly ObstacleBoxFlags Flags;
+    public readonly byte SectionIndex;
+    public readonly byte SectionCount;
+    public readonly byte SegmentedSubtype;
 
     public ObstacleBox(double centreEast, double centreNorth, double yaw, double halfLength,
         double halfWidth, double baseZ, double topZ)
@@ -63,9 +74,18 @@ public readonly struct ObstacleBox
     public ObstacleBox(double centreEast, double centreNorth, double yaw, double halfLength,
         double halfWidth, double baseZ, double topZ, ulong buildingId, double eaveZ,
         byte archetype, ObstacleBoxFlags flags = ObstacleBoxFlags.Destructible)
+        : this(centreEast, centreNorth, yaw, halfLength, halfWidth, baseZ, topZ,
+            buildingId, eaveZ, archetype, flags, 0, 1, 0)
+    {
+    }
+
+    public ObstacleBox(double centreEast, double centreNorth, double yaw, double halfLength,
+        double halfWidth, double baseZ, double topZ, ulong buildingId, double eaveZ,
+        byte archetype, ObstacleBoxFlags flags, byte sectionIndex, byte sectionCount,
+        byte segmentedSubtype)
     {
         CentreEast = centreEast;
-        CentreNorth = centreNorth;
+        CentreNorth = northOrZero(centreNorth);
         Yaw = yaw;
         HalfLength = halfLength <= 0.0 ? 0.0 : halfLength;
         HalfWidth = halfWidth <= 0.0 ? 0.0 : halfWidth;
@@ -75,6 +95,10 @@ public readonly struct ObstacleBox
         BuildingId = buildingId;
         Archetype = archetype;
         Flags = flags;
+        SectionIndex = sectionIndex;
+        SectionCount = sectionCount == 0 ? (byte)1 : sectionCount;
+        SegmentedSubtype = segmentedSubtype;
+        static double northOrZero(double n) => n;
     }
 
     public bool IsDestructible =>
@@ -86,6 +110,14 @@ public readonly struct ObstacleBox
     public bool IsDeferredBridgeOrDam => (Flags & ObstacleBoxFlags.DeferredBridgeOrDam) != 0;
 
     public bool IsUpperPart => (Flags & ObstacleBoxFlags.UpperPart) != 0;
+
+    public bool IsSegmentedStructure => (Flags & ObstacleBoxFlags.SegmentedStructure) != 0;
+
+    public bool IsBridgePier => (Flags & ObstacleBoxFlags.BridgePier) != 0;
+
+    public bool IsDamStructure => (Flags & ObstacleBoxFlags.DamStructure) != 0;
+
+    public bool IsDamArch => (Flags & ObstacleBoxFlags.DamArch) != 0;
 
     public double Cos => DeterministicMath.Cos(Yaw);
     public double Sin => DeterministicMath.Sin(Yaw);
@@ -847,6 +879,13 @@ public sealed class ObstacleIndex : IScaledDestructibleObstacleField
 
     private double ResolveEffectiveTopZ(in ObstacleBox box, IBuildingDamageReader damageReader)
     {
+        if (box.IsSegmentedStructure)
+        {
+            return damageReader is ISegmentedDamageReader segReader
+                ? BridgeObstacles.ResolveSegmentedEffectiveTopZ(in box, segReader)
+                : box.TopZ;
+        }
+
         if (!box.IsDestructible)
         {
             return box.TopZ;
@@ -991,7 +1030,7 @@ public static class StructureObstacles
 
         foreach (StructureCell.Line line in data.Lines)
         {
-            AddLine(boxes, line, originEast, originNorth, ground, excluded);
+            BridgeObstacles.AddCellBridge(boxes, data.X, data.Y, line, originEast, originNorth, ground, excluded);
         }
 
         return boxes.ToArray();
@@ -1079,121 +1118,45 @@ public static class StructureObstacles
             buildingId, top, mesh.Archetype, ObstacleBoxFlags.Destructible));
     }
 
-    private static void AddLine(List<ObstacleBox> boxes, StructureCell.Line line,
-        double originEast, double originNorth, IGroundSurface ground,
-        Func<double, double, bool>? excluded)
+    internal static List<DrapedSample> DensifySamples(StructureCell.Line line, double originEast,
+        double originNorth, double step)
     {
-        if ((line.Flags & StructureCell.LineBridge) == 0
-            || line.Bridge == StructureCell.Bridge.None || line.Points.Length < 4)
+        var raw = Densify(line, originEast, originNorth, step);
+        var result = new List<DrapedSample>(raw.Count);
+        for (int i = 0; i < raw.Count; i++)
         {
-            return;
+            result.Add(new DrapedSample(raw[i].East, raw[i].North, raw[i].Along, raw[i].Y));
         }
 
-        if (excluded is not null)
-        {
-            for (int i = 0; i < line.Points.Length; i += 2)
-            {
-                if (excluded(originEast + line.Points[i], originNorth + line.Points[i + 1]))
-                {
-                    return;
-                }
-            }
-        }
+        return result;
+    }
 
-        var samples = Densify(line, originEast, originNorth, 8.0);
-        if (samples.Count < 2)
-        {
-            return;
-        }
-
-        double length = samples[^1].Along;
-        if (length < 0.1)
-        {
-            return;
-        }
-
-        double lift = NetworkLift(line.Kind);
-        double startY = ground.HeightAt(samples[0].East, samples[0].North) + lift;
-        double endY = ground.HeightAt(samples[^1].East, samples[^1].North) + lift;
-        var groundAt = new double[samples.Count];
-        double raise = 0.0;
-        for (int i = 0; i < samples.Count; i++)
-        {
-            groundAt[i] = ground.HeightAt(samples[i].East, samples[i].North);
-            double deck = startY + (endY - startY) * samples[i].Along / length;
-            raise = DeterministicMath.Max(raise, groundAt[i] + 1.0 - deck);
-        }
-
-        for (int i = 0; i < samples.Count; i++)
-        {
-            Sample sample = samples[i];
-            sample.Y = startY + (endY - startY) * sample.Along / length
-                + raise * DeterministicMath.Sin(DeterministicMath.Pi * sample.Along / length);
-            samples[i] = sample;
-        }
-
-        bool masonry = line.Bridge is StructureCell.Bridge.StoneArch
-            or StructureCell.Bridge.Viaduct;
-        double half = line.Width * 0.5 + (line.IsRail ? 0.8 : 0.7);
-        double rendererThickness = line.Bridge switch
-        {
-            StructureCell.Bridge.StoneArch => 0.9,
-            StructureCell.Bridge.Viaduct => 1.0,
-            StructureCell.Bridge.Truss => 1.0,
-            _ => 1.7,
-        };
-        double obstacleThickness = DeterministicMath.Max(1.5, rendererThickness);
-
+    internal static DrapedSample AtSample(List<DrapedSample> samples, double along)
+    {
         for (int i = 0; i < samples.Count - 1; i++)
         {
-            Sample a = samples[i], b = samples[i + 1];
-            double dx = b.East - a.East, dy = b.North - a.North;
-            double segment = DeterministicMath.Sqrt(dx * dx + dy * dy);
-            if (segment < 0.05)
+            if (along <= samples[i + 1].Along)
             {
-                continue;
+                double span = DeterministicMath.Max(samples[i + 1].Along - samples[i].Along, 1e-6);
+                double t = DeterministicMath.Clamp((along - samples[i].Along) / span, 0.0, 1.0);
+                return new DrapedSample(
+                    samples[i].East + (samples[i + 1].East - samples[i].East) * t,
+                    samples[i].North + (samples[i + 1].North - samples[i].North) * t,
+                    along,
+                    samples[i].Y + (samples[i + 1].Y - samples[i].Y) * t);
             }
-
-            double yaw = DeterministicMath.Atan2(dy, dx);
-            double top = DeterministicMath.Max(a.Y, b.Y);
-            boxes.Add(new ObstacleBox((a.East + b.East) * 0.5, (a.North + b.North) * 0.5,
-                yaw, segment * 0.5, half, top - obstacleThickness, top,
-                0UL, top, DestructionConfig.UnknownArchetypeIndex, ObstacleBoxFlags.DeferredBridgeOrDam));
         }
 
-        // Piers the renderer actually draws (top at least 0.4 m above the ground).
-        double spanTarget = line.Bridge switch
-        {
-            StructureCell.Bridge.StoneArch => 14.0,
-            StructureCell.Bridge.Viaduct => 20.0,
-            StructureCell.Bridge.Truss => 50.0,
-            StructureCell.Bridge.Bascule => 30.0,
-            _ => 25.0,
-        };
-        int spans = System.Math.Max(1, (int)System.Math.Round(length / spanTarget));
-        double pierAlong = line.Bridge switch
-        {
-            StructureCell.Bridge.Viaduct => 3.0,
-            StructureCell.Bridge.StoneArch => 2.4,
-            _ => 2.2,
-        };
-        for (int j = 0; j <= spans; j++)
-        {
-            double at = DeterministicMath.Clamp(length * j / spans, 1.5, length - 1.5);
-            Sample p = At(samples, at);
-            double groundY = ground.HeightAt(p.East, p.North);
-            double top = p.Y - rendererThickness;
-            if (top - groundY < 0.4)
-            {
-                continue;
-            }
+        return samples[^1];
+    }
 
-            (double dx, double dy) = Direction(samples, at);
-            double alongSize = j == 0 || j == spans ? 3.0 : pierAlong;
-            boxes.Add(new ObstacleBox(p.East, p.North, DeterministicMath.Atan2(dy, dx),
-                alongSize * 0.5, half + 0.4, groundY - 2.0, top,
-                0UL, top, DestructionConfig.UnknownArchetypeIndex, ObstacleBoxFlags.DeferredBridgeOrDam));
-        }
+    internal static (double X, double Y) SampleDirection(List<DrapedSample> samples, double along)
+    {
+        DrapedSample a = AtSample(samples, DeterministicMath.Max(along - 1.0, 0.0));
+        DrapedSample b = AtSample(samples, DeterministicMath.Min(along + 1.0, samples[^1].Along));
+        double x = b.East - a.East, y = b.North - a.North;
+        double length = DeterministicMath.Sqrt(x * x + y * y);
+        return length < 1e-6 ? (1.0, 0.0) : (x / length, y / length);
     }
 
     internal struct Sample
@@ -1273,7 +1236,7 @@ public static class StructureObstacles
         return length < 1e-6 ? (1.0, 0.0) : (x / length, y / length);
     }
 
-    private static double NetworkLift(StructureCell.LineKind kind) => kind switch
+    internal static double NetworkLift(StructureCell.LineKind kind) => kind switch
     {
         StructureCell.LineKind.Primary => 0.55,
         StructureCell.LineKind.Secondary => 0.52,

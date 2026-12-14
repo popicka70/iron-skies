@@ -38,8 +38,11 @@ void fragment() {
 
 	vec3 colour = srgb_to_linear(COLOR.rgb);
 	float material = COLOR.a;
+	// Spec 0040: dark vertex tint triggers blast-scorch soot modulation while preserving material alpha.
+	float luma = dot(COLOR.rgb, vec3(0.3333));
+	float scorch_amt = smoothstep(0.24, 0.08, luma);
 	float near = 1.0 - smoothstep(detail_distance * 0.6, detail_distance, d);
-	float roughness = 0.95;
+	float roughness = mix(0.95, 0.99, scorch_amt);
 	float metallic = 0.0;
 
 	if (material > 0.12 && material < 0.37) {

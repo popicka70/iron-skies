@@ -825,6 +825,8 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
+        ProcessSegmentedDestructionUpdates();
+
         if (_dirtyDamageQueue.Count > 0 && Elapsed(start) < budget)
         {
             if (ProcessDirtyDamageQueue(start, budget))

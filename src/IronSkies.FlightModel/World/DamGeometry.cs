@@ -142,7 +142,18 @@ public static class DamGeometry
     /// </summary>
     public static Plan Compute(IReadOnlyList<double> ringEastNorth,
         Func<double, double, double> ground, double height, bool arch,
-        double? upstreamDegrees)
+        double? upstreamDegrees) =>
+        Compute(ringEastNorth, ground, height, arch, upstreamDegrees,
+            reservoirWaterLevelM: null, crestAltitudeM: null);
+
+    /// <summary>
+    /// Computes the wall plan with optional calibrated reservoir waterline / crest
+    /// elevation overrides (spec 0040) in the same elevation frame as <paramref name="ground"/>.
+    /// When both overrides are <c>null</c>, output is bit-identical to the legacy overload.
+    /// </summary>
+    public static Plan Compute(IReadOnlyList<double> ringEastNorth,
+        Func<double, double, double> ground, double height, bool arch,
+        double? upstreamDegrees, double? reservoirWaterLevelM, double? crestAltitudeM)
     {
         var plan = new Plan { Arch = arch };
         if (ringEastNorth.Count < 6)
@@ -169,7 +180,19 @@ public static class DamGeometry
         }
 
         plan.ValleyFloor = valleyFloor;
-        plan.CrestY = valleyFloor + System.Math.Max(height, 1.0);
+        double defaultCrest = valleyFloor + System.Math.Max(height, 1.0);
+        if (crestAltitudeM is double targetCrest && double.IsFinite(targetCrest))
+        {
+            plan.CrestY = System.Math.Max(valleyFloor + 6.0, targetCrest);
+        }
+        else if (reservoirWaterLevelM is double wl && double.IsFinite(wl))
+        {
+            plan.CrestY = System.Math.Max(valleyFloor + 8.0, wl + 3.0);
+        }
+        else
+        {
+            plan.CrestY = defaultCrest;
+        }
 
         int side = UpstreamSide(obb, startEast, startNorth, endEast, endNorth,
             ground, upstreamDegrees);

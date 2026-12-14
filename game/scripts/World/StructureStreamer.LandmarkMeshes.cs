@@ -27,19 +27,46 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         long start = Stopwatch.GetTimestamp();
-        BuildingDamageFlags dmgFlags = _destructionState is not null
-            && !DestructionConfig.IsDeferredStructureKind(landmark.Kind)
-            ? _destructionState.GetLandmarkFlags(landmark.Key)
-            : BuildingDamageFlags.Intact;
-        float scorchF = StructureDestructionMapping.ScorchFactor(dmgFlags);
-        landmark.AppliedStage = dmgFlags.Stage;
+        BuildingDamageFlags dmgFlags = BuildingDamageFlags.Intact;
+        DamageStage effectiveStage = DamageStage.Intact;
+        float scorchF = 0.0f;
+        uint segRev = 0u;
+        if (_destructionState is not null)
+        {
+            if (DestructionConfig.IsBridgeOrDamKind(landmark.Kind))
+            {
+                if (_destructionState.TryGetSegmentedState(landmark.Key, out SegmentedStructureSnapshot seg))
+                {
+                    segRev = seg.Revision;
+                    if (seg.HasAnyCollapsedSection)
+                    {
+                        effectiveStage = DamageStage.Gutted;
+                        scorchF = 0.85f;
+                    }
+                    else if (seg.StageBits != 0 || seg.PierCollapsedMask != 0)
+                    {
+                        effectiveStage = DamageStage.Light;
+                        scorchF = 0.50f;
+                    }
+                }
+            }
+            else
+            {
+                dmgFlags = _destructionState.GetLandmarkFlags(landmark.Key);
+                effectiveStage = dmgFlags.Stage;
+                scorchF = StructureDestructionMapping.ScorchFactor(dmgFlags);
+            }
+        }
+
+        landmark.AppliedStage = effectiveStage;
         landmark.AppliedScorch = StructureDestructionMapping.QuantizeScorch(scorchF);
         landmark.AppliedBreach = dmgFlags.BreachVariant;
+        landmark.AppliedSegmentedRev = segRev;
 
         bool hasRuinGlb = landmark.Model is { } m
             && LandmarkResourceExists($"res://assets/landmarks/{m.Id}_ruin.glb");
         LandmarkVisualMode visualMode = LandmarkDamageSelector.SelectVisualMode(
-            landmark.Kind, landmark.Model is not null, hasRuinGlb, dmgFlags.Stage);
+            landmark.Kind, landmark.Model is not null, hasRuinGlb, effectiveStage);
 
         if (landmark.Model is { } model
             && (visualMode is LandmarkVisualMode.AuthoredIntact
@@ -78,7 +105,20 @@ public sealed partial class StructureStreamer : Node3D
         Vector2 centre = landmark.Centre;
         LandmarkKit.GroundHeight ground = (east, north) =>
             (float)_map.HeightAt(centre.X + east, centre.Y + north) - baseY;
+        LandmarkKit.WaterHeight? water = _map is IWaterSurfaceProvider wp
+            ? (east, north) => wp.TryGetWaterSurface(centre.X + east, centre.Y + north, out double wz)
+                ? (float)wz - baseY
+                : null
+            : null;
         Color palette = LandmarkColour(landmark);
+        float? reservoirLocal = null;
+        float? crestLocal = null;
+        if (string.Equals(landmark.Kind, "dam", StringComparison.OrdinalIgnoreCase)
+            && DamConfigCatalog.TryGet(landmark.Id, out DamConfig damCfg))
+        {
+            reservoirLocal = (float)damCfg.ReservoirWaterLevelM - baseY;
+            crestLocal = (float)damCfg.CrestAltitudeM - baseY;
+        }
         var parameters = new LandmarkKit.Params
         {
             Chimneys = landmark.Chimneys,
@@ -101,12 +141,17 @@ public sealed partial class StructureStreamer : Node3D
             Bays = landmark.Bays,
             WaterDegrees = landmark.WaterDegrees,
             Key = landmark.Key,
+            Water = water,
+            ReservoirWaterLevelMeters = reservoirLocal,
+            CrestAltitudeMeters = crestLocal,
+            LandmarkId = landmark.Id,
+            SegmentedDamage = _destructionState,
         };
         byte archIdx = DestructionConfig.ArchetypeIndexForName(landmark.Kind);
         float rubbleHeightM = _destructionState is not null
             ? (float)_destructionState.GetRubbleHeightM(archIdx)
             : 2.6f;
-        DamageStage procStage = DestructionConfig.IsDeferredStructureKind(landmark.Kind)
+        DamageStage procStage = DestructionConfig.IsBridgeOrDamKind(landmark.Kind)
             ? DamageStage.Intact
             : dmgFlags.Stage;
         var nearParts = new Dictionary<string, int>();
@@ -244,6 +289,24 @@ public sealed partial class StructureStreamer : Node3D
         // (Nesvizh).
         Vector3 contact = root.Transform * (grade?.Position ?? Vector3.Zero);
         float groundY = (float)_map.HeightAt(contact.X, -contact.Z);
+        if (landmark.Kind.StartsWith("bridge_", StringComparison.Ordinal)
+            && _map is IWaterSurfaceProvider waterProvider)
+        {
+            if (waterProvider.TryGetWaterSurface(contact.X, -contact.Z, out double contactWater))
+            {
+                groundY = Math.Max(groundY, (float)contactWater);
+            }
+
+            for (int i = 0; i < landmark.Ring.Length; i++)
+            {
+                Vector2 pt = landmark.Ring[i];
+                if (waterProvider.TryGetWaterSurface(
+                    landmark.Centre.X + pt.X, landmark.Centre.Y + pt.Y, out double ringWater))
+                {
+                    groundY = Math.Max(groundY, (float)ringWater);
+                }
+            }
+        }
         if (landmark.GroundFit == "max_skirt")
         {
             float maxGround = float.MinValue;

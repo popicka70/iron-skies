@@ -335,6 +335,8 @@ public sealed partial class StructureDamageFx : Node3D
         {
             candCount = _streamer.CollectSmokeCandidates(
                 _focusEast, _focusNorth, PlumeRangeMeters, _candidateScratch);
+            candCount = _streamer.CollectSegmentedSmokeCandidates(
+                _focusEast, _focusNorth, PlumeRangeMeters, _candidateScratch, candCount);
         }
         else if (_state is not null)
         {

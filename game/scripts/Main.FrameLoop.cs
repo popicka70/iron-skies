@@ -260,6 +260,12 @@ public partial class Main : Node3D
             _sim.State.Position.Z);
         _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        if (_damHydrologyRenderer is not null)
+        {
+            Vector3 sunDir = _sun is not null ? _sun.GlobalTransform.Basis.Z.Normalized() : new Vector3(0.4f, 0.7f, -0.5f);
+            Color sunCol = _sun is not null ? _sun.LightColor : Colors.White;
+            _damHydrologyRenderer.Update(GetProcessDeltaTime(), sunDir, sunCol);
+        }
         _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         double osmMilliseconds =
             (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
@@ -722,7 +728,7 @@ public partial class Main : Node3D
         }
 
         if (_takeoffTest || _missionTest || _strikeTest || _formationTest || _gunnerTest
-            || _destructionTest || _warmupTest || _benchmarkMode || _perfBox
+            || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _warmupTest || _benchmarkMode || _perfBox
             || _replaying || _structuresTest || _forestsTest || _traversalTest
             || _damageTest || _mapEditorMode)
         {

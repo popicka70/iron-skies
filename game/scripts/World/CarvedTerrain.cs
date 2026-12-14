@@ -5,8 +5,13 @@ using IronSkies.FlightModel.World;
 namespace IronSkies.Game.World;
 
 /// <summary>Wraps a terrain source and subtracts river-channel depth from it.</summary>
-public sealed class CarvedTerrain : ITerrainSource
+public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider
 {
+    public delegate bool DynamicWaterQuery(
+        double eastMeters, double northMeters, out double waterSurfaceMeters);
+
+    public DynamicWaterQuery? DynamicWaterSampler { get; set; }
+
     private readonly ITerrainSource _base;
     private readonly RiverCarver _carver;
     internal WaterwayData? Waterways => _carver.Waterways;
@@ -28,6 +33,45 @@ public sealed class CarvedTerrain : ITerrainSource
 
     internal bool IsNearRiver(double east, double north, double marginMeters) =>
         _carver.IsNearRiver(east, north, marginMeters);
+
+    public bool TryGetWaterSurface(double eastMeters, double northMeters, out double waterSurfaceMeters)
+    {
+        bool found = false;
+        double best = double.NegativeInfinity;
+
+        if (Waterways?.Covers(eastMeters, northMeters) == true)
+        {
+            double surface = Waterways.SurfaceAt(eastMeters, northMeters);
+            if (double.IsFinite(surface))
+            {
+                best = surface;
+                found = true;
+            }
+        }
+
+        if (!found && _carver.IsInLegacyRiverChannel(eastMeters, northMeters))
+        {
+            double riverSurface = Math.Max(0.0, HeightAt(eastMeters, northMeters) + 1.2);
+            if (double.IsFinite(riverSurface))
+            {
+                best = riverSurface;
+                found = true;
+            }
+        }
+
+        if (DynamicWaterSampler is { } dyn && dyn(eastMeters, northMeters, out double dynW)
+            && double.IsFinite(dynW))
+        {
+            if (!found || dynW > best)
+            {
+                best = dynW;
+            }
+            found = true;
+        }
+
+        waterSurfaceMeters = found ? best : 0.0;
+        return found;
+    }
 
     public double HeightAt(double eastMeters, double northMeters) =>
         HeightAt(eastMeters, northMeters, 0, out _);
@@ -60,11 +104,35 @@ public sealed class CarvedTerrain : ITerrainSource
     }
 
     private sealed class DetailedGround(CarvedTerrain map, WaterwayData waterways, WaterMask? mask)
-        : IGroundSurface
+        : IGroundSurface, IWaterSurfaceProvider
     {
+        public bool TryGetWaterSurface(double eastMeters, double northMeters, out double waterSurfaceMeters)
+        {
+            if (map.TryGetWaterSurface(eastMeters, northMeters, out double mapped))
+            {
+                waterSurfaceMeters = mapped;
+                return true;
+            }
+
+            double ground = map.UncarvedHeightAt(eastMeters, northMeters);
+            if (mask?.IsWater(eastMeters, northMeters, ground) == true)
+            {
+                waterSurfaceMeters = Math.Max(0.0, ground);
+                return true;
+            }
+
+            waterSurfaceMeters = 0.0;
+            return false;
+        }
+
         public double HeightAt(double east, double north)
         {
             double ground = map.HeightAt(east, north);
+            if (map.DynamicWaterSampler is { } dyn && dyn(east, north, out double dynWater)
+                && double.IsFinite(dynWater))
+            {
+                ground = Math.Max(ground, dynWater);
+            }
             if (!waterways.Covers(east, north))
                 return mask?.IsWater(east, north, ground) == true ? Math.Max(0, ground) : ground;
             double river = waterways.SurfaceAt(east, north);

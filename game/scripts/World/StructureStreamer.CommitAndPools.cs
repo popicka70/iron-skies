@@ -456,6 +456,7 @@ public sealed partial class StructureStreamer : Node3D
                 Node = job.Node!,
                 Kind = request.Kind,
                 Centre = new Vector2((float)centreEast, (float)centreNorth),
+                BridgeIds = job.BridgeIds,
             };
             _resident[job.Key] = resident;
             _buildNodes.Remove(job.Key);

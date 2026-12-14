@@ -10,6 +10,23 @@
     "activeFireSeconds": 180,
     "smoulderingSeconds": 300
   },
+  "bridgesAndDams": {
+    "bridgeLightHp": 600,
+    "bridgeSteelHp": 1800,
+    "bridgeMasonryHp": 2600,
+    "bridgePierHp": 1600,
+    "damGravityBayHp": 7500,
+    "damArchBayHp": 5000,
+    "damEarthBayHp": 11000,
+    "damagedThresholdPercent": 65.0,
+    "archDamFlankCascadeRatio": 0.40,
+    "hydrostaticDepthFactorPerMeter": 0.033,
+    "hydrostaticMaxBoost": 1.825,
+    "minBlastDamage": 50.0,
+    "floodDestroyMinDepthM": 2.0,
+    "floodDestroyMinSpeedMps": 4.0,
+    "floodDamagePerSecond": 850.0
+  },
   "default": {
     "maxHp": 1000,
     "fireChance": 0.30,

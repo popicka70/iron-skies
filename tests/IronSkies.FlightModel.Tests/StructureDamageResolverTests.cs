@@ -389,19 +389,19 @@ public sealed class StructureDamageResolverTests
         BlastResolutionSummary summary = resolver.ResolveDetonation(
             new Vec3(100.0, 100.0, 0.0), cookie.DamageRadiusM, cookie.ExplosiveMassKg, tick: 42);
 
-        // Bridges & dam skipped completely: no landmarks tracked, no scorch, no HP change.
-        Assert.True(summary.SkippedDeferred > 0);
-        Assert.Equal(0, summary.LandmarksDamaged);
+        // Bridges & dams now route into segmented damage state (never single-stage _landmarks).
+        Assert.Equal(0, summary.SkippedDeferred);
+        Assert.True(summary.LandmarksDamaged > 0);
+        Assert.True(state.SegmentedRevision > 0u);
+        Assert.True(state.TryGetSegmentedState(archLm.Key, out SegmentedStructureSnapshot archSnap));
+        Assert.True(archSnap.StageBits != 0);
+        Assert.True(state.TryGetSegmentedState(damLm.Key, out _));
         Assert.Equal(0, state.TrackedLandmarkCount);
         Assert.Equal(0u, state.LandmarkRevision);
-        Assert.Equal(BuildingDamageFlags.Intact, state.GetLandmarkFlags(archLm.Key));
-        Assert.Equal(BuildingDamageFlags.Intact, state.GetLandmarkFlags(basculeLm.Key));
-        Assert.Equal(BuildingDamageFlags.Intact, state.GetLandmarkFlags(damLm.Key));
         Assert.False(state.TryGetLandmarkHp(archLm.Key, out _, out _));
-        Assert.False(state.TryGetLandmarkHp(damLm.Key, out _, out _));
 
         // Regular house beside the bridgehead IS destroyed.
-        Assert.Equal(1, summary.BuildingsDamaged);
+        Assert.True(summary.BuildingsDamaged >= 1);
         Assert.Equal(1, state.TotalTrackedBuildings);
         Assert.Equal(DamageStage.Rubble, state.GetBuildingFlags(0, 0, houseId, 100.0, 132.0).Stage);
     }

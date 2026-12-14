@@ -32,7 +32,7 @@ public readonly struct DestructionSchedulerStats
 /// look-ahead + altitude, evicts exited cells with hysteresis (cancelling in-flight sync),
 /// and caches encoded deltas/chunks across peers sharing the same revision pair.
 /// </summary>
-public sealed class DestructionInterestScheduler
+public sealed partial class DestructionInterestScheduler
 {
     public const double ImmediateCellRadiusM = 3_000.0;
     public const double PrefetchCellRadiusM = 8_000.0;
@@ -92,7 +92,7 @@ public sealed class DestructionInterestScheduler
         public bool IsFull;
     }
 
-    private sealed class PeerState
+    private sealed partial class PeerState
     {
         public long PeerId;
         public double EastM;
@@ -449,6 +449,7 @@ public sealed class DestructionInterestScheduler
             }
         }
 
+        ProcessSegmentedAck(peer, in ack, state);
         return true;
     }
 
@@ -516,26 +517,10 @@ public sealed class DestructionInterestScheduler
             return 0;
         }
 
-        if (dtSeconds < 0.0)
-        {
-            dtSeconds = 0.0;
-        }
-
-        // Prevent unbounded cache growth over very long sessions.
-        if (_deltaCache.Count > MaxCacheEntries)
-        {
-            _deltaCache.Clear();
-        }
-
-        if (_fullCache.Count > MaxCacheEntries)
-        {
-            _fullCache.Clear();
-        }
-
-        if (_blockCache.Count > MaxCacheEntries)
-        {
-            _blockCache.Clear();
-        }
+        if (dtSeconds < 0.0) dtSeconds = 0.0;
+        if (_deltaCache.Count > MaxCacheEntries) _deltaCache.Clear();
+        if (_fullCache.Count > MaxCacheEntries) _fullCache.Clear();
+        if (_blockCache.Count > MaxCacheEntries) _blockCache.Clear();
 
         // Build active 8 km L2 block list once per tick across all dirty 2 km cells.
         _activeBlocksScratch.Clear();
@@ -574,7 +559,7 @@ public sealed class DestructionInterestScheduler
 
             EvictOutOfRange(peer);
 
-            if (activeCells == 0 && state.LandmarkRevision == 0)
+            if (activeCells == 0 && state.LandmarkRevision == 0 && state.SegmentedRevision == 0)
             {
                 continue;
             }
@@ -582,10 +567,11 @@ public sealed class DestructionInterestScheduler
             bool runTier1 = nowSeconds - peer.LastTier1PassAt >= Tier1CadenceSeconds - 1e-6;
             bool runTier2 = nowSeconds - peer.LastTier2PassAt >= Tier2CadenceSeconds - 1e-6;
             bool runLandmarks = nowSeconds - peer.LastLandmarkPassAt >= LandmarkCadenceSeconds - 1e-6;
-
             if (runTier1) peer.LastTier1PassAt = nowSeconds;
             if (runTier2) peer.LastTier2PassAt = nowSeconds;
             if (runLandmarks) peer.LastLandmarkPassAt = nowSeconds;
+
+            totalPacketsThisTick += GatherAndDispatchSegmented(peer, nowSeconds, state, runLandmarks, sendPacket);
 
             _workScratch.Clear();
             GatherPeerWork(peer, nowSeconds, state, runTier1, runTier2, runLandmarks);

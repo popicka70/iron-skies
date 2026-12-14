@@ -211,6 +211,12 @@ public sealed partial class MultiplayerMain : Node3D
         _worldRoot.AddChild(_structureDamageFx);
         _structureDamageFx.SetMap(_map);
         _structureDamageFx.SetRenderOrigin(_renderOrigin);
+        _damHydrologyRenderer = new DamReservoirAndFloodRenderer
+        {
+            Name = "DamHydrology",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_damHydrologyRenderer);
         _osm = new OsmDetail
         {
             SkipBuildings = _structures.IsEnabled,
@@ -580,6 +586,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         double nowSeconds = Time.GetTicksMsec() / 1000.0;
+        _clientDestructionState?.StepSegmentedAndFloods(delta, (uint)Math.Round(nowSeconds * 240.0));
         if (_clientDestructionSync.TryBuildAck(nowSeconds, out byte[] ack))
         {
             _client?.SendStructureAck(ack);
