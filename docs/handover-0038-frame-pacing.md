@@ -109,16 +109,16 @@ Three acceptance numbers were amended during the night, each with its reason in 
 8. **GC tuning:** `DOTNET_GCgen0size=0x400000` in the environment cut pauses to 0.6–4.4 ms in the lane's 120 s run. It needs a launcher wrapper or an in-game collection pacer; neither is built.
 9. **The two shipped `Ultra` savings** can be vetoed: `--ssao-full`, `--cloud-checker 1`.
 
-## 6. Not done — continue here after the reboot
+## 6. Follow-up status (updated 2026-12-14)
 
-1. **Done 2026-12-14 07:20** — final pacing matrix; results in the spec, "Final matrix on the merged tree". To repeat it: `XDG_DATA_HOME=~/.cache/iron-skies/0038-frame-pacing/xdg tools/pacing_bench.sh <out-dir>` (about 35 minutes).
-2. ~~**Lane L5**~~ — **done & rejected 2026-12-14** (see spec `L5 results`; keep `Safe`).
-3. **Open stall on `Ultra`:** the two longest frames (about 35 ms) are the roadside-tree step of `ForestStreamer` taking 14–18 ms on the main thread; the cause inside it is not isolated (L6).
-4. **GC:** an in-process collection pacer or a launcher wrapper; reduce worker-thread allocation in the streaming decoders (`struct.Decode` 2.3 MB/s).
-5. **.NET runtime config:** L6 found that `godot --path game` does not load the project's runtime config (concurrent GC reads as unset). Check an exported build.
-6. **Per-tick visual block:** the visual update runs once per physics tick, 4–5 times per frame on `Ultra`, about 0.23 ms each; only the last one is seen. The focus calls are the safe part to move to once per frame.
-7. **City buildings cost 5.1 ms on `Ultra`** — the largest remaining GPU item, not investigated.
-8. After the owner's remaining decisions (section 5, items 2–4 and 8): apply them as new defaults and set the spec status to done once the follow-ups close.
+1. ~~**Final pacing matrix:**~~ **done 2026-12-14** (`0038-followups/final` on `ce89a70e`: London clear `Ultra` `p50=15.41 / gpu50=15.03 / max=17.37 ms`, `High` `6.69 / 6.45 / 20.18 ms`, `st_forest_ms` max `0.51–0.68 ms`, `>1.5×` `0.0–0.1 %`, `auto` cap `disp≠` `2.5–7.1 %` on clear/High storm).
+2. ~~**Lane L5:**~~ **done & rejected 2026-12-14** (see spec `L5 results`; keep `Safe`).
+3. ~~**Open stall on `Ultra`:**~~ **fixed 2026-12-14 (`543cfe5d`)** — `ForestLayer.WriteBulk` `SetInstanceTransform` (`count <= 512`) GPU readback stall removed, large uploads capped `1/frame`, `StepRoadside` offloaded to `Task.Run`, `TiledDetailTerrain.HeightAt` lock split (`st_forest_ms` max `15.05 → 0.51–1.45 ms`).
+4. **GC & decoder pooling:** **partially done (`a348b5af`)** — `StructureCell.Decode` zlib/mask buffers & `WaterwayData` pooled (`4.72 → 4.16 MB/s`, 60 s Ultra GC `3/2 → 2/1`). Still open: owner choice on `DOTNET_GCgen0size=0x400000` launcher wrapper or in-game pacer (`18–23 ms` pauses remain from record parsing).
+5. ~~**.NET runtime config:**~~ **checked 2026-12-14** — exported builds emit `System.GC.Concurrent=true` and `System.Runtime.TieredCompilation=false` (`IronSkies.Game.runtimeconfig.json`).
+6. ~~**Per-tick visual block:**~~ **fixed 2026-12-14 (`e7b25cb6`)** — world-streamer `SetFocus` moved to `UpdateWorldStreamerFocus()` once per rendered frame (`Main.cs`, `MultiplayerMain.cs`; London `physics_ms` `0.916 → 0.883 ms` Ultra).
+7. ~~**City buildings GPU investigation:**~~ **done 2026-12-14 (`ce89a70e`)** — London structures (`+5.16 ms` Ultra) broken down by pass & bucket; fixed `Bridges` `shadows: true` bug and added 8 km `BridgeQuadrants` (`Ultra gpu50` `16.03 → 15.10 ms`, `High` `7.14 → 6.51 ms`, PSNR `63.1 dB`). Remaining `Roof*`/`Blocks_Q*`/`Bridges` depth+opaque (`~3.4 ms`) deferred for future work.
+8. **Remaining non-blocking docs tidy:** move per-lane spec tables into `docs/architecture/rendering.md` when closing spec 0038.
 
 **Not verified by anyone:**
 

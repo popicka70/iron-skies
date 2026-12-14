@@ -696,6 +696,29 @@ Godot 4.7.2 supports `--render-thread separate` (`RenderingServerWrapMT`, projec
 
 **Budget criterion: met by a named setting** — fullscreen (variable refresh), VSync on, no cap. It renders about 13 % more pixels than the owner's window (`Ultra` 62 → 57 fps clear, 51 → 47 fps storm). Windowed play still needs a cap (`auto`) or the 4K `Ultra` rule for an even cadence.
 
+### Follow-ups (2026-12-14, `feature/0038-frame-pacing-followups`)
+
+1. **Owner decisions & `PacingTrace` fixes (`19dd26ca`):** `DisplayPacingModel.DefaultFrameRateCap` changed to `FrameRateCapSetting.Auto` (near buildings kept in mirror; `--uhd-ultra-budget` kept off). `PacingTrace` updated so VSync-off runs disable auto-cap (`Engine.MaxFps = 0`), explicit `--pacing-cap` / `--pacing-max-fps` overrides `Auto`, and `FrameClockGovernor` reconfigures after window/VSync setup (`pacing_settings_bench.sh` uncapped modes pass `--pacing-cap off`).
+2. **Roadside forest stall & terrain lock (`543cfe5d`):** `[roadside-upload]` isolated both `13–15 ms` `st_forest_ms` spikes in `ForestStreamer` to `ForestLayer.WriteBulk` calling `MultiMesh.SetInstanceTransform` (`count <= 512` branch) on `_poplarMid` (`cap = 24576`), triggering Godot `_multimesh_make_local -> RD::buffer_get_data` synchronous GPU readback (`12.23 / 14.98 ms`). Fixed by always using `Buffers[buffer].Buffer = _sharedBuffer`, capping large-layer uploads (`count > 512 || cap >= 16384`) to `1/frame`, offloading `StepRoadside` filtering to `Task.Run` against `StructureStreamer.RoadsideExclusionSnapshot`, and moving `TiledDetailTerrain.HeightAt` `ReadTileSamples` outside `_fullLock`. On 60 s London clear `Ultra`, `st_forest_ms` max dropped **`15.05 → 0.79 / 1.45 ms`**, `>1.5×` frames `0.1% → 0.0%`, judder `0.74 → 0.57–0.67 ms`.
+3. **Worker decode buffer pooling (`a348b5af`):** Added `ArrayPool<byte>.Shared` zlib decompression in `StructureCell.Decode` (`ParseSpan`) plus pooled file/water masks in `StructureStreamer` and `WaterwayData`. Confirmed exported builds (`IronSkies.Game.runtimeconfig.json`) emit `System.GC.Concurrent=true` and `System.Runtime.TieredCompilation=false`. On 60 s London `Ultra`, total allocation dropped **`4.72 → 4.16 MB/s`** (`-12 %`), GCs `3/2 → 2/1` (`38.2/34.5 → 32.8 ms`), max frame `34.17–39.47 → 30.13 ms` (3 new `StructureCellTests`, 2,854/2,854 unit tests).
+4. **Once-per-rendered-frame streamer focus (`e7b25cb6`):** Moved `_terrain` / `_forests` / `_structures` / `_waterways` / `_airfields` `SetFocus` out of physics ticks into `UpdateWorldStreamerFocus()` in `Main.cs` and `MultiplayerMain.cs` (`_Process`, once per rendered tick, synchronous modes unchanged). London clear `physics_ms` p50 `0.916 → 0.883 ms` (`Ultra`) and `0.479 → 0.461 ms` (`High`); `net_smoke_test.sh 7801` passed.
+5. **London structure GPU breakdown & bridge fix (`ce89a70e`):** `tools/gpu_attribution.sh` (`base` vs `no-structures`, 3608×2030) measured London structures at **`+5.16 ms` `Ultra`** (`Depth +2.59`, `Opaque +1.64`, `Shadows +0.89`; draw calls `1228` vs `564`) and **`+2.81 ms` `High`** (`Depth +0.92`, `Opaque +1.28`, `Shadows +0.67`). Hide-node buckets (`16.03 ms` `Ultra`): `Bridges -2.13 ms`, `Roof* -1.13 ms`, `Blocks_Q* -1.03 ms`, `Network_Q -0.40 ms`, `Extruded -0.17 ms`, `Landmark_ -0.03 ms`. Fixed a bug in `StructureStreamer.cs` where `"Bridges"` passed `shadows: true` despite `UpdateShadows()` intending no bridge shadows (`Shadows` pass `1.07 → 0.34 ms` `Ultra` / `0.77 → 0.26 ms` `High`, drawn primitives `12.1M → 6.43M`), and partitioned 8 km block `Bridges` into 2×2 `BridgeQuadrants`. Vertex sRGB linearization in `network_common.gdshaderinc` measured `+0.06 ms` `Ultra` / `-0.02 ms` `High` and was reverted. Net gain: `gpu50` **`16.03 → 15.10 ms` (`Ultra`, `-0.93 ms`)** and **`7.14 → 6.51 ms` (`High`, `-0.63 ms`)**, visual PSNR **`63.05 dB` min / `63.11 dB` mean**.
+
+#### Final verification matrix (`ce89a70e`, `pacing_bench.sh --no-repeat`, `3608×2030`)
+
+Logs in `/home/pavel/.cache/iron-skies/0038-followups/final`. `Auto` cap applies to windowed VSync on (`High` storm `4.4 %`, clear/Sofia/fwd `2.5–7.1 %` off modal duration, `Ultra` clear `5.0–5.8 %` at `53 fps`); `st_forest_ms` max `0.51–0.68 ms` across all 16 runs, `>1.5×` frames `0.0–0.1 %`.
+
+| Scenario | Preset | VSync off `p50` / `gpu50` / `max` ms (`>1.5×`) | VSync on (`auto`) `p50` / `gpu50` ms (`disp≠` %) |
+| --- | --- | --- | --- |
+| Spitfire side, London clear | High | `6.69` / `6.45` / `20.18` (`0.0 %`) | `6.69` / `6.45` (`7.1 %`) |
+| Spitfire side, London clear | Ultra | `15.41` / `15.03` / `17.37` (`0.0 %`) | `18.88` / `15.48` (`5.0 %`) |
+| Spitfire side, London storm | High | `8.41` / `8.14` / `24.29` (`0.1 %`) | `12.51` / `10.15` (`4.4 %`) |
+| Spitfire side, London storm | Ultra | `18.70` / `18.43` / `30.69` (`0.1 %`) | `18.76` / `18.40` (`8.1 %`) |
+| Spitfire side, Sofia clear | High | `5.08` / `4.88` / `20.17` (`0.0 %`) | `6.26` / `4.96` (`2.5 %`) |
+| Spitfire side, Sofia clear | Ultra | `12.39` / `12.21` / `32.60` (`0.0 %`) | `18.87` / `15.52` (`5.2 %`) |
+| Spitfire forward, London clear | High | `6.98` / `6.71` / `20.65` (`0.0 %`) | `12.50` / `9.85` (`2.9 %`) |
+| Spitfire forward, London clear | Ultra | `16.06` / `15.64` / `18.29` (`0.0 %`) | `18.88` / `15.72` (`5.8 %`) |
+
 ## Requirements and constraints
 
 - **Simulation untouched:** no change to `src/IronSkies.FlightModel/**` step results, tick rate, determinism or replay/takeoff goldens. Interpolation is a render-side read of two already-computed states.
@@ -742,13 +765,11 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 
 ## Remaining work
 
-Merged to `main` on 2026-12-14 after the owner's check. Follow-ups, none blocking:
+Merged to `main` on 2026-12-14 and follow-ups closed except owner/future choices:
 
-1. Owner decisions applied (2026-12-14): near buildings kept in mirror, `--uhd-ultra-budget` kept off, `display/frame_rate_cap` default changed to `auto`. Still open: GC tuning (`DOTNET_GCgen0size`, needs a wrapper or an in-game pacer). See [`../handover-0038-frame-pacing.md`](../handover-0038-frame-pacing.md) section 5.
-2. L5 (separate rendering thread) evaluated and **rejected** (see L5 results).
-3. Open stalls: the `ForestStreamer` roadside step (`14–18 ms` on `Ultra`), GC pauses of `4–21 ms` from worker-thread decoders.
-4. Per-tick visual block runs 4–5 times per frame on `Ultra`; structure GPU cost `5.1 ms` on `Ultra` not investigated.
-5. Move the per-lane result sections out of this spec into `docs/architecture/rendering.md` when the follow-ups close.
+1. **Done (2026-12-14):** Owner decisions applied (`frame_rate_cap = auto`, near buildings kept in mirror, `--uhd-ultra-budget` off); L5 evaluated and **rejected**; `ForestStreamer` roadside stall & `TiledDetailTerrain` lock fixed (`st_forest_ms` `15.05 → 0.51–1.45 ms`); `StructureCell.Decode`/`WaterwayData` scratch & zlib buffers pooled (`4.72 → 4.16 MB/s`); exported `.runtimeconfig.json` confirmed; world-streamer `SetFocus` moved to once per rendered frame; `Bridges` shadows disabled and 8 km `BridgeQuadrants` added (`Ultra gpu50` `16.03 → 15.10 ms`).
+2. **Open owner choice — GC tuning:** `DOTNET_GCgen0size=0x400000` (requires launcher wrapper or in-game collection pacer) to trim remaining `18–23 ms` worker/Gen1 pauses from `StructureCell.Decode` record parsing (`2–3` per minute over London).
+3. **Future GPU headroom (non-blocking):** Remaining London building GPU cost (`Bridges` no-shadow depth/opaque `~1.2 ms`, instanced `Roof*` `-1.13 ms`, baked `Blocks_Q*` `-1.03 ms`) plus moving per-lane result tables out of this spec into `docs/architecture/rendering.md`.
 
 ## Changelog
 
@@ -770,3 +791,4 @@ Merged to `main` on 2026-12-14 after the owner's check. Follow-ups, none blockin
 - 2026-12-14 — `main` — Fullscreen runs: variable refresh engaged, motion error `0.36–0.61 ms` against `2.1–3.1 ms` on a fixed refresh; owner confirmed on the monitor and approved the merge. INT ticked; merged to `main`.
 - 2026-12-14 — `feature/0038-frame-pacing-followups` — Owner decisions applied: `display/frame_rate_cap` default changed to `auto` (mirror near-buildings and `--uhd-ultra-budget` off confirmed); `PacingTrace` updated so VSync-off runs stay uncapped and explicit caps override `auto`.
 - 2026-12-14 — `feature/0038-frame-pacing-followups` — L5 evaluated (`--render-thread separate` vs `safe`, 11 runs each): **rejected** (`p50`/`p99`/max worse, `64.0 ms` hitch on High VSync on, `17.50 ms` `_Process` sync stall with `FrameClockGovernor` GPU queries, `free_rid` render-thread errors & RD RID leaks in `VolumetricCloudsCompositorEffect`). `game/project.godot` kept on `Safe`.
+- 2026-12-14 — `feature/0038-frame-pacing-followups` — Fixed `ForestLayer.WriteBulk` `SetInstanceTransform` GPU readback stall (`st_forest_ms` max `15.05 → 0.51–1.45 ms`), offloaded `StepRoadside`, pooled `StructureCell.Decode`/`WaterwayData` buffers (`4.72 → 4.16 MB/s`), moved `SetFocus` to once per rendered frame (`physics_ms` `0.916 → 0.883 ms` Ultra), fixed `Bridges` shadows bug and added 8 km `BridgeQuadrants` (`Ultra` London `gpu50` `16.03 → 15.10 ms`, PSNR `63.1 dB`), and verified final 16-run matrix (`0.0–0.1 % >1.5×`).
