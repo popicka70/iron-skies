@@ -740,7 +740,7 @@ public partial class Main : Node3D
     private static string? ReadUserOption(string name)
     {
         string[] args = OS.GetCmdlineUserArgs();
-        for (int i = 0; i < args.Length - 1; i++)
+        for (int i = args.Length - 2; i >= 0; i--)
         {
             if (args[i] == name)
             {

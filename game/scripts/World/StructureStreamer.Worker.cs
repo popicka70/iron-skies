@@ -90,6 +90,7 @@ public sealed partial class StructureStreamer : Node3D
             // Upper bound for the baked-vertex lists (walls 6 per ring edge plus
             // the roof triangulation); pre-sizing avoids list regrowth on the
             // main thread. Block prisms emit directly into quadrant NetMeshes.
+            int[]? blockQuadCapacities = null;
             if (request.Kind == Kind.Cell)
             {
                 int baked = 0;
@@ -114,6 +115,40 @@ public sealed partial class StructureStreamer : Node3D
                 uv = EmptyVec2;
                 uv2 = EmptyVec2;
                 colors = EmptyColor;
+                if (data.Meshes.Length > 0)
+                {
+                    blockQuadCapacities = new int[4];
+                    double halfBlock = _blockSize * 0.5;
+                    foreach (StructureCell.Mesh mesh in data.Meshes)
+                    {
+                        int points = mesh.Points.Length / 2;
+                        if (points < 3 || mesh.Triangles.Length < 3)
+                        {
+                            continue;
+                        }
+
+                        double sumE = 0.0, sumN = 0.0;
+                        for (int i = 0; i < points; i++)
+                        {
+                            sumE += mesh.Points[i * 2];
+                            sumN += mesh.Points[i * 2 + 1];
+                        }
+
+                        float localX = (float)(sumE / points - halfBlock);
+                        float localZ = (float)-(sumN / points - halfBlock);
+                        int q = (localX >= 0.0f ? 1 : 0) | (localZ >= 0.0f ? 2 : 0);
+                        int meshVerts = mesh.Triangles.Length;
+                        foreach (int ring in mesh.RingSizes)
+                        {
+                            if (ring >= 3)
+                            {
+                                meshVerts += ring * 6;
+                            }
+                        }
+
+                        blockQuadCapacities[q] += meshVerts;
+                    }
+                }
             }
 
             double size = request.Kind == Kind.Cell ? _cellSize : _blockSize;
@@ -209,6 +244,7 @@ public sealed partial class StructureStreamer : Node3D
                 Colors = colors,
                 Roads = roads,
                 Bridges = bridges,
+                BlockQuadCapacities = blockQuadCapacities,
                 RecordInWater = recordInWater,
                 MeshInWater = meshInWater,
                 RoadsideBlock = roadsideBlock,

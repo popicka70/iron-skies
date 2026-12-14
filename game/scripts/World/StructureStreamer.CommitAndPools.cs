@@ -36,6 +36,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         const int PartitionVerticesPerStep = 8_192 * 3;
+        int count = source.Count;
         if (quadrants is null)
         {
             quadrants = new NetMesh?[4];
@@ -44,9 +45,25 @@ public sealed partial class StructureStreamer : Node3D
             minZ = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
             maxZ = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
             cursor = 0;
+            ReadOnlySpan<Vector3> verts = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(source.Vertices);
+            Span<int> quadVerts = stackalloc int[4];
+            for (int i = 0; i + 2 < count; i += 3)
+            {
+                Vector3 v0 = verts[i], v1 = verts[i + 1], v2 = verts[i + 2];
+                float cx = (v0.X + v1.X + v2.X) * (1.0f / 3.0f);
+                float cz = (v0.Z + v1.Z + v2.Z) * (1.0f / 3.0f);
+                int q = (cx >= 0.0f ? 1 : 0) | (cz >= 0.0f ? 2 : 0);
+                quadVerts[q] += 3;
+            }
+            for (int q = 0; q < 4; q++)
+            {
+                if (quadVerts[q] > 0)
+                {
+                    quadrants[q] = RentNetMesh(quadVerts[q]);
+                }
+            }
         }
 
-        int count = source.Count;
         if (cursor < count)
         {
             int estimatedPerQuad = Math.Max(4_096, count / 4);
@@ -236,8 +253,12 @@ public sealed partial class StructureStreamer : Node3D
                 {
                     { "primitive", (long)RenderingServer.PrimitiveType.Triangles },
                     { "format", (long)_surfaceFormat },
-                    { "vertex_data", ZeroBytes(count * _vertexStride) },
-                    { "attribute_data", ZeroBytes(count * _attributeStride) },
+                    { "vertex_data", count == MaxVerticesPerSurface
+                        ? (Variant)(_zeroVertexBytes ??= new byte[MaxVerticesPerSurface * _vertexStride])
+                        : (Variant)ZeroBytes(count * _vertexStride) },
+                    { "attribute_data", count == MaxVerticesPerSurface
+                        ? (Variant)(_zeroAttributeBytes ??= new byte[MaxVerticesPerSurface * _attributeStride])
+                        : (Variant)ZeroBytes(count * _attributeStride) },
                     { "vertex_count", count },
                     { "aabb", aabb },
                 };
