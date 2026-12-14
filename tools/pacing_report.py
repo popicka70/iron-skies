@@ -378,7 +378,8 @@ def head_sweep(t_ms: np.ndarray, frame_ms: np.ndarray, yaw_deg: np.ndarray, refr
     the idle pass, about 0.5-1 ms) and ``gain`` the amplitude ratio.
     """
     t_s = t_ms / 1000.0
-    fit = sweep_fit(t_s, yaw_deg, feed["hz"] if feed and feed.get("hz") else None)
+    sweep_hz = 1.0 / float(feed["sweep_period_s"]) if feed and feed.get("sweep_period_s") else None
+    fit = sweep_fit(t_s, yaw_deg, sweep_hz)
     if fit is None:
         return {}
     out: dict = {"sweep_hz": fit["hz"], "sweep_amplitude_deg": fit["amplitude_deg"],

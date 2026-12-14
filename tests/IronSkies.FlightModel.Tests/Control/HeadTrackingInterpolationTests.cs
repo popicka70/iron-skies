@@ -229,6 +229,64 @@ public sealed class HeadTrackingInterpolationTests
     }
 
     [Fact]
+    public void Interpolate_TrackerSwitchesToHalfTheRate_RelearnsTheInterval()
+    {
+        const double rateDegPerSecond = 10.0;
+        var model = new HeadTrackingModel { Sampling = HeadTrackingSampling.Interpolate };
+        var packets = new List<HeadTrackingRawSample>();
+        double t = 0.0;
+        for (; t < 2.0; t += 1.0 / 60.0)
+        {
+            packets.Add(Packet(t, rateDegPerSecond * t));
+        }
+
+        for (; t < 6.0; t += 1.0 / 30.0)
+        {
+            packets.Add(Packet(t, rateDegPerSecond * t));
+        }
+
+        var yaws = new List<double>();
+        var times = new List<double>();
+        int next = 0;
+        for (double now = 1.0; now < 5.5; now += FrameSeconds)
+        {
+            while (next < packets.Count && packets[next].TimestampSeconds <= now)
+            {
+                model.UpdateSample(packets[next++]);
+            }
+
+            HeadTrackingPose pose = model.Evaluate(now, in Box, true, true);
+            times.Add(now);
+            yaws.Add(-pose.YawRad * RadToDeg);
+        }
+
+        Assert.Equal(1.0 / 30.0, model.PacketIntervalSeconds, 6);
+        Assert.Equal(1.0 / 30.0, model.RenderDelaySeconds, 6);
+        for (int i = 0; i < times.Count; i++)
+        {
+            if (times[i] > 3.5)
+            {
+                Assert.Equal(rateDegPerSecond * (times[i] - 1.0 / 30.0), yaws[i], 6);
+            }
+        }
+
+        // Through the switch the ramp never goes backwards and jumps once, by less than the old render
+        // delay (the timeline restarts at the newest packet: 16.7 ms of motion, 2.7 frames).
+        int jumps = 0;
+        for (int i = 1; i < yaws.Count; i++)
+        {
+            double step = yaws[i] - yaws[i - 1];
+            Assert.InRange(step, -1e-9, rateDegPerSecond * FrameSeconds * 4.5);
+            if (step > rateDegPerSecond * FrameSeconds * 1.5)
+            {
+                jumps++;
+            }
+        }
+
+        Assert.True(jumps <= 1, $"{jumps} jumps");
+    }
+
+    [Fact]
     public void Interpolate_PauseAndResume_SnapsToTheNewPoseWithoutGliding()
     {
         const double interval = 1.0 / 60.0;

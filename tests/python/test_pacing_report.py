@@ -193,7 +193,7 @@ class PacingReportTests(unittest.TestCase):
         """
         period_ms = 1000.0 / 160.0
         w = 2.0 * math.pi * 0.25
-        feed = {"start_unix_s": 1000.0, "hz": 0.0, "sweep_deg": 20.0, "sweep_period_s": 4.0}
+        feed = {"start_unix_s": 1000.0, "hz": packet_hz, "sweep_deg": 20.0, "sweep_period_s": 4.0}
         frames = []
         for i in range(count):
             t_s = 3.0 + (i + 1) * period_ms / 1000.0  # feed clock

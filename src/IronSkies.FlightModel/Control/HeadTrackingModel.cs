@@ -212,12 +212,19 @@ public sealed class HeadTrackingModel
     /// <summary>The longest run of lost packets bridged on the timeline; more re-locks to the arrival time.</summary>
     public const int MaxLostRun = 3;
 
+    /// <summary>
+    /// This many packets in a row arriving late by whole intervals is a slower tracker, not loss: the
+    /// interval is learned again from the next packets (the timeline restarts at the packet).
+    /// </summary>
+    public const int RelearnAfterLostPackets = 4;
+
     private readonly HeadTrackingRawSample[] _timeline = new HeadTrackingRawSample[TimelineCapacity];
     private int _timelineCount;
     private int _timelineNewest;
     private double _intervalSeconds;
     private double _jitterSeconds;
     private int _warmupIntervals;
+    private int _lostStreak;
 
     private HeadTrackingRawSample _lastSample;
     private HeadTrackingRawSample _zero;
@@ -296,6 +303,7 @@ public sealed class HeadTrackingModel
         _intervalSeconds = 0.0;
         _jitterSeconds = 0.0;
         _warmupIntervals = 0;
+        _lostStreak = 0;
     }
 
     public HeadTrackingPose Evaluate(
@@ -400,6 +408,18 @@ public sealed class HeadTrackingModel
                 int packets = (int)DeterministicMath.Floor(arrivalDelta / _intervalSeconds + 0.5);
                 lost = packets < 2 ? 1 : packets - 1;
             }
+        }
+
+        _lostStreak = lost > 0 ? _lostStreak + 1 : 0;
+        if (_lostStreak >= RelearnAfterLostPackets)
+        {
+            _intervalSeconds = 0.0;
+            _jitterSeconds = 0.0;
+            _warmupIntervals = 0;
+            _lostStreak = 0;
+            _timelineCount = 0;
+            PushTimeline(in sample, arrival);
+            return;
         }
 
         double time;
