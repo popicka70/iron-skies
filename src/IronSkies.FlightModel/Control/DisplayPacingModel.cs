@@ -15,10 +15,10 @@ public enum DisplayVsyncMode
 }
 
 /// <summary>
-/// Frame-rate limiter the player picks. <see cref="Off"/> is today's behaviour (uncapped, only the
-/// VSync mode paces the game). The refresh-relative values resolve against the display refresh rate.
-/// <see cref="Auto"/> (spec 0038 L8) caps at the largest refresh divisor the game currently holds
-/// (<see cref="AutoFrameCapModel"/>); it is last so the menu index equals the enum value.
+/// Frame-rate limiter the player picks. <see cref="Auto"/> (spec 0038 L8, default) caps at the largest
+/// refresh divisor the game currently holds (<see cref="AutoFrameCapModel"/>); it is last so the menu
+/// index equals the enum value. <see cref="Off"/> is uncapped (only the VSync mode paces the game).
+/// The refresh-relative values resolve against the display refresh rate.
 /// </summary>
 public enum FrameRateCapSetting
 {
@@ -39,7 +39,7 @@ public enum FrameRateCapSetting
 public static class DisplayPacingModel
 {
     public const DisplayVsyncMode DefaultVsyncMode = DisplayVsyncMode.On;
-    public const FrameRateCapSetting DefaultFrameRateCap = FrameRateCapSetting.Off;
+    public const FrameRateCapSetting DefaultFrameRateCap = FrameRateCapSetting.Auto;
 
     /// <summary>Refresh rates outside this range are treated as "unknown" (compositors report -1 or 0).</summary>
     public const double MinPlausibleRefreshHz = 24.0;

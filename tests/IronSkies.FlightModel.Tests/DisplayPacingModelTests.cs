@@ -6,11 +6,11 @@ namespace IronSkies.FlightModel.Tests;
 public sealed class DisplayPacingModelTests
 {
     [Fact]
-    public void DefaultsReproduceTheEngineBehaviourBeforeTheSettingsExisted()
+    public void DefaultsUseVsyncOnAndAutoFrameRateCap()
     {
-        // VSync on and no limiter is what the game did without these settings.
+        // Owner decision (spec 0038): VSync on and auto refresh-divisor cap by default.
         Assert.Equal(DisplayVsyncMode.On, DisplayPacingModel.DefaultVsyncMode);
-        Assert.Equal(FrameRateCapSetting.Off, DisplayPacingModel.DefaultFrameRateCap);
+        Assert.Equal(FrameRateCapSetting.Auto, DisplayPacingModel.DefaultFrameRateCap);
         Assert.Equal(0, DisplayPacingModel.ResolveCapFps(DisplayPacingModel.DefaultFrameRateCap, 160.0));
         Assert.Equal(DisplayPacingModel.DefaultVsyncMode, DisplayPacingModel.ParseVsyncMode(null));
         Assert.Equal(DisplayPacingModel.DefaultFrameRateCap, DisplayPacingModel.ParseFrameRateCap(null));
@@ -85,7 +85,7 @@ public sealed class DisplayPacingModelTests
     [InlineData("-1")]
     public void UnknownCapStringsFallBackToTheDefault(string? raw)
     {
-        Assert.Equal(FrameRateCapSetting.Off, DisplayPacingModel.ParseFrameRateCap(raw));
+        Assert.Equal(FrameRateCapSetting.Auto, DisplayPacingModel.ParseFrameRateCap(raw));
     }
 
     [Theory]

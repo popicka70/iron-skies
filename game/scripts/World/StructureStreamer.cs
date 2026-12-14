@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -521,8 +522,8 @@ public sealed partial class StructureStreamer : Node3D
         public List<Color> Colors { get; init; } = new();
         public NetMesh Roads { get; init; } = new();
         public NetMesh Bridges { get; init; } = new();
-        public bool[]? RecordInWater { get; init; }
-        public bool[]? MeshInWater { get; init; }
+        public bool[]? RecordInWater { get; set; }
+        public bool[]? MeshInWater { get; set; }
         public RoadsideBlockData? RoadsideBlock { get; init; }
         public RoadsideExclusionIndex? RoadsideCell { get; init; }
         public NetworkPolishPlan? Polish { get; init; }
@@ -582,6 +583,12 @@ public sealed partial class StructureStreamer : Node3D
         public float[]? RoadQuadMinZ;
         public float[]? RoadQuadMaxZ;
         public int RoadQuadVertexCursor;
+        public NetMesh?[]? BridgeQuadrants;
+        public float[]? BridgeQuadMinX;
+        public float[]? BridgeQuadMaxX;
+        public float[]? BridgeQuadMinZ;
+        public float[]? BridgeQuadMaxZ;
+        public int BridgeQuadVertexCursor;
         public List<NetMesh>? QuadrantMeshes;
         public Vector4 CommitFade;
         public float CommitRangeEnd;
@@ -789,6 +796,71 @@ public sealed partial class StructureStreamer : Node3D
     public bool IsEnabled => _enabled;
     internal int RoadsideRevision { get; private set; }
 
+    /// <summary>
+    /// Reusable, thread-isolated snapshot of resident roadside exclusion indices so
+    /// <see cref="ForestStreamer"/> can filter roadside tree candidates on a worker thread.
+    /// </summary>
+    internal sealed class RoadsideExclusionSnapshot
+    {
+        private readonly Dictionary<long, List<RoadsideExclusionIndex>> _cells = new();
+        private readonly Dictionary<long, List<RoadsideBlockData>> _blocks = new();
+        private readonly Stack<List<RoadsideExclusionIndex>> _cellListPool = new();
+        private readonly Stack<List<RoadsideBlockData>> _blockListPool = new();
+        private double _cellSize;
+        private double _blockSize;
+
+        internal void CopyFrom(
+            double cellSize,
+            Dictionary<long, List<RoadsideExclusionIndex>> cells,
+            double blockSize,
+            Dictionary<long, List<RoadsideBlockData>> blocks)
+        {
+            foreach (List<RoadsideExclusionIndex> list in _cells.Values)
+            {
+                list.Clear();
+                _cellListPool.Push(list);
+            }
+            _cells.Clear();
+
+            foreach (List<RoadsideBlockData> list in _blocks.Values)
+            {
+                list.Clear();
+                _blockListPool.Push(list);
+            }
+            _blocks.Clear();
+
+            _cellSize = cellSize;
+            _blockSize = blockSize;
+
+            foreach ((long key, List<RoadsideExclusionIndex> src) in cells)
+            {
+                List<RoadsideExclusionIndex> dst = _cellListPool.Count > 0
+                    ? _cellListPool.Pop()
+                    : new List<RoadsideExclusionIndex>(src.Count);
+                for (int i = 0; i < src.Count; i++)
+                {
+                    dst.Add(src[i]);
+                }
+                _cells.Add(key, dst);
+            }
+
+            foreach ((long key, List<RoadsideBlockData> src) in blocks)
+            {
+                List<RoadsideBlockData> dst = _blockListPool.Count > 0
+                    ? _blockListPool.Pop()
+                    : new List<RoadsideBlockData>(src.Count);
+                for (int i = 0; i < src.Count; i++)
+                {
+                    dst.Add(src[i]);
+                }
+                _blocks.Add(key, dst);
+            }
+        }
+
+        internal bool IsBlocked(double east, double north) =>
+            IsBlockedInTables(east, north, _cellSize, _cells, _blockSize, _blocks);
+    }
+
     internal void CopyRoadsideBlocks(List<RoadsideBlockData> dest)
     {
         dest.Clear();
@@ -801,24 +873,36 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
-    internal bool IsRoadsideBlocked(double east, double north)
+    internal void CopyRoadsideExclusions(RoadsideExclusionSnapshot dest) =>
+        dest.CopyFrom(_cellSize, _roadsideCells, _blockSize, _roadsideBlocks);
+
+    internal bool IsRoadsideBlocked(double east, double north) =>
+        IsBlockedInTables(east, north, _cellSize, _roadsideCells, _blockSize, _roadsideBlocks);
+
+    private static bool IsBlockedInTables(
+        double east,
+        double north,
+        double cellSize,
+        Dictionary<long, List<RoadsideExclusionIndex>> roadsideCells,
+        double blockSize,
+        Dictionary<long, List<RoadsideBlockData>> roadsideBlocks)
     {
         const double borderMargin = 24.0;
-        if (_cellSize > 0.0)
+        if (cellSize > 0.0)
         {
-            int cx = (int)Math.Floor(east / _cellSize);
-            int cy = (int)Math.Floor(north / _cellSize);
-            double localE = east - cx * _cellSize;
-            double localN = north - cy * _cellSize;
+            int cx = (int)Math.Floor(east / cellSize);
+            int cy = (int)Math.Floor(north / cellSize);
+            double localE = east - cx * cellSize;
+            double localN = north - cy * cellSize;
             int minDx = localE < borderMargin ? -1 : 0;
-            int maxDx = _cellSize - localE < borderMargin ? 1 : 0;
+            int maxDx = cellSize - localE < borderMargin ? 1 : 0;
             int minDy = localN < borderMargin ? -1 : 0;
-            int maxDy = _cellSize - localN < borderMargin ? 1 : 0;
+            int maxDy = cellSize - localN < borderMargin ? 1 : 0;
             for (int dy = minDy; dy <= maxDy; dy++)
             {
                 for (int dx = minDx; dx <= maxDx; dx++)
                 {
-                    if (!_roadsideCells.TryGetValue(Key(Kind.Cell, cx + dx, cy + dy), out List<RoadsideExclusionIndex>? cells))
+                    if (!roadsideCells.TryGetValue(Key(Kind.Cell, cx + dx, cy + dy), out List<RoadsideExclusionIndex>? cells))
                     {
                         continue;
                     }
@@ -834,21 +918,21 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        if (_blockSize > 0.0)
+        if (blockSize > 0.0)
         {
-            int bx = (int)Math.Floor(east / _blockSize);
-            int by = (int)Math.Floor(north / _blockSize);
-            double localE = east - bx * _blockSize;
-            double localN = north - by * _blockSize;
+            int bx = (int)Math.Floor(east / blockSize);
+            int by = (int)Math.Floor(north / blockSize);
+            double localE = east - bx * blockSize;
+            double localN = north - by * blockSize;
             int minDx = localE < borderMargin ? -1 : 0;
-            int maxDx = _blockSize - localE < borderMargin ? 1 : 0;
+            int maxDx = blockSize - localE < borderMargin ? 1 : 0;
             int minDy = localN < borderMargin ? -1 : 0;
-            int maxDy = _blockSize - localN < borderMargin ? 1 : 0;
+            int maxDy = blockSize - localN < borderMargin ? 1 : 0;
             for (int dy = minDy; dy <= maxDy; dy++)
             {
                 for (int dx = minDx; dx <= maxDx; dx++)
                 {
-                    if (!_roadsideBlocks.TryGetValue(Key(Kind.Block, bx + dx, by + dy), out List<RoadsideBlockData>? blocks))
+                    if (!roadsideBlocks.TryGetValue(Key(Kind.Block, bx + dx, by + dy), out List<RoadsideBlockData>? blocks))
                     {
                         continue;
                     }
@@ -3921,9 +4005,23 @@ public sealed partial class StructureStreamer : Node3D
         List<Color>? colors = null;
         NetMesh? roads = null;
         NetMesh? bridges = null;
+        bool[]? recordInWater = null;
+        bool[]? meshInWater = null;
         try
         {
-            StructureCell.Data data = StructureCell.Decode(ReadFileBytes(request.Path));
+            (byte[] compressed, int compressedLength, bool pooledCompressed) = ReadFileBytesPooled(request.Path);
+            StructureCell.Data data;
+            try
+            {
+                data = StructureCell.Decode(compressed, compressedLength);
+            }
+            finally
+            {
+                if (pooledCompressed)
+                {
+                    ArrayPool<byte>.Shared.Return(compressed);
+                }
+            }
             // Group records by roof so each roof type fills one contiguous buffer.
             Array.Sort(data.Records, (a, b) => a.Roof.CompareTo(b.Roof));
             var start = new int[StructureCell.RoofCount];
@@ -3977,8 +4075,6 @@ public sealed partial class StructureStreamer : Node3D
             double size = request.Kind == Kind.Cell ? _cellSize : _blockSize;
             double originEast = request.X * size;
             double originNorth = request.Y * size;
-            bool[]? recordInWater = null;
-            bool[]? meshInWater = null;
             if (_waterways is { } waterways)
             {
                 Vector2I tileKey = WaterwayData.Key(originEast, originNorth);
@@ -4007,7 +4103,11 @@ public sealed partial class StructureStreamer : Node3D
                     ref readonly StructureCell.Record rec = ref data.Records[i];
                     if (PointInWater(originEast + rec.East, originNorth + rec.North))
                     {
-                        recordInWater ??= new bool[data.Records.Length];
+                        if (recordInWater is null)
+                        {
+                            recordInWater = ArrayPool<bool>.Shared.Rent(data.Records.Length);
+                            Array.Clear(recordInWater, 0, data.Records.Length);
+                        }
                         recordInWater[i] = true;
                     }
                 }
@@ -4027,7 +4127,11 @@ public sealed partial class StructureStreamer : Node3D
                         }
                         if (PointInWater(originEast + sumE / outer, originNorth + sumN / outer))
                         {
-                            meshInWater ??= new bool[data.Meshes.Length];
+                            if (meshInWater is null)
+                            {
+                                meshInWater = ArrayPool<bool>.Shared.Rent(data.Meshes.Length);
+                                Array.Clear(meshInWater, 0, data.Meshes.Length);
+                            }
                             meshInWater[i] = true;
                         }
                     }
@@ -4077,6 +4181,8 @@ public sealed partial class StructureStreamer : Node3D
             if (colors is not null) ReturnColor(colors);
             if (roads is not null) ReturnNetMesh(roads);
             if (bridges is not null) ReturnNetMesh(bridges);
+            if (recordInWater is not null) ArrayPool<bool>.Shared.Return(recordInWater);
+            if (meshInWater is not null) ArrayPool<bool>.Shared.Return(meshInWater);
             return new Decoded { Request = request, Error = error.Message };
         }
     }
@@ -4154,17 +4260,40 @@ public sealed partial class StructureStreamer : Node3D
         return samples;
     }
 
-    private static byte[] ReadFileBytes(string path)
+    private static (byte[] Buffer, int Length, bool Pooled) ReadFileBytesPooled(string path)
     {
         string global = ProjectSettings.GlobalizePath(path);
         if (!string.IsNullOrEmpty(global)
             && !global.StartsWith("res://", StringComparison.Ordinal)
             && File.Exists(global))
         {
-            return File.ReadAllBytes(global);
+            using var fs = new FileStream(
+                global,
+                FileMode.Open,
+                System.IO.FileAccess.Read,
+                FileShare.Read,
+                bufferSize: 16384);
+            int length = checked((int)fs.Length);
+            if (length == 0)
+            {
+                return (Array.Empty<byte>(), 0, false);
+            }
+
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                fs.ReadExactly(buffer.AsSpan(0, length));
+                return (buffer, length, true);
+            }
+            catch
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+                throw;
+            }
         }
 
-        return FileAccess.GetFileAsBytes(path);
+        byte[] bytes = FileAccess.GetFileAsBytes(path);
+        return (bytes, bytes.Length, false);
     }
 
     // ---------------------------------------------------------------- finishing
@@ -4346,41 +4475,20 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        if (request.Kind == Kind.Block && job.Roads.Count >= 3)
+        if (request.Kind == Kind.Block && !StepPartitionNetworkQuadrants(
+                ref job.Roads, ref job.RoadQuadrants, ref job.RoadQuadMinX, ref job.RoadQuadMaxX,
+                ref job.RoadQuadMinZ, ref job.RoadQuadMaxZ, ref job.RoadQuadVertexCursor,
+                start, budgetMilliseconds))
         {
-            const int RoadPartitionVerticesPerStep = 8_192 * 3;
-            if (job.RoadQuadrants is null)
-            {
-                job.RoadQuadrants = new NetMesh?[4];
-                job.RoadQuadMinX = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
-                job.RoadQuadMaxX = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
-                job.RoadQuadMinZ = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
-                job.RoadQuadMaxZ = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
-                job.RoadQuadVertexCursor = 0;
-            }
+            return false;
+        }
 
-            int roadCount = job.Roads.Count;
-            if (job.RoadQuadVertexCursor < roadCount)
-            {
-                int estimatedPerQuad = Math.Max(4_096, roadCount / 4);
-                while (job.RoadQuadVertexCursor < roadCount)
-                {
-                    int end = Math.Min(roadCount, job.RoadQuadVertexCursor + RoadPartitionVerticesPerStep);
-                    PartitionQuadrantsChunk(
-                        job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
-                        job.RoadQuadVertexCursor, end,
-                        job.RoadQuadrants, job.RoadQuadMinX!, job.RoadQuadMaxX!,
-                        job.RoadQuadMinZ!, job.RoadQuadMaxZ!, estimatedPerQuad);
-                    job.RoadQuadVertexCursor = end;
-                    if (job.RoadQuadVertexCursor < roadCount && Elapsed(start) >= budgetMilliseconds)
-                    {
-                        return false;
-                    }
-                }
-
-                ReturnNetMesh(job.Roads);
-                job.Roads = EmptyNetMesh;
-            }
+        if (request.Kind == Kind.Block && !StepPartitionNetworkQuadrants(
+                ref job.Bridges, ref job.BridgeQuadrants, ref job.BridgeQuadMinX, ref job.BridgeQuadMaxX,
+                ref job.BridgeQuadMinZ, ref job.BridgeQuadMaxZ, ref job.BridgeQuadVertexCursor,
+                start, budgetMilliseconds))
+        {
+            return false;
         }
 
         if (job.CommitSteps is null)
@@ -4953,7 +5061,7 @@ public sealed partial class StructureStreamer : Node3D
         GlobeGeodesy.Unit? networkAnchor = Globe?.UnitAt(centreEast, centreNorth);
         if (block)
         {
-            job.QuadrantMeshes ??= new List<NetMesh>(8);
+            job.QuadrantMeshes ??= new List<NetMesh>(12);
 
             if (job.BlockQuadrants is not null)
             {
@@ -4983,32 +5091,12 @@ public sealed partial class StructureStreamer : Node3D
                 }
             }
 
-            if (job.RoadQuadrants is not null)
-            {
-                for (int q = 0; q < 4; q++)
-                {
-                    if (job.RoadQuadrants[q] is not { } qMesh || qMesh.Count < 3)
-                    {
-                        continue;
-                    }
-
-                    job.QuadrantMeshes.Add(qMesh);
-                    job.RoadQuadrants[q] = null;
-                    float spanX = MathF.Max(0.0f, job.RoadQuadMaxX![q] - job.RoadQuadMinX![q]);
-                    float spanZ = MathF.Max(0.0f, job.RoadQuadMaxZ![q] - job.RoadQuadMinZ![q]);
-                    float maxSide = MathF.Max(spanX, spanZ);
-                    float halfDiag = 0.5f * MathF.Sqrt(spanX * spanX + spanZ * spanZ);
-                    double quadCenterEast = centreEast + 0.5 * (job.RoadQuadMinX[q] + job.RoadQuadMaxX[q]);
-                    double quadCenterNorth = centreNorth - 0.5 * (job.RoadQuadMinZ[q] + job.RoadQuadMaxZ[q]);
-                    float quadRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
-                        EffectiveFarFadeEnd, maxSide, agl);
-                    QueueMeshUploads(job, qMesh.Vertices, qMesh.Uv, qMesh.Uv2, qMesh.Colors,
-                        $"Network_Q{q}", _networkRoadMaterial, networkFade, false,
-                        0.0f, quadRangeEnd, true, VisibilityGroup.BlockNetwork,
-                        networkAnchor, centreEast, centreNorth, maxSide, 0.0f,
-                        quadCenterEast, quadCenterNorth, halfDiag, opaquePalette: null, OpaqueMaterialKind.NetworkRoad);
-                }
-            }
+            QueueNetworkQuadrants(job, job.RoadQuadrants, job.RoadQuadMinX, job.RoadQuadMaxX,
+                job.RoadQuadMinZ, job.RoadQuadMaxZ, "Network_Q", _networkRoadMaterial,
+                networkFade, networkAnchor, centreEast, centreNorth, agl, OpaqueMaterialKind.NetworkRoad);
+            QueueNetworkQuadrants(job, job.BridgeQuadrants, job.BridgeQuadMinX, job.BridgeQuadMaxX,
+                job.BridgeQuadMinZ, job.BridgeQuadMaxZ, "Bridges_Q", _networkMaterial,
+                networkFade, networkAnchor, centreEast, centreNorth, agl, OpaqueMaterialKind.NetworkBridge);
         }
         else
         {
@@ -5021,12 +5109,109 @@ public sealed partial class StructureStreamer : Node3D
                 "Network", _networkRoadMaterial, networkFade, false, 0.0f, networkRangeEnd, true, networkGroup,
                 networkAnchor, centreEast, centreNorth, size, 0.0f,
                 centreEast, centreNorth, fullHalfDiag, opaquePalette: null, OpaqueMaterialKind.NetworkRoad);
+            QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
+                job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, false, 0.0f, networkRangeEnd,
+                true, networkGroup, networkAnchor, centreEast, centreNorth, size, 0.0f,
+                centreEast, centreNorth, fullHalfDiag, opaquePalette: null, OpaqueMaterialKind.NetworkBridge);
+        }
+    }
+
+    private bool StepPartitionNetworkQuadrants(
+        ref NetMesh source,
+        ref NetMesh?[]? quadrants,
+        ref float[]? minX,
+        ref float[]? maxX,
+        ref float[]? minZ,
+        ref float[]? maxZ,
+        ref int cursor,
+        long start,
+        double budgetMilliseconds)
+    {
+        if (source.Count < 3)
+        {
+            return true;
         }
 
-        QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
-            job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, networkRangeEnd,
-            true, networkGroup, networkAnchor, centreEast, centreNorth, size, 0.0f,
-            centreEast, centreNorth, fullHalfDiag, opaquePalette: null, OpaqueMaterialKind.NetworkBridge);
+        const int PartitionVerticesPerStep = 8_192 * 3;
+        if (quadrants is null)
+        {
+            quadrants = new NetMesh?[4];
+            minX = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
+            maxX = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
+            minZ = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
+            maxZ = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
+            cursor = 0;
+        }
+
+        int count = source.Count;
+        if (cursor < count)
+        {
+            int estimatedPerQuad = Math.Max(4_096, count / 4);
+            while (cursor < count)
+            {
+                int end = Math.Min(count, cursor + PartitionVerticesPerStep);
+                PartitionQuadrantsChunk(
+                    source.Vertices, source.Uv, source.Uv2, source.Colors,
+                    cursor, end,
+                    quadrants, minX!, maxX!, minZ!, maxZ!, estimatedPerQuad);
+                cursor = end;
+                if (cursor < count && Elapsed(start) >= budgetMilliseconds)
+                {
+                    return false;
+                }
+            }
+
+            ReturnNetMesh(source);
+            source = EmptyNetMesh;
+        }
+
+        return true;
+    }
+
+    private void QueueNetworkQuadrants(
+        Job job,
+        NetMesh?[]? quadrants,
+        float[]? minX,
+        float[]? maxX,
+        float[]? minZ,
+        float[]? maxZ,
+        string prefix,
+        Material material,
+        Vector4 networkFade,
+        GlobeGeodesy.Unit? networkAnchor,
+        double centreEast,
+        double centreNorth,
+        float agl,
+        OpaqueMaterialKind opaqueKind)
+    {
+        if (quadrants is null)
+        {
+            return;
+        }
+
+        for (int q = 0; q < 4; q++)
+        {
+            if (quadrants[q] is not { } qMesh || qMesh.Count < 3)
+            {
+                continue;
+            }
+
+            job.QuadrantMeshes!.Add(qMesh);
+            quadrants[q] = null;
+            float spanX = MathF.Max(0.0f, maxX![q] - minX![q]);
+            float spanZ = MathF.Max(0.0f, maxZ![q] - minZ![q]);
+            float maxSide = MathF.Max(spanX, spanZ);
+            float halfDiag = 0.5f * MathF.Sqrt(spanX * spanX + spanZ * spanZ);
+            double quadCenterEast = centreEast + 0.5 * (minX[q] + maxX[q]);
+            double quadCenterNorth = centreNorth - 0.5 * (minZ[q] + maxZ[q]);
+            float quadRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
+                EffectiveFarFadeEnd, maxSide, agl);
+            QueueMeshUploads(job, qMesh.Vertices, qMesh.Uv, qMesh.Uv2, qMesh.Colors,
+                $"{prefix}{q}", material, networkFade, false,
+                0.0f, quadRangeEnd, true, VisibilityGroup.BlockNetwork,
+                networkAnchor, centreEast, centreNorth, maxSide, 0.0f,
+                quadCenterEast, quadCenterNorth, halfDiag, opaquePalette: null, opaqueKind);
+        }
     }
 
     private void PartitionQuadrantsChunk(
@@ -5687,6 +5872,21 @@ public sealed partial class StructureStreamer : Node3D
         (cap <= SmallScratchPoolThreshold ? _smallNetMeshPool : _largeNetMeshPool).Return(mesh);
     }
 
+    private static void ReturnDecodedWaterArrays(Decoded decoded)
+    {
+        if (decoded.RecordInWater is { } rw)
+        {
+            decoded.RecordInWater = null;
+            ArrayPool<bool>.Shared.Return(rw);
+        }
+
+        if (decoded.MeshInWater is { } mw)
+        {
+            decoded.MeshInWater = null;
+            ArrayPool<bool>.Shared.Return(mw);
+        }
+    }
+
     private void ReturnDecodedBuffers(Decoded decoded)
     {
         ReturnVec3(decoded.Vertices);
@@ -5695,10 +5895,12 @@ public sealed partial class StructureStreamer : Node3D
         ReturnColor(decoded.Colors);
         ReturnNetMesh(decoded.Roads);
         ReturnNetMesh(decoded.Bridges);
+        ReturnDecodedWaterArrays(decoded);
     }
 
     private void ReturnJobBuffers(Job job, bool retainExtrudedAttrs)
     {
+        ReturnDecodedWaterArrays(job.Decoded);
         ReturnVec3(job.Vertices);
         job.Vertices = EmptyVec3;
         if (!retainExtrudedAttrs)
@@ -5716,29 +5918,9 @@ public sealed partial class StructureStreamer : Node3D
         ReturnNetMesh(job.Bridges);
         job.Bridges = EmptyNetMesh;
 
-        if (job.BlockQuadrants is { } blockQuads)
-        {
-            for (int q = 0; q < blockQuads.Length; q++)
-            {
-                if (blockQuads[q] is { } qMesh)
-                {
-                    ReturnNetMesh(qMesh);
-                    blockQuads[q] = null;
-                }
-            }
-        }
-
-        if (job.RoadQuadrants is { } roadQuads)
-        {
-            for (int q = 0; q < roadQuads.Length; q++)
-            {
-                if (roadQuads[q] is { } qMesh)
-                {
-                    ReturnNetMesh(qMesh);
-                    roadQuads[q] = null;
-                }
-            }
-        }
+        ReturnQuadrantMeshes(job.BlockQuadrants);
+        ReturnQuadrantMeshes(job.RoadQuadrants);
+        ReturnQuadrantMeshes(job.BridgeQuadrants);
 
         if (job.QuadrantMeshes is { } quads)
         {
@@ -5747,6 +5929,23 @@ public sealed partial class StructureStreamer : Node3D
                 ReturnNetMesh(quads[i]);
             }
             quads.Clear();
+        }
+    }
+
+    private void ReturnQuadrantMeshes(NetMesh?[]? quads)
+    {
+        if (quads is null)
+        {
+            return;
+        }
+
+        for (int q = 0; q < quads.Length; q++)
+        {
+            if (quads[q] is { } qMesh)
+            {
+                ReturnNetMesh(qMesh);
+                quads[q] = null;
+            }
         }
     }
 

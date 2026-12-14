@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-13
+updated: 2026-12-14
 covers:
   - "tools/**"
   - "game/scripts/**"
@@ -48,6 +48,8 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **`CombatVisual` bounded `CustomAabb` frustum-cull trap (`CombatVisual.cs`, `Main.cs`, `MultiplayerMain.cs`):** `MultiMeshInstance3D` nodes with a bounded `CustomAabb` (such as tracers, smoke ribbons, and impacts) must live in render-origin-shifted coordinates (`TopLevel = true` + `SimBridge.ToGodot(pos, RenderOrigin)`), never raw absolute ENU under `_worldRoot`, or Godot frustum-culls them everywhere beyond the AABB radius from `(0, 0)`.
 - **End-on cockpit tracer slit collapse (`spitfire_tracer.gdshader`, `tracer_streak.gdshader`, `tracer_smoke.gdshader`):** Expanding `skip_vertex_transform` tracer/smoke quads purely along 1D `cross(seg_dir, view_dir)` collapses nearly-collinear cockpit views (`foreshorten -> 0`) into a zero-height horizontal slit; always expand along BOTH `right_dir` and `along_dir` with an axial capsule floor when `foreshorten` is small.
 - **Render-thread `Texture2Drd` Set 3 invalidation / white sea (`VolumetricCloudsCompositorEffect.cs`, `water_plane.gdshader`):** Never call `rd.FreeRid()` synchronously on a `Texture2Drd`-backed RID or mutate `TextureRdRid` inside `CompositorEffect._RenderCallback` (`PreTransparent`); on window resize/maximize or quality changes, synchronously freeing `cloud_vol_tex` invalidates `water_plane.gdshader` Set 3 descriptors and substitutes Godot's `(1,1,1,1)` white fallback texture. Defer-retire replaced RIDs by 6 frames and publish fresh `Texture2Drd` instances on the main thread.
+- **`MultiMesh.SetInstanceTransform` synchronous GPU readback stall (`ForestStreamer.cs`):** Calling `SetInstanceTransform` even once on a populated/large-capacity `MultiMesh` (`count <= 512` upload shortcut) triggers Godot Forward+ `_multimesh_make_local -> RD::buffer_get_data` (`12–15 ms` main-thread stall). Always bulk-upload via `MultiMesh.Buffer = _sharedBuffer` and cap large layers (`count > 512 || cap >= 16384`) to `1/frame`.
+- **Godot `--render-thread separate` sync & RID leak trap (`project.godot`):** Experimental in Godot 4.7.2; `ViewportGetMeasuredRenderTime*` (`FrameClockGovernor` / traces) stalls `_Process` on `RenderingServer` (`0.41 → 17.50 ms`), `VolumetricCloudsCompositorEffect` leaks RD RIDs on exit (`free_rid` must run on render thread), and frame pacing/max regresses. Keep `Safe`.
 
 ## Key Entry Points
 

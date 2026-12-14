@@ -609,6 +609,7 @@ public partial class Main : Node3D
     private Color _skyHorizon = new(0.68f, 0.76f, 0.84f);
     private ViewRangeController _viewRange = null!;
     private int _missionTestTick;
+    private int _lastFocusUpdateTick = -1;
     private readonly FixedStepClock _stepClock = new();
     private PilotGVisionOverlay? _pilotGVisionOverlay;
     private InGameMenu _inGameMenu = null!;
@@ -3160,21 +3161,12 @@ public partial class Main : Node3D
                     rangeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
             }
 
-            _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
-            long osmStart = Stopwatch.GetTimestamp();
-            _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-            _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
-                _sim.State.Position.Z);
-            _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-            _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-            _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-            UpdateFlakAndSearchlightFx(delta);
-            double osmMilliseconds =
-                (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
-            if (osmMilliseconds > 16.0)
+            if (_headlessFastForward)
             {
-                GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
+                UpdateWorldStreamerFocus();
             }
+
+            UpdateFlakAndSearchlightFx(delta);
 
             poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
             UpdateCamera(delta);
@@ -3487,6 +3479,30 @@ public partial class Main : Node3D
         GD.Print("[telemetry] " + JsonSerializer.Serialize(sample));
     }
 
+    private void UpdateWorldStreamerFocus()
+    {
+        if (_sim is null || _lastFocusUpdateTick == _tick)
+        {
+            return;
+        }
+
+        _lastFocusUpdateTick = _tick;
+        _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
+        long osmStart = Stopwatch.GetTimestamp();
+        _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
+            _sim.State.Position.Z);
+        _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        double osmMilliseconds =
+            (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
+        if (osmMilliseconds > 16.0)
+        {
+            GD.Print($"[stream] OSM focus update {osmMilliseconds:0.0} ms");
+        }
+    }
+
     public override void _Process(double delta)
     {
         if (_quitAfterInit)
@@ -3645,6 +3661,10 @@ public partial class Main : Node3D
         PerfTrace.LogSlowFrame(delta * 1000.0);
         StreamBudget.BeginFrame();
         PerfTrace.BeginFrame();
+        if (!_headlessFastForward && _mapEditor is not { IsEditing: true })
+        {
+            UpdateWorldStreamerFocus();
+        }
 
         // Strike-test shots must be checked every frame, before the 10 Hz HUD early-return.
         if (_strikeShotsDir is not null)
@@ -7294,6 +7314,7 @@ public partial class Main : Node3D
             _brakeRight = 0.0;
             _fire = false;
             _tick = 0;
+            _lastFocusUpdateTick = -1;
             _stepClock.Reset();
             _playerDown = false;
             _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
@@ -7808,6 +7829,7 @@ public partial class Main : Node3D
         _graphLastFrameMs = 0.0;
         _graphPrevGcPause = GC.GetTotalPauseDuration();
         _tick = 0;
+        _lastFocusUpdateTick = -1;
         _stepClock.Reset();
         // Set the far range and local weather visuals before prewarm builds the first far mesh.
         _weatherVisual?.ResetCameraVelocity();

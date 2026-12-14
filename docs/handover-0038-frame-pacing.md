@@ -8,7 +8,7 @@ A snapshot for whoever continues after the reboot (the same orchestrator in a ne
 - The merge holds the harness and seven lanes: P0, L1, L2, L3, L4, L6, L7, L8. The integration branch `feature/0038-frame-pacing`, its worktree and all lane worktrees and branches were removed after the merge (local and remote).
 - **Full gate on the merged lanes: `GATE PASSED — 12 check(s)`** (2026-12-14 06:15; 2,851 unit tests, 709 Python tests, take-off goldens, destruction hash `77E3D1D587FD8C2A`, deterministic gunner, net smoke). After the merge to `main` only the build and the unit tests were re-run (docs-only commits in between).
 - The game assembly in the main checkout is built from the merged tree.
-- Lane L5 (separate rendering thread) was **not started**.
+- Lane L5 (separate rendering thread) was **evaluated and rejected** (worse p99/max, `RenderingServer` sync stalls with GPU render-time queries, RD RID leaks at exit). Keep `Safe`.
 - The 14 GB of anti-aliasing frame dumps from spec 0037 were deleted; spec 0038 traces and logs remain under `~/.cache/iron-skies/0038-*`.
 
 ## 2. The problem and how it was measured
@@ -35,7 +35,7 @@ Noise floor of the harness: spike ±0.2 %, frame p50 ±0.1 %, trace overhead +0.
 | L6 | What are the long single frames? | Airfields built in one go; garbage collection | merged on the lane's numbers and gate; orchestrator re-run not done |
 | L7 | Does head tracking add view judder? | Yes; fixed by sampling the packet stream at render time | merged, re-measured |
 | L8 | Why does the game clock run fast with VSync on? | Godot's frame-time smoothing; now switched by a policy | merged, re-measured |
-| L5 | Does a separate rendering thread help? | Not tested | not started |
+| L5 | Does a separate rendering thread help? | No — worse p99/max, `ViewportGetMeasuredRenderTime` sync stalls (`17.5 ms`), RD RID exit leaks; rejected | tested, rejected |
 
 ### 3.1 Cause 1 — the rear-view mirror (L2)
 
@@ -100,25 +100,25 @@ Three acceptance numbers were amended during the night, each with its reason in 
 ## 5. Decisions for the owner
 
 1. ~~Merge to `main`~~ — done 2026-12-14.
-2. **City in the mirror.** Default now: near buildings only (0.62 ms per update; no buildings above about 1.4 km over ground). Alternatives: none (`--mirror-exp no-structures`, 0.22 ms, meets the spike target) or all (`--mirror-exp structures`, 1.88 ms).
-3. **4K rule for `Ultra`** (`--uhd-ultra-budget`): drop SSAO and SSIL at 4K as `High` already does (10.7 / 14.2 ms), or keep SSAO and lower MSAA and cloud quality (`--uhd-ultra-budget-mode keep-ao`, 12.2 / 14.3 ms), or neither.
-4. **Frame-rate limit default:** `off` today. `auto` evens the cadence for a lower frame rate (128 → 80 on `High`, 58 → 53 on `Ultra`).
+2. ~~**City in the mirror.**~~ **Decided 2026-12-14:** keep current default (near buildings only, `0.62 ms` per update; no buildings above about 1.4 km over ground).
+3. ~~**4K rule for `Ultra`** (`--uhd-ultra-budget`)~~ **Decided 2026-12-14:** keep off by default.
+4. ~~**Frame-rate limit default:**~~ **Decided 2026-12-14:** changed from `off` to `auto` (`DisplayPacingModel.DefaultFrameRateCap = FrameRateCapSetting.Auto`).
 5. ~~Fullscreen with variable refresh~~ — the owner checked it on the monitor on 2026-12-14 and found it fine; it is the recorded cure for the uneven cadence.
 6. **Pose mode:** extrapolation (default) or interpolation (`--pose-mode interpolate`, up to 4 ms of visual latency, never draws a state the simulation did not produce).
 7. **Head-tracking sampling:** interpolated (default, +2 ms at 250 Hz) or newest packet (`--head-tracking-sampling latest`).
 8. **GC tuning:** `DOTNET_GCgen0size=0x400000` in the environment cut pauses to 0.6–4.4 ms in the lane's 120 s run. It needs a launcher wrapper or an in-game collection pacer; neither is built.
 9. **The two shipped `Ultra` savings** can be vetoed: `--ssao-full`, `--cloud-checker 1`.
 
-## 6. Not done — continue here after the reboot
+## 6. Follow-up status (updated 2026-12-14)
 
-1. **Done 2026-12-14 07:20** — final pacing matrix; results in the spec, "Final matrix on the merged tree". To repeat it: `XDG_DATA_HOME=~/.cache/iron-skies/0038-frame-pacing/xdg tools/pacing_bench.sh <out-dir>` (about 35 minutes).
-2. **Lane L5** — A/B of Godot's separate rendering thread. Brief: `~/.cache/iron-skies/orchestration/briefs/0038-l5-render-thread.md`.
-3. **Open stall on `Ultra`:** the two longest frames (about 35 ms) are the roadside-tree step of `ForestStreamer` taking 14–18 ms on the main thread; the cause inside it is not isolated (L6).
-4. **GC:** an in-process collection pacer or a launcher wrapper; reduce worker-thread allocation in the streaming decoders (`struct.Decode` 2.3 MB/s).
-5. **.NET runtime config:** L6 found that `godot --path game` does not load the project's runtime config (concurrent GC reads as unset). Check an exported build.
-6. **Per-tick visual block:** the visual update runs once per physics tick, 4–5 times per frame on `Ultra`, about 0.23 ms each; only the last one is seen. The focus calls are the safe part to move to once per frame.
-7. **City buildings cost 5.1 ms on `Ultra`** — the largest remaining GPU item, not investigated.
-8. After the owner's remaining decisions (section 5, items 2–4 and 8): apply them as new defaults and set the spec status to done once the follow-ups close.
+1. ~~**Final pacing matrix:**~~ **done 2026-12-14** (`0038-followups/final` on `ce89a70e`: London clear `Ultra` `p50=15.41 / gpu50=15.03 / max=17.37 ms`, `High` `6.69 / 6.45 / 20.18 ms`, `st_forest_ms` max `0.51–0.68 ms`, `>1.5×` `0.0–0.1 %`, `auto` cap `disp≠` `2.5–7.1 %` on clear/High storm).
+2. ~~**Lane L5:**~~ **done & rejected 2026-12-14** (see spec `L5 results`; keep `Safe`).
+3. ~~**Open stall on `Ultra`:**~~ **fixed 2026-12-14 (`543cfe5d`)** — `ForestLayer.WriteBulk` `SetInstanceTransform` (`count <= 512`) GPU readback stall removed, large uploads capped `1/frame`, `StepRoadside` offloaded to `Task.Run`, `TiledDetailTerrain.HeightAt` lock split (`st_forest_ms` max `15.05 → 0.51–1.45 ms`).
+4. **GC & decoder pooling:** **partially done (`a348b5af`)** — `StructureCell.Decode` zlib/mask buffers & `WaterwayData` pooled (`4.72 → 4.16 MB/s`, 60 s Ultra GC `3/2 → 2/1`). Still open: owner choice on `DOTNET_GCgen0size=0x400000` launcher wrapper or in-game pacer (`18–23 ms` pauses remain from record parsing).
+5. ~~**.NET runtime config:**~~ **checked 2026-12-14** — exported builds emit `System.GC.Concurrent=true` and `System.Runtime.TieredCompilation=false` (`IronSkies.Game.runtimeconfig.json`).
+6. ~~**Per-tick visual block:**~~ **fixed 2026-12-14 (`e7b25cb6`)** — world-streamer `SetFocus` moved to `UpdateWorldStreamerFocus()` once per rendered frame (`Main.cs`, `MultiplayerMain.cs`; London `physics_ms` `0.916 → 0.883 ms` Ultra).
+7. ~~**City buildings GPU investigation:**~~ **done 2026-12-14 (`ce89a70e`)** — London structures (`+5.16 ms` Ultra) broken down by pass & bucket; fixed `Bridges` `shadows: true` bug and added 8 km `BridgeQuadrants` (`Ultra gpu50` `16.03 → 15.10 ms`, `High` `7.14 → 6.51 ms`, PSNR `63.1 dB`). Remaining `Roof*`/`Blocks_Q*`/`Bridges` depth+opaque (`~3.4 ms`) deferred for future work.
+8. **Remaining non-blocking docs tidy:** move per-lane spec tables into `docs/architecture/rendering.md` when closing spec 0038.
 
 **Not verified by anyone:**
 
