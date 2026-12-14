@@ -270,6 +270,10 @@ public sealed partial class MultiplayerMain : Node3D
         _fleetContrails = new FleetContrailFx { Enabled = !_noContrails };
         _fleetContrails.Build();
         AddChild(_fleetContrails);
+
+        _aircraftVisibility = new AircraftVisibilityFx();
+        _aircraftVisibility.Build();
+        AddChild(_aircraftVisibility);
         _playerSmoke = new DamageSmoke();
         _playerVisual.GetSmokeAnchor().AddChild(_playerSmoke);
         _playerSmoke.Build();

@@ -223,6 +223,7 @@ public partial class Main : Node3D
                 _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
                 _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
                 _aircraft.CanopyOpenFraction);
+            UpdateAircraftVisibilityFx();
 
             if (_pilotGVisionOverlay is not null)
             {
@@ -872,5 +873,108 @@ public partial class Main : Node3D
             tgtE,
             tgtN,
             tgtAlt);
+    }
+
+    private void UpdateAircraftVisibilityFx()
+    {
+        if (_aircraftVisibility is null || _sim is null)
+        {
+            return;
+        }
+
+        double visMeters = (_weatherVisual?.LatestSample?.EffectiveVisibilityKm()
+            ?? _weatherPreset?.VisibilityKm
+            ?? 40.0) * 1000.0;
+        _aircraftVisibility.BeginFrame(_camera, GetViewport(), _sun, visMeters);
+
+        bool cockpitView = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
+        if (_aircraft.Visible)
+        {
+            double len = _definition.FuselageLengthM > 1.0
+                ? _definition.FuselageLengthM
+                : _definition.MeanChordM * 4.5;
+            _aircraftVisibility.SubmitAircraft(
+                _definition.Id,
+                _definition.WingSpanM,
+                len,
+                _aircraft.GlobalTransform,
+                _sim.State.Position,
+                _ground,
+                _renderOrigin,
+                isLocalPlayer: true,
+                cockpitView: cockpitView,
+                _aircraft);
+        }
+
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            Enemy enemy = _enemies[i];
+            if (!enemy.Visual.Visible)
+            {
+                continue;
+            }
+
+            AircraftDefinition def = enemy.Sim.Definition;
+            double len = def.FuselageLengthM > 1.0 ? def.FuselageLengthM : def.MeanChordM * 4.5;
+            _aircraftVisibility.SubmitAircraft(
+                def.Id,
+                def.WingSpanM,
+                len,
+                enemy.Visual.GlobalTransform,
+                enemy.Sim.State.Position,
+                _ground,
+                _renderOrigin,
+                isLocalPlayer: false,
+                cockpitView: false,
+                enemy.Visual);
+        }
+
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            Bomber bomber = _bombers[i];
+            if (!bomber.Visual.Visible)
+            {
+                continue;
+            }
+
+            AircraftDefinition def = bomber.Sim.Definition;
+            double len = def.FuselageLengthM > 1.0 ? def.FuselageLengthM : def.MeanChordM * 4.5;
+            _aircraftVisibility.SubmitAircraft(
+                def.Id,
+                def.WingSpanM,
+                len,
+                bomber.Visual.GlobalTransform,
+                bomber.Sim.State.Position,
+                _ground,
+                _renderOrigin,
+                isLocalPlayer: false,
+                cockpitView: false,
+                bomber.Visual);
+        }
+
+        for (int i = 0; i < _wingmen.Count; i++)
+        {
+            Wingman wingman = _wingmen[i];
+            if (!wingman.Visual.Visible)
+            {
+                continue;
+            }
+
+            AircraftDefinition def = wingman.Sim.Definition;
+            double len = def.FuselageLengthM > 1.0 ? def.FuselageLengthM : def.MeanChordM * 4.5;
+            _aircraftVisibility.SubmitAircraft(
+                def.Id,
+                def.WingSpanM,
+                len,
+                wingman.Visual.GlobalTransform,
+                wingman.Sim.State.Position,
+                _ground,
+                _renderOrigin,
+                isLocalPlayer: false,
+                cockpitView: false,
+                wingman.Visual);
+        }
+
+        _aircraftVisibility.EndFrame();
     }
 }

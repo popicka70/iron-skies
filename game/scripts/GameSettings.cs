@@ -49,6 +49,9 @@ public static class GameSettings
     /// <summary>Anti-aliasing technique; <c>Auto</c> follows the quality preset (spec 0037).</summary>
     public static GraphicsAntiAliasingSetting AntiAliasing { get; set; } =
         GraphicsQualityModel.DefaultAntiAliasingSetting;
+    /// <summary>Distant aircraft visibility &amp; spotting mode (ADR-0024 / spec 0041).</summary>
+    public static AircraftVisibilityMode AircraftVisibility { get; set; } =
+        AircraftVisibilityModel.DefaultMode;
     public static string RegistryUrl { get; set; } = "";
     public static bool CrashReportingEnabled { get; set; }
     public static bool AutoUpdateCheckEnabled { get; set; }
@@ -122,6 +125,9 @@ public static class GameSettings
         AntiAliasing = GraphicsQualityModel.ParseAntiAliasingSetting((string)config.GetValue(
             "graphics", "anti_aliasing",
             GraphicsQualityModel.ToConfigString(GraphicsQualityModel.DefaultAntiAliasingSetting)));
+        AircraftVisibility = AircraftVisibilityModel.ParseMode((string)config.GetValue(
+            "graphics", "aircraft_visibility",
+            AircraftVisibilityModel.ToConfigString(AircraftVisibilityModel.DefaultMode)));
         RegistryUrl = ((string)config.GetValue("network", "registry_url", "")).Trim();
         CrashReportingEnabled = (bool)config.GetValue("diagnostics", "crash_reporting_enabled", false);
         AutoUpdateCheckEnabled = (bool)config.GetValue("diagnostics", "auto_update_check_enabled", false);
@@ -165,6 +171,8 @@ public static class GameSettings
             GraphicsQualityModel.ToConfigString(GraphicsQuality));
         config.SetValue("graphics", "anti_aliasing",
             GraphicsQualityModel.ToConfigString(AntiAliasing));
+        config.SetValue("graphics", "aircraft_visibility",
+            AircraftVisibilityModel.ToConfigString(AircraftVisibility));
         config.SetValue("network", "registry_url", (RegistryUrl ?? "").Trim());
         config.SetValue("diagnostics", "crash_reporting_enabled", CrashReportingEnabled);
         config.SetValue("diagnostics", "auto_update_check_enabled", AutoUpdateCheckEnabled);
@@ -211,6 +219,10 @@ public static class GameSettings
             else if (arg == "--quality" && i + 1 < args.Length)
             {
                 GraphicsQuality = GraphicsQualityModel.ParsePreset(args[++i]);
+            }
+            else if (arg == "--visibility-mode" && i + 1 < args.Length)
+            {
+                AircraftVisibility = AircraftVisibilityModel.ParseMode(args[++i]);
             }
             else if (arg == "--vsync-mode" && i + 1 < args.Length)
             {

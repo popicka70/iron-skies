@@ -208,7 +208,7 @@ public sealed partial class AircraftVisual : Node3D
         }
         if (_imposter is not null)
         {
-            _imposter.Visible = !active;
+            _imposter.Visible = !active && !_visibilityFxActive;
         }
     }
 

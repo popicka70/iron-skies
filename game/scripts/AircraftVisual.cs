@@ -280,6 +280,8 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly StringName GlassParamLocalReflStrength = new("local_refl_strength");
     private ShaderMaterial? _exteriorCanopyMaterial;
     private Sprite3D? _imposter;
+    private bool _visibilityFxActive;
+    private float _visibilityScale = 1.0f;
     private WheelContactShadows? _contactShadows;
     private WheelGroundFx? _wheelGroundFx;
     private bool _cockpitView;
@@ -498,8 +500,43 @@ public sealed partial class AircraftVisual : Node3D
             VisibilityRangeFadeMode =
                 GeometryInstance3D.VisibilityRangeFadeModeEnum.Self,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = !_cockpitView && !_visibilityFxActive,
         };
         AddChild(_imposter);
+    }
+
+    /// <summary>
+    /// Disables the legacy flat side-card imposter when <see cref="AircraftVisibilityFx"/>
+    /// owns distant oriented silhouettes (ADR-0024).
+    /// </summary>
+    public void SetVisibilityFxActive(bool active)
+    {
+        if (_visibilityFxActive == active)
+        {
+            return;
+        }
+
+        _visibilityFxActive = active;
+        if (_imposter is not null)
+        {
+            _imposter.Visible = !_cockpitView && !active;
+        }
+    }
+
+    /// <summary>
+    /// Applies bounded 3D mesh scale compensation (Enhanced mode only; strictly 1.0 otherwise).
+    /// Dirty-checked to avoid redundant Transform3D updates.
+    /// </summary>
+    public void SetVisibilityScale(float scale)
+    {
+        float clamped = Mathf.Clamp(scale, 1.0f, 1.8f);
+        if (MathF.Abs(clamped - Scale.X) <= 1e-4f)
+        {
+            return;
+        }
+
+        _visibilityScale = clamped;
+        Scale = new Vector3(clamped, clamped, clamped);
     }
 
     public Node3D GetSmokeAnchor() =>

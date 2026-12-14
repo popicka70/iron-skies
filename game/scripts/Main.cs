@@ -388,6 +388,7 @@ public partial class Main : Node3D
     private bool _gunnerNoVisuals;
     private bool _noContrails;
     private FleetContrailFx? _fleetContrails;
+    private AircraftVisibilityFx? _aircraftVisibility;
     private double _perfTimer;
     private double _perfFrameSumMs;
     private int _perfFrameCount;

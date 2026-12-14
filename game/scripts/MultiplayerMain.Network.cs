@@ -689,6 +689,22 @@ public sealed partial class MultiplayerMain : Node3D
                 _fleetContrails.UpdateRemoteAircraft(
                     remoteDef, position, orientation, speedMs, rpm, onGround: false, visual, _renderOrigin);
             }
+            if (_aircraftVisibility is not null && _definitions.Length > 0)
+            {
+                AircraftDefinition visDef = _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)];
+                double remLen = visDef.FuselageLengthM > 1.0 ? visDef.FuselageLengthM : visDef.MeanChordM * 4.5;
+                _aircraftVisibility.SubmitAircraft(
+                    visDef.Id,
+                    visDef.WingSpanM,
+                    remLen,
+                    visual.GlobalTransform,
+                    position,
+                    _ground,
+                    _renderOrigin,
+                    isLocalPlayer: false,
+                    cockpitView: false,
+                    visual);
+            }
             if (_renderOrigin.Globe is null)
             {
                 visual.UpdateGroundContact(_ground, _renderOrigin, position, gear);
