@@ -42,6 +42,7 @@ public sealed partial class AirfieldStreamer : Node3D
         public int Index;
         public Airfield Node = null!;
         public IEnumerator Steps = null!;
+        public Func<WeatherPreset?>? WeatherProvider;
     }
 
     internal AirfieldStreamer(
@@ -207,6 +208,7 @@ public sealed partial class AirfieldStreamer : Node3D
                 Node = airfield,
                 Steps = airfield.BuildSteps(
                     _terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps),
+                WeatherProvider = _weatherProvider,
             });
         }
     }
@@ -231,6 +233,12 @@ public sealed partial class AirfieldStreamer : Node3D
             if (!build.Steps.MoveNext())
             {
                 _building.RemoveAt(0);
+                if (build.WeatherProvider != _weatherProvider)
+                {
+                    // SetWeatherProvider only reaches active airfields; catch this one up.
+                    build.Node.SetWeatherProvider(_weatherProvider);
+                }
+
                 Activate(build.Index, build.Node);
                 break;
             }
