@@ -670,28 +670,17 @@ public sealed partial class MultiplayerMain : Node3D
         _client?.SendControls(controls, delta, _lastSnapshotTick);
         TickClientDestruction(delta);
 
-        UpdateRenderOrigin();
-        _playerVisual.GlobalTransform = EndRenderPoseTick();
-        double relHumidity = FleetContrailModel.EstimateHumidity(_weatherPreset);
-        _playerVisual.UpdateFrom(_localSim, delta, controls, relativeHumidity: relHumidity);
-        _playerVisual.UpdateGroundContact(_ground, _renderOrigin, _localSim.State.Position, _localSim.GearPosition);
-        _storeVisual?.Update(
-            _localSim, _playerVisual.GlobalTransform, _renderOrigin, delta,
-            _storeHud.StationRemaining);
-        _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
-        _audio.UpdateFrom(_localSim, _throttle, _cameraMode == CameraMode.Cockpit);
+        if (_globe)
+        {
+            UpdateRenderOrigin();
+        }
+        if (steps > 0)
+        {
+            RecordRenderPoseTickEnd();
+        }
         if (_headlessClient)
         {
             UpdateWorldStreamerFocus();
-        }
-
-        UpdateCamera(delta);
-        if (_weatherReceived)
-        {
-            _weatherVisual?.Update(
-                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
-                _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
-                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction);
         }
     }
 
@@ -772,6 +761,28 @@ public sealed partial class MultiplayerMain : Node3D
         // not the warm.
         ProcessWarmQueue();
         double relHumidity = FleetContrailModel.EstimateHumidity(_weatherPreset);
+        if (_localSim is not null)
+        {
+            double visualDelta = Math.Clamp(delta, 0.0, 0.1);
+            UpdateRenderOrigin();
+            _playerVisual.GlobalTransform = EvaluateLocalRenderTransform();
+            _playerVisual.UpdateFrom(_localSim, visualDelta, _lastAppliedControls, relativeHumidity: relHumidity);
+            _playerVisual.UpdateGroundContact(_ground, _renderOrigin, _localSim.State.Position, _localSim.GearPosition);
+            _storeVisual?.Update(
+                _localSim, _playerVisual.GlobalTransform, _renderOrigin, visualDelta,
+                _storeHud.StationRemaining);
+            _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
+            _audio.UpdateFrom(_localSim, _throttle, _cameraMode == CameraMode.Cockpit);
+            UpdateCamera(visualDelta);
+            if (_weatherReceived)
+            {
+                _weatherVisual?.Update(
+                    _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                    _weatherSessionSeed, _tick * PhysicsDt, visualDelta, _camera,
+                    _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction);
+            }
+        }
+
         _fleetContrails?.BeginFrame(
             delta,
             _renderOrigin,

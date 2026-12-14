@@ -136,12 +136,55 @@ public partial class Main : Node3D
             _perfBoxSimSteps += steps;
         }
 
-        SyncVisualsAndCameraAfterTick(delta, in playerControls, updateVisuals);
+        if (_globe)
+        {
+            UpdateRenderOrigin();
+        }
+
+        _lastPlayerControls = playerControls;
+        if (steps > 0)
+        {
+            RecordRenderPoseTickEnd();
+        }
+
+        foreach (Enemy enemy in _enemies)
+        {
+            if (enemy.Sim.Destroyed)
+            {
+                enemy.Down = true;
+            }
+        }
+
+        foreach (Bomber bomber in _bombers)
+        {
+            if (bomber.Sim.Destroyed)
+            {
+                bomber.Down = true;
+            }
+        }
+
+        if (_sim.Crashed && !_structureCrashLogged)
+        {
+            _structureCrashLogged = true;
+            double ground = _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
+            string cause = AircraftSimulator.CrashCauseLabel(_sim.CrashCause);
+            GD.Print($"[crash] {cause} impact east={_sim.State.Position.X:F1} "
+                     + $"north={_sim.State.Position.Y:F1} "
+                     + $"altitude={_sim.State.Position.Z:F1} "
+                     + $"agl={_sim.State.Position.Z - ground:F1} "
+                     + $"speed={_sim.Telemetry.SpeedMs:F1}");
+        }
+
+        if (_headlessFastForward && updateVisuals)
+        {
+            SyncVisualsAndCameraForFrame(delta);
+        }
+
         if (_pacing is not null)
         {
             long visEnd = Stopwatch.GetTimestamp();
             long simTicks = System.Math.Max(0L, (simEnd - splitStart) - aiTicks);
-            long visTicks = visEnd - simEnd;
+            long visTicks = (_headlessFastForward && updateVisuals) ? visEnd - simEnd : 0L;
             _pacing.AddPhysicsSplit(simTicks, aiTicks, visTicks);
         }
         EvaluatePostTickTestsAndRecovery(delta);
