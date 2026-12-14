@@ -48,7 +48,7 @@ PROBE_MODES=(
   "probe-fs-cap157|on|--pacing-window-mode fullscreen --pacing-max-fps 157"
 )
 
-usage() { sed -n '2,21p' "$SELF" | sed 's/^# \{0,1\}//' >&2; }
+usage() { sed -n '2,20p' "$SELF" | sed 's/^# \{0,1\}//' >&2; }
 
 if [ "${1:-}" = --list ]; then
   printf '%s\n' "${WINDOWED_MODES[@]}" "${FULLSCREEN_MODES[@]}" "${PROBE_MODES[@]}" | cut -d'|' -f1,3,4 | tr '|' ' '
