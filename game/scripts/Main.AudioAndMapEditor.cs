@@ -41,6 +41,11 @@ public partial class Main : Node3D
 
         if (_heightmap is CarvedTerrain carved)
         {
+            if (carved.DynamicWaterSampler is { } dyn && dyn(east, north, out _))
+            {
+                return true;
+            }
+
             if (carved.Waterways is { } waterways && waterways.Covers(east, north))
             {
                 double riverSurface = waterways.SurfaceAt(east, north);

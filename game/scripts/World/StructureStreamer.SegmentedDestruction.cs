@@ -7,6 +7,30 @@ namespace IronSkies.Game.World;
 
 public sealed partial class StructureStreamer
 {
+    public readonly record struct DamLandmarkInfo(
+        string Id,
+        ulong Key,
+        string Style,
+        float Height,
+        float? UpstreamDegrees,
+        Vector2 Centre,
+        Vector2[] Ring);
+
+    internal List<DamLandmarkInfo> CollectLoadedDams()
+    {
+        var list = new List<DamLandmarkInfo>(8);
+        foreach (Landmark lm in _landmarks)
+        {
+            if (string.Equals(lm.Kind, "dam", StringComparison.OrdinalIgnoreCase))
+            {
+                list.Add(new DamLandmarkInfo(
+                    lm.Id, lm.Key, lm.Style, lm.Height, lm.UpstreamDegrees, lm.Centre, lm.Ring));
+            }
+        }
+
+        return list;
+    }
+
     private uint _lastObservedSegmentedRev;
     private readonly List<long> _segmentedDirtyKeys = new(16);
 

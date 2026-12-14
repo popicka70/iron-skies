@@ -36,7 +36,7 @@ public readonly record struct StructureWorldBounds(
 /// claims a cell owns it. Cells are decoded lazily around query points into a small
 /// LRU; landmark hulls are loaded once per region.
 /// </summary>
-public sealed class StructureObstacleField : IScaledDestructibleObstacleField, IDisposable
+public sealed partial class StructureObstacleField : IScaledDestructibleObstacleField, IDisposable
 {
     public const int DefaultMaxCells = 48;
     private const int MaxQueuedPrewarmCells = 128;
@@ -286,10 +286,10 @@ public sealed class StructureObstacleField : IScaledDestructibleObstacleField, I
                 }
 
                 landmarkBoxes.AddRange(LandmarkObstacles.Build(landmark, ground));
+                RecordDamLandmark(landmark);
                 _landmarkPositions[landmark.Key] = (landmark.CentreEast, landmark.CentreNorth);
                 _landmarkCount++;
             }
-
             keys.Sort();
             regionLandmarkKeys[id] = keys;
         }

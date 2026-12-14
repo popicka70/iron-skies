@@ -211,6 +211,12 @@ public sealed partial class MultiplayerMain : Node3D
         _worldRoot.AddChild(_structureDamageFx);
         _structureDamageFx.SetMap(_map);
         _structureDamageFx.SetRenderOrigin(_renderOrigin);
+        _damHydrologyRenderer = new DamReservoirAndFloodRenderer
+        {
+            Name = "DamHydrology",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_damHydrologyRenderer);
         _osm = new OsmDetail
         {
             SkipBuildings = _structures.IsEnabled,

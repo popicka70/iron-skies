@@ -73,6 +73,7 @@ public static class StructureObstacleBootstrap
 
     internal static DestructionConfig LoadDestructionConfig()
     {
+        LoadDamCatalog();
         const string path = "res://assets/structures/destruction.json";
         if (!FileAccess.FileExists(path))
         {
@@ -87,6 +88,25 @@ public static class StructureObstacleBootstrap
         {
             GD.PushError($"Could not load {path}: {error.Message}; using defaults");
             return DestructionConfig.CreateDefault();
+        }
+    }
+
+    internal static void LoadDamCatalog()
+    {
+        const string damPath = "res://assets/structures/dams.json";
+        if (!FileAccess.FileExists(damPath))
+        {
+            return;
+        }
+
+        try
+        {
+            var configs = DamConfigCatalog.Parse(FileAccess.GetFileAsString(damPath));
+            DamConfigCatalog.Register(configs);
+        }
+        catch (System.Exception error)
+        {
+            GD.PushError($"Could not load {damPath}: {error.Message}; using built-in dam defaults");
         }
     }
 }

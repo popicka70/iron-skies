@@ -555,6 +555,12 @@ public partial class Main : Node3D
         _worldRoot.AddChild(_structureDamageFx);
         _structureDamageFx.SetMap(_heightmap);
         _structureDamageFx.SetRenderOrigin(_renderOrigin);
+        _damHydrologyRenderer = new DamReservoirAndFloodRenderer
+        {
+            Name = "DamHydrology",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_damHydrologyRenderer);
         _flakFx = new FlakAndSearchlightFx
         {
             Name = "FlakAndSearchlightFx",

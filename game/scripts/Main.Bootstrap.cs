@@ -575,6 +575,23 @@ public partial class Main : Node3D
                 _structures, _sessionDestructionState, sync: null, _heightmap, _renderOrigin);
             _structureDamageFx?.SetWind(
                 _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+            if (_damHydrologyRenderer is not null)
+            {
+                _damHydrologyRenderer.Initialize(
+                    _structures.CollectLoadedDams(), _heightmap, _sessionDestructionState);
+                if (_heightmap is CarvedTerrain carvedTerrain)
+                {
+                    carvedTerrain.DynamicWaterSampler = _damHydrologyRenderer.TryGetWaterSurface;
+                }
+
+                if (_sessionDamageResolver is not null)
+                {
+                    _sessionDamageResolver.WaterLevelSampler = (east, north) =>
+                        _heightmap is IWaterSurfaceProvider wp && wp.TryGetWaterSurface(east, north, out double wz)
+                            ? wz
+                            : null;
+                }
+            }
         }
         ApplyGraphicsQuality();
         if (GetViewport() is { } mainViewport && !_viewportSizeHooked)

@@ -60,6 +60,7 @@ COMMON_DATA_INCLUDE = (
     "assets/starts/start_locations.json",
     "assets/starts/start_locations_landmarks.json",
     "assets/stores/stores.json",
+    "assets/structures/dams.json",
     "assets/structures/destruction.json",
     "assets/structures/palettes/*.json",
     "assets/water/europe-rivers.json",

@@ -79,6 +79,7 @@ public partial class Main : Node3D
     private ForestStreamer _forests = null!;
     private StructureStreamer _structures = null!;
     private StructureDamageFx? _structureDamageFx;
+    private DamReservoirAndFloodRenderer? _damHydrologyRenderer;
     private FlakAndSearchlightFx? _flakFx;
     private bool _flakFlag;
     private bool _searchlightsFlag;

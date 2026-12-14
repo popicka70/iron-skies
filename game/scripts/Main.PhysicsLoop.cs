@@ -319,6 +319,7 @@ public partial class Main : Node3D
     {
         steps = 0;
         BeginRenderPoseTick();
+        Span<ActiveDamFlood> activeFloods = stackalloc ActiveDamFlood[8];
         while (steps < 8 && _stepClock.TryTakeStep(PhysicsDt))
         {
             if (_sessionDestructionState is not null)
@@ -328,6 +329,18 @@ public partial class Main : Node3D
                     _sessionDamageResolver.CurrentTick = (uint)_tick;
                 }
                 _sessionDestructionState.StepFire((uint)_tick);
+                _sessionDestructionState.StepSegmentedAndFloods(PhysicsDt, (uint)_tick);
+                if (_sessionDamageResolver is not null && _damHydrologyRenderer is not null
+                    && (_tick % 24) == 0 && _sessionDestructionState.SegmentedEntryCount > 0)
+                {
+                    _sessionDestructionState.CopyActiveDamFloods(activeFloods, out int floodCount);
+                    if (floodCount > 0)
+                    {
+                        _sessionDamageResolver.StepDamFloodDestruction(
+                            activeFloods[..floodCount], _damHydrologyRenderer.LookupFloodChannel,
+                            dtSeconds: 0.1, (uint)_tick);
+                    }
+                }
             }
 
             if (_structuresTest)

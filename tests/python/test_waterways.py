@@ -15,10 +15,10 @@ from unittest import mock
 
 from build_waterways import (DepressionAwareSampler, build_profiles, chain_names,
                              collect_extract_entries, connectivity, dem_source,
-                             engineered_edge, inland_tiles, merge_water_configs,
-                             round_dock, surface_height, triangulate,
-                             water_excluded, water_kind, waterway_excluded,
-                             write_tiles)
+                             engineered_edge, inject_historical_reservoirs, inland_tiles,
+                             merge_water_configs, round_dock, surface_height,
+                             triangulate, water_excluded, water_kind,
+                             waterway_excluded, write_tiles)
 from structures_common import load_theatre
 from check_water_seams import discover, edges, read_tile, seam, spans
 from review_water import parse_point
@@ -479,3 +479,26 @@ class HydrographyTests(unittest.TestCase):
         self.assertFalse(waterway_excluded({"waterway": "canal", "name": "قناة السويس"}, merged))
         self.assertFalse(waterway_excluded({"waterway": "river", "name": "نهر النيل"}, merged))
         self.assertFalse(waterway_excluded({"waterway": "river", "name": "وادي مجردة"}, merged))
+
+    def test_inject_historical_reservoirs_adds_valid_lakes(self):
+        cfg = {
+            "historical_reservoirs": [
+                {
+                    "name": "Lac de Vezins",
+                    "coordinates": [
+                        [-1.25, 48.55],
+                        [-1.24, 48.55],
+                        [-1.24, 48.56],
+                        [-1.25, 48.56],
+                        [-1.25, 48.55],
+                    ],
+                }
+            ]
+        }
+        lakes = []
+        extent = box(-2_000_000, -2_000_000, 2_000_000, 2_000_000)
+        added = inject_historical_reservoirs(cfg, extent, lakes)
+        self.assertEqual(added, 1)
+        self.assertEqual(len(lakes), 1)
+        self.assertGreater(lakes[0].area, 10_000)
+        self.assertEqual(inject_historical_reservoirs({}, extent, []), 0)
