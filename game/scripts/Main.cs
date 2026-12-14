@@ -11245,6 +11245,7 @@ public partial class Main : Node3D
     {
         bool active = GameSettings.HeadTrackingEnabled && !IsHeadTrackingBypassed();
         _headTrackingReceiver.Configure(active, GameSettings.HeadTrackingUdpPort);
+        _headTrackingModel.Sampling = GameSettings.HeadTrackingSampling;
         if (!active)
         {
             _headTrackingModel.Reset();
@@ -11698,11 +11699,7 @@ public partial class Main : Node3D
             HeadTrackingPose headPose = default;
             if (GameSettings.HeadTrackingEnabled && !IsHeadTrackingBypassed())
             {
-                if (_headTrackingReceiver.TryCopyLatestSample(out HeadTrackingRawSample rawSample))
-                {
-                    _headTrackingModel.UpdateSample(in rawSample);
-                }
-
+                _headTrackingReceiver.DrainInto(_headTrackingModel);
                 headPose = _headTrackingModel.Evaluate(
                     OpenTrackUdpReceiver.GetTimestampSeconds(),
                     CockpitHeadBox.ForAircraftId(_definition.Id),

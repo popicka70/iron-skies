@@ -23,6 +23,12 @@ Per trace:
 ``ticks``            how often 0/1/2/3/... physics steps ran per frame.
 ``view motion``      for a turning view (head tracking): per-frame yaw step error against the
                      smoothed rate, and the share of frames that repeat the previous head pose.
+``head sweep``       for a sinusoidal head-tracking sweep (``tools/opentrack_feed.py``; spec 0038 L7): the
+                     per-frame yaw step against the step of the smooth sinusoid fitted to the same
+                     trace (RMS error in degrees and as a share of the ideal step, the share of
+                     moving frames whose view did not move at all), the same against the held refresh
+                     for VSync runs that hold it, and, with the feed's metadata (``<trace>.feed.json``
+                     or ``--feed-meta``), the phase lag and gain of the drawn yaw against the fed signal.
 ``refresh``          frame intervals in multiples of the display refresh: histogram, the
                      share at the median multiple and within +-1 multiple of it; and a
                      modelled on-screen cadence (each refresh shows the newest finished
@@ -324,7 +330,113 @@ def view_motion(t_ms: np.ndarray, frame_ms: np.ndarray, yaw_deg: np.ndarray, ht_
     return out
 
 
-def analyse(trace: Trace, refresh_hz: float | None, spike_rel: float, spike_min_ms: float) -> dict:
+def sweep_fit(t_s: np.ndarray, yaw_deg: np.ndarray, hz: float | None = None) -> dict | None:
+    """Least-squares ``c + a sin(w t) + b cos(w t)`` through the unwrapped yaw.
+
+    ``hz`` None: the frequency is the periodogram peak in 0.05..3 Hz, refined to 0.0002 Hz. Returns
+    None when the yaw does not sweep (range under 1 degree) or the fit explains under half of it.
+    """
+    if t_s.size < 16:
+        return None
+    yaw = np.degrees(np.unwrap(np.radians(yaw_deg)))
+    if not np.all(np.isfinite(yaw)) or float(yaw.max() - yaw.min()) < 1.0:
+        return None
+    centred = yaw - yaw.mean()
+
+    def power(freqs: np.ndarray) -> np.ndarray:
+        phase = 2.0 * np.pi * np.outer(freqs, t_s)
+        return np.hypot(np.cos(phase) @ centred, np.sin(phase) @ centred)
+
+    if hz is None:
+        coarse = np.arange(0.05, 3.0, 0.005)
+        hz = float(coarse[int(np.argmax(power(coarse)))])
+        fine = np.arange(hz - 0.01, hz + 0.01, 0.0002)
+        hz = float(fine[int(np.argmax(power(fine)))])
+    w = 2.0 * np.pi * hz
+    design = np.column_stack([np.ones_like(t_s), np.sin(w * t_s), np.cos(w * t_s)])
+    coef, *_ = np.linalg.lstsq(design, yaw, rcond=None)
+    fitted = design @ coef
+    residual = yaw - fitted
+    if rms(residual) > 0.5 * rms(centred):
+        return None
+    return {"hz": hz, "w": w, "c": float(coef[0]), "a": float(coef[1]), "b": float(coef[2]),
+            "fitted": fitted, "yaw": yaw, "residual_rms_deg": rms(residual),
+            "amplitude_deg": float(np.hypot(coef[1], coef[2]))}
+
+
+def head_sweep(t_ms: np.ndarray, frame_ms: np.ndarray, yaw_deg: np.ndarray, refresh_hz: float,
+               vsync_on: bool, feed: dict | None = None, window_start_unix_ms: float | None = None,
+               process_ms: np.ndarray | None = None) -> dict:
+    """View motion of a sinusoidal head sweep against the smooth sinusoid fitted to the same trace.
+
+    ``step_err_*``: RMS of (drawn yaw step - the fitted sinusoid's step over the frame's ``frame_ms``)
+    in degrees and as a share of the RMS ideal step. ``held_*``: the same against the display itself
+    (one refresh per frame) for VSync runs holding the refresh (as ``refresh_judder``); ``frame_ms``
+    is CPU-side and varies by ~0.8 ms RMS where the display does not. ``zero_step_share``: frames in
+    which the view was moving (ideal step above 2 % of its peak) but the drawn yaw did not change.
+    ``cam_step_err_share``: the same against the instant the camera was updated, which is the end
+    of the frame minus its idle pass (``process_ms``): how exactly the view follows the fed motion
+    when the time reference is the sampling instant and not the CPU-side end of the frame (the head
+    pose is a function of the wall clock at the camera update; a pose that follows the fed signal
+    exactly scores near 0 here and ``step_err_share`` shows the frame-end timing noise on top).
+    With the feed's metadata: ``lag_ms`` is how far the drawn yaw trails the fed signal (measured at
+    the frame's end, so it includes the part of the frame between the camera update and the end of
+    the idle pass, about 0.5-1 ms) and ``gain`` the amplitude ratio.
+    """
+    t_s = t_ms / 1000.0
+    sweep_hz = 1.0 / float(feed["sweep_period_s"]) if feed and feed.get("sweep_period_s") else None
+    fit = sweep_fit(t_s, yaw_deg, sweep_hz)
+    if fit is None:
+        return {}
+    out: dict = {"sweep_hz": fit["hz"], "sweep_amplitude_deg": fit["amplitude_deg"],
+                "fit_residual_rms_deg": fit["residual_rms_deg"]}
+    steps = np.diff(fit["yaw"])
+    dt = np.diff(t_s)
+    w, a, b = fit["w"], fit["a"], fit["b"]
+
+    def sinusoid(t: np.ndarray) -> np.ndarray:
+        return a * np.sin(w * t) + b * np.cos(w * t)
+
+    ideal = sinusoid(t_s[1:]) - sinusoid(t_s[:-1])
+    moving = np.abs(ideal) > 0.02 * np.max(np.abs(ideal))
+    err = steps - ideal
+    out["ideal_step_rms_deg"] = rms(ideal)
+    out["step_err_rms_deg"] = rms(err)
+    out["step_err_share"] = rms(err) / rms(ideal)
+    out["zero_step_share"] = float(np.mean(np.abs(steps[moving]) < 1e-4)) if moving.any() else math.nan
+    if process_ms is not None and process_ms.size == t_ms.size:
+        axis = t_s - process_ms / 1000.0
+        cam_fit = sweep_fit(axis, yaw_deg, fit["hz"])
+        if cam_fit is not None:
+            ca, cb = cam_fit["a"], cam_fit["b"]
+            cam_ideal = (ca * np.sin(w * axis[1:]) + cb * np.cos(w * axis[1:])
+                         - ca * np.sin(w * axis[:-1]) - cb * np.cos(w * axis[:-1]))
+            out["cam_step_err_share"] = rms(np.diff(cam_fit["yaw"]) - cam_ideal) / rms(cam_ideal)
+    period = 1.0 / refresh_hz if refresh_hz > 0 else math.nan
+    seconds = float(np.nansum(frame_ms)) / 1000.0
+    if vsync_on and seconds > 0 and abs(frame_ms.size / seconds - refresh_hz) <= 0.01 * refresh_hz:
+        rate = w * (a * np.cos(w * t_s[1:]) - b * np.sin(w * t_s[1:]))
+        held_err = steps - rate * period
+        # A missed refresh shows two periods of motion: counted, not scored (as refresh_judder).
+        keep = np.abs(dt - period) < 0.5 * period
+        out["held_step_err_rms_deg"] = rms(held_err[keep])
+        out["held_step_err_share"] = rms(held_err[keep]) / rms((rate * period)[keep])
+        out["held_missed_share"] = float(np.mean(~keep))
+    if feed and window_start_unix_ms and feed.get("sweep_period_s") and feed.get("start_unix_s") is not None:
+        tau = (window_start_unix_ms / 1000.0 + t_s) - float(feed["start_unix_s"])
+        wf = 2.0 * np.pi / float(feed["sweep_period_s"])
+        design = np.column_stack([np.ones_like(tau), np.sin(wf * tau), np.cos(wf * tau)])
+        coef, *_ = np.linalg.lstsq(design, fit["yaw"], rcond=None)
+        z = complex(coef[1], coef[2])
+        if z.real < 0:  # the view yaw runs against the OpenTrack yaw
+            z = -z
+        out["lag_ms"] = float(-math.atan2(z.imag, z.real) / wf * 1000.0)
+        out["gain"] = abs(z) / float(feed["sweep_deg"]) if feed.get("sweep_deg") else math.nan
+    return out
+
+
+def analyse(trace: Trace, refresh_hz: float | None, spike_rel: float, spike_min_ms: float,
+            feed: dict | None = None) -> dict:
     frame = trace["frame_ms"]
     seconds = float(np.nansum(frame)) / 1000.0
     p50, p95 = pct(frame, 0.5), pct(frame, 0.95)
@@ -375,6 +487,9 @@ def analyse(trace: Trace, refresh_hz: float | None, spike_rel: float, spike_min_
         "view_yaw_deg_range": [float(np.nanmin(trace["view_yaw_deg"])), float(np.nanmax(trace["view_yaw_deg"]))],
         "view_pitch_deg_mean": float(np.nanmean(trace["view_pitch_deg"])),
         "view_motion": view_motion(trace["t_ms"], frame, trace["view_yaw_deg"], trace["ht_age_ms"]),
+        "head_sweep": head_sweep(trace["t_ms"], frame, trace["view_yaw_deg"], float(hz), vsync_on, feed,
+                                 trace.meta.get("window_start_unix_ms"),
+                                 trace["process_ms"] if "process_ms" in trace else None),
         "periodicity": periodicity(trace["t_ms"], frame, spikes,
                                    window_start_unix_ms=trace.meta.get("window_start_unix_ms")),
         "attribution": attribution(trace, spikes),
@@ -437,6 +552,19 @@ def print_detail(name: str, r: dict, show_refresh: bool) -> None:
         if "ht_age_p50_ms" in vm:
             line += f"  head sample age p50/p99 {vm['ht_age_p50_ms']:.1f}/{vm['ht_age_p99_ms']:.1f} ms"
         print(line)
+    hs = r.get("head_sweep") or {}
+    if hs:
+        line = (f"  head sweep {hs['sweep_hz']:.3f} Hz +-{hs['sweep_amplitude_deg']:.1f} deg: step error rms "
+                f"{hs['step_err_rms_deg']:.4f} deg = {100 * hs['step_err_share']:.1f} % of the ideal step "
+                f"({hs['ideal_step_rms_deg']:.4f})  zero-step frames {100 * hs['zero_step_share']:.1f} %")
+        if "cam_step_err_share" in hs:
+            line += f"  vs camera-update instant {100 * hs['cam_step_err_share']:.1f} %"
+        if "held_step_err_share" in hs:
+            line += (f"  held-refresh error {hs['held_step_err_rms_deg']:.4f} deg = "
+                     f"{100 * hs['held_step_err_share']:.1f} %")
+        if "lag_ms" in hs:
+            line += f"  lag {hs['lag_ms']:.1f} ms gain {hs['gain']:.3f}"
+        print(line)
     per = r["periodicity"]
     line = f"  spikes (> {r['spike_threshold_ms']:.2f} ms): {per['spikes']} ({100 * r['spike_share']:.1f} %)"
     if "gap_median_ms" in per:
@@ -469,6 +597,23 @@ def print_detail(name: str, r: dict, show_refresh: bool) -> None:
               f"{100 * dm['off_modal_share']:.1f} %  never shown {100 * dm['never_shown_share']:.1f} %")
 
 
+def print_head_table(results: dict[str, dict]) -> None:
+    """One row per head-sweep trace: view-step error (CPU frame_ms and held refresh), zero-step frames, lag."""
+    print(f"{'trace':<44}{'fps':>7}{'p50':>7}{'err°':>8}{'err%':>7}{'held%':>7}{'zero%':>7}"
+          f"{'lag ms':>8}{'gain':>7}{'pk/s':>7}")
+    for name, r in results.items():
+        hs = r.get("head_sweep") or {}
+        if not hs:
+            print(f"{name:<44}{fmt(r['fps'], 7, 1)}{fmt(r['p50_ms'])}   (no head sweep)")
+            continue
+        held = fmt(100 * hs["held_step_err_share"], 7, 1) if "held_step_err_share" in hs else f"{'-':>7}"
+        lag = fmt(hs["lag_ms"], 8, 1) if "lag_ms" in hs else f"{'-':>8}"
+        gain = fmt(hs["gain"], 7, 3) if "gain" in hs else f"{'-':>7}"
+        print(f"{name:<44}{fmt(r['fps'], 7, 1)}{fmt(r['p50_ms'])}{fmt(hs['step_err_rms_deg'], 8, 4)}"
+              f"{fmt(100 * hs['step_err_share'], 7, 1)}{held}{fmt(100 * hs['zero_step_share'], 7, 1)}"
+              f"{lag}{gain}{fmt(r['ht_packet_hz'], 7, 1)}")
+
+
 COMPARE_KEYS = ("p50_ms", "p95_ms", "p99_ms", "max_ms", "spike_ms", "over_1_5x_median", "spike_share",
                 "judder_rms_ms", "judder_p99_ms", "gpu_p50_ms", "process_p50_ms", "physics_p50_ms",
                 "other_p50_ms", "gc_pause_ms", "alloc_main_mb_s", "subviewport_hz")
@@ -494,8 +639,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--spike-rel", type=float, default=0.10,
                         help="spike frame: longer than median + max(min-ms, rel x median)")
     parser.add_argument("--spike-min-ms", type=float, default=1.0)
+    parser.add_argument("--feed-meta", type=Path,
+                        help="tools/opentrack_feed.py --meta file for every trace "
+                             "(default: <trace>.feed.json next to each trace, if present)")
     parser.add_argument("--compare", nargs=2, type=Path, metavar=("A", "B"))
     parser.add_argument("--table", action="store_true", help="summary table only, no per-trace detail")
+    parser.add_argument("--head-table", action="store_true",
+                        help="head-sweep table only (view-step error, zero-step frames, lag)")
     parser.add_argument("--json", type=Path)
     args = parser.parse_args(argv)
 
@@ -515,10 +665,15 @@ def main(argv: list[str]) -> int:
             print(f"{path}: only {trace['frame_ms'].size} frames", file=sys.stderr)
             return 1
         key = trace.name if trace.name not in results else str(path)
-        results[key] = analyse(trace, args.refresh_hz, args.spike_rel, args.spike_min_ms)
+        feed_path = args.feed_meta or path.with_suffix(".feed.json")
+        feed = json.loads(feed_path.read_text(encoding="utf-8")) if feed_path.is_file() else None
+        results[key] = analyse(trace, args.refresh_hz, args.spike_rel, args.spike_min_ms, feed)
 
-    print_table(results)
-    if not args.table:
+    if args.head_table:
+        print_head_table(results)
+    else:
+        print_table(results)
+    if not args.table and not args.head_table:
         for name, r in results.items():
             print_detail(name, r, show_refresh=r["vsync_on"] or args.refresh_hz is not None)
     output: dict = {"traces": results}
