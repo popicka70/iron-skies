@@ -583,6 +583,12 @@ public sealed partial class StructureStreamer : Node3D
         public float[]? RoadQuadMinZ;
         public float[]? RoadQuadMaxZ;
         public int RoadQuadVertexCursor;
+        public NetMesh?[]? BridgeQuadrants;
+        public float[]? BridgeQuadMinX;
+        public float[]? BridgeQuadMaxX;
+        public float[]? BridgeQuadMinZ;
+        public float[]? BridgeQuadMaxZ;
+        public int BridgeQuadVertexCursor;
         public List<NetMesh>? QuadrantMeshes;
         public Vector4 CommitFade;
         public float CommitRangeEnd;
@@ -4469,41 +4475,20 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        if (request.Kind == Kind.Block && job.Roads.Count >= 3)
+        if (request.Kind == Kind.Block && !StepPartitionNetworkQuadrants(
+                ref job.Roads, ref job.RoadQuadrants, ref job.RoadQuadMinX, ref job.RoadQuadMaxX,
+                ref job.RoadQuadMinZ, ref job.RoadQuadMaxZ, ref job.RoadQuadVertexCursor,
+                start, budgetMilliseconds))
         {
-            const int RoadPartitionVerticesPerStep = 8_192 * 3;
-            if (job.RoadQuadrants is null)
-            {
-                job.RoadQuadrants = new NetMesh?[4];
-                job.RoadQuadMinX = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
-                job.RoadQuadMaxX = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
-                job.RoadQuadMinZ = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
-                job.RoadQuadMaxZ = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
-                job.RoadQuadVertexCursor = 0;
-            }
+            return false;
+        }
 
-            int roadCount = job.Roads.Count;
-            if (job.RoadQuadVertexCursor < roadCount)
-            {
-                int estimatedPerQuad = Math.Max(4_096, roadCount / 4);
-                while (job.RoadQuadVertexCursor < roadCount)
-                {
-                    int end = Math.Min(roadCount, job.RoadQuadVertexCursor + RoadPartitionVerticesPerStep);
-                    PartitionQuadrantsChunk(
-                        job.Roads.Vertices, job.Roads.Uv, job.Roads.Uv2, job.Roads.Colors,
-                        job.RoadQuadVertexCursor, end,
-                        job.RoadQuadrants, job.RoadQuadMinX!, job.RoadQuadMaxX!,
-                        job.RoadQuadMinZ!, job.RoadQuadMaxZ!, estimatedPerQuad);
-                    job.RoadQuadVertexCursor = end;
-                    if (job.RoadQuadVertexCursor < roadCount && Elapsed(start) >= budgetMilliseconds)
-                    {
-                        return false;
-                    }
-                }
-
-                ReturnNetMesh(job.Roads);
-                job.Roads = EmptyNetMesh;
-            }
+        if (request.Kind == Kind.Block && !StepPartitionNetworkQuadrants(
+                ref job.Bridges, ref job.BridgeQuadrants, ref job.BridgeQuadMinX, ref job.BridgeQuadMaxX,
+                ref job.BridgeQuadMinZ, ref job.BridgeQuadMaxZ, ref job.BridgeQuadVertexCursor,
+                start, budgetMilliseconds))
+        {
+            return false;
         }
 
         if (job.CommitSteps is null)
@@ -5076,7 +5061,7 @@ public sealed partial class StructureStreamer : Node3D
         GlobeGeodesy.Unit? networkAnchor = Globe?.UnitAt(centreEast, centreNorth);
         if (block)
         {
-            job.QuadrantMeshes ??= new List<NetMesh>(8);
+            job.QuadrantMeshes ??= new List<NetMesh>(12);
 
             if (job.BlockQuadrants is not null)
             {
@@ -5106,32 +5091,12 @@ public sealed partial class StructureStreamer : Node3D
                 }
             }
 
-            if (job.RoadQuadrants is not null)
-            {
-                for (int q = 0; q < 4; q++)
-                {
-                    if (job.RoadQuadrants[q] is not { } qMesh || qMesh.Count < 3)
-                    {
-                        continue;
-                    }
-
-                    job.QuadrantMeshes.Add(qMesh);
-                    job.RoadQuadrants[q] = null;
-                    float spanX = MathF.Max(0.0f, job.RoadQuadMaxX![q] - job.RoadQuadMinX![q]);
-                    float spanZ = MathF.Max(0.0f, job.RoadQuadMaxZ![q] - job.RoadQuadMinZ![q]);
-                    float maxSide = MathF.Max(spanX, spanZ);
-                    float halfDiag = 0.5f * MathF.Sqrt(spanX * spanX + spanZ * spanZ);
-                    double quadCenterEast = centreEast + 0.5 * (job.RoadQuadMinX[q] + job.RoadQuadMaxX[q]);
-                    double quadCenterNorth = centreNorth - 0.5 * (job.RoadQuadMinZ[q] + job.RoadQuadMaxZ[q]);
-                    float quadRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
-                        EffectiveFarFadeEnd, maxSide, agl);
-                    QueueMeshUploads(job, qMesh.Vertices, qMesh.Uv, qMesh.Uv2, qMesh.Colors,
-                        $"Network_Q{q}", _networkRoadMaterial, networkFade, false,
-                        0.0f, quadRangeEnd, true, VisibilityGroup.BlockNetwork,
-                        networkAnchor, centreEast, centreNorth, maxSide, 0.0f,
-                        quadCenterEast, quadCenterNorth, halfDiag, opaquePalette: null, OpaqueMaterialKind.NetworkRoad);
-                }
-            }
+            QueueNetworkQuadrants(job, job.RoadQuadrants, job.RoadQuadMinX, job.RoadQuadMaxX,
+                job.RoadQuadMinZ, job.RoadQuadMaxZ, "Network_Q", _networkRoadMaterial,
+                networkFade, networkAnchor, centreEast, centreNorth, agl, OpaqueMaterialKind.NetworkRoad);
+            QueueNetworkQuadrants(job, job.BridgeQuadrants, job.BridgeQuadMinX, job.BridgeQuadMaxX,
+                job.BridgeQuadMinZ, job.BridgeQuadMaxZ, "Bridges_Q", _networkMaterial,
+                networkFade, networkAnchor, centreEast, centreNorth, agl, OpaqueMaterialKind.NetworkBridge);
         }
         else
         {
@@ -5144,12 +5109,109 @@ public sealed partial class StructureStreamer : Node3D
                 "Network", _networkRoadMaterial, networkFade, false, 0.0f, networkRangeEnd, true, networkGroup,
                 networkAnchor, centreEast, centreNorth, size, 0.0f,
                 centreEast, centreNorth, fullHalfDiag, opaquePalette: null, OpaqueMaterialKind.NetworkRoad);
+            QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
+                job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, false, 0.0f, networkRangeEnd,
+                true, networkGroup, networkAnchor, centreEast, centreNorth, size, 0.0f,
+                centreEast, centreNorth, fullHalfDiag, opaquePalette: null, OpaqueMaterialKind.NetworkBridge);
+        }
+    }
+
+    private bool StepPartitionNetworkQuadrants(
+        ref NetMesh source,
+        ref NetMesh?[]? quadrants,
+        ref float[]? minX,
+        ref float[]? maxX,
+        ref float[]? minZ,
+        ref float[]? maxZ,
+        ref int cursor,
+        long start,
+        double budgetMilliseconds)
+    {
+        if (source.Count < 3)
+        {
+            return true;
         }
 
-        QueueMeshUploads(job, job.Bridges.Vertices, job.Bridges.Uv, job.Bridges.Uv2,
-            job.Bridges.Colors, "Bridges", _networkMaterial, networkFade, true, 0.0f, networkRangeEnd,
-            true, networkGroup, networkAnchor, centreEast, centreNorth, size, 0.0f,
-            centreEast, centreNorth, fullHalfDiag, opaquePalette: null, OpaqueMaterialKind.NetworkBridge);
+        const int PartitionVerticesPerStep = 8_192 * 3;
+        if (quadrants is null)
+        {
+            quadrants = new NetMesh?[4];
+            minX = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
+            maxX = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
+            minZ = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
+            maxZ = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
+            cursor = 0;
+        }
+
+        int count = source.Count;
+        if (cursor < count)
+        {
+            int estimatedPerQuad = Math.Max(4_096, count / 4);
+            while (cursor < count)
+            {
+                int end = Math.Min(count, cursor + PartitionVerticesPerStep);
+                PartitionQuadrantsChunk(
+                    source.Vertices, source.Uv, source.Uv2, source.Colors,
+                    cursor, end,
+                    quadrants, minX!, maxX!, minZ!, maxZ!, estimatedPerQuad);
+                cursor = end;
+                if (cursor < count && Elapsed(start) >= budgetMilliseconds)
+                {
+                    return false;
+                }
+            }
+
+            ReturnNetMesh(source);
+            source = EmptyNetMesh;
+        }
+
+        return true;
+    }
+
+    private void QueueNetworkQuadrants(
+        Job job,
+        NetMesh?[]? quadrants,
+        float[]? minX,
+        float[]? maxX,
+        float[]? minZ,
+        float[]? maxZ,
+        string prefix,
+        Material material,
+        Vector4 networkFade,
+        GlobeGeodesy.Unit? networkAnchor,
+        double centreEast,
+        double centreNorth,
+        float agl,
+        OpaqueMaterialKind opaqueKind)
+    {
+        if (quadrants is null)
+        {
+            return;
+        }
+
+        for (int q = 0; q < 4; q++)
+        {
+            if (quadrants[q] is not { } qMesh || qMesh.Count < 3)
+            {
+                continue;
+            }
+
+            job.QuadrantMeshes!.Add(qMesh);
+            quadrants[q] = null;
+            float spanX = MathF.Max(0.0f, maxX![q] - minX![q]);
+            float spanZ = MathF.Max(0.0f, maxZ![q] - minZ![q]);
+            float maxSide = MathF.Max(spanX, spanZ);
+            float halfDiag = 0.5f * MathF.Sqrt(spanX * spanX + spanZ * spanZ);
+            double quadCenterEast = centreEast + 0.5 * (minX[q] + maxX[q]);
+            double quadCenterNorth = centreNorth - 0.5 * (minZ[q] + maxZ[q]);
+            float quadRangeEnd = StructureStreamingMath.ComputeVisibilityRangeEnd(
+                EffectiveFarFadeEnd, maxSide, agl);
+            QueueMeshUploads(job, qMesh.Vertices, qMesh.Uv, qMesh.Uv2, qMesh.Colors,
+                $"{prefix}{q}", material, networkFade, false,
+                0.0f, quadRangeEnd, true, VisibilityGroup.BlockNetwork,
+                networkAnchor, centreEast, centreNorth, maxSide, 0.0f,
+                quadCenterEast, quadCenterNorth, halfDiag, opaquePalette: null, opaqueKind);
+        }
     }
 
     private void PartitionQuadrantsChunk(
@@ -5856,29 +5918,9 @@ public sealed partial class StructureStreamer : Node3D
         ReturnNetMesh(job.Bridges);
         job.Bridges = EmptyNetMesh;
 
-        if (job.BlockQuadrants is { } blockQuads)
-        {
-            for (int q = 0; q < blockQuads.Length; q++)
-            {
-                if (blockQuads[q] is { } qMesh)
-                {
-                    ReturnNetMesh(qMesh);
-                    blockQuads[q] = null;
-                }
-            }
-        }
-
-        if (job.RoadQuadrants is { } roadQuads)
-        {
-            for (int q = 0; q < roadQuads.Length; q++)
-            {
-                if (roadQuads[q] is { } qMesh)
-                {
-                    ReturnNetMesh(qMesh);
-                    roadQuads[q] = null;
-                }
-            }
-        }
+        ReturnQuadrantMeshes(job.BlockQuadrants);
+        ReturnQuadrantMeshes(job.RoadQuadrants);
+        ReturnQuadrantMeshes(job.BridgeQuadrants);
 
         if (job.QuadrantMeshes is { } quads)
         {
@@ -5887,6 +5929,23 @@ public sealed partial class StructureStreamer : Node3D
                 ReturnNetMesh(quads[i]);
             }
             quads.Clear();
+        }
+    }
+
+    private void ReturnQuadrantMeshes(NetMesh?[]? quads)
+    {
+        if (quads is null)
+        {
+            return;
+        }
+
+        for (int q = 0; q < quads.Length; q++)
+        {
+            if (quads[q] is { } qMesh)
+            {
+                ReturnNetMesh(qMesh);
+                quads[q] = null;
+            }
         }
     }
 
