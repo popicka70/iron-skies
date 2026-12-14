@@ -89,6 +89,197 @@ Measurement notes:
 - **H5 — head tracking: shown.** With the synthetic 60 Hz feed at `High` (130 fps) 54 % of frames repeat the previous head pose (yaw step error RMS `0.037°` at a `4.45°/s` sweep, about one frame's motion); at `Ultra` (56 fps) no frame repeats a pose but the sample is `8.2 ms` old at p50 (`16.5 ms` p99). The feed itself costs nothing (spike `2.90` vs `2.84` `High`, `3.74` vs `3.62` `Ultra` with the look locked).
 - **H6 — GC and streaming: confirmed over London, small elsewhere.** Every London window has two collections (a Gen0 of `3–7 ms` and a Gen1 of `10–18 ms`; `15–25 ms` pause per 25 s), the longest frame in 12 of the 17 London clear runs; the main thread allocates `2.28 MB/s` over London (`2.67` storm) against `0.27–0.33 MB/s` over Sofia, which had no collection. Streaming commits cost `0.2` (`High`) to `0.5 ms` (`Ultra`) mean per frame over London, `4–6 ms` in single frames; over Sofia they are the only spike source (`_Process` `3.3 ms` and streaming `2.5 ms` in spike frames, single frames up to `17 ms`). Storm adds one `55–60 ms` main-thread stall inside the physics tick at the same flight time in all four storm runs (24.4 s into the window), logged as `[stream] OSM focus update 54.0–57.5 ms` (the OSM/forest/structure/airfield `SetFocus` and flak-FX block of `StepPhysicsTick`).
 
+### L3 results
+
+Lane `0038-l3-gpu-budget`, 2026-12-14, one RX 9060 XT (RADV), windowed `3840×2160` request rendering `3608×2030` (7.32 M px), Spitfire cockpit looking sideways (`--look-yaw -1.5708 --look-pitch -0.18`) over London at 500 m, `--autopilot`, VSync off. "GPU" is `viewport_get_measured_render_time_gpu` of the main viewport (the `gpu_ms` column of the P0 table; the 15 Hz mirror viewport is not in it) at p50. **Outcome:** before this lane `Ultra` cost `16.86 ms` (clear) / `23.98 ms` (storm) here, against a `6.25 ms` refresh. `6.1 ms` of it is one shared pre-pass for SSAO + SSIL, `4.0 ms` is MSAA 4×, `5.1 ms` is the London structures and, in the storm, `6.0 ms` is the cloud march. Two savings whose frames are indistinguishable from the old ones are shipped (SSAO at half resolution, cloud march checkerboard 2: `16.00 / 19.60 ms` now), and the 4K rule is implemented behind `--uhd-ultra-budget` for the owner to decide (`ao-off`: `10.73 / 14.22 ms`, targets `≤ 12.5 / ≤ 18.75`).
+
+**Tools (all new flags default off).** `tools/gpu_attribution.sh sweep|ablate|profile|frames|report <dir> …` (`--list` prints every variant and its flags; sweep/ablate use `tools/pacing_bench.sh`, so the isolated profile and the GPU lock apply), `tools/gpu_attribution_report.py` (tables, `compare` = PSNR, `sheet` = crop sheet ≤ 1200 px), diagnostic flags in `game/scripts/GpuBudgetDiagnostics.cs` (`--no-ssil --no-glow --no-shadows --no-precipitation --ssao-half|--ssao-full --ssao-quality --shadow-atlas|-distance|-filter --no-shadow-blend --volfog-size --cloud-steps|-light-steps|-checker|-scale|-max-extent --hide-nodes|--hide-material --gpu-sweep --uhd-ultra-budget`; existing: `--aa-mode --no-ssao --no-volfog --no-clouds --no-structures --no-forests --no-forest-shadows --no-glass-refraction --no-cockpit-mirror`).
+
+**Method and noise.** A first attempt that applied the variants one after another in a flying process drifted `0.1 ms` per step (the autopilot leaves the dense city), so the attribution uses `--gpu-sweep`: after the hand-off the simulation is paused (`SceneTree.Paused`, rendering continues), each variant is applied, `3 s` settle, `4 s` GPU p50, and `base` is re-measured at the end of every chunk. Five `base` steps in one process agree within `0.013 ms`; across processes `base` p50 is `16.86–16.90` (clear) and `23.88–23.92 ms` (storm); `base-r2` repeats in the table below are within `±0.02 ms`. The sweep's `base` equals the P0 per-process number (`16.87` vs `16.76–16.87`). Frame comparisons use the same paused view (`--gpu-sweep-shots`, lossless viewport image like `--frame-dump`) or `--fixed-fps 60` `--frame-dump` for motion; the A/A repeat of a paused view is `61–70 dB` PSNR (frame-indexed jitter of the temporal fog and cloud passes: the image is not bit-stable even when nothing moves), of a fixed-timestep dump `96–112 dB`.
+
+#### Where the GPU time goes (`tools/gpu_attribution.sh profile`, Godot `--gpu-profile`, ms per frame, mean over the stable window)
+
+| pass | ultra clear | ultra clear aa-fxaa | ultra clear l3-default | ultra clear rule-ao-off | ultra storm | ultra storm l3-default | ultra storm rule-ao-off | high clear | high storm |
+|---|---|---|---|---|---|---|---|---|---|
+| Prepare Render Frame | 0.02 | 0.02 | 0.02 | 0.02 | 0.05 | 0.05 | 0.05 | 0.02 | 0.05 |
+| Render Depth Pre-Pass | 5.05 | 3.47 | 5.03 | 2.21 | 5.23 | 5.09 | 2.21 | 1.24 | 1.22 |
+| Setup Shadows | 0.08 | 0.08 | 0.08 | 0.08 | 0.09 | 0.08 | 0.08 | 0.07 | 0.07 |
+| Render Directional/SpotLight Shadows | 1.17 | 1.16 | 1.23 | 1.13 | 1.39 | 1.36 | 1.26 | 0.82 | 0.92 |
+| Prepare Depth for SSAO/SSIL | 0.09 | 0.07 | 0.00 | - | 0.10 | 0.02 | - | - | - |
+| Process SSAO | 1.19 | 0.40 | 0.39 | - | 1.24 | 0.40 | - | - | - |
+| Process SSIL | 1.02 | 1.03 | 1.01 | - | 1.05 | 1.04 | - | - | - |
+| Render 3D Cluster Elements | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 |
+| Pack 3D Cluster Elements | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 | 0.03 |
+| Render Fog | 0.10 | 0.10 | 0.09 | 0.09 | 0.22 | 0.21 | 0.20 | 0.03 | 0.10 |
+| Filter Fog | 0.05 | 0.05 | 0.06 | 0.05 | 0.08 | 0.07 | 0.08 | 0.02 | 0.02 |
+| Integrate Fog | 0.02 | 0.02 | 0.02 | 0.02 | 0.03 | 0.03 | 0.03 | 0.01 | 0.01 |
+| Render Opaque Pass | 4.32 | 3.39 | 4.29 | 4.13 | 4.65 | 4.50 | 4.32 | 3.08 | 3.14 |
+| Process Post Opaque Compositor Effects | 0.00 | 0.00 | 0.00 | - | 0.01 | 0.01 | 0.00 | - | - |
+| Render Sky | 0.20 | 0.06 | 0.20 | 0.20 | 0.19 | 0.19 | 0.19 | 0.06 | 0.06 |
+| Copy Depth Texture | 0.10 | 0.09 | 0.10 | 0.10 | 0.11 | 0.11 | 0.11 | 0.09 | 0.09 |
+| Render 3D Transparent Pass | 0.93 | 0.82 | 0.92 | 0.92 | 1.49 | 1.46 | 1.45 | 0.82 | 1.29 |
+| Resolve | 0.81 | - | 0.81 | 0.81 | 0.81 | 0.81 | 0.81 | - | - |
+| Copy Final Framebuffer (SSIL/SSR) | 0.44 | 0.46 | 0.44 | - | 0.40 | 0.40 | - | - | - |
+| Tonemap | 0.38 | 0.48 | 0.38 | 0.38 | 0.40 | 0.39 | 0.39 | 0.44 | 0.42 |
+| Glow | 0.44 | 0.44 | 0.44 | 0.45 | 0.48 | 0.45 | 0.46 | 0.45 | 0.45 |
+| Resolve Depth Pre-Pass (MSAA) | 0.51 | - | 0.52 | - | 0.54 | 0.54 | - | - | - |
+| Resolve MSAA | 0.23 | - | 0.23 | 0.23 | 0.23 | 0.23 | 0.23 | - | - |
+| Setup Sky | - | - | - | - | 0.15 | 0.12 | 0.09 | - | 0.06 |
+| Setup Sky Resolution Buffers | - | - | - | - | 0.04 | 0.04 | 0.04 | - | 0.04 |
+| Process Pre Transparent Compositor Effects | - | - | - | - | 5.78 | 2.44 | 2.43 | - | 1.08 |
+| (total reported) | 17.72 | 12.90 | 16.29 | 11.12 | 24.83 | 20.68 | 14.85 | 7.29 | 9.33 |
+
+The reported totals include the 15 Hz mirror frames (alternate blocks read `+3 ms`, consistent with the mirror viewport re-render that is L2's), so they exceed the main-viewport GPU p50 by about `0.5–1 ms`. `Ultra` is the `Render Depth Pre-Pass` (`5.05 ms`, `1.24` on `High`) plus `Render Opaque Pass` (`4.32`, `3.08`): 4× MSAA multiplies the geometry cost, and the pre-pass is not depth-only while SSAO or SSIL is on (see the next section). The cloud compositor is the only thing that differs between clear and storm in a big way: `Process Pre Transparent Compositor Effects` `5.78 ms` on `Ultra`, `1.08 ms` on `High`, nothing in clear weather (`HasActiveClouds` is false, zero dispatches).
+
+#### Attribution: GPU p50 and change per feature
+
+`tools/gpu_attribution.sh sweep <dir> --quality ultra --quality high --scenario clear --scenario storm` (variants as listed by `--list`; `change` is against the process's own `base`; the table is the **pre-L3 Ultra**, so `ssao-half` and `cloud-checker-2` show what the two shipped changes gain). Storm = `--weather 11-channel-november-storm`.
+
+| variant | ultra clear: GPU p50 ms (change) | ultra storm: GPU p50 ms (change) | high clear: GPU p50 ms (change) | high storm: GPU p50 ms (change) |
+|---|---|---|---|---|
+| `base` | 16.87 x3 | 23.89 x3 | 7.13 x3 | 8.93 x3 |
+| `aa-msaa2` | 14.64 (-2.23) | 21.45 (-2.44) | 8.30 (+1.17) | 10.27 (+1.34) |
+| `aa-fxaa` | 12.88 (-3.99) | 19.53 (-4.36) | 7.14 (+0.01) | 8.96 (+0.03) |
+| `aa-none` | 12.75 (-4.12) | 19.44 (-4.45) | 7.03 (-0.10) | 8.82 (-0.11) |
+| `no-ssao` | 15.66 (-1.21) | 22.70 (-1.19) | 7.15 (+0.02) | 8.95 (+0.02) |
+| `ssao-half` | 16.02 (-0.85) | 23.07 (-0.82) | 7.15 (+0.02) | 8.95 (+0.03) |
+| `ssao-q2` | 16.49 (-0.38) | 23.49 (-0.40) | 7.15 (+0.02) | 8.93 (+0.00) |
+| `no-ssil` | 15.37 (-1.50) | 22.38 (-1.51) | 7.15 (+0.02) | 8.94 (+0.01) |
+| `no-ssao-ssil` | 10.76 (-6.11) | 17.71 (-6.17) | 7.15 (+0.02) | 8.95 (+0.02) |
+| `no-glow` | 16.21 (-0.66) | 23.17 (-0.72) | 6.45 (-0.68) | 8.24 (-0.69) |
+| `no-volfog` | 16.71 (-0.16) | 23.59 (-0.29) | 7.05 (-0.08) | 8.83 (-0.09) |
+| `volfog-64` | 16.77 (-0.10) | 23.70 (-0.18) | 7.15 (+0.02) | 8.94 (+0.01) |
+| `no-clouds` | 16.89 (+0.02) | 17.87 (-6.01) | 7.15 (+0.02) | 7.87 (-1.06) |
+| `cloud-steps-48` | 16.89 (+0.02) | 23.73 (-0.15) | 7.16 (+0.02) | 8.94 (+0.02) |
+| `cloud-light-4` | 16.87 (-0.00) | 23.91 (+0.02) | 7.14 (+0.01) | 8.92 (-0.01) |
+| `cloud-checker-2` | 16.88 (+0.01) | 20.32 (-3.56) | 7.13 (+0.00) | 8.93 (+0.00) |
+| `cloud-scale-025` | 16.87 (+0.00) | 19.94 (-3.95) | 7.14 (+0.01) | 8.74 (-0.18) |
+| `cloud-high` | 16.87 (-0.00) | 19.15 (-4.73) | 7.13 (+0.00) | 8.89 (-0.03) |
+| `no-shadows` | 15.38 (-1.49) | 22.21 (-1.68) | 6.18 (-0.95) | 7.76 (-1.16) |
+| `shadow-filter-medium` | 16.72 (-0.15) | 23.64 (-0.25) | 7.14 (+0.01) | 8.91 (-0.02) |
+| `shadow-filter-low` | 16.70 (-0.17) | 23.63 (-0.26) | 7.11 (-0.02) | 8.88 (-0.05) |
+| `shadow-atlas-2048` | 16.70 (-0.17) | 23.60 (-0.29) | 6.96 (-0.17) | 8.69 (-0.24) |
+| `shadow-atlas-8192` | 17.44 (+0.57) | 24.56 (+0.67) | 7.71 (+0.58) | 9.62 (+0.69) |
+| `shadow-dist-3500` | 16.63 (-0.24) | 23.65 (-0.24) | 7.14 (+0.01) | 8.91 (-0.01) |
+| `shadow-no-blend` | 16.72 (-0.15) | 23.70 (-0.19) | 7.13 (+0.00) | 8.91 (-0.02) |
+| `shadow-high` | 16.40 (-0.47) | 23.40 (-0.49) | 7.13 (+0.00) | 8.91 (-0.01) |
+| `no-structures` | 11.74 (-5.13) | 18.78 (-5.11) | 4.30 (-2.83) | 6.02 (-2.91) |
+| `no-forests` | 16.82 (-0.05) | 23.88 (-0.01) | 7.12 (-0.01) | 8.92 (-0.01) |
+| `no-forest-shadows` | 16.87 (+0.00) | 23.87 (-0.02) | 7.13 (-0.00) | 8.93 (+0.00) |
+| `no-precip` | 16.89 (+0.02) | 23.88 (-0.01) | 7.13 (-0.00) | 8.91 (-0.02) |
+| `base-r2` | 16.88 (+0.01) | 23.90 (+0.01) | 7.13 (-0.00) | 8.93 (+0.01) |
+
+Per-process cross-check (each variant its own game process, `tools/gpu_attribution.sh ablate`, 12 s trace p50 of `gpu_ms`, new defaults):
+
+| variant | ultra clear: GPU p50 ms (change) | ultra storm: GPU p50 ms (change) | high clear: GPU p50 ms (change) |
+|---|---|---|---|
+| `base` | 16.00 x2 | 19.60 x2 | 7.12 |
+| `aa-msaa2` | 13.68 (-2.31) | - | - |
+| `before-l3` | 16.86 (+0.86) | 23.98 (+4.39) | - |
+| `hide-glass` | 14.60 (-1.40) | - | 6.35 (-0.76) |
+| `no-glass-refraction` | 15.98 (-0.01) | - | 7.13 (+0.01) |
+| `no-mirror` | 15.99 (-0.00) | - | 7.13 (+0.02) |
+| `no-ssao-ssil` | 10.74 (-5.26) | - | - |
+| `no-structures` | 10.79 (-5.21) | - | - |
+| `uhd-ultra-budget-keep-ao` | 12.15 (-3.84) | 14.30 (-5.29) | - |
+| `uhd-ultra-budget` | 10.73 (-5.27) | 14.22 (-5.38) | - |
+
+What the table says:
+
+1. **SSAO and SSIL are not additive.** Either one alone saves `1.2–1.5 ms`; both off saves `6.1 ms` (`16.87 → 10.76`, storm `23.89 → 17.71`). With neither on, Godot skips the normal-roughness buffer: the depth pre-pass becomes depth-only, the MSAA resolve of normals disappears (`Render Depth Pre-Pass` `5.05 → 1.24 ms` in the profile of `rule-ao-off`, `Resolve Depth Pre-Pass (MSAA)` `0.52 → 0`, SSAO `0.39`, SSIL `1.01` and its framebuffer copy `0.44` gone; the pre-pass is still `2.21 ms` against `High`'s `1.24 ms`: 4× samples). `High` at 4K already runs without SSAO, which is why it costs `7.1 ms`.
+2. **MSAA is the other big switch:** 4× → 2× `-2.2 / -2.4 ms`, FXAA `-4.0 / -4.4`, no AA `-4.1 / -4.5`. (On `High` at 4K the default is already FXAA; forcing MSAA 2× costs `+1.2 / +1.3 ms`.)
+3. **The London structures cost `5.1 ms` on `Ultra` (30 %) and `2.8 ms` on `High`**; forests `0.05` (none in this view), forest shadows `0.0`, precipitation `0.0` (`2,000` camera-local quads; the rain is visible in the storm and costs nothing measurable).
+4. **Shadows:** all directional shadows `1.5 / 1.7 ms` (`High` `0.95 / 1.2`). The `8192` atlas of the preset is dead configuration: `GraphicsQualityApplier` caps the runtime atlas at `4096` (`Math.Min`, Ultra and High render the same atlas); forcing `8192` costs `+0.57 ms` for nothing (`--shadow-atlas 8192`), `2048` saves `0.17`. Filter `SoftHigh → SoftMedium` `-0.15`, max distance `9000 → 3500 m` `-0.24`, split blending off `-0.15`; together `-0.47 / -0.49 ms` but visible (below).
+5. **Glow costs `0.66–0.72 ms` on both presets at 4K** (`0.45 ms` pass plus its chain), the same for `High` (`-0.68`). Volumetric fog `0.16 / 0.29 ms` (`High` `0.08`); halving the volume (`96³ → 64³`) saves `0.10 / 0.18`.
+6. **Cockpit:** the glass of the Spitfire hero cockpit (armour pane, reflector, hood, quarter panes, gauge glazing and the exterior `Canopy`/`CanopyHoodGlass`; `--hide-nodes`, variant `hide-cockpit-glass`) costs `0.79 / 0.79 ms` (`Ultra` / `High`) in this sideways view, the whole `CockpitInteriorHero` `1.43 ms` on `Ultra`; armoured-windscreen refraction `0.0 ms` (`--no-glass-refraction`, a camera offset), the rear-view mirror `0.0 ms` in the main viewport (its own viewport renders every fourth frame: those frames show `+3 ms` in the profile, which is L2's). The coarse `--hide-material Glass` run (`-1.40 ms`) is not a glass number: it also hides fuselage and airfield meshes that carry one glass surface (fixed in the tool, the number kept here as a warning).
+7. **`CloudDetailScale 1.25` and the legacy cloud billboards are not used with volumetric clouds** (`Main` creates `Cloudscape` only when the compositor is off), so the preset's "cloud detail 1.25" changes nothing; the cloud cost is the ray count (next section). `VegetationDetailScale`/forests are `0.05 ms` here.
+
+#### Storm cost (`+7.0 ms` on `Ultra`, `+1.8 ms` on `High`)
+
+`no-clouds` takes the storm from `23.89` to `17.87 ms` (`-6.0 ms`); the other `+1.0 ms` over clear (per-pass profile) is `Render 3D Transparent Pass +0.56` (cause not isolated; the rain volume itself is `0.0`), `Render Fog +0.12`, `Setup Sky` + `Setup Sky Resolution Buffers +0.19` (the weather path updates the sky material every 0.2 s) and `Render Directional/SpotLight Shadows +0.22`. On `High` the clouds are `1.06 ms` (`no-clouds` `8.93 → 7.87`). The ratio is the ray count, **not** the 1.25 scales: the `Ultra` march is `1804×1015` (`MaxLowResExtentUltra 1920`) with checkerboard 1 = `1.83 M` rays per frame at 64 steps; `High` is capped to `960×540` with checkerboard 2 = `0.13 M` rays at 48 steps (`14×` the rays for `5.5×` the time). Steps and light steps barely matter (`64 → 48` `-0.15 ms`, light `6 → 4` `0.0`); checkerboard 2 on `Ultra` saves `3.56 ms`, a quarter-resolution buffer `3.95`, the full `High` configuration `4.73` (`19.15 ms`, `1.27 ms` of clouds left — the `High` value).
+
+#### Resolution scaling (`PACING_RESOLUTION=WxH tools/gpu_attribution.sh ablate … --res WxH --only base`)
+
+| Render size | pixels | ultra clear | ultra storm | high clear | high storm |
+| --- | --- | --- | --- | --- | --- |
+| 1600×900 | 1.44 M | 6.63 | 7.79 | 5.96 | 7.04 |
+| 2560×1440 | 3.69 M | 10.18 | 12.24 | 9.04 | 10.75 |
+| 3608×2030 (3840×2160 window) | 7.32 M | 16.00 | 19.60 | 7.12 | 8.93 † |
+
+† sweep value (`High` storm was not run per process at this size).
+
+`Ultra` (new defaults) is `6.6 ms` at 1600×900 (one refresh at 160 Hz is `6.25 ms`), `10.2 ms` at 1440p (inside two refreshes) and `16.0 ms` at the owner's near-4K. `High` is the opposite of monotonic: below `4.5 M` px it runs MSAA 4× with SSAO (`9.04 / 10.75 ms` at 1440p), above it the 4K rule (FXAA, no SSAO, `SoftMedium`) makes it cheaper at `3608×2030` (`7.12 / 8.93 ms`) than at 2560×1440, which is the same pre-pass effect as the `Ultra` finding above. The per-pixel cost of `Ultra` at 4K is `2.2 ms/M px`, at 900p `4.6` (fixed costs: sky, fog and cloud buffers, tonemap).
+
+#### Free wins (visually identical, implemented)
+
+Paused-view PSNR (8-bit luma, one frame) against the unchanged frame in four views; the first row is the A/A repeat of the same view (the noise floor); the spec's bar is `≥ 45 dB`. `tools/gpu_attribution.sh sweep … --shots <dir>` then `gpu_attribution_report.py compare <dir>/base <dir>/<variant>`.
+
+| Change against `Ultra` (pre-L3) | GPU change clear / storm | sideways | forward | chase | storm sideways |
+| --- | --- | --- | --- | --- | --- |
+| **A/A repeat of `base`** | — | `62.6` | `69.8` | `63.7` | `61.3` |
+| **`ssao-half`** (shipped) | `-0.84 / -0.87` | `65.1` | `64.5` | `71.0` | `64.3` |
+| `ssao-q2` (SSAO quality 3 → 2) | `-0.38 / -0.40` | `61.8` | `65.1` | `66.6` | — |
+| `volfog-64` (fog volume `96³ → 64³`) | `-0.12 / -0.25` | `63.7` | `70.0` | `62.7` | `61.5` |
+| `no-glow` | `-0.67 / -0.77` | `53.0` | `53.0` | `52.6` | `57.7` |
+| `no-ssil` | `-1.49 / -1.56` | `55.7` | `55.3` | `61.9` | — |
+| `no-ssao` | `-1.18 / -1.22` | `46.8` | `47.1` | `62.1` | — |
+| `no-ssao-ssil` (= `ao-off`) | `-6.13 / -6.19` | `44.9` | `44.4` | `62.0` | `45.2` |
+| `shadow-filter-medium` | `-0.15 / -0.25` | `44.8` | — | — | — |
+| `shadow-no-blend` | `-0.15 / -0.19` | `44.5` | — | — | — |
+| `shadow-dist-3500` | `-0.24 / -0.24` | `43.0` | — | — | — |
+| `shadow-high` (all three) | `-0.50 / -0.44` | `37.7` | — | — | `47.4` |
+| `aa-msaa2` | `-2.28 / -2.46` | `37.8` | `37.4` | `34.5` | — |
+
+Cloud march in motion (`--fixed-fps 60 --frame-dump`, six frames, PSNR in dB against the full march; A/A of the dump `111 dB`):
+
+| Change (`Ultra`) | GPU storm / cumulus sky | storm sideways | cumulus sky (`--weather 05-central-europe-convection`) | storm, chase camera orbiting `30°/s` |
+| --- | --- | --- | --- | --- |
+| **`cloud-checker-2`** (shipped) | `-3.64 / -0.44` | `55.1–56.1` | `53.6` | `62.2–62.5` |
+| `cloud-high` (checkerboard 2, 48 steps, buffer cap `960`) | `-4.73 / -0.95` | `51.4–52.6` | `48.3` | `57.9–58.6` |
+
+The shipped defaults against the old `Ultra` (`--ssao-full --cloud-checker 1`, `--fixed-fps 60 --frame-dump`, six frames): clear sideways `66.2 dB` (A/A `96 dB`), storm sideways `54.8–55.7 dB` (A/A `110 dB`).
+
+Implemented (PSNR `≥ 53 dB` against the old frames in every view tested, the bar is `45 dB`):
+
+- **`Ultra` SSAO at half resolution** (`GraphicsQualityProfile.SsaoHalfSize`, was full): `-0.84 ms` clear, `-0.87 ms` storm; PSNR `65.1 / 64.5 / 71.0 dB` (sideways, forward, chase) and `64.3 dB` in the storm against A/A `62.6 / 69.8 / 63.7 / 61.3`. Crops: [`ao-cockpit-sideways.png`](../media/gpu-budget/ao-cockpit-sideways.png), [`ao-cockpit-forward.png`](../media/gpu-budget/ao-cockpit-forward.png) (right tile).
+- **`Ultra` cloud march checkerboard 1 → 2** (`VolumetricCloudModel.UltraQuality`): `-3.6 ms` in the London storm, `-0.44 ms` in a cumulus sky, `0` in clear weather. In `--fixed-fps 60` frame dumps with real motion against the old march: PSNR `55.1–56.1 dB` (storm sideways, A/A `111 dB`), `53.6 dB` (`--weather 05-central-europe-convection`, scattered cumulus), `62.2–62.5 dB` (storm with `--chase-orbit-rate 30`, a rotating view). Crops: [`clouds-convective.png`](../media/gpu-budget/clouds-convective.png), [`clouds-storm-cb2.png`](../media/gpu-budget/clouds-storm-cb2.png). `--cloud-checker 1` and `--ssao-full` restore the old behaviour for an A/B (`tools/gpu_attribution.sh … --only before-l3` does both). Limitation: the tests use a fixed look direction or a steady orbit; fast head turns with temporal reprojection are not covered (that is the technique `High` already ships).
+
+Measured and **not** shipped as free: shadow filter / distance / blending (`37.7–44.8 dB`, the shadows on the road surface and between buildings change, [`shadows-9km-vs-3_5km.png`](../media/gpu-budget/shadows-9km-vs-3_5km.png)); the cloud buffer cap `960` (`48–58 dB` but visibly softer small cumulus, same sheet as above); MSAA 2× (`34.5–37.8 dB`, [`msaa4-vs-msaa2-city.png`](../media/gpu-budget/msaa4-vs-msaa2-city.png)); glow off (`52.6–57.7 dB`, `-0.7 ms`, removes the HDR bloom around sun glints, night lights, tracers — not free in general); fog volume `64³` (`61.5–70 dB`, `-0.10 / -0.25 ms`, left alone for dense-fog weather); `SSAO quality 2` (`-0.38 ms`, `61.8–66.6 dB`, left alone: half resolution already took the cheap part); `cloud-steps-48` (`-0.15 ms`, `66.9 dB` in storm, long rays through deep decks not tested).
+
+#### 4K rule for `Ultra` (default off, owner decision): `--uhd-ultra-budget`
+
+`GraphicsQualityApplier.IsUhdUltraBudgetViewport` (`Ultra`, `≥ 4.5 M` px, the same window/viewport test as `IsUhdHighViewport`) applies `GraphicsQualityModel.UhdUltraBudgetProfile`; `--uhd-ultra-budget-mode ao-off|keep-ao` picks the variant. Targets: clear `≤ 12.5 ms`, storm `≤ 18.75 ms`.
+
+| Option | Settings | clear GPU p50 | storm GPU p50 | Picture against `Ultra`: PSNR sideways / forward / chase / storm | What the picture loses |
+| --- | --- | --- | --- | --- | --- |
+| `Ultra` before L3 | SSAO full resolution, cloud checkerboard 1 | `16.86` | `23.98` | `66.2` (clear, fixed-timestep) / `54.8–55.7` (storm) | — |
+| **`Ultra` now** (default) | SSAO half resolution, cloud checkerboard 2 | **`16.00`** | **`19.60`** | — | — |
+| **`--uhd-ultra-budget`** = `ao-off` | SSAO off, SSIL off; MSAA 4×, shadows, fog, clouds as `Ultra` | `10.73` | `14.22` | `44.9 / 44.4 / 62.0 / 45.2` | ambient occlusion and indirect light, nearly all of it inside the cockpit |
+| `--uhd-ultra-budget --uhd-ultra-budget-mode keep-ao` | SSAO half resolution, SSIL off, MSAA 2× on Automatic AA, clouds at the `High` configuration | `12.15` | `14.30` | `37.7` sideways (MSAA 2× + no SSIL), `50.0` storm | MSAA 4× edges across the city, SSIL, small-cumulus detail |
+| target | | `≤ 12.5` | `≤ 18.75` | | |
+
+Combinations that exist only as flags (measured on the **pre-L3** `Ultra`, so storm numbers still carry the full cloud march; `cloud-checker-2` takes `-3.6 ms` off each storm number):
+
+| Flags (`tools/gpu_attribution.sh --list` names) | clear | storm |
+| --- | --- | --- |
+| `rule-ao-off` (`--no-ssao --no-ssil`) | `10.74` | `17.70` |
+| `rule-ao-off-msaa2` (`+ --aa-mode msaa2`) | `8.92` | `15.59` |
+| `rule-fxaa-ssao-half` (`--aa-mode fxaa --no-ssil --ssao-half`) | `10.39` | `17.09` |
+| `rule-fxaa-no-ssil` (`--aa-mode fxaa --no-ssil`) | `11.29` | `18.00` |
+| `rule-smaa-no-ssil` (`--aa-mode smaa --no-ssil`) | `11.62` | `18.27` |
+| `rule-msaa2-no-ssil` (`--aa-mode msaa2 --no-ssil --ssao-half`) | `12.16` | `19.01` |
+| `rule-ao-off-cloud` (`rule-ao-off` + `--cloud-steps 48 --cloud-checker 2 --cloud-max-extent 960`) | `10.75` | `13.02` |
+| `rule-msaa2-all` (`rule-msaa2-no-ssil` + shadow filter/distance/blend + fog `64³` + the cloud flags) | `11.59` | `13.60` |
+| `rule-fxaa-all` (`rule-fxaa-ssao-half` + the same) | `9.87` | `11.68` |
+
+Reading the options: SSAO and SSIL only change pixels within `50–300 m` of the camera (`fadeOutFrom 50`, `fadeOutTo 300`), so from a cockpit at 500 m they touch the cockpit interior and the wing; that is why switching **both** off changes the frame less (`44.4–44.9 dB`, mean `0.6/255`, 3.4 % of pixels by more than `4/255`, mostly in the lower third of the frame) than MSAA 2× does (`34–38 dB`, edges across the whole city), for `6.1 ms` against `2.3 ms`. Over a chase view the AO-off frame is `62 dB` from the base. What is lost: contact darkening where the cockpit structure meets the panels ([`ao-cockpit-sideways.png`](../media/gpu-budget/ao-cockpit-sideways.png), middle tile), and indirect bounce light in the interior; low flights between buildings (< 300 m) would lose the same on the buildings, which this test does not show. Recommendation: **`ao-off`** — it meets both targets by itself (`10.73 / 14.22 ms`), leaves MSAA 4×, 9 km shadows, fog and clouds as they are, and mirrors what 4K `High` already does (SSAO off); `keep-ao` is the alternative if the owner wants AO more than the 4× edges and the storm clouds at full quality. Nothing is applied without the flag; a persisted setting or an automatic switch is for the owner and L4 to decide. A runtime switch by altitude (AO only below ~300 m AGL) is possible in principle but toggling SSAO/SSIL reallocates the normal-roughness buffers (the same class of hitch as the SDFGI toggle in the pitfalls page), so it is not proposed (not measured).
+
+To look at it: `godot … -- --quality ultra --uhd-ultra-budget [--uhd-ultra-budget-mode keep-ao]` in a window of at least `3000×1500`.
+
+**What this lane did not cover:** the shadow-pass cost of the structures (`5.1 ms` is the pre-pass plus opaque pass; I did not look inside the structure shaders), the `15 Hz` mirror viewport (`+3 ms` GPU on every fourth frame; L2), fullscreen with variable refresh (L4), and any machine other than this AMD GPU.
+
+**Reproduce.** `export XDG_DATA_HOME=$HOME/.cache/iron-skies/0038-l3-gpu-budget/xdg` then: `tools/gpu_attribution.sh profile <d> --quality ultra --quality high --scenario clear --scenario storm`; `tools/gpu_attribution.sh sweep <d> --quality ultra --quality high --scenario clear --scenario storm`; rule sweep `tools/gpu_attribution.sh sweep <d> --quality ultra --scenario clear --scenario storm --chunk 9 --shots <s> --only base rule-ao-off rule-msaa2-no-ssil …`; per-process `tools/gpu_attribution.sh ablate <d> --quality ultra --scenario clear --only base before-l3 uhd-ultra-budget uhd-ultra-budget-keep-ao no-mirror hide-glass`; resolution `… ablate <d> --quality ultra --quality high --scenario clear --scenario storm --res 1600x900 --only base`; cloud motion `GPU_ATTR_EXTRA="--weather 05-central-europe-convection" tools/gpu_attribution.sh frames <d> --quality ultra --scenario clear --only base cloud-checker-2 cloud-high` (and `GPU_ATTR_EXTRA="--weather 11-channel-november-storm --chase-orbit-rate 30" … --scenario spit-chase-london-clear`) then `python3 tools/gpu_attribution_report.py compare <d>/frames/<a> <d>/frames/<b>`. Raw logs, CSVs and frames: `~/.cache/iron-skies/0038-l3-gpu-budget/runs/{a1,a3,a4,a5,a8,a9,a10,a11,a12,prof,shots}` (`a1` profile, `a3` sweep table, `a4` rule table, `a5`+`shots` PSNR frames, `a8` cloud motion frames, `a9` per-process, `a10` default before/after frames, `a11` profile of the rule and the new defaults, `a12` cockpit glass, `prof` the combined profile table).
+
 ## Requirements and constraints
 
 - **Simulation untouched:** no change to `src/IronSkies.FlightModel/**` step results, tick rate, determinism or replay/takeoff goldens. Interpolation is a render-side read of two already-computed states.
@@ -143,3 +334,4 @@ Measured with `tools/pacing_bench.sh` on the merged integration branch, owner's 
 - 2026-12-13 — `feature/0038-frame-pacing` — Spec opened with the owner-configuration baseline and the `--no-cockpit-mirror` diagnostic.
 - 2026-12-13 — `feature/0038-frame-pacing` — P0: `--pacing-trace`, `tools/pacing_bench.sh`, `tools/pacing_report.py`, `tools/opentrack_feed.py`; full baseline matrix and H2 bisect replace the first-pass table (Sofia had crashed at spawn; the unexplained `~3.3 ms` did not reproduce).
 - 2026-12-13 — `feature/0038-frame-pacing` — P0 reviewed by the orchestrator (three scenarios re-measured); acceptance amended: spike criterion relative to the mirror-less control, budget criterion on the modelled on-screen cadence.
+- 2026-12-14 — `feature/0038-l3-gpu-budget` — L3: GPU attribution of `Ultra`/`High` at 3608×2030 per feature (`tools/gpu_attribution.sh`, `--gpu-sweep`, per-pass profile), storm cost explained (cloud ray count), `Ultra` SSAO at half resolution and cloud checkerboard 2 shipped as measured-invisible (`-0.9 ms` clear, `-4.4 ms` storm), 4K rule for `Ultra` behind `--uhd-ultra-budget` (`ao-off` `10.7 / 14.2 ms`, `keep-ao` `12.2 / 14.3 ms`) for the owner to decide.
