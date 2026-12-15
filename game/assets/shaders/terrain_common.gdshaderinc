@@ -298,31 +298,46 @@ vec4 sample_canopy_grad(vec2 pos, vec2 dpx, vec2 dpy) {
     return vec4(0.0);
 }
 
-// Periodic 10,240 m Voronoi field parcels (64 x 160 m cells) and 4 rational orthogonal
-// rotations (0, 90, +36.87, -36.87 deg) so plough furrows wrap cleanly on origin rebases.
+float parcel_noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    vec2 i0 = mod(i, 128.0);
+    vec2 i1 = mod(i + vec2(1.0, 0.0), 128.0);
+    vec2 i2 = mod(i + vec2(0.0, 1.0), 128.0);
+    vec2 i3 = mod(i + vec2(1.0, 1.0), 128.0);
+    return mix(
+        mix(hash12(i0), hash12(i1), u.x),
+        mix(hash12(i2), hash12(i3), u.x),
+        u.y);
+}
+
+// Periodic 10,240 m staggered cadastral field strips (32 x 320 m blocks with wavy
+// 80 m lane warp) + 4 rational orthogonal rotations so plough furrows wrap on rebases.
 void sample_parcel_voronoi(vec2 det_xz, out vec2 parcel_id, out float edge_fac) {
-    vec2 gp = det_xz * (1.0 / 160.0);
-    vec2 ip = floor(gp);
-    vec2 fp = fract(gp);
-    float d1 = 8.0;
-    float d2 = 8.0;
-    parcel_id = mod(ip, 64.0);
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            vec2 off = vec2(float(x), float(y));
-            vec2 cid = mod(ip + off, 64.0);
-            vec2 o = off + vec2(0.22) + 0.56 * vec2(hash12(cid), hash12(cid + vec2(37.1, 19.3))) - fp;
-            float d = dot(o, o);
-            if (d < d1) {
-                d2 = d1;
-                d1 = d;
-                parcel_id = cid;
-            } else if (d < d2) {
-                d2 = d;
-            }
-        }
-    }
-    edge_fac = 1.0 - smoothstep(0.0, 0.085, sqrt(max(d2, 0.0)) - sqrt(max(d1, 0.0)));
+    vec2 warp = (vec2(
+        parcel_noise(det_xz * (1.0 / 80.0)),
+        parcel_noise(det_xz * (1.0 / 80.0) + vec2(31.7, 17.3))) - 0.5) * 18.0;
+    vec2 bp = (det_xz + warp) * (1.0 / 320.0);
+    vec2 bid = mod(floor(bp), 32.0);
+    vec2 bf = fract(bp);
+    float edge_block = min(min(bf.x, 1.0 - bf.x), min(bf.y, 1.0 - bf.y));
+
+    bool swap_axes = hash12(bid + vec2(5.1, 11.3)) > 0.5;
+    vec2 lf = swap_axes ? bf.yx : bf;
+
+    float sx0 = 0.28 + 0.16 * hash12(bid + vec2(13.7, 2.9));
+    float sx1 = sx0 + 0.28 + 0.16 * hash12(bid + vec2(23.1, 19.7));
+    float sub_x = lf.x < sx0 ? 0.0 : (lf.x < sx1 ? 1.0 : 2.0);
+    float d_x = min(abs(lf.x - sx0), abs(lf.x - sx1));
+
+    float sy = 0.34 + 0.32 * hash12(bid + vec2(sub_x * 17.3 + 4.1, 9.7));
+    float sub_y = lf.y < sy ? 0.0 : 1.0;
+    float d_y = abs(lf.y - sy);
+
+    float edge_m = min(edge_block, min(d_x, d_y)) * 320.0;
+    edge_fac = 1.0 - smoothstep(0.0, 5.5, edge_m);
+    parcel_id = bid * 8.0 + (swap_axes ? vec2(sub_y + 4.0, sub_x) : vec2(sub_x, sub_y));
 }
 
 mat2 parcel_furrow_rot(int q) {
@@ -957,30 +972,53 @@ void fragment() {
                     * mix(1.0, 0.65, canopy_night_desat)
                     * local_scale;
 
+                // Edge-sharpened lowland rural agricultural parcels (Spec 0047 C2-W1):
+                // Treats Sentinel-2 on 30-120 m regions as macro regional tint beneath crisp
+                // 10,240 m periodic rotated fields & ditch margins; skipped in cities/mountains.
+                vec2 parcel_id = vec2(0.0);
+                float parcel_edge = 0.0;
+                float parcel_dist_w = 1.0 - smoothstep(4500.0, 7500.0, gd_cam_dist);
+                bool rural_parcel_active = (idx0 <= 2 || (idx0 == 3 && canopy_edge < 0.18))
+                    && urban_lot < 0.18 && water < 0.15 && road_verge < 0.35
+                    && canopy_edge < 0.22 && gd_sin_slope < 0.24 && gd_elev_m < 620.0
+                    && parcel_dist_w > 0.005;
+                float coarse_rural = 0.0;
+                vec3 parcel_tint = vec3(1.0);
+                float border_w = 0.0;
+                mat2 p_rot = mat2(vec2(1.0, 0.0), vec2(0.0, 1.0));
+                bool parcel_rot_active = false;
+                if (rural_parcel_active) {
+                    sample_parcel_voronoi(det_xz, parcel_id, parcel_edge);
+                    coarse_rural = (geo_photo ? 1.0 : (1.0 - smoothstep(0.15, 0.45, local_weight)))
+                        * parcel_dist_w;
+                    float p_kind = hash12(parcel_id + vec2(17.3, 43.1));
+                    vec3 crop_tint = p_kind < 0.25 ? vec3(0.88, 1.05, 0.85)
+                        : (p_kind < 0.50 ? vec3(1.11, 1.05, 0.83)
+                        : (p_kind < 0.75 ? vec3(0.82, 0.92, 0.80)
+                        : vec3(1.16, 1.00, 0.78)));
+                    float local_tone = mix(0.95, 1.05, hash12(parcel_id + vec2(41.7, 5.2)));
+                    parcel_tint = mix(vec3(local_tone), crop_tint, coarse_rural * 0.56);
+                    if (coarse_rural > 0.25 && idx0 != 1 && p_kind > 0.62) {
+                        idx0 = 1;
+                    } else if (coarse_rural > 0.25 && idx0 == 3) {
+                        idx0 = 0;
+                    }
+                    int pq = int(floor(hash12(parcel_id + vec2(7.3, 13.9)) * 4.0)) & 3;
+                    p_rot = parcel_furrow_rot(pq);
+                    parcel_rot_active = (idx0 == 1 || coarse_rural > 0.15);
+                    border_w = parcel_edge * (1.0 - smoothstep(4200.0, 7200.0, gd_cam_dist))
+                        * (0.28 + 0.52 * coarse_rural) * env_scale;
+                }
+
                 if (oct_fade > 0.005) {
                     const float GD_S_CLOSE = 1.0 / 6.4; // 1,600 exact cycles per 10,240 m wrap
                     const float GD_S_NEAR = 1.0 / 32.0;
                     const float GD_S_MID = 75.0 / 10240.0; // 136.533 m exact wrap period
                     const mat2 GD_ROT_MID = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)); // exact 36.87 deg
 
-                    vec2 parcel_id = vec2(0.0);
-                    float parcel_edge = 0.0;
-                    float parcel_tone = 1.0;
-                    bool parcel_rot_active = (idx0 == 1) && urban_lot < 0.20 && water < 0.15
-                        && canopy_edge < 0.25 && local_weight < 0.40 && gd_cam_dist < 5500.0;
-                    mat2 p_rot = mat2(vec2(1.0, 0.0), vec2(0.0, 1.0));
-                    vec2 det_xz_use = det_xz;
-                    vec2 dx_use = dx;
-                    vec2 dy_use = dy;
-                    if (parcel_rot_active) {
-                        sample_parcel_voronoi(det_xz, parcel_id, parcel_edge);
-                        int pq = int(floor(hash12(parcel_id + vec2(7.3, 13.9)) * 4.0)) & 3;
-                        p_rot = parcel_furrow_rot(pq);
-                        det_xz_use = p_rot * det_xz;
-                        dx_use = p_rot * dx;
-                        dy_use = p_rot * dy;
-                        parcel_tone = mix(0.94, 1.06, hash12(parcel_id + vec2(41.7, 5.2)));
-                    }
+                    vec2 det_xz_use = parcel_rot_active ? (p_rot * det_xz) : det_xz;
+                    vec2 dx_use = parcel_rot_active ? (p_rot * dx) : dx;
+                    vec2 dy_use = parcel_rot_active ? (p_rot * dy) : dy;
 
                     vec2 uv_n0 = det_xz_use * GD_S_NEAR;
                     vec2 dx_n0 = dx_use * GD_S_NEAR;
@@ -1031,9 +1069,6 @@ void fragment() {
                         vec3(1.0) + (det_val.rgb - vec3(0.5)) * (2.0 * 1.35 * micro_strength),
                         vec3(0.42), vec3(1.62));
                     albedo *= det_mod;
-                    if (parcel_rot_active) {
-                        albedo *= parcel_tone * (1.0 - parcel_edge * 0.14 * oct_fade);
-                    }
 
                     gd_roughness = det_val.a;
                     gd_rough_w = micro_strength * 0.82;
@@ -1056,6 +1091,15 @@ void fragment() {
                         vec3(0.78), vec3(1.22));
                     gd_roughness = mix(gd_roughness, mac_det.a, mac_str * 0.65);
                     gd_rough_w = max(gd_rough_w, mac_str * 0.55);
+                }
+
+                if (rural_parcel_active) {
+                    albedo *= mix(vec3(1.0), parcel_tint, env_scale);
+                    if (border_w > 0.005) {
+                        albedo = mix(albedo, albedo * vec3(0.70, 0.74, 0.62), border_w * 0.62);
+                        gd_roughness = max(gd_roughness, mix(gd_roughness, 0.94, border_w));
+                        gd_rough_w = max(gd_rough_w, border_w * 0.55);
+                    }
                 }
             }
         }

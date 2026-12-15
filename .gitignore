@@ -123,3 +123,6 @@ game/assets/terrain/*/structures/
 
 # Optional generated hydrography packs (spec 0014)
 game/assets/terrain/water-*/
+
+# Optional generated 2-4 m/px airfield ortho packs (spec 0047)
+game/assets/terrain/airfield-ortho-1944/
