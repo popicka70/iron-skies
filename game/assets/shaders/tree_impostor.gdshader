@@ -3,9 +3,14 @@
 // crown normals, weather-driven wind sway, and seasonal tinting as tree.gdshader
 // plus complementary Bayer dither cross-fade across both LOD handovers.
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert, specular_disabled;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D normal_tex : filter_linear_mipmap, repeat_disable;
+uniform float normal_tex_enabled = 0.0;
+uniform float sun_sss_strength = 0.26;
+uniform float weather_wetness = 0.0;
+uniform float weather_snow = 0.0;
 uniform vec2 wind_dir = vec2(0.0, 0.0);
 uniform float wind_strength = 0.035;
 uniform float wind_lean = 0.0;
@@ -32,6 +37,7 @@ varying float cam_dist;
 varying float v_phase;
 varying float v_is_deciduous;
 varying float v_species_norm;
+varying float v_crown_height;
 
 float bayer4(vec2 p) {
     ivec2 c = ivec2(mod(floor(p), 4.0));
@@ -68,6 +74,7 @@ void vertex() {
     v_phase = INSTANCE_CUSTOM.x;
     v_is_deciduous = INSTANCE_CUSTOM.y;
     v_species_norm = INSTANCE_CUSTOM.z;
+    v_crown_height = clamp(VERTEX.y / 22.0, 0.0, 1.0);
     float phase = v_phase * 6.2831853;
     float height = clamp(VERTEX.y / 22.0, 0.0, 1.4);
     float h2 = height * height;
@@ -122,8 +129,26 @@ void fragment() {
     vec4 texel = texture(albedo_tex, UV);
     ALPHA = texel.a;
     ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
-    NORMAL = normalize((VIEW_MATRIX * vec4(crown_normal_ws, 0.0)).xyz);
+    vec3 lit_normal_ws = crown_normal_ws;
+    float leaf_thickness = 0.55;
+    if (normal_tex_enabled > 0.5 && cam_dist < 1600.0) {
+        vec3 nrm_s = texture(normal_tex, UV).rgb;
+        leaf_thickness = nrm_s.b;
+        float n_fade = 1.0 - smoothstep(950.0, 1600.0, cam_dist);
+        if (n_fade > 0.01) {
+            vec3 ref = abs(crown_normal_ws.y) < 0.94 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+            vec3 t_ws = normalize(cross(ref, crown_normal_ws));
+            vec3 b_ws = normalize(cross(crown_normal_ws, t_ws));
+            vec2 t_xy = nrm_s.rg * 2.0 - 1.0;
+            lit_normal_ws = normalize(crown_normal_ws + (t_ws * t_xy.x + b_ws * t_xy.y) * (0.24 * n_fade));
+        }
+    }
+    NORMAL = normalize((VIEW_MATRIX * vec4(lit_normal_ws, 0.0)).xyz);
     vec3 col = texel.rgb * COLOR.rgb;
+    float tree_hue = (fract(v_phase * 13.73) - 0.5) * 2.0;
+    float tree_val = (fract(v_phase * 5.17) - 0.5) * 0.10;
+    col *= vec3(1.0 + tree_hue * 0.045, 1.0 + tree_hue * 0.020, 1.0 - tree_hue * 0.045) * (1.0 + tree_val);
+    col *= mix(0.70, 1.06, smoothstep(0.06, 0.85, v_crown_height));
     if (season_mode == 1) {
         col = apply_autumn_foliage(col, texel.rgb, v_phase, v_species_norm, v_is_deciduous, autumn_amount);
     } else if (season_mode == 2 && v_is_deciduous > 0.5) {
@@ -135,12 +160,37 @@ void fragment() {
         float lum = dot(col, vec3(0.24, 0.66, 0.10));
         col = mix(col, vec3(lum), foliage_desaturate) * foliage_tint * night_gain;
     }
+    float cs_w = 0.0;
     if (cloud_shadow_map_enabled > 0.5) {
-        float cs_w = sample_volumetric_cloud_shadow(v_world_pos);
+        cs_w = sample_volumetric_cloud_shadow(v_world_pos);
         if (cs_w > 0.001) {
             col *= mix(vec3(1.0), vec3(0.45, 0.52, 0.62), cs_w);
         }
     }
+    float is_leaf = smoothstep(0.0, 0.03, texel.g - texel.r * 0.95);
+    float thinness = normal_tex_enabled > 0.5 ? (1.0 - leaf_thickness * 0.58) : 0.65;
+    float leaf_sss = sun_sss_strength * is_leaf * thinness
+        * (1.0 - winter_amount * v_is_deciduous * 0.85)
+        * night_gain
+        * (1.0 - cs_w * 0.85)
+        * (1.0 - foliage_desaturate * 0.65);
+    float rough = mix(0.72, 0.88, 1.0 - is_leaf);
+    float spec = 0.16 * (1.0 - cs_w * 0.70);
+    if (weather_wetness > 0.001) {
+        col *= mix(1.0, 0.84, weather_wetness);
+        rough = mix(rough, 0.42, weather_wetness * 0.65);
+        spec = mix(spec, 0.26 * (1.0 - cs_w * 0.70), weather_wetness * 0.55);
+    }
+    if (weather_snow > 0.001) {
+        float snow_w = weather_snow
+            * smoothstep(0.32, 0.82, crown_normal_ws.y)
+            * smoothstep(0.22, 0.85, v_crown_height);
+        col = mix(col, vec3(0.76, 0.80, 0.86), snow_w);
+        rough = mix(rough, 0.65, snow_w);
+        leaf_sss *= 1.0 - snow_w * 0.85;
+    }
     ALBEDO = lod_debug ? lod_debug_color : col;
-    ROUGHNESS = 0.90;
+    ROUGHNESS = rough;
+    SPECULAR = spec;
+    BACKLIGHT = lod_debug ? vec3(0.0) : col * vec3(1.32, 1.48, 0.52) * leaf_sss;
 }

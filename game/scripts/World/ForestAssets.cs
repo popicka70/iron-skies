@@ -29,7 +29,7 @@ public sealed class ForestSpecies
 /// outward crown normals and matched vertical AO so the handover ring holds
 /// consistent lighting and colour from every view angle.
 /// </summary>
-public sealed class ForestAssets
+public sealed partial class ForestAssets
 {
     public const int SpeciesCount = 6;
     public const int PoplarAtlasColumn = 6;
@@ -407,6 +407,8 @@ public sealed class ForestAssets
             _broadleafShadowProxy = BuildShadowProxy(_shadowMaterial, trunkTop: 0.44f, crownBottom: 0.34f, crownMid: 0.66f, crownTop: 1.00f, crownRadius: 0.44f, trunkRadius: 0.035f);
             _coniferShadowProxy = BuildShadowProxy(_shadowMaterial, trunkTop: 0.34f, crownBottom: 0.16f, crownMid: 0.38f, crownTop: 1.00f, crownRadius: 0.44f, trunkRadius: 0.032f);
             _poplarShadowProxy = BuildShadowProxy(_shadowMaterial, trunkTop: 0.24f, crownBottom: 0.14f, crownMid: 0.50f, crownTop: 1.00f, crownRadius: 0.48f, trunkRadius: 0.065f);
+
+            LoadNormalAtlasesAndBuildBocage();
 
             return true;
         }

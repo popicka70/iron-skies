@@ -28,6 +28,7 @@ import random
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSET = ROOT / "game" / "assets" / "forest"
@@ -742,21 +743,152 @@ def build_winter_impostor_atlas(
     return atlas
 
 
+def build_foliage_normal_map(
+        rgba_img: Image.Image,
+        strength: float = 5.5,
+        blur_sigma: float = 0.85,
+        dilate_iters: int = 10) -> Image.Image:
+    """Synthesize matched tangent-space normal (RG) + canopy thickness (B) map from foliage RGBA.
+
+    R, G encode Sobel surface relief derived from alpha silhouette dome + leaf luminance;
+    B encodes normalized canopy optical thickness (255 = dense interior/bark, ~70 = thin sunlit rim)
+    for backlit subsurface translucency. RGB values are dilated outward across alpha-clipped margins
+    so bilinear/mipmap filtering never bleeds flat grey edges.
+    """
+    arr = np.asarray(rgba_img.convert("RGBA"), dtype=np.float32) / 255.0
+    rgb = arr[..., :3]
+    alpha = arr[..., 3]
+    luma = 0.24 * rgb[..., 0] + 0.66 * rgb[..., 1] + 0.10 * rgb[..., 2]
+
+    # Smooth alpha silhouette dome using PIL Gaussian blur (fast C path, zero scipy dep).
+    alpha_blur_img = Image.fromarray(np.clip(alpha * 255.0 + 0.5, 0, 255).astype(np.uint8), mode="L")
+    dome_img = alpha_blur_img.filter(ImageFilter.GaussianBlur(radius=4.5))
+    dome = np.asarray(dome_img, dtype=np.float32) / 255.0
+
+    # Combine fine leaf luminance with macro cluster dome, lightly smoothed before Sobel.
+    height = (0.68 * luma + 0.32 * dome) * np.clip(alpha * 2.5, 0.0, 1.0)
+    h_img = Image.fromarray(np.clip(height * 255.0 + 0.5, 0, 255).astype(np.uint8), mode="L")
+    if blur_sigma > 0.05:
+        h_img = h_img.filter(ImageFilter.GaussianBlur(radius=blur_sigma))
+    h = np.asarray(h_img, dtype=np.float32) / 255.0
+
+    hl = np.roll(h, 1, axis=1)
+    hr = np.roll(h, -1, axis=1)
+    hu = np.roll(h, 1, axis=0)
+    hd = np.roll(h, -1, axis=0)
+    hul = np.roll(hu, 1, axis=1)
+    hur = np.roll(hu, -1, axis=1)
+    hdl = np.roll(hd, 1, axis=1)
+    hdr = np.roll(hd, -1, axis=1)
+
+    gx = ((hur + 2.0 * hr + hdr) - (hul + 2.0 * hl + hdl)) * (0.125 * strength)
+    gy = ((hdl + 2.0 * hd + hdr) - (hul + 2.0 * hu + hur)) * (0.125 * strength)
+    nx = -gx
+    ny = -gy
+    nz = np.ones_like(nx)
+    inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz)
+
+    # Interior thickness: dense core leaves + dark bark twigs -> higher B; thin outer leaf edge -> lower B.
+    is_leaf = np.clip((rgb[..., 1] - rgb[..., 0] * 0.95) / 0.04, 0.0, 1.0)
+    interior = np.clip(dome * 0.65 + (1.0 - luma) * 0.35, 0.0, 1.0)
+    thickness = np.where(alpha > 0.05, np.clip(0.32 + 0.64 * interior * (1.0 - 0.35 * is_leaf), 0.25, 0.98), 0.35)
+
+    out = np.stack([
+        nx * inv * 0.5 + 0.5,
+        ny * inv * 0.5 + 0.5,
+        thickness,
+    ], axis=-1)
+
+    # Iterative edge dilation into transparent margin so mipmaps don't blend neutral grey.
+    mask = alpha > 0.12
+    for _ in range(dilate_iters):
+        if np.all(mask):
+            break
+        acc = np.zeros_like(out)
+        wsum = np.zeros(mask.shape, dtype=np.float32)
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            sm = np.roll(mask, (dy, dx), axis=(0, 1))
+            so = np.roll(out, (dy, dx), axis=(0, 1))
+            w = sm.astype(np.float32)
+            acc += so * w[..., None]
+            wsum += w
+        fill = (~mask) & (wsum > 0.5)
+        if not np.any(fill):
+            break
+        out[fill] = acc[fill] / wsum[fill, None]
+        mask = mask | fill
+
+    u8 = np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    return Image.fromarray(u8, mode="RGB")
+
+
+def _self_test_normals(textures_dir: Path) -> int:
+    """Validate leaf_normal_atlas.png and impostor_normal_atlas.png."""
+    expected = [
+        ("leaf_normal_atlas.png", (1024, 1024)),
+        ("impostor_normal_atlas.png", (1792, 1280)),
+    ]
+    for filename, exp_size in expected:
+        p = textures_dir / filename
+        if not p.is_file():
+            print(f"FAIL: missing {p}")
+            return 1
+        img = Image.open(p)
+        if img.size != exp_size:
+            print(f"FAIL: {filename} size {img.size} != {exp_size}")
+            return 1
+        arr = np.asarray(img.convert("RGB"), dtype=np.float32) / 255.0
+        nx_std = float(arr[..., 0].std())
+        ny_std = float(arr[..., 1].std())
+        b_mean = float(arr[..., 2].mean())
+        if nx_std < 0.04 or ny_std < 0.04:
+            print(f"FAIL: {filename} normal variance too flat ({nx_std:.4f}, {ny_std:.4f})")
+            return 1
+        if not (0.28 <= b_mean <= 0.85):
+            print(f"FAIL: {filename} thickness channel out of range ({b_mean:.3f})")
+            return 1
+        print(f"OK {filename}: size={img.size} nx_std={nx_std:.3f} ny_std={ny_std:.3f} thickness_mean={b_mean:.3f}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preview", type=Path, default=None)
     parser.add_argument("--winter-only", action="store_true",
                         help="Generate only winter atlases without modifying summer leaf/impostor atlases.")
+    parser.add_argument("--normals-only", action="store_true",
+                        help="Generate leaf_normal_atlas.png and impostor_normal_atlas.png from existing summer atlases.")
+    parser.add_argument("--self-test", action="store_true",
+                        help="Verify foliage normal/thickness atlases.")
     args = parser.parse_args(argv)
-    species = json.loads(SPECIES_PATH.read_text(encoding="utf-8"))["species"]
     textures = ASSET / "textures"
     textures.mkdir(parents=True, exist_ok=True)
+    if args.normals_only:
+        leaf_img = Image.open(textures / "leaf_atlas.png")
+        imp_img = Image.open(textures / "impostor_atlas.png")
+        leaf_nrm = build_foliage_normal_map(leaf_img, strength=5.8, blur_sigma=0.80)
+        imp_nrm = build_foliage_normal_map(imp_img, strength=5.2, blur_sigma=0.85)
+        leaf_nrm.save(textures / "leaf_normal_atlas.png", optimize=True)
+        imp_nrm.save(textures / "impostor_normal_atlas.png", optimize=True)
+        print(f"leaf_normal_atlas.png {leaf_nrm.size}, impostor_normal_atlas.png {imp_nrm.size}")
+        return _self_test_normals(textures) if args.self_test else 0
+
+    if args.self_test and args.winter_only is False and not args.preview:
+        # Still run self-test after full generation below unless only self-test was wanted;
+        # allow standalone validation if files exist? Always generate unless --normals-only or check below.
+        pass
+
+    species = json.loads(SPECIES_PATH.read_text(encoding="utf-8"))["species"]
     leaf, clusters = build_leaf_atlas(species)
     impostor = build_impostor_atlas(species, clusters)
     if not args.winter_only:
         leaf.save(textures / "leaf_atlas.png", optimize=True)
         impostor.save(textures / "impostor_atlas.png", optimize=True)
-        print(f"leaf_atlas.png {leaf.size}, impostor_atlas.png {impostor.size}")
+        leaf_nrm = build_foliage_normal_map(leaf, strength=5.8, blur_sigma=0.80)
+        imp_nrm = build_foliage_normal_map(impostor, strength=5.2, blur_sigma=0.85)
+        leaf_nrm.save(textures / "leaf_normal_atlas.png", optimize=True)
+        imp_nrm.save(textures / "impostor_normal_atlas.png", optimize=True)
+        print(f"leaf_atlas.png {leaf.size}, impostor_atlas.png {impostor.size}, normals OK")
 
     winter_leaf, winter_clusters = build_winter_leaf_atlas(species, clusters)
     winter_impostor = build_winter_impostor_atlas(species, impostor, winter_clusters)
@@ -769,7 +901,7 @@ def main(argv: list[str]) -> int:
         preview.paste(leaf.convert("RGB").resize((700, 700), Image.Resampling.LANCZOS), (0, 100))
         preview.paste(impostor.convert("RGB").resize((700, 583), Image.Resampling.LANCZOS), (700, 100))
         preview.save(args.preview, quality=88)
-    return 0
+    return _self_test_normals(textures) if args.self_test else 0
 
 
 if __name__ == "__main__":
