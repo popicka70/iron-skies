@@ -796,8 +796,8 @@ public sealed partial class TerrainWorld : Node3D
             ApplyRiverOrigin(_riverMaterial);
         }
         // Force the inset pass to re-apply its rects instead of early-returning on
-        // the unchanged inset key.
-        _insetKey = "";
+        // the unchanged inset selection.
+        _insetAppliedValid = false;
         UpdateInsets();
         ApplyDetailOrtho();
     }

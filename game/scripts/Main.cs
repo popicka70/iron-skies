@@ -457,6 +457,7 @@ public partial class Main : Node3D
     private bool _autopilot;
     private double _autopilotAltitude;
     private double _autopilotTrueHeading;
+    private double _autopilotBankDeg;
     private readonly IronSkies.FlightModel.Combat.SteadyCruiseAutopilot _levelPilot = new();
     private bool _forestsTest;
     private double _structuresAgl = 150.0;
@@ -697,8 +698,10 @@ public partial class Main : Node3D
     private bool _replaying;
     private int _replayIndex;
 
+    private bool _isHeadlessDisplay;
+
     private bool IsAutomatedOrHeadlessRun() =>
-        DisplayServer.GetName() == "headless"
+        _isHeadlessDisplay
         || _takeoffTest || _missionTest || _strikeTest || _formationTest
         || _gunnerTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _visibilityTest || _damageTest || _warmupTest
         || _structuresTest || _forestsTest || _traversalTest
@@ -737,7 +740,7 @@ public partial class Main : Node3D
     private static string? ReadUserOption(string name)
     {
         string[] args = OS.GetCmdlineUserArgs();
-        for (int i = 0; i < args.Length - 1; i++)
+        for (int i = args.Length - 2; i >= 0; i--)
         {
             if (args[i] == name)
             {
@@ -765,6 +768,7 @@ public partial class Main : Node3D
             GCSettings.LatencyMode = prevGc;
             _gcLatencySet = false;
         }
+        _pacing?.FlushIfRecording();
         (_obstacles as IDisposable)?.Dispose();
         _headTrackingReceiver.Dispose();
         _terrain?.SetVolumetricCloudBuffer(null, false);
@@ -859,6 +863,11 @@ public partial class Main : Node3D
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMCloseRequest)
+        {
+            _pacing?.FlushIfRecording();
+        }
+
         // Never leave the desktop cursor captured if the window loses focus
         // mid-orbit (e.g. alt-tab while holding the right mouse button).
         if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut)

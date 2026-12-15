@@ -103,7 +103,7 @@ public sealed partial class TerrainWorld : Node3D
 
         _insets.Clear();
         _insets.AddRange(_insetCache.Values);
-        _insetKey = "";
+        _insetAppliedValid = false;
         UpdateInsets();
     }
 
@@ -144,7 +144,7 @@ public sealed partial class TerrainWorld : Node3D
         };
         _insets.Clear();
         _insets.AddRange(_insetCache.Values);
-        _insetKey = "";
+        _insetAppliedValid = false;
         UpdateInsets();
     }
 
@@ -182,13 +182,14 @@ public sealed partial class TerrainWorld : Node3D
             }
         }
 
-        string key = $"{mid?.Layer.Map.Meta.Id ?? "-"}|{local?.Layer.Map.Meta.Id ?? "-"}";
-        if (key == _insetKey)
+        if (_insetAppliedValid && ReferenceEquals(mid, _appliedMidInset) && ReferenceEquals(local, _appliedLocalInset))
         {
             return;
         }
 
-        _insetKey = key;
+        _insetAppliedValid = true;
+        _appliedMidInset = mid;
+        _appliedLocalInset = local;
         ApplyInset("mid", mid);
         ApplyInset("local", local);
     }

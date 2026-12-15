@@ -109,12 +109,17 @@ public sealed partial class DamageSmoke : Node3D
         };
         AddChild(_puffNode);
         _built = true;
+        SetProcess(false);
     }
 
     public void Update(double smokeLevel, double fireLevel = 0.0)
     {
         _smokeLevel = Mathf.Clamp((float)smokeLevel, 0.0f, 1.0f);
         _fireLevel = Mathf.Clamp((float)fireLevel, 0.0f, 1.0f);
+        if ((_smokeLevel > EmitThreshold || _fireLevel > EmitThreshold * 0.85f) && _built && !IsProcessing())
+        {
+            SetProcess(true);
+        }
     }
 
     public override void _Process(double delta)
@@ -142,6 +147,7 @@ public sealed partial class DamageSmoke : Node3D
                 _puffMm.VisibleInstanceCount = 0;
                 _puffNode.Visible = false;
             }
+            SetProcess(false);
             return;
         }
 

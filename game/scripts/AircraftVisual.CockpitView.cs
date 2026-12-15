@@ -11,6 +11,72 @@ namespace IronSkies.Game;
 
 public sealed partial class AircraftVisual : Node3D
 {
+    /// <summary>
+    /// Pre-loads the hero or fighter 3D cockpit during spawn/loading while keeping it
+    /// hidden, so activating cockpit view on the first frame is a cheap visibility toggle
+    /// instead of a mid-flight GLB load and JIT spike (spec 0042).
+    /// </summary>
+    public void PrewarmCockpit(bool useHeroCockpit = true)
+    {
+        _isPlayerAircraft = true;
+        if (!useHeroCockpit
+            || _fallbackPlane is not null
+            || _fallbackBomber is not null
+            || _heroCockpitTried)
+        {
+            return;
+        }
+
+        EnsureHeroCockpitLoaded(useHeroCockpit);
+        if (_heroCockpit is not null)
+        {
+            _heroCockpit.Root.Visible = false;
+            if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+            {
+                spitfireCockpit.SetActive(false);
+            }
+            else
+            {
+                _heroCockpit.Root.Position = Vector3.Zero;
+            }
+        }
+        if (_fighterCockpit is not null)
+        {
+            _fighterCockpit.Root.Visible = false;
+            _fighterCockpit.Root.Position = Vector3.Zero;
+        }
+    }
+
+    private void EnsureHeroCockpitLoaded(bool useHeroCockpit)
+    {
+        if (!useHeroCockpit || _heroCockpitTried)
+        {
+            return;
+        }
+
+        _heroCockpitTried = true;
+        if (_aircraftId == "spitfire-mk9")
+        {
+            _heroCockpit = SpitfireCockpit.Load(
+                this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb");
+        }
+        else if (_aircraftId == "tempest-v")
+        {
+            _heroCockpit = TempestCockpit.Load(
+                this, "res://assets/aircraft/tempest-v/model/tempest-v_cockpit.glb");
+        }
+        else if (_aircraftId == "spitfire-mk14")
+        {
+            _heroCockpit = SpitfireMk14Cockpit.Load(
+                this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
+        }
+        else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
+                 or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b" or "he111-h16" or "c47" or "b17g" or "b24j" or "lancaster-b1" or "halifax-b3" or "ju52-3m")
+        {
+            _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
+        }
+    }
+
     public void SetCockpitView(bool active, bool useHeroCockpit = true)
     {
         _isPlayerAircraft = true;
@@ -49,29 +115,9 @@ public sealed partial class AircraftVisual : Node3D
         {
             lod0Hood.Visible = !active;
         }
-        if (active && useHeroCockpit && !_heroCockpitTried)
+        if (active && useHeroCockpit)
         {
-            _heroCockpitTried = true;
-            if (_aircraftId == "spitfire-mk9")
-            {
-                _heroCockpit = SpitfireCockpit.Load(
-                    this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb");
-            }
-            else if (_aircraftId == "tempest-v")
-            {
-                _heroCockpit = TempestCockpit.Load(
-                    this, "res://assets/aircraft/tempest-v/model/tempest-v_cockpit.glb");
-            }
-            else if (_aircraftId == "spitfire-mk14")
-            {
-                _heroCockpit = SpitfireMk14Cockpit.Load(
-                    this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
-            }
-            else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
-                     or "p51d-25" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b" or "he111-h16" or "c47" or "b17g" or "b24j" or "lancaster-b1" or "halifax-b3" or "ju52-3m")
-            {
-                _fighterCockpit = FighterCockpit.Load(this, _aircraftId);
-            }
+            EnsureHeroCockpitLoaded(useHeroCockpit);
         }
         if (_heroCockpit is not null)
         {

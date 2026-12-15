@@ -24,6 +24,7 @@ public partial class Main : Node3D
 {
     private bool InitializeDisplayAndEarlyChecks()
     {
+        _isHeadlessDisplay = DisplayServer.GetName() == "headless";
         // Fewer full blocking collections while flying; the hot path allocates nothing.
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
         GameSettings.Load();
@@ -405,6 +406,15 @@ public partial class Main : Node3D
         }
 
         _autopilot = HasUserFlag("--autopilot");
+        if (double.TryParse(
+                ReadUserOption("--autopilot-bank-deg"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double autopilotBankDeg)
+            && double.IsFinite(autopilotBankDeg))
+        {
+            _autopilotBankDeg = System.Math.Clamp(autopilotBankDeg, -70.0, 70.0);
+        }
         _benchmarkMode = HasUserFlag("--benchmark");
         _frameDumpDir = ReadUserOption("--frame-dump");
         if (_frameDumpDir is not null && DisplayServer.GetName() != "headless")
@@ -492,6 +502,46 @@ public partial class Main : Node3D
         // Spec 0038: --pacing-trace <csv> records one row per presented frame after a warm-up
         // from the spawn hand-off, writes the CSV and a [pacing] summary, then quits.
         _pacing = PacingTrace.FromCommandLine(this, ReadUserOption, FillPacingSample, OnPacingTraceFinished);
+        if (HasUserFlag("--alloc-probe"))
+        {
+            _allocProbe = true;
+            if (double.TryParse(
+                    ReadUserOption("--alloc-probe-seconds"),
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out double allocProbeSec)
+                && double.IsFinite(allocProbeSec) && allocProbeSec > 0.0)
+            {
+                _allocProbeSeconds = System.Math.Clamp(allocProbeSec, 0.5, 60.0);
+            }
+            if (double.TryParse(
+                    ReadUserOption("--alloc-probe-max-bytes"),
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out double allocProbeMaxBytes)
+                && double.IsFinite(allocProbeMaxBytes) && allocProbeMaxBytes >= 0.0)
+            {
+                _allocProbeMaxBytes = allocProbeMaxBytes;
+            }
+            if (double.TryParse(
+                    ReadUserOption("--alloc-probe-max-sim-bytes"),
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out double allocProbeMaxSimBytes)
+                && double.IsFinite(allocProbeMaxSimBytes) && allocProbeMaxSimBytes >= 0.0)
+            {
+                _allocProbeMaxSimBytes = allocProbeMaxSimBytes;
+            }
+        }
+        if (double.TryParse(
+                ReadUserOption("--inject-stall-ms"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double injectStallMs)
+            && double.IsFinite(injectStallMs) && injectStallMs > 0.0)
+        {
+            _injectStallMs = System.Math.Clamp(injectStallMs, 0.5, 500.0);
+        }
         ConfigureRenderPose();
         return true;
     }

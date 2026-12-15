@@ -26,6 +26,16 @@ public sealed class FrameProjectedObstacleField : IProjectedObstacleField
 
     public IDestructibleObstacleField Inner => _inner;
 
+    /// <summary>Total synchronous obstacle-cell decodes executed on cache misses by the wrapped field.</summary>
+    public long SyncCellLoadCount => _inner is StructureObstacleField obstacleField
+        ? obstacleField.SyncCellLoadCount
+        : 0;
+
+    /// <summary>Cumulative milliseconds spent inside synchronous cell decodes by the wrapped field.</summary>
+    public double SyncCellLoadTotalMs => _inner is StructureObstacleField obstacleField
+        ? obstacleField.SyncCellLoadTotalMs
+        : 0.0;
+
     public bool TryToObstacleSpace(
         Vec3 callerPoint,
         out Vec3 obstaclePoint,

@@ -71,6 +71,37 @@ public static class DisplayPacingModel
         double.IsFinite(refreshHz) && refreshHz >= MinPlausibleRefreshHz && refreshHz <= MaxPlausibleRefreshHz;
 
     /// <summary>
+    /// True when the CLI flags ask for a non-interactive benchmark/profiling mode that owns VSync
+    /// and the frame cap. Pairing <c>--pacing-trace</c> with <c>--pacing-interactive</c>
+    /// preserves the player's saved display settings (spec 0042).
+    /// </summary>
+    public static bool IsDiagnosticRun(ReadOnlySpan<string> userArgs)
+    {
+        bool pacingTrace = false;
+        bool pacingInteractive = false;
+        foreach (string arg in userArgs)
+        {
+            if (string.Equals(arg, "--globe-profile", StringComparison.Ordinal)
+                || string.Equals(arg, "--traversal-test", StringComparison.Ordinal)
+                || string.Equals(arg, "--benchmark", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (string.Equals(arg, "--pacing-trace", StringComparison.Ordinal))
+            {
+                pacingTrace = true;
+            }
+            else if (string.Equals(arg, "--pacing-interactive", StringComparison.Ordinal))
+            {
+                pacingInteractive = true;
+            }
+        }
+
+        return pacingTrace && !pacingInteractive;
+    }
+
+    /// <summary>
     /// The limiter in frames per second for <paramref name="refreshHz"/>; <c>0</c> means uncapped
     /// (Godot's <c>Engine.MaxFps</c> convention). Refresh-relative caps resolve to the nearest whole
     /// frame rate (160 Hz: 160 / 80 / 53) and to <c>0</c> when the display refresh rate is unknown, so

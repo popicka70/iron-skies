@@ -113,6 +113,8 @@ public sealed partial class StructureStreamer : Node3D
     private const int MaxPooledPerSize = 4;
     private readonly Dictionary<int, Stack<byte[]>> _bufferPool = new();
     private byte[]? _zeroBytes;
+    private byte[]? _zeroVertexBytes;
+    private byte[]? _zeroAttributeBytes;
     private long _pooledBufferBytes;
     private static readonly int[] FlatRoofColours = { 0, 1, 5 };
 

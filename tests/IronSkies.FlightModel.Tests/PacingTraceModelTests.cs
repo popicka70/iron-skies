@@ -51,7 +51,22 @@ public class PacingTraceModelTests
         var buffer = new PacingTraceBuffer(16);
         for (int i = 0; i < 3; i++)
         {
-            var f = new PacingFrame { TMs = i * 7.0, FrameMs = 7.0, Ticks = 2, ShownMs = double.NaN };
+            var f = new PacingFrame
+            {
+                TMs = i * 7.0,
+                FrameMs = 7.0,
+                Ticks = 2,
+                ShownMs = double.NaN,
+                JitMs = 0.25,
+                JitMethods = 1,
+                ObsLoads = 1,
+                ObsLoadMs = 0.5,
+                PhysSimMs = 0.1,
+                PhysAiMs = 0.2,
+                PhysVisMs = 0.3,
+                CpuWaitMs = 0.4,
+                FeltMarker = i == 2 ? 1 : 0,
+            };
             buffer.TryAppend(in f);
         }
 
@@ -78,7 +93,18 @@ public class PacingTraceModelTests
             // Every tenth frame is 4 ms long; motion advances in whole ticks.
             double frameMs = i % 10 == 0 ? 11.0 : 7.0;
             int ticks = i % 2 == 0 ? 2 : 1;
-            var f = new PacingFrame { FrameMs = frameMs, Ticks = ticks, ShownMs = ticks * tick, Gc0 = i == 50 ? 1 : 0 };
+            var f = new PacingFrame
+            {
+                FrameMs = frameMs,
+                Ticks = ticks,
+                ShownMs = ticks * tick,
+                Gc0 = i == 50 ? 1 : 0,
+                JitMs = i == 10 ? 2.5 : 0.0,
+                JitMethods = i == 10 ? 3 : 0,
+                ObsLoads = i == 20 ? 2 : 0,
+                ObsLoadMs = i == 20 ? 3.25 : 0.0,
+                FeltMarker = i == 30 ? 1 : 0,
+            };
             buffer.TryAppend(in f);
         }
 
@@ -92,5 +118,10 @@ public class PacingTraceModelTests
         Assert.Equal(100, root.GetProperty("ticks").GetProperty("1").GetInt32());
         Assert.Equal(100, root.GetProperty("ticks").GetProperty("2").GetInt32());
         Assert.Equal(1, root.GetProperty("gc0").GetInt32());
+        Assert.Equal(2.5, root.GetProperty("jit_ms").GetDouble(), 3);
+        Assert.Equal(3, root.GetProperty("jit_methods").GetInt64());
+        Assert.Equal(2, root.GetProperty("obs_loads").GetInt64());
+        Assert.Equal(3.25, root.GetProperty("obs_load_ms").GetDouble(), 3);
+        Assert.Equal(1, root.GetProperty("felt_markers").GetInt64());
     }
 }

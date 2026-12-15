@@ -50,12 +50,14 @@ from pathlib import Path
 import numpy as np
 
 SKIP_ATTRIBUTION = {"frame", "t_ms", "frame_ms", "origin_epoch", "view_yaw_deg", "view_pitch_deg",
-                    "speed_mps", "shown_ms", "shown_cam_ms", "sim_ms"}
+                    "speed_mps", "shown_ms", "shown_cam_ms", "sim_ms", "felt_marker"}
 STREAM_COLUMNS = ("st_terrain_ms", "st_far_ms", "st_struct_ms", "st_osm_ms", "st_forest_ms",
                   "st_water_ms", "st_aircraft_ms")
-KEY_ATTRIBUTION = ("subviewports", "draw_calls", "ticks", "physics_ms", "process_ms", "other_ms",
-                   "gpu_ms", "render_cpu_ms", "render_setup_ms", "stream_ms", "gc0", "gc1", "gc_pause_ms",
-                   "alloc_kb", "alloc_total_kb", "ht_packets")
+KEY_ATTRIBUTION = ("subviewports", "draw_calls", "ticks", "physics_ms", "phys_sim_ms", "phys_ai_ms",
+                   "phys_vis_ms", "process_ms", "other_ms", "cpu_wait_ms", "gpu_ms", "render_cpu_ms",
+                   "render_setup_ms", "stream_ms", "obs_loads", "obs_load_ms", "gc0", "gc1",
+                   "gc_pause_ms", "jit_ms", "jit_methods", "alloc_kb", "alloc_total_kb", "ht_packets")
+HITCH_CAUSES = ("gc", "jit", "obstacle", "streaming", "physics", "gpu", "unattributed")
 
 
 class Trace:
@@ -211,6 +213,210 @@ def periodicity(t_ms: np.ndarray, frame_ms: np.ndarray, spikes: np.ndarray,
     out["acf_hz"] = 1000.0 / lag
     out["acf_peak"] = float(window[idx])
     return out
+
+
+def rolling_median_1s(t_ms: np.ndarray, values: np.ndarray, half_window_ms: float = 500.0) -> np.ndarray:
+    """Centred 1-second rolling median over ``[t_ms[i] - 500, t_ms[i] + 500]``."""
+    n = values.size
+    out = np.full(n, math.nan, dtype=np.float64)
+    if n == 0:
+        return out
+    lo = hi = 0
+    for i in range(n):
+        ti = t_ms[i]
+        if not math.isfinite(ti):
+            continue
+        while lo < i and (not math.isfinite(t_ms[lo]) or t_ms[lo] < ti - half_window_ms):
+            lo += 1
+        while hi + 1 < n and (not math.isfinite(t_ms[hi + 1]) or t_ms[hi + 1] <= ti + half_window_ms):
+            hi += 1
+        w = values[lo:hi + 1]
+        finite = w[np.isfinite(w)]
+        if finite.size:
+            out[i] = float(np.median(finite))
+    return out
+
+
+def _detect_bursts(hitch_t: np.ndarray, window_ms: float = 100.0, min_count: int = 3) -> tuple[int, int, int]:
+    """Count bursts (>= 3 hitches within 100 ms) and the size of the largest burst."""
+    m = hitch_t.size
+    if m < min_count:
+        return 0, 0, 0
+    in_burst = np.zeros(m, dtype=bool)
+    lo = 0
+    for hi in range(m):
+        while hitch_t[hi] - hitch_t[lo] > window_ms:
+            lo += 1
+        if hi - lo + 1 >= min_count:
+            in_burst[lo:hi + 1] = True
+    bursts = 0
+    max_burst = 0
+    burst_hitches = int(in_burst.sum())
+    i = 0
+    while i < m:
+        if not in_burst[i]:
+            i += 1
+            continue
+        j = i + 1
+        while j < m and in_burst[j] and (hitch_t[j] - hitch_t[j - 1]) <= window_ms:
+            j += 1
+        size = j - i
+        bursts += 1
+        if size > max_burst:
+            max_burst = size
+        i = j
+    return bursts, max_burst, burst_hitches
+
+
+def hitch_analysis(trace: Trace) -> dict:
+    """Variable-refresh stutter metric and single-row hitch attribution (spec 0042)."""
+    t_ms = trace["t_ms"]
+    frame = trace["frame_ms"]
+    n = frame.size
+    seconds = float(np.nansum(frame)) / 1000.0 if n else 0.0
+
+    def col(name: str) -> np.ndarray:
+        return trace[name] if name in trace else np.zeros(n, dtype=np.float64)
+
+    gc_pause = np.maximum(0.0, np.nan_to_num(col("gc_pause_ms"), nan=0.0))
+    jit = np.maximum(0.0, np.nan_to_num(col("jit_ms"), nan=0.0))
+    obs = np.maximum(0.0, np.nan_to_num(col("obs_load_ms"), nan=0.0))
+    stream = np.maximum(0.0, np.nan_to_num(col("stream_ms"), nan=0.0))
+    physics = np.maximum(0.0, np.nan_to_num(col("physics_ms"), nan=0.0))
+    gpu = np.maximum(0.0, np.nan_to_num(col("gpu_ms"), nan=0.0))
+    cpu_wait = np.nan_to_num(col("cpu_wait_ms"), nan=0.0)
+    felt = np.maximum(0.0, np.nan_to_num(col("felt_marker"), nan=0.0))
+
+    med_1s = rolling_median_1s(t_ms, frame)
+    valid = np.isfinite(frame) & np.isfinite(med_1s)
+    hitch_mask = valid & (frame >= 1.5 * med_1s) & (frame >= med_1s + 4.0)
+    hitch_idx = np.flatnonzero(hitch_mask)
+    bursts, max_burst, burst_hitches = _detect_bursts(t_ms[hitch_idx])
+
+    causes = {
+        c: {"count": 0, "count_share": 0.0, "excess_ms": 0.0, "excess_share": 0.0,
+            "frame_ms": 0.0, "frame_share": 0.0, "max_ms": 0.0}
+        for c in HITCH_CAUSES
+    }
+    row_cause: dict[int, str] = {}
+    total_excess = 0.0
+    total_hitch_frame = 0.0
+
+    if hitch_idx.size > 0:
+        phys_clean = np.maximum(0.0, physics - obs - gc_pause - jit)
+        stream_med = rolling_median_1s(t_ms, stream)
+        phys_med = rolling_median_1s(t_ms, phys_clean)
+        gpu_med = rolling_median_1s(t_ms, gpu)
+
+        for idx in hitch_idx:
+            i = int(idx)
+            fval = float(frame[i])
+            excess = max(0.0, fval - float(med_1s[i]))
+            candidates = (
+                ("gc", float(gc_pause[i])),
+                ("jit", float(jit[i])),
+                ("obstacle", float(obs[i])),
+                ("streaming", max(0.0, float(stream[i] - stream_med[i]))),
+                ("physics", max(0.0, float(phys_clean[i] - phys_med[i]))),
+                ("gpu", max(0.0, float(gpu[i] - gpu_med[i]))),
+            )
+            best_name = "unattributed"
+            best_val = -1.0
+            for cname, cval in candidates:
+                if cval > best_val:
+                    best_val = cval
+                    best_name = cname
+            if best_val < max(1.0, 0.25 * excess):
+                best_name = "unattributed"
+
+            row_cause[i] = best_name
+            bucket = causes[best_name]
+            bucket["count"] += 1
+            bucket["excess_ms"] += excess
+            bucket["frame_ms"] += fval
+            if fval > bucket["max_ms"]:
+                bucket["max_ms"] = fval
+            total_excess += excess
+            total_hitch_frame += fval
+
+        for bucket in causes.values():
+            bucket["count_share"] = bucket["count"] / float(hitch_idx.size)
+            bucket["excess_share"] = bucket["excess_ms"] / total_excess if total_excess > 0 else 0.0
+            bucket["frame_share"] = bucket["frame_ms"] / total_hitch_frame if total_hitch_frame > 0 else 0.0
+
+    normal_mask = ~hitch_mask
+    split_summary = {}
+    for col_name in ("phys_sim_ms", "phys_ai_ms", "phys_vis_ms", "cpu_wait_ms"):
+        vals = trace[col_name] if col_name in trace else np.zeros(n, dtype=np.float64)
+        fin = vals[np.isfinite(vals)]
+        norm_fin = vals[normal_mask & np.isfinite(vals)]
+        hitch_fin = vals[hitch_mask & np.isfinite(vals)]
+        split_summary[col_name] = {
+            "present": col_name in trace,
+            "p50_ms": pct(vals, 0.5),
+            "p95_ms": pct(vals, 0.95),
+            "max_ms": float(np.max(fin)) if fin.size else math.nan,
+            "normal_mean_ms": float(np.mean(norm_fin)) if norm_fin.size else math.nan,
+            "hitch_mean_ms": float(np.mean(hitch_fin)) if hitch_fin.size else math.nan,
+        }
+
+    felt_events = []
+    for m in np.flatnonzero(felt > 0):
+        mi = int(m)
+        mt = float(t_ms[mi])
+        best_hi: int | None = None
+        best_score: tuple[float, float] | None = None
+        for idx in hitch_idx:
+            hi = int(idx)
+            dt = float(t_ms[hi]) - mt
+            if -1500.0 <= dt <= 200.0:
+                excess = float(frame[hi] - med_1s[hi])
+                score = (excess, -abs(dt))
+                if best_score is None or score > best_score:
+                    best_score = score
+                    best_hi = hi
+        matched = None
+        if best_hi is not None:
+            matched = {
+                "frame": best_hi,
+                "t_ms": float(t_ms[best_hi]),
+                "dt_ms": float(t_ms[best_hi] - mt),
+                "frame_ms": float(frame[best_hi]),
+                "excess_ms": float(frame[best_hi] - med_1s[best_hi]),
+                "cause": row_cause[best_hi],
+                "gc_pause_ms": float(gc_pause[best_hi]),
+                "jit_ms": float(jit[best_hi]),
+                "obs_load_ms": float(obs[best_hi]),
+                "physics_ms": float(physics[best_hi]),
+                "gpu_ms": float(gpu[best_hi]),
+                "cpu_wait_ms": float(cpu_wait[best_hi]),
+            }
+        felt_events.append({
+            "frame": mi,
+            "t_ms": mt,
+            "count": int(round(float(felt[mi]))),
+            "matched_hitch": matched,
+        })
+
+    return {
+        "hitches": int(hitch_idx.size),
+        "hitches_per_min": (hitch_idx.size / (seconds / 60.0)) if seconds > 0 else math.nan,
+        "bursts": bursts,
+        "burst_hitches": burst_hitches,
+        "max_burst_hitches": max_burst,
+        "total_excess_ms": total_excess,
+        "total_hitch_frame_ms": total_hitch_frame,
+        "causes": causes,
+        "totals": {
+            "jit_ms": float(np.sum(jit)),
+            "jit_methods": int(np.nansum(col("jit_methods"))),
+            "obs_loads": int(np.nansum(col("obs_loads"))),
+            "obs_load_ms": float(np.sum(obs)),
+            "felt_markers": int(sum(e["count"] for e in felt_events)),
+        },
+        "physics_split": split_summary,
+        "felt_markers": felt_events,
+    }
 
 
 def refresh_histogram(frame_ms: np.ndarray, refresh_hz: float) -> dict:
@@ -497,6 +703,7 @@ def analyse(trace: Trace, refresh_hz: float | None, spike_rel: float, spike_min_
         "refresh": refresh_histogram(frame, float(hz)),
         "display_model": display_model(trace["t_ms"], float(hz)),
         "refresh_judder": refresh_judder(trace["shown_ms"], frame, float(hz), vsync_on),
+        "hitches": hitch_analysis(trace),
     }
     return result
 
@@ -614,6 +821,46 @@ def print_head_table(results: dict[str, dict]) -> None:
               f"{lag}{gain}{fmt(r['ht_packet_hz'], 7, 1)}")
 
 
+def print_hitches(results: dict[str, dict]) -> None:
+    """Print spec 0042 hitch attribution table, physics/wait split, and felt-it markers."""
+    for name, r in results.items():
+        h = r["hitches"]
+        t = h["totals"]
+        print(f"\n== {name}  ({r['quality']}, {r['size']}, vsync={r['vsync']}, {r['frames']} frames, "
+              f"{r['seconds']:.1f} s, p50={r['p50_ms']:.2f} ms, max={r['max_ms']:.2f} ms)")
+        print(f"  hitches: {h['hitches']} ({fmt(h['hitches_per_min'], 5, 1).strip()}/min)  "
+              f"bursts: {h['bursts']} (hitches in bursts={h['burst_hitches']}, max_burst={h['max_burst_hitches']})  "
+              f"excess={h['total_excess_ms']:.1f} ms  hitch_frame={h['total_hitch_frame_ms']:.1f} ms")
+        print(f"  totals: jit={t['jit_ms']:.2f} ms ({t['jit_methods']} methods)  "
+              f"obs_loads={t['obs_loads']} ({t['obs_load_ms']:.2f} ms)  "
+              f"gc_pause={r['gc_pause_ms']:.2f} ms (max {r['gc_pause_max_ms']:.2f})  "
+              f"felt_markers={t['felt_markers']}")
+        print(f"  {'cause':<14}{'count':>7}{'%cnt':>7}{'excess_ms':>11}{'%exc':>7}{'frame_ms':>10}{'%frm':>7}{'max_ms':>9}")
+        for cause in HITCH_CAUSES:
+            c = h["causes"][cause]
+            print(f"  {cause:<14}{c['count']:>7d}{fmt(100.0 * c['count_share'], 6, 1)}%"
+                  f"{fmt(c['excess_ms'], 11, 2)}{fmt(100.0 * c['excess_share'], 6, 1)}%"
+                  f"{fmt(c['frame_ms'], 10, 2)}{fmt(100.0 * c['frame_share'], 6, 1)}%"
+                  f"{fmt(c['max_ms'], 9, 2)}")
+        print(f"  {'split':<14}{'p50':>8}{'p95':>8}{'max':>8}{'norm_mean':>11}{'hitch_mean':>12}")
+        for col_name in ("phys_sim_ms", "phys_ai_ms", "phys_vis_ms", "cpu_wait_ms"):
+            s = h["physics_split"][col_name]
+            print(f"  {col_name:<14}{fmt(s['p50_ms'], 8, 3)}{fmt(s['p95_ms'], 8, 3)}"
+                  f"{fmt(s['max_ms'], 8, 3)}{fmt(s['normal_mean_ms'], 11, 3)}{fmt(s['hitch_mean_ms'], 12, 3)}")
+        if h["felt_markers"]:
+            print("  felt-it markers:")
+            for ev in h["felt_markers"]:
+                mh = ev["matched_hitch"]
+                if mh is None:
+                    print(f"    t={ev['t_ms']:.1f} ms (frame {ev['frame']}, x{ev['count']}): no hitch within [-1.5s, +0.2s]")
+                else:
+                    print(f"    t={ev['t_ms']:.1f} ms (frame {ev['frame']}, x{ev['count']}) -> "
+                          f"hitch frame {mh['frame']} (dt={mh['dt_ms']:+.0f} ms, {mh['frame_ms']:.2f} ms, "
+                          f"+{mh['excess_ms']:.2f} ms) cause={mh['cause']} "
+                          f"[gc={mh['gc_pause_ms']:.2f} jit={mh['jit_ms']:.2f} obs={mh['obs_load_ms']:.2f} "
+                          f"phys={mh['physics_ms']:.2f} gpu={mh['gpu_ms']:.2f} wait={mh['cpu_wait_ms']:.2f}]")
+
+
 COMPARE_KEYS = ("p50_ms", "p95_ms", "p99_ms", "max_ms", "spike_ms", "over_1_5x_median", "spike_share",
                 "judder_rms_ms", "judder_p99_ms", "gpu_p50_ms", "process_p50_ms", "physics_p50_ms",
                 "other_p50_ms", "gc_pause_ms", "alloc_main_mb_s", "subviewport_hz")
@@ -646,6 +893,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--table", action="store_true", help="summary table only, no per-trace detail")
     parser.add_argument("--head-table", action="store_true",
                         help="head-sweep table only (view-step error, zero-step frames, lag)")
+    parser.add_argument("--hitches", action="store_true",
+                        help="spec 0042 hitch attribution table, physics/wait split, and felt-it markers")
     parser.add_argument("--json", type=Path)
     args = parser.parse_args(argv)
 
@@ -671,9 +920,11 @@ def main(argv: list[str]) -> int:
 
     if args.head_table:
         print_head_table(results)
+    elif args.hitches:
+        print_hitches(results)
     else:
         print_table(results)
-    if not args.table and not args.head_table:
+    if not args.table and not args.head_table and not args.hitches:
         for name, r in results.items():
             print_detail(name, r, show_refresh=r["vsync_on"] or args.refresh_hz is not None)
     output: dict = {"traces": results}

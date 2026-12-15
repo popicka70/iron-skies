@@ -262,7 +262,7 @@ public sealed partial class FrameClockGovernor : Node
     private static string? ReadUserOption(string flag)
     {
         string[] args = OS.GetCmdlineUserArgs();
-        for (int i = 0; i < args.Length - 1; i++)
+        for (int i = args.Length - 2; i >= 0; i--)
         {
             if (string.Equals(args[i], flag, StringComparison.Ordinal))
             {

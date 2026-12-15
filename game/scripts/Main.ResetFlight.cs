@@ -22,18 +22,51 @@ namespace IronSkies.Game;
 
 public partial class Main : Node3D
 {
+    private bool _combatAndVisualJitWarmed;
+
     private static void WarmUp(AircraftDefinition definition)
     {
         var sim = new AircraftSimulator(definition, AircraftState.CreateAirborne(definition));
+        var pursuit = new PursuitPilot();
+        var bomberPilot = new BomberPilot();
+        AircraftState target = AircraftState.CreateAirborne(definition);
+        target.Position = new Vec3(0.0, 400.0, target.Position.Z);
+        Vec3 waypoint = new(0.0, 10_000.0, target.Position.Z);
         for (int i = 0; i < 2_000; i++)
         {
             sim.Step(new Controls(
                 Elevator: 0.10 * Mathf.Sin(i * 0.01f),
                 Aileron: 0.05 * Mathf.Cos(i * 0.013f),
                 Rudder: 0.02 * Mathf.Sin(i * 0.007f),
-                Throttle: 0.8), PhysicsDt);
+                Throttle: 0.8,
+                Fire: i < 12), PhysicsDt);
             _ = SimBridge.ToGodot(sim.State.Orientation, sim.State.Position);
+            if (i < 8)
+            {
+                _ = pursuit.Compute(sim.State, target, PhysicsDt);
+                _ = bomberPilot.Compute(sim.State, waypoint, PhysicsDt);
+            }
         }
+    }
+
+    private void WarmCombatAndVisualJit()
+    {
+        if (_combatAndVisualJitWarmed
+            || _noWarmup
+            || _headlessFastForward
+            || _replayPath is not null
+            || _frameDumpDir is not null
+            || DisplayServer.GetName() == "headless")
+        {
+            return;
+        }
+
+        _combatAndVisualJitWarmed = true;
+        // Compile cockpit/visual/camera/contrail/visibility/audio render paths during
+        // loading right before MarkHandoff() and CompactHeapForFlight() (spec 0042).
+        SyncVisualsAndCameraForFrame(PhysicsDt);
+        _weatherVisual?.ResetCameraVelocity();
+        _fleetContrails?.ResetState();
     }
 
     /// <summary>
@@ -827,6 +860,7 @@ public partial class Main : Node3D
         {
             BeginRecording();
         }
+        WarmCombatAndVisualJit();
         double handoffMs = (Stopwatch.GetTimestamp() - handoffStart) * 1000.0 / Stopwatch.Frequency;
         GD.Print($"[spawn] handoff={handoffMs:0.0} ms (terrainFocus={ctx.SetFocusMs:0.0} ms terrainPrewarm={terrainPrewarmMs:0.0} ms streamers={streamersMs:0.0} ms)");
         _pacing?.MarkHandoff();

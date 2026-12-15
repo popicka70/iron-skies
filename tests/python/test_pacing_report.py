@@ -313,6 +313,84 @@ class PacingReportTests(unittest.TestCase):
         self.assertAlmostEqual(data["compare"]["p50_ms"]["delta"], 0.0)
         self.assertIn("spike", buf.getvalue())
 
+    def test_hitches_vrr_threshold_requires_1_5x_and_4ms(self) -> None:
+        # At 6.25 ms median: 10.2 ms is >1.5x (1.63x) but only +3.95 ms (< 4 ms) -> NOT a hitch.
+        # 10.5 ms is >=1.5x AND >= +4 ms -> IS a hitch.
+        fast = [{"frame_ms": 6.25, "ticks": 2} for _ in range(300)]
+        fast[100]["frame_ms"] = 10.2
+        fast[200]["frame_ms"] = 10.5
+        self.assertEqual(analyse(write_trace(self.dir / "vrr_fast.csv", fast))["hitches"]["hitches"], 1)
+
+        # At 12.0 ms median: 16.5 ms is +4.5 ms (>= 4 ms) but <1.5x (1.375x) -> NOT a hitch.
+        # 18.2 ms is >=1.5x AND >= +4 ms -> IS a hitch.
+        slow = [{"frame_ms": 12.0, "ticks": 3} for _ in range(300)]
+        slow[100]["frame_ms"] = 16.5
+        slow[200]["frame_ms"] = 18.2
+        self.assertEqual(analyse(write_trace(self.dir / "vrr_slow.csv", slow))["hitches"]["hitches"], 1)
+
+    def test_hitches_bursts_seven_causes_and_felt_markers(self) -> None:
+        frames = [{"frame_ms": 6.25, "ticks": 2, "physics_ms": 0.4, "gpu_ms": 4.0,
+                   "st_struct_ms": 0.1, "phys_sim_ms": 0.1, "phys_ai_ms": 0.1,
+                   "phys_vis_ms": 0.2, "cpu_wait_ms": 1.0} for _ in range(1000)]
+        # Cluster 1: 3 hitches inside 100 ms -> 1 burst of 3.
+        frames[100].update({"frame_ms": 22.0, "gc_pause_ms": 18.0, "physics_ms": 18.4})  # gc inside physics!
+        frames[102].update({"frame_ms": 20.0, "jit_ms": 16.0, "jit_methods": 4, "physics_ms": 16.4})  # jit inside physics!
+        frames[104].update({"frame_ms": 24.0, "obs_load_ms": 19.0, "obs_loads": 2, "physics_ms": 19.4})  # obs inside physics!
+        # Cluster 2 (well after Cluster 1): isolated pair within 100 ms -> NOT a burst.
+        frames[300].update({"frame_ms": 18.0, "st_struct_ms": 12.0})  # streaming
+        frames[305].update({"frame_ms": 19.0, "physics_ms": 13.0})  # physics
+        # Single GPU hitch + single unattributed hitch.
+        frames[500].update({"frame_ms": 25.0, "gpu_ms": 22.0})  # gpu
+        frames[700].update({"frame_ms": 20.0, "cpu_wait_ms": 14.0})  # unattributed (wait outside measured causes)
+        # Owner pressed F7 ~500 ms after the GPU hitch and >1.5 s after the last hitch.
+        frames[580]["felt_marker"] = 1
+        frames[980]["felt_marker"] = 1
+
+        path = write_trace(self.dir / "causes.csv", frames)
+        r = analyse(path)
+        h = r["hitches"]
+        self.assertEqual(h["hitches"], 7)
+        self.assertEqual(h["bursts"], 1)
+        self.assertEqual(h["max_burst_hitches"], 3)
+        self.assertEqual(h["burst_hitches"], 3)
+        for cause in ("gc", "jit", "obstacle", "streaming", "physics", "gpu", "unattributed"):
+            self.assertEqual(h["causes"][cause]["count"], 1, cause)
+        self.assertEqual(h["totals"]["jit_methods"], 4)
+        self.assertEqual(h["totals"]["obs_loads"], 2)
+        self.assertEqual(h["totals"]["felt_markers"], 2)
+        self.assertEqual(len(h["felt_markers"]), 2)
+        self.assertEqual(h["felt_markers"][0]["matched_hitch"]["frame"], 500)
+        self.assertEqual(h["felt_markers"][0]["matched_hitch"]["cause"], "gpu")
+        self.assertIsNone(h["felt_markers"][1]["matched_hitch"])
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = pacing_report.main([str(path), "--hitches"])
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("obstacle", out)
+        self.assertIn("felt-it markers:", out)
+
+    def test_hitches_backward_compatible_with_legacy_csv(self) -> None:
+        old_cols = [c for c in COLUMNS if c not in (
+            "jit_ms", "jit_methods", "obs_loads", "obs_load_ms",
+            "phys_sim_ms", "phys_ai_ms", "phys_vis_ms", "cpu_wait_ms", "felt_marker")]
+        lines = ["# " + json.dumps({"vsync": "Disabled", "quality": "medium"}), ",".join(old_cols)]
+        t = 0.0
+        for i in range(100):
+            f = 20.0 if i == 50 else 6.25
+            t += f
+            row = {c: 0.0 for c in old_cols}
+            row.update({"frame": i, "t_ms": t, "frame_ms": f, "ticks": 2, "sim_ms": 8.33,
+                        "shown_ms": f, "gpu_ms": 14.0 if i == 50 else 4.0})
+            lines.append(",".join(str(row[c]) for c in old_cols))
+        path = self.dir / "legacy.csv"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        h = analyse(path)["hitches"]
+        self.assertEqual(h["hitches"], 1)
+        self.assertEqual(h["causes"]["gpu"]["count"], 1)
+        self.assertFalse(h["physics_split"]["phys_sim_ms"]["present"])
+
 
 if __name__ == "__main__":
     unittest.main()

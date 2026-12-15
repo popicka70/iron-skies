@@ -204,7 +204,9 @@ public sealed partial class TerrainWorld : Node3D
     private double _mapHalfMeters = 20_000.0;
     private int _chunksPerAxis = 40;
     private int _baseStepMeters = 200;
-    private string _insetKey = "";
+    private bool _insetAppliedValid;
+    private Inset? _appliedMidInset;
+    private Inset? _appliedLocalInset;
     private long _startedTimestamp;
     private int _hitchCount;
     private double _worstFrameMs;
@@ -234,11 +236,14 @@ public sealed partial class TerrainWorld : Node3D
     private static Texture2DArray? _cachedGroundDetailNormal;
     private static bool _groundDetailLoadAttempted;
 
+    private static readonly bool IsHeadlessDisplay =
+        DisplayServer.GetName().Equals("headless", StringComparison.OrdinalIgnoreCase);
+
     internal ShaderMaterial? ForestCanopyMaterial =>
-        EnableForestCanopy && DisplayServer.GetName() != "headless" ? _material : null;
+        EnableForestCanopy && !IsHeadlessDisplay ? _material : null;
 
     internal ShaderMaterial? ForestCanopyLowlandMaterial =>
-        EnableForestCanopy && DisplayServer.GetName() != "headless" ? _lowlandMaterial : null;
+        EnableForestCanopy && !IsHeadlessDisplay ? _lowlandMaterial : null;
 
     private void SetTerrainParameter(StringName name, Variant value)
     {

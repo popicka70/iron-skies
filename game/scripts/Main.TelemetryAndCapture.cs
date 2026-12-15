@@ -463,6 +463,204 @@ public partial class Main : Node3D
         sample.PendForest = _forests.PendingCount;
         sample.PendWater = _terrain.PendingWaterCount;
         sample.OriginEpoch = _renderOrigin.Epoch;
+        if (_obstacles is StructureObstacleField obstacleField)
+        {
+            sample.ObsLoadsTotal = obstacleField.SyncCellLoadCount;
+            sample.ObsLoadTotalMs = obstacleField.SyncCellLoadTotalMs;
+        }
+        else if (_obstacles is FrameProjectedObstacleField projectedField)
+        {
+            sample.ObsLoadsTotal = projectedField.SyncCellLoadCount;
+            sample.ObsLoadTotalMs = projectedField.SyncCellLoadTotalMs;
+        }
+        else
+        {
+            sample.ObsLoadsTotal = 0;
+            sample.ObsLoadTotalMs = 0.0;
+        }
+    }
+
+    private const double AllocProbeWarmupSeconds = 3.0;
+    private bool _allocProbe;
+    private double _allocProbeSeconds = 5.0;
+    private double _allocProbeMaxBytes = -1.0;
+    private double _allocProbeMaxSimBytes = -1.0;
+    private bool _allocProbeRecording;
+    private long _allocProbeWarmupStartTs;
+    private long _allocProbeMeasureStartTs;
+    private long _allocProbePrevEndBytes;
+    private int _allocProbeStartGc0;
+    private int _allocProbeStartGc1;
+    private int _allocProbeStartGc2;
+    private long _allocProbeFrames;
+    private long _allocProbeTotalBytes;
+    private long _allocProbeMaxFrameBytes;
+    private long _allocProbePhysicsBytes;
+    private long _allocProbeVisualsBytes;
+    private long _allocProbeStreamersBytes;
+    private long _allocProbeCombatBytes;
+    private long _allocProbeHudBytes;
+    private long _allocProbeOtherBytes;
+    private long _allocProbeFramePhysicsAllBytes;
+    private long _allocProbeFramePhysicsCombatBytes;
+    private long _allocProbeFrameVisualAllBytes;
+    private long _allocProbeFrameVisualCombatBytes;
+    private long _allocProbeFrameStreamersBytes;
+    private long _allocProbeFrameHudBytes;
+
+    private void BeginAllocProbeFrame()
+    {
+        if (_allocProbeWarmupStartTs == 0L)
+        {
+            _allocProbeWarmupStartTs = Stopwatch.GetTimestamp();
+            return;
+        }
+
+        if (!_allocProbeRecording)
+        {
+            double warmupElapsed = Stopwatch.GetElapsedTime(_allocProbeWarmupStartTs).TotalSeconds;
+            if (warmupElapsed < AllocProbeWarmupSeconds)
+            {
+                return;
+            }
+
+            _allocProbeRecording = true;
+            _allocProbeMeasureStartTs = Stopwatch.GetTimestamp();
+            _allocProbeStartGc0 = GC.CollectionCount(0);
+            _allocProbeStartGc1 = GC.CollectionCount(1);
+            _allocProbeStartGc2 = GC.CollectionCount(2);
+            _allocProbePrevEndBytes = GC.GetAllocatedBytesForCurrentThread();
+        }
+
+        _allocProbeFramePhysicsAllBytes = 0L;
+        _allocProbeFramePhysicsCombatBytes = 0L;
+        _allocProbeFrameVisualAllBytes = 0L;
+        _allocProbeFrameVisualCombatBytes = 0L;
+        _allocProbeFrameStreamersBytes = 0L;
+        _allocProbeFrameHudBytes = 0L;
+    }
+
+    private void EndAllocProbeFrame()
+    {
+        if (!_allocProbeRecording)
+        {
+            return;
+        }
+
+        long endBytes = GC.GetAllocatedBytesForCurrentThread();
+        long frameTotal = System.Math.Max(0L, endBytes - _allocProbePrevEndBytes);
+        long physicsNet = System.Math.Max(0L, _allocProbeFramePhysicsAllBytes - _allocProbeFramePhysicsCombatBytes);
+        long combatTotal = _allocProbeFramePhysicsCombatBytes + _allocProbeFrameVisualCombatBytes;
+        long visualsNet = System.Math.Max(0L, _allocProbeFrameVisualAllBytes - _allocProbeFrameVisualCombatBytes);
+        long accounted = physicsNet + combatTotal + visualsNet + _allocProbeFrameStreamersBytes + _allocProbeFrameHudBytes;
+        long other = System.Math.Max(0L, frameTotal - accounted);
+
+        _allocProbeFrames++;
+        _allocProbeTotalBytes += frameTotal;
+        if (frameTotal > _allocProbeMaxFrameBytes)
+        {
+            _allocProbeMaxFrameBytes = frameTotal;
+        }
+        _allocProbePhysicsBytes += physicsNet;
+        _allocProbeVisualsBytes += visualsNet;
+        _allocProbeStreamersBytes += _allocProbeFrameStreamersBytes;
+        _allocProbeCombatBytes += combatTotal;
+        _allocProbeHudBytes += _allocProbeFrameHudBytes;
+        _allocProbeOtherBytes += other;
+
+        if (Stopwatch.GetElapsedTime(_allocProbeMeasureStartTs).TotalSeconds >= _allocProbeSeconds)
+        {
+            double invFrames = 1.0 / System.Math.Max(1L, _allocProbeFrames);
+            double avgB = _allocProbeTotalBytes * invFrames;
+            double simCombatB = (_allocProbePhysicsBytes + _allocProbeCombatBytes) * invFrames;
+            int gc0 = GC.CollectionCount(0) - _allocProbeStartGc0;
+            int gc1 = GC.CollectionCount(1) - _allocProbeStartGc1;
+            int gc2 = GC.CollectionCount(2) - _allocProbeStartGc2;
+            GD.Print(FormattableString.Invariant(
+                $"[alloc-probe] frames={_allocProbeFrames} avg_b_per_frame={avgB:F1} max_b_per_frame={_allocProbeMaxFrameBytes} physics={_allocProbePhysicsBytes * invFrames:F1} visuals={_allocProbeVisualsBytes * invFrames:F1} streamers={_allocProbeStreamersBytes * invFrames:F1} combat={_allocProbeCombatBytes * invFrames:F1} hud={_allocProbeHudBytes * invFrames:F1} other={_allocProbeOtherBytes * invFrames:F1} gc0={gc0} gc1={gc1} gc2={gc2}"));
+            bool failed = (_allocProbeMaxBytes >= 0.0 && avgB > _allocProbeMaxBytes)
+                || (_allocProbeMaxSimBytes >= 0.0 && (simCombatB > _allocProbeMaxSimBytes || gc0 > 0 || gc1 > 0 || gc2 > 0));
+            _allocProbeRecording = false;
+            _quitAfterInit = true;
+            GetTree().Quit(failed ? 1 : 0);
+            return;
+        }
+
+        _allocProbePrevEndBytes = GC.GetAllocatedBytesForCurrentThread();
+    }
+
+    private void RunMarshalProbeIfRequested()
+    {
+        if (!HasUserFlag("--marshal-probe"))
+        {
+            return;
+        }
+
+        const int smallInstances = 64;
+        const int largeInstances = 4096;
+        const int itersSmall = 2000;
+        const int itersLarge = 200;
+        const int itersXform = 10000;
+
+        var mesh = new QuadMesh();
+        var mmSmall = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            InstanceCount = smallInstances,
+            VisibleInstanceCount = smallInstances,
+            Mesh = mesh,
+        };
+        var mmLarge = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            InstanceCount = largeInstances,
+            VisibleInstanceCount = largeInstances,
+            Mesh = mesh,
+        };
+        var smallBuf = new float[smallInstances * 20];
+        var largeBuf = new float[largeInstances * 20];
+        var node = new Node3D();
+        AddChild(node);
+        Transform3D xform = Transform3D.Identity;
+
+        // Warm JIT
+        mmSmall.Buffer = smallBuf;
+        mmLarge.Buffer = largeBuf;
+        node.GlobalTransform = xform;
+
+        long t0 = Stopwatch.GetTimestamp();
+        for (int i = 0; i < itersSmall; i++)
+        {
+            smallBuf[0] = 1.0f + (i & 1) * 0.001f;
+            mmSmall.Buffer = smallBuf;
+        }
+        double smallUs = Stopwatch.GetElapsedTime(t0).TotalMilliseconds * 1000.0 / itersSmall;
+
+        long t1 = Stopwatch.GetTimestamp();
+        for (int i = 0; i < itersLarge; i++)
+        {
+            largeBuf[0] = 1.0f + (i & 1) * 0.001f;
+            mmLarge.Buffer = largeBuf;
+        }
+        double largeUs = Stopwatch.GetElapsedTime(t1).TotalMilliseconds * 1000.0 / itersLarge;
+
+        long t2 = Stopwatch.GetTimestamp();
+        for (int i = 0; i < itersXform; i++)
+        {
+            xform.Origin = new Vector3(i * 0.01f, 0.0f, 0.0f);
+            node.GlobalTransform = xform;
+        }
+        double xformUs = Stopwatch.GetElapsedTime(t2).TotalMilliseconds * 1000.0 / itersXform;
+
+        node.QueueFree();
+        GD.Print(FormattableString.Invariant(
+            $"[marshal-probe] mm64_us={smallUs:F3} mm4096_us={largeUs:F3} global_xform_us={xformUs:F3}"));
+        _quitAfterInit = true;
+        GetTree().Quit(0);
     }
 
     private void OnPacingTraceFinished()

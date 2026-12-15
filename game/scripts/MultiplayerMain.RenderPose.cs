@@ -74,21 +74,48 @@ public sealed partial class MultiplayerMain
     }
 
     /// <summary>
-    /// Records the latest local state and returns the local aircraft's render transform;
-    /// sets the camera pose and the tracer/store render time offset.
+    /// Records the latest local state at the end of a physics tick batch without evaluating
+    /// visuals or transforms (those run once per rendered frame in <see cref="EvaluateLocalRenderTransform"/>).
     /// </summary>
-    private Transform3D EndRenderPoseTick()
+    private void RecordRenderPoseTickEnd()
+    {
+        if (_poseMode == RenderPoseMode.Latest || _localSim is null)
+        {
+            return;
+        }
+
+        AircraftState state = _localSim.State;
+        _localPose.EndTick(state.Position, state.Orientation, state.VelocityEnu, state.AngularVelocityBody);
+        if (_localGlobe is { } flight)
+        {
+            _localEcefPose.EndTick(flight.PositionEcef, flight.OrientationEcef, flight.VelocityEcef,
+                state.AngularVelocityBody);
+        }
+    }
+
+    /// <summary>
+    /// Evaluates the local aircraft's render transform once per rendered frame and sets
+    /// the camera pose and tracer/store render time offset (spec 0042 S2).
+    /// </summary>
+    private Transform3D EvaluateLocalRenderTransform()
     {
         AircraftState state = _localSim!.State;
-        if (_poseMode == RenderPoseMode.Latest)
+        if (_poseMode == RenderPoseMode.Latest || !_localPose.HasLatest)
         {
             _viewPosition = state.Position;
             _viewOrientation = state.Orientation;
+            if (_combat is not null)
+            {
+                _combat.RenderTimeOffsetSeconds = 0.0;
+            }
+            if (_storeVisual is not null)
+            {
+                _storeVisual.RenderTimeOffsetSeconds = 0.0;
+            }
             return LocalTransform();
         }
 
         double alpha = Engine.GetPhysicsInterpolationFraction();
-        _localPose.EndTick(state.Position, state.Orientation, state.VelocityEnu, state.AngularVelocityBody);
         RenderPose pose = _localPose.Evaluate(_poseMode, alpha, PhysicsDt);
         _viewPosition = pose.Position;
         _viewOrientation = pose.Orientation;
@@ -103,10 +130,8 @@ public sealed partial class MultiplayerMain
             _storeVisual.RenderTimeOffsetSeconds = offset;
         }
 
-        if (_localGlobe is { } flight)
+        if (_localGlobe is not null && _localEcefPose.HasLatest)
         {
-            _localEcefPose.EndTick(flight.PositionEcef, flight.OrientationEcef, flight.VelocityEcef,
-                state.AngularVelocityBody);
             RenderPose ecef = _localEcefPose.Evaluate(_poseMode, alpha, PhysicsDt);
             return _renderOrigin.Globe!.EcefTransform(ecef.Orientation, ecef.Position);
         }

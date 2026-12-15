@@ -265,6 +265,10 @@ public sealed partial class MultiplayerMain : Node3D
             : new Color(0.20f, 0.27f, 0.17f));
         _playerVisual.SetContrailsEnabled(!_noContrails);
         _playerVisual.Visible = false;
+        if (!_headlessClient && DisplayServer.GetName() != "headless" && !HasFlag("--no-warmup"))
+        {
+            _playerVisual.PrewarmCockpit(true);
+        }
         AddChild(_playerVisual);
 
         _fleetContrails = new FleetContrailFx { Enabled = !_noContrails };

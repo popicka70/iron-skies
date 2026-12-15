@@ -291,7 +291,7 @@ public sealed partial class TerrainWorld : Node3D
         {
             _hitchCount++;
             _worstFrameMs = Math.Max(_worstFrameMs, delta * 1000.0);
-            if (!DisplayServer.GetName().Equals("headless", StringComparison.OrdinalIgnoreCase)
+            if (!IsHeadlessDisplay
                 && (_hitchCount <= 5 || _hitchCount % 25 == 0))
             {
                 GD.Print($"[stream] main-thread hitch {_hitchCount}: "

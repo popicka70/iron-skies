@@ -523,7 +523,10 @@ public sealed partial class StructureStreamer : Node3D
             float localX = (float)(originEast + sumE / points - centreEast);
             float localZ = (float)-(originNorth + sumN / points - centreNorth);
             blockQuad = (localX >= 0.0f ? 1 : 0) | (localZ >= 0.0f ? 2 : 0);
-            blockDst = job.BlockQuadrants[blockQuad] ??= RentNetMesh(16_384);
+            int cap = job.Decoded.BlockQuadCapacities is { } quadCaps
+                ? Math.Max(16_384, quadCaps[blockQuad])
+                : 16_384;
+            blockDst = job.BlockQuadrants[blockQuad] ??= RentNetMesh(cap);
             qMinX = job.BlockQuadMinX![blockQuad];
             qMaxX = job.BlockQuadMaxX![blockQuad];
             qMinZ = job.BlockQuadMinZ![blockQuad];

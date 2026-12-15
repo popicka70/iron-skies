@@ -223,6 +223,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
         {
             _headlessSilent = true;
             _playback = null;
+            SetProcess(false);
             return;
         }
 

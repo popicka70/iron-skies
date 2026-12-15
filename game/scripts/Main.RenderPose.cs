@@ -27,7 +27,6 @@ public partial class Main
     private RenderPoseMode _poseMode = RenderPoseMode.Latest;
     private RenderPoseTrack _playerPose;
     private double _poseAlpha;
-    private bool _posedThisFrame;
 
     // The pose the camera follows (UpdateCamera): the player's render pose, or the latest
     // tick in Latest mode. _viewTimeOffset is render time minus the latest tick's time.
@@ -108,24 +107,61 @@ public partial class Main
     }
 
     /// <summary>
-    /// Start of the tick's visual update: records the latest states, reads this frame's
-    /// fixed-step remainder and sets the player's render pose (<see cref="_viewPosition"/>)
-    /// and the render time offset used by the tracers and falling stores.
+    /// End of a physics step batch: records the latest tick poses without updating visuals.
+    /// Actual transform placement and visual/FX updates run once per rendered frame in
+    /// <see cref="ApplyRenderPoseForFrame"/> (spec 0042 S2).
     /// </summary>
-    private void EndRenderPoseTick()
+    private void RecordRenderPoseTickEnd()
+    {
+        if (_poseMode == RenderPoseMode.Latest)
+        {
+            return;
+        }
+
+        AircraftState state = _sim.State;
+        _playerPose.EndTick(state.Position, state.Orientation, state.VelocityEnu, state.AngularVelocityBody);
+        foreach (Enemy enemy in _enemies)
+        {
+            AircraftState es = enemy.Sim.State;
+            enemy.Pose.EndTick(es.Position, es.Orientation, es.VelocityEnu, es.AngularVelocityBody);
+        }
+
+        foreach (Bomber bomber in _bombers)
+        {
+            AircraftState bs = bomber.Sim.State;
+            bomber.Pose.EndTick(bs.Position, bs.Orientation, bs.VelocityEnu, bs.AngularVelocityBody);
+        }
+
+        foreach (Wingman wingman in _wingmen)
+        {
+            AircraftState ws = wingman.Sim.State;
+            wingman.Pose.EndTick(ws.Position, ws.Orientation, ws.VelocityEnu, ws.AngularVelocityBody);
+        }
+    }
+
+    /// <summary>
+    /// Evaluates the player's render-time pose and tracer/store time offset once per rendered frame.
+    /// </summary>
+    private void ApplyRenderPoseForFrame()
     {
         AircraftState state = _sim.State;
-        if (_poseMode == RenderPoseMode.Latest)
+        if (_poseMode == RenderPoseMode.Latest || !_playerPose.HasLatest)
         {
             _viewPosition = state.Position;
             _viewOrientation = state.Orientation;
             _viewVelocity = state.VelocityEnu;
             _viewTimeOffset = 0.0;
+            if (_combat is not null)
+            {
+                _combat.RenderTimeOffsetSeconds = 0.0;
+            }
+            if (_storeVisual is not null)
+            {
+                _storeVisual.RenderTimeOffsetSeconds = 0.0;
+            }
             return;
         }
 
-        _playerPose.EndTick(state.Position, state.Orientation, state.VelocityEnu, state.AngularVelocityBody);
-        _posedThisFrame = true;
         ApplyRenderTime(Engine.GetPhysicsInterpolationFraction());
     }
 
@@ -148,56 +184,6 @@ public partial class Main
         }
     }
 
-    /// <summary>Render transform of an AI aircraft for this tick's visual update.</summary>
-    private Transform3D AiRenderTransform(AircraftSimulator sim, ref RenderPoseTrack track)
-    {
-        AircraftState state = sim.State;
-        if (_poseMode == RenderPoseMode.Latest)
-        {
-            return SimBridge.ToGodot(state.Orientation, state.Position, _renderOrigin);
-        }
-
-        track.EndTick(state.Position, state.Orientation, state.VelocityEnu, state.AngularVelocityBody);
-        RenderPose pose = track.Evaluate(_poseMode, _poseAlpha, PhysicsDt);
-        return SimBridge.ToGodot(pose.Orientation, pose.Position, _renderOrigin);
-    }
-
-    /// <summary>
-    /// Idle pass: a frame that ran no physics tick (above 240 fps) re-poses the aircraft, the
-    /// attached stores and the camera at its own render time; FX keep the last tick's update.
-    /// </summary>
-    private void RenderPoseWithoutTick()
-    {
-        bool posed = _posedThisFrame;
-        _posedThisFrame = false;
-        if (posed || _poseMode == RenderPoseMode.Latest || !_playerPose.HasLatest
-            || _stepClock.Paused || _mapEditor is { IsEditing: true })
-        {
-            return;
-        }
-
-        ApplyRenderTime(Engine.GetPhysicsInterpolationFraction());
-        Transform3D playerXform = SimBridge.ToGodot(_viewOrientation, _viewPosition, _renderOrigin);
-        _aircraft.GlobalTransform = playerXform;
-        _storeVisual.Update(_sim, playerXform, _renderOrigin, 0.0, _storeHud.StationRemaining);
-        foreach (Enemy enemy in _enemies)
-        {
-            enemy.Visual.GlobalTransform = EvaluateAiTransform(in enemy.Pose, enemy.Sim);
-        }
-
-        foreach (Bomber bomber in _bombers)
-        {
-            bomber.Visual.GlobalTransform = EvaluateAiTransform(in bomber.Pose, bomber.Sim);
-        }
-
-        foreach (Wingman wingman in _wingmen)
-        {
-            wingman.Visual.GlobalTransform = EvaluateAiTransform(in wingman.Pose, wingman.Sim);
-        }
-
-        UpdateCamera(0.0);
-    }
-
     /// <summary>An AI aircraft's position at render time, for cameras that aim at it.</summary>
     private Vec3 RenderTimePosition(AircraftSimulator sim) => _poseMode == RenderPoseMode.Latest
         ? sim.State.Position
@@ -205,7 +191,7 @@ public partial class Main
 
     private Transform3D EvaluateAiTransform(in RenderPoseTrack track, AircraftSimulator sim)
     {
-        if (!track.HasLatest)
+        if (_poseMode == RenderPoseMode.Latest || !track.HasLatest)
         {
             return SimBridge.ToGodot(sim.State.Orientation, sim.State.Position, _renderOrigin);
         }

@@ -73,6 +73,7 @@ public sealed partial class GunnerVisual : Node3D
             MaterialOverride = material,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
+        SetProcess(false);
     }
 
     /// <summary>
@@ -107,6 +108,7 @@ public sealed partial class GunnerVisual : Node3D
         _flashes.InstanceCount = _flashCount;
         _flashes.VisibleInstanceCount = _flashCount;
         HideAllFlashes();
+        SetProcess(_bindings.Count > 0);
     }
 
     public override void _Process(double delta)

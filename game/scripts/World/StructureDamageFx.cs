@@ -114,6 +114,7 @@ public sealed partial class StructureDamageFx : Node3D
     public override void _Ready()
     {
         EnsureResources();
+        SetProcess(_state is not null || _sync is not null);
     }
 
     public override void _ExitTree()
@@ -169,6 +170,7 @@ public sealed partial class StructureDamageFx : Node3D
         }
 
         _planDirty = true;
+        SetProcess(_state is not null || _sync is not null);
     }
 
     public void MarkDirty() => _planDirty = true;

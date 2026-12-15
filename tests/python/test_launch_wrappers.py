@@ -233,6 +233,71 @@ out.write_text("stub binary", encoding="utf-8")
         self.assertIn("*.cmd     text eol=crlf", gitattr_text)
         self.assertIn("*.bat     text eol=crlf", gitattr_text)
 
+    def test_launch_sh_record_mode_and_passthrough(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            stub = base / "bin with space" / "godot"
+            stub.parent.mkdir(parents=True)
+            _write_executable(stub, STUB_ENV_DUMPER)
+
+            rec_dir = base / "record out"
+            env = {k: v for k, v in os.environ.items() if k != "DOTNET_GCgen0size"}
+            env["PATH"] = f"{stub.parent}:{env.get('PATH', '')}"
+            env["IRON_SKIES_RECORD_DIR"] = str(rec_dir)
+            proc = subprocess.run(
+                [str(LAUNCH_SH), "--record", "--", "--aircraft", "spitfire-mk9", "--label", "two words"],
+                cwd=str(base),
+                env=env,
+                text=True,
+                capture_output=True,
+                check=True,
+            )
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["env"], "0x400000")
+            self.assertEqual(
+                payload["argv"],
+                [
+                    "--path", str(ROOT / "game"),
+                    "--",
+                    "--pacing-trace", str(rec_dir / "pacing.csv"),
+                    "--pacing-interactive",
+                    "--pacing-warmup", "2",
+                    "--pacing-seconds", "600",
+                    "--perf-trace",
+                    "--aircraft", "spitfire-mk9",
+                    "--label", "two words",
+                ],
+            )
+            self.assertIn("[record] output=", proc.stderr)
+            self.assertIn("F7", proc.stderr)
+            self.assertEqual(json.loads((rec_dir / "perf.log").read_text(encoding="utf-8")), payload)
+
+            # Exit code is propagated through the tee pipeline.
+            env_fail = dict(env)
+            env_fail["STUB_EXIT_CODE"] = "7"
+            proc_fail = subprocess.run(
+                [str(LAUNCH_SH), "--record"],
+                cwd=str(base),
+                env=env_fail,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(proc_fail.returncode, 7)
+
+            # `--record` after `--` belongs to the game (replay recording), not the wrapper.
+            proc_replay = subprocess.run(
+                [str(LAUNCH_SH), "--", "--record", "flight.isrp"],
+                cwd=str(base),
+                env=env,
+                text=True,
+                capture_output=True,
+                check=True,
+            )
+            self.assertEqual(
+                json.loads(proc_replay.stdout)["argv"],
+                ["--path", str(ROOT / "game"), "--", "--record", "flight.isrp"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

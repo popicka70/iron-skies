@@ -1011,8 +1011,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
             return ObstacleIndex.Empty;
         }
 
-        ObstacleIndex built = BuildCell(key);
-        Remember(key, built);
+        ObstacleIndex built = BuildAndRecordSyncCell(key);
         return built;
     }
 

@@ -573,7 +573,7 @@ public partial class Main : Node3D
                 && AircraftVisual.UsesShowcaseCockpitLife(_definition.Id)
                 && !_cockpitLifeOptOut
                 && !IsAutomatedCameraLocked()
-                && DisplayServer.GetName() != "headless";
+                && !_isHeadlessDisplay;
             int totalEngines = Math.Max(1, _sim.EngineCount);
             int runningEngines = 0;
             double rpmSum = 0.0;

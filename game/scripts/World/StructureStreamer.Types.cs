@@ -426,6 +426,7 @@ public sealed partial class StructureStreamer : Node3D
         public List<Color> Colors { get; init; } = new();
         public NetMesh Roads { get; init; } = new();
         public NetMesh Bridges { get; init; } = new();
+        public int[]? BlockQuadCapacities { get; init; }
         public bool[]? RecordInWater { get; set; }
         public bool[]? MeshInWater { get; set; }
         public RoadsideBlockData? RoadsideBlock { get; init; }
