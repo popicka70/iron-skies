@@ -102,7 +102,7 @@ uniform int lod_debug = 0;
 // Render-space XZ focus position (east - originEast, -(north - originNorth)) driving
 // continuous CDLOD vertex + normal geomorphing across near chunks and far clipmap rings.
 uniform vec2 terrain_focus = vec2(0.0);
-// European summer biome micro-detail atlas (8 seamless 512x512 linear layers; Approach A).
+// European summer biome micro-detail atlas (10 seamless 512x512 linear layers; Spec 0043 + 0045).
 uniform sampler2DArray ground_detail_albedo_arr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray ground_detail_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float ground_detail_enabled = 0.0;
@@ -111,6 +111,13 @@ uniform float weather_wetness = 0.0;
 uniform float weather_puddles = 0.0;
 uniform float weather_snow = 0.0;
 uniform float weather_flow_time = 0.0;
+// Sliding 7x7 structure/road/urban ground surface mask (Spec 0045 Milestone B2).
+uniform sampler2DArray ground_mask_pages : filter_linear_mipmap, repeat_disable;
+uniform sampler2D ground_mask_lookup : filter_nearest, repeat_disable;
+uniform float ground_mask_enabled = 0.0;
+uniform float ground_mask_cell_size = 2000.0;
+uniform vec2 ground_mask_origin = vec2(0.0);
+uniform vec2 ground_mask_first_cell = vec2(0.0);
 #ifdef TERRAIN_ROCK_SURFACE
 // Render-origin wrapped modulo 4096 m (computed in double on CPU) so world-locked rock
 // UVs stay stationary across floating-origin rebases with sub-mm precision.
@@ -289,6 +296,40 @@ vec4 sample_canopy_grad(vec2 pos, vec2 dpx, vec2 dpy) {
         return textureGrad(canopy_east_tex, uv_east, dpx / canopy_east_rect.zw, dpy / canopy_east_rect.zw);
     }
     return vec4(0.0);
+}
+
+// Periodic 10,240 m Voronoi field parcels (64 x 160 m cells) and 4 rational orthogonal
+// rotations (0, 90, +36.87, -36.87 deg) so plough furrows wrap cleanly on origin rebases.
+void sample_parcel_voronoi(vec2 det_xz, out vec2 parcel_id, out float edge_fac) {
+    vec2 gp = det_xz * (1.0 / 160.0);
+    vec2 ip = floor(gp);
+    vec2 fp = fract(gp);
+    float d1 = 8.0;
+    float d2 = 8.0;
+    parcel_id = mod(ip, 64.0);
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            vec2 off = vec2(float(x), float(y));
+            vec2 cid = mod(ip + off, 64.0);
+            vec2 o = off + vec2(0.22) + 0.56 * vec2(hash12(cid), hash12(cid + vec2(37.1, 19.3))) - fp;
+            float d = dot(o, o);
+            if (d < d1) {
+                d2 = d1;
+                d1 = d;
+                parcel_id = cid;
+            } else if (d < d2) {
+                d2 = d;
+            }
+        }
+    }
+    edge_fac = 1.0 - smoothstep(0.0, 0.085, sqrt(max(d2, 0.0)) - sqrt(max(d1, 0.0)));
+}
+
+mat2 parcel_furrow_rot(int q) {
+    if (q == 1) return mat2(vec2(0.0, 1.0), vec2(-1.0, 0.0));
+    if (q == 2) return mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+    if (q == 3) return mat2(vec2(0.8, -0.6), vec2(0.6, 0.8));
+    return mat2(vec2(1.0, 0.0), vec2(0.0, 1.0));
 }
 
 // Dual-octave world-locked sampling for one ground micro-detail biome slice.
@@ -740,10 +781,65 @@ void fragment() {
     float grey = dot(albedo, vec3(0.299, 0.587, 0.114));
     albedo = mix(albedo, vec3(grey), landcover.b * 0.22);
 
-    // European summer biome micro-detail atlas (ADR-0025 / Spec 0043):
+    // Sliding 7x7 ground surface mask lookup (Spec 0045 Milestone B2):
+    // R = building footprint + 8 m contact-AO, G = urban lot/courtyard,
+    // B = road/rail verge, A = industrial/railyard subtype.
+    vec4 gm = vec4(0.0);
+    float gm_fade = 0.0;
+    if (ground_mask_enabled > 0.5) {
+        vec2 gm_pos = (source_pos + ground_mask_origin) * vec2(1.0, -1.0) / max(ground_mask_cell_size, 1.0);
+        vec2 gm_dx = dFdx(gm_pos);
+        vec2 gm_dy = dFdy(gm_pos);
+        vec3 gm_to_cam = world_pos - CAMERA_POSITION_WORLD;
+        float gm_dist2 = dot(gm_to_cam, gm_to_cam);
+        if (gm_dist2 < 51840000.0 && water < 0.90) {
+            vec2 gm_page = floor(gm_pos);
+            vec2 gm_off = gm_page - ground_mask_first_cell;
+            if (all(greaterThanEqual(gm_off, vec2(0.0))) && all(lessThan(gm_off, vec2(7.0)))) {
+                ivec2 gm_slot = ivec2(mod(gm_page, vec2(7.0)));
+                if (texelFetch(ground_mask_lookup, gm_slot, 0).r > 0.5) {
+                    vec2 gm_uv = clamp(fract(gm_pos), vec2(0.5 / 512.0), vec2(511.5 / 512.0));
+                    gm = textureGrad(ground_mask_pages, vec3(gm_uv, float(gm_slot.x + gm_slot.y * 7)),
+                        gm_dx, gm_dy);
+                    float gm_dist = sqrt(gm_dist2);
+                    gm_fade = (1.0 - smoothstep(4200.0, 7200.0, gm_dist))
+                        * (1.0 - smoothstep(0.05, 0.85, water))
+                        * (1.0 - crown_grain * 0.85)
+                        * mix(1.0, 0.45, canopy_winter_amount);
+                }
+            }
+        }
+    }
+    float bldg_ao = gm.r * gm_fade;
+    float urban_lot = gm.g * gm_fade;
+    float road_verge = gm.b * gm_fade;
+    float urban_ind = gm.a;
+
+    if (urban_lot > 0.03) {
+        // Suppress bright neutral Sentinel-2 modern roofs/concrete aprons under 1940s towns,
+        // while guarding airfield runways inside local_weight.
+        vec3 u_srgb = sqrt(max(albedo, vec3(0.0)));
+        float u_luma = dot(u_srgb, vec3(0.299, 0.587, 0.114));
+        float u_max = max(u_srgb.r, max(u_srgb.g, u_srgb.b));
+        float u_min = min(u_srgb.r, min(u_srgb.g, u_srgb.b));
+        float u_sat = (u_max - u_min) / max(u_max, 0.001);
+        float ghost = smoothstep(0.03, 0.35, urban_lot)
+            * smoothstep(0.24, 0.42, u_luma)
+            * (1.0 - smoothstep(0.20, 0.38, u_sat))
+            * (1.0 - local_weight * 0.85);
+        if (ghost > 0.002) {
+            float cur_lin = max(dot(albedo, vec3(0.2126, 0.7152, 0.0722)), 0.001);
+            float tgt_lin = mix(cur_lin, 0.105, 0.72);
+            vec3 suppressed = albedo * (tgt_lin / cur_lin);
+            vec3 stone_muted = vec3(dot(suppressed, vec3(0.35))) * vec3(1.02, 0.97, 0.90);
+            albedo = mix(albedo, mix(suppressed, stone_muted, 0.30), ghost);
+        }
+    }
+
+    // European summer biome micro-detail atlas (ADR-0025 / Spec 0043 + 0045):
     // 3-octave world-locked sampling (6.4 m close, 32 m near, 136.5 m mid) out to 5.5 km
     // (normals to 3.2 km), plus a 1-tap 682.7 m rotated midground macro breakup (1.2-14 km)
-    // to eliminate airbrushed 30-120 m Sentinel-2 hills without extra per-frame VRAM/ALU overhead.
+    // with urban lot slices (8, 9), road verges (7), and rotated per-parcel arable furrows.
     float gd_roughness = 0.90;
     float gd_rough_w = 0.0;
     if (ground_detail_enabled > 0.5 && crown_grain < 0.99 && water < 0.95 && canopy_edge <= 0.90) {
@@ -811,7 +907,10 @@ void fragment() {
                 float w6 = max(coast_elev * coast_sand * 1.35, smoothstep(0.02, 0.35, water) * 0.95);
                 float w7 = max(landcover.b * 1.25,
                     (1.0 - smoothstep(0.0, 0.03, p_green)) * (1.0 - smoothstep(0.10, 0.24, p_sat))
-                    * smoothstep(0.25, 0.58, p_luma) * flat_fac * 0.85);
+                    * smoothstep(0.25, 0.58, p_luma) * flat_fac * 0.85)
+                    + road_verge * 1.45 * (1.0 - urban_lot * 0.65);
+                float w8 = urban_lot * (1.0 - urban_ind * 0.85) * 2.25;
+                float w9 = urban_lot * urban_ind * 2.40;
 
                 // Select top-2 dominant biome slices in registers (zero dynamic array indexing).
                 int idx0 = 0; float top0 = w0;
@@ -829,6 +928,10 @@ void fragment() {
                 else if (w6 > top1) { idx1 = 6; top1 = w6; }
                 if (w7 > top0) { idx1 = idx0; top1 = top0; idx0 = 7; top0 = w7; }
                 else if (w7 > top1) { idx1 = 7; top1 = w7; }
+                if (w8 > top0) { idx1 = idx0; top1 = top0; idx0 = 8; top0 = w8; }
+                else if (w8 > top1) { idx1 = 8; top1 = w8; }
+                if (w9 > top0) { idx1 = idx0; top1 = top0; idx0 = 9; top0 = w9; }
+                else if (w9 > top1) { idx1 = 9; top1 = w9; }
 
                 float w_sum = max(top0 + top1, 0.0001);
                 float r1 = top1 / w_sum;
@@ -845,6 +948,8 @@ void fragment() {
                     * smoothstep(0.45, 0.68, p_luma)
                     * (1.0 - smoothstep(0.06, 0.15, p_sat));
                 float local_scale = mix(1.0, 0.68, local_weight) * (1.0 - runway_guard * 0.75);
+                local_scale = mix(local_scale, 1.0 - runway_guard * 0.75,
+                    smoothstep(0.10, 0.50, urban_lot) * 0.65);
                 float env_scale = (1.0 - crown_grain)
                     * (1.0 - smoothstep(0.05, 0.85, water))
                     * (1.0 - gd_snow * 0.72)
@@ -858,36 +963,67 @@ void fragment() {
                     const float GD_S_MID = 75.0 / 10240.0; // 136.533 m exact wrap period
                     const mat2 GD_ROT_MID = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)); // exact 36.87 deg
 
-                    vec2 uv_n = det_xz * GD_S_NEAR;
-                    vec2 dx_n = dx * GD_S_NEAR;
-                    vec2 dy_n = dy * GD_S_NEAR;
-                    vec2 uv_m = (GD_ROT_MID * det_xz) * GD_S_MID;
-                    vec2 dx_m = (GD_ROT_MID * dx) * GD_S_MID;
-                    vec2 dy_m = (GD_ROT_MID * dy) * GD_S_MID;
+                    vec2 parcel_id = vec2(0.0);
+                    float parcel_edge = 0.0;
+                    float parcel_tone = 1.0;
+                    bool parcel_rot_active = (idx0 == 1) && urban_lot < 0.20 && water < 0.15
+                        && canopy_edge < 0.25 && local_weight < 0.40 && gd_cam_dist < 5500.0;
+                    mat2 p_rot = mat2(vec2(1.0, 0.0), vec2(0.0, 1.0));
+                    vec2 det_xz_use = det_xz;
+                    vec2 dx_use = dx;
+                    vec2 dy_use = dy;
+                    if (parcel_rot_active) {
+                        sample_parcel_voronoi(det_xz, parcel_id, parcel_edge);
+                        int pq = int(floor(hash12(parcel_id + vec2(7.3, 13.9)) * 4.0)) & 3;
+                        p_rot = parcel_furrow_rot(pq);
+                        det_xz_use = p_rot * det_xz;
+                        dx_use = p_rot * dx;
+                        dy_use = p_rot * dy;
+                        parcel_tone = mix(0.94, 1.06, hash12(parcel_id + vec2(41.7, 5.2)));
+                    }
+
+                    vec2 uv_n0 = det_xz_use * GD_S_NEAR;
+                    vec2 dx_n0 = dx_use * GD_S_NEAR;
+                    vec2 dy_n0 = dy_use * GD_S_NEAR;
+                    vec2 uv_m0 = (GD_ROT_MID * det_xz_use) * GD_S_MID;
+                    vec2 dx_m0 = (GD_ROT_MID * dx_use) * GD_S_MID;
+                    vec2 dy_m0 = (GD_ROT_MID * dy_use) * GD_S_MID;
 
                     bool gd_normals = gd_cam_dist < 3200.0;
                     vec4 det_val;
                     vec2 pert_xz;
-                    sample_ground_detail_slice(idx0, uv_n, dx_n, dy_n, uv_m, dx_m, dy_m,
+                    sample_ground_detail_slice(idx0, uv_n0, dx_n0, dy_n0, uv_m0, dx_m0, dy_m0,
                         near_w, mid_w, gd_normals, det_val, pert_xz);
+                    if (close_w > 0.01) {
+                        vec2 uv_c = det_xz_use * GD_S_CLOSE;
+                        vec4 det_c = textureGrad(ground_detail_albedo_arr, vec3(uv_c, float(idx0)),
+                            dx_use * GD_S_CLOSE, dy_use * GD_S_CLOSE);
+                        vec3 rgb_c = clamp(det_val.rgb + (det_c.rgb - vec3(0.5)) * (0.68 * close_w), vec3(0.0), vec3(1.0));
+                        det_val = vec4(rgb_c, mix(det_val.a, det_c.a, close_w * 0.45));
+                        if (gd_normals) {
+                            vec2 tc = textureGrad(ground_detail_normal_arr, vec3(uv_c, float(idx0)),
+                                dx_use * GD_S_CLOSE, dy_use * GD_S_CLOSE).rg * 2.0 - 1.0;
+                            pert_xz += tc * (0.58 * close_w);
+                        }
+                    }
+                    if (parcel_rot_active) {
+                        pert_xz = vec2(
+                            p_rot[0].x * pert_xz.x + p_rot[0].y * pert_xz.y,
+                            p_rot[1].x * pert_xz.x + p_rot[1].y * pert_xz.y);
+                        pert_xz *= (1.0 - parcel_edge * 0.75);
+                    }
                     if (blend1 > 0.08 && gd_cam_dist < 2200.0) {
+                        vec2 uv_n = det_xz * GD_S_NEAR;
+                        vec2 dx_n = dx * GD_S_NEAR;
+                        vec2 dy_n = dy * GD_S_NEAR;
+                        vec2 uv_m = (GD_ROT_MID * det_xz) * GD_S_MID;
+                        vec2 dx_m = (GD_ROT_MID * dx) * GD_S_MID;
+                        vec2 dy_m = (GD_ROT_MID * dy) * GD_S_MID;
                         vec4 det_b;
                         vec2 pert_b;
                         sample_ground_detail_slice(idx1, uv_n, dx_n, dy_n, uv_m, dx_m, dy_m,
                             near_w, mid_w, false, det_b, pert_b);
                         det_val = mix(det_val, det_b, blend1);
-                    }
-                    if (close_w > 0.01) {
-                        vec2 uv_c = det_xz * GD_S_CLOSE;
-                        vec4 det_c = textureGrad(ground_detail_albedo_arr, vec3(uv_c, float(idx0)),
-                            dx * GD_S_CLOSE, dy * GD_S_CLOSE);
-                        vec3 rgb_c = clamp(det_val.rgb + (det_c.rgb - vec3(0.5)) * (0.68 * close_w), vec3(0.0), vec3(1.0));
-                        det_val = vec4(rgb_c, mix(det_val.a, det_c.a, close_w * 0.45));
-                        if (gd_normals) {
-                            vec2 tc = textureGrad(ground_detail_normal_arr, vec3(uv_c, float(idx0)),
-                                dx * GD_S_CLOSE, dy * GD_S_CLOSE).rg * 2.0 - 1.0;
-                            pert_xz += tc * (0.58 * close_w);
-                        }
                     }
 
                     float micro_strength = oct_fade * env_scale;
@@ -895,6 +1031,9 @@ void fragment() {
                         vec3(1.0) + (det_val.rgb - vec3(0.5)) * (2.0 * 1.35 * micro_strength),
                         vec3(0.42), vec3(1.62));
                     albedo *= det_mod;
+                    if (parcel_rot_active) {
+                        albedo *= parcel_tone * (1.0 - parcel_edge * 0.14 * oct_fade);
+                    }
 
                     gd_roughness = det_val.a;
                     gd_rough_w = micro_strength * 0.82;
@@ -920,6 +1059,15 @@ void fragment() {
                 }
             }
         }
+    }
+
+    if (road_verge > 0.02) {
+        albedo = mix(albedo, albedo * vec3(0.86, 0.83, 0.78), road_verge * (1.0 - urban_lot * 0.55) * 0.35);
+    }
+    if (bldg_ao > 0.01) {
+        albedo *= mix(1.0, 0.56, bldg_ao);
+        gd_roughness = max(gd_roughness, mix(gd_roughness, 0.92, bldg_ao));
+        gd_rough_w = max(gd_rough_w, bldg_ao * 0.65);
     }
 
     // Sample the pack's bank footprint on the actual terrain surface, so it

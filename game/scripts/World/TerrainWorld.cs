@@ -237,6 +237,8 @@ public sealed partial class TerrainWorld : Node3D
         "5_mediterranean_dry",
         "6_coastal_dune_marsh",
         "7_rural_soil_track",
+        "8_urban_residential",
+        "9_urban_industrial",
     ];
     private static Texture2DArray? _cachedGroundDetailAlbedo;
     private static Texture2DArray? _cachedGroundDetailNormal;
