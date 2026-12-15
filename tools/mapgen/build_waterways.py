@@ -474,6 +474,79 @@ def triangulate(geometry):
     return triangles
 
 
+def refine_long_edges(coords, indices: list[int], max_edge: float = 300.0,
+                      max_passes: int = 12) -> tuple[list[tuple[float, float]], list[int]]:
+    """Conformally bisect any triangle edge longer than ``max_edge`` metres.
+
+    Preserves existing vertex indices ``0..len(coords)-1`` (so ``quay_edges`` stay
+    valid) and never splits boundary edges already segmentized to ``<= 40 m``.
+    """
+    pts = list(coords)
+    tris = list(indices)
+    limit_sq = max_edge * max_edge
+    for _ in range(max_passes):
+        edge_mid: dict[tuple[int, int], int] = {}
+        for t in range(0, len(tris), 3):
+            a, b, c = tris[t], tris[t + 1], tris[t + 2]
+            for u, v in ((a, b), (b, c), (c, a)):
+                key = (u, v) if u < v else (v, u)
+                if key in edge_mid:
+                    continue
+                pu, pv = pts[u], pts[v]
+                dx, dy = pv[0] - pu[0], pv[1] - pu[1]
+                if dx * dx + dy * dy > limit_sq:
+                    edge_mid[key] = len(pts)
+                    pts.append(((pu[0] + pv[0]) * 0.5, (pu[1] + pv[1]) * 0.5))
+        if not edge_mid:
+            break
+        new_tris: list[int] = []
+        for t in range(0, len(tris), 3):
+            v0, v1, v2 = tris[t], tris[t + 1], tris[t + 2]
+            m0 = edge_mid.get((v0, v1) if v0 < v1 else (v1, v0), -1)
+            m1 = edge_mid.get((v1, v2) if v1 < v2 else (v2, v1), -1)
+            m2 = edge_mid.get((v2, v0) if v2 < v0 else (v0, v2), -1)
+            mask = (1 if m0 >= 0 else 0) | (2 if m1 >= 0 else 0) | (4 if m2 >= 0 else 0)
+            if mask == 0:
+                new_tris.extend((v0, v1, v2))
+            elif mask == 1:
+                new_tris.extend((v0, m0, v2, m0, v1, v2))
+            elif mask == 2:
+                new_tris.extend((v0, v1, m1, v0, m1, v2))
+            elif mask == 4:
+                new_tris.extend((v0, v1, m2, m2, v1, v2))
+            elif mask == 3:
+                p_m0, p_v2 = pts[m0], pts[v2]
+                p_v0, p_m1 = pts[v0], pts[m1]
+                d02 = (p_m0[0] - p_v2[0]) ** 2 + (p_m0[1] - p_v2[1]) ** 2
+                d10 = (p_v0[0] - p_m1[0]) ** 2 + (p_v0[1] - p_m1[1]) ** 2
+                if d02 <= d10:
+                    new_tris.extend((v0, m0, v2, m0, v1, m1, m0, m1, v2))
+                else:
+                    new_tris.extend((v0, m0, m1, m0, v1, m1, v0, m1, v2))
+            elif mask == 6:
+                p_m1, p_v0 = pts[m1], pts[v0]
+                p_v1, p_m2 = pts[v1], pts[m2]
+                d10 = (p_m1[0] - p_v0[0]) ** 2 + (p_m1[1] - p_v0[1]) ** 2
+                d21 = (p_v1[0] - p_m2[0]) ** 2 + (p_v1[1] - p_m2[1]) ** 2
+                if d10 <= d21:
+                    new_tris.extend((v0, v1, m1, m1, v2, m2, v0, m1, m2))
+                else:
+                    new_tris.extend((v0, v1, m2, v1, m1, m2, m2, m1, v2))
+            elif mask == 5:
+                p_m2, p_v1 = pts[m2], pts[v1]
+                p_v2, p_m0 = pts[v2], pts[m0]
+                d21 = (p_m2[0] - p_v1[0]) ** 2 + (p_m2[1] - p_v1[1]) ** 2
+                d02 = (p_v2[0] - p_m0[0]) ** 2 + (p_v2[1] - p_m0[1]) ** 2
+                if d21 <= d02:
+                    new_tris.extend((v0, m0, m2, m0, v1, m2, m2, v1, v2))
+                else:
+                    new_tris.extend((v0, m0, m2, m0, v1, v2, m0, v2, m2))
+            else:
+                new_tris.extend((v0, m0, m2, m0, v1, m1, m2, m1, v2, m0, m1, m2))
+        tris = new_tris
+    return pts, tris
+
+
 def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sample,
                 *, docks=(), engineered=(), cities=(), bars=(), ownership=None):
     bank_index = STRtree(banks)
@@ -555,6 +628,7 @@ def write_tiles(output, extent, banks, lakes, lake_heights, chains, heights, sam
                                     quay_edges.extend((vertices[a], vertices[b]))
             if not indices:
                 continue
+            vertices, indices = refine_long_edges(vertices, indices, max_edge=300.0)
             points = [Point(p) for p in vertices]
             nearest = line_index.nearest(points) if lines else [None] * len(points)
             payload = bytearray(struct.pack("<4sII", b"WS01", len(vertices), len(indices)))
