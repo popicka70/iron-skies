@@ -16,6 +16,7 @@ related_adrs:
   - "0014"
   - "0024"
   - "0025"
+  - "0026"
 related_specs:
   - "0015"
   - "0029"
@@ -32,6 +33,12 @@ related_specs:
   - "0045"
   - "0046"
   - "0047"
+  - "0048"
+  - "0049"
+  - "0050"
+  - "0051"
+  - "0052"
+  - "0053"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -75,6 +82,7 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - **Do not enable Godot's `separate` rendering thread (spec 0038 L5):** A/B tested on Godot 4.7.2 (`--render-thread separate`): Godot marks it experimental, `ViewportGetMeasuredRenderTime*` forces per-frame `RenderingServer` thread sync (`_Process` `0.41 → 17.50 ms` on storm Ultra VSync on), `VolumetricCloudsCompositorEffect` leaks RD RIDs at exit (`free_rid` must run on render thread), and p50/p99/max all regressed (`19.5 → 27.4 ms` clear Ultra max, `64.0 ms` hitch on High VSync on). Keep `Safe` (default).
 - **`flock … dotnet build` keeps the lock (spec 0038):** the Roslyn compiler server started by a build inherits the lock descriptor. Build and test with `--disable-build-servers`, and run the gate with `UseSharedCompilation=false MSBUILDDISABLENODEREUSE=1` when it must hold `/tmp/iron-skies-gpu.lock`.
 - **Turning + camera-swing city stutter resolution & `.NET` verdict (spec 0042, 2026-12-15, [verdict report](../perf/0042-dotnet-verdict-2026-12-14.md)):** Owner baseline (`tools/launch.sh --record`, Brussels `Medium` VRR fullscreen, `8.8` hitches/min, `200.86 ms` max) came from `TiledDetailTerrain` `30 m` orbit thrashing (`352.4 MB` dropped arrays, `8` GC hitches), lazy frame-29 3D cockpit creation + JIT (`172.60 ms`), per-tick `phys_vis_ms`, `StructureStreamer` LOH `List` doublings (`2.82 / 5.63 MB`), and missing multi-aircraft obstacle prewarm (`S3`). Fixed across S2–S4b (`639810ee`): `0–2` hitches/min Brussels (`max 10.80–11.48 ms`, `0` bursts, `alloc 0.41 / 2.47 MB/s`), `1–3` hitches/min London (`max 10.70–13.84 ms`, `0` bursts, `alloc 0.32 / 3.28–3.35 MB/s`), and owner confirmation flights (`20261214-231257`/`231416`: `120–125 fps`, `0` bursts, `0` obstacle loads, `|shown_ms - engine_ms| <= 0.005 ms`, `0` GC/streaming/physics/GPU hitches in `231416`). **Diagnostic lesson:** when `frame_ms` and `shown_ms` are flat during zoomed-in turns, toggle head tracking with `F8` to isolate external OpenTrack `neuralnet` webcam cadence (`~20–25 Hz` bursts inside `250 Hz` UDP). `.NET` verdict: keep C# + `DOTNET_GCgen0size=0x400000` (`512 MiB` still triggers `35.9–41.4 ms` Gen1 pauses; `4.1–5.8 ms` Gen1 floor hides behind GPU slack); `StructureCell.Decode` and `FarTerrainLod` are the named bounded native fallback candidates if Gen1 pauses ever breach `6 ms`.
+- **Coastline staircasing, offshore sea triangles, Dover chalk blindspot & London LOD ring ([ADR-0026](../adr/0026-europe-coastal-canopy-and-baked-lod-imagery.md), [Specs 0048](../specs/0048-southern-england-coastlines-sea-and-cliffs.md)–[0050](../specs/0050-southern-england-baked-lod-imagery-pilot.md)):** Verified four terrain/water root causes: (1) `WaterMaskLoader.CreateTexture` generates mipmaps on the `125 m/px` `polder-mask.json` RGB grid and `water_plane.gdshader` samples `mask_tex` with `filter_nearest_mipmap` + binary `discard`, cutting `250–500 m` square stairs into Solent/Portsmouth/Thames shorelines; (2) `TerrainWorld.MeshBuilder.cs` (`MeshWaterHeight`) snaps `seaHeight <= 0.5 m` discontinuously to `-10.0 m` on fixed `b-c` diagonals, while coarse `FarTerrainLod`/LOD 2–3 triangles straddling coastal outliers or oversized `.water` estuary triangles (`6_31.water` `1,961 m`) stay inside `water_plane.gdshader`'s `0.03–3.4 m` `surf_foam` band; (3) `RockChunkMinHeightMeters` (`250 m`) + `sin_slope > 0.52` × `ortho_bare` + single dark alpine tint miss `~105 m` Dover chalk cliffs; (4) `europe-30m-tiles-1944/ortho/tile_31_35.jpg.bin` (London) is `119.8 m/px`, exposing a stark circular boundary outside `StructureStreamer` (`4–6 km` / `14–21 km`) & `TerrainGroundMaskCache` (`4.2–7.2 km`). Baked distant-LOD bitmaps must bake **sun-neutral albedo + sky-hemisphere AO only** (zero directional sun shadows).
 
 ## Key Entry Points
 
