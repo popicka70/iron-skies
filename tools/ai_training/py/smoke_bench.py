@@ -22,6 +22,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-steps", type=int, default=1800)
     parser.add_argument("--scenario", type=int, default=1, choices=sorted(SCENARIO_NAMES))
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--min-rate",
+        type=float,
+        default=10_000.0,
+        help="fail if throughput falls below this decisions/s rate (0 to disable)",
+    )
     args = parser.parse_args(argv)
 
     rng = np.random.default_rng(args.seed)
@@ -56,6 +62,12 @@ def main(argv: list[str] | None = None) -> int:
         f"threads={args.threads} steps={args.steps} ({decisions:,} decisions in {elapsed:.3f}s -> "
         f"{rate:,.0f} decisions/s, hash[0]={int(last_hashes[0]):016X})"
     )
+    if args.min_rate > 0.0 and rate < args.min_rate:
+        print(
+            f"smoke_bench FAIL: measured {rate:,.0f} decisions/s < min-rate {args.min_rate:,.0f}",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
