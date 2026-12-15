@@ -187,9 +187,11 @@ public sealed partial class Launcher : Control
     private Button _keysFirstButton = null!;
     private Button _keysResetButton = null!;
     private Button _keysBackButton = null!;
+    private Button _keysCaptureClearButton = null!;
     private Button _hotasRefreshButton = null!;
     private Button _hotasResetButton = null!;
     private Button _hotasBackButton = null!;
+    private Button _hotasCaptureClearButton = null!;
     private ColorRect _background = null!;
     private readonly List<PanelContainer> _overlayPanels = new();
     private readonly List<(Control Control, int BaseFontSize)> _scaledFontControls = new();

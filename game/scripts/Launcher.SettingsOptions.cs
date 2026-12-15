@@ -480,12 +480,14 @@ public sealed partial class Launcher : Control
             if (_keysColActionLabel is not null) _keysColActionLabel.Text = LocalizationService.Tr("settings.keys.col_action");
             if (_keysColKeyboardLabel is not null) _keysColKeyboardLabel.Text = LocalizationService.Tr("settings.keys.col_keyboard");
             if (_keysColJoystickLabel is not null) _keysColJoystickLabel.Text = LocalizationService.Tr("settings.keys.col_joystick");
+            if (_keysCaptureClearButton is not null) _keysCaptureClearButton.Text = LocalizationService.Tr("settings.keys.clear_binding");
             for (int i = 0; i < _keyJoyClearButtons.Count; i++)
             {
                 _keyJoyClearButtons[i].Text = LocalizationService.Tr("settings.hotas.clear");
             }
             if (_keysResetButton is not null) _keysResetButton.Text = LocalizationService.Tr("settings.reset_defaults");
             if (_keysBackButton is not null) _keysBackButton.Text = LocalizationService.Tr("menu.back");
+            if (_hotasCaptureClearButton is not null) _hotasCaptureClearButton.Text = LocalizationService.Tr("settings.keys.clear_binding");
             RefreshKeyBindings();
 
             if (_hotasTitleLabel is not null) _hotasTitleLabel.Text = LocalizationService.Tr("settings.hotas_title");

@@ -145,9 +145,20 @@ public static class FlightInput
         }
     }
 
+    public static void Clear(FlightAction action)
+    {
+        Keys[action] = Key.None;
+        Modifiers[action] = FlightModifiers.None;
+    }
+
     public static FlightAction? Find(
         FlightAction except, Key key, FlightModifiers modifiers)
     {
+        if (key == Key.None)
+        {
+            return null;
+        }
+
         foreach ((FlightAction action, Key bound) in Keys)
         {
             if (action != except && bound == key
@@ -253,13 +264,22 @@ public static class FlightInput
         }
     }
 
-    public static bool Pressed(FlightAction action) =>
-        Input.IsPhysicalKeyPressed(Get(action))
-        && CurrentModifiers() == GetModifiers(action);
+    public static bool Pressed(FlightAction action)
+    {
+        Key key = Get(action);
+        return key != Key.None
+            && Input.IsPhysicalKeyPressed(key)
+            && CurrentModifiers() == GetModifiers(action);
+    }
 
     public static string KeyName(FlightAction action)
     {
         Key key = Get(action);
+        if (key == Key.None)
+        {
+            return "Not bound";
+        }
+
         string text = OS.GetKeycodeString(key);
         if (string.IsNullOrEmpty(text))
         {

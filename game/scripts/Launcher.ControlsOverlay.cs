@@ -204,14 +204,29 @@ public sealed partial class Launcher : Control
             hotasVerticalFocus.Add(bind);
         }
 
+        var hotasStatusRow = new HBoxContainer();
+        hotasStatusRow.AddThemeConstantOverride("separation", 8);
+        content.AddChild(hotasStatusRow);
         _hotasStatus = new Label
         {
             Text = LocalizationService.Tr("settings.hotas.hint"),
             HorizontalAlignment = HorizontalAlignment.Center,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         };
         RegisterFontScale(_hotasStatus, 12);
         _hotasStatus.AddThemeColorOverride("font_color", new Color(0.85f, 0.75f, 0.55f));
-        content.AddChild(_hotasStatus);
+        hotasStatusRow.AddChild(_hotasStatus);
+
+        _hotasCaptureClearButton = new Button
+        {
+            Text = LocalizationService.Tr("settings.keys.clear_binding"),
+            CustomMinimumSize = new Vector2(110.0f, 24.0f),
+            Visible = false,
+        };
+        RegisterFontScale(_hotasCaptureClearButton, 12);
+        _hotasCaptureClearButton.Pressed += ClearActiveHotasCapture;
+        hotasStatusRow.AddChild(_hotasCaptureClearButton);
 
         var bottom = new HBoxContainer();
         bottom.AddThemeConstantOverride("separation", 8);
@@ -304,6 +319,7 @@ public sealed partial class Launcher : Control
         _hotasBindingButton = button;
         button.Text = LocalizationService.Tr("settings.hotas.move_axis");
         _hotasStatus!.Text = LocalizationService.Tr("settings.hotas.move_axis_for", HotasInput.AxisLabel(action));
+        _hotasCaptureClearButton.Visible = true;
     }
 
     private void BeginHotasButtonBind(HotasButton action, Button button)
@@ -315,6 +331,7 @@ public sealed partial class Launcher : Control
         _hotasBindingButton = button;
         button.Text = LocalizationService.Tr("settings.hotas.press_button");
         _hotasStatus!.Text = LocalizationService.Tr("settings.hotas.press_button_for", HotasInput.ButtonLabel(action));
+        _hotasCaptureClearButton.Visible = true;
     }
 
     private void CancelHotasCapture()
@@ -322,6 +339,32 @@ public sealed partial class Launcher : Control
         _awaitingHotasAxis = null;
         _awaitingHotasButton = null;
         _hotasBindingButton = null;
+        if (_hotasCaptureClearButton is not null)
+        {
+            _hotasCaptureClearButton.Visible = false;
+        }
+        RefreshHotas();
+    }
+
+    private void ClearActiveHotasCapture()
+    {
+        if (_awaitingHotasAxis is { } axis)
+        {
+            HotasInput.ClearAxis(axis);
+            GameSettings.Save();
+            _hotasStatus!.Text = LocalizationService.Tr("settings.keys.cleared", HotasInput.AxisLabel(axis));
+        }
+        else if (_awaitingHotasButton is { } button)
+        {
+            HotasInput.ClearButton(button);
+            GameSettings.Save();
+            _hotasStatus!.Text = LocalizationService.Tr("settings.keys.cleared", HotasInput.ButtonLabel(button));
+        }
+
+        _awaitingHotasAxis = null;
+        _awaitingHotasButton = null;
+        _hotasBindingButton = null;
+        _hotasCaptureClearButton.Visible = false;
         RefreshHotas();
     }
 
@@ -492,14 +535,16 @@ public sealed partial class Launcher : Control
             clearJoy.Pressed += () =>
             {
                 CancelRebind();
+                FlightInput.Clear(captured);
                 if (HotasInput.TryGetHotasButton(captured, out HotasButton mapped))
                 {
                     HotasInput.ClearButton(mapped);
-                    GameSettings.Save();
-                    RefreshKeyBindings();
-                    RefreshHotas();
-                    _keysStatus!.Text = LocalizationService.Tr("settings.keys.joy_cleared", FlightInput.Label(captured));
                 }
+
+                GameSettings.Save();
+                RefreshKeyBindings();
+                RefreshHotas();
+                _keysStatus!.Text = LocalizationService.Tr("settings.keys.cleared", FlightInput.Label(captured));
             };
             _keyJoyClearButtons.Add(clearJoy);
             grid.AddChild(clearJoy);
@@ -512,14 +557,29 @@ public sealed partial class Launcher : Control
             }
         }
 
+        var keysStatusRow = new HBoxContainer();
+        keysStatusRow.AddThemeConstantOverride("separation", 8);
+        content.AddChild(keysStatusRow);
         _keysStatus = new Label
         {
             Text = "",
             HorizontalAlignment = HorizontalAlignment.Center,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         };
         RegisterFontScale(_keysStatus, 13);
         _keysStatus.AddThemeColorOverride("font_color", new Color(0.85f, 0.75f, 0.55f));
-        content.AddChild(_keysStatus);
+        keysStatusRow.AddChild(_keysStatus);
+
+        _keysCaptureClearButton = new Button
+        {
+            Text = LocalizationService.Tr("settings.keys.clear_binding"),
+            CustomMinimumSize = new Vector2(110.0f, 24.0f),
+            Visible = false,
+        };
+        RegisterFontScale(_keysCaptureClearButton, 12);
+        _keysCaptureClearButton.Pressed += ClearActiveKeyRebind;
+        keysStatusRow.AddChild(_keysCaptureClearButton);
 
         var reset = new Button
         {
@@ -587,6 +647,7 @@ public sealed partial class Launcher : Control
         _rebindButton = button;
         button.Text = LocalizationService.Tr("settings.keys.press_key_or_button");
         _keysStatus!.Text = LocalizationService.Tr("settings.keys.press_key_or_button_for", FlightInput.Label(action));
+        _keysCaptureClearButton.Visible = true;
     }
 
     private void BeginKeyJoyBind(FlightAction action, Button button)
@@ -597,6 +658,35 @@ public sealed partial class Launcher : Control
         _rebindJoyButton = button;
         button.Text = LocalizationService.Tr("settings.hotas.press_button");
         _keysStatus!.Text = LocalizationService.Tr("settings.hotas.press_button_for", FlightInput.Label(action));
+        _keysCaptureClearButton.Visible = true;
+    }
+
+    private void ClearActiveKeyRebind()
+    {
+        if (_rebindAction is { } keyAction)
+        {
+            FlightInput.Clear(keyAction);
+            GameSettings.Save();
+            _keysStatus!.Text = LocalizationService.Tr("settings.keys.key_cleared", FlightInput.Label(keyAction));
+        }
+        else if (_rebindJoyAction is { } joyAction)
+        {
+            if (HotasInput.TryGetHotasButton(joyAction, out HotasButton hb))
+            {
+                HotasInput.ClearButton(hb);
+                GameSettings.Save();
+            }
+
+            _keysStatus!.Text = LocalizationService.Tr("settings.keys.joy_cleared", FlightInput.Label(joyAction));
+        }
+
+        _rebindAction = null;
+        _rebindButton = null;
+        _rebindJoyAction = null;
+        _rebindJoyButton = null;
+        _keysCaptureClearButton.Visible = false;
+        RefreshKeyBindings();
+        RefreshHotas();
     }
 
     private void ShowKeys()
@@ -617,12 +707,22 @@ public sealed partial class Launcher : Control
     {
         if (_awaitingHotasAxis is not null)
         {
-            if (@event is InputEventKey escape && escape.Pressed
-                && (escape.Keycode == Key.Escape || escape.PhysicalKeycode == Key.Escape))
+            if (@event is InputEventKey key && key.Pressed && !key.Echo)
             {
-                CancelHotasCapture();
-                GetViewport().SetInputAsHandled();
-                return;
+                Key code = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode;
+                if (code == Key.Escape)
+                {
+                    CancelHotasCapture();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+
+                if (code is Key.Delete or Key.Backspace)
+                {
+                    ClearActiveHotasCapture();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
             }
 
             if (@event is InputEventJoypadMotion motion
@@ -634,6 +734,7 @@ public sealed partial class Launcher : Control
                 _hotasStatus!.Text = LocalizationService.Tr("settings.hotas.bound_axis", label);
                 _awaitingHotasAxis = null;
                 _hotasBindingButton = null;
+                _hotasCaptureClearButton.Visible = false;
                 RefreshHotas();
                 GetViewport().SetInputAsHandled();
                 return;
@@ -656,12 +757,22 @@ public sealed partial class Launcher : Control
 
         if (_awaitingHotasButton is not null)
         {
-            if (@event is InputEventKey escape && escape.Pressed
-                && (escape.Keycode == Key.Escape || escape.PhysicalKeycode == Key.Escape))
+            if (@event is InputEventKey key && key.Pressed && !key.Echo)
             {
-                CancelHotasCapture();
-                GetViewport().SetInputAsHandled();
-                return;
+                Key code = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode;
+                if (code == Key.Escape)
+                {
+                    CancelHotasCapture();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+
+                if (code is Key.Delete or Key.Backspace)
+                {
+                    ClearActiveHotasCapture();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
             }
 
             if (@event is InputEventJoypadButton button)
@@ -692,6 +803,7 @@ public sealed partial class Launcher : Control
                     HotasInput.ButtonBindingLabel(target));
                 _awaitingHotasButton = null;
                 _hotasBindingButton = null;
+                _hotasCaptureClearButton.Visible = false;
                 RefreshHotas();
                 return;
             }
@@ -722,12 +834,22 @@ public sealed partial class Launcher : Control
 
         if (_rebindJoyAction is not null)
         {
-            if (@event is InputEventKey escape && escape.Pressed && !escape.Echo
-                && (escape.Keycode == Key.Escape || escape.PhysicalKeycode == Key.Escape))
+            if (@event is InputEventKey key && key.Pressed && !key.Echo)
             {
-                CancelRebind();
-                GetViewport().SetInputAsHandled();
-                return;
+                Key code = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode;
+                if (code == Key.Escape)
+                {
+                    CancelRebind();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+
+                if (code is Key.Delete or Key.Backspace)
+                {
+                    ClearActiveKeyRebind();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
             }
 
             if (@event is InputEventJoypadButton joyBtn)
@@ -773,6 +895,13 @@ public sealed partial class Launcher : Control
             }
 
             FlightModifiers modifiers = FlightInput.ModifiersFor(key);
+            if (modifiers == FlightModifiers.None && code is Key.Delete or Key.Backspace)
+            {
+                ClearActiveKeyRebind();
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+
             FlightAction? conflict = FlightInput.Find(_rebindAction.Value, code, modifiers);
             if (conflict is not null)
             {
@@ -791,6 +920,7 @@ public sealed partial class Launcher : Control
             _keysStatus!.Text = LocalizationService.Tr("settings.keys.saved");
             _rebindAction = null;
             _rebindButton = null;
+            _keysCaptureClearButton.Visible = false;
             GetViewport().SetInputAsHandled();
         }
     }
@@ -825,6 +955,7 @@ public sealed partial class Launcher : Control
         _rebindButton = null;
         _rebindJoyAction = null;
         _rebindJoyButton = null;
+        _keysCaptureClearButton.Visible = false;
         RefreshKeyBindings();
         RefreshHotas();
     }
@@ -872,6 +1003,10 @@ public sealed partial class Launcher : Control
         _rebindButton = null;
         _rebindJoyAction = null;
         _rebindJoyButton = null;
+        if (_keysCaptureClearButton is not null)
+        {
+            _keysCaptureClearButton.Visible = false;
+        }
     }
 
 }
