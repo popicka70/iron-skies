@@ -161,6 +161,9 @@ def build_full_include() -> str:
         "assets/terrain/europe-geodetic-detail-1944/catalog.json",
         "assets/terrain/europe-geodetic-detail-1944/LICENSE-DATA.txt",
         "assets/terrain/europe-geodetic-detail-1944/rgb3600/*.jpg.bin",
+        "assets/terrain/airfield-ortho-1944/manifest.json",
+        "assets/terrain/airfield-ortho-1944/LICENSE-DATA.txt",
+        "assets/terrain/airfield-ortho-1944/*.jpg.bin",
     ))
     return ",".join(dict.fromkeys(entries))
 
@@ -178,6 +181,7 @@ def build_minimal_exclude(theatres_dir: Path = THEATRES) -> str:
     """
     patterns = [
         "tests/*",
+        "assets/terrain/airfield-ortho-1944/*",
         "assets/terrain/europe-*/*",
         "assets/terrain/water-*/*",
     ]
@@ -201,6 +205,7 @@ SERVER_EXCLUDE = ",".join((
     "assets/terrain/europe-geodetic-1944/rgb*/*",
     "assets/terrain/europe-geodetic-detail-1944/*",
     "assets/terrain/water-*/water/*.quays",
+    "assets/terrain/airfield-ortho-1944/*",
     "assets/terrain/*/ortho.jpg*",
     "assets/terrain/*/landcover.png*",
     "assets/aircraft/*/model/*",

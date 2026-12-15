@@ -21,6 +21,7 @@ internal sealed class AirfieldOrthoPack
     private readonly AirfieldOrthoPackCatalog _catalog;
     private readonly Dictionary<string, (Texture2D Texture, Vector4 Rect)> _textures =
         new(StringComparer.OrdinalIgnoreCase);
+    private string? _lastNearestId;
 
     private AirfieldOrthoPack(string directory, AirfieldOrthoPackCatalog catalog)
     {
@@ -109,6 +110,31 @@ internal sealed class AirfieldOrthoPack
         var result = (Texture: (Texture2D)texture, Rect: new Vector4(minX, minZ, w, h));
         _textures[entry.Id] = result;
         return result;
+    }
+
+    public (Texture2D Texture, Vector4 Rect)? TryGetNearestOrtho(
+        double focusEast, double focusNorth, double maxDistanceMeters, out string? activeId)
+    {
+        if (!_catalog.FindNearestWithin(focusEast, focusNorth, maxDistanceMeters, out AirfieldOrthoEntry entry))
+        {
+            if (_lastNearestId is not null)
+            {
+                Evict(_lastNearestId);
+                _lastNearestId = null;
+            }
+
+            activeId = null;
+            return null;
+        }
+
+        if (_lastNearestId is not null && !string.Equals(_lastNearestId, entry.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            Evict(_lastNearestId);
+        }
+
+        _lastNearestId = entry.Id;
+        activeId = entry.Id;
+        return TryGetOrtho(entry.Id, entry.CenterEast, entry.CenterNorth);
     }
 
     public void Evict(string airfieldId)

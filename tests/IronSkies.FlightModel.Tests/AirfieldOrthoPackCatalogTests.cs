@@ -66,4 +66,24 @@ public sealed class AirfieldOrthoPackCatalogTests
         Assert.True(catalog.TryGet("valid-one", out AirfieldOrthoEntry valid));
         Assert.Equal(4.0, valid.ResolutionMeters);
     }
+
+    [Fact]
+    public void FindNearestWithin_ReturnsNearestEntryWithinRadiusOrFalse()
+    {
+        const string json = """
+        {
+          "airfields": [
+            { "id": "af-far", "file": "far.jpg.bin", "centerEast": 10000, "centerNorth": 0, "extentMeters": 4096 },
+            { "id": "af-near", "file": "near.jpg.bin", "centerEast": 1200, "centerNorth": -500, "extentMeters": 4096 }
+          ]
+        }
+        """;
+
+        var catalog = AirfieldOrthoPackCatalog.ParseJson(json);
+
+        Assert.True(catalog.FindNearestWithin(1000.0, 0.0, 12000.0, out AirfieldOrthoEntry nearest));
+        Assert.Equal("af-near", nearest.Id);
+
+        Assert.False(catalog.FindNearestWithin(25000.0, 25000.0, 6000.0, out _));
+    }
 }

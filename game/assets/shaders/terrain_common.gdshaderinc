@@ -72,6 +72,10 @@ uniform int ortho_coarse_tiles = 0;
 uniform sampler2D local_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 local_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 uniform float local_enabled = 0.0;
+// Optional 2-4 m/px open-portal airfield ortho pack (Spec 0047 C2-W2).
+uniform sampler2D airfield_ortho_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 airfield_ortho_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float airfield_ortho_enabled = 0.0;
 uniform float water_wave_strength = 0.14;
 #include "cloud_shadow_map.gdshaderinc"
 // Dynamic sun-projected cumulus cloud shadows (legacy procedural fallback when
@@ -557,6 +561,22 @@ void fragment() {
     if (local_weight > 0.0) {
         vec3 local = textureGrad(local_tex, local_uv, dx / local_rect.zw, dy / local_rect.zw).rgb;
         albedo = mix(albedo, local, local_weight);
+    }
+    if (airfield_ortho_enabled > 0.5) {
+        vec2 af_uv = (source_pos - airfield_ortho_rect.xy) / airfield_ortho_rect.zw;
+        if (all(greaterThan(af_uv, vec2(0.0))) && all(lessThan(af_uv, vec2(1.0)))) {
+            float af_w = inset_weight(af_uv, 0.14);
+            if (af_w > 0.0) {
+                vec3 af_col = textureGrad(airfield_ortho_tex, af_uv,
+                    dx / airfield_ortho_rect.zw, dy / airfield_ortho_rect.zw).rgb;
+                float af_lum = max(dot(af_col, vec3(0.2126, 0.7152, 0.0722)), 0.015);
+                float base_lum = max(dot(albedo, vec3(0.2126, 0.7152, 0.0722)), 0.015);
+                vec3 af_toned = af_col * pow(clamp(base_lum / af_lum, 0.40, 1.25), 0.55);
+                vec3 af_harm = mix(af_toned, albedo * clamp(af_lum / base_lum, 0.58, 1.38), 0.28);
+                albedo = mix(albedo, af_harm, af_w);
+                local_weight = max(local_weight, af_w);
+            }
+        }
     }
     vec3 photo = albedo;
 

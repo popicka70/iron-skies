@@ -24,15 +24,19 @@ public readonly record struct AirfieldOrthoEntry(
 public sealed class AirfieldOrthoPackCatalog
 {
     private readonly Dictionary<string, AirfieldOrthoEntry> _entries;
+    private readonly AirfieldOrthoEntry[] _entryList;
 
     public static AirfieldOrthoPackCatalog Empty { get; } =
-        new(new Dictionary<string, AirfieldOrthoEntry>(StringComparer.OrdinalIgnoreCase));
+        new(new Dictionary<string, AirfieldOrthoEntry>(StringComparer.OrdinalIgnoreCase), Array.Empty<AirfieldOrthoEntry>());
 
     public int Count => _entries.Count;
 
-    private AirfieldOrthoPackCatalog(Dictionary<string, AirfieldOrthoEntry> entries)
+    private AirfieldOrthoPackCatalog(
+        Dictionary<string, AirfieldOrthoEntry> entries,
+        AirfieldOrthoEntry[] entryList)
     {
         _entries = entries;
+        _entryList = entryList;
     }
 
     public bool TryGet(string airfieldId, out AirfieldOrthoEntry entry)
@@ -44,6 +48,38 @@ public sealed class AirfieldOrthoPackCatalog
         }
 
         return _entries.TryGetValue(airfieldId.Trim(), out entry);
+    }
+
+    /// <summary>
+    /// Finds the nearest packed airfield whose centre lies within <paramref name="maxDistanceMeters"/>
+    /// of (<paramref name="east"/>, <paramref name="north"/>). Zero steady-state allocations.
+    /// </summary>
+    public bool FindNearestWithin(
+        double east, double north, double maxDistanceMeters, out AirfieldOrthoEntry entry)
+    {
+        double bestDist2 = maxDistanceMeters * maxDistanceMeters;
+        int bestIdx = -1;
+        for (int i = 0; i < _entryList.Length; i++)
+        {
+            ref readonly AirfieldOrthoEntry candidate = ref _entryList[i];
+            double de = east - candidate.CenterEast;
+            double dn = north - candidate.CenterNorth;
+            double d2 = de * de + dn * dn;
+            if (d2 <= bestDist2)
+            {
+                bestDist2 = d2;
+                bestIdx = i;
+            }
+        }
+
+        if (bestIdx >= 0)
+        {
+            entry = _entryList[bestIdx];
+            return true;
+        }
+
+        entry = default;
+        return false;
     }
 
     /// <summary>
@@ -115,7 +151,19 @@ public sealed class AirfieldOrthoPackCatalog
                 Sha256: ReadString(item, "sha256") ?? string.Empty);
         }
 
-        return entries.Count == 0 ? Empty : new AirfieldOrthoPackCatalog(entries);
+        if (entries.Count == 0)
+        {
+            return Empty;
+        }
+
+        var list = new AirfieldOrthoEntry[entries.Count];
+        int idx = 0;
+        foreach (AirfieldOrthoEntry e in entries.Values)
+        {
+            list[idx++] = e;
+        }
+
+        return new AirfieldOrthoPackCatalog(entries, list);
     }
 
     private static string? ReadString(JsonElement obj, string name) =>

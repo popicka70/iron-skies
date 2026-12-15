@@ -143,6 +143,14 @@ public sealed partial class TerrainWorld : Node3D
     private static readonly StringName ParamWindSpeed = new("wind_speed");
     private static readonly StringName ParamTerrainFocus = new("terrain_focus");
     private static readonly StringName ParamRiverRenderOrigin = new("river_render_origin");
+    private static readonly StringName ParamAirfieldOrthoTex = new("airfield_ortho_tex");
+    private static readonly StringName ParamAirfieldOrthoRect = new("airfield_ortho_rect");
+    private static readonly StringName ParamAirfieldOrthoEnabled = new("airfield_ortho_enabled");
+    private AirfieldOrthoPack? _airfieldOrthoPack;
+    private string? _appliedAirfieldOrthoId;
+    private double _appliedAirfieldOriginEast = double.NaN;
+    private double _appliedAirfieldOriginNorth = double.NaN;
+    private bool _airfieldOrthoAppliedValid;
     private static readonly Color DefaultMoonWaterColor = new(0.84f, 0.90f, 1.00f);
 
     private bool _hasAppliedSkyAndSun;
