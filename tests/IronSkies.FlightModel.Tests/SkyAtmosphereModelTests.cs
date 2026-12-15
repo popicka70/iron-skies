@@ -137,4 +137,24 @@ public sealed class SkyAtmosphereModelTests
             prev = h;
         }
     }
+
+    [Fact]
+    public void AmbientShadowFillIsCoolInDaylightAndModeratesForOvercastAndNight()
+    {
+        SkyAtmosphereState midday = SkyAtmosphereModel.Evaluate(42.0f);
+        SkyAtmosphereState overcast = midday with { OvercastFactor = 1.0f };
+        SkyAtmosphereState night = SkyAtmosphereModel.Evaluate(-10.0f);
+
+        float middayEnergy = SkyAtmosphereModel.ComputeAmbientLightEnergy(in midday);
+        float overcastEnergy = SkyAtmosphereModel.ComputeAmbientLightEnergy(in overcast);
+        float nightEnergy = SkyAtmosphereModel.ComputeAmbientLightEnergy(in night);
+
+        Assert.InRange(middayEnergy, 1.30f, 1.45f);
+        Assert.True(overcastEnergy < middayEnergy && overcastEnergy >= 1.05f);
+        Assert.Equal(1.00f, nightEnergy, 4);
+
+        Rgb middayTint = SkyAtmosphereModel.ComputeAmbientLightColor(in midday);
+        Assert.True(middayTint.B > middayTint.R);
+        Assert.InRange(middayTint.B, 0.65f, 0.85f);
+    }
 }

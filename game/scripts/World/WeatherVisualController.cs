@@ -62,6 +62,8 @@ internal sealed class WeatherVisualController
     private VolumetricAtmosphereState _lastAppliedVol;
     private GraphicsQualityPreset _lastVolQuality;
     private float _lastEnvAmbientSky = float.NaN;
+    private float _lastEnvAmbientEnergy = float.NaN;
+    private Color _lastEnvAmbientColor;
     private Color _lastEnvFogColor;
 
     public WeatherVisualController(
@@ -347,6 +349,26 @@ internal sealed class WeatherVisualController
             {
                 _lastEnvAmbientSky = atmo.AmbientSkyContribution;
                 _environment.AmbientLightSkyContribution = atmo.AmbientSkyContribution;
+            }
+
+            float nextAmbientEnergy = SkyAtmosphereModel.ComputeAmbientLightEnergy(in atmo);
+            if (float.IsNaN(_lastEnvAmbientEnergy)
+                || MathF.Abs(nextAmbientEnergy - _lastEnvAmbientEnergy) > 1e-4f)
+            {
+                _lastEnvAmbientEnergy = nextAmbientEnergy;
+                _environment.AmbientLightEnergy = nextAmbientEnergy;
+            }
+
+            Color nextAmbientCol = SkyAtmosphereApplier.ToColor(
+                SkyAtmosphereModel.ComputeAmbientLightColor(in atmo));
+            if (float.IsNaN(_lastEnvAmbientSky)
+                || !_hasAppliedOnce
+                || MathF.Abs(nextAmbientCol.R - _lastEnvAmbientColor.R) > 1e-4f
+                || MathF.Abs(nextAmbientCol.G - _lastEnvAmbientColor.G) > 1e-4f
+                || MathF.Abs(nextAmbientCol.B - _lastEnvAmbientColor.B) > 1e-4f)
+            {
+                _lastEnvAmbientColor = nextAmbientCol;
+                _environment.AmbientLightColor = nextAmbientCol;
             }
 
             Color nextFogCol = SkyAtmosphereApplier.ToColor(atmo.FogLightColor);

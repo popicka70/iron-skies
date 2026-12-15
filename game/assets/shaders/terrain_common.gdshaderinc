@@ -715,36 +715,50 @@ void fragment() {
         SPECULAR = mix(SPECULAR, 0.65, water);
     }
 
+    // Damp coastal / inland water fringe darkening and wet specular transition inside 3.5 km.
+    if (water > 0.02 && water < 0.72) {
+        float coast_dist = length(world_pos - CAMERA_POSITION_WORLD);
+        if (coast_dist < 3500.0) {
+            float damp_coast = smoothstep(0.02, 0.30, water) * (1.0 - smoothstep(0.45, 0.72, water))
+                * (1.0 - smoothstep(2000.0, 3500.0, coast_dist));
+            albedo = mix(albedo, albedo * vec3(0.72, 0.70, 0.64), damp_coast * 0.45);
+            ROUGHNESS = mix(ROUGHNESS, 0.45, damp_coast * 0.55);
+        }
+    }
+
     float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(-VERTEX)), 0.0, 1.0), 4.0);
     albedo = mix(albedo, vec3(0.48, 0.60, 0.70), fresnel * water * 0.55);
 
 
-    // Vegetation: gentle green push.
-    albedo = mix(albedo, albedo * vec3(0.93, 1.07, 0.88), landcover.g * 0.30);
+    // Vegetation: restrained green push (ADR-0025 / Spec 0043).
+    albedo = mix(albedo, albedo * vec3(0.95, 1.04, 0.91), landcover.g * 0.12);
     // Bare soil / urban: slightly desaturate.
     float grey = dot(albedo, vec3(0.299, 0.587, 0.114));
     albedo = mix(albedo, vec3(grey), landcover.b * 0.22);
 
-    // European summer biome micro-detail atlas (Approach A):
-    // Two world-locked octaves (32 m near + 136.5 m mid rotated 36.87 deg) routed across
-    // 8 seamless photographic biome swatches using existing inputs. Strictly zero texture
-    // taps beyond 2.8 km, on open water (> 0.95), under thick canopy (> 0.90), or inside resolved crowns.
+    // European summer biome micro-detail atlas (ADR-0025 / Spec 0043):
+    // 3-octave world-locked sampling (6.4 m close, 32 m near, 136.5 m mid) out to 5.5 km
+    // (normals to 3.2 km), plus a 1-tap 682.7 m rotated midground macro breakup (1.2-14 km)
+    // to eliminate airbrushed 30-120 m Sentinel-2 hills without extra per-frame VRAM/ALU overhead.
     float gd_roughness = 0.90;
     float gd_rough_w = 0.0;
     if (ground_detail_enabled > 0.5 && crown_grain < 0.99 && water < 0.95 && canopy_edge <= 0.90) {
         vec3 gd_to_cam = world_pos - CAMERA_POSITION_WORLD;
         float gd_cam_dist2 = dot(gd_to_cam, gd_to_cam);
-        if (gd_cam_dist2 < 7840000.0) {
+        if (gd_cam_dist2 < 196000000.0) {
             float gd_cam_dist = sqrt(gd_cam_dist2);
-            // Use the minor axis footprint since filter_linear_mipmap_anisotropic resolves
-            // detail cleanly across grazing angles without premature mid-ground fadeout.
             float gd_fp2 = min(dot(dx, dx), dot(dy, dy));
+            float close_w = (1.0 - smoothstep(0.015, 0.22, gd_fp2))
+                * (1.0 - smoothstep(140.0, 360.0, gd_cam_dist));
             float near_w = (1.0 - smoothstep(0.18, 3.6, gd_fp2))
-                * (1.0 - smoothstep(650.0, 1650.0, gd_cam_dist));
+                * (1.0 - smoothstep(900.0, 2200.0, gd_cam_dist));
             float mid_w = (1.0 - smoothstep(6.0, 64.0, gd_fp2))
-                * (1.0 - smoothstep(1600.0, 2800.0, gd_cam_dist));
+                * (1.0 - smoothstep(2600.0, 5500.0, gd_cam_dist));
             float oct_fade = max(near_w, mid_w);
-            if (oct_fade > 0.005) {
+            float macro_w = smoothstep(450.0, 1400.0, gd_cam_dist)
+                * (1.0 - smoothstep(8500.0, 14000.0, gd_cam_dist))
+                * (1.0 - smoothstep(25.0, 480.0, gd_fp2));
+            if (max(oct_fade, macro_w) > 0.005) {
                 vec3 gd_nw = normalize(world_normal);
                 vec3 gd_up = globe_grid.z > 0.5
                     ? normalize(vec3(world_pos.x / EARTH_RADIUS, 1.0, world_pos.z / EARTH_RADIUS))
@@ -816,30 +830,7 @@ void fragment() {
                 float r1 = top1 / w_sum;
                 float blend1 = r1 > 0.15 ? smoothstep(0.15, 0.50, r1) * 0.5 : 0.0;
 
-                const float GD_S_NEAR = 1.0 / 32.0;
-                const float GD_S_MID = 75.0 / 10240.0; // 136.533 m exact wrap period
-                const mat2 GD_ROT_MID = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)); // exact 36.87 deg
-
                 vec2 det_xz = source_pos + ground_detail_origin_wrap;
-                vec2 uv_n = det_xz * GD_S_NEAR;
-                vec2 dx_n = dx * GD_S_NEAR;
-                vec2 dy_n = dy * GD_S_NEAR;
-                vec2 uv_m = (GD_ROT_MID * det_xz) * GD_S_MID;
-                vec2 dx_m = (GD_ROT_MID * dx) * GD_S_MID;
-                vec2 dy_m = (GD_ROT_MID * dy) * GD_S_MID;
-
-                bool gd_normals = gd_cam_dist < 1800.0;
-                vec4 det_val;
-                vec2 pert_xz;
-                sample_ground_detail_slice(idx0, uv_n, dx_n, dy_n, uv_m, dx_m, dy_m,
-                    near_w, mid_w, gd_normals, det_val, pert_xz);
-                if (blend1 > 0.08 && gd_cam_dist < 1800.0) {
-                    vec4 det_b;
-                    vec2 pert_b;
-                    sample_ground_detail_slice(idx1, uv_n, dx_n, dy_n, uv_m, dx_m, dy_m,
-                        near_w, mid_w, false, det_b, pert_b);
-                    det_val = mix(det_val, det_b, blend1);
-                }
 
                 // Attenuate cleanly on snowfields, winter snow cover, water edges, night,
                 // resolved forest crowns, and bright neutral concrete runways inside local_tex.
@@ -850,26 +841,78 @@ void fragment() {
                     * smoothstep(0.45, 0.68, p_luma)
                     * (1.0 - smoothstep(0.06, 0.15, p_sat));
                 float local_scale = mix(1.0, 0.68, local_weight) * (1.0 - runway_guard * 0.75);
-                float micro_strength = oct_fade
-                    * (1.0 - crown_grain)
+                float env_scale = (1.0 - crown_grain)
                     * (1.0 - smoothstep(0.05, 0.85, water))
                     * (1.0 - gd_snow * 0.72)
                     * mix(1.0, 0.55, canopy_winter_amount)
                     * mix(1.0, 0.65, canopy_night_desat)
                     * local_scale;
 
-                vec3 det_mod = clamp(
-                    vec3(1.0) + (det_val.rgb - vec3(0.5)) * (2.0 * 1.15 * micro_strength),
-                    vec3(0.45), vec3(1.55));
-                albedo *= det_mod;
+                if (oct_fade > 0.005) {
+                    const float GD_S_CLOSE = 1.0 / 6.4; // 1,600 exact cycles per 10,240 m wrap
+                    const float GD_S_NEAR = 1.0 / 32.0;
+                    const float GD_S_MID = 75.0 / 10240.0; // 136.533 m exact wrap period
+                    const mat2 GD_ROT_MID = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)); // exact 36.87 deg
 
-                gd_roughness = det_val.a;
-                gd_rough_w = micro_strength * 0.80;
+                    vec2 uv_n = det_xz * GD_S_NEAR;
+                    vec2 dx_n = dx * GD_S_NEAR;
+                    vec2 dy_n = dy * GD_S_NEAR;
+                    vec2 uv_m = (GD_ROT_MID * det_xz) * GD_S_MID;
+                    vec2 dx_m = (GD_ROT_MID * dx) * GD_S_MID;
+                    vec2 dy_m = (GD_ROT_MID * dy) * GD_S_MID;
 
-                vec3 gd_nrm_pert = vec3(pert_xz.x, 0.0, pert_xz.y) * (0.38 * micro_strength);
-                if (dot(gd_nrm_pert, gd_nrm_pert) > 0.00001) {
-                    gd_nrm_pert -= gd_nw * dot(gd_nrm_pert, gd_nw);
-                    NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(gd_nrm_pert, 0.0)).xyz);
+                    bool gd_normals = gd_cam_dist < 3200.0;
+                    vec4 det_val;
+                    vec2 pert_xz;
+                    sample_ground_detail_slice(idx0, uv_n, dx_n, dy_n, uv_m, dx_m, dy_m,
+                        near_w, mid_w, gd_normals, det_val, pert_xz);
+                    if (blend1 > 0.08 && gd_cam_dist < 2200.0) {
+                        vec4 det_b;
+                        vec2 pert_b;
+                        sample_ground_detail_slice(idx1, uv_n, dx_n, dy_n, uv_m, dx_m, dy_m,
+                            near_w, mid_w, false, det_b, pert_b);
+                        det_val = mix(det_val, det_b, blend1);
+                    }
+                    if (close_w > 0.01) {
+                        vec2 uv_c = det_xz * GD_S_CLOSE;
+                        vec4 det_c = textureGrad(ground_detail_albedo_arr, vec3(uv_c, float(idx0)),
+                            dx * GD_S_CLOSE, dy * GD_S_CLOSE);
+                        vec3 rgb_c = clamp(det_val.rgb + (det_c.rgb - vec3(0.5)) * (0.68 * close_w), vec3(0.0), vec3(1.0));
+                        det_val = vec4(rgb_c, mix(det_val.a, det_c.a, close_w * 0.45));
+                        if (gd_normals) {
+                            vec2 tc = textureGrad(ground_detail_normal_arr, vec3(uv_c, float(idx0)),
+                                dx * GD_S_CLOSE, dy * GD_S_CLOSE).rg * 2.0 - 1.0;
+                            pert_xz += tc * (0.58 * close_w);
+                        }
+                    }
+
+                    float micro_strength = oct_fade * env_scale;
+                    vec3 det_mod = clamp(
+                        vec3(1.0) + (det_val.rgb - vec3(0.5)) * (2.0 * 1.35 * micro_strength),
+                        vec3(0.42), vec3(1.62));
+                    albedo *= det_mod;
+
+                    gd_roughness = det_val.a;
+                    gd_rough_w = micro_strength * 0.82;
+
+                    vec3 gd_nrm_pert = vec3(pert_xz.x, 0.0, pert_xz.y) * (0.52 * micro_strength);
+                    if (dot(gd_nrm_pert, gd_nrm_pert) > 0.00001) {
+                        gd_nrm_pert -= gd_nw * dot(gd_nrm_pert, gd_nw);
+                        NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(gd_nrm_pert, 0.0)).xyz);
+                    }
+                }
+
+                if (macro_w > 0.005) {
+                    const float GD_S_MACRO = 15.0 / 10240.0; // ~682.67 m rotated wrap
+                    const mat2 GD_ROT_MACRO = mat2(vec2(-0.6, 0.8), vec2(-0.8, -0.6));
+                    vec2 uv_mac = (GD_ROT_MACRO * det_xz) * GD_S_MACRO;
+                    vec4 mac_det = textureGrad(ground_detail_albedo_arr, vec3(uv_mac, float(idx0)),
+                        (GD_ROT_MACRO * dx) * GD_S_MACRO, (GD_ROT_MACRO * dy) * GD_S_MACRO);
+                    float mac_str = macro_w * env_scale;
+                    albedo *= clamp(vec3(1.0) + (mac_det.rgb - vec3(0.5)) * (1.85 * mac_str),
+                        vec3(0.78), vec3(1.22));
+                    gd_roughness = mix(gd_roughness, mac_det.a, mac_str * 0.65);
+                    gd_rough_w = max(gd_rough_w, mac_str * 0.55);
                 }
             }
         }
@@ -904,6 +947,14 @@ void fragment() {
                         * smoothstep(12000.0, 24000.0, horizontal));
                 }
                 if (channel > 0.0) {
+                    // Damp wet-bank soil rim along river/reservoir edges inside 3.2 km.
+                    if (horizontal < 3200.0 && channel < 0.85) {
+                        float wet_bank = smoothstep(0.01, 0.28, channel)
+                            * (1.0 - smoothstep(0.45, 0.85, channel))
+                            * (1.0 - smoothstep(1600.0, 3200.0, horizontal));
+                        albedo = mix(albedo, albedo * vec3(0.66, 0.64, 0.58), wet_bank * 0.55);
+                        ROUGHNESS = mix(ROUGHNESS, 0.42, wet_bank * 0.65);
+                    }
                     // The near underlay shades only dark, non-green-dominant
                     // photo pixels near a mapped bank, not the adjacent fields.
                     float photo_luma = dot(photo, vec3(0.299, 0.587, 0.114));

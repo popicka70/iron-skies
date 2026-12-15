@@ -356,6 +356,10 @@ public sealed partial class StructureStreamer : Node3D
         {
             Shader = GD.Load<Shader>("res://assets/shaders/network_cull_back_opaque.gdshader"),
         };
+        ApplyNetworkTextures(_networkMaterial);
+        ApplyNetworkTextures(_networkBridgeOpaqueMaterial);
+        ApplyNetworkTextures(_networkRoadMaterial);
+        ApplyNetworkTextures(_networkRoadOpaqueMaterial);
 
         // One material pair per palette name, shared by every region that uses it.
         var regions = new List<Region>(bundles.Count);
@@ -371,7 +375,7 @@ public sealed partial class StructureStreamer : Node3D
                 palette.DamagedInstancedMaterial = NewMaterial(shader, palette, instanced: true);
                 palette.BakedMaterial = NewMaterial(instancedShader, palette, instanced: false);
                 palette.BakedMaterialOpaque = NewMaterial(cullBackOpaqueShader, palette, instanced: false);
-                palette.BlockMaterialOpaque = NewMaterial(blockOpaqueShader, palette, instanced: false);
+                palette.BlockMaterialOpaque = NewMaterial(blockOpaqueShader, palette, instanced: false, applyTextures: false);
                 palette.BakedDoubleSidedMaterial = NewMaterial(shader, palette, instanced: false);
                 if (lodDebug)
                 {

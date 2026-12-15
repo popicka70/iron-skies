@@ -40,7 +40,7 @@ public sealed class ViewRangeController
     private readonly bool _legacyFar;
 
     private double _outerMeters = TerrainWorld.DefaultViewRangeMeters;
-    private double _fogBegin = TerrainWorld.DefaultViewRangeMeters * 0.55;
+    private double _fogBegin = AtmosphericFogModel.ClearBeginMaxMeters;
     private double _fogEnd = TerrainWorld.DefaultViewRangeMeters;
     private double _fogDensity = 1.0;
     private double _agl = double.NaN;
@@ -293,41 +293,12 @@ public sealed class ViewRangeController
         out float fogSkyAffect,
         out float fogAerialPerspective)
     {
-        if (double.IsNaN(sigma))
-        {
-            fogBegin = outer * 0.55;
-            fogEnd = outer;
-            fogCurve = 2.0f;
-            fogDensity = 1.0;
-            fogSkyAffect = 0.30f;
-            fogAerialPerspective = 0.65f;
-            return;
-        }
-
-        // Preserve calm/breezy/gusty/stormy (>= 9 km visibility) bit-identically.
-        if (effectiveVisibilityKm >= 8.5)
-        {
-            fogBegin = outer * 0.25;
-            fogEnd = outer;
-            fogCurve = 2.0f;
-            double clearDensity = 1.0 - DeterministicMath.Exp(-sigma * (outer - fogBegin));
-            fogDensity = DeterministicMath.Clamp(clearDensity, 0.9, 1.0);
-            fogSkyAffect = 0.30f;
-            fogAerialPerspective = 0.65f;
-            return;
-        }
-
-        // Dense fog bank / heavy storm / whiteout (< 8.5 km): pull the depth-fog band inward
-        // to match the true meteorological visibility V instead of the 30 km min mesh radius.
-        double bankWeight = 1.0 - WeatherVisualParams.SmoothStep(1.2, 8.5, effectiveVisibilityKm);
-        double visScale = effectiveVisibilityKm < 4.0 ? 1.5 : 2.1;
-        double visEnd = DeterministicMath.Clamp(visScale * effectiveVisibilityKm * 1000.0, 500.0, outer);
-        fogEnd = visEnd + (outer - visEnd) * (1.0 - bankWeight);
-        fogBegin = fogEnd * (0.25 - 0.16 * bankWeight);
-        fogCurve = (float)(2.0 - 0.70 * bankWeight);
-        double bankDensity = 1.0 - DeterministicMath.Exp(-sigma * (fogEnd - fogBegin));
-        fogDensity = DeterministicMath.Clamp(bankDensity, 0.92, 1.0);
-        fogSkyAffect = (float)(0.30 + 0.46 * bankWeight);
-        fogAerialPerspective = (float)(0.65 - 0.35 * bankWeight);
+        FogBandParams p = AtmosphericFogModel.Compute(outer, sigma, effectiveVisibilityKm);
+        fogBegin = p.BeginMeters;
+        fogEnd = p.EndMeters;
+        fogCurve = (float)p.Curve;
+        fogDensity = p.Density;
+        fogSkyAffect = (float)p.SkyAffect;
+        fogAerialPerspective = (float)p.AerialPerspective;
     }
 }

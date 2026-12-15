@@ -571,4 +571,23 @@ public static class SkyAtmosphereModel
             AmbientSkyContribution: ambient,
             SunGlowStrength: glow);
     }
+
+    /// <summary>
+    /// Indirect ambient shadow-fill energy for outdoor terrain, structures, and trees
+    /// when GI/SSIL is off (ADR-0025 / Spec 0043). Prevents black-crushed shadow faces in
+    /// daylight while tapering cleanly under overcast skies and at night.
+    /// </summary>
+    public static float ComputeAmbientLightEnergy(in SkyAtmosphereState state)
+    {
+        float dayFill = 1.36f - 0.24f * Math.Clamp(state.OvercastFactor, 0.0f, 1.0f);
+        float night = Math.Clamp(state.NightFactor, 0.0f, 1.0f);
+        return dayFill + (1.00f - dayFill) * night;
+    }
+
+    /// <summary>
+    /// Cool sky-dome ambient tint (ADR-0025 / Spec 0043) so shadows take atmospheric blue-grey
+    /// skylight rather than Godot's default pure-black fallback colour.
+    /// </summary>
+    public static Rgb ComputeAmbientLightColor(in SkyAtmosphereState state) =>
+        Rgb.Lerp(state.FogLightColor, state.SkyTopColor, 0.28f);
 }

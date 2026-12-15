@@ -88,29 +88,31 @@ public sealed partial class MultiplayerMain : Node3D
         Color skyHorizon = SkyAtmosphereApplier.ToColor(atmosphere.SkyHorizonColor);
         Material skyMaterial = SkyAtmosphereApplier.CreateSkyMaterial(atmosphere, _globe);
 
+        FogBandParams initialFog = AtmosphericFogModel.Compute(
+            TerrainWorld.DefaultViewRangeMeters, double.NaN, double.NaN);
         var environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = new Sky { SkyMaterial = skyMaterial },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+            AmbientLightColor = SkyAtmosphereApplier.ToColor(SkyAtmosphereModel.ComputeAmbientLightColor(in atmosphere)),
+            AmbientLightEnergy = SkyAtmosphereModel.ComputeAmbientLightEnergy(in atmosphere),
             AmbientLightSkyContribution = atmosphere.AmbientSkyContribution,
-            TonemapMode = Godot.Environment.ToneMapper.Aces,
+            TonemapMode = Godot.Environment.ToneMapper.Agx,
             SsaoEnabled = true,
             GlowEnabled = true,
             GlowIntensity = 0.35f,
             FogEnabled = true,
             FogLightColor = SkyAtmosphereApplier.ToColor(atmosphere.FogLightColor),
-            // Depth fog + aerial perspective (spec 0015), matching Main.BuildEnvironment:
-            // clear near the aircraft, opaque at the altitude/weather outer range.
-            // ViewRangeController moves the band once the weather message arrives.
+            // Continuous physical aerial perspective (ADR-0025 / Spec 0043).
+            // ViewRangeController updates the band once weather arrives.
             FogMode = Godot.Environment.FogModeEnum.Depth,
-            FogDensity = 1.0f,
-            FogAerialPerspective = 0.65f,
-            FogSkyAffect = 0.30f,
-            FogDepthCurve = 2.0f,
-            FogDepthBegin =
-                (float)(TerrainWorld.DefaultViewRangeMeters * 0.55),
-            FogDepthEnd = (float)TerrainWorld.DefaultViewRangeMeters,
+            FogDensity = (float)initialFog.Density,
+            FogAerialPerspective = (float)initialFog.AerialPerspective,
+            FogSkyAffect = (float)initialFog.SkyAffect,
+            FogDepthCurve = (float)initialFog.Curve,
+            FogDepthBegin = (float)initialFog.BeginMeters,
+            FogDepthEnd = (float)initialFog.EndMeters,
         };
         _environment = environment;
         var worldEnv = new WorldEnvironment { Environment = environment };

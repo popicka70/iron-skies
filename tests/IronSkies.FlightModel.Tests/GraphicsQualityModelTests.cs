@@ -108,6 +108,11 @@ public sealed class GraphicsQualityModelTests
         Assert.Equal(GraphicsAntiAliasingMode.Msaa4x, high.AntiAliasing);
         Assert.Equal(4, high.MsaaSamples);
         Assert.Equal(GraphicsAntiAliasingMode.Msaa4x, ultra.AntiAliasing);
+
+        // ADR-0025 / Spec 0043: Medium, High, and Ultra standardize on AgX tonemapping.
+        Assert.Equal(GraphicsTonemapMode.Agx, med.Tonemap);
+        Assert.Equal(GraphicsTonemapMode.Agx, high.Tonemap);
+        Assert.Equal(GraphicsTonemapMode.Agx, ultra.Tonemap);
     }
 
     [Fact]

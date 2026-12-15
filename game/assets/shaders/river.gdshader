@@ -232,9 +232,11 @@ void fragment() {
     float bank_softness = clamp(fwidth(bank_distance), 0.65, 12.0);
     float bank_coverage = mapped_surface ? smoothstep(0.0, bank_softness, bank_distance) : 1.0;
 
+    float shore_n = value_noise(p * 0.28);
+    float eff_depth = max(0.0, bank_depth + (shore_n - 0.5) * 0.22);
     float deep = smoothstep(1.0, 4.5, water_depth);
     body *= mix(1.0, 0.76, deep);
-    float shallow = 1.0 - smoothstep(0.12, 1.7, bank_depth);
+    float shallow = 1.0 - smoothstep(0.12, 1.7, eff_depth);
     body = mix(body, mix(vec3(0.11, 0.12, 0.085), vec3(0.085, 0.12, 0.105), wide),
         shallow * 0.5);
     body = mix(body, vec3(0.065, 0.10, 0.046), 0.22 * natural_shore);
@@ -408,11 +410,12 @@ void fragment() {
     EMISSION = reflection + glint_colour + moon_glint_colour + river_foam_scatter + storm_fx_emission;
 
     // Keep narrow centreline rivers legible even when the terrain beneath
-    // them is coarser than their width.
-    float blend_depth = mapped_surface ? mix(0.35, 1.10, wide) : shore_fade_depth;
-    float shore = smoothstep(0.02, blend_depth, bank_depth);
-    float alpha = surface_alpha * mix(0.10, 1.0, shore) * (1.0 - 0.42 * natural_shore);
-    alpha = max(alpha, river_foam * 0.72 * smoothstep(0.02, 0.12, bank_depth));
+    // them is coarser than their width, while eliminating hard polygon shore steps.
+    float blend_depth = mapped_surface ? mix(0.42, 1.25, wide) : shore_fade_depth;
+    float shore = smoothstep(0.02, blend_depth, eff_depth);
+    float edge_feather = smoothstep(0.0, 0.14, eff_depth);
+    float alpha = surface_alpha * shore * edge_feather * (1.0 - 0.35 * natural_shore);
+    alpha = max(alpha, river_foam * 0.72 * smoothstep(0.02, 0.12, eff_depth));
     // Still water reflects more sky and reads slightly more transparent.
     float geometry = fade_to_bank_mask ? 1.0 - smoothstep(4500.0, 7800.0, horizontal) : 1.0;
     ALPHA = clamp(alpha * mix(0.94, 1.0, fresnel) * geometry * bank_coverage, 0.0, 1.0);
