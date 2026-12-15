@@ -28,7 +28,8 @@ public partial class Main : Node3D
         || _gunnerTest || _destructionTest || _damageTest
         || _warmupTest || _benchmarkMode || _perfBox
         || _mapEditorSmoke || HasUserFlag("--trim-test")
-        || ReadUserOption("--terrain-lod-capture") is not null;
+        || ReadUserOption("--terrain-lod-capture") is not null
+        || ReadUserOption("--ortho-capture") is not null;
 
     private bool ShouldSuppressPilotGVision() =>
         DisplayServer.GetName() == "headless"
@@ -40,6 +41,7 @@ public partial class Main : Node3D
         || HasUserFlag("--trim-test")
         || HasUserFlag("--globe-profile")
         || ReadUserOption("--terrain-lod-capture") is not null
+        || ReadUserOption("--ortho-capture") is not null
         || ReadUserOption("--menu-shot") is not null;
 
     private bool ShouldSuppressDemoStrafeImpacts() => ShouldSuppressPilotGVision();

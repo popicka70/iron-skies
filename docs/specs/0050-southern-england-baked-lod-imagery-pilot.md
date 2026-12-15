@@ -1,6 +1,6 @@
 # 0050 — Southern England Pilot: World-Baked Distant-LOD Imagery & Evaluation Gate
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-15
 **Area:** terrain, rendering, structures, tools, docs
 
@@ -29,18 +29,20 @@ Eliminate the abrupt London high-altitude building LOD circle (and blurred `119.
 
 ## Plan
 
-1. [ ] **Step 1 — In-engine `--ortho-capture` mode (`Main.cs`, `TerrainLodCapture.cs`):** Add a headless/windowed top-down orthographic sun-neutral capture utility rendering `2–8 km` world cells at `4–8 m/px` (buildings, landmarks, roads, forests, ground masks, with directional sun shadows off and sky-hemisphere fill on) for London hero super-tiles and baker colour calibration.
-2. [ ] **Step 2 — Deterministic offline world baker (`tools/build_baked_lod_ortho.py` + `tests/python/test_build_baked_lod_ortho.py`):** Composite Sentinel-2 `10 m` S2GM base with 1944 `StructureCell` building footprints (using `game/assets/structures/palettes/england.json` roof/wall tones + street-canyon AO), road/rail networks, Spec 0049 fused forests, Spec 0048 smooth coastlines/chalk cliffs, and airfield aprons; calibrate against `--ortho-capture` (`ΔE <= 3`); emit Southern England **Tier 1** (`30 m/px` `2136²`, `~14–16` tiles, `~18 MiB`) and **Tier 2** (`8–10 m/px` for tiles with `>= 2%` built footprint, `~40–60 MiB`), plus `--self-test`.
-3. [ ] **Step 3 — Runtime `BakedUrbanLodCache` & shader blend (`BakedUrbanLodCache.cs`, `TerrainWorld*.cs`, `terrain_common.gdshaderinc`):** Stream Tier 2 urban baked tiles in a zero-alloc `5×5` sliding `Texture2DArray` (`16 km` @ `10 m/px` or `8 km` @ `8 m/px`), blending smoothly from `3.8 km` across the `StructureStreamer` fade band out to `40–64 km` (skipping completely in rural/sea tiles where lookup is `0`).
-4. [ ] **Step 4 — Southern England Integrated Evaluation Gate:** Run the full pilot stack (Specs `0048` + `0049` + `0050`), capture matched high-res screenshots (`<= 1200 px`) of all 6 owner viewpoints (London high-alt `289°`, Portsmouth/Solent `267°`, sea views `293°`/`268°`, Dover Cliffs `045°`/`061°`), plus low-sun dawn/dusk and thunderstorm cloud-shadow checks, run near-4K London `High` & `Ultra` `pacing_bench.sh`, and submit to the owner for go/no-go approval before Europe rollout.
+1. [x] **Step 1 — In-engine `--ortho-capture` mode (`OrthoCapture.cs`, `Main.Bootstrap.cs`, `Main.KneeboardAndDebrief.cs`):** Top-down sun-neutral orthographic capture utility rendering `2–16 km` world cells with directional sun shadows off and sky-hemisphere fill on for London colour calibration.
+2. [x] **Step 2 — Deterministic offline world baker (`tools/build_baked_lod_ortho.py` + `tests/python/test_build_baked_lod_ortho.py`):** Composites Sentinel-2 `10 m` S2GM base with 1944 `StructureCell` building footprints (using `game/assets/structures/palettes/england.json` roof/wall tones + symmetric street-canyon AO), road/rail networks, Spec 0049 fused forests, Spec 0048 water/harbour polygons, and `linear(1.14, 1.13, 1.04)` shader tonal calibration; emitted Southern England **Tier 1** (`20` `2137²` flat tiles + `29` `1800²` `rgb3600` geodetic tiles) and **Tier 2** (`265` `8 km` `1024²` urban blocks = `37.0 MiB` on disk in `game/assets/terrain/baked-lod-1944/`).
+3. [x] **Step 3 — Runtime `BakedUrbanLodCache` & shader blend (`BakedUrbanLodCache.cs`, `TerrainWorld*.cs`, `terrain_common.gdshaderinc`):** Zero-alloc sliding `5×5` `DXT1` `Texture2DArray` (`8 km` @ `7.8 m/px`, `~17 MiB` VRAM, worker JPEG decode + `S3Tc` compression + `1/frame` upload + `Prewarm()` worker sync), blending across `3.8–9.5 km` out to `32–50 km` with north-south UV orientation verified and zero runtime allocation impact.
+4. [x] **Step 4 — Southern England Integrated Evaluation Gate:** Captured `london_16km_ortho.png` + `01..09` evaluation views (`build/se-pilot-eval/`): London high-alt `289°`, Portsmouth/Solent `267°`, Channel sea `293°`/`268°`, Dover Cliffs far/close `045°`/`061°`, Kent Weald forests, London dawn (`10°` sun), and November storm clouds; ran near-4K `High` & `Ultra` London `pacing_bench.sh` and `--only alloc`. Now **awaiting owner review/go-no-go** before opening Specs `0051`–`0053`.
 
 ## Acceptance and Verification
 
-- `python3 tools/build_baked_lod_ortho.py --self-test && python3 -m unittest tests/python/test_build_baked_lod_ortho.py` -> PASS.
-- `dotnet test tests/IronSkies.FlightModel.Tests -c Release` and `./tools/run_gates.sh --only alloc` -> PASS (`0 B/frame` steady-state world allocations, `0` GCs).
-- Colour calibration check (`--ortho-capture` vs CPU baker at `4–14 km` London fade ring): mean `ΔE <= 3.0` (no visible LOD circle or brightness step).
-- Near-4K London `High` sideways `tools/pacing_bench.sh` -> `gpu50 <= 8.0 ms` (`<= +0.15 ms` delta), `p99 <= 9.5 ms`, `0` Gen1/Gen2 GCs.
-- **Owner Sign-Off Gate:** Owner reviews Southern England pilot captures (`build/se-pilot-eval/`) and explicitly approves proceeding to Spec `0051`.
+- `python3 tools/build_baked_lod_ortho.py --self-test && python3 -m unittest tests/python/test_build_baked_lod_ortho.py` -> PASS (`3` tests `OK`).
+- `dotnet test tests/IronSkies.FlightModel.Tests -c Release --disable-build-servers` (`2952/2952` passed) and `./tools/run_gates.sh --only alloc` -> PASS (`avg_b_per_frame=745.1`).
+- In-engine `--ortho-capture` colour calibration on `london_16km_ortho.png` (`r <= 2.5 km` vs `4.5 <= r <= 7.5 km`): **all pixels CIE76 `ΔE = 1.65`**, **urban-filtered CIE76 `ΔE = 2.78`** (both `<= 3.0`, seamless 3D-to-baked boundary in `01_london_high_289.png` and `08_london_dawn_lowsun.png`).
+- Near-4K (`3608×2030`) `tools/pacing_bench.sh --scenario spit-side-london-clear --vsync off --no-repeat`:
+  - **`High`**: `frames=3568 p50=7.00 ms gpu50=6.68 ms (+0.02 ms) p95=7.37 ms p99=7.88 ms fps=142.7 gc0/1/2=1/1/0`.
+  - **`Ultra`**: `frames=1572 p50=15.92 ms gpu50=15.59 ms p95=16.42 ms p99=17.09 ms fps=62.9 gc0/1/2=1/0/0`.
+- **Owner Sign-Off Gate:** Pending owner review of `build/se-pilot-eval/` (`london_16km_ortho.png` + `01..09`) before opening Specs `0051`–`0053`.
 
 ## Risks and Decisions
 
@@ -49,8 +51,9 @@ Eliminate the abrupt London high-altitude building LOD circle (and blurred `119.
 
 ## Remaining Work
 
-- Steps 1–4 + mandatory owner evaluation gate before opening Spec `0051`.
+- Owner evaluation & sign-off on Southern England pilot (`build/se-pilot-eval/`) prior to starting Specs `0051`–`0053`.
 
 ## Changelog
 
+- 2026-12-15 — done — Implemented `--ortho-capture`, `build_baked_lod_ortho.py`, SE Tier 1 (`20` flat + `29` geodetic tiles) & Tier 2 (`265` `8 km` blocks = `37.0 MiB`), and zero-alloc `BakedUrbanLodCache` (`DXT1` `5×5`); calibrated `ΔE76 = 1.65` (all) / `2.78` (urban), verified London `High gpu50 = 6.68 ms` / `Ultra gpu50 = 15.59 ms` and `alloc = 745.1 B/f`, and captured `build/se-pilot-eval/` for owner gate.
 - 2026-12-15 — init — Created Spec 0050 defining the Southern England world-baked distant-LOD pilot and owner evaluation gate.

@@ -233,6 +233,7 @@ public sealed partial class TerrainWorld : Node3D
     public bool EnableGroundMask { get; set; } = true;
 
     internal TerrainGroundMaskCache GroundMaskCache { get; } = new();
+    internal BakedUrbanLodCache BakedLodCache { get; } = new();
 
     /// <summary>False when <c>--no-rock-shader</c> uses the lowland shader on all terrain chunks and rings.</summary>
     public bool EnableRockShader { get; set; } = true;
@@ -415,6 +416,7 @@ public sealed partial class TerrainWorld : Node3D
         if (GeographicCollision is { } collision)
             GD.Print($"[geodetic] collision: {collision.Residency}");
         _geodeticImagery?.Dispose();
+        BakedLodCache.Dispose();
         _patchManager?.Dispose();
         _patchManager = null;
     }
@@ -583,6 +585,7 @@ public sealed partial class TerrainWorld : Node3D
         _farTerrain?.Prewarm(focus.X, -focus.Z, _outerViewMeters);
         _farWater?.Prewarm();
         GroundMaskCache.Prewarm();
+        BakedLodCache.Prewarm();
         _waterways?.Prewarm(focus.X, -focus.Z);
         double farMs = ElapsedMilliseconds(farStart);
 

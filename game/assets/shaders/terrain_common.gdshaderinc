@@ -122,6 +122,13 @@ uniform float ground_mask_enabled = 0.0;
 uniform float ground_mask_cell_size = 2000.0;
 uniform vec2 ground_mask_origin = vec2(0.0);
 uniform vec2 ground_mask_first_cell = vec2(0.0);
+// Sliding 5x5 baked distant-LOD urban imagery (Spec 0050 / ADR-0026).
+uniform sampler2DArray baked_lod_pages : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D baked_lod_lookup : filter_nearest, repeat_disable;
+uniform float baked_lod_enabled = 0.0;
+uniform float baked_lod_cell_size = 8000.0;
+uniform vec2 baked_lod_origin = vec2(0.0);
+uniform vec2 baked_lod_first_cell = vec2(0.0);
 #ifdef TERRAIN_ROCK_SURFACE
 // Render-origin wrapped modulo 4096 m (computed in double on CPU) so world-locked rock
 // UVs stay stationary across floating-origin rebases with sub-mm precision.
@@ -1140,6 +1147,34 @@ void fragment() {
         albedo *= mix(1.0, 0.56, bldg_ao);
         gd_roughness = max(gd_roughness, mix(gd_roughness, 0.92, bldg_ao));
         gd_rough_w = max(gd_rough_w, bldg_ao * 0.65);
+    }
+
+    if (baked_lod_enabled > 0.5 && water < 0.90) {
+        vec3 bl_to_cam = world_pos - CAMERA_POSITION_WORLD;
+        float bl_dist2 = dot(bl_to_cam, bl_to_cam);
+        if (bl_dist2 > 10240000.0 && bl_dist2 < 2704000000.0) { // 3.2 km .. 52 km
+            vec2 bl_pos = (source_pos + baked_lod_origin) * vec2(1.0, -1.0) / max(baked_lod_cell_size, 1.0);
+            vec2 bl_dx = dFdx(bl_pos);
+            vec2 bl_dy = dFdy(bl_pos);
+            vec2 bl_page = floor(bl_pos);
+            vec2 bl_off = bl_page - baked_lod_first_cell;
+            if (all(greaterThanEqual(bl_off, vec2(0.0))) && all(lessThan(bl_off, vec2(5.0)))) {
+                ivec2 bl_slot = ivec2(mod(bl_page, vec2(5.0)));
+                if (texelFetch(baked_lod_lookup, bl_slot, 0).r > 0.5) {
+                    vec2 bl_uv = clamp(vec2(fract(bl_pos.x), 1.0 - fract(bl_pos.y)),
+                        vec2(0.5 / 1024.0), vec2(1023.5 / 1024.0));
+                    vec3 baked_col = textureGrad(baked_lod_pages,
+                        vec3(bl_uv, float(bl_slot.x + bl_slot.y * 5)),
+                        vec2(bl_dx.x, -bl_dx.y), vec2(bl_dy.x, -bl_dy.y)).rgb * vec3(1.14, 1.13, 1.04);
+                    float bl_dist = sqrt(bl_dist2);
+                    float bl_w = smoothstep(3800.0, 9500.0, bl_dist)
+                        * (1.0 - smoothstep(32000.0, 50000.0, bl_dist))
+                        * (1.0 - smoothstep(0.05, 0.85, water))
+                        * (1.0 - crown_grain * 0.80);
+                    albedo = mix(albedo, baked_col, bl_w);
+                }
+            }
+        }
     }
 
     // Sample the pack's bank footprint on the actual terrain surface, so it
