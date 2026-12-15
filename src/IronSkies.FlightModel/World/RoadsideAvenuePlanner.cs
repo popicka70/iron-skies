@@ -5,15 +5,16 @@ using IronSkies.FlightModel.Math;
 namespace IronSkies.FlightModel.World;
 
 /// <summary>
-/// A single deterministic roadside Lombardy poplar placement emitted by
-/// <see cref="RoadsideAvenuePlanner"/> in UTM30 world metres.
+/// A single deterministic roadside vegetation placement (poplar, broadleaf tree, or
+/// bocage hedgerow segment) emitted by <see cref="RoadsideAvenuePlanner"/> in UTM30 world metres.
 /// </summary>
 public readonly record struct RoadsideTreeCandidate(
     double East,
     double North,
     float Scale,
     float Yaw,
-    float Phase);
+    float Phase,
+    byte Kind = 0);
 
 /// <summary>
 /// Spatial exclusion index for a single structure block or cell (buildings,
@@ -424,6 +425,10 @@ public static class RoadsideAvenuePlanner
     public const double BridgeClearanceMeters = 22.0;
     public const double RoadEdgeClearanceMeters = 1.8;
 
+    public const byte KindPoplar = 0;
+    public const byte KindBroadleaf = 1;
+    public const byte KindHedgerow = 2;
+
     private enum AvenueMode : byte
     {
         None = 0,
@@ -485,14 +490,26 @@ public static class RoadsideAvenuePlanner
                 continue;
             }
 
+            // Canonicalize polyline vertex direction once from overall chord so
+            // opposite OSM way digitizations traverse identical coordinates & sides.
+            double origStartE = originEast + line.Points[0];
+            double origStartN = originNorth + line.Points[1];
+            double origEndE = originEast + line.Points[(count - 1) * 2];
+            double origEndN = originNorth + line.Points[(count - 1) * 2 + 1];
+            double rawChordDx = origEndE - origStartE;
+            double rawChordDy = origEndN - origStartN;
+            bool reverseOrder = rawChordDx < -1e-4 || (System.Math.Abs(rawChordDx) <= 1e-4 && rawChordDy < 0.0);
+
             segments.Clear();
             double totalLength = 0.0;
             for (int i = 0; i < count - 1; i++)
             {
-                double ax = originEast + line.Points[i * 2];
-                double ay = originNorth + line.Points[i * 2 + 1];
-                double bx = originEast + line.Points[i * 2 + 2];
-                double by = originNorth + line.Points[i * 2 + 3];
+                int i0 = reverseOrder ? (count - 1 - i) : i;
+                int i1 = reverseOrder ? (count - 2 - i) : (i + 1);
+                double ax = originEast + line.Points[i0 * 2];
+                double ay = originNorth + line.Points[i0 * 2 + 1];
+                double bx = originEast + line.Points[i1 * 2];
+                double by = originNorth + line.Points[i1 * 2 + 1];
                 double len = System.Math.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
                 if (len < 0.5)
                 {
@@ -520,24 +537,20 @@ public static class RoadsideAvenuePlanner
 
             double midE = 0.5 * (startE + endE);
             double midN = 0.5 * (startN + endN);
-            AvenueMode mode = SelectAvenueMode(line.Kind, midE, midN, endE - startE, endN - startN);
+            AvenueMode mode = SelectAvenueMode(line.Kind, midE, midN, endE - startE, endN - startN, out bool isBocageHedge);
             if (mode == AvenueMode.None)
             {
                 continue;
             }
 
-            double spacing = SpacingForKind(line.Kind);
-            double lateralOffset = line.Width * 0.5 + VergeClearanceMeters;
+            double spacing = isBocageHedge ? 8.5 : SpacingForKind(line.Kind);
+            double lateralOffset = line.Width * 0.5 + VergeClearanceMeters + (isBocageHedge ? 0.35 : 0.0);
             double selfMinDistSq = (line.Width * 0.5 + RoadEdgeClearanceMeters)
                 * (line.Width * 0.5 + RoadEdgeClearanceMeters);
-            // Canonicalize left/right orientation once per polyline from its overall chord
-            // so opposite OSM way digitizations stay on the same side without flipping on curves.
-            double chordDx = endE - startE;
-            double chordDy = endN - startN;
-            bool flipNormal = chordDx < -1e-4 || (System.Math.Abs(chordDx) <= 1e-4 && chordDy < 0.0);
             int segCursor = 0;
+            int stepIndex = 0;
 
-            for (double along = spacing * 0.5; along <= totalLength - spacing * 0.5; along += spacing)
+            for (double along = spacing * 0.5; along <= totalLength - spacing * 0.5; along += spacing, stepIndex++)
             {
                 while (segCursor < segments.Count - 1
                     && along > segments[segCursor].StartAlong + segments[segCursor].Length)
@@ -551,8 +564,9 @@ public static class RoadsideAvenuePlanner
                 double baseN = seg.Ay + (seg.By - seg.Ay) * t;
                 double tx = (seg.Bx - seg.Ax) / seg.Length;
                 double ty = (seg.By - seg.Ay) / seg.Length;
-                double nx = flipNormal ? ty : -ty;
-                double ny = flipNormal ? -tx : tx;
+                double nx = -ty;
+                double ny = tx;
+                double tangentYaw = System.Math.Atan2(ty, tx);
 
                 for (int side = 0; side < 2; side++)
                 {
@@ -565,38 +579,108 @@ public static class RoadsideAvenuePlanner
                     int qx = (int)System.Math.Round(rawE * 2.0);
                     int qy = (int)System.Math.Round(rawN * 2.0);
 
-                    // Small ~3.1% natural gap so avenues read as organic rather than sterile CAD.
-                    if ((Hash(qx, qy, 1) & 31u) == 0u)
+                    if (isBocageHedge)
                     {
-                        continue;
+                        // Natural farm-gate / lane field openings (~14%) in bocage hedge banks.
+                        if ((Hash(qx, qy, 11) % 7u) == 0u)
+                        {
+                            continue;
+                        }
+
+                        double alongJitter = (HashRange(qx, qy, 2) - 0.5) * 2.2;
+                        double latJitter = (HashRange(qx, qy, 3) - 0.5) * 1.1;
+                        double east = rawE + tx * alongJitter + nx * latJitter;
+                        double north = rawN + ty * alongJitter + ny * latJitter;
+
+                        if (exclusion.IsUrban(east, north)
+                            || exclusion.IsNearBuilding(east, north)
+                            || exclusion.IsNearBridge(east, north)
+                            || exclusion.IsOnRoadOrRail(east, north, lineIdx)
+                            || IsTooCloseToPolyline(east, north, segments, selfMinDistSq)
+                            || precinctFilter?.Contains(east, north) == true
+                            || extraExcluded?.Invoke(east, north) == true)
+                        {
+                            continue;
+                        }
+
+                        uint hKind = Hash(qx, qy, 12);
+                        float phase = HashRange(qx, qy, 6);
+                        if ((hKind % 5u) == 0u)
+                        {
+                            // Hedgerow emergent oak/beech (80%) or lone poplar (20%).
+                            byte treeKind = (hKind & 31u) == 0u ? KindPoplar : KindBroadleaf;
+                            float treeScale = 0.78f + 0.44f * HashRange(qx, qy, 14);
+                            float treeYaw = (float)(2.0 * System.Math.PI * HashRange(qx, qy, 5));
+                            candidates.Add(new RoadsideTreeCandidate(east, north, treeScale, treeYaw, phase, treeKind));
+                        }
+                        else
+                        {
+                            float hedgeScale = 0.84f + 0.46f * HashRange(qx, qy, 13);
+                            float hedgeYaw = (float)(tangentYaw + (HashRange(qx, qy, 5) - 0.5) * 0.34);
+                            candidates.Add(new RoadsideTreeCandidate(east, north, hedgeScale, hedgeYaw, phase, KindHedgerow));
+                        }
                     }
-
-                    double alongJitter = (HashRange(qx, qy, 2) - 0.5) * 1.2;
-                    double latJitter = (HashRange(qx, qy, 3) - 0.5) * 0.6;
-                    double east = rawE + tx * alongJitter + nx * latJitter;
-                    double north = rawN + ty * alongJitter + ny * latJitter;
-
-                    if (exclusion.IsUrban(east, north)
-                        || exclusion.IsNearBuilding(east, north)
-                        || exclusion.IsNearBridge(east, north)
-                        || exclusion.IsOnRoadOrRail(east, north, lineIdx)
-                        || IsTooCloseToPolyline(east, north, segments, selfMinDistSq)
-                        || precinctFilter?.Contains(east, north) == true
-                        || extraExcluded?.Invoke(east, north) == true)
+                    else
                     {
-                        continue;
-                    }
+                        // Formal tree avenue with natural ~9% gaps, multi-height crowns, and under-shrub clusters.
+                        if ((Hash(qx, qy, 1) % 11u) == 0u)
+                        {
+                            continue;
+                        }
 
-                    uint hScale = Hash(qx, qy, 4);
-                    float scale = 0.86f + 0.30f * ((hScale & 0xFFFFFFu) / 16777216.0f);
-                    if ((hScale & 15u) == 0u)
-                    {
-                        scale *= 0.82f; // occasional younger replacement tree
-                    }
+                        double alongJitter = (HashRange(qx, qy, 2) - 0.5) * 2.4;
+                        double latJitter = (HashRange(qx, qy, 3) - 0.5) * 0.9;
+                        double east = rawE + tx * alongJitter + nx * latJitter;
+                        double north = rawN + ty * alongJitter + ny * latJitter;
 
-                    float yaw = (float)(2.0 * System.Math.PI * HashRange(qx, qy, 5));
-                    float phase = HashRange(qx, qy, 6);
-                    candidates.Add(new RoadsideTreeCandidate(east, north, scale, yaw, phase));
+                        if (exclusion.IsUrban(east, north)
+                            || exclusion.IsNearBuilding(east, north)
+                            || exclusion.IsNearBridge(east, north)
+                            || exclusion.IsOnRoadOrRail(east, north, lineIdx)
+                            || IsTooCloseToPolyline(east, north, segments, selfMinDistSq)
+                            || precinctFilter?.Contains(east, north) == true
+                            || extraExcluded?.Invoke(east, north) == true)
+                        {
+                            continue;
+                        }
+
+                        uint hScale = Hash(qx, qy, 4);
+                        float scale = 0.78f + 0.46f * ((hScale & 0xFFFFFFu) / 16777216.0f);
+                        if ((hScale & 15u) == 0u)
+                        {
+                            scale *= 0.80f;
+                        }
+
+                        byte kind = (line.Kind == StructureCell.LineKind.Primary && (hScale & 7u) != 0u)
+                            ? KindPoplar
+                            : ((hScale & 3u) == 0u ? KindBroadleaf : KindPoplar);
+                        float yaw = (float)(2.0 * System.Math.PI * HashRange(qx, qy, 5));
+                        float phase = HashRange(qx, qy, 6);
+                        candidates.Add(new RoadsideTreeCandidate(east, north, scale, yaw, phase, kind));
+
+                        // Add intermittent low hedgerow shrub between avenue trunks on rural stretches.
+                        if ((stepIndex & 1) == 0 && (hScale & 3u) < 2u)
+                        {
+                            double hAlong = along + spacing * 0.5;
+                            if (hAlong <= totalLength - spacing * 0.5)
+                            {
+                                double shrubE = east + tx * (spacing * 0.5) + nx * 0.45 * sign;
+                                double shrubN = north + ty * (spacing * 0.5) + ny * 0.45 * sign;
+                                if (!exclusion.IsUrban(shrubE, shrubN)
+                                    && !exclusion.IsNearBuilding(shrubE, shrubN)
+                                    && !exclusion.IsNearBridge(shrubE, shrubN)
+                                    && !exclusion.IsOnRoadOrRail(shrubE, shrubN, lineIdx)
+                                    && !IsTooCloseToPolyline(shrubE, shrubN, segments, selfMinDistSq)
+                                    && precinctFilter?.Contains(shrubE, shrubN) != true
+                                    && extraExcluded?.Invoke(shrubE, shrubN) != true)
+                                {
+                                    float sScale = 0.78f + 0.36f * HashRange(qx, qy, 15);
+                                    float sYaw = (float)(tangentYaw + (HashRange(qx, qy, 16) - 0.5) * 0.36);
+                                    candidates.Add(new RoadsideTreeCandidate(shrubE, shrubN, sScale, sYaw, phase, KindHedgerow));
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -626,7 +710,7 @@ public static class RoadsideAvenuePlanner
     };
 
     private static AvenueMode SelectAvenueMode(
-        StructureCell.LineKind kind, double midE, double midN, double de, double dn)
+        StructureCell.LineKind kind, double midE, double midN, double de, double dn, out bool isBocageHedge)
     {
         int gridE = (int)System.Math.Floor(midE / CorridorGridMeters);
         int gridN = (int)System.Math.Floor(midN / CorridorGridMeters);
@@ -639,20 +723,29 @@ public static class RoadsideAvenuePlanner
         uint threshold = kind switch
         {
             StructureCell.LineKind.Primary => 55u,
-            StructureCell.LineKind.Secondary => 48u,
-            _ => 32u,
+            StructureCell.LineKind.Secondary => 54u,
+            _ => 48u,
         };
         if (roll >= threshold)
         {
+            isBocageHedge = false;
             return AvenueMode.None;
         }
+
+        uint styleRoll = (h >> 20) % 100u;
+        isBocageHedge = kind switch
+        {
+            StructureCell.LineKind.Primary => false,
+            StructureCell.LineKind.Secondary => styleRoll < 38u,
+            _ => styleRoll < 72u,
+        };
 
         uint sideRoll = (h >> 8) % 100u;
         uint bothThreshold = kind switch
         {
             StructureCell.LineKind.Primary => 68u,
             StructureCell.LineKind.Secondary => 58u,
-            _ => 36u,
+            _ => isBocageHedge ? 52u : 36u,
         };
         if (sideRoll < bothThreshold)
         {

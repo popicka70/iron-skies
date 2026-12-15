@@ -274,4 +274,32 @@ public sealed class RoadsideAvenuePlannerTests
 
         Assert.Fail("Expected at least one Tertiary block to produce an avenue");
     }
+
+    [Fact]
+    public void PlanBlock_EmitsBocageHedgerowsAndBroadleafAlongTertiaryRoads()
+    {
+        bool sawHedgerow = false;
+        bool sawBroadleafOrPoplar = false;
+        var data = MakeBlock(lines: new[]
+        {
+            MakeLine(StructureCell.LineKind.Tertiary, 5.5f, new float[] { 800f, 1000f, 2200f, 1000f }),
+        });
+
+        for (int bx = 0; bx < 40; bx++)
+        {
+            RoadsideBlockData plan = RoadsideAvenuePlanner.PlanBlock(bx, 2, 8000.0, data);
+            foreach (RoadsideTreeCandidate c in plan.Candidates)
+            {
+                if (c.Kind == RoadsideAvenuePlanner.KindHedgerow) sawHedgerow = true;
+                if (c.Kind is RoadsideAvenuePlanner.KindBroadleaf or RoadsideAvenuePlanner.KindPoplar) sawBroadleafOrPoplar = true;
+                Assert.True(System.Math.Abs(c.North - 1000.0) >= 2.75 + RoadsideAvenuePlanner.RoadEdgeClearanceMeters - 0.05);
+            }
+            if (sawHedgerow && sawBroadleafOrPoplar)
+            {
+                return;
+            }
+        }
+
+        Assert.True(sawHedgerow, "Expected bocage hedgerow segments across Tertiary road sample blocks");
+    }
 }

@@ -115,7 +115,8 @@ sortie with engine management; deterministic replays reproduce exactly.
 - Scanned PBR material library; aircraft exterior + cockpit at final quality
 - [x] Post-processing stack, quality presets, benchmark scene
 - [x] **Ground photorealism Milestone A ([ADR-0025](adr/0025-ground-photorealism-pipeline.md), [spec 0043](specs/0043-ground-photorealism-milestone-a.md)):** continuous aerial perspective, sky-filled shadow lift + `AgX`, project-original PBR building/road `Texture2DArray`s, 3-octave + midground terrain detail, and wet/soft shorelines
-- [ ] **Ground photorealism Milestone B ([ADR-0025](adr/0025-ground-photorealism-pipeline.md)):** OSM/landuse-driven crisp `1–2 m/px` terrain material splat pages / runtime clipmap virtual texture (using Sentinel-2 only as low-frequency regional tint), foliage backlit subsurface scattering & continuous bocage hedgerows, `< 250 m` GPU-instanced 3D ground clutter, and optional `2–4 m/px` open-portal airfield ortho packs
+- [x] **Ground photorealism Milestone B1 ([ADR-0025](adr/0025-ground-photorealism-pipeline.md), [spec 0044](specs/0044-ground-photorealism-milestone-b1.md)):** foliage normal/thickness atlases, backlit subsurface translucency & continuous *bocage* hedgerows, weather-reactive ground/roads/roofs/trees, and `< 270 m AGL` GPU-instanced 3D ground clutter
+- [ ] **Ground photorealism Milestone B2 ([ADR-0025](adr/0025-ground-photorealism-pipeline.md)):** OSM/landuse-driven crisp terrain material splat pages (`ground_mask_pages`) & per-parcel rotated agricultural furrows (using Sentinel-2 only as low-frequency regional tint), plus optional `2–4 m/px` open-portal airfield ortho packs
 - [x] Damage/impact effects, tracers, smoke, fire, fleet contrails and wingtip vortices (all 26 aircraft)
 
 **Acceptance:** 1080p/60 FPS on GTX 1060 6 GB at "high"; < 4 GB VRAM; no visible LOD

@@ -52,6 +52,8 @@ MOUNTAIN_PATCHES = (
 COMMON_DATA_INCLUDE = (
     "assets/ai/formations.json",
     "assets/airfields/airfields.json",
+    "assets/clutter/*.png",
+    "assets/clutter/LICENSE",
     "assets/forest/species.json",
     "assets/forest/textures/*.png",
     "assets/geodesy/egm2008-europe.gz",

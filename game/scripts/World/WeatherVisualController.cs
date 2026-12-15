@@ -23,6 +23,7 @@ internal sealed class WeatherVisualController
     private readonly ForestStreamer? _forests;
     private readonly StructureStreamer? _structures;
     private readonly AirfieldStreamer? _airfields;
+    private readonly GroundClutterRing? _clutter;
     private readonly Cloudscape? _clouds;
     private readonly VolumetricCloudsCompositorEffect? _volumetricClouds;
     private readonly RenderOrigin? _renderOrigin;
@@ -85,7 +86,8 @@ internal sealed class WeatherVisualController
         RenderOrigin? renderOrigin = null,
         Func<double>? outerRangeProvider = null,
         StructureStreamer? structures = null,
-        AirfieldStreamer? airfields = null)
+        AirfieldStreamer? airfields = null,
+        GroundClutterRing? clutter = null)
     {
         _environment = environment;
         _sun = sun;
@@ -94,6 +96,7 @@ internal sealed class WeatherVisualController
         _forests = forests;
         _structures = structures;
         _airfields = airfields;
+        _clutter = clutter;
         _clouds = clouds;
         _volumetricClouds = volumetricClouds;
         _renderOrigin = renderOrigin;
@@ -430,6 +433,7 @@ internal sealed class WeatherVisualController
                 ? _moon.LightEnergy
                 : atmo.DirectionalLightEnergy;
             _forests?.SetLighting(atmo.SunElevationDegrees, activeDirectionalEnergy);
+            _clutter?.SetLighting(atmo.SunElevationDegrees);
             _clouds?.UpdateAtmosphere(atmo, activeLightDir, atmo.LightningFlash);
 
             if (force
@@ -441,6 +445,7 @@ internal sealed class WeatherVisualController
                 _lastWindDir = sample.WindDirectionDeg;
                 _terrain.SetWind(sample.WindSpeedMs, sample.WindDirectionDeg);
                 _forests?.SetWind(sample.WindSpeedMs, sample.WindDirectionDeg, sample.TurbulenceIntensity);
+                _clutter?.SetWindParams(sample.WindSpeedMs, sample.WindDirectionDeg);
             }
         }
 
@@ -514,6 +519,22 @@ internal sealed class WeatherVisualController
         _wasCloudShadowActive = cloudShadowCandidate
             && atmo.SunElevationDegrees > CloudShadowModel.MinSunElevationDeg;
 
+        WorldSurfaceWeatherState surfaceWx = WorldSurfaceWeatherModel.Compute(
+            visual.RainIntensity,
+            visual.SnowIntensity,
+            atmo.OvercastFactor,
+            atmo.SunElevationDegrees,
+            simTimeSec);
+        float wxWet = (float)surfaceWx.Wetness;
+        float wxPud = (float)surfaceWx.PuddleFill;
+        float wxSnow = (float)surfaceWx.SnowCover;
+        float wxTime = (float)surfaceWx.FlowTimeSec;
+        float wxSss = (float)surfaceWx.FoliageSssScale;
+        _terrain.SetSurfaceWeather(wxWet, wxPud, wxSnow, wxTime, force: force);
+        _structures?.SetSurfaceWeather(wxWet, wxPud, wxSnow, wxTime, force: force);
+        _forests?.SetSurfaceWeather(wxWet, wxSnow, wxSss, force: force);
+        _clutter?.SetSurfaceWeather(wxWet, wxSnow, wxSss, force: force);
+
         Vector3 camPos = camera.GlobalPosition;
         Vector3 camVel = Vector3.Zero;
         if (_hasPrevCamPos && delta > 1e-4)
@@ -557,6 +578,7 @@ internal sealed class WeatherVisualController
         _forests?.SetVolumetricCloudShadowMap(in binding, force: force);
         _structures?.SetVolumetricCloudShadowMap(in binding, force: force);
         _airfields?.SetVolumetricCloudShadowMap(in binding, force: force);
+        _clutter?.SetVolumetricCloudShadowMap(in binding, force: force);
     }
 
     private void EvaluateAircraftCloudState(

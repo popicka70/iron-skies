@@ -256,6 +256,14 @@ public sealed partial class MultiplayerMain : Node3D
         _worldRoot.AddChild(rivers);
         LoadingScreen.Step("Filling rivers and lakes");
         rivers.Build(_map, _riverData, _terrain.WaterMaterial);
+        _groundClutter = new GroundClutterRing { Name = "GroundClutter" };
+        _groundClutter.Build(
+            _map, _waterMask, _riverData.Waterways,
+            _map as CarvedTerrain, _structures, forests: null, _renderOrigin.Globe,
+            enabled: !HasFlag("--no-clutter"));
+        _groundClutter.SetWindParams(_weatherPreset?.SurfaceWindSpeedMs ?? 0.0, _weatherPreset?.SurfaceWindDirectionDeg ?? 0.0);
+        _groundClutter.SetLighting(_sunElevationDeg);
+        _worldRoot.AddChild(_groundClutter);
         if (!_globe)
             _terrain.Prewarm(new Vector3(0.0f, (float)_map.HeightAt(0, 6000) + 1500.0f, -6000.0f));
 
@@ -320,7 +328,8 @@ public sealed partial class MultiplayerMain : Node3D
             volumetricClouds: _volumetricClouds,
             renderOrigin: _renderOrigin,
             outerRangeProvider: () => _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters,
-            structures: _structures);
+            structures: _structures,
+            clutter: _groundClutter);
 
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,

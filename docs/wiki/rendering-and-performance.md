@@ -28,6 +28,7 @@ related_specs:
   - "0041"
   - "0042"
   - "0043"
+  - "0044"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -48,6 +49,7 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - **Once-per-frame visuals & async obstacle prewarm (spec 0042):** Run visual, camera, contrail, visibility FX, weather, and audio updates once per rendered `_Process` frame (`SyncVisualsAndCameraForFrame`), never inside the `240 Hz` `_PhysicsProcess` catch-up loop (`phys_vis_ms = 0.000 ms`, `2`-bandit tick cost `0.111–0.125 ms`, `20 ms` stall recovers in 1 frame). `QueuePrewarm` in `StructureObstacleField` must run asynchronously across all active AI aircraft (`Rotate` look-ahead) and falling stores (`TryEcefToObstacleSpace`); synchronous obstacle loads must stay `0`.
 - **Steady zero-allocation & loading warm-up gate (spec 0042 / ADR-0007):** Prewarm `AircraftVisual.PrewarmCockpit`, `WarmCombatAndVisualJit()`, and `_definition` flight-model steps before `CompactHeapForFlight()`; give `TiledDetailTerrain` preload/unload hysteresis (`8 km / 12 km`); pre-size `StructureStreamer` `BlockQuadrants` / network quadrants on worker threads and reuse full-surface zero upload buffers; cache shader `StringName`s and `IsHeadlessDisplay`, and disable idle child `_Process` nodes (`SetProcess(false)`). Enforced by `./tools/run_gates.sh --only alloc` (`0 B/f` sim/combat/HUD, `<= 900 B/f` total, `0` GCs).
 - **Ground photorealism Milestone A (ADR-0025 / spec 0043):** `AtmosphericFogModel` (double-only core) starts clear aerial perspective at `<= 1.5 km` (`Curve = 1.55`, `SkyAffect = 0.12`, `AerialPerspective = 0.84`), `SkyAtmosphereModel.ComputeAmbientLight{Color,Energy}` lifts outdoor shadow fill when GI/SSIL is off, `Medium`/`High`/`Ultra` standardize on `AgX`, `terrain_common.gdshaderinc` runs 3-octave (`6.4/32/136.5 m` out to `5.5 km`, normals `3.2 km`) + `682.7 m` rotated midground macro breakup (`1.4–14 km`) + damp water banks, and `river.gdshader` removes the hard `0.10` shore alpha floor (`3608×2030` London `High` sideways `gpu50 = 6.67 ms`, `143.5 fps`, `0` Gen1/Gen2).
+- **Ground photorealism Milestone B1 (ADR-0025 / spec 0044):** `tree.gdshader`/`tree_impostor.gdshader` upgrade to `diffuse_burley` + foliage normal/thickness atlases (`leaf_normal_atlas.png`, `impostor_normal_atlas.png`) + backlit SSS (`BACKLIGHT`); `RoadsideAvenuePlanner` & `ForestStreamer.Bocage.cs` add continuous *bocage* hedgerows + mixed broadleaf trees; `WorldSurfaceWeatherModel` (double-only) drives wet puddles/snow across terrain, `network_common.gdshaderinc` (keeping `0` `discard` on `NETWORK_NO_DITHER`), `structure_common.gdshaderinc` (`hash12` snow mottle on `STRUCTURE_MERGED_BLOCK_INTACT`), and trees; `GroundClutterRing` scatters zero-alloc 3D grass/scrub/rocks strictly below `270 m AGL` (`SetProcess(false)` above `270 m`).
 
 ## Owner Feedback & Lessons Learned
 

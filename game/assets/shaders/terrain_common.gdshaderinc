@@ -107,6 +107,10 @@ uniform sampler2DArray ground_detail_albedo_arr : filter_linear_mipmap_anisotrop
 uniform sampler2DArray ground_detail_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float ground_detail_enabled = 0.0;
 uniform vec2 ground_detail_origin_wrap = vec2(0.0);
+uniform float weather_wetness = 0.0;
+uniform float weather_puddles = 0.0;
+uniform float weather_snow = 0.0;
+uniform float weather_flow_time = 0.0;
 #ifdef TERRAIN_ROCK_SURFACE
 // Render-origin wrapped modulo 4096 m (computed in double on CPU) so world-locked rock
 // UVs stay stationary across floating-origin rebases with sub-mm precision.
@@ -1307,16 +1311,48 @@ void fragment() {
         float cs_cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
         cs_w = sample_cloud_shadow(source_pos, cs_cam_dist) * cloud_shadow_strength;
     }
+    ROUGHNESS = mix(ROUGHNESS, gd_roughness, gd_rough_w);
+#ifdef TERRAIN_ROCK_SURFACE
+    ROUGHNESS = mix(ROUGHNESS, rock_roughness, rock_rough_w);
+#endif
+    if (weather_wetness > 0.001 || weather_snow > 0.001) {
+        vec3 wx_nw = normalize(world_normal);
+        float wx_dist = length(world_pos - CAMERA_POSITION_WORLD);
+        float land_mask = (1.0 - smoothstep(0.15, 0.85, water)) * (1.0 - smoothstep(0.35, 0.90, canopy_edge));
+        if (weather_wetness > 0.001 && land_mask > 0.005) {
+            albedo *= mix(1.0, 0.72, weather_wetness * land_mask);
+            ROUGHNESS = mix(ROUGHNESS, 0.28, weather_wetness * land_mask * 0.62);
+            if (weather_puddles > 0.005 && wx_dist < 4200.0) {
+                float flat_hold = smoothstep(0.955, 0.992, wx_nw.y);
+                float p_n = value_noise((source_pos + ground_detail_origin_wrap) * 0.045) * 0.65
+                    + value_noise((source_pos + ground_detail_origin_wrap) * 0.14) * 0.35;
+                float p_thresh = 0.66 - 0.30 * weather_puddles;
+                float puddle = smoothstep(p_thresh, p_thresh + 0.16, p_n)
+                    * flat_hold * land_mask * (1.0 - smoothstep(2200.0, 4200.0, wx_dist));
+                albedo *= mix(1.0, 0.82, puddle * 0.45);
+                ROUGHNESS = mix(ROUGHNESS, 0.08, puddle);
+                SPECULAR = mix(SPECULAR, 0.52, puddle);
+            }
+        }
+        if (weather_snow > 0.001 && water < 0.85) {
+            float s_n = value_noise((source_pos + ground_detail_origin_wrap) * 0.025) * 0.65
+                + value_noise((source_pos + ground_detail_origin_wrap) * 0.11) * 0.35;
+            float slope_hold = smoothstep(0.56, 0.90, wx_nw.y);
+            float snow_w = clamp(
+                weather_snow * slope_hold * smoothstep(0.16, 0.72, s_n + weather_snow * 0.55)
+                * (1.0 - smoothstep(0.35, 0.85, water))
+                * (1.0 - smoothstep(0.45, 0.95, canopy_edge) * 0.55),
+                0.0, 1.0);
+            albedo = mix(albedo, vec3(0.76, 0.80, 0.86) * (0.90 + 0.12 * s_n), snow_w);
+            ROUGHNESS = mix(ROUGHNESS, 0.68, snow_w);
+        }
+    }
     if (cs_w > 0.001) {
         // Attenuate sunlit direct illumination with a subtle cool sky-lit shadow tint.
         albedo *= mix(vec3(1.0), vec3(0.42, 0.49, 0.60), cs_w);
         EMISSION *= 1.0 - cs_w * 0.55;
     }
     ALBEDO = albedo;
-    ROUGHNESS = mix(ROUGHNESS, gd_roughness, gd_rough_w);
-#ifdef TERRAIN_ROCK_SURFACE
-    ROUGHNESS = mix(ROUGHNESS, rock_roughness, rock_rough_w);
-#endif
     ROUGHNESS = mix(ROUGHNESS, 0.25, water);
     ROUGHNESS = mix(ROUGHNESS, 0.96, canopy_edge);
     SPECULAR = mix(SPECULAR, 0.15, water);
