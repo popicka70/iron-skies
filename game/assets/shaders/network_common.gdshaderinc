@@ -1,5 +1,8 @@
 uniform float detail_distance = 450.0;
 instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
+uniform sampler2DArray net_albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray net_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float net_textures_enabled = 0.0;
 #include "cloud_shadow_map.gdshaderinc"
 
 varying vec3 world_pos;
@@ -12,6 +15,17 @@ float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
 	return fract((p3.x + p3.y) * p3.z);
+}
+
+float net_value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash12(i);
+	float b = hash12(i + vec2(1.0, 0.0));
+	float c = hash12(i + vec2(0.0, 1.0));
+	float d = hash12(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 void vertex() {
@@ -35,6 +49,7 @@ void fragment() {
 		n = -n;
 	}
 	NORMAL = n;
+	vec3 n_world = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 
 	vec3 colour = srgb_to_linear(COLOR.rgb);
 	float material = COLOR.a;
@@ -42,17 +57,63 @@ void fragment() {
 	float luma = dot(COLOR.rgb, vec3(0.3333));
 	float scorch_amt = smoothstep(0.24, 0.08, luma);
 	float near = 1.0 - smoothstep(detail_distance * 0.6, detail_distance, d);
+	float tex_w = net_textures_enabled > 0.5 ? (1.0 - smoothstep(1400.0, 2200.0, d)) : 0.0;
+	float nrm_w = net_textures_enabled > 0.5 ? (1.0 - smoothstep(500.0, 900.0, d)) : 0.0;
 	float roughness = mix(0.95, 0.99, scorch_amt);
 	float metallic = 0.0;
 
 	if (material > 0.12 && material < 0.37) {
-		// Road: worn, lighter verges and a faint centre wear band; patchy repairs.
-		float edge = smoothstep(0.62, 1.0, abs(UV.x) / max(UV2.x, 0.5));
-		colour = mix(colour, colour * vec3(1.18, 1.12, 1.0), edge);
-		float patch = hash12(floor(vec2(UV.x * 0.5, UV.y / 6.0)));
-		colour *= 0.94 + 0.1 * patch * near;
+		// Road: PBR tarmac (0) or rural gravel track (1) + organic Early-Z matte verge feathering.
+		float half_w = max(UV2.x, 0.5);
+		float edge_norm = abs(UV.x) / half_w;
+		float verge_noise = (net_value_noise(vec2(UV.y * 0.22, UV.x * 0.45)) - 0.5) * 0.16;
+		float edge = smoothstep(0.68, 1.0, edge_norm + verge_noise);
+		bool is_gravel = (COLOR.r - COLOR.b) > 0.04 || luma > 0.42;
+		int road_slice = is_gravel ? 1 : 0;
+		if (tex_w > 0.005) {
+			vec2 road_uv = vec2(UV.x / max(half_w * 2.0, 2.5) + 0.5, UV.y * 0.11);
+			vec4 tex_alb = texture(net_albedo_arr, vec3(road_uv, float(road_slice)));
+			vec3 tex_mod = clamp(tex_alb.rgb / 0.79, vec3(0.50), vec3(1.40));
+			colour *= mix(vec3(1.0), tex_mod, tex_w);
+			roughness = mix(roughness, tex_alb.a, tex_w * 0.85);
+			if (nrm_w > 0.005) {
+				vec2 t_nrm = texture(net_normal_arr, vec3(road_uv, float(road_slice))).rg * 2.0 - 1.0;
+				vec3 t_w = abs(n_world.y) < 0.92
+					? normalize(cross(vec3(0.0, 1.0, 0.0), n_world))
+					: vec3(1.0, 0.0, 0.0);
+				vec3 b_w = normalize(cross(n_world, t_w));
+				vec3 n_ws = normalize(n_world + (t_w * t_nrm.x + b_w * t_nrm.y) * (0.42 * nrm_w * (1.0 - edge * 0.65)));
+				NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
+			}
+		} else {
+			float patch = hash12(floor(vec2(UV.x * 0.5, UV.y / 6.0)));
+			colour *= 0.94 + 0.10 * patch * near;
+		}
+		// Organic verge blending (zero discard/alpha for Early-Z): dusty olive-earth rural shoulder
+		// or weathered curb tone, softening the cutout edge against underlying terrain.
+		vec3 verge_col = is_gravel
+			? mix(colour * vec3(0.84, 0.88, 0.68), vec3(0.095, 0.105, 0.055), 0.45)
+			: mix(colour * vec3(0.95, 0.93, 0.84), vec3(0.11, 0.11, 0.08), 0.32);
+		colour = mix(colour, verge_col, edge * 0.85);
+		roughness = mix(roughness, 0.96, edge);
 	} else if (material > 0.37 && material < 0.62) {
-		// Track bed: ballast, timber sleepers and two steel rails (standard gauge).
+		// Track bed: PBR crushed-stone ballast (2), timber sleepers and two steel rails.
+		if (tex_w > 0.005) {
+			vec2 bal_uv = UV * 0.32;
+			vec4 tex_alb = texture(net_albedo_arr, vec3(bal_uv, 2.0));
+			vec3 tex_mod = clamp(tex_alb.rgb / 0.78, vec3(0.48), vec3(1.42));
+			colour *= mix(vec3(1.0), tex_mod, tex_w);
+			roughness = mix(roughness, tex_alb.a, tex_w * 0.80);
+			if (nrm_w > 0.005) {
+				vec2 t_nrm = texture(net_normal_arr, vec3(bal_uv, 2.0)).rg * 2.0 - 1.0;
+				vec3 t_w = vec3(1.0, 0.0, 0.0);
+				vec3 b_w = vec3(0.0, 0.0, 1.0);
+				vec3 n_ws = normalize(n_world + (t_w * t_nrm.x + b_w * t_nrm.y) * (0.46 * nrm_w));
+				NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
+			}
+		} else {
+			colour *= 0.92 + 0.12 * hash12(floor(UV * 3.0)) * near;
+		}
 		float across = abs(UV.x);
 		float sleeper = step(fract(UV.y / 0.65), 0.32) * step(across, 1.25);
 		colour = mix(colour, srgb_to_linear(vec3(0.24, 0.19, 0.15)), sleeper * near);
@@ -60,14 +121,30 @@ void fragment() {
 		colour = mix(colour, srgb_to_linear(vec3(0.33, 0.31, 0.3)), rail * near);
 		metallic = 0.6 * rail * near;
 		roughness = mix(roughness, 0.4, rail * near);
-		colour *= 0.92 + 0.12 * hash12(floor(UV * 3.0)) * near;
 	} else if (material > 0.62 && material < 0.87) {
-		// Masonry: coursed stone with staggered joints.
-		float course = floor(UV.y / 0.42);
-		float joint_h = step(0.88, fract(UV.y / 0.42));
-		float joint_v = step(0.94, fract(UV.x / 0.9 + course * 0.5));
-		colour *= 1.0 - 0.18 * max(joint_h, joint_v) * near;
-		colour *= 0.92 + 0.14 * hash12(vec2(floor(UV.x / 0.9 + course * 0.5), course));
+		// Masonry: PBR coursed stone bridge/quay masonry (3).
+		if (tex_w > 0.005) {
+			vec2 mas_uv = UV * 0.25;
+			vec4 tex_alb = texture(net_albedo_arr, vec3(mas_uv, 3.0));
+			vec3 tex_mod = clamp(tex_alb.rgb / 0.79, vec3(0.45), vec3(1.42));
+			colour *= mix(vec3(1.0), tex_mod, tex_w);
+			roughness = mix(roughness, tex_alb.a, tex_w * 0.85);
+			if (nrm_w > 0.005) {
+				vec2 t_nrm = texture(net_normal_arr, vec3(mas_uv, 3.0)).rg * 2.0 - 1.0;
+				vec3 t_w = abs(n_world.y) < 0.92
+					? normalize(cross(vec3(0.0, 1.0, 0.0), n_world))
+					: vec3(1.0, 0.0, 0.0);
+				vec3 b_w = normalize(cross(n_world, t_w));
+				vec3 n_ws = normalize(n_world + (t_w * t_nrm.x + b_w * t_nrm.y) * (0.48 * nrm_w));
+				NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
+			}
+		} else {
+			float course = floor(UV.y / 0.42);
+			float joint_h = step(0.88, fract(UV.y / 0.42));
+			float joint_v = step(0.94, fract(UV.x / 0.9 + course * 0.5));
+			colour *= 1.0 - 0.18 * max(joint_h, joint_v) * near;
+			colour *= 0.92 + 0.14 * hash12(vec2(floor(UV.x / 0.9 + course * 0.5), course));
+		}
 	} else if (material > 0.87) {
 		metallic = 0.25;
 		roughness = 0.7;

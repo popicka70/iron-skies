@@ -124,8 +124,148 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
+    private static readonly string[] StructTextureNames =
+    {
+        "struct_0_plaster", "struct_1_brick", "struct_2_stone", "struct_3_timber",
+        "struct_4_clay_tile", "struct_5_slate", "struct_6_corrugated", "struct_7_concrete",
+    };
+
+    private static readonly string[] NetTextureNames =
+    {
+        "net_0_tarmac", "net_1_gravel", "net_2_ballast", "net_3_masonry",
+    };
+
+    private static bool _structTexLoadAttempted;
+    private static Texture2DArray? _cachedStructAlbedo;
+    private static Texture2DArray? _cachedStructNormal;
+    private static bool _netTexLoadAttempted;
+    private static Texture2DArray? _cachedNetAlbedo;
+    private static Texture2DArray? _cachedNetNormal;
+
+    private static (Texture2DArray? Albedo, Texture2DArray? Normal) GetOrLoadTextureArrays(
+        string[] sliceNames,
+        ref bool attempted,
+        ref Texture2DArray? cachedAlbedo,
+        ref Texture2DArray? cachedNormal,
+        string label)
+    {
+        if (DisplayServer.GetName() == "headless")
+        {
+            return (null, null);
+        }
+
+        if (attempted)
+        {
+            return (cachedAlbedo, cachedNormal);
+        }
+
+        attempted = true;
+        var albedoLayers = new Godot.Collections.Array<Image>();
+        var normalLayers = new Godot.Collections.Array<Image>();
+        var ownedImages = new List<Image>(sliceNames.Length * 2);
+        try
+        {
+            foreach (string sliceName in sliceNames)
+            {
+                string albPath = $"res://assets/structures/textures/{sliceName}.png";
+                string nrmPath = $"res://assets/structures/textures/{sliceName}_normal.png";
+                Texture2D? albTex = GD.Load<Texture2D>(albPath);
+                Texture2D? nrmTex = GD.Load<Texture2D>(nrmPath);
+                if (albTex is null || nrmTex is null)
+                {
+                    GD.PushWarning($"Structures: {label} texture missing ({albPath}); falling back to flat palette.");
+                    return (null, null);
+                }
+
+                Image? albImg = albTex.GetImage();
+                Image? nrmImg = nrmTex.GetImage();
+                if (albImg is null || nrmImg is null)
+                {
+                    GD.PushWarning($"Structures: failed to read image data for {label} slice '{sliceName}'.");
+                    return (null, null);
+                }
+
+                ownedImages.Add(albImg);
+                ownedImages.Add(nrmImg);
+
+                if (albImg.IsCompressed())
+                    albImg.Decompress();
+                if (albImg.GetFormat() != Image.Format.Rgba8)
+                    albImg.Convert(Image.Format.Rgba8);
+                if (!albImg.HasMipmaps())
+                    albImg.GenerateMipmaps();
+
+                if (nrmImg.IsCompressed())
+                    nrmImg.Decompress();
+                if (nrmImg.GetFormat() != Image.Format.Rgba8)
+                    nrmImg.Convert(Image.Format.Rgba8);
+                if (!nrmImg.HasMipmaps())
+                    nrmImg.GenerateMipmaps();
+
+                albedoLayers.Add(albImg);
+                normalLayers.Add(nrmImg);
+            }
+
+            var albedoArr = new Texture2DArray();
+            if (albedoArr.CreateFromImages(albedoLayers) != Error.Ok)
+            {
+                albedoArr.Dispose();
+                return (null, null);
+            }
+
+            var normalArr = new Texture2DArray();
+            if (normalArr.CreateFromImages(normalLayers) != Error.Ok)
+            {
+                albedoArr.Dispose();
+                normalArr.Dispose();
+                return (null, null);
+            }
+
+            cachedAlbedo = albedoArr;
+            cachedNormal = normalArr;
+            return (cachedAlbedo, cachedNormal);
+        }
+        finally
+        {
+            foreach (Image img in ownedImages)
+            {
+                img.Dispose();
+            }
+        }
+    }
+
+    private static void ApplyStructureTextures(ShaderMaterial material)
+    {
+        (Texture2DArray? alb, Texture2DArray? nrm) = GetOrLoadTextureArrays(
+            StructTextureNames, ref _structTexLoadAttempted,
+            ref _cachedStructAlbedo, ref _cachedStructNormal, "structure");
+        if (alb is null || nrm is null)
+        {
+            return;
+        }
+
+        material.SetShaderParameter("struct_albedo_arr", alb);
+        material.SetShaderParameter("struct_normal_arr", nrm);
+        material.SetShaderParameter("struct_textures_enabled", 1.0f);
+    }
+
+    private static void ApplyNetworkTextures(ShaderMaterial material)
+    {
+        (Texture2DArray? alb, Texture2DArray? nrm) = GetOrLoadTextureArrays(
+            NetTextureNames, ref _netTexLoadAttempted,
+            ref _cachedNetAlbedo, ref _cachedNetNormal, "network");
+        if (alb is null || nrm is null)
+        {
+            return;
+        }
+
+        material.SetShaderParameter("net_albedo_arr", alb);
+        material.SetShaderParameter("net_normal_arr", nrm);
+        material.SetShaderParameter("net_textures_enabled", 1.0f);
+    }
+
     private static ShaderMaterial NewMaterial(Shader shader, PaletteSet palette,
-        bool instanced)
+        bool instanced, bool applyTextures = true)
     {
         var material = new ShaderMaterial { Shader = shader };
         material.SetShaderParameter("instanced", instanced);
@@ -135,6 +275,10 @@ public sealed partial class StructureStreamer : Node3D
             ParamNightBlackout,
             SkyAtmosphereModel.ComputeBlackoutLightFactor(
                 SkyAtmosphereModel.Current.SunElevationDegrees));
+        if (applyTextures)
+        {
+            ApplyStructureTextures(material);
+        }
         return material;
     }
 
@@ -145,10 +289,38 @@ public sealed partial class StructureStreamer : Node3D
         {
             float[] c = i < source.Length && source[i].Length >= 3
                 ? source[i] : new[] { 0.7f, 0.7f, 0.7f };
+            float r = Math.Clamp(c[0], 0.0f, 1.0f);
+            float g = Math.Clamp(c[1], 0.0f, 1.0f);
+            float b = Math.Clamp(c[2], 0.0f, 1.0f);
+
+            // Subtle physical aerial weathering (ADR-0025 / Spec 0043): softly compress stark
+            // whitewash (> 0.72) and restrain synthetic hyper-saturated roofs/walls while keeping
+            // regional palette hues intact.
+            float luma = 0.299f * r + 0.587f * g + 0.114f * b;
+            float maxC = MathF.Max(r, MathF.Max(g, b));
+            float minC = MathF.Min(r, MathF.Min(g, b));
+            float sat = maxC > 0.001f ? (maxC - minC) / maxC : 0.0f;
+            if (sat > 0.32f)
+            {
+                float pull = Math.Clamp((sat - 0.32f) * 0.45f, 0.0f, 0.22f);
+                r += (luma - r) * pull;
+                g += (luma - g) * pull;
+                b += (luma - b) * pull;
+            }
+
+            if (luma > 0.70f)
+            {
+                float targetLuma = 0.70f + (luma - 0.70f) * 0.45f;
+                float scale = targetLuma / MathF.Max(luma, 0.001f);
+                r *= scale;
+                g *= scale;
+                b *= scale;
+            }
+
             table[i] = new Vector3(
-                MathF.Pow(MathF.Max(c[0], 0.0f), 2.2f),
-                MathF.Pow(MathF.Max(c[1], 0.0f), 2.2f),
-                MathF.Pow(MathF.Max(c[2], 0.0f), 2.2f));
+                MathF.Pow(MathF.Max(r, 0.0f), 2.2f),
+                MathF.Pow(MathF.Max(g, 0.0f), 2.2f),
+                MathF.Pow(MathF.Max(b, 0.0f), 2.2f));
         }
 
         return table;
