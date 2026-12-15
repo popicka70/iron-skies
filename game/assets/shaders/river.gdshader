@@ -233,13 +233,15 @@ void fragment() {
     float bank_coverage = mapped_surface ? smoothstep(0.0, bank_softness, bank_distance) : 1.0;
 
     float shore_n = value_noise(p * 0.28);
+    float reed_patch = value_noise(p * 0.09) * 0.60 + shore_n * 0.40;
     float eff_depth = max(0.0, bank_depth + (shore_n - 0.5) * 0.22);
-    float deep = smoothstep(1.0, 4.5, water_depth);
-    body *= mix(1.0, 0.76, deep);
-    float shallow = 1.0 - smoothstep(0.12, 1.7, eff_depth);
-    body = mix(body, mix(vec3(0.11, 0.12, 0.085), vec3(0.085, 0.12, 0.105), wide),
-        shallow * 0.5);
-    body = mix(body, vec3(0.065, 0.10, 0.046), 0.22 * natural_shore);
+    // Beer-Lambert exponential absorption across shallow sand/silt shelves into deep water.
+    vec3 absorb = exp(-eff_depth * vec3(1.05, 0.50, 0.36));
+    body *= mix(1.0, 0.72, 1.0 - absorb.b);
+    vec3 shelf_col = mix(vec3(0.115, 0.118, 0.080), vec3(0.082, 0.115, 0.095), wide);
+    body = mix(body, shelf_col, clamp(absorb.r * 0.58, 0.0, 0.65));
+    float reed_w = natural_shore * smoothstep(0.28, 0.78, reed_patch);
+    body = mix(body, vec3(0.056, 0.088, 0.042), 0.30 * reed_w);
     if (storm_darkening > 0.001) {
         body = mix(body, vec3(0.010, 0.022, 0.025), storm_darkening * 0.55);
     }
@@ -250,16 +252,15 @@ void fragment() {
     vec3 reflected = reflect(-view_dir, world_normal_mapped);
     vec3 reflection = river_sky(reflected) * fresnel;
 
-    // Blinn glint on the rippled normal; broad and soft on a choppy surface.
+    // Dual-lobe wind-rippled specular glint (sparkle highlight + broad satin sheen).
     vec3 light = normalize(sun_direction);
     vec3 half_vector = normalize(view_dir + light);
     float rough = mix(0.055, 0.16, clamp(wind_speed / 12.0, 0.0, 1.0));
     float power = 2.0 / (rough * rough) - 2.0;
     float ndh = max(dot(world_normal_mapped, half_vector), 0.0);
-    float glint = pow(ndh, power);
-    // A broad, low-power sheen keeps the sun's side of the water from going
-    // completely matte when the sharp glint is out of frame.
-    glint += pow(ndh, 24.0) * 0.12;
+    float glint = pow(ndh, power * 1.45) * 0.55
+        + pow(ndh, power * 0.65) * 0.45
+        + pow(ndh, 24.0) * 0.10;
     // One sun lobe, with Fresnel at the reflecting facet. A second hard
     // sun disc in the sky term used to wash out whole bends near the glint.
     glint *= river_fresnel(dot(view_dir, half_vector)) * (0.4 + wind_chop);

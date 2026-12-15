@@ -182,9 +182,9 @@ public sealed partial class PrecipitationController : Node3D
 
         float skyGain = Math.Clamp(atmosphere.DirectionalLightEnergy / 1.40f, 0.28f, 1.0f);
         Color rainCol = new(
-            (0.68f + 0.16f * atmosphere.SkyHorizonColor.R) * (0.62f + 0.38f * skyGain),
-            (0.74f + 0.16f * atmosphere.SkyHorizonColor.G) * (0.62f + 0.38f * skyGain),
-            (0.82f + 0.14f * atmosphere.SkyHorizonColor.B) * (0.62f + 0.38f * skyGain));
+            (0.46f + 0.18f * atmosphere.SkyHorizonColor.R) * (0.48f + 0.52f * skyGain),
+            (0.50f + 0.18f * atmosphere.SkyHorizonColor.G) * (0.48f + 0.52f * skyGain),
+            (0.56f + 0.16f * atmosphere.SkyHorizonColor.B) * (0.48f + 0.52f * skyGain));
         Color snowCol = new(
             (0.92f + 0.08f * atmosphere.SkyHorizonColor.R) * (0.72f + 0.28f * skyGain),
             (0.95f + 0.05f * atmosphere.SkyHorizonColor.G) * (0.72f + 0.28f * skyGain),

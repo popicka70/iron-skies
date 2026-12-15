@@ -67,12 +67,12 @@ void vertex() {
             float side_len = length(side);
             side = side_len > 1e-4 ? side / side_len : INV_VIEW_MATRIX[0].xyz;
 
-            float streak_len = clamp(0.42 + speed * 0.014, 0.42, 1.65);
-            float streak_w = mix(0.018, 0.032, fract(seed.x * 5.7));
+            float streak_len = clamp(0.32 + speed * 0.011, 0.32, 1.15);
+            float streak_w = mix(0.008, 0.015, fract(seed.x * 5.7));
             world_pos = world_center
                 + side * (VERTEX.x * streak_w)
                 + streak_dir * (VERTEX.y * streak_len);
-            v_alpha = near_fade * far_fade * intensity_fade * 0.58;
+            v_alpha = near_fade * far_fade * intensity_fade * 0.26;
         }
 
         POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world_pos, 1.0);
@@ -94,7 +94,7 @@ void fragment() {
     } else {
         float rx = 1.0 - abs(p.x);
         float ry = 1.0 - abs(p.y);
-        alpha = smoothstep(0.0, 0.65, rx) * smoothstep(0.0, 0.35, ry) * v_alpha;
+        alpha = smoothstep(0.0, 0.85, rx) * smoothstep(0.0, 0.58, ry) * v_alpha;
         col = rain_color + vec3(0.35, 0.42, 0.55) * lightning_flash;
     }
 

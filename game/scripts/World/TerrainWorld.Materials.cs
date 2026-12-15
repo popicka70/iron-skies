@@ -182,6 +182,14 @@ public sealed partial class TerrainWorld : Node3D
         }
     }
 
+    internal static void ApplyGroundDetailOverlay(ShaderMaterial material)
+    {
+        if (DisplayServer.GetName() != "headless")
+        {
+            ApplyGroundDetailTextures(material);
+        }
+    }
+
     private static void ApplyGroundDetailTextures(ShaderMaterial material)
     {
         (Texture2DArray? albedoArr, Texture2DArray? normalArr) = GetOrLoadGroundDetailArrays();

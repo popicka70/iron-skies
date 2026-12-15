@@ -98,6 +98,9 @@ void fragment() {
 
 	vec3 col = texel.rgb;
 	col *= vec3(1.0 + v_hue_shift * 0.08, 1.0 + v_hue_shift * 0.03, 1.0 - v_hue_shift * 0.06);
+	vec2 cp = fract(v_world_pos.xz * 0.022) * 6.2831853;
+	float patch_n = clamp(0.5 + 0.35 * sin(cp.x + cos(cp.y * 1.3)) * cos(cp.y - sin(cp.x * 0.9)) + v_hue_shift * 0.25, 0.0, 1.0);
+	col *= mix(vec3(0.92, 1.04, 0.90), vec3(1.16, 1.02, 0.68), smoothstep(0.42, 0.88, patch_n) * (0.28 + 0.42 * v_tip));
 	col *= mix(0.62, 1.08, smoothstep(0.0, 0.85, v_tip));
 	col *= night_gain;
 
@@ -114,9 +117,9 @@ void fragment() {
 	float sss = sun_sss_strength * v_tip * night_gain * (1.0 - cs_w * 0.85);
 
 	if (weather_wetness > 0.001) {
-		col *= mix(1.0, 0.78, weather_wetness);
-		rough = mix(rough, 0.40, weather_wetness * 0.65);
-		spec = mix(spec, 0.30 * (1.0 - cs_w * 0.65), weather_wetness * 0.55);
+		col *= mix(1.0, 0.80, weather_wetness);
+		rough = mix(rough, 0.68, weather_wetness * 0.55);
+		spec = mix(spec, 0.20 * (1.0 - cs_w * 0.65), weather_wetness * 0.40);
 	}
 	if (weather_snow > 0.001) {
 		float sn = clamp(weather_snow * smoothstep(0.20, 0.85, v_tip), 0.0, 0.92);

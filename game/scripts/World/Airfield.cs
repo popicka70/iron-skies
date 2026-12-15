@@ -929,6 +929,7 @@ public sealed partial class Airfield : Node3D
         material.SetShaderParameter("runway_half_width", (float)runwayHalfWidthMeters);
         material.SetShaderParameter("painted_centreline", paintedCentreline);
         material.SetShaderParameter("threshold_markers", thresholdMarkers);
+        TerrainWorld.ApplyGroundDetailOverlay(material);
         if (terrainOrtho is { Texture: { } tex, Rect: var rect })
         {
             material.SetShaderParameter("ortho_tex", tex);
@@ -939,7 +940,6 @@ public sealed partial class Airfield : Node3D
         {
             material.SetShaderParameter("ortho_enabled", 0.0f);
         }
-
         _surfaceMaterials.Add(new SurfaceMaterialBinding(material, surfaceType));
         if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
         {
