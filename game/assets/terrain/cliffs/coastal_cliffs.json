@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "materials": {
+    "chalk_white": {
+      "id": 0,
+      "baseAlbedoSrgb": [0.86, 0.85, 0.80],
+      "strataDarkSrgb": [0.46, 0.45, 0.42],
+      "talusAlbedoSrgb": [0.80, 0.79, 0.74]
+    },
+    "limestone_pale": {
+      "id": 1,
+      "baseAlbedoSrgb": [0.76, 0.73, 0.67],
+      "strataDarkSrgb": [0.44, 0.41, 0.37],
+      "talusAlbedoSrgb": [0.70, 0.67, 0.61]
+    },
+    "granite_dark": {
+      "id": 2,
+      "baseAlbedoSrgb": [0.36, 0.36, 0.37],
+      "strataDarkSrgb": [0.18, 0.18, 0.19],
+      "talusAlbedoSrgb": [0.32, 0.32, 0.33]
+    }
+  },
+  "corridors": [
+    {
+      "id": "dover-white-cliffs",
+      "material": "chalk_white",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 180,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [0.65, -0.76],
+      "pointsLonLat": [
+        [1.195, 51.090],
+        [1.255, 51.103],
+        [1.298, 51.116],
+        [1.326, 51.128],
+        [1.365, 51.140],
+        [1.385, 51.154],
+        [1.402, 51.178]
+      ]
+    },
+    {
+      "id": "seven-sisters-beachy-head",
+      "material": "chalk_white",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 190,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [0.25, -0.97],
+      "pointsLonLat": [
+        [0.115, 50.764],
+        [0.155, 50.758],
+        [0.195, 50.750],
+        [0.245, 50.740],
+        [0.270, 50.755]
+      ]
+    },
+    {
+      "id": "isle-of-wight-needles",
+      "material": "chalk_white",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 175,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.20, -0.98],
+      "pointsLonLat": [
+        [-1.584, 50.664],
+        [-1.552, 50.666],
+        [-1.515, 50.669],
+        [-1.472, 50.663]
+      ]
+    },
+    {
+      "id": "isle-of-wight-culver",
+      "material": "chalk_white",
+      "halfWidthMeters": 700,
+      "maxElevMeters": 140,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [0.45, -0.89],
+      "pointsLonLat": [
+        [-1.122, 50.667],
+        [-1.098, 50.668],
+        [-1.090, 50.675]
+      ]
+    },
+    {
+      "id": "thanet-chalk-cliffs",
+      "material": "chalk_white",
+      "halfWidthMeters": 550,
+      "maxElevMeters": 65,
+      "minSlopeSin": 0.14,
+      "fullSlopeSin": 0.28,
+      "seaDirEnu": [0.90, 0.44],
+      "pointsLonLat": [
+        [1.425, 51.336],
+        [1.443, 51.358],
+        [1.444, 51.376],
+        [1.422, 51.391],
+        [1.382, 51.389]
+      ]
+    }
+  ]
+}
