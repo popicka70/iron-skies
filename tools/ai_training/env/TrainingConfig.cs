@@ -1,0 +1,53 @@
+namespace IronSkies.AiTrainingEnv;
+
+/// <summary>Training reset scenarios covering Spec 0036 Step 3–4 skills.</summary>
+public enum TrainingScenario : byte
+{
+    Pursuit = 0,
+    NeutralMerge = 1,
+    DefensiveBreak = 2,
+    EnergyRecovery = 3,
+    DamagedFlight = 4,
+}
+
+/// <summary>Immutable configuration for a batched <see cref="BatchRunner"/> session.</summary>
+public sealed record TrainingConfig
+{
+    public const int ObsDim = 32;
+    public const int ActDim = 5;
+    public const double PhysicsDt = 1.0 / 240.0;
+    public const int TicksPerDecision = 8; // 30 Hz RL decision rate
+    public const double DecisionDt = TicksPerDecision * PhysicsDt;
+
+    public int NumEnvs { get; init; } = 16;
+    public int Threads { get; init; } = 1;
+    public int MaxDecisionSteps { get; init; } = 30 * 60; // 60 s per episode
+    public string AircraftId { get; init; } = "spitfire-mk9";
+    public string OpponentId { get; init; } = "bf109-g6";
+    public TrainingScenario DefaultScenario { get; init; } = TrainingScenario.NeutralMerge;
+    public bool OpponentPerceives { get; init; } = true;
+    public required string AssetsRoot { get; init; }
+}
+
+internal static class EpisodeHashing
+{
+    public const ulong FnvOffsetBasis = 14695981039346656037UL;
+    private const ulong FnvPrime = 1099511628211UL;
+
+    public static ulong MixUInt64(ulong hash, ulong value) =>
+        unchecked((hash ^ value) * FnvPrime);
+
+    public static ulong MixDouble(ulong hash, double value) =>
+        MixUInt64(hash, (ulong)BitConverter.DoubleToInt64Bits(value));
+
+    public static ulong SplitMix64(ulong x)
+    {
+        unchecked
+        {
+            x += 0x9E3779B97F4A7C15UL;
+            x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL;
+            x = (x ^ (x >> 27)) * 0x94D049BB133111EBUL;
+            return x ^ (x >> 31);
+        }
+    }
+}
