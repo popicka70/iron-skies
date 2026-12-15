@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Ai;
@@ -77,6 +78,30 @@ public sealed record PerceptionProfile(
         RangeNoiseFraction: 0.06,
         VelocityNoiseFraction: 0.05,
         GToleranceOffsetG: 0.5);
+
+    /// <summary>Returns a validated copy with per-aircraft canopy visibility overrides applied.</summary>
+    public PerceptionProfile ApplyCanopy(CanopyVisibility? canopy)
+    {
+        if (canopy is null)
+        {
+            return this;
+        }
+
+        PerceptionProfile updated = this with
+        {
+            RearBlindHalfAngleRad = canopy.RearBlindHalfAngleDeg is { } rear
+                ? rear * DeterministicMath.DegToRad
+                : RearBlindHalfAngleRad,
+            DownwardLimitForwardRad = canopy.DownwardLimitForwardDeg is { } fwd
+                ? fwd * DeterministicMath.DegToRad
+                : DownwardLimitForwardRad,
+            DownwardLimitSideRad = canopy.DownwardLimitSideDeg is { } side
+                ? side * DeterministicMath.DegToRad
+                : DownwardLimitSideRad,
+        };
+        updated.Validate();
+        return updated;
+    }
 
     /// <summary>Throws when a value is outside its physical range.</summary>
     public void Validate()

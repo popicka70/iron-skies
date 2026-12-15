@@ -1,5 +1,6 @@
 using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.Game;
@@ -388,6 +389,153 @@ public class PilotPerceptionTests
             for (int i = 0; i < 10_000; i++)
             {
                 pilot.Compute(Observer, target, Dt, null, 2.0);
+            }
+        });
+        Assert.Equal(0, allocated);
+    }
+
+    private static string MinimalAircraftJson(string extra = "") =>
+        "{ \"id\": \"test\", \"displayName\": \"Test\", " +
+        "\"wingAreaM2\": 22.5, \"wingSpanM\": 11.2, \"meanChordM\": 2.0, " +
+        "\"emptyMassKg\": 3000, \"fuelMassKg\": 400, " +
+        "\"ixxKgM2\": 1200, \"iyyKgM2\": 2200, \"izzKgM2\": 3200, " +
+        "\"alphaStallDeg\": 16, \"stallBlendDeg\": 3, " +
+        "\"maxStaticThrustN\": 8000, \"propellerEfficiency\": 0.85, " +
+        "\"fuelBurnKgPerSecondAtFullThrottle\": 0.05, " +
+        "\"idleRpm\": 600, \"maxRpm\": 2800, \"rpmLagSeconds\": 1, " +
+        "\"maxManifoldPressureInHg\": 36, \"boostLimitSeconds\": 300, " +
+        "\"coolantMaxC\": 135, \"oilMaxC\": 95" +
+        (string.IsNullOrEmpty(extra) ? "" : ", " + extra) + " }";
+
+    [Fact]
+    public void CanopyPerception_OmittedLeavesNullAndProfileUnchanged()
+    {
+        AircraftDefinition def = AircraftLoader.Parse(MinimalAircraftJson());
+        Assert.Null(def.Perception);
+        Assert.Same(PerceptionProfile.Average, PerceptionProfile.Average.ApplyCanopy(def.Perception));
+    }
+
+    [Fact]
+    public void CanopyPerception_PartialOverrideAndValidation()
+    {
+        AircraftDefinition partial = AircraftLoader.Parse(
+            MinimalAircraftJson("\"perception\": { \"rearBlindHalfAngleDeg\": 14.0 }"));
+        Assert.NotNull(partial.Perception);
+        PerceptionProfile profile = PerceptionProfile.Average.ApplyCanopy(partial.Perception);
+        Assert.Equal(14.0 * DeterministicMath.DegToRad, profile.RearBlindHalfAngleRad, 12);
+        Assert.Equal(PerceptionProfile.Average.DownwardLimitForwardRad, profile.DownwardLimitForwardRad, 12);
+        Assert.Equal(PerceptionProfile.Average.DownwardLimitSideRad, profile.DownwardLimitSideRad, 12);
+
+        Assert.Throws<InvalidDataException>(() => AircraftLoader.Parse(
+            MinimalAircraftJson("\"perception\": { \"rearBlindHalfAngleDeg\": 95.0 }")));
+        Assert.Throws<InvalidDataException>(() => AircraftLoader.Parse(
+            MinimalAircraftJson("\"perception\": { \"downwardLimitForwardDeg\": -1.0 }")));
+        Assert.Throws<System.Text.Json.JsonException>(() => AircraftLoader.Parse(
+            MinimalAircraftJson("\"perception\": { \"unknownKey\": 1.0 }")));
+    }
+
+    [Fact]
+    public void CanopyPerception_AllFleetAircraftLoadAndBubbleSeesCloserToSix()
+    {
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        foreach (string dir in Directory.GetDirectories(aircraftRoot))
+        {
+            if (!File.Exists(Path.Combine(dir, "aircraft.json")))
+            {
+                continue;
+            }
+
+            AircraftDefinition def = AircraftLoader.LoadFromDirectory(dir);
+            PerceptionProfile profile = PerceptionProfile.Average.ApplyCanopy(def.Perception);
+            profile.Validate();
+        }
+
+        AircraftDefinition spit = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, "spitfire-mk9"));
+        AircraftDefinition mustang = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, "p51d-25"));
+        Assert.NotNull(spit.Perception);
+        Assert.NotNull(mustang.Perception);
+
+        // 17° off dead-six: inside Spitfire IX 24° rear blind cone, outside P-51D 14° cone.
+        double angleFromTail = 17.0 * DeterministicMath.DegToRad;
+        Vec3 offSix = new(
+            400.0 * DeterministicMath.Sin(angleFromTail),
+            -400.0 * DeterministicMath.Cos(angleFromTail),
+            0.0);
+
+        Assert.Equal(double.PositiveInfinity,
+            SecondsToSpot(new PilotPerception(PerceptionProfile.Average.ApplyCanopy(spit.Perception), seed: 11),
+                offSix, 15.0));
+        Assert.True(
+            SecondsToSpot(new PilotPerception(PerceptionProfile.Average.ApplyCanopy(mustang.Perception), seed: 11),
+                offSix, 15.0) < 15.0);
+    }
+
+    [Fact]
+    public void CloudSlabLineOfSight_BlocksAcrossOvercastDeckAndAllowsClearOrClose()
+    {
+        var overcast = new CloudLayerSpec(1_500.0, 2_500.0, 0.95);
+        var broken = new CloudLayerSpec(1_500.0, 2_500.0, 0.30);
+        var los = new CloudSlabLineOfSight();
+
+        // Clear sky.
+        los.UpdateLayers(default, default, default, false);
+        Assert.True(los.IsClear(new Vec3(0.0, 0.0, 1_000.0), new Vec3(0.0, 2_000.0, 2_000.0)));
+
+        // Both below base or both above top.
+        los.UpdateLayers(in overcast, default, default, false);
+        Assert.True(los.IsClear(new Vec3(0.0, 0.0, 1_200.0), new Vec3(0.0, 3_000.0, 0.0)));
+        Assert.True(los.IsClear(new Vec3(0.0, 0.0, 2_800.0), new Vec3(0.0, 3_000.0, 0.0)));
+
+        // Crossing an overcast slab blocks sight and prevents spotting.
+        Assert.False(los.IsClear(new Vec3(0.0, 0.0, 1_200.0), new Vec3(0.0, 2_000.0, 1_800.0)));
+        var belowObserver = new AircraftState
+        {
+            Position = new Vec3(0.0, 0.0, 1_200.0),
+            VelocityEnu = new Vec3(0.0, 120.0, 0.0),
+            Orientation = Quat.FromHeading(0.0),
+            MassKg = 3000.0,
+            FuelKg = 300.0,
+        };
+        var p = new PilotPerception(seed: 5);
+        for (int i = 0; i < 240 * 10; i++)
+        {
+            p.Update(belowObserver, 1.0, new Vec3(0.0, 1_500.0, 1_800.0), belowObserver.VelocityEnu, Dt, null, los);
+            Assert.False(p.Current.Visible);
+        }
+
+        // Inside cloud: short 150 m visual range is clear; 1000 m is occluded.
+        Assert.True(los.IsClear(new Vec3(0.0, 0.0, 2_000.0), new Vec3(0.0, 150.0, 0.0)));
+        Assert.False(los.IsClear(new Vec3(0.0, 0.0, 2_000.0), new Vec3(0.0, 1_000.0, 0.0)));
+
+        // Broken cumulus (0.30 coverage) leaves 1000 m clear.
+        los.UpdateLayers(in broken, default, default, false);
+        Assert.True(los.IsClear(new Vec3(0.0, 0.0, 2_000.0), new Vec3(0.0, 1_000.0, 0.0)));
+
+        // Storm gain amplifies extinction.
+        var medium = new CloudLayerSpec(1_500.0, 2_500.0, 0.75);
+        los.UpdateLayers(in medium, default, default, hasStormCell: false);
+        Assert.True(los.IsClear(new Vec3(0.0, 0.0, 2_000.0), new Vec3(0.0, 450.0, 0.0)));
+        los.UpdateLayers(in medium, default, default, hasStormCell: true);
+        Assert.False(los.IsClear(new Vec3(0.0, 0.0, 2_000.0), new Vec3(0.0, 450.0, 0.0)));
+    }
+
+    [Fact]
+    public void CloudSlabLineOfSight_DoesNotAllocate()
+    {
+        var los = new CloudSlabLineOfSight();
+        los.UpdateLayers(new CloudLayerSpec(1_500.0, 2_500.0, 0.8), default, default, true);
+        var p = new PilotPerception(seed: 1);
+        var sun = new Vec3(0.3, 0.3, 0.9);
+        for (int i = 0; i < 1_000; i++)
+        {
+            p.Update(Observer, 2.0, Ahead500, Observer.VelocityEnu, Dt, sun, los);
+        }
+
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 10_000; i++)
+            {
+                p.Update(Observer, 2.0 + (i % 5), Ahead500, Observer.VelocityEnu, Dt, sun, los);
             }
         });
         Assert.Equal(0, allocated);

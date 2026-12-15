@@ -381,5 +381,10 @@
   "limitLoadPositiveG": 7.5,
   "limitLoadNegativeG": -3.5,
   "vfeFlapsMs": 73.6,
-  "vleGearMs": 84.7
+  "vleGearMs": 84.7,
+  "perception": {
+    "rearBlindHalfAngleDeg": 15,
+    "downwardLimitForwardDeg": 10,
+    "downwardLimitSideDeg": 34
+  }
 }

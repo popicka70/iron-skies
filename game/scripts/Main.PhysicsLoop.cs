@@ -861,11 +861,27 @@ public partial class Main : Node3D
                 enemy.Target.ControlDamage,
                 enemy.Target.FuelDamage);
             enemy.Sim.Damage.SetEngineComponents(enemy.Target.EngineDamageByEngine);
-            Controls aiControls = enemy.Sim.Destroyed
-                ? new Controls(GearDown: 0.0, Mixture: 0.9)
-                : enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt,
+            Controls aiControls;
+            if (enemy.Sim.Destroyed)
+            {
+                aiControls = new Controls(GearDown: 0.0, Mixture: 0.9);
+            }
+            else if (enemy.Pilot.Perception is not null)
+            {
+                Vec3? sunDir = ResolveEnemySunDirection();
+                UpdateEnemyCloudLineOfSight(enemy.Sim.State.Position, _sim.State.Position);
+                aiControls = enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt,
+                    enemy.Globe?.GridDirectionTo(_playerTarget.Position),
+                    enemy.Sim.Telemetry.LoadFactorG,
+                    sunDir,
+                    _aiCloudLos);
+            }
+            else
+            {
+                aiControls = enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt,
                     enemy.Globe?.GridDirectionTo(_playerTarget.Position),
                     enemy.Sim.Telemetry.LoadFactorG);
+            }
             double enemyHealthBefore = enemy.Sim.Health;
             if (enemy.Globe is { } enemyFlight)
                 enemyFlight.Step(enemy.Sim, aiControls, PhysicsDt);
@@ -1070,6 +1086,36 @@ public partial class Main : Node3D
             GD.PushError("Simulation diverged; resetting.");
             ResetFlight();
         }
+    }
+
+    private static Vec3? ResolveEnemySunDirection()
+    {
+        (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+        Vec3 sunEnu = SimBridge.ToSim(new Vector3(sx, sy, sz)).NormalizedOrZero();
+        return sunEnu.Z > 0.0 ? sunEnu : null;
+    }
+
+    private void UpdateEnemyCloudLineOfSight(Vec3 observerPos, Vec3 targetPos)
+    {
+        double midEast = 0.5 * (observerPos.X + targetPos.X);
+        double midNorth = 0.5 * (observerPos.Y + targetPos.Y);
+        if (_volumetricClouds is { Enabled: true }
+            && _volumetricClouds.SampleWeatherFieldAt(
+                midEast, midNorth,
+                out CloudLayerSpec low, out CloudLayerSpec mid, out CloudLayerSpec high, out double stormWeight))
+        {
+            bool hasStorm = stormWeight >= 0.45 || (_weatherVisual?.LatestSample?.HasStormCell ?? false);
+            _aiCloudLos.UpdateLayers(in low, in mid, in high, hasStorm);
+            return;
+        }
+
+        if (_weatherVisual?.LatestSample is { } wxSample)
+        {
+            _aiCloudLos.UpdateLayers(wxSample.LowCloud, wxSample.MidCloud, wxSample.HighCloud, wxSample.HasStormCell);
+            return;
+        }
+
+        _aiCloudLos.UpdateLayers(default, default, default, false);
     }
 
 }

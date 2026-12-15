@@ -1,7 +1,7 @@
 # 0036 — Learned AI pilots (reinforcement + imitation learning)
 
-**Status:** active (steps 1–2 done: throughput measured, perception layer shipped)
-**Updated:** 2026-12-13
+**Status:** active (steps 1–3 done: throughput, perception 2d–2f, batched training env + Python bridge)
+**Updated:** 2026-12-15
 **Area:** flight-model (AI), tools, net, docs
 
 ## Goal
@@ -91,9 +91,7 @@ layer or radio chatter (optional, Phase 6).
    `PilotGPhysiology`, `PursuitPilot(PilotPerception)`, game flag `--ai-senses`.
    Deviation: G affects *vision* only, not control authority — the player keeps the stick
    in a blackout too, so the AI must as well (same rules).
-3. [ ] **Env host + bridge:** headless C# `TrainingEnv` (N envs per process, batched
-   observations/actions over shared memory or a pipe), Gymnasium wrapper, observation and
-   action spec documented, determinism test (same seed → same episode hash).
+3. [x] **Env host + bridge:** headless C# `TrainingEnv` (`tools/ai_training/env/`, `43,643 decisions/s` on 32 envs / 8 threads, `ISAI` v1 binary pipe), Gymnasium-compatible Python wrapper (`tools/ai_training/py/iron_skies_env.py`, `15,824 decisions/s` end-to-end in `smoke_bench.py`), 32-dim observation & 5-dim action spec documented in `tools/ai_training/README.md`, bit-exact determinism test (`threads=1` vs `threads=4`, `tests/python/test_ai_training_env.py`).
 4. [ ] **Single-skill PPO:** tracking/pursuit, defensive break, energy recovery, damaged-
    airframe flight (random damage injected at reset). Opponent: current `PursuitPilot`.
 5. [ ] **C# inference:** `Ai/PolicyNetwork` loads exported weights (versioned binary),
@@ -110,22 +108,28 @@ layer or radio chatter (optional, Phase 6).
 
 | # | Task | Inputs to read | Output | Check |
 | --- | --- | --- | --- | --- |
-| 2d | Sun direction into `--ai-senses` | `Main.cs` sky/celestial code | pass `sunDirection` to `Compute` | glare test in game trace |
-| 2e | Cloud occlusion `ILineOfSightQuery` | spec 0028 weather field | game-side implementation | unit test with a cloud slab |
-| 2f | Per-aircraft canopy visibility | `aircraft.json`, playbook | optional `perception` block | data loader test |
-| 3a | `TrainingEnv` (reset/step/obs/reward) | this spec, `tools/sim_bench` | `tools/ai_training/env/` | episode-hash determinism test |
-| 3b | Python Gymnasium wrapper + random-policy smoke | 3a | `tools/ai_training/py/` | ≥ 10 k decisions/s |
+| 2d | Sun direction into `--ai-senses` | `Main.cs` sky/celestial code | pass `sunDirection` to `Compute` | [x] wired in `Main.PhysicsLoop.cs` |
+| 2e | Cloud occlusion `ILineOfSightQuery` | spec 0028 weather field | `Ai/CloudLineOfSightQuery.cs` | [x] unit + 0-alloc + `--weather channel-front` |
+| 2f | Per-aircraft canopy visibility | `aircraft.json`, playbook | optional `perception` block (`7` fighters) | [x] loader + bubble-vs-highback tests |
+| 3a | `TrainingEnv` (reset/step/obs/reward) | this spec, `tools/sim_bench` | `tools/ai_training/env/` | [x] `--self-test` (`43,643 decisions/s`) |
+| 3b | Python Gymnasium wrapper + random-policy smoke | 3a | `tools/ai_training/py/` | [x] `smoke_bench.py` (`15,824 decisions/s`) |
 | 5a | `PolicyNetwork` + weight format | 4 | `Ai/PolicyNetwork.cs` | bit-exact reference vector |
 
 ## Acceptance and verification
 
 - `dotnet run -c Release --project tools/sim_bench -- --seconds 3` prints the tables
   above; numbers within ±30 % on the reference machine.
-- Step 2: `dotnet test tests/IronSkies.FlightModel.Tests -c Release --filter
+- Step 2 (2a–2f): `dotnet test tests/IronSkies.FlightModel.Tests -c Release --filter
   "FullyQualifiedName~PilotPerception|FullyQualifiedName~PilotGVision|FullyQualifiedName~AiCombat"`
-  → 40/40 (blind sectors, sun, occlusion, range falloff, 60-tick reaction lag, memory
-  expiry, blackout, tunnel vision, noise σ, determinism, 0-byte allocation, bit-identical
-  player physiology). `--hunt-test --ai-senses` completes (`complete=True landed=1`).
+  → 45/45 (blind sectors, sun, cloud-slab optical depth, per-aircraft canopy `perception`
+  blocks, range falloff, 60-tick reaction lag, memory expiry, blackout, tunnel vision,
+  noise σ, determinism, 0-byte allocation, bit-identical player physiology).
+  `--hunt-test --ai-senses` completes (`complete=True landed=1`) and passes with `--weather channel-front`.
+- Step 3 (3a–3b): `dotnet run -c Release --project tools/ai_training/env -- --self-test`
+  (`envs=8 hash[0]=D7887985FD38A5BD hash[4]=F285039A36AFDAA3`, `43,643 decisions/s`),
+  `python3 -m unittest tests/python/test_ai_training_env.py` (5/5), and
+  `python3 tools/ai_training/py/smoke_bench.py --envs 32 --threads 8 --steps 400`
+  (`15,824 decisions/s >= 10,000`).
 - Per step: `dotnet test tests/IronSkies.FlightModel.Tests -c Release`, allocation tests,
   determinism test (same seed → same state hash), `tools/run_gates.sh --changed main`.
 - Final: learned fighter wins ≥ 70 % of 1v1s vs. `PursuitPilot` without over-G events
@@ -151,11 +155,12 @@ layer or radio chatter (optional, Phase 6).
 ## Remaining work
 
 Next: owner fly-test of `--ai-senses` (`godot --path game scenes/Main.tscn -- --hunt
---ai-senses`), then 2d (sun) and 2e (clouds), then step 3 (training env). Decide whether
-`--ai-senses` becomes the default after the fly-test.
+--ai-senses`) to decide whether `--ai-senses` becomes default, then **Step 4** (single-skill
+PPO training via `tools/ai_training/py/`), plus a formal ADR before **Step 5** (weight format & shipped policy inference).
 Owner decision pending: whether to collect opt-in human telemetry (step 7).
 
 ## Changelog
 
 - 2026-12-13 — step 1 — spec created; `tools/sim_bench` throughput benchmark and results.
 - 2026-12-13 — step 2 — `PilotPerception`, shared `PilotGPhysiology`, `--ai-senses`; weights MIT.
+- 2026-12-15 — steps 2d–2f, 3a–3b — wired sun glare & `CloudSlabLineOfSight` into `--ai-senses`, added `CanopyVisibility` (`perception` block on 7 core fighters), built batched C# `TrainingEnv` (`43,643 decisions/s`) + Python `IronSkiesVecEnv` bridge (`15,824 decisions/s`, 5/5 Python determinism/throughput tests, 45/45 C# perception tests).

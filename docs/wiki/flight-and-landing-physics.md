@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-13
+updated: 2026-12-15
 covers:
   - "src/IronSkies.FlightModel/Dynamics/**"
   - "src/IronSkies.FlightModel/Aero/**"
@@ -13,6 +13,7 @@ covers:
   - "game/assets/aircraft/*/aero.csv"
   - "game/assets/aircraft/*/loadouts.json"
   - "game/assets/stores/stores.json"
+  - "tools/ai_training/**"
 related_adrs:
   - "0002"
   - "0007"
@@ -39,7 +40,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 
 - **Engine-free & deterministic core:** `src/IronSkies.FlightModel` never references Godot. Inside `AircraftSimulator.Step`, **zero allocations**, fixed `1/240 s` timestep, **no `float`**, **no `System.Math` transcendentals** (`Sin/Cos/Atan2/Exp/Log/Pow` must go through `DeterministicMath`), no FMA, and deterministic iteration order.
 - **No weakening goldens:** Physics or aero edits must preserve or deliberately re-verify all 27 takeoff goldens (`tests/data/takeoff_goldens.json`), `--mission-test`, `--formation-test`, `--strike-test`, `--gunner-test`, and `FleetEnvelopeTests`.
-- **AI flies by the player's rules (spec 0036):** AI pilots act only through `Controls` on the real `AircraftSimulator`; with `PilotPerception` they act only on what they have seen (view/blind sectors, sun, reaction delay, noise, memory). G physiology is one shared integrator, `Ai/PilotGPhysiology` (player overlay and AI) — never fork its thresholds. Perception randomness is seeded `DeterministicRandom`, a fixed 25 draws per update.
+- **AI flies by the player's rules (spec 0036):** AI pilots act only through `Controls` on the real `AircraftSimulator`; with `PilotPerception` they act only on what they have seen (view/blind sectors + optional `CanopyVisibility` per `aircraft.json`, sun glare, `CloudSlabLineOfSight`, reaction delay, noise, memory). G physiology is one shared integrator, `Ai/PilotGPhysiology` (player overlay and AI) — never fork its thresholds. Perception randomness is seeded `DeterministicRandom`, a fixed 25 draws per update. RL training (`tools/ai_training/`) stays strictly outside `IronSkies.FlightModel` and `IronSkies.Game`.
 - **Inertial translational integration (ADR-0018):** Integrate velocity in the inertial world frame rather than pre-step body `-omega x v` projection, eliminating upward catapult spikes during hard turns and gear springback.
 
 ## Owner Feedback & Lessons Learned
@@ -61,7 +62,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 - Ballistics & belts: `src/IronSkies.FlightModel/Combat/WeaponSystem.cs`, `BallisticHitResolver.cs`, `game/assets/weapons/ammunition.json`
 - Aerodynamics & cruise stability: `src/IronSkies.FlightModel/Aero/AeroModel.cs`
 - Graded runway surface & landing tests: `RunwayGradeProfile.cs`, `LandingPhysicsTests.cs`, `InFlightStructuralFailureTests.cs`
-- AI senses: `Ai/PilotPerception.cs`, `Ai/PerceptionProfile.cs`, `Ai/PilotGPhysiology.cs`; throughput: `tools/sim_bench`
+- AI senses & training: `Ai/PilotPerception.cs`, `Ai/PerceptionProfile.cs`, `Ai/CloudLineOfSightQuery.cs`, `Ai/PilotGPhysiology.cs`; throughput & RL bridge: `tools/sim_bench`, `tools/ai_training/`
 
 ## Verification
 
