@@ -128,4 +128,37 @@ public sealed class HudMessagePolicyTests
         Assert.False(HudMessagePolicy.ShouldShowFallbackCrosshair(
             hudVisible: false, inCockpit: true, hasHeroCockpit: false));
     }
+
+    [Fact]
+    public void AllBanditsDownBannerExpiresAfterDuration()
+    {
+        double duration = HudMessagePolicy.AllBanditsDownBannerDurationSeconds;
+        Assert.True(HudMessagePolicy.ShouldShowAllBanditsDownBanner(
+            allBanditsDown: true, elapsedSinceAllDownSeconds: 0.0));
+        Assert.True(HudMessagePolicy.ShouldShowAllBanditsDownBanner(
+            allBanditsDown: true, elapsedSinceAllDownSeconds: duration - 0.05));
+
+        Assert.False(HudMessagePolicy.ShouldShowAllBanditsDownBanner(
+            allBanditsDown: true, elapsedSinceAllDownSeconds: duration));
+        Assert.False(HudMessagePolicy.ShouldShowAllBanditsDownBanner(
+            allBanditsDown: true, elapsedSinceAllDownSeconds: duration + 1.0));
+        Assert.False(HudMessagePolicy.ShouldShowAllBanditsDownBanner(
+            allBanditsDown: true, elapsedSinceAllDownSeconds: -1.0));
+        Assert.False(HudMessagePolicy.ShouldShowAllBanditsDownBanner(
+            allBanditsDown: true, elapsedSinceAllDownSeconds: double.NaN));
+        Assert.False(HudMessagePolicy.ShouldShowAllBanditsDownBanner(
+            allBanditsDown: false, elapsedSinceAllDownSeconds: 1.0));
+
+        bool showAfterExpiry = HudMessagePolicy.ShouldShowAllBanditsDownBanner(
+            allBanditsDown: true, elapsedSinceAllDownSeconds: duration);
+        Assert.False(HudMessagePolicy.ShouldShowBanner(
+            hudVisible: true,
+            playerDown: false,
+            allBanditsDown: showAfterExpiry,
+            allBombersDown: false,
+            missionOver: false,
+            replaying: false,
+            onGround: false,
+            tick: 240));
+    }
 }

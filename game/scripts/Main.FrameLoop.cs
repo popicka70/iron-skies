@@ -318,8 +318,9 @@ public partial class Main : Node3D
         _hudTimer += delta;
         if (_hudTimer >= 0.1)
         {
+            double hudDelta = _hudTimer;
             _hudTimer = 0.0;
-            UpdateHudBannersAndScreenshots();
+            UpdateHudBannersAndScreenshots(hudDelta);
         }
         if (_allocProbeRecording)
         {
@@ -646,19 +647,34 @@ public partial class Main : Node3D
         }
     }
 
-    private void UpdateHudBannersAndScreenshots()
+    private void UpdateHudBannersAndScreenshots(double hudDelta)
     {
         Vector2 viewport = GetViewport().GetVisibleRect().Size;
         _crosshair.Position = new Vector2(viewport.X * 0.5f - 16.0f, viewport.Y * 0.5f - 18.0f);
         _message.Position = new Vector2(viewport.X * 0.5f - 210.0f, viewport.Y * 0.5f + 48.0f);
         bool allBanditsDown = EnemiesDown() == _enemies.Count && _enemies.Count > 0;
+        if (!allBanditsDown)
+        {
+            _allBanditsDownElapsedSeconds = -1.0;
+        }
+        else if (_allBanditsDownElapsedSeconds < 0.0)
+        {
+            _allBanditsDownElapsedSeconds = 0.0;
+        }
+        else
+        {
+            _allBanditsDownElapsedSeconds += hudDelta;
+        }
+
+        bool showAllBanditsDown = HudMessagePolicy.ShouldShowAllBanditsDownBanner(
+            allBanditsDown, _allBanditsDownElapsedSeconds);
         bool allBombersDown = _bombers.Count > 0 && BombersDown() == _bombers.Count;
         bool missionOver = _mission is { Active: false };
         bool showCrashBanner = _sim.Crashed && !IsAutomatedOrHeadlessRun();
         bool takeoffPrompt = HudMessagePolicy.ShouldShowTakeoffPrompt(
             _hudVisible, _replaying, _sim.Telemetry.OnGround, _tick);
         _message.Visible = HudMessagePolicy.ShouldShowBanner(
-            _hudVisible, _playerDown || showCrashBanner, allBanditsDown, allBombersDown, missionOver,
+            _hudVisible, _playerDown || showCrashBanner, showAllBanditsDown, allBombersDown, missionOver,
             _replaying, _sim.Telemetry.OnGround, _tick);
         AccessibilityPalette palette = GameSettings.CurrentPalette;
         if (showCrashBanner)
@@ -698,7 +714,7 @@ public partial class Main : Node3D
             _message.Text = LocalizationService.Tr("hud.banner.bombers_down");
             _message.AddThemeColorOverride("font_color", UiAccessibility.ToColor(palette.Friendly));
         }
-        else if (allBanditsDown)
+        else if (showAllBanditsDown)
         {
             _message.Size = new Vector2(420.0f, 44.0f);
             _message.Text = LocalizationService.Tr("hud.banner.all_bandits_down");

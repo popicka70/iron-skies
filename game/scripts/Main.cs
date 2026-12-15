@@ -667,6 +667,7 @@ public partial class Main : Node3D
         new double[SpitfireSoundscapeSynth.MaxRemoteVoices];
     private readonly AircraftState _wingmanTrailTarget = new();
     private double _hudTimer;
+    private double _allBanditsDownElapsedSeconds = -1.0;
     private int _tick;
 
     private string? _screenshotPath;
