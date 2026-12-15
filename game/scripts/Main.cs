@@ -77,6 +77,7 @@ public partial class Main : Node3D
     private TerrainWorld _terrain = null!;
     private OsmDetail _osm = null!;
     private ForestStreamer _forests = null!;
+    private GroundClutterRing? _groundClutter;
     private StructureStreamer _structures = null!;
     private StructureDamageFx? _structureDamageFx;
     private DamReservoirAndFloodRenderer? _damHydrologyRenderer;

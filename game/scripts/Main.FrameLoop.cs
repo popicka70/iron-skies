@@ -240,6 +240,25 @@ public partial class Main : Node3D
             _damHydrologyRenderer.Update(GetProcessDeltaTime(), sunDir, sunCol);
         }
         _airfields.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        if (_groundClutter is { Enabled: true } && _camera is not null)
+        {
+            double ce, cn, calt;
+            if (_renderOrigin.Globe is { } clutterGlobe)
+            {
+                IronSkies.FlightModel.Math.Vec3 grid = clutterGlobe.GridPosition(_camera.GlobalPosition);
+                ce = grid.X;
+                cn = grid.Y;
+                calt = grid.Z;
+            }
+            else
+            {
+                Vector3 cp = _camera.GlobalPosition;
+                ce = _renderOrigin.AbsoluteEast(cp.X);
+                cn = _renderOrigin.AbsoluteNorth(cp.Z);
+                calt = cp.Y;
+            }
+            _groundClutter.UpdateFocus(ce, cn, calt);
+        }
         double osmMilliseconds =
             (Stopwatch.GetTimestamp() - osmStart) * 1000.0 / Stopwatch.Frequency;
         if (osmMilliseconds > 16.0)

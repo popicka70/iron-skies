@@ -66,6 +66,7 @@ public sealed partial class MultiplayerMain : Node3D
     private bool _prevJettison;
 
     private TerrainWorld _terrain = null!;
+    private GroundClutterRing? _groundClutter;
     private StructureStreamer? _structures;
     private StructureDamageFx? _structureDamageFx;
     private DamReservoirAndFloodRenderer? _damHydrologyRenderer;
@@ -753,6 +754,25 @@ public sealed partial class MultiplayerMain : Node3D
             _localSim.State.Position.X, _localSim.State.Position.Y);
         _structureDamageFx?.SetFocus(
             _localSim.State.Position.X, _localSim.State.Position.Y);
+        if (_groundClutter is { Enabled: true } && _camera is not null)
+        {
+            double ce, cn, calt;
+            if (_renderOrigin.Globe is { } clutterGlobe)
+            {
+                IronSkies.FlightModel.Math.Vec3 grid = clutterGlobe.GridPosition(_camera.GlobalPosition);
+                ce = grid.X;
+                cn = grid.Y;
+                calt = grid.Z;
+            }
+            else
+            {
+                Vector3 cp = _camera.GlobalPosition;
+                ce = _renderOrigin.AbsoluteEast(cp.X);
+                cn = _renderOrigin.AbsoluteNorth(cp.Z);
+                calt = cp.Y;
+            }
+            _groundClutter.UpdateFocus(ce, cn, calt);
+        }
         _damHydrologyRenderer?.Update(GetProcessDeltaTime(), new Vector3(0.4f, 0.7f, -0.5f), Colors.White);
         double osmMilliseconds = (Time.GetTicksUsec() - osmStart) / 1000.0;
         if (osmMilliseconds > 16.0)

@@ -661,6 +661,15 @@ public partial class Main : Node3D
         _worldRoot.AddChild(rivers);
         rivers.Build(_heightmap, riverData, _terrain.WaterMaterial);
 
+        _groundClutter = new GroundClutterRing { Name = "GroundClutter" };
+        _groundClutter.Build(
+            _heightmap, waterMask, riverData.Waterways,
+            _heightmap as CarvedTerrain, _structures, _forests, _renderOrigin.Globe,
+            enabled: !HasUserFlag("--no-clutter"));
+        _groundClutter.SetWindParams(_weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        _groundClutter.SetLighting(_atmosphere.SunElevationDegrees);
+        _worldRoot.AddChild(_groundClutter);
+
         timer.Stop();
         GD.Print($"Terrain: {_heightmap.Width}×{_heightmap.Height} @ {_heightmap.Spacing:0} m, " +
                  (geographic is null ? $"ortho {_heightmap.Meta.OrthoSize}px" : "paged geographic ortho") +

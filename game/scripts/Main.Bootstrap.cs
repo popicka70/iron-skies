@@ -746,7 +746,8 @@ public partial class Main : Node3D
             renderOrigin: _renderOrigin,
             outerRangeProvider: () => _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters,
             structures: _structures,
-            airfields: _airfields)
+            airfields: _airfields,
+            clutter: _groundClutter)
         {
             ForceDisableVolumetricFog = _diagNoVolFog,
         };
