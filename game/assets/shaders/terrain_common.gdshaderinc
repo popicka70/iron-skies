@@ -1468,18 +1468,31 @@ void fragment() {
         float wx_dist = length(world_pos - CAMERA_POSITION_WORLD);
         float land_mask = (1.0 - smoothstep(0.15, 0.85, water)) * (1.0 - smoothstep(0.35, 0.90, canopy_edge));
         if (weather_wetness > 0.001 && land_mask > 0.005) {
-            albedo *= mix(1.0, 0.72, weather_wetness * land_mask);
-            ROUGHNESS = mix(ROUGHNESS, 0.28, weather_wetness * land_mask * 0.62);
-            if (weather_puddles > 0.005 && wx_dist < 4200.0) {
-                float flat_hold = smoothstep(0.955, 0.992, wx_nw.y);
-                float p_n = value_noise((source_pos + ground_detail_origin_wrap) * 0.045) * 0.65
-                    + value_noise((source_pos + ground_detail_origin_wrap) * 0.14) * 0.35;
-                float p_thresh = 0.66 - 0.30 * weather_puddles;
-                float puddle = smoothstep(p_thresh, p_thresh + 0.16, p_n)
-                    * flat_hold * land_mask * (1.0 - smoothstep(2200.0, 4200.0, wx_dist));
-                albedo *= mix(1.0, 0.82, puddle * 0.45);
-                ROUGHNESS = mix(ROUGHNESS, 0.08, puddle);
-                SPECULAR = mix(SPECULAR, 0.52, puddle);
+            float impermeable = clamp(
+                max(urban_lot * 0.85, max(road_verge * 0.50, landcover.b * 0.35)),
+                0.0, 1.0);
+            albedo *= mix(1.0, mix(0.80, 0.68, impermeable), weather_wetness * land_mask);
+            ROUGHNESS = mix(ROUGHNESS, mix(0.76, 0.30, impermeable),
+                weather_wetness * land_mask * mix(0.28, 0.65, impermeable));
+            if (weather_puddles > 0.005 && wx_dist < 3200.0) {
+                float flat_hold = smoothstep(0.982, 0.997, wx_nw.y);
+                vec2 wp = source_pos + ground_detail_origin_wrap;
+                float p_macro = value_noise(wp * 0.0085);
+                float p_local = value_noise(wp * 0.055) * 0.60
+                    + value_noise(wp * 0.16) * 0.40;
+                float grass_gate = smoothstep(0.68, 0.96, weather_puddles)
+                    * smoothstep(0.62, 0.84, p_macro) * (1.0 - impermeable);
+                float grass_puddle = smoothstep(0.74 - 0.10 * weather_puddles,
+                    0.86 - 0.10 * weather_puddles, p_local) * grass_gate * 0.75;
+                float hard_gate = smoothstep(0.25, 0.85, weather_puddles) * impermeable;
+                float hard_puddle = smoothstep(0.72 - 0.14 * weather_puddles,
+                    0.84 - 0.14 * weather_puddles, p_local) * hard_gate;
+                float dist_fade = 1.0 - smoothstep(1400.0, 3200.0, wx_dist);
+                float puddle = clamp(max(grass_puddle, hard_puddle), 0.0, 1.0)
+                    * flat_hold * land_mask * dist_fade;
+                albedo *= mix(1.0, 0.80, puddle * 0.45);
+                ROUGHNESS = mix(ROUGHNESS, mix(0.20, 0.12, impermeable), puddle);
+                SPECULAR = mix(SPECULAR, mix(0.32, 0.44, impermeable), puddle);
             }
         }
         if (weather_snow > 0.001 && water < 0.85) {
