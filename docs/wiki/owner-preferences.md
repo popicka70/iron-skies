@@ -10,6 +10,7 @@ related_adrs:
   - "0021"
   - "0022"
   - "0024"
+  - "0026"
 related_specs:
   - "0016"
   - "0024"
@@ -21,6 +22,12 @@ related_specs:
   - "0038"
   - "0039"
   - "0041"
+  - "0048"
+  - "0049"
+  - "0050"
+  - "0051"
+  - "0052"
+  - "0053"
 ---
 
 # Owner Preferences & Product Taste
@@ -59,6 +66,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Promotional videos & cockpit gate:** Only the **Spitfire LF Mk IX (`spitfire-mk9`)** hero 3D cockpit is approved for promotional videos — never showcase other aircraft cockpits in YouTube promos. Promotional shorts should vary aircraft, altitudes, constant-position vs swaying/orbiting cameras, weather, time of day, and building destruction by bombing.
 - **Performance benchmarks match real flight:** Performance tests and benchmarks must keep the camera aimed at the landscape (never drifting upward into the sky) and stay completely isolated from live HOTAS switches, OpenTrack UDP, and mouse input.
 - **Continental 1940–1945 airfields & mission-date availability ([ADR-0022](../adr/0022-continental-multi-runway-airfields.md), [Spec 0035](../specs/0035-ww2-military-airfields-1940-1945.md)):** Implement all ~1,030 airfields across Tiers 1–3 (including neutral nations and historically authentic 1940–1945 sites later urbanized, clearing post-war OSM structures/trees inside active strips) with explicit `activeFrom`/`activeTo`/`periods[]` availability adjusted dynamically by mission date (`MissionDate`), multi-runway geometry, lazy `RunwayGradeProfile` caching, and `O(1)` spatial indexing.
+- **Coastlines, cliffs, rural woodland & distant-city LOD continuity ([ADR-0026](../adr/0026-europe-coastal-canopy-and-baked-lod-imagery.md), [Specs 0048](../specs/0048-southern-england-coastlines-sea-and-cliffs.md)–[0053](../specs/0053-europe-rollout-wave3-mediterranean-east-and-packaging.md)):** Coastlines must be smooth (no blocky harbour sea-mask stairs, sawtooth cliff teeth, or offshore foaming sea triangles), iconic coastal geology such as the White Cliffs of Dover must read clearly as stratified white chalk, farmland/countryside woodland must include unmapped copses/shaws via open satellite canopy fusion, and high-altitude city views (e.g. London) must eliminate the visible building-LOD circle via sun-neutral world-baked distant-LOD bitmaps rather than drawing more 3D buildings. Always pilot and owner-evaluate in **Southern England** first before rolling out across Europe in waves.
 
 ## Key Entry Points
 
