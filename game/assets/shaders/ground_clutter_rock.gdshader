@@ -4,8 +4,8 @@ shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
 uniform float agl_fade = 1.0;
-uniform float fade_start = 155.0;
-uniform float fade_end = 210.0;
+uniform float fade_start = 175.0;
+uniform float fade_end = 245.0;
 uniform float night_gain = 1.0;
 uniform float weather_wetness = 0.0;
 uniform float weather_snow = 0.0;

@@ -13,8 +13,8 @@ namespace IronSkies.Game.World;
 /// </summary>
 public sealed partial class GroundClutterRing : Node3D
 {
-    private const int MaxGrass = 2800;
-    private const int MaxRocks = 512;
+    private const int MaxGrass = 3600;
+    private const int MaxRocks = 600;
     private const int Stride = 16; // Transform3D (12) + CustomData (4)
 
     private static readonly StringName ParamWindDir = "wind_dir";

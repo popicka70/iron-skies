@@ -5,13 +5,13 @@ namespace IronSkies.FlightModel.Tests;
 public sealed class GroundClutterModelTests
 {
     [Fact]
-    public void ComputeAglFade_FadesSmoothlyBetween180And260Meters()
+    public void ComputeAglFade_FadesSmoothlyBetween190And270Meters()
     {
         Assert.Equal(1.0, GroundClutterModel.ComputeAglFade(0.0));
-        Assert.Equal(1.0, GroundClutterModel.ComputeAglFade(180.0));
-        double mid = GroundClutterModel.ComputeAglFade(220.0);
+        Assert.Equal(1.0, GroundClutterModel.ComputeAglFade(190.0));
+        double mid = GroundClutterModel.ComputeAglFade(230.0);
         Assert.InRange(mid, 0.45, 0.55);
-        Assert.Equal(0.0, GroundClutterModel.ComputeAglFade(260.0));
+        Assert.Equal(0.0, GroundClutterModel.ComputeAglFade(270.0));
         Assert.Equal(0.0, GroundClutterModel.ComputeAglFade(1200.0));
     }
 

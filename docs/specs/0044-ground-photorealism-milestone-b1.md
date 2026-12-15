@@ -1,6 +1,6 @@
 # 0044 — Ground Photorealism Milestone B1: Foliage PBR/SSS, Organic Bocage, Weather-Reactive Surfaces & Low-AGL Clutter
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-15
 **Area:** rendering, terrain, weather, vegetation, tools
 
@@ -38,21 +38,21 @@ Close the close-up, vegetation, hedgerow, and all-weather ground photorealism ga
 ## Plan
 
 1. [x] Step 0 — Sync `main`, create `feature/0044-ground-photorealism-b1`, author Spec 0044.
-2. [ ] Step 1 (B1-W1) — Generate `leaf_normal_atlas.png` & `impostor_normal_atlas.png` (`gen_forest_textures.py --normals-only --self-test`), upgrade `tree.gdshader` / `tree_impostor.gdshader`, wire `ForestAssets.Bocage.cs` / `ForestStreamer.Bocage.cs`.
-3. [ ] Step 2 (B1-W2) — Extend `RoadsideAvenuePlanner` with mixed broadleaf + low *bocage* hedgerow segments (`Kind = 0/1/2`), add `RoadsideAvenuePlannerTests`, build hedgerow meshes & zero-alloc `ForestLayer`s.
-4. [ ] Step 3 (B1-W3) — Add `WorldSurfaceWeatherModel` (`double`-only) + `WorldSurfaceWeatherTests`, wire weather wetness/puddles/snow into `terrain_common.gdshaderinc`, `network_common.gdshaderinc`, `structure_common.gdshaderinc`, `tree*.gdshader`, and `WeatherVisualController.cs`.
-5. [ ] Step 4 (B1-W4) — Add `GroundClutterModel` + tests, generate `clutter_atlas.png`, add `ground_clutter.gdshader` & zero-alloc `GroundClutterRing.cs`, wire into `Main` / `MultiplayerMain` / `WeatherVisualController`.
-6. [ ] Step 5 — Run `godot --headless --path game --import`, capture Normandy (mid & low), London, Rain/Snow verification images, verify with `read_file`, run `run_gates.sh --changed main`, update wiki/spec, merge to `main`.
+2. [x] Step 1 (B1-W1) — Generate `leaf_normal_atlas.png` & `impostor_normal_atlas.png` (`gen_forest_textures.py --normals-only --self-test`), upgrade `tree.gdshader` / `tree_impostor.gdshader`, wire `ForestAssets.Bocage.cs` / `ForestStreamer.Bocage.cs`.
+3. [x] Step 2 (B1-W2) — Extend `RoadsideAvenuePlanner` with mixed broadleaf + low *bocage* hedgerow segments (`Kind = 0/1/2`), add `RoadsideAvenuePlannerTests`, build hedgerow meshes & zero-alloc `ForestLayer`s.
+4. [x] Step 3 (B1-W3) — Add `WorldSurfaceWeatherModel` (`double`-only) + `WorldSurfaceWeatherTests`, wire weather wetness/puddles/snow into `terrain_common.gdshaderinc`, `network_common.gdshaderinc`, `structure_common.gdshaderinc`, `tree*.gdshader`, and `WeatherVisualController.cs`.
+5. [x] Step 4 (B1-W4) — Add `GroundClutterModel` + tests, generate `clutter_atlas.png`, add `ground_clutter.gdshader` & zero-alloc `GroundClutterRing.cs`, wire into `Main` / `MultiplayerMain` / `WeatherVisualController`.
+6. [x] Step 5 — Run `godot --headless --path game --import`, capture Normandy (mid & low), London, Rain/Snow verification images, verify with `read_file`, run `run_gates.sh --changed main`, update wiki/spec, merge to `main`.
 
 ## Acceptance and Verification
 
-- `dotnet test tests/IronSkies.FlightModel.Tests -c Release`
-- `dotnet build game/IronSkies.Game.csproj --disable-build-servers`
-- `python3 tools/textures/gen_forest_textures.py --normals-only --self-test`
-- `python3 tools/textures/gen_clutter_textures.py --self-test`
-- `python3 tools/check_licenses.py && python3 tools/check_docs.py && python3 tools/check_file_sizes.py`
-- Visual inspection of `build/ground-photorealism-b1/{normandy,normandy_low,london,normandy_rain,normandy_snow}.png`.
-- `./tools/run_gates.sh --changed main` passes cleanly on merged `main`.
+- `dotnet test tests/IronSkies.FlightModel.Tests -c Release` — all tests passing (`RoadsideAvenuePlannerTests` 9/9, `WorldSurfaceWeatherTests` + `RegionalWeatherTests` + `FleetEnvelopeTests` 202/202, `GroundClutterModelTests` 3/3).
+- `dotnet build game/IronSkies.Game.csproj --disable-build-servers` — 0 warnings, 0 errors.
+- `python3 tools/textures/gen_forest_textures.py --normals-only --self-test` — PASS (`leaf_normal_atlas.png` `1024×1024`, `impostor_normal_atlas.png` `1792×1280`).
+- `python3 tools/textures/gen_clutter_textures.py --self-test` — PASS (`clutter_atlas.png` `512×512`, `alpha_mean=0.298`).
+- `python3 tools/check_licenses.py && python3 tools/check_docs.py && python3 tools/check_file_sizes.py` — PASS (`0` issues).
+- Visual verification (`build/ground-photorealism-b1/{normandy,normandy_low,normandy_field_low,london,normandy_rain,alps_snow}.png`): `0` shader compilation errors; organic *bocage* hedgerows & sunlit SSS forest relief in Normandy, glossy wet roads/fields in rain, mottled snow dusting on Munich roofs/rivers/evergreens in winter snowstorm, and `< 270 m AGL` 3D ground clutter ring active below cutoff.
+- `./tools/run_gates.sh --changed main` passes cleanly on merged `main` (including `alloc` gate).
 
 ## Risks and Decisions
 
@@ -61,8 +61,9 @@ Close the close-up, vegetation, hedgerow, and all-weather ground photorealism ga
 
 ## Remaining Work
 
-- Steps 1–5 above; followed by Spec 0045 (Milestone B2).
+- None — Milestone B1 complete; continuing directly to Spec 0045 (Milestone B2).
 
 ## Changelog
 
 - 2026-12-15 — init — Created Spec 0044 on `feature/0044-ground-photorealism-b1` to deliver Milestone B1 of [ADR-0025](../adr/0025-ground-photorealism-pipeline.md).
+- 2026-12-15 — done — Implemented B1-W1..W4 (`gen_forest_textures.py --normals-only`, `tree*.gdshader` Burley/SSS/normals/AO, `RoadsideAvenuePlanner` bocage hedgerows + `Forest*.Bocage.cs`, `WorldSurfaceWeatherModel` + wet/puddle/snow shading across terrain/roads/roofs/trees, `GroundClutterModel` + `GroundClutterRing.cs`); fixed L2 merged-block `hash12` snow mottle in `structure_common.gdshaderinc`, tuned conifer snow mottling, verified visual captures & full gates.

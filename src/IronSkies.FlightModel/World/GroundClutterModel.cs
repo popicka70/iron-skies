@@ -17,10 +17,10 @@ public enum ClutterCategory : byte
 public static class GroundClutterModel
 {
     public const double GridSizeMeters = 16.0;
-    public const double RingRadiusMeters = 205.0;
-    public const int GridRadiusCells = 13; // 27 x 27 grid (~208 m half-span)
-    public const double FadeStartAglMeters = 180.0;
-    public const double MaxVisibleAglMeters = 260.0;
+    public const double RingRadiusMeters = 240.0;
+    public const int GridRadiusCells = 15; // 31 x 31 grid (~240 m half-span)
+    public const double FadeStartAglMeters = 190.0;
+    public const double MaxVisibleAglMeters = 270.0;
 
     public static double ComputeAglFade(double aglMeters)
     {

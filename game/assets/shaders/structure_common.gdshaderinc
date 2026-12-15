@@ -477,7 +477,11 @@ void fragment() {
 	}
 	if (weather_snow > 0.001 && is_roof) {
 		float roof_up = smoothstep(0.32, 0.85, n_world.y);
+#ifdef STRUCTURE_MERGED_BLOCK_INTACT
+		float s_mottle = 0.84 + 0.16 * hash12(floor(world_pos.xz * 0.25) + vec2(seed * 19.0));
+#else
 		float s_mottle = 0.80 + 0.20 * value_noise(world_pos.xz * 0.22 + vec2(seed * 19.0));
+#endif
 		float roof_snow = clamp(weather_snow * roof_up * s_mottle, 0.0, 0.90);
 		colour = mix(colour, vec3(0.56, 0.63, 0.74), roof_snow);
 		roughness = mix(roughness, 0.68, roof_snow);

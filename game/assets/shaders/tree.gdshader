@@ -189,9 +189,13 @@ void fragment() {
         spec = mix(spec, 0.32 * (1.0 - cs_w * 0.70), weather_wetness * 0.55);
     }
     if (weather_snow > 0.001) {
-        float snow_w = weather_snow
-            * smoothstep(0.32, 0.82, crown_normal_ws.y)
-            * smoothstep(0.04, 0.35, v_crown_height);
+        float leaf_mottle = 0.52 + 0.48 * clamp(texel.g * 2.2 - texel.r * 0.8, 0.0, 1.0);
+        float snow_w = clamp(
+            weather_snow
+            * smoothstep(0.32, 0.84, crown_normal_ws.y)
+            * smoothstep(0.04, 0.38, v_crown_height)
+            * leaf_mottle,
+            0.0, 0.78);
         col = mix(col, vec3(0.76, 0.80, 0.86), snow_w);
         rough = mix(rough, 0.65, snow_w);
         leaf_sss *= 1.0 - snow_w * 0.85;
