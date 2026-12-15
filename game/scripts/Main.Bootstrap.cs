@@ -795,6 +795,7 @@ public partial class Main : Node3D
             || _globeProfileFrames is not null
             || HasUserFlag("--trim-test")
             || ReadUserOption("--terrain-lod-capture") is not null
+            || ReadUserOption("--ortho-capture") is not null
             || ReadUserOption("--menu-shot") is not null;
         _headlessFastForward = DisplayServer.GetName() == "headless"
             && !HasUserFlag("--telemetry")
@@ -893,6 +894,46 @@ public partial class Main : Node3D
                         _renderOrigin.Globe?.Rebase(_renderOrigin.East, _renderOrigin.North);
                         _terrain.SetRenderOrigin(_renderOrigin);
                     }
+                });
+        }
+
+        if (ReadUserOption("--ortho-capture") is { } orthoPlan)
+        {
+            SetPhysicsProcess(false);
+            SetProcess(false);
+            _aircraft.Visible = false;
+            _hud.Visible = false;
+            _keyLegend.Visible = false;
+            _message.Visible = false;
+            _crosshair.Visible = false;
+            _cockpitPanel.Visible = false;
+            _compassPanel.Visible = false;
+            _enginePanel.Visible = false;
+            _telemetryGraphPanel.Visible = false;
+            _visualCaptionsPanel.Visible = false;
+            if (_kneeboardPanel is not null)
+                _kneeboardPanel.Visible = false;
+            if (_clouds is not null)
+                _clouds.Visible = false;
+            OrthoCapture.Run(
+                this, orthoPlan, _renderOrigin, _camera, _environment, _sun,
+                (east, north) =>
+                {
+                    if (_renderOrigin.Update(east, north))
+                    {
+                        if (_worldRoot is not null)
+                            _worldRoot.Position = _renderOrigin.WorldNodePosition;
+                        _renderOrigin.Globe?.Rebase(_renderOrigin.East, _renderOrigin.North);
+                        _terrain.SetRenderOrigin(_renderOrigin);
+                    }
+                },
+                (east, north, alt) =>
+                {
+                    _terrain.SetFocus(SimBridge.ToGodot(new IronSkies.FlightModel.Math.Vec3(east, north, alt)));
+                    _osm.SetFocus(east, north);
+                    _forests.SetFocus(east, north, alt);
+                    _structures.SetFocus(east, north);
+                    _airfields.SetFocus(east, north);
                 });
         }
     }

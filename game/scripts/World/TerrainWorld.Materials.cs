@@ -95,6 +95,7 @@ public sealed partial class TerrainWorld : Node3D
         ApplyWaterMask(rockMaterial);
         ApplyWaterMask(lowlandMaterial);
         GroundMaskCache.Bind(rockMaterial, lowlandMaterial, EnableGroundMask);
+        BakedLodCache.Bind(rockMaterial, lowlandMaterial, EnableGroundMask);
         return (rockMaterial, lowlandMaterial);
     }
 
@@ -945,6 +946,7 @@ public sealed partial class TerrainWorld : Node3D
         ApplyGroundDetailOriginWrap(_material);
         ApplyGroundDetailOriginWrap(_lowlandMaterial);
         GroundMaskCache.SetRenderOrigin(origin);
+        BakedLodCache.SetRenderOrigin(origin);
         ApplyTerrainFocus();
         if (_hasCloudShadowInput && !_cloudShadowsWereInactive)
             ApplyCloudShadows(force: true);

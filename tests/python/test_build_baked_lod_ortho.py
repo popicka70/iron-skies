@@ -1,0 +1,62 @@
+"""Unit tests for Spec 0050 offline world baker (`tools/build_baked_lod_ortho.py`)."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "mapgen"))
+
+import build_baked_lod_ortho as bk  # noqa: E402
+import structures_common as sc  # noqa: E402
+
+
+class BakedLodOrthoTests(unittest.TestCase):
+    def test_self_test_and_srgb_roundtrip(self) -> None:
+        self.assertEqual(bk.run_self_test(), 0)
+        rng = np.linspace(0.0, 1.0, 64, dtype=np.float32).reshape(8, 8, 1)
+        rgb = np.repeat(rng, 3, axis=-1)
+        roundtrip = bk.linear_to_srgb(bk.srgb_to_linear(rgb))
+        self.assertLess(float(np.abs(roundtrip - rgb).max()), 1e-5)
+
+    def test_composite_structures_zero_directional_bias_and_deterministic(self) -> None:
+        roofs_lin, arch_map = bk.load_roof_lut("england")
+        with tempfile.TemporaryDirectory() as tmp:
+            cells_dir = Path(tmp) / "cells"
+            cells_dir.mkdir()
+            # Centered building in a 2000 m cell (1000, 1000) -> N/S/E/W symmetric AO
+            rec = sc.Record(
+                id=1, east=1000.0, north=1000.0, elevation=10.0, yaw=0.0,
+                length=80.0, width=80.0, eave=10.0, roof=0, pitch=20,
+                archetype=0, variant=2, flags=0,
+            )
+            (cells_dir / "c_0_0.bin").write_bytes(sc.encode_cell(0, 0, [rec], [], []))
+
+            base = np.full((256, 256, 3), 0.06, dtype=np.float32)
+            out1, frac1 = bk.composite_structures_and_water(
+                base.copy(), (0.0, 0.0, 2000.0, 2000.0), [cells_dir], [], roofs_lin, arch_map,
+            )
+            out2, frac2 = bk.composite_structures_and_water(
+                base.copy(), (0.0, 0.0, 2000.0, 2000.0), [cells_dir], [], roofs_lin, arch_map,
+            )
+            np.testing.assert_array_equal(out1, out2)
+            self.assertAlmostEqual(frac1, frac2)
+            self.assertGreater(frac1, 0.0)
+            # Symmetric AO around center (row 128, col 128): 12 px N vs 12 px S & W vs E
+            # (ignoring tiny roof grain inside building; test street outside building!)
+            self.assertLess(abs(float(out1[116, 128].mean()) - float(out1[140, 128].mean())), 0.005)
+            self.assertLess(abs(float(out1[128, 116].mean()) - float(out1[128, 140].mean())), 0.005)
+
+    def test_delta_e76_zero_on_identical_arrays(self) -> None:
+        arr = np.full((16, 16, 3), 0.35, dtype=np.float32)
+        self.assertAlmostEqual(bk.mean_delta_e76(arr, arr), 0.0, places=4)
+
+
+if __name__ == "__main__":
+    unittest.main()
