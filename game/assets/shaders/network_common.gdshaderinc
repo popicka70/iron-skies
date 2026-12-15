@@ -3,6 +3,10 @@ instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
 uniform sampler2DArray net_albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray net_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float net_textures_enabled = 0.0;
+uniform float weather_wetness = 0.0;
+uniform float weather_puddles = 0.0;
+uniform float weather_snow = 0.0;
+uniform float weather_flow_time = 0.0;
 #include "cloud_shadow_map.gdshaderinc"
 
 varying vec3 world_pos;
@@ -150,6 +154,33 @@ void fragment() {
 		roughness = 0.7;
 	}
 
+	float net_spec = 0.20;
+	if ((weather_wetness > 0.001 || weather_snow > 0.001) && material < 0.87) {
+		if (weather_wetness > 0.001) {
+			colour *= mix(1.0, 0.58, weather_wetness * 0.88);
+			float puddle = 0.0;
+			if (material < 0.37 && weather_puddles > 0.005) {
+				float rut = exp(-pow(abs(abs(UV.x) - 1.15) * 1.4, 2.0));
+				float p_n = net_value_noise(vec2(UV.x * 0.45, UV.y * 0.07));
+				puddle = clamp(weather_puddles * (0.45 * rut + 0.65 * smoothstep(0.52, 0.80, p_n)), 0.0, 1.0);
+				if (d < 260.0 && puddle > 0.08 && weather_flow_time > 0.0) {
+					float rp = sin(UV.x * 16.0 + weather_flow_time * 9.0) * cos(UV.y * 16.0 - weather_flow_time * 7.5);
+					vec3 n_ws = normalize(n_world + vec3(rp * 0.03 * puddle, 0.0, -rp * 0.03 * puddle));
+					NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
+				}
+			}
+			roughness = mix(roughness, 0.16, clamp(weather_wetness * 0.65 + puddle * 0.45, 0.0, 0.92));
+			net_spec = mix(net_spec, 0.48, clamp(weather_wetness * 0.55 + puddle * 0.45, 0.0, 1.0));
+		}
+		if (weather_snow > 0.001) {
+			float half_w = max(UV2.x, 1.5);
+			float verge_w = material < 0.37 ? smoothstep(0.32, 0.92, abs(UV.x) / half_w) : 0.75;
+			float s_cov = clamp(weather_snow * (0.30 + 0.68 * verge_w), 0.0, 0.92);
+			colour = mix(colour, vec3(0.58, 0.65, 0.76), s_cov);
+			roughness = mix(roughness, 0.72, s_cov);
+		}
+	}
+
 	float cs_w = 0.0;
 	if (cloud_shadow_map_enabled > 0.5) {
 		cs_w = sample_volumetric_cloud_shadow(world_pos);
@@ -161,5 +192,5 @@ void fragment() {
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
-	SPECULAR = 0.2 * (1.0 - cs_w * 0.65);
+	SPECULAR = net_spec * (1.0 - cs_w * 0.65);
 }

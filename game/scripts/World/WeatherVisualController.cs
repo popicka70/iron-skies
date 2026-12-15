@@ -514,6 +514,21 @@ internal sealed class WeatherVisualController
         _wasCloudShadowActive = cloudShadowCandidate
             && atmo.SunElevationDegrees > CloudShadowModel.MinSunElevationDeg;
 
+        WorldSurfaceWeatherState surfaceWx = WorldSurfaceWeatherModel.Compute(
+            visual.RainIntensity,
+            visual.SnowIntensity,
+            atmo.OvercastFactor,
+            atmo.SunElevationDegrees,
+            simTimeSec);
+        float wxWet = (float)surfaceWx.Wetness;
+        float wxPud = (float)surfaceWx.PuddleFill;
+        float wxSnow = (float)surfaceWx.SnowCover;
+        float wxTime = (float)surfaceWx.FlowTimeSec;
+        float wxSss = (float)surfaceWx.FoliageSssScale;
+        _terrain.SetSurfaceWeather(wxWet, wxPud, wxSnow, wxTime, force: force);
+        _structures?.SetSurfaceWeather(wxWet, wxPud, wxSnow, wxTime, force: force);
+        _forests?.SetSurfaceWeather(wxWet, wxSnow, wxSss, force: force);
+
         Vector3 camPos = camera.GlobalPosition;
         Vector3 camVel = Vector3.Zero;
         if (_hasPrevCamPos && delta > 1e-4)

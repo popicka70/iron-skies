@@ -231,6 +231,78 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter("rock_origin_wrap", new Vector2((float)we, (float)wn));
     }
 
+    private static readonly StringName ParamWeatherWetness = new("weather_wetness");
+    private static readonly StringName ParamWeatherPuddles = new("weather_puddles");
+    private static readonly StringName ParamWeatherSnow = new("weather_snow");
+    private static readonly StringName ParamWeatherFlowTime = new("weather_flow_time");
+    private bool _terrainWeatherWasInactive = true;
+    private float _lastTerrainWetness;
+    private float _lastTerrainPuddles;
+    private float _lastTerrainSnow;
+    private float _lastTerrainFlowTime;
+
+    public void SetSurfaceWeather(
+        float wetness, float puddles, float snow, float flowTimeSec, bool force = false)
+    {
+        if (_material is null && _lowlandMaterial is null)
+        {
+            return;
+        }
+
+        bool anyActive = wetness > 0.001f || snow > 0.001f;
+        if (!anyActive)
+        {
+            if (!force && _terrainWeatherWasInactive)
+            {
+                return;
+            }
+
+            _terrainWeatherWasInactive = true;
+            _lastTerrainWetness = 0.0f;
+            _lastTerrainPuddles = 0.0f;
+            _lastTerrainSnow = 0.0f;
+            _lastTerrainFlowTime = 0.0f;
+            ApplyTerrainSurfaceWeather(0.0f, 0.0f, 0.0f, 0.0f);
+            return;
+        }
+
+        if (!force
+            && !_terrainWeatherWasInactive
+            && MathF.Abs(wetness - _lastTerrainWetness) < 0.004f
+            && MathF.Abs(puddles - _lastTerrainPuddles) < 0.004f
+            && MathF.Abs(snow - _lastTerrainSnow) < 0.004f
+            && MathF.Abs(flowTimeSec - _lastTerrainFlowTime) < 0.05f)
+        {
+            return;
+        }
+
+        _terrainWeatherWasInactive = false;
+        _lastTerrainWetness = wetness;
+        _lastTerrainPuddles = puddles;
+        _lastTerrainSnow = snow;
+        _lastTerrainFlowTime = flowTimeSec;
+        ApplyTerrainSurfaceWeather(wetness, puddles, snow, flowTimeSec);
+    }
+
+    private void ApplyTerrainSurfaceWeather(float wetness, float puddles, float snow, float flowTimeSec)
+    {
+        if (_material is not null)
+        {
+            _material.SetShaderParameter(ParamWeatherWetness, wetness);
+            _material.SetShaderParameter(ParamWeatherPuddles, puddles);
+            _material.SetShaderParameter(ParamWeatherSnow, snow);
+            _material.SetShaderParameter(ParamWeatherFlowTime, flowTimeSec);
+        }
+
+        if (_lowlandMaterial is not null)
+        {
+            _lowlandMaterial.SetShaderParameter(ParamWeatherWetness, wetness);
+            _lowlandMaterial.SetShaderParameter(ParamWeatherPuddles, puddles);
+            _lowlandMaterial.SetShaderParameter(ParamWeatherSnow, snow);
+            _lowlandMaterial.SetShaderParameter(ParamWeatherFlowTime, flowTimeSec);
+        }
+    }
+
     /// <summary>Water material shared by the pack surfaces and the legacy ribbons.</summary>
     public ShaderMaterial? WaterMaterial => _riverMaterial;
 

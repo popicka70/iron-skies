@@ -29,6 +29,8 @@ uniform sampler2D block_damage_mask : filter_linear, repeat_disable;
 uniform sampler2DArray struct_albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray struct_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float struct_textures_enabled = 0.0;
+uniform float weather_wetness = 0.0;
+uniform float weather_snow = 0.0;
 #include "cloud_shadow_map.gdshaderinc"
 
 varying vec2 facade;          // metres along the wall, metres above base
@@ -462,6 +464,25 @@ void fragment() {
 	}
 #endif
 
+	float wet_spec_boost = 0.0;
+	if (weather_wetness > 0.001) {
+		if (is_roof) {
+			colour *= mix(1.0, 0.68, weather_wetness);
+			roughness = mix(roughness, 0.24, weather_wetness * 0.80);
+			wet_spec_boost = 0.22 * weather_wetness;
+		} else {
+			colour *= mix(1.0, 0.86, weather_wetness);
+			roughness = mix(roughness, 0.62, weather_wetness * 0.35);
+		}
+	}
+	if (weather_snow > 0.001 && is_roof) {
+		float roof_up = smoothstep(0.32, 0.85, n_world.y);
+		float s_mottle = 0.80 + 0.20 * value_noise(world_pos.xz * 0.22 + vec2(seed * 19.0));
+		float roof_snow = clamp(weather_snow * roof_up * s_mottle, 0.0, 0.90);
+		colour = mix(colour, vec3(0.56, 0.63, 0.74), roof_snow);
+		roughness = mix(roughness, 0.68, roof_snow);
+	}
+
 	float cs_w = 0.0;
 	if (cloud_shadow_map_enabled > 0.5) {
 		cs_w = sample_volumetric_cloud_shadow(world_pos);
@@ -472,7 +493,7 @@ void fragment() {
 
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
-	float base_spec = is_roof ? 0.18 : 0.12;
+	float base_spec = (is_roof ? 0.18 : 0.12) + wet_spec_boost;
 #ifdef STRUCTURE_MERGED_BLOCK_INTACT
 	float spec_out = base_spec;
 #else
