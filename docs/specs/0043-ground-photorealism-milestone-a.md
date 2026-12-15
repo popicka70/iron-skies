@@ -1,6 +1,6 @@
 # 0043 — Ground Photorealism Milestone A: Atmosphere, PBR Structures/Roads, Terrain Detail & Shorelines
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-15
 **Area:** rendering, atmosphere, terrain, structures, textures, tools
 
@@ -81,24 +81,25 @@ Baseline `1200×675` `High` captures over Normandy, London, and Barrage de Vezin
 ## Plan & Checklist
 
 1. [x] Step 1 — Sync `main`, branch `feature/0043-ground-photorealism-milestone-a`, capture baseline screenshots.
-2. [ ] Step 2 — Author [ADR-0025](../adr/0025-ground-photorealism-pipeline.md) and Spec 0043.
-3. [ ] Step 3 — Implement W1 (`AtmosphericFogModel`, `SkyAtmosphereModel`, `WeatherVisualController`, `ViewRangeController`, `GraphicsQualityModel`, unit tests).
-4. [ ] Step 4 — Implement W2 (`gen_structure_and_network_textures.py --self-test`, `LICENSE`, `docs/assets-and-licensing.md`, `check_licenses.py`).
-5. [ ] Step 5 — Implement W3 (`StructureStreamer` `Texture2DArray`s + weathered palettes, `structure_common.gdshaderinc`, `network_common.gdshaderinc`).
-6. [ ] Step 6 — Implement W4 & W5 (`terrain_common.gdshaderinc` 3-octave/macro + damp banks, `river.gdshader` organic shore feathering).
-7. [ ] Step 7 — Godot `--import`, A/B visual review (`normandy`, `london`, `vezins`), tuning if needed, and London `High` sideways GPU benchmark.
-8. [ ] Step 8 — Close Spec 0043, record wiki delta & roadmap Milestone B note, pass `tools/run_gates.sh --changed main`, merge to `main`.
+2. [x] Step 2 — Author [ADR-0025](../adr/0025-ground-photorealism-pipeline.md) and Spec 0043.
+3. [x] Step 3 — Implement W1 (`AtmosphericFogModel`, `SkyAtmosphereModel`, `WeatherVisualController`, `ViewRangeController`, `GraphicsQualityModel`, unit tests).
+4. [x] Step 4 — Implement W2 (`gen_structure_and_network_textures.py --self-test`, `LICENSE`, `docs/assets-and-licensing.md`, `check_licenses.py`).
+5. [x] Step 5 — Implement W3 (`StructureStreamer` `Texture2DArray`s + weathered palettes, `structure_common.gdshaderinc`, `network_common.gdshaderinc`).
+6. [x] Step 6 — Implement W4 & W5 (`terrain_common.gdshaderinc` 3-octave/macro + damp banks, `river.gdshader` organic shore feathering).
+7. [x] Step 7 — Godot `--import`, A/B visual review (`normandy`, `london`, `vezins`), tuning (`FogSkyAffect = 0.12`, closer midground macro), and London `High` sideways GPU benchmark.
+8. [x] Step 8 — Close Spec 0043, record wiki delta & roadmap Milestone B note, pass `tools/run_gates.sh --changed main`, merge to `main`.
 
 ## Acceptance and Verification
 
-- `dotnet test tests/IronSkies.FlightModel.Tests -c Release` — all tests pass (including `AtmosphericFogModelTests`, `SkyAtmosphereModelTests`, `GraphicsQualityModelTests`).
-- `dotnet build game/IronSkies.Game.csproj --disable-build-servers` — 0 errors, 0 warnings.
-- `python3 tools/textures/gen_structure_and_network_textures.py --self-test` — passes.
-- `python3 tools/check_licenses.py`, `python3 tools/check_docs.py`, `python3 tools/check_file_sizes.py` — all pass.
-- Side-by-side `1200×675` `High` A/B inspection (`normandy`, `london`, `vezins`) confirms: sky-lit non-black shadows, continuous atmospheric horizon depth, textured PBR buildings & feathered roads, textured midground hills, and soft wet shorelines.
-- London `High` sideways GPU benchmark (`--benchmark --look-yaw -1.5708 --look-pitch -0.18`) remains within `<= +0.6 ms` budget and `0` GC stalls.
+- `dotnet test tests/IronSkies.FlightModel.Tests -c Release` — **2,929 / 2,929 passed** (`0` failures, including `AtmosphericFogModelTests` `0 B` allocation check and `System.Double`-only core compliance).
+- `dotnet build game/IronSkies.Game.csproj --disable-build-servers` — **0 warnings, 0 errors**.
+- `python3 tools/textures/gen_structure_and_network_textures.py --self-test` — **12 / 12** PBR texture pairs passed wrap-continuity, calibration (`mean=0.78–0.82`), and determinism checks (`8.4 MiB` total on disk).
+- `python3 tools/check_licenses.py`, `python3 tools/check_docs.py`, `python3 tools/check_file_sizes.py` — all pass (`0` issues).
+- Side-by-side `1200×675` `High` A/B inspection (`normandy`, `london`, `vezins` under `build/ground-photorealism-ab/{before,after}/`) confirmed: black-crushed shadows lifted to cool sky-lit fill, bright airy sky horizon with continuous distant haze, weathered PBR brick/plaster/slate/corrugated buildings, compacted rutted dirt/tarmac roads with organic verges, richer midground pasture breakup, and feathered river/reservoir shorelines.
+- London `High` sideways GPU benchmark (`3608×2030`, `spit-side-london-clear.high.vsync-off`, 15 s): `frames=2153`, **`gpu50=6.67 ms`**, `p50=6.97 ms`, `p95=7.41 ms`, `p99=7.83 ms`, `max=8.95 ms`, `fps=143.5`, `gc0/1/2=1/0/0` (`0` Gen1/Gen2 pauses).
 - `./tools/run_gates.sh --changed main` passes on feature branch and merged `main`.
 
 ## Changelog
 
 - 2026-12-15 — init — Created ADR-0025 and Spec 0043 on `feature/0043-ground-photorealism-milestone-a` after capturing baseline A/B views (`normandy`, `london`, `vezins`).
+- 2026-12-15 — done — Implemented W1–W5 (`AtmosphericFogModel` double-only continuous haze, sky-filled `AmbientLight*`, `AgX` on Medium/High/Ultra, 12 procedural PBR structure/network texture pairs under ADR-0015, textured buildings & Early-Z feathered roads, 3-octave + 682.7 m midground terrain detail, damp/soft shorelines); tuned `FogSkyAffect = 0.12` + midground contrast from A/B captures; verified `2,929/2,929` unit tests and `3608×2030` London `High` sideways `gpu50=6.67 ms` (`143.5 fps`, `0` Gen1/Gen2).

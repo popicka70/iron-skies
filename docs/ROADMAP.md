@@ -114,6 +114,8 @@ sortie with engine management; deterministic replays reproduce exactly.
 - [x] Physical sky, sun/moon, SDFGI, volumetric fog, weather presets
 - Scanned PBR material library; aircraft exterior + cockpit at final quality
 - [x] Post-processing stack, quality presets, benchmark scene
+- [x] **Ground photorealism Milestone A ([ADR-0025](adr/0025-ground-photorealism-pipeline.md), [spec 0043](specs/0043-ground-photorealism-milestone-a.md)):** continuous aerial perspective, sky-filled shadow lift + `AgX`, project-original PBR building/road `Texture2DArray`s, 3-octave + midground terrain detail, and wet/soft shorelines
+- [ ] **Ground photorealism Milestone B ([ADR-0025](adr/0025-ground-photorealism-pipeline.md)):** OSM/landuse-driven crisp `1–2 m/px` terrain material splat pages / runtime clipmap virtual texture (using Sentinel-2 only as low-frequency regional tint), foliage backlit subsurface scattering & continuous bocage hedgerows, `< 250 m` GPU-instanced 3D ground clutter, and optional `2–4 m/px` open-portal airfield ortho packs
 - [x] Damage/impact effects, tracers, smoke, fire, fleet contrails and wingtip vortices (all 26 aircraft)
 
 **Acceptance:** 1080p/60 FPS on GTX 1060 6 GB at "high"; < 4 GB VRAM; no visible LOD
