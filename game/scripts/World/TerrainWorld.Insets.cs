@@ -18,6 +18,9 @@ public sealed partial class TerrainWorld : Node3D
     {
         _insetCache.Clear();
         _insets.Clear();
+        _airfieldOrthoPack ??= AirfieldOrthoPack.TryLoadDefault();
+        _airfieldOrthoAppliedValid = false;
+        _appliedAirfieldOrthoId = null;
         SyncInsets();
     }
 
@@ -150,7 +153,13 @@ public sealed partial class TerrainWorld : Node3D
 
     private void UpdateInsets()
     {
-        if (_material is null || _insets.Count == 0)
+        if (_material is null)
+        {
+            return;
+        }
+
+        UpdateAirfieldOrtho();
+        if (_insets.Count == 0)
         {
             return;
         }
@@ -236,6 +245,49 @@ public sealed partial class TerrainWorld : Node3D
         double cdx = east - current.Layer.OffsetEast;
         double cdn = north - current.Layer.OffsetNorth;
         return dx * dx + dn * dn < cdx * cdx + cdn * cdn;
+    }
+
+    private void UpdateAirfieldOrtho()
+    {
+        if (_airfieldOrthoPack is null)
+        {
+            if (!_airfieldOrthoAppliedValid)
+            {
+                _airfieldOrthoAppliedValid = true;
+                SetTerrainParameter(ParamAirfieldOrthoEnabled, 0.0f);
+            }
+
+            return;
+        }
+
+        double ox = _renderOrigin?.East ?? 0.0;
+        double oz = _renderOrigin?.North ?? 0.0;
+        (Texture2D Texture, Vector4 Rect)? found = _airfieldOrthoPack.TryGetNearestOrtho(
+            _focus.X, -_focus.Z, maxDistanceMeters: 8000.0, out string? activeId);
+        if (_airfieldOrthoAppliedValid
+            && string.Equals(_appliedAirfieldOrthoId, activeId, StringComparison.OrdinalIgnoreCase)
+            && ox == _appliedAirfieldOriginEast
+            && oz == _appliedAirfieldOriginNorth)
+        {
+            return;
+        }
+
+        _airfieldOrthoAppliedValid = true;
+        _appliedAirfieldOrthoId = activeId;
+        _appliedAirfieldOriginEast = ox;
+        _appliedAirfieldOriginNorth = oz;
+        if (found is { Texture: { } tex, Rect: var r })
+        {
+            SetTerrainParameter(ParamAirfieldOrthoTex, tex);
+            SetTerrainParameter(
+                ParamAirfieldOrthoRect,
+                new Vector4((float)(r.X - ox), (float)(r.Y + oz), r.Z, r.W));
+            SetTerrainParameter(ParamAirfieldOrthoEnabled, 1.0f);
+        }
+        else
+        {
+            SetTerrainParameter(ParamAirfieldOrthoEnabled, 0.0f);
+        }
     }
 
     private void ApplyDetailOrtho()

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Build optional 2-4 m/px open-portal airfield ortho packs (Spec 0047 C2-W3).
 
-Downloads and packs small local ortho patches centered on selected period
-airfields from verified open-licence government WMS portals or Copernicus S2GM,
-writing atomic ``<airfield_id>.jpg.bin`` images and a SHA-256 ``manifest.json``
-loaded at runtime by ``AirfieldOrthoPack``.
+Downloads and packs local ortho patches centered on selected period airfields
+from verified open-licence government WMS portals (warped into EPSG:32630) or
+Copernicus S2GM, writing atomic ``<airfield_id>.jpg.bin`` images, a SHA-256
+``manifest.json``, and ``LICENSE-DATA.txt`` loaded by ``AirfieldOrthoPack``
+and ``TerrainWorld``.
 
 Generated packs stay optional and git-ignored (ADR-0013) so the core distribution
 stays within ~10 GB.
@@ -18,6 +19,7 @@ import hashlib
 import io
 import json
 import math
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -68,7 +70,7 @@ SOURCES: dict[str, OrthoSourceSpec] = {
         licence="Etalab Open Licence 2.0",
         attribution="IGN BD ORTHO (Licence Ouverte / Etalab 2.0)",
         lat_min=41.0,
-        lat_max=51.12,
+        lat_max=51.15,
         lon_min=-5.5,
         lon_max=9.8,
         default_resolution_m=2.0,
@@ -198,7 +200,12 @@ def filter_airfields(
     return out
 
 
-def select_source(lat: float, lon: float, requested: str = "auto") -> OrthoSourceSpec:
+def select_source(
+    lat: float,
+    lon: float,
+    requested: str = "auto",
+    country: str | None = None,
+) -> OrthoSourceSpec:
     if requested != "auto":
         src = SOURCES[requested]
         validate_licence(src.licence)
@@ -210,6 +217,11 @@ def select_source(lat: float, lon: float, requested: str = "auto") -> OrthoSourc
         return nrw
 
     ign = SOURCES["ign-bdortho"]
+    if country and country.strip().lower() == "france":
+        if ign.lat_min <= lat <= ign.lat_max and ign.lon_min <= lon <= ign.lon_max:
+            validate_licence(ign.licence)
+            return ign
+
     in_channel_uk = lat > 49.9 and lon < 1.4
     in_benelux = lat > 50.25 and lon > 2.65
     if (ign.lat_min <= lat <= ign.lat_max and ign.lon_min <= lon <= ign.lon_max
@@ -231,8 +243,8 @@ def compute_wms_bbox_wgs84(lat: float, lon: float, extent_m: float) -> tuple[flo
     return lon - dlon, lat - dlat, lon + dlon, lat + dlat
 
 
-def build_wms_url(src: OrthoSourceSpec, lat: float, lon: float, extent_m: float, size_px: int) -> str:
-    w, s, e, n = compute_wms_bbox_wgs84(lat, lon, extent_m)
+def build_wms_url(src: OrthoSourceSpec, bbox_wgs84: tuple[float, float, float, float], size_px: int) -> str:
+    w, s, e, n = bbox_wgs84
     params = {
         "SERVICE": "WMS",
         "VERSION": "1.3.0",
@@ -248,28 +260,115 @@ def build_wms_url(src: OrthoSourceSpec, lat: float, lon: float, extent_m: float,
     return f"{src.url}?{urllib.parse.urlencode(params)}"
 
 
-def fetch_wms_image(url: str, timeout_s: float = 30.0) -> Image.Image:
+def compute_airfield_center(
+    af: dict, origin_e: float, origin_n: float,
+) -> tuple[float, float, float, float]:
+    """Return (center_east_local, center_north_local, utm_e, utm_n) in EPSG:32630."""
+    if "exactLocalEast" in af and "exactLocalNorth" in af:
+        center_e = float(af["exactLocalEast"])
+        center_n = float(af["exactLocalNorth"])
+        return center_e, center_n, origin_e + center_e, origin_n + center_n
+
+    utm_e, utm_n = wgs84_to_utm30n(float(af["lat"]), float(af["lon"]))
+    return utm_e - origin_e, utm_n - origin_n, utm_e, utm_n
+
+
+def reproject_wgs84_to_utm30n(
+    src_img: Image.Image,
+    bbox_wgs84: tuple[float, float, float, float],
+    utm_e: float,
+    utm_n: float,
+    extent_m: float,
+    out_size: int,
+) -> Image.Image:
+    """Warp a CRS:84 WMS image onto exact EPSG:32630 north-up airfield bounds."""
+    import numpy as np
+    from rasterio.transform import from_bounds
+    from rasterio.warp import Resampling, reproject
+
+    w, s, e, n = bbox_wgs84
+    src_arr = np.asarray(src_img.convert("RGB"), dtype=np.uint8)
+    src_chw = np.moveaxis(src_arr, -1, 0)
+    src_transform = from_bounds(w, s, e, n, src_img.width, src_img.height)
+
+    half = extent_m * 0.5
+    dst_transform = from_bounds(
+        utm_e - half, utm_n - half, utm_e + half, utm_n + half, out_size, out_size)
+    dst_chw = np.zeros((3, out_size, out_size), dtype=np.uint8)
+
+    reproject(
+        source=src_chw,
+        destination=dst_chw,
+        src_transform=src_transform,
+        src_crs="EPSG:4326",
+        dst_transform=dst_transform,
+        dst_crs="EPSG:32630",
+        resampling=Resampling.bilinear,
+    )
+    warped = Image.fromarray(np.moveaxis(dst_chw, 0, -1), mode="RGB")
+    return calibrate_wms_tone(warped)
+
+
+def calibrate_wms_tone(img: Image.Image) -> Image.Image:
+    """Pull bright blue-hazy aerial WMS imagery toward Iron Skies terrain albedo."""
+    import numpy as np
+
+    arr = np.asarray(img.convert("RGB"), dtype=np.float32) / 255.0
+    # Softly remove lifted atmospheric haze floor and pull down washed-out highlights.
+    arr = np.clip((arr - 0.035) / 0.965, 0.0, 1.0)
+    arr = np.power(arr, 1.24)
+    # Match European Sentinel-2 warm-green balance (trim blue atmospheric scatter).
+    arr[..., 0] *= 0.96
+    arr[..., 1] *= 0.98
+    arr[..., 2] *= 0.80
+    luma = arr.mean(axis=2, keepdims=True)
+    arr = np.clip(luma + (arr - luma) * 1.14, 0.0, 1.0)
+    return Image.fromarray(np.round(arr * 255.0).astype(np.uint8), mode="RGB")
+
+
+def fetch_wms_image(
+    src: OrthoSourceSpec,
+    lat: float,
+    lon: float,
+    utm_e: float,
+    utm_n: float,
+    extent_m: float,
+    size_px: int,
+    timeout_s: float = 45.0,
+) -> Image.Image:
     if "IronSkies-" not in USER_AGENT or "@" in USER_AGENT:
         raise ValueError("User-Agent must remain generic without personal identifiers")
+    from rasterio.warp import transform_bounds
+
+    pad_half = extent_m * 0.56
+    bbox = transform_bounds(
+        "EPSG:32630", "EPSG:4326",
+        utm_e - pad_half, utm_n - pad_half, utm_e + pad_half, utm_n + pad_half)
+    fetch_px = min(4096, int(round(size_px * 1.15)))
+    url = build_wms_url(src, bbox, fetch_px)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=timeout_s) as resp:
         raw = resp.read()
-    img = Image.open(io.BytesIO(raw))
-    return img.convert("RGB")
+    img = Image.open(io.BytesIO(raw)).convert("RGB")
+    return reproject_wgs84_to_utm30n(img, bbox, utm_e, utm_n, extent_m, size_px)
 
 
 def fetch_s2gm_image(
-    east: float, north: float, extent_m: float, size_px: int,
+    utm_e: float, utm_n: float, extent_m: float, size_px: int,
 ) -> Image.Image:
     sys.path.insert(0, str(ROOT / "tools"))
     import ortho_s2gm  # noqa: E402
 
-    half = extent_m * 0.5
-    arr = ortho_s2gm.render_region_rgb(
-        east - half, north - half, east + half, north + half,
-        out_width=size_px, out_height=size_px,
-    )
-    return Image.fromarray(arr, mode="RGB")
+    theatre = {"geodesy": {"crs": "EPSG:32630"}}
+    meta = {
+        "halfExtentMeters": extent_m * 0.5,
+        "origin": {"easting": utm_e, "northing": utm_n},
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        out_dir = Path(tmp)
+        ortho_s2gm.render_tile(theatre, out_dir, meta, size_px)
+        bin_path = out_dir / "ortho" / "ortho.jpg.bin"
+        return Image.open(bin_path).convert("RGB")
 
 
 def write_airfield_patch(
@@ -292,8 +391,8 @@ def write_airfield_patch(
     try:
         with os_path.open("wb") as f:
             img.save(f, format="JPEG", quality=88, optimize=True)
-        import os
         os.close(tmp_fd)
+        os.chmod(os_path, 0o644)
         digest = hashlib.sha256(os_path.read_bytes()).hexdigest()
         os_path.replace(out_path)
     except Exception:
@@ -316,15 +415,30 @@ def write_airfield_patch(
 
 def write_manifest(out_dir: Path, theatre_id: str, entries_by_id: dict[str, dict]) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
+    ordered = [entries_by_id[k] for k in sorted(entries_by_id)]
     manifest = {
         "version": 1,
         "theatre": theatre_id,
-        "airfields": [entries_by_id[k] for k in sorted(entries_by_id)],
+        "airfields": ordered,
     }
     manifest_path = out_dir / "manifest.json"
     tmp_path = out_dir / ".manifest.json.tmp"
     tmp_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     tmp_path.replace(manifest_path)
+
+    lic_lines = [
+        "Iron Skies Optional Airfield Ortho Pack — Data Attribution & Licences",
+        "",
+    ]
+    seen_sources: dict[str, tuple[str, str]] = {}
+    for entry in ordered:
+        sid = str(entry.get("sourceId", ""))
+        if sid and sid not in seen_sources:
+            seen_sources[sid] = (str(entry.get("licence", "")), str(entry.get("attribution", "")))
+    for sid in sorted(seen_sources):
+        lic, attr = seen_sources[sid]
+        lic_lines.append(f"- {sid}: {lic} — {attr}")
+    (out_dir / "LICENSE-DATA.txt").write_text("\n".join(lic_lines) + "\n", encoding="utf-8")
     return manifest_path
 
 
@@ -342,24 +456,36 @@ def run_self_test() -> None:
     assert 650000.0 < e_caen < 720000.0, f"Unexpected UTM30N easting {e_caen}"
     assert 5440000.0 < n_caen < 5460000.0, f"Unexpected UTM30N northing {n_caen}"
 
-    src_fr = select_source(49.17, -0.45, "auto")
-    assert src_fr.source_id == "ign-bdortho"
-    src_de = select_source(51.4, 7.2, "auto")
-    assert src_de.source_id == "nrw-dop"
-    src_uk = select_source(51.5, -0.1, "auto")
-    assert src_uk.source_id == "s2gm"
+    ce, cn, ue, un = compute_airfield_center(
+        {"id": "airfield", "lat": 49.27, "lon": -0.35, "exactLocalEast": 700.0, "exactLocalNorth": 5900.0},
+        691506.364, 5455241.9)
+    assert ce == 700.0 and cn == 5900.0 and abs(ue - 692206.364) < 1e-3
 
-    wms_url = build_wms_url(src_fr, 49.1733, -0.45, 4096.0, 1024)
+    assert select_source(49.17, -0.45, "auto", "France").source_id == "ign-bdortho"
+    assert select_source(50.68, 3.07, "auto", "France").source_id == "ign-bdortho"
+    assert select_source(51.4, 7.2, "auto", "Germany").source_id == "nrw-dop"
+    assert select_source(51.5, -0.1, "auto", "United Kingdom").source_id == "s2gm"
+
+    bbox = compute_wms_bbox_wgs84(49.1733, -0.45, 4096.0)
+    wms_url = build_wms_url(SOURCES["ign-bdortho"], bbox, 1024)
     assert "ORTHOIMAGERY.ORTHOPHOTOS" in wms_url and "WIDTH=1024" in wms_url
 
     assert "IronSkies-" in USER_AGENT and "@" not in USER_AGENT
 
+    warped = reproject_wgs84_to_utm30n(
+        Image.new("RGB", (64, 64), (120, 145, 115)),
+        bbox, e_caen, n_caen, 4096.0, 64)
+    assert warped.size == (64, 64)
+    toned = calibrate_wms_tone(Image.new("RGB", (16, 16), (140, 160, 145)))
+    assert toned.getpixel((0, 0))[2] < toned.getpixel((0, 0))[1]
+
     with tempfile.TemporaryDirectory() as tmp:
         out_dir = Path(tmp) / "airfield-ortho-1944"
-        img = Image.new("RGB", (64, 64), (82, 104, 74))
         af = {"id": "airfield-test", "lat": 49.1733, "lon": -0.45}
-        entry = write_airfield_patch(out_dir, af, img, src_fr, 1000.0, 2000.0, 4096.0, 4.0)
+        entry = write_airfield_patch(
+            out_dir, af, warped, SOURCES["ign-bdortho"], 1000.0, 2000.0, 4096.0, 4.0)
         manifest_path = write_manifest(out_dir, "europe-1944", {entry["id"]: entry})
+        assert (out_dir / "LICENSE-DATA.txt").is_file()
         loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
         assert len(loaded["airfields"]) == 1
         bin_path = out_dir / loaded["airfields"][0]["file"]
@@ -397,7 +523,7 @@ def main() -> int:
 
     if args.list:
         for af in items:
-            src = select_source(float(af["lat"]), float(af["lon"]), args.source)
+            src = select_source(float(af["lat"]), float(af["lon"]), args.source, af.get("country"))
             print(f"{af['id']}\t{af.get('country', '')}\ttier={af.get('tier', '')}\tsrc={src.source_id}")
         print(f"Total: {len(items)} airfield(s)")
         return 0
@@ -406,7 +532,7 @@ def main() -> int:
     if args.plan or not items:
         est_mib = len(items) * (size_px * size_px * 3 * 0.14) / (1024 * 1024)
         for af in items[:25]:
-            src = select_source(float(af["lat"]), float(af["lon"]), args.source)
+            src = select_source(float(af["lat"]), float(af["lon"]), args.source, af.get("country"))
             print(f"PLAN {af['id']}: {src.source_id} ({src.licence}) {size_px}x{size_px} @ {args.resolution:.1f} m/px")
         print(f"Total: {len(items)} airfield(s), ~{est_mib:.1f} MiB estimated JPG pack")
         return 0
@@ -421,17 +547,14 @@ def main() -> int:
     for af in items:
         lat = float(af["lat"])
         lon = float(af["lon"])
-        utm_e, utm_n = wgs84_to_utm30n(lat, lon)
-        center_e = utm_e - origin_e
-        center_n = utm_n - origin_n
-        src = select_source(lat, lon, args.source)
+        center_e, center_n, utm_e, utm_n = compute_airfield_center(af, origin_e, origin_n)
+        src = select_source(lat, lon, args.source, af.get("country"))
         eff_res = max(args.resolution, src.default_resolution_m if args.source == "auto" and src.source_id == "s2gm" else args.resolution)
         px = max(256, min(4096, int(round(args.extent_m / eff_res))))
         if src.source_id == "s2gm":
-            img = fetch_s2gm_image(center_e, center_n, args.extent_m, px)
+            img = fetch_s2gm_image(utm_e, utm_n, args.extent_m, px)
         else:
-            url = build_wms_url(src, lat, lon, args.extent_m, px)
-            img = fetch_wms_image(url)
+            img = fetch_wms_image(src, lat, lon, utm_e, utm_n, args.extent_m, px)
         entry = write_airfield_patch(args.out, af, img, src, center_e, center_n, args.extent_m, eff_res)
         existing[entry["id"]] = entry
         print(f"OK {entry['id']}: {src.source_id} {px}x{px} -> {entry['file']}")

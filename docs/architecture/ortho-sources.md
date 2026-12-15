@@ -112,7 +112,7 @@ python3 tools/build_range_ortho.py --only alps --only scandes-south --workers 3
 
 ## Optional 2–4 m/px airfield ortho packs (Spec 0047 C2-W3)
 
-For flagship airfields where open-licence national aerial photography is available anonymously (`Etalab Open Licence 2.0` IGN Géoplateforme BD ORTHO across France, `dl-de/by-2-0` Geobasis NRW DOP, or Sentinel-2 `10 m` fallback), `tools/build_airfield_ortho.py` generates an optional git-ignored pack under `game/assets/terrain/airfield-ortho-1944/` (`<airfield_id>.jpg.bin` + SHA-256 `manifest.json`). When present, `AirfieldOrthoPack` overrides the regional terrain ortho on those airfields cleanly without enlarging the default installation; strict whitelist checks block any NC/ND/SA licence.
+For flagship airfields where open-licence national aerial photography is available anonymously (`Etalab Open Licence 2.0` IGN Géoplateforme BD ORTHO across France, `dl-de/by-2-0` Geobasis NRW DOP, or Sentinel-2 `10 m` fallback), `tools/build_airfield_ortho.py` generates an optional git-ignored pack under `game/assets/terrain/airfield-ortho-1944/` (north-up `EPSG:32630` warped + tone-calibrated `<airfield_id>.jpg.bin`, SHA-256 `manifest.json`, and `LICENSE-DATA.txt`). When present, `AirfieldOrthoPack` overrides the regional terrain ortho on both `Airfield` shoulders and `TerrainWorld`'s 4 km airfield surround (`airfield_ortho_tex` with Sentinel-2 luminance harmonization), and `tools/gen_export_presets.py` includes installed packs in full exports without enlarging minimal/CI bundles; strict whitelist checks block any NC/ND/SA licence.
 
 ```bash
 python3 tools/build_airfield_ortho.py --self-test
