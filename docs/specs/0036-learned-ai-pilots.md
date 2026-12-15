@@ -25,9 +25,9 @@ layer or radio chatter (optional, Phase 6).
   `Combat/PursuitPilot.cs` (131 lines, bank-to-turn pursuit + attack/extend cycle; its own
   doc says "not a tactical AI"), `Combat/BomberPilot.cs`, `Combat/SteadyCruiseAutopilot.cs`,
   `Ai/FormationLeaderPilot.cs`, `Ai/FormationSlotPilot.cs`.
-- **Information cheats (legacy default):** `PursuitPilot()` reads the exact target
-  `AircraftState`. Step 2 added `PursuitPilot(PilotPerception)`, opt-in in the game with
-  `--ai-senses` (bandits only; wingmen and bombers still all-seeing):
+- **Human-like senses (default for bandits):** `PursuitPilot()` reads the exact target
+  `AircraftState` (kept via `--no-ai-senses` for A/B comparison). Step 2 added `PursuitPilot(PilotPerception)`,
+  now **enabled by default** for AI bandits (owner decision, 2026-12-15; wingmen and bombers still use their formation/cruise pilots):
   - `Ai/PilotPerception.cs` — view limits (20° rear blind cone, 10° under the nose / 30°
     over the side), spotting hazard 1.5/s inside 800 m falling with range² to 0 at 6 km,
     ×0.5 behind the wing line, ×4 re-acquiring, sun glare 8°, `ILineOfSightQuery` hook,
@@ -154,9 +154,7 @@ layer or radio chatter (optional, Phase 6).
 
 ## Remaining work
 
-Next: owner fly-test of `--ai-senses` (`godot --path game scenes/Main.tscn -- --hunt
---ai-senses`) to decide whether `--ai-senses` becomes default, then **Step 4** (single-skill
-PPO training via `tools/ai_training/py/`), plus a formal ADR before **Step 5** (weight format & shipped policy inference).
+Next: **Step 4** (single-skill PPO training via `tools/ai_training/py/`), plus a formal ADR before **Step 5** (weight format & shipped policy inference).
 Owner decision pending: whether to collect opt-in human telemetry (step 7).
 
 ## Changelog
@@ -164,3 +162,4 @@ Owner decision pending: whether to collect opt-in human telemetry (step 7).
 - 2026-12-13 — step 1 — spec created; `tools/sim_bench` throughput benchmark and results.
 - 2026-12-13 — step 2 — `PilotPerception`, shared `PilotGPhysiology`, `--ai-senses`; weights MIT.
 - 2026-12-15 — steps 2d–2f, 3a–3b — wired sun glare & `CloudSlabLineOfSight` into `--ai-senses`, added `CanopyVisibility` (`perception` block on 7 core fighters), built batched C# `TrainingEnv` (`43,643 decisions/s`) + Python `IronSkiesVecEnv` bridge (`15,824 decisions/s`, 5/5 Python determinism/throughput tests, 45/45 C# perception tests).
+- 2026-12-15 — owner decision — enabled `PilotPerception` by default for AI bandits (`--no-ai-senses` opt-out for A/B).

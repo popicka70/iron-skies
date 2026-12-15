@@ -433,8 +433,8 @@ public partial class Main : Node3D
     }
 
     private bool _damageTest;
-    // --ai-senses (spec 0036 step 2): bandits act only on what their pilots perceive.
-    private bool _aiSenses;
+    // Human-like pilot senses (spec 0036 step 2): default on for bandits; --no-ai-senses opts out.
+    private bool _aiSenses = true;
     private readonly CloudSlabLineOfSight _aiCloudLos = new();
     private bool _takeoffTest;
     private bool _takeoffTrace;
