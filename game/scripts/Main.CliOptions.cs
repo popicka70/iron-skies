@@ -232,7 +232,7 @@ public partial class Main : Node3D
         _bridgeDamVisualProof = HasUserFlag("--bridge-dam-visual-proof");
         _bridgeDamProofScene = ReadUserOption("--proof-scene");
         _damageTest = HasUserFlag("--damage-test");
-        _aiSenses = HasUserFlag("--ai-senses");
+        _aiSenses = !HasUserFlag("--no-ai-senses");
         _takeoffTest = HasUserFlag("--takeoff-test");
 
         // Defensive gunners (spec 0011 S2b): --gunner-skill sets the default skill for
