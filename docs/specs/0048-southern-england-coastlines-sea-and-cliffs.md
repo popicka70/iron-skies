@@ -1,6 +1,6 @@
 # 0048 — Southern England Pilot: Smooth Coastlines, Sea Triangles & Chalk Cliffs
 
-**Status:** proposed
+**Status:** active
 **Updated:** 2026-12-15
 **Area:** terrain, rendering, water, tools
 

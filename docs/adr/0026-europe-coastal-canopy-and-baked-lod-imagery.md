@@ -1,6 +1,6 @@
 # ADR-0026: Continental coastline smoothing, coastal geology, satellite-fused canopy & two-tier world-baked distant-LOD imagery
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Area:** terrain, rendering, water, vegetation, tools, packaging
 - **Related:** [ADR-0005](0005-licensing-and-costs.md), [ADR-0006](0006-floating-origin.md),
