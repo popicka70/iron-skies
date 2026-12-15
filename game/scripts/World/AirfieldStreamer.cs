@@ -32,6 +32,7 @@ public sealed partial class AirfieldStreamer : Node3D
     private readonly GlobeRender? _globe;
     private readonly AirfieldSurface? _airfieldSurface;
     private readonly bool _enableProps;
+    private readonly AirfieldOrthoPack? _orthoPack;
     private Func<WeatherPreset?>? _weatherProvider;
     private VolumetricCloudShadowBinding _volumetricCloudShadow;
     private bool _hasAppliedVolumetricCloudShadow;
@@ -75,6 +76,7 @@ public sealed partial class AirfieldStreamer : Node3D
         _selector = new AirfieldPlacementSelector(
             airfields,
             spatialIndex: airfieldSurface?.SpatialIndex ?? Airfield.RegisteredSpatialIndex);
+        _orthoPack = AirfieldOrthoPack.TryLoadDefault();
         SetProcess(false);
     }
 
@@ -165,6 +167,7 @@ public sealed partial class AirfieldStreamer : Node3D
             {
                 CancelBuild(idx);
             }
+            _orthoPack?.Evict(_airfields[idx].Id);
         }
 
         for (int i = 0; i < _toActivate.Count; i++)
@@ -321,6 +324,11 @@ public sealed partial class AirfieldStreamer : Node3D
 
     private (Texture2D? Texture, Vector4 Rect)? OrthoFor(in AirfieldPlacementSpec spec)
     {
+        if (_orthoPack?.TryGetOrtho(spec.Id, spec.CenterEast, spec.CenterNorth) is { } packOrtho)
+        {
+            return (packOrtho.Texture, packOrtho.Rect);
+        }
+
         if (_terrainOrtho is not { Texture: not null, Rect: var r } ortho)
         {
             return null;
