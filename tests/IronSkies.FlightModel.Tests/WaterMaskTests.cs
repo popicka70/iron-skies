@@ -107,4 +107,25 @@ public sealed class WaterMaskTests
         var ground = new WaterGround(new TestGround(-1.0), mask);
         Assert.Equal(0.0, ground.HeightAt(10.0, 10.0));
     }
+
+    [Fact]
+    public void IsWaterForMeshRejectsCoastalZeroMetreEdgeButKeepsInteriorPolder()
+    {
+        // 3x3 grid: interior centre (150,150) is surrounded by Land; (50,250) is boundary Land.
+        var cells = new byte[9];
+        Array.Fill(cells, (byte)WaterClass.Land);
+        cells[0] = (byte)WaterClass.Unknown; // top-left open sea
+        var mask = WaterMask.FromJson(MaskJson(cells, 3, 3));
+
+        Assert.True(mask.IsInteriorLand(150.0, 150.0));
+        Assert.False(mask.IsInteriorLand(150.0, 250.0)); // adjacent to top-left/border
+        // Interior polder at 0.0 m stays dry land.
+        Assert.False(mask.IsWaterForMesh(150.0, 150.0, 0.0));
+        // Coastal boundary cell at 0.0 m harbour water is treated as water (no 125 m overhang).
+        Assert.True(mask.IsWaterForMesh(150.0, 250.0, 0.0));
+        // Genuinely negative polder elevation (-2.0 m) stays dry land even near edge.
+        Assert.False(mask.IsWaterForMesh(150.0, 250.0, -2.0));
+        // Coastal cell above sea level (+3.0 m) stays dry land.
+        Assert.False(mask.IsWaterForMesh(150.0, 250.0, 3.0));
+    }
 }

@@ -764,6 +764,7 @@ public sealed partial class FarTerrainLod : Node3D
             }
         }
 
+        SanitizeCoarseCoastalSpikes(data, ring.StepMeters);
         return newlySampled;
     }
 
@@ -1508,13 +1509,7 @@ public sealed partial class FarTerrainLod : Node3D
                     int c = map[(j + 1) * side + i];
                     int d = map[(j + 1) * side + i + 1];
 
-                    // Clockwise from above, matching TerrainWorld.BuildGridMesh (diagonal b-c).
-                    indices[idxCursor++] = a;
-                    indices[idxCursor++] = c;
-                    indices[idxCursor++] = b;
-                    indices[idxCursor++] = b;
-                    indices[idxCursor++] = c;
-                    indices[idxCursor++] = d;
+                    EmitRingQuad(indices, ref idxCursor, a, b, c, d, fineHeights);
                 }
             }
 
@@ -1743,7 +1738,7 @@ public sealed partial class FarTerrainLod : Node3D
                 NonSkirtVertices = nonSkirtCount,
                 Triangles = indexCount / 3,
                 Layout = layout,
-                HasRockPotential = hasRockPotential,
+                HasRockPotential = ResolveRingRockPotential(ring, hasRockPotential),
                 AnchorEast = anchorEast,
                 AnchorNorth = anchorNorth,
             };

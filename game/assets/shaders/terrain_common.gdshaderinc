@@ -43,7 +43,7 @@ uniform float canopy_night_gain = 1.0;
 uniform vec3 canopy_night_tint = vec3(1.0, 1.0, 1.0);
 // Sea/water correction mask (spec 0010): R = land below sea level,
 // G = 1944 water override. Nearest filtering keeps classes from blending.
-uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
+uniform sampler2D mask_tex : filter_linear, repeat_disable;
 uniform vec4 mask_rect = vec4(-100000.0, -600000.0, 1.0, 1.0);
 uniform float mask_enabled = 0.0;
 uniform sampler2D inland_tex : filter_nearest, repeat_disable;
@@ -90,9 +90,9 @@ uniform vec2 cloud_shadow_offset = vec2(0.0);
 // grid is 20 km and its chords ride above valley floors, hiding the near terrain
 // and everything draped on it. 0 disables (near chunks).
 instance uniform float near_cutout = 0.0;
-// Earth curvature for the camera-centred far mesh (spec 0015). 0 keeps the near
-// chunks flat; 1 applies drop = d^2 / 2R relative to the camera. The ramp keeps the
-// un-curved 10 km near field from sinking below the far mesh.
+// Earth curvature for terrain meshes (spec 0015 / spec 0048). 1 applies
+// drop = d^2 / 2R * smoothstep(10.5 km, 18.5 km) relative to the camera so near
+// chunks (corners up to 17 km) curve identically to FarTerrainLod and WaterPlane.
 instance uniform float curvature = 0.0;
 // xy: source grid origin relative to the render cell; z: use source grid UV.
 instance uniform vec3 globe_grid = vec3(0.0);
@@ -132,6 +132,14 @@ uniform sampler2D rock_cliff_normal_tex : filter_linear_mipmap_anisotropic, repe
 uniform sampler2D rock_scree_detail_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_scree_normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float rock_textures_enabled = 0.0;
+// Data-driven coastal cliff lithology corridors (ADR-0026 / Spec 0048).
+uniform sampler2D chalk_cliff_detail_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D chalk_cliff_normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float coastal_cliff_textures_enabled = 0.0;
+uniform int coastal_cliff_count = 0;
+uniform vec4 coastal_cliff_seg[16];
+uniform vec4 coastal_cliff_meta[16];
+uniform vec4 coastal_cliff_dir[16];
 #endif
 const float EARTH_RADIUS = 6371000.0;
 varying vec3 world_pos;
@@ -1236,9 +1244,11 @@ void fragment() {
         vec3 rock_pos = vec3(rock_xz.x, elev_m, rock_xz.y);
         vec3 rpx = dFdx(rock_pos);
         vec3 rpy = dFdy(rock_pos);
-        // Fast scalar early-out for gentle lowlands (< 12.8 deg slope and < 1,200 m MSL),
+        // Fast scalar early-out for gentle lowlands (< 12.8 deg slope and < 1,200 m MSL,
+        // relaxed inside coastal cliff corridors for far-ring Dover/Channel cliffs),
         // dense forested non-cliff slopes, or water.
-        if (water < 0.5 && !(canopy_edge > 0.96 && slope_cos > 0.75) && (slope_cos < 0.975 || elev_m > 1200.0)) {
+        float cliff_cos_limit = coastal_cliff_count > 0 ? 0.994 : 0.975;
+        if (water < 0.5 && !(canopy_edge > 0.96 && slope_cos > 0.75) && (slope_cos < cliff_cos_limit || elev_m > 1200.0)) {
             float sin_slope = sqrt(max(0.0, 1.0 - slope_cos * slope_cos));
             float cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
 
@@ -1510,6 +1520,80 @@ void fragment() {
                     rock_nrm_pert -= n_w * dot(rock_nrm_pert, n_w);
                     vec3 view_pert = (VIEW_MATRIX * vec4(rock_nrm_pert, 0.0)).xyz;
                     NORMAL = normalize(NORMAL + view_pert);
+                }
+            }
+
+            // Data-driven coastal cliff lithology (White Cliffs of Dover, Seven Sisters, Needles):
+            // activates only when coastal_cliff_count > 0 and slopes face seaward.
+            if (coastal_cliff_count > 0 && elev_m > 0.15 && elev_m < 240.0 && cam_dist < 72000.0) {
+                float best_corridor_w = 0.0;
+                vec4 best_meta = vec4(750.0, 180.0, 0.18, 0.32);
+                vec4 best_dir = vec4(0.0, -1.0, 0.0, 0.0);
+                for (int ci = 0; ci < coastal_cliff_count && ci < 16; ci++) {
+                    vec4 seg = coastal_cliff_seg[ci];
+                    vec4 meta = coastal_cliff_meta[ci];
+                    vec2 ab = seg.zw - seg.xy;
+                    float len2 = max(dot(ab, ab), 1.0);
+                    float t_seg = clamp(dot(source_pos - seg.xy, ab) / len2, 0.0, 1.0);
+                    float d_seg = length(source_pos - (seg.xy + t_seg * ab));
+                    float cw = 1.0 - smoothstep(meta.x * 0.45, meta.x, d_seg);
+                    if (cw > best_corridor_w) {
+                        best_corridor_w = cw;
+                        best_meta = meta;
+                        best_dir = coastal_cliff_dir[ci];
+                    }
+                }
+                if (best_corridor_w > 0.005) {
+                    float sea_dot = dot(normalize(vec2(n_w.x, n_w.z) + vec2(1e-5)), best_dir.xy);
+                    float sea_aspect = smoothstep(-0.35, 0.25, sea_dot);
+                    float far_relax = mix(1.0, 0.48, smoothstep(5000.0, 18000.0, cam_dist));
+                    float edge_jit = (value_noise(rock_xz * 0.028) - 0.5) * 0.07;
+                    float cliff_slope = smoothstep(best_meta.z * far_relax, best_meta.w * far_relax, sin_slope + edge_jit);
+                    float elev_band = smoothstep(0.15, 2.2, elev_m)
+                        * (1.0 - smoothstep(best_meta.y * 0.85, best_meta.y * 1.15, elev_m));
+                    float dist_fade = 1.0 - smoothstep(38000.0, 72000.0, cam_dist);
+                    float chalk_w = clamp(best_corridor_w * sea_aspect * cliff_slope * elev_band
+                        * dist_fade * water_suppress * (1.0 - rock_forest_mask * 0.72), 0.0, 1.0);
+                    if (chalk_w > 0.005) {
+                        vec3 chalk_base = vec3(0.71, 0.69, 0.61);
+                        vec3 chalk_talus = vec3(0.62, 0.60, 0.52);
+                        float talus_w = 1.0 - smoothstep(4.0, 16.0, elev_m);
+                        vec3 chalk_col = mix(chalk_base, chalk_talus, talus_w);
+                        float chalk_rough = 0.90;
+                        float chalk_fp = sqrt(max(dot(rpx, rpx), dot(rpy, rpy)));
+                        float c_macro = 1.0 - smoothstep(22.0, 120.0, chalk_fp);
+                        float c_near = (1.0 - smoothstep(2.0, 12.0, chalk_fp)) * (1.0 - smoothstep(4500.0, 11000.0, cam_dist));
+                        if (coastal_cliff_textures_enabled > 0.5 && c_macro > 0.005) {
+                            vec3 c_tri = pow(max(abs(n_w) - 0.18, vec3(0.0)), vec3(4.0));
+                            c_tri /= max(c_tri.x + c_tri.y + c_tri.z, 0.0001);
+                            c_tri *= step(vec3(0.08), c_tri);
+                            c_tri /= max(c_tri.x + c_tri.y + c_tri.z, 0.0001);
+                            vec4 cd;
+                            vec3 cn;
+                            sample_triplanar_rock(chalk_cliff_detail_tex, chalk_cliff_normal_tex,
+                                rock_pos, rpx, rpy, c_tri, n_w, 1.0 / 92.0, cd, cn);
+                            if (c_near > 0.01) {
+                                vec4 cd_n;
+                                vec3 cn_n;
+                                sample_triplanar_rock(chalk_cliff_detail_tex, chalk_cliff_normal_tex,
+                                    rock_pos + vec3(47.0, 19.0, 83.0), rpx, rpy, c_tri, n_w, 1.0 / 22.0, cd_n, cn_n);
+                                cd = mix(cd, 0.45 * cd + 0.55 * cd_n, c_near);
+                                cn = mix(cn, cn * 0.45 + cn_n * 0.85, c_near);
+                            }
+                            float flint_strata = 0.92 + 0.08 * sin((elev_m + 2.4 * value_noise(rock_xz * 0.004)) * (6.283185 / 6.5));
+                            float mod_c = mix(1.0, clamp(cd.r * 1.24, 0.62, 1.26) * flint_strata, c_macro * 0.78);
+                            chalk_col *= mod_c;
+                            chalk_rough = mix(0.90, cd.a, c_macro);
+                            vec3 c_nrm = cn * (0.72 * c_macro + 0.48 * c_near) * chalk_w;
+                            c_nrm -= n_w * dot(c_nrm, n_w);
+                            if (dot(c_nrm, c_nrm) > 0.00001) {
+                                NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(c_nrm, 0.0)).xyz);
+                            }
+                        }
+                        albedo = mix(albedo, chalk_col, chalk_w);
+                        rock_roughness = mix(rock_roughness, chalk_rough, chalk_w);
+                        rock_rough_w = max(rock_rough_w, chalk_w);
+                    }
                 }
             }
         }

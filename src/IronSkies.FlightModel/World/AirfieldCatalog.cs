@@ -1105,7 +1105,7 @@ public sealed class AirfieldCatalog
     /// Pure engine-free WGS84 Transverse Mercator (extended UTM Zone 30N) and ECEF
     /// projection matching <c>GlobeGeodesy</c> to sub-millimetre accuracy.
     /// </summary>
-    private static class Wgs84Projection
+    internal static class Wgs84Projection
     {
         private const double A = 6378137.0;
         private const double F = 1.0 / 298.257223563;

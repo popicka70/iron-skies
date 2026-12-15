@@ -158,6 +158,72 @@ public sealed class WaterMask
     }
 
     /// <summary>
+    /// True when the point and all 4 cardinal neighbours are classified as Land.
+    /// Used to distinguish interior polder basins from 125 m coastal boundary cells.
+    /// </summary>
+    public bool IsInteriorLand(double east, double north)
+    {
+        if (!Covers(east, north))
+        {
+            return false;
+        }
+
+        int col = System.Math.Clamp((int)((east - West) / CellSize), 0, Width - 1);
+        int row = System.Math.Clamp((int)((North - north) / CellSize), 0, Height - 1);
+        if (col <= 0 || col + 1 >= Width || row <= 0 || row + 1 >= Height)
+        {
+            return false;
+        }
+
+        int idx = row * Width + col;
+        const byte land = (byte)WaterClass.Land;
+        if (_cells[idx] != land
+            || _cells[idx - 1] != land
+            || _cells[idx + 1] != land
+            || _cells[idx - Width] != land
+            || _cells[idx + Width] != land)
+        {
+            return false;
+        }
+
+        foreach (Override item in _overrides)
+        {
+            if (Inside(item.Ring, east, north))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Mesh-building water test: preserves dry below-sea-level polders while avoiding
+    /// 125 m coastal boundary overhang over 0 m harbour/estuary water.
+    /// </summary>
+    public bool IsWaterForMesh(double east, double north, double height,
+        double fallbackLevel = 0.5)
+    {
+        WaterClass waterClass = ClassAt(east, north);
+        if (waterClass == WaterClass.Water)
+        {
+            return true;
+        }
+
+        if (waterClass == WaterClass.Land)
+        {
+            if (height > fallbackLevel)
+            {
+                return false;
+            }
+
+            return height >= -0.15 && !IsInteriorLand(east, north);
+        }
+
+        return height <= fallbackLevel;
+    }
+
+    /// <summary>
     /// True when the point is water. Land stays land even below 0 m; unknown
     /// points use the historic height rule (at or below 0.5 m is water).
     /// </summary>

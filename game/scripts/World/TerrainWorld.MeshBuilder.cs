@@ -160,6 +160,11 @@ public sealed partial class TerrainWorld : Node3D
         int indexCount = quads * quads * 6;
         bool isNearChunk = sizeMeters == ChunkSizeMeters && stepMeters <= 200;
         bool hasRockPotential = !isNearChunk;
+        if (!hasRockPotential && _coastalCliffs is { } cliffs
+            && cliffs.IntersectsBox(originEast, originNorth, originEast + sizeMeters, originNorth + sizeMeters))
+        {
+            hasRockPotential = true;
+        }
         ChunkBufferSet buffers = RentChunkBuffers(
             lod, sizeMeters == ChunkSizeMeters, vertexCount, indexCount,
             needMorph: isNearChunk, needUv: false, needGeoUv: false);
@@ -284,13 +289,29 @@ public sealed partial class TerrainWorld : Node3D
                 int c = a + side;
                 int d = c + 1;
 
-                // Godot front faces are clockwise when viewed from above.
-                indices[index++] = a;
-                indices[index++] = c;
-                indices[index++] = b;
-                indices[index++] = b;
-                indices[index++] = c;
-                indices[index++] = d;
+                // Godot front faces are clockwise when viewed from above; align coastal
+                // quads along the shoreline contour to eliminate cliff sawtooths.
+                float ha = vertices[a].Y, hb = vertices[b].Y, hc = vertices[c].Y, hd = vertices[d].Y;
+                float minH = MathF.Min(MathF.Min(ha, hb), MathF.Min(hc, hd));
+                float maxH = MathF.Max(MathF.Max(ha, hb), MathF.Max(hc, hd));
+                if (minH <= -2.0f && maxH >= 0.5f && MathF.Abs(ha - hd) < MathF.Abs(hb - hc))
+                {
+                    indices[index++] = a;
+                    indices[index++] = c;
+                    indices[index++] = d;
+                    indices[index++] = a;
+                    indices[index++] = d;
+                    indices[index++] = b;
+                }
+                else
+                {
+                    indices[index++] = a;
+                    indices[index++] = c;
+                    indices[index++] = b;
+                    indices[index++] = b;
+                    indices[index++] = c;
+                    indices[index++] = d;
+                }
             }
         }
 
@@ -368,7 +389,8 @@ public sealed partial class TerrainWorld : Node3D
         scratch ??= GetThreadScratch();
         int quads = size / step, side = quads + 1;
         double half = size / 2.0;
-        bool chunkRockPotential = size != ChunkSizeMeters;
+        bool chunkRockPotential = size != ChunkSizeMeters
+            || (_coastalCliffs is { } cliffs && cliffs.IntersectsBox(east, north, east + size, north + size));
         var anchor = globe.UnitAt(east + half, north + half).Basis;
         List<Vector3> vertices = scratch.Vertices;
         List<Vector3> normals = scratch.Normals;
@@ -510,8 +532,19 @@ public sealed partial class TerrainWorld : Node3D
             int a = z * side + x, b = a + 1, c = a + side, d = c + 1;
             if (step == GlobeEdgeStep || (x > 0 && z > 0 && x < quads - 1 && z < quads - 1))
             {
-                Triangle(a, c, b);
-                Triangle(b, c, d);
+                float ha = vertices[a].Y, hb = vertices[b].Y, hc = vertices[c].Y, hd = vertices[d].Y;
+                float minH = MathF.Min(MathF.Min(ha, hb), MathF.Min(hc, hd));
+                float maxH = MathF.Max(MathF.Max(ha, hb), MathF.Max(hc, hd));
+                if (minH <= -2.0f && maxH >= 0.5f && MathF.Abs(ha - hd) < MathF.Abs(hb - hc))
+                {
+                    Triangle(a, c, d);
+                    Triangle(a, d, b);
+                }
+                else
+                {
+                    Triangle(a, c, b);
+                    Triangle(b, c, d);
+                }
                 continue;
             }
             int e = x * step, n = z * step;
@@ -680,7 +713,7 @@ public sealed partial class TerrainWorld : Node3D
         double seaHeight = _profiledTerrain?.Waterways?.Covers(east, north) == true ? raw : height;
         bool water = _profiledTerrain?.Waterways?.IsInland(east, north) == true
             ? _waterMask?.ClassAt(east, north) == WaterClass.Water
-            : _waterMask?.IsWater(east, north, seaHeight) ?? seaHeight <= 0.5;
+            : _waterMask?.IsWaterForMesh(east, north, seaHeight) ?? seaHeight <= 0.5;
         return water ? -10.0 : height;
     }
 

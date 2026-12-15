@@ -106,6 +106,8 @@ public sealed partial class TerrainWorld : Node3D
     private RenderOrigin? _renderOrigin;
     private WaterMask? _waterMask;
     private Texture2D? _waterMaskTexture;
+    private Texture2D? _seaMaskTexture;
+    private CoastalCliffCatalog? _coastalCliffs;
     private Texture2D? _orthoTexture;
     private static readonly StringName ParamMoonDirection = new("moon_direction");
     private static readonly StringName ParamMoonIllumination = new("moon_illumination");
@@ -285,6 +287,9 @@ public sealed partial class TerrainWorld : Node3D
             : Array.IndexOf(args, "--lod-debug") >= 0 ? 1 : 0;
         _waterMaskTexture = waterMask is null
             ? null : WaterMaskLoader.CreateTexture(waterMask);
+        _seaMaskTexture = waterMask is null || DisplayServer.GetName() == "headless"
+            ? null : WaterMaskLoader.CreateSeaDiscardTexture(waterMask, map);
+        _coastalCliffs = LoadCoastalCliffCatalog();
         if (map is CarvedTerrain carved && carved.Waterways is { } waterways)
         {
             _profiledTerrain = carved;
@@ -301,6 +306,7 @@ public sealed partial class TerrainWorld : Node3D
         _baseStepMeters = Math.Max(
             MinBaseStepMeters, (_mapSizeMeters + MaxBaseQuads - 1) / MaxBaseQuads);
         (_material, _lowlandMaterial) = CreateMaterials(map, _textureDirectory);
+        ApplyCoastalCliffUniforms(force: true);
         if (GeographicTerrain is { } geographic && DisplayServer.GetName() != "headless")
             _geodeticImagery = new GeodeticImagery(geographic, _material, _lowlandMaterial);
         if (_waterways is not null && _waterwayData is not null)
@@ -352,6 +358,7 @@ public sealed partial class TerrainWorld : Node3D
             {
                 Name = "FarTerrainLod", Globe = Globe,
                 GeographicHeightByRing = GeographicTerrain is null ? null : GeographicFarRingHeightAt,
+                CoastalCliffs = _coastalCliffs,
             };
             AddChild(_farTerrain);
             _farTerrain.Build(_material, _mapHalfMeters, FarMeshHeightAt, _lowlandMaterial);

@@ -12,7 +12,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled,
     diffuse_burley, specular_disabled, fog_disabled;
 
-uniform sampler2D mask_tex : filter_nearest_mipmap, repeat_disable;
+uniform sampler2D mask_tex : filter_linear, repeat_disable;
 uniform vec4 mask_rect = vec4(-100000.0, -600000.0, 1.0, 1.0);
 uniform float mask_enabled = 0.0;
 uniform sampler2D inland_tex : filter_nearest, repeat_disable;
@@ -410,11 +410,17 @@ void fragment() {
         }
     }
 
-    // Coastal breaking surf (0.04..2.4 m vertical depth, < 5500 m) and wind-driven open-ocean whitecaps.
+    // Coastal breaking surf (0.04..2.2 m vertical depth, < 4200 m) and wind-driven open-ocean whitecaps.
     float vertical_depth = water_depth * clamp(abs(view_dir.y), 0.16, 1.0);
+    // Screen-space depth gradient in uniform control flow so flat submerged coarse terrain
+    // triangles far offshore cannot trigger false surf foam across open water.
+    float world_px = max(length(vec2(dFdx(world_pos.x), dFdy(world_pos.z))), 0.25);
+    float depth_slope = length(vec2(dFdx(vertical_depth), dFdy(vertical_depth))) / world_px;
+    float shore_slope_gate = mix(1.0, smoothstep(0.008, 0.024, depth_slope),
+        smoothstep(0.35, 0.85, vertical_depth));
     float surf_foam = 0.0;
-    if (camera_distance < 5500.0 && vertical_depth > 0.03 && vertical_depth < 3.4) {
-        float surf_dist = 1.0 - smoothstep(1800.0, 5500.0, camera_distance);
+    if (camera_distance < 4200.0 && vertical_depth > 0.03 && vertical_depth < 2.2) {
+        float surf_dist = 1.0 - smoothstep(1400.0, 4200.0, camera_distance);
         float surf_detail = 1.0 - smoothstep(500.0, 2200.0, camera_distance);
         float n_macro = sea_noise(p_sea * 0.018);
         float n_med = sea_noise(p_sea * 0.068 + vec2(3.7, 9.1));
@@ -430,13 +436,13 @@ void fragment() {
         float crest_phase = d_warp * 5.80 + TIME * 0.65 + n_macro * 4.2 + n_med * 1.6;
         float wave_arc = pow(0.5 + 0.5 * sin(crest_phase), 2.6);
         float breaker_zone = smoothstep(0.14, 0.42, vertical_depth)
-            * (1.0 - smoothstep(1.35, 2.40, vertical_depth))
-            * (1.0 - smoothstep(1.40, 2.45, d_warp));
+            * (1.0 - smoothstep(1.15, 1.85, vertical_depth))
+            * (1.0 - smoothstep(1.20, 1.95, d_warp));
         float breaker_breakup = smoothstep(0.20, 0.70, lacy * 0.65 + n_med * 0.38 + wave_arc * 0.28);
         float breaker_foam = breaker_zone * wave_arc * breaker_breakup;
 
         float surf_wind = mix(0.62, 1.0, smoothstep(1.5, 13.0, wind_speed));
-        surf_foam = clamp((swash_foam * 0.90 + breaker_foam * 1.25) * surf_wind * surf_dist, 0.0, 0.94);
+        surf_foam = clamp((swash_foam * 0.90 + breaker_foam * 1.25) * surf_wind * surf_dist * shore_slope_gate, 0.0, 0.94);
     }
 
     float whitecap_foam = 0.0;
