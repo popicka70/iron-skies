@@ -45,6 +45,11 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from canopy_fusion import (  # noqa: E402
+    MIN_SCRUB_ORCHARD_M2, classify_fused_forest_tags, fuse_region_tiles,
+    is_fused_source, load_airfield_clearings, normalize_canopy_source,
+    tree_rows_to_geoms,
+)
 from structures_common import (  # noqa: E402
     CACHE, ORIGIN_EASTING, ORIGIN_NORTHING, ROOT, TERRAIN_ROOT, Theatre,
     load_registry, load_theatre, pbf_paths, sha256_file,
@@ -460,6 +465,7 @@ class RawRegion:
     roads: list = field(default_factory=list)        # (kind, ring lonlat)
     waters: list = field(default_factory=list)
     runways: list = field(default_factory=list)
+    tree_rows: list = field(default_factory=list)
 
 
 def osm_paths(theatre: Theatre) -> list[Path]:
@@ -486,13 +492,17 @@ def _bbox_overlaps(bounds, points) -> bool:
     return not (max_lat < south or min_lat > north)
 
 
-def read_pbfs(region_ids: list[str], config: dict, workers: int = 1) -> dict[str, RawRegion]:
+def read_pbfs(region_ids: list[str], config: dict, workers: int = 1,
+              canopy_source: str = "osm") -> dict[str, RawRegion]:
     """Read every unique PBF once and assign each feature to every matching region."""
     import osmium
 
+    fused = is_fused_source(canopy_source)
+    area_keys = ("landuse", "natural", "aeroway", "wetland")
+    way_keys = ("landuse", "natural", "aeroway", "wetland", "highway", "waterway")
+
     specs = [region_spec(region_id, config) for region_id in region_ids]
     raw = {spec.theatre.id: RawRegion(spec) for spec in specs}
-    # pbf path -> ordered regions that list it
     by_pbf: dict[Path, list[RegionSpec]] = {}
     for spec in specs:
         for pbf in osm_paths(spec.theatre):
@@ -505,9 +515,6 @@ def read_pbfs(region_ids: list[str], config: dict, workers: int = 1) -> dict[str
             raise SystemExit(f"missing PBF {pbf}; run fetch_structure_sources.py")
         started = time.time()
         local_wgs = [(spec, spec.theatre.wgs84_bounds()) for spec in pbf_specs]
-        # Country extracts have hundreds of millions of nodes; a memory-backed
-        # location index for France alone is tens of gigabytes. Use pyosmium's
-        # disk-backed sparse array above the threshold, like structures.
         index_path = None
         storage = "flex_mem"
         if pbf.stat().st_size >= LOCATION_INDEX_THRESHOLD_BYTES:
@@ -520,15 +527,14 @@ def read_pbfs(region_ids: list[str], config: dict, workers: int = 1) -> dict[str
             processor = (
                 osmium.FileProcessor(str(pbf))
                 .with_locations(storage=storage)
-                .with_areas(osmium.filter.KeyFilter(
-                    "landuse", "natural", "aeroway", "wetland"))
-                .with_filter(osmium.filter.KeyFilter(
-                    "landuse", "natural", "aeroway", "wetland", "highway", "waterway"))
+                .with_areas(osmium.filter.KeyFilter(*area_keys))
+                .with_filter(osmium.filter.KeyFilter(*way_keys))
             )
             for obj in processor:
                 if obj.is_area():
                     tags = dict(obj.tags)
-                    is_forest, _is_swamp = classify_forest_tags(tags)
+                    is_forest = (classify_fused_forest_tags(tags)[0]
+                                 if fused else classify_forest_tags(tags)[0])
                     is_runway = tags.get("aeroway") in RUNWAY_KINDS
                     if not is_forest and not is_runway:
                         continue
@@ -567,7 +573,8 @@ def read_pbfs(region_ids: list[str], config: dict, workers: int = 1) -> dict[str
                 tags = dict(obj.tags)
                 road = tags.get("highway") in MAJOR_ROADS
                 water = tags.get("waterway") in WATER_KINDS
-                if not road and not water:
+                tree_row = fused and tags.get("natural") == "tree_row"
+                if not road and not water and not tree_row:
                     continue
                 try:
                     nodes = [(node.location.lon, node.location.lat) for node in obj.nodes]
@@ -587,13 +594,15 @@ def read_pbfs(region_ids: list[str], config: dict, workers: int = 1) -> dict[str
                     seen_ways[rid].add(obj.id)
                     if road:
                         raw[rid].roads.append((tags.get("highway"), nodes))
-                    else:
+                    elif water:
                         raw[rid].waters.append((tags.get("waterway"), nodes))
+                    elif tree_row:
+                        raw[rid].tree_rows.append(nodes)
                 ways += 1
         finally:
             if index_path is not None:
                 index_path.unlink(missing_ok=True)
-        print(f"  {pbf.name}: {areas} wood areas, {ways} road/water ways, "
+        print(f"  {pbf.name}: {areas} wood areas, {ways} ways, "
               f"{time.time() - started:.0f} s", flush=True)
     return raw
 
@@ -628,7 +637,10 @@ def subtract_wood_overlap(swamp_geom, upland_geoms: list, upland_tree):
 
 def build_region(raw: RawRegion, height: HeightGrid, out: Path,
                  canopy_rect: tuple[float, float, float, float] | None,
-                 canopy_px: int, force: bool = False) -> dict:
+                 canopy_px: int, force: bool = False,
+                 canopy_source: str = "osm",
+                 worldcover_dir: Path | None = None,
+                 tcd_dir: Path | None = None) -> dict:
     from PIL import Image
     from shapely import STRtree
     from shapely.geometry import LineString, Polygon, box
@@ -675,12 +687,14 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
     for coords in water_coords:
         if len(coords) >= 2:
             exclusion_lines.append(LineString(coords).buffer(WATER_BUFFER_M))
+    fused = is_fused_source(canopy_source)
     runway_coords = []
     runway_projected = _project_batch([ring for ring in raw.runways if len(ring) >= 4])
     for coords in runway_projected:
         if len(coords) >= 4:
             runway_coords.append(Polygon(coords).buffer(RUNWAY_BUFFER_M))
-    exclusion = exclusion_lines + runway_coords
+    airfield_coords = load_airfield_clearings(spec) if fused else []
+    exclusion = exclusion_lines + runway_coords + airfield_coords
     tree = STRtree(exclusion) if exclusion else None
     clip = box(west, south, east, north)
 
@@ -690,13 +704,22 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
     swamp_items = []
     for item, rings in zip(raw.areas, projected):
         _osm_id, tags, _outer, _inners = item
-        included, is_swamp = classify_forest_tags(tags)
+        if fused:
+            included, is_swamp, _kind = classify_fused_forest_tags(tags)
+        else:
+            included, is_swamp = classify_forest_tags(tags)
         if not included:
             continue
         if is_swamp:
             swamp_items.append((item, rings))
         else:
             upland_items.append((item, rings))
+    if fused and raw.tree_rows:
+        for row_idx, geom in enumerate(tree_rows_to_geoms(spec, raw.tree_rows, project)):
+            pts = np.asarray(geom.exterior.coords)[:-1]
+            upland_items.append(
+                ((0x40000000 | row_idx, {"leaf_type": "broadleaved"}, [], []), [pts])
+            )
 
     tiles: dict[tuple[int, int], list[Piece]] = {}
     upland_geoms: list = []
@@ -809,6 +832,16 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
     for item, rings in swamp_items:
         _emit_item(item, rings, is_swamp=True, upland_tree=upland_tree)
 
+    sat_stats = fuse_region_tiles(
+        tiles=tiles, spec=spec, height_grid=height,
+        exclusion=exclusion, exclusion_tree=tree,
+        canopy_source=canopy_source, piece_cls=Piece,
+        species_weights_fn=species_weights, height_for_fn=height_for,
+        project_fn=project, tile_m=TILE_M, cell_m=MASK_CELL_M,
+        worldcover_dir=worldcover_dir, tcd_dir=tcd_dir,
+    )
+    kept += sat_stats["satPolygons"]
+
     # Write the tile files deterministically.
     tiles_dir = out / "tiles"
     tiles_dir.mkdir(parents=True, exist_ok=True)
@@ -824,10 +857,12 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
         entries.append({"x": tx, "y": ty, "file": name, "bytes": len(blob),
                         "polygons": len(pieces)})
 
+    src_norm = normalize_canopy_source(canopy_source)
     manifest = {
         "format": 1,
         "tool": TOOL_VERSION,
         "theatre": spec.theatre.id,
+        "canopySource": src_norm,
         "tileSizeMeters": TILE_M,
         "maskCellMeters": MASK_CELL_M,
         "species": list(SPECIES),
@@ -836,10 +871,16 @@ def build_region(raw: RawRegion, height: HeightGrid, out: Path,
         "counts": {
             "tiles": len(entries),
             "polygons": kept,
+            "satPolygons": sat_stats["satPolygons"],
             "swampPolygons": swamp_kept,
             "swampKm2": round(swamp_area_m2 / 1_000_000.0, 2),
             "dropped": dropped,
         },
+        "attribution": (
+            "© OpenStreetMap contributors (ODbL 1.0); "
+            "© ESA WorldCover project 2021 (CC BY 4.0)" if fused
+            else "© OpenStreetMap contributors (ODbL 1.0)"
+        ),
     }
     if canopy_rect is not None:
         write_canopy(out / "canopy.png.bin", canopy_rect, canopy_px,
@@ -857,41 +898,31 @@ def write_canopy(path: Path, rect: tuple[float, float, float, float],
                  manifest: dict) -> None:
     from PIL import Image, ImageDraw, ImageFilter
 
-    # rect is (west, south, width, height), the same origin+size convention as
-    # the terrain shader's map_rect.
     west, south, width_m, height_m = rect
-    east = west + width_m
     north = south + height_m
     image = Image.new("RGB", (resolution, resolution), (0, 0, 0))
     draw = ImageDraw.Draw(image)
-    species_colour = {
-        # (height 0..255, conifer 0..255)
-        0: (185, 60), 1: (170, 40), 2: (230, 230), 3: (190, 210),
-        4: (220, 240), 5: (120, 0),
-    }
+    species_colour = {0: (185, 60), 1: (170, 40), 2: (230, 230),
+                      3: (190, 210), 4: (220, 240), 5: (120, 0)}
     for (tx, ty), pieces in sorted(tiles.items()):
         for piece in pieces:
-            height, conifer = species_colour[piece.leaf]
-            colour = (255, height, conifer)
+            h_v, c_v = species_colour[piece.leaf]
+            colour = (255, h_v, c_v)
             for ring_index, ring in enumerate(piece.rings):
-                if len(ring) < 3:
-                    continue
-                points = [
-                    ((x + tx * TILE_M - west) / width_m * (resolution - 1),
-                     (north - (y + ty * TILE_M)) / height_m * (resolution - 1))
-                    for x, y in ring]
-                draw.polygon(points, fill=colour if ring_index == 0 else (0, 0, 0))
-    # Soften edges so the canopy layer does not end in a staircase at altitude.
-    image = image.filter(ImageFilter.GaussianBlur(radius=max(1.0, resolution / 1024.0)))
-    path.write_bytes(encode_canopy(image))
+                if len(ring) >= 3:
+                    pts = [((x + tx * TILE_M - west) / width_m * (resolution - 1),
+                            (north - (y + ty * TILE_M)) / height_m * (resolution - 1))
+                           for x, y in ring]
+                    draw.polygon(pts, fill=colour if ring_index == 0 else (0, 0, 0))
+    path.write_bytes(encode_canopy(image.filter(ImageFilter.GaussianBlur(
+        radius=max(1.0, resolution / 1024.0)))))
 
 
 def encode_canopy(image) -> bytes:
     import io
-
-    buffer = io.BytesIO()
-    image.save(buffer, format="PNG", optimize=True)
-    return buffer.getvalue()
+    buf = io.BytesIO()
+    image.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
 
 
 # --------------------------------------------------------------------------
@@ -902,10 +933,14 @@ def staging_dir(region_id: str) -> Path:
     return REGION_CACHE / region_id
 
 
-def staging_digest(spec: RegionSpec, height: HeightGrid) -> str:
+def staging_digest(spec: RegionSpec, height: HeightGrid,
+                   canopy_source: str = "osm") -> str:
     """Hash only this region's inputs so adding other regions never invalidates it."""
     digest = hashlib.sha256()
     digest.update(f"{TOOL_VERSION}|{spec.theatre.id}|{spec.theatre.bounds_m}|".encode())
+    norm_src = normalize_canopy_source(canopy_source)
+    if norm_src != "osm":
+        digest.update(f"canopy={norm_src}|".encode())
     digest.update(json.dumps(
         {"climate": spec.climate, "climate_name": spec.climate_name,
          "species_names": spec.species_names, "swamp_mix": spec.swamp_mix},
@@ -918,13 +953,14 @@ def staging_digest(spec: RegionSpec, height: HeightGrid) -> str:
 
 
 def is_region_cached(region_id: str, spec: RegionSpec, height: HeightGrid,
-                     reuse_legacy: bool = False) -> bool:
+                     reuse_legacy: bool = False,
+                     canopy_source: str = "osm") -> bool:
     out = staging_dir(region_id)
     manifest_path = out / "manifest.json"
     if not manifest_path.exists():
         return False
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    digest = staging_digest(spec, height)
+    digest = staging_digest(spec, height, canopy_source=canopy_source)
     if manifest.get("regionDigest") == digest or manifest.get("digest") == digest:
         return True
     if reuse_legacy and manifest.get("format") == 1 and manifest.get("tool") == TOOL_VERSION:
@@ -934,10 +970,12 @@ def is_region_cached(region_id: str, spec: RegionSpec, height: HeightGrid,
 
 
 def ensure_region(region_id: str, raw: RawRegion, height: HeightGrid,
-                  force: bool) -> dict:
+                  force: bool, canopy_source: str = "osm",
+                  worldcover_dir: Path | None = None,
+                  tcd_dir: Path | None = None) -> dict:
     """Build a region into the cache (or reuse it) and return its manifest."""
     out = staging_dir(region_id)
-    digest = staging_digest(raw.spec, height)
+    digest = staging_digest(raw.spec, height, canopy_source=canopy_source)
     manifest_path = out / "manifest.json"
     if manifest_path.exists() and not force:
         manifest = json.loads(manifest_path.read_text())
@@ -945,7 +983,8 @@ def ensure_region(region_id: str, raw: RawRegion, height: HeightGrid,
             return manifest
     started = time.time()
     manifest = build_region(
-        raw, height, out, canopy_rect=None, canopy_px=0, force=force)
+        raw, height, out, canopy_rect=None, canopy_px=0, force=force,
+        canopy_source=canopy_source, worldcover_dir=worldcover_dir, tcd_dir=tcd_dir)
     manifest["digest"] = digest
     manifest["regionDigest"] = digest
     (out / "manifest.json").write_text(
@@ -954,84 +993,6 @@ def ensure_region(region_id: str, raw: RawRegion, height: HeightGrid,
     print(f"  built {region_id}: {manifest['counts']['tiles']} tiles, "
           f"{manifest['counts']['polygons']} pieces in {time.time() - started:.0f} s "
           f"(peak RSS {peak_mb:.0f} MiB)", flush=True)
-    return manifest
-
-
-def merge_europe(regions: list[str], height: HeightGrid, output: Path,
-                 force: bool) -> dict:
-    from PIL import Image, ImageDraw, ImageFilter
-
-    output.mkdir(parents=True, exist_ok=True)
-    tiles_dir = output / "tiles"
-    tiles_dir.mkdir(parents=True, exist_ok=True)
-    merged: dict[tuple[int, int], dict] = {}
-    seen_ids: set[int] = set()
-    canopy = Image.new("RGB", (CANOPY_EUROPE_PX, CANOPY_EUROPE_PX), (0, 0, 0))
-    canopy_draw = ImageDraw.Draw(canopy)
-    for region_id in regions:
-        manifest = json.loads((staging_dir(region_id) / "manifest.json").read_text())
-        for entry in manifest["tiles"]:
-            key = (entry["x"], entry["y"])
-            data = decode_tile((staging_dir(region_id) / "tiles" / entry["file"]).read_bytes())
-            bucket = merged.setdefault(key, {"pieces": [], "coverage": None,
-                                             "leaf": None})
-            for piece in data["pieces"]:
-                if piece["osm_id"] in seen_ids:
-                    continue
-                seen_ids.add(piece["osm_id"])
-                bucket["pieces"].append(piece)
-            # Rebuild the coarse grids from the final piece list at encode time.
-
-    entries = []
-    for (tx, ty) in sorted(merged):
-        pieces = []
-        for piece in merged[(tx, ty)]["pieces"]:
-            rings = [np.asarray(ring, dtype=np.float64) for ring in piece["rings"]]
-            pieces.append(Piece(piece["osm_id"], piece["leaf"],
-                                tuple(piece["weights"]), rings,
-                                height_for(tuple(piece["weights"]))))
-        pieces.sort(key=lambda piece: (piece.osm_id, piece.rings[0][0][0]))
-        name = f"t_{tx}_{ty}.bin.gz"
-        blob = encode_tile(pieces)
-        (tiles_dir / name).write_bytes(blob)
-        entries.append({"x": tx, "y": ty, "file": name, "bytes": len(blob),
-                        "polygons": len(pieces)})
-        # Draw into the continental canopy canvas.
-        for piece in pieces:
-            height, conifer = ((185, 60), (170, 40), (230, 230),
-                               (190, 210), (220, 240), (120, 0))[piece.leaf]
-            colour = (255, height, conifer)
-            for ring_index, ring in enumerate(piece.rings):
-                if len(ring) < 3:
-                    continue
-                points = [
-                    ((x + tx * TILE_M + EUROPE_HALF_M) / (2 * EUROPE_HALF_M)
-                     * (CANOPY_EUROPE_PX - 1),
-                     (EUROPE_HALF_M - (y + ty * TILE_M)) / (2 * EUROPE_HALF_M)
-                     * (CANOPY_EUROPE_PX - 1))
-                    for x, y in ring]
-                canopy_draw.polygon(points, fill=colour if ring_index == 0
-                                    else (0, 0, 0))
-    canopy = canopy.filter(ImageFilter.GaussianBlur(radius=1.0))
-    (output / "canopy.png.bin").write_bytes(encode_canopy(canopy))
-    manifest = {
-        "format": 1,
-        "tool": TOOL_VERSION,
-        "theatre": "europe-1944",
-        "tileSizeMeters": TILE_M,
-        "maskCellMeters": MASK_CELL_M,
-        "species": list(SPECIES),
-        "canopyFile": "canopy.png.bin",
-        "canopyResolution": CANOPY_EUROPE_PX,
-        "canopyRect": [-EUROPE_HALF_M, -EUROPE_HALF_M,
-                       2 * EUROPE_HALF_M, 2 * EUROPE_HALF_M],
-        "tiles": entries,
-        "counts": {"tiles": len(entries),
-                   "polygons": sum(entry["polygons"] for entry in entries)},
-        "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
-    }
-    (output / "manifest.json").write_text(
-        json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return manifest
 
 
@@ -1116,8 +1077,11 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
     tiles_dir.mkdir(parents=True, exist_ok=True)
     order = {region: index for index, region in enumerate(regions)}
     index: dict[tuple[int, int], list[tuple[int, str, str]]] = {}
+    has_fused = False
     for region in regions:
         manifest = json.loads((staging_dir(region) / "manifest.json").read_text())
+        if manifest.get("canopySource", "osm") != "osm" or manifest.get("counts", {}).get("satPolygons", 0) > 0:
+            has_fused = True
         for entry in manifest["tiles"]:
             index.setdefault((entry["x"], entry["y"]), []).append(
                 (order[region], region, entry["file"]))
@@ -1210,7 +1174,11 @@ def merge_europe_streaming(regions: list[str], height: HeightGrid, output: Path,
                        2 * EUROPE_HALF_M, 2 * EUROPE_HALF_M],
         "tiles": entries,
         "counts": {"tiles": len(entries), "polygons": total_polygons},
-        "attribution": "© OpenStreetMap contributors (ODbL 1.0)",
+        "attribution": (
+            "© OpenStreetMap contributors (ODbL 1.0); "
+            "© ESA WorldCover project 2021 (CC BY 4.0)" if has_fused
+            else "© OpenStreetMap contributors (ODbL 1.0)"
+        ),
     }
     if cov_east is not None:
         assert h_east is not None and c_east is not None
@@ -1245,7 +1213,14 @@ def main(argv: list[str]) -> int:
                         help="reuse valid existing region caches even if legacy digest format differs")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--no-canopy", action="store_true")
+    parser.add_argument("--canopy-source", default="osm",
+                        help="osm (default), worldcover, or worldcover,tcd")
+    parser.add_argument("--worldcover-dir", type=Path, default=None,
+                        help="override ESA WorldCover tile cache directory")
+    parser.add_argument("--tcd-dir", type=Path, default=None,
+                        help="optional Copernicus CLMS HRL TCD 10 m GeoTIFF directory")
     args = parser.parse_args(argv)
+    canopy_source = normalize_canopy_source(args.canopy_source)
 
     global REGION_CACHE
     if args.cache_dir is not None:
@@ -1263,13 +1238,16 @@ def main(argv: list[str]) -> int:
             todo = [
                 r for r in regions
                 if args.force or not is_region_cached(
-                    r, region_spec(r, config), height, reuse_legacy=args.reuse_cached)
+                    r, region_spec(r, config), height,
+                    reuse_legacy=args.reuse_cached, canopy_source=canopy_source)
             ]
             print(f"Forests: {len(todo)} region(s) to build, "
                   f"{len(regions) - len(todo)} cached", flush=True)
             for region_id in todo:
-                raw = read_pbfs([region_id], config)
-                ensure_region(region_id, raw[region_id], height, args.force)
+                raw = read_pbfs([region_id], config, canopy_source=canopy_source)
+                ensure_region(region_id, raw[region_id], height, args.force,
+                              canopy_source=canopy_source,
+                              worldcover_dir=args.worldcover_dir, tcd_dir=args.tcd_dir)
                 del raw
         if args.cache_only:
             return 0
@@ -1286,13 +1264,17 @@ def main(argv: list[str]) -> int:
         raise SystemExit(f"{theatre} is not a structures region; use --regions all")
     spec = region_spec(theatre, config)
     if args.cache_only:
-        if not args.force and is_region_cached(theatre, spec, height, reuse_legacy=args.reuse_cached):
+        if not args.force and is_region_cached(
+            theatre, spec, height, reuse_legacy=args.reuse_cached, canopy_source=canopy_source
+        ):
             print(f"{theatre} forests: cached, skipping", flush=True)
             return 0
-        raw = read_pbfs([theatre], config)
-        ensure_region(theatre, raw[theatre], height, args.force)
+        raw = read_pbfs([theatre], config, canopy_source=canopy_source)
+        ensure_region(theatre, raw[theatre], height, args.force,
+                      canopy_source=canopy_source,
+                      worldcover_dir=args.worldcover_dir, tcd_dir=args.tcd_dir)
         return 0
-    raw = read_pbfs([theatre], config)
+    raw = read_pbfs([theatre], config, canopy_source=canopy_source)
     output = args.out or (TERRAIN_ROOT / theatre / "forests")
     meta_path = TERRAIN_ROOT / theatre / "meta.json"
     if meta_path.exists() and not args.no_canopy:
@@ -1304,7 +1286,8 @@ def main(argv: list[str]) -> int:
         canopy_rect = None
         canopy_px = 0
     manifest = build_region(raw[theatre], height, output, canopy_rect,
-                            canopy_px, args.force)
+                            canopy_px, args.force, canopy_source=canopy_source,
+                            worldcover_dir=args.worldcover_dir, tcd_dir=args.tcd_dir)
     print(f"{theatre} forests: {manifest['counts']['tiles']} tiles, "
           f"{manifest['counts']['polygons']} polygons", flush=True)
     return 0
