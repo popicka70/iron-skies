@@ -279,6 +279,11 @@ void fragment() {
 		colour = roof_colors[roof_index];
 		colour *= 0.90 + 0.20 * seed;
 		roughness = 0.86;
+		bool flat_roof = abs(n_world.y) > 0.92;
+		vec2 r_p = mod(world_pos.xz, 1000.0);
+		float patina = value_noise(r_p * 0.02) * 0.55 + value_noise(r_p * 0.08) * 0.45;
+		colour *= mix(0.84, 1.12, patina);
+		roughness = clamp(roughness + (patina - 0.5) * 0.14, 0.30, 0.96);
 		// PBR roof tile / slate / corrugated sheet atlas (ADR-0025 / Spec 0043).
 		float tex_w = struct_textures_enabled > 0.5 ? (1.0 - smoothstep(2200.0, 3400.0, d)) : 0.0;
 		if (tex_w > 0.005) {
@@ -289,7 +294,7 @@ void fragment() {
 			} else if ((style == 4 || style == 7) || (colour.r > 0.16 && abs(colour.r - colour.b) < 0.04)) {
 				roof_slice = 6;
 			}
-			vec2 roof_uv = abs(n_world.y) > 0.92
+			vec2 roof_uv = flat_roof
 				? world_pos.xz * 0.22
 				: vec2(facade.x, facade.y - body_top) * 0.28;
 			roof_uv += vec2(seed * 3.7, seed * 1.9);
@@ -312,9 +317,41 @@ void fragment() {
 			float course = step(0.55, fract(facade.y * 2.6));
 			colour *= 0.92 + 0.08 * course;
 		}
-		// Subtle roof eave grime & weathering gradient.
-		float eave_dist = clamp((facade.y - body_top) * 0.35, 0.0, 1.0);
-		colour *= mix(0.88, 1.03, eave_dist);
+		if (flat_roof && d < 1800.0) {
+			// Procedural industrial skylight bays, felt/tar seams, and edge grime (Spec 0046).
+			float roof_det_w = 1.0 - smoothstep(900.0, 1800.0, d);
+			vec2 bay_pos = seed < 0.5 ? r_p : r_p.yx;
+			vec2 bay_uv = vec2(bay_pos.x / 9.0, bay_pos.y / 5.4);
+			vec2 bay_f = fract(bay_uv);
+			float bay_h = hash12(floor(bay_uv) + seed * 31.7);
+			colour *= mix(1.0, 0.88 + 0.24 * bay_h, roof_det_w * 0.65);
+			float seam_x = 1.0 - smoothstep(0.0, 0.055, min(bay_f.x, 1.0 - bay_f.x));
+			float seam_y = 1.0 - smoothstep(0.0, 0.070, min(bay_f.y, 1.0 - bay_f.y));
+			float bay_seam = max(seam_x, seam_y) * roof_det_w;
+			colour *= mix(1.0, 0.72, bay_seam * 0.55);
+			bool has_skylights = style == 4 || style == 7 || (style == 2 && seed > 0.52);
+			if (has_skylights) {
+				float sky_x = smoothstep(0.18, 0.24, bay_f.x) * (1.0 - smoothstep(0.76, 0.82, bay_f.x));
+				float sky_y = smoothstep(0.30, 0.36, bay_f.y) * (1.0 - smoothstep(0.64, 0.70, bay_f.y));
+				float sky_strip = sky_x * sky_y * step(0.32, bay_h) * roof_det_w;
+				colour = mix(colour, vec3(0.048, 0.062, 0.075), sky_strip * 0.78);
+				roughness = mix(roughness, 0.38, sky_strip * 0.80);
+			}
+			if (d < 1100.0) {
+				float rib_w = 1.0 - smoothstep(650.0, 1100.0, d);
+				float rib_g = (bay_f.x < 0.5 ? -1.0 : 1.0) * seam_x * 0.18 * rib_w;
+				vec3 rib_n = normalize(n_world + vec3(seed < 0.5 ? rib_g : 0.0, 0.0, seed < 0.5 ? 0.0 : rib_g));
+				NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(rib_n, 0.0)).xyz, 0.45));
+			}
+		} else {
+			// Subtle roof eave grime, moss streak, and weathered ridge-cap accent.
+			float eave_dist = clamp((facade.y - body_top) * 0.35, 0.0, 1.0);
+			colour *= mix(0.86, 1.03, eave_dist);
+			float ridge_cap = smoothstep(0.76, 1.0, eave_dist);
+			colour = mix(colour, colour * 1.12 + vec3(0.012), ridge_cap * 0.35);
+			float streak = value_noise(vec2(facade.x * 0.45 + seed * 9.1, facade.y * 0.12));
+			colour *= mix(1.0, 0.85 + 0.25 * streak, (1.0 - smoothstep(800.0, 1600.0, d)) * 0.45);
+		}
 	} else {
 		colour = wall_colors[wall_index];
 		colour *= 0.94 + 0.12 * seed;

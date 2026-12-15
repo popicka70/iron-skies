@@ -31,6 +31,9 @@ uniform float verge_tint_strength = 0.0;
 uniform sampler2D ortho_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 ortho_rect = vec4(-20000.0, -20000.0, 40000.0, 40000.0);
 uniform float ortho_enabled = 0.0;
+uniform sampler2DArray ground_detail_albedo_arr : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray ground_detail_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float ground_detail_enabled = 0.0;
 
 // Weather-reactive wet surface, puddles, ripples & snow dusting (0 = dry baseline invariant).
 uniform float weather_wetness = 0.0;
@@ -141,6 +144,8 @@ void fragment() {
     // for shimmer-free multi-band mip/distance fading.
     vec2 dpx = dFdx(p);
     vec2 dpy = dFdy(p);
+    vec2 edx = dFdx(enu_pos);
+    vec2 edy = dFdy(enu_pos);
     float fp_across = sqrt(dpx.x * dpx.x + dpy.x * dpy.x);
     float fp_along = sqrt(dpx.y * dpx.y + dpy.y * dpy.y);
     float footprint = max(fp_across, fp_along);
@@ -617,16 +622,47 @@ void fragment() {
     surf_metal = mix(surf_metal, 0.0, paint);
 
     // ---- ORGANIC EDGE & SHOULDER BLENDING INTO TERRAIN (ZERO HARD SLAB BORDER) ----
-    float edge_jitter = (macro_n - 0.5) * 0.30 + (mid_n - 0.5) * 0.16;
+    float edge_jitter = (broad_n - 0.5) * 0.22 + (macro_n - 0.5) * 0.28 + (mid_n - 0.5) * 0.14;
     float deck_blend = smoothstep(0.16, 0.88, deck_w + edge_jitter);
-    float verge_dirt = (1.0 - deck_blend) * smoothstep(0.15, 0.78, shoulder_w + edge_jitter * 0.5);
-    vec3 verge_col = mix(terrain_col, verge_earth, verge_dirt * 0.70);
+    float verge_dirt = (1.0 - deck_blend) * smoothstep(0.14, 0.80, shoulder_w + edge_jitter * 0.55);
+
+    float sh_rough = 0.90;
+    vec2 sh_slope = vec2(0.0);
+    if (ground_detail_enabled > 0.5 && cam_dist < 4200.0 && deck_blend < 0.995) {
+        float gd_fade = (1.0 - smoothstep(2600.0, 4200.0, cam_dist)) * (1.0 - deck_blend);
+        float c_w = (1.0 - smoothstep(140.0, 360.0, cam_dist)) * (1.0 - smoothstep(0.015, 0.22, footprint * footprint));
+        vec2 det_p = mod(enu_pos, vec2(10240.0));
+        vec2 uv_n = det_p * (1.0 / 32.0);
+        vec2 dx_n = edx * (1.0 / 32.0);
+        vec2 dy_n = edy * (1.0 / 32.0);
+        vec4 d0 = textureGrad(ground_detail_albedo_arr, vec3(uv_n, 0.0), dx_n, dy_n);
+        vec2 p0 = textureGrad(ground_detail_normal_arr, vec3(uv_n, 0.0), dx_n, dy_n).rg * 2.0 - 1.0;
+        if (c_w > 0.01) {
+            vec2 uv_c = det_p * (1.0 / 6.4);
+            vec4 dc = textureGrad(ground_detail_albedo_arr, vec3(uv_c, 0.0), edx * (1.0 / 6.4), edy * (1.0 / 6.4));
+            d0 = vec4(clamp(d0.rgb + (dc.rgb - vec3(0.5)) * (0.68 * c_w), vec3(0.0), vec3(1.0)),
+                mix(d0.a, dc.a, c_w * 0.45));
+            vec2 pc = textureGrad(ground_detail_normal_arr, vec3(uv_c, 0.0), edx * (1.0 / 6.4), edy * (1.0 / 6.4)).rg * 2.0 - 1.0;
+            p0 += pc * (0.58 * c_w);
+        }
+        if (verge_dirt > 0.08) {
+            vec4 d7 = textureGrad(ground_detail_albedo_arr, vec3(uv_n, 7.0), dx_n, dy_n);
+            d0 = mix(d0, d7, verge_dirt * 0.55);
+        }
+        vec3 det_mod = clamp(vec3(1.0) + (d0.rgb - vec3(0.5)) * (2.0 * 1.25 * gd_fade), vec3(0.45), vec3(1.55));
+        terrain_col *= det_mod;
+        verge_earth *= det_mod;
+        sh_rough = mix(0.90, d0.a, gd_fade * 0.82);
+        sh_slope = p0 * (0.36 * gd_fade);
+    }
+
+    vec3 verge_col = mix(terrain_col, verge_earth, verge_dirt * 0.58);
     vec3 final_col = mix(verge_col, surf_col, deck_blend);
-    float final_rough = mix(0.96, surf_rough, deck_blend);
+    float final_rough = mix(sh_rough, surf_rough, deck_blend);
     float final_metal = mix(0.0, surf_metal, deck_blend);
 
-    float final_spec = mix(0.30, 0.46, deck_blend);
-    vec2 final_slope = slope * deck_blend;
+    float final_spec = mix(0.50, 0.46, deck_blend);
+    vec2 final_slope = mix(vec2(sh_slope.x, -sh_slope.y), slope, deck_blend);
     vec3 wx_emission = vec3(0.0);
     vec3 wx_normal_w = vec3(0.0);
     bool has_wx_normal = false;
@@ -694,7 +730,7 @@ void fragment() {
             bool rut_limited = (surface_type == 2 || surface_type == 4 || surface_type == 6 || surface_type == 7);
             float puddle_area = rut_limited
                 ? deck_blend * smoothstep(0.24, 0.70, surf_rut) * weather_puddles
-                : mix(shoulder_w * 0.16, 1.0, deck_blend) * smoothstep(0.02, 0.14, weather_puddles);
+                : deck_blend * smoothstep(0.02, 0.14, weather_puddles);
             puddle_mask = clamp(puddle_raw * puddle_area, 0.0, 1.0);
 
             // Wet porosity darkening & surface-specific moisture tint.
@@ -734,12 +770,15 @@ void fragment() {
             }
 
             // Markings darken more modestly than raw concrete/asphalt so runway cues stay readable.
-            vec3 eff_darken = mix(wet_darken, vec3(0.70, 0.71, 0.73), paint * 0.75);
+            // Outer grass shoulders stay matte and absorb moisture per permeability rules.
+            vec3 deck_darken = mix(wet_darken, vec3(0.70, 0.71, 0.73), paint * 0.75);
+            vec3 eff_darken = mix(vec3(0.80), deck_darken, deck_blend);
             final_col *= mix(vec3(1.0), eff_darken, wet_surface);
             final_col *= mix(1.0, 0.72, puddle_mask * hard_deck);
 
             // Damp matte-sheen -> mirror-smooth standing water roughness.
-            final_rough = mix(final_rough, damp_rough_target, wet_surface * mix(0.35, 1.0, deck_blend));
+            float damp_rough_eff = mix(0.76, damp_rough_target, deck_blend);
+            final_rough = mix(final_rough, damp_rough_eff, wet_surface * mix(0.28, 1.0, deck_blend));
             final_rough = mix(final_rough, puddle_rough_target, puddle_mask);
             final_spec = mix(final_spec, 0.68, puddle_mask * hard_deck);
             final_metal *= 1.0 - puddle_mask * 0.85;
