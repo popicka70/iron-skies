@@ -492,6 +492,7 @@ public partial class Main : Node3D
         }
 
         _playerDown = false;
+        _allBanditsDownElapsedSeconds = -1.0;
         _downTimer = 0.0;
     }
 

@@ -187,9 +187,11 @@ public sealed partial class Launcher : Control
     private Button _keysFirstButton = null!;
     private Button _keysResetButton = null!;
     private Button _keysBackButton = null!;
+    private Button _keysCaptureClearButton = null!;
     private Button _hotasRefreshButton = null!;
     private Button _hotasResetButton = null!;
     private Button _hotasBackButton = null!;
+    private Button _hotasCaptureClearButton = null!;
     private ColorRect _background = null!;
     private readonly List<PanelContainer> _overlayPanels = new();
     private readonly List<(Control Control, int BaseFontSize)> _scaledFontControls = new();
@@ -227,10 +229,17 @@ public sealed partial class Launcher : Control
     private Label _uiTextScaleValueLabel = null!;
     private Control _keysOverlay = null!;
     private Label _keysStatus = null!;
+    private Label _keysColActionLabel = null!;
+    private Label _keysColKeyboardLabel = null!;
+    private Label _keysColJoystickLabel = null!;
     private ScrollContainer _keysScroll = null!;
     private readonly Dictionary<FlightAction, Button> _keyButtons = new();
+    private readonly Dictionary<FlightAction, Button> _keyJoyButtons = new();
+    private readonly List<Button> _keyJoyClearButtons = new();
     private FlightAction? _rebindAction;
     private Button? _rebindButton;
+    private FlightAction? _rebindJoyAction;
+    private Button? _rebindJoyButton;
 
     private Control _hotasOverlay = null!;
     private Label _hotasDevices = null!;

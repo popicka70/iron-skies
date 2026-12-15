@@ -229,6 +229,7 @@ public partial class Main : Node3D
         _lastFocusUpdateTick = -1;
         _stepClock.Reset();
         _playerDown = false;
+        _allBanditsDownElapsedSeconds = -1.0;
         _terrain.Prewarm(SimBridge.ToGodot(_sim.State.Position));
         _osm.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);

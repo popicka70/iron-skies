@@ -7,8 +7,16 @@ namespace IronSkies.Game;
 /// </summary>
 public static class HudMessagePolicy
 {
+    public const double AllBanditsDownBannerDurationSeconds = 5.0;
+
     public static bool ShouldShowTakeoffPrompt(bool hudVisible, bool replaying, bool onGround, long tick) =>
         hudVisible && !replaying && onGround && tick > 30;
+
+    public static bool ShouldShowAllBanditsDownBanner(bool allBanditsDown, double elapsedSinceAllDownSeconds) =>
+        allBanditsDown
+        && double.IsFinite(elapsedSinceAllDownSeconds)
+        && elapsedSinceAllDownSeconds >= 0.0
+        && elapsedSinceAllDownSeconds < AllBanditsDownBannerDurationSeconds;
 
     public static bool ShouldShowBanner(
         bool hudVisible,

@@ -33,12 +33,18 @@ public partial class Main : Node3D
             ResetView();
         }
 
-        double pitch = (FlightInput.Pressed(FlightAction.PitchUp) ? 1.0 : 0.0)
-            - (FlightInput.Pressed(FlightAction.PitchDown) ? 1.0 : 0.0);
-        double roll = (FlightInput.Pressed(FlightAction.RollRight) ? 1.0 : 0.0)
-            - (FlightInput.Pressed(FlightAction.RollLeft) ? 1.0 : 0.0);
-        double yaw = (FlightInput.Pressed(FlightAction.RudderRight) ? 1.0 : 0.0)
-            - (FlightInput.Pressed(FlightAction.RudderLeft) ? 1.0 : 0.0);
+        double pitch = Mathf.Clamp(
+            (FlightInput.Pressed(FlightAction.PitchUp) || HotasInput.Pressed(HotasButton.PitchUp) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.PitchDown) || HotasInput.Pressed(HotasButton.PitchDown) ? 1.0 : 0.0),
+            -1.0, 1.0);
+        double roll = Mathf.Clamp(
+            (FlightInput.Pressed(FlightAction.RollRight) || HotasInput.Pressed(HotasButton.RollRight) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.RollLeft) || HotasInput.Pressed(HotasButton.RollLeft) ? 1.0 : 0.0),
+            -1.0, 1.0);
+        double yaw = Mathf.Clamp(
+            (FlightInput.Pressed(FlightAction.RudderRight) || HotasInput.Pressed(HotasButton.RudderRight) ? 1.0 : 0.0)
+            - (FlightInput.Pressed(FlightAction.RudderLeft) || HotasInput.Pressed(HotasButton.RudderLeft) ? 1.0 : 0.0),
+            -1.0, 1.0);
 
         if (HotasInput.HasAxis(HotasAxis.Pitch))
         {
@@ -339,7 +345,8 @@ public partial class Main : Node3D
 
         _prevGearKey = gearKey;
 
-        bool featherKey = FlightInput.Pressed(FlightAction.Feather);
+        bool featherKey = FlightInput.Pressed(FlightAction.Feather)
+            || HotasInput.Pressed(HotasButton.Feather);
         if (featherKey && !_prevFeatherKey && _sim.EngineCount > 1)
         {
             _sim.FeatherMostDamagedEngine();

@@ -183,9 +183,12 @@ public sealed partial class MultiplayerMain : Node3D
         }
         if (cockpit)
         {
-            bool wideDown = FlightInput.Pressed(FlightAction.CockpitFovWide);
-            bool normalDown = FlightInput.Pressed(FlightAction.CockpitFovNormal);
-            bool zoomDown = FlightInput.Pressed(FlightAction.CockpitFovZoom);
+            bool wideDown = FlightInput.Pressed(FlightAction.CockpitFovWide)
+                || HotasInput.Pressed(HotasButton.CockpitFovWide);
+            bool normalDown = FlightInput.Pressed(FlightAction.CockpitFovNormal)
+                || HotasInput.Pressed(HotasButton.CockpitFovNormal);
+            bool zoomDown = FlightInput.Pressed(FlightAction.CockpitFovZoom)
+                || HotasInput.Pressed(HotasButton.CockpitFovZoom);
             _cockpitFovModel.Update(
                 GameSettings.CockpitFovControlMode,
                 wideJustPressed: wideDown && !_prevFovWideKey,
