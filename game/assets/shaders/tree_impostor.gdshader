@@ -148,7 +148,7 @@ void fragment() {
     float tree_hue = (fract(v_phase * 13.73) - 0.5) * 2.0;
     float tree_val = (fract(v_phase * 5.17) - 0.5) * 0.10;
     col *= vec3(1.0 + tree_hue * 0.045, 1.0 + tree_hue * 0.020, 1.0 - tree_hue * 0.045) * (1.0 + tree_val);
-    col *= mix(0.70, 1.06, smoothstep(0.06, 0.85, v_crown_height));
+    col *= mix(0.84, 1.05, smoothstep(0.04, 0.65, v_crown_height));
     if (season_mode == 1) {
         col = apply_autumn_foliage(col, texel.rgb, v_phase, v_species_norm, v_is_deciduous, autumn_amount);
     } else if (season_mode == 2 && v_is_deciduous > 0.5) {
@@ -184,7 +184,7 @@ void fragment() {
     if (weather_snow > 0.001) {
         float snow_w = weather_snow
             * smoothstep(0.32, 0.82, crown_normal_ws.y)
-            * smoothstep(0.22, 0.85, v_crown_height);
+            * smoothstep(0.04, 0.35, v_crown_height);
         col = mix(col, vec3(0.76, 0.80, 0.86), snow_w);
         rough = mix(rough, 0.65, snow_w);
         leaf_sss *= 1.0 - snow_w * 0.85;

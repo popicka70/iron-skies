@@ -487,6 +487,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         _shadowBroadleaf?.SetShadowCasting(shadowSetting);
         _shadowConifer?.SetShadowCasting(shadowSetting);
         _shadowPoplar?.SetShadowCasting(shadowSetting);
+        _shadowRoadBroadleaf?.SetShadowCasting(shadowSetting);
     }
 
     private void ApplySeasonToCanopy()
@@ -757,6 +758,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 _shadowPoplar = new ForestLayer(this, "RoadsidePoplarShadow", poplarShadow, MaxPoplarNear0,
                     _uploadBufferPool, aabbHalfExtent: 950.0f, useCustomData: false);
             }
+            InitBocageLayers();
 
             _assets.SetSeason(_season);
             _assets.SetWind(in _windState);
@@ -1996,6 +1998,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         _poplarNear1List.Clear();
         _poplarMidList.Clear();
         _shadowPoplarList.Clear();
+        ClearBocageRoadsideLists();
 
         double midRadius = _agl < 450.0 ? Math.Min(6000.0, _midRadius) : _midRadius;
         RoadsideJob job = _roadsideJobPool;
@@ -2155,6 +2158,11 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 {
                     continue;
                 }
+                if (c.Kind != RoadsideAvenuePlanner.KindPoplar)
+                {
+                    AddBocageRoadsideCandidate(job, in c, distSq, lod0MaxSq, wantNear, wantMid, (float)ground);
+                    continue;
+                }
 
                 var basis = Basis.Identity.Rotated(Vector3.Up, c.Yaw)
                     .Scaled(new Vector3(c.Scale, c.Scale, c.Scale));
@@ -2198,47 +2206,8 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         }
     }
 
-    private void StepRoadsideUpload(RoadsideJob job, long start)
-    {
-        int totalLayers = _shadowPoplar is not null ? 4 : 3;
-        int bulkUploads = 0;
-        while (job.UploadLayer < totalLayers)
-        {
-            ForestLayer layer = job.UploadLayer switch
-            {
-                0 => _poplarNear0!,
-                1 => _poplarNear1!,
-                2 => _poplarMid!,
-                _ => _shadowPoplar!,
-            };
-            List<Instance> list = job.UploadLayer switch
-            {
-                0 => _poplarNear0List,
-                1 => _poplarNear1List,
-                2 => _poplarMidList,
-                _ => _shadowPoplarList,
-            };
-            int buffer = layer.Inactive;
-            BeginUpload(layer, buffer, job.East, job.North);
-            layer.WriteBulk(buffer, list);
-            job.UploadLayer++;
-            if (list.Count > 0 && (list.Count > 512 || layer.Capacity >= 16384))
-            {
-                bulkUploads++;
-            }
-
-            if (start != long.MaxValue
-                && job.UploadLayer < totalLayers
-                && (bulkUploads >= 1 || (list.Count > 0 && Exceeded(start))))
-            {
-                return;
-            }
-        }
-
-        NearInstances = SumNearInstances();
-        MidInstances = SumMidInstances();
-        _roadsideJob = null;
-    }
+    private void StepRoadsideUpload(RoadsideJob job, long start) =>
+        StepRoadsideUploadAll(job, start);
 
     private static bool IsInResidentForest(Dictionary<int, ForestTile> tiles, double east, double north)
     {
@@ -2317,8 +2286,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         {
             total += _poplarNear1.Buffers[_poplarNear1.Active].VisibleInstanceCount;
         }
-
-        return total;
+        return total + SumBocageNearInstances();
     }
 
     private int SumMidInstances()
@@ -2337,8 +2305,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         {
             total += _poplarMid.Buffers[_poplarMid.Active].VisibleInstanceCount;
         }
-
-        return total;
+        return total + SumBocageMidInstances();
     }
 
     private static int MidSpecies(ForestTile tile, int leaf, uint hash)
