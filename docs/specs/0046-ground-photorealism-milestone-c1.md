@@ -1,6 +1,6 @@
 # 0046 — Ground Photorealism Milestone C1: Airfield Blending, Rooftop Weathering, Water Cohesion & Atmosphere Polish
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-15
 **Area:** rendering, airfields, structures, water, weather, clutter
 
@@ -29,24 +29,25 @@ Remove the remaining "CG overlay" visual tells observed after Milestone B2 witho
 ## Plan
 
 1. [x] Step 0 — Branch `feature/0046-ground-photorealism-c1`, author Spec 0046.
-2. [ ] Step 1 (C1-W1) — Bind cached `ground_detail` arrays in `Airfield.cs` + `TerrainWorld.Materials.cs` and upgrade `airfield.gdshader` shoulders & matte wet grass verges.
-3. [ ] Step 2 (C1-W2) — Add rooftop patina, flat-roof skylight/seam relief, and pitched ridge weathering in `structure_common.gdshaderinc`.
-4. [ ] Step 3 (C1-W3) — Add Beer-Lambert depth absorption, patchy reed/silt banks, and dual-lobe sun glint in `river.gdshader`.
-5. [ ] Step 4 (C1-W4) — Soften rain streaks in `precipitation.gdshader` / `PrecipitationController.cs` and enrich meadow/stubble variety & matte wetness in `ground_clutter.gdshader`.
-6. [ ] Step 5 — Build, check licenses/docs/sizes, capture & inspect `normandy_low`, `london`, `vezins`, `normandy_rain`, `normandy_dusk`, run near-4K London `High` benchmark, update Spec/Wiki/ROADMAP, merge `--no-ff`, run merge gates, and push `main`.
+2. [x] Step 1 (C1-W1) — Bind cached `ground_detail` arrays in `Airfield.cs` + `TerrainWorld.Materials.cs` and upgrade `airfield.gdshader` shoulders & matte wet grass verges.
+3. [x] Step 2 (C1-W2) — Add rooftop patina, flat-roof skylight/seam relief, and pitched ridge weathering in `structure_common.gdshaderinc`.
+4. [x] Step 3 (C1-W3) — Add Beer-Lambert depth absorption, patchy reed/silt banks, and dual-lobe sun glint in `river.gdshader`.
+5. [x] Step 4 (C1-W4) — Soften rain streaks in `precipitation.gdshader` / `PrecipitationController.cs` and enrich meadow/stubble variety & matte wetness in `ground_clutter.gdshader`.
+6. [x] Step 5 — Build, check licenses/docs/sizes, capture & inspect `normandy_low`, `london`, `vezins`, `normandy_rain`, `normandy_dusk`, run near-4K London `High` benchmark, update Spec/Wiki/ROADMAP, merge `--no-ff`, run merge gates, and push `main`.
 
 ## Acceptance and Verification
 
-- `dotnet build game/IronSkies.Game.csproj --disable-build-servers` (`0` warnings/errors).
-- `python3 tools/check_licenses.py && python3 tools/check_docs.py && python3 tools/check_file_sizes.py`.
-- Visual inspection of `build/ground-photorealism-c1/{normandy_low,london,vezins,normandy_rain,normandy_dusk}.png` (`0` shader errors).
-- Near-4K London `High` sideways `tools/pacing_bench.sh` (`gpu50 <= 8.0 ms`, `p99 <= 9.5 ms`, `gc1/2 == 0`).
-- `./tools/run_gates.sh --changed HEAD~1` on merged `main` passes all checks.
+- `dotnet build game/IronSkies.Game.csproj --disable-build-servers` -> `0 Warning(s), 0 Error(s)`.
+- `python3 tools/check_licenses.py && python3 tools/check_docs.py && python3 tools/check_file_sizes.py` -> PASS (`All assets are registered`, `DOCS OK: 0 issues`, `FILE SIZES OK: 857 files checked, 38 baselined`).
+- Visual inspection of `build/ground-photorealism-c1/{normandy_low,london,vezins,normandy_rain,normandy_dusk}.png` (`1200×675` `High`, `0` shader errors): seamless airfield perimeter grass blending (`airfield.gdshader`), weathered industrial skylights/seams on large London flat roofs & pitched roof ridges (`structure_common.gdshaderinc`), Beer-Lambert shallow-to-deep gradients & patchy shorelines on Vezins reservoir (`river.gdshader`), restrained sky-matched rain streaks (`precipitation.gdshader`), and varied meadow/straw low-AGL grass clutter (`ground_clutter.gdshader`).
+- Near-4K London `High` sideways `tools/pacing_bench.sh` (`spit-side-london-clear`, `3608×2030`, `2150` frames, VSync off): **`gpu50 = 6.72 ms` (`<= 8.0 ms`), `p50/p95/p99/max = 6.95/7.48/7.89/8.82 ms` (`p99 <= 9.5 ms`), `fps = 143.3`, `spike = 0.53 ms`, `>1.5x = 0.0%`, `gc0/1/2 = 1/0/0`**.
+- `./tools/run_gates.sh --changed HEAD~1` on merged `main` passes cleanly.
 
 ## Remaining Work
 
-- Steps 1–5 above.
+- None (Milestone C1 complete; Milestone C2 queued next for rural field margins & optional airfield ortho packs).
 
 ## Changelog
 
 - 2026-12-15 — init — Created Spec 0046 on `feature/0046-ground-photorealism-c1` covering Ground Photorealism Milestone C1 (Option 1 + Option 3).
+- 2026-12-15 — done — Implemented C1-W1..W4, passed build/licenses/docs/sizes, verified 5 visual captures, and benchmarked near-4K London `High` (`gpu50=6.72 ms`, `143.3 fps`).
