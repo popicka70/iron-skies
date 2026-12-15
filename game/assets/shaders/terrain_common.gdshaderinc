@@ -755,7 +755,7 @@ void fragment() {
             float mid_w = (1.0 - smoothstep(6.0, 64.0, gd_fp2))
                 * (1.0 - smoothstep(2600.0, 5500.0, gd_cam_dist));
             float oct_fade = max(near_w, mid_w);
-            float macro_w = smoothstep(900.0, 2400.0, gd_cam_dist)
+            float macro_w = smoothstep(450.0, 1400.0, gd_cam_dist)
                 * (1.0 - smoothstep(8500.0, 14000.0, gd_cam_dist))
                 * (1.0 - smoothstep(25.0, 480.0, gd_fp2));
             if (max(oct_fade, macro_w) > 0.005) {
@@ -888,14 +888,14 @@ void fragment() {
 
                     float micro_strength = oct_fade * env_scale;
                     vec3 det_mod = clamp(
-                        vec3(1.0) + (det_val.rgb - vec3(0.5)) * (2.0 * 1.15 * micro_strength),
-                        vec3(0.45), vec3(1.55));
+                        vec3(1.0) + (det_val.rgb - vec3(0.5)) * (2.0 * 1.35 * micro_strength),
+                        vec3(0.42), vec3(1.62));
                     albedo *= det_mod;
 
                     gd_roughness = det_val.a;
-                    gd_rough_w = micro_strength * 0.80;
+                    gd_rough_w = micro_strength * 0.82;
 
-                    vec3 gd_nrm_pert = vec3(pert_xz.x, 0.0, pert_xz.y) * (0.40 * micro_strength);
+                    vec3 gd_nrm_pert = vec3(pert_xz.x, 0.0, pert_xz.y) * (0.52 * micro_strength);
                     if (dot(gd_nrm_pert, gd_nrm_pert) > 0.00001) {
                         gd_nrm_pert -= gd_nw * dot(gd_nrm_pert, gd_nw);
                         NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(gd_nrm_pert, 0.0)).xyz);
@@ -909,8 +909,8 @@ void fragment() {
                     vec4 mac_det = textureGrad(ground_detail_albedo_arr, vec3(uv_mac, float(idx0)),
                         (GD_ROT_MACRO * dx) * GD_S_MACRO, (GD_ROT_MACRO * dy) * GD_S_MACRO);
                     float mac_str = macro_w * env_scale;
-                    albedo *= clamp(vec3(1.0) + (mac_det.rgb - vec3(0.5)) * (1.35 * mac_str),
-                        vec3(0.84), vec3(1.16));
+                    albedo *= clamp(vec3(1.0) + (mac_det.rgb - vec3(0.5)) * (1.85 * mac_str),
+                        vec3(0.78), vec3(1.22));
                     gd_roughness = mix(gd_roughness, mac_det.a, mac_str * 0.65);
                     gd_rough_w = max(gd_rough_w, mac_str * 0.55);
                 }

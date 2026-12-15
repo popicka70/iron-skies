@@ -5,18 +5,18 @@ namespace IronSkies.FlightModel.Tests;
 public sealed class AtmosphericFogModelTests
 {
     [Fact]
-    public void ClearAndCalmStartsHazeWithinTwelveHundredMeters()
+    public void ClearAndCalmStartsHazeWithinFifteenHundredMeters()
     {
         FogBandParams calm = AtmosphericFogModel.Compute(100_000.0, double.NaN, double.NaN);
-        Assert.Equal(1_200.0, calm.BeginMeters, 6);
+        Assert.Equal(1_500.0, calm.BeginMeters, 6);
         Assert.Equal(100_000.0, calm.EndMeters, 6);
         Assert.Equal(AtmosphericFogModel.ClearCurve, calm.Curve, 6);
         Assert.Equal(1.0, calm.Density, 6);
-        Assert.True(calm.AerialPerspective >= 0.70f);
+        Assert.True(calm.AerialPerspective >= 0.75);
 
         double sigma = WeatherVisibility.ExtinctionPerMeter(80.0);
         FogBandParams clear80 = AtmosphericFogModel.Compute(120_000.0, sigma, 80.0);
-        Assert.InRange(clear80.BeginMeters, 500.0, 1_200.0);
+        Assert.InRange(clear80.BeginMeters, 500.0, 1_500.0);
         Assert.Equal(120_000.0, clear80.EndMeters, 6);
         Assert.InRange(clear80.Density, 0.90, 1.0);
         Assert.Equal(AtmosphericFogModel.ClearAerialPerspective, clear80.AerialPerspective, 6);

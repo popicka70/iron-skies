@@ -108,9 +108,9 @@ public sealed partial class MultiplayerMain : Node3D
             // ViewRangeController updates the band once weather arrives.
             FogMode = Godot.Environment.FogModeEnum.Depth,
             FogDensity = (float)initialFog.Density,
-            FogAerialPerspective = initialFog.AerialPerspective,
-            FogSkyAffect = initialFog.SkyAffect,
-            FogDepthCurve = initialFog.Curve,
+            FogAerialPerspective = (float)initialFog.AerialPerspective,
+            FogSkyAffect = (float)initialFog.SkyAffect,
+            FogDepthCurve = (float)initialFog.Curve,
             FogDepthBegin = (float)initialFog.BeginMeters,
             FogDepthEnd = (float)initialFog.EndMeters,
         };

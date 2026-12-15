@@ -182,11 +182,11 @@ public sealed partial class TerrainWorld : Node3D
     private Color _skySolarHorizon = new(0.68f, 0.76f, 0.84f);
     private Color _skyAntiSolarHorizon = new(0.68f, 0.76f, 0.84f);
     private Color _fogLightColor = new(0.65f, 0.72f, 0.80f);
-    private float _fogSkyAffect = AtmosphericFogModel.ClearSkyAffect;
-    private float _fogAerialPerspective = AtmosphericFogModel.ClearAerialPerspective;
+    private float _fogSkyAffect = (float)AtmosphericFogModel.ClearSkyAffect;
+    private float _fogAerialPerspective = (float)AtmosphericFogModel.ClearAerialPerspective;
     private float _fogBegin = (float)AtmosphericFogModel.ClearBeginMaxMeters;
     private float _fogEnd = (float)DefaultViewRangeMeters;
-    private float _fogCurve = AtmosphericFogModel.ClearCurve;
+    private float _fogCurve = (float)AtmosphericFogModel.ClearCurve;
     private float _fogDensity = 1.0f;
     private float _lowSunWeight;
     private float _overcastWeight;

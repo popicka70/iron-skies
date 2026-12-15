@@ -10,23 +10,24 @@ namespace IronSkies.FlightModel.Atmosphere;
 public readonly record struct FogBandParams(
     double BeginMeters,
     double EndMeters,
-    float Curve,
+    double Curve,
     double Density,
-    float SkyAffect,
-    float AerialPerspective);
+    double SkyAffect,
+    double AerialPerspective);
 
 /// <summary>
 /// Deterministic, zero-allocation continuous aerial-perspective depth-fog model (ADR-0025 / Spec 0043).
-/// Replaces the 55%-outer dead zone with continuous haze starting within 1.2 km while preserving
+/// Uses strictly double-precision math (no <c>float</c> in <c>IronSkies.FlightModel</c>).
+/// Replaces the 55%-outer dead zone with continuous haze starting within 1.5 km while preserving
 /// meteorological Koschmieder fog banks below 8.5 km visibility.
 /// </summary>
 public static class AtmosphericFogModel
 {
-    public const double ClearBeginMaxMeters = 1_200.0;
+    public const double ClearBeginMaxMeters = 1_500.0;
     public const double ClearBeginFraction = 0.08;
-    public const float ClearCurve = 1.35f;
-    public const float ClearSkyAffect = 0.32f;
-    public const float ClearAerialPerspective = 0.78f;
+    public const double ClearCurve = 1.55;
+    public const double ClearSkyAffect = 0.12;
+    public const double ClearAerialPerspective = 0.84;
 
     public static FogBandParams Compute(
         double outerMeters,
@@ -67,7 +68,7 @@ public static class AtmosphericFogModel
         double fogEnd = visEnd + (safeOuter - visEnd) * (1.0 - bankWeight);
         double fogBeginClear = DeterministicMath.Min(ClearBeginMaxMeters, fogEnd * ClearBeginFraction);
         double fogBegin = DeterministicMath.Lerp(fogBeginClear, fogEnd * ClearBeginFraction, bankWeight);
-        float fogCurve = (float)(ClearCurve - 0.25 * bankWeight);
+        double fogCurve = ClearCurve - 0.25 * bankWeight;
         double bankDensity = 1.0 - DeterministicMath.Exp(-sigma * DeterministicMath.Max(fogEnd - fogBegin, 1.0));
 
         return new FogBandParams(
@@ -75,7 +76,7 @@ public static class AtmosphericFogModel
             EndMeters: fogEnd,
             Curve: fogCurve,
             Density: DeterministicMath.Clamp(bankDensity, 0.92, 1.0),
-            SkyAffect: (float)(ClearSkyAffect + 0.44 * bankWeight),
-            AerialPerspective: (float)(ClearAerialPerspective - 0.45 * bankWeight));
+            SkyAffect: ClearSkyAffect + 0.64 * bankWeight,
+            AerialPerspective: ClearAerialPerspective - 0.50 * bankWeight);
     }
 }

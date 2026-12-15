@@ -137,7 +137,7 @@ public partial class Main : Node3D
             GlowIntensity = 0.35f,
             FogEnabled = true,
             FogLightColor = SkyAtmosphereApplier.ToColor(_atmosphere.FogLightColor),
-            FogSkyAffect = AtmosphericFogModel.ClearSkyAffect,
+            FogSkyAffect = (float)AtmosphericFogModel.ClearSkyAffect,
         };
 
         if (_legacyFar)
@@ -148,14 +148,14 @@ public partial class Main : Node3D
         else
         {
             // Continuous physical aerial perspective (ADR-0025 / Spec 0043): starts within
-            // 1.2 km so midground ridges and towns step back in atmospheric depth cleanly.
+            // 1.5 km so midground ridges and towns step back in atmospheric depth cleanly.
             FogBandParams initialFog = AtmosphericFogModel.Compute(
                 TerrainWorld.DefaultViewRangeMeters, double.NaN, double.NaN);
             environment.FogMode = Godot.Environment.FogModeEnum.Depth;
             environment.FogDensity = (float)initialFog.Density;
-            environment.FogAerialPerspective = initialFog.AerialPerspective;
-            environment.FogSkyAffect = initialFog.SkyAffect;
-            environment.FogDepthCurve = initialFog.Curve;
+            environment.FogAerialPerspective = (float)initialFog.AerialPerspective;
+            environment.FogSkyAffect = (float)initialFog.SkyAffect;
+            environment.FogDepthCurve = (float)initialFog.Curve;
             environment.FogDepthBegin = (float)initialFog.BeginMeters;
             environment.FogDepthEnd = (float)initialFog.EndMeters;
         }

@@ -296,9 +296,9 @@ public sealed class ViewRangeController
         FogBandParams p = AtmosphericFogModel.Compute(outer, sigma, effectiveVisibilityKm);
         fogBegin = p.BeginMeters;
         fogEnd = p.EndMeters;
-        fogCurve = p.Curve;
+        fogCurve = (float)p.Curve;
         fogDensity = p.Density;
-        fogSkyAffect = p.SkyAffect;
-        fogAerialPerspective = p.AerialPerspective;
+        fogSkyAffect = (float)p.SkyAffect;
+        fogAerialPerspective = (float)p.AerialPerspective;
     }
 }
