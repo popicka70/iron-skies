@@ -227,10 +227,17 @@ public sealed partial class Launcher : Control
     private Label _uiTextScaleValueLabel = null!;
     private Control _keysOverlay = null!;
     private Label _keysStatus = null!;
+    private Label _keysColActionLabel = null!;
+    private Label _keysColKeyboardLabel = null!;
+    private Label _keysColJoystickLabel = null!;
     private ScrollContainer _keysScroll = null!;
     private readonly Dictionary<FlightAction, Button> _keyButtons = new();
+    private readonly Dictionary<FlightAction, Button> _keyJoyButtons = new();
+    private readonly List<Button> _keyJoyClearButtons = new();
     private FlightAction? _rebindAction;
     private Button? _rebindButton;
+    private FlightAction? _rebindJoyAction;
+    private Button? _rebindJoyButton;
 
     private Control _hotasOverlay = null!;
     private Label _hotasDevices = null!;

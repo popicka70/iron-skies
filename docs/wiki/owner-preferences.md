@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-14
+updated: 2026-12-15
 covers:
   - "*"
 related_adrs:
@@ -50,6 +50,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
   - **Realistic distant aircraft spotting (ADR-0024 / spec 0041):** Avoid arcade HUD flags or floating markers; improve air-to-air and look-down ground-contrast spotting via resolution/FOV-independent 3D oriented silhouettes, analytical canopy/airframe sun glint, and extended low-AGL ground shadows (`graphics/aircraft_visibility`, default `Realistic`, options `Off` / `Realistic` / `Enhanced`).
   - **Cockpit head movement** supports ±145° horizontal neck rotation, HAT/key panning, and filtered 6-DOF OpenTrack UDP without injecting artificial in-game head wobble on top.
   - **Cockpit FOV** defaults to 3 hotkey presets (`[` / `\` / `]`) with optional joystick-axis mode in settings.
+  - **Key Bindings & HOTAS parity:** Every `FlightAction` in the Key Bindings screen supports both a keyboard shortcut and a joystick/HOTAS button binding side-by-side (`HotasInput.TryGetHotasButton` 1-to-1 parity across SP/MP, including `Pitch`/`Roll`/`Rudder`, `Feather`, and cockpit FOV presets), preserving keyboard defaults as a backup when a joystick button is bound.
 - **Flight & landing believability:**
   - Aircraft start cleanly trimmed for the active regime (cruise or landing approach) instead of rolling hard into torque immediately at spawn.
   - No inconsequential ground bouncing: realistic touchdown energy absorption, prop strike vs gear overload vs fatal crash consequences, while remaining flyable/landable by human players.
