@@ -548,6 +548,12 @@ public sealed partial class StructureStreamer : Node3D
 
         if (!block)
         {
+            if (job.Decoded.GroundMaskMips is { } gmMips)
+            {
+                _groundMaskCache?.CommitCellMask(request.X, request.Y, gmMips);
+                _groundMaskCache?.ReturnMipBuffer(gmMips);
+                job.Decoded.GroundMaskMips = null;
+            }
             if (job.RawRecords is not null)
             {
                 var batch = new CellGeometryBatch
@@ -821,11 +827,21 @@ public sealed partial class StructureStreamer : Node3D
         ReturnNetMesh(decoded.Roads);
         ReturnNetMesh(decoded.Bridges);
         ReturnDecodedWaterArrays(decoded);
+        if (decoded.GroundMaskMips is { } gmMips)
+        {
+            _groundMaskCache?.ReturnMipBuffer(gmMips);
+            decoded.GroundMaskMips = null;
+        }
     }
 
     private void ReturnJobBuffers(Job job, bool retainExtrudedAttrs)
     {
         ReturnDecodedWaterArrays(job.Decoded);
+        if (job.Decoded.GroundMaskMips is { } gmJobMips)
+        {
+            _groundMaskCache?.ReturnMipBuffer(gmJobMips);
+            job.Decoded.GroundMaskMips = null;
+        }
         ReturnVec3(job.Vertices);
         job.Vertices = EmptyVec3;
         if (!retainExtrudedAttrs)

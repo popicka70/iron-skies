@@ -51,6 +51,7 @@ public sealed partial class StructureStreamer : Node3D
         NetMesh? bridges = null;
         bool[]? recordInWater = null;
         bool[]? meshInWater = null;
+        byte[]? groundMaskMips = null;
         try
         {
             (byte[] compressed, int compressedLength, bool pooledCompressed) = ReadFileBytesPooled(request.Path);
@@ -229,6 +230,18 @@ public sealed partial class StructureStreamer : Node3D
             RoadsideExclusionIndex? roadsideCell = request.Kind == Kind.Cell
                 ? RoadsideAvenuePlanner.BuildCellExclusion(request.X, request.Y, _cellSize, data)
                 : null;
+            if (request.Kind == Kind.Cell && _groundMaskCache is { Enabled: true } gmCache)
+            {
+                byte[] rented = gmCache.RentMipBuffer();
+                if (GroundSurfaceMaskRasterizer.TryRasterizeCell(data, _cellSize, rented))
+                {
+                    groundMaskMips = rented;
+                }
+                else
+                {
+                    gmCache.ReturnMipBuffer(rented);
+                }
+            }
             roads = RentNetMesh(roadVerts);
             bridges = RentNetMesh(bridgeVerts);
             return new Decoded
@@ -250,6 +263,7 @@ public sealed partial class StructureStreamer : Node3D
                 RoadsideBlock = roadsideBlock,
                 RoadsideCell = roadsideCell,
                 Polish = polish,
+                GroundMaskMips = groundMaskMips,
                 LoadMilliseconds = started == 0 ? 0 : Elapsed(started),
             };
         }
@@ -263,6 +277,7 @@ public sealed partial class StructureStreamer : Node3D
             if (bridges is not null) ReturnNetMesh(bridges);
             if (recordInWater is not null) ArrayPool<bool>.Shared.Return(recordInWater);
             if (meshInWater is not null) ArrayPool<bool>.Shared.Return(meshInWater);
+            if (groundMaskMips is not null) _groundMaskCache?.ReturnMipBuffer(groundMaskMips);
             return new Decoded { Request = request, Error = error.Message };
         }
     }

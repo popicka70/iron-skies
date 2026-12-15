@@ -501,6 +501,7 @@ public partial class Main : Node3D
             EnableForestCanopy = !HasUserFlag("--no-forests")
                 && !HasUserFlag("--no-canopy"),
             EnableGroundDetail = !HasUserFlag("--no-ground-detail"),
+            EnableGroundMask = !HasUserFlag("--no-ground-mask"),
             EnableRockShader = !HasUserFlag("--no-rock-shader"),
         };
         LoadingScreen.Step("Building the landscape");
@@ -539,6 +540,7 @@ public partial class Main : Node3D
         };
         bool structuresEnabled = !HasUserFlag("--no-structures");
         LoadingScreen.Step("Placing towns and structures");
+        _structures.SetGroundMaskCache(_terrain.GroundMaskCache);
         if (structuresEnabled)
         {
             _structures.Build(_heightmap);
