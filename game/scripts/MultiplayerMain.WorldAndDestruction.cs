@@ -177,6 +177,7 @@ public sealed partial class MultiplayerMain : Node3D
         {
             Globe = _renderOrigin.Globe, GeographicTerrain = _geographic,
             GeographicCollision = _geographicCollision,
+            EnableGroundMask = !HasFlag("--no-ground-mask"),
         };
         LoadingScreen.Step("Building the landscape");
         _terrain.Build(_map, _terrainDirectory, _patchManager, _waterMask);
@@ -200,6 +201,7 @@ public sealed partial class MultiplayerMain : Node3D
             Name = "Structures",
             Globe = _renderOrigin.Globe,
         };
+        _structures.SetGroundMaskCache(_terrain.GroundMaskCache);
         if (!HasFlag("--no-structures"))
         {
             _structures.Build(_map);

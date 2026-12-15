@@ -219,6 +219,11 @@ public sealed partial class TerrainWorld : Node3D
     /// <summary>False when <c>--no-ground-detail</c> asks for the legacy value-noise ground detail.</summary>
     public bool EnableGroundDetail { get; set; } = true;
 
+    /// <summary>False when <c>--no-ground-mask</c> disables OSM structure/road terrain splatting.</summary>
+    public bool EnableGroundMask { get; set; } = true;
+
+    internal TerrainGroundMaskCache GroundMaskCache { get; } = new();
+
     /// <summary>False when <c>--no-rock-shader</c> uses the lowland shader on all terrain chunks and rings.</summary>
     public bool EnableRockShader { get; set; } = true;
 
@@ -232,6 +237,8 @@ public sealed partial class TerrainWorld : Node3D
         "5_mediterranean_dry",
         "6_coastal_dune_marsh",
         "7_rural_soil_track",
+        "8_urban_residential",
+        "9_urban_industrial",
     ];
     private static Texture2DArray? _cachedGroundDetailAlbedo;
     private static Texture2DArray? _cachedGroundDetailNormal;
@@ -560,6 +567,7 @@ public sealed partial class TerrainWorld : Node3D
         long farStart = Stopwatch.GetTimestamp();
         _farTerrain?.Prewarm(focus.X, -focus.Z, _outerViewMeters);
         _farWater?.Prewarm();
+        GroundMaskCache.Prewarm();
         _waterways?.Prewarm(focus.X, -focus.Z);
         double farMs = ElapsedMilliseconds(farStart);
 

@@ -26,6 +26,7 @@ public sealed partial class TerrainWorld : Node3D
         }
         _waterways?.SetFocus(focus.X, -focus.Z);
         _farWater?.SetFocus(focus.X, -focus.Z, _outerViewMeters);
+        GroundMaskCache.SetFocus(focus.X, -focus.Z);
 
         if (_patchManager is not null)
         {

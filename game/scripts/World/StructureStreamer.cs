@@ -164,6 +164,7 @@ public sealed partial class StructureStreamer : Node3D
     private Thread? _worker;
     private ITerrainSource _map = null!;
     private WaterwayData? _waterways;
+    private TerrainGroundMaskCache? _groundMaskCache;
     private double _cellSize;
     private double _blockSize;
     private ArrayMesh[] _kit = Array.Empty<ArrayMesh>();
@@ -319,6 +320,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         _cellSize = bundles[0].Manifest.CellSizeMeters;
+        _groundMaskCache?.SetCellSize(_cellSize);
         _blockSize = bundles[0].Manifest.BlockSizeMeters > 0.0
             ? bundles[0].Manifest.BlockSizeMeters : 8000.0;
         foreach (Bundle bundle in bundles)

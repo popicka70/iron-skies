@@ -19,6 +19,15 @@ namespace IronSkies.Game.World;
 
 public sealed partial class StructureStreamer : Node3D
 {
+    internal void SetGroundMaskCache(TerrainGroundMaskCache? cache)
+    {
+        _groundMaskCache = cache;
+        if (cache is not null && _cellSize > 0.0)
+        {
+            cache.SetCellSize(_cellSize);
+        }
+    }
+
     internal void CopyRoadsideBlocks(List<RoadsideBlockData> dest)
     {
         dest.Clear();
@@ -640,6 +649,8 @@ public sealed partial class StructureStreamer : Node3D
             if (resident.Kind == Kind.Cell)
             {
                 ResidentCells--;
+                _groundMaskCache?.EvictCellMask((int)Math.Floor(resident.Centre.X / _cellSize),
+                    (int)Math.Floor(resident.Centre.Y / _cellSize));
                 if (_roadsideCells.Remove(key) && DistanceToFocus(resident.Centre) <= 8_000.0)
                 {
                     RoadsideRevision++;
