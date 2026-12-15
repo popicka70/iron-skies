@@ -212,10 +212,10 @@ public static class GraphicsQualityModel
 
     private static readonly GraphicsQualityProfile MediumProfile = new(
         Preset: GraphicsQualityPreset.Medium,
-        Tonemap: GraphicsTonemapMode.Aces,
+        Tonemap: GraphicsTonemapMode.Agx,
         TonemapExposure: 1.00,
-        TonemapWhite: 1.15,
-        TonemapAgxContrast: 1.25,
+        TonemapWhite: 2.00,
+        TonemapAgxContrast: 1.16,
         GlowEnabled: true,
         GlowIntensity: 0.24,
         GlowBloom: 0.04,
@@ -248,10 +248,10 @@ public static class GraphicsQualityModel
 
     private static readonly GraphicsQualityProfile HighProfile = new(
         Preset: GraphicsQualityPreset.High,
-        Tonemap: GraphicsTonemapMode.Aces,
+        Tonemap: GraphicsTonemapMode.Agx,
         TonemapExposure: 1.00,
-        TonemapWhite: 1.25,
-        TonemapAgxContrast: 1.25,
+        TonemapWhite: 2.00,
+        TonemapAgxContrast: 1.16,
         GlowEnabled: true,
         GlowIntensity: 0.35,
         GlowBloom: 0.07,
@@ -287,7 +287,7 @@ public static class GraphicsQualityModel
         Tonemap: GraphicsTonemapMode.Agx,
         TonemapExposure: 1.02,
         TonemapWhite: 2.00,
-        TonemapAgxContrast: 1.25,
+        TonemapAgxContrast: 1.18,
         GlowEnabled: true,
         GlowIntensity: 0.42,
         GlowBloom: 0.10,

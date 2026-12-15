@@ -127,15 +127,17 @@ public partial class Main : Node3D
             BackgroundMode = Godot.Environment.BGMode.Sky,
             Sky = new Sky { SkyMaterial = skyMaterial },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
+            AmbientLightColor = SkyAtmosphereApplier.ToColor(SkyAtmosphereModel.ComputeAmbientLightColor(in _atmosphere)),
+            AmbientLightEnergy = SkyAtmosphereModel.ComputeAmbientLightEnergy(in _atmosphere),
             AmbientLightSkyContribution = _atmosphere.AmbientSkyContribution,
-            TonemapMode = Godot.Environment.ToneMapper.Aces,
+            TonemapMode = Godot.Environment.ToneMapper.Agx,
             TonemapExposure = 1.0f,
             SsaoEnabled = true,
             GlowEnabled = true,
             GlowIntensity = 0.35f,
             FogEnabled = true,
             FogLightColor = SkyAtmosphereApplier.ToColor(_atmosphere.FogLightColor),
-            FogSkyAffect = 0.4f,
+            FogSkyAffect = AtmosphericFogModel.ClearSkyAffect,
         };
 
         if (_legacyFar)
@@ -145,19 +147,17 @@ public partial class Main : Node3D
         }
         else
         {
-            // Depth fog + aerial perspective: clear near the aircraft, opaque at the
-            // altitude-dependent outer range. UpdateViewRange moves the band. The
-            // curve exponent (2) keeps the first half of the range crisp and ramps
-            // only near the edge; the aerial perspective tints distant ridges
-            // blue-grey instead of cutting them off.
+            // Continuous physical aerial perspective (ADR-0025 / Spec 0043): starts within
+            // 1.2 km so midground ridges and towns step back in atmospheric depth cleanly.
+            FogBandParams initialFog = AtmosphericFogModel.Compute(
+                TerrainWorld.DefaultViewRangeMeters, double.NaN, double.NaN);
             environment.FogMode = Godot.Environment.FogModeEnum.Depth;
-            environment.FogDensity = 1.0f;
-            environment.FogAerialPerspective = 0.65f;
-            environment.FogSkyAffect = 0.30f;
-            environment.FogDepthCurve = 2.0f;
-            environment.FogDepthBegin =
-                (float)(TerrainWorld.DefaultViewRangeMeters * 0.55);
-            environment.FogDepthEnd = (float)TerrainWorld.DefaultViewRangeMeters;
+            environment.FogDensity = (float)initialFog.Density;
+            environment.FogAerialPerspective = initialFog.AerialPerspective;
+            environment.FogSkyAffect = initialFog.SkyAffect;
+            environment.FogDepthCurve = initialFog.Curve;
+            environment.FogDepthBegin = (float)initialFog.BeginMeters;
+            environment.FogDepthEnd = (float)initialFog.EndMeters;
         }
 
         _environment = environment;
