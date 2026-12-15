@@ -399,6 +399,9 @@ public sealed class AircraftDefinition
     /// <summary>Optional default wing-gun harmonization distance (m); 0 = parallel bore-sight (legacy).</summary>
     public double ConvergenceDistanceM { get; init; }
 
+    /// <summary>Optional per-aircraft cockpit canopy visibility limits (degrees) for AI perception (spec 0036).</summary>
+    public CanopyVisibility? Perception { get; init; }
+
     // Landing gear (taildragger by default). Override per aircraft.
     public GearLeg[] GearLegs { get; init; } = DefaultGear();
 
@@ -794,6 +797,12 @@ public sealed record TakeoffProfile
     public double ThrottleRampSeconds { get; init; } = 4.0;
     public bool DirectRotation { get; init; }
 }
+
+/// <summary>Optional per-aircraft cockpit canopy visibility limits in degrees (spec 0036 step 2f).</summary>
+public sealed record CanopyVisibility(
+    double? RearBlindHalfAngleDeg = null,
+    double? DownwardLimitForwardDeg = null,
+    double? DownwardLimitSideDeg = null);
 
 /// <summary>Normalised pilot inputs, −1…+1 (throttle 0…+1).</summary>
 public readonly record struct Controls(

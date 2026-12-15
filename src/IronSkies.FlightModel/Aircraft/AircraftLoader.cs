@@ -255,6 +255,7 @@ public static class AircraftLoader
             LeanCutoutRatio = dto.LeanCutoutRatio ?? 0.45,
             StructuralHealth = dto.StructuralHealth > 0.0 ? dto.StructuralHealth : 1000.0,
             ConvergenceDistanceM = dto.ConvergenceDistanceM,
+            Perception = ParsePerception(dto.Perception),
             Weapons = weapons,
             Engines = engines,
         };
@@ -527,6 +528,40 @@ public static class AircraftLoader
             DirectRotation = dto.DirectRotation,
         };
     }
+
+    private static CanopyVisibility? ParsePerception(PerceptionDto? dto)
+    {
+        if (dto is null)
+        {
+            return null;
+        }
+
+        if (dto.RearBlindHalfAngleDeg is { } rear
+            && (!double.IsFinite(rear) || rear < 0.0 || rear >= 90.0))
+        {
+            throw new InvalidDataException(
+                "perception.rearBlindHalfAngleDeg must be finite and in [0, 90)");
+        }
+
+        if (dto.DownwardLimitForwardDeg is { } fwd
+            && (!double.IsFinite(fwd) || fwd < 0.0 || fwd > 90.0))
+        {
+            throw new InvalidDataException(
+                "perception.downwardLimitForwardDeg must be finite and in [0, 90]");
+        }
+
+        if (dto.DownwardLimitSideDeg is { } side
+            && (!double.IsFinite(side) || side < 0.0 || side > 90.0))
+        {
+            throw new InvalidDataException(
+                "perception.downwardLimitSideDeg must be finite and in [0, 90]");
+        }
+
+        return new CanopyVisibility(
+            dto.RearBlindHalfAngleDeg,
+            dto.DownwardLimitForwardDeg,
+            dto.DownwardLimitSideDeg);
+    }
 }
 
 internal sealed class AircraftDto
@@ -659,8 +694,17 @@ internal sealed class AircraftDto
     public TakeoffDto? Takeoff { get; init; }
     public double StructuralHealth { get; init; } = 1000.0;
     public double ConvergenceDistanceM { get; init; }
+    public PerceptionDto? Perception { get; init; }
     public WeaponDto[]? Weapons { get; init; }
     public EngineDto[]? Engines { get; init; }
+}
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+internal sealed class PerceptionDto
+{
+    public double? RearBlindHalfAngleDeg { get; init; }
+    public double? DownwardLimitForwardDeg { get; init; }
+    public double? DownwardLimitSideDeg { get; init; }
 }
 
 internal sealed class FuelTankDto

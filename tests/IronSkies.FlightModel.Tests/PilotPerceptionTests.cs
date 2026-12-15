@@ -393,6 +393,82 @@ public class PilotPerceptionTests
         Assert.Equal(0, allocated);
     }
 
+    private static string MinimalAircraftJson(string extra = "") =>
+        "{ \"id\": \"test\", \"displayName\": \"Test\", " +
+        "\"wingAreaM2\": 22.5, \"wingSpanM\": 11.2, \"meanChordM\": 2.0, " +
+        "\"emptyMassKg\": 3000, \"fuelMassKg\": 400, " +
+        "\"ixxKgM2\": 1200, \"iyyKgM2\": 2200, \"izzKgM2\": 3200, " +
+        "\"alphaStallDeg\": 16, \"stallBlendDeg\": 3, " +
+        "\"maxStaticThrustN\": 8000, \"propellerEfficiency\": 0.85, " +
+        "\"fuelBurnKgPerSecondAtFullThrottle\": 0.05, " +
+        "\"idleRpm\": 600, \"maxRpm\": 2800, \"rpmLagSeconds\": 1, " +
+        "\"maxManifoldPressureInHg\": 36, \"boostLimitSeconds\": 300, " +
+        "\"coolantMaxC\": 135, \"oilMaxC\": 95" +
+        (string.IsNullOrEmpty(extra) ? "" : ", " + extra) + " }";
+
+    [Fact]
+    public void CanopyPerception_OmittedLeavesNullAndProfileUnchanged()
+    {
+        AircraftDefinition def = AircraftLoader.Parse(MinimalAircraftJson());
+        Assert.Null(def.Perception);
+        Assert.Same(PerceptionProfile.Average, PerceptionProfile.Average.ApplyCanopy(def.Perception));
+    }
+
+    [Fact]
+    public void CanopyPerception_PartialOverrideAndValidation()
+    {
+        AircraftDefinition partial = AircraftLoader.Parse(
+            MinimalAircraftJson("\"perception\": { \"rearBlindHalfAngleDeg\": 14.0 }"));
+        Assert.NotNull(partial.Perception);
+        PerceptionProfile profile = PerceptionProfile.Average.ApplyCanopy(partial.Perception);
+        Assert.Equal(14.0 * DeterministicMath.DegToRad, profile.RearBlindHalfAngleRad, 12);
+        Assert.Equal(PerceptionProfile.Average.DownwardLimitForwardRad, profile.DownwardLimitForwardRad, 12);
+        Assert.Equal(PerceptionProfile.Average.DownwardLimitSideRad, profile.DownwardLimitSideRad, 12);
+
+        Assert.Throws<InvalidDataException>(() => AircraftLoader.Parse(
+            MinimalAircraftJson("\"perception\": { \"rearBlindHalfAngleDeg\": 95.0 }")));
+        Assert.Throws<InvalidDataException>(() => AircraftLoader.Parse(
+            MinimalAircraftJson("\"perception\": { \"downwardLimitForwardDeg\": -1.0 }")));
+        Assert.Throws<System.Text.Json.JsonException>(() => AircraftLoader.Parse(
+            MinimalAircraftJson("\"perception\": { \"unknownKey\": 1.0 }")));
+    }
+
+    [Fact]
+    public void CanopyPerception_AllFleetAircraftLoadAndBubbleSeesCloserToSix()
+    {
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        foreach (string dir in Directory.GetDirectories(aircraftRoot))
+        {
+            if (!File.Exists(Path.Combine(dir, "aircraft.json")))
+            {
+                continue;
+            }
+
+            AircraftDefinition def = AircraftLoader.LoadFromDirectory(dir);
+            PerceptionProfile profile = PerceptionProfile.Average.ApplyCanopy(def.Perception);
+            profile.Validate();
+        }
+
+        AircraftDefinition spit = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, "spitfire-mk9"));
+        AircraftDefinition mustang = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, "p51d-25"));
+        Assert.NotNull(spit.Perception);
+        Assert.NotNull(mustang.Perception);
+
+        // 17° off dead-six: inside Spitfire IX 24° rear blind cone, outside P-51D 14° cone.
+        double angleFromTail = 17.0 * DeterministicMath.DegToRad;
+        Vec3 offSix = new(
+            400.0 * DeterministicMath.Sin(angleFromTail),
+            -400.0 * DeterministicMath.Cos(angleFromTail),
+            0.0);
+
+        Assert.Equal(double.PositiveInfinity,
+            SecondsToSpot(new PilotPerception(PerceptionProfile.Average.ApplyCanopy(spit.Perception), seed: 11),
+                offSix, 15.0));
+        Assert.True(
+            SecondsToSpot(new PilotPerception(PerceptionProfile.Average.ApplyCanopy(mustang.Perception), seed: 11),
+                offSix, 15.0) < 15.0);
+    }
+
     private sealed class Cloud(bool clear = false) : ILineOfSightQuery
     {
         public bool IsClear(Vec3 observerPosition, Vec3 displacement) => clear;

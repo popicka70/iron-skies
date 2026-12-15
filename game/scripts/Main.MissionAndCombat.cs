@@ -486,7 +486,9 @@ public partial class Main : Node3D
                 Globe = flight,
                 // Fixed per-bandit seeds keep replays and restarts deterministic.
                 Pilot = _aiSenses
-                    ? new PursuitPilot(new PilotPerception(seed: 0x0036_0000UL + (ulong)i))
+                    ? new PursuitPilot(new PilotPerception(
+                        PerceptionProfile.Average.ApplyCanopy(_aiDefinition.Perception),
+                        seed: 0x0036_0000UL + (ulong)i))
                     : new PursuitPilot(),
             });
         }
