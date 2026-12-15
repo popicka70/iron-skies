@@ -18,6 +18,7 @@ public sealed partial class TerrainWorld : Node3D
     {
         _focus = focus;
         ApplyTerrainFocus();
+        ApplyCoastalCliffUniforms();
         _geodeticImagery?.SetFocus(focus.X, -focus.Z, immediatePatches);
         if (!immediatePatches)
         {
@@ -260,7 +261,7 @@ public sealed partial class TerrainWorld : Node3D
             ? raw : height;
         bool water = _profiledTerrain?.Waterways?.IsInland(east, north) == true
             ? _waterMask?.ClassAt(east, north) == WaterClass.Water
-            : _waterMask?.IsWater(east, north, seaHeight) ?? seaHeight <= 0.5;
+            : _waterMask?.IsWaterForMesh(east, north, seaHeight) ?? seaHeight <= 0.5;
         return water ? -10.0 : height;
     }
 
@@ -514,6 +515,7 @@ public sealed partial class TerrainWorld : Node3D
         ReturnChunkBuffers(data);
 
         ShaderMaterial chunkMaterial = hasRockPotential ? _material : _lowlandMaterial;
+        float chunkCurvature = !_legacyFar && Globe is null ? 1.0f : 0.0f;
         GeometryInstance3D.ShadowCastingSetting castShadow = (hasRockPotential && lod == 0)
             ? GeometryInstance3D.ShadowCastingSetting.On
             : GeometryInstance3D.ShadowCastingSetting.Off;
@@ -524,6 +526,7 @@ public sealed partial class TerrainWorld : Node3D
             chunk.Node.MaterialOverride = chunkMaterial;
             chunk.Node.GIMode = GeometryInstance3D.GIModeEnum.Disabled;
             chunk.Node.SetInstanceShaderParameter("rock_chunk_enable", hasRockPotential ? 1.0f : 0.0f);
+            chunk.Node.SetInstanceShaderParameter("curvature", chunkCurvature);
             if (_lodDebug == 1)
                 SetChunkLodTint(chunk.Node, lod);
             chunk.Node.CastShadow = castShadow;
@@ -540,6 +543,7 @@ public sealed partial class TerrainWorld : Node3D
         node.Position = new Vector3(0.0f, ChunkLiftMeters, 0.0f);
         node.Visible = true;
         node.SetInstanceShaderParameter("rock_chunk_enable", hasRockPotential ? 1.0f : 0.0f);
+        node.SetInstanceShaderParameter("curvature", chunkCurvature);
         if (node.GetParent() is null)
             AddChild(node);
         Globe?.Place(node, east + ChunkSizeMeters / 2.0, north + ChunkSizeMeters / 2.0,

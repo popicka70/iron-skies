@@ -39,7 +39,10 @@ public static class WaterMaskLoader
         }
     }
 
-    /// <summary>RGB mask texture; row 0 is the north edge, like the JSON grid.</summary>
+    /// <summary>
+    /// RGB terrain mask texture without mipmaps so coastal cells never smear across
+    /// 250–1,000 m at oblique grazing angles.
+    /// </summary>
     public static ImageTexture? CreateTexture(WaterMask mask)
     {
         var data = new byte[mask.Width * mask.Height * 3];
@@ -61,7 +64,85 @@ public static class WaterMaskLoader
 
         Image image = Image.CreateFromData(
             mask.Width, mask.Height, false, Image.Format.Rgb8, data);
-        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>
+    /// Mip-free smoothed sea-plane discard texture (ADR-0026 / Spec 0048):
+    /// R carries 1-cell-eroded, 3x3-smoothed interior low-lying polder basins (&lt; 2 m MSL)
+    /// so the sea plane never discards coastal harbours in blocky 125–500 m squares;
+    /// G carries exact 1944 water overrides (e.g. Flevoland / Markerwaard).
+    /// </summary>
+    public static ImageTexture? CreateSeaDiscardTexture(WaterMask mask, ITerrainSource? terrain = null)
+    {
+        int w = mask.Width;
+        int h = mask.Height;
+        var cells = mask.Cells;
+        var interiorLowLand = new byte[w * h];
+        double cellSize = mask.CellSize;
+
+        for (int row = 1; row < h - 1; row++)
+        {
+            double north = mask.North - (row + 0.5) * cellSize;
+            int rowBase = row * w;
+            for (int col = 1; col < w - 1; col++)
+            {
+                int idx = rowBase + col;
+                if (cells[idx] != (byte)WaterClass.Land)
+                    continue;
+                if (cells[idx - 1] != (byte)WaterClass.Land
+                    || cells[idx + 1] != (byte)WaterClass.Land
+                    || cells[idx - w] != (byte)WaterClass.Land
+                    || cells[idx + w] != (byte)WaterClass.Land
+                    || cells[idx - w - 1] != (byte)WaterClass.Land
+                    || cells[idx - w + 1] != (byte)WaterClass.Land
+                    || cells[idx + w - 1] != (byte)WaterClass.Land
+                    || cells[idx + w + 1] != (byte)WaterClass.Land)
+                {
+                    continue;
+                }
+
+                if (terrain is not null)
+                {
+                    double east = mask.West + (col + 0.5) * cellSize;
+                    if (terrain.HeightAt(east, north) >= 2.0)
+                        continue;
+                }
+
+                interiorLowLand[idx] = 255;
+            }
+        }
+
+        var data = new byte[w * h * 3];
+        for (int row = 0; row < h; row++)
+        {
+            int r0 = Math.Max(0, row - 1);
+            int r1 = Math.Min(h - 1, row + 1);
+            int rowBase = row * w;
+            for (int col = 0; col < w; col++)
+            {
+                int c0 = Math.Max(0, col - 1);
+                int c1 = Math.Min(w - 1, col + 1);
+                int idx = rowBase + col;
+                int sum = 0;
+                int count = 0;
+                for (int rr = r0; rr <= r1; rr++)
+                {
+                    int rb = rr * w;
+                    for (int cc = c0; cc <= c1; cc++)
+                    {
+                        sum += interiorLowLand[rb + cc];
+                        count++;
+                    }
+                }
+
+                data[idx * 3] = (byte)((sum + count / 2) / count);
+                if (cells[idx] == (byte)WaterClass.Water)
+                    data[idx * 3 + 1] = 255;
+            }
+        }
+
+        Image image = Image.CreateFromData(w, h, false, Image.Format.Rgb8, data);
         return ImageTexture.CreateFromImage(image);
     }
 

@@ -213,6 +213,80 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter("ground_detail_origin_wrap", new Vector2((float)we, (float)wn));
     }
 
+    private const int MaxCoastalCliffSegments = 16;
+    private readonly CoastalCliffCatalog.CliffSegment[] _cliffSegmentScratch = new CoastalCliffCatalog.CliffSegment[MaxCoastalCliffSegments];
+    private readonly Vector4[] _cliffSegUniform = new Vector4[MaxCoastalCliffSegments];
+    private readonly Vector4[] _cliffMetaUniform = new Vector4[MaxCoastalCliffSegments];
+    private readonly Vector4[] _cliffDirUniform = new Vector4[MaxCoastalCliffSegments];
+    private int _lastCliffCount = -1;
+    private double _lastCliffFocusE = double.NaN;
+    private double _lastCliffFocusN = double.NaN;
+    private double _lastCliffOriginE = double.NaN;
+    private double _lastCliffOriginN = double.NaN;
+
+    private static CoastalCliffCatalog? LoadCoastalCliffCatalog()
+    {
+        const string path = "res://assets/terrain/cliffs/coastal_cliffs.json";
+        if (!FileAccess.FileExists(path))
+            return null;
+        try
+        {
+            return CoastalCliffCatalog.FromJson(FileAccess.GetFileAsString(path));
+        }
+        catch (Exception error)
+        {
+            GD.PushWarning($"Terrain: failed to load {path}: {error.Message}");
+            return null;
+        }
+    }
+
+    private void ApplyCoastalCliffUniforms(bool force = false)
+    {
+        if (_material is null || _coastalCliffs is null)
+            return;
+
+        double oe = _renderOrigin?.East ?? 0.0;
+        double on = _renderOrigin?.North ?? 0.0;
+        double fe = _focus.X;
+        double fn = -_focus.Z;
+        if (!force
+            && _lastCliffCount >= 0
+            && oe == _lastCliffOriginE && on == _lastCliffOriginN
+            && Math.Abs(fe - _lastCliffFocusE) < 4000.0
+            && Math.Abs(fn - _lastCliffFocusN) < 4000.0)
+        {
+            return;
+        }
+
+        _lastCliffFocusE = fe;
+        _lastCliffFocusN = fn;
+        _lastCliffOriginE = oe;
+        _lastCliffOriginN = on;
+
+        int count = _coastalCliffs.SelectNearestSegments(fe, fn, 75_000.0, _cliffSegmentScratch);
+        if (count == 0 && _lastCliffCount == 0)
+            return;
+
+        _lastCliffCount = count;
+        for (int i = 0; i < count; i++)
+        {
+            ref readonly CoastalCliffCatalog.CliffSegment s = ref _cliffSegmentScratch[i];
+            _cliffSegUniform[i] = new Vector4(
+                (float)(s.AEast - oe), (float)-(s.ANorth - on),
+                (float)(s.BEast - oe), (float)-(s.BNorth - on));
+            _cliffMetaUniform[i] = new Vector4(s.HalfWidthMeters, s.MaxElevMeters, s.MinSlopeSin, s.FullSlopeSin);
+            _cliffDirUniform[i] = new Vector4(s.SeaDirEast, -s.SeaDirNorth, s.MaterialId, 0.0f);
+        }
+
+        _material.SetShaderParameter("coastal_cliff_count", count);
+        if (count > 0)
+        {
+            _material.SetShaderParameter("coastal_cliff_seg", _cliffSegUniform);
+            _material.SetShaderParameter("coastal_cliff_meta", _cliffMetaUniform);
+            _material.SetShaderParameter("coastal_cliff_dir", _cliffDirUniform);
+        }
+    }
+
     private static void ApplyRockTextures(ShaderMaterial material)
     {
         if (DisplayServer.GetName() == "headless")
@@ -221,13 +295,23 @@ public sealed partial class TerrainWorld : Node3D
         var cliffNormal = GD.Load<Texture2D>("res://assets/terrain/rock/rock_cliff_normal.png");
         var screeDetail = GD.Load<Texture2D>("res://assets/terrain/rock/rock_scree_detail.png");
         var screeNormal = GD.Load<Texture2D>("res://assets/terrain/rock/rock_scree_normal.png");
-        if (cliffDetail is null || cliffNormal is null || screeDetail is null || screeNormal is null)
-            return;
-        material.SetShaderParameter("rock_cliff_detail_tex", cliffDetail);
-        material.SetShaderParameter("rock_cliff_normal_tex", cliffNormal);
-        material.SetShaderParameter("rock_scree_detail_tex", screeDetail);
-        material.SetShaderParameter("rock_scree_normal_tex", screeNormal);
-        material.SetShaderParameter("rock_textures_enabled", 1.0f);
+        if (cliffDetail is not null && cliffNormal is not null && screeDetail is not null && screeNormal is not null)
+        {
+            material.SetShaderParameter("rock_cliff_detail_tex", cliffDetail);
+            material.SetShaderParameter("rock_cliff_normal_tex", cliffNormal);
+            material.SetShaderParameter("rock_scree_detail_tex", screeDetail);
+            material.SetShaderParameter("rock_scree_normal_tex", screeNormal);
+            material.SetShaderParameter("rock_textures_enabled", 1.0f);
+        }
+
+        var chalkDetail = GD.Load<Texture2D>("res://assets/terrain/cliffs/chalk_cliff_detail.png");
+        var chalkNormal = GD.Load<Texture2D>("res://assets/terrain/cliffs/chalk_cliff_normal.png");
+        if (chalkDetail is not null && chalkNormal is not null)
+        {
+            material.SetShaderParameter("chalk_cliff_detail_tex", chalkDetail);
+            material.SetShaderParameter("chalk_cliff_normal_tex", chalkNormal);
+            material.SetShaderParameter("coastal_cliff_textures_enabled", 1.0f);
+        }
     }
 
     private void ApplyRockOriginWrap(ShaderMaterial material)
@@ -817,7 +901,7 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter(ParamRainRippleTime, 0.0f);
     }
 
-    private void ApplyWaterMask(ShaderMaterial material)
+    private void ApplyWaterMask(ShaderMaterial material, bool isSea = false)
     {
         if (_inlandMask is { } inland)
         {
@@ -829,13 +913,14 @@ public sealed partial class TerrainWorld : Node3D
             material.SetShaderParameter("inland_enabled", true);
         }
 
-        if (_waterMask is null || _waterMaskTexture is null)
+        Texture2D? tex = isSea ? (_seaMaskTexture ?? _waterMaskTexture) : _waterMaskTexture;
+        if (_waterMask is null || tex is null)
         {
             material.SetShaderParameter("mask_enabled", 0.0f);
             return;
         }
 
-        material.SetShaderParameter("mask_tex", _waterMaskTexture);
+        material.SetShaderParameter("mask_tex", tex);
         material.SetShaderParameter("mask_rect", WaterMaskLoader.Rect(_waterMask, _renderOrigin));
         material.SetShaderParameter("mask_enabled", 1.0f);
     }
@@ -856,6 +941,7 @@ public sealed partial class TerrainWorld : Node3D
 
         SetTerrainParameter("map_rect", MapRect());
         ApplyRockOriginWrap(_material);
+        ApplyCoastalCliffUniforms(force: true);
         ApplyGroundDetailOriginWrap(_material);
         ApplyGroundDetailOriginWrap(_lowlandMaterial);
         GroundMaskCache.SetRenderOrigin(origin);
@@ -869,7 +955,7 @@ public sealed partial class TerrainWorld : Node3D
         ApplyWaterMask(_material);
         ApplyWaterMask(_lowlandMaterial);
         if (_seaNode?.MaterialOverride is ShaderMaterial seaMaterial)
-            ApplyWaterMask(seaMaterial);
+            ApplyWaterMask(seaMaterial, isSea: true);
         if (_seaMaterial is not null)
             ApplyWaterOrtho(_seaMaterial);
         if (_riverMaterial is not null)
@@ -912,7 +998,7 @@ public sealed partial class TerrainWorld : Node3D
         };
         _seaMaterial = shaderMaterial;
         ApplyWaterNormals(shaderMaterial);
-        ApplyWaterMask(shaderMaterial);
+        ApplyWaterMask(shaderMaterial, isSea: true);
         ApplyWaterEnvironment(shaderMaterial);
         ApplySeaVolumetricCloudUniforms(shaderMaterial);
         if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
