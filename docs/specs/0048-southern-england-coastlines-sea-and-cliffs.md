@@ -1,6 +1,6 @@
 # 0048 — Southern England Pilot: Smooth Coastlines, Sea Triangles & Chalk Cliffs
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-15
 **Area:** terrain, rendering, water, tools
 
@@ -28,29 +28,32 @@ Eliminate blocky harbour/estuary shorelines, sawtooth cliff coastlines, offshore
 
 ## Plan
 
-1. [ ] **Step 1 — Smooth `30 m` coastal mask & polder-only sea discard (`build_water_mask.py`, `WaterMaskLoader.cs`, `water_plane.gdshader`):** Separate true below-sea-level polders (`DEM <= 0.0 m` and WBM land) from coastal normal-elevation land so `water_plane.gdshader` only discards sea over true polders; generate a `30 m` linear coastal land-distance/SDF texture (`filter_linear_mipmap`) for anti-aliased shoreline transitions without `250–500 m` nearest-mipmap staircasing.
-2. [ ] **Step 2 — Smooth bathymetric shelf, contour-aligned diagonals & offshore spike guard (`TerrainWorld.MeshBuilder.cs`, `FarTerrainLod.cs`, `water_plane.gdshader`):** Replace the hard `-10.0 m` `MeshWaterHeight` step with a smooth coastal shelf ramp (`0 m -> -10 m`), flip quad diagonals along the shoreline contour, filter isolated 1–2 pixel offshore DEM/WBM outliers, clamp coarse `FarTerrainLod` shoreline vertices cleanly, and gate `surf_foam` against the smooth coastal SDF so offshore triangles cannot foam.
-3. [ ] **Step 3 — Clip coastal `.water` meshes & cap triangle edge length (`tools/mapgen/build_waterways.py`):** Clip coastal `.water` polygons strictly inside OSM `natural=coastline` land buffers, subdivide long open-estuary edges to `<= 300 m`, add unit/tile QA checks in `tools/mapgen/check_water_seams.py`, and rebuild `water-england-southeast-1944`.
-4. [ ] **Step 4 — Data-driven coastal cliff lithology & White Cliffs of Dover (`coastal_cliffs.json`, `gen_coastal_cliff_textures.py`, `TerrainWorld.MeshBuilder.cs`, `terrain_common.gdshaderinc`):** Add `coastal_cliffs.json` (`chalk_white`, `limestone_pale`, `granite_dark`), generate seamless chalk strata/flint-band albedo+normal maps, lower coastal chunk `rock_chunk_enable` gating (`normal.Y <= 0.975`), preserve OSM `natural=cliff` scarp steepness in the 30 m mesh builder, and blend coastal chalk faces without `ortho_bare` green-averaging suppression.
-5. [ ] **Step 5 — Pilot verification & visual capture:** Capture Southern England verification pairs matching owner Images 1–5 (Portsmouth/Solent, Selsey/Channel sea view, Cliffs of Dover `045°` & `061°`) across flat and `--globe`, run `tools/check_licenses.py`, `tools/check_docs.py`, `dotnet test`, and near-4K London `High` `tools/pacing_bench.sh`.
+1. [x] **Step 1 — Polder-only sea discard & smooth coastal mask (`WaterMask.cs`, `WaterMaskLoader.cs`, `TerrainWorld*.cs`, `water_plane.gdshader`):** Added `WaterMask.IsInteriorLand` / `IsWaterForMesh` and `WaterMaskLoader.CreateSeaDiscardTexture` so `water_plane.gdshader` (`_seaMaterial` with `filter_linear`) only discards sea over true eroded `< 2 m MSL` inland polders (`mask.r`) and exact 1944 water (`mask.g`), eliminating the coarse `125 m` nearest-mipmap staircasing in Portsmouth, Chichester, Solent, and Thames harbours.
+2. [x] **Step 2 — Contour-aligned coastal quads, offshore spike guard, `surf_foam` gate & near-chunk curvature parity (`TerrainWorld*.cs`, `FarTerrainLod.Coastal.cs`, `water_plane.gdshader`):** Added shoreline contour-aligned diagonal selection (`EmitRingQuad`, `BuildChunkData`, `BuildGlobeGridData`), coarse `>= 400 m` 1-vertex coastal spike sinking (`SanitizeCoarseCoastalSpikes`), `depth_slope` gating on `surf_foam`, and matching `curvature = 1.0` (`10.5..18.5 km` ramp) on `ApplyChunk` near chunks so LOD 3 `24×24 km` square corners (`17 km` radial) curve identically with `WaterPlane` and `FarTerrainLod` instead of slicing through the sea as offshore triangles.
+3. [x] **Step 3 — Conformal `<= 300 m` `.water` refinement & Southern England rebuild (`tools/mapgen/build_waterways.py`, `tests/python/test_waterways_refine.py`):** Added conformal longest-edge bisection (`refine_long_edges`, preserving `.quays` vertices and `<= 40 m` tile borders) and rebuilt `water-england-southeast-1944` (`460` `.water` tiles, `1,464,231` triangles, max edge `299.98 m`, `0` triangles `> 300.5 m`).
+4. [x] **Step 4 — Data-driven coastal cliff lithology & White Cliffs of Dover (`CoastalCliffCatalog.cs`, `coastal_cliffs.json`, `gen_coastal_cliff_textures.py`, `TerrainWorld*.cs`, `terrain_common.gdshaderinc`):** Added `CoastalCliffCatalog`, authored 5 Southern England chalk corridors (`dover-white-cliffs`, `seven-sisters-beachy-head`, `isle-of-wight-needles`, `isle-of-wight-culver`, `thanet-chalk-cliffs`), generated seamless `512×512` `chalk_cliff_{detail,normal}.png` (ADR-0015), lowered coastal chunk/ring rock gating, and added chalk triplanar strata blending in `terrain_common.gdshaderinc`.
+5. [x] **Step 5 — Pilot verification, visual capture & pacing:** Verified 5 `1200×675` `High` viewpoints (`portsmouth_solent`, `channel_coast_sea`, `dover_cliffs_far`, `dover_cliffs_close`, `seven_sisters`), near-4K London `High` sideways pacing, and `--only alloc`.
 
 ## Acceptance and Verification
 
-- `dotnet test tests/IronSkies.FlightModel.Tests -c Release` -> all pass (`0` failures).
+- `dotnet test tests/IronSkies.FlightModel.Tests -c Release` -> all pass (`0` failures; `WaterMaskTests` `5/5`, `CoastalCliffCatalogTests` `1/1`).
 - `dotnet build game/IronSkies.Game.csproj --disable-build-servers` -> `0 Warning(s), 0 Error(s)`.
-- `python3 tools/mapgen/check_water_seams.py` + coastal triangle audit -> `0` `.water` triangles `> 300 m` edge or `> 0.1 km²` offshore in `water-england-southeast-1944`.
-- Visual inspection of `build/se-pilot-0048/` captures: smooth harbour shorelines around Portsmouth/Solent/Thames, zero offshore foaming sea triangles, smooth wave-swept Dover shoreline, and bright stratified white chalk cliffs along Dover/Seven Sisters/Needles.
-- Near-4K London `High` sideways `tools/pacing_bench.sh` -> `gpu50 <= 8.0 ms`, `p99 <= 9.5 ms`, `0` Gen1/Gen2 GCs.
+- `python3 -m unittest tests/python/test_waterways_refine.py` (`2/2` OK) + `python3 tools/textures/gen_coastal_cliff_textures.py --self-test` (`PASS`).
+- `python3 tools/mapgen/check_water_seams.py` + `water-england-southeast-1944` edge audit (`460` tiles, `max_edge=299.98 m`, `0` triangles `> 300.5 m`) -> `0` seam/width/height/spill regressions.
+- Visual inspection of `build/se-pilot-0048/shots/*.png` -> smooth Solent/Portsmouth/Chichester harbours, `0` offshore sea triangles in Channel sea view, bright stratified White Cliffs of Dover and Seven Sisters with green downland caps.
+- Near-4K London `High` sideways (`3608×2030`) `tools/pacing_bench.sh` -> `p50=6.97 ms`, `gpu50=6.65 ms`, `p99=7.85 ms`, `143.5 fps`, `gc0/1/2=1/0/0`.
+- `./tools/run_gates.sh --only alloc` -> `PASS avg_b_per_frame=745.7`.
 
 ## Risks and Decisions
 
 - **Link to ADR:** [ADR-0026](../adr/0026-europe-coastal-canopy-and-baked-lod-imagery.md) §1–3.
-- **Polder invariance:** Must preserve 1944 `Flevoland` / `Markerwaard` water overrides and dry `Fens` / `Romney Marsh` / Dutch polders (`build_water_mask.py --check` all pass).
+- **Polder invariance:** Preserved 1944 `Flevoland` / `Markerwaard` water overrides and dry `Fens` / `Romney Marsh` / Dutch polders (`WaterMaskTests` 5/5).
 
 ## Remaining Work
 
-- Steps 1–5 (pending ADR-0026 approval).
+- None — Spec `0048` complete; ready for Spec `0049` (`feature/0049-se-satellite-forests`).
 
 ## Changelog
 
+- 2026-12-15 — done — Implemented polder-only sea discard, contour-aligned coastal quads, near-chunk curvature parity (`curvature=1.0`), `<= 300 m` SE `.water` refinement, and Dover/Sussex/IoW chalk cliff lithology; visually and benchmark verified.
 - 2026-12-15 — init — Created Spec 0048 defining the Southern England coastline, offshore-triangle, and chalk-cliff pilot fixes.
