@@ -1,6 +1,6 @@
 # 0045 — Ground Photorealism Milestone B2: OSM/Structure Ground Mask Splatting & Per-Parcel Furrows
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-15
 **Area:** rendering, terrain, structures, textures, tools
 
@@ -30,20 +30,19 @@ Eliminate blurry `30–120 m` Sentinel-2 urban ground under cities (and pale mod
 ## Plan
 
 1. [x] Step 0 — Branch `feature/0045-ground-photorealism-b2`, author Spec 0045.
-2. [ ] Step 1 (B2-W1) — Implement engine-free `GroundSurfaceMaskRasterizer` (`512×512` mipmapped `RGBA8`, pooled buffers, `R` = building footprint + 8 m contact AO, `G` = urban courtyard lot density, `B` = road/rail verge corridor, `A` = industrial/rail-yard subtype) + `GroundSurfaceMaskRasterizerTests`.
-3. [ ] Step 2 (B2-W2) — Implement `TerrainGroundMaskCache` (`7×7` sliding `Texture2DArray` + `R8` lookup) and wire worker-thread cell mask rasterization + commit/evict hooks in `StructureStreamer` and `TerrainWorld` / `Main` / `MultiplayerMain`.
-4. [ ] Step 3 (B2-W3) — Create `tools/textures/gen_urban_ground_textures.py` (`--self-test`) producing `ground_detail_8_urban_residential` & `ground_detail_9_urban_industrial` + normals under ADR-0015, expand `GroundDetailSliceNames` to 10 slices, and integrate urban ground splatting, Sentinel-2 ghost suppression, building contact-AO, road verges, and world-locked per-parcel rotated furrows in `terrain_common.gdshaderinc`.
-5. [ ] Step 4 — Capture Milestone B2 screenshots (`normandy`, `normandy_low`, `london`, `vezins`, `normandy_rain`), inspect via `read_file`, run `pacing_bench.sh` on near-4K London `High` sideways, update Spec/Wiki/ROADMAP, run `./tools/run_gates.sh --changed HEAD~1` on merged `main`, and push.
+2. [x] Step 1 (B2-W1) — Implement engine-free `GroundSurfaceMaskRasterizer` (`512×512` mipmapped `RGBA8`, pooled buffers, `R` = building footprint + 8 m contact AO, `G` = urban courtyard lot density, `B` = road/rail verge corridor, `A` = industrial/rail-yard subtype) + `GroundSurfaceMaskRasterizerTests`.
+3. [x] Step 2 (B2-W2) — Implement `TerrainGroundMaskCache` (`7×7` sliding `Texture2DArray` + `R8` lookup) and wire worker-thread cell mask rasterization + commit/evict hooks in `StructureStreamer` and `TerrainWorld` / `Main` / `MultiplayerMain`.
+4. [x] Step 3 (B2-W3) — Create `tools/textures/gen_urban_ground_textures.py` (`--self-test`) producing `ground_detail_8_urban_residential` & `ground_detail_9_urban_industrial` + normals under ADR-0015, expand `GroundDetailSliceNames` to 10 slices, and integrate urban ground splatting, Sentinel-2 ghost suppression, building contact-AO, road verges, and world-locked per-parcel rotated furrows in `terrain_common.gdshaderinc`.
+5. [x] Step 4 — Capture Milestone B2 screenshots (`normandy`, `normandy_low`, `london`, `vezins`, `normandy_rain`), inspect via `read_file`, run `pacing_bench.sh` on near-4K London `High` sideways, update Spec/Wiki/ROADMAP, run `./tools/run_gates.sh --changed HEAD~1` on merged `main`, and push.
 
 ## Acceptance and Verification
 
-- `dotnet test tests/IronSkies.FlightModel.Tests -c Release --filter GroundSurfaceMaskRasterizerTests`
-- `python3 tools/textures/gen_urban_ground_textures.py --self-test`
-- `dotnet build game/IronSkies.Game.csproj --disable-build-servers`
-- `python3 tools/check_licenses.py && python3 tools/check_docs.py && python3 tools/check_file_sizes.py`
-- Visual A/B inspection of `build/ground-photorealism-b2/{normandy,normandy_low,london,vezins,normandy_rain}.png` vs Milestone A & B1 baselines.
-- Near-4K London `High` sideways `tools/pacing_bench.sh` (`gpu50 <= 8.0 ms`, `p99 <= 9.5 ms`, `gc1/2 == 0`).
-- `./tools/run_gates.sh --changed HEAD~1` passes cleanly on merged `main`.
+- `dotnet test tests/IronSkies.FlightModel.Tests -c Release --filter "GroundSurfaceMaskRasterizerTests|FleetEnvelopeTests"` -> `Passed: 188/188` (`GroundSurfaceMaskRasterizerTests` 4/4).
+- `python3 tools/textures/gen_urban_ground_textures.py --self-test` -> PASS (`8_urban_residential`: `dc_err=0.0000`, `std=0.110`, `seam_excess=-4.33/255`, `smooth_seam=2.16/255`, `nlen_err=0.0063`; `9_urban_industrial`: `dc_err=0.0000`, `std=0.108`, `seam_excess=-3.08/255`, `smooth_seam=2.07/255`, `nlen_err=0.0064`).
+- `dotnet build game/IronSkies.Game.csproj --disable-build-servers` -> `0 Warning(s), 0 Error(s)`.
+- `python3 tools/check_licenses.py && python3 tools/check_docs.py && python3 tools/check_file_sizes.py` -> PASS (`0` doc issues, all assets registered, `857` files checked `<= 1200` cap / `38` baselined).
+- Visual inspection of `build/ground-photorealism-b2/{normandy,normandy_low,london,vezins,normandy_rain}.png` (`1200×675` `High`, `0` shader errors, `10-biome ground micro-detail atlas` loaded): grounded building contact-AO cradles in London and Vezins/Normandy farms, cobble/flagstone residential & industrial town courtyards (`slices 8–9`), Sentinel-2 modern white-roof suppression inside cities with runway aprons guarded, road/rail verge shoulders (`slice 7`), and distinct rotated per-parcel agricultural furrows across Normandy.
+- Near-4K London `High` sideways `tools/pacing_bench.sh` (`spit-side-london-clear`, `3608×2030`, `2145` frames, VSync off): **`gpu50 = 6.69 ms` (`<= 8.0 ms`), `p50/p95/p99/max = 6.99/7.41/7.88/8.89 ms` (`p99 <= 9.5 ms`), `fps = 143.0`, `spike = 0.42 ms`, `>1.5x = 0.0%`, `gc0/1/2 = 1/0/0`** (`+0.02 ms` over Milestone A `6.67 ms`).
 
 ## Risks and Decisions
 
@@ -52,8 +51,9 @@ Eliminate blurry `30–120 m` Sentinel-2 urban ground under cities (and pale mod
 
 ## Remaining Work
 
-- Steps 1–4 above.
+- None (Milestone B2 complete; optional `2–4 m/px` airfield ortho packs remain separate/deferred).
 
 ## Changelog
 
 - 2026-12-15 — init — Created Spec 0045 on `feature/0045-ground-photorealism-b2` to deliver Milestone B2 of [ADR-0025](../adr/0025-ground-photorealism-pipeline.md).
+- 2026-12-15 — done — Implemented `GroundSurfaceMaskRasterizer`, `TerrainGroundMaskCache` + `StructureStreamer`/`TerrainWorld` hooks, urban slices 8–9 (`gen_urban_ground_textures.py`), shader urban splatting/ghost suppression/contact-AO/road verges/rotated `10,240 m` Voronoi arable furrows (`terrain_common.gdshaderinc`), visual capture review, and near-4K London `High` benchmark (`gpu50=6.69 ms`, `143.0 fps`).

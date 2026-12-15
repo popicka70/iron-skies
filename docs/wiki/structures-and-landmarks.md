@@ -23,6 +23,7 @@ related_specs:
   - "0025"
   - "0040"
   - "0043"
+  - "0045"
 ---
 
 # World Structures & Historical Landmarks
@@ -45,6 +46,7 @@ Compact L2 operational guide for continental OSM structures (`0009`/`0010`) and 
 - **Dam calibration, reservoirs & flood waves (`game/assets/structures/dams.json`, `DamHydrology.cs`, `DamReservoirAndFloodRenderer.cs`):** All 7 dams load waterline/crest overrides and reservoir/flood tuning from `dams.json`. Demolished historical 1944 reservoirs (`barrage-de-vezins`, `barrage-de-la-roche-qui-boit`) and upstream gap seals behind dam faces are restored from DEM contours (`ReservoirGrid.BuildContour`), clamped cleanly at the wall plane, while breached bays spawn cascading waterfalls (`flood_water.gdshader`) and terrain-following valley flood waves (`FloodChannel.TraceValley`) that draw down the lake, immerse aircraft/ordnance via `CarvedTerrain.DynamicWaterSampler`, and collapse flooded downstream buildings (`StepDamFloodDestruction`).
 - **No riverborne OSM buildings (`StructureStreamer.cs`, `WaterwayData.cs`, `era/england.toml`):** `StructureStreamer.Decode()` skips generic instanced/baked buildings whose centre lies inside an installed `WaterwayData` (`WS01`) polygon (`WaterwayData.Tile.ContainsPoint`), while `england.toml` adds pre-`[keep]` `[drop]` tags for ships/houseboats/floating piers (`building=ship|houseboat|bridge`, `man_made=pier`, `floating=yes`), keeping authored landmarks and bridge decks intact.
 - **PBR structure & network atlases (`StructureStreamer.MaterialsAndVisibility.cs`, ADR-0025 / spec 0043):** L0/L1 buildings (`< 3.4 km` albedo, `< 1.35 km` normals) and roads/rail/masonry (`< 2.2 km` albedo, `< 0.9 km` normals) lazily load project-original `512²` `Texture2DArray`s from `game/assets/structures/textures/` (skipped on `headless`; `LICENSE-ASSETS.md`) with weathered `ColourTable` luma/chroma clamping; `network_cull_back_opaque.gdshader` uses noise-feathered matte verges with strictly `0` `discard`/`ALPHA` to preserve Early-Z, and L2 `structure_block_opaque.gdshader` skips texture arrays.
+- **Worker-rasterized ground surface masks (`GroundSurfaceMaskRasterizer.cs` -> `TerrainGroundMaskCache.cs`, ADR-0025 / spec 0045):** `StructureStreamer`'s worker thread rasterizes non-empty `2 km` `StructureCell.Data` cells via pooled `ArrayPool<byte>` scratch and preallocated `byte[1_398_100]` mip buffers into a `512×512` `RGBA8` contact-AO (`R`), urban courtyard (`G`), road/rail verge (`B`), and industrial (`A`) mask committed into TerrainWorld's `7×7` sliding `Texture2DArray` (`0 B` steady-state LOH, `null`/zero GPU memory for empty sea/rural cells).
 
 ## Key Entry Points
 
