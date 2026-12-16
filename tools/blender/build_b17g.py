@@ -15,6 +15,7 @@ Fast geometry check (no 4K bake):
 """
 from __future__ import annotations
 
+import json
 import math
 import os
 import shutil
@@ -85,10 +86,17 @@ BALL_TURRET_S = 10.35
 RADIO_HATCH_S = 10.65
 WAIST_PORT_S = 13.80
 WAIST_STBD_S = 14.25
-FIN_LE_S = 17.80
-RUDDER_HINGE_S = 21.00
 FUSELAGE_END_S = 21.82
 TAIL_TURRET_END_S = 22.74
+
+# Vertical fin / rudder from the T.O. 01-20EF-2 side elevation (profiles.json):
+# outer outline per height plus the drawing's slanted rudder hinge line
+# (s = 20.2324 + 0.07019*z, top seam z = 3.340, bottom edge z = 0.120).
+RUDDER_TOP_Z = 3.340
+RUDDER_BOTTOM_Z = 0.120
+RUDDER_HINGE_GAP = 0.008
+RUDDER_HINGE_SLOPE = 0.07019
+RUDDER_HINGE_INTERCEPT = 20.2324
 
 # Fuselage envelope curves from T.O. 01-20EF-2 side/plan masks
 FUSELAGE_TOP = Curve(
@@ -753,6 +761,139 @@ def tail_panel_loft(name: str, xs: list[float], c0: float, c1: float, exterior, 
     return loft(name, rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=34.0)
 
 
+# ---------------------------------------------------------------------------
+# Fin/rudder outline from the public-domain T.O. 01-20EF-2 side drawing
+# ---------------------------------------------------------------------------
+
+
+def _load_fin_outline() -> list[tuple[float, float, float]]:
+    """(z, leading-edge s, trailing-edge s) of the fin/rudder from profiles.json."""
+    path = Path(__file__).resolve().parents[2] / "art" / "aircraft" / ID / "profiles.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rows: list[tuple[float, float, float]] = []
+    for row in data["side"]["rows"]:
+        z = float(row["z"]) + SIDE_DZ
+        if z < 0.05 or z > 3.80:
+            continue
+        runs = [run for run in row["runs"] if run[0] > 10.0 and run[1] >= 15.0]
+        if not runs:
+            continue
+        le_s, te_s = max(runs, key=lambda run: run[1] - run[0])
+        if te_s > 22.2 or le_s >= te_s:
+            continue
+        rows.append((z, float(le_s), float(te_s)))
+    rows.sort()
+    if len(rows) > 4:
+        # 3-row box filter takes the 1 cm scan staircase out without moving the outline.
+        zs = [r[0] for r in rows]
+        les = [r[1] for r in rows]
+        tes = [r[2] for r in rows]
+        rows = [
+            (
+                zs[i],
+                sum(les[max(0, i - 1):min(len(rows), i + 2)]) / (min(len(rows), i + 2) - max(0, i - 1)),
+                sum(tes[max(0, i - 1):min(len(rows), i + 2)]) / (min(len(rows), i + 2) - max(0, i - 1)),
+            )
+            for i in range(len(rows))
+        ]
+    return rows
+
+
+_FIN_OUTLINE = _load_fin_outline()
+_FIN_TOP_Z = _FIN_OUTLINE[-1][0]
+
+# Maximum fin/rudder airfoil thickness by height (front-view width ~0.36 m; the
+# T.O. front elevation is schematic, so the section stays the explicit 0.18-0.36 m
+# bound recorded in validation.md and tapers into the rounded cap).
+_FIN_WIDTHS = [
+    (0.10, 0.20), (0.45, 0.29), (0.95, 0.355), (1.70, 0.36),
+    (2.50, 0.35), (3.00, 0.33), (RUDDER_TOP_Z, 0.28), (3.50, 0.23),
+    (3.62, 0.17), (3.70, 0.10), (_FIN_TOP_Z, 0.05),
+]
+
+
+def fin_outline_at(z: float) -> tuple[float, float]:
+    if z <= _FIN_OUTLINE[0][0]:
+        return _FIN_OUTLINE[0][1], _FIN_OUTLINE[0][2]
+    if z >= _FIN_OUTLINE[-1][0]:
+        return _FIN_OUTLINE[-1][1], _FIN_OUTLINE[-1][2]
+    lo, hi = 0, len(_FIN_OUTLINE) - 1
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if _FIN_OUTLINE[mid][0] <= z:
+            lo = mid
+        else:
+            hi = mid
+    z0, le0, te0 = _FIN_OUTLINE[lo]
+    z1, le1, te1 = _FIN_OUTLINE[hi]
+    t = (z - z0) / max(z1 - z0, 1e-6)
+    return le0 + (le1 - le0) * t, te0 + (te1 - te0) * t
+
+
+def fin_thick(z: float) -> float:
+    for i in range(len(_FIN_WIDTHS) - 1):
+        z0, t0 = _FIN_WIDTHS[i]
+        z1, t1 = _FIN_WIDTHS[i + 1]
+        if z0 <= z <= z1:
+            return t0 + (t1 - t0) * (z - z0) / (z1 - z0)
+    return _FIN_WIDTHS[-1][1] if z >= _FIN_WIDTHS[-1][0] else _FIN_WIDTHS[0][1]
+
+
+def rudder_hinge_s(z: float) -> float:
+    return RUDDER_HINGE_INTERCEPT + RUDDER_HINGE_SLOPE * z
+
+
+def _naca_fin_ring(z: float, le_s: float, te_s: float, f0: float, f1: float, panels: int = 10,
+                   thickness: float | None = None):
+    """Closed cross-section loop for the full fin/rudder airfoil between chord
+    fractions f0..f1 (0 = leading edge, 1 = trailing edge)."""
+    chord = max(te_s - le_s, 0.02)
+    le_y = _y(le_s)
+    t_max = fin_thick(z) if thickness is None else thickness
+    thick_frac = max(t_max, 0.004) / chord
+    fs = [f0 + (f1 - f0) * (1.0 - math.cos(math.pi * i / panels)) / 2.0 for i in range(panels + 1)]
+    upper = []
+    lower = []
+    for xc in fs:
+        half = naca_offset(0.0, 0.4, thick_frac, xc)[1] * chord
+        y = le_y - xc * chord
+        upper.append((half, y, z))
+        lower.append((-half, y, z))
+    if f0 <= 1e-6:
+        # Leading-edge point is shared by both surfaces; keep one copy.
+        return upper + list(reversed(lower[1:]))
+    return upper + list(reversed(lower))
+
+
+def _rudder_ring(z: float, le_s: float, te_s: float, panels: int = 8, nose_segments: int = 6):
+    """Rudder cross-section: aft part of the fin airfoil with a rounded nose on
+    the hinge line (apex on the drawing's slanted hinge station)."""
+    chord = max(te_s - le_s, 0.06)
+    thick_frac = fin_thick(z) / chord
+    s_nose = rudder_hinge_s(z) + 0.5 * RUDDER_HINGE_GAP
+    f = max(0.02, min(0.97, (s_nose - le_s) / chord))
+    for _ in range(5):
+        half = naca_offset(0.0, 0.4, thick_frac, f)[1] * chord
+        f = max(0.02, min(0.97, (s_nose + half - le_s) / chord))
+    s_center = le_s + f * chord
+    half = naca_offset(0.0, 0.4, thick_frac, f)[1] * chord
+    fs = [f + (1.0 - f) * (1.0 - math.cos(math.pi * i / panels)) / 2.0 for i in range(panels + 1)]
+    upper = []
+    lower = []
+    for xc in fs:
+        yt = naca_offset(0.0, 0.4, thick_frac, xc)[1] * chord
+        y = _y(le_s + xc * chord)
+        upper.append((yt, y, z))
+        lower.append((-yt, y, z))
+    nose = []
+    for k in range(1, nose_segments):
+        phi = math.pi * k / nose_segments
+        xlat = -half * math.cos(phi)
+        s = s_center - half * math.sin(phi)
+        nose.append((xlat, _y(s), z))
+    return upper + list(reversed(lower)) + nose
+
+
 def build_surfaces(exterior, mats):
     mat = mats["airframe"]
     t_break = WING_BREAK_X / SPAN_HALF
@@ -818,75 +959,70 @@ def build_surfaces(exterior, mats):
         set_part_tag(el, 5)
         parent_keep(el, el_node)
 
-    # --- Smoothly Filleted Tall Swept B-17G Vertical Fin & Separated Rudder ---
-    # Upper leading-edge stations refined against T.O. 01-20EF-2 side silhouette!
-    stations_z = [
-        (0.10, 12.00, 22.10),
-        (0.18, 13.00, 22.02),
-        (0.30, 14.00, 21.94),
-        (0.42, 15.00, 21.86),
-        (0.58, 16.00, 21.76),
-        (0.90, 17.05, 21.62),
-        (1.68, 18.02, 21.48),
-        (2.48, 18.72, 21.34),
-        (3.20, 19.22, 21.18),
-        (3.62, 19.68, 20.98),
-        (3.74, 20.15, 20.74),
+    # --- T.O. 01-20EF-2 Tall S-Curved Dorsal Fin & Shared-Airfoil Rudder ---
+    # Fixed fin below RUDDER_TOP_Z follows the drawing's rounded cap and stops
+    # at its slanted hinge line; above RUDDER_TOP_Z the fixed fin cap overhangs
+    # the rudder top (drawing seam at z = 3.34). The rudder is the aft part of
+    # the same continuous airfoil with a rounded nose on the hinge line; both
+    # are lofted from the digitised profiles.json outline, not typed stations.
+    hinge_gap_half = 0.5 * RUDDER_HINGE_GAP
+    fin_zs = [
+        0.10, 0.16, 0.24, 0.34, 0.46, 0.60, 0.78, 1.00,
+        1.28, 1.60, 1.95, 2.30, 2.65, 2.95, 3.15, 3.28,
+        RUDDER_TOP_Z - 0.002,
     ]
-    fin_widths = [
-        (0.10, 0.22), (0.42, 0.30), (0.90, 0.36), (1.68, 0.36),
-        (2.48, 0.35), (3.20, 0.30), (3.62, 0.20), (3.74, 0.06),
-    ]
-
-    def fin_thick(z: float) -> float:
-        for i in range(len(fin_widths) - 1):
-            z0, t0 = fin_widths[i]
-            z1, t1 = fin_widths[i + 1]
-            if z0 <= z <= z1:
-                return t0 + (t1 - t0) * (z - z0) / (z1 - z0)
-        return fin_widths[-1][1] if z >= fin_widths[-1][0] else fin_widths[0][1]
-
-    hinge_y = _y(RUDDER_HINGE_S)
     fin_rings = []
-    for z, le_s, te_s in stations_z:
-        le_y = _y(le_s)
-        te_y = max(_y(te_s), hinge_y + 0.008) if z < 3.55 else _y(te_s)
-        chord = max(le_y - te_y, 0.08)
-        thick_frac = fin_thick(z) / chord
-        xs = [0.5 * (1.0 - math.cos(math.pi * i / 12.0)) for i in range(13)]
-        fin_rings.append(
-            [(naca_offset(0.0, 0.4, thick_frac, xc)[1] * chord, le_y - xc * chord, z) for xc in xs]
-            + [(-naca_offset(0.0, 0.4, thick_frac, xc)[1] * chord, le_y - xc * chord, z) for xc in reversed(xs[1:])]
-        )
+    for z in fin_zs:
+        le_s, te_s = fin_outline_at(z)
+        s_split = rudder_hinge_s(z) - hinge_gap_half
+        s_split = min(max(s_split, le_s + 0.12), te_s - 0.08)
+        f_split = min(max((s_split - le_s) / (te_s - le_s), 0.05), 0.95)
+        fin_rings.append(_naca_fin_ring(z, le_s, te_s, 0.0, f_split, panels=10))
+    cap_zs = [
+        RUDDER_TOP_Z, 3.42, 3.50, 3.57, 3.63, 3.68, 3.71, _FIN_TOP_Z,
+    ]
+    for z in cap_zs:
+        if z > _FIN_TOP_Z + 1e-4:
+            continue
+        le_s, te_s = fin_outline_at(z)
+        fin_rings.append(_naca_fin_ring(z, le_s, te_s, 0.0, 1.0, panels=10))
+    # The highest raster row of profiles.json still spans ~0.4 m of chord; close
+    # the cap on a smooth elliptical dome (true apex ~2 cm higher, as read from
+    # the drawing's curved cap) so the loft does not end in a flat plate.
+    top_le, top_te = fin_outline_at(_FIN_TOP_Z)
+    cap_center = 0.5 * (top_le + top_te)
+    cap_half = 0.5 * (top_te - top_le)
+    cap_top_thick = fin_thick(_FIN_TOP_Z)
+    dome_h = 0.020
+    for u in (0.40, 0.65, 0.82, 0.93, 0.98, 0.999):
+        z = _FIN_TOP_Z + dome_h * u
+        half = max(cap_half * math.sqrt(max(0.0, 1.0 - u * u)), 0.01)
+        t_ring = max(cap_top_thick * (half / max(cap_half, 1e-4)), 0.004)
+        fin_rings.append(_naca_fin_ring(
+            z, cap_center - half, cap_center + half, 0.0, 1.0, panels=10, thickness=t_ring))
     fin_obj = loft("Fin", fin_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=34.0)
     set_part_tag(fin_obj, 4)
 
-    # Cleanly separated Rudder (physical 8 mm hinge gap -> zero Z-fighting!)
-    root_z = 0.20
-    hinge_z = 0.5 * (root_z + 3.55)
+    # Rudder: hinged on the slanted drawing line, bottom edge on the tailcone line.
+    rudder_top = RUDDER_TOP_Z - 0.006
+    rudder_zs = [
+        RUDDER_BOTTOM_Z, 0.18, 0.26, 0.36, 0.48, 0.62, 0.80, 1.00,
+        1.26, 1.55, 1.85, 2.15, 2.45, 2.72, 2.95, 3.12, 3.25, rudder_top,
+    ]
+    hinge_z = 0.5 * (RUDDER_BOTTOM_Z + rudder_top)
+    hinge_y = _y(rudder_hinge_s(hinge_z))
     rudder_node = empty("Rudder", (0.0, hinge_y, hinge_z), exterior)
-    rudder_levels = [root_z + (3.55 - root_z) * i / 10.0 for i in range(11)]
     rudder_rings = []
-    pts_z = [p[0] for p in stations_z]
-    for z in rudder_levels:
-        i = max(0, min(len(pts_z) - 2, next((k for k, v in enumerate(pts_z) if v >= z), 1) - 1))
-        f = (z - pts_z[i]) / max(pts_z[i + 1] - pts_z[i], 1e-6)
-        le_s = stations_z[i][1] + (stations_z[i + 1][1] - stations_z[i][1]) * f
-        te_s = stations_z[i][2] + (stations_z[i + 1][2] - stations_z[i][2]) * f
-        le_y_full, te_y = _y(le_s), _y(te_s)
-        r_le_y = min(hinge_y - 0.006, le_y_full - 0.08)
-        r_chord = max(r_le_y - te_y, 0.06)
-        half_w = 0.40 * fin_thick(z)
-        rudder_rings.append([
-            (half_w * math.sin(t), r_le_y - r_chord * (1.0 - math.cos(t)) * 0.5, z)
-            for t in (math.tau * k / 20 for k in range(20))
-        ])
+    for z in rudder_zs:
+        le_s, te_s = fin_outline_at(z)
+        rudder_rings.append(_rudder_ring(z, le_s, te_s))
     rudder_mesh = loft("RudderSurface", rudder_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=34.0)
     set_part_tag(rudder_mesh, 5)
     parent_keep(rudder_mesh, rudder_node)
 
     for z_h in (0.75, 1.75, 2.75):
-        box(f"FinHinge_{z_h:.1f}", (0.0, hinge_y, z_h), (0.14, 0.06, 0.028), exterior, mats["metal_strut"])
+        s_h = rudder_hinge_s(z_h)
+        box(f"FinHinge_{z_h:.1f}", (0.0, _y(s_h), z_h), (0.14, 0.06, 0.028), exterior, mats["metal_strut"])
 
 
 # ---------------------------------------------------------------------------

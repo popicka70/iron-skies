@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-14
+updated: 2026-12-16
 covers:
   - "art/aircraft/**"
   - "tools/blueprint_score.py"
@@ -32,6 +32,7 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
 - **Discard cartoonish source silhouettes:** Owner rejected old exaggerated/bubble-canopy `tempest-v` imagery in favor of verified 3-view blueprints and accurate 3D geometry.
 - **Control-surface & spinner proportionality:** Verify ailerons, canopies, gear doors, and spinners against 3D views (Gallery multi-angle captures) — several early fighters (`spitfire`, `p38j`, `p51d`) needed re-measured aileron chords and canopy rails.
 - **Mask flood-fill traps (`docs/agent-orchestration.md`):** Always inspect regenerated masks-on-source overlays, not just final IoU numbers; blueprint dimension lines touching outlines can leak into masks and fool naive IoU checks.
+- **Fin/rudder continuity (B-17G, 2026-12-16):** Build the fixed fin and rudder from the digitised outline as one continuous airfoil split at the drawing's slanted hinge; keep the cap overhang seam, close the top raster row with a dome, update the skin curves and `FleetExteriorKinematicsModel` hinge axis together, and keep fin markings forward of the gap. Erase cap extension lines back to the drawn arc before trusting the mask (side IoU 0.932 -> 0.957).
 
 ## Key Entry Points
 

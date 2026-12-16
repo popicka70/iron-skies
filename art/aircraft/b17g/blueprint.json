@@ -260,11 +260,11 @@
         "line": [
           840,
           2113,
-          1305,
-          1948
+          1249,
+          1987
         ],
-        "width": 8,
-        "why": "side: diagonal 19'-1\" height extension; erase it so the concave dorsal curve, not the straight leader, seals the mask"
+        "width": 6,
+        "why": "side: 19'-1\" height extension leader from the fuselage up to the fin leading edge (stopped short of the drawn outline)"
       },
       {
         "rect": [
@@ -654,24 +654,96 @@
             2025
           ],
           [
-            1268,
+            1262,
             1980
           ],
           [
-            1290,
+            1265,
+            1974
+          ],
+          [
+            1269,
+            1969
+          ],
+          [
+            1274,
+            1964
+          ],
+          [
+            1279,
+            1959
+          ],
+          [
+            1285,
+            1954
+          ],
+          [
+            1292,
             1950
           ],
           [
-            1310,
-            1940
+            1298,
+            1947
           ],
           [
-            1328,
+            1306,
             1945
           ],
           [
-            1342,
-            1972
+            1316,
+            1944
+          ],
+          [
+            1327,
+            1943
+          ],
+          [
+            1335,
+            1944
+          ],
+          [
+            1340,
+            1946
+          ],
+          [
+            1345,
+            1948
+          ],
+          [
+            1350,
+            1951
+          ],
+          [
+            1355,
+            1955
+          ],
+          [
+            1360,
+            1959
+          ],
+          [
+            1365,
+            1963
+          ],
+          [
+            1370,
+            1968
+          ],
+          [
+            1375,
+            1974
+          ],
+          [
+            1380,
+            1980
+          ],
+          [
+            1385,
+            1989
+          ],
+          [
+            1388,
+            1998
           ],
           [
             1362,
@@ -711,7 +783,76 @@
           ]
         ],
         "value": 0,
-        "why": "side: ink the open dorsal-fin/fillet interior inside the drawn S-curve, rounded cap and rudder trailing edge; the erased dimension leader must no longer provide the closure"
+        "why": "side: ink the open dorsal-fin/fillet interior inside the drawn S-curve, rounded cap and rudder trailing edge; the top arc follows the drawn cap"
+      },
+      {
+        "rect": [
+          1297,
+          1900,
+          1306,
+          1945
+        ],
+        "why": "side: vertical dimension extension line protruding above the fin cap (left)"
+      },
+      {
+        "rect": [
+          1352,
+          1900,
+          1358,
+          1953
+        ],
+        "why": "side: vertical dimension extension line protruding above the fin cap (right)"
+      },
+      {
+        "rect": [
+          1326,
+          1900,
+          1348,
+          1943
+        ],
+        "why": "side: shallow 19'-1\" height leader passing above the fin cap"
+      },
+      {
+        "rect": [
+          1348,
+          1900,
+          1482,
+          1948
+        ],
+        "why": "side: height extension lines and arrowheads leaving the fin cap to the right"
+      },
+      {
+        "polygon": [
+          [
+            1337,
+            1944
+          ],
+          [
+            1352,
+            1900
+          ],
+          [
+            1482,
+            1900
+          ],
+          [
+            1482,
+            1948
+          ],
+          [
+            1344,
+            1948
+          ],
+          [
+            1341,
+            1946
+          ],
+          [
+            1339,
+            1945
+          ]
+        ],
+        "why": "side: horizontal 19'-1\" extension line merged with the fin cap top, trimmed back to the rounded outline"
       },
       {
         "rect": [

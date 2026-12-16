@@ -246,7 +246,10 @@ public static class FleetExteriorKinematicsModel
         slidingCanopyTravelM: 0.0f,
         aileronLeft: H(0.9958f, -0.0769f, 0.0489f, 0.0f, -0.004f, 0.101f),
         elevatorLeft: H(0.9989f, -0.0436f, -0.0196f),
-        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        // Slanted rudder hinge line from the T.O. 01-20EF-2 drawing
+        // (Blender s = 20.2324 + 0.07019*z -> Godot +Y up with +0.07019 in +Z aft);
+        // the Rudder node origin sits on the hinge axis, so pivot stays zero.
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.07019f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.707f, -3.220f, -3.041f, -0.100f),
         thirdWheel: W(0.327f, 0.0f, -1.720f, 14.803f));

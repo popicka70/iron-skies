@@ -914,13 +914,14 @@ Shape notes and the drawing delta:
   photograph-like silhouette whose white star and codes punch through the
   black fill; the first B-17G pass traced it and got a side mask with the fin
   and tailplane missing (IoU 0.543). The card is kept only as a variant/paint
-  cross-check. The side clean removes the diagonal 19'-1" height leader, the
-  48'-2.92"/16'-2" cap-extension line, the 51'/48'/74' tail extension stubs
-  and the sloped ground line; the true fin/fillet interior is inked inside its
-  open drawn outline. The plan proof was rechecked after the change and its
-  existing dimension erases leave both rounded tips, all four nacelles and the
-  fuselage outline intact. Masks: side 22.78 x 6.15 m, plan
-  22.78 x 31.63 m; **side IoU 0.932, top 0.949** (front 0.392, reported
+  cross-check. The side clean removes the 19'-1" height leaders (including the
+  horizontal extension touching the fin cap), the 48'-2.92"/16'-2"
+  cap-extension ink, the 51'/48'/74' tail extension stubs and the sloped
+  ground line; the true fin/fillet interior and rounded cap arc are inked
+  inside the open drawn outline. The plan proof was rechecked after the change
+  and its existing dimension erases leave both rounded tips, all four
+  nacelles and the fuselage outline intact. Masks: side 22.78 x 6.01 m, plan
+  22.78 x 31.63 m; **side IoU 0.957, top 0.953** (front 0.453, reported
   only because the sheet draws four propeller discs and the gear down).
 - **Attitude: measured, not assumed.** The side elevation is drawn on the
   **fuselage datum**, not in the three-point stance: the dash-dot datum runs
@@ -943,9 +944,13 @@ Shape notes and the drawing delta:
   narrowing to a rounded tail cone. The rear fuselage top rises into a long,
   thin dorsal fin/fillet: the corrected drawing has an S-curved fairing into
   a rounded cap, not the straight diagonal that the height leader previously
-  sealed into the mask. Fin top is c. 3.74 m above the thrust line, with the
-  tailplane near the datum (z c. 0.75 m). The T.O. front view does not
-  dimension its section, so the loft uses a 0.18–0.36 m physical thickness
+  sealed into the mask. Fin top is c. 3.74 m above the thrust line (rounded
+  cap closure above the 3.72 m top extracted row), with the tailplane near the
+  datum (z c. 0.75 m). The rudder is the aft part of the same continuous
+  airfoil on the drawing's slanted hinge line (s = 20.2324 + 0.07019 z,
+  top seam z = 3.34 m, bottom z = 0.12 m), with a rounded nose, 8 mm gap and
+  the fixed fin cap overhanging above the rudder top. The T.O. front view does
+  not dimension its section, so the loft uses a 0.18–0.36 m physical thickness
   (0.35 m at the root; 0.356 m measured full-width bound), not a percentage of
   the 10.9 m long side-view chord. The side drawing is windowed over the fin,
   nacelles, turrets, glazing frames and ground/leader ink; the plan half-width

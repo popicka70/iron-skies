@@ -34,6 +34,7 @@ Usage:
 
 from __future__ import annotations
 
+import json
 import math
 import sys
 from pathlib import Path
@@ -93,9 +94,43 @@ _TAIL_X = np.array([0.35, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 6.55], dtype=np.fl
 _TAIL_LE_Y = (COG_S - np.array([17.40, 17.40, 17.65, 17.90, 18.15, 18.39, 18.65, 18.88], dtype=np.float32)).astype(np.float32)
 _TAIL_TE_Y = (COG_S - np.array([20.70, 20.69, 20.62, 20.54, 20.46, 20.39, 20.29, 19.98], dtype=np.float32)).astype(np.float32)
 
-_FIN_Z = np.array([0.10, 0.18, 0.30, 0.42, 0.58, 0.90, 1.68, 2.48, 3.20, 3.62, 3.74], dtype=np.float32)
-_FIN_LE_Y = (COG_S - np.array([12.00, 13.00, 14.00, 15.00, 16.00, 17.05, 18.02, 18.72, 19.22, 19.68, 20.15], dtype=np.float32)).astype(np.float32)
-_FIN_TE_Y = (COG_S - np.array([22.10, 22.02, 21.94, 21.86, 21.76, 21.62, 21.48, 21.34, 21.18, 20.98, 20.74], dtype=np.float32)).astype(np.float32)
+def _load_fin_skin_curves():
+    """Fin/rudder outline from the committed T.O. 01-20EF-2 digitisation."""
+    path = Path(__file__).resolve().parents[2] / "art" / "aircraft" / "b17g" / "profiles.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rows = []
+    for row in data["side"]["rows"]:
+        z = float(row["z"]) + 0.72
+        if z < 0.05 or z > 3.80:
+            continue
+        runs = [run for run in row["runs"] if run[0] > 10.0 and run[1] >= 15.0]
+        if not runs:
+            continue
+        le_s, te_s = max(runs, key=lambda run: run[1] - run[0])
+        if te_s > 22.2 or le_s >= te_s:
+            continue
+        rows.append((z, float(le_s), float(te_s)))
+    rows.sort()
+    if len(rows) > 4:
+        zs = [r[0] for r in rows]
+        les = [r[1] for r in rows]
+        tes = [r[2] for r in rows]
+        rows = [
+            (
+                zs[i],
+                sum(les[max(0, i - 1):min(len(rows), i + 2)]) / (min(len(rows), i + 2) - max(0, i - 1)),
+                sum(tes[max(0, i - 1):min(len(rows), i + 2)]) / (min(len(rows), i + 2) - max(0, i - 1)),
+            )
+            for i in range(len(rows))
+        ]
+    return (
+        np.array([r[0] for r in rows], dtype=np.float32),
+        (COG_S - np.array([r[1] for r in rows], dtype=np.float32)).astype(np.float32),
+        (COG_S - np.array([r[2] for r in rows], dtype=np.float32)).astype(np.float32),
+    )
+
+
+_FIN_Z, _FIN_LE_Y, _FIN_TE_Y = _load_fin_skin_curves()
 
 
 # ---------------------------------------------------------------------------
@@ -573,7 +608,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     is_wing_ctrl = is_ctrl & (Y > -8.0)
     is_aileron = is_wing_ctrl & (absX > 9.0)
     is_flap = is_wing_ctrl & (absX <= 9.0)
-    is_rudder = is_ctrl & (Y <= -8.0) & (absX < 0.42) & (Z > 0.12)
+    is_rudder = is_ctrl & (Y <= -8.0) & (absX < 0.42) & (Z > 0.08)
     is_elevator = is_ctrl & (Y <= -8.0) & (~is_rudder)
     is_fin_all = is_fin | is_rudder
     is_wing_all = is_wing | is_wing_ctrl
@@ -835,20 +870,22 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
 
     # --- C. 91st BG Triangle-A on Vertical Fin (Both Sides) & Starboard Upper Wing ---
     # Vertical fin fixed region at Z=2.0..3.1 spans Y ~ -14.70..-12.60 -> centered cleanly at Y=-13.85!
-    fin_stbd = is_fin_all & (Nx > 0.35) & (Z > 1.10) & (Z < 3.60)
-    fin_port = is_fin_all & (Nx < -0.35) & (Z > 1.10) & (Z < 3.60)
+    # Markings sit entirely on the fixed fin forward of the slanted rudder hinge
+    # (the hinge at z 3.12 is Y = -14.25, at z 2.02 Y = -14.18).
+    fin_stbd = is_fin & (Nx > 0.35) & (Z > 1.10) & (Z < 3.60)
+    fin_port = is_fin & (Nx < -0.35) & (Z > 1.10) & (Z < 3.60)
     fin_u_range = (-15.3, -12.0)
     fin_v_range = (1.15, 3.55)
 
-    fin_tri_outer = [(-14.55, 2.02), (-13.88, 3.12), (-13.21, 2.02)]
-    fin_tri_inner = [(-14.31, 2.15), (-13.88, 2.86), (-13.45, 2.15)]
+    fin_tri_outer = [(-14.10, 2.02), (-13.43, 3.12), (-12.76, 2.02)]
+    fin_tri_inner = [(-13.86, 2.15), (-13.43, 2.86), (-13.00, 2.15)]
     ft_w_stbd, _ = rasterize_triangle_a(
         fin_u_range, fin_v_range, fin_tri_outer, fin_tri_inner,
-        (-13.88, 2.40), 0.36, 0.28, 0.068, ppm=260, mirror_u=False,
+        (-13.43, 2.40), 0.36, 0.28, 0.068, ppm=260, mirror_u=False,
     )
     ft_w_port, _ = rasterize_triangle_a(
         fin_u_range, fin_v_range, fin_tri_outer, fin_tri_inner,
-        (-13.88, 2.40), 0.36, 0.28, 0.068, ppm=260, mirror_u=True,
+        (-13.43, 2.40), 0.36, 0.28, 0.068, ppm=260, mirror_u=True,
     )
     fin_tri_white = np.maximum(
         np.where(fin_stbd, sample_2d(ft_w_stbd, Y, Z, fin_u_range, fin_v_range), 0.0),
@@ -856,7 +893,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     )
 
     # Yellow fin serial '231909' directly below Triangle-A (Z = 1.68, completely inside fin!)
-    ser_ys_stbd = [-14.42, -14.20, -13.98, -13.76, -13.54, -13.32]
+    ser_ys_stbd = [-14.00, -13.78, -13.56, -13.34, -13.12, -12.90]
     ser_ys_port = list(reversed(ser_ys_stbd))
     ser_stbd_img = rasterize_usaaf_string(
         "231909", ser_ys_stbd, 1.68, 0.24, 0.145, 0.036,
@@ -1053,11 +1090,15 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     for fz in fin_z_stops:
         add_groove(np.abs(Z - float(fz)), is_fin_all, 0.0034, 0.38, 0.24)
     add_groove(np.abs(fc_frac - 0.38) * f_chord, is_fin, 0.0034, 0.40, 0.26)
-    rt_d = np.minimum(
-        np.minimum(np.abs(Z - 0.85), np.abs(Z - 2.35)) + np.where(Y < -14.90, 0.0, 1.0),
-        np.abs(Y - (-15.02)) + np.where((Z >= 0.85) & (Z <= 2.35), 0.0, 1.0),
-    )
-    add_groove(rt_d, is_rudder, 0.0035, 0.46, 0.32)
+    # Rudder trim tab outline measured from the T.O. side view: top edge at
+    # z = 1.23, slanted inboard edge from (Y -15.06, z 1.23) to (Y -15.24, z 0.13)
+    # and the bottom seam at z = 0.13 on the outer trailing edge.
+    tab_top = 1.23
+    tab_btm = 0.13
+    tab_frac = np.clip((Z - tab_btm) / (tab_top - tab_btm), 0.0, 1.0)
+    tab_inboard_y = -15.24 + 0.18 * tab_frac
+    rt_d = np.minimum(np.abs(Y - tab_inboard_y), np.minimum(np.abs(Z - tab_top), np.abs(Z - tab_btm)))
+    add_groove(rt_d, is_rudder & (Z >= tab_btm - 0.02) & (Z <= tab_top + 0.02) & (Y <= tab_inboard_y + 0.02), 0.0035, 0.46, 0.32)
 
     # Authentic doped-fabric rib-stitching scallops on ailerons, elevators & rudder!
     rib_wing = np.cos(absX * 26.0) * 0.088
