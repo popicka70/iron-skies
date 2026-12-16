@@ -385,6 +385,166 @@
         [-1.670, 43.400],
         [-1.565, 43.485]
       ]
+    },
+    {
+      "id": "rugen-jasmund-konigsstuhl",
+      "material": "chalk_white",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 135,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [0.85, 0.53],
+      "pointsLonLat": [
+        [13.662, 54.516],
+        [13.665, 54.542],
+        [13.663, 54.573],
+        [13.640, 54.595],
+        [13.600, 54.602]
+      ]
+    },
+    {
+      "id": "rugen-kap-arkona",
+      "material": "chalk_white",
+      "halfWidthMeters": 700,
+      "maxElevMeters": 65,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [0.45, 0.89],
+      "pointsLonLat": [
+        [13.438, 54.674],
+        [13.437, 54.682],
+        [13.410, 54.684]
+      ]
+    },
+    {
+      "id": "mons-klint-denmark",
+      "material": "chalk_white",
+      "halfWidthMeters": 850,
+      "maxElevMeters": 145,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [0.95, 0.31],
+      "pointsLonLat": [
+        [12.548, 54.938],
+        [12.553, 54.964],
+        [12.550, 54.985],
+        [12.525, 55.002]
+      ]
+    },
+    {
+      "id": "stevns-klint-denmark",
+      "material": "chalk_white",
+      "halfWidthMeters": 700,
+      "maxElevMeters": 55,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [0.92, -0.39],
+      "pointsLonLat": [
+        [12.405, 55.252],
+        [12.448, 55.280],
+        [12.456, 55.318],
+        [12.435, 55.352]
+      ]
+    },
+    {
+      "id": "norway-lysefjord-preikestolen",
+      "material": "granite_dark",
+      "halfWidthMeters": 900,
+      "maxElevMeters": 420,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [0.25, -0.97],
+      "pointsLonLat": [
+        [6.060, 58.950],
+        [6.140, 58.975],
+        [6.220, 59.005],
+        [6.360, 59.035]
+      ]
+    },
+    {
+      "id": "norway-hardangerfjord-west",
+      "material": "granite_dark",
+      "halfWidthMeters": 900,
+      "maxElevMeters": 410,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.70, -0.71],
+      "pointsLonLat": [
+        [5.200, 60.120],
+        [5.320, 60.220],
+        [5.620, 60.110],
+        [6.050, 60.190]
+      ]
+    },
+    {
+      "id": "norway-sognefjord-outer",
+      "material": "granite_dark",
+      "halfWidthMeters": 900,
+      "maxElevMeters": 410,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.30, -0.95],
+      "pointsLonLat": [
+        [4.880, 61.030],
+        [5.120, 61.080],
+        [5.480, 61.120],
+        [5.950, 61.150]
+      ]
+    },
+    {
+      "id": "norway-oslofjord-headlands",
+      "material": "granite_dark",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 180,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [0.85, -0.53],
+      "pointsLonLat": [
+        [10.420, 59.060],
+        [10.520, 59.220],
+        [10.610, 59.420]
+      ]
+    },
+    {
+      "id": "sweden-bohuslan-kullen",
+      "material": "granite_dark",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 200,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.65, 0.76],
+      "pointsLonLat": [
+        [12.450, 56.301],
+        [12.520, 56.290]
+      ]
+    },
+    {
+      "id": "bornholm-hammerknuden",
+      "material": "granite_dark",
+      "halfWidthMeters": 700,
+      "maxElevMeters": 100,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [0.15, 0.99],
+      "pointsLonLat": [
+        [14.755, 55.280],
+        [14.785, 55.298],
+        [14.845, 55.275]
+      ]
+    },
+    {
+      "id": "helgoland-red-cliffs",
+      "material": "sandstone_warm",
+      "halfWidthMeters": 600,
+      "maxElevMeters": 75,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [-0.80, -0.60],
+      "pointsLonLat": [
+        [7.878, 54.186],
+        [7.888, 54.182],
+        [7.893, 54.178]
+      ]
     }
   ]
 }

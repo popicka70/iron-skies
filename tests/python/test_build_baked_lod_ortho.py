@@ -68,6 +68,14 @@ class BakedLodOrthoTests(unittest.TestCase):
             ((-100000.0, 300000.0, -92000.0, 308000.0), ("england-wales-1944",), "englisch"),
             ((-160000.0, 720000.0, -152000.0, 728000.0), ("scotland-north-england-1944",), "schottisch"),
             ((520000.0, -580000.0, 528000.0, -572000.0), ("provence-1944",), "provencal"),
+            ((520000.0, 260000.0, 528000.0, 268000.0), ("rhine-ruhr-1944",), "rheinland"),
+            ((720000.0, 480000.0, 728000.0, 488000.0), ("germany-north-1944",), "norddeutsch"),
+            ((920000.0, 380000.0, 928000.0, 388000.0), ("germany-central-1944",), "mitteldeutsch"),
+            ((860000.0, -100000.0, 868000.0, -92000.0), ("germany-south-austria-1944",), "sueddeutsch"),
+            ((1040000.0, 140000.0, 1048000.0, 148000.0), ("czechia-1944",), "czech"),
+            ((1200000.0, 380000.0, 1208000.0, 388000.0), ("poland-west-1944",), "polishwest"),
+            ((700000.0, 720000.0, 708000.0, 728000.0), ("denmark-norway-1944",), "nordisk"),
+            ((1340000.0, 1520000.0, 1348000.0, 1528000.0), ("finland-south-1944",), "suomi"),
         ]
         for bounds_m, pref, want_pal in expected:
             pal, cells_dirs, _ = bk.resolve_palette_and_sources(bounds_m, pref)
