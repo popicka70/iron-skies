@@ -72,6 +72,22 @@ WAVE_PRESETS: dict[int, tuple[str, ...]] = {
         "france-southwest-1944",
         "france-southeast-1944",
     ),
+    2: (
+        "rhine-ruhr-1944",
+        "upper-rhine-1944",
+        "saar-pfalz-1944",
+        "germany-north-1944",
+        "germany-central-1944",
+        "germany-south-austria-1944",
+        "switzerland-1944",
+        "czechia-1944",
+        "poland-west-1944",
+        "poland-east-1944",
+        "hungary-slovakia-1944",
+        "denmark-norway-1944",
+        "finland-south-1944",
+        "karelia-isthmus-1944",
+    ),
 }
 
 # Sun-neutral surface reflectance constants calibrated against --ortho-capture.

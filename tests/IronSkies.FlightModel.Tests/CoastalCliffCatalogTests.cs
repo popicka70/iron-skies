@@ -71,6 +71,10 @@ public sealed class CoastalCliffCatalogTests
             (-5.716, 50.066, 2),  // Land's End (granite_dark)
             (-9.430, 52.971, 2),  // Cliffs of Moher (granite_dark)
             (-3.235, 50.678, 3),  // Devon Red Cliffs (sandstone_warm)
+            (13.663, 54.573, 0),  // Rugen Konigsstuhl (chalk_white)
+            (12.550, 54.964, 0),  // Mons Klint (chalk_white)
+            (6.140, 58.975, 2),   // Lysefjord / Preikestolen (granite_dark)
+            (7.888, 54.182, 3),   // Helgoland Red Cliffs (sandstone_warm)
         };
 
         foreach ((double lon, double lat, int expectedMat) in checks)
