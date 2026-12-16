@@ -279,9 +279,9 @@ public sealed class LearnedPilotTests
             net.Evaluate(obs, act);
         }
 
-        // Measure 5 bursts of 1,000 evaluations and take min (filters transient scheduler preemption under parallel gate runs).
-        const int bursts = 5;
-        const int iterations = 1000;
+        // Measure 15 sub-timeslice bursts of 200 evaluations and take min so transient OS preemption under parallel gates does not mask steady-state inference speed.
+        const int bursts = 15;
+        const int iterations = 200;
         double[] samplesUs = new double[bursts];
         for (int b = 0; b < bursts; b++)
         {

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.FlightModel.Ai;
@@ -311,6 +312,7 @@ public sealed class PolicyNetwork
     /// Thread-safe, zero-allocation deterministic evaluation using caller-owned ping-pong scratch
     /// buffers (each of length >= <see cref="MaxLayerWidth"/>).
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Evaluate(
         ReadOnlySpan<double> obs,
         Span<double> actionOut,
@@ -397,6 +399,7 @@ public sealed class PolicyNetwork
         return hash;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static double ApplyActivation(double x, PolicyActivation act) => act switch
     {
         PolicyActivation.Linear => x,
