@@ -76,6 +76,19 @@ class BakedLodOrthoTests(unittest.TestCase):
             ((1200000.0, 380000.0, 1208000.0, 388000.0), ("poland-west-1944",), "polishwest"),
             ((700000.0, 720000.0, 708000.0, 728000.0), ("denmark-norway-1944",), "nordisk"),
             ((1340000.0, 1520000.0, 1348000.0, 1528000.0), ("finland-south-1944",), "suomi"),
+            ((848000.0, -352000.0, 856000.0, -344000.0), ("italy-north-1944",), "padano"),
+            ((1216000.0, -720000.0, 1224000.0, -712000.0), ("italy-central-south-1944",), "romano"),
+            ((1112000.0, -976000.0, 1120000.0, -968000.0), ("med-islands-1944",), "insulare"),
+            ((1368000.0, -320000.0, 1376000.0, -312000.0), ("yugoslavia-nw-1944",), "ilirski"),
+            ((2192000.0, -848000.0, 2200000.0, -840000.0), ("greece-1944",), "elliniko"),
+            ((1904000.0, -112000.0, 1912000.0, -104000.0), ("balkans-romania-1944",), "valah"),
+            ((2032000.0, -440000.0, 2040000.0, -432000.0), ("balkans-south-1944",), "balkanski"),
+            ((1480000.0, 1184000.0, 1488000.0, 1192000.0), ("baltics-1944",), "baltic"),
+            ((1840000.0, 960000.0, 1848000.0, 968000.0), ("belarus-1944",), "ruthenian"),
+            ((2480000.0, 224000.0, 2488000.0, 232000.0), ("ukraine-south-1944",), "pontic"),
+            ((1824000.0, 1496000.0, 1832000.0, 1504000.0), ("russia-northwest-1944",), "ingrian"),
+            ((2336000.0, 1088000.0, 2344000.0, 1096000.0), ("russia-west-1944",), "centralrussian"),
+            ((1000000.0, -1640000.0, 1008000.0, -1632000.0), ("tunisia-1944",), "northafrica"),
         ]
         for bounds_m, pref, want_pal in expected:
             pal, cells_dirs, _ = bk.resolve_palette_and_sources(bounds_m, pref)
@@ -83,6 +96,7 @@ class BakedLodOrthoTests(unittest.TestCase):
             self.assertGreaterEqual(len(cells_dirs), 1)
             roofs_lin, _ = bk.load_roof_lut(pal)
             self.assertGreaterEqual(len(roofs_lin), 8)
+        self.assertEqual(len(bk.WAVE_PRESETS[3]), 20)
 
         with tempfile.TemporaryDirectory() as tmp:
             td = Path(tmp)
@@ -96,6 +110,7 @@ class BakedLodOrthoTests(unittest.TestCase):
             )
             self.assertEqual(merged["counts"]["tiles"], 2)
             self.assertEqual(merged["counts"]["bytes"], 3000)
+            self.assertTrue((td / "LICENSE-DATA.txt").is_file())
 
     def test_flat_tile_bounds_matches_north_to_south_index_and_seams(self) -> None:
         # London (0 E, 252000 N) sits inside tile_31_27 (tile_north_origin y=27).

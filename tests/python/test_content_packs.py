@@ -468,6 +468,43 @@ class ContentPackTests(unittest.TestCase):
                              for part in entry["parts"]))
         self.assertEqual(plan["reused"], [])
 
+    def test_baked_lod_discovery_macro_sharding_and_install(self):
+        lod = self.source / "baked-lod-1944"
+        (lod / "tiles").mkdir(parents=True)
+        (lod / "manifest.json").write_text('{"version": 1, "tiles": []}', encoding="utf-8")
+        (lod / "LICENSE-DATA.txt").write_text("S2GM + OSM + WorldCover\n", encoding="utf-8")
+        samples = {
+            "b_-2_31.jpg.bin": "west",
+            "b_80_20.jpg.bin": "central-nordic",
+            "b_180_-60.jpg.bin": "med-east",
+        }
+        for fname in samples:
+            (lod / "tiles" / fname).write_bytes(os.urandom(1200))
+        self.assertIn("baked-lod-1944", pack.bundle_ids(self.source))
+        for fname, expected_shard in samples.items():
+            self.assertEqual(pack.shard_key("terrain", f"tiles/{fname}"), expected_shard)
+        self.assertEqual(pack.shard_key("terrain", "manifest.json"), "meta")
+
+        manifest = self.package(bundle="baked-lod-1944")
+        part_files = {p["file"] for p in manifest["bundles"][0]["parts"]}
+        self.assertEqual(part_files, {
+            "baked-lod-1944.west.tar",
+            "baked-lod-1944.central-nordic.tar",
+            "baked-lod-1944.med-east.tar",
+            "baked-lod-1944.meta.tar",
+        })
+        dest = self.root / "dest-lod"
+        code, output = quiet(fetch.main, [
+            "--manifest", str(self.out / "manifest.json"),
+            "--source-dir", str(self.out),
+            "--bundle", "baked-lod-1944",
+            "--dest", str(dest),
+        ])
+        self.assertEqual(code, 0, output)
+        for fname in samples:
+            self.assertTrue((dest / "baked-lod-1944" / "tiles" / fname).is_file())
+        self.assertTrue((dest / "baked-lod-1944" / "LICENSE-DATA.txt").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

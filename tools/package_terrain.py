@@ -89,6 +89,7 @@ SMALL_BUNDLE_BYTES = 100 * 1_048_576
 TILE_MEMBER = re.compile(r"^(?:tiles|ortho)/tile_(-?\d+)_(-?\d+)\.[^/]+$")
 # ``cells/c_1_2.bin`` / ``blocks/b_0_-1.bin``.
 STRUCTURE_MEMBER = re.compile(r"^(?:cells/c_|blocks/b_)(-?\d+)_(-?\d+)\.bin$")
+BAKED_LOD_MEMBER = re.compile(r"^tiles/b_(-?\d+)_(-?\d+)\.jpg\.bin$")
 TOOLS = Path(__file__).resolve().parent
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
@@ -104,7 +105,8 @@ def bundle_ids(source: Path, include_tracked: bool = False) -> list[str]:
         path.name for path in source.iterdir()
         if path.is_dir() and not path.is_symlink()
         and ((path / "meta.json").exists() or (path / "catalog.json").exists()
-             or (path.name.startswith("water-") and (path / "water/manifest.json").is_file()))
+             or (path.name.startswith("water-") and (path / "water/manifest.json").is_file())
+             or (path.name.startswith("baked-lod-") and (path / "manifest.json").is_file()))
     )
     if include_tracked:
         return ids
@@ -224,6 +226,14 @@ def shard_key(kind: str, relative: str, tile_g: int = TILE_SHARD_G) -> str:
         if relative.startswith("cells/"):
             x, y = x // 4, y // 4   # 2 km cells under their 8 km block
         return f"b{x // STRUCTURE_SHARD_K:02d}_{y // STRUCTURE_SHARD_K:02d}"
+    lod_match = BAKED_LOD_MEMBER.match(relative)
+    if lod_match:
+        bx, by = int(lod_match.group(1)), int(lod_match.group(2))
+        if bx < 48:
+            return "west"
+        if bx < 168 and by >= -24:
+            return "central-nordic"
+        return "med-east"
     match = TILE_MEMBER.match(relative)
     if not match:
         return "meta"
@@ -232,8 +242,11 @@ def shard_key(kind: str, relative: str, tile_g: int = TILE_SHARD_G) -> str:
 
 
 def is_tiled(files: list[Path], bundle: Path) -> bool:
-    return any(TILE_MEMBER.match(path.relative_to(bundle).as_posix())
-               for path in files)
+    for path in files:
+        rel = path.relative_to(bundle).as_posix()
+        if TILE_MEMBER.match(rel) or BAKED_LOD_MEMBER.match(rel):
+            return True
+    return False
 
 
 def split_parts(files: list[Path], limit: int = PART_LIMIT_BYTES) -> list[list[Path]]:
