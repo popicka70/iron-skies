@@ -23,21 +23,21 @@ namespace IronSkies.Game.World;
 public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 {
     private const int TileMeters = 16000;
-    private const double NearRadius = 2400.0;
-    private const double MidMinRadius = 1150.0;
-    private const double MidRadius = 8000.0;
-    private const double NearRefocus = 400.0;
-    private const double MidRefocus = 650.0;
+    private const double NearRadius = ForestLodModel.DefaultMidHandoverEnd + ForestLodModel.BaseNearRefocusMeters + 50.0;
+    private const double MidRadius = ForestLodModel.BaseMidRadiusMeters;
+    private const double NearRefocus = ForestLodModel.BaseNearRefocusMeters;
+    private const double MidRefocus = ForestLodModel.BaseMidRefocusMeters;
     private const double NearSpacing = ForestNearThinning.SpacingMeters;
     private const double MidCell = 16.0;
-    private const int MaxNearPerTile = 24000;
+    private const int MaxNearPerTile = 40000;
     private const int MaxNearTotal = 50000;
     private const int MaxMidTotal = 420000;
     private const int MaxPoplarNear0 = 4096;
     private const int MaxPoplarNear1 = 8192;
     private const int MaxPoplarMid = 24576;
-    private const double NearLod0Radius = 920.0;
+    private const double NearLod0Radius = ForestLodModel.DefaultNearFadeEnd + ForestLodModel.BaseNearRefocusMeters + 40.0;
     private const double NearImpostorMinRadius = 0.0;
+    private const int NearCellGridSide = 320;
     private const double WorkBudgetMs = 2.0;
     // Stream-stall: the per-frame budget actually used, clamped to the shared
     // StreamBudget at the start of each _Process (was the fixed WorkBudgetMs, which
@@ -233,6 +233,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         public bool ShadowsEnabled;
         public readonly List<int> TileKeys = new(9);
         public readonly List<ForestTile> Tiles = new(9);
+        public readonly ulong[] CellClaimed = new ulong[(NearCellGridSide * NearCellGridSide + 63) / 64];
         public List<Instance>[] Lists = null!;
         public int Placed;
         public Task? Worker;
@@ -244,7 +245,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     {
         public GlobeGeodesy.Frame? Anchor;
         public GlobeRender? Globe;
-        public double East, North, Agl, MidBuildRadius;
+        public double East, North, Agl, MidBuildRadius, MidMinRadius;
         public readonly List<int> TileKeys = new(9);
         public readonly List<ForestTile> Tiles = new(9);
         public List<Instance>[] Lists = null!;
@@ -259,7 +260,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         public GlobeRender? Globe;
         public GlobeGeodesy.Frame? Anchor;
         public double East, North, Agl;
-        public double MidBuildRadius;
+        public double MidBuildRadius, MidMinRadius;
         public double NearRadius;
         public double NearLod0Radius;
         public bool ShadowsEnabled;
@@ -359,6 +360,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     private bool _cliAllowShadows = true;
     private bool _qualityAllowShadows = true;
     private double _detailScale = 1.0;
+    private ForestLodRanges _lodRanges = ForestLodModel.ComputeRanges(1.0);
     private double _nearRadius = NearRadius;
     private double _nearLod0Radius = NearLod0Radius;
     private double _midRadius = MidRadius;
@@ -441,12 +443,15 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     public void SetQualityDetailScale(double detailScale, bool allowShadows)
     {
         double clamped = Math.Clamp(detailScale, 0.25, 2.0);
-        double rangeScale = Math.Clamp(clamped, 0.5, 1.25);
         bool rangeChanged = Math.Abs(clamped - _detailScale) > 1e-3;
         _detailScale = clamped;
-        _nearRadius = NearRadius * rangeScale;
-        _nearLod0Radius = NearLod0Radius * rangeScale;
-        _midRadius = MidRadius * rangeScale;
+        _lodRanges = ForestLodModel.ComputeRanges(clamped);
+        _nearRadius = _lodRanges.NearRadius;
+        _nearLod0Radius = _lodRanges.NearLod0Radius;
+        _midRadius = _lodRanges.MidRadius;
+        _assets?.SetLodRanges(
+            (float)_lodRanges.NearFadeStart, (float)_lodRanges.NearFadeEnd,
+            (float)_lodRanges.MidHandoverStart, (float)_lodRanges.MidHandoverEnd);
         _qualityAllowShadows = allowShadows;
         SetShadowsEnabled(_cliAllowShadows && _qualityAllowShadows);
         if (rangeChanged && _initialised)
@@ -713,15 +718,14 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                 _nearLayers[species, 0] = new ForestLayer(this,
                     $"ForestNear0_{species}", _assets.NearLod0(species)!, 12000,
                     _uploadBufferPool, aabbHalfExtent: 1050.0f);
-                // Near impostor ring (380-2000 m) uses the 2-plane + top-cap
-                // billboard with complementary Bayer dither fade from NearLod0
-                // and into Mid.
+                // Near impostor ring covers NearFadeStart..MidHandoverEnd with complementary
+                // Bayer dither fade from NearLod0 and into Mid.
                 _nearLayers[species, 1] = new ForestLayer(this,
-                    $"ForestNear1_{species}", _assets.NearImpostor(species)!, 28000,
+                    $"ForestNear1_{species}", _assets.NearImpostor(species)!, MaxNearPerTile,
                     _uploadBufferPool, aabbHalfExtent: 2600.0f);
                 _midLayers[species] = new ForestLayer(this,
-                    $"ForestMid_{species}", _assets.Mid(species)!, 70000,
-                    _uploadBufferPool, aabbHalfExtent: 9500.0f);
+                    $"ForestMid_{species}", _assets.Mid(species)!, 96000,
+                    _uploadBufferPool, aabbHalfExtent: 11000.0f);
             }
 
             if (_roadsideEnabled
@@ -763,6 +767,9 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             _assets.SetSeason(_season);
             _assets.SetWind(in _windState);
             _assets.SetLighting(in _lightingState);
+            _assets.SetLodRanges(
+                (float)_lodRanges.NearFadeStart, (float)_lodRanges.NearFadeEnd,
+                (float)_lodRanges.MidHandoverStart, (float)_lodRanges.MidHandoverEnd);
             if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
             {
                 _assets.SetVolumetricCloudShadowMap(in _volumetricCloudShadow);
@@ -1401,7 +1408,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         job.East = _focusEast;
         job.North = _focusNorth;
         job.Agl = _agl;
-        job.NearRadius = _nearRadius;
+        job.NearRadius = ForestLodModel.ComputeEffectiveNearRadius(in _lodRanges, _agl);
         job.NearLod0Radius = _nearLod0Radius;
         job.ShadowsEnabled = _shadowsEnabled;
         job.Globe = Globe;
@@ -1471,6 +1478,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         job.North = _focusNorth;
         job.Agl = _agl;
         job.MidBuildRadius = midRadius + 200.0;
+        job.MidMinRadius = ForestLodModel.ComputeEffectiveMidMinRadius(in _lodRanges, _agl);
         job.Globe = Globe;
         job.Anchor = Globe?.UnitAt(_focusEast, _focusNorth).Basis;
         job.Placed = 0;
@@ -1574,6 +1582,9 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             }
 
             ForestTileCodec.EnsureEdgeIndices(tile);
+            int originGx = (int)Math.Floor((focusLocalE - job.NearRadius) / NearSpacing) - 1;
+            int originGy = (int)Math.Floor((focusLocalN - job.NearRadius) / NearSpacing) - 1;
+            Array.Clear(job.CellClaimed);
 
             for (int pIdx = 0; pIdx < tile.Polygons.Length; pIdx++)
             {
@@ -1599,11 +1610,21 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
 
                 for (int gridY = startY; gridY <= endY; gridY++)
                 {
+                    int oy = gridY - originGy;
                     for (int gridX = startX; gridX <= endX; gridX++)
                     {
-                        double jitterE = (HashRange(tile.X, tile.Y, pIdx,
+                        int ox = gridX - originGx;
+                        int bitIdx = (uint)ox < NearCellGridSide && (uint)oy < NearCellGridSide
+                            ? oy * NearCellGridSide + ox
+                            : -1;
+                        if (bitIdx >= 0 && (job.CellClaimed[bitIdx >> 6] & (1UL << (bitIdx & 63))) != 0)
+                        {
+                            continue;
+                        }
+
+                        double jitterE = (HashRange(tile.X, tile.Y, 0,
                             gridX, gridY, 1) - 0.5) * ForestNearThinning.JitterSpanMeters;
-                        double jitterN = (HashRange(tile.X, tile.Y, pIdx,
+                        double jitterN = (HashRange(tile.X, tile.Y, 0,
                             gridX, gridY, 2) - 0.5) * ForestNearThinning.JitterSpanMeters;
                         double localE = gridX * NearSpacing + jitterE;
                         double localN = gridY * NearSpacing + jitterN;
@@ -1611,14 +1632,13 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                         double north = tileNorth + localN;
                         double distanceSquared = DistanceSquared(
                             east, north, job.East, job.North);
-                        if (distanceSquared > nearRadiusSq
-                            || (job.Agl > 1500.0 && distanceSquared > 300.0 * 300.0))
+                        if (distanceSquared > nearRadiusSq)
                         {
                             continue;
                         }
 
                         double distance = Math.Sqrt(distanceSquared);
-                        uint thin = Hash(tile.X, tile.Y, pIdx, gridX, gridY, 7);
+                        uint thin = Hash(tile.X, tile.Y, 0, gridX, gridY, 7);
                         if (ForestNearThinning.ShouldSkip(distance, thin))
                         {
                             continue;
@@ -1637,6 +1657,11 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                             || _precincts?.Contains(east, north) == true)
                         {
                             continue;
+                        }
+
+                        if (bitIdx >= 0)
+                        {
+                            job.CellClaimed[bitIdx >> 6] |= 1UL << (bitIdx & 63);
                         }
 
                         int species = ForestTileCodec.PickSpecies(in polygon,
@@ -1821,7 +1846,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
     {
         double midBuildRadius = job.MidBuildRadius;
         double midBuildRadiusSq = midBuildRadius * midBuildRadius;
-        double midMinRadiusSq = MidMinRadius * MidMinRadius;
+        double midMinRadiusSq = job.MidMinRadius * job.MidMinRadius;
 
         for (int tIdx = 0; tIdx < job.Tiles.Count; tIdx++)
         {
@@ -2008,7 +2033,8 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         job.North = _focusNorth;
         job.Agl = _agl;
         job.MidBuildRadius = midRadius + 200.0;
-        job.NearRadius = _nearRadius;
+        job.MidMinRadius = ForestLodModel.ComputeEffectiveMidMinRadius(in _lodRanges, _agl);
+        job.NearRadius = ForestLodModel.ComputeEffectiveNearRadius(in _lodRanges, _agl);
         job.NearLod0Radius = _nearLod0Radius;
         job.ShadowsEnabled = _shadowsEnabled;
         job.Worker = null;
@@ -2110,7 +2136,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         double midMaxSq = job.MidBuildRadius * job.MidBuildRadius;
         double nearMaxSq = job.NearRadius * job.NearRadius;
         double lod0MaxSq = job.NearLod0Radius * job.NearLod0Radius;
-        double midMinSq = MidMinRadius * MidMinRadius;
+        double midMinSq = job.MidMinRadius * job.MidMinRadius;
 
         for (int bIdx = 0; bIdx < job.Blocks.Count; bIdx++)
         {
@@ -2141,8 +2167,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
                     continue;
                 }
 
-                bool wantNear = distSq <= nearMaxSq
-                    && (job.Agl <= 1500.0 || distSq <= 300.0 * 300.0);
+                bool wantNear = distSq <= nearMaxSq;
                 bool wantMid = distSq >= midMinSq;
                 if ((!wantNear && !wantMid)
                     || Airfield.IsInClearZone(c.East, c.North, 40.0)
