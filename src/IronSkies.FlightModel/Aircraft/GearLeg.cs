@@ -65,6 +65,18 @@ public sealed class GearLeg
     /// </summary>
     public double MaxLandingSpeedMs { get; init; }
 
+    /// <summary>Swivel and steering mode (Spec 0027 Phase 3; <c>Legacy</c> keeps 0.6 rad rudder steering).</summary>
+    public WheelMode WheelMode { get; init; } = WheelMode.Legacy;
+
+    /// <summary>Maximum steering deflection (deg) for <see cref="WheelMode.Steered"/> or <see cref="WheelMode.Lockable"/> (0 defaults to 6°).</summary>
+    public double MaxSteerDeg { get; init; }
+
+    /// <summary>Lateral Coulomb resistance while castering freely (default 0.03).</summary>
+    public double CasterSwivelFriction { get; init; } = 0.03;
+
+    /// <summary>Optional nonlinear polytropic oleo + orifice shock law (null keeps legacy linear spring-dashpot).</summary>
+    public GearOleoSpec? Oleo { get; init; }
+
     public void Validate(string aircraftId, int index)
     {
         if (ContactBody.Z <= 0.0)
@@ -91,10 +103,14 @@ public sealed class GearLeg
         if (!double.IsFinite(LimitLoadFactor) || LimitLoadFactor < 0.0
             || !double.IsFinite(UltimateLoadFactor) || UltimateLoadFactor < 0.0
             || !double.IsFinite(MaxSideLoadFactor) || MaxSideLoadFactor < 0.0
-            || !double.IsFinite(MaxLandingSpeedMs) || MaxLandingSpeedMs < 0.0)
+            || !double.IsFinite(MaxLandingSpeedMs) || MaxLandingSpeedMs < 0.0
+            || !double.IsFinite(MaxSteerDeg) || MaxSteerDeg < 0.0 || MaxSteerDeg > 85.0
+            || !double.IsFinite(CasterSwivelFriction) || CasterSwivelFriction < 0.0 || CasterSwivelFriction > 1.0)
         {
             throw new InvalidOperationException(
-                $"{aircraftId}: gear leg {index} structural load/speed limits must be finite and non-negative.");
+                $"{aircraftId}: gear leg {index} structural load/speed/steer limits must be finite and in valid range.");
         }
+
+        Oleo?.Validate(aircraftId, index);
     }
 }

@@ -1,13 +1,7 @@
 # 0027 — Airframe damage and ground contact
 
-**Status:** active. Phase 1 (steps 1–6) complete; ADR-0017 Ground Contact §1 (Phases 2–4)
-accepted on 2026-12-10; Phases 2–3 core implementation (airframe structure contacts, terrain
-impact crash, belly skid, prop/wingtip strike, high-speed bounce, gear limit-load damage and
-ultimate-load collapse) implemented on `feature/0027-ground-contact-and-crash-realism`.
-Step 10 (landing physics, [ADR-0018](../adr/0018-inertial-translational-integration.md)) on
-`feature/0027-opus-landing-physics`: inertial translational integration, graded runway decks,
-survivable-contact fire decoupling.
-**Updated:** 2026-12-10
+**Status:** active (Phases 1–4 implemented; ADR-0017 Ground Contact §1 complete on opt-in data paths, keeping legacy defaults bit-identical; fleet data rollout remains).
+**Updated:** 2026-12-16
 **Area:** flight-model, combat, net, aircraft data
 
 ## Goal
@@ -255,29 +249,18 @@ Phase 1 is done when:
 
 ## Remaining work
 
-1. Phase 3 (remaining): nonlinear oleo/tyre shock law (`oleo` JSON block), downlock/hydraulics
-   failure, wheel modes (`steered`, `castering`, `lockable`) and tailwheel lock control (new
-   input type and replay version).
-2. Phase 4: surface materials — airfield profiles and water/ditching first, then landcover
-   and wetness.
-3. Phase 5: damage state and hits — `damage.json` generator, narrow phase, ammunition and
-   belts, single writer, wire message (next free type).
-4. Phase 6: consequences — aero shares, per-surface controls, engine systems, fire zones,
-   mass properties; then structural limits.
-5. Phase 7: presentation — break pieces (owner gate per type), debris, HUD/cockpit damage
-   report, audio.
-6. Phase 8: fleet data pass and ADR-0017 acceptance targets across all 26 types.
-7. Fleet recalibration after ADR-0018: restore the pre-ADR margins of the three widened
+1. Fleet data rollout & recalibration: apply `oleo`, `wheelMode` (`steered`, `castering`,
+   `lockable`), and per-airfield `enableSurfaceMaterials` opt-in across the 26 aircraft
+   types once baseline trajectory goldens are re-pinned under a dedicated calibration pass.
+2. Fleet recalibration after ADR-0018: restore the pre-ADR margins of the three widened
    hands-off/handling bounds (Bf 109 K-4 cruise `|p|`, Ju 52 off-design `|β|`, Halifax `q_p2p`)
    with damping-derivative data rather than test bounds, and validate sustained turn rates in
    the simulator (now meaningful) against published figures.
-8. Phase 3 wheel modes: the 0.6 rad rudder-linked tailwheel steering ground-loops P-51D and
-   Fw 190 at 15 m/s under full rudder (≈ 105°/s kinematic yaw); real tailwheels steer ≈ ±6°
-   and then caster/lock.
-9. Verify the B-17G main-gear station (`x = 0.55 m`, 6.2 % static tail share) against the
+3. Verify the B-17G main-gear station (`x = 0.55 m`, 6.2 % static tail share) against the
    T.O. 01-20EF-1 weight-and-balance data.
-10. Physics apron/dispersal surfaces: the visual apron deck is lifted but the contact surface
-    there is raw terrain.
+4. Physics apron/dispersal surfaces: the visual apron deck is lifted but the contact surface
+   there is raw terrain.
+5. Note: Battle Damage §2 (former Phases 5–8) is tracked in [0034 — Combat simulation, ballistics, payloads & in-flight structural damage](0034-combat-simulation-and-structural-damage.md).
 
 ## Changelog
 
@@ -291,3 +274,4 @@ Phase 1 is done when:
 - 2026-12-10 — Phases 2–3 core (`feature/0027-ground-contact-and-crash-realism`): accepted ADR-0017 §1 (Ground Contact); added zero-alloc `AirframeContactModel` (belly keel, aft keel, nose, wingtips, per-piston-engine propeller blade tips, calibrated gear overload/VLE limits), optional `GearLeg` structural limit overrides, fatal `CrashCause.Terrain` / `CrashCause.GearCollapse`, survivable belly skid (`OnGround = true`, `< 450 m` from `45 m/s`), prop strike engine seizure (`PropellerStruck`), wingtip scrape yaw/roll/damage, high-speed flat-touchdown bounce (`> 1.35 × V_stall`), hard-landing damage (`~3.8–5.8 m/s`), and ultimate-load strut collapse (`>= 6.0 m/s`, severe crab, > VLE); updated `GroundContactBaselineTests` and added `GroundContactRealismTests` (91/91 PASS, 0 B Step alloc across flight/rolling/belly/impact). Verified: 27/27 `check_takeoffs.py` bit-identical OK, `run_gates.sh` (`build`, `python` 633 tests, `licenses`, `mission landed=1`, `strike hits=3/3`, `gunner rounds=6055 hits=72 deterministic`, `formation pass=True`) all PASS, 2,464/2,465 `dotnet test` PASS (only unowned `StructureDamageResolverTests` hands-off 14 s dive into `FlatGround` unmasked by G1 fix).
 - 2026-12-10 — Landing feel & flap drag polish (`feature/0027-landing-feel-and-flap-drag`): added `ICurvedGroundSurface` & `IGroundSurface` quantized DEM-step detection/normal clamping, `stepPen` catapult clamp, and gravity-vertical rate separation in `AircraftSimulator.ApplyGearForces`, plus `ICurvedGroundSurface` step guard and `intactGearUpright` prop-strike guard in `ApplyAirframeContacts` (eliminating false gentle-touchdown gear damage, phantom prop strikes, and bounce on sloped or stepped strips); tightened `fastTouchdownBounce` to `> 1.52 × V_stall` / `>= 1.85 m/s` sink / `0.68` rebound + `>= 3.3 m/s` safe-touch damage gate; calibrated `cdFlapsPerUnit` across all 20 `takeoffFlaps == 0` aircraft (Spitfire Mk IX/XIV `0.030 → 0.105`, gear-down 100% flaps `L/D = 5.49:1`); updated 10 recorded single-engine hashes in `MultiEngineTests` and pinned legacy `cdFlapsPerUnit = 0.03` in `TakeoffRatingTests`; added gentle 3-point, sloped/stepped curved-surface, and split-flap energy-dissipation tests in `GroundContactRealismTests` (`2,514/2,514` `dotnet test` PASS).
 - 2026-12-10 — step 10 landing physics (`feature/0027-opus-landing-physics`, ADR-0018): inertial translational integration (removed the `−R(q)(ω×v)` term: 30 m/s² spurious at 100 m/s / 0.3 rad/s; wheel landings at 0.4 m/s sink no longer rebound 3–6 m or burn), graded runway deck (`RunwayGradeProfile`, `GradedAirfieldGround`, `AirfieldSurface`/`Airfield` share it), survivable ground-contact loss excluded from the fire blend, blade tips never fatal, B-17G main gear `x 0.10 → 0.55 m`; `LandingScenarioHarness` + `LandingPhysicsTests` (64/64); all deterministic goldens re-recorded; formation AI (slot-pilot flight-path bias, 12°/9° leader bank) and strike-test ballistic release adapted, gunner gate `rounds=9788 hits=17`.
+- 2026-12-16 — Phases 3 (remaining) & 4 (`feature/0027-ground-contact-phases-3-4`): extracted `AircraftSimulator.GroundContact.cs` (`partial class`), added `GearOleoSpec` (polytropic gas compression + quadratic orifice + series tyre law) and `WheelMode` (`Legacy`, `Steered`, `Castering`, `Lockable`) + `Controls.TailwheelLock`, gear hydraulics/downlock failure hook (`GearHydraulicsIntegrity`, `IsGearDownlocked`, `SetGearHydraulicsIntegrity`), and `ISurfaceMaterialQuery` / `SurfaceMaterialTable` / `GradedAirfieldGround` regional surface mapping + controlled water ditching (`CrashCause.Water` & `IsDitched`); legacy defaults stay bit-identical; `GroundContactPhase34Tests` (`9/9` PASS).

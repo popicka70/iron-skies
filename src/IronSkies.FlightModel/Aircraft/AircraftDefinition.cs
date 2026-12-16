@@ -823,7 +823,8 @@ public readonly record struct Controls(
     bool Release = false,
     bool Jettison = false,
     double BrakeLeft = 0.0,
-    double BrakeRight = 0.0)
+    double BrakeRight = 0.0,
+    bool TailwheelLock = false)
 {
     // Explicit values: `new()` on a struct runs the zeroing constructor and would
     // ignore the primary constructor's optional defaults (e.g. gear down).
@@ -847,5 +848,6 @@ public readonly record struct Controls(
         Release,
         Jettison,
         DeterministicMath.Clamp(BrakeLeft, 0.0, 1.0),
-        DeterministicMath.Clamp(BrakeRight, 0.0, 1.0));
+        DeterministicMath.Clamp(BrakeRight, 0.0, 1.0),
+        TailwheelLock);
 }
