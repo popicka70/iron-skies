@@ -475,14 +475,16 @@ def triangulate(geometry):
 
 
 def refine_long_edges(coords, indices: list[int], max_edge: float = 300.0,
-                      max_passes: int = 12) -> tuple[list[tuple[float, float]], list[int]]:
+                      max_passes: int = 16) -> tuple[list[tuple[float, ...]], list[int]]:
     """Conformally bisect any triangle edge longer than ``max_edge`` metres.
 
-    Preserves existing vertex indices ``0..len(coords)-1`` (so ``quay_edges`` stay
-    valid) and never splits boundary edges already segmentized to ``<= 40 m``.
+    Accepts 2D ``(x, y)`` or 3D ``(x, y, h)`` vertex tuples. Preserves existing
+    vertex indices ``0..len(coords)-1`` (so ``quay_edges`` stay valid) and
+    never splits boundary edges already segmentized to ``<= 40 m``.
     """
     pts = list(coords)
     tris = list(indices)
+    is_3d = bool(pts) and len(pts[0]) >= 3
     limit_sq = max_edge * max_edge
     for _ in range(max_passes):
         edge_mid: dict[tuple[int, int], int] = {}
@@ -496,7 +498,10 @@ def refine_long_edges(coords, indices: list[int], max_edge: float = 300.0,
                 dx, dy = pv[0] - pu[0], pv[1] - pu[1]
                 if dx * dx + dy * dy > limit_sq:
                     edge_mid[key] = len(pts)
-                    pts.append(((pu[0] + pv[0]) * 0.5, (pu[1] + pv[1]) * 0.5))
+                    if is_3d:
+                        pts.append(((pu[0] + pv[0]) * 0.5, (pu[1] + pv[1]) * 0.5, (pu[2] + pv[2]) * 0.5))
+                    else:
+                        pts.append(((pu[0] + pv[0]) * 0.5, (pu[1] + pv[1]) * 0.5))
         if not edge_mid:
             break
         new_tris: list[int] = []
@@ -730,10 +735,59 @@ def collect_extract_entries(regions, extent, *, include_neighbours=False, owners
     return entries
 
 
+def refine_ws01_tile(path: Path, max_edge: float = 300.0) -> tuple[bool, int]:
+    """Conformally refine any edges > ``max_edge`` in an existing ``WS01`` tile.
+
+    Preserves vertex indices ``0..vc-1`` so companion ``.quays`` files stay valid.
+    Returns ``(modified, refined_triangle_count)``.
+    """
+    blob = path.read_bytes()
+    magic, vc, ic = struct.unpack_from("<4sII", blob, 0)
+    if magic != b"WS01" or ic < 3:
+        return False, 0
+    verts = np.frombuffer(blob, "<f4", count=vc * 3, offset=12).reshape(-1, 3)
+    tris_np = np.frombuffer(blob, "<u4", count=ic, offset=12 + vc * 12).reshape(-1, 3)
+    xy = verts[:, :2]
+    d0 = xy[tris_np[:, 1]] - xy[tris_np[:, 0]]
+    d1 = xy[tris_np[:, 2]] - xy[tris_np[:, 1]]
+    d2 = xy[tris_np[:, 0]] - xy[tris_np[:, 2]]
+    limit_sq = (max_edge + 0.5) ** 2
+    max_sq = float(max(
+        (d0[:, 0] ** 2 + d0[:, 1] ** 2).max(),
+        (d1[:, 0] ** 2 + d1[:, 1] ** 2).max(),
+        (d2[:, 0] ** 2 + d2[:, 1] ** 2).max(),
+    ))
+    if max_sq <= limit_sq:
+        return False, 0
+    pts_3d = [(float(v[0]), float(v[1]), float(v[2])) for v in verts]
+    new_pts, new_tris = refine_long_edges(pts_3d, tris_np.ravel().tolist(), max_edge=max_edge)
+    out = bytearray(struct.pack("<4sII", b"WS01", len(new_pts), len(new_tris)))
+    out.extend(np.asarray(new_pts, dtype="<f4").tobytes())
+    out.extend(np.asarray(new_tris, dtype="<u4").tobytes())
+    tmp = path.with_suffix(".water.tmp")
+    tmp.write_bytes(out)
+    tmp.replace(path)
+    return True, len(new_tris) // 3
+
+
+def refine_water_pack(pack_dir: Path, max_edge: float = 300.0) -> tuple[int, int]:
+    """Refine every ``WS01`` tile in ``pack_dir`` (or ``pack_dir/water``) in place."""
+    water_dir = pack_dir / "water" if (pack_dir / "water").is_dir() else pack_dir
+    files = sorted(water_dir.glob("*.water"))
+    touched = 0
+    for f in files:
+        modified, _ = refine_ws01_tile(f, max_edge=max_edge)
+        if modified:
+            touched += 1
+    return touched, len(files)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--region", action="append", required=True, help="structures lock to read")
-    parser.add_argument("--output", type=Path, required=True, help="new pack directory")
+    parser.add_argument("--refine-pack", type=Path, action="append", default=[],
+                        help="conformally bisect triangles >300 m in existing water pack(s) and exit")
+    parser.add_argument("--region", action="append", default=[], help="structures lock to read")
+    parser.add_argument("--output", type=Path, default=None, help="new pack directory")
     parser.add_argument("--bounds", type=float, nargs=4, action="append", metavar=("W", "S", "E", "N"),
                         help="optional subset in local metres on the 8 km grid")
     parser.add_argument("--river", action="append", default=[], help="OSM name for connectivity report")
@@ -751,6 +805,13 @@ def main():
     parser.add_argument("--include-neighbours", action="store_true",
                         help="also read overlapping registry regions' pinned extracts within the build extent")
     args = parser.parse_args()
+    if args.refine_pack:
+        for pack in args.refine_pack:
+            touched, total = refine_water_pack(pack)
+            print(f"[refine-pack] {pack.name}: refined {touched}/{total} tiles (<= 300 m)", flush=True)
+        return
+    if not args.region or args.output is None:
+        parser.error("--region and --output are required unless --refine-pack is given")
     if not 0 <= args.coast_buffer_m <= TILE:
         parser.error("--coast-buffer-m must be in [0, 8000]")
     regions = [load_theatre(name) for name in args.region]

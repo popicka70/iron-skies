@@ -18,6 +18,12 @@
       "baseAlbedoSrgb": [0.36, 0.36, 0.37],
       "strataDarkSrgb": [0.18, 0.18, 0.19],
       "talusAlbedoSrgb": [0.32, 0.32, 0.33]
+    },
+    "sandstone_warm": {
+      "id": 3,
+      "baseAlbedoSrgb": [0.56, 0.39, 0.30],
+      "strataDarkSrgb": [0.28, 0.19, 0.15],
+      "talusAlbedoSrgb": [0.48, 0.34, 0.26]
     }
   },
   "corridors": [
@@ -98,6 +104,286 @@
         [1.444, 51.376],
         [1.422, 51.391],
         [1.382, 51.389]
+      ]
+    },
+    {
+      "id": "cote-albatre-etretat-fecamp",
+      "material": "chalk_white",
+      "halfWidthMeters": 850,
+      "maxElevMeters": 140,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [-0.45, 0.89],
+      "pointsLonLat": [
+        [0.145, 49.685],
+        [0.201, 49.708],
+        [0.265, 49.733],
+        [0.370, 49.766],
+        [0.560, 49.825],
+        [0.770, 49.872],
+        [1.075, 49.930],
+        [1.365, 50.062]
+      ]
+    },
+    {
+      "id": "cap-blanc-nez",
+      "material": "chalk_white",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 155,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [-0.52, 0.85],
+      "pointsLonLat": [
+        [1.685, 50.908],
+        [1.709, 50.925],
+        [1.735, 50.935],
+        [1.768, 50.942]
+      ]
+    },
+    {
+      "id": "flamborough-head-bempton",
+      "material": "chalk_white",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 145,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [0.45, 0.89],
+      "pointsLonLat": [
+        [-0.220, 54.165],
+        [-0.150, 54.148],
+        [-0.080, 54.118],
+        [-0.115, 54.100]
+      ]
+    },
+    {
+      "id": "old-harry-dorset-chalk",
+      "material": "chalk_white",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 165,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [0.35, -0.94],
+      "pointsLonLat": [
+        [-1.935, 50.642],
+        [-1.922, 50.643],
+        [-1.950, 50.618],
+        [-2.040, 50.592]
+      ]
+    },
+    {
+      "id": "dorset-portland-jurassic",
+      "material": "limestone_pale",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 185,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.20, -0.98],
+      "pointsLonLat": [
+        [-2.465, 50.515],
+        [-2.445, 50.514],
+        [-2.425, 50.545],
+        [-2.230, 50.619]
+      ]
+    },
+    {
+      "id": "calanques-cap-canaille-marseille",
+      "material": "limestone_pale",
+      "halfWidthMeters": 900,
+      "maxElevMeters": 405,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.34,
+      "seaDirEnu": [-0.25, -0.97],
+      "pointsLonLat": [
+        [5.370, 43.208],
+        [5.450, 43.205],
+        [5.540, 43.210],
+        [5.575, 43.188],
+        [5.605, 43.175]
+      ]
+    },
+    {
+      "id": "cornwall-lands-end-lizard",
+      "material": "granite_dark",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 130,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.55, -0.83],
+      "pointsLonLat": [
+        [-5.716, 50.066],
+        [-5.650, 50.036],
+        [-5.535, 50.075],
+        [-5.205, 49.959]
+      ]
+    },
+    {
+      "id": "cornwall-north-tintagel",
+      "material": "granite_dark",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 175,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.82, 0.57],
+      "pointsLonLat": [
+        [-5.050, 50.425],
+        [-4.880, 50.565],
+        [-4.758, 50.668],
+        [-4.555, 50.830]
+      ]
+    },
+    {
+      "id": "pembrokeshire-st-davids",
+      "material": "granite_dark",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 150,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.75, -0.66],
+      "pointsLonLat": [
+        [-5.310, 51.880],
+        [-5.240, 51.855],
+        [-5.060, 51.630],
+        [-4.900, 51.605]
+      ]
+    },
+    {
+      "id": "brittany-pointe-du-raz-crozon",
+      "material": "granite_dark",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 120,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.92, 0.39],
+      "pointsLonLat": [
+        [-4.742, 48.040],
+        [-4.650, 48.065],
+        [-4.620, 48.270],
+        [-4.775, 48.330]
+      ]
+    },
+    {
+      "id": "brittany-cap-frehel",
+      "material": "granite_dark",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 100,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [0.10, 0.99],
+      "pointsLonLat": [
+        [-2.390, 48.668],
+        [-2.318, 48.685],
+        [-2.270, 48.665]
+      ]
+    },
+    {
+      "id": "cotentin-cap-de-la-hague",
+      "material": "granite_dark",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 145,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.78, 0.62],
+      "pointsLonLat": [
+        [-1.946, 49.722],
+        [-1.880, 49.718],
+        [-1.840, 49.685]
+      ]
+    },
+    {
+      "id": "scotland-st-abbs-caithness",
+      "material": "granite_dark",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 135,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [0.55, 0.84],
+      "pointsLonLat": [
+        [-2.135, 55.916],
+        [-2.185, 55.932]
+      ]
+    },
+    {
+      "id": "scotland-duncansby-john-ogroats",
+      "material": "granite_dark",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 130,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [0.95, 0.31],
+      "pointsLonLat": [
+        [-3.025, 58.644],
+        [-3.040, 58.610],
+        [-3.070, 58.560]
+      ]
+    },
+    {
+      "id": "ireland-cliffs-of-moher",
+      "material": "granite_dark",
+      "halfWidthMeters": 900,
+      "maxElevMeters": 230,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.88, 0.47],
+      "pointsLonLat": [
+        [-9.470, 52.936],
+        [-9.430, 52.971],
+        [-9.400, 53.005]
+      ]
+    },
+    {
+      "id": "devon-red-cliffs-sidmouth",
+      "material": "sandstone_warm",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 165,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [0.25, -0.97],
+      "pointsLonLat": [
+        [-3.380, 50.618],
+        [-3.235, 50.678],
+        [-3.075, 50.692]
+      ]
+    },
+    {
+      "id": "cap-gris-nez",
+      "material": "sandstone_warm",
+      "halfWidthMeters": 700,
+      "maxElevMeters": 80,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [-0.82, 0.57],
+      "pointsLonLat": [
+        [1.584, 50.868],
+        [1.592, 50.875],
+        [1.620, 50.880]
+      ]
+    },
+    {
+      "id": "yorkshire-whitby-boulby",
+      "material": "sandstone_warm",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 215,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [0.52, 0.85],
+      "pointsLonLat": [
+        [-0.820, 54.560],
+        [-0.620, 54.492],
+        [-0.515, 54.425]
+      ]
+    },
+    {
+      "id": "basque-biarritz-hendaye",
+      "material": "sandstone_warm",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 100,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [-0.55, 0.84],
+      "pointsLonLat": [
+        [-1.780, 43.376],
+        [-1.670, 43.400],
+        [-1.565, 43.485]
       ]
     }
   ]

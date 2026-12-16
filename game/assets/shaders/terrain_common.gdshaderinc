@@ -1558,9 +1558,9 @@ void fragment() {
                 }
             }
 
-            // Data-driven coastal cliff lithology (White Cliffs of Dover, Seven Sisters, Needles):
+            // Data-driven coastal cliff lithology (chalk, limestone, granite, warm sandstone):
             // activates only when coastal_cliff_count > 0 and slopes face seaward.
-            if (coastal_cliff_count > 0 && elev_m > 0.15 && elev_m < 240.0 && cam_dist < 72000.0) {
+            if (coastal_cliff_count > 0 && elev_m > 0.15 && elev_m < 420.0 && cam_dist < 72000.0) {
                 float best_corridor_w = 0.0;
                 vec4 best_meta = vec4(750.0, 180.0, 0.18, 0.32);
                 vec4 best_dir = vec4(0.0, -1.0, 0.0, 0.0);
@@ -1590,43 +1590,74 @@ void fragment() {
                     float chalk_w = clamp(best_corridor_w * sea_aspect * cliff_slope * elev_band
                         * dist_fade * water_suppress * (1.0 - rock_forest_mask * 0.72), 0.0, 1.0);
                     if (chalk_w > 0.005) {
-                        vec3 chalk_base = vec3(0.71, 0.69, 0.61);
-                        vec3 chalk_talus = vec3(0.62, 0.60, 0.52);
+                        int cliff_mat = int(round(best_dir.z));
+                        vec3 cliff_base = vec3(0.71, 0.69, 0.61);
+                        vec3 cliff_talus = vec3(0.62, 0.60, 0.52);
+                        float strata_amp = 0.08;
+                        bool use_chalk_tex = true;
+                        if (cliff_mat == 1) {
+                            cliff_base = vec3(0.55, 0.51, 0.43);
+                            cliff_talus = vec3(0.46, 0.42, 0.35);
+                            strata_amp = 0.05;
+                        } else if (cliff_mat == 2) {
+                            cliff_base = vec3(0.11, 0.11, 0.12);
+                            cliff_talus = vec3(0.085, 0.085, 0.09);
+                            strata_amp = 0.0;
+                            use_chalk_tex = false;
+                        } else if (cliff_mat == 3) {
+                            cliff_base = vec3(0.27, 0.13, 0.075);
+                            cliff_talus = vec3(0.20, 0.095, 0.055);
+                            strata_amp = 0.07;
+                            use_chalk_tex = false;
+                        }
                         float talus_w = 1.0 - smoothstep(4.0, 16.0, elev_m);
-                        vec3 chalk_col = mix(chalk_base, chalk_talus, talus_w);
-                        float chalk_rough = 0.90;
-                        float chalk_fp = sqrt(max(dot(rpx, rpx), dot(rpy, rpy)));
-                        float c_macro = 1.0 - smoothstep(22.0, 120.0, chalk_fp);
-                        float c_near = (1.0 - smoothstep(2.0, 12.0, chalk_fp)) * (1.0 - smoothstep(4500.0, 11000.0, cam_dist));
-                        if (coastal_cliff_textures_enabled > 0.5 && c_macro > 0.005) {
+                        vec3 cliff_col = mix(cliff_base, cliff_talus, talus_w);
+                        float cliff_rough = 0.90;
+                        float cliff_fp = sqrt(max(dot(rpx, rpx), dot(rpy, rpy)));
+                        float c_macro = 1.0 - smoothstep(22.0, 120.0, cliff_fp);
+                        float c_near = (1.0 - smoothstep(2.0, 12.0, cliff_fp)) * (1.0 - smoothstep(4500.0, 11000.0, cam_dist));
+                        bool has_cliff_tex = use_chalk_tex
+                            ? (coastal_cliff_textures_enabled > 0.5)
+                            : (rock_textures_enabled > 0.5);
+                        if (has_cliff_tex && c_macro > 0.005) {
                             vec3 c_tri = pow(max(abs(n_w) - 0.18, vec3(0.0)), vec3(4.0));
                             c_tri /= max(c_tri.x + c_tri.y + c_tri.z, 0.0001);
                             c_tri *= step(vec3(0.08), c_tri);
                             c_tri /= max(c_tri.x + c_tri.y + c_tri.z, 0.0001);
                             vec4 cd;
                             vec3 cn;
-                            sample_triplanar_rock(chalk_cliff_detail_tex, chalk_cliff_normal_tex,
-                                rock_pos, rpx, rpy, c_tri, n_w, 1.0 / 92.0, cd, cn);
+                            if (use_chalk_tex) {
+                                sample_triplanar_rock(chalk_cliff_detail_tex, chalk_cliff_normal_tex,
+                                    rock_pos, rpx, rpy, c_tri, n_w, 1.0 / 92.0, cd, cn);
+                            } else {
+                                sample_triplanar_rock(rock_cliff_detail_tex, rock_cliff_normal_tex,
+                                    rock_pos, rpx, rpy, c_tri, n_w, 1.0 / 92.0, cd, cn);
+                            }
                             if (c_near > 0.01) {
                                 vec4 cd_n;
                                 vec3 cn_n;
-                                sample_triplanar_rock(chalk_cliff_detail_tex, chalk_cliff_normal_tex,
-                                    rock_pos + vec3(47.0, 19.0, 83.0), rpx, rpy, c_tri, n_w, 1.0 / 22.0, cd_n, cn_n);
+                                if (use_chalk_tex) {
+                                    sample_triplanar_rock(chalk_cliff_detail_tex, chalk_cliff_normal_tex,
+                                        rock_pos + vec3(47.0, 19.0, 83.0), rpx, rpy, c_tri, n_w, 1.0 / 22.0, cd_n, cn_n);
+                                } else {
+                                    sample_triplanar_rock(rock_cliff_detail_tex, rock_cliff_normal_tex,
+                                        rock_pos + vec3(47.0, 19.0, 83.0), rpx, rpy, c_tri, n_w, 1.0 / 22.0, cd_n, cn_n);
+                                }
                                 cd = mix(cd, 0.45 * cd + 0.55 * cd_n, c_near);
                                 cn = mix(cn, cn * 0.45 + cn_n * 0.85, c_near);
                             }
-                            float flint_strata = 0.92 + 0.08 * sin((elev_m + 2.4 * value_noise(rock_xz * 0.004)) * (6.283185 / 6.5));
+                            float flint_strata = (1.0 - strata_amp) + strata_amp * sin((elev_m + 2.4 * value_noise(rock_xz * 0.004)) * (6.283185 / 6.5));
                             float mod_c = mix(1.0, clamp(cd.r * 1.24, 0.62, 1.26) * flint_strata, c_macro * 0.78);
-                            chalk_col *= mod_c;
-                            chalk_rough = mix(0.90, cd.a, c_macro);
+                            cliff_col *= mod_c;
+                            cliff_rough = mix(0.90, cd.a, c_macro);
                             vec3 c_nrm = cn * (0.72 * c_macro + 0.48 * c_near) * chalk_w;
                             c_nrm -= n_w * dot(c_nrm, n_w);
                             if (dot(c_nrm, c_nrm) > 0.00001) {
                                 NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(c_nrm, 0.0)).xyz);
                             }
                         }
-                        albedo = mix(albedo, chalk_col, chalk_w);
-                        rock_roughness = mix(rock_roughness, chalk_rough, chalk_w);
+                        albedo = mix(albedo, cliff_col, chalk_w);
+                        rock_roughness = mix(rock_roughness, cliff_rough, chalk_w);
                         rock_rough_w = max(rock_rough_w, chalk_w);
                     }
                 }

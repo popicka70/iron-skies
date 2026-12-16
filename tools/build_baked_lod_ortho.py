@@ -18,10 +18,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import hashlib
+import concurrent.futures
+import functools
 import io
 import json
 import math
+import os
+import shutil
 import struct
 import sys
 import time
@@ -51,6 +54,25 @@ TIER1_FLAT_PX = 2137
 TIER1_GEO_PX = 1800
 TIER2_PX = 1024
 DEFAULT_MIN_URBAN_COVERAGE = 0.015
+
+WAVE_PRESETS: dict[int, tuple[str, ...]] = {
+    1: (
+        "normandy-1944",
+        "seine-cotentin-1944",
+        "paris-1944",
+        "pas-de-calais-1944",
+        "low-countries-1944",
+        "wallonia-ardennes-1944",
+        "champagne-lorraine-1944",
+        "brittany-1944",
+        "loire-1944",
+        "england-wales-1944",
+        "scotland-north-england-1944",
+        "provence-1944",
+        "france-southwest-1944",
+        "france-southeast-1944",
+    ),
+}
 
 # Sun-neutral surface reflectance constants calibrated against --ortho-capture.
 BROADLEAF_LIN = np.array([0.026, 0.048, 0.018], dtype=np.float32)
@@ -104,6 +126,7 @@ def mean_delta_e76(srgb_a: np.ndarray, srgb_b: np.ndarray) -> float:
     return float(np.sqrt((diff * diff).sum(axis=-1)).mean())
 
 
+@functools.lru_cache(maxsize=64)
 def load_roof_lut(palette_name: str = "england") -> tuple[np.ndarray, np.ndarray]:
     """Return (roof_colors_linear [N, 3], archetype_variant_map [A, 8] uint8)."""
     path = PALETTE_DIR / f"{palette_name}.json"
@@ -123,6 +146,15 @@ def load_roof_lut(palette_name: str = "england") -> tuple[np.ndarray, np.ndarray
             if len(arr) >= 8:
                 arch_map[idx] = arr[:8]
     return roofs_lin, arch_map
+
+
+def _flat_tile_bounds(tx: int, ty: int, half: float, ext: float) -> tuple[float, float, float, float]:
+    """Return local ``(west, south, east, north)`` bounds matching ``tile_north_origin``."""
+    te0 = -half + tx * ext
+    te1 = te0 + ext
+    tn1 = half - ty * ext
+    tn0 = tn1 - ext
+    return (te0, tn0, te1, tn1)
 
 
 def sample_base_imagery(
@@ -190,10 +222,7 @@ def sample_base_imagery(
         min_le, max_le = min_e - sc.ORIGIN_EASTING, max_e - sc.ORIGIN_EASTING
         min_ln, max_ln = min_n - sc.ORIGIN_NORTHING, max_n - sc.ORIGIN_NORTHING
         for t in flat_catalog["tiles"]:
-            te0 = -half + t["x"] * ext
-            te1 = te0 + ext
-            tn0 = -half + t["y"] * ext
-            tn1 = tn0 + ext
+            te0, tn0, te1, tn1 = _flat_tile_bounds(t["x"], t["y"], half, ext)
             if te1 < min_le or te0 > max_le or tn1 < min_ln or tn0 > max_ln:
                 continue
             op = flat_ortho_dir / f"tile_{t['x']:02d}_{t['y']:02d}.jpg.bin"
@@ -201,8 +230,9 @@ def sample_base_imagery(
                 continue
             with Image.open(op) as im:
                 src_arr = np.asarray(im.convert("RGB"), dtype=np.uint8)
-            src_tf = from_bounds(te0 + sc.ORIGIN_EASTING, tn0 + sc.ORIGIN_NORTHING,
-                                 te1 + sc.ORIGIN_EASTING, tn1 + sc.ORIGIN_NORTHING,
+            pad = 0.5 * ext / max(1, src_arr.shape[0] - 1)
+            src_tf = from_bounds(te0 - pad + sc.ORIGIN_EASTING, tn0 - pad + sc.ORIGIN_NORTHING,
+                                 te1 + pad + sc.ORIGIN_EASTING, tn1 + pad + sc.ORIGIN_NORTHING,
                                  src_arr.shape[1], src_arr.shape[0])
             tmp = np.zeros((height, width, 3), dtype=np.uint8)
             for c in range(3):
@@ -525,179 +555,341 @@ def _bounds_local_to_wgs84(west: float, south: float, east: float, north: float)
     )
 
 
-def build_se_pilot(
-    region_id: str,
+def _region_palette(region_id: str, theatre=None) -> str:
+    if theatre is not None:
+        pal = theatre.config.get("region", {}).get("palette")
+        if pal:
+            return str(pal)
+    if region_id in ("normandy-1944", "seine-cotentin-1944"):
+        return "normandy"
+    return "england"
+
+
+@functools.lru_cache(maxsize=1)
+def discover_installed_regions() -> tuple[tuple[str, tuple[float, float, float, float], str, Path, Path], ...]:
+    """Return ``(region_id, bounds_m, palette, cells_dir, water_dir)`` for all installed packs."""
+    out = []
+    for cells_dir in sorted(TERRAIN_ROOT.glob("*-1944/structures/cells")):
+        rid = cells_dir.parent.parent.name
+        try:
+            th = sc.load_theatre(rid)
+        except Exception:
+            continue
+        pal = _region_palette(rid, th)
+        water_dir = TERRAIN_ROOT / f"water-{rid}" / "water"
+        out.append((rid, tuple(float(x) for x in th.bounds_m), pal, cells_dir, water_dir))
+    return tuple(out)
+
+
+def _rects_overlap(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:
+    return not (a[2] <= b[0] or a[0] >= b[2] or a[3] <= b[1] or a[1] >= b[3])
+
+
+def resolve_palette_and_sources(
+    bounds_m: tuple[float, float, float, float],
+    preferred_ids: tuple[str, ...] = (),
+) -> tuple[str, list[Path], list[Path]]:
+    """Pick smallest-area owning region palette and all overlapping cell/water directories."""
+    cx = 0.5 * (bounds_m[0] + bounds_m[2])
+    cy = 0.5 * (bounds_m[1] + bounds_m[3])
+    pref = set(preferred_ids)
+    cells_dirs: list[Path] = []
+    water_dirs: list[Path] = []
+    best_pref: tuple[float, str] | None = None
+    best_any: tuple[float, str] | None = None
+    for rid, rb, pal, cdir, wdir in discover_installed_regions():
+        if _rects_overlap(bounds_m, rb):
+            cells_dirs.append(cdir)
+            if wdir.is_dir():
+                water_dirs.append(wdir)
+        if rb[0] <= cx <= rb[2] and rb[1] <= cy <= rb[3]:
+            area = max(1.0, (rb[2] - rb[0]) * (rb[3] - rb[1]))
+            cand = (area, pal)
+            if rid in pref and (best_pref is None or cand < best_pref):
+                best_pref = cand
+            if best_any is None or cand < best_any:
+                best_any = cand
+    pal_name = (best_pref or best_any or (0.0, "england"))[1]
+    return pal_name, cells_dirs, water_dirs
+
+
+def _snapshot_untouched_backups(
+    flat_names: list[str],
+    geo_names: list[str],
+    flat_dir: Path,
+    geo_dir: Path,
+    backup_dir: Path | None,
+) -> tuple[Path, Path]:
+    """Ensure untouched S2GM originals exist in ``backup_dir`` before parallel writes."""
+    if backup_dir is None:
+        return flat_dir, geo_dir
+    se_pilot = ROOT / "build" / "se-pilot-0050"
+    bkp_flat = backup_dir / "ortho-backup"
+    bkp_geo = backup_dir / "rgb3600-backup"
+    bkp_flat.mkdir(parents=True, exist_ok=True)
+    bkp_geo.mkdir(parents=True, exist_ok=True)
+
+    for sub, names, live, dst_dir in (
+        ("ortho-backup", flat_names, flat_dir, bkp_flat),
+        ("rgb3600-backup", geo_names, geo_dir, bkp_geo),
+    ):
+        for name in names:
+            dst = dst_dir / name
+            if dst.is_file():
+                continue
+            se_src = se_pilot / sub / name
+            if se_src.is_file():
+                shutil.copy2(se_src, dst)
+            elif (live / name).is_file():
+                shutil.copy2(live / name, dst)
+    return bkp_flat, bkp_geo
+
+
+def merge_tier2_manifest(out_tier2_dir: Path, new_entries: list[dict], region_tag: str) -> dict:
+    """Merge ``new_entries`` into existing ``manifest.json`` keyed by ``(bx, by)``."""
+    mp = out_tier2_dir / "manifest.json"
+    merged: dict[tuple[int, int], dict] = {}
+    if mp.is_file():
+        try:
+            old = json.loads(mp.read_text(encoding="utf-8"))
+            for item in old.get("tiles", []):
+                merged[(int(item["bx"]), int(item["by"]))] = item
+        except Exception:
+            pass
+    for item in new_entries:
+        merged[(int(item["bx"]), int(item["by"]))] = item
+    entries = [merged[k] for k in sorted(merged, key=lambda kv: (kv[1], kv[0]))]
+    total_bytes = sum(int(item.get("bytes", 0)) for item in entries)
+    manifest = {
+        "version": 1,
+        "region": region_tag,
+        "cellSizeMeters": BLOCK_M,
+        "tilePixels": TIER2_PX,
+        "tiles": entries,
+        "counts": {"tiles": len(entries), "bytes": total_bytes},
+        "attribution": (
+            "Contains modified Copernicus Sentinel data 2017-2025 (S2MSI_L3__MCQ); "
+            "© OpenStreetMap contributors (ODbL 1.0); © ESA WorldCover project 2021 (CC BY 4.0)"
+        ),
+    }
+    mp.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return manifest
+
+
+def _bake_flat_job(job: tuple) -> str:
+    from rasterio.transform import from_bounds
+    name, te0, tn0, te1, tn1, pref_ids, src_geo, flat_catalog, src_flat, dst_path = job
+    pal, cells_dirs, water_dirs = resolve_palette_and_sources((te0, tn0, te1, tn1), pref_ids)
+    roofs_lin, arch_map = load_roof_lut(pal)
+    half_px = 0.5 * (te1 - te0) / (TIER1_FLAT_PX - 1)
+    bounds_m = (te0 - half_px, tn0 - half_px, te1 + half_px, tn1 + half_px)
+    dst_tf = from_bounds(
+        bounds_m[0] + sc.ORIGIN_EASTING, bounds_m[1] + sc.ORIGIN_NORTHING,
+        bounds_m[2] + sc.ORIGIN_EASTING, bounds_m[3] + sc.ORIGIN_NORTHING,
+        TIER1_FLAT_PX, TIER1_FLAT_PX,
+    )
+    img_arr, _ = bake_patch(
+        sc.CRS, dst_tf, TIER1_FLAT_PX, TIER1_FLAT_PX,
+        bounds_m, _bounds_local_to_wgs84(*bounds_m),
+        cells_dirs, water_dirs, FOREST_TILES_DIR, src_geo, flat_catalog, src_flat,
+        roofs_lin, arch_map,
+    )
+    dst_path.write_bytes(encode_jpeg_bytes(img_arr, quality=86))
+    return name
+
+
+def _bake_geo_job(job: tuple) -> str:
+    from rasterio.transform import from_bounds
+    from rasterio.warp import Resampling, reproject, transform_bounds
+    name, hw, hs, pref_ids, src_geo, flat_catalog, src_flat, dst_path = job
+    be0, bn0, be1, bn1 = transform_bounds(
+        "EPSG:4326", sc.CRS, hw * 0.5, hs * 0.5, (hw + 1) * 0.5, (hs + 1) * 0.5, densify_pts=16)
+    bounds_m = (be0 - sc.ORIGIN_EASTING, bn0 - sc.ORIGIN_NORTHING,
+                be1 - sc.ORIGIN_EASTING, bn1 - sc.ORIGIN_NORTHING)
+    pal, cells_dirs, water_dirs = resolve_palette_and_sources(bounds_m, pref_ids)
+    roofs_lin, arch_map = load_roof_lut(pal)
+    utm_tf = from_bounds(be0, bn0, be1, bn1, TIER1_GEO_PX, TIER1_GEO_PX)
+    utm_arr, _ = bake_patch(
+        sc.CRS, utm_tf, TIER1_GEO_PX, TIER1_GEO_PX,
+        bounds_m, (hw * 0.5, hs * 0.5, (hw + 1) * 0.5, (hs + 1) * 0.5),
+        cells_dirs, water_dirs, FOREST_TILES_DIR, src_geo, flat_catalog, src_flat,
+        roofs_lin, arch_map,
+    )
+    dst_tf = from_bounds(hw * 0.5, hs * 0.5, (hw + 1) * 0.5, (hs + 1) * 0.5, TIER1_GEO_PX, TIER1_GEO_PX)
+    geo_arr = np.zeros_like(utm_arr)
+    for ch in range(3):
+        reproject(
+            utm_arr[:, :, ch], geo_arr[:, :, ch],
+            src_transform=utm_tf, src_crs=sc.CRS,
+            dst_transform=dst_tf, dst_crs="EPSG:4326",
+            resampling=Resampling.bilinear,
+        )
+    dst_path.write_bytes(encode_jpeg_bytes(geo_arr, quality=86))
+    return name
+
+
+def _estimate_block_building_area_m2(bx: int, by: int, cells_dirs: list[Path]) -> float:
+    """Fast conservative upper-bound building footprint (m²) across 4×4 cells in one 8 km block."""
+    seen: set[tuple[int, int]] = set()
+    area = 0.0
+    cx_s, cy_s = bx * 4, by * 4
+    for d in cells_dirs:
+        if not d.is_dir():
+            continue
+        for cy in range(cy_s, cy_s + 4):
+            for cx in range(cx_s, cx_s + 4):
+                if (cx, cy) in seen:
+                    continue
+                p = d / f"c_{cx}_{cy}.bin"
+                if not p.is_file():
+                    continue
+                seen.add((cx, cy))
+                _, _, records, meshes = sc.decode_cell(p.read_bytes())
+                for r in records:
+                    area += max(r.length, 7.8) * max(r.width, 7.8)
+                for m in meshes:
+                    if not m.rings or not m.rings[0]:
+                        continue
+                    xs = [pt[0] for pt in m.rings[0]]
+                    ys = [pt[1] for pt in m.rings[0]]
+                    area += max(max(xs) - min(xs), 7.8) * max(max(ys) - min(ys), 7.8)
+    return area
+
+
+def _bake_tier2_job(job: tuple) -> dict | None:
+    from rasterio.transform import from_bounds
+    bx, by, min_urban_frac, pref_ids, src_geo, flat_catalog, src_flat, tiles_out = job
+    be0, bn0 = bx * BLOCK_M, by * BLOCK_M
+    be1, bn1 = be0 + BLOCK_M, bn0 + BLOCK_M
+    pal, cells_dirs, water_dirs = resolve_palette_and_sources((be0, bn0, be1, bn1), pref_ids)
+    if _estimate_block_building_area_m2(bx, by, cells_dirs) < 0.5 * min_urban_frac * (BLOCK_M * BLOCK_M):
+        return None
+    roofs_lin, arch_map = load_roof_lut(pal)
+    dst_tf = from_bounds(
+        be0 + sc.ORIGIN_EASTING, bn0 + sc.ORIGIN_NORTHING,
+        be1 + sc.ORIGIN_EASTING, bn1 + sc.ORIGIN_NORTHING,
+        TIER2_PX, TIER2_PX,
+    )
+    img_arr, bldg_frac = bake_patch(
+        sc.CRS, dst_tf, TIER2_PX, TIER2_PX,
+        (be0, bn0, be1, bn1), _bounds_local_to_wgs84(be0, bn0, be1, bn1),
+        cells_dirs, water_dirs, FOREST_TILES_DIR, src_geo, flat_catalog, src_flat,
+        roofs_lin, arch_map,
+    )
+    if bldg_frac < min_urban_frac:
+        return None
+    fname = f"b_{bx}_{by}.jpg.bin"
+    raw_jpg = encode_jpeg_bytes(img_arr, quality=86)
+    (tiles_out / fname).write_bytes(raw_jpg)
+    return {"bx": bx, "by": by, "file": f"tiles/{fname}",
+            "bytes": len(raw_jpg), "urbanCoverage": round(bldg_frac, 4)}
+
+
+def build_regions(
+    region_ids: list[str],
     do_tier1_flat: bool,
     do_tier1_geo: bool,
     do_tier2: bool,
     out_tier2_dir: Path,
     backup_dir: Path | None,
     min_urban_frac: float = DEFAULT_MIN_URBAN_COVERAGE,
+    jobs: int = 4,
+    region_tag: str | None = None,
 ) -> dict:
-    from rasterio.transform import from_bounds
-
-    theatre = sc.load_theatre(region_id)
-    bounds_m = theatre.bounds_m
-    cells_dirs = [TERRAIN_ROOT / region_id / "structures" / "cells"]
-    # Also include neighbouring UK/French border cells overlapping SE England tiles
-    for extra in ("england-wales-1944", "pas-de-calais-1944"):
-        d = TERRAIN_ROOT / extra / "structures" / "cells"
-        if d.is_dir():
-            cells_dirs.append(d)
-    water_dirs = [TERRAIN_ROOT / f"water-{region_id}" / "water"]
-    for extra in ("england-wales-1944", "pas-de-calais-1944"):
-        d = TERRAIN_ROOT / f"water-{extra}" / "water"
-        if d.is_dir():
-            water_dirs.append(d)
-
-    roofs_lin, arch_map = load_roof_lut(str(theatre.config.get("region", {}).get("palette", "england")))
+    pref_ids = tuple(region_ids)
+    theatres = [sc.load_theatre(rid) for rid in region_ids]
     cat_path = FLAT_TILE_DIR / "catalog.json"
     flat_catalog = json.loads(cat_path.read_text(encoding="utf-8"))
     flat_ortho_dir = FLAT_TILE_DIR / "ortho"
 
-    # Use untouched S2GM backups if present so re-running never double-bakes!
-    rgb3600_src = (backup_dir / "rgb3600-backup") if (backup_dir and (backup_dir / "rgb3600-backup").is_dir()) else GEODETIC_RGB3600_DIR
-    flat_src = (backup_dir / "ortho-backup") if (backup_dir and (backup_dir / "ortho-backup").is_dir()) else flat_ortho_dir
+    half = float(flat_catalog["halfExtent"])
+    ext = float(flat_catalog["tileExtentMeters"])
+    flat_targets: dict[str, tuple[float, float, float, float]] = {}
+    geo_targets: set[tuple[int, int]] = set()
+    tier2_targets: set[tuple[int, int]] = set()
+
+    for th in theatres:
+        w_reg, s_reg, e_reg, n_reg = th.bounds_m
+        for t in flat_catalog["tiles"]:
+            te0, tn0, te1, tn1 = _flat_tile_bounds(t["x"], t["y"], half, ext)
+            if not (te1 <= w_reg or te0 >= e_reg or tn1 <= s_reg or tn0 >= n_reg):
+                flat_targets[f"tile_{t['x']:02d}_{t['y']:02d}.jpg.bin"] = (te0, tn0, te1, tn1)
+        if GEODETIC_RGB3600_DIR.is_dir():
+            w_lon, s_lat, e_lon, n_lat = _bounds_local_to_wgs84(w_reg, s_reg, e_reg, n_reg)
+            for hs in range(math.floor(s_lat * 2.0), math.floor((n_lat - 1e-9) * 2.0) + 1):
+                for hw in range(math.floor(w_lon * 2.0), math.floor((e_lon - 1e-9) * 2.0) + 1):
+                    if (GEODETIC_RGB3600_DIR / f"{hw}_{hs}.jpg.bin").is_file():
+                        geo_targets.add((hw, hs))
+        bx0, bx1 = math.floor(w_reg / BLOCK_M), math.floor((e_reg - 1.0) / BLOCK_M)
+        by0, by1 = math.floor(s_reg / BLOCK_M), math.floor((n_reg - 1.0) / BLOCK_M)
+        for by in range(by0, by1 + 1):
+            for bx in range(bx0, bx1 + 1):
+                tier2_targets.add((bx, by))
+
+    # Also snapshot 1-tile neighbour margin so cross-tile reads never mix baked and unbaked S2GM.
+    backup_flat_names = set()
+    for t in flat_catalog["tiles"]:
+        te0, tn0, te1, tn1 = _flat_tile_bounds(t["x"], t["y"], half, ext)
+        padded = (te0 - 500.0, tn0 - 500.0, te1 + 500.0, tn1 + 500.0)
+        if any(_rects_overlap(padded, th.bounds_m) for th in theatres):
+            backup_flat_names.add(f"tile_{t['x']:02d}_{t['y']:02d}.jpg.bin")
+    backup_geo_names = {f"{hw}_{hs}.jpg.bin" for (hw0, hs0) in geo_targets
+                        for hs in range(hs0 - 1, hs0 + 2) for hw in range(hw0 - 1, hw0 + 2)}
+    src_flat, src_geo = _snapshot_untouched_backups(
+        sorted(backup_flat_names), sorted(backup_geo_names),
+        flat_ortho_dir, GEODETIC_RGB3600_DIR, backup_dir,
+    )
 
     summary = {"tier1Flat": 0, "tier1Geo": 0, "tier2Urban": 0, "tier2Bytes": 0}
-    w_reg, s_reg, e_reg, n_reg = bounds_m
+    max_workers = max(1, jobs)
+
+    def run_jobs(fn, items, label: str):
+        if not items:
+            return []
+        results = []
+        if max_workers == 1:
+            for idx, item in enumerate(items, 1):
+                results.append(fn(item))
+                if idx % 25 == 0 or idx == len(items):
+                    print(f"[{label}] {idx}/{len(items)}", flush=True)
+        else:
+            with concurrent.futures.ProcessPoolExecutor(max_workers=max_workers) as pool:
+                for idx, res in enumerate(pool.map(fn, items, chunksize=4), 1):
+                    results.append(res)
+                    if idx % 25 == 0 or idx == len(items):
+                        print(f"[{label}] {idx}/{len(items)}", flush=True)
+        return results
 
     if do_tier1_flat:
-        half = float(flat_catalog["halfExtent"])
-        ext = float(flat_catalog["tileExtentMeters"])
-        for t in flat_catalog["tiles"]:
-            te0 = -half + t["x"] * ext
-            te1 = te0 + ext
-            tn0 = -half + t["y"] * ext
-            tn1 = tn0 + ext
-            if te1 <= w_reg or te0 >= e_reg or tn1 <= s_reg or tn0 >= n_reg:
-                continue
-            name = f"tile_{t['x']:02d}_{t['y']:02d}.jpg.bin"
-            dst = flat_ortho_dir / name
-            if backup_dir and (flat_src == flat_ortho_dir) and dst.is_file():
-                bkp_dir = backup_dir / "ortho-backup"
-                bkp_dir.mkdir(parents=True, exist_ok=True)
-                if not (bkp_dir / name).is_file():
-                    (bkp_dir / name).write_bytes(dst.read_bytes())
-            dst_tf = from_bounds(
-                te0 + sc.ORIGIN_EASTING, tn0 + sc.ORIGIN_NORTHING,
-                te1 + sc.ORIGIN_EASTING, tn1 + sc.ORIGIN_NORTHING,
-                TIER1_FLAT_PX, TIER1_FLAT_PX,
-            )
-            wgs = _bounds_local_to_wgs84(te0, tn0, te1, tn1)
-            img_arr, _ = bake_patch(
-                sc.CRS, dst_tf, TIER1_FLAT_PX, TIER1_FLAT_PX,
-                (te0, tn0, te1, tn1), wgs, cells_dirs, water_dirs, FOREST_TILES_DIR,
-                rgb3600_src, flat_catalog,
-                (backup_dir / "ortho-backup") if (backup_dir and (backup_dir / "ortho-backup").is_dir()) else flat_src,
-                roofs_lin, arch_map,
-            )
-            dst.write_bytes(encode_jpeg_bytes(img_arr, quality=86))
-            summary["tier1Flat"] += 1
-            print(f"[tier1-flat] baked {name} ({TIER1_FLAT_PX}x{TIER1_FLAT_PX})", flush=True)
+        flat_jobs = [
+            (name, te0, tn0, te1, tn1, pref_ids, src_geo, flat_catalog, src_flat, flat_ortho_dir / name)
+            for name, (te0, tn0, te1, tn1) in sorted(flat_targets.items())
+        ]
+        run_jobs(_bake_flat_job, flat_jobs, "tier1-flat")
+        summary["tier1Flat"] = len(flat_jobs)
 
     if do_tier1_geo and GEODETIC_RGB3600_DIR.is_dir():
-        w_lon, s_lat, e_lon, n_lat = _bounds_local_to_wgs84(w_reg, s_reg, e_reg, n_reg)
-        hw0, hw1 = math.floor(w_lon * 2.0), math.floor((e_lon - 1e-9) * 2.0)
-        hs0, hs1 = math.floor(s_lat * 2.0), math.floor((n_lat - 1e-9) * 2.0)
-        for hs in range(hs0, hs1 + 1):
-            for hw in range(hw0, hw1 + 1):
-                name = f"{hw}_{hs}.jpg.bin"
-                dst = GEODETIC_RGB3600_DIR / name
-                if not dst.is_file():
-                    continue
-                if backup_dir:
-                    bkp_dir = backup_dir / "rgb3600-backup"
-                    bkp_dir.mkdir(parents=True, exist_ok=True)
-                    if not (bkp_dir / name).is_file():
-                        (bkp_dir / name).write_bytes(dst.read_bytes())
-                src_dir = (backup_dir / "rgb3600-backup") if (backup_dir and (backup_dir / "rgb3600-backup").is_dir()) else GEODETIC_RGB3600_DIR
-                # Bake in undistorted UTM 30N then reproject cleanly to 0.5 deg WGS84
-                from rasterio.warp import Resampling, reproject, transform_bounds
-                be0, bn0, be1, bn1 = transform_bounds(
-                    "EPSG:4326", sc.CRS, hw * 0.5, hs * 0.5, (hw + 1) * 0.5, (hs + 1) * 0.5, densify_pts=16)
-                le0, ln0 = be0 - sc.ORIGIN_EASTING, bn0 - sc.ORIGIN_NORTHING
-                le1, ln1 = be1 - sc.ORIGIN_EASTING, bn1 - sc.ORIGIN_NORTHING
-                utm_tf = from_bounds(be0, bn0, be1, bn1, TIER1_GEO_PX, TIER1_GEO_PX)
-                utm_arr, _ = bake_patch(
-                    sc.CRS, utm_tf, TIER1_GEO_PX, TIER1_GEO_PX,
-                    (le0, ln0, le1, ln1), (hw * 0.5, hs * 0.5, (hw + 1) * 0.5, (hs + 1) * 0.5),
-                    cells_dirs, water_dirs, FOREST_TILES_DIR, src_dir,
-                    flat_catalog, (backup_dir / "ortho-backup") if (backup_dir and (backup_dir / "ortho-backup").is_dir()) else flat_ortho_dir,
-                    roofs_lin, arch_map,
-                )
-                dst_tf = from_bounds(hw * 0.5, hs * 0.5, (hw + 1) * 0.5, (hs + 1) * 0.5, TIER1_GEO_PX, TIER1_GEO_PX)
-                geo_arr = np.zeros_like(utm_arr)
-                for ch in range(3):
-                    reproject(
-                        utm_arr[:, :, ch], geo_arr[:, :, ch],
-                        src_transform=utm_tf, src_crs=sc.CRS,
-                        dst_transform=dst_tf, dst_crs="EPSG:4326",
-                        resampling=Resampling.bilinear,
-                    )
-                dst.write_bytes(encode_jpeg_bytes(geo_arr, quality=86))
-                summary["tier1Geo"] += 1
-                print(f"[tier1-geo] baked {name} ({TIER1_GEO_PX}x{TIER1_GEO_PX})", flush=True)
+        geo_jobs = [
+            (f"{hw}_{hs}.jpg.bin", hw, hs, pref_ids, src_geo, flat_catalog, src_flat,
+             GEODETIC_RGB3600_DIR / f"{hw}_{hs}.jpg.bin")
+            for hw, hs in sorted(geo_targets)
+        ]
+        run_jobs(_bake_geo_job, geo_jobs, "tier1-geo")
+        summary["tier1Geo"] = len(geo_jobs)
 
     if do_tier2:
         tiles_out = out_tier2_dir / "tiles"
         tiles_out.mkdir(parents=True, exist_ok=True)
-        bx0, bx1 = math.floor(w_reg / BLOCK_M), math.floor((e_reg - 1.0) / BLOCK_M)
-        by0, by1 = math.floor(s_reg / BLOCK_M), math.floor((n_reg - 1.0) / BLOCK_M)
-        entries = []
-        src_geo = (backup_dir / "rgb3600-backup") if (backup_dir and (backup_dir / "rgb3600-backup").is_dir()) else rgb3600_src
-        src_flat = (backup_dir / "ortho-backup") if (backup_dir and (backup_dir / "ortho-backup").is_dir()) else flat_src
-        for by in range(by0, by1 + 1):
-            for bx in range(bx0, bx1 + 1):
-                be0, bn0 = bx * BLOCK_M, by * BLOCK_M
-                be1, bn1 = be0 + BLOCK_M, bn0 + BLOCK_M
-                # Quick skip if none of the 4x4 2km cells exist in this 8 km block
-                cx_s, cy_s = bx * 4, by * 4
-                has_any = any(
-                    (d / f"c_{cx}_{cy}.bin").is_file()
-                    for d in cells_dirs if d.is_dir()
-                    for cy in range(cy_s, cy_s + 4)
-                    for cx in range(cx_s, cx_s + 4)
-                )
-                if not has_any:
-                    continue
-                dst_tf = from_bounds(
-                    be0 + sc.ORIGIN_EASTING, bn0 + sc.ORIGIN_NORTHING,
-                    be1 + sc.ORIGIN_EASTING, bn1 + sc.ORIGIN_NORTHING,
-                    TIER2_PX, TIER2_PX,
-                )
-                wgs = _bounds_local_to_wgs84(be0, bn0, be1, bn1)
-                img_arr, bldg_frac = bake_patch(
-                    sc.CRS, dst_tf, TIER2_PX, TIER2_PX,
-                    (be0, bn0, be1, bn1), wgs, cells_dirs, water_dirs, FOREST_TILES_DIR,
-                    src_geo, flat_catalog, src_flat, roofs_lin, arch_map,
-                )
-                if bldg_frac < min_urban_frac:
-                    continue
-                fname = f"b_{bx}_{by}.jpg.bin"
-                raw_jpg = encode_jpeg_bytes(img_arr, quality=86)
-                (tiles_out / fname).write_bytes(raw_jpg)
-                entries.append({
-                    "bx": bx, "by": by, "file": f"tiles/{fname}",
-                    "bytes": len(raw_jpg), "urbanCoverage": round(bldg_frac, 4),
-                })
-                summary["tier2Urban"] += 1
-                summary["tier2Bytes"] += len(raw_jpg)
-        manifest = {
-            "version": 1,
-            "region": region_id,
-            "cellSizeMeters": BLOCK_M,
-            "tilePixels": TIER2_PX,
-            "tiles": entries,
-            "counts": {"tiles": len(entries), "bytes": summary["tier2Bytes"]},
-            "attribution": (
-                "Contains modified Copernicus Sentinel data 2017-2025 (S2MSI_L3__MCQ); "
-                "© OpenStreetMap contributors (ODbL 1.0); © ESA WorldCover project 2021 (CC BY 4.0)"
-            ),
-        }
-        (out_tier2_dir / "manifest.json").write_text(
-            json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-        print(f"[tier2-urban] {len(entries)} blocks ({summary['tier2Bytes'] / (1024*1024):.1f} MiB) -> {out_tier2_dir}",
+        t2_jobs = [
+            (bx, by, min_urban_frac, pref_ids, src_geo, flat_catalog, src_flat, tiles_out)
+            for bx, by in sorted(tier2_targets)
+        ]
+        raw_res = run_jobs(_bake_tier2_job, t2_jobs, "tier2-urban")
+        entries = [r for r in raw_res if r is not None]
+        manifest = merge_tier2_manifest(out_tier2_dir, entries, region_tag or ",".join(region_ids))
+        summary["tier2Urban"] = len(entries)
+        summary["tier2Bytes"] = sum(int(e["bytes"]) for e in entries)
+        print(f"[tier2-urban] {len(entries)} new/updated blocks -> {manifest['counts']['tiles']} total ({manifest['counts']['bytes'] / (1024*1024):.1f} MiB)",
               flush=True)
 
     return summary
@@ -757,12 +949,14 @@ def run_self_test() -> int:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
-    parser.add_argument("--region", default="england-southeast-1944")
+    parser.add_argument("--region", action="append", default=[])
+    parser.add_argument("--wave", type=int, choices=sorted(WAVE_PRESETS), default=None)
+    parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 4))
     parser.add_argument("--tier1-flat", action="store_true")
     parser.add_argument("--tier1-geo", action="store_true")
     parser.add_argument("--tier2", action="store_true")
     parser.add_argument("--out-tier2", type=Path, default=DEFAULT_OUT_DIR)
-    parser.add_argument("--backup-dir", type=Path, default=ROOT / "build" / "se-pilot-0050")
+    parser.add_argument("--backup-dir", type=Path, default=ROOT / "build" / "ortho-s2gm-backup")
     parser.add_argument("--min-urban-frac", type=float, default=DEFAULT_MIN_URBAN_COVERAGE)
     parser.add_argument("--calibrate-against", type=Path, default=None)
     parser.add_argument("--center-east", type=float, default=7000.0)
@@ -776,16 +970,26 @@ def main(argv: list[str]) -> int:
         run_calibration(args.calibrate_against, args.center_east, args.center_north, args.span)
         return 0
 
+    regions = list(args.region)
+    if args.wave is not None:
+        for rid in WAVE_PRESETS[args.wave]:
+            if rid not in regions:
+                regions.append(rid)
+    if not regions:
+        regions = ["england-southeast-1944"]
+
     all_tiers = not (args.tier1_flat or args.tier1_geo or args.tier2)
     started = time.time()
-    summary = build_se_pilot(
-        args.region,
+    summary = build_regions(
+        regions,
         do_tier1_flat=args.tier1_flat or all_tiers,
         do_tier1_geo=args.tier1_geo or all_tiers,
         do_tier2=args.tier2 or all_tiers,
         out_tier2_dir=args.out_tier2,
         backup_dir=args.backup_dir,
         min_urban_frac=args.min_urban_frac,
+        jobs=args.jobs,
+        region_tag=f"europe-wave{args.wave}-1944" if args.wave else None,
     )
     print(f"Done in {time.time() - started:.1f} s: {summary}")
     return 0

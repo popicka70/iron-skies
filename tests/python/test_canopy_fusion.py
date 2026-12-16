@@ -121,6 +121,21 @@ class CanopyFusionTests(unittest.TestCase):
             # Distant rural point (8000 m E, 8000 m N) stays False
             self.assertFalse(bool(mask[500, 500]))
 
+    def test_fetch_canopy_skips_ocean_404(self) -> None:
+        import urllib.error
+        from unittest.mock import patch
+        import fetch_canopy_sources as fcs
+
+        def fake_urlopen(req, timeout=20):
+            raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(fcs.urllib.request, "urlopen", side_effect=fake_urlopen):
+                paths_chk = fcs.ensure_worldcover_tiles(["N57W009"], cache_dir=Path(tmp), check_only=True)
+                paths_get = fcs.ensure_worldcover_tiles(["N57W009"], cache_dir=Path(tmp), check_only=False)
+        self.assertEqual(paths_chk, [])
+        self.assertEqual(paths_get, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -128,9 +128,15 @@ def ensure_worldcover_tiles(
 
         if check_only:
             req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                length = int(resp.headers.get("Content-Length") or 0)
-                print(f"[worldcover] remote ok {dest.name} ({length >> 20} MiB)")
+            try:
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    length = int(resp.headers.get("Content-Length") or 0)
+                    print(f"[worldcover] remote ok {dest.name} ({length >> 20} MiB)")
+            except urllib.error.HTTPError as err:
+                if err.code == 404:
+                    print(f"[worldcover] skip (ocean-only 404) {dest.name}")
+                    continue
+                raise
             continue
 
         tmp = dest.with_suffix(".tif.tmp")
