@@ -866,6 +866,23 @@ public partial class Main : Node3D
             {
                 aiControls = new Controls(GearDown: 0.0, Mixture: 0.9);
             }
+            else if (enemy.LearnedPilot is not null)
+            {
+                if (enemy.LearnedPilot.Perception is not null)
+                {
+                    Vec3? sunDir = ResolveEnemySunDirection();
+                    UpdateEnemyCloudLineOfSight(enemy.Sim.State.Position, _sim.State.Position);
+                    aiControls = enemy.LearnedPilot.Compute(enemy.Sim, _sim.State, PhysicsDt,
+                        enemy.Globe?.GridDirectionTo(_playerTarget.Position),
+                        sunDir,
+                        _aiCloudLos);
+                }
+                else
+                {
+                    aiControls = enemy.LearnedPilot.Compute(enemy.Sim, _sim.State, PhysicsDt,
+                        enemy.Globe?.GridDirectionTo(_playerTarget.Position));
+                }
+            }
             else if (enemy.Pilot.Perception is not null)
             {
                 Vec3? sunDir = ResolveEnemySunDirection();

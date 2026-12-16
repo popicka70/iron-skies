@@ -1,7 +1,7 @@
 # 0036 — Learned AI pilots (reinforcement + imitation learning)
 
-**Status:** active (steps 1–3 done: throughput, perception 2d–2f, batched training env + Python bridge)
-**Updated:** 2026-12-15
+**Status:** active (steps 1–5 done: throughput, perception 2d–2f, batched training env + Python bridge, BC+PPO training, and deterministic zero-alloc C# inference + `--learned-ai`)
+**Updated:** 2026-12-16
 **Area:** flight-model (AI), tools, net, docs
 
 ## Goal
@@ -92,11 +92,8 @@ layer or radio chatter (optional, Phase 6).
    Deviation: G affects *vision* only, not control authority — the player keeps the stick
    in a blackout too, so the AI must as well (same rules).
 3. [x] **Env host + bridge:** headless C# `TrainingEnv` (`tools/ai_training/env/`, `43,643 decisions/s` on 32 envs / 8 threads, `ISAI` v1 binary pipe), Gymnasium-compatible Python wrapper (`tools/ai_training/py/iron_skies_env.py`, `15,824 decisions/s` end-to-end in `smoke_bench.py`), 32-dim observation & 5-dim action spec documented in `tools/ai_training/README.md`, bit-exact determinism test (`threads=1` vs `threads=4`, `tests/python/test_ai_training_env.py`).
-4. [ ] **Single-skill PPO:** tracking/pursuit, defensive break, energy recovery, damaged-
-   airframe flight (random damage injected at reset). Opponent: current `PursuitPilot`.
-5. [ ] **C# inference:** `Ai/PolicyNetwork` loads exported weights (versioned binary),
-   bit-exact vs. a reference vector, allocation test, ≤ 20 µs/decision; `LearnedPilot` with
-   the same `Compute(...) → Controls` shape as `PursuitPilot`; behind a mission flag.
+4. [x] **Single-skill PPO:** pure-NumPy BC warm-start (`--export-bc`, `75,000` samples) + PPO across all 5 scenarios (`NeutralMerge`, `Pursuit`, `DefensiveBreak`, `EnergyRecovery`, `DamagedFlight` with random damage injected at reset). Opponent: current `PursuitPilot`. Shipped baseline: `game/assets/ai/policies/fighter_v1.ispn` (`53,364 B`).
+5. [x] **C# inference:** [ADR-0027](../adr/0027-learned-ai-policy-inference-and-format.md) `ISPN` v1 format, shared `Ai/PolicyObservationBuilder`, deterministic scalar `Ai/PolicyNetwork` (`17.94 µs/decision` in Release, `0 B` alloc, FNV-1a verified, `< 1e-12` parity vs scalar ref), and `Ai/LearnedPilot` behind opt-in `--learned-ai` / `--learned-ai-policy`.
 6. [ ] **Self-play league + personalities:** frozen past opponents, reward variants
    (turn-fighter, boom-and-zoom, survival-first), skill tiers via reaction time/noise.
 7. [ ] **Imitation (style):** behavioural cloning / GAIL from opt-in recorded human
@@ -111,9 +108,10 @@ layer or radio chatter (optional, Phase 6).
 | 2d | Sun direction into `--ai-senses` | `Main.cs` sky/celestial code | pass `sunDirection` to `Compute` | [x] wired in `Main.PhysicsLoop.cs` |
 | 2e | Cloud occlusion `ILineOfSightQuery` | spec 0028 weather field | `Ai/CloudLineOfSightQuery.cs` | [x] unit + 0-alloc + `--weather channel-front` |
 | 2f | Per-aircraft canopy visibility | `aircraft.json`, playbook | optional `perception` block (`7` fighters) | [x] loader + bubble-vs-highback tests |
-| 3a | `TrainingEnv` (reset/step/obs/reward) | this spec, `tools/sim_bench` | `tools/ai_training/env/` | [x] `--self-test` (`43,643 decisions/s`) |
+| 3a | `TrainingEnv` (reset/step/obs/reward) | this spec, `tools/sim_bench` | `tools/ai_training/env/` | [x] `--self-test` (`46,671 decisions/s`) |
 | 3b | Python Gymnasium wrapper + random-policy smoke | 3a | `tools/ai_training/py/` | [x] `smoke_bench.py` (`15,824 decisions/s`) |
-| 5a | `PolicyNetwork` + weight format | 4 | `Ai/PolicyNetwork.cs` | bit-exact reference vector |
+| 4a | Pure-NumPy BC warm-start + PPO trainer | 3b | `tools/ai_training/py/{policy_io,train_ppo,eval_policy}.py`, `fighter_v1.ispn` | [x] `eval_policy.py` (`0.0` terminal rate across 5 scenarios) |
+| 5a | `PolicyNetwork` (`ISPN` v1) + `LearnedPilot` + CLI wiring | ADR-0027 | `Ai/{PolicyObservationBuilder,PolicyNetwork,LearnedPilot}.cs`, `--learned-ai` | [x] `17.94 µs/decision`, `0 B` alloc, `6/6` `LearnedPilotTests` |
 
 ## Acceptance and verification
 
@@ -126,10 +124,11 @@ layer or radio chatter (optional, Phase 6).
   noise σ, determinism, 0-byte allocation, bit-identical player physiology).
   `--hunt-test --ai-senses` completes (`complete=True landed=1`) and passes with `--weather channel-front`.
 - Step 3 (3a–3b): `dotnet run -c Release --project tools/ai_training/env -- --self-test`
-  (`envs=8 hash[0]=D7887985FD38A5BD hash[4]=F285039A36AFDAA3`, `43,643 decisions/s`),
-  `python3 -m unittest tests/python/test_ai_training_env.py` (5/5), and
+  (`envs=8 hash[0]=D7887985FD38A5BD hash[4]=F285039A36AFDAA3`, `46,671 decisions/s`),
+  `python3 -m unittest tests/python/test_ai_training_env.py tests/python/test_ai_policy_training.py` (8/8), and
   `python3 tools/ai_training/py/smoke_bench.py --envs 32 --threads 8 --steps 400`
   (`15,824 decisions/s >= 10,000`).
+- Steps 4–5 (ADR-0027): `TrainingEnv --export-bc` (`150` episodes, `75,000` transitions) → `train_ppo.py` (`bc_epochs=20`, `updates=20`, `game/assets/ai/policies/fighter_v1.ispn` `53,364 B`) → `eval_policy.py` (`600.0` mean steps, `0.0` terminal rate across all 5 scenarios, `5.793` mean return); `LearnedPilotTests` (`6/6`: FNV-1a checksum round-trip, `< 1e-12` ref parity, `0 B` alloc, `17.94 µs/decision` in Release, bit-exact determinism, 10 s flight in Merge/Pursuit/DamagedFlight); `--hunt-test --learned-ai` (`[learned-ai] Loaded ISPN policy (32->5)`, `complete=True failed=False`).
 - Per step: `dotnet test tests/IronSkies.FlightModel.Tests -c Release`, allocation tests,
   determinism test (same seed → same state hash), `tools/run_gates.sh --changed main`.
 - Final: learned fighter wins ≥ 70 % of 1v1s vs. `PursuitPilot` without over-G events
@@ -144,7 +143,7 @@ layer or radio chatter (optional, Phase 6).
   retrain + evaluation pipeline, version weights against an aircraft-data hash.
 - **Network determinism** — sampling with `DeterministicRandom` on the server only;
   clients never run policies.
-- **ADR needed before step 5** (learned policies as shipped data, weight format).
+- **ADR-0027 accepted (2026-12-16):** shipped `ISPN` v1 binary weight format, FNV-1a integrity verification, scalar `double` + `DeterministicMath.Tanh` inference, and opt-in `--learned-ai`.
 - **Weights licence: MIT** (owner, 2026-12-13). Weights are generated by MIT code from the
   simulation, so they follow the code side of ADR-0015. Exception to watch: a policy
   imitating recorded *players* (step 7) needs their consent for that use; the licence
@@ -154,7 +153,7 @@ layer or radio chatter (optional, Phase 6).
 
 ## Remaining work
 
-Next: **Step 4** (single-skill PPO training via `tools/ai_training/py/`), plus a formal ADR before **Step 5** (weight format & shipped policy inference).
+Next: **Step 6** (self-play league + personalities + skill tiers), followed by **Step 7** (imitation learning from opt-in human telemetry) and **Step 8** (optional ~1 Hz tactical intent layer).
 Owner decision pending: whether to collect opt-in human telemetry (step 7).
 
 ## Changelog
@@ -163,3 +162,4 @@ Owner decision pending: whether to collect opt-in human telemetry (step 7).
 - 2026-12-13 — step 2 — `PilotPerception`, shared `PilotGPhysiology`, `--ai-senses`; weights MIT.
 - 2026-12-15 — steps 2d–2f, 3a–3b — wired sun glare & `CloudSlabLineOfSight` into `--ai-senses`, added `CanopyVisibility` (`perception` block on 7 core fighters), built batched C# `TrainingEnv` (`43,643 decisions/s`) + Python `IronSkiesVecEnv` bridge (`15,824 decisions/s`, 5/5 Python determinism/throughput tests, 45/45 C# perception tests).
 - 2026-12-15 — owner decision — enabled `PilotPerception` by default for AI bandits (`--no-ai-senses` opt-out for A/B).
+- 2026-12-16 — steps 4–5 ([ADR-0027](../adr/0027-learned-ai-policy-inference-and-format.md)) — implemented pure-NumPy BC + PPO pipeline (`policy_io.py`, `train_ppo.py`, `eval_policy.py`), `--export-bc` in `TrainingEnv`, shared `PolicyObservationBuilder`, scalar `PolicyNetwork` (`ISPN` v1, FNV-1a, `17.94 µs/decision`, `0 B` alloc), `LearnedPilot`, trained MIT policy `game/assets/ai/policies/fighter_v1.ispn` (`53,364 B`, `0.0` terminal rate across all 5 scenarios), opt-in `--learned-ai` / `--learned-ai-policy`, `6/6` `LearnedPilotTests`, and `8/8` Python AI tests.

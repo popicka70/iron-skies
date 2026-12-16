@@ -233,6 +233,8 @@ public partial class Main : Node3D
         _bridgeDamProofScene = ReadUserOption("--proof-scene");
         _damageTest = HasUserFlag("--damage-test");
         _aiSenses = !HasUserFlag("--no-ai-senses");
+        _learnedAiPolicyPath = ReadUserOption("--learned-ai-policy");
+        _learnedAi = HasUserFlag("--learned-ai") || !string.IsNullOrWhiteSpace(_learnedAiPolicyPath);
         _takeoffTest = HasUserFlag("--takeoff-test");
 
         // Defensive gunners (spec 0011 S2b): --gunner-skill sets the default skill for

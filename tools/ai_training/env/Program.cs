@@ -10,6 +10,8 @@ internal static class Program
     {
         bool ipc = false;
         bool selfTest = false;
+        string? exportBcPath = null;
+        int bcEpisodes = 150;
         int numEnvs = 16;
         int threads = 1;
         int maxSteps = 30 * 60;
@@ -27,6 +29,12 @@ internal static class Program
                     break;
                 case "--self-test":
                     selfTest = true;
+                    break;
+                case "--export-bc" when i + 1 < args.Length:
+                    exportBcPath = args[++i];
+                    break;
+                case "--bc-episodes" when i + 1 < args.Length:
+                    bcEpisodes = int.Parse(args[++i], CultureInfo.InvariantCulture);
                     break;
                 case "--envs" when i + 1 < args.Length:
                     numEnvs = int.Parse(args[++i], CultureInfo.InvariantCulture);
@@ -65,6 +73,11 @@ internal static class Program
             AssetsRoot = assetsRoot,
         };
 
+        if (exportBcPath is not null)
+        {
+            return BcDatasetExporter.Export(config, exportBcPath, Math.Max(1, bcEpisodes), Math.Max(1, maxSteps));
+        }
+
         if (ipc)
         {
             var runner = new BatchRunner(config);
@@ -76,7 +89,7 @@ internal static class Program
             return RunSelfTest(assetsRoot);
         }
 
-        Console.Error.WriteLine("Usage: TrainingEnv [--ipc | --self-test] [--envs N] [--threads T] [--max-steps K] [--scenario 0..4]");
+        Console.Error.WriteLine("Usage: TrainingEnv [--ipc | --self-test | --export-bc <path>] [--envs N] [--threads T] [--max-steps K] [--scenario 0..4]");
         return 1;
     }
 
