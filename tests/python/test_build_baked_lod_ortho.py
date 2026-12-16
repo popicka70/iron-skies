@@ -57,6 +57,48 @@ class BakedLodOrthoTests(unittest.TestCase):
         arr = np.full((16, 16, 3), 0.35, dtype=np.float32)
         self.assertAlmostEqual(bk.mean_delta_e76(arr, arr), 0.0, places=4)
 
+    def test_multi_region_palette_lookup_and_manifest_merge(self) -> None:
+        import json
+
+        # Paris, Rotterdam (low countries), Normandy, Birmingham (englisch), Edinburgh, Marseille
+        expected = [
+            ((210000.0, -50000.0, 218000.0, -42000.0), ("paris-1944",), "paris"),
+            ((350000.0, 320000.0, 358000.0, 328000.0), ("low-countries-1944",), "lowcountries"),
+            ((0.0, 0.0, 8000.0, 8000.0), ("normandy-1944",), "normandy"),
+            ((-100000.0, 300000.0, -92000.0, 308000.0), ("england-wales-1944",), "englisch"),
+            ((-160000.0, 720000.0, -152000.0, 728000.0), ("scotland-north-england-1944",), "schottisch"),
+            ((520000.0, -580000.0, 528000.0, -572000.0), ("provence-1944",), "provencal"),
+        ]
+        for bounds_m, pref, want_pal in expected:
+            pal, cells_dirs, _ = bk.resolve_palette_and_sources(bounds_m, pref)
+            self.assertEqual(pal, want_pal, f"Expected {want_pal} for {bounds_m}, got {pal}")
+            self.assertGreaterEqual(len(cells_dirs), 1)
+            roofs_lin, _ = bk.load_roof_lut(pal)
+            self.assertGreaterEqual(len(roofs_lin), 8)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            seed = {
+                "version": 1,
+                "tiles": [{"bx": 0, "by": 31, "file": "tiles/b_0_31.jpg.bin", "bytes": 1000}],
+            }
+            (td / "manifest.json").write_text(json.dumps(seed), encoding="utf-8")
+            merged = bk.merge_tier2_manifest(
+                td, [{"bx": 26, "by": -7, "file": "tiles/b_26_-7.jpg.bin", "bytes": 2000}], "europe-wave1-1944"
+            )
+            self.assertEqual(merged["counts"]["tiles"], 2)
+            self.assertEqual(merged["counts"]["bytes"], 3000)
+
+    def test_flat_tile_bounds_matches_north_to_south_index_and_seams(self) -> None:
+        # London (0 E, 252000 N) sits inside tile_31_27 (tile_north_origin y=27).
+        w, s, e, n = bk._flat_tile_bounds(31, 27, 2000000.0, 64080.0)
+        self.assertTrue(w <= 0.0 <= e, f"expected 0 E in [{w}, {e}]")
+        self.assertTrue(s <= 252000.0 <= n, f"expected 252000 N in [{s}, {n}]")
+        # South edge of tile (31, 27) must equal north edge of tile (31, 28).
+        _, s27, _, _ = bk._flat_tile_bounds(31, 27, 2000000.0, 64080.0)
+        _, _, _, n28 = bk._flat_tile_bounds(31, 28, 2000000.0, 64080.0)
+        self.assertEqual(s27, n28)
+
 
 if __name__ == "__main__":
     unittest.main()

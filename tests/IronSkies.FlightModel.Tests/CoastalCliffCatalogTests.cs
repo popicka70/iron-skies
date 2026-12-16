@@ -54,4 +54,59 @@ public sealed class CoastalCliffCatalogTests
         int nearLondon = catalog.SelectNearestSegments(-10_000, 260_000, 65_000, selected);
         Assert.Equal(0, nearLondon);
     }
+
+    [Fact]
+    public void RepoCoastalCliffsCoversAllWave1Lithologies()
+    {
+        string path = FindRepoFile("game/assets/terrain/cliffs/coastal_cliffs.json");
+        CoastalCliffCatalog catalog = CoastalCliffCatalog.FromJson(System.IO.File.ReadAllText(path));
+        Assert.True(catalog.SegmentCount >= 40);
+
+        Span<CoastalCliffCatalog.CliffSegment> selected = stackalloc CoastalCliffCatalog.CliffSegment[16];
+        var checks = new (double Lon, double Lat, int ExpectedMat)[]
+        {
+            (0.201, 49.708, 0),   // Etretat (chalk_white)
+            (1.709, 50.925, 0),   // Cap Blanc-Nez (chalk_white)
+            (5.540, 43.210, 1),   // Calanques / Cap Canaille (limestone_pale)
+            (-5.716, 50.066, 2),  // Land's End (granite_dark)
+            (-9.430, 52.971, 2),  // Cliffs of Moher (granite_dark)
+            (-3.235, 50.678, 3),  // Devon Red Cliffs (sandstone_warm)
+        };
+
+        foreach ((double lon, double lat, int expectedMat) in checks)
+        {
+            AirfieldCatalog.Wgs84Projection.Utm utm = AirfieldCatalog.Wgs84Projection.Project(
+                lat * IronSkies.FlightModel.Math.DeterministicMath.DegToRad,
+                lon * IronSkies.FlightModel.Math.DeterministicMath.DegToRad);
+            double e = utm.East - AirfieldCatalog.DefaultEuropeOriginEasting;
+            double n = utm.North - AirfieldCatalog.DefaultEuropeOriginNorthing;
+            int count = catalog.SelectNearestSegments(e, n, 25_000, selected);
+            Assert.True(count > 0, $"No cliff segment found near ({lon}, {lat})");
+            bool foundMat = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (selected[i].MaterialId == expectedMat)
+                {
+                    foundMat = true;
+                    break;
+                }
+            }
+            Assert.True(foundMat, $"Expected material {expectedMat} near ({lon}, {lat})");
+        }
+    }
+
+    private static string FindRepoFile(string relativePath)
+    {
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            string candidate = System.IO.Path.Combine(dir.FullName, relativePath);
+            if (System.IO.File.Exists(candidate))
+            {
+                return candidate;
+            }
+            dir = dir.Parent;
+        }
+        throw new System.IO.FileNotFoundException($"Could not locate {relativePath}");
+    }
 }
