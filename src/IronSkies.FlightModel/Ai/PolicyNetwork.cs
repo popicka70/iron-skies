@@ -360,14 +360,15 @@ public sealed class PolicyNetwork
             double[] w = layer.Weights;
             double[] b = layer.Biases;
             PolicyActivation act = layer.Activation;
+            ReadOnlySpan<double> inSlice = curIn.Slice(0, inDim);
 
             for (int row = 0; row < outDim; row++)
             {
                 double sum = b[row];
-                int rowOffset = row * inDim;
-                for (int col = 0; col < inDim; col++)
+                ReadOnlySpan<double> wRow = w.AsSpan(row * inDim, inDim);
+                for (int col = 0; col < inSlice.Length; col++)
                 {
-                    sum += w[rowOffset + col] * curIn[col];
+                    sum += wRow[col] * inSlice[col];
                 }
 
                 curOut[row] = ApplyActivation(sum, act);

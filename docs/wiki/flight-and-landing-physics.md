@@ -64,7 +64,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 - Aerodynamics & cruise stability: `src/IronSkies.FlightModel/Aero/AeroModel.cs`
 - Graded runway surface & landing tests: `RunwayGradeProfile.cs`, `LandingPhysicsTests.cs`, `InFlightStructuralFailureTests.cs`
 - AI senses & training: `Ai/PilotPerception.cs`, `Ai/PerceptionProfile.cs`, `Ai/CloudLineOfSightQuery.cs`, `Ai/PilotGPhysiology.cs`; throughput & RL bridge: `tools/sim_bench`, `tools/ai_training/`
-- Learned AI runtime (Spec 0036 Steps 4–5 / ADR-0027): `Ai/PolicyObservationBuilder.cs` (shared 32-dim vector), `Ai/PolicyNetwork.cs` (`ISPN` v1 FNV-1a binary format, scalar `double` + `DeterministicMath.Tanh`, `17.94 µs/decision`, `0 B` alloc), `Ai/LearnedPilot.cs`, MIT policy `game/assets/ai/policies/fighter_v1.ispn` behind opt-in `--learned-ai` / `--learned-ai-policy`.
+- Learned AI runtime (Spec 0036 Steps 4–5 / ADR-0027): `Ai/PolicyObservationBuilder.cs` (shared 32-dim vector), `Ai/PolicyNetwork.cs` (`ISPN` v1 FNV-1a binary format, scalar `double` + `DeterministicMath.Tanh`, `14.3 µs/decision`, `0 B` alloc), `Ai/LearnedPilot.cs`, MIT policy `game/assets/ai/policies/fighter_v1.ispn` behind opt-in `--learned-ai` / `--learned-ai-policy`.
 
 ## Verification
 

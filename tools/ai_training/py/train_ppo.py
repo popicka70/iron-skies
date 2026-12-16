@@ -236,6 +236,7 @@ def train_ppo(
     max_steps_per_ep: int = 900,
     aircraft: str = "spitfire-mk9",
     opponent: str = "bf109-g6",
+    hidden: int = 48,
 ) -> dict[str, float]:
     rng = np.random.default_rng(seed)
 
@@ -250,7 +251,7 @@ def train_ppo(
         obs_mean = np.zeros(OBS_DIM, dtype=np.float64)
         obs_inv_std = np.ones(OBS_DIM, dtype=np.float64)
 
-    model = ActorCriticMlp.create(seed=seed, hidden=64, obs_mean=obs_mean, obs_inv_std=obs_inv_std)
+    model = ActorCriticMlp.create(seed=seed, hidden=hidden, obs_mean=obs_mean, obs_inv_std=obs_inv_std)
     bc_mse = run_bc_warmstart(model, obs_bc, act_bc, epochs=bc_epochs, batch_size=256, lr=bc_lr, rng=rng)
 
     actor_params = model.actor_params()
@@ -418,6 +419,7 @@ def main() -> int:
     parser.add_argument("--max-steps", type=int, default=900)
     parser.add_argument("--aircraft", default="spitfire-mk9")
     parser.add_argument("--opponent", default="bf109-g6")
+    parser.add_argument("--hidden", type=int, default=48)
     parser.add_argument("--stats-json", type=Path, default=None)
     args = parser.parse_args()
 
@@ -433,6 +435,7 @@ def main() -> int:
         max_steps_per_ep=args.max_steps,
         aircraft=args.aircraft,
         opponent=args.opponent,
+        hidden=args.hidden,
     )
     if args.stats_json is not None:
         args.stats_json.write_text(json.dumps(stats, indent=2), encoding="utf-8")
