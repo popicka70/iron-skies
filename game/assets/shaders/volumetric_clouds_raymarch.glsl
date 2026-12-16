@@ -82,7 +82,7 @@ vec2 intersect_sphere(vec3 ro, vec3 rd, vec3 center, float radius) {
 
 // Reconstructs linear camera distance (m) from reverse-Z depth buffer (1 = near, 0 = infinity).
 float reconstruct_scene_distance(vec2 uv, float raw_depth) {
-    if (raw_depth <= 1e-6) {
+    if (raw_depth <= 1e-8) {
         return 1e9;
     }
     vec4 clip = vec4(uv * 2.0 - 1.0, raw_depth, 1.0);
@@ -364,11 +364,17 @@ void main() {
         // 2-stage adaptive anti-slice stepping: distance-proportional coarse traversal through
         // empty air (never skips nearby puffs!), blue-noise-jittered fractional step-back +
         // tight fine integration inside clouds!
-        float init_coarse = clamp(65.0 + t_start * 0.024, 34.0, 145.0);
+        int max_iters = clamp(primary_steps * 2 + 44, 96, 156);
+        float abs_rdy = abs(rd.y);
+        float budget_step = march_span / max(float(max_iters) * 0.65, 48.0);
+        float vert_coarse = 70.0 / max(abs_rdy, 0.05);
+        float span_coarse = march_span / max(float(primary_steps) * 0.75, 24.0);
+        float coarse_cap = max(budget_step, min(vert_coarse, span_coarse));
+        float vert_fine_cap = max(18.0, 42.0 / max(abs_rdy, 0.20));
+        float init_coarse = min(clamp(65.0 + t_start * 0.024, 34.0, 145.0), coarse_cap * 0.85);
         float t = t_start + jitter * (inside_deck ? 14.0 : init_coarse);
         bool in_cloud = inside_deck;
         int empty_steps_in_cloud = 0;
-        int max_iters = clamp(primary_steps * 2 + 44, 96, 156);
 
         for (int i = 0; i < 156; i++) {
             if (i >= max_iters || t >= t_stop || transmittance < 0.025) {
@@ -380,7 +386,9 @@ void main() {
                 // Fine 10..48 m stepping immediately ahead of the cockpit for textured billowing vapor
                 dt_fine = mix(clamp(10.0 + t * 0.024, 10.0, 48.0), dt_fine, smoothstep(180.0, 950.0, t));
             }
-            float dt_coarse = clamp(90.0 + t * 0.025, dt_fine * 1.6, 860.0);
+            dt_fine = min(dt_fine, vert_fine_cap);
+            float dt_coarse = min(clamp(90.0 + t * 0.025, dt_fine * 1.6, 860.0), coarse_cap);
+            dt_coarse = max(dt_coarse, dt_fine * 1.25);
             float dt = in_cloud ? dt_fine : dt_coarse;
 
             vec3 p = ro + rd * t;
