@@ -1,7 +1,7 @@
 # 0035 — Historical WW2 Military Airfields (1940–1945) Across the Continental Map
 
-**Status:** implemented  
-**Updated:** 2026-12-13  
+**Status:** done  
+**Updated:** 2026-12-16  
 **Area:** world, terrain, rendering, art, tools, ui, docs
 
 > **Related specs, ADRs & research:** [0009 — World structures: Normandy slice](0009-world-structures-normandy.md), [0010 — World structures across Europe](0010-europe-structures.md), [0021 — Round-Earth world](0021-round-earth-world.md), [0022 — Destructible buildings](0022-destructible-buildings.md), [0025 — North Africa theatre expansion](0025-north-africa-theatre.md), [0027 — Airframe damage and ground contact](0027-airframe-damage-and-ground-contact.md), [0029 — Rendering frame pacing](0029-rendering-frame-pacing.md), [ADR-0011](../adr/0011-world-structures.md), [ADR-0013](../adr/0013-content-distribution.md), [ADR-0014](../adr/0014-round-earth-world.md), [ADR-0015](../adr/0015-open-code-protected-assets.md), [ADR-0018](../adr/0018-inertial-translational-integration.md), [ADR-0022](../adr/0022-continental-multi-runway-airfields.md), and [WW2 Airfields Research Archive](../research/ww2-airfields-1940-1945/README.md).
