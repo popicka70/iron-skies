@@ -11,7 +11,7 @@ namespace IronSkies.FlightModel.World;
 /// caching so catalogs with 1,000+ airfields start in &lt; 5 ms without sampling unstreamed DEM tiles.
 /// Once warmed, <see cref="HeightAt"/> allocates zero bytes.
 /// </summary>
-public sealed class GradedAirfieldGround : IGroundSurface
+public sealed class GradedAirfieldGround : IGroundSurface, ISurfaceMaterialQuery
 {
     private readonly IGroundSurface _terrain;
     private readonly AirfieldPlacementSpec[] _airfields;
@@ -19,6 +19,9 @@ public sealed class GradedAirfieldGround : IGroundSurface
     private readonly RunwayGradeProfile?[][] _grades;
     private readonly double _groundOffset;
     private readonly double _shoulderMeters;
+    private readonly bool _enableSurfaceMaterials;
+    private readonly double _wetness;
+    private readonly ISurfaceMaterialQuery? _terrainSurface;
     private int _builtProfileCount;
 
     public GradedAirfieldGround(
@@ -26,18 +29,85 @@ public sealed class GradedAirfieldGround : IGroundSurface
         AirfieldPlacementSpec[] airfields,
         double groundOffset = AirfieldCatalog.GroundOffset,
         double shoulderMeters = AirfieldCatalog.ShoulderMeters,
-        AirfieldSpatialIndex? spatialIndex = null)
+        AirfieldSpatialIndex? spatialIndex = null,
+        bool enableSurfaceMaterials = false,
+        double surfaceWetness = 0.0,
+        ISurfaceMaterialQuery? terrainSurface = null)
     {
         _terrain = terrain;
         _airfields = airfields;
         _spatialIndex = spatialIndex ?? new AirfieldSpatialIndex(airfields);
         _groundOffset = groundOffset;
         _shoulderMeters = shoulderMeters;
+        _enableSurfaceMaterials = enableSurfaceMaterials;
+        _wetness = surfaceWetness;
+        _terrainSurface = terrainSurface ?? terrain as ISurfaceMaterialQuery;
         _grades = new RunwayGradeProfile?[airfields.Length][];
         for (int i = 0; i < airfields.Length; i++)
         {
             _grades[i] = new RunwayGradeProfile?[airfields[i].RunwayCount];
         }
+    }
+
+    public SurfaceSample SurfaceAt(double eastMeters, double northMeters)
+    {
+        if (!_enableSurfaceMaterials)
+        {
+            return new SurfaceSample(GroundSurfaceKind.Default);
+        }
+
+        double blend = _spatialIndex.StripBlendAt(
+            eastMeters, northMeters, _shoulderMeters,
+            out int index, out int runwayIndex, out _);
+        if (blend >= 0.35 && (uint)index < (uint)_airfields.Length)
+        {
+            ref readonly AirfieldPlacementSpec af = ref _airfields[index];
+            string? overrideName = runwayIndex == 0
+                ? af.PrimaryRunway.SurfaceOverride
+                : af.GetRunway(runwayIndex).SurfaceOverride;
+            return new SurfaceSample(ResolveRunwaySurfaceKind(af.ProfileId, overrideName), _wetness);
+        }
+
+        if (_terrainSurface is not null)
+        {
+            return _terrainSurface.SurfaceAt(eastMeters, northMeters);
+        }
+
+        return new SurfaceSample(GroundSurfaceKind.Grass, _wetness);
+    }
+
+    public static GroundSurfaceKind ResolveRunwaySurfaceKind(string profileId, string? surfaceOverride)
+    {
+        if (!string.IsNullOrWhiteSpace(surfaceOverride))
+        {
+            return surfaceOverride.Trim().ToLowerInvariant() switch
+            {
+                "concrete" => GroundSurfaceKind.Concrete,
+                "tarmac" or "asphalt" => GroundSurfaceKind.Tarmac,
+                "grass" or "turf" => GroundSurfaceKind.Grass,
+                "sommerfeld" or "sommerfeldtrack" or "psp" or "smt" => GroundSurfaceKind.SommerfeldTrack,
+                "desert" or "desertsand" or "desert-sand" or "sand" => GroundSurfaceKind.DesertSand,
+                "limestone" or "crushedlimestone" or "crushed-limestone" => GroundSurfaceKind.CrushedLimestone,
+                "earth" or "compactedearth" or "compacted-earth" => GroundSurfaceKind.CompactedEarth,
+                "snow" or "wintersnow" or "winter-snow" => GroundSurfaceKind.WinterSnow,
+                "mud" => GroundSurfaceKind.Mud,
+                "water" => GroundSurfaceKind.Water,
+                _ => GroundSurfaceKind.Grass,
+            };
+        }
+
+        return profileId.Trim().ToLowerInvariant() switch
+        {
+            "normandy-alg" => GroundSurfaceKind.SommerfeldTrack,
+            "raf-bomber-class-a" or "vvs-permanent" or "alpine-valley-base" => GroundSurfaceKind.Concrete,
+            "luftwaffe-fliegerhorst" or "raf-fighter-sector" => GroundSurfaceKind.Tarmac,
+            "luftwaffe-feldflugplatz" or "nordic-forest-strip" => GroundSurfaceKind.Grass,
+            "desert-alg" => GroundSurfaceKind.DesertSand,
+            "regia-aeronautica-med" => GroundSurfaceKind.CrushedLimestone,
+            "vvs-forward-steppe" => GroundSurfaceKind.CompactedEarth,
+            "winter-snow-strip" => GroundSurfaceKind.WinterSnow,
+            _ => GroundSurfaceKind.Grass,
+        };
     }
 
     public AirfieldPlacementSpec[] Airfields => _airfields;

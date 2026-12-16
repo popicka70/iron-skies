@@ -74,6 +74,20 @@ public static class AircraftLoader
                     Steerable = leg.Steerable,
                     Retractable = leg.Retractable ?? true,
                     ReboundDampingMultiplier = leg.ReboundDampingMultiplier ?? 1.0,
+                    WheelMode = ParseWheelMode(leg.WheelMode),
+                    MaxSteerDeg = leg.MaxSteerDeg ?? 0.0,
+                    CasterSwivelFriction = leg.CasterSwivelFriction ?? 0.03,
+                    Oleo = leg.Oleo is null
+                        ? null
+                        : new GearOleoSpec
+                        {
+                            StaticPressureLoadN = leg.Oleo.StaticPressureLoadN ?? 3_500.0,
+                            GasSpringExponent = leg.Oleo.GasSpringExponent ?? 1.3,
+                            FullStrokeCompressionRatio = leg.Oleo.FullStrokeCompressionRatio ?? 3.2,
+                            OrificeCompressionNs2PerM2 = leg.Oleo.OrificeCompressionNs2PerM2 ?? 2_400.0,
+                            OrificeReboundNs2PerM2 = leg.Oleo.OrificeReboundNs2PerM2 ?? 0.0,
+                            TyreStiffnessNPerM = leg.Oleo.TyreStiffnessNPerM ?? 0.0,
+                        },
                 };
             }
         }
@@ -336,6 +350,14 @@ public static class AircraftLoader
 
         return gears;
     }
+
+    private static WheelMode ParseWheelMode(string? mode) => mode?.Trim().ToLowerInvariant() switch
+    {
+        "steered" => WheelMode.Steered,
+        "castering" => WheelMode.Castering,
+        "lockable" => WheelMode.Lockable,
+        _ => WheelMode.Legacy,
+    };
 
     private static PropellerEfficiencySchedule? ParseSchedule(double[][]? rows, string field)
     {
@@ -806,6 +828,16 @@ internal sealed class WeaponDto
     public string? Group { get; init; }
 }
 
+internal sealed class GearOleoDto
+{
+    public double? StaticPressureLoadN { get; init; }
+    public double? GasSpringExponent { get; init; }
+    public double? FullStrokeCompressionRatio { get; init; }
+    public double? OrificeCompressionNs2PerM2 { get; init; }
+    public double? OrificeReboundNs2PerM2 { get; init; }
+    public double? TyreStiffnessNPerM { get; init; }
+}
+
 internal sealed class GearDto
 {
     public double[]? Contact { get; init; }
@@ -818,6 +850,10 @@ internal sealed class GearDto
     public bool Steerable { get; init; }
     public bool? Retractable { get; init; }
     public double? ReboundDampingMultiplier { get; init; }
+    public string? WheelMode { get; init; }
+    public double? MaxSteerDeg { get; init; }
+    public double? CasterSwivelFriction { get; init; }
+    public GearOleoDto? Oleo { get; init; }
 }
 
 [JsonSourceGenerationOptions(
