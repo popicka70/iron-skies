@@ -545,6 +545,177 @@
         [7.888, 54.182],
         [7.893, 54.178]
       ]
+    },
+    {
+      "id": "amalfi-sorrento-cliffs",
+      "material": "limestone_pale",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 380,
+      "minSlopeSin": 0.17,
+      "fullSlopeSin": 0.31,
+      "seaDirEnu": [0.15, -0.99],
+      "pointsLonLat": [
+        [14.340, 40.578],
+        [14.480, 40.618],
+        [14.612, 40.633],
+        [14.715, 40.642]
+      ]
+    },
+    {
+      "id": "capri-faraglioni-cliffs",
+      "material": "limestone_pale",
+      "halfWidthMeters": 700,
+      "maxElevMeters": 320,
+      "minSlopeSin": 0.17,
+      "fullSlopeSin": 0.31,
+      "seaDirEnu": [0.05, -1.00],
+      "pointsLonLat": [
+        [14.198, 40.548],
+        [14.235, 40.541],
+        [14.262, 40.552]
+      ]
+    },
+    {
+      "id": "gargano-vieste-cliffs",
+      "material": "limestone_pale",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 220,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [0.85, -0.53],
+      "pointsLonLat": [
+        [16.050, 41.720],
+        [16.182, 41.805],
+        [16.178, 41.882]
+      ]
+    },
+    {
+      "id": "sardinia-baunei-golfo-orosei",
+      "material": "limestone_pale",
+      "halfWidthMeters": 850,
+      "maxElevMeters": 390,
+      "minSlopeSin": 0.17,
+      "fullSlopeSin": 0.31,
+      "seaDirEnu": [0.95, 0.31],
+      "pointsLonLat": [
+        [9.695, 40.000],
+        [9.685, 40.115],
+        [9.635, 40.250]
+      ]
+    },
+    {
+      "id": "sicily-agrigento-scala-dei-turchi",
+      "material": "chalk_white",
+      "halfWidthMeters": 650,
+      "maxElevMeters": 120,
+      "minSlopeSin": 0.15,
+      "fullSlopeSin": 0.28,
+      "seaDirEnu": [-0.30, -0.95],
+      "pointsLonLat": [
+        [13.450, 37.295],
+        [13.473, 37.290],
+        [13.505, 37.282]
+      ]
+    },
+    {
+      "id": "sicily-taormina-volcanic",
+      "material": "granite_dark",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 310,
+      "minSlopeSin": 0.17,
+      "fullSlopeSin": 0.31,
+      "seaDirEnu": [0.88, -0.47],
+      "pointsLonLat": [
+        [15.170, 37.650],
+        [15.285, 37.850],
+        [15.350, 37.945]
+      ]
+    },
+    {
+      "id": "malta-dingli-cliffs",
+      "material": "limestone_pale",
+      "halfWidthMeters": 750,
+      "maxElevMeters": 260,
+      "minSlopeSin": 0.16,
+      "fullSlopeSin": 0.30,
+      "seaDirEnu": [-0.62, -0.78],
+      "pointsLonLat": [
+        [14.340, 35.875],
+        [14.382, 35.850],
+        [14.435, 35.822]
+      ]
+    },
+    {
+      "id": "dalmatia-makarska-biokovo",
+      "material": "limestone_pale",
+      "halfWidthMeters": 850,
+      "maxElevMeters": 400,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.70, -0.71],
+      "pointsLonLat": [
+        [16.870, 43.400],
+        [17.018, 43.296],
+        [17.160, 43.175]
+      ]
+    },
+    {
+      "id": "dalmatia-dubrovnik-konavle",
+      "material": "limestone_pale",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 320,
+      "minSlopeSin": 0.17,
+      "fullSlopeSin": 0.31,
+      "seaDirEnu": [-0.55, -0.84],
+      "pointsLonLat": [
+        [18.060, 42.655],
+        [18.110, 42.638],
+        [18.250, 42.545],
+        [18.365, 42.495]
+      ]
+    },
+    {
+      "id": "peloponnese-mani-cape-matapan",
+      "material": "limestone_pale",
+      "halfWidthMeters": 800,
+      "maxElevMeters": 340,
+      "minSlopeSin": 0.17,
+      "fullSlopeSin": 0.31,
+      "seaDirEnu": [-0.78, -0.63],
+      "pointsLonLat": [
+        [22.365, 36.680],
+        [22.410, 36.520],
+        [22.485, 36.385]
+      ]
+    },
+    {
+      "id": "crete-samaria-south-cliffs",
+      "material": "limestone_pale",
+      "halfWidthMeters": 850,
+      "maxElevMeters": 400,
+      "minSlopeSin": 0.18,
+      "fullSlopeSin": 0.32,
+      "seaDirEnu": [-0.15, -0.99],
+      "pointsLonLat": [
+        [23.820, 35.235],
+        [23.960, 35.225],
+        [24.140, 35.205]
+      ]
+    },
+    {
+      "id": "crimea-fiolent-ai-petri",
+      "material": "limestone_pale",
+      "halfWidthMeters": 900,
+      "maxElevMeters": 400,
+      "minSlopeSin": 0.17,
+      "fullSlopeSin": 0.31,
+      "seaDirEnu": [0.22, -0.98],
+      "pointsLonLat": [
+        [33.485, 44.502],
+        [33.650, 44.415],
+        [33.980, 44.405],
+        [34.165, 44.495]
+      ]
     }
   ]
 }

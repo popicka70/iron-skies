@@ -88,6 +88,28 @@ WAVE_PRESETS: dict[int, tuple[str, ...]] = {
         "finland-south-1944",
         "karelia-isthmus-1944",
     ),
+    3: (
+        "italy-north-1944",
+        "italy-central-south-1944",
+        "med-islands-1944",
+        "yugoslavia-nw-1944",
+        "greece-1944",
+        "balkans-romania-1944",
+        "balkans-south-1944",
+        "baltics-1944",
+        "belarus-1944",
+        "ukraine-west-1944",
+        "ukraine-south-1944",
+        "ukraine-east-1944",
+        "moldova-1944",
+        "russia-northwest-1944",
+        "russia-svir-1944",
+        "russia-west-1944",
+        "tunisia-1944",
+        "libya-1944",
+        "egypt-delta-1944",
+        "algeria-morocco-1944",
+    ),
 }
 
 # Sun-neutral surface reflectance constants calibrated against --ortho-capture.
@@ -689,6 +711,15 @@ def merge_tier2_manifest(out_tier2_dir: Path, new_entries: list[dict], region_ta
         ),
     }
     mp.write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    (out_tier2_dir / "LICENSE-DATA.txt").write_text(
+        "Map data attribution for this bundle:\n\n"
+        "- Sentinel-2 Global Mosaic (S2MSI_L3__MCQ, 2024/Q3): Contains modified Copernicus Sentinel data 2017-2025 "
+        "[Copernicus Sentinel data (free, attribution); mirrored by Taylor Geospatial Engine]\n"
+        "- ESA WorldCover 10 m v200 (2021): © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel "
+        "data (2021) processed by ESA WorldCover consortium [CC BY 4.0]\n"
+        "- OpenStreetMap road, rail, waterway & building footprints: © OpenStreetMap contributors [ODbL 1.0]\n",
+        encoding="utf-8",
+    )
     return manifest
 
 
@@ -710,7 +741,12 @@ def _bake_flat_job(job: tuple) -> str:
         cells_dirs, water_dirs, FOREST_TILES_DIR, src_geo, flat_catalog, src_flat,
         roofs_lin, arch_map,
     )
-    dst_path.write_bytes(encode_jpeg_bytes(img_arr, quality=86))
+    raw_jpg = encode_jpeg_bytes(img_arr, quality=86)
+    dst_path.write_bytes(raw_jpg)
+    if dst_path.name.endswith(".jpg.bin"):
+        sib = dst_path.with_name(dst_path.name[:-4])
+        if sib.is_file():
+            sib.write_bytes(raw_jpg)
     return name
 
 

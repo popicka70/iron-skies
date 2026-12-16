@@ -75,6 +75,14 @@ public sealed class CoastalCliffCatalogTests
             (12.550, 54.964, 0),  // Mons Klint (chalk_white)
             (6.140, 58.975, 2),   // Lysefjord / Preikestolen (granite_dark)
             (7.888, 54.182, 3),   // Helgoland Red Cliffs (sandstone_warm)
+            (14.612, 40.633, 1),  // Amalfi Coast (limestone_pale)
+            (14.235, 40.541, 1),  // Capri (limestone_pale)
+            (13.473, 37.290, 0),  // Scala dei Turchi (chalk_white)
+            (15.285, 37.850, 2),  // Sicily Taormina (granite_dark)
+            (14.382, 35.850, 1),  // Malta Dingli Cliffs (limestone_pale)
+            (18.110, 42.638, 1),  // Dubrovnik / Dalmatia (limestone_pale)
+            (23.960, 35.225, 1),  // Crete Samaria south cliffs (limestone_pale)
+            (33.485, 44.502, 1),  // Crimea Cape Fiolent (limestone_pale)
         };
 
         foreach ((double lon, double lat, int expectedMat) in checks)
