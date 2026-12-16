@@ -22,6 +22,7 @@ public sealed class EnvSlot
     private readonly AmmunitionCatalogue _ammo;
     private readonly TrainingConfig _config;
     private readonly CloudSlabLineOfSight _cloudLos = new();
+    private readonly double[] _obsDoubleScratch = new double[PolicyObservationBuilder.ObservationDim];
 
     private AircraftSimulator _agentSim = null!;
     private AircraftSimulator _oppSim = null!;
@@ -371,70 +372,45 @@ public sealed class EnvSlot
         return r;
     }
 
-    private void WriteObservation(Span<float> obs)
+    internal void ComputeTeacherAction(PursuitPilot teacher, Span<float> actionOut)
     {
-        AircraftState s = _agentSim.State;
-        FlightTelemetry tm = _agentSim.Telemetry;
-        Vec3 fwd = s.Orientation.Rotate(Vec3.UnitX);
-        Vec3 right = s.Orientation.Rotate(Vec3.UnitY);
-        Vec3 up = -s.Orientation.Rotate(Vec3.UnitZ);
-
-        obs[0] = (float)ClampFinite(tm.SpeedMs / 250.0, 0.0, 2.5);
-        obs[1] = (float)ClampFinite(s.Position.Z / 10_000.0, 0.0, 2.0);
-        obs[2] = (float)ClampFinite(s.VelocityEnu.Z / 50.0, -3.0, 3.0);
-        obs[3] = (float)ClampFinite(tm.AlphaRad / 0.35, -3.0, 3.0);
-        obs[4] = (float)ClampFinite(tm.BetaRad / 0.35, -3.0, 3.0);
-        obs[5] = (float)ClampFinite((tm.LoadFactorG - 1.0) / 8.0, -2.0, 3.0);
-        obs[6] = (float)ClampFinite(s.AngularVelocityBody.X / 4.0, -3.0, 3.0);
-        obs[7] = (float)ClampFinite(s.AngularVelocityBody.Y / 2.0, -3.0, 3.0);
-        obs[8] = (float)ClampFinite(s.AngularVelocityBody.Z / 2.0, -3.0, 3.0);
-        obs[9] = (float)ClampFinite(fwd.Z, -1.0, 1.0);
-        obs[10] = (float)ClampFinite(right.Z, -1.0, 1.0);
-        obs[11] = (float)ClampFinite(-up.Z, -1.0, 1.0);
-        obs[12] = (float)ClampFinite(_lastThrottle, 0.0, 1.0);
-        obs[13] = (float)ClampFinite(_agentSim.Health / DeterministicMath.Max(1.0, _agentDef.StructuralHealth), 0.0, 1.0);
-        obs[14] = _initialAgentAmmo > 0.0
-            ? (float)ClampFinite(_agentSim.Weapons.TotalAmmo / _initialAgentAmmo, 0.0, 1.0)
-            : 0.0f;
-        obs[15] = (float)ClampFinite(_agentSim.AirframeDamage.EngineIntegrityAt(0), 0.0, 1.0);
-
-        double leftWing = 0.5 * (_agentSim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerL)
-            + _agentSim.AirframeDamage.GetIntegrity(AirframePartId.WingOuterL));
-        double rightWing = 0.5 * (_agentSim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerR)
-            + _agentSim.AirframeDamage.GetIntegrity(AirframePartId.WingOuterR));
-        obs[16] = (float)ClampFinite(0.5 * (leftWing - rightWing), -1.0, 1.0);
-        obs[17] = (float)ClampFinite(tm.BuffetIntensity, 0.0, 2.0);
-
-        PilotVision vis = _agentPerception.Vision;
-        obs[18] = (float)ClampFinite(vis.Acuity, 0.0, 1.0);
-        obs[19] = (float)ClampFinite(vis.FieldOfViewScale, 0.0, 1.0);
-        obs[20] = (float)ClampFinite(vis.Blackout, 0.0, 1.0);
-        obs[21] = (float)ClampFinite(vis.Redout, 0.0, 1.0);
-
-        PerceivedContact contact = _agentPerception.Contact;
-        if (!contact.Known)
+        if (!_hasValidReset)
         {
-            obs.Slice(22, 10).Clear();
-            return;
+            ResetInternal();
         }
 
-        double range = contact.RelativePosition.Length;
-        Vec3 relDirBody = range > 1e-6
-            ? s.Orientation.InverseRotate(contact.RelativePosition / range)
-            : Vec3.UnitX;
-        Vec3 relVelBody = s.Orientation.InverseRotate(contact.RelativeVelocity);
-        double memDenom = DeterministicMath.Max(1.0, _agentPerception.Profile.MemorySeconds);
+        Controls c = teacher.Compute(
+            _agentSim.State,
+            _oppSim.State,
+            TrainingConfig.PhysicsDt * TrainingConfig.TicksPerDecision,
+            null,
+            _agentSim.Telemetry.LoadFactorG,
+            sunDirection: null,
+            lineOfSight: _cloudLos);
 
-        obs[22] = 1.0f;
-        obs[23] = contact.Visible ? 1.0f : 0.0f;
-        obs[24] = (float)ClampFinite(relDirBody.X, -1.0, 1.0);
-        obs[25] = (float)ClampFinite(relDirBody.Y, -1.0, 1.0);
-        obs[26] = (float)ClampFinite(relDirBody.Z, -1.0, 1.0);
-        obs[27] = (float)ClampFinite(range / 4000.0, 0.0, 1.0);
-        obs[28] = (float)ClampFinite(relVelBody.X / 200.0, -1.0, 1.0);
-        obs[29] = (float)ClampFinite(relVelBody.Y / 200.0, -1.0, 1.0);
-        obs[30] = (float)ClampFinite(relVelBody.Z / 200.0, -1.0, 1.0);
-        obs[31] = (float)ClampFinite(contact.SecondsSinceSeen / memDenom, 0.0, 1.0);
+        actionOut[0] = (float)DeterministicMath.Clamp(c.Elevator, -1.0, 1.0);
+        actionOut[1] = (float)DeterministicMath.Clamp(c.Aileron, -1.0, 1.0);
+        actionOut[2] = (float)DeterministicMath.Clamp(c.Rudder, -1.0, 1.0);
+        actionOut[3] = (float)DeterministicMath.Clamp(c.Throttle * 2.0 - 1.0, -1.0, 1.0);
+        actionOut[4] = c.Fire ? 0.85f : -0.85f;
+    }
+
+    private void WriteObservation(Span<float> obs)
+    {
+        Vec3 toOpp = _oppSim.State.Position - _agentSim.State.Position;
+        PolicyObservationBuilder.WriteFromSimulator(
+            _obsDoubleScratch,
+            _agentSim,
+            _agentPerception,
+            _lastThrottle,
+            _initialAgentAmmo,
+            toOpp,
+            _oppSim.State.VelocityEnu);
+
+        for (int i = 0; i < PolicyObservationBuilder.ObservationDim; i++)
+        {
+            obs[i] = (float)_obsDoubleScratch[i];
+        }
     }
 
     private void MixStepHash()

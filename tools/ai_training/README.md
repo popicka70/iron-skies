@@ -100,6 +100,18 @@ dotnet run -c Release --no-build --project tools/ai_training/env -- --self-test
 # Run Python random-policy throughput benchmark
 python3 tools/ai_training/py/smoke_bench.py --envs 32 --threads 8 --steps 400
 
-# Run Python test suite
-python3 -m unittest tests/python/test_ai_training_env.py
+# Run Python tests (bridge + ISPN I/O + PPO smoke test)
+python3 -m unittest tests/python/test_ai_training_env.py tests/python/test_ai_policy_training.py
+
+# Export behavioral-cloning dataset (ISBC v1) + train ISPN v1 policy with BC warm-start & PPO
+dotnet run -c Release --no-build --project tools/ai_training/env -- --export-bc /tmp/iron_skies_bc.isbc --bc-episodes 150 --max-steps 500
+python3 tools/ai_training/py/train_ppo.py --bc-data /tmp/iron_skies_bc.isbc --out game/assets/ai/policies/fighter_v1.ispn --envs 20 --threads 8 --rollout-steps 160 --updates 20 --bc-epochs 20
+python3 tools/ai_training/py/eval_policy.py --policy game/assets/ai/policies/fighter_v1.ispn
 ```
+
+## Policy Container (`ISPN` v1, ADR-0027)
+
+`policy_io.py` and `src/IronSkies.FlightModel/Ai/PolicyNetwork.cs` share the little-endian
+`ISPN` v1 binary format (`float64` weights, optional `(obsMean, obsInvStd)` input
+normalization, and trailing 64-bit FNV-1a integrity checksum) so `eval_policy.py` and
+runtime C# `LearnedPilot` (`--learned-ai`) execute identical scalar `double` math.

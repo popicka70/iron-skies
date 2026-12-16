@@ -1,0 +1,225 @@
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.Ai;
+
+/// <summary>
+/// Learned fighter pilot controller backed by a <see cref="PolicyNetwork"/> and optional
+/// <see cref="PilotPerception"/> (Spec 0036 Step 5). Outputs <see cref="Controls"/> only,
+/// allocates zero heap memory during <see cref="Compute"/>, and is deterministic across runs.
+/// </summary>
+public sealed class LearnedPilot
+{
+    private readonly PolicyNetwork _network;
+    private readonly double[] _obsScratch;
+    private readonly double[] _actScratch;
+    private readonly double[] _netScratchA;
+    private readonly double[] _netScratchB;
+
+    private Controls _heldControls;
+    private double _lastThrottle = 0.85;
+    private double _initialAmmo = -1.0;
+    private int _ticksUntilEval;
+
+    public LearnedPilot(
+        PolicyNetwork network,
+        PilotPerception? perception = null,
+        int decisionIntervalTicks = 4)
+    {
+        _network = network ?? throw new ArgumentNullException(nameof(network));
+        if (network.ObsDim < PolicyObservationBuilder.ObservationDim ||
+            network.ActDim < PolicyObservationBuilder.ActionDim)
+        {
+            throw new ArgumentException(
+                $"Policy network dims ({network.ObsDim}->{network.ActDim}) are smaller than required " +
+                $"{PolicyObservationBuilder.ObservationDim}->{PolicyObservationBuilder.ActionDim}.",
+                nameof(network));
+        }
+
+        Perception = perception;
+        DecisionIntervalTicks = System.Math.Max(1, decisionIntervalTicks);
+        _obsScratch = new double[network.ObsDim];
+        _actScratch = new double[network.ActDim];
+        _netScratchA = new double[network.MaxLayerWidth];
+        _netScratchB = new double[network.MaxLayerWidth];
+        _heldControls = new Controls(GearDown: 0.0, Radiator: 0.5, Mixture: 0.9);
+    }
+
+    public PolicyNetwork Network => _network;
+    public PilotPerception? Perception { get; }
+    public int DecisionIntervalTicks { get; }
+    public bool FireRequested { get; private set; }
+    public bool Searching { get; private set; }
+    public double DistanceMeters { get; private set; }
+
+    /// <summary>
+    /// Computes pilot <see cref="Controls"/> from full simulator telemetry, weapons, and damage state.
+    /// </summary>
+    public Controls Compute(
+        AircraftSimulator selfSim,
+        AircraftState target,
+        double dt,
+        Vec3? localDisplacement = null,
+        Vec3? sunDirection = null,
+        ILineOfSightQuery? lineOfSight = null)
+    {
+        AircraftState selfState = selfSim.State;
+        if (_initialAmmo < 0.0)
+        {
+            _initialAmmo = selfSim.Weapons.TotalAmmo;
+        }
+
+        Vec3 toTarget = localDisplacement ?? (target.Position - selfState.Position);
+        UpdatePerception(in selfState, selfSim.Telemetry.LoadFactorG, toTarget, target.VelocityEnu, dt,
+            sunDirection, lineOfSight);
+
+        if (_ticksUntilEval <= 0)
+        {
+            PolicyObservationBuilder.WriteFromSimulator(
+                _obsScratch,
+                selfSim,
+                Perception,
+                _lastThrottle,
+                _initialAmmo,
+                toTarget,
+                target.VelocityEnu);
+            EvaluatePolicyToControls();
+            _ticksUntilEval = DecisionIntervalTicks - 1;
+        }
+        else
+        {
+            _ticksUntilEval--;
+        }
+
+        return _heldControls;
+    }
+
+    /// <summary>
+    /// Overload matching <c>PursuitPilot.Compute(...)</c> ergonomics for callers without a
+    /// full <see cref="AircraftSimulator"/> handle (assumes intact airframe/weapons).
+    /// </summary>
+    public Controls Compute(
+        AircraftState self,
+        AircraftState target,
+        double dt,
+        Vec3? localDisplacement = null,
+        double loadFactorG = 1.0,
+        Vec3? sunDirection = null,
+        ILineOfSightQuery? lineOfSight = null)
+    {
+        Vec3 toTarget = localDisplacement ?? (target.Position - self.Position);
+        UpdatePerception(in self, loadFactorG, toTarget, target.VelocityEnu, dt,
+            sunDirection, lineOfSight);
+
+        if (_ticksUntilEval <= 0)
+        {
+            double speed = self.VelocityEnu.Length;
+            Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
+            double fwdDot = speed > 1e-6 ? forward.Dot(self.VelocityEnu / speed) : 1.0;
+            double alphaApprox = DeterministicMath.Sqrt(DeterministicMath.Max(0.0, 1.0 - fwdDot * fwdDot)) * 0.25;
+            var approxTelemetry = new FlightTelemetry(
+                AlphaRad: alphaApprox,
+                BetaRad: 0.0,
+                Mach: speed / 340.0,
+                LoadFactorG: loadFactorG,
+                ThrustN: 0.0,
+                DynamicPressurePa: 0.5 * 1.225 * speed * speed,
+                SpeedMs: speed,
+                DensityKgM3: 1.225,
+                OnGround: false,
+                BuffetIntensity: 0.0);
+
+            PilotVision vision;
+            PerceivedContact contact;
+            double memorySeconds;
+            if (Perception is not null)
+            {
+                vision = Perception.Vision;
+                contact = Perception.Contact;
+                memorySeconds = Perception.Profile.MemorySeconds;
+            }
+            else
+            {
+                vision = new PilotVision(Acuity: 1.0, FieldOfViewScale: 1.0, Blackout: 0.0, Redout: 0.0);
+                contact = new PerceivedContact(
+                    Known: true,
+                    Visible: true,
+                    RelativePosition: toTarget,
+                    RelativeVelocity: target.VelocityEnu - self.VelocityEnu,
+                    SecondsSinceSeen: 0.0);
+                memorySeconds = 12.0;
+            }
+
+            PolicyObservationBuilder.Write(
+                _obsScratch,
+                in self,
+                in approxTelemetry,
+                _lastThrottle,
+                healthNormalized: 1.0,
+                ammoNormalized: 1.0,
+                engine0Integrity: 1.0,
+                wingIntegrityAsymmetry: 0.0,
+                in vision,
+                in contact,
+                memorySeconds);
+            EvaluatePolicyToControls();
+            _ticksUntilEval = DecisionIntervalTicks - 1;
+        }
+        else
+        {
+            _ticksUntilEval--;
+        }
+
+        return _heldControls;
+    }
+
+    private void UpdatePerception(
+        in AircraftState self,
+        double loadFactorG,
+        Vec3 toTarget,
+        Vec3 targetVelEnu,
+        double dt,
+        Vec3? sunDirection,
+        ILineOfSightQuery? lineOfSight)
+    {
+        if (Perception is not null)
+        {
+            Perception.Update(self, loadFactorG, toTarget, targetVelEnu, dt, sunDirection, lineOfSight);
+            PerceivedContact contact = Perception.Contact;
+            Searching = !contact.Known;
+            DistanceMeters = contact.Known ? contact.RelativePosition.Length : double.PositiveInfinity;
+        }
+        else
+        {
+            Searching = false;
+            DistanceMeters = toTarget.Length;
+        }
+    }
+
+    private void EvaluatePolicyToControls()
+    {
+        _network.Evaluate(_obsScratch, _actScratch, _netScratchA, _netScratchB);
+
+        double elev = PolicyObservationBuilder.ClampFinite(_actScratch[0], -1.0, 1.0);
+        double ail = PolicyObservationBuilder.ClampFinite(_actScratch[1], -1.0, 1.0);
+        double rud = PolicyObservationBuilder.ClampFinite(_actScratch[2], -1.0, 1.0);
+        double throttle = DeterministicMath.Clamp((PolicyObservationBuilder.ClampFinite(_actScratch[3], -1.0, 1.0) + 1.0) * 0.5, 0.0, 1.0);
+        bool fire = _actScratch[4] > 0.0 && !Searching;
+
+        _lastThrottle = throttle;
+        FireRequested = fire;
+        _heldControls = new Controls(
+            Elevator: elev,
+            Aileron: ail,
+            Rudder: rud,
+            Throttle: throttle,
+            Flaps: 0.0,
+            GearDown: 0.0,
+            Radiator: 0.5,
+            TrimElevator: 0.0,
+            TrimAileron: 0.0,
+            TrimRudder: 0.0,
+            Mixture: 0.9,
+            Fire: fire).Clamped();
+    }
+}

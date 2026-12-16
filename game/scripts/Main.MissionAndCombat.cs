@@ -427,6 +427,7 @@ public partial class Main : Node3D
         double enemyHeading = useScenarioHeading
             ? _resolvedStartHeadingRad + System.Math.PI
             : System.Math.PI;
+        PolicyNetwork? learnedPolicy = ResolveLearnedAiPolicy();
         for (int i = 0; i < _banditCount; i++)
         {
             double lateral = (i - (_banditCount - 1) * 0.5) * 500.0;
@@ -477,6 +478,11 @@ public partial class Main : Node3D
                 target.Health = _aiDefinition.StructuralHealth * 0.25;
             }
 
+            PilotPerception? perception = _aiSenses
+                ? new PilotPerception(
+                    PerceptionProfile.Average.ApplyCanopy(_aiDefinition.Perception),
+                    seed: 0x0036_0000UL + (ulong)i)
+                : null;
             _enemies.Add(new Enemy
             {
                 Sim = sim,
@@ -485,17 +491,52 @@ public partial class Main : Node3D
                 Smoke = smoke,
                 Globe = flight,
                 // Fixed per-bandit seeds keep replays and restarts deterministic.
-                Pilot = _aiSenses
-                    ? new PursuitPilot(new PilotPerception(
-                        PerceptionProfile.Average.ApplyCanopy(_aiDefinition.Perception),
-                        seed: 0x0036_0000UL + (ulong)i))
+                Pilot = perception is not null
+                    ? new PursuitPilot(perception)
                     : new PursuitPilot(),
+                LearnedPilot = learnedPolicy is not null
+                    ? new LearnedPilot(learnedPolicy, perception)
+                    : null,
             });
         }
 
         _playerDown = false;
         _allBanditsDownElapsedSeconds = -1.0;
         _downTimer = 0.0;
+    }
+
+    private PolicyNetwork? ResolveLearnedAiPolicy()
+    {
+        if (!_learnedAi)
+        {
+            return null;
+        }
+
+        if (_learnedAiPolicy is not null)
+        {
+            return _learnedAiPolicy;
+        }
+
+        string candidate = string.IsNullOrWhiteSpace(_learnedAiPolicyPath)
+            ? "res://assets/ai/policies/fighter_v1.ispn"
+            : _learnedAiPolicyPath;
+        string globalPath = candidate.StartsWith("res://", StringComparison.OrdinalIgnoreCase)
+            || candidate.StartsWith("user://", StringComparison.OrdinalIgnoreCase)
+            ? ProjectSettings.GlobalizePath(candidate)
+            : candidate;
+
+        try
+        {
+            _learnedAiPolicy = PolicyNetwork.Load(globalPath);
+            GD.Print($"[learned-ai] Loaded ISPN policy ({_learnedAiPolicy.ObsDim}->{_learnedAiPolicy.ActDim}) from {globalPath}");
+        }
+        catch (Exception ex)
+        {
+            GD.PushWarning($"[learned-ai] Failed to load policy from '{globalPath}' ({ex.Message}); falling back to PursuitPilot.");
+            _learnedAiPolicy = null;
+        }
+
+        return _learnedAiPolicy;
     }
 
     private int EnemiesDown()

@@ -57,6 +57,7 @@ public partial class Main : Node3D
         public required DamageSmoke Smoke { get; init; }
         public GlobeFlight? Globe { get; init; }
         public PursuitPilot Pilot { get; init; } = new();
+        public LearnedPilot? LearnedPilot { get; init; }
         public bool Down;
         public RenderPoseTrack Pose;
     }
@@ -435,6 +436,9 @@ public partial class Main : Node3D
     private bool _damageTest;
     // Human-like pilot senses (spec 0036 step 2): default on for bandits; --no-ai-senses opts out.
     private bool _aiSenses = true;
+    private bool _learnedAi;
+    private string? _learnedAiPolicyPath;
+    private PolicyNetwork? _learnedAiPolicy;
     private readonly CloudSlabLineOfSight _aiCloudLos = new();
     private bool _takeoffTest;
     private bool _takeoffTrace;
