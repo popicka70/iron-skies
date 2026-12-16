@@ -18,9 +18,9 @@
       7.49
     ]
   },
-  "expected_span_m": 31.63,
+  "expected_span_m": 31.62,
   "expected_length_m": 22.78,
-  "triangles": 48968,
+  "triangles": 50108,
   "objects": 74,
   "meshes": 58,
   "materials": [

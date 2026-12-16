@@ -113,18 +113,22 @@ tail cone.
   whose white star/codes punch through the fill (its side mask lost the fin
   and tailplane, IoU 0.543); the T.O. sheet's outer skin is continuous and its
   internal cockpit/engine/tailplane cutaways are inked inside the drawn
-  outlines. The side view is 22.78 x 6.04 m at the printed 74'-8.90" length;
+  outlines. The side view is 22.78 x 6.01 m at the printed 74'-8.90" length;
   the plan is 22.78 x 31.63 m. The side is drawn
   on the fuselage datum: the dash-dot datum runs horizontally through the nose
   (no `rotate_deg`) and the sloped line below it is the 6 deg 33 min ground
-  line. The 19'-1" diagonal height leader was removed before flood fill, as
-  were the 48'-2.92"/16'-2" cap extension ink, the 74'-8.90",
+  line. The 19'-1" height leaders (including the horizontal extension that
+  touched the fin cap), the 48'-2.92"/16'-2" cap extension ink, the 74'-8.90",
   51'-6.90" and 48'-2.92" tail-extension stubs, and the sloped 6°33'
-  ground line. The real S-curved fin/fillet interior is then inked inside its
-  drawn outline because the sheet leaves that internal region open. The plan
-  mask-on-source was rechecked; its 43'-0", nacelle and wing-tip extension
-  lines were already erased and do not seal the plan outline.
-  Measured model vs drawing: **side IoU 0.932, top 0.949** (front 0.392,
+  ground line were removed before flood fill. The true S-curved fin/fillet
+  interior and the rounded cap arc are inked inside the drawn outline because
+  the sheet leaves that internal region open; the 2026-12-16 rudder pass fixed
+  the cap mask that the horizontal extension line had flattened (6.17 m tall
+  side mask -> 6.01 m, chord at the cap top 0.57 -> 0.40 m) and kept the
+  mask-on-source proof on the drawn curve. The plan mask-on-source was
+  rechecked; its 43'-0", nacelle and wing-tip extension lines were already
+  erased and do not seal the plan outline.
+  Measured model vs drawing: **side IoU 0.957, top 0.953** (front 0.453,
   reported only: the sheet draws four 11 ft 7 in propeller discs and the gear
   down, which the score hides). No variant-exclusion band is used; the Bendix
   chin turret is the only G delta on the F sheet and it is small enough to
@@ -135,17 +139,26 @@ tail cone.
   forward; the printed nacelle axes are 21'-1.52" (6.44 m) for the inner pair
   and 11'-5.82" (3.50 m) to the outers, i.e. ±3.22/±6.72 m, with the outer
   pair 0.5 m further aft. The rebuilt model follows those stations.
-- **Fin section.** The T.O. front view does not dimension the dorsal-fin
-  thickness. The fin/fillet therefore uses an explicit 0.18–0.36 m
-  airfoil-section thickness (0.35 m at the root, 0.36 m maximum), retaining
-  the side-view outline without the rejected pass's 1.079 m chord-relative
-  wedge. The corrected side outline is an S-curve from the low dorsal fairing
-  to the rounded cap rather than the erased diagonal leader. Its measured
-  full-width bound is 0.356 m, the fin is 10.100 m long by 3.640 m high, the
-  rudder is 7.833 m long by 3.400 m high, and the aft fuselage spine is
-  re-anchored below the separate fillet. The old 0.940 side score was inflated
-  by the matching leaked wedge; the existing model scored 0.835 against the
-  corrected mask before this rebuild and 0.932 after it.
+- **Fin and rudder (reworked 2026-12-16).** The T.O. front view does not
+  dimension the fin thickness, so the loft keeps the explicit 0.18–0.36 m
+  airfoil section and `profiles.json` supplies the side outline (S-curved
+  dorsal fillet into the rounded cap; z top ~3.74 m including the elliptical
+  cap closure above the 3.72 m top profile row). The earlier rudder was a
+  narrow flat plate on a constant s = 21.00 hinge with a flat top; it did not
+  match the drawing and read as clipped. The fixed fin now follows the drawn
+  cap and stops at the slanted hinge line `s = 20.2324 + 0.07019 z`; the
+  fixed cap overhangs the rudder top seam at z = 3.34 m, the rudder is the aft
+  part of the same continuous airfoil with a rounded nose on the hinge line
+  (apex `s_hinge + 4 mm`, bottom edge z = 0.12 m, 8 mm physical gap), and the
+  trim-tab outline (z 0.13–1.23 m) is in the skin bake. The runtime hinge in
+  `FleetExteriorKinematicsModel` follows the same slope
+  (`H(0, 1, 0.07019)` with the `Rudder` node origin on the axis).
+  `build_b17g_skin.py` reads the same profiles for camo, de-icer and panel
+  bands; the 91st BG Triangle-A and yellow 231909 serial were moved 0.4 m
+  forward onto the fixed fin so the gap no longer cuts them. The old
+  10.100 x 3.640 m fin / 7.833 x 3.400 m rudder station numbers are retired.
+  LOD0 is **50,108 tris** (was 48,968); the validator, contract nodes,
+  span/length and take-off golden are unchanged.
 - **No gunners or bombs.** The 13 × .50 are turret/flexible mounts and the
   bomb load is a data loadout; both wait for S2 and S5. Column 6 is unticked
   and `weapons` is empty.
@@ -157,16 +170,17 @@ tail cone.
 
 ## In-engine visual review
 
-The nine GPU-locked gallery views were regenerated after a forced import.
-The rear, front 3/4-high and top views show the low dorsal fairing merging
-into a concave S-curved fin and rounded cap, rather than a straight dimension
-leader or squared top. Both side views have complete
-0.55 m `OR`/`R` codes with about 0.5 m clear gaps from the insignia bars,
-and the fin's `A` plus yellow `231909` serial are inside the projection and
-read on the port side. The front 3/4-low view lights the NG underside and
-shows four separate nacelles, the chin/ball turrets and the main wheels at
-the inboard-nacelle station. The air-start chase shot confirms that the
-shifted frame does not change the flight attitude or propeller placement.
+The nine GPU-locked gallery views were regenerated after a forced import on
+2026-12-16. The port/starboard side and rear 3/4-high views show the S-curved
+dorsal fillet into the rounded dome cap, the broad rudder continuing the same
+airfoil on the slanted hinge gap with the fixed cap overhang above its top
+seam, and the trim-tab outline; the old narrow flat-topped rudder plate is
+gone. Both side views have complete 0.55 m `OR`/`R` codes with about 0.5 m
+clear gaps from the insignia bars, and the fin's `A` plus yellow `231909`
+serial are fully forward of the hinge and read on both sides. The top view
+shows the thin fin thickness and clean fin/rudder plan; the front 3/4-low
+view lights the NG underside and shows four separate nacelles, the
+chin/ball turrets and the main wheels at the inboard-nacelle station.
 
 ## Sources
 

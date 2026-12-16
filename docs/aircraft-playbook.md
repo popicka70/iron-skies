@@ -1406,6 +1406,20 @@ is **31 MB**.
     5° polar samples leave chords that sag several millimetres under a tight
     shoulder: sample the closing plate at 1°, and let it straddle the cut.
     See `build_spitfire_mk14_cockpit.py` §3b.
+74. **A dimension line touching a rounded cap flattens the mask and a
+    separate flat rudder plate reads as clipped.** On the B-17G the 19'-1"
+    horizontal extension line merged with the fin cap and survived the 4 px
+    mask opening as a 1.1 m flat top; the builder then hand-typed fin stations
+    from that leak and built a narrow constant-hinge rudder plate. Erase the
+    extension ink right back to the drawn cap arc (trim/erase ops in
+    `blueprint.json`, re-checked on `blueprint_mask_on_source`), loft the
+    fixed fin and rudder from `profiles.json` as one continuous airfoil split
+    at the drawing's slanted hinge line, keep the fixed cap overhang above the
+    rudder top seam, close the top raster row on an elliptical dome instead
+    of a flat cap, and update the skin curves plus
+    `FleetExteriorKinematicsModel` `H(axis)` to the same hinge slope (B-17G
+    lesson 74, 2026-12-16: side IoU 0.932 -> 0.957, fin markings moved forward
+    of the hinge).
 
 ---
 
