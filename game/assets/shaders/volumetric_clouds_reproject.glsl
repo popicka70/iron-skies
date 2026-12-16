@@ -101,10 +101,11 @@ void main() {
             ivec2 np = clamp(block_base + ivec2(dx, dy) * stride, ivec2(0), low_size - 1);
             vec4 nv = texelFetch(tex_raw_cloud, np, 0);
             vec2 nm = texelFetch(tex_raw_meta, np, 0).rg;
-            // Reject across hard foreground/sky depth discontinuities
-            bool cur_is_sky = cur_scene_depth <= 1e-6;
-            bool nb_is_sky = nm.y <= 1e-6;
-            float depth_w = (cur_is_sky == nb_is_sky) ? 1.0 : 0.05;
+            // Reject across hard foreground/sky depth discontinuities (keep distant >25 km horizon continuous)
+            bool cur_is_sky = cur_scene_depth <= 1e-8;
+            bool nb_is_sky = nm.y <= 1e-8;
+            bool hard_sky_edge = (cur_is_sky != nb_is_sky) && max(cur_scene_depth, nm.y) > 2e-6;
+            float depth_w = hard_sky_edge ? 0.05 : 1.0;
             if (!cur_is_sky && !nb_is_sky) {
                 float dz = abs(cur_scene_depth - nm.y) / max(cur_scene_depth, 1e-4);
                 depth_w = (dz < 0.25) ? 1.0 : 0.1;
@@ -148,6 +149,13 @@ void main() {
     }
     vec3 rd = normalize(mat3(u.cam_to_world) * view_dir);
     float cloud_dist = clamp(fresh_meta.x, 50.0, 200000.0);
+    if (!is_updated && fresh_val.a > 0.99) {
+        vec4 self_prev_hist = texelFetch(tex_prev_history, px, 0);
+        vec2 self_prev_meta = texelFetch(tex_prev_meta, px, 0).rg;
+        if (self_prev_hist.a < 0.99 && self_prev_meta.x > 50.0) {
+            cloud_dist = clamp(self_prev_meta.x, 50.0, 200000.0);
+        }
+    }
     vec3 world_pos = u.cam_pos_and_alt.xyz + rd * cloud_dist;
 
     vec4 prev_clip = u.prev_vp_in_cur_space * vec4(world_pos, 1.0);
@@ -165,10 +173,10 @@ void main() {
         vec2 prev_meta = textureLod(tex_prev_meta, prev_uv, 0.0).rg;
 
         // Depth-edge rejection (cockpit canopy frames, wings, mountains)
-        bool cur_sky = cur_scene_depth <= 1e-6;
-        bool prev_sky = prev_meta.y <= 1e-6;
-        bool depth_ok = (cur_sky == prev_sky);
-        if (depth_ok && !cur_sky) {
+        bool cur_sky = cur_scene_depth <= 1e-8;
+        bool prev_sky = prev_meta.y <= 1e-8;
+        bool depth_ok = (cur_sky == prev_sky) || max(cur_scene_depth, prev_meta.y) <= 2e-6;
+        if (depth_ok && !cur_sky && !prev_sky) {
             // Near cockpit geometry (depth > 0.01 in reverse-Z, i.e., < ~5 m): stricter rejection
             float tol = cur_scene_depth > 0.01 ? 0.08 : 0.25;
             float rel_diff = abs(cur_scene_depth - prev_meta.y) / max(cur_scene_depth, 1e-4);
@@ -186,7 +194,11 @@ void main() {
 
             // Angular-velocity decay: keep converged non-updated pixels crisp when smooth/static,
             // blend fresh checkerboard samples smoothly, and decay rapidly during snap-rolls.
+            // During smooth motion, non-updated pixels skip the sparse stride-2 3x3 clamp so
+            // thin sub-stride cloud puffs do not blink out on alternating checkerboard frames.
             float uv_delta = length(prev_uv - uv);
+            float clamp_w = is_updated ? 1.0 : smoothstep(0.012, 0.06, uv_delta);
+            vec4 hist_val = mix(prev_val, clamped_prev, clamp_w);
             float blend_new = is_updated
                 ? mix(0.12, 0.58, smoothstep(0.004, 0.07, uv_delta))
                 : mix(0.00, 0.40, smoothstep(0.012, 0.09, uv_delta));
@@ -194,8 +206,8 @@ void main() {
             vec4 cur_sample = is_updated
                 ? mix(fresh_val, fallback_val, low_alpha * 0.26)
                 : fallback_val;
-            result = mix(clamped_prev, cur_sample, blend_new);
-            result = mix(result, fallback_val, low_alpha * 0.07);
+            result = mix(hist_val, cur_sample, blend_new);
+            result = mix(result, fallback_val, low_alpha * 0.07 * clamp_w);
             out_dist = mix(prev_meta.x, fresh_meta.x, blend_new);
         }
     }

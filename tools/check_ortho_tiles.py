@@ -57,6 +57,32 @@ def nodata_stats(array: np.ndarray) -> tuple[int, int, float]:
     return rows, cols, float(black.mean() * 100.0)
 
 
+def check_single_ortho(path: Path, args: argparse.Namespace) -> int:
+    """Validate a single-file regional or theatre ortho image for fill holes and nodata."""
+    array = load_tile(path)
+    holes = fill_percent(array)
+    band_rows, band_cols, nodata = nodata_stats(array)
+    status = "ok"
+    failures = 0
+    if band_rows or band_cols or nodata > args.max_nodata_percent:
+        status = "NODATA"
+        failures += 1
+    elif holes > args.max_fill_percent:
+        status = "HOLES"
+        failures += 1
+    if path.with_name(path.name + ".tmp").exists():
+        print(f"STALE {path.name} has a .tmp file")
+        failures += 1
+    if args.verbose or status != "ok":
+        print(f"{status:5} {path.name} "
+              f"{array.shape[1]}×{array.shape[0]} fill {holes:.2f}% "
+              f"nodata {nodata:.2f}% bands {band_rows}×{band_cols}")
+    print(f"Checked 1 ortho ({array.shape[1]}×{array.shape[0]}), "
+          f"{failures} issue(s), thresholds fill≤{args.max_fill_percent:g}% "
+          f"nodata≤{args.max_nodata_percent:g}%")
+    return 1 if failures else 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
@@ -71,14 +97,19 @@ def main(argv: list[str]) -> int:
 
     ortho = args.bundle / "ortho"
     tiles: dict[tuple[int, int], tuple[Path, np.ndarray]] = {}
-    for path in sorted(ortho.glob("tile_*.jpg.bin")):
-        match = TILE_RE.search(path.name)
-        if not match:
-            continue
-        key = (int(match.group(1)), int(match.group(2)))
-        tiles[key] = (path, load_tile(path))
+    if ortho.is_dir():
+        for path in sorted(ortho.glob("tile_*.jpg.bin")):
+            match = TILE_RE.search(path.name)
+            if not match:
+                continue
+            key = (int(match.group(1)), int(match.group(2)))
+            tiles[key] = (path, load_tile(path))
 
     if not tiles:
+        for candidate_name in ("ortho.jpg.bin", "ortho.jpg"):
+            candidate = args.bundle / candidate_name
+            if candidate.is_file():
+                return check_single_ortho(candidate, args)
         print(f"no ortho tiles found under {ortho}", file=sys.stderr)
         return 1
 

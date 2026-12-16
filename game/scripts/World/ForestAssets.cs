@@ -92,6 +92,7 @@ public sealed partial class ForestAssets
     private ArrayMesh? _coniferShadowProxy;
     private ArrayMesh? _poplarShadowProxy;
     private int _impostorColumns = SpeciesCount;
+    private float _midHandoverEnd = MidHandoverEnd;
 
     public IReadOnlyList<ForestSpecies> Species => _species;
     public ShaderMaterial? TrunkMaterial => _trunkMaterial;
@@ -114,6 +115,40 @@ public sealed partial class ForestAssets
     public ArrayMesh? Mid(int species) =>
         species >= 0 && species < _mid.Length ? _mid[species] : null;
 
+    public void SetLodRanges(
+        float nearFadeStart,
+        float nearFadeEnd,
+        float midHandoverStart,
+        float midHandoverEnd)
+    {
+        _midHandoverEnd = midHandoverEnd;
+        if (_trunkMaterial is not null)
+        {
+            _trunkMaterial.SetShaderParameter("fade_start", nearFadeStart);
+            _trunkMaterial.SetShaderParameter("fade_end", nearFadeEnd);
+        }
+
+        if (_leafMaterial is not null)
+        {
+            _leafMaterial.SetShaderParameter("fade_start", nearFadeStart);
+            _leafMaterial.SetShaderParameter("fade_end", nearFadeEnd);
+        }
+
+        if (_nearImpostorMaterial is not null)
+        {
+            _nearImpostorMaterial.SetShaderParameter("fade_in_start", nearFadeStart);
+            _nearImpostorMaterial.SetShaderParameter("fade_in_end", nearFadeEnd);
+            _nearImpostorMaterial.SetShaderParameter("fade_out_start", midHandoverStart);
+            _nearImpostorMaterial.SetShaderParameter("fade_out_end", midHandoverEnd);
+        }
+
+        if (_midImpostorMaterial is not null)
+        {
+            _midImpostorMaterial.SetShaderParameter("fade_in_start", midHandoverStart);
+            _midImpostorMaterial.SetShaderParameter("fade_in_end", midHandoverEnd);
+        }
+    }
+
     public void SetMidFarFade(float midRadius)
     {
         if (_midImpostorMaterial is null)
@@ -121,7 +156,7 @@ public sealed partial class ForestAssets
             return;
         }
 
-        _midImpostorMaterial.SetShaderParameter("fade_out_start", MathF.Max(MidHandoverEnd + 200.0f, midRadius - 600.0f));
+        _midImpostorMaterial.SetShaderParameter("fade_out_start", MathF.Max(_midHandoverEnd + 200.0f, midRadius - 600.0f));
         _midImpostorMaterial.SetShaderParameter("fade_out_end", midRadius);
     }
 

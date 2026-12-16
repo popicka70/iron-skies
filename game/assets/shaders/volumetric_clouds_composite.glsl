@@ -85,7 +85,7 @@ void main() {
 
     ivec2 fpx = clamp(ivec2(gl_FragCoord.xy), ivec2(0), full_size - 1);
     float full_depth = texelFetch(tex_scene_depth, fpx, 0).r;
-    bool full_is_sky = full_depth <= 1e-6;
+    bool full_is_sky = full_depth <= 1e-8;
 
     float d0 = texelFetch(tex_cloud_meta, sp0, 0).g;
     float d1 = texelFetch(tex_cloud_meta, sp1, 0).g;
@@ -98,7 +98,7 @@ void main() {
     float w11 = frac.x * frac.y;
 
     vec4 cloud;
-    if (full_is_sky && d0 <= 1e-6 && d1 <= 1e-6 && d2 <= 1e-6 && d3 <= 1e-6) {
+    if (full_is_sky && d0 <= 1e-8 && d1 <= 1e-8 && d2 <= 1e-8 && d3 <= 1e-8) {
         cloud = c0 * w00 + c1 * w10 + c2 * w01 + c3 * w11;
     } else {
         vec4 cols[4] = vec4[4](c0, c1, c2, c3);
@@ -111,11 +111,13 @@ void main() {
 
         for (int i = 0; i < 4; i++) {
             float d = depths[i];
-            bool tap_is_sky = d <= 1e-6;
+            bool tap_is_sky = d <= 1e-8;
 
             float depth_w = 1.0;
             if (full_is_sky != tap_is_sky) {
-                depth_w = 0.0005;
+                if (max(full_depth, d) > 2e-6) {
+                    depth_w = 0.0005;
+                }
             } else if (!full_is_sky) {
                 float diff = abs(full_depth - d) / max(full_depth, 1e-5);
                 depth_w = exp(-diff * 20.0);
