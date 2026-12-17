@@ -31,6 +31,25 @@ public sealed partial class StructureStreamer
         return list;
     }
 
+    internal bool TryGetLandmarkPosition(ulong key, out double eastM, out double northM, out float heightM)
+    {
+        foreach (Landmark lm in _landmarks)
+        {
+            if (lm.Key == key)
+            {
+                eastM = lm.Centre.X;
+                northM = lm.Centre.Y;
+                heightM = lm.Height;
+                return true;
+            }
+        }
+
+        eastM = 0.0;
+        northM = 0.0;
+        heightM = 0.0f;
+        return false;
+    }
+
     private uint _lastObservedSegmentedRev;
     private readonly List<long> _segmentedDirtyKeys = new(16);
 

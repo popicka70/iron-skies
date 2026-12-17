@@ -708,6 +708,10 @@ public partial class Main : Node3D
                 _storeVisual.CaptureGlobeDetonations(_sim, _renderOrigin);
             if (_camFixedTrackBombs && _sim.Stores.DetonationCount > 0)
             {
+                if (_camFixedFirstImpactTick < 0)
+                {
+                    _camFixedFirstImpactTick = _tick;
+                }
                 for (int i = 0; i < _sim.Stores.DetonationCount; i++)
                 {
                     _camFixedImpactSum += _sim.Stores.DetonationAt(i).Position;

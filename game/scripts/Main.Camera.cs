@@ -377,6 +377,9 @@ public partial class Main : Node3D
                     anchor = new Vec3(anchor.X, anchor.Y, System.Math.Max(anchor.Z, g + 12.0));
                 }
                 _camFixedAnchorPos = anchor;
+                _camFixedSpawnRight = horizRight;
+                _camFixedSpawnFwd = horizFwd;
+                _camFixedSpawnUp = upDir;
                 _camFixedAnchorInitialized = true;
             }
 
@@ -389,6 +392,18 @@ public partial class Main : Node3D
                         ? CameraCinemaModel.ComputeGlobeLocalUpFromEcef(_camFixedAnchorPos)
                         : Vec3.UnitZ;
                     desiredLook = _camFixedImpactSum * (1.0 / _camFixedImpactCount) + anchorUp * 18.0;
+                    if (_camFixedPostPan is { } pan && _camFixedFirstImpactTick >= 0)
+                    {
+                        double elapsedSinceImpactSec = Math.Max(0.0, (_tick - _camFixedFirstImpactTick) * PhysicsDt);
+                        double panAlpha = CameraCinemaModel.ComputeSmoothPanAlpha(
+                            elapsedSinceImpactSec, pan.DelaySec, pan.DurSec);
+                        if (panAlpha > 0.0)
+                        {
+                            desiredLook += _camFixedSpawnRight * (pan.RightM * panAlpha)
+                                + _camFixedSpawnFwd * (pan.FwdM * panAlpha)
+                                + _camFixedSpawnUp * (pan.UpM * panAlpha);
+                        }
+                    }
                 }
                 else if (_sim.Stores.FallingCount > 0)
                 {

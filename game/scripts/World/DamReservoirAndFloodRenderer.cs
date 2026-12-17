@@ -15,7 +15,7 @@ namespace IronSkies.Game.World;
 /// </summary>
 internal sealed partial class DamReservoirAndFloodRenderer : Node3D
 {
-    private const float BreachRebuildIntervalSec = 0.25f;
+    private const float BreachRebuildIntervalSec = 0.05f;
 
     private static readonly StringName ParamTimeSec = "time_sec";
     private static readonly StringName ParamSunDir = "sun_dir";
@@ -397,6 +397,7 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
         double waterTop = d.Reservoir.WaterLevelM - drawdown;
         int segCount = d.Plan.Segments.Count;
         int bayCount = seg.SectionCount;
+        const int arcSteps = 3;
         for (int i = 0; i < segCount; i++)
         {
             int bay = BridgeGeometry.SectionIndexForFraction((i + 0.5) / Math.Max(segCount, 1), bayCount);
@@ -414,34 +415,66 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
             double upE = s.UpstreamEast, upN = s.UpstreamNorth;
             double crestOffset = s.CrestHalfWidth * 0.25;
             double toeOffset = s.BaseHalfWidth + 4.5 + 3.0 * breach;
-            Vector3 c0 = new(
-                (float)(s.StartEast - upE * crestOffset - d.WallEast),
-                crestZ,
-                (float)-(s.StartNorth - upN * crestOffset - d.WallNorth));
-            Vector3 c1 = new(
-                (float)(s.EndEast - upE * crestOffset - d.WallEast),
-                crestZ,
-                (float)-(s.EndNorth - upN * crestOffset - d.WallNorth));
-            Vector3 b0 = new(
-                (float)(s.StartEast - upE * toeOffset - d.WallEast),
-                toeZ,
-                (float)-(s.StartNorth - upN * toeOffset - d.WallNorth));
-            Vector3 b1 = new(
-                (float)(s.EndEast - upE * toeOffset - d.WallEast),
-                toeZ,
-                (float)-(s.EndNorth - upN * toeOffset - d.WallNorth));
-
-            int idx = verts.Count;
-            float w = c0.DistanceTo(c1);
-            verts.Add(c0); verts.Add(c1); verts.Add(b1); verts.Add(b0);
             var nrm = new Vector3((float)-upE, 0.4f, (float)upN).Normalized();
-            for (int k = 0; k < 4; k++) normals.Add(nrm);
-            uvs.Add(new Vector2(0.0f, 0.0f));
-            uvs.Add(new Vector2(w, 0.0f));
-            uvs.Add(new Vector2(w, dropH));
+
+            Vector3 prev0 = default, prev1 = default;
+            float w = 0.0f;
+            for (int k = 0; k <= arcSteps; k++)
+            {
+                float u = k / (float)arcSteps;
+                double off = crestOffset + (toeOffset - crestOffset) * u;
+                float z = crestZ - (crestZ - toeZ) * u * u;
+                Vector3 p0 = new(
+                    (float)(s.StartEast - upE * off - d.WallEast),
+                    z,
+                    (float)-(s.StartNorth - upN * off - d.WallNorth));
+                Vector3 p1 = new(
+                    (float)(s.EndEast - upE * off - d.WallEast),
+                    z,
+                    (float)-(s.EndNorth - upN * off - d.WallNorth));
+                if (k == 0)
+                {
+                    w = p0.DistanceTo(p1);
+                    prev0 = p0;
+                    prev1 = p1;
+                    continue;
+                }
+
+                float v0 = ((k - 1) / (float)arcSteps) * dropH;
+                float v1 = u * dropH;
+                int idx = verts.Count;
+                verts.Add(prev0); verts.Add(prev1); verts.Add(p1); verts.Add(p0);
+                for (int n = 0; n < 4; n++) normals.Add(nrm);
+                uvs.Add(new Vector2(0.0f, v0));
+                uvs.Add(new Vector2(w, v0));
+                uvs.Add(new Vector2(w, v1));
+                uvs.Add(new Vector2(0.0f, v1));
+                indices.Add(idx); indices.Add(idx + 1); indices.Add(idx + 2);
+                indices.Add(idx); indices.Add(idx + 2); indices.Add(idx + 3);
+                prev0 = p0;
+                prev1 = p1;
+            }
+
+            // Foaming plunge-pool apron at the downstream toe.
+            double apronOffset = toeOffset + 10.0;
+            float apronZ = toeZ + 0.5f;
+            Vector3 a0 = new(
+                (float)(s.StartEast - upE * apronOffset - d.WallEast),
+                apronZ,
+                (float)-(s.StartNorth - upN * apronOffset - d.WallNorth));
+            Vector3 a1 = new(
+                (float)(s.EndEast - upE * apronOffset - d.WallEast),
+                apronZ,
+                (float)-(s.EndNorth - upN * apronOffset - d.WallNorth));
+            int aIdx = verts.Count;
+            verts.Add(prev0); verts.Add(prev1); verts.Add(a1); verts.Add(a0);
+            for (int n = 0; n < 4; n++) normals.Add(Vector3.Up);
             uvs.Add(new Vector2(0.0f, dropH));
-            indices.Add(idx); indices.Add(idx + 1); indices.Add(idx + 2);
-            indices.Add(idx); indices.Add(idx + 2); indices.Add(idx + 3);
+            uvs.Add(new Vector2(w, dropH));
+            uvs.Add(new Vector2(w, dropH + 10.0f));
+            uvs.Add(new Vector2(0.0f, dropH + 10.0f));
+            indices.Add(aIdx); indices.Add(aIdx + 1); indices.Add(aIdx + 2);
+            indices.Add(aIdx); indices.Add(aIdx + 2); indices.Add(aIdx + 3);
         }
 
         var mesh = new ArrayMesh();
@@ -489,10 +522,12 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
         var uvs = new List<Vector2>(secs.Count * 2);
         var indices = new List<int>(secs.Count * 6);
 
+        int lastAdded = -1;
+        double lastY = 0.0;
         for (int i = 0; i < secs.Count; i++)
         {
             FloodCrossSection sec = secs[i];
-            if (sec.DistanceAlongM > frontDist + 20.0 && i > 1)
+            if (sec.DistanceAlongM > frontDist && i > 1)
             {
                 break;
             }
@@ -528,6 +563,57 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
                 int b = verts.Count - 4;
                 indices.Add(b); indices.Add(b + 1); indices.Add(b + 3);
                 indices.Add(b); indices.Add(b + 3); indices.Add(b + 2);
+            }
+
+            lastAdded = i;
+            lastY = y;
+        }
+
+        if (lastAdded >= 0 && lastAdded + 1 < secs.Count && frontDist > secs[lastAdded].DistanceAlongM)
+        {
+            FloodCrossSection s0 = secs[lastAdded];
+            FloodCrossSection s1 = secs[lastAdded + 1];
+            double segSpan = Math.Max(1.0, s1.DistanceAlongM - s0.DistanceAlongM);
+            double t = Math.Clamp((frontDist - s0.DistanceAlongM) / segSpan, 0.0, 1.0);
+            if (t > 0.02)
+            {
+                double cE = s0.CenterEast + (s1.CenterEast - s0.CenterEast) * t;
+                double cN = s0.CenterNorth + (s1.CenterNorth - s0.CenterNorth) * t;
+                double dE = s0.DirEast + (s1.DirEast - s0.DirEast) * t;
+                double dN = s0.DirNorth + (s1.DirNorth - s0.DirNorth) * t;
+                double dLen = DeterministicMath.Sqrt(dE * dE + dN * dN);
+                if (dLen > 1e-6)
+                {
+                    dE /= dLen;
+                    dN /= dLen;
+                }
+                double perpE = -dN;
+                double perpN = dE;
+                double boreTaper = 0.72 + 0.28 * (1.0 - t * 0.35);
+                double lW = (s0.LeftHalfWidthM + (s1.LeftHalfWidthM - s0.LeftHalfWidthM) * t) * (0.65 + 0.35 * breach) * boreTaper;
+                double rW = (s0.RightHalfWidthM + (s1.RightHalfWidthM - s0.RightHalfWidthM) * t) * (0.65 + 0.35 * breach) * boreTaper;
+                double lE = cE + perpE * lW - d.WallEast;
+                double lN = cN + perpN * lW - d.WallNorth;
+                double rE = cE - perpE * rW - d.WallEast;
+                double rN = cN - perpN * rW - d.WallNorth;
+                double demNext = _map?.HeightAt(s1.CenterEast, s1.CenterNorth) ?? s1.ThalwegElevationM;
+                double nextFloodZ = Math.Max(s1.ThalwegElevationM + 0.35, demNext + 0.9);
+                float y = (float)(lastY + (nextFloodZ - lastY) * t);
+
+                verts.Add(new Vector3((float)lE, y, (float)-lN));
+                verts.Add(new Vector3((float)rE, y, (float)-rN));
+                normals.Add(Vector3.Up);
+                normals.Add(Vector3.Up);
+                float dist = (float)frontDist;
+                uvs.Add(new Vector2((float)-lW, dist));
+                uvs.Add(new Vector2((float)rW, dist));
+
+                if (verts.Count >= 4)
+                {
+                    int b = verts.Count - 4;
+                    indices.Add(b); indices.Add(b + 1); indices.Add(b + 3);
+                    indices.Add(b); indices.Add(b + 3); indices.Add(b + 2);
+                }
             }
         }
 
