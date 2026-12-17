@@ -412,6 +412,16 @@ public partial class Main : Node3D
             _spawnAltitude = altitude;
         }
 
+        if (double.TryParse(
+                ReadUserOption("--altitude-agl"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double altitudeAgl)
+            && double.IsFinite(altitudeAgl) && altitudeAgl > 0.0)
+        {
+            _spawnAltitudeAgl = altitudeAgl;
+        }
+
         if (double.TryParse(ReadUserOption("--heading"), out double headingDegrees))
         {
             _spawnHeadingRad = Mathf.DegToRad(headingDegrees);
@@ -579,6 +589,49 @@ public partial class Main : Node3D
         {
             _cameraMode = CameraMode.Track;
         }
+        else if (string.Equals(cameraOption, "bombbay", StringComparison.OrdinalIgnoreCase))
+        {
+            _cameraMode = CameraMode.BombBay;
+        }
+        _bombBayStartOpen = HasUserFlag("--bomb-bay-open");
+        if (double.TryParse(
+                ReadUserOption("--bomb-bay-open-at"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double bayOpenAt)
+            && double.IsFinite(bayOpenAt) && bayOpenAt >= 0.0)
+        {
+            _bombBayOpenAtSec = bayOpenAt;
+        }
+        if (double.TryParse(
+                ReadUserOption("--bombbay-cut-at"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double bayCutAt)
+            && double.IsFinite(bayCutAt) && bayCutAt > 0.0)
+        {
+            _bombBayCutAtSec = bayCutAt;
+        }
+        if (ReadUserOption("--release-mode") is { } relModeOpt)
+        {
+            _releaseModeOverride = relModeOpt.Trim().ToLowerInvariant() switch
+            {
+                "single" => ReleaseMode.Single,
+                "pairs" or "pair" => ReleaseMode.Pairs,
+                "salvo" => ReleaseMode.Salvo,
+                "train" or "ripple" or "stick" => ReleaseMode.Train,
+                _ => null,
+            };
+        }
+        if (double.TryParse(
+                ReadUserOption("--release-interval"),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double relInterval)
+            && double.IsFinite(relInterval) && relInterval > 0.0)
+        {
+            _releaseIntervalOverride = System.Math.Clamp(relInterval, 0.05, 10.0);
+        }
         _forceCockpitOverlay = HasUserFlag("--cockpit-overlay");
         _useHeroCockpit = !HasUserFlag("--legacy-cockpit");
         _lockCockpitLook = HasUserFlag("--lock-cockpit-look");
@@ -686,6 +739,7 @@ public partial class Main : Node3D
                 out double lookYaw))
         {
             _cockpitLook.SetImmediate(lookYaw, _cockpitLook.PitchRadians);
+            _cockpitBaseYawRad = _cockpitLook.YawRadians;
         }
 
         if (double.TryParse(
@@ -695,6 +749,7 @@ public partial class Main : Node3D
                 out double lookPitch))
         {
             _cockpitLook.SetImmediate(_cockpitLook.YawRadians, lookPitch);
+            _cockpitBasePitchRad = _cockpitLook.PitchRadians;
         }
 
         if (float.TryParse(ReadUserOption("--cockpit-fov"), out float cockpitFov) && float.IsFinite(cockpitFov))
@@ -822,6 +877,69 @@ public partial class Main : Node3D
             }
             ticks.Sort();
             _scriptedReleaseTicks = ticks.ToArray();
+        }
+
+        if (ReadUserOption("--cockpit-look-keyframes") is { } kfOpt)
+        {
+            string[] entries = kfOpt.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var list = new List<CockpitLookKeyframe>(entries.Length);
+            foreach (string entry in entries)
+            {
+                string[] cols = entry.Split(':');
+                if (cols.Length >= 3
+                    && double.TryParse(cols[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double tSec)
+                    && double.TryParse(cols[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double yDeg)
+                    && double.TryParse(cols[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double pDeg)
+                    && double.IsFinite(tSec) && double.IsFinite(yDeg) && double.IsFinite(pDeg))
+                {
+                    list.Add(new CockpitLookKeyframe(tSec, yDeg, pDeg));
+                }
+            }
+            list.Sort((a, b) => a.TimeSec.CompareTo(b.TimeSec));
+            _cockpitLookKeyframes = list.ToArray();
+        }
+
+        if (ReadUserOption("--cockpit-look-sway") is { } swayOpt)
+        {
+            string[] parts = swayOpt.Split(',');
+            if (parts.Length >= 3
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double yAmp)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double pAmp)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double period)
+                && double.IsFinite(yAmp) && double.IsFinite(pAmp) && double.IsFinite(period) && period > 0.05)
+            {
+                _cockpitLookSway = (yAmp, pAmp, period);
+            }
+        }
+
+        if (ReadUserOption("--cockpit-fixate-offset") is { } fixOffOpt)
+        {
+            string[] parts = fixOffOpt.Split(',');
+            if (parts.Length >= 3
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double rM)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double fM)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double uM)
+                && double.IsFinite(rM) && double.IsFinite(fM) && double.IsFinite(uM))
+            {
+                double bIn = parts.Length >= 4 && double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double pIn) && double.IsFinite(pIn) ? pIn : 1.5;
+                double ret = parts.Length >= 5 && double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double pRet) && double.IsFinite(pRet) ? pRet : 0.0;
+                _cockpitFixateOffset = (rM, fM, uM, bIn, ret);
+            }
+        }
+
+        if (ReadUserOption("--cockpit-fixate-latlon") is { } fixLlOpt)
+        {
+            string[] parts = fixLlOpt.Split(',');
+            if (parts.Length >= 2
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double lat)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double lon)
+                && double.IsFinite(lat) && double.IsFinite(lon))
+            {
+                double uM = parts.Length >= 3 && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double pUp) && double.IsFinite(pUp) ? pUp : 25.0;
+                double bIn = parts.Length >= 4 && double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double pIn) && double.IsFinite(pIn) ? pIn : 1.5;
+                double ret = parts.Length >= 5 && double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double pRet) && double.IsFinite(pRet) ? pRet : 0.0;
+                _cockpitFixateLatLon = (lat, lon, uM, bIn, ret);
+            }
         }
 
         if (int.TryParse(ReadUserOption("--screenshot-delay"), out int delaySeconds))

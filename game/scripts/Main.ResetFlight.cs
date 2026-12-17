@@ -471,7 +471,9 @@ public partial class Main : Node3D
             ? _structuresPaths[0].Sample(0.0).HeadingRad : 0.0;
         double spawnAltitude = _spawnAltitude > 0.0
             ? _spawnAltitude
-            : scenarioApproach is { } appAlt ? appAlt.AltitudeMeters
+            : _spawnAltitudeAgl > 0.0
+                ? ground + Math.Max(20.0, _spawnAltitudeAgl)
+                : scenarioApproach is { } appAlt ? appAlt.AltitudeMeters
             : _milanRoute ? GlobeNavigation.Milan.Height - 500
             : ground + (structuresStart ? _structuresAgl
                 : _scriptedMission is not null ? _scriptedMission.AltitudeM
@@ -521,6 +523,10 @@ public partial class Main : Node3D
         if (_sessionDamageResolver is not null)
         {
             _sim.Stores.StructureImpactHandler = _sessionDamageResolver;
+        }
+        if (_releaseModeOverride.HasValue || _releaseIntervalOverride.HasValue)
+        {
+            _sim.Stores.ConfigureReleaseOverride(_releaseModeOverride, _releaseIntervalOverride);
         }
         _takeoffPilot = _takeoffTest ? new TakeoffPilot(_definition) : null;
         if (_seedGearFlaps && _demoControls is { } seeded)
@@ -644,6 +650,11 @@ public partial class Main : Node3D
         _strikeShots.Clear();
         _camPosOverride = null;
         _camTargetOverride = null;
+        _cockpitFixateTargetInitialized = false;
+        bool initialBayOpen = _bombBayStartOpen
+            || (_cameraMode == CameraMode.BombBay && _bombBayOpenAtSec <= 0.0);
+        _aircraft.SetBombBayOpen(initialBayOpen, 0.0, immediate: true);
+        _storeVisual.SetBombBayOpen(initialBayOpen);
 
         BuildStoreHud();
         _debriefInitialStores = _sim.Stores.RemainingStores;

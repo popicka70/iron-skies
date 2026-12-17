@@ -569,6 +569,7 @@ public partial class Main : Node3D
         Top,
         Flyby,
         Track,
+        BombBay,
     }
 
     private CameraMode _cameraMode = CameraMode.Chase;
@@ -620,6 +621,20 @@ public partial class Main : Node3D
     private int _camFixedImpactCount;
     private int _camFixedFirstImpactTick = -1;
     private int[] _scriptedReleaseTicks = Array.Empty<int>();
+    private double _spawnAltitudeAgl = -1.0;
+    private ReleaseMode? _releaseModeOverride;
+    private double? _releaseIntervalOverride;
+    private bool _bombBayStartOpen;
+    private double _bombBayOpenAtSec = -1.0;
+    private double _bombBayCutAtSec = -1.0;
+    private CockpitLookKeyframe[] _cockpitLookKeyframes = Array.Empty<CockpitLookKeyframe>();
+    private (double YawAmpDeg, double PitchAmpDeg, double PeriodSec)? _cockpitLookSway;
+    private (double RightM, double FwdM, double UpFromGroundM, double BlendInSec, double ReturnAtSec)? _cockpitFixateOffset;
+    private (double LatDeg, double LonDeg, double UpFromGroundM, double BlendInSec, double ReturnAtSec)? _cockpitFixateLatLon;
+    private bool _cockpitFixateTargetInitialized;
+    private Vec3 _cockpitFixateTargetEnu;
+    private double _cockpitBaseYawRad;
+    private double _cockpitBasePitchRad = CockpitLookModel.DefaultCockpitPitchRadians;
     private bool _flybyManualPositioned;
     private float _flybyYawRad;
     private float _flybyPitchDeg;
