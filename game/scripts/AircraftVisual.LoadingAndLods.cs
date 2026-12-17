@@ -151,6 +151,7 @@ public sealed partial class AircraftVisual : Node3D
                 || _lancasterHiddenFittings.Contains(mesh) || IsLancasterCutaway(mesh)
                 || _halifaxHiddenFittings.Contains(mesh) || IsHalifaxCutaway(mesh)
                 || _ju52HiddenFittings.Contains(mesh) || IsJu52Cutaway(mesh)
+                || IsBombBayCutaway(mesh)
                 || _propBladeNodeSet.Contains(mesh)
                 || mesh.Name.ToString().StartsWith("PropDisc_", StringComparison.Ordinal))
             {
@@ -576,6 +577,7 @@ public sealed partial class AircraftVisual : Node3D
         {
             _cockpitInterior.Visible = false;
         }
+        RegisterBombBayCutaways();
     }
 
     private static ShaderMaterial GetOrCreateExteriorCanopyMaterial(string aircraftId)
