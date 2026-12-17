@@ -72,17 +72,17 @@ def _export_bc(
 def run_league(
     policies_dir: Path,
     report_out: Path,
-    ppo_updates: int = 80,
+    ppo_updates: int = 100,
     only_styles: set[str] | None = None,
-    arena_episodes: int = 40,
+    arena_episodes: int = 48,
     arena_max_steps: int = 3600,
     threads: int = 8,
     envs: int = 32,
-    hidden: int = 64,
+    hidden: int = 80,
     pool: str = DEFAULT_POOL,
-    actor_lr: float = 6e-5,
+    actor_lr: float = 4.5e-5,
     critic_lr: float = 3e-4,
-    init_log_std: float = -1.65,
+    init_log_std: float = -1.75,
 ) -> dict[str, object]:
     t0 = time.perf_counter()
     root = find_repo_root()
@@ -128,7 +128,7 @@ def run_league(
             opponent_policies=league_pool,
             opponent_policy_prob=0.5,
             arena_gate=True,
-            eval_interval=25,
+            eval_interval=20,
             hidden=hidden,
         )
         trained[style] = {"policy": str(out_path), "stats": stats}
@@ -201,16 +201,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Train Iron Skies self-play personality league (Spec 0036 Step 6)")
     parser.add_argument("--policies-dir", type=Path, default=root / "game" / "assets" / "ai" / "policies")
     parser.add_argument("--report-out", type=Path, default=root / "build" / "ai_league" / "league_report.json")
-    parser.add_argument("--updates", type=int, default=80)
-    parser.add_argument("--actor-lr", type=float, default=6e-5)
+    parser.add_argument("--updates", type=int, default=100)
+    parser.add_argument("--actor-lr", type=float, default=4.5e-5)
     parser.add_argument("--critic-lr", type=float, default=3e-4)
-    parser.add_argument("--init-log-std", type=float, default=-1.65)
+    parser.add_argument("--init-log-std", type=float, default=-1.75)
     parser.add_argument("--only", default=None)
-    parser.add_argument("--arena-episodes", type=int, default=40)
+    parser.add_argument("--arena-episodes", type=int, default=48)
     parser.add_argument("--arena-max-steps", type=int, default=3600)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--envs", type=int, default=32)
-    parser.add_argument("--hidden", type=int, default=64)
+    parser.add_argument("--hidden", type=int, default=80)
     parser.add_argument("--pool", default=DEFAULT_POOL)
     args = parser.parse_args()
 

@@ -1,6 +1,7 @@
 using IronSkies.FlightModel;
 using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
 
 namespace IronSkies.AiTrainingEnv;
@@ -37,7 +38,7 @@ internal sealed class LeadPursuitTeacher
         double minSpar = DeterministicMath.Min(
             selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerL),
             selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerR));
-        double baseGCap = DeterministicMath.Min(6.4, limitPosG * (0.42 + 0.42 * minSpar));
+        double baseGCap = DeterministicMath.Min(5.8, limitPosG * (0.40 + 0.36 * minSpar));
         if (_style == RewardProfile.SurvivalFirst)
         {
             baseGCap *= 0.85;
@@ -45,8 +46,8 @@ internal sealed class LeadPursuitTeacher
 
         double energyScale = DeterministicMath.Clamp((speed - 68.0) / 42.0, 0.0, 1.0);
         double gCap = 1.15 + (baseGCap - 1.15) * energyScale;
-        double qScale = speed > 140.0
-            ? DeterministicMath.Clamp((140.0 / speed) * (140.0 / speed), 0.28, 1.0)
+        double qScale = speed > 120.0
+            ? DeterministicMath.Clamp((120.0 / speed) * (120.0 / speed), 0.14, 1.0)
             : 1.0;
 
         Vec3 forward = self.Orientation.Rotate(Vec3.UnitX);
@@ -56,6 +57,17 @@ internal sealed class LeadPursuitTeacher
         double pitch = DeterministicMath.Atan2(forward.Z, DeterministicMath.Sqrt(
             forward.X * forward.X + forward.Y * forward.Y));
         double bank = DeterministicMath.Atan2(-right.Z, up.Z);
+
+        // Rolling-terrain 4-point lookahead computed up front so pursuit avoids low-AGL split-S dives.
+        double g0 = selfSim.GroundHeightAt(self.Position.X, self.Position.Y);
+        double g25 = selfSim.GroundHeightAt(self.Position.X + self.VelocityEnu.X * 2.5, self.Position.Y + self.VelocityEnu.Y * 2.5);
+        double g50 = selfSim.GroundHeightAt(self.Position.X + self.VelocityEnu.X * 5.0, self.Position.Y + self.VelocityEnu.Y * 5.0);
+        double g75 = selfSim.GroundHeightAt(self.Position.X + self.VelocityEnu.X * 7.5, self.Position.Y + self.VelocityEnu.Y * 7.5);
+        double groundAhead = DeterministicMath.Max(
+            DeterministicMath.Max(g0, g25),
+            DeterministicMath.Max(g50, g75));
+        double agl = alt - g0;
+        double predictedAgl = (alt + self.VelocityEnu.Z * 6.5) - groundAhead;
 
         double elevator;
         double aileron;
@@ -123,7 +135,13 @@ internal sealed class LeadPursuitTeacher
             else
             {
                 double liftRollErr;
-                if (aimBody.X > 0.94)
+                if (agl < 750.0 && (aimBody.Z > -0.15 || pitch < -0.12))
+                {
+                    double bankCap = agl < 500.0 ? 0.65 : 0.95;
+                    double desiredBank = DeterministicMath.Clamp(aimBody.Y * 1.4, -bankCap, bankCap);
+                    liftRollErr = desiredBank - bank;
+                }
+                else if (aimBody.X > 0.94)
                 {
                     liftRollErr = DeterministicMath.Clamp(aimBody.Y * 1.3 - bank * 0.25, -0.55, 0.55);
                 }
@@ -180,21 +198,74 @@ internal sealed class LeadPursuitTeacher
             }
         }
 
-        // Predictive continuous G-limiter & alpha stall guard (zero +0.05 bias at gCap).
-        double maxSafeElev = DeterministicMath.Clamp((gCap - tm.LoadFactorG) * 0.24, -0.65, 0.88 * qScale);
-        if (tm.AlphaRad > 0.17)
+        // Predictive continuous +/-G-limiter, universal alpha stall guard, and Vne/Mcrit speed governor.
+        double alphaSafeElev = tm.AlphaRad > 0.15
+            ? DeterministicMath.Clamp(0.14 - (tm.AlphaRad - 0.15) * 3.6, -0.45, 0.85)
+            : 1.0;
+        double negGCap = selfSim.Definition.LimitLoadNegativeG < 0.0
+            ? selfSim.Definition.LimitLoadNegativeG * 0.62
+            : -2.1;
+        double minSafeElev = DeterministicMath.Clamp((negGCap - tm.LoadFactorG) * 0.25, -0.70 * qScale, 0.30);
+        double maxSafeElev = DeterministicMath.Clamp((gCap - tm.LoadFactorG) * 0.24, -0.65, 0.85 * qScale);
+        maxSafeElev = DeterministicMath.Min(maxSafeElev, alphaSafeElev);
+        if (minSafeElev > maxSafeElev)
         {
-            maxSafeElev = DeterministicMath.Min(maxSafeElev, 0.12 - (tm.AlphaRad - 0.17) * 2.8);
+            minSafeElev = maxSafeElev;
         }
-        elevator = DeterministicMath.Min(elevator, maxSafeElev);
+        elevator = DeterministicMath.Clamp(elevator, minSafeElev, maxSafeElev);
 
-        // Dive-aware terrain-floor protection (6s sink-rate lookahead).
-        double predictedAlt = alt + self.VelocityEnu.Z * 6.0;
-        if (alt < 650.0 || predictedAlt < 500.0)
+        double easMs = tm.DynamicPressurePa > 0.0
+            ? DeterministicMath.Sqrt(2.0 * tm.DynamicPressurePa / Isa.SeaLevelDensityKgM3)
+            : speed;
+        double vneMs = selfSim.Definition.VneIasMs > 0.0 ? selfSim.Definition.VneIasMs : 210.0;
+        double critMach = selfSim.Definition.CriticalMachLimit > 0.0 ? selfSim.Definition.CriticalMachLimit : 0.80;
+        double speedStress = DeterministicMath.Max(easMs / vneMs, tm.Mach / critMach);
+        double uprightFactor = DeterministicMath.Clamp(up.Z, 0.0, 1.0);
+        if (speedStress > 0.78)
         {
-            aileron = DeterministicMath.Clamp(-bank * 2.4 - self.AngularVelocityBody.X * 0.35, -1.0, 1.0);
-            elevator = DeterministicMath.Clamp((0.30 - pitch) * 2.4 * qScale - self.AngularVelocityBody.Y * 0.50, 0.14, maxSafeElev);
-            throttle = 1.0;
+            double cut = DeterministicMath.Clamp((speedStress - 0.78) / 0.07, 0.0, 1.0);
+            throttle = DeterministicMath.Min(throttle, 1.0 - cut);
+            if (speedStress > 0.80 && (pitch < -0.02 || speedStress > 0.86))
+            {
+                aileron = DeterministicMath.Clamp(-bank * 2.6 - self.AngularVelocityBody.X * 0.35, -1.0, 1.0);
+                double diveGCap = DeterministicMath.Max(gCap, limitPosG * 0.84 * (0.45 + 0.55 * minSpar));
+                double diveMaxElev = DeterministicMath.Clamp((diveGCap - tm.LoadFactorG) * 0.34, -0.35, 0.85 * qScale);
+                diveMaxElev = DeterministicMath.Min(diveMaxElev, alphaSafeElev);
+                double recoverCmd = (0.16 - pitch) * 2.8 * uprightFactor - self.AngularVelocityBody.Y * 0.45;
+                elevator = DeterministicMath.Clamp(recoverCmd, DeterministicMath.Min(uprightFactor > 0.3 ? 0.08 : -0.1, diveMaxElev), diveMaxElev);
+                fire = false;
+            }
+        }
+
+        // Rolling-terrain AGL lookahead protection (zero-alloc ground queries).
+        double pullMargin = 380.0
+            + DeterministicMath.Max(0.0, -self.VelocityEnu.Z) * 7.2
+            + DeterministicMath.Max(0.0, speed - 110.0) * 2.5;
+        if (agl < 420.0 || predictedAgl < 400.0 || agl < pullMargin)
+        {
+            aileron = DeterministicMath.Clamp(-bank * 2.8 - self.AngularVelocityBody.X * 0.35, -1.0, 1.0);
+            if (DeterministicMath.Abs(bank) > 0.35)
+            {
+                rudder = DeterministicMath.Clamp(-bank * 1.1 - tm.BetaRad * 0.9 - self.AngularVelocityBody.Z * 0.45, -0.95, 0.95);
+            }
+            double uprightPull = DeterministicMath.Clamp((up.Z - 0.30) / 0.70, 0.0, 1.0);
+            double emergGCap = DeterministicMath.Max(gCap, limitPosG * 0.88 * (0.45 + 0.55 * minSpar));
+            double emergMaxElev = DeterministicMath.Clamp((emergGCap - tm.LoadFactorG) * 0.35, -0.35, 0.92 * qScale);
+            emergMaxElev = DeterministicMath.Min(emergMaxElev, alphaSafeElev);
+            double pullCmd = (0.36 - pitch) * 3.0 * uprightPull - self.AngularVelocityBody.Y * 0.45;
+            double pullMin = uprightPull > 0.35 ? 0.08 : -0.15;
+            elevator = DeterministicMath.Clamp(pullCmd, DeterministicMath.Min(pullMin, emergMaxElev), emergMaxElev);
+            throttle = ((pitch < -0.12 && speed > 130.0) || speedStress > 0.82) ? 0.0 : 1.0;
+            fire = false;
+        }
+
+        // Universal spin/stall break guard above 0.24 rad (~13.8 deg).
+        if (tm.AlphaRad > 0.24)
+        {
+            elevator = DeterministicMath.Min(elevator, -0.20);
+            rudder = DeterministicMath.Clamp(-self.AngularVelocityBody.Z * 1.4, -0.95, 0.95);
+            aileron = DeterministicMath.Clamp(-self.AngularVelocityBody.X * 0.6, -0.5, 0.5);
+            throttle = speedStress > 0.82 ? 0.0 : 1.0;
             fire = false;
         }
 

@@ -65,7 +65,7 @@ internal static class BcDatasetExporter
         for (int ep = 0; ep < episodes; ep++)
         {
             ulong seed = 0x0036_BC00UL + (ulong)ep + (daggerNet is not null ? 0x00D4_0000UL : 0UL);
-            var scenario = (TrainingScenario)(ep % 5);
+            var scenario = (TrainingScenario)(ep % TrainingConfig.ScenarioCount);
             slot.Reset(seed, scenario, obs);
             LeadPursuitTeacher? leadTeacher = useLead ? new LeadPursuitTeacher(config.RewardProfile) : null;
             PursuitPilot? pursuitTeacher = useLead

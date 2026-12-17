@@ -40,7 +40,7 @@ class TrainingEnvBridgeTests(unittest.TestCase):
         self.assertFalse(box.contains(np.full((ACT_DIM,), 2.0, dtype=np.float32)))
 
     def test_all_scenarios_shapes_and_finiteness(self) -> None:
-        n = 5
+        n = 8
         rng = np.random.default_rng(123)
         with IronSkiesVecEnv(num_envs=n, threads=2, max_steps=40, repo_root=REPO_ROOT) as env:
             self.assertEqual(env.observation_space.shape, (n, OBS_DIM))
@@ -66,14 +66,14 @@ class TrainingEnvBridgeTests(unittest.TestCase):
                 self.assertTrue(np.all(np.isfinite(obs)))
                 self.assertTrue(np.all(np.isfinite(rewards)))
 
-            self.assertEqual(len(SCENARIO_NAMES), 5)
+            self.assertEqual(len(SCENARIO_NAMES), 8)
 
     def test_determinism_single_and_multithreaded_and_seed_divergence(self) -> None:
-        n = 6
+        n = 8
         steps = 25
         rng = np.random.default_rng(999)
         actions = rng.uniform(-1.0, 1.0, size=(steps, n, ACT_DIM)).astype(np.float32)
-        scenarios = np.array([0, 1, 2, 3, 4, 1], dtype=np.uint8)
+        scenarios = np.array([0, 1, 2, 3, 4, 5, 6, 7], dtype=np.uint8)
 
         def run_trace(threads: int, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
             with IronSkiesVecEnv(num_envs=n, threads=threads, max_steps=60, repo_root=REPO_ROOT) as env:

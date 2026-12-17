@@ -18,6 +18,9 @@ internal static class ArenaEvaluator
         "DefensiveBreak",
         "EnergyRecovery",
         "DamagedFlight",
+        "LowAltDogfight",
+        "HighSpeedDiveCap",
+        "AerobaticTerrainRecovery",
     };
 
     public static int Run(
@@ -53,7 +56,7 @@ internal static class ArenaEvaluator
             double[]? scratchA = net is not null ? new double[net.MaxLayerWidth] : null;
             double[]? scratchB = net is not null ? new double[net.MaxLayerWidth] : null;
 
-            var scenario = (TrainingScenario)(ep % 5);
+            var scenario = (TrainingScenario)(ep % TrainingConfig.ScenarioCount);
             ulong epSeed = baseSeed + (ulong)ep;
             slot.Reset(epSeed, scenario, obs);
             LeadPursuitTeacher? teacher = useTeacher
@@ -96,7 +99,12 @@ internal static class ArenaEvaluator
         int draws = 0;
         int dmgAdvEpisodes = 0;
         int wingSnaps = 0;
+        int groundCrashes = 0;
+        int overspeedEpisodes = 0;
         int overGSteps = 0;
+        int overspeedSteps = 0;
+        double maxVneRatio = 0.0;
+        double maxMachRatio = 0.0;
         double totalDmgDealt = 0.0;
         double totalDmgTaken = 0.0;
         double totalSteps = 0.0;
@@ -104,8 +112,8 @@ internal static class ArenaEvaluator
         double totalAltDelta = 0.0;
         double totalFireSteps = 0.0;
 
-        var perScenario = new Dictionary<string, object>(5);
-        for (int s = 0; s < 5; s++)
+        var perScenario = new Dictionary<string, object>(TrainingConfig.ScenarioCount);
+        for (int s = 0; s < TrainingConfig.ScenarioCount; s++)
         {
             int sCount = 0;
             int sWins = 0;
@@ -113,6 +121,8 @@ internal static class ArenaEvaluator
             int sDraws = 0;
             int sDmgAdv = 0;
             int sSnaps = 0;
+            int sGroundCrashes = 0;
+            int sOverspeed = 0;
             double sDealt = 0.0;
             double sTaken = 0.0;
             double sSteps = 0.0;
@@ -134,6 +144,8 @@ internal static class ArenaEvaluator
                 }
 
                 if (results[i].WingSnap) sSnaps++;
+                if (results[i].GroundCrash) sGroundCrashes++;
+                if (results[i].OverspeedViolation) sOverspeed++;
                 sDealt += results[i].DamageDealt;
                 sTaken += results[i].DamageTaken;
                 sSteps += results[i].Steps;
@@ -150,6 +162,8 @@ internal static class ArenaEvaluator
                 decisive_win_rate = sDecisive > 0 ? (double)sWins / sDecisive : 0.0,
                 damage_advantage_rate = sCount > 0 ? (double)sDmgAdv / sCount : 0.0,
                 wing_snaps = sSnaps,
+                ground_crashes = sGroundCrashes,
+                overspeed_episodes = sOverspeed,
                 mean_damage_dealt = sCount > 0 ? sDealt / sCount : 0.0,
                 mean_damage_taken = sCount > 0 ? sTaken / sCount : 0.0,
                 mean_steps = sCount > 0 ? sSteps / sCount : 0.0,
@@ -170,7 +184,12 @@ internal static class ArenaEvaluator
             }
 
             if (r.WingSnap) wingSnaps++;
+            if (r.GroundCrash) groundCrashes++;
+            if (r.OverspeedViolation) overspeedEpisodes++;
             overGSteps += r.OverGSteps;
+            overspeedSteps += r.OverspeedSteps;
+            if (r.MaxVneRatio > maxVneRatio) maxVneRatio = r.MaxVneRatio;
+            if (r.MaxMachRatio > maxMachRatio) maxMachRatio = r.MaxMachRatio;
             totalDmgDealt += r.DamageDealt;
             totalDmgTaken += r.DamageTaken;
             totalSteps += r.Steps;
@@ -198,7 +217,12 @@ internal static class ArenaEvaluator
             damage_advantage_episodes = dmgAdvEpisodes,
             damage_advantage_rate = dmgAdvEpisodes * nInv,
             wing_snaps = wingSnaps,
+            ground_crashes = groundCrashes,
+            overspeed_episodes = overspeedEpisodes,
             over_g_steps = overGSteps,
+            overspeed_steps = overspeedSteps,
+            max_vne_ratio = maxVneRatio,
+            max_mach_ratio = maxMachRatio,
             mean_damage_dealt = totalDmgDealt * nInv,
             mean_damage_taken = totalDmgTaken * nInv,
             mean_speed_ms = totalSpeed * nInv,

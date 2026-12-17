@@ -32,7 +32,7 @@ PROTOCOL_VERSION = 1
 OP_RESET = 1
 OP_STEP = 2
 OP_CLOSE = 3
-OBS_DIM = 32
+OBS_DIM = 40
 ACT_DIM = 5
 SCENARIO_DEFAULT = 255
 
@@ -42,6 +42,9 @@ SCENARIO_NAMES: dict[int, str] = {
     2: "defensive_break",
     3: "energy_recovery",
     4: "damaged_flight",
+    5: "low_alt_dogfight",
+    6: "high_speed_dive_cap",
+    7: "aerobatic_terrain_recovery",
 }
 
 
@@ -170,8 +173,8 @@ class IronSkiesVecEnv:
             raise ValueError(f"num_envs must be in [1, 65535], got {num_envs}")
         if threads < 1:
             raise ValueError(f"threads must be >= 1, got {threads}")
-        if scenario < 0 or scenario > 4:
-            raise ValueError(f"scenario must be in [0, 4], got {scenario}")
+        if scenario < 0 or scenario >= len(SCENARIO_NAMES):
+            raise ValueError(f"scenario must be in [0, {len(SCENARIO_NAMES) - 1}], got {scenario}")
 
         self.num_envs = int(num_envs)
         self.threads = int(threads)

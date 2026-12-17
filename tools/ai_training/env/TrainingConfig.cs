@@ -1,6 +1,8 @@
+using IronSkies.FlightModel.Ai;
+
 namespace IronSkies.AiTrainingEnv;
 
-/// <summary>Training reset scenarios covering Spec 0036 Step 3–4 skills.</summary>
+/// <summary>Training reset scenarios covering Spec 0036 flight-envelope &amp; combat skills.</summary>
 public enum TrainingScenario : byte
 {
     Pursuit = 0,
@@ -8,6 +10,9 @@ public enum TrainingScenario : byte
     DefensiveBreak = 2,
     EnergyRecovery = 3,
     DamagedFlight = 4,
+    LowAltDogfight = 5,
+    HighSpeedDiveCap = 6,
+    AerobaticTerrainRecovery = 7,
 }
 
 /// <summary>Reward shaping variants for training fighter personalities (Spec 0036 Step 6).</summary>
@@ -25,13 +30,15 @@ public enum CurriculumMode : byte
     Standard = 0,
     Gunnery = 1,
     GunneryDrone = 2,
+    Envelope = 3,
 }
 
 /// <summary>Immutable configuration for a batched <see cref="BatchRunner"/> session.</summary>
 public sealed record TrainingConfig
 {
-    public const int ObsDim = 32;
-    public const int ActDim = 5;
+    public const int ObsDim = PolicyObservationBuilder.ObservationDim;
+    public const int ActDim = PolicyObservationBuilder.ActionDim;
+    public const int ScenarioCount = 8;
     public const double PhysicsDt = 1.0 / 240.0;
     public const int TicksPerDecision = 8; // 30 Hz RL decision rate
     public const double DecisionDt = TicksPerDecision * PhysicsDt;

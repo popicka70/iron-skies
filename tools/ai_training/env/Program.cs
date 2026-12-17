@@ -205,20 +205,21 @@ internal static class Program
     {
         "gunnery" => CurriculumMode.Gunnery,
         "gunnery_drone" or "gunnerydrone" => CurriculumMode.GunneryDrone,
+        "envelope" => CurriculumMode.Envelope,
         _ => CurriculumMode.Standard,
     };
 
     private static int RunSelfTest(string assetsRoot)
     {
-        // 1. Verify all 5 scenarios + bit-exact determinism across two runs and threads=1 vs threads=4.
-        const int n = 8;
+        // 1. Verify all 8 scenarios + bit-exact determinism across two runs and threads=1 vs threads=4.
+        const int n = TrainingConfig.ScenarioCount;
         const int steps = 80;
         var seeds = new ulong[n];
         var scenarios = new byte[n];
         for (int i = 0; i < n; i++)
         {
             seeds[i] = 1000UL + (ulong)i;
-            scenarios[i] = (byte)(i % 5);
+            scenarios[i] = (byte)(i % TrainingConfig.ScenarioCount);
         }
 
         var actions = new float[n * TrainingConfig.ActDim];
@@ -255,7 +256,7 @@ internal static class Program
         for (int i = 0; i < benchEnvs; i++)
         {
             bSeeds[i] = 5000UL + (ulong)i;
-            bScen[i] = (byte)(i % 5);
+            bScen[i] = (byte)(i % TrainingConfig.ScenarioCount);
         }
         var bAct = new float[benchEnvs * TrainingConfig.ActDim];
         for (int i = 0; i < bAct.Length; i++)
