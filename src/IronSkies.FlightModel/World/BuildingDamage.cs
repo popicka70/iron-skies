@@ -603,6 +603,9 @@ public static class DestructionConfigLoader
             FloodDestroyMinDepthM = s.FloodDestroyMinDepthM,
             FloodDestroyMinSpeedMps = s.FloodDestroyMinSpeedMps,
             FloodDamagePerSecond = s.FloodDamagePerSecond,
+            DamBreachErosionDamagePerSecond = double.IsFinite(s.DamBreachErosionDamagePerSecond) && s.DamBreachErosionDamagePerSecond >= 0.0
+                ? s.DamBreachErosionDamagePerSecond
+                : SegmentedDestructionConfig.Default.DamBreachErosionDamagePerSecond,
         };
 
     private static BuildingArchetypeHardness ToHardness(ArchetypeHardnessDto row, string id)
@@ -677,6 +680,7 @@ internal sealed class BridgesAndDamsDto
     public double FloodDestroyMinDepthM { get; init; } = 2.0;
     public double FloodDestroyMinSpeedMps { get; init; } = 4.0;
     public double FloodDamagePerSecond { get; init; } = 850.0;
+    public double DamBreachErosionDamagePerSecond { get; init; } = 850.0;
 }
 
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
