@@ -1,6 +1,6 @@
 # 0054 — Historical Train Bombing, Open Bomb-Bay View, Cockpit Cinema Modes & 40-Video Promo Set
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-17
 **Area:** flight-model, rendering, camera, tools, docs
 
@@ -35,12 +35,12 @@ Add historically authentic WW2 heavy-bomber intervalometer/train (stick) bomb re
 ## Plan
 
 1. [x] **Step 1 — Spec & historical research:** Create Spec `0054` and index it in `docs/specs/README.md`.
-2. [ ] **Step 2 — `ReleaseMode.Train` & heavy-bomber loadouts:** Add `Train` + `ReleaseIntervalSeconds` in `LoadoutDefinition.cs`, `LoadoutLoader.cs`, `StoreSystem.cs`, `StoreHudState.cs`, `Main.PhysicsLoop.cs`, and update `b17g`, `b24j`, `lancaster-b1`, `halifax-b3` `loadouts.json` + unit tests.
-3. [ ] **Step 3 — Open bomb-bay visual & ordinal falling stores:** Add `BombBayVisual.cs`, `AircraftVisual.BombBay.cs`, and `StoreVisual.BombBay.cs` (internal bay racks, animated clamshell/roll-up doors, belly cutaway, ordinal-keyed falling meshes, 28-slot detonation pool).
-4. [ ] **Step 4 — Cockpit cinema modes & CLI options:** Add `PromoCameraModel.cs` + CLI flags (`--camera bombbay`, `--bomb-bay-open`, `--bombbay-cut-at`, `--cockpit-look-keyframes`, `--cockpit-look-sway`, `--cockpit-fixate-offset`, `--cockpit-fixate-latlon`, `--altitude-agl`, `--release-mode`, `--release-interval`) + unit tests.
-5. [ ] **Step 5 — Visual calibration:** Capture and inspect frames from 4 calibration clips + `b24j`/`halifax-b3` bay checks before batch rendering.
-6. [ ] **Step 6 — Batch render & audit all 40 promo videos:** Create `tools/render_promo_set.py`, render all 40 clips to `build/youtube-clips/promo-set-40/`, inspect contact sheets, and verify every MP4 via `ffprobe`.
-7. [ ] **Step 7 — Wiki delta, full gates & merge:** Update `owner-preferences.md`, `camera-and-hud.md`, and `flight-and-landing-physics.md`, merge to `main`, and run full `tools/run_gates.sh`.
+2. [x] **Step 2 — `ReleaseMode.Train` & heavy-bomber loadouts:** Add `Train` + `ReleaseIntervalSeconds` in `LoadoutDefinition.cs`, `LoadoutLoader.cs`, `StoreSystem.cs`, `StoreHudState.cs`, `Main.PhysicsLoop.cs`, and update `b17g`, `b24j`, `lancaster-b1`, `halifax-b3` `loadouts.json` + unit tests.
+3. [x] **Step 3 — Open bomb-bay visual & ordinal falling stores:** Add `BombBayVisual.cs`, `AircraftVisual.BombBay.cs`, and `StoreVisual.BombBay.cs` (internal bay racks, animated clamshell/roll-up doors, belly cutaway, ordinal-keyed falling meshes, 28-slot detonation pool).
+4. [x] **Step 4 — Cockpit cinema modes & CLI options:** Add `PromoCameraModel.cs` + CLI flags (`--camera bombbay`, `--bomb-bay-open`, `--bombbay-cut-at`, `--cockpit-look-keyframes`, `--cockpit-look-sway`, `--cockpit-fixate-offset`, `--cockpit-fixate-latlon`, `--altitude-agl`, `--release-mode`, `--release-interval`) + unit tests.
+5. [x] **Step 5 — Visual calibration:** Capture and inspect frames from 4 calibration clips + `b24j`/`halifax-b3` bay checks before batch rendering.
+6. [x] **Step 6 — Batch render & audit all 40 promo videos:** Create `tools/render_promo_set.py`, render all 40 clips to `build/youtube-clips/promo-set-40/`, inspect contact sheets, and verify every MP4 via `ffprobe`.
+7. [x] **Step 7 — Wiki delta, full gates & merge:** Update `owner-preferences.md`, `camera-and-hud.md`, and `flight-and-landing-physics.md`, merge to `main`, and run full `tools/run_gates.sh`.
 
 ## Acceptance and Verification
 
@@ -58,8 +58,13 @@ Add historically authentic WW2 heavy-bomber intervalometer/train (stick) bomb re
 
 ## Remaining Work
 
-- Steps 2–7.
+None — all steps implemented, rendered (40/40 1080p60 AV1/MP4 in `build/youtube-clips/promo-set-40/`, `1,937.9 MiB`), audited, and verified.
 
 ## Changelog
 
-- 2026-12-17 — init — Created Spec 0054 after researching WW2 USAAF/RAF intervalometer stick bombing and planning the 40-video promo set.
+- 2026-12-17 — `0b637c20` — Created Spec 0054 after researching WW2 USAAF/RAF intervalometer stick bombing and planning the 40-video promo set.
+- 2026-12-17 — `466ba9ae` — Implemented `ReleaseMode.Train` intervalometer stick cadence and balanced port/starboard loadouts for `b17g`, `b24j`, `lancaster-b1`, and `halifax-b3`.
+- 2026-12-17 — `6d3f077a`, `a6e21d36` — Added procedural bomb-bay interiors, clamshell/roll-up doors, belly apertures, internal racks, and ordinal falling store visual sync.
+- 2026-12-17 — `920dcb87` — Added `PromoCameraModel.cs`, cockpit look-around keyframes/sway, ground fixation, `--altitude-agl`, `--camera bombbay`, and timed impact vantage cuts.
+- 2026-12-17 — `a0bf1089` — Added `tools/render_promo_set.py`, rendered and visually audited all 40 1080p60 MP4 promo videos (`1,937.9 MiB`, `ffprobe` 40/40 OK).
+- 2026-12-17 — Updated L2 wiki pages (`owner-preferences.md`, `camera-and-hud.md`, `flight-and-landing-physics.md`), verified pre-merge checks, merged `--no-ff` into `main`, and ran full `tools/run_gates.sh`.
