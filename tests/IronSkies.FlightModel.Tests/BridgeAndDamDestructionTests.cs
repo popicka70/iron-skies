@@ -175,4 +175,60 @@ public sealed class BridgeAndDamDestructionTests
 
         Assert.Equal(0L, after - before);
     }
+
+    [Fact]
+    public void ArchDamBreach_TriggersDelayedFollowupPartialCollapseOfDamagedFlanksOnly()
+    {
+        var state = new WorldDestructionState(DestructionConfig.CreateDefault());
+        ulong damId = 0xBEEF_4040UL;
+
+        state.ApplySegmentedSectionDamage(
+            damId,
+            SegmentedKind.DamArch,
+            sectionCount: 6,
+            sectionIndex: 3,
+            damage: 6000,
+            defaultSectionMaxHp: 5000,
+            currentTick: 10,
+            out bool initialCollapsed,
+            out SegmentedStructureSnapshot snap0);
+
+        Assert.True(initialCollapsed);
+        Assert.Equal(SectionStage.Intact, snap0.StageAt(0));
+        Assert.Equal(SectionStage.Intact, snap0.StageAt(1));
+        Assert.Equal(SectionStage.Damaged, snap0.StageAt(2));
+        Assert.Equal(SectionStage.Collapsed, snap0.StageAt(3));
+        Assert.Equal(SectionStage.Damaged, snap0.StageAt(4));
+        Assert.Equal(SectionStage.Intact, snap0.StageAt(5));
+
+        uint rev0 = state.SegmentedRevision;
+        const double dt = 1.0 / 240.0;
+        uint tick = 11;
+
+        // 1.0 s after breach: flanking damaged bays should still be standing (not instant).
+        for (int i = 0; i < 240; i++)
+        {
+            state.StepSegmentedAndFloods(dt, tick++);
+        }
+
+        Assert.True(state.TryGetSegmentedState(damId, out SegmentedStructureSnapshot snap1s));
+        Assert.Equal(SectionStage.Damaged, snap1s.StageAt(2));
+        Assert.Equal(SectionStage.Damaged, snap1s.StageAt(4));
+
+        // Continue to 6.0 s total: hydrostatic erosion collapses damaged flanking bays while outer intact bays stay standing.
+        for (int i = 0; i < 1200; i++)
+        {
+            state.StepSegmentedAndFloods(dt, tick++);
+        }
+
+        Assert.True(state.TryGetSegmentedState(damId, out SegmentedStructureSnapshot snap6s));
+        Assert.Equal(SectionStage.Intact, snap6s.StageAt(0));
+        Assert.Equal(SectionStage.Intact, snap6s.StageAt(1));
+        Assert.Equal(SectionStage.Collapsed, snap6s.StageAt(2));
+        Assert.Equal(SectionStage.Collapsed, snap6s.StageAt(3));
+        Assert.Equal(SectionStage.Collapsed, snap6s.StageAt(4));
+        Assert.Equal(SectionStage.Intact, snap6s.StageAt(5));
+        Assert.True(snap6s.BreachFraction > snap0.BreachFraction);
+        Assert.True(state.SegmentedRevision > rev0);
+    }
 }

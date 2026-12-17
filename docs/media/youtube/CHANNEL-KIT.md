@@ -240,6 +240,45 @@ python3 tools/youtube_upload.py \
 
 ---
 
+## 7b. Dam Breach Flooding & Bridge Collapse Shorts — Batch 3 (2 Ready-to-Upload 1080p60 Clips)
+
+Two curated destruction shorts (`1920x1080 @ 60 fps`, AV1 + AAC) live under `build/youtube-clips/` with matching `1280x720` thumbnails, showcasing Spec 0040 multi-section bridge/dam destruction, delayed hydrostatic followup partial dam collapse, parabolic breach waterfalls, and downstream valley flooding:
+
+| Preset / Video File | Aircraft & Camera | Theatre / Target / Weather | Suggested YouTube Title (`<= 100` chars) & Playlist |
+| --- | --- | --- | --- |
+| `promo-dam-breach-flood-1080p60.mp4` | Lancaster B.I (`14x1000lb`) · Fixed-position bomb-track + valley flood pan | Barrage de Vezins, Normandy (`180 m`, `clear-summer`, `19°` sun) | `Lancaster Breaching a Dam — Partial Collapse & Valley Flooding \| Iron Skies` *(Air Combat, Bombers & Multiplayer)* |
+| `promo-bridge-collapse-1080p60.mp4` | B-26B Marauder (`2x2000lb-bay`) · Fixed-position riverside bomb-track | Ludendorff Bridge, Remagen (`195 m`, `clear-summer`, `19°` sun) | `B-26B Marauder Collapsing the Remagen Rhine Bridge Span \| Iron Skies` *(Air Combat, Bombers & Multiplayer)* |
+
+Re-render either Batch 3 clip at `1080p60` or `4K60`:
+
+```bash
+./tools/capture_showcase_clip.sh --preset promo-dam-breach-flood \
+  --resolution 1920x1080 --fps 60 --seconds 24 \
+  --out build/youtube-clips/promo-dam-breach-flood-1080p60.mp4 \
+  --thumbnail build/youtube-clips/promo-dam-breach-flood-thumb.jpg
+
+./tools/capture_showcase_clip.sh --preset promo-bridge-collapse \
+  --resolution 1920x1080 --fps 60 --seconds 18 \
+  --out build/youtube-clips/promo-bridge-collapse-1080p60.mp4 \
+  --thumbnail build/youtube-clips/promo-bridge-collapse-thumb.jpg
+```
+
+Fly both bombing runs interactively yourself:
+
+```bash
+# Dam bombing & breach flooding (Barrage de Vezins, Lancaster B.I)
+./tools/launch.sh --air-start --theatre europe-1944 --aircraft lancaster-b1 --loadout 14x1000lb \
+  --weather clear-summer --bandits 0 --wingmen 0 --spawn-east -61223 --spawn-north -73950 \
+  --altitude 180 --heading 0 --sun-elevation 19
+
+# Bridge bombing & span collapse (Ludendorff Bridge, Remagen, B-26B Marauder)
+./tools/launch.sh --air-start --theatre europe-1944 --aircraft b26b --loadout 2x2000lb-bay \
+  --weather clear-summer --bandits 0 --wingmen 0 --spawn-east 532247 --spawn-north 197806 \
+  --altitude 195 --heading 70 --sun-elevation 19
+```
+
+---
+
 ## 8. Official CLI Upload Setup (Google Cloud OAuth2)
 
 [`tools/youtube_upload.py`](../../../tools/youtube_upload.py) uses Google's official OAuth 2.0 Installed App loopback flow (`PKCE S256`) and YouTube Data API v3 Resumable Upload. **Secrets and tokens must always live outside the git repository** (the script hard-rejects any path inside the repo).

@@ -601,12 +601,17 @@ public partial class Main : Node3D
     private float _chaseSwayPeriodSec = 12.0f;
     private float _chaseOrbitRateDegPerSec;
     private (double RightM, double FwdM, double UpOffsetM, float FovDeg)? _camFixedOffset;
+    private (double RightM, double FwdM, double UpM, double DelaySec, double DurSec)? _camFixedPostPan;
     private bool _camFixedTrackBombs;
     private bool _camFixedAnchorInitialized;
     private Vec3 _camFixedAnchorPos;
+    private Vec3 _camFixedSpawnRight = Vec3.UnitX;
+    private Vec3 _camFixedSpawnFwd = Vec3.UnitY;
+    private Vec3 _camFixedSpawnUp = Vec3.UnitZ;
     private FixedVantageState _camFixedState;
     private Vec3 _camFixedImpactSum;
     private int _camFixedImpactCount;
+    private int _camFixedFirstImpactTick = -1;
     private int[] _scriptedReleaseTicks = Array.Empty<int>();
     private bool _flybyManualPositioned;
     private float _flybyYawRad;

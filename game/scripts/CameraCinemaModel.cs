@@ -858,6 +858,31 @@ public static class CameraCinemaModel
             TargetKind: CinemaTargetKind.None);
     }
 
+    /// <summary>
+    /// Computes a deterministic smoothstep pan factor in [0, 1] after a post-impact delay.
+    /// Zero-allocation.
+    /// </summary>
+    public static double ComputeSmoothPanAlpha(double elapsedSinceImpactSec, double delaySec, double durationSec)
+    {
+        if (!double.IsFinite(elapsedSinceImpactSec) || !double.IsFinite(delaySec) || !double.IsFinite(durationSec))
+        {
+            return 0.0;
+        }
+
+        if (elapsedSinceImpactSec <= delaySec)
+        {
+            return 0.0;
+        }
+
+        if (durationSec <= 1e-6)
+        {
+            return 1.0;
+        }
+
+        double t = Clamp((elapsedSinceImpactSec - delaySec) / durationSec, 0.0, 1.0);
+        return t * t * (3.0 - 2.0 * t);
+    }
+
     private static void ResolveHorizontalTrack(
         Vec3 velocityEnu,
         Vec3 forwardEnu,

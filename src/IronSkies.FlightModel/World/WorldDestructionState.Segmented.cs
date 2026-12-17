@@ -77,6 +77,7 @@ public sealed partial class WorldDestructionState
         public float BreachFraction;
         public float FloodAgeSeconds;
         public float ReservoirDrawdownMeters;
+        public float ErosionAccum;
         public UShort8 SectionHp;
         public UShort8 SectionMaxHp;
         public UShort9 PierHp;
@@ -416,6 +417,50 @@ public sealed partial class WorldDestructionState
 
             entry.ReservoirDrawdownMeters = (float)nextDrawdown;
             updates++;
+
+            if (_config.Segmented.DamBreachErosionDamagePerSecond > 0.0)
+            {
+                double erosionRate = _config.Segmented.DamBreachErosionDamagePerSecond
+                    * DeterministicMath.Clamp(0.65 + entry.BreachFraction, 0.5, 1.5);
+                entry.ErosionAccum += (float)(erosionRate * dtSeconds);
+                if (entry.ErosionAccum >= 1.0f)
+                {
+                    int dmg = (int)DeterministicMath.Floor(entry.ErosionAccum);
+                    entry.ErosionAccum -= dmg;
+                    ushort prevStages = entry.StageBits;
+                    bool anyNewlyCollapsed = false;
+                    for (int s = 0; s < entry.SectionCount; s++)
+                    {
+                        if (ExtractStage(prevStages, s) != SectionStage.Damaged)
+                        {
+                            continue;
+                        }
+
+                        bool bordersBreach = (s > 0 && ExtractStage(prevStages, s - 1) == SectionStage.Collapsed)
+                            || (s + 1 < entry.SectionCount && ExtractStage(prevStages, s + 1) == SectionStage.Collapsed);
+                        if (!bordersBreach)
+                        {
+                            continue;
+                        }
+
+                        ApplySingleSectionDamageInternal(
+                            ref entry, s, dmg, entry.SectionMaxHp.Get(s), currentTick,
+                            allowCascade: false, out bool bayCollapsed);
+                        if (bayCollapsed)
+                        {
+                            anyNewlyCollapsed = true;
+                        }
+                    }
+
+                    if (anyNewlyCollapsed)
+                    {
+                        entry.Revision = ++SegmentedRevision;
+                        SegmentedStructureSnapshot snap = entry.ToSnapshot();
+                        RecordSegmentedDelta(in snap, entry.Revision);
+                        SegmentedMutated?.Invoke(snap);
+                    }
+                }
+            }
         }
 
         return updates;

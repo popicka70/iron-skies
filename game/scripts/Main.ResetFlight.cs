@@ -609,9 +609,13 @@ public partial class Main : Node3D
         _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
         _camFixedAnchorInitialized = false;
+        _camFixedSpawnRight = Vec3.UnitX;
+        _camFixedSpawnFwd = Vec3.UnitY;
+        _camFixedSpawnUp = Vec3.UnitZ;
         _camFixedState.Reset();
         _camFixedImpactSum = Vec3.Zero;
         _camFixedImpactCount = 0;
+        _camFixedFirstImpactTick = -1;
         _levelPilot.Reset();
         _autopilotAltitude = 0.0;
         _lastTrackTargetKind = CinemaTargetKind.None;

@@ -83,6 +83,8 @@ promo-hi-dresden-he111      He 111 H-16 high-altitude (3,300 m) steep overhead v
 promo-hi-edinburgh-spitfire14 Spitfire Mk XIVe (1,650 m) oblique overhead chase over Edinburgh & Forth
 promo-hi-cologne-ju88       Ju 88 A-4 (950 m) steady overhead chase pass over Cologne Cathedral & Rhine
 promo-hi-marseille-tempest  Tempest V high-altitude (4,200 m) near-vertical recon over Marseille & Mediterranean
+promo-dam-breach-flood      Lancaster B.I bombing Barrage de Vezins — breach, followup collapse & valley flooding
+promo-bridge-collapse       B-26B Marauder bombing Remagen Ludendorff Bridge — center span collapse over Rhine
 custom                Use only user flags passed after '--'
 EOF
 }
@@ -154,6 +156,12 @@ preset_args_for() {
       ;;
     promo-hi-marseille-tempest)
       echo "--theatre europe-1944 --aircraft tempest-v --weather 07-heatwave-continental-dome --bandits 0 --wingmen 0 --spawn-east 486000 --spawn-north -626600 --altitude 4200 --heading 135 --sun-elevation 46 --camera chase --chase-yaw 0 --chase-pitch 78 --chase-distance 16.0 --chase-sway 12,2.0,16 --chase-orbit-rate 8.0"
+      ;;
+    promo-dam-breach-flood)
+      echo "--theatre europe-1944 --aircraft lancaster-b1 --loadout 14x1000lb --weather clear-summer --bandits 0 --wingmen 0 --spawn-east -61223 --spawn-north -73950 --altitude 180 --heading 0 --sun-elevation 19 --camera chase --cam-fixed-offset -165,1160,-42,45 --cam-fixed-target bombs --cam-fixed-post-pan -20,115,-14,6.5,7.0 --release-at 2.1"
+      ;;
+    promo-bridge-collapse)
+      echo "--theatre europe-1944 --aircraft b26b --loadout 2x2000lb-bay --weather clear-summer --bandits 0 --wingmen 0 --spawn-east 532247 --spawn-north 197806 --altitude 195 --heading 70 --sun-elevation 19 --camera chase --cam-fixed-offset 275,1060,-100,45 --cam-fixed-target bombs --release-at 2.0"
       ;;
     custom)
       echo ""

@@ -776,6 +776,27 @@ public partial class Main : Node3D
             _camFixedTrackBombs = true;
         }
 
+        if (ReadUserOption("--cam-fixed-post-pan") is { } postPanOpt)
+        {
+            string[] parts = postPanOpt.Split(',');
+            if (parts.Length >= 5
+                && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double panRight)
+                && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double panFwd)
+                && double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double panUp)
+                && double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double delaySec)
+                && double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double durSec)
+                && double.IsFinite(panRight) && double.IsFinite(panFwd) && double.IsFinite(panUp)
+                && double.IsFinite(delaySec) && double.IsFinite(durSec)
+                && delaySec >= 0.0 && durSec >= 0.0)
+            {
+                _camFixedPostPan = (panRight, panFwd, panUp, delaySec, durSec);
+            }
+            else
+            {
+                GD.PushError("--cam-fixed-post-pan requires rightM,fwdM,upM,delaySec,durSec.");
+            }
+        }
+
         if (ReadUserOption("--release-at") is { } releaseAtOpt)
         {
             string[] parts = releaseAtOpt.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

@@ -535,6 +535,18 @@ public class CameraCinemaTests
         Assert.Equal(0L, bytes);
     }
 
+    [Fact]
+    public void ComputeSmoothPanAlpha_RespectsDelayDurationAndSmoothstep()
+    {
+        Assert.Equal(0.0, CameraCinemaModel.ComputeSmoothPanAlpha(0.0, 4.0, 6.0), 6);
+        Assert.Equal(0.0, CameraCinemaModel.ComputeSmoothPanAlpha(4.0, 4.0, 6.0), 6);
+        Assert.Equal(0.5, CameraCinemaModel.ComputeSmoothPanAlpha(7.0, 4.0, 6.0), 6);
+        Assert.Equal(1.0, CameraCinemaModel.ComputeSmoothPanAlpha(10.0, 4.0, 6.0), 6);
+        Assert.Equal(1.0, CameraCinemaModel.ComputeSmoothPanAlpha(15.0, 4.0, 6.0), 6);
+        Assert.Equal(1.0, CameraCinemaModel.ComputeSmoothPanAlpha(5.0, 4.0, 0.0), 6);
+        Assert.Equal(0.0, CameraCinemaModel.ComputeSmoothPanAlpha(double.NaN, 4.0, 6.0), 6);
+    }
+
     private static void AssertFinitePose(in CameraCinemaPose pose)
     {
         Assert.True(double.IsFinite(pose.PositionEnu.X) && double.IsFinite(pose.PositionEnu.Y) && double.IsFinite(pose.PositionEnu.Z));

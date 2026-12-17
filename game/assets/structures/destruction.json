@@ -25,7 +25,8 @@
     "minBlastDamage": 50.0,
     "floodDestroyMinDepthM": 2.0,
     "floodDestroyMinSpeedMps": 4.0,
-    "floodDamagePerSecond": 850.0
+    "floodDamagePerSecond": 850.0,
+    "damBreachErosionDamagePerSecond": 850.0
   },
   "default": {
     "maxHp": 1000,

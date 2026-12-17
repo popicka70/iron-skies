@@ -166,6 +166,7 @@ public sealed class SegmentedDestructionConfig
     public double FloodDestroyMinDepthM { get; init; } = 2.0;
     public double FloodDestroyMinSpeedMps { get; init; } = 4.0;
     public double FloodDamagePerSecond { get; init; } = 850.0;
+    public double DamBreachErosionDamagePerSecond { get; init; } = 850.0;
 
     public static SegmentedDestructionConfig Default { get; } = new();
 

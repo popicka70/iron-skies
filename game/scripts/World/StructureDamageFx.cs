@@ -100,6 +100,9 @@ public sealed partial class StructureDamageFx : Node3D
     private readonly OmniLight3D?[] _fireLights = new OmniLight3D?[MaxFireLights];
     private readonly int[] _nearestFireIndices = new int[MaxFireLights];
     private readonly float[] _nearestFireDistSq = new float[MaxFireLights];
+    private readonly ulong[] _segTrackIds = new ulong[16];
+    private readonly ushort[] _segTrackStages = new ushort[16];
+    private int _segTrackCount;
     private bool _anyFireLightVisible;
 
     private uint _rng = 0x51A9_23C7u;
@@ -161,7 +164,9 @@ public sealed partial class StructureDamageFx : Node3D
         {
             _state.CellUpdated += OnCellUpdated;
             _state.LandmarksUpdated += OnLandmarksUpdated;
+            _state.SegmentedMutated += OnSegmentedMutated;
         }
+        _segTrackCount = 0;
 
         if (_sync is not null)
         {
@@ -909,6 +914,7 @@ public sealed partial class StructureDamageFx : Node3D
         {
             _state.CellUpdated -= OnCellUpdated;
             _state.LandmarksUpdated -= OnLandmarksUpdated;
+            _state.SegmentedMutated -= OnSegmentedMutated;
         }
 
         if (_sync is not null)
@@ -921,6 +927,63 @@ public sealed partial class StructureDamageFx : Node3D
     private void OnCellUpdated(int cellX, int cellY, uint rev) => _planDirty = true;
     private void OnLandmarksUpdated(uint rev) => _planDirty = true;
     private void OnBlockSummarySynced(NetStructureBlockSummary summary) => _planDirty = true;
+
+    private void OnSegmentedMutated(SegmentedStructureSnapshot snap)
+    {
+        _planDirty = true;
+        int trackIdx = -1;
+        for (int i = 0; i < _segTrackCount; i++)
+        {
+            if (_segTrackIds[i] == snap.CanonicalId)
+            {
+                trackIdx = i;
+                break;
+            }
+        }
+
+        ushort prevStages = trackIdx >= 0 ? _segTrackStages[trackIdx] : (ushort)0;
+        if (trackIdx >= 0)
+        {
+            _segTrackStages[trackIdx] = snap.StageBits;
+        }
+        else if (_segTrackCount < _segTrackIds.Length)
+        {
+            _segTrackIds[_segTrackCount] = snap.CanonicalId;
+            _segTrackStages[_segTrackCount] = snap.StageBits;
+            _segTrackCount++;
+        }
+
+        bool newlyCollapsed = false;
+        for (int s = 0; s < snap.SectionCount; s++)
+        {
+            int shift = s * 2;
+            int prevRaw = (prevStages >> shift) & 0b11;
+            if (prevRaw < (int)SectionStage.Collapsed && snap.StageAt(s) == SectionStage.Collapsed)
+            {
+                newlyCollapsed = true;
+                break;
+            }
+        }
+
+        if (newlyCollapsed
+            && _streamer is not null
+            && _streamer.TryGetLandmarkPosition(snap.CanonicalId, out double eastM, out double northM, out float heightM))
+        {
+            double groundZ = _map?.HeightAt(eastM, northM) ?? 0.0;
+            int slot = _burstCursor;
+            _burstCursor = (_burstCursor + 1) % MaxDetonationBursts;
+            _bursts[slot] = new DetonationBurst
+            {
+                Active = true,
+                EastM = eastM,
+                NorthM = northM,
+                AltitudeM = groundZ + heightM * 0.45,
+                BlastScale = 1.6f,
+                Age = BurstFireballSeconds,
+                Seed = NextFloat(),
+            };
+        }
+    }
 
     private void OnDetonationReceived(NetStructureDetonation det)
     {
