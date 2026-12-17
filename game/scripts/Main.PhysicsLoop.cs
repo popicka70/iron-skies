@@ -669,6 +669,7 @@ public partial class Main : Node3D
             }
             else
                 _sim.Step(playerControls, PhysicsDt);
+            _storeHud.SyncFromStoreSystem(_sim.Stores);
             if (_strikeTest)
             {
                 // Detonation events are per-step; accumulate them for the report.

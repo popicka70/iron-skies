@@ -32,6 +32,9 @@ public sealed class StoreSystem
     /// <summary>Blast damage at the centre per kg of explosive (game parameter).</summary>
     public const double DamagePerKgExplosive = 12.0;
 
+    /// <summary>Default release interval for <see cref="ReleaseMode.Train"/> (2 bombs/s).</summary>
+    public const double DefaultTrainIntervalSeconds = 0.50;
+
     private sealed class Station
     {
         public required StoreDefinition Store { get; init; }
@@ -39,6 +42,8 @@ public sealed class StoreSystem
         public double FuelRemainingKg;
         public Vec3 PositionBody;
         public bool Internal;
+        public int OrdinalBase;
+        public int ReleasedCount;
     }
 
     private sealed class FallingStore
@@ -53,18 +58,22 @@ public sealed class StoreSystem
         public double FuzeDelay;
         public bool Armed;
         public bool Inert;
+        public int LoadoutOrdinal;
     }
 
     private readonly List<Station> _stations = new();
     private readonly FallingStore[] _pool = new FallingStore[MaxFallingStores];
     private readonly DetonationEvent[] _events = new DetonationEvent[MaxEvents];
     private readonly List<DamageTarget> _targets = new();
-    private readonly ReleaseMode _mode;
+    private ReleaseMode _mode;
+    private double _releaseIntervalSeconds;
     private readonly double _podMassKg;
     private readonly double _podDragAreaM2;
     private int _eventCount;
     private bool _lastRelease;
     private bool _lastJettison;
+    private bool _trainActive;
+    private double _trainCountdown;
 
     /// <summary>Number of stations still carrying at least one store.</summary>
     public int RemainingStations
@@ -211,6 +220,57 @@ public sealed class StoreSystem
     public Vec3 FallingPositionAt(int index) => FallingAt(index)?.Position ?? Vec3.Zero;
     public Vec3 FallingVelocityAt(int index) => FallingAt(index)?.Velocity ?? Vec3.Zero;
     public double FallingAgeAt(int index) => FallingAt(index)?.Age ?? 0.0;
+    public int FallingOrdinalAt(int index) => FallingAt(index)?.LoadoutOrdinal ?? -1;
+
+    /// <summary>Active release mode (may be overridden at setup via <see cref="ConfigureReleaseOverride"/>).</summary>
+    public ReleaseMode Mode => _mode;
+
+    /// <summary>Configured intervalometer period in seconds for <see cref="ReleaseMode.Train"/>.</summary>
+    public double ReleaseIntervalSeconds => _releaseIntervalSeconds;
+
+    /// <summary>True while an intervalometer stick release sequence is actively dropping stores.</summary>
+    public bool IsTrainActive => _trainActive;
+
+    /// <summary>Number of configured loadout stations.</summary>
+    public int StationCount => _stations.Count;
+
+    /// <summary>Remaining stores at loadout station <paramref name="index"/>.</summary>
+    public int StationRemainingAt(int index) =>
+        (uint)index < (uint)_stations.Count ? _stations[index].Remaining : 0;
+
+    /// <summary>True if at least one station is an internal bomb-bay station.</summary>
+    public bool HasInternalStations
+    {
+        get
+        {
+            for (int i = 0; i < _stations.Count; i++)
+            {
+                if (_stations[i].Internal)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Optional setup-time override for release mode and/or train intervalometer cadence
+    /// (for promo scripts and tactical runs).
+    /// </summary>
+    public void ConfigureReleaseOverride(ReleaseMode? mode, double? intervalSeconds)
+    {
+        if (mode.HasValue)
+        {
+            _mode = mode.Value;
+        }
+
+        if (intervalSeconds.HasValue && double.IsFinite(intervalSeconds.Value) && intervalSeconds.Value > 0.0)
+        {
+            _releaseIntervalSeconds = DeterministicMath.Clamp(intervalSeconds.Value, 0.05, 10.0);
+        }
+    }
 
     /// <summary>
     /// Optional hook for direct bomb/rocket hits on structures and blast resolution
@@ -225,6 +285,9 @@ public sealed class StoreSystem
     {
         StructureImpactHandler = structureImpactHandler;
         _mode = loadout?.ReleaseMode ?? ReleaseMode.Single;
+        _releaseIntervalSeconds = loadout is { ReleaseIntervalSeconds: > 0.0 }
+            ? DeterministicMath.Clamp(loadout.ReleaseIntervalSeconds, 0.05, 10.0)
+            : DefaultTrainIntervalSeconds;
         for (int i = 0; i < MaxFallingStores; i++)
         {
             _pool[i] = new FallingStore();
@@ -246,6 +309,7 @@ public sealed class StoreSystem
             return;
         }
 
+        int ordinalBase = 0;
         foreach (StoreStation station in loadout.Stations)
         {
             if (!catalogue.TryGetValue(station.StoreId, out StoreDefinition? store))
@@ -261,7 +325,9 @@ public sealed class StoreSystem
                 FuelRemainingKg = store.IsDropTank ? station.Count * store.FuelCapacityKg : 0.0,
                 PositionBody = station.PositionBody,
                 Internal = station.Internal,
+                OrdinalBase = ordinalBase,
             });
+            ordinalBase += station.Count;
         }
     }
 
@@ -336,11 +402,30 @@ public sealed class StoreSystem
     {
         _eventCount = 0;
 
+        bool startedTrainThisTick = false;
         // Edge-triggered release so holding the button does not empty the aircraft in one
         // tick (deterministic: the same input sequence gives the same result).
         if (release && !_lastRelease)
         {
-            Release(_mode, orientation, position, velocity, frame);
+            if (_mode == ReleaseMode.Train)
+            {
+                if (ReleaseNextTrainStore(orientation, position, velocity, frame)
+                    && HasRemainingTrainStores())
+                {
+                    _trainActive = true;
+                    _trainCountdown = EffectiveTrainInterval();
+                    startedTrainThisTick = true;
+                }
+                else
+                {
+                    _trainActive = false;
+                    _trainCountdown = 0.0;
+                }
+            }
+            else
+            {
+                Release(_mode, orientation, position, velocity, frame);
+            }
         }
 
         if (jettison && !_lastJettison)
@@ -350,6 +435,24 @@ public sealed class StoreSystem
 
         _lastRelease = release;
         _lastJettison = jettison;
+
+        if (_trainActive && !startedTrainThisTick)
+        {
+            _trainCountdown -= dt;
+            double interval = EffectiveTrainInterval();
+            while (_trainActive && _trainCountdown <= 1e-9)
+            {
+                if (!ReleaseNextTrainStore(orientation, position, velocity, frame)
+                    || !HasRemainingTrainStores())
+                {
+                    _trainActive = false;
+                    _trainCountdown = 0.0;
+                    break;
+                }
+
+                _trainCountdown += interval;
+            }
+        }
 
         for (int i = 0; i < MaxFallingStores; i++)
         {
@@ -545,8 +648,58 @@ public sealed class StoreSystem
         }
     }
 
+    private double EffectiveTrainInterval() =>
+        double.IsFinite(_releaseIntervalSeconds) && _releaseIntervalSeconds > 0.0
+            ? DeterministicMath.Clamp(_releaseIntervalSeconds, 0.05, 10.0)
+            : DefaultTrainIntervalSeconds;
+
+    private bool HasRemainingTrainStores()
+    {
+        for (int i = 0; i < _stations.Count; i++)
+        {
+            Station s = _stations[i];
+            if (s.Remaining > 0 && !s.Store.IsDropTank)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool ReleaseNextTrainStore(Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
+    {
+        // Prefer ordnance (bombs/rockets) in train order so external drop tanks are never
+        // inadvertently dropped as part of an intervalometer stick.
+        for (int i = 0; i < _stations.Count; i++)
+        {
+            Station s = _stations[i];
+            if (s.Remaining > 0 && !s.Store.IsDropTank)
+            {
+                Spawn(s, orientation, position, velocity, frame);
+                s.Remaining--;
+                return true;
+            }
+        }
+
+        for (int i = 0; i < _stations.Count; i++)
+        {
+            Station s = _stations[i];
+            if (s.Remaining > 0)
+            {
+                Spawn(s, orientation, position, velocity, frame);
+                s.Remaining--;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void Jettison(Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
     {
+        _trainActive = false;
+        _trainCountdown = 0.0;
         for (int i = 0; i < _stations.Count; i++)
         {
             Station s = _stations[i];
@@ -568,6 +721,8 @@ public sealed class StoreSystem
 
         slot.Active = true;
         slot.Store = station.Store;
+        slot.LoadoutOrdinal = station.OrdinalBase + station.ReleasedCount;
+        station.ReleasedCount++;
         Vec3 releasePoint = position + orientation.Rotate(station.PositionBody);
         slot.Position = frame?.ToWorldPoint(releasePoint) ?? releasePoint;
         slot.Velocity = frame?.ToWorldVector(velocity) ?? velocity;
