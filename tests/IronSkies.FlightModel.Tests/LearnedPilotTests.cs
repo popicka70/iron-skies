@@ -400,4 +400,111 @@ public sealed class LearnedPilotTests
             }
         }
     }
+
+    [Theory]
+    [InlineData(AiPilotPersonality.Balanced, "fighter_v1.ispn")]
+    [InlineData(AiPilotPersonality.TurnFighter, "fighter_turn.ispn")]
+    [InlineData(AiPilotPersonality.BoomAndZoom, "fighter_bnz.ispn")]
+    [InlineData(AiPilotPersonality.SurvivalFirst, "fighter_survivor.ispn")]
+    public void AllShippedPersonalityPolicies_MeetBudget_ZeroAlloc_AndFlySafely(
+        AiPilotPersonality personality,
+        string expectedFilename)
+    {
+        Assert.Equal(expectedFilename, AiPilotProfile.DefaultPolicyFileName(personality));
+        string policyPath = Path.Combine(FindRepoRoot(), "game", "assets", "ai", "policies", expectedFilename);
+        Assert.True(File.Exists(policyPath), $"Expected personality policy at {policyPath}");
+
+        long fileBytes = new FileInfo(policyPath).Length;
+        Assert.InRange(fileBytes, 1024L, 2L * 1024L * 1024L);
+
+        PolicyNetwork net = PolicyNetwork.Load(policyPath);
+        Assert.Equal(32, net.ObsDim);
+        Assert.Equal(5, net.ActDim);
+
+        double[] obs = new double[32];
+        double[] act = new double[5];
+        for (int i = 0; i < 32; i++)
+        {
+            obs[i] = (i - 16) * 0.03;
+        }
+        for (int i = 0; i < 300; i++)
+        {
+            net.Evaluate(obs, act);
+        }
+
+        double[] samplesUs = new double[15];
+        for (int b = 0; b < samplesUs.Length; b++)
+        {
+            var sw = Stopwatch.StartNew();
+            for (int i = 0; i < 200; i++)
+            {
+                net.Evaluate(obs, act);
+            }
+            sw.Stop();
+            samplesUs[b] = sw.Elapsed.TotalMicroseconds / 200.0;
+        }
+        Array.Sort(samplesUs);
+        _output.WriteLine($"{expectedFilename} scalar latency: min={samplesUs[0]:F2} us, median={samplesUs[7]:F2} us");
+#if !DEBUG
+        Assert.True(samplesUs[0] < 20.0,
+            $"{expectedFilename} exceeded 20 us Release budget: min={samplesUs[0]:F2} us");
+#endif
+
+        AircraftDefinition def = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "spitfire-mk9"));
+        AiPilotProfile profile = AiPilotProfile.Create(personality, AiSkillTier.Average, def.Perception);
+        var pilot = new LearnedPilot(net, profile, new PilotPerception(profile.Perception, 0x0036_B001UL), noiseSeed: 0x0036_B002UL);
+        var sim = new AircraftSimulator(
+            def,
+            AircraftState.CreateAirborne(def, 2800.0, 130.0, 0.0, 0.0, 0.0),
+            FlatGround.Instance,
+            0x0036_B003UL);
+        AircraftState target = AircraftState.CreateAirborne(def, 2850.0, 125.0, DeterministicMath.Pi, 200.0, 1100.0);
+
+        pilot.Compute(sim, target, 1.0 / 240.0);
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 240; i++)
+            {
+                Controls c = pilot.Compute(sim, target, 1.0 / 240.0);
+                sim.Step(c, 1.0 / 240.0);
+            }
+        });
+        Assert.Equal(0L, alloc);
+        Assert.True(sim.State.IsFinite);
+        Assert.False(sim.Crashed);
+    }
+
+    [Theory]
+    [InlineData(AiSkillTier.Novice, 0.06)]
+    [InlineData(AiSkillTier.Average, 0.025)]
+    [InlineData(AiSkillTier.Veteran, 0.0)]
+    public void AiPilotProfile_SkillTiers_AreDeterministic_AndZeroAlloc(
+        AiSkillTier tier,
+        double expectedNoiseSigma)
+    {
+        string policyPath = Path.Combine(FindRepoRoot(), "game", "assets", "ai", "policies", "fighter_v1.ispn");
+        PolicyNetwork net = PolicyNetwork.Load(policyPath);
+        AircraftDefinition def = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "spitfire-mk9"));
+
+        AiPilotProfile profile = AiPilotProfile.Create(AiPilotPersonality.Balanced, tier, def.Perception);
+        Assert.Equal(expectedNoiseSigma, profile.ActionNoiseSigma, 6);
+        Assert.Equal(AiPilotProfile.DefaultDecisionIntervalTicks, profile.DecisionIntervalTicks);
+
+        ulong RunTier(ulong seed)
+        {
+            var pilot = new LearnedPilot(net, profile, new PilotPerception(profile.Perception, seed), noiseSeed: seed ^ 0x99UL);
+            var sim = new AircraftSimulator(def, AircraftState.CreateAirborne(def, 2600.0, 130.0, 0.0, 0.0, 0.0), FlatGround.Instance, seed);
+            AircraftState target = AircraftState.CreateAirborne(def, 2620.0, 128.0, 0.2, 80.0, 620.0);
+            for (int tick = 0; tick < 240; tick++)
+            {
+                Controls c = pilot.Compute(sim, target, 1.0 / 240.0);
+                sim.Step(c, 1.0 / 240.0);
+            }
+            return sim.State.StateHash();
+        }
+
+        Assert.Equal(RunTier(0x1234_5678UL), RunTier(0x1234_5678UL));
+    }
 }

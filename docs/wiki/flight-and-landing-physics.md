@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-15
+updated: 2026-12-17
 covers:
   - "src/IronSkies.FlightModel/Dynamics/**"
   - "src/IronSkies.FlightModel/Aero/**"
@@ -64,7 +64,8 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 - Aerodynamics & cruise stability: `src/IronSkies.FlightModel/Aero/AeroModel.cs`
 - Graded runway surface & landing tests: `RunwayGradeProfile.cs`, `LandingPhysicsTests.cs`, `InFlightStructuralFailureTests.cs`
 - AI senses & training: `Ai/PilotPerception.cs`, `Ai/PerceptionProfile.cs`, `Ai/CloudLineOfSightQuery.cs`, `Ai/PilotGPhysiology.cs`; throughput & RL bridge: `tools/sim_bench`, `tools/ai_training/`
-- Learned AI runtime (Spec 0036 Steps 4–5 / ADR-0027): `Ai/PolicyObservationBuilder.cs` (shared 32-dim vector), `Ai/PolicyNetwork.cs` (`ISPN` v1 FNV-1a binary format, scalar `double` + `DeterministicMath.Tanh`, `8.2 µs/decision`, `0 B` alloc), `Ai/LearnedPilot.cs`, MIT policy `game/assets/ai/policies/fighter_v1.ispn` behind opt-in `--learned-ai` / `--learned-ai-policy`.
+- Learned AI runtime (Spec 0036 Steps 4–8 / ADR-0027): `Ai/PolicyObservationBuilder.cs` (32-dim obs), `Ai/PolicyNetwork.cs` (`ISPN` v1 FNV-1a, scalar `double` + `DeterministicMath.Tanh`, `10.9 µs/decision` for `32->64->64->5`, `0 B` alloc), `Ai/LearnedPilot.cs` (30 Hz `DecisionIntervalTicks = 8`, zero trim), `Ai/AiPilotProfile.cs` (4 personalities + `Novice`/`Average`/`Veteran` perception/motor noise), `Ai/TacticalIntentLayer.cs` (~1 Hz `Search`/`Engage`/`Extend`/`DefensiveBreak`/`Disengage`/`RtbDamaged`), MIT policies `game/assets/ai/policies/fighter_{v1,turn,bnz,survivor}.ispn` (`53,364 B` each) behind opt-in `--learned-ai` / `--ai-personality` / `--ai-skill` / `--ai-tactical` (`--classic-ai` forces `PursuitPilot`).
+- Learned AI training & evaluation (`tools/ai_training/`): `LeadPursuitTeacher` (uses slot's `_agentPerception.Contact` directly to avoid BC perception drift + sink-rate dive pull-up + damaged-spar G guard), 2-round C# `--dagger-policy`, arena-gated PPO + self-play league (`train_league.py`), C# `--arena`, local `--import-replay` (`ISRP -> ISBC`), and `blind_review.py` (`build/ai_blind_review/`).
 
 ## Verification
 

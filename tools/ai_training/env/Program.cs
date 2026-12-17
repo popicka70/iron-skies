@@ -10,14 +10,29 @@ internal static class Program
     {
         bool ipc = false;
         bool selfTest = false;
+        bool arena = false;
         string? exportBcPath = null;
+        string? importReplayPath = null;
+        string? outPath = null;
+        string? daggerPolicyPath = null;
+        string? policyPath = null;
+        string? jsonOutPath = null;
+        string teacherKind = "lead";
         int bcEpisodes = 150;
+        int arenaEpisodes = 50;
+        ulong seed = 77001UL;
         int numEnvs = 16;
         int threads = 1;
         int maxSteps = 30 * 60;
+        string? aircraftOverride = null;
         string aircraft = "spitfire-mk9";
         string opponent = "bf109-g6";
+        string[]? aircraftPool = null;
+        string[]? opponentPool = null;
+        string[]? opponentPolicyPaths = null;
+        double opponentPolicyProb = 0.0;
         TrainingScenario scenario = TrainingScenario.NeutralMerge;
+        RewardProfile rewardProfile = RewardProfile.Balanced;
         bool oppPerceives = true;
 
         for (int i = 0; i < args.Length; i++)
@@ -30,8 +45,35 @@ internal static class Program
                 case "--self-test":
                     selfTest = true;
                     break;
+                case "--arena":
+                    arena = true;
+                    break;
+                case "--policy" when i + 1 < args.Length:
+                    policyPath = args[++i];
+                    break;
+                case "--json-out" when i + 1 < args.Length:
+                    jsonOutPath = args[++i];
+                    break;
+                case "--episodes" when i + 1 < args.Length:
+                    arenaEpisodes = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                    break;
+                case "--seed" when i + 1 < args.Length:
+                    seed = ulong.Parse(args[++i], CultureInfo.InvariantCulture);
+                    break;
                 case "--export-bc" when i + 1 < args.Length:
                     exportBcPath = args[++i];
+                    break;
+                case "--import-replay" when i + 1 < args.Length:
+                    importReplayPath = args[++i];
+                    break;
+                case "--out" when i + 1 < args.Length:
+                    outPath = args[++i];
+                    break;
+                case "--dagger-policy" when i + 1 < args.Length:
+                    daggerPolicyPath = args[++i];
+                    break;
+                case "--teacher" when i + 1 < args.Length:
+                    teacherKind = args[++i];
                     break;
                 case "--bc-episodes" when i + 1 < args.Length:
                     bcEpisodes = int.Parse(args[++i], CultureInfo.InvariantCulture);
@@ -47,9 +89,29 @@ internal static class Program
                     break;
                 case "--aircraft" when i + 1 < args.Length:
                     aircraft = args[++i];
+                    aircraftOverride = aircraft;
                     break;
                 case "--opponent" when i + 1 < args.Length:
                     opponent = args[++i];
+                    break;
+                case "--aircraft-pool" when i + 1 < args.Length:
+                    aircraftPool = SplitCsv(args[++i]);
+                    break;
+                case "--opponent-pool" when i + 1 < args.Length:
+                    opponentPool = SplitCsv(args[++i]);
+                    break;
+                case "--opponent-policy" when i + 1 < args.Length:
+                    opponentPolicyPaths = SplitCsv(args[++i]);
+                    if (opponentPolicyProb <= 0.0)
+                    {
+                        opponentPolicyProb = 1.0;
+                    }
+                    break;
+                case "--opponent-policy-prob" when i + 1 < args.Length:
+                    opponentPolicyProb = double.Parse(args[++i], CultureInfo.InvariantCulture);
+                    break;
+                case "--reward-profile" when i + 1 < args.Length:
+                    rewardProfile = ParseRewardProfile(args[++i]);
                     break;
                 case "--scenario" when i + 1 < args.Length:
                     scenario = (TrainingScenario)byte.Parse(args[++i], CultureInfo.InvariantCulture);
@@ -68,14 +130,41 @@ internal static class Program
             MaxDecisionSteps = Math.Max(1, maxSteps),
             AircraftId = aircraft,
             OpponentId = opponent,
+            AircraftPool = aircraftPool,
+            OpponentPool = opponentPool,
             DefaultScenario = scenario,
+            RewardProfile = rewardProfile,
             OpponentPerceives = oppPerceives,
+            OpponentPolicyPaths = opponentPolicyPaths,
+            OpponentPolicyProb = Math.Clamp(opponentPolicyProb, 0.0, 1.0),
             AssetsRoot = assetsRoot,
         };
 
+        if (arena)
+        {
+            if (string.IsNullOrWhiteSpace(policyPath))
+            {
+                Console.Error.WriteLine("--arena requires --policy <path.ispn>");
+                return 1;
+            }
+
+            return ArenaEvaluator.Run(config, policyPath, Math.Max(1, arenaEpisodes), seed, jsonOutPath);
+        }
+
+        if (importReplayPath is not null)
+        {
+            if (string.IsNullOrWhiteSpace(outPath))
+            {
+                Console.Error.WriteLine("--import-replay requires --out <path.isbc>");
+                return 1;
+            }
+
+            return ReplayToBcConverter.Convert(assetsRoot, importReplayPath, outPath, aircraftOverride);
+        }
+
         if (exportBcPath is not null)
         {
-            return BcDatasetExporter.Export(config, exportBcPath, Math.Max(1, bcEpisodes), Math.Max(1, maxSteps));
+            return BcDatasetExporter.Export(config, exportBcPath, Math.Max(1, bcEpisodes), Math.Max(1, maxSteps), teacherKind, daggerPolicyPath);
         }
 
         if (ipc)
@@ -89,9 +178,23 @@ internal static class Program
             return RunSelfTest(assetsRoot);
         }
 
-        Console.Error.WriteLine("Usage: TrainingEnv [--ipc | --self-test | --export-bc <path>] [--envs N] [--threads T] [--max-steps K] [--scenario 0..4]");
+        Console.Error.WriteLine("Usage: TrainingEnv [--ipc | --self-test | --arena --policy <path> | --export-bc <path>]");
         return 1;
     }
+
+    private static string[]? SplitCsv(string raw)
+    {
+        string[] parts = raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length > 0 ? parts : null;
+    }
+
+    private static RewardProfile ParseRewardProfile(string raw) => raw.Trim().ToLowerInvariant() switch
+    {
+        "turn" or "turnfighter" or "turn_fighter" => RewardProfile.TurnFighter,
+        "bnz" or "boomandzoom" or "boom_and_zoom" => RewardProfile.BoomAndZoom,
+        "survivor" or "survivalfirst" or "survival_first" => RewardProfile.SurvivalFirst,
+        _ => RewardProfile.Balanced,
+    };
 
     private static int RunSelfTest(string assetsRoot)
     {

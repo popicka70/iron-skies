@@ -15,7 +15,10 @@ public sealed class LearnedPilot
     private readonly double[] _actScratch;
     private readonly double[] _netScratchA;
     private readonly double[] _netScratchB;
+    private readonly double _actionNoiseSigma;
+    private readonly TacticalIntentLayer? _tactical;
 
+    private DeterministicRandom _noiseRng;
     private Controls _heldControls;
     private double _lastThrottle = 0.85;
     private double _initialAmmo = -1.0;
@@ -24,7 +27,10 @@ public sealed class LearnedPilot
     public LearnedPilot(
         PolicyNetwork network,
         PilotPerception? perception = null,
-        int decisionIntervalTicks = 4)
+        int decisionIntervalTicks = AiPilotProfile.DefaultDecisionIntervalTicks,
+        double actionNoiseSigma = 0.0,
+        ulong noiseSeed = 0x0036_0A15UL,
+        TacticalIntentLayer? tactical = null)
     {
         _network = network ?? throw new ArgumentNullException(nameof(network));
         if (network.ObsDim < PolicyObservationBuilder.ObservationDim ||
@@ -37,7 +43,12 @@ public sealed class LearnedPilot
         }
 
         Perception = perception;
+        _tactical = tactical;
         DecisionIntervalTicks = System.Math.Max(1, decisionIntervalTicks);
+        _actionNoiseSigma = double.IsFinite(actionNoiseSigma) && actionNoiseSigma > 0.0
+            ? actionNoiseSigma
+            : 0.0;
+        _noiseRng = new DeterministicRandom(noiseSeed);
         _obsScratch = new double[network.ObsDim];
         _actScratch = new double[network.ActDim];
         _netScratchA = new double[network.MaxLayerWidth];
@@ -45,9 +56,28 @@ public sealed class LearnedPilot
         _heldControls = new Controls(GearDown: 0.0, Radiator: 0.5, Mixture: 0.9);
     }
 
+    public LearnedPilot(
+        PolicyNetwork network,
+        AiPilotProfile profile,
+        PilotPerception? perception = null,
+        ulong noiseSeed = 0x0036_0A15UL,
+        TacticalIntentLayer? tactical = null)
+        : this(
+            network,
+            perception,
+            profile.DecisionIntervalTicks,
+            profile.ActionNoiseSigma,
+            noiseSeed,
+            tactical)
+    {
+    }
+
     public PolicyNetwork Network => _network;
     public PilotPerception? Perception { get; }
+    public TacticalIntentLayer? Tactical => _tactical;
+    public TacticalIntent CurrentIntent => _tactical?.CurrentIntent ?? (Searching ? TacticalIntent.Search : TacticalIntent.Engage);
     public int DecisionIntervalTicks { get; }
+    public double ActionNoiseSigma => _actionNoiseSigma;
     public bool FireRequested { get; private set; }
     public bool Searching { get; private set; }
     public double DistanceMeters { get; private set; }
@@ -72,6 +102,37 @@ public sealed class LearnedPilot
         Vec3 toTarget = localDisplacement ?? (target.Position - selfState.Position);
         UpdatePerception(in selfState, selfSim.Telemetry.LoadFactorG, toTarget, target.VelocityEnu, dt,
             sunDirection, lineOfSight);
+
+        bool tacticalOverride = false;
+        PerceivedContact contact = default;
+        if (_tactical is not null)
+        {
+            contact = ResolveContactForTactical(toTarget, target.VelocityEnu - selfState.VelocityEnu);
+            double healthNorm = selfSim.Health / DeterministicMath.Max(1.0, selfSim.Definition.StructuralHealth);
+            double engine0 = selfSim.AirframeDamage.EngineIntegrityAt(0);
+            double leftWing = 0.5 * (selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerL)
+                + selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingOuterL));
+            double rightWing = 0.5 * (selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerR)
+                + selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingOuterR));
+            tacticalOverride = _tactical.Update(
+                in selfState,
+                selfSim.Telemetry.SpeedMs,
+                healthNorm,
+                engine0,
+                0.5 * (leftWing - rightWing),
+                selfSim.Weapons.TotalAmmo,
+                in contact,
+                dt);
+        }
+
+        if (tacticalOverride)
+        {
+            _heldControls = _tactical!.ComputeTacticalControls(in selfState, in contact);
+            _lastThrottle = _heldControls.Throttle;
+            FireRequested = false;
+            _ticksUntilEval = 0;
+            return _heldControls;
+        }
 
         if (_ticksUntilEval <= 0)
         {
@@ -110,6 +171,19 @@ public sealed class LearnedPilot
         Vec3 toTarget = localDisplacement ?? (target.Position - self.Position);
         UpdatePerception(in self, loadFactorG, toTarget, target.VelocityEnu, dt,
             sunDirection, lineOfSight);
+
+        if (_tactical is not null)
+        {
+            PerceivedContact tacContact = ResolveContactForTactical(toTarget, target.VelocityEnu - self.VelocityEnu);
+            if (_tactical.Update(in self, self.VelocityEnu.Length, 1.0, 1.0, 0.0, 100, in tacContact, dt))
+            {
+                _heldControls = _tactical.ComputeTacticalControls(in self, in tacContact);
+                _lastThrottle = _heldControls.Throttle;
+                FireRequested = false;
+                _ticksUntilEval = 0;
+                return _heldControls;
+            }
+        }
 
         if (_ticksUntilEval <= 0)
         {
@@ -173,6 +247,21 @@ public sealed class LearnedPilot
         return _heldControls;
     }
 
+    private PerceivedContact ResolveContactForTactical(Vec3 toTarget, Vec3 relVel)
+    {
+        if (Perception is not null)
+        {
+            return Perception.Contact;
+        }
+
+        return new PerceivedContact(
+            Known: true,
+            Visible: true,
+            RelativePosition: toTarget,
+            RelativeVelocity: relVel,
+            SecondsSinceSeen: 0.0);
+    }
+
     private void UpdatePerception(
         in AircraftState self,
         double loadFactorG,
@@ -200,10 +289,24 @@ public sealed class LearnedPilot
     {
         _network.Evaluate(_obsScratch, _actScratch, _netScratchA, _netScratchB);
 
-        double elev = PolicyObservationBuilder.ClampFinite(_actScratch[0], -1.0, 1.0);
-        double ail = PolicyObservationBuilder.ClampFinite(_actScratch[1], -1.0, 1.0);
-        double rud = PolicyObservationBuilder.ClampFinite(_actScratch[2], -1.0, 1.0);
-        double throttle = DeterministicMath.Clamp((PolicyObservationBuilder.ClampFinite(_actScratch[3], -1.0, 1.0) + 1.0) * 0.5, 0.0, 1.0);
+        double n0 = 0.0;
+        double n1 = 0.0;
+        double n2 = 0.0;
+        double n3 = 0.0;
+        if (_actionNoiseSigma > 0.0)
+        {
+            // Zero-mean triangular noise with std == _actionNoiseSigma (sqrt(6) * sigma * (u1 + u2 - 1)).
+            double scale = _actionNoiseSigma * 2.449489742783178;
+            n0 = (_noiseRng.NextDouble() + _noiseRng.NextDouble() - 1.0) * scale;
+            n1 = (_noiseRng.NextDouble() + _noiseRng.NextDouble() - 1.0) * scale;
+            n2 = (_noiseRng.NextDouble() + _noiseRng.NextDouble() - 1.0) * scale;
+            n3 = (_noiseRng.NextDouble() + _noiseRng.NextDouble() - 1.0) * scale;
+        }
+
+        double elev = PolicyObservationBuilder.ClampFinite(_actScratch[0] + n0, -1.0, 1.0);
+        double ail = PolicyObservationBuilder.ClampFinite(_actScratch[1] + n1, -1.0, 1.0);
+        double rud = PolicyObservationBuilder.ClampFinite(_actScratch[2] + n2, -1.0, 1.0);
+        double throttle = DeterministicMath.Clamp((PolicyObservationBuilder.ClampFinite(_actScratch[3] + n3, -1.0, 1.0) + 1.0) * 0.5, 0.0, 1.0);
         bool fire = _actScratch[4] > 0.0 && !Searching;
 
         _lastThrottle = throttle;

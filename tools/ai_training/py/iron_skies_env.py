@@ -158,6 +158,11 @@ class IronSkiesVecEnv:
         opponent: str = "bf109-g6",
         scenario: int = 1,
         opponent_perceives: bool = True,
+        aircraft_pool: str | list[str] | tuple[str, ...] | None = None,
+        opponent_pool: str | list[str] | tuple[str, ...] | None = None,
+        reward_profile: str = "balanced",
+        opponent_policies: str | list[str | Path] | tuple[str | Path, ...] | None = None,
+        opponent_policy_prob: float = 0.0,
         repo_root: Path | None = None,
     ) -> None:
         if num_envs < 1 or num_envs > 65535:
@@ -192,7 +197,25 @@ class IronSkiesVecEnv:
             opponent,
             "--scenario",
             str(self.default_scenario),
+            "--reward-profile",
+            reward_profile,
         ]
+        if aircraft_pool:
+            pool_str = aircraft_pool if isinstance(aircraft_pool, str) else ",".join(aircraft_pool)
+            if pool_str:
+                cmd.extend(["--aircraft-pool", pool_str])
+        if opponent_pool:
+            pool_str = opponent_pool if isinstance(opponent_pool, str) else ",".join(opponent_pool)
+            if pool_str:
+                cmd.extend(["--opponent-pool", pool_str])
+        if opponent_policies:
+            pol_str = (
+                opponent_policies
+                if isinstance(opponent_policies, str)
+                else ",".join(str(p) for p in opponent_policies)
+            )
+            if pol_str:
+                cmd.extend(["--opponent-policy", pol_str, "--opponent-policy-prob", str(float(opponent_policy_prob))])
         if not opponent_perceives:
             cmd.append("--all-seeing-opponent")
 
@@ -310,14 +333,18 @@ class IronSkiesVecEnv:
         rewards = np.frombuffer(raw, dtype="<f4", count=self.num_envs, offset=off).copy()
         off += self._reward_bytes
 
-        terminated = np.frombuffer(raw, dtype=np.bool_, count=self.num_envs, offset=off).copy()
+        raw_term = np.frombuffer(raw, dtype=np.uint8, count=self.num_envs, offset=off).copy()
+        terminated = raw_term != 0
         off += self._flag_bytes
 
         truncated = np.frombuffer(raw, dtype=np.bool_, count=self.num_envs, offset=off).copy()
         off += self._flag_bytes
 
         episode_hashes = np.frombuffer(raw, dtype="<u8", count=self.num_envs, offset=off).copy()
-        return obs, rewards, terminated, truncated, {"episode_hashes": episode_hashes}
+        return obs, rewards, terminated, truncated, {
+            "episode_hashes": episode_hashes,
+            "outcome": raw_term,
+        }
 
     def close(self) -> None:
         if getattr(self, "_closed", True):
