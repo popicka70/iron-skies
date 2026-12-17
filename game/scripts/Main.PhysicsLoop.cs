@@ -656,6 +656,10 @@ public partial class Main : Node3D
 
             _prevReleaseKey = _release;
             _prevJettisonKey = _jettison;
+            if (_playerLearnedAi && !_structuresTest)
+            {
+                playerControls = ComputePlayerLearnedAiControls(playerControls);
+            }
             double playerHealthBefore = _sim.Health;
             if (_globeFlight is { } globeFlight)
             {

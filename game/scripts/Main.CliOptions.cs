@@ -236,8 +236,10 @@ public partial class Main : Node3D
         _learnedAiPolicyPath = ReadUserOption("--learned-ai-policy");
         _learnedAi = (HasUserFlag("--learned-ai") || !string.IsNullOrWhiteSpace(_learnedAiPolicyPath))
             && !HasUserFlag("--classic-ai");
+        _playerLearnedAi = HasUserFlag("--player-learned-ai");
         _aiTactical = HasUserFlag("--ai-tactical");
         _aiPersonalityArg = (ReadUserOption("--ai-personality") ?? "balanced").Trim().ToLowerInvariant();
+        _playerAiPersonalityArg = (ReadUserOption("--player-ai-personality") ?? "balanced").Trim().ToLowerInvariant();
         _aiSkillTier = (ReadUserOption("--ai-skill") ?? "average").Trim().ToLowerInvariant() switch
         {
             "novice" => AiSkillTier.Novice,

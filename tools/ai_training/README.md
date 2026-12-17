@@ -66,13 +66,14 @@ Every contact observation comes strictly from `PilotPerception.Contact` (delayed
 
 ## Reward Terms (Per 30 Hz Decision)
 
-- Survival step: `+0.005`
-- Nose alignment toward true opponent bearing: `+0.02 * max(0, cos_angle)` (training reward only; never leaked into observations)
-- Closure progress: `clamp(deltaRangeM * 0.001, -0.05, +0.05)`
-- Damage dealt / taken: `±0.02` per HP
-- Over-G limit penalty: `-0.05 * maxOverG` above `limitLoadPositiveG` / below `limitLoadNegativeG`
-- Low-altitude floor penalty (`< 300 m` MSL): `-0.05`
-- Terminal win / loss: `+10.0` / `-10.0`
+- Time pressure on `pursuit`/`neutral_merge`: `-0.002`
+- Nose & lead alignment: `+0.005 * max(0, align)`, `+0.025 * leadAlign^4` (`range < 900 m`), and close rear-quarter saddle `+0.030`/`+0.045` (`range 70–380 m`, `leadAlign > 0.95`)
+- Disciplined firing: `+0.12` (`range 55–420 m`, `leadAlign > 0.996`), `+0.04` (`range 55–460 m`, `leadAlign > 0.985`), `-0.004` outside solution
+- Closure progress: `clamp(deltaRangeM * 0.001, -0.04, +0.04)`
+- Ballistic damage dealt / taken: `+0.20` per HP dealt, `-0.06` (`-0.12` survival profile) per HP taken
+- Structural G protection: soft barrier `-1.2 * (peakLoadFrac - 0.76)` above `0.76 * limitG`, `-3.0 * maxOverG` above limit, `-50.0` immediate wing-snap penalty
+- Low-altitude & sink lookahead: `-0.15` (`alt < 500 m`), `-0.20` (`alt < 750 m` & `vz < -25 m/s`)
+- Terminal kill / loss: `+(80.0 + 25.0 * remFrac)` / `-60.0` (`-90.0` survival profile)
 
 ---
 
@@ -103,19 +104,18 @@ python3 tools/ai_training/py/smoke_bench.py --envs 32 --threads 8 --steps 400
 # Run Python tests (bridge + ISPN I/O + PPO smoke test)
 python3 -m unittest tests/python/test_ai_training_env.py tests/python/test_ai_policy_training.py
 
-# Export behavioral-cloning / DAgger dataset (ISBC v1) + train ISPN v1 policy with BC warm-start & arena-gated PPO
-dotnet run -c Release --no-build --project tools/ai_training/env -- --export-bc /tmp/iron_skies_bc.isbc --teacher lead --bc-episodes 250 --max-steps 1200 --aircraft-pool spitfire-mk9,bf109-g6,fw190-a8,p51d-25 --opponent-pool spitfire-mk9,bf109-g6,fw190-a8,p51d-25
-python3 tools/ai_training/py/train_ppo.py --bc-data /tmp/iron_skies_bc.isbc --out game/assets/ai/policies/fighter_v1.ispn --envs 32 --threads 8 --rollout-steps 256 --updates 25 --bc-epochs 40 --bc-anchor-coef 0.08 --arena-gate --hidden 64
+# Autonomous 4-stage RL + self-play curriculum (zero human demonstrations -> fighter_v1.ispn)
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -u tools/ai_training/py/train_autonomous.py
 
-# Evaluate in headless C# arena (wins/losses/draws/wing_snaps/damage) or Python vec env
+# Stage-4 self-play personality league (trains fighter_turn/bnz/survivor.ispn + round-robin report)
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -u tools/ai_training/py/train_league.py --updates 100 --arena-episodes 40
+
+# Evaluate in headless C# arena (wins/losses/draws/wing_snaps/damage/mean_fire_ratio) or Python vec env
 dotnet run -c Release --no-build --project tools/ai_training/env -- --arena --policy game/assets/ai/policies/fighter_v1.ispn --episodes 40 --max-steps 3600 --threads 8
 python3 tools/ai_training/py/eval_policy.py --policy game/assets/ai/policies/fighter_v1.ispn
 
-# Self-play personality league (trains fighter_turn/bnz/survivor.ispn + round-robin report)
-python3 tools/ai_training/py/train_league.py
-
-# Local opt-in replay imitation (ISRP -> ISBC -> style-anchored PPO) & blind review clips
-dotnet run -c Release --no-build --project tools/ai_training/env -- --import-replay path/to/sortie.isrp --out /tmp/human_style.isbc
+# Render 4-panel visual flight diagnostics (build/ai_visual_review/*.png) & blind review clips
+python3 tools/ai_training/py/render_dogfight_report.py
 python3 tools/ai_training/py/blind_review.py --clips 10 --max-steps 1800
 ```
 
