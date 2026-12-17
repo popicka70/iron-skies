@@ -33,6 +33,7 @@ internal static class Program
         double opponentPolicyProb = 0.0;
         TrainingScenario scenario = TrainingScenario.NeutralMerge;
         RewardProfile rewardProfile = RewardProfile.Balanced;
+        CurriculumMode curriculumMode = CurriculumMode.Standard;
         bool oppPerceives = true;
 
         for (int i = 0; i < args.Length; i++)
@@ -113,6 +114,9 @@ internal static class Program
                 case "--reward-profile" when i + 1 < args.Length:
                     rewardProfile = ParseRewardProfile(args[++i]);
                     break;
+                case "--curriculum" when i + 1 < args.Length:
+                    curriculumMode = ParseCurriculumMode(args[++i]);
+                    break;
                 case "--scenario" when i + 1 < args.Length:
                     scenario = (TrainingScenario)byte.Parse(args[++i], CultureInfo.InvariantCulture);
                     break;
@@ -134,6 +138,7 @@ internal static class Program
             OpponentPool = opponentPool,
             DefaultScenario = scenario,
             RewardProfile = rewardProfile,
+            CurriculumMode = curriculumMode,
             OpponentPerceives = oppPerceives,
             OpponentPolicyPaths = opponentPolicyPaths,
             OpponentPolicyProb = Math.Clamp(opponentPolicyProb, 0.0, 1.0),
@@ -194,6 +199,13 @@ internal static class Program
         "bnz" or "boomandzoom" or "boom_and_zoom" => RewardProfile.BoomAndZoom,
         "survivor" or "survivalfirst" or "survival_first" => RewardProfile.SurvivalFirst,
         _ => RewardProfile.Balanced,
+    };
+
+    private static CurriculumMode ParseCurriculumMode(string raw) => raw.Trim().ToLowerInvariant() switch
+    {
+        "gunnery" => CurriculumMode.Gunnery,
+        "gunnery_drone" or "gunnerydrone" => CurriculumMode.GunneryDrone,
+        _ => CurriculumMode.Standard,
     };
 
     private static int RunSelfTest(string assetsRoot)

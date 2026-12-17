@@ -377,6 +377,7 @@ public partial class Main : Node3D
         }
 
         _enemies.Clear();
+        _playerLearnedPilot = CreatePlayerLearnedPilot();
         _playerTarget = new DamageTarget
         {
             Position = _sim.State.Position,
@@ -510,7 +511,10 @@ public partial class Main : Node3D
         _downTimer = 0.0;
     }
 
-    private AiPilotPersonality ResolveEnemyPersonality(int banditIndex) => _aiPersonalityArg switch
+    private AiPilotPersonality ResolveEnemyPersonality(int banditIndex) =>
+        ParseAiPersonality(_aiPersonalityArg, banditIndex);
+
+    private static AiPilotPersonality ParseAiPersonality(string arg, int banditIndex = 0) => arg switch
     {
         "turn" or "turnfighter" or "turn_fighter" => AiPilotPersonality.TurnFighter,
         "bnz" or "boomandzoom" or "boom_and_zoom" => AiPilotPersonality.BoomAndZoom,
@@ -519,16 +523,14 @@ public partial class Main : Node3D
         _ => AiPilotPersonality.Balanced,
     };
 
-    private PolicyNetwork? ResolveEnemyPolicy(AiPilotPersonality personality)
-    {
-        if (!_learnedAi)
-        {
-            return null;
-        }
+    private PolicyNetwork? ResolveEnemyPolicy(AiPilotPersonality personality) =>
+        _learnedAi ? LoadPolicyForPersonality(personality) : null;
 
+    private PolicyNetwork? LoadPolicyForPersonality(AiPilotPersonality personality)
+    {
         if (!string.IsNullOrWhiteSpace(_learnedAiPolicyPath))
         {
-            return ResolveLearnedAiPolicy(_learnedAiPolicyPath);
+            return LoadPolicyCached(_learnedAiPolicyPath);
         }
 
         if (_learnedAiPolicies.TryGetValue(personality, out PolicyNetwork? cached))
@@ -546,19 +548,14 @@ public partial class Main : Node3D
 
         if (personality != AiPilotPersonality.Balanced)
         {
-            return ResolveLearnedAiPolicy();
+            return LoadPolicyCached();
         }
 
         return null;
     }
 
-    private PolicyNetwork? ResolveLearnedAiPolicy(string? explicitPath = null)
+    private PolicyNetwork? LoadPolicyCached(string? explicitPath = null)
     {
-        if (!_learnedAi)
-        {
-            return null;
-        }
-
         if (string.IsNullOrWhiteSpace(explicitPath) && _learnedAiPolicy is not null)
         {
             return _learnedAiPolicy;
@@ -576,6 +573,95 @@ public partial class Main : Node3D
         }
 
         return loaded;
+    }
+
+    private LearnedPilot? CreatePlayerLearnedPilot()
+    {
+        if (!_playerLearnedAi)
+        {
+            return null;
+        }
+
+        AiPilotPersonality personality = ParseAiPersonality(_playerAiPersonalityArg);
+        PolicyNetwork? net = LoadPolicyForPersonality(personality);
+        if (net is null)
+        {
+            return null;
+        }
+
+        AiPilotProfile aiProfile = AiPilotProfile.Create(personality, _aiSkillTier, _definition.Perception);
+        PilotPerception? perception = _aiSenses
+            ? new PilotPerception(aiProfile.Perception, seed: 0x0036_B001UL)
+            : null;
+        return new LearnedPilot(
+            net,
+            aiProfile,
+            perception,
+            noiseSeed: 0x0036_C001UL,
+            tactical: _aiTactical ? new TacticalIntentLayer() : null);
+    }
+
+    private Controls ComputePlayerLearnedAiControls(Controls fallback)
+    {
+        if (_playerLearnedPilot is null)
+        {
+            return fallback;
+        }
+
+        AircraftSimulator? nearest = null;
+        Vec3 targetPos = default;
+        double bestDistSq = double.MaxValue;
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            Enemy e = _enemies[i];
+            if (e.Down || e.Sim.Destroyed)
+            {
+                continue;
+            }
+
+            double dSq = (e.Sim.State.Position - _sim.State.Position).LengthSquared;
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+                nearest = e.Sim;
+                targetPos = e.Target.Position;
+            }
+        }
+
+        if (nearest is null)
+        {
+            for (int i = 0; i < _bombers.Count; i++)
+            {
+                Bomber b = _bombers[i];
+                if (b.Down || b.Sim.Destroyed)
+                {
+                    continue;
+                }
+
+                double dSq = (b.Sim.State.Position - _sim.State.Position).LengthSquared;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    nearest = b.Sim;
+                    targetPos = b.Target.Position;
+                }
+            }
+        }
+
+        if (nearest is null)
+        {
+            return _levelPilot.Compute(_sim.State, _sim.State.Position + _sim.State.Orientation.Rotate(Vec3.UnitX) * 5000.0, 0.85, PhysicsDt);
+        }
+
+        Vec3? localDisp = _globeFlight?.GridDirectionTo(targetPos);
+        if (_playerLearnedPilot.Perception is not null)
+        {
+            Vec3? sunDir = ResolveEnemySunDirection();
+            UpdateEnemyCloudLineOfSight(_sim.State.Position, nearest.State.Position);
+            return _playerLearnedPilot.Compute(_sim, nearest.State, PhysicsDt, localDisp, sunDir, _aiCloudLos);
+        }
+
+        return _playerLearnedPilot.Compute(_sim, nearest.State, PhysicsDt, localDisp);
     }
 
     private static PolicyNetwork? LoadPolicyFromPath(string candidate)

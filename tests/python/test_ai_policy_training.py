@@ -18,7 +18,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools" / "ai_training" / "py"))
 from blind_review import generate_blind_review  # noqa: E402
 from iron_skies_env import ACT_DIM, OBS_DIM, ensure_training_env_dll  # noqa: E402
 from policy_io import ACT_LINEAR, ACT_TANH, PolicyData, PolicyLayerData, forward_ispn, load_ispn, save_ispn  # noqa: E402
-from train_ppo import run_arena_eval, train_ppo  # noqa: E402
+from train_ppo import ActorCriticMlp, AdamOptimizer, ppo_actor_step_grads, run_arena_eval, train_ppo  # noqa: E402
 
 
 def _build_synthetic_isrp_v3(aircraft_id: str = "spitfire-mk9", frames: int = 32) -> bytes:
@@ -201,6 +201,58 @@ class AiPolicyTrainingTests(unittest.TestCase):
             self.assertEqual(len(loaded.layers), 3)
             self.assertEqual(loaded.layers[-1].activation, ACT_TANH)
             self.assertNotEqual(ACT_LINEAR, ACT_TANH)
+
+    def test_ppo_gradient_direction_improves_synthetic_bandit_reward(self) -> None:
+        rng = np.random.default_rng(4242)
+        model = ActorCriticMlp.create(seed=4242, hidden=32)
+        model.log_std[:] = -1.2
+        target = np.array([0.55, -0.45, 0.30, 0.70, -0.60], dtype=np.float64)
+        fixed_obs = rng.normal(0.0, 0.5, size=(128, OBS_DIM))
+        x_norm = model.normalize(fixed_obs)
+
+        mu_init, _ = model.forward_actor_cache(x_norm)
+        init_err = float(np.mean(np.linalg.norm(mu_init - target, axis=1)))
+        init_rew = float(-np.mean(np.sum((mu_init - target) ** 2, axis=1)))
+
+        actor_params = model.actor_params()
+        critic_params = model.critic_params()
+        actor_opt = AdamOptimizer([p.shape for p in actor_params], lr=3e-3)
+        critic_opt = AdamOptimizer([p.shape for p in critic_params], lr=5e-3)
+
+        log_std_min, log_std_max = -2.8, -0.3
+        for _ in range(25):
+            mu, _ = model.forward_actor_cache(x_norm)
+            val, _ = model.forward_critic_cache(x_norm)
+            ls = np.clip(model.log_std, log_std_min, log_std_max)
+            std = np.exp(ls)
+            inv_var = 1.0 / (std * std)
+            lp_const = -0.5 * ACT_DIM * np.log(2.0 * np.pi) - float(np.sum(ls))
+            noise = rng.standard_normal((len(x_norm), ACT_DIM))
+            act_sample = mu + noise * std
+            diff = act_sample - mu
+            old_lp = -0.5 * np.sum((diff * diff) * inv_var, axis=1) + lp_const
+            act_env = np.clip(act_sample, -1.0, 1.0)
+            rew = -np.sum((act_env - target) ** 2, axis=1)
+            adv = rew - val
+            adv_norm = (adv - np.mean(adv)) / (np.std(adv) + 1e-8)
+
+            for _ in range(3):
+                gw, gb, grad_ls, _ = ppo_actor_step_grads(
+                    model, x_norm, act_sample, old_lp, adv_norm,
+                    clip_eps=0.2, entropy_coef=0.001,
+                    log_std_min=log_std_min, log_std_max=log_std_max,
+                )
+                actor_opt.step(actor_params, [*gw, *gb, grad_ls], max_grad_norm=0.5)
+                model.log_std[:] = np.clip(model.log_std, log_std_min, log_std_max)
+                v_pred, c_acts = model.forward_critic_cache(x_norm)
+                cgw, cgb = model.backward_critic(c_acts, (v_pred - rew) / len(x_norm))
+                critic_opt.step(critic_params, [*cgw, *cgb], max_grad_norm=0.5)
+
+        mu_final, _ = model.forward_actor_cache(x_norm)
+        final_err = float(np.mean(np.linalg.norm(mu_final - target, axis=1)))
+        final_rew = float(-np.mean(np.sum((mu_final - target) ** 2, axis=1)))
+        self.assertGreater(final_rew, init_rew + 0.5, f"init_rew={init_rew:.3f}, final_rew={final_rew:.3f}")
+        self.assertLess(final_err, 0.5 * init_err, f"init_err={init_err:.3f}, final_err={final_err:.3f}")
 
 
 if __name__ == "__main__":

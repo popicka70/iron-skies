@@ -170,11 +170,11 @@ internal sealed class LeadPursuitTeacher
 
                 throttle = (range < 140.0 && aimBody.X > 0.88) ? 0.65 : 1.0;
 
-                double maxFireAngle = range < 300.0 ? 0.105 : 0.070;
+                double maxFireAngle = range < 220.0 ? 0.070 : 0.045;
                 fire = contact.Visible
                     && selfSim.Weapons.TotalAmmo > 0
                     && range >= 50.0
-                    && range <= 580.0
+                    && range <= 380.0
                     && leadAngle < maxFireAngle
                     && speed > 55.0;
             }

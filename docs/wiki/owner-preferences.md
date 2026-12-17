@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-15
+updated: 2026-12-17
 covers:
   - "*"
 related_adrs:
@@ -61,7 +61,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Flight & landing believability:**
   - Aircraft start cleanly trimmed for the active regime (cruise or landing approach) instead of rolling hard into torque immediately at spawn.
   - No inconsequential ground bouncing: realistic touchdown energy absorption, prop strike vs gear overload vs fatal crash consequences, while remaining flyable/landable by human players.
-- **AI pilots (spec 0036):** AI must fly the same flight, damage and G-physiology model as the player, never by its own rules, and should feel human: varied, imperfect, sometimes cunning. Human-like `PilotPerception` (`--ai-senses`) is enabled **by default** for AI bandits (owner, 2026-12-15; `--no-ai-senses` opts out for A/B). Learned pilots are small RL/imitation policies, not an LLM. Trained weights are MIT like code (owner, 2026-12-13; formal ADR before spec 0036 step 5).
+- **AI pilots (spec 0036):** AI must fly the same flight, damage and G-physiology model as the player, never by its own rules, and should feel human: varied, imperfect, sometimes cunning. Human-like `PilotPerception` (`--ai-senses`) is enabled **by default** for AI bandits (owner, 2026-12-15; `--no-ai-senses` opts out for A/B). Learned pilots are small RL policies, not an LLM, and must be **taught autonomously** via RL, automated curricula, and self-play (`train_autonomous.py` / `train_league.py`) — never rely on human-recorded demonstrations as a teacher since human inputs are inconsistent (owner, 2026-12-17). Trained weights are MIT like code (owner, 2026-12-13; ADR-0027).
 - **Weather & clouds:** Continental `europe-1944` uses rich, drop-in JSON weather maps inspired by Windy (radar/clouds/rain/winds/thunderstorms) with 36 monthly ERA5 presets; clouds are 3D translucent moving layers with bases/tops that cast synchronized ground shadows and allow clear horizontal views above tops. Surface wetness must respect permeability: impermeable asphalt roads, runways, and paved urban yards take a wet sheen and puddles readily, whereas open grass fields absorb rain, stay damp-matte rather than glassy/flooded, and only collect sparse puddles in isolated flat hollows during prolonged heavy rain (`terrain_common.gdshaderinc`).
 - **Promotional videos & cockpit gate:** Only the **Spitfire LF Mk IX (`spitfire-mk9`)** hero 3D cockpit is approved for promotional videos — never showcase other aircraft cockpits in YouTube promos. Promotional shorts should vary aircraft, altitudes, constant-position vs swaying/orbiting cameras, weather, time of day, and building destruction by bombing.
 - **Performance benchmarks match real flight:** Performance tests and benchmarks must keep the camera aimed at the landscape (never drifting upward into the sky) and stay completely isolated from live HOTAS switches, OpenTrack UDP, and mouse input.

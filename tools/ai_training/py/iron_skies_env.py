@@ -161,6 +161,7 @@ class IronSkiesVecEnv:
         aircraft_pool: str | list[str] | tuple[str, ...] | None = None,
         opponent_pool: str | list[str] | tuple[str, ...] | None = None,
         reward_profile: str = "balanced",
+        curriculum: str = "standard",
         opponent_policies: str | list[str | Path] | tuple[str | Path, ...] | None = None,
         opponent_policy_prob: float = 0.0,
         repo_root: Path | None = None,
@@ -200,6 +201,8 @@ class IronSkiesVecEnv:
             "--reward-profile",
             reward_profile,
         ]
+        if curriculum and curriculum != "standard":
+            cmd.extend(["--curriculum", curriculum])
         if aircraft_pool:
             pool_str = aircraft_pool if isinstance(aircraft_pool, str) else ",".join(aircraft_pool)
             if pool_str:
