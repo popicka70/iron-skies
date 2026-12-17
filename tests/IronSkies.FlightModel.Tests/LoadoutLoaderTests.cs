@@ -172,4 +172,17 @@ public sealed class LoadoutLoaderTests
         Assert.Throws<InvalidDataException>(() => LoadoutLoader.Parse(
             "{\"loadouts\":[{\"name\":\"x\",\"stations\":[{\"position\":[0,0,0]}]}]}"));
     }
+
+    [Fact]
+    public void Parse_ParsesTrainModeAndInterval_RejectsInvalidInterval()
+    {
+        LoadoutDefinition[] parsed = LoadoutLoader.Parse(
+            "{\"loadouts\":[{\"name\":\"stick\",\"releaseMode\":\"train\",\"releaseIntervalSeconds\":0.45,\"stations\":[{\"store\":\"an-m64-500\",\"count\":1,\"position\":[0,0,1],\"internal\":true}]}]}");
+        Assert.Single(parsed);
+        Assert.Equal(ReleaseMode.Train, parsed[0].ReleaseMode);
+        Assert.Equal(0.45, parsed[0].ReleaseIntervalSeconds, 1e-9);
+
+        Assert.Throws<InvalidOperationException>(() => LoadoutLoader.Parse(
+            "{\"loadouts\":[{\"name\":\"bad\",\"releaseMode\":\"train\",\"releaseIntervalSeconds\":-0.1,\"stations\":[{\"store\":\"an-m64-500\",\"count\":1,\"position\":[0,0,1]}]}]}"));
+    }
 }

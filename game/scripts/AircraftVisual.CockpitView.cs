@@ -86,6 +86,15 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         _cockpitView = active;
+        if (active && _bombBayCutawayActive)
+        {
+            ApplyBombBayCutaways(false);
+            _bombBayCutawayActive = false;
+            if (_bombBayVisual is not null)
+            {
+                _bombBayVisual.Visible = false;
+            }
+        }
         if (_useShowcasePropBlur)
         {
             foreach (ShaderMaterial mat in _propBlurMaterials)

@@ -1,7 +1,9 @@
 ---
-updated: 2026-12-14
+updated: 2026-12-17
 covers:
   - "game/scripts/CameraCinemaModel.cs"
+  - "game/scripts/PromoCameraModel.cs"
+  - "game/scripts/BombBayVisual.cs"
   - "game/scripts/HudMessagePolicy.cs"
   - "game/scripts/FlightInput.cs"
   - "game/scripts/CockpitCameraImpulseModel.cs"
@@ -20,6 +22,7 @@ related_specs:
   - "0007"
   - "0018"
   - "0026"
+  - "0054"
 ---
 
 # Camera, Head Tracking & HUD Policy
@@ -41,15 +44,16 @@ Contracts for external cameras (`Chase`, `Fly-By`, `Target Track`, `Top`), cockp
 - **Cockpit head movement & OpenTrack:** Supports ±145° neck yaw (`CockpitLookModel`), HAT/key pan, and 48-byte IEEE-754 little-endian OpenTrack UDP (`127.0.0.1:4242`, already filtered by OpenTrack — never inject artificial in-game head shake when shake toggle is off).
 - **Head tracking is sampled at render time (spec 0038 L7):** `OpenTrackUdpReceiver` keeps every packet in a lock-free ring and `HeadTrackingModel` interpolates the packet timeline one measured packet interval behind the newest packet (default; `--head-tracking-sampling latest` restores the newest-packet read). Reading only the newest packet repeated the previous pose on up to 62 % of frames with a 60 Hz tracker and left a 32 % step error at 250 Hz; interpolation brings both to about 10 % for half a packet interval of latency (+2 ms at the owner's 250 Hz). Use a monotonic clock for packet timing, never accumulated frame deltas.
 - **Minimal HUD:** When HUD is visible (`H`), keep top compass visible and top-left debug text off by default (`F11` toggles telemetry text).
-- **Promotional cinema camera flags (`CameraCinemaModel.cs`, `Main.cs`):** Opt-in `--chase-sway <yawAmpDeg,pitchAmpDeg,periodSec>` and `--chase-orbit-rate <degPerSec>` drive deterministic sinusoidal/orbiting chase shots via `EvaluateChaseSway`, while `--cam-fixed-offset <rightM,fwdM,upFromAircraftM[,fovDeg]>` + `--cam-fixed-target <aircraft|bombs>` + `--cam-fixed-post-pan <rightM,fwdM,upM,delaySec,durSec>` + `--release-at <sec1[,sec2,...]>` anchor a stationary spectator camera (`StepFixedVantageCamera` + `ComputeSmoothPanAlpha`) that pans smoothly from aircraft to falling bombs, impact smoke/rubble, and downstream terrain. All lock peripheral look overrides in `IsAutomatedCameraLocked()`.
+- **Promotional cinema camera flags (`CameraCinemaModel.cs`, `PromoCameraModel.cs`, `Main.cs`):** Opt-in `--chase-sway <yawAmpDeg,pitchAmpDeg,periodSec>` and `--chase-orbit-rate <degPerSec>` drive deterministic sinusoidal/orbiting chase shots via `EvaluateChaseSway`, while `--cam-fixed-offset <rightM,fwdM,upFromAircraftM[,fovDeg]>` + `--cam-fixed-target <aircraft|bombs>` + `--cam-fixed-post-pan <rightM,fwdM,upM,delaySec,durSec>` + `--release-at <sec1[,sec2,...]>` anchor a stationary spectator camera (`StepFixedVantageCamera` + `ComputeSmoothPanAlpha`). Spec `0054` adds `--altitude-agl <m>`, `--cockpit-look-keyframes` (`t:yawDeg:pitchDeg`), `--cockpit-look-sway`, `--cockpit-fixate-offset`, `--cockpit-fixate-latlon`, and `--camera bombbay` + `--bomb-bay-open` / `--bomb-bay-open-at` / `--bombbay-cut-at` (`BombBayVisual.cs` + `AircraftVisual.BombBay.cs` belly cutaway) rendered in batch by `tools/render_promo_set.py`. All lock peripheral look overrides in `IsAutomatedCameraLocked()`.
 
 ## Key Entry Points
 
 - `game/scripts/Main.cs` (`UpdateCamera`, `_UnhandledInput`, `ReadControls`) & `game/scripts/MultiplayerMain.cs`
-- `game/scripts/CameraCinemaModel.cs`, `game/scripts/HudMessagePolicy.cs`, `game/scripts/FlightInput.cs`
+- `game/scripts/CameraCinemaModel.cs`, `game/scripts/PromoCameraModel.cs`, `game/scripts/BombBayVisual.cs`, `game/scripts/HudMessagePolicy.cs`, `game/scripts/FlightInput.cs`
+- `tools/render_promo_set.py` (40-video 1080p60 AV1/MP4 promo set generator)
 - `src/IronSkies.FlightModel/Control/CockpitViewStabilizer.cs`, `src/IronSkies.FlightModel/Control/HeadTrackingModel.cs`
 
 ## Verification
 
-- `dotnet test --filter "FullyQualifiedName~CameraCinemaTests|FullyQualifiedName~HudMessagePolicyTests|FullyQualifiedName~CockpitViewStabilizerTests|FullyQualifiedName~HeadTrackingTests"`
+- `dotnet test --filter "FullyQualifiedName~CameraCinemaTests|FullyQualifiedName~PromoCameraModelTests|FullyQualifiedName~HudMessagePolicyTests|FullyQualifiedName~CockpitViewStabilizerTests|FullyQualifiedName~HeadTrackingTests"`
 - Headless/GPU visual spot-check in `Chase` confirming no centre yellow `+` over the airframe.

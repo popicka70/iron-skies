@@ -153,4 +153,26 @@ public sealed class StoreHudStateTests
         Assert.DoesNotContain("AN-M64", after.ToString());
         Assert.Contains("1× 108 gal", after.ToString());
     }
+
+    [Fact]
+    public void TrainMode_SyncFromStoreSystem_TracksSequentialDrops()
+    {
+        AircraftDefinition d = Load("b17g");
+        LoadoutDefinition loadout = Loadout("b17g", "12x500lb");
+        var sim = new AircraftSimulator(
+            d, AircraftState.CreateAirborne(d, 3000.0, 120.0),
+            loadout: loadout, storeCatalogue: Catalogue());
+        var hud = new StoreHudState();
+        hud.Build(loadout);
+
+        Assert.Equal(12, hud.TotalRemaining);
+        for (int t = 0; t < 240 * 6; t++)
+        {
+            sim.Step(new Controls(Release: t == 0), Dt);
+            hud.SyncFromStoreSystem(sim.Stores);
+            Assert.Equal(sim.Stores.RemainingStores, hud.TotalRemaining);
+        }
+
+        Assert.Equal(0, hud.TotalRemaining);
+    }
 }

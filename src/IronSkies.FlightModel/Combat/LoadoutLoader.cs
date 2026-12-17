@@ -126,6 +126,7 @@ public static class LoadoutLoader
                 Name = name,
                 Stations = stationList,
                 ReleaseMode = ParseMode(row.ReleaseMode),
+                ReleaseIntervalSeconds = row.ReleaseIntervalSeconds,
                 WeaponAdditions = weaponAdditions,
                 Source = row.Source ?? "",
             };
@@ -148,6 +149,7 @@ public static class LoadoutLoader
             "single" => ReleaseMode.Single,
             "pairs" or "pair" => ReleaseMode.Pairs,
             "salvo" => ReleaseMode.Salvo,
+            "train" or "ripple" or "stick" => ReleaseMode.Train,
             _ => throw new InvalidDataException($"unknown releaseMode '{mode}'"),
         };
     }
@@ -162,6 +164,7 @@ internal sealed class LoadoutDto
 {
     public string? Name { get; init; }
     public string? ReleaseMode { get; init; }
+    public double ReleaseIntervalSeconds { get; init; }
     public StationDto[]? Stations { get; init; }
     public WeaponAdditionDto[]? WeaponAdditions { get; init; }
     public string? Source { get; init; }

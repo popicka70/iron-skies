@@ -2,47 +2,78 @@
   "loadouts": [
     {
       "name": "12x500lb",
-      "releaseMode": "salvo",
-      "source": "B-24J Liberator normal tactical bomb load: 12 x 500 lb AN-M64 GP bombs (6,000 lb) in the dual side-by-side internal bomb bays. T.O. 01-5E-1; all stations internal (no drag while carried). Body-frame estimates.",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.50,
+      "source": "B-24J Liberator normal tactical bomb load: 12 x 500 lb AN-M64 GP bombs (6,000 lb) in the dual internal bomb bays released at 0.50 s (2/s) via B-3A intervalometer alternating port/starboard. T.O. 01-5E-1; all stations internal.",
       "stations": [
-        { "store": "an-m64-500", "count": 1, "position": [1.5, -0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.9, -0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.3, -0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-0.3, -0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-0.9, -0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-1.5, -0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [1.5, 0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.9, 0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.3, 0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-0.3, 0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-0.9, 0.75, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-1.5, 0.75, 1.40], "internal": true }
+        { "store": "an-m64-500", "count": 1, "position": [0.15, -0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [0.15,  0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.50, -0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-0.50,  0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-1.15, -0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-1.15,  0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-1.80, -0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-1.80,  0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-2.45, -0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-2.45,  0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-3.10, -0.48, 1.25], "internal": true },
+        { "store": "an-m64-500", "count": 1, "position": [-3.10,  0.48, 1.25], "internal": true }
+      ]
+    },
+    {
+      "name": "20x250lb",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.42,
+      "source": "B-24J Liberator area/industrial stick load: 20 x 250 lb AN-M57 GP bombs (5,000 lb) in dual-tier forward/aft internal bomb bays released at 0.42 s (~2.4/s). T.O. 01-5E-1; all stations internal.",
+      "stations": [
+        { "store": "an-m57-250", "count": 1, "position": [0.10, -0.48, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [0.10,  0.48, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-0.65, -0.48, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-0.65,  0.48, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-1.40, -0.48, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-1.40,  0.48, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-2.15, -0.48, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-2.15,  0.48, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-2.90, -0.48, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-2.90,  0.48, 1.40], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [0.10, -0.44, 0.92], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [0.10,  0.44, 0.92], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-0.65, -0.44, 0.92], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-0.65,  0.44, 0.92], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-1.40, -0.44, 0.92], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-1.40,  0.44, 0.92], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-2.15, -0.44, 0.92], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-2.15,  0.44, 0.92], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-2.90, -0.44, 0.92], "internal": true },
+        { "store": "an-m57-250", "count": 1, "position": [-2.90,  0.44, 0.92], "internal": true }
       ]
     },
     {
       "name": "8x1000lb",
-      "releaseMode": "salvo",
-      "source": "B-24J Liberator maximum normal internal load: 8 x 1,000 lb AN-M65 GP bombs (8,000 lb) in the forward and aft internal bays. T.O. 01-5E-1; all stations internal. Body-frame estimates.",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.65,
+      "source": "B-24J Liberator maximum normal internal load: 8 x 1,000 lb AN-M65 GP bombs (8,000 lb) in the forward and aft internal bays released at 0.65 s. T.O. 01-5E-1; all stations internal.",
       "stations": [
-        { "store": "an-m65-1000", "count": 1, "position": [1.35, -0.75, 1.40], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [0.45, -0.75, 1.40], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-0.45, -0.75, 1.40], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-1.35, -0.75, 1.40], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [1.35, 0.75, 1.40], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [0.45, 0.75, 1.40], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-0.45, 0.75, 1.40], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-1.35, 0.75, 1.40], "internal": true }
+        { "store": "an-m65-1000", "count": 1, "position": [-0.15, -0.48, 1.25], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-0.15,  0.48, 1.25], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-1.10, -0.48, 1.25], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-1.10,  0.48, 1.25], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-2.05, -0.48, 1.25], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-2.05,  0.48, 1.25], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-3.00, -0.48, 1.25], "internal": true },
+        { "store": "an-m65-1000", "count": 1, "position": [-3.00,  0.48, 1.25], "internal": true }
       ]
     },
     {
       "name": "4x2000lb",
-      "releaseMode": "salvo",
-      "source": "B-24J Liberator heavy-demolition internal load: 4 x 2,000 lb AN-M66 GP bombs (8,000 lb) in the dual bomb bays. T.O. 01-5E-1; all stations internal. Body-frame estimates.",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.80,
+      "source": "B-24J Liberator heavy-demolition internal load: 4 x 2,000 lb AN-M66 GP bombs (8,000 lb) in the dual bomb bays released at 0.80 s. T.O. 01-5E-1; all stations internal.",
       "stations": [
-        { "store": "an-m66-2000", "count": 1, "position": [0.90, -0.75, 1.40], "internal": true },
-        { "store": "an-m66-2000", "count": 1, "position": [-0.90, -0.75, 1.40], "internal": true },
-        { "store": "an-m66-2000", "count": 1, "position": [0.90, 0.75, 1.40], "internal": true },
-        { "store": "an-m66-2000", "count": 1, "position": [-0.90, 0.75, 1.40], "internal": true }
+        { "store": "an-m66-2000", "count": 1, "position": [-0.55, -0.48, 1.25], "internal": true },
+        { "store": "an-m66-2000", "count": 1, "position": [-0.55,  0.48, 1.25], "internal": true },
+        { "store": "an-m66-2000", "count": 1, "position": [-2.45, -0.48, 1.25], "internal": true },
+        { "store": "an-m66-2000", "count": 1, "position": [-2.45,  0.48, 1.25], "internal": true }
       ]
     }
   ]

@@ -250,14 +250,90 @@ public sealed class StoreReleaseTests
         var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 3000.0, 120.0),
             loadout: loadout, storeCatalogue: Catalogue());
 
-        // Salvo releases all 13 stores (Cookie + 12 x 500 lb).
+        // Train mode releases the 4,000 lb Cookie on the first tick, then sequences the
+        // remaining 12 x 500 lb MC bombs at 0.55 s intervals.
         sim.Step(new Controls(Release: true), Dt);
+        Assert.Equal(1, sim.Stores.FallingCount);
+        Assert.Equal(12, sim.Stores.RemainingStores);
+        Assert.True(sim.Stores.IsTrainActive);
+
+        int steps = (int)System.Math.Ceiling(13 * 0.55 / Dt);
+        for (int i = 0; i < steps; i++)
+        {
+            sim.Step(Controls.Neutral, Dt);
+        }
+
         Assert.Equal(13, sim.Stores.FallingCount);
         Assert.Equal(0, sim.Stores.RemainingStores);
+        Assert.False(sim.Stores.IsTrainActive);
 
         // The Cookie is the heaviest store in the catalogue.
         StoreDefinition cookie = Catalogue()["uk-hc-4000"];
         Assert.Equal(1814.0, cookie.MassKg, 1.0);
+    }
+
+    [Fact]
+    public void TrainMode_ReleasesSequentiallyAtExactInterval_DeterministicAndZeroAlloc()
+    {
+        AircraftDefinition d = Load("b17g");
+        LoadoutDefinition loadout = Loadout("b17g", "12x500lb");
+        IReadOnlyDictionary<string, StoreDefinition> catalogue = Catalogue();
+        Assert.Equal(ReleaseMode.Train, loadout.ReleaseMode);
+        Assert.Equal(0.50, loadout.ReleaseIntervalSeconds, 1e-9);
+
+        ulong RunOnce(out int[] releaseCountsAtTicks)
+        {
+            var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 3000.0, 120.0),
+                loadout: loadout, storeCatalogue: catalogue);
+            releaseCountsAtTicks = new int[12];
+            int captured = 0;
+            int totalTicks = 240 * 7;
+            for (int t = 0; t < totalTicks; t++)
+            {
+                sim.Step(new Controls(Throttle: 0.7, Release: t == 0), Dt);
+                if (sim.Stores.FallingCount > captured && captured < 12)
+                {
+                    Assert.Equal(captured, sim.Stores.FallingOrdinalAt(captured));
+                    releaseCountsAtTicks[captured] = t;
+                    captured++;
+                }
+            }
+
+            Assert.Equal(12, sim.Stores.FallingCount);
+            Assert.Equal(0, sim.Stores.RemainingStores);
+            Assert.False(sim.Stores.IsTrainActive);
+            return sim.State.StateHash();
+        }
+
+        ulong hashA = RunOnce(out int[] ticksA);
+        ulong hashB = RunOnce(out int[] ticksB);
+        Assert.Equal(hashA, hashB);
+        Assert.Equal(ticksA, ticksB);
+        for (int i = 0; i < 12; i++)
+        {
+            Assert.Equal(i * 120, ticksA[i]);
+        }
+    }
+
+    [Fact]
+    public void SalvoMode_StillReleasesAllStoresInOneTick()
+    {
+        AircraftDefinition d = Load("b17g");
+        var salvoLoadout = new LoadoutDefinition
+        {
+            Name = "salvo-test",
+            ReleaseMode = ReleaseMode.Salvo,
+            Stations = new[]
+            {
+                new StoreStation { StoreId = "an-m64-500", Count = 4, PositionBody = new Vec3(0.0, -0.5, 1.45), Internal = true },
+                new StoreStation { StoreId = "an-m64-500", Count = 4, PositionBody = new Vec3(0.0,  0.5, 1.45), Internal = true },
+            },
+        };
+        var sim = new AircraftSimulator(d, AircraftState.CreateAirborne(d, 3000.0, 120.0),
+            loadout: salvoLoadout, storeCatalogue: Catalogue());
+        sim.Step(new Controls(Release: true), Dt);
+        Assert.Equal(8, sim.Stores.FallingCount);
+        Assert.Equal(0, sim.Stores.RemainingStores);
     }
 
     // --- goal 4: detonation damages targets with falloff ----------------------
@@ -344,5 +420,21 @@ public sealed class StoreReleaseTests
                 }
             });
         Assert.True(allocated == 0, $"store Step allocated {allocated} bytes");
+
+        AircraftDefinition b17 = Load("b17g");
+        LoadoutDefinition trainLoadout = Loadout("b17g", "12x500lb");
+        AircraftSimulator? trainSim = null;
+        long trainAlloc = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => trainSim = new AircraftSimulator(
+                b17, AircraftState.CreateAirborne(b17, 3000.0, 120.0),
+                loadout: trainLoadout, storeCatalogue: catalogue),
+            body: () =>
+            {
+                for (int i = 0; i < 2_000; i++)
+                {
+                    trainSim!.Step(new Controls(Throttle: 0.7, Release: i == 0), Dt);
+                }
+            });
+        Assert.True(trainAlloc == 0, $"train store Step allocated {trainAlloc} bytes");
     }
 }

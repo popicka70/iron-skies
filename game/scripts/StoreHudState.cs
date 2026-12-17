@@ -177,17 +177,51 @@ public sealed class StoreHudState
         text.Append('\n');
     }
 
+    /// <summary>
+    /// Synchronizes per-station remaining counts directly from the authoritative
+    /// <see cref="StoreSystem"/> (supports <see cref="ReleaseMode.Train"/> intervalometer
+    /// sequences and CLI release overrides with zero allocations).
+    /// </summary>
+    public void SyncFromStoreSystem(StoreSystem stores)
+    {
+        if (_loadout is null || _station.Length == 0)
+        {
+            return;
+        }
+
+        int count = System.Math.Min(_station.Length, stores.StationCount);
+        bool changed = false;
+        for (int i = 0; i < count; i++)
+        {
+            int rem = stores.StationRemainingAt(i);
+            if (_station[i] != rem)
+            {
+                _station[i] = rem;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            Sync();
+        }
+    }
+
     /// <summary>Short HUD name for a store id (the catalogue display name is too long).</summary>
     private static string ShortName(string id) => id switch
     {
+        "an-m57-250" => "AN-M57",
         "an-m64-500" => "AN-M64",
         "an-m65-1000" => "AN-M65",
+        "an-m66-2000" => "AN-M66",
+        "uk-mc-250" => "MC 250",
         "uk-mc-500" => "MC 500",
         "uk-mc-1000" => "MC 1000",
         "uk-hc-4000" => "HC 4000",
         "sc-50" => "SC 50",
         "sc-250" => "SC 250",
         "sc-500" => "SC 500",
+        "sc-1000" => "SC 1000",
         "rp3-60" => "RP-3",
         "hvar-5in" => "HVAR",
         "tank-75us" => "75 gal",

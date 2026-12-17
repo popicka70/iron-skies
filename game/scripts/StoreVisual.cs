@@ -190,6 +190,7 @@ public sealed partial class StoreVisual : Node3D
                 _attachedNodes.Add(new AttachedNode(node, s, n));
             }
         }
+        BuildInternalAttached();
     }
 
     private readonly List<AttachedNode> _attachedNodes = new();
@@ -406,7 +407,7 @@ public sealed partial class StoreVisual : Node3D
             _flares.Add(flare);
         }
 
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < 28; i++)
         {
             _effects.Add(new Effect());
         }
@@ -458,58 +459,19 @@ public sealed partial class StoreVisual : Node3D
         {
             _attachedRoot.GlobalTransform = aircraftTransform;
         }
+        if (_internalAttachedRoot is not null)
+        {
+            _internalAttachedRoot.GlobalTransform = aircraftTransform;
+        }
 
         if (stationRemaining is not null)
         {
             SetStationRemaining(stationRemaining);
+            SetInternalStationRemaining(stationRemaining);
         }
 
-        UpdateReleased(sim, origin);
+        UpdateReleasedByOrdinal(sim, origin);
         UpdateEffects(sim, origin, delta);
-    }
-
-    private void UpdateReleased(AircraftSimulator sim, RenderOrigin origin)
-    {
-        int count = Math.Min(sim.Stores.FallingCount, _released.Count);
-        for (int i = 0; i < _released.Count; i++)
-        {
-            bool active = i < count;
-            Node3D node = _released[i];
-            MeshInstance3D flare = _flares[i];
-            if (!active)
-            {
-                node.Visible = false;
-                flare.Visible = false;
-                continue;
-            }
-
-            Vec3 pos = sim.Stores.FallingPositionAt(i);
-            Vec3 vel = sim.Stores.FallingVelocityAt(i);
-            double age = sim.Stores.FallingAgeAt(i);
-            if (RenderTimeOffsetSeconds != 0.0)
-            {
-                double shift = Math.Max(RenderTimeOffsetSeconds, -age);
-                pos += vel * shift;
-                age += shift;
-            }
-
-            StoreKind kind = i < _releasedKinds.Count ? _releasedKinds[i] : StoreKind.Bomb;
-            node.Visible = true;
-            Vector3 gpos = origin.Globe?.EcefPosition(pos) ?? SimBridge.ToGodot(pos, origin);
-            Vector3 dir = vel.Length > 0.5
-                ? (origin.Globe?.EcefVector(vel) ?? SimBridge.ToGodot(vel)).Normalized()
-                : Vector3.Down;
-            node.GlobalTransform = new Transform3D(BasisLooking(dir), gpos);
-
-            // Rocket exhaust flare during the motor burn (first second of flight).
-            bool burning = kind == StoreKind.Rocket && age < 1.0;
-            flare.Visible = burning;
-            if (burning)
-            {
-                flare.GlobalTransform = new Transform3D(
-                    BasisLooking(dir), gpos - dir * 0.7f);
-            }
-        }
     }
 
     // Detonation effect (spec 0011 S5b rework 3 + turbulent fire/smoke polish):

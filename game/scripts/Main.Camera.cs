@@ -113,7 +113,11 @@ public partial class Main : Node3D
         || _damageTest
         || _camFixedOffset.HasValue
         || _chaseSwayEnabled
-        || _chaseOrbitRateDegPerSec != 0.0f;
+        || _chaseOrbitRateDegPerSec != 0.0f
+        || _cockpitLookKeyframes.Length > 0
+        || _cockpitLookSway.HasValue
+        || _cockpitFixateOffset.HasValue
+        || _cockpitFixateLatLon.HasValue;
 
     private bool IsHeadTrackingBypassed() => IsAutomatedCameraLocked();
 
@@ -146,6 +150,7 @@ public partial class Main : Node3D
         {
             return;
         }
+
         if (_cameraMode == CameraMode.Cockpit)
         {
             _cockpitLook.ApplyPanInput(yaw, pitch, PhysicsDt);
@@ -204,7 +209,10 @@ public partial class Main : Node3D
     {
         UpdateHeadTrackStatusOverlay(delta);
 
-        _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : 1.0f;
+        bool inBombBayView = _cameraMode == CameraMode.BombBay
+            && !(_camFixedOffset.HasValue
+                && PromoCameraModel.ShouldCutBombBayToImpact(_tick * PhysicsDt + _viewTimeOffset, _bombBayCutAtSec));
+        _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : inBombBayView ? 0.08f : 1.0f;
         if (_cameraMode != _lastCameraMode)
         {
             _cockpitViewStabilizer.Reset();
@@ -263,6 +271,12 @@ public partial class Main : Node3D
         if (_cameraMode == CameraMode.Track)
         {
             UpdateTrackCamera(delta);
+            return;
+        }
+
+        if (_cameraMode == CameraMode.BombBay)
+        {
+            UpdateBombBayCamera(delta);
             return;
         }
 
@@ -381,6 +395,12 @@ public partial class Main : Node3D
                 _camFixedSpawnFwd = horizFwd;
                 _camFixedSpawnUp = upDir;
                 _camFixedAnchorInitialized = true;
+            }
+
+            if (_cameraMode == CameraMode.BombBay
+                && !PromoCameraModel.ShouldCutBombBayToImpact(_tick * PhysicsDt + _viewTimeOffset, _bombBayCutAtSec))
+            {
+                return false;
             }
 
             Vec3 desiredLook = _viewPosition;
@@ -661,6 +681,72 @@ public partial class Main : Node3D
 
             float cockpitYawRad = headPose.IsActive ? (float)headPose.YawRad : (float)_cockpitLook.YawRadians;
             float cockpitPitchRad = headPose.IsActive ? (float)headPose.PitchRad : (float)_cockpitLook.PitchRadians;
+            double promoElapsedSec = _tick * PhysicsDt + _viewTimeOffset;
+            if (_cockpitFixateOffset.HasValue || _cockpitFixateLatLon.HasValue)
+            {
+                if (!_cockpitFixateTargetInitialized)
+                {
+                    if (_cockpitFixateLatLon is { } fixLl)
+                    {
+                        var geo = GlobeGeodesy.Geodetic.FromDegrees(fixLl.LatDeg, fixLl.LonDeg);
+                        Vec3 grid = new GlobeNavigation(_heightmap.Meta.Origin).ToGrid(geo);
+                        double gh = SampleCinemaGroundHeight(grid.X, grid.Y);
+                        _cockpitFixateTargetEnu = new Vec3(grid.X, grid.Y, gh + fixLl.UpFromGroundM);
+                    }
+                    else if (_cockpitFixateOffset is { } fixOff)
+                    {
+                        Vec3 acPos = _viewPosition;
+                        Vec3 rawFwd = _viewOrientation.Rotate(Vec3.UnitX);
+                        Vec3 horizFwd = new Vec3(rawFwd.X, rawFwd.Y, 0.0).NormalizedOrZero();
+                        if (horizFwd.LengthSquared < 1e-6)
+                        {
+                            horizFwd = Vec3.UnitY;
+                        }
+                        Vec3 horizRight = new Vec3(horizFwd.Y, -horizFwd.X, 0.0);
+                        double te = acPos.X + horizRight.X * fixOff.RightM + horizFwd.X * fixOff.FwdM;
+                        double tn = acPos.Y + horizRight.Y * fixOff.RightM + horizFwd.Y * fixOff.FwdM;
+                        double gh = SampleCinemaGroundHeight(te, tn);
+                        _cockpitFixateTargetEnu = new Vec3(te, tn, gh + fixOff.UpFromGroundM);
+                    }
+                    _cockpitFixateTargetInitialized = true;
+                }
+
+                Vector3 targetGodot = SimBridge.ToGodot(_cockpitFixateTargetEnu, _renderOrigin);
+                double blendIn = _cockpitFixateLatLon?.BlendInSec ?? _cockpitFixateOffset!.Value.BlendInSec;
+                double returnAt = _cockpitFixateLatLon?.ReturnAtSec ?? _cockpitFixateOffset!.Value.ReturnAtSec;
+                PromoCameraModel.ComputeCockpitFixationAngles(
+                    new Vec3(eye.X, eye.Y, eye.Z),
+                    new Vec3(targetGodot.X, targetGodot.Y, targetGodot.Z),
+                    new Vec3(-cockpitBasis.Z.X, -cockpitBasis.Z.Y, -cockpitBasis.Z.Z),
+                    new Vec3(cockpitBasis.X.X, cockpitBasis.X.Y, cockpitBasis.X.Z),
+                    new Vec3(cockpitBasis.Y.X, cockpitBasis.Y.Y, cockpitBasis.Y.Z),
+                    promoElapsedSec,
+                    blendIn,
+                    returnAt,
+                    _cockpitBaseYawRad,
+                    _cockpitBasePitchRad,
+                    out double fixYaw,
+                    out double fixPitch);
+                cockpitYawRad = (float)fixYaw;
+                cockpitPitchRad = (float)fixPitch;
+            }
+            else if (_cockpitLookKeyframes.Length > 0)
+            {
+                PromoCameraModel.EvaluateCockpitLookKeyframes(
+                    promoElapsedSec, _cockpitLookKeyframes, out double kfYaw, out double kfPitch);
+                cockpitYawRad = (float)kfYaw;
+                cockpitPitchRad = (float)kfPitch;
+            }
+            else if (_cockpitLookSway is { } sway)
+            {
+                PromoCameraModel.EvaluateCockpitLookSway(
+                    promoElapsedSec, _cockpitBaseYawRad, _cockpitBasePitchRad,
+                    sway.YawAmpDeg, sway.PitchAmpDeg, sway.PeriodSec,
+                    out double swYaw, out double swPitch);
+                cockpitYawRad = (float)swYaw;
+                cockpitPitchRad = (float)swPitch;
+            }
+
             Basis look = viewBasis.Rotated(viewBasis.Y, cockpitYawRad);
             look = look.Rotated(look.X, cockpitPitchRad + life.EyePitchRad);
             float totalRollRad = (cockpitLifeActive ? life.EyeRollRad : 0.0f)
@@ -773,6 +859,27 @@ public partial class Main : Node3D
 
         // Aim at the CoG so the aircraft stays centred at every orbit angle.
         _camera.LookAt(position, upHint);
+    }
+
+    private void UpdateBombBayCamera(double delta)
+    {
+        StepCockpitCameraImpulse(delta, inCockpit: false);
+        _aircraft.SetCockpitPanelOffset(Vector3.Zero);
+        if (_aircraft.TryGetBombBayCameraPose(out Vector3 posLocal, out Vector3 lookLocal, out float fovDeg))
+        {
+            Transform3D acXform = SimBridge.ToGodot(_viewOrientation, _viewPosition, _renderOrigin);
+            Vector3 camPos = acXform * posLocal;
+            Vector3 lookPos = acXform * lookLocal;
+            _camera.Fov = fovDeg;
+            _camera.GlobalPosition = camPos;
+            if ((lookPos - camPos).LengthSquared() > 1e-6f)
+            {
+                _camera.LookAt(lookPos, acXform.Basis.Y);
+            }
+            return;
+        }
+
+        UpdateChaseCamera(delta);
     }
 
 }

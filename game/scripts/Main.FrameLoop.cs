@@ -65,6 +65,13 @@ public partial class Main : Node3D
             _globeFlight is { } navigationFlight ? navigationFlight.TrueHeading / GlobeGeodesy.Degrees : null,
             _playerTarget,
             relHumidity);
+        double elapsedBaySec = _tick * PhysicsDt + _viewTimeOffset;
+        bool wantBombBayOpen = _bombBayStartOpen
+            || _cameraMode == CameraMode.BombBay
+            || (_bombBayOpenAtSec >= 0.0 && elapsedBaySec >= _bombBayOpenAtSec)
+            || (_sim.Stores.HasInternalStations && (_sim.Stores.IsTrainActive || _sim.Stores.FallingCount > 0));
+        _aircraft.SetBombBayOpen(wantBombBayOpen, delta);
+        _storeVisual.SetBombBayOpen(_aircraft.BombBayOpenFraction > 0.05f);
         _fleetContrails?.UpdateAircraft(_sim, _aircraft, _renderOrigin, playerXform);
         _aircraft.UpdateGroundContact(_ground, _renderOrigin, _sim.State.Position, _sim.GearPosition);
         UpdateStrikeTrucks();

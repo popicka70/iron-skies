@@ -30,6 +30,7 @@ related_specs:
   - "0027"
   - "0034"
   - "0036"
+  - "0054"
 ---
 
 # Flight & Landing Physics
@@ -56,11 +57,12 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
   - `ammunition.json` (22 cartridges, 9 belts) drives quadratic projectile drag (`DeterministicMath`), convergence harmonization, and AP/HE/Zerleger terminal ballistics (`BallisticHitResolver`).
   - `AirframeDamageState` tracks 32 hierarchical parts, fuel leaks/fires, and coolant/oil thermal seizure; `IsIntact` short-circuits intact aircraft so normal flight stays bit-identical.
   - All 26 `aircraft.json` declare sourced `vneIasMs`, `criticalMachLimit`, `limitLoadPositiveG/NegativeG`, `vfeFlapsMs`, `vleGearMs`. Synthetic wind-tunnel high-speed probes running bombers past `V_ne` set `StructuralEnvelopeEnabled = false`; MP clients set `AllowIrreversibleStructuralFailure = false` so only the server detaches wings.
+- **Intervalometer train bomb release (spec 0054):** `ReleaseMode.Train` (`StoreSystem.cs`) drops one store per `ReleaseIntervalSeconds` (`DefaultTrainIntervalSeconds = 0.50 s`, configurable via loadout JSON `"releaseMode": "train"` / `"releaseIntervalSeconds"`, CLI `--release-mode` / `--release-interval`, and `StoreSystem.ConfigureReleaseOverride`) with deterministic fixed-step cadence and zero heap allocations; heavy-bomber `loadouts.json` (`b17g`, `b24j`, `lancaster-b1`, `halifax-b3`) alternate port/starboard internal bays (including `20x250lb` / `24x250lb` sticks) while preserving `Salvo`/`Pairs`/`Single` bit-for-bit.
 
 ## Key Entry Points
 
 - Simulation step & structural limits: `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs`, `AirframeDamageState.cs`, `AirframeMassProperties.cs`
-- Ballistics & belts: `src/IronSkies.FlightModel/Combat/WeaponSystem.cs`, `BallisticHitResolver.cs`, `game/assets/weapons/ammunition.json`
+- Ballistics, belts & intervalometer stores: `src/IronSkies.FlightModel/Combat/WeaponSystem.cs`, `StoreSystem.cs`, `BallisticHitResolver.cs`, `game/assets/weapons/ammunition.json`
 - Aerodynamics & cruise stability: `src/IronSkies.FlightModel/Aero/AeroModel.cs`
 - Graded runway surface & landing tests: `RunwayGradeProfile.cs`, `LandingPhysicsTests.cs`, `InFlightStructuralFailureTests.cs`
 - AI senses & training: `Ai/PilotPerception.cs`, `Ai/PerceptionProfile.cs`, `Ai/CloudLineOfSightQuery.cs`, `Ai/PilotGPhysiology.cs`; throughput & RL bridge: `tools/sim_bench`, `tools/ai_training/`

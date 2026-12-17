@@ -15,6 +15,9 @@ public enum ReleaseMode
 
     /// <summary>Every remaining store of the next station (or all stations) at once.</summary>
     Salvo = 2,
+
+    /// <summary>Sequential intervalometer/stick release at <see cref="LoadoutDefinition.ReleaseIntervalSeconds"/> per store.</summary>
+    Train = 3,
 }
 
 /// <summary>
@@ -87,6 +90,13 @@ public sealed class LoadoutDefinition
     public required string Name { get; init; }
     public StoreStation[] Stations { get; init; } = Array.Empty<StoreStation>();
     public ReleaseMode ReleaseMode { get; init; } = ReleaseMode.Single;
+
+    /// <summary>
+    /// Time interval between consecutive releases in <see cref="ReleaseMode.Train"/> (seconds).
+    /// Zero uses <c>StoreSystem.DefaultTrainIntervalSeconds</c> (0.50 s = 2 bombs/s).
+    /// </summary>
+    public double ReleaseIntervalSeconds { get; init; } = 0.0;
+
     public WeaponAddition[] WeaponAdditions { get; init; } = Array.Empty<WeaponAddition>();
 
     /// <summary>Citation for the loadout (the aircraft's published fit).</summary>
@@ -97,6 +107,11 @@ public sealed class LoadoutDefinition
         if (string.IsNullOrWhiteSpace(Name))
         {
             throw new InvalidOperationException("A loadout needs a name.");
+        }
+
+        if (!double.IsFinite(ReleaseIntervalSeconds) || ReleaseIntervalSeconds < 0.0 || ReleaseIntervalSeconds > 10.0)
+        {
+            throw new InvalidOperationException($"{Name}: releaseIntervalSeconds must be in [0, 10].");
         }
 
         for (int i = 0; i < Stations.Length; i++)
