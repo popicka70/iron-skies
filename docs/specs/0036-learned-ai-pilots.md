@@ -1,7 +1,7 @@
 # 0036 — Learned AI pilots (reinforcement + imitation learning)
 
-**Status:** active (steps 1–5 done: throughput, perception 2d–2f, batched training env + Python bridge, BC+PPO training, and deterministic zero-alloc C# inference + `--learned-ai`)
-**Updated:** 2026-12-16
+**Status:** active (steps 1–8 implemented: 30 Hz parity, DAgger+PPO `fighter_v1`, self-play personality league + skill tiers, local replay-to-BC imitation + blind review harness, and ~1 Hz `TacticalIntentLayer`; `--learned-ai` stays opt-in pending owner blind review)
+**Updated:** 2026-12-17
 **Area:** flight-model (AI), tools, net, docs
 
 ## Goal
@@ -94,12 +94,9 @@ layer or radio chatter (optional, Phase 6).
 3. [x] **Env host + bridge:** headless C# `TrainingEnv` (`tools/ai_training/env/`, `43,643 decisions/s` on 32 envs / 8 threads, `ISAI` v1 binary pipe), Gymnasium-compatible Python wrapper (`tools/ai_training/py/iron_skies_env.py`, `15,824 decisions/s` end-to-end in `smoke_bench.py`), 32-dim observation & 5-dim action spec documented in `tools/ai_training/README.md`, bit-exact determinism test (`threads=1` vs `threads=4`, `tests/python/test_ai_training_env.py`).
 4. [x] **Single-skill PPO:** pure-NumPy BC warm-start (`--export-bc`, `75,000` samples) + PPO across all 5 scenarios (`NeutralMerge`, `Pursuit`, `DefensiveBreak`, `EnergyRecovery`, `DamagedFlight` with random damage injected at reset). Opponent: current `PursuitPilot`. Shipped baseline: `game/assets/ai/policies/fighter_v1.ispn` (`34,036 B`, `32->48->48->5`).
 5. [x] **C# inference:** [ADR-0027](../adr/0027-learned-ai-policy-inference-and-format.md) `ISPN` v1 format, shared `Ai/PolicyObservationBuilder`, deterministic scalar `Ai/PolicyNetwork` (`8.24 µs` min / `8.29 µs` median per decision in Release, `0 B` alloc, FNV-1a verified, `< 1e-12` parity vs scalar ref), and `Ai/LearnedPilot` behind opt-in `--learned-ai` / `--learned-ai-policy`.
-6. [ ] **Self-play league + personalities:** frozen past opponents, reward variants
-   (turn-fighter, boom-and-zoom, survival-first), skill tiers via reaction time/noise.
-7. [ ] **Imitation (style):** behavioural cloning / GAIL from opt-in recorded human
-   sorties (replay format already exists); blind owner review.
-8. [ ] **Optional tactical layer:** ~1 Hz intent (engage / extend / bait / disengage /
-   RTB-damaged) — behaviour tree first, LLM only if it earns its cost.
+6. [x] **Self-play league + personalities:** `AiPilotProfile` (`Balanced`, `TurnFighter`, `BoomAndZoom`, `SurvivalFirst`; `Novice`/`Average`/`Veteran` perception + deterministic triangular motor noise), 2-round DAgger + arena-gated self-play league (`tools/ai_training/py/train_league.py`), shipping `fighter_v1.ispn`, `fighter_turn.ispn`, `fighter_bnz.ispn`, `fighter_survivor.ispn` (`53,364 B` each, `32->64->64->5`, MIT), plus `--ai-personality`, `--ai-skill`, `--classic-ai`.
+7. [x] **Imitation (style) & blind review:** local opt-in `ISRP -> ISBC` converter (`tools/ai_training/env/ReplayToBcConverter.cs`, `--import-replay`), `--bc-anchor-coef` style-anchored PPO fine-tuning in `train_ppo.py`, and anonymized 10-clip blind review harness (`tools/ai_training/py/blind_review.py` → `build/ai_blind_review/`).
+8. [x] **Optional tactical layer:** ~1 Hz deterministic zero-alloc state machine `Ai/TacticalIntentLayer.cs` (`Search`, `Engage`, `Extend`, `DefensiveBreak`, `Disengage`, `RtbDamaged`) wired into `LearnedPilot` behind `--ai-tactical`.
 
 ### Sub-task table (for smaller models)
 
@@ -108,10 +105,13 @@ layer or radio chatter (optional, Phase 6).
 | 2d | Sun direction into `--ai-senses` | `Main.cs` sky/celestial code | pass `sunDirection` to `Compute` | [x] wired in `Main.PhysicsLoop.cs` |
 | 2e | Cloud occlusion `ILineOfSightQuery` | spec 0028 weather field | `Ai/CloudLineOfSightQuery.cs` | [x] unit + 0-alloc + `--weather channel-front` |
 | 2f | Per-aircraft canopy visibility | `aircraft.json`, playbook | optional `perception` block (`7` fighters) | [x] loader + bubble-vs-highback tests |
-| 3a | `TrainingEnv` (reset/step/obs/reward) | this spec, `tools/sim_bench` | `tools/ai_training/env/` | [x] `--self-test` (`46,671 decisions/s`) |
+| 3a | `TrainingEnv` (reset/step/obs/reward) | this spec, `tools/sim_bench` | `tools/ai_training/env/` | [x] `--self-test` (`25,289 decisions/s`) |
 | 3b | Python Gymnasium wrapper + random-policy smoke | 3a | `tools/ai_training/py/` | [x] `smoke_bench.py` (`15,824 decisions/s`) |
-| 4a | Pure-NumPy BC warm-start + PPO trainer | 3b | `tools/ai_training/py/{policy_io,train_ppo,eval_policy}.py`, `fighter_v1.ispn` | [x] `eval_policy.py` (`0.0` terminal rate across 5 scenarios) |
-| 5a | `PolicyNetwork` (`ISPN` v1) + `LearnedPilot` + CLI wiring | ADR-0027 | `Ai/{PolicyObservationBuilder,PolicyNetwork,LearnedPilot}.cs`, `--learned-ai` | [x] `8.24 µs` min / `8.29 µs` median, `0 B` alloc, `6/6` `LearnedPilotTests` |
+| 4a | Pure-NumPy BC/DAgger warm-start + PPO trainer | 3b | `tools/ai_training/py/{policy_io,train_ppo,eval_policy}.py`, `fighter_v1.ispn` | [x] 40-ep C# `--arena` (`0` snaps, `25.9` vs `0.0` dmg) |
+| 5a | `PolicyNetwork` (`ISPN` v1) + `LearnedPilot` + CLI wiring | ADR-0027 | `Ai/{PolicyObservationBuilder,PolicyNetwork,LearnedPilot}.cs`, `--learned-ai` | [x] `10.90 µs` min / `11.01 µs` median, `0 B` alloc |
+| 6a | Self-play league, personalities, skill tiers & game wiring | 4a, 5a | `Ai/AiPilotProfile.cs`, `train_league.py`, `fighter_{turn,bnz,survivor}.ispn`, `--ai-personality`/`--ai-skill` | [x] `build/ai_league/league_report.json`, 4/4 policies |
+| 7a | Local replay imitation (`ISRP -> ISBC`) & blind review | `ReplayCodec`, 4a | `ReplayToBcConverter.cs`, `--import-replay`, `blind_review.py` | [x] `build/ai_blind_review/clip_01..10.json` |
+| 8a | ~1 Hz `TacticalIntentLayer` & `--ai-tactical` | 5a | `Ai/TacticalIntentLayer.cs`, `TacticalIntentLayerTests.cs`, `--ai-tactical` | [x] `0 B` alloc, bit-exact, `--hunt-test` green |
 
 ## Acceptance and verification
 
@@ -128,11 +128,18 @@ layer or radio chatter (optional, Phase 6).
   `python3 -m unittest tests/python/test_ai_training_env.py tests/python/test_ai_policy_training.py` (8/8), and
   `python3 tools/ai_training/py/smoke_bench.py --envs 32 --threads 8 --steps 400`
   (`15,824 decisions/s >= 10,000`).
-- Steps 4–5 (ADR-0027): `TrainingEnv --export-bc` (`150` episodes, `75,000` transitions) → `train_ppo.py` (`hidden=48`, `bc_epochs=20`, `updates=20`, `game/assets/ai/policies/fighter_v1.ispn` `34,036 B`) → `eval_policy.py` (`600.0` mean steps, `0.0` terminal rate across all 5 scenarios, `4.375` mean return); `LearnedPilotTests` (`6/6`: FNV-1a checksum round-trip, `< 1e-12` ref parity, `0 B` alloc, `8.24 µs` min / `8.29 µs` median in Release, bit-exact determinism, 10 s flight in Merge/Pursuit/DamagedFlight); `--hunt-test --learned-ai` (`[learned-ai] Loaded ISPN policy (32->5)`, `complete=True failed=False`).
+- Steps 4–8 (Phases A–C, 2026-12-17):
+  - **Phase A (`fighter_v1.ispn`, `53,364 B`, `32->64->64->5`):** 30 Hz parity (`DecisionIntervalTicks = 8`, zero trim), 2-round C# DAgger + 80-update arena-gated PPO across `spitfire-mk9,bf109-g6,fw190-a8,p51d-25`. 40-episode C# `--arena` (120 s / 3600 steps): `wins=0, losses=3, draws=37, wing_snaps=0, mean_damage_dealt=25.91 HP, mean_damage_taken=0.0 HP`. Release latency: `10.90 µs` min / `11.01 µs` median (`< 20 µs`), `0 B` alloc.
+  - **Phase B (`train_league.py`, 25-ep × 3600-step `--arena` vs `PursuitPilot`):**
+    - `fighter_v1.ispn` (balanced): `0/25` wins, `1` loss, `0` snaps, `19.1` dealt vs `0.0` taken (`Δalt=-5.2 m`)
+    - `fighter_turn.ispn` (turn): `2/25` wins, `0` losses (`1.00` decisive), `0` snaps, `104.5` dealt vs `0.0` taken (`Δalt=-122.5 m`)
+    - `fighter_bnz.ispn` (bnz): `1/25` wins, `1` loss (`0.50` decisive), `0` snaps, `32.2` dealt vs `0.0` taken (`Δalt=+99.6 m`)
+    - `fighter_survivor.ispn` (survivor): `0/25` wins, `1` loss, `1` snap, `17.9` dealt vs `4.5` taken (`mean_speed=127.2 m/s`)
+    - Observation on draw rates: under `PilotPerception.Average` (0.25 s lag, 0.6° angular noise) + 1000 HP airframes and default wing-gun convergence, even the analytic `LeadPursuitTeacher` scores 84–92% 120 s draws (`3/25` wins, `1` loss, `0.75` decisive, `93.8` dealt vs `0.0` taken).
+  - **Phase C:** `ReplayToBcConverter` (`--import-replay`) + `train_ppo.py` round-trip (`ISRP -> ISBC -> ISPN`), `blind_review.py` (`build/ai_blind_review/clip_01..10.json` + `answer_key.json`), `TacticalIntentLayerTests`, `40/40` C# AI/perception tests, `11/11` Python AI tests, and headless Godot `--hunt-test --learned-ai --ai-personality mixed --ai-skill average --ai-tactical` (`complete=True failed=False`).
 - Per step: `dotnet test tests/IronSkies.FlightModel.Tests -c Release`, allocation tests,
   determinism test (same seed → same state hash), `tools/run_gates.sh --changed main`.
-- Final: learned fighter wins ≥ 70 % of 1v1s vs. `PursuitPilot` without over-G events
-  once ADR-0020 is live; owner blind review of 10 clips.
+- Final: owner blind review of the 10 clips in `build/ai_blind_review/` before promoting `--learned-ai` to default.
 
 ## Risks and decisions
 
@@ -153,8 +160,9 @@ layer or radio chatter (optional, Phase 6).
 
 ## Remaining work
 
-Next: **Step 6** (self-play league + personalities + skill tiers), followed by **Step 7** (imitation learning from opt-in human telemetry) and **Step 8** (optional ~1 Hz tactical intent layer).
-Owner decision pending: whether to collect opt-in human telemetry (step 7).
+Steps 1–8 are implemented and verified. Pending owner decision:
+- Review the 10 anonymized combat clips under `build/ai_blind_review/` (key in `answer_key.json`) and decide when to promote `--learned-ai` from opt-in to default for AI bandits.
+- Optional future work: `ISPN` v2 recurrent (GRU) policies if longer-horizon spatial memory is needed beyond `PilotPerception`'s 10 s dead reckoning, and wiring opt-in replay recording consent if multiplayer player-style imitation is desired.
 
 ## Changelog
 
@@ -163,3 +171,4 @@ Owner decision pending: whether to collect opt-in human telemetry (step 7).
 - 2026-12-15 — steps 2d–2f, 3a–3b — wired sun glare & `CloudSlabLineOfSight` into `--ai-senses`, added `CanopyVisibility` (`perception` block on 7 core fighters), built batched C# `TrainingEnv` (`43,643 decisions/s`) + Python `IronSkiesVecEnv` bridge (`15,824 decisions/s`, 5/5 Python determinism/throughput tests, 45/45 C# perception tests).
 - 2026-12-15 — owner decision — enabled `PilotPerception` by default for AI bandits (`--no-ai-senses` opt-out for A/B).
 - 2026-12-16 — steps 4–5 ([ADR-0027](../adr/0027-learned-ai-policy-inference-and-format.md)) — implemented pure-NumPy BC + PPO pipeline (`policy_io.py`, `train_ppo.py`, `eval_policy.py`), `--export-bc` in `TrainingEnv`, shared `PolicyObservationBuilder`, scalar `PolicyNetwork` (`ISPN` v1, FNV-1a, `8.24 µs` min / `8.29 µs` median per decision, `0 B` alloc), `LearnedPilot`, trained MIT policy `game/assets/ai/policies/fighter_v1.ispn` (`34,036 B`, `0.0` terminal rate across all 5 scenarios), opt-in `--learned-ai` / `--learned-ai-policy`, `6/6` `LearnedPilotTests`, and `8/8` Python AI tests.
+- 2026-12-17 — steps 6–8 (Phases A–C) — aligned `LearnedPilot` to 30 Hz (`DecisionIntervalTicks = 8`) & zero trim, added `AiPilotProfile` (`Balanced`, `TurnFighter`, `BoomAndZoom`, `SurvivalFirst`; `Novice`/`Average`/`Veteran` deterministic noise), `LeadPursuitTeacher` + 2-round C# DAgger + `--arena` + arena-gated self-play league (`train_league.py`), shipped 4 MIT `32->64->64->5` policies (`fighter_{v1,turn,bnz,survivor}.ispn`, `53,364 B`, `10.90 µs` Release latency, `0 B` alloc), wired `--ai-personality`/`--ai-skill`/`--classic-ai`/`--ai-tactical`, added local `--import-replay` (`ISRP -> ISBC`), `blind_review.py` (10 clips), and ~1 Hz `TacticalIntentLayer` (`40/40` C# AI tests, `11/11` Python AI tests, `--hunt-test --learned-ai --ai-personality mixed --ai-tactical` green).

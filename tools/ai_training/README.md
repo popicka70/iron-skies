@@ -103,10 +103,20 @@ python3 tools/ai_training/py/smoke_bench.py --envs 32 --threads 8 --steps 400
 # Run Python tests (bridge + ISPN I/O + PPO smoke test)
 python3 -m unittest tests/python/test_ai_training_env.py tests/python/test_ai_policy_training.py
 
-# Export behavioral-cloning dataset (ISBC v1) + train ISPN v1 policy with BC warm-start & PPO
-dotnet run -c Release --no-build --project tools/ai_training/env -- --export-bc /tmp/iron_skies_bc.isbc --bc-episodes 150 --max-steps 500
-python3 tools/ai_training/py/train_ppo.py --bc-data /tmp/iron_skies_bc.isbc --out game/assets/ai/policies/fighter_v1.ispn --envs 20 --threads 8 --rollout-steps 160 --updates 20 --bc-epochs 20
+# Export behavioral-cloning / DAgger dataset (ISBC v1) + train ISPN v1 policy with BC warm-start & arena-gated PPO
+dotnet run -c Release --no-build --project tools/ai_training/env -- --export-bc /tmp/iron_skies_bc.isbc --teacher lead --bc-episodes 250 --max-steps 1200 --aircraft-pool spitfire-mk9,bf109-g6,fw190-a8,p51d-25 --opponent-pool spitfire-mk9,bf109-g6,fw190-a8,p51d-25
+python3 tools/ai_training/py/train_ppo.py --bc-data /tmp/iron_skies_bc.isbc --out game/assets/ai/policies/fighter_v1.ispn --envs 32 --threads 8 --rollout-steps 256 --updates 25 --bc-epochs 40 --bc-anchor-coef 0.08 --arena-gate --hidden 64
+
+# Evaluate in headless C# arena (wins/losses/draws/wing_snaps/damage) or Python vec env
+dotnet run -c Release --no-build --project tools/ai_training/env -- --arena --policy game/assets/ai/policies/fighter_v1.ispn --episodes 40 --max-steps 3600 --threads 8
 python3 tools/ai_training/py/eval_policy.py --policy game/assets/ai/policies/fighter_v1.ispn
+
+# Self-play personality league (trains fighter_turn/bnz/survivor.ispn + round-robin report)
+python3 tools/ai_training/py/train_league.py
+
+# Local opt-in replay imitation (ISRP -> ISBC -> style-anchored PPO) & blind review clips
+dotnet run -c Release --no-build --project tools/ai_training/env -- --import-replay path/to/sortie.isrp --out /tmp/human_style.isbc
+python3 tools/ai_training/py/blind_review.py --clips 10 --max-steps 1800
 ```
 
 ## Policy Container (`ISPN` v1, ADR-0027)

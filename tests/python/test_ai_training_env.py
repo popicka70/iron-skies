@@ -139,9 +139,33 @@ class TrainingEnvBridgeTests(unittest.TestCase):
                 self.assertTrue(np.all(np.isfinite(rewards)))
                 self.assertEqual(term.dtype, np.bool_)
                 self.assertEqual(trunc.dtype, np.bool_)
+                self.assertIn("outcome", info)
+                self.assertEqual(info["outcome"].shape, (n,))
+                self.assertEqual(info["outcome"].dtype, np.uint8)
                 next_hashes = info["episode_hashes"]
                 self.assertFalse(np.array_equal(prev_hashes, next_hashes))
                 prev_hashes = next_hashes
+
+    def test_self_play_opponent_policy_and_reward_profiles(self) -> None:
+        pol_path = REPO_ROOT / "game" / "assets" / "ai" / "policies" / "fighter_v1.ispn"
+        for profile in ("balanced", "turn", "bnz", "survivor"):
+            with IronSkiesVecEnv(
+                num_envs=2,
+                threads=1,
+                max_steps=30,
+                reward_profile=profile,
+                opponent_policies=[pol_path],
+                opponent_policy_prob=1.0,
+                repo_root=REPO_ROOT,
+            ) as env:
+                obs, _ = env.reset(seed=888)
+                self.assertEqual(obs.shape, (2, OBS_DIM))
+                act = np.zeros((2, ACT_DIM), dtype=np.float32)
+                for _ in range(10):
+                    obs, rew, term, trunc, info = env.step(act)
+                    self.assertTrue(np.all(np.isfinite(obs)))
+                    self.assertTrue(np.all(np.isfinite(rew)))
+                    self.assertEqual(info["outcome"].dtype, np.uint8)
 
 
 if __name__ == "__main__":

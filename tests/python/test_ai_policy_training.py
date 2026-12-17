@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,9 +15,46 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools" / "ai_training" / "py"))
 
+from blind_review import generate_blind_review  # noqa: E402
 from iron_skies_env import ACT_DIM, OBS_DIM, ensure_training_env_dll  # noqa: E402
 from policy_io import ACT_LINEAR, ACT_TANH, PolicyData, PolicyLayerData, forward_ispn, load_ispn, save_ispn  # noqa: E402
-from train_ppo import train_ppo  # noqa: E402
+from train_ppo import run_arena_eval, train_ppo  # noqa: E402
+
+
+def _build_synthetic_isrp_v3(aircraft_id: str = "spitfire-mk9", frames: int = 32) -> bytes:
+    """Constructs a minimal valid ISRP v3 binary replay matching ReplayCodec.TryDecode."""
+    buf = bytearray()
+    buf.extend(b"ISRP")
+    buf.append(3)  # Version3
+    aid_bytes = aircraft_id.encode("utf-8")
+    buf.append(len(aid_bytes))  # 7-bit length (< 128)
+    buf.extend(aid_bytes)
+    buf.extend(struct.pack("<dd", 1.0 / 240.0, 1000.0))  # Dt, InitialHealth
+    # InitialState: Pos(3), Vel(3), Quat(4 north), AngVel(3), MassKg, FuelKg
+    inv_sqrt2 = 0.7071067811865475
+    buf.extend(
+        struct.pack(
+            "<15d",
+            0.0, 0.0, 2500.0,
+            0.0, 125.0, 0.0,
+            inv_sqrt2, inv_sqrt2, 0.0, 0.0,
+            0.0, 0.0, 0.0,
+            3400.0, 380.0,
+        )
+    )
+    buf.extend(struct.pack("<i", frames))
+    for _ in range(frames):
+        # 12 doubles + 2 bools
+        buf.extend(
+            struct.pack(
+                "<12dBB",
+                0.05, 0.02, 0.0, 0.85,  # elev, ail, rud, thr
+                0.0, 0.0, 0.5, 0.0,     # flaps, gear, rad, brake
+                0.0, 0.0, 0.0, 0.9,     # trims, mixture
+                0, 0,                   # fire, extinguish
+            )
+        )
+    return bytes(buf)
 
 
 class AiPolicyTrainingTests(unittest.TestCase):
@@ -56,21 +96,88 @@ class AiPolicyTrainingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_ispn(corrupt_path)
 
-    def test_shipped_fighter_v1_policy_is_valid_and_bounded(self) -> None:
-        policy_path = REPO_ROOT / "game" / "assets" / "ai" / "policies" / "fighter_v1.ispn"
-        self.assertTrue(policy_path.is_file(), f"Missing {policy_path}")
-        self.assertLessEqual(policy_path.stat().st_size, 2 * 1024 * 1024)
-        policy = load_ispn(policy_path)
-        self.assertEqual(policy.obs_dim, OBS_DIM)
-        self.assertEqual(policy.act_dim, ACT_DIM)
+    def test_all_shipped_personality_policies_are_valid_and_bounded(self) -> None:
+        for filename in (
+            "fighter_v1.ispn",
+            "fighter_turn.ispn",
+            "fighter_bnz.ispn",
+            "fighter_survivor.ispn",
+        ):
+            policy_path = REPO_ROOT / "game" / "assets" / "ai" / "policies" / filename
+            self.assertTrue(policy_path.is_file(), f"Missing {policy_path}")
+            self.assertLessEqual(policy_path.stat().st_size, 2 * 1024 * 1024)
+            policy = load_ispn(policy_path)
+            self.assertEqual(policy.obs_dim, OBS_DIM)
+            self.assertEqual(policy.act_dim, ACT_DIM)
 
-        obs = np.zeros((4, OBS_DIM), dtype=np.float64)
-        obs[:, 0] = 0.52
-        obs[:, 1] = 0.30
-        out = forward_ispn(policy, obs)
-        self.assertEqual(out.shape, (4, ACT_DIM))
-        self.assertTrue(np.all(np.isfinite(out)))
-        self.assertTrue(np.all(np.abs(out) <= 1.0))
+            obs = np.zeros((4, OBS_DIM), dtype=np.float64)
+            obs[:, 0] = 0.52
+            obs[:, 1] = 0.30
+            out = forward_ispn(policy, obs)
+            self.assertEqual(out.shape, (4, ACT_DIM))
+            self.assertTrue(np.all(np.isfinite(out)))
+            self.assertTrue(np.all(np.abs(out) <= 1.0))
+
+    def test_arena_evaluator_reports_valid_json(self) -> None:
+        policy_path = REPO_ROOT / "game" / "assets" / "ai" / "policies" / "fighter_v1.ispn"
+        summary = run_arena_eval(policy_path, episodes=5, max_steps=120, threads=2)
+        self.assertEqual(summary["episodes"], 5)
+        self.assertIn("win_rate", summary)
+        self.assertIn("decisive_win_rate", summary)
+        self.assertIn("damage_advantage_rate", summary)
+        self.assertIn("wing_snaps", summary)
+        self.assertIn("per_scenario", summary)
+
+    def test_import_replay_roundtrip_bc_ppo_and_blind_review_smoke(self) -> None:
+        dll = ensure_training_env_dll(REPO_ROOT)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            isrp_path = tmp_dir / "sample.isrp"
+            isbc_path = tmp_dir / "sample.isbc"
+            out_ispn = tmp_dir / "replayed.ispn"
+            isrp_path.write_bytes(_build_synthetic_isrp_v3())
+
+            subprocess.run(
+                [
+                    "dotnet",
+                    "exec",
+                    str(dll),
+                    "--import-replay",
+                    str(isrp_path),
+                    "--out",
+                    str(isbc_path),
+                ],
+                cwd=str(REPO_ROOT),
+                check=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self.assertTrue(isbc_path.is_file())
+            stats = train_ppo(
+                out_path=out_ispn,
+                bc_data_path=isbc_path,
+                seed=36007,
+                num_envs=2,
+                threads=1,
+                rollout_steps=8,
+                total_updates=1,
+                ppo_epochs=1,
+                minibatch_size=8,
+                bc_epochs=2,
+                bc_anchor_coef=0.05,
+                max_steps_per_ep=40,
+                hidden=16,
+            )
+            self.assertTrue(out_ispn.is_file())
+            self.assertTrue(np.isfinite(stats["bc_mse"]))
+
+            review_dir = tmp_dir / "blind"
+            res = generate_blind_review(review_dir, clips=2, max_steps=30, seed=36007)
+            self.assertEqual(res["clips"], 2)
+            self.assertTrue((review_dir / "clip_01.json").is_file())
+            self.assertTrue((review_dir / "clip_02.json").is_file())
+            key = json.loads((review_dir / "answer_key.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(key["clips"]), 2)
 
     def test_ppo_smoke_run_writes_valid_ispn(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

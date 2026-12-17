@@ -37,11 +37,11 @@ Spec 0036 requires learned fighter pilots (not LLMs) trained outside the engine 
 2. **Deterministic scalar C# inference (`src/IronSkies.FlightModel/Ai/`):**
    - `PolicyObservationBuilder` encodes the exact 32-dim observation vector shared with `tools/ai_training/env/EnvSlot.cs`.
    - `PolicyNetwork` loads, validates (magic, version, dimension chain, finite `double` values, FNV-1a checksum), and evaluates `ISPN` v1 files using fixed ascending index loops in scalar `double` and `DeterministicMath.Tanh`, with caller-supplied or instance pre-allocated ping-pong buffers (`0 B` step allocation, thread-safe when immutable `PolicyNetwork` is shared).
-   - `LearnedPilot` wraps `PolicyNetwork` + optional `PilotPerception`, matches `PursuitPilot.Compute(...)` ergonomics, runs policy evaluation at `DecisionIntervalTicks = 4` (15 Hz matching `TrainingEnv`), and outputs only `Controls`.
+   - `LearnedPilot` wraps `PolicyNetwork` + optional `PilotPerception` + optional ~1 Hz `TacticalIntentLayer`, matches `PursuitPilot.Compute(...)` ergonomics, runs policy evaluation at `DecisionIntervalTicks = 8` (30 Hz matching `TrainingEnv`), supports `AiPilotProfile` skill-tier deterministic motor noise, and outputs only `Controls`.
 
 3. **Game opt-in & authority:**
-   - Default AI behaviour (`PursuitPilot` + `PilotPerception`) stays untouched.
-   - Mission/CLI opt-in via `--learned-ai` and `--learned-ai-policy <path>` (default `res://assets/ai/policies/fighter_v1.ispn`).
+   - Default AI behaviour (`PursuitPilot` + `PilotPerception`) stays untouched (`--classic-ai` also explicitly forces classic AI).
+   - Mission/CLI opt-in via `--learned-ai`, `--learned-ai-policy <path>`, `--ai-personality <balanced|turn|bnz|survivor|mixed>`, `--ai-skill <novice|average|veteran>`, and `--ai-tactical`.
    - Authoritative server executes AI inference in multiplayer; clients never run policies.
 
 4. **Licensing & tracking:**
