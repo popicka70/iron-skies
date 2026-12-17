@@ -8,7 +8,7 @@ Headless, deterministic, batched 1v1 combat environment for training small learn
 
 ---
 
-## Observation Space (`float32[32]`, normalized)
+## Observation Space (`float32[40]`, normalized)
 
 Every contact observation comes strictly from `PilotPerception.Contact` (delayed by reaction time, subject to blind sectors, G blackout/tunnel vision, sun glare, cloud occlusion, wandering estimation noise, and 10 s dead-reckoned memory). When `!Known`, indices `22..31` are zero.
 
@@ -35,6 +35,14 @@ Every contact observation comes strictly from `PilotPerception.Contact` (delayed
 | `27` | Perceived range | `clamp(rangeM / 4000, 0, 1)` |
 | `28..30` | Perceived relative velocity (body frame) | `clamp(relVelBody.{X, Y, Z} / 200, -1, 1)` |
 | `31` | Memory staleness | `clamp(secondsSinceSeen / memorySeconds, 0, 1)` |
+| `32` | AGL altitude | `clamp(aglM / 2000, 0, 2)` |
+| `33` | 4 s terrain lookahead AGL | `clamp(projAgl4s / 1000, -1, 2)` |
+| `34` | $V_{NE}$ speed ratio | `clamp(easMs / vneIasMs, 0, 2)` |
+| `35` | $M_{crit}$ Mach ratio | `clamp(mach / criticalMachLimit, 0, 2)` |
+| `36` | Load factor limit ratio | `clamp(loadFactorG / (+|- limitG), -2, 2)` |
+| `37` | Thrust-to-weight ratio | `clamp(thrustN / (massKg * 9.81), 0, 2)` |
+| `38` | Stall speed margin | `clamp((easMs - vStall) / max(10, vStall), -1, 3)` |
+| `39` | Overspeed / flutter stress | `clamp(max(overstress * 4, flutterFatigue), 0, 2)` |
 
 ---
 
@@ -52,15 +60,18 @@ Every contact observation comes strictly from `PilotPerception.Contact` (delayed
 
 ---
 
-## Reset Scenarios (`0..4`)
+## Reset Scenarios (`0..7`, over `RollingTerrainGround`)
 
 | Id | Name | Setup |
 | --- | --- | --- |
-| `0` | `pursuit` | Agent astern of opponent (450–800 m), trimmed cruise |
-| `1` | `neutral_merge` | Head-on/offset merge (1,400–2,200 m), trimmed cruise |
+| `0` | `pursuit` | Agent astern of opponent (420–740 m), 900–3,600 m AGL trimmed cruise |
+| `1` | `neutral_merge` | Head-on/offset merge (1,000–2,100 m), 800–3,200 m AGL trimmed cruise |
 | `2` | `defensive_break` | Opponent 350–600 m astern and higher |
-| `3` | `energy_recovery` | Low airspeed (72–90 m/s), banked/pitched upset attitude |
-| `4` | `damaged_flight` | Seeded outer-wing damage, jammed aileron, or engine damage (non-fatal) |
+| `3` | `energy_recovery` | Low airspeed (72–90 m/s) climb/bank OR high-speed dive recovery |
+| `4` | `damaged_flight` | Seeded outer-wing damage, jammed aileron, or 40–65% engine power loss |
+| `5` | `low_alt_dogfight` | 280–850 m AGL over hilly/ridge terrain tiers |
+| `6` | `high_speed_dive_cap` | Steep -24° to -40° dive starting near 0.80–0.91 $V_{NE}$ / $M_{crit}$ |
+| `7` | `aerobatic_terrain_recovery` | Low-AGL (380–900 m) inverted dive or nose-high low-energy upset |
 
 ---
 
@@ -71,9 +82,8 @@ Every contact observation comes strictly from `PilotPerception.Contact` (delayed
 - Disciplined firing: `+0.12` (`range 55–420 m`, `leadAlign > 0.996`), `+0.04` (`range 55–460 m`, `leadAlign > 0.985`), `-0.004` outside solution
 - Closure progress: `clamp(deltaRangeM * 0.001, -0.04, +0.04)`
 - Ballistic damage dealt / taken: `+0.20` per HP dealt, `-0.06` (`-0.12` survival profile) per HP taken
-- Structural G protection: soft barrier `-1.2 * (peakLoadFrac - 0.76)` above `0.76 * limitG`, `-3.0 * maxOverG` above limit, `-50.0` immediate wing-snap penalty
-- Low-altitude & sink lookahead: `-0.15` (`alt < 500 m`), `-0.20` (`alt < 750 m` & `vz < -25 m/s`)
-- Terminal kill / loss: `+(80.0 + 25.0 * remFrac)` / `-60.0` (`-90.0` survival profile)
+- Structural G, overspeed ($V_{NE}$ / $M_{crit}$), & rolling-terrain protection: soft G barrier above `0.76 * limitG`, `-50.0` wing-snap penalty, progressive overspeed penalty above `0.82`–`1.00` stress + `-35.0` breach penalty, rolling-hill AGL (`< 240 m`) + 4 s lookahead (`< 260 m`) + low-AGL anti-Split-S shaping, `-140.0` ground-crash penalty (`< 35 m` AGL floor)
+- Terminal kill / loss: `+(80.0 + 25.0 * remFrac)` / `-80.0` (`-110.0` survival profile, `-140.0` ground crash)
 
 ---
 
@@ -81,11 +91,11 @@ Every contact observation comes strictly from `PilotPerception.Contact` (delayed
 
 Raw little-endian framing over `stdin` / `stdout` (all diagnostics go to `stderr`):
 
-- **Handshake (server → client, 12 B):** `magic=0x49415349 ("ISAI")`, `u8 version=1`, `u16 numEnvs`, `u8 obsDim=32`, `u8 actDim=5`, `3×u8 pad=0`.
+- **Handshake (server → client, 12 B):** `magic=0x49415349 ("ISAI")`, `u8 version=1`, `u16 numEnvs`, `u8 obsDim=40`, `u8 actDim=5`, `3×u8 pad=0`.
 - **Reset (client → server):** `u8 op=1`, `u64[N] seeds`, `u8[N] scenarioOverrides` (`255` = default scenario).
-  - **Response:** `f32[N*32] obs`, `u64[N] stateHashes`.
+  - **Response:** `f32[N*40] obs`, `u64[N] stateHashes`.
 - **Step (client → server):** `u8 op=2`, `f32[N*5] actions`.
-  - **Response:** `f32[N*32] obs`, `f32[N] rewards`, `u8[N] terminated`, `u8[N] truncated`, `u64[N] episodeHashes`.
+  - **Response:** `f32[N*40] obs`, `f32[N] rewards`, `u8[N] terminated`, `u8[N] truncated`, `u64[N] episodeHashes`.
   - Slots automatically reset on `terminated || truncated`, returning the post-reset initial observation and the completed episode's final `episodeHash`.
 - **Close (client → server):** `u8 op=3`.
 
@@ -104,14 +114,14 @@ python3 tools/ai_training/py/smoke_bench.py --envs 32 --threads 8 --steps 400
 # Run Python tests (bridge + ISPN I/O + PPO smoke test)
 python3 -m unittest tests/python/test_ai_training_env.py tests/python/test_ai_policy_training.py
 
-# Autonomous 4-stage RL + self-play curriculum (zero human demonstrations -> fighter_v1.ispn)
+# Autonomous 5-stage RL + self-play curriculum (zero human demonstrations -> fighter_v1.ispn)
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -u tools/ai_training/py/train_autonomous.py
 
-# Stage-4 self-play personality league (trains fighter_turn/bnz/survivor.ispn + round-robin report)
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -u tools/ai_training/py/train_league.py --updates 100 --arena-episodes 40
+# Stage-5 self-play personality league (trains fighter_turn/bnz/survivor.ispn + round-robin report)
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -u tools/ai_training/py/train_league.py --updates 100 --arena-episodes 48
 
-# Evaluate in headless C# arena (wins/losses/draws/wing_snaps/damage/mean_fire_ratio) or Python vec env
-dotnet run -c Release --no-build --project tools/ai_training/env -- --arena --policy game/assets/ai/policies/fighter_v1.ispn --episodes 40 --max-steps 3600 --threads 8
+# Evaluate in headless C# arena (wins/losses/draws/wing_snaps/ground_crashes/overspeed_episodes/mean_fire_ratio)
+dotnet run -c Release --no-build --project tools/ai_training/env -- --arena --policy game/assets/ai/policies/fighter_v1.ispn --episodes 48 --max-steps 3600 --threads 8
 python3 tools/ai_training/py/eval_policy.py --policy game/assets/ai/policies/fighter_v1.ispn
 
 # Render 4-panel visual flight diagnostics (build/ai_visual_review/*.png) & blind review clips
