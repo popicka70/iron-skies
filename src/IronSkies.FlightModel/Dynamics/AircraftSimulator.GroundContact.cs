@@ -30,6 +30,10 @@ public sealed partial class AircraftSimulator
     /// <summary>True once a survivable water landing / ditching contact has occurred (Spec 0027 Phase 4).</summary>
     public bool IsDitched { get; private set; }
 
+    /// <summary>Terrain elevation in metres MSL at the specified local ENU point (zero allocations).</summary>
+    public double GroundHeightAt(double eastMeters, double northMeters) =>
+        _ground.HeightAt(eastMeters, northMeters);
+
     /// <summary>Sets gear hydraulics integrity in <c>[0, 1]</c>; below 0.25 prevents incomplete gear from reaching downlock.</summary>
     public void SetGearHydraulicsIntegrity(double integrity) =>
         GearHydraulicsIntegrity = DeterministicMath.Clamp(integrity, 0.0, 1.0);
