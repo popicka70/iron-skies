@@ -255,6 +255,8 @@ class TestCaptureShowcaseClip(unittest.TestCase):
             "promo-hi-edinburgh-spitfire14",
             "promo-hi-cologne-ju88",
             "promo-hi-marseille-tempest",
+            "promo-dam-breach-flood",
+            "promo-bridge-collapse",
         )
         for preset in promo_presets:
             self.assertIn(preset, listed.stdout)
