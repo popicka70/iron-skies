@@ -16,6 +16,7 @@ public sealed class LearnedPilot
     private readonly double[] _netScratchA;
     private readonly double[] _netScratchB;
     private readonly double _actionNoiseSigma;
+    private readonly TacticalIntentLayer? _tactical;
 
     private DeterministicRandom _noiseRng;
     private Controls _heldControls;
@@ -28,7 +29,8 @@ public sealed class LearnedPilot
         PilotPerception? perception = null,
         int decisionIntervalTicks = AiPilotProfile.DefaultDecisionIntervalTicks,
         double actionNoiseSigma = 0.0,
-        ulong noiseSeed = 0x0036_0A15UL)
+        ulong noiseSeed = 0x0036_0A15UL,
+        TacticalIntentLayer? tactical = null)
     {
         _network = network ?? throw new ArgumentNullException(nameof(network));
         if (network.ObsDim < PolicyObservationBuilder.ObservationDim ||
@@ -41,6 +43,7 @@ public sealed class LearnedPilot
         }
 
         Perception = perception;
+        _tactical = tactical;
         DecisionIntervalTicks = System.Math.Max(1, decisionIntervalTicks);
         _actionNoiseSigma = double.IsFinite(actionNoiseSigma) && actionNoiseSigma > 0.0
             ? actionNoiseSigma
@@ -57,18 +60,22 @@ public sealed class LearnedPilot
         PolicyNetwork network,
         AiPilotProfile profile,
         PilotPerception? perception = null,
-        ulong noiseSeed = 0x0036_0A15UL)
+        ulong noiseSeed = 0x0036_0A15UL,
+        TacticalIntentLayer? tactical = null)
         : this(
             network,
             perception,
             profile.DecisionIntervalTicks,
             profile.ActionNoiseSigma,
-            noiseSeed)
+            noiseSeed,
+            tactical)
     {
     }
 
     public PolicyNetwork Network => _network;
     public PilotPerception? Perception { get; }
+    public TacticalIntentLayer? Tactical => _tactical;
+    public TacticalIntent CurrentIntent => _tactical?.CurrentIntent ?? (Searching ? TacticalIntent.Search : TacticalIntent.Engage);
     public int DecisionIntervalTicks { get; }
     public double ActionNoiseSigma => _actionNoiseSigma;
     public bool FireRequested { get; private set; }
@@ -95,6 +102,37 @@ public sealed class LearnedPilot
         Vec3 toTarget = localDisplacement ?? (target.Position - selfState.Position);
         UpdatePerception(in selfState, selfSim.Telemetry.LoadFactorG, toTarget, target.VelocityEnu, dt,
             sunDirection, lineOfSight);
+
+        bool tacticalOverride = false;
+        PerceivedContact contact = default;
+        if (_tactical is not null)
+        {
+            contact = ResolveContactForTactical(toTarget, target.VelocityEnu - selfState.VelocityEnu);
+            double healthNorm = selfSim.Health / DeterministicMath.Max(1.0, selfSim.Definition.StructuralHealth);
+            double engine0 = selfSim.AirframeDamage.EngineIntegrityAt(0);
+            double leftWing = 0.5 * (selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerL)
+                + selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingOuterL));
+            double rightWing = 0.5 * (selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingInnerR)
+                + selfSim.AirframeDamage.GetIntegrity(AirframePartId.WingOuterR));
+            tacticalOverride = _tactical.Update(
+                in selfState,
+                selfSim.Telemetry.SpeedMs,
+                healthNorm,
+                engine0,
+                0.5 * (leftWing - rightWing),
+                selfSim.Weapons.TotalAmmo,
+                in contact,
+                dt);
+        }
+
+        if (tacticalOverride)
+        {
+            _heldControls = _tactical!.ComputeTacticalControls(in selfState, in contact);
+            _lastThrottle = _heldControls.Throttle;
+            FireRequested = false;
+            _ticksUntilEval = 0;
+            return _heldControls;
+        }
 
         if (_ticksUntilEval <= 0)
         {
@@ -133,6 +171,19 @@ public sealed class LearnedPilot
         Vec3 toTarget = localDisplacement ?? (target.Position - self.Position);
         UpdatePerception(in self, loadFactorG, toTarget, target.VelocityEnu, dt,
             sunDirection, lineOfSight);
+
+        if (_tactical is not null)
+        {
+            PerceivedContact tacContact = ResolveContactForTactical(toTarget, target.VelocityEnu - self.VelocityEnu);
+            if (_tactical.Update(in self, self.VelocityEnu.Length, 1.0, 1.0, 0.0, 100, in tacContact, dt))
+            {
+                _heldControls = _tactical.ComputeTacticalControls(in self, in tacContact);
+                _lastThrottle = _heldControls.Throttle;
+                FireRequested = false;
+                _ticksUntilEval = 0;
+                return _heldControls;
+            }
+        }
 
         if (_ticksUntilEval <= 0)
         {
@@ -194,6 +245,21 @@ public sealed class LearnedPilot
         }
 
         return _heldControls;
+    }
+
+    private PerceivedContact ResolveContactForTactical(Vec3 toTarget, Vec3 relVel)
+    {
+        if (Perception is not null)
+        {
+            return Perception.Contact;
+        }
+
+        return new PerceivedContact(
+            Known: true,
+            Visible: true,
+            RelativePosition: toTarget,
+            RelativeVelocity: relVel,
+            SecondsSinceSeen: 0.0);
     }
 
     private void UpdatePerception(

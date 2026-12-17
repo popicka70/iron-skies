@@ -12,6 +12,8 @@ internal static class Program
         bool selfTest = false;
         bool arena = false;
         string? exportBcPath = null;
+        string? importReplayPath = null;
+        string? outPath = null;
         string? daggerPolicyPath = null;
         string? policyPath = null;
         string? jsonOutPath = null;
@@ -22,6 +24,7 @@ internal static class Program
         int numEnvs = 16;
         int threads = 1;
         int maxSteps = 30 * 60;
+        string? aircraftOverride = null;
         string aircraft = "spitfire-mk9";
         string opponent = "bf109-g6";
         string[]? aircraftPool = null;
@@ -60,6 +63,12 @@ internal static class Program
                 case "--export-bc" when i + 1 < args.Length:
                     exportBcPath = args[++i];
                     break;
+                case "--import-replay" when i + 1 < args.Length:
+                    importReplayPath = args[++i];
+                    break;
+                case "--out" when i + 1 < args.Length:
+                    outPath = args[++i];
+                    break;
                 case "--dagger-policy" when i + 1 < args.Length:
                     daggerPolicyPath = args[++i];
                     break;
@@ -80,6 +89,7 @@ internal static class Program
                     break;
                 case "--aircraft" when i + 1 < args.Length:
                     aircraft = args[++i];
+                    aircraftOverride = aircraft;
                     break;
                 case "--opponent" when i + 1 < args.Length:
                     opponent = args[++i];
@@ -139,6 +149,17 @@ internal static class Program
             }
 
             return ArenaEvaluator.Run(config, policyPath, Math.Max(1, arenaEpisodes), seed, jsonOutPath);
+        }
+
+        if (importReplayPath is not null)
+        {
+            if (string.IsNullOrWhiteSpace(outPath))
+            {
+                Console.Error.WriteLine("--import-replay requires --out <path.isbc>");
+                return 1;
+            }
+
+            return ReplayToBcConverter.Convert(assetsRoot, importReplayPath, outPath, aircraftOverride);
         }
 
         if (exportBcPath is not null)

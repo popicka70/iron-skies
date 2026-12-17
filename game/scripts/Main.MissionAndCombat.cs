@@ -495,7 +495,12 @@ public partial class Main : Node3D
                     ? new PursuitPilot(perception)
                     : new PursuitPilot(),
                 LearnedPilot = enemyPolicy is not null
-                    ? new LearnedPilot(enemyPolicy, aiProfile, perception, noiseSeed: 0x0036_A100UL + (ulong)i)
+                    ? new LearnedPilot(
+                        enemyPolicy,
+                        aiProfile,
+                        perception,
+                        noiseSeed: 0x0036_A100UL + (ulong)i,
+                        tactical: _aiTactical ? new TacticalIntentLayer() : null)
                     : null,
             });
         }
