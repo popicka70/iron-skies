@@ -19,7 +19,8 @@ public readonly record struct EpisodeStats(
     int OverGSteps,
     bool WingSnap,
     double MeanSpeedMs,
-    double MeanAltDeltaM);
+    double MeanAltDeltaM,
+    int FireSteps);
 
 /// <summary>
 /// One deterministic, self-contained 1v1 combat environment slot.
@@ -68,6 +69,7 @@ public sealed class EnvSlot
     private double _epSpeedSum;
     private double _epAltDeltaSum;
     private double _epInitialAlt;
+    private int _epFireSteps;
 
     public EnvSlot(
         AircraftDefinition agentDef,
@@ -128,6 +130,10 @@ public sealed class EnvSlot
         double throttle = DeterministicMath.Clamp((SanitizeAction(actions[3]) + 1.0) * 0.5, 0.0, 1.0);
         bool fire = actions[4] > 0.0f;
         _lastThrottle = throttle;
+        if (fire && _agentSim.Weapons.TotalAmmo > 0)
+        {
+            _epFireSteps++;
+        }
 
         // Zero trim matches LearnedPilot & PursuitPilot in live game physics.
         var agentControls = new Controls(
@@ -145,6 +151,8 @@ public sealed class EnvSlot
             Fire: fire);
 
         double maxOverG = 0.0;
+        double peakLoadFrac = 0.0;
+        bool stepWingSnap = false;
         double limitG = _activeAgentDef.LimitLoadPositiveG > 0.0 ? _activeAgentDef.LimitLoadPositiveG : 7.5;
         double negLimitG = _activeAgentDef.LimitLoadNegativeG < 0.0 ? _activeAgentDef.LimitLoadNegativeG : -3.5;
 
@@ -179,12 +187,18 @@ public sealed class EnvSlot
             if (stepOverG && detachedAfter != detachedBefore)
             {
                 _epWingSnap = true;
+                stepWingSnap = true;
             }
 
             Controls oppControls;
             if (_oppSim.Destroyed)
             {
                 oppControls = new Controls(GearDown: 0.0, Mixture: 0.9);
+            }
+            else if (_config.CurriculumMode == CurriculumMode.GunneryDrone
+                && _scenario != TrainingScenario.DamagedFlight)
+            {
+                oppControls = ComputeDroneControls(_oppSim, _decisionStep, _episodeSeed);
             }
             else if (_oppLearnedPilot is not null)
             {
@@ -220,6 +234,14 @@ public sealed class EnvSlot
             _oppTarget.Velocity = _oppSim.State.VelocityEnu;
             _oppTarget.Orientation = _oppSim.State.Orientation;
 
+            if (g > 0.0)
+            {
+                peakLoadFrac = DeterministicMath.Max(peakLoadFrac, g / limitG);
+            }
+            else if (g < 0.0)
+            {
+                peakLoadFrac = DeterministicMath.Max(peakLoadFrac, g / negLimitG);
+            }
             if (g > limitG)
             {
                 maxOverG = DeterministicMath.Max(maxOverG, g - limitG);
@@ -249,7 +271,7 @@ public sealed class EnvSlot
         bool term = agentDead || oppDead;
         bool trunc = !term && _decisionStep >= _config.MaxDecisionSteps;
 
-        reward = (float)ComputeReward(agentDead, oppDead, maxOverG, fire);
+        reward = (float)ComputeReward(agentDead, oppDead, maxOverG, peakLoadFrac, stepWingSnap, fire);
         terminated = (agentDead, oppDead) switch
         {
             (false, false) => (byte)0,
@@ -275,7 +297,8 @@ public sealed class EnvSlot
                 OverGSteps: _epOverGSteps,
                 WingSnap: _epWingSnap,
                 MeanSpeedMs: _epSpeedSum / steps,
-                MeanAltDeltaM: _epAltDeltaSum / steps);
+                MeanAltDeltaM: _epAltDeltaSum / steps,
+                FireSteps: _epFireSteps);
 
             _episodeSeed = EpisodeHashing.SplitMix64(_episodeSeed);
             ResetInternal();
@@ -300,7 +323,32 @@ public sealed class EnvSlot
         AircraftState agentState;
         AircraftState oppState;
         double oppHeading;
-        switch (_scenario)
+        TrainingScenario spawnScenario = _scenario;
+        if (_config.CurriculumMode == CurriculumMode.GunneryDrone
+            && _scenario != TrainingScenario.DamagedFlight)
+        {
+            double dist = 140.0 + rng.NextDouble() * 160.0;
+            double lateral = (rng.NextDouble() - 0.5) * 70.0;
+            double altDelta = (rng.NextDouble() - 0.5) * 50.0;
+            oppHeading = (rng.NextDouble() - 0.5) * 0.25;
+            double oppSpeed = baseSpeed * (0.88 + rng.NextDouble() * 0.10);
+            agentState = AircraftState.CreateAirborne(_activeAgentDef, baseAlt, baseSpeed, 0.0, 0.0, 0.0);
+            oppState = AircraftState.CreateAirborne(_activeOppDef, baseAlt + altDelta, oppSpeed,
+                oppHeading, lateral, dist);
+        }
+        else if (_config.CurriculumMode == CurriculumMode.Gunnery
+            && (_scenario == TrainingScenario.Pursuit || _scenario == TrainingScenario.NeutralMerge))
+        {
+            double dist = 160.0 + rng.NextDouble() * 220.0;
+            double lateral = (rng.NextDouble() - 0.5) * 140.0;
+            double altDelta = (rng.NextDouble() - 0.5) * 100.0;
+            oppHeading = (rng.NextDouble() - 0.5) * 0.55;
+            double oppSpeed = baseSpeed * (0.90 + rng.NextDouble() * 0.12);
+            agentState = AircraftState.CreateAirborne(_activeAgentDef, baseAlt, baseSpeed, 0.0, 0.0, 0.0);
+            oppState = AircraftState.CreateAirborne(_activeOppDef, baseAlt + altDelta, oppSpeed,
+                oppHeading, lateral, dist);
+        }
+        else switch (spawnScenario)
         {
             case TrainingScenario.Pursuit:
             {
@@ -445,6 +493,7 @@ public sealed class EnvSlot
         _epSpeedSum = 0.0;
         _epAltDeltaSum = 0.0;
         _epInitialAlt = _agentSim.State.Position.Z;
+        _epFireSteps = 0;
         _episodeHash = EpisodeHashing.MixUInt64(EpisodeHashing.FnvOffsetBasis, _episodeSeed);
         MixStepHash();
         _hasValidReset = true;
@@ -473,7 +522,7 @@ public sealed class EnvSlot
         _agentTarget.Health = _agentSim.Health;
     }
 
-    private double ComputeReward(bool agentDead, bool oppDead, double maxOverG, bool fire)
+    private double ComputeReward(bool agentDead, bool oppDead, double maxOverG, double peakLoadFrac, bool stepWingSnap, bool fire)
     {
         RewardProfile profile = _config.RewardProfile;
         double r = (_scenario == TrainingScenario.Pursuit || _scenario == TrainingScenario.NeutralMerge)
@@ -490,23 +539,33 @@ public sealed class EnvSlot
         Vec3 leadPos = toOpp + relVel * leadTime;
         double leadDist = leadPos.Length;
         double leadAlign = leadDist > 1e-6 ? fwd.Dot(leadPos / leadDist) : 0.0;
+        Vec3 oppFwd = _oppSim.State.Orientation.Rotate(Vec3.UnitX);
+        bool behindTarget = range > 1e-6 && oppFwd.Dot(toOpp / range) > 0.35;
 
         r += 0.005 * DeterministicMath.Max(0.0, align);
-        if (range >= 80.0 && range <= 420.0 && leadAlign > 0.99)
+        double leadPos4 = leadAlign > 0.0 ? leadAlign * leadAlign * leadAlign * leadAlign : 0.0;
+        if (range < 900.0)
         {
-            r += 0.035;
+            r += 0.025 * leadPos4;
         }
-        if (range >= 80.0 && range <= 720.0 && leadAlign > 0.985)
+        if (range >= 70.0 && range <= 380.0 && leadAlign > 0.95)
         {
-            r += 0.025;
-            if (fire && _agentSim.Weapons.TotalAmmo > 0)
+            r += behindTarget ? 0.045 : 0.030;
+        }
+        if (fire && _agentSim.Weapons.TotalAmmo > 0)
+        {
+            if (range >= 55.0 && range <= 420.0 && leadAlign > 0.996)
             {
-                r += 0.015;
+                r += 0.12;
             }
-        }
-        else if (fire && (range > 850.0 || leadAlign < 0.93))
-        {
-            r -= 0.004;
+            else if (range >= 55.0 && range <= 460.0 && leadAlign > 0.985)
+            {
+                r += 0.04;
+            }
+            else if (range > 550.0 || leadAlign < 0.95)
+            {
+                r -= 0.004;
+            }
         }
 
         r += DeterministicMath.Clamp((_prevRangeM - range) * 0.001, -0.04, 0.04);
@@ -519,21 +578,29 @@ public sealed class EnvSlot
         _epDamageDealt += oppDmg;
         _epDamageTaken += agentDmg;
 
-        r += oppDmg * 0.03;
-        r -= agentDmg * (profile == RewardProfile.SurvivalFirst ? 0.06 : 0.03);
+        r += oppDmg * 0.20;
+        r -= agentDmg * (profile == RewardProfile.SurvivalFirst ? 0.12 : 0.06);
 
+        if (peakLoadFrac > 0.76)
+        {
+            r -= 1.2 * (peakLoadFrac - 0.76);
+        }
         if (maxOverG > 0.0)
         {
-            r -= 0.25 * maxOverG;
+            r -= 3.0 * maxOverG;
+        }
+        if (stepWingSnap)
+        {
+            r -= 50.0;
         }
 
         if (_agentSim.State.Position.Z < 500.0)
         {
-            r -= 0.12;
+            r -= 0.15;
         }
         if (_agentSim.State.Position.Z < 750.0 && _agentSim.State.VelocityEnu.Z < -25.0)
         {
-            r -= 0.15;
+            r -= 0.20;
         }
 
         // Personality reward shaping (Spec 0036 Step 6).
@@ -542,7 +609,7 @@ public sealed class EnvSlot
         {
             if (range < 750.0 && leadAlign > 0.90 && speed > 80.0)
             {
-                r += 0.012;
+                r += 0.020;
             }
         }
         else if (profile == RewardProfile.BoomAndZoom)
@@ -552,22 +619,21 @@ public sealed class EnvSlot
             double oppEnergy = _oppSim.State.Position.Z + (oppSpeed * oppSpeed) / 19.62;
             if (agentEnergy > oppEnergy && speed > 130.0)
             {
-                r += 0.012;
+                r += 0.020;
             }
             else if (speed < 90.0)
             {
-                r -= 0.012;
+                r -= 0.020;
             }
         }
         else if (profile == RewardProfile.SurvivalFirst)
         {
             if (range < 700.0 && range > 1e-6)
             {
-                Vec3 oppFwd = _oppSim.State.Orientation.Rotate(Vec3.UnitX);
                 double oppThreatAlign = oppFwd.Dot(-toOpp / range);
                 if (oppThreatAlign < 0.965)
                 {
-                    r += 0.012;
+                    r += 0.020;
                 }
             }
         }
@@ -576,12 +642,12 @@ public sealed class EnvSlot
             _decisionStep / (double)Math.Max(1, _config.MaxDecisionSteps), 0.0, 1.0);
         if (oppDead)
         {
-            r += 30.0 + 10.0 * remFrac;
+            r += 80.0 + 25.0 * remFrac;
         }
 
         if (agentDead)
         {
-            r -= profile == RewardProfile.SurvivalFirst ? 60.0 : 30.0;
+            r -= profile == RewardProfile.SurvivalFirst ? 90.0 : 60.0;
         }
 
         return r;
@@ -685,6 +751,30 @@ public sealed class EnvSlot
             0.0,
             target.MaxHealth);
         sim.Health = target.Health;
+    }
+
+    private static Controls ComputeDroneControls(AircraftSimulator oppSim, int decisionStep, ulong seed)
+    {
+        AircraftState s = oppSim.State;
+        Vec3 fwd = s.Orientation.Rotate(Vec3.UnitX);
+        Vec3 right = s.Orientation.Rotate(Vec3.UnitY);
+        Vec3 up = -s.Orientation.Rotate(Vec3.UnitZ);
+        double pitch = DeterministicMath.Atan2(fwd.Z, DeterministicMath.Sqrt(fwd.X * fwd.X + fwd.Y * fwd.Y));
+        double bank = DeterministicMath.Atan2(-right.Z, up.Z);
+        double phase = (decisionStep * TrainingConfig.DecisionDt) * 0.55 + (seed & 7UL) * 0.8;
+        double targetBank = 0.42 * DeterministicMath.Sin(phase);
+        double aileron = DeterministicMath.Clamp((targetBank - bank) * 1.8 - s.AngularVelocityBody.X * 0.35, -1.0, 1.0);
+        double elevator = DeterministicMath.Clamp((0.02 - pitch) * 2.2 - s.AngularVelocityBody.Y * 0.55 + 0.14 * DeterministicMath.Abs(DeterministicMath.Sin(targetBank)), -0.6, 0.7);
+        double rudder = DeterministicMath.Clamp(-oppSim.Telemetry.BetaRad - s.AngularVelocityBody.Z * 0.4, -0.5, 0.5);
+        return new Controls(
+            Elevator: elevator,
+            Aileron: aileron,
+            Rudder: rudder,
+            Throttle: 0.85,
+            GearDown: 0.0,
+            Radiator: 0.5,
+            Mixture: 0.9,
+            Fire: false).Clamped();
     }
 
     private static double SanitizeAction(float a) =>

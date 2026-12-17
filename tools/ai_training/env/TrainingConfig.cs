@@ -19,6 +19,14 @@ public enum RewardProfile : byte
     SurvivalFirst = 3,
 }
 
+/// <summary>Curriculum spawn variants for autonomous RL stages (Spec 0036).</summary>
+public enum CurriculumMode : byte
+{
+    Standard = 0,
+    Gunnery = 1,
+    GunneryDrone = 2,
+}
+
 /// <summary>Immutable configuration for a batched <see cref="BatchRunner"/> session.</summary>
 public sealed record TrainingConfig
 {
@@ -37,6 +45,7 @@ public sealed record TrainingConfig
     public IReadOnlyList<string>? OpponentPool { get; init; }
     public TrainingScenario DefaultScenario { get; init; } = TrainingScenario.NeutralMerge;
     public RewardProfile RewardProfile { get; init; } = RewardProfile.Balanced;
+    public CurriculumMode CurriculumMode { get; init; } = CurriculumMode.Standard;
     public bool OpponentPerceives { get; init; } = true;
     public IReadOnlyList<string>? OpponentPolicyPaths { get; init; }
     public double OpponentPolicyProb { get; init; } = 0.0;

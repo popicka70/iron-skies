@@ -102,6 +102,7 @@ internal static class ArenaEvaluator
         double totalSteps = 0.0;
         double totalSpeed = 0.0;
         double totalAltDelta = 0.0;
+        double totalFireSteps = 0.0;
 
         var perScenario = new Dictionary<string, object>(5);
         for (int s = 0; s < 5; s++)
@@ -175,6 +176,7 @@ internal static class ArenaEvaluator
             totalSteps += r.Steps;
             totalSpeed += r.MeanSpeedMs;
             totalAltDelta += r.MeanAltDeltaM;
+            totalFireSteps += r.FireSteps;
         }
 
         int decisive = wins + losses;
@@ -202,6 +204,7 @@ internal static class ArenaEvaluator
             mean_speed_ms = totalSpeed * nInv,
             mean_alt_delta_m = totalAltDelta * nInv,
             mean_steps = totalSteps * nInv,
+            mean_fire_ratio = totalSteps > 0.0 ? totalFireSteps / totalSteps : 0.0,
             per_scenario = perScenario,
         };
 
