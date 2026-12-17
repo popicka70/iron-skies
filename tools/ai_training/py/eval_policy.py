@@ -18,6 +18,9 @@ SCENARIO_NAMES = (
     "DefensiveBreak",
     "EnergyRecovery",
     "DamagedFlight",
+    "LowAltDogfight",
+    "HighSpeedDiveCap",
+    "AerobaticTerrainRecovery",
 )
 
 
@@ -34,8 +37,8 @@ def evaluate_policy(
     threads: int = 4,
 ) -> dict[str, object]:
     policy = load_ispn(policy_path)
-    num_envs = 5 * episodes_per_scenario
-    scenarios = np.array([i % 5 for i in range(num_envs)], dtype=np.uint8)
+    num_envs = len(SCENARIO_NAMES) * episodes_per_scenario
+    scenarios = np.array([i % len(SCENARIO_NAMES) for i in range(num_envs)], dtype=np.uint8)
 
     returns = np.zeros(num_envs, dtype=np.float64)
     active = np.ones(num_envs, dtype=bool)

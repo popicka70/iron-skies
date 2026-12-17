@@ -35,6 +35,12 @@ def rollout_duel(
     t_sec: list[float] = []
     speed: list[float] = []
     alt: list[float] = []
+    agl_m: list[float] = []
+    proj_agl4s_m: list[float] = []
+    vne_ratio: list[float] = []
+    mach_ratio: list[float] = []
+    g_limit_ratio: list[float] = []
+    twr: list[float] = []
     load_g: list[float] = []
     elev_cmd: list[float] = []
     ail_cmd: list[float] = []
@@ -65,6 +71,12 @@ def rollout_duel(
             t_sec.append((step + 1) / 30.0)
             speed.append(float(rec[0, 0]) * 250.0)
             alt.append(float(rec[0, 1]) * 10000.0)
+            agl_m.append(float(rec[0, 32]) * 2000.0)
+            proj_agl4s_m.append(float(rec[0, 33]) * 1000.0)
+            vne_ratio.append(float(rec[0, 34]))
+            mach_ratio.append(float(rec[0, 35]))
+            g_limit_ratio.append(float(rec[0, 36]))
+            twr.append(float(rec[0, 37]))
             load_g.append(float(rec[0, 5]) * 8.0 + 1.0)
             elev_cmd.append(float(act[0, 0]))
             ail_cmd.append(float(act[0, 1]))
@@ -86,6 +98,12 @@ def rollout_duel(
         "t": np.asarray(t_sec, dtype=np.float64),
         "speed": np.asarray(speed, dtype=np.float64),
         "alt": np.asarray(alt, dtype=np.float64),
+        "agl_m": np.asarray(agl_m, dtype=np.float64),
+        "proj_agl4s_m": np.asarray(proj_agl4s_m, dtype=np.float64),
+        "vne_ratio": np.asarray(vne_ratio, dtype=np.float64),
+        "mach_ratio": np.asarray(mach_ratio, dtype=np.float64),
+        "g_limit_ratio": np.asarray(g_limit_ratio, dtype=np.float64),
+        "twr": np.asarray(twr, dtype=np.float64),
         "load_g": np.asarray(load_g, dtype=np.float64),
         "elev": np.asarray(elev_cmd, dtype=np.float64),
         "ail": np.asarray(ail_cmd, dtype=np.float64),
@@ -106,46 +124,49 @@ def render_policy_png(
     seed: int = 36500,
 ) -> dict[str, object]:
     pursuit = rollout_duel(pol_path, scenario_id=0, max_steps=max_steps, seed=seed)
-    merge = rollout_duel(pol_path, scenario_id=1, max_steps=max_steps, seed=seed + 1)
+    low_alt = rollout_duel(pol_path, scenario_id=5, max_steps=max_steps, seed=seed + 5)
+    dive_cap = rollout_duel(pol_path, scenario_id=6, max_steps=max_steps, seed=seed + 6)
 
     fig, axes = plt.subplots(2, 2, figsize=(12.5, 8.0), dpi=120)
     fig.suptitle(
-        f"Iron Skies Policy Visual Review: {name} ({pol_path.name}) | Spitfire Mk IX vs Bf 109 G-6",
-        fontsize=13,
+        f"Iron Skies Policy Envelope & BFM Review: {name} ({pol_path.name}) | Spitfire Mk IX vs Bf 109 G-6",
+        fontsize=12.5,
         fontweight="bold",
     )
 
-    # Panel 1: Altitude & Speed
+    # Panel 1: Low-Altitude AGL Clearance & Projected Terrain Horizon
     ax = axes[0, 0]
-    ax2 = ax.twinx()
-    l1 = ax.plot(pursuit["t"], pursuit["alt"], color="#1f77b4", label="Alt Pursuit (m)")
-    l2 = ax.plot(merge["t"], merge["alt"], color="#1f77b4", linestyle="--", alpha=0.7, label="Alt Merge (m)")
-    l3 = ax2.plot(pursuit["t"], pursuit["speed"], color="#d62728", label="Speed Pursuit (m/s)")
-    l4 = ax2.plot(merge["t"], merge["speed"], color="#d62728", linestyle="--", alpha=0.7, label="Speed Merge (m/s)")
-    ax.set_title("Altitude & Airspeed Profile")
+    ax.plot(low_alt["t"], low_alt["agl_m"], color="#1f77b4", label="AGL LowAltDogfight (m)")
+    ax.plot(low_alt["t"], low_alt["proj_agl4s_m"], color="#17becf", linestyle="--", label="4s Ahead AGL (m)")
+    ax.plot(pursuit["t"], pursuit["agl_m"], color="#7f7f7f", alpha=0.6, label="AGL Pursuit (m)")
+    ax.axhline(80.0, color="#d62728", linestyle=":", linewidth=1.1, label="80 m AGL hard buffer")
+    ax.set_title("Low-Altitude Rolling-Hill Clearance")
     ax.set_xlabel("Time (s)")
-    ax.set_ylabel("Altitude (m)", color="#1f77b4")
-    ax2.set_ylabel("Airspeed (m/s)", color="#d62728")
-    ax.grid(True, alpha=0.3)
-    lines = l1 + l2 + l3 + l4
-    ax.legend(lines, [l.get_label() for l in lines], fontsize=7.5, loc="best")
-
-    # Panel 2: Load Factor G & Control Smoothness
-    ax = axes[0, 1]
-    ax.plot(pursuit["t"], pursuit["load_g"], color="#2ca02c", label="Load Factor G (Pursuit)")
-    ax.plot(merge["t"], merge["load_g"], color="#98df8a", linestyle="--", label="Load Factor G (Merge)")
-    ax.axhline(7.5, color="#ff7f0e", linestyle=":", linewidth=1.2, label="+7.5 G airframe cap")
-    ax.axhline(1.0, color="#7f7f7f", linestyle=":", linewidth=0.9)
-    ax.set_title("Load Factor & Structural G Margin")
-    ax.set_xlabel("Time (s)")
-    ax.set_ylabel("Load Factor (G)")
+    ax.set_ylabel("Height Above Terrain (m)")
+    ax.set_ylim(bottom=0.0)
     ax.grid(True, alpha=0.3)
     ax.legend(fontsize=7.5, loc="best")
+
+    # Panel 2: Vne / Mcrit Envelope Discipline & Load Factor
+    ax = axes[0, 1]
+    ax2 = ax.twinx()
+    l1 = ax.plot(dive_cap["t"], dive_cap["vne_ratio"], color="#d62728", label="IAS / Vne (DiveCap)")
+    l2 = ax.plot(dive_cap["t"], dive_cap["mach_ratio"], color="#ff7f0e", linestyle="--", label="Mach / Mcrit (DiveCap)")
+    l3 = ax.plot(pursuit["t"], pursuit["vne_ratio"], color="#9467bd", alpha=0.65, label="IAS / Vne (Pursuit)")
+    ax.axhline(1.00, color="#000000", linestyle=":", linewidth=1.2, label="1.00 Vne / Mcrit Limit")
+    l4 = ax2.plot(low_alt["t"], low_alt["load_g"], color="#2ca02c", alpha=0.75, label="Load G (LowAlt)")
+    ax.set_title("Dive Speed Cap (Vne / Mcrit) & G Load")
+    ax.set_xlabel("Time (s)")
+    ax.set_ylabel("Normalized Limit Ratio (Vne / Mcrit)")
+    ax2.set_ylabel("Load Factor (G)", color="#2ca02c")
+    ax.grid(True, alpha=0.3)
+    lines = l1 + l2 + l3 + l4
+    ax.legend(lines, [l.get_label() for l in lines], fontsize=7.0, loc="best")
 
     # Panel 3: Slant Range & Firing Burst Timeline
     ax = axes[1, 0]
     ax.plot(pursuit["t"], pursuit["range_m"], color="#9467bd", label="Range Pursuit (m)")
-    ax.plot(merge["t"], merge["range_m"], color="#c5b0d5", linestyle="--", label="Range Merge (m)")
+    ax.plot(low_alt["t"], low_alt["range_m"], color="#1f77b4", linestyle="--", label="Range LowAlt (m)")
     p_fire = pursuit["fire"] > 0
     if np.any(p_fire):
         ax.scatter(
@@ -156,16 +177,16 @@ def render_policy_png(
             zorder=5,
             label="Guns Firing (Pursuit)",
         )
-    m_fire = merge["fire"] > 0
-    if np.any(m_fire):
+    l_fire = low_alt["fire"] > 0
+    if np.any(l_fire):
         ax.scatter(
-            merge["t"][m_fire],
-            merge["range_m"][m_fire],
+            low_alt["t"][l_fire],
+            low_alt["range_m"][l_fire],
             color="#ff7f00",
             marker="^",
             s=14,
             zorder=5,
-            label="Guns Firing (Merge)",
+            label="Guns Firing (LowAlt)",
         )
     ax.axhline(380.0, color="#7f7f7f", linestyle=":", linewidth=1.0, label="Effective convergence <= 380 m")
     ax.set_title("Slant Range & Gun Burst Discipline")
@@ -177,16 +198,14 @@ def render_policy_png(
 
     # Panel 4: Summary Metrics & Controls Trace
     ax = axes[1, 1]
-    ax.plot(pursuit["t"], pursuit["elev"], color="#17becf", alpha=0.85, label="Elevator cmd (Pursuit)")
-    ax.plot(pursuit["t"], pursuit["ail"], color="#bcbd22", alpha=0.85, label="Aileron cmd (Pursuit)")
+    ax.plot(low_alt["t"], low_alt["elev"], color="#17becf", alpha=0.85, label="Elevator cmd (LowAlt)")
+    ax.plot(low_alt["t"], low_alt["ail"], color="#bcbd22", alpha=0.85, label="Aileron cmd (LowAlt)")
     summary_text = (
-        f"Pursuit: {pursuit['outcome']} ({pursuit['steps']/30.0:.1f}s) | "
-        f"fire={pursuit['fire_ratio']*100:.1f}% | maxG={float(np.max(pursuit['load_g'])):.2f}\n"
-        f"Merge:   {merge['outcome']} ({merge['steps']/30.0:.1f}s) | "
-        f"fire={merge['fire_ratio']*100:.1f}% | maxG={float(np.max(merge['load_g'])):.2f}\n"
-        f"Ret Pursuit={pursuit['total_reward']:.1f}, Merge={merge['total_reward']:.1f}"
+        f"Pursuit:  {pursuit['outcome']} ({pursuit['steps']/30.0:.1f}s) | minAGL={float(np.min(pursuit['agl_m'])):.0f}m | maxVne={float(np.max(pursuit['vne_ratio'])):.2f}\n"
+        f"LowAlt:   {low_alt['outcome']} ({low_alt['steps']/30.0:.1f}s) | minAGL={float(np.min(low_alt['agl_m'])):.0f}m | maxG={float(np.max(low_alt['load_g'])):.2f}\n"
+        f"DiveCap:  {dive_cap['outcome']} ({dive_cap['steps']/30.0:.1f}s) | maxVne={float(np.max(dive_cap['vne_ratio'])):.2f} | maxM={float(np.max(dive_cap['mach_ratio'])):.2f}"
     )
-    ax.set_title("Stick Commands & Duel Summary")
+    ax.set_title("Stick Commands & Safety Summary")
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Normalized Command [-1, 1]")
     ax.set_ylim(-1.15, 1.15)
@@ -197,7 +216,7 @@ def render_policy_png(
         0.04,
         summary_text,
         transform=ax.transAxes,
-        fontsize=8.0,
+        fontsize=7.5,
         family="monospace",
         bbox={"facecolor": "#f7f7f7", "edgecolor": "#cccccc", "alpha": 0.9},
     )
@@ -206,7 +225,15 @@ def render_policy_png(
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_png)
     plt.close(fig)
-    return {"name": name, "png": str(out_png), "pursuit_outcome": pursuit["outcome"], "merge_outcome": merge["outcome"]}
+    return {
+        "name": name,
+        "png": str(out_png),
+        "pursuit_outcome": pursuit["outcome"],
+        "low_alt_outcome": low_alt["outcome"],
+        "dive_cap_outcome": dive_cap["outcome"],
+        "min_agl_m": float(np.min(low_alt["agl_m"])),
+        "max_vne_ratio": float(np.max(dive_cap["vne_ratio"])),
+    }
 
 
 def main() -> int:
@@ -226,7 +253,11 @@ def main() -> int:
         out_png = args.out_dir / f"{name}_duel.png"
         info = render_policy_png(name, pol_path, out_png, max_steps=args.max_steps, seed=args.seed)
         rendered.append(out_png)
-        print(f"[visual] {name}: Pursuit={info['pursuit_outcome']}, Merge={info['merge_outcome']} -> {out_png}")
+        print(
+            f"[visual] {name}: Pursuit={info['pursuit_outcome']}, LowAlt={info['low_alt_outcome']} "
+            f"(minAGL={info['min_agl_m']:.0f}m), DiveCap={info['dive_cap_outcome']} "
+            f"(maxVne={info['max_vne_ratio']:.2f}) -> {out_png}"
+        )
 
     if len(rendered) >= 2:
         imgs = [Image.open(p).convert("RGB") for p in rendered[:4]]

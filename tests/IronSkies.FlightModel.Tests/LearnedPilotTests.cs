@@ -63,7 +63,7 @@ public sealed class LearnedPilotTests
             PolicyObservationBuilder.ActionDim,
             new[]
             {
-                MakeLayer(32, 48, PolicyActivation.Tanh),
+                MakeLayer(PolicyObservationBuilder.ObservationDim, 48, PolicyActivation.Tanh),
                 MakeLayer(48, 48, PolicyActivation.Tanh),
                 MakeLayer(48, 5, PolicyActivation.Tanh),
             },
@@ -85,7 +85,7 @@ public sealed class LearnedPilotTests
         Assert.Equal(original.AircraftDataHash, decoded.AircraftDataHash);
         Assert.True(decoded.HasInputNormalization);
 
-        double[] obs = new double[32];
+        double[] obs = new double[PolicyObservationBuilder.ObservationDim];
         for (int i = 0; i < obs.Length; i++)
         {
             obs[i] = (i - 16) * 0.07;
@@ -126,22 +126,23 @@ public sealed class LearnedPilotTests
     [Fact]
     public void PolicyNetwork_MatchesExactScalarReferenceVector()
     {
-        double[] mean = new double[32];
-        double[] invStd = new double[32];
-        for (int i = 0; i < 32; i++)
+        int dim = PolicyObservationBuilder.ObservationDim;
+        double[] mean = new double[dim];
+        double[] invStd = new double[dim];
+        for (int i = 0; i < dim; i++)
         {
             mean[i] = 0.05 * (i % 5);
             invStd[i] = 1.0 + 0.1 * (i % 3);
         }
 
-        double[] w0 = new double[4 * 32];
+        double[] w0 = new double[4 * dim];
         double[] b0 = new double[4];
         for (int r = 0; r < 4; r++)
         {
             b0[r] = 0.02 * (r - 1);
-            for (int c = 0; c < 32; c++)
+            for (int c = 0; c < dim; c++)
             {
-                w0[r * 32 + c] = 0.03 * ((r + c) % 7 - 3);
+                w0[r * dim + c] = 0.03 * ((r + c) % 7 - 3);
             }
         }
 
@@ -157,16 +158,16 @@ public sealed class LearnedPilotTests
         }
 
         var net = new PolicyNetwork(
-            32, 5,
+            dim, 5,
             new[]
             {
-                new PolicyLayer(32, 4, PolicyActivation.Tanh, w0, b0),
+                new PolicyLayer(dim, 4, PolicyActivation.Tanh, w0, b0),
                 new PolicyLayer(4, 5, PolicyActivation.Tanh, w1, b1),
             },
             mean, invStd);
 
-        double[] obs = new double[32];
-        for (int i = 0; i < 32; i++)
+        double[] obs = new double[dim];
+        for (int i = 0; i < dim; i++)
         {
             obs[i] = 0.15 * DeterministicMath.Sin(i * 0.4 + 0.1);
         }
@@ -175,8 +176,8 @@ public sealed class LearnedPilotTests
         net.Evaluate(obs, actual);
 
         // Reference calculation with DeterministicMath.Tanh
-        double[] xNorm = new double[32];
-        for (int i = 0; i < 32; i++)
+        double[] xNorm = new double[dim];
+        for (int i = 0; i < dim; i++)
         {
             xNorm[i] = DeterministicMath.Clamp((obs[i] - mean[i]) * invStd[i], -10.0, 10.0);
         }
@@ -185,9 +186,9 @@ public sealed class LearnedPilotTests
         for (int r = 0; r < 4; r++)
         {
             double s = b0[r];
-            for (int c = 0; c < 32; c++)
+            for (int c = 0; c < dim; c++)
             {
-                s += w0[r * 32 + c] * xNorm[c];
+                s += w0[r * dim + c] * xNorm[c];
             }
 
             h0[r] = DeterministicMath.Tanh(s);
@@ -222,9 +223,9 @@ public sealed class LearnedPilotTests
             42UL);
         AircraftState target = AircraftState.CreateAirborne(def, 2550.0, 125.0, 0.2, 120.0, 650.0);
 
-        double[] obs = new double[32];
+        double[] obs = new double[PolicyObservationBuilder.ObservationDim];
         double[] act = new double[5];
-        for (int i = 0; i < 32; i++)
+        for (int i = 0; i < obs.Length; i++)
         {
             obs[i] = 0.05 * i;
         }
@@ -267,13 +268,19 @@ public sealed class LearnedPilotTests
     {
         string policyPath = Path.Combine(FindRepoRoot(), "game", "assets", "ai", "policies", "fighter_v1.ispn");
         PolicyNetwork net = PolicyNetwork.Load(policyPath);
-        double[] obs = new double[32];
+        double[] obs = new double[PolicyObservationBuilder.ObservationDim];
         double[] act = new double[5];
-        for (int i = 0; i < 32; i++)
+        for (int i = 0; i < obs.Length; i++)
         {
-            obs[i] = (i - 16) * 0.04;
+            obs[i] = (i - 20) * 0.04;
         }
 
+        for (int i = 0; i < 1500; i++)
+        {
+            net.Evaluate(obs, act);
+        }
+
+        System.Threading.Thread.Sleep(15);
         for (int i = 0; i < 500; i++)
         {
             net.Evaluate(obs, act);
@@ -348,8 +355,8 @@ public sealed class LearnedPilotTests
         Assert.InRange(fileBytes, 1024L, 2L * 1024L * 1024L);
 
         PolicyNetwork net = PolicyNetwork.Load(policyPath);
-        Assert.Equal(32, net.ObsDim);
-        Assert.Equal(5, net.ActDim);
+        Assert.Equal(PolicyObservationBuilder.ObservationDim, net.ObsDim);
+        Assert.Equal(PolicyObservationBuilder.ActionDim, net.ActDim);
 
         AircraftDefinition def = AircraftLoader.LoadFromDirectory(
             Path.Combine(AppContext.BaseDirectory, "aircraft", "spitfire-mk9"));
@@ -418,16 +425,22 @@ public sealed class LearnedPilotTests
         Assert.InRange(fileBytes, 1024L, 2L * 1024L * 1024L);
 
         PolicyNetwork net = PolicyNetwork.Load(policyPath);
-        Assert.Equal(32, net.ObsDim);
-        Assert.Equal(5, net.ActDim);
+        Assert.Equal(PolicyObservationBuilder.ObservationDim, net.ObsDim);
+        Assert.Equal(PolicyObservationBuilder.ActionDim, net.ActDim);
 
-        double[] obs = new double[32];
-        double[] act = new double[5];
-        for (int i = 0; i < 32; i++)
+        double[] obs = new double[PolicyObservationBuilder.ObservationDim];
+        double[] act = new double[PolicyObservationBuilder.ActionDim];
+        for (int i = 0; i < obs.Length; i++)
         {
-            obs[i] = (i - 16) * 0.03;
+            obs[i] = (i - 20) * 0.03;
         }
-        for (int i = 0; i < 300; i++)
+        for (int i = 0; i < 1500; i++)
+        {
+            net.Evaluate(obs, act);
+        }
+
+        System.Threading.Thread.Sleep(15);
+        for (int i = 0; i < 500; i++)
         {
             net.Evaluate(obs, act);
         }
@@ -506,5 +519,43 @@ public sealed class LearnedPilotTests
         }
 
         Assert.Equal(RunTier(0x1234_5678UL), RunTier(0x1234_5678UL));
+    }
+
+    private sealed class SlopedGround : IGroundSurface
+    {
+        public double HeightAt(double eastMeters, double northMeters) =>
+            200.0 + DeterministicMath.Max(0.0, northMeters * 0.15);
+    }
+
+    [Fact]
+    public void PolicyObservationBuilder_EncodesEnvelopeTerrainAndPowerChannels_ZeroAlloc()
+    {
+        AircraftDefinition def = AircraftLoader.LoadFromDirectory(
+            Path.Combine(AppContext.BaseDirectory, "aircraft", "spitfire-mk9"));
+        var ground = new SlopedGround();
+        var sim = new AircraftSimulator(
+            def,
+            AircraftState.CreateAirborne(def, 800.0, 180.0, 0.0, 0.0, 0.0),
+            ground,
+            0x0036_E001UL);
+        sim.Step(new Controls(Throttle: 1.0, GearDown: 0.0, Mixture: 0.9), 1.0 / 240.0);
+
+        var obs = new double[PolicyObservationBuilder.ObservationDim];
+        var toTarget = new Vec3(0.0, 500.0, 20.0);
+        var oppVel = new Vec3(0.0, 120.0, 0.0);
+
+        PolicyObservationBuilder.WriteFromSimulator(obs, sim, null, 1.0, 100.0, toTarget, oppVel);
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+            PolicyObservationBuilder.WriteFromSimulator(obs, sim, null, 1.0, 100.0, toTarget, oppVel));
+        Assert.Equal(0L, alloc);
+
+        Assert.InRange(obs[32], 0.25, 0.35);
+        Assert.InRange(obs[33], 0.40, 0.55);
+        Assert.InRange(obs[34], 0.70, 1.00);
+        Assert.InRange(obs[35], 0.50, 0.80);
+        Assert.InRange(obs[36], -0.2, 0.5);
+        Assert.InRange(obs[37], 0.05, 0.8);
+        Assert.InRange(obs[38], 1.0, 3.0);
+        Assert.InRange(obs[39], 0.0, 1.5);
     }
 }

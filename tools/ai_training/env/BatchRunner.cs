@@ -92,7 +92,7 @@ public sealed class BatchRunner
         for (int i = 0; i < n; i++)
         {
             ulong seed = i < seeds.Length ? seeds[i] : (ulong)(i + 1);
-            TrainingScenario sc = i < scenarioOverrides.Length && scenarioOverrides[i] <= (byte)TrainingScenario.DamagedFlight
+            TrainingScenario sc = i < scenarioOverrides.Length && scenarioOverrides[i] < TrainingConfig.ScenarioCount
                 ? (TrainingScenario)scenarioOverrides[i]
                 : _config.DefaultScenario;
             _hashBuffer[i] = _slots[i].Reset(seed, sc, _obsBuffer.AsSpan(i * TrainingConfig.ObsDim, TrainingConfig.ObsDim));

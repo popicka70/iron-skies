@@ -86,7 +86,10 @@ def run_arena_eval(
 
 def _arena_score_key(summary: dict[str, object], reward_profile: str = "balanced") -> tuple[int, float, float, float]:
     snaps = int(summary.get("wing_snaps", 0))
-    snap_key = 1 if snaps == 0 else -snaps
+    ground_crashes = int(summary.get("ground_crashes", 0))
+    overspeed_eps = int(summary.get("overspeed_episodes", 0))
+    safety_issues = snaps * 3 + ground_crashes * 3 + overspeed_eps * 2
+    safety_key = 1 if safety_issues == 0 else -safety_issues
     wins = float(summary.get("wins", 0))
     losses = float(summary.get("losses", 0))
     dmg_adv_rate = float(summary.get("damage_advantage_rate", 0.0))
@@ -96,12 +99,12 @@ def _arena_score_key(summary: dict[str, object], reward_profile: str = "balanced
 
     prof = reward_profile.strip().lower()
     if prof == "turn":
-        return (snap_key, wins - losses, dealt, dmg_adv_rate)
+        return (safety_key, wins - losses, dealt, dmg_adv_rate)
     if prof == "bnz":
-        return (snap_key, wins - losses, alt_delta / 100.0 + dmg_adv_rate * 2.0, dealt - taken)
+        return (safety_key, wins - losses, alt_delta / 100.0 + dmg_adv_rate * 2.0, dealt - taken)
     if prof == "survivor":
-        return (snap_key, -losses, -taken, wins + dmg_adv_rate)
-    return (snap_key, wins - losses, dmg_adv_rate, dealt - taken)
+        return (safety_key, -losses, -taken, wins + dmg_adv_rate)
+    return (safety_key, wins - losses, dmg_adv_rate, dealt - taken)
 
 
 def _orthogonal_init(rng: np.random.Generator, out_dim: int, in_dim: int, gain: float) -> np.ndarray:
@@ -299,6 +302,14 @@ def run_bc_warmstart(
     n = len(obs_bc)
     x_all = model.normalize(obs_bc)
     y_all = np.asarray(act_bc, dtype=np.float64)
+    safety_mask = (
+        (obs_bc[:, 34] > 0.80)
+        | (obs_bc[:, 35] > 0.80)
+        | (obs_bc[:, 32] < 0.20)
+        | (obs_bc[:, 33] < 0.25)
+        | (np.abs(obs_bc[:, 36]) > 0.70)
+    )
+    ctrl_w_all = np.where(safety_mask, 3.0, 1.0).astype(np.float64)
     last_mse = 0.0
     for ep in range(epochs):
         frac = ep / max(1, epochs - 1) if epochs > 1 else 0.0
@@ -313,10 +324,11 @@ def run_bc_warmstart(
             mu, acts = model.forward_actor_cache(xb)
             diff = mu - yb
             mse = float(np.mean(diff * diff))
-            # Up-weight positive firing frames slightly on channel 4 without biasing toward spray.
-            fire_weights = np.ones((len(idx), ACT_DIM), dtype=np.float64)
-            fire_weights[:, 4] = np.where(yb[:, 4] > 0.0, 2.0, 1.0)
-            grad_mu = (2.0 / (len(idx) * ACT_DIM)) * diff * fire_weights
+            # Up-weight envelope/low-AGL safety boundaries (0..3) and positive firing frames (4).
+            sample_weights = np.empty((len(idx), ACT_DIM), dtype=np.float64)
+            sample_weights[:, :4] = ctrl_w_all[idx, None]
+            sample_weights[:, 4] = np.where(yb[:, 4] > 0.0, 2.0, 1.0)
+            grad_mu = (2.0 / (len(idx) * ACT_DIM)) * diff * sample_weights
             gw, gb = model.backward_actor(acts, grad_mu)
             opt.step(params, [*gw, *gb], max_grad_norm=1.0)
             epoch_loss += mse
@@ -457,7 +469,7 @@ def train_ppo(
     last_mean_return = 0.0
     last_win_rate = 0.0
 
-    scenarios = np.array([i % 5 for i in range(num_envs)], dtype=np.uint8)
+    scenarios = np.array([i % 8 for i in range(num_envs)], dtype=np.uint8)
     with IronSkiesVecEnv(
         num_envs=num_envs,
         threads=threads,
@@ -633,7 +645,7 @@ def train_ppo(
                     save_ispn(epath, cur_policy)
                     esum = run_arena_eval(
                         epath,
-                        episodes=40,
+                        episodes=48,
                         max_steps=3600,
                         threads=max(1, threads),
                         aircraft=aircraft,
@@ -643,8 +655,9 @@ def train_ppo(
                     )
                 ekey = _arena_score_key(esum, reward_profile)
                 print(
-                    f"[eval] upd={upd + 1}/{total_updates} wins={esum['wins']}/40 "
+                    f"[eval] upd={upd + 1}/{total_updates} wins={esum['wins']}/48 "
                     f"losses={esum['losses']} snaps={esum['wing_snaps']} "
+                    f"crash={esum.get('ground_crashes', 0)} ovspd={esum.get('overspeed_episodes', 0)} "
                     f"dmg={esum['mean_damage_dealt']:.1f}/{esum['mean_damage_taken']:.1f} "
                     f"fire={esum.get('mean_fire_ratio', 0.0):.3f}",
                     flush=True,
@@ -666,7 +679,7 @@ def train_ppo(
             save_ispn(best_path, best_policy)
             pre_summary = run_arena_eval(
                 pre_path,
-                episodes=40,
+                episodes=48,
                 max_steps=3600,
                 threads=max(1, threads),
                 aircraft=aircraft,
@@ -683,7 +696,7 @@ def train_ppo(
                 save_ispn(final_path, final_policy)
                 final_summary = run_arena_eval(
                     final_path,
-                    episodes=40,
+                    episodes=48,
                     max_steps=3600,
                     threads=max(1, threads),
                     aircraft=aircraft,
@@ -696,7 +709,7 @@ def train_ppo(
             if best_path.read_bytes() != (save_ispn(final_path, final_policy) or final_path.read_bytes()):
                 best_summary = run_arena_eval(
                     best_path,
-                    episodes=40,
+                    episodes=48,
                     max_steps=3600,
                     threads=max(1, threads),
                     aircraft=aircraft,
@@ -711,14 +724,14 @@ def train_ppo(
             if reward_profile.strip().lower() == "balanced":
                 winner_name, _, _, chosen_policy = max(all_candidates, key=lambda item: item[1])
             else:
-                # Specialized personalities only fall back to pre_ppo if PPO still snaps while pre_ppo does not.
-                if int(best_ppo_cand[2].get("wing_snaps", 0)) > 0 and int(pre_summary.get("wing_snaps", 0)) == 0:
+                # Specialized personalities only fall back to pre_ppo if PPO fails safety while pre_ppo passes.
+                if best_ppo_cand[1][0] < 1 and pre_key[0] == 1:
                     winner_name, _, _, chosen_policy = ("pre_ppo", pre_key, pre_summary, pre_ppo_policy)
                 else:
                     winner_name, _, _, chosen_policy = best_ppo_cand
 
             summary_str = " | ".join(
-                f"{n}={k} (wins={s['wins']}/40 snaps={s['wing_snaps']} dmg={s['mean_damage_dealt']:.1f})"
+                f"{n}={k} (wins={s['wins']}/48 snaps={s['wing_snaps']} crash={s.get('ground_crashes',0)} ovspd={s.get('overspeed_episodes',0)} dmg={s['mean_damage_dealt']:.1f})"
                 for n, k, s, _ in all_candidates
             )
             print(f"[arena-gate] {summary_str} -> picked={winner_name}", flush=True)
@@ -756,7 +769,7 @@ def main() -> int:
     parser.add_argument("--aircraft-pool", default=None)
     parser.add_argument("--opponent-pool", default=None)
     parser.add_argument("--reward-profile", default="balanced")
-    parser.add_argument("--curriculum", default="standard", choices=["standard", "gunnery", "gunnery_drone"])
+    parser.add_argument("--curriculum", default="standard", choices=["standard", "gunnery", "gunnery_drone", "envelope"])
     parser.add_argument("--opponent-policies", default=None)
     parser.add_argument("--opponent-policy-prob", type=float, default=0.0)
     parser.add_argument("--hidden", type=int, default=48)

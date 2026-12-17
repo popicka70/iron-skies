@@ -83,7 +83,7 @@ def generate_blind_review(
     answer_key: list[dict[str, object]] = []
 
     for clip_idx, (label, pol_path) in enumerate(assignments, start=1):
-        scenario_id = (clip_idx - 1) % 5
+        scenario_id = (clip_idx - 1) % len(SCENARIO_NAMES)
         ep_seed = seed + clip_idx * 97
         policy = load_ispn(pol_path) if pol_path is not None else None
 
