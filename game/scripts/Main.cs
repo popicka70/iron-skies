@@ -437,8 +437,12 @@ public partial class Main : Node3D
     // Human-like pilot senses (spec 0036 step 2): default on for bandits; --no-ai-senses opts out.
     private bool _aiSenses = true;
     private bool _learnedAi;
+    private bool _aiTactical;
+    private string _aiPersonalityArg = "balanced";
+    private AiSkillTier _aiSkillTier = AiSkillTier.Average;
     private string? _learnedAiPolicyPath;
     private PolicyNetwork? _learnedAiPolicy;
+    private readonly Dictionary<AiPilotPersonality, PolicyNetwork> _learnedAiPolicies = new();
     private readonly CloudSlabLineOfSight _aiCloudLos = new();
     private bool _takeoffTest;
     private bool _takeoffTrace;

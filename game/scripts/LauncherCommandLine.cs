@@ -7,11 +7,13 @@ public static class LauncherCommandLine
 {
     private static readonly HashSet<string> MainSceneFlags = new()
     {
+        "--ai-tactical",
         "--air-start",
         "--autofire",
         "--benchmark",
         "--bomber-test",
         "--bombers",
+        "--classic-ai",
         "--damage-test",
         "--duel",
         "--formation-test",
@@ -41,6 +43,8 @@ public static class LauncherCommandLine
     private static readonly HashSet<string> MainSceneOptions = new()
     {
         "--aircraft",
+        "--ai-personality",
+        "--ai-skill",
         "--editor-deltas",
         "--formation",
         "--forests-test",

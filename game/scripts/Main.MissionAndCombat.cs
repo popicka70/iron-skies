@@ -427,7 +427,6 @@ public partial class Main : Node3D
         double enemyHeading = useScenarioHeading
             ? _resolvedStartHeadingRad + System.Math.PI
             : System.Math.PI;
-        PolicyNetwork? learnedPolicy = ResolveLearnedAiPolicy();
         for (int i = 0; i < _banditCount; i++)
         {
             double lateral = (i - (_banditCount - 1) * 0.5) * 500.0;
@@ -478,10 +477,11 @@ public partial class Main : Node3D
                 target.Health = _aiDefinition.StructuralHealth * 0.25;
             }
 
+            AiPilotPersonality personality = ResolveEnemyPersonality(i);
+            AiPilotProfile aiProfile = AiPilotProfile.Create(personality, _aiSkillTier, _aiDefinition.Perception);
+            PolicyNetwork? enemyPolicy = ResolveEnemyPolicy(personality);
             PilotPerception? perception = _aiSenses
-                ? new PilotPerception(
-                    PerceptionProfile.Average.ApplyCanopy(_aiDefinition.Perception),
-                    seed: 0x0036_0000UL + (ulong)i)
+                ? new PilotPerception(aiProfile.Perception, seed: 0x0036_0000UL + (ulong)i)
                 : null;
             _enemies.Add(new Enemy
             {
@@ -494,8 +494,8 @@ public partial class Main : Node3D
                 Pilot = perception is not null
                     ? new PursuitPilot(perception)
                     : new PursuitPilot(),
-                LearnedPilot = learnedPolicy is not null
-                    ? new LearnedPilot(learnedPolicy, perception)
+                LearnedPilot = enemyPolicy is not null
+                    ? new LearnedPilot(enemyPolicy, aiProfile, perception, noiseSeed: 0x0036_A100UL + (ulong)i)
                     : null,
             });
         }
@@ -505,21 +505,76 @@ public partial class Main : Node3D
         _downTimer = 0.0;
     }
 
-    private PolicyNetwork? ResolveLearnedAiPolicy()
+    private AiPilotPersonality ResolveEnemyPersonality(int banditIndex) => _aiPersonalityArg switch
+    {
+        "turn" or "turnfighter" or "turn_fighter" => AiPilotPersonality.TurnFighter,
+        "bnz" or "boomandzoom" or "boom_and_zoom" => AiPilotPersonality.BoomAndZoom,
+        "survivor" or "survivalfirst" or "survival_first" => AiPilotPersonality.SurvivalFirst,
+        "mixed" => (AiPilotPersonality)(banditIndex % 4),
+        _ => AiPilotPersonality.Balanced,
+    };
+
+    private PolicyNetwork? ResolveEnemyPolicy(AiPilotPersonality personality)
     {
         if (!_learnedAi)
         {
             return null;
         }
 
-        if (_learnedAiPolicy is not null)
+        if (!string.IsNullOrWhiteSpace(_learnedAiPolicyPath))
+        {
+            return ResolveLearnedAiPolicy(_learnedAiPolicyPath);
+        }
+
+        if (_learnedAiPolicies.TryGetValue(personality, out PolicyNetwork? cached))
+        {
+            return cached;
+        }
+
+        string path = $"res://assets/ai/policies/{AiPilotProfile.DefaultPolicyFileName(personality)}";
+        PolicyNetwork? loaded = LoadPolicyFromPath(path);
+        if (loaded is not null)
+        {
+            _learnedAiPolicies[personality] = loaded;
+            return loaded;
+        }
+
+        if (personality != AiPilotPersonality.Balanced)
+        {
+            return ResolveLearnedAiPolicy();
+        }
+
+        return null;
+    }
+
+    private PolicyNetwork? ResolveLearnedAiPolicy(string? explicitPath = null)
+    {
+        if (!_learnedAi)
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(explicitPath) && _learnedAiPolicy is not null)
         {
             return _learnedAiPolicy;
         }
 
-        string candidate = string.IsNullOrWhiteSpace(_learnedAiPolicyPath)
-            ? "res://assets/ai/policies/fighter_v1.ispn"
-            : _learnedAiPolicyPath;
+        string candidate = string.IsNullOrWhiteSpace(explicitPath)
+            ? (string.IsNullOrWhiteSpace(_learnedAiPolicyPath)
+                ? "res://assets/ai/policies/fighter_v1.ispn"
+                : _learnedAiPolicyPath)
+            : explicitPath;
+        PolicyNetwork? loaded = LoadPolicyFromPath(candidate);
+        if (string.IsNullOrWhiteSpace(explicitPath))
+        {
+            _learnedAiPolicy = loaded;
+        }
+
+        return loaded;
+    }
+
+    private static PolicyNetwork? LoadPolicyFromPath(string candidate)
+    {
         string globalPath = candidate.StartsWith("res://", StringComparison.OrdinalIgnoreCase)
             || candidate.StartsWith("user://", StringComparison.OrdinalIgnoreCase)
             ? ProjectSettings.GlobalizePath(candidate)
@@ -527,16 +582,15 @@ public partial class Main : Node3D
 
         try
         {
-            _learnedAiPolicy = PolicyNetwork.Load(globalPath);
-            GD.Print($"[learned-ai] Loaded ISPN policy ({_learnedAiPolicy.ObsDim}->{_learnedAiPolicy.ActDim}) from {globalPath}");
+            PolicyNetwork net = PolicyNetwork.Load(globalPath);
+            GD.Print($"[learned-ai] Loaded ISPN policy ({net.ObsDim}->{net.ActDim}) from {globalPath}");
+            return net;
         }
         catch (Exception ex)
         {
             GD.PushWarning($"[learned-ai] Failed to load policy from '{globalPath}' ({ex.Message}); falling back to PursuitPilot.");
-            _learnedAiPolicy = null;
+            return null;
         }
-
-        return _learnedAiPolicy;
     }
 
     private int EnemiesDown()

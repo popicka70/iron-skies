@@ -70,7 +70,7 @@ ODbL 1.0 and carries the OSM attribution.
 | Structure & network PBR atlases (`game/assets/structures/textures/`) | in-house procedural (`tools/textures/gen_structure_and_network_textures.py`) | Protected (ADR-0015) textures and generator script | 12 seamless 512² RGBA8 albedo+roughness & RGB8 normal pairs (`struct_0..7`, `net_0..3`), no third-party imagery; `game/assets/structures/textures/LICENSE` |
 | Cockpit instruments | in-house | Protected (ADR-0015) | no third-party trademarked logos |
 | Music | in-house / CC0 | Protected (ADR-0015) / CC0 | no "epic trailer" library music |
-| Learned AI pilot policies (`game/assets/ai/policies/fighter_v1.ispn`) | trained in-house via `tools/ai_training/` (`ISPN` v1 weights) | MIT (`game/assets/ai/policies/LICENSE`) | code-derived behaviour weights per Spec 0036 owner decision (2026-12-13) and ADR-0027 |
+| Learned AI pilot policies (`game/assets/ai/policies/fighter_v1.ispn`, `fighter_turn.ispn`, `fighter_bnz.ispn`, `fighter_survivor.ispn`) | trained in-house via `tools/ai_training/` (`ISPN` v1 weights) | MIT (`game/assets/ai/policies/LICENSE`) | code-derived behaviour weights per Spec 0036 owner decision (2026-12-13) and ADR-0027 |
 
 ### Authored landmarks
 
