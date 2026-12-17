@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 
@@ -22,15 +23,15 @@ public sealed class BatchRunner
     public BatchRunner(TrainingConfig config)
     {
         _config = config;
-        string aircraftRoot = Path.Combine(config.AssetsRoot, "aircraft");
-        AircraftDefinition agentDef = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, config.AircraftId));
-        AircraftDefinition oppDef = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, config.OpponentId));
+        AircraftDefinition[] agentPool = LoadAircraftPool(config.AssetsRoot, config.AircraftPool, config.AircraftId);
+        AircraftDefinition[] oppPool = LoadAircraftPool(config.AssetsRoot, config.OpponentPool, config.OpponentId);
+        PolicyNetwork[]? oppPolicies = LoadPolicyPool(config.OpponentPolicyPaths);
         AmmunitionCatalogue ammo = AmmunitionLoader.LoadFromDirectory(Path.Combine(config.AssetsRoot, "weapons"));
 
         _slots = new EnvSlot[config.NumEnvs];
         for (int i = 0; i < _slots.Length; i++)
         {
-            _slots[i] = new EnvSlot(agentDef, oppDef, ammo, config);
+            _slots[i] = new EnvSlot(agentPool, oppPool, ammo, config, oppPolicies);
         }
 
         _obsBuffer = new float[config.NumEnvs * TrainingConfig.ObsDim];
@@ -50,6 +51,40 @@ public sealed class BatchRunner
     public ReadOnlySpan<byte> Terminated => _terminatedBuffer;
     public ReadOnlySpan<byte> Truncated => _truncatedBuffer;
     public ReadOnlySpan<ulong> Hashes => _hashBuffer;
+
+    internal EnvSlot SlotAt(int index) => _slots[index];
+
+    internal static AircraftDefinition[] LoadAircraftPool(
+        string assetsRoot,
+        IReadOnlyList<string>? pool,
+        string fallbackId)
+    {
+        string aircraftRoot = Path.Combine(assetsRoot, "aircraft");
+        IReadOnlyList<string> ids = pool is { Count: > 0 } ? pool : new[] { fallbackId };
+        var defs = new AircraftDefinition[ids.Count];
+        for (int i = 0; i < ids.Count; i++)
+        {
+            defs[i] = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, ids[i]));
+        }
+
+        return defs;
+    }
+
+    internal static PolicyNetwork[]? LoadPolicyPool(IReadOnlyList<string>? paths)
+    {
+        if (paths is null || paths.Count == 0)
+        {
+            return null;
+        }
+
+        var nets = new PolicyNetwork[paths.Count];
+        for (int i = 0; i < paths.Count; i++)
+        {
+            nets[i] = PolicyNetwork.Load(paths[i]);
+        }
+
+        return nets;
+    }
 
     public void Reset(ReadOnlySpan<ulong> seeds, ReadOnlySpan<byte> scenarioOverrides)
     {

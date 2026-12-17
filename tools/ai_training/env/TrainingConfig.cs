@@ -10,6 +10,15 @@ public enum TrainingScenario : byte
     DamagedFlight = 4,
 }
 
+/// <summary>Reward shaping variants for training fighter personalities (Spec 0036 Step 6).</summary>
+public enum RewardProfile : byte
+{
+    Balanced = 0,
+    TurnFighter = 1,
+    BoomAndZoom = 2,
+    SurvivalFirst = 3,
+}
+
 /// <summary>Immutable configuration for a batched <see cref="BatchRunner"/> session.</summary>
 public sealed record TrainingConfig
 {
@@ -24,8 +33,13 @@ public sealed record TrainingConfig
     public int MaxDecisionSteps { get; init; } = 30 * 60; // 60 s per episode
     public string AircraftId { get; init; } = "spitfire-mk9";
     public string OpponentId { get; init; } = "bf109-g6";
+    public IReadOnlyList<string>? AircraftPool { get; init; }
+    public IReadOnlyList<string>? OpponentPool { get; init; }
     public TrainingScenario DefaultScenario { get; init; } = TrainingScenario.NeutralMerge;
+    public RewardProfile RewardProfile { get; init; } = RewardProfile.Balanced;
     public bool OpponentPerceives { get; init; } = true;
+    public IReadOnlyList<string>? OpponentPolicyPaths { get; init; }
+    public double OpponentPolicyProb { get; init; } = 0.0;
     public required string AssetsRoot { get; init; }
 }
 
