@@ -246,9 +246,9 @@ internal sealed class FighterCockpit
             SetPassiveGlazing(rearArmour, passiveGlass, 0.038f, 1);
         }
         SetPassiveGlazing(gauges, passiveGlass, 0.013f, 1);
-        if (fit is Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.TanteJu)
+        if (fit is Fit.Ar234 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.TanteJu)
         {
-            // Unarmed transport / heavy bomber without forward pilot guns: keep eye-line reference quad hidden at runtime.
+            // Unarmed transport / heavy or glazed-nose bomber without forward fixed guns: keep eye-line reference quad hidden at runtime.
             reflector.Visible = false;
         }
         else
@@ -520,11 +520,11 @@ internal sealed class FighterCockpit
             SetAngle("NeedleRpmRight", Linear(sim.EngineRpmAt(1), 3000, 15000));
             if (sim.EngineExhaustGasTempAt(0) is double left)
             {
-                SetAngle("NeedleGasTempLeft", Linear(left, 0, 1000));
+                SetAngle("NeedleGasTempLeft", Linear(left, 300, 900));
             }
             if (sim.EngineExhaustGasTempAt(1) is double right)
             {
-                SetAngle("NeedleGasTempRight", Linear(right, 0, 1000));
+                SetAngle("NeedleGasTempRight", Linear(right, 300, 900));
             }
             float fractionAngle = Linear(sim.State.FuelKg / sim.Definition.FuelMassKg, 0, 1);
             SetAngle("NeedleFuelFront", fractionAngle);
@@ -540,11 +540,11 @@ internal sealed class FighterCockpit
             SetAngle("NeedleRpmRight", Linear(sim.EngineRpmAt(1), 0, 12000));
             if (sim.EngineExhaustGasTempAt(0) is double left)
             {
-                SetAngle("NeedleGasTempLeft", Linear(left, 0, 1000));
+                SetAngle("NeedleGasTempLeft", Linear(left, 300, 900));
             }
             if (sim.EngineExhaustGasTempAt(1) is double right)
             {
-                SetAngle("NeedleGasTempRight", Linear(right, 0, 1000));
+                SetAngle("NeedleGasTempRight", Linear(right, 300, 900));
             }
             // Only total fuel is simulated. Both historical faces are labelled
             // as estimates and show the same fraction, not separate tank levels.

@@ -602,7 +602,7 @@ public static class SpitfireCockpitMotionModel
             // Mosquito: leaning 28 mm inboard of the seat onto the Mk II sight, clear of the port mullion.
             "mosquito-fb6" => (-0.210f, 0.850f, -0.905f),
             "bf110-g4" => (0.0f, 0.905f, -1.040f),
-            "ar234-b2" => (0.0f, 0.160f, -3.250f),
+            "ar234-b2" => (0.0f, 0.220f, -3.500f),
             "a20g" => (0.0f, 1.120f, -1.520f),
             "ju88-a4" => (-0.215f, 1.845f, -1.960f),
             "b25j" => (-0.270f, 1.135f, -2.550f),

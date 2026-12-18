@@ -459,14 +459,14 @@ public sealed partial class AircraftVisual : Node3D
                     }
                     else if (_aircraftId == "ar234-b2")
                     {
-                        // Cut whole loft quads above the lower glazing sill meridian (Godot Z in
-                        // [-4.94, -2.67]) using quad-invariant minY/minZ/maxZ bounds so the sill
-                        // and aft bow cutaway seams stay razor-straight with zero sawtooth triangles.
+                        // ExteriorSkin starts at s = 1.45 (Y = 3.600, Godot Z = -3.600); cut only the aft
+                        // cabin roof/upper side triangles above the 18-deg glazing sill (Godot Z in [-3.62, -2.62]).
                         float minZ = Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z));
                         float maxZ = Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z));
                         float minY = Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y));
-                        if (minZ >= -4.94f && maxZ <= -2.67f
-                            && minY > Ar234NoseSillY(0.5f * (minZ + maxZ)) - 0.045f)
+                        if ((minZ >= -3.62f && maxZ <= -2.62f
+                                && minY > Ar234NoseSillY(0.5f * (minZ + maxZ)) - 0.045f)
+                            || maxZ < -3.60f)
                         {
                             continue;
                         }
@@ -536,16 +536,13 @@ public sealed partial class AircraftVisual : Node3D
     /// <summary>Piecewise-linear lower glazing sill height (Godot Y) along the Ar 234 B-2 nose (Godot Z).</summary>
     private static float Ar234NoseSillY(float zGodot)
     {
-        // Matches ExteriorGlass lower edge (Blender Y = -zGodot -> Z_sill):
-        // (-2.63, -0.036), (-3.09, -0.035), (-3.55, -0.059), (-4.01, -0.044), (-4.47, -0.171), (-4.93, -0.348)
+        // Matches smooth 18-deg aft cabin side-window sill (Y in [2.63, 3.60]); forward of Y=3.60
+        // ExteriorSkin is absent (100% clear lower & upper blown nose bowl).
         float y = -zGodot;
-        if (y <= 2.63f) return -0.036f;
-        if (y <= 3.09f) return Mathf.Lerp(-0.036f, -0.035f, (y - 2.63f) / 0.46f);
-        if (y <= 3.55f) return Mathf.Lerp(-0.035f, -0.059f, (y - 3.09f) / 0.46f);
-        if (y <= 4.01f) return Mathf.Lerp(-0.059f, -0.044f, (y - 3.55f) / 0.46f);
-        if (y <= 4.47f) return Mathf.Lerp(-0.044f, -0.171f, (y - 4.01f) / 0.46f);
-        if (y <= 4.93f) return Mathf.Lerp(-0.171f, -0.348f, (y - 4.47f) / 0.46f);
-        return -0.348f;
+        if (y <= 2.63f) return -0.041f;
+        if (y <= 3.25f) return Mathf.Lerp(-0.041f, -0.050f, (y - 2.63f) / 0.62f);
+        if (y <= 3.60f) return Mathf.Lerp(-0.050f, -0.066f, (y - 3.25f) / 0.35f);
+        return -1.200f;
     }
 
     /// <summary>Piecewise-linear side-window and windscreen sill height (Godot Y) along the B-25J flight deck (Godot Z).</summary>
