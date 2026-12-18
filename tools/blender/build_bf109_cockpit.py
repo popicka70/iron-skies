@@ -94,7 +94,8 @@ BF109_DIALS: dict[str, tuple] = {
     "Compass": ("", "", ("N", 3, 6, "O", 12, 15, "S", 21, 24, "W", 30, 33), tuple(range(0, 360, 30)), 3),
     "Oxygen": ("SAUERSTOFF", "kg/cm²", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
     "Clock": ("BORDUHR", "Bo-Uk 1", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
-    "OxygenFlow": ("DURCHFLUSS", "ATEM", (), (), 1),
+    # Finnish G-6 guide / K-4 instrument-flight panel practice: AFN-2 homing indicator
+    "Homing": ("AFN-2", "PEILANZEIGER", (), (), 1),
 }
 
 BF109_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
@@ -299,9 +300,15 @@ def generate_bf109_atlas(path: str) -> None:
                 draw.ellipse((c - 58, c + 36, c + 58, c + 152), outline=muted, width=3)
                 draw.line((c, c + 94, c + 24, c + 64), fill=ink, width=4)
 
-        elif name == "OxygenFlow":
-            draw.ellipse((c - 120, c - 120, c + 120, c + 120), fill=(26, 30, 34), outline=(88, 136, 172), width=6)
-            draw.rectangle((c - 52, c - 16, c + 52, c + 16), fill=(224, 220, 192))
+        elif name == "Homing":
+            # AFN-2 crossed-pointer homing face (parked neutral; static bars, no invented telemetry binding).
+            draw.ellipse((c - 154, c - 154, c + 154, c + 154), outline=(66, 72, 74), width=3)
+            draw.line((c, c - 142, c, c + 142), fill=muted, width=5)
+            draw.line((c - 142, c, c + 142, c), fill=muted, width=5)
+            draw.rectangle((c - 122, c - 16, c - 16, c + 16), outline=ink, width=5)
+            draw.rectangle((c + 16, c - 16, c + 122, c + 16), outline=ink, width=5)
+            draw.polygon([(c, c - 58), (c - 13, c - 34), (c + 13, c - 34)], fill=ink)
+            draw.polygon([(c, c + 58), (c - 13, c + 34), (c + 13, c + 34)], fill=ink)
 
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
@@ -985,7 +992,7 @@ class Bf109ShowcaseCockpit:
 # Schmierstoff. Blind-flying instruments stay matte black.
 LUFTWAFFE_BEZEL_CODE: dict[str, str] = {
     "Fuel": "yellow", "FuelPressure": "yellow", "FuelContents": "yellow",
-    "Oxygen": "blue", "OxygenFlow": "blue",
+    "Oxygen": "blue", "Homing": "frame",
     "Boost": "red", "Rpm": "red", "PropPitch": "red",
     "Coolant": "green", "CoolantTemp": "green",
     "OilTemp": "oxide", "OilPressure": "oxide", "Pressure": "oxide",
@@ -1700,6 +1707,7 @@ def build_panel(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         ("Fuel", .200, .219, .027, "needle"), ("OilPressure", .148, .183, .023, None),
         ("FuelPressure", .094, .213, .022, None), ("Clock", -.228, .406, .027, None),
         ("Oxygen", .156, .122, .024, None),
+        ("Homing", .252, .312, .020, None),
     )
     for i, (name, x, z, radius, action) in enumerate(instruments):
         y = .556 if i < 4 else .583
