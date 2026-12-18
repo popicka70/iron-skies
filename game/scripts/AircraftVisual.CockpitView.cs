@@ -284,7 +284,7 @@ public sealed partial class AircraftVisual : Node3D
             // Only open the roof inside the hero liner. Chase, other players,
             // and legacy views use the original mesh.
             Aabb roof = _aircraftId == "p38j"
-                ? new(new(-0.39f, 0.14f, -0.66f), new(0.78f, 0.61f, 1.21f))
+                ? new(new(-0.39f, 0.14f, -0.75f), new(0.78f, 0.61f, 1.30f))
                 : new(new(-0.46f, -0.27f, -1.69f), new(0.92f, 1.13f, 1.38f));
             for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
             {
