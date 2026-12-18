@@ -5,8 +5,8 @@ canopy_objects = ["ExteriorGlass"]
 hull_objects = ["ExteriorSkin", "ExteriorGlass", "ExteriorFrame", "ExteriorOpticalGlass"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"]]
+objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
+mount_pairs = [["HoodPane", "ArmourPane"], ["HoodPane", "QuarterPanes"], ["ArmourPane", "QuarterPanes"]]
 
 [frames]
 objects = ["Inner *"]
@@ -16,23 +16,23 @@ excluded_objects = ["CabinShadow*"]
 [floating]
 detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
-    "*glass*", "Limits", "Quadrant", "Undercarriage", "Engineer", "Overhead",
-    "Radio", "Lubber*", "Pointer*", "Altimeter*"
+    "*glass*", "Limits", "Quadrant", "Undercarriage", "Engineer",
+    "Radio", "Fuel", "Ignition", "Compass", "Trim",
+    "BeamApproach", "UndercarriageDial", "DfIndicator", "TriplePress",
+    "Suction", "OxygenAlt", "OxygenFlow", "Watch",
+    "Lubber*", "Pointer*", "Altimeter*"
 ]
 whitelist = { "ReflectorPane*" = "Heavy bomber: hidden eye-line reference quad flush on port windscreen (no forward reflector gunsight; hidden at runtime in FighterCockpit.cs)", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [skin]
 intrusion_objects = ["ExteriorSkin"]
 # Hollow flight-deck volume inside the Avro Lancaster B.I forward fuselage (strictly clear of ExteriorSkin vertices).
-intrusion_box = { min_m = [-0.74, 1.50, 0.78], max_m = [0.74, 4.65, 1.28] }
-# Interior flight-deck parts strictly inside ExteriorSkin/ExteriorGlass BVHs (0.00 mm hull penetration verified by
-# build_lancaster_b1_cockpit.py), only visible to forward exterior ray-casts through lancaster-b1_lod0.glb's open
-# nose turret/crawlway aperture and uncapped CanopyGlass front rim (s = 2.30).
-penetration_exceptions = { "ReflectorPane*" = "Heavy bomber: hidden eye-line reference quad flush on port windscreen", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part.", "Aft bulkhead stiffener*" = "Interior aft bulkhead stiffener strictly inside fuselage skin", "Airspeed*" = "Interior RAF blind-flying airspeed indicator strictly inside fuselage skin", "Altitude*" = "Interior RAF sensitive altimeter strictly inside fuselage skin", "Avro flight deck floor*" = "Interior flight-deck floor pan strictly inside fuselage skin", "Blind-flying*" = "Interior shock-mounted RAF blind-flying sub-panel strictly inside fuselage skin", "Bomb-aimer crawlway*" = "Interior forward crawlway hatch frame strictly inside fuselage skin", "Canopy sill*" = "Interior flush canopy sill fairing strictly inside fuselage skin", "Conduit clamp saddle*" = "Interior sidewall conduit clamp strictly inside fuselage skin", "Direction*" = "Interior RAF directional gyro strictly inside fuselage skin", "Emergency flare chute*" = "Interior port console flare chute base strictly inside fuselage skin", "Engineer *" = "Interior starboard flight engineer console & breakers strictly inside fuselage skin", "Flare chute*" = "Interior port console flare chute tube strictly inside fuselage skin", "Flight engineer *" = "Interior starboard flight engineer panel strictly inside fuselage skin", "Floor stiffener*" = "Interior floor stiffener channel strictly inside fuselage skin", "Forward anti-glare coaming*" = "Interior anti-glare coaming deck strictly inside fuselage skin", "Fuselage ring former*" = "Interior sidewall ring former strictly inside fuselage skin", "Fuselage sidewall longeron*" = "Interior sidewall longeron strictly inside fuselage skin", "Glare shield*" = "Interior glare shield visor & leather brow strictly inside fuselage skin", "Intercom *" = "Interior port console intercom switchbox & cord strictly inside fuselage skin", "Limits*" = "Interior R5868 placard backing strictly inside fuselage skin", "Navigator *" = "Interior aft navigator table & lamp strictly inside fuselage skin", "Pilot *" = "Interior pilot instrument board, oxygen & heel mat strictly inside fuselage skin", "Pneumatic brake*" = "Interior port console pneumatic brake valve strictly inside fuselage skin", "Port *" = "Interior port sidewall chart pocket & console strictly inside fuselage skin", "PortFlapInd*" = "Interior port flap/hydraulic indicator strictly inside fuselage skin", "Radio *" = "Interior port console R1155/T1154 switchbox strictly inside fuselage skin", "Rudder *" = "Interior RAF rudder pedals & torque bar strictly inside fuselage skin", "Sidewall hydraulic conduit*" = "Interior sidewall conduit run strictly inside fuselage skin", "Starboard console*" = "Interior starboard console shelf strictly inside fuselage skin", "Undercarriage *" = "Interior undercarriage lamp box strictly inside fuselage skin", "Wireless *" = "Interior aft wireless operator desk strictly inside fuselage skin" }
+intrusion_box = { min_m = [-0.68, 1.50, 0.85], max_m = [0.68, 4.74, 1.24] }
+penetration_exceptions = { "ReflectorPane*" = "Heavy bomber: hidden eye-line reference quad flush on port windscreen", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [pilot]
 eye_m = [-0.340, 3.860, 1.620]
-windscreen_bow_z_m = 1.765
+windscreen_bow_z_m = 1.785
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
