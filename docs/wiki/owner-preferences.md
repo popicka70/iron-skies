@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-17
+updated: 2026-12-18
 covers:
   - "*"
 related_adrs:
@@ -29,6 +29,7 @@ related_specs:
   - "0052"
   - "0053"
   - "0054"
+  - "0057"
 ---
 
 # Owner Preferences & Product Taste
@@ -68,6 +69,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Performance benchmarks match real flight:** Performance tests and benchmarks must keep the camera aimed at the landscape (never drifting upward into the sky) and stay completely isolated from live HOTAS switches, OpenTrack UDP, and mouse input.
 - **Continental 1940–1945 airfields & mission-date availability ([ADR-0022](../adr/0022-continental-multi-runway-airfields.md), [Spec 0035](../specs/0035-ww2-military-airfields-1940-1945.md)):** Implement all ~1,030 airfields across Tiers 1–3 (including neutral nations and historically authentic 1940–1945 sites later urbanized, clearing post-war OSM structures/trees inside active strips) with explicit `activeFrom`/`activeTo`/`periods[]` availability adjusted dynamically by mission date (`MissionDate`), multi-runway geometry, lazy `RunwayGradeProfile` caching, and `O(1)` spatial indexing.
 - **Coastlines, cliffs, rural woodland & distant-city LOD continuity ([ADR-0026](../adr/0026-europe-coastal-canopy-and-baked-lod-imagery.md), [Specs 0048](../specs/0048-southern-england-coastlines-sea-and-cliffs.md)–[0053](../specs/0053-europe-rollout-wave3-mediterranean-east-and-packaging.md)):** Coastlines must be smooth (no blocky harbour sea-mask stairs, sawtooth cliff teeth, or offshore foaming sea triangles), iconic coastal geology such as the White Cliffs of Dover must read clearly as stratified white chalk, farmland/countryside woodland must include unmapped copses/shaws via open satellite canopy fusion, and high-altitude city views (e.g. London) must eliminate the visible building-LOD circle via sun-neutral world-baked distant-LOD bitmaps rather than drawing more 3D buildings. Always pilot and owner-evaluate in **Southern England** first before rolling out across Europe in waves.
+- **Realistic WW2 bomb explosion presentation ([Spec 0057](../specs/0057-realistic-bomb-explosions.md), owner 2026-12-18):** Ordnance detonations must follow real-world physics rather than uniform campfire puffs — actinic flash, Mach-stem shockwave dust scour & humidity-gated Wilson condensation cloud, ballistic debris/ejecta with trailing dust whips, buoyant toroidal-vortex smoke plumes, hydrodynamic white water columns on water, surface-aware craters, and delayed flammability-gated secondary fires differentiated by bomb size, warhead/filler type (GP/MC/HC/AP-SAP/incendiary/full drop tank), and target medium.
 
 ## Key Entry Points
 
