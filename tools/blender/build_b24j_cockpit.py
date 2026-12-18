@@ -96,14 +96,14 @@ FWD_FIREWALL_Y = 4.290
 
 
 # ---------------------------------------------------------------------------
-# 2048x2048 Showcase B-24J 4× Pratt & Whitney R-1830-65 Twin Wasp Atlas
-# Calibrated 1:1 to FighterCockpit.cs Fit.Liberator sweeps (MPH 0-350, FT,
+# 2048x2048 Showcase B-24J 4× Pratt & Whitney R-1830-65 Twin Wasp Atlas (7×7)
+# Calibrated 1:1 to FighterCockpit.cs Fit.Liberator sweeps and AN 01-5EC-1 Fig. 9/10 (MPH 0-350, FT,
 # FPM, 4× RPM 0-3500, 4× MAP 10-60 inHg, 4× CHT 0-300 C, 4× Oil 0-120 C, trim).
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "b24j"
 ART_PX = 512
 
@@ -159,6 +159,25 @@ B24_DIALS: dict[str, tuple] = {
                  tuple(-135 + 270 * i / 6 for i in range(7)), 2),
     "OilTemp4": ("OIL TEMP #4", "°C", (0, 20, 40, 60, 80, 100, 120),
                  tuple(-135 + 270 * i / 6 for i in range(7)), 2),
+    # B-24D Fig. 10 / Fig. 9 auxiliary & systems instruments (D-manual fallback; D→J delta noted in docs)
+    "PDI": ("PILOT DIRECTOR", "L / R", ("L", "", "0", "", "R"), (-90, -45, 0, 45, 90), 2),
+    "FlapPos": ("FLAP POSITION", "UP / DOWN", ("UP", "1/4", "1/2", "3/4", "DN"),
+                (-135, -67.5, 0, 67.5, 135), 5),
+    "CarbAir12": ("CARB AIR 1·2", "°C", (-40, 0, 20, 40, 60),
+                  (-135, -27, 27, 81, 135), 5),
+    "CarbAir34": ("CARB AIR 3·4", "°C", (-40, 0, 20, 40, 60),
+                  (-135, -27, 27, 81, 135), 5),
+    "OxygenPress": ("OXYGEN PRESS", "P.S.I.", (0, 100, 200, 300, 400, 500),
+                    (-135, -81, -27, 27, 81, 135), 5),
+    "OxygenFlow": ("OXYGEN FLOW", "BLINKER", (), (), 1),
+    "OilPress12": ("OIL PRESS 1·2", "P.S.I.", (0, 30, 60, 90, 120),
+                   (-135, -67.5, 0, 67.5, 135), 5),
+    "OilPress34": ("OIL PRESS 3·4", "P.S.I.", (0, 30, 60, 90, 120),
+                   (-135, -67.5, 0, 67.5, 135), 5),
+    "FuelPress12": ("FUEL PRESS 1·2", "P.S.I.", (0, 5, 10, 15, 20, 25),
+                    (-135, -81, -27, 27, 81, 135), 5),
+    "FuelPress34": ("FUEL PRESS 3·4", "P.S.I.", (0, 5, 10, 15, 20, 25),
+                    (-135, -81, -27, 27, 81, 135), 5),
     # Systems, Fowler Flaps & 3-axis Trim
     "FuelQty": ("FUEL TOTAL", "U.S. GAL", (0, 700, 1400, 2100, 2800),
                 (-135, -67.5, 0, 67.5, 135), 4),
@@ -184,6 +203,13 @@ B24_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "Boost1": _MAP_ARCS, "Boost2": _MAP_ARCS, "Boost3": _MAP_ARCS, "Boost4": _MAP_ARCS,
     "Coolant1": _CHT_ARCS, "Coolant2": _CHT_ARCS, "Coolant3": _CHT_ARCS, "Coolant4": _CHT_ARCS,
     "OilTemp1": _OIL_ARCS, "OilTemp2": _OIL_ARCS, "OilTemp3": _OIL_ARCS, "OilTemp4": _OIL_ARCS,
+    "CarbAir12": [(-27, 27, (58, 152, 68))],
+    "CarbAir34": [(-27, 27, (58, 152, 68))],
+    "OxygenPress": [(-135, -81, (202, 46, 36))],
+    "OilPress12": [(-54, 27, (58, 152, 68))],
+    "OilPress34": [(-54, 27, (58, 152, 68))],
+    "FuelPress12": [(-5, 81, (58, 152, 68))],
+    "FuelPress34": [(-5, 81, (58, 152, 68))],
     "FuelQty": [(-135, -96, (202, 46, 36))],
     "Suction": [(-34, -20, (58, 152, 68))],
     "Hydraulic": [(-18, 52, (58, 152, 68))],
@@ -211,6 +237,9 @@ B24_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "GearLamps": ("TRICYCLE GEAR WARNING", "L  ·  NOSE / UNSAFE  ·  R", 4.45, "dark"),
     "Overhead": ("MAGNETOS 1-4 · STARTER · BOMB SALVO", "BREAKERS · RADIO · WIPERS · BAIL-OUT BELL", 16.88, "red"),
     "Interphone": ("INTERPHONE · A-12 OXYGEN · HYD PUMP", "PILOT · CO-PILOT · NAV · BOMB · MARTIN TURRET", 3.36, "blue"),
+    "C1": ("MINNEAPOLIS-HONEYWELL C-1 AUTOPILOT", "TURN · SENSITIVITY · A.F.C.E. SETTING", 4.5, "dark"),
+    "FuelSelector": ("FUEL QUANTITY SELECTOR", "TANKS 1–4 · AUX · OFF", 4.2, "dark"),
+    "Supercharger": ("SUPERCHARGER", "WARNING LAMP", 3.5, "red"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(B24_DIALS)}
@@ -392,8 +421,27 @@ def generate_b24_atlas(path: str) -> None:
                                    fill=(28, 32, 30), outline=muted, width=3)
             draw.text((c + 100, c), "29.92", font=fonts[20], fill=ink, anchor="mm")
 
-        elif name in {"FuelQty", "Suction", "Hydraulic"}:
-            ang_park = {"FuelQty": 76.0, "Suction": -26.0, "Hydraulic": 24.0}[name]
+        elif name == "OxygenFlow":
+            draw.ellipse((c - 58, c - 52, c + 58, c + 64), fill=(20, 24, 20), outline=(84, 96, 86), width=5)
+            draw.rectangle((c - 32, c - 14, c + 32, c + 28), fill=(194, 206, 184))
+            draw.line((c - 72, c + 6, c - 58, c + 6), fill=muted, width=5)
+            draw.line((c + 58, c + 6, c + 72, c + 6), fill=muted, width=5)
+
+        elif name == "PDI":
+            draw.line((c - 118, c, c + 118, c), fill=muted, width=4)
+            draw.line((c, c - 118, c, c + 118), fill=muted, width=4)
+            draw.polygon([(c - 132, c), (c - 98, c - 14), (c - 98, c + 14)], fill=ink)
+            draw.polygon([(c + 132, c), (c + 98, c - 14), (c + 98, c + 14)], fill=ink)
+            draw.ellipse((c - 12, c - 12, c + 12, c + 12), fill=(228, 178, 52))
+
+        elif name in {"FuelQty", "Suction", "Hydraulic", "OxygenPress", "CarbAir12", "CarbAir34",
+                      "OilPress12", "OilPress34", "FuelPress12", "FuelPress34"}:
+            ang_park = {
+                "FuelQty": 76.0, "Suction": -26.0, "Hydraulic": 24.0,
+                "OxygenPress": 96.0, "CarbAir12": -8.0, "CarbAir34": -8.0,
+                "OilPress12": 12.0, "OilPress34": 12.0,
+                "FuelPress12": 26.0, "FuelPress34": 26.0,
+            }[name]
             px1, py1 = dial_pt(ang_park, 174)
             px0, py0 = dial_pt(ang_park + 180, 36)
             draw.line((px0, py0, px1, py1), fill=ink, width=8)
@@ -1959,10 +2007,12 @@ def build_canopy(c: LiberatorShowcaseCockpit, ext: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Full-Width Recessed Matte-Black Consolidated Main Instrument Panel, Pilot
-# 6-Pack, Central 4×4 P&W R-1830-65 Twin Wasp Engine Matrix (#1..#4), Co-Pilot
-# Duplicate Flight & Systems Bank, Center-Mullion Magnetic Whiskey Compass,
-# Overhead Radio/Magneto/Breaker/Bomb-Salvo Switch Box & Dual Wiper Actuators
+# Full-Width Recessed Matte-Black Consolidated Main Instrument Panel split into
+# port pilot flight 6-pack/system gauges (flap, oxygen, fuel selector, suction),
+# central C-1 autopilot / PDI panel with supercharger warning, and starboard
+# 4×4 P&W R-1830-65 Twin Wasp engine matrix with paired pressure/carb-air gauges,
+# Center-Mullion Magnetic Whiskey Compass, Overhead Radio/Magneto/Breaker/
+# Bomb-Salvo Switch Box & Dual Wiper Actuators
 # ---------------------------------------------------------------------------
 
 
@@ -2057,7 +2107,7 @@ def build_panel(c: LiberatorShowcaseCockpit, ext: dict) -> None:
     # Yellow Consolidated B-24J-160-CO "RN-O" Limits placard beneath blind-flying sub-panel
     c.placard_front("Limits", -0.410, PANEL_Y - .005, 0.724, 0.220, 0.026)
 
-    # Tricycle Landing Gear Live Warning Lamp Box (Port lower-outboard, X = -0.700, Z = 0.795)
+    # Tricycle Landing Gear Live Warning Lamp Box (Port upper outboard, X = -0.700, Z = 0.795)
     c.box("Tricycle gear indicator box", (-0.700, PANEL_Y - .014, 0.795), (.118, .028, .058), "frame", .004)
     c.placard_front("GearLamps", -0.700, PANEL_Y - .030, 0.811, 0.098, 0.022)
     for gx, gname, gmat in (
@@ -2068,7 +2118,16 @@ def build_panel(c: LiberatorShowcaseCockpit, ext: dict) -> None:
         c.disk("Gear lamp bezel", (gx, PANEL_Y - .029, 0.781), .0088, .005, "steel", 18)
         c.live.append(c.disk(gname, (gx, PANEL_Y - .032, 0.781), .0062, .006, gmat, 18))
 
-    # Fowler Flap & Hydraulic Pressure Gauge on far-port panel (X = -0.700, Z = 0.715)
+    # Port systems & pilot auxiliary instruments (B-24D Fig. 10 / pilot panel)
+    c.instrument("Flap", -0.745, PANEL_Y - .002, 0.880, 0.028, "needle", tile="FlapPos", flange_mat="frame")
+    c.instrument("OxygenPress", -0.660, PANEL_Y - .002, 0.900, 0.019, None, tile="OxygenPress", flange_mat="frame")
+    c.instrument("OxygenFlow", -0.660, PANEL_Y - .002, 0.848, 0.016, None, tile="OxygenFlow", flange_mat="frame")
+    c.instrument("PortSuction", -0.845, PANEL_Y - .002, 0.790, 0.023, None, tile="Suction", flange_mat="frame")
+    c.instrument("FuelQty", -0.835, PANEL_Y - .002, 0.725, 0.026, None, tile="FuelQty", flange_mat="frame")
+    c.placard_front("FuelSelector", -0.768, PANEL_Y - .006, 0.705, 0.060, 0.060 / 4.2)
+    c.disk("Fuel selector escutcheon", (-0.768, PANEL_Y - .006, 0.679), .0085, .005, "steel", 16)
+    c.disk("Fuel selector knob", (-0.768, PANEL_Y - .010, 0.679), .0058, .008, "black", 16)
+    c.box("Fuel selector pointer", (-0.768, PANEL_Y - .017, 0.684), (.0032, .004, .010), "alloy", .001)
     c.instrument("PortHydraulic", -0.700, PANEL_Y - .002, 0.715, 0.028, None, tile="Hydraulic", flange_mat="frame")
 
     # Pilot 3-Axis Trim Indicator Pod beneath yellow limits placard (X = -0.410, Z = 0.680)
@@ -2077,47 +2136,52 @@ def build_panel(c: LiberatorShowcaseCockpit, ext: dict) -> None:
     c.instrument("RollTrim", -0.410, PANEL_Y - .040, 0.680, 0.020, "needle", flange_mat="frame")
     c.instrument("YawTrim", -0.354, PANEL_Y - .040, 0.680, 0.020, "needle", flange_mat="frame")
 
-    # 3. CENTRAL 4×4 PRATT & WHITNEY R-1830-65 TWIN WASP ENGINE GAUGE MATRIX (X in [-0.185, +0.185])
-    # Columns: Engine #1 (-0.138), Engine #2 (-0.046), Engine #3 (+0.046), Engine #4 (+0.138)
-    # Rows: RPM (0.910), Manifold Pressure / GE B-22 Turbo (0.844), CHT (0.778), Oil Temp (0.712)
-    eng_xs = (-0.138, -0.046, 0.046, 0.138)
+    # 3. CENTRAL C-1 AUTOPILOT & PILOT DIRECTOR INDICATOR PANEL (B-24D Fig. 10)
+    c.instrument("PDI", 0.0, PANEL_Y - .002, 0.915, 0.030, None, tile="PDI", flange_mat="frame")
+    c.placard_front("C1", 0.0, PANEL_Y - .006, 0.853, 0.180, 0.180 / 4.5)
+    c.box("C-1 panel autopilot box", (0.0, PANEL_Y - .012, 0.755), (.300, .024, .146), "frame", .005)
+    c.box("C-1 panel faceplate", (0.0, PANEL_Y - .026, 0.755), (.278, .006, .124), "black", .002)
+    c.disk("C-1 panel turn knob", (0.0, PANEL_Y - .034, 0.785), .024, .014, "black", 22)
+    c.box("C-1 panel turn pointer", (0.0, PANEL_Y - .044, 0.785), (.006, .006, .038), "alloy", .0015)
+    for k, kx in enumerate((-0.105, -0.070, 0.070, 0.105)):
+        c.disk(f"C-1 panel sensitivity bezel {k}", (kx, PANEL_Y - .032, 0.785), .017, .007, "steel", 18)
+        c.disk(f"C-1 panel sensitivity dial {k}", (kx, PANEL_Y - .037, 0.785), .013, .008, "black", 18)
+        c.disk(f"C-1 panel sensitivity cap {k}", (kx, PANEL_Y - .042, 0.785), .0048, .004, "brass", 12)
+    c.disk("C-1 panel AFCE knob", (-0.095, PANEL_Y - .034, 0.718), .014, .012, "black", 18)
+    c.box("C-1 panel AFCE pointer", (-0.095, PANEL_Y - .042, 0.718), (.024, .004, .005), "alloy", .001)
+    for k, sx in enumerate((-0.045, 0.0, 0.045, 0.090)):
+        c.disk(f"C-1 panel switch nut {k}", (sx, PANEL_Y - .032, 0.718), .0052, .006, "steel", 12)
+        c.rod(f"C-1 panel toggle {k}", (sx, PANEL_Y - .034, 0.718), (sx, PANEL_Y - .046, 0.712 if k % 2 else 0.724), .0022, "alloy", 10)
+
+    # Supercharger warning lamp (B-24D Fig. 9 item 6) on central panel right
+    c.box("Supercharger warning box", (0.155, PANEL_Y - .012, 0.910), (.070, .024, .036), "frame", .004)
+    c.disk("Supercharger warning bezel", (0.155, PANEL_Y - .025, 0.910), .0095, .005, "steel", 18)
+    c.disk("Supercharger warning lamp", (0.155, PANEL_Y - .028, 0.910), .0066, .006, "red", 18)
+    c.placard_front("Supercharger", 0.155, PANEL_Y - .006, 0.867, 0.070, 0.070 / 3.5)
+
+    # 4. STARBOARD 4×4 PRATT & WHITNEY R-1830-65 ENGINE GAUGE MATRIX (B-24D Fig. 9/10 layout)
+    # Columns: Engine #1 (0.270), #2 (0.390), #3 (0.510), #4 (0.630); paired 1·2 and 3·4
+    eng_xs = (0.270, 0.390, 0.510, 0.630)
+    eng_rows = (("Rpm", 0.896, "frame"), ("Boost", 0.829, "oxide"),
+                ("Coolant", 0.762, "frame"), ("OilTemp", 0.695, "frame"))
     for idx_e, ex in enumerate(eng_xs, start=1):
-        c.instrument(f"Rpm{idx_e}", ex, PANEL_Y - .002, 0.910, 0.027, "needle", tile=f"Rpm{idx_e}", flange_mat="frame")
-        c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 0.844, 0.027, "needle", tile=f"Boost{idx_e}", flange_mat="oxide")
-        c.instrument(f"Coolant{idx_e}", ex, PANEL_Y - .002, 0.778, 0.026, "needle", tile=f"Coolant{idx_e}", flange_mat="frame")
-        c.instrument(f"OilTemp{idx_e}", ex, PANEL_Y - .002, 0.712, 0.026, "needle", tile=f"OilTemp{idx_e}", flange_mat="frame")
-    # Crisp brushed aluminum divider bars framing the 4-engine matrix
-    c.box("Engine matrix divider L", (-0.194, PANEL_Y - .004, 0.812), (.008, .008, .266), "alloy", .001)
-    c.box("Engine matrix divider R", (0.194, PANEL_Y - .004, 0.812), (.008, .008, .266), "alloy", .001)
+        for prefix, ez, fmat in eng_rows:
+            c.instrument(f"{prefix}{idx_e}", ex, PANEL_Y - .002, ez, 0.025, "needle",
+                         tile=f"{prefix}{idx_e}", flange_mat=fmat)
+    for px in (0.330, 0.570):
+        c.box("Engine pair divider", (px, PANEL_Y - .004, 0.7955), (.006, .008, .250), "alloy", .001)
 
-    # 4. Starboard Systems & Co-Pilot Duplicate Flight Instruments (X in [+0.23, +0.78])
-    copilot_dials = (
-        ("FuelQty", 0.252, 0.906, 0.028, None, "FuelQty", "frame"),
-        ("Suction", 0.252, 0.838, 0.028, None, "Suction", "frame"),
-        ("Hydraulic", 0.252, 0.770, 0.028, None, "Hydraulic", "frame"),
-        # Co-pilot duplicate flight 6-pack
-        ("CopilotAirspeed", 0.356, 0.892, 0.036, None, "Airspeed", "frame"),
-        ("CopilotHorizon", 0.456, 0.892, 0.038, None, "Horizon", "frame"),
-        ("CopilotClimb", 0.556, 0.888, 0.035, None, "Climb", "frame"),
-        ("CopilotAltimeter", 0.356, 0.796, 0.036, None, "Altitude", "frame"),
-        ("CopilotGyro", 0.456, 0.796, 0.036, None, "Direction", "frame"),
-        ("CopilotTurnBank", 0.556, 0.796, 0.035, None, "TurnBank", "frame"),
-        # Starboard outboard cowl-flap & fuel-pressure auxiliary cluster
-        ("StbdFuelAux", 0.680, 0.855, 0.028, None, "FuelQty", "frame"),
-        ("StbdSuctionAux", 0.680, 0.780, 0.028, None, "Suction", "frame"),
+    # Paired engine oil/fuel pressure & carb-air gauges on far starboard (B-24D Fig. 9 pairs 1·2 / 3·4)
+    aux_dials = (
+        ("OilPressure12", 0.692, 0.848, 0.024, "OilPress12"),
+        ("OilPressure34", 0.770, 0.848, 0.024, "OilPress34"),
+        ("FuelPressure12", 0.692, 0.788, 0.024, "FuelPress12"),
+        ("FuelPressure34", 0.770, 0.788, 0.024, "FuelPress34"),
+        ("CarbAir12", 0.710, 0.700, 0.019, "CarbAir12"),
+        ("CarbAir34", 0.775, 0.700, 0.019, "CarbAir34"),
     )
-    for name, ix, iz, ir, action, tile_key, fmat in copilot_dials:
-        c.instrument(name, ix, PANEL_Y - .002, iz, ir, action, tile=tile_key, flange_mat=fmat)
-
-    # Co-pilot lower cowl-flap / fuel-booster / de-icer / oil-dilution toggle strip
-    c.box("Co-pilot switch plate", (0.456, PANEL_Y - .010, 0.704), (.310, .022, .056), "black", .004)
-    for k in range(8):
-        sx = 0.326 + k * 0.037
-        c.disk("Co-pilot switch nut", (sx, PANEL_Y - .022, 0.704), .0054, .005, "steel", 14)
-        c.rod("Co-pilot toggle dolly", (sx, PANEL_Y - .024, 0.704),
-              (sx, PANEL_Y - .038, 0.712 if k % 2 == 0 else 0.696), .0022, "alloy", 10)
-        if k in (0, 1, 2, 3):
-            c.box("Fuel booster switch guard", (sx, PANEL_Y - .030, 0.708), (.014, .016, .022), "red", .002)
+    for name, ix, iz, ir, tile_key in aux_dials:
+        c.instrument(name, ix, PANEL_Y - .002, iz, ir, None, tile=tile_key, flange_mat="frame")
 
     # 5. Center-Mullion Magnetic Whiskey Compass (suspended from central windscreen spine!)
     comp_y = 4.020

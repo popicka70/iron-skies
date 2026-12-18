@@ -7,9 +7,11 @@ Fitted directly to `b17g_lod0.glb` exterior BVHs (`ExteriorSkin`, `ExteriorGlass
 station (`X = -0.420 m`) & starboard co-pilot station (`X = +0.420 m`), USAAF
 ANA 611 Interior Green sidewalls, Dull Dark Green (ANA 606) framing, Zinc Chromate
 (ANA 603) structural ribs & floor channels, recessed matte-black crinkle instrument
-panel & glare shield with shock-mounted pilot 6-pack, central 4×4 Wright R-1820-97
-Cyclone engine gauge matrix (`#1`–`#4` RPM / MAP / CHT / Oil Temp), co-pilot
-duplicate flight & systems bank, center-mullion magnetic whiskey compass (heavy
+panel & glare shield split into Fig. 20 pilot/co-pilot panels: shock-mounted pilot
+6-pack, warning panel, A.C. voltmeter, emergency oil pressure, hydraulic/suction,
+pilot & co-pilot oxygen, central 4×6 Wright R-1820-97 Cyclone engine matrix (`#1`–`#4`
+RPM / MAP / CHT / Oil Temp / Oil Press / Fuel Press), co-pilot duplicate flight 6-pack,
+flap position, and six-position fuel tank selector, center-mullion magnetic whiskey compass (heavy
 bomber: zero forward reflector gunsight), iconic Boeing central control pedestal
 (4-lever throttle quadrant, 4-lever GE B-22 turbosupercharger quadrant, 4 red prop
 feathering push-buttons, 4 mixture levers, large spoked elevator/aileron/rudder
@@ -90,14 +92,14 @@ FWD_FIREWALL_Y = 3.485
 
 
 # ---------------------------------------------------------------------------
-# 2048x2048 Showcase B-17G 4× Wright R-1820-97 Cyclone Dial & Placard Atlas
+# 2048x2048 Showcase B-17G 4× Wright R-1820-97 Cyclone Dial & Placard Atlas (7×7)
 # Calibrated 1:1 to FighterCockpit.cs Fit.Fortress sweeps (MPH 0-350, FT, FPM,
 # 4× RPM 0-3500, 4× MAP 10-60 inHg, 4× CHT 0-300 C, 4× Oil 0-120 C, 3-axis trim).
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "b17g"
 ART_PX = 512
 
@@ -105,7 +107,7 @@ ART_PX = 512
 US_CLIMB_MARKS = ("6", "4", "2", "1", "0", "1", "2", "4", "6")
 US_CLIMB_ANGLES = (-139, -107, -71, -43, 0, 43, 71, 107, 139)
 
-# 30 dials + 6 etched Boeing placards = 36 slots (exact 6×6 atlas!)
+# 36 dials + 8 etched Boeing placards = 44 slots (7×7 atlas)
 B17_DIALS: dict[str, tuple] = {
     # FighterCockpit.cs Fit.Fortress: Linear(mph, 0, 350, -144, 144) — B-17G Vne 250 mph IAS
     "Airspeed": ("AIR SPEED", "M.P.H.", (0, 50, 100, 150, 200, 250, 300, 350),
@@ -154,12 +156,23 @@ B17_DIALS: dict[str, tuple] = {
                  tuple(-135 + 270 * i / 6 for i in range(7)), 2),
     "OilTemp4": ("OIL TEMP #4", "°C", (0, 20, 40, 60, 80, 100, 120),
                  tuple(-135 + 270 * i / 6 for i in range(7)), 2),
-    # Systems & 3-axis Trim
+    # Systems & auxiliary instruments (AN 01-20EF-1 Fig. 20 / Fig. 20 co-pilot auxiliary panel)
+    "ACVoltmeter": ("A.C. VOLTMETER", "VOLTS", (0, 30, 60, 90, 120, 150),
+                    (-135, -81, -27, 27, 81, 135), 5),
+    "OilPress": ("OIL PRESS", "P.S.I.", (0, 50, 100, 150, 200),
+                 (-135, -67.5, 0, 67.5, 135), 5),
+    "FuelPress": ("FUEL PRESS", "P.S.I.", (0, 5, 10, 15, 20, 25),
+                  (-135, -81, -27, 27, 81, 135), 5),
+    "OxygenPress": ("OXYGEN PRESS", "P.S.I.", (0, 100, 200, 300, 400, 500),
+                    (-135, -81, -27, 27, 81, 135), 5),
+    "OxygenFlow": ("OXYGEN FLOW", "BLINKER", (), (), 1),
+    "FlapPos": ("WING FLAPS", "UP / DOWN", ("UP", "1/4", "1/2", "3/4", "DOWN"),
+                (-135, -67.5, 0, 67.5, 135), 5),
     "FuelQty": ("FUEL TOTAL", "U.S. GAL", (0, 700, 1400, 2100, 2800),
                 (-135, -67.5, 0, 67.5, 135), 4),
     "Suction": ("SUCTION", "IN. HG", (0, 2, 4, 6, 8, 10),
                 tuple(-135 + 270 * i / 5 for i in range(6)), 4),
-    "Hydraulic": ("HYD / BRAKE", "P.S.I.", (0, 300, 600, 900, 1200),
+    "Hydraulic": ("HYD OIL PRESS", "P.S.I.", (0, 300, 600, 900, 1200),
                   (-135, -67.5, 0, 67.5, 135), 4),
     "PitchTrim": ("ELEV TRIM", "DN / UP", ("DN", "", "0", "", "UP"), (-65, -32.5, 0, 32.5, 65), 2),
     "RollTrim": ("AIL TRIM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
@@ -178,6 +191,10 @@ B17_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "Boost1": _MAP_ARCS, "Boost2": _MAP_ARCS, "Boost3": _MAP_ARCS, "Boost4": _MAP_ARCS,
     "Coolant1": _CHT_ARCS, "Coolant2": _CHT_ARCS, "Coolant3": _CHT_ARCS, "Coolant4": _CHT_ARCS,
     "OilTemp1": _OIL_ARCS, "OilTemp2": _OIL_ARCS, "OilTemp3": _OIL_ARCS, "OilTemp4": _OIL_ARCS,
+    "ACVoltmeter": [(45, 99, (58, 152, 68))],
+    "OilPress": [(-54, 27, (58, 152, 68))],
+    "FuelPress": [(-5, 81, (58, 152, 68))],
+    "OxygenPress": [(-135, -81, (202, 46, 36))],
     "FuelQty": [(-135, -96, (202, 46, 36))],
     "Suction": [(-34, -20, (58, 152, 68))],
     "Hydraulic": [(-18, 52, (58, 152, 68))],
@@ -205,6 +222,8 @@ B17_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "GearLamps": ("LANDING GEAR WARNING", "L  ·  UNSAFE  ·  R", 4.36, "dark"),
     "Overhead": ("MAGNETOS 1-4 · STARTER · DE-ICER · BOMB BAY", "PRIME · PITOT · SALVO · BAIL-OUT BELL", 16.25, "red"),
     "Interphone": ("INTERPHONE · FUEL X-FEED · OXYGEN", "CALL · PILOT · BOMB · NAV · TOP TURRET", 3.32, "blue"),
+    "Warning": ("WARNING PANEL", "OXYGEN · FUEL · TURBO · GEAR", 4.2, "red"),
+    "FuelSelector": ("FUEL TANK SELECTOR", "TANK 1–6 · MAIN / BOMB BAY", 4.2, "dark"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(B17_DIALS)}
@@ -386,8 +405,17 @@ def generate_b17_atlas(path: str) -> None:
                                    fill=(28, 32, 30), outline=muted, width=3)
             draw.text((c + 100, c), "29.92", font=fonts[20], fill=ink, anchor="mm")
 
-        elif name in {"FuelQty", "Suction", "Hydraulic"}:
-            ang_park = {"FuelQty": 76.0, "Suction": -26.0, "Hydraulic": 24.0}[name]
+        elif name == "OxygenFlow":
+            draw.ellipse((c - 58, c - 52, c + 58, c + 64), fill=(20, 24, 20), outline=(84, 96, 86), width=5)
+            draw.rectangle((c - 32, c - 14, c + 32, c + 28), fill=(194, 206, 184))
+            draw.line((c - 72, c + 6, c - 58, c + 6), fill=muted, width=5)
+            draw.line((c + 58, c + 6, c + 72, c + 6), fill=muted, width=5)
+
+        elif name in {"FuelQty", "Suction", "Hydraulic", "ACVoltmeter", "OilPress", "FuelPress", "OxygenPress"}:
+            ang_park = {
+                "FuelQty": 76.0, "Suction": -26.0, "Hydraulic": 24.0,
+                "ACVoltmeter": 72.0, "OilPress": -12.0, "FuelPress": 26.0, "OxygenPress": 96.0,
+            }[name]
             px1, py1 = dial_pt(ang_park, 174)
             px0, py0 = dial_pt(ang_park + 180, 36)
             draw.line((px0, py0, px1, py1), fill=ink, width=8)
@@ -1902,18 +1930,31 @@ def build_panel(c: FortressShowcaseCockpit, ext: dict) -> None:
     # Yellow Boeing B-17G-30-BO "Nine-O-Nine" Limits placard beneath blind-flying sub-panel
     c.placard_front("Limits", -0.420, PANEL_Y - .005, -0.036, 0.220, 0.026)
 
-    # Main Landing Gear Live Warning Lamp Box (Port lower-outboard, X = -0.695, Z = 0.030)
-    c.box("Main gear indicator box", (-0.695, PANEL_Y - .014, 0.030), (.114, .028, .058), "frame", .004)
-    c.placard_front("GearLamps", -0.695, PANEL_Y - .030, 0.046, 0.096, 0.022)
-    for gx, gname, gmat in (
-        (-0.725, "GearDownLeft", "green"),
-        (-0.695, "GearUp", "red"),
-        (-0.665, "GearDownRight", "green"),
-    ):
-        c.disk("Gear lamp bezel", (gx, PANEL_Y - .029, 0.016), .0088, .005, "steel", 18)
-        c.live.append(c.disk(gname, (gx, PANEL_Y - .032, 0.016), .0062, .006, gmat, 18))
+    # Warning Panel (Fig. 20 pilot panel, port upper outboard) with four annunciator lamps
+    c.box("Warning panel housing", (-0.688, PANEL_Y - .012, 0.121), (.084, .024, .034), "frame", .004)
+    c.placard_front("Warning", -0.688, PANEL_Y - .025, 0.128, 0.068, 0.068 / 4.2)
+    for wx, wmat in ((-0.716, "red"), (-0.696, "amber"), (-0.676, "amber"), (-0.656, "green")):
+        c.disk("Warning lamp bezel", (wx, PANEL_Y - .024, 0.112), .0052, .004, "steel", 14)
+        c.disk("Warning lamp lens", (wx, PANEL_Y - .027, 0.112), .0036, .004, wmat, 14)
 
-    # Flap Position Indicator & Pilot Vacuum/Brake Gauges on far-port panel (X = -0.695, Z = -0.044)
+    # Fig. 20 pilot panel systems: A.C. voltmeter, emergency oil pressure and pilot oxygen instruments
+    c.instrument("ACVoltmeter", -0.722, PANEL_Y - .002, 0.060, 0.018, None, flange_mat="frame")
+    c.instrument("PilotOilPressure", -0.670, PANEL_Y - .002, 0.078, 0.019, None, tile="OilPress", flange_mat="frame")
+    c.instrument("PilotOxygenPress", -0.796, PANEL_Y - .002, -0.050, 0.015, None, tile="OxygenPress", flange_mat="frame")
+    c.instrument("PilotOxygenFlow", -0.760, PANEL_Y - .002, -0.050, 0.012, None, tile="OxygenFlow", flange_mat="frame")
+
+    # Main Landing Gear Live Warning Lamp Box (Port lower-outboard, X = -0.690, Z = 0.014)
+    c.box("Main gear indicator box", (-0.690, PANEL_Y - .014, 0.014), (.098, .028, .048), "frame", .004)
+    c.placard_front("GearLamps", -0.690, PANEL_Y - .030, 0.030, 0.084, 0.084 / 4.36)
+    for gx, gname, gmat in (
+        (-0.713, "GearDownLeft", "green"),
+        (-0.690, "GearUp", "red"),
+        (-0.667, "GearDownRight", "green"),
+    ):
+        c.disk("Gear lamp bezel", (gx, PANEL_Y - .029, 0.005), .0080, .005, "steel", 18)
+        c.live.append(c.disk(gname, (gx, PANEL_Y - .032, 0.005), .0056, .006, gmat, 18))
+
+    # Hydraulic oil pressure gauge on far-port panel (X = -0.695, Z = -0.046)
     c.instrument("PortHydraulic", -0.695, PANEL_Y - .002, -0.046, 0.028, None, tile="Hydraulic", flange_mat="frame")
 
     # Pilot 3-Axis Trim Indicator Pod beneath yellow limits placard (X = -0.420, Z = -0.080)
@@ -1926,21 +1967,24 @@ def build_panel(c: FortressShowcaseCockpit, ext: dict) -> None:
     # Prominently visible between Pilot and Co-Pilot cleanly above the Boeing 4-Engine Pedestal!
     # Columns: Engine #1 (-0.138), Engine #2 (-0.046), Engine #3 (+0.046), Engine #4 (+0.138)
     # Rows: RPM (0.150), Manifold Pressure / GE B-22 Turbo (0.084), CHT (0.018), Oil Temp (-0.048)
+    # Six rows per engine: RPM, manifold pressure, cylinder head temp, oil temp, oil pressure, fuel pressure.
     eng_xs = (-0.138, -0.046, 0.046, 0.138)
     for idx_e, ex in enumerate(eng_xs, start=1):
-        c.instrument(f"Rpm{idx_e}", ex, PANEL_Y - .002, 0.150, 0.027, "needle", tile=f"Rpm{idx_e}", flange_mat="frame")
-        c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 0.084, 0.027, "needle", tile=f"Boost{idx_e}", flange_mat="oxide")
-        c.instrument(f"Coolant{idx_e}", ex, PANEL_Y - .002, 0.018, 0.026, "needle", tile=f"Coolant{idx_e}", flange_mat="frame")
-        c.instrument(f"OilTemp{idx_e}", ex, PANEL_Y - .002, -0.048, 0.026, "needle", tile=f"OilTemp{idx_e}", flange_mat="frame")
+        c.instrument(f"Rpm{idx_e}", ex, PANEL_Y - .002, 0.160, 0.019, "needle", tile=f"Rpm{idx_e}", flange_mat="frame")
+        c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 0.115, 0.019, "needle", tile=f"Boost{idx_e}", flange_mat="oxide")
+        c.instrument(f"Coolant{idx_e}", ex, PANEL_Y - .002, 0.070, 0.019, "needle", tile=f"Coolant{idx_e}", flange_mat="frame")
+        c.instrument(f"OilTemp{idx_e}", ex, PANEL_Y - .002, 0.025, 0.019, "needle", tile=f"OilTemp{idx_e}", flange_mat="frame")
+        c.instrument(f"EngineOilPressure{idx_e}", ex, PANEL_Y - .002, -0.020, 0.019, None, tile="OilPress", flange_mat="frame")
+        c.instrument(f"EngineFuelPressure{idx_e}", ex, PANEL_Y - .002, -0.065, 0.019, None, tile="FuelPress", flange_mat="frame")
     # Crisp brushed aluminum divider bars framing the 4-engine matrix
-    c.box("Engine matrix divider L", (-0.194, PANEL_Y - .004, 0.052), (.008, .008, .266), "alloy", .001)
-    c.box("Engine matrix divider R", (0.194, PANEL_Y - .004, 0.052), (.008, .008, .266), "alloy", .001)
+    c.box("Engine matrix divider L", (-0.194, PANEL_Y - .004, 0.048), (.008, .008, .270), "alloy", .001)
+    c.box("Engine matrix divider R", (0.194, PANEL_Y - .004, 0.048), (.008, .008, .270), "alloy", .001)
 
     # 4. Starboard Systems & Co-Pilot Duplicate Flight Instruments (X in [+0.23, +0.76])
     copilot_dials = (
-        ("FuelQty", 0.252, 0.146, 0.028, None, "FuelQty", "frame"),
-        ("Suction", 0.252, 0.078, 0.028, None, "Suction", "frame"),
-        ("Hydraulic", 0.252, 0.010, 0.028, None, "Hydraulic", "frame"),
+        ("FuelQty", 0.250, 0.152, 0.026, None, "FuelQty", "frame"),
+        ("Suction", 0.250, 0.045, 0.022, None, "Suction", "frame"),
+        ("Hydraulic", 0.250, -0.010, 0.022, None, "Hydraulic", "frame"),
         # Co-pilot duplicate flight 6-pack centered around COPILOT_X = +0.420..+0.560
         ("CopilotAirspeed", 0.356, 0.132, 0.036, None, "Airspeed", "frame"),
         ("CopilotHorizon", 0.456, 0.132, 0.038, None, "Horizon", "frame"),
@@ -1948,12 +1992,18 @@ def build_panel(c: FortressShowcaseCockpit, ext: dict) -> None:
         ("CopilotAltimeter", 0.356, 0.036, 0.036, None, "Altitude", "frame"),
         ("CopilotGyro", 0.456, 0.036, 0.036, None, "Direction", "frame"),
         ("CopilotTurnBank", 0.556, 0.036, 0.035, None, "TurnBank", "frame"),
-        # Starboard outboard cowl-flap & fuel-pressure auxiliary cluster
-        ("StbdFuelAux", 0.675, 0.095, 0.028, None, "FuelQty", "frame"),
-        ("StbdSuctionAux", 0.675, 0.020, 0.028, None, "Suction", "frame"),
+        # Starboard outboard flap position & co-pilot oxygen cluster (Fig. 20 co-pilot panel)
+        ("Flap", 0.672, 0.132, 0.026, "needle", "FlapPos", "frame"),
+        ("CopilotOxygenPress", 0.672, 0.074, 0.020, None, "OxygenPress", "frame"),
+        ("CopilotOxygenFlow", 0.672, 0.024, 0.016, None, "OxygenFlow", "frame"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in copilot_dials:
         c.instrument(name, ix, PANEL_Y - .002, iz, ir, action, tile=tile_key, flange_mat=fmat)
+    # Six-position fuel-quantity tank selector switch below the co-pilot liquidometer (Fig. 20)
+    c.placard_front("FuelSelector", 0.250, PANEL_Y - .006, 0.108, 0.082, 0.082 / 4.2)
+    c.disk("Fuel selector escutcheon", (0.250, PANEL_Y - .006, 0.086), .0095, .005, "steel", 16)
+    c.disk("Fuel selector knob", (0.250, PANEL_Y - .010, 0.086), .0065, .008, "black", 16)
+    c.box("Fuel selector pointer", (0.250, PANEL_Y - .017, 0.092), (.0035, .004, .011), "alloy", .001)
 
     # Co-pilot lower cowl-flap / fuel-booster / de-icer / oil-dilution toggle strip (X = 0.456, Z = -0.056)
     c.box("Co-pilot switch plate", (0.456, PANEL_Y - .010, -0.056), (.310, .022, .056), "black", .004)
