@@ -138,10 +138,17 @@ SPIT14_DIALS: dict[str, tuple] = {
         (-135, -67.5, 0, 67.5, 135),
         5,
     ),
-    "FuelPressure": (
-        "FUEL PRESS", "LB / SQ IN",
-        (0, 2, 4, 6, 8, 10),
+    # AP 1565TW Fig. 1 item 11: voltmeter; item 27: elevator tab indicator.
+    "Voltmeter": (
+        "VOLTMETER", "D.C. VOLTS",
+        (0, 6, 12, 18, 24, 30),
         (-135, -81, -27, 27, 81, 135),
+        2,
+    ),
+    "ElevTrimGauge": (
+        "ELEVATOR TRIM", "TAB",
+        ("DOWN", "", "NEUT", "", "UP"),
+        (-65, -32.5, 0, 32.5, 65),
         2,
     ),
     "Brakes": (
@@ -166,7 +173,6 @@ SPIT14_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "OilTemp": [(-45, 56, (56, 154, 68)), (56, 90, (216, 168, 44)), (90, 135, (206, 46, 36))],
     "Fuel": [(-135, -95, (206, 46, 36))],
     "OilPressure": [(-135, -67.5, (206, 46, 36)), (-15, 92, (56, 154, 68))],
-    "FuelPressure": [(-27, 81, (56, 154, 68))],
     "Brakes": [(-20, 68, (56, 154, 68))],
     "Oxygen": [(-135, -92, (206, 46, 36)), (-45, 135, (58, 142, 192))],
 }
@@ -182,14 +188,14 @@ AM_CODES: dict[str, str] = {
     "OilTemp": "A.M. 6A/1480",
     "Fuel": "A.M. 6A/1710",
     "OilPressure": "A.M. 6A/1190",
-    "FuelPressure": "A.M. 6A/1208",
     "Brakes": "A.M. 6A/835",
     "Oxygen": "A.M. 6D/491",
 }
 
 STATIC_POINTERS: dict[str, float] = {
     "OilPressure": 54.0,
-    "FuelPressure": 15.0,
+    "Voltmeter": 81.0,       # 24 V on the 0-30 V scale
+    "ElevTrimGauge": 0.0,    # neutral tab
     "Brakes": 18.0,
     "Oxygen": 52.0,
 }
@@ -199,7 +205,7 @@ STATIC_POINTERS: dict[str, float] = {
 # when the painted band and the plate differ by more than 10 %.
 SPIT14_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "ChassisIndicator": ("UNDERCARRIAGE", "UP   ·   DOWN", .042 / .062, "chassis"),
-    "Sight": ("GYRO GUNSIGHT MK IIE", "SPAN  ·  RANGE  ·  DIMMER", .092 / .026, "dark"),
+    "Sight": ("GYRO GUNSIGHT MK IID", "SPAN  ·  RANGE  ·  DIMMER", .092 / .026, "dark"),
     "Flaps": ("FLAPS", "UP   /   DOWN", .054 / .018, "dark"),
     "Ignition": ("IGNITION", "MAG 1   ·   MAG 2", .046 / .016, "dark"),
     "FuelLamp": ("FUEL PRESSURE", "WARNING", .052 / .017, "red"),
@@ -1928,7 +1934,8 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
         ("Rpm", .254, .494, .044), ("Boost", .308, .404, .033),
         ("Coolant", .310, .316, .030), ("OilTemp", .240, .316, .030),
         ("Fuel", .298, .238, .031), ("OilPressure", .224, .236, .025),
-        ("FuelPressure", .246, .386, .023),
+        ("Voltmeter", .246, .386, .023),
+        ("ElevTrimGauge", -.326, .352, .021),
         ("Oxygen", -.298, .440, .035), ("Brakes", -.296, .248, .031),
     )
     for name, x, z, r in gauges:
@@ -1991,7 +1998,8 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     c.disk("Supercharger test button", (.232, .568, .442), .0055, .010, "steel", 14)
     c.disk("Supercharger warning lamp", (.260, .568, .442), .0055, .010, "red", 14)
     c.disk("Fuel warning socket", (.320, .573, .482), .008, .012, "black", 14)
-    c.disk("Fuel warning lens", (.320, .565, .482), .005, .006, "red", 14)
+    fuel_lamp = c.disk("FuelPressureWarningLamp", (.320, .565, .482), .005, .006, "red", 14)
+    c.live.append(fuel_lamp)
     c.placard_front("FuelLamp", .316, .577, .456, .052, .017)
 
     # Spitfire F Mk XIVe Griffon 65 Operating Limits plate (port top sub-panel, clear of flap gate)

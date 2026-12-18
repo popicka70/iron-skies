@@ -32,6 +32,10 @@
 - Confirm sight mark (Mk IID vs Mk II* vs Mk IIE), panel warning-light layout, and whether a brake-pressure gauge was fitted.
 - Check supercharger override switch/warning lamp placement against p19–20 cockpit side keys.
 
+## Fix status
+
+**2026-12-18 (Spec 0055 Step 5):** Fixed in the hero cockpit: fuel-pressure gauge removed and existing red warning lens wired as `FuelPressureWarningLamp`; added `Voltmeter` and `ElevTrimGauge` dials; sight placard corrected to `GYRO GUNSIGHT MK IID`; exterior `cockpit_geometry.toml` updated for the split bubble hood (`CanopyHoodGlass`/`CanopyHoodFrame`/`WindscreenFrame`). Atlas/GLB rebuilt and geometry/smoke gates passed. Exact Mk XIV interior photo and brake-pressure gauge confirmation remain open.
+
 ## Source register (primary / open)
 
 - Manual: `AP1565TW_Spitfire_XIV_XIX_Pilot_Notes_1945.pdf` — https://www.docdroid.com/file/download/soV1A9s/pilots-notes-for-spitfire-xiv-xix-pdf.pdf
