@@ -12,14 +12,14 @@ mount_pairs = [["HoodPane", "ArmourPane"]]
 objects = ["Inner *"]
 
 [floating]
-detail_objects = ["Screw head*", "Recessed slot*", "Needle*", "*glass*", "Sight", "Electrical*", "Power", "Selector", "Navigator", "Intercom", "Radio", "Chart grid line*"]
+detail_objects = ["Screw head*", "Recessed slot*", "Needle*", "*glass*", "Sight", "Electrical*", "Power", "Selector", "Navigator", "Intercom", "Radio", "Chart grid line*", "FuelLamps", "Fuel and pump*", "Fuel warning*"]
 whitelist = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part." }
 
 [skin]
 intrusion_objects = ["ExteriorSkin"]
 # The player view cuts away the closed original roof below this glazed volume.
 intrusion_box = { min_m = [-0.38, 0.59, 0.698], max_m = [0.38, 1.67, 0.94] }
-penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part." }
+penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "FuelLamps*" = "Interior fuel-pressure / immersed-pump warning placard mounted on the instrument panel", "Fuel and pump*" = "Interior fuel-pressure / immersed-pump warning lamp box mounted on the instrument panel", "Fuel warning*" = "Interior fuel-pressure / immersed-pump warning lamp lenses on the panel box" }
 
 [pilot]
 eye_m = [-0.210, 0.905, 0.850]

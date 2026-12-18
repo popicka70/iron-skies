@@ -105,8 +105,8 @@ CANOPY_SECTIONS: tuple[tuple[float, list[tuple[float, float]]], ...] = (
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "mosquito-fb6"
 ART_PX = 512
 
@@ -206,6 +206,7 @@ MOSQUITO_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Warning": ("WARNING — MAX 410 KTS", "DO NOT EXCEED +18 LB BOOST", 4.2, "yellow"),
     "Undercarriage": ("UNDERCARRIAGE & FLAPS", "UP   ·   NEUT   ·   DOWN", 4.08, "dark"),
     "Radio": ("T.1154 / R.1155 WIRELESS", "HF · MF · DF · INTERCOM", 4.12, "dark"),
+    "FuelLamps": ("FUEL PRESS · IMMERSED PUMP", "WARNING LIGHTS", 4.4, "red"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(MOSQUITO_DIALS)}
@@ -1839,6 +1840,13 @@ def build_panel(c: MosquitoShowcaseCockpit, ext: dict) -> None:
     )
     for name, ix, iz, ir, action, tile_key, fmat in engine_dials:
         c.instrument(name, ix, PANEL_Y - .003, iz, ir, action, tile=tile_key, flange_mat=fmat)
+
+    # AP 2019E Fig. 1 items 5 & 21: fuel-pressure warning lamps (L/R) and immersed-pump warning lamp
+    c.box("Fuel and pump warning box", (-0.360, PANEL_Y - .014, 0.700), (.104, .028, .046), "frame", .004)
+    c.placard_front("FuelLamps", -0.360, PANEL_Y - .030, 0.708, 0.092, 0.092 / 4.4)
+    for wx, wmat in ((-0.390, "red"), (-0.360, "red"), (-0.330, "yellow")):
+        c.disk("Fuel warning lamp bezel", (wx, PANEL_Y - .029, 0.684), .0058, .004, "steel", 14)
+        c.disk("Fuel warning lamp lens", (wx, PANEL_Y - .032, 0.684), .0038, .004, wmat, 14)
 
     # 3. Port-Outboard Panel: Undercarriage Indicator Lamp Box + Magneto / Starter Switch Panel
     c.box("Undercarriage indicator box", (-0.376, PANEL_Y - .014, 0.642), (.114, .028, .062), "frame", .004)
