@@ -76,6 +76,7 @@ internal sealed class FighterCockpit
     private readonly Dictionary<string, Basis> _tiltedRest = new();
     private readonly ShaderMaterial _horizon;
     private readonly Vector3 _slipCenter;
+    private readonly Vector3 _flapNeedleRest;
     private readonly StandardMaterial3D? _gearUp;
     private readonly StandardMaterial3D? _gearDown;
     private readonly StandardMaterial3D[] _flapLamps;
@@ -117,6 +118,7 @@ internal sealed class FighterCockpit
         }
         _horizon = horizon;
         _slipCenter = moving["SlipBall"].Position;
+        _flapNeedleRest = moving.TryGetValue("NeedleFlap", out Node3D? flapNeedle) ? flapNeedle.Position : Vector3.Zero;
         _gearUp = gearUp;
         _gearDown = gearDown;
         _flapLamps = flapLamps;
@@ -253,12 +255,12 @@ internal sealed class FighterCockpit
         {
             SpitfireCockpit.SetGlass(reflector, 0.045f, true, 2, gyroPattern: fit == Fit.Mustang);
         }
+        if (Mesh("QuarterPanes") is { } quarter)
+        {
+            weatherGlassList.Add(SetPassiveGlazing(quarter, passiveGlass, 0.014f, 0));
+        }
         if (fit == Fit.Mustang)
         {
-            if (Mesh("QuarterPanes") is { } quarter)
-            {
-                weatherGlassList.Add(SetPassiveGlazing(quarter, passiveGlass, 0.014f, 0));
-            }
             SetMustangShowcaseFinishes(structure);
         }
         else
@@ -626,7 +628,9 @@ internal sealed class FighterCockpit
         }
         else if (typhoon)
         {
-            SetAngle("NeedleFlap", Linear(sim.FlapPosition, 0, 1));
+            // AP 1804A vertical linear flap strip: slide horizontal pointer vertically along -Y.
+            _moving["NeedleFlap"].Position = _flapNeedleRest
+                + new Vector3(0.0f, -(float)Math.Clamp(sim.FlapPosition, 0.0, 1.0) * 0.044f, 0.0f);
             SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0, 150));
         }
         if (fw190)

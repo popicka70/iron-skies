@@ -131,7 +131,7 @@ SPINNER_BACK_S = 0.62
 PROP_S = 0.38
 PROP_Y = SPINNER_TIP_Y - PROP_S  # +4.020
 PROP_RADIUS = 2.135              # 4.27 m de Havilland 4-blade
-WINDSCREEN_S = 3.85              # Y = +0.550
+WINDSCREEN_S = 3.91              # Y = +0.490
 CANOPY_REAR_S = 5.75             # Y = -1.350
 
 # Fuselage cutaway slice planes enclosing typhoon-1b_cockpit.glb (Y in [-1.350, +0.550])
@@ -165,7 +165,7 @@ TAIL_WHEEL_WIDTH = 0.100
 # Compatibility exports for build_typhoon_cockpit.py (3D-model derived, no blueprint)
 # ---------------------------------------------------------------------------
 
-SILL_Z = 0.460
+SILL_Z = 0.520
 
 # Fuselage spine top (metres in model frame) matching fuz_L_L02 at THRUST_Z = -0.050
 _FUSELAGE_TOP_POINTS = [
@@ -173,33 +173,32 @@ _FUSELAGE_TOP_POINTS = [
     (1.20, 0.490),
     (2.00, 0.545),
     (3.00, 0.585),
-    (3.85, 0.605),  # windscreen foot Y = +0.550
-    (4.13, 0.505),  # windscreen bow Y = +0.270
-    (4.40, 0.485),  # cockpit mid Y = 0.000
-    (5.75, 0.470),  # canopy rear Y = -1.350
+    (3.91, 0.550),  # windscreen foot Y = +0.490
+    (4.23, 0.505),  # windscreen bow Y = +0.170
+    (4.40, 0.490),  # cockpit mid Y = 0.000
+    (5.75, 0.475),  # canopy rear Y = -1.350
     (6.80, 0.415),
     (8.06, 0.355),
     (9.30, 0.275),
 ]
 
-# Sleek low-profile teardrop canopy (~0.46 m above sill) derived directly from
-# tempest.WRL `kab_G_G01` (s = SPINNER_TIP_Y - y), aligned around typhoon-1b_cockpit.glb.
+# Sleek low-profile teardrop canopy (~188 mm headroom over eye 0.660 m) matching RAF_2nd_TAF_Typhoon_CL1176.jpg.
 CANOPY_TOP_POINTS = [
-    (3.85, 0.605),  # y = +0.550 (windscreen foot)
-    (4.13, 0.815),  # y = +0.270 (windscreen bow)
-    (4.40, 0.895),  # y =  0.000
-    (4.65, 0.910),  # y = -0.250 (peak, 0.25 m above eye +0.660)
-    (4.90, 0.885),  # y = -0.500
-    (5.07, 0.855),  # y = -0.670 (clears ARMOUR +0.765 & head pad +0.732)
-    (5.35, 0.770),  # y = -0.950
-    (5.55, 0.665),  # y = -1.150
+    (3.91, 0.592),  # y = +0.490 (windscreen foot)
+    (4.23, 0.840),  # y = +0.170 (windscreen bow)
+    (4.45, 0.846),  # y = -0.050
+    (4.65, 0.846),  # y = -0.250 (peak, ~186 mm above eye +0.660)
+    (4.90, 0.828),  # y = -0.500
+    (5.07, 0.805),  # y = -0.670 (clears ARMOUR +0.765 & head pad)
+    (5.35, 0.725),  # y = -0.950
+    (5.55, 0.635),  # y = -1.150
     (5.75, 0.525),  # y = -1.350 (rear taper)
 ]
 
 CANOPY_WIDTH_POINTS = [
-    (3.85, 0.235),
-    (4.13, 0.335),
-    (4.40, 0.370),
+    (3.91, 0.285),
+    (4.23, 0.355),
+    (4.45, 0.372),
     (4.65, 0.375),
     (4.90, 0.365),
     (5.07, 0.345),
@@ -207,6 +206,15 @@ CANOPY_WIDTH_POINTS = [
     (5.55, 0.240),
     (5.75, 0.160),
 ]
+
+
+def canopy_base_z(y: float) -> float:
+    """Typhoon bubble hood & windscreen sill Z (0.515 at bow, 0.485 aft, ramping up to 0.562 at foot)."""
+    if y >= 0.170:
+        t = max(0.0, min(1.0, (y - 0.170) / (0.490 - 0.170)))
+        return 0.515 + 0.047 * (t ** 1.15)
+    t = max(0.0, min(1.0, (y - (-1.350)) / (0.170 - (-1.350))))
+    return 0.485 + 0.030 * t
 
 
 def _y(s: float) -> float:
@@ -409,39 +417,10 @@ def _parse_vrml_shapes(zip_path: str) -> dict[str, list[dict]]:
 
 
 def _sync_canopy_profile_from_vrml(shapes: dict[str, list[dict]]) -> None:
-    """Validate/refine CANOPY_TOP_POINTS and CANOPY_WIDTH_POINTS directly from tempest.WRL `kab_G_G01`."""
-    canopy_list = shapes.get("kab_G_G01")
-    if not canopy_list:
-        return
-    pts = [v for sh in canopy_list for v in sh["verts"]]
-    if not pts:
-        return
-    y_min = min(p.y for p in pts)
-    y_max = max(p.y for p in pts)
-    z_max_vrml = max(p.z for p in pts)
-    w_max_vrml = max(abs(p.x) for p in pts)
-    # kab_G_G01 establishes the low-profile 0.46 m teardrop canopy envelope above sill
-    # (peak at z_max_vrml + THRUST_Z ~ +0.918 m; scaled smoothly in X by 1.22x to clear PANEL).
-    z_peak = z_max_vrml + THRUST_Z
-    scale_x = max(1.18, 0.375 / max(w_max_vrml, 0.25))
-    sampled_top = []
-    sampled_w = []
-    for s, fallback_top in CANOPY_TOP_POINTS:
-        y_ty = SPINNER_TIP_Y - s
-        u = max(0.0, min(1.0, (y_ty - (-1.350)) / (0.550 - (-1.350))))
-        y_raw = y_min + u * (y_max - y_min)
-        band = [p for p in pts if abs(p.y - y_raw) < 0.14]
-        if band and 3.95 <= s <= 5.65:
-            zt = max(p.z for p in band) + THRUST_Z
-            wt = max(abs(p.x) for p in band) * scale_x
-            # Ensure clearance over build_typhoon_cockpit.py ArmourPane / ARMOUR (+0.765 at s=5.07)
-            sampled_top.append((s, max(fallback_top, min(z_peak, zt))))
-            sampled_w.append((s, max(0.160, min(0.380, wt))))
-        else:
-            sampled_top.append((s, fallback_top))
-            sampled_w.append((s, _interp(CANOPY_WIDTH_POINTS, s)))
-    CANOPY_TOP_POINTS[:] = sampled_top
-    CANOPY_WIDTH_POINTS[:] = sampled_w
+    """Preserve calibrated Typhoon Mk Ib bubble-canopy envelope without VRML z-offset inflation."""
+    # Spec 0056: tempest.WRL kab_G_G01 sits +70 mm taller than the Typhoon Mk Ib sill/eye datum,
+    # so CANOPY_TOP_POINTS / CANOPY_WIDTH_POINTS directly author the ~186 mm headroom teardrop hood.
+    return
 
 
 def _map_y_to_typhoon(yt: float) -> float:
@@ -739,7 +718,7 @@ def build_and_slice_fuselage(
                 )
             )
             wx_s = max(0.0, 1.0 - abs(abs(p.x) - 0.40) / 0.20)
-            p.z += 0.028 * wy_s * wx_s
+            p.z += 0.048 * wy_s * wx_s
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(raw_obj.data)
@@ -767,12 +746,12 @@ def build_and_slice_fuselage(
     bpy.ops.object.modifier_apply(modifier=sub.name)
 
     def cut_half_width(yq: float) -> float:
-        w, _ = canopy_profile(min(0.550, max(-1.350, yq)))
+        w, _ = canopy_profile(min(0.490, max(-1.350, yq)))
         return max(0.165, w + 0.008)
 
     bm3 = bmesh.new()
     bm3.from_mesh(raw_obj.data)
-    for y_p in (-1.350, -0.450, 0.0, 0.550):
+    for y_p in (-1.350, -0.450, 0.0, 0.490):
         c_geom = [
             f for f in bm3.faces
             if abs(f.calc_center_median().y - y_p) < 0.45 and f.calc_center_median().z > 0.35
@@ -782,17 +761,17 @@ def build_and_slice_fuselage(
             se = list({e for f in c_geom for e in f.edges})
             bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(0.0, y_p, 0.0), plane_no=(0.0, 1.0, 0.0))
 
-    # Forward tapered rails Y in [0.0, 0.55] from (sx*0.378, 0.0) to (sx*0.243, 0.55)
+    # Forward tapered rails Y in [0.0, 0.49] from (sx*0.380, 0.0) to (sx*0.293, 0.49)
     for sx in (-1.0, 1.0):
         c_geom = [
             f for f in bm3.faces
-            if -0.05 <= f.calc_center_median().y <= 0.62 and f.calc_center_median().z > 0.36
+            if -0.05 <= f.calc_center_median().y <= 0.56 and f.calc_center_median().z > 0.36
         ]
         if c_geom:
             sv = list({v for f in c_geom for v in f.verts})
             se = list({e for f in c_geom for e in f.edges})
-            n_vec = Vector((0.550, sx * 0.135, 0.0)).normalized()
-            bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(sx * 0.378, 0.0, 0.0), plane_no=n_vec)
+            n_vec = Vector((0.490, sx * 0.087, 0.0)).normalized()
+            bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(sx * 0.380, 0.0, 0.0), plane_no=n_vec)
 
     # Mid straight rails Y in [-0.45, 0.0] at X = +-0.382
     for sx in (-1.0, 1.0):
@@ -820,15 +799,15 @@ def build_and_slice_fuselage(
     bm3.faces.ensure_lookup_table()
     open_faces = [
         f for f in bm3.faces
-        if -1.350 <= f.calc_center_median().y <= 0.550
+        if -1.350 <= f.calc_center_median().y <= 0.490
         and abs(f.calc_center_median().x) < cut_half_width(f.calc_center_median().y)
         and f.calc_center_median().z > 0.40
     ]
     open_faces.extend([
         f for f in bm3.faces
         if f not in open_faces
-        and abs(f.calc_center_median().x) < 0.385
-        and -1.10 <= f.calc_center_median().y <= 0.55
+        and abs(f.calc_center_median().x) < cut_half_width(f.calc_center_median().y)
+        and -1.10 <= f.calc_center_median().y <= 0.49
         and -0.05 <= f.calc_center_median().z <= 0.52
         and abs(f.normal.x) < 0.60
     ])
@@ -839,14 +818,15 @@ def build_and_slice_fuselage(
     bm3.free()
     raw_obj.data.update()
 
-    # Build flush upper Sabre cowling bridge (Y in [0.53, 0.76]) + sill collar (Y in [-1.355, +0.545]) + rear shelf
+    # Build flush upper Sabre cowling bridge (Y in [0.465, 0.765]) + raised sill collar (Y in [-1.355, +0.495]) + rear shelf
     bvh_fus = make_bvh([raw_obj])
 
     def flank_xz(side_s: float, y_q: float) -> tuple[float, float]:
         cw = cut_half_width(y_q)
-        hit, _, _, _ = bvh_fus.ray_cast(Vector((side_s * (cw + 0.008), y_q, 1.20)), Vector((0.0, 0.0, -1.0)), 1.4)
-        if hit is not None and hit.z > 0.35:
-            return hit.x, hit.z
+        for dx in (0.010, 0.035, 0.065):
+            hit, _, _, _ = bvh_fus.ray_cast(Vector((side_s * (cw + dx), y_q, 1.20)), Vector((0.0, 0.0, -1.0)), 1.4)
+            if hit is not None and hit.z > 0.35:
+                return hit.x, hit.z
         loc, _, _, _ = bvh_fus.find_nearest(Vector((side_s * (cw + 0.01), y_q, 0.52)), 0.35)
         if loc is not None and loc.z > 0.35:
             return loc.x, loc.z
@@ -859,10 +839,10 @@ def build_and_slice_fuselage(
         return fallback
 
     cowl_rings = []
-    for k in range(6):
-        t_c = k / 5.0
-        yk = 0.530 + (0.760 - 0.530) * t_c
-        z_top_nom = 0.618 - 0.008 * t_c
+    for k in range(7):
+        t_c = k / 6.0
+        yk = 0.465 + (0.765 - 0.465) * t_c
+        z_top_nom = 0.585 + 0.028 * t_c
         xl, zl = flank_xz(-1.0, yk)
         xr, zr = flank_xz(1.0, yk)
         ring = []
@@ -871,10 +851,9 @@ def build_and_slice_fuselage(
             x_j = xl + (xr - xl) * (j / 12.0)
             z_edge = zl if u < 0 else zr
             z_nom = (z_edge - 0.002) + (z_top_nom - z_edge) * ((1.0 - u * u) ** 0.78)
-            if k >= 4:
-                z_raw = top_z_at(x_j, 0.762, z_nom)
-                blend = 1.0 if k == 5 else 0.55
-                z_j = z_nom * (1.0 - blend) + z_raw * blend
+            z_raw = top_z_at(x_j, yk, z_nom)
+            if yk >= 0.492:
+                z_j = min(z_nom, z_raw - 0.001) if z_raw != z_nom else z_nom
             else:
                 z_j = z_nom
             ring.append((x_j, yk, z_j))
@@ -890,20 +869,15 @@ def build_and_slice_fuselage(
     for side in (-1.0, 1.0):
         pts_in = []
         pts_out = []
-        for k in range(19):
-            yk = -1.355 + (0.545 - (-1.355)) * k / 18.0
+        for k in range(21):
+            yk = -1.355 + (0.490 - (-1.355)) * k / 20.0
             wk, _ = canopy_profile(yk)
-            zk_sill = min(FUSELAGE_TOP(yk), SILL_Z + 0.02) - 0.03
-            if yk > 0.270:
-                t_w = (yk - 0.270) / 0.280
-                x_rail = 0.335 + (0.145 - 0.335) * t_w
-                z_rail = 0.450 + (0.608 - 0.450) * t_w
-            else:
-                x_rail = wk
-                z_rail = zk_sill
-            x_fl, z_fl = flank_xz(side, min(max(yk, -1.34), 0.53))
-            pts_in.append((side * max(0.145, x_rail + 0.005), yk, z_rail + 0.002))
-            pts_out.append((x_fl + side * 0.012, yk, min(z_fl - 0.002, z_rail - 0.002)))
+            zk_sill = canopy_base_z(yk)
+            x_rail = wk
+            z_rail = zk_sill
+            x_fl, z_fl = flank_xz(side, min(max(yk, -1.34), 0.48))
+            pts_in.append((side * max(0.145, x_rail - 0.006), yk, z_rail + 0.001))
+            pts_out.append((x_fl + side * 0.015, yk, min(z_fl - 0.016, z_rail - 0.016)))
         sv = pts_in + pts_out
         n_k = len(pts_in)
         sf = []
@@ -913,9 +887,9 @@ def build_and_slice_fuselage(
         skirt_parts.append(mesh_object(f"SillSkirt_{side:+.0f}", sv, sf, exterior, mats["airframe"], smooth=True))
 
     rear_rings = []
-    for k in range(4):
-        t_r = k / 3.0
-        yk = -1.345 - 0.055 * t_r
+    for k in range(5):
+        t_r = k / 4.0
+        yk = -1.335 - 0.090 * t_r
         xl, zl = flank_xz(-1.0, max(yk, -1.348))
         xr, zr = flank_xz(1.0, max(yk, -1.348))
         ring = []
@@ -923,11 +897,10 @@ def build_and_slice_fuselage(
             u = -1.0 + 2.0 * j / 12.0
             x_j = xl + (xr - xl) * (j / 12.0)
             z_edge = (zl if u < 0 else zr) - 0.002
-            z_nom = z_edge + (0.520 - z_edge) * ((1.0 - u * u) ** 0.72)
-            if k >= 2:
-                z_raw = top_z_at(x_j, -1.365, z_nom)
-                blend = 1.0 if k == 3 else 0.55
-                z_j = z_nom * (1.0 - blend) + z_raw * blend
+            z_nom = z_edge + (0.525 - 0.010 * t_r - z_edge) * ((1.0 - u * u) ** 0.72)
+            z_raw = top_z_at(x_j, yk, z_nom)
+            if yk <= -1.352:
+                z_j = min(z_nom, z_raw - 0.001) if z_raw != z_nom else z_nom
             else:
                 z_j = z_nom
             ring.append((x_j, yk, z_j))
@@ -1681,13 +1654,13 @@ def build_typhoon_canopy(
 ) -> None:
     """Build clear flat-armoured-windscreen + sleek teardrop bubble canopy aligned strictly to typhoon-1b_cockpit.glb."""
     count = 49
-    front_y = _y(WINDSCREEN_S)          # +0.550
-    bow_y = _y(WINDSCREEN_S + 0.28)     # +0.270
+    front_y = _y(WINDSCREEN_S)          # +0.490
+    bow_y = _y(WINDSCREEN_S + 0.32)     # +0.170
     rear_y = _y(CANOPY_REAR_S)          # -1.350
 
     def _section(y: float) -> list[tuple[float, float, float]]:
         width, top = canopy_profile(y)
-        base = min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.03
+        base = canopy_base_z(y)
         return canopy_ring(y, width, top, base=base, count=count)
 
     bow_ring = _section(bow_y)
@@ -1696,8 +1669,8 @@ def build_typhoon_canopy(
     def _near_x(ring, x_target):
         return min(ring, key=lambda p: abs(p[0] - x_target))
 
-    fl = _near_x(front_ring, -0.125)
-    fr = _near_x(front_ring, +0.125)
+    fl = _near_x(front_ring, -0.185)
+    fr = _near_x(front_ring, +0.185)
     bl = _near_x(bow_ring, -0.135)
     br = _near_x(bow_ring, +0.135)
 
@@ -1712,7 +1685,7 @@ def build_typhoon_canopy(
             t = k / 12.0
             y_k = foot_pt.y + (top_pt.y - foot_pt.y) * t
             w_k, c_k = canopy_profile(y_k)
-            b_k = min(FUSELAGE_TOP(y_k), SILL_Z + 0.02) - 0.03
+            b_k = canopy_base_z(y_k)
             edge_x = foot_pt.x + (top_pt.x - foot_pt.x) * t
             shoulder = math.acos(min(1.0, (abs(edge_x) / w_k) ** (2.1 / 2.0)))
             start = shoulder if s > 0 else math.pi - shoulder
@@ -1765,17 +1738,20 @@ def build_typhoon_canopy(
     repivot_and_parent(wind_frame, Vector((0.0, 0.0, 0.0)), canopy_obj)
 
     # 2. Sliding Bubble Canopy Hood (`CanopyHood` -> `CanopyHoodGlass` + `CanopyHoodFrame`)
-    hood_pivot = Vector((0.0, bow_y, 0.450))
+    hood_pivot = Vector((0.0, bow_y, 0.515))
     canopy_hood = empty("CanopyHood", hood_pivot, exterior)
     parent_keep(canopy_hood, canopy_obj)
 
     ys_hood = [rear_y + (bow_y - rear_y) * i / 14.0 for i in range(15)]
     hood_rings = [_section(y) for y in ys_hood]
-    hood_verts = [v for ring in hood_rings for v in ring]
+    hood_verts = [v for ring in hood_rings for v in ring] + [(0.0, rear_y, canopy_base_z(rear_y))]
+    rear_hub_idx = len(hood_verts) - 1
     hood_faces = [
         (i * count + j, i * count + j + 1, (i + 1) * count + j + 1, (i + 1) * count + j)
         for i in range(len(hood_rings) - 1)
         for j in range(count - 1)
+    ] + [
+        (rear_hub_idx, j + 1, j) for j in range(count - 1)
     ]
     hood_glass = mesh_object("CanopyHoodGlass", hood_verts, hood_faces, exterior, mats["glass"], smooth=True, split_angle_deg=55.0)
     repivot_and_parent(hood_glass, hood_pivot, canopy_hood)
@@ -1789,8 +1765,8 @@ def build_typhoon_canopy(
         pts = [r[idx] for r in hood_rings]
         hf_parts.append(clean_tube(f"HoodSlideRail_{s:+.0f}", pts, 0.013, exterior, mats["airframe"], resolution=1))
     # Pilot armour plate & headrest tucked cleanly inside sleek bubble hood
-    hf_parts.append(box("HeadArmourPlate", (0.0, -0.67, 0.46), (0.30, 0.022, 0.48), exterior, mats["airframe"]))
-    hf_parts.append(box("HeadrestPad", (0.0, -0.61, 0.65), (0.15, 0.070, 0.095), exterior, mats["airframe"]))
+    hf_parts.append(box("HeadArmourPlate", (0.0, -0.57, 0.48), (0.30, 0.022, 0.48), exterior, mats["airframe"]))
+    hf_parts.append(box("HeadrestPad", (0.0, -0.52, 0.66), (0.15, 0.070, 0.095), exterior, mats["airframe"]))
 
     hood_frame = join_meshes("CanopyHoodFrame", hf_parts, exterior)
     set_part_tag(hood_frame, 4)
