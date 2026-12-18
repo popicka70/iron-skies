@@ -48,16 +48,17 @@ P51_DIALS = {
               tuple(-135 + 270 * v / 70 for v in range(0, 71, 10)), 5),
     "Coolant": ("COOLANT TEMP", "°C", (0, 20, 40, 60, 80, 100, 120, 140),
                 tuple(-135 + 270 * v / 140 for v in range(0, 141, 20)), 2),
-    "OilTemp": ("OIL TEMP", "°C", (0, 20, 40, 60, 80, 100, 120),
-                tuple(range(-135, 136, 45)), 4),
+    # AN 01-60JE-1 Fig. 2 item 25: combined oil temperature + fuel/oil pressure engine gage.
+    "EngineGage": ("ENGINE GAGE", "OIL °C · PSI", (0, 20, 40, 60, 80, 100, 120),
+                   tuple(range(-135, 136, 45)), 4),
     "Fuel": ("WING TANK", "U.S. GAL", (0, 20, 40, 60, 80, 92),
              tuple(-135 + 270 * v / 92 for v in (0, 20, 40, 60, 80, 92)), 4),
     "FuelRear": ("FUSELAGE TANK", "U.S. GAL", (0, 20, 40, 60, 85),
                  (-135, -72, -8, 56, 135), 4),
-    "OilPressure": ("OIL PRESS", "P.S.I.", (0, 25, 50, 75, 100),
-                    (-135, -67.5, 0, 67.5, 135), 5),
-    "FuelPressure": ("FUEL PRESS", "P.S.I.", (0, 5, 10, 15, 20),
-                     (-135, -67.5, 0, 67.5, 135), 5),
+    # Fig. 2 items 9/22: oxygen flow blinker and gun-sight rheostat.
+    "OxygenFlow": ("OXYGEN FLOW", "BLINKER", (), (), 1),
+    "SightRheostat": ("GUN SIGHT", "RHEOSTAT", (0, 2, 4, 6, 8, 10),
+                      (-135, -81, -27, 27, 81, 135), 2),
     "Oxygen": ("OXYGEN", "P.S.I. x100", (0, 1, 2, 3, 4, 5),
                (-135, -81, -27, 27, 81, 135), 5),
     "Clock": ("ELAPSED", "8 DAYS", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
@@ -74,11 +75,9 @@ P51_ARCS = {
     "Rpm": [(4, 73, (56, 144, 62)), (73, 96, (214, 168, 42)), (96, 135, (198, 46, 36))],
     "Boost": [(-77, 4, (56, 144, 62)), (4, 62, (214, 168, 42)), (62, 135, (198, 46, 36))],
     "Coolant": [(-19, 77, (56, 144, 62)), (77, 98, (214, 168, 42)), (98, 135, (198, 46, 36))],
-    "OilTemp": [(-45, 56, (56, 144, 62)), (56, 90, (214, 168, 42)), (90, 135, (198, 46, 36))],
+    "EngineGage": [(-45, 56, (56, 144, 62)), (56, 90, (214, 168, 42)), (90, 135, (198, 46, 36))],
     "Fuel": [(-135, -91, (198, 46, 36))],
     "FuelRear": [(-135, -90, (198, 46, 36))],
-    "OilPressure": [(-135, -54, (198, 46, 36)), (27, 108, (56, 144, 62))],
-    "FuelPressure": [(27, 108, (56, 144, 62))],
     "Suction": [(-35, -18, (56, 144, 62))],
     "Hydraulic": [(9, 63, (56, 144, 62))],
     "Oxygen": [(-135, -108, (198, 46, 36))],
@@ -94,7 +93,7 @@ P51_AN_CODES = {
     "Rpm": "AN 5530-2",
     "Boost": "AN 5770-2",
     "Coolant": "AN 5790-6",
-    "OilTemp": "AN 5795-6",
+    "EngineGage": "AN 5795-6 · 5771-1/2",
     "Fuel": "AN 5772-4",
     "Suction": "AN 5771-1",
     "Hydraulic": "AN 5771-4",
@@ -102,9 +101,8 @@ P51_AN_CODES = {
 }
 
 P51_STATIC_POINTERS = {
-    "OilPressure": 67.5,
-    "FuelPressure": 67.5,
     "Oxygen": 65.0,
+    "SightRheostat": 0.0,
     "Suction": -27.0,
     "Carb": 28.0,
     "Hydraulic": 45.0,
@@ -284,6 +282,17 @@ def write_p51d_atlas(output_path: str) -> None:
             # Flow indicator blinker box at top center
             draw.rounded_rectangle((204, 114, 308, 162), radius=8, fill=(18, 20, 18), outline=muted, width=2)
             draw.ellipse((238, 122, 274, 154), fill=(190, 198, 178))
+        elif name == "EngineGage":
+            # Parked inner fuel/oil-pressure pointers beneath the live oil-temperature needle.
+            for pa, r_tip in ((67.5, 118), (67.5, 90)):
+                draw.line((pt(pa + 180, 24), pt(pa, r_tip)), fill=muted, width=6)
+            draw_text(draw, (c - 62, c + 96), "OIL", 16, muted)
+            draw_text(draw, (c + 62, c + 96), "FUEL", 16, muted)
+        elif name == "OxygenFlow":
+            draw.ellipse((c - 92, c - 92, c + 92, c + 92), fill=(20, 24, 20), outline=(84, 96, 86), width=5)
+            draw.rectangle((c - 48, c - 16, c + 48, c + 16), fill=(194, 206, 184))
+            draw_text(draw, (c, c - 134), "OXYGEN FLOW", 22, ink)
+            draw_text(draw, (c, c + 132), "BLINKER", 18, muted)
 
         if label:
             draw_text(draw, (c, 184 if name != "Oxygen" else 196), label, 22 if len(label) > 11 else 26, muted)
@@ -1485,17 +1494,16 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
         ("Turn", -.098, .354, .042, "needle", -0.015, False),
         ("Climb", .028, .354, .042, "needle", -0.015, False),
         ("Carb", .164, .416, .030, None, 0.0, True),
-        ("OilTemp", .270, .362, .042, "needle", 0.0, False),
         ("Oxygen", .262, .276, .026, None, 0.0, True),
-        # Fuel/oil pressure and hydraulic gauges in the free right sub-panel bay. The
-        # pressure faces used to overlap the oil-temperature bezel and the hydraulic
-        # gauge sat inside the centre pedestal housing below the panel.
-        ("FuelPressure", .128, .352, .019, None, 0.0, True),
-        ("OilPressure", .186, .352, .019, None, 0.0, True),
         ("Hydraulic", .157, .298, .019, None, 0.0, True),
     )
     for name, x, z, r, action, dy, slim in instruments:
         add_instrument(name, x, z, r, action, dy, slim)
+    # Fig. 2 combined engine gage (live NeedleOilTemp + parked pressure pointers).
+    add_instrument("OilTemp", .270, .362, .042, "needle", 0.0, False, tile_override="EngineGage")
+    # Fig. 2 oxygen flow blinker and gun-sight rheostat in the freed right sub-panel bay.
+    add_instrument("OxygenFlow", .128, .352, .019, None, 0.0, True)
+    add_instrument("SightRheostat", .186, .352, .019, None, 0.0, True)
 
     # Live CompassCard inside Compass + Thousands inset inside Altimeter + SlipBall inside Turn + Pressures
     cc_verts = [(.032 * math.cos(math.tau * i / 36), 0.0, .032 * math.sin(math.tau * i / 36)) for i in range(36)]
