@@ -82,12 +82,11 @@ FW190_DIALS: dict[str, tuple] = {
     # FighterCockpit.cs Fit.Fw190: Linear(ias * 3.6, 0, 900, 0, 432) -> 48 deg per 100 km/h
     "Airspeed": (
         "FAHRT", "km/h",
-        (0, 100, 200, 300, 400, 500, 600, 700),
-        (0, 48, 96, 144, 192, 240, 288, 336),
+        (0, 100, 200, 300, 400, 500, 600, 700, 750, 800, 900),
+        (0, 48, 96, 144, 192, 240, 288, 336, 360, 384, 432),
         4,
     ),
     "Horizon": ("", "", (), (), 1),
-    "Turn": ("WENDEZEIGER", "L             R", (), (), 1),
     "Altitude": ("HÖHE", "100 m", tuple(range(10)), tuple(range(0, 360, 36)), 5),
     "AltitudeThousands": ("", "km", (0, 2, 4, 6, 8), (0, 72, 144, 216, 288), 2),
     "Direction": ("", "", (), (), 1),
@@ -115,7 +114,7 @@ FW190_DIALS: dict[str, tuple] = {
         5,
     ),
     "Pressure": ("ÖL / KRAFTST.", "kg/cm²", (0, 3, 6, 9, 12, 15), (-135, -81, -27, 27, 81, 135), 3),
-    "PropPitch": ("LUFTSCHRAUBE", "VDM", tuple(range(1, 13)), tuple(range(30, 361, 30)), 2),
+    "OxygenFlow": ("SAUERSTOFF FLOW", "DURCHFLUSS", (), (), 1),
     "Compass": ("", "", ("N", 3, 6, "O", 12, 15, "S", 21, 24, "W", 30, 33), tuple(range(0, 360, 30)), 3),
     "Oxygen": ("SAUERSTOFF", "kg/cm²", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
     "Clock": ("BORDUHR", "Bo-Uk 1", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
@@ -123,7 +122,7 @@ FW190_DIALS: dict[str, tuple] = {
 }
 
 FW190_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
-    "Airspeed": [(305, 355, (196, 46, 36))],
+    "Airspeed": [(360, 432, (196, 46, 36))],
     "Rpm": [(-27, 54, (64, 154, 72)), (54, 92, (206, 162, 52)), (92, 135, (196, 46, 36))],
     "Boost": [(23, 64, (206, 162, 52)), (64, 135, (196, 46, 36))],
     "OilTemp": [(30, 78, (64, 154, 72)), (78, 104, (206, 162, 52)), (104, 135, (196, 46, 36))],
@@ -290,6 +289,10 @@ def generate_fw190_atlas(path: str) -> None:
             draw.arc((112, 238, 400, 422), 50, 130, fill=muted, width=5)
             for xx in (224, 288):
                 draw.line((xx, 398, xx, 428), fill=ink, width=5)
+
+        elif name == "OxygenFlow":
+            draw.ellipse((c - 120, c - 120, c + 120, c + 120), fill=(26, 30, 34), outline=(88, 136, 172), width=6)
+            draw.rectangle((c - 52, c - 16, c + 52, c + 16), fill=(224, 220, 192))
 
         elif name == "Turn":
             draw.arc((88, 168, 424, 372), 38, 142, fill=(64, 68, 70), width=20)
@@ -1639,7 +1642,7 @@ def build_panel(c: Fw190ShowcaseCockpit, ext: dict) -> None:
         ("Pressure", -.136, .344, .027, None),
         ("OilTemp", -.070, .344, .027, "needle"),
         ("Fuel", .024, .344, .028, "needle"),
-        ("PropPitch", .092, .344, .026, None),
+        ("OxygenFlow", .092, .344, .026, None),
         ("Oxygen", .222, .326, .026, None),
     )
     for i, (name, x, z, r, action) in enumerate(instruments):
