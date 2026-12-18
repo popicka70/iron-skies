@@ -46,7 +46,7 @@ class HeroEyeDatumTest(unittest.TestCase):
         self.assertGreaterEqual(len(self.rows), 22)
         self.assertEqual(self.default, (0.0, 0.72, 0.05))
         self.assertEqual(self.rows["fw190-a8"], (0.0, 0.762, 0.05))
-        self.assertEqual(self.rows["fw190-d9"], (0.0, 0.78, 0.05))
+        self.assertEqual(self.rows["fw190-d9"], (0.0, 0.785, 0.2))
 
     def test_windscreen_measurement_uses_the_runtime_eye(self) -> None:
         self.assertEqual(len(measure_windscreen_geometry.ALL_EYES), 26)

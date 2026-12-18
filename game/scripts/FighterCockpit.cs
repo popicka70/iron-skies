@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Bf109K4, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
+    private enum Fit { Bf109, Bf109K4, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -151,7 +151,7 @@ internal sealed class FighterCockpit
             "bf109-g6" => (Fit.Bf109, "Bf 109 G-6"),
             "bf109-k4" => (Fit.Bf109K4, "Bf 109 K-4"),
             "fw190-a8" => (Fit.Fw190, "Fw 190 A-8"),
-            "fw190-d9" => (Fit.Fw190, "Fw 190 D-9"),
+            "fw190-d9" => (Fit.Fw190D9, "Fw 190 D-9"),
             "p51d-25" => (Fit.Mustang, "P-51D-25"),
             "p47d-25" => (Fit.Thunderbolt, "P-47D-25"),
             "typhoon-1b" => (Fit.Typhoon, "Typhoon Mk Ib"),
@@ -304,7 +304,7 @@ internal sealed class FighterCockpit
                 gearDownRight.MaterialOverride = gearDown;
             }
         }
-        StandardMaterial3D[] flapLamps = fit == Fit.Fw190
+        StandardMaterial3D[] flapLamps = fit is Fit.Fw190 or Fit.Fw190D9
             ? [CreateLamp(new Color("#3d995c")), CreateLamp(new Color("#d0a11b")), CreateLamp(new Color("#d0a11b"))]
             : [];
         for (int i = 0; i < flapLamps.Length; i++)
@@ -437,7 +437,7 @@ internal sealed class FighterCockpit
         {
             _gearDown.EmissionEnabled = gearPosition >= 0.995;
         }
-        if (_fit == Fit.Fw190 && _flapLamps.Length >= 3)
+        if (_fit is Fit.Fw190 or Fit.Fw190D9 && _flapLamps.Length >= 3)
         {
             _flapLamps[0].EmissionEnabled = flapPosition <= 0.005;
             _flapLamps[1].EmissionEnabled = Math.Abs(flapPosition - 0.20) <= 0.02;
@@ -459,7 +459,7 @@ internal sealed class FighterCockpit
 
         bool us = _fit is Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator;
         bool typhoon = _fit == Fit.Typhoon;
-        bool fw190 = _fit == Fit.Fw190;
+        bool fw190 = _fit is Fit.Fw190 or Fit.Fw190D9;
         double ias = Math.Sqrt(2.0 * sim.Telemetry.DynamicPressurePa / Isa.SeaLevelDensityKgM3);
         SetAngle("NeedleAirspeed", _fit switch
         {
@@ -470,7 +470,7 @@ internal sealed class FighterCockpit
             Fit.Fortress or Fit.Liberator => Linear(ias * 2.23693629, 0, 350, -144, 144),
             Fit.Typhoon or Fit.Lancaster or Fit.Halifax => Interpolate(ias * 2.23693629, RafSpeedMarks, RafSpeedAngles),
             Fit.Mosquito => Interpolate(ias * 1.94384449, RafSpeedMarks, RafSpeedAngles),
-            Fit.Fw190 => Linear(ias * 3.6, 0, 900, 0, 432),
+            Fit.Fw190 or Fit.Fw190D9 => Linear(ias * 3.6, 0, 900, 0, 432),
             Fit.Me262 => Linear(ias * 3.6, 0, 1000, -150, 150),
             Fit.Ar234 => Linear(ias * 3.6, 0, 900, -150, 150),
             Fit.Bf109K4 => Interpolate(ias * 3.6, K4SpeedMarks, K4SpeedAngles),
@@ -599,6 +599,7 @@ internal sealed class FighterCockpit
         SetAngle("NeedleRpm", Linear(sim.EngineRpm, us || typhoon ? 0 : 500, _fit switch
         {
             Fit.Fw190 => 3000,
+            Fit.Fw190D9 => 3500,
             Fit.Thunderbolt => 4500,
             Fit.Typhoon => 4000,
             _ => 3500,
@@ -608,6 +609,7 @@ internal sealed class FighterCockpit
         {
             Fit.Mustang or Fit.Thunderbolt => Linear(sim.ManifoldPressureInHg, 10, 80),
             Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
+            Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
             _ => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8),
         });
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));

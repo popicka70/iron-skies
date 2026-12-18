@@ -587,7 +587,7 @@ public static class SpitfireCockpitMotionModel
             // the bare crown grazes the level boreline and the 50 mm armoured glass drops it
             // 1.1-1.3 deg below the Revi 16 B / EZ 42 reticle (docs/research/armored-windscreen-refraction.md §3).
             "fw190-a8" => (0.0f, 0.762f, 0.05f),
-            "fw190-d9" => (0.0f, 0.780f, 0.05f),
+            "fw190-d9" => (0.0f, 0.785f, 0.20f),
             // Spitfire IX: on the reflector centre (was 0.720), so the reticle ring clears the
             // windscreen deck fairing; Spitfire XIV: raised 35 mm so the boreline and a -2 deg aim
             // pass through the armour glass instead of its bottom frame.
