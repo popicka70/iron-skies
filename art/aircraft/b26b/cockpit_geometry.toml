@@ -1,39 +1,36 @@
 aircraft = "b26b"
 
 [exterior]
-canopy_objects = ["ExteriorStatic"]
-hull_objects = ["ExteriorStatic"]
+canopy_objects = ["ExteriorGlass"]
+hull_objects = ["ExteriorStatic", "ExteriorGlass", "ExteriorCockpitFrame"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
-internal_objects = ["ArmourPane"]
-mount_objects = ["Armour rebate*"]
-mount_pairs = [["HoodPane", "ArmourPane"]]
+objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
+mount_pairs = [["HoodPane", "ArmourPane"], ["HoodPane", "QuarterPanes"], ["ArmourPane", "QuarterPanes"]]
 
 [frames]
-objects = ["Inner *", "Armour rebate*"]
+objects = ["Inner *"]
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
-internal_mounts = { "Armour rebate*" = "ArmourPane" }
 
 [floating]
 detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
     "*glass*", "Sight", "Limits", "Pedestal", "Trim", "GearFlap",
-    "GearLamps", "FuelHyd", "Radio", "Overhead", "Oxygen",
-    "BombLamps", "Bomb warning*", "Lubber*", "Pointer*", "Altimeter*"
+    "GearLamps", "Radio", "Overhead", "Oxygen", "Bomb*",
+    "Lubber*", "Pointer*", "Altimeter*", "*placard*", "*compass*face*"
 ]
-whitelist = { "ReflectorPane*" = "reflector glass is carried by the N-3B / N-6 optical sight posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
+whitelist = { "ReflectorPane*" = "reflector glass is carried by the forward N-3B optical sight frame", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
-# Open glazed pilot/co-pilot dome volume inside ExteriorStatic CanopyGlass (cut away at runtime in hero cockpit view).
-intrusion_box = { min_m = [-0.56, 1.46, 1.135], max_m = [0.56, 2.14, 1.260] }
-penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part.", "ArmourEdge*" = "Laminated glass edge of internal bulbous Martin ArmourPane inside open-fronted exterior CanopyGlass." }
+# Hollow flight-deck volume inside watertight ExteriorStatic/ExteriorGlass (0.00 mm penetration).
+intrusion_box = { min_m = [-0.66, 1.40, 0.36], max_m = [0.66, 2.94, 0.84] }
+penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [pilot]
-eye_m = [-0.270, 1.750, 1.198]
-windscreen_bow_z_m = 1.290
+eye_m = [-0.270, 1.750, 1.145]
+windscreen_bow_z_m = 1.320
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
