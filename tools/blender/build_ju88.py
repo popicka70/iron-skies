@@ -415,66 +415,267 @@ def build_fuselage_and_kanzel(exterior, mats):
     ventral Bola gondola, nose & dorsal defensive MG 81 mounts, and exterior-only
     RLM 66 cockpit interior + 3 Luftwaffe crew figures under `CanopyFrameLegacy`.
     """
-    # 1. EXACT Fuselage loft (bit-for-bit identical 28-segment rings to original build_ju88.py!)
-    rings = [section_ring(_y(st)) for st in stations(NOSE_GLASS_S - 0.04, FUSELAGE_END_S, 0.24)]
-    fuse = loft("Fuselage", rings, exterior, mats["airframe"], cap_start=True, cap_end=True,
+    # 1. Physically cut-open Fuselage loft (starts open at NOSE_GLASS_S = 0.78 so nose dome
+    # joins seamlessly; s = 2.84 = Y = 1.16 is an exact ring station).
+    fwd_sts = [NOSE_GLASS_S + i * (2.84 - NOSE_GLASS_S) / 10.0 for i in range(11)]
+    aft_sts = stations(2.84, FUSELAGE_END_S, 0.24)[1:]
+    fuse_sts = fwd_sts + aft_sts
+    rings = [section_ring(_y(st)) for st in fuse_sts]
+    fuse = loft("Fuselage", rings, exterior, mats["airframe"], cap_start=False, cap_end=True,
                 split_angle_deg=32.0)
+
+    # Carve open the Kanzel crew bay cleanly (0.78 <= s <= 2.84, c.z >= 1.30) and guarantee outward normals
+    bm_f = bmesh.new()
+    bm_f.from_mesh(fuse.data)
+    bm_f.faces.ensure_lookup_table()
+    to_cut = [
+        f for f in bm_f.faces
+        if NOSE_GLASS_S - 0.01 <= (NOSE_Y - f.calc_center_median().y) <= 2.84 + 0.01
+        and f.calc_center_median().z >= 1.30
+    ]
+    if to_cut:
+        bmesh.ops.delete(bm_f, geom=to_cut, context="FACES")
+    bm_f.normal_update()
+    for f in bm_f.faces:
+        c = f.calc_center_median()
+        _, z_top, z_bot, _ = fuselage_station_at(c.y)
+        radial = Vector((c.x, 0.0, c.z - 0.5 * (z_top + z_bot)))
+        if radial.length > 1e-4 and f.normal.dot(radial) < 0.0:
+            f.normal_flip()
+    bm_f.normal_update()
+    bm_f.to_mesh(fuse.data)
+    bm_f.free()
     set_part_tag(fuse, 0)
 
-    # 2. EXACT Beetle-Eye Nose Glazing & Multi-Pane Kanzel Greenhouse (`glass` & `dark` in ExteriorStatic!)
-    nose_sts = stations(0.02, NOSE_GLASS_S, 0.13)
-    loft("NoseGlazing", [section_ring(_y(st), 1.004, count=20) for st in nose_sts],
-         exterior, mats["glass"], cap_start=True, cap_end=False, split_angle_deg=60.0)
-    for st in nose_sts[2::2]:
-        ring = section_ring(_y(st), 1.012, count=20)
-        tube_from_points(f"NoseFrame{st:.2f}", ring + [ring[0]], 0.016, exterior, mats["dark"],
-                         resolution=0)
-    for k in (2, 5, 8, 12, 15, 18):
-        pts = [section_ring(_y(st), 1.012, count=20)[k] for st in nose_sts]
-        tube_from_points(f"NoseRib{k}", pts, 0.014, exterior, mats["dark"], resolution=0)
+    # Watertight aft cabin bulkhead sealing dorsal bay strictly aft of hero AFT_BULKHEAD_Y (1.185)
+    y_aft_seal = _y(2.86)
+    _, top_as, bot_as, _ = fuselage_station_at(y_aft_seal)
+    aft_ring_seal = [p for p in section_ring(y_aft_seal, scale=0.996, count=24) if p[2] <= 1.38 or abs(p[0]) <= 0.56]
+    aft_seal = mesh_object("AftCabinSealBulkhead", aft_ring_seal, [tuple(range(len(aft_ring_seal)))],
+                           exterior, mats["airframe"], smooth=False)
+    set_part_tag(aft_seal, 0)
 
-    # Stepped Kanzel cockpit greenhouse following exact CANOPY_TOP envelope
-    sts = stations(0.50, GREENHOUSE_END_S, 0.22)
-    facets = 12
-    g_rings = []
-    for st in sts:
-        y, width, top, base = greenhouse_profile(st)
-        g_rings.append(arch_points(y, width, max(top, base + 0.04), base, facets))
-    per = facets + 1
-    verts = [v for ring in g_rings for v in ring]
-    faces = [
-        (i * per + j, i * per + j + 1, (i + 1) * per + j + 1, (i + 1) * per + j)
-        for i in range(len(g_rings) - 1)
-        for j in range(facets)
+    # 2. Faceted Beetle-Eye Nose Glazing + Flat-Faceted Steilkanzel Greenhouse (`ExteriorGlass` + `ExteriorFrame`)
+    def _solve_coplanar_y(p0, p1, p2, x_val: float, z_val: float) -> tuple[float, float, float]:
+        n = (Vector(p1) - Vector(p0)).cross(Vector(p2) - Vector(p0))
+        d_rhs = Vector(p0).dot(n)
+        y_val = (d_rhs - n.x * x_val - n.z * z_val) / n.y if abs(n.y) > 1e-6 else p1[1]
+        return (x_val, y_val, z_val)
+
+    def _mir(p):
+        return (-p[0], p[1], p[2])
+
+    # Key flat-faceted Steilkanzel corners (tight roof height ~105 mm above eye [-0.220, 2.080, 1.955])
+    p_cf = (0.000, 2.860, 1.725)
+    p_ct = (0.000, 2.520, 2.065)
+    p_af_r = (0.470, 2.790, 1.655)
+    p_at_r = _solve_coplanar_y(p_cf, p_ct, p_af_r, 0.405, 2.020)
+    p_qf_r = (0.585, 2.480, 1.445)
+    p_qt_r = _solve_coplanar_y(p_af_r, p_at_r, p_qf_r, 0.440, 2.005)
+    p_mf_r = (0.615, 2.020, 1.445)
+    p_mt_r = (0.445, 2.020, 2.015)
+    p_rf_r = (0.585, 1.160, 1.460)
+    p_rt_r = (0.410, 1.160, 1.870)
+    p_pk_c = (0.000, 2.020, 2.115)
+    p_aft_c = (0.000, 1.160, 1.935)
+
+    p_af_l, p_at_l = _mir(p_af_r), _mir(p_at_r)
+    p_qf_l, p_qt_l = _mir(p_qf_r), _mir(p_qt_r)
+    p_mf_l, p_mt_l = _mir(p_mf_r), _mir(p_mt_r)
+    p_rf_l, p_rt_l = _mir(p_rf_r), _mir(p_rt_r)
+
+    # Nose dome ring (s = 0.02..0.78): bottom/sides match Fuselage s = 0.78 vertex-for-vertex, upper crown rises cleanly to meet nose brow
+    def _nose_ring(st: float, scale: float = 1.002):
+        r28 = section_ring(_y(st), scale, count=28)
+        if st > 0.35:
+            lift = (st - 0.35) / (NOSE_GLASS_S - 0.35)
+            out = []
+            for k, (vx, vy, vz) in enumerate(r28):
+                # Lift upper dorsal arc k=3..11 smoothly toward CANOPY_TOP(3.22) ~ 1.56
+                if 2 <= k <= 12:
+                    ang_k = math.sin(math.pi * (k - 2) / 10.0)
+                    vz = vz + 0.195 * lift * (ang_k ** 1.3)
+                out.append((vx, vy, vz))
+            return out
+        return r28
+
+    nose_sts = stations(0.02, NOSE_GLASS_S, 0.15)
+    nose_dome = loft("NoseGlazing", [_nose_ring(st) for st in nose_sts],
+                     exterior, mats["glass"], cap_start=True, cap_end=False, split_angle_deg=24.0)
+    nose_end = _nose_ring(NOSE_GLASS_S)
+    for st in nose_sts[1::2]:
+        nr = _nose_ring(st, scale=1.010)
+        obj_nf = tube_from_points(f"NoseFrame{st:.2f}", nr + [nr[0]], 0.014, exterior, mats["dark"], resolution=0)
+        obj_nf["ju88_hero_frame"] = 1
+    for k in (0, 2, 5, 7, 9, 12, 14, 17, 21, 25):
+        pts = [_nose_ring(st, scale=1.010)[k] for st in nose_sts]
+        obj_nr = tube_from_points(f"NoseRib{k}", pts, 0.012, exterior, mats["dark"], resolution=0)
+        obj_nr["ju88_hero_frame"] = 1
+
+    # Bridge faceted glazing smoothly from upper NoseGlazing arc (k=2..12 at Y=3.22) up to windscreen brow (p_qf .. p_cf .. p_qf)
+    brow_ring = [nose_end[2], p_qf_r, p_af_r, (0.24, 2.825, 1.690), p_cf, (-0.24, 2.825, 1.690), p_af_l, p_qf_l, nose_end[12]]
+    nose_arc = [nose_end[k] for k in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)]
+    nb_verts = list(nose_arc) + list(brow_ring)
+    nb_faces = [
+        (0, 1, 12, 11), (1, 2, 12), (2, 3, 13, 12), (3, 4, 14, 13),
+        (4, 5, 15, 14), (5, 6, 16, 15), (6, 7, 17, 16), (7, 8, 17),
+        (8, 9, 18, 17), (9, 10, 19, 18),
     ]
-    rear = len(verts)
-    last = g_rings[-1]
-    verts.append((0.0, last[0][1], sum(p[2] for p in last) / len(last)))
-    base_i = (len(g_rings) - 1) * per
-    faces += [(rear, base_i + j, base_i + j + 1) for j in range(facets)]
-    mesh_object("GreenhouseGlass", verts, faces, exterior, mats["glass"], smooth=True,
-                split_angle_deg=50.0)
+    mesh_object("NoseToBrowGlass", nb_verts, nb_faces, exterior, mats["glass"], smooth=False)
 
-    for st in (0.62, 0.95, 1.30, 1.62, 1.95, 2.35, 2.80, 3.30, 3.85):
+    # Flat-Faceted Steilkanzel Windscreen & 2-Bay Kanzel Greenhouse (s = 1.16..2.86 -> Y = 1.16..2.86)
+    kz_verts: list[tuple[float, float, float]] = []
+    kz_faces: list[tuple[int, ...]] = []
+
+    def _add_kquad(p0, p1, p2, p3):
+        base = len(kz_verts)
+        kz_verts.extend([p0, p1, p2, p3])
+        kz_faces.append((base, base + 1, base + 2, base + 3))
+
+    # Port & starboard flat windscreen panes + corner panes + 2 side bays + faceted V-roof panes
+    _add_kquad(p_af_l, p_cf, p_ct, p_at_l)
+    _add_kquad(p_cf, p_af_r, p_at_r, p_ct)
+    _add_kquad(p_qf_l, p_af_l, p_at_l, p_qt_l)
+    _add_kquad(p_af_r, p_qf_r, p_qt_r, p_at_r)
+    _add_kquad(p_mf_l, p_qf_l, p_qt_l, p_mt_l)
+    _add_kquad(p_qf_r, p_mf_r, p_mt_r, p_qt_r)
+    _add_kquad(p_rf_l, p_mf_l, p_mt_l, p_rt_l)
+    _add_kquad(p_mf_r, p_rf_r, p_rt_r, p_mt_r)
+    # Overhead faceted Kanzel roof panes
+    _add_kquad(p_at_l, p_ct, p_pk_c, p_mt_l)
+    kz_faces.append((len(kz_verts), len(kz_verts) + 1, len(kz_verts) + 2))
+    kz_verts.extend([p_qt_l, p_at_l, p_mt_l])
+    _add_kquad(p_ct, p_at_r, p_mt_r, p_pk_c)
+    kz_faces.append((len(kz_verts), len(kz_verts) + 1, len(kz_verts) + 2))
+    kz_verts.extend([p_at_r, p_qt_r, p_mt_r])
+    _add_kquad(p_mt_l, p_pk_c, p_aft_c, p_rt_l)
+    _add_kquad(p_pk_c, p_mt_r, p_rt_r, p_aft_c)
+
+    kglass = mesh_object("GreenhouseGlass", kz_verts, kz_faces, exterior, mats["glass"],
+                         smooth=False, split_angle_deg=25.0)
+    bm_kg = bmesh.new()
+    bm_kg.from_mesh(kglass.data)
+    bmesh.ops.remove_doubles(bm_kg, verts=bm_kg.verts, dist=0.001)
+    bmesh.ops.recalc_face_normals(bm_kg, faces=bm_kg.faces)
+    bm_kg.to_mesh(kglass.data)
+    bm_kg.free()
+
+    # Watertight CanopySillDeck closing side fuselage edges (z ~ 1.00..1.30) to glass sills + aft roof arch (tucked +Y)
+    sill_tuck = 0.004
+    for side_s, rf_p, mf_p, qf_p, ns_p in (
+        (-1.0, p_rf_l, p_mf_l, p_qf_l, nose_end[12]),
+        (1.0, p_rf_r, p_mf_r, p_qf_r, nose_end[2]),
+    ):
+        ys_sill = [1.16, 1.59, 2.02, 2.48, 0.5 * (2.48 + ns_p[1]), ns_p[1]]
+        out_ring = [
+            rf_p,
+            ((rf_p[0] + mf_p[0]) * 0.5, 1.59, 1.452),
+            mf_p,
+            qf_p,
+            ((qf_p[0] + ns_p[0]) * 0.5, (qf_p[1] + ns_p[1]) * 0.5, (qf_p[2] + ns_p[2]) * 0.5),
+            ns_p,
+        ]
+        mid_ring = [(fuselage_side_x(yy, 1.22, side_s, -0.002), yy, 1.22) for yy in ys_sill[:-1]] + [
+            (fuselage_side_x(ns_p[1], 1.10, side_s, -0.002), ns_p[1], 1.10)
+        ]
+        bot_ring = [(fuselage_side_x(yy, 1.00, side_s, -0.002), yy, 1.00) for yy in ys_sill]
+        n_seg = len(ys_sill)
+        s_verts = out_ring + mid_ring + bot_ring
+        s_faces = []
+        for row_off in (0, n_seg):
+            for i in range(n_seg - 1):
+                if side_s > 0:
+                    s_faces.append((row_off + i, row_off + i + 1, row_off + n_seg + i + 1, row_off + n_seg + i))
+                else:
+                    s_faces.append((row_off + i + 1, row_off + i, row_off + n_seg + i, row_off + n_seg + i + 1))
+        sd = mesh_object(f"CanopySillDeck{'R' if side_s > 0 else 'L'}", s_verts, s_faces, exterior, mats["airframe"], smooth=False)
+        bm_sd = bmesh.new()
+        bm_sd.from_mesh(sd.data)
+        for f in bm_sd.faces:
+            if f.normal.x * side_s < 0.0:
+                f.normal_flip()
+        bm_sd.to_mesh(sd.data)
+        bm_sd.free()
+        set_part_tag(sd, 0)
+    aft_top_k = [(p[0], 1.16 + sill_tuck, p[2]) for p in (p_rf_l, p_rt_l, p_aft_c, p_rt_r, p_rf_r)]
+    aft_bot_f = [
+        (fuselage_side_x(1.16, 1.10, -1.0, -0.002), 1.16 + sill_tuck, 1.10),
+        (-0.30, 1.16 + sill_tuck, 1.10),
+        (0.00, 1.16 + sill_tuck, 1.10),
+        (0.30, 1.16 + sill_tuck, 1.10),
+        (fuselage_side_x(1.16, 1.10, 1.0, -0.002), 1.16 + sill_tuck, 1.10),
+    ]
+    sd_aft = mesh_object("CanopySillDeckAft", aft_top_k + aft_bot_f,
+                         [(0, 1, 6, 5), (1, 2, 7, 6), (2, 3, 8, 7), (3, 4, 9, 8)],
+                         exterior, mats["airframe"], smooth=False)
+    bm_sa = bmesh.new()
+    bm_sa.from_mesh(sd_aft.data)
+    for f in bm_sa.faces:
+        if f.normal.y > 0.0:
+            f.normal_flip()
+    bm_sa.to_mesh(sd_aft.data)
+    bm_sa.free()
+    set_part_tag(sd_aft, 0)
+
+    # Crisp exterior Steilkanzel framing bars (separated cleanly into ExteriorFrame)
+    ext_frame_bars = [
+        ("WindscreenArchFwd", [p_rf_l, p_mf_l, p_qf_l, p_af_l, p_cf, p_af_r, p_qf_r, p_mf_r, p_rf_r], 0.017),
+        ("WindscreenHeaderBow", [p_qt_l, p_at_l, p_ct, p_at_r, p_qt_r], 0.020),
+        ("WindscreenCenterSpine", [p_cf, p_ct, p_pk_c, p_aft_c], 0.022),
+        ("KanzelMidBow", [p_mf_l, p_mt_l, p_pk_c, p_mt_r, p_mf_r], 0.019),
+        ("KanzelAftBow", [p_rf_l, p_rt_l, p_aft_c, p_rt_r, p_rf_r], 0.020),
+        ("WindscreenPostCornerL", [p_af_l, p_at_l], 0.018),
+        ("WindscreenPostCornerR", [p_af_r, p_at_r], 0.018),
+        ("WindscreenPostQL", [p_qf_l, p_qt_l], 0.016),
+        ("WindscreenPostQR", [p_qf_r, p_qt_r], 0.016),
+        ("KanzelSideRailL", [p_qt_l, p_mt_l, p_rt_l], 0.017),
+        ("KanzelSideRailR", [p_qt_r, p_mt_r, p_rt_r], 0.017),
+        ("NoseToBrowBarL", [nose_end[12], p_qf_l], 0.015),
+        ("NoseToBrowBarR", [nose_end[2], p_qf_r], 0.015),
+        ("NoseToBrowBarCL", [nose_end[9], p_af_l], 0.015),
+        ("NoseToBrowBarCR", [nose_end[5], p_af_r], 0.015),
+        ("NoseToBrowBarMid", [nose_end[7], p_cf], 0.016),
+    ]
+    for fname, fpts, frad in ext_frame_bars:
+        obj_fb = clean_tube(fname, fpts, frad, exterior, mats["dark"], sides=6)
+        obj_fb["ju88_hero_frame"] = 1
+
+    for obj_hg in (nose_dome, bpy.data.objects["NoseToBrowGlass"], kglass):
+        obj_hg["ju88_hero_glass"] = 1
+
+    # Aft Dorsal Gunner Greenhouse (s = 2.84..GREENHOUSE_END_S -> Y = -0.30..1.16) stays visible in cockpit view!
+    aft_sts_g = stations(2.84, GREENHOUSE_END_S, 0.24)
+    facets = 12
+    ag_rings = []
+    for st in aft_sts_g:
         y, width, top, base = greenhouse_profile(st)
-        tube_from_points(
-            f"GreenhouseFrame{st:.2f}",
-            arch_points(y, width + 0.008, max(top, base + 0.04) + 0.008, base, 14),
-            0.020, exterior, mats["dark"], resolution=0,
-        )
+        ag_rings.append(arch_points(y, width, max(top, base + 0.04), base, facets))
+    per = facets + 1
+    ag_verts = [v for ring in ag_rings for v in ring]
+    ag_faces = [
+        (i * per + j, i * per + j + 1, (i + 1) * per + j + 1, (i + 1) * per + j)
+        for i in range(len(ag_rings) - 1) for j in range(facets)
+    ]
+    rear = len(ag_verts)
+    last = ag_rings[-1]
+    ag_verts.append((0.0, last[0][1], sum(p[2] for p in last) / len(last)))
+    base_i = (len(ag_rings) - 1) * per
+    ag_faces += [(rear, base_i + j, base_i + j + 1) for j in range(facets)]
+    mesh_object("AftKanzelGlass", ag_verts, ag_faces, exterior, mats["glass"], smooth=True, split_angle_deg=50.0)
+    for st in (3.25, 3.75):
+        y, width, top, base = greenhouse_profile(st)
+        tube_from_points(f"AftKanzelFrame{st:.2f}", arch_points(y, width + 0.008, max(top, base + 0.04) + 0.008, base, 14),
+                         0.018, exterior, mats["dark"], resolution=0)
     for k in (3, 6, 9):
-        pts = []
-        for st in sts:
-            y, width, top, base = greenhouse_profile(st)
-            pts.append(arch_points(y, width + 0.008, max(top, base + 0.04) + 0.008, base, facets)[k])
-        tube_from_points(f"GreenhouseRail{k}", pts, 0.016, exterior, mats["dark"], resolution=0)
+        tube_from_points(f"AftKanzelRail{k}",
+                         [arch_points(greenhouse_profile(st)[0], greenhouse_profile(st)[1] + 0.008,
+                                      max(greenhouse_profile(st)[2], greenhouse_profile(st)[3] + 0.04) + 0.008,
+                                      greenhouse_profile(st)[3], facets)[k] for st in aft_sts_g],
+                         0.015, exterior, mats["dark"], resolution=0)
     for side in (-1.0, 1.0):
-        pts = []
-        for st in sts:
-            y, width, top, base = greenhouse_profile(st)
-            pts.append((side * width, y, base))
-        tube_from_points(f"GreenhouseSill{'L' if side < 0 else 'R'}", pts, 0.020,
-                         exterior, mats["dark"], resolution=0)
+        tube_from_points(f"AftKanzelSill{'L' if side < 0 else 'R'}",
+                         [(side * greenhouse_profile(st)[1], greenhouse_profile(st)[0], greenhouse_profile(st)[3]) for st in aft_sts_g],
+                         0.018, exterior, mats["dark"], resolution=0)
 
     # 3. Forward Beetle-Eye Nose MG 81 Ball Gimbal & Protruding Barrel (compact within 14.36 m length!)
     # Positioned on the starboard-upper nose glazing socket (s = 0.24..0.00 -> Y = 3.76..4.01)
@@ -761,8 +962,8 @@ def build_exterior_crew_cockpit(exterior, mats):
                 exterior, mats["cockpit_dark"])
         )
 
-    # Port Pilot (X = -0.215, s = 2.02, facing forward +Y)
-    add_crewman("Pilot", cx=-0.215, s_pos=2.02, face_sign=1.0, head_drop=0.14)
+    # Port Pilot (X = -0.220, s = 2.02, facing forward +Y, strictly below Steilkanzel roof)
+    add_crewman("Pilot", cx=-0.220, s_pos=2.02, face_sign=1.0, head_drop=0.18)
     # Starboard Bombardier / Observer (X = +0.235, s = 1.72, seated slightly lower, facing forward +Y)
     add_crewman("Bombardier", cx=0.235, s_pos=1.72, face_sign=1.0, head_drop=0.22)
     # Aft Bordfunker / Dorsal Gunner (X = 0.0, s = 2.95, facing aft -Y behind twin MG 81Z)
@@ -1602,18 +1803,18 @@ def build_details(exterior, mats):
             box(f"EtcShackle{suffix}{ri}", (rx, ym_r, zm_r - 0.195), (0.042, 0.18, 0.036),
                 exterior, mats["dark_ext"])
 
-    # 3. Dorsal Radio Mast (at Kanzel peak s = 1.72, matching blueprint drawing!),
+    # 3. Dorsal Radio Mast (seated flush on KanzelAftBow s = 2.84 behind pilot cockpit!),
     #    low-profile PeilG IV DF Loop, HF Aerial Wire & Ventral FuG 10 Whip Mast
-    my = _y(1.72)
-    mz0 = float(CANOPY_TOP(my)) - 0.02
+    my = _y(2.84)
+    mz0 = 1.925
     mz1 = mz0 + 0.48
-    # Aerodynamic airfoil-section dorsal mast
+    # Slim dark matte airfoil-section dorsal mast (never floats ahead of canopy)
     mast_rings = [
-        [(0.014 * math.cos(a), my + 0.046 * math.sin(a), mz0) for a in (math.tau * i / 12 for i in range(12))],
-        [(0.011 * math.cos(a), my - 0.008 + 0.034 * math.sin(a), mz0 + 0.24) for a in (math.tau * i / 12 for i in range(12))],
-        [(0.007 * math.cos(a), my - 0.016 + 0.018 * math.sin(a), mz1) for a in (math.tau * i / 12 for i in range(12))],
+        [(0.010 * math.cos(a), my + 0.028 * math.sin(a), mz0) for a in (math.tau * i / 12 for i in range(12))],
+        [(0.008 * math.cos(a), my - 0.006 + 0.022 * math.sin(a), mz0 + 0.24) for a in (math.tau * i / 12 for i in range(12))],
+        [(0.005 * math.cos(a), my - 0.012 + 0.012 * math.sin(a), mz1) for a in (math.tau * i / 12 for i in range(12))],
     ]
-    loft("DorsalRadioMast", mast_rings, exterior, mats["metal_strut"], cap_start=True, cap_end=True)
+    loft("DorsalRadioMast", mast_rings, exterior, mats["dark_ext"], cap_start=True, cap_end=True)
 
     # Low-profile PeilG IV Direction-Finder loop ring inside flush dorsal spine blister (s = 5.45)
     df_y = _y(5.45)
@@ -1881,8 +2082,8 @@ def create_materials(texture_dir: Path, fast: bool) -> dict[str, bpy.types.Mater
 
 
 def consolidate(exterior, mats):
-    """Join `ExteriorStatic` (airframe + exact Kanzel greenhouse) and group all other
-    static showcase details cleanly per single material.
+    """Join `ExteriorSkin` (airframe), separated hero `ExteriorGlass`/`ExteriorFrame`,
+    and permanent `ExteriorAftGlass`/`ExteriorAftFrame`, plus single-material hardware groups.
     """
     objects = collection_objects(exterior)
     protected = {
@@ -1895,20 +2096,28 @@ def consolidate(exterior, mats):
         for part in descendants(obj)
     }
 
-    # 1. ExteriorStatic: MUST start with `Fuselage` (surface 0 = airframe) and contain
-    # all static airframe + Kanzel greenhouse (`glass`, `dark`) meshes!
-    ext_static_mats = {mats["airframe"], mats["glass"], mats["dark"]}
-    static_parts = [
-        obj
-        for obj in collection_objects(exterior)
-        if obj.type == "MESH"
-        and obj not in protected
-        and len(obj.material_slots) == 1
-        and obj.material_slots[0].material in ext_static_mats
-    ]
-    static_parts.sort(key=lambda o: (0 if o.name == "Fuselage" else 1, o.name))
-    ext_static = join_meshes("ExteriorStatic", static_parts, exterior)
-    protected.add(ext_static)
+    def _collect_join(name: str, pred, sort_fuselage: bool = False):
+        parts = [
+            obj for obj in collection_objects(exterior)
+            if obj.type == "MESH" and obj not in protected and pred(obj)
+        ]
+        if not parts:
+            return
+        if sort_fuselage:
+            parts.sort(key=lambda o: (0 if o.name == "Fuselage" else 1, o.name))
+        joined = parts[0] if len(parts) == 1 else join_meshes(name, parts, exterior)
+        joined.name = name
+        protected.add(joined)
+        bpy.ops.object.select_all(action="DESELECT")
+        joined.select_set(True)
+        bpy.context.view_layer.objects.active = joined
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+    _collect_join("ExteriorSkin", lambda o: len(o.material_slots) == 1 and o.material_slots[0].material == mats["airframe"], sort_fuselage=True)
+    _collect_join("ExteriorGlass", lambda o: o.get("ju88_hero_glass") == 1)
+    _collect_join("ExteriorFrame", lambda o: o.get("ju88_hero_frame") == 1)
+    _collect_join("ExteriorAftGlass", lambda o: len(o.material_slots) == 1 and o.material_slots[0].material == mats["glass"])
+    _collect_join("ExteriorAftFrame", lambda o: len(o.material_slots) == 1 and o.material_slots[0].material == mats["dark"])
 
     # 2. All remaining external showcase details grouped cleanly per single material
     groups = [

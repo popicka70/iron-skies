@@ -202,6 +202,7 @@ public sealed partial class AircraftVisual : Node3D
     private readonly List<Node3D> _lightningCanopyFittings = new();
     private readonly List<Node3D> _ar234NoseFittings = new();
     private readonly List<Node3D> _b26bHiddenFittings = new();
+    private readonly List<Node3D> _ju88HiddenFittings = new();
     private readonly List<Node3D> _he111HiddenFittings = new();
     private readonly List<(MeshInstance3D Node, Mesh Exterior, Mesh? Cockpit)> _he111Cutaways = new();
     private readonly List<Node3D> _c47HiddenFittings = new();

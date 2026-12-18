@@ -235,7 +235,15 @@ public sealed partial class AircraftVisual : Node3D
                 fitting.Visible = !heroB26b;
             }
         }
-        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "he111-h16")
+        if (_aircraftId == "ju88-a4")
+        {
+            bool heroJu88 = HasActiveHeroCockpit;
+            foreach (Node3D fitting in _ju88HiddenFittings)
+            {
+                fitting.Visible = !heroJu88;
+            }
+        }
+        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "b25j" or "he111-h16")
         {
             bool hero = HasActiveHeroCockpit;
             if (_aircraftId == "mosquito-fb6" && _canopy is not null)
@@ -355,42 +363,6 @@ public sealed partial class AircraftVisual : Node3D
                                 && mid.Y > 0.680f && mid.Y < 0.860f && span < 0.515f;
                         }
                         if (dropA20g)
-                        {
-                            continue;
-                        }
-                    }
-                    else if (_aircraftId == "ju88-a4")
-                    {
-                        bool dropJu88 = false;
-                        // Godot Z = -Blender Y, Godot Y = Blender Z.
-                        // Cut only the stepped Kanzel greenhouse glazing/framing over the hero crew compartment
-                        // (Blender Y in [1.16, 3.52]), keeping the beetle-eye NoseGlazing/NoseFrame, BolaGlass,
-                        // rear dorsal gunner greenhouse (Blender Y < 1.16), and exterior fuselage shoulders 100% intact.
-                        float noseCutoffY = mid.Z < -3.20f
-                            ? 1.23f + Mathf.Max(0.0f, 3.50f + mid.Z) * 0.45f
-                            : 1.18f;
-                        if (matName.Equals("glass", StringComparison.OrdinalIgnoreCase))
-                        {
-                            dropJu88 = mid.Z >= -3.52f && mid.Z <= -1.16f && mid.Y > noseCutoffY;
-                        }
-                        else if (matName.Equals("dark", StringComparison.OrdinalIgnoreCase))
-                        {
-                            dropJu88 = mid.Z >= -3.52f && mid.Z <= -1.16f && span < 0.72f
-                                && mid.Y > noseCutoffY - 0.02f;
-                        }
-                        else if (matName.Equals("airframe", StringComparison.OrdinalIgnoreCase))
-                        {
-                            // Cut only the top fuselage crown strictly inside the Kanzel sill (mid.Y > 1.33, span < 0.49)
-                            // and the flat forward fuselage cap at Blender Y = 3.26 (Godot Z ~ -3.26) so the bombardier
-                            // nose opens cleanly into the glazed beetle-eye nose while exterior shoulders stay 100% smooth.
-                            float minY = Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y));
-                            bool roofCut = mid.Z >= -3.28f && mid.Z <= -1.17f && minY > 1.305f && span < 0.52f;
-                            float minZ = Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z));
-                            float maxZ = Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z));
-                            bool noseCapCut = minZ >= -3.275f && maxZ <= -3.245f && mid.Y > 0.80f && span < 0.56f;
-                            dropJu88 = roofCut || noseCapCut;
-                        }
-                        if (dropJu88)
                         {
                             continue;
                         }

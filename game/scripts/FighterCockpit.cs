@@ -20,6 +20,7 @@ internal sealed class FighterCockpit
     private static readonly double[] K4SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 800, 900];
     private static readonly float[] K4SpeedAngles = [-144, -132, -114, -76, -36, 4, 44, 82, 118, 150];
     private static readonly double[] ClimbMarks = [-30, -20, -10, -5, 0, 5, 10, 20, 30];
+    private static readonly double[] Ju88ClimbMarks = [-15, -10, -5, -2.5, 0, 2.5, 5, 10, 15];
     private static readonly float[] ClimbAngles = [-139, -107, -71, -43, 0, 43, 71, 107, 139];
     private static readonly double[] UsClimbMarks = [-6000, -4000, -2000, -1000, 0, 1000, 2000, 4000, 6000];
     private static readonly double[] RafSpeedMarks = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480];
@@ -488,6 +489,7 @@ internal sealed class FighterCockpit
         {
             Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Mosquito or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => Interpolate(fpm, UsClimbMarks, ClimbAngles),
             Fit.Typhoon => Linear(fpm, -3000, 3000),
+            Fit.Ju88 => Interpolate(sim.State.VelocityEnu.Z, Ju88ClimbMarks, ClimbAngles),
             _ => Interpolate(sim.State.VelocityEnu.Z, ClimbMarks, ClimbAngles),
         });
 
@@ -723,22 +725,24 @@ internal sealed class FighterCockpit
         bool he111 = _fit == Fit.He111;
         bool tanteJu = _fit == Fit.TanteJu;
         double map = sim.EngineManifoldPressureAt(index);
-        SetAngle("NeedleRpm" + side, Linear(sim.EngineRpmAt(index), bf110 || ju88 || he111 ? 500 : 0, rafMerlin ? 4000 : (ju88 || he111 || tanteJu ? 3000 : 3500)));
+        SetAngle("NeedleRpm" + side, Linear(sim.EngineRpmAt(index), bf110 || ju88 || he111 ? 500 : 0, rafMerlin ? 4000 : (he111 || tanteJu ? 3000 : 3500)));
         if (!tanteJu)
         {
             SetAngle("NeedleBoost" + side, _fit switch
             {
                 Fit.Mosquito or Fit.Lancaster or Fit.Halifax => Linear((map - 29.92126) * 0.491154, -4, 20),
-                Fit.Bf110 => Linear(map * (3386.389 / 98066.5), 0.6, 1.8),
-                Fit.Ju88 or Fit.He111 => Linear(map * (3386.389 / 98066.5), 0.6, 1.6),
+                Fit.Bf110 or Fit.Ju88 => Linear(map * (3386.389 / 98066.5), 0.6, 1.8),
+                Fit.He111 => Linear(map * (3386.389 / 98066.5), 0.6, 1.6),
                 Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator => Linear(map, 10, 60),
                 _ => Linear(map, 10, 80),
             });
             SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Halifax
                 ? Linear(sim.EngineCoolantAt(index) * 2.15, 0, 300)
-                : Linear(sim.EngineCoolantAt(index), bf110 || ju88 || he111 ? 40 : 0, rafMerlin ? 150 : 140));
+                : ju88
+                    ? Linear(sim.EngineCoolantAt(index), 50, 130)
+                    : Linear(sim.EngineCoolantAt(index), bf110 || he111 ? 40 : 0, rafMerlin ? 150 : 140));
         }
-        SetAngle("NeedleOilTemp" + side, Linear(sim.EngineOilAt(index), 0, 120));
+        SetAngle("NeedleOilTemp" + side, Linear(sim.EngineOilAt(index), ju88 ? 50 : 0, ju88 ? 130 : 120));
     }
 
     private void SetAngle(string name, float clockwiseDegrees)
