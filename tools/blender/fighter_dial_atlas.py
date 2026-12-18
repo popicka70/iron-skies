@@ -159,6 +159,9 @@ FITS = {"bf109-g6": BF109, "fw190-a8": FW190, "fw190-d9": FW190, "p51d-25": P51,
 
 FITS["bf109-k4"] = {
     **FITS["bf109-g6"],
+    # K-4 Part 9A §III.1: airspeed indicator range 100-900 km/h (not the G-6 100-750 face).
+    "Airspeed": ("FAHRT", "km/h", (100, 150, 200, 300, 400, 500, 600, 700, 800, 900),
+                 (-144, -132, -114, -76, -36, 4, 44, 82, 118, 150)),
     # The K-4 handbook lists an MW 50 feed-pressure gauge on the panel; the
     # G-6 fit has no slot for it. Normal injection pressure is 0.6-0.7 kg/cm2.
     "MW50": ("MW 50", "kg/cm²", (0, 0.4, 0.7, 1.0), (-135, -45, 45, 135)),

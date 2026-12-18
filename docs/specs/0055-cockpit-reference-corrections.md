@@ -32,7 +32,7 @@ Fix the factual instrument-fit, range, unit, warning-light, sight and panel-layo
 ## Plan
 
 1. [x] **Step 1 — Spec and fix queue:** Add Spec 0055, index it, and prioritise the queue from the research findings.
-2. [ ] **Step 2 — Bf 109 K-4:** 100–900 km/h ASI face + K-4 needle sweep; add AFN-2 indicator and low-fuel warning lamp; correct panel labels; keep Revi 16B/MW 50; verify against K-4 Part 9A Fig. 1/text.
+2. [x] **Step 2 — Bf 109 K-4 (2026-12-18):** 100–900 km/h ASI face + dedicated `Fit.Bf109K4` needle sweep; added AFN-2 homing face, combined dual oil/fuel pressure gauge, and functional low-fuel warning lamp; corrected `Bf109K4` panel labels/atlas (kept Revi 16B/MW 50); fixed K-4 `cockpit_geometry.toml` exterior classification to include `CanopyHoodGlass`/`CanopyHoodFrame` after the split-hood LOD0; geometry gate 0 defects (glazing 1.49 mm max, clearance 241.11 mm).
 3. [ ] **Step 3 — Ar 234 B-2:** switchable two-range tachometer faces/labels; add gas-pressure 0–1 atü gauge; move Borduhr from panel to control column; correct injection-pressure label/range; add missing left/right console items that can be bound or parked.
 4. [ ] **Step 4 — Ju 52/3m:** rebuild panel from Betriebsanleitung Fig. 22: add Kurszeiger/Kursgeber, second coarse/fine altimeter, brake/fire-extinguisher pressures and outside-air temp; remove unlisted boost/volts/extra gauges; update `Fit.TanteJu` moving nodes and needle bindings.
 5. [ ] **Step 5 — Spitfire Mk XIV:** replace fuel-pressure dial with warning lamp, add voltmeter and elevator-tab indicator, resolve G.G.S. Mk IID vs Mk IIE placard; update bindings.
@@ -71,3 +71,4 @@ Per fixed cockpit (in the feature worktree):
 ## Changelog
 
 - 2026-12-18 — Spec created after the 26-aircraft cockpit reference research; fix queue prioritised and worktree workflow defined.
+- 2026-12-18 — Bf 109 K-4 fixed (Spec 0055 Step 2): `Fit.Bf109K4` 100–900 km/h ASI, AFN-2 homing face, dual oil/fuel pressure gauge, low-fuel lamp; K-4 atlas/GLB rebuilt, geometry config updated for split Erla hood; gate 0 defects, C# build green.
