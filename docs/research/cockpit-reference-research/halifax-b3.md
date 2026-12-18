@@ -31,6 +31,10 @@
 - Retry AWM engineer-panel/bombardier/crew-before-takeoff PD photos; find higher-res panel photo.
 - Confirm Halifax B III vs VII differences for the represented LV907 NP-F aircraft.
 
+## Fix status
+
+**2026-12-18 (Spec 0055 Step 12):** Fixed in the hero cockpit using AP 1719C Fig. 1/Fig. 3: expanded atlas to 7×7; added the pilot-board oxygen-flow meter, brakes/supply pressure, air-temperature and auto-pilot pressure/trim gauges; rebuilt the flight-engineer board with four fuel-contents gauges (outboard/inboard port and starboard) and a fifth 4-Hercules matrix row of oil-pressure gauges alongside the flap/voltmeter/bus strip. Builder card audit 122 cards / 0 problems, exterior penetration 0 verts; geometry gate 0 defects (glazing 4.49 mm, clearance 269.31 mm); smoke test passed. **Still open:** full Halifax III vs VII (LV907 NP-F) flight-engineer panel transcription, bomb-doors/horn warning lamps, A.R.I./oxygen flow-meter physical details and the AWM engineer-panel photo (still link-only).
+
 ## Source register (primary / open)
 
 - Manual: `AP1719C_Halifax_III_VII_Pilot_and_Flight_Engineers_Notes.pdf` — https://stephentaylorhistorian.com/wp-content/uploads/2020/04/halifax3-7.pdf

@@ -116,8 +116,8 @@ def _y(s: float) -> float:
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "halifax-b3"
 ART_PX = 512
 
@@ -174,6 +174,16 @@ HALIFAX_DIALS: dict[str, tuple] = {
     "OilTemp4": ("OIL TEMP 4", "°C", (0, 20, 40, 60, 80, 100, 120),
                  tuple(-135 + 270 * i / 6 for i in range(7)), 2),
     # Systems, Flap/Hydraulic, 24V Electrical & 3-axis Trim
+    # AP 1719C Fig. 1/Fig. 3: pilot oxygen/brake/temp/autopilot gauges and engineer oil-pressure face
+    "OxygenFlow": ("OXYGEN FLOW", "FLOW", (), (), 1),
+    "BrakePress": ("BRAKES & SUPPLY", "P.S.I.", (0, 250, 500, 750, 1000),
+                   (-135, -67.5, 0, 67.5, 135), 5),
+    "AirTemp": ("AIR TEMP", "°C", (-40, -20, 0, 20, 40),
+                (-135, -67.5, 0, 67.5, 135), 5),
+    "AutopilotPress": ("AUTO PILOT", "PRESS / TRIM", (-10, -5, 0, 5, 10),
+                       (-135, -67.5, 0, 67.5, 135), 5),
+    "OilPress": ("OIL PRESS", "P.S.I.", (0, 25, 50, 75, 100),
+                 (-135, -67.5, 0, 67.5, 135), 5),
     "FuelQty": ("FUEL CONTENTS", "IMP. GAL", (0, 500, 1000, 1500, 2000),
                 (-135, -67.5, 0, 67.5, 135), 5),
     "FlapInd": ("FLAPS / HYD", "DEG / PSI", (0, 15, 30, 45, 60),
@@ -199,6 +209,10 @@ HALIFAX_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "Boost1": _BOOST_ARCS, "Boost2": _BOOST_ARCS, "Boost3": _BOOST_ARCS, "Boost4": _BOOST_ARCS,
     "Coolant1": _CHT_ARCS, "Coolant2": _CHT_ARCS, "Coolant3": _CHT_ARCS, "Coolant4": _CHT_ARCS,
     "OilTemp1": _OIL_ARCS, "OilTemp2": _OIL_ARCS, "OilTemp3": _OIL_ARCS, "OilTemp4": _OIL_ARCS,
+    "BrakePress": [(-18, 63, (58, 152, 68))],
+    "AirTemp": [(-27, 27, (58, 152, 68))],
+    "AutopilotPress": [(-18, 18, (58, 152, 68))],
+    "OilPress": [(-54, 27, (58, 152, 68))],
     "FuelQty": [(-135, -96, (202, 46, 36))],
     "FlapInd": [(-135, 0, (58, 152, 68)), (0, 68, (218, 172, 42))],
     "VoltsAmps": [(42, 96, (58, 152, 68))],
@@ -409,8 +423,15 @@ def generate_halifax_atlas(path: str) -> None:
                                    fill=(26, 30, 30), outline=muted, width=3)
             draw.text((c + 100, c), "1013", font=fonts[20], fill=ink, anchor="mm")
 
-        elif name in {"FuelQty", "FlapInd", "VoltsAmps"}:
-            ang_park = {"FuelQty": 74.0, "FlapInd": -118.0, "VoltsAmps": 68.0}[name]
+        elif name == "OxygenFlow":
+            draw.ellipse((c - 58, c - 52, c + 58, c + 64), fill=(20, 24, 20), outline=(84, 96, 86), width=5)
+            draw.rectangle((c - 32, c - 14, c + 32, c + 28), fill=(194, 206, 184))
+            draw.line((c - 72, c + 6, c - 58, c + 6), fill=muted, width=5)
+            draw.line((c + 58, c + 6, c + 72, c + 6), fill=muted, width=5)
+
+        elif name in {"FuelQty", "FlapInd", "VoltsAmps", "BrakePress", "AirTemp", "AutopilotPress", "OilPress"}:
+            ang_park = {"FuelQty": 74.0, "FlapInd": -118.0, "VoltsAmps": 68.0,
+                        "BrakePress": 42.0, "AirTemp": 0.0, "AutopilotPress": 12.0, "OilPress": 26.0}[name]
             px1, py1 = dial_pt(ang_park, 174)
             px0, py0 = dial_pt(ang_park + 180, 36)
             draw.line((px0, py0, px1, py1), fill=ink, width=8)
@@ -2175,6 +2196,16 @@ def build_panel(c: HalifaxShowcaseCockpit, ext: dict) -> None:
     # Port Flap & Hydraulic Indicator Gauge (X = -0.570, Z = 0.856)
     c.instrument("PortFlapInd", -0.570, PANEL_Y - .002, 0.856, 0.027, None, tile="FlapInd", flange_mat="frame")
 
+    # AP 1719C Fig. 1 pilot oxygen-flow meter, brakes/supply, air-temp & auto-pilot pressure/trim
+    pilot_new = (
+        ("OxygenFlow", -0.625, 0.782, 0.017, None, "OxygenFlow", "frame"),
+        ("BrakePress", -0.565, 0.782, 0.017, None, "BrakePress", "frame"),
+        ("AirTemp", -0.505, 0.782, 0.017, None, "AirTemp", "frame"),
+        ("AutopilotPress", -0.445, 0.782, 0.017, None, "AutopilotPress", "frame"),
+    )
+    for name, ix, iz, ir, action, tile_key, fmat in pilot_new:
+        c.instrument(name, ix, PANEL_Y - .002, iz, ir, action, tile=tile_key, flange_mat=fmat)
+
     # Pilot 3-Axis Trim Indicator Pod beneath yellow limits placard (X = -0.300, Z = 0.788)
     c.box("Trim indicator pod", (-0.300, PANEL_Y - .015, 0.788), (.184, .042, .050), "frame", .005)
     c.instrument("PitchTrim", -0.352, PANEL_Y - .038, 0.788, 0.019, "needle", flange_mat="frame")
@@ -2186,21 +2217,25 @@ def build_panel(c: HalifaxShowcaseCockpit, ext: dict) -> None:
     # Rows: RPM 0-3500 (1.002), Boost -4..+20 psi (0.942), CHT 0-300 C (0.882), Oil Temp 0-120 C (0.822)
     eng_xs = (-0.012, 0.078, 0.168, 0.258)
     for idx_e, ex in enumerate(eng_xs, start=1):
-        c.instrument(f"Rpm{idx_e}", ex, PANEL_Y - .002, 1.002, 0.024, "needle", tile=f"Rpm{idx_e}", flange_mat="frame")
-        c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 0.942, 0.024, "needle", tile=f"Boost{idx_e}", flange_mat="oxide")
-        c.instrument(f"Coolant{idx_e}", ex, PANEL_Y - .002, 0.882, 0.023, "needle", tile=f"Coolant{idx_e}", flange_mat="frame")
-        c.instrument(f"OilTemp{idx_e}", ex, PANEL_Y - .002, 0.822, 0.023, "needle", tile=f"OilTemp{idx_e}", flange_mat="frame")
-    c.box("Engine matrix divider L", (-0.064, PANEL_Y - .004, 0.912), (.007, .008, .242), "alloy", .001)
-    c.box("Engine matrix divider R", (0.310, PANEL_Y - .004, 0.912), (.007, .008, .242), "alloy", .001)
+        c.instrument(f"Rpm{idx_e}", ex, PANEL_Y - .002, 0.998, 0.020, "needle", tile=f"Rpm{idx_e}", flange_mat="frame")
+        c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 0.946, 0.020, "needle", tile=f"Boost{idx_e}", flange_mat="oxide")
+        c.instrument(f"Coolant{idx_e}", ex, PANEL_Y - .002, 0.894, 0.020, "needle", tile=f"Coolant{idx_e}", flange_mat="frame")
+        c.instrument(f"OilTemp{idx_e}", ex, PANEL_Y - .002, 0.842, 0.020, "needle", tile=f"OilTemp{idx_e}", flange_mat="frame")
+        c.instrument(f"EngineOilPress{idx_e}", ex, PANEL_Y - .002, 0.790, 0.020, None, tile="OilPress", flange_mat="frame")
+    c.box("Engine matrix divider L", (-0.064, PANEL_Y - .004, 0.894), (.007, .008, .276), "alloy", .001)
+    c.box("Engine matrix divider R", (0.310, PANEL_Y - .004, 0.894), (.007, .008, .276), "alloy", .001)
 
     # 4. Starboard Flight Engineer Systems & Fuel Contents Panel Bank (X in [+0.35, +0.64])
     eng_dials = (
-        ("FuelQtyPort", 0.376, 0.992, 0.029, None, "FuelQty", "frame"),
-        ("FuelQtyStbd", 0.468, 0.992, 0.029, None, "FuelQty", "frame"),
-        ("StbdFlapInd", 0.376, 0.910, 0.027, None, "FlapInd", "frame"),
-        ("StbdVoltsAmps", 0.468, 0.910, 0.027, None, "VoltsAmps", "frame"),
-        ("AuxVolts", 0.562, 0.952, 0.025, None, "VoltsAmps", "frame"),
-        ("AuxFuel", 0.562, 0.880, 0.025, None, "FuelQty", "frame"),
+        # Four fuel-contents gauges (outboard/inboard port & starboard) on the Engineer panel (AP 1719C Fig. 3)
+        ("FuelQtyPort", 0.375, 0.982, 0.022, None, "FuelQty", "frame"),
+        ("FuelQtyPortIn", 0.455, 0.982, 0.022, None, "FuelQty", "frame"),
+        ("FuelQtyStbd", 0.535, 0.982, 0.022, None, "FuelQty", "frame"),
+        ("FuelQtyStbdIn", 0.615, 0.982, 0.022, None, "FuelQty", "frame"),
+        ("StbdFlapInd", 0.375, 0.914, 0.022, None, "FlapInd", "frame"),
+        ("StbdVoltsAmps", 0.455, 0.914, 0.022, None, "VoltsAmps", "frame"),
+        ("AuxVolts", 0.535, 0.914, 0.022, None, "VoltsAmps", "frame"),
+        ("AuxFuel", 0.615, 0.914, 0.022, None, "FuelQty", "frame"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in eng_dials:
         c.instrument(name, ix, PANEL_Y - .002, iz, ir, action, tile=tile_key, flange_mat=fmat)
