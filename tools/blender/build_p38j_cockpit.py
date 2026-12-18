@@ -78,13 +78,13 @@ BLIND_Y = 0.582
 
 
 # ---------------------------------------------------------------------------
-# 2048x2048 Showcase USAAF Twin-Allison V-1710 Instrument & Placard Atlas (6x6)
+# 2048x2048 Showcase USAAF Twin-Allison V-1710 Instrument & Placard Atlas (7x7)
 # Calibrated 1:1 to FighterCockpit.cs Fit.Lightning angles.
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "p38j"
 ART_PX = 512
 
@@ -117,16 +117,18 @@ P38_DIALS: dict[str, tuple] = {
                     tuple(-135 + 270 * i / 7 for i in range(8)), 2),
     "CoolantRight": ("COOLANT R", "°C", (0, 20, 40, 60, 80, 100, 120, 140),
                      tuple(-135 + 270 * i / 7 for i in range(8)), 2),
-    "OilTempLeft": ("OIL TEMP L", "°C", (0, 20, 40, 60, 80, 100, 120),
-                    tuple(-135 + 270 * i / 6 for i in range(7)), 2),
-    "OilTempRight": ("OIL TEMP R", "°C", (0, 20, 40, 60, 80, 100, 120),
-                     tuple(-135 + 270 * i / 6 for i in range(7)), 2),
-    "OilPressureL": ("OIL PRESS L", "P.S.I.", (0, 25, 50, 75, 100),
-                     (-135, -67.5, 0, 67.5, 135), 5),
-    "OilPressureR": ("OIL PRESS R", "P.S.I.", (0, 25, 50, 75, 100),
-                     (-135, -67.5, 0, 67.5, 135), 5),
-    "FuelQty": ("FUEL MAIN", "U.S. GAL", (0, 50, 100, 150, 200),
-                (-135, -67.5, 0, 67.5, 135), 5),
+    # AN 01-75FF-1 Fig. 8 items 7/14: combined engine gage per engine (oil temperature & pressure, fuel pressure).
+    "EngineGageLeft": ("ENGINE GAGE L", "OIL °C · PSI", (0, 20, 40, 60, 80, 100, 120),
+                       tuple(-135 + 270 * i / 6 for i in range(7)), 2),
+    "EngineGageRight": ("ENGINE GAGE R", "OIL °C · PSI", (0, 20, 40, 60, 80, 100, 120),
+                        tuple(-135 + 270 * i / 6 for i in range(7)), 2),
+    # Fig. 8 items 2, 9, 12, 20, 21: suction, carb air temperature, ammeters, front reserve & rear main fuel quantity.
+    "Suction": ("SUCTION", "IN. HG", (0, 2, 4, 6, 8, 10), (-135, -81, -27, 27, 81, 135), 2),
+    "CarbAir": ("CARB AIR TEMP", "°C", (-40, -20, 0, 20, 40, 60, 80),
+                tuple(-135.0 + 270.0 * (v + 40.0) / 120.0 for v in (-40, -20, 0, 20, 40, 60, 80)), 2),
+    "Ammeter": ("AMMETER", "AMPS", (0, 25, 50, 75, 100), (-135, -67.5, 0, 67.5, 135), 5),
+    "FuelFront": ("FUEL FRONT", "U.S. GAL", (0, 25, 50, 75, 100), (-135, -67.5, 0, 67.5, 135), 5),
+    "FuelRear": ("FUEL REAR", "U.S. GAL", (0, 50, 100, 150, 200), (-135, -67.5, 0, 67.5, 135), 5),
     "Hydraulic": ("HYD PRESS", "P.S.I.", (0, 500, 1000, 1500),
                   (-135, -45, 45, 135), 5),
     "Oxygen": ("OXYGEN", "P.S.I. x100", (0, 1, 2, 3, 4, 5),
@@ -144,11 +146,11 @@ P38_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "BoostRight": [(-77, -4, (58, 148, 66)), (-4, 35, (214, 168, 42)), (35, 135, (198, 46, 36))],
     "CoolantLeft": [(-19, 68, (58, 148, 66)), (68, 106, (214, 168, 42)), (106, 135, (198, 46, 36))],
     "CoolantRight": [(-19, 68, (58, 148, 66)), (68, 106, (214, 168, 42)), (106, 135, (198, 46, 36))],
-    "OilTempLeft": [(-45, 56, (58, 148, 66)), (56, 90, (214, 168, 42)), (90, 135, (198, 46, 36))],
-    "OilTempRight": [(-45, 56, (58, 148, 66)), (56, 90, (214, 168, 42)), (90, 135, (198, 46, 36))],
-    "OilPressureL": [(-135, -54, (198, 46, 36)), (27, 108, (58, 148, 66))],
-    "OilPressureR": [(-135, -54, (198, 46, 36)), (27, 108, (58, 148, 66))],
-    "FuelQty": [(-135, -95, (198, 46, 36))],
+    "EngineGageLeft": [(-45, 56, (58, 148, 66)), (56, 90, (214, 168, 42)), (90, 135, (198, 46, 36))],
+    "EngineGageRight": [(-45, 56, (58, 148, 66)), (56, 90, (214, 168, 42)), (90, 135, (198, 46, 36))],
+    "FuelFront": [(-135, -95, (198, 46, 36))],
+    "FuelRear": [(-135, -95, (198, 46, 36))],
+    "CarbAir": [(-45, 35, (58, 148, 66))],
     "Hydraulic": [(9, 63, (58, 148, 66))],
     "Oxygen": [(-135, -90, (198, 46, 36)), (-45, 135, (58, 138, 188))],
 }
@@ -165,11 +167,13 @@ USAAF_AN_CODES: dict[str, str] = {
     "BoostRight": "AN 5770-2",
     "CoolantLeft": "AN 5790-6",
     "CoolantRight": "AN 5790-6",
-    "OilTempLeft": "AN 5795-6",
-    "OilTempRight": "AN 5795-6",
-    "OilPressureL": "AN 5772-2",
-    "OilPressureR": "AN 5772-2",
-    "FuelQty": "AN 5772-4",
+    "EngineGageLeft": "AN 5795-6 · 5772-2",
+    "EngineGageRight": "AN 5795-6 · 5772-2",
+    "Suction": "AN 5771-3",
+    "CarbAir": "AN 5825-1",
+    "Ammeter": "AN 5771-1",
+    "FuelFront": "AN 5772-4",
+    "FuelRear": "AN 5772-4",
     "Hydraulic": "AN 5771-4",
     "Oxygen": "AN 6021-1A",
 }
@@ -249,6 +253,7 @@ def generate_p38j_atlas(path: str) -> None:
         "Airspeed", "Horizon", "Climb", "Altitude", "AltitudeThousands",
         "Direction", "Compass", "TurnBank", "Clock",
         "RpmLeft", "RpmRight", "BoostLeft", "BoostRight",
+        "Suction", "Ammeter", "FuelFront", "FuelRear",
     }
 
     for idx, (name, spec) in enumerate(P38_DIALS.items()):
@@ -369,7 +374,8 @@ def generate_p38j_atlas(path: str) -> None:
             draw.line((px0, py0, px1, py1), fill=ink, width=8)
             draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 36), outline=ink, width=3)
 
-        elif name in {"OilPressureL", "OilPressureR", "FuelQty", "Hydraulic", "Clock"}:
+        elif name in {"EngineGageLeft", "EngineGageRight", "Suction", "CarbAir", "Ammeter",
+                      "FuelFront", "FuelRear", "Hydraulic", "Clock"}:
             if name == "Clock":
                 draw.text((c, 168), "USAAF", font=fonts[20], fill=muted, anchor="mm")
                 draw.ellipse((c - 48, c + 44, c + 48, c + 140), outline=muted, width=3)
@@ -379,11 +385,21 @@ def generate_p38j_atlas(path: str) -> None:
                     x0, y0 = dial_pt(ang_c + 180, 26)
                     draw.line((x0, y0, x1, y1), fill=ink, width=wid_c)
                 draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 36), outline=ink, width=3)
+            elif name in {"EngineGageLeft", "EngineGageRight"}:
+                # Inner parked oil/fuel pressure pointer pair under the live oil-temp needle.
+                for ang_park, r_tip in ((54.0, 120), (74.0, 92)):
+                    px1, py1 = dial_pt(ang_park, r_tip)
+                    px0, py0 = dial_pt(ang_park + 180, 26)
+                    draw.line((px0, py0, px1, py1), fill=muted, width=6)
+                draw.text((c - 60, c + 92), "OIL", font=fonts[16], fill=muted, anchor="mm")
+                draw.text((c + 60, c + 92), "FUEL", font=fonts[16], fill=muted, anchor="mm")
             else:
                 ang_park = {
-                    "OilPressureL": 54.0,
-                    "OilPressureR": 58.0,
-                    "FuelQty": 74.0,
+                    "Suction": -24.0,
+                    "CarbAir": -12.0,
+                    "Ammeter": -30.0,
+                    "FuelFront": 82.0,
+                    "FuelRear": 74.0,
                     "Hydraulic": 42.0,
                 }[name]
                 px1, py1 = dial_pt(ang_park, 174)
@@ -1910,16 +1926,25 @@ def build_panel(c: LightningShowcaseCockpit) -> None:
         ("BoostRight", 0.164, 0.486, 0.033, "needle", "BoostRight"),
         ("CoolantLeft", 0.084, 0.402, 0.031, "needle", "CoolantLeft"),
         ("CoolantRight", 0.168, 0.402, 0.031, "needle", "CoolantRight"),
-        ("OilTempLeft", 0.084, 0.328, 0.027, "needle", "OilTempLeft"),
-        ("OilTempRight", 0.168, 0.328, 0.027, "needle", "OilTempRight"),
-        # Secondary Twin-Allison Pressure / Fuel / Hydraulic column (X = +0.238)
-        ("OilPressureL", 0.240, 0.580, 0.022, None, "OilPressureL"),
-        ("OilPressureR", 0.240, 0.530, 0.021, None, "OilPressureR"),
-        ("FuelQty", 0.236, 0.394, 0.024, None, "FuelQty"),
-        ("Hydraulic", 0.236, 0.334, 0.023, None, "Hydraulic"),
+        ("EngineGageLeft", 0.084, 0.328, 0.031, None, "EngineGageLeft"),
+        ("EngineGageRight", 0.168, 0.328, 0.031, None, "EngineGageRight"),
+        # Secondary Twin-Allison systems column (X = +0.240): Fig. 8 suction, carb air, ammeter, fuel front/rear, hydraulic.
+        ("Suction", 0.236, 0.590, 0.019, None, "Suction"),
+        ("CarbAir", 0.236, 0.545, 0.019, None, "CarbAir"),
+        ("Ammeter", 0.236, 0.412, 0.018, None, "Ammeter"),
+        ("FuelFront", 0.236, 0.374, 0.018, None, "FuelFront"),
+        ("FuelRear", 0.236, 0.336, 0.018, None, "FuelRear"),
+        ("Hydraulic", 0.236, 0.298, 0.018, None, "Hydraulic"),
     )
     for name, ix, iz, ir, action, tile_key in engine_dials:
         c.instrument(name, ix, PANEL_Y - .0025, iz, ir, action, tile=tile_key, flange_mat="frame")
+    # Live oil-temperature needles on the two combined Engine Gage faces (C# Required nodes).
+    for side, gx in (("Left", 0.084), ("Right", 0.168)):
+        c.needle(f"NeedleOilTemp{side}", (gx, PANEL_Y - .0025 - .0095, 0.328), .88 * 0.031)
+        c.disk(f"EngineGage{side} pointer boss", (gx, PANEL_Y - .0025 - .0115, 0.328), .0035, .0022, "black", 14)
+    # Live total-fuel fraction needle on the Rear (main) gauge; Front (reserve) gauge is parked in the atlas.
+    c.needle("NeedleFuel", (0.236, PANEL_Y - .0025 - .0095, 0.336), .88 * 0.018)
+    c.disk("FuelRear pointer boss", (0.236, PANEL_Y - .0025 - .0115, 0.336), .0035, .0022, "black", 14)
 
     # 3. Lower-Left Panel: Elapsed-Time Clock + Landing Gear Warning Lamp Box
     c.instrument("Clock", -0.228, PANEL_Y - .0025, 0.368, 0.027, None, flange_mat="frame")
