@@ -32,6 +32,10 @@
 - Transcribe the full Fig. 1–3 keys into a layout checklist and compare with current builder.
 - Confirm radio/clock/trim locations and gunsight mark.
 
+## Fix status
+
+**2026-12-18 (Spec 0055 Step 13):** Partially fixed in the hero cockpit using AP 2019E Fig. 1: expanded atlas to 7×7 and added a panel warning-lamp box with port/starboard fuel-pressure warning lamps and the immersed-pump warning lamp, plus the `FuelLamps` placard; listed the new interior panel fittings in the geometry exceptions. Builder card audit 78 cards / 0 problems; geometry gate unchanged at the recorded 353-defect Spec 0016 baseline (353 authored-part defects, none added); smoke test passed. **Still open:** separate flap/under carriage position indicator dials (items 37–38), exact R.1155/clock location and Mk II* vs Mk IID sight fit require a full key/photo pass; no open interior photo is held.
+
 ## Source register (primary / open)
 
 - Manual: `AP2019E_Mosquito_FB6_Pilot_Notes.pdf` — https://stephentaylorhistorian.com/wp-content/uploads/2020/04/mosqito-fb-6.pdf
