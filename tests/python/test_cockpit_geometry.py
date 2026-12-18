@@ -9,10 +9,13 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 
 from cockpit_geometry.checks import (  # noqa: E402
+    check_bezel_overlaps,
     check_floating,
     check_frames,
+    check_geometry,
     check_glazing,
     check_pilot,
+    check_sight_armour_clearance,
     check_skin,
     check_symmetry,
     game_eye_to_blender,
@@ -221,6 +224,107 @@ class CropTests(unittest.TestCase):
             crop_box((1280, 720), (1200, 650, 1280, 720)),
             (1067, 560, 1280, 720),
         )
+
+
+class HardenedWave0ChecksTests(unittest.TestCase):
+    def test_sight_armour_clearance_catches_penetration_and_allows_dummy_stub(self):
+        armour = box("ArmourPane", centre=(0, .50, .75), size=(.30, .04, .30), material="Glass")
+        behind = quad("ReflectorPane", [(-.04, .40, .70), (.04, .40, .70),
+                                        (.04, .42, .78), (-.04, .42, .78)], "Glass")
+        penetrating = quad("ReflectorPane", [(-.04, .45, .70), (.04, .45, .70),
+                                             (.04, .54, .80), (-.04, .54, .80)], "Glass")
+        dummy_ok = quad("ReflectorPane", [(-.005, .49, .74), (.005, .49, .74),
+                                          (.005, .49, .75), (-.005, .49, .75)], "Glass")
+        dummy_bad = quad("ReflectorPane", [(-.005, .53, .74), (.005, .53, .74),
+                                           (.005, .53, .75), (-.005, .53, .75)], "Glass")
+        sight_bad = box("EZ 42 body", centre=(0, .50, .75), size=(.05, .04, .05), material="Dark")
+        self.assertTrue(check_sight_armour_clearance([armour, behind], [armour, behind], {})["pass"])
+        res_bad = check_sight_armour_clearance([armour, penetrating], [armour, penetrating], {})
+        self.assertFalse(res_bad["pass"])
+        self.assertGreater(res_bad["failures"][0]["measured_mm"], 55.0)
+        self.assertTrue(check_sight_armour_clearance([armour, dummy_ok], [armour, dummy_ok], {})["pass"])
+        self.assertFalse(check_sight_armour_clearance([armour, dummy_bad], [armour, dummy_bad], {})["pass"])
+        self.assertFalse(check_sight_armour_clearance([armour, behind], [armour, behind, sight_bad], {})["pass"])
+
+    def test_bridging_gusset_catches_unanchored_third_corner(self):
+        rail = box("Upper rail", centre=(0, 0, .5), size=(1.0, .06, .04))
+        side = box("Side frame", centre=(.40, 0, .25), size=(.04, .06, .5))
+        exterior = [box("Skin", centre=(0, 0, -.02), size=(2, 2, .04))]
+        # Gusset with top corners touching rail (z=0.48), third corner 60 mm inboard of side frame
+        pts_bad = np.array([(.20, 0, .48), (.36, 0, .48), (.32, 0, .35)])
+        gusset_bad = Mesh("Windscreen upper gusset", pts_bad, np.array([(0, 1, 2)]), ("Frame",))
+        pts_good = np.array([(.20, 0, .48), (.38, 0, .48), (.38, 0, .35)])
+        gusset_good = Mesh("Windscreen upper gusset", pts_good, np.array([(0, 1, 2)]), ("Frame",))
+        self.assertFalse(check_floating([rail, side, gusset_bad], exterior, {})["pass"])
+        self.assertTrue(check_floating([rail, side, gusset_good], exterior, {})["pass"])
+
+    def test_skin_penetration_exceptions_capped_at_eight(self):
+        hull = [box("Fuselage", size=(2, 2, 2))]
+        ok_cfg = {"skin": {"penetration_exceptions": {f"Part{i}": "reason" for i in range(8)}}}
+        bad_cfg = {"skin": {"penetration_exceptions": {f"Part{i}": "reason" for i in range(9)}}}
+        self.assertTrue(check_skin([], hull, [], ok_cfg)["pass"])
+        res_bad = check_skin([], hull, [], bad_cfg)
+        self.assertFalse(res_bad["pass"])
+        self.assertEqual(res_bad["failures"][0]["measured_count"], 9)
+
+    def test_quarter_panes_required_when_present_in_raw_glb(self):
+        canopy = [quad("Canopy", [(-1, 0, 0), (1, 0, 0), (1, 1, 0), (-1, 1, 0)])]
+        hood = quad("HoodPane", [(-1, 0, .002), (1, 0, .002), (1, 1, .002), (-1, 1, .002)], "Glass")
+        quarter = quad("QuarterPanes", [(-1, 0, .002), (1, 0, .002), (1, 1, .002), (-1, 1, .002)], "Glass")
+        cfg_missing = {"glazing": {"objects": ["HoodPane"]}}
+        cfg_present = {"glazing": {"objects": ["HoodPane", "QuarterPanes"]}}
+        self.assertFalse(check_glazing([hood, quarter], canopy, cfg_missing, raw_cockpit=[hood, quarter])["pass"])
+        self.assertTrue(check_glazing([hood, quarter], canopy, cfg_present, raw_cockpit=[hood, quarter])["pass"])
+
+    def test_bezel_overlap_catches_intersecting_dials_and_skips_concentric(self):
+        def ring(name, cx, cz, r):
+            angles = np.linspace(0, 2 * np.pi, 16, endpoint=False)
+            v_front = np.column_stack([cx + r * np.cos(angles), np.full(16, .50), cz + r * np.sin(angles)])
+            v_back = np.column_stack([cx + r * np.cos(angles), np.full(16, .51), cz + r * np.sin(angles)])
+            verts = np.vstack([v_front, v_back])
+            tris = np.array([(i, (i + 1) % 16, 16 + i) for i in range(16)])
+            return Mesh(name, verts, tris, ("Black",))
+
+        b1 = ring("Airspeed bezel", -0.05, 0.40, 0.045)
+        b2_overlap = ring("Horizon bezel", 0.03, 0.40, 0.045)  # 80 mm apart, sum 90 mm -> 10 mm overlap
+        b2_clear = ring("Horizon bezel", 0.05, 0.40, 0.045)    # 100 mm apart -> clear
+        b1_inner = ring("Airspeed colour bezel", -0.05, 0.40, 0.040)
+        self.assertFalse(check_bezel_overlaps([b1, b2_overlap], {})["pass"])
+        self.assertTrue(check_bezel_overlaps([b1, b2_clear, b1_inner], {})["pass"])
+
+    def test_control_column_warning_and_strict_failure(self):
+        canopy = [box("Canopy", centre=(0, .1, .42), size=(1.2, 1.4, .9), material="Glass")]
+        tub = box("Cockpit tub", centre=(0, .1, .05), size=(.9, 1.0, .16), material="Frame")
+        panel = quad("Panel", [(-.2, .1, .13), (.2, .1, .13), (.2, .1, .34), (-.2, .1, .34)], "CockpitCrackle")
+        reflector = quad("ReflectorPane", [(-.05, .0, .27), (.05, .0, .27), (.05, .0, .35), (-.05, .0, .35)], "Glass")
+        armour = quad("ArmourPane", [(-.1, .8, .25), (.1, .8, .25), (.1, .8, .40), (-.1, .8, .40)], "Glass")
+        hood = quad("HoodPane", [(-.5, -.4, .87), (.5, -.4, .87), (.5, .4, .87), (-.5, .4, .87)], "Glass")
+        frame = box("Frame rail", centre=(0, .1, .86), size=(1.2, .02, .02), material="Frame")
+        cfg = {
+            "aircraft": "test",
+            "exterior": {"canopy_objects": ["Canopy"], "hull_objects": ["Canopy"]},
+            "glazing": {"objects": ["HoodPane", "ArmourPane"]},
+            "frames": {"materials": ["*Frame*"]},
+            "floating": {"whitelist": {"ReflectorPane*": "carried by posts", "ArmourPane*": "in windscreen"}},
+            "pilot": {
+                "eye_m": [0, -.45, .31],
+                "frame_materials": ["*Frame*"],
+                "panel_materials": ["*Crackle*"],
+                "reflector_objects": ["ReflectorPane"],
+                "windscreen_bow_z_m": .4,
+            },
+        }
+        cockpit = [tub, panel, reflector, armour, hood, frame]
+        rep_warn = check_geometry([canopy[0]], cockpit, cfg)
+        self.assertFalse(rep_warn["control_column_exported"])
+        self.assertTrue(any("ControlColumn" in w for w in rep_warn["warnings"]))
+        self.assertTrue(rep_warn["pass"])
+        strict_cfg = {**cfg, "controls": {"require_control_column": True}}
+        self.assertFalse(check_geometry([canopy[0]], cockpit, strict_cfg)["pass"])
+        col = box("ControlColumn", centre=(0, -.1, .23), size=(.03, .03, .2))
+        rep_ok = check_geometry([canopy[0]], [*cockpit, col], strict_cfg)
+        self.assertTrue(rep_ok["control_column_exported"])
+        self.assertTrue(rep_ok["pass"])
 
 
 if __name__ == "__main__":

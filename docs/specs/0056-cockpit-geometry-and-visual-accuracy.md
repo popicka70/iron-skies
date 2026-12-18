@@ -1,6 +1,6 @@
 # Spec 0056 — Cockpit geometry, proportion, and visual accuracy rework
 
-- **Status:** proposed
+- **Status:** in-progress
 - **Updated:** 2026-12-18
 - **Area:** aircraft art, rendering, tools, docs
 - **Dossiers:** [26-Aircraft Cockpit Geometry Assessment Index](../research/cockpit-geometry-assessment/README.md)
@@ -90,9 +90,9 @@ Full evidence and line-level builder root causes for each aircraft live in [docs
 ## Implementation Plan
 
 ### Wave 0 — Geometry Gate Hardening & Shared Primitives
-- [ ] **0.1 Harden `tools/blender/check_cockpit_geometry.py`:** Add (a) `ReflectorPane` / sight body vs `ArmourPane` front-face penetration failure (`fw190-d9` class), (b) multi-vertex anchored `[floating]` connectivity check catching one-edge/single-vertex sky gussets (`ju52-3m`, `b17g`, `b24j`), (c) hard cap or strict opt-in audit for `[skin].penetration_exceptions` (`<= 8` exceptions), (d) `QuarterPanes` mandatory inclusion in `[glazing].objects` when present, (e) dial bezel-to-bezel overlap detection, and (f) mandatory `ControlColumn` node export warning/check.
-- [ ] **0.2 Harden `tools/measure_windscreen_geometry.py`:** Require valid level `0°` boreline exterior/interior windscreen hit (catching `lancaster-b1` / `halifax-b3` / `b24j` unglazed center slits) and verify runtime cutaway bounds (`ExteriorStatic` / `intrusion_box` alignment against actual nose/wing meshes for `c47`, `bf110-g4`, `a20g`, `ar234-b2`).
-- [ ] **0.3 Fix shared gunsights in `tools/blender/gunsight_geometry.py` & `FighterCockpit.cs`:** Replace the oversized bright-white `K-14A` `"NO HAND HOLD"` rubber pad (`gunsight_geometry.py:260`) with dark matte engraved rubber and flip gyro drum direction; author proper aircraft-accurate `G.G.S. Mk IID` (`spitfire-mk14`), square-base `Revi 16B` (`fw190-a8`/`bf109`/`me262`), and `N-3B`/`N-6A` (`b25j`) primitives; make retractable-gear indicator nodes optional on fixed-gear aircraft (`ju52-3m`) in `FighterCockpit.cs`.
+- [x] **0.1 Harden `tools/blender/check_cockpit_geometry.py`:** Added (a) per-vertex `+Y` `sight_armour_clearance` check (`fw190-d9` `ReflectorPane` `62.20 mm` penetration), (b) multi-corner bridging-anchor check in `check_floating` (`ju52-3m` `Windscreen upper gusset L/R` `21.14 / 20.83 mm` detached corners, `typhoon-1b` `Armour mounting brace` `99.42 mm`), (c) `[skin].penetration_exceptions <= 8` hard cap (`b24j` `78 > 8`), (d) mandatory `QuarterPanes` inclusion in `[glazing].objects` when present (`p51d-25`), (e) coplanar dial `bezel_overlaps` detection (`typhoon-1b` 5 overlaps `3.33–5.53 mm`), and (f) `ControlColumn` node export warning + `--strict-controls` failure, plus all 26 aircraft in `tools/check_all_cockpits.sh`.
+- [x] **0.2 Harden `tools/measure_windscreen_geometry.py`:** Added `NON_ARMORED_EYES`/`ALL_EYES` (`26` aircraft) and `--all`, level `0°` interior/exterior glazing hits (`lancaster-b1`, `ar234-b2`, `b26b`), centerline `89..91°` gap detection (`halifax-b3`, `b24j`, `b26b`, `lancaster-b1`), per-vertex `-Z` `reflector_armour_clearance_mm` (`fw190-d9` `-62.2 mm`), and `exterior_skin_blocks_level` / `intrusion_box_misses_skin_count` cutaway checks (`bf110-g4`, `ju88-a4`, `c47`, `lancaster-b1`).
+- [x] **0.3 Fix shared gunsights in `tools/blender/gunsight_geometry.py` & `FighterCockpit.cs`:** Toned down `paint_no_hand_hold` (`ink=(112, 108, 100)` matte engraved rubber), added `K14A_GYRO_DRUM_SIDE = -1` + `k14a_assembly`, `ggs_mk2d_assembly`, `revi_16b_assembly`, and `n3b_optical_sight`; made `GearUp`/`GearDownLeft`/`GearDownRight` optional on fixed-gear `Fit.TanteJu` (`ju52-3m`) and generalized optional `ControlColumn`/pedal/lever/trim bindings via `UpdateMovableControls` in `FighterCockpit.cs`.
 
 ### Wave 1 — `P0` Critical Rebuilds (15 Aircraft)
 - [ ] **1.1 `p51d-25` (Mustang Mk IV / P-51D-25 — Hero Priority #1):** Eliminate `PILOT_DY = +0.18` / `PANEL_DZ = -0.070` shifts; restore correct teardrop canopy arch (`1.00 m` -> `~0.68–0.75 m` eye-to-windscreen, `~0.28 m` wide flat armoured glass, flush brow); move `K-14A` onto coaming bracket clear of mirror; add `QuarterPanes` to `cockpit_geometry.toml`; replace Alclad floor with dark scuffed plywood; eliminate all `54` baseline defects.
@@ -126,7 +126,7 @@ Full evidence and line-level builder root causes for each aircraft live in [docs
 - [ ] **3.5 `p47d-25`:** Lower oversized `361 mm` bubble canopy dome (`~190–230 mm`); steepen `41.9°` windscreen closer to panel brow; refine `K-14A` pad/pedestal & narrower side consoles (`< 35%` tub width); seal floor gaps.
 
 ### Wave 4 — `P3` Reference Polish & Fleet Verification
-- [ ] **4.1 `spitfire-mk9`:** Minor polish (`GearDownRight` lamp check vs Mk IX panel, `450 mph` ASI mark tuning, optional `+33 mm` headroom check) while preserving `A-` reference proportions.
+- [ ] **4.1 `spitfire-mk9`:** Minor polish (`GearDownRight` lamp check vs Mk IX panel, `450 mph` ASI mark tuning, optional `+33 mm` headroom check, and separate `Coolant`/`OilTemp` `Bezel.008`/`Bezel.009` `5.04 mm` collar overlap in `build_spitfire_cockpit.py:537` so the temporary `bezel_overlap_mm = 5.5` override in `art/aircraft/spitfire-mk9/cockpit_geometry.toml` can be removed) while preserving `A-` reference proportions.
 - [ ] **4.2 Fleet-Wide Verification Sweep:** Re-capture all 4 views across all 26 aircraft, run hardened `check_cockpit_geometry.py`, `measure_windscreen_geometry.py`, `cockpit_smoke_test.sh`, and `tools/run_gates.sh --changed main`, achieving zero `P0`/`P1` defects and zero abused `penetration_exceptions`.
 
 ---
@@ -140,8 +140,9 @@ Full evidence and line-level builder root causes for each aircraft live in [docs
 
 ## Remaining Work
 
-All Wave 0–4 implementation items (`[ ]`) above.
+All Wave 1–4 aircraft rebuilds (`[ ]`) above.
 
 ## Changelog
 
+- **2026-12-18 (Wave 0):** Hardened `tools/cockpit_geometry/checks.py` (`sight_armour_clearance`, bridging-anchor extremity checks, `<= 8` `penetration_exceptions` cap, `QuarterPanes` requirement, `bezel_overlaps`, `ControlColumn` warning/`--strict-controls`) and `tools/measure_windscreen_geometry.py` (`--all` 26 aircraft, 0° interior/exterior ray hits, centerline 89..91° gap, `reflector_armour_clearance_mm`, cutaway/intrusion bounds); updated `tools/blender/gunsight_geometry.py` (`paint_no_hand_hold`, `k14a_assembly`, `ggs_mk2d_assembly`, `revi_16b_assembly`, `n3b_optical_sight`) and `game/scripts/FighterCockpit.cs` (optional fixed-gear lamps on `Fit.TanteJu`, fleet-wide optional `ControlColumn`/control bindings). Verified `spitfire-mk9` passes `check_cockpit_geometry.py` (`0` defects, `0` warnings with consolidated `Mirror*` and temporary `bezel_overlap_mm = 5.5` baseline) while catching `fw190-d9` (`62.20 mm` sight penetration), `p51d-25` (missing `QuarterPanes`), `b24j` (`78 > 8` exceptions), `ju52-3m` (`21.14 / 20.83 mm` detached gussets), `typhoon-1b` (`5` dial bezel overlaps `3.33–5.53 mm`), and `measure_windscreen_geometry.py --all` catches `lancaster-b1`, `halifax-b3`, `b24j`, `b26b`, `c47`, `ar234-b2`, `bf110-g4`, `ju88-a4`, `fw190-d9`.
 - **2026-12-18:** Initial proposed spec authored from the 26-aircraft cockpit visual and 3D geometry assessment ([cockpit-geometry-assessment/README.md](../research/cockpit-geometry-assessment/README.md)).

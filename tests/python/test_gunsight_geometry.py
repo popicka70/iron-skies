@@ -8,11 +8,18 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "blender"))
 
 from gunsight_geometry import (  # noqa: E402
+    K14A_GYRO_DRUM_SIDE,
+    K14A_WINGSPAN_KNOB_SIDE,
     DCushion,
     arched_combiner,
     corner_ear,
+    ggs_mk2d_assembly,
     glass_frame,
+    k14a_assembly,
+    n3b_optical_sight,
+    paint_no_hand_hold,
     polygon_centroid,
+    revi_16b_assembly,
 )
 
 
@@ -125,6 +132,50 @@ class ArchedCombinerTest(unittest.TestCase):
         mean_s = sum(s for _, s in pts) / len(pts)
         self.assertAlmostEqual(sum(u for u, _ in pts) / len(pts), 0.0, places=12)
         self.assertLess(abs(mean_s - polygon_centroid(pts)[1]), .002)
+
+
+class SightAssembliesTest(unittest.TestCase):
+    def _assert_valid_assembly(self, parts):
+        self.assertGreater(len(parts), 3)
+        for name, (verts, faces) in parts.items():
+            with self.subTest(part=name):
+                self.assertGreater(len(verts), 3)
+                self.assertGreater(len(faces), 1)
+                for face in faces:
+                    self.assertGreaterEqual(len(face), 3)
+                    self.assertTrue(all(0 <= idx < len(verts) for idx in face))
+
+    def test_paint_no_hand_hold_uses_subdued_dark_matte_ink(self):
+        from PIL import ImageFont
+
+        img = paint_no_hand_hold(lambda _px: ImageFont.load_default(), side=256)
+        self.assertEqual(img.size, (256, 256))
+        rgba = list(img.get_flattened_data() if hasattr(img, "get_flattened_data") else img.getdata())
+        alphas = [a for _, _, _, a in rgba]
+        self.assertGreater(max(alphas), 0)
+        self.assertLessEqual(max(alphas), 185)
+        r0, g0, b0, _ = rgba[0]
+        self.assertLessEqual(max(r0, g0, b0), 140)
+
+    def test_k14a_assembly_has_port_gyro_drum_and_starboard_knob(self):
+        self.assertEqual(K14A_GYRO_DRUM_SIDE, -1)
+        self.assertEqual(K14A_WINGSPAN_KNOB_SIDE, 1)
+        parts = k14a_assembly(0.0, 0.50, 0.72)
+        self._assert_valid_assembly(parts)
+        drum_x = sum(v[0] for v in parts["gyro_drum"][0]) / len(parts["gyro_drum"][0])
+        knob_x = sum(v[0] for v in parts["wingspan_knob"][0]) / len(parts["wingspan_knob"][0])
+        self.assertLess(drum_x, -0.02)
+        self.assertGreater(knob_x, 0.02)
+
+    def test_ggs_mk2d_revi_16b_and_n3b_assemblies(self):
+        mk2d = ggs_mk2d_assembly(0.0, 0.48, 0.75)
+        revi = revi_16b_assembly(0.0, 0.46, 0.72, offset_x=0.035)
+        n3b = n3b_optical_sight(-0.27, 3.05, 1.135)
+        self._assert_valid_assembly(mk2d)
+        self._assert_valid_assembly(revi)
+        self._assert_valid_assembly(n3b)
+        revi_x = sum(v[0] for v in revi["square_base"][0]) / len(revi["square_base"][0])
+        self.assertAlmostEqual(revi_x, 0.035, places=6)
 
 
 if __name__ == "__main__":

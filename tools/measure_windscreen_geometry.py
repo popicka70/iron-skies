@@ -51,10 +51,12 @@ The glass table mirrors ``ArmoredWindscreenOptics.TryGetSpec``. The eye table mi
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import math
 import struct
 import sys
+import tomllib
 from pathlib import Path
 
 import numpy as np
@@ -82,6 +84,24 @@ EYES: dict[str, tuple[float, float, float]] = {
     "bf110-g4": (0.0, 0.905, -1.040),
     "mosquito-fb6": (-0.210, 0.850, -0.905),
 }
+
+# Remaining 12 non-armoured/bomber/transport flyable aircraft from
+# SpitfireCockpitMotionModel.GetHeroPilotEyeDatum.
+NON_ARMORED_EYES: dict[str, tuple[float, float, float]] = {
+    "ar234-b2": (0.0, 0.160, -3.250),
+    "a20g": (0.0, 1.120, -1.520),
+    "ju88-a4": (-0.215, 1.845, -1.960),
+    "b25j": (-0.270, 1.135, -2.550),
+    "b26b": (-0.270, 1.198, -1.750),
+    "he111-h16": (-0.320, 0.440, -2.150),
+    "c47": (-0.340, 1.220, -4.480),
+    "b17g": (-0.420, 0.345, -2.250),
+    "b24j": (-0.410, 1.080, -3.400),
+    "lancaster-b1": (-0.340, 1.620, -3.860),
+    "halifax-b3": (-0.300, 1.120, -4.300),
+    "ju52-3m": (-0.310, 1.290, -2.160),
+}
+ALL_EYES: dict[str, tuple[float, float, float]] = {**EYES, **NON_ARMORED_EYES}
 
 # Mirror of ArmoredWindscreenOptics.TryGetSpec: (glass m, glass n, outer ply m, outer ply n).
 INCH = 0.0254
@@ -452,6 +472,71 @@ def interior_scan(occluders: TriangleSet, eye: np.ndarray, pane: dict, limit_deg
     return None, None, None
 
 
+def _forward_z_clearance_mm(points: np.ndarray, armour_tris: np.ndarray) -> float | None:
+    """Minimum forward (-Z) distance from ReflectorPane vertices to ArmourPane inner face (mm).
+
+    Negative values indicate ReflectorPane penetrates forward through ArmourPane.
+    """
+    if not len(points) or not len(armour_tris):
+        return None
+    v0 = armour_tris[:, 0]
+    e1 = armour_tris[:, 1] - v0
+    e2 = armour_tris[:, 2] - v0
+    direction = np.array((0.0, 0.0, -1.0), dtype=np.float64)
+    p = np.cross(direction, e2)
+    det = np.einsum("ij,ij->i", e1, p)
+    ok = np.abs(det) > 1e-12
+    inv = np.zeros_like(det)
+    inv[ok] = 1.0 / det[ok]
+    best = math.inf
+    found = False
+    for pt in points:
+        s = pt - v0
+        u = np.einsum("ij,ij->i", s, p) * inv
+        q = np.cross(s, e1)
+        v = (q @ direction) * inv
+        t = np.einsum("ij,ij->i", e2, q) * inv
+        hit = ok & (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (t > -1.0) & (t < 2.0)
+        if hit.any():
+            found = True
+            best = min(best, float(t[hit].min()))
+    return round(best * 1000.0, 1) if found else None
+
+
+def _matches_any(name: str, patterns: list[str]) -> bool:
+    lowered = name.lower()
+    return any(fnmatch.fnmatch(lowered, pattern.lower()) for pattern in patterns)
+
+
+def _count_intrusion_box_misses(
+    eprims: list[Primitive],
+    intrusion_pats: list[str],
+    intrusion_box: dict | None,
+    armour_pts: np.ndarray,
+    eye: np.ndarray,
+) -> int:
+    """Count opaque intrusion_objects vertices inside the forward windscreen cabin pocket outside intrusion_box."""
+    if not intrusion_box or not intrusion_pats or not len(armour_pts):
+        return 0
+    ab = np.column_stack([armour_pts[:, 0], -armour_pts[:, 2], armour_pts[:, 1]])
+    arm_foot_y = float(ab[:, 1].max())
+    arm_top_z = float(ab[:, 2].max())
+    eye_z_b = float(eye[1])
+    bmin = np.asarray(intrusion_box["min_m"], dtype=np.float64)
+    bmax = np.asarray(intrusion_box["max_m"], dtype=np.float64)
+    misses = 0
+    for prim in eprims:
+        if prim.blend or not _matches_any(prim.node, intrusion_pats):
+            continue
+        pts = prim.tris.reshape(-1, 3)
+        pb = np.column_stack([pts[:, 0], -pts[:, 2], pts[:, 1]])
+        in_x = (pb[:, 0] >= bmin[0] * 0.7) & (pb[:, 0] <= bmax[0] * 0.7)
+        in_y = (pb[:, 1] > bmax[1]) & (pb[:, 1] < arm_foot_y - 0.01)
+        in_z = (pb[:, 2] >= eye_z_b - 0.15) & (pb[:, 2] <= arm_top_z - 0.02)
+        misses += int(np.count_nonzero(in_x & in_y & in_z))
+    return misses
+
+
 def measure(aid: str, eye_t: tuple[float, float, float]) -> dict | None:
     cockpit = MODEL_DIR / aid / "model" / f"{aid}_cockpit.glb"
     lod0 = MODEL_DIR / aid / "model" / f"{aid}_lod0.glb"
@@ -474,16 +559,21 @@ def measure(aid: str, eye_t: tuple[float, float, float]) -> dict | None:
     # Rake: lean of the pane from vertical = elevation of its normal above horizontal.
     rake = math.degrees(math.asin(max(-1.0, min(1.0, normal[1]))))
     level_inc = math.acos(max(-1.0, min(1.0, float(aim_ray(0.0) @ normal))))
+    has_glass = aid in GLASS
+    armour_set = TriangleSet(tris, ["ArmourPane"] * len(tris))
+    t_armour_level, _ = armour_set.cast(eye, aim_ray(0.0))
     row: dict = {
         "id": aid,
+        "armored_windscreen": has_glass,
         "eye": [round(v, 3) for v in eye_t],
-        "glass_mm": round((GLASS[aid][0] + GLASS[aid][2]) * 1000.0, 1),
-        "level_shift_mm": round(spec_shift(aid, level_inc) * 1000.0, 1),
+        "glass_mm": round((GLASS[aid][0] + GLASS[aid][2]) * 1000.0, 1) if has_glass else 0.0,
+        "level_shift_mm": round(spec_shift(aid, level_inc) * 1000.0, 1) if has_glass else 0.0,
         "pane_rake_from_vertical_deg": round(rake, 1),
         "pane_authored_thickness_mm": round(thick * 1000.0, 1),
         "pane_centre": [round(float(v), 3) for v in c],
         "pane_dist_m": round(float(np.linalg.norm(c - eye)), 3),
         "pane_lowest_y": round(float(pane_pts[:, 1].min()), 3),
+        "armour_hit_level_m": round(t_armour_level, 3) if math.isfinite(t_armour_level) else None,
     }
 
     # ComputeEyeShift weight and border margin for the level boreline and a -2 deg aim.
@@ -493,7 +583,7 @@ def measure(aid: str, eye_t: tuple[float, float, float]) -> dict | None:
         row[f"weight_{key}"] = round(w, 4)
         row[f"pane_margin_{key}_mm"] = round(margin * 1000.0, 1) if math.isfinite(margin) else None
 
-    # Reflector: centroid offset from the eye and the level boreline through the glass.
+    # Reflector: centroid offset from the eye, level boreline through the glass, and ArmourPane clearance.
     refl = [p for p in cprims if p.node == "ReflectorPane"]
     if refl:
         rpts = np.vstack([p.tris.reshape(-1, 3) for p in refl])
@@ -503,8 +593,14 @@ def measure(aid: str, eye_t: tuple[float, float, float]) -> dict | None:
         row["reflector_dy_mm"] = round(float(rc[1] - eye[1]) * 1000.0, 1)
         row["reflector_dx_mm"] = round(float(rc[0] - eye[0]) * 1000.0, 1)
         row["reticle_on_glass"] = reflector.cast(eye, aim_ray(0.0))[1] >= 0
+        row["reflector_armour_clearance_mm"] = _forward_z_clearance_mm(verts, tris) if has_glass else None
     else:
-        row.update({"reflector_dy_mm": None, "reflector_dx_mm": None, "reticle_on_glass": False})
+        row.update({
+            "reflector_dy_mm": None,
+            "reflector_dx_mm": None,
+            "reticle_on_glass": False,
+            "reflector_armour_clearance_mm": None,
+        })
 
     # Interior occluders on the centreline (opaque, visible cockpit geometry only).
     gate = gate_part_names(aid, cockpit)
@@ -560,11 +656,15 @@ def measure(aid: str, eye_t: tuple[float, float, float]) -> dict | None:
     # Ray at the occlusion angle: incidence on the pane = angle between ray and normal.
     ray = aim_ray(occ)
     inc = math.acos(max(-1.0, min(1.0, float(ray @ normal))))
-    d = spec_shift(aid, inc)
-    # Shift direction: perpendicular to ray, in the incidence plane, toward the normal.
-    perp = normal - (normal @ ray) * ray
-    perp /= np.linalg.norm(perp)
-    occ_shift, _ = over_nose(em, eye + perp * d, pane_z)
+    if has_glass:
+        d = spec_shift(aid, inc)
+        # Shift direction: perpendicular to ray, in the incidence plane, toward the normal.
+        perp = normal - (normal @ ray) * ray
+        perp /= np.linalg.norm(perp)
+        occ_shift, _ = over_nose(em, eye + perp * d, pane_z)
+    else:
+        d = 0.0
+        occ_shift = occ
     row.update({
         "over_nose_deg": round(occ, 2),
         "cowl_edge_dist_m": round(occ_dist, 2),
@@ -573,6 +673,56 @@ def measure(aid: str, eye_t: tuple[float, float, float]) -> dict | None:
         "over_nose_shifted_deg": round(occ_shift, 2),
         "gain_deg": round(occ - occ_shift, 2),
     })
+
+    # Exterior 0° glazing hit, dual-pilot centerline gap, and runtime cutaway/intrusion checks.
+    toml_path = ROOT / "art" / "aircraft" / aid / "cockpit_geometry.toml"
+    cfg = tomllib.loads(toml_path.read_text(encoding="utf-8")) if toml_path.is_file() else {}
+    canopy_pats = cfg.get("exterior", {}).get("canopy_objects", ["Canopy", "ExteriorGlass"])
+    intrusion_pats = cfg.get("skin", {}).get("intrusion_objects", [])
+    intrusion_box = cfg.get("skin", {}).get("intrusion_box")
+    ext_glass = triangle_set(
+        eprims, None, lambda prim: _matches_any(prim.node, canopy_pats) or prim.blend)
+    ext_hull = triangle_set(
+        eprims, None,
+        lambda prim: not prim.blend and not any(
+            k in prim.node.lower() for k in ("prop", "spinner", "blade", "disc", "glass", "pane", "pilot")
+        ),
+    )
+    t_ext_glass, _ = ext_glass.cast(eye, aim_ray(0.0))
+    row["exterior_glass_hit_level_m"] = round(t_ext_glass, 3) if math.isfinite(t_ext_glass) else None
+
+    ctr_gap = False
+    if abs(eye[0]) > 0.15:
+        ceye = np.array([0.0, eye[1], eye[2]], dtype=np.float64)
+        tc_eg, _ = ext_glass.cast(ceye, aim_ray(0.0))
+        tc_eh, _ = ext_hull.cast(ceye, aim_ray(0.0))
+        tc_arm, _ = armour_set.cast(ceye, aim_ray(0.0))
+        if (not math.isfinite(tc_eg) and not math.isfinite(tc_eh)) or (
+            not math.isfinite(tc_eg) and not math.isfinite(tc_arm)
+        ):
+            ctr_gap = True
+    row["centerline_glass_gap"] = ctr_gap
+
+    skin_blocks = False
+    if intrusion_pats:
+        intr_skin = triangle_set(
+            eprims, None, lambda prim: not prim.blend and _matches_any(prim.node, intrusion_pats))
+        origins = [eye]
+        if abs(eye[0]) > 0.15:
+            origins.append(np.array([0.0, eye[1], eye[2]], dtype=np.float64))
+        for orig in origins:
+            t_is, _ = intr_skin.cast(orig, aim_ray(0.0))
+            if not math.isfinite(t_is):
+                continue
+            ta, _ = armour_set.cast(orig, aim_ray(0.0))
+            te, _ = ext_glass.cast(orig, aim_ray(0.0))
+            ref_d = ta if math.isfinite(ta) else te
+            if (math.isfinite(ref_d) and t_is < ref_d - 0.002) or (not math.isfinite(ref_d) and t_is < 2.0):
+                skin_blocks = True
+                break
+    row["exterior_skin_blocks_level"] = skin_blocks
+    row["intrusion_box_misses_skin_count"] = _count_intrusion_box_misses(
+        eprims, intrusion_pats, intrusion_box, pane_pts, eye)
     return row
 
 
@@ -594,31 +744,43 @@ def warnings(row: dict) -> list[str]:
 
 def failures(row: dict) -> list[str]:
     out = []
-    nose = row.get("over_nose_shifted_deg")
-    if nose is None or nose > MAX_NOSE_THROUGH_GLASS_DEG:
-        out.append(f"nose through glass {nose} deg > {MAX_NOSE_THROUGH_GLASS_DEG}")
-    for key in ("weight_level", "weight_m2"):
-        if row.get(key) != 1.0:
-            out.append(f"{key} {row.get(key)} != 1")
-    if not row.get("reticle_on_glass"):
-        out.append("level boreline misses the ReflectorPane")
-    if row.get("interior_blocks_level"):
-        out.append(f"level boreline hits {row['interior_blocks_level']}")
-    # Looking down onto the sight's own collimator is expected; nothing opaque may sit on the
-    # crosshair. Parts inside the ring only are reported by warnings().
-    for side in ("below", "above"):
-        elev = row.get(f"interior_{side}_deg")
-        if elev is not None and abs(elev) <= RETICLE_CROSS_DEG:
-            out.append(f"{row.get(f'interior_{side}_part')} at {elev:+.2f} deg sits on the crosshair "
-                       f"(+-{RETICLE_CROSS_DEG:.2f} deg)")
+    if row.get("armour_hit_level_m") is None:
+        out.append("level 0 deg boreline misses interior ArmourPane")
+    if row.get("exterior_glass_hit_level_m") is None:
+        out.append("level 0 deg boreline misses exterior windscreen glass")
+    if row.get("centerline_glass_gap"):
+        out.append("unglazed centerline windscreen gap (89..91 deg)")
+    if row.get("exterior_skin_blocks_level"):
+        out.append("opaque exterior skin intrudes across level 0 deg windscreen sightline")
+    if row.get("armored_windscreen", True):
+        nose = row.get("over_nose_shifted_deg")
+        if nose is None or nose > MAX_NOSE_THROUGH_GLASS_DEG:
+            out.append(f"nose through glass {nose} deg > {MAX_NOSE_THROUGH_GLASS_DEG}")
+        for key in ("weight_level", "weight_m2"):
+            if row.get(key) != 1.0:
+                out.append(f"{key} {row.get(key)} != 1")
+        if not row.get("reticle_on_glass"):
+            out.append("level boreline misses the ReflectorPane")
+        refl_clr = row.get("reflector_armour_clearance_mm")
+        if refl_clr is not None and refl_clr < -1.5:
+            out.append(f"ReflectorPane penetrates ArmourPane ({-refl_clr:.1f} mm)")
+        if row.get("interior_blocks_level"):
+            out.append(f"level boreline hits {row['interior_blocks_level']}")
+        # Looking down onto the sight's own collimator is expected; nothing opaque may sit on the
+        # crosshair. Parts inside the ring only are reported by warnings().
+        for side in ("below", "above"):
+            elev = row.get(f"interior_{side}_deg")
+            if elev is not None and abs(elev) <= RETICLE_CROSS_DEG:
+                out.append(f"{row.get(f'interior_{side}_part')} at {elev:+.2f} deg sits on the crosshair "
+                           f"(+-{RETICLE_CROSS_DEG:.2f} deg)")
     return out
 
 
 def parse_eye(text: str) -> tuple[str, tuple[float, float, float]]:
     aid, _, xyz = text.partition("=")
     parts = [float(v) for v in xyz.split(",")]
-    if aid not in EYES or len(parts) != 3:
-        raise argparse.ArgumentTypeError(f"expected ID=X,Y,Z with ID in {', '.join(EYES)}")
+    if aid not in ALL_EYES or len(parts) != 3:
+        raise argparse.ArgumentTypeError(f"expected ID=X,Y,Z with ID in {', '.join(ALL_EYES)}")
     return aid, (parts[0], parts[1], parts[2])
 
 
@@ -627,13 +789,18 @@ def main() -> int:
     ap.add_argument("--json", action="store_true", help="emit JSON rows")
     ap.add_argument("--check", action="store_true",
                     help="exit 1 unless every fighter passes the boreline acceptance (see module doc)")
+    ap.add_argument("--all", action="store_true",
+                    help="measure all 26 flyable aircraft (default: 14 armoured-windscreen fighters)")
     ap.add_argument("--eye", action="append", type=parse_eye, default=[], metavar="ID=X,Y,Z",
                     help="evaluate a candidate eye datum instead of the shipped one (repeatable)")
-    ap.add_argument("aircraft", nargs="*", help="subset of aircraft ids (default: all 14)")
+    ap.add_argument("aircraft", nargs="*", help="subset of aircraft ids (default: all 14 armoured fighters)")
     args = ap.parse_args()
-    eyes = dict(EYES)
+    eyes = dict(ALL_EYES)
     eyes.update(dict(args.eye))
-    ids = args.aircraft or list(EYES)
+    ids = args.aircraft or (list(ALL_EYES) if args.all else list(EYES))
+    unknown = [aid for aid in ids if aid not in eyes]
+    if unknown:
+        ap.error(f"unknown aircraft id(s): {', '.join(unknown)}")
     rows = [r for r in (measure(aid, eyes[aid]) for aid in ids) if r is not None]
     bad = {r["id"]: failures(r) for r in rows}
     notes = {r["id"]: warnings(r) for r in rows}
