@@ -94,7 +94,7 @@ class BlenderBVH:
             if location is None:
                 break
             count += 1
-            origin = location + direction * 1e-7
+            origin = location + direction * 1e-5
         return count % 2 == 1
 
 
