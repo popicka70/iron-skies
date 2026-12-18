@@ -63,6 +63,7 @@ internal sealed class FighterCockpit
         "NeedleOilTemp1", "NeedleOilTemp2", "NeedleOilTemp3", "NeedleOilTemp4",
         "NeedlePitchTrim", "NeedleRollTrim", "NeedleYawTrim",
     ];
+    private static readonly string[] UsBomberMovingNodes = [.. PistonQuadMovingNodes, "NeedleFlap"];
     private static readonly string[] Fw190FlapNodes = ["FlapRetracted", "FlapTakeoff", "FlapLanding"];
     private static readonly string[] ShadowNodes = ["CabinShadowTub", "CabinShadowPanel", "CabinShadowHeadPlate"];
 
@@ -189,7 +190,8 @@ internal sealed class FighterCockpit
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
             Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder or Fit.He111 or Fit.Skytrain => PistonTwinMovingNodes,
             Fit.TanteJu => PistonTriMovingNodes,
-            Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => PistonQuadMovingNodes,
+            Fit.Fortress or Fit.Liberator => UsBomberMovingNodes,
+            Fit.Lancaster or Fit.Halifax => PistonQuadMovingNodes,
             _ => CommonMovingNodes,
         };
         foreach (string name in required)
@@ -543,6 +545,10 @@ internal sealed class FighterCockpit
             SetAngle("NeedlePitchTrim", Linear(controls.TrimElevator, -1, 1, -65, 65));
             SetAngle("NeedleRollTrim", Linear(controls.TrimAileron, -1, 1, -65, 65));
             SetAngle("NeedleYawTrim", Linear(controls.TrimRudder, -1, 1, -65, 65));
+            if (_fit is Fit.Fortress or Fit.Liberator)
+            {
+                SetAngle("NeedleFlap", Linear(sim.FlapPosition, 0, 1));
+            }
             return;
         }
 

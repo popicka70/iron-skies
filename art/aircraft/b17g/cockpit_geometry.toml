@@ -17,7 +17,7 @@ excluded_objects = ["CabinShadow*"]
 detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
     "*glass*", "Limits", "Pedestal", "GearFlap", "GearLamps", "Overhead",
-    "Interphone", "Lubber*", "Pointer*", "Altimeter*"
+    "Interphone", "Warning*", "FuelSelector*", "Lubber*", "Pointer*", "Altimeter*"
 ]
 whitelist = { "ReflectorPane*" = "Heavy bomber: hidden eye-line reference quad flush on port windscreen (no forward reflector gunsight; hidden at runtime in FighterCockpit.cs)", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
