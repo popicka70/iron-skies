@@ -121,25 +121,28 @@ def _y(s: float) -> float:
 
 
 SPINNER_BACK_S = 0.95
-WINDSCREEN_S = 3.85
-HOOD_FRONT_S = 4.20
-HOOD_REAR_S = 5.35
-REAR_PANEL_END_S = 5.55
-FAIRING_END_S = 5.70
-SILL_Z = THRUST_Z + 0.515  # 0.665
+WINDSCREEN_S = 3.96
+HOOD_FRONT_S = 4.32
+HOOD_REAR_S = 5.45
+REAR_PANEL_END_S = 5.65
+FAIRING_END_S = 5.80
+SILL_Z = THRUST_Z + 0.315  # 0.465 (matches lowered Mk XIVe sill: ~215 mm below eye)
 
 CANOPY_TOP = BP.top_curve(
-    windows=[(_y(WINDSCREEN_S - 0.05), _y(HOOD_FRONT_S - 0.02)),
+    windows=[(_y(WINDSCREEN_S + 0.10), _y(HOOD_REAR_S - 0.15)),
              (_y(FAIRING_END_S), _y(9.9))],
-    anchors=[(_y(HOOD_FRONT_S), THRUST_Z + 0.515),
-             (_y(4.40), THRUST_Z + 0.535),
-             (_y(HOOD_REAR_S), THRUST_Z + 0.440),
-             (_y(HOOD_REAR_S + 0.05), THRUST_Z + 0.430)],
+    anchors=[(_y(WINDSCREEN_S), 0.645),
+             (_y(HOOD_FRONT_S), 0.870),
+             (_y(4.55), 0.916),
+             (_y(4.80), 0.905),
+             (_y(5.15), 0.785),
+             (_y(HOOD_REAR_S), 0.565),
+             (_y(HOOD_REAR_S + 0.08), 0.555)],
     radius=1,
 )
 
 
-def canopy_ring(y, width, top, base=0.60, count=21, exponent=2.4):
+def canopy_ring(y, width, top, base=0.450, count=21, exponent=2.4):
     """Half-superellipse canopy section imported by build_spitfire_mk14_cockpit.py."""
     power = 2.0 / exponent
     ring = []
@@ -153,16 +156,25 @@ def canopy_ring(y, width, top, base=0.60, count=21, exponent=2.4):
     return ring
 
 
+def canopy_base_z(y: float) -> float:
+    """Lower glazing sill Z along windscreen/hood (rises cleanly onto forward cowl ahead of bow)."""
+    s = BP.s(y)
+    if s >= HOOD_FRONT_S:
+        return SILL_Z - 0.015
+    f = max(0.0, min(1.0, (HOOD_FRONT_S - s) / (HOOD_FRONT_S - WINDSCREEN_S)))
+    return (SILL_Z - 0.015) + 0.110 * (f ** 1.3)
+
+
 def canopy_profile(y: float) -> tuple[float, float]:
     """(half width, top z) of the XIVe clear-view hood imported by build_spitfire_mk14_cockpit.py."""
     s = BP.s(y)
     top = CANOPY_TOP(y)
     if s < HOOD_FRONT_S:
         f = max(0.0, min(1.0, (s - WINDSCREEN_S) / (HOOD_FRONT_S - WINDSCREEN_S)))
-        width = 0.22 + 0.14 * f
+        width = 0.215 + 0.135 * math.sin(0.5 * math.pi * f)
     else:
         f = max(0.0, min(1.0, (s - HOOD_FRONT_S) / (HOOD_REAR_S - HOOD_FRONT_S)))
-        width = 0.36 + 0.055 * math.sin(math.pi * min(1.0, f)) - 0.13 * max(0.0, f - 0.72) / 0.28
+        width = 0.350 + 0.022 * math.sin(math.pi * min(1.0, f)) - 0.115 * max(0.0, f - 0.68) / 0.32
     return width, top
 
 
@@ -394,22 +406,22 @@ def build_and_slice_mk14_fuselage(
     bm.faces.ensure_lookup_table()
 
     # 1. Remove MH434 internal cockpit tray / bulkhead faces & open the XIVe cockpit bay
-    #    over Y in [-0.69, +1.01] (matching spitfire-mk14_cockpit.glb).
+    #    over Y in [-0.62, +0.91] matching lowered SILL_Z = 0.465 and shifted cockpit interior.
     def sill_cut_half_w(yq: float) -> float:
-        if yq > 0.66:
-            t = max(0.0, min(1.0, (yq - 0.66) / (1.02 - 0.66)))
-            return 0.345 + (0.210 - 0.345) * t
+        if yq > 0.54:
+            t = max(0.0, min(1.0, (yq - 0.54) / (0.91 - 0.54)))
+            return 0.335 + (0.200 - 0.335) * t
         if yq < 0.0:
-            t = max(0.0, min(1.0, (yq + 0.69) / 0.69))
-            return 0.250 + (0.365 - 0.250) * t
-        return 0.355
+            t = max(0.0, min(1.0, (yq + 0.62) / 0.62))
+            return 0.240 + (0.345 - 0.240) * t
+        return 0.345
 
     drop_faces = []
     for f in bm.faces:
         c = f.calc_center_median()
-        if -0.60 <= c.y <= 1.02 and abs(c.x) < sill_cut_half_w(c.y) and c.z > 0.44:
+        if -0.60 <= c.y <= 0.92 and abs(c.x) < sill_cut_half_w(c.y) and c.z > 0.38:
             drop_faces.append(f)
-        elif -0.62 <= c.y <= 0.98 and abs(c.x) < 0.32 and -0.14 <= c.z <= 0.56:
+        elif -0.62 <= c.y <= 0.90 and abs(c.x) < 0.31 and -0.18 <= c.z <= 0.52:
             drop_faces.append(f)
         # Drop any flat front nose cap so spinner backplate transition is hollow/clean
         elif c.y > 3.94 and f.normal.y > 0.72:
@@ -420,8 +432,8 @@ def build_and_slice_mk14_fuselage(
     # 2. Deform vertices into authentic Griffon 65 + XIVe cut-down fuselage geometry:
     #    - Stretch forward Griffon 65 engine cowling (+0.20 m ahead of Y=2.25 -> nose ring 4.16 m)
     #    - Circularise very front nose ring around THRUST_Z=0.15, R=0.325 m to mate spinner
-    #    - Lower MH434's high-back dorsal spine aft of Y=0.66 down to XIVe cut-down turtledeck
-    #    - Gently flare cockpit sidewalls around CockpitStructure (|X| <= 0.423)
+    #    - Lower MH434's high-back dorsal spine aft of Y=0.54 down to XIVe cut-down turtledeck
+    #    - Keep MH434's sleek curved elliptical cockpit flanks (no artificial boxy side bulge!)
     #    - Extend aft tailcone slightly to Y = -4.50 to meet enlarged Griffon fin/rudder post
     for v in bm.verts:
         p = v.co
@@ -429,7 +441,6 @@ def build_and_slice_mk14_fuselage(
         if p.y > 2.25:
             t_f = smoothstep_scalar(2.25, 3.88, p.y)
             p.y += 0.200 * t_f
-            # Subtle circularisation at nose ring (Y > 3.85) around (0, Y, THRUST_Z=0.15)
             t_ring = smoothstep_scalar(3.85, 4.16, p.y)
             if t_ring > 0.0:
                 dx = p.x
@@ -441,47 +452,33 @@ def build_and_slice_mk14_fuselage(
                     p.x = dx / r * new_r
                     p.z = THRUST_Z + dz / r * new_r
 
-        # (b) Cut-down rear dorsal spine (Y in [-3.40, 0.70])
-        if -3.40 <= p.y <= 0.70 and p.z > 0.25:
-            # Target cut-down spine crest: 0.665 at Y=-0.49 tapering smoothly to 0.575 at Y=-3.20
-            if p.y >= -0.49:
-                z_crest = SILL_Z
+        # (b) Cut-down rear dorsal spine (Y in [-3.40, 0.58]) meeting rear of bubble hood (Z~0.56)
+        if -3.40 <= p.y <= 0.58 and p.z > 0.24:
+            if p.y >= -0.59:
+                z_crest = 0.565
             else:
-                t_sp = max(0.0, min(1.0, (-0.49 - p.y) / (3.25 - 0.49)))
-                z_crest = SILL_Z - 0.090 * t_sp
-            # Smoothly flatten high-back MH434 spine above z_crest while preserving flank curvature
+                t_sp = max(0.0, min(1.0, (-0.59 - p.y) / (3.25 - 0.59)))
+                z_crest = 0.565 - 0.095 * t_sp
             if p.z > z_crest - 0.14:
                 wy_d = (
                     smoothstep_scalar(-3.40, -2.95, p.y)
-                    * (1.0 - smoothstep_scalar(0.45, 0.70, p.y))
+                    * (1.0 - smoothstep_scalar(0.35, 0.58, p.y))
                 )
-                wz_d = smoothstep_scalar(0.25, 0.58, p.z)
-                # Parabolic turtledeck height across |X|
-                x_norm = min(1.0, abs(p.x) / 0.36)
-                z_target = z_crest - 0.14 * (x_norm ** 2.1)
+                wz_d = smoothstep_scalar(0.24, 0.48, p.z)
+                x_norm = min(1.0, abs(p.x) / 0.34)
+                z_target = z_crest - 0.13 * (x_norm ** 2.1)
                 if p.z > z_target:
                     p.z = p.z * (1.0 - wy_d * wz_d) + z_target * (wy_d * wz_d)
 
-        # (c) Cockpit sidewall flare around untouched spitfire-mk14_cockpit.glb (|X| <= 0.423)
-        # Keep Z <= 0.12 strictly un-flared so the lower fuselage never bulges through WingFillets.
-        if -0.92 <= p.y <= 1.10 and 0.10 <= p.z <= 0.68 and abs(p.x) > 0.20:
-            wy = (
-                smoothstep_scalar(-0.92, -0.68, p.y)
-                * (1.0 - smoothstep_scalar(0.76, 1.05, p.y))
-            )
-            wz = smoothstep_scalar(0.10, 0.28, p.z) * (1.0 - smoothstep_scalar(0.60, 0.72, p.z))
+        # (c) Gently keep flanks >= 0.355 m half-width in cockpit mid-section (-0.45..+0.54) at sill Z
+        #     without flattening the natural elliptical tumblehome.
+        if -0.60 <= p.y <= 0.62 and 0.18 <= p.z <= 0.52 and abs(p.x) > 0.22:
+            wy = smoothstep_scalar(-0.60, -0.35, p.y) * (1.0 - smoothstep_scalar(0.45, 0.62, p.y))
+            wz = smoothstep_scalar(0.18, 0.34, p.z) * (1.0 - smoothstep_scalar(0.46, 0.54, p.z))
             sx = 1.0 if p.x >= 0.0 else -1.0
-            # Ensure flank clears CockpitStructure walls cleanly up to Z=0.48 (SillSkirt takes 0.48..SILL_Z)
-            if p.y > 0.66:
-                t_e = max(0.0, min(1.0, (p.y - 0.66) / (1.01 - 0.66)))
-                env_req = 0.426 - 0.140 * t_e
-            elif p.y < 0.0:
-                t_e = max(0.0, min(1.0, -p.y / 0.69))
-                env_req = 0.426 - 0.035 * t_e
-            else:
-                env_req = 0.426
-            target_x = max(abs(p.x) + 0.016, env_req + 0.008)
-            p.x = sx * (abs(p.x) + (target_x - abs(p.x)) * wy * wz)
+            min_w = 0.362 if p.y >= 0.0 else 0.362 - 0.030 * (-p.y / 0.60)
+            if abs(p.x) < min_w:
+                p.x = sx * (abs(p.x) + (min_w - abs(p.x)) * wy * wz)
 
         # (d) Extend aft tailcone slightly to Y = -4.50 to meet enlarged fin/rudder hinge
         if p.y < -3.00:
@@ -493,28 +490,27 @@ def build_and_slice_mk14_fuselage(
     bm.free()
     raw.data.update()
 
-    # 3. Cleanly bisect cockpit cutout at Y=-0.69 / Y=1.01 and Z=0.47, then remove all
-    #    upper raw walls in the cutout so SillSkirt forms a single clean non-overlapping skin
-    #    up to SILL_Z=0.665.
+    # 3. Cleanly bisect cockpit cutout at Y=-0.62 / Y=0.91 and Z=0.425, then remove upper raw
+    #    walls in the cutout so SillSkirt forms a crisp curved rim up to SILL_Z=0.465.
     bm2 = bmesh.new()
     bm2.from_mesh(raw.data)
-    for y_p in (-0.69, 0.0, 0.66, 1.01):
-        c_geom = [f for f in bm2.faces if abs(f.calc_center_median().y - y_p) < 0.35 and f.calc_center_median().z > 0.36]
+    for y_p in (-0.62, 0.0, 0.54, 0.91):
+        c_geom = [f for f in bm2.faces if abs(f.calc_center_median().y - y_p) < 0.32 and f.calc_center_median().z > 0.32]
         if c_geom:
             sv = list({v for f in c_geom for v in f.verts})
             se = list({e for f in c_geom for e in f.edges})
             bmesh.ops.bisect_plane(bm2, geom=sv + se + c_geom, plane_co=(0.0, y_p, 0.0), plane_no=(0.0, 1.0, 0.0))
     bm2.faces.ensure_lookup_table()
-    z_geom = [f for f in bm2.faces if -0.76 <= f.calc_center_median().y <= 1.06 and f.calc_center_median().z > 0.34]
+    z_geom = [f for f in bm2.faces if -0.68 <= f.calc_center_median().y <= 0.94 and f.calc_center_median().z > 0.30]
     if z_geom:
         sv = list({v for f in z_geom for v in f.verts})
         se = list({e for f in z_geom for e in f.edges})
-        bmesh.ops.bisect_plane(bm2, geom=sv + se + z_geom, plane_co=(0.0, 0.0, 0.470), plane_no=(0.0, 0.0, 1.0))
+        bmesh.ops.bisect_plane(bm2, geom=sv + se + z_geom, plane_co=(0.0, 0.0, 0.425), plane_no=(0.0, 0.0, 1.0))
     bm2.faces.ensure_lookup_table()
     drop2 = [
         f for f in bm2.faces
-        if -0.69 <= f.calc_center_median().y <= 1.01
-        and f.calc_center_median().z > 0.470
+        if -0.62 <= f.calc_center_median().y <= 0.91
+        and f.calc_center_median().z > 0.425
     ]
     if drop2:
         bmesh.ops.delete(bm2, geom=drop2, context="FACES")
@@ -526,75 +522,63 @@ def build_and_slice_mk14_fuselage(
     bvh_fus = make_bvh([raw])
 
     def flank_xz(side_s: float, y_q: float) -> tuple[float, float]:
-        # Sample exact top outer rim of raw below Z=0.470 so SillSkirt meets raw flush with zero gap
-        for z_probe in (0.466, 0.454, 0.440, 0.426, 0.412, 0.398, 0.380):
-            hit_in, _, _, _ = bvh_fus.ray_cast(Vector((side_s * 0.70, y_q, z_probe)), Vector((-side_s, 0.0, 0.0)), 0.50)
-            if hit_in is not None and hit_in.x * side_s > 0.28:
+        for z_probe in (0.423, 0.412, 0.398, 0.382, 0.366, 0.348):
+            hit_in, _, _, _ = bvh_fus.ray_cast(Vector((side_s * 0.65, y_q, z_probe)), Vector((-side_s, 0.0, 0.0)), 0.50)
+            if hit_in is not None and hit_in.x * side_s > 0.25:
                 return hit_in.x, z_probe
         cw = sill_cut_half_w(y_q)
-        return side_s * (cw + 0.06), 0.440
-
-    def cockpit_wall_envelope_x(yq: float) -> float:
-        """Outer half-width of CockpitStructure walls at Y so SillSkirt stays outside."""
-        if yq > 0.66:
-            t = max(0.0, min(1.0, (yq - 0.66) / (1.01 - 0.66)))
-            return 0.415 - 0.145 * t
-        if yq < 0.0:
-            t = max(0.0, min(1.0, -yq / 0.69))
-            return 0.432 - 0.045 * t
-        return 0.432
+        return side_s * (cw + 0.04), 0.405
 
     skirt_parts: list[bpy.types.Object] = []
-    # Single clean tapered sill collar + upper side fairing bridging raw Z=0.470 cut edge to SILL_Z=0.665
-    # strictly outside CockpitStructure (0.423 m) with zero double-skin overlap and flush bottom seam.
+    # Slim flush sill collar bridging raw Z=0.425 cut edge to lowered SILL_Z=0.465 (or rising cowl ahead of bow).
     for side in (-1.0, 1.0):
         pts_in, pts_mid, pts_out = [], [], []
         for k in range(21):
-            yk = -0.69 + (1.01 - (-0.69)) * k / 20.0
-            wk, _ = canopy_profile(min(max(yk, -0.49), 1.00))
-            if yk < -0.49:
-                t_r = (-0.49 - yk) / 0.20
-                wk = wk * (1.0 - 0.12 * t_r)
-            env_x = cockpit_wall_envelope_x(yk)
-            x_fl, z_fl = flank_xz(side, min(max(yk, -0.68), 0.99))
-            # Match raw cut edge flush at Z=0.470 (no protruding shelf)
+            yk = -0.62 + (0.91 - (-0.62)) * k / 20.0
+            wk, _ = canopy_profile(min(max(yk, -0.59), 0.90))
+            if yk < -0.59:
+                t_r = (-0.59 - yk) / 0.03
+                wk = wk * (1.0 - 0.05 * t_r)
+            z_lip = SILL_Z if yk <= 0.54 else SILL_Z + 0.095 * (((yk - 0.54) / 0.36) ** 1.3)
+            x_fl, z_fl = flank_xz(side, min(max(yk, -0.61), 0.89))
             x_outer = abs(x_fl)
             z_outer = z_fl - 0.001
-            x_sill = max(0.155, wk - 0.010)
-            x_sh = max(x_sill + 0.015, min(x_outer, env_x + 0.006))
-            pts_in.append((side * x_sill, yk, SILL_Z - 0.015))
-            pts_mid.append((side * x_sh, yk, SILL_Z - 0.020))
+            x_sill = max(0.145, wk - 0.010)
+            x_sh = max(x_sill + 0.012, min(x_outer, wk + 0.008))
+            pts_in.append((side * x_sill, yk, z_lip - 0.014))
+            pts_mid.append((side * x_sh, yk, z_lip - 0.016))
             pts_out.append((side * x_outer, yk, z_outer))
         sv = pts_in + pts_mid + pts_out
         nk = len(pts_in)
         sf = []
         for k in range(nk - 1):
-            # Outward / upward winding verified by right-hand rule:
-            # q1: +Z upward on top lip; q2: side*X outward on flank wall.
             q1 = (k, nk + k, nk + k + 1, k + 1)
             q2 = (nk + k, 2 * nk + k, 2 * nk + k + 1, nk + k + 1)
             sf.append(q1 if side > 0 else q1[::-1])
             sf.append(q2 if side > 0 else q2[::-1])
         sk_obj = mesh_object(f"SillSkirt_{side:+.0f}", sv, sf, exterior, mats["airframe"],
                              smooth=True, split_angle_deg=30.0)
-        # Bake sharp sill corner directly into mesh geometry so join_meshes preserves the split normals
         bpy.context.view_layer.objects.active = sk_obj
         bpy.ops.object.modifier_apply(modifier="EdgeSplit")
         skirt_parts.append(sk_obj)
 
-    # Rear spine turtledeck cap strictly behind CockpitStructure seat armour/head pad (Y in [-0.76, -0.685])
+    # Rear spine turtledeck cap strictly behind cockpit sill (Y in [-0.715, -0.575]) sealing CanopyHoodGlass rear
     rear_rings = []
-    for k in range(4):
-        t_r = k / 3.0
-        yk = -0.685 - 0.075 * t_r
-        xl, zl = flank_xz(-1.0, max(yk, -0.68))
-        xr, zr = flank_xz(1.0, max(yk, -0.68))
+    for k in range(5):
+        t_r = k / 4.0
+        yk = -0.575 - 0.140 * t_r
+        xl, zl = flank_xz(-1.0, max(yk, -0.61))
+        xr, zr = flank_xz(1.0, max(yk, -0.61))
+        crest_z = 0.562 - 0.012 * t_r
         ring = []
         for j in range(13):
             u = -1.0 + 2.0 * j / 12.0
             x_j = xl + (xr - xl) * (j / 12.0)
             z_edge = (zl if u < 0 else zr) - 0.002
-            z_nom = z_edge + (SILL_Z - 0.006 - z_edge) * ((1.0 - u * u) ** 0.72)
+            z_nom = z_edge + (crest_z - z_edge) * ((1.0 - u * u) ** 0.72)
+            top_hit, _, _, _ = bvh_fus.ray_cast(Vector((x_j, yk, 1.2)), Vector((0.0, 0.0, -1.0)), 1.0)
+            if top_hit is not None and top_hit.z > 0.44:
+                z_nom = min(z_nom, top_hit.z - 0.002)
             ring.append((x_j, yk, z_nom))
         rear_rings.append(ring)
     r_verts = [v for r in rear_rings for v in r]
@@ -609,18 +593,21 @@ def build_and_slice_mk14_fuselage(
     bpy.ops.object.modifier_apply(modifier="EdgeSplit")
     skirt_parts.append(rb_obj)
 
-    # Forward windscreen coaming deck bridge (Y in [0.98, 1.05])
+    # Forward windscreen coaming deck bridge (Y in [0.855, 1.040]) sealing the y=0.91 shoulder cut
     front_rings = []
-    for k in range(3):
-        yk = 0.98 + 0.04 * k
-        xl, zl = flank_xz(-1.0, min(yk, 0.99))
-        xr, zr = flank_xz(1.0, min(yk, 0.99))
+    for k in range(5):
+        yk = 0.855 + (1.040 - 0.855) * (k / 4.0)
+        xl, zl = flank_xz(-1.0, yk)
+        xr, zr = flank_xz(1.0, yk)
         ring = []
         for j in range(11):
             u = -1.0 + 2.0 * j / 10.0
             x_j = xl + (xr - xl) * (j / 10.0)
             z_edge = (zl if u < 0 else zr) - 0.002
             z_nom = z_edge + (0.630 - z_edge) * ((1.0 - u * u) ** 0.75)
+            top_hit, _, _, _ = bvh_fus.ray_cast(Vector((x_j, yk, 1.2)), Vector((0.0, 0.0, -1.0)), 1.0)
+            if top_hit is not None and top_hit.z > 0.44:
+                z_nom = min(z_nom, top_hit.z - 0.002)
             ring.append((x_j, yk, z_nom))
         front_rings.append(ring)
     f_verts = [v for r in front_rings for v in r]
@@ -1120,7 +1107,7 @@ def build_mk14_canopy(
 
     def _section(y: float) -> list[tuple[float, float, float]]:
         w, top = canopy_profile(y)
-        return canopy_ring(y, w, top, base=SILL_Z - 0.02, count=count)
+        return canopy_ring(y, w, top, base=canopy_base_z(y), count=count)
 
     front_ring = _section(front_y)
     bow_ring = _section(bow_y)
@@ -1128,10 +1115,10 @@ def build_mk14_canopy(
     def _near_x(ring, x_target):
         return min(ring, key=lambda p: abs(p[0] - x_target))
 
-    fl = _near_x(front_ring, -0.157)
-    fr = _near_x(front_ring, +0.157)
-    bl = _near_x(bow_ring, -0.113)
-    br = _near_x(bow_ring, +0.113)
+    fl = _near_x(front_ring, -0.145)
+    fr = _near_x(front_ring, +0.145)
+    bl = _near_x(bow_ring, -0.110)
+    br = _near_x(bow_ring, +0.110)
 
     wind_verts = [fl, fr, br, bl]
     wind_faces = [(0, 1, 2, 3)]
@@ -1189,7 +1176,7 @@ def build_mk14_canopy(
         wf_parts.append(cylinder_between(f"WindQuarterArch_{s:+.0f}", sill_bow, sh_pt,
                                          0.013, exterior, mats["airframe"], vertices=10))
     # Rear-view mirror blister on windscreen crown
-    wf_parts.append(box("WindscreenMirror", (0.0, bow_y + 0.025, 0.935), (0.11, 0.055, 0.045),
+    wf_parts.append(box("WindscreenMirror", (0.0, bow_y + 0.025, 0.870), (0.105, 0.052, 0.042),
                         exterior, mats["airframe"], rotation=(math.radians(-10.0), 0.0, 0.0)))
     wind_frame = join_meshes("WindscreenFrame", wf_parts, exterior)
     set_part_tag(wind_frame, 4)
@@ -1202,11 +1189,14 @@ def build_mk14_canopy(
 
     ys_hood = [rear_y + (bow_y - rear_y) * i / 16.0 for i in range(17)]
     hood_rings = [_section(y) for y in ys_hood]
-    hood_verts = [v for r in hood_rings for v in r]
+    hood_verts = [v for r in hood_rings for v in r] + [(0.0, rear_y, SILL_Z - 0.015)]
+    rear_hub_idx = len(hood_verts) - 1
     hood_faces = [
         (i * count + j, i * count + j + 1, (i + 1) * count + j + 1, (i + 1) * count + j)
         for i in range(len(hood_rings) - 1)
         for j in range(count - 1)
+    ] + [
+        (rear_hub_idx, j + 1, j) for j in range(count - 1)
     ]
     hood_glass = mesh_object("CanopyHoodGlass", hood_verts, hood_faces, exterior, mats["glass"],
                              smooth=True, split_angle_deg=55.0)
@@ -1227,30 +1217,31 @@ def build_mk14_canopy(
 
 def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior: bpy.types.Collection) -> bpy.types.Object:
     """Exterior cockpit tub, seat, Gyro Mk II sight & panel visible through bubble hood."""
+    dy, dz = 0.255, -0.075
     parts = [
-        box("ExtCockpitFloor", (0.0, -0.02, -0.08), (0.64, 1.25, 0.04), exterior, mats["interior"]),
-        box("ExtCockpitWallL", (-0.34, -0.02, 0.24), (0.04, 1.25, 0.56), exterior, mats["interior"]),
-        box("ExtCockpitWallR", (0.34, -0.02, 0.24), (0.04, 1.25, 0.56), exterior, mats["interior"]),
-        box("ExtCockpitRear", (0.0, -0.64, 0.28), (0.64, 0.05, 0.56), exterior, mats["interior"]),
-        box("ExtCockpitFront", (0.0, 0.62, 0.26), (0.64, 0.05, 0.54), exterior, mats["interior"]),
-        box("ExtCoamingFront", (0.0, 0.60, 0.60), (0.56, 0.14, 0.06), exterior, mats["cockpit_dark"],
+        box("ExtCockpitFloor", (0.0, -0.02 + dy, -0.08 + dz), (0.62, 1.18, 0.04), exterior, mats["interior"]),
+        box("ExtCockpitWallL", (-0.33, -0.02 + dy, 0.24 + dz), (0.04, 1.18, 0.46), exterior, mats["interior"]),
+        box("ExtCockpitWallR", (0.33, -0.02 + dy, 0.24 + dz), (0.04, 1.18, 0.46), exterior, mats["interior"]),
+        box("ExtCockpitRear", (0.0, -0.60 + dy, 0.24 + dz), (0.62, 0.05, 0.46), exterior, mats["interior"]),
+        box("ExtCockpitFront", (0.0, 0.58 + dy, 0.24 + dz), (0.62, 0.05, 0.46), exterior, mats["interior"]),
+        box("ExtCoamingFront", (0.0, 0.56 + dy, 0.56 + dz), (0.54, 0.14, 0.06), exterior, mats["cockpit_dark"],
             rotation=(math.radians(-10.0), 0.0, 0.0)),
-        box("ExtCoamingL", (-0.33, -0.02, 0.52), (0.045, 1.20, 0.04), exterior, mats["leather"]),
-        box("ExtCoamingR", (0.33, -0.02, 0.52), (0.045, 1.20, 0.04), exterior, mats["leather"]),
-        box("ExtPanel", (0.0, 0.55, 0.44), (0.50, 0.04, 0.36), exterior, mats["cockpit_dark"],
+        box("ExtCoamingL", (-0.32, -0.02 + dy, 0.49 + dz), (0.042, 1.14, 0.04), exterior, mats["leather"]),
+        box("ExtCoamingR", (0.32, -0.02 + dy, 0.49 + dz), (0.042, 1.14, 0.04), exterior, mats["leather"]),
+        box("ExtPanel", (0.0, 0.54 + dy, 0.43 + dz), (0.48, 0.04, 0.34), exterior, mats["cockpit_dark"],
             rotation=(math.radians(-8.0), 0.0, 0.0)),
-        box("ExtSeatPan", (0.0, -0.32, 0.04), (0.36, 0.32, 0.06), exterior, mats["interior"]),
-        box("ExtSeatBack", (0.0, -0.49, 0.26), (0.36, 0.05, 0.38), exterior, mats["interior"],
+        box("ExtSeatPan", (0.0, -0.32 + dy, 0.04 + dz), (0.36, 0.32, 0.06), exterior, mats["interior"]),
+        box("ExtSeatBack", (0.0, -0.49 + dy, 0.25 + dz), (0.36, 0.05, 0.36), exterior, mats["interior"],
             rotation=(math.radians(9.0), 0.0, 0.0)),
-        box("ExtSeatArmour", (0.0, -0.55, 0.34), (0.38, 0.032, 0.48), exterior, mats["cockpit_dark"]),
-        box("ExtHeadPad", (0.0, -0.51, 0.56), (0.16, 0.07, 0.10), exterior, mats["leather"]),
-        box("ExtGyroBase", (0.0, 0.48, 0.63), (0.14, 0.16, 0.09), exterior, mats["cockpit_dark"]),
-        box("ExtGyroGlass", (0.0, 0.41, 0.72), (0.13, 0.008, 0.10), exterior, mats["glass"],
+        box("ExtSeatArmour", (0.0, -0.55 + dy, 0.33 + dz), (0.38, 0.032, 0.44), exterior, mats["cockpit_dark"]),
+        box("ExtHeadPad", (0.0, -0.51 + dy, 0.54 + dz), (0.16, 0.07, 0.10), exterior, mats["leather"]),
+        box("ExtGyroBase", (0.0, 0.48 + dy, 0.61 + dz), (0.12, 0.13, 0.09), exterior, mats["cockpit_dark"]),
+        box("ExtGyroGlass", (0.0, 0.43 + dy, 0.69 + dz), (0.11, 0.008, 0.09), exterior, mats["glass"],
             rotation=(math.radians(32.0), 0.0, 0.0)),
-        cylinder_between("ExtStick", (0.0, 0.25, -0.03), (0.0, 0.21, 0.30), 0.020, exterior, mats["cockpit_dark"], vertices=10),
+        cylinder_between("ExtStick", (0.0, 0.25 + dy, -0.03 + dz), (0.0, 0.21 + dy, 0.29 + dz), 0.020, exterior, mats["cockpit_dark"], vertices=10),
     ]
     for side in (-1.0, 1.0):
-        parts.append(box(f"ExtHarness_{side:+.0f}", (side * 0.10, -0.43, 0.32), (0.040, 0.022, 0.36),
+        parts.append(box(f"ExtHarness_{side:+.0f}", (side * 0.10, -0.43 + dy, 0.31 + dz), (0.040, 0.022, 0.34),
                          exterior, mats["harness"], rotation=(math.radians(10.0), 0.0, 0.0)))
     return join_meshes("CanopyFrameLegacy", parts, exterior)
 

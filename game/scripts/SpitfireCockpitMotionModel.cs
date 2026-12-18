@@ -589,10 +589,9 @@ public static class SpitfireCockpitMotionModel
             "fw190-a8" => (0.0f, 0.762f, 0.05f),
             "fw190-d9" => (0.0f, 0.783f, 0.20f),
             // Spitfire IX: on the reflector centre (was 0.720), so the reticle ring clears the
-            // windscreen deck fairing; Spitfire XIV: raised 35 mm so the boreline and a -2 deg aim
-            // pass through the armour glass instead of its bottom frame.
+            // windscreen deck fairing; Spitfire XIV: shifted forward (+0.255 m) & lowered to match lowered sill.
             "spitfire-mk9" => (0.0f, 0.731f, 0.05f),
-            "spitfire-mk14" => (0.0f, 0.755f, 0.05f),
+            "spitfire-mk14" => (0.0f, 0.680f, -0.205f),
             "p51d-25" => (0.0f, 0.748f, -0.46f),
             "p47d-25" => (0.0f, 0.400f, 0.06f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),
@@ -671,7 +670,7 @@ public static class SpitfireCockpitMotionModel
 
             case "spitfire-mk14":
                 return new CockpitLightPlacement(
-                    BounceX: 0.0f, BounceY: 0.83f, BounceZ: 0.17f, BounceRange: 1.55f,
+                    BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez + 0.12f, BounceRange: 1.55f,
                     FloodX: ex, FloodY: ey - 0.17f, FloodZ: ez - 0.18f, FloodRange: 1.55f,
                     FloodAttenuation: 1.25f, FloodEnergyScale: 1.05f,
                     FloodTargetX: ex, FloodTargetY: ey - 0.49f, FloodTargetZ: ez - 0.62f,
