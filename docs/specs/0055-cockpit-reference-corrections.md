@@ -1,0 +1,73 @@
+# 0055 — Cockpit Reference Corrections Across the Fleet
+
+**Status:** active (research complete; fixing one cockpit per merge)
+**Updated:** 2026-12-18
+**Area:** aircraft art, rendering, tools, docs
+
+> **Related:** [Cockpit reference research](../research/cockpit-reference-research/README.md) ·
+> [Instrument behaviour](../research/cockpit-reference-research/instrument-behaviour.md) ·
+> [Spec 0016](0016-photoreal-cockpits.md) · [Spec 0006](0006-blueprint-driven-aircraft.md)
+
+## Goal
+
+Fix the factual instrument-fit, range, unit, warning-light, sight and panel-layout problems found by the 26-aircraft cockpit reference research, one cockpit at a time. Every fix must be source-backed and merge only after its builder, atlas, GLB, live gauge bindings and cockpit geometry/card gates are green.
+
+## Current State
+
+- Research: `docs/research/cockpit-reference-research/` (26 dossiers, `instrument-behaviour.md`, fleet findings) and the local git-ignored library `reference-photos/cockpit-research/` (`manifest.json`, 99 open photos, 30 manual PDFs + 6 extracts, 94 diagrams, 33 video frames, 9 clips, reference-only items separated).
+- All 26 aircraft ship hero cockpit builders (`tools/blender/build_*_cockpit.py`) and GLBs under `game/assets/aircraft/<id>/model/`.
+- The research audit found cloned generic panels (`b17g`/`b24j`, `lancaster-b1`/`halifax-b3`, `he111-h16`/`ju88-a4`, `b25j`/`b26b`/`c47`/`a20g`), wrong ranges/units (Bf 109 K-4 ASI 100–750 vs 100–900 km/h; Ar 234 tachometer ranges; Ar 234 missing gas pressure), missing instruments (AFN-2, prop-pitch indicator, low-fuel light, Spitfire XIV voltmeter/tab indicator, P-38J suction/carb-temp/ammeters/second fuel gauge, bomber warning/engine gauges), sight contradictions (P-47 K-14A hardware vs N-9 atlas; Spitfire XIV Mk IID vs Mk IIE placard), and misplaced Bf 110 G-4 radar scope.
+- No implementation changes have been made yet beyond this spec.
+
+## Requirements and Constraints
+
+- **Source-backed only:** implement only items supported by the collected primary manuals/diagrams/photos. Do not invent unverified scales or placards; list unresolved items in the aircraft dossier/spec.
+- **Licensing (ADR-0015):** all geometry and atlas art remains 100% original procedural work; `reference-only/` photos/manuals are never copied, traced or sampled into assets.
+- **No flight-model/aircraft-data changes:** bind existing `AircraftSimulator` telemetry only; do not alter aero, engine or damage data.
+- **Preserve contracts:** keep hero cockpit GLB node names required by `FighterCockpit.cs` / `SpitfireCockpit.cs`; update both builder and C# together when a gauge range/sweep, Fit enum branch, or moving node changes. Mirror any new/removed moving nodes in `Required` checks and update the cockpit card audit.
+- **Atlas/needle sync:** atlas marks, angles and `FighterCockpit.cs` interpolation arrays must match exactly.
+- **One cockpit per merge:** each fixed cockpit is its own commit, tested and merged `--no-ff` into `main`, then pushed before starting the next.
+- **File sizes:** new/edited `.cs`, `.py` files stay within the 1,200-line gate; existing builders may use helpers/extracted modules if they grow.
+
+## Plan
+
+1. [x] **Step 1 — Spec and fix queue:** Add Spec 0055, index it, and prioritise the queue from the research findings.
+2. [ ] **Step 2 — Bf 109 K-4:** 100–900 km/h ASI face + K-4 needle sweep; add AFN-2 indicator and low-fuel warning lamp; correct panel labels; keep Revi 16B/MW 50; verify against K-4 Part 9A Fig. 1/text.
+3. [ ] **Step 3 — Ar 234 B-2:** switchable two-range tachometer faces/labels; add gas-pressure 0–1 atü gauge; move Borduhr from panel to control column; correct injection-pressure label/range; add missing left/right console items that can be bound or parked.
+4. [ ] **Step 4 — Ju 52/3m:** rebuild panel from Betriebsanleitung Fig. 22: add Kurszeiger/Kursgeber, second coarse/fine altimeter, brake/fire-extinguisher pressures and outside-air temp; remove unlisted boost/volts/extra gauges; update `Fit.TanteJu` moving nodes and needle bindings.
+5. [ ] **Step 5 — Spitfire Mk XIV:** replace fuel-pressure dial with warning lamp, add voltmeter and elevator-tab indicator, resolve G.G.S. Mk IID vs Mk IIE placard; update bindings.
+6. [ ] **Step 6 — Tempest V:** add fuel-pressure and power-failure warning lamps, replace 8-day clock with watch holder per AP 2458C key, confirm sight mark; update bindings/card audit.
+7. [ ] **Step 7 — P-47D-25:** resolve K-14A vs N-9 sight placard/atlas; align D-25–D-28 panel with Fig. 37 (remove/justify D-30-only items, restore second turn instrument, oxygen flow, engine gauge grouping); update `Fit.Thunderbolt` nodes.
+8. [ ] **Step 8 — P-38J-25:** add suction, carb-air-temp, ammeters, separate front/rear fuel gauges and fuel pressure in per-engine gauges; align panel with Fig. 8.
+9. [ ] **Step 9 — P-51D-25:** fix combined engine-gauge split/fuselage-tank dial, add oxygen flow blinker and gun-sight rheostat representation; verify panel key Fig. 2.
+10. [ ] **Step 10 — Heavy bombers (B-17G, B-24J):** split pilot/co-pilot panels on B-17G; add A.C. voltmeter/oil-pressure/oxygen/flap/fuel-selector items; de-clone B-24J using B-24D manual (with D→J delta noted) + photos.
+11. [ ] **Step 11 — Medium bombers/transport (B-25J, B-26B, A-20G, C-47):** add multiple fuel-tank/brake-pressure/warning/co-pilot/autopilot instruments and A-20G electrical/bomb/gun panels; update twin/transport bindings.
+12. [ ] **Step 12 — RAF/Luftwaffe twins & heavies (Lancaster, Halifax, Ju 88, He 111):** split pilot vs flight-engineer panels on Lancaster/Halifax; differentiate Ju 88/He 111 layouts from their own keys/photos.
+13. [ ] **Step 13 — Remaining fighters (Bf 109 G-6, Fw 190 A-8/D-9, Bf 110 G-4, Me 262, Mosquito, Spitfire IX, Typhoon):** remove Bf 110 pilot-panel radar CRT, fix Me 262 EZ 42 placard/nozzle check, align remaining panels/sights with dossiers.
+14. [ ] **Step 14 — Final wiki/gates:** update cockpit wiki/research notes as each aircraft closes; final fleet check.
+
+## Acceptance and Verification
+
+Per fixed cockpit (in the feature worktree):
+- Regenerate atlas + GLB with the builder command; record triangle/surface counts.
+- `flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python-exit-code 1 --python tools/blender/check_cockpit_geometry.py -- --aircraft <id>` → 0 authored-part defects.
+- Builder card audit passes (`audit_cards`, 0 problems).
+- `dotnet build game/IronSkies.Game.csproj` (and targeted unit tests where C# bindings changed).
+- `tools/cockpit_smoke_test.sh <id>` when a display/xvfb is available, or record the skip.
+- `python3 tools/check_docs.py && python3 tools/check_file_sizes.py && python3 tools/check_licenses.py`.
+- Commit on the feature branch, merge `--no-ff` into `main`, run `tools/run_gates.sh --changed main`, push branch and `main`.
+
+## Risks and Decisions
+
+- Shared `Fit` branches in `FighterCockpit.cs`: Bf 109 G-6 and K-4 currently share `Fit.Bf109`; the K-4 needs its own ASI scale/sweep, so add a distinct fit or per-aircraft range selection without changing shared G-6 behaviour.
+- Some research findings are variant-dependent (Spitfire Mk XIV sight mark, Fw 190 D-9 EZ 42, B-25/B-26 sight/armament fit, P-47 K-14A vs N-9). Implement the documented primary-source fit for the modelled aircraft; where the source is silent, keep a parked/labelled placeholder and leave the item open in the dossier rather than inventing a scale.
+- Large bomber panel reworks touch many moving nodes; split builder/C# changes into the smallest coherent cockpit commit while keeping each aircraft's GLB contract valid.
+
+## Remaining Work
+
+- Step 2 (Bf 109 K-4) is next; all later cockpit steps remain open.
+- Missing primary sources from the research remain deferred: B-24J AN 01-5EE-1, Fw 190 A-8/D-9 primary manuals, Bf 110 G-4 flight manual, Ju 88 A-4 Teil 9A, Bf 109 G-6/K-4 exact panel keys, usable open Tempest V/Mosquito interior photos, Halifax flight-engineer panel photo.
+
+## Changelog
+
+- 2026-12-18 — Spec created after the 26-aircraft cockpit reference research; fix queue prioritised and worktree workflow defined.
