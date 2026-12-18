@@ -116,7 +116,7 @@ P47 = {
     "Amps": ("AMPERES", "INOP", (0, 50, 100, 150, 200), (-135, -67.5, 0, 67.5, 135)),
     "Load": ("ACCELERATION", "G", (-5, -2, 0, 2, 4, 6, 8, 10, 12),
              tuple(-135 + 270*(v+5)/17 for v in (-5, -2, 0, 2, 4, 6, 8, 10, 12))),
-    "Sight": ("N-9", "REFLECTOR"),
+    "Sight": ("K-14A", "GYRO SIGHT"),
     "Gear": P51["Gear"],
     "Trim": P51["Trim"],
     "Power": ("POWER QUADRANT", "THROTTLE / PROP / TURBO"),

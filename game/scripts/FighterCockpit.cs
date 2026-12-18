@@ -31,7 +31,7 @@ internal sealed class FighterCockpit
     ];
     private static readonly string[] Bf109MovingNodes = ["NeedleTurn", "CompassCard", "NeedleCoolant"];
     private static readonly string[] MustangMovingNodes = [.. Bf109MovingNodes, "NeedleFuelRight"];
-    private static readonly string[] ThunderboltMovingNodes = ["NeedleTurn", "CompassCard", "NeedleLoad"];
+    private static readonly string[] ThunderboltMovingNodes = ["NeedleTurn", "CompassCard"];
     private static readonly string[] TyphoonMovingNodes = [.. Bf109MovingNodes, "NeedleFlap"];
     private static readonly string[] Me262MovingNodes =
     [
@@ -571,10 +571,6 @@ internal sealed class FighterCockpit
         if (_fit == Fit.Mustang)
         {
             SetAngle("NeedleFuelRight", fuelAngle);
-        }
-        else if (_fit == Fit.Thunderbolt)
-        {
-            SetAngle("NeedleLoad", Linear(sim.Telemetry.LoadFactorG, -5, 12));
         }
         else if (typhoon)
         {

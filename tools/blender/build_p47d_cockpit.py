@@ -77,7 +77,7 @@ CARD_AUDIT_ID = "p47d-25"
 ART_PX = 512
 
 # (title, unit, marks, angles_cw_from_12, minor_divisions)
-# Exactly 24 dials + 12 placards = 36 slots (6x6 grid).
+# 23 dials + 12 placards + K-14 arcs fit the 7-column atlas.
 P47_DIALS: dict[str, tuple] = {
     # FighterCockpit.cs Fit.Thunderbolt: Linear(mph, 0, 600, -144, 144)
     "Airspeed": (
@@ -96,7 +96,7 @@ P47_DIALS: dict[str, tuple] = {
         (-139, -107, -71, -43, 0, 43, 71, 107, 139),
         2,
     ),
-    "Turn": ("TURN & BANK", "L              R", (), (), 1),
+    "Turn": ("BANK & TURN", "L              R", (), (), 1),
     "Direction": ("", "", (), (), 1),
     "Compass": (
         "", "",
@@ -104,11 +104,11 @@ P47_DIALS: dict[str, tuple] = {
         tuple(range(0, 360, 30)),
         3,
     ),
-    # FighterCockpit.cs Fit.Thunderbolt: Linear(loadG, -5, 12, -135, 135)
-    "Load": (
-        "ACCELEROMETER", "G  LOAD",
-        ("-4", "-2", "0", "2", "4", "6", "8", "10", "12"),
-        tuple(-135.0 + 270.0 * (v + 5.0) / 17.0 for v in (-4, -2, 0, 2, 4, 6, 8, 10, 12)),
+    # AN 01-65BC-1A Fig. 37 item 5: separate Turn Indicator alongside the Bank & Turn indicator.
+    "TurnIndicator": (
+        "TURN INDICATOR", "L / R",
+        ("L", "", "0", "", "R"),
+        (-65, -32.5, 0, 32.5, 65),
         2,
     ),
     # FighterCockpit.cs Fit.Thunderbolt: Linear(rpm, 0, 4500, -135, 135)
@@ -189,12 +189,6 @@ P47_DIALS: dict[str, tuple] = {
         5,
     ),
     "Clock": ("ELAPSED TIME", "8 DAYS", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
-    "Amps": (
-        "D.C. AMPS", "24 VOLTS",
-        (0, 25, 50, 75, 100),
-        (-135, -67.5, 0, 67.5, 135),
-        5,
-    ),
     "Oxygen": (
         "OXYGEN", "P.S.I. x100",
         (0, 1, 2, 3, 4, 5),
@@ -205,7 +199,6 @@ P47_DIALS: dict[str, tuple] = {
 
 P47_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "Airspeed": [(96, 146, (198, 46, 36))],  # Vne ~500 MPH IAS
-    "Load": [(71, 135, (198, 46, 36)), (-135, -103, (198, 46, 36))],
     "Rpm": [(9, 27, (56, 148, 64)), (27, 39, (214, 166, 42)), (39, 135, (198, 46, 36))],  # 2400..2700..2900+
     "Boost": [(-50, 27, (56, 148, 64)), (27, 73, (214, 166, 42)), (73, 135, (198, 46, 36))],  # 32..52..64+ inHg
     "OilTemp": [(-45, 56, (56, 148, 64)), (56, 90, (214, 166, 42)), (90, 135, (198, 46, 36))],
@@ -222,7 +215,7 @@ P47_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
 
 P47_LUMINOUS = {
     "Airspeed", "Altitude", "AltitudeThousands", "Horizon", "Climb", "Turn",
-    "Direction", "Compass", "Load", "Rpm", "Boost", "Turbo", "Clock",
+    "Direction", "Compass", "TurnIndicator", "Rpm", "Boost", "Turbo", "Clock",
 }
 
 P47_AN_CODES: dict[str, str] = {
@@ -230,7 +223,6 @@ P47_AN_CODES: dict[str, str] = {
     "Altitude": "AN 5760-4B",
     "Climb": "AN 5825-1",
     "Turn": "AN 5820-1",
-    "Load": "AN 5745-1",
     "Rpm": "AN 5530-2",
     "Boost": "AN 5770-2",
     "OilTemp": "AN 5795-6",
@@ -246,6 +238,7 @@ P47_AN_CODES: dict[str, str] = {
 }
 
 P47_STATIC_POINTERS: dict[str, float] = {
+    "TurnIndicator": 0.0,
     "HeadTemp": 18.0,     # ~200 C cruise
     "Turbo": 22.0,        # ~15,000 RPM cruise
     "OilPress": 38.0,     # ~80 PSI
@@ -254,7 +247,6 @@ P47_STATIC_POINTERS: dict[str, float] = {
     "Suction": -24.0,     # 4.1 in Hg
     "Carb": -12.0,        # +15 C
     "WaterInj": 28.0,     # 24 PSI armed
-    "Amps": -52.0,        # ~31 A charge
     "Oxygen": 62.0,       # ~365 PSI
 }
 
@@ -1921,7 +1913,7 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Stepped USAAF Republic P-47D-25 Instrument Panel & Mk 8 / K-14 Reflector Sight
+# Stepped USAAF Republic P-47D-25 Instrument Panel & K-14A Gyro Gunsight
 # ---------------------------------------------------------------------------
 
 
@@ -1961,11 +1953,10 @@ def build_panel_and_sight(c: P47ShowcaseCockpit) -> None:
         ("Altitude", -.135, .058, .035, "needle", "black", True),
         ("Turn", -.045, .058, .034, "needle", "black", True),
         ("Compass", .045, .058, .034, "compass", "black", True),
-        ("Load", .135, .058, .034, "needle", "black", True),
+        ("TurnIndicator", .135, .058, .034, None, "black", True),
         # Port utility group (on main carrier)
         ("Clock", -.224, .112, .024, None, "black", False),
         ("Suction", -.228, .042, .024, None, "bakelite_brown", False),
-        ("Amps", -.228, -.028, .023, None, "bakelite_brown", False),
         # Starboard R-2800-59 powerplant group (on main carrier)
         ("Rpm", .222, .116, .030, "needle", "black", False),
         ("Boost", .226, .040, .030, "needle", "black", False),
