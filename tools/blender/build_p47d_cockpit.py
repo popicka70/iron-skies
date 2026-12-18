@@ -125,9 +125,9 @@ P47_DIALS: dict[str, tuple] = {
         tuple(-135.0 + 270.0 * (v - 10.0) / 70.0 for v in range(10, 81, 10)),
         5,
     ),
-    # FighterCockpit.cs Fit.Thunderbolt: Linear(oilC, 0, 120, -135, 135)
-    "OilTemp": (
-        "OIL TEMP", "°C",
+    # AN 01-65BC-1A Fig. 37 item 26: one combined Engine Gage Unit (oil temp, fuel & oil pressure).
+    "EngineGage": (
+        "ENGINE GAGE", "OIL °C  ·  PSI",
         (0, 20, 40, 60, 80, 100, 120),
         tuple(range(-135, 136, 45)),
         4,
@@ -151,18 +151,6 @@ P47_DIALS: dict[str, tuple] = {
         (0, 4, 8, 12, 16, 20, 24, 26),
         tuple(-135.0 + 270.0 * v / 26.0 for v in (0, 4, 8, 12, 16, 20, 24, 26)),
         4,
-    ),
-    "OilPress": (
-        "OIL PRESS", "P.S.I.",
-        (0, 25, 50, 75, 100, 125),
-        tuple(-135.0 + 270.0 * v / 125.0 for v in (0, 25, 50, 75, 100, 125)),
-        5,
-    ),
-    "FuelPress": (
-        "FUEL PRESS", "P.S.I.",
-        (0, 5, 10, 15, 20, 25),
-        tuple(-135.0 + 270.0 * v / 25.0 for v in (0, 5, 10, 15, 20, 25)),
-        5,
     ),
     "Hydraulic": (
         "HYDRAULIC", "P.S.I. x100",
@@ -201,12 +189,10 @@ P47_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "Airspeed": [(96, 146, (198, 46, 36))],  # Vne ~500 MPH IAS
     "Rpm": [(9, 27, (56, 148, 64)), (27, 39, (214, 166, 42)), (39, 135, (198, 46, 36))],  # 2400..2700..2900+
     "Boost": [(-50, 27, (56, 148, 64)), (27, 73, (214, 166, 42)), (73, 135, (198, 46, 36))],  # 32..52..64+ inHg
-    "OilTemp": [(-45, 56, (56, 148, 64)), (56, 90, (214, 166, 42)), (90, 135, (198, 46, 36))],
+    "EngineGage": [(-45, 56, (56, 148, 64)), (56, 90, (214, 166, 42)), (90, 135, (198, 46, 36))],
     "Fuel": [(-135, -100, (198, 46, 36))],
     "HeadTemp": [(-19, 43, (56, 148, 64)), (43, 66, (214, 166, 42)), (66, 135, (198, 46, 36))],
     "Turbo": [(31, 73, (56, 148, 64)), (73, 98, (214, 166, 42)), (98, 135, (198, 46, 36))],  # 22,500 RPM redline
-    "OilPress": [(-135, -81, (198, 46, 36)), (16, 70, (56, 148, 64))],
-    "FuelPress": [(27, 81, (56, 148, 64))],
     "Hydraulic": [(-27, 27, (56, 148, 64))],
     "Suction": [(-35, -15, (56, 148, 64))],
     "WaterInj": [(0, 68, (56, 148, 64))],
@@ -225,12 +211,10 @@ P47_AN_CODES: dict[str, str] = {
     "Turn": "AN 5820-1",
     "Rpm": "AN 5530-2",
     "Boost": "AN 5770-2",
-    "OilTemp": "AN 5795-6",
+    "EngineGage": "AN 5795-6 · 5771-1/2",
     "Fuel": "AN 5772-4",
     "HeadTemp": "AN 5546-1",
     "Turbo": "AN 5531-1",
-    "OilPress": "AN 5771-2",
-    "FuelPress": "AN 5771-1",
     "Hydraulic": "AN 5771-4",
     "Suction": "AN 5771-3",
     "WaterInj": "AN 5771-6",
@@ -241,8 +225,6 @@ P47_STATIC_POINTERS: dict[str, float] = {
     "TurnIndicator": 0.0,
     "HeadTemp": 18.0,     # ~200 C cruise
     "Turbo": 22.0,        # ~15,000 RPM cruise
-    "OilPress": 38.0,     # ~80 PSI
-    "FuelPress": 48.0,    # ~17 PSI
     "Hydraulic": 0.0,     # 1000 PSI
     "Suction": -24.0,     # 4.1 in Hg
     "Carb": -12.0,        # +15 C
@@ -424,6 +406,16 @@ def generate_p47d_atlas(path: str) -> None:
             # USAAF A-12 flow indicator blinker shutter
             draw.rounded_rectangle((202, 108, 310, 156), radius=8, fill=(18, 22, 20), outline=muted, width=2)
             draw.ellipse((236, 116, 276, 148), fill=(196, 210, 182))
+
+        elif name == "EngineGage":
+            # Inner static pressure pointers: oil ~80 psi (38 deg on 0-125 scale) and fuel ~17 psi (48 deg on 0-25 scale).
+            for pa, r_tip, r_tail in ((38.0, 122, 26), (48.0, 92, 22)):
+                px1, py1 = dial_pt(pa, r_tip)
+                px0, py0 = dial_pt(pa + 180, r_tail)
+                draw.line((px0, py0, px1, py1), fill=muted, width=6)
+            draw.text((c - 66, c + 88), "OIL", font=fonts[16], fill=muted, anchor="mm")
+            draw.text((c + 66, c + 88), "FUEL", font=fonts[16], fill=muted, anchor="mm")
+            draw.arc((c - 128, c - 128, c + 128, c + 128), -135 - 90, 135 - 90, fill=muted, width=3)
 
         if name in P47_STATIC_POINTERS:
             pa = P47_STATIC_POINTERS[name]
@@ -1962,19 +1954,20 @@ def build_panel_and_sight(c: P47ShowcaseCockpit) -> None:
         ("Boost", .226, .040, .030, "needle", "black", False),
         ("Turbo", .226, -.036, .028, None, "black", False),
         # Lower engine & systems row (on main carrier)
-        ("OilTemp", -.144, -.028, .027, "needle", "bakelite_brown", False),
+        ("EngineGage", -.144, -.028, .031, None, "bakelite_brown", False),
         ("HeadTemp", -.072, -.028, .027, None, "bakelite_brown", False),
         ("Fuel", .000, -.028, .027, "needle", "bakelite_brown", False),
-        ("OilPress", .072, -.028, .027, None, "bakelite_brown", False),
+        ("WaterInj", .072, -.028, .027, None, "bakelite_brown", False),
         ("Hydraulic", .144, -.028, .027, None, "bakelite_brown", False),
         # Lower-starboard auxiliary row
-        ("FuelPress", .096, -.112, .022, None, "bakelite_brown", False),
         ("Carb", .158, -.112, .022, None, "black", False),
-        ("WaterInj", .220, -.112, .022, None, "black", False),
     )
     for name, x, z, r, action, bmat, on_blind in gauges:
         y = panel_y_at(z) - (.019 if on_blind else .003)
         c.instrument(name, x, y, z, r, action, bezel_mat=bmat)
+        if name == "EngineGage":
+            c.needle("NeedleOilTemp", (x, y - .010, z), .90 * r)
+            c.disk("EngineGage pointer boss", (x, y - .0115, z), .0038, .0022, "black", 14)
 
     # Altimeter 1000-ft inset dial & live NeedleAltitudeThousands
     alt_y = panel_y_at(.058) - .019
