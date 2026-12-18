@@ -5,8 +5,8 @@ canopy_objects = ["ExteriorStatic"]
 hull_objects = ["ExteriorStatic"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"]]
+objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
+mount_pairs = [["HoodPane", "ArmourPane"], ["HoodPane", "QuarterPanes"], ["ArmourPane", "QuarterPanes"]]
 
 [frames]
 objects = ["Inner *"]
@@ -18,19 +18,21 @@ detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
     "*glass*", "Sight", "Electrical*", "Power", "Throttle", "Prop", "Trim",
     "Flap", "Radio", "OxygenValve", "Magneto", "Szkk", "Gear", "Warning",
-    "Counter*", "Lubber*", "Pointer*", "Altimeter*"
+    "Counter*", "Lubber*", "Pointer*", "Altimeter*",
+    "Afn2", "Pressluft", "Oat", "Abwurfwaffe", "Automatik", "Kurssteuerung",
+    "Notwurf", "Umschalter"
 ]
-whitelist = { "ReflectorPane*" = "reflector glass is carried by the Revi 16B posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
+whitelist = { "ReflectorPane*" = "reflector glass is carried by the Revi 16B cradle clips", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
 # Open glazed pilot-station volume above the closed exterior fuselage roof (cut away at runtime in hero cockpit view).
-intrusion_box = { min_m = [-0.26, 0.48, 0.790], max_m = [0.26, 1.68, 0.920] }
+intrusion_box = { min_m = [-0.175, 0.50, 0.795], max_m = [0.175, 1.78, 0.980] }
 penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [pilot]
 eye_m = [0.0, 1.04, 0.905]
-windscreen_bow_z_m = 0.975
+windscreen_bow_z_m = 1.020
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]

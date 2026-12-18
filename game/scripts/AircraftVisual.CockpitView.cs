@@ -306,20 +306,19 @@ public sealed partial class AircraftVisual : Node3D
                         bool dropBf110 = false;
                         if (matName.Equals("glass", StringComparison.OrdinalIgnoreCase))
                         {
-                            dropBf110 = mid.Z >= -2.16f && mid.Z <= -0.42f;
+                            dropBf110 = mid.Z >= -2.04f && mid.Z <= -0.40f;
                         }
                         else if (matName.Equals("frame", StringComparison.OrdinalIgnoreCase))
                         {
-                            dropBf110 = mid.Z >= -2.14f && mid.Z <= -0.43f;
+                            dropBf110 = mid.Z >= -2.04f && mid.Z <= -0.40f;
                         }
                         else if (matName.Equals("airframe", StringComparison.OrdinalIgnoreCase))
                         {
-                            // Cut only the top crown strictly inside the canopy sill (Y > 0.66, span < 0.305)
-                            // and the internal wing carry-through box aft of the instrument panel (Z >= -1.62, Y < 0.58),
-                            // leaving the entire exterior fuselage shoulder 100% smooth and unbroken.
-                            bool roofCut = mid.Z >= -1.78f && mid.Z <= -0.45f && mid.Y > 0.66f && span < 0.305f;
-                            bool wingCut = mid.Z >= -1.62f && mid.Z <= -0.45f
-                                && mid.Y > -0.05f && mid.Y < 0.58f && Mathf.Abs(mid.X) < 0.33f && span < 0.49f;
+                            // Cut open upper cockpit crown inside the slab-sided sills (|x| < 0.408 m)
+                            // and the +/-0.480 m wing carry-through bay below the pilot floor/consoles.
+                            bool roofCut = mid.Z >= -1.96f && mid.Z <= -0.42f && mid.Y > 0.65f && span < 0.408f;
+                            bool wingCut = mid.Z >= -1.85f && mid.Z <= -0.42f
+                                && mid.Y > -0.05f && mid.Y < 0.58f && span < 0.485f;
                             dropBf110 = roofCut || wingCut;
                         }
                         if (dropBf110)

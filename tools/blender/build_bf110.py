@@ -122,7 +122,15 @@ def ground_z(y: float) -> float:
     return -1.75 + (y - main_y) * (-0.50 + 1.75) / (tail_y - main_y)
 
 
-NOSE_END_S = 0.92        # windscreen base / canopy front
+NOSE_END_S = 2.02        # windscreen base / canopy front
+WS_FOOT_S = 2.02
+WS_BOW_S = 2.40
+WS_FOOT_Y = NOSE_Y - WS_FOOT_S   # 1.980
+WS_BOW_Y = NOSE_Y - WS_BOW_S     # 1.600
+WS_FL = (-0.235, WS_FOOT_Y, 0.745)
+WS_FR = (+0.235, WS_FOOT_Y, 0.745)
+WS_BL = (-0.190, WS_BOW_Y, 1.020)
+WS_BR = (+0.190, WS_BOW_Y, 1.020)
 CANOPY_END_S = 5.45
 FIN_LE_S = 10.35
 RUDDER_HINGE_S = 11.68
@@ -157,9 +165,9 @@ DRAWING_TOP = Curve(BP.side_top_samples())
 
 FUSELAGE_TOP = Curve(
     BP.side_top_samples(),
-    windows=[(_y(NOSE_END_S), _y(CANOPY_END_S)), (_y(FIN_LE_S), _y(FUSELAGE_END_S + 0.1))],
+    windows=[(_y(0.92), _y(CANOPY_END_S)), (_y(FIN_LE_S), _y(FUSELAGE_END_S + 0.1))],
     anchors=[
-        (_y(NOSE_END_S), 0.55), (_y(1.5), 0.62), (_y(2.0), 0.70),
+        (_y(0.92), 0.55), (_y(1.5), 0.62), (_y(2.0), 0.70),
         (_y(3.0), 0.78), (_y(4.0), 0.79), (_y(5.0), 0.79),
         (_y(CANOPY_END_S), 0.85),
         (_y(FIN_LE_S), 0.66), (_y(11.0), 0.645), (_y(11.7), 0.63),
@@ -168,9 +176,9 @@ FUSELAGE_TOP = Curve(
 )
 FUSELAGE_BOTTOM = Curve(
     BP.side_bottom_samples(),
-    windows=[(_y(NOSE_END_S), _y(CANOPY_END_S))],
+    windows=[(_y(0.92), _y(CANOPY_END_S))],
     anchors=[
-        (_y(NOSE_END_S), -0.45), (_y(1.5), -0.48), (_y(2.2), -0.50),
+        (_y(0.92), -0.45), (_y(1.5), -0.48), (_y(2.2), -0.50),
         (_y(3.0), -0.47), (_y(4.0), -0.44), (_y(5.0), -0.41),
         (_y(5.6), -0.38),
     ],
@@ -362,6 +370,20 @@ def fuselage_station_at(y: float):
     return width, top, bottom, bottom + 0.52 * (top - bottom)
 
 
+def fuselage_n_upper(y: float) -> float:
+    """Slab-sided upper fuselage shoulder factor along the cockpit tub (s = 1.60..5.20)."""
+    s = NOSE_Y - y
+    if s <= 1.25 or s >= 5.75:
+        return 2.30
+    if s < 1.95:
+        t = (s - 1.25) / 0.70
+        return 2.30 + (4.80 - 2.30) * (3.0 * t * t - 2.0 * t * t * t)
+    if s > 4.95:
+        t = (5.75 - s) / 0.80
+        return 2.30 + (4.80 - 2.30) * (3.0 * t * t - 2.0 * t * t * t)
+    return 4.80
+
+
 def section_ring(y: float, scale: float = 1.0, count: int = FUSELAGE_SEGMENTS):
     width, top, bottom, mid = fuselage_station_at(y)
     return egg_section(
@@ -371,7 +393,7 @@ def section_ring(y: float, scale: float = 1.0, count: int = FUSELAGE_SEGMENTS):
         mid - (mid - bottom) * scale,
         count=count,
         breadth_frac=(mid - bottom) / max(top - bottom, 1e-6),
-        n_upper=2.30,
+        n_upper=fuselage_n_upper(y),
         n_lower=2.45,
     )
 
@@ -379,7 +401,7 @@ def section_ring(y: float, scale: float = 1.0, count: int = FUSELAGE_SEGMENTS):
 def fuselage_surface_point(y: float, angle: float, offset: float = 1.003):
     width, z_top, z_bottom, mid = fuselage_station_at(y)
     c, sn = math.cos(angle), math.sin(angle)
-    n = 2.30 if sn >= 0.0 else 2.45
+    n = fuselage_n_upper(y) if sn >= 0.0 else 2.45
     power = 2.0 / n
     radius = (z_top - mid) if sn >= 0.0 else (mid - z_bottom)
     x = width * offset * math.copysign(abs(c) ** power, c)
@@ -390,7 +412,7 @@ def fuselage_surface_point(y: float, angle: float, offset: float = 1.003):
 def fuselage_side_x(y: float, z: float, side: float, offset: float = 0.005) -> float:
     width, z_top, z_bottom, mid = fuselage_station_at(y)
     if z >= mid:
-        n, radius = 2.30, max(1e-6, z_top - mid)
+        n, radius = fuselage_n_upper(y), max(1e-6, z_top - mid)
     else:
         n, radius = 2.45, max(1e-6, mid - z_bottom)
     t = min(0.99, abs((z - mid) / radius))
@@ -404,7 +426,16 @@ def fuselage_side_x(y: float, z: float, side: float, offset: float = 0.005) -> f
 
 
 def canopy_top(st: float) -> float:
+    if st <= WS_BOW_S:
+        f = max(0.0, min(1.0, (st - WS_FOOT_S) / max(WS_BOW_S - WS_FOOT_S, 1e-6)))
+        return WS_FR[2] + (WS_BR[2] - WS_FR[2]) * f
     top = float(DRAWING_TOP(_y(st)))
+    if st < 2.95:
+        f = (st - WS_BOW_S) / (2.95 - WS_BOW_S)
+        s_t = 3.0 * f * f - 2.0 * f * f * f
+        top = WS_BR[2] + (max(1.045, float(DRAWING_TOP(_y(2.95)))) - WS_BR[2]) * s_t
+    elif st <= 3.65:
+        top = max(top, 1.045)
     if st > 5.05:
         spine = float(FUSELAGE_TOP(_y(st)))
         f = min(1.0, (st - 5.05) / (CANOPY_END_S - 5.05))
@@ -413,87 +444,168 @@ def canopy_top(st: float) -> float:
 
 
 def canopy_base(st: float) -> float:
-    return float(FUSELAGE_TOP(_y(st))) - 0.035
+    return float(FUSELAGE_TOP(_y(st))) - 0.048
 
 
 def canopy_half_width(st: float) -> float:
-    f = min(1.0, max(0.0, (st - NOSE_END_S) / 0.55))
-    width = CANOPY_WIDTH * (0.80 + 0.20 * f)
+    y = _y(st)
+    z_b = canopy_base(st)
+    width = min(CANOPY_WIDTH, max(0.34, fuselage_side_x(y, z_b, 1.0, offset=-0.010)))
+    if st < WS_BOW_S:
+        w_f = min(CANOPY_WIDTH, max(0.34, fuselage_side_x(WS_FOOT_Y, canopy_base(WS_FOOT_S), 1.0, offset=-0.010)))
+        w_b = min(CANOPY_WIDTH, max(0.34, fuselage_side_x(WS_BOW_Y, canopy_base(WS_BOW_S), 1.0, offset=-0.010)))
+        f = max(0.0, min(1.0, (st - WS_FOOT_S) / (WS_BOW_S - WS_FOOT_S)))
+        width = w_f + (w_b - w_f) * f
     if st > 4.7:
         width *= max(0.25, 1.0 - 0.75 * (st - 4.7) / (CANOPY_END_S - 4.7))
     return width
 
 
-def canopy_arch(y: float, half_width: float, top: float, base: float, count: int, exponent: float = 2.4):
-    power = 2.0 / exponent
-    points = []
-    for i in range(count + 1):
-        theta = math.pi * i / count
-        c, sn = math.cos(theta), math.sin(theta)
-        points.append((
-            half_width * math.copysign(abs(c) ** power, c),
-            y,
-            base + (top - base) * abs(sn) ** power,
-        ))
-    return points
+def canopy_section(st: float):
+    """7-point angular faceted Bf 110 greenhouse ring from +X sill over crown to -X sill."""
+    y = _y(st)
+    hw = canopy_half_width(st)
+    z_b = canopy_base(st)
+    z_t = max(canopy_top(st), z_b + 0.045)
+    f_roof = max(0.0, min(1.0, (st - WS_BOW_S) / 0.35))
+    s_roof = 3.0 * f_roof * f_roof - 2.0 * f_roof * f_roof * f_roof
+    x_top = min(abs(WS_BR[0]), hw * 0.505)
+    z_sh = z_t - 0.020 * s_roof
+    x_mid = hw * 0.86
+    z_mid = z_b + 0.56 * (z_sh - z_b)
+    return [
+        (+hw, y, z_b),
+        (+x_mid, y, z_mid),
+        (+x_top, y, z_sh),
+        (0.0, y, z_t),
+        (-x_top, y, z_sh),
+        (-x_mid, y, z_mid),
+        (-hw, y, z_b),
+    ]
 
 
 def build_fuselage_and_canopy(exterior, mats):
-    """Build EXACT hero-compatible Fuselage + Canopy (`ExteriorStatic`) and
-    exterior-only cockpit interior + pilot/bordfunker figures under `CanopyFrameLegacy`.
+    """Build Fuselage, NoseCowlFairing, flat-pane Armour Windscreen + angular greenhouse Canopy
+    (`ExteriorStatic`), plus exterior-only cockpit crew under `CanopyFrameLegacy`.
     """
-    # 1. EXACT Fuselage loft (bit-for-bit identical rings to original build_bf110.py!)
+    # 1. Slab-cockpit Fuselage loft (FUSELAGE_SEGMENTS = 30 preserved)
     rings = [section_ring(_y(st)) for st in stations(0.02, FUSELAGE_END_S, 0.16)]
     fuse = loft("Fuselage", rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=32.0)
     set_part_tag(fuse, 0)
 
-    # 2. EXACT Greenhouse Canopy & Frames (kept in ExteriorStatic with exact `glass` & `frame` names!)
-    sts = stations(NOSE_END_S, CANOPY_END_S, 0.16)
-    facets = 10
-    c_rings = []
-    for st in sts:
-        y = _y(st)
-        top = max(canopy_top(st), canopy_base(st) + 0.03)
-        c_rings.append(canopy_arch(y, canopy_half_width(st), top, canopy_base(st), facets))
-    per = facets + 1
+    # 1b. Smooth opaque NoseCowlFairing bridging nose top (s = 1.70..2.02) up to windscreen sill
+    # Strictly clamped <= WS_FL[2] (0.745 m) so zero opaque nose geometry blocks 0° / -2° view!
+    hw_f = canopy_half_width(WS_FOOT_S)
+    zb_f = canopy_base(WS_FOOT_S)
+    top_edge_f = [
+        (-hw_f, WS_FOOT_Y, zb_f),
+        WS_FL,
+        (0.0, WS_FOOT_Y, WS_FL[2]),
+        WS_FR,
+        (+hw_f, WS_FOOT_Y, zb_f),
+    ]
+    cowl_rings = []
+    angs_cowl = [
+        math.radians(150.0),
+        math.radians(122.0),
+        math.radians(90.0),
+        math.radians(58.0),
+        math.radians(30.0),
+    ]
+    for st_c in (1.70, 1.80, 1.90, 1.96, WS_FOOT_S):
+        yc = _y(st_c)
+        tc = (st_c - 1.70) / (WS_FOOT_S - 1.70)
+        sc = 3.0 * tc * tc - 2.0 * tc * tc * tc
+        row = []
+        for idx_a, ang in enumerate(angs_cowl):
+            px, _, pz = fuselage_surface_point(yc, ang, offset=0.985)
+            tx, _, tz = top_edge_f[idx_a]
+            px_out = px * (1.0 - sc) + tx * sc
+            pz_out = min(WS_FL[2], pz * (1.0 - sc) + tz * sc)
+            row.append((px_out, yc, pz_out))
+        cowl_rings.append(row)
+    cowl_bot = []
+    for st_c in (1.70, 1.80, 1.90, 1.96, WS_FOOT_S):
+        yc = _y(st_c)
+        px0, _, pz0 = fuselage_surface_point(yc, math.radians(154.0), offset=0.96)
+        px1, _, pz1 = fuselage_surface_point(yc, math.radians(26.0), offset=0.96)
+        cowl_bot.append((px0, px1, pz0, pz1))
+    closed_cowl = []
+    for row, (bx0, bx1, bz0, bz1) in zip(cowl_rings, cowl_bot):
+        closed_cowl.append([row[4], row[3], row[2], row[1], row[0], (bx0, row[0][1], bz0 - 0.025), (bx1, row[0][1], bz1 - 0.025)])
+    nose_cowl = loft("NoseCowlFairing", closed_cowl, exterior, mats["airframe"],
+                     cap_start=True, cap_end=True, split_angle_deg=36.0)
+    set_part_tag(nose_cowl, 0)
+
+    # 2. Flat Bulletproof Windscreen, Quarter Panes & Angular Greenhouse Canopy
+    bow_ring = canopy_section(WS_BOW_S)  # [+hw_b, +mid, +WS_BR, crown, -WS_BL, -mid, -hw_b]
+    p_sill_r_b, p_mid_r_b = bow_ring[0], bow_ring[1]
+    p_sill_l_b, p_mid_l_b = bow_ring[6], bow_ring[5]
+    p_sill_r_f = (+hw_f, WS_FOOT_Y, zb_f)
+    p_sill_l_f = (-hw_f, WS_FOOT_Y, zb_f)
+
+    ws_verts = [
+        WS_FR, WS_FL, WS_BL, WS_BR,                                   # 0..3 center flat windscreen
+        p_sill_r_f, p_mid_r_b, p_sill_r_b,                            # 4..6 stbd quarter
+        p_sill_l_f, p_mid_l_b, p_sill_l_b,                            # 7..9 port quarter
+    ]
+    ws_faces = [
+        (0, 1, 2, 3),            # flat center armoured windscreen (100% planar!)
+        (4, 0, 5, 6),            # stbd lower quarter pane
+        (0, 3, 5),               # stbd upper quarter pane (planar triangle)
+        (1, 7, 9, 8),            # port lower quarter pane
+        (1, 8, 2),               # port upper quarter pane (planar triangle)
+    ]
+    mesh_object("CanopyWindscreen", ws_verts, ws_faces, exterior, mats["glass"], smooth=False, split_angle_deg=20.0)
+
+    # 2b. Main Angular Greenhouse Canopy aft of WS_BOW_S (s = 2.40 .. 5.45)
+    sts = stations(WS_BOW_S, CANOPY_END_S, 0.16)
+    c_rings = [canopy_section(st) for st in sts]
+    per = 7
     verts = [v for ring in c_rings for v in ring]
     faces = [
         (i * per + j, i * per + j + 1, (i + 1) * per + j + 1, (i + 1) * per + j)
         for i in range(len(c_rings) - 1)
-        for j in range(facets)
+        for j in range(per - 1)
     ]
     rear = len(verts)
     last = c_rings[-1]
     verts.append((0.0, last[0][1], sum(p[2] for p in last) / len(last)))
     base_i = (len(c_rings) - 1) * per
-    faces += [(rear, base_i + j, base_i + j + 1) for j in range(facets)]
-    mesh_object("Canopy", verts, faces, exterior, mats["glass"], smooth=True, split_angle_deg=50.0)
+    faces += [(rear, base_i + j, base_i + j + 1) for j in range(per - 1)]
+    mesh_object("Canopy", verts, faces, exterior, mats["glass"], smooth=False, split_angle_deg=22.0)
 
-    # Transverse greenhouse bows (doubled armoured windscreen frame)
-    for st in (0.96, 1.10, 1.32, 1.58, 1.88, 2.22, 2.60, 3.02, 3.50, 3.98, 4.50, 5.02):
-        y = _y(st)
-        top = canopy_top(st)
-        base = canopy_base(st)
-        width = canopy_half_width(st)
+    # 2c. Windscreen & Greenhouse Structural Framing (strictly clear of 0°/-2° centerline!)
+    ws_frame_loops = [
+        ("WindscreenFrameBot", [p_sill_l_f, WS_FL, WS_FR, p_sill_r_f], 0.014),
+        ("WindscreenFrameSideL", [WS_FL, WS_BL], 0.015),
+        ("WindscreenFrameSideR", [WS_FR, WS_BR], 0.015),
+        ("WindscreenFrameTop", [WS_BL, WS_BR], 0.016),
+        ("QuarterBarL", [WS_FL, p_mid_l_b], 0.012),
+        ("QuarterBarR", [WS_FR, p_mid_r_b], 0.012),
+        ("QuarterSillL", [p_sill_l_f, p_sill_l_b], 0.015),
+        ("QuarterSillR", [p_sill_r_f, p_sill_r_b], 0.015),
+    ]
+    for fname, fpts, frad in ws_frame_loops:
+        tube_from_points(fname, fpts, frad, exterior, mats["frame"], resolution=0)
+
+    for st in (WS_BOW_S, 2.84, 3.16, 3.58, 4.02, 4.52, 5.02):
+        ring_f = canopy_section(st)
+        out_ring = []
+        for x, y, z in ring_f:
+            sx = math.copysign(0.004, x) if abs(x) > 0.02 else 0.0
+            sz = 0.005 if z > canopy_base(st) + 0.03 else 0.0
+            out_ring.append((x + sx, y, z + sz))
+        tube_from_points(f"CanopyFrame{st:.2f}", out_ring, 0.016, exterior, mats["frame"], resolution=0)
+
+    for j_idx, rad in ((1, 0.012), (2, 0.015), (4, 0.015), (5, 0.012)):
+        pts = [ring[j_idx] for ring in c_rings]
+        tube_from_points(f"CanopyRail{j_idx}", pts, rad, exterior, mats["frame"], resolution=0)
+
+    for side, j_idx in ((-1.0, 6), (1.0, 0)):
+        pts = [ring[j_idx] for ring in c_rings]
         tube_from_points(
-            f"CanopyFrame{st:.2f}",
-            canopy_arch(y, width + 0.008, max(top, base + 0.03) + 0.008, base, 14),
-            0.018, exterior, mats["frame"], resolution=0,
-        )
-    # Longitudinal roof longerons
-    for k in (3, 5, 7):
-        pts = []
-        for st in sts:
-            y = _y(st)
-            top = max(canopy_top(st), canopy_base(st) + 0.03)
-            base = canopy_base(st)
-            pts.append(canopy_arch(y, canopy_half_width(st) + 0.008, top + 0.008, base, facets)[k])
-        tube_from_points(f"CanopyRail{k}", pts, 0.014, exterior, mats["frame"], resolution=0)
-    # Canopy sill rails
-    for side in (-1.0, 1.0):
-        pts = [(side * canopy_half_width(st), _y(st), canopy_base(st)) for st in sts]
-        tube_from_points(
-            f"CanopySill{'L' if side < 0 else 'R'}", pts, 0.016, exterior, mats["frame"], resolution=0
+            f"CanopySill{'L' if side < 0 else 'R'}", pts, 0.015, exterior, mats["frame"], resolution=0
         )
 
     # 3. Exterior-only cockpit interior, pilot & bordfunker figures under CanopyFrameLegacy!
@@ -522,7 +634,7 @@ def build_exterior_crew_cockpit(exterior, mats):
 
     # Dark RLM 66 interior deck/liner hugging just above the closed exterior fuselage crown
     # clamped strictly below canopy_top(st) - 0.035 so it NEVER pokes through the glazing!
-    deck_sts = stations(1.04, 5.26, 0.24)
+    deck_sts = stations(WS_FOOT_S + 0.08, 5.26, 0.24)
     deck_rings = []
     for st in deck_sts:
         y = _y(st)
@@ -546,7 +658,7 @@ def build_exterior_crew_cockpit(exterior, mats):
 
     # Forward angled pilot Geraetebrett instrument panel coaming + Revi 16B reflector sight
     # Placed cleanly aft of the sloped windscreen bow (s = 2.34, where canopy_top >= 1.07 m!)
-    s_pan = 2.34
+    s_pan = 2.46
     y_pan = _y(s_pan)
     z_pan_base = float(FUSELAGE_TOP(y_pan)) + 0.015
     z_pan_roof = canopy_top(s_pan) - 0.085
@@ -736,8 +848,9 @@ def build_wing_and_controls(exterior, mats):
         set_part_tag(obj, tag_id)
         return obj
 
-    # Center carry-through (preserved cleanly inside fuselage so wingCut works identically!)
-    t_center = [-0.102 + 0.204 * i / 8.0 for i in range(9)]
+    # Center carry-through (exact seams at |x| = 0.480 m so hero wingCut never leaks inside consoles!)
+    t_edge = 0.480 / SPAN_HALF
+    t_center = [-0.102, -0.080, -t_edge, -0.032, 0.0, 0.032, t_edge, 0.080, 0.102]
     build_wing_span_seg("WingCenter", t_center, 0.0, 1.0, 1)
 
     for sign, side in ((-1.0, "L"), (1.0, "R")):
