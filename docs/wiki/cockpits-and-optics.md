@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-14
+updated: 2026-12-18
 covers:
   - "tools/blender/build_*cockpit*.py"
   - "tools/blender/gunsight_geometry.py"
@@ -19,6 +19,8 @@ related_specs:
   - "0006"
   - "0016"
   - "0038"
+  - "0055"
+  - "0056"
 ---
 
 # Cockpits, Gunsights & Armoured Windscreen Optics
@@ -31,6 +33,8 @@ Distilled spatial conventions, optical periscope rules, and owner review standar
 - **Clear 0° boreline over the cowling crown (`nose' <= -1.0°`):** On every armoured-windscreen fighter, the gunsight reticle (`ReflectorPane` + crosshair `+`) must look cleanly **above** the engine cowling crown into distant airspace when armoured glass refraction is enabled (`Weight == 1.000` along level `0°` and `-2°` over-nose aim).
 - **Refraction moves exterior relative to cockpit:** `ArmoredWindscreenView` displaces the cockpit camera (`eye += cockpitBasis * glassOffset`) and translates the cockpit interior by the same offset (`SetCockpitPanelOffset`), so instruments and gunsight stay fixed to the pilot while distant terrain, targets, and the low cowling shift downward through the sloped `ArmourPane`.
 - **Shared gunsight primitives:** Author new/updated gunsight assemblies (`K-14A`, `EZ 42`, `Revi 16 B`, `N-3B`, `Mk II*` / `Mk IID`) via `tools/blender/gunsight_geometry.py` rather than ad-hoc primitives.
+- **No false-green axial offsets or gate bypasses (Spec 0056):** Keep windscreen bows, panel coamings, and sights aligned to authentic reference eye-to-windscreen ranges (`~0.50–0.75 m` on fighters; avoid ad-hoc axial shifts like `PILOT_DY`/`BASE_DY` or `PANEL_DZ` glare-tunnel drops). Treat `check_cockpit_geometry.py` zero-defect reports as insufficient alone whenever `[skin].penetration_exceptions` is bloated (`b24j`, `halifax-b3`, `lancaster-b1`), `ReflectorPane` penetrates `ArmourPane`, level `0°` rays miss front glass, or runtime `ExteriorStatic` cutaways/single-vertex `[floating]` gussets clip the rendered cabin.
+- **Animated controls & glazing coverage:** Export movable control columns/yokes under `ControlColumn` rather than baking static meshes inside `CockpitStructure` (`24/26` currently null), and include `QuarterPanes` in `[glazing].objects` whenever authored.
 
 ## Owner Feedback & Lessons Learned
 
@@ -70,6 +74,7 @@ Distilled spatial conventions, optical periscope rules, and owner review standar
 - Eye datums & cockpit motion: `game/scripts/SpitfireCockpitMotionModel.cs`, `game/scripts/FighterCockpit.cs`, `game/scripts/SpitfireCockpit.cs`
 - Armoured windscreen optics: `src/IronSkies.FlightModel/Control/ArmoredWindscreenOptics.cs`, `game/scripts/ArmoredWindscreenView.cs`
 - Builders & geometry checks: `tools/blender/gunsight_geometry.py`, `tools/blender/check_cockpit_geometry.py`, `tools/measure_windscreen_geometry.py`
+- Fleet assessment dossiers: [26-Aircraft Cockpit Geometry Assessment](../research/cockpit-geometry-assessment/README.md) (Spec [0056](../specs/0056-cockpit-geometry-and-visual-accuracy.md))
 
 ## Verification
 
