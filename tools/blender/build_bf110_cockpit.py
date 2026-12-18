@@ -1,4 +1,4 @@
-"""Build the showcase Messerschmitt Bf 110 G-4/R6 Zerstörer / Nachtjäger cockpit (W.Nr. 730301).
+"""Build the showcase Messerschmitt Bf 110 G-4 Zerstörer / Nachtjäger cockpit (W.Nr. 730301).
 
 Fitted directly to `bf110-g4_lod0.glb` exterior BVHs (`ExteriorStatic`: airframe,
 greenhouse glass, canopy frames) so the tandem pilot station — curved RLM 66
@@ -67,7 +67,7 @@ if not _GEN_MAPS_MODE:
 
 
 # ---------------------------------------------------------------------------
-# Authoritative Messerschmitt Bf 110 G-4/R6 Cockpit Coordinates (Blender Frame)
+# Authoritative Messerschmitt Bf 110 G-4 Cockpit Coordinates (Blender Frame)
 # +X starboard, +Y nose/forward, +Z up. Origin at CoG.
 # ---------------------------------------------------------------------------
 
@@ -160,7 +160,7 @@ FL_CODES: dict[str, str] = {
     "Oxygen": "Fl.30420",
 }
 
-# Authentic Messerschmitt Bf 110 G-4/R6 German stencils (zero swastikas): (line1, line2, aspect, style)
+# Authentic Messerschmitt Bf 110 G-4 German stencils (zero swastikas): (line1, line2, aspect, style)
 BF110_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Szkk": ("SZKK 4  —  SCHUSSZÄHLER", "2× MK 108 (30 mm)  ·  2× MG 151/20", 6.82, "dark"),
     "CounterMK": ("1 3 5", "MK 108", 2.86, "counter"),
@@ -171,14 +171,13 @@ BF110_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Trim": ("HÖHEN- / SEITENTRIMM", "KOPF · SCHWANZ · L/R", 4.54, "dark"),
     "Flap": ("LANDEKLAPPEN / FAHRWERK", "EIN  ·  START  ·  AUS", 3.36, "dark"),
     "Electrical": ("BORDNETZ — SELBSTSCHALTER", "ANLASSER · WAFFEN · FUNK · LICHT", 3.73, "dark"),
-    "Radio": ("FuG 16 ZY  /  FuG 220 SN-2", "LICHTENSTEIN NACHTJAGD", 4.6, "dark"),
+    "Radio": ("FuG 16 ZY  /  FuG 220 STEUERUNG", "SN-2 ANZEIGE IM HECKSTAND", 4.6, "dark"),
     "OxygenValve": ("HÖHENATEMGERÄT", "SAUERSTOFF  AUF / ZU", 3.2, "blue"),
     "Magneto": ("ZÜNDUNG L / R", "0 · M1 · M2 · M1+2", 5, "dark"),
     "Warning": ("ACHTUNG — Vmax 660 km/h", "2× DB 605 B  ·  MAX 1.42 ata", 5, "yellow"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(BF110_DIALS)}
-ATLAS_SLOTS["RadarScope"] = len(ATLAS_SLOTS)
 ATLAS_SLOTS.update({k: i for i, k in enumerate(BF110_PLACARDS, len(ATLAS_SLOTS))})
 assert len(ATLAS_SLOTS) <= ATLAS_COLS * ATLAS_COLS, len(ATLAS_SLOTS)
 
@@ -344,27 +343,6 @@ def generate_bf110_atlas(path: str) -> None:
 
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
-
-    # FuG 220 Lichtenstein SN-2 Nachtjäger CRT repeater display (dark green phosphor + range scale)
-    crt = Image.new("RGB", (ART_PX, ART_PX), (14, 24, 18))
-    cd = ImageDraw.Draw(crt)
-    cd.ellipse((24, 24, ART_PX - 24, ART_PX - 24), fill=(18, 36, 24), outline=(54, 88, 62), width=6)
-    # Central vertical range timebase trace + distance ticks (0.5 .. 4.0 km)
-    cd.line((c, 58, c, ART_PX - 58), fill=(102, 224, 118), width=5)
-    for k, km in enumerate((4, 3, 2, 1)):
-        yy = 96 + k * 84
-        cd.line((c - 44, yy, c + 44, yy), fill=(62, 134, 76), width=3)
-        cd.text((c + 72, yy), f"{km} km", font=fonts[18], fill=(116, 198, 128), anchor="mm")
-    # Classic SN-2 symmetrical target echo blips + ground return grass at base
-    cd.polygon([(c, 224), (c - 64, 236), (c, 248)], fill=(128, 248, 138))
-    cd.polygon([(c, 224), (c + 52, 236), (c, 248)], fill=(128, 248, 138))
-    for k in range(5):
-        gy = 382 + k * 14
-        w_g = 28 + (k % 3) * 18
-        cd.line((c - w_g, gy, c + w_g, gy), fill=(86, 188, 96), width=3)
-    cd.text((c, 456), "FuG 220 SN-2", font=fonts[18], fill=(138, 206, 148), anchor="mm")
-    _draw_radial_bezel_shadow(crt, c)
-    paste_tile(ATLAS_SLOTS["RadarScope"], crt)
 
     # Render placards in true aspect ratio for crisp un-squashed German stencils
     from cockpit_card_audit import WIDE_STRIP_ASPECT, letterbox_square, strip_size, wide_strip
@@ -1191,7 +1169,7 @@ class Bf110ShowcaseCockpit:
             obj.data.calc_loop_triangles()
             triangles += len(obj.data.loop_triangles)
             surfaces += len(obj.data.materials)
-        print(f"Bf 110 G-4/R6 cockpit geometry: {triangles:,} triangles, {surfaces} surfaces before export")
+        print(f"Bf 110 G-4 cockpit geometry: {triangles:,} triangles, {surfaces} surfaces before export")
         output.parent.mkdir(parents=True, exist_ok=True)
         export_glb(str(output), list(self.group.objects))
 
@@ -2023,29 +2001,15 @@ def build_consoles(c: Bf110ShowcaseCockpit, ext: dict) -> None:
             (rx - 0.012, 1.536, 0.505), (rx - 0.012, 1.540, 0.485),
         ], .0022, "steel", 2)
 
-    # 2. FuG 16ZY Radio & FuG 220 Lichtenstein SN-2 Night-Fighter Radar Switch/Indicator Unit (Y = 1.21 .. 1.38)
-    c.box("FuG 220 radar chassis", (0.332, 1.298, 0.476), (.106, .178, .100), "frame", .009)
-    c.box("FuG 220 front bezel", (0.279, 1.298, 0.480), (.012, .162, .086), "black", .003)
+    # 2. FuG 16ZY Radio / FuG 220 Control Box — no CRT on the pilot station (SN-2 display is at the rear radar operator)
+    c.box("FuG 16ZY control chassis", (0.332, 1.298, 0.476), (.106, .178, .100), "frame", .009)
+    c.box("FuG 16ZY front bezel", (0.279, 1.298, 0.480), (.012, .162, .086), "black", .003)
     c.placard_console("Radio", 0.332, 1.298, 0.528, 0.148, 0.032, side=1)
-    # Glowing green-phosphor FuG 220 SN-2 repeater CRT scope with HOLLOW rubber viewing ring (unobstructed!)
-    r_crt = 0.031
-    n_crt = 28
-    verts_crt = [(0.271, 1.330 - r_crt * math.cos(math.tau * k / n_crt),
-                  0.482 + r_crt * math.sin(math.tau * k / n_crt)) for k in range(n_crt)]
-    crt_obj = c.card("FuG 220 SN-2 scope face", verts_crt, [tuple(range(n_crt))], "dial")
-    uv_crt = crt_obj.data.uv_layers.new().data
-    for poly in crt_obj.data.polygons:
-        for li in poly.loop_indices:
-            vi = crt_obj.data.loops[li].vertex_index
-            co = crt_obj.data.vertices[vi].co
-            u = 0.5 + 0.48 * (1.330 - co.y) / r_crt
-            v = 0.5 + 0.48 * (co.z - 0.482) / r_crt
-            uv_crt[li].uv = c.uv("RadarScope", u, v)
-    c.atlas_objects.add(crt_obj)
-    # Hollow rubber CRT bezel ring around the glowing scope face (never occludes the CRT!)
-    crt_ring = [(0.268, 1.330 - (r_crt + 0.002) * math.cos(math.tau * k / 32),
-                 0.482 + (r_crt + 0.002) * math.sin(math.tau * k / 32)) for k in range(33)]
-    c.tube("FuG 220 scope rubber shroud", crt_ring, .0055, "rubber", 3)
+    # Blanking plate where the rear-operator radar CRT would otherwise sit, with guarded channel selector
+    c.disk("FuG blanking plate", (0.271, 1.330, 0.482), .028, .006, "black", 24, (1, 0, 0))
+    c.disk("FuG channel selector bezel", (0.270, 1.330, 0.482), .013, .008, "alloy", 18, (1, 0, 0))
+    c.disk("FuG channel selector knob", (0.264, 1.330, 0.482), .009, .012, "black", 16, (1, 0, 0))
+    c.box("FuG channel pointer", (0.258, 1.330, 0.486), (.004, .003, .012), "alloy", .001)
     for ky, kz in ((1.262, 0.502), (1.262, 0.462), (1.230, 0.502), (1.230, 0.462)):
         c.disk("FuG knob collar", (0.271, ky, kz), .010, .005, "alloy", 18, (1, 0, 0))
         c.disk("FuG vernier knob", (0.265, ky, kz), .0080, .012, "black", 16, (1, 0, 0))
