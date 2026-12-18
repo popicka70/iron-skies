@@ -12,8 +12,9 @@ liner & structural framing, corrugated Junkers *Wellblech* aft bulkhead & cabin
 door strictly inside `s <= 3.35` (`Y >= 1.65`), matte-black crinkle Luftwaffe
 blind-flying cluster (`FAHRT` km/h, `WENDEHORIZONT`, `STEIGT/SINKT` m/s, metric
 `HÖHE` altimeter, `TOCHTERKOMPASS`, `WENDEZEIGER` + live `SlipBall`), central
-3×4 BMW 132A-3 trimotor engine gauge matrix (`Rpm1..3` 0–3000 U/min, `Boost1..3`
-0.6–1.6 ata MAP, `Coolant1..3` 0–300 °C CHT, `OilTemp1..3` 0–120 °C),
+3× BMW 132A-3 tachometers and oil-temperature gauges plus Betriebsanleitung Fig. 22
+system gauges (`OilPressure`, `FuelPressure`, `Duesenschauzeichen`, `BrakeAir`,
+`BrakeLR`, `OutsideAirTemp`, `FireExt`),
 undercarriage/flap indicator cluster, 3-axis trim indicator pod, center forward
 *Führerkompass* magnetic compass (unarmed transport: zero forward reflector
 gunsight), central 3-lever BMW 132 throttle quadrant + 3-lever mixture/prop-pitch
@@ -133,9 +134,8 @@ def _y(s: float) -> float:
 #   - Climb: ClimbMarks -30..+30 m/s (ClimbAngles)
 #   - Altimeter: Metric 100 m / km
 #   - 3× BMW 132A-3 RPM: 0-3000 U/min (-135..+135 deg)
-#   - 3× BMW 132A-3 Boost: 0.6-1.6 ata (-135..+135 deg)
-#   - 3× BMW 132A-3 CHT: 0-300 C air-cooled radial (-135..+135 deg)
 #   - 3× BMW 132A-3 Oil Temp: 0-120 C (-135..+135 deg)
+#   - Fig. 22 system gauges: oil/fuel pressure, brake air/L-R, outside air, fire ext, Düsenschauzeichen
 #   - 3-Axis Trim: -65..+65 deg
 # ---------------------------------------------------------------------------
 
@@ -152,90 +152,80 @@ GER_CLIMB_ANGLES = (-139, -107, -71, -43, 0, 43, 71, 107, 139)
 
 # 28 dials + 8 etched Luftwaffe/Junkers placards = 36 slots (exact 6×6 atlas!)
 JU52_DIALS: dict[str, tuple] = {
-    "Airspeed": ("FAHRT", "km/h", GER_SPEED_MARKS, GER_SPEED_ANGLES, 2),
+    # Betriebsanleitung p977: Fahrtmesser 50-350 km/h (not the generic 100-750 fighter face).
+    "Airspeed": ("FAHRT", "km/h", (50, 100, 150, 200, 250, 300, 350),
+                 (-144, -95, -46, 3, 52, 101, 150), 4),
     "Horizon": ("", "", (), (), 1),
     "Climb": ("STEIGT/SINKT", "m/s", GER_CLIMB_MARKS, GER_CLIMB_ANGLES, 2),
     "Altitude": ("HÖHE", "100 m", tuple(range(10)), tuple(range(0, 360, 36)), 5),
     "AltitudeThousands": ("", "km", (0, 2, 4, 6, 8), (0, 72, 144, 216, 288), 2),
-    "Direction": ("TOCHTERKOMPASS", "FÜHRER", (), (), 1),
+    # Fig. 22 items 7/10: Kursgeber, Grob-Fein-Höhenmesser (coarse 0-10 km / fine 0-1 km),
+    # item 3 Kurszeiger, item 11 Kompass, item 9 Wendezeiger.
+    "FineAltitude": ("HÖHENMESSER", "GROB / FEIN", (0, 2, 4, 6, 8, 10),
+                     (-135, -81, -27, 27, 81, 135), 2),
+    "Kurszeiger": ("KURSZEIGER", "ABWEICHUNG", ("L", "", "0", "", "R"),
+                   (-65, -32.5, 0, 32.5, 65), 2),
+    "Kursgeber": ("KURSGEBER", "KURSKARTE", ("0", "60", "120", "180", "240", "300"),
+                  (0, 60, 120, 180, 240, 300), 2),
     "Compass": ("", "", ("N", 3, 6, "O", 12, 15, "S", 21, 24, "W", 30, 33),
                 tuple(range(0, 360, 30)), 3),
     "TurnBank": ("WENDEZEIGER", "L             R", (), (), 1),
-    # 3× BMW 132A-3 Tachometers (0-3000 U/min, -135..+135 deg)
+    "Clock": ("BORDUHR", "Bo-Uk 1", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
+    # 3x BMW 132A-3 Tachometers & Oil Temperature (per engine)
     "Rpm1": ("DREHZAHL 1", "U/min ×100", (0, 5, 10, 15, 20, 25, 30),
              tuple(-135 + 270 * i / 6 for i in range(7)), 5),
     "Rpm2": ("DREHZAHL 2", "U/min ×100", (0, 5, 10, 15, 20, 25, 30),
              tuple(-135 + 270 * i / 6 for i in range(7)), 5),
     "Rpm3": ("DREHZAHL 3", "U/min ×100", (0, 5, 10, 15, 20, 25, 30),
              tuple(-135 + 270 * i / 6 for i in range(7)), 5),
-    # 3× BMW 132A-3 Manifold Pressure (0.6-1.6 ata, -135..+135 deg)
-    "Boost1": ("LADEDRUCK 1", "ata", ("0.6", "0.8", "1.0", "1.2", "1.4", "1.6"),
-               tuple(-135 + 270 * i / 5 for i in range(6)), 4),
-    "Boost2": ("LADEDRUCK 2", "ata", ("0.6", "0.8", "1.0", "1.2", "1.4", "1.6"),
-               tuple(-135 + 270 * i / 5 for i in range(6)), 4),
-    "Boost3": ("LADEDRUCK 3", "ata", ("0.6", "0.8", "1.0", "1.2", "1.4", "1.6"),
-               tuple(-135 + 270 * i / 5 for i in range(6)), 4),
-    # 3× BMW 132A-3 Air-Cooled Cylinder Head Temp (0-300 C, -135..+135 deg)
-    "Coolant1": ("ZYL.-TEMP 1", "°C", (0, 50, 100, 150, 200, 250, 300),
-                 tuple(-135 + 270 * i / 6 for i in range(7)), 5),
-    "Coolant2": ("ZYL.-TEMP 2", "°C", (0, 50, 100, 150, 200, 250, 300),
-                 tuple(-135 + 270 * i / 6 for i in range(7)), 5),
-    "Coolant3": ("ZYL.-TEMP 3", "°C", (0, 50, 100, 150, 200, 250, 300),
-                 tuple(-135 + 270 * i / 6 for i in range(7)), 5),
-    # 3× BMW 132A-3 Oil Temp (0-120 C, -135..+135 deg)
     "OilTemp1": ("SCHMIERST. 1", "°C", (0, 20, 40, 60, 80, 100, 120),
                  tuple(-135 + 270 * i / 6 for i in range(7)), 4),
     "OilTemp2": ("SCHMIERST. 2", "°C", (0, 20, 40, 60, 80, 100, 120),
                  tuple(-135 + 270 * i / 6 for i in range(7)), 4),
     "OilTemp3": ("SCHMIERST. 3", "°C", (0, 20, 40, 60, 80, 100, 120),
                  tuple(-135 + 270 * i / 6 for i in range(7)), 4),
-    # Systems, Fuel, Flap, Electrical, Clock, Oxygen & 3-Axis Trim
+    # Fig. 22 items 15-21: oil/fuel pressure, Düsenschauzeichen, brake-air/brake L/R, outside air, fire extinguisher
+    "OilPressure": ("ÖLDRUCK", "kg/cm²", (0, 2, 4, 6, 8), (-135, -67.5, 0, 67.5, 135), 3),
+    "FuelPressure": ("KRAFTST.DRUCK", "kg/cm²", (0, 0.5, 1.0, 1.5, 2.0),
+                     (-135, -67.5, 0, 67.5, 135), 3),
+    "Duesenschauzeichen": ("DÜSENSCHAUZEICHEN", "ANZEIGE", (), (), 1),
+    "BrakeAir": ("BREMSLUFT", "FLASCHE / VENTIL", (0, 2, 4, 6, 8, 10),
+                 (-135, -81, -27, 27, 81, 135), 2),
+    "BrakeLR": ("BREMSE L / R", "atü", (0, 2, 4, 6, 8, 10),
+                (-135, -81, -27, 27, 81, 135), 2),
+    "OutsideAirTemp": ("AUSSENLUFT", "°C", (-60, -40, -20, 0, 20, 40),
+                       (-135, -81, -27, 27, 81, 135), 2),
+    "FireExt": ("FEUERLÖSCHER", "kg/cm²", (0, 2, 4, 6, 8, 10),
+                (-135, -81, -27, 27, 81, 135), 2),
     "FuelQty": ("KRAFTSTOFF", "Liter ×100", (0, 5, 10, 15, 20, 25),
                 tuple(-135 + 270 * i / 5 for i in range(6)), 5),
-    "FlapInd": ("LANDEKLAPPEN", "GRAD °", (0, 10, 20, 30, 40),
-                (-135, -67.5, 0, 67.5, 135), 2),
-    "VoltsAmps": ("BORDNETZ", "VOLT 24V", (0, 6, 12, 18, 24, 30),
-                  tuple(-135 + 270 * i / 5 for i in range(6)), 3),
-    "Clock": ("BORDUHR", "Bo-Uk 1", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
-    "Oxygen": ("SAUERSTOFF", "kg/cm²", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
     "PitchTrim": ("HÖHENTRIMM", "KOPF / SCHW", ("K", "", "0", "", "S"), (-65, -32.5, 0, 32.5, 65), 2),
     "RollTrim": ("QUERTRIMM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
     "YawTrim": ("SEITENTRIMM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
 }
 
-# BMW 132A-3 limits: cruise 1750-1950 RPM, max takeoff 2050-2200 RPM; MAP 0.90-1.15 cruise, 1.32 max;
-# air-cooled radial CHT 150-230 C normal, 230-265 C amber, 265-300 C red; oil 45-85 C normal, 95 C max.
+# BMW 132A-3 limits: cruise 1750-1950 RPM, max takeoff 2050-2200 RPM; oil 45-85 C normal, 95 C max.
 _RPM_ARCS = [(9, 45, (62, 156, 72)), (45, 72, (218, 172, 42)), (72, 135, (202, 46, 36))]
-_BOOST_ARCS = [(-54, 14, (62, 156, 72)), (14, 60, (218, 172, 42)), (60, 135, (202, 46, 36))]
-_CHT_ARCS = [(0, 72, (62, 156, 72)), (72, 104, (218, 172, 42)), (104, 135, (202, 46, 36))]
 _OIL_ARCS = [(-34, 56, (62, 156, 72)), (56, 79, (218, 172, 42)), (79, 135, (202, 46, 36))]
 
 JU52_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
-    # Ju 52/3m cruise ~210 km/h, Vmax ~285 km/h, Vne ~300 km/h (SpeedAngles: 150=-132, 200=-110, 300=-60)
-    "Airspeed": [(-132, -88, (62, 156, 72)), (-88, -60, (218, 172, 42)), (-60, 150, (202, 46, 36))],
+    # Ju 52/3m cruise ~210 km/h, Vmax ~285 km/h, Vne ~300 km/h on the 50-350 km/h scale.
+    "Airspeed": [(-144, 46, (62, 156, 72)), (46, 101, (218, 172, 42)), (101, 150, (202, 46, 36))],
     "Rpm1": _RPM_ARCS, "Rpm2": _RPM_ARCS, "Rpm3": _RPM_ARCS,
-    "Boost1": _BOOST_ARCS, "Boost2": _BOOST_ARCS, "Boost3": _BOOST_ARCS,
-    "Coolant1": _CHT_ARCS, "Coolant2": _CHT_ARCS, "Coolant3": _CHT_ARCS,
     "OilTemp1": _OIL_ARCS, "OilTemp2": _OIL_ARCS, "OilTemp3": _OIL_ARCS,
     "FuelQty": [(-135, -92, (202, 46, 36))],
-    "FlapInd": [(-135, 0, (62, 156, 72)), (0, 68, (218, 172, 42))],
-    "VoltsAmps": [(42, 96, (62, 156, 72))],
-    "Oxygen": [(-135, -80, (202, 46, 36)), (-45, 135, (56, 138, 188))],
+    "OutsideAirTemp": [(-40, 40, (62, 156, 72))],
 }
 
 FL_CODES: dict[str, str] = {
-    "Airspeed": "Fl.22231",
+    "Airspeed": "Fl.22234",
     "Altitude": "Fl.22320",
     "Climb": "Fl.22382",
-    "TurnBank": "Fl.22405",
     "Rpm1": "Fl.22266", "Rpm2": "Fl.22266", "Rpm3": "Fl.22266",
-    "Boost1": "Fl.22371", "Boost2": "Fl.22371", "Boost3": "Fl.22371",
-    "Coolant1": "Fl.20344", "Coolant2": "Fl.20344", "Coolant3": "Fl.20344",
     "OilTemp1": "Fl.20345", "OilTemp2": "Fl.20345", "OilTemp3": "Fl.20345",
     "FuelQty": "Fl.20723",
-    "FlapInd": "Fl.22540",
-    "VoltsAmps": "Fl.32204",
-    "Oxygen": "Fl.30420",
+    "OilPressure": "Fl.20512",
+    "FuelPressure": "Fl.20515",
 }
 
 # Authentic Junkers Ju 52/3m g4e/g7e (G6+HU, 10./TG 4, W.Nr. 5074) German stencils (zero swastikas!)
@@ -308,9 +298,8 @@ def generate_ju52_atlas(path: str) -> None:
 
     luminous_dials = {
         "Airspeed", "Horizon", "Climb", "Altitude", "AltitudeThousands",
-        "Direction", "Compass", "TurnBank",
+        "FineAltitude", "Kurszeiger", "Kursgeber", "Compass", "TurnBank",
         "Rpm1", "Rpm2", "Rpm3",
-        "Boost1", "Boost2", "Boost3",
     }
 
     for idx, (name, spec) in enumerate(JU52_DIALS.items()):
@@ -368,7 +357,7 @@ def generate_ju52_atlas(path: str) -> None:
                             width=4 if is_half else 3,
                         )
 
-        if name not in {"Horizon", "Direction", "Compass", "AltitudeThousands", "TurnBank"}:
+        if name not in {"Horizon", "Kursgeber", "Compass", "AltitudeThousands", "TurnBank"}:
             for sx, sy in ((c - 28, c + 48), (c + 28, c + 48)):
                 draw.ellipse((sx - 6, sy - 6, sx + 6, sy + 6), fill=(44, 48, 50), outline=(84, 88, 90), width=1)
                 draw.line((sx - 4, sy - 2, sx + 4, sy + 2), fill=(15, 17, 18), width=2)
@@ -397,15 +386,6 @@ def generate_ju52_atlas(path: str) -> None:
                 r_in = 184 if ang == 0 else 194
                 draw.line((dial_pt(ang, 214), dial_pt(ang, r_in)), fill=ink, width=w)
             draw.polygon([(c, 50), (c - 10, 68), (c + 10, 68)], fill=ink)
-
-        elif name == "Direction":
-            draw.rounded_rectangle((96, 150, 416, 336), radius=18, fill=(26, 30, 32), outline=muted, width=5)
-            for gx_off, glbl in ((-110, "33"), (-55, "N"), (0, "3"), (55, "6"), (110, "O")):
-                draw.line((c + gx_off, 198, c + gx_off, 232), fill=ink, width=5)
-                draw.text((c + gx_off, 268), glbl, font=fonts[28], fill=ink, anchor="mm")
-            for gx_sub in range(-132, 133, 22):
-                draw.line((c + gx_sub, 198, c + gx_sub, 214), fill=muted, width=3)
-            draw.line((c, 156, c, 196), fill=(232, 186, 56), width=6)
 
         elif name == "Compass":
             draw.ellipse((c - 126, c - 126, c + 126, c + 126), outline=(66, 74, 76), width=2)
@@ -438,11 +418,31 @@ def generate_ju52_atlas(path: str) -> None:
             draw.line((c, c, mx, my), fill=ink, width=6)
             draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 40), outline=ink, width=3)
 
-        elif name in {"FuelQty", "FlapInd", "VoltsAmps", "Oxygen"}:
-            ang_park = {"FuelQty": 66.0, "FlapInd": -120.0, "VoltsAmps": 68.0, "Oxygen": 82.0}[name]
-            px1, py1 = dial_pt(ang_park, 174)
-            px0, py0 = dial_pt(ang_park + 180, 36)
-            draw.line((px0, py0, px1, py1), fill=ink, width=8)
+        elif name == "Duesenschauzeichen":
+            draw.ellipse((c - 90, c - 70, c + 90, c + 70), fill=(26, 30, 32), outline=muted, width=4)
+            for dx_w, wcol in ((-42, (62, 156, 72)), (42, (196, 62, 42))):
+                draw.rectangle((c + dx_w - 24, c - 30, c + dx_w + 24, c + 30), fill=wcol,
+                               outline=(14, 16, 18), width=3)
+            draw.line((c - 8, c - 78, c - 8, c + 78), fill=muted, width=4)
+
+        elif name in {"FuelQty", "FineAltitude", "Kurszeiger", "Kursgeber", "OilPressure", "FuelPressure",
+                      "BrakeAir", "BrakeLR", "OutsideAirTemp", "FireExt"}:
+            parked = {
+                "FuelQty": (66.0,),
+                "FineAltitude": (-135.0, -135.0),
+                "Kurszeiger": (0.0,),
+                "Kursgeber": (0.0,),
+                "OilPressure": (0.0,),
+                "FuelPressure": (0.0,),
+                "BrakeAir": (0.0, -20.0),
+                "BrakeLR": (0.0, 0.0),
+                "OutsideAirTemp": (60.0,),
+                "FireExt": (65.0,),
+            }[name]
+            for ang_park in parked:
+                px1, py1 = dial_pt(ang_park, 174)
+                px0, py0 = dial_pt(ang_park + 180, 36)
+                draw.line((px0, py0, px1, py1), fill=ink, width=8)
             draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(34, 36, 38), outline=ink, width=3)
 
         _draw_radial_bezel_shadow(tile, c)
@@ -2171,7 +2171,7 @@ def build_panel(c: Ju52ShowcaseCockpit, ext: dict) -> None:
         ("Horizon", -0.310, 1.152, 0.035, "horizon", "black"),
         ("Climb", -0.222, 1.150, 0.031, "needle", "black"),
         ("Altitude", -0.398, 1.068, 0.033, None, "black"),
-        ("Direction", -0.310, 1.068, 0.034, "card", "black"),
+        ("Kurszeiger", -0.310, 1.068, 0.034, None, "black"),
         ("TurnBank", -0.222, 1.068, 0.031, None, "black"),
     )
     for name, ix, iz, ir, action, fmat in blind_dials:
@@ -2200,9 +2200,6 @@ def build_panel(c: Ju52ShowcaseCockpit, ext: dict) -> None:
         c.disk("Gear lamp bezel", (gx, PANEL_Y - .026, 1.112), .0076, .005, "steel", 18)
         c.live.append(c.disk(gname, (gx, PANEL_Y - .029, 1.112), .0054, .006, gmat, 18))
 
-    # Port Doppelflügel Flap Indicator Gauge (X = -0.512, Z = 1.046)
-    c.instrument("PortFlapInd", -0.512, PANEL_Y - .002, 1.046, 0.025, None, tile="FlapInd", flange_mat="frame")
-
     # Pilot 3-Axis Trim Indicator Pod beneath yellow limits placard (X = -0.310, Z = 0.966)
     c.box("Trim indicator pod", (-0.310, PANEL_Y - .015, 0.966), (.172, .038, .048), "frame", .005)
     c.instrument("PitchTrim", -0.358, PANEL_Y - .036, 0.966, 0.018, "needle", flange_mat="frame")
@@ -2211,17 +2208,26 @@ def build_panel(c: Ju52ShowcaseCockpit, ext: dict) -> None:
 
     # 3. CENTRAL 3×4 BMW 132A-3 TRIMOTOR ENGINE GAUGE MATRIX (X in [-0.07, +0.20])
     # Columns: Engine 1 Port (-0.025), Engine 2 Center Nose (+0.060), Engine 3 Starboard (+0.145)
-    # Rows: RPM 0-3000 (1.174), Boost 0.6-1.6 ata (1.116), CHT 0-300 C (1.058), Oil Temp 0-120 C (1.000)
+    # Rows: RPM 0-3000 (1.174), Fig. 22 system gauges (1.116 / 1.058), Oil Temp 0-120 C (1.000)
     eng_xs = (-0.025, 0.060, 0.145)
     for idx_e, ex in enumerate(eng_xs, start=1):
         c.instrument(f"Rpm{idx_e}", ex, PANEL_Y - .002, 1.174, 0.0225, "needle", tile=f"Rpm{idx_e}",
                      flange_mat="black", code_mat="red")
-        c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 1.116, 0.0225, "needle", tile=f"Boost{idx_e}",
-                     flange_mat="black", code_mat="red")
-        c.instrument(f"Coolant{idx_e}", ex, PANEL_Y - .002, 1.058, 0.0220, "needle", tile=f"Coolant{idx_e}",
-                     flange_mat="black", code_mat="green")
         c.instrument(f"OilTemp{idx_e}", ex, PANEL_Y - .002, 1.000, 0.0220, "needle", tile=f"OilTemp{idx_e}",
                      flange_mat="black", code_mat="oxide")
+    # Fig. 22 engine/system gauge middle rows: oil pressure, fuel pressure, Düsenschauzeichen,
+    # brake air bottle/reducing valve, brake left/right and outside-air temperature.
+    middle_gauges = (
+        ("OilPressure", -0.025, 1.116, 0.024, "oxide"),
+        ("FuelPressure", 0.060, 1.116, 0.024, "yellow"),
+        ("Duesenschauzeichen", 0.145, 1.116, 0.022, "black"),
+        ("BrakeAir", -0.025, 1.058, 0.024, "black"),
+        ("BrakeLR", 0.060, 1.058, 0.024, "black"),
+        ("OutsideAirTemp", 0.145, 1.058, 0.024, "black"),
+    )
+    for name, gx, gz, gr, code_mat in middle_gauges:
+        c.instrument(name, gx, PANEL_Y - .002, gz, gr, None, tile=name,
+                     flange_mat="black", code_mat=code_mat)
     c.box("Engine matrix divider L", (-0.075, PANEL_Y - .004, 1.088), (.007, .008, .236), "alloy", .001)
     c.box("Engine matrix divider R", (0.195, PANEL_Y - .004, 1.088), (.007, .008, .236), "alloy", .001)
 
@@ -2231,9 +2237,9 @@ def build_panel(c: Ju52ShowcaseCockpit, ext: dict) -> None:
         ("FuelQtyCenter", 0.342, 1.164, 0.027, None, "FuelQty", "black"),
         ("FuelQtyStbd", 0.426, 1.164, 0.027, None, "FuelQty", "black"),
         ("StbdClock", 0.258, 1.084, 0.027, None, "Clock", "black"),
-        ("StbdVoltsAmps", 0.342, 1.084, 0.027, None, "VoltsAmps", "black"),
-        ("StbdOxygen", 0.426, 1.084, 0.027, None, "Oxygen", "black"),
-        ("StbdFlapInd", 0.500, 1.124, 0.024, None, "FlapInd", "black"),
+        ("StbdKursgeber", 0.342, 1.084, 0.027, None, "Kursgeber", "black"),
+        ("StbdFineAltitude", 0.426, 1.084, 0.027, None, "FineAltitude", "black"),
+        ("FireExt", 0.500, 1.124, 0.024, None, "FireExt", "black"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in stbd_dials:
         c.instrument(name, ix, PANEL_Y - .002, iz, ir, action, tile=tile_key,
@@ -2508,7 +2514,6 @@ def build_consoles(c: Ju52ShowcaseCockpit, ext: dict) -> None:
 
     # 24V Bus Voltmeter & Fuel Totaliser Dials mounted facing port (-X) on Starboard Wall Board
     for dy, tile_k, dname in (
-        (2.420, "VoltsAmps", "CoPilot wall voltmeter"),
         (2.330, "FuelQty", "CoPilot fuel totaliser"),
     ):
         c.disk(f"{dname} bezel", (ox_stbd - 0.013, dy, 0.992), .027, .012, "black", 22, (1, 0, 0))
