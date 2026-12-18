@@ -21,7 +21,9 @@ detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
     "*glass*", "Sight", "Armament", "Electrical*", "Power", "CowlFlaps",
     "Throttle", "Prop", "Mixture", "Trim", "Flap", "Radio", "OxygenReg",
-    "HydPump", "GearLamps", "Limits", "Lubber*", "Pointer*", "Altimeter*"
+    "HydPump", "GearLamps", "Limits", "GunPanel", "Gun selector*", "BombPanel",
+    "Bomb control*", "Bomb warning*", "FuelSelector", "Fuel selector*", "UpperElec",
+    "LowerElec", "Upper electrical*", "Lower electrical*", "Lubber*", "Pointer*", "Altimeter*"
 ]
 whitelist = { "ReflectorPane*" = "reflector glass is carried by the N-3B optical sight posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 

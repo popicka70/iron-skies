@@ -189,8 +189,8 @@ internal sealed class FighterCockpit
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
-            Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.He111 or Fit.Skytrain => PistonTwinMovingNodes,
-            Fit.Mitchell or Fit.Marauder => TwinUtilityMovingNodes,
+            Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Ju88 or Fit.He111 or Fit.Skytrain => PistonTwinMovingNodes,
+            Fit.Mitchell or Fit.Marauder or Fit.Havoc => TwinUtilityMovingNodes,
             Fit.TanteJu => PistonTriMovingNodes,
             Fit.Fortress or Fit.Liberator => UsBomberMovingNodes,
             Fit.Lancaster or Fit.Halifax => PistonQuadMovingNodes,
@@ -524,7 +524,7 @@ internal sealed class FighterCockpit
             SetAngle("NeedlePitchTrim", Linear(controls.TrimElevator, -1, 1, -65, 65));
             SetAngle("NeedleRollTrim", Linear(controls.TrimAileron, -1, 1, -65, 65));
             SetAngle("NeedleYawTrim", Linear(controls.TrimRudder, -1, 1, -65, 65));
-            if (_fit is Fit.Mitchell or Fit.Marauder)
+            if (_fit is Fit.Mitchell or Fit.Marauder or Fit.Havoc)
             {
                 SetAngle("NeedleFlap", Linear(sim.FlapPosition, 0, 1));
                 SetAngle("NeedleFuel", Linear(sim.State.FuelKg / sim.Definition.FuelMassKg, 0, 1));

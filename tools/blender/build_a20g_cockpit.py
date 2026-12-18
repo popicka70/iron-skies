@@ -97,8 +97,8 @@ FWD_FIREWALL_Y = 2.460
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "a20g"
 ART_PX = 512
 
@@ -146,10 +146,18 @@ A20_DIALS: dict[str, tuple] = {
                       (-135, -67.5, 0, 67.5, 135), 5),
     "FuelQty": ("FUEL QTY", "U.S. GAL", (0, 100, 200, 300, 400),
                 (-135, -67.5, 0, 67.5, 135), 4),
+    "FuelAux": ("AUX TANK", "U.S. GAL", (0, 50, 100, 150, 200),
+                (-135, -67.5, 0, 67.5, 135), 5),
+    "BrakePress": ("BRAKE PRESS", "P.S.I.", (0, 250, 500, 750, 1000),
+                   (-135, -67.5, 0, 67.5, 135), 5),
+    "FlapPos": ("FLAP POSITION", "UP / DOWN", ("UP", "1/4", "1/2", "3/4", "DN"),
+                (-135, -67.5, 0, 67.5, 135), 5),
     "Hydraulic": ("HYD PRESS", "P.S.I.", (0, 500, 1000, 1500),
                   (-135, -45, 45, 135), 5),
-    "OxygenFlow": ("OXYGEN FLOW", "P.S.I. x100", (0, 1, 2, 3, 4, 5),
-                   (-135, -81, -27, 27, 81, 135), 5),
+    # Corrected function: the 0-5 x100 psi gauge is oxygen PRESSURE; add true flow blinker
+    "OxygenPress": ("OXYGEN PRESS", "P.S.I. x100", (0, 1, 2, 3, 4, 5),
+                    (-135, -81, -27, 27, 81, 135), 5),
+    "OxygenFlow": ("OXYGEN FLOW", "BLINKER", (), (), 1),
     "PitchTrim": ("ELEV TRIM", "DN / UP", ("DN", "", "0", "", "UP"), (-65, -32.5, 0, 32.5, 65), 2),
     "RollTrim": ("AIL TRIM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
     "YawTrim": ("RUD TRIM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
@@ -173,8 +181,10 @@ A20_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "OilPressLeft": [(-135, -54, (202, 46, 36)), (27, 108, (58, 152, 68))],
     "OilPressRight": [(-135, -54, (202, 46, 36)), (27, 108, (58, 152, 68))],
     "FuelQty": [(-135, -95, (202, 46, 36))],
+    "FuelAux": [(-135, -90, (202, 46, 36))],
+    "BrakePress": [(-18, 63, (58, 152, 68))],
     "Hydraulic": [(9, 63, (58, 152, 68))],
-    "OxygenFlow": [(-135, -90, (202, 46, 36)), (-45, 135, (58, 142, 192))],
+    "OxygenPress": [(-135, -90, (202, 46, 36)), (-45, 135, (58, 142, 192))],
 }
 
 USAAF_AN_CODES: dict[str, str] = {
@@ -195,7 +205,7 @@ USAAF_AN_CODES: dict[str, str] = {
     "OilPressRight": "AN 5772-2",
     "FuelQty": "AN 5772-4",
     "Hydraulic": "AN 5771-4",
-    "OxygenFlow": "AN 6021-1A",
+    "OxygenPress": "AN 6021-1A",
 }
 
 # Authentic USAAF Douglas A-20G-25 Havoc etched placards: (line1, line2, aspect, style)
@@ -211,6 +221,11 @@ A20_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "OxygenReg": ("TYPE A-12 DEMAND OXYGEN", "AUTO-MIX · 100% · EMERG", 3.4, "blue"),
     "HydPump": ("HYDRAULIC HAND PUMP", "EMERG GEAR · FLAPS · BOMB BAY", 3.4, "yellow"),
     "Limits": ("DOUGLAS A-20G-25 HAVOC", "2x R-2600-23 · MAX 405 MPH · 44 IN HG", 6, "yellow"),
+    "GunPanel": ("GUN SELECTOR SWITCH PANEL", "MASTER · NOSE GUNS · WING GUNS", 4.4, "dark"),
+    "BombPanel": ("BOMB CONTROL PANEL", "RELEASE · DOORS · SALVO", 4.2, "red"),
+    "FuelSelector": ("FUEL TANK SELECTOR", "MAIN · AUX · CROSSFEED", 4.2, "dark"),
+    "UpperElec": ("UPPER ELECTRICAL PANEL", "BATT · GEN L/R · IGN · LIGHTS", 4.5, "dark"),
+    "LowerElec": ("LOWER ELECTRICAL PANEL", "PITOT · INSTR · RADIO · NAV", 4.5, "dark"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(A20_DIALS)}
@@ -337,7 +352,7 @@ def generate_a20g_atlas(path: str) -> None:
 
         if label and name not in {"TurnBank", "Clock"}:
             f_lbl = fonts[22 if len(label) > 11 else (26 if len(label) > 8 else 30)]
-            y_lbl = 196 if name in {"PitchTrim", "RollTrim", "YawTrim", "OxygenFlow"} else 186
+            y_lbl = 196 if name in {"PitchTrim", "RollTrim", "YawTrim", "OxygenPress"} else 186
             draw.text((c, y_lbl), label, font=f_lbl, fill=ink, anchor="mm")
         if unit and name not in {"TurnBank", "Clock"}:
             draw.text((c, 326), unit, font=fonts[22], fill=muted, anchor="mm")
@@ -381,15 +396,12 @@ def generate_a20g_atlas(path: str) -> None:
             draw.text((c + 100, c), "29.92", font=fonts[20], fill=ink, anchor="mm")
 
         elif name == "OxygenFlow":
-            draw.rounded_rectangle((c - 54, 114, c + 54, 158), radius=8,
-                                   fill=(18, 22, 20), outline=muted, width=3)
-            draw.ellipse((c - 16, 122, c + 16, 150), fill=(194, 206, 184))
-            px1, py1 = dial_pt(68.0, 174)
-            px0, py0 = dial_pt(68.0 + 180, 34)
-            draw.line((px0, py0, px1, py1), fill=ink, width=8)
-            draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 36), outline=ink, width=3)
+            draw.ellipse((c - 58, c - 52, c + 58, c + 64), fill=(20, 24, 20), outline=(84, 96, 86), width=5)
+            draw.rectangle((c - 32, c - 14, c + 32, c + 28), fill=(194, 206, 184))
+            draw.line((c - 72, c + 6, c - 58, c + 6), fill=muted, width=5)
+            draw.line((c + 58, c + 6, c + 72, c + 6), fill=muted, width=5)
 
-        elif name in {"OilPressLeft", "OilPressRight", "FuelQty", "Hydraulic", "Clock"}:
+        elif name in {"OilPressLeft", "OilPressRight", "FuelAux", "BrakePress", "Hydraulic", "Clock", "OxygenPress"}:
             if name == "Clock":
                 draw.text((c, 168), "USAAF", font=fonts[20], fill=muted, anchor="mm")
                 draw.ellipse((c - 48, c + 44, c + 48, c + 140), outline=muted, width=3)
@@ -403,8 +415,10 @@ def generate_a20g_atlas(path: str) -> None:
                 ang_park = {
                     "OilPressLeft": 54.0,
                     "OilPressRight": 58.0,
-                    "FuelQty": 76.0,
+                    "FuelAux": 72.0,
+                    "BrakePress": 42.0,
                     "Hydraulic": 44.0,
+                    "OxygenPress": 68.0,
                 }[name]
                 px1, py1 = dial_pt(ang_park, 174)
                 px0, py0 = dial_pt(ang_park + 180, 36)
@@ -1909,23 +1923,37 @@ def build_panel(c: HavocShowcaseCockpit, ext: dict) -> None:
         # Starboard outer systems column neatly following fuselage shoulder taper
         ("OilPressLeft", 0.222, 0.822, 0.025, None, "OilPressLeft", "frame"),
         ("OilPressRight", 0.222, 0.758, 0.025, None, "OilPressRight", "frame"),
-        ("FuelQty", 0.222, 0.696, 0.025, None, "FuelQty", "frame"),
+        ("Fuel", 0.222, 0.696, 0.025, "needle", "FuelQty", "frame"),
         ("Clock", 0.292, 0.764, 0.024, None, "Clock", "frame"),
         ("Hydraulic", 0.292, 0.700, 0.024, None, "Hydraulic", "frame"),
-        ("OxygenFlow", 0.360, 0.700, 0.023, None, "OxygenFlow", "oxygen_blue"),
+        ("OxygenPress", 0.360, 0.700, 0.023, None, "OxygenPress", "oxygen_blue"),
+        ("FuelAux", 0.292, 0.828, 0.020, None, "FuelAux", "frame"),
+        ("OxygenFlow", 0.355, 0.770, 0.019, None, "OxygenFlow", "oxygen_blue"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in engine_dials:
         c.instrument(name, ix, PANEL_Y - .003, iz, ir, action, tile=tile_key, flange_mat=fmat)
 
-    # 3. Port-Outboard Panel: 6x .50 Cal Guns / Bomb Bay / Salvo Armament Box + Tricycle Gear Lamps
-    c.box("Armament control box", (-0.288, PANEL_Y - .015, 0.784), (.116, .032, .072), "frame", .005)
-    c.placard_front("Armament", -0.288, PANEL_Y - .032, 0.808, 0.106, 0.022)
-    for k, ax in enumerate((-0.324, -0.300, -0.276, -0.252)):
-        c.disk("Armament switch nut", (ax, PANEL_Y - .032, 0.770), .0052, .005, "alloy", 14)
-        c.rod("Armament switch toggle", (ax, PANEL_Y - .034, 0.770),
-              (ax, PANEL_Y - .048, 0.778 if k < 2 else 0.762), .0024, "alloy", 10)
-        if k in (0, 3):
-            c.box("Armament red switch guard", (ax, PANEL_Y - .040, 0.774), (.013, .015, .022), "red", .002)
+    # 3. Port-Outboard Panel: live flap position & brake pressure (reclaimed from old armament box)
+    c.instrument("Flap", -0.324, PANEL_Y - .003, 0.788, 0.022, "needle", tile="FlapPos", flange_mat="frame")
+    c.instrument("BrakePress", -0.264, PANEL_Y - .003, 0.788, 0.022, None, tile="BrakePress", flange_mat="frame")
+
+    # 3b. Gun Selector Switch Panel on lower-left apron (A-20G Fig. 18/19 item 5)
+    c.box("Gun selector switch panel", (-0.340, PANEL_Y - .014, 0.618), (.100, .030, .072), "frame", .005)
+    c.placard_front("GunPanel", -0.340, PANEL_Y - .030, 0.636, 0.090, 0.090 / 4.4)
+    for k, gx in enumerate((-0.378, -0.354, -0.330, -0.306, -0.286)):
+        c.disk("Gun selector switch nut", (gx, PANEL_Y - .030, 0.606), .0048, .005, "alloy", 14)
+        c.rod("Gun selector switch toggle", (gx, PANEL_Y - .032, 0.606),
+              (gx, PANEL_Y - .045, 0.613 if k % 2 == 0 else 0.599), .0022, "alloy", 10)
+        if k in (0, 4):
+            c.box("Gun selector red guard", (gx, PANEL_Y - .038, 0.610), (.013, .015, .020), "red", .002)
+
+    # 3c. Fuel Tank Selector & Crossfeed controls on lower apron centre
+    c.box("Fuel selector and crossfeed panel", (-0.008, PANEL_Y - .012, 0.618), (.080, .026, .058), "frame", .004)
+    c.placard_front("FuelSelector", -0.008, PANEL_Y - .026, 0.632, 0.068, 0.068 / 4.2)
+    for k, fx in enumerate((-0.022, 0.008)):
+        c.disk("Fuel selector bezel", (fx, PANEL_Y - .027, 0.604), .0088, .005, "alloy", 16)
+        c.disk("Fuel selector knob", (fx, PANEL_Y - .031, 0.604), .0062, .008, "black", 16)
+        c.box("Fuel selector pointer", (fx, PANEL_Y - .038, 0.609), (.0032, .004, .010), "alloy", .001)
 
     # Tricycle Landing Gear Live Indicator Box (Port lower-outboard, X=-0.310, Z=0.700)
     c.box("Gear indicator box", (-0.310, PANEL_Y - .014, 0.700), (.110, .028, .054), "frame", .004)
@@ -2096,34 +2124,40 @@ def build_consoles(c: HavocShowcaseCockpit, ext: dict) -> None:
     c.disk("Aileron trim boss", (-0.362, 1.535, 0.718), .010, .010, "alloy", 14, (0, 0, 1))
     c.placard_side("Trim", -0.310, 1.740, 0.720, 0.122, 0.026, normal_x=1.0)
 
-    # 4. Bomb-Bay Door & Salvo Switch Box (Aft Port Console, Y = 1.44 .. 1.56)
-    c.box("Bomb bay switch box", (-0.432, 1.500, 0.710), (.088, .122, .042), "black", .005)
-    for k, by in enumerate((1.465, 1.500, 1.535)):
-        c.disk("Bomb switch nut", (-0.432, by, 0.733), .0062, .005, "alloy", 14, (0, 0, 1))
-        c.rod("Bomb switch lever", (-0.432, by, 0.735),
-              (-0.432, by + (.008 if k != 1 else -.008), 0.752), .0026, "alloy", 10)
+    # 4. Bomb Control Panel (Aft Port Console, Y = 1.44 .. 1.56) with release/door lamps & placard
+    c.box("Bomb control panel box", (-0.432, 1.500, 0.710), (.088, .122, .042), "black", .005)
+    c.placard_console("BombPanel", -0.432, 1.509, 0.733, 0.076, 0.076 / 4.2, side=-1)
+    for k, bx in enumerate((-0.452, -0.432, -0.412)):
+        c.disk("Bomb switch nut", (bx, 1.453, 0.733), .0056, .005, "alloy", 14, (0, 0, 1))
+        c.rod("Bomb switch lever", (bx, 1.453, 0.735),
+              (bx, 1.453 + (.008 if k != 1 else -.008), 0.752), .0026, "alloy", 10)
         if k == 2:
-            c.box("Bomb salvo red guard", (-0.432, by, 0.746), (.018, .022, .024), "red", .002)
+            c.box("Bomb salvo red guard", (bx, 1.453, 0.746), (.016, .020, .022), "red", .002)
+    for lx, lmat in ((-0.466, "red"), (-0.398, "yellow")):
+        c.disk("Bomb warning lamp bezel", (lx, 1.453, 0.733), .0048, .004, "alloy", 14, (0, 0, 1))
+        c.disk("Bomb warning lamp lens", (lx, 1.453, 0.737), .0032, .005, lmat, 14, (0, 0, 1))
 
     # =========================================================================
     # STARBOARD CONSOLE: Guarded Electrical Switch & Circuit Breaker Panel,
     # SCR-274N / SCR-522 VHF Command Radio Box, A-12 Demand Oxygen Regulator +
     # Corrugated Hose, Emergency Hydraulic Hand-Pump
     # =========================================================================
-    # 1. Guarded Electrical Switch & Circuit Breaker Panel (Forward Starboard Console, Y = 1.88 .. 2.06)
-    c.box("Electrical breaker chassis", (0.382, 1.970, 0.718), (.118, .178, .054), "frame", .008)
-    c.box("Electrical panel face", (0.382, 1.970, 0.746), (.104, .160, .008), "black", .002)
-    c.placard_console("Electrical", 0.382, 2.044, 0.752, 0.024, 0.092, side=0)
-    for row_i, rx in enumerate((0.356, 0.404)):
-        for col_i in range(5):
-            by = 1.902 + col_i * 0.030
-            c.disk("Breaker collar", (rx, by, 0.751), .0078, .005, "alloy", 16, (0, 0, 1))
-            c.disk("Breaker plunger", (rx, by, 0.757), .0054, .010, "black", 14, (0, 0, 1))
-            c.disk("Breaker cap", (rx, by, 0.763), .0038, .003,
-                   "red" if (row_i == 0 and col_i in (0, 3)) else "ink", 12, (0, 0, 1))
-        c.tube("Breaker guard rail", [
-            (rx - 0.013, 1.892, 0.748), (rx - 0.013, 1.896, 0.769),
-            (rx - 0.013, 2.032, 0.769), (rx - 0.013, 2.036, 0.748),
+    # 1. Distinct Upper & Lower Electrical Switch / Circuit Breaker Panels (Forward Starboard Console)
+    for panel_name, placard_key, cy_panel, py_plac, py_break in (
+        ("Upper electrical panel", "UpperElec", 2.010, 1.984, 2.026),
+        ("Lower electrical panel", "LowerElec", 1.914, 1.888, 1.930),
+    ):
+        c.box(f"{panel_name} chassis", (0.382, cy_panel, 0.718), (.118, .086, .054), "frame", .008)
+        c.box(f"{panel_name} face", (0.382, cy_panel, 0.746), (.104, .076, .008), "black", .002)
+        c.placard_console(placard_key, 0.382, py_plac, 0.752, 0.104 / 4.5, 0.104, side=0)
+        for col_i, bx in enumerate((0.338, 0.360, 0.382, 0.404, 0.426)):
+            c.disk("Breaker collar", (bx, py_break, 0.751), .0072, .005, "alloy", 16, (0, 0, 1))
+            c.disk("Breaker plunger", (bx, py_break, 0.757), .0050, .010, "black", 14, (0, 0, 1))
+            c.disk("Breaker cap", (bx, py_break, 0.763), .0035, .003,
+                   "red" if col_i in (0, 3) else "ink", 12, (0, 0, 1))
+        c.tube(f"{panel_name} guard rail", [
+            (0.326, py_break - 0.014, 0.748), (0.438, py_break - 0.014, 0.748),
+            (0.438, py_break - 0.014, 0.768), (0.326, py_break - 0.014, 0.768),
         ], .0024, "alloy", 2)
 
     # 2. SCR-274N / SCR-522 VHF Command Radio Box (Mid Starboard Console, Y = 1.69 .. 1.86)
@@ -2148,7 +2182,7 @@ def build_consoles(c: HavocShowcaseCockpit, ext: dict) -> None:
         (0.329, 1.647, 0.719), (0.329, 1.609, 0.719),
         (0.329, 1.609, 0.757), (0.329, 1.647, 0.757),
     ], [(0, 1, 2, 3)], "dial")
-    set_card_uvs(oxy_face, lambda vi: c.uv("OxygenFlow", *((0, 0), (1, 0), (1, 1), (0, 1))[vi]))
+    set_card_uvs(oxy_face, lambda vi: c.uv("OxygenPress", *((0, 0), (1, 0), (1, 1), (0, 1))[vi]))
     c.atlas_objects.add(oxy_face)
     c.disk("A-12 auto-mix lever boss", (0.336, 1.572, 0.754), .011, .008, "brass", 18, (1, 0, 0))
     c.disk("A-12 emergency bypass knob", (0.332, 1.572, 0.716), .016, .011, "red", 20, (1, 0, 0))
