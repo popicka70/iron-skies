@@ -18,6 +18,8 @@ internal sealed class TempestCockpit : IHeroCockpit
     private readonly Vector3 _slipCenter;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
     private readonly SpitfireCockpit.CanopyWeatherRig _weatherRig;
+    private readonly StandardMaterial3D? _fuelPressureLamp;
+    private readonly StandardMaterial3D? _powerFailureLamp;
 
     private TempestCockpit(
         Node3D root,
@@ -32,7 +34,27 @@ internal sealed class TempestCockpit : IHeroCockpit
         _slipCenter = moving["SlipBall"].Position;
         _lightingRig = lightingRig;
         _weatherRig = weatherRig;
+        if (root.FindChild("FuelPressureWarningLamp", true, false) is MeshInstance3D fuelLamp)
+        {
+            _fuelPressureLamp = CreateLamp(new Color("#c62f22"));
+            fuelLamp.MaterialOverride = _fuelPressureLamp;
+            fuelLamp.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
+        if (root.FindChild("PowerFailureWarningLamp", true, false) is MeshInstance3D powerLamp)
+        {
+            _powerFailureLamp = CreateLamp(new Color("#c62f22"));
+            powerLamp.MaterialOverride = _powerFailureLamp;
+            powerLamp.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
     }
+
+    private static StandardMaterial3D CreateLamp(Color colour) => new()
+    {
+        AlbedoColor = colour.Darkened(0.65f),
+        Roughness = 0.32f,
+        Emission = colour,
+        EmissionEnergyMultiplier = 0.62f,
+    };
 
     public Node3D Root { get; }
 
@@ -153,6 +175,16 @@ internal sealed class TempestCockpit : IHeroCockpit
         // The sim has one fuel store; project its fraction onto the main-tank scale.
         double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
         SetAngle("NeedleFuel", Linear(76 * fraction, 0, 76));
+        // The sim exposes no fuel-pressure or generator-failure channel; proxy both warning
+        // lights with engine stopped/low rpm (AP 2458C Fig. 1 items 24-25).
+        if (_fuelPressureLamp is not null)
+        {
+            _fuelPressureLamp.EmissionEnabled = sim.EngineRpm < 300.0;
+        }
+        if (_powerFailureLamp is not null)
+        {
+            _powerFailureLamp.EmissionEnabled = sim.EngineRpm < 300.0;
+        }
     }
 
     private void SetAngle(string name, float clockwiseDegrees) =>

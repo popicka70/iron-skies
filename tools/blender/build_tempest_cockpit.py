@@ -151,7 +151,6 @@ TEMPEST_DIALS: dict[str, tuple] = {
         (-135, -67.5, 0, 67.5, 135),
         4,
     ),
-    "Clock": ("MK IIIC", "8 DAYS", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
     "Volts": ("VOLTS", "24V D.C.", (0, 10, 20, 30), (-135, -45, 45, 135), 5),
     "OxygenGauge": ("OXYGEN", "LB / SQ IN", (0, 50, 100, 150, 200), (-135, -67.5, 0, 67.5, 135), 5),
 }
@@ -196,6 +195,8 @@ STATIC_POINTERS: dict[str, float] = {
 # Authentic British Air Ministry & Hawker Tempest V (Sabre IIA/IIB) placards: (line1, line2, aspect, style)
 TEMPEST_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Sight": ("GYRO GUNSIGHT MK IIE", "SPAN  ·  RANGE  ·  DIMMER", 2.9, "dark"),
+    "FuelLamp": ("FUEL PRESSURE", "WARNING", 3.3, "red"),
+    "PowerLamp": ("POWER FAILURE", "WARNING", 3.3, "red"),
     "Gear": ("UNDERCARRIAGE", "DOWN  ·  UP  ·  DOWN", 5.05, "dark"),
     "Armament": ("4×20mm HISPANO MK V", "SAFE · GUNS · CAMERA", 4.09, "dark"),
     "Power": ("THROTTLE / R.P.M.", "BOOST CUT-OUT · SLOW", 3.4, "dark"),
@@ -299,7 +300,7 @@ def generate_tempest_atlas(path: str) -> None:
             fsize = 34 if len(marks) <= 7 else (28 if len(marks) <= 10 else 24)
             num_r = 152 if len(marks) <= 10 else 158
             draw.text(dial_pt(angle, num_r), str(mark), font=fonts[fsize], fill=ink, anchor="mm")
-            if j + 1 < len(angles) or name in {"Altitude", "Compass", "Clock"}:
+            if j + 1 < len(angles) or name in {"Altitude", "Compass"}:
                 end = angles[j + 1] if j + 1 < len(angles) else (angles[0] + 360)
                 if end > angle and divisions > 1:
                     sub_divs = 2 if (name == "Rpm" and j == len(angles) - 2) else divisions
@@ -382,12 +383,6 @@ def generate_tempest_atlas(path: str) -> None:
             px0, py0 = dial_pt(pa + 180, 38)
             draw.line((px0, py0, px1, py1), fill=ink, width=8)
             draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(34, 38, 34), outline=ink, width=3)
-        elif name == "Clock":
-            for ang, r_l, w_l in ((306.0, 120, 10), (68.0, 168, 7), (18.0, 192, 3)):
-                draw.line((c, c, *dial_pt(ang, r_l)), fill=ink, width=w_l)
-            draw.ellipse((c - 13, c - 13, c + 13, c + 13), fill=(34, 38, 34), outline=ink, width=3)
-            draw.ellipse((c - 48, c + 44, c + 48, c + 140), outline=muted, width=3)
-            draw.line((c, c + 92, c + 20, c + 68), fill=ink, width=4)
 
         _draw_radial_bezel_shadow(tile, c)
         paste_tile(idx, tile)
@@ -1866,7 +1861,6 @@ def build_panel_and_sight(c: TempestShowcaseCockpit) -> None:
         ("OilTemp", .222, .278, .030, "needle", "bakelite_brown"),
         ("Volts", .296, .264, .023, None, "black"),
         # Port Utility & Pneumatic Group (zero overlapping gauges!)
-        ("Clock", -.226, .524, .030, None, "black"),
         ("BrakeAir", -.226, .402, .030, None, "bakelite_brown"),
         ("OxygenGauge", -.298, .366, .027, None, "black"),
     )
@@ -1880,6 +1874,24 @@ def build_panel_and_sight(c: TempestShowcaseCockpit) -> None:
 
     # Live SlipBall seated in Turn & Bank curved raceway (moves +/-0.023 X, +0.005 Y in TempestCockpit.cs)
     c.live.append(c.disk("SlipBall", (.112, .478, .361), .0042, .005, "ink", 18))
+
+    # AP 2458C Fig. 1 item 3: watch holder (not a panel clock) at the old clock position.
+    c.box("Watch holder backing plate", (-.226, .506, .524), (.054, .010, .060), "frame", .003)
+    c.box("Watch holder leather pad", (-.226, .499, .524), (.044, .006, .050), "leather", .002)
+    c.strip("Watch holder leather strap", (-.226, .495, .500), (-.226, .495, .548), .012, .003, "leather")
+    c.disk("Watch holder brass buckle", (-.226, .493, .524), .008, .004, "brass", 16)
+    for sx in (-.241, -.211):
+        c.screw((sx, .492, .546), .0022)
+
+    # AP 2458C Fig. 1 items 24-25: fuel-pressure and power-failure warning lights (port upper sub-panel).
+    for lamp_name, lz, pkey, pz in (
+        ("FuelPressureWarningLamp", .523, "FuelLamp", .523),
+        ("PowerFailureWarningLamp", .493, "PowerLamp", .493),
+    ):
+        c.disk(lamp_name + " bezel", (-.304, .492, lz), .0072, .006, "steel", 16)
+        lamp = c.disk(lamp_name, (-.304, .486, lz), .0048, .006, "red", 16)
+        c.live.append(lamp)
+        c.placard_front(pkey, -.278, .505, pz, .046, .014)
 
     # 4. Upper Service Ledge & Undercarriage Indicator Box (center brow above 6-pack, cleanly below Gyro sight!)
     c.plate("Upper service ledge", [(-.164, .560), (.164, .560), (.150, .626), (-.150, .626)], .498, .016, "blind", .004)

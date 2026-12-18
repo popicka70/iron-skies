@@ -32,6 +32,10 @@
 - Transcribe p32/p34 plate placards and confirm altimeter (1000-ft drum), clock/watch holder, voltmeter and warning-light positions.
 - Resolve exact gunsight mark.
 
+## Fix status
+
+**2026-12-18 (Spec 0055 Step 6):** Fixed in the hero cockpit: added `FuelPressureWarningLamp` and `PowerFailureWarningLamp` with red warning placards, replaced the erroneous 8-day clock with the AP 2458C watch holder, and updated `cockpit_geometry.toml` for the split bubble hood. Atlas/GLB rebuilt and geometry/smoke gates passed. Sight mark (`Mk IIE`) remains unverified; no usable open Tempest V interior photo yet.
+
 ## Source register (primary / open)
 
 - Manual: `AP2458C_Tempest_V_Pilot_Notes_Jul1944.pdf` — https://stephentaylorhistorian.com/wp-content/uploads/2020/04/tempestv-pilotnotes.pdf
