@@ -18,7 +18,8 @@ detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
     "*glass*", "Limits", "Pedestal", "Trim", "GearFlap",
     "GearLamps", "JumpSignal", "Overhead", "FuelHyd", "Radio", "Oxygen",
-    "Lubber*", "Pointer*", "Altimeter*"
+    "Autopilot", "Autopilot *", "FuelSelector", "Fuel selector *", "Warning",
+    "Engine warning*", "Lubber*", "Pointer*", "Altimeter*"
 ]
 whitelist = { "ReflectorPane*" = "Unarmed transport: hidden eye-line reference quad flush on port windscreen (no reflector gunsight; hidden at runtime in FighterCockpit.cs)", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 

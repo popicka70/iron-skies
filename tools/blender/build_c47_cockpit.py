@@ -108,8 +108,8 @@ FWD_FIREWALL_Y = 5.505
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "c47"
 ART_PX = 512
 
@@ -155,10 +155,26 @@ C47_DIALS: dict[str, tuple] = {
                      (-135, -67.5, 0, 67.5, 135), 5),
     "OilPressRight": ("OIL PRESS R", "P.S.I.", (0, 25, 50, 75, 100),
                       (-135, -67.5, 0, 67.5, 135), 5),
-    "FuelPress": ("FUEL PRESS", "P.S.I.", (0, 5, 10, 15, 20, 25),
+    "FuelPress": ("FUEL PRESS L", "P.S.I.", (0, 5, 10, 15, 20, 25),
                   tuple(-135 + 270 * i / 5 for i in range(6)), 5),
+    "FuelPressRight": ("FUEL PRESS R", "P.S.I.", (0, 5, 10, 15, 20, 25),
+                       tuple(-135 + 270 * i / 5 for i in range(6)), 5),
     "FuelQty": ("FUEL QTY", "U.S. GAL", (0, 200, 400, 600, 800),
                 (-135, -67.5, 0, 67.5, 135), 4),
+    "FuelAux": ("AUX TANK", "U.S. GAL", (0, 50, 100, 150, 200),
+                (-135, -67.5, 0, 67.5, 135), 5),
+    # TO 1C-47-1 Fig. 1-11 / 1-12 additions: brake, temperatures, flap, RMI & autopilot indicators
+    "BrakePress": ("BRAKE PRESS", "P.S.I.", (0, 250, 500, 750, 1000),
+                   (-135, -67.5, 0, 67.5, 135), 5),
+    "FreeAir": ("FREE AIR TEMP", "°C", (-40, -20, 0, 20, 40, 60),
+                (-135, -81, -27, 27, 81, 135), 5),
+    "CarbAir": ("CARB AIR TEMP", "°C", (-40, -20, 0, 20, 40, 60),
+                (-135, -81, -27, 27, 81, 135), 5),
+    "FlapPos": ("WING FLAPS", "UP / DOWN", ("UP", "1/4", "1/2", "3/4", "DN"),
+                (-135, -67.5, 0, 67.5, 135), 5),
+    "RMI": ("", "", (), (), 1),
+    "AutopilotDir": ("", "", (), (), 1),
+    "AutopilotAtt": ("", "", (), (), 1),
     "Suction": ("SUCTION", "IN. HG", (0, 2, 4, 6, 8, 10),
                 tuple(-135 + 270 * i / 5 for i in range(6)), 4),
     "Hydraulic": ("HYD PRESS", "P.S.I.", (0, 500, 1000, 1500),
@@ -188,7 +204,12 @@ C47_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "OilPressLeft": [(-135, -54, (202, 46, 36)), (27, 108, (58, 152, 68))],
     "OilPressRight": [(-135, -54, (202, 46, 36)), (27, 108, (58, 152, 68))],
     "FuelPress": [(-135, -70, (202, 46, 36)), (-16, 48, (58, 152, 68))],
+    "FuelPressRight": [(-135, -70, (202, 46, 36)), (-16, 48, (58, 152, 68))],
     "FuelQty": [(-135, -96, (202, 46, 36))],
+    "FuelAux": [(-135, -90, (202, 46, 36))],
+    "BrakePress": [(-18, 63, (58, 152, 68))],
+    "FreeAir": [(-45, 45, (58, 152, 68))],
+    "CarbAir": [(-27, 27, (58, 152, 68))],
     "Suction": [(-34, -20, (58, 152, 68))],
     "Hydraulic": [(-18, 45, (58, 152, 68))],
 }
@@ -227,6 +248,9 @@ C47_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Overhead": ("EYEBROW IGNITION · DE-ICE · LIGHTS", "MAG L/R · START · BOOST · PITOT · NAV", 13.44, "dark"),
     "FuelHyd": ("PORT HYDRAULIC & FUEL", "HAND PUMP · EMERG BRAKE · FUEL SEL", 3, "red"),
     "Radio": ("SCR-522 VHF  /  BC-348-N HF", "A · B · C · D · COMMAND · INTERPHONE", 4.42, "dark"),
+    "Autopilot": ("C-1 AUTOPILOT CONTROL", "ENGAGE · TURN · SENSITIVITY · RELEASE", 4.8, "dark"),
+    "FuelSelector": ("FUEL INDICATOR SELECTOR", "MAIN · AUX · OFF", 4.2, "dark"),
+    "Warning": ("ENGINE FIRE · CHT · DOOR OPEN", "FIRE L/R · CRITICAL TEMP · DOOR", 4.6, "red"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(C47_DIALS)}
@@ -289,6 +313,7 @@ def generate_c47_atlas(path: str) -> None:
         "Airspeed", "Horizon", "Climb", "Altitude", "AltitudeThousands",
         "Direction", "Compass", "TurnBank", "Clock",
         "RpmLeft", "RpmRight", "BoostLeft", "BoostRight",
+        "RMI", "AutopilotDir", "AutopilotAtt",
     }
 
     for idx, (name, spec) in enumerate(C47_DIALS.items()):
@@ -363,7 +388,7 @@ def generate_c47_atlas(path: str) -> None:
         if name in USAAF_AN_CODES:
             draw.text((c, 404), USAAF_AN_CODES[name], font=fonts[16], fill=(122, 126, 114), anchor="mm")
 
-        if name == "Horizon":
+        if name in {"Horizon", "AutopilotAtt"}:
             # Static pitch horizon & miniature wings (covered by live HorizonBall on pilot gauge,
             # cleanly visible on co-pilot duplicate artificial horizon!)
             draw.pieslice((c - 186, c - 186, c + 186, c + 186), 180, 360, fill=(46, 62, 78))
@@ -380,8 +405,10 @@ def generate_c47_atlas(path: str) -> None:
                 r_in = 184 if ang == 0 else 194
                 draw.line((dial_pt(ang, 214), dial_pt(ang, r_in)), fill=ink, width=w)
             draw.polygon([(c, 50), (c - 10, 68), (c + 10, 68)], fill=ink)
+            if name == "AutopilotAtt":
+                draw.text((c, 366), "AUTOPILOT ATTITUDE", font=fonts[18], fill=muted, anchor="mm")
 
-        elif name == "Direction":
+        elif name in {"Direction", "AutopilotDir"}:
             draw.rounded_rectangle((96, 150, 416, 336), radius=18, fill=(28, 32, 32), outline=muted, width=5)
             # Crisp Sperry directional gyro drum tape marks (covered by live DirectionCard on pilot gauge,
             # cleanly visible on co-pilot duplicate directional gyro!)
@@ -391,12 +418,28 @@ def generate_c47_atlas(path: str) -> None:
             for gx_sub in range(-132, 133, 22):
                 draw.line((c + gx_sub, 198, c + gx_sub, 214), fill=muted, width=3)
             draw.line((c, 156, c, 196), fill=(228, 178, 52), width=6)
+            if name == "AutopilotDir":
+                draw.text((c, 366), "AUTOPILOT DIR", font=fonts[18], fill=muted, anchor="mm")
 
         elif name == "Compass":
             draw.ellipse((c - 126, c - 126, c + 126, c + 126), outline=(66, 72, 68), width=2)
             for ang in (0, 90, 180, 270):
                 draw.line((dial_pt(ang, 126), dial_pt(ang, 48)), fill=(110, 116, 108), width=3)
             draw.line((dial_pt(0, 134), dial_pt(0, 42)), fill=(238, 228, 176), width=6)
+
+        elif name == "RMI":
+            draw.ellipse((c - 174, c - 174, c + 174, c + 174), outline=(66, 72, 68), width=3)
+            draw.ellipse((c - 126, c - 126, c + 126, c + 126), outline=muted, width=2)
+            for ang, glbl in ((0, "N"), (90, "E"), (180, "S"), (270, "W")):
+                gx, gy = dial_pt(ang, 146)
+                draw.text((gx, gy), glbl, font=fonts[30], fill=ink, anchor="mm")
+            for deg in range(0, 360, 30):
+                draw.line((dial_pt(deg, 174), dial_pt(deg, 156)), fill=muted, width=4)
+            for ang, col in ((32, (232, 190, 64)), (212, (86, 186, 110))):
+                draw.line((dial_pt(ang + 180, 34), dial_pt(ang, 132)), fill=col, width=7)
+                draw.polygon([dial_pt(ang, 156), dial_pt(ang - 6, 124), dial_pt(ang + 6, 124)], fill=col)
+            draw.text((c, 366), "RADIO MAG IND", font=fonts[18], fill=muted, anchor="mm")
+            draw.ellipse((c - 13, c - 13, c + 13, c + 13), fill=(36, 38, 36), outline=ink, width=3)
 
         elif name == "TurnBank":
             for tx in (c - 72, c, c + 72):
@@ -424,7 +467,8 @@ def generate_c47_atlas(path: str) -> None:
             draw.line((c, 58, c, 240), fill=(214, 58, 42), width=5)
             draw.ellipse((c - 24, c - 24, c + 24, c + 24), fill=(42, 46, 44), outline=ink, width=3)
 
-        elif name in {"OilPressLeft", "OilPressRight", "FuelPress", "FuelQty", "Suction", "Hydraulic", "Clock"}:
+        elif name in {"OilPressLeft", "OilPressRight", "FuelPress", "FuelPressRight", "FuelAux",
+                      "BrakePress", "FreeAir", "CarbAir", "Suction", "Hydraulic", "Clock"}:
             if name == "Clock":
                 draw.text((c, 168), "USAAF", font=fonts[20], fill=muted, anchor="mm")
                 draw.ellipse((c - 48, c + 44, c + 48, c + 140), outline=muted, width=3)
@@ -436,12 +480,11 @@ def generate_c47_atlas(path: str) -> None:
                 draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 36), outline=ink, width=3)
             else:
                 ang_park = {
-                    "OilPressLeft": 56.0,
-                    "OilPressRight": 58.0,
-                    "FuelPress": 22.0,
-                    "FuelQty": 74.0,
-                    "Suction": -27.0,
-                    "Hydraulic": 18.0,
+                    "OilPressLeft": 56.0, "OilPressRight": 58.0,
+                    "FuelPress": 22.0, "FuelPressRight": 22.0,
+                    "FuelAux": 72.0, "BrakePress": 42.0,
+                    "FreeAir": 0.0, "CarbAir": -6.0,
+                    "Suction": -27.0, "Hydraulic": 18.0,
                 }[name]
                 px1, py1 = dial_pt(ang_park, 174)
                 px0, py0 = dial_pt(ang_park + 180, 36)
@@ -2130,36 +2173,63 @@ def build_panel(c: SkytrainShowcaseCockpit, ext: dict) -> None:
     for name, ix, iz, ir, action, tile_key, fmat in engine_dials:
         c.instrument(name, ix, PANEL_Y - .002, iz, ir, action, tile=tile_key, flange_mat=fmat)
 
-    # Secondary twin-engine pressure gauges (Oil Press L/R, Fuel Press, Fuel Qty, Suction, Hydraulic)
-    # & Co-Pilot Duplicate Flight Instruments (X in [+0.12, +0.58])
+    # Secondary twin-engine gauges, co-pilot flight instruments, RMI/autopilot indicators & fuel/brake/temps
     copilot_dials = (
-        ("OilPressLeft", 0.122, 1.028, 0.028, None, "OilPressLeft", "frame"),
-        ("OilPressRight", 0.194, 1.028, 0.028, None, "OilPressRight", "frame"),
-        ("FuelPress", 0.122, 0.962, 0.028, None, "FuelPress", "frame"),
-        ("FuelQty", 0.194, 0.962, 0.028, None, "FuelQty", "frame"),
-        ("Suction", 0.122, 0.896, 0.028, None, "Suction", "frame"),
-        ("Hydraulic", 0.194, 0.896, 0.028, None, "Hydraulic", "frame"),
-        ("Clock", 0.158, 0.830, 0.026, None, "Clock", "frame"),
-        # Co-pilot duplicate flight cluster (centered around COPILOT_X = +0.340..+0.520)
-        ("CopilotAirspeed", 0.292, 1.012, 0.035, None, "Airspeed", "frame"),
-        ("CopilotHorizon", 0.386, 1.012, 0.037, None, "Horizon", "frame"),
-        ("CopilotClimb", 0.478, 1.006, 0.034, None, "Climb", "frame"),
-        ("CopilotAltimeter", 0.292, 0.916, 0.035, None, "Altitude", "frame"),
-        ("CopilotGyro", 0.386, 0.916, 0.035, None, "Direction", "frame"),
-        ("CopilotTurnBank", 0.478, 0.916, 0.034, None, "TurnBank", "frame"),
+        # Row 1
+        ("OilPressLeft", 0.145, 1.015, 0.025, None, "OilPressLeft", "frame"),
+        ("OilPressRight", 0.215, 1.015, 0.025, None, "OilPressRight", "frame"),
+        ("CopilotAirspeed", 0.285, 1.015, 0.025, None, "Airspeed", "frame"),
+        ("CopilotHorizon", 0.355, 1.015, 0.025, None, "Horizon", "frame"),
+        ("CopilotClimb", 0.425, 1.015, 0.025, None, "Climb", "frame"),
+        ("AutopilotAtt", 0.495, 1.015, 0.025, None, "AutopilotAtt", "frame"),
+        # Row 2
+        ("FuelPress", 0.145, 0.951, 0.025, None, "FuelPress", "frame"),
+        ("FuelPressRight", 0.215, 0.951, 0.025, None, "FuelPressRight", "frame"),
+        ("CopilotAltimeter", 0.285, 0.951, 0.025, None, "Altitude", "frame"),
+        ("CopilotGyro", 0.355, 0.951, 0.025, None, "Direction", "frame"),
+        ("CopilotTurnBank", 0.425, 0.951, 0.025, None, "TurnBank", "frame"),
+        ("AutopilotDir", 0.495, 0.951, 0.025, None, "AutopilotDir", "frame"),
+        # Row 3
+        ("Fuel", 0.145, 0.887, 0.025, "needle", "FuelQty", "frame"),
+        ("FuelAux", 0.215, 0.887, 0.025, None, "FuelAux", "frame"),
+        ("Suction", 0.285, 0.887, 0.025, None, "Suction", "frame"),
+        ("Hydraulic", 0.355, 0.887, 0.025, None, "Hydraulic", "frame"),
+        ("RMI", 0.425, 0.887, 0.025, None, "RMI", "frame"),
+        ("Flap", 0.495, 0.887, 0.025, "needle", "FlapPos", "frame"),
+        # Row 4
+        ("BrakePress", 0.145, 0.823, 0.025, None, "BrakePress", "frame"),
+        ("FreeAir", 0.215, 0.823, 0.025, None, "FreeAir", "frame"),
+        ("CarbAir", 0.285, 0.823, 0.025, None, "CarbAir", "frame"),
+        ("Clock", 0.355, 0.823, 0.025, None, "Clock", "frame"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in copilot_dials:
         c.instrument(name, ix, PANEL_Y - .002, iz, ir, action, tile=tile_key, flange_mat=fmat)
 
-    # Co-pilot lower de-icer / fuel-booster / oil-dilution / carb-heat toggle strip (X = 0.380, Z = 0.822)
-    c.box("Co-pilot switch plate", (0.380, PANEL_Y - .010, 0.822), (.260, .022, .058), "black", .004)
-    for k in range(7):
-        sx = 0.272 + k * 0.036
-        c.disk("Co-pilot switch nut", (sx, PANEL_Y - .022, 0.822), .0054, .005, "steel", 14)
-        c.rod("Co-pilot toggle dolly", (sx, PANEL_Y - .024, 0.822),
-              (sx, PANEL_Y - .038, 0.830 if k % 2 == 0 else 0.814), .0022, "alloy", 10)
-        if k in (0, 1):
-            c.box("Fuel booster switch guard", (sx, PANEL_Y - .030, 0.826), (.014, .016, .022), "red", .002)
+    # Engine fire / critical-temperature / door-open warning lamp box (row 4 right)
+    c.box("Engine warning lamp box", (0.463, PANEL_Y - .014, 0.823), (.130, .028, .054), "frame", .004)
+    c.placard_front("Warning", 0.463, PANEL_Y - .030, 0.833, 0.120, 0.120 / 4.6)
+    for wx, wmat in ((0.412, "red"), (0.442, "red"), (0.472, "amber"), (0.502, "yellow")):
+        c.disk("Warning lamp bezel", (wx, PANEL_Y - .029, 0.807), .0056, .004, "steel", 14)
+        c.disk("Warning lamp lens", (wx, PANEL_Y - .032, 0.807), .0038, .004, wmat, 14)
+
+    # Lower starboard apron: C-1 autopilot control panel; lower port apron: fuel indicator selector panel
+    c.box("Autopilot control panel", (0.420, PANEL_Y - .012, 0.727), (.170, .030, .070), "frame", .005)
+    c.placard_front("Autopilot", 0.420, PANEL_Y - .030, 0.744, 0.150, 0.150 / 4.8)
+    for k, kx in enumerate((0.360, 0.420, 0.480)):
+        c.disk("Autopilot knob bezel", (kx, PANEL_Y - .030, 0.708), .0082, .005, "steel", 16)
+        c.disk("Autopilot control knob", (kx, PANEL_Y - .034, 0.708), .0058, .008, "black", 16)
+        c.box("Autopilot knob pointer", (kx, PANEL_Y - .040, 0.713), (.0032, .004, .010), "alloy", .001)
+    for k, tx in enumerate((0.384, 0.456)):
+        c.disk("Autopilot toggle nut", (tx, PANEL_Y - .032, 0.708), .0048, .005, "steel", 12)
+        c.rod("Autopilot toggle", (tx, PANEL_Y - .034, 0.708),
+              (tx, PANEL_Y - .047, 0.715 if k == 0 else 0.701), .0022, "alloy", 10)
+
+    c.box("Fuel selector and indicator panel", (-0.420, PANEL_Y - .012, 0.727), (.150, .030, .070), "frame", .005)
+    c.placard_front("FuelSelector", -0.420, PANEL_Y - .030, 0.744, 0.132, 0.132 / 4.2)
+    for k, fx in enumerate((-0.452, -0.388)):
+        c.disk("Fuel selector bezel", (fx, PANEL_Y - .030, 0.708), .0082, .005, "steel", 16)
+        c.disk("Fuel selector knob", (fx, PANEL_Y - .034, 0.708), .0058, .008, "black", 16)
+        c.box("Fuel selector pointer", (fx, PANEL_Y - .040, 0.713), (.0032, .004, .010), "alloy", .001)
 
     # 4. Sculpted Center-Mullion Magnetic Whiskey Compass Housing & Cast Yoke Bracket (IL-2 ref c47/01!)
     v_post_mid = Vector(grid_ext[2][7])  # Midpoint of center V-pillar (X=0, Y~5.07, Z~1.44)
