@@ -1,6 +1,6 @@
 # 0055 — Cockpit Reference Corrections Across the Fleet
 
-**Status:** active (research complete; fixing one cockpit per merge)
+**Status:** complete (all queue steps closed; residual source gaps recorded in dossiers)
 **Updated:** 2026-12-18
 **Area:** aircraft art, rendering, tools, docs
 
@@ -17,7 +17,7 @@ Fix the factual instrument-fit, range, unit, warning-light, sight and panel-layo
 - Research: `docs/research/cockpit-reference-research/` (26 dossiers, `instrument-behaviour.md`, fleet findings) and the local git-ignored library `reference-photos/cockpit-research/` (`manifest.json`, 99 open photos, 30 manual PDFs + 6 extracts, 94 diagrams, 33 video frames, 9 clips, reference-only items separated).
 - All 26 aircraft ship hero cockpit builders (`tools/blender/build_*_cockpit.py`) and GLBs under `game/assets/aircraft/<id>/model/`.
 - The research audit found cloned generic panels (`b17g`/`b24j`, `lancaster-b1`/`halifax-b3`, `he111-h16`/`ju88-a4`, `b25j`/`b26b`/`c47`/`a20g`), wrong ranges/units (Bf 109 K-4 ASI 100–750 vs 100–900 km/h; Ar 234 tachometer ranges; Ar 234 missing gas pressure), missing instruments (AFN-2, prop-pitch indicator, low-fuel light, Spitfire XIV voltmeter/tab indicator, P-38J suction/carb-temp/ammeters/second fuel gauge, bomber warning/engine gauges), sight contradictions (P-47 K-14A hardware vs N-9 atlas; Spitfire XIV Mk IID vs Mk IIE placard), and misplaced Bf 110 G-4 radar scope.
-- No implementation changes have been made yet beyond this spec.
+- **Closure (2026-12-18):** all 14 queue steps are complete — 26 aircraft dossiers carry Fix status, every fixed cockpit has a rebuilt GLB/atlas, card audit 0 problems, per-aircraft geometry gate result recorded (0 defects except recorded Spec 0016 baselines for P-51D 54, Me 262 233 and Mosquito 353), smoke test green, and `FighterCockpit.cs` node contracts updated for the affected fits (`Fit.Bf109K4`, `UsBomberMovingNodes`, `TwinUtilityMovingNodes`).
 
 ## Requirements and Constraints
 
@@ -44,7 +44,7 @@ Fix the factual instrument-fit, range, unit, warning-light, sight and panel-layo
 11. [x] **Step 11 — Medium bombers/transport (B-25J, B-26B, A-20G, C-47) (2026-12-18):** B-25J: Fig. 18 front/rear/aux fuel, fuel pressure L/R, brake pressure, free-air/carb-air temp, PDI, live flap, gun-sight rheostat, full co-pilot 6-pack, bomb warning lamps; 7×7 atlas; `Fit.Mitchell` live `NeedleFuel`/`NeedleFlap`. B-26B: AN 01-35EB-1 Fig. 55 oil-pressure scale 0–100 → 0–200 psi, fuel pressure 0–25 and cowl-flap gauges, auxiliary fuel/brake/temp/PDI/flap/sight/co-pilot/bomb items; layout provisional pending the missing main panel key; `Fit.Marauder` live `NeedleFuel`/`NeedleFlap`. A-20G: corrected oxygen pressure vs flow blinker, added live flap, aux fuel, brake pressure, gun selector/bomb control/fuel selector/upper & lower electrical panels; `Fit.Havoc` live `NeedleFuel`/`NeedleFlap`. C-47: dual fuel pressure L/R, auxiliary fuel + selector, brake pressure, free/carb-air temps, live flap, RMI, autopilot attitude/directional indicators with C-1 control panel, engine fire/CHT/door warning lamps; `Fit.Skytrain` live `NeedleFuel`/`NeedleFlap`. All four use 7×7 atlases, card audits 0 problems, geometry gates 0 defects and smoke tests/C# builds green; `TwinUtilityMovingNodes` now covers all four while other twin fits remain on `PistonTwinMovingNodes`. Open: B-26B main panel key; A-20G sight/armament fit; B-25J armament/sight fit; C-47A-vs-D avionics detail.
 12. [x] **Step 12 — RAF/Luftwaffe twins & heavies (Lancaster, Halifax, Ju 88, He 111) (2026-12-18):** Lancaster B.I: AP 2062A p24 flight-engineer board with four tank-contents gauges, a fifth row of four oil-pressure gauges, ammeter, flap/volts/bus dials, split from the port pilot blind-flying/gear/flap/trim station. Halifax B.III: AP 1719C Fig. 1 pilot oxygen-flow/brakes/air-temp/autopilot-pressure gauges and Fig. 3 four fuel-contents + fifth-row oil-pressure engineer gauges. He 111 H-16: Teil 9A p12 Fernkurs, FuG 101 El-Höhenmesser, Zielflug, Notwende, Kurszeiger and Kurs/Staurohr warning lamps. Ju 88 A-4: differentiated from He 111 with oil/fuel pressure gauges and oxygen-flow monitor on the Jumo engine/cockpit sub-panel plus 7×7 atlas (placement provisional — Ju 88 Teil 9A still unobtained). All four builders use 7×7 atlases, card audits 0 problems, geometry gates 0 defects and smoke tests green.
 13. [x] **Step 13 — Remaining fighters (Bf 109 G-6, Fw 190 A-8/D-9, Bf 110 G-4, Me 262, Mosquito, Spitfire IX, Typhoon) (2026-12-18):** Bf 110 G-4: removed pilot-station FuG 220 SN-2 CRT/`RadarScope` tile and R6 label, replaced with non-CRT FuG 16ZY/FuG 220 control box. Me 262 A-1a: removed EZ 42 claim from Revi 16B placard and deleted unverified `NozzlePos` gauge/tile (gate unchanged at recorded 233 baseline). Bf 109 G-6: added AFN-2 homing indicator replacing unused OxygenFlow tile, fixed split Erla-hood geometry config (0 defects). Fw 190 A-8: extended ASI to 750 with 900 overlap, removed Turn/PropPitch, added OxygenFlow, fixed split sliding-hood config (0 defects). Fw 190 D-9: added OxygenFlow, fixed split sliding-hood config (0 defects); EZ 42 late fit retained/open. Mosquito FB VI: added fuel-pressure and immersed-pump warning lamps (gate unchanged at recorded 353 baseline). Spitfire LF Mk IX: verified existing AP 1565J Mk II* panel (0 defects, no geometry delta). Typhoon Ib: fixed split sliding-hood geometry config (0 defects). All card audits and smoke tests green; remaining variant/source gaps recorded in dossiers.
-14. [ ] **Step 14 — Final wiki/gates:** update cockpit wiki/research notes as each aircraft closes; final fleet check.
+14. [x] **Step 14 — Final wiki/gates (2026-12-18):** all 26 dossiers carry Fix status; `docs/wiki/cockpits-and-optics.md` carries the per-type panel lessons and source-backed fit rules; final checks on merged `main`: `dotnet test tests/IronSkies.FlightModel.Tests -c Release` 2990 passed / 0 failed, `dotnet build game/IronSkies.Game.csproj` 0 warnings / 0 errors, `check_docs.py`, `check_file_sizes.py`, `check_licenses.py` all pass, `tools/run_gates.sh --quick` pass.
 
 ## Acceptance and Verification
 
@@ -59,14 +59,14 @@ Per fixed cockpit (in the feature worktree):
 
 ## Risks and Decisions
 
-- Shared `Fit` branches in `FighterCockpit.cs`: Bf 109 G-6 and K-4 currently share `Fit.Bf109`; the K-4 needs its own ASI scale/sweep, so add a distinct fit or per-aircraft range selection without changing shared G-6 behaviour.
+- Shared `Fit` branches in `FighterCockpit.cs`: resolved for the K-4 via the dedicated `Fit.Bf109K4` 100–900 km/h sweep (G-6 keeps `Fit.Bf109`); the four twin/transport fits with live fuel/flap bindings use `TwinUtilityMovingNodes` while other twin fits stay on `PistonTwinMovingNodes`.
 - Some research findings are variant-dependent (Spitfire Mk XIV sight mark, Fw 190 D-9 EZ 42, B-25/B-26 sight/armament fit, P-47 K-14A vs N-9). Implement the documented primary-source fit for the modelled aircraft; where the source is silent, keep a parked/labelled placeholder and leave the item open in the dossier rather than inventing a scale.
 - Large bomber panel reworks touch many moving nodes; split builder/C# changes into the smallest coherent cockpit commit while keeping each aircraft's GLB contract valid.
 
 ## Remaining Work
 
-- Step 13 in progress: Bf 110 G-4 done; Bf 109 G-6, Fw 190 A-8, Fw 190 D-9, Me 262, Mosquito, Spitfire IX and Typhoon remain, then Step 14 final wiki/gates.
-- Missing primary sources from the research remain deferred: B-24J AN 01-5EE-1, Fw 190 A-8/D-9 primary manuals, Bf 110 G-4 flight manual, Ju 88 A-4 Teil 9A, Bf 109 G-6/K-4 exact panel keys, usable open Tempest V/Mosquito interior photos, Halifax flight-engineer panel photo.
+- No implementation steps remain in Spec 0055; deferred source gaps are tracked per dossier: B-24J AN 01-5EE-1, B-26B main panel key, Fw 190 A-8/D-9 primary manuals, Bf 110 G-4 flight manual, Ju 88 A-4 Teil 9A, Bf 109 G-6 exact panel key, usable open Tempest V/Mosquito interior photos, Halifax flight-engineer panel photo, plus variant fit confirmations (B-25J/A-20G sight & armament, C-47A-vs-D avionics, Spitfire IX Mk IID vs Mk II*, Typhoon sight mark).
+- Missing primary sources from the research remain deferred as above; no source was invented to close an open item.
 
 ## Changelog
 
@@ -101,3 +101,4 @@ Per fixed cockpit (in the feature worktree):
 - 2026-12-18 — Spitfire LF Mk IX verified (Spec 0055 Step 13): existing Mk II*/AP 1565J panel already conforms; build/gate 0 defects, smoke green; no code delta, open variant items recorded.
 - 2026-12-18 — Typhoon Mk Ib fixed (Spec 0055 Step 13): fixed split sliding-hood geometry config (`CanopyHoodGlass`/`CanopyHoodFrame`); verified panel/Mk II sight; geometry gate 0 defects, smoke test green.
 - 2026-12-18 — Spec 0055 Step 13 complete: Bf 109 G-6, Fw 190 A-8, Fw 190 D-9, Bf 110 G-4, Me 262 A-1a, Mosquito FB VI, Spitfire LF Mk IX and Typhoon Mk Ib closed/verified.
+- 2026-12-18 — Spec 0055 Step 14 complete: final wiki/research closure; all 26 dossiers carry Fix status, final tests/checks pass (2990 FlightModel tests, C# build clean, docs/sizes/licenses green, quick gates green).
