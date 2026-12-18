@@ -1264,9 +1264,14 @@ def main() -> None:
             img.pack()
 
     # Slim the sliding hood's lower frame after the atlas unwrap/bake (the moved faces
-    # take the glass material; the remaining frame keeps its atlas UVs).
+    # take the glass material; the remaining frame keeps its atlas UVs), then strip
+    # the lp41 inner solidify walls/rims from Canopy & CanopyHoodGlass so interior
+    # BVH raycasts have odd parity (`canopy_tree.inside(eye) == True`).
     moved = trim_hood_frame_skirt(hood_frame, hood_glass)
     print(f"CanopyHoodFrame skirt trim: {moved} faces moved to CanopyHoodGlass")
+    for glass_obj in (canopy_fixed, hood_glass):
+        dropped = strip_solidified_inner_shell(glass_obj)
+        print(f"{glass_obj.name} single-shell strip: {dropped} faces removed")
 
     # 5. Scene metadata, save .blend, and export LOD0 GLB.
     scene = bpy.context.scene
@@ -1441,20 +1446,74 @@ def bake_geometry_buffers(objects: list[bpy.types.Object], out_dir: str, size: i
     scene.render.engine = prev_engine
 
 
-def trim_hood_skirt_from_blend() -> None:
-    """Apply `trim_hood_frame_skirt` to the saved source scene and re-export LOD0.
+def strip_solidified_inner_shell(
+    obj: bpy.types.Object,
+    min_island_area: float = 0.05,
+) -> int:
+    """Remove inner solidified glass shells and thin solidify rim caps from `obj`.
 
-    The saved `art/aircraft/p51d-25/p51d-25.blend` is written in the same run as the
-    shipped LOD0 (a plain re-export is byte-identical), so this keeps the shipped
-    atlas UVs and 4K textures. `tools/blender/build_lods.py --aircraft p51d-25`
-    then rebuilds LOD1/LOD2 from the same scene.
+    The lp41 glass meshes were modeled with ~11 mm thickness; after EdgeSplit each
+    outer surface, inner surface, and perimeter rim strip is its own connected
+    island. Keeping only large outward-facing islands leaves a single-surface shell
+    with clean odd ray-hit parity (`canopy_tree.inside(eye) == True`) while keeping
+    the double-sided glass material intact. Idempotent. Returns removed face count.
     """
+    to_world = obj.matrix_world.copy()
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.transform(to_world)
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+
+    is_windscreen = obj.name == "Canopy"
+    seen: set[bmesh.types.BMFace] = set()
+    drop: list[bmesh.types.BMFace] = []
+    for start in bm.faces:
+        if start in seen:
+            continue
+        stack = [start]
+        seen.add(start)
+        comp: list[bmesh.types.BMFace] = []
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for edge in cur.edges:
+                for lf in edge.link_faces:
+                    if lf not in seen:
+                        seen.add(lf)
+                        stack.append(lf)
+        area = sum(f.calc_area() for f in comp)
+        dots: list[float] = []
+        for f in comp:
+            c = f.calc_center_median()
+            ref_y = c.y - (c.y - 1.05) * 0.6 if is_windscreen else c.y
+            radial = Vector((c.x, c.y - ref_y, c.z - 0.45))
+            if radial.length_squared > 1e-10:
+                dots.append(f.normal.dot(radial.normalized()))
+        mean_dot = sum(dots) / len(dots) if dots else 0.0
+        if area < min_island_area or mean_dot <= 0.0:
+            drop.extend(comp)
+
+    if not drop:
+        bm.free()
+        return 0
+
+    bmesh.ops.delete(bm, geom=drop, context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.transform(to_world.inverted())
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+    return len(drop)
+
+
+def _update_saved_blend(fn) -> None:
+    """Open `art/aircraft/p51d-25/p51d-25.blend`, run `fn()`, save blend, and re-export LOD0."""
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     blend_path = os.path.join(root, "art", "aircraft", ID, f"{ID}.blend")
     glb_path = os.path.join(root, "game", "assets", "aircraft", ID, "model", f"{ID}_lod0.glb")
     bpy.ops.wm.open_mainfile(filepath=blend_path)
-    moved = trim_hood_frame_skirt(bpy.data.objects["CanopyHoodFrame"], bpy.data.objects["CanopyHoodGlass"])
-    print(f"CanopyHoodFrame skirt trim: {moved} faces moved to CanopyHoodGlass")
+    fn()
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     objects = (collection_objects(bpy.data.collections["EXTERIOR"])
@@ -1464,8 +1523,30 @@ def trim_hood_skirt_from_blend() -> None:
     print(f"Wrote {blend_path}")
 
 
+def trim_hood_skirt_from_blend() -> None:
+    """Apply `trim_hood_frame_skirt` to the saved source scene and re-export LOD0."""
+    def _apply() -> None:
+        moved = trim_hood_frame_skirt(bpy.data.objects["CanopyHoodFrame"], bpy.data.objects["CanopyHoodGlass"])
+        print(f"CanopyHoodFrame skirt trim: {moved} faces moved to CanopyHoodGlass")
+
+    _update_saved_blend(_apply)
+
+
+def fix_canopy_from_blend() -> None:
+    """Strip inner solidify shells from `Canopy` and `CanopyHoodGlass` and re-export LOD0."""
+    def _apply() -> None:
+        for name in ("Canopy", "CanopyHoodGlass"):
+            dropped = strip_solidified_inner_shell(bpy.data.objects[name])
+            print(f"{name} single-shell strip: {dropped} faces removed")
+
+    _update_saved_blend(_apply)
+
+
 if __name__ == "__main__":
-    if "--trim-hood-skirt-from-blend" in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else False:
+    cli_args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--trim-hood-skirt-from-blend" in cli_args:
         trim_hood_skirt_from_blend()
+    elif "--fix-canopy-from-blend" in cli_args:
+        fix_canopy_from_blend()
     else:
         main()
