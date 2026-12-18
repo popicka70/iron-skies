@@ -49,7 +49,8 @@ class HeroEyeDatumTest(unittest.TestCase):
         self.assertEqual(self.rows["fw190-d9"], (0.0, 0.78, 0.05))
 
     def test_windscreen_measurement_uses_the_runtime_eye(self) -> None:
-        for aircraft, eye in measure_windscreen_geometry.EYES.items():
+        self.assertEqual(len(measure_windscreen_geometry.ALL_EYES), 26)
+        for aircraft, eye in measure_windscreen_geometry.ALL_EYES.items():
             with self.subTest(aircraft=aircraft):
                 self.assertEqual(eye, self.eye(aircraft))
 

@@ -35,6 +35,10 @@ THRESHOLDS = {
     "panel_angle_deg": 25.0,
     "eye_clearance_mm": 100.0,
     "symmetry_mm": 10.0,
+    "sight_armour_penetration_mm": 1.5,
+    "bridging_anchor_mm": 15.0,
+    "max_skin_penetration_exceptions": 8,
+    "bezel_overlap_mm": 1.5,
 }
 
 
@@ -75,7 +79,9 @@ def _stats(values: np.ndarray) -> dict:
 
 
 def check_glazing(cockpit: list[Mesh], canopy: list[Mesh], config: dict,
-                  bvh_factory=TriangleBVH) -> dict:
+                  bvh_factory=TriangleBVH,
+                  raw_cockpit: list[Mesh] | None = None,
+                  part_registry: dict[int, str] | None = None) -> dict:
     patterns = config.get("glazing", {}).get("objects", ["HoodPane", "ArmourPane", "QuarterPanes"])
     internal_patterns = config.get("glazing", {}).get("internal_objects", [])
     mount_patterns = config.get("glazing", {}).get("mount_objects", [])
@@ -128,6 +134,24 @@ def check_glazing(cockpit: list[Mesh], canopy: list[Mesh], config: dict,
                              "message": "windscreen glazing mount gap exceeds 5 mm"})
     if not selected:
         failures.append({"part": "<none>", "message": "no exterior-meeting glazing classified"})
+    if raw_cockpit is not None:
+        registry = part_registry or {}
+        for raw_mesh in raw_cockpit:
+            if not _matches(raw_mesh.name, ["QuarterPane*"]):
+                continue
+            if _matches(raw_mesh.name, patterns):
+                continue
+            if raw_mesh.vertex_part_ids is not None and len(raw_mesh.vertex_part_ids):
+                part_names = {
+                    registry.get(int(pid), f"part-{int(pid)}")
+                    for pid in np.unique(raw_mesh.vertex_part_ids)
+                }
+                if part_names and all(_matches(name, patterns) for name in part_names):
+                    continue
+            failures.append({
+                "part": raw_mesh.name,
+                "message": "QuarterPanes present in cockpit GLB but absent from [glazing].objects",
+            })
     return _result("glazing_fit", failures, {"objects": objects, "mount_gaps": mount_gaps})
 
 
@@ -262,11 +286,7 @@ def check_floating(islands: list[Mesh], exterior: list[Mesh], config: dict,
                 tree = bvh_factory(target)
                 if len(target.triangles) > 256:
                     large_trees[target_index] = tree
-            samples = (
-                source.centroid[None, :]
-                if len(source.vertices) <= 16
-                else sample_surfaces(source, 8)
-            )
+            samples = sample_surfaces(source, 24)
             gap = float(tree.distances(samples).min())
             nearest_cockpit[index] = min(nearest_cockpit[index], gap)
             nearest_cockpit[candidate] = min(nearest_cockpit[candidate], gap)
@@ -317,11 +337,87 @@ def check_floating(islands: list[Mesh], exterior: list[Mesh], config: dict,
             failures.append({"part": island.name, "measured_mm": gap * 1000.0,
                              "threshold_mm": limit * 1000.0,
                              "message": "connected island is unsupported"})
+
+    bridging_patterns = config.get("floating", {}).get(
+        "bridging_objects", ["*gusset*", "*mullion*", "*hoop*", "*bow*", "*pillar*", "*strut*", "*brace*"])
+    cantilever_patterns = config.get("floating", {}).get("cantilever_objects", [])
+    anchor_limit = float(config.get("thresholds", {}).get(
+        "bridging_anchor_mm", THRESHOLDS["bridging_anchor_mm"])) / 1000.0
+    bridging_checked = 0
+    for index, island in enumerate(islands):
+        if _matches(island.name, detail_patterns):
+            continue
+        if cantilever_patterns and _matches(island.name, cantilever_patterns):
+            continue
+        if any(_matches(island.name, [pattern]) for pattern in whitelist):
+            continue
+        if not _matches(island.name, bridging_patterns):
+            continue
+        span = float(np.linalg.norm(
+            island.vertices.max(axis=0) - island.vertices.min(axis=0)))
+        if span < 0.05 or len(island.vertices) < 3:
+            continue
+        bridging_checked += 1
+        pts = island.vertices
+        centred = pts - island.centroid
+        _, vecs = np.linalg.eigh(centred.T @ centred / len(centred))
+        proj0 = centred @ vecs[:, 2]
+        v_min = pts[int(np.argmin(proj0))]
+        v_max = pts[int(np.argmax(proj0))]
+        anchors = [v_min, v_max]
+        if "gusset" in island.name.lower():
+            line = v_max - v_min
+            line_len = float(np.linalg.norm(line))
+            if line_len > 1e-9:
+                unit = line / line_len
+                perp_dists = np.linalg.norm(np.cross(pts - v_min, unit), axis=1)
+                anchors.append(pts[int(np.argmax(perp_dists))])
+        worst_gap = 0.0
+        worst_point = anchors[0]
+        base_name = island.name.split(".")[0].lower()
+        for pt in anchors:
+            best = float(skin.nearest(pt)[0])
+            for candidate in boxes.overlaps(pt - anchor_limit, pt + anchor_limit, index):
+                cand_name = islands[candidate].name
+                if _matches(cand_name, detail_patterns):
+                    continue
+                if _matches(cand_name, ["*flange bead*", "*hole flange*", "*hole bore*"]):
+                    continue
+                cand_base = cand_name.split(".")[0].lower()
+                if cand_base.startswith(base_name + " ") or base_name.startswith(cand_base + " "):
+                    continue
+                target = islands[candidate]
+                tree = large_trees.get(candidate)
+                if tree is None:
+                    tree = bvh_factory(target)
+                    if len(target.triangles) > 256:
+                        large_trees[candidate] = tree
+                best = min(best, float(tree.nearest(pt)[0]))
+            if best > worst_gap:
+                worst_gap = best
+                worst_point = pt
+        if worst_gap > anchor_limit:
+            offenders.append({
+                "name": island.name,
+                "centroid_m": worst_point.tolist(),
+                "gap_mm": worst_gap * 1000.0,
+                "nearest_cockpit_mm": worst_gap * 1000.0,
+                "nearest_skin_mm": worst_gap * 1000.0,
+            })
+            failures.append({
+                "part": island.name,
+                "measured_mm": worst_gap * 1000.0,
+                "threshold_mm": anchor_limit * 1000.0,
+                "centroid_m": worst_point.tolist(),
+                "message": "bridging frame/gusset has an unanchored free end",
+            })
+
     offenders.sort(key=lambda offender: offender["gap_mm"], reverse=True)
     return _result("floating_parts", failures, {"offenders": offenders,
                                                 "island_count": len(islands),
                                                 "ignored_detail_count": ignored_details,
-                                                "whitelisted_count": len(whitelist)})
+                                                "whitelisted_count": len(whitelist),
+                                                "bridging_checked": bridging_checked})
 
 
 def check_skin(cockpit: list[Mesh], exterior: list[Mesh], islands: list[Mesh],
@@ -351,7 +447,17 @@ def check_skin(cockpit: list[Mesh], exterior: list[Mesh], islands: list[Mesh],
                 direction[:2] /= np.linalg.norm(direction[:2])
                 viewpoints.append((centre + direction * radius).tolist())
     failures, penetrations = [], []
-    exempt = dict(config.get("skin", {}).get("penetration_exceptions", {}))
+    user_exceptions = config.get("skin", {}).get("penetration_exceptions", {})
+    max_exceptions = int(config.get("thresholds", {}).get(
+        "max_skin_penetration_exceptions", THRESHOLDS["max_skin_penetration_exceptions"]))
+    if len(user_exceptions) > max_exceptions:
+        failures.append({
+            "part": "skin.penetration_exceptions",
+            "measured_count": len(user_exceptions),
+            "threshold_count": max_exceptions,
+            "message": f"penetration_exceptions ({len(user_exceptions)}) exceeds cap ({max_exceptions})",
+        })
+    exempt = dict(user_exceptions)
     volume = config.get("skin", {}).get("intrusion_box")
     volume_min = np.asarray(volume["min_m"], dtype=np.float64) if volume else None
     volume_max = np.asarray(volume["max_m"], dtype=np.float64) if volume else None
@@ -431,6 +537,8 @@ def check_skin(cockpit: list[Mesh], exterior: list[Mesh], islands: list[Mesh],
         "cockpit_penetrations": penetrations,
         "exterior_intrusions": intrusion_failures,
         "viewpoint_count": len(viewpoints),
+        "penetration_exception_count": len(user_exceptions),
+        "max_penetration_exceptions": max_exceptions,
     })
 
 
@@ -538,6 +646,162 @@ def check_symmetry(islands: list[Mesh], config: dict) -> dict:
     return _result("symmetry", failures, {"enabled": True, "pairs": results})
 
 
+def _ray_y_hits(points: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Intersect line `p + t*(0,1,0)` against triangles; return `(t_min, t_max)` per point."""
+    t_min = np.full(len(points), math.inf, dtype=np.float64)
+    t_max = np.full(len(points), -math.inf, dtype=np.float64)
+    if not len(points) or not len(tris):
+        return t_min, t_max
+    v0 = tris[:, 0]
+    e1 = tris[:, 1] - v0
+    e2 = tris[:, 2] - v0
+    direction = np.array((0.0, 1.0, 0.0), dtype=np.float64)
+    p = np.cross(direction, e2)
+    det = np.einsum("ij,ij->i", e1, p)
+    ok = np.abs(det) > 1e-12
+    inv = np.zeros_like(det)
+    inv[ok] = 1.0 / det[ok]
+    for idx, pt in enumerate(points):
+        s = pt - v0
+        u = np.einsum("ij,ij->i", s, p) * inv
+        q = np.cross(s, e1)
+        v = (q @ direction) * inv
+        t = np.einsum("ij,ij->i", e2, q) * inv
+        hit = ok & (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (t > -1.0) & (t < 2.0)
+        if hit.any():
+            t_min[idx] = float(t[hit].min())
+            t_max[idx] = float(t[hit].max())
+    return t_min, t_max
+
+
+def check_sight_armour_clearance(cockpit: list[Mesh], islands: list[Mesh], config: dict) -> dict:
+    """Fail when ReflectorPane or sight hardware pokes forward through ArmourPane."""
+    armour_patterns = config.get("glazing", {}).get("armour_objects", ["ArmourPane"])
+    armour_meshes = _selected(cockpit, armour_patterns) or _selected(islands, armour_patterns)
+    if not armour_meshes:
+        return _result("sight_armour_clearance", [], {"checked": False, "penetrations": []})
+
+    armour_tris = np.concatenate([mesh.triangle_vertices for mesh in armour_meshes])
+    if not len(armour_tris):
+        return _result("sight_armour_clearance", [], {"checked": False, "penetrations": []})
+
+    tol_mm = float(config.get("thresholds", {}).get(
+        "sight_armour_penetration_mm", THRESHOLDS["sight_armour_penetration_mm"]))
+    tol = tol_mm / 1000.0
+    pilot_cfg = config.get("pilot", {})
+    reflector_patterns = pilot_cfg.get("reflector_objects", ["ReflectorPane"])
+    sight_patterns = pilot_cfg.get("sight_objects", [
+        "*K-14*", "*Revi*", "*EZ 42*", "*Mk II*", "*Gunsight*",
+        "*gunsight*", "*Sight body*", "*Sight head*", "*Collimator*",
+    ])
+    skip_patterns = [*armour_patterns, "HoodPane", "QuarterPanes", "CabinShadow*", *reflector_patterns]
+
+    candidates: list[tuple[Mesh, bool]] = []
+    for mesh in _selected(cockpit, reflector_patterns) or _selected(islands, reflector_patterns):
+        candidates.append((mesh, True))
+    for island in islands:
+        if _matches(island.name, skip_patterns):
+            continue
+        if _matches(island.name, sight_patterns):
+            candidates.append((island, False))
+
+    failures, penetrations = [], []
+    for mesh, is_reflector in candidates:
+        if not len(mesh.vertices):
+            continue
+        t_min, t_max = _ray_y_hits(mesh.vertices, armour_tris)
+        hit_min = t_min[np.isfinite(t_min)]
+        if not len(hit_min):
+            continue
+        span = float(np.linalg.norm(mesh.vertices.max(axis=0) - mesh.vertices.min(axis=0)))
+        if is_reflector and span < 0.025:
+            # Tiny hidden unarmed-bomber reference quad: check against outer glass surface.
+            hit_max = t_max[np.isfinite(t_max)]
+            pen_m = float((-hit_max).max()) if len(hit_max) else 0.0
+            limit_m = max(tol, 0.002)
+        else:
+            pen_m = float((-hit_min).max())
+            limit_m = tol if is_reflector else max(tol, 0.002)
+        if pen_m > limit_m:
+            pen_mm = pen_m * 1000.0
+            limit_mm = limit_m * 1000.0
+            penetrations.append({
+                "name": mesh.name,
+                "penetration_mm": pen_mm,
+                "centroid_m": mesh.centroid.tolist(),
+            })
+            failures.append({
+                "part": mesh.name,
+                "measured_mm": pen_mm,
+                "threshold_mm": limit_mm,
+                "centroid_m": mesh.centroid.tolist(),
+                "message": "sight/reflector penetrates ArmourPane",
+            })
+    penetrations.sort(key=lambda item: item["penetration_mm"], reverse=True)
+    return _result("sight_armour_clearance", failures, {"checked": True, "penetrations": penetrations})
+
+
+def check_bezel_overlaps(islands: list[Mesh], config: dict) -> dict:
+    """Detect coplanar instrument dial bezels that physically intersect."""
+    panel_cfg = config.get("panel", {})
+    bezel_patterns = panel_cfg.get("bezel_patterns", ["* bezel", "Bezel", "Bezel.*"])
+    bezel_exclude = panel_cfg.get(
+        "bezel_exclude", ["*colour bezel*", "*color bezel*", "*mirror bezel*", "*valve bezel*", "*ammunition*"])
+    limit = float(config.get("thresholds", {}).get(
+        "bezel_overlap_mm", THRESHOLDS["bezel_overlap_mm"])) / 1000.0
+
+    parsed = []
+    for island in islands:
+        if not _matches(island.name, bezel_patterns) or _matches(island.name, bezel_exclude):
+            continue
+        if len(island.vertices) < 6:
+            continue
+        centre = island.centroid
+        pts = island.vertices - centre
+        _, vecs = np.linalg.eigh(pts.T @ pts / len(pts))
+        normal = vecs[:, 0]
+        axial = pts @ normal
+        thickness = float(axial.max() - axial.min())
+        in_plane = pts - np.outer(axial, normal)
+        radius = float(np.percentile(np.linalg.norm(in_plane, axis=1), 98))
+        if 0.014 <= radius <= 0.065 and thickness <= 0.045:
+            token = island.name.split()[0].split(".")[0].lower()
+            parsed.append((island, centre, normal, radius, token))
+
+    failures, overlaps = [], []
+    for i in range(len(parsed)):
+        left, c1, n1, r1, tok1 = parsed[i]
+        for j in range(i + 1, len(parsed)):
+            right, c2, n2, r2, tok2 = parsed[j]
+            delta = c2 - c1
+            dist3 = float(np.linalg.norm(delta))
+            if dist3 < 0.008 or (tok1 == tok2 and tok1 != "bezel" and dist3 < 0.015):
+                continue
+            if abs(float(np.dot(n1, n2))) <= 0.90:
+                continue
+            if abs(float(np.dot(delta, n1))) >= 0.025:
+                continue
+            d_plane = float(np.linalg.norm(delta - np.dot(delta, n1) * n1))
+            overlap = (r1 + r2) - d_plane
+            if overlap > limit:
+                mid = ((c1 + c2) * 0.5).tolist()
+                item = {
+                    "name": f"{left.name} / {right.name}",
+                    "overlap_mm": overlap * 1000.0,
+                    "centroid_m": mid,
+                }
+                overlaps.append(item)
+                failures.append({
+                    "part": item["name"],
+                    "measured_mm": overlap * 1000.0,
+                    "threshold_mm": limit * 1000.0,
+                    "centroid_m": mid,
+                    "message": "dial bezels overlap",
+                })
+    overlaps.sort(key=lambda item: item["overlap_mm"], reverse=True)
+    return _result("bezel_overlaps", failures, {"bezel_count": len(parsed), "overlaps": overlaps})
+
+
 def check_geometry(exterior: list[Mesh], cockpit: list[Mesh], config: dict,
                    bvh_factory=TriangleBVH,
                    part_registry: dict[int, str] | None = None) -> dict:
@@ -552,18 +816,32 @@ def check_geometry(exterior: list[Mesh], cockpit: list[Mesh], config: dict,
     print(f"cockpit-geometry: {len(islands)} authored parts ({time.perf_counter()-started:.2f}s)", flush=True)
     checks = []
     for function, args in (
-        (check_glazing, (islands, canopy, config, bvh_factory)),
+        (check_glazing, (islands, canopy, config, bvh_factory, cockpit, part_registry)),
         (check_frames, (islands, canopy, config, bvh_factory)),
         (check_floating, (islands, hull, config, bvh_factory)),
         (check_skin, (cockpit, hull, islands, config, bvh_factory)),
         (check_pilot, (islands, islands, canopy, config, bvh_factory)),
         (check_symmetry, (islands, config)),
+        (check_sight_armour_clearance, (cockpit, islands, config)),
+        (check_bezel_overlaps, (islands, config)),
     ):
         check_started = time.perf_counter()
         check = function(*args)
         checks.append(check)
         check["duration_s"] = time.perf_counter() - check_started
         print(f"cockpit-geometry: {check['name']} {check['duration_s']:.2f}s", flush=True)
+
+    column_patterns = config.get("controls", {}).get("column_objects", ["ControlColumn"])
+    has_control_column = bool(_selected(cockpit, column_patterns))
+    warnings = []
+    if not has_control_column:
+        warnings.append("ControlColumn node not exported (stick/yoke is static inside CockpitStructure)")
+        if config.get("controls", {}).get("require_control_column", False):
+            checks.append(_result(
+                "control_column_rig",
+                [{"part": "ControlColumn", "message": "ControlColumn node not exported"}],
+                {"exported": False},
+            ))
     failures = sum(len(check["failures"]) for check in checks)
     return {
         "aircraft": config.get("aircraft"),
@@ -571,5 +849,7 @@ def check_geometry(exterior: list[Mesh], cockpit: list[Mesh], config: dict,
         "failure_count": failures,
         "duration_s": time.perf_counter() - started,
         "thresholds": {**THRESHOLDS, **config.get("thresholds", {})},
+        "control_column_exported": has_control_column,
+        "warnings": warnings,
         "checks": checks,
     }

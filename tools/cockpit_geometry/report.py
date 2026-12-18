@@ -21,18 +21,30 @@ def ranked_defects(report: dict, limit: int = 20) -> list[dict]:
             detail_lookup = {
                 item["name"]: item for item in details.get("cockpit_penetrations", [])
             }
+        elif check["name"] == "sight_armour_clearance":
+            detail_lookup = {
+                item["name"]: item for item in details.get("penetrations", [])
+            }
+        elif check["name"] == "bezel_overlaps":
+            detail_lookup = {
+                item["name"]: item for item in details.get("overlaps", [])
+            }
         for failure in check["failures"]:
             part = failure["part"]
             item = detail_lookup.get(part, {})
             unit = "mm"
             value = float(failure.get(
-                "measured_mm", failure.get("measured_deg", failure.get("measured_m", 0.0))))
+                "measured_mm", failure.get("measured_deg", failure.get(
+                    "measured_m", failure.get("measured_count", 0.0)))))
             threshold = float(failure.get(
-                "threshold_mm", failure.get("threshold_deg", failure.get("threshold_m", 1.0))))
+                "threshold_mm", failure.get("threshold_deg", failure.get(
+                    "threshold_m", failure.get("threshold_count", 1.0)))))
             if "measured_deg" in failure:
                 unit = "deg"
             elif "measured_m" in failure:
                 unit = "m"
+            elif "measured_count" in failure:
+                unit = "count"
             defect = {
                 "part": part,
                 "check": check["name"],
@@ -64,11 +76,23 @@ def worst_value(check: dict) -> str:
         values = [max(item["gap_mm"], item["width_mm"], item["depth_mm"])
                   for item in details["members"]]
         return f"{max(values):.2f} mm"
-    if check["name"] in {"floating_parts", "skin_penetration"}:
-        offenders = details.get("offenders") or details.get("cockpit_penetrations") or []
+    if check["name"] in {"floating_parts", "skin_penetration", "sight_armour_clearance", "bezel_overlaps"}:
+        offenders = (
+            details.get("offenders")
+            or details.get("cockpit_penetrations")
+            or details.get("penetrations")
+            or details.get("overlaps")
+            or []
+        )
         if offenders:
-            key = "gap_mm" if "gap_mm" in offenders[0] else "penetration_mm"
-            return f"{max(item[key] for item in offenders):.2f} mm"
+            key = next(
+                (k for k in ("gap_mm", "penetration_mm", "overlap_mm") if k in offenders[0]),
+                None,
+            )
+            if key is not None:
+                return f"{max(item[key] for item in offenders):.2f} mm"
+    if check["name"] == "skin_penetration" and details.get("penetration_exception_count", 0) > details.get("max_penetration_exceptions", 8):
+        return f"{details['penetration_exception_count']} exceptions"
     if check["name"] == "pilot_clearance_view":
         values = [value for key, value in details.items()
                   if key.endswith(("_mm", "_deg")) and isinstance(value, (int, float))]
@@ -86,11 +110,13 @@ def print_table(report: dict) -> None:
         print(f"{check['name']:26s} {result:7s} {len(check['failures']):5d} {worst_value(check)}")
         for failure in check["failures"][:8]:
             measured = ""
-            for key in ("measured_mm", "measured_deg", "measured_m"):
+            for key in ("measured_mm", "measured_deg", "measured_m", "measured_count"):
                 if key in failure:
-                    measured = f" ({failure[key]:.2f} {key.split('_')[1]})"
+                    measured = f" ({failure[key]:.2f} {key.split('_')[1]})" if key != "measured_count" else f" ({failure[key]} count)"
                     break
             print(f"  - {failure['part']}{measured}: {failure['message']}")
         if len(check["failures"]) > 8:
             print(f"  - ... {len(check['failures']) - 8} more")
+    for warning in report.get("warnings", []):
+        print(f"warning: {warning}")
     print(f"authored-part defects: {report.get('defect_count', report['failure_count'])}")

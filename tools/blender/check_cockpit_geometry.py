@@ -314,6 +314,8 @@ def main() -> None:
     parser.add_argument("--config", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--no-render", action="store_true")
+    parser.add_argument("--strict-controls", action="store_true",
+                        help="fail if ControlColumn is not exported as an independent node")
     parser.add_argument("--max-mm", type=float, help=argparse.SUPPRESS)
     parser.add_argument("--gap-mm", type=float, help=argparse.SUPPRESS)
     options = parser.parse_args(arguments)
@@ -338,6 +340,8 @@ def main() -> None:
             f"({gate_hash} != {shipped_hash}); rebuild the cockpit first"
         )
     config = load_config(config_path)
+    if options.strict_controls:
+        config.setdefault("controls", {})["require_control_column"] = True
     if options.max_mm is not None:
         config.setdefault("thresholds", {})["glazing_mm"] = options.max_mm
     if options.gap_mm is not None:
