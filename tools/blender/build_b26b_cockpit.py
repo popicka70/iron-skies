@@ -97,8 +97,8 @@ def _panel_y_at(z: float, base_y: float = PANEL_Y) -> float:
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "b26b"
 ART_PX = 512
 
@@ -140,10 +140,35 @@ B26_DIALS: dict[str, tuple] = {
                     tuple(-135 + 270 * i / 6 for i in range(7)), 2),
     "OilTempRight": ("OIL TEMP R", "°C", (0, 20, 40, 60, 80, 100, 120),
                      tuple(-135 + 270 * i / 6 for i in range(7)), 2),
-    "OilPressLeft": ("OIL PRESS L", "P.S.I.", (0, 25, 50, 75, 100),
+    # AN 01-35EB-1 Fig. 55 oil pressure gauge is 0-200 psi (not 0-100)
+    "OilPressLeft": ("OIL PRESS L", "P.S.I.", (0, 50, 100, 150, 200),
                      (-135, -67.5, 0, 67.5, 135), 5),
-    "OilPressRight": ("OIL PRESS R", "P.S.I.", (0, 25, 50, 75, 100),
+    "OilPressRight": ("OIL PRESS R", "P.S.I.", (0, 50, 100, 150, 200),
                       (-135, -67.5, 0, 67.5, 135), 5),
+    # Fig. 55 fuel pressure (0-25 psi) and cowl-flap gauge, plus Fig. 18-class auxiliary items
+    "FuelPressLeft": ("FUEL PRESS L", "P.S.I.", (0, 5, 10, 15, 20, 25),
+                      (-135, -81, -27, 27, 81, 135), 5),
+    "FuelPressRight": ("FUEL PRESS R", "P.S.I.", (0, 5, 10, 15, 20, 25),
+                       (-135, -81, -27, 27, 81, 135), 5),
+    "CowlFlap": ("COWL FLAPS", "OPEN / CLOSED", ("OPEN", "1/4", "1/2", "3/4", "CLOSED"),
+                 (-135, -67.5, 0, 67.5, 135), 5),
+    "FuelFront": ("FRONT MAIN", "U.S. GAL", (0, 50, 100, 150, 200, 250),
+                  (-135, -81, -27, 27, 81, 135), 5),
+    "FuelRear": ("REAR MAIN", "U.S. GAL", (0, 50, 100, 150, 200, 250),
+                 (-135, -81, -27, 27, 81, 135), 5),
+    "FuelAux": ("AUX TANKS", "U.S. GAL", (0, 150, 300, 450, 600),
+                (-135, -67.5, 0, 67.5, 135), 5),
+    "BrakePress": ("BRAKE PRESS", "P.S.I.", (0, 250, 500, 750, 1000),
+                   (-135, -67.5, 0, 67.5, 135), 5),
+    "FreeAir": ("FREE AIR TEMP", "°C", (-40, -20, 0, 20, 40, 60),
+                (-135, -81, -27, 27, 81, 135), 5),
+    "CarbAir": ("CARB AIR TEMP", "°C", (-40, -20, 0, 20, 40, 60),
+                (-135, -81, -27, 27, 81, 135), 5),
+    "PDI": ("PILOT DIRECTOR", "L / R", ("L", "", "0", "", "R"), (-90, -45, 0, 45, 90), 2),
+    "FlapPos": ("FLAP POSITION", "UP / DOWN", ("UP", "1/4", "1/2", "3/4", "DN"),
+                (-135, -67.5, 0, 67.5, 135), 5),
+    "SightRheostat": ("GUN SIGHT", "RHEOSTAT", (0, 2, 4, 6, 8, 10),
+                      (-135, -81, -27, 27, 81, 135), 5),
     "FuelQty": ("FUEL QTY", "U.S. GAL", (0, 250, 500, 750, 1000),
                 (-135, -67.5, 0, 67.5, 135), 5),
     "Suction": ("SUCTION", "IN. HG", (0, 2, 4, 6, 8, 10),
@@ -172,8 +197,16 @@ B26_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     # Oil Temp 0-120 C: green 40-80 (-45..+45), yellow 80-95 (+45..+79), red 95-120 (+79..+135)
     "OilTempLeft": [(-45, 45, (58, 152, 68)), (45, 79, (218, 172, 42)), (79, 135, (202, 46, 36))],
     "OilTempRight": [(-45, 45, (58, 152, 68)), (45, 79, (218, 172, 42)), (79, 135, (202, 46, 36))],
-    "OilPressLeft": [(-135, -54, (202, 46, 36)), (27, 108, (58, 152, 68))],
-    "OilPressRight": [(-135, -54, (202, 46, 36)), (27, 108, (58, 152, 68))],
+    "OilPressLeft": [(-135, -67.5, (202, 46, 36)), (-54, 27, (58, 152, 68))],
+    "OilPressRight": [(-135, -67.5, (202, 46, 36)), (-54, 27, (58, 152, 68))],
+    "FuelPressLeft": [(-135, -54, (202, 46, 36)), (-5, 81, (58, 152, 68))],
+    "FuelPressRight": [(-135, -54, (202, 46, 36)), (-5, 81, (58, 152, 68))],
+    "FuelFront": [(-135, -95, (202, 46, 36))],
+    "FuelRear": [(-135, -95, (202, 46, 36))],
+    "FuelAux": [(-135, -100, (202, 46, 36))],
+    "BrakePress": [(-18, 63, (58, 152, 68))],
+    "FreeAir": [(-45, 45, (58, 152, 68))],
+    "CarbAir": [(-27, 27, (58, 152, 68))],
     "FuelQty": [(-135, -100, (202, 46, 36))],
     "Suction": [(-34, -20, (58, 152, 68))],
     "Hydraulic": [(9, 63, (58, 152, 68))],
@@ -213,6 +246,7 @@ B26_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Radio": ("SCR-522 VHF / BC-348 HF", "A · B · C · D · INTERPHONE", 4.6, "dark"),
     "Overhead": ("MAGNETO · STARTER · BREAKERS", "R-2800 L/R · PRIMER · MESH · BATT · GEN", 11.67, "dark"),
     "Oxygen": ("TYPE A-12 DEMAND OXYGEN", "AUTO-MIX · 100% · EMERG", 2.72, "blue"),
+    "BombLamps": ("BOMB RELEASE · DOORS OPEN", "RELEASE SIGNAL  ·  DOOR OPEN", 4.4, "red"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(B26_DIALS)}
@@ -393,7 +427,16 @@ def generate_b26b_atlas(path: str) -> None:
             draw.line((c, 58, c, 240), fill=(214, 58, 42), width=5)
             draw.ellipse((c - 24, c - 24, c + 24, c + 24), fill=(42, 46, 44), outline=ink, width=3)
 
-        elif name in {"OilPressLeft", "OilPressRight", "FuelQty", "Suction", "Hydraulic", "Clock"}:
+        elif name == "PDI":
+            draw.line((c - 118, c, c + 118, c), fill=muted, width=4)
+            draw.line((c, c - 118, c, c + 118), fill=muted, width=4)
+            draw.polygon([(c - 132, c), (c - 98, c - 14), (c - 98, c + 14)], fill=ink)
+            draw.polygon([(c + 132, c), (c + 98, c - 14), (c + 98, c + 14)], fill=ink)
+            draw.ellipse((c - 12, c - 12, c + 12, c + 12), fill=(228, 178, 52))
+
+        elif name in {"OilPressLeft", "OilPressRight", "FuelQty", "FuelFront", "FuelRear", "FuelAux",
+                      "FuelPressLeft", "FuelPressRight", "CowlFlap", "BrakePress", "FreeAir", "CarbAir",
+                      "Suction", "Hydraulic", "Clock", "SightRheostat"}:
             if name == "Clock":
                 draw.text((c, 168), "USAAF", font=fonts[20], fill=muted, anchor="mm")
                 draw.ellipse((c - 48, c + 44, c + 48, c + 140), outline=muted, width=3)
@@ -405,11 +448,11 @@ def generate_b26b_atlas(path: str) -> None:
                 draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 36), outline=ink, width=3)
             else:
                 ang_park = {
-                    "OilPressLeft": 56.0,
-                    "OilPressRight": 58.0,
-                    "FuelQty": 78.0,
-                    "Suction": -27.0,
-                    "Hydraulic": 45.0,
+                    "OilPressLeft": 24.0, "OilPressRight": 26.0,
+                    "FuelQty": 78.0, "FuelFront": 70.0, "FuelRear": 72.0, "FuelAux": 78.0,
+                    "FuelPressLeft": 26.0, "FuelPressRight": 28.0, "CowlFlap": 45.0,
+                    "BrakePress": 42.0, "FreeAir": 0.0, "CarbAir": -6.0,
+                    "Suction": -27.0, "Hydraulic": 45.0, "SightRheostat": 18.0,
                 }[name]
                 px1, py1 = dial_pt(ang_park, 174)
                 px0, py0 = dial_pt(ang_park + 180, 36)
@@ -2081,6 +2124,21 @@ def build_panel(c: MarauderShowcaseCockpit, ext: dict) -> None:
     # Yellow/Black Martin B-26B Marauder Limits placard beneath blind-flying sub-panel
     c.placard_front("Limits", -0.270, _panel_y_at(0.784, PANEL_Y) - .008, 0.784, 0.190, 0.026, tilt_deg=PANEL_TILT_DEG)
 
+    # Fig. 18-class port outboard cluster: fuel levels, PDI, flap, brake & temperatures
+    port_new = (
+        ("FuelFront", -0.570, 0.875, 0.022, None, "FuelFront", "frame"),
+        ("FuelRear", -0.640, 0.875, 0.022, None, "FuelRear", "frame"),
+        ("FuelAux", -0.710, 0.875, 0.022, None, "FuelAux", "frame"),
+        ("PDI", -0.570, 0.810, 0.022, None, "PDI", "frame"),
+        ("Flap", -0.640, 0.810, 0.022, "needle", "FlapPos", "frame"),
+        ("BrakePress", -0.710, 0.810, 0.022, None, "BrakePress", "frame"),
+        ("FreeAir", -0.570, 0.746, 0.022, None, "FreeAir", "frame"),
+        ("CarbAir", -0.640, 0.746, 0.022, None, "CarbAir", "frame"),
+        ("SightRheostat", -0.710, 0.746, 0.020, None, "SightRheostat", "frame"),
+    )
+    for name, ix, iz, ir, action, tile_key, fmat in port_new:
+        c.instrument(name, ix, _panel_y_at(iz, PANEL_Y) - .006, iz, ir, action, tile=tile_key, flange_mat=fmat)
+
     # Tricycle Landing Gear Live Indicator Box (Port lower-outboard, X = -0.455, Z = 0.752)
     gy_box = _panel_y_at(0.752, PANEL_Y)
     c.box("Tricycle gear indicator box", (-0.455, gy_box - .016, 0.752), (.112, .034, .056), "frame", .004)
@@ -2115,31 +2173,37 @@ def build_panel(c: MarauderShowcaseCockpit, ext: dict) -> None:
         iy = _panel_y_at(iz, PANEL_Y) - .006
         c.instrument(name, ix, iy, iz, ir, action, tile=tile_key, flange_mat=fmat)
 
-    # 4. Starboard Co-Pilot & Aircraft Systems Instrument Bank (X in [+0.16, +0.52])
+    # 4. Starboard Co-Pilot, Fuel-Pressure & Cowl-Flap Bank (X in [+0.13, +0.47])
     copilot_dials = (
-        ("FuelQty", 0.178, 0.964, 0.032, None, "FuelQty", "frame"),
-        ("Suction", 0.262, 0.964, 0.031, None, "Suction", "frame"),
-        ("Hydraulic", 0.348, 0.964, 0.032, None, "Hydraulic", "frame"),
-        ("Clock", 0.436, 0.946, 0.030, None, "Clock", "frame"),
-        ("OilPressLeft", 0.178, 0.884, 0.030, None, "OilPressLeft", "frame"),
-        ("OilPressRight", 0.262, 0.884, 0.030, None, "OilPressRight", "frame"),
-        ("CopilotAirspeed", 0.354, 0.880, 0.034, None, "Airspeed", "frame"),
-        ("CopilotAltimeter", 0.442, 0.870, 0.034, None, "Altitude", "frame"),
+        # Row 1: main fuel (live), suction, hydraulic, clock, cowl-flap position
+        ("Fuel", 0.150, 0.962, 0.024, "needle", "FuelQty", "frame"),
+        ("Suction", 0.216, 0.962, 0.024, None, "Suction", "frame"),
+        ("Hydraulic", 0.282, 0.962, 0.024, None, "Hydraulic", "frame"),
+        ("Clock", 0.348, 0.962, 0.024, None, "Clock", "frame"),
+        ("CowlFlap", 0.414, 0.962, 0.024, None, "CowlFlap", "frame"),
+        # Row 2: oil pressure L/R (0-200 psi) and fuel pressure L/R (0-25 psi)
+        ("OilPressLeft", 0.150, 0.892, 0.024, None, "OilPressLeft", "frame"),
+        ("OilPressRight", 0.216, 0.892, 0.024, None, "OilPressRight", "frame"),
+        ("FuelPressLeft", 0.282, 0.892, 0.024, None, "FuelPressLeft", "frame"),
+        ("FuelPressRight", 0.348, 0.892, 0.024, None, "FuelPressRight", "frame"),
+        # Row 3: full co-pilot duplicate flight six-pack
+        ("CopilotAirspeed", 0.150, 0.824, 0.022, None, "Airspeed", "frame"),
+        ("CopilotHorizon", 0.212, 0.824, 0.022, None, "Horizon", "frame"),
+        ("CopilotClimb", 0.274, 0.824, 0.022, None, "Climb", "frame"),
+        ("CopilotAltimeter", 0.336, 0.824, 0.022, None, "Altitude", "frame"),
+        ("CopilotGyro", 0.398, 0.824, 0.022, None, "Direction", "frame"),
+        ("CopilotTurnBank", 0.460, 0.824, 0.022, None, "TurnBank", "frame"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in copilot_dials:
-        iy = _panel_y_at(iz, PANEL_Y) - .006
-        c.instrument(name, ix, iy, iz, ir, action, tile=tile_key, flange_mat=fmat)
+        c.instrument(name, ix, _panel_y_at(iz, PANEL_Y) - .006, iz, ir, action, tile=tile_key, flange_mat=fmat)
 
-    # Co-pilot lower armament / bomb-bay / Curtiss Electric prop feathering toggle strip
-    sy_sw = _panel_y_at(0.778, PANEL_Y)
-    c.box("Co-pilot switch plate", (0.295, sy_sw - .012, 0.778), (.255, .026, .064), "black", .004)
-    for k in range(7):
-        sx = 0.192 + k * 0.034
-        c.disk("Co-pilot switch nut", (sx, sy_sw - .026, 0.778), .0054, .005, "steel", 14)
-        c.rod("Co-pilot toggle dolly", (sx, sy_sw - .028, 0.778),
-              (sx, sy_sw - .042, 0.786 if k % 2 == 0 else 0.770), .0022, "alloy", 10)
-        if k in (0, 1):
-            c.box("Armament switch guard", (sx, sy_sw - .034, 0.782), (.014, .016, .022), "red", .002)
+    # Bomb release / door-open warning lamps (starboard lower, replacing generic switch strip)
+    bw_y = _panel_y_at(0.748, PANEL_Y)
+    c.box("Bomb warning box", (0.310, bw_y - .016, 0.748), (.112, .032, .050), "frame", .004)
+    c.placard_front("BombLamps", 0.310, bw_y - .032, 0.760, 0.100, 0.100 / 4.4, tilt_deg=PANEL_TILT_DEG)
+    for bx_w, bmat in ((0.286, "red"), (0.334, "yellow")):
+        c.disk("Bomb warning bezel", (bx_w, bw_y - .032, 0.734), .0078, .005, "steel", 16)
+        c.disk("Bomb warning lens", (bx_w, bw_y - .035, 0.734), .0052, .006, bmat, 16)
 
     # 5. Overhead Magneto, Starter, Circuit-Breaker Strip & Wet Magnetic Compass Pod
     # Mounted cleanly to the windscreen upper header bow (Y=2.055, Z~1.304) well ahead of pilot eye!
