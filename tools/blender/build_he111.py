@@ -168,14 +168,14 @@ FUSELAGE_HALF_WIDTH = Curve(
     anchors=[
         (_y(0.32), 0.06),
         (_y(0.45), 0.34),
-        (_y(0.62), 0.51),
-        (_y(0.95), 0.66),
-        (_y(1.45), 0.81),
-        (_y(2.00), 0.91),
-        (_y(2.65), 0.96),
-        (_y(3.80), 1.02),
-        (_y(5.00), 1.06),
-        (_y(6.50), 1.06),
+        (_y(0.62), 0.50),
+        (_y(0.95), 0.62),
+        (_y(1.45), 0.76),
+        (_y(2.00), 0.84),
+        (_y(2.65), 0.88),
+        (_y(3.80), 0.95),
+        (_y(5.00), 1.00),
+        (_y(6.50), 1.02),
         (_y(8.00), 1.00),
         (_y(8.45), 0.94),
         (_y(9.00), 0.86),
@@ -580,8 +580,8 @@ def build_flight_deck_interior(exterior, mats):
 
     # Port Pilot Seat (armored backrest) & Starboard Observer/Flight-Engineer Folding Seat
     crew_spec = (
-        (-0.34, 2.66, -0.34, "Pilot", True),
-        (0.36, 3.04, -0.38, "Observer", False),
+        (-0.29, 2.55, -0.34, "Pilot", True),
+        (0.30, 3.04, -0.38, "Observer", False),
     )
     for sx, s_pos, seat_z, role, has_armor in crew_spec:
         py = _y(s_pos)
@@ -667,20 +667,59 @@ def build_fuselage_and_glazing(exterior, mats):
     # Full RLM 66 internal flight-deck visible through nose & canopy glass
     build_flight_deck_interior(exterior, mats)
 
+    # Watertight CanopySillDeck closing side fuselage edges (z ~ -0.10..0.24) to CanopyGlass sills + aft arch
+    sill_tuck = 0.004
+    can_sts = [2.04, 2.26, 2.55, 2.86, 3.12, 3.46, 3.80, 4.10]
+
+    def _port_hatch_step(s: float, ang_deg: float) -> float:
+        """Authentic raised port PilotHatchBrow windscreen step (+42 mm roof, -48 mm brow foot)."""
+        if not (1.76 <= s <= 3.46) or not (86.0 <= ang_deg <= 156.0):
+            return 0.0
+        # Smooth angular bell centered over port pilot station (ang ~ 98..146 deg)
+        if ang_deg < 98.0:
+            aw = (ang_deg - 86.0) / 12.0
+        elif ang_deg > 146.0:
+            aw = (156.0 - ang_deg) / 10.0
+        else:
+            aw = 1.0
+        if s <= 2.06:
+            sw = -0.048 * max(0.0, min(1.0, (s - 1.76) / 0.28))
+        elif s < 2.26:
+            sw = -0.048 + 0.090 * ((s - 2.06) / 0.20)
+        elif s <= 3.12:
+            sw = 0.042
+        else:
+            sw = 0.042 * max(0.0, (3.46 - s) / 0.34)
+        return aw * sw
+
     # --- 1. Iconic Stepless Multi-Framed Glazed "Bugkanzel" Nose (s = 0.32..2.06) ---
     nose_sts = [0.32, 0.38, 0.48, 0.65, 0.90, 1.20, 1.50, 1.78, 2.06]
-    nose_rings = [section_ring(_y(s), offset=0.002, count=28) for s in nose_sts]
+    nose_rings = []
+    for s in nose_sts:
+        y_s = _y(s)
+        ring_pts = []
+        for i in range(28):
+            ang_rad = math.tau * i / 28
+            p = fuselage_surface_point(y_s, ang_rad, offset=0.002)
+            dz_step = _port_hatch_step(s, math.degrees(ang_rad))
+            ring_pts.append((p[0], p[1], p[2] + dz_step))
+        nose_rings.append(ring_pts)
     loft("BugkanzelGlass", nose_rings, exterior, mats["glass"],
          cap_start=True, cap_end=False, split_angle_deg=55.0)
 
     # Structural circumferential geodesic hoop frames around the Bugkanzel nose
-    for s_hoop, r_h in ((0.48, 0.015), (0.90, 0.015), (1.36, 0.016), (1.78, 0.016), (2.05, 0.022)):
-        ring = section_ring(_y(s_hoop), offset=0.009, count=32)
+    for s_hoop, r_h in ((0.48, 0.015), (0.90, 0.015), (1.36, 0.016), (1.78, 0.016), (2.06, 0.022)):
+        y_h = _y(s_hoop)
+        ring = [(p[0], p[1], p[2] + _port_hatch_step(s_hoop, i * 360.0 / 32))
+                for i, p in enumerate(section_ring(y_h, offset=0.009, count=32))]
         clean_tube(f"NoseHoop_{s_hoop:.2f}", ring + [ring[0]], r_h, exterior, mats["frame"], sides=8)
 
     # Longitudinal geodesic ribs sweeping from the nose cap ring back to the main bulkhead frame
     for k in range(0, 28, 2):  # 14 crisp radial mullions around the ovoid nose
-        pts = [section_ring(_y(s), offset=0.009, count=28)[k] for s in nose_sts[1:]]
+        ang_k = k * 360.0 / 28
+        pts = [(p[0], p[1], p[2] + _port_hatch_step(s, ang_k))
+               for s in nose_sts[1:]
+               for p in [fuselage_surface_point(_y(s), math.tau * k / 28, offset=0.009)]]
         clean_tube(f"NoseRib_{k:02d}", pts, 0.013, exterior, mats["frame"], sides=8)
 
     # Machined nose-tip cap ring
@@ -730,37 +769,74 @@ def build_fuselage_and_glazing(exterior, mats):
     cylinder("NoseGunMuzzle", (gx, _y(0.025), gz - 0.076), 0.023, 0.036,
              exterior, mats["hot_steel"], axis=(0, 1, 0), vertices=10)
 
-    # --- 3. Flush Stepless Upper Flight-Deck Greenhouse Glazing (s = 2.04..4.12) ---
-    # Continues the exact fuselage upper arch smoothly above z = 0.24!
+    # --- 3. Stepped Port PilotHatchBrow + Flush Flight-Deck Greenhouse Glazing (s = 2.06..4.10) ---
     def canopy_arch_pts(s: float, n_pts: int = 16, offset: float = 0.004):
         y = _y(s)
         pts = []
-        # Sweep from starboard sill (angle ~18 deg) over top (90 deg) to port sill (162 deg)
         for i in range(n_pts + 1):
-            ang = math.radians(16.0 + i * 148.0 / n_pts)
-            p = fuselage_surface_point(y, ang, offset=offset)
-            pts.append(p)
+            ang_deg = 16.0 + i * 148.0 / n_pts
+            p = fuselage_surface_point(y, math.radians(ang_deg), offset=offset)
+            pts.append((p[0], p[1], p[2] + _port_hatch_step(s, ang_deg)))
         return pts
 
-    can_sts = [2.04, 2.38, 2.74, 3.10, 3.46, 3.80, 4.10]
     can_rings = [canopy_arch_pts(s, n_pts=16, offset=0.004) for s in can_sts]
     loft("CanopyGlass", can_rings, exterior, mats["glass"],
-         cap_start=False, cap_end=False, split_angle_deg=50.0)
+         cap_start=False, cap_end=False, split_angle_deg=36.0)
+
+    # Watertight CanopySillDeckL/R closing fuselage cutout lip (z ~ -0.10..0.22) to canopy glass sills
+    for side_s, edge_idx in ((1.0, 0), (-1.0, 16)):
+        top_edge = [can_rings[i][edge_idx] for i in range(len(can_sts))]
+        mid_edge = [fuselage_surface_point(_y(s), math.radians(8.0 if side_s > 0 else 172.0), offset=-0.002) for s in can_sts]
+        bot_edge = [fuselage_surface_point(_y(s), math.radians(0.0 if side_s > 0 else 180.0), offset=-0.002) for s in can_sts]
+        n_c = len(can_sts)
+        s_verts = top_edge + mid_edge + bot_edge
+        s_faces = []
+        for r_off in (0, n_c):
+            for i in range(n_c - 1):
+                if side_s > 0:
+                    s_faces.append((r_off + i, r_off + i + 1, r_off + n_c + i + 1, r_off + n_c + i))
+                else:
+                    s_faces.append((r_off + i + 1, r_off + i, r_off + n_c + i, r_off + n_c + i + 1))
+        sd = mesh_object(f"CanopySillDeck{'R' if side_s > 0 else 'L'}", s_verts, s_faces, exterior, mats["airframe"], smooth=False)
+        bm_sd = bmesh.new()
+        bm_sd.from_mesh(sd.data)
+        for f in bm_sd.faces:
+            if f.normal.x * side_s < 0.0:
+                f.normal_flip()
+        bm_sd.to_mesh(sd.data)
+        bm_sd.free()
+        set_part_tag(sd, 0)
+
+    # Aft cabin arch seal at s = 4.10 (Y = 0.705, aft of hero AFT_BULKHEAD_Y = 0.760)
+    aft_arch = [(p[0], p[1] + sill_tuck, p[2]) for p in can_rings[-1]]
+    y_aft_s = _y(can_sts[-1]) + sill_tuck
+    aft_base = [(p[0], y_aft_s, 0.16) for p in aft_arch]
+    sa = mesh_object("AftCabinSealBulkhead", aft_arch + aft_base,
+                     [(i, i + 1, len(aft_arch) + i + 1, len(aft_arch) + i) for i in range(len(aft_arch) - 1)],
+                     exterior, mats["airframe"], smooth=False)
+    bm_sa = bmesh.new()
+    bm_sa.from_mesh(sa.data)
+    for f in bm_sa.faces:
+        if f.normal.y > 0.0:
+            f.normal_flip()
+    bm_sa.to_mesh(sa.data)
+    bm_sa.free()
+    set_part_tag(sa, 0)
 
     # Crisp transverse greenhouse canopy bows
     for s_bow in can_sts:
-        r_b = 0.020 if s_bow in (2.04, 4.10) else 0.014
+        r_b = 0.020 if s_bow in (2.06, 2.26, 4.10) else 0.014
         clean_tube(f"CanopyBow_{s_bow:.2f}", canopy_arch_pts(s_bow, n_pts=18, offset=0.010),
                    r_b, exterior, mats["frame"], sides=8)
     # Longitudinal canopy sill rails & roof longerons (port sill, upper corners, centre spine, stbd sill)
-    for idx in (0, 3, 6, 8, 10, 13, 16):
+    for idx in (0, 3, 6, 8, 10, 12, 14, 16):
         r_l = 0.018 if idx in (0, 16) else 0.013
         pts = [canopy_arch_pts(s, n_pts=16, offset=0.010)[idx] for s in can_sts]
         clean_tube(f"CanopyLong_{idx:02d}", pts, r_l, exterior, mats["frame"], sides=8)
 
-    # Subtle port raised pilot-hatch windscreen brow (authentic He 111 H-16 port sliding panel)
-    brow_pts = [canopy_arch_pts(2.26, n_pts=16, offset=0.036)[k] for k in range(9, 15)]
-    clean_tube("PilotHatchBrow", brow_pts, 0.014, exterior, mats["frame"], sides=8)
+    # Port raised pilot-hatch windscreen brow highlight strip along s = 2.26
+    brow_pts = [canopy_arch_pts(2.26, n_pts=16, offset=0.014)[k] for k in range(9, 16)]
+    clean_tube("PilotHatchBrow", brow_pts, 0.016, exterior, mats["frame"], sides=8)
 
     # --- 4. Detailed Dorsal DL 131 Sliding-Hood MG 131 Emplacement (s = 4.65..6.35) ---
     # Matches the exact FM 30-30 dorsal silhouette bump (+1.25 m crest at s = 5.0..5.7)!
