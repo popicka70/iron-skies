@@ -76,8 +76,8 @@ internal sealed class FighterCockpit
     private readonly Dictionary<string, Basis> _tiltedRest = new();
     private readonly ShaderMaterial _horizon;
     private readonly Vector3 _slipCenter;
-    private readonly StandardMaterial3D _gearUp;
-    private readonly StandardMaterial3D _gearDown;
+    private readonly StandardMaterial3D? _gearUp;
+    private readonly StandardMaterial3D? _gearDown;
     private readonly StandardMaterial3D[] _flapLamps;
     private readonly StandardMaterial3D? _lowFuelLamp;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
@@ -97,7 +97,7 @@ internal sealed class FighterCockpit
     private double _untilNextSample;
 
     private FighterCockpit(Node3D root, Fit fit, Dictionary<string, Node3D> moving, ShaderMaterial horizon,
-        StandardMaterial3D gearUp, StandardMaterial3D gearDown, StandardMaterial3D[] flapLamps,
+        StandardMaterial3D? gearUp, StandardMaterial3D? gearDown, StandardMaterial3D[] flapLamps,
         SpitfireCockpit.CockpitLightingRig lightingRig,
         SpitfireCockpit.CanopyWeatherRig weatherRig,
         Node3D? controlColumn = null, Node3D? pedalLeft = null, Node3D? pedalRight = null,
@@ -210,11 +210,15 @@ internal sealed class FighterCockpit
 
         MeshInstance3D? Mesh(string name) => root.FindChild(name, true, false) as MeshInstance3D;
         var rearArmour = Mesh("RearArmourPane");
+        bool fixedGear = fit == Fit.TanteJu;
+        var gearUpMesh = Mesh("GearUp");
+        var gearDownLeft = Mesh("GearDownLeft");
+        var gearDownRight = Mesh("GearDownRight");
         if (Mesh("HorizonBall") is not { } horizonMesh || Mesh("CockpitStructure") is not { } structure
             || Mesh("HoodPane") is not { } hood || Mesh("ArmourPane") is not { } armour
             || ((fit is Fit.Bf109 or Fit.Bf109K4) && rearArmour is null) || Mesh("ReflectorPane") is not { } reflector
-            || Mesh("GaugeGlazing") is not { } gauges || Mesh("GearUp") is not { } gearUpMesh
-            || Mesh("GearDownLeft") is not { } gearDownLeft || Mesh("GearDownRight") is not { } gearDownRight)
+            || Mesh("GaugeGlazing") is not { } gauges
+            || (!fixedGear && (gearUpMesh is null || gearDownLeft is null || gearDownRight is null)))
         {
             GD.PushError($"[cockpit] {path} is missing a glazing, indicator or panel mesh; retaining legacy panel.");
             root.Free();
@@ -281,11 +285,25 @@ internal sealed class FighterCockpit
         SpitfireCockpit.CockpitLightingRig lightingRig =
             SpitfireCockpit.AddSkyBounce(root, hood, armour, reflector, floodPosition: null, aircraftId: aircraftId, eyePosition: eyePos);
 
-        var gearUp = CreateLamp(new Color("#b92b20"));
-        var gearDown = CreateLamp(new Color("#3d995c"));
-        gearUpMesh.MaterialOverride = gearUp;
-        gearDownLeft.MaterialOverride = gearDown;
-        gearDownRight.MaterialOverride = gearDown;
+        StandardMaterial3D? gearUp = null;
+        if (gearUpMesh is not null)
+        {
+            gearUp = CreateLamp(new Color("#b92b20"));
+            gearUpMesh.MaterialOverride = gearUp;
+        }
+        StandardMaterial3D? gearDown = null;
+        if (gearDownLeft is not null || gearDownRight is not null)
+        {
+            gearDown = CreateLamp(new Color("#3d995c"));
+            if (gearDownLeft is not null)
+            {
+                gearDownLeft.MaterialOverride = gearDown;
+            }
+            if (gearDownRight is not null)
+            {
+                gearDownRight.MaterialOverride = gearDown;
+            }
+        }
         StandardMaterial3D[] flapLamps = fit == Fit.Fw190
             ? [CreateLamp(new Color("#3d995c")), CreateLamp(new Color("#d0a11b")), CreateLamp(new Color("#d0a11b"))]
             : [];
@@ -305,30 +323,35 @@ internal sealed class FighterCockpit
         GD.Print($"[cockpit] {label} 3D panel active");
         var weatherRig = new SpitfireCockpit.CanopyWeatherRig(
             weatherGlassList.ToArray(), eyePos, updatePassiveLightColor: true);
-        if (fit == Fit.Mustang)
+        MeshInstance3D? BindOptionalControl(string name)
         {
-            MeshInstance3D? BindMustangControl(string name)
+            if (Mesh(name) is not { } node)
             {
-                if (Mesh(name) is not { } node)
-                    return null;
-                node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-                SetMustangShowcaseFinishes(node);
-                return node;
+                return null;
             }
-            return new FighterCockpit(
-                root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig, weatherRig,
-                BindMustangControl("ControlColumn"),
-                BindMustangControl("RudderPedalLeft"),
-                BindMustangControl("RudderPedalRight"),
-                BindMustangControl("ThrottleLever"),
-                BindMustangControl("PropLever"),
-                BindMustangControl("MixtureLever"),
-                BindMustangControl("ElevatorTrimWheel"),
-                BindMustangControl("RudderTrimWheel"),
-                BindMustangControl("FlapLever"),
-                BindMustangControl("GearLever"));
+            node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            if (fit == Fit.Mustang)
+            {
+                SetMustangShowcaseFinishes(node);
+            }
+            else
+            {
+                SpitfireCockpit.SetFinishes(node, microNormal: true);
+            }
+            return node;
         }
-        return new FighterCockpit(root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig, weatherRig);
+        return new FighterCockpit(
+            root, fit, moving, horizon, gearUp, gearDown, flapLamps, lightingRig, weatherRig,
+            BindOptionalControl("ControlColumn"),
+            BindOptionalControl("RudderPedalLeft"),
+            BindOptionalControl("RudderPedalRight"),
+            BindOptionalControl("ThrottleLever"),
+            BindOptionalControl("PropLever"),
+            BindOptionalControl("MixtureLever"),
+            BindOptionalControl("ElevatorTrimWheel"),
+            BindOptionalControl("RudderTrimWheel"),
+            BindOptionalControl("FlapLever"),
+            BindOptionalControl("GearLever"));
     }
 
     /// <summary>Showcase-only physically-based cockpit finishes for P-51D-25 Mustang.
@@ -405,8 +428,14 @@ internal sealed class FighterCockpit
 
     public void UpdateShowcaseIndicators(double gearPosition, double flapPosition)
     {
-        _gearUp.EmissionEnabled = gearPosition <= 0.005;
-        _gearDown.EmissionEnabled = gearPosition >= 0.995;
+        if (_gearUp is not null)
+        {
+            _gearUp.EmissionEnabled = gearPosition <= 0.005;
+        }
+        if (_gearDown is not null)
+        {
+            _gearDown.EmissionEnabled = gearPosition >= 0.995;
+        }
         if (_fit == Fit.Fw190 && _flapLamps.Length >= 3)
         {
             _flapLamps[0].EmissionEnabled = flapPosition <= 0.005;
@@ -472,8 +501,15 @@ internal sealed class FighterCockpit
         float slip = (float)Math.Clamp(sim.Telemetry.BetaRad / 0.14, -1.0, 1.0);
         _moving["SlipBall"].Position = _slipCenter + new Vector3(slip * 0.014f, slip * slip * 0.003f, 0);
 
-        _gearUp.EmissionEnabled = sim.GearPosition <= 0.005;
-        _gearDown.EmissionEnabled = sim.GearPosition >= 0.995;
+        if (_gearUp is not null)
+        {
+            _gearUp.EmissionEnabled = sim.GearPosition <= 0.005;
+        }
+        if (_gearDown is not null)
+        {
+            _gearDown.EmissionEnabled = sim.GearPosition >= 0.995;
+        }
+        UpdateMovableControls(sim, controls);
         if (_fit == Fit.Ar234)
         {
             // Jumo 004B tachometers: high range 3000-15000 rpm on the main scale (low range 400-2000 rpm).
@@ -605,15 +641,18 @@ internal sealed class FighterCockpit
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
             }
         }
+    }
 
-        if (_fit == Fit.Mustang)
+    private void UpdateMovableControls(AircraftSimulator sim, Controls controls)
+    {
+        if (_controlColumn is not null)
         {
             SpitfireCockpitMotionModel.StickAngles stick =
                 SpitfireCockpitMotionModel.ComputeStickAnglesDeg(controls.Elevator, controls.Aileron);
-            if (_controlColumn is not null)
-            {
-                _controlColumn.RotationDegrees = new Vector3(stick.ColumnPitchDeg, 0.0f, stick.SpadeRollDeg * 0.6f);
-            }
+            _controlColumn.RotationDegrees = new Vector3(stick.ColumnPitchDeg, 0.0f, stick.SpadeRollDeg * 0.6f);
+        }
+        if (_pedalLeft is not null || _pedalRight is not null)
+        {
             SpitfireCockpitMotionModel.RudderPedalOffsets pedals =
                 SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(controls.Rudder);
             if (_pedalLeft is not null)
@@ -624,6 +663,9 @@ internal sealed class FighterCockpit
             {
                 _pedalRight.Position = _pedalRightRest + new Vector3(0.0f, 0.0f, pedals.RightDeltaZ);
             }
+        }
+        if (_throttleLever is not null || _propLever is not null || _mixtureLever is not null)
+        {
             SpitfireCockpitMotionModel.EngineLeverAngles levers =
                 SpitfireCockpitMotionModel.ComputeEngineLeversDeg(
                     controls.Throttle, sim.EngineRpm,
@@ -641,6 +683,9 @@ internal sealed class FighterCockpit
             {
                 _mixtureLever.RotationDegrees = new Vector3(levers.MixturePitchDeg, 0.0f, 0.0f);
             }
+        }
+        if (_elevatorTrimWheel is not null || _rudderTrimWheel is not null)
+        {
             SpitfireCockpitMotionModel.TrimAngles trim =
                 SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(controls.TrimElevator, controls.TrimRudder);
             if (_elevatorTrimWheel is not null)
@@ -651,15 +696,15 @@ internal sealed class FighterCockpit
             {
                 _rudderTrimWheel.RotationDegrees = new Vector3(trim.RudderWheelDeg, 0.0f, 0.0f);
             }
-            if (_flapLever is not null)
-            {
-                _flapLever.RotationDegrees = new Vector3(
-                    SpitfireCockpitMotionModel.ComputeFlapLeverDeg(sim.FlapPosition), 0.0f, 0.0f);
-            }
-            if (_gearLever is not null)
-            {
-                _gearLever.RotationDegrees = new Vector3((float)(sim.GearPosition * 50.0 - 25.0), 0.0f, 0.0f);
-            }
+        }
+        if (_flapLever is not null)
+        {
+            _flapLever.RotationDegrees = new Vector3(
+                SpitfireCockpitMotionModel.ComputeFlapLeverDeg(sim.FlapPosition), 0.0f, 0.0f);
+        }
+        if (_gearLever is not null)
+        {
+            _gearLever.RotationDegrees = new Vector3((float)(sim.GearPosition * 50.0 - 25.0), 0.0f, 0.0f);
         }
     }
 

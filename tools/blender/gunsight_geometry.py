@@ -257,9 +257,9 @@ def polygon_centroid(pts: list[tuple[float, float]]) -> tuple[float, float]:
 PAD_STENCIL_ASPECT = 2.0  # "NO / HAND HOLD" art width / height
 
 
-def paint_no_hand_hold(load_font, side: int = 768, ink: tuple[int, int, int] = (232, 228, 212),
+def paint_no_hand_hold(load_font, side: int = 768, ink: tuple[int, int, int] = (112, 108, 100),
                        seed: int = 14):
-    """RGBA decal: bold off-white "NO / HAND HOLD", transparent everywhere else.
+    """RGBA decal: subtle matte engraved "NO / HAND HOLD", transparent everywhere else.
 
     The 2:1 art fills the centre band (v 0.25..0.75) of a square canvas, the band
     `cockpit_card_audit.placard_uv_corners(2.0)` samples, so the card keeps 1:1 texels.
@@ -273,24 +273,191 @@ def paint_no_hand_hold(load_font, side: int = 768, ink: tuple[int, int, int] = (
     w, h = side, int(round(side / PAD_STENCIL_ASPECT))
     mask = Image.new("L", (w, h), 0)
     draw = ImageDraw.Draw(mask)
-    font_px = int(h * 0.36)
-    while font_px > 12:
+    font_px = int(h * 0.20)
+    while font_px > 10:
         font = load_font(font_px)
-        if draw.textlength("HAND HOLD", font=font) <= w * 0.86:
+        if draw.textlength("HAND HOLD", font=font) <= w * 0.60:
             break
         font_px -= 2
-    stroke = max(1, font_px // 34)
-    for text, cy in (("NO", 0.30), ("HAND HOLD", 0.72)):
+    stroke = max(1, font_px // 42)
+    for text, cy in (("NO", 0.36), ("HAND HOLD", 0.66)):
         draw.text((w * 0.5, h * cy), text, font=font, fill=255, anchor="mm",
                   stroke_width=stroke, stroke_fill=255)
     px = mask.load()
     rng = random.Random(seed)
-    for y in range(h):  # faint scuffing of the stencil paint
+    for y in range(h):  # weathered stamped matte rubber finish
         for x in range(w):
             if px[x, y]:
-                px[x, y] = int(px[x, y] * rng.uniform(0.86, 1.0))
+                px[x, y] = int(px[x, y] * rng.uniform(0.55, 0.72))
     stencil = Image.new("RGBA", (side, side), (*ink, 0))
     art = Image.new("RGBA", (w, h), (*ink, 255))
     art.putalpha(mask)
     stencil.paste(art, (0, (side - h) // 2))
     return stencil
+
+
+K14A_GYRO_DRUM_SIDE = -1      # port (-X): large knurled range/wingspan drum
+K14A_WINGSPAN_KNOB_SIDE = +1  # starboard (+X): small span/selector knob
+
+
+def _box_mesh(cx: float, cy: float, cz: float, sx: float, sy: float, sz: float
+              ) -> tuple[list[Vec], list[tuple[int, ...]]]:
+    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+    verts: list[Vec] = [
+        (cx - hx, cy - hy, cz - hz), (cx + hx, cy - hy, cz - hz),
+        (cx + hx, cy + hy, cz - hz), (cx - hx, cy + hy, cz - hz),
+        (cx - hx, cy - hy, cz + hz), (cx + hx, cy - hy, cz + hz),
+        (cx + hx, cy + hy, cz + hz), (cx - hx, cy + hy, cz + hz),
+    ]
+    faces = [
+        (0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4),
+        (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7),
+    ]
+    return verts, faces
+
+
+def _cyl_mesh(cx: float, cy: float, cz: float, radius: float, length: float,
+              axis: str = "x", segments: int = 20) -> tuple[list[Vec], list[tuple[int, ...]]]:
+    half = length * 0.5
+    verts: list[Vec] = []
+    for sign in (-1.0, 1.0):
+        offset = sign * half
+        for k in range(segments):
+            ang = 2.0 * math.pi * k / segments
+            ca, sa = radius * math.cos(ang), radius * math.sin(ang)
+            if axis == "x":
+                verts.append((cx + offset, cy + ca, cz + sa))
+            elif axis == "y":
+                verts.append((cx + ca, cy + offset, cz + sa))
+            else:
+                verts.append((cx + ca, cy + sa, cz + offset))
+    faces: list[tuple[int, ...]] = [
+        tuple(reversed(range(segments))),
+        tuple(range(segments, 2 * segments)),
+    ]
+    for k in range(segments):
+        kn = (k + 1) % segments
+        faces.append((k, kn, segments + kn, segments + k))
+    return verts, faces
+
+
+def _tilted_combiner_frame(cx: float, cy: float, cz: float, half_w: float,
+                           height: float, tilt_deg: float
+                           ) -> tuple[Vec, Vec, Vec, Vec]:
+    """Return `(bl, br, tl, tr)` corners of a combiner plane leaning away (+Y) from pilot."""
+    rad = math.radians(tilt_deg)
+    dy = height * math.cos(rad)
+    dz = height * math.sin(rad)
+    bl = (cx - half_w, cy - dy * 0.5, cz - dz * 0.5)
+    br = (cx + half_w, cy - dy * 0.5, cz - dz * 0.5)
+    tl = (cx - half_w, cy + dy * 0.5, cz + dz * 0.5)
+    tr = (cx + half_w, cy + dy * 0.5, cz + dz * 0.5)
+    return bl, br, tl, tr
+
+
+def _extrude_polygon_2d(pts_uv: list[tuple[float, float]], origin: Vec,
+                        e_u: Vec, e_v: Vec, normal: Vec, thickness: float
+                        ) -> tuple[list[Vec], list[tuple[int, ...]]]:
+    n = len(pts_uv)
+    front = [_add(origin, _add(_scale(e_u, u), _scale(e_v, v))) for u, v in pts_uv]
+    back = [_add(p, _scale(normal, -thickness)) for p in front]
+    verts = front + back
+    faces: list[tuple[int, ...]] = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))]
+    for k in range(n):
+        kn = (k + 1) % n
+        faces.append((k, n + k, n + kn, kn))
+    return verts, faces
+
+
+def k14a_assembly(cx: float, cy: float, cz: float, scale: float = 1.0,
+                  glass_tilt_deg: float = 45.0) -> dict[str, tuple[list[Vec], list[tuple[int, ...]]]]:
+    """K-14A gyro gunsight sub-meshes with port (-X) gyro drum and low cast mount."""
+    s = scale
+    bl, br, tl, tr = _tilted_combiner_frame(cx, cy, cz, 0.048 * s, 0.072 * s, glass_tilt_deg)
+    e_u, e_v, n, _ = glass_frame(bl, br, tl)
+    glass_t = 0.0034 * s
+    combiner_pts = [(-0.048 * s, 0.0), (0.048 * s, 0.0), (0.048 * s, 0.072 * s), (-0.048 * s, 0.072 * s)]
+    glass_v, glass_f = _extrude_polygon_2d(combiner_pts, _add(bl, _scale(e_u, 0.048 * s)), e_u, e_v, n, glass_t)
+    return {
+        "housing_body": _box_mesh(cx, cy + 0.006 * s, cz - 0.068 * s, 0.078 * s, 0.092 * s, 0.062 * s),
+        "lens_turret": _cyl_mesh(cx, cy + 0.004 * s, cz - 0.032 * s, 0.026 * s, 0.022 * s, axis="z"),
+        "gyro_drum": _cyl_mesh(cx + K14A_GYRO_DRUM_SIDE * 0.048 * s, cy - 0.004 * s, cz - 0.068 * s,
+                               0.022 * s, 0.018 * s, axis="x"),
+        "wingspan_knob": _cyl_mesh(cx + K14A_WINGSPAN_KNOB_SIDE * 0.045 * s, cy - 0.008 * s, cz - 0.068 * s,
+                                   0.011 * s, 0.012 * s, axis="x"),
+        "mounting_cradle": _box_mesh(cx, cy + 0.012 * s, cz - 0.106 * s, 0.082 * s, 0.064 * s, 0.020 * s),
+        "combiner_glass": (glass_v, glass_f),
+        "ear_left": corner_ear(bl, br, tl, -1, glass_t, 0.0035 * s, 0.005 * s,
+                               0.010 * s, 0.018 * s, 0.004 * s, 0.0022 * s, 0.0022 * s),
+        "ear_right": corner_ear(bl, br, tl, 1, glass_t, 0.0035 * s, 0.005 * s,
+                                0.010 * s, 0.018 * s, 0.004 * s, 0.0022 * s, 0.0022 * s),
+    }
+
+
+def ggs_mk2d_assembly(cx: float, cy: float, cz: float,
+                      glass_tilt_deg: float = 45.0) -> dict[str, tuple[list[Vec], list[tuple[int, ...]]]]:
+    """Ferranti G.G.S. Mk IID gyro gunsight (Spitfire Mk XIV) with arched combiner."""
+    outline = arched_combiner(0.049, 0.052, 0.086, 0.012)
+    bl, br, tl, _ = _tilted_combiner_frame(cx, cy, cz, 0.049, 0.098, glass_tilt_deg)
+    e_u, e_v, n, _ = glass_frame(bl, br, tl)
+    glass_t = 0.0040
+    glass_v, glass_f = _extrude_polygon_2d(outline, _add(bl, _scale(e_u, 0.049)), e_u, e_v, n, glass_t)
+    return {
+        "housing_body": _box_mesh(cx, cy + 0.008, cz - 0.082, 0.082, 0.104, 0.072),
+        "range_drum": _cyl_mesh(cx - 0.048, cy - 0.002, cz - 0.078, 0.020, 0.016, axis="x"),
+        "rheostat_boss": _cyl_mesh(cx + 0.045, cy - 0.008, cz - 0.084, 0.010, 0.012, axis="x"),
+        "sun_filter_frame": _box_mesh(cx, cy + 0.036, cz + 0.014, 0.098, 0.006, 0.054),
+        "mounting_cradle": _box_mesh(cx, cy + 0.016, cz - 0.126, 0.088, 0.068, 0.022),
+        "combiner_glass": (glass_v, glass_f),
+        "ear_left": corner_ear(bl, br, tl, -1, glass_t, 0.0025, 0.0045,
+                               0.012, 0.022, 0.004, 0.0024, 0.0024),
+        "ear_right": corner_ear(bl, br, tl, 1, glass_t, 0.0025, 0.0045,
+                                0.012, 0.022, 0.004, 0.0024, 0.0024),
+    }
+
+
+def revi_16b_assembly(cx: float, cy: float, cz: float, offset_x: float = 0.0,
+                      glass_tilt_deg: float = 45.0, sun_filter_up: bool = False
+                      ) -> dict[str, tuple[list[Vec], list[tuple[int, ...]]]]:
+    """Square-base Luftwaffe Revi 16B gunsight (optional starboard offset for Bf 109)."""
+    sx = cx + offset_x
+    bl, br, tl, _ = _tilted_combiner_frame(sx, cy, cz, 0.034, 0.056, glass_tilt_deg)
+    e_u, e_v, n, _ = glass_frame(bl, br, tl)
+    glass_t = 0.0040
+    pts = [(-0.034, 0.0), (0.034, 0.0), (0.034, 0.056), (-0.034, 0.056)]
+    glass_v, glass_f = _extrude_polygon_2d(pts, _add(bl, _scale(e_u, 0.034)), e_u, e_v, n, glass_t)
+    filter_y = cy + (0.028 if sun_filter_up else 0.044)
+    filter_z = cz + (0.012 if sun_filter_up else -0.028)
+    return {
+        "square_base": _box_mesh(sx, cy + 0.006, cz - 0.058, 0.068, 0.074, 0.038),
+        "prism_housing": _box_mesh(sx, cy + 0.002, cz - 0.032, 0.058, 0.056, 0.024),
+        "lamp_housing": _cyl_mesh(sx - 0.038, cy - 0.006, cz - 0.056, 0.011, 0.020, axis="x"),
+        "sun_filter_disc": _cyl_mesh(sx, filter_y, filter_z, 0.026, 0.004, axis="y"),
+        "mounting_bracket": _box_mesh(sx, cy + 0.018, cz - 0.084, 0.072, 0.052, 0.018),
+        "combiner_glass": (glass_v, glass_f),
+        "ear_left": corner_ear(bl, br, tl, -1, glass_t, 0.0025, 0.0040,
+                               0.009, 0.016, 0.003, 0.0020, 0.0020),
+        "ear_right": corner_ear(bl, br, tl, 1, glass_t, 0.0025, 0.0040,
+                                0.009, 0.016, 0.003, 0.0020, 0.0020),
+    }
+
+
+def n3b_optical_sight(cx: float, cy: float, cz: float,
+                      glass_tilt_deg: float = 45.0) -> dict[str, tuple[list[Vec], list[tuple[int, ...]]]]:
+    """USAAF N-3B / N-6A compact optical reflector sight (B-25J)."""
+    bl, br, tl, _ = _tilted_combiner_frame(cx, cy, cz, 0.038, 0.052, glass_tilt_deg)
+    e_u, e_v, n, _ = glass_frame(bl, br, tl)
+    glass_t = 0.0032
+    pts = [(-0.038, 0.0), (0.038, 0.0), (0.038, 0.052), (-0.038, 0.052)]
+    glass_v, glass_f = _extrude_polygon_2d(pts, _add(bl, _scale(e_u, 0.038)), e_u, e_v, n, glass_t)
+    return {
+        "collimator_barrel": _cyl_mesh(cx, cy - 0.006, cz - 0.048, 0.024, 0.088, axis="y"),
+        "lens_bezel": _cyl_mesh(cx, cy - 0.006, cz - 0.022, 0.027, 0.014, axis="z"),
+        "rheostat_knob": _cyl_mesh(cx + 0.030, cy - 0.016, cz - 0.052, 0.008, 0.012, axis="x"),
+        "mounting_bracket": _box_mesh(cx, cy + 0.024, cz - 0.072, 0.052, 0.048, 0.026),
+        "combiner_glass": (glass_v, glass_f),
+        "trunnion_left": corner_ear(bl, br, tl, -1, glass_t, 0.0025, 0.0040,
+                                    0.008, 0.014, 0.003, 0.0018, 0.0018),
+        "trunnion_right": corner_ear(bl, br, tl, 1, glass_t, 0.0025, 0.0040,
+                                     0.008, 0.014, 0.003, 0.0018, 0.0018),
+    }
