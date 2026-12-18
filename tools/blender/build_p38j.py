@@ -709,12 +709,18 @@ def build_fins(exterior, mats):
 # ---------------------------------------------------------------------------
 # Canopy (EXACT envelope preserved!) & Exterior Pilot / Cockpit (CanopyFrameLegacy)
 # ---------------------------------------------------------------------------
-CANOPY_TOP_S = [(2.45, 0.040), (2.60, 0.095), (2.80, 0.215), (3.00, 0.325),
-                (3.20, 0.415), (3.40, 0.435), (3.60, 0.435), (3.80, 0.435),
+CANOPY_TOP_S = [(3.20, 0.415), (3.40, 0.435), (3.60, 0.435), (3.80, 0.435),
                 (4.00, 0.395), (4.20, 0.335), (4.40, 0.265), (4.60, 0.235),
                 (4.80, 0.175)]
-CANOPY_WIDTH = [(2.45, 0.18), (2.80, 0.30), (3.20, 0.40), (3.60, 0.40),
+CANOPY_WIDTH = [(2.94, 0.340), (3.20, 0.40), (3.60, 0.40),
                 (4.00, 0.36), (4.40, 0.28), (4.80, 0.16)]
+WS_FOOT_S = 2.94
+WS_BOW_S = 3.20
+WS_FL = (-0.215, y(WS_FOOT_S), 0.614)
+WS_FR = (+0.215, y(WS_FOOT_S), 0.614)
+# Exact canopy_ring(s=3.20, count=21, exp=2.5) stations j=12 and j=8 so QuarterPanes & Armour join seamlessly
+WS_BL = (-0.1563, y(WS_BOW_S), 0.8506)
+WS_BR = (+0.1563, y(WS_BOW_S), 0.8506)
 
 
 def _interp(table, s):
@@ -737,22 +743,92 @@ def canopy_ring(y_value, width, top, base, count=21, exponent=2.5):
 
 
 def build_canopy(exterior, mats):
-    """Exact exterior canopy glass & framing envelope fitted to p38j_cockpit.glb."""
-    ss = [2.45 + (4.80 - 2.45) * i / 22.0 for i in range(23)]
-    rings = []
-    for s in ss:
+    """Exterior canopy glass & framing envelope fitted to planar P-38J windscreen."""
+    bow_y = y(WS_BOW_S)
+    front_y = y(WS_FOOT_S)
+    fl, fr, bl, br = WS_FL, WS_FR, WS_BL, WS_BR
+
+    # Smooth aft teardrop canopy (s=3.20..4.80) built first so bow ring vertices are shared exactly
+    ss_aft = [WS_BOW_S + (4.80 - WS_BOW_S) * i / 16.0 for i in range(17)]
+    aft_rings = []
+    for s in ss_aft:
         top = z(_interp(CANOPY_TOP_S, s))
         base = max(FUSELAGE_TOP(y(s)), top - 0.62)
-        rings.append(canopy_ring(y(s), _interp(CANOPY_WIDTH, s), top, base))
-    mesh_object(
-        "Canopy",
-        [v for ring_ in rings for v in ring_],
-        [(i * 21 + j, i * 21 + j + 1, (i + 1) * 21 + j + 1, (i + 1) * 21 + j)
-         for i in range(len(rings) - 1) for j in range(20)],
-        exterior, mats["glass"], smooth=True, split_angle_deg=58.0,
-    )
-    for name, s, radius in (("Foot", 2.45, 0.018), ("Windscreen", 2.62, 0.020),
-                            ("Mid", 3.20, 0.014), ("Rear", 4.40, 0.016),
+        aft_rings.append(canopy_ring(y(s), _interp(CANOPY_WIDTH, s), top, base))
+
+    bow_ring = aft_rings[0]  # 21 vertices: j=0 (+X sill) -> j=8 (WS_BR) -> j=10 (crown) -> j=12 (WS_BL) -> j=20 (-X sill)
+    glass_verts = [fl, fr, br, bl]
+    # Outward-facing flat bulletproof front quad (+Y/+Z normal)
+    glass_faces = [(3, 2, 1, 0)]
+
+    # Eyebrow triangular fan stitching straight WS_BL..WS_BR edge seamlessly to bow_ring[12..8] crown
+    eb_off = len(glass_verts)
+    glass_verts.extend(bow_ring[8:13])  # 0:j=8(BR), 1:j=9, 2:j=10(crown), 3:j=11, 4:j=12(BL)
+    glass_faces.extend([
+        (3, 2, eb_off + 1),
+        (3, eb_off + 1, eb_off + 2),
+        (3, eb_off + 2, eb_off + 3),
+        (3, eb_off + 3, eb_off + 4),
+    ])
+
+    # Curved quarter panes seamlessly joining the flat bulletproof pane to side sills (s=2.94..3.20)
+    # Use 9 cross-ribs (j=0..8) matching bow_ring[8..0] / bow_ring[12..20] exactly at t=1.0
+    for s_dir in (-1.0, 1.0):
+        foot_pt = Vector(fr if s_dir > 0 else fl)
+        w_f = _interp(CANOPY_WIDTH, WS_FOOT_S)
+        b_f = FUSELAGE_TOP(front_y)
+        sill_f = Vector((s_dir * w_f, front_y, b_f))
+        t0_row = [
+            (
+                foot_pt.x + (sill_f.x - foot_pt.x) * (math.sin(j / 8.0 * math.pi * 0.5) ** 0.85),
+                front_y,
+                sill_f.z + (foot_pt.z - sill_f.z) * (math.cos(j / 8.0 * math.pi * 0.5) ** 0.85),
+            )
+            for j in range(9)
+        ]
+        t1_row = [bow_ring[8 - j] if s_dir > 0 else bow_ring[12 + j] for j in range(9)]
+        q_ribs = [
+            [tuple(Vector(t0_row[j]).lerp(Vector(t1_row[j]), k / 8.0)) for j in range(9)]
+            for k in range(9)
+        ]
+        base_idx = len(glass_verts)
+        nr, nc = len(q_ribs), len(q_ribs[0])
+        for row in q_ribs:
+            glass_verts.extend(row)
+        for i in range(nr - 1):
+            for j in range(nc - 1):
+                q = (base_idx + i * nc + j, base_idx + i * nc + j + 1,
+                     base_idx + (i + 1) * nc + j + 1, base_idx + (i + 1) * nc + j)
+                glass_faces.append(q[::-1] if s_dir > 0 else q)
+
+    aft_off = len(glass_verts)
+    for ring_ in aft_rings:
+        glass_verts.extend(ring_)
+    for i in range(len(aft_rings) - 1):
+        for j in range(20):
+            glass_faces.append((
+                aft_off + i * 21 + j, aft_off + i * 21 + j + 1,
+                aft_off + (i + 1) * 21 + j + 1, aft_off + (i + 1) * 21 + j,
+            ))
+
+    mesh_object("Canopy", glass_verts, glass_faces, exterior, mats["glass"],
+                smooth=True, split_angle_deg=52.0)
+
+    foot_ring = []
+    for j in range(15):
+        u = -1.0 + 2.0 * j / 14.0
+        w_f = _interp(CANOPY_WIDTH, WS_FOOT_S)
+        px = u * w_f
+        if abs(px) <= fr[0]:
+            pz = fl[2]
+        else:
+            frac = (abs(px) - fr[0]) / max(1e-4, w_f - fr[0])
+            pz = fl[2] + (FUSELAGE_TOP(front_y) - fl[2]) * (frac ** 1.35)
+        foot_ring.append((px, front_y, pz))
+    tube_from_points("CanopyFrameFoot", foot_ring, 0.015, exterior, mats["frame"])
+
+    for name, s, radius in (("Windscreen", WS_BOW_S, 0.020),
+                            ("Rear", 4.40, 0.016),
                             ("RearFixed", 4.78, 0.014)):
         top = z(_interp(CANOPY_TOP_S, s))
         base = max(FUSELAGE_TOP(y(s)), top - 0.62)
@@ -760,21 +836,15 @@ def build_canopy(exterior, mats):
                          canopy_ring(y(s), _interp(CANOPY_WIDTH, s) + 0.004,
                                      top + 0.004, base, count=15),
                          radius, exterior, mats["frame"])
+    tube_from_points("CanopyFramePostL", [fl, bl], 0.015, exterior, mats["frame"])
+    tube_from_points("CanopyFramePostR", [fr, br], 0.015, exterior, mats["frame"])
     for side in (-1.0, 1.0):
         points = [(side * (_interp(CANOPY_WIDTH, s) + 0.002), y(s),
                    max(FUSELAGE_TOP(y(s)), z(_interp(CANOPY_TOP_S, s)) - 0.62))
-                  for s in ss]
+                  for s in [WS_FOOT_S] + ss_aft]
         tube_from_points(f"CanopyRail{'L' if side < 0 else 'R'}", points, 0.012,
                          exterior, mats["frame"])
-    # Windscreen armour glass (consolidates into ExteriorGlass, hidden in hero cockpit view)
-    s0, s1 = 2.62, 2.85
-    top0 = z(_interp(CANOPY_TOP_S, s0))
-    top1 = z(_interp(CANOPY_TOP_S, s1))
-    pane = [(-_interp(CANOPY_WIDTH, s0) * 0.90, y(s0), top0 - 0.02),
-            (_interp(CANOPY_WIDTH, s0) * 0.90, y(s0), top0 - 0.02),
-            (_interp(CANOPY_WIDTH, s1) * 0.84, y(s1), top1 - 0.05),
-            (-_interp(CANOPY_WIDTH, s1) * 0.84, y(s1), top1 - 0.05)]
-    mesh_object("WindscreenArmour", pane, [(0, 1, 2, 3)], exterior, mats["glass"])
+    mesh_object("WindscreenArmour", [bl, br, fr, fl], [(0, 1, 2, 3)], exterior, mats["glass"])
 
 
 def build_exterior_cockpit_legacy(exterior, mats):
@@ -784,16 +854,16 @@ def build_exterior_cockpit_legacy(exterior, mats):
     active, so this enriches exterior/gallery/chase views with zero cockpit-camera
     obstruction and zero impact on `check_cockpit_geometry.py`.
     """
-    # P-38J cockpit span: s=2.65..4.40 -> Y=+1.05..-0.70, sill Z~0.50, canopy roof Z=0.885
+    # P-38J cockpit span: s=3.00..4.40 -> Y=+0.70..-0.70, sill Z~0.50, canopy roof Z=0.885
     parts = [
         # Matte anti-glare coaming deck, instrument hood & N-3B reflector gunsight
-        box("ExtGlareShield", (0.0, y(2.90), 0.56), (0.50, 0.34, 0.045),
-            exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
-        box("ExtPanelFace", (0.0, y(3.02), 0.42), (0.54, 0.04, 0.32),
+        box("ExtGlareShield", (0.0, y(2.97), 0.59), (0.48, 0.14, 0.040),
             exterior, mats["cockpit_dark"], rotation=(math.radians(-6.0), 0.0, 0.0)),
-        box("ExtGunsightBase", (0.0, y(2.95), 0.61), (0.095, 0.11, 0.055),
+        box("ExtPanelFace", (0.0, y(3.01), 0.44), (0.54, 0.04, 0.34),
+            exterior, mats["cockpit_dark"], rotation=(math.radians(-4.0), 0.0, 0.0)),
+        box("ExtGunsightBase", (0.0, y(3.00), 0.65), (0.090, 0.09, 0.050),
             exterior, mats["cockpit_dark"]),
-        box("ExtGunsightGlass", (0.0, y(2.98), 0.68), (0.11, 0.008, 0.075),
+        box("ExtGunsightGlass", (0.0, y(3.05), 0.72), (0.10, 0.008, 0.068),
             exterior, mats["glass"], rotation=(math.radians(32.0), 0.0, 0.0)),
         # Interior green cockpit walls, armour seat back & padded headrest
         box("ExtCockpitFloor", (0.0, y(3.55), 0.02), (0.56, 1.18, 0.04),
@@ -817,8 +887,8 @@ def build_exterior_cockpit_legacy(exterior, mats):
                  exterior, mats["cockpit_dark"], axis=(0, 0, 1), vertices=8),
     ]
 
-    # Seated 1944 USAAF 8th AF Fighter Pilot (head crown Z = 0.805, well below 0.885 roof)
-    py = y(3.75)  # -0.05 m (seated squarely in the cockpit tub)
+    # Seated 1944 USAAF 8th AF Fighter Pilot (against backrest & headrest; clears +0.080 hero eye datum)
+    py = y(3.90)  # -0.20 m
     parts.append(clean_tube("PilotTorso", [
         (0.0, py - 0.02, 0.14), (0.0, py - 0.01, 0.35), (0.0, py, 0.54)
     ], 0.145, exterior, mats["pilot_jacket"], resolution=1))
@@ -861,25 +931,25 @@ def build_exterior_cockpit_legacy(exterior, mats):
         (0.620, 0.070, 0.082), (0.665, 0.092, 0.106), (0.715, 0.096, 0.112),
         (0.760, 0.084, 0.098), (0.790, 0.054, 0.064), (0.805, 0.020, 0.024),
     ):
-        head_rings.append([(rx * math.cos(a), py + 0.04 + ry * math.sin(a), hz)
+        head_rings.append([(rx * math.cos(a), py + 0.02 + ry * math.sin(a), hz)
                            for a in (math.tau * i / 16 for i in range(16))])
     parts.append(loft("PilotHelmet", head_rings, exterior, mats["leather"],
                       cap_start=True, cap_end=True, split_angle_deg=45.0))
     for s in (-1.0, 1.0):
         parts.append(cylinder(f"PilotGoggleFrame_{s:+.0f}",
-                              (s * 0.032, py + 0.142, 0.728), 0.024, 0.018,
+                              (s * 0.032, py + 0.122, 0.728), 0.024, 0.018,
                               exterior, mats["metal_hub"], axis=(0, 1, 0), vertices=12))
         parts.append(cylinder(f"PilotGoggleLens_{s:+.0f}",
-                              (s * 0.032, py + 0.148, 0.728), 0.019, 0.014,
+                              (s * 0.032, py + 0.128, 0.728), 0.019, 0.014,
                               exterior, mats["cockpit_dark"], axis=(0, 1, 0), vertices=12))
     parts.append(loft("PilotOxyMask", [
-        [(0.040 * math.cos(a), py + 0.140, 0.665 + 0.038 * math.sin(a))
+        [(0.040 * math.cos(a), py + 0.120, 0.665 + 0.038 * math.sin(a))
          for a in (math.tau * i / 12 for i in range(12))],
-        [(0.024 * math.cos(a), py + 0.184, 0.652 + 0.022 * math.sin(a))
+        [(0.024 * math.cos(a), py + 0.164, 0.652 + 0.022 * math.sin(a))
          for a in (math.tau * i / 12 for i in range(12))],
     ], exterior, mats["cockpit_dark"], cap_start=True, cap_end=True, split_angle_deg=45.0))
     parts.append(clean_tube("PilotOxyHose", [
-        (0.0, py + 0.180, 0.646), (0.04, py + 0.175, 0.545), (0.06, py + 0.12, 0.44)
+        (0.0, py + 0.160, 0.646), (0.04, py + 0.155, 0.545), (0.06, py + 0.10, 0.44)
     ], 0.011, exterior, mats["cockpit_dark"], resolution=1))
 
     return join_meshes("CanopyFrameLegacy", parts, exterior)
@@ -1549,6 +1619,75 @@ def build_fuselage(exterior, mats):
     fuse = loft("Fuselage", [ring(s) for s in stations], exterior, mats["skin"],
                 cap_start=True, cap_end=True, split_angle_deg=32.0)
     set_part_tag(fuse, 0)
+
+    # Opaque P-38J nose anti-glare top cowling bridging fuselage crown up to flat windscreen base (s=2.45..2.94)
+    # Parameterized identically to QuarterPanes (sin(a)^0.85, cos(a)^0.85) so zero secant gap can occur at the cheek corners.
+    cowl_rings = []
+    w_foot = _interp(CANOPY_WIDTH, WS_FOOT_S) + 0.008
+    b_foot = FUSELAGE_TOP(y(WS_FOOT_S)) - 0.010
+    n_flank = 8
+    for k in range(10):
+        t = k / 9.0
+        s_k = 2.45 + (WS_FOOT_S - 2.45) * t
+        yy = y(s_k)
+        w_max = 0.24 + (w_foot - 0.24) * (t ** 0.70)
+        z_ctr = FUSELAGE_TOP(yy) + (WS_FL[2] + 0.005 - FUSELAGE_TOP(yy)) * (t ** 1.15)
+        z_edge = FUSELAGE_TOP(yy) - 0.015
+        x_flat = WS_FR[0] * t + 0.015 * (1.0 - t)
+        b_row = b_foot * t + z_edge * (1.0 - t)
+        row = []
+        # Port flank: sill (a=pi/2) up to -x_flat (a=0)
+        for j in range(n_flank, 0, -1):
+            a = (j / n_flank) * (math.pi * 0.5)
+            px = -(x_flat + (w_max - x_flat) * (math.sin(a) ** 0.85))
+            pz = b_row + (z_ctr - b_row) * (math.cos(a) ** 0.85)
+            row.append((px, yy, pz))
+        # Center flat section across [-x_flat .. +x_flat]
+        for j in range(5):
+            u = -1.0 + 2.0 * j / 4.0
+            row.append((u * x_flat, yy, z_ctr))
+        # Starboard flank: +x_flat (a=0) down to sill (a=pi/2)
+        for j in range(1, n_flank + 1):
+            a = (j / n_flank) * (math.pi * 0.5)
+            px = x_flat + (w_max - x_flat) * (math.sin(a) ** 0.85)
+            pz = b_row + (z_ctr - b_row) * (math.cos(a) ** 0.85)
+            row.append((px, yy, pz))
+        cowl_rings.append(row)
+    # Seal rear rim down cleanly into Fuselage below sill (y = 0.735, z = 0.360)
+    rear_rim = [(px * 0.94, y(WS_FOOT_S) - 0.025, 0.360) for px, _, _ in cowl_rings[-1]]
+    cowl_rings.append(rear_rim)
+    cowl = loft("NoseCowlFairing", cowl_rings, exterior, mats["skin"],
+                cap_start=True, cap_end=True, split_angle_deg=34.0)
+    set_part_tag(cowl, 0)
+
+    # Opaque ExteriorSkin canopy sill skirts sealing the shoulder gap between Fuselage (z~0.405) and CanopyRail (z=0.505)
+    # Kept strictly below z=0.515 and outside cockpit interior (|x|>=0.355 along cockpit bay) so exterior_intrusions=0!
+    skirt_ss = [2.92 + (4.80 - 2.92) * i / 22.0 for i in range(23)]
+    for s_dir, lbl in ((-1.0, "L"), (1.0, "R")):
+        skirt_rings = []
+        for sk in skirt_ss:
+            yy = y(sk)
+            top_f = FUSELAGE_TOP(yy)
+            bot_f = FUSELAGE_BOTTOM(yy)
+            mid_f = bot_f + 0.48 * (top_f - bot_f)
+            w_f = FUSELAGE_HALF_WIDTH(yy)
+            w_rail = _interp(CANOPY_WIDTH, sk) + 0.005
+            z_rail = max(top_f, z(_interp(CANOPY_TOP_S, sk)) - 0.62) + 0.008
+            # Shoulder embedded deeply inside Fuselage, outer cheek rising to CanopyRail, inner lip staying outside interior tub
+            x_shld = min(w_f * 0.92, max(0.14, w_f * 0.85))
+            z_shld = max(mid_f + 0.04, top_f - 0.14)
+            x_in = s_dir * min(w_rail - 0.016, max(0.10, w_rail - 0.016))
+            row = [
+                (s_dir * x_shld, yy, z_shld),
+                (s_dir * max(w_rail, x_shld + 0.01), yy, z_rail - 0.025),
+                (s_dir * w_rail, yy, z_rail),
+                (x_in, yy, z_rail - 0.008),
+                (s_dir * max(0.12, w_rail - 0.028), yy, z_shld),
+            ]
+            skirt_rings.append(row if s_dir > 0 else list(reversed(row)))
+        skirt = loft(f"SillFairing{lbl}", skirt_rings, exterior, mats["skin"],
+                     cap_start=True, cap_end=True, split_angle_deg=34.0)
+        set_part_tag(skirt, 0)
 
 
 # ---------------------------------------------------------------------------
