@@ -145,16 +145,20 @@ AR234_DIALS: dict[str, tuple] = {
     "AltitudeThousands": ("", "km", (0, 2, 4, 6, 8), (0, 72, 144, 216, 288), 2),
     "Direction": ("TOCHTERKOMPASS", "FÜHRER", (), (), 1),
     "Compass": ("", "", ("N", 3, 6, "O", 12, 15, "S", 21, 24, "W", 30, 33), tuple(range(0, 360, 30)), 3),
+    # Borduhr is mounted on the control column (Teil 9A p169), not on the centre panel.
     "Clock": ("BORDUHR", "Bo-Uk 1", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
-    # FighterCockpit.cs Fit.Ar234: Linear(rpm, 0, 10000, -135, 135)
-    "RpmLeft": ("DREHZAHL L", "×1000 U/min", (0, 2, 4, 6, 8, 10), (-135, -81, -27, 27, 81, 135), 4),
-    "RpmRight": ("DREHZAHL R", "×1000 U/min", (0, 2, 4, 6, 8, 10), (-135, -81, -27, 27, 81, 135), 4),
+    # Teil 9A p168: Jumo 004B tachometers have two switchable ranges 400-2000 / 3000-15000 rpm.
+    # High range 3-15 ×1000 rpm is the main scale; low range 0.4-2 ×1000 is noted on the face.
+    "RpmLeft": ("DREHZAHL L", "×1000 U/min", (3, 6, 9, 12, 15), (-135, -81, -27, 27, 81, 135), 4),
+    "RpmRight": ("DREHZAHL R", "×1000 U/min", (3, 6, 9, 12, 15), (-135, -81, -27, 27, 81, 135), 4),
     # FighterCockpit.cs Fit.Ar234: Linear(egtC, 0, 1000, -135, 135)
     "GasTempLeft": ("ABGASTEMP. L", "°C ×100", (0, 2, 4, 6, 8, 10), (-135, -81, -27, 27, 81, 135), 4),
     "GasTempRight": ("ABGASTEMP. R", "°C ×100", (0, 2, 4, 6, 8, 10), (-135, -81, -27, 27, 81, 135), 4),
     "FuelFront": ("KRAFTSTOFF", "VORN · ×100 L", (0, 4, 8, 12, 16, 18), (-135, -81, -27, 27, 81, 135), 4),
     "FuelRear": ("KRAFTSTOFF", "HINTEN · ×100 L", (0, 4, 8, 12, 16, 20), (-135, -81, -27, 27, 81, 135), 4),
-    "FuelPressure": ("EINSPR.-DRUCK", "kg/cm²", (0, 20, 40, 60, 80), (-135, -67.5, 0, 67.5, 135), 4),
+    # Teil 9A p168: fuel injection pressure 0-60 atü; gas pressure 0-1 atü (right console).
+    "FuelPressure": ("EINSPR.-DRUCK", "atü", (0, 10, 20, 30, 40, 50, 60), (-135, -90, -45, 0, 45, 90, 135), 2),
+    "GasPressure": ("GASDRUCK", "atü", ("0", "0.2", "0.4", "0.6", "0.8", "1.0"), (-135, -81, -27, 27, 81, 135), 2),
     "OilPressure": ("ÖLDRUCK", "kg/cm²", (0, 2, 4, 6, 8), (-135, -67.5, 0, 67.5, 135), 4),
     "Oxygen": ("SAUERSTOFF", "kg/cm²", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
     "OxygenFlow": ("ATEMWÄCHTER", "DURCHFLUSS", (), (), 1),
@@ -166,8 +170,6 @@ AR234_DIALS: dict[str, tuple] = {
 AR234_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "Airspeed": [(100.0, 150.0, (202, 46, 36))],
     "Mach": [(75.0, 125.0, (202, 46, 36))],
-    "RpmLeft": [(27.0, 94.5, (64, 156, 74)), (94.5, 102.6, (210, 166, 52)), (102.6, 135.0, (202, 46, 36))],
-    "RpmRight": [(27.0, 94.5, (64, 156, 74)), (94.5, 102.6, (210, 166, 52)), (102.6, 135.0, (202, 46, 36))],
     "GasTempLeft": [(-27.0, 40.5, (64, 156, 74)), (40.5, 54.0, (210, 166, 52)), (54.0, 135.0, (202, 46, 36))],
     "GasTempRight": [(-27.0, 40.5, (64, 156, 74)), (40.5, 54.0, (210, 166, 52)), (54.0, 135.0, (202, 46, 36))],
     "FuelFront": [(-135.0, -82.0, (202, 46, 36))],
@@ -187,6 +189,7 @@ FL_CODES: dict[str, str] = {
     "FuelFront": "Fl.20723",
     "FuelRear": "Fl.20723",
     "FuelPressure": "Fl.20515",
+    "GasPressure": "0–1 atü · hinten",
     "OilPressure": "Fl.20512",
     "Oxygen": "Fl.30420",
 }
@@ -320,6 +323,8 @@ def generate_ar234_atlas(path: str) -> None:
                       label, font=f_lbl, fill=ink, anchor="mm")
         if unit and name not in {"Clock", "OxygenFlow"}:
             draw.text((c, 326), unit, font=fonts[22], fill=muted, anchor="mm")
+        if name in {"RpmLeft", "RpmRight"}:
+            draw.text((c, 360), "0.4–2 / 3–15k", font=fonts[18], fill=muted, anchor="mm")
         if name in FL_CODES:
             draw.text((c, 392), FL_CODES[name], font=fonts[16], fill=(118, 122, 116), anchor="mm")
 
@@ -346,7 +351,7 @@ def generate_ar234_atlas(path: str) -> None:
                                    fill=(36, 40, 42), outline=muted, width=3)
             draw.text((c + 100, c), "1013", font=fonts[20], fill=ink, anchor="mm")
 
-        elif name in {"Mach", "FuelPressure", "OilPressure", "Oxygen", "RollTrim", "Clock"}:
+        elif name in {"Mach", "FuelPressure", "GasPressure", "OilPressure", "Oxygen", "RollTrim", "Clock"}:
             if name == "Clock":
                 draw.text((c, 168), "Bo-Uk 1", font=fonts[20], fill=muted, anchor="mm")
                 draw.ellipse((c - 52, c + 44, c + 52, c + 148), outline=muted, width=3)
@@ -360,6 +365,7 @@ def generate_ar234_atlas(path: str) -> None:
                 ang_park = {
                     "Mach": -48.0,
                     "FuelPressure": 26.0,
+                    "GasPressure": 27.0,
                     "OilPressure": 14.0,
                     "Oxygen": 52.0,
                     "RollTrim": 0.0,
@@ -1332,9 +1338,9 @@ def build_cabin(c: Ar234ShowcaseCockpit, ext: dict) -> None:
         (0.0, 3.635, -0.390),
         (0.0, 3.600, -0.270),
     ], .018, "steel", 3)
-    # Central yoke boss + bomb-release / radio hub
+    # Central yoke boss + bomb-release / radio hub, carrying the column-mounted Bo-Uk 1 Borduhr
     c.box("Arado control yoke hub", (0.0, 3.595, -0.258), (.072, .054, .054), "frame", .008)
-    c.disk("Control yoke center cap", (0.0, 3.566, -0.258), .018, .008, "black", 20, (0, 1, 0))
+    c.instrument("Clock", 0.0, 3.560, -0.258, 0.020, None, flange_mat="black")
     # Sculpted twin-horn Arado control yoke (U-shaped cast alloy horns with wrapped black Bakelite grips!)
     for side in (-1, 1):
         horn_pts = [
@@ -1693,14 +1699,14 @@ def build_panel(c: Ar234ShowcaseCockpit, ext: dict) -> None:
         ("FuelFront", 0.098, -0.144, 0.028, "needle", "FuelFront", "frame"),
         ("FuelRear", 0.194, -0.144, 0.028, "needle", "FuelRear", "frame"),
         ("FuelPressure", 0.268, -0.068, 0.023, None, "FuelPressure", "frame"),
+        ("GasPressure", 0.268, -0.004, 0.021, None, "GasPressure", "frame"),
         ("OilPressure", 0.268, -0.144, 0.023, None, "OilPressure", "frame"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in engine_instruments:
         c.instrument(name, ix, panel_y - 0.003, iz, ir, action, tile=tile_key, flange_mat=fmat)
 
-    # Lower Port Main Panel: Bo-Uk 1 Clock + Undercarriage Lamp Box (GearUp, GearDownLeft, GearDownRight)
-    c.instrument("Clock", -0.246, panel_y - 0.003, -0.184, 0.026, None, flange_mat="frame")
-
+    # Lower Port Main Panel: Undercarriage Lamp Box (GearUp, GearDownLeft, GearDownRight)
+    # (Bo-Uk 1 Borduhr is moved to the control column hub, per Teil 9A p169.)
     c.box("Undercarriage indicator housing", (-0.148, panel_y - 0.012, -0.188), (.106, .026, .052), "frame", .004)
     c.placard_front("Gear", -0.148, panel_y - 0.027, -0.173, .082, .020)
     for gx, gname, gmat in (
