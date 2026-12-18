@@ -3,16 +3,16 @@ aircraft = "p51d-25"
 [exterior]
 # The rebuilt LOD0 splits the windscreen (Canopy) from the sliding bubble
 # (CanopyHoodGlass + CanopyHoodFrame): the hood volume needs both glazings and
-# the exterior hull needs the hood glass and frame.
+# the exterior hull includes ExteriorStatic (wing belly closes downward viewports).
 canopy_objects = ["Canopy", "CanopyHoodGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame", "ExteriorStatic"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"]]
+objects = ["HoodPane", "Perspex quarter*", "ArmourPane"]
+mount_pairs = [["Perspex quarter*", "ArmourPane"]]
 
 [frames]
-objects = ["Windscreen rear frame*", "Canopy rail inner face*", "Flat windscreen channel*"]
+objects = ["Windscreen rear frame*", "Canopy rail inner face*", "Flat windscreen channel*", "Windscreen rubber seal*"]
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 
@@ -22,11 +22,11 @@ whitelist = { "ReflectorPane*" = "reflector glass is carried by the K-14A posts"
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.39, -0.74, -0.02], max_m = [0.39, 0.92, 0.88] }
-penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
+intrusion_box = { min_m = [-0.39, -0.74, -0.14], max_m = [0.39, 1.18, 0.88] }
+penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy", "Mirror*" = "intended exposed rear-view mirror assembly" }
 
 [pilot]
-eye_m = [0.0, 0.08, 0.748]
+eye_m = [0.0, 0.46, 0.748]
 windscreen_bow_z_m = 0.84
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
