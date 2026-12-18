@@ -1,12 +1,12 @@
 aircraft = "ju88-a4"
 
 [exterior]
-canopy_objects = ["ExteriorStatic"]
-hull_objects = ["ExteriorStatic"]
+canopy_objects = ["ExteriorGlass"]
+hull_objects = ["ExteriorSkin", "ExteriorGlass", "ExteriorFrame", "ExteriorAftGlass", "ExteriorAftFrame"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"]]
+objects = ["ArmourPane", "QuarterPanes", "HoodPane"]
+mount_pairs = [["ArmourPane", "QuarterPanes"], ["QuarterPanes", "HoodPane"]]
 
 [frames]
 objects = ["Inner *"]
@@ -18,19 +18,20 @@ detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
     "*glass*", "Sight", "DiveBrake", "Lotfe", "Gear", "Power", "Trim",
     "Flap", "Electrical", "Radio", "OxygenValve", "Magneto", "Warning",
-    "Lubber*", "Pointer*", "Altimeter*"
+    "Lubber*", "Pointer*", "Altimeter*",
+    "*placard*", "*dial*", "*toggle*", "*button*", "*guard*", "*lamp*"
 ]
-whitelist = { "ReflectorPane*" = "reflector glass is carried by the Stuvi 5B / Revi C/12D posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
+whitelist = { "ReflectorPane*" = "reflector glass is carried by the Stuvi 5B frame arm", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [skin]
-intrusion_objects = ["ExteriorStatic"]
-# Open glazed Kanzel crew-compartment volume above the closed exterior fuselage crown (cut away at runtime in hero cockpit view).
-intrusion_box = { min_m = [-0.42, 1.40, 1.520], max_m = [0.42, 2.63, 1.880] }
+intrusion_objects = ["ExteriorSkin"]
+# Open glazed Kanzel crew compartment inside the physically cut-open Ju 88 A-4 hull.
+intrusion_box = { min_m = [-0.45, 1.30, 1.42], max_m = [0.45, 2.75, 1.96] }
 penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [pilot]
-eye_m = [-0.215, 1.960, 1.845]
-windscreen_bow_z_m = 2.080
+eye_m = [-0.220, 2.080, 1.955]
+windscreen_bow_z_m = 2.070
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]

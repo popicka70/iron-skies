@@ -144,7 +144,7 @@ public sealed partial class AircraftVisual : Node3D
             // Keep the animated contract nodes, tracked prop blades (so cuffs never merge
             // into visible spinner/hub meshes), and runtime prop discs separate.
             if (ContractNodes.Contains(mesh.Name) || mesh == _twinSkin || _lightningCanopyFittings.Contains(mesh)
-                || _ar234NoseFittings.Contains(mesh) || _b26bHiddenFittings.Contains(mesh)
+                || _ar234NoseFittings.Contains(mesh) || _b26bHiddenFittings.Contains(mesh) || _ju88HiddenFittings.Contains(mesh)
                 || _he111HiddenFittings.Contains(mesh)
                 || IsHe111Cutaway(mesh) || _c47HiddenFittings.Contains(mesh) || IsC47Cutaway(mesh)
                 || _b17gHiddenFittings.Contains(mesh) || IsB17gCutaway(mesh)
@@ -356,9 +356,19 @@ public sealed partial class AircraftVisual : Node3D
         {
             _twinSkin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D;
         }
-        else if (_aircraftId is "bf110-g4" or "a20g" or "ju88-a4" or "b25j")
+        else if (_aircraftId is "bf110-g4" or "a20g" or "b25j")
         {
             _twinSkin = _model?.FindChild("ExteriorStatic", true, false) as MeshInstance3D;
+        }
+        if (_aircraftId == "ju88-a4" && _model is not null)
+        {
+            foreach (string fittingName in new[] { "ExteriorGlass", "ExteriorFrame" })
+            {
+                if (_model.FindChild(fittingName, true, false) is Node3D fitting)
+                {
+                    _ju88HiddenFittings.Add(fitting);
+                }
+            }
         }
         if (_aircraftId == "b26b" && _model is not null)
         {
