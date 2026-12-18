@@ -10,9 +10,9 @@ namespace IronSkies.Game;
 /// </summary>
 public partial class CockpitMirrorDriver : Node
 {
-    private SpitfireCockpit? _cockpit;
+    private IMirrorHostCockpit? _cockpit;
 
-    internal static CockpitMirrorDriver Create(SpitfireCockpit cockpit)
+    internal static CockpitMirrorDriver Create(IMirrorHostCockpit cockpit)
     {
         var driver = new CockpitMirrorDriver
         {

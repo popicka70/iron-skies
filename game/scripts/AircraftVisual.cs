@@ -621,9 +621,9 @@ public sealed partial class AircraftVisual : Node3D
 
     public void SetCockpitPanelOffset(Vector3 offset)
     {
-        if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+        if (_heroCockpit is IShowcaseHeroCockpit showcaseCockpit)
         {
-            spitfireCockpit.SetPanelOffset(offset);
+            showcaseCockpit.SetPanelOffset(offset);
         }
         else if (_heroCockpit is not null)
         {
