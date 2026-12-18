@@ -5,8 +5,8 @@ canopy_objects = ["ExteriorGlass"]
 hull_objects = ["ExteriorSkin", "ExteriorGlass", "ExteriorFrame"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"]]
+objects = ["ArmourPane", "QuarterPanes", "HoodPane"]
+mount_pairs = [["ArmourPane", "QuarterPanes"], ["QuarterPanes", "HoodPane"], ["ArmourPane", "HoodPane"]]
 
 [frames]
 objects = ["Inner *"]
@@ -18,19 +18,20 @@ detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
     "*glass*", "Sight", "Lotfe", "BombSwitch", "Gear", "Power", "Trim",
     "Flap", "Electrical", "Radio", "OxygenValve", "Magneto", "Warning",
-    "KursLamps", "Kurs warning*", "Lubber*", "Pointer*", "Altimeter*"
+    "KursLamps", "Kurs warning*", "Lubber*", "Pointer*", "Altimeter*",
+    "*placard*", "*dial*", "*toggle*", "*button*", "*guard*", "*lamp*"
 ]
-whitelist = { "ReflectorPane*" = "reflector glass is carried by the Revi C/12D posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
+whitelist = { "ReflectorPane*" = "hidden unarmed-bomber optical reference quad at pilot sightline", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [skin]
 intrusion_objects = ["ExteriorSkin"]
-# Open stepless upper flight-deck greenhouse volume above the smooth fuselage cutout (Y in [0.85, 2.72], Z >= 0.22).
-intrusion_box = { min_m = [-0.72, 0.85, 0.22], max_m = [0.72, 2.72, 0.78] }
+# Open stepless upper flight-deck greenhouse volume above the smooth fuselage cutout (Y in [0.85, 2.72], Z >= 0.24).
+intrusion_box = { min_m = [-0.60, 0.85, 0.24], max_m = [0.60, 2.72, 0.78] }
 penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [pilot]
-eye_m = [-0.320, 2.150, 0.440]
-windscreen_bow_z_m = 0.785
+eye_m = [-0.285, 2.260, 0.715]
+windscreen_bow_z_m = 0.850
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
