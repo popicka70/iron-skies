@@ -113,8 +113,8 @@ def _y(s: float) -> float:
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "lancaster-b1"
 ART_PX = 512
 
@@ -171,6 +171,10 @@ LANCASTER_DIALS: dict[str, tuple] = {
     "OilTemp4": ("OIL TEMP 4", "°C", (0, 20, 40, 60, 80, 100, 120),
                  tuple(-135 + 270 * i / 6 for i in range(7)), 2),
     # Systems, Flap/Hydraulic, 24V Electrical & 3-axis Trim
+    # AP 2062A Flight Engineer's Panel: oil-pressure gauges & ammeter
+    "OilPress": ("OIL PRESS", "P.S.I.", (0, 25, 50, 75, 100),
+                 (-135, -67.5, 0, 67.5, 135), 5),
+    "Ammeter": ("AMMETER", "AMPERES", (-50, 0, 50, 100), (-135, -45, 45, 135), 5),
     "FuelQty": ("FUEL CONTENTS", "IMP. GAL", (0, 500, 1000, 1500, 2000),
                 (-135, -67.5, 0, 67.5, 135), 5),
     "FlapInd": ("FLAPS / HYD", "DEG / PSI", (0, 15, 30, 45, 60),
@@ -196,6 +200,7 @@ LANCASTER_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "Boost1": _BOOST_ARCS, "Boost2": _BOOST_ARCS, "Boost3": _BOOST_ARCS, "Boost4": _BOOST_ARCS,
     "Coolant1": _COOL_ARCS, "Coolant2": _COOL_ARCS, "Coolant3": _COOL_ARCS, "Coolant4": _COOL_ARCS,
     "OilTemp1": _OIL_ARCS, "OilTemp2": _OIL_ARCS, "OilTemp3": _OIL_ARCS, "OilTemp4": _OIL_ARCS,
+    "OilPress": [(-54, 27, (58, 152, 68))],
     "FuelQty": [(-135, -96, (202, 46, 36))],
     "FlapInd": [(-135, 0, (58, 152, 68)), (0, 68, (218, 172, 42))],
     "VoltsAmps": [(42, 96, (58, 152, 68))],
@@ -406,8 +411,9 @@ def generate_lancaster_atlas(path: str) -> None:
                                    fill=(26, 30, 30), outline=muted, width=3)
             draw.text((c + 100, c), "1013", font=fonts[20], fill=ink, anchor="mm")
 
-        elif name in {"FuelQty", "FlapInd", "VoltsAmps"}:
-            ang_park = {"FuelQty": 74.0, "FlapInd": -118.0, "VoltsAmps": 68.0}[name]
+        elif name in {"FuelQty", "FlapInd", "VoltsAmps", "OilPress", "Ammeter"}:
+            ang_park = {"FuelQty": 74.0, "FlapInd": -118.0, "VoltsAmps": 68.0,
+                        "OilPress": 26.0, "Ammeter": 24.0}[name]
             px1, py1 = dial_pt(ang_park, 174)
             px0, py0 = dial_pt(ang_park + 180, 36)
             draw.line((px0, py0, px1, py1), fill=ink, width=8)
@@ -2124,17 +2130,22 @@ def build_panel(c: LancasterShowcaseCockpit, ext: dict) -> None:
         c.instrument(f"Boost{idx_e}", ex, PANEL_Y - .002, 1.400, 0.027, "needle", tile=f"Boost{idx_e}", flange_mat="oxide")
         c.instrument(f"Coolant{idx_e}", ex, PANEL_Y - .002, 1.334, 0.026, "needle", tile=f"Coolant{idx_e}", flange_mat="frame")
         c.instrument(f"OilTemp{idx_e}", ex, PANEL_Y - .002, 1.268, 0.026, "needle", tile=f"OilTemp{idx_e}", flange_mat="frame")
-    c.box("Engine matrix divider L", (-0.076, PANEL_Y - .004, 1.368), (.008, .008, .266), "alloy", .001)
-    c.box("Engine matrix divider R", (0.340, PANEL_Y - .004, 1.368), (.008, .008, .266), "alloy", .001)
+        c.instrument(f"EngineOilPress{idx_e}", ex, PANEL_Y - .002, 1.208, 0.019, None, tile="OilPress", flange_mat="frame")
+    c.box("Engine matrix divider L", (-0.076, PANEL_Y - .004, 1.352), (.008, .008, .298), "alloy", .001)
+    c.box("Engine matrix divider R", (0.340, PANEL_Y - .004, 1.352), (.008, .008, .298), "alloy", .001)
 
     # 4. Starboard Flight Engineer Systems & Fuel Contents Panel Bank (X in [+0.38, +0.72])
     eng_dials = (
-        ("FuelQtyPort", 0.415, 1.454, 0.032, None, "FuelQty", "frame"),
-        ("FuelQtyStbd", 0.515, 1.454, 0.032, None, "FuelQty", "frame"),
-        ("StbdFlapInd", 0.415, 1.364, 0.030, None, "FlapInd", "frame"),
-        ("StbdVoltsAmps", 0.515, 1.364, 0.030, None, "VoltsAmps", "frame"),
-        ("AuxVolts", 0.625, 1.410, 0.028, None, "VoltsAmps", "frame"),
-        ("AuxFuel", 0.625, 1.330, 0.028, None, "FuelQty", "frame"),
+        # Four tank contents gauges (outboard/inboard port & starboard) on the Engineer panel (AP 2062A p24)
+        ("FuelQtyPort", 0.400, 1.452, 0.024, None, "FuelQty", "frame"),
+        ("FuelQtyPortIn", 0.475, 1.452, 0.024, None, "FuelQty", "frame"),
+        ("FuelQtyStbd", 0.550, 1.452, 0.024, None, "FuelQty", "frame"),
+        ("FuelQtyStbdIn", 0.625, 1.452, 0.024, None, "FuelQty", "frame"),
+        ("StbdFlapInd", 0.400, 1.386, 0.024, None, "FlapInd", "frame"),
+        ("StbdVoltsAmps", 0.475, 1.386, 0.024, None, "VoltsAmps", "frame"),
+        ("StbdAmmeter", 0.550, 1.386, 0.024, None, "Ammeter", "frame"),
+        ("AuxVolts", 0.625, 1.386, 0.024, None, "VoltsAmps", "frame"),
+        ("AuxFuel", 0.400, 1.320, 0.024, None, "FuelQty", "frame"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in eng_dials:
         c.instrument(name, ix, PANEL_Y - .002, iz, ir, action, tile=tile_key, flange_mat=fmat)

@@ -32,6 +32,10 @@
 - Obtain open flight-engineer panel photo (the failed AWM G-for-George controls PD image is a candidate).
 - Confirm Lancaster B I vs B III/X differences for the represented aircraft.
 
+## Fix status
+
+**2026-12-18 (Spec 0055 Step 12):** Fixed in the hero cockpit using AP 2062A p24 Flight Engineer's Panel: expanded atlas to 7×7, split/enhanced the engineer board with four tank-contents gauges (outboard/inboard port and starboard), a fifth engine-matrix row of four oil-pressure gauges, a panel ammeter, and retained the flap/voltmeter/bus instruments and lower switch strip; the port pilot board is kept as the RAF blind-flying 6-pack, undercarriage lamps, flap indicator and 3-axis trim station. Builder card audit 116 cards / 0 problems, exterior penetration 0 verts; geometry gate 0 defects (glazing 4.50 mm, clearance 351.62 mm); smoke test passed. **Still open:** exact AP 2062A pilot-panel key transcription (p23 extraction) and higher-resolution open flight-engineer panel/station photos; propeller feathering/fuel-cock/electrical switch details beyond the modelled strip remain to be checked.
+
 ## Source register (primary / open)
 
 - Manual: `AP2062A_Lancaster_I_III_X_Pilot_and_Flight_Engineers_Notes.pdf` — https://stephentaylorhistorian.com/wp-content/uploads/2020/04/lancaster-iiiiii-and-x.pdf
