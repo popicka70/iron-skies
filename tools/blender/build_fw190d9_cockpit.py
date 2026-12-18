@@ -73,8 +73,8 @@ if not _GEN_MAPS_MODE:
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "fw190-d9"
 ART_PX = 512
 
@@ -128,6 +128,7 @@ DORA_DIALS: dict[str, tuple] = {
     "Compass": ("", "", ("N", 3, 6, "O", 12, 15, "S", 21, 24, "W", 30, 33), tuple(range(0, 360, 30)), 3),
     "Oxygen": ("SAUERSTOFF", "kg/cm²", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
     "Clock": ("BORDUHR", "Bo-Uk 1", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
+    "OxygenFlow": ("SAUERSTOFF FLOW", "DURCHFLUSS", (), (), 1),
     "Homing": ("AFN 2", "PEILANZEIGER", (), (), 1),
 }
 
@@ -335,6 +336,10 @@ def generate_dora_atlas(path: str) -> None:
             draw.line((c + 8, c - 118, c + 8, c + 118), fill=ink, width=6)
             draw.line((c - 118, c - 10, c + 118, c - 10), fill=(214, 186, 110), width=5)
             draw.ellipse((c - 12, c + 94, c + 12, c + 118), fill=(128, 36, 28), outline=muted, width=2)
+
+        elif name == "OxygenFlow":
+            draw.ellipse((c - 120, c - 120, c + 120, c + 120), fill=(26, 30, 34), outline=(88, 136, 172), width=6)
+            draw.rectangle((c - 52, c - 16, c + 52, c + 16), fill=(224, 220, 192))
 
         elif name in {"Pressure", "CoolantTemp", "Mw50", "Oxygen", "Clock"}:
             if name == "Pressure":
@@ -1729,12 +1734,13 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         ("Altitude", -.224, .454, .036, None),
         ("Rpm", .224, .452, .036, "needle"),
         # Lower recessed Jumo 213A engine & MW-50 instrument bank (y = 0.474)
-        ("Pressure", -.156, .348, .024, None),
-        ("OilTemp", -.094, .348, .025, "needle"),
-        ("CoolantTemp", -.032, .348, .025, None),
-        ("Fuel", .032, .348, .025, "needle"),
-        ("Mw50", .094, .348, .024, None),
-        ("Oxygen", .156, .348, .024, None),
+        ("Pressure", -.156, .348, .021, None),
+        ("OilTemp", -.104, .348, .021, "needle"),
+        ("CoolantTemp", -.052, .348, .021, None),
+        ("Fuel", 0.0, .348, .021, "needle"),
+        ("Mw50", .052, .348, .021, None),
+        ("Oxygen", .104, .348, .021, None),
+        ("OxygenFlow", .156, .348, .021, None),
     )
     for i, (name, x, z, r, action) in enumerate(instruments):
         y = .442 if i < 7 else .474
