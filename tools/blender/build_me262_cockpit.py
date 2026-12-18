@@ -76,7 +76,7 @@ if not _GEN_MAPS_MODE:
 # blue Sauerstoff, green Kühlstoff. Blind-flying instruments stay matte black.
 TIER2_BEZEL_CODE: dict[str, str] = {
     "RpmLeft": "red", "RpmRight": "red", "Rpm": "red", "RpmL": "red", "RpmR": "red",
-    "GasTempLeft": "red", "GasTempRight": "red", "NozzlePos": "red",
+    "GasTempLeft": "red", "GasTempRight": "red",
     "Boost": "red", "BoostL": "red", "BoostR": "red", "BoostLeft": "red", "BoostRight": "red",
     "FuelPressure": "yellow", "FuelPressureL": "yellow", "FuelPressureR": "yellow",
     "FuelFront": "yellow", "FuelRear": "yellow", "Fuel": "yellow", "FuelContents": "yellow",
@@ -250,7 +250,6 @@ ME262_DIALS: dict[str, tuple] = {
     "FuelRear": ("KRAFTSTOFF", "HINTEN · x100 L", (0, 2, 4, 6, 9), (-135, -67.5, 0, 67.5, 135), 4),
     "FuelPressure": ("EINSPR.-DRUCK", "kg/cm²", (0, 20, 40, 60, 80), (-135, -67.5, 0, 67.5, 135), 4),
     "OilPressure": ("ÖLDRUCK", "kg/cm²", (0, 2, 4, 6, 8), (-135, -67.5, 0, 67.5, 135), 4),
-    "NozzlePos": ("SCHUBDÜSE", "EIN / AUS", (0, 25, 50, 75, 100), (-135, -67.5, 0, 67.5, 135), 5),
     "Stabiliser": ("HÖHENFLOSSE", "KOPF / SCHWANZ", ("-6", "-3", "0", "+3", "+6"), (-65, -32.5, 0, 32.5, 65), 3),
     "RudderTrim": ("SEITENRUDER", "LINKS / RECHTS", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 3),
     "Oxygen": ("SAUERSTOFF", "kg/cm²", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
@@ -280,13 +279,12 @@ FL_CODES: dict[str, str] = {
     "FuelRear": "Fl.20723",
     "FuelPressure": "Fl.20515",
     "OilPressure": "Fl.20512",
-    "NozzlePos": "Jumo 004B",
     "Oxygen": "Fl.30420",
 }
 
 # True aspect-ratio German Luftwaffe placards: (line1, line2, aspect_w_over_h, style)
 ME262_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Sight": ("REVI 16 B", "Fl. 52955  ·  EZ 42", 2.6, "dark"),
+    "Sight": ("REVI 16 B", "Fl. 52955", 2.6, "dark"),
     "Power": ("SCHUBHEBEL  JUMO 004 B", "LINKS   /   RECHTS", 4.63, "dark"),
     "Starter": ("ANLASSER  RIEDEL", "LINKS   /   RECHTS", 3.4, "dark"),
     "FuelCock": ("KRAFTSTOFFHAHN", "ZU  ·  ANL.  ·  AUF", 3.4, "yellow"),
@@ -449,11 +447,10 @@ def generate_me262_atlas(path: str) -> None:
                                    fill=(36, 40, 42), outline=muted, width=3)
             draw.text((c + 100, c), "1013", font=fonts[20], fill=ink, anchor="mm")
 
-        elif name in {"OilPressure", "FuelPressure", "NozzlePos", "Oxygen", "Clock"}:
+        elif name in {"OilPressure", "FuelPressure", "Oxygen", "Clock"}:
             ang_park = {
                 "OilPressure": 10.0,
                 "FuelPressure": 28.0,
-                "NozzlePos": -18.0,
                 "Oxygen": 42.0,
                 "Clock": 308.0,
             }[name]
@@ -1741,7 +1738,6 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
         ("FuelPressureL", .112, .340, .026, None, "FuelPressure", "frame"),
         ("FuelPressureR", .212, .340, .026, None, "FuelPressure", "frame"),
         ("OilPressure", .282, .342, .022, None, "OilPressure", "frame"),
-        ("NozzlePos", .282, .418, .022, None, "NozzlePos", "frame"),
         ("FuelFront", .112, .262, .027, "needle", "FuelFront", "frame"),
         ("FuelRear", .212, .262, .027, "needle", "FuelRear", "frame"),
     )
