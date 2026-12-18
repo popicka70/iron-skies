@@ -1862,7 +1862,7 @@ def build_panel(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     c.instrument("Homing", .130, .420, .638, .025, None)
 
     # 6. Central EZ 42 gyro gunsight cantilevered aft from the brow notch so ReflectorPane sits on
-    # the hero eye datum (y=-0.20, z=0.785) with >= 41 mm Y clearance aft of ArmourPane.
+    # the hero eye datum (y=-0.20, z=0.783) with >= 41 mm Y clearance aft of ArmourPane.
     eye_z = pilot_eye_blender(CARD_AUDIT_ID).z
     lift = eye_z - .785
     c.box("EZ 42 mounting shoe", (0.0, .424, .646), (.082, .084, .016), "frame", .004)
