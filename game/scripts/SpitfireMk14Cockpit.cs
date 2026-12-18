@@ -18,6 +18,7 @@ internal sealed class SpitfireMk14Cockpit : IHeroCockpit
     private readonly Vector3 _slipCenter;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
     private readonly SpitfireCockpit.CanopyWeatherRig _weatherRig;
+    private readonly StandardMaterial3D? _fuelPressureLamp;
 
     private SpitfireMk14Cockpit(
         Node3D root,
@@ -32,6 +33,18 @@ internal sealed class SpitfireMk14Cockpit : IHeroCockpit
         _slipCenter = moving["SlipBall"].Position;
         _lightingRig = lightingRig;
         _weatherRig = weatherRig;
+        if (root.FindChild("FuelPressureWarningLamp", true, false) is MeshInstance3D fuelLamp)
+        {
+            _fuelPressureLamp = new StandardMaterial3D
+            {
+                AlbedoColor = new Color("#6b1812"),
+                Roughness = 0.32f,
+                Emission = new Color("#c62f22"),
+                EmissionEnergyMultiplier = 0.62f,
+            };
+            fuelLamp.MaterialOverride = _fuelPressureLamp;
+            fuelLamp.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
     }
 
     public Node3D Root { get; }
@@ -199,6 +212,11 @@ internal sealed class SpitfireMk14Cockpit : IHeroCockpit
         // installation; the XIV's 30/90 gal slipper tanks are not modelled.
         double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
         SetAngle("NeedleFuel", Linear(Math.Clamp(96 * fraction, 0, 96), 0, 96));
+        if (_fuelPressureLamp is not null)
+        {
+            // The sim exposes no fuel-pressure channel; proxy the AP 1565TW Fig. 1 warning lamp with engine stopped/low rpm.
+            _fuelPressureLamp.EmissionEnabled = sim.EngineRpm < 300.0;
+        }
     }
 
     private void SetAngle(string name, float clockwiseDegrees) =>

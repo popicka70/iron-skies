@@ -1,8 +1,9 @@
 aircraft = "spitfire-mk14"
 
 [exterior]
-canopy_objects = ["Canopy"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
+# Exterior LOD0 splits windscreen (Canopy) from sliding bubble hood glazing/frame.
+canopy_objects = ["Canopy", "CanopyHoodGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame", "WindscreenFrame"]
 
 [glazing]
 objects = ["HoodPane", "ArmourPane", "Perspex quarter*"]
