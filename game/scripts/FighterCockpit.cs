@@ -468,8 +468,9 @@ internal sealed class FighterCockpit
         _gearDown.EmissionEnabled = sim.GearPosition >= 0.995;
         if (_fit == Fit.Ar234)
         {
-            SetAngle("NeedleRpmLeft", Linear(sim.EngineRpmAt(0), 0, 10000));
-            SetAngle("NeedleRpmRight", Linear(sim.EngineRpmAt(1), 0, 10000));
+            // Jumo 004B tachometers: high range 3000-15000 rpm on the main scale (low range 400-2000 rpm).
+            SetAngle("NeedleRpmLeft", Linear(sim.EngineRpmAt(0), 3000, 15000));
+            SetAngle("NeedleRpmRight", Linear(sim.EngineRpmAt(1), 3000, 15000));
             if (sim.EngineExhaustGasTempAt(0) is double left)
             {
                 SetAngle("NeedleGasTempLeft", Linear(left, 0, 1000));
