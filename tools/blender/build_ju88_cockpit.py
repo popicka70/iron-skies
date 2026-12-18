@@ -96,8 +96,8 @@ FWD_NOSE_Y = 3.220
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "ju88-a4"
 ART_PX = 512
 
@@ -136,6 +136,11 @@ JU88_DIALS: dict[str, tuple] = {
     "OilTempRight": ("SCHMIERST. R", "°C", (0, 20, 40, 60, 80, 100, 120), tuple(range(-135, 136, 45)), 4),
     "Fuel": ("KRAFTSTOFF", "Liter ×100", (0, 4, 8, 12, 16, 20), tuple(range(-135, 136, 54)), 4),
     "Oxygen": ("SAUERSTOFF", "kg/cm²", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
+    # Ju 88 A-4 crew/engine additions (dossier missing items; placement provisional pending Teil 9A)
+    "OilPress": ("ÖLDRUCK", "kg/cm²", (0, 2, 4, 6, 8, 10), tuple(-135 + 270 * i / 5 for i in range(6)), 5),
+    "FuelPress": ("KRAFTSTOFFDRUCK", "ata", ("0", "0.4", "0.8", "1.2", "1.6", "2.0"),
+                  tuple(-135 + 270 * i / 5 for i in range(6)), 5),
+    "OxygenFlow": ("SAUERSTOFF FLOW", "DURCHFLUSS", (), (), 1),
     "PitchTrim": ("HÖHENTRIMM", "KOPF / SCHW", ("K", "", "0", "", "S"), (-65, -32.5, 0, 32.5, 65), 2),
     "RollTrim": ("QUERTRIMM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
     "YawTrim": ("SEITENTRIMM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
@@ -155,6 +160,8 @@ JU88_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "OilTempRight": [(-45, 45, (64, 156, 74)), (45, 79, (210, 166, 52)), (79, 135, (202, 46, 36))],
     "Fuel": [(-135, -88, (202, 46, 36))],
     "Oxygen": [(-135, -80, (202, 46, 36)), (-45, 135, (56, 138, 188))],
+    "OilPress": [(-54, 27, (58, 152, 68))],
+    "FuelPress": [(-27, 27, (58, 152, 68))],
 }
 
 FL_CODES: dict[str, str] = {
@@ -358,7 +365,13 @@ def generate_ju88_atlas(path: str) -> None:
             draw.line((px0, py0, px1, py1), fill=(236, 212, 92), width=7)
             draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 40), outline=ink, width=3)
 
-        elif name in {"Fuel", "Oxygen", "Clock"}:
+        elif name == "OxygenFlow":
+            draw.ellipse((c - 58, c - 52, c + 58, c + 64), fill=(20, 24, 20), outline=(84, 96, 86), width=5)
+            draw.rectangle((c - 32, c - 14, c + 32, c + 28), fill=(194, 206, 184))
+            draw.line((c - 72, c + 6, c - 58, c + 6), fill=muted, width=5)
+            draw.line((c + 58, c + 6, c + 72, c + 6), fill=muted, width=5)
+
+        elif name in {"Fuel", "Oxygen", "Clock", "OilPress", "FuelPress"}:
             if name == "Clock":
                 draw.text((c, 168), "Bo-Uk 1", font=fonts[20], fill=muted, anchor="mm")
                 draw.ellipse((c - 52, c + 44, c + 52, c + 148), outline=muted, width=3)
@@ -369,7 +382,7 @@ def generate_ju88_atlas(path: str) -> None:
                     draw.line((x0, y0, x1, y1), fill=ink, width=wid_c)
                 draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 40), outline=ink, width=3)
             else:
-                ang_park = 62.0 if name == "Fuel" else 56.0
+                ang_park = {"Fuel": 62.0, "Oxygen": 56.0, "OilPress": 26.0, "FuelPress": 12.0}[name]
                 px1, py1 = dial_pt(ang_park, 174)
                 px0, py0 = dial_pt(ang_park + 180, 36)
                 draw.line((px0, py0, px1, py1), fill=ink, width=8)
@@ -2463,18 +2476,23 @@ def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
 
     # 3. Paired Twin Jumo 211J Engine Instrument Bank (Right-hand engine sub-panel)
     engine_dials = (
-        ("RpmLeft", 0.088, 1.708, 0.032, "needle", "RpmLeft", "frame"),
-        ("RpmRight", 0.162, 1.708, 0.032, "needle", "RpmRight", "frame"),
-        ("BoostLeft", 0.088, 1.634, 0.032, "needle", "BoostLeft", "oxide"),
-        ("BoostRight", 0.162, 1.634, 0.032, "needle", "BoostRight", "oxide"),
-        ("CoolantLeft", 0.088, 1.560, 0.030, "needle", "CoolantLeft", "frame"),
-        ("CoolantRight", 0.162, 1.560, 0.030, "needle", "CoolantRight", "frame"),
-        ("OilTempLeft", 0.088, 1.488, 0.028, "needle", "OilTempLeft", "frame"),
-        ("OilTempRight", 0.162, 1.488, 0.028, "needle", "OilTempRight", "frame"),
+        ("RpmLeft", 0.088, 1.716, 0.021, "needle", "RpmLeft", "frame"),
+        ("RpmRight", 0.162, 1.716, 0.021, "needle", "RpmRight", "frame"),
+        ("BoostLeft", 0.088, 1.666, 0.021, "needle", "BoostLeft", "oxide"),
+        ("BoostRight", 0.162, 1.666, 0.021, "needle", "BoostRight", "oxide"),
+        ("CoolantLeft", 0.088, 1.616, 0.021, "needle", "CoolantLeft", "frame"),
+        ("CoolantRight", 0.162, 1.616, 0.021, "needle", "CoolantRight", "frame"),
+        ("OilTempLeft", 0.088, 1.566, 0.021, "needle", "OilTempLeft", "frame"),
+        ("OilTempRight", 0.162, 1.566, 0.021, "needle", "OilTempRight", "frame"),
+        ("OilPressLeft", 0.088, 1.516, 0.020, None, "OilPress", "frame"),
+        ("OilPressRight", 0.162, 1.516, 0.020, None, "OilPress", "frame"),
+        ("FuelPressLeft", 0.088, 1.466, 0.019, None, "FuelPress", "frame"),
+        ("FuelPressRight", 0.162, 1.466, 0.019, None, "FuelPress", "frame"),
         # Outboard systems column on engine sub-panel
-        ("Fuel", 0.234, 1.672, 0.027, None, "Fuel", "frame"),
-        ("Clock", 0.234, 1.594, 0.026, None, "Clock", "frame"),
-        ("Oxygen", 0.234, 1.516, 0.025, None, "Oxygen", "blue"),
+        ("Fuel", 0.234, 1.676, 0.026, None, "Fuel", "frame"),
+        ("Clock", 0.234, 1.600, 0.025, None, "Clock", "frame"),
+        ("Oxygen", 0.234, 1.524, 0.024, None, "Oxygen", "blue"),
+        ("OxygenFlow", 0.234, 1.466, 0.019, None, "OxygenFlow", "blue"),
     )
     for name, ix, iz, ir, action, tile_key, fmat in engine_dials:
         c.instrument(name, ix, PANEL_Y + .001, iz, ir, action, tile=tile_key,
