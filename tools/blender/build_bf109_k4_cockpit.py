@@ -6,7 +6,7 @@ so the Erla-Haube clear-view glazing, steeper armoured windscreen, forward cowl
 deck bridge, aft sloping turtledeck, Galland-Panzer head armour, and stiffened
 lower tub close cleanly with zero exterior skin penetration while preserving
 every live node and material contract expected by `FighterCockpit.cs`
-(`Fit.Bf109`), `art/aircraft/bf109-k4/cockpit_geometry.toml`, and
+(`Fit.Bf109K4`), `art/aircraft/bf109-k4/cockpit_geometry.toml`, and
 `tools/cockpit_smoke_test.sh`.
 
 100% original geometry & procedural textures (Protected ADR-0015, zero swastikas).
@@ -80,10 +80,11 @@ ART_PX = 512
 
 # (title, unit, marks, angles_cw_from_12, minor_divisions)
 BF109K4_DIALS: dict[str, tuple] = {
+    # K-4 Part 9A §III.1: airspeed indicator range 100-900 km/h (unlike the G-6 100-750 face).
     "Airspeed": (
         "FAHRT", "km/h",
-        (100, 150, 200, 300, 400, 500, 600, 700, 750),
-        (-144, -132, -110, -60, -8, 44, 94, 132, 150),
+        (100, 150, 200, 300, 400, 500, 600, 700, 800, 900),
+        (-144, -132, -114, -76, -36, 4, 44, 82, 118, 150),
         2,
     ),
     "Horizon": ("", "", (), (), 1),
@@ -91,6 +92,8 @@ BF109K4_DIALS: dict[str, tuple] = {
     "Altitude": ("HÖHE", "100 m", tuple(range(10)), tuple(range(0, 360, 36)), 5),
     "AltitudeThousands": ("", "km", (0, 2, 4, 6, 8), (0, 72, 144, 216, 288), 2),
     "Direction": ("", "", (), (), 1),
+    # K-4 Part 9A §III: AFN-2 homing / instrument-flight indicator on the vibration-damped flight panel.
+    "Homing": ("AFN-2", "PEILANZEIGER", (), (), 1),
     "Climb": (
         "STEIGT/SINKT", "m/s",
         (30, 20, 10, 5, 0, 5, 10, 20, 30),
@@ -112,8 +115,8 @@ BF109K4_DIALS: dict[str, tuple] = {
     "OilTemp": ("SCHMIERSTOFF", "°C", (0, 20, 40, 60, 80, 100, 120), tuple(range(-135, 136, 45)), 4),
     # FighterCockpit.cs Fit.Bf109: Linear(fuelFrac, 0, 1, -135, 135)
     "Fuel": ("KRAFTSTOFF", "Liter", (0, 100, 200, 300, 400), (-135, -67.5, 0, 67.5, 135), 4),
-    "OilPressure": ("ÖLDRUCK", "kg/cm²", (0, 3, 6, 9, 12), (-135, -67.5, 0, 67.5, 135), 3),
-    "FuelPressure": ("KRAFTST.DRUCK", "kg/cm²", (0, 1, 2, 3), (-135, -45, 45, 135), 4),
+    # K-4 Part 9A §II.4: one dual pressure gauge for oil and fuel pressure.
+    "Pressure": ("ÖL / KRAFTST.", "kg/cm²", (0, 3, 6, 9, 12), (-135, -67.5, 0, 67.5, 135), 3),
     # K-4 DB 605DC MW-50 water-methanol injection feed pressure gauge
     "MW50": ("MW-50 DRUCK", "kg/cm²", ("0", "0.3", "0.6", "0.9", "1.2", "1.5"), (-135, -81, -27, 27, 81, 135), 3),
     "Compass": ("", "", ("N", 3, 6, "O", 12, 15, "S", 21, 24, "W", 30, 33), tuple(range(0, 360, 30)), 3),
@@ -122,7 +125,7 @@ BF109K4_DIALS: dict[str, tuple] = {
 }
 
 BF109K4_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
-    "Airspeed": [(120, 150, (202, 46, 36))],
+    # K-4 ASI is 100-900 km/h; no red arc was specified in the extracted Part 9A text.
     "Rpm": [(-25, 45, (64, 156, 74)), (45, 76, (210, 166, 52)), (76, 135, (202, 46, 36))],
     "Boost": [(45, 90, (210, 166, 52)), (90, 158, (202, 46, 36))],
     "Coolant": [(-27, 48, (64, 156, 74)), (48, 81, (210, 166, 52)), (81, 135, (202, 46, 36))],
@@ -141,8 +144,7 @@ FL_CODES: dict[str, str] = {
     "Coolant": "Fl.20342",
     "OilTemp": "Fl.20345",
     "Fuel": "Fl.20723",
-    "OilPressure": "Fl.20512",
-    "FuelPressure": "Fl.20515",
+    "Pressure": "Fl.20512 / 20515",
     "MW50": "Fl.20554",
     "Oxygen": "Fl.30420",
 }
@@ -302,6 +304,16 @@ def generate_bf109k4_atlas(path: str) -> None:
         elif name == "Direction":
             draw.rounded_rectangle((96, 150, 416, 336), radius=18, fill=(34, 38, 42), outline=muted, width=5)
             draw.line((c, 160, c, 194), fill=ink, width=6)
+
+        elif name == "Homing":
+            # AFN-2 crossed-pointer homing face (parked neutral; static bars, no invented telemetry binding).
+            draw.ellipse((c - 154, c - 154, c + 154, c + 154), outline=(66, 72, 74), width=3)
+            draw.line((c, c - 142, c, c + 142), fill=muted, width=5)
+            draw.line((c - 142, c, c + 142, c), fill=muted, width=5)
+            draw.rectangle((c - 122, c - 16, c - 16, c + 16), outline=ink, width=5)
+            draw.rectangle((c + 16, c - 16, c + 122, c + 16), outline=ink, width=5)
+            draw.polygon([(c, c - 58), (c - 13, c - 34), (c + 13, c - 34)], fill=ink)
+            draw.polygon([(c, c + 58), (c - 13, c + 34), (c + 13, c + 34)], fill=ink)
 
         elif name == "Compass":
             draw.ellipse((c - 126, c - 126, c + 126, c + 126), outline=(66, 72, 74), width=2)
@@ -1501,8 +1513,8 @@ def build_panel(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
         ("MW50", -.244, .450, .020, None),
         ("Rpm", .114, .367, .041, "needle"), ("Climb", .208, .367, .029, "needle"),
         ("Coolant", .198, .286, .026, "needle"), ("OilTemp", .134, .266, .025, "needle"),
-        ("Fuel", .200, .219, .027, "needle"), ("OilPressure", .148, .183, .023, None),
-        ("FuelPressure", .094, .213, .022, None), ("Clock", -.220, .400, .024, None),
+        ("Fuel", .200, .219, .027, "needle"), ("Pressure", .124, .190, .026, None),
+        ("Clock", -.220, .400, .024, None), ("Homing", -.236, .291, .022, None),
         ("Oxygen", .156, .122, .024, None),
     )
     for i, (name, x, z, radius, action) in enumerate(instruments):
@@ -1518,6 +1530,18 @@ def build_panel(c: Bf109K4ShowcaseCockpit, ext: dict) -> None:
     c.needle("NeedleMW50", (-.244, .573, .450), .018, .0013)
     c.live[-1].rotation_euler = (0, math.radians(-18), 0)
     c.disk("MW50 pointer boss", (-.244, .571, .450), .0030, .002, "black", 12)
+
+    # K-4 dual oil/fuel pressure gauge: two parked pointers on the combined face.
+    for needle_name, park_deg in (("NeedlePressureOil", 16.0), ("NeedlePressureFuel", -14.0)):
+        c.needle(needle_name, (.124, .573, .190), .023, .0011)
+        c.live[-1].rotation_euler = (0, math.radians(park_deg), 0)
+    c.disk("Pressure pointer boss", (.124, .571, .190), .0032, .0022, "black", 12)
+
+    # K-4 low-fuel warning light (Part 9A §II.9: ~10 minutes remaining; lamp mounted beside fuel contents gauge).
+    c.box("LowFuelLamp housing", (.244, .578, .240), (.022, .030, .022), "frame", .003)
+    low_fuel = c.disk("LowFuelLamp", (.244, .560, .240), .0063, .0060, "yellow", 20)
+    c.live.append(low_fuel)
+    c.disk("LowFuelLamp bezel", (.244, .563, .240), .0092, .0050, "steel", 20)
 
     c.face("Altimeter inner kilometre scale", (-.130, .550, .354), .013, "AltitudeThousands")
     c.needle("NeedleAltitudeThousands", (-.130, .546, .354), .012, .0008)

@@ -9,10 +9,13 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
+    private enum Fit { Bf109, Bf109K4, Fw190, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
+    // Bf 109 K-4 Part 9A §III.1: ASI range 100-900 km/h (G-6 stays on the 100-750 face).
+    private static readonly double[] K4SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 800, 900];
+    private static readonly float[] K4SpeedAngles = [-144, -132, -114, -76, -36, 4, 44, 82, 118, 150];
     private static readonly double[] ClimbMarks = [-30, -20, -10, -5, 0, 5, 10, 20, 30];
     private static readonly float[] ClimbAngles = [-139, -107, -71, -43, 0, 43, 71, 107, 139];
     private static readonly double[] UsClimbMarks = [-6000, -4000, -2000, -1000, 0, 1000, 2000, 4000, 6000];
@@ -74,6 +77,7 @@ internal sealed class FighterCockpit
     private readonly StandardMaterial3D _gearUp;
     private readonly StandardMaterial3D _gearDown;
     private readonly StandardMaterial3D[] _flapLamps;
+    private readonly StandardMaterial3D? _lowFuelLamp;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
     private readonly SpitfireCockpit.CanopyWeatherRig _weatherRig;
     private readonly Node3D? _controlColumn;
@@ -114,6 +118,12 @@ internal sealed class FighterCockpit
         _gearUp = gearUp;
         _gearDown = gearDown;
         _flapLamps = flapLamps;
+        if (fit == Fit.Bf109K4 && root.FindChild("LowFuelLamp", true, false) is MeshInstance3D lowFuelMesh)
+        {
+            _lowFuelLamp = CreateLamp(new Color("#d99022"));
+            lowFuelMesh.MaterialOverride = _lowFuelLamp;
+            lowFuelMesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        }
         _lightingRig = lightingRig;
         _weatherRig = weatherRig;
         _controlColumn = controlColumn;
@@ -137,7 +147,7 @@ internal sealed class FighterCockpit
         (Fit fit, string label) = aircraftId switch
         {
             "bf109-g6" => (Fit.Bf109, "Bf 109 G-6"),
-            "bf109-k4" => (Fit.Bf109, "Bf 109 K-4"),
+            "bf109-k4" => (Fit.Bf109K4, "Bf 109 K-4"),
             "fw190-a8" => (Fit.Fw190, "Fw 190 A-8"),
             "fw190-d9" => (Fit.Fw190, "Fw 190 D-9"),
             "p51d-25" => (Fit.Mustang, "P-51D-25"),
@@ -172,7 +182,7 @@ internal sealed class FighterCockpit
         var moving = new Dictionary<string, Node3D>();
         string[] required = fit switch
         {
-            Fit.Bf109 => [.. CommonMovingNodes, .. Bf109MovingNodes],
+            Fit.Bf109 or Fit.Bf109K4 => [.. CommonMovingNodes, .. Bf109MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
@@ -198,7 +208,7 @@ internal sealed class FighterCockpit
         var rearArmour = Mesh("RearArmourPane");
         if (Mesh("HorizonBall") is not { } horizonMesh || Mesh("CockpitStructure") is not { } structure
             || Mesh("HoodPane") is not { } hood || Mesh("ArmourPane") is not { } armour
-            || (fit == Fit.Bf109 && rearArmour is null) || Mesh("ReflectorPane") is not { } reflector
+            || ((fit is Fit.Bf109 or Fit.Bf109K4) && rearArmour is null) || Mesh("ReflectorPane") is not { } reflector
             || Mesh("GaugeGlazing") is not { } gauges || Mesh("GearUp") is not { } gearUpMesh
             || Mesh("GearDownLeft") is not { } gearDownLeft || Mesh("GearDownRight") is not { } gearDownRight)
         {
@@ -429,6 +439,7 @@ internal sealed class FighterCockpit
             Fit.Fw190 => Linear(ias * 3.6, 0, 900, 0, 432),
             Fit.Me262 => Linear(ias * 3.6, 0, 1000, -150, 150),
             Fit.Ar234 => Linear(ias * 3.6, 0, 900, -150, 150),
+            Fit.Bf109K4 => Interpolate(ias * 3.6, K4SpeedMarks, K4SpeedAngles),
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
@@ -547,6 +558,11 @@ internal sealed class FighterCockpit
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));
         float fuelAngle = Linear(sim.State.FuelKg / sim.Definition.FuelMassKg, 0, 1);
         SetAngle("NeedleFuel", fuelAngle);
+        if (_lowFuelLamp is not null)
+        {
+            // K-4 Part 9A §II.9: lamp warns at roughly 10 minutes remaining; proxy from fuel fraction.
+            _lowFuelLamp.EmissionEnabled = sim.State.FuelKg <= sim.Definition.FuelMassKg * 0.10;
+        }
         if (_fit == Fit.Mustang)
         {
             SetAngle("NeedleFuelRight", fuelAngle);
@@ -570,7 +586,7 @@ internal sealed class FighterCockpit
         {
             SetAngle("CompassCard", -heading);
             SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
-            if (_fit is Fit.Bf109 or Fit.Mustang)
+            if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang)
             {
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
             }
