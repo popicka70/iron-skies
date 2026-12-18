@@ -593,7 +593,7 @@ public static class SpitfireCockpitMotionModel
             // pass through the armour glass instead of its bottom frame.
             "spitfire-mk9" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk14" => (0.0f, 0.755f, 0.05f),
-            "p51d-25" => (0.0f, 0.748f, -0.08f),
+            "p51d-25" => (0.0f, 0.748f, -0.46f),
             "p47d-25" => (0.0f, 0.400f, 0.06f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),
             "tempest-v" => (0.0f, 0.737f, 0.18f),
