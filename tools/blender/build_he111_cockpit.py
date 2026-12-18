@@ -104,8 +104,8 @@ BUGKANZEL_JUNCTION_Y = 2.765
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "he111-h16"
 ART_PX = 512
 
@@ -144,6 +144,14 @@ HE111_DIALS: dict[str, tuple] = {
     "OilTempRight": ("SCHMIERST. R", "°C", (0, 20, 40, 60, 80, 100, 120), tuple(range(-135, 136, 45)), 4),
     "Fuel": ("KRAFTSTOFF", "Liter ×100", (0, 6, 12, 18, 24, 30), tuple(range(-135, 136, 54)), 4),
     "Oxygen": ("SAUERSTOFF", "kg/cm²", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
+    # He 111 H-16 Teil 9A p12 Führergerätetafel: Fernkurskreisel, FuG 101 El-Höhenmesser,
+    # Zielfluggerät/PeilG, Notwendezeiger and Kurszeiger
+    "Fernkurs": ("FERNKURS", "KURSKREISEL", (), (), 1),
+    "ElHeight": ("EL-HÖHENMESSER", "FuG 101 · m", (0, 300, 600, 900, 1200, 1500),
+                 tuple(-135 + 270 * i / 5 for i in range(6)), 5),
+    "Zielflug": ("ZIELFLUGGERÄT", "PEILUNG", ("L", "", "0", "", "R"), (-90, -45, 0, 45, 90), 2),
+    "NotWende": ("NOTWENDEZEIGER", "L / R", (), (), 1),
+    "Kurszeiger": ("KURSZEIGER", "KURS", ("-30", "-15", "0", "15", "30"), (-90, -45, 0, 45, 90), 2),
     "PitchTrim": ("HÖHENTRIMM", "KOPF / SCHW", ("K", "", "0", "", "S"), (-65, -32.5, 0, 32.5, 65), 2),
     "RollTrim": ("QUERTRIMM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
     "YawTrim": ("SEITENTRIMM", "L / R", ("L", "", "0", "", "R"), (-65, -32.5, 0, 32.5, 65), 2),
@@ -202,6 +210,7 @@ HE111_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "OxygenValve": ("HÖHENATEMGERÄT", "SAUERSTOFF  AUF / ZU", 3.2, "blue"),
     "Magneto": ("ZÜNDUNG JUMO 211 F-2", "0 · M1 · M2 · M1+2", 5.27, "dark"),
     "Warning": ("HEINKEL He 111 H-16 · A1+AF", "2× JUMO 211 F-2 · MAX 1.42 ata · 500 km/h", 6.77, "yellow"),
+    "KursLamps": ("KURSSTEUERUNG · STAUROHRHEIZUNG", "WARNLAMPEN · TEST", 4.8, "red"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(HE111_DIALS)}
@@ -349,6 +358,20 @@ def generate_he111_atlas(path: str) -> None:
                 draw.line((dial_pt(ang, 126), dial_pt(ang, 48)), fill=(108, 114, 108), width=3)
             draw.line((dial_pt(0, 134), dial_pt(0, 42)), fill=(238, 226, 174), width=6)
 
+        elif name == "Fernkurs":
+            draw.ellipse((c - 176, c - 176, c + 176, c + 176), outline=(72, 78, 76), width=3)
+            draw.ellipse((c - 130, c - 130, c + 130, c + 130), outline=muted, width=2)
+            for ang, glbl in ((0, "N"), (90, "O"), (180, "S"), (270, "W")):
+                gx, gy = dial_pt(ang, 150)
+                draw.text((gx, gy), glbl, font=fonts[30], fill=ink, anchor="mm")
+            for deg in range(0, 360, 30):
+                draw.line((dial_pt(deg, 176), dial_pt(deg, 156)), fill=muted, width=4)
+            draw.polygon([(c, c - 108), (c - 22, c), (c + 22, c)], fill=ink)
+            draw.polygon([(c, c + 108), (c - 15, c), (c + 15, c)], fill=muted)
+            draw.line((c - 80, c, c + 80, c), fill=(206, 178, 74), width=6)
+            draw.ellipse((c - 12, c - 12, c + 12, c + 12), fill=(36, 38, 40), outline=ink, width=3)
+            draw.text((c, 380), "FERNKURS", font=fonts[18], fill=muted, anchor="mm")
+
         elif name == "Altitude":
             draw.rounded_rectangle((c + 56, c - 26, c + 144, c + 26), radius=8,
                                    fill=(36, 40, 42), outline=muted, width=3)
@@ -371,7 +394,7 @@ def generate_he111_atlas(path: str) -> None:
             draw.line((px0, py0, px1, py1), fill=(236, 212, 92), width=7)
             draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 40), outline=ink, width=3)
 
-        elif name in {"Fuel", "Oxygen", "Clock"}:
+        elif name in {"Fuel", "Oxygen", "Clock", "ElHeight", "Zielflug", "Kurszeiger", "NotWende"}:
             if name == "Clock":
                 draw.text((c, 168), "Bo-Uk 1", font=fonts[20], fill=muted, anchor="mm")
                 draw.ellipse((c - 52, c + 44, c + 52, c + 148), outline=muted, width=3)
@@ -382,7 +405,14 @@ def generate_he111_atlas(path: str) -> None:
                     draw.line((x0, y0, x1, y1), fill=ink, width=wid_c)
                 draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 40), outline=ink, width=3)
             else:
-                ang_park = 64.0 if name == "Fuel" else 56.0
+                ang_park = {"Fuel": 64.0, "Oxygen": 56.0, "ElHeight": 42.0,
+                            "Zielflug": 0.0, "Kurszeiger": 0.0, "NotWende": 0.0}[name]
+                if name == "NotWende":
+                    for tx in (c - 74, c, c + 74):
+                        draw.rectangle((tx - 7, 68, tx + 7, 102), fill=ink)
+                    draw.arc((100, 220, 412, 362), 34, 146, fill=(42, 46, 44), width=36)
+                    draw.arc((108, 228, 404, 354), 36, 144, fill=(148, 156, 142), width=24)
+                    draw.line((c, c + 20, c, 96), fill=ink, width=10)
                 px1, py1 = dial_pt(ang_park, 174)
                 px0, py0 = dial_pt(ang_park + 180, 36)
                 draw.line((px0, py0, px1, py1), fill=ink, width=8)
@@ -1986,7 +2016,26 @@ def build_panel(c: He111ShowcaseCockpit, ext: dict) -> None:
     # Yellow HEINKEL He 111 H-16 / A1+AF placard directly beneath blind-flying sub-panel
     c.placard_front("Warning", -0.320, PANEL_Y - .005, 0.094, 0.176, 0.026)
 
-    # 3. Paired Twin Jumo 211F-2 Engine Instrument Bank (Right-hand engine sub-panel)
+    # Führergerätetafel p12 additions on lower-right main panel: Fernkurs, FuG 101 El-Höhenmesser,
+    # Zielfluggerät, Notwendezeiger and Kurszeiger
+    f_panel = (
+        ("Fernkurs", -0.152, 0.075, "Fernkurs"),
+        ("ElHeight", -0.107, 0.075, "ElHeight"),
+        ("Zielflug", -0.062, 0.075, "Zielflug"),
+        ("NotWende", -0.152, 0.030, "NotWende"),
+        ("Kurszeiger", -0.107, 0.030, "Kurszeiger"),
+    )
+    for name, ix, iz, tile_key in f_panel:
+        c.instrument(name, ix, PANEL_Y - .002, iz, 0.018, None, tile=tile_key, flange_mat="black")
+
+    # Kurssteuerung / Staurohrheizung warning lamps on lower angled apron
+    c.box("Kurs warning box", (-0.310, PANEL_Y - .010, -0.068), (.120, .030, .070), "black", .005)
+    c.placard_front("KursLamps", -0.310, PANEL_Y - .027, -0.044, 0.112, 0.112 / 4.8)
+    for wx, wmat in ((-0.345, "red"), (-0.275, "yellow")):
+        c.disk("Kurs warning bezel", (wx, PANEL_Y - .026, -0.085), .0078, .005, "steel", 16)
+        c.disk("Kurs warning lens", (wx, PANEL_Y - .029, -0.085), .0052, .006, wmat, 16)
+
+    # 3. Paired Twin Jumo 211F-2 Engine Instrument Bank (Right-hand engine sub-panel)    # 3. Paired Twin Jumo 211F-2 Engine Instrument Bank (Right-hand engine sub-panel)
     engine_dials = (
         ("RpmLeft", 0.010, 0.280, 0.033, "needle", "RpmLeft", "frame"),
         ("RpmRight", 0.088, 0.280, 0.033, "needle", "RpmRight", "frame"),

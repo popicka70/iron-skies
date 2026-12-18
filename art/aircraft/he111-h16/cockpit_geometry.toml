@@ -18,7 +18,7 @@ detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
     "*glass*", "Sight", "Lotfe", "BombSwitch", "Gear", "Power", "Trim",
     "Flap", "Electrical", "Radio", "OxygenValve", "Magneto", "Warning",
-    "Lubber*", "Pointer*", "Altimeter*"
+    "KursLamps", "Kurs warning*", "Lubber*", "Pointer*", "Altimeter*"
 ]
 whitelist = { "ReflectorPane*" = "reflector glass is carried by the Revi C/12D posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
