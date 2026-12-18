@@ -92,12 +92,12 @@ FUSELAGE_TOP = Curve(
     windows=[(_y(12.85), _y(14.35)), (_y(17.55), _y(19.45))],
     anchors=[(_y(0.00), _z(-1.76)), (_y(0.30), _z(-1.30)),
              (_y(0.60), _z(-0.30)), (_y(1.00), _z(-0.03)),
-             (_y(1.50), _z(-0.07)), (_y(2.00), _z(0.03)),
-             (_y(2.40), _z(0.72)), (_y(2.80), _z(0.90)),
-             (_y(3.20), _z(0.87)), (_y(3.60), _z(0.90)),
-             (_y(4.00), _z(0.90)), (_y(4.50), _z(0.85)),
-             (_y(5.00), _z(0.80)), (_y(5.50), _z(0.76)),
-             (_y(6.00), _z(0.36)), (_y(6.50), _z(0.34)),
+             (_y(1.50), _z(-0.02)), (_y(2.00), _z(0.03)),
+             (_y(2.40), _z(0.09)), (_y(2.76), _z(0.665)),
+             (_y(3.20), _z(0.665)), (_y(3.80), _z(0.665)),
+             (_y(4.50), _z(0.665)), (_y(5.15), _z(0.635)),
+             (_y(5.60), _z(0.585)), (_y(6.00), _z(0.36)),
+             (_y(6.50), _z(0.34)),
              (_y(8.00), _z(0.34)), (_y(9.00), _z(0.28)),
              (_y(10.00), _z(0.32)), (_y(11.00), _z(0.34)),
              (_y(12.00), _z(0.34)), (_y(12.80), _z(0.36)),
@@ -386,8 +386,17 @@ def fuselage_station_at(y: float):
 def fuselage_surface_point(y: float, angle: float, offset: float = 0.0):
     """Point on the slab-sided Lancaster fuselage cross-section with normal offset."""
     width, z_top, z_bottom, mid = fuselage_station_at(y)
+    s = SPINNER_TIP_Y - y
     c, sn = math.cos(angle), math.sin(angle)
-    n = 2.6 if sn >= 0.0 else 3.2
+    # Broad flat-topped forward nose decking & cockpit sill (1.20 <= s <= 6.10)
+    if 1.20 <= s <= 5.95:
+        n_up = 5.4
+    elif 5.95 < s <= 6.60:
+        t = (s - 5.95) / 0.65
+        n_up = 5.4 * (1.0 - t) + 2.6 * t
+    else:
+        n_up = 2.6
+    n = n_up if sn >= 0.0 else 3.2
     power = 2.0 / n
     radius = (z_top - mid) if sn >= 0.0 else (mid - z_bottom)
     x = (width + offset) * math.copysign(abs(c) ** power, c)
@@ -479,8 +488,8 @@ def build_flight_deck_interior(exterior, mats):
     # Port Pilot (left, raised Lancaster single-pilot seat + spectacle yoke) &
     # Starboard Flight Engineer (jump seat slightly aft & lower)
     crew_spec = (
-        (-0.34, 3.38, 1.00, "Pilot", True),
-        (0.34, 3.74, 0.96, "Engineer", False),
+        (-0.34, 3.38, 0.92, "Pilot", True),
+        (0.34, 3.74, 0.90, "Engineer", False),
     )
     for sx, s_pos, seat_z, role, has_yoke in crew_spec:
         py = _y(s_pos)
@@ -578,8 +587,8 @@ def build_fuselage_and_canopy(exterior, mats):
     """
     base_s = {0.95 + i * (20.10 - 0.95) / 86 for i in range(87)}
     extra_s = {
-        0.95, 1.15, 1.35, 1.55, 1.85, 2.12, 2.28,
-        2.35, 2.52, 2.72, 2.90, 3.30, 3.80, 4.35, 4.90, 5.45, 5.88, 6.02,
+        0.95, 1.15, 1.38, 1.39, 1.55, 1.85, 2.12, 2.28, 2.40,
+        2.42, 2.52, 2.76, 2.95, 3.35, 3.95, 4.55, 5.15, 5.60, 5.88, 5.92, 6.02,
         12.75, 13.55, 14.35,
         19.85, 20.02, 20.10,
     }
@@ -592,7 +601,7 @@ def build_fuselage_and_canopy(exterior, mats):
     # Cut exact openings in the fuselage skin:
     # 1. Front nose opening (s <= 0.96 -> open to bomb-aimer blister & FN.5 turret)
     # 2. Rear tail turret opening (s >= 20.09 -> open to FN.20 tail turret)
-    # 3. Stepped multi-pane greenhouse canopy opening (s = 2.34..5.86, z >= 1.24)
+    # 3. Stepped multi-pane greenhouse canopy opening (s = 2.42..5.88, z >= 1.225)
     bm = bmesh.new()
     bm.from_mesh(fuse.data)
     bm.faces.ensure_lookup_table()
@@ -607,8 +616,8 @@ def build_fuselage_and_canopy(exterior, mats):
         if s_c <= 1.38 and c.z >= -0.05:
             to_delete.append(f)
             continue
-        # Stepped greenhouse canopy opening (strictly inside canopy sill so zero daylight leaks!)
-        if 2.40 <= s_c <= 5.76 and c.z >= 1.32:
+        # Stepped greenhouse canopy opening (strictly aft of windscreen foot s=2.42 so zero nose ramp!)
+        if 2.42 <= s_c <= 5.88 and c.z >= 1.225:
             to_delete.append(f)
             continue
     if to_delete:
@@ -628,8 +637,122 @@ def build_fuselage_and_canopy(exterior, mats):
     bm.free()
     set_part_tag(fuse, 0)
 
-    # Rear tail turret interior bulkhead (strictly inset inside aft fuselage)
+    # Seal behind FN.5 turret well (s = 1.39), bomb-aimer/nose opening (s = 1.56), and tail turret (s = 19.90)
+    nw_bulk = inset_bulkhead("NoseWellRearBulkhead", 1.39, -0.15, 1.15, 0.004, exterior, mats["airframe"])
+    if nw_bulk is not None:
+        set_part_tag(nw_bulk, 0)
+    ns_bulk = inset_bulkhead("NoseSealBulkhead", 1.56, -1.42, 1.16, 0.002, exterior, mats["airframe"])
+    if ns_bulk is not None:
+        set_part_tag(ns_bulk, 0)
     inset_bulkhead("TailTurretBulkhead", 19.90, -0.92, 1.05, 0.055, exterior, mats["cockpit_dark"])
+
+    # Seal cockpit side sills (s = 2.40..5.96), front windscreen deck bevel corners, and aft canopy step
+    # so ExteriorSkin is 100% watertight under CanopyGlass while staying clear of intrusion_box ([-0.68..0.68, 1.50..4.74, 0.85..1.24]).
+    sill_verts: list[tuple[float, float, float]] = []
+    sill_faces: list[tuple[int, ...]] = []
+    sill_sts = [2.58, 2.76, 3.35, 3.95, 4.55, 5.15, 5.60, 5.92, 5.98]
+
+    def _x_at_z(y: float, z_target: float) -> float:
+        w, z_top, z_bot, mid = fuselage_station_at(y)
+        s = SPINNER_TIP_Y - y
+        n_up = 5.4 if s <= 5.95 else 2.6
+        if z_target >= z_top:
+            return 0.0
+        if z_target <= mid:
+            return w
+        frac = max(0.0, min(1.0, (z_target - mid) / max(1e-4, z_top - mid)))
+        sn = frac ** (n_up * 0.5)
+        c = math.sqrt(max(0.0, 1.0 - sn * sn))
+        return w * (c ** (2.0 / n_up))
+
+    for side in (-1.0, 1.0):
+        base = len(sill_verts)
+        for s in sill_sts:
+            y = _y(s)
+            w_s, _, _, _ = fuselage_station_at(y)
+            w_sill = w_s * 0.92 + 0.012
+            x_bot = _x_at_z(y, 1.02) - 0.002
+            x_out = w_sill - 0.002
+            x_in = max(0.72, w_sill - 0.032)
+            pts_strip = [
+                (side * x_bot, y, 1.02),
+                (side * x_out, y, 1.232),
+                (side * x_in, y, 1.232),
+                (side * x_in, y, 1.130),
+            ]
+            sill_verts.extend(pts_strip)
+        for i in range(len(sill_sts) - 1):
+            r0 = base + i * 4
+            r1 = base + (i + 1) * 4
+            for k in range(3):
+                if side > 0:
+                    sill_faces.append((r0 + k, r0 + k + 1, r1 + k + 1, r1 + k))
+                else:
+                    sill_faces.append((r0 + k, r1 + k, r1 + k + 1, r0 + k + 1))
+
+        # Front beveled nose-deck corner wedges (s = 2.40..2.58): outer wall stays strictly inside Fuselage at y240!
+        y240, y242, y258 = _y(2.40), _y(2.42), _y(2.58)
+        x_t240 = _x_at_z(y240, 1.20) - 0.006
+        x_b240 = _x_at_z(y240, 1.02) - 0.006
+        x_b258 = _x_at_z(y258, 1.02) - 0.002
+        w258, _, _, _ = fuselage_station_at(y258)
+        x_out258 = w258 * 0.92 + 0.010
+        c0 = len(sill_verts)
+        sill_verts.extend([
+            (side * 0.520, y240, 1.243),      # 0 inner fwd
+            (side * x_t240, y240, 1.200),     # 1 outer top fwd (tucked inside Fuselage)
+            (side * x_b240, y240, 1.020),     # 2 outer bot fwd (tucked inside Fuselage)
+            (side * 0.540, y242, 1.243),      # 3 bevel inner corner
+            (side * 0.720, y258, 1.232),      # 4 inner aft sill
+            (side * x_out258, y258, 1.232),   # 5 outer top aft
+            (side * x_b258, y258, 1.020),     # 6 outer bot aft
+            (side * 0.720, y258, 1.130),      # 7 inner aft drop
+            (side * 0.690, y240, 1.130),      # 8 inner fwd drop
+        ])
+        corner_fs = [
+            (0, 1, 5, 3),
+            (3, 5, 4),
+            (1, 2, 6, 5),
+            (0, 3, 4, 8),
+            (3, 4, 7),
+            (4, 7, 8),
+            (0, 8, 2, 1),
+        ]
+        for f in corner_fs:
+            sill_faces.append(f if side > 0 else tuple(reversed(f)))
+        # Offset corner indices properly
+        sill_faces = sill_faces[:-len(corner_fs)] + [
+            tuple(c0 + idx for idx in (f if side > 0 else tuple(reversed(f)))) for f in corner_fs
+        ]
+
+    # Aft dorsal collar closing s = 5.88..5.98 from rear greenhouse cap into fuselage spine
+    y588, y598 = _y(5.88), _y(5.98)
+    w592, _, _, _ = fuselage_station_at(_y(5.92))
+    w_s592 = w592 * 0.92 + 0.012
+    w_sh592 = w_s592 * 0.785
+    w_r592 = w_s592 * 0.560
+    r_aft0 = [
+        (-w_s592 + 0.015, y588, 1.228), (-w_sh592, y588, 1.520), (-w_r592, y588, 1.548),
+        (0.0, y588, 1.548),
+        (w_r592, y588, 1.548), (w_sh592, y588, 1.520), (w_s592 - 0.015, y588, 1.228),
+    ]
+    w598, zt598, _, _ = fuselage_station_at(y598)
+    r_aft1 = [
+        (-_x_at_z(y598, 1.228), y598, 1.228),
+        (-_x_at_z(y598, zt598 - 0.03), y598, zt598 - 0.03),
+        (-0.32, y598, zt598), (0.0, y598, zt598), (0.32, y598, zt598),
+        (_x_at_z(y598, zt598 - 0.03), y598, zt598 - 0.03),
+        (_x_at_z(y598, 1.228), y598, 1.228),
+    ]
+    a0 = len(sill_verts)
+    sill_verts.extend(r_aft0 + r_aft1)
+    a1 = a0 + 7
+    for k in range(6):
+        sill_faces.append((a0 + k, a0 + k + 1, a1 + k + 1, a1 + k))
+
+    sill_obj = mesh_object("CanopySillDeck", sill_verts, sill_faces, exterior, mats["airframe"],
+                           smooth=False, split_angle_deg=35.0)
+    set_part_tag(sill_obj, 0)
 
     # Flight-deck interior & seated RAF Pilot / Flight Engineer
     build_flight_deck_interior(exterior, mats)
@@ -637,65 +760,168 @@ def build_fuselage_and_canopy(exterior, mats):
     # Blown Perspex bomb-aimer nose blister + optical flat window
     build_bomb_aimer_nose(exterior, mats)
 
-    # --- Iconic Lancaster Stepped Multi-Pane Greenhouse Canopy ---
-    # Conforms cleanly to the fuselage upper envelope (s = 2.30..5.95, z = 1.20..2.04)!
-    def canopy_pt(s: float, frac_ang: float, offset: float = 0.014):
-        """frac_ang in [-1, +1] sweeps port sill (-1) over roof (0) to starboard sill (+1)."""
+    # --- Iconic Lancaster Boxy Flat-Faceted Stepped Multi-Pane Greenhouse Canopy ---
+    # 1. Flat raked 4-pane front windscreen (s = 2.42..2.76, Y = 4.770..4.430, ~31 deg rake)
+    #    Bottom sill sits flush on the flat fuselage nose decking at Z = 1.245; header sits at Z = 1.815
+    #    (195 mm headroom above PILOT_EYE Z = 1.620, 0-deg ray hits front flat pane at Y = 4.549 m).
+    y_foot = _y(2.42)
+    y_head = _y(2.76)
+
+    def _sill_x(x_frac: float, y: float, z: float) -> float:
+        w, _, _, _ = fuselage_station_at(y)
+        return x_frac * (w * 0.94 + 0.012)
+
+    ws_foot = [
+        (-0.820, _y(2.58), 1.225),   # FL2 outer sill shoulder
+        (-0.540, y_foot, 1.245),     # FL1 port main windscreen foot
+        (0.000, y_foot, 1.245),      # FC  centerline foot
+        (0.540, y_foot, 1.245),      # FR1 starboard main windscreen foot
+        (0.820, _y(2.58), 1.225),    # FR2 outer sill shoulder
+    ]
+
+    # Aft boxy 7-point greenhouse cross-sections (s = 2.76 .. 5.92)
+    def canopy_ring_7(s: float, offset: float = 0.012) -> list[tuple[float, float, float]]:
         y = _y(s)
-        w, z_top, _, _ = fuselage_station_at(y)
-        sill_z = 1.18
-        # Slight upward arch over roof matching Lancaster greenhouse crown
-        arch_z = max(z_top, sill_z + 0.16)
-        # Map frac_ang -> superellipse dome from sill_z to arch_z
-        theta = frac_ang * (math.pi * 0.5)
-        st, ct = math.sin(theta), math.cos(theta)
-        # Rectangular-topped greenhouse section (n=3.4)
-        p = 2.0 / 3.4
-        # Slight inward tumblehome above the sill (authentic Lancaster canopy narrows slightly at roof)
-        sill_w = w * 0.94 + offset
-        x = sill_w * math.copysign(abs(st) ** p, st)
-        z = sill_z + (arch_z - sill_z + offset) * (max(0.0, ct) ** p)
-        return (x, y, z)
+        w, _, _, _ = fuselage_station_at(y)
+        sill_z = 1.225
+        # Flat greenhouse roof height 1.815 m from s=2.76..4.85, tapering to 1.545 at s=5.92
+        if s <= 4.85:
+            roof_z = 1.815
+        else:
+            t_r = (s - 4.85) / (5.92 - 4.85)
+            roof_z = 1.815 * (1.0 - t_r) + 1.545 * t_r
+        shoulder_z = sill_z + (roof_z - sill_z) * 0.915
+        w_sill = w * 0.92 + offset
+        w_sh = w_sill * 0.785
+        w_roof = w_sill * 0.560
+        return [
+            (-w_sill, y, sill_z),
+            (-w_sh, y, shoulder_z),
+            (-w_roof, y, roof_z),
+            (0.0, y, roof_z),
+            (w_roof, y, roof_z),
+            (w_sh, y, shoulder_z),
+            (w_sill, y, sill_z),
+        ]
 
-    canopy_sts = [2.30, 2.48, 2.72, 2.95, 3.40, 3.90, 4.45, 5.00, 5.52, 5.92]
-    canopy_angs = [-1.0 + 2.0 * i / 16.0 for i in range(17)]
-    canopy_rings = [[canopy_pt(s, a, offset=0.012) for a in canopy_angs] for s in canopy_sts]
-    loft("CanopyGlass", canopy_rings, exterior, mats["glass"],
-         cap_start=False, cap_end=False, split_angle_deg=55.0)
+    # Verify/tune y_head header ring coordinates so port/stbd mullions meet ws_foot cleanly
+    canopy_sts = [2.76, 3.35, 3.95, 4.55, 5.15, 5.60, 5.92]
+    aft_rings = [canopy_ring_7(s, offset=0.012) for s in canopy_sts]
+    hdr = aft_rings[0]  # 7 pts: 0=-w_sill, 1=-w_sh, 2=-w_roof, 3=0, 4=+w_roof, 5=+w_sh, 6=+w_sill
 
-    # Structural greenhouse canopy transverse frames / bows
-    for s_bow in (2.30, 2.78, 3.35, 3.95, 4.55, 5.15, 5.60, 5.92):
-        r_tube = 0.022 if s_bow in (2.30, 2.78, 5.92) else 0.015
-        pts = [canopy_pt(s_bow, a, offset=0.016) for a in canopy_angs]
-        clean_tube(f"CanopyBow_{s_bow:.2f}", pts, r_tube, exterior, mats["frame"], sides=6)
+    # Combine flat 4-pane windscreen + corner cheek panes + 7-point aft greenhouse + closed aft end cap
+    # into a single connected watertight ExteriorGlass manifold (`main_canopy`).
+    cg_verts: list[tuple[float, float, float]] = list(ws_foot)  # 0..4
+    aft_idx0 = len(cg_verts)
+    for r in aft_rings:
+        cg_verts.extend(r)
+    # Vertex indices:
+    #   ws_foot: 0=FL2, 1=FL1, 2=FC, 3=FR1, 4=FR2
+    #   hdr (aft_rings[0]): h0..h6 = aft_idx0 + 0..6
+    h0, h1, h2, h3, h4, h5, h6 = [aft_idx0 + k for k in range(7)]
+    cg_faces: list[tuple[int, ...]] = [
+        # Port quarter cheek, port main flat windscreen, stbd main flat windscreen, stbd quarter cheek:
+        (0, 1, h1, h0),
+        (1, h2, h1),
+        (1, 2, h3, h2),
+        (2, 3, h4, h3),
+        (3, 4, h5, h4),
+        (4, h6, h5),  # note: adjust cheek triangle ordering below cleanly!
+    ]
+    # Wait: ensure exact non-crossing quads/tris from sill (0..4) to header (h0..h6):
+    #   0=FL2 -> h0 (side foot s=2.76 sill) & h1 (port shoulder)
+    #   1=FL1 -> h1 & h2 (port roof corner)
+    #   2=FC  -> h3 (crown)
+    #   3=FR1 -> h4 & h5
+    #   4=FR2 -> h5 & h6
+    cg_faces = [
+        (0, h1, h0),       # Port lower side triangular cheek sill->shoulder->aft
+        (0, 1, h2, h1),    # Port angled flat quarter pane (FL2, FL1 -> HL2, HL1)
+        (1, 2, h3, h2),    # Port flat raked main pilot windscreen (FL1, FC -> HL2, HC)
+        (2, 3, h4, h3),    # Starboard flat raked main windscreen (FC, FR1 -> HR2, HC)
+        (3, 4, h5, h4),    # Starboard angled flat quarter pane (FR1, FR2 -> HR1, HR2)
+        (4, h6, h5),       # Starboard lower side triangular cheek
+    ]
+    # Aft boxy greenhouse longitudinal strips between s = 2.76 .. 5.92
+    for ri in range(len(aft_rings) - 1):
+        b0 = aft_idx0 + ri * 7
+        b1 = aft_idx0 + (ri + 1) * 7
+        for j in range(6):
+            cg_faces.append((b0 + j, b0 + j + 1, b1 + j + 1, b1 + j))
+    # Watertight closed aft bulkhead glass cap at s = 5.92 (aft_rings[-1])
+    last0 = aft_idx0 + (len(aft_rings) - 1) * 7
+    cg_faces.append(tuple(last0 + k for k in range(7)))
+    # Side sill 2 cm drop skirts along aft_rings j=0 and j=6 so CanopyGlass nests cleanly inside CanopySillDeck
+    drop_l0 = len(cg_verts)
+    cg_verts.extend([(aft_rings[ri][0][0], aft_rings[ri][0][1], 1.205) for ri in range(len(aft_rings))])
+    drop_r0 = len(cg_verts)
+    cg_verts.extend([(aft_rings[ri][6][0], aft_rings[ri][6][1], 1.205) for ri in range(len(aft_rings))])
+    for ri in range(len(aft_rings) - 1):
+        b0 = aft_idx0 + ri * 7
+        b1 = aft_idx0 + (ri + 1) * 7
+        cg_faces.append((b0, b1, drop_l0 + ri + 1, drop_l0 + ri))
+        cg_faces.append((b0 + 6, drop_r0 + ri, drop_r0 + ri + 1, b1 + 6))
+    # Watertight front foot sill bridge at y_foot -> bottom deck (Z = 1.205) so front foot seals inside hull
+    bot_verts = [(x, y, 1.205) for x, y, _ in ws_foot]
+    b0_sill = len(cg_verts)
+    cg_verts.extend(bot_verts)
+    for k in range(4):
+        cg_faces.append((k, k + 1, b0_sill + k + 1, b0_sill + k))
 
-    # Longitudinal greenhouse sills, roof corner longerons & windscreen centre mullion
-    for a_long, r_long in ((-1.0, 0.022), (-0.58, 0.015), (0.0, 0.016), (0.58, 0.015), (1.0, 0.022)):
-        pts = [canopy_pt(s, a_long, offset=0.016) for s in canopy_sts]
-        clean_tube(f"CanopyLong_{a_long:+.2f}", pts, r_long, exterior, mats["frame"], sides=6)
+    mesh_object("CanopyGlass", cg_verts, cg_faces, exterior, mats["glass"],
+                smooth=False, split_angle_deg=25.0)
 
-    # Iconic blown side observation blisters on the Lancaster pilot/engineer side panes (s = 3.05..3.85)!
+    # 2. Structural Straight Greenhouse Frames / Mullions (ExteriorFrame)
+    frame_rings_ext = [canopy_ring_7(s, offset=0.016) for s in canopy_sts]
+    eh = frame_rings_ext[0]
+    ef = [(p[0], p[1], p[2] + 0.004) for p in ws_foot]
+    # Front windscreen perimeter & 4 vertical mullions
+    clean_tube("WindscreenFootSill", ef, 0.018, exterior, mats["frame"], sides=6)
+    clean_tube("WindscreenHeaderBow", eh, 0.020, exterior, mats["frame"], sides=6)
+    for pf, ph, tag in (
+        (ef[1], eh[1], "MullionPL1"),
+        (ef[1], eh[2], "MullionPLTop"),
+        (ef[2], eh[3], "MullionCenter"),
+        (ef[3], eh[4], "MullionPRTop"),
+        (ef[3], eh[5], "MullionPR1"),
+    ):
+        clean_tube(f"Windscreen{tag}", [pf, ph], 0.015, exterior, mats["frame"], sides=6)
+    # Aft transverse canopy bows & longitudinal rails
+    for bi, s_bow in enumerate(canopy_sts[1:], start=1):
+        r_tube = 0.020 if s_bow == 5.92 else 0.015
+        clean_tube(f"CanopyBow_{s_bow:.2f}", frame_rings_ext[bi], r_tube, exterior, mats["frame"], sides=6)
+    for idx_j, r_long in ((0, 0.020), (1, 0.015), (2, 0.015), (3, 0.016), (4, 0.015), (5, 0.015), (6, 0.020)):
+        pts = [r[idx_j] for r in frame_rings_ext]
+        clean_tube(f"CanopyLong_{idx_j}", pts, r_long, exterior, mats["frame"], sides=6)
+    # Port Direct-Vision (DV) clear-vision sliding window bars (between s=2.76 and s=3.35)
+    dv_mid = 0.5 * (frame_rings_ext[0][0][2] + frame_rings_ext[0][1][2])
+    dv_p0 = (0.5 * (frame_rings_ext[0][0][0] + frame_rings_ext[0][1][0]), _y(2.76), dv_mid)
+    dv_p1 = (0.5 * (frame_rings_ext[1][0][0] + frame_rings_ext[1][1][0]), _y(3.35), dv_mid)
+    clean_tube("CanopyPortDVBar", [dv_p0, dv_p1], 0.012, exterior, mats["frame"], sides=6)
+
+    # 3. Iconic Blown Side Observation Blisters on Lancaster pilot/engineer side panes (s = 3.15..3.80)
     for sign, side in ((-1.0, "L"), (1.0, "R")):
         blis_rings = []
         for i in range(7):
-            u = i / 6.0  # 0 at base frame -> 1 at outer bubble apex
-            bulge = 0.145 * math.sin(u * math.pi * 0.5)
-            rad_s = 0.36 * math.cos(u * math.pi * 0.5)
-            rad_z = 0.21 * math.cos(u * math.pi * 0.5)
+            u = i / 6.0
+            bulge = 0.105 * math.sin(u * math.pi * 0.5)
+            rad_s = 0.30 * math.cos(u * math.pi * 0.5)
+            rad_z = 0.16 * math.cos(u * math.pi * 0.5)
             ring = []
             for k in range(16):
                 ka = math.tau * k / 16.0
-                s_p = 3.45 + rad_s * math.cos(ka)
-                z_p = 1.54 + rad_z * math.sin(ka)
-                y_p = _y(s_p)
-                w_p, _, _, _ = fuselage_station_at(y_p)
-                x_p = sign * (w_p * 0.91 + 0.015 + bulge)
-                ring.append((x_p, y_p, z_p))
+                s_p = 3.48 + rad_s * math.cos(ka)
+                z_p = 1.48 + rad_z * math.sin(ka)
+                t_z = max(0.0, min(1.0, (z_p - 1.225) / (1.76 - 1.225)))
+                w_p, _, _, _ = fuselage_station_at(_y(s_p))
+                w_sill = w_p * 0.92 + 0.012
+                w_pane = w_sill * (1.0 - t_z) + (w_sill * 0.785) * t_z
+                ring.append((sign * (w_pane + bulge), _y(s_p), z_p))
             blis_rings.append(ring)
         loft(f"CanopySideBlister{side}", blis_rings, exterior, mats["glass"],
              cap_start=False, cap_end=True, split_angle_deg=55.0)
         clean_tube(f"CanopySideBlisterFrame{side}", blis_rings[0] + blis_rings[0][:1],
-                   0.013, exterior, mats["frame"], sides=6)
+                   0.012, exterior, mats["frame"], sides=6)
 
     # Recessed flush side fuselage windows (forward navigator & aft fuselage — subtle dark glass)
     for sign, side in ((-1.0, "L"), (1.0, "R")):
