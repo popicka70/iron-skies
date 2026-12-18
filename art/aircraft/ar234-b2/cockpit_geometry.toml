@@ -16,20 +16,23 @@ excluded_objects = ["CabinShadow*"]
 [floating]
 detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Needle*", "*glass*",
-    "Sight", "Lotfe", "Power", "Starter", "Starthilfe", "Trim", "Flap",
-    "Gear", "Patina", "Radio", "Electrical", "OxygenValve", "Warning",
-    "Lubber*", "Pointer*", "Altimeter*"
+    "Lotfe", "Power", "Starter", "Starthilfe", "Trim", "Flap",
+    "Gear", "Patina", "Radio", "Electrical", "OxygenValve",
+    "Lubber*", "Pointer*", "Altimeter*",
+    "Homing", "Oat", "Fk38", "Bza", "FuelPressure*", "GasPressure*",
+    "OilPressure", "GasTemp*", "FuelFront", "FuelRear", "Clock",
+    "Stabiliser", "RudderTrim", "Flare*"
 ]
-whitelist = { "ReflectorPane*" = "reflector glass is carried by the Revi 16B posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Inner * shadow" = "Shadow-only canopy frame proxy; not a physical cockpit part." }
+whitelist = { "ReflectorPane*" = "hidden unarmed-bomber optical reference quad at pilot sightline", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Inner * shadow" = "Shadow-only canopy frame proxy; not a physical cockpit part." }
 
 [skin]
 intrusion_objects = ["ExteriorSkin"]
 # Open pressurized glazed-nose cabin volume inside the closed exterior fuselage loft (cut away at runtime in hero cockpit view).
-intrusion_box = { min_m = [-0.38, 2.66, -0.64], max_m = [0.38, 4.28, 0.24] }
+intrusion_box = { min_m = [-0.34, 2.68, -0.58], max_m = [0.34, 3.61, 0.26] }
 penetration_exceptions = { "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "CanopyShadow*" = "Shadow-only canopy frame proxy; not a physical cockpit part." }
 
 [pilot]
-eye_m = [0.0, 3.250, 0.160]
+eye_m = [0.0, 3.500, 0.220]
 windscreen_bow_z_m = 0.365
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]

@@ -116,7 +116,7 @@ FUSELAGE_HALF_WIDTH = BP.half_width_curve(
              (11.5, .200), (12.0, .120), (12.63, .030)]), radius=3)
 
 FUSELAGE_TOP = BP.top_curve(
-    windows((0.85, 1.15), (4.60, 4.90), (10.0, 12.63)),
+    windows((0.55, 1.15), (4.60, 4.90), (10.0, 12.63)),
     anchors([(0, -.925), (.25, -.600), (.5, -.355), (.8, -.150),
              (1.0, -.120), (1.15, -.125), (1.5, -.135), (2.0, -.105),
              (3.0, -.095), (4.0, -.075), (4.6, -.065), (4.9, -.060),
@@ -217,10 +217,10 @@ def _parent(child, parent):
 
 
 def section_orig(s: float, angle: float, offset: float = 0.0):
-    """Exact original fuselage section — locked to ExteriorGlass & Ar234NoseSillY."""
+    """Exact smooth fuselage nose/glazing section — spike-free belly and upper dome."""
     half = FUSELAGE_HALF_WIDTH(y(s))
     top = FUSELAGE_TOP(y(s))
-    bottom = FUSELAGE_BOTTOM_ORIG(y(s))
+    bottom = FUSELAGE_BOTTOM_SMOOTH(y(s))
     mid = bottom + 0.47 * (top - bottom)
     n = 2.45 if math.sin(angle) >= 0.0 else 2.25
     p = 2.0 / n
@@ -231,28 +231,8 @@ def section_orig(s: float, angle: float, offset: float = 0.0):
 
 
 def section(s: float, angle: float, offset: float = 0.0):
-    """Fuselage loft section: nose glazing & upper contour (s <= 2.65 or sin >= 0)
-    are 100% bit-identical to section_orig(); lower belly uses FUSELAGE_BOTTOM_SMOOTH."""
-    half = FUSELAGE_HALF_WIDTH(y(s))
-    top = FUSELAGE_TOP(y(s))
-    bottom_orig = FUSELAGE_BOTTOM_ORIG(y(s))
-    bottom_smooth = FUSELAGE_BOTTOM_SMOOTH(y(s))
-    # Preserve `mid` identically through the entire nose cockpit zone (s <= 2.75),
-    # then smoothly blend to the true mid-section aft of the bulkhead.
-    if s <= 2.75:
-        mid = bottom_orig + 0.47 * (top - bottom_orig)
-        bottom = min(bottom_orig, bottom_smooth)  # only extends belly downward to fix z-spikes
-    else:
-        blend = min(1.0, (s - 2.75) / 0.85)
-        b_mid = bottom_orig * (1.0 - blend) + bottom_smooth * blend
-        mid = b_mid + 0.47 * (top - b_mid)
-        bottom = bottom_smooth
-    n = 2.45 if math.sin(angle) >= 0.0 else 2.25
-    p = 2.0 / n
-    c, t = math.cos(angle), math.sin(angle)
-    radius = (top - mid) if t >= 0.0 else (mid - bottom)
-    return ((half + offset) * math.copysign(abs(c) ** p, c), y(s),
-            mid + (radius + offset) * math.copysign(abs(t) ** p, t))
+    """Fuselage loft section: identical to section_orig() for spike-free belly and glazing."""
+    return section_orig(s, angle, offset)
 
 
 def ring(s: float, offset: float = 0.0, count: int = FUSELAGE_SEGMENTS):
@@ -274,63 +254,93 @@ def patch(name, point, exterior, mats, pane="glass"):
 
 
 def build_nose_glazing(exterior, mats):
-    """Framed clear nose: exact glazing & frame envelope for hero cockpit contract."""
-    def canopy(u, v):
-        s = 0.10 + 2.40 * u
-        ang = math.radians(66 + 48 * v)
-        return section_orig(s, ang, 0.012)
-
-    patch("NoseCanopy", canopy, exterior, mats, "glass")
-    for sign, side in ((-1, "L"), (1, "R")):
-        def side_panel(u, v, sgn=sign):
-            s = 0.12 + 2.30 * u
-            a = 18 + 48 * (1 - v)
-            ang = math.radians(a if sgn > 0 else 180 - a)
-            return section_orig(s, ang, 0.012)
-        patch("NoseSide" + side, side_panel, exterior, mats, "glass")
-
-    # Intermediate Ar 234 greenhouse framing bows on ExteriorFrame (automatically
-    # hidden in hero cockpit view by AircraftVisual._ar234NoseFittings!)
-    for s_bow in (0.62, 1.28, 1.92):
-        pts_bow = [
-            section_orig(s_bow, math.radians(a), 0.013)
-            for a in (18, 30, 44, 58, 66, 78, 90, 102, 114, 122, 136, 150, 162)
+    """Frameless 360-deg blown Perspex forward nose bowl + minimal aft cabin windows & frames."""
+    def _grid_patch(name, point, nu, nv):
+        verts = [point(i / nu, j / nv) for i in range(nu + 1) for j in range(nv + 1)]
+        faces = [
+            (a, a + 1, a + nv + 2, a + nv + 1)
+            for i in range(nu) for j in range(nv) for a in [i * (nv + 1) + j]
         ]
-        tube_from_points(f"NoseBow_{s_bow:.2f}", pts_bow, 0.013, exterior,
-                         mats["frame"], resolution=0)
+        return mesh_object(name, verts, faces, exterior, mats["glass"])
 
-    # Tier-B fallback cockpit (kept intact; hidden when hero cockpit is active)
-    top = FUSELAGE_TOP(y(1.4))
-    bottom = FUSELAGE_BOTTOM_ORIG(y(1.4))
-    floor_z = bottom + 0.55 * (top - bottom)
-    sill_z = top - 0.08
+    # 1. Forward 360-deg frameless blown Perspex nose bowl (s = 0.04..1.45, Y = 5.01..3.60)
+    _grid_patch(
+        "NoseDomeUpper",
+        lambda u, v: section_orig(0.04 + 1.41 * u, math.radians(180.0 * v), 0.012),
+        12, 16,
+    )
+    _grid_patch(
+        "NoseBowlLower",
+        lambda u, v: section_orig(0.04 + 1.41 * u, math.radians(-180.0 * v), 0.012),
+        12, 16,
+    )
+    # Closed single-surface nose-tip cap (s = 0.01..0.04) so ray parity is strictly odd
+    tip_n = 24
+    tip_apex = section_orig(0.005, 0.0, 0.012)
+    tip_apex = (0.0, tip_apex[1], tip_apex[2])
+    tip_ring = [section_orig(0.04, math.tau * i / tip_n, 0.012) for i in range(tip_n)]
+    mesh_object(
+        "NoseTipCap",
+        [tip_apex, *tip_ring],
+        [(0, 1 + i, 1 + (i + 1) % tip_n) for i in range(tip_n)],
+        exterior,
+        mats["glass"],
+    )
+
+    # 2. Aft cabin side & overhead windows (s = 1.45..2.42, Y = 3.60..2.63)
+    _grid_patch("CabinRoofGlass", lambda u, v: section_orig(1.45 + 0.97 * u, math.radians(62.0 + 56.0 * v), 0.012), 6, 8)
+    _grid_patch("CabinSideR", lambda u, v: section_orig(1.45 + 0.97 * u, math.radians(18.0 + 44.0 * v), 0.012), 6, 8)
+    _grid_patch("CabinSideL", lambda u, v: section_orig(1.45 + 0.97 * u, math.radians(118.0 + 44.0 * v), 0.012), 6, 8)
+
+    # 3. Minimal ExteriorFrame (hidden in hero cockpit view; keeps forward nose dome frameless!)
+    ring_145 = [section_orig(1.45, math.radians(-180.0 + 360.0 * k / 28), 0.014) for k in range(29)]
+    tube_from_points("MainRingFrame", ring_145, 0.016, exterior, mats["frame"], resolution=0)
+    ring_242 = [section_orig(2.42, math.radians(18.0 + 144.0 * k / 16), 0.014) for k in range(17)]
+    tube_from_points("AftRingFrame", ring_242, 0.016, exterior, mats["frame"], resolution=0)
+    for ang_deg, tag in ((0.0, "BeltR"), (180.0, "BeltL")):
+        pts_belt = [section_orig(0.04 + 1.41 * k / 10, math.radians(ang_deg), 0.014) for k in range(11)]
+        tube_from_points(f"Nose{tag}", pts_belt, 0.014, exterior, mats["frame"], resolution=0)
+    for ang_deg, tag in ((18.0, "SillR"), (62.0, "HatchR"), (118.0, "HatchL"), (162.0, "SillL")):
+        pts_aft = [section_orig(1.45 + 0.97 * k / 6, math.radians(ang_deg), 0.014) for k in range(7)]
+        tube_from_points(f"Cabin{tag}", pts_aft, 0.014, exterior, mats["frame"], resolution=0)
+    # Iconic port direct-vision window frame
+    dv_pts = [
+        section_orig(0.90, math.radians(132.0), 0.016),
+        section_orig(1.12, math.radians(132.0), 0.016),
+        section_orig(1.35, math.radians(132.0), 0.016),
+        section_orig(1.35, math.radians(144.0), 0.016),
+        section_orig(1.35, math.radians(156.0), 0.016),
+        section_orig(1.12, math.radians(156.0), 0.016),
+        section_orig(0.90, math.radians(156.0), 0.016),
+        section_orig(0.90, math.radians(144.0), 0.016),
+        section_orig(0.90, math.radians(132.0), 0.016),
+    ]
+    tube_from_points("DirectVisionFrame", dv_pts, 0.012, exterior, mats["frame"], resolution=0)
+
+    # 4. Tier-B fallback cockpit for exterior chase/gallery views (hidden in hero cockpit view)
+    top = FUSELAGE_TOP(y(1.45))
+    bottom = FUSELAGE_BOTTOM_SMOOTH(y(1.45))
+    floor_z = bottom + 0.56 * (top - bottom)
+    sill_z = top - 0.14
 
     def quad(name, a, b, c, d):
-        return mesh_object(name, [a, b, c, d], [(0, 1, 2, 3)], exterior,
-                           mats["cockpit"])
+        return mesh_object(name, [a, b, c, d], [(0, 1, 2, 3)], exterior, mats["cockpit"])
 
     tub = [
-        quad("CockpitFloor",
-             (0.56, y(0.5), floor_z), (-0.56, y(0.5), floor_z),
-             (-0.56, y(2.7), floor_z), (0.56, y(2.7), floor_z)),
-        quad("CockpitWallL",
-             (-0.56, y(0.8), floor_z), (-0.56, y(2.7), floor_z),
-             (-0.56, y(2.7), sill_z), (-0.56, y(0.8), sill_z)),
-        quad("CockpitWallR",
-             (0.56, y(0.8), sill_z), (0.56, y(2.7), sill_z),
-             (0.56, y(2.7), floor_z), (0.56, y(0.8), floor_z)),
-        quad("CockpitBulkhead",
-             (-0.56, y(2.7), floor_z), (0.56, y(2.7), floor_z),
-             (0.56, y(2.7), sill_z), (-0.56, y(2.7), sill_z)),
-        quad("CockpitPanel",
-             (-0.50, y(1.15), floor_z + 0.12), (0.50, y(1.15), floor_z + 0.12),
-             (0.50, y(1.15), sill_z - 0.05), (-0.50, y(1.15), sill_z - 0.05)),
-        quad("CockpitSeatBack",
-             (-0.30, y(2.45), floor_z), (0.30, y(2.45), floor_z),
-             (0.30, y(2.45), floor_z + 0.55), (-0.30, y(2.45), floor_z + 0.55)),
-        quad("CockpitSeatPan",
-             (-0.30, y(2.05), floor_z + 0.02), (0.30, y(2.05), floor_z + 0.02),
-             (0.30, y(2.45), floor_z + 0.05), (-0.30, y(2.45), floor_z + 0.05)),
+        quad("CockpitFloor", (0.50, y(1.45), floor_z), (-0.50, y(1.45), floor_z),
+             (-0.50, y(2.45), floor_z), (0.50, y(2.45), floor_z)),
+        quad("CockpitWallL", (-0.52, y(1.45), floor_z), (-0.52, y(2.45), floor_z),
+             (-0.52, y(2.45), sill_z), (-0.52, y(1.45), sill_z)),
+        quad("CockpitWallR", (0.52, y(1.45), sill_z), (0.52, y(2.45), sill_z),
+             (0.52, y(2.45), floor_z), (0.52, y(1.45), floor_z)),
+        quad("CockpitBulkhead", (-0.52, y(2.45), floor_z), (0.52, y(2.45), floor_z),
+             (0.52, y(2.45), sill_z), (-0.52, y(2.45), sill_z)),
+        quad("CockpitPanel", (-0.22, y(1.03), floor_z + 0.34), (0.22, y(1.03), floor_z + 0.34),
+             (0.22, y(1.03), sill_z - 0.16), (-0.22, y(1.03), sill_z - 0.16)),
+        quad("CockpitSeatBack", (-0.24, y(2.15), floor_z), (0.24, y(2.15), floor_z),
+             (0.24, y(2.15), floor_z + 0.56), (-0.24, y(2.15), floor_z + 0.56)),
+        quad("CockpitSeatPan", (-0.24, y(1.75), floor_z + 0.04), (0.24, y(1.75), floor_z + 0.04),
+             (0.24, y(2.15), floor_z + 0.06), (-0.24, y(2.15), floor_z + 0.06)),
     ]
     cockpit = bpy.data.objects.new("CockpitInterior", None)
     exterior.objects.link(cockpit)
@@ -340,10 +350,10 @@ def build_nose_glazing(exterior, mats):
 
 
 def build_fuselage(exterior, mats):
-    stations = sorted({0.02 + i * (FUSELAGE_END_S - 0.02) / 118 for i in range(119)}
-                      | {0.8, 1.0, 1.15, 2.55, 10.15, 10.2, 12.0})
+    stations = sorted({s for s in ({0.02 + i * (FUSELAGE_END_S - 0.02) / 118 for i in range(119)}
+                                   | {1.45, 2.42, 2.55, 10.15, 10.2, 12.0}) if s >= 1.45})
     fuse = loft("Fuselage", [ring(s) for s in stations], exterior, mats["skin"],
-                cap_start=True, cap_end=True, split_angle_deg=32.0)
+                cap_start=False, cap_end=True, split_angle_deg=32.0)
     set_part_tag(fuse, 0)
     build_nose_glazing(exterior, mats)
     return fuse
@@ -1284,15 +1294,15 @@ def build_gear(exterior, mats):
 # Exterior Details (RF 2C Periscope, PeilG 6 DF Loop, Aerials, Pitot, Nav Lights)
 # ---------------------------------------------------------------------------
 def build_details(exterior, mats):
-    # 1. RF 2C Periscope / rear-view sight on upper nose (mats["frame"] so it merges
-    #    into ExteriorFrame and hides automatically in hero cockpit view!)
-    top_z = z_old(0.045)
-    cylinder("PeriscopeBase", (0.0, y(1.0), top_z - 0.05), 0.072, 0.15,
+    # 1. RF 2C Periscope / rear-view sight offset starboard on upper roof (mats["frame"] so it
+    #    merges into ExteriorFrame and hides automatically in hero cockpit view!)
+    top_z = FUSELAGE_TOP(y(1.42)) - 0.015
+    cylinder("PeriscopeBase", (0.135, y(1.42), top_z - 0.05), 0.068, 0.14,
              exterior, mats["frame"], axis=(0, 1, 0), vertices=14)
-    cylinder_between("PeriscopeNeck", (0.0, y(1.0), top_z - 0.01),
-                     (0.0, y(0.94), top_z + 0.165), 0.032, exterior, mats["frame"],
+    cylinder_between("PeriscopeNeck", (0.135, y(1.42), top_z - 0.01),
+                     (0.135, y(1.36), top_z + 0.160), 0.030, exterior, mats["frame"],
                      vertices=12)
-    box("PeriscopeHead", (0.0, y(0.93), top_z + 0.175), (0.078, 0.092, 0.058),
+    box("PeriscopeHead", (0.135, y(1.35), top_z + 0.170), (0.074, 0.088, 0.054),
         exterior, mats["frame"])
 
     # 2. Dorsal FuG 16ZY whip aerial mast (matches drawing silhouette at s=4.75!)
