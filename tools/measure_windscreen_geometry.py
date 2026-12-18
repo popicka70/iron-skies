@@ -70,7 +70,7 @@ GATE_DIR = ROOT / "build" / "cockpit_parts"
 # by Main.cs, MultiplayerMain.cs, FighterCockpit.cs and the Spitfire/Tempest cockpits.
 EYES: dict[str, tuple[float, float, float]] = {
     "fw190-a8": (0.0, 0.762, 0.05),
-    "fw190-d9": (0.0, 0.780, 0.05),
+    "fw190-d9": (0.0, 0.783, 0.20),
     "bf109-g6": (0.0, 0.720, 0.05),
     "bf109-k4": (0.0, 0.720, 0.05),
     "spitfire-mk9": (0.0, 0.731, 0.05),

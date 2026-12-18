@@ -11,7 +11,7 @@ internal_objects = ["ArmourPane"]
 mount_objects = ["Windscreen armour rebate*"]
 
 [frames]
-objects = ["Inner perimeter flange*", "Sliding canopy sill*", "Canopy track*", "Windscreen armour rebate*", "Windscreen shoulder*"]
+objects = ["Inner perimeter flange*", "Sliding canopy sill*", "Canopy track*", "Windscreen armour rebate*", "Windscreen shoulder*", "Windscreen lower brace*"]
 internal_mounts = { "Windscreen armour rebate*" = "ArmourPane" }
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
@@ -26,7 +26,7 @@ intrusion_box = { min_m = [-0.36, -0.67, -0.02], max_m = [0.36, 0.70, 0.90] }
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
-eye_m = [0.0, -0.05, 0.780]
+eye_m = [0.0, -0.20, 0.783]
 windscreen_bow_z_m = 0.838
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
