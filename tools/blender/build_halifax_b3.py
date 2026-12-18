@@ -78,10 +78,11 @@ FUSELAGE_HALF_WIDTH = BP.half_width_curve(
     radius=3,
 )
 FUSELAGE_TOP = BP.top_curve(
-    windows((0, 0.8), (4.52, 5.29), (6.4, 7.25), (10.94, 12.24), (18.10, 20.80)),
+    windows((0, 0.8), (2.80, 3.12), (3.48, 4.44), (4.65, 5.29), (6.4, 7.25), (10.94, 12.24), (18.10, 20.80)),
     anchors([
         (0, -0.945), (0.15, -0.60), (0.4, -0.39), (0.8, -0.20),
-        (4.52, 0.66), (5.29, 0.665), (6.4, 0.67), (7.25, 0.67),
+        (2.80, 0.255), (3.12, 0.340), (3.48, 0.685), (4.44, 0.680),
+        (4.65, 0.660), (5.29, 0.665), (6.4, 0.67), (7.25, 0.67),
         (10.94, 0.665), (12.24, 0.655), (18.10, 0.61),
         (19.2, 0.57), (20.0, 0.47), (20.80, 0.36),
     ], z),
@@ -347,16 +348,6 @@ def build_flight_deck_interior(exterior, mats):
     inset_bulkhead("FlightDeckFwdBulk", 3.08, z_floor, 0.90, 0.055, exterior, mats["cockpit_dark"])
     inset_bulkhead("FlightDeckAftBulk", 4.65, z_floor, z_ceil, 0.055, exterior, mats["cockpit_dark"])
 
-    # Overhead dark roof liner strictly inside upper cabin crown
-    roof_rings = []
-    for s in (3.55, 3.90, 4.25, 4.58):
-        roof_rings.append([
-            section(s, math.radians(a), offset=-0.050)
-            for a in (62, 74, 84, 90, 96, 106, 118)
-        ])
-    loft("FlightDeckRoofLiner", roof_rings, exterior, mats["cockpit_dark"],
-         cap_start=False, cap_end=False, split_angle_deg=45.0)
-
     # Matte-black instrument panel, glare shield & throttle pedestal behind windscreen sill
     box("FlightDeckInstrumentPanel", (0.0, y(3.52), 0.78),
         (1.06, 0.14, 0.24), exterior, mats["cockpit_dark"])
@@ -477,8 +468,8 @@ def build_body(exterior, mats):
     """
     base_s = {0.66 + i * (20.82 - 0.66) / 76 for i in range(77)}
     extra_s = {
-        0.66, 0.85, 1.05,
-        3.07, 3.16, 3.28, 3.42, 3.55, 3.72, 3.92, 4.12, 4.32, 4.52,
+        0.66, 0.85, 1.06,
+        3.08, 3.10, 3.12, 3.38, 3.48, 3.80, 4.12, 4.42, 4.44, 4.52,
         12.60, 13.60, 14.65,
         20.55, 20.68, 20.82,
     }
@@ -491,7 +482,6 @@ def build_body(exterior, mats):
                 cap_start=True, cap_end=True, split_angle_deg=38.0)
 
     # Cut exact openings for Perspex nose, tail turret, and flight-deck greenhouse
-    # (keeping cutout 2 cm inside window frames and guaranteeing outward face normals!)
     bm = bmesh.new()
     bm.from_mesh(fuse.data)
     bm.faces.ensure_lookup_table()
@@ -503,12 +493,8 @@ def build_body(exterior, mats):
         if len(f.verts) > 6 and (s_c <= 0.67 or s_c >= 20.81):
             to_delete.append(f)
             continue
-        # 1. Stepped front windscreen opening (strictly inside framed Windscreen panes)
-        if 3.14 <= s_c <= 3.53 and c.z >= 0.92 and abs(c.x) <= 0.62:
-            to_delete.append(f)
-            continue
-        # 2. Pilot & Flight Engineer side greenhouse openings (strictly inside side panes)
-        if 3.58 <= s_c <= 4.46 and 0.78 <= c.z <= 1.24 and abs(c.x) >= 0.60:
+        # 1. Stepped multi-pane flight-deck greenhouse cutout (s = 3.12..4.42, z >= 0.825)
+        if 3.12 <= s_c <= 4.42 and c.z >= 0.825:
             to_delete.append(f)
             continue
     if to_delete:
@@ -527,7 +513,10 @@ def build_body(exterior, mats):
     bm.free()
     set_part_tag(fuse, 0)
 
-    # Rear tail turret interior bulkhead (strictly inset inside aft fuselage)
+    # Watertight nose bulkhead behind Perspex nose blister & rear tail turret bulkhead
+    ns_bulk = inset_bulkhead("NoseSealBulkhead", 1.06, -1.25, 0.56, 0.002, exterior, mats["airframe"])
+    if ns_bulk is not None:
+        set_part_tag(ns_bulk, 0)
     inset_bulkhead("TailTurretBulkhead", 20.52, -0.18, 1.00, 0.055, exterior, mats["cockpit_dark"])
 
     # Flight-deck interior compartment + seated RAF crew
@@ -536,44 +525,196 @@ def build_body(exterior, mats):
     # Blown Perspex nose blister + bomb-aimer interior + optical panel + Vickers K nose gun
     build_nose_blister(exterior, mats)
 
-    # Multi-pane stepped flight-deck windscreen (4 translucent panes + slim structural mullions)
-    for idx, a0 in enumerate((43, 67, 91, 115)):
-        patch(
-            f"Windscreen{idx}",
-            lambda u, v, a0=a0: section(
-                3.10 + 0.46 * u + 0.08 * math.sin(math.pi * v),
-                math.radians(a0 + 22.0 * v),
-                0.018,
-            ),
-            exterior,
-            mats,
-            pane="glass",
-            div=4,
-            frame_r=0.014,
-        )
+    # --- Watertight CanopySillDeck & 7-Point Flat-Faceted Halifax Greenhouse ---
+    def _x_at_z(s: float, z_target: float) -> float:
+        half, top, bottom = skin(s)
+        mid = 0.5 * (top + bottom)
+        if z_target >= top:
+            return 0.0
+        if z_target <= mid:
+            return half
+        e = exponent(s)
+        frac = max(0.0, min(1.0, (z_target - mid) / max(1e-4, top - mid)))
+        sn = frac ** (e * 0.5)
+        c_val = math.sqrt(max(0.0, 1.0 - sn * sn))
+        return half * (c_val ** (2.0 / e))
 
-    # Side greenhouse windows (translucent glass showing RAF crew!) + navigator/waist windows
+    def _canopy_ring_7(s: float, offset: float = 0.010) -> list[tuple[float, float, float]]:
+        yy = y(s)
+        w, _, _ = skin(s)
+        sill_z = 0.825
+        t_r = max(0.0, min(1.0, (s - 3.48) / (4.44 - 3.48)))
+        roof_z = 1.380 * (1.0 - t_r) + 1.375 * t_r
+        sh_z = 1.295
+        w_sill = w * 0.96 + offset
+        w_sh = w_sill * 0.82
+        w_roof = w_sill * 0.54
+        return [
+            (-w_sill, yy, sill_z),
+            (-w_sh, yy, sh_z),
+            (-w_roof, yy, roof_z - 0.012),
+            (0.0, yy, roof_z),
+            (w_roof, yy, roof_z - 0.012),
+            (w_sh, yy, sh_z),
+            (w_sill, yy, sill_z),
+        ]
+
+    # Seal cockpit side sills (s = 3.08..4.52), front nose-deck bevel corners, and aft step cleanly outside intrusion_box
+    sill_verts: list[tuple[float, float, float]] = []
+    sill_faces: list[tuple[int, ...]] = []
+    sill_sts = [3.38, 3.48, 3.80, 4.12, 4.44, 4.52]
+    for side in (-1.0, 1.0):
+        base = len(sill_verts)
+        for s in sill_sts:
+            yy = y(s)
+            w_s, _, _ = skin(s)
+            w_sill = w_s * 0.96 + 0.010
+            x_bot = _x_at_z(s, 0.660) - 0.002
+            x_out = w_sill - 0.002
+            x_in = max(0.65, w_sill - 0.032)
+            sill_verts.extend([
+                (side * x_bot, yy, 0.660),
+                (side * x_out, yy, 0.832),
+                (side * x_in, yy, 0.832),
+                (side * x_in, yy, 0.740),
+            ])
+        for i in range(len(sill_sts) - 1):
+            r0 = base + i * 4
+            r1 = base + (i + 1) * 4
+            for k in range(3):
+                if side > 0:
+                    sill_faces.append((r0 + k, r0 + k + 1, r1 + k + 1, r1 + k))
+                else:
+                    sill_faces.append((r0 + k, r1 + k, r1 + k + 1, r0 + k + 1))
+
+        # Front beveled nose-deck corner wedges (s = 3.08..3.38): tucked inside Fuselage at s = 3.08
+        y308, y314, y338 = y(3.08), y(3.14), y(3.38)
+        x_t308 = _x_at_z(3.08, 0.900) - 0.006
+        x_b308 = _x_at_z(3.08, 0.660) - 0.006
+        x_b338 = _x_at_z(3.38, 0.660) - 0.002
+        w338, _, _ = skin(3.38)
+        x_out338 = w338 * 0.96 + 0.008
+        c0 = len(sill_verts)
+        sill_verts.extend([
+            (side * 0.440, y308, 0.965),      # 0 inner fwd
+            (side * x_t308, y308, 0.900),     # 1 outer top fwd
+            (side * x_b308, y308, 0.660),     # 2 outer bot fwd
+            (side * 0.460, y314, 0.965),      # 3 bevel inner corner
+            (side * 0.650, y338, 0.832),      # 4 inner aft sill
+            (side * x_out338, y338, 0.832),   # 5 outer top aft
+            (side * x_b338, y338, 0.660),     # 6 outer bot aft
+            (side * 0.650, y338, 0.740),      # 7 inner aft drop
+            (side * 0.630, y308, 0.842),      # 8 inner fwd drop (> 0.830 max_z of intrusion_box)
+        ])
+        corner_fs = [
+            (0, 1, 5, 3),
+            (3, 5, 4),
+            (1, 2, 6, 5),
+            (0, 3, 4, 8),
+            (3, 4, 7),
+            (4, 7, 8),
+            (0, 8, 2, 1),
+        ]
+        for f_idx in corner_fs:
+            sill_faces.append(tuple(c0 + idx for idx in (f_idx if side > 0 else tuple(reversed(f_idx)))))
+
+    # Aft dorsal collar closing s = 4.42..4.52
+    r_aft0 = _canopy_ring_7(4.42, offset=0.008)
+    y452 = y(4.52)
+    _, zt452, _ = skin(4.52)
+    r_aft1 = [
+        (-_x_at_z(4.52, 0.825), y452, 0.825),
+        (-_x_at_z(4.52, 1.295), y452, 1.295),
+        (-0.34, y452, zt452 - 0.012),
+        (0.0, y452, zt452),
+        (0.34, y452, zt452 - 0.012),
+        (_x_at_z(4.52, 1.295), y452, 1.295),
+        (_x_at_z(4.52, 0.825), y452, 0.825),
+    ]
+    a0 = len(sill_verts)
+    sill_verts.extend(r_aft0 + r_aft1)
+    a1 = a0 + 7
+    for k in range(6):
+        sill_faces.append((a0 + k, a0 + k + 1, a1 + k + 1, a1 + k))
+
+    sill_obj = mesh_object("CanopySillDeck", sill_verts, sill_faces, exterior, mats["airframe"],
+                           smooth=False, split_angle_deg=35.0)
+    set_part_tag(sill_obj, 0)
+
+    # Single watertight 7-point flat-faceted flight-deck CanopyGlass manifold (zero 89..91 deg center gap!)
+    ws_foot = [
+        (-0.755, y(3.38), 0.825),    # 0 port outer cheek foot
+        (-0.460, y(3.14), 0.965),    # 1 port windscreen foot
+        (0.000, y(3.10), 1.035),     # 2 centerline peaked gable foot
+        (0.460, y(3.14), 0.965),     # 3 stbd windscreen foot
+        (0.755, y(3.38), 0.825),     # 4 stbd outer cheek foot
+    ]
+    canopy_sts = [3.48, 3.80, 4.12, 4.44]
+    aft_rings = [_canopy_ring_7(s, offset=0.010) for s in canopy_sts]
+    cg_verts: list[tuple[float, float, float]] = list(ws_foot)
+    aft_idx0 = len(cg_verts)
+    for r in aft_rings:
+        cg_verts.extend(r)
+    h0, h1, h2, h3, h4, h5, h6 = [aft_idx0 + k for k in range(7)]
+    cg_faces: list[tuple[int, ...]] = [
+        (0, h1, h0),
+        (0, 1, h2, h1),
+        (1, 2, h3, h2),
+        (2, 3, h4, h3),
+        (3, 4, h5, h4),
+        (4, h6, h5),
+    ]
+    for ri in range(len(aft_rings) - 1):
+        b0 = aft_idx0 + ri * 7
+        b1 = aft_idx0 + (ri + 1) * 7
+        for j in range(6):
+            cg_faces.append((b0 + j, b0 + j + 1, b1 + j + 1, b1 + j))
+    last0 = aft_idx0 + (len(aft_rings) - 1) * 7
+    cg_faces.append(tuple(last0 + k for k in range(7)))
+    # Side & front sill 2 cm drop skirts nesting cleanly inside CanopySillDeck
+    drop_l0 = len(cg_verts)
+    cg_verts.extend([(aft_rings[ri][0][0], aft_rings[ri][0][1], 0.805) for ri in range(len(aft_rings))])
+    drop_r0 = len(cg_verts)
+    cg_verts.extend([(aft_rings[ri][6][0], aft_rings[ri][6][1], 0.805) for ri in range(len(aft_rings))])
+    for ri in range(len(aft_rings) - 1):
+        b0 = aft_idx0 + ri * 7
+        b1 = aft_idx0 + (ri + 1) * 7
+        cg_faces.append((b0, b1, drop_l0 + ri + 1, drop_l0 + ri))
+        cg_faces.append((b0 + 6, drop_r0 + ri, drop_r0 + ri + 1, b1 + 6))
+    b0_sill = len(cg_verts)
+    cg_verts.extend([(vx, vy, vz - 0.025) for vx, vy, vz in ws_foot])
+    for k in range(4):
+        cg_faces.append((k, k + 1, b0_sill + k + 1, b0_sill + k))
+
+    mesh_object("CanopyGlass", cg_verts, cg_faces, exterior, mats["glass"],
+                smooth=False, split_angle_deg=25.0)
+
+    # Straight structural ExteriorFrame mullions & overhead skylight bars (including central EMERGENCY spine)
+    frame_rings = [_canopy_ring_7(s, offset=0.014) for s in canopy_sts]
+    eh = frame_rings[0]
+    ef = [(p[0], p[1], p[2] + 0.004) for p in ws_foot]
+    clean_tube("WindscreenFootSill", ef, 0.017, exterior, mats["frame"], sides=6)
+    clean_tube("WindscreenHeaderBow", eh, 0.019, exterior, mats["frame"], sides=6)
+    for pf, ph, tag, fr in (
+        (ef[1], eh[1], "MullionPL1", 0.014),
+        (ef[1], eh[2], "MullionPLTop", 0.014),
+        (ef[2], eh[3], "MullionCenter", 0.015),
+        (ef[3], eh[4], "MullionPRTop", 0.014),
+        (ef[3], eh[5], "MullionPR1", 0.014),
+    ):
+        clean_tube(f"Windscreen{tag}", [pf, ph], fr, exterior, mats["frame"], sides=6)
+    for bi, s_bow in enumerate(canopy_sts[1:], start=1):
+        clean_tube(f"CanopyBow_{s_bow:.2f}", frame_rings[bi], 0.019 if s_bow == 4.44 else 0.014,
+                   exterior, mats["frame"], sides=6)
+    for idx_j, r_long in ((0, 0.019), (1, 0.014), (2, 0.014), (3, 0.016), (4, 0.014), (5, 0.014), (6, 0.019)):
+        clean_tube(f"CanopyLong_{idx_j}", [r[idx_j] for r in frame_rings], r_long, exterior, mats["frame"], sides=6)
+    dv_z = 0.5 * (frame_rings[0][0][2] + frame_rings[0][1][2])
+    dv_x0 = 0.5 * (frame_rings[0][0][0] + frame_rings[0][1][0])
+    dv_x1 = 0.5 * (frame_rings[1][0][0] + frame_rings[1][1][0])
+    clean_tube("CanopyPortDVBar", [(dv_x0, y(3.48), dv_z), (dv_x1, y(3.80), dv_z)], 0.012, exterior, mats["frame"], sides=6)
+
+    # Navigator, nose-quarter & rear fuselage side windows (dark recessed backing + reflective glass)
     for sign, side in ((-1, "L"), (1, "R")):
-        for label, s0, s1, a0, a1 in (
-            ("PilotSide", 3.56, 4.06, 23, 55),
-            ("EngineerSide", 4.10, 4.48, 23, 54),
-        ):
-            patch(
-                label + side,
-                lambda u, v, s0=s0, s1=s1, a0=a0, a1=a1, sign=sign: section(
-                    s0 + (s1 - s0) * u,
-                    math.radians((a0 + (a1 - a0) * v) if sign > 0 else 180.0 - (a0 + (a1 - a0) * v)),
-                    0.016,
-                ),
-                exterior,
-                mats,
-                pane="glass",
-                div=3,
-                frame_r=0.013,
-            )
-
-        # Navigator, nose-quarter & rear fuselage side windows (dark recessed backing + reflective glass)
-        # Note: Waist1/Waist2 placed cleanly outside the NP-F code letter 'F' band (y=-7.77 => s=15.97)!
         for label, s0, s1, a0, a1 in (
             ("NoseQuarter", 2.04, 2.42, -35, -24),
             ("Navigator", 2.48, 2.96, -37, -23),
