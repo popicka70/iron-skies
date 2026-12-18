@@ -80,12 +80,12 @@ public sealed partial class AircraftVisual : Node3D
                 sim.LastGearNormalLoadAt(2),
                 delta);
         }
-        if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+        if (_heroCockpit is IShowcaseHeroCockpit showcaseCockpit)
         {
-            spitfireCockpit.SetCanopySlideOffset(_lastCanopyOffsetM);
-            if (spitfireCockpit.Root.Visible)
+            showcaseCockpit.SetCanopySlideOffset(_lastCanopyOffsetM);
+            if (showcaseCockpit.Root.Visible)
             {
-                spitfireCockpit.UpdateFrom(sim, delta, controls, trueHeadingDegrees);
+                showcaseCockpit.UpdateFrom(sim, delta, controls, trueHeadingDegrees);
             }
         }
         else if (_heroCockpit is { Root.Visible: true } heroCockpit)
@@ -394,9 +394,9 @@ public sealed partial class AircraftVisual : Node3D
         if (_cockpitView)
         {
             SyncCockpitAtmosphere();
-            if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+            if (_heroCockpit is IShowcaseHeroCockpit showcaseCockpit)
             {
-                spitfireCockpit.UpdateShowcaseIndicators(
+                showcaseCockpit.UpdateShowcaseIndicators(
                     elevator, aileron, rudder, throttle, rpm, flapPosition, gearPosition);
             }
             else if (_fighterCockpit is not null)

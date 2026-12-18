@@ -31,9 +31,9 @@ public sealed partial class AircraftVisual : Node3D
         if (_heroCockpit is not null)
         {
             _heroCockpit.Root.Visible = false;
-            if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+            if (_heroCockpit is IShowcaseHeroCockpit showcaseCockpit)
             {
-                spitfireCockpit.SetActive(false);
+                showcaseCockpit.SetActive(false);
             }
             else
             {
@@ -132,9 +132,9 @@ public sealed partial class AircraftVisual : Node3D
         {
             bool heroVisible = active && useHeroCockpit;
             _heroCockpit.Root.Visible = heroVisible;
-            if (_heroCockpit is SpitfireCockpit spitfireCockpit)
+            if (_heroCockpit is IShowcaseHeroCockpit showcaseCockpit)
             {
-                spitfireCockpit.SetActive(heroVisible);
+                showcaseCockpit.SetActive(heroVisible);
             }
             else if (!heroVisible)
             {

@@ -7,7 +7,7 @@ using IronSkies.FlightModel.Atmosphere;
 namespace IronSkies.Game;
 
 /// <summary>Render-only sensors and material bindings for the LF IX instrument fit.</summary>
-internal sealed class SpitfireCockpit : IHeroCockpit
+internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
 {
     private const uint CockpitBounceLayer = 1u << 19;
     private static readonly StringName HorizonPitchParam = "pitch";
@@ -241,7 +241,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     }
 
     /// <summary>Corners of the mirror glass mesh's bounding box in <paramref name="root"/> space.</summary>
-    private static void MirrorGlassCorners(Node3D root, MeshInstance3D pane, Vector3[] corners)
+    internal static void MirrorGlassCorners(Node3D root, MeshInstance3D pane, Vector3[] corners)
     {
         Transform3D paneToRoot = Transform3D.Identity;
         for (Node? node = pane; node is not null && node != root; node = node.GetParent())
@@ -258,7 +258,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         }
     }
 
-    private static (SubViewport? Viewport, Camera3D? Camera, MeshInstance3D? Pane) BindRearViewMirror(Node3D root)
+    internal static (SubViewport? Viewport, Camera3D? Camera, MeshInstance3D? Pane) BindRearViewMirror(Node3D root)
     {
         if (root.FindChild("MirrorPane", true, false) is not MeshInstance3D pane)
         {
@@ -334,7 +334,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         }
     }
 
-    private static StandardMaterial3D? BindGearLamp(Node3D root, string name, Color emissionColor, float energy)
+    internal static StandardMaterial3D? BindGearLamp(Node3D root, string name, Color emissionColor, float energy)
     {
         if (root.FindChild(name, true, false) is not MeshInstance3D mesh || mesh.Mesh is null)
         {
@@ -357,13 +357,13 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         return mat;
     }
 
-    private static Node3D? BindAnimatedControl(Node3D root, string name)
+    internal static Node3D? BindAnimatedControl(Node3D root, string name, bool applyShowcaseFinishes = true)
     {
         if (root.FindChild(name, true, false) is not Node3D node)
         {
             return null;
         }
-        if (node is MeshInstance3D mesh)
+        if (applyShowcaseFinishes && node is MeshInstance3D mesh)
         {
             SetSpitfireShowcaseFinishes(mesh);
         }
@@ -799,13 +799,12 @@ internal sealed class SpitfireCockpit : IHeroCockpit
 
     internal static CockpitLightingRig AddSkyBounce(
         Node3D root, MeshInstance3D hood, MeshInstance3D armour, MeshInstance3D reflector,
-        Vector3? floodPosition = null,
-        string? aircraftId = null,
-        Vector3? eyePosition = null)
+        Vector3? floodPosition = null, string? aircraftId = null,
+        Vector3? eyePosition = null, MeshInstance3D? mirrorPane = null)
     {
         foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
         {
-            if (node is MeshInstance3D mesh && mesh != hood && mesh != armour && mesh != reflector)
+            if (node is MeshInstance3D mesh && mesh != hood && mesh != armour && mesh != reflector && mesh != mirrorPane)
             {
                 mesh.Layers |= CockpitBounceLayer;
             }
@@ -838,7 +837,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         SpotLight3D flood = CreateFloodSpotLight(placement, profile, specular: 0.12f, positionOverride: floodPosition);
         root.AddChild(flood);
 
-        NightLightingTargets targets = CollectNightLightingTargets(root, hood, armour, reflector, mirrorPane: null);
+        NightLightingTargets targets = CollectNightLightingTargets(root, hood, armour, reflector, mirrorPane);
         return new CockpitLightingRig(
             bounce, flood, dayColor, dayEnergy, profile, placement.FloodEnergyScale,
             targets.DialMaterials, targets.NeedleMaterials, targets.HorizonMaterial, targets.ReflectorMesh);
@@ -1382,7 +1381,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
     /// into view so it never shows a stale image. What each re-render draws is set by
     /// <see cref="RearViewMirrorRig"/>. Called by <see cref="CockpitMirrorDriver"/>.
     /// </summary>
-    internal void StepMirror(double delta)
+    public void StepMirror(double delta)
     {
         if (_mirrorViewport is null || _mirrorCamera is null || MirrorDisabledForDiagnostics)
         {
@@ -1409,7 +1408,7 @@ internal sealed class SpitfireCockpit : IHeroCockpit
         }
     }
 
-    internal void ReportMirror() => _mirrorRig?.Report();
+    public void ReportMirror() => _mirrorRig?.Report();
 
     private bool IsMirrorGlassInView()
     {
