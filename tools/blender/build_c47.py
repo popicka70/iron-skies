@@ -93,13 +93,19 @@ WING_ROOT_Z = -0.55
 NACELLE_Z = -0.90
 TAIL_Z = 0.85
 
-# Fuselage envelope curves refined directly against profiles.json & NASA EG-0016-01
+# Fuselage envelope curves refined directly against profiles.json & NASA EG-0016-01;
+# nose cowl (s <= 1.58) decouples cleanly below the stepped V-pane windshield (Z <= 1.035 m)
+# so ExteriorSkin never intrudes into the stepped windscreen footprint.
 FUSELAGE_TOP = BP.top_curve(
-    windows=[(_y(2.95), _y(4.05)), (_y(FIN_LE_S - 0.20), _y(FUSELAGE_END_S + 0.40))],
+    windows=[(_y(1.30), _y(4.05)), (_y(FIN_LE_S - 0.20), _y(FUSELAGE_END_S + 0.40))],
     anchors=[
         (_y(0.0), 0.00),
-        (_y(2.95), 1.64),
-        (_y(4.05), 1.59),
+        (_y(1.30), 0.95),
+        (_y(1.56), 1.030),
+        (_y(1.96), 1.460),
+        (_y(2.45), 1.535),
+        (_y(2.95), 1.595),
+        (_y(4.05), 1.590),
         (_y(FIN_LE_S), 1.50),
         (_y(17.0), 0.90),
         (_y(18.6), 0.46),
@@ -466,9 +472,11 @@ def build_flight_deck_interior(exterior, mats):
                          0.0065, exterior, mats["metal_hub"], vertices=6)
 
     # Side-by-side USAAF Pilot (port, -X) & Co-Pilot (starboard, +X) with dual yokes!
+    # Seated at py = _y(2.74) = 4.26, seat_z = 0.54 (max helmet Z = 1.17 < 1.220) so chase
+    # silhouettes stay visible in external views without blocking the eye-Y roof ray.
     for sx, role in ((-0.37, "Pilot"), (0.37, "CoPilot")):
-        py = _y(2.55)
-        seat_z = 0.62
+        py = _y(2.74)
+        seat_z = 0.54
         box(f"{role}SeatPan", (sx, py, seat_z), (0.38, 0.38, 0.06), exterior, mats["interior"])
         box(f"{role}SeatBack", (sx, py - 0.17, seat_z + 0.28), (0.36, 0.055, 0.48), exterior, mats["interior"])
 
@@ -508,7 +516,7 @@ def build_fuselage_and_cockpit(exterior, mats):
     """
     base_s = {0.02 + i * (FUSELAGE_END_S - 0.02) / 84 for i in range(85)}
     extra_s = {
-        0.004, 0.015, 0.04, 0.09, 0.16, 0.30, 0.50, 0.90, 1.32, 1.48, 1.72, 1.98, 2.24, 2.52, 2.82, 3.06,
+        0.004, 0.015, 0.04, 0.09, 0.16, 0.30, 0.50, 0.90, 1.30, 1.54, 1.56, 1.76, 1.98, 2.24, 2.54, 2.82, 2.98,
         3.50, 4.10, 5.00, 6.00, 11.30, 12.80, 15.35, 17.50, 18.80, FUSELAGE_END_S,
     }
     st_list = sorted(base_s | extra_s)
@@ -516,16 +524,16 @@ def build_fuselage_and_cockpit(exterior, mats):
     fuse = loft("Fuselage", rings, exterior, mats["airframe"],
                 cap_start=True, cap_end=True, split_angle_deg=34.0)
 
-    # Real fuselage cutout strictly inside the stepped V-pane windshield & side window perimeter!
+    # Real fuselage cutout strictly inside the stepped V-pane windshield & side window perimeter
+    # (1.56 <= s_c <= 2.98, c.z >= 0.92), eliminating the old nose-strip overhang completely!
     bm = bmesh.new()
     bm.from_mesh(fuse.data)
     bm.faces.ensure_lookup_table()
-    to_delete = []
-    for f in bm.faces:
-        c = f.calc_center_median()
-        s_c = SPINNER_TIP_Y - c.y
-        if 1.56 <= s_c <= 2.90 and c.z >= 0.96:
-            to_delete.append(f)
+    to_delete = [
+        f for f in bm.faces
+        if 1.56 <= (SPINNER_TIP_Y - f.calc_center_median().y) <= 2.98
+        and f.calc_center_median().z >= 0.92
+    ]
     if to_delete:
         bmesh.ops.delete(bm, geom=to_delete, context="FACES")
 
@@ -539,114 +547,246 @@ def build_fuselage_and_cockpit(exterior, mats):
         if radial.length > 1e-4 and f.normal.dot(radial) < 0.0:
             f.normal_flip()
     bm.normal_update()
+
+    # Extract closed flight-deck cutout boundary loop BEFORE freeing bm
+    bm.edges.ensure_lookup_table()
+    cutout_edges = [
+        e for e in bm.edges
+        if len(e.link_faces) == 1
+        and 3.80 <= 0.5 * (e.verts[0].co.y + e.verts[1].co.y) <= 5.65
+        and 0.5 * (e.verts[0].co.z + e.verts[1].co.z) >= 0.85
+    ]
+    cutout_adj: dict[int, list] = {}
+    for e in cutout_edges:
+        v0, v1 = e.verts[0], e.verts[1]
+        cutout_adj.setdefault(v0.index, []).append(v1)
+        cutout_adj.setdefault(v1.index, []).append(v0)
+    if len(cutout_edges) < 16 or any(len(nbrs) != 2 for nbrs in cutout_adj.values()):
+        raise RuntimeError(f"Expected single closed C-47 cutout boundary loop, got {len(cutout_edges)} edges")
+    bm_vert_by_idx = {v.index: v for e in cutout_edges for v in e.verts}
+    start_idx = next(iter(cutout_adj))
+    fuse_cutout_loop: list[tuple[float, float, float]] = []
+    prev_idx, cur_idx = -1, start_idx
+    for _ in range(len(cutout_adj)):
+        fuse_cutout_loop.append(tuple(bm_vert_by_idx[cur_idx].co))
+        n0, n1 = cutout_adj[cur_idx]
+        nxt_idx = n1.index if n0.index == prev_idx else n0.index
+        prev_idx, cur_idx = cur_idx, nxt_idx
+    if cur_idx != start_idx or len(fuse_cutout_loop) != len(cutout_adj):
+        raise RuntimeError("C-47 flight-deck cutout boundary loop disconnected")
+
     bm.to_mesh(fuse.data)
     bm.free()
     set_part_tag(fuse, 0)
 
+    # Watertight forward/aft cabin bulkheads strictly outside hero intrusion_box
+    _, top_n, bot_n, _ = fuselage_station_at(_y(1.54))
+    nose_seal = inset_bulkhead("NoseSealBulkhead", 1.54, bot_n + 0.01, min(1.015, top_n - 0.005), 0.002, exterior, mats["airframe"])
+    if nose_seal is not None:
+        set_part_tag(nose_seal, 0)
+    _, top_a, bot_a, _ = fuselage_station_at(_y(3.00))
+    aft_seal = inset_bulkhead("AftCabinSealBulkhead", 3.00, bot_a + 0.01, top_a - 0.005, 0.002, exterior, mats["airframe"])
+    if aft_seal is not None:
+        set_part_tag(aft_seal, 0)
+
     # Sealed ANA 611 Interior Green flight deck & seated crew inside cutout
     build_flight_deck_interior(exterior, mats)
 
-    # --- Iconic Flush-Seated Stepped Douglas V-Pane Flight-Deck Windshield ---
-    # Every point on the perimeter sits flush against the actual fuselage contour
-    # (zero overhanging hood or gap!) with sharply raked flat V-windshield panes
-    # meeting at a central V-pillar and flush sliding side windows!
-    def deck_pt(s: float, frac_ang: float, offset: float = 0.008):
-        """frac_ang in [-1, +1] sweeps port sill (-1) over cockpit roof (0) to starboard sill (+1)."""
-        y = _y(s)
-        w, z_top, _, mid = fuselage_station_at(y)
-        # Map frac_ang linearly across the upper fuselage arc from sill_z up to z_top
-        # At s = 1.48 (windshield base), the sill follows the exact nose upper surface -> ZERO overhang!
-        sill_z = 0.90 if s >= 2.02 else (0.90 - 0.14 * (2.02 - s) / 0.54)
-        # Clamp sill_z below the local fuselage top so the windshield base seats cleanly into the nose!
-        sill_z = min(sill_z, z_top - 0.04)
-        t_sill = min(0.98, max(0.0, (sill_z - mid) / max(1e-5, z_top - mid)))
-        sill_w = w * (max(0.0, 1.0 - t_sill ** 2.35) ** (1.0 / 2.35))
-        # Subtle flat-pane V-windshield chamfer (s = 1.48..2.22): center post juts slightly forward
-        t_fwd = max(0.0, min(1.0, (s - 1.48) / 0.74))
-        v_fwd = 0.055 * (1.0 - abs(frac_ang)) * math.sin(math.pi * t_fwd)
-        theta = frac_ang * (math.pi * 0.5)
-        st, ct = math.sin(theta), math.cos(theta)
-        # True fuselage superellipse exponent (2.35) so cockpit glass & roof match fuselage skin seamlessly!
-        p = 2.0 / 2.35
-        x = (sill_w + offset) * math.copysign(abs(st) ** p, st)
-        z_surf = upper_surface_z(y, min(abs(x), w * 0.998), offset=offset)
-        # Keep the windshield panes cleanly taut between nose base and roof header
-        z_arch = sill_z + (z_top - sill_z + offset) * (max(0.0, ct) ** p)
-        z = z_surf if s <= 1.50 else (0.55 * z_surf + 0.45 * z_arch)
-        return (x, y + v_fwd, z)
+    # --- Iconic Stepped Flat-Faceted Douglas C-47A V-Pane Windshield & Side Windows ---
+    def _solve_coplanar_y(p0, p1, p2, x_val: float, z_val: float) -> tuple[float, float, float]:
+        n = (Vector(p1) - Vector(p0)).cross(Vector(p2) - Vector(p0))
+        d_rhs = Vector(p0).dot(n)
+        y_val = (d_rhs - n.x * x_val - n.z * z_val) / max(1e-6, abs(n.y)) * (1.0 if n.y >= 0.0 else -1.0)
+        if abs(n.y) > 1e-6:
+            y_val = (d_rhs - n.x * x_val - n.z * z_val) / n.y
+        return (x_val, y_val, z_val)
 
-    ws_sts = [1.48, 1.72, 1.98, 2.22, 2.48, 2.74, 2.98]
-    ws_angs = [-1.0 + 2.0 * i / 14.0 for i in range(15)]
+    p_cf = (0.000, 5.420, 1.050)
+    p_ct = (0.000, 5.100, 1.455)
+    p_af_r = (0.585, 5.230, 1.005)
+    p_at_r = _solve_coplanar_y(p_cf, p_ct, p_af_r, 0.515, 1.410)
+    p_qf_r = (0.720, 4.920, 0.955)
+    p_qt_r = _solve_coplanar_y(p_af_r, p_at_r, p_qf_r, 0.595, 1.385)
+    p_mf_r = (0.780, 4.460, 0.955)
+    p_mt_r = (0.610, 4.460, 1.390)
+    p_rf_r = (0.860, 4.040, 0.955)
+    p_rt_r = (0.635, 4.040, 1.395)
 
-    # Build glazing faces (windshield front panes s <= 2.22 + side windows |a| >= 0.44)
-    # and opaque painted cockpit roof cap (s >= 2.22, |a| <= 0.44) separately -> zero Z-fighting!
-    glass_verts = []
-    glass_faces = []
-    roof_verts = []
-    roof_faces = []
-    grid = [[deck_pt(s, a, offset=0.008) for a in ws_angs] for s in ws_sts]
+    def _mir(p):
+        return (-p[0], p[1], p[2])
 
-    def add_quad(verts_list, faces_list, p0, p1, p2, p3):
-        base = len(verts_list)
-        verts_list.extend([p0, p1, p2, p3])
-        faces_list.append((base, base + 1, base + 2, base + 3))
+    p_af_l, p_at_l = _mir(p_af_r), _mir(p_at_r)
+    p_qf_l, p_qt_l = _mir(p_qf_r), _mir(p_qt_r)
+    p_mf_l, p_mt_l = _mir(p_mf_r), _mir(p_mt_r)
+    p_rf_l, p_rt_l = _mir(p_rf_r), _mir(p_rt_r)
 
-    for i in range(len(ws_sts) - 1):
-        s_mid = 0.5 * (ws_sts[i] + ws_sts[i + 1])
-        for j in range(len(ws_angs) - 1):
-            a_mid = 0.5 * (ws_angs[j] + ws_angs[j + 1])
-            p00 = grid[i][j]
-            p01 = grid[i][j + 1]
-            p11 = grid[i + 1][j + 1]
-            p10 = grid[i + 1][j]
-            if s_mid >= 2.22 and abs(a_mid) <= 0.44:
-                add_quad(roof_verts, roof_faces, p00, p10, p11, p01)
-            else:
-                add_quad(glass_verts, glass_faces, p00, p10, p11, p01)
+    glass_verts: list[tuple[float, float, float]] = []
+    glass_faces: list[tuple[int, ...]] = []
+
+    def _add_gquad(p0, p1, p2, p3):
+        base = len(glass_verts)
+        glass_verts.extend([p0, p1, p2, p3])
+        glass_faces.append((base, base + 1, base + 2, base + 3))
+
+    # Port & starboard planar V-panes + clear-vision corner panes + 2-bay sliding side windows
+    _add_gquad(p_af_l, p_cf, p_ct, p_at_l)
+    _add_gquad(p_cf, p_af_r, p_at_r, p_ct)
+    _add_gquad(p_qf_l, p_af_l, p_at_l, p_qt_l)
+    _add_gquad(p_af_r, p_qf_r, p_qt_r, p_at_r)
+    _add_gquad(p_mf_l, p_qf_l, p_qt_l, p_mt_l)
+    _add_gquad(p_qf_r, p_mf_r, p_mt_r, p_qt_r)
+    _add_gquad(p_rf_l, p_mf_l, p_mt_l, p_rt_l)
+    _add_gquad(p_mf_r, p_rf_r, p_rt_r, p_mt_r)
 
     glass_obj = mesh_object("WindscreenGlass", glass_verts, glass_faces, exterior, mats["glass"],
                             smooth=True, split_angle_deg=42.0)
+    bm_g = bmesh.new()
+    bm_g.from_mesh(glass_obj.data)
+    bmesh.ops.remove_doubles(bm_g, verts=bm_g.verts, dist=0.001)
+    bmesh.ops.recalc_face_normals(bm_g, faces=bm_g.faces)
+    bm_g.to_mesh(glass_obj.data)
+    bm_g.free()
+
+    # Solid painted flight-deck roof cap spanning cleanly from header bow to aft station
+    c_mid_1 = (0.000, 4.880, 1.500)
+    c_mid_2 = (0.000, 4.460, 1.545)
+    c_mid_3 = (0.000, 4.040, 1.582)
+    roof_rows = [
+        [p_qt_l, p_at_l, p_ct, p_at_r, p_qt_r],
+        [p_qt_l, (-0.310, 4.870, 1.465), c_mid_1, (0.310, 4.870, 1.465), p_qt_r],
+        [p_mt_l, (-0.330, 4.460, 1.505), c_mid_2, (0.330, 4.460, 1.505), p_mt_r],
+        [p_rt_l, (-0.340, 4.040, 1.530), c_mid_3, (0.340, 4.040, 1.530), p_rt_r],
+    ]
+    roof_verts: list[tuple[float, float, float]] = []
+    roof_faces: list[tuple[int, ...]] = []
+    for i in range(len(roof_rows) - 1):
+        r0, r1 = roof_rows[i], roof_rows[i + 1]
+        for j in range(len(r0) - 1):
+            base = len(roof_verts)
+            roof_verts.extend([r0[j + 1], r0[j], r1[j], r1[j + 1]])
+            roof_faces.append((base, base + 1, base + 2, base + 3))
     roof_obj = mesh_object("CockpitRoofCap", roof_verts, roof_faces, exterior, mats["airframe"],
                            smooth=True, split_angle_deg=36.0)
-    # Guarantee strict outward normals (+Z / radial) on open canopy & roof cap sheets
-    for sheet_obj in (glass_obj, roof_obj):
-        bm_s = bmesh.new()
-        bm_s.from_mesh(sheet_obj.data)
-        bm_s.normal_update()
-        for f in bm_s.faces:
-            c = f.calc_center_median()
-            out_dir = Vector((c.x, 0.35, max(0.25, c.z - 0.85)))
-            if f.normal.dot(out_dir) < 0.0:
-                f.normal_flip()
-        bm_s.normal_update()
-        bm_s.to_mesh(sheet_obj.data)
-        bm_s.free()
+    bm_r = bmesh.new()
+    bm_r.from_mesh(roof_obj.data)
+    bmesh.ops.remove_doubles(bm_r, verts=bm_r.verts, dist=0.001)
+    bmesh.ops.recalc_face_normals(bm_r, faces=bm_r.faces)
+    bm_r.to_mesh(roof_obj.data)
+    bm_r.free()
     set_part_tag(roof_obj, 0)
 
-    # Structural transverse windscreen sill, header & aft bulkhead bows
-    for s_bow, r_t in ((1.48, 0.020), (2.22, 0.020), (2.60, 0.014), (2.98, 0.018)):
-        pts = [deck_pt(s_bow, a, offset=0.013) for a in ws_angs]
-        clean_tube(f"WindscreenBow_{s_bow:.2f}", pts, r_t, exterior, mats["frame"], sides=6)
+    # Watertight zippered CanopySillDeck closing every Fuselage cutout edge to the cockpit greenhouse
+    sill_tuck = 0.004
+    glass_loop = (
+        [(p[0], p[1], p[2] + sill_tuck) for p in (p_rf_l, p_mf_l, p_qf_l, p_af_l, p_cf, p_af_r, p_qf_r, p_mf_r, p_rf_r)]
+        + [(p[0], p[1] + sill_tuck, p[2]) for p in (p_rt_r, (0.340, 4.040, 1.530), c_mid_3, (-0.340, 4.040, 1.530), p_rt_l)]
+    )
+    g_vecs = [Vector(p) for p in glass_loop]
+    ng = len(g_vecs)
+    g_cum = [0.0]
+    for gi in range(ng):
+        g_cum.append(g_cum[-1] + (g_vecs[(gi + 1) % ng] - g_vecs[gi]).length)
+    g_len = g_cum[-1]
 
-    # Longitudinal V-pane centre pillar, corner posts, roof-edge rails & lower sills
-    for a_long, r_long, s_end in (
-        (-1.00, 0.020, 2.98),
-        (-0.56, 0.016, 2.98),
-        (-0.43, 0.015, 2.98),
-        (0.00, 0.019, 2.22),
-        (0.43, 0.015, 2.98),
-        (0.56, 0.016, 2.98),
-        (1.00, 0.020, 2.98),
+    def _proj_glass(pt_t):
+        pv = Vector(pt_t)
+        bd2, bu = float("inf"), 0.0
+        for gi in range(ng):
+            a, b = g_vecs[gi], g_vecs[(gi + 1) % ng]
+            ab = b - a
+            ab2 = ab.length_squared
+            t = 0.0 if ab2 < 1e-12 else max(0.0, min(1.0, (pv - a).dot(ab) / ab2))
+            q = a + ab * t
+            d2 = (pv - q).length_squared
+            if d2 < bd2:
+                bd2, bu = d2, g_cum[gi] + t * (g_cum[gi + 1] - g_cum[gi])
+        return bu % g_len
+
+    proj = [_proj_glass(p) for p in fuse_cutout_loop]
+    def _cdelta(u0: float, u1: float) -> float:
+        d = (u1 - u0) % g_len
+        return d - g_len if d > 0.5 * g_len else d
+
+    if sum(_cdelta(proj[i], proj[(i + 1) % len(proj)]) for i in range(len(proj))) < 0.0:
+        fuse_cutout_loop.reverse()
+        proj.reverse()
+
+    nf = len(fuse_cutout_loop)
+    u_unwrap = [proj[0]]
+    for i in range(1, nf):
+        du = (proj[i] - u_unwrap[-1]) % g_len
+        if du > 0.5 * g_len:
+            du = 0.0
+        u_unwrap.append(u_unwrap[-1] + du)
+    for i in range(nf):
+        if u_unwrap[i] > u_unwrap[0] + g_len:
+            u_unwrap[i] = u_unwrap[0] + g_len
+
+    def _eval_glass_u(u_val: float):
+        uw = u_val % g_len
+        for gi in range(ng):
+            if g_cum[gi] <= uw <= g_cum[gi + 1] + 1e-9:
+                t = max(0.0, min(1.0, (uw - g_cum[gi]) / max(1e-9, g_cum[gi + 1] - g_cum[gi])))
+                return tuple(g_vecs[gi] + (g_vecs[(gi + 1) % ng] - g_vecs[gi]) * t)
+        return glass_loop[0]
+
+    q_pts = [_eval_glass_u(u) for u in u_unwrap]
+    sd_verts = list(fuse_cutout_loop) + q_pts + glass_loop
+    q_base = len(fuse_cutout_loop)
+    g_base = q_base + len(q_pts)
+    sd_faces: list[tuple[int, ...]] = []
+    for i in range(nf):
+        nxt = (i + 1) % nf
+        u0 = u_unwrap[i]
+        u1 = u_unwrap[nxt] if nxt > 0 else u_unwrap[0] + g_len
+        chain = [q_base + i]
+        for turn_off in (0.0, g_len, 2.0 * g_len):
+            for gi in range(ng):
+                gu = g_cum[gi] + turn_off
+                if u0 + 1e-5 < gu < u1 - 1e-5:
+                    chain.append(g_base + gi)
+        chain.append(q_base + nxt)
+        filtered = [chain[0]]
+        for idx_c in chain[1:]:
+            if (Vector(sd_verts[idx_c]) - Vector(sd_verts[filtered[-1]])).length > 1e-5:
+                filtered.append(idx_c)
+        if len(filtered) == 1:
+            sd_faces.append((i, nxt, filtered[0]))
+        elif len(filtered) == 2:
+            sd_faces.append((i, nxt, filtered[1], filtered[0]))
+        else:
+            sd_faces.append((i, nxt, filtered[-1]))
+            for k in range(len(filtered) - 1, 0, -1):
+                sd_faces.append((i, filtered[k], filtered[k - 1]))
+
+    sill_deck = mesh_object("CanopySillDeck", sd_verts, sd_faces, exterior, mats["airframe"], smooth=False)
+    bm_sd = bmesh.new()
+    bm_sd.from_mesh(sill_deck.data)
+    bmesh.ops.recalc_face_normals(bm_sd, faces=bm_sd.faces)
+    bm_sd.to_mesh(sill_deck.data)
+    bm_sd.free()
+    set_part_tag(sill_deck, 0)
+
+    # Straight structural Douglas windshield sill, V-center mullion, corner posts & side frames
+    clean_tube("WindscreenBow_sill", [p_rf_l, p_mf_l, p_qf_l, p_af_l, p_cf, p_af_r, p_qf_r, p_mf_r, p_rf_r],
+               0.018, exterior, mats["frame"], sides=6)
+    clean_tube("WindscreenBow_header", [p_rt_l, p_mt_l, p_qt_l, p_at_l, p_ct, p_at_r, p_qt_r, p_mt_r, p_rt_r],
+               0.018, exterior, mats["frame"], sides=6)
+    clean_tube("WindscreenPost_center", [p_cf, p_ct], 0.020, exterior, mats["frame"], sides=6)
+    for lbl, pa, pb, r_p in (
+        ("L_a", p_af_l, p_at_l, 0.018), ("R_a", p_af_r, p_at_r, 0.018),
+        ("L_q", p_qf_l, p_qt_l, 0.016), ("R_q", p_qf_r, p_qt_r, 0.016),
+        ("L_m", p_mf_l, p_mt_l, 0.014), ("R_m", p_mf_r, p_mt_r, 0.014),
+        ("L_r", p_rf_l, p_rt_l, 0.018), ("R_r", p_rf_r, p_rt_r, 0.018),
     ):
-        sts_use = [s for s in ws_sts if s <= s_end + 1e-4]
-        pts = [deck_pt(s, a_long, offset=0.013) for s in sts_use]
-        clean_tube(f"WindscreenPost_{a_long:+.2f}", pts, r_long, exterior, mats["frame"], sides=6)
+        clean_tube(f"WindscreenPost_{lbl}", [pa, pb], r_p, exterior, mats["frame"], sides=6)
 
-    # Dual windshield wiper arms on the front V-panes
-    for sx in (-0.24, 0.24):
-        p_pivot = deck_pt(2.20, sx, offset=0.020)
-        p_blade = deck_pt(1.66, sx * 0.85, offset=0.022)
-        cylinder_between(f"WiperArm_{sx:+.2f}", p_pivot, p_blade, 0.006,
+    # Dual windshield wiper arms mounted cleanly along the LOWER V-coaming base (not top header)
+    for sign in (-1.0, 1.0):
+        px0 = sign * 0.24
+        p_pivot = (px0, 5.360, 1.060)
+        p_blade = (sign * 0.31, 5.190, 1.320)
+        cylinder_between(f"WiperArm_{sign:+.0f}", p_pivot, p_blade, 0.0055,
                          exterior, mats["dark"], vertices=6)
 
     # --- 7 Recessed Translucent Cabin Windows per Flank (Cleanly clear of 3X & Star!) ---

@@ -352,7 +352,7 @@ public sealed partial class AircraftVisual : Node3D
         _legacyCanopyFrame = FindChild("CanopyFrameLegacy", true, false) as Node3D;
         _fuselageCentre = FindChild("FuselageCenter", true, false) as Node3D;
         _cockpitInterior = FindChild("CockpitInterior", true, false) as Node3D;
-        if (_aircraftId is "p38j" or "mosquito-fb6" or "ar234-b2" or "he111-h16" or "c47")
+        if (_aircraftId is "p38j" or "mosquito-fb6" or "ar234-b2" or "he111-h16")
         {
             _twinSkin = _model?.FindChild("ExteriorSkin", true, false) as MeshInstance3D;
         }

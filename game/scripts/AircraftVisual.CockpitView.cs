@@ -235,7 +235,7 @@ public sealed partial class AircraftVisual : Node3D
                 fitting.Visible = !heroB26b;
             }
         }
-        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "he111-h16" or "c47")
+        if (_aircraftId is "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "he111-h16")
         {
             bool hero = HasActiveHeroCockpit;
             if (_aircraftId == "mosquito-fb6" && _canopy is not null)
@@ -456,20 +456,6 @@ public sealed partial class AircraftVisual : Node3D
                         if (minZ >= -1.85f && maxZ <= -0.65f
                             && mid.Y > -0.92f && mid.Y < -0.18f
                             && span < 0.985f && minAbsX < 0.85f)
-                        {
-                            continue;
-                        }
-                    }
-                    else if (_aircraftId == "c47")
-                    {
-                        // ExteriorSkin already ships with a flight-deck cutout for s in [1.56, 2.90]
-                        // (Blender Y in [4.10, 5.44]). Drop only the single nose strip right under
-                        // the stepped V-pane windshield base (Blender Y in [5.35, 5.53], Z >= 0.96)
-                        // so the lower windshield view is completely clear while the exterior nose,
-                        // CockpitRoofCap, fuselage shoulders, wings & cabin stay 100% intact.
-                        float minZ = Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z));
-                        float maxZ = Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z));
-                        if (minZ >= -5.535f && maxZ <= -5.345f && mid.Y >= 0.96f && span < 0.62f)
                         {
                             continue;
                         }
