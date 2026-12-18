@@ -33,6 +33,10 @@
 - Confirm gunsight mark, panel gauge ranges, and brake/flap/oxygen item layout.
 - Find a higher-resolution open Typhoon Ib panel photo.
 
+## Fix status
+
+**2026-12-18 (Spec 0055 Step 13):** Fixed the split sliding-hood exterior classification in `art/aircraft/typhoon-1b/cockpit_geometry.toml` (`CanopyHoodGlass`/`CanopyHoodFrame` alongside `Canopy`), which removes the false outside-hood/glazing errors on the rebuilt LOD0. Verified the existing AP 1804A-concept RAF blind-flying + Sabre IIA panel (RPM, boost, radiator/oil temp, fuel contents, flap, oil/brake pressure, clock, volts, oxygen) and Mk II reflector sight; card audit 65 cards / 0 problems; geometry gate 0 defects (glazing 0.42 mm, clearance 251.43 mm); smoke test passed. **Still open:** exact AP 1804A plate key/layout, precise reflector sight mark (Mk II vs Mk II*/IID) and separate altitude-thousands/oxygen placement questions remain unverified.
+
 ## Source register (primary / open)
 
 - Manual: `AP1804A_Typhoon_IA_IB_Pilot_Notes_2nd_ed_Nov1943.pdf` — https://stephentaylorhistorian.com/wp-content/uploads/2020/04/typhoon-1a1b.pdf
