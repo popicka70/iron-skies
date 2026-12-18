@@ -32,6 +32,10 @@
 - Photograph/scan of a preserved late Mk IX panel (the local Mk XVI photos are close but not identical).
 - Existing IL-2 BoS refs (3 files) remain the best colour/lighting comparison; keep them reference-only.
 
+## Fix status
+
+**2026-12-18 (Spec 0055 Step 13):** Verified in the hero cockpit against AP 1565J Fig. 1: the existing RAF blind-flying 6-pack + right-hand Merlin cluster, vertical oil-pressure strip, fuel-pressure warning lamp/placard, oxygen and Mk II* reflector sight (Stores Ref 8B/2361) already follow the source; no source-backed geometry delta was required. Rebuild/card audit 0 problems; geometry gate 0 defects (glazing 0.11 mm, clearance 233.20 mm); smoke test passed. **Still open:** the full Brakes dial is not in the AP 1565J panel key (brake lever/pneumatic system only) and must be confirmed against a late Mk IX panel; late-1944 Mk IID gyro sight fit is a date/aircraft choice (library photo) not universal.
+
 ## Source register (primary / open)
 
 - Manual: `AP1565J_Spitfire_IX_XI_XVI_Pilot_Notes_2nd_ed.pdf` — https://stephentaylorhistorian.com/wp-content/uploads/2020/04/spitfire-ix-xi-xvi.pdf
