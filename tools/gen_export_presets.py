@@ -51,6 +51,8 @@ MOUNTAIN_PATCHES = (
 # self-documenting and future-proof against export_filter changes).
 COMMON_DATA_INCLUDE = (
     "assets/ai/formations.json",
+    "assets/ai/policies/*.ispn",
+    "assets/ai/policies/LICENSE",
     "assets/airfields/airfields.json",
     "assets/clutter/*.png",
     "assets/clutter/LICENSE",
@@ -65,9 +67,12 @@ COMMON_DATA_INCLUDE = (
     "assets/structures/dams.json",
     "assets/structures/destruction.json",
     "assets/structures/palettes/*.json",
+    "assets/terrain/cliffs/coastal_cliffs.json",
+    "assets/terrain/cliffs/LICENSE",
     "assets/water/europe-rivers.json",
     "assets/water/polder-mask.json",
     "assets/water/LICENSE",
+    "assets/weapons/ammunition.json",
     "assets/weather/*.json",
     "assets/weather/presets/*.json",
     "assets/weather/presets/monthly/*.json",
@@ -164,6 +169,9 @@ def build_full_include() -> str:
         "assets/terrain/airfield-ortho-1944/manifest.json",
         "assets/terrain/airfield-ortho-1944/LICENSE-DATA.txt",
         "assets/terrain/airfield-ortho-1944/*.jpg.bin",
+        "assets/terrain/baked-lod-1944/manifest.json",
+        "assets/terrain/baked-lod-1944/LICENSE-DATA.txt",
+        "assets/terrain/baked-lod-1944/tiles/*.jpg.bin",
     ))
     return ",".join(dict.fromkeys(entries))
 
@@ -182,8 +190,11 @@ def build_minimal_exclude(theatres_dir: Path = THEATRES) -> str:
     patterns = [
         "tests/*",
         "assets/terrain/airfield-ortho-1944/*",
+        "assets/terrain/baked-lod-1944/*",
         "assets/terrain/europe-*/*",
         "assets/terrain/water-*/*",
+        "assets/terrain/normandy-1944/ortho.jpg",
+        "assets/terrain/normandy-1944/landcover.png",
     ]
     if theatres_dir.is_dir():
         for path in sorted(theatres_dir.iterdir()):
@@ -196,7 +207,14 @@ def build_minimal_exclude(theatres_dir: Path = THEATRES) -> str:
     return ",".join(dict.fromkeys(patterns))
 
 
-FULL_EXCLUDE = "tests/*"
+# Terrain ortho & landcover are decoded from raw .jpg.bin / .png.bin via FileAccess;
+# excluding the raw .jpg/.png siblings drops ~6.3 GiB of unused Godot .ctex duplicates.
+FULL_EXCLUDE = ",".join((
+    "tests/*",
+    "assets/terrain/europe-30m-tiles-1944/ortho/*.jpg",
+    "assets/terrain/*/ortho.jpg",
+    "assets/terrain/*/landcover.png",
+))
 
 SERVER_EXCLUDE = ",".join((
     "tests/*",
@@ -206,6 +224,7 @@ SERVER_EXCLUDE = ",".join((
     "assets/terrain/europe-geodetic-detail-1944/*",
     "assets/terrain/water-*/water/*.quays",
     "assets/terrain/airfield-ortho-1944/*",
+    "assets/terrain/baked-lod-1944/*",
     "assets/terrain/*/ortho.jpg*",
     "assets/terrain/*/landcover.png*",
     "assets/aircraft/*/model/*",

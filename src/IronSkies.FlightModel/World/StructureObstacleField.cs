@@ -249,7 +249,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
     private StructureObstacleField(Dictionary<string, Region> regions, List<string> order,
         string[] regionDirectories, CompactStructureCatalog catalog, IGroundSurface ground,
         Func<double, double, bool>? excluded, IStructureBuildingFilter? buildingFilter,
-        IBuildingDamageReader? damageReader, int maxLoadedCells)
+        IBuildingDamageReader? damageReader, int maxLoadedCells, Func<string, byte[]?>? fileReader = null)
     {
         if (maxLoadedCells < 1)
         {
@@ -265,6 +265,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
         _buildingFilter = buildingFilter;
         DamageReader = damageReader;
         _maxLoadedCells = maxLoadedCells;
+        _fileReader = fileReader;
         CellSize = 2000.0;
         if (order.Count > 0)
         {
@@ -511,7 +512,8 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
         Func<double, double, bool>? excluded = null,
         IStructureBuildingFilter? buildingFilter = null,
         IBuildingDamageReader? damageReader = null,
-        int maxLoadedCells = DefaultMaxCells)
+        int maxLoadedCells = DefaultMaxCells,
+        Func<string, byte[]?>? fileReader = null)
     {
         if (orderedRegions.Count == 0)
         {
@@ -545,7 +547,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
 
         return new StructureObstacleField(
             regions, order, regionDirectories, catalog, ground, excluded, buildingFilter,
-            damageReader, maxLoadedCells);
+            damageReader, maxLoadedCells, fileReader);
     }
 
     /// <summary>
@@ -1030,13 +1032,15 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
         for (int i = 0; i < entries.Length; i++)
         {
             ref readonly CompactStructureCatalog.EntryRef entry = ref entries[i];
-            string filePath = Path.Combine(
-                _regionDirectories[entry.RegionIndex],
-                _catalog.ResolveRelativePath(in entry, isBlock: false));
             StructureCell.Data data;
             try
             {
-                data = StructureCell.Decode(File.ReadAllBytes(filePath));
+                byte[]? raw = ReadRegionBytes(
+                    _regionDirectories[entry.RegionIndex],
+                    _catalog.ResolveRelativePath(in entry, isBlock: false));
+                if (raw is null || raw.Length == 0)
+                    continue;
+                data = StructureCell.Decode(raw);
             }
             catch (Exception error) when (error is IOException or InvalidDataException
                 or UnauthorizedAccessException)
@@ -1135,30 +1139,19 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
 
     private static long Key(int x, int y) => ((long)x << 32) ^ (uint)y;
 
-    private static List<LandmarkDefinition> LoadLandmarks(Region region)
+    private List<LandmarkDefinition> LoadLandmarks(Region region)
     {
-        string path = Path.Combine(region.Directory, "landmarks.json");
         var list = new List<LandmarkDefinition>();
-        if (!File.Exists(path))
-        {
-            return list;
-        }
-
         LandmarkFile? file;
         try
         {
-            file = JsonSerializer.Deserialize<LandmarkFile>(File.ReadAllText(path),
+            string? json = ReadRegionText(region.Directory, "landmarks.json");
+            if (string.IsNullOrEmpty(json))
+                return list;
+            file = JsonSerializer.Deserialize<LandmarkFile>(json,
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         }
-        catch (JsonException)
-        {
-            return list;
-        }
-        catch (IOException)
-        {
-            return list;
-        }
-        catch (UnauthorizedAccessException)
+        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {
             return list;
         }
