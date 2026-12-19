@@ -12,4 +12,15 @@ public interface ICombatFrame
     Vec3 ToLocalVector(Vec3 world);
     Vec3 Acceleration(Vec3 world, Vec3 velocity, out double atmosphereAltitude);
     bool TryGroundContact(Vec3 world, out Vec3 contact);
+
+    /// <summary>
+    /// Converts a persistent world point into horizontal theatre metres (east, north)
+    /// for surface-material and forest-canopy lookups (spec 0057).
+    /// </summary>
+    bool TryWorldToHorizontal(Vec3 world, out double eastM, out double northM)
+    {
+        eastM = world.X;
+        northM = world.Y;
+        return false;
+    }
 }

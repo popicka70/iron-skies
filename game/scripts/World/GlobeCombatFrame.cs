@@ -50,4 +50,10 @@ internal sealed class GlobeCombatFrame(
         contact = surface.Point;
         return surface.DepthAt(world) >= 0;
     }
+
+    public bool TryWorldToHorizontal(Vec3 world, out double eastM, out double northM)
+    {
+        ground.EcefToGridHorizontal(world, out eastM, out northM);
+        return true;
+    }
 }
