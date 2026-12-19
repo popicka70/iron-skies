@@ -5,8 +5,8 @@ canopy_objects = ["Canopy"]
 hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"]]
+objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
+mount_pairs = [["HoodPane", "ArmourPane"], ["HoodPane", "QuarterPanes"], ["QuarterPanes", "ArmourPane"]]
 
 [frames]
 objects = ["Inner flange*", "Canopy rail inner face*", "Windscreen armour rebate*"]
@@ -15,7 +15,7 @@ excluded_objects = ["CabinShadow*"]
 
 [floating]
 detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Cable gland*", "Hinge pin*", "Pedal grip ridge*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "Tank", "Electrical"]
-whitelist = { "ReflectorPane*" = "reflector glass is carried by the N-9 posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+whitelist = { "ReflectorPane*" = "reflector glass is carried by the K-14A posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
@@ -23,8 +23,12 @@ intrusion_box = { min_m = [-0.38, -0.73, -0.08], max_m = [0.38, 0.88, 0.84] }
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
-eye_m = [0.0, -0.06, 0.400]
-windscreen_bow_z_m = 0.55
+eye_m = [0.0, -0.06, 0.455]
+windscreen_bow_z_m = 0.525
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true

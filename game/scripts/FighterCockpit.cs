@@ -259,7 +259,7 @@ internal sealed class FighterCockpit
         }
         else
         {
-            SpitfireCockpit.SetGlass(reflector, 0.045f, true, 2, gyroPattern: fit == Fit.Mustang);
+            SpitfireCockpit.SetGlass(reflector, 0.045f, true, 2, gyroPattern: fit is Fit.Mustang or Fit.Thunderbolt);
         }
         if (Mesh("QuarterPanes") is { } quarter)
         {

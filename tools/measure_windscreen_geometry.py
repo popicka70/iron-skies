@@ -76,7 +76,7 @@ EYES: dict[str, tuple[float, float, float]] = {
     "spitfire-mk9": (0.0, 0.731, 0.05),
     "spitfire-mk14": (0.0, 0.680, -0.205),
     "p51d-25": (0.0, 0.748, -0.46),
-    "p47d-25": (0.0, 0.400, 0.06),
+    "p47d-25": (0.0, 0.455, 0.06),
     "typhoon-1b": (0.0, 0.660, 0.27),
     "tempest-v": (0.0, 0.737, -0.02),
     "me262-a1a": (0.0, 0.720, 0.44),
@@ -138,7 +138,7 @@ REBATE_DEPTH_M = 0.03
 # Reticle extents (cockpit_glass.gdshader): the classic stadia cross reaches 0.013 rad, the
 # classic ring sits at 0.024 rad and the K-14 gyro diamonds (P-51D, Tempest) at 0.030 rad.
 RETICLE_CROSS_DEG = math.degrees(0.013)
-RETICLE_RING_DEG = {"p51d-25": math.degrees(0.030), "tempest-v": math.degrees(0.030)}
+RETICLE_RING_DEG = {"p51d-25": math.degrees(0.030), "p47d-25": math.degrees(0.030), "tempest-v": math.degrees(0.030)}
 CLASSIC_RING_DEG = math.degrees(0.024)
 # --check acceptance.
 MAX_NOSE_THROUGH_GLASS_DEG = -1.0
@@ -147,7 +147,7 @@ COMPONENT = {5120: ("b", 1), 5121: ("B", 1), 5122: ("h", 2), 5123: ("H", 2), 512
 NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 # Glazing drawn with the in-game glass shader (FighterCockpit material overrides) and
 # shadow-only proxies: neither occludes the pilot's view.
-SEE_THROUGH_NODES = ("ArmourPane", "ReflectorPane", "HoodPane", "GaugeGlazing")
+SEE_THROUGH_NODES = ("ArmourPane", "ReflectorPane", "HoodPane", "QuarterPanes", "GaugeGlazing")
 SHADOW_PROXY_PREFIX = "CabinShadow"
 
 
