@@ -2058,7 +2058,7 @@ def build_canopy(c: LancasterShowcaseCockpit, ext: dict) -> None:
     aft_in_rings = [_inner_ring_7(s) for s in bow_stations]
     ih = aft_in_rings[0]
 
-    # Front windscreen sill & 5 straight mullions
+    # Front windscreen sill & 3 authentic straight mullions (matching quarter/main pane seams; no V-truss diagonals)
     for k in range(4):
         c.swept_section(
             f"Inner ws_foot_{k}", [ws_foot_pts[k], ws_foot_pts[k + 1]], bow_prof, _inward_fn,
@@ -2066,11 +2066,9 @@ def build_canopy(c: LancasterShowcaseCockpit, ext: dict) -> None:
         )
         shadows.append(c.tube(f"Canopy shadow ws_foot_{k}", [ws_foot_pts[k], ws_foot_pts[k + 1]], .0060, "frame", 2))
     for mi, (pf, ph) in enumerate((
-        (ws_foot_pts[1], ih[1]),
         (ws_foot_pts[1], ih[2]),
         (ws_foot_pts[2], ih[3]),
         (ws_foot_pts[3], ih[4]),
-        (ws_foot_pts[3], ih[5]),
     )):
         c.swept_section(
             f"Inner ws_mullion_{mi}", [pf, ph], rail_prof, _inward_fn,
@@ -2118,15 +2116,8 @@ def build_canopy(c: LancasterShowcaseCockpit, ext: dict) -> None:
                 "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
             )
 
-    # Port Direct-Vision (DV) sliding clear-vision bar & latch near pilot left shoulder
-    dv_p0 = (0.5 * (aft_in_rings[0][0][0] + aft_in_rings[0][1][0]), aft_in_rings[0][0][1],
-             0.5 * (aft_in_rings[0][0][2] + aft_in_rings[0][1][2]))
-    dv_p1 = (0.5 * (aft_in_rings[1][0][0] + aft_in_rings[1][1][0]), aft_in_rings[1][0][1],
-             0.5 * (aft_in_rings[1][0][2] + aft_in_rings[1][1][2]))
-    c.swept_section("Inner dv_bar", [dv_p0, dv_p1], rail_prof, _inward_fn,
-                    "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7))
-    c.box("DV window latch base", (dv_p0[0] + 0.008, 4.180, 1.245), (.018, .056, .022), "steel", .002)
-    c.rod("DV window sliding handle", (dv_p0[0] + 0.012, 4.168, 1.250), (dv_p0[0] + 0.032, 4.122, 1.268), .0048, "alloy", 10)
+    # Note: Lancaster port side bay (s=2.76..3.35) carries the unobstructed blown observation blister
+    # with no mid-pane horizontal DV divider bar cutting across it (real BBMF PA474 & NX611 photos).
 
     # 3. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (Y = 4.60 back to 1.460)
     sill_ys = [4.620, 4.430, 4.10, 3.70, 3.25, 2.70, 2.10, 1.460]
