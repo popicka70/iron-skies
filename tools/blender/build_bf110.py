@@ -471,7 +471,7 @@ def canopy_section(st: float):
     s_roof = 3.0 * f_roof * f_roof - 2.0 * f_roof * f_roof * f_roof
     x_top = min(abs(WS_BR[0]), hw * 0.505)
     z_sh = z_t - 0.020 * s_roof
-    x_mid = hw * 0.86
+    x_mid = hw + 0.56 * (x_top - hw)
     z_mid = z_b + 0.56 * (z_sh - z_b)
     return [
         (+hw, y, z_b),
@@ -581,8 +581,6 @@ def build_fuselage_and_canopy(exterior, mats):
         ("WindscreenFrameSideL", [WS_FL, WS_BL], 0.015),
         ("WindscreenFrameSideR", [WS_FR, WS_BR], 0.015),
         ("WindscreenFrameTop", [WS_BL, WS_BR], 0.016),
-        ("QuarterBarL", [WS_FL, p_mid_l_b], 0.012),
-        ("QuarterBarR", [WS_FR, p_mid_r_b], 0.012),
         ("QuarterSillL", [p_sill_l_f, p_sill_l_b], 0.015),
         ("QuarterSillR", [p_sill_r_f, p_sill_r_b], 0.015),
     ]
@@ -598,7 +596,7 @@ def build_fuselage_and_canopy(exterior, mats):
             out_ring.append((x + sx, y, z + sz))
         tube_from_points(f"CanopyFrame{st:.2f}", out_ring, 0.016, exterior, mats["frame"], resolution=0)
 
-    for j_idx, rad in ((1, 0.012), (2, 0.015), (4, 0.015), (5, 0.012)):
+    for j_idx, rad in ((2, 0.015), (4, 0.015)):
         pts = [ring[j_idx] for ring in c_rings]
         tube_from_points(f"CanopyRail{j_idx}", pts, rad, exterior, mats["frame"], resolution=0)
 
