@@ -200,6 +200,7 @@ public sealed partial class DetonationFxSystem : Node3D
                 break;
         }
         SetQualityPresetPartial(preset);
+        SetQualityPresetDebris(preset);
     }
 
     public void SetWind(double speedMs, double directionFromDeg)
@@ -241,6 +242,11 @@ public sealed partial class DetonationFxSystem : Node3D
         LastBlastImpulseAgeSec = 999.0;
         HideBaseNodes();
         ResetPartial();
+        ResetShockwaves();
+        ResetDebris();
+        ResetWaterPlumes();
+        ResetCraters();
+        ResetSecondaryFires();
     }
 
     /// <summary>Drains all explosive and non-explosive FX events emitted on the latest sim tick (0 B).</summary>
@@ -367,6 +373,11 @@ public sealed partial class DetonationFxSystem : Node3D
         UpdateFlashLights(activeSlots, sunElev);
 
         UpdatePartials(dt, sunElev, origin, cameraPos, activeSlots);
+        UpdateShockwaves(activeSlots);
+        UpdateDebris(dt, sunElev);
+        UpdateWaterPlumes(dt, sunElev, activeSlots);
+        UpdateCraters(origin);
+        UpdateSecondaryFires(dt, sunElev, origin);
     }
 
     private void SpawnSlot(in DetonationEvent rawEvt, bool isEcef, RenderOrigin origin, Vector3 cameraPos)
@@ -437,6 +448,9 @@ public sealed partial class DetonationFxSystem : Node3D
 
         SpawnCoreAndSkirtParticles(idx, in s, distM);
         SpawnSlotPartials(idx, ref s, distM);
+        SpawnDebrisBurst(idx, in s, distM);
+        SpawnCraterForSlot(in s);
+        MaybeSpawnSecondaryFire(in s);
     }
 
     private static double ComputeSlotLifetime(in DetonationFxProfile p)
@@ -957,6 +971,11 @@ public sealed partial class DetonationFxSystem : Node3D
         }
 
         EnsurePartialResources(bounds);
+        EnsureShockwaveResources(bounds);
+        EnsureDebrisResources(bounds);
+        EnsureWaterResources(bounds);
+        EnsureCraterResources(bounds);
+        EnsureSecondaryFireResources(bounds);
     }
 
     private void UpdateLightingUniforms(float sunElev)
@@ -987,6 +1006,10 @@ public sealed partial class DetonationFxSystem : Node3D
                 _plumeMaterial.SetShaderParameter(SkyTopParam, skyTop);
             }
             UpdatePartialSunUniforms(sunDir, sunCol, sunEn, skyHor, skyTop);
+            UpdateShockwaveSunUniforms(sunDir, sunCol, sunEn, skyHor, skyTop);
+            UpdateDebrisSunUniforms(sunDir, sunCol, sunEn, skyHor, skyTop);
+            UpdateWaterSunUniforms(sunDir, sunCol, sunEn, skyHor, skyTop);
+            UpdateCraterSunUniforms(sunDir, sunCol, sunEn, skyHor, skyTop);
         }
 
         if (_flashMaterial is not null)
@@ -1109,6 +1132,34 @@ public sealed partial class DetonationFxSystem : Node3D
     partial void SpawnWaterBurstPartial(int slotIdx, in DetonationSlot s);
     partial void UpdatePartials(float dt, float sunElev, RenderOrigin origin, Vector3 cameraPos, int activeSlots);
     partial void UpdatePartialSunUniforms(Vector3 sunDir, Color sunCol, float sunEn, Color skyHor, Color skyTop);
+
+    partial void EnsureShockwaveResources(Aabb bounds);
+    partial void ResetShockwaves();
+    partial void UpdateShockwaves(int activeSlots);
+    partial void UpdateShockwaveSunUniforms(Vector3 sunDir, Color sunCol, float sunEn, Color skyHor, Color skyTop);
+
+    partial void EnsureDebrisResources(Aabb bounds);
+    partial void SetQualityPresetDebris(GraphicsQualityPreset preset);
+    partial void ResetDebris();
+    partial void SpawnDebrisBurst(int slotIdx, in DetonationSlot s, float distM);
+    partial void UpdateDebris(float dt, float sunElev);
+    partial void UpdateDebrisSunUniforms(Vector3 sunDir, Color sunCol, float sunEn, Color skyHor, Color skyTop);
+
+    partial void EnsureWaterResources(Aabb bounds);
+    partial void ResetWaterPlumes();
+    partial void UpdateWaterPlumes(float dt, float sunElev, int activeSlots);
+    partial void UpdateWaterSunUniforms(Vector3 sunDir, Color sunCol, float sunEn, Color skyHor, Color skyTop);
+
+    partial void EnsureCraterResources(Aabb bounds);
+    partial void ResetCraters();
+    partial void SpawnCraterForSlot(in DetonationSlot s);
+    partial void UpdateCraters(RenderOrigin origin);
+    partial void UpdateCraterSunUniforms(Vector3 sunDir, Color sunCol, float sunEn, Color skyHor, Color skyTop);
+
+    partial void EnsureSecondaryFireResources(Aabb bounds);
+    partial void ResetSecondaryFires();
+    partial void MaybeSpawnSecondaryFire(in DetonationSlot s);
+    partial void UpdateSecondaryFires(float dt, float sunElev, RenderOrigin origin);
 }
 
 internal static class DetonationFxProfileExtensions

@@ -239,6 +239,7 @@ public partial class Main : Node3D
             _environment, GetViewport(), _sun, GameSettings.GraphicsQuality, moon: _moon);
         _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
+        _detonationFx?.SetQualityPreset(GameSettings.GraphicsQuality);
         ApplyDiagnosticQualityOverrides();
     }
 
@@ -430,6 +431,7 @@ public partial class Main : Node3D
             structures: _structures);
         _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
+        _detonationFx?.SetQualityPreset(GameSettings.GraphicsQuality);
         ApplyDiagnosticQualityOverrides();
     }
 
