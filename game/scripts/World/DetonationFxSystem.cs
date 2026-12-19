@@ -141,6 +141,9 @@ public sealed partial class DetonationFxSystem : Node3D
     public Vector3 LastBlastImpulseLocal { get; private set; }
     public double LastBlastImpulseAgeSec { get; private set; } = 999.0;
 
+    public bool BypassClassifierForShowcase { get; set; }
+    public double ShowcaseHumidityOverride { get; set; } = -1.0;
+
     internal GlobeRender? Globe { get; set; }
     public DetonationAudio? Audio { get; set; }
     public int ActiveSlotCount { get; private set; }
@@ -330,7 +333,6 @@ public sealed partial class DetonationFxSystem : Node3D
         double originN = origin.North;
 
         int activeSlots = 0;
-        int flashCount = 0;
         for (int i = 0; i < _maxSlotsBudget; i++)
         {
             ref DetonationSlot s = ref _slots[i];
@@ -361,8 +363,6 @@ public sealed partial class DetonationFxSystem : Node3D
             {
                 EmitColumnSmoke(i, ref s, dt, cameraPos);
             }
-
-            EmitLayer1FlashAndCore(in s, sunElev, ref flashCount);
         }
 
         ActiveSlotCount = activeSlots;
@@ -370,19 +370,18 @@ public sealed partial class DetonationFxSystem : Node3D
         bool anyPlumes = false;
         int plumeCount = UpdatePlumes(dt, sunElev, ref anyPlumes);
         VisiblePlumeCount = plumeCount;
-        VisibleFlashCount = flashCount;
+        VisibleFlashCount = 0;
 
-        if (activeSlots > 0 || anyPlumes)
+        if (activeSlots > 0 || anyPlumes || _secondaryFireCount > 0)
         {
             UpdateLightingUniforms(sunElev);
         }
 
         CommitPool(_plumeMm, _plumeNode, _plumeBuffer, plumeCount);
-        CommitPool(_flashMm, _flashNode, _flashBuffer, flashCount);
         UpdateFlashLights(activeSlots, sunElev);
 
         UpdatePartials(dt, sunElev, origin, cameraPos, activeSlots);
-        UpdateShockwaves(activeSlots);
+        UpdateShockwaves(activeSlots, sunElev);
         UpdateDebris(dt, sunElev);
         UpdateWaterPlumes(dt, sunElev, activeSlots);
         UpdateCraters(origin);
@@ -402,18 +401,22 @@ public sealed partial class DetonationFxSystem : Node3D
             altM = grid.Z;
         }
 
-        ImpactMediumKind medium = _classifier.Classify(rawEvt.Medium, eastM, northM, altM, in _surfaceWeather);
+        ImpactMediumKind medium = BypassClassifierForShowcase
+            ? rawEvt.Medium
+            : _classifier.Classify(rawEvt.Medium, eastM, northM, altM, in _surfaceWeather);
         DetonationEvent evt = rawEvt with { Medium = medium };
 
-        bool isCoastal = _classifier.IsCoastalAt(eastM, northM, altM);
-        double effHumidity = DetonationFxModel.ComputeAmbientRelativeHumidity(
-            _surfaceWeather.Wetness > 0.05 ? _surfaceWeather.Wetness : 0.0,
-            SkyAtmosphereModel.Current.OvercastFactor,
-            _surfaceWeather.Wetness,
-            _classifier.IsDesertRegion,
-            isCoastal);
+        bool isCoastal = !BypassClassifierForShowcase && _classifier.IsCoastalAt(eastM, northM, altM);
+        double effHumidity = ShowcaseHumidityOverride >= 0.0
+            ? Math.Clamp(ShowcaseHumidityOverride, 0.0, 1.0)
+            : DetonationFxModel.ComputeAmbientRelativeHumidity(
+                _surfaceWeather.Wetness > 0.05 ? _surfaceWeather.Wetness : 0.0,
+                SkyAtmosphereModel.Current.OvercastFactor,
+                _surfaceWeather.Wetness,
+                _classifier.IsDesertRegion,
+                isCoastal);
         // Honor caller-supplied higher humidity override if present.
-        if (_relativeHumidity > effHumidity)
+        if (ShowcaseHumidityOverride < 0.0 && _relativeHumidity > effHumidity)
         {
             effHumidity = _relativeHumidity;
         }
@@ -516,15 +519,15 @@ public sealed partial class DetonationFxSystem : Node3D
                     slotIdx,
                     new Vector3(MathF.Cos(theta) * r, (0.18f + NextFloat() * 0.34f) * coreDia, MathF.Sin(theta) * r),
                     new Vector3(MathF.Cos(theta) * cosE * spd * 0.35f, MathF.Sin(elev) * spd * 0.45f, MathF.Sin(theta) * cosE * spd * 0.35f),
-                    lifetime: (float)p.FireballDurationSec * (0.78f + NextFloat() * 0.42f),
-                    startScale: coreDia * (0.48f + NextFloat() * 0.25f) * (lodScale < 0.7f ? 1.35f : 1.0f),
-                    endScale: coreDia * (0.95f + NextFloat() * 0.45f),
+                    lifetime: (float)p.FireballDurationSec * (0.85f + NextFloat() * 0.45f),
+                    startScale: coreDia * (0.68f + NextFloat() * 0.35f) * (lodScale < 0.7f ? 1.35f : 1.0f),
+                    endScale: coreDia * (1.28f + NextFloat() * 0.52f),
                     drag: 1.9f,
-                    buoyancy: p.IsFuelFire ? 2.8f : 1.9f,
+                    buoyancy: p.IsFuelFire ? 2.8f : 2.1f,
                     curlFreq: 0.9f + NextFloat() * 0.7f,
                     curlAmp: 0.45f * scaleRef,
                     kind: 2.0f,
-                    opacity: 0.92f,
+                    opacity: 0.94f,
                     p.FireCoreRgb,
                     isCap: false);
             }
@@ -533,32 +536,32 @@ public sealed partial class DetonationFxSystem : Node3D
         // 2. Surface-tinted base ejecta/dust skirt (kind = 1).
         if (p.PlumeCapRadiusM > 0.5 || p.EventKindIsKinetic(in s.Event))
         {
-            int skirtBase = p.EventKindIsKinetic(in s.Event) ? 10 : 28;
-            int skirtCount = Math.Max(6, (int)MathF.Round(skirtBase * lodScale));
-            float skirtR = p.EventKindIsKinetic(in s.Event) ? 2.2f : Math.Max(3.0f, (float)p.PlumeCapRadiusM * 0.32f);
+            int skirtBase = p.EventKindIsKinetic(in s.Event) ? 14 : 42;
+            int skirtCount = Math.Max(8, (int)MathF.Round(skirtBase * lodScale));
+            float skirtR = p.EventKindIsKinetic(in s.Event) ? 2.6f : Math.Max(3.6f, (float)p.PlumeCapRadiusM * 0.44f);
             float coneMin = (float)(p.EjectaConeMinDeg * Math.PI / 180.0);
             float coneMax = (float)(p.EjectaConeMaxDeg * Math.PI / 180.0);
             for (int i = 0; i < skirtCount; i++)
             {
                 float theta = NextFloat() * Mathf.Tau;
                 float elev = i < skirtCount / 2
-                    ? 0.08f + NextFloat() * 0.36f
+                    ? 0.12f + NextFloat() * 0.48f
                     : Mathf.Lerp(coneMin, coneMax, NextFloat());
                 float cosE = MathF.Cos(elev);
-                float spd = (2.8f + NextFloat() * 5.2f) * scaleRef * (p.EventKindIsKinetic(in s.Event) ? 0.8f : 1.15f);
+                float spd = (4.2f + NextFloat() * 8.4f) * scaleRef * (p.EventKindIsKinetic(in s.Event) ? 0.8f : 1.25f);
                 SpawnPlume(
                     slotIdx,
-                    new Vector3(MathF.Cos(theta) * skirtR * NextFloat(), 0.4f + NextFloat() * 1.1f * scaleRef, MathF.Sin(theta) * skirtR * NextFloat()),
+                    new Vector3(MathF.Cos(theta) * skirtR * (0.15f + 0.85f * NextFloat()), 0.5f + NextFloat() * 1.8f * scaleRef, MathF.Sin(theta) * skirtR * (0.15f + 0.85f * NextFloat())),
                     new Vector3(MathF.Cos(theta) * cosE * spd, MathF.Sin(elev) * spd, MathF.Sin(theta) * cosE * spd),
-                    lifetime: p.EventKindIsKinetic(in s.Event) ? (1.6f + NextFloat() * 1.4f) : (4.2f + NextFloat() * 3.8f) * Math.Clamp(scaleRef / 3.0f, 0.7f, 2.2f),
-                    startScale: Math.Max(1.8f, skirtR * 0.42f) * (lodScale < 0.7f ? 1.4f : 1.0f),
-                    endScale: Math.Max(5.0f, skirtR * 1.55f),
-                    drag: 1.30f,
-                    buoyancy: -2.4f,
+                    lifetime: p.EventKindIsKinetic(in s.Event) ? (1.8f + NextFloat() * 1.5f) : (4.8f + NextFloat() * 4.0f) * Math.Clamp(scaleRef / 3.0f, 0.75f, 2.2f),
+                    startScale: Math.Max(3.4f, skirtR * 0.78f) * (lodScale < 0.7f ? 1.4f : 1.0f),
+                    endScale: Math.Max(9.0f, skirtR * 2.15f),
+                    drag: 1.65f,
+                    buoyancy: -2.0f,
                     curlFreq: 0.55f + NextFloat() * 0.55f,
-                    curlAmp: 0.55f * scaleRef,
+                    curlAmp: 0.65f * scaleRef,
                     kind: 1.0f,
-                    opacity: 0.74f + NextFloat() * 0.16f,
+                    opacity: 0.82f + NextFloat() * 0.14f,
                     p.DustLit,
                     isCap: false);
             }
@@ -567,27 +570,27 @@ public sealed partial class DetonationFxSystem : Node3D
         // 3. Initial rising plume cap seed puffs.
         if (p.PlumeHeightM > 1.0 && p.PlumeLifetimeSec > 0.5)
         {
-            int capCount = Math.Max(8, (int)MathF.Round(24 * lodScale));
+            int capCount = Math.Max(10, (int)MathF.Round(28 * lodScale));
             float capR = (float)p.PlumeCapRadiusM;
             float kind = p.HasAluminizedStreaks ? 3.0f : 0.0f;
             for (int i = 0; i < capCount; i++)
             {
                 float theta = NextFloat() * Mathf.Tau;
-                float r = capR * (0.08f + NextFloat() * 0.25f);
-                float riseSpd = (float)(p.PlumeHeightM / Math.Max(p.PlumeLifetimeSec * 0.30, 3.0)) * (0.85f + NextFloat() * 0.35f);
+                float r = capR * (0.08f + NextFloat() * 0.30f);
+                float riseSpd = (float)(p.PlumeHeightM / Math.Max(p.PlumeLifetimeSec * 0.28, 2.8)) * (0.85f + NextFloat() * 0.38f);
                 SpawnPlume(
                     slotIdx,
-                    new Vector3(MathF.Cos(theta) * r, (0.4f + NextFloat() * 1.8f) * scaleRef, MathF.Sin(theta) * r),
-                    new Vector3(MathF.Cos(theta) * riseSpd * 0.22f, riseSpd, MathF.Sin(theta) * riseSpd * 0.22f),
-                    lifetime: (float)p.PlumeLifetimeSec * (0.72f + NextFloat() * 0.28f),
-                    startScale: Math.Max(2.2f, capR * 0.34f) * (lodScale < 0.7f ? 1.45f : 1.0f),
-                    endScale: Math.Max(7.0f, capR * 1.05f),
-                    drag: 0.42f,
+                    new Vector3(MathF.Cos(theta) * r, (0.6f + NextFloat() * 2.4f) * scaleRef, MathF.Sin(theta) * r),
+                    new Vector3(MathF.Cos(theta) * riseSpd * 0.26f, riseSpd, MathF.Sin(theta) * riseSpd * 0.26f),
+                    lifetime: (float)p.PlumeLifetimeSec * (0.74f + NextFloat() * 0.26f),
+                    startScale: Math.Max(3.6f, capR * 0.56f) * (lodScale < 0.7f ? 1.45f : 1.0f),
+                    endScale: Math.Max(9.5f, capR * 1.18f),
+                    drag: 0.45f,
                     buoyancy: (float)(p.PlumeHeightM / Math.Max(p.PlumeLifetimeSec * 1.8, 12.0)),
                     curlFreq: 0.48f + NextFloat() * 0.52f,
-                    curlAmp: Math.Max(0.4f, capR * 0.09f),
+                    curlAmp: Math.Max(0.45f, capR * 0.10f),
                     kind: kind,
-                    opacity: 0.84f + NextFloat() * 0.12f,
+                    opacity: 0.88f + NextFloat() * 0.10f,
                     p.SmokeLit,
                     isCap: true);
             }
@@ -623,7 +626,7 @@ public sealed partial class DetonationFxSystem : Node3D
                 new Vector3(MathF.Cos(theta) * r, 0.6f + NextFloat() * 1.4f, MathF.Sin(theta) * r),
                 new Vector3(MathF.Cos(theta) * riseSpd * 0.10f, riseSpd, MathF.Sin(theta) * riseSpd * 0.10f),
                 lifetime: (float)p.PlumeLifetimeSec * Mathf.Lerp(0.75f, 0.48f, frac),
-                startScale: Math.Max(1.8f, stemR * 1.35f) * (lodScale < 0.7f ? 1.45f : 1.0f),
+                startScale: Math.Max(2.8f, stemR * 1.75f) * (lodScale < 0.7f ? 1.45f : 1.0f),
                 endScale: Math.Max(5.5f, capR * 0.78f),
                 drag: 0.38f,
                 buoyancy: (float)(p.PlumeHeightM / Math.Max(p.PlumeLifetimeSec * 2.4, 15.0)),
@@ -636,25 +639,7 @@ public sealed partial class DetonationFxSystem : Node3D
         }
     }
 
-    private void EmitLayer1FlashAndCore(in DetonationSlot s, float sunElev, ref int flashCount)
-    {
-        ref readonly DetonationFxProfile p = ref s.Profile;
-        if (p.FlashDurationSec > 0.0 && s.Age < p.FlashDurationSec * 2.2 && flashCount < MaxCoreFlashQuads)
-        {
-            float fFrac = (float)(s.Age / (p.FlashDurationSec * 2.2));
-            float size = (float)Math.Max(p.FireballDiameterM * 1.55, p.FlashRadiusM * 0.30)
-                * Mathf.Lerp(0.75f, 1.35f, fFrac);
-            float intensity = (1.0f - fFrac) * (1.0f - fFrac)
-                * (1.0f + 0.6f * CombatLightingModel.ComputeNightFactor(sunElev));
-            Vector3 pos = s.BasePos + s.UpAxis * (size * 0.28f);
-            WriteInstance(
-                _flashBuffer, ref flashCount, pos,
-                s.EastAxis * size, s.UpAxis * size, s.NorthAxis * size,
-                (float)p.FlashRgb.R, (float)p.FlashRgb.G, (float)p.FlashRgb.B, 1.0f,
-                fFrac * 0.35f, 1.0f, s.Seed, Math.Clamp(intensity * 1.45f, 0.0f, 3.0f));
-        }
-    }
-
+    // Layer 1 spherical actinic flash is rendered by DetonationFxSystem.Shockwave (mode 2).
     private void SpawnPlume(
         int slotIdx,
         Vector3 localPos,
@@ -1022,7 +1007,7 @@ public sealed partial class DetonationFxSystem : Node3D
             UpdateCraterSunUniforms(sunDir, sunCol, sunEn, skyHor, skyTop);
         }
 
-        if (_flashMaterial is not null)
+        if (_flashMaterial is not null && _secondaryFireCount > 0)
         {
             _flashMaterial.SetShaderParameter(FireTimeParam, (float)(_fxTime % 1000.0));
             _flashMaterial.SetShaderParameter(NightFactorParam, CombatLightingModel.ComputeNightFactor(sunElev));
@@ -1145,7 +1130,7 @@ public sealed partial class DetonationFxSystem : Node3D
 
     partial void EnsureShockwaveResources(Aabb bounds);
     partial void ResetShockwaves();
-    partial void UpdateShockwaves(int activeSlots);
+    partial void UpdateShockwaves(int activeSlots, float sunElev);
     partial void UpdateShockwaveSunUniforms(Vector3 sunDir, Color sunCol, float sunEn, Color skyHor, Color skyTop);
 
     partial void EnsureDebrisResources(Aabb bounds);

@@ -81,8 +81,8 @@ void fragment() {
 		discard;
 	}
 
-	vec3 sun_light = sun_color * clamp(sun_energy / 1.4, 0.34, 1.15);
-	vec3 sky_amb = mix(sky_horizon, sky_top, 0.25) * 0.48;
+	vec3 sun_light = sun_color * clamp(sun_energy / 1.4, 0.03, 1.15);
+	vec3 sky_amb = mix(sky_horizon, sky_top, 0.25) * 0.48 * mix(0.12, 1.0, smoothstep(0.0, 0.28, sun_energy));
 	vec3 spray_lit = vec3(0.92, 0.96, 1.0) * (sun_light * 0.78 + sky_amb * 0.55);
 	vec3 spray_shadow = vec3(0.40, 0.48, 0.53) * (0.45 + 0.55 * sky_amb * 1.9);
 
@@ -133,21 +133,24 @@ void fragment() {
 		col = vent_col;
 		alpha = mask * env * op * 0.58;
 	} else {
-		// 3: Persistent concentric white surface foam ring.
+		// 3: Persistent concentric white surface foam ring (Cartesian FBM — zero atan pinch/seam).
 		vec2 p = (UV - 0.5) * 2.0;
 		float r = length(p);
 		if (r >= 1.0) discard;
-		float ang = atan(p.y, p.x);
-		float n1 = vnoise(vec2(ang * 3.82 + seed * 15.1, r * 7.5 - age * 1.8));
-		float n2 = vnoise(p * 9.5 + vec2(n1 * 0.9, seed * 21.7));
-		float foam_noise = n1 * 0.55 + n2 * 0.45;
+		vec2 wp = p * 3.8 + vec2(seed * 15.1, -seed * 9.3);
+		float n1 = vnoise(wp);
+		float n2 = vnoise(wp * 2.35 + vec2(n1 * 1.15 - 0.5, -age * 1.4));
+		float n3 = vnoise(wp * 5.2 + vec2(-n2 * 0.85, n1 * 0.90 + age * 0.8));
+		float foam_noise = n1 * 0.46 + n2 * 0.34 + n3 * 0.20;
 
-		float outer_ring = smoothstep(mix(0.45, 0.70, age), mix(0.75, 0.88, age), r)
-			* (1.0 - smoothstep(0.86, 0.99, r));
-		float inner_slick = (1.0 - smoothstep(0.0, 0.72, r)) * (1.0 - age) * 0.52 * foam_noise;
+		float rw = r + (n1 - 0.5) * 0.14 + (n2 - 0.5) * 0.08;
+		float outer_ring = smoothstep(mix(0.42, 0.66, age), mix(0.68, 0.84, age), rw)
+			* (1.0 - smoothstep(0.76, 0.98, rw));
+		float froth = smoothstep(0.24, 0.80, foam_noise);
+		float inner_slick = (1.0 - smoothstep(0.04, 0.78, rw)) * (1.0 - age * 0.72) * 0.44 * froth;
 		float env = smoothstep(0.0, 0.03, age) * (1.0 - smoothstep(0.38, 1.0, age));
-		col = mix(spray_shadow, spray_lit, 0.75 + 0.25 * foam_noise);
-		alpha = (outer_ring * (0.55 + 0.45 * foam_noise) + inner_slick) * env * op;
+		col = mix(spray_shadow, spray_lit, 0.72 + 0.28 * foam_noise);
+		alpha = (outer_ring * froth * 0.86 + inner_slick) * env * op;
 	}
 
 	float scene_raw = texture(depth_texture, SCREEN_UV).r;

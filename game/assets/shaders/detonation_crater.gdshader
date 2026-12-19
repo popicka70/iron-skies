@@ -1,13 +1,14 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
+render_mode blend_mix, depth_draw_never, depth_test_disabled, cull_front, unshaded, shadows_disabled;
 
-// Spec 0057 Layer 6a: Surface-aware procedural bomb craters & runway spall marks.
+// Spec 0057 Layer 6a: Surface-aware depth-projected BoxMesh bomb craters & runway spall marks.
 // Project-original shader (LICENSE-ASSETS.md).
 // INSTANCE_CUSTOM: r = style (1 = SoilPit, 2 = SandBowl, 3 = SnowPit, 4 = ConcreteSpall),
 //                  g = seed (0..1),
 //                  b = depth/rim intensity (0..1),
 //                  a = opacity (0..1).
 
+uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
 uniform vec3 sun_dir = vec3(-0.426, 0.669, 0.609);
 uniform vec3 sun_color : source_color = vec3(1.0, 1.0, 1.0);
 uniform float sun_energy = 1.4;
@@ -18,6 +19,7 @@ varying vec4 v_custom;
 varying vec3 v_tangent_x;
 varying vec3 v_tangent_y;
 varying vec3 v_up;
+varying mat4 v_inv_model;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
@@ -37,9 +39,10 @@ float vnoise(vec2 p) {
 
 void vertex() {
 	v_custom = INSTANCE_CUSTOM;
+	v_inv_model = inverse(MODEL_MATRIX);
 	v_tangent_x = normalize(MODEL_MATRIX[0].xyz);
-	v_tangent_y = normalize(MODEL_MATRIX[1].xyz);
-	v_up = normalize(MODEL_MATRIX[2].xyz);
+	v_up = normalize(MODEL_MATRIX[1].xyz);
+	v_tangent_y = normalize(MODEL_MATRIX[2].xyz);
 }
 
 void fragment() {
@@ -51,7 +54,23 @@ void fragment() {
 		discard;
 	}
 
-	vec2 p = (UV - 0.5) * 2.0;
+	float scene_raw = texture(depth_texture, SCREEN_UV).r;
+	if (scene_raw <= 1e-4) {
+		discard;
+	}
+	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, scene_raw);
+	vec4 view_pos = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+	if (abs(view_pos.w) <= 1e-6) {
+		discard;
+	}
+	view_pos.xyz /= view_pos.w;
+	vec4 world_pos = INV_VIEW_MATRIX * vec4(view_pos.xyz, 1.0);
+	vec3 local_p = (v_inv_model * world_pos).xyz;
+	if (abs(local_p.x) > 0.5 || abs(local_p.y) > 0.5 || abs(local_p.z) > 0.5) {
+		discard;
+	}
+	vec2 p = vec2(local_p.x, local_p.z) * 2.0;
+	float y_fade = 1.0 - smoothstep(0.32, 0.50, abs(local_p.y));
 	float ang = atan(p.y, p.x);
 	float r_raw = length(p);
 	if (r_raw >= 1.0) {
@@ -79,8 +98,8 @@ void fragment() {
 	vec3 n_world = normalize(v_up + (v_tangent_x * dir2.x + v_tangent_y * dir2.y) * slope);
 	vec3 sun_n = normalize(sun_dir);
 	float ndl = clamp(dot(n_world, sun_n), 0.0, 1.0);
-	vec3 light = sun_color * clamp(sun_energy / 1.4, 0.25, 1.15) * (0.28 + 0.72 * ndl)
-		+ mix(sky_horizon, sky_top, 0.35) * 0.26;
+	vec3 light = sun_color * clamp(sun_energy / 1.4, 0.03, 1.15) * (0.28 + 0.72 * ndl)
+		+ mix(sky_horizon, sky_top, 0.35) * 0.26 * mix(0.12, 1.0, smoothstep(0.0, 0.28, sun_energy));
 
 	vec3 pit_col;
 	vec3 rim_col;
@@ -116,7 +135,7 @@ void fragment() {
 
 	vec3 albedo = mix(apron_col, rim_col, clamp(rim_mask * 1.25, 0.0, 1.0));
 	albedo = mix(albedo, pit_col, clamp(pit_mask * 1.15, 0.0, 1.0));
-	float alpha = base_alpha * op;
+	float alpha = base_alpha * op * y_fade;
 	if (alpha <= 0.006) {
 		discard;
 	}

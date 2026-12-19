@@ -102,7 +102,10 @@ public partial class Main : Node3D
             {
                 _structureDamageFx.SetKindleDelaySeconds(_sessionDestructionState.ActiveKindleDelaySeconds);
             }
-            _detonationFx.UpdateFx(delta, _renderOrigin, _camera.GlobalPosition);
+            if (_detonationShowcaseDir is null)
+            {
+                _detonationFx.UpdateFx(delta, _renderOrigin, _camera.GlobalPosition);
+            }
         }
         if (_allocProbeRecording)
         {
@@ -245,6 +248,11 @@ public partial class Main : Node3D
         if (_demoStrafeImpactsMode is not null && !ShouldSuppressDemoStrafeImpacts())
         {
             UpdateDemoStrafeImpacts();
+        }
+
+        if (_detonationShowcaseDir is not null || _detonationBench)
+        {
+            UpdateDetonationShowcase();
         }
 
         UpdateAudioFromScene(delta);

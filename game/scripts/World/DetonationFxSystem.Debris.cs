@@ -108,30 +108,35 @@ public sealed partial class DetonationFxSystem
             }
         }
 
-        // Primary ballistic clod / masonry / timber / snow debris with trailing dust whips.
+        // Primary ballistic clod / masonry / timber / snow debris with soft feathery dust whips.
         int clodCount = p.IsThermite ? count / 4 : count;
+        float spreadR = Math.Max(1.8f, (float)p.PlumeCapRadiusM * 0.24f);
+        float clodYieldScale = Math.Clamp(yieldPow * 0.85f, 0.72f, 1.50f);
         for (int i = 0; i < clodCount; i++)
         {
             float az = NextFloat() * Mathf.Tau;
             float elev = Mathf.Lerp(coneMin, coneMax, NextFloat());
             float cosE = MathF.Cos(elev);
-            float spd = (24.0f + NextFloat() * 58.0f) * yieldPow;
-            if (s.Event.IsBuriedOrInterior) spd *= 1.18f;
+            // Skew speeds so dense lower lobes billow outward while only a few fast clods spear higher.
+            float speedSample = MathF.Pow(NextFloat(), 1.35f);
+            float spd = (11.0f + speedSample * 30.0f) * clodYieldScale;
+            if (s.Event.IsBuriedOrInterior) spd *= 1.22f;
             var vel = new Vector3(
                 MathF.Cos(az) * cosE * spd + biasE,
                 MathF.Sin(elev) * spd,
                 MathF.Sin(az) * cosE * spd + biasN);
-            var startPos = new Vector3(MathF.Cos(az) * 0.9f, 0.6f + NextFloat() * 1.2f, MathF.Sin(az) * 0.9f);
-            float shade = 0.78f + NextFloat() * 0.42f;
+            float rOff = spreadR * (0.35f + NextFloat() * 0.95f);
+            var startPos = new Vector3(MathF.Cos(az) * rOff, 0.5f + NextFloat() * 2.6f, MathF.Sin(az) * rOff);
+            float shade = 0.76f + NextFloat() * 0.38f;
             PushDebris(
                 slotIdx, startPos, vel,
-                lifetime: 1.8f + NextFloat() * 2.8f + yieldPow * 0.4f,
-                width: (0.48f + NextFloat() * 0.72f) * Math.Clamp(yieldPow, 0.65f, 1.9f),
-                drag: 0.24f + NextFloat() * 0.22f,
-                maxWhipLen: (7.5f + NextFloat() * 14.0f) * Math.Clamp(yieldPow, 0.65f, 1.8f),
-                trailLagSec: 0.24f + NextFloat() * 0.20f,
+                lifetime: 1.6f + NextFloat() * 2.4f + yieldPow * 0.35f,
+                width: (0.95f + NextFloat() * 1.40f) * Math.Clamp(yieldPow, 0.68f, 1.65f),
+                drag: 0.48f + NextFloat() * 0.42f,
+                maxWhipLen: (4.5f + NextFloat() * 8.5f) * Math.Clamp(yieldPow, 0.65f, 1.45f),
+                trailLagSec: 0.18f + NextFloat() * 0.16f,
                 kind: 0.0f,
-                opacity: 0.78f + NextFloat() * 0.18f,
+                opacity: 0.40f + NextFloat() * 0.24f,
                 (float)p.DustLit.R * shade,
                 (float)p.DustLit.G * shade,
                 (float)p.DustLit.B * shade);

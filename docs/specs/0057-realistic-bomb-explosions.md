@@ -1,6 +1,6 @@
 # 0057 — Realistic bomb explosions, shockwaves, debris, plumes & secondary fires
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-19
 **Area:** rendering, combat, flight-model, net, audio, docs
 
@@ -12,10 +12,12 @@ Replace Iron Skies' uniform, surface-blind detonation puffs with a unified, phys
 
 ## Current State
 
-- [`StoreSystem.cs`](../../src/IronSkies.FlightModel/Combat/StoreSystem.cs) emits a 3-field `DetonationEvent(Vec3 Position, double Radius, double ExplosiveKg)` with no warhead class, filler chemistry, impact medium, impact velocity, or buried/delay state; full drop tanks are treated as inert (`Inert = station.Store.IsDropTank`).
-- [`StoreDefinition.cs`](../../src/IronSkies.FlightModel/Combat/StoreDefinition.cs) and [`stores.json`](../../game/assets/stores/stores.json) hold `24` stores (`16` explosive, `8` drop tanks) without `warheadType`/`explosiveType`, AP/SAP delayed-fuze bombs, or incendiary bombs.
-- [`StoreVisual.cs`](../../game/scripts/StoreVisual.cs) (`1,261 / 1,300` ratchet lines) clamps `blastScale = Clamp(Radius / 15.0, 0.55, 1.8)` (crushing `1,360 kg` `uk-hc-4000` to `1.8×`), runs `2.60 s` steady-fire tongues (`structure_fire.gdshader`), emits only `12` tiny embers with zero ballistic debris/whips, zero shockwave/Wilson cloud, identical brown dirt + static `scorch.png` decals on water/concrete/snow, `+0.55` hard-coded east wind, `20 s` plume lifetime, and per-frame `MultiMesh.SetInstanceTransform` calls.
-- [`StructureDamageFx.cs`](../../game/scripts/World/StructureDamageFx.cs) (`1,021` lines) duplicates remote multiplayer bursts (`5.5 s`, `12` puffs, `<= 2.0×`) from the `35 B` `TypeStructDetonation` packet ([`DestructionNetProtocol.cs`](../../src/IronSkies.FlightModel/Net/DestructionNetProtocol.cs)). [`WorldDestructionState.cs`](../../src/IronSkies.FlightModel/World/WorldDestructionState.cs) ignites buildings instantaneously with no kindling ramp, warhead incendiary factor, weather modulation, or non-building secondary fires (forests or fuel pools).
+All Waves 0–5 are implemented and verified across single-player and multiplayer (flat and `--globe`):
+
+- **Store metadata, events & scaling core:** `StoreDefinition.cs`/`StoreLoader.cs` carry `WarheadClass`, `ExplosiveFillerKind`, and `ImpactMediumKind`; `stores.json` now holds `27` historical stores (adding `uk-sap-500`, `uk-sbc-4lb`, `an-m76-500-inc` plus secondary loadouts in `lancaster-b1`, `mosquito-fb6`, and `b17g`) with existing `explosiveMassKg`/`damageRadiusM` preserved. `StoreSystem.cs` emits enriched `DetonationEvent` plus a zero-alloc `_impactFxEvents[]` ring (`FuelDeflagration`/`KineticImpact`, keeping `DetonationCount` strictly explosive) and handles delayed-fuze ground entry. `DetonationFxModel.cs` implements Hopkinson–Cranz scaling and `SurfaceFlammabilityModel.cs` gates delayed secondary fires (`2.5–15 s` kindling ramp) by warhead incendiary factor and weather wetness/rain/snow.
+- **Unified renderer:** `DetonationFxSystem` (+ `.Shockwave.cs`, `.Debris.cs`, `.Water.cs`, `.Craters.cs`, `.SecondaryFires.cs`) replaces split bursts in `StoreVisual.cs` (shrunk **`1,261 -> 490` lines**, pruned from `file_size_baseline.json`) and `StructureDamageFx.cs`. Uses bulk row-major `MultiMesh.Buffer` uploads (20 floats/instance), `Visible = false` when idle, pooled `OmniLight3D[6]`, `blast_shockwave.gdshader` (Mach-stem dust scour ring, humidity-gated ragged Wilson dome, spherical actinic flash core), `detonation_debris.gdshader` (ballistic clods/sparks + curved feathery dust whips), upgraded `smoke_plume.gdshader` (`use_palette_tint`, aluminized `Al2O3` oxide streaks, scale-proportional ground fade), `water_plume.gdshader` (Cole/Glasstone spire + Cartesian-FBM foam ring, zero fire/soot/crater), and reverse-Z depth-projected `BoxMesh` `detonation_crater.gdshader` (`<= 128` pooled craters conforming to terrain slopes and `--globe` curvature).
+- **Multiplayer & audio:** `DestructionNetProtocol.DetonationV2.cs` encodes `35 B` legacy / `42 B` extended `TypeStructDetonation` packets; `DetonationAudioSynth.cs` + `DetonationAudio.cs` synthesize `d / 343 m/s` speed-of-sound delayed yield/medium-keyed booms.
+- **Verification:** `dotnet test` Release **`3,029/3,029`** passed; `check_licenses.py` OK; `check_file_sizes.py` OK (`928` files, `37` baselined); `check_takeoffs.py` **`27/27` OK**; `./tools/net_smoke_test.sh 7801` PASSED; `./tools/run_gates.sh --only alloc` PASS (`frames=726`, `avg_b_per_frame=745.1`, `physics=0.0`, `visuals=2.2`, `streamers=2.1`, `combat=0.0`, `hud=0.0`, `gc0/1/2=0/0/0`); London `High` `1920x1080` 12-bomb stick (`--detonation-bench`, 90 settle frames): `baseline_gpu_ms=5.664`, `stick12_gpu_ms=5.356`, `stick12_max_gpu_ms=5.783`, `delta_gpu_ms=-0.308` (`max_plumes=1104`, `max_debris=444`, `max_shock=24`, `max_craters=12`, `max_lights=6`, `gc0/1/2=0/0/0`); 12-shot day/night visual showcase (`--detonation-showcase`, incl. `--time-of-day 22`) visually inspected confirming scale progression, `Al2O3` streaks, special warheads/drop-tank fires, medium differentiation, ragged Wilson dome, spherical actinic flash, night illumination, and depth-projected craters (zero crater on water).
 
 ## Requirements and Constraints
 
@@ -49,7 +51,7 @@ Replace Iron Skies' uniform, surface-blind detonation puffs with a unified, phys
 11. [x] **Layer 6b (`SurfaceFlammabilityModel.cs` + delayed secondary fires):** Add `2.5–15 s` blast-snuff kindling ramp on `WorldDestructionState` / `StructureDamageFx` building fires; apply warhead incendiary multiplier (`Incendiary` > `Aluminized`/`HC` > `GP` > `AP`) modulated by `WorldSurfaceWeatherModel` wetness, rain, and snow; add non-building secondary fire emitters for dry woodland/forests (`ForestStreamer.CanopyHeightAt`) and burning fuel/oil pools (oil incendiaries & full drop tanks), with strictly zero persistent fire on water, concrete, wet mud, or snow.
 
 ### Wave 5 — Multiplayer Sync, Acoustic Delay Audio & Visual Verification
-12. [ ] **Net protocol, speed-of-sound audio & visual test harness:** Extend `TypeStructDetonation` (`<= 42 B`, protocol version bump or flag extension in `DestructionNetProtocol`) so remote clients match all warhead/filler/medium/delay cues; add `d / 343 m/s` acoustic arrival delay & yield/medium-keyed audio cues; build multi-size/multi-type/multi-surface visual capture verification across `t = 0.05..60 s` (day & dusk/night), verify `run_gates.sh`, `--only alloc`, London/Normandy GPU budgets, and update L2 wiki pages.
+12. [x] **Net protocol, speed-of-sound audio & visual test harness:** Extend `TypeStructDetonation` (`<= 42 B`, protocol version bump or flag extension in `DestructionNetProtocol`) so remote clients match all warhead/filler/medium/delay cues; add `d / 343 m/s` acoustic arrival delay & yield/medium-keyed audio cues; build multi-size/multi-type/multi-surface visual capture verification across `t = 0.05..60 s` (day & dusk/night), verify `run_gates.sh`, `--only alloc`, London/Normandy GPU budgets, and update L2 wiki pages.
 
 ## Acceptance and Verification
 
@@ -69,8 +71,9 @@ Replace Iron Skies' uniform, surface-blind detonation puffs with a unified, phys
 
 ## Remaining Work
 
-All Wave 0–5 implementation steps (`[ ]`) above.
+None — all Waves 0–5 implemented and verified.
 
 ## Changelog
 
+- 2026-12-19 — Completed Waves 0–5 (`feature/0057-bomb-explosions-impl`): warhead/filler metadata & 3 historical stores, Hopkinson–Cranz `DetonationFxModel`, unified `DetonationFxSystem` (`StoreVisual.cs` `1,261 -> 490`), Mach-stem/Wilson/spherical actinic flash (`blast_shockwave.gdshader`), ballistic debris whips (`detonation_debris.gdshader`), palette/`Al2O3` `smoke_plume.gdshader`, Cole/Glasstone `water_plume.gdshader`, depth-projected `BoxMesh` `detonation_crater.gdshader`, `SurfaceFlammabilityModel` + kindling ramp + secondary fires, `42 B` `DetonationV2` net codec, `d/343 m/s` `DetonationAudioSynth`, and `--detonation-showcase`/`--detonation-bench` verification (`3,029/3,029` tests, `745.1 B/f` alloc / `0.0` sim/combat/HUD, London High 1080p 12-bomb `5.356 ms` / `5.783 ms` max, `0` GCs).
 - 2026-12-18 — Initial proposed spec authored from real-world WW2 bomb explosion physics and visual research ([`bomb-explosions-realism.md`](../research/bomb-explosions-realism.md)).

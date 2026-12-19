@@ -86,26 +86,28 @@ void fragment() {
 	float along = clamp(1.0 - UV.y, 0.0, 1.0);
 	float across = abs(UV.x - 0.5) * 2.0;
 
-	vec3 sun_light = sun_color * clamp(sun_energy / 1.4, 0.30, 1.15);
-	vec3 sky_amb = mix(sky_horizon, sky_top, 0.30) * 0.34;
+	vec3 sun_light = sun_color * clamp(sun_energy / 1.4, 0.03, 1.15);
+	vec3 sky_amb = mix(sky_horizon, sky_top, 0.30) * 0.34 * mix(0.12, 1.0, smoothstep(0.0, 0.28, sun_energy));
 	float fade = smoothstep(0.0, 0.04, age) * (1.0 - smoothstep(0.68, 1.0, age));
 
 	vec3 col;
 	float alpha;
 
 	if (kind < 0.5) {
-		// 0: Ballistic earth/masonry/timber/snow chunk trailing a tapering dust whip.
-		float n = vnoise(vec2(along * 6.5 - age * 2.0 + seed * 19.3, (UV.x - 0.5) * 3.5 + seed * 11.7));
-		float n2 = vnoise(vec2(along * 14.0 + seed * 7.1, UV.x * 6.0));
-		float whip_width = mix(0.95, 0.22, pow(along, 0.72));
-		float body_mask = 1.0 - smoothstep(whip_width * 0.35, whip_width, across);
-		float tail_fade = smoothstep(0.0, 0.30, along) * (0.45 + 0.55 * n);
-		float head_chunk = smoothstep(0.82, 0.94, along) * (1.0 - smoothstep(0.22, 0.55, across));
+		// 0: Ballistic earth/masonry/timber/snow chunk trailing a soft feathery curved dust whip.
+		float n = vnoise(vec2(along * 5.8 - age * 1.8 + seed * 19.3, (UV.x - 0.5) * 3.2 + seed * 11.7));
+		float n2 = vnoise(vec2(along * 12.5 + seed * 7.1, UV.x * 5.0));
+		float bend = (seed - 0.5) * 0.24 * sin(along * 3.14159);
+		float across_w = abs(UV.x - 0.5 + bend + (n - 0.5) * 0.14) * 2.0;
+		float whip_width = mix(0.96, 0.28, pow(along, 0.78));
+		float body_mask = 1.0 - smoothstep(whip_width * 0.18, whip_width, across_w);
+		float tail_fade = smoothstep(0.0, 0.50, along) * smoothstep(0.18, 0.85, n * 0.70 + n2 * 0.30);
+		float head_chunk = smoothstep(0.84, 0.95, along) * (1.0 - smoothstep(0.16, 0.46, across_w));
 
 		vec3 dust_col = v_tint * (sun_light * (0.45 + 0.55 * v_sun_shade) + sky_amb);
-		vec3 chunk_col = v_tint * 0.42 * (sun_light * 0.65 + sky_amb);
+		vec3 chunk_col = v_tint * 0.34 * (sun_light * 0.65 + sky_amb);
 		col = mix(dust_col, chunk_col, head_chunk);
-		alpha = max(body_mask * tail_fade * (0.68 + 0.32 * n2), head_chunk * 1.15) * fade * op;
+		alpha = max(body_mask * tail_fade * 0.82, head_chunk * 1.05) * fade * op;
 	} else {
 		// 1: Hot steel/aluminum casing streak; 2: Thermite/incendiary blazing shower.
 		float width = mix(0.55, 0.14, along);

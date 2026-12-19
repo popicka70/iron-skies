@@ -46,7 +46,7 @@ public sealed partial class DetonationFxSystem
         _craterBuffer = new float[MaxCraters * FloatsPerInstance];
         _craterMm = CreateMultiMesh(
             MaxCraters,
-            new QuadMesh { Size = Vector2.One, Material = _craterMaterial },
+            new BoxMesh { Size = Vector3.One, Material = _craterMaterial },
             bounds);
         _craterNode = CreateMultiMeshNode("DetonationCraters", _craterMm, bounds);
         AddChild(_craterNode);
@@ -124,13 +124,14 @@ public sealed partial class DetonationFxSystem
             ref readonly CraterRecord c = ref _craters[i];
             if (!c.Active) continue;
 
-            ComputeFrame(c.EastM, c.NorthM, c.AltitudeM + 0.10, origin.East, origin.North,
+            ComputeFrame(c.EastM, c.NorthM, c.AltitudeM, origin.East, origin.North,
                 out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
+            float boxH = Math.Clamp(c.DiameterM * 0.65f, 6.0f, 16.0f);
             WriteInstance(
                 _craterBuffer, ref written, pos,
                 eastAxis * c.DiameterM,
-                northAxis * c.DiameterM,
-                upAxis,
+                upAxis * boxH,
+                -northAxis * c.DiameterM,
                 1.0f, 1.0f, 1.0f, 1.0f,
                 c.Style, c.Seed, c.DepthIntensity, c.Opacity);
         }

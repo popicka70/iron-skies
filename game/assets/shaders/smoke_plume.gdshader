@@ -26,6 +26,7 @@ varying vec2 v_sun_2d;
 varying vec2 v_rot_uv;
 varying float v_underglow;
 varying vec3 v_palette;
+varying float v_scale;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -57,6 +58,7 @@ void vertex() {
 	float seed = v_custom.b;
 
 	float scale = length(MODEL_MATRIX[0].xyz);
+	v_scale = scale;
 	vec3 cam_right = INV_VIEW_MATRIX[0].xyz;
 	vec3 cam_up = INV_VIEW_MATRIX[1].xyz;
 	vec3 cam_fwd = INV_VIEW_MATRIX[2].xyz;
@@ -137,8 +139,9 @@ void fragment() {
 	float sunlit = smoothstep(0.14, 0.86, shade_mix);
 
 	// Calibrated lighting for noon and dawn/dusk: never turns white in bright sun or glows at dusk.
-	vec3 sun_light = sun_color * clamp(sun_energy / 1.4, 0.32, 1.0);
-	vec3 sky_amb = mix(sky_horizon, sky_top, 0.28) * 0.30;
+	vec3 sun_light = sun_color * clamp(sun_energy / 1.4, use_palette_tint ? 0.03 : 0.32, 1.0);
+	float amb_night = use_palette_tint ? (smoothstep(0.0, 0.25, sun_energy) * 0.85 + 0.15) : 1.0;
+	vec3 sky_amb = mix(sky_horizon, sky_top, 0.28) * 0.30 * amb_night;
 
 	// Age-based noise erosion: fat coalescing cauliflower lobes early, ragged wispy tendrils late.
 	float fade_in = smoothstep(0.0, 0.035, age);
@@ -232,7 +235,8 @@ void fragment() {
 			float scene_depth = -scene_view.z / scene_view.w;
 			if (scene_depth > 0.0 && scene_depth < 15000.0) {
 				float depth_diff = max(0.0, scene_depth + VERTEX.z);
-				alpha *= smoothstep(0.0, 1.8, depth_diff);
+				float soft_m = use_palette_tint ? clamp(v_scale * 0.35, 1.8, 14.0) : 1.8;
+				alpha *= smoothstep(0.0, soft_m, depth_diff);
 			}
 		}
 	}

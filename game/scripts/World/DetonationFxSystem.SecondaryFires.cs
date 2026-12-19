@@ -95,8 +95,17 @@ public sealed partial class DetonationFxSystem
 
     partial void UpdateSecondaryFires(float dt, float sunElev, RenderOrigin origin)
     {
-        if (_secondaryFireCount <= 0 || _flashMm is null || _flashNode is null)
+        if (_flashMm is null || _flashNode is null)
         {
+            return;
+        }
+        if (_secondaryFireCount <= 0)
+        {
+            if (_flashNode.Visible)
+            {
+                _flashMm.VisibleInstanceCount = 0;
+                _flashNode.Visible = false;
+            }
             return;
         }
 
@@ -165,7 +174,7 @@ public sealed partial class DetonationFxSystem
         }
 
         _secondaryFireCount = alive;
-        if (flashWritten > VisibleFlashCount)
+        if (flashWritten > VisibleFlashCount || _flashNode.Visible)
         {
             VisibleFlashCount = flashWritten;
             CommitPool(_flashMm, _flashNode, _flashBuffer, flashWritten);

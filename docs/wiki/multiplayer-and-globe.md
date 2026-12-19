@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-14
+updated: 2026-12-19
 covers:
   - "game/scripts/MultiplayerMain*.cs"
   - "game/scripts/World/Globe*.cs"
@@ -21,6 +21,7 @@ related_specs:
   - "0025"
   - "0034"
   - "0035"
+  - "0057"
 ---
 
 # Multiplayer & Round-Earth (`--globe`) Boundary
@@ -40,6 +41,7 @@ Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms,
 - **MP feature parity (`C`, `F1/F2/F5`, HUD, crosshair, OpenTrack):** Owner expects identical cockpit ergonomics, eye datums, crosshair rules (`ShouldShowFallbackCrosshair`), settings menus, and OpenTrack support in multiplayer as in single-player.
 - **North Africa & Europe `--globe` expansion (spec 0025):** `--globe` automatically activates for North Africa starts and long continental flights (`europe-1944`), using geodetic terrain/imagery tiles and WGS84 surface curvature (`--globe-terrain-check` verifies placement).
 - **Authoritative 32-part airframe damage (`TypeAirframeDamage = 29`, `ADR-0020`):** Event-driven 42-byte reliable wire frames replicate `AirframeDamageState` masks, 4-bit part integrities, pilot state, and fluid leaks whenever `Revision` changes. Remote MP clients set `AllowIrreversibleStructuralFailure = false` and sync `Part_*`/`Stub_*` + pooled debris from server frames.
+- **Unified bomb detonation sync & acoustic delay ([Spec 0057](../specs/0057-realistic-bomb-explosions.md)):** `DestructionNetProtocol.DetonationV2.cs` keeps `TypeStructDetonation` compact (`35 B` legacy when fields default, `42 B` extended with warhead/filler/medium/buried/fuel/event-kind metadata), broadcasting both explosive `DetonationCount` and `ImpactFxCount` from `NetworkServer.cs`. One `DetonationFxSystem` serves local stores, AI formations, and remote events identically across flat and `--globe` tangent frames (`ICombatFrame.TryWorldToHorizontal`), paired with `d / 343 m/s` speed-of-sound delayed synthesis in `DetonationAudioSynth.cs` / `DetonationAudio.cs`.
 
 ## Key Entry Points
 

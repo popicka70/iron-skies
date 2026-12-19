@@ -227,6 +227,8 @@ public partial class Main : Node3D
 
         _strikeTest = HasUserFlag("--strike-test") || _strikeShotsDir is not null;
         _destructionTest = HasUserFlag("--destruction-test");
+        _detonationShowcaseDir = ReadUserOption("--detonation-showcase");
+        _detonationBench = HasUserFlag("--detonation-bench");
         _bridgeDamTest = HasUserFlag("--bridge-dam-test");
         _visibilityTest = HasUserFlag("--visibility-test");
         _bridgeDamVisualProof = HasUserFlag("--bridge-dam-visual-proof");
