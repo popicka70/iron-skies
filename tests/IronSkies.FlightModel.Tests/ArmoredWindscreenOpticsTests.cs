@@ -319,7 +319,7 @@ public sealed class ArmoredWindscreenOpticsTests
         (Vec3 bl, Vec3 br, Vec3 tr, Vec3 tl) = id switch
         {
             "fw190-a8" => (new Vec3(-0.130, 0.692, -0.728), new Vec3(0.130, 0.692, -0.728),
-                new Vec3(0.112, 0.900, -0.425), new Vec3(-0.112, 0.900, -0.425)),
+                new Vec3(0.112, 0.912, -0.408), new Vec3(-0.112, 0.912, -0.408)),
             "fw190-d9" => (new Vec3(-0.124, 0.696, -0.545), new Vec3(0.124, 0.696, -0.545),
                 new Vec3(0.104, 0.896, -0.225), new Vec3(-0.104, 0.896, -0.225)),
             _ => throw new ArgumentOutOfRangeException(nameof(id), id, "not an Fw 190"),
