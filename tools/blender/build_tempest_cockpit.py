@@ -1516,33 +1516,39 @@ def build_tub_and_spaceframe(c: TempestShowcaseCockpit, ext: dict) -> None:
         for i in range(11):
             c.box("Tread serration", (side * .140, -.040 + i * .056, .047), (.116, .010, .004), "rubber", .0008)
 
-    # Forward Coaming & Matte Black Anti-Glare Cowl Deck sealing y in [+0.535, +0.728] flush to quarter sills!
-    cowl_ys = [0.535 + i * (0.728 - 0.535) / 14.0 for i in range(15)]
+    # Forward Coaming & Matte Black Anti-Glare Cowl Deck sealing y in [+0.515, front_y] flush to windscreen & sills!
+    front_y_ext = ext["front_y"]
+    fx_arm = abs(ext["armour_corners"][0][0])
+    fz_arm = ext["armour_corners"][0][2]
+    cowl_ys = [0.515 + i * (front_y_ext - 0.515) / 14.0 for i in range(15)]
     cowl_rings = []
     for cy in cowl_ys:
         sx, z_s = sill_at(cy)
-        w_out = min(sx + 0.004, tub_wall_x(cy, z_s - 0.015, inset=0.024))
+        w_out = min(sx + 0.002, tub_wall_x(cy, z_s - 0.012, inset=0.018))
+        t_f = (cy - 0.515) / max(1e-5, front_y_ext - 0.515)
         row = []
         for k in range(21):
             u = -1.0 + 2.0 * k / 20.0
             cx = u * w_out
-            t_f = (cy - 0.535) / (0.728 - 0.535)
-            center_z = 0.642 + 0.032 * t_f
-            shoulder_drop = (abs(u) ** 2.1) * max(0.0, center_z - (z_s - 0.006))
+            center_z = 0.642 + (fz_arm - 0.004 - 0.642) * t_f
+            # Keep deck flat-crowned across the armoured windscreen width (|cx| <= fx_arm) at front_y,
+            # then smoothly roll down to the quarter sill outboard — eliminating terrain slits under i==0!
+            u_out = max(0.0, (abs(cx) - fx_arm * 0.92 * t_f) / max(0.04, w_out - fx_arm * 0.92 * t_f))
+            shoulder_drop = (u_out ** 1.8) * max(0.0, center_z - (z_s - 0.004))
             cz = center_z - shoulder_drop
-            cz = max(z_s - 0.014, min(cz, 0.668))
+            cz = max(z_s - 0.012, min(cz, fz_arm - 0.002))
             h_can, _, _, _ = canopy_bvh.ray_cast(Vector((cx, cy, 0.35)), Vector((0.0, 0.0, 1.0)), 1.0)
             if h_can is not None:
-                cz = min(cz, h_can.z - 0.012)
+                cz = min(cz, h_can.z - 0.008)
             ft = fuselage_top_z(cx, cy, fuse_bvh)
             if ft is not None:
-                cz = min(cz, ft - 0.020)
+                cz = min(cz, ft - 0.012)
             row.append((cx, cy, cz))
         cowl_rings.append(row)
     c.skin("Forward anti-glare cowl deck", cowl_rings, "panel", thickness=0.005, smooth=True)
 
-    # Outer fuselage shoulder coaming bridging sill out inside hidden FuselageCenter flank (y <= +0.470, 0 mm outside!)
-    sh_ys = [-1.040 + i * (0.470 - (-1.040)) / 24.0 for i in range(25)]
+    # Outer fuselage shoulder coaming bridging sill out inside hidden FuselageCenter flank (y <= +0.560, 0 mm outside!)
+    sh_ys = [-1.040 + i * (0.560 - (-1.040)) / 26.0 for i in range(27)]
     for side in (-1, 1):
         sh_rings = []
         for sy in sh_ys:
@@ -1850,12 +1856,14 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
     quarters = []
     q_sills: dict[int, list[tuple[float, float, float]]] = {}
     q_shoulders: dict[int, list[tuple[float, float, float]]] = {}
+    q_fronts: dict[int, list[tuple[float, float, float]]] = {}
     for side in (-1, 1):
         foot_pt = Vector(armour_corners[1 if side > 0 else 0])
         top_pt = Vector(armour_corners[2 if side > 0 else 3])
         q_ribs = []
         sill_pts = []
         shoulder_pts = []
+        front_edge_pts = []
         for k in range(15):
             t = k / 14.0
             p_edge = foot_pt.lerp(top_pt, t)
@@ -1869,12 +1877,15 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
                 guess = p_edge.lerp(p_sill, u)
                 snapped = snap_to_bvh((guess.x, y_k, guess.z), ws_bvh)
                 row.append((side * abs(snapped.x), snapped.y, snapped.z))
+            if k == 0:
+                front_edge_pts = list(row)
             sill_pts.append(row[-1])
             shoulder_pts.append(row[0])
             q_ribs.append(row if side > 0 else list(reversed(row)))
         quarters.append(c.skin("Perspex quarter", q_ribs, "glass", smooth=True))
         q_sills[side] = sill_pts
         q_shoulders[side] = shoulder_pts
+        q_fronts[side] = front_edge_pts
     qp_joined = join_cockpit_meshes("QuarterPanes", quarters, c.group)
     qp_joined.data.name = "QuarterPanes"
     c.live.append(qp_joined)
@@ -1947,6 +1958,41 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
             lambda _p, s=side: Vector((-s * 0.78, 0.0, -0.62)).normalized(),
             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
         )
+        # Watertight quarter sill fairing closing q_sills directly into cockpit wall & cowl deck (zero terrain slit!)
+        fuse_bvh = ext["fuselage_bvh"]
+        sill_top = []
+        sill_bot = []
+        for p in q_sills[side]:
+            px, py, pz = p
+            x_t = side * (abs(px) - 0.005)
+            z_b = pz - 0.078
+            ox_bot = fuselage_outer_x(py, min(z_b, 0.58), fuse_bvh) - 0.018
+            x_b = side * min(abs(px) - 0.010, ox_bot)
+            sill_top.append((x_t, py, pz - 0.002))
+            sill_bot.append((x_b, py, z_b))
+        c.skin("Windscreen quarter sill fairing",
+               [sill_top, sill_bot] if side > 0 else [sill_bot, sill_top],
+               "panel", thickness=0.005, smooth=True)
+
+    # Watertight matte-black sealing apron closing the ENTIRE front windscreen & quarter-pane base
+    # from port sill -> c_bl -> c_br -> starboard sill straight down into cowl deck (zero corner slits!)
+    fuse_bvh = ext["fuselage_bvh"]
+    full_front_pts = (
+        list(reversed(q_fronts[-1]))[:-1]
+        + [tuple(c_bl.lerp(c_br, k / 10.0)) for k in range(11)]
+        + q_fronts[1][1:]
+    )
+    apron_top = []
+    apron_bot = []
+    for pt in full_front_pts:
+        px, py, pz = pt[0], pt[1] - 0.004, pt[2] - 0.002
+        px_t = math.copysign(max(0.0, abs(px) - 0.004), px) if abs(px) > 1e-4 else 0.0
+        zb = pz - 0.085
+        ox_b = fuselage_outer_x(py, min(zb, 0.58), fuse_bvh) - 0.018
+        px_b = math.copysign(min(abs(px_t), ox_b), px_t) if abs(px_t) > 1e-4 else 0.0
+        apron_top.append((px_t, py, pz))
+        apron_bot.append((px_b, py - 0.012, zb))
+    c.skin("Windscreen base sealing apron", [apron_top, apron_bot], "panel", thickness=0.005, smooth=True)
 
     # Slim interior rear-view mirror mounted cleanly under curved windscreen top bow (`fore_bow` crown)
     crown_z = float(fore_bow[len(fore_bow) // 2][2])

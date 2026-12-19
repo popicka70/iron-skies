@@ -1675,11 +1675,11 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
     shadows = []
     # Real Mosquito FB VI (DCS & IL-2 refs):
     # - j=1 (windscreen header, y=+1.48): top header ONLY (CrownL/CrownR) — no vertical SideL/SideR drop pillar!
-    # - j=2 (DV/blister divider, y=+1.29): side pillars ONLY (SideL/SideR) — no extra transverse roof hoop 19 cm aft!
+    # - Side-window DV/blister divider sits aft at shoulder station y≈+1.00 (t=0.40 between rings[2] and rings[3]),
+    #   following the exact blown-blister glazing contour with zero transverse overhead hoop.
     for name, j, prof, active_segs in (
         ("Inner WindscreenFoot", 0, light_prof, (("SideL", 0, 2), ("CrownL", 1, 4), ("CrownR", 3, 6), ("SideR", 5, 7))),
         ("Inner Windscreen", 1, bow_prof, (("CrownL", 1, 4), ("CrownR", 3, 6))),
-        ("Inner SideLightFront", 2, light_prof, (("SideL", 0, 2), ("SideR", 5, 7))),
         ("Inner SideLightAft", 3, bow_prof, (("SideL", 0, 2), ("CrownL", 1, 4), ("CrownR", 3, 6), ("SideR", 5, 7))),
         ("Inner RearArch", 4, light_prof, (("SideL", 0, 2), ("CrownL", 1, 4), ("CrownR", 3, 6), ("SideR", 5, 7))),
         ("Inner RearTail", 5, light_prof, (("SideL", 0, 2), ("CrownL", 1, 4), ("CrownR", 3, 6), ("SideR", 5, 7))),
@@ -1692,17 +1692,44 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
             c.swept_section(seg_name, seg_pts, prof, lambda p, cc=ctr: (cc - p).normalized(),
                             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7, 8))
             shadows.append(c.tube(f"CabinShadowCanopy_{seg_name.removeprefix('Inner ')}", seg_pts, .007, "frame", 2))
-            if j in (1, 2, 3):
+            if j in (1, 3):
                 seal_pts = [tuple(Vector(p) + (ctr - Vector(p)).normalized() * 0.005) for p in seg_pts]
                 c.swept_section(f"{seg_name} seal", seal_pts, seal_prof,
                                 lambda p, cc=ctr: (cc - p).normalized(), "rubber", split_deg=35.0)
             # Dome retaining screws placed strictly along authored bow segments (never over omitted spans)
-            if j in (1, 2, 3, 4) and len(seg_pts) >= 4:
+            if j in (1, 3, 4) and len(seg_pts) >= 4:
                 step_s = max(2, len(seg_pts) // 3)
                 for idx in range(1, len(seg_pts) - 1, step_s):
                     p = Vector(seg_pts[idx])
                     in_n = (ctr - p).normalized()
                     c.screw(tuple(p + in_n * (0.022 if prof is bow_prof else 0.018)), .0028, tuple(in_n))
+
+    # Side-window divider pillars at shoulder station y ≈ +1.00 (v = 0.40 along rings[2]..rings[3] blown blister)
+    v_div = 0.40
+    for seg_tag, i_side, s_sign in (("SideL", 0, -1.0), ("SideR", 5, 1.0)):
+        p00, p10 = Vector(rings[2][i_side]), Vector(rings[2][i_side + 1])
+        p01, p11 = Vector(rings[3][i_side]), Vector(rings[3][i_side + 1])
+        n_div = 12
+        seg_pts = []
+        for iu in range(n_div + 1):
+            u = iu / n_div
+            base = (p00 * (1.0 - u) * (1.0 - v_div) + p10 * u * (1.0 - v_div)
+                    + p11 * u * v_div + p01 * (1.0 - u) * v_div)
+            bulge = 0.092 * math.sin(math.pi * u) * math.sin(math.pi * v_div)
+            seg_pts.append((base.x + s_sign * bulge, base.y, base.z))
+        cy_div = seg_pts[0][1]
+        ctr_div = Vector((0.0, cy_div, 0.42))
+        seg_name = f"Inner SideLightFront{seg_tag}"
+        c.swept_section(seg_name, seg_pts, light_prof, lambda p, cc=ctr_div: (cc - p).normalized(),
+                        "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7, 8))
+        shadows.append(c.tube(f"CabinShadowCanopy_{seg_name.removeprefix('Inner ')}", seg_pts, .007, "frame", 2))
+        seal_pts = [tuple(Vector(p) + (ctr_div - Vector(p)).normalized() * 0.005) for p in seg_pts]
+        c.swept_section(f"{seg_name} seal", seal_pts, seal_prof,
+                        lambda p, cc=ctr_div: (cc - p).normalized(), "rubber", split_deg=35.0)
+        for idx in range(2, len(seg_pts) - 2, 4):
+            p = Vector(seg_pts[idx])
+            in_n = (ctr_div - p).normalized()
+            c.screw(tuple(p + in_n * 0.018), .0028, tuple(in_n))
 
     # Longitudinal Sill & Roof Rails segmented per bay (compact cross-section depth < 35 mm)
     for seg_name, j0, j1 in (
@@ -1728,12 +1755,11 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
                     lambda _p: Vector((0.0, 0.0, -1.0)), "frame", split_deg=26.0,
                     flange_mat="flange", flange_edges=(4, 5, 6, 7, 8))
 
-    # Perspex stop fittings along roof rails (clear of pilot sightline; stray overhead grab handle removed)
+    # Aft Perspex stop fittings at k=3 (behind pilot head; protruding k=2 forward rod & overhead grab handle removed)
     for side, j in ((-1, 1), (1, 5)):
-        for k in (2, 3):
-            x, yy, z = rings[k][j]
-            c.rod("Perspex stop fitting", (x - side * .018, yy - .012, z - .014),
-                  (x - side * .018, yy + .012, z - .014), .0065, "steel", 16)
+        x, yy, z = rings[3][j]
+        c.rod("Perspex stop fitting", (x - side * .018, yy - .012, z - .014),
+              (x - side * .018, yy + .012, z - .014), .0065, "steel", 16)
 
     # 4. Watertight Inner Canopy Sill Fairing Skirts & Windscreen Foot Deck Skirt
     skirt_ys = [1.92, 1.72, 1.48, 1.29, 1.05, 0.80, 0.56, 0.36, 0.19, 0.00, -0.21]
