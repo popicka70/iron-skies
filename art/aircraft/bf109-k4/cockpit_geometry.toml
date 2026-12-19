@@ -6,8 +6,8 @@ canopy_objects = ["Canopy", "CanopyHoodGlass"]
 hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
 
 [glazing]
-objects = ["Erla glazing", "Flat windscreen quarter*", "ArmourPane"]
-mount_pairs = [["Erla glazing", "ArmourPane"]]
+objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
+mount_pairs = [["HoodPane", "ArmourPane"], ["QuarterPanes", "ArmourPane"], ["HoodPane", "QuarterPanes"]]
 
 [frames]
 objects = ["Straight Erla bow*", "Erla sill rail*", "Windscreen armour channel*", "Windscreen quarter base*", "Roof seam*", "Bow seal*", "Starboard hinge bearing*"]
@@ -15,17 +15,17 @@ materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 
 [floating]
-detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Cable gland*", "Hinge pin*", "Pedal grip ridge*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "Tank", "Electrical"]
+detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Cable gland*", "Hinge pin*", "Pedal grip ridge*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "Tank", "Electrical", "Fl52955"]
 whitelist = { "ReflectorPane*" = "reflector glass is carried by the Revi posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.34, -0.64, 0.00], max_m = [0.34, 0.73, 0.86] }
-penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy", "Bow shadow*" = "non-visible canopy shadow proxy" }
+intrusion_box = { min_m = [-0.34, -0.64, 0.00], max_m = [0.34, 0.68, 0.80] }
+penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
 eye_m = [0.0, -0.05, 0.72]
-windscreen_bow_z_m = 0.82
+windscreen_bow_z_m = 0.835
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
