@@ -770,8 +770,10 @@ def build_fuselage_and_canopy(exterior, mats):
     _open_grid("CanopyRoofAftDeck", aft_roof_rows, mats["frame"], smooth=False, split_angle_deg=24.0)
 
     # Exterior B-17G windscreen/side-window/eyebrow mullions (mats["frame"] -> ExteriorFrame)
+    # Row 1 spans only j=1..5 (windscreen top header); side windows run cleanly from the single A-pillar (j=1/5) to Row 2.
     for r_idx, rad in ((0, 0.018), (1, 0.018), (2, 0.015), (4, 0.020)):
-        clean_tube(f"CanopyBow_{r_idx}", canopy_grid[r_idx], rad, exterior, mats["frame"], sides=6)
+        bow_pts = canopy_grid[r_idx][1:6] if r_idx == 1 else canopy_grid[r_idx]
+        clean_tube(f"CanopyBow_{r_idx}", bow_pts, rad, exterior, mats["frame"], sides=6)
     for j_idx, rad in ((0, 0.020), (1, 0.018), (3, 0.020), (5, 0.018), (6, 0.020)):
         clean_tube(f"CanopyLong_{j_idx}", [row[j_idx] for row in canopy_grid], rad, exterior, mats["frame"], sides=6)
     for j_idx in (2, 4):
