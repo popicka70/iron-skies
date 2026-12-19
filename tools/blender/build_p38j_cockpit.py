@@ -1472,46 +1472,34 @@ def build_canopy(c: LightningShowcaseCockpit) -> None:
                 in_n = (ctr - p).normalized()
                 c.rivet("Screw head bow rivet", tuple(p + in_n * 0.0213), tuple(in_n), .0021, "frame")
 
-    # Longitudinal window sill rails (j=0, 20) & hinged overhead hood crown rails (j=5, 15) + corner gussets
+    # Longitudinal window sill rails (j=0, 20) — NO hallucinated upper crown rails or blocky corner gussets
+    # (real P-38J/L has only the single horizontal side-window header rail below the open overhead hood).
     for j, rname in (
         (0, "Inner window sill R"),
         (20, "Inner window sill L"),
-        (5, "Inner hood crown rail R"),
-        (15, "Inner hood crown rail L"),
     ):
-        s = 1.0 if j in (0, 5) else -1.0
+        s = 1.0 if j == 0 else -1.0
         raw_pts = [ring[j] for ring in rings]
-        if j in (0, 20):
-            # Extend window sill forward cleanly along quarter pane base to front foot y = +0.760
-            w_f = _interp(CANOPY_WIDTH, WS_FOOT_S) - 0.004
-            b_f = FUSELAGE_TOP(WS_FL[1])
-            raw_pts = [(s * w_f, WS_FL[1], b_f)] + raw_pts
+        # Extend window sill forward cleanly along quarter pane base to front foot y = +0.760
+        w_f = _interp(CANOPY_WIDTH, WS_FOOT_S) - 0.004
+        b_f = FUSELAGE_TOP(WS_FL[1])
+        raw_pts = [(s * w_f, WS_FL[1], b_f)] + raw_pts
         pts = _subdiv(raw_pts, step=0.028)
-        in_dir = Vector((-s * 0.78, 0.0, -0.58 if j in (5, 15) else -0.35)).normalized()
+        in_dir = Vector((-s * 0.78, 0.0, -0.35)).normalized()
         c.swept_section(rname, pts, rail_prof, lambda _p, d=in_dir: d, "frame", split_deg=26.0)
         shadows.append(c.tube(f"CabinShadow {rname}", raw_pts[::3] + [raw_pts[-1]], .007, "frame", 1))
 
-    # Stamped riveted corner gussets tying hood crown rails cleanly into main arch & side window upper rail
-    for j, s_lbl in ((5, "R"), (15, "L")):
-        s = 1.0 if s_lbl == "R" else -1.0
-        gp = Vector(rings[0][j])
-        c.box(f"Inner arch corner gusset {s_lbl}", (gp.x - s * .008, gp.y - .010, gp.z - .010),
-              (.032, .042, .036), "frame", .003)
-
-    # Straight beveled flat windscreen A-pillar mullions + lower screen rebate (ZERO S-kink!)
+    # Straight beveled flat windscreen A-pillar mullions cleanly seated into Inner Screen bow (rings[0][8/12])
+    # and lower flat windscreen rebate (omitting redundant straight top bar whose corners poked past the curved bow)
     for p0, p1, s_dir, mname in (
-        (fr_in, br_in, 1.0, "Inner windscreen mullion R"),
-        (fl_in, bl_in, -1.0, "Inner windscreen mullion L"),
+        (fr_in, Vector(rings[0][8]), 1.0, "Inner windscreen mullion R"),
+        (fl_in, Vector(rings[0][12]), -1.0, "Inner windscreen mullion L"),
     ):
         pts = _subdiv([tuple(p0), tuple(p1)], step=0.028)
         in_dir = Vector((-s_dir * 0.75, -0.38, -0.54)).normalized()
         c.swept_section(mname, pts, light_prof, lambda _p, d=in_dir: d, "frame", split_deg=26.0)
         shadows.append(c.tube(f"CabinShadow {mname}", [tuple(p0), tuple(p1)], .007, "frame", 1))
 
-    # Slim top windscreen header bar (bl_in .. br_in) + lower flat windscreen rebate (fl_in .. fr_in)
-    thin_header_prof = [(u * 0.60, v * 0.55) for u, v in light_prof]
-    c.swept_section("Inner screen upper rebate", _subdiv([tuple(bl_in), tuple(br_in)], step=0.028), thin_header_prof,
-                    lambda _p: Vector((0.0, -0.75, -0.66)).normalized(), "frame", split_deg=26.0)
     rebate_pts = _subdiv([tuple(fl_in), tuple(fr_in)], step=0.028)
     c.swept_section("Inner screen lower rebate", rebate_pts, light_prof,
                     lambda _p: Vector((0.0, -0.70, -0.70)).normalized(), "frame", split_deg=26.0)
@@ -1519,7 +1507,8 @@ def build_canopy(c: LightningShowcaseCockpit) -> None:
         (-0.150 + 0.300 * k / 6, 0.722, 0.628) for k in range(7)
     ], .0045, "copper", 3)
 
-    # Signature P-38 Horizontal Side Window Header Bars & Crossed Diagonal X-Brace Window Straps
+    # Signature P-38 Horizontal Side Window Header Bars & Corner-to-Corner Crossed X-Brace Window Straps
+    strap_prof = [(-0.0045, 0.000), (0.0045, 0.000), (0.0045, 0.0030), (-0.0045, 0.0030)]
     for s_dir, lbl in ((-1.0, "L"), (1.0, "R")):
         y_f, y_a = 0.495, -0.695
         z_hi = 0.715
@@ -1533,18 +1522,31 @@ def build_canopy(c: LightningShowcaseCockpit) -> None:
         c.swept_section(f"Inner window upper rail {lbl}", w_top_pts, light_prof,
                         lambda _p, sd=s_dir: Vector((-sd, 0.0, -0.25)).normalized(), "frame", split_deg=26.0)
         # Vertical window channel divider near aft end
-        x_dv_b = canopy_outer_x(-0.42, 0.512) - 0.014
+        z_dv_b = canopy_section_params(-0.42)[2] + 0.008
+        x_dv_b = canopy_outer_x(-0.42, z_dv_b) - 0.014
         x_dv_t = canopy_outer_x(-0.42, z_hi) - 0.014
-        c.strip(f"Window post divider {lbl}", (s_dir * x_dv_b, -0.42, 0.506),
+        c.strip(f"Window post divider {lbl}", (s_dir * x_dv_b, -0.42, z_dv_b),
                 (s_dir * x_dv_t, -0.42, z_hi), .016, .007, "frame")
-        # Iconic crossed diagonal X-brace straps behind the roll-up side window glass (y in [-0.36, +0.38])
-        y_xf, y_xa = 0.36, -0.36
-        x_bf = canopy_outer_x(y_xf, 0.512) - 0.014
-        x_ba = canopy_outer_x(y_xa, 0.512) - 0.014
-        x_tf = canopy_outer_x(y_xf, z_hi) - 0.014
-        x_ta = canopy_outer_x(y_xa, z_hi) - 0.014
-        c.strip(f"Window X-brace fwd {lbl}", (s_dir * x_bf, y_xf, 0.508), (s_dir * x_ta, y_xa, z_hi), .013, .005, "black")
-        c.strip(f"Window X-brace aft {lbl}", (s_dir * x_ba, y_xa, 0.508), (s_dir * x_tf, y_xf, z_hi), .013, .005, "black")
+        # Authentic slim crossed diagonal X-brace straps anchored corner-to-corner from
+        # Inner Screen bow (y=+0.492) to Window post divider (y=-0.420), hugging the roll-down glass.
+        y_xf, y_xa = 0.492, -0.420
+        z_bf = canopy_section_params(y_xf)[2] + 0.010
+        z_ba = canopy_section_params(y_xa)[2] + 0.010
+        n_seg = 12
+        fwd_pts = []
+        aft_pts = []
+        for k in range(n_seg + 1):
+            t = k / n_seg
+            yy_f = y_xf + (y_xa - y_xf) * t
+            zz_f = z_bf + (z_hi - z_bf) * t
+            fwd_pts.append((s_dir * (canopy_outer_x(yy_f, zz_f) - 0.010), yy_f, zz_f))
+            yy_a = y_xa + (y_xf - y_xa) * t
+            zz_a = z_ba + (z_hi - z_ba) * t
+            aft_pts.append((s_dir * (canopy_outer_x(yy_a, zz_a) - 0.010), yy_a, zz_a))
+        c.swept_section(f"Window X-brace fwd {lbl}", fwd_pts, strap_prof,
+                        lambda _p, sd=s_dir: Vector((-sd, 0.0, 0.0)), "black", split_deg=35.0)
+        c.swept_section(f"Window X-brace aft {lbl}", aft_pts, strap_prof,
+                        lambda _p, sd=s_dir: Vector((-sd, 0.0, 0.0)), "black", split_deg=35.0)
 
     # Aft hood hinges + authentic P-38 10-o'clock / 2-o'clock curved red emergency canopy release levers!
     for k in (5, 8, 12, 15):
