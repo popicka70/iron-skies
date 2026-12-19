@@ -462,6 +462,15 @@ def build_body(exterior, mats):
             f"Expected single closed flight-deck cutout boundary loop, got {len(cutout_edges)} edges"
         )
     bm_vert_by_idx = {v.index: v for e in cutout_edges for v in e.verts}
+    # Clamp forward & side lower flight-deck sill boundary vertices strictly below
+    # ws_foot (0.960..0.975 m) so no jagged fuselage or CanopySillDeck triangles
+    # poke up above the lower windscreen sill in pilot cockpit view.
+    for v in bm_vert_by_idx.values():
+        s_v = COG_S - v.co.y
+        if 3.45 <= s_v <= 4.75 and v.co.z < 1.05:
+            z_cap = 0.950 if s_v <= 4.02 else 0.946
+            if v.co.z > z_cap:
+                v.co.z = z_cap
     start_idx = next(iter(cutout_adj))
     fuse_cutout_loop: list[tuple[float, float, float]] = []
     prev_idx, cur_idx = -1, start_idx
@@ -569,16 +578,18 @@ def build_body(exterior, mats):
     bm_g.free()
 
     # Watertight zippered CanopySillDeck closing ALL Fuselage cutout boundary edges to CanopyGlass perimeter
+    # Lower edge tucks 10 mm below ws_foot (well within the 45 mm CanopyGlass overlap lip) so zero silver
+    # exterior skin rises above the dark lower windscreen frame bar.
     glass_loop = [
-        (-1.021, y(5.08), 0.946 + 0.004),
-        (-1.021, y(4.72), 0.968 + 0.004),
-        (ws_foot[0][0], ws_foot[0][1], ws_foot[0][2] + 0.004),
-        (ws_foot[1][0], ws_foot[1][1], ws_foot[1][2] + 0.004),
-        (ws_foot[2][0], ws_foot[2][1], ws_foot[2][2] + 0.004),
-        (ws_foot[3][0], ws_foot[3][1], ws_foot[3][2] + 0.004),
-        (ws_foot[4][0], ws_foot[4][1], ws_foot[4][2] + 0.004),
-        (1.021, y(4.72), 0.968 + 0.004),
-        (1.021, y(5.08), 0.946 + 0.004),
+        (-1.021, y(5.08), 0.946 - 0.010),
+        (-1.021, y(4.72), 0.968 - 0.010),
+        (ws_foot[0][0], ws_foot[0][1], ws_foot[0][2] - 0.010),
+        (ws_foot[1][0], ws_foot[1][1], ws_foot[1][2] - 0.010),
+        (ws_foot[2][0], ws_foot[2][1], ws_foot[2][2] - 0.010),
+        (ws_foot[3][0], ws_foot[3][1], ws_foot[3][2] - 0.010),
+        (ws_foot[4][0], ws_foot[4][1], ws_foot[4][2] - 0.010),
+        (1.021, y(4.72), 0.968 - 0.010),
+        (1.021, y(5.08), 0.946 - 0.010),
         (0.785, y(5.08), 1.225 - 0.004),
         (0.785, y(4.72), 1.252 - 0.004),
         (ws_top[4][0], ws_top[4][1], ws_top[4][2] - 0.004),

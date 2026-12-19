@@ -1403,20 +1403,16 @@ def build_cabin(c: LiberatorShowcaseCockpit, ext: dict) -> None:
             row.append(_clamp_inside_hull(rx, ry, rz, hull_bvh, margin=0.028))
         roof_rings.append(row)
     c.skin("Overhead cabin roof liner", roof_rings, "paint", thickness=0.006, smooth=True)
-    for ry in (2.82, 3.12, 3.42, 3.60):
+    # Keep aft-only shallow roof ribs tucked flush against Overhead cabin roof liner
+    # (no forward ry=3.60/3.42 rib or protruding Overhead wiring loom L/R hanging over side windows).
+    for ry in (2.82, 3.12):
         rpts = []
         for j in range(11):
             u = -1.0 + 2.0 * j / 10.0
-            rx = u * 0.695
-            tz = hull_top_z(rx, ry, hull_bvh) - 0.025
-            rpts.append(_clamp_inside_hull(rx, ry, tz, hull_bvh, margin=0.036))
-        c.tube("Overhead roof rib", rpts, .0065, "frame", 3)
-    for side in (-1, 1):
-        cpts = [
-            _clamp_inside_hull(side * 0.640, ry, hull_top_z(side * 0.640, ry, hull_bvh) - 0.026, hull_bvh, margin=0.036)
-            for ry in (2.72, 3.04, 3.36, 3.60)
-        ]
-        c.tube(f"Overhead wiring loom {'R' if side > 0 else 'L'}", cpts, .0050, "rubber", 3)
+            rx = u * 0.580
+            tz = hull_top_z(rx, ry, hull_bvh) - 0.023
+            rpts.append(_clamp_inside_hull(rx, ry, tz, hull_bvh, margin=0.028))
+        c.tube("Overhead roof rib", rpts, .0045, "frame", 3)
 
     # 3. Forward Nose Firewall Bulkhead (Y = 4.265) sealing nose deck cleanly behind main panel
     fwd_y = FWD_FIREWALL_Y - 0.025
@@ -2126,17 +2122,6 @@ def build_panel(c: LiberatorShowcaseCockpit, ext: dict) -> None:
     c.rod("Bail-out toggle lever", (bx_bell + 0.022, oh_y - .059, oh_z - 0.002),
           (bx_bell + 0.022, oh_y - .070, oh_z - 0.008), .0022, "alloy", 10)
     c.box("Bail-out switch guard", (bx_bell + 0.022, oh_y - .063, oh_z - 0.002), (.012, .014, .018), "red", .002)
-
-    for side, sfx in ((-1, "L"), (1, "R")):
-        wx = side * 0.340
-        wy = 3.810
-        tz = min(hull_top_z(wx, wy, hull_bvh), hull_top_z(wx, wy + 0.028, hull_bvh))
-        wz = tz - 0.030
-        c.box(f"Wiper motor actuator {sfx}", (wx, wy, wz), (.048, .042, .022), "black", .004)
-        c.rod(f"Wiper drive shaft {sfx}", (wx, wy + 0.018, wz + 0.002),
-              (wx, wy + 0.036, wz + 0.004), .0048, "steel", 10)
-        c.rod(f"Wiper actuator bracket {sfx}", (wx, wy - 0.006, wz + 0.006),
-              (wx, wy - 0.016, hull_top_z(wx, wy - 0.016, hull_bvh) - 0.020), .0050, "frame", 10)
 
 
 # ---------------------------------------------------------------------------
