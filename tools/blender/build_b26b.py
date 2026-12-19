@@ -536,50 +536,31 @@ def build_fuselage_and_cockpit(exterior, mats):
         set_part_tag(aft_seal, 0)
 
     # Continuous, welded, wrap-around Martin B-26B greenhouse (`CanopyGlass`, zero centerline gap)
-    ws_foot = [
-        (-0.785, 2.600, 0.855),
-        (-0.560, 2.840, 0.885),
-        (-0.380, 2.915, 0.896),
-        (-0.190, 2.962, 0.903),
-        (0.000, 2.980, 0.905),
-        (0.190, 2.962, 0.903),
-        (0.380, 2.915, 0.896),
-        (0.560, 2.840, 0.885),
-        (0.785, 2.600, 0.855),
-    ]
-    ws_top = [
-        (-0.720, 2.340, 1.165),
-        (-0.550, 2.430, 1.280),
-        (-0.375, 2.470, 1.312),
-        (-0.188, 2.492, 1.327),
-        (0.000, 2.500, 1.332),
-        (0.188, 2.492, 1.327),
-        (0.375, 2.470, 1.312),
-        (0.550, 2.430, 1.280),
-        (0.720, 2.340, 1.165),
-    ]
+    # Smooth 25-point superellipse wraparound arch (max segment bend ~6.5 deg, zero hexagonal kinks)
+    n_half = 12
+
+    def _smooth_arch(x_end: float, y_end: float, y_mid: float,
+                     z_end: float, z_mid: float, py: float, pz: float):
+        pts = []
+        for k in range(-n_half, n_half + 1):
+            u = math.sin((math.pi * 0.5) * (k / n_half))
+            au = abs(u)
+            pts.append((
+                u * x_end,
+                y_mid - (y_mid - y_end) * (au ** py),
+                z_mid - (z_mid - z_end) * (au ** pz),
+            ))
+        return pts
+
+    ws_foot = _smooth_arch(0.785, 2.600, 2.980, 0.855, 0.905, py=2.8, pz=2.8)
+    ws_top = _smooth_arch(0.720, 2.340, 2.500, 1.165, 1.332, py=2.8, pz=3.8)
     sill_234_l = (-0.785, 2.340, 0.850)
     sill_234_r = (0.785, 2.340, 0.850)
     c_rings = [
         [sill_234_l] + ws_top + [sill_234_r],
-        [
-            (-0.785, 2.050, 0.850), (-0.720, 2.050, 1.175), (-0.540, 2.050, 1.295),
-            (-0.365, 2.050, 1.332), (-0.182, 2.050, 1.350), (0.000, 2.050, 1.355),
-            (0.182, 2.050, 1.350), (0.365, 2.050, 1.332), (0.540, 2.050, 1.295),
-            (0.720, 2.050, 1.175), (0.785, 2.050, 0.850),
-        ],
-        [
-            (-0.785, 1.750, 0.850), (-0.700, 1.750, 1.170), (-0.530, 1.750, 1.295),
-            (-0.355, 1.750, 1.335), (-0.178, 1.750, 1.354), (0.000, 1.750, 1.360),
-            (0.178, 1.750, 1.354), (0.355, 1.750, 1.335), (0.530, 1.750, 1.295),
-            (0.700, 1.750, 1.170), (0.785, 1.750, 0.850),
-        ],
-        [
-            (-0.785, 1.350, 0.850), (-0.660, 1.350, 1.125), (-0.490, 1.350, 1.195),
-            (-0.325, 1.350, 1.225), (-0.162, 1.350, 1.240), (0.000, 1.350, 1.245),
-            (0.162, 1.350, 1.240), (0.325, 1.350, 1.225), (0.490, 1.350, 1.195),
-            (0.660, 1.350, 1.125), (0.785, 1.350, 0.850),
-        ],
+        [(-0.785, 2.050, 0.850)] + _smooth_arch(0.720, 2.050, 2.050, 1.175, 1.355, py=2.8, pz=3.8) + [(0.785, 2.050, 0.850)],
+        [(-0.785, 1.750, 0.850)] + _smooth_arch(0.700, 1.750, 1.750, 1.170, 1.360, py=2.8, pz=3.8) + [(0.785, 1.750, 0.850)],
+        [(-0.785, 1.350, 0.850)] + _smooth_arch(0.660, 1.350, 1.350, 1.125, 1.245, py=2.8, pz=3.8) + [(0.785, 1.350, 0.850)],
     ]
     cg_verts: list[tuple[float, float, float]] = []
     cg_faces: list[tuple[int, ...]] = []
@@ -589,7 +570,7 @@ def build_fuselage_and_cockpit(exterior, mats):
         cg_verts.extend(pts)
         cg_faces.append(tuple(range(base, base + len(pts))))
 
-    for k in range(8):
+    for k in range(len(ws_foot) - 1):
         _add_cg_poly((ws_foot[k], ws_foot[k + 1], ws_top[k + 1], ws_top[k]))
     _add_cg_poly((sill_234_l, ws_foot[0], ws_top[0]))
     _add_cg_poly((ws_foot[-1], sill_234_r, ws_top[-1]))
@@ -702,14 +683,16 @@ def build_fuselage_and_cockpit(exterior, mats):
     set_part_tag(sill_deck, 0)
 
     # Exterior cockpit framing (`ExteriorCockpitFrame`, mats["frame"])
+    # Real B-26B wraparound Plexiglas is unbroken from Centre post to outboard Corner A-pillars
+    # (no SideL/R posts, no forward mid-bow CanopyBow1 at Y=2.050).
     clean_tube("WindscreenSill", [r[0] for r in reversed(c_rings[1:])] + ws_foot + [r[-1] for r in c_rings[1:]],
                0.015, exterior, mats["frame"], sides=6)
     clean_tube("WindscreenHeader", ws_top, 0.016, exterior, mats["frame"], sides=6)
-    for label, idx in (("Centre", 4), ("SideL", 1), ("SideR", 7), ("CornerL", 0), ("CornerR", 8)):
+    for label, idx in (("Centre", n_half), ("CornerL", 0), ("CornerR", 2 * n_half)):
         clean_tube(f"WindscreenPost{label}", [ws_foot[idx], ws_top[idx]], 0.015, exterior, mats["frame"], sides=6)
-    for ri, r in enumerate(c_rings[1:], start=1):
+    for ri, r in enumerate(c_rings[2:], start=2):
         clean_tube(f"CanopyBow{ri}", r, 0.015, exterior, mats["frame"], sides=6)
-    for ci, idx in enumerate((1, 5, 9)):
+    for ci, idx in enumerate((1, n_half + 1, 2 * n_half + 1)):
         clean_tube(f"CanopySpine{ci}", [r[idx] for r in c_rings], 0.014, exterior, mats["frame"], sides=6)
 
     # 3. Exterior-Only Flight-Deck Interior & Seated 9th AF Pilot / Co-Pilot

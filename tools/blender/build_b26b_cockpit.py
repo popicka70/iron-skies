@@ -1384,36 +1384,28 @@ def build_canopy(c: MarauderShowcaseCockpit, ext: dict) -> None:
     def _gp(pt):
         return _compute_inward_inset([Vector(pt)], amount=0.0045)[0]
 
-    ws_foot = [_gp(p) for p in (
-        (-0.785, 2.600, 0.855), (-0.560, 2.840, 0.885), (-0.380, 2.915, 0.896),
-        (-0.190, 2.962, 0.903), (0.000, 2.980, 0.905), (0.190, 2.962, 0.903),
-        (0.380, 2.915, 0.896), (0.560, 2.840, 0.885), (0.785, 2.600, 0.855),
-    )]
-    ws_top = [_gp(p) for p in (
-        (-0.720, 2.340, 1.165), (-0.550, 2.430, 1.280), (-0.375, 2.470, 1.312),
-        (-0.188, 2.492, 1.327), (0.000, 2.500, 1.332), (0.188, 2.492, 1.327),
-        (0.375, 2.470, 1.312), (0.550, 2.430, 1.280), (0.720, 2.340, 1.165),
-    )]
+    n_half = 12
+
+    def _smooth_arch(x_end: float, y_end: float, y_mid: float,
+                     z_end: float, z_mid: float, py: float, pz: float):
+        pts = []
+        for k in range(-n_half, n_half + 1):
+            u = math.sin((math.pi * 0.5) * (k / n_half))
+            au = abs(u)
+            pts.append(_gp((
+                u * x_end,
+                y_mid - (y_mid - y_end) * (au ** py),
+                z_mid - (z_mid - z_end) * (au ** pz),
+            )))
+        return pts
+
+    ws_foot = _smooth_arch(0.785, 2.600, 2.980, 0.855, 0.905, py=2.8, pz=2.8)
+    ws_top = _smooth_arch(0.720, 2.340, 2.500, 1.165, 1.332, py=2.8, pz=3.8)
     c_rings = [
         [_gp((-0.785, 2.340, 0.850))] + ws_top + [_gp((0.785, 2.340, 0.850))],
-        [_gp(p) for p in (
-            (-0.785, 2.050, 0.850), (-0.720, 2.050, 1.175), (-0.540, 2.050, 1.295),
-            (-0.365, 2.050, 1.332), (-0.182, 2.050, 1.350), (0.000, 2.050, 1.355),
-            (0.182, 2.050, 1.350), (0.365, 2.050, 1.332), (0.540, 2.050, 1.295),
-            (0.720, 2.050, 1.175), (0.785, 2.050, 0.850),
-        )],
-        [_gp(p) for p in (
-            (-0.785, 1.750, 0.850), (-0.700, 1.750, 1.170), (-0.530, 1.750, 1.295),
-            (-0.355, 1.750, 1.335), (-0.178, 1.750, 1.354), (0.000, 1.750, 1.360),
-            (0.178, 1.750, 1.354), (0.355, 1.750, 1.335), (0.530, 1.750, 1.295),
-            (0.700, 1.750, 1.170), (0.785, 1.750, 0.850),
-        )],
-        [_gp(p) for p in (
-            (-0.785, 1.350, 0.850), (-0.660, 1.350, 1.125), (-0.490, 1.350, 1.195),
-            (-0.325, 1.350, 1.225), (-0.162, 1.350, 1.240), (0.000, 1.350, 1.245),
-            (0.162, 1.350, 1.240), (0.325, 1.350, 1.225), (0.490, 1.350, 1.195),
-            (0.660, 1.350, 1.125), (0.785, 1.350, 0.850),
-        )],
+        [_gp((-0.785, 2.050, 0.850))] + _smooth_arch(0.720, 2.050, 2.050, 1.175, 1.355, py=2.8, pz=3.8) + [_gp((0.785, 2.050, 0.850))],
+        [_gp((-0.785, 1.750, 0.850))] + _smooth_arch(0.700, 1.750, 1.750, 1.170, 1.360, py=2.8, pz=3.8) + [_gp((0.785, 1.750, 0.850))],
+        [_gp((-0.785, 1.350, 0.850))] + _smooth_arch(0.660, 1.350, 1.350, 1.125, 1.245, py=2.8, pz=3.8) + [_gp((0.785, 1.350, 0.850))],
     ]
 
     rail_prof = [
@@ -1426,23 +1418,22 @@ def build_canopy(c: MarauderShowcaseCockpit, ext: dict) -> None:
         return d.normalized() if d.length > 0.02 else Vector((0.0, 0.0, -1.0))
 
     shadows = []
-    # Main header bow, sill, central divider post, side quarter posts, and aft canopy arches
+    # Main smooth curved header bow, sill, central divider post, outboard corner posts, and aft canopy arches
+    # (Real B-26B Marauder curved wraparound windscreen is unbroken from center post to outboard A-pillars,
+    # with clear overhead glazing forward of the aft cabin arch at Y=1.750; dome lamp stays anchored on CanopySpineCentre.)
     for m_name, m_pts in (
         ("Inner WindscreenFoot", ws_foot),
         ("Inner WindscreenHeader", ws_top),
-        ("Inner WindscreenCentrePost", [ws_foot[4], ws_top[4]]),
-        ("Inner QuarterPostL", [ws_foot[1], ws_top[1]]),
-        ("Inner QuarterPostR", [ws_foot[7], ws_top[7]]),
+        ("Inner WindscreenCentrePost", [ws_foot[n_half], ws_top[n_half]]),
         ("Inner CornerPostL", [ws_foot[0], ws_top[0]]),
-        ("Inner CornerPostR", [ws_foot[8], ws_top[8]]),
+        ("Inner CornerPostR", [ws_foot[-1], ws_top[-1]]),
         ("Inner SideSillL", [r[0] for r in reversed(c_rings)]),
         ("Inner SideSillR", [r[-1] for r in c_rings]),
-        ("Inner CanopyArchMid1", c_rings[1]),
         ("Inner CanopyArchMid2", c_rings[2]),
         ("Inner CanopyArchAft", c_rings[3]),
-        ("Inner CanopySpineCentre", [r[5] for r in c_rings]),
+        ("Inner CanopySpineCentre", [r[n_half + 1] for r in c_rings]),
         ("Inner CanopyLongeronL", [r[1] for r in c_rings]),
-        ("Inner CanopyLongeronR", [r[9] for r in c_rings]),
+        ("Inner CanopyLongeronR", [r[-2] for r in c_rings]),
     ):
         c.swept_section(m_name, m_pts, rail_prof, _inw_fn, "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7))
         shadows.append(c.tube(f"Canopy shadow {m_name}", m_pts, .006, "frame", 2))
