@@ -16,9 +16,11 @@ internal sealed class FighterCockpit
     // Ju 52/3m Betriebsanleitung p977: Fahrtmesser 50-350 km/h.
     private static readonly double[] Ju52SpeedMarks = [50, 100, 150, 200, 250, 300, 350];
     private static readonly float[] Ju52SpeedAngles = [-144, -95, -46, 3, 52, 101, 150];
-    // Bf 109 K-4 Part 9A §III.1: ASI range 100-900 km/h (G-6 stays on the 100-750 face).
+    // Bf 109 K-4 Part 9A §III.1: ASI range 100-900 km/h and boost 0.6-2.0 ata (G-6 stays on 100-750 / 0.6-1.8).
     private static readonly double[] K4SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 800, 900];
     private static readonly float[] K4SpeedAngles = [-144, -132, -114, -76, -36, 4, 44, 82, 118, 150];
+    private static readonly double[] K4BoostMarks = [0.6, 1.8, 2.0];
+    private static readonly float[] K4BoostAngles = [-135, 135, 158];
     private static readonly double[] He111SpeedMarks = [80, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550];
     private static readonly float[] He111SpeedAngles = [-144, -130, -96, -62, -28, 6, 40, 74, 108, 134, 150];
     private static readonly double[] ClimbMarks = [-30, -20, -10, -5, 0, 5, 10, 20, 30];
@@ -33,6 +35,7 @@ internal sealed class FighterCockpit
         "SlipBall", "DirectionCard", "NeedleRpm", "NeedleBoost", "NeedleOilTemp", "NeedleFuel",
     ];
     private static readonly string[] Bf109MovingNodes = ["NeedleTurn", "CompassCard", "NeedleCoolant"];
+    private static readonly string[] Bf109K4MovingNodes = ["NeedleCoolant"];
     private static readonly string[] MustangMovingNodes = [.. Bf109MovingNodes, "NeedleFuelRight"];
     private static readonly string[] ThunderboltMovingNodes = ["NeedleTurn", "CompassCard"];
     private static readonly string[] TyphoonMovingNodes = [.. Bf109MovingNodes, "NeedleFlap"];
@@ -189,7 +192,8 @@ internal sealed class FighterCockpit
         var moving = new Dictionary<string, Node3D>();
         string[] required = fit switch
         {
-            Fit.Bf109 or Fit.Bf109K4 => [.. CommonMovingNodes, .. Bf109MovingNodes],
+            Fit.Bf109 => [.. CommonMovingNodes, .. Bf109MovingNodes],
+            Fit.Bf109K4 => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
@@ -618,6 +622,7 @@ internal sealed class FighterCockpit
             Fit.Mustang or Fit.Thunderbolt => Linear(sim.ManifoldPressureInHg, 10, 80),
             Fit.Typhoon => Linear((sim.ManifoldPressureInHg - 29.92126) * 0.491154, -4, 20),
             Fit.Fw190D9 => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.5, 2.5),
+            Fit.Bf109K4 => Interpolate(sim.ManifoldPressureInHg * (3386.389 / 98066.5), K4BoostMarks, K4BoostAngles),
             _ => Linear(sim.ManifoldPressureInHg * (3386.389 / 98066.5), 0.6, 1.8),
         });
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, fw190 ? 130 : 120));
@@ -647,8 +652,14 @@ internal sealed class FighterCockpit
         }
         else
         {
-            SetAngle("CompassCard", -heading);
-            SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
+            if (_moving.ContainsKey("CompassCard"))
+            {
+                SetAngle("CompassCard", -heading);
+            }
+            if (_moving.ContainsKey("NeedleTurn"))
+            {
+                SetAngle("NeedleTurn", Linear(sim.State.AngularVelocityBody.Z, -0.10472, 0.10472, -45, 45));
+            }
             if (_fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Mustang)
             {
                 SetAngle("NeedleCoolant", Linear(sim.CoolantC, us ? 0 : 40, 140));
