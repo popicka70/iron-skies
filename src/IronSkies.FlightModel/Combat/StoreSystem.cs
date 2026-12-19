@@ -893,23 +893,24 @@ public sealed class StoreSystem
             }
         }
 
+        var evt = new DetonationEvent(
+            store.Position,
+            radius,
+            store.Store.ExplosiveMassKg,
+            store.Store.WarheadClass,
+            store.Store.ExplosiveFiller,
+            store.ImpactMedium,
+            store.Store.FuzeDelaySeconds,
+            store.ImpactVelocity,
+            store.IsBuriedOrInterior,
+            store.FuelMassKg,
+            DetonationEventKind.Explosive);
         if (_eventCount < MaxEvents)
         {
-            _events[_eventCount++] = new DetonationEvent(
-                store.Position,
-                radius,
-                store.Store.ExplosiveMassKg,
-                store.Store.WarheadClass,
-                store.Store.ExplosiveFiller,
-                store.ImpactMedium,
-                store.Store.FuzeDelaySeconds,
-                store.ImpactVelocity,
-                store.IsBuriedOrInterior,
-                store.FuelMassKg,
-                DetonationEventKind.Explosive);
+            _events[_eventCount++] = evt;
         }
 
-        StructureImpactHandler?.OnDetonation(
-            structureBlastPosition, radius, store.Store.ExplosiveMassKg);
+        DetonationEvent structEvt = evt with { Position = structureBlastPosition };
+        StructureImpactHandler?.OnDetonation(in structEvt);
     }
 }

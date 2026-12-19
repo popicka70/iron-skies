@@ -88,6 +88,11 @@ public sealed partial class StructureDamageFx : Node3D
     private readonly ulong[] _segTrackIds = new ulong[16];
     private readonly ushort[] _segTrackStages = new ushort[16];
     private int _segTrackCount;
+    private readonly ulong[] _kindleIds = new ulong[MaxVisibleEmitters];
+    private readonly double[] _kindleStartTime = new double[MaxVisibleEmitters];
+    private int _kindleCount;
+    private bool _kindleBaselineReady;
+    private double _kindleDelaySeconds = 6.2;
     private bool _anyFireLightVisible;
 
     private uint _rng = 0x51A9_23C7u;
@@ -131,6 +136,9 @@ public sealed partial class StructureDamageFx : Node3D
         _windNorthMs = (float)(Math.Cos(blowRad) * clamped);
     }
 
+    public void SetKindleDelaySeconds(double seconds) =>
+        _kindleDelaySeconds = Math.Clamp(double.IsFinite(seconds) ? seconds : 6.2, 2.5, 15.0);
+
     public void Bind(
         StructureStreamer? streamer,
         WorldDestructionState? state,
@@ -153,6 +161,8 @@ public sealed partial class StructureDamageFx : Node3D
             _state.SegmentedMutated += OnSegmentedMutated;
         }
         _segTrackCount = 0;
+        _kindleCount = 0;
+        _kindleBaselineReady = false;
 
         if (_sync is not null)
         {
@@ -309,6 +319,59 @@ public sealed partial class StructureDamageFx : Node3D
         {
             _emitterFrames[i].Valid = false;
         }
+        TrackNewActiveFiresForKindling();
+    }
+
+    private void TrackNewActiveFiresForKindling()
+    {
+        if (!_kindleBaselineReady)
+        {
+            _kindleBaselineReady = true;
+            _kindleCount = 0;
+            for (int i = 0; i < _emitterCount && _kindleCount < MaxVisibleEmitters; i++)
+            {
+                if (_emitterBuffer[i].Fire == FireState.ActiveFire)
+                {
+                    _kindleIds[_kindleCount] = _emitterBuffer[i].SeedId;
+                    _kindleStartTime[_kindleCount] = _time - 30.0;
+                    _kindleCount++;
+                }
+            }
+            return;
+        }
+
+        for (int i = 0; i < _emitterCount; i++)
+        {
+            if (_emitterBuffer[i].Fire != FireState.ActiveFire) continue;
+            ulong id = _emitterBuffer[i].SeedId;
+            bool found = false;
+            for (int k = 0; k < _kindleCount; k++)
+            {
+                if (_kindleIds[k] == id)
+                {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found && _kindleCount < MaxVisibleEmitters)
+            {
+                _kindleIds[_kindleCount] = id;
+                _kindleStartTime[_kindleCount] = _time;
+                _kindleCount++;
+            }
+        }
+    }
+
+    private float GetKindleFactor(ulong seedId)
+    {
+        for (int k = 0; k < _kindleCount; k++)
+        {
+            if (_kindleIds[k] == seedId)
+            {
+                return (float)WorldDestructionState.ComputeKindlingRamp(_time - _kindleStartTime[k], _kindleDelaySeconds);
+            }
+        }
+        return 1.0f;
     }
 
     private int CollectFallbackCandidates(Span<SmokeCandidate> dest)
@@ -358,13 +421,14 @@ public sealed partial class StructureDamageFx : Node3D
     {
         float seed = ((em.SeedId ^ (em.SeedId >> 27)) & 0xFFFFUL) / 65535.0f;
         bool activeFire = em.Fire == FireState.ActiveFire;
+        float kindle = activeFire ? GetKindleFactor(em.SeedId) : 0.0f;
         bool richPlume = em.IsCoalesced || em.IsLandmark;
         int steps = activeFire
             ? (em.IsLandmark ? 26 : (em.IsCoalesced ? 22 : 18))
             : (em.IsLandmark ? 14 : 10);
 
         float smokeBaseH = MathF.Max(1.5f, em.TopHeightM * 0.44f);
-        if (activeFire)
+        if (activeFire && kindle > 0.08f)
         {
             // Grounded multi-layered turbulent licking flame tongues inside the ruined footprint.
             int tongueCount = richPlume ? 3 : 2;
@@ -398,11 +462,11 @@ public sealed partial class StructureDamageFx : Node3D
                 Vector3 flamePos = frame.BasePos + lateralOffset + frame.UpAxis * flame.CenterOffsetYM;
                 WriteOrientedInstance(
                     _flashBuffer, ref flashCount, flamePos,
-                    frame.EastAxis * flame.WidthM,
-                    frame.UpAxis * flame.HeightM,
-                    frame.NorthAxis * flame.WidthM,
+                    frame.EastAxis * (flame.WidthM * (0.45f + 0.55f * kindle)),
+                    frame.UpAxis * (flame.HeightM * (0.35f + 0.65f * kindle)),
+                    frame.NorthAxis * (flame.WidthM * (0.45f + 0.55f * kindle)),
                     Colors.White,
-                    flame.BurstAgeFrac, flame.AspectStretch, flame.PhaseSeed, flame.Intensity);
+                    flame.BurstAgeFrac, flame.AspectStretch, flame.PhaseSeed, flame.Intensity * kindle);
             }
         }
 
