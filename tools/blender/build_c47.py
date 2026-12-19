@@ -781,11 +781,10 @@ def build_fuselage_and_cockpit(exterior, mats):
     ):
         clean_tube(f"WindscreenPost_{lbl}", [pa, pb], r_p, exterior, mats["frame"], sides=6)
 
-    # Dual windshield wiper arms mounted cleanly along the LOWER V-coaming base (not top header)
+    # Dual windshield wiper arms parked cleanly low along the LOWER V-coaming sill (matching real C-47)
     for sign in (-1.0, 1.0):
-        px0 = sign * 0.24
-        p_pivot = (px0, 5.360, 1.060)
-        p_blade = (sign * 0.31, 5.190, 1.320)
+        p_pivot = (sign * 0.22, 5.365, 1.055)
+        p_blade = (sign * 0.48, 5.282, 1.045)
         cylinder_between(f"WiperArm_{sign:+.0f}", p_pivot, p_blade, 0.0055,
                          exterior, mats["dark"], vertices=6)
 
