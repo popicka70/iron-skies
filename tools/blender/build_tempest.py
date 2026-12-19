@@ -138,7 +138,7 @@ TAIL_WHEEL_WIDTH = 0.105
 
 SPINNER_TIP_Y = 4.60
 THRUST_Z = 0.00
-WINDSCREEN_S = 3.82
+WINDSCREEN_S = 3.86
 CANOPY_REAR_S = 5.65
 
 SILL_Z = 0.665
@@ -167,13 +167,13 @@ _FUSELAGE_TOP_POINTS = [
 # derived directly from tempest.WRL `kab_G_G01` (s = SPINNER_TIP_Y - y), aligned
 # around tempest-v_cockpit.glb.
 CANOPY_TOP_POINTS = [
-    (3.82, 0.715),  # y = +0.78 (windscreen foot)
-    (3.96, 0.805),  # y = +0.64
-    (4.10, 0.920),  # y = +0.50 (windscreen bow)
+    (3.86, 0.710),  # y = +0.74 (windscreen foot)
+    (4.00, 0.818),  # y = +0.60
+    (4.14, 0.930),  # y = +0.46 (windscreen bow)
     (4.25, 0.948),  # y = +0.35
     (4.45, 0.967),  # y = +0.15 (teardrop peak)
     (4.60, 0.954),  # y =  0.00
-    (4.80, 0.921),  # y = -0.20 (above eye +0.737)
+    (4.80, 0.921),  # y = -0.20
     (5.00, 0.874),  # y = -0.40
     (5.20, 0.817),  # y = -0.60
     (5.40, 0.747),  # y = -0.80
@@ -181,9 +181,9 @@ CANOPY_TOP_POINTS = [
 ]
 
 CANOPY_WIDTH_POINTS = [
-    (3.82, 0.180),
-    (3.96, 0.250),
-    (4.10, 0.340),
+    (3.86, 0.255),
+    (4.00, 0.315),
+    (4.14, 0.365),
     (4.25, 0.375),
     (4.45, 0.375),
     (4.60, 0.375),
@@ -434,7 +434,7 @@ def _sync_canopy_profile_from_vrml(shapes: dict[str, list[dict]]) -> None:
             u = max(0.0, min(1.0, (y_t - rear_y) / max(1e-6, bow_y - rear_y)))
             y_raw = -0.650 + u * (0.720 - (-0.650))
         zt, wt = _interp_slice(y_raw)
-        if 4.05 <= s <= 5.55:
+        if 4.20 <= s <= 5.55:
             sampled_top.append((s, max(FUSELAGE_TOP(y_t) + 0.03, zt + THRUST_Z)))
             w_cap = fallback_w if s <= 4.15 else 0.375
             sampled_w.append((s, max(fallback_w if s <= 4.15 else 0.180, min(w_cap, wt * scale_x))))
@@ -828,7 +828,7 @@ def build_and_slice_fuselage(
     cowl_rings = []
     for k in range(6):
         t_c = k / 5.0
-        yk = 0.76 + (0.970 - 0.76) * t_c
+        yk = 0.72 + (0.970 - 0.72) * t_c
         z_top_nom = 0.692 - 0.008 * t_c
         xl, zl = flank_xz(-1.0, yk)
         xr, zr = flank_xz(1.0, yk)
@@ -858,13 +858,13 @@ def build_and_slice_fuselage(
         pts_in = []
         pts_out = []
         for k in range(17):
-            yk = -1.055 + (0.775 - (-1.055)) * k / 16.0
+            yk = -1.055 + (0.738 - (-1.055)) * k / 16.0
             wk, _ = canopy_profile(yk)
             zk_sill = min(FUSELAGE_TOP(yk), SILL_Z + 0.02) - 0.03
-            if yk > 0.50:
-                t_w = (yk - 0.50) / 0.28
-                x_rail = 0.340 + (0.154 - 0.340) * t_w
-                z_rail = 0.626 + (0.693 - 0.626) * t_w
+            if yk > 0.46:
+                t_w = (yk - 0.46) / 0.28
+                x_rail = 0.365 + (0.205 - 0.365) * t_w
+                z_rail = 0.626 + (0.690 - 0.626) * t_w
             else:
                 x_rail = wk
                 z_rail = zk_sill
@@ -1378,10 +1378,10 @@ def build_tempest_canopy(
     def _near_x(ring, x_target):
         return min(ring, key=lambda p: abs(p[0] - x_target))
 
-    fl = _near_x(front_ring, -0.154)
-    fr = _near_x(front_ring, +0.154)
-    bl = _near_x(bow_ring, -0.113)
-    br = _near_x(bow_ring, +0.113)
+    fl = _near_x(front_ring, -0.205)
+    fr = _near_x(front_ring, +0.205)
+    bl = _near_x(bow_ring, -0.158)
+    br = _near_x(bow_ring, +0.158)
 
     wind_verts = [fl, fr, br, bl]
     wind_faces = [(0, 1, 2, 3)]
@@ -1490,47 +1490,47 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
         box("ExtCoamingL", (-0.32, -0.05, 0.46), (0.045, 1.40, 0.04), exterior, mats["leather"]),
         box("ExtCoamingR", (0.32, -0.05, 0.46), (0.045, 1.40, 0.04), exterior, mats["leather"]),
         box("ExtPanel", (0.0, 0.62, 0.42), (0.50, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
-        box("ExtSeatPan", (0.0, -0.32, 0.06), (0.38, 0.34, 0.07), exterior, mats["interior"]),
-        box("ExtSeatBack", (0.0, -0.49, 0.28), (0.38, 0.05, 0.40), exterior, mats["interior"], rotation=(math.radians(9.0), 0.0, 0.0)),
-        box("ExtHeadPad", (0.0, -0.52, 0.56), (0.16, 0.07, 0.10), exterior, mats["leather"]),
+        box("ExtSeatPan", (0.0, -0.18, 0.06), (0.38, 0.34, 0.07), exterior, mats["interior"]),
+        box("ExtSeatBack", (0.0, -0.35, 0.28), (0.38, 0.05, 0.40), exterior, mats["interior"], rotation=(math.radians(9.0), 0.0, 0.0)),
+        box("ExtHeadPad", (0.0, -0.38, 0.56), (0.16, 0.07, 0.10), exterior, mats["leather"]),
         box("ExtGyroBase", (0.0, 0.50, 0.64), (0.14, 0.16, 0.09), exterior, mats["cockpit_dark"]),
-        box("ExtGyroGlass", (0.0, 0.42, 0.73), (0.13, 0.008, 0.10), exterior, mats["glass"], rotation=(math.radians(32.0), 0.0, 0.0)),
-        cylinder_between("ExtStick", (0.0, 0.24, -0.02), (0.0, 0.20, 0.30), 0.020, exterior, mats["cockpit_dark"], vertices=10),
+        box("ExtGyroGlass", (0.0, 0.45, 0.73), (0.13, 0.008, 0.10), exterior, mats["glass"], rotation=(math.radians(32.0), 0.0, 0.0)),
+        cylinder_between("ExtStick", (0.0, 0.26, -0.02), (0.0, 0.22, 0.30), 0.020, exterior, mats["cockpit_dark"], vertices=10),
     ]
     for side in (-1.0, 1.0):
-        parts.append(box(f"ExtHarness_{side:+.0f}", (side * 0.10, -0.42, 0.32), (0.042, 0.022, 0.36), exterior, mats["harness"], rotation=(math.radians(14.0), 0.0, 0.0)))
+        parts.append(box(f"ExtHarness_{side:+.0f}", (side * 0.10, -0.28, 0.32), (0.042, 0.022, 0.36), exterior, mats["harness"], rotation=(math.radians(14.0), 0.0, 0.0)))
 
-    # Seated 1944 RAF Tempest V Pilot Figure (proportioned cleanly inside sleek 3D-model canopy)
-    parts.append(clean_tube("PilotTorso", [(0.0, -0.36, 0.11), (0.0, -0.38, 0.32), (0.0, -0.39, 0.52)], 0.145, exterior, mats["pilot_suit"], resolution=1))
-    parts.append(box("PilotShoulders", (0.0, -0.39, 0.50), (0.36, 0.16, 0.11), exterior, mats["pilot_suit"]))
-    parts.append(box("PilotMaeWestCollar", (0.0, -0.37, 0.56), (0.22, 0.16, 0.06), exterior, mats["pilot_mae_west"]))
+    # Seated 1944 RAF Tempest V Pilot Figure (aligned to hero eye +0.020 m inside teardrop canopy)
+    parts.append(clean_tube("PilotTorso", [(0.0, -0.22, 0.11), (0.0, -0.24, 0.32), (0.0, -0.25, 0.52)], 0.145, exterior, mats["pilot_suit"], resolution=1))
+    parts.append(box("PilotShoulders", (0.0, -0.25, 0.50), (0.36, 0.16, 0.11), exterior, mats["pilot_suit"]))
+    parts.append(box("PilotMaeWestCollar", (0.0, -0.23, 0.56), (0.22, 0.16, 0.06), exterior, mats["pilot_mae_west"]))
     for s in (-1.0, 1.0):
-        parts.append(box(f"PilotMaeWestLobe_{s:+.0f}", (s * 0.082, -0.29, 0.37), (0.105, 0.085, 0.23), exterior, mats["pilot_mae_west"], rotation=(math.radians(-6.0), 0.0, 0.0)))
-        parts.append(box(f"PilotHarness_{s:+.0f}", (s * 0.088, -0.27, 0.37), (0.035, 0.025, 0.32), exterior, mats["harness"], rotation=(math.radians(-6.0), 0.0, 0.0)))
-        parts.append(cylinder_between(f"PilotThigh_{s:+.0f}", (s * 0.10, -0.32, 0.12), (s * 0.11, -0.02, 0.10), 0.064, exterior, mats["pilot_suit"], vertices=10))
-        parts.append(cylinder_between(f"PilotShin_{s:+.0f}", (s * 0.11, -0.02, 0.10), (s * 0.11, 0.24, 0.00), 0.050, exterior, mats["pilot_suit"], vertices=10))
-    parts.append(cylinder_between("PilotArmR_Upper", (0.17, -0.37, 0.49), (0.15, -0.15, 0.32), 0.045, exterior, mats["pilot_suit"], vertices=10))
-    parts.append(cylinder_between("PilotArmR_Fore", (0.15, -0.15, 0.32), (0.03, 0.16, 0.30), 0.038, exterior, mats["pilot_suit"], vertices=10))
-    parts.append(cylinder("PilotGloveR", (0.02, 0.18, 0.30), 0.036, 0.07, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
-    parts.append(cylinder_between("PilotArmL_Upper", (-0.17, -0.37, 0.49), (-0.23, -0.16, 0.33), 0.045, exterior, mats["pilot_suit"], vertices=10))
-    parts.append(cylinder_between("PilotArmL_Fore", (-0.23, -0.16, 0.33), (-0.27, 0.12, 0.36), 0.038, exterior, mats["pilot_suit"], vertices=10))
-    parts.append(cylinder("PilotGloveL", (-0.27, 0.12, 0.36), 0.035, 0.07, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
-    parts.append(cylinder("PilotScarf", (0.0, -0.38, 0.58), 0.078, 0.055, exterior, mats["pilot_scarf"], axis=(0.0, 0.0, 1.0), vertices=14))
-    parts.append(cylinder("PilotNeck", (0.0, -0.37, 0.62), 0.052, 0.060, exterior, mats["pilot_skin"], axis=(0.0, 0.0, 1.0), vertices=12))
+        parts.append(box(f"PilotMaeWestLobe_{s:+.0f}", (s * 0.082, -0.15, 0.37), (0.105, 0.085, 0.23), exterior, mats["pilot_mae_west"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+        parts.append(box(f"PilotHarness_{s:+.0f}", (s * 0.088, -0.13, 0.37), (0.035, 0.025, 0.32), exterior, mats["harness"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+        parts.append(cylinder_between(f"PilotThigh_{s:+.0f}", (s * 0.10, -0.18, 0.12), (s * 0.11, 0.12, 0.10), 0.064, exterior, mats["pilot_suit"], vertices=10))
+        parts.append(cylinder_between(f"PilotShin_{s:+.0f}", (s * 0.11, 0.12, 0.10), (s * 0.11, 0.38, 0.00), 0.050, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmR_Upper", (0.17, -0.23, 0.49), (0.15, -0.01, 0.32), 0.045, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmR_Fore", (0.15, -0.01, 0.32), (0.03, 0.24, 0.30), 0.038, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder("PilotGloveR", (0.02, 0.24, 0.30), 0.036, 0.07, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
+    parts.append(cylinder_between("PilotArmL_Upper", (-0.17, -0.23, 0.49), (-0.23, -0.02, 0.33), 0.045, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmL_Fore", (-0.23, -0.02, 0.33), (-0.27, 0.24, 0.36), 0.038, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder("PilotGloveL", (-0.27, 0.24, 0.36), 0.035, 0.07, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
+    parts.append(cylinder("PilotScarf", (0.0, -0.24, 0.58), 0.078, 0.055, exterior, mats["pilot_scarf"], axis=(0.0, 0.0, 1.0), vertices=14))
+    parts.append(cylinder("PilotNeck", (0.0, -0.23, 0.62), 0.052, 0.060, exterior, mats["pilot_skin"], axis=(0.0, 0.0, 1.0), vertices=12))
     head_rings = []
     for hz, rx, ry in (
         (0.625, 0.070, 0.082), (0.670, 0.092, 0.105), (0.720, 0.096, 0.112),
         (0.768, 0.086, 0.102), (0.802, 0.056, 0.068), (0.816, 0.020, 0.025),
     ):
-        head_rings.append([(rx * math.cos(a), -0.34 + ry * math.sin(a), hz) for a in (math.tau * i / 16 for i in range(16))])
+        head_rings.append([(rx * math.cos(a), -0.20 + ry * math.sin(a), hz) for a in (math.tau * i / 16 for i in range(16))])
     parts.append(loft("PilotHelmet", head_rings, exterior, mats["leather"], cap_start=True, cap_end=True, split_angle_deg=45.0))
     for s in (-1.0, 1.0):
-        parts.append(cylinder(f"PilotGoggleLens_{s:+.0f}", (s * 0.030, -0.238, 0.735), 0.021, 0.022, exterior, mats["cockpit_dark"], axis=(0.0, 1.0, 0.0), vertices=12))
+        parts.append(cylinder(f"PilotGoggleLens_{s:+.0f}", (s * 0.030, -0.098, 0.735), 0.021, 0.022, exterior, mats["cockpit_dark"], axis=(0.0, 1.0, 0.0), vertices=12))
     parts.append(loft("PilotOxygenMask", [
-        [(0.042 * math.cos(a), -0.238, 0.668 + 0.040 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
-        [(0.026 * math.cos(a), -0.195, 0.656 + 0.024 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
+        [(0.042 * math.cos(a), -0.098, 0.668 + 0.040 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
+        [(0.026 * math.cos(a), -0.055, 0.656 + 0.024 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
     ], exterior, mats["cockpit_dark"], cap_start=True, cap_end=True, split_angle_deg=45.0))
-    parts.append(clean_tube("PilotOxyHose", [(0.0, -0.200, 0.650), (0.04, -0.200, 0.54), (0.06, -0.25, 0.44)], 0.011, exterior, mats["cockpit_dark"], resolution=1))
+    parts.append(clean_tube("PilotOxyHose", [(0.0, -0.060, 0.650), (0.04, -0.060, 0.54), (0.06, -0.11, 0.44)], 0.011, exterior, mats["cockpit_dark"], resolution=1))
     return join_meshes("CanopyFrameLegacy", parts, exterior)
 
 

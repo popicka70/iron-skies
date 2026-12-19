@@ -7,15 +7,29 @@ using IronSkies.FlightModel.Atmosphere;
 namespace IronSkies.Game;
 
 /// <summary>Render-only sensors and material bindings for the Tempest V Gyro Gunsight fit.</summary>
-internal sealed class TempestCockpit : IHeroCockpit
+internal sealed class TempestCockpit : IShowcaseHeroCockpit
 {
     private static readonly double[] AirspeedMarks = [40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480];
     private static readonly float[] AirspeedAngles = [-144, -129, -110, -82, -51, -19, 13, 44, 75, 103, 128, 150];
     private const double FeetPerMeter = 3.280839895;
 
     private readonly Dictionary<string, Node3D> _moving;
+    private readonly Dictionary<string, Basis> _restBasis = new(StringComparer.Ordinal);
     private readonly ShaderMaterial _horizon;
     private readonly Vector3 _slipCenter;
+    private readonly Vector3 _flapRest;
+    private readonly Node3D? _hoodPane;
+    private readonly Vector3 _hoodRest;
+    private readonly Node3D? _controlColumn;
+    private readonly Node3D? _pedalLeft;
+    private readonly Node3D? _pedalRight;
+    private readonly Vector3 _pedalLeftRest;
+    private readonly Vector3 _pedalRightRest;
+    private readonly Node3D? _throttleLever;
+    private readonly Node3D? _propLever;
+    private readonly Node3D? _elevatorTrimWheel;
+    private readonly Node3D? _flapLever;
+    private readonly Node3D? _gearLever;
     private readonly SpitfireCockpit.CockpitLightingRig _lightingRig;
     private readonly SpitfireCockpit.CanopyWeatherRig _weatherRig;
     private readonly StandardMaterial3D? _fuelPressureLamp;
@@ -25,15 +39,33 @@ internal sealed class TempestCockpit : IHeroCockpit
         Node3D root,
         Dictionary<string, Node3D> moving,
         ShaderMaterial horizon,
+        Node3D? hoodPane,
         SpitfireCockpit.CockpitLightingRig lightingRig,
         SpitfireCockpit.CanopyWeatherRig weatherRig)
     {
         Root = root;
         _moving = moving;
+        foreach (KeyValuePair<string, Node3D> kv in moving)
+        {
+            _restBasis[kv.Key] = kv.Value.Basis;
+        }
         _horizon = horizon;
         _slipCenter = moving["SlipBall"].Position;
+        _flapRest = moving.TryGetValue("NeedleFlap", out Node3D? flapNeedle) ? flapNeedle.Position : Vector3.Zero;
+        _hoodPane = hoodPane;
+        _hoodRest = hoodPane?.Position ?? Vector3.Zero;
         _lightingRig = lightingRig;
         _weatherRig = weatherRig;
+        _controlColumn = root.FindChild("ControlColumn", true, false) as Node3D;
+        _pedalLeft = root.FindChild("RudderPedalLeft", true, false) as Node3D;
+        _pedalRight = root.FindChild("RudderPedalRight", true, false) as Node3D;
+        _pedalLeftRest = _pedalLeft?.Position ?? Vector3.Zero;
+        _pedalRightRest = _pedalRight?.Position ?? Vector3.Zero;
+        _throttleLever = root.FindChild("ThrottleLever", true, false) as Node3D;
+        _propLever = root.FindChild("PropLever", true, false) as Node3D;
+        _elevatorTrimWheel = root.FindChild("ElevatorTrimWheel", true, false) as Node3D;
+        _flapLever = root.FindChild("FlapLever", true, false) as Node3D;
+        _gearLever = root.FindChild("GearLever", true, false) as Node3D;
         if (root.FindChild("FuelPressureWarningLamp", true, false) is MeshInstance3D fuelLamp)
         {
             _fuelPressureLamp = CreateLamp(new Color("#c62f22"));
@@ -87,6 +119,14 @@ internal sealed class TempestCockpit : IHeroCockpit
             }
             moving.Add(name, node);
         }
+        if (root.FindChild("NeedleFlap", true, false) is Node3D flapNode)
+        {
+            if (flapNode is GeometryInstance3D flapGeom)
+            {
+                flapGeom.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+            moving.Add("NeedleFlap", flapNode);
+        }
 
         if (root.FindChild("HorizonBall", true, false) is not MeshInstance3D horizonMesh
             || root.FindChild("CockpitStructure", true, false) is not MeshInstance3D structure
@@ -122,24 +162,47 @@ internal sealed class TempestCockpit : IHeroCockpit
         cabinShadow.CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly;
         structure.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         SpitfireCockpit.SetFinishes(structure);
+        (float eyeX, float eyeY, float eyeZ) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum("tempest-v");
+        Vector3 eyePos = new(eyeX, eyeY, eyeZ);
         SpitfireCockpit.CockpitLightingRig lightingRig = SpitfireCockpit.AddSkyBounce(
-            root, hood, armour, reflector, new Vector3(0.0f, 0.60f, -0.08f));
+            root, hood, armour, reflector, new Vector3(0.0f, 0.60f, -0.08f), aircraftId: "tempest-v", eyePosition: eyePos);
         root.Name = "CockpitInteriorHero";
         parent.AddChild(root);
         GD.Print("[cockpit] Tempest V 3D panel active");
-        (float eyeX, float eyeY, float eyeZ) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum("tempest-v");
         return new TempestCockpit(
-            root, moving, horizon, lightingRig,
+            root, moving, horizon, hood, lightingRig,
             new SpitfireCockpit.CanopyWeatherRig(
                 weatherGlassList.ToArray(),
-                new Vector3(eyeX, eyeY, eyeZ),
+                eyePos,
                 updatePassiveLightColor: true));
+    }
+
+    public void SetActive(bool active)
+    {
+        Root.Visible = active;
+        if (!active)
+        {
+            Root.Position = Vector3.Zero;
+        }
+    }
+
+    public void SetPanelOffset(Vector3 offset) => Root.Position = offset;
+
+    public void SetCanopySlideOffset(float aftMeters)
+    {
+        if (_hoodPane is not null)
+        {
+            _hoodPane.Position = _hoodRest + new Vector3(0.0f, 0.0f, aftMeters);
+        }
     }
 
     public void SyncAtmosphere() =>
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
 
-    public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees)
+    public void UpdateFrom(AircraftSimulator sim, double? trueHeadingDegrees) =>
+        UpdateFrom(sim, 0.0, Controls.Neutral, trueHeadingDegrees);
+
+    public void UpdateFrom(AircraftSimulator sim, double delta, Controls controls, double? trueHeadingDegrees)
     {
         _lightingRig.Update(World.SkyAtmosphereModel.Current.SunElevationDegrees);
         _weatherRig.Update(sim);
@@ -171,6 +234,10 @@ internal sealed class TempestCockpit : IHeroCockpit
         SetAngle("NeedleBoost", Linear(boost, -4, 20));
         SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0, 150));
         SetAngle("NeedleOilTemp", Linear(sim.OilC, 0, 120));
+        if (_moving.TryGetValue("NeedleFlap", out Node3D? flapNeedle))
+        {
+            flapNeedle.Position = _flapRest + new Vector3(0.0f, -(float)Math.Clamp(sim.FlapPosition, 0.0, 1.0) * 0.042f, 0.0f);
+        }
 
         // The sim has one fuel store; project its fraction onto the main-tank scale.
         double fraction = sim.State.FuelKg / sim.Definition.FuelMassKg;
@@ -185,10 +252,84 @@ internal sealed class TempestCockpit : IHeroCockpit
         {
             _powerFailureLamp.EmissionEnabled = sim.EngineRpm < 300.0;
         }
+        UpdateControls(controls, sim.EngineRpm, sim.Definition.IdleRpm, sim.Definition.MaxRpm, sim.FlapPosition, sim.GearPosition);
     }
 
-    private void SetAngle(string name, float clockwiseDegrees) =>
-        _moving[name].RotationDegrees = new Vector3(0, 0, -clockwiseDegrees);
+    public void UpdateShowcaseIndicators(
+        double elevator, double aileron, double rudder,
+        double throttle, double rpm, double flapPosition, double gearPosition)
+    {
+        var controls = new Controls { Elevator = elevator, Aileron = aileron, Rudder = rudder, Throttle = throttle };
+        UpdateControls(controls, rpm, 600.0, 3700.0, flapPosition, gearPosition);
+        if (_moving.TryGetValue("NeedleFlap", out Node3D? flapNeedle))
+        {
+            flapNeedle.Position = _flapRest + new Vector3(0.0f, -(float)Math.Clamp(flapPosition, 0.0, 1.0) * 0.042f, 0.0f);
+        }
+    }
+
+    private void UpdateControls(
+        Controls controls, double rpm, double idleRpm, double maxRpm, double flapPosition, double gearPosition)
+    {
+        if (_controlColumn is not null)
+        {
+            SpitfireCockpitMotionModel.StickAngles stick =
+                SpitfireCockpitMotionModel.ComputeStickAnglesDeg(controls.Elevator, controls.Aileron);
+            _controlColumn.RotationDegrees = new Vector3(stick.ColumnPitchDeg, 0.0f, stick.SpadeRollDeg * 0.6f);
+        }
+        if (_pedalLeft is not null || _pedalRight is not null)
+        {
+            SpitfireCockpitMotionModel.RudderPedalOffsets pedals =
+                SpitfireCockpitMotionModel.ComputeRudderPedalOffsetsM(controls.Rudder);
+            if (_pedalLeft is not null)
+            {
+                _pedalLeft.Position = _pedalLeftRest + new Vector3(0.0f, 0.0f, pedals.LeftDeltaZ);
+            }
+            if (_pedalRight is not null)
+            {
+                _pedalRight.Position = _pedalRightRest + new Vector3(0.0f, 0.0f, pedals.RightDeltaZ);
+            }
+        }
+        if (_throttleLever is not null || _propLever is not null)
+        {
+            SpitfireCockpitMotionModel.EngineLeverAngles levers =
+                SpitfireCockpitMotionModel.ComputeEngineLeversDeg(controls.Throttle, rpm, idleRpm, maxRpm, controls.Mixture);
+            if (_throttleLever is not null)
+            {
+                _throttleLever.RotationDegrees = new Vector3(levers.ThrottlePitchDeg, 0.0f, 0.0f);
+            }
+            if (_propLever is not null)
+            {
+                _propLever.RotationDegrees = new Vector3(levers.PropPitchDeg, 0.0f, 0.0f);
+            }
+        }
+        if (_elevatorTrimWheel is not null)
+        {
+            SpitfireCockpitMotionModel.TrimAngles trim =
+                SpitfireCockpitMotionModel.ComputeTrimAnglesDeg(controls.TrimElevator, controls.TrimRudder);
+            _elevatorTrimWheel.RotationDegrees = new Vector3(trim.ElevatorWheelDeg, 0.0f, 0.0f);
+        }
+        if (_flapLever is not null)
+        {
+            _flapLever.RotationDegrees = new Vector3(SpitfireCockpitMotionModel.ComputeFlapLeverDeg(flapPosition), 0.0f, 0.0f);
+        }
+        if (_gearLever is not null)
+        {
+            _gearLever.RotationDegrees = new Vector3((float)(gearPosition * 50.0 - 25.0), 0.0f, 0.0f);
+        }
+    }
+
+    private void SetAngle(string name, float clockwiseDegrees)
+    {
+        Node3D node = _moving[name];
+        if (_restBasis.TryGetValue(name, out Basis rest))
+        {
+            node.Basis = rest * new Basis(Vector3.Back, -Mathf.DegToRad(clockwiseDegrees));
+        }
+        else
+        {
+            node.RotationDegrees = new Vector3(0, 0, -clockwiseDegrees);
+        }
+    }
 
     private static float Linear(double v, double lo, double hi, float start = -135, float end = 135) =>
         Mathf.Lerp(start, end, (float)Math.Clamp((v - lo) / (hi - lo), 0, 1));
