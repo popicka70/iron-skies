@@ -11,7 +11,7 @@ internal_objects = ["ArmourPane"]
 mount_objects = ["Windscreen armour rebate*"]
 
 [frames]
-objects = ["Inner perimeter flange*", "Sliding canopy sill*", "Canopy track*", "Windscreen armour rebate*", "Windscreen shoulder*", "Windscreen lower brace*"]
+objects = ["Inner perimeter flange*", "Sliding canopy sill*", "Canopy track*", "Windscreen armour rebate*"]
 internal_mounts = { "Windscreen armour rebate*" = "ArmourPane" }
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]

@@ -1520,13 +1520,14 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     hood_rings = [sample_hood_ring(yy, hood_bvh, count=49) for yy in mid_ys]
     glazing = [c.skin("HoodPane", hood_rings, "glass", smooth=True)]
 
+    # Slimmed Erla bow width ~19 mm, depth ~21 mm so quarter-lights open up cleanly
     bow_prof = [
-        (-0.0110, 0.0000), (0.0110, 0.0000),
-        (0.0125, 0.0030), (0.0115, 0.0110),
-        (0.0080, 0.0135), (0.0070, 0.0195),
-        (0.0040, 0.0220), (-0.0040, 0.0220),
-        (-0.0070, 0.0195), (-0.0080, 0.0135),
-        (-0.0115, 0.0110), (-0.0125, 0.0030),
+        (-0.0086, 0.0000), (0.0086, 0.0000),
+        (0.0096, 0.0030), (0.0090, 0.0110),
+        (0.0064, 0.0135), (0.0056, 0.0190),
+        (0.0034, 0.0210), (-0.0034, 0.0210),
+        (-0.0056, 0.0190), (-0.0064, 0.0135),
+        (-0.0090, 0.0110), (-0.0096, 0.0030),
     ]
     rear_bow_prof = [(u * 0.72, v * 0.76) for u, v in bow_prof]
     seal_prof = [(-0.0022, 0.0000), (0.0022, 0.0000), (0.0022, 0.0032), (-0.0022, 0.0032)]
@@ -1549,7 +1550,7 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         for idx in screw_indices:
             p = Vector(bow[idx])
             in_n = (center - p).normalized()
-            c.screw(tuple(p + in_n * .022), .0030, tuple(in_n))
+            c.screw(tuple(p + in_n * .021), .0030, tuple(in_n))
 
     sill_prof = [
         (-0.011, 0.000), (0.011, 0.000),
@@ -1591,9 +1592,15 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         (-0.0090, 0.0245), (-0.0100, 0.0180),
         (-0.0140, 0.0145), (-0.0150, 0.0040),
     ]
-    for i in range(4):
+    down_pane = ((c_bl + c_br) * 0.5 - (c_tl + c_tr) * 0.5).normalized()
+    for i in (0, 1, 3):
         a = Vector(corners[i])
         b = Vector(corners[(i + 1) % 4])
+        # Tuck upper A-pillar ends cleanly into the unified Erla header so no square end-caps protrude
+        if i == 1:
+            b = b + down_pane * 0.010
+        elif i == 3:
+            a = a + down_pane * 0.010
         n_seg = 6
         pts_edge = [a.lerp(b, k / n_seg) for k in range(n_seg + 1)]
         c.swept_section(
@@ -1605,27 +1612,20 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
             bp = a.lerp(b, t) + pane_n * 0.0275
             c.disk("Windscreen hex bolt", bp, .0036, .0042, "alloy", 6, tuple(pane_n))
 
+    # Unified single Erla upper windscreen header infill sealing cleanly from Straight Erla bow down to ArmourPane top
+    fore_ctr = Vector((0.0, front_y, 0.47))
+    bow_cap = [Vector(p) for p in fore_bow if abs(p[0]) <= abs(c_tr.x) + 0.022 and p[2] >= c_tr.z - 0.018]
+    n_cap = len(bow_cap)
+    hdr_top = [tuple(p + (fore_ctr - p).normalized() * 0.016) for p in bow_cap]
+    hdr_r = c_tr + Vector((+0.012, 0.0, 0.0)) + down_pane * 0.013 + pane_n * 0.022
+    hdr_l = c_tl + Vector((-0.012, 0.0, 0.0)) + down_pane * 0.013 + pane_n * 0.022
+    hdr_bot = [tuple(hdr_r.lerp(hdr_l, k / max(1, n_cap - 1))) for k in range(n_cap)]
+    c.skin("Windscreen header infill", [hdr_bot, hdr_top], "paint", thickness=0.006, smooth=False)
+
     quarter_parts = []
     for side in (-1, 1):
         ct = c_tr if side > 0 else c_tl
         cb = c_br if side > 0 else c_bl
-        down_pane = (cb - ct).normalized()
-        inboard = Vector((-side, 0.0, 0.0))
-        g_base = ct + pane_n * 0.017 + down_pane * 0.026 + inboard * 0.016
-        g_pts = [g_base, g_base + down_pane * 0.040, g_base + inboard * 0.040]
-        g_back = [p - pane_n * 0.005 for p in g_pts]
-        c.mesh("Windscreen corner gusset", [*g_pts, *g_back],
-               [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], "frame", smooth=False)
-        for gp in (g_base + down_pane * .011 + inboard * .011, g_base + down_pane * .026 + inboard * .006,
-                   g_base + down_pane * .006 + inboard * .026):
-            hex_bolt(c, "Gusset hex bolt", tuple(gp), tuple(pane_n), .0026)
-
-        # Low, dark RLM 66 curved defrost nozzles hugging bottom windscreen armour channel (no orange copper sticks)
-        d_bot = cb + inboard * 0.044 + Vector((0.0, -0.010, -0.008))
-        d_mid = d_bot + Vector((0.0, -0.014, 0.014))
-        d_top = d_mid + Vector((0.0, -0.014, 0.012))
-        c.tube("Windscreen defrost tube", [tuple(d_bot), tuple(d_mid), tuple(d_top)], .0045, "frame", 3)
-        c.disk("Defrost nozzle collar", tuple(d_mid), .0066, .007, "frame", 12, tuple(pane_n))
 
         # Exact quarter glazing matching Canopy in bf109-g6_lod0.glb (exported as QuarterPanes)
         sill_fwd = snap_to_bvh((side * 0.348, 0.645, 0.485), ws_bvh)
@@ -1657,15 +1657,6 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         c.skin("Windscreen sill fairing",
                [[tuple(p) for p in fairing_top], [tuple(p) for p in fairing_in]],
                "frame", thickness=0.005, smooth=False)
-
-    # Starboard A-pillar tubular grab handle (Haltegriff) on inner windscreen channel (never dangling overhead)
-    gh_top = c_tr.lerp(c_br, 0.38) + pane_n * 0.022
-    gh_bot = c_tr.lerp(c_br, 0.68) + pane_n * 0.022
-    gh_m1 = gh_top.lerp(gh_bot, 0.25) + pane_n * 0.022 + Vector((-0.008, 0.0, 0.0))
-    gh_m2 = gh_top.lerp(gh_bot, 0.75) + pane_n * 0.022 + Vector((-0.008, 0.0, 0.0))
-    c.tube("Overhead grab handle", [tuple(gh_top), tuple(gh_m1), tuple(gh_m2), tuple(gh_bot)], .0056, "frame", 4)
-    for gp in (gh_top, gh_bot):
-        c.disk("Grab handle flange", tuple(gp), .0090, .006, "frame", 12, tuple(pane_n))
 
     hood_obj = join_cockpit_meshes("HoodPane", glazing, c.group)
     hood_obj.data.name = "HoodPane"

@@ -1645,8 +1645,6 @@ def build_canopy(c: Bf110ShowcaseCockpit, ext: dict) -> None:
     for seg_nm, p_a, p_b, d_in in (
         ("Inner WindscreenPostR", tuple(fr_in), tuple(br_in), (-0.70, -0.52, -0.45)),
         ("Inner WindscreenPostL", tuple(fl_in), tuple(bl_in), (+0.70, -0.52, -0.45)),
-        ("Inner QuarterBarR", tuple(fr_in), tuple(p_mid_r_b), (-0.82, -0.35, -0.35)),
-        ("Inner QuarterBarL", tuple(fl_in), tuple(p_mid_l_b), (+0.82, -0.35, -0.35)),
         ("Inner QuarterSillR", tuple(p_sill_r_f), tuple(p_sill_r_b), (-0.78, 0.0, -0.45)),
         ("Inner QuarterSillL", tuple(p_sill_l_f), tuple(p_sill_l_b), (+0.78, 0.0, -0.45)),
     ):
@@ -1691,15 +1689,15 @@ def build_canopy(c: Bf110ShowcaseCockpit, ext: dict) -> None:
                 in_n = (ctr - p).normalized()
                 c.screw(tuple(p + in_n * (depth + 0.0002)), .0026, tuple(in_n))
 
-    # Longitudinal angular greenhouse rails (sill, mid-window glazing bar, roof corner longerons)
+    # Longitudinal angular greenhouse rails (sill and roof corner longerons — full-height unobstructed side windows)
     for j_idx, base_name in (
-        (0, "SillR"), (1, "MidRailR"), (2, "RoofCornerR"),
-        (4, "RoofCornerL"), (5, "MidRailL"), (6, "SillL"),
+        (0, "SillR"), (2, "RoofCornerR"),
+        (4, "RoofCornerL"), (6, "SillL"),
     ):
         s = 1.0 if j_idx < 3 else -1.0
-        z_in = -0.58 if j_idx in (2, 4) else (-0.48 if j_idx in (1, 5) else -0.45)
+        z_in = -0.58 if j_idx in (2, 4) else -0.45
         in_dir = Vector((-s * 0.78, 0.0, z_in)).normalized()
-        prof_rail = light_prof if j_idx in (1, 5) else rail_prof
+        prof_rail = rail_prof
         for seg_name, seg_rings in (
             (f"Inner HoodFwd{base_name}", rings[:idx_fwd + 1]),
             (f"Inner HoodMid{base_name}", rings[idx_fwd:idx_aft + 1]),

@@ -1519,9 +1519,11 @@ def build_canopy(c: Fw190ShowcaseCockpit, ext: dict) -> None:
             lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.50)).normalized(),
             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
         )
-        track_pts = [(p[0] - side * 0.006, p[1], p[2] + 0.004) for p in pts]
+        # Sliding canopy track runs strictly aft of the windscreen bow along the sliding hood sill.
+        hood_sill_pts = [r[i] for r in hood_rings]
+        track_pts = [(p[0] - side * 0.006, p[1], p[2] + 0.004) for p in hood_sill_pts]
         c.tube("Canopy track", track_pts, .006, "steel", 3)
-        for p in pts[4:-4:8]:
+        for p in hood_sill_pts[4:-4:8]:
             c.screw((p[0] - side * 0.014, p[1], p[2] + 0.003), .0030, (-side, 0, 1))
 
     # Characteristic Fw 190 A-8 steeply angled 50 mm armoured front windscreen (ArmourPane)
@@ -1587,44 +1589,16 @@ def build_canopy(c: Fw190ShowcaseCockpit, ext: dict) -> None:
             bp = a.lerp(b, t) + pane_n * 0.022
             c.disk("Windscreen hex bolt", bp, .0034, .0040, "alloy", 6, tuple(pane_n))
 
-    # Solid painted upper transom header bridging top of ArmourPane cleanly into the y=+0.400 bow
+    # Solid painted upper windscreen header transom sealing the entire arch above ArmourPane cleanly into fore_bow
+    fore_ctr = Vector((0.0, 0.400, 0.44))
+    bow_cap = [Vector(p) for p in reversed(fore_bow) if p[2] >= c_tl.z]
+    transom_top = [tuple(p + (fore_ctr - p).normalized() * 0.016) for p in bow_cap]
+    n_cap = len(bow_cap)
     transom_bot = [
-        c_tl.lerp(c_tr, k / 8.0) + Vector((0.0, 0.002, -0.004)) + pane_n * 0.012 for k in range(9)
+        tuple(c_tl.lerp(c_tr, k / max(1, n_cap - 1)) + pane_n * 0.011 + Vector((0.0, 0.0, -0.003)))
+        for k in range(n_cap)
     ]
-    transom_top = [
-        tuple(snap_to_bvh((transom_bot[k][0] * 0.94, 0.400, 0.980), hood_bvh) + Vector((0.0, 0.005, -0.009)))
-        for k in range(9)
-    ]
-    c.skin("Windscreen header transom", [transom_bot, transom_top], "paint", thickness=0.008, smooth=False)
-
-    # Sturdy A-pillar shoulders & lower quarter-frame mullions tying ArmourPane cleanly onto bow & sill
-    for side in (-1, 1):
-        ct = c_tr if side > 0 else c_tl
-        cb = c_br if side > 0 else c_bl
-        shoulder = min(fore_bow, key=lambda p: abs(p[0] - side * 0.145) + abs(p[2] - 0.915))
-        rounded_strut(c, "Windscreen shoulder", tuple(ct), (shoulder[0] - side * .005, shoulder[1] + .004, shoulder[2] - .008),
-                      .020, .016, "frame", up=tuple(pane_n), rivets=4)
-        sill_anchor = min(ws_rings[11], key=lambda p: abs(p[0] - side * 0.285))
-        sill_in = (sill_anchor[0] - side * 0.008, sill_anchor[1], sill_anchor[2] + 0.004)
-        rounded_strut(c, "Windscreen lower brace", tuple(cb), sill_in, .022, .016, "frame",
-                      up=(-side * .8, -.3, -.5), rivets=5)
-        # Inner lower A-pillar gusset web anchoring foot of ArmourPane onto Forward cowl deck bridge
-        c.strip("Windscreen cowl gusset",
-                (side * .126, .722, .684), (side * .256, .668, .568), .022, .016, "frame")
-        # Tucked dark RLM-66/steel defrost air tubes inside inner rebate channel
-        c.tube("Windscreen defrost tube", [
-            (side * .118, .706, .690),
-            (side * .112, .615, .752),
-            (side * .106, .515, .820),
-        ], .0040, "steel", 3)
-        c.disk("Defrost nozzle collar", (side * .112, .615, .752), .0062, .006, "frame", 12, (0, 1, 1))
-
-    # Overhead tubular grab handle tucked cleanly along transom inside top of windscreen frame
-    c.tube("Overhead grab handle", [
-        (.028, .432, .898), (.054, .430, .884), (.080, .430, .884), (.094, .432, .898),
-    ], .0054, "steel", 4)
-    for hx in (.028, .094):
-        c.disk("Grab handle flange", (hx, .432, .898), .0085, .005, "frame", 12, (0, 1, 0))
+    c.skin("Windscreen header transom", [transom_bot, transom_top], "paint", thickness=0.006, smooth=False)
 
     # Heavy Fw 190 A-8 Sloped Head Armour (Kopfpanzer) shifted forward ergonomically (y=-0.295)
     armour_top = .774
