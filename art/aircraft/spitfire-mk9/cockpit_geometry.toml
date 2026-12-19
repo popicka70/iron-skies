@@ -22,10 +22,6 @@ intrusion_objects = ["ExteriorStatic"]
 intrusion_box = { min_m = [-0.36, -0.72, 0.02], max_m = [0.36, 0.80, 0.93] }
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy", "Cockpit sill*" = "cockpit cutaway sill replaces the hidden exterior edge", "Rolled side skin*" = "closed inner sidewall is authored inside the cockpit cutaway", "Windscreen sill fairing*" = "inner glazing sill is measured by the frame gate", "Canopy slide track*" = "inner track is measured by the frame gate", "Windscreen quarter extrusion*" = "inner quarter frame is measured by the frame gate", "Mirror*" = "intended exposed rear-view mirror assembly" }
 
-[thresholds]
-# Temporary Wave 4.1 baseline: Coolant (Bezel.008) and OilTemp (Bezel.009) outer collars overlap by 5.04 mm
-# in build_spitfire_cockpit.py:537; remove this override when fixed in Wave 4.1.
-bezel_overlap_mm = 5.5
 
 [pilot]
 eye_m = [0.0, -0.05, 0.731]
@@ -33,3 +29,7 @@ windscreen_bow_z_m = 0.927
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*", "CockpitArmourEdge"]
 panel_materials = ["*Crackle*", "*Blind*"]
+
+[controls]
+column_objects = ["ControlColumn"]
+require_control_column = true
