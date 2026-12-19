@@ -77,4 +77,51 @@ public sealed class StoreMetadataTests
         Assert.Throws<InvalidDataException>(() => StoreLoader.Parse(badWarhead));
         Assert.Throws<InvalidDataException>(() => StoreLoader.Parse(badFiller));
     }
+
+    [Fact]
+    public void Catalogue_IncludesHistoricalSapAndIncendiaryStores_AndAllAircraftLoadoutsValidate()
+    {
+        StoreDefinition[] stores = StoreLoader.LoadFromDirectory(StoresDir);
+        Assert.Equal(27, stores.Length);
+        var byId = stores.ToDictionary(s => s.Id, StringComparer.Ordinal);
+
+        StoreDefinition sap = byId["uk-sap-500"];
+        Assert.Equal(WarheadClass.SemiArmorPiercing, sap.WarheadClass);
+        Assert.Equal(ExplosiveFillerKind.Amatol, sap.ExplosiveFiller);
+        Assert.Equal(0.12, sap.FuzeDelaySeconds);
+
+        StoreDefinition sbc = byId["uk-sbc-4lb"];
+        Assert.Equal(WarheadClass.IncendiaryThermite, sbc.WarheadClass);
+        Assert.Equal(ExplosiveFillerKind.ThermiteMagnesium, sbc.ExplosiveFiller);
+
+        StoreDefinition m76 = byId["an-m76-500-inc"];
+        Assert.Equal(WarheadClass.IncendiaryOil, m76.WarheadClass);
+        Assert.Equal(ExplosiveFillerKind.HydrocarbonFuel, m76.ExplosiveFiller);
+
+        int validatedLoadouts = 0;
+        foreach (string dir in Directory.GetDirectories(AircraftRoot))
+        {
+            string loadoutPath = Path.Combine(dir, "loadouts.json");
+            if (!File.Exists(loadoutPath)) continue;
+            LoadoutDefinition[] loadouts = LoadoutLoader.LoadFromDirectory(dir);
+            Assert.NotEmpty(loadouts);
+            foreach (LoadoutDefinition loadout in loadouts)
+            {
+                foreach (StoreStation station in loadout.Stations)
+                {
+                    Assert.True(byId.ContainsKey(station.StoreId),
+                        $"{Path.GetFileName(dir)}/{loadout.Name}: missing store '{station.StoreId}'");
+                }
+                validatedLoadouts++;
+            }
+        }
+        Assert.True(validatedLoadouts >= 25);
+
+        Assert.Contains(LoadoutLoader.LoadFromDirectory(Path.Combine(AircraftRoot, "lancaster-b1")),
+            l => l.Name == "cookie+12xSBC-inc");
+        Assert.Contains(LoadoutLoader.LoadFromDirectory(Path.Combine(AircraftRoot, "mosquito-fb6")),
+            l => l.Name == "4x500lb-SAP");
+        Assert.Contains(LoadoutLoader.LoadFromDirectory(Path.Combine(AircraftRoot, "b17g")),
+            l => l.Name == "12x500lb-M76-inc");
+    }
 }

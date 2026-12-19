@@ -403,6 +403,58 @@
       "warheadType": "fuel-tank",
       "explosiveType": "hydrocarbon-fuel",
       "source": "RAF Spitfire 90 imp gal (409 L) conformal belly slipper tank: ~295 kg 100-octane fuel, ~40 kg empty shell, ~2.0 m long x 0.56 m equivalent width; higher cdAttached reflects belly interference."
+    },
+    {
+      "id": "uk-sap-500",
+      "displayName": "British 500 lb Semi-Armor-Piercing (SAP) bomb",
+      "kind": "bomb",
+      "massKg": 227.0,
+      "referenceAreaM2": 0.0731,
+      "cdAttached": 0.28,
+      "cdFreeFall": 0.65,
+      "lengthM": 1.24,
+      "diameterM": 0.305,
+      "explosiveMassKg": 32.0,
+      "warheadType": "semi-armor-piercing",
+      "explosiveType": "amatol",
+      "damageRadiusM": 12.0,
+      "fuze": "impact+delay",
+      "fuzeDelaySeconds": 0.12,
+      "source": "RAF 500 lb SAP Mk V: 500 lb (227 kg) total, ~12 in (0.305 m) heavy forged body, ~49 in (1.24 m) length, ~14% Amatol/RDX-TNT charge (~70 lb / 32 kg) with short-delay base fuze (0.12 s). RAF AP 1535; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter)."
+    },
+    {
+      "id": "uk-sbc-4lb",
+      "displayName": "RAF 90x4 lb Small Bomb Container (thermite incendiaries)",
+      "kind": "bomb",
+      "massKg": 181.0,
+      "referenceAreaM2": 0.1018,
+      "cdAttached": 0.34,
+      "cdFreeFall": 0.72,
+      "lengthM": 1.45,
+      "diameterM": 0.36,
+      "explosiveMassKg": 18.0,
+      "warheadType": "incendiary-thermite",
+      "explosiveType": "thermite-magnesium",
+      "damageRadiusM": 16.0,
+      "fuze": "impact",
+      "source": "RAF Small Bomb Container (SBC) loaded with 90 x 4 lb Mk IV magnesium/thermite incendiary bomblets (~400 lb / 181 kg total). RAF AP 1535; explosiveMassKg represents effective thermite/ignition energy parameter for area fire-starting (zero HE blast wave)."
+    },
+    {
+      "id": "an-m76-500-inc",
+      "displayName": "US AN-M76 500 lb PT-1 gelled oil incendiary bomb",
+      "kind": "bomb",
+      "massKg": 215.0,
+      "referenceAreaM2": 0.0995,
+      "cdAttached": 0.32,
+      "cdFreeFall": 0.7,
+      "lengthM": 1.5,
+      "diameterM": 0.356,
+      "explosiveMassKg": 82.0,
+      "warheadType": "incendiary-oil",
+      "explosiveType": "hydrocarbon-fuel",
+      "damageRadiusM": 18.0,
+      "fuze": "impact",
+      "source": "US AN-M76 500 lb oil incendiary bomb: ~474 lb (215 kg) total, ~14 in (0.356 m) body, ~59 in (1.50 m) length, ~180 lb (82 kg) PT-1 gelled gasoline/incendiary fill with small burster tube. US TM 9-1980; explosiveMassKg holds combustible fill mass."
     }
   ]
 }
