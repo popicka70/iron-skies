@@ -672,23 +672,40 @@ def build_fuselage_and_glazing(exterior, mats):
     can_sts = [2.04, 2.26, 2.55, 2.86, 3.12, 3.46, 3.80, 4.10]
 
     def _port_hatch_step(s: float, ang_deg: float) -> float:
-        """Authentic raised port PilotHatchBrow windscreen step (+42 mm roof, flush 0 mm brow foot)."""
-        if not (2.06 <= s <= 3.46) or not (86.0 <= ang_deg <= 156.0):
+        """Authentic raised flat-shouldered port PilotHatchBrow (Hendon 701152 & IL-2 01-forward-panel.jpg).
+
+        Lifts the port roof shoulder (ang = 96..128 deg) smoothly up toward z_top(s) + 0.034 (strictly <=
+        existing side-view Z_max) so CanopyBow_1 stays high overhead across the pilot's forward-left view
+        and removes the polygonal kink at k=9 without increasing side or plan silhouette extents.
+        """
+        if not (2.06 <= s <= 3.46) or not (80.0 <= ang_deg <= 158.0):
             return 0.0
-        # Smooth angular bell centered over port pilot station (ang ~ 98..146 deg)
-        if ang_deg < 98.0:
-            aw = (ang_deg - 86.0) / 12.0
-        elif ang_deg > 146.0:
-            aw = (156.0 - ang_deg) / 10.0
-        else:
-            aw = 1.0
         if s < 2.26:
-            sw = 0.042 * ((s - 2.06) / 0.20)
+            sw = (s - 2.06) / 0.20
         elif s <= 3.12:
-            sw = 0.042
+            sw = 1.0
         else:
-            sw = 0.042 * max(0.0, (3.46 - s) / 0.34)
-        return aw * sw
+            sw = max(0.0, (3.46 - s) / 0.34)
+        y_s = _y(s)
+        _, z_top_s, _, _ = fuselage_station_at(y_s)
+        z_cap = z_top_s + 0.034
+        z_base = fuselage_surface_point(y_s, math.radians(ang_deg), offset=0.004)[2]
+        if ang_deg < 96.0:
+            u = (ang_deg - 80.0) / 16.0
+            t = u * u * (3.0 - 2.0 * u)
+            z_b96 = fuselage_surface_point(y_s, math.radians(96.0), offset=0.004)[2]
+            dz_target = max(0.0, z_cap - z_b96) * t
+        elif ang_deg <= 128.0:
+            u = (ang_deg - 96.0) / 32.0
+            z_goal = z_cap - 0.026 * (u ** 2.0)
+            dz_target = max(0.0, z_goal - z_base)
+        else:
+            u = (158.0 - ang_deg) / 30.0
+            t = u * u * (3.0 - 2.0 * u)
+            z_b128 = fuselage_surface_point(y_s, math.radians(128.0), offset=0.004)[2]
+            dz128 = max(0.0, (z_cap - 0.026) - z_b128)
+            dz_target = dz128 * t
+        return sw * dz_target
 
     # --- 1. Iconic Stepless Multi-Framed Glazed "Bugkanzel" Nose (s = 0.32..2.06) ---
     nose_sts = [0.32, 0.38, 0.48, 0.65, 0.90, 1.20, 1.50, 1.78, 2.06]
@@ -829,16 +846,17 @@ def build_fuselage_and_glazing(exterior, mats):
         r_b = 0.018 if s_bow in (2.26, 4.10) else 0.014
         clean_tube(f"CanopyBow_{s_bow:.2f}", canopy_arch_pts(s_bow, n_pts=18, offset=0.010),
                    r_b, exterior, mats["frame"], sides=8)
-    # Longitudinal canopy sill rails (full length) & overhead roof rails (aft of main arch s=2.26 only)
+    # Longitudinal canopy sill rails (full length) & overhead roof rails (aft of main arch s=2.26 only;
+    # idx=11 sits high overhead at Z>=0.83 / elev>=+20..+46 deg, leaving port side window 100% clear)
     for idx in (0, 16):
         pts = [canopy_arch_pts(s, n_pts=16, offset=0.010)[idx] for s in can_sts]
         clean_tube(f"CanopyLong_{idx:02d}", pts, 0.018, exterior, mats["frame"], sides=8)
-    for idx in (6, 8, 12):
+    for idx in (6, 8, 11):
         pts = [canopy_arch_pts(s, n_pts=16, offset=0.010)[idx] for s in can_sts[1:]]
         clean_tube(f"CanopyLong_{idx:02d}", pts, 0.013, exterior, mats["frame"], sides=8)
 
-    # Port raised pilot-hatch windscreen brow highlight strip along s = 2.26 overhead arch
-    brow_pts = [canopy_arch_pts(2.26, n_pts=16, offset=0.014)[k] for k in range(8, 14)]
+    # Port raised pilot-hatch windscreen brow highlight strip along s = 2.26 high overhead arch (k=8..12)
+    brow_pts = [canopy_arch_pts(2.26, n_pts=16, offset=0.014)[k] for k in range(8, 13)]
     clean_tube("PilotHatchBrow", brow_pts, 0.015, exterior, mats["frame"], sides=8)
 
     # --- 4. Detailed Dorsal DL 131 Sliding-Hood MG 131 Emplacement (s = 4.65..6.35) ---

@@ -1028,8 +1028,9 @@ def build_canopy(c: He111ShowcaseCockpit, ext: dict) -> None:
         pts = _sub([can_rings[ri][idx_l] for ri in range(len(can_rings))])
         c.swept_section(f"Inner CanopyLong_{idx_l}", pts, prof, _inward_center, "frame", flange_mat="flange", flange_edges=(3, 4, 5))
         shadows.append(c.tube(f"Canopy shadow long_{idx_l}", pts, .0055, "frame", 2))
-    # Overhead roof rails aft of main arch CanopyBow_1 ONLY (zero bars across ArmourPane or port side window)
-    for idx_l in (6, 8, 12):
+    # Overhead roof rails aft of main arch CanopyBow_1 ONLY (idx=11 sits high overhead Z>=0.83 / elev>=+20..+46 deg,
+    # leaving both ArmourPane and the entire port side window 100% clear of horizontal bars)
+    for idx_l in (6, 8, 11):
         pts = _sub([can_rings[ri][idx_l] for ri in range(1, len(can_rings))])
         c.swept_section(f"Inner CanopyLong_{idx_l}", pts, prof, _inward_center, "frame", flange_mat="flange", flange_edges=(3, 4, 5))
         shadows.append(c.tube(f"Canopy shadow long_{idx_l}", pts, .0055, "frame", 2))
@@ -1051,10 +1052,10 @@ def build_canopy(c: He111ShowcaseCockpit, ext: dict) -> None:
         pts = _sub(rib_pts)
         c.swept_section(f"Inner NoseRib_{kn}", pts, prof, lambda p: Vector((0.0, 3.60, -0.35)) - p, "frame")
 
-    # 3. Slim Tan-Leather Pilot Brow Crash Roll restricted strictly to high overhead arch (can_rings[1][8:14])
-    # matching IL-2 01-forward-panel.jpg — frames top of pilot view without dipping across left horizon!
+    # 3. Slim Tan-Leather Pilot Brow Crash Roll restricted strictly to high overhead arch (can_rings[1][8:13], Z>=0.82)
+    # matching IL-2 01-forward-panel.jpg — frames top of pilot view without ever descending the side pillar!
     brow_pad_pts = []
-    for raw_p in can_rings[1][8:14]:
+    for raw_p in can_rings[1][8:13]:
         vp = Vector(raw_p)
         pt = vp + _inward_center(vp) * 0.013
         brow_pad_pts.append(_clamp_inside_hull(pt.x, pt.y - 0.006, pt.z, hull_bvh, margin=0.018))
@@ -1196,9 +1197,9 @@ def build_panel(c: He111ShowcaseCockpit, ext: dict) -> None:
     c.disk("Overhead fuel shutoff wheel", (oh_ctr[0] - 0.082, oh_ctr[1] - 0.048, oh_ctr[2] - 0.060), .020, .009, "yellow", 14, (0, 1, 0))
     c.rod("Overhead yellow wheel stem", (oh_ctr[0] - 0.082, oh_ctr[1] - 0.044, oh_ctr[2] - 0.028),
           (oh_ctr[0] - 0.082, oh_ctr[1] - 0.044, oh_ctr[2] - 0.060), .0055, "steel", 8)
-    # Canopy emergency jettison handle relocated up onto overhead port roof rail (Inner CanopyLong_12 aft of CanopyBow_1)
+    # Canopy emergency jettison handle anchored high overhead onto port roof rail (Inner CanopyLong_11 aft of CanopyBow_1)
     can_ext = ext["canopy_rings"]
-    p_rail_mid = Vector(can_ext[2][12]).lerp(Vector(can_ext[3][12]), 0.5)
+    p_rail_mid = Vector(can_ext[2][11]).lerp(Vector(can_ext[3][11]), 0.5)
     in_rail = Vector((-p_rail_mid.x * 0.65, 0.0, 0.25 - p_rail_mid.z * 0.65)).normalized()
     p_oh = _clamp_inside_hull(*(p_rail_mid + in_rail * 0.024), hull_bvh, margin=0.024)
     overhead_latch_assembly(c, "Port canopy jettison", p_oh, tuple(in_rail), (0.0, 1.0, 0.0),
