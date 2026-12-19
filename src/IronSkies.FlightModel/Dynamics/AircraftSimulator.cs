@@ -500,7 +500,10 @@ public sealed partial class AircraftSimulator
         }
 
         _weapons = new WeaponSystem(definition, randomSeed, ammoCatalogue, 0.0, extraWeapons);
-        _stores = new StoreSystem(loadout, storeCatalogue);
+        _stores = new StoreSystem(loadout, storeCatalogue)
+        {
+            ForestCanopyQuery = _forestCanopy,
+        };
         HitboxLayout = AirframeHitboxLayout.FromDefinition(definition);
         AirframeDamage = new AirframeDamageState(_engineModels.Length);
         _airframeMassProperties = new AirframeMassProperties(definition, HitboxLayout);

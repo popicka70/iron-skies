@@ -108,6 +108,8 @@ public partial class Main : Node3D
         || _gunnerTest
         || _formationTest
         || _destructionTest
+        || _detonationShowcaseDir is not null
+        || _detonationBench
         || _bridgeDamTest
         || _bridgeDamVisualProof
         || _damageTest

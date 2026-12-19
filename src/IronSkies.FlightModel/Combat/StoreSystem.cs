@@ -1,14 +1,34 @@
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Combat;
 
+/// <summary>Distinguishes explosive blasts from inert kinetic entries and fuel deflagrations (spec 0057).</summary>
+public enum DetonationEventKind : byte
+{
+    Explosive = 0,
+    KineticImpact = 1,
+    FuelDeflagration = 2,
+}
+
 /// <summary>
-/// One detonation, exposed so the game layer can render a blast (S5b). The list is a
-/// fixed ring reused every step, so <see cref="StoreSystem.Step"/> never allocates.
+/// One detonation or impact FX event, exposed so the game layer can render a blast (S5b / spec 0057).
+/// Preallocated fixed rings are reused every step, so <see cref="StoreSystem.Step"/> never allocates.
 /// </summary>
-public readonly record struct DetonationEvent(Vec3 Position, double Radius, double ExplosiveKg);
+public readonly record struct DetonationEvent(
+    Vec3 Position,
+    double Radius,
+    double ExplosiveKg,
+    WarheadClass Warhead = WarheadClass.GeneralPurpose,
+    ExplosiveFillerKind Filler = ExplosiveFillerKind.Tnt,
+    ImpactMediumKind Medium = ImpactMediumKind.SoilGrass,
+    double FuzeDelaySeconds = 0.0,
+    Vec3 ImpactVelocity = default,
+    bool IsBuriedOrInterior = false,
+    double FuelMassKg = 0.0,
+    DetonationEventKind EventKind = DetonationEventKind.Explosive);
 
 /// <summary>
 /// Deterministic external-store simulation (spec 0011 S5 goals 3-4). It owns the stores
@@ -46,6 +66,9 @@ public sealed class StoreSystem
         public int ReleasedCount;
     }
 
+    /// <summary>Fuel threshold (kg) above which a jettisoned drop tank triggers a fuel deflagration (spec 0057).</summary>
+    public const double DropTankFireMinFuelKg = 5.0;
+
     private sealed class FallingStore
     {
         public bool Active;
@@ -59,17 +82,23 @@ public sealed class StoreSystem
         public bool Armed;
         public bool Inert;
         public int LoadoutOrdinal;
+        public double FuelMassKg;
+        public Vec3 ImpactVelocity;
+        public ImpactMediumKind ImpactMedium;
+        public bool IsBuriedOrInterior;
     }
 
     private readonly List<Station> _stations = new();
     private readonly FallingStore[] _pool = new FallingStore[MaxFallingStores];
     private readonly DetonationEvent[] _events = new DetonationEvent[MaxEvents];
+    private readonly DetonationEvent[] _impactFxEvents = new DetonationEvent[MaxEvents];
     private readonly List<DamageTarget> _targets = new();
     private ReleaseMode _mode;
     private double _releaseIntervalSeconds;
     private readonly double _podMassKg;
     private readonly double _podDragAreaM2;
     private int _eventCount;
+    private int _impactFxCount;
     private bool _lastRelease;
     private bool _lastJettison;
     private bool _trainActive;
@@ -180,6 +209,14 @@ public sealed class StoreSystem
     public int DetonationCount => _eventCount;
 
     public DetonationEvent DetonationAt(int index) => _events[index];
+
+    /// <summary>Non-explosive impact FX events (kinetic entries, fuel deflagrations) from the most recent <see cref="Step"/>.</summary>
+    public int ImpactFxCount => _impactFxCount;
+
+    public DetonationEvent ImpactFxAt(int index) => _impactFxEvents[index];
+
+    /// <summary>Optional forest canopy query used to classify woodland impacts (spec 0057).</summary>
+    public IForestCanopyQuery? ForestCanopyQuery { get; set; }
 
     /// <summary>Number of stores currently in free fall (for the game and the release test).</summary>
     public int FallingCount
@@ -401,6 +438,7 @@ public sealed class StoreSystem
         IGroundSurface ground, double dt, ICombatFrame? frame = null)
     {
         _eventCount = 0;
+        _impactFxCount = 0;
 
         bool startedTrainThisTick = false;
         // Edge-triggered release so holding the button does not empty the aircraft in one
@@ -463,8 +501,7 @@ public sealed class StoreSystem
             }
 
             store.Age += dt;
-            IStructureImpactHandler? structureImpact = StructureImpactHandler;
-            if ((frame is not null || structureImpact is not null) && store.Armed)
+            if (store.Armed)
             {
                 store.FuzeDelay -= dt;
                 if (store.FuzeDelay <= 0.0)
@@ -534,6 +571,7 @@ public sealed class StoreSystem
             else
                 onGround = frame.TryGroundContact(store.Position, out contact);
 
+            IStructureImpactHandler? structureImpact = StructureImpactHandler;
             if (structureImpact is not null
                 && structureImpact.TrySegmentHit(prevPos, store.Position, out double hitT, out Vec3 structContact))
             {
@@ -557,52 +595,15 @@ public sealed class StoreSystem
 
                 if (structureBeforeGround)
                 {
-                    if (store.Inert)
-                    {
-                        store.Active = false;
-                        continue;
-                    }
-
-                    if (store.Store.FuzeDelaySeconds > 0.0 && !store.Armed)
-                    {
-                        store.Position = structContact;
-                        store.Velocity = Vec3.Zero;
-                        store.Armed = true;
-                        store.FuzeDelay = store.Store.FuzeDelaySeconds;
-                    }
-                    else
-                    {
-                        store.Position = structContact;
-                        Detonate(store, structContact);
-                        store.Active = false;
-                    }
-
+                    HandleSurfaceContact(store, structContact, ImpactMediumKind.UrbanStructure);
                     continue;
                 }
             }
 
             if (onGround)
             {
-                if (store.Inert)
-                {
-                    store.Active = false;
-                    continue;
-                }
-
-                if (store.Store.FuzeDelaySeconds > 0.0 && !store.Armed)
-                {
-                    // Delayed fuze: the store comes to rest on the ground and burns the delay.
-                    store.Position = contact;
-                    store.Velocity = Vec3.Zero;
-                    store.Armed = true;
-                    store.FuzeDelay = store.Store.FuzeDelaySeconds;
-                }
-                else
-                {
-                    Detonate(store, contact);
-                    store.Active = false;
-                }
-
+                ImpactMediumKind medium = ClassifyGroundMedium(contact, ground, frame);
+                HandleSurfaceContact(store, contact, medium);
                 continue;
             }
 
@@ -733,6 +734,19 @@ public sealed class StoreSystem
         slot.FuzeDelay = 0.0;
         slot.Armed = false;
         slot.Inert = station.Store.IsDropTank;
+        slot.ImpactVelocity = Vec3.Zero;
+        slot.ImpactMedium = ImpactMediumKind.SoilGrass;
+        slot.IsBuriedOrInterior = false;
+        if (station.Store.IsDropTank && station.Remaining > 0)
+        {
+            double perTankFuel = station.FuelRemainingKg / station.Remaining;
+            slot.FuelMassKg = perTankFuel;
+            station.FuelRemainingKg = DeterministicMath.Max(0.0, station.FuelRemainingKg - perTankFuel);
+        }
+        else
+        {
+            slot.FuelMassKg = 0.0;
+        }
     }
 
     private FallingStore? FindFreeSlot()
@@ -746,6 +760,107 @@ public sealed class StoreSystem
         }
 
         return null;
+    }
+
+    private ImpactMediumKind ClassifyGroundMedium(Vec3 contact, IGroundSurface ground, ICombatFrame? frame)
+    {
+        double eastM = contact.X;
+        double northM = contact.Y;
+        if (frame is not null)
+        {
+            frame.TryWorldToHorizontal(contact, out eastM, out northM);
+        }
+
+        if (ground is ISurfaceMaterialQuery matQuery)
+        {
+            GroundSurfaceKind surface = matQuery.SurfaceAt(eastM, northM).Kind;
+            switch (surface)
+            {
+                case GroundSurfaceKind.Water:
+                    return ImpactMediumKind.Water;
+                case GroundSurfaceKind.Concrete:
+                case GroundSurfaceKind.Tarmac:
+                case GroundSurfaceKind.SommerfeldTrack:
+                case GroundSurfaceKind.CrushedLimestone:
+                    return ImpactMediumKind.ConcreteTarmac;
+                case GroundSurfaceKind.DesertSand:
+                    return ImpactMediumKind.DrySand;
+                case GroundSurfaceKind.WinterSnow:
+                    return ImpactMediumKind.Snow;
+                case GroundSurfaceKind.Mud:
+                    return ImpactMediumKind.Mud;
+            }
+        }
+
+        if (ForestCanopyQuery is not null && ForestCanopyQuery.CanopyHeightAt(eastM, northM) > 1.5)
+        {
+            return ImpactMediumKind.ForestWoodland;
+        }
+
+        return ImpactMediumKind.SoilGrass;
+    }
+
+    private void HandleSurfaceContact(FallingStore store, Vec3 contact, ImpactMediumKind medium)
+    {
+        Vec3 impactVel = store.Velocity;
+        store.ImpactVelocity = impactVel;
+        store.ImpactMedium = medium;
+
+        if (store.Inert)
+        {
+            bool fuelFire = store.Store.IsDropTank && store.FuelMassKg > DropTankFireMinFuelKg;
+            EmitImpactFx(new DetonationEvent(
+                contact,
+                Radius: fuelFire ? 6.0 + DeterministicMath.Pow(store.FuelMassKg, 1.0 / 3.0) * 1.4 : 2.5,
+                ExplosiveKg: 0.0,
+                Warhead: fuelFire ? WarheadClass.FuelTank : store.Store.WarheadClass,
+                Filler: fuelFire ? ExplosiveFillerKind.HydrocarbonFuel : store.Store.ExplosiveFiller,
+                Medium: medium,
+                FuzeDelaySeconds: 0.0,
+                ImpactVelocity: impactVel,
+                IsBuriedOrInterior: false,
+                FuelMassKg: store.FuelMassKg,
+                EventKind: fuelFire ? DetonationEventKind.FuelDeflagration : DetonationEventKind.KineticImpact));
+            store.Active = false;
+            return;
+        }
+
+        if (store.Store.FuzeDelaySeconds > 0.0 && !store.Armed)
+        {
+            // Delayed fuze: emit kinetic entry puff and arm subterranean/interior delay.
+            store.Position = contact;
+            store.Velocity = Vec3.Zero;
+            store.Armed = true;
+            store.FuzeDelay = store.Store.FuzeDelaySeconds;
+            store.IsBuriedOrInterior = medium != ImpactMediumKind.Water;
+            EmitImpactFx(new DetonationEvent(
+                contact,
+                Radius: 3.0,
+                ExplosiveKg: 0.0,
+                Warhead: store.Store.WarheadClass,
+                Filler: store.Store.ExplosiveFiller,
+                Medium: medium,
+                FuzeDelaySeconds: store.Store.FuzeDelaySeconds,
+                ImpactVelocity: impactVel,
+                IsBuriedOrInterior: store.IsBuriedOrInterior,
+                FuelMassKg: 0.0,
+                EventKind: DetonationEventKind.KineticImpact));
+            return;
+        }
+
+        store.Position = contact;
+        store.IsBuriedOrInterior = store.Store.WarheadClass is WarheadClass.ArmorPiercing or WarheadClass.SemiArmorPiercing
+            && medium != ImpactMediumKind.Water;
+        Detonate(store, contact);
+        store.Active = false;
+    }
+
+    private void EmitImpactFx(in DetonationEvent evt)
+    {
+        if (_impactFxCount < MaxEvents)
+        {
+            _impactFxEvents[_impactFxCount++] = evt;
+        }
     }
 
     private void Detonate(FallingStore store, Vec3 structureBlastPosition)
@@ -778,13 +893,24 @@ public sealed class StoreSystem
             }
         }
 
+        var evt = new DetonationEvent(
+            store.Position,
+            radius,
+            store.Store.ExplosiveMassKg,
+            store.Store.WarheadClass,
+            store.Store.ExplosiveFiller,
+            store.ImpactMedium,
+            store.Store.FuzeDelaySeconds,
+            store.ImpactVelocity,
+            store.IsBuriedOrInterior,
+            store.FuelMassKg,
+            DetonationEventKind.Explosive);
         if (_eventCount < MaxEvents)
         {
-            _events[_eventCount++] = new DetonationEvent(
-                store.Position, radius, store.Store.ExplosiveMassKg);
+            _events[_eventCount++] = evt;
         }
 
-        StructureImpactHandler?.OnDetonation(
-            structureBlastPosition, radius, store.Store.ExplosiveMassKg);
+        DetonationEvent structEvt = evt with { Position = structureBlastPosition };
+        StructureImpactHandler?.OnDetonation(in structEvt);
     }
 }

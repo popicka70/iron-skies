@@ -5,10 +5,44 @@
       "releaseMode": "pairs",
       "source": "A.P. 2019E & F Series 2 bomb load; simulated attachment coordinates are estimated from the exterior model. No claim that MM417 carried this fit in the reference photograph.",
       "stations": [
-        { "store": "uk-mc-500", "count": 1, "position": [-1.12, -0.26, 0.73], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [-1.12, 0.26, 0.73], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [-0.05, -3.76, 0.17] },
-        { "store": "uk-mc-500", "count": 1, "position": [-0.05, 3.76, 0.17] }
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -1.12,
+            -0.26,
+            0.73
+          ],
+          "internal": true
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -1.12,
+            0.26,
+            0.73
+          ],
+          "internal": true
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -0.05,
+            -3.76,
+            0.17
+          ]
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -0.05,
+            3.76,
+            0.17
+          ]
+        }
       ]
     },
     {
@@ -16,14 +50,86 @@
       "releaseMode": "pairs",
       "source": "Mosquito FB Mk VI anti-shipping/strike rocket fit: eight 3 in RP-3 rockets (60 lb HE warhead) on underwing rails, four per wing outboard of the nacelles (y = +/-3.3..4.8 m). AP 2095 / 2nd TAF Coastal Strike Wings; body-frame estimates.",
       "stations": [
-        { "store": "rp3-60", "count": 1, "position": [0.10, -3.30, 0.25], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.10, -3.80, 0.25], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.10, -4.30, 0.25], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.10, -4.80, 0.25], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.10, 3.30, 0.25], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.10, 3.80, 0.25], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.10, 4.30, 0.25], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.10, 4.80, 0.25], "internal": false }
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.1,
+            -3.3,
+            0.25
+          ],
+          "internal": false
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.1,
+            -3.8,
+            0.25
+          ],
+          "internal": false
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.1,
+            -4.3,
+            0.25
+          ],
+          "internal": false
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.1,
+            -4.8,
+            0.25
+          ],
+          "internal": false
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.1,
+            3.3,
+            0.25
+          ],
+          "internal": false
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.1,
+            3.8,
+            0.25
+          ],
+          "internal": false
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.1,
+            4.3,
+            0.25
+          ],
+          "internal": false
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.1,
+            4.8,
+            0.25
+          ],
+          "internal": false
+        }
       ]
     },
     {
@@ -31,10 +137,93 @@
       "releaseMode": "pairs",
       "source": "Mosquito FB Mk VI long-range intruder fit: two 500 lb MC bombs in the aft internal bomb bay plus two 45 imp gal drop tanks on the outer wing racks. AP 2095; body-frame estimates.",
       "stations": [
-        { "store": "uk-mc-500", "count": 1, "position": [-1.12, -0.26, 0.73], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [-1.12, 0.26, 0.73], "internal": true },
-        { "store": "tank-45imp", "count": 1, "position": [-0.05, -3.76, 0.17], "internal": false },
-        { "store": "tank-45imp", "count": 1, "position": [-0.05, 3.76, 0.17], "internal": false }
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -1.12,
+            -0.26,
+            0.73
+          ],
+          "internal": true
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -1.12,
+            0.26,
+            0.73
+          ],
+          "internal": true
+        },
+        {
+          "store": "tank-45imp",
+          "count": 1,
+          "position": [
+            -0.05,
+            -3.76,
+            0.17
+          ],
+          "internal": false
+        },
+        {
+          "store": "tank-45imp",
+          "count": 1,
+          "position": [
+            -0.05,
+            3.76,
+            0.17
+          ],
+          "internal": false
+        }
+      ]
+    },
+    {
+      "name": "4x500lb-SAP",
+      "releaseMode": "pairs",
+      "source": "Mosquito FB Mk VI delayed-fuze precision attack fit: four 500 lb SAP Mk V bombs (0.12 s base delay) in aft bay and outer wing racks. AP 2019E / AP 1535.",
+      "stations": [
+        {
+          "store": "uk-sap-500",
+          "count": 1,
+          "position": [
+            -1.12,
+            -0.26,
+            0.73
+          ],
+          "internal": true
+        },
+        {
+          "store": "uk-sap-500",
+          "count": 1,
+          "position": [
+            -1.12,
+            0.26,
+            0.73
+          ],
+          "internal": true
+        },
+        {
+          "store": "uk-sap-500",
+          "count": 1,
+          "position": [
+            -0.05,
+            -3.76,
+            0.17
+          ],
+          "internal": false
+        },
+        {
+          "store": "uk-sap-500",
+          "count": 1,
+          "position": [
+            -0.05,
+            3.76,
+            0.17
+          ],
+          "internal": false
+        }
       ]
     }
   ]

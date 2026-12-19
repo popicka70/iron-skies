@@ -22,6 +22,13 @@ public interface IStructureImpactHandler
     /// Resolves blast damage to buildings and landmarks around a bomb or rocket detonation.
     /// </summary>
     void OnDetonation(Vec3 position, double damageRadiusM, double explosiveMassKg);
+
+    /// <summary>
+    /// Enriched detonation callback carrying warhead, filler, and surface medium (spec 0057).
+    /// Defaults to legacy 3-argument <see cref="OnDetonation(Vec3, double, double)"/>.
+    /// </summary>
+    void OnDetonation(in DetonationEvent evt) =>
+        OnDetonation(evt.Position, evt.Radius, evt.ExplosiveKg);
 }
 
 /// <summary>
@@ -80,6 +87,11 @@ public sealed partial class StructureDamageResolver : IStructureImpactHandler
     /// when invoked via <see cref="IStructureImpactHandler.OnDetonation"/>.
     /// </summary>
     public uint CurrentTick { get; set; }
+
+    /// <summary>Weather inputs used by <see cref="SurfaceFlammabilityModel"/> for secondary fire gating (spec 0057).</summary>
+    public double SurfaceWetness01 { get; set; }
+    public double RainIntensity01 { get; set; }
+    public double SnowCover01 { get; set; }
 
     /// <summary>
     /// Optional water surface query (e.g. from <c>IWaterSurfaceProvider</c> + active reservoir grids)
@@ -170,6 +182,25 @@ public sealed partial class StructureDamageResolver : IStructureImpactHandler
     public void OnDetonation(Vec3 position, double damageRadiusM, double explosiveMassKg)
     {
         _ = ResolveDetonation(position, damageRadiusM, explosiveMassKg, CurrentTick);
+    }
+
+    public void OnDetonation(in DetonationEvent evt)
+    {
+        SecondaryFireDecision fire = SurfaceFlammabilityModel.Evaluate(
+            evt.Warhead, evt.Filler, evt.Medium, SurfaceWetness01, RainIntensity01, SnowCover01, evt.FuelMassKg);
+        double prevMult = _state.ActiveFireChanceMultiplier;
+        double prevDelay = _state.ActiveKindleDelaySeconds;
+        _state.ActiveFireChanceMultiplier = fire.CanIgnite ? fire.IgnitionChanceMultiplier : 0.0;
+        _state.ActiveKindleDelaySeconds = fire.CanIgnite ? fire.KindleDelaySeconds : 0.0;
+        try
+        {
+            _ = ResolveDetonation(evt.Position, evt.Radius, evt.ExplosiveKg, CurrentTick);
+        }
+        finally
+        {
+            _state.ActiveFireChanceMultiplier = prevMult;
+            _state.ActiveKindleDelaySeconds = prevDelay;
+        }
     }
 
     /// <summary>

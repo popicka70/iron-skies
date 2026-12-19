@@ -239,6 +239,7 @@ public partial class Main : Node3D
             _environment, GetViewport(), _sun, GameSettings.GraphicsQuality, moon: _moon);
         _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
+        _detonationFx?.SetQualityPreset(GameSettings.GraphicsQuality);
         ApplyDiagnosticQualityOverrides();
     }
 
@@ -430,6 +431,7 @@ public partial class Main : Node3D
             structures: _structures);
         _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
+        _detonationFx?.SetQualityPreset(GameSettings.GraphicsQuality);
         ApplyDiagnosticQualityOverrides();
     }
 
@@ -549,10 +551,21 @@ public partial class Main : Node3D
         _obstacles = StructureObstacleBootstrap.Build(_heightmap, structuresEnabled, _structures, _heightmap);
 
         _worldRoot.AddChild(_structures);
+        _detonationFx = new DetonationFxSystem
+        {
+            Name = "DetonationFx",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_detonationFx);
+        _detonationFx.SetRenderOrigin(_renderOrigin);
+        _detonationFx.SetQualityPreset(GameSettings.GraphicsQuality);
+        _detonationFx.SetWind(
+            _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         _structureDamageFx = new StructureDamageFx
         {
             Name = "StructureDamageFx",
             Globe = _renderOrigin.Globe,
+            DetonationFx = _detonationFx,
         };
         _worldRoot.AddChild(_structureDamageFx);
         _structureDamageFx.SetMap(_heightmap);
@@ -641,6 +654,8 @@ public partial class Main : Node3D
             enableProps: !HasUserFlag("--no-airfield-props"),
             airfieldSurface: _ground as AirfieldSurface);
         _worldRoot.AddChild(_airfields);
+        _detonationFx?.ConfigureClassifier(
+            _heightmap, waterMask, _forests, _ground as AirfieldSurface, _weatherPreset.Name);
         if (!HasUserFlag("--no-clouds") && _volumetricClouds is null)
         {
             DirectionalLight3D? cloudLight = _atmosphere.SunElevationDegrees < 0.0f && _moon is { Visible: true }
@@ -883,6 +898,13 @@ public partial class Main : Node3D
         _audio.Configure(_definition, HasUserFlag("--legacy-engine-audio"), HasUserFlag("--engine-roar-off"),
             allowShowcaseSoundscape: !HasUserFlag("--no-showcase-soundscape"));
         _audio.Build(HasUserFlag("--profile-engine-audio"), _recordAudioPath, _recordAudioSeconds);
+        _detonationAudio = new DetonationAudio { Name = "DetonationAudio" };
+        AddChild(_detonationAudio);
+        _detonationAudio.Build();
+        if (_detonationFx is not null)
+        {
+            _detonationFx.Audio = _detonationAudio;
+        }
     }
 
     /// <summary>

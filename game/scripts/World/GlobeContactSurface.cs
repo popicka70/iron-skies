@@ -41,6 +41,13 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
         return AtGrid(p.East - easting, p.North - northing);
     }
 
+    internal void EcefToGridHorizontal(Vec3 ecef, out double east, out double north)
+    {
+        Utm p = Project(FromEcef(ecef));
+        east = p.East - easting;
+        north = p.North - northing;
+    }
+
     private Vec3 Node(int east, int north) => ToEcef(datum.ToEllipsoidal(
         Unproject(easting + east, northing + north, ground.HeightAt(east, north))));
 }

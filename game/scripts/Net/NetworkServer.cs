@@ -1209,10 +1209,9 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                     player.PrevFallingCount = stores.FallingCount;
                 }
                 for (int d = 0; d < detCount; d++)
-                {
-                    DetonationEvent det = stores.DetonationAt(d);
-                    BroadcastCosmeticDetonation(player, det);
-                }
+                    BroadcastCosmeticDetonation(player, stores.DetonationAt(d));
+                for (int f = 0; f < stores.ImpactFxCount; f++)
+                    BroadcastCosmeticDetonation(player, stores.ImpactFxAt(f));
 
                 // Defensive gunner (spec 0011 S2b): server-owned, stepped with the sim. The
                 // rounds damage the enemy targets' health (read by the damage pass below); the
@@ -1551,13 +1550,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             localN = local.Y;
         }
 
-        var wire = new NetStructureDetonation
-        {
-            Position = det.Position,
-            DamageRadiusM = (float)det.Radius,
-            ExplosiveMassKg = (float)det.ExplosiveKg,
-            IsEcef = IsGlobe,
-        };
+        var wire = NetStructureDetonation.FromEvent(in det, IsGlobe);
         _destructionScheduler.BroadcastDetonation(in wire, localE, localN, SendDestructionPacket);
 
         if (DestructionNetTest)

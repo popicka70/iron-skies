@@ -2455,14 +2455,8 @@ public sealed partial class WorldDestructionState : IBuildingDamageReader, ISegm
         return (int)DeterministicMath.Floor(blastDamage + 0.5);
     }
 
-    private static bool ShouldIgnite(ulong id, uint tick, DamageStage stage, double fireChance)
-    {
-        if (fireChance <= 0.0) return false;
-        if (fireChance >= 1.0) return true;
-        ulong seed = id ^ ((ulong)tick * 0x9E37_79B9_7F4A_7C15UL) ^ ((ulong)stage << 56);
-        double roll = (SplitMix64(seed) >> 11) * (1.0 / (1UL << 53));
-        return roll < fireChance;
-    }
+    private bool ShouldIgnite(ulong id, uint tick, DamageStage stage, double fireChance) =>
+        EvaluateFireIgnition(id, tick, stage, fireChance);
 
     private static ulong SplitMix64(ulong x)
     {

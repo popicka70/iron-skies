@@ -134,6 +134,11 @@ public partial class Main : Node3D
     private void UpdateAudioFromScene(double delta)
     {
         bool cockpit = _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null;
+        if (_detonationAudio is not null)
+        {
+            _detonationAudio.UpdateListener(
+                _camera.GlobalPosition, _camera.GlobalTransform.Basis.X, cockpit, _aircraft.CanopyOpenFraction);
+        }
         if (!_audio.HasShowcaseSoundscape)
         {
             _audio.UpdateFrom(_sim, _throttle, cockpit);

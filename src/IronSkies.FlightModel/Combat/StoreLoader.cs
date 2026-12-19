@@ -49,6 +49,8 @@ public static class StoreLoader
             }
 
             StoreKind kind = ParseKind(row.Kind, id);
+            WarheadClass warhead = ParseWarheadClass(row.WarheadType, kind, id);
+            ExplosiveFillerKind filler = ParseExplosiveFiller(row.ExplosiveType, kind, id);
             var store = new StoreDefinition
             {
                 Id = id,
@@ -61,6 +63,8 @@ public static class StoreLoader
                 LengthM = row.LengthM,
                 DiameterM = row.DiameterM,
                 ExplosiveMassKg = row.ExplosiveMassKg,
+                WarheadClass = warhead,
+                ExplosiveFiller = filler,
                 DamageRadiusM = row.DamageRadiusM,
                 Fuze = string.IsNullOrWhiteSpace(row.Fuze) ? "impact" : row.Fuze,
                 FuzeDelaySeconds = row.FuzeDelaySeconds,
@@ -92,6 +96,59 @@ public static class StoreLoader
             _ => throw new InvalidDataException($"store '{id}': unknown kind '{kind}'"),
         };
     }
+
+    private static string NormalizeEnumKey(string raw) =>
+        raw.Trim().ToLowerInvariant().Replace("_", "").Replace("-", "").Replace(" ", "");
+
+    private static WarheadClass ParseWarheadClass(string? raw, StoreKind kind, string id)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return kind switch
+            {
+                StoreKind.DropTank => WarheadClass.FuelTank,
+                StoreKind.Rocket => WarheadClass.RocketHe,
+                _ => WarheadClass.GeneralPurpose,
+            };
+        }
+
+        return NormalizeEnumKey(raw) switch
+        {
+            "generalpurpose" or "gp" => WarheadClass.GeneralPurpose,
+            "mediumcapacity" or "mc" => WarheadClass.MediumCapacity,
+            "highcapacity" or "hc" => WarheadClass.HighCapacity,
+            "armorpiercing" or "armourpiercing" or "ap" => WarheadClass.ArmorPiercing,
+            "semiarmorpiercing" or "semiarmourpiercing" or "sap" => WarheadClass.SemiArmorPiercing,
+            "incendiarythermite" or "thermite" => WarheadClass.IncendiaryThermite,
+            "incendiaryoil" or "oilincendiary" => WarheadClass.IncendiaryOil,
+            "rockethe" or "rocket" => WarheadClass.RocketHe,
+            "fueltank" or "droptank" => WarheadClass.FuelTank,
+            _ => throw new InvalidDataException($"store '{id}': unknown warheadType '{raw}'"),
+        };
+    }
+
+    private static ExplosiveFillerKind ParseExplosiveFiller(string? raw, StoreKind kind, string id)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return kind switch
+            {
+                StoreKind.DropTank => ExplosiveFillerKind.HydrocarbonFuel,
+                _ => ExplosiveFillerKind.Tnt,
+            };
+        }
+
+        return NormalizeEnumKey(raw) switch
+        {
+            "tnt" => ExplosiveFillerKind.Tnt,
+            "amatol" => ExplosiveFillerKind.Amatol,
+            "rdxcompb" or "rdx" or "compb" or "compositionb" => ExplosiveFillerKind.RdxCompB,
+            "aluminized" or "torpex" or "trialen" or "tritonal" => ExplosiveFillerKind.Aluminized,
+            "thermitemagnesium" or "thermite" or "magnesium" => ExplosiveFillerKind.ThermiteMagnesium,
+            "hydrocarbonfuel" or "oil" or "fuel" or "avgas" => ExplosiveFillerKind.HydrocarbonFuel,
+            _ => throw new InvalidDataException($"store '{id}': unknown explosiveType '{raw}'"),
+        };
+    }
 }
 
 internal sealed class StoreCatalogueDto
@@ -111,6 +168,8 @@ internal sealed class StoreDto
     public double LengthM { get; init; }
     public double DiameterM { get; init; }
     public double ExplosiveMassKg { get; init; }
+    public string? WarheadType { get; init; }
+    public string? ExplosiveType { get; init; }
     public double DamageRadiusM { get; init; }
     public string? Fuze { get; init; }
     public double FuzeDelaySeconds { get; init; }

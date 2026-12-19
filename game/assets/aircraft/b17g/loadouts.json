@@ -3,49 +3,337 @@
     {
       "name": "12x500lb",
       "releaseMode": "train",
-      "releaseIntervalSeconds": 0.50,
+      "releaseIntervalSeconds": 0.5,
       "source": "B-17G Flying Fortress heavy-bomber fit: 12 x 500 lb GP bombs in the internal bomb bay (two columns of six, 6,000 lb) released via B-3A intervalometer at 0.50 s (2/s) alternating port/starboard fore-to-aft. 323rd BS/91st BG B-17G-30-BO 'Nine-O-Nine'. Stations are body-frame estimates (origin at CoG, +X forward, +Y right, +Z down); all stations internal.",
       "stations": [
-        { "store": "an-m64-500", "count": 1, "position": [1.20, -0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [1.20,  0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.65, -0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.65,  0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.10, -0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.10,  0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-0.45, -0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-0.45,  0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-1.00, -0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-1.00,  0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-1.55, -0.42, 1.45], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-1.55,  0.42, 1.45], "internal": true }
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            1.2,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            1.2,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.65,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.65,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.1,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.1,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -0.45,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -0.45,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -1.0,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -1.0,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -1.55,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -1.55,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        }
       ]
     },
     {
       "name": "20x250lb",
       "releaseMode": "train",
-      "releaseIntervalSeconds": 0.40,
+      "releaseIntervalSeconds": 0.4,
       "source": "B-17G Flying Fortress area/marshalling-yard load: 20 x 250 lb AN-M57 GP bombs (5,000 lb) in dual-tier internal bay racks released in a 0.40 s (2.5/s) intervalometer stick alternating port/starboard. T.O. 01-20EF-1; all stations internal.",
       "stations": [
-        { "store": "an-m57-250", "count": 1, "position": [1.15, -0.42, 1.65], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [1.15,  0.42, 1.65], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [0.50, -0.42, 1.65], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [0.50,  0.42, 1.65], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-0.15, -0.42, 1.65], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-0.15,  0.42, 1.65], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-0.80, -0.42, 1.65], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-0.80,  0.42, 1.65], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-1.45, -0.42, 1.65], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-1.45,  0.42, 1.65], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [1.15, -0.38, 1.15], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [1.15,  0.38, 1.15], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [0.50, -0.38, 1.15], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [0.50,  0.38, 1.15], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-0.15, -0.38, 1.15], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-0.15,  0.38, 1.15], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-0.80, -0.38, 1.15], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-0.80,  0.38, 1.15], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-1.45, -0.38, 1.15], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-1.45,  0.38, 1.15], "internal": true }
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            1.15,
+            -0.42,
+            1.65
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            1.15,
+            0.42,
+            1.65
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            0.5,
+            -0.42,
+            1.65
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            0.5,
+            0.42,
+            1.65
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -0.15,
+            -0.42,
+            1.65
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -0.15,
+            0.42,
+            1.65
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -0.8,
+            -0.42,
+            1.65
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -0.8,
+            0.42,
+            1.65
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -1.45,
+            -0.42,
+            1.65
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -1.45,
+            0.42,
+            1.65
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            1.15,
+            -0.38,
+            1.15
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            1.15,
+            0.38,
+            1.15
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            0.5,
+            -0.38,
+            1.15
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            0.5,
+            0.38,
+            1.15
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -0.15,
+            -0.38,
+            1.15
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -0.15,
+            0.38,
+            1.15
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -0.8,
+            -0.38,
+            1.15
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -0.8,
+            0.38,
+            1.15
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -1.45,
+            -0.38,
+            1.15
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -1.45,
+            0.38,
+            1.15
+          ],
+          "internal": true
+        }
       ]
     },
     {
@@ -54,24 +342,242 @@
       "releaseIntervalSeconds": 0.65,
       "source": "B-17G Flying Fortress heavy-bomber fit: 6 x 1,000 lb GP bombs in the internal bomb bay (two columns of three, 6,000 lb) released in a 0.65 s intervalometer stick. 323rd BS/91st BG B-17G-30-BO 'Nine-O-Nine'. All stations internal.",
       "stations": [
-        { "store": "an-m65-1000", "count": 1, "position": [0.90, -0.42, 1.45], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [0.90,  0.42, 1.45], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-0.25, -0.42, 1.45], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-0.25,  0.42, 1.45], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-1.40, -0.42, 1.45], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-1.40,  0.42, 1.45], "internal": true }
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            0.9,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            0.9,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            -0.25,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            -0.25,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            -1.4,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            -1.4,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        }
       ]
     },
     {
       "name": "4x2000lb",
       "releaseMode": "train",
-      "releaseIntervalSeconds": 0.80,
+      "releaseIntervalSeconds": 0.8,
       "source": "B-17G Flying Fortress heavy-demolition internal load: 4 x 2,000 lb AN-M66 GP bombs (8,000 lb) in the internal bomb bay released in a 0.80 s stick. T.O. 01-20EF-1; all stations internal.",
       "stations": [
-        { "store": "an-m66-2000", "count": 1, "position": [0.65, -0.40, 1.45], "internal": true },
-        { "store": "an-m66-2000", "count": 1, "position": [0.65,  0.40, 1.45], "internal": true },
-        { "store": "an-m66-2000", "count": 1, "position": [-1.05, -0.40, 1.45], "internal": true },
-        { "store": "an-m66-2000", "count": 1, "position": [-1.05,  0.40, 1.45], "internal": true }
+        {
+          "store": "an-m66-2000",
+          "count": 1,
+          "position": [
+            0.65,
+            -0.4,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m66-2000",
+          "count": 1,
+          "position": [
+            0.65,
+            0.4,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m66-2000",
+          "count": 1,
+          "position": [
+            -1.05,
+            -0.4,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m66-2000",
+          "count": 1,
+          "position": [
+            -1.05,
+            0.4,
+            1.45
+          ],
+          "internal": true
+        }
+      ]
+    },
+    {
+      "name": "12x500lb-M76-inc",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.5,
+      "source": "B-17G Flying Fortress incendiary strike fit: 12 x 500 lb AN-M76 PT-1 gelled-oil incendiary bombs in the internal bomb bay released via B-3A intervalometer at 0.50 s. US TM 9-1980 / T.O. 01-20EF-1.",
+      "stations": [
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            1.2,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            1.2,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            0.65,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            0.65,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            0.1,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            0.1,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            -0.45,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            -0.45,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            -1.0,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            -1.0,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            -1.55,
+            -0.42,
+            1.45
+          ],
+          "internal": true
+        },
+        {
+          "store": "an-m76-500-inc",
+          "count": 1,
+          "position": [
+            -1.55,
+            0.42,
+            1.45
+          ],
+          "internal": true
+        }
       ]
     }
   ]

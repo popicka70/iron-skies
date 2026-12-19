@@ -81,6 +81,7 @@ public partial class Main : Node3D
     private GroundClutterRing? _groundClutter;
     private StructureStreamer _structures = null!;
     private StructureDamageFx? _structureDamageFx;
+    private DetonationFxSystem? _detonationFx;
     private DamReservoirAndFloodRenderer? _damHydrologyRenderer;
     private FlakAndSearchlightFx? _flakFx;
     private bool _flakFlag;
@@ -97,6 +98,7 @@ public partial class Main : Node3D
     private AircraftVisual _aircraft = null!;
     private DamageSmoke _playerSmoke = null!;
     private EngineAudio _audio = null!;
+    private DetonationAudio? _detonationAudio;
     private CombatVisual _combat = null!;
     private StoreVisual _storeVisual = null!;
     private CockpitPanel _cockpitPanel = null!;

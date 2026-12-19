@@ -79,6 +79,34 @@ public partial class Main : Node3D
         _storeVisual.Update(
             _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
+        if (_detonationFx is not null)
+        {
+            if (_weatherVisual is not null)
+            {
+                WorldSurfaceWeatherState wxState = _weatherVisual.LatestSurfaceWeather;
+                _detonationFx.SetWeatherState(in wxState, relHumidity, _weatherPreset?.Name);
+                WeatherSample? wxObs = _weatherVisual.LatestSample;
+                if (wxObs.HasValue)
+                {
+                    _detonationFx.SetWind(wxObs.Value.WindSpeedMs, wxObs.Value.WindDirectionDeg);
+                }
+                if (_sessionDamageResolver is not null)
+                {
+                    double rain01 = _weatherVisual.LatestVisual.RainIntensity;
+                    _sessionDamageResolver.SurfaceWetness01 = wxState.Wetness;
+                    _sessionDamageResolver.RainIntensity01 = rain01;
+                    _sessionDamageResolver.SnowCover01 = wxState.SnowCover;
+                }
+            }
+            if (_sessionDestructionState is not null && _structureDamageFx is not null)
+            {
+                _structureDamageFx.SetKindleDelaySeconds(_sessionDestructionState.ActiveKindleDelaySeconds);
+            }
+            if (_detonationShowcaseDir is null)
+            {
+                _detonationFx.UpdateFx(delta, _renderOrigin, _camera.GlobalPosition);
+            }
+        }
         if (_allocProbeRecording)
         {
             _allocProbeFrameVisualCombatBytes += GC.GetAllocatedBytesForCurrentThread() - storeAllocStart;
@@ -220,6 +248,11 @@ public partial class Main : Node3D
         if (_demoStrafeImpactsMode is not null && !ShouldSuppressDemoStrafeImpacts())
         {
             UpdateDemoStrafeImpacts();
+        }
+
+        if (_detonationShowcaseDir is not null || _detonationBench)
+        {
+            UpdateDetonationShowcase();
         }
 
         UpdateAudioFromScene(delta);
