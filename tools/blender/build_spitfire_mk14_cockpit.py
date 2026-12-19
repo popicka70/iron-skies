@@ -1890,6 +1890,8 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
         (-0.005, 0.015), (-0.009, 0.015),
     ]
     quarters = []
+    q_fronts: dict[int, list[tuple[float, float, float]]] = {}
+    fuse_bvh = ext["fuselage_bvh"]
     foot_base_z = canopy_base_z(WS_FOOT_Y)
     for s in (-1, 1):
         top = c_tr if s > 0 else c_tl
@@ -1921,6 +1923,7 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
                 row.append(tuple(snapped))
             ribs.append(row)
         quarters.append(c.skin("Perspex quarter", ribs, "glass", smooth=True))
+        q_fronts[s] = list(ribs[0])
 
         # Slim flush quarter-light sill extrusion along cowling lip (NO floating front_edge hoop in mid-air!)
         sill_edge = [row[0] for row in ribs]
@@ -1946,14 +1949,48 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
                 c.box("Hood runner shoe", (tp[0] - s * .009, tp[1], tp[2] + .004), (.012, .038, .012), "steel", .002)
             )
 
-        # Seamless inner windscreen sill fairing closing quarter sill down to upper sidewall
+        # Watertight curved inner windscreen sill fairing closing quarter sill ALL THE WAY down
+        # into Rolled side skin & Cockpit sill coaming (z = SILL_Z_BASE - 0.042, zero terrain slit!)
         base = [Vector(p) for p in sill_edge]
-        wall_top = [(s * (wall_x(p.y, p.z - .022) - .004), p.y, p.z - .022) for p in base]
-        c.mesh(
-            "Windscreen sill fairing", [tuple(p) for p in base] + wall_top,
-            [(i, i + 1, len(base) + i + 1, len(base) + i) for i in range(len(base) - 1)],
-            "frame", True,
+        z_seal_bot = SILL_Z_BASE - 0.042
+        fairing_rows = []
+        for f in (0.0, 0.25, 0.50, 0.75, 1.0):
+            row_f = []
+            for p in base:
+                zf = (p.z - 0.002) * (1.0 - f) + z_seal_bot * f
+                if f == 0.0:
+                    xf = s * (abs(p.x) - 0.004)
+                else:
+                    ox_f = fuselage_outer_x(p.y, max(0.32, min(zf, 0.56)), fuse_bvh) - 0.014
+                    xf = s * min(abs(p.x) - 0.004, ox_f) if zf > SILL_Z_BASE else s * ox_f
+                row_f.append((xf, p.y, zf))
+            fairing_rows.append(row_f)
+        c.skin(
+            "Windscreen sill fairing",
+            fairing_rows if s > 0 else list(reversed(fairing_rows)),
+            "paint", thickness=0.0045, smooth=True,
         )
+
+    # Watertight matte-black sealing apron closing the ENTIRE front windscreen & quarter-pane foot
+    # from port sill -> q_fronts[-1] -> c_fl -> c_fr -> q_fronts[+1] -> starboard sill into Glare shield deck!
+    full_front = (
+        q_fronts[-1][:-1]
+        + [tuple(c_fl.lerp(c_fr, k / 10.0)) for k in range(11)]
+        + list(reversed(q_fronts[1]))[1:]
+    )
+    z_apron_bot = SILL_Z_BASE - 0.025
+    apron_rows = []
+    for f in (0.0, 0.45, 1.0):
+        row_a = []
+        for pt in full_front:
+            px, py, pz = pt[0], pt[1] - 0.004 - 0.014 * f, (pt[2] - 0.002) * (1.0 - f) + z_apron_bot * f
+            ax = max(0.0, abs(px) - 0.004)
+            if f > 0.0:
+                ox_a = fuselage_outer_x(py, max(0.35, min(pz, 0.56)), fuse_bvh) - 0.014
+                ax = min(ax, ox_a)
+            row_a.append((math.copysign(ax, px) if abs(px) > 1e-4 else 0.0, py, pz))
+        apron_rows.append(row_a)
+    c.skin("Windscreen base sealing apron", apron_rows, "enamel", thickness=0.005, smooth=True)
 
     c.animated_specs.append(("CockpitHoodFrame", hood_frame_parts, (0.0, 0.0, 0.0), None))
     c.live.append(join_cockpit_meshes("QuarterPanes", quarters, c.group))
@@ -2036,21 +2073,25 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     c.tube("Padded leather crash pad", coaming_pts, .013, "leather", 3)
 
     fuse_bvh = ext["fuselage_bvh"]
-    glare_ys = [0.834 + i * (0.910 - 0.834) / 6 for i in range(7)]
+    canopy_bvh = ext["canopy_bvh"]
+    glare_ys = [0.834 + i * (0.904 - 0.834) / 6 for i in range(7)]
     glare_rings = []
     for k, gy in enumerate(glare_ys):
         t = k / 6.0
         sx = max(0.14, sill_x(gy) - 0.005)
-        z_ctr = 0.574 + 0.044 * t
-        z_edge = 0.532 + (SILL_Z_BASE - 0.006 - 0.532) * t
+        z_ctr = 0.574 + 0.048 * t
+        z_edge = 0.532 + 0.020 * t
         row = []
         for j in range(13):
             u = -1.0 + 2.0 * j / 12.0
             x = u * sx
             z = z_edge + (z_ctr - z_edge) * math.cos(u * math.pi * 0.5)
+            h_can, _, _, _ = canopy_bvh.ray_cast(Vector((x, gy, 0.35)), Vector((0.0, 0.0, 1.0)), 1.0)
+            if h_can is not None:
+                z = min(z, h_can.z - 0.008)
             tz = fuselage_top_z(x, gy, fuse_bvh)
             if tz is not None:
-                z = min(z, tz - 0.0045)
+                z = min(z, tz - 0.006)
             row.append((x, gy, z))
         glare_rings.append(row)
     c.skin("Glare shield deck", glare_rings, "enamel", thickness=0.006, smooth=True, offset=-1.0)
