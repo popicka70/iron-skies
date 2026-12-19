@@ -596,8 +596,8 @@ public static class SpitfireCockpitMotionModel
             "p47d-25" => (0.0f, 0.400f, 0.06f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),
             "tempest-v" => (0.0f, 0.737f, 0.18f),
-            // Me 262: 27 mm under the armour-glass top frame bar the boreline used to sit on.
-            "me262-a1a" => (0.0f, 0.720f, 0.56f),
+            // Me 262: under the peak teardrop crown (Z=0.855 at Y=-0.44), aligned to stepped panel.
+            "me262-a1a" => (0.0f, 0.720f, 0.44f),
             "p38j" => (0.0f, 0.740f, -0.08f),
             // Mosquito: leaning 28 mm inboard of the seat onto the Mk II sight, clear of the port mullion.
             "mosquito-fb6" => (-0.210f, 0.850f, -0.905f),

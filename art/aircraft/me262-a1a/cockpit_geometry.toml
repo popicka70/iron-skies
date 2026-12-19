@@ -1,31 +1,32 @@
 aircraft = "me262-a1a"
 
 [exterior]
-canopy_objects = ["Canopy"]
-hull_objects = ["ExteriorSkin", "Canopy", "CanopySkirt*"]
+canopy_objects = ["Canopy", "CanopyHoodGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "ExteriorStatic", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
+objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
 internal_objects = ["ArmourPane"]
-mount_objects = ["Armour rebate"]
+mount_objects = ["Armour rebate*"]
 
 [frames]
-objects = ["Inner *", "Armour rebate"]
-internal_mounts = { "Armour rebate" = "ArmourPane" }
+objects = ["Inner *", "Armour rebate*"]
+internal_mounts = { "Armour rebate*" = "ArmourPane" }
+materials = ["*Frame*"]
+excluded_objects = ["CabinShadow*"]
 
 [floating]
-detail_objects = ["Screw head*", "Recessed slot*", "Needle*", "*glass*", "Lock", "Power", "Starter", "Trim", "Sight", "Charging", "Rocket", "Electrical", "FuelLegend", "PressureLegend"]
-whitelist = { "ArmourPane" = "planar 90 mm windscreen inner face carried along all edges by the measured Armour rebate; centre cannot touch the rebate", "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
+detail_objects = ["*rivet*", "*screw*", "*bolt*", "*slot*", "*nut*", "*washer*", "*clamp*", "*placard*", "*dial*", "*toggle*", "*button*", "*guard*", "*cap*", "Needle*", "*glass*", "Power", "Starter", "Trim", "Flap", "Gear", "FuelCock", "Electrical", "Radio", "CanopyRelease", "Szkk4"]
+whitelist = { "ArmourPane" = "planar 90 mm windscreen inner face carried along all edges by the Armour rebate", "ReflectorPane*" = "optical combiner carried by lower corner ear clips", "GaugeGlazing*" = "gauge cover glass mounted to instrument bezels", "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
 
 [skin]
-intrusion_objects = ["ExteriorSkin"]
-# Pilot's occupied space, excluding the tapered sill beyond the liner.
-intrusion_box = { min_m = [-0.264, -0.86, -0.16], max_m = [0.264, 0.166, 0.603] }
+intrusion_objects = ["FuselageFront", "FuselageRear", "ExteriorStatic"]
+intrusion_box = { min_m = [-0.37, -0.95, -0.20], max_m = [0.37, 0.44, 0.65] }
 penetration_exceptions = { "CabinShadow*" = "shadow-only cabin proxy, not a physical fitting" }
 
 [pilot]
-eye_m = [0.0, -0.56, 0.72]
-windscreen_bow_z_m = 0.805
+eye_m = [0.0, -0.44, 0.72]
+windscreen_bow_z_m = 0.810
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]
