@@ -135,14 +135,15 @@ TAIL_WHEEL_POS = (0.0, -7.730, -0.815)
 TAIL_WHEEL_RADIUS = 0.215
 TAIL_WHEEL_WIDTH = 0.148
 
-# Canopy datum shared with build_mosquito_fb6_cockpit.py (untouched).
+# Canopy datum shared with build_mosquito_fb6_cockpit.py (7-point arched Mosquito canopy,
+# wider/closer flat bulletproof windscreen X=+-0.345..0.355 at s=1.48..1.92, arched crown Z=1.018).
 CANOPY_SECTIONS = (
-    (1.34, [(-0.390, 0.470), (-0.240, 0.600), (0.240, 0.600), (0.390, 0.470)]),
-    (1.92, [(-0.545, 0.560), (-0.270, 0.975), (0.270, 0.975), (0.545, 0.560)]),
-    (2.11, [(-0.552, 0.570), (-0.290, 0.993), (0.290, 0.993), (0.552, 0.570)]),
-    (2.84, [(-0.555, 0.640), (-0.270, 0.956), (0.270, 0.956), (0.555, 0.640)]),
-    (3.21, [(-0.508, 0.650), (-0.220, 0.892), (0.220, 0.892), (0.508, 0.650)]),
-    (3.61, [(-0.255, 0.730), (-0.130, 0.822), (0.130, 0.822), (0.255, 0.730)]),
+    (1.48, [(-0.495, 0.545), (-0.345, 0.608), (-0.180, 0.608), (0.000, 0.608), (0.180, 0.608), (0.345, 0.608), (0.495, 0.545)]),
+    (1.92, [(-0.545, 0.575), (-0.355, 0.962), (-0.185, 0.962), (0.000, 0.962), (0.185, 0.962), (0.355, 0.962), (0.545, 0.575)]),
+    (2.11, [(-0.552, 0.585), (-0.365, 0.955), (-0.195, 1.002), (0.000, 1.018), (0.195, 1.002), (0.365, 0.955), (0.552, 0.585)]),
+    (2.84, [(-0.555, 0.640), (-0.340, 0.920), (-0.180, 0.968), (0.000, 0.984), (0.180, 0.968), (0.340, 0.920), (0.555, 0.640)]),
+    (3.21, [(-0.508, 0.650), (-0.275, 0.855), (-0.145, 0.896), (0.000, 0.910), (0.145, 0.896), (0.275, 0.855), (0.508, 0.650)]),
+    (3.61, [(-0.255, 0.730), (-0.155, 0.785), (-0.080, 0.812), (0.000, 0.822), (0.080, 0.812), (0.155, 0.785), (0.255, 0.730)]),
 )
 
 
@@ -1221,14 +1222,19 @@ def build_mosquito_canopy(
 
     for j in (0, 3, 4):
         a, b = rings[j], rings[j + 1]
-        for i in range(3):
-            pts = [a[i], a[i + 1], b[i + 1], b[i]]
-            if j == 0 and i == 1:
-                wind_name_faces.append(("FlatWindscreen", pts, [(0, 1, 2, 3)]))
-            else:
+        if j == 0:
+            # Single planar FlatWindscreen across center indices 1..5 + flanking side quarter windows
+            wind_name_faces.append(("FlatWindscreen", [a[1], a[5], b[5], b[1]], [(0, 1, 2, 3)]))
+            for i in (0, 5):
                 off = len(fixed_verts)
-                fixed_verts.extend(pts)
+                fixed_verts.extend([a[i], a[i + 1], b[i + 1], b[i]])
                 fixed_faces.append((off, off + 1, off + 2, off + 3))
+            continue
+        for i in range(6):
+            pts = [a[i], a[i + 1], b[i + 1], b[i]]
+            off = len(fixed_verts)
+            fixed_verts.extend(pts)
+            fixed_faces.append((off, off + 1, off + 2, off + 3))
 
     for wname, wpts, wfaces in wind_name_faces:
         wobj = mesh_object(wname, wpts, wfaces, exterior, mats["glass"], smooth=False)
@@ -1246,13 +1252,16 @@ def build_mosquito_canopy(
     # Rear fairing collar between rings[5] and fuselage spine
     rear_collar = [(x * 1.02, py - 0.14, pz - 0.05) for x, py, pz in rings[5]]
     fixed_frame_parts.append(loft("RearCanopyFairing", [rings[5], rear_collar], exterior, mats["frame"], cap_start=False, cap_end=True))
-    for i in range(4):
+    for i in (0, 1, 5, 6):
         fixed_frame_parts.append(clean_tube(f"WindscreenPost_{i}", [rings[0][i], rings[1][i]], 0.016, exterior, mats["frame"], resolution=1))
         fixed_frame_parts.append(clean_tube(f"RearRail_{i}", [rings[3][i], rings[4][i], rings[5][i]], 0.014, exterior, mats["frame"], resolution=1))
-    # Side-sill sealing skirts under rings[0..5] tucked cleanly into fuselage deck
-    for side_idx in (0, 3):
+    # Side-sill sealing skirts under rings[0..5] tucked deeply behind ExteriorSkin cutout lip
+    for side_idx in (0, 6):
         pts_sill = [r[side_idx] for r in rings]
-        pts_low = [(p[0] * 0.94, p[1], p[2] - 0.075) for p in pts_sill]
+        pts_low = [
+            (p[0] * (0.86 if idx in (0, 5) else 0.92), p[1], min(p[2] - 0.185, 0.440))
+            for idx, p in enumerate(pts_sill)
+        ]
         fixed_frame_parts.append(loft(f"CanopySillSkirt_{side_idx}", [pts_sill, pts_low], exterior, mats["frame"], cap_start=True, cap_end=True))
     # Forward nose-deck coaming skirt under windscreen foot (rings[0]) sealed into nose deck
     fwd_lip = [(x * 0.96, py + 0.04, pz - 0.115) for x, py, pz in rings[0]]
@@ -1270,10 +1279,10 @@ def build_mosquito_canopy(
     hood_faces: list[tuple[int, ...]] = []
     for j in (1, 2):
         a, b = rings[j], rings[j + 1]
-        for i in range(3):
+        for i in range(6):
             pts = [a[i], a[i + 1], b[i + 1], b[i]]
             off = len(hood_verts)
-            if j == 2 and i != 1:
+            if j == 2 and i in (0, 5):
                 # Mosquito blown side observation blister (+-0.095 m lateral bulge)
                 c = tuple(sum(p[k] for p in pts) / 4.0 for k in range(3))
                 bulge = (c[0] + (-0.095 if i == 0 else 0.095), c[1], c[2])
@@ -1290,10 +1299,10 @@ def build_mosquito_canopy(
         clean_tube("HoodFrontBow", rings[2], 0.015, exterior, mats["frame"], resolution=1),
         clean_tube("HoodAftBow", rings[3], 0.016, exterior, mats["frame"], resolution=1),
     ]
-    for i in range(4):
+    for i in (0, 1, 5, 6):
         hood_frame_parts.append(clean_tube(f"HoodRail_{i}", [rings[1][i], rings[2][i], rings[3][i]], 0.014, exterior, mats["frame"], resolution=1))
-    # Overhead escape-hatch cross-brace
-    hood_frame_parts.append(cylinder_between("HoodTopHatchBar", (0.0, rings[2][1][1], rings[2][1][2]), (0.0, rings[3][1][1], rings[3][1][2]), 0.012, exterior, mats["frame"], vertices=8))
+    # Overhead escape-hatch cross-brace along arched crown index 3
+    hood_frame_parts.append(cylinder_between("HoodTopHatchBar", (0.0, rings[2][3][1], rings[2][3][2]), (0.0, rings[3][3][1], rings[3][3][2]), 0.012, exterior, mats["frame"], vertices=8))
     hood_frame_joined = join_meshes("CanopyHoodFrame", hood_frame_parts, exterior)
     repivot_and_parent(hood_frame_joined, hood_pivot, hood_empty)
 
