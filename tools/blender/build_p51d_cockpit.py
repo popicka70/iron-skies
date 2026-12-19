@@ -1157,8 +1157,23 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
                      glass, smooth=True)
     live.append(hood_pane)
 
+    # Windscreen rear frame line W: the exterior windscreen's rear glass edge (sill ->
+    # crown -> sill), 3 mm inside the glass. ONE frame follows it, directly in front of
+    # the exterior hood's front bow; the armour top corners and quarter panes end on it.
+    ws_arch = bvhs["ws_rear"]
+    ws_a_lo = ws_arch[0][0] + 1.0
+
+    def arch_angle(p):
+        return math.degrees(math.atan2(p.z - WS_ARCH_Z, abs(p.x)))
+
+    def ws_frame_point(angle_deg, side, inset=.003):
+        r, y = arch_lookup(ws_arch, angle_deg)
+        a = math.radians(angle_deg)
+        return Vector((side * (r - inset) * math.cos(a), y, WS_ARCH_Z + (r - inset) * math.sin(a)))
+
     # Flat armored front windscreen (ArmourPane) + 22 mm optical laminated bevel (ArmourEdge)
-    # Sampled directly on Canopy BVH flat front plane (inset 2 mm)
+    # Sampled directly on Canopy BVH flat front plane (inset 2 mm), with top corners seated
+    # directly onto ws_arch so A-pillars meet the single curved windscreen rear frame cleanly.
     def ws_pt(x, y):
         h, _, _, _ = bvh_can.ray_cast(Vector((x, y, 0.45)), Vector((0.0, 0.0, 1.0)), 0.7)
         if h is None:
@@ -1167,8 +1182,16 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
 
     c_fl = ws_pt(-0.138, 1.448)
     c_fr = Vector((-c_fl.x, c_fl.y, c_fl.z))
-    c_tl = ws_pt(-0.128, 1.088)
-    c_tr = Vector((-c_tl.x, c_tl.y, c_tl.z))
+    # Solve angle along ws_arch where half-width equals 0.128 m
+    a_lo_b, a_hi_b = ws_a_lo, 89.5
+    for _ in range(30):
+        a_mid = 0.5 * (a_lo_b + a_hi_b)
+        if ws_frame_point(a_mid, 1, inset=.002).x > 0.128:
+            a_lo_b = a_mid
+        else:
+            a_hi_b = a_mid
+    c_tr = ws_frame_point(0.5 * (a_lo_b + a_hi_b), 1, inset=.002)
+    c_tl = Vector((-c_tr.x, c_tr.y, c_tr.z))
     ws_corners = [tuple(c_fl), tuple(c_fr), tuple(c_tr), tuple(c_tl)]
 
     armour_pane = mesh("ArmourPane", ws_corners, [(0, 1, 2, 3)], glass)
@@ -1183,26 +1206,11 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     inner_glass = [Vector(v) + pane_n * 0.020 for v in ws_corners]
     g_ctr = sum(inner_glass, Vector((0, 0, 0))) / 4.0
     inner_chamfer = [p + (g_ctr - p).normalized() * 0.004 for p in inner_glass]
+    # Omit top edge i==2 so no flat glass edge cuts chord-wise beneath curved Windscreen rear frame.
     armour_edge = mesh("ArmourEdge", [*ws_corners, *inner_chamfer],
-                       [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)],
+                       [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in (0, 1, 3)],
                        armour_edge_mat, smooth=False)
     live.append(armour_edge)
-
-    # Windscreen rear frame line W: the exterior windscreen's rear glass edge (sill ->
-    # crown -> sill), 3 mm inside the glass. ONE frame follows it, directly in front of
-    # the exterior hood's front bow; the quarter panes end on it. (Before: diagonal
-    # chord "posts" from the armour corners plus a deformed cockpit hood bow formed
-    # three stacked arches.)
-    ws_arch = bvhs["ws_rear"]
-    ws_a_lo = ws_arch[0][0] + 1.0
-
-    def arch_angle(p):
-        return math.degrees(math.atan2(p.z - WS_ARCH_Z, abs(p.x)))
-
-    def ws_frame_point(angle_deg, side, inset=.003):
-        r, y = arch_lookup(ws_arch, angle_deg)
-        a = math.radians(angle_deg)
-        return Vector((side * (r - inset) * math.cos(a), y, WS_ARCH_Z + (r - inset) * math.sin(a)))
 
     def canopy_point(y, angle_deg, side, inset=.002):
         """In-plane ray hit on the windscreen at section y (searching upward on a miss)."""
@@ -1296,10 +1304,16 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
     ]
     gasket_prof = [(-.0022, .0005), (.0022, .0005), (.0026, .0032), (-.0026, .0032)]
     ws_ctr = Vector((0.0, 1.28, 0.70))
-    for i in range(4):
+    # Omit redundant straight horizontal top bar (i == 2) so A-pillars join cleanly into the
+    # single curved Windscreen rear frame with zero double-bar sky slit or protruding top corners.
+    for i in (0, 1, 3):
         a = Vector(ws_corners[i])
         b = Vector(ws_corners[(i + 1) % 4])
-        n_seg = 10 if i == 2 else 6
+        if i == 1:
+            b = b.lerp(a, 0.015)
+        elif i == 3:
+            a = a.lerp(b, 0.015)
+        n_seg = 6
         pts_f = [a.lerp(b, k / n_seg) for k in range(n_seg + 1)]
         pts_s = []
         for p in pts_f:
@@ -1354,9 +1368,12 @@ def build(atlas: str, output: Path, exterior: Path) -> None:
             swept_section("Canopy rail inner face", lip_pts[i0:i1], rail_prof,
                           lambda _p, sg=s: Vector((-sg * 0.85, 0.0, -0.5)).normalized(), rail, split_deg=28.0)
 
-    # Overhead streamlined Rear-View Mirror tucked cleanly against top windscreen bow arch
-    mir_y, mir_z = 1.072, 0.816
-    block("Mirror mounting stem", (0.0, mir_y + .012, mir_z + .015), (.014, .020, .016), black, .002, (math.radians(-18), 0, 0))
+    # Overhead streamlined Rear-View Mirror mounted cleanly into Windscreen rear frame crown
+    ws_crown = ws_frame_point(90.0, 1, inset=.003)
+    mir_y, mir_z = ws_crown.y - 0.002, ws_crown.z - 0.036
+    stem_bot, stem_top = mir_z + 0.008, ws_crown.z - 0.006
+    block("Mirror mounting stem", (0.0, ws_crown.y, 0.5 * (stem_bot + stem_top)),
+          (.014, .016, max(0.014, stem_top - stem_bot)), black, .002)
     smooth_block("Mirror housing", (0.0, mir_y, mir_z), (.088, .028, .022), black, .008, segments=4, rotation=(math.radians(-8), 0, 0))
     block("Mirror bezel", (0.0, mir_y - .013, mir_z), (.080, .004, .017), black, .001, (math.radians(-8), 0, 0))
     block("Mirror silvered face", (0.0, mir_y - .015, mir_z), (.074, .002, .013), mirror_mat, .0005, (math.radians(-8), 0, 0))
