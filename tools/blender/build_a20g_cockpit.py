@@ -62,13 +62,11 @@ if not _GEN_MAPS_MODE:
     from build_ju88_cockpit import (  # noqa: E402
         build_recessed_bezel,
         cable_loom,
-        corner_gusset,
         corrugated_hose,
         fairing_gusset_web,
         gated_quadrant_deck,
         hex_bolt,
         knurled_handwheel,
-        overhead_latch_assembly,
         padded_roll,
         quilted_diamond_panel,
         rivet_frame_strip,
@@ -1771,6 +1769,10 @@ def build_canopy(c: HavocShowcaseCockpit, ext: dict) -> None:
             (f"Inner HoodMid{base_name}", rings[2:5]),
             (f"Inner HoodAft{base_name}", rings[4:]),
         ):
+            # Real A-20G forward overhead skylight above the pilot is unbroken glass
+            # (no center spine forward of Inner HoodBowFwd at rings[2]).
+            if j_idx == 3 and seg_name == "Inner HoodFwdCenterSpine":
+                continue
             path_pts = _subdivide_poly([ring[j_idx] for ring in seg_rings], step=0.06)
             c.swept_section(seg_name, path_pts, rail_prof, lambda _p, d=in_dir: d,
                             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
@@ -1779,40 +1781,15 @@ def build_canopy(c: HavocShowcaseCockpit, ext: dict) -> None:
                 rivet_frame_strip(c, f"Canopy rail rivet {seg_name}", path_pts,
                                   lambda _p, d=in_dir: d, step=0.082, offset=0.0155, mat_key="fastener")
 
-    # Compact upper A-pillar gussets & overhead hatch latches at outer windscreen corners
-    for g_name, p_cor, p_across, p_down, side_g in (
-        ("Windscreen gusset L", c_bl, c_br, c_fl, -1),
-        ("Windscreen gusset R", c_br, c_bl, c_fr, 1),
-    ):
-        pc = Vector((side_g * min(abs(p_cor.x), 0.212), p_cor.y, min(p_cor.z, 1.236)))
-        da = Vector((p_across.x, p_across.y, min(p_across.z, 1.236))) - pc
-        db = p_down - pc
-        corner_gusset(c, g_name, pc, da, db, 0.048, 0.052, pane_n,
-                      mat_key="frame", flange_mat="flange", fastener_mat="fastener", inward_shift=0.010)
-
-    for side, p_end, p_other in ((-1, c_bl, c_br), (1, c_br, c_bl)):
-        p_latch = p_end.lerp(p_other, 0.08)
-        p_latch = Vector((p_latch.x, p_latch.y - 0.012, min(p_latch.z - 0.012, 1.224)))
-        overhead_latch_assembly(c, f"Canopy hatch latch {'R' if side > 0 else 'L'}",
-                                p_latch, (-side * 0.30, -0.55, -0.78), (side * 0.85, -0.50, 0.0),
-                                mat_base="steel", mat_handle="alloy", mat_knob="black")
-    p_jet = Vector((max(c_bl.x, -0.212), c_bl.y - 0.008, min(c_bl.z - 0.014, 1.220)))
-    c.box("Canopy release bracket", (p_jet.x + .014, p_jet.y - .046, p_jet.z - .010), (.014, .096, .016), "steel", .002)
-    c.tube("Canopy emergency release", [
-        (p_jet.x + .014, p_jet.y - .004, p_jet.z - .010),
-        (p_jet.x + .026, p_jet.y - .034, p_jet.z - .018),
-        (p_jet.x + .026, p_jet.y - .080, p_jet.z - .018),
-        (p_jet.x + .014, p_jet.y - .090, p_jet.z - .010),
-    ], .0050, "red", 3)
-
     # Extruded side-window hinge bars & knuckles along port & starboard sills
+    # (Tucked cleanly inward along the straightened flat-sided A-20G sill)
     for side, j_sill in ((-1, 6), (1, 0)):
         for r_h in (1, 3):
-            ph = Vector(rings[r_h][j_sill]) + Vector((-side * 0.018, 0.0, 0.012))
-            c.box(f"Canopy sill hinge {'R' if side > 0 else 'L'}_{r_h}", tuple(ph), (.018, .056, .018), "frame", .003)
+            ph = Vector(rings[r_h][j_sill]) + Vector((-side * 0.026, 0.0, 0.008))
+            c.box(f"Canopy sill hinge {'R' if side > 0 else 'L'}_{r_h}", tuple(ph), (.018, .056, .016), "frame", .003)
             c.rod(f"Canopy hinge bar {'R' if side > 0 else 'L'}_{r_h}",
-                  (ph.x - side * .006, ph.y - .034, ph.z + .004),
-                  (ph.x - side * .006, ph.y + .034, ph.z + .004), .0038, "steel", 10)
+                  (ph.x - side * .006, ph.y - .034, ph.z + .003),
+                  (ph.x - side * .006, ph.y + .034, ph.z + .003), .0038, "steel", 10)
 
     # 4. Compact ~3.2 cm Flush Watertight Canopy Sill Gunwale Skirt & Acoustic Sidewall Pad
     for side in (-1, 1):
