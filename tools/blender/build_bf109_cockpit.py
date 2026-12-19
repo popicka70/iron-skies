@@ -25,7 +25,7 @@ _GEN_MAPS_MODE = "--gen-maps-dir" in sys.argv
 if not _GEN_MAPS_MODE:
     import bmesh
     import bpy
-    from mathutils import Vector
+    from mathutils import Matrix, Vector
     from mathutils.bvhtree import BVHTree
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -51,17 +51,20 @@ if not _GEN_MAPS_MODE:
         set_card_uvs,
         unregistered_atlas_objects,
     )
+    from gunsight_geometry import (  # noqa: E402
+        corner_ear,
+    )
     from build_spitfire_cockpit import bake_contact_ao  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
-# 2048x2048 Showcase Luftwaffe Dial & Placard Atlas (6x6 @ 340 px cells)
+# 2048x2048 Showcase Luftwaffe Dial & Placard Atlas (7x7 @ 292 px cells)
 # Calibrated 1:1 to FighterCockpit.cs Bf109 instrument angles.
 # ---------------------------------------------------------------------------
 
 ATLAS_SIZE = 2048
-ATLAS_CELL = 340
-ATLAS_COLS = 6
+ATLAS_CELL = 292
+ATLAS_COLS = 7
 CARD_AUDIT_ID = "bf109-g6"
 ART_PX = 512
 
@@ -74,28 +77,28 @@ BF109_DIALS: dict[str, tuple] = {
         2,
     ),
     "Horizon": ("", "", (), (), 1),
-    "Turn": ("WENDEZEIGER", "L             R", (), (), 1),
     "Altitude": ("HÖHE", "100 m", tuple(range(10)), tuple(range(0, 360, 36)), 5),
     "AltitudeThousands": ("", "km", (0, 2, 4, 6, 8), (0, 72, 144, 216, 288), 2),
     "Direction": ("", "", (), (), 1),
+    "Homing": ("AFN-2", "PEILANZEIGER", (), (), 1),
     "Climb": (
         "STEIGT/SINKT", "m/s",
         (30, 20, 10, 5, 0, 5, 10, 20, 30),
         (-139, -107, -71, -43, 0, 43, 71, 107, 139),
         2,
     ),
-    "Rpm": ("DREHZAHL", "U/min x100", (5, 10, 15, 20, 25, 30, 35), tuple(range(-135, 136, 45)), 5),
+    "Rpm": ("DREHZAHL", "U/min ×100", (5, 10, 15, 20, 25, 30, 35), tuple(range(-135, 136, 45)), 5),
     "Boost": ("LADEDRUCK", "ata", ("0.6", "0.8", "1.0", "1.2", "1.4", "1.6", "1.8"), tuple(range(-135, 136, 45)), 4),
     "Coolant": ("KÜHLSTOFF", "°C", (40, 60, 80, 100, 120, 140), tuple(range(-135, 136, 54)), 4),
     "OilTemp": ("SCHMIERSTOFF", "°C", (0, 20, 40, 60, 80, 100, 120), tuple(range(-135, 136, 45)), 4),
     "Fuel": ("KRAFTSTOFF", "Liter", (0, 100, 200, 300, 400), (-135, -67.5, 0, 67.5, 135), 4),
-    "OilPressure": ("ÖLDRUCK", "kg/cm²", (0, 3, 6, 9, 12), (-135, -67.5, 0, 67.5, 135), 3),
-    "FuelPressure": ("KRAFTST.DRUCK", "kg/cm²", (0, 1, 2, 3), (-135, -45, 45, 135), 4),
+    # Authentic G-6 dual oil/fuel Doppeldruckmesser (kg/cm2) and VDM PropPitch clock dial.
+    "Pressure": ("ÖL / KRAFTST.", "kg/cm²", (0, 3, 6, 9, 12), (-135, -67.5, 0, 67.5, 135), 3),
+    "PropPitch": ("LUFTSCHRAUBE", "STELLUNG", (12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11), tuple(range(0, 360, 30)), 2),
     "Compass": ("", "", ("N", 3, 6, "O", 12, 15, "S", 21, 24, "W", 30, 33), tuple(range(0, 360, 30)), 3),
     "Oxygen": ("SAUERSTOFF", "kg/cm²", (0, 50, 100, 150), (-135, -45, 45, 135), 5),
     "Clock": ("BORDUHR", "Bo-Uk 1", tuple(range(1, 13)), tuple(range(30, 361, 30)), 5),
-    # Finnish G-6 guide / K-4 instrument-flight panel practice: AFN-2 homing indicator
-    "Homing": ("AFN-2", "PEILANZEIGER", (), (), 1),
+    "OxygenFlow": ("O₂-WÄCHTER", "ATEM", (), (), 1),
 }
 
 BF109_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
@@ -117,31 +120,31 @@ FL_CODES: dict[str, str] = {
     "Coolant": "Fl.20342",
     "OilTemp": "Fl.20345",
     "Fuel": "Fl.20723",
-    "OilPressure": "Fl.20512",
-    "FuelPressure": "Fl.20515",
+    "Pressure": "Fl.20512 / 20515",
+    "PropPitch": "Fl.20841",
+    "OxygenFlow": "Fl.30460",
     "Oxygen": "Fl.30420",
 }
 
 # Wide-aspect & rectangular German placards: (line1, line2, aspect_w_over_h, style)
 BF109_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Szkk": ("SZKK 3  —  SCHUSSZÄHLER", "MG 151/20   ·   2× MG 131", 6.6, "dark"),
+    "Szkk": ("SZKK 3", "MG 151/20 · 2× MG 131", 4.2, "dark"),
     "Gear": ("FAHRWERK", "EIN   /   AUS", 4.0, "dark"),
-    "Sight": ("REVI 16 B", "Fl. 52955", 2.4, "dark"),
+    "Fl52955": ("REVI 16 B", "Fl. 52955", 2.4, "dark"),
     "Trim": ("HÖHENFLOSSE", "KOPF  /  SCHWANZ", 3.8, "dark"),
     "Flap": ("LANDEKLAPPEN", "AUF   /   ZU", 3.8, "dark"),
-    "Power": ("GASHEBEL", "LEERLAUF  /  VOLL", 4, "dark"),
+    "Power": ("GASHEBEL", "LEERLAUF  /  VOLL", 4.08, "dark"),
     "Radiator": ("KÜHLERKLAPPEN", "AUF   /   ZU", 3.82, "dark"),
-    "Electrical": ("BORDNETZ", "SELBSTSCHALTER", 8.46, "dark"),
+    "Electrical": ("BORDNETZ", "SELBSTSCHALTER", 8.33, "dark"),
     "Radio": ("FuG 16 ZY", "FERN  /  NAH  /  Y", 6.25, "dark"),
     "FuelLine": ("KRAFTSTOFF-SCHAUGLAS", "400 LITER  B4", 5.08, "yellow"),
-    "OxygenValve": ("HÖHENATEMGERÄT", "SAUERSTOFF  AUF/ZU", 3.84, "blue"),
+    "OxygenValve": ("HÖHENATEMGERÄT", "SAUERSTOFF  AUF/ZU", 4.0, "blue"),
     "Magneto": ("ZÜNDUNG", "0 · M1 · M2 · M1+2", 3.4, "dark"),
-    "Cannon": ("2 cm MG 151/20", "SCHUSSBEREIT", 3.0, "dark"),
-    "Latch": ("HAUBENVERRIEGELUNG", "ZU  /  NOTABWURF", 4.0, "red"),
+    "Zsk244": ("ZSK 244 A", "m.V. · o.V. · STURZ · WAAGR.", 4.38, "dark"),
+    "Cannon": ("2 cm MG 151/20", "SCHUSSBEREIT", 3.17, "dark"),
+    "Kabinenabwurf": ("KABINENABWURF", "HEBEL ZIEHEN", 3.9, "red"),
     "Emergency": ("NOTAUSFAHREN", "FAHRWERK / KLAPPEN", 3.82, "red"),
-    "Counter200": ("2 0 0", "MG 151", 1.8, "counter"),
-    "Counter300": ("3 0 0", "MG 131", 1.8, "counter"),
-    "Dimmer": ("INSTR.-BEL.", "DUNKEL / HELL", 3.23, "dark"),
+    "Reststand": ("RESTSTANDWARNLAMPE", "10 MIN FLUGZEIT", 3.47, "dark"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(BF109_DIALS)}
@@ -233,7 +236,7 @@ def generate_bf109_atlas(path: str) -> None:
             draw.line((dial_pt(angle, 224), dial_pt(angle, 190)), fill=ink, width=7)
             fsize = 36 if len(marks) <= 9 else 28
             draw.text(dial_pt(angle, 156), str(mark), font=fonts[fsize], fill=ink, anchor="mm")
-            if j + 1 < len(angles) or name in {"Altitude", "AltitudeThousands", "Compass", "Clock"}:
+            if j + 1 < len(angles) or name in {"Altitude", "AltitudeThousands", "Compass", "Clock", "PropPitch"}:
                 end = angles[j + 1] if j + 1 < len(angles) else (angles[0] + 360)
                 if end > angle:
                     for k in range(1, divisions):
@@ -244,7 +247,7 @@ def generate_bf109_atlas(path: str) -> None:
                                   fill=ink if is_half else muted, width=4 if is_half else 3)
 
         # Dial face retaining screws
-        if name not in {"Horizon", "Direction", "Compass", "AltitudeThousands"}:
+        if name not in {"Horizon", "Direction", "Compass", "AltitudeThousands", "OxygenFlow"}:
             for sx, sy in ((c - 28, c + 48), (c + 28, c + 48)):
                 draw.ellipse((sx - 6, sy - 6, sx + 6, sy + 6), fill=(46, 50, 54), outline=(82, 86, 90), width=1)
                 draw.line((sx - 4, sy - 2, sx + 4, sy + 2), fill=(16, 18, 20), width=2)
@@ -264,18 +267,16 @@ def generate_bf109_atlas(path: str) -> None:
                 draw.line((dial_pt(ang, 214), dial_pt(ang, r_in)), fill=ink, width=w)
             draw.polygon([(c, 50), (c - 10, 68), (c + 10, 68)], fill=ink)
 
-        elif name == "Turn":
-            draw.arc((88, 168, 424, 372), 38, 142, fill=(64, 68, 70), width=20)
-            draw.arc((88, 168, 424, 372), 39, 141, fill=muted, width=7)
-            for xx in (214, 298):
-                draw.line((xx, 332, xx, 376), fill=ink, width=6)
-            for ang in (-45, -22.5, 0, 22.5, 45):
-                r_in = 190 if ang in (-45, 0, 45) else 204
-                draw.line((dial_pt(ang, 222), dial_pt(ang, r_in)), fill=ink, width=5)
-
         elif name == "Direction":
-            draw.rounded_rectangle((96, 150, 416, 336), radius=18, fill=(34, 38, 42), outline=muted, width=5)
-            draw.line((c, 160, c, 194), fill=ink, width=6)
+            # Clean outer housing frame behind live rotating DirectionCard (no Allied rounded-rect artifact)
+            draw.ellipse((c - 186, c - 186, c + 186, c + 186), fill=(18, 20, 22), outline=muted, width=4)
+            draw.polygon([(c, 68), (c - 9, 86), (c + 9, 86)], fill=ink)
+
+        elif name == "OxygenFlow":
+            # O2-Wächter twin-vane blinker aperture
+            draw.rounded_rectangle((c - 130, c - 90, c + 130, c + 90), radius=24, fill=(14, 16, 18), outline=muted, width=5)
+            draw.polygon([(c - 110, c - 14), (c - 16, c - 54), (c - 16, c + 54), (c - 110, c + 14)], fill=ink)
+            draw.polygon([(c + 110, c - 14), (c + 16, c - 54), (c + 16, c + 54), (c + 110, c + 14)], fill=ink)
 
         elif name == "Compass":
             draw.ellipse((c - 126, c - 126, c + 126, c + 126), outline=(66, 72, 74), width=2)
@@ -289,12 +290,16 @@ def generate_bf109_atlas(path: str) -> None:
                                    fill=(36, 40, 42), outline=muted, width=3)
             draw.text((c + 100, c), "1013", font=fonts[20], fill=ink, anchor="mm")
 
-        elif name in {"OilPressure", "FuelPressure", "Oxygen", "Clock"}:
+        elif name in {"Oxygen", "Clock", "Pressure", "PropPitch"}:
             # Parked static hands for non-simulated / auxiliary gauges
-            ang_park = {"OilPressure": 15.0, "FuelPressure": -12.0, "Oxygen": 38.0, "Clock": 310.0}[name]
+            ang_park = {"Oxygen": 38.0, "Clock": 310.0, "Pressure": 16.0, "PropPitch": 285.0}[name]
             px1, py1 = dial_pt(ang_park, 178)
             px0, py0 = dial_pt(ang_park + 180, 38)
             draw.line((px0, py0, px1, py1), fill=ink, width=8)
+            if name == "PropPitch":
+                # Hour + minute clock hands on Luftschraube Stellungsanzeiger
+                mx1, my1 = dial_pt(105.0, 132)
+                draw.line((c, c, mx1, my1), fill=ink, width=10)
             draw.ellipse((c - 14, c - 14, c + 14, c + 14), fill=(36, 38, 40), outline=ink, width=3)
             if name == "Clock":
                 draw.ellipse((c - 58, c + 36, c + 58, c + 152), outline=muted, width=3)
@@ -523,6 +528,21 @@ def fuselage_outer_x(y: float, z: float, fuse_bvh: BVHTree) -> float:
     return abs(loc.x) if loc is not None else 0.33
 
 
+def fuselage_top_z(x: float, y: float, fuse_bvh: BVHTree) -> float | None:
+    """Measure exterior fuselage crown Z at (x, y) via downward raycast."""
+    hit, _, _, _ = fuse_bvh.ray_cast(Vector((x, y, 1.2)), Vector((0.0, 0.0, -1.0)), 1.6)
+    return float(hit.z) if hit is not None else None
+
+
+G6_BEZEL_CODE: dict[str, str] = {
+    "Fuel": "yellow",
+    "Oxygen": "blue",
+    "Coolant": "green",
+    "OilTemp": "oxide",
+    "Pressure": "oxide",
+}
+
+
 # ---------------------------------------------------------------------------
 # Showcase Cockpit Builder Context
 # ---------------------------------------------------------------------------
@@ -535,6 +555,7 @@ class Bf109ShowcaseCockpit:
         self.live: list[bpy.types.Object] = []
         self.covers: list[bpy.types.Object] = []
         self.atlas_objects: set[bpy.types.Object] = set()
+        self.animated_specs: list[tuple[str, list[bpy.types.Object], tuple[float, float, float], None]] = []
         self.cards = CardRegistry()
         self.slots = ATLAS_SLOTS
 
@@ -757,7 +778,7 @@ class Bf109ShowcaseCockpit:
         ] + [tuple((len(rings) - 1) * n + i for i in range(n))]
         return self.mesh(name, verts, faces, mat_key, smooth=True)
 
-    def skin(self, name: str, rings, mat_key: str, thickness: float = 0.0, smooth: bool = True):
+    def skin(self, name: str, rings, mat_key: str, thickness: float = 0.0, smooth: bool = True, offset: float = 0.0):
         n = len(rings[0])
         obj = self.mesh(
             name,
@@ -769,7 +790,7 @@ class Bf109ShowcaseCockpit:
         )
         if thickness:
             mod = obj.modifiers.new("Skin gauge", "SOLIDIFY")
-            mod.thickness, mod.offset = thickness, 0
+            mod.thickness, mod.offset = thickness, offset
         return obj
 
     @staticmethod
@@ -884,7 +905,7 @@ class Bf109ShowcaseCockpit:
         # Worn bright edge on the crest and the chamfered inner lip only.
         for poly in list(obj.data.polygons)[5 * n:7 * n]:
             poly.material_index = 1
-        code = LUFTWAFFE_BEZEL_CODE.get(name)
+        code = G6_BEZEL_CODE.get(name)
         if code is not None and code in self.mat:
             bezel_code_ring(self, name, x, y - .0134, z, r, code)
         self.face(f"{name} dial", (x, y - .004, z), .95 * r, name)
@@ -950,7 +971,9 @@ class Bf109ShowcaseCockpit:
         self.audit_cards()
         for obj in self.covers:
             obj.data.materials[0] = self.mat["glass"]
-        self.live.append(join_cockpit_meshes("GaugeGlazing", self.covers, self.group))
+        gz_obj = join_cockpit_meshes("GaugeGlazing", self.covers, self.group)
+        gz_obj.data.name = "GaugeGlazing"
+        self.live.append(gz_obj)
         for obj in list(self.group.objects):
             bpy.context.view_layer.objects.active = obj
             for mod in list(obj.modifiers):
@@ -958,9 +981,22 @@ class Bf109ShowcaseCockpit:
             if obj not in self.live:
                 self._assign_cubic_uvs(obj)
 
+        animated_parts: set[bpy.types.Object] = set()
+        for node_name, parts, pivot, _ in self.animated_specs:
+            pivot_vec = Vector(pivot)
+            joined = join_cockpit_meshes(node_name, parts, self.group)
+            joined.data.name = node_name
+            mw = joined.matrix_world.copy()
+            for v in joined.data.vertices:
+                v.co = (mw @ v.co) - pivot_vec
+            joined.matrix_world.identity()
+            joined.location = pivot_vec
+            self._assign_cubic_uvs(joined)
+            animated_parts.add(joined)
+
         structure = join_cockpit_meshes(
             "CockpitStructure",
-            [o for o in self.group.objects if o not in self.live],
+            [o for o in self.group.objects if o not in self.live and o not in animated_parts],
             self.group,
         )
         bpy.context.view_layer.objects.active = structure
@@ -1285,130 +1321,134 @@ def hex_bolt(c, name: str, p, normal, r: float = .0036, mat_key: str = "alloy"):
 
 def build_tub(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     fuse_bvh = ext["fuselage_bvh"]
-    # Span y in [-0.658, +0.692] so cockpit overlaps FuselageRear (-0.660) and FuselageFront (+0.690) cleanly
-    ys = [-0.658 + i * (0.692 - (-0.658)) / 36 for i in range(37)]
+    hood_bvh = ext["hood_bvh"]
+    # Span y in [-0.658, +0.688] so cockpit meets FuselageRear (-0.660) & FuselageFront (+0.690) cleanly.
+    ys = [-0.658 + i * (0.688 - (-0.658)) / 38 for i in range(39)]
     z_levels = [-0.36, -0.24, -0.12, -0.02, 0.08, 0.18, 0.28, 0.36, 0.422, 0.436]
 
-    def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
-        pts = []
-        inset = 0.0085 if y < -0.58 else 0.0060
+    def tub_wall_x(y: float, z: float, inset: float = 0.009) -> float:
+        ox = fuselage_outer_x(y, max(-0.35, min(0.425, z)), fuse_bvh)
+        return max(0.05, ox - inset)
+
+    def tub_ring(y: float) -> list[tuple[float, float, float]]:
+        inset = 0.011 if (y < -0.58 or y > 0.64) else 0.0085
+        sb = [(0.0, y, -0.372)]
         for z in z_levels:
-            ox = fuselage_outer_x(y, max(-0.35, min(0.42, z)), fuse_bvh)
-            x = max(0.05, ox - inset)
-            pts.append((x, y, z))
-        pts.insert(0, (0.0, y, -0.372))
-        return pts
-
-    rings = []
-    for y in ys:
-        sb = tub_half_ring(y)
+            sb.append((tub_wall_x(y, z, inset=inset), y, z))
         port = [(-x, yy, z) for x, yy, z in reversed(sb[1:])]
-        rings.append(port + sb)
+        return port + sb
 
-    # Outer/inner continuous fuselage tub skin (inset 6-8.5 mm inside exterior skin -> 0 clipping!)
-    c.skin("Continuous inner fuselage shell", rings, "paint", thickness=0.004, smooth=True)
+    rings = [tub_ring(y) for y in ys]
+    c.skin("Continuous inner fuselage shell", rings, "paint", thickness=0.0045, smooth=True, offset=1.0)
 
     # Forward & aft full structural bulkheads sealing the cockpit bay completely
-    fwd_ring = rings[-1]
-    c.plate("Forward footwell firewall", [(p[0], p[2]) for p in fwd_ring], 0.674, .016, "frame", .002)
-    aft_ring = rings[0]
-    c.plate("Tub closure aft", [(p[0] * 0.985, max(-0.365, p[2])) for p in aft_ring], -0.656, .012, "paint", .002)
+    fwd_ring = [(p[0] * 0.90, max(-0.340, min(0.415, p[2]))) for p in tub_ring(0.652)]
+    c.plate("Forward footwell firewall", fwd_ring, 0.652, .010, "paint", .002)
+    aft_ring = [(p[0], max(-0.355, p[2])) for p in tub_ring(-0.650)]
+    c.plate("Tub closure aft", aft_ring, -0.650, .012, "paint", .002)
 
-    # Cockpit floor pan at Z = +0.014 (above wing root, inside tub) + anti-slip tread plates
+    # Cockpit floor pan at Z = +0.010 in dark RLM 66 + transverse floor beams + ribbed footplates
     floor_rings = []
-    for y in ys:
-        w = max(0.18, fuselage_outer_x(y, 0.02, fuse_bvh) - 0.015)
+    for y in ys[1:-1]:
+        w = max(0.18, tub_wall_x(y, 0.02, inset=0.018))
         floor_rings.append([(-w, y, 0.010), (0.0, y, 0.008), (w, y, 0.010)])
-    c.skin("Cockpit floor pan", floor_rings, "paint", thickness=0.006, smooth=False)
+    c.skin("Cockpit floor pan", floor_rings, "paint", thickness=0.005, smooth=False)
+    for y_beam in (-0.50, -0.32, -0.14, 0.04, 0.22, 0.40):
+        bw = max(0.18, tub_wall_x(y_beam, 0.02, inset=0.024)) * 1.90
+        c.box("Floor stiffening beam", (0.0, y_beam, 0.014), (bw, .016, .009), "frame", .002)
     for side in (-1, 1):
-        c.box("Anti-slip footplate", (side * .135, .36, .016), (.115, .44, .006), "frame", .0015)
+        c.box("Anti-slip footplate", (side * .135, .36, .018), (.112, .43, .006), "frame", .0015)
         for i in range(9):
-            c.box("Tread serration", (side * .135, .20 + i * .042, .020), (.102, .008, .003), "rubber", .0008)
+            c.box("Tread serration", (side * .135, .20 + i * .042, .022), (.100, .008, .003), "rubber", .0008)
 
-    # Central MG 151/20 motor-cannon breech housing between pilot knees + heelboard tunnel
-    c.box("Rudder heelboard", (0, .344, .022), (.36, .44, .024), "frame", .008)
-    c.box("MG 151 breech tunnel", (0.0, .545, .095), (.125, .240, .145), "frame", .016)
-    c.box("MG 151 breech top rib", (0.0, .545, .172), (.072, .220, .016), "steel", .004)
-    c.placard_front("Cannon", 0.0, .423, .112, .078, .026)
+    # Low rounded central 2 cm MG 151/20 motor-cannon breech housing cleanly below ZSK 244A (z_max <= 0.155)
+    c.box("Rudder heelboard", (0.0, .344, .023), (.355, .435, .024), "frame", .008)
+    c.box("MG 151 breech tunnel", (0.0, .545, .076), (.124, .238, .128), "frame", .028, smooth=True)
+    c.box("MG 151 breech top cover", (0.0, .545, .144), (.076, .216, .014), "steel", .004)
+    c.disk("MG 151 receiver cap", (0.0, .424, .114), .019, .014, "steel", 20, (0, 1, 0))
+    c.placard_front("Cannon", 0.0, .421, .080, .076, .024)
 
-    # Forward cowl deck bridging y = 0.642 (windscreen foot) to y = 0.692 (FuselageFront cut)
-    # Inset cleanly inside FuselageFront & Canopy so zero exterior clipping occurs.
-    cowl_x_samples = [-0.336 + i * 0.672 / 24 for i in range(25)]
-    cowl_fwd = []
-    cowl_rear = []
+    # Forward cowl deck bridge & upper dash side seals closing shoulder rays behind panel arch (0 ocean/terrain leaks!)
+    cowl_x_samples = [-0.295 + i * 0.590 / 24 for i in range(25)]
+    cowl_fwd, cowl_rear = [], []
     for cx in cowl_x_samples:
-        hit, _, _, _ = fuse_bvh.ray_cast(Vector((cx, 0.691, 1.2)), Vector((0.0, 0.0, -1.0)), 1.4)
-        zf = (hit.z - 0.006) if hit else (0.638 - 0.55 * cx * cx)
-        cowl_fwd.append((cx * 0.98, 0.692, zf))
-        t_side = min(1.0, max(0.0, (abs(cx) - 0.145) / (0.336 - 0.145)))
-        zr = 0.638 * (1.0 - t_side) + 0.434 * t_side
-        cowl_rear.append((cx, 0.600, zr))
-    c.skin("Forward cowl deck bridge", [cowl_rear, cowl_fwd], "paint", thickness=0.006, smooth=True)
+        ft = fuselage_top_z(cx, 0.676, fuse_bvh)
+        zf = (ft - 0.016) if ft is not None else (0.618 - 0.90 * cx * cx)
+        ox_f = min(tub_wall_x(0.676, min(0.425, zf), inset=0.024), tub_wall_x(0.676, 0.36, inset=0.024))
+        cowl_fwd.append((max(-ox_f, min(ox_f, cx * 0.94)), 0.678, min(zf, 0.618)))
+        t_side = min(1.0, max(0.0, (abs(cx) - 0.190) / (0.295 - 0.190)))
+        zr = 0.620 * (1.0 - t_side) + 0.448 * t_side
+        ox_r = tub_wall_x(0.585, min(0.425, zr), inset=0.022)
+        cowl_rear.append((max(-ox_r, min(ox_r, cx * 0.96)), 0.585, zr))
+    c.skin("Forward cowl deck bridge", [cowl_rear, cowl_fwd], "paint", thickness=0.005, smooth=True, offset=-1.0)
+    for side in (-1, 1):
+        ox_s = tub_wall_x(0.635, 0.475, inset=0.012)
+        c.plate("Upper dash side seal", [
+            (side * 0.235, 0.390), (side * ox_s, 0.390), (side * ox_s, 0.505), (side * 0.235, 0.562),
+        ], 0.616, .044, "paint", .002)
 
-    # Aft turtledeck closure bridging rear Erla bow (y=-0.590) to FuselageRear cut (y=-0.662)
-    hood_bvh = ext["hood_bvh"]
-    rear_bow_pts = sample_hood_ring(-0.590, hood_bvh, count=33)
+    # Aft turtledeck closure bridging rear Erla bow (y=-0.590) to FuselageRear cut (y=-0.660)
+    raw_bow_pts = sample_hood_ring(-0.590, hood_bvh, count=33)
+    rear_bow_pts = [(px * 0.985, -0.590, min(pz - 0.004, 0.848)) for px, _, pz in raw_bow_pts]
     deck_end_pts = []
     for px, _, pz in rear_bow_pts:
-        loc = snap_to_bvh((px * 0.98, -0.662, min(pz, 0.850)), fuse_bvh)
-        deck_end_pts.append((loc.x * 0.985, -0.662, loc.z - 0.003))
-    c.skin("Aft turtledeck bridge", [deck_end_pts, rear_bow_pts], "paint", thickness=0.006, smooth=True)
+        loc = snap_to_bvh((px * 0.98, -0.660, min(pz, 0.848)), fuse_bvh)
+        deck_end_pts.append((loc.x * 0.982, -0.660, loc.z - 0.004))
+    c.skin("Aft turtledeck bridge", [deck_end_pts, rear_bow_pts], "paint", thickness=0.005, smooth=True)
 
-    # Internal formed transverse wall stiffeners (Spanten) + longitudinal stringers (strictly inside tub!)
+    # Internal formed transverse wall stiffeners (Spanten) + longitudinal stringers (strictly inset inside tub!)
     for side in (-1, 1):
         for y in (-.52, -.38, -.23, -.07, .10, .27, .43):
-            rib_pts = []
-            for z in (0.04, 0.12, 0.21, 0.30, 0.38, 0.432):
-                ox = fuselage_outer_x(y, min(0.42, z), fuse_bvh)
-                rib_pts.append((side * max(0.08, ox - 0.013), y, z))
-            c.tube("Formed wall stiffener", rib_pts, .0075, "frame", 3)
+            rib_pts = [(side * tub_wall_x(y, z, inset=0.020), y, z)
+                       for z in (0.04, 0.12, 0.21, 0.30, 0.38, 0.422)]
+            c.tube("Formed wall stiffener", rib_pts, .0060, "frame", 3)
             for px, _, pz in rib_pts[1::2]:
-                c.rivet("Wall frame rivet", (px - side * .006, y, pz), (-side, 0, 0), .0024, "zinc")
+                c.rivet("Wall frame rivet", (px - side * .005, y, pz), (-side, 0, 0), .0022, "zinc")
 
-        for z in (.382, .295, .178):
-            edge = []
-            for y in ys[2:-2:2]:
-                ox = fuselage_outer_x(y, z, fuse_bvh)
-                edge.append((side * max(0.08, ox - 0.017), y, z))
-            c.tube("Wall longeron edge", edge, .0055, "frame", 3)
-            for i, (px, py, pz) in enumerate(edge[::2]):
-                c.rivet("Longeron rivet", (px - side * .005, py, pz + .005), (-side, 0, 0), .0022, "zinc")
+        for z in (.380, .292, .178):
+            edge = [(side * tub_wall_x(y, z, inset=0.022), y, z) for y in ys[3:-3:2]]
+            c.tube("Wall longeron edge", edge, .0048, "frame", 3)
+            for px, py, pz in edge[::3]:
+                c.rivet("Longeron rivet", (px - side * .0045, py, pz + .004), (-side, 0, 0), .0020, "zinc")
 
-        # Angled inner cockpit sill coaming capping tub wall up to Erla sill rail
-        sill_in = []
-        sill_out = []
+        # Inner cockpit sill coaming capping tub wall strictly inside exterior fuselage skin
+        sill_in, sill_out = [], []
         for y in ys[2:-2:2]:
-            ox_wall = fuselage_outer_x(y, 0.42, fuse_bvh)
-            sill_in.append((side * (ox_wall - 0.022), y, 0.428))
-            sill_out.append((side * (ox_wall - 0.005), y, 0.438))
+            ox_wall = tub_wall_x(y, 0.425, inset=0.011)
+            sill_in.append((side * (ox_wall - 0.016), y, 0.426))
+            sill_out.append((side * ox_wall, y, 0.436))
         c.skin("Cockpit sill coaming", [sill_in, sill_out] if side > 0 else [sill_out, sill_in],
-               "frame", thickness=0.006, smooth=False)
+               "frame", thickness=0.005, smooth=False)
 
-        # Rudder pedals + ribbed footplates + steel stirrups + woven canvas toe straps
+        # Live rudder pedals on low floor heel-rail tracks (zero diagonal bars piercing pedals)
         px = side * .139
-        c.strip("Pedal pushrod", (px, .243, .087), (px, .504, .258), .024, .019, "steel")
-        c.plate("Scalloped pedal", [
-            (px - .046, .139), (px + .046, .139), (px + .052, .164),
-            (px + .036, .272), (px - .036, .272), (px - .052, .164),
-        ], .458, .016, "alloy", .005)
-        for i in range(7):
-            c.box("Pedal grip ridge", (px, .449, .162 + i * .014), (.068, .011, .005), "frame", .0015)
-        c.tube("Pedal stirrup", [
-            (px - .042, .465, .235), (px - .035, .418, .223),
-            (px + .035, .418, .223), (px + .042, .465, .235),
-        ], .0055, "steel", 3)
-        # Woven canvas toe strap across upper pedal face
-        c.tube("Pedal toe strap", [
-            (px - .044, .456, .212), (px - .025, .432, .220),
-            (px + .025, .432, .220), (px + .044, .456, .212),
-        ], .0065, "webbing", 3)
+        c.box("Pedal floor track", (px, .40, .026), (.038, .30, .012), "frame", .002)
+        pedal_name = "RudderPedalLeft" if side < 0 else "RudderPedalRight"
+        pedal_parts = [
+            c.rod("Pedal floor carriage", (px, .475, .035), (px, .462, .155), .010, "steel", 12),
+            c.plate("Scalloped pedal", [
+                (px - .046, .139), (px + .046, .139), (px + .052, .164),
+                (px + .036, .272), (px - .036, .272), (px - .052, .164),
+            ], .458, .016, "alloy", .005),
+            *[c.box("Pedal grip ridge", (px, .449, .162 + i * .014), (.068, .011, .005), "frame", .0015)
+              for i in range(7)],
+            c.tube("Pedal stirrup", [
+                (px - .042, .465, .235), (px - .035, .418, .223),
+                (px + .035, .418, .223), (px + .042, .465, .235),
+            ], .0055, "steel", 3),
+            c.tube("Pedal toe strap", [
+                (px - .044, .456, .212), (px - .025, .432, .220),
+                (px + .025, .432, .220), (px + .044, .456, .212),
+            ], .0062, "webbing", 3),
+        ]
+        c.animated_specs.append((pedal_name, pedal_parts, (px, .458, .205), None))
 
-    # Bucket seat pan, pressed side lips, ribbed backrest, cushion & 4-point Luftwaffe harness
-    c.box("Seat bucket", (0, -.242, .134), (.396, .348, .082), "frame", .024)
-    c.box("Seat cushion pad", (0, -.235, .182), (.315, .275, .034), "leather", .015)
-    c.box("Seat back", (0, -.384, .272), (.370, .044, .316), "paint", .018, (.19, 0, 0))
-    for x in (-.168, .168):
-        c.box("Pressed seat lip", (x, -.242, .198), (.052, .315, .108), "frame", .018)
+    # Bucket seat pan, pressed side lips, backrest pressings, cushion & 4-point harness
+    c.box("Seat bucket", (0, -.242, .134), (.392, .346, .082), "frame", .024)
+    c.box("Seat cushion pad", (0, -.235, .182), (.312, .272, .034), "leather", .015)
+    c.box("Seat back", (0, -.384, .272), (.366, .044, .316), "paint", .018, (.19, 0, 0))
+    for x in (-.166, .166):
+        c.box("Pressed seat lip", (x, -.242, .198), (.050, .312, .108), "frame", .018)
     for x_rib in (-.10, 0.0, .10):
         c.box("Seat back pressing", (x_rib, -.360, .275), (.022, .014, .230), "frame", .005, (.19, 0, 0))
     for side in (-1, 1):
@@ -1420,20 +1460,18 @@ def build_tub(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         ]
         c.skin("Harness webbing", [[(x - .020, y, z), (x, y + .004, z + .005), (x + .020, y, z)]
                                    for x, y, z in belt], "webbing", .003)
-        for x, y, z in belt[::2]:
+        for x, y, z in belt[::3]:
             for off in (-.015, .015):
                 c.rod("Harness stitch", (x + off, y, z + .005), (x + off, y + .008, z - .004),
                       .0007, "leather", 6)
         bx, by, bz = belt[-7]
         c.box("Harness adjuster", (bx, by + .012, bz), (.048, .022, .009), "steel", .002)
-    # Central quick-release belt buckle on lap pan
     c.disk("Harness release buckle", (0.0, -.12, .206), .024, .012, "alloy", 20, (0, 0, 1))
 
-    # Articulated KG 13B control column + 17-ring sculpted pleated bellows boot + trigger & cable
+    # Articulated sill-level KG 13B control column + pleated bellows boot (live ControlColumn)
     c.box("Column gimbal", (0, .153, .024), (.148, .128, .056), "frame", .010)
     c.disk("Column boot collar", (0, .155, .050), .054, .012, "frame", 24, (0, 0, 1))
-    # 17-ring sculpted pleated rubber bellows gaiter (tapered onto control column shaft)
-    n_rad, n_rings = 32, 17
+    n_rad, n_rings = 28, 17
     boot_rings = []
     for i in range(n_rings):
         t = i / (n_rings - 1)
@@ -1446,18 +1484,21 @@ def build_tub(c: Bf109ShowcaseCockpit, ext: dict) -> None:
                            for j in range(n_rad)])
     c.skin("Column pleated boot", [r + [r[0]] for r in boot_rings], "rubber", thickness=0.003, smooth=True)
 
-    c.tube("Control column", [(0, .164, .062), (0, .145, .143), (-.011, .126, .246),
-                              (-.014, .120, .304)], .0165, "steel", 4)
-    c.box("KG 13 grip casting", (-.014, .112, .352), (.054, .056, .116), "black", .020, (.19, 0, -.12))
-    c.box("Grip palm heel", (-.023, .098, .304), (.068, .042, .026), "black", .009)
-    c.box("Grip switch housing", (-.011, .115, .405), (.060, .050, .032), "frame", .010)
-    c.knob_sculpted("Grip button cap", -.026, .088, .394, .010, .009, .010, "red")
-    # Hinged front cannon trigger + safety guard
-    c.strip("KG 13 cannon trigger", (-.014, .146, .372), (-.014, .152, .338), .008, .012, "alloy")
-    c.rod("Grip guard", (.017, .095, .349), (.017, .094, .395), .005, "steel")
-    c.tube("Stick trigger cable", [
-        (-.018, .128, .302), (-.024, .142, .220), (-.020, .156, .135), (-.012, .162, .065),
-    ], .0038, "rubber", 3)
+    col_parts = [
+        c.tube("Control column", [(0, .164, .062), (0, .145, .175), (-.010, .124, .295),
+                                  (-.014, .118, .362)], .0165, "frame", 4),
+        c.box("KG 13 grip casting", (-.014, .112, .410), (.052, .054, .114), "black", .020, (.19, 0, -.12)),
+        c.box("Grip palm heel", (-.022, .098, .362), (.066, .042, .026), "black", .009),
+        c.box("Grip switch housing", (-.011, .115, .462), (.058, .048, .030), "frame", .010),
+        c.knob_sculpted("Grip button cap", -.026, .088, .451, .010, .009, .010, "red"),
+        c.strip("KG 13 cannon trigger", (-.014, .146, .429), (-.014, .152, .395), .008, .012, "alloy"),
+        c.strip("KG 13 fold-over safety", (-.014, .144, .442), (-.002, .120, .455), .009, .006, "steel"),
+        c.rod("Grip guard", (.016, .095, .406), (.016, .094, .452), .005, "steel", 12),
+        c.tube("Stick trigger cable", [
+            (-.018, .128, .360), (-.024, .142, .250), (-.020, .156, .140), (-.012, .162, .065),
+        ], .0036, "rubber", 3),
+    ]
+    c.animated_specs.append(("ControlColumn", col_parts, (0.0, .153, .024), None))
 
 
 # ---------------------------------------------------------------------------
@@ -1467,20 +1508,18 @@ def build_tub(c: Bf109ShowcaseCockpit, ext: dict) -> None:
 
 def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     hood_bvh = ext["hood_bvh"]
-    canopy_bvh = ext["canopy_bvh"]
+    ws_bvh = ext["windscreen_bvh"]
     fuse_bvh = ext["fuselage_bvh"]
 
-    front_y = 0.330
+    front_y = 0.435
     rear_y = -0.590
-    fore_bow = sample_hood_ring(front_y, hood_bvh, count=65)
-    rear_bow = sample_hood_ring(rear_y, hood_bvh, count=65)
+    fore_bow = sample_hood_ring(front_y, hood_bvh, count=49)
+    rear_bow = sample_hood_ring(rear_y, hood_bvh, count=49)
 
-    # Exact Erla glazing loft from CanopyHoodGlass
     mid_ys = [rear_y + i * (front_y - rear_y) / 8.0 for i in range(9)]
-    hood_rings = [sample_hood_ring(yy, hood_bvh, count=65) for yy in mid_ys]
-    glazing = [c.skin("Erla glazing", hood_rings, "glass", smooth=True)]
+    hood_rings = [sample_hood_ring(yy, hood_bvh, count=49) for yy in mid_ys]
+    glazing = [c.skin("HoodPane", hood_rings, "glass", smooth=True)]
 
-    # Structural U-channel swept frame profile (Bf109Rlm66Frame + inner Bf109Rlm66FrameFlange)
     bow_prof = [
         (-0.0110, 0.0000), (0.0110, 0.0000),
         (0.0125, 0.0030), (0.0115, 0.0110),
@@ -1494,17 +1533,17 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
 
     shadows = []
     for bow, prof, screw_indices, bow_y in (
-        (fore_bow, bow_prof, (5, 13, 21, 32, 43, 51, 59), front_y),
-        (rear_bow, rear_bow_prof, (12, 32, 52), rear_y),
+        (fore_bow, bow_prof, (4, 10, 16, 24, 32, 38, 44), front_y),
+        (rear_bow, rear_bow_prof, (9, 24, 39), rear_y),
     ):
-        center = Vector((0.0, bow_y, 0.45))
+        center = Vector((0.0, bow_y, 0.47))
         c.swept_section(
             "Straight Erla bow", bow, prof,
             lambda p, ctr=center: (ctr - p).normalized(),
             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7, 8),
         )
         shadows.append(c.tube("Bow shadow", bow, .005, "frame", 3))
-        seal_pts = [Vector(p) + (center - Vector(p)).normalized() * 0.005 + Vector((0, 0.004, 0)) for p in bow]
+        seal_pts = [Vector(p) + (center - Vector(p)).normalized() * 0.004 + Vector((0, 0.003, 0)) for p in bow]
         c.swept_section("Bow seal", seal_pts, seal_prof,
                         lambda p, ctr=center: (ctr - p).normalized(), "rubber", split_deg=35.0)
         for idx in screw_indices:
@@ -1512,51 +1551,46 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
             in_n = (center - p).normalized()
             c.screw(tuple(p + in_n * .022), .0030, tuple(in_n))
 
-    # Sill rails & inner canopy track channel
     sill_prof = [
-        (-0.012, 0.000), (0.012, 0.000),
-        (0.013, 0.004), (0.012, 0.016),
-        (0.008, 0.019), (-0.008, 0.019),
-        (-0.012, 0.016), (-0.013, 0.004),
+        (-0.011, 0.000), (0.011, 0.000),
+        (0.012, 0.004), (0.011, 0.015),
+        (0.007, 0.018), (-0.007, 0.018),
+        (-0.011, 0.015), (-0.012, 0.004),
     ]
-    for i in (0, 64):
+    for i in (0, 48):
         side = 1 if i == 0 else -1
         pts = [r[i] for r in hood_rings]
         c.swept_section("Erla sill rail", pts, sill_prof,
                         lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.50)).normalized(),
                         "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
 
-    # Exact armoured front windscreen corners from Canopy in bf109-g6_lod0.glb
-    # Bottom: (+-0.1480, 0.6460, 0.6440), Top: (+-0.1177, 0.3300, 0.9028)
-    c_bl = snap_to_bvh((-0.1480, 0.6460, 0.6440), canopy_bvh)
+    # Exact wider/raked G-6 armoured windscreen corners from Canopy in bf109-g6_lod0.glb
+    c_bl = snap_to_bvh((-0.195, 0.658, 0.625), ws_bvh)
     c_br = Vector((abs(c_bl.x), c_bl.y, c_bl.z))
     c_bl = Vector((-abs(c_bl.x), c_bl.y, c_bl.z))
-    c_tl = snap_to_bvh((-0.1177, 0.3300, 0.9028), canopy_bvh)
+    c_tl = snap_to_bvh((-0.168, 0.435, 0.855), ws_bvh)
     c_tr = Vector((abs(c_tl.x), c_tl.y, c_tl.z))
     c_tl = Vector((-abs(c_tl.x), c_tl.y, c_tl.z))
     corners = [tuple(c_bl), tuple(c_br), tuple(c_tr), tuple(c_tl)]
     c.pane("ArmourPane", corners)
 
-    # Thick 20 mm laminated bulletproof glass bevel inside armoured windscreen (tucked cleanly inside frame)
     pane_n = (c_br - c_bl).cross(c_tl - c_bl).normalized()
     if pane_n.y > 0:
         pane_n = -pane_n
     ws_mid = (c_bl + c_br + c_tr + c_tl) * 0.25
-    outer_glass = [Vector(v) + (ws_mid - Vector(v)).normalized() * 0.012 + pane_n * 0.004 for v in corners]
-    inner_glass = [p + pane_n * 0.018 + (ws_mid - p).normalized() * 0.004 for p in outer_glass]
+    outer_glass = [Vector(v) + (ws_mid - Vector(v)).normalized() * 0.018 + pane_n * 0.002 for v in corners]
+    inner_glass = [p + pane_n * 0.010 + (ws_mid - p).normalized() * 0.006 for p in outer_glass]
     c.mesh("Armour polished edges", [*outer_glass, *inner_glass],
            [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], "armour_edge", smooth=False)
 
-    # Heavy angular steel/RLM 66 windscreen armour framing with internal hex bolts + defrost tubes
     ws_prof = [
-        (-0.0135, 0.0000), (0.0135, 0.0000),
-        (0.0155, 0.0040), (0.0145, 0.0150),
-        (0.0105, 0.0185), (0.0095, 0.0250),
-        (0.0065, 0.0280), (-0.0065, 0.0280),
-        (-0.0095, 0.0250), (-0.0105, 0.0185),
-        (-0.0145, 0.0150), (-0.0155, 0.0040),
+        (-0.0130, 0.0000), (0.0130, 0.0000),
+        (0.0150, 0.0040), (0.0140, 0.0145),
+        (0.0100, 0.0180), (0.0090, 0.0245),
+        (0.0060, 0.0275), (-0.0060, 0.0275),
+        (-0.0090, 0.0245), (-0.0100, 0.0180),
+        (-0.0140, 0.0145), (-0.0150, 0.0040),
     ]
-    ws_center = Vector((0.0, 0.50, 0.76))
     for i in range(4):
         a = Vector(corners[i])
         b = Vector(corners[(i + 1) % 4])
@@ -1568,72 +1602,82 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
             flange_mat="flange", flange_edges=(8, 9, 10),
         )
         for t in (.16, .38, .62, .84):
-            bp = a.lerp(b, t) + pane_n * 0.028
-            c.disk("Windscreen hex bolt", bp, .0038, .0045, "alloy", 6, tuple(pane_n))
+            bp = a.lerp(b, t) + pane_n * 0.0275
+            c.disk("Windscreen hex bolt", bp, .0036, .0042, "alloy", 6, tuple(pane_n))
 
-    # Corner splice gussets + twin windscreen defrost hot-air tubes (Entfrosterdüsen)
+    quarter_parts = []
     for side in (-1, 1):
         ct = c_tr if side > 0 else c_tl
         cb = c_br if side > 0 else c_bl
-        # Triangular corner gusset filling the top/side channel corner on the cabin side of the
-        # armour frame, wholly ahead of the y=0.330 hood seam (the old square plate overhung it).
         down_pane = (cb - ct).normalized()
         inboard = Vector((-side, 0.0, 0.0))
         g_base = ct + pane_n * 0.017 + down_pane * 0.026 + inboard * 0.016
         g_pts = [g_base, g_base + down_pane * 0.040, g_base + inboard * 0.040]
         g_back = [p - pane_n * 0.005 for p in g_pts]
-        tri_faces = [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)]
-        c.mesh("Windscreen corner gusset", [*g_pts, *g_back], tri_faces, "frame", smooth=False)
+        c.mesh("Windscreen corner gusset", [*g_pts, *g_back],
+               [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], "frame", smooth=False)
         for gp in (g_base + down_pane * .011 + inboard * .011, g_base + down_pane * .026 + inboard * .006,
                    g_base + down_pane * .006 + inboard * .026):
             hex_bolt(c, "Gusset hex bolt", tuple(gp), tuple(pane_n), .0026)
 
-        # Windscreen defrost hot-air tubes along lower inner side of armoured glass
-        c.tube("Windscreen defrost tube", [
-            (side * .128, .615, .646),
-            (side * .124, .585, .678),
-            (side * .118, .515, .740),
-        ], .0055, "copper", 3)
-        c.disk("Defrost nozzle collar", (side * .124, .585, .678), .0075, .008, "alloy", 12, (0, 1, 1))
+        # Low, dark RLM 66 curved defrost nozzles hugging bottom windscreen armour channel (no orange copper sticks)
+        d_bot = cb + inboard * 0.044 + Vector((0.0, -0.010, -0.008))
+        d_mid = d_bot + Vector((0.0, -0.014, 0.014))
+        d_top = d_mid + Vector((0.0, -0.014, 0.012))
+        c.tube("Windscreen defrost tube", [tuple(d_bot), tuple(d_mid), tuple(d_top)], .0045, "frame", 3)
+        c.disk("Defrost nozzle collar", tuple(d_mid), .0066, .007, "frame", 12, tuple(pane_n))
 
-        # Exact quarter glazing matching Canopy in bf109-g6_lod0.glb
-        # Vertices: c_b (foot), sill_fwd (+-0.362, 0.646, 0.440), sill (fore_bow end), outer, c_t (shoulder)
-        sill_fwd = snap_to_bvh((side * 0.362, 0.646, 0.440), canopy_bvh)
+        # Exact quarter glazing matching Canopy in bf109-g6_lod0.glb (exported as QuarterPanes)
+        sill_fwd = snap_to_bvh((side * 0.348, 0.645, 0.485), ws_bvh)
         sill_aft = Vector(fore_bow[0] if side > 0 else fore_bow[-1])
         outer_aft = Vector(fore_bow[2] if side > 0 else fore_bow[-3])
         q_verts = [tuple(cb), tuple(sill_fwd), tuple(sill_aft), tuple(outer_aft), tuple(ct)]
         q_faces = [(0, 1, 2, 3), (0, 3, 4)] if side > 0 else [(0, 3, 2, 1), (0, 4, 3)]
-        glazing.append(c.mesh("Flat windscreen quarter", q_verts, q_faces, "glass"))
+        quarter_parts.append(c.mesh("QuarterPanes", q_verts, q_faces, "glass"))
 
-        # Swept flat-section quarter-light framing along foot, sill, and aft post
         q_prof = [(-0.010, 0.000), (0.010, 0.000), (0.011, 0.012), (0.007, 0.015), (-0.007, 0.015), (-0.011, 0.012)]
         in_dir = Vector((-side * 0.85, -0.15, -0.50)).normalized()
         c.swept_section("Windscreen quarter base", [tuple(cb), tuple(sill_fwd)], q_prof,
                         lambda _p, d=in_dir: d, "frame", split_deg=28.0)
         c.swept_section("Windscreen quarter base", [tuple(sill_fwd), tuple(sill_aft)], q_prof,
                         lambda _p, d=in_dir: d, "frame", split_deg=28.0)
-        # Cowl-to-quarter inner sill fairing closing gap onto fuselage tub
-        fairing_top = [cb, sill_fwd, sill_aft]
+
+        ox_f = fuselage_outer_x(0.645, 0.460, fuse_bvh) - 0.014
+        ox_a = fuselage_outer_x(front_y, 0.450, fuse_bvh) - 0.014
+        fairing_top = [
+            Vector((cb.x * 0.94, cb.y - 0.006, cb.z - 0.008)),
+            Vector((side * min(abs(sill_fwd.x) - 0.014, ox_f), sill_fwd.y - 0.006, sill_fwd.z - 0.012)),
+            Vector((side * min(abs(sill_aft.x) - 0.014, ox_a), sill_aft.y, sill_aft.z - 0.010)),
+        ]
         fairing_in = [
-            Vector((cb.x * 0.94, cb.y - 0.012, cb.z - 0.018)),
-            Vector((sill_fwd.x * 0.92, sill_fwd.y - 0.005, 0.432)),
-            Vector((sill_aft.x * 0.92, sill_aft.y, 0.432)),
+            Vector((cb.x * 0.88, cb.y - 0.016, cb.z - 0.020)),
+            Vector((side * (ox_f - 0.018), sill_fwd.y - 0.008, 0.432)),
+            Vector((side * (ox_a - 0.018), sill_aft.y, 0.432)),
         ]
         c.skin("Windscreen sill fairing",
                [[tuple(p) for p in fairing_top], [tuple(p) for p in fairing_in]],
                "frame", thickness=0.005, smooth=False)
 
-    # Overhead tubular grab handle (Haltegriff) at upper starboard/port windscreen arch
-    c.tube("Overhead grab handle", [
-        (.052, .356, .878), (.082, .354, .856), (.115, .352, .852), (.132, .354, .872),
-    ], .0065, "steel", 4)
-    for hx, hz in ((.052, .878), (.132, .872)):
-        c.disk("Grab handle flange", (hx, .356, hz), .010, .006, "frame", 12, (0, 1, 0))
+    # Starboard A-pillar tubular grab handle (Haltegriff) on inner windscreen channel (never dangling overhead)
+    gh_top = c_tr.lerp(c_br, 0.38) + pane_n * 0.022
+    gh_bot = c_tr.lerp(c_br, 0.68) + pane_n * 0.022
+    gh_m1 = gh_top.lerp(gh_bot, 0.25) + pane_n * 0.022 + Vector((-0.008, 0.0, 0.0))
+    gh_m2 = gh_top.lerp(gh_bot, 0.75) + pane_n * 0.022 + Vector((-0.008, 0.0, 0.0))
+    c.tube("Overhead grab handle", [tuple(gh_top), tuple(gh_m1), tuple(gh_m2), tuple(gh_bot)], .0056, "frame", 4)
+    for gp in (gh_top, gh_bot):
+        c.disk("Grab handle flange", tuple(gp), .0090, .006, "frame", 12, tuple(pane_n))
 
-    c.live.append(join_cockpit_meshes("HoodPane", glazing, c.group))
-    c.live.append(join_cockpit_meshes("CabinShadowCanopy", shadows, c.group))
+    hood_obj = join_cockpit_meshes("HoodPane", glazing, c.group)
+    hood_obj.data.name = "HoodPane"
+    c.live.append(hood_obj)
+    qp_obj = join_cockpit_meshes("QuarterPanes", quarter_parts, c.group)
+    qp_obj.data.name = "QuarterPanes"
+    c.live.append(qp_obj)
+    sh_obj = join_cockpit_meshes("CabinShadowCanopy", shadows, c.group)
+    sh_obj.data.name = "CabinShadowCanopy"
+    c.live.append(sh_obj)
 
-    # Galland-Panzer rear armoured glass + heavy bevelled frame + head-plate + leather headrest
+    # Galland-Panzer rear armoured glass + carrier + head-plate + leather headrest
     back = [(-.125, -.486, .637), (.125, -.486, .637),
             (.098, -.523, .817), (-.098, -.523, .817)]
     c.pane("RearArmourPane", back)
@@ -1644,374 +1688,428 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         c.swept_section("Rear armour carrier", [back[i], back[(i + 1) % 4]], rear_prof,
                         lambda _p: rear_n, "frame", split_deg=26.0)
     for bx, bz in ((-.108, .654), (.108, .654), (.085, .802), (-.085, .802)):
-        c.disk("Galland bolt", (bx, -.482 - (bz - .637) * .20, bz), .004, .005, "alloy", 6, (0, 1, 0))
-    c.box("Rear armour centre mount", (0, -.4955, .727), (.222, .018, .018), "frame", .002)
-    c.plate("Rear head-plate", [(-.183, .378), (.183, .378), (.163, .645), (-.163, .645)],
-            -.52, .028, "frame", .008)
-    c.knob_sculpted("Headrest", 0.0, -.484, .614, .074, .0245, .036, "leather")
-    c.tube("Headrest welt", [(.073 * math.cos(math.tau * k / 48), -.484, .614 + .035 * math.sin(math.tau * k / 48))
+        c.disk("Galland bolt", (bx, -.482 - (bz - .637) * .20, bz), .0038, .0048, "alloy", 6, (0, 1, 0))
+    c.box("Rear armour centre mount", (0, -.4955, .727), (.222, .016, .016), "frame", .002)
+    c.plate("Rear head-plate", [(-.180, .378), (.180, .378), (.160, .645), (-.160, .645)],
+            -.52, .026, "frame", .007)
+    c.knob_sculpted("Headrest", 0.0, -.484, .614, .073, .024, .035, "leather")
+    c.tube("Headrest welt", [(.072 * math.cos(math.tau * k / 48), -.484, .614 + .034 * math.sin(math.tau * k / 48))
                              for k in range(49)], .0016, "black", 1)
     for xq in (-.030, .030):
         c.tube("Headrest stitch", [(xq, -.4660, .590), (xq, -.4610, .603), (xq, -.4598, .614),
                                    (xq, -.4610, .625), (xq, -.4660, .638)], .0009, "black", 1)
 
-    # Starboard canopy hinge bearings + port hinged side latch & red emergency jettison handle
     for y in (-.43, -.17, .095):
-        hx = fuselage_outer_x(y, 0.435, fuse_bvh) - 0.006
-        c.rod("Starboard hinge bearing", (hx - .010, y - .026, .445), (hx - .010, y + .026, .445),
-              .011, "frame", 24)
-        c.rod("Hinge pin", (hx - .010, y - .033, .445), (hx - .010, y + .033, .445), .0045, "steel", 12)
+        hx = fuselage_outer_x(y, 0.435, fuse_bvh) - 0.010
+        c.rod("Starboard hinge bearing", (hx - .010, y - .025, .445), (hx - .010, y + .025, .445),
+              .010, "frame", 20)
+        c.rod("Hinge pin", (hx - .010, y - .032, .445), (hx - .010, y + .032, .445), .0042, "steel", 12)
 
-    lx = -(fuselage_outer_x(0.01, 0.435, fuse_bvh) - 0.018)
-    c.box("Hood latch bracket", (lx, .01, .442), (.024, .115, .022), "frame", .003)
-    c.strip("Hood latch", (lx - .005, -.035, .448), (lx + .018, .058, .476), .016, .018, "red")
-    c.knob_sculpted("Hood latch ball", lx + .020, .062, .478, .011, .011, .011, "red")
-    c.placard_side("Latch", lx + .014, .010, .412, .086, .022, normal_x=1.0)
+    # Forward port windscreen sill red canopy jettison handle (Kabinenabwurf)
+    lx = -(fuselage_outer_x(0.46, 0.430, fuse_bvh) - 0.026)
+    c.box("Hood latch bracket", (lx, .460, .432), (.020, .092, .020), "frame", .003)
+    c.strip("Hood latch", (lx + .004, .426, .438), (lx + .018, .494, .466), .013, .015, "red")
+    c.knob_sculpted("Hood latch ball", lx + .020, .498, .468, .0095, .0095, .0095, "red")
+    c.placard_side("Kabinenabwurf", lx + .015, .458, .406, .082, .021, normal_x=1.0)
 
 
 # ---------------------------------------------------------------------------
-# Instrument Panel, SZKK 3, Switch Breaker Strip & Offset Revi 16B
+# Instrument Panel, Vertical-Bar SZKK 3, ZSK 244A & Compact Revi 16B
 # ---------------------------------------------------------------------------
+
+
+def _front_fascia(c: Bf109ShowcaseCockpit, name: str, outline_xz: list[tuple[float, float]],
+                  y_front: float, mat_key: str) -> bpy.types.Object:
+    """Single-sided -Y front fascia polygon so panel-angle checks never see back faces."""
+    verts = [(x, y_front, z) for x, z in outline_xz]
+    obj = c.mesh(name, verts, [tuple(range(len(verts)))], mat_key, smooth=False)
+    if obj.data.polygons[0].normal.y > 0:
+        obj.data.flip_normals()
+    return obj
+
+
+def _eye_facing_axes(center, eye) -> tuple[Vector, Vector, Vector]:
+    n = (Vector(eye) - Vector(center)).normalized()
+    right = Vector((0.0, 0.0, 1.0)).cross(n).normalized()
+    up = n.cross(right).normalized()
+    return right, up, n
+
+
+def _tilted_dial(c: Bf109ShowcaseCockpit, name: str, center, r: float, eye, tile_key: str) -> None:
+    right, up, n = _eye_facing_axes(center, eye)
+    cp = Vector(center)
+    c.disk(f"{name} rim", tuple(cp - n * 0.005), r * 1.14, .007, "black", 24, tuple(n))
+    n_seg = 28
+    verts = [
+        tuple(cp + n * 0.001 + right * (r * 0.94 * math.cos(math.tau * k / n_seg))
+              + up * (r * 0.94 * math.sin(math.tau * k / n_seg)))
+        for k in range(n_seg)
+    ]
+    d_obj = c.card(name, verts, [tuple(range(n_seg))], "dial")
+    uv = d_obj.data.uv_layers.new().data
+    for k in range(n_seg):
+        a = math.tau * k / n_seg
+        uv[k].uv = c.uv(tile_key, 0.5 + 0.48 * math.cos(a), 0.5 + 0.48 * math.sin(a))
+    c.atlas_objects.add(d_obj)
+    glass_verts = [
+        tuple(cp + n * 0.003 + right * (r * 0.94 * math.cos(math.tau * k / n_seg))
+              + up * (r * 0.94 * math.sin(math.tau * k / n_seg)))
+        for k in range(n_seg)
+    ]
+    c.covers.append(c.mesh(f"{name} glass", glass_verts, [tuple(range(n_seg))], "glass", smooth=False))
 
 
 def build_panel(c: Bf109ShowcaseCockpit, ext: dict) -> None:
-    # Main panel arch fitted cleanly inside forward fuselage & Canopy (zero exterior clipping)
+    panel_start_objs = set(c.group.objects)
+
     arch = [
-        (-.306, .195), (.306, .195), (.314, .418), (.254, .492), (.182, .564),
-        (.100, .610), (.022, .620), (-.092, .610), (-.182, .562), (-.254, .490), (-.314, .418),
+        (-.304, .195), (.304, .195), (.308, .414), (.250, .488), (.180, .558),
+        (.094, .602), (.020, .614), (-.092, .604), (-.180, .558), (-.250, .486), (-.308, .414),
     ]
-    c.plate("Main instrument panel", arch, .592, .022, "panel", .003)
-    # Padded black leather glare coaming + rolled brow (inset inside Canopy envelope)
-    c.tube("Rolled panel brow", [(x * .97, .576, z) for x, z in arch[2:] + arch[:1]], .010, "leather", 4)
-    glare_rear = [(x * .98, .586, z + .004) for x, z in arch[2:11]]
-    glare_front = [(x * .94, .636, min(z + .014, .634)) for x, z in arch[2:11]]
-    c.skin("Glare shield hood", [glare_rear, glare_front], "panel", thickness=.005, smooth=True)
+    c.plate("Main instrument panel backing", arch, .592, .020, "frame", .003)
+    _front_fascia(c, "Main instrument panel", arch, .5912, "panel")
+    c.tube("Rolled panel brow", [(x * .97, .576, z) for x, z in arch[2:] + arch[:1]], .0090, "leather", 4)
+    glare_rear = [(x * .98, .586, min(z + .002, .614)) for x, z in arch[2:11]]
+    glare_front = [(x * .94, .634, min(z + .008, .618)) for x, z in arch[2:11]]
+    c.skin("Glare shield hood", [glare_rear, glare_front], "frame", thickness=.005, smooth=True)
 
-    # Shock-mounted blind-flying six-pack sub-panel (Geräteträger)
+    # Shock-mounted blind-flying sub-panel (Geräteträger) kept cleanly left of Boost/Rpm
     ft = [
-        (-.185, .300), (.053, .300), (.067, .383), (.068, .548),
-        (.032, .564), (-.183, .554), (-.195, .528),
+        (-.184, .322), (.042, .322), (.042, .540),
+        (-.085, .542), (-.184, .534),
     ]
-    c.plate("FT shadow lip", [(x * .98, z) for x, z in ft], .578, .012, "rubber", .002)
-    c.plate("FT instruments carrier", ft, .566, .024, "blind", .0025)
-    for x, z in ((-.170, .313), (-.177, .539), (.048, .542), (.042, .312)):
-        c.disk("Resilient mount", (x, .558, z), .010, .014, "rubber", 16)
-        c.screw((x, .548, z), .0042)
+    c.plate("FT shadow lip", [(x * .985, z) for x, z in ft], .578, .012, "rubber", .002)
+    c.plate("FT instruments backing", ft, .566, .024, "frame", .0025)
+    _front_fascia(c, "FT instruments carrier", ft, .5652, "blind")
+    for x, z in ((-.170, .332), (-.170, .522), (.030, .526), (.030, .332)):
+        c.disk("Resilient mount", (x, .558, z), .009, .013, "rubber", 16)
+        c.screw((x, .548, z), .0036)
 
+    # Authentic G-6 Gerätebrett 14-dial layout: 0 overlaps, matte black Bakelite Boost/Rpm/PropPitch,
+    # upper-right Clock, PropPitch clock dial, dual Oil/Fuel Pressure, AFN-2 Homing & LowFuelLamp
     instruments = (
-        ("Direction", -.133, .489, .042, "card"), ("Horizon", -.013, .490, .047, "horizon"),
-        ("Altitude", -.130, .369, .041, None), ("Airspeed", -.015, .363, .042, "needle"),
-        ("Boost", .130, .487, .040, "needle"), ("Turn", .215, .463, .027, "needle"),
-        ("Rpm", .114, .367, .041, "needle"), ("Climb", .208, .367, .029, "needle"),
-        ("Coolant", .198, .286, .026, "needle"), ("OilTemp", .134, .266, .025, "needle"),
-        ("Fuel", .200, .219, .027, "needle"), ("OilPressure", .148, .183, .023, None),
-        ("FuelPressure", .094, .213, .022, None), ("Clock", -.228, .406, .027, None),
-        ("Oxygen", .156, .122, .024, None),
-        ("Homing", .252, .312, .020, None),
+        ("Direction", -.125, .485, .036, "card"),
+        ("Horizon", -.025, .485, .042, "horizon"),
+        ("Altitude", -.125, .382, .035, None),
+        ("Airspeed", -.025, .382, .035, "needle"),
+        ("Clock", .098, .548, .021, None),
+        ("Boost", .088, .468, .034, "needle"),
+        ("Climb", .174, .472, .027, "needle"),
+        ("Homing", .240, .418, .021, None),
+        ("Rpm", .090, .376, .034, "needle"),
+        ("PropPitch", .172, .382, .025, None),
+        ("Coolant", .238, .342, .023, "needle"),
+        ("OilTemp", .142, .296, .024, "needle"),
+        ("Fuel", .214, .274, .024, "needle"),
+        ("Pressure", .156, .230, .024, None),
     )
     for i, (name, x, z, radius, action) in enumerate(instruments):
-        y = .556 if i < 4 else .583
-        # Matte black flanges on the blind-flying group; engine dials carry their colour code
-        # on the bezel face instead (LUFTWAFFE_BEZEL_CODE).
-        mat_key = "black" if i < 4 else "frame"
-        c.box("Instrument square flange", (x, y + .003, z), (radius * 2.12, .011, radius * 2.12),
-              mat_key, min(.008, radius * .19))
+        y = .556 if i < 4 else .582
+        c.box("Instrument square flange", (x, y + .003, z), (radius * 2.08, .011, radius * 2.08),
+              "black", min(.008, radius * .19))
         c.instrument(name, x, y, z, radius, action)
 
-    c.face("Altimeter inner kilometre scale", (-.130, .550, .354), .013, "AltitudeThousands")
-    c.needle("NeedleAltitudeThousands", (-.130, .546, .354), .012, .0008)
-    c.needle("NeedleAltitude", (-.130, .543, .369), .037)
-    c.disk("Altimeter pivot pin", (-.130, .541, .369), .0038, .002, "black", 14)
+    # Iconic G-6 white twin-wing airplane pointer over rotating DirectionCard
+    c.box("Direction aircraft spine", (-.125, .5402, .485), (.0018, .0016, .022), "ink", .0002)
+    c.box("Direction aircraft wing", (-.125, .5402, .487), (.018, .0016, .0018), "ink", .0002)
+    c.box("Direction aircraft tail", (-.125, .5402, .476), (.007, .0016, .0014), "ink", .0002)
 
-    c.live.append(c.face("CompassCard", (-.234, .553, .514), .025, "Compass"))
-    c.disk("Direct compass shell", (-.234, .572, .514), .031, .028, "frame")
-    c.box("Compass witness line", (-.234, .549, .535), (.002, .003, .010), "ink", .0004)
-    c.live.append(c.disk("SlipBall", (.215, .568, .448), .0043, .007, "ink", 20))
+    # Integrated lower slip-ball inclinometer inside Horizon bezel (zero separate Turn dial)
+    c.live.append(c.disk("SlipBall", (-.025, .545, .456), .0036, .005, "ink", 18))
 
-    # SZKK 3 Weapon Control & Round Counter Box with glazed 200 / 300 / 300 drums
-    c.box("SZKK box", (-.095, .571, .578), (.150, .048, .064), "frame", .006)
-    c.placard_front("Szkk", -.095, .543, .597, .132, .020)
-    for idx, (cx, ckey) in enumerate(((-.144, "Counter200"), (-.095, "Counter300"), (-.046, "Counter300"))):
-        c.box("Ammunition counter bezel", (cx, .546, .571), (.038, .009, .022), "black", .0025)
-        c.badge(f"Ammunition counter drum {idx}", [
-            (cx - .015, .5405, .563), (cx + .015, .5405, .563),
-            (cx + .015, .5405, .579), (cx - .015, .5405, .579),
-        ], key=ckey)
+    # G-6 Altimeter inner km dial & dual needles
+    c.face("Altimeter inner kilometre scale", (-.125, .550, .370), .011, "AltitudeThousands")
+    c.needle("NeedleAltitudeThousands", (-.125, .546, .370), .010, .0008)
+    c.needle("NeedleAltitude", (-.125, .543, .382), .032)
+    c.disk("Altimeter pivot pin", (-.125, .541, .382), .0036, .002, "black", 14)
+
+    # G-6 VDM PropPitch pointer boss & dual Oil/Fuel Doppeldruckmesser needles
+    c.disk("PropPitch pointer boss", (.172, .570, .382), .0028, .0020, "black", 12)
+    for needle_name, park_deg in (("NeedlePressureOil", 16.0), ("NeedlePressureFuel", -14.0)):
+        c.needle(needle_name, (.156, .572, .230), .021, .0011)
+        c.live[-1].rotation_euler = (0, math.radians(park_deg), 0)
+    c.disk("Pressure pointer boss", (.156, .570, .230), .0030, .0020, "black", 12)
+
+    # Authentic Reststandwarnlampe (low-fuel red warning lamp + placard beside Fuel gauge)
+    c.box("LowFuelLamp housing", (.262, .578, .264), (.020, .028, .020), "frame", .003)
+    low_fuel = c.disk("LowFuelLamp", (.262, .561, .264), .0060, .0060, "red", 20)
+    c.live.append(low_fuel)
+    c.disk("LowFuelLamp bezel", (.262, .564, .264), .0088, .0050, "steel", 20)
+    c.placard_front("Reststand", .258, .562, .234, .052, .015)
+
+    # Compact vertical-bar SZKK 3 (MG 151/20 + 2x MG 131) tucked cleanly inside upper arch (0 brow clipping!)
+    c.box("SZKK box", (-.075, .572, .562), (.092, .024, .044), "frame", .005)
+    c.placard_front("Szkk", -.075, .558, .576, .080, .019)
+    for sx_off, frac in ((-.024, .82), (0.0, .66), (.024, .82)):
+        sx = -.075 + sx_off
+        c.box("SZKK slit recess", (sx, .559, .554), (.011, .005, .020), "black", .001)
+        c.box("SZKK counter bar", (sx, .556, .547 + frac * .009), (.0045, .002, .014 * frac), "ink", .0004)
         c.covers.append(c.mesh("Ammunition counter glass", [
-            (cx - .016, .539, .562), (cx + .016, .539, .562),
-            (cx + .016, .539, .580), (cx - .016, .539, .580),
+            (sx - .005, .554, .545), (sx + .005, .554, .545),
+            (sx + .005, .554, .563), (sx - .005, .554, .563),
         ], [(0, 1, 2, 3)], "glass"))
-    for sx in (-.164, -.026):
-        c.screw((sx, .545, .580), .0028)
+    for sx in (-.114, -.036):
+        c.screw((sx, .559, .562), .0024)
 
     # Undercarriage indicator housing (GearDownLeft, GearUp, GearDownRight)
-    c.box("Undercarriage indicator housing", (-.245, .557, .356), (.092, .030, .048), "frame", .003)
-    c.placard_front("Gear", -.245, .538, .369, .080, .019)
+    c.box("Undercarriage indicator housing", (-.246, .557, .358), (.078, .028, .046), "frame", .003)
+    c.placard_front("Gear", -.246, .541, .370, .068, .017)
     for x, name, mat_key in (
-        (-.269, "GearDownLeft", "blue"),
-        (-.240, "GearUp", "red"),
-        (-.211, "GearDownRight", "blue"),
+        (-.267, "GearDownLeft", "blue"),
+        (-.246, "GearUp", "red"),
+        (-.225, "GearDownRight", "blue"),
     ):
-        lens = c.disk(name, (x, .534, .344), .0072, .006, mat_key, 20)
+        lens = c.disk(name, (x, .537, .346), .0065, .006, mat_key, 20)
         c.live.append(lens)
-        c.disk("Gear lamp rim", (x, .537, .344), .0098, .004, "steel", 20)
+        c.disk("Gear lamp rim", (x, .540, .346), .0088, .004, "steel", 20)
 
-    # Lower panel Magneto selector (Zündschalter) + Switch/Circuit-Breaker strip (Kippschalter)
-    c.box("Panel junction and magneto selector", (-.196, .576, .200), (.100, .062, .070), "black", .007)
-    c.placard_front("Magneto", -.196, .543, .222, .068, .020)
-    c.disk("Magneto rotary knob", (-.196, .536, .189), .016, .022, "red", 24)
-    c.box("Ignition grip", (-.196, .522, .189), (.033, .011, .008), "black", .002)
+    # Lower port Magneto selector (Zündung) + Primer pump T-handle + Brandhahn fuel pull (inside arch)
+    c.box("Panel junction and magneto selector", (-.222, .576, .236), (.088, .060, .062), "black", .007)
+    c.placard_front("Magneto", -.222, .544, .254, .058, .017)
+    c.disk("Magneto rotary knob", (-.222, .538, .222), .015, .020, "red", 24)
+    c.box("Ignition grip", (-.222, .525, .222), (.030, .010, .008), "black", .002)
 
-    # Primer pump T-handle (Einspritzpumpe, port) and red fuel shut-off pull (Brandhahn, starboard)
-    pull_handle(c, "Primer pump", (-.262, .5915, .284), (0, -1, 0), "black", length=.026, grip_w=.030)
-    pull_handle(c, "Fuel shut-off pull", (.262, .5915, .300), (0, -1, 0), "red", length=.022, grip_w=.028)
+    pull_handle(c, "Primer pump", (-.268, .5915, .300), (0, -1, 0), "black", length=.024, grip_w=.026)
+    pull_handle(c, "Fuel shut-off pull", (.264, .5915, .304), (0, -1, 0), "red", length=.022, grip_w=.028)
 
-    # Lower central switch & circuit-breaker strip + instrument dimmer rheostat
-    c.box("Lower switch strip", (.005, .580, .232), (.185, .024, .054), "frame", .004)
-    c.box("Lower switch face", (.005, .567, .232), (.172, .006, .042), "black", .002)
-    for k in range(5):
-        sx = -.058 + k * .028
-        c.disk("Toggle switch base", (sx, .562, .232), .0065, .005, "steel", 14)
-        c.rod("Toggle switch lever", (sx, .560, .232), (sx, .548, .240 if k % 2 == 0 else .224),
-              .0022, "alloy", 10)
-        c.tube("Toggle guard", [
-            (sx - .007, .563, .220), (sx - .007, .546, .220),
-            (sx + .007, .546, .244), (sx + .007, .563, .244),
-        ], .0014, "steel", 2)
-    c.disk("Panel dimmer knob", (.072, .558, .232), .011, .010, "black", 18)
-    c.placard_front("Dimmer", .072, .563, .212, .042, .013)
+    # Center-lower ZSK 244A ordnance sub-panel & switch bank cleanly above low MG 151/20 breech
+    c.box("ZSK 244A ordnance box", (0.0, .574, .266), (.116, .024, .092), "frame", .005)
+    c.box("ZSK 244A dark face", (0.0, .561, .266), (.106, .004, .082), "black", .002)
+    c.placard_front("Zsk244", 0.0, .557, .295, .092, .021)
+    for k in range(4):
+        sx = -.036 + k * .024
+        c.disk("Ordnance toggle base", (sx, .556, .262), .0055, .004, "steel", 14)
+        c.rod("Ordnance toggle lever", (sx, .554, .262), (sx, .542, .269 if k % 2 == 0 else .255),
+              .0020, "alloy", 10)
+    c.disk("Zündung rotary selector", (0.0, .555, .234), .013, .012, "black", 18)
+    c.box("Zündung selector bar", (0.0, .547, .234), (.006, .008, .022), "frame", .001)
 
-    # Offset Articulated Revi 16B Reflector Gunsight
-    # Anchored to starboard coaming dovetail bracket via articulated offset swing arm;
-    # optical housing, ReflectorPane & folded sun filter sit 100% inside ArmourPane envelope.
-    c.box("Revi coaming base", (.034, .552, .622), (.115, .092, .020), "frame", .005)
-    for bx in (-.014, .082):
-        c.disk("Revi base bolt", (bx, .508, .624), .005, .006, "alloy", 6)
-    # Articulated offset cast swing arm from starboard bracket to optical body
-    c.tube("Revi offset swing arm", smooth_path([
-        (.064, .538, .628), (.068, .508, .652), (.042, .480, .664), (.012, .458, .664),
-    ], 5), .0072, "frame", 4)
-    c.disk("Revi pivot hinge", (.064, .512, .646), .0095, .020, "steel", 24, (1, 0, 0))
-    knurled_handwheel(c, "Revi clamp thumbwheel", (.077, .512, .646), (1, 0, 0), .0075, .0022, "black",
+    # Tilt entire instrument board -6 deg around X at (0, 0.585, 0.40) BEFORE building Revi 16B
+    tilt_pivot = Vector((0.0, .585, .40))
+    tilt_mat = (
+        Matrix.Translation(tilt_pivot)
+        @ Matrix.Rotation(math.radians(-6.0), 4, "X")
+        @ Matrix.Translation(-tilt_pivot)
+    )
+    bpy.context.view_layer.update()
+    for obj in list(c.group.objects):
+        if obj not in panel_start_objs:
+            obj.matrix_world = tilt_mat @ obj.matrix_world
+
+    # Compact Lower-Clamped Revi 16B Reflector Gunsight (built AFTER tilt -> ReflectorPane 0.00 mm eye offset!)
+    c.box("Revi coaming base", (.056, .528, .602), (.078, .084, .016), "frame", .004)
+    for bx in (.028, .084):
+        c.disk("Revi base bolt", (bx, .488, .606), .004, .005, "alloy", 6)
+    c.placard_front("Fl52955", .056, .484, .602, .042, .0175, tilt_deg=-24.0)
+    c.tube("Revi Revihalterung", smooth_path([
+        (.074, .512, .608), (.052, .484, .628), (.026, .456, .646), (.010, .439, .654),
+    ], 5), .0125, "frame", 4)
+    c.disk("Revi pivot hinge", (.052, .484, .628), .011, .022, "steel", 24, (1, 0, 0))
+    knurled_handwheel(c, "Revi clamp thumbwheel", (.065, .484, .628), (1, 0, 0), .0080, .0024, "black",
                       teeth=18, spokes=0, hub_r=.0065, hub_len=.004)
 
-    # Main Revi 16B optical body casting + cooling ribs + rheostat + crash pad
-    revi = c.box("Revi 16 B casting", (0.0, .452, .662), (.074, .094, .070), "black", .016,
-                 (math.radians(-18), 0, 0))
+    # Compact Revi 16B casting + smooth vertical forehead pad (clears -2 deg aim, no aft billboard)
+    revi = c.box("Revi 16 B casting", (0.0, .439, .656), (.062, .078, .054), "black", .012,
+                 (math.radians(-16), 0, 0))
     revi.modifiers["Machined edges"].segments = 4
-    for rz in (.644, .656, .668):
-        c.box("Revi cooling rib", (0.0, .452, rz), (.082, .072, .004), "frame", .001,
-              (math.radians(-18), 0, 0))
-    c.placard_front("Sight", 0.0, .401, .651, .054, .022, tilt_deg=-18.0)
-    # Stitched leather forehead crash pad wrapped over the sight's aft face
-    padded_roll(c, "Revi crash pad", [(-.045, .414, .680), (0.0, .411, .684), (.045, .414, .680)],
-                .013, .0095, lambda _p: (0.0, -1.0, .25), "leather", stitch_pitch=.0085)
-    # Port brightness knob & starboard range selector
-    c.disk("Revi brightness knob", (-.043, .448, .660), .010, .010, "brass", 16, (1, 0, 0))
-    c.disk("Revi range knob", (.043, .448, .660), .010, .010, "steel", 16, (1, 0, 0))
-    # Coiled braided power cable to starboard coaming socket
+    for rz in (.642, .652, .662):
+        c.box("Revi cooling rib", (0.0, .439, rz), (.068, .062, .0036), "frame", .001,
+              (math.radians(-16), 0, 0))
+    c.box("Revi crash pad", (0.0, .398, .654), (.058, .016, .054), "leather", .008,
+          (math.radians(-16), 0, 0), smooth=True)
+    for sx in (-.015, .015):
+        c.tube("Revi crash pad seam", [(sx, .3895, .636), (sx, .3935, .654), (sx, .3975, .672)], .0009, "black", 1)
+    c.disk("Revi brightness knob", (-.036, .435, .654), .0085, .009, "brass", 16, (1, 0, 0))
+    c.disk("Revi range knob", (.036, .435, .654), .0085, .009, "steel", 16, (1, 0, 0))
     coil_pts = [
-        (.042 + .018 * math.cos(k * math.tau / 16), .480 + k * .0025, .644 - k * .002 + .010 * math.sin(k * math.tau / 16))
-        for k in range(18)
+        (.035 + .014 * math.cos(k * math.tau / 16), .457 + k * .0024, .640 - k * .002 + .008 * math.sin(k * math.tau / 16))
+        for k in range(16)
     ]
-    c.tube("Revi power coil", coil_pts, .0028, "rubber", 3)
+    c.tube("Revi power coil", coil_pts, .0024, "rubber", 3)
 
-    # Collimator rim + coated optic lens
-    c.disk("Collimator rim", (0.0, .452, .696), .031, .012, "steel", 32, (0, 0, 1))
-    c.disk("Collimator lens", (0.0, .452, .703), .025, .006, "blue", 32, (0, 0, 1))
+    c.disk("Collimator rim", (0.0, .439, .684), .026, .010, "steel", 30, (0, 0, 1))
+    c.disk("Collimator lens", (0.0, .439, .689), .021, .004, "blue", 28, (0, 0, 1))
 
-    # Combiner glass (ReflectorPane centred at x=0, y=0.461, z=0.733 -> within 15 mm of eye z=0.72!)
-    reflector = [(-.064, .437, .702), (.064, .437, .702),
-                 (.064, .485, .762), (-.064, .485, .762)]
+    # Narrow 64 mm ReflectorPane centred at exact eye height (0.0, 0.445, 0.720 -> 0.00 mm offset!)
+    reflector = [(-.032, .421, .690), (.032, .421, .690),
+                 (.032, .469, .750), (-.032, .469, .750)]
     c.pane("ReflectorPane", reflector)
     rn = (Vector(reflector[1]) - Vector(reflector[0])).cross(Vector(reflector[3]) - Vector(reflector[0])).normalized()
     if rn.y > 0:
         rn = -rn
-    refl_back = [tuple(Vector(p) - rn * 0.004) for p in reflector]
+    refl_back = [tuple(Vector(p) - rn * 0.0036) for p in reflector]
     c.mesh("Reflector glass edge", [*reflector, *refl_back],
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
     for side in (-1, 1):
-        px = side * .066
-        c.strip("Revi glass clamp", (px, .435, .698), (px, .487, .764), .008, .011, "frame")
-        c.disk("Revi clamp screw", (px + side * .005, .460, .730), .0055, .006, "steel", 12, (1, 0, 0))
+        ev, ef = corner_ear(
+            reflector[0], reflector[1], reflector[3], side,
+            glass_thickness=0.0036, overlap=0.0045, outboard=0.0065,
+            top_in=0.007, top_out=0.016, below=0.005, front=0.0020, back=0.0020,
+        )
+        c.mesh("Revi corner clamp", ev, ef, "frame", smooth=False)
 
-    # Fold-down dark tinted sun filter (Sonnenschutzglas) folded aft-up strictly inside windscreen glass
-    sf_hinge = Vector((0.0, .485, .762))
-    sf_pts = [
-        (-.054, .483, .7635), (.054, .483, .7635),
-        (.054, .449, .7690), (-.054, .449, .7690),
-    ]
-    c.mesh("Revi sun filter glass", sf_pts, [(0, 1, 2, 3)], "sun_filter", smooth=False)
-    for a, b in ((sf_pts[0], sf_pts[3]), (sf_pts[1], sf_pts[2]), (sf_pts[2], sf_pts[3])):
-        c.strip("Revi sun filter frame", a, b, .0024, .0024, "frame")
-    c.rod("Revi sun filter hinge", (-.060, sf_hinge.y, sf_hinge.z), (.060, sf_hinge.y, sf_hinge.z),
-          .0019, "steel", 12)
-    for kx in (-.050, 0.0, .050):
-        c.rod("Revi sun filter knuckle", (kx - .006, sf_hinge.y, sf_hinge.z), (kx + .006, sf_hinge.y, sf_hinge.z),
-              .0030, "steel", 12)
+    from build_me262_cockpit import hinged_sun_filter
+
+    hinged_sun_filter(c, "Revi sun filter",
+                      (-.028, .469, .750), (.028, .469, .750),
+                      fold_dir=(0.0, -0.92, 0.39), depth=0.022,
+                      frame_mat="frame", glass_mat="sun_filter")
 
 
 # ---------------------------------------------------------------------------
-# Port & Starboard Consoles, Controls, Fuel Sight Glass & Radio
+# Port & Starboard Consoles, Animated Controls, Fuel Schauglas & Auer O2
 # ---------------------------------------------------------------------------
 
 
 def build_sidewalls(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     fuse_bvh = ext["fuselage_bvh"]
 
-    # Port twin concentric/staggered handwheels (Trimmrad + Landeklappenrad) beside pilot hip
-    # Placed right aft of the throttle quadrant (y = +0.03..+0.06, z = 0.25..0.27) for natural reach & clear sightline.
-    for idx, (x_off, r, y, z, label, stripe_mat) in enumerate((
-        (.098, .086, .028, .268, "Trim", "red"),
-        (.074, .104, .062, .250, "Flap", "alloy"),
-    )):
+    # Animated Port twin handwheels (ElevatorTrimWheel & FlapLever) clear aft of Throttle quadrant
+    for anim_name, x_off, r, y, z, label, stripe_mat in (
+        ("ElevatorTrimWheel", .098, .084, -.026, .258, "Trim", "red"),
+        ("FlapLever", .074, .100, .008, .240, "Flap", "alloy"),
+    ):
         wx = -(fuselage_outer_x(y, z, fuse_bvh) - x_off)
         points = [(wx, y + r * math.cos(math.tau * i / 64), z + r * math.sin(math.tau * i / 64)) for i in range(65)]
-        # Knurled grip rim (one tooth every ~5 mm of circumference) on pressed spokes
-        knurled_handwheel(c, f"{label} handwheel", (wx, y, z), (1, 0, 0), r, .0088, "black",
-                          teeth=int(math.tau * r / .0052), spokes=0, hub_r=0.0)
-        c.tube("Handwheel index stripe", [(wx + .0075, a, b) for _, a, b in points[:16]], .0025, stripe_mat, 2)
-        c.rod("Handwheel hub", (wx - .030, y, z), (wx + .016, y, z), .024, "frame", 32)
-        c.disk("Handwheel hub cap", (wx + .017, y, z), .017, .004, "steel", 32, (1, 0, 0))
+        wheel_parts = [
+            knurled_handwheel(c, f"{label} handwheel", (wx, y, z), (1, 0, 0), r, .0088, "black",
+                              teeth=int(math.tau * r / .0052), spokes=0, hub_r=0.0),
+            c.tube("Handwheel index stripe", [(wx + .0075, a, b) for _, a, b in points[:16]], .0025, stripe_mat, 2),
+            c.rod("Handwheel hub", (wx - .030, y, z), (wx + .016, y, z), .024, "frame", 32),
+            c.disk("Handwheel hub cap", (wx + .017, y, z), .017, .004, "steel", 32, (1, 0, 0)),
+        ]
         for i in range(5):
             a = math.tau * i / 5
-            c.strip("Pressed handwheel spoke", (wx, y, z),
-                    (wx, y + r * .94 * math.cos(a), z + r * .94 * math.sin(a)), .016, .011, "steel")
-    # Central chain sprocket + dual roller chain runs descending into floor chain guard
-    sx_sp = -(fuselage_outer_x(.045, 0.258, fuse_bvh) - 0.064)
-    c.disk("Trim chain sprocket", (sx_sp, .045, .258), .028, .012, "steel", 24, (1, 0, 0))
+            wheel_parts.append(
+                c.strip("Pressed handwheel spoke", (wx, y, z),
+                        (wx, y + r * .94 * math.cos(a), z + r * .94 * math.sin(a)), .016, .011, "steel")
+            )
+        c.animated_specs.append((anim_name, wheel_parts, (wx, y, z), None))
+
+    sx_sp = -(fuselage_outer_x(-.009, 0.248, fuse_bvh) - 0.064)
+    c.disk("Trim chain sprocket", (sx_sp, -.009, .248), .028, .012, "steel", 24, (1, 0, 0))
     for k in range(12):
         ang = k * math.tau / 12
-        c.box("Sprocket tooth", (sx_sp, .045 + .029 * math.cos(ang), .258 + .029 * math.sin(ang)),
+        c.box("Sprocket tooth", (sx_sp, -.009 + .029 * math.cos(ang), .248 + .029 * math.sin(ang)),
               (.008, .005, .005), "steel", .001)
     for dy_c in (-.024, .024):
-        c.tube("Trim chain run", [(sx_sp, .045 + dy_c, .252), (sx_sp - .008, .045 + dy_c, .052)],
+        c.tube("Trim chain run", [(sx_sp, -.009 + dy_c, .242), (sx_sp - .006, -.009 + dy_c, .052)],
                .0042, "steel", 2)
-    c.box("Chain guard box", (sx_sp - .006, .045, .036), (.024, .072, .056), "frame", .004)
+    c.box("Chain guard box", (sx_sp - .004, -.009, .036), (.024, .072, .056), "frame", .004)
 
-    # Trim & Flap German stencil plates clearly above handwheels
-    # Trim sits aft of the hood-latch bracket (which hid it at y=0.002), between the
-    # y=-0.23/-0.07 wall stiffeners and below the z=0.382 longeron.
-    px_tr = -(fuselage_outer_x(-.150, .350, fuse_bvh) - .018)
-    c.placard_side("Trim", px_tr, -.150, .350, .090, .023, normal_x=1.0)
-    px_fl = -(fuselage_outer_x(.045, .372, fuse_bvh) - .018)
-    c.placard_side("Flap", px_fl, .100, .372, .090, .023, normal_x=1.0)
+    c.placard_side("Trim", -(fuselage_outer_x(-.150, .345, fuse_bvh) - .024), -.150, .345, .090, .0237, normal_x=1.0)
+    px_fl = -(fuselage_outer_x(.020, .362, fuse_bvh) - .024)
+    c.placard_side("Flap", px_fl, .020, .362, .090, .0237, normal_x=1.0)
 
-    # Port Throttle Quadrant + manual propeller-pitch rocker switch + Radiator lever
-    tx_q = -(fuselage_outer_x(.22, .30, fuse_bvh) - .062)
-    c.box("Throttle quadrant casing", (tx_q, .221, .305), (.092, .205, .096), "frame", .016)
-    c.box("Throttle slotted gate", (tx_q + .018, .221, .354), (.028, .175, .012), "steel", .003)
-    c.placard_side("Power", tx_q + .048, .221, .302, .112, .028, normal_x=1.0)
-    for y in (.163, .221, .282):
-        c.screw((tx_q + .047, y, .326), .0042, (1, 0, 0))
-    c.disk("Throttle friction wheel", (tx_q + .052, .221, .275), .016, .010, "black", 18, (1, 0, 0))
+    # Lower sill-height Port Throttle Quadrant + animated ThrottleLever + prop-pitch rocker + Radiator lever
+    tx_q = -(fuselage_outer_x(.22, .30, fuse_bvh) - .066)
+    c.box("Throttle quadrant casing", (tx_q, .221, .285), (.084, .196, .086), "frame", .014)
+    c.box("Throttle slotted gate", (tx_q + .018, .221, .329), (.028, .170, .011), "steel", .003)
+    c.placard_side("Power", tx_q + .044, .200, .285, .102, .025, normal_x=1.0)
+    for y in (.165, .221, .279):
+        c.screw((tx_q + .043, y, .308), .0040, (1, 0, 0))
+    c.disk("Throttle friction wheel", (tx_q + .048, .276, .265), .014, .010, "black", 18, (1, 0, 0))
 
-    c.tube("Throttle lever", [(tx_q + .010, .221, .340), (tx_q + .016, .201, .402), (tx_q + .022, .174, .456)],
-           .010, "steel", 4)
-    c.rod("Throttle grip", (tx_q - .012, .174, .460), (tx_q + .054, .174, .460), .018, "black", 32)
-    # Manual propeller-pitch thumb rocker switch (Luftschraubenverstellung) on inboard end of grip
-    c.disk("Prop pitch switch collar", (tx_q + .056, .174, .460), .013, .008, "yellow", 20, (1, 0, 0))
-    c.box("Prop pitch rocker", (tx_q + .064, .174, .460), (.008, .018, .011), "black", .002)
+    thr_parts = [
+        c.tube("Throttle lever", [(tx_q + .010, .221, .315), (tx_q + .016, .206, .354), (tx_q + .022, .184, .382)],
+               .009, "steel", 4),
+        c.rod("Throttle grip", (tx_q - .006, .184, .386), (tx_q + .050, .184, .386), .016, "black", 28),
+        c.disk("Prop pitch switch collar", (tx_q + .052, .184, .386), .012, .007, "yellow", 20, (1, 0, 0)),
+        c.box("Prop pitch rocker", (tx_q + .059, .184, .386), (.007, .016, .010), "black", .002),
+    ]
+    c.animated_specs.append(("ThrottleLever", thr_parts, (tx_q + .010, .221, .315), None))
 
-    # Radiator flap lever (Kühlerklappen) + Emergency release lever (Notausfahren)
-    c.strip("Radiator lever", (tx_q + .005, .402, .282), (tx_q + .035, .372, .330), .016, .011, "steel")
-    c.knob_sculpted("Radiator lever knob", tx_q + .042, .370, .334, .012, .012, .012, "red")
-    c.placard_side("Radiator", tx_q + .042, .395, .262, .084, .022, normal_x=1.0)
+    c.strip("Radiator lever", (tx_q + .005, .432, .258), (tx_q + .035, .408, .304), .016, .011, "steel")
+    c.knob_sculpted("Radiator lever knob", tx_q + .042, .406, .308, .012, .012, .012, "red")
+    c.placard_side("Radiator", tx_q + .040, .426, .240, .084, .022, normal_x=1.0)
 
-    ex_w = -(fuselage_outer_x(.14, .16, fuse_bvh) - .042)
-    c.box("Emergency release bracket", (ex_w, .140, .152), (.036, .078, .038), "frame", .004)
-    c.rod("Emergency release lever", (ex_w + .014, .140, .152), (ex_w + .034, .168, .204), .0055, "steel", 12)
-    c.knob_sculpted("Emergency release knob", ex_w + .038, .172, .210, .012, .012, .012, "red")
-    c.placard_side("Emergency", ex_w + .020, .140, .118, .084, .022, normal_x=1.0)
+    ex_w = -(fuselage_outer_x(.16, .16, fuse_bvh) - .046)
+    c.box("Emergency release bracket", (ex_w, .160, .152), (.036, .078, .038), "frame", .004)
+    c.rod("Emergency release lever", (ex_w + .014, .160, .152), (ex_w + .034, .188, .204), .0055, "steel", 12)
+    c.knob_sculpted("Emergency release knob", ex_w + .038, .192, .210, .012, .012, .012, "red")
+    c.placard_side("Emergency", ex_w + .020, .160, .118, .084, .022, normal_x=1.0)
 
-    # Port wiring looms (clipped bundles along the lower sill rib) + aft sheet-metal map pocket
     for i in range(2):
         cable_loom(c, "Port wiring loom", [
             (-.282, .491, .250 + i * .026), (-.288, .308, .184 + i * .026),
             (-.295, .030, .146 + i * .026), (-.282, -.43, .160 + i * .026),
-        ], strands=4, r=.0026, mat_key="rubber", up=(1.0, 0.0, 0.0))
-    mp_x = -(fuselage_outer_x(-.25, .20, fuse_bvh) - .030)
-    c.box("Port map case", (mp_x, -.255, .205), (.042, .145, .122), "paint", .006)
-    c.box("Port map case rim", (mp_x + .004, -.255, .268), (.046, .148, .010), "frame", .003)
+        ], strands=4, r=.0025, mat_key="rubber", up=(1.0, 0.0, 0.0))
+    mp_x = -(fuselage_outer_x(-.25, .20, fuse_bvh) - .036)
+    c.box("Port map case", (mp_x, -.255, .205), (.040, .145, .122), "paint", .006)
+    c.box("Port map case rim", (mp_x + .004, -.255, .268), (.044, .148, .010), "frame", .003)
 
-    # Starboard Electrical Breaker Panel (Bordnetz-Selbstschalter) with steel guard rails
-    bx_w = fuselage_outer_x(.195, .276, fuse_bvh) - .048
-    c.box("Electrical breaker housing", (bx_w, .195, .276), (.056, .286, .184), "frame", .011)
-    c.box("Breaker Bakelite face", (bx_w - .030, .195, .276), (.014, .252, .146), "black", .006)
-    c.placard_side("Electrical", bx_w - .039, .195, .336, .220, .026, normal_x=-1.0)
+    # Starboard recessed Bordnetz Electrical Breaker Panel (no protruding steel wire guard hoops!)
+    bx_w = fuselage_outer_x(.220, .276, fuse_bvh) - .052
+    c.box("Electrical breaker housing", (bx_w, .220, .276), (.054, .258, .180), "frame", .011)
+    c.box("Breaker Bakelite face", (bx_w - .029, .220, .276), (.014, .226, .142), "black", .006)
+    c.placard_side("Electrical", bx_w - .038, .220, .334, .200, .024, normal_x=-1.0)
     for i in range(12):
-        y, z = .112 + .033 * (i % 6), .240 + .051 * (i // 6)
-        c.disk("Breaker collar", (bx_w - .040, y, z), .011, .007, "steel", 20, (1, 0, 0))
-        c.disk("Breaker cap", (bx_w - .048, y, z), .0075, .013, "black", 18, (1, 0, 0))
-        c.disk("Breaker head", (bx_w - .055, y, z), .0050, .003, "red" if i in (2, 7) else "ink", 14, (1, 0, 0))
-    # Protective U-shaped steel guard rails between breaker rows
-    for gz in (.214, .266, .316):
-        c.tube("Breaker guard rail", [
-            (bx_w - .036, .085, gz), (bx_w - .060, .092, gz),
-            (bx_w - .060, .298, gz), (bx_w - .036, .305, gz),
-        ], .0024, "steel", 2)
+        y, z = .145 + .030 * (i % 6), .240 + .050 * (i // 6)
+        c.disk("Breaker collar", (bx_w - .037, y, z), .0095, .005, "steel", 18, (1, 0, 0))
+        c.disk("Breaker cap", (bx_w - .041, y, z), .0065, .007, "black", 16, (1, 0, 0))
+        c.disk("Breaker head", (bx_w - .045, y, z), .0044, .0025, "red" if i in (2, 7) else "ink", 14, (1, 0, 0))
 
     # Starboard FuG 16ZY Radio Control Box (y ~ -0.17, z ~ 0.295)
-    rx_w = fuselage_outer_x(-.17, .295, fuse_bvh) - .052
-    c.box("FuG control box", (rx_w, -.170, .295), (.082, .178, .104), "frame", .012)
-    c.box("FuG front bezel", (rx_w - .043, -.170, .295), (.010, .158, .086), "black", .004)
-    c.placard_side("Radio", rx_w - .050, -.170, .326, .150, .024, normal_x=-1.0)
-    for i, y in enumerate((-.222, -.170, -.118)):
-        c.disk("Radio knob", (rx_w - .053, y, .292), .013, .013, "black", 24, (1, 0, 0))
-        c.disk("Radio knob collar", (rx_w - .047, y, .292), .016, .004, "alloy", 20, (1, 0, 0))
-        c.screw((rx_w - .049, y, .264), .0026, (-1, 0, 0))
+    rx_w = fuselage_outer_x(-.17, .295, fuse_bvh) - .056
+    c.box("FuG control box", (rx_w, -.170, .295), (.080, .178, .104), "frame", .012)
+    c.box("FuG front bezel", (rx_w - .042, -.170, .295), (.010, .158, .086), "black", .004)
+    c.placard_side("Radio", rx_w - .049, -.170, .326, .150, .024, normal_x=-1.0)
+    for y in (-.222, -.170, -.118):
+        c.disk("Radio knob", (rx_w - .052, y, .292), .013, .013, "black", 24, (1, 0, 0))
+        c.disk("Radio knob collar", (rx_w - .046, y, .292), .016, .004, "alloy", 20, (1, 0, 0))
+        c.screw((rx_w - .048, y, .264), .0026, (-1, 0, 0))
     c.tube("FuG braided cable", [
         (rx_w - .030, -.110, .248), (rx_w - .025, -.055, .210), (rx_w - .010, .040, .185),
     ], .0045, "rubber", 3)
 
-    # Starboard Signature Transparent Yellow Fuel Flow Sight Tube (Kraftstoff-Schauglas)
-    # Clear glass outer tube enclosing translucent amber-yellow fuel fluid + upper air gap + brass ferrules
+    # Starboard Opaque Safety-Yellow Fuel Line with short ~12 cm Transparent Kraftstoff-Schauglas
+    # Forward elbow seats cleanly into firewall fitting outboard of the panel brow; aft run clears top of FuG box.
     fuel_pts = [
-        (.260, .558, .386), (.294, .380, .412), (.296, .250, .418),
-        (.298, .080, .402), (.298, -.040, .385), (.268, -.245, .282), (.256, -.382, .200),
+        (.292, .592, .404), (.296, .420, .414), (.296, .250, .416),
+        (.296, .080, .400), (.296, -.040, .385), (.280, -.170, .372), (.264, -.310, .358),
     ]
-    # Inner amber-yellow fuel column (stops just short of forward elbow to show meniscus air pocket!)
+    c.box("Fuel firewall fitting", (.292, .598, .404), (.024, .020, .024), "steel", .003)
     fuel_path = smooth_path(fuel_pts, 5)
-    c.tube("Fuel fluid column", fuel_path[5:], .0056, "fuel_fluid", 4)
-    c.tube("Fuel air meniscus", fuel_path[:6], .0054, "glass", 3)
-    # Outer transparent glass sight tube
-    c.tube("Fuel sight glass", fuel_path, .0078, "fuel_glass", 4)
-    # Machined brass ferrules & wall mounting P-clips
-    for p in fuel_pts[1:-1]:
-        c.rod("Fuel line ferrule", (p[0], p[1] - .010, p[2]), (p[0], p[1] + .010, p[2]), .0096, "brass", 20)
-        c.box("Fuel line wall clip", (p[0] + .016, p[1], p[2]), (.030, .012, .012), "frame", .003)
-    c.placard_side("FuelLine", bx_w - .036, .265, .362, .122, .024, normal_x=-1.0)
+    sg_i0 = max(2, len(fuel_path) // 2 - 2)
+    sg_i1 = min(len(fuel_path) - 2, sg_i0 + 5)
+    c.tube("Fuel feed line fore", fuel_path[:sg_i0 + 1], .0072, "yellow", 3)
+    c.tube("Fuel feed line aft", fuel_path[sg_i1 - 1:], .0072, "yellow", 3)
+    c.tube("Fuel fluid column", fuel_path[sg_i0:sg_i1], .0054, "fuel_fluid", 3)
+    c.tube("Fuel sight glass", fuel_path[sg_i0:sg_i1], .0078, "fuel_glass", 3)
+    for p in (fuel_pts[0], fuel_path[sg_i0], fuel_path[sg_i1 - 1], fuel_pts[1], fuel_pts[-2]):
+        c.rod("Fuel line ferrule", (p[0], p[1] - .010, p[2]), (p[0], p[1] + .010, p[2]), .0094, "brass", 18)
+        if p != fuel_pts[0]:
+            c.box("Fuel line wall clip", (p[0] + .015, p[1], p[2]), (.028, .012, .012), "frame", .003)
+    c.placard_side("FuelLine", bx_w - .035, .265, .362, .122, .024, normal_x=-1.0)
 
-    # Starboard Oxygen Regulator (Höhenatemgerät — Dräger/Auer dark RLM 66/slate, gauge, shutoff wheel & hose)
-    ox_w = fuselage_outer_x(-.015, .178, fuse_bvh) - .046
-    c.box("Oxygen regulator body", (ox_w, -.015, .178), (.054, .118, .096), "blue", .010)
-    c.disk("Oxygen gauge bezel", (ox_w - .030, -.038, .185), .023, .010, "black", 24, (1, 0, 0))
-    oxy_face = c.card("Oxygen regulator dial", [  # faces -X (pilot); screen right = aft (-Y)
-        (ox_w - .036, -.018, .165), (ox_w - .036, -.058, .165),
-        (ox_w - .036, -.058, .205), (ox_w - .036, -.018, .205),
-    ], [(0, 1, 2, 3)], "dial")
-    set_card_uvs(oxy_face, lambda vi: c.uv("Oxygen", *((0, 0), (1, 0), (1, 1), (0, 1))[vi]))
-    c.atlas_objects.add(oxy_face)
-    # Oxygen blinker flow indicator window + knurled Bakelite shutoff wheel
-    c.disk("Oxygen blinker bezel", (ox_w - .030, .014, .196), .013, .008, "brass", 20, (1, 0, 0))
-    c.disk("Oxygen valve handwheel", (ox_w - .035, .018, .155), .017, .010, "blue", 20, (1, 0, 0))
-    c.placard_side("OxygenValve", ox_w - .030, -.015, .238, .096, .025, normal_x=-1.0)
-    # Corrugated dark rubber oxygen breathing hose
-    corrugated_hose(c, "Oxygen breathing hose", [
-        (ox_w - .022, .018, .132), (ox_w - .034, -.045, .112),
-        (ox_w - .028, -.135, .118), (ox_w - .015, -.240, .158),
-    ], .0095, "rubber")
+    # Starboard Angled Auer Oxygen Panel (-38 deg canted upward toward pilot eye: Oxygen + OxygenFlow)
+    ox_w = fuselage_outer_x(.045, .285, fuse_bvh) - .048
+    eye_v = Vector((0.0, -0.05, 0.72))
+    c.box("Oxygen regulator console", (ox_w + .004, .045, .285), (.054, .126, .084), "blue", .010,
+          (0.0, math.radians(-38.0), 0.0))
+    _tilted_dial(c, "Oxygen", (ox_w - .022, .018, .302), .022, eye_v, "Oxygen")
+    _tilted_dial(c, "OxygenFlow", (ox_w - .022, .070, .302), .019, eye_v, "OxygenFlow")
+    c.disk("Oxygen valve handwheel", (ox_w - .030, .074, .248), .016, .009, "blue", 20, (1, 0, 0))
+    c.placard_side("OxygenValve", ox_w - .026, .045, .342, .092, .023, normal_x=-1.0)
+
+    hose_pts = [
+        (ox_w - .022, .074, .226), (ox_w - .036, .010, .184),
+        (ox_w - .030, -.090, .158), (ox_w - .015, -.205, .176),
+    ]
+    corrugated_hose(c, "Oxygen breathing hose", hose_pts, .0095, "rubber")
     for i in range(3):
         c.tube("Oxygen plumbing", [
-            (ox_w - .014, -.015 + i * .014, .148), (ox_w - .002, .04 + i * .018, .115),
-            (.225, .12 + i * .018, .085), (.205, .25 + i * .018, .080),
-        ], .0045, "blue")
+            (ox_w - .014, .045 + i * .014, .232),
+            (ox_w + .004, .110 + i * .012, .182 - i * .014),
+            (ox_w + .012, .240, .148 - i * .014),
+            (ox_w + .006, .390, .136 - i * .014),
+        ], .0042, "blue")
 
     for i in range(2):
         cable_loom(c, "Starboard cable loom", [
             (.268, .509, .204 + i * .030), (.276, .350, .166 + i * .022),
             (.282, .159, .129 + i * .024), (.248, -.42, .096 + i * .028),
-        ], strands=5 - i, r=.0026, mat_key="rubber", up=(-1.0, 0.0, 0.0))
+        ], strands=5 - i, r=.0025, mat_key="rubber", up=(-1.0, 0.0, 0.0))
 
     # Floor conduits, conduit saddles, seat rail ribs, aft gussets & cable rollers
     for side in (-1, 1):
@@ -2028,17 +2126,22 @@ def build_sidewalls(c: Bf109ShowcaseCockpit, ext: dict) -> None:
             y = -.371 + i * .061
             c.box("Fluted seat rail reinforcement", (side * .206, y, .106), (.024, .042, .036), "frame", .006)
             c.screw((side * .208, y, .126), .0035, (0, 0, 1))
-        plate = [
-            (side * .216, -.538, .420), (side * .288, -.303, .432),
-            (side * .288, -.298, .400), (side * .212, -.536, .386),
+        # Flush aft shoulder stiffening web hugging inner fuselage skin (no floating hollow frame)
+        gusset_top = [
+            (side * (fuselage_outer_x(-.52, .42, fuse_bvh) - .016), -.520, .420),
+            (side * (fuselage_outer_x(-.30, .42, fuse_bvh) - .016), -.300, .426),
         ]
-        for i in range(len(plate)):
-            c.strip("Aft shoulder gusset", plate[i], plate[(i + 1) % len(plate)], .011, .011, "frame")
-        for i in range(8):
-            gx = side * (.220 + i * .009)
-            gy = -.53 + i * .030
-            c.screw((gx, gy, .420), .0032, (-side, 0, 1))
-            c.screw((gx, gy, .390), .0032, (-side, 0, 1))
+        gusset_bot = [
+            (side * (fuselage_outer_x(-.52, .385, fuse_bvh) - .018), -.520, .384),
+            (side * (fuselage_outer_x(-.30, .392, fuse_bvh) - .018), -.300, .394),
+        ]
+        c.skin("Aft shoulder gusset", [gusset_top, gusset_bot] if side > 0 else [gusset_bot, gusset_top],
+               "frame", thickness=0.005, smooth=False)
+        for i in range(6):
+            gy = -.50 + i * .036
+            gx = side * (fuselage_outer_x(gy, .41, fuse_bvh) - .022)
+            c.screw((gx, gy, .418), .0030, (-side, 0, 0))
+            c.screw((gx, gy, .392), .0030, (-side, 0, 0))
         for dy in (-.446, -.366):
             c.disk("Rear cable roller", (side * .238, dy, .356), .025, .016, "steel", 24, (1, 0, 0))
             c.disk("Cable roller bearing", (side * .226, dy, .356), .010, .010, "black", 18, (1, 0, 0))
@@ -2063,15 +2166,16 @@ def build_shadow_proxy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     fuse_bvh = ext["fuselage_bvh"]
     rings = []
     for y in (-.58, -.35, -.10, .15, .41, .615):
-        ox = fuselage_outer_x(y, 0.42, fuse_bvh) - 0.014
+        ox = fuselage_outer_x(y, 0.42, fuse_bvh) - 0.016
         rings.append([
             (ox, y, 0.42), (.88 * ox, y, .15), (.48 * ox, y, -.01),
             (-.48 * ox, y, -.01), (-.88 * ox, y, .15), (-ox, y, 0.42),
         ])
     c.live.append(c.skin("CabinShadowTub", rings, "frame", smooth=False))
     c.live.append(c.plate("CabinShadowPanel", [
-        (-.27, .19), (.27, .19), (.29, .37), (.22, .51),
-        (.10, .60), (-.10, .60), (-.22, .51), (-.29, .37),
+        (-.295, .195), (.295, .195), (.300, .412), (.242, .486),
+        (.174, .556), (.092, .600), (.020, .612), (-.090, .602),
+        (-.176, .556), (-.244, .484), (-.300, .412),
     ], .602, .010, "frame", 0))
     c.live.append(c.plate("CabinShadowHeadPlate", [
         (-.175, .39), (.175, .39), (.154, .640), (-.154, .640),
