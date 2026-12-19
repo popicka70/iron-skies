@@ -598,12 +598,13 @@ def build_fuselage_and_cockpit(exterior, mats):
     # Sealed RLM 02/66 flight-deck interior & seated Pilot/Co-Pilot inside cutout
     build_flight_deck_interior(exterior, mats)
 
-    # --- Iconic Faceted Angular Stepped Ju 52 Flight-Deck Greenhouse ---
-    # Raked 3-pane front windshield + angled quarter panes + sliding side windows + metal roof cap
+    # Stepped cockpit greenhouse envelope: nearly-horizontal raised side-window sill (1.155 -> 1.207 m)
+    # sealed to the nose/shoulder curve by watertight airframe cheek fairings, plus 4 glazed overhead
+    # skylight panes (s = 2.42..3.10) ahead of the aft solid roof cap (s = 3.10..3.44).
     front_s, side_s, roof_s = 2.12, 2.22, 2.42
     y_front, y_side, y_roof = _y(front_s), _y(side_s), _y(roof_s)
     z_b_fwd = FUSELAGE_TOP(y_front) + 0.008
-    z_b_side = FUSELAGE_TOP(y_side) + 0.008
+    z_b_side = 1.155
     z_t = CANOPY_TOP(y_roof) + 0.006
     w_low = CANOPY_HALF(y_side) - 0.010
     w_top = CANOPY_HALF(y_roof) - 0.022
@@ -646,28 +647,71 @@ def build_fuselage_and_cockpit(exterior, mats):
     forehead = make_pane("CanopyForehead", [upper[3], upper[2], upper[1], upper[0]], "airframe")
     set_part_tag(forehead, 0)
 
+    # Watertight airframe cheek skirts sealing raised front-corner & side-window sill down onto fuselage shoulder
+    for side, tag in ((-1.0, "L"), (1.0, "R")):
+        y_mid_c = _y(2.88)
+        zm_b_c = FUSELAGE_TOP(y_mid_c) + 0.008
+        y_hm = 0.5 * (y_side + y_mid_c)
+        w_f1 = max(w_low + 0.02, fuselage_station_at(y_side)[0])
+        w_hm = max(CANOPY_HALF(y_hm) + 0.02, fuselage_station_at(y_hm)[0])
+        w_m = max(CANOPY_HALF(y_mid_c) + 0.02, fuselage_station_at(y_mid_c)[0])
+        cheek_specs = [
+            (side * 0.20, y_front, z_b_fwd, side * 0.20, y_front, FUSELAGE_TOP(y_front) - 0.05),
+            (side * w_low, y_side, z_b_side, side * w_f1, y_side, FUSELAGE_TOP(y_side) - 0.05),
+            (side * (CANOPY_HALF(y_hm) - 0.009), y_hm, 0.5 * (z_b_side + zm_b_c),
+             side * w_hm, y_hm, FUSELAGE_TOP(y_hm) - 0.05),
+            (side * (CANOPY_HALF(y_mid_c) - 0.008), y_mid_c, zm_b_c,
+             side * w_m, y_mid_c, FUSELAGE_TOP(y_mid_c) - 0.05),
+        ]
+        cheek_rings = []
+        for xt, yt, zt_c, xb, yb, zb_c in cheek_specs:
+            # Thin watertight outer cheek wall (stays strictly outside the interior cockpit liner)
+            ring = [
+                (xt - side * 0.006, yt, zt_c - 0.008),
+                (xt, yt, zt_c),
+                (xb, yb, zb_c),
+                (xb - side * 0.008, yb, zb_c),
+            ]
+            cheek_rings.append(ring if side > 0 else list(reversed(ring)))
+        cheek_obj = loft(f"CanopySillCheek{tag}", cheek_rings, exterior, mats["airframe"],
+                         cap_start=True, cap_end=True, split_angle_deg=35.0)
+        set_part_tag(cheek_obj, 0)
+
     # Sliding side windows (forward & aft panes per flank, divided by vertical bow at s=2.88)
+    y_mid = _y(2.88)
+    y_aft = _y(3.42)
+    zm_b = FUSELAGE_TOP(y_mid) + 0.008
+    zm_t = CANOPY_TOP(y_mid) - 0.008
+    za_b = FUSELAGE_TOP(y_aft) + 0.008
+    za_t = CANOPY_TOP(y_aft) - 0.008
     for side in (-1.0, 1.0):
         end = 0 if side < 0 else 3
-        y_mid = _y(2.88)
-        y_aft = _y(3.42)
         xm_b = side * (CANOPY_HALF(y_mid) - 0.008)
         xm_t = side * (CANOPY_HALF(y_mid) - 0.018)
         xa_b = side * (CANOPY_HALF(y_aft) - 0.008)
         xa_t = side * (CANOPY_HALF(y_aft) - 0.018)
-        zm_b = FUSELAGE_TOP(y_mid) + 0.008
-        zm_t = CANOPY_TOP(y_mid) - 0.008
-        za_b = FUSELAGE_TOP(y_aft) + 0.008
-        za_t = CANOPY_TOP(y_aft) - 0.008
 
         make_pane(f"SideGlass{side:+.0f}F",
                   [lower[end], (xm_b, y_mid, zm_b), (xm_t, y_mid, zm_t), upper[end]], "glass")
         make_pane(f"SideGlass{side:+.0f}A",
                   [(xm_b, y_mid, zm_b), (xa_b, y_aft, za_b), (xa_t, y_aft, za_t), (xm_t, y_mid, zm_t)], "glass")
 
-    # Flat metal roof cap from windscreen header back into cabin spine (tagged as fuselage airframe)
+    # Glazed overhead greenhouse skylights (s = 2.42..3.10) divided by center spine & s=2.88 bow
+    sky_aft_s = 3.10
+    y_sky_aft = _y(sky_aft_s)
+    z_sky_aft = CANOPY_TOP(y_sky_aft) - 0.008
+    for side, tag in ((-1.0, "L"), (1.0, "R")):
+        end = 0 if side < 0 else 3
+        xo_m = side * (CANOPY_HALF(y_mid) - 0.018)
+        xo_a = side * (CANOPY_HALF(y_sky_aft) - 0.018)
+        lf_c = [upper[end], (0.0, y_roof, z_t), (0.0, y_mid, zm_t), (xo_m, y_mid, zm_t)]
+        la_c = [(xo_m, y_mid, zm_t), (0.0, y_mid, zm_t), (0.0, y_sky_aft, z_sky_aft), (xo_a, y_sky_aft, z_sky_aft)]
+        make_pane(f"RoofGlass{tag}F", lf_c if side < 0 else list(reversed(lf_c)), "glass")
+        make_pane(f"RoofGlass{tag}A", la_c if side < 0 else list(reversed(la_c)), "glass")
+
+    # Solid rear canopy roof fairing from aft skylight bow (s=3.10) back into cabin spine (s=3.44)
     roof_rings = []
-    for st in stations(roof_s, 3.44, 0.12):
+    for st in stations(sky_aft_s, 3.44, 0.11):
         y = _y(st)
         ww = max(0.06, CANOPY_HALF(y) - 0.018)
         top = CANOPY_TOP(y) + 0.006
@@ -689,27 +733,40 @@ def build_fuselage_and_cockpit(exterior, mats):
     )
     set_part_tag(rear_cap, 0)
 
-    # Crisp structural greenhouse frames (sill, header, A-pillars, centre posts, side rails & bows)
+    # Crisp structural greenhouse frames (sill, header, A-pillars, centre posts, side rails, skylight bows)
     clean_tube("WindscreenHeader", upper, 0.020, exterior, mats["frame"], sides=6)
     clean_tube("WindscreenSill", lower, 0.020, exterior, mats["frame"], sides=6)
     for i, (bot_p, top_p) in enumerate(zip(lower, upper)):
         clean_tube(f"WindscreenPost{i}", [bot_p, top_p], 0.019, exterior, mats["frame"], sides=6)
+    clean_tube("CanopyRoofSpine",
+               [(0.0, y_roof, z_t), (0.0, y_mid, zm_t), (0.0, y_sky_aft, z_sky_aft)],
+               0.018, exterior, mats["frame"], sides=6)
+    clean_tube("CanopyRoofMidBow",
+               [(-(CANOPY_HALF(y_mid) - 0.018), y_mid, zm_t), (0.0, y_mid, zm_t),
+                (CANOPY_HALF(y_mid) - 0.018, y_mid, zm_t)],
+               0.017, exterior, mats["frame"], sides=6)
+    clean_tube("CanopyRoofAftBow",
+               [(-(CANOPY_HALF(y_sky_aft) - 0.018), y_sky_aft, z_sky_aft),
+                (0.0, y_sky_aft, z_sky_aft),
+                (CANOPY_HALF(y_sky_aft) - 0.018, y_sky_aft, z_sky_aft)],
+               0.018, exterior, mats["frame"], sides=6)
     for sign, end in ((-1.0, 0), (1.0, 3)):
         rail = [(sign * (CANOPY_HALF(_y(st)) - 0.016), _y(st), CANOPY_TOP(_y(st)) - 0.006)
-                for st in stations(roof_s, 3.42, 0.25)[1:]]
+                for st in (2.88, sky_aft_s, 3.42)]
         clean_tube(f"CanopyRail{sign:+.0f}", [upper[end], *rail], 0.019, exterior, mats["frame"], sides=6)
         sill = [(sign * (CANOPY_HALF(_y(st)) - 0.008), _y(st), FUSELAGE_TOP(_y(st)) + 0.008)
                 for st in (2.88, 3.42)]
         clean_tube(f"CanopySill{sign:+.0f}", [lower[end], *sill], 0.018, exterior, mats["frame"], sides=6)
-        y_bow = _y(2.88)
         clean_tube(f"CanopySideBow{sign:+.0f}",
-                   [(sign * (CANOPY_HALF(y_bow) - 0.008), y_bow, FUSELAGE_TOP(y_bow) + 0.008),
-                    (sign * (CANOPY_HALF(y_bow) - 0.018), y_bow, CANOPY_TOP(y_bow) - 0.008)],
+                   [(sign * (CANOPY_HALF(y_mid) - 0.008), y_mid, zm_b),
+                    (sign * (CANOPY_HALF(y_mid) - 0.018), y_mid, zm_t)],
                    0.016, exterior, mats["frame"], sides=6)
-        # Sliding side window horizontal divider rail
-        clean_tube(f"CanopySlideRail{sign:+.0f}",
-                   [(sign * (CANOPY_HALF(_y(2.42)) - 0.012), _y(2.42), FUSELAGE_TOP(_y(2.42)) + 0.14),
-                    (sign * (CANOPY_HALF(y_bow) - 0.012), y_bow, FUSELAGE_TOP(y_bow) + 0.14)],
+        # Sliding side window horizontal divider rail at ~34% height above raised sill
+        p_sl_fwd = Vector(lower[end]).lerp(Vector(upper[end]), 0.34)
+        p_sl_aft = Vector((sign * (CANOPY_HALF(y_mid) - 0.008), y_mid, zm_b)).lerp(
+            Vector((sign * (CANOPY_HALF(y_mid) - 0.018), y_mid, zm_t)), 0.34
+        )
+        clean_tube(f"CanopySlideRail{sign:+.0f}", [tuple(p_sl_fwd), tuple(p_sl_aft)],
                    0.010, exterior, mats["frame"], sides=6)
     clean_tube("CanopyRearBow",
                [(-w_r, y_r, z_r - 0.016), (w_r, y_r, z_r - 0.016)],

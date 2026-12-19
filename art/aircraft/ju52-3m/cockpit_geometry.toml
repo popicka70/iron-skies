@@ -16,8 +16,9 @@ excluded_objects = ["CabinShadow*"]
 [floating]
 detail_objects = [
     "*rivet*", "*screw*", "*slot*", "*ferrule*", "Cable gland*", "Needle*",
-    "*glass*", "Limits", "Pedestal", "GearFlap", "FuelBus", "Overhead",
-    "Radio", "Oxygen", "Trim", "Lubber*", "Pointer*", "Altimeter*"
+    "*glass*", "Limits", "Pedestal", "Feuerloesch*", "FuelBus", "Hauptbehaelter*",
+    "Schmierstoff*", "Druckminder*", "Radio", "Oxygen", "Trim", "AusEin",
+    "Thermometer*", "Lubber*", "Pointer*", "Altimeter*"
 ]
 whitelist = { "ReflectorPane*" = "Unarmed transport: hidden eye-line reference quad flush on port windscreen (no forward reflector gunsight; hidden at runtime in FighterCockpit.cs)", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
@@ -25,7 +26,7 @@ whitelist = { "ReflectorPane*" = "Unarmed transport: hidden eye-line reference q
 intrusion_objects = ["ExteriorStatic"]
 # Hollow flight-deck volume inside the Junkers Ju 52/3m stepped forward fuselage (strictly clear of ExteriorStatic vertices).
 intrusion_box = { min_m = [-0.64, 1.64, 0.55], max_m = [0.64, 2.72, 1.38] }
-penetration_exceptions = { "ReflectorPane*" = "Unarmed transport: hidden eye-line reference quad flush on port windscreen", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part.", "Canopy sill*" = "Interior flush canopy sill fairing strictly inside fuselage skin, visible only through stepped sill slit", "Breaker guard rail*" = "Interior starboard Bordnetz circuit-breaker guard rail strictly inside fuselage skin", "Aft Wellblech bulkhead plate*" = "Interior corrugated aft bulkhead plate strictly inside fuselage skin (0.00 mm hull penetration)", "Fuselage ring former*" = "Interior sidewall ring formers strictly inside fuselage skin (0.00 mm hull penetration)" }
+penetration_exceptions = { "ReflectorPane*" = "Unarmed transport: hidden eye-line reference quad flush on port windscreen", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [pilot]
 eye_m = [-0.310, 2.160, 1.290]
