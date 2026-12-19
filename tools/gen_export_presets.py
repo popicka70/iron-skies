@@ -2,11 +2,12 @@
 """Generate all export presets in game/export_presets.cfg.
 
 Presets:
-  0: Linux            (full installed terrain, structures, forests, water, geodetic)
-  1: Windows          (same content with sidecar iron-skies.pck)
-  2: Linux Server     (dedicated server; omits visual-only ortho/forests/quays)
-  3: Linux Minimal    (Normandy sample + Normandy structures/forests/OSM only)
-  4: Windows Minimal  (same minimal content with sidecar iron-skies.pck)
+  0: Linux                (full installed terrain, structures, forests, water, geodetic)
+  1: Windows              (same content with sidecar iron-skies.pck)
+  2: Linux Server         (dedicated server; omits visual-only ortho/forests/quays)
+  3: Linux Minimal        (Normandy sample + Normandy structures/forests/OSM only)
+  4: Windows Minimal      (same minimal content with sidecar iron-skies.pck)
+  5: Linux Server Minimal (dedicated server minimal; mounts modular world .pck packs)
 
 Run after adding a theatre directory under ``theatres/`` or changing preset
 rules:
@@ -234,6 +235,12 @@ SERVER_EXCLUDE = ",".join((
 ))
 
 
+def build_minimal_server_exclude(theatres_dir: Path = THEATRES) -> str:
+    """Exclude both visual-only assets and non-Normandy optional terrain bundles."""
+    combined = SERVER_EXCLUDE.split(",") + build_minimal_exclude(theatres_dir).split(",")
+    return ",".join(dict.fromkeys(p for p in combined if p))
+
+
 def split_presets(text: str) -> tuple[str, dict[int, str]]:
     parts = re.split(r"(?=\[preset\.\d+\])", text)
     header = parts[0]
@@ -288,6 +295,7 @@ def render_config(existing_text: str, theatres_dir: Path = THEATRES) -> str:
     full_include = build_full_include()
     minimal_include = build_minimal_include()
     minimal_exclude = build_minimal_exclude(theatres_dir)
+    minimal_server_exclude = build_minimal_server_exclude(theatres_dir)
 
     blocks[0] = set_filters(blocks[0], full_include, FULL_EXCLUDE)
     blocks[1] = set_filters(blocks[1], full_include, FULL_EXCLUDE)
@@ -301,6 +309,11 @@ def render_config(existing_text: str, theatres_dir: Path = THEATRES) -> str:
         blocks[1], 1, 4, "Windows Minimal",
         "build/minimal/windows/iron-skies.exe",
         minimal_include, minimal_exclude,
+    )
+    blocks[5] = clone(
+        blocks[2], 2, 5, "Linux Server Minimal",
+        "build/minimal/server/iron-skies-server.x86_64",
+        minimal_include, minimal_server_exclude,
     )
     output = header + "".join(blocks[number] for number in sorted(blocks))
     return output.rstrip("\n") + "\n"
@@ -328,7 +341,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     CONFIG.write_text(rendered, encoding="utf-8")
-    print(f"Wrote {CONFIG} (presets 0-4)")
+    print(f"Wrote {CONFIG} (presets 0-5)")
     return 0
 
 

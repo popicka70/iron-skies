@@ -20,6 +20,8 @@ boot_splash/use_filter=true
 
 [autoload]
 
+; Mount modular external world .pck packs before any scene reads res://assets/terrain/ (ADR-0028).
+ContentPackLoader="*res://scripts/ContentPackLoader.cs"
 ; Loading screen for every user-facing scene change, and Print Screen / F12 captures.
 LoadingScreen="*res://scripts/LoadingScreen.cs"
 ScreenshotKey="*res://scripts/ScreenshotKey.cs"

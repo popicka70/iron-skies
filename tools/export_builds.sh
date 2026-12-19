@@ -9,9 +9,10 @@
 #
 # Usage:
 #   ./tools/export_builds.sh                   # full Linux, Windows, Linux Server
-#   ./tools/export_builds.sh --minimal         # minimal Linux + Windows (Normandy only)
+#   ./tools/export_builds.sh --minimal         # minimal Linux + Windows + Linux Server (mounts packs/*.pck)
 #   ./tools/export_builds.sh --minimal-linux   # minimal Linux only
 #   ./tools/export_builds.sh --minimal-windows # minimal Windows only
+#   ./tools/export_builds.sh --minimal-server  # minimal Linux Server only
 #
 # Deliberately NOT isolated with tools/lib/godot_profile.sh, unlike every
 # other Godot-launching tool here:
@@ -52,16 +53,36 @@ ship_launcher() {
   esac
 }
 
+# Modular world-pack installer + manifest (ADR-0028).
+ship_pack_installer() {
+  local platform="$1" dir="$2"
+  mkdir -p "$dir/packs"
+  cp "$root/tools/launchers/packs-README.txt" "$dir/packs/README.txt"
+  if [ -f "$root/content/world-packs.json" ]; then
+    cp "$root/content/world-packs.json" "$dir/world-packs.json"
+  fi
+  case "$platform" in
+    linux|server)
+      install -m 0755 "$root/tools/launchers/install-world-packs.sh" "$dir/install-world-packs.sh"
+      ;;
+    windows)
+      cp "$root/tools/launchers/install-world-packs.ps1" "$dir/install-world-packs.ps1"
+      cp "$root/tools/launchers/install-world-packs.cmd" "$dir/install-world-packs.cmd"
+      ;;
+    *) echo "error: unknown installer platform '$platform'" >&2; return 2 ;;
+  esac
+}
+
 mode="${1:-full}"
 case "$mode" in
   -h|--help)
-    sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
   --minimal)
-    mkdir -p "$build_dir/minimal/linux" "$build_dir/minimal/windows"
+    mkdir -p "$build_dir/minimal/linux" "$build_dir/minimal/windows" "$build_dir/minimal/server"
 
-    echo "==> Linux Minimal (Normandy sample + structures/forests; optional terrain downloaded)"
+    echo "==> Linux Minimal (Normandy base; mounts modular world packs from packs/)"
     godot --headless --path game --export-release "Linux Minimal" \
       "$build_dir/minimal/linux/iron-skies.x86_64"
 
@@ -69,24 +90,33 @@ case "$mode" in
     godot --headless --path game --export-release "Windows Minimal" \
       "$build_dir/minimal/windows/iron-skies.exe"
 
-    ship_licences "$build_dir/minimal/linux" "$build_dir/minimal/windows"
+    echo "==> Linux Server Minimal"
+    godot --headless --path game --export-release "Linux Server Minimal" \
+      "$build_dir/minimal/server/iron-skies-server.x86_64"
+
+    ship_licences "$build_dir/minimal/linux" "$build_dir/minimal/windows" "$build_dir/minimal/server"
     ship_launcher linux "$build_dir/minimal/linux"
     ship_launcher windows "$build_dir/minimal/windows"
+    ship_launcher server "$build_dir/minimal/server"
+    ship_pack_installer linux "$build_dir/minimal/linux"
+    ship_pack_installer windows "$build_dir/minimal/windows"
+    ship_pack_installer server "$build_dir/minimal/server"
     echo
-    ls -lh "$build_dir/minimal/linux" "$build_dir/minimal/windows"
+    ls -lh "$build_dir/minimal/linux" "$build_dir/minimal/windows" "$build_dir/minimal/server"
     echo
-    echo "Optional terrain bundles are packaged separately by tools/package_terrain.py."
+    echo "Modular world .pck packs are built by tools/build_pck_packs.py (ADR-0028)."
     exit 0
     ;;
   --minimal-linux)
     mkdir -p "$build_dir/minimal/linux"
 
-    echo "==> Linux Minimal (Normandy sample + structures/forests; optional terrain downloaded)"
+    echo "==> Linux Minimal (Normandy base; mounts modular world packs from packs/)"
     godot --headless --path game --export-release "Linux Minimal" \
       "$build_dir/minimal/linux/iron-skies.x86_64"
 
     ship_licences "$build_dir/minimal/linux"
     ship_launcher linux "$build_dir/minimal/linux"
+    ship_pack_installer linux "$build_dir/minimal/linux"
     echo
     ls -lh "$build_dir/minimal/linux"
     exit 0
@@ -100,14 +130,29 @@ case "$mode" in
 
     ship_licences "$build_dir/minimal/windows"
     ship_launcher windows "$build_dir/minimal/windows"
+    ship_pack_installer windows "$build_dir/minimal/windows"
     echo
     ls -lh "$build_dir/minimal/windows"
+    exit 0
+    ;;
+  --minimal-server)
+    mkdir -p "$build_dir/minimal/server"
+
+    echo "==> Linux Server Minimal"
+    godot --headless --path game --export-release "Linux Server Minimal" \
+      "$build_dir/minimal/server/iron-skies-server.x86_64"
+
+    ship_licences "$build_dir/minimal/server"
+    ship_launcher server "$build_dir/minimal/server"
+    ship_pack_installer server "$build_dir/minimal/server"
+    echo
+    ls -lh "$build_dir/minimal/server"
     exit 0
     ;;
   full|--full)
     ;;
   *)
-    echo "error: unknown mode '$mode' (expected --minimal, --minimal-linux, --minimal-windows, or --full)" >&2
+    echo "error: unknown mode '$mode' (expected --minimal, --minimal-linux, --minimal-windows, --minimal-server, or --full)" >&2
     exit 2
     ;;
 esac

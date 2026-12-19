@@ -79,11 +79,19 @@ class ExportPresetTests(unittest.TestCase):
     def test_expected_presets_and_sidecar_pck_options(self) -> None:
         self.assertEqual(
             set(self.presets),
-            {"Linux", "Windows", "Linux Server", "Linux Minimal", "Windows Minimal"},
+            {
+                "Linux",
+                "Windows",
+                "Linux Server",
+                "Linux Minimal",
+                "Windows Minimal",
+                "Linux Server Minimal",
+            },
         )
         self.assertEqual(self.presets["Linux"]["embed_pck"], "true")
         self.assertEqual(self.presets["Linux Server"]["embed_pck"], "true")
         self.assertEqual(self.presets["Linux Minimal"]["embed_pck"], "true")
+        self.assertEqual(self.presets["Linux Server Minimal"]["embed_pck"], "true")
         # Windows keeps a sidecar .pck because Godot refuses >= 4 GiB embedded PE PCKs.
         self.assertEqual(self.presets["Windows"]["embed_pck"], "false")
         self.assertEqual(self.presets["Windows Minimal"]["embed_pck"], "false")
@@ -211,7 +219,7 @@ class ExportPresetTests(unittest.TestCase):
         theatre_dirs = sorted(
             p.name for p in (ROOT / "theatres").iterdir() if p.is_dir()
         )
-        for preset_name in ("Linux Minimal", "Windows Minimal"):
+        for preset_name in ("Linux Minimal", "Windows Minimal", "Linux Server Minimal"):
             excludes = _split_patterns(self.presets[preset_name]["exclude_filter"])
             for region in theatre_dirs:
                 if region == "normandy-1944":
@@ -229,9 +237,14 @@ class ExportPresetTests(unittest.TestCase):
             self.assertTrue(_matches_any("tests/globe/catalog.json", excludes))
             self.assertFalse(_matches_any("assets/terrain/rock/rock_cliff_detail.png", excludes))
             self.assertFalse(_matches_any("assets/terrain/cliffs/coastal_cliffs.json", excludes))
-            self.assertFalse(_matches_any("assets/terrain/normandy-1944/ortho.jpg.bin", excludes))
             self.assertFalse(_matches_any("assets/terrain/normandy-1944/structures/cells/c_0_0.bin", excludes))
-            self.assertFalse(_matches_any("assets/terrain/normandy-1944/forests/tiles/t_0_0.bin.gz", excludes))
+            if preset_name != "Linux Server Minimal":
+                self.assertFalse(_matches_any("assets/terrain/normandy-1944/ortho.jpg.bin", excludes))
+                self.assertFalse(_matches_any("assets/terrain/normandy-1944/forests/tiles/t_0_0.bin.gz", excludes))
+            else:
+                self.assertTrue(_matches_any("assets/terrain/normandy-1944/ortho.jpg.bin", excludes))
+                self.assertTrue(_matches_any("assets/terrain/normandy-1944/forests/tiles/t_0_0.bin.gz", excludes))
+                self.assertTrue(_matches_any("assets/aircraft/spitfire-mk9/model/spitfire-mk9_lod0.glb", excludes))
 
     def test_raw_read_assets_use_keep_importer(self) -> None:
         aircraft_csvs = _tracked_files("game/assets/aircraft/*/aero.csv")
