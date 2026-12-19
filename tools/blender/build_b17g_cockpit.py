@@ -1850,6 +1850,8 @@ def build_canopy(c: FortressShowcaseCockpit, ext: dict) -> None:
     shadows = []
 
     # 4a. Transverse bows along rows 0, 1, 2, 4 (split cleanly per facet so PCA section depth <= 22 mm!)
+    # Row 1 (Inner WindscreenArch) spans ONLY j=1..5 (windscreen top header) — NO bogus SideL/SideR legs
+    # dropping down behind the single A-pillar across the front side window!
     for r_idx, b_name, prof in (
         (0, "Inner WindscreenFoot", light_prof),
         (1, "Inner WindscreenArch", bow_prof),
@@ -1858,11 +1860,15 @@ def build_canopy(c: FortressShowcaseCockpit, ext: dict) -> None:
     ):
         cy = grid[r_idx][3][1]
         ctr = Vector((0.0, cy - 0.04, 0.08))
-        for seg_sfx, j0, j1 in (("SideL", 0, 1), ("PaneL", 1, 3), ("PaneR", 3, 5), ("SideR", 5, 6)):
+        segs = (("PaneL", 1, 3), ("PaneR", 3, 5)) if r_idx == 1 else (
+            ("SideL", 0, 1), ("PaneL", 1, 3), ("PaneR", 3, 5), ("SideR", 5, 6)
+        )
+        for seg_sfx, j0, j1 in segs:
             seg_pts = _subdivide_poly(grid[r_idx][j0:j1 + 1], step=0.065)
             c.swept_section(f"{b_name}{seg_sfx}", seg_pts, prof, lambda p, cc=ctr: (cc - p).normalized(),
                             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7))
-        bow_pts = _subdivide_poly(grid[r_idx], step=0.065)
+        bow_src = grid[r_idx][1:6] if r_idx == 1 else grid[r_idx]
+        bow_pts = _subdivide_poly(bow_src, step=0.065)
         shadows.append(c.tube(f"Canopy shadow {r_idx}", bow_pts, .0065, "frame", 2))
         if r_idx in (1, 2):
             seal_pts = [tuple(Vector(p) + (ctr - Vector(p)).normalized() * 0.006) for p in bow_pts[1:-1]]
@@ -1897,13 +1903,7 @@ def build_canopy(c: FortressShowcaseCockpit, ext: dict) -> None:
         c.swept_section(f"Inner EyebrowInner{sfx_eb}", eb_pts, light_prof,
                         lambda _p: (0.0, 0.0, -1.0), "frame", split_deg=26.0)
 
-    # Anchored corner gusset struts tying lower A-pillar to front side sill (<= 15 mm at both ends)
-    for j_s, j_c, sfx_g in ((0, 1, "L"), (6, 5, "R")):
-        p_sill = Vector(grid[0][j_s]).lerp(Vector(grid[1][j_s]), 0.28)
-        p_apil = Vector(grid[0][j_c]).lerp(Vector(grid[1][j_c]), 0.30)
-        c.rod(f"Inner corner gusset {sfx_g}", tuple(p_sill), tuple(p_apil), .0075, "frame", 10)
-
-    # Side-window latch handles & red emergency escape pull tabs
+    # Side-window latch handles & red emergency escape pull tabs (no unauthentic corner gusset rods!)
     for side, j_sill, j_mid in ((-1, 0, 1), (1, 6, 5)):
         c.box(f"Sliding window latch base {'R' if side > 0 else 'L'}",
               (side * 0.945, 2.240, 0.148), (.016, .052, .022), "steel", .002)
@@ -1918,31 +1918,35 @@ def build_canopy(c: FortressShowcaseCockpit, ext: dict) -> None:
             (p_esc.x - side * 0.012, p_esc.y - 0.088, p_esc.z - 0.008),
         ], .0046, "red", 3)
 
-    # 5. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (Y = 2.860 back to 1.915)
-    sill_ys = [2.860, 2.617, 2.357, 2.097, 1.915]
+    # 5. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (Y = 2.940 back to 1.915)
+    # Extends cleanly forward to Y = 2.940 to close the corner sliver beside the panel brow without hull penetration.
+    sill_ys = [2.940, 2.860, 2.617, 2.357, 2.097, 1.915]
     for side in (-1, 1):
         s_out, s_mid, s_in, s_drop = [], [], [], []
         for sy in sill_ys:
             cx, cz = canopy_sill_at(sy, grid_ext)
-            z_ledge = cz - 0.020
+            z_ledge = min(cz - 0.020, hull_top_z(side * min(0.76, cx - 0.03), sy, hull_bvh) - 0.022)
             ox_l = min(hull_outer_x(sy, z_ledge, hull_bvh), hull_outer_x(sy, z_ledge - 0.015, hull_bvh))
-            x_out = min(cx - 0.014, ox_l - 0.024)
+            x_out = min(cx - 0.014, ox_l - 0.026)
             x_mid = min(cx - 0.056, x_out - 0.032)
-            z_sh = cz - 0.038
+            z_sh = z_ledge - 0.018
             ox_sh = min(hull_outer_x(sy, z_sh, hull_bvh), hull_outer_x(sy, z_sh - 0.015, hull_bvh))
-            x_in = min(x_mid, max(0.50, ox_sh - 0.028))
-            z_bot = cz - 0.140
+            x_in = min(x_mid, max(0.50, ox_sh - 0.030))
+            z_bot = z_ledge - 0.120
             ox_b = hull_outer_x(sy, z_bot, hull_bvh)
-            x_drop = max(0.55, ox_b - 0.032)
-            s_out.append((side * x_out, sy, z_ledge))
-            s_mid.append((side * x_mid, sy, z_ledge))
-            s_in.append((side * x_in, sy, z_sh))
-            s_drop.append((side * x_drop, sy, z_bot))
+            x_drop = max(0.55, min(x_in, ox_b - 0.032))
+            if sy > 2.870:
+                x_in = min(x_in, 0.660)
+                x_drop = min(x_drop, 0.660)
+            s_out.append(_clamp_inside_hull(side * x_out, sy, z_ledge, hull_bvh, margin=0.026))
+            s_mid.append(_clamp_inside_hull(side * x_mid, sy, z_ledge, hull_bvh, margin=0.026))
+            s_in.append(_clamp_inside_hull(side * x_in, sy, z_sh, hull_bvh, margin=0.026))
+            s_drop.append(_clamp_inside_hull(side * x_drop, sy, z_bot, hull_bvh, margin=0.026))
         rows_s = [s_out, s_mid, s_in, s_drop] if side > 0 else [s_drop, s_in, s_mid, s_out]
         c.skin(f"Canopy sill fairing skirt {'R' if side > 0 else 'L'}", rows_s, "frame", thickness=0.006, smooth=True)
 
         pad_pts = []
-        for sy in sill_ys:
+        for sy in sill_ys[1:]:
             cx, cz = canopy_sill_at(sy, grid_ext)
             zp = cz - 0.014
             ox_p = min(hull_outer_x(sy, zp, hull_bvh), hull_outer_x(sy, zp - 0.012, hull_bvh))
@@ -2207,16 +2211,6 @@ def build_panel(c: FortressShowcaseCockpit, ext: dict) -> None:
           (bx_bell + 0.020, oh_y - .071, oh_z - 0.008), .0022, "alloy", 10)
     c.box("Bail-out switch guard", (bx_bell + 0.020, oh_y - .064, oh_z - 0.002), (.012, .014, .018), "red", .002)
 
-    # Windshield wiper actuator motors anchored directly under solid Interior roof spine liner (zero glass overlap!)
-    for side, sfx in ((-1, "L"), (1, "R")):
-        wx = side * 0.285
-        vy_h = 2.655
-        vz_h = 0.478
-        c.box(f"Wiper motor actuator {sfx}", (wx, vy_h - 0.012, vz_h - 0.018), (.052, .048, .030), "black", .004)
-        c.rod(f"Wiper actuator bracket {sfx}", (wx, vy_h - 0.008, vz_h - 0.008),
-              (wx, vy_h, vz_h + 0.006), .0075, "frame", 10)
-        c.rod(f"Wiper drive shaft {sfx}", (wx, vy_h - 0.008, vz_h - 0.014),
-              (wx, vy_h + 0.014, vz_h - 0.002), .0050, "steel", 10)
 
 
 # ---------------------------------------------------------------------------

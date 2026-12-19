@@ -68,7 +68,6 @@ if not _GEN_MAPS_MODE:
     from build_ju88_cockpit import (  # noqa: E402
         build_recessed_bezel,
         cable_loom,
-        corner_gusset,
         corrugated_hose,
         fairing_gusset_web,
         gated_quadrant_deck,
@@ -1403,16 +1402,6 @@ def build_canopy(c: SkytrainShowcaseCockpit, ext: dict) -> None:
         in_v = Vector(in_d).normalized()
         c.swept_section(mname, pts, prof, lambda _p, iv=in_v: iv, "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5))
         shadows.append(c.tube(f"Canopy shadow {mname}", pts, .0055, "frame", 2))
-
-    # Riveted V-post & A-pillar corner gussets anchored cleanly to straight mullions
-    for gname, pc, p1, p2, in_v in (
-        ("Windscreen gusset V-post L", kp_in["ct"], kp_in["at_l"], kp_in["cf"], Vector((0.1, -0.45, -0.88)).normalized()),
-        ("Windscreen gusset V-post R", kp_in["ct"], kp_in["at_r"], kp_in["cf"], Vector((-0.1, -0.45, -0.88)).normalized()),
-        ("Windscreen gusset corner L", kp_in["at_l"], kp_in["ct"], kp_in["af_l"], Vector((0.68, -0.35, -0.64)).normalized()),
-        ("Windscreen gusset corner R", kp_in["at_r"], kp_in["ct"], kp_in["af_r"], Vector((-0.68, -0.35, -0.64)).normalized()),
-    ):
-        corner_gusset(c, gname, Vector(pc), Vector(p1) - Vector(pc), Vector(p2) - Vector(pc),
-                      0.068, 0.068, in_v, mat_key="frame", flange_mat="flange", fastener_mat="fastener", inward_shift=0.010)
 
     # Tucked slim weathered-olive canvas defroster duct hugging upper port window header (> 200 mm from eye!)
     p_aft_duct = Vector(kp_in["mt_l"]).lerp(Vector(kp_in["rt_l"]), 0.45)

@@ -523,11 +523,11 @@ def build_fuselage_and_cockpit(exterior, mats):
     y_aft = _y(3.65)  # 2.060
     x_aft_sill = abs(fuselage_side_x(y_aft, 0.995, 1.0, offset=0.0))
     canopy_grid = [
-        # Row 0: Stepped V-windscreen foot above low nose top
+        # Row 0: Stepped V-windscreen foot above low nose top (j=0/1 & 5/6 aligned cleanly along flat quarter sill)
         [
-            (+0.625, 3.080, 0.995), (+0.585, 3.225, 1.002), (+0.395, 3.330, 1.015),
+            (+0.626, 3.060, 0.995), (+0.548, 3.205, 1.005), (+0.395, 3.330, 1.015),
             (0.000, 3.450, 1.040),
-            (-0.395, 3.330, 1.015), (-0.585, 3.225, 1.002), (-0.625, 3.080, 0.995),
+            (-0.395, 3.330, 1.015), (-0.548, 3.205, 1.005), (-0.626, 3.060, 0.995),
         ],
         # Row 1: Upright ~32 deg V-windscreen header bow
         [
@@ -581,9 +581,12 @@ def build_fuselage_and_cockpit(exterior, mats):
     _open_grid("CanopyRoofSpineDeck", spine_grid, exterior, mats["frame"], smooth=False)
 
     # Exterior greenhouse structural mullions, header/aft bows, sill tracks & eaves (`mats["frame"]`)
+    # RoofCornerR/L (col 1/5) start at r=1 (top of vertical side-window front post) — NO bogus diagonal r=0..1 leg!
     for col, tag in ((0, "SillR"), (1, "RoofCornerR"), (2, "VPostR"), (3, "Spine"),
                      (4, "VPostL"), (5, "RoofCornerL"), (6, "SillL")):
-        pts = [canopy_grid[r][col] for r in range(0, 2 if col in (2, 4) else 5)]
+        r_start = 1 if col in (1, 5) else 0
+        r_end = 2 if col in (2, 4) else 5
+        pts = [canopy_grid[r][col] for r in range(r_start, r_end)]
         if col == 3:
             pts = [
                 (p[0], p[1] + 0.014, p[2] + 0.009) if r < 2 else (p[0], p[1], p[2] + 0.006)

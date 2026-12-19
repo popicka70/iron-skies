@@ -498,7 +498,7 @@ def canopy_section_a20(st: float):
     s_roof = 3.0 * f_roof * f_roof - 2.0 * f_roof * f_roof * f_roof
     x_top = min(abs(WS_BR[0]), hw * 0.465)
     z_sh = z_t - 0.018 * s_roof
-    x_mid = hw * 0.90
+    x_mid = hw + 0.58 * (x_top - hw)
     z_mid = z_b + 0.58 * (z_sh - z_b)
     return [
         (+hw, y, z_b),
@@ -585,8 +585,6 @@ def build_fuselage_and_cockpit(exterior, mats):
         ("WindscreenPostL", [WS_FL, WS_BL], 0.016),
         ("WindscreenPostR", [WS_FR, WS_BR], 0.016),
         ("WindscreenHeader", [WS_BL, WS_BR], 0.016),
-        ("QuarterBarL", [WS_FL, p_mid_l_b], 0.012),
-        ("QuarterBarR", [WS_FR, p_mid_r_b], 0.012),
         ("QuarterSillL", [p_sill_l_f, p_sill_l_b], 0.015),
         ("QuarterSillR", [p_sill_r_f, p_sill_r_b], 0.015),
     ):
@@ -598,13 +596,15 @@ def build_fuselage_and_cockpit(exterior, mats):
     loft("CanopyGlass", c_rings, exterior, mats["glass"], cap_start=False, cap_end=False, split_angle_deg=22.0)
     for st in (WS_BOW_S, 3.62, 3.95, 4.25, CANOPY_REAR_S - 0.05):
         tube_from_points(f"CanopyBow{st:.2f}", canopy_section_a20(st), 0.015, exterior, mats["frame"], resolution=0)
-    # Longitudinal roof corner longerons, center overhead hatch spine (j=3), mid rails & sills
-    for j_idx, rad, rname in (
-        (0, 0.015, "CanopyRailR"), (1, 0.012, "CanopyMidR"), (2, 0.015, "CanopyHatchR"),
-        (3, 0.013, "CanopyCenterSpine"),
-        (4, 0.015, "CanopyHatchL"), (5, 0.012, "CanopyMidL"), (6, 0.015, "CanopyRailL"),
+    # Longitudinal roof corner longerons, aft-only center spine (unobstructed forward skylight!), & sills
+    for j_idx, rad, rname, ring_slice in (
+        (0, 0.015, "CanopyRailR", c_rings),
+        (2, 0.015, "CanopyHatchR", c_rings),
+        (3, 0.013, "CanopyCenterSpine", c_rings[2:]),
+        (4, 0.015, "CanopyHatchL", c_rings),
+        (6, 0.015, "CanopyRailL", c_rings),
     ):
-        tube_from_points(rname, [ring[j_idx] for ring in c_rings], rad, exterior, mats["frame"], resolution=0)
+        tube_from_points(rname, [ring[j_idx] for ring in ring_slice], rad, exterior, mats["frame"], resolution=0)
 
     # 3. Exterior-only single-seat pilot cockpit interior & seated USAAF pilot under CanopyFrameLegacy
     build_exterior_pilot_cockpit(exterior, mats)
