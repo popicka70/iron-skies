@@ -82,7 +82,7 @@ EYES: dict[str, tuple[float, float, float]] = {
     "me262-a1a": (0.0, 0.720, 0.44),
     "p38j": (0.0, 0.740, -0.080),
     "bf110-g4": (0.0, 0.905, -1.040),
-    "mosquito-fb6": (-0.210, 0.850, -0.905),
+    "mosquito-fb6": (-0.238, 0.850, -0.905),
 }
 
 # Remaining 12 non-armoured/bomber/transport flyable aircraft from

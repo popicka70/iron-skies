@@ -599,8 +599,8 @@ public static class SpitfireCockpitMotionModel
             // Me 262: under the peak teardrop crown (Z=0.855 at Y=-0.44), aligned to stepped panel.
             "me262-a1a" => (0.0f, 0.720f, 0.44f),
             "p38j" => (0.0f, 0.740f, -0.08f),
-            // Mosquito: leaning 28 mm inboard of the seat onto the Mk II sight, clear of the port mullion.
-            "mosquito-fb6" => (-0.210f, 0.850f, -0.905f),
+            // Mosquito: centered cleanly on seat datum (-0.238); widened flat windscreen clears port mullion by >=110 mm.
+            "mosquito-fb6" => (-0.238f, 0.850f, -0.905f),
             "bf110-g4" => (0.0f, 0.905f, -1.040f),
             "ar234-b2" => (0.0f, 0.220f, -3.500f),
             "a20g" => (0.0f, 1.120f, -1.520f),
