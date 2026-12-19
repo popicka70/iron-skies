@@ -1966,11 +1966,9 @@ def build_canopy(c: HalifaxShowcaseCockpit, ext: dict) -> None:
         )
         shadows.append(c.tube(f"Canopy shadow ws_foot_{k}", [ws_foot_pts[k], ws_foot_pts[k + 1]], .0055, "frame", 2))
     for mi, (pf, ph) in enumerate((
-        (ws_foot_pts[1], ih[1]),
         (ws_foot_pts[1], ih[2]),
         (ws_foot_pts[2], ih[3]),
         (ws_foot_pts[3], ih[4]),
-        (ws_foot_pts[3], ih[5]),
     )):
         c.swept_section(
             f"Inner ws_mullion_{mi}", [pf, ph], rail_prof, _inward_fn,
@@ -2002,16 +2000,24 @@ def build_canopy(c: HalifaxShowcaseCockpit, ext: dict) -> None:
     c.rod("Emergency escape handle", (-0.040, 4.555, 1.344), (0.040, 4.555, 1.344), .0045, "red", 10)
     c.placard_front("Emergency", 0.0, 4.535, 1.340, 0.145, 0.024, tilt_deg=-40.0)
 
-    # Port Direct-Vision (DV) clear-vision sliding panel latch near pilot left shoulder
-    dv_p0 = (0.5 * (aft_in_rings[0][0][0] + aft_in_rings[0][1][0]), aft_in_rings[0][0][1],
-             0.5 * (aft_in_rings[0][0][2] + aft_in_rings[0][1][2]))
-    dv_p1 = (0.5 * (aft_in_rings[1][0][0] + aft_in_rings[1][1][0]), aft_in_rings[1][0][1],
-             0.5 * (aft_in_rings[1][0][2] + aft_in_rings[1][1][2]))
+    # Port Direct-Vision (DV) clear-vision sliding panel bar (lowered to t=0.36 matching BAPC544 replica) & sill latch
+    t_dv = 0.36
+    dv_p0 = (
+        aft_in_rings[0][0][0] * (1.0 - t_dv) + aft_in_rings[0][1][0] * t_dv,
+        aft_in_rings[0][0][1],
+        aft_in_rings[0][0][2] * (1.0 - t_dv) + aft_in_rings[0][1][2] * t_dv,
+    )
+    dv_p1 = (
+        aft_in_rings[1][0][0] * (1.0 - t_dv) + aft_in_rings[1][1][0] * t_dv,
+        aft_in_rings[1][0][1],
+        aft_in_rings[1][0][2] * (1.0 - t_dv) + aft_in_rings[1][1][2] * t_dv,
+    )
     c.swept_section("Inner dv_bar", [dv_p0, dv_p1], rail_prof, _inward_fn,
                     "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7))
-    c.box("DV window latch base", (dv_p0[0] + 0.010, 4.560, 0.845), (.018, .052, .022), "steel", .002)
-    c.rod("DV window sliding handle", (dv_p0[0] + 0.014, 4.548, 0.850),
-          (dv_p0[0] + 0.034, 4.505, 0.868), .0045, "alloy", 10)
+    x_dv_latch = 0.5 * (aft_in_rings[0][0][0] + aft_in_rings[0][1][0])
+    c.box("DV window latch base", (x_dv_latch + 0.010, 4.560, 0.845), (.018, .052, .022), "steel", .002)
+    c.rod("DV window sliding handle", (x_dv_latch + 0.014, 4.548, 0.850),
+          (x_dv_latch + 0.034, 4.505, 0.868), .0045, "alloy", 10)
 
     # 3. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (Y = 4.86 back to 3.785)
     sill_ys = [4.860, 4.720, 4.500, 4.220, 3.960, 3.785]
