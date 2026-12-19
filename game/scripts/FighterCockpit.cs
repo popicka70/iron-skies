@@ -128,7 +128,7 @@ internal sealed class FighterCockpit
         _gearUp = gearUp;
         _gearDown = gearDown;
         _flapLamps = flapLamps;
-        if (fit == Fit.Bf109K4 && root.FindChild("LowFuelLamp", true, false) is MeshInstance3D lowFuelMesh)
+        if (fit is Fit.Bf109 or Fit.Bf109K4 && root.FindChild("LowFuelLamp", true, false) is MeshInstance3D lowFuelMesh)
         {
             _lowFuelLamp = CreateLamp(new Color("#d99022"));
             lowFuelMesh.MaterialOverride = _lowFuelLamp;
@@ -192,8 +192,7 @@ internal sealed class FighterCockpit
         var moving = new Dictionary<string, Node3D>();
         string[] required = fit switch
         {
-            Fit.Bf109 => [.. CommonMovingNodes, .. Bf109MovingNodes],
-            Fit.Bf109K4 => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
+            Fit.Bf109 or Fit.Bf109K4 => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
