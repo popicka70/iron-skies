@@ -38,7 +38,7 @@ installed locally, the monolithic full export (`./tools/export_builds.sh`) reach
      1. Explicit `--packs-dir <path>` CLI argument(s) (repeatable; honoured in both
         editor and standalone runs).
      2. `IRON_SKIES_PACKS_DIR` environment variable (`Path.PathSeparator`-delimited).
-     3. Standalone defaults (`OS.HasFeature("standalone")`): `<executable-dir>/packs`,
+     3. Standalone defaults (`OS.HasFeature("template")`, not Godot 3's removed `"standalone"`): `<executable-dir>/packs`,
         then `user://packs`.
    - Passing `--no-packs` disables all external pack discovery (minimal Normandy mode).
    - Within each directory, `*.pck` files are sorted lexicographically

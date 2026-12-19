@@ -49,7 +49,8 @@ public sealed partial class ContentPackLoader : Node
 
         _initialized = true;
 
-        bool isStandalone = OS.HasFeature("standalone");
+        // Godot 4 uses "template" (not Godot 3's removed "standalone") for exported builds.
+        bool isStandalone = OS.HasFeature("template");
         string? exeDir = null;
         try
         {
