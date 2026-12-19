@@ -5,8 +5,8 @@ canopy_objects = ["ExteriorGlass"]
 hull_objects = ["ExteriorSkin", "ExteriorGlass", "ExteriorFrame"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"]]
+objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
+mount_pairs = [["HoodPane", "ArmourPane"], ["HoodPane", "QuarterPanes"], ["ArmourPane", "QuarterPanes"]]
 
 [frames]
 objects = ["Inner *"]
@@ -24,12 +24,12 @@ whitelist = { "ReflectorPane*" = "Heavy bomber: hidden eye-line reference quad f
 [skin]
 intrusion_objects = ["ExteriorSkin"]
 # Hollow flight-deck volume inside the B-17G forward fuselage opening (strictly clear of ExteriorSkin vertices).
-intrusion_box = { min_m = [-0.74, 1.88, -0.45], max_m = [0.74, 3.05, 0.56] }
+intrusion_box = { min_m = [-0.74, 1.92, -0.45], max_m = [0.74, 2.88, 0.48] }
 penetration_exceptions = { "ReflectorPane*" = "Heavy bomber: hidden eye-line reference quad flush on port windscreen", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [pilot]
 eye_m = [-0.420, 2.250, 0.345]
-windscreen_bow_z_m = 0.421
+windscreen_bow_z_m = 0.495
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
 panel_materials = ["*Crackle*", "*Blind*"]

@@ -79,8 +79,8 @@ def _z(rel: float) -> float:
 # Stations (metres aft of the nose tip) matching T.O. 01-20EF-2 & B-17G-30-BO fit
 NOSE_GLASS_S = 1.42
 ASTRODOME_S = 1.92
-WINDSCREEN_S = (2.68, 3.45)
-CANOPY_REAR_S = 4.35
+WINDSCREEN_S = (3.06, 3.44)
+CANOPY_REAR_S = 4.32
 DORSAL_TURRET_S = 5.55
 BALL_TURRET_S = 10.35
 RADIO_HATCH_S = 10.65
@@ -530,19 +530,19 @@ def build_flight_deck_interior(exterior, mats):
     loft("FlightDeckTub", tub_rings, exterior, mats["interior"],
          cap_start=True, cap_end=True, split_angle_deg=45.0)
 
-    inset_bulkhead("FlightDeckFwdBulk", 2.62, z_floor, -0.02, 0.065, exterior, mats["cockpit_dark"])
-    inset_bulkhead("FlightDeckAftBulk", 4.32, z_floor, 0.44, 0.065, exterior, mats["cockpit_dark"])
+    inset_bulkhead("FlightDeckFwdBulk", 2.94, z_floor, 0.10, 0.065, exterior, mats["cockpit_dark"])
+    inset_bulkhead("FlightDeckAftBulk", 4.30, z_floor, 0.44, 0.065, exterior, mats["cockpit_dark"])
 
-    # Main flight instrument panel, glare shield & central 4-engine throttle pedestal
-    box("FlightDeckInstrumentPanel", (0.0, _y(3.04), -0.06),
-        (1.62, 0.16, 0.34), exterior, mats["cockpit_dark"])
-    box("FlightDeckGlareShield", (0.0, _y(2.98), 0.11),
-        (1.56, 0.28, 0.036), exterior, mats["cockpit_dark"])
-    box("FlightDeckPedestal", (0.0, _y(3.26), -0.14),
+    # Main flight instrument panel, glare shield & central 4-engine throttle pedestal (tucked aft of V-windscreen Row 0)
+    box("FlightDeckInstrumentPanel", (0.0, _y(3.32), -0.06),
+        (1.44, 0.16, 0.34), exterior, mats["cockpit_dark"])
+    box("FlightDeckGlareShield", (0.0, _y(3.30), 0.11),
+        (1.40, 0.22, 0.036), exterior, mats["cockpit_dark"])
+    box("FlightDeckPedestal", (0.0, _y(3.52), -0.14),
         (0.24, 0.38, 0.36), exterior, mats["cockpit_dark"])
     for ti in range(4):
         tx = -0.072 + ti * 0.048
-        cylinder_between(f"ThrottleLever{ti}", (tx, _y(3.22), 0.02), (tx, _y(3.14), 0.16),
+        cylinder_between(f"ThrottleLever{ti}", (tx, _y(3.48), 0.02), (tx, _y(3.40), 0.15),
                          0.008, exterior, mats["metal_hub"], vertices=6)
 
     # Side-by-side USAAF Pilot (port, -X) & Co-Pilot (starboard, +X) with dual Boeing yokes!
@@ -588,8 +588,8 @@ def build_fuselage_and_canopy(exterior, mats):
     """
     base_s = {NOSE_GLASS_S + i * (FUSELAGE_END_S - NOSE_GLASS_S) / 76 for i in range(77)}
     extra_s = {
-        NOSE_GLASS_S, 1.65, 2.00, 2.38, 2.66, 2.86, 3.12, 3.44, 3.76, 4.06, 4.35, 4.65,
-        5.15, 5.55, 6.00, 10.35, 14.05, 14.70, 21.40, FUSELAGE_END_S,
+        NOSE_GLASS_S, 1.65, 2.00, 2.38, 2.66, 2.90, 3.06, 3.24, 3.33, 3.44, 3.58,
+        3.84, 4.10, 4.32, 4.65, 5.15, 5.55, 6.00, 10.35, 14.05, 14.70, 21.40, FUSELAGE_END_S,
     }
     st_list = sorted(base_s | extra_s)
     rings = [section_ring(_y(s)) for s in st_list]
@@ -599,7 +599,7 @@ def build_fuselage_and_canopy(exterior, mats):
     # Cut exact openings in the fuselage skin:
     # 1. Front nose opening (s <= NOSE_GLASS_S + 0.01 -> open to crystal-clear bombardier dome)
     # 2. Rear tail opening (s >= FUSELAGE_END_S - 0.01 -> open to Cheyenne tail turret)
-    # 3. Stepped multi-pane flight-deck opening (s = 2.72..4.28, z >= 0.06 -> real flight deck!)
+    # 3. Flight-deck opening (s = 2.90..4.32, z >= 0.02 -> sealed back up to V-windscreen & side sills)
     bm = bmesh.new()
     bm.from_mesh(fuse.data)
     bm.faces.ensure_lookup_table()
@@ -610,7 +610,7 @@ def build_fuselage_and_canopy(exterior, mats):
         if len(f.verts) > 6 and (s_c <= NOSE_GLASS_S + 0.02 or s_c >= FUSELAGE_END_S - 0.02):
             to_delete.append(f)
             continue
-        if 2.74 <= s_c <= 4.24 and c.z >= 0.08:
+        if 2.90 <= s_c <= 4.30 and c.z >= 0.06:
             to_delete.append(f)
             continue
     if to_delete:
@@ -630,44 +630,153 @@ def build_fuselage_and_canopy(exterior, mats):
     bm.free()
     set_part_tag(fuse, 0)
 
+    # Watertight NoseSealBulkhead (airframe skin) sealing forward fuselage bay end
+    inset_bulkhead("NoseSealBulkhead", 2.92, -0.45, 0.14, 0.015, exterior, mats["airframe"])
+
     # Clear blown Perspex bombardier nose & Norden bombsight
     build_bombardier_nose(exterior, mats)
 
     # Sealed ANA 611 Interior Green flight deck & seated Pilot / Co-Pilot
     build_flight_deck_interior(exterior, mats)
 
-    # --- Iconic B-17G Stepped Multi-Pane Flight-Deck Greenhouse ---
-    # Conforms smoothly to the T.O. 01-20EF-2 upper windscreen/canopy envelope (s = 2.68..4.34)!
-    def canopy_pt(s: float, frac_ang: float, offset: float = 0.012):
-        """frac_ang in [-1, +1] sweeps port sill (-1) over stepped roof (0) to starboard sill (+1)."""
-        y = _y(s)
-        w, z_top, _, _ = fuselage_station_at(y)
-        sill_z = 0.04 if s >= 3.15 else (0.04 - 0.14 * (3.15 - s) / 0.47)
-        arch_z = max(z_top, sill_z + 0.12)
-        theta = frac_ang * (math.pi * 0.5)
-        st, ct = math.sin(theta), math.cos(theta)
-        p = 2.0 / 3.0
-        sill_w = w * 0.90 + offset
-        x = sill_w * math.copysign(abs(st) ** p, st)
-        z = sill_z + (arch_z - sill_z + offset) * (max(0.0, ct) ** p)
-        return (x, y, z)
+    def _open_grid(name: str, grid, mat, smooth: bool = False, split_angle_deg: float = 24.0):
+        nr, nc = len(grid), len(grid[0])
+        verts = [p for row in grid for p in row]
+        faces = [
+            (r * nc + j, r * nc + j + 1, (r + 1) * nc + j + 1, (r + 1) * nc + j)
+            for r in range(nr - 1)
+            for j in range(nc - 1)
+        ]
+        obj = mesh_object(name, verts, faces, exterior, mat, smooth=smooth, split_angle_deg=split_angle_deg)
+        bm_o = bmesh.new()
+        bm_o.from_mesh(obj.data)
+        for f in bm_o.faces:
+            c = f.calc_center_median()
+            out = Vector((c.x, 0.0, max(0.05, c.z + 0.10)))
+            if f.normal.dot(out) < 0.0:
+                f.normal_flip()
+        bm_o.normal_update()
+        bm_o.to_mesh(obj.data)
+        bm_o.free()
+        return obj
 
-    canopy_sts = [2.68, 2.88, 3.14, 3.44, 3.74, 4.04, 4.34]
-    canopy_angs = [-1.0 + 2.0 * i / 14.0 for i in range(15)]
-    canopy_rings = [[canopy_pt(s, a, offset=0.010) for a in canopy_angs] for s in canopy_sts]
-    loft("CanopyGlass", canopy_rings, exterior, mats["glass"],
-         cap_start=False, cap_end=False, split_angle_deg=52.0)
+    # --- Iconic B-17G Stepped Flat-Faceted V-Windscreen, Side Windows & Solid Roof Header ---
+    # 5 rows x 7 cols: j=0 port sill, 1 port corner, 2 port mid/eyebrow, 3 center V-post/spine, 4 stbd mid/eyebrow, 5 stbd corner, 6 stbd sill
+    canopy_grid = [
+        # Row 0: flat V-windscreen foot (y=3.137 center -> y=2.957 corners -> y=2.867 sills)
+        [
+            (-0.920, 2.867, 0.145),
+            (-0.780, 2.957, 0.165),
+            (-0.390, 3.047, 0.185),
+            (0.000, 3.137, 0.205),
+            (0.390, 3.047, 0.185),
+            (0.780, 2.957, 0.165),
+            (0.920, 2.867, 0.145),
+        ],
+        # Row 1: flat V-windscreen top header (y=2.757 center -> y=2.617 corners/sills)
+        [
+            (-0.975, 2.617, 0.145),
+            (-0.730, 2.617, 0.460),
+            (-0.365, 2.687, 0.4775),
+            (0.000, 2.757, 0.495),
+            (0.365, 2.687, 0.4775),
+            (0.730, 2.617, 0.460),
+            (0.975, 2.617, 0.145),
+        ],
+        # Row 2: eyebrow skylight aft / mid side window (s=3.84 -> y=2.357)
+        [
+            (-1.015, 2.357, 0.145),
+            (-0.745, 2.357, 0.500),
+            (-0.260, 2.357, 0.585),
+            (0.000, 2.357, 0.595),
+            (0.260, 2.357, 0.585),
+            (0.745, 2.357, 0.500),
+            (1.015, 2.357, 0.145),
+        ],
+        # Row 3: aft roof / side window (s=4.10 -> y=2.097)
+        [
+            (-1.025, 2.097, 0.145),
+            (-0.760, 2.097, 0.515),
+            (-0.260, 2.097, 0.615),
+            (0.000, 2.097, 0.625),
+            (0.260, 2.097, 0.615),
+            (0.760, 2.097, 0.515),
+            (1.025, 2.097, 0.145),
+        ],
+        # Row 4: aft greenhouse arch (s=4.32 -> y=1.877)
+        [
+            (-1.030, 1.877, 0.145),
+            (-0.770, 1.877, 0.520),
+            (-0.260, 1.877, 0.625),
+            (0.000, 1.877, 0.635),
+            (0.260, 1.877, 0.625),
+            (0.770, 1.877, 0.520),
+            (1.030, 1.877, 0.145),
+        ],
+    ]
+    glass = _open_grid("CanopyGlass", canopy_grid, mats["glass"], smooth=False, split_angle_deg=24.0)
+    set_part_tag(glass, 0)
 
-    # Structural transverse windscreen header, sill & greenhouse roof bows
-    for s_bow in (2.68, 3.14, 3.44, 3.88, 4.34):
-        r_t = 0.022 if s_bow in (2.68, 3.44, 4.34) else 0.015
-        pts = [canopy_pt(s_bow, a, offset=0.015) for a in canopy_angs]
-        clean_tube(f"CanopyBow_{s_bow:.2f}", pts, r_t, exterior, mats["frame"], sides=6)
+    # Watertight airframe forward nose cowl ramp (s=2.86..Row 0) & side sill cheek decks (s=2.86..Row 4 down to z=-0.30)
+    y_nose_lip = _y(2.86)
+    nose_lip_row = [
+        (fx, y_nose_lip, upper_surface_z(y_nose_lip, fx, offset=-0.012))
+        for fx in (-0.935, -0.780, -0.390, 0.000, 0.390, 0.780, 0.935)
+    ]
+    cowl_bridge = _open_grid("CanopyCowlBridge", [nose_lip_row, canopy_grid[0]], mats["airframe"],
+                             smooth=True, split_angle_deg=35.0)
+    set_part_tag(cowl_bridge, 0)
+    for side, j_sill in ((-1, 0), (1, 6)):
+        lip_top_z = upper_surface_z(y_nose_lip, 0.935, offset=-0.012)
+        sill_pts = [(side * 0.935, y_nose_lip, lip_top_z)] + [canopy_grid[r][j_sill] for r in range(len(canopy_grid))]
+        cheek_rows = []
+        for idx_r, (sx, sy, sz) in enumerate(sill_pts):
+            # Lower edge anchors deep inside intact Fuselage below all deleted faces
+            z_low = -0.34 if idx_r == 0 else -0.30
+            x_low = fuselage_side_x(sy, z_low, side, offset=-0.002)
+            cheek_rows.append([(x_low, sy, z_low), (sx, sy, sz)])
+        sd = _open_grid(f"CanopySillDeck{'R' if side > 0 else 'L'}", cheek_rows, mats["airframe"],
+                        smooth=True, split_angle_deg=35.0)
+        set_part_tag(sd, 0)
 
-    # Longitudinal windscreen centre pillar, corner posts & side sills
-    for a_long, r_long in ((-1.0, 0.022), (-0.64, 0.016), (-0.30, 0.014), (0.0, 0.018), (0.30, 0.014), (0.64, 0.016), (1.0, 0.022)):
-        pts = [canopy_pt(s, a_long, offset=0.015) for s in canopy_sts]
-        clean_tube(f"CanopyLong_{a_long:+.2f}", pts, r_long, exterior, mats["frame"], sides=6)
+    # Watertight aft step bulkhead capping the full CanopyGlass Row 4 contour down to intact Fuselage
+    y_aft = canopy_grid[4][0][1]
+    aft_poly = list(canopy_grid[4]) + [
+        (fuselage_side_x(y_aft, -0.30, 1.0, offset=-0.002), y_aft, -0.30),
+        (fuselage_side_x(y_aft, -0.45, 1.0, offset=-0.002), y_aft, -0.45),
+        (fuselage_side_x(y_aft, -0.45, -1.0, offset=-0.002), y_aft, -0.45),
+        (fuselage_side_x(y_aft, -0.30, -1.0, offset=-0.002), y_aft, -0.30),
+    ]
+    aft_bulk = mesh_object("AftCabinSealBulkhead", aft_poly, [tuple(range(len(aft_poly)))],
+                           exterior, mats["airframe"], smooth=False)
+    bm_a = bmesh.new()
+    bm_a.from_mesh(aft_bulk.data)
+    for f in bm_a.faces:
+        if f.normal.y > 0.0:
+            f.normal_flip()
+    bm_a.normal_update()
+    bm_a.to_mesh(aft_bulk.data)
+    bm_a.free()
+    set_part_tag(aft_bulk, 0)
+
+    # Solid painted exterior roof header spine & aft roof deck (mats["frame"] -> cut cleanly in cockpit view)
+    def _roof_off(p, j_col):
+        nx = 0.25 if j_col <= 1 else (-0.25 if j_col >= 5 else 0.0)
+        return (p[0] + nx * 0.006, p[1], p[2] + 0.008)
+
+    spine_rows = [[_roof_off(canopy_grid[r][j], j) for j in (2, 3, 4)] for r in (1, 2, 3, 4)]
+    _open_grid("CanopyRoofSpineDeck", spine_rows, mats["frame"], smooth=False, split_angle_deg=24.0)
+    aft_roof_rows = [[_roof_off(canopy_grid[r][j], j) for j in range(1, 6)] for r in (2, 3, 4)]
+    _open_grid("CanopyRoofAftDeck", aft_roof_rows, mats["frame"], smooth=False, split_angle_deg=24.0)
+
+    # Exterior B-17G windscreen/side-window/eyebrow mullions (mats["frame"] -> ExteriorFrame)
+    for r_idx, rad in ((0, 0.018), (1, 0.018), (2, 0.015), (4, 0.020)):
+        clean_tube(f"CanopyBow_{r_idx}", canopy_grid[r_idx], rad, exterior, mats["frame"], sides=6)
+    for j_idx, rad in ((0, 0.020), (1, 0.018), (3, 0.020), (5, 0.018), (6, 0.020)):
+        clean_tube(f"CanopyLong_{j_idx}", [row[j_idx] for row in canopy_grid], rad, exterior, mats["frame"], sides=6)
+    for j_idx in (2, 4):
+        clean_tube(f"CanopyEyebrow_{j_idx}", [canopy_grid[1][j_idx], canopy_grid[2][j_idx]],
+                   0.015, exterior, mats["frame"], sides=6)
 
     # Flush bomb-bay belly door seam rails (s = 4.6..8.8)
     for angle in (238, 270, 302):
