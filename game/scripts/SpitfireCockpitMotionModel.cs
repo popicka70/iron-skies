@@ -593,7 +593,7 @@ public static class SpitfireCockpitMotionModel
             "spitfire-mk9" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk14" => (0.0f, 0.680f, -0.205f),
             "p51d-25" => (0.0f, 0.748f, -0.46f),
-            "p47d-25" => (0.0f, 0.400f, 0.06f),
+            "p47d-25" => (0.0f, 0.455f, 0.06f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),
             "tempest-v" => (0.0f, 0.737f, -0.02f),
             // Me 262: under the peak teardrop crown (Z=0.855 at Y=-0.44), aligned to stepped panel.

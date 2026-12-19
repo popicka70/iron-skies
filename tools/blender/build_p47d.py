@@ -145,8 +145,8 @@ FUSELAGE_HALF_WIDTH = BP.half_width_curve(
     radius=2,
 )
 CANOPY_TOP_POINTS = [
-    (3.55, 0.42), (3.85, 0.78), (4.20, 0.98), (4.55, 1.03),
-    (4.95, 0.97), (5.30, 0.74), (5.55, 0.44),
+    (3.55, 0.42), (3.85, 0.81), (4.20, 0.94), (4.55, 0.97),
+    (4.95, 0.91), (5.30, 0.71), (5.55, 0.44),
 ]
 
 
@@ -1271,7 +1271,7 @@ def build_gear(exterior, mats):
 # ---------------------------------------------------------------------------
 
 
-def canopy_ring(y, width, top, base, count=23, exponent=2.15):
+def canopy_ring(y, width, top, base, count=49, exponent=2.15):
     """D-25 bubble: round sides and a slightly flattened crown (EXACT for cockpit fit!)."""
     power = 2.0 / exponent
     ring = []
@@ -1309,7 +1309,7 @@ def build_canopy(exterior, mats):
     framing, headrest/armour, N-3B gunsight, cockpit tub & seated USAAF pilot
     under `CanopyFrameLegacy` (auto-hidden whenever hero cockpit is active!).
     """
-    count = 23
+    count = 49
     ys = [_y(WINDSCREEN_S + (CANOPY_REAR_S - WINDSCREEN_S) * i / 17.0) for i in range(18)]
     rings = []
     for y in ys:
@@ -1352,7 +1352,7 @@ def build_canopy(exterior, mats):
             clean_tube(
                 f"ExtCanopyArch{name}",
                 canopy_ring(y, width + 0.005, top + 0.005,
-                            base=min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.03, count=19),
+                            base=min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.03, count=33),
                 radius, exterior, mats["frame_ext"], sides=8,
             )
         )
