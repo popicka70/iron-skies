@@ -898,6 +898,13 @@ public partial class Main : Node3D
         _audio.Configure(_definition, HasUserFlag("--legacy-engine-audio"), HasUserFlag("--engine-roar-off"),
             allowShowcaseSoundscape: !HasUserFlag("--no-showcase-soundscape"));
         _audio.Build(HasUserFlag("--profile-engine-audio"), _recordAudioPath, _recordAudioSeconds);
+        _detonationAudio = new DetonationAudio { Name = "DetonationAudio" };
+        AddChild(_detonationAudio);
+        _detonationAudio.Build();
+        if (_detonationFx is not null)
+        {
+            _detonationFx.Audio = _detonationAudio;
+        }
     }
 
     /// <summary>

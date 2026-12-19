@@ -90,6 +90,17 @@ public partial class Main : Node3D
                 {
                     _detonationFx.SetWind(wxObs.Value.WindSpeedMs, wxObs.Value.WindDirectionDeg);
                 }
+                if (_sessionDamageResolver is not null)
+                {
+                    double rain01 = _weatherVisual.LatestVisual.RainIntensity;
+                    _sessionDamageResolver.SurfaceWetness01 = wxState.Wetness;
+                    _sessionDamageResolver.RainIntensity01 = rain01;
+                    _sessionDamageResolver.SnowCover01 = wxState.SnowCover;
+                }
+            }
+            if (_sessionDestructionState is not null && _structureDamageFx is not null)
+            {
+                _structureDamageFx.SetKindleDelaySeconds(_sessionDestructionState.ActiveKindleDelaySeconds);
             }
             _detonationFx.UpdateFx(delta, _renderOrigin, _camera.GlobalPosition);
         }

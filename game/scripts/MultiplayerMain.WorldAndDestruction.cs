@@ -217,6 +217,10 @@ public sealed partial class MultiplayerMain : Node3D
         _detonationFx.SetQualityPreset(GameSettings.GraphicsQuality);
         _detonationFx.ConfigureClassifier(
             _map, _waterMask, null, _ground as AirfieldSurface, _weatherPreset?.Name);
+        _detonationAudio = new DetonationAudio { Name = "DetonationAudio" };
+        AddChild(_detonationAudio);
+        _detonationAudio.Build();
+        _detonationFx.Audio = _detonationAudio;
         _structureDamageFx = new StructureDamageFx
         {
             Name = "StructureDamageFx",

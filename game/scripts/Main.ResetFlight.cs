@@ -656,6 +656,7 @@ public partial class Main : Node3D
         _aircraft.SetBombBayOpen(initialBayOpen, 0.0, immediate: true);
         _storeVisual.SetBombBayOpen(initialBayOpen);
         _detonationFx?.ResetAll();
+        _detonationAudio?.ResetAll();
 
         BuildStoreHud();
         _debriefInitialStores = _sim.Stores.RemainingStores;

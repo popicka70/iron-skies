@@ -94,6 +94,7 @@ public sealed partial class MultiplayerMain : Node3D
     private AircraftVisibilityFx? _aircraftVisibility;
     private bool _noContrails;
     private EngineAudio _audio = null!;
+    private DetonationAudio? _detonationAudio;
     private CombatVisual _combat = null!;
     private StoreVisual _storeVisual = null!;
     private Camera3D _camera = null!;
@@ -840,6 +841,11 @@ public sealed partial class MultiplayerMain : Node3D
             }
             _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
             _audio.UpdateFrom(_localSim, _throttle, _cameraMode == CameraMode.Cockpit);
+            _detonationAudio?.UpdateListener(
+                _camera.GlobalPosition,
+                _camera.GlobalTransform.Basis.X,
+                _cameraMode == CameraMode.Cockpit,
+                _playerVisual.CanopyOpenFraction);
             UpdateCamera(visualDelta);
             if (_weatherReceived)
             {

@@ -142,6 +142,7 @@ public sealed partial class DetonationFxSystem : Node3D
     public double LastBlastImpulseAgeSec { get; private set; } = 999.0;
 
     internal GlobeRender? Globe { get; set; }
+    public DetonationAudio? Audio { get; set; }
     public int ActiveSlotCount { get; private set; }
     public int VisiblePlumeCount { get; private set; }
     public int VisibleFlashCount { get; private set; }
@@ -287,7 +288,15 @@ public sealed partial class DetonationFxSystem : Node3D
         var evt = new DetonationEvent(
             det.Position,
             det.DamageRadiusM,
-            det.ExplosiveMassKg);
+            det.ExplosiveMassKg,
+            det.Warhead,
+            det.Filler,
+            det.Medium,
+            FuzeDelaySeconds: det.IsBuriedOrInterior ? 0.12 : 0.0,
+            ImpactVelocity: det.ImpactDirection * 120.0,
+            IsBuriedOrInterior: det.IsBuriedOrInterior,
+            FuelMassKg: det.FuelMassKg,
+            EventKind: det.EventKind);
         EnqueueEvent(in evt, det.IsEcef);
     }
 
@@ -440,6 +449,7 @@ public sealed partial class DetonationFxSystem : Node3D
             LastBlastImpulseAgeSec = 0.0;
         }
 
+        Audio?.Trigger(in evt, in profile, s.BasePos);
         if (profile.IsWater)
         {
             SpawnWaterBurstPartial(idx, in s);

@@ -404,6 +404,43 @@ public class DestructionNetProtocolTests
             ExplosiveMassKg = 50f,
         });
         Assert.False(DestructionNetProtocol.TryDecodeDetonation(negPacket, out _));
+
+        // Extended 42 B packet carrying warhead, filler, medium, buried, fuel, event kind & impact dir.
+        var ext = new NetStructureDetonation
+        {
+            Position = new Vec3(4_200_123.5, -24_500.25, 4_790_000.75),
+            DamageRadiusM = 12.0f,
+            ExplosiveMassKg = 32.0f,
+            IsEcef = true,
+            Warhead = IronSkies.FlightModel.Combat.WarheadClass.SemiArmorPiercing,
+            Filler = IronSkies.FlightModel.Combat.ExplosiveFillerKind.Amatol,
+            Medium = IronSkies.FlightModel.Combat.ImpactMediumKind.UrbanStructure,
+            IsBuriedOrInterior = true,
+            ImpactDirection = new Vec3(0.0, 0.6, -0.8),
+            FuelMassKg = 230.4f,
+            EventKind = IronSkies.FlightModel.Combat.DetonationEventKind.FuelDeflagration,
+        };
+        byte[] extPacket = DestructionNetProtocol.EncodeDetonation(in ext);
+        Assert.Equal(DestructionNetProtocol.DetonationExtendedPacketSize, extPacket.Length);
+        Assert.True(extPacket.Length <= 42);
+        Assert.True(DestructionNetProtocol.TryDecodeDetonation(extPacket, out NetStructureDetonation extDec));
+        Assert.Equal(ext.Warhead, extDec.Warhead);
+        Assert.Equal(ext.Filler, extDec.Filler);
+        Assert.Equal(ext.Medium, extDec.Medium);
+        Assert.True(extDec.IsBuriedOrInterior);
+        Assert.Equal(ext.EventKind, extDec.EventKind);
+        Assert.InRange(extDec.FuelMassKg, 230.2f, 230.6f);
+        Assert.InRange(extDec.ImpactDirection.Y, 0.58, 0.62);
+        Assert.InRange(extDec.ImpactDirection.Z, -0.82, -0.78);
+
+        // Corrupt enum byte must be rejected.
+        byte[] badEnum = (byte[])extPacket.Clone();
+        badEnum[36] = 99;
+        Assert.False(DestructionNetProtocol.TryDecodeDetonation(badEnum, out _));
+        // Wrong length with extended flag must be rejected.
+        byte[] badLen = (byte[])packet.Clone();
+        badLen[2] |= 1 << 1;
+        Assert.False(DestructionNetProtocol.TryDecodeDetonation(badLen, out _));
     }
 
     [Fact]

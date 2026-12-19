@@ -69,14 +69,7 @@ public readonly struct NetStructureAck
     public NetStructureBlockAck[] Blocks { get; init; }
 }
 
-/// <summary>Decoded <see cref="DestructionNetProtocol.TypeStructDetonation"/> (type 23) cosmetic event.</summary>
-public readonly struct NetStructureDetonation
-{
-    public Vec3 Position { get; init; }
-    public float DamageRadiusM { get; init; }
-    public float ExplosiveMassKg { get; init; }
-    public bool IsEcef { get; init; }
-}
+// NetStructureDetonation lives in DestructionNetProtocol.DetonationV2.cs (spec 0057).
 
 /// <summary>Decoded <see cref="DestructionNetProtocol.TypeStructCompat"/> (type 24) handshake message.</summary>
 public readonly struct NetStructureCompat
@@ -820,59 +813,11 @@ public static partial class DestructionNetProtocol
 
     // ------------------------------------------------------------------ Type 23: Detonation (cosmetic)
 
-    public static byte[] EncodeDetonation(in NetStructureDetonation detonation)
-    {
-        byte[] data = new byte[DetonationPacketSize];
-        Span<byte> span = data;
-        span[0] = TypeStructDetonation;
-        span[1] = ProtocolVersion;
-        span[2] = detonation.IsEcef ? FlagDetonationEcef : (byte)0;
-        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(3), detonation.Position.X);
-        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(11), detonation.Position.Y);
-        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(19), detonation.Position.Z);
-        BinaryPrimitives.WriteSingleLittleEndian(span.Slice(27), detonation.DamageRadiusM);
-        BinaryPrimitives.WriteSingleLittleEndian(span.Slice(31), detonation.ExplosiveMassKg);
-        return data;
-    }
+    public static byte[] EncodeDetonation(in NetStructureDetonation detonation) =>
+        EncodeDetonationV2(in detonation);
 
-    public static bool TryDecodeDetonation(ReadOnlySpan<byte> data, out NetStructureDetonation detonation)
-    {
-        detonation = default;
-        if (data.Length != DetonationPacketSize
-            || data[0] != TypeStructDetonation
-            || data[1] != ProtocolVersion)
-        {
-            return false;
-        }
-
-        byte flags = data[2];
-        if ((flags & ~FlagDetonationEcef) != 0)
-        {
-            return false;
-        }
-
-        double x = BinaryPrimitives.ReadDoubleLittleEndian(data.Slice(3));
-        double y = BinaryPrimitives.ReadDoubleLittleEndian(data.Slice(11));
-        double z = BinaryPrimitives.ReadDoubleLittleEndian(data.Slice(19));
-        float radius = BinaryPrimitives.ReadSingleLittleEndian(data.Slice(27));
-        float mass = BinaryPrimitives.ReadSingleLittleEndian(data.Slice(31));
-
-        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z)
-            || !float.IsFinite(radius) || !float.IsFinite(mass)
-            || radius < 0.0f || mass < 0.0f)
-        {
-            return false;
-        }
-
-        detonation = new NetStructureDetonation
-        {
-            Position = new Vec3(x, y, z),
-            DamageRadiusM = radius,
-            ExplosiveMassKg = mass,
-            IsEcef = (flags & FlagDetonationEcef) != 0,
-        };
-        return true;
-    }
+    public static bool TryDecodeDetonation(ReadOnlySpan<byte> data, out NetStructureDetonation detonation) =>
+        TryDecodeDetonationV2(data, out detonation);
 
     // ------------------------------------------------------------------ Type 24: Compat handshake
 

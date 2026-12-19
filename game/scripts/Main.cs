@@ -98,6 +98,7 @@ public partial class Main : Node3D
     private AircraftVisual _aircraft = null!;
     private DamageSmoke _playerSmoke = null!;
     private EngineAudio _audio = null!;
+    private DetonationAudio? _detonationAudio;
     private CombatVisual _combat = null!;
     private StoreVisual _storeVisual = null!;
     private CockpitPanel _cockpitPanel = null!;
