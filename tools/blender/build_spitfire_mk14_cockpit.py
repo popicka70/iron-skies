@@ -1771,12 +1771,13 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
     if pane_n.y > 0:
         pane_n = -pane_n  # inward toward pilot (-Y, -Z)
 
-    # Thick laminated bottle-green bulletproof glass polished edges (`CockpitArmourEdge`)
+    # Thick laminated bottle-green bulletproof glass polished edges (`CockpitArmourEdge`),
+    # omitting top edge i==2 so no flat straight glass plank cuts chord-wise under curved Hood slim alloy bow.
     inner_glass = [Vector(v) + pane_n * 0.020 for v in corners]
     g_center = sum(inner_glass, Vector((0, 0, 0))) / 4.0
     inner_chamfer = [p + (g_center - p).normalized() * 0.004 for p in inner_glass]
     c.mesh("Armour polished edges", [*corners, *inner_chamfer],
-           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], "armour_edge", smooth=False)
+           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in (0, 1, 3)], "armour_edge", smooth=False)
 
     # 3. Cast/extruded alloy armoured windscreen frame + darker inner flange + rubber glazing bead + hex bolts
     # Section width 26 mm, depth 22 mm (well inside 45 mm / 35 mm limits!)
@@ -1794,16 +1795,20 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
         (-0.0014, 0.0045), (-0.0026, 0.0032),
     ]
     ws_center = Vector((0.0, (WS_FOOT_Y + HOOD_BOW_Y) * 0.5, 0.745))
-    for i in range(4):
+    # Omit redundant straight horizontal top bar (i == 2) that collided through curved Hood slim alloy bow
+    # at y = HOOD_BOW_Y; cleanly tuck A-pillar tops (i == 1, 3) into the bow arch.
+    for i in (0, 1, 3):
         a = Vector(corners[i])
         b = Vector(corners[(i + 1) % 4])
-        n_seg = 10 if i == 2 else 6
+        if i == 1:
+            b = b.lerp(a, 0.018)
+        elif i == 3:
+            a = a.lerp(b, 0.018)
+        n_seg = 6
         pts_edge, pts_seal = [], []
         for k in range(n_seg + 1):
             t = k / n_seg
             p = a.lerp(b, t)
-            if i == 2:
-                p = snap_to_bvh(p, ws_bvh)
             pts_edge.append(p)
             to_c = ws_center - p
             to_c_plane = (to_c - pane_n * to_c.dot(pane_n)).normalized()
@@ -1817,9 +1822,13 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
             bp = pts_edge[int(round(f * n_seg))] + pane_n * 0.0225
             c.disk("Windscreen hex bolt", bp, .0034, .0040, "alloy", 6, tuple(pane_n))
 
-    # 4. Internal streamlined Spitfire rear-view mirror with live UV-mapped MirrorPane inside upper bow
-    mir_y, mir_z = HOOD_BOW_Y + 0.018, c_tr.z - 0.042
-    c.box("Mirror mounting stem", (0.0, mir_y + 0.004, c_tr.z - 0.018), (.014, .012, .048), "frame", .002)
+    # 4. Internal streamlined Spitfire rear-view mirror with live UV-mapped MirrorPane mounted directly to upper bow
+    bow_crown_z = float(bow_ring[len(bow_ring) // 2][2])
+    mir_y, mir_z = HOOD_BOW_Y + 0.002, c_tr.z - 0.042
+    stem_bot = mir_z + 0.010
+    stem_top = bow_crown_z - 0.006
+    c.box("Mirror mounting stem", (0.0, HOOD_BOW_Y, 0.5 * (stem_bot + stem_top)),
+          (.014, .012, max(0.020, stem_top - stem_bot)), "frame", .002)
     c.box("Mirror housing", (0.0, mir_y, mir_z), (.094, .022, .032), "frame", .008,
           rotation=(math.radians(-6), 0, 0), smooth=True)
     c.box("Mirror bezel rim", (0.0, mir_y - .0095, mir_z), (.078, .003, .023), "black", .001,
@@ -1867,12 +1876,12 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
             in_n = (arch_ctr - p).normalized()
             hood_frame_parts.append(c.rivet("Hood bow rivet", tuple(p + in_n * 0.0176), tuple(in_n), .0025, "alloy"))
 
-    # 6. Perspex side quarter-lights snapped directly to Canopy (ws_bvh) + chamfered frames + C-channel tracks
+    # 6. Perspex side quarter-lights snapped directly to Canopy (ws_bvh) + slim flush sill lip + C-channel tracks
     quarter_prof = [
-        (-0.0095, 0.000), (0.0095, 0.000),
-        (0.0105, 0.004), (0.0105, 0.013),
-        (0.0075, 0.015), (-0.0075, 0.015),
-        (-0.0105, 0.013), (-0.0105, 0.004),
+        (-0.0055, 0.000), (0.0055, 0.000),
+        (0.0062, 0.0025), (0.0062, 0.0075),
+        (0.0044, 0.0088), (-0.0044, 0.0088),
+        (-0.0062, 0.0075), (-0.0062, 0.0025),
     ]
     track_prof = [
         (-0.009, 0.000), (0.009, 0.000),
@@ -1913,23 +1922,17 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
             ribs.append(row)
         quarters.append(c.skin("Perspex quarter", ribs, "glass", smooth=True))
 
-        # Quarter-light sill & rear header extrusions
+        # Slim flush quarter-light sill extrusion along cowling lip (NO floating front_edge hoop in mid-air!)
         sill_edge = [row[0] for row in ribs]
-        front_edge = list(ribs[0])
+        sill_in_n = Vector((-s * 0.65, -0.10, -0.75)).normalized()
         c.swept_section(
             "Windscreen quarter extrusion", sill_edge, quarter_prof,
-            lambda _p, sg=s: Vector((-sg * 0.85, -0.10, -0.50)).normalized(),
-            "frame", split_deg=30.0,
-        )
-        c.swept_section(
-            "Windscreen quarter extrusion", front_edge, quarter_prof,
-            lambda _p, sg=s: Vector((-sg * 0.50, -0.80, -0.35)).normalized(),
+            lambda _p, n=sill_in_n: n,
             "frame", split_deg=30.0,
         )
         for ri in range(3, len(sill_edge) - 3, 5):
             ep = Vector(sill_edge[ri])
-            in_n = Vector((-s * 0.85, -0.10, -0.50)).normalized()
-            c.rivet("Quarter frame rivet", tuple(ep + in_n * 0.0155), tuple(in_n), .0024, "alloy")
+            c.rivet("Quarter frame rivet", tuple(ep + sill_in_n * 0.0090), tuple(sill_in_n), .0022, "alloy")
 
         # C-channel sliding hood guide track along the sill + animated runner shoes
         track_pts = [ring[0 if s > 0 else -1] for ring in hood_rings]

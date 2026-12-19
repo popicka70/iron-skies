@@ -1807,7 +1807,7 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
     outer_glass = [Vector(v) + (ws_mid - Vector(v)).normalized() * 0.008 + pane_n * 0.002 for v in armour_corners]
     inner_glass = [p + pane_n * 0.020 + (ws_mid - p).normalized() * 0.004 for p in outer_glass]
     c.mesh("Armour polished edges", [*outer_glass, *inner_glass],
-           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], "armour_edge", smooth=False)
+           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in (0, 1, 3)], "armour_edge", smooth=False)
 
     # Heavy machined windscreen armour extrusion (`Windscreen armour extrusion*` & `Windscreen sealing strip*` in TOML)
     rebate_prof = [
@@ -1817,22 +1817,27 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
         (-0.0048, 0.022), (-0.0075, 0.019),
         (-0.0110, 0.014), (-0.0120, 0.004),
     ]
+    foot_rebate_prof = [(u * 0.72, v * 0.72) for u, v in rebate_prof]
     seal_prof = [(-0.0028, 0.000), (0.0028, 0.000), (0.0028, 0.004), (-0.0028, 0.004)]
-    for i in range(4):
+    # Frame bottom foot (0) and side A-pillars (1, 3); omit straight top chord (2) so the
+    # curved `fore_bow` (`Hood slim alloy bow`) forms one clean Hawker windscreen arch (no double bar/slit).
+    for i in (0, 1, 3):
         a = Vector(armour_corners[i])
         b = Vector(armour_corners[(i + 1) % 4])
         pts_edge = [a.lerp(b, k / 6) for k in range(7)]
+        prof_i = foot_rebate_prof if i == 0 else rebate_prof
         c.swept_section(
-            "Windscreen armour extrusion", pts_edge, rebate_prof,
+            "Windscreen armour extrusion", pts_edge, prof_i,
             lambda _p: pane_n, "frame", split_deg=24.0,
             flange_mat="flange", flange_edges=(6, 7, 8),
         )
         seal_pts = [p + pane_n * 0.003 for p in pts_edge]
         c.swept_section("Windscreen sealing strip", seal_pts, seal_prof,
                         lambda _p: pane_n, "rubber", split_deg=35.0)
-        for t in (.20, .50, .80):
-            bp = a.lerp(b, t) + pane_n * 0.022
-            c.disk("Windscreen hex bolt", bp, .0034, .0038, "alloy", 6, tuple(pane_n))
+        if i in (1, 3):
+            for t in (.20, .50, .80):
+                bp = a.lerp(b, t) + pane_n * 0.022
+                c.disk("Windscreen hex bolt", bp, .0034, .0038, "alloy", 6, tuple(pane_n))
 
     # 2. Blown Teardrop Sliding Hood (`HoodPane`) + Curved Perspex Quarter Panes (`QuarterPanes` -> `Perspex quarter*`)
     hood_ys = [rear_y + i * (bow_y - rear_y) / 54.0 for i in range(55)]
@@ -1936,20 +1941,17 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
         for p in pts[4:-4:8]:
             c.screw((p[0] - side * 0.013, p[1], p[2] + 0.002), .0028, (-side, 0, 1))
 
-        # Windscreen quarter sill & shoulder extrusions (`Windscreen quarter sill*`, `Windscreen quarter shoulder*`)
+        # Windscreen quarter sill extrusion (`Windscreen quarter sill*`; A-pillars are already framed cleanly above)
         c.swept_section(
             "Windscreen quarter sill", q_sills[side], sill_prof,
             lambda _p, s=side: Vector((-s * 0.78, 0.0, -0.62)).normalized(),
             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
         )
-        c.swept_section(
-            "Windscreen quarter shoulder", q_shoulders[side], shoulder_prof,
-            lambda _p: pane_n, "frame", split_deg=26.0,
-        )
 
-    # Slim interior rear-view mirror mounted cleanly under windscreen top bow
+    # Slim interior rear-view mirror mounted cleanly under curved windscreen top bow (`fore_bow` crown)
+    crown_z = float(fore_bow[len(fore_bow) // 2][2])
     bz_mir = float(c_tl.z)
-    c.rod("Mirror stem", (0.0, bow_y - .005, bz_mir - .010), (0.0, bow_y - .022, bz_mir - .030), .0045, "steel", 12)
+    c.rod("Mirror stem", (0.0, bow_y - .002, crown_z - .006), (0.0, bow_y - .022, bz_mir - .030), .0045, "steel", 12)
     c.box("Mirror housing", (0.0, bow_y - .024, bz_mir - .034), (.082, .016, .026), "frame", .005)
     c.box("Mirror glass", (0.0, bow_y - .033, bz_mir - .034), (.074, .005, .020), "mirror", .002)
 
@@ -2153,7 +2155,9 @@ def build_panel_and_sight(c: TempestShowcaseCockpit, armour_corners) -> None:
     c.strip("Compass lubber index", tuple(p8_ctr + p8_n * .006 + p8_up * .028),
             tuple(p8_ctr + p8_n * .006 + p8_up * .038), .0024, .0024, "ink")
 
-    # 7. Signature Heavy Black Hawker Tubular Crash-Arch & Twin Internal Windscreen V-Braces!
+    # 7. Signature Heavy Black Hawker Tubular Gunsight Crossbar & Short Forward Coaming Stays
+    # Real Hawker bubbletop photos & IL-2 Tempest V prove ZERO tubes rise across the windscreen glass;
+    # the crossbar is braced forward into the upper panel/coaming bulkhead strictly below the glass.
     arch_pts = []
     for k in range(21):
         t = -1.0 + 2.0 * k / 20.0
@@ -2162,16 +2166,12 @@ def build_panel_and_sight(c: TempestShowcaseCockpit, armour_corners) -> None:
         az = 0.610 - 0.088 * (abs(t) ** 2.1)
         arch_pts.append((ax, ay, az))
     c.tube("Hawker windscreen crash arch", arch_pts, .0135, "tubular", 4)
-    c_tr = Vector(armour_corners[2])
-    c_tl = Vector(armour_corners[3])
     for side in (-1, 1):
         a_lo = (side * .082, .508, .605)
-        corner_top = c_tr if side > 0 else c_tl
-        a_hi = (corner_top.x - side * 0.014, corner_top.y + 0.016, corner_top.z - 0.018)
-        c.rod("Hawker windscreen V-brace", a_lo, a_hi, .0088, "tubular", 14)
+        a_fwd = (side * .092, .572, .616)
+        c.rod("Hawker crossbar forward stay", a_lo, a_fwd, .0078, "tubular", 14)
         c.disk("Crash arch gusset collar", a_lo, .0155, .020, "frame", 14, (1, 0, 0))
-        c.rod("V-brace upper lug", a_hi, (corner_top.x - side * 0.008, corner_top.y + 0.012, corner_top.z - 0.012),
-              .0105, "frame", 10)
+        c.box("Crossbar stay foot", a_fwd, (.022, .024, .022), "frame", .003)
         c.box("Crash arch foot", (side * .308, .542, .522), (.028, .034, .032), "frame", .004)
 
     # 8. Shared Ferranti G.G.S. Mk IID Gyro Gunsight + Sculpted DCushion on Crash-Arch Crest (eye-aligned, 0 reticle clip!)
