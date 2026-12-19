@@ -392,10 +392,8 @@ public sealed partial class AircraftVisual : Node3D
                         {
                             float minZ = Mathf.Min(a.Z, Mathf.Min(b.Z, c.Z));
                             float maxZ = Mathf.Max(a.Z, Mathf.Max(b.Z, c.Z));
-                            bool aboveSill = a.Y >= B25jCockpitSillY(a.Z) - 0.015f
-                                && b.Y >= B25jCockpitSillY(b.Z) - 0.015f
-                                && c.Y >= B25jCockpitSillY(c.Z) - 0.015f;
-                            dropB25j = minZ >= -3.520f && maxZ <= -2.120f && aboveSill;
+                            float minY = Mathf.Min(a.Y, Mathf.Min(b.Y, c.Y));
+                            dropB25j = minZ >= -3.455f && maxZ <= -2.065f && minY >= 1.055f;
                         }
                         if (dropB25j)
                         {
@@ -474,18 +472,5 @@ public sealed partial class AircraftVisual : Node3D
         if (y <= 3.25f) return Mathf.Lerp(-0.041f, -0.050f, (y - 2.63f) / 0.62f);
         if (y <= 3.60f) return Mathf.Lerp(-0.050f, -0.066f, (y - 3.25f) / 0.35f);
         return -1.200f;
-    }
-
-    /// <summary>Piecewise-linear side-window and windscreen sill height (Godot Y) along the B-25J flight deck (Godot Z).</summary>
-    private static float B25jCockpitSillY(float zGodot)
-    {
-        // Matches exact ExteriorStatic fuselage ring meridian [j=0/8] (Blender Y = -zGodot -> Z_sill):
-        // (2.128..2.919, ~0.994..1.004), (3.117, 0.968), (3.315, 0.882), (3.513, 0.778)
-        float y = -zGodot;
-        if (y <= 2.919f) return 0.994f;
-        if (y <= 3.117f) return Mathf.Lerp(0.994f, 0.968f, (y - 2.919f) / 0.198f);
-        if (y <= 3.315f) return Mathf.Lerp(0.968f, 0.882f, (y - 3.117f) / 0.198f);
-        if (y <= 3.513f) return Mathf.Lerp(0.882f, 0.778f, (y - 3.315f) / 0.198f);
-        return 0.778f;
     }
 }

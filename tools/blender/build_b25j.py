@@ -102,7 +102,7 @@ RUDDER_HINGE_S = 15.00
 TAIL_TURRET_S = 15.45
 FUSELAGE_END_S = 16.05
 
-# Exact fuselage curves (preserved verbatim for 100% hero-cockpit & blueprint compatibility!)
+    # Exact fuselage curves: 1.435 m max real width, stepped nose/greenhouse crown (matches profiles.json)!
 FUSELAGE_TOP = BP.top_curve(
     windows=[
         (_y(0.0), _y(3.75)),
@@ -115,10 +115,10 @@ FUSELAGE_TOP = BP.top_curve(
         (_y(0.25), _z(-0.195)), (_y(0.50), _z(-0.055)),
         (_y(0.75), _z(0.035)), (_y(1.00), _z(0.115)),
         (_y(1.50), _z(0.205)), (_y(2.00), _z(0.245)),
-        (_y(2.20), _z(0.32)), (_y(2.60), _z(0.55)),
-        (_y(3.00), _z(0.595)), (_y(3.50), _z(0.595)),
-        (_y(3.75), _z(0.595)), (_y(4.00), _z(0.595)),
-        (_y(4.25), _z(0.595)), (_y(5.25), _z(0.665)),
+        (_y(2.20), _z(0.265)), (_y(2.50), _z(0.655)),
+        (_y(3.00), _z(0.655)), (_y(3.65), _z(0.655)),
+        (_y(4.00), _z(0.655)),
+        (_y(4.25), _z(0.655)), (_y(5.25), _z(0.665)),
         (_y(5.55), _z(0.585)), (_y(5.85), _z(0.565)),
         (_y(6.30), _z(0.535)), (_y(8.0), _z(0.535)),
         (_y(10.0), _z(0.445)), (_y(12.0), _z(0.305)),
@@ -145,21 +145,20 @@ FUSELAGE_BOTTOM = BP.bottom_curve(
     radius=2,
 )
 FUSELAGE_HALF_WIDTH = BP.half_width_curve(
-    windows=[(_y(4.20), _y(8.80)), (_y(13.00), _y(15.60))],
+    windows=[(_y(1.50), _y(8.80)), (_y(13.00), _y(15.60))],
     anchors=[
         (_y(0.0), 0.03), (_y(0.5), 0.50), (_y(1.0), 0.60),
-        (_y(1.5), 0.67), (_y(2.0), 0.775), (_y(3.0), 0.82),
-        (_y(4.0), 0.955), (_y(4.20), 0.94), (_y(8.80), 0.75),
-        (_y(9.50), 0.785), (_y(10.5), 0.725), (_y(11.5), 0.655),
+        (_y(1.5), 0.66), (_y(2.0), 0.715), (_y(3.0), 0.735),
+        (_y(4.0), 0.745), (_y(4.20), 0.745), (_y(8.80), 0.735),
+        (_y(9.50), 0.765), (_y(10.5), 0.725), (_y(11.5), 0.655),
         (_y(12.5), 0.575), (_y(13.0), 0.53), (_y(15.60), 0.15),
         (_y(FUSELAGE_END_S), 0.04),
     ],
     radius=2,
 )
 CANOPY_TOP = Curve([
-    (_y(2.10), _z(0.30)), (_y(2.30), _z(0.46)), (_y(2.55), _z(0.60)),
-    (_y(2.85), _z(0.70)), (_y(3.15), _z(0.76)), (_y(3.45), _z(0.78)),
-    (_y(3.70), _z(0.68)), (_y(3.90), _z(0.58)),
+    (_y(2.10), _z(0.265)), (_y(2.45), _z(0.670)), (_y(2.85), _z(0.675)),
+    (_y(3.30), _z(0.675)), (_y(3.65), _z(0.665)), (_y(3.85), _z(0.655)),
 ])
 
 # Must stay 28 to match exact ExteriorStatic fuselage ring meridians in b25j_cockpit.glb & AircraftVisual.cs!
@@ -478,77 +477,172 @@ def build_m2_gun(prefix: str, p0: tuple[float, float, float], p1: tuple[float, f
 # ---------------------------------------------------------------------------
 
 
+def _open_grid(name: str, grid: list[list[tuple[float, float, float]]], collection, mat,
+               smooth: bool = False, split_angle_deg: float = 45.0):
+    """Build an open non-wrapping quad sheet from a rows x cols grid of points."""
+    nr = len(grid)
+    nc = len(grid[0])
+    verts = [pt for row in grid for pt in row]
+    faces = [
+        (r * nc + c, r * nc + c + 1, (r + 1) * nc + c + 1, (r + 1) * nc + c)
+        for r in range(nr - 1)
+        for c in range(nc - 1)
+    ]
+    return mesh_object(name, verts, faces, collection, mat, smooth=smooth, split_angle_deg=split_angle_deg)
+
+
 def build_fuselage_and_cockpit(exterior, mats):
-    """Build fuselage (`ExteriorStatic`), exact hero-compatible stepped cockpit
-    greenhouse, clear B-25J bombardier nose with Norden M-9 bombsight & .50 gun,
-    and exterior-only flight deck (`CanopyFrameLegacy`, auto-hidden in cockpit view).
+    """Build fuselage (`ExteriorStatic`), true stepped flat-faceted B-25J V-windscreen
+    & full-height sliding-window greenhouse, watertight hull seals, clear B-25J bombardier
+    nose with Norden M-9 bombsight & .50 gun, and exterior-only flight deck (`CanopyFrameLegacy`).
     """
-    # 1. Fuselage airframe: uses the EXACT original station spacing from s >= 1.99
-    # to s <= 15.46 so EVERY cockpit-zone ring (8 exact arch stations:
-    # Y = 3.513, 3.315, 3.117, 2.919, 2.721, 2.524, 2.326, 2.128, 28 segments) is
-    # 100% bit-for-bit identical to b25j_cockpit.glb & AircraftVisual.cs!
-    # Forward of s = 1.999 is the clear Plexiglas B-25J bombardier nose;
-    # aft of s = 15.456 is the glazed Bell M-6/M-7 tail turret.
+    # 1. Fuselage airframe (forward of s = 1.999 is the clear Plexiglas bombardier nose;
+    #    aft of s = 15.456 is the glazed tail turret). Include exact cockpit boundary
+    #    stations s=2.25 (Y=3.46) and s=3.65 (Y=2.06), then open the cockpit deck cleanly.
     all_sts = stations(0.02, FUSELAGE_END_S, 0.20)
-    body_sts = [st for st in all_sts if 1.99 <= st <= 15.46]
+    body_sts = sorted({round(st, 4) for st in all_sts if 1.99 <= st <= 15.46} | {2.25, 3.65})
     rings = [section_ring(_y(st)) for st in body_sts]
     fuse = loft("Fuselage", rings, exterior, mats["airframe"],
                 cap_start=True, cap_end=True, split_angle_deg=32.0)
+
+    bm = bmesh.new()
+    bm.from_mesh(fuse.data)
+    drop_faces = [
+        f for f in bm.faces
+        if 2.065 <= f.calc_center_median().y <= 3.455 and f.calc_center_median().z >= 0.960
+    ]
+    if drop_faces:
+        bmesh.ops.delete(bm, geom=drop_faces, context="FACES")
+        bm.to_mesh(fuse.data)
+    bm.free()
     set_part_tag(fuse, 0)
 
-    # 2. Exact Stepped Cockpit Greenhouse (Windscreen + CanopyGlass + frames)
-    # Kept inside `ExteriorStatic` with exact coordinates and exact material names
-    # (`glass`, `frame`) for 100% b25j_cockpit.glb & AircraftVisual.cs compatibility!
-    s_low, s_high = WINDSCREEN_S
-    y_low, y_high = _y(s_low), _y(s_high)
-    width_low, _, _, _ = fuselage_station_at(y_low)
-    width_high, _, _, _ = fuselage_station_at(y_high)
-    low_w = min(0.60, width_low * 0.80)
-    high_w = min(0.54, width_high * 0.66)
-    low = [(-low_w, y_low), (0.0, y_low), (low_w, y_low)]
-    high = [(-high_w, y_high), (0.0, y_high), (high_w, y_high)]
-    verts = [(x, y, upper_surface_z(y, x, 0.012)) for x, y in low + high]
-    faces = [(0, 1, 4, 3), (1, 2, 5, 4)]
-    mesh_object("Windscreen", verts, faces, exterior, mats["glass"],
-                smooth=False, split_angle_deg=50.0)
-    for label, idx in (("Centre", 1), ("SideL", 0), ("SideR", 2)):
-        a = (verts[idx][0], verts[idx][1], verts[idx][2] - 0.004)
-        b = (verts[idx + 3][0], verts[idx + 3][1], verts[idx + 3][2] - 0.004)
-        cylinder_between(f"WindscreenPost{label}", a, b, 0.020, exterior, mats["frame"], vertices=6)
-    for name, pts in (("WindscreenSill", low), ("WindscreenHeader", high)):
-        tube_from_points(name, [(x, y, upper_surface_z(y, x, 0.006)) for x, y in pts],
-                         0.016, exterior, mats["frame"], resolution=0)
+    # 2. Stepped 5x7 Flat-Faceted B-25J V-Windscreen & Vertical-Mullion Greenhouse
+    # Columns j=0..6: stbd sill (0), stbd roof corner (1), stbd V-post (2), center spine (3),
+    #                 port V-post (4), port roof corner (5), port sill (6).
+    y_aft = _y(3.65)  # 2.060
+    x_aft_sill = abs(fuselage_side_x(y_aft, 0.995, 1.0, offset=0.0))
+    canopy_grid = [
+        # Row 0: Stepped V-windscreen foot above low nose top
+        [
+            (+0.625, 3.080, 0.995), (+0.585, 3.225, 1.002), (+0.395, 3.330, 1.015),
+            (0.000, 3.450, 1.040),
+            (-0.395, 3.330, 1.015), (-0.585, 3.225, 1.002), (-0.625, 3.080, 0.995),
+        ],
+        # Row 1: Upright ~32 deg V-windscreen header bow
+        [
+            (+0.630, 3.040, 0.995), (+0.575, 3.040, 1.385), (+0.365, 3.120, 1.418),
+            (0.000, 3.190, 1.440),
+            (-0.365, 3.120, 1.418), (-0.575, 3.040, 1.385), (-0.630, 3.040, 0.995),
+        ],
+        # Row 2: Forward sliding-window vertical mullion (Y = 2.720)
+        [
+            (+0.635, 2.720, 0.995), (+0.575, 2.720, 1.385), (+0.335, 2.720, 1.425),
+            (0.000, 2.720, 1.445),
+            (-0.335, 2.720, 1.425), (-0.575, 2.720, 1.385), (-0.635, 2.720, 0.995),
+        ],
+        # Row 3: Aft sliding-window / skylight rear mullion (Y = 2.380)
+        [
+            (+0.640, 2.380, 0.995), (+0.575, 2.380, 1.385), (+0.335, 2.380, 1.425),
+            (0.000, 2.380, 1.442),
+            (-0.335, 2.380, 1.425), (-0.575, 2.380, 1.385), (-0.640, 2.380, 0.995),
+        ],
+        # Row 4: Aft greenhouse bulkhead bow meeting dorsal fuselage (Y = 2.060)
+        [
+            (+x_aft_sill, y_aft, 0.995), (+0.560, y_aft, 1.382), (+0.330, y_aft, 1.418),
+            (0.000, y_aft, 1.430),
+            (-0.330, y_aft, 1.418), (-0.560, y_aft, 1.382), (-x_aft_sill, y_aft, 0.995),
+        ],
+    ]
 
-    # Pilot's canopy over the cockpit, following CANOPY_TOP (exact coordinates!)
-    c_sts = stations(s_high, CANOPY_REAR_S, 0.20)
-    c_rings = []
-    for st in c_sts:
-        y = _y(st)
-        width, top, _, _ = fuselage_station_at(y)
-        ctop = CANOPY_TOP(y)
-        c_rings.append([
-            (width * 0.78 * math.cos(math.pi * i / 10), y, top + (ctop - top) * math.sin(math.pi * i / 10))
-            for i in range(11)
+    # Glazing panels (`mats["glass"]`):
+    # - Windscreen & quarter panes (Row 0..1, all cols)
+    # - Full-height port & starboard side windows (Row 1..4, j=0..1 and j=5..6)
+    # - Twin overhead skylight panels (Row 1..3, j=1..2, 2..3, 3..4, 4..5; Row 3..4 is solid painted roof)
+    glass_parts = []
+    glass_parts.append(_open_grid("Windscreen", canopy_grid[0:2], exterior, mats["glass"], smooth=False))
+    glass_parts.append(_open_grid("SideGlassR", [r[0:2] for r in canopy_grid[1:5]], exterior, mats["glass"], smooth=False))
+    glass_parts.append(_open_grid("SideGlassL", [r[5:7] for r in canopy_grid[1:5]], exterior, mats["glass"], smooth=False))
+    glass_parts.append(_open_grid("OverheadSkylights", [r[1:6] for r in canopy_grid[1:4]], exterior, mats["glass"], smooth=False))
+    join_meshes("CanopyGlass", glass_parts, exterior)
+
+    # Solid painted canopy roof spine & aft roof deck (`mats["frame"]` -> cut away in cockpit view!)
+    _open_grid("CanopyRoofAftDeck", [r[1:6] for r in canopy_grid[3:5]], exterior, mats["frame"], smooth=False)
+    spine_grid = []
+    for r in range(1, 4):
+        p_c = canopy_grid[r][3]
+        p_r = canopy_grid[r][2]
+        p_l = canopy_grid[r][4]
+        spine_grid.append([
+            (p_c[0] + 0.055, p_c[1], p_c[2] - 0.002),
+            p_c,
+            (p_c[0] - 0.055, p_c[1], p_c[2] - 0.002),
         ])
-    loft("CanopyGlass", c_rings, exterior, mats["glass"],
-         cap_start=False, cap_end=False, split_angle_deg=55.0)
-    for st in (s_high + 0.25, s_high + 0.75, CANOPY_REAR_S - 0.10):
-        y = _y(st)
-        width, top, _, _ = fuselage_station_at(y)
-        ctop = CANOPY_TOP(y)
-        pts = [
-            (width * 0.80 * math.cos(math.pi * i / 10), y, top + (ctop - top) * math.sin(math.pi * i / 10))
-            for i in range(11)
-        ]
-        tube_from_points(f"CanopyBow{st:.2f}", pts, 0.016, exterior, mats["frame"], resolution=0)
-    for side in (-1.0, 1.0):
-        pts = []
-        for st in c_sts:
-            y = _y(st)
-            width, top, _, _ = fuselage_station_at(y)
-            pts.append((side * width * 0.78, y, top + 0.05))
-        tube_from_points(f"CanopyRail{'L' if side < 0 else 'R'}", pts, 0.014,
-                         exterior, mats["frame"], resolution=0)
+    _open_grid("CanopyRoofSpineDeck", spine_grid, exterior, mats["frame"], smooth=False)
+
+    # Exterior greenhouse structural mullions, header/aft bows, sill tracks & eaves (`mats["frame"]`)
+    for col, tag in ((0, "SillR"), (1, "RoofCornerR"), (2, "VPostR"), (3, "Spine"),
+                     (4, "VPostL"), (5, "RoofCornerL"), (6, "SillL")):
+        pts = [canopy_grid[r][col] for r in range(0, 2 if col in (2, 4) else 5)]
+        if col == 3:
+            pts = [
+                (p[0], p[1] + 0.014, p[2] + 0.009) if r < 2 else (p[0], p[1], p[2] + 0.006)
+                for r, p in enumerate(pts)
+            ]
+        rad = 0.012 if col == 3 else (0.015 if col in (2, 4) else 0.013)
+        tube_from_points(f"CanopyRail{tag}", pts, rad, exterior, mats["frame"], resolution=0)
+    for r_idx, r_name in ((0, "WindscreenFoot"), (1, "WindscreenHeader"),
+                          (2, "SideMullionFwd"), (3, "SideMullionAft"), (4, "AftCrownBow")):
+        pts = canopy_grid[r_idx] if r_idx in (0, 1, 4) else None
+        if pts is not None:
+            tube_from_points(f"CanopyBow{r_name}", pts, 0.016, exterior, mats["frame"], resolution=0)
+        else:
+            # Vertical side window mullions + overhead skylight ribs (NO horizontal bar across windows!)
+            tube_from_points(f"{r_name}R", canopy_grid[r_idx][0:2], 0.014, exterior, mats["frame"], resolution=0)
+            tube_from_points(f"{r_name}Top", canopy_grid[r_idx][1:6], 0.014, exterior, mats["frame"], resolution=0)
+            tube_from_points(f"{r_name}L", canopy_grid[r_idx][5:7], 0.014, exterior, mats["frame"], resolution=0)
+
+    # Watertight hull seals in `mats["airframe"]` (tagged 0 for 4K PBR exterior camo bake!)
+    # A. Forward nose cowl bridge from s=2.00 (Y=3.71) back onto Row 0 V-windscreen foot
+    y_nose = _y(2.00)
+    nose_top_row = []
+    nose_low_row = []
+    xs_nose = (0.640, 0.560, 0.370, 0.0, -0.370, -0.560, -0.640)
+    for xn in xs_nose:
+        nx = fuselage_side_x(y_nose, 0.72, 1.0 if xn >= 0 else -1.0, offset=0.0) if abs(xn) > 0.60 else xn
+        nose_top_row.append((nx, y_nose, min(upper_surface_z(y_nose, nx, 0.002), 1.015)))
+    bridge_mid = [
+        tuple((Vector(a) + Vector(b)) * 0.5 + Vector((0.0, 0.0, -0.004)))
+        for a, b in zip(nose_top_row, canopy_grid[0])
+    ]
+    bridge_low_r = [(fuselage_side_x(y, 0.70, 1.0, offset=0.002), y, 0.70) for y in (y_nose, 3.38, 3.08)]
+    cowl_bridge = _open_grid("CanopyCowlBridge", [nose_top_row, bridge_mid, canopy_grid[0]],
+                             exterior, mats["airframe"], smooth=True, split_angle_deg=35.0)
+    set_part_tag(cowl_bridge, 0)
+
+    # B. Watertight deep sill skirts closing Row 0..4 outer edges down below fuselage cut line (z=0.65)
+    for side, col, sname in ((1.0, 0, "R"), (-1.0, 6, "L")):
+        s_top = [canopy_grid[r][col] for r in range(5)]
+        s_mid = [(fuselage_side_x(p[1], 0.85, side, offset=0.002), p[1], 0.85) for p in s_top]
+        s_bot = [(fuselage_side_x(p[1], 0.65, side, offset=0.000), p[1], 0.65) for p in s_top]
+        sill_obj = _open_grid(f"CanopySillDeck{sname}",
+                              [s_top, s_mid, s_bot] if side > 0 else [s_bot, s_mid, s_top],
+                              exterior, mats["airframe"], smooth=True, split_angle_deg=35.0)
+        set_part_tag(sill_obj, 0)
+
+    # C. Watertight aft cabin bulkhead sealing Row 4 canopy contour down to z=0.65 at Y=2.060
+    aft_ring_pts = (
+        [(fuselage_side_x(y_aft, 0.65, 1.0, offset=0.0), y_aft, 0.65),
+         (fuselage_side_x(y_aft, 0.85, 1.0, offset=0.0), y_aft, 0.85)]
+        + canopy_grid[4]
+        + [(fuselage_side_x(y_aft, 0.85, -1.0, offset=0.0), y_aft, 0.85),
+           (fuselage_side_x(y_aft, 0.65, -1.0, offset=0.0), y_aft, 0.65)]
+    )
+    aft_back = [(p[0] * 0.995, y_aft - 0.045, p[2] - 0.002) for p in aft_ring_pts]
+    aft_in = [(p[0] * 0.92, y_aft + 0.010, max(0.65, p[2] - 0.025)) for p in aft_ring_pts]
+    aft_seal = loft("AftCabinSealBulkhead", [aft_back, aft_ring_pts, aft_in],
+                    exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=35.0)
+    set_part_tag(aft_seal, 0)
 
     # 3. Exterior-Only Flight-Deck Interior & Seated 320 Sqn Pilot / Co-Pilot
     # Placed under `CanopyFrameLegacy` (hidden automatically in hero cockpit view!)
@@ -573,49 +667,26 @@ def build_exterior_flight_deck(exterior, mats):
         "ExtPilotJacket": [],
         "ExtPilotMaeWest": [],
         "ExtPilotSkin": [],
-        "ExtCockpitGlass": [],
-        "ExtCockpitFrame": [],
     }
 
-    # Flush curved cockpit side windows cleanly tucked on the canopy flanks (fixing old roof-box bug!)
-    for sign, side in ((-1.0, "L"), (1.0, "R")):
-        def _side_win_pt(u, v, sign=sign, off=0.008):
-            s_p = 2.62 + 0.92 * u
-            y_p = _y(s_p)
-            _, top_p, _, _ = fuselage_station_at(y_p)
-            z_p = top_p - 0.30 + 0.24 * v
-            return (fuselage_side_x(y_p, z_p, sign, offset=off), y_p, z_p)
-
-        verts = [_side_win_pt(i / 3.0, j / 2.0) for i in range(4) for j in range(3)]
-        faces = [(i * 3 + j, i * 3 + j + 1, (i + 1) * 3 + j + 1, (i + 1) * 3 + j)
-                 for i in range(3) for j in range(2)]
-        parts_by_mat["ExtCockpitGlass"].append(
-            mesh_object(f"ExtSideWin{side}", verts, faces, exterior, mats["window"], split_angle_deg=45.0)
-        )
-        # Window perimeter & central sliding-pane divider mullion
-        for idx, edge in enumerate((verts[:3], verts[-3:], verts[::3], verts[2::3], verts[6:9])):
-            parts_by_mat["ExtCockpitFrame"].append(
-                clean_tube(f"ExtSideWinFrame{side}_{idx}", edge, 0.011, exterior, mats["frame_ext"], sides=6)
-            )
-
-    # Instrument panel, glare shield & dual throttle pedestal visible through windscreen
+    # Instrument panel, curved glare shield & dual throttle pedestal visible through stepped windscreen
     parts_by_mat["ExtCockpitDark"].append(
-        box("ExtGlareShield", (0.0, 3.16, 1.18), (0.94, 0.22, 0.042), exterior, mats["cockpit_dark"])
+        box("ExtGlareShield", (0.0, 3.16, 1.08), (0.86, 0.22, 0.036), exterior, mats["cockpit_dark"])
     )
     parts_by_mat["ExtCockpitDark"].append(
-        box("ExtInstPanel", (0.0, 3.18, 1.04), (0.98, 0.14, 0.24), exterior, mats["cockpit_dark"])
+        box("ExtInstPanel", (0.0, 3.18, 0.96), (0.90, 0.14, 0.22), exterior, mats["cockpit_dark"])
     )
     parts_by_mat["ExtCockpitDark"].append(
-        box("ExtPedestal", (0.0, 2.94, 0.98), (0.16, 0.32, 0.24), exterior, mats["cockpit_dark"])
+        box("ExtPedestal", (0.0, 2.94, 0.88), (0.16, 0.30, 0.22), exterior, mats["cockpit_dark"])
     )
     parts_by_mat["ExtCockpitInterior"].append(
-        box("ExtAftBulk", (0.0, 2.18, 1.16), (1.02, 0.06, 0.42), exterior, mats["interior"])
+        box("ExtAftBulk", (0.0, 2.09, 1.06), (1.02, 0.06, 0.56), exterior, mats["interior"])
     )
 
-    # Side-by-side Pilot (-0.27 m) & Co-Pilot (+0.27 m) sitting cleanly inside CanopyGlass
+    # Side-by-side Pilot (-0.27 m) & Co-Pilot (+0.27 m) seated cleanly aft of PILOT_EYE.y=2.550
     for sx, role in ((-0.27, "Pilot"), (0.27, "CoPilot")):
-        py = 2.58
-        sz = 0.84
+        py = 2.36
+        sz = 0.78
         parts_by_mat["ExtCockpitInterior"].append(
             box(f"Ext{role}SeatBack", (sx, py - 0.14, sz + 0.24), (0.32, 0.05, 0.40), exterior, mats["interior"])
         )
