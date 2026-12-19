@@ -1570,8 +1570,8 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
     if pane_n.y > 0:
         pane_n = -pane_n
     ws_mid = sum(outer_ws, Vector((0, 0, 0))) * 0.25
-    outer_trim = [p + (ws_mid - p).normalized() * 0.006 + pane_n * 0.004 for p in outer_ws]
-    inner_ws = [p + Vector((0.0, -0.024, 0.004)) + (ws_mid - p).normalized() * 0.003 for p in outer_trim]
+    outer_trim = [p + (ws_mid - p).normalized() * 0.005 + pane_n * 0.004 for p in outer_ws]
+    inner_ws = [p + Vector((0.0, -0.012, 0.002)) + (ws_mid - p).normalized() * 0.002 for p in outer_trim]
     c.pane("ArmourPane", [tuple(p) for p in inner_ws])
 
     armour_edge_obj = c.mesh(
@@ -1583,12 +1583,12 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
     )
     c.live.append(armour_edge_obj)
 
-    # Swept U-channel Armour rebate + hex bolts hugging the inner bulletproof glass perimeter
+    # Slim tucked U-channel Armour rebate flush inside the single windscreen frame (no doubled A-pillars)
     rebate_prof = [
-        (-0.0075, 0.0000), (0.0075, 0.0000),
-        (0.0085, 0.0032), (0.0078, 0.0110),
-        (0.0052, 0.0135), (-0.0052, 0.0135),
-        (-0.0078, 0.0110), (-0.0085, 0.0032),
+        (-0.0052, 0.0000), (0.0052, 0.0000),
+        (0.0058, 0.0024), (0.0052, 0.0075),
+        (0.0036, 0.0095), (-0.0036, 0.0095),
+        (-0.0052, 0.0075), (-0.0058, 0.0024),
     ]
     for i in range(4):
         a, b = inner_ws[i], inner_ws[(i + 1) % 4]
@@ -1596,15 +1596,9 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
         c.swept_section("Inner ArmourRebate", pts_e, rebate_prof, lambda _p: pane_n, "frame",
                         split_deg=24.0, flange_mat="flange", flange_edges=(4, 5, 6))
         for t in (.18, .50, .82):
-            bp = a.lerp(b, t) + pane_n * 0.0135
-            c.disk("Armour rebate bolt", bp, .0028, .0036, "alloy", 6, tuple(pane_n))
+            bp = a.lerp(b, t) + pane_n * 0.0095
+            c.disk("Armour rebate bolt", bp, .0024, .0030, "alloy", 6, tuple(pane_n))
 
-    # Copper windscreen anti-ice / glycol spray tubes + parked starboard lower wiper (clear of boreline)
-    for side in (-1, 1):
-        bottom, top = (inner_ws[1], inner_ws[2]) if side > 0 else (inner_ws[0], inner_ws[3])
-        on_rebate = [bottom.lerp(top, t) + pane_n * (0.0135 + 0.0046) for t in (.16, .50, .86)]
-        c.tube("Windscreen glycol defrost tube", [tuple(p) for p in on_rebate], .0046, "copper", 3)
-        c.disk("Defrost spray nozzle", tuple(on_rebate[1]), .0070, .006, "brass", 12, (0, 1, 1))
     # Interior manual windscreen wiper arm parked low/starboard on inner ArmourPane face (X = 0.00..0.18, clear of boreline)
     wiper_base = inner_ws[0].lerp(inner_ws[1], 0.50) + (inner_ws[3] - inner_ws[0]).normalized() * 0.010 + pane_n * 0.004
     wiper_tip = inner_ws[0].lerp(inner_ws[1], 0.68).lerp(inner_ws[2], 0.14) + pane_n * 0.004
@@ -1679,17 +1673,20 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
         return [tuple(v) for v in out]
 
     shadows = []
-    for name, j, prof in (
-        ("Inner WindscreenFoot", 0, light_prof),
-        ("Inner Windscreen", 1, bow_prof),
-        ("Inner SideLightFront", 2, light_prof),
-        ("Inner SideLightAft", 3, bow_prof),
-        ("Inner RearArch", 4, light_prof),
-        ("Inner RearTail", 5, light_prof),
+    # Real Mosquito FB VI (DCS & IL-2 refs):
+    # - j=1 (windscreen header, y=+1.48): top header ONLY (CrownL/CrownR) — no vertical SideL/SideR drop pillar!
+    # - j=2 (DV/blister divider, y=+1.29): side pillars ONLY (SideL/SideR) — no extra transverse roof hoop 19 cm aft!
+    for name, j, prof, active_segs in (
+        ("Inner WindscreenFoot", 0, light_prof, (("SideL", 0, 2), ("CrownL", 1, 4), ("CrownR", 3, 6), ("SideR", 5, 7))),
+        ("Inner Windscreen", 1, bow_prof, (("CrownL", 1, 4), ("CrownR", 3, 6))),
+        ("Inner SideLightFront", 2, light_prof, (("SideL", 0, 2), ("SideR", 5, 7))),
+        ("Inner SideLightAft", 3, bow_prof, (("SideL", 0, 2), ("CrownL", 1, 4), ("CrownR", 3, 6), ("SideR", 5, 7))),
+        ("Inner RearArch", 4, light_prof, (("SideL", 0, 2), ("CrownL", 1, 4), ("CrownR", 3, 6), ("SideR", 5, 7))),
+        ("Inner RearTail", 5, light_prof, (("SideL", 0, 2), ("CrownL", 1, 4), ("CrownR", 3, 6), ("SideR", 5, 7))),
     ):
         cy = rings[j][0][1]
         ctr = Vector((0.0, cy, 0.42))
-        for seg_tag, s_lo, s_hi in (("SideL", 0, 2), ("CrownL", 1, 4), ("CrownR", 3, 6), ("SideR", 5, 7)):
+        for seg_tag, s_lo, s_hi in active_segs:
             seg_pts = _subdivide_poly(rings[j][s_lo:s_hi], step=0.06)
             seg_name = f"{name}{seg_tag}"
             c.swept_section(seg_name, seg_pts, prof, lambda p, cc=ctr: (cc - p).normalized(),
@@ -1699,13 +1696,13 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
                 seal_pts = [tuple(Vector(p) + (ctr - Vector(p)).normalized() * 0.005) for p in seg_pts]
                 c.swept_section(f"{seg_name} seal", seal_pts, seal_prof,
                                 lambda p, cc=ctr: (cc - p).normalized(), "rubber", split_deg=35.0)
-        bow_pts = _subdivide_poly(rings[j], step=0.06)
-        # Dome retaining screws along main canopy bow inner flanges (skip tiny tail fairing bow)
-        if j in (1, 2, 3, 4):
-            for idx in range(2, len(bow_pts) - 2, max(2, len(bow_pts) // 7)):
-                p = Vector(bow_pts[idx])
-                in_n = (ctr - p).normalized()
-                c.screw(tuple(p + in_n * 0.022), .0028, tuple(in_n))
+            # Dome retaining screws placed strictly along authored bow segments (never over omitted spans)
+            if j in (1, 2, 3, 4) and len(seg_pts) >= 4:
+                step_s = max(2, len(seg_pts) // 3)
+                for idx in range(1, len(seg_pts) - 1, step_s):
+                    p = Vector(seg_pts[idx])
+                    in_n = (ctr - p).normalized()
+                    c.screw(tuple(p + in_n * (0.022 if prof is bow_prof else 0.018)), .0028, tuple(in_n))
 
     # Longitudinal Sill & Roof Rails segmented per bay (compact cross-section depth < 35 mm)
     for seg_name, j0, j1 in (
@@ -1731,16 +1728,12 @@ def build_canopy(c: MosquitoShowcaseCockpit, ext: dict) -> None:
                     lambda _p: Vector((0.0, 0.0, -1.0)), "frame", split_deg=26.0,
                     flange_mat="flange", flange_edges=(4, 5, 6, 7, 8))
 
-    # Perspex stop fittings & overhead windscreen grab handle (clear of pilot sightline!)
+    # Perspex stop fittings along roof rails (clear of pilot sightline; stray overhead grab handle removed)
     for side, j in ((-1, 1), (1, 5)):
         for k in (2, 3):
             x, yy, z = rings[k][j]
             c.rod("Perspex stop fitting", (x - side * .018, yy - .012, z - .014),
                   (x - side * .018, yy + .012, z - .014), .0065, "steel", 16)
-    # Starboard-center overhead grab handle under arched windscreen bow
-    c.tube("Overhead grab handle", [
-        (0.055, 1.465, 0.968), (0.125, 1.465, 0.954), (0.195, 1.465, 0.946), (0.255, 1.465, 0.954),
-    ], .0052, "steel", 3)
 
     # 4. Watertight Inner Canopy Sill Fairing Skirts & Windscreen Foot Deck Skirt
     skirt_ys = [1.92, 1.72, 1.48, 1.29, 1.05, 0.80, 0.56, 0.36, 0.19, 0.00, -0.21]
