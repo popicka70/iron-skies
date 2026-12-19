@@ -1,7 +1,7 @@
 # 0057 — Realistic bomb explosions, shockwaves, debris, plumes & secondary fires
 
-**Status:** proposed
-**Updated:** 2026-12-18
+**Status:** active
+**Updated:** 2026-12-19
 **Area:** rendering, combat, flight-model, net, audio, docs
 
 > **Research & related docs:** [WW2 Bomb Explosion Realism Study](../research/bomb-explosions-realism.md), [Payload Reference](../research/combat-and-armament/aircraft-payloads.md), [ADR-0002](../adr/0002-flight-model.md), [ADR-0007](../adr/0007-csharp-runtime.md), [ADR-0014](../adr/0014-round-earth-world.md), [ADR-0015](../adr/0015-open-code-protected-assets.md), [ADR-0016](../adr/0016-destructible-buildings-sync.md), [ADR-0019](../adr/0019-weapons-ballistics-and-payloads.md), [ADR-0021](../adr/0021-combat-visuals-tracers-and-audio-sync.md), [Spec 0022](0022-destructible-buildings.md), [Spec 0054](0054-train-bombing-bombbay-and-promo-set.md), [`docs/wiki/rendering-and-performance.md`](../wiki/rendering-and-performance.md).
@@ -28,7 +28,7 @@ Replace Iron Skies' uniform, surface-blind detonation puffs with a unified, phys
 ## Plan
 
 ### Wave 0 — Ordnance Metadata, Enriched Events & Surface Classification (Engine-Free Core)
-1. [ ] **Store warhead & filler metadata:** Add `WarheadClass` (`GeneralPurpose`, `MediumCapacity`, `HighCapacity`, `ArmorPiercing`, `SemiArmorPiercing`, `IncendiaryThermite`, `IncendiaryOil`, `RocketHe`, `FuelTank`), `ExplosiveFillerKind` (`Tnt`, `Amatol`, `RdxCompB`, `Aluminized`, `ThermiteMagnesium`, `HydrocarbonFuel`), and `ImpactMediumKind` (`SoilGrass`, `DrySand`, `Mud`, `Snow`, `ConcreteTarmac`, `UrbanStructure`, `ForestWoodland`, `Water`) to `StoreDefinition.cs` / `StoreLoader.cs`; annotate all `24` stores in `game/assets/stores/stores.json` with backward-compatible defaults + unit tests.
+1. [x] **Store warhead & filler metadata:** Add `WarheadClass` (`GeneralPurpose`, `MediumCapacity`, `HighCapacity`, `ArmorPiercing`, `SemiArmorPiercing`, `IncendiaryThermite`, `IncendiaryOil`, `RocketHe`, `FuelTank`), `ExplosiveFillerKind` (`Tnt`, `Amatol`, `RdxCompB`, `Aluminized`, `ThermiteMagnesium`, `HydrocarbonFuel`), and `ImpactMediumKind` (`SoilGrass`, `DrySand`, `Mud`, `Snow`, `ConcreteTarmac`, `UrbanStructure`, `ForestWoodland`, `Water`) to `StoreDefinition.cs` / `StoreLoader.cs`; annotate all `24` stores in `game/assets/stores/stores.json` with backward-compatible defaults + unit tests.
 2. [ ] **Enriched `DetonationEvent` & surface classification:** Expand `DetonationEvent` (zero-alloc value struct with `WarheadClass`, `ExplosiveFillerKind`, `ImpactMediumKind`, `FuzeDelaySeconds`, `ImpactVelocity`, `IsBuriedOrInterior`, `FuelMassKg`); emit a `KineticImpact` puff on delayed-fuze ground/structure entry and a fuel-deflagration event for jettisoned drop tanks carrying `FuelRemainingKg > 5 kg`; classify hit medium deterministically from `ISurfaceMaterialQuery`, `IStructureImpactHandler`, and optional forest query.
 3. [ ] **Historical AP/SAP & incendiary stores:** Add historically sourced new store archetypes (`uk-sap-500` or `pc-500` delayed-fuze AP/SAP, `uk-sbc-4lb` / `ab-250-inc` magnesium-thermite incendiary canisters, `an-m76-500-inc` gelled oil incendiary) to `stores.json` and select aircraft `loadouts.json` presets with handbook citations and validation tests.
 

@@ -11,6 +11,8 @@
       "lengthM": 0.93,
       "diameterM": 0.356,
       "explosiveMassKg": 68.0,
+      "warheadType": "general-purpose",
+      "explosiveType": "tnt",
       "damageRadiusM": 15.0,
       "fuze": "impact",
       "source": "US AN-M64 500 lb GP: 500 lb (227 kg) total, 14.5 in (0.368 m) body, 36.5 in (0.93 m) long, ~0.30 lb TNT/lb filler (~150 lb / 68 kg). TM 9-1980 / OP 1664 bomb tables; frontal area = pi/4*d^2. Damage radius is a Hopkinson-Cranz cube-root estimate (3.7*cbrt(explosive kg)), a game parameter, not a measured lethal radius."
@@ -26,6 +28,8 @@
       "lengthM": 1.07,
       "diameterM": 0.394,
       "explosiveMassKg": 136.0,
+      "warheadType": "general-purpose",
+      "explosiveType": "tnt",
       "damageRadiusM": 19.0,
       "fuze": "impact",
       "source": "US AN-M65 1,000 lb GP: 1,000 lb (454 kg) total, 15.5 in (0.394 m) body, 42 in (1.07 m) long, ~0.30 lb TNT/lb filler (~300 lb / 136 kg). TM 9-1980 / OP 1664 bomb tables; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter)."
@@ -41,6 +45,8 @@
       "lengthM": 0.91,
       "diameterM": 0.356,
       "explosiveMassKg": 102.0,
+      "warheadType": "medium-capacity",
+      "explosiveType": "amatol",
       "damageRadiusM": 17.0,
       "fuze": "impact",
       "source": "British 500 lb MC: 500 lb (227 kg) total, ~14 in (0.356 m) body, high-capacity ~0.45 lb explosive/lb (~225 lb / 102 kg, Amatol/TNT). War Office / AP 1535 bomb data; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter)."
@@ -56,6 +62,8 @@
       "lengthM": 1.07,
       "diameterM": 0.394,
       "explosiveMassKg": 204.0,
+      "warheadType": "medium-capacity",
+      "explosiveType": "amatol",
       "damageRadiusM": 22.0,
       "fuze": "impact",
       "source": "British 1,000 lb MC: 1,000 lb (454 kg) total, ~15.5 in (0.394 m) body, high-capacity ~0.45 lb explosive/lb (~450 lb / 204 kg). War Office / AP 1535 bomb data; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter)."
@@ -71,6 +79,8 @@
       "lengthM": 2.0,
       "diameterM": 0.94,
       "explosiveMassKg": 1360.0,
+      "warheadType": "high-capacity",
+      "explosiveType": "amatol",
       "damageRadiusM": 42.0,
       "fuze": "impact",
       "source": "British 4,000 lb HC 'Cookie': 4,000 lb (1,814 kg) total, ~37 in (0.94 m) body, ~79 in (2.0 m) long, very high capacity ~0.75 lb explosive/lb (~3,000 lb / 1,360 kg, Amatol). War Office / AP 1535; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter); the real Cookie blast was far larger."
@@ -86,6 +96,8 @@
       "lengthM": 0.65,
       "diameterM": 0.2,
       "explosiveMassKg": 25.0,
+      "warheadType": "general-purpose",
+      "explosiveType": "aluminized",
       "damageRadiusM": 11.0,
       "fuze": "impact",
       "source": "Luftwaffe SC 50: 50 kg total, ~8 in (0.20 m) body, ~26 in (0.65 m) long, high-capacity ~0.50 kg explosive/kg (~25 kg, Trialen/Amatol). Luftwaffe SC-series bomb data; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter)."
@@ -101,6 +113,8 @@
       "lengthM": 1.64,
       "diameterM": 0.368,
       "explosiveMassKg": 132.0,
+      "warheadType": "general-purpose",
+      "explosiveType": "aluminized",
       "damageRadiusM": 19.0,
       "fuze": "impact",
       "source": "Luftwaffe SC 250: 250 kg total, 14.5 in (0.368 m) body, ~64.5 in (1.64 m) long, high-capacity ~0.53 kg explosive/kg (~132 kg, Trialen/Amatol). Luftwaffe SC-series bomb data (Buffers/Handbuch); frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter)."
@@ -116,6 +130,8 @@
       "lengthM": 2.0,
       "diameterM": 0.47,
       "explosiveMassKg": 279.0,
+      "warheadType": "general-purpose",
+      "explosiveType": "aluminized",
       "damageRadiusM": 24.0,
       "fuze": "impact",
       "source": "Luftwaffe SC 500: 500 kg total, 18.5 in (0.47 m) body, ~79 in (2.0 m) long, high-capacity ~0.56 kg explosive/kg (~279 kg, Trialen/Amatol). Luftwaffe SC-series bomb data; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter)."
@@ -131,12 +147,14 @@
       "lengthM": 1.4,
       "diameterM": 0.083,
       "explosiveMassKg": 12.0,
+      "warheadType": "rocket-he",
+      "explosiveType": "rdx-compb",
       "damageRadiusM": 8.5,
       "fuze": "impact",
       "motorThrustN": 7800.0,
       "motorBurnSeconds": 1.6,
       "propellantMassKg": 5.2,
-      "source": "RP-3 3-inch (76 mm) rocket, 60 lb (27 kg) M.T. warhead: complete rocket 44.6 kg (98 lb) including the 27 kg warhead and the 3 in cordite motor (5.2 kg / 11.5 lb cordite propellant, 1.6 s burn at 15 \u00b0C, 800 kgf / 7,800 N thrust, total impulse 12,480 N\u00b7s). The 60 lb head is ~12 kg (26 lb) TNT/RDX/Amatol filler (~44% by mass, a typical HE fill). Maximum velocity 230 m/s (750 ft/s) with the 60 lb head (Wikipedia RP-3, citing AP 2802/2804 and Ministry of Supply trials). Reference area 0.05 m\u00b2 is between the 3.25 in (0.083 m) body (0.0054 m\u00b2) and the 13.2 in (0.336 m) fin span (0.089 m\u00b2), tuned so the measured \u0394v in a 30\u00b0 dive matches the published 230 m/s within \u00b110%. Damage radius is a Hopkinson-Cranz cube-root estimate (3.7*cbrt(explosive kg)), a game parameter, not a measured lethal radius."
+      "source": "RP-3 3-inch (76 mm) rocket, 60 lb (27 kg) M.T. warhead: complete rocket 44.6 kg (98 lb) including the 27 kg warhead and the 3 in cordite motor (5.2 kg / 11.5 lb cordite propellant, 1.6 s burn at 15 °C, 800 kgf / 7,800 N thrust, total impulse 12,480 N·s). The 60 lb head is ~12 kg (26 lb) TNT/RDX/Amatol filler (~44% by mass, a typical HE fill). Maximum velocity 230 m/s (750 ft/s) with the 60 lb head (Wikipedia RP-3, citing AP 2802/2804 and Ministry of Supply trials). Reference area 0.05 m² is between the 3.25 in (0.083 m) body (0.0054 m²) and the 13.2 in (0.336 m) fin span (0.089 m²), tuned so the measured Δv in a 30° dive matches the published 230 m/s within ±10%. Damage radius is a Hopkinson-Cranz cube-root estimate (3.7*cbrt(explosive kg)), a game parameter, not a measured lethal radius."
     },
     {
       "id": "hvar-5in",
@@ -149,12 +167,14 @@
       "lengthM": 1.73,
       "diameterM": 0.127,
       "explosiveMassKg": 3.4,
+      "warheadType": "rocket-he",
+      "explosiveType": "rdx-compb",
       "damageRadiusM": 5.6,
       "fuze": "impact",
       "motorThrustN": 23500.0,
       "motorBurnSeconds": 1.0,
       "propellantMassKg": 10.8,
-      "source": "5-inch (127 mm) HVAR, 45.5 lb (20.6 kg) warhead with 7.5 lb (3.4 kg) TNT/Composition B filler: complete rocket 61 kg (134 lb) including 10.8 kg (23.9 lb) Ballistite propellant (Isp ~220 s, total impulse ~23,500 N\u00b7s, ~1 s burn). Published velocity increment 420 m/s (1,400 ft/s) above launch speed (Wikipedia HVAR, citing Caltech/NOTS rocket data; Smithsonian NASM gives 1,530 km/h / 950 mph maximum velocity). Reference area is the 5 in (0.127 m) body frontal area (0.0127 m\u00b2); the body-frontal-area drag is small, so the measured \u0394v in a 30\u00b0 dive matches the published 420 m/s within \u00b110%. Damage radius is a Hopkinson-Cranz cube-root estimate (3.7*cbrt(explosive kg)), a game parameter, not a measured lethal radius."
+      "source": "5-inch (127 mm) HVAR, 45.5 lb (20.6 kg) warhead with 7.5 lb (3.4 kg) TNT/Composition B filler: complete rocket 61 kg (134 lb) including 10.8 kg (23.9 lb) Ballistite propellant (Isp ~220 s, total impulse ~23,500 N·s, ~1 s burn). Published velocity increment 420 m/s (1,400 ft/s) above launch speed (Wikipedia HVAR, citing Caltech/NOTS rocket data; Smithsonian NASM gives 1,530 km/h / 950 mph maximum velocity). Reference area is the 5 in (0.127 m) body frontal area (0.0127 m²); the body-frontal-area drag is small, so the measured Δv in a 30° dive matches the published 420 m/s within ±10%. Damage radius is a Hopkinson-Cranz cube-root estimate (3.7*cbrt(explosive kg)), a game parameter, not a measured lethal radius."
     },
     {
       "id": "tank-75us",
@@ -167,6 +187,8 @@
       "lengthM": 1.2,
       "diameterM": 0.3,
       "fuelCapacityKg": 230.0,
+      "warheadType": "fuel-tank",
+      "explosiveType": "hydrocarbon-fuel",
       "source": "75 US gal (284 L) metal/paper drop tank: 100-octane gasoline at 0.81 kg/L gives ~230 kg fuel; empty tank ~30 kg (estimate). Frontal area = pi/4*d^2 with an estimated 0.30 m body. USAAF drop-tank data (75/108/150 gal); capacity is the fuel load, the empty mass is the tank structure."
     },
     {
@@ -180,6 +202,8 @@
       "lengthM": 1.4,
       "diameterM": 0.33,
       "fuelCapacityKg": 331.0,
+      "warheadType": "fuel-tank",
+      "explosiveType": "hydrocarbon-fuel",
       "source": "108 US gal (409 L) drop tank: 100-octane gasoline at 0.81 kg/L gives ~331 kg fuel; empty tank ~36 kg (estimate). Frontal area = pi/4*d^2 with an estimated 0.33 m body. USAAF drop-tank data (75/108/150 gal); capacity is the fuel load."
     },
     {
@@ -193,6 +217,8 @@
       "lengthM": 1.7,
       "diameterM": 0.4,
       "fuelCapacityKg": 460.0,
+      "warheadType": "fuel-tank",
+      "explosiveType": "hydrocarbon-fuel",
       "source": "150 US gal (568 L) drop tank: 100-octane gasoline at 0.81 kg/L gives ~460 kg fuel; empty tank ~48 kg (estimate). Frontal area = pi/4*d^2 with an estimated 0.40 m body. USAAF drop-tank data (75/108/150 gal); capacity is the fuel load."
     },
     {
@@ -206,6 +232,8 @@
       "lengthM": 1.1,
       "diameterM": 0.28,
       "fuelCapacityKg": 166.0,
+      "warheadType": "fuel-tank",
+      "explosiveType": "hydrocarbon-fuel",
       "source": "45 imp gal (205 L) drop tank: 100-octane gasoline at 0.81 kg/L gives ~166 kg fuel; empty tank ~24 kg (estimate). Frontal area = pi/4*d^2 with an estimated 0.28 m body. British 45/90 imp gal drop-tank data; capacity is the fuel load."
     },
     {
@@ -219,6 +247,8 @@
       "lengthM": 1.4,
       "diameterM": 0.33,
       "fuelCapacityKg": 331.0,
+      "warheadType": "fuel-tank",
+      "explosiveType": "hydrocarbon-fuel",
       "source": "90 imp gal (409 L) drop tank: 100-octane gasoline at 0.81 kg/L gives ~331 kg fuel; empty tank ~36 kg (estimate). Frontal area = pi/4*d^2 with an estimated 0.33 m body. British 45/90 imp gal drop-tank data; capacity is the fuel load."
     },
     {
@@ -232,12 +262,14 @@
       "lengthM": 0.812,
       "diameterM": 0.055,
       "explosiveMassKg": 0.52,
+      "warheadType": "rocket-he",
+      "explosiveType": "rdx-compb",
       "damageRadiusM": 3.0,
       "fuze": "impact",
       "motorThrustN": 1600.0,
       "motorBurnSeconds": 0.8,
       "propellantMassKg": 0.8,
-      "source": "R4M 'Orkan' 55 mm: 3.85 kg complete, 0.52 kg HE (75/25 RDX/wax, ~0.52 kg), 812 mm long, 55 mm body; 525 m/s maximum velocity and 1.1-1.5 km effective range (period Luftwaffe data; Deutsches Museum 500071 R\u00fcstsatz 7). Reference area is the 55 mm body frontal area (pi/4*d^2); the 1,600 N / 0.8 s motor (1,280 N.s, ~330 m/s delta-v) is an estimate matching the published velocity. Damage radius is a Hopkinson-Cranz cube-root estimate (3.7*cbrt(0.52) = 3.0 m), a game parameter."
+      "source": "R4M 'Orkan' 55 mm: 3.85 kg complete, 0.52 kg HE (75/25 RDX/wax, ~0.52 kg), 812 mm long, 55 mm body; 525 m/s maximum velocity and 1.1-1.5 km effective range (period Luftwaffe data; Deutsches Museum 500071 Rüstsatz 7). Reference area is the 55 mm body frontal area (pi/4*d^2); the 1,600 N / 0.8 s motor (1,280 N.s, ~330 m/s delta-v) is an estimate matching the published velocity. Damage radius is a Hopkinson-Cranz cube-root estimate (3.7*cbrt(0.52) = 3.0 m), a game parameter."
     },
     {
       "id": "an-m57-250",
@@ -250,6 +282,8 @@
       "lengthM": 1.21,
       "diameterM": 0.277,
       "explosiveMassKg": 58.5,
+      "warheadType": "general-purpose",
+      "explosiveType": "tnt",
       "damageRadiusM": 14.4,
       "fuze": "impact",
       "source": "US AN-M57 250 lb GP: ~260 lb (118 kg) TNT-filled weight, 10.9 in (0.277 m) body diameter, 47.8 in (1.21 m) body length, ~129 lb (58.5 kg) TNT filler. US TM 9-1980 / OP 1664 bomb tables; frontal area = pi/4*d^2. Damage radius is a Hopkinson-Cranz cube-root estimate (3.7*cbrt(explosive kg)), a game parameter."
@@ -265,6 +299,8 @@
       "lengthM": 2.36,
       "diameterM": 0.592,
       "explosiveMassKg": 498.0,
+      "warheadType": "general-purpose",
+      "explosiveType": "tnt",
       "damageRadiusM": 29.3,
       "fuze": "impact",
       "source": "US AN-M66 2,000 lb GP: ~2,052 lb (930 kg) total with TNT filler, 23.3 in (0.592 m) body diameter, 92.8 in (2.36 m) overall length, ~1,097 lb (498 kg) TNT filler. US TM 9-1980 / OP 1664 bomb tables; frontal area = pi/4*d^2. Damage radius is a Hopkinson-Cranz cube-root estimate (game parameter)."
@@ -280,6 +316,8 @@
       "lengthM": 1.37,
       "diameterM": 0.261,
       "explosiveMassKg": 30.0,
+      "warheadType": "medium-capacity",
+      "explosiveType": "amatol",
       "damageRadiusM": 11.5,
       "fuze": "impact",
       "source": "British 250 lb MC: ~245 lb (111 kg) total, 10.28 in (0.261 m) body diameter, ~54 in (1.37 m) overall length, ~66 lb (30 kg) Amatol/TNT filler. War Office / AP 1535 bomb data; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter)."
@@ -295,6 +333,8 @@
       "lengthM": 2.58,
       "diameterM": 0.654,
       "explosiveMassKg": 530.0,
+      "warheadType": "general-purpose",
+      "explosiveType": "aluminized",
       "damageRadiusM": 30.0,
       "fuze": "impact",
       "source": "Luftwaffe SC 1000 L2 'Hermann': 1,002 kg total, 0.654 m body diameter, 2.58 m length, ~530 kg Amatol/TNT filler. Luftwaffe Handbuch / TM 9-1985-2; frontal area = pi/4*d^2. Damage radius is a cube-root estimate (game parameter)."
@@ -310,6 +350,8 @@
       "lengthM": 1.25,
       "diameterM": 0.21,
       "explosiveMassKg": 10.2,
+      "warheadType": "rocket-he",
+      "explosiveType": "tnt",
       "damageRadiusM": 12.0,
       "fuze": "impact",
       "motorThrustN": 21000.0,
@@ -328,6 +370,8 @@
       "lengthM": 2.6,
       "diameterM": 0.52,
       "fuelCapacityKg": 220.0,
+      "warheadType": "fuel-tank",
+      "explosiveType": "hydrocarbon-fuel",
       "source": "Luftwaffe standard 300 L Abwurfbehaelter (ETC 501/503): 300 L B4/C3 aviation gasoline (~220 kg fuel at ~0.73 kg/L), ~30 kg empty tank, ~2.60 m long x 0.52 m diameter. Frontal area = pi/4*d^2."
     },
     {
@@ -341,6 +385,8 @@
       "lengthM": 1.5,
       "diameterM": 0.36,
       "fuelCapacityKg": 100.0,
+      "warheadType": "fuel-tank",
+      "explosiveType": "hydrocarbon-fuel",
       "source": "RAF Spitfire 30 imp gal (136 L) conformal belly slipper tank: ~100 kg 100-octane fuel, ~20 kg empty light alloy shell; higher cdAttached reflects belly boundary-layer interference."
     },
     {
@@ -354,6 +400,8 @@
       "lengthM": 2.0,
       "diameterM": 0.56,
       "fuelCapacityKg": 295.0,
+      "warheadType": "fuel-tank",
+      "explosiveType": "hydrocarbon-fuel",
       "source": "RAF Spitfire 90 imp gal (409 L) conformal belly slipper tank: ~295 kg 100-octane fuel, ~40 kg empty shell, ~2.0 m long x 0.56 m equivalent width; higher cdAttached reflects belly interference."
     }
   ]

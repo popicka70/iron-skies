@@ -13,6 +13,53 @@ public enum StoreKind
 }
 
 /// <summary>
+/// Physical warhead/casing class driving blast scaling, ejecta cone geometry,
+/// delayed subterranean geysering, and incendiary ignition multiplier (spec 0057).
+/// </summary>
+public enum WarheadClass : byte
+{
+    GeneralPurpose = 0,
+    MediumCapacity = 1,
+    HighCapacity = 2,
+    ArmorPiercing = 3,
+    SemiArmorPiercing = 4,
+    IncendiaryThermite = 5,
+    IncendiaryOil = 6,
+    RocketHe = 7,
+    FuelTank = 8,
+}
+
+/// <summary>
+/// Explosive or incendiary fill chemistry controlling flash color, relative effectiveness,
+/// soot/oxide smoke palette, and afterburning duration (spec 0057).
+/// </summary>
+public enum ExplosiveFillerKind : byte
+{
+    Tnt = 0,
+    Amatol = 1,
+    RdxCompB = 2,
+    Aluminized = 3,
+    ThermiteMagnesium = 4,
+    HydrocarbonFuel = 5,
+}
+
+/// <summary>
+/// Deterministic impact target medium governing ejecta tint, shock scour, crater style,
+/// hydrodynamic water plume, and secondary fire eligibility (spec 0057).
+/// </summary>
+public enum ImpactMediumKind : byte
+{
+    SoilGrass = 0,
+    DrySand = 1,
+    Mud = 2,
+    Snow = 3,
+    ConcreteTarmac = 4,
+    UrbanStructure = 5,
+    ForestWoodland = 6,
+    Water = 7,
+}
+
+/// <summary>
 /// One store type (bomb, rocket or drop tank) as data. Every number is cited in
 /// <see cref="Source"/> and in <c>game/assets/stores/stores.json</c>; the values are
 /// engineering figures from the US/UK/German ordnance tables, not a test-derived model.
@@ -46,6 +93,12 @@ public sealed class StoreDefinition
 
     /// <summary>Explosive filler mass (kg); 0 for a drop tank. Drives the blast damage.</summary>
     public double ExplosiveMassKg { get; init; }
+
+    /// <summary>Warhead/casing archetype driving blast &amp; visual phenomenology (spec 0057).</summary>
+    public WarheadClass WarheadClass { get; init; } = WarheadClass.GeneralPurpose;
+
+    /// <summary>Explosive/incendiary fill chemistry driving flash, smoke palette &amp; RE (spec 0057).</summary>
+    public ExplosiveFillerKind ExplosiveFiller { get; init; } = ExplosiveFillerKind.Tnt;
 
     /// <summary>Blast damage radius (m); 0 for a drop tank.</summary>
     public double DamageRadiusM { get; init; }
