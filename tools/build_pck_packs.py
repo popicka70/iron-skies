@@ -401,7 +401,7 @@ def plan_packs(
         max_pack_bytes,
     ))
 
-    # 4. Geodetic heights (sim, gzip)
+    # 4. Geodetic heights (sim, plain .pck — h*/*.bin are already internally compressed)
     geo_h_entries = _scan_dir(
         game_root,
         terrain / "europe-geodetic-1944",
@@ -415,7 +415,7 @@ def plan_packs(
         "geodetic-heights",
         "sim",
         "WGS84 --globe geodetic elevation tiles (Europe & North Africa)",
-        "gzip",
+        "none",
         geo_h_entries,
         max_pack_bytes,
     ))

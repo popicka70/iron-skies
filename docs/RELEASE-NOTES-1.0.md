@@ -1,9 +1,39 @@
 # Iron Skies 1.0 Release Notes
 
-**Version:** `1.0.0` (`v1.0.0`, 2026-12-19)
+**Version:** `1.0.1` (`v1.0.1`, 2026-12-19)
 
 Iron Skies is a free, open-code WW2 combat flight simulator for Linux (x86-64) and
 Windows (x86-64), built on Godot 4.7 and .NET 10.
+
+---
+
+## Installation (Modular World Packs — ADR-0028)
+
+Each platform release ships Normandy + all 26 aircraft (~700–800 MiB client, ~120 MiB
+dedicated server) and automatically mounts modular `.pck` packs placed in `packs/` at
+startup (`ContentPackLoader`). All platforms share the exact same world content release
+(`world-pck-2026.12.19`, 27 packs, all `< 1.8 GiB`), so future simulator patches only
+require updating the base binary without re-downloading the world:
+
+- **Linux desktop (full Europe & North Africa):**
+  1. Extract `iron-skies-1.0.1-linux-x86_64.tar.gz`.
+  2. Run `./install-world-packs.sh` (~31.6 GiB download, ~37.0 GiB installed in `packs/`,
+     SHA-256 verified and resumable).
+  3. Launch with `./iron-skies.sh`.
+- **Windows desktop (full Europe & North Africa):**
+  1. Extract `iron-skies-1.0.1-windows-x86_64.zip`.
+  2. Double-click `install-world-packs.cmd` (or run `install-world-packs.ps1` — built-in
+     PowerShell/.NET, zero extra installs needed).
+  3. Launch with `iron-skies.cmd`.
+- **Linux dedicated server (full Europe & North Africa collision/sim world):**
+  1. Extract `iron-skies-1.0.1-server-linux-x86_64.tar.gz`.
+  2. Run `./install-world-packs.sh` (auto-selects `--profile server`: 16 sim packs,
+     ~18.2 GiB download, skipping client-only visual packs).
+  3. Start with `./iron-skies-server.sh --headless -- --server --port 7777`.
+
+*(While the repository is private, run `gh auth login` once before running the installer.
+Pass `--no-packs` to launch Normandy-only, or `--packs-dir <path>` to mount packs from a
+shared directory.)*
 
 ---
 
@@ -92,10 +122,12 @@ Windows (x86-64), built on Godot 4.7 and .NET 10.
 - **Accessibility & localisation:** Colour-vision palettes (Default, Deuteranopia,
   Protanopia, Tritanopia), high-contrast HUD, visual captions, UI text scaling,
   and an extensible JSON localisation catalog (`en` canonical + drop-in `user://locale/`).
-- **Packaging & content distribution:** Full and Minimal Linux/Windows/Server release
-  exports (`tools/export_builds.sh`, shipping `iron-skies.sh` / `iron-skies.cmd` /
-  `iron-skies-server.sh` GC wrappers and ADR-0015 licence notices) plus SHA-256 verified
-  optional terrain packs (`tools/fetch_assets.py`).
+- **Packaging & content distribution:** Modular `.pck` GitHub Release distribution
+  (ADR-0028: thin Linux/Windows/Server base packages with `ContentPackLoader`, shared
+  `< 2 GiB` world `.pck` packs, and zero-dependency Linux/Windows pack installers),
+  monolithic full exports (`tools/export_builds.sh`), GC launch wrappers (`iron-skies.sh` /
+  `iron-skies.cmd` / `iron-skies-server.sh`), ADR-0015 licence notices, and SHA-256
+  verified source-checkout packs (`tools/fetch_assets.py`).
 - **Privacy-first diagnostics & opt-in update check:**
   - `CrashReportingEnabled` and `AutoUpdateCheckEnabled` are **`false` by default**
     (strictly opt-in; zero background outbound network traffic on launch).
