@@ -714,7 +714,7 @@ def _extract_pane_islands(obj: bpy.types.Object, y_min: float, y_max: float, pre
         mean_x = sum(xs) / len(xs)
         side = 0 if abs(mean_x) < 0.05 else (-1 if mean_x < 0 else 1)
         if prefix == "front":
-            kind = "front_center" if side == 0 else "front_side"
+            kind = "front_center" if abs(mean_x) < 0.35 else "front_side"
         elif min(zs) >= 1.48 and min(abs(x) for x in xs) < 0.08:
             kind = "roof_fwd" if max(ys) >= 2.20 else "roof_aft"
         else:
@@ -836,8 +836,8 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
     front_panes = _extract_pane_islands(opt_glass_obj, 2.40, 2.95, "front")
     side_panes = _extract_pane_islands(glass_obj, 1.50, 2.90, "side")
     panes = front_panes + side_panes
-    if len(panes) != 11:
-        raise RuntimeError(f"Expected 11 Ju 52/3m flight-deck panes (3 front + 4 side + 4 roof), got {len(panes)}")
+    if len(panes) != 12:
+        raise RuntimeError(f"Expected 12 Ju 52/3m flight-deck panes (4 front + 4 side + 4 roof), got {len(panes)}")
 
     return {
         "skin_bvh": bvh_for([skin_obj]),
@@ -1984,6 +1984,9 @@ def build_canopy(c: Ju52ShowcaseCockpit, ext: dict) -> None:
         for s_idx, seg in enumerate(sides):
             if len(seg) < 2 or (seg[-1] - seg[0]).length < 0.020:
                 continue
+            # Forward edge of RoofGlassLF/RF coincides with the 2-segment V-windscreen header (already framed by front panes)
+            if pane["kind"] == "roof_fwd" and min(seg[0].y, seg[-1].y) >= 2.50:
+                continue
             if _is_duplicate_seg(seg[0], seg[-1]):
                 continue
             seen_segs.append((seg[0], seg[-1]))
@@ -2009,51 +2012,9 @@ def build_canopy(c: Ju52ShowcaseCockpit, ext: dict) -> None:
                                   lambda p: (Vector((0.0, 2.40, 1.05)) - p).normalized(),
                                   step=0.072, offset=0.0155, mat_key="fastener")
 
-    # Riveted triangular corner gussets anchored cleanly to the actual inner A-pillar header vertices
-    for side_g, stag in ((-1, "L"), (1, "R")):
-        fs_vs = front_side_inset[side_g]
-        p_cor = max(fs_vs, key=lambda v: v.z + abs(v.x) * 0.25)
-        in_g = Vector((-side_g * 0.65, -0.50, -0.57)).normalized()
-        corner_gusset(c, f"Windscreen upper gusset {stag}", p_cor,
-                      (-side_g, 0.0, 0.02), (side_g * 0.04, 0.36, -0.93),
-                      0.068, 0.068, in_g, mat_key="frame", flange_mat="flange",
-                      fastener_mat="fastener", inward_shift=0.012)
-    # Iconic Ju 52/3m overhead curved steel cockpit grab / window-latch bar across front header (IL-2 ju52-3m/01!)
-    grab_pts = [
-        (-0.460, 2.565, 1.486), (-0.340, 2.548, 1.462),
-        (-0.140, 2.542, 1.454), (0.140, 2.542, 1.454),
-        (0.340, 2.548, 1.462), (0.460, 2.565, 1.486),
-    ]
-    c.tube("Overhead windscreen grab bar", grab_pts, .0068, "paint", 3)
-    for gx_b in (-0.340, 0.0, 0.340):
-        c.rod("Overhead grab bracket", (gx_b, 2.544, 1.456), (gx_b, 2.568, 1.498), .0052, "frame", 10)
-
-    # Iconic Ju 52/3m Sliding Side Window Horizontal Divider Rails & Latches (derived from raised SideGlass-1F)
-    for side, side_tag in ((-1, "L"), (1, "R")):
-        sf_vs = side_fwd_inset[side]
-        fwd_vs = [v for v in sf_vs if v.y > 2.45]
-        aft_vs = [v for v in sf_vs if v.y <= 2.45]
-        a_bot = min(fwd_vs, key=lambda v: v.z)
-        a_top = max(fwd_vs, key=lambda v: v.z)
-        m_bot = min(aft_vs, key=lambda v: v.z)
-        m_top = max(aft_vs, key=lambda v: v.z)
-        p_fwd = a_bot.lerp(a_top, 0.34)
-        p_aft = m_bot.lerp(m_top, 0.34)
-        # Keep straight rail cleanly planar along SideGlass-1F so PCA depth stays ~11 mm << 35 mm!
-        p_mid_sl = p_fwd.lerp(p_aft, 0.5)
-        for seg_idx, (sa, sb) in enumerate(((p_fwd, p_mid_sl), (p_mid_sl, p_aft))):
-            pts_sl = _subdivide_poly([sa, sb], step=0.055)
-            c.swept_section(
-                f"Inner side_slide_rail_{side_tag}_{seg_idx}", pts_sl,
-                [(-0.0055, 0.0), (0.0055, 0.0), (0.0055, 0.0095), (-0.0055, 0.0095)],
-                lambda p: Vector((-side, 0.0, 0.0)),
-                "frame", split_deg=30.0,
-            )
-        # Machined sliding window latch assembly mounted flush on the horizontal divider rail
-        p_latch = p_fwd.lerp(p_aft, 0.52) + Vector((-side * 0.014, 0.0, 0.0))
-        overhead_latch_assembly(c, f"Side window latch {side_tag}",
-                                p_latch, (-side, 0.0, 0.15), (0.0, -1.0, 0.25),
-                                mat_base="steel", mat_handle="alloy", mat_knob="black")
+    # Note: real Ju 52/3m front windscreen & sliding side windows have no corner gussets,
+    # no floating grab bar across the glass, and no horizontal mid-pane divider rail
+    # (verified against IL-2 ju52-3m/01-forward-panel.jpg & D-AQUI / D-CDLH photos).
 
     # 3. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (inset cleanly below raised sill)
     sill_ys = [2.780, 2.660, 2.480, 2.280, 2.120, 1.880, 1.665]
