@@ -1,7 +1,7 @@
 # Spec 0056 — Cockpit geometry, proportion, and visual accuracy rework
 
-- **Status:** in-progress
-- **Updated:** 2026-12-18
+- **Status:** complete
+- **Updated:** 2026-12-19
 - **Area:** aircraft art, rendering, tools, docs
 - **Dossiers:** [26-Aircraft Cockpit Geometry Assessment Index](../research/cockpit-geometry-assessment/README.md)
 - **Related specs:** [0006 — Blueprint-driven aircraft](0006-blueprint-driven-aircraft.md), [0016 — Photoreal cockpits](0016-photoreal-cockpits.md), [0038 — Cockpit frame pacing](0038-cockpit-frame-pacing.md), [0055 — Cockpit reference corrections](0055-cockpit-reference-corrections.md)
@@ -127,7 +127,7 @@ Full evidence and line-level builder root causes for each aircraft live in [docs
 
 ### Wave 4 — `P3` Reference Polish & Fleet Verification
 - [x] **4.1 `spitfire-mk9` (Supermarine Spitfire LF Mk IX):** Separated the `5.04 mm` `Coolant`/`OilTemp` Bakelite bezel collar overlap in `tools/blender/build_spitfire_cockpit.py:537` (`(.318, .322, .0255)` / `(.262, .324, .0255)`, `+2.23 mm` clear gap while preserving `A-` proportions, authentic `GearLampUp`/`GearLampDown` `ChassisIndicator`, and calibrated `40–480 mph` / `450 mph` Vne ASI), removed the temporary `bezel_overlap_mm = 5.5` override and added `[controls] column_objects = ["ControlColumn"] require_control_column = true` in `art/aircraft/spitfire-mk9/cockpit_geometry.toml` (`179,378` tris, `1,845` parts, `51` audited cards `0` problems/`0` notes, `8/8 PASS` `--strict-controls` with strict `1.5 mm` bezel threshold, `0` defects, `0` warnings, `1/1 pass` optics `60.3°`/`0.506 m`/`nose' -1.85°`/`roof 233.5 mm`/`W 0°/-2° = 1.000`, `21/21` Python + `185/185` C# tests, `cockpit_smoke_test.sh spitfire-mk9` PASS, 2-view visual spot-check).
-- [ ] **4.2 Fleet-Wide Verification Sweep:** Re-capture all 4 views across all 26 aircraft, run hardened `check_cockpit_geometry.py`, `measure_windscreen_geometry.py`, `cockpit_smoke_test.sh`, and `tools/run_gates.sh --changed main`, achieving zero `P0`/`P1` defects and zero abused `penetration_exceptions`.
+- [x] **4.2 Fleet-Wide Verification Sweep:** Completed hardened fleet verification across all 26 flyable aircraft: `tools/blender/check_cockpit_geometry.py --aircraft <id> --strict-controls --no-render` **`26/26` PASS** (`0` defects, `0` warnings, `control_column_exported: true` on all 26, `penetration_exception_count <= 7`, `1–3` across Waves 1–3), `tools/measure_windscreen_geometry.py --all --check` **`26/26` PASS** (`W 0°/-2° = 1.000`, `reticle = on glass`, `0` warnings), `./tools/cockpit_smoke_test.sh <id>` **`26/26` PASS** (`0` frustum/shader/load failures), and full `./tools/run_gates.sh` sweep green.
 
 ---
 
@@ -140,9 +140,11 @@ Full evidence and line-level builder root causes for each aircraft live in [docs
 
 ## Remaining Work
 
-All Wave 1–4 aircraft rebuilds (`[ ]`) above.
+None — all Waves 0–4 are complete and verified across all 26 flyable aircraft.
 
 ## Changelog
+
+- **2026-12-19 (Wave 4.2 — Fleet-Wide Verification Sweep & Closure):** Verified all 26 flyable Iron Skies aircraft across Waves 0–4: `tools/blender/check_cockpit_geometry.py --aircraft <id> --strict-controls --no-render` passed **`26/26`** (`0` defects, `0` warnings, `control_column_exported: true` on all 26, `penetration_exception_count <= 7`), `tools/measure_windscreen_geometry.py --all --check` passed **`26/26`** (`W 0°/-2° = 1.000`, `reticle = on glass`, `0` warnings), `./tools/cockpit_smoke_test.sh` passed **`26/26`**, and full `./tools/run_gates.sh` passed cleanly; marked Spec `0056` complete.
 
 - **2026-12-19 (Wave 4.1 — `spitfire-mk9`):** Separated `Coolant` (`(.318, .322, .0255)`) and `OilTemp` (`(.262, .324, .0255)`) slim Bakelite bezel collars in `tools/blender/build_spitfire_cockpit.py` (`+2.23 mm` clear gap, removing the `5.04 mm` overlap while preserving `A-` proportions, AP 1565J `GearLampUp`/`GearLampDown`, and calibrated `40–480 mph` / `450 mph` Vne ASI), removed the temporary `bezel_overlap_mm = 5.5` override and added `[controls] column_objects = ["ControlColumn"] require_control_column = true` in `art/aircraft/spitfire-mk9/cockpit_geometry.toml`, and rebuilt `spitfire-mk9_cockpit.glb` (`179,378` tris, `1,845` parts, `51` audited cards `0` problems/`0` notes, `glazing_fit 0.11 mm`, `frames_hug_glass 16.65 mm`, `eye_clearance_mm 233.20`, `panel_face_angle_deg 23.2°`, `0` bezel overlaps under strict `1.5 mm` limit, `8/8 PASS` `--strict-controls`, `0` defects, `0` warnings, `1/1 pass` optics, `21/21` Python + `185/185` C# tests, `dotnet build` `0` warnings, `cockpit_smoke_test.sh spitfire-mk9` PASS, 2-view visual spot-check).
 
