@@ -1633,7 +1633,7 @@ def build_canopy(c: TyphoonShowcaseCockpit, ext: dict) -> None:
     outer_glass = [Vector(v) + (ws_mid - Vector(v)).normalized() * 0.008 + pane_n * 0.002 for v in armour_corners]
     inner_glass = [p + pane_n * 0.020 + (ws_mid - p).normalized() * 0.004 for p in outer_glass]
     c.mesh("Armour polished edges", [*outer_glass, *inner_glass],
-           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], "armour_edge", smooth=False)
+           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in (0, 1, 3)], "armour_edge", smooth=False)
 
     rebate_prof = [
         (-0.0110, -0.002), (0.0110, -0.002),
@@ -1642,7 +1642,9 @@ def build_canopy(c: TyphoonShowcaseCockpit, ext: dict) -> None:
         (-0.0050, 0.022), (-0.0078, 0.019),
         (-0.0115, 0.014), (-0.0125, 0.004),
     ]
-    for i in range(4):
+    # Frame bottom (0) and side A-pillars (1, 3); omit straight top chord (2) so the
+    # curved `fore_bow` glazing flange forms one clean Hawker windscreen arch (no double bar).
+    for i in (0, 1, 3):
         a = Vector(armour_corners[i])
         b = Vector(armour_corners[(i + 1) % 4])
         pts_edge = [a.lerp(b, k / 6) for k in range(7)]
@@ -1751,24 +1753,17 @@ def build_canopy(c: TyphoonShowcaseCockpit, ext: dict) -> None:
         for p in pts[4:-4:8]:
             c.screw((p[0] - side * 0.013, p[1], p[2] + 0.002), .0028, (-side, 0, 1))
 
-        # Fixed forward windscreen quarter sill & shoulder trim along y in [+0.170, +0.490]
+        # Fixed forward windscreen quarter sill along y in [+0.170, +0.490]
+        # (Real Hawker bubbletop quarter-lights are unobstructed Perspex — no diagonal chord bar.)
         ws_pts = [r[i] for r in ws_rings]
         c.swept_section(
             "Windscreen quarter sill", ws_pts, [(u * 0.82, v * 0.80) for u, v in sill_prof],
             lambda _p, s=side: Vector((-s * 0.80, 0.0, -0.55)).normalized(),
             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
         )
-        top_pt = Vector(armour_corners[2 if side > 0 else 3])
-        bow_pt = Vector(fore_bow[i])
-        sh_pts = [bow_pt.lerp(top_pt, t / 6) for t in range(7)]
-        c.swept_section(
-            "Windscreen quarter shoulder", sh_pts, [(u * 0.72, v * 0.72) for u, v in bow_prof],
-            lambda p: (Vector((0.0, p.y, 0.56)) - p).normalized(),
-            "flange", split_deg=26.0,
-        )
 
     # Interior rear-view mirror mounted cleanly under bow_y=+0.170 top arch (strictly clear of sightline!)
-    c.rod("Mirror stem", (0.0, .176, .818), (0.0, .156, .794), .0050, "steel", 12)
+    c.rod("Mirror stem", (0.0, .172, .830), (0.0, .156, .794), .0050, "steel", 12)
     c.box("Mirror housing", (0.0, .154, .790), (.092, .022, .034), "frame", .007)
     c.box("Mirror glass", (0.0, .142, .790), (.082, .006, .026), "mirror", .003)
 
@@ -1936,7 +1931,9 @@ def build_panel_and_sight(c: TyphoonShowcaseCockpit) -> None:
     c.strip("Compass lubber index", tuple(p8_ctr + p8_n * .006 + p8_up * .030),
             tuple(p8_ctr + p8_n * .006 + p8_up * .040), .0025, .0025, "ink")
 
-    # 12. Signature Heavy Black Hawker Tubular Crash-Arch & Twin Windscreen V-Braces
+    # 12. Signature Heavy Black Hawker Tubular Gunsight Crossbar & Forward Coaming Stays
+    # Real MN235 & IL-2 photos show the curved tubular crossbar braced ONLY forward/down into
+    # the lower coaming bulkhead strictly below the windscreen glass (never rising across glass).
     arch_pts = []
     for k in range(21):
         t = -1.0 + 2.0 * k / 20.0
@@ -1946,12 +1943,12 @@ def build_panel_and_sight(c: TyphoonShowcaseCockpit) -> None:
         arch_pts.append((ax, ay, az))
     c.tube("Hawker windscreen crash arch", arch_pts, .0145, "tubular", 4)
     for side in (-1, 1):
-        # Diagonal V-braces fanning outward from beside sight collar up to ArmourPane top corners!
+        # Short forward stays bracing the crossbar into the forward coaming deck strictly below glass
         a_lo = (side * .076, .260, .592)
-        a_hi = (side * .133, .178, .808)
-        c.rod("Hawker windscreen V-brace", a_lo, a_hi, .0090, "tubular", 14)
+        a_fwd = (side * .095, .375, .568)
+        c.rod("Hawker crossbar forward stay", a_lo, a_fwd, .0080, "tubular", 14)
         c.disk("Crash arch gusset collar", a_lo, .016, .020, "frame", 14, (1, 0, 0))
-        c.rod("V-brace upper lug", a_hi, (side * .135, .172, .814), .011, "frame", 10)
+        c.box("Crossbar stay foot", a_fwd, (.024, .024, .022), "frame", .003)
         # Side arch foot anchored squarely into forward coaming / upper sill corner
         c.box("Crash arch foot", (side * .312, .294, .508), (.030, .036, .034), "frame", .004)
 
