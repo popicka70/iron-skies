@@ -1565,6 +1565,18 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
 
     foot_bow = ring_at(y_foot, wind_bvh, count=65)
     wind_bow = ring_at(y_wind, canopy_bvh, count=65)
+    # Gently smooth faceted exterior canopy BVH samples along wind_bow while preserving sill ends
+    for _ in range(4):
+        nxt_bow = [wind_bow[0]]
+        for k in range(1, len(wind_bow) - 1):
+            a, b, d = wind_bow[k - 1], wind_bow[k], wind_bow[k + 1]
+            nxt_bow.append((
+                0.25 * a[0] + 0.50 * b[0] + 0.25 * d[0],
+                b[1],
+                0.25 * a[2] + 0.50 * b[2] + 0.25 * d[2],
+            ))
+        nxt_bow.append(wind_bow[-1])
+        wind_bow = nxt_bow
     rear_bow = ring_at(y_rear, canopy_bvh, count=65)
     tail_bow = ring_at(y_tail, wind_bvh, count=65, inset=0.0075)
 
@@ -1627,17 +1639,17 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
             bp = a.lerp(b, t) + pane_n * 0.0135
             c.disk("Armour rebate bolt", bp, .0028, .0035, "alloy", 6, tuple(pane_n))
 
-    # Solid sheet-metal windscreen header infill bridging the flat Armour rebate top bar cleanly into the Inner Windscreen arch
-    top_l = inner_ws[3] + pane_n * 0.012
-    top_r = inner_ws[2] + pane_n * 0.012
-    # Select Inner Windscreen bow indices spanning X from top_r.x down to top_l.x
-    arch_pts = [Vector(p) for p in wind_bow[22:43]]
+    # Solid sheet-metal windscreen header infill sealing the upper arch cleanly from Armour rebate into Inner Windscreen bow
+    top_l = inner_ws[3] + pane_n * 0.011
+    top_r = inner_ws[2] + pane_n * 0.011
+    # Select Inner Windscreen bow indices spanning the upper arch above top_l/top_r and sit flush inside bow inner flange
+    arch_pts = [Vector(p) for p in wind_bow if p[2] >= top_l.z - 0.004]
     arch_ctr = Vector((0.0, y_wind, 0.36))
-    arch_inner = [p + (arch_ctr - p).normalized() * 0.014 for p in arch_pts]
+    arch_inner = [p + (arch_ctr - p).normalized() * 0.016 + Vector((0.0, -0.007, 0.0)) for p in arch_pts]
     n_arch = len(arch_inner)
-    hdr_verts = [tuple(top_r.lerp(top_l, i / (n_arch - 1))) for i in range(n_arch)] + [tuple(p) for p in arch_inner]
+    hdr_verts = [tuple(top_r.lerp(top_l, i / max(1, n_arch - 1))) for i in range(n_arch)] + [tuple(p) for p in arch_inner]
     hdr_faces = [(i, i + 1, n_arch + i + 1, n_arch + i) for i in range(n_arch - 1)]
-    hdr_obj = c.mesh("Windscreen header infill", hdr_verts, hdr_faces, "frame", smooth=False)
+    hdr_obj = c.mesh("Windscreen header infill", hdr_verts, hdr_faces, "paint", smooth=False)
     mod_h = hdr_obj.modifiers.new("Header thickness", "SOLIDIFY")
     mod_h.thickness, mod_h.offset = 0.005, 0.0
 
@@ -1663,42 +1675,6 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
                 row.append(tuple(snapped))
             q_rings.append(row if side > 0 else list(reversed(row)))
         quarter_glazing.append(c.skin("QuarterPanes side", q_rings, "glass", smooth=True))
-
-        # Swept flat-section windscreen side posts anchored cleanly into Inner Windscreen at top and Inner Sill at bottom
-        post_in = Vector((-side * 0.72, -0.55, -0.42)).normalized()
-        post_pts = []
-        for k in range(7):
-            g = (c_tr if side > 0 else c_tl).lerp(c_br if side > 0 else c_bl, k / 6.0)
-            sn = snap_to_bvh(g, wind_bvh) + post_in * 0.008
-            post_pts.append(_clamp_inside_hull(sn.x, sn.y, sn.z, ext["hull_bvh"], margin=0.008))
-        post_prof = [
-            (-0.0095, 0.000), (0.0095, 0.000),
-            (0.0105, 0.004), (0.0090, 0.016),
-            (0.0055, 0.019), (-0.0055, 0.019),
-            (-0.0090, 0.016), (-0.0105, 0.004),
-        ]
-        c.swept_section(f"Inner WindscreenPost{'R' if side > 0 else 'L'}",
-                        post_pts, post_prof,
-                        lambda _p, d=post_in: d, "frame", split_deg=24.0,
-                        flange_mat="flange", flange_edges=(3, 4, 5, 6))
-        # Bridge lower windscreen corner to foot sill rail cleanly (zero floating corner!)
-        sill_corner = _clamp_inside_hull(side * (sx_foot - 0.012), y_foot, sz_foot, ext["hull_bvh"], margin=0.015)
-        bridge_start = _clamp_inside_hull(post_pts[-1][0], post_pts[-1][1], post_pts[-1][2], ext["hull_bvh"], margin=0.015)
-        c.rod("Windscreen lower foot bridge", bridge_start, sill_corner, .0080, "frame", 12)
-        rivet_polyline(c, "Windscreen post rivet", post_pts, lambda _p, d=post_in: d, .019, every=1,
-                       radius=.0016, skip_ends=1)
-
-        # Copper windscreen defrost hot-air tubes along inner windscreen base
-        defrost_pts = [
-            _clamp_inside_hull(dx, dy, dz, ext["hull_bvh"], margin=0.014)
-            for dx, dy, dz in (
-                (side * .128, .385, .560),
-                (side * .118, .310, .596),
-                (side * .100, .180, .658),
-            )
-        ]
-        c.tube("Windscreen defrost tube", defrost_pts, .0050, "copper", 3)
-        c.disk("Defrost nozzle collar", defrost_pts[1], .0072, .007, "alloy", 12, (0, 1, 1))
 
     # 3. Structural swept U-channel canopy bows (Inner Foot, Inner Windscreen, Inner HoodRear, Inner Tail)
     bow_prof = [
@@ -1776,13 +1752,6 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
                             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
             shadows.append(c.tube(f"{seg_name}{sfx} shadow", sh_pts, .005, "frame", 2))
 
-    # Overhead windscreen grab handle (Haltegriff) tucked cleanly on starboard side of bow (clear of reflector!)
-    c.tube("Overhead grab handle", [
-        (.095, -.082, .752), (.125, -.082, .732), (.154, -.082, .706), (.172, -.082, .682),
-    ], .0050, "steel", 3)
-    for hx, hz in ((.095, .752), (.172, .682)):
-        c.disk("Grab handle flange", (hx, -.076, hz), .0075, .0055, "frame", 12, (0, 1, 0))
-
     # Starboard hinged canopy bearings (Me 262 hood opens sideways to starboard!) + port lock handle
     for hy in (-0.82, -0.26):
         sx, sz = fuselage_sill_point(hy, canopy_bvh, fuse_bvh)
@@ -1799,15 +1768,15 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
     ], .0068, "black", 3)
     c.knob_sculpted("Canopy lock red tip", lx + .026, -.398, lsz + .018, .009, .009, .009, "red")
 
-    # Iconic tubular steel Überrollbügel crash-roll hoop over the stepped panel at Y=+0.135 (smooth 29-pt arch)
+    # Low-profile tubular steel Überrollbügel crash-roll bar hugging 12-18 mm above the stepped panel at Y=+0.135
     rb_y = 0.135
     rb_sx, rb_sz = fuselage_sill_point(rb_y, canopy_bvh, fuse_bvh)
     rb_sill_x = rb_sx - 0.014
     rb_ctrl = [
-        (-rb_sill_x, rb_sz), (-0.315, 0.405), (-0.280, 0.468), (-0.235, 0.535),
-        (-0.175, 0.588), (-0.100, 0.614), (0.0, 0.622),
-        (0.100, 0.614), (0.175, 0.588), (0.235, 0.535),
-        (0.280, 0.468), (0.315, 0.405), (rb_sill_x, rb_sz),
+        (-rb_sill_x, rb_sz), (-0.312, 0.405), (-0.282, 0.465), (-0.238, 0.528),
+        (-0.178, 0.568), (-0.105, 0.580), (0.0, 0.582),
+        (0.105, 0.580), (0.178, 0.568), (0.238, 0.528),
+        (0.282, 0.465), (0.312, 0.405), (rb_sill_x, rb_sz),
     ]
     rb_pts = []
     n_rb_seg = 28
@@ -1824,11 +1793,11 @@ def build_canopy(c: Me262ShowcaseCockpit, ext: dict) -> None:
         rz = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * u + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * u2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * u3)
         cl = _clamp_inside_hull(rx, rb_y + (0.014 if 0 < i < n_rb_seg else 0.0), rz, ext["hull_bvh"], margin=0.022)
         rb_pts.append((cl[0], rb_y, cl[2]))
-    c.tube("Überrollbügel", rb_pts, .0135, "frame", 3)
+    c.tube("Überrollbügel", rb_pts, .0095, "frame", 3)
     for pt, s_label in ((rb_pts[0], "L"), (rb_pts[-1], "R")):
         cp = _clamp_inside_hull(pt[0], rb_y, pt[2] + 0.004, ext["hull_bvh"], margin=0.022)
-        c.disk(f"Überrollbügel sill collar {s_label}", cp, .015, .014, "frame", 16, (0, 0, 1))
-    c.disk("Überrollbügel Revi clamp", (.028, rb_y, .621), .019, .024, "frame", 18, (1, 0, 0))
+        c.disk(f"Überrollbügel sill collar {s_label}", cp, .012, .012, "frame", 16, (0, 0, 1))
+    c.disk("Überrollbügel Revi clamp", (.028, rb_y, .582), .014, .020, "frame", 18, (1, 0, 0))
 
     c.live.append(join_cockpit_meshes("HoodPane", hood_glazing, c.group))
     c.live.append(join_cockpit_meshes("QuarterPanes", quarter_glazing, c.group))
@@ -1971,13 +1940,13 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
         if o not in panel_objs_before and o.type == "MESH":
             o.matrix_world = panel_rot @ o.matrix_world
 
-    # Open-top Revi 16B Reflector Gunsight clamped to the Überrollbügel (+0.028, +0.135, +0.621),
+    # Open-top Revi 16B Reflector Gunsight clamped to the Überrollbügel (+0.028, +0.135, +0.582),
     # cantilevered aft so ReflectorPane centers on pilot eye line (Z = 0.720, Y = -0.090),
     # >= 50 mm clear aft of ArmourPane with zero crash pad or blocking rear placard.
     eye_z = pilot_eye_blender(CARD_AUDIT_ID).z
     dz = eye_z - .720
     c.tube("Revi pedestal clamp arm", [
-        (.028, .135, .621), (.020, .040, .616 + .35 * dz), (.006, -.040, .616 + .7 * dz), (0.0, -.090, .616 + dz),
+        (.028, .135, .582), (.020, .040, .600 + .35 * dz), (.006, -.040, .612 + .7 * dz), (0.0, -.090, .616 + dz),
     ], .0090, "frame", 4)
     c.box("Revi pivot cradle", (0.0, -.090, .616 + dz), (.068, .054, .016), "frame", .004)
 
@@ -1989,11 +1958,11 @@ def build_panel(c: Me262ShowcaseCockpit, ext: dict) -> None:
               (math.radians(-12), 0, 0))
     c.disk("Revi brightness rheostat", (-.038, -.090, .646 + dz), .0090, .009, "brass", 16, (1, 0, 0))
     c.disk("Revi range drum", (.038, -.090, .646 + dz), .0090, .009, "steel", 16, (1, 0, 0))
-    coil_pts = [
-        (.032 + .012 * math.cos(k * math.tau / 12), -.070 + k * .014,
-         .630 + dz * (1.0 - k / 13) + .006 * math.sin(k * math.tau / 12))
-        for k in range(14)
-    ]
+    coil_pts = [(.030, -.072, .630 + dz)] + [
+        (.032 + .009 * math.cos(k * math.tau / 10), -.064 + k * .016,
+         (.628 + dz) * (1.0 - k / 12.0) + .584 * (k / 12.0) + .005 * math.sin(k * math.tau / 10))
+        for k in range(1, 12)
+    ] + [(.028, .135, .582)]
     c.tube("Revi braided power cable", coil_pts, .0024, "rubber", 3)
 
     # Collimator bezel & coated optic lens
