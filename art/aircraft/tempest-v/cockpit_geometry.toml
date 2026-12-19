@@ -15,17 +15,17 @@ materials = ["*Frame*", "CockpitArmourEdge"]
 excluded_objects = ["CabinShadow*"]
 
 [floating]
-detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Cable gland*", "Hinge pin*", "Pedal grip ridge*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "Tank", "Electrical"]
+detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Cable gland*", "Hinge pin*", "Pedal grip ridge*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "Tank", "Electrical", "DataCard", "CompassCardHolder", "Bulb*", "Spare*", "Dimmer*"]
 whitelist = { "ReflectorPane*" = "reflector glass is carried by the sight posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.36, -0.72, 0.02], max_m = [0.36, 0.78, 0.94] }
+intrusion_box = { min_m = [-0.36, -0.72, 0.02], max_m = [0.36, 0.74, 0.94] }
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]
-eye_m = [0.0, -0.18, 0.737]
-windscreen_bow_z_m = 0.881
+eye_m = [0.0, 0.020, 0.737]
+windscreen_bow_z_m = 0.900
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*", "CockpitArmourEdge"]
 panel_materials = ["*CockpitPanelFace*"]
