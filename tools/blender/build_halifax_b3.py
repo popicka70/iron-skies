@@ -696,11 +696,9 @@ def build_body(exterior, mats):
     clean_tube("WindscreenFootSill", ef, 0.017, exterior, mats["frame"], sides=6)
     clean_tube("WindscreenHeaderBow", eh, 0.019, exterior, mats["frame"], sides=6)
     for pf, ph, tag, fr in (
-        (ef[1], eh[1], "MullionPL1", 0.014),
         (ef[1], eh[2], "MullionPLTop", 0.014),
         (ef[2], eh[3], "MullionCenter", 0.015),
         (ef[3], eh[4], "MullionPRTop", 0.014),
-        (ef[3], eh[5], "MullionPR1", 0.014),
     ):
         clean_tube(f"Windscreen{tag}", [pf, ph], fr, exterior, mats["frame"], sides=6)
     for bi, s_bow in enumerate(canopy_sts[1:], start=1):
@@ -708,10 +706,13 @@ def build_body(exterior, mats):
                    exterior, mats["frame"], sides=6)
     for idx_j, r_long in ((0, 0.019), (1, 0.014), (2, 0.014), (3, 0.016), (4, 0.014), (5, 0.014), (6, 0.019)):
         clean_tube(f"CanopyLong_{idx_j}", [r[idx_j] for r in frame_rings], r_long, exterior, mats["frame"], sides=6)
-    dv_z = 0.5 * (frame_rings[0][0][2] + frame_rings[0][1][2])
-    dv_x0 = 0.5 * (frame_rings[0][0][0] + frame_rings[0][1][0])
-    dv_x1 = 0.5 * (frame_rings[1][0][0] + frame_rings[1][1][0])
-    clean_tube("CanopyPortDVBar", [(dv_x0, y(3.48), dv_z), (dv_x1, y(3.80), dv_z)], 0.012, exterior, mats["frame"], sides=6)
+    # Lowered port Direct-Vision (DV) clear-vision sliding bar at t=0.36 (matching Halifax BAPC544 replica)
+    t_dv = 0.36
+    dv_z0 = frame_rings[0][0][2] * (1.0 - t_dv) + frame_rings[0][1][2] * t_dv
+    dv_z1 = frame_rings[1][0][2] * (1.0 - t_dv) + frame_rings[1][1][2] * t_dv
+    dv_x0 = frame_rings[0][0][0] * (1.0 - t_dv) + frame_rings[0][1][0] * t_dv
+    dv_x1 = frame_rings[1][0][0] * (1.0 - t_dv) + frame_rings[1][1][0] * t_dv
+    clean_tube("CanopyPortDVBar", [(dv_x0, y(3.48), dv_z0), (dv_x1, y(3.80), dv_z1)], 0.012, exterior, mats["frame"], sides=6)
 
     # Navigator, nose-quarter & rear fuselage side windows (dark recessed backing + reflective glass)
     for sign, side in ((-1, "L"), (1, "R")):

@@ -1249,30 +1249,9 @@ def build_canopy(c: Ju88ShowcaseCockpit, ext: dict) -> None:
         c.swept_section(mname, pts, prof, lambda _p, iv=in_v: iv, "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5))
         shadows.append(c.tube(f"Canopy shadow {mname}", pts, .0055, "frame", 2))
 
-    # Port Klappenfenster (side sliding/hinged clear-vision pane rails!)
-    kf_f = Vector(kp_in["qf_l"]).lerp(Vector(kp_in["qt_l"]), 0.25)
-    kf_t = Vector(kp_in["qf_l"]).lerp(Vector(kp_in["qt_l"]), 0.72)
-    kf_r_f = Vector(kp_in["mf_l"]).lerp(Vector(kp_in["mt_l"]), 0.25).lerp(kf_f, 0.40)
-    kf_r_t = Vector(kp_in["mf_l"]).lerp(Vector(kp_in["mt_l"]), 0.72).lerp(kf_t, 0.40)
-    for kname, ka, kb in (
-        ("Inner Port Klappenfenster bot", tuple(kf_f), tuple(kf_r_f)),
-        ("Inner Port Klappenfenster top", tuple(kf_t), tuple(kf_r_t)),
-        ("Inner Port Klappenfenster aft", tuple(kf_r_f), tuple(kf_r_t)),
-    ):
-        pts = _sub(ka, kb, 0.028)
-        c.swept_section(kname, pts, light_prof, lambda _p: Vector((0.88, 0.0, -0.45)), "frame", split_deg=26.0)
-        shadows.append(c.tube(f"Canopy shadow {kname}", pts, .0045, "frame", 2))
-
-    # Compact 34 mm cast corner brackets (no big perforated 88 mm toys!)
-    for gname, pc, p1, p2, in_v in (
-        ("Windscreen bracket V L", kp_in["ct"], kp_in["at_l"], kp_in["cf"], Vector((0.1, -0.45, -0.88)).normalized()),
-        ("Windscreen bracket V R", kp_in["ct"], kp_in["at_r"], kp_in["cf"], Vector((-0.1, -0.45, -0.88)).normalized()),
-        ("Windscreen bracket L", kp_in["at_l"], kp_in["ct"], kp_in["af_l"], Vector((0.68, -0.35, -0.64)).normalized()),
-        ("Windscreen bracket R", kp_in["at_r"], kp_in["ct"], kp_in["af_r"], Vector((-0.68, -0.35, -0.64)).normalized()),
-    ):
-        corner_gusset(c, gname, Vector(pc), Vector(p1) - Vector(pc), Vector(p2) - Vector(pc),
-                      0.036, 0.036, in_v, mat_key="frame", flange_mat="flange", fastener_mat="fastener",
-                      inward_shift=0.008, add_hole=False)
+    # Note: on the real Ju 88 A-4 (Teil 1 p.103 & NMUSAF photos 005_/009_), the hinged
+    # Klappenfenster is the forward angled quarter pane itself (between WindscreenCornerL and
+    # WindscreenQuarterPostL) and windscreen corners are bare mitered channels without gussets.
 
     # Beetle-eye glazed nose framing ribs inside NoseGlazing (visible below & ahead of Gerätebrett!)
     nose_in_bars = [
@@ -1455,14 +1434,8 @@ def build_panel(c: Ju88ShowcaseCockpit, ext: dict) -> None:
     c.box("Starboard engine gauge housing", (0.510, 2.185, 1.425), (.088, .640, .052), "frame", .006)
     c.oriented_dial("OxygenFlow", (0.460, 2.535, 1.445), PILOT_EYE, 0.022, "OxygenFlow", code_mat="blue")
 
-    # 5. Articulated Port-Frame Stuvi 5B Dive-Bomb Sight (exact ReflectorPane on PILOT_EYE = -0.220, 1.955!)
+    # 5. Coaming-Mounted Stuvi 5B Dive-Bomb Sight (exact ReflectorPane on PILOT_EYE = -0.220, 1.955!)
     sx, sy, sz = PILOT_X, 2.425, PILOT_EYE[2]
-    # Sleek articulated bracket anchored to upper-left Kanzel corner gusset + left brow (photo 001_.jpg)
-    stuvi_arm_anchor = _clamp_inside_hull(-0.388, 2.470, 1.985, hull_bvh, margin=0.026)
-    stuvi_elbow = (-0.310, 2.445, 1.918)
-    c.rod("Stuvi frame bracket upper", stuvi_arm_anchor, stuvi_elbow, .0075, "frame", 10)
-    c.rod("Stuvi frame bracket arm", stuvi_elbow, (sx - 0.032, sy, sz - 0.052), .0075, "frame", 10)
-    c.knob_sculpted("Stuvi bracket elbow boss", *stuvi_elbow, .012, .012, .012, "steel")
     c.rod("Stuvi dash stay arm", (-0.285, PANEL_Y - .030, 1.815), (sx, sy + 0.01, sz - 0.058), .0070, "frame", 10)
     sculpted_reflector_sight(c, "Stuvi 5B", sx, sy, sz, PANEL_Y - .072, 1.795, "Sight", "zinc", "leather", body_drop=0.052)
 

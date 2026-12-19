@@ -672,25 +672,40 @@ def build_fuselage_and_glazing(exterior, mats):
     can_sts = [2.04, 2.26, 2.55, 2.86, 3.12, 3.46, 3.80, 4.10]
 
     def _port_hatch_step(s: float, ang_deg: float) -> float:
-        """Authentic raised port PilotHatchBrow windscreen step (+42 mm roof, -48 mm brow foot)."""
-        if not (1.76 <= s <= 3.46) or not (86.0 <= ang_deg <= 156.0):
+        """Authentic raised flat-shouldered port PilotHatchBrow (Hendon 701152 & IL-2 01-forward-panel.jpg).
+
+        Lifts the port roof shoulder (ang = 96..128 deg) smoothly up toward z_top(s) + 0.034 (strictly <=
+        existing side-view Z_max) so CanopyBow_1 stays high overhead across the pilot's forward-left view
+        and removes the polygonal kink at k=9 without increasing side or plan silhouette extents.
+        """
+        if not (2.06 <= s <= 3.46) or not (80.0 <= ang_deg <= 158.0):
             return 0.0
-        # Smooth angular bell centered over port pilot station (ang ~ 98..146 deg)
-        if ang_deg < 98.0:
-            aw = (ang_deg - 86.0) / 12.0
-        elif ang_deg > 146.0:
-            aw = (156.0 - ang_deg) / 10.0
-        else:
-            aw = 1.0
-        if s <= 2.06:
-            sw = -0.048 * max(0.0, min(1.0, (s - 1.76) / 0.28))
-        elif s < 2.26:
-            sw = -0.048 + 0.090 * ((s - 2.06) / 0.20)
+        if s < 2.26:
+            sw = (s - 2.06) / 0.20
         elif s <= 3.12:
-            sw = 0.042
+            sw = 1.0
         else:
-            sw = 0.042 * max(0.0, (3.46 - s) / 0.34)
-        return aw * sw
+            sw = max(0.0, (3.46 - s) / 0.34)
+        y_s = _y(s)
+        _, z_top_s, _, _ = fuselage_station_at(y_s)
+        z_cap = z_top_s + 0.034
+        z_base = fuselage_surface_point(y_s, math.radians(ang_deg), offset=0.004)[2]
+        if ang_deg < 96.0:
+            u = (ang_deg - 80.0) / 16.0
+            t = u * u * (3.0 - 2.0 * u)
+            z_b96 = fuselage_surface_point(y_s, math.radians(96.0), offset=0.004)[2]
+            dz_target = max(0.0, z_cap - z_b96) * t
+        elif ang_deg <= 128.0:
+            u = (ang_deg - 96.0) / 32.0
+            z_goal = z_cap - 0.026 * (u ** 2.0)
+            dz_target = max(0.0, z_goal - z_base)
+        else:
+            u = (158.0 - ang_deg) / 30.0
+            t = u * u * (3.0 - 2.0 * u)
+            z_b128 = fuselage_surface_point(y_s, math.radians(128.0), offset=0.004)[2]
+            dz128 = max(0.0, (z_cap - 0.026) - z_b128)
+            dz_target = dz128 * t
+        return sw * dz_target
 
     # --- 1. Iconic Stepless Multi-Framed Glazed "Bugkanzel" Nose (s = 0.32..2.06) ---
     nose_sts = [0.32, 0.38, 0.48, 0.65, 0.90, 1.20, 1.50, 1.78, 2.06]
@@ -707,18 +722,21 @@ def build_fuselage_and_glazing(exterior, mats):
     loft("BugkanzelGlass", nose_rings, exterior, mats["glass"],
          cap_start=True, cap_end=False, split_angle_deg=55.0)
 
-    # Structural circumferential geodesic hoop frames around the Bugkanzel nose
-    for s_hoop, r_h in ((0.48, 0.015), (0.90, 0.015), (1.36, 0.016), (1.78, 0.016), (2.06, 0.022)):
+    # Structural circumferential geodesic hoop frames around the Bugkanzel nose (2 hoops ahead of main arch:
+    # front gun-ring s=0.48 and mid-nose hoop s=1.20, matching IL-2 & RAF Museum Hendon 701152)
+    for s_hoop, r_h in ((0.48, 0.015), (1.20, 0.016)):
         y_h = _y(s_hoop)
         ring = [(p[0], p[1], p[2] + _port_hatch_step(s_hoop, i * 360.0 / 32))
                 for i, p in enumerate(section_ring(y_h, offset=0.009, count=32))]
         clean_tube(f"NoseHoop_{s_hoop:.2f}", ring + [ring[0]], r_h, exterior, mats["frame"], sides=8)
 
-    # Longitudinal geodesic ribs sweeping from the nose cap ring back to the main bulkhead frame
-    for k in range(0, 28, 2):  # 14 crisp radial mullions around the ovoid nose
+    # Longitudinal geodesic ribs sweeping from front gun-ring (s=0.48) cleanly to main arch / cutout,
+    # leaving the pilot's direct port forward view (77..154 deg) wide open!
+    for k in (0, 3, 6, 12, 16, 20, 24):
         ang_k = k * 360.0 / 28
+        rib_sts = nose_sts[2:] + ([2.26] if k in (3, 6, 12) else [])
         pts = [(p[0], p[1], p[2] + _port_hatch_step(s, ang_k))
-               for s in nose_sts[1:]
+               for s in rib_sts
                for p in [fuselage_surface_point(_y(s), math.tau * k / 28, offset=0.009)]]
         clean_tube(f"NoseRib_{k:02d}", pts, 0.013, exterior, mats["frame"], sides=8)
 
@@ -823,20 +841,23 @@ def build_fuselage_and_glazing(exterior, mats):
     bm_sa.free()
     set_part_tag(sa, 0)
 
-    # Crisp transverse greenhouse canopy bows
-    for s_bow in can_sts:
-        r_b = 0.020 if s_bow in (2.06, 2.26, 4.10) else 0.014
+    # Crisp transverse greenhouse canopy bows (main pilot arch s=2.26..aft s=4.10; no doubled s=2.04 bow)
+    for s_bow in can_sts[1:]:
+        r_b = 0.018 if s_bow in (2.26, 4.10) else 0.014
         clean_tube(f"CanopyBow_{s_bow:.2f}", canopy_arch_pts(s_bow, n_pts=18, offset=0.010),
                    r_b, exterior, mats["frame"], sides=8)
-    # Longitudinal canopy sill rails & roof longerons (port sill, upper corners, centre spine, stbd sill)
-    for idx in (0, 3, 6, 8, 10, 12, 14, 16):
-        r_l = 0.018 if idx in (0, 16) else 0.013
+    # Longitudinal canopy sill rails (full length) & overhead roof rails (aft of main arch s=2.26 only;
+    # idx=11 sits high overhead at Z>=0.83 / elev>=+20..+46 deg, leaving port side window 100% clear)
+    for idx in (0, 16):
         pts = [canopy_arch_pts(s, n_pts=16, offset=0.010)[idx] for s in can_sts]
-        clean_tube(f"CanopyLong_{idx:02d}", pts, r_l, exterior, mats["frame"], sides=8)
+        clean_tube(f"CanopyLong_{idx:02d}", pts, 0.018, exterior, mats["frame"], sides=8)
+    for idx in (6, 8, 11):
+        pts = [canopy_arch_pts(s, n_pts=16, offset=0.010)[idx] for s in can_sts[1:]]
+        clean_tube(f"CanopyLong_{idx:02d}", pts, 0.013, exterior, mats["frame"], sides=8)
 
-    # Port raised pilot-hatch windscreen brow highlight strip along s = 2.26
-    brow_pts = [canopy_arch_pts(2.26, n_pts=16, offset=0.014)[k] for k in range(9, 16)]
-    clean_tube("PilotHatchBrow", brow_pts, 0.016, exterior, mats["frame"], sides=8)
+    # Port raised pilot-hatch windscreen brow highlight strip along s = 2.26 high overhead arch (k=8..12)
+    brow_pts = [canopy_arch_pts(2.26, n_pts=16, offset=0.014)[k] for k in range(8, 13)]
+    clean_tube("PilotHatchBrow", brow_pts, 0.015, exterior, mats["frame"], sides=8)
 
     # --- 4. Detailed Dorsal DL 131 Sliding-Hood MG 131 Emplacement (s = 4.65..6.35) ---
     # Matches the exact FM 30-30 dorsal silhouette bump (+1.25 m crest at s = 5.0..5.7)!

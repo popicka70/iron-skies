@@ -1374,8 +1374,8 @@ def build_cabin(c: FortressShowcaseCockpit, ext: dict) -> None:
     hull_bvh = ext["hull_bvh"]
     deck_grid = ext["deck_grid"]
 
-    # 1. Watertight curved Boeing Bronze-Green flight-deck tub (Y = 1.915 .. 2.858)
-    ys = [AFT_BULKHEAD_Y + i * (2.858 - AFT_BULKHEAD_Y) / 24 for i in range(25)]
+    # 1. Watertight curved Boeing Bronze-Green flight-deck tub (Y = 1.915 .. 2.892, overlapping firewall)
+    ys = [AFT_BULKHEAD_Y + i * (2.892 - AFT_BULKHEAD_Y) / 24 for i in range(25)]
 
     def tub_half_ring(y: float) -> list[tuple[float, float, float]]:
         _, sill_z = canopy_sill_at(y, deck_grid)
@@ -1405,19 +1405,25 @@ def build_cabin(c: FortressShowcaseCockpit, ext: dict) -> None:
         rings.append(port + sb)
     c.skin("Flight deck cockpit tub shell", rings, "paint", thickness=0.006, smooth=True)
 
-    # 2. Forward Nose Firewall Bulkhead (Y = 2.884, cleanly BEHIND main panel backing 2.860..2.882)
+    # 2. Forward Nose Firewall Bulkhead (Y = 2.884, cleanly BEHIND main panel backing 2.860..2.882,
+    #    spanning full hull interior width wall-to-wall so zero terrain shows beside panel ends!)
     fwd_y = 2.884
     _, fwd_sill_z = canopy_sill_at(fwd_y, deck_grid)
-    ox_f0 = min(0.74, hull_outer_x(fwd_y, FLOOR_Z, hull_bvh) - 0.05, hull_outer_x(fwd_y + 0.014, FLOOR_Z, hull_bvh) - 0.05)
-    ox_f1 = min(0.74, hull_outer_x(fwd_y, -0.220, hull_bvh) - 0.05, hull_outer_x(fwd_y + 0.014, -0.220, hull_bvh) - 0.05)
-    z_f2_raw = min(fwd_sill_z - 0.020, hull_top_z(0.0, fwd_y + 0.014, hull_bvh) - 0.024, 0.110)
-    ox_f2 = min(0.68, hull_outer_x(fwd_y, z_f2_raw, hull_bvh) - 0.06, hull_outer_x(fwd_y + 0.014, z_f2_raw, hull_bvh) - 0.06)
-    z_f2 = min(z_f2_raw, hull_top_z(ox_f2, fwd_y + 0.014, hull_bvh) - 0.024)
-    c.plate("Forward nose firewall bulkhead", [
-        (-ox_f0, FLOOR_Z - 0.012), (ox_f0, FLOOR_Z - 0.012),
-        (ox_f1, -0.220), (ox_f2, z_f2),
-        (-ox_f2, z_f2), (-ox_f1, -0.220),
-    ], fwd_y, .012, "frame", .003)
+    fwd_zs = (FLOOR_Z - 0.012, -0.340, -0.220, -0.100, 0.020, min(fwd_sill_z - 0.010, 0.135))
+    fwd_sb = []
+    for fz in fwd_zs:
+        ox_f = min(hull_outer_x(fwd_y, fz, hull_bvh), hull_outer_x(fwd_y + 0.014, fz, hull_bvh)) - 0.032
+        while ox_f > 0.30 and hull_top_z(ox_f, fwd_y + 0.014, hull_bvh) < fz + 0.020:
+            ox_f -= 0.015
+        fwd_sb.append((max(0.25, ox_f), fz))
+    z_top_mid = min(fwd_sill_z - 0.008, hull_top_z(0.0, fwd_y + 0.014, hull_bvh) - 0.020, 0.155)
+    fwd_poly = (
+        [(-fwd_sb[0][0], fwd_sb[0][1])]
+        + list(fwd_sb)
+        + [(0.0, z_top_mid)]
+        + [(-x, z) for x, z in reversed(fwd_sb[1:])]
+    )
+    c.plate("Forward nose firewall bulkhead", fwd_poly, fwd_y, .012, "frame", .003)
 
     # 3. Aft Flight-Deck Bulkhead & Sperry Top-Turret Entry Framing (Y = AFT_BULKHEAD_Y = 1.875)
     # Strictly inside [2.62..4.35] flight-deck envelope (Y >= 1.875 -> s <= 4.322)
@@ -1465,11 +1471,11 @@ def build_cabin(c: FortressShowcaseCockpit, ext: dict) -> None:
             x_brow = u * 0.680
             y_brow = PANEL_Y + 0.002
             z_brow = 0.194 - 0.050 * (u * u)
-            # Interpolate exact Row 0 V-windscreen Y/Z at lateral u, kept behind & inside CanopyCowlBridge
-            x_foot = u * 0.720
+            # Interpolate exact Row 0 V-windscreen Y/Z at lateral u out to A-pillar feet (±0.780)
+            x_foot = u * 0.780
             abs_u = abs(u)
-            y_foot = (3.137 * (1.0 - abs_u) + 2.950 * abs_u) - 0.014
-            z_foot = (0.205 * (1.0 - abs_u) + 0.165 * abs_u) - 0.010
+            y_foot = (3.137 * (1.0 - abs_u) + 2.957 * abs_u) - 0.012
+            z_foot = (0.205 * (1.0 - abs_u) + 0.165 * abs_u) - 0.008
             x = x_brow * (1.0 - t) + x_foot * t
             cy = y_brow * (1.0 - t) + y_foot * t
             z_target = z_brow * (1.0 - t) + z_foot * t
@@ -1850,6 +1856,8 @@ def build_canopy(c: FortressShowcaseCockpit, ext: dict) -> None:
     shadows = []
 
     # 4a. Transverse bows along rows 0, 1, 2, 4 (split cleanly per facet so PCA section depth <= 22 mm!)
+    # Row 1 (Inner WindscreenArch) spans ONLY j=1..5 (windscreen top header) — NO bogus SideL/SideR legs
+    # dropping down behind the single A-pillar across the front side window!
     for r_idx, b_name, prof in (
         (0, "Inner WindscreenFoot", light_prof),
         (1, "Inner WindscreenArch", bow_prof),
@@ -1858,11 +1866,15 @@ def build_canopy(c: FortressShowcaseCockpit, ext: dict) -> None:
     ):
         cy = grid[r_idx][3][1]
         ctr = Vector((0.0, cy - 0.04, 0.08))
-        for seg_sfx, j0, j1 in (("SideL", 0, 1), ("PaneL", 1, 3), ("PaneR", 3, 5), ("SideR", 5, 6)):
+        segs = (("PaneL", 1, 3), ("PaneR", 3, 5)) if r_idx == 1 else (
+            ("SideL", 0, 1), ("PaneL", 1, 3), ("PaneR", 3, 5), ("SideR", 5, 6)
+        )
+        for seg_sfx, j0, j1 in segs:
             seg_pts = _subdivide_poly(grid[r_idx][j0:j1 + 1], step=0.065)
             c.swept_section(f"{b_name}{seg_sfx}", seg_pts, prof, lambda p, cc=ctr: (cc - p).normalized(),
                             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7))
-        bow_pts = _subdivide_poly(grid[r_idx], step=0.065)
+        bow_src = grid[r_idx][1:6] if r_idx == 1 else grid[r_idx]
+        bow_pts = _subdivide_poly(bow_src, step=0.065)
         shadows.append(c.tube(f"Canopy shadow {r_idx}", bow_pts, .0065, "frame", 2))
         if r_idx in (1, 2):
             seal_pts = [tuple(Vector(p) + (ctr - Vector(p)).normalized() * 0.006) for p in bow_pts[1:-1]]
@@ -1897,13 +1909,7 @@ def build_canopy(c: FortressShowcaseCockpit, ext: dict) -> None:
         c.swept_section(f"Inner EyebrowInner{sfx_eb}", eb_pts, light_prof,
                         lambda _p: (0.0, 0.0, -1.0), "frame", split_deg=26.0)
 
-    # Anchored corner gusset struts tying lower A-pillar to front side sill (<= 15 mm at both ends)
-    for j_s, j_c, sfx_g in ((0, 1, "L"), (6, 5, "R")):
-        p_sill = Vector(grid[0][j_s]).lerp(Vector(grid[1][j_s]), 0.28)
-        p_apil = Vector(grid[0][j_c]).lerp(Vector(grid[1][j_c]), 0.30)
-        c.rod(f"Inner corner gusset {sfx_g}", tuple(p_sill), tuple(p_apil), .0075, "frame", 10)
-
-    # Side-window latch handles & red emergency escape pull tabs
+    # Side-window latch handles & red emergency escape pull tabs (no unauthentic corner gusset rods!)
     for side, j_sill, j_mid in ((-1, 0, 1), (1, 6, 5)):
         c.box(f"Sliding window latch base {'R' if side > 0 else 'L'}",
               (side * 0.945, 2.240, 0.148), (.016, .052, .022), "steel", .002)
@@ -1918,33 +1924,68 @@ def build_canopy(c: FortressShowcaseCockpit, ext: dict) -> None:
             (p_esc.x - side * 0.012, p_esc.y - 0.088, p_esc.z - 0.008),
         ], .0046, "red", 3)
 
-    # 5. Flush Watertight Canopy Sill Fairing Skirts & Rubber Weather Seals (Y = 2.860 back to 1.915)
-    sill_ys = [2.860, 2.617, 2.357, 2.097, 1.915]
+    # 5. Flush Watertight Canopy Sill Fairing Skirts, Lower-Corner Seals & Rubber Weather Seals
+    sill_ys = [2.875, 2.617, 2.357, 2.097, 1.915]
     for side in (-1, 1):
         s_out, s_mid, s_in, s_drop = [], [], [], []
         for sy in sill_ys:
             cx, cz = canopy_sill_at(sy, grid_ext)
-            z_ledge = cz - 0.020
+            z_ledge = min(cz - 0.008, hull_top_z(side * min(0.84, cx - 0.026), sy, hull_bvh) - 0.020)
             ox_l = min(hull_outer_x(sy, z_ledge, hull_bvh), hull_outer_x(sy, z_ledge - 0.015, hull_bvh))
             x_out = min(cx - 0.014, ox_l - 0.024)
             x_mid = min(cx - 0.056, x_out - 0.032)
-            z_sh = cz - 0.038
+            z_sh = z_ledge - 0.018
             ox_sh = min(hull_outer_x(sy, z_sh, hull_bvh), hull_outer_x(sy, z_sh - 0.015, hull_bvh))
             x_in = min(x_mid, max(0.50, ox_sh - 0.028))
-            z_bot = cz - 0.140
+            z_bot = z_ledge - 0.145
             ox_b = hull_outer_x(sy, z_bot, hull_bvh)
-            x_drop = max(0.55, ox_b - 0.032)
-            s_out.append((side * x_out, sy, z_ledge))
-            s_mid.append((side * x_mid, sy, z_ledge))
-            s_in.append((side * x_in, sy, z_sh))
-            s_drop.append((side * x_drop, sy, z_bot))
+            x_drop = max(0.55, min(x_in, ox_b - 0.030))
+            s_out.append(_clamp_inside_hull(side * x_out, sy, z_ledge, hull_bvh, margin=0.024))
+            s_mid.append(_clamp_inside_hull(side * x_mid, sy, z_ledge, hull_bvh, margin=0.024))
+            s_in.append(_clamp_inside_hull(side * x_in, sy, z_sh, hull_bvh, margin=0.024))
+            s_drop.append(_clamp_inside_hull(side * x_drop, sy, z_bot, hull_bvh, margin=0.024))
         rows_s = [s_out, s_mid, s_in, s_drop] if side > 0 else [s_drop, s_in, s_mid, s_out]
         c.skin(f"Canopy sill fairing skirt {'R' if side > 0 else 'L'}", rows_s, "frame", thickness=0.006, smooth=True)
+
+        # Flush dark lower-corner sill deck & drop apron sealing grid[0][0]..grid[0][1] (and outer pane)
+        # directly into Forward anti-glare coaming, Forward nose firewall bulkhead & Canopy sill fairing skirt
+        p_cor = Vector(grid[0][0] if side < 0 else grid[0][6])
+        p_ap = Vector(grid[0][1] if side < 0 else grid[0][5])
+        p_mid = Vector(grid[0][2] if side < 0 else grid[0][4])
+        p_in_end = p_ap.lerp(p_mid, 0.25)
+        foot_chain = [
+            p_cor,
+            p_cor.lerp(p_ap, 0.5),
+            p_ap,
+            p_in_end,
+        ]
+        # Aft edge meets Canopy sill fairing skirt front (Y=2.870) and Forward anti-glare coaming (X=±0.66, Y=2.868)
+        aft_targets = [
+            Vector((side * min(abs(p_cor.x) - 0.022, 0.875), 2.865, p_cor.z - 0.012)),
+            Vector((side * 0.805, 2.875, 0.140)),
+            Vector((side * 0.725, 2.872, 0.144)),
+            Vector((side * 0.650, 2.868, 0.148)),
+        ]
+        r_foot, r_aft, r_drop = [], [], []
+        for pf, pa in zip(foot_chain, aft_targets):
+            # Hug directly underneath Inner WindscreenFootSide/Pane channel, clamped inside hull_bvh
+            inw_dir = Vector((-side * 0.55, -0.78, -0.30)).normalized()
+            pf_s = pf + inw_dir * 0.012
+            z_f_cl = min(pf_s.z, hull_top_z(pf_s.x, pf_s.y, hull_bvh) - 0.016)
+            r_foot.append(_clamp_inside_hull(pf_s.x, pf_s.y, z_f_cl, hull_bvh, margin=0.018))
+            z_a_cl = min(pa.z, hull_top_z(pa.x, pa.y, hull_bvh) - 0.018)
+            r_aft.append(_clamp_inside_hull(pa.x, pa.y, z_a_cl, hull_bvh, margin=0.022))
+            z_d = 0.015
+            ox_d = hull_outer_x(pa.y, z_d, hull_bvh) - 0.032
+            xd = side * min(abs(pa.x), max(0.55, ox_d))
+            r_drop.append(_clamp_inside_hull(xd, pa.y, z_d, hull_bvh, margin=0.024))
+        rows_c = [r_foot, r_aft, r_drop] if side > 0 else [r_drop, r_aft, r_foot]
+        c.skin(f"Windscreen corner seal {'R' if side > 0 else 'L'}", rows_c, "black", thickness=0.006, smooth=False)
 
         pad_pts = []
         for sy in sill_ys:
             cx, cz = canopy_sill_at(sy, grid_ext)
-            zp = cz - 0.014
+            zp = cz - 0.012
             ox_p = min(hull_outer_x(sy, zp, hull_bvh), hull_outer_x(sy, zp - 0.012, hull_bvh))
             xp = min(cx - 0.020, ox_p - 0.026)
             pad_pts.append((side * xp, sy, zp))
@@ -2207,16 +2248,6 @@ def build_panel(c: FortressShowcaseCockpit, ext: dict) -> None:
           (bx_bell + 0.020, oh_y - .071, oh_z - 0.008), .0022, "alloy", 10)
     c.box("Bail-out switch guard", (bx_bell + 0.020, oh_y - .064, oh_z - 0.002), (.012, .014, .018), "red", .002)
 
-    # Windshield wiper actuator motors anchored directly under solid Interior roof spine liner (zero glass overlap!)
-    for side, sfx in ((-1, "L"), (1, "R")):
-        wx = side * 0.285
-        vy_h = 2.655
-        vz_h = 0.478
-        c.box(f"Wiper motor actuator {sfx}", (wx, vy_h - 0.012, vz_h - 0.018), (.052, .048, .030), "black", .004)
-        c.rod(f"Wiper actuator bracket {sfx}", (wx, vy_h - 0.008, vz_h - 0.008),
-              (wx, vy_h, vz_h + 0.006), .0075, "frame", 10)
-        c.rod(f"Wiper drive shaft {sfx}", (wx, vy_h - 0.008, vz_h - 0.014),
-              (wx, vy_h + 0.014, vz_h - 0.002), .0050, "steel", 10)
 
 
 # ---------------------------------------------------------------------------

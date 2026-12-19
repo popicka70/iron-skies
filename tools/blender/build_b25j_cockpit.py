@@ -729,9 +729,9 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
                 gf_verts.append(v)
 
     targets = [
-        [(+0.625, 3.080, 0.995), (+0.585, 3.225, 1.002), (+0.395, 3.330, 1.015),
+        [(+0.626, 3.060, 0.995), (+0.548, 3.205, 1.005), (+0.395, 3.330, 1.015),
          (0.000, 3.450, 1.040),
-         (-0.395, 3.330, 1.015), (-0.585, 3.225, 1.002), (-0.625, 3.080, 0.995)],
+         (-0.395, 3.330, 1.015), (-0.548, 3.205, 1.005), (-0.626, 3.060, 0.995)],
         [(+0.630, 3.040, 0.995), (+0.575, 3.040, 1.385), (+0.365, 3.120, 1.418),
          (0.000, 3.190, 1.440),
          (-0.365, 3.120, 1.418), (-0.575, 3.040, 1.385), (-0.630, 3.040, 0.995)],
@@ -1782,13 +1782,13 @@ def build_canopy(c: MitchellShowcaseCockpit, ext: dict) -> None:
         smooth=False,
     ))
 
-    # 2. Angled Forward Quarter Panes (`QuarterPanes`, Row 0..1, j=0..2 and j=4..6)
+    # 2. Angled Forward Quarter Panes (`QuarterPanes`, Row 0..1, j=0..2 and j=4..6, smooth across coplanar seam)
     q_verts = [grid[r][j] for r in (0, 1) for j in range(7)]
     q_faces = [
         (0, 1, 8, 7), (1, 2, 9, 8),
         (4, 5, 12, 11), (5, 6, 13, 12),
     ]
-    c.live.append(c.mesh("QuarterPanes", q_verts, q_faces, "glass", smooth=False))
+    c.live.append(c.mesh("QuarterPanes", q_verts, q_faces, "glass", smooth=True, split_deg=35.0))
 
     # 3. Full-Height Sliding Side Windows (`Row 1..4`, j=0..1 & 5..6) + Overhead Skylights (`Row 1..3`, j=1..5)
     h_verts = [p for row in grid[1:] for p in row]
@@ -1884,11 +1884,16 @@ def build_canopy(c: MitchellShowcaseCockpit, ext: dict) -> None:
         (6, "SillL", Vector((0.90, 0.0, -0.30)).normalized()),
     )
     for j_idx, base_name, in_dir in rail_specs:
-        for seg_name, seg_rows in (
+        # RoofCornerR/L (j=1/5) run strictly aft from Row 1 top corner (no bogus diagonal bar across quarter panes!)
+        seg_list = (
+            (f"Inner HoodFwd{base_name}", grid[1:3]),
+            (f"Inner HoodAft{base_name}", grid[2:]),
+        ) if j_idx in (1, 5) else (
             (f"Inner Windscreen{base_name}", grid[:2]),
             (f"Inner HoodFwd{base_name}", grid[1:3]),
             (f"Inner HoodAft{base_name}", grid[2:]),
-        ):
+        )
+        for seg_name, seg_rows in seg_list:
             path_pts = _subdivide_poly([row[j_idx] for row in seg_rows], step=0.07)
             c.swept_section(seg_name, path_pts, rail_prof, lambda _p, d=in_dir: d,
                             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))

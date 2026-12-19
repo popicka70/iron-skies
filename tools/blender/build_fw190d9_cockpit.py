@@ -1571,24 +1571,24 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         (-0.011, 0.004),
     ]
     all_rings = hood_rings + ws_rings[1:]
-    sill_pts: dict[int, list] = {}
     for i in (0, 36):
         side = 1 if i == 0 else -1
         pts = [r[i] for r in all_rings]
-        sill_pts[side] = pts
+        hood_sill = [r[i] for r in hood_rings]
         c.swept_section(
             "Sliding canopy sill", pts, sill_prof,
             lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.50)).normalized(),
             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
         )
-        track_pts = [(p[0] - side * 0.006, p[1], p[2] + 0.003) for p in pts]
+        # Sliding hood track stops strictly at the front canopy bow (y = +0.180), never protruding into the windscreen!
+        track_pts = [(p[0] - side * 0.006, p[1], p[2] + 0.003) for p in hood_sill]
         c.tube("Canopy track", track_pts, .0055, "steel", 3)
-        for p in pts[4:-4:8]:
+        for p in hood_sill[4:-2:8]:
             c.screw((p[0] - side * 0.014, p[1], p[2] + 0.002), .0029, (-side, 0, 1))
 
         # Galland-hood sliding track rollers & carriage brackets seated directly on inner sill track
         for r_y in (-0.34, 0.08):
-            r_pt = min(pts, key=lambda p: abs(p[1] - r_y))
+            r_pt = min(hood_sill, key=lambda p: abs(p[1] - r_y))
             rx = r_pt[0] - side * 0.012
             rz = r_pt[2] + 0.006
             c.box("Galland hood roller bracket", (rx, r_y, rz + 0.004), (.014, .036, .016), "frame", .002)
@@ -1664,30 +1664,20 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
             bp = a.lerp(b, t) + pane_n * 0.022
             c.disk("Windscreen hex bolt", bp, .0034, .0040, "alloy", 6, tuple(pane_n))
 
-    # Windscreen shoulder & lower quarter-pane struts tying ArmourPane corners onto canopy sill/bow
-    for side in (-1, 1):
-        ct = c_tr if side > 0 else c_tl
-        cb = c_br if side > 0 else c_bl
-        shoulder = min(fore_bow, key=lambda p: abs(p[0] - side * 0.140) + abs(p[2] - 0.925))
-        rounded_strut(c, "Windscreen shoulder", tuple(ct), shoulder, .015, .013, "frame",
-                      up=tuple(pane_n), rivets=4)
-        sill_anchor = min(sill_pts[side], key=lambda p: abs(p[1] - 0.455))
-        rounded_strut(c, "Windscreen lower brace", tuple(cb), sill_anchor, .016, .014, "frame",
-                      up=tuple(pane_n), rivets=4)
-        # Twin copper hot-air defrost tubes along inner windscreen edges
-        c.tube("Windscreen defrost tube", [
-            (side * .118, .520, .694),
-            (side * .112, .420, .752),
-            (side * .106, .315, .816),
-        ], .0046, "copper", 3)
-        c.disk("Defrost nozzle collar", (side * .112, .420, .752), .0068, .0068, "alloy", 12, (0, 1, 1))
-
-    # Overhead tubular grab handle tucked inside top of windscreen armour frame
-    c.tube("Overhead grab handle", [
-        (.028, .248, .880), (.054, .246, .864), (.078, .246, .864), (.092, .248, .880),
-    ], .0055, "steel", 4)
-    for hx in (.028, .092):
-        c.disk("Grab handle flange", (hx, .248, .880), .0085, .005, "frame", 12, (0, 1, 0))
+    # Solid painted upper windscreen header transom closing the upper canopy arch cap cleanly
+    # from the armoured windscreen top bar up into the y=+0.180 front bow (zero sky gap or stilts).
+    fore_ctr = Vector((0.0, 0.180, 0.46))
+    bow_cap = [Vector(p) for p in reversed(fore_bow) if p[2] >= c_tl.z]
+    n_cap = len(bow_cap)
+    transom_bot = [
+        tuple(c_tl.lerp(c_tr, k / (n_cap - 1)) + pane_n * 0.011 + Vector((0.0, 0.0, -0.003)))
+        for k in range(n_cap)
+    ]
+    transom_top = [
+        tuple(p + (fore_ctr - p).normalized() * 0.016)
+        for p in bow_cap
+    ]
+    c.skin("Windscreen header transom", [transom_bot, transom_top], "paint", thickness=0.006, smooth=False)
 
     # Heavy Fw 190 D-9 Sloped Head Armour (Kopfpanzer) integrated with blown Galland hood bracing
     armour_top = .784

@@ -127,7 +127,7 @@ public sealed partial class AircraftVisual : Node3D
                             "ExteriorGlass" => mid.Z <= -3.85f,
                             "ExteriorFrame" => mid.Z <= -3.85f,
                             "ExteriorCockpitDark" => mid.Z <= -3.85f,
-                            "ExteriorDark" => mid.Z <= -3.85f && mid.Y >= 1.15f,
+                            "ExteriorDark" => mid.Z <= -3.85f && mid.Y >= 1.00f,
                             "ExteriorMetalHub" => mid.Z <= -3.85f && mid.Y >= 0.45f,
                             "ExteriorMetalStrut" => mid.Z <= -3.85f && mid.Y >= 0.45f,
                             _ => false,

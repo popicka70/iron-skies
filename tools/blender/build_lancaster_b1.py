@@ -875,15 +875,13 @@ def build_fuselage_and_canopy(exterior, mats):
     frame_rings_ext = [canopy_ring_7(s, offset=0.016) for s in canopy_sts]
     eh = frame_rings_ext[0]
     ef = [(p[0], p[1], p[2] + 0.004) for p in ws_foot]
-    # Front windscreen perimeter & 4 vertical mullions
+    # Front windscreen perimeter & 3 authentic vertical mullions (no diagonal V-trusses across quarter panes)
     clean_tube("WindscreenFootSill", ef, 0.018, exterior, mats["frame"], sides=6)
     clean_tube("WindscreenHeaderBow", eh, 0.020, exterior, mats["frame"], sides=6)
     for pf, ph, tag in (
-        (ef[1], eh[1], "MullionPL1"),
         (ef[1], eh[2], "MullionPLTop"),
         (ef[2], eh[3], "MullionCenter"),
         (ef[3], eh[4], "MullionPRTop"),
-        (ef[3], eh[5], "MullionPR1"),
     ):
         clean_tube(f"Windscreen{tag}", [pf, ph], 0.015, exterior, mats["frame"], sides=6)
     # Aft transverse canopy bows & longitudinal rails
@@ -893,11 +891,7 @@ def build_fuselage_and_canopy(exterior, mats):
     for idx_j, r_long in ((0, 0.020), (1, 0.015), (2, 0.015), (3, 0.016), (4, 0.015), (5, 0.015), (6, 0.020)):
         pts = [r[idx_j] for r in frame_rings_ext]
         clean_tube(f"CanopyLong_{idx_j}", pts, r_long, exterior, mats["frame"], sides=6)
-    # Port Direct-Vision (DV) clear-vision sliding window bars (between s=2.76 and s=3.35)
-    dv_mid = 0.5 * (frame_rings_ext[0][0][2] + frame_rings_ext[0][1][2])
-    dv_p0 = (0.5 * (frame_rings_ext[0][0][0] + frame_rings_ext[0][1][0]), _y(2.76), dv_mid)
-    dv_p1 = (0.5 * (frame_rings_ext[1][0][0] + frame_rings_ext[1][1][0]), _y(3.35), dv_mid)
-    clean_tube("CanopyPortDVBar", [dv_p0, dv_p1], 0.012, exterior, mats["frame"], sides=6)
+    # Note: Lancaster port side bay (s=2.76..3.35) carries the unobstructed blown observation blister (no mid-pane DV bar).
 
     # 3. Iconic Blown Side Observation Blisters on Lancaster pilot/engineer side panes (s = 3.15..3.80)
     for sign, side in ((-1.0, "L"), (1.0, "R")):

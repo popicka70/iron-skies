@@ -1516,33 +1516,39 @@ def build_tub_and_spaceframe(c: TempestShowcaseCockpit, ext: dict) -> None:
         for i in range(11):
             c.box("Tread serration", (side * .140, -.040 + i * .056, .047), (.116, .010, .004), "rubber", .0008)
 
-    # Forward Coaming & Matte Black Anti-Glare Cowl Deck sealing y in [+0.535, +0.728] flush to quarter sills!
-    cowl_ys = [0.535 + i * (0.728 - 0.535) / 14.0 for i in range(15)]
+    # Forward Coaming & Matte Black Anti-Glare Cowl Deck sealing y in [+0.515, front_y] flush to windscreen & sills!
+    front_y_ext = ext["front_y"]
+    fx_arm = abs(ext["armour_corners"][0][0])
+    fz_arm = ext["armour_corners"][0][2]
+    cowl_ys = [0.515 + i * (front_y_ext - 0.515) / 14.0 for i in range(15)]
     cowl_rings = []
     for cy in cowl_ys:
         sx, z_s = sill_at(cy)
-        w_out = min(sx + 0.004, tub_wall_x(cy, z_s - 0.015, inset=0.024))
+        w_out = min(sx + 0.002, tub_wall_x(cy, z_s - 0.012, inset=0.018))
+        t_f = (cy - 0.515) / max(1e-5, front_y_ext - 0.515)
         row = []
         for k in range(21):
             u = -1.0 + 2.0 * k / 20.0
             cx = u * w_out
-            t_f = (cy - 0.535) / (0.728 - 0.535)
-            center_z = 0.642 + 0.032 * t_f
-            shoulder_drop = (abs(u) ** 2.1) * max(0.0, center_z - (z_s - 0.006))
+            center_z = 0.642 + (fz_arm - 0.004 - 0.642) * t_f
+            # Keep deck flat-crowned across the armoured windscreen width (|cx| <= fx_arm) at front_y,
+            # then smoothly roll down to the quarter sill outboard — eliminating terrain slits under i==0!
+            u_out = max(0.0, (abs(cx) - fx_arm * 0.92 * t_f) / max(0.04, w_out - fx_arm * 0.92 * t_f))
+            shoulder_drop = (u_out ** 1.8) * max(0.0, center_z - (z_s - 0.004))
             cz = center_z - shoulder_drop
-            cz = max(z_s - 0.014, min(cz, 0.668))
+            cz = max(z_s - 0.012, min(cz, fz_arm - 0.002))
             h_can, _, _, _ = canopy_bvh.ray_cast(Vector((cx, cy, 0.35)), Vector((0.0, 0.0, 1.0)), 1.0)
             if h_can is not None:
-                cz = min(cz, h_can.z - 0.012)
+                cz = min(cz, h_can.z - 0.008)
             ft = fuselage_top_z(cx, cy, fuse_bvh)
             if ft is not None:
-                cz = min(cz, ft - 0.020)
+                cz = min(cz, ft - 0.012)
             row.append((cx, cy, cz))
         cowl_rings.append(row)
     c.skin("Forward anti-glare cowl deck", cowl_rings, "panel", thickness=0.005, smooth=True)
 
-    # Outer fuselage shoulder coaming bridging sill out inside hidden FuselageCenter flank (y <= +0.470, 0 mm outside!)
-    sh_ys = [-1.040 + i * (0.470 - (-1.040)) / 24.0 for i in range(25)]
+    # Outer fuselage shoulder coaming bridging sill out inside hidden FuselageCenter flank (y <= +0.560, 0 mm outside!)
+    sh_ys = [-1.040 + i * (0.560 - (-1.040)) / 26.0 for i in range(27)]
     for side in (-1, 1):
         sh_rings = []
         for sy in sh_ys:
@@ -1807,7 +1813,7 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
     outer_glass = [Vector(v) + (ws_mid - Vector(v)).normalized() * 0.008 + pane_n * 0.002 for v in armour_corners]
     inner_glass = [p + pane_n * 0.020 + (ws_mid - p).normalized() * 0.004 for p in outer_glass]
     c.mesh("Armour polished edges", [*outer_glass, *inner_glass],
-           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], "armour_edge", smooth=False)
+           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in (0, 1, 3)], "armour_edge", smooth=False)
 
     # Heavy machined windscreen armour extrusion (`Windscreen armour extrusion*` & `Windscreen sealing strip*` in TOML)
     rebate_prof = [
@@ -1817,22 +1823,27 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
         (-0.0048, 0.022), (-0.0075, 0.019),
         (-0.0110, 0.014), (-0.0120, 0.004),
     ]
+    foot_rebate_prof = [(u * 0.72, v * 0.72) for u, v in rebate_prof]
     seal_prof = [(-0.0028, 0.000), (0.0028, 0.000), (0.0028, 0.004), (-0.0028, 0.004)]
-    for i in range(4):
+    # Frame bottom foot (0) and side A-pillars (1, 3); omit straight top chord (2) so the
+    # curved `fore_bow` (`Hood slim alloy bow`) forms one clean Hawker windscreen arch (no double bar/slit).
+    for i in (0, 1, 3):
         a = Vector(armour_corners[i])
         b = Vector(armour_corners[(i + 1) % 4])
         pts_edge = [a.lerp(b, k / 6) for k in range(7)]
+        prof_i = foot_rebate_prof if i == 0 else rebate_prof
         c.swept_section(
-            "Windscreen armour extrusion", pts_edge, rebate_prof,
+            "Windscreen armour extrusion", pts_edge, prof_i,
             lambda _p: pane_n, "frame", split_deg=24.0,
             flange_mat="flange", flange_edges=(6, 7, 8),
         )
         seal_pts = [p + pane_n * 0.003 for p in pts_edge]
         c.swept_section("Windscreen sealing strip", seal_pts, seal_prof,
                         lambda _p: pane_n, "rubber", split_deg=35.0)
-        for t in (.20, .50, .80):
-            bp = a.lerp(b, t) + pane_n * 0.022
-            c.disk("Windscreen hex bolt", bp, .0034, .0038, "alloy", 6, tuple(pane_n))
+        if i in (1, 3):
+            for t in (.20, .50, .80):
+                bp = a.lerp(b, t) + pane_n * 0.022
+                c.disk("Windscreen hex bolt", bp, .0034, .0038, "alloy", 6, tuple(pane_n))
 
     # 2. Blown Teardrop Sliding Hood (`HoodPane`) + Curved Perspex Quarter Panes (`QuarterPanes` -> `Perspex quarter*`)
     hood_ys = [rear_y + i * (bow_y - rear_y) / 54.0 for i in range(55)]
@@ -1845,12 +1856,14 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
     quarters = []
     q_sills: dict[int, list[tuple[float, float, float]]] = {}
     q_shoulders: dict[int, list[tuple[float, float, float]]] = {}
+    q_fronts: dict[int, list[tuple[float, float, float]]] = {}
     for side in (-1, 1):
         foot_pt = Vector(armour_corners[1 if side > 0 else 0])
         top_pt = Vector(armour_corners[2 if side > 0 else 3])
         q_ribs = []
         sill_pts = []
         shoulder_pts = []
+        front_edge_pts = []
         for k in range(15):
             t = k / 14.0
             p_edge = foot_pt.lerp(top_pt, t)
@@ -1864,12 +1877,15 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
                 guess = p_edge.lerp(p_sill, u)
                 snapped = snap_to_bvh((guess.x, y_k, guess.z), ws_bvh)
                 row.append((side * abs(snapped.x), snapped.y, snapped.z))
+            if k == 0:
+                front_edge_pts = list(row)
             sill_pts.append(row[-1])
             shoulder_pts.append(row[0])
             q_ribs.append(row if side > 0 else list(reversed(row)))
         quarters.append(c.skin("Perspex quarter", q_ribs, "glass", smooth=True))
         q_sills[side] = sill_pts
         q_shoulders[side] = shoulder_pts
+        q_fronts[side] = front_edge_pts
     qp_joined = join_cockpit_meshes("QuarterPanes", quarters, c.group)
     qp_joined.data.name = "QuarterPanes"
     c.live.append(qp_joined)
@@ -1936,20 +1952,52 @@ def build_canopy(c: TempestShowcaseCockpit, ext: dict) -> list[tuple[float, floa
         for p in pts[4:-4:8]:
             c.screw((p[0] - side * 0.013, p[1], p[2] + 0.002), .0028, (-side, 0, 1))
 
-        # Windscreen quarter sill & shoulder extrusions (`Windscreen quarter sill*`, `Windscreen quarter shoulder*`)
+        # Windscreen quarter sill extrusion (`Windscreen quarter sill*`; A-pillars are already framed cleanly above)
         c.swept_section(
             "Windscreen quarter sill", q_sills[side], sill_prof,
             lambda _p, s=side: Vector((-s * 0.78, 0.0, -0.62)).normalized(),
             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
         )
-        c.swept_section(
-            "Windscreen quarter shoulder", q_shoulders[side], shoulder_prof,
-            lambda _p: pane_n, "frame", split_deg=26.0,
-        )
+        # Watertight quarter sill fairing closing q_sills directly into cockpit wall & cowl deck (zero terrain slit!)
+        fuse_bvh = ext["fuselage_bvh"]
+        sill_top = []
+        sill_bot = []
+        for p in q_sills[side]:
+            px, py, pz = p
+            x_t = side * (abs(px) - 0.005)
+            z_b = pz - 0.078
+            ox_bot = fuselage_outer_x(py, min(z_b, 0.58), fuse_bvh) - 0.018
+            x_b = side * min(abs(px) - 0.010, ox_bot)
+            sill_top.append((x_t, py, pz - 0.002))
+            sill_bot.append((x_b, py, z_b))
+        c.skin("Windscreen quarter sill fairing",
+               [sill_top, sill_bot] if side > 0 else [sill_bot, sill_top],
+               "panel", thickness=0.005, smooth=True)
 
-    # Slim interior rear-view mirror mounted cleanly under windscreen top bow
+    # Watertight matte-black sealing apron closing the ENTIRE front windscreen & quarter-pane base
+    # from port sill -> c_bl -> c_br -> starboard sill straight down into cowl deck (zero corner slits!)
+    fuse_bvh = ext["fuselage_bvh"]
+    full_front_pts = (
+        list(reversed(q_fronts[-1]))[:-1]
+        + [tuple(c_bl.lerp(c_br, k / 10.0)) for k in range(11)]
+        + q_fronts[1][1:]
+    )
+    apron_top = []
+    apron_bot = []
+    for pt in full_front_pts:
+        px, py, pz = pt[0], pt[1] - 0.004, pt[2] - 0.002
+        px_t = math.copysign(max(0.0, abs(px) - 0.004), px) if abs(px) > 1e-4 else 0.0
+        zb = pz - 0.085
+        ox_b = fuselage_outer_x(py, min(zb, 0.58), fuse_bvh) - 0.018
+        px_b = math.copysign(min(abs(px_t), ox_b), px_t) if abs(px_t) > 1e-4 else 0.0
+        apron_top.append((px_t, py, pz))
+        apron_bot.append((px_b, py - 0.012, zb))
+    c.skin("Windscreen base sealing apron", [apron_top, apron_bot], "panel", thickness=0.005, smooth=True)
+
+    # Slim interior rear-view mirror mounted cleanly under curved windscreen top bow (`fore_bow` crown)
+    crown_z = float(fore_bow[len(fore_bow) // 2][2])
     bz_mir = float(c_tl.z)
-    c.rod("Mirror stem", (0.0, bow_y - .005, bz_mir - .010), (0.0, bow_y - .022, bz_mir - .030), .0045, "steel", 12)
+    c.rod("Mirror stem", (0.0, bow_y - .002, crown_z - .006), (0.0, bow_y - .022, bz_mir - .030), .0045, "steel", 12)
     c.box("Mirror housing", (0.0, bow_y - .024, bz_mir - .034), (.082, .016, .026), "frame", .005)
     c.box("Mirror glass", (0.0, bow_y - .033, bz_mir - .034), (.074, .005, .020), "mirror", .002)
 
@@ -2153,7 +2201,9 @@ def build_panel_and_sight(c: TempestShowcaseCockpit, armour_corners) -> None:
     c.strip("Compass lubber index", tuple(p8_ctr + p8_n * .006 + p8_up * .028),
             tuple(p8_ctr + p8_n * .006 + p8_up * .038), .0024, .0024, "ink")
 
-    # 7. Signature Heavy Black Hawker Tubular Crash-Arch & Twin Internal Windscreen V-Braces!
+    # 7. Signature Heavy Black Hawker Tubular Gunsight Crossbar & Short Forward Coaming Stays
+    # Real Hawker bubbletop photos & IL-2 Tempest V prove ZERO tubes rise across the windscreen glass;
+    # the crossbar is braced forward into the upper panel/coaming bulkhead strictly below the glass.
     arch_pts = []
     for k in range(21):
         t = -1.0 + 2.0 * k / 20.0
@@ -2162,16 +2212,12 @@ def build_panel_and_sight(c: TempestShowcaseCockpit, armour_corners) -> None:
         az = 0.610 - 0.088 * (abs(t) ** 2.1)
         arch_pts.append((ax, ay, az))
     c.tube("Hawker windscreen crash arch", arch_pts, .0135, "tubular", 4)
-    c_tr = Vector(armour_corners[2])
-    c_tl = Vector(armour_corners[3])
     for side in (-1, 1):
         a_lo = (side * .082, .508, .605)
-        corner_top = c_tr if side > 0 else c_tl
-        a_hi = (corner_top.x - side * 0.014, corner_top.y + 0.016, corner_top.z - 0.018)
-        c.rod("Hawker windscreen V-brace", a_lo, a_hi, .0088, "tubular", 14)
+        a_fwd = (side * .092, .572, .616)
+        c.rod("Hawker crossbar forward stay", a_lo, a_fwd, .0078, "tubular", 14)
         c.disk("Crash arch gusset collar", a_lo, .0155, .020, "frame", 14, (1, 0, 0))
-        c.rod("V-brace upper lug", a_hi, (corner_top.x - side * 0.008, corner_top.y + 0.012, corner_top.z - 0.012),
-              .0105, "frame", 10)
+        c.box("Crossbar stay foot", a_fwd, (.022, .024, .022), "frame", .003)
         c.box("Crash arch foot", (side * .308, .542, .522), (.028, .034, .032), "frame", .004)
 
     # 8. Shared Ferranti G.G.S. Mk IID Gyro Gunsight + Sculpted DCushion on Crash-Arch Crest (eye-aligned, 0 reticle clip!)

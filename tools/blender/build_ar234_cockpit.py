@@ -1571,11 +1571,6 @@ def build_canopy(c: Ar234ShowcaseCockpit, ext: dict) -> None:
         depth = .0170 if prof is bow_prof else .0140
         rivet_polyline(c, f"Greenhouse {btag} rivet", ring_pts, lambda p, cc=ctr: (cc - p).normalized(), depth,
                        every=2, radius=.0016, skip_ends=1)
-        for ri in (5, idx_top_r, idx_top_l, 27):
-            gp = Vector(ring_pts[ri])
-            gn = (ctr - gp).normalized()
-            along = Vector(ring_pts[ri + 1]) - Vector(ring_pts[ri - 1])
-            node_gusset(c, f"Greenhouse {btag} node gusset", gp + gn * (depth + .0004), gn, along, .028)
         for si in screw_idxs:
             p = Vector(ring_pts[si])
             in_n = (ctr - p).normalized()
@@ -1615,62 +1610,63 @@ def build_canopy(c: Ar234ShowcaseCockpit, ext: dict) -> None:
         c.swept_section(f"Inner MainRingSide {tag}", tpts, bow_prof, _aft_inward,
                         "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6))
 
-    # Port Direct-Vision Window Inner Frame (between MidBow Y=3.115 and MainBow Y=3.60)
-    dv_mid = [r[27] for r in aft_rings[4:9]]
-    c.swept_section("Inner DirectVisionFrame", dv_mid, rail_prof, _aft_inward,
-                    "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5))
+    # Note: the real Ar 234 B-2 aft port side window (Y = 2.63..3.60) is unobstructed vertical
+    # glass with no horizontal bar (Udvar-Hazy photos & IL-2 02-left-console.jpg).
 
-    # Overhead canopy hatch locking handle on port MainBow/AftHatchRail
-    p_lock = Vector(aft_rings[-1][idx_top_l])
+    # Compact overhead canopy hatch locking handle tucked cleanly along port AftHatchRailL
+    p_lock = Vector(aft_rings[-2][idx_top_l])
     in_lock = _aft_inward(p_lock)
-    c.box("Hatch lock latch box", tuple(p_lock + in_lock * 0.022), (.024, .082, .022), "frame", .004)
+    c.box("Hatch lock latch box", tuple(p_lock + in_lock * 0.018), (.018, .062, .016), "frame", .003)
     c.rod("Hatch lock red handle",
-          tuple(p_lock + in_lock * 0.032 + Vector((0, -0.030, 0))),
-          tuple(p_lock + in_lock * 0.032 + Vector((0, 0.048, -0.015))),
-          .0065, "red", 14)
+          tuple(p_lock + in_lock * 0.025 + Vector((0, -0.024, 0))),
+          tuple(p_lock + in_lock * 0.025 + Vector((0, 0.036, -0.008))),
+          .0052, "red", 14)
 
-    # 3. Starboard-Offset Overhead RF 2C Periscope / Rearview Sight (X = +0.135, Y = 3.63 .. 3.84)
-    # Mounted cleanly to MainBowTop (Y = 3.60) and sleekly proportioned ahead of pilot forehead
-    sx_p = 0.135
+    # 3. Starboard-Offset Overhead RF 2C Periscope / Rearview Sight (X = +0.145, tucked on MainBow Y ~ 3.60..3.66)
+    # Compact roof boss flush against MainBowTop (matching Udvar-Hazy & IL-2 01-forward-panel.jpg; no 25 cm plank!)
+    sx_p = 0.145
     p_roof_sb = Vector(aft_rings[-1][13])
-    p_roof_fwd_sb = Vector(fwd_up_rings[2][13])  # Y ~ 3.82
-    peri_z_top = min(p_roof_sb.z, p_roof_fwd_sb.z) - 0.026
-    c.box("RF 2C roof mounting flange", (sx_p, 3.705, peri_z_top), (.068, .250, .014), "frame", .004)
-    for bx in (sx_p - 0.024, sx_p + 0.024):
-        for by in (3.600, 3.800):
-            c.screw((bx, by, peri_z_top - 0.008), .0026, (0, 0, -1))
-    c.box("RF 2C periscope prism housing", (sx_p, 3.760, peri_z_top - 0.028), (.062, .120, .042), "black", .012,
+    p_roof_fwd_sb = Vector(fwd_up_rings[1][13])  # Y ~ 3.71
+    rf_hit_f, _, _, _ = glass_bvh.ray_cast(Vector((sx_p, 3.665, 0.10)), Vector((0.0, 0.0, 1.0)), 0.80)
+    rf_hit_a, _, _, _ = glass_bvh.ray_cast(Vector((sx_p, 3.595, 0.10)), Vector((0.0, 0.0, 1.0)), 0.80)
+    z_ceil = min(rf_hit_f.z, rf_hit_a.z) if (rf_hit_f is not None and rf_hit_a is not None) else min(p_roof_sb.z, p_roof_fwd_sb.z)
+    peri_z_top = z_ceil - 0.016
+    c.box("RF 2C roof mounting flange", (sx_p, 3.630, peri_z_top), (.052, .072, .010), "frame", .003)
+    for bx in (sx_p - 0.018, sx_p + 0.018):
+        for by in (3.602, 3.658):
+            c.screw((bx, by, peri_z_top - 0.006), .0022, (0, 0, -1))
+    c.box("RF 2C periscope prism housing", (sx_p, 3.638, peri_z_top - 0.018), (.046, .062, .028), "black", .008,
           smooth=True)
-    c.rod("RF 2C vertical turret tube", (sx_p, 3.785, peri_z_top - 0.026), (sx_p, 3.785, p_roof_fwd_sb.z - 0.006), .021, "frame", 20)
-    c.rod("RF 2C optical barrel", (sx_p, 3.705, peri_z_top - 0.032), (sx_p, 3.620, peri_z_top - 0.048), .016, "steel", 20)
-    eye_ax = Vector((0.0, -1.0, -0.16)).normalized()
-    eye_o = Vector((sx_p, 3.630, peri_z_top - 0.046))
-    knurl = [(.0175 + (.0014 if j % 2 else 0.0), -.012 + .024 * j / 13) for j in range(14)]
-    lathe(c, "RF 2C knurled focus ring", eye_o + eye_ax * .008, eye_ax,
-          [(.0155, -.012)] + knurl + [(.0155, .012)], "steel", 32, smooth=False)
-    lathe(c, "RF 2C eyepiece bezel", eye_o + eye_ax * .024, eye_ax,
-          [(.0125, -.004), (.0185, -.004), (.0198, .002), (.0165, .006), (.0125, .006)], "steel", 28)
-    lathe(c, "RF 2C eyepiece rubber cup", eye_o + eye_ax * .030, eye_ax,
-          [(.0135, .000), (.0190, .000), (.0220, .009), (.0250, .017), (.0232, .021), (.0192, .014),
-           (.0140, .006)], "rubber", 28)
-    c.disk("RF 2C eyepiece optic", tuple(eye_o + eye_ax * .032), .0125, .004, "optic", 22, tuple(-eye_ax))
+    c.rod("RF 2C vertical turret tube", (sx_p, 3.638, peri_z_top - 0.016),
+          (sx_p, 3.638, z_ceil - 0.008), .016, "frame", 20)
+    c.rod("RF 2C optical barrel", (sx_p, 3.634, peri_z_top - 0.019), (sx_p, 3.596, peri_z_top - 0.023), .012, "steel", 20)
+    eye_ax = Vector((0.0, -1.0, -0.10)).normalized()
+    eye_o = Vector((sx_p, 3.602, peri_z_top - 0.022))
+    knurl = [(.0135 + (.0010 if j % 2 else 0.0), -.008 + .016 * j / 13) for j in range(14)]
+    lathe(c, "RF 2C knurled focus ring", eye_o + eye_ax * .005, eye_ax,
+          [(.0120, -.008)] + knurl + [(.0120, .008)], "steel", 32, smooth=False)
+    lathe(c, "RF 2C eyepiece bezel", eye_o + eye_ax * .016, eye_ax,
+          [(.0100, -.003), (.0142, -.003), (.0150, .002), (.0128, .004), (.0100, .004)], "steel", 28)
+    lathe(c, "RF 2C eyepiece rubber cup", eye_o + eye_ax * .020, eye_ax,
+          [(.0105, .000), (.0145, .000), (.0165, .006), (.0175, .012), (.0165, .014), (.0140, .009),
+           (.0110, .004)], "rubber", 28)
+    c.disk("RF 2C eyepiece optic", tuple(eye_o + eye_ax * .022), .0100, .003, "optic", 22, tuple(-eye_ax))
     for side in (-1, 1):
-        c.disk("RF 2C azimuth clamp knob", (sx_p + side * 0.038, 3.755, peri_z_top - 0.028), .0085, .009, "brass", 16, (1, 0, 0))
+        c.disk("RF 2C azimuth clamp knob", (sx_p + side * 0.028, 3.638, peri_z_top - 0.018), .0065, .007, "brass", 16, (1, 0, 0))
 
-    # 4. Suspended Port Upper-Left FK 38 Emergency Compass (X = -0.220, Y = 3.840, Z = +0.235)
-    # Braced by a sleek tubular cantilever strut directly back into Inner MainBowL/Top (Y = 3.60)
-    p_fk_anchor = Vector(aft_rings[-1][idx_top_l]) + _aft_inward(Vector(aft_rings[-1][idx_top_l])) * 0.012
-    c.tube("FK 38 cantilever bracket", [
-        tuple(p_fk_anchor),
-        (-0.225, 3.720, 0.285),
-        (-0.220, 3.855, 0.255),
-    ], .0065, "frame", 3)
-    c.box("FK 38 compass body", (-0.220, 3.855, 0.235), (.052, .044, .052), "black", .008, smooth=True)
-    c.box("FK 38 placard plate", (-0.220, 3.838, 0.203), (.054, .012, .020), "frame", .002)
-    c.disk("Compass bezel", (-0.220, 3.831, 0.235), .021, .008, "black", 22, (0, 1, 0))
-    fk_face = c.face("FK 38 dial face", (-0.220, 3.826, 0.235), 0.0185, "Compass")
+    # 4. Port Upper-Left FK 38 Emergency Compass bolted flush onto inner curve of MainBow (Y ~ 3.605)
+    # Matching IL-2 01-forward-panel.jpg & Stormbirds 3D cutaway (zero long forward cantilever boom!)
+    p_fk_bow = Vector(aft_rings[-1][idx_top_l])
+    in_fk = _aft_inward(p_fk_bow)
+    p_fk_anchor = p_fk_bow + in_fk * 0.012
+    fk_pos = p_fk_bow + in_fk * 0.048 + Vector((0.0, 0.012, -0.008))
+    c.rod("FK 38 bow flange bracket", tuple(p_fk_anchor), tuple(fk_pos), .0085, "frame", 12)
+    c.box("FK 38 compass body", tuple(fk_pos), (.048, .040, .048), "black", .007, smooth=True)
+    c.box("FK 38 placard plate", (fk_pos.x, fk_pos.y - 0.015, fk_pos.z - 0.030), (.050, .010, .018), "frame", .002)
+    c.disk("Compass bezel", (fk_pos.x, fk_pos.y - 0.022, fk_pos.z), .0195, .007, "black", 22, (0, 1, 0))
+    fk_face = c.face("FK 38 dial face", (fk_pos.x, fk_pos.y - 0.0265, fk_pos.z), 0.0175, "Compass")
     c.live.append(fk_face)
-    c.placard_front("Fk38", -0.220, 3.831, 0.203, .050, .015)
+    c.placard_front("Fk38", fk_pos.x, fk_pos.y - 0.021, fk_pos.z - 0.030, .046, .014)
 
     c.live.append(join_meshes("CabinShadowCanopy", shadows, c.group, provenance=False))
 

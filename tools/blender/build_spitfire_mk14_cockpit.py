@@ -1771,12 +1771,13 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
     if pane_n.y > 0:
         pane_n = -pane_n  # inward toward pilot (-Y, -Z)
 
-    # Thick laminated bottle-green bulletproof glass polished edges (`CockpitArmourEdge`)
+    # Thick laminated bottle-green bulletproof glass polished edges (`CockpitArmourEdge`),
+    # omitting top edge i==2 so no flat straight glass plank cuts chord-wise under curved Hood slim alloy bow.
     inner_glass = [Vector(v) + pane_n * 0.020 for v in corners]
     g_center = sum(inner_glass, Vector((0, 0, 0))) / 4.0
     inner_chamfer = [p + (g_center - p).normalized() * 0.004 for p in inner_glass]
     c.mesh("Armour polished edges", [*corners, *inner_chamfer],
-           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)], "armour_edge", smooth=False)
+           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in (0, 1, 3)], "armour_edge", smooth=False)
 
     # 3. Cast/extruded alloy armoured windscreen frame + darker inner flange + rubber glazing bead + hex bolts
     # Section width 26 mm, depth 22 mm (well inside 45 mm / 35 mm limits!)
@@ -1794,16 +1795,20 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
         (-0.0014, 0.0045), (-0.0026, 0.0032),
     ]
     ws_center = Vector((0.0, (WS_FOOT_Y + HOOD_BOW_Y) * 0.5, 0.745))
-    for i in range(4):
+    # Omit redundant straight horizontal top bar (i == 2) that collided through curved Hood slim alloy bow
+    # at y = HOOD_BOW_Y; cleanly tuck A-pillar tops (i == 1, 3) into the bow arch.
+    for i in (0, 1, 3):
         a = Vector(corners[i])
         b = Vector(corners[(i + 1) % 4])
-        n_seg = 10 if i == 2 else 6
+        if i == 1:
+            b = b.lerp(a, 0.018)
+        elif i == 3:
+            a = a.lerp(b, 0.018)
+        n_seg = 6
         pts_edge, pts_seal = [], []
         for k in range(n_seg + 1):
             t = k / n_seg
             p = a.lerp(b, t)
-            if i == 2:
-                p = snap_to_bvh(p, ws_bvh)
             pts_edge.append(p)
             to_c = ws_center - p
             to_c_plane = (to_c - pane_n * to_c.dot(pane_n)).normalized()
@@ -1817,9 +1822,13 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
             bp = pts_edge[int(round(f * n_seg))] + pane_n * 0.0225
             c.disk("Windscreen hex bolt", bp, .0034, .0040, "alloy", 6, tuple(pane_n))
 
-    # 4. Internal streamlined Spitfire rear-view mirror with live UV-mapped MirrorPane inside upper bow
-    mir_y, mir_z = HOOD_BOW_Y + 0.018, c_tr.z - 0.042
-    c.box("Mirror mounting stem", (0.0, mir_y + 0.004, c_tr.z - 0.018), (.014, .012, .048), "frame", .002)
+    # 4. Internal streamlined Spitfire rear-view mirror with live UV-mapped MirrorPane mounted directly to upper bow
+    bow_crown_z = float(bow_ring[len(bow_ring) // 2][2])
+    mir_y, mir_z = HOOD_BOW_Y + 0.002, c_tr.z - 0.042
+    stem_bot = mir_z + 0.010
+    stem_top = bow_crown_z - 0.006
+    c.box("Mirror mounting stem", (0.0, HOOD_BOW_Y, 0.5 * (stem_bot + stem_top)),
+          (.014, .012, max(0.020, stem_top - stem_bot)), "frame", .002)
     c.box("Mirror housing", (0.0, mir_y, mir_z), (.094, .022, .032), "frame", .008,
           rotation=(math.radians(-6), 0, 0), smooth=True)
     c.box("Mirror bezel rim", (0.0, mir_y - .0095, mir_z), (.078, .003, .023), "black", .001,
@@ -1867,12 +1876,12 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
             in_n = (arch_ctr - p).normalized()
             hood_frame_parts.append(c.rivet("Hood bow rivet", tuple(p + in_n * 0.0176), tuple(in_n), .0025, "alloy"))
 
-    # 6. Perspex side quarter-lights snapped directly to Canopy (ws_bvh) + chamfered frames + C-channel tracks
+    # 6. Perspex side quarter-lights snapped directly to Canopy (ws_bvh) + slim flush sill lip + C-channel tracks
     quarter_prof = [
-        (-0.0095, 0.000), (0.0095, 0.000),
-        (0.0105, 0.004), (0.0105, 0.013),
-        (0.0075, 0.015), (-0.0075, 0.015),
-        (-0.0105, 0.013), (-0.0105, 0.004),
+        (-0.0055, 0.000), (0.0055, 0.000),
+        (0.0062, 0.0025), (0.0062, 0.0075),
+        (0.0044, 0.0088), (-0.0044, 0.0088),
+        (-0.0062, 0.0075), (-0.0062, 0.0025),
     ]
     track_prof = [
         (-0.009, 0.000), (0.009, 0.000),
@@ -1881,6 +1890,8 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
         (-0.005, 0.015), (-0.009, 0.015),
     ]
     quarters = []
+    q_fronts: dict[int, list[tuple[float, float, float]]] = {}
+    fuse_bvh = ext["fuselage_bvh"]
     foot_base_z = canopy_base_z(WS_FOOT_Y)
     for s in (-1, 1):
         top = c_tr if s > 0 else c_tl
@@ -1912,24 +1923,19 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
                 row.append(tuple(snapped))
             ribs.append(row)
         quarters.append(c.skin("Perspex quarter", ribs, "glass", smooth=True))
+        q_fronts[s] = list(ribs[0])
 
-        # Quarter-light sill & rear header extrusions
+        # Slim flush quarter-light sill extrusion along cowling lip (NO floating front_edge hoop in mid-air!)
         sill_edge = [row[0] for row in ribs]
-        front_edge = list(ribs[0])
+        sill_in_n = Vector((-s * 0.65, -0.10, -0.75)).normalized()
         c.swept_section(
             "Windscreen quarter extrusion", sill_edge, quarter_prof,
-            lambda _p, sg=s: Vector((-sg * 0.85, -0.10, -0.50)).normalized(),
-            "frame", split_deg=30.0,
-        )
-        c.swept_section(
-            "Windscreen quarter extrusion", front_edge, quarter_prof,
-            lambda _p, sg=s: Vector((-sg * 0.50, -0.80, -0.35)).normalized(),
+            lambda _p, n=sill_in_n: n,
             "frame", split_deg=30.0,
         )
         for ri in range(3, len(sill_edge) - 3, 5):
             ep = Vector(sill_edge[ri])
-            in_n = Vector((-s * 0.85, -0.10, -0.50)).normalized()
-            c.rivet("Quarter frame rivet", tuple(ep + in_n * 0.0155), tuple(in_n), .0024, "alloy")
+            c.rivet("Quarter frame rivet", tuple(ep + sill_in_n * 0.0090), tuple(sill_in_n), .0022, "alloy")
 
         # C-channel sliding hood guide track along the sill + animated runner shoes
         track_pts = [ring[0 if s > 0 else -1] for ring in hood_rings]
@@ -1943,14 +1949,48 @@ def build_canopy(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict) -> None:
                 c.box("Hood runner shoe", (tp[0] - s * .009, tp[1], tp[2] + .004), (.012, .038, .012), "steel", .002)
             )
 
-        # Seamless inner windscreen sill fairing closing quarter sill down to upper sidewall
+        # Watertight curved inner windscreen sill fairing closing quarter sill ALL THE WAY down
+        # into Rolled side skin & Cockpit sill coaming (z = SILL_Z_BASE - 0.042, zero terrain slit!)
         base = [Vector(p) for p in sill_edge]
-        wall_top = [(s * (wall_x(p.y, p.z - .022) - .004), p.y, p.z - .022) for p in base]
-        c.mesh(
-            "Windscreen sill fairing", [tuple(p) for p in base] + wall_top,
-            [(i, i + 1, len(base) + i + 1, len(base) + i) for i in range(len(base) - 1)],
-            "frame", True,
+        z_seal_bot = SILL_Z_BASE - 0.042
+        fairing_rows = []
+        for f in (0.0, 0.25, 0.50, 0.75, 1.0):
+            row_f = []
+            for p in base:
+                zf = (p.z - 0.002) * (1.0 - f) + z_seal_bot * f
+                if f == 0.0:
+                    xf = s * (abs(p.x) - 0.004)
+                else:
+                    ox_f = fuselage_outer_x(p.y, max(0.32, min(zf, 0.56)), fuse_bvh) - 0.014
+                    xf = s * min(abs(p.x) - 0.004, ox_f) if zf > SILL_Z_BASE else s * ox_f
+                row_f.append((xf, p.y, zf))
+            fairing_rows.append(row_f)
+        c.skin(
+            "Windscreen sill fairing",
+            fairing_rows if s > 0 else list(reversed(fairing_rows)),
+            "paint", thickness=0.0045, smooth=True,
         )
+
+    # Watertight matte-black sealing apron closing the ENTIRE front windscreen & quarter-pane foot
+    # from port sill -> q_fronts[-1] -> c_fl -> c_fr -> q_fronts[+1] -> starboard sill into Glare shield deck!
+    full_front = (
+        q_fronts[-1][:-1]
+        + [tuple(c_fl.lerp(c_fr, k / 10.0)) for k in range(11)]
+        + list(reversed(q_fronts[1]))[1:]
+    )
+    z_apron_bot = SILL_Z_BASE - 0.025
+    apron_rows = []
+    for f in (0.0, 0.45, 1.0):
+        row_a = []
+        for pt in full_front:
+            px, py, pz = pt[0], pt[1] - 0.004 - 0.014 * f, (pt[2] - 0.002) * (1.0 - f) + z_apron_bot * f
+            ax = max(0.0, abs(px) - 0.004)
+            if f > 0.0:
+                ox_a = fuselage_outer_x(py, max(0.35, min(pz, 0.56)), fuse_bvh) - 0.014
+                ax = min(ax, ox_a)
+            row_a.append((math.copysign(ax, px) if abs(px) > 1e-4 else 0.0, py, pz))
+        apron_rows.append(row_a)
+    c.skin("Windscreen base sealing apron", apron_rows, "enamel", thickness=0.005, smooth=True)
 
     c.animated_specs.append(("CockpitHoodFrame", hood_frame_parts, (0.0, 0.0, 0.0), None))
     c.live.append(join_cockpit_meshes("QuarterPanes", quarters, c.group))
@@ -2033,21 +2073,25 @@ def build_panel_and_sight(c: SpitfireMk14ShowcaseCockpit, ext: dict, hull: dict)
     c.tube("Padded leather crash pad", coaming_pts, .013, "leather", 3)
 
     fuse_bvh = ext["fuselage_bvh"]
-    glare_ys = [0.834 + i * (0.910 - 0.834) / 6 for i in range(7)]
+    canopy_bvh = ext["canopy_bvh"]
+    glare_ys = [0.834 + i * (0.904 - 0.834) / 6 for i in range(7)]
     glare_rings = []
     for k, gy in enumerate(glare_ys):
         t = k / 6.0
         sx = max(0.14, sill_x(gy) - 0.005)
-        z_ctr = 0.574 + 0.044 * t
-        z_edge = 0.532 + (SILL_Z_BASE - 0.006 - 0.532) * t
+        z_ctr = 0.574 + 0.048 * t
+        z_edge = 0.532 + 0.020 * t
         row = []
         for j in range(13):
             u = -1.0 + 2.0 * j / 12.0
             x = u * sx
             z = z_edge + (z_ctr - z_edge) * math.cos(u * math.pi * 0.5)
+            h_can, _, _, _ = canopy_bvh.ray_cast(Vector((x, gy, 0.35)), Vector((0.0, 0.0, 1.0)), 1.0)
+            if h_can is not None:
+                z = min(z, h_can.z - 0.008)
             tz = fuselage_top_z(x, gy, fuse_bvh)
             if tz is not None:
-                z = min(z, tz - 0.0045)
+                z = min(z, tz - 0.006)
             row.append((x, gy, z))
         glare_rings.append(row)
     c.skin("Glare shield deck", glare_rings, "enamel", thickness=0.006, smooth=True, offset=-1.0)

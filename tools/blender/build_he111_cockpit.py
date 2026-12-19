@@ -954,18 +954,18 @@ def build_canopy(c: He111ShowcaseCockpit, ext: dict) -> None:
     nose_rings = [_inset(r, Vector((0.0, r[0][1], 0.5 * (min(p[2] for p in r) + max(p[2] for p in r))))) for r in nose_ext]
     can_rings = [_inset(r, Vector((0.0, r[0][1], r[0][2] - 0.28))) for r in canopy_ext]
 
-    # 1. Stepped Port PilotHatchBrow Windscreen (`ArmourPane`) + QuarterPanes + HoodPane
+    # 1. Stepped Port PilotHatchBrow + Forward Pilot Nose Sightline Glazing (`ArmourPane`) + QuarterPanes + HoodPane
+    # Includes can_rings[0..1] (s=2.04..2.26) + nose_rings[6..8] port arc (s=1.50..2.06) so level 0 deg & -2 deg
+    # pilot sightlines pass cleanly through ArmourPane without requiring a bogus -48 mm downward bow dip.
     arm_v = [can_rings[ri][k] for ri in (0, 1) for k in range(9, 15)]
     arm_f = [(i, i + 1, i + 7, i + 6) for i in range(5)]
+    off_an = len(arm_v)
+    arm_v.extend(nose_rings[ri][k] for ri in (6, 7, 8) for k in range(7, 13))
+    for r_loc in range(2):
+        for k_loc in range(5):
+            a = off_an + r_loc * 6 + k_loc
+            arm_f.append((a, a + 1, a + 7, a + 6))
     c.live.append(c.mesh("ArmourPane", arm_v, arm_f, "glass", smooth=False))
-
-    edge_loop = ([Vector(can_rings[0][k]) for k in range(9, 15)]
-                 + [Vector(can_rings[1][k]) for k in range(14, 8, -1)])
-    e_ctr = Vector((-0.30, 2.65, 0.72))
-    edge_in = [p + (e_ctr - p).normalized() * 0.015 for p in edge_loop]
-    ne = len(edge_loop)
-    c.live.append(c.mesh("ArmourEdge", [tuple(p) for p in edge_loop] + [tuple(p) for p in edge_in],
-                         [(i, (i + 1) % ne, (i + 1) % ne + ne, i + ne) for i in range(ne)], "armour_edge", smooth=False))
 
     # QuarterPanes: lower port corner bay (r0..1, k=14..16) + port sliding side bay (r1..3, k=12..16)
     qp_verts = [v for ring in can_rings for v in ring]
@@ -981,11 +981,14 @@ def build_canopy(c: He111ShowcaseCockpit, ext: dict) -> None:
     c.live.append(c.mesh("QuarterPanes", [qp_verts[i] for i in qp_used],
                          [tuple(qp_map[i] for i in f) for f in qp_faces], "glass", smooth=False, split_deg=42.0))
 
-    # HoodPane: BugkanzelGlass (nose_rings[0..8]) + remaining CanopyGlass quads
+    # HoodPane: BugkanzelGlass (nose_rings[0..8] minus port pilot sightline patch in ArmourPane) + remaining CanopyGlass quads
     hv = [v for ring in nose_rings for v in ring]
     hf = [tuple(range(27, -1, -1))]
+    skip_n = {(ri, k) for ri in (6, 7) for k in range(7, 12)}
     for ri in range(8):
         for k in range(28):
+            if (ri, k) in skip_n:
+                continue
             k2 = (k + 1) % 28
             hf.append((ri * 28 + k, ri * 28 + k2, (ri + 1) * 28 + k2, (ri + 1) * 28 + k))
     off_c = len(hv)
@@ -1015,28 +1018,48 @@ def build_canopy(c: He111ShowcaseCockpit, ext: dict) -> None:
     def _inward_center(p):
         return Vector((-p.x * 0.65, 0.0, 0.25 - p.z * 0.65)).normalized()
 
-    for ri, r_pts in enumerate(can_rings):
-        pts = _sub(r_pts)
+    # Transverse canopy bows starting cleanly at main pilot arch CanopyBow_1 (s=2.26; no doubled CanopyBow_0)
+    for ri in range(1, len(can_rings)):
+        pts = _sub(can_rings[ri])
         c.swept_section(f"Inner CanopyBow_{ri}", pts, prof, _inward_center, "frame", flange_mat="flange", flange_edges=(3, 4, 5))
         shadows.append(c.tube(f"Canopy shadow bow_{ri}", pts, .0055, "frame", 2))
-    for idx_l in (0, 3, 6, 8, 9, 12, 14, 16):
+    # Full-length canopy sill rails (0=stbd sill, 16=port sill)
+    for idx_l in (0, 16):
         pts = _sub([can_rings[ri][idx_l] for ri in range(len(can_rings))])
         c.swept_section(f"Inner CanopyLong_{idx_l}", pts, prof, _inward_center, "frame", flange_mat="flange", flange_edges=(3, 4, 5))
         shadows.append(c.tube(f"Canopy shadow long_{idx_l}", pts, .0055, "frame", 2))
-    for ri_n in (1, 3, 5, 7, 8):
+    # Overhead roof rails aft of main arch CanopyBow_1 ONLY (idx=11 sits high overhead Z>=0.83 / elev>=+20..+46 deg,
+    # leaving both ArmourPane and the entire port side window 100% clear of horizontal bars)
+    for idx_l in (6, 8, 11):
+        pts = _sub([can_rings[ri][idx_l] for ri in range(1, len(can_rings))])
+        c.swept_section(f"Inner CanopyLong_{idx_l}", pts, prof, _inward_center, "frame", flange_mat="flange", flange_edges=(3, 4, 5))
+        shadows.append(c.tube(f"Canopy shadow long_{idx_l}", pts, .0055, "frame", 2))
+    # Authentic Bugkanzel nose framing: ONLY 2 hoops ahead of main arch (gun-ring ri=2 s=0.48 & mid-nose ri=5 s=1.20)
+    for ri_n in (2, 5):
         pts = _sub(nose_rings[ri_n] + [nose_rings[ri_n][0]])
         c.swept_section(f"Inner NoseHoop_{ri_n}", pts, prof, lambda p, cy=nose_rings[ri_n][0][1]: Vector((0.0, cy, -0.35)) - p, "frame")
-    for kn in (0, 4, 8, 12, 16, 20, 24):
-        pts = _sub([nose_rings[r][kn] for r in range(1, 9)])
+    # Clean radiating nose ribs leaving pilot's direct forward view (77..154 deg) unobstructed;
+    # upper ribs (3, 6, 12) terminate cleanly on Inner CanopyBow_1 with zero floating gap!
+    for kn in (0, 3, 6, 12, 16, 20, 24):
+        rib_pts = [nose_rings[r][kn] for r in range(2, 9)]
+        if kn in (3, 6, 12):
+            ang_deg = kn * 360.0 / 28.0
+            u_bow = max(0.0, min(15.999, (ang_deg - 16.0) / 148.0 * 16.0))
+            i0 = int(u_bow)
+            frac = u_bow - i0
+            p_bow = Vector(can_rings[1][i0]).lerp(Vector(can_rings[1][i0 + 1]), frac)
+            rib_pts.append(tuple(p_bow))
+        pts = _sub(rib_pts)
         c.swept_section(f"Inner NoseRib_{kn}", pts, prof, lambda p: Vector((0.0, 3.60, -0.35)) - p, "frame")
 
-    # 3. Plump Tan-Leather Pilot Brow Crash Roll (il2/01-forward-panel.jpg: hugs CanopyBow_1 with zero air gap!) & A-Pillar Trunk
+    # 3. Slim Tan-Leather Pilot Brow Crash Roll restricted strictly to high overhead arch (can_rings[1][8:13], Z>=0.82)
+    # matching IL-2 01-forward-panel.jpg — frames top of pilot view without ever descending the side pillar!
     brow_pad_pts = []
-    for raw_p in can_rings[1][8:16]:
+    for raw_p in can_rings[1][8:13]:
         vp = Vector(raw_p)
-        pt = vp + _inward_center(vp) * 0.018
-        brow_pad_pts.append(_clamp_inside_hull(pt.x, pt.y - 0.008, pt.z, hull_bvh, margin=0.020))
-    padded_roll(c, "He111 pilot tan crash roll", brow_pad_pts, w=0.016, h=0.013,
+        pt = vp + _inward_center(vp) * 0.013
+        brow_pad_pts.append(_clamp_inside_hull(pt.x, pt.y - 0.006, pt.z, hull_bvh, margin=0.018))
+    padded_roll(c, "He111 pilot tan crash roll", brow_pad_pts, w=0.013, h=0.010,
                 up_fn=lambda p: tuple(_inward_center(Vector(p))), mat_key="leather", seam_mat="black", stitch_pitch=0.018, per_seg=4)
 
     # Continuous vertical riveted port A-pillar switch box (top anchored to CanopyBow, bottom anchored to Wellblech sill)
@@ -1083,8 +1106,9 @@ def build_panel(c: He111ShowcaseCockpit, ext: dict) -> None:
                    [tuple(range(len(fw_outline)))], "panel")
     if pface.data.polygons[0].normal.y > 0:
         pface.data.flip_normals()
-    # Cantilever support struts tying port panel into port sill wall and center Schwenksäule pedestal (ZERO floor webs!)
-    p_sill = _clamp_inside_hull(-0.76, 2.74, 0.28, hull_bvh, margin=0.028)
+    # Cantilever support struts tying port panel solidly into port sill rail (Inner CanopyLong_16) and Schwenksäule pedestal
+    p_sill_raw = Vector(ext["canopy_rings"][0][16]) + Vector((0.014, -0.020, 0.004))
+    p_sill = _clamp_inside_hull(p_sill_raw.x, p_sill_raw.y, p_sill_raw.z, hull_bvh, margin=0.018)
     c.rod("Fuehrergeraetetafel port brace", (-0.540, PANEL_Y + .008, 0.420), p_sill, .012, "frame", 10)
     c.rod("Fuehrergeraetetafel pedestal tie", (-0.115, PANEL_Y + .008, 0.255), (-0.045, 2.580, 0.165), .011, "frame", 10)
     c.placard_front("Warning", -0.320, PANEL_Y - .004, 0.575, 0.160, 0.160 / 6.77)
@@ -1173,9 +1197,12 @@ def build_panel(c: He111ShowcaseCockpit, ext: dict) -> None:
     c.disk("Overhead fuel shutoff wheel", (oh_ctr[0] - 0.082, oh_ctr[1] - 0.048, oh_ctr[2] - 0.060), .020, .009, "yellow", 14, (0, 1, 0))
     c.rod("Overhead yellow wheel stem", (oh_ctr[0] - 0.082, oh_ctr[1] - 0.044, oh_ctr[2] - 0.028),
           (oh_ctr[0] - 0.082, oh_ctr[1] - 0.044, oh_ctr[2] - 0.060), .0055, "steel", 8)
-    # Canopy emergency jettison handles along port ceiling rail (anchored tightly inside hull_top_z)
-    p_oh = _clamp_inside_hull(-0.415, 2.280, 0.720, hull_bvh, margin=0.030)
-    overhead_latch_assembly(c, "Port canopy jettison", p_oh, (0.45, 0.0, -0.90), (0.0, 1.0, 0.0),
+    # Canopy emergency jettison handle anchored high overhead onto port roof rail (Inner CanopyLong_11 aft of CanopyBow_1)
+    can_ext = ext["canopy_rings"]
+    p_rail_mid = Vector(can_ext[2][11]).lerp(Vector(can_ext[3][11]), 0.5)
+    in_rail = Vector((-p_rail_mid.x * 0.65, 0.0, 0.25 - p_rail_mid.z * 0.65)).normalized()
+    p_oh = _clamp_inside_hull(*(p_rail_mid + in_rail * 0.024), hull_bvh, margin=0.024)
+    overhead_latch_assembly(c, "Port canopy jettison", p_oh, tuple(in_rail), (0.0, 1.0, 0.0),
                             mat_base="frame", mat_handle="red", mat_knob="red")
 
 
