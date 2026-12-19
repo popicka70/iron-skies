@@ -709,8 +709,7 @@ public partial class Main : Node3D
                     }
                 }
             }
-            if (_globe)
-                _storeVisual.CaptureGlobeDetonations(_sim, _renderOrigin);
+            _detonationFx?.CaptureStores(_sim.Stores, isEcef: _globe);
             if (_camFixedTrackBombs && _sim.Stores.DetonationCount > 0)
             {
                 if (_camFixedFirstImpactTick < 0)
@@ -805,13 +804,14 @@ public partial class Main : Node3D
             _sim.WindVelocityEnu = inputs[frameIndex].Wind;
             _sim.TurbulenceIntensity = inputs[frameIndex].Turbulence;
             replayFlight.Step(_sim, frame, PhysicsDt);
-            _storeVisual.CaptureGlobeDetonations(_sim, _renderOrigin);
+            _detonationFx?.CaptureStores(_sim.Stores, isEcef: true);
             if (_verifyGlobeReplay)
                 AccumulateReplayHash(replayFlight, frameIndex + 1, inputs.Length);
         }
         else
         {
             _sim.Step(frame, PhysicsDt);
+            _detonationFx?.CaptureStores(_sim.Stores, isEcef: false);
         }
         return true;
     }
@@ -913,6 +913,7 @@ public partial class Main : Node3D
                 enemyFlight.Step(enemy.Sim, aiControls, PhysicsDt);
             else
                 enemy.Sim.Step(aiControls, PhysicsDt);
+            _detonationFx?.CaptureStores(enemy.Sim.Stores, isEcef: enemy.Globe is not null);
             SyncTargetHealthAfterStep(enemy.Sim, enemy.Target, enemyHealthBefore);
             if (enemy.Globe is { } movedEnemy)
                 movedEnemy.PublishTarget(enemy.Target);
@@ -944,6 +945,7 @@ public partial class Main : Node3D
                 bomberFlight.Step(bomber.Sim, bomberControls, PhysicsDt);
             else
                 bomber.Sim.Step(bomberControls, PhysicsDt);
+            _detonationFx?.CaptureStores(bomber.Sim.Stores, isEcef: bomber.Globe is not null);
             SyncTargetHealthAfterStep(bomber.Sim, bomber.Target, bomberHealthBefore);
             PublishCombatTarget(bomber.Target, bomber.Sim.State, bomber.Globe);
             bomberIndex++;
@@ -984,6 +986,7 @@ public partial class Main : Node3D
                 wingmanFlight.Step(wingman.Sim, wingControls, PhysicsDt);
             else
                 wingman.Sim.Step(wingControls, PhysicsDt);
+            _detonationFx?.CaptureStores(wingman.Sim.Stores, isEcef: wingman.Globe is not null);
         }
     }
 

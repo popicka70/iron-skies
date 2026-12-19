@@ -81,6 +81,7 @@ public partial class Main : Node3D
     private GroundClutterRing? _groundClutter;
     private StructureStreamer _structures = null!;
     private StructureDamageFx? _structureDamageFx;
+    private DetonationFxSystem? _detonationFx;
     private DamReservoirAndFloodRenderer? _damHydrologyRenderer;
     private FlakAndSearchlightFx? _flakFx;
     private bool _flakFlag;

@@ -39,6 +39,7 @@ internal sealed class WeatherVisualController
 
     private WeatherSample? _latestSample;
     private WeatherVisualParams _latestVisual;
+    private WorldSurfaceWeatherState _latestSurfaceWeather;
     private bool _hasAppliedOnce;
     private bool _wasClearBaseline = true;
     private bool _wasCloudShadowActive;
@@ -114,6 +115,7 @@ internal sealed class WeatherVisualController
     public bool ForceDisableVolumetricFog { get; set; }
     public WeatherSample? LatestSample => _latestSample;
     public WeatherVisualParams LatestVisual => _latestVisual;
+    public WorldSurfaceWeatherState LatestSurfaceWeather => _latestSurfaceWeather;
 
     public void ResetCameraVelocity()
     {
@@ -525,6 +527,7 @@ internal sealed class WeatherVisualController
             atmo.OvercastFactor,
             atmo.SunElevationDegrees,
             simTimeSec);
+        _latestSurfaceWeather = surfaceWx;
         float wxWet = (float)surfaceWx.Wetness;
         float wxPud = (float)surfaceWx.PuddleFill;
         float wxSnow = (float)surfaceWx.SnowCover;

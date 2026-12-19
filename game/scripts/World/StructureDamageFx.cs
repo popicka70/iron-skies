@@ -23,10 +23,8 @@ public sealed partial class StructureDamageFx : Node3D
     public const int MaxFireLights = 4;
     public const double PlumeRangeMeters = 16_000.0;
 
-    private const int FloatsPerInstance = 20; // 12 transform + 4 colour + 4 custom
+    private const int FloatsPerInstance = 20; // 12 row-major 3x4 + 4 colour + 4 custom
     private const double RefocusPlanMeters = 150.0;
-    private const float BurstDurationSeconds = 5.5f;
-    private const float BurstFireballSeconds = 1.65f;
 
     private static readonly StringName SunDirParam = "sun_dir";
     private static readonly StringName SunColorParam = "sun_color";
@@ -37,17 +35,6 @@ public sealed partial class StructureDamageFx : Node3D
     private static readonly StringName FireTimeParam = "fire_time";
     private static readonly StringName NightFactorParam = "night_factor";
     private static readonly StringName WindLeanParam = "wind_lean";
-
-    private struct DetonationBurst
-    {
-        public bool Active;
-        public double EastM;
-        public double NorthM;
-        public double AltitudeM;
-        public float BlastScale;
-        public float Age;
-        public float Seed;
-    }
 
     private struct EmitterFrameCache
     {
@@ -65,10 +52,8 @@ public sealed partial class StructureDamageFx : Node3D
     private readonly SmokeCandidate[] _candidateScratch = new SmokeCandidate[4096];
     private readonly PlannedSmokeEmitter[] _emitterBuffer = new PlannedSmokeEmitter[MaxVisibleEmitters];
     private readonly EmitterFrameCache[] _emitterFrames = new EmitterFrameCache[MaxVisibleEmitters];
-    private readonly DetonationBurst[] _bursts = new DetonationBurst[MaxDetonationBursts];
 
     private int _emitterCount;
-    private int _burstCursor;
     private bool _planDirty = true;
     private double _time;
     private double _lastPlanEast = double.NaN;
@@ -108,6 +93,7 @@ public sealed partial class StructureDamageFx : Node3D
     private uint _rng = 0x51A9_23C7u;
 
     internal GlobeRender? Globe { get; set; }
+    public DetonationFxSystem? DetonationFx { get; set; }
 
     public int ActiveEmitterCount => _emitterCount;
     public int VisiblePlumePuffs { get; private set; }
@@ -262,69 +248,30 @@ public sealed partial class StructureDamageFx : Node3D
             EmitSteadyPlume(in em, in frame, sunElev, ref puffCount, ref flashCount);
         }
 
-        // 2. Cosmetic detonation fireballs & dust/soot bursts.
-        for (int b = 0; b < _bursts.Length; b++)
-        {
-            if (!_bursts[b].Active)
-            {
-                continue;
-            }
-
-            _bursts[b].Age += dt;
-            if (_bursts[b].Age >= BurstDurationSeconds)
-            {
-                _bursts[b].Active = false;
-                continue;
-            }
-
-            EmitDetonationBurst(in _bursts[b], originE, originN, sunElev, ref puffCount, ref flashCount);
-        }
-
         VisiblePlumePuffs = puffCount;
         VisibleFlashQuads = flashCount;
 
         if (puffCount > 0 && _smokeMm is not null && _smokeNode is not null)
         {
-            for (int i = 0; i < puffCount; i++)
-            {
-                int o = i * FloatsPerInstance;
-                float s = _smokeBuffer[o + 0];
-                var pos = new Vector3(_smokeBuffer[o + 3], _smokeBuffer[o + 7], _smokeBuffer[o + 11]);
-                _smokeMm.SetInstanceTransform(i, new Transform3D(Basis.FromScale(new Vector3(s, s, s)), pos));
-                _smokeMm.SetInstanceColor(i, new Color(
-                    _smokeBuffer[o + 12], _smokeBuffer[o + 13], _smokeBuffer[o + 14], _smokeBuffer[o + 15]));
-                _smokeMm.SetInstanceCustomData(i, new Color(
-                    _smokeBuffer[o + 16], _smokeBuffer[o + 17], _smokeBuffer[o + 18], _smokeBuffer[o + 19]));
-            }
+            _smokeMm.Buffer = _smokeBuffer;
             _smokeMm.VisibleInstanceCount = puffCount;
             _smokeNode.Visible = true;
         }
         else if (_smokeNode is not null)
         {
+            if (_smokeMm is not null) _smokeMm.VisibleInstanceCount = 0;
             _smokeNode.Visible = false;
         }
 
         if (flashCount > 0 && _flashMm is not null && _flashNode is not null)
         {
-            for (int i = 0; i < flashCount; i++)
-            {
-                int o = i * FloatsPerInstance;
-                var basis = new Basis(
-                    new Vector3(_flashBuffer[o + 0], _flashBuffer[o + 1], _flashBuffer[o + 2]),
-                    new Vector3(_flashBuffer[o + 4], _flashBuffer[o + 5], _flashBuffer[o + 6]),
-                    new Vector3(_flashBuffer[o + 8], _flashBuffer[o + 9], _flashBuffer[o + 10]));
-                var pos = new Vector3(_flashBuffer[o + 3], _flashBuffer[o + 7], _flashBuffer[o + 11]);
-                _flashMm.SetInstanceTransform(i, new Transform3D(basis, pos));
-                _flashMm.SetInstanceColor(i, new Color(
-                    _flashBuffer[o + 12], _flashBuffer[o + 13], _flashBuffer[o + 14], _flashBuffer[o + 15]));
-                _flashMm.SetInstanceCustomData(i, new Color(
-                    _flashBuffer[o + 16], _flashBuffer[o + 17], _flashBuffer[o + 18], _flashBuffer[o + 19]));
-            }
+            _flashMm.Buffer = _flashBuffer;
             _flashMm.VisibleInstanceCount = flashCount;
             _flashNode.Visible = true;
         }
         else if (_flashNode is not null)
         {
+            if (_flashMm is not null) _flashMm.VisibleInstanceCount = 0;
             _flashNode.Visible = false;
         }
 
@@ -487,93 +434,6 @@ public sealed partial class StructureDamageFx : Node3D
         }
     }
 
-    private void EmitDetonationBurst(
-        in DetonationBurst burst,
-        double originE,
-        double originN,
-        float sunElev,
-        ref int puffCount,
-        ref int flashCount)
-    {
-        ComputeFrame(burst.EastM, burst.NorthM, burst.AltitudeM, originE, originN,
-            out Vector3 basePos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
-
-        float t = Math.Clamp(burst.Age / BurstDurationSeconds, 0.0f, 1.0f);
-        float s = burst.BlastScale;
-
-        // Turbulent blast fireball & licking flame tongues (0..1.65 s).
-        if (burst.Age < BurstFireballSeconds)
-        {
-            float fFrac = burst.Age / BurstFireballSeconds;
-            for (int layer = 0; layer < 2 && flashCount < MaxFlashQuads; layer++)
-            {
-                TurbulentFireFxModel.FlameTongueSample flame = TurbulentFireFxModel.ComputeFlameTongue(
-                    s, 0.0f, sunElev, burst.Seed, _time,
-                    isDetonation: true, detonationAgeFrac: fFrac, tongueLayer: layer);
-                if (!flame.Active)
-                {
-                    continue;
-                }
-
-                Vector3 offset = Vector3.Zero;
-                if (layer > 0)
-                {
-                    float ang = burst.Seed * 6.2831853f + 1.9f;
-                    float rad = 2.6f * s;
-                    offset = eastAxis * (MathF.Cos(ang) * rad) + northAxis * (MathF.Sin(ang) * rad);
-                }
-
-                WriteOrientedInstance(
-                    _flashBuffer, ref flashCount,
-                    basePos + offset + upAxis * flame.CenterOffsetYM,
-                    eastAxis * flame.WidthM,
-                    upAxis * flame.HeightM,
-                    northAxis * flame.WidthM,
-                    Colors.White,
-                    flame.BurstAgeFrac, flame.AspectStretch, flame.PhaseSeed, flame.Intensity);
-            }
-        }
-
-        // Outward dust/debris skirt.
-        for (int i = 0; i < 6 && puffCount < MaxPlumePuffs; i++)
-        {
-            float ang = burst.Seed * 6.2831853f + i * 1.0472f;
-            float r = (1.5f + t * 14.0f) * s;
-            Vector3 pos = basePos
-                + eastAxis * (MathF.Cos(ang) * r)
-                + northAxis * (MathF.Sin(ang) * r)
-                + upAxis * ((1.2f + t * 4.5f) * s);
-            WriteInstance(
-                _smokeBuffer, ref puffCount, pos,
-                Mathf.Lerp(4.8f, 15.0f, MathF.Sqrt(t)) * s,
-                new Color(0.0f, 1.0f, 1.0f, 1.0f),
-                t, customG: 1.0f, Fract(burst.Seed + i * 0.17f), 0.78f);
-        }
-
-        // Rising turbulent soot mushroom column with warm throat under-lighting.
-        for (int i = 0; i < 6 && puffCount < MaxPlumePuffs; i++)
-        {
-            float ang = burst.Seed * 12.56f + i * 1.0472f;
-            float spread = (1.2f + t * 7.0f) * s;
-            float rise = (2.0f + t * 48.0f + i * 3.2f) * s;
-            Vector3 pos = basePos
-                + eastAxis * (MathF.Cos(ang) * spread + _windEastMs * t * 3.0f)
-                + northAxis * (MathF.Sin(ang) * spread + _windNorthMs * t * 3.0f)
-                + upAxis * rise;
-            float kind = (i < 2 && t < 0.30f) ? 2.0f : 0.0f;
-            float ug = kind < 0.5f
-                ? Math.Clamp(
-                    TurbulentFireFxModel.ComputeDetonationSmokeUnderGlow(sunElev, burst.Age, t * 0.65f)
-                    / TurbulentFireFxModel.MaxUnderGlow, 0.0f, 1.0f)
-                : 0.0f;
-            WriteInstance(
-                _smokeBuffer, ref puffCount, pos,
-                Mathf.Lerp(6.2f, 20.0f, MathF.Pow(t, 0.6f)) * s,
-                new Color(ug, 1.0f, 1.0f, 1.0f),
-                t, kind, Fract(burst.Seed + 0.5f + i * 0.23f), 0.88f);
-        }
-    }
-
     private void ComputeFrame(
         double eastM,
         double northM,
@@ -635,10 +495,11 @@ public sealed partial class StructureDamageFx : Node3D
         float customB,
         float customA)
     {
+        // Row-major 3x4 layout required by Godot MultiMesh.Buffer.
         int o = count * FloatsPerInstance;
-        buffer[o + 0] = col0.X; buffer[o + 1] = col0.Y; buffer[o + 2] = col0.Z; buffer[o + 3] = pos.X;
-        buffer[o + 4] = col1.X; buffer[o + 5] = col1.Y; buffer[o + 6] = col1.Z; buffer[o + 7] = pos.Y;
-        buffer[o + 8] = col2.X; buffer[o + 9] = col2.Y; buffer[o + 10] = col2.Z; buffer[o + 11] = pos.Z;
+        buffer[o + 0] = col0.X; buffer[o + 1] = col1.X; buffer[o + 2] = col2.X; buffer[o + 3] = pos.X;
+        buffer[o + 4] = col0.Y; buffer[o + 5] = col1.Y; buffer[o + 6] = col2.Y; buffer[o + 7] = pos.Y;
+        buffer[o + 8] = col0.Z; buffer[o + 9] = col1.Z; buffer[o + 10] = col2.Z; buffer[o + 11] = pos.Z;
         buffer[o + 12] = color.R; buffer[o + 13] = color.G; buffer[o + 14] = color.B; buffer[o + 15] = color.A;
         buffer[o + 16] = customR; buffer[o + 17] = customG; buffer[o + 18] = customB; buffer[o + 19] = customA;
         count++;
@@ -970,41 +831,18 @@ public sealed partial class StructureDamageFx : Node3D
             && _streamer.TryGetLandmarkPosition(snap.CanonicalId, out double eastM, out double northM, out float heightM))
         {
             double groundZ = _map?.HeightAt(eastM, northM) ?? 0.0;
-            int slot = _burstCursor;
-            _burstCursor = (_burstCursor + 1) % MaxDetonationBursts;
-            _bursts[slot] = new DetonationBurst
-            {
-                Active = true,
-                EastM = eastM,
-                NorthM = northM,
-                AltitudeM = groundZ + heightM * 0.45,
-                BlastScale = 1.6f,
-                Age = BurstFireballSeconds,
-                Seed = NextFloat(),
-            };
+            DetonationFx?.EnqueueEvent(new IronSkies.FlightModel.Combat.DetonationEvent(
+                new Vec3(eastM, northM, groundZ + heightM * 0.45),
+                Radius: 18.0,
+                ExplosiveKg: 0.0,
+                Medium: IronSkies.FlightModel.Combat.ImpactMediumKind.UrbanStructure,
+                EventKind: IronSkies.FlightModel.Combat.DetonationEventKind.KineticImpact), isEcef: false);
         }
     }
 
     private void OnDetonationReceived(NetStructureDetonation det)
     {
-        Vec3 grid = det.Position;
-        if (det.IsEcef && Globe is { } globe)
-        {
-            grid = globe.GridAt(GlobeGeodesy.FromEcef(det.Position));
-        }
-
-        int slot = _burstCursor;
-        _burstCursor = (_burstCursor + 1) % MaxDetonationBursts;
-        _bursts[slot] = new DetonationBurst
-        {
-            Active = true,
-            EastM = grid.X,
-            NorthM = grid.Y,
-            AltitudeM = grid.Z,
-            BlastScale = Math.Clamp(det.DamageRadiusM / 15.0f, 0.55f, 2.0f),
-            Age = 0.0f,
-            Seed = NextFloat(),
-        };
+        DetonationFx?.EnqueueNetDetonation(in det);
     }
 
     private float NextFloat()

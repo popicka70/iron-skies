@@ -202,6 +202,9 @@ public sealed partial class MultiplayerMain : Node3D
         _weatherReceived = true;
         _structureDamageFx?.SetWind(
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        _detonationFx?.SetWind(
+            _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        _detonationFx?.SurfaceClassifier.UpdateDesertFlag(_weatherPreset.Name);
 
         // If the predicted simulator already exists (weather arrived just after the
         // welcome), re-seed its gust stream so it matches the server's copy from here on.

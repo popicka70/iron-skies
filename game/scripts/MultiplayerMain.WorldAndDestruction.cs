@@ -207,10 +207,21 @@ public sealed partial class MultiplayerMain : Node3D
             _structures.Build(_map);
         }
         _worldRoot.AddChild(_structures);
+        _detonationFx = new DetonationFxSystem
+        {
+            Name = "DetonationFx",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_detonationFx);
+        _detonationFx.SetRenderOrigin(_renderOrigin);
+        _detonationFx.SetQualityPreset(GameSettings.GraphicsQuality);
+        _detonationFx.ConfigureClassifier(
+            _map, _waterMask, null, _ground as AirfieldSurface, _weatherPreset?.Name);
         _structureDamageFx = new StructureDamageFx
         {
             Name = "StructureDamageFx",
             Globe = _renderOrigin.Globe,
+            DetonationFx = _detonationFx,
         };
         _worldRoot.AddChild(_structureDamageFx);
         _structureDamageFx.SetMap(_map);

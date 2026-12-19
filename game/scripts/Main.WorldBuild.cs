@@ -549,10 +549,21 @@ public partial class Main : Node3D
         _obstacles = StructureObstacleBootstrap.Build(_heightmap, structuresEnabled, _structures, _heightmap);
 
         _worldRoot.AddChild(_structures);
+        _detonationFx = new DetonationFxSystem
+        {
+            Name = "DetonationFx",
+            Globe = _renderOrigin.Globe,
+        };
+        _worldRoot.AddChild(_detonationFx);
+        _detonationFx.SetRenderOrigin(_renderOrigin);
+        _detonationFx.SetQualityPreset(GameSettings.GraphicsQuality);
+        _detonationFx.SetWind(
+            _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         _structureDamageFx = new StructureDamageFx
         {
             Name = "StructureDamageFx",
             Globe = _renderOrigin.Globe,
+            DetonationFx = _detonationFx,
         };
         _worldRoot.AddChild(_structureDamageFx);
         _structureDamageFx.SetMap(_heightmap);
@@ -641,6 +652,8 @@ public partial class Main : Node3D
             enableProps: !HasUserFlag("--no-airfield-props"),
             airfieldSurface: _ground as AirfieldSurface);
         _worldRoot.AddChild(_airfields);
+        _detonationFx?.ConfigureClassifier(
+            _heightmap, waterMask, _forests, _ground as AirfieldSurface, _weatherPreset.Name);
         if (!HasUserFlag("--no-clouds") && _volumetricClouds is null)
         {
             DirectionalLight3D? cloudLight = _atmosphere.SunElevationDegrees < 0.0f && _moon is { Visible: true }

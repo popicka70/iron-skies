@@ -69,6 +69,7 @@ public sealed partial class MultiplayerMain : Node3D
     private GroundClutterRing? _groundClutter;
     private StructureStreamer? _structures;
     private StructureDamageFx? _structureDamageFx;
+    private DetonationFxSystem? _detonationFx;
     private DamReservoirAndFloodRenderer? _damHydrologyRenderer;
     private OsmDetail _osm = null!;
     private Cloudscape? _clouds;
@@ -828,6 +829,15 @@ public sealed partial class MultiplayerMain : Node3D
             _storeVisual?.Update(
                 _localSim, _playerVisual.GlobalTransform, _renderOrigin, visualDelta,
                 _storeHud.StationRemaining);
+            if (_detonationFx is not null)
+            {
+                if (_weatherVisual is not null)
+                {
+                    WorldSurfaceWeatherState wxState = _weatherVisual.LatestSurfaceWeather;
+                    _detonationFx.SetWeatherState(in wxState, relHumidity, _weatherPreset?.Name);
+                }
+                _detonationFx.UpdateFx(visualDelta, _renderOrigin, _camera.GlobalPosition);
+            }
             _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
             _audio.UpdateFrom(_localSim, _throttle, _cameraMode == CameraMode.Cockpit);
             UpdateCamera(visualDelta);
