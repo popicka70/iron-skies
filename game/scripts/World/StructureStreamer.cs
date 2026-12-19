@@ -416,7 +416,7 @@ public sealed partial class StructureStreamer : Node3D
             preloadedObstacleRegions.Add(new StructureObstacleField.PreloadedRegion
             {
                 Id = region.Id,
-                Directory = ProjectSettings.GlobalizePath(region.Directory),
+                Directory = region.Directory,
                 CellSizeMeters = region.Manifest.CellSizeMeters,
                 Registry = region.Manifest.Registry,
                 Era = region.Manifest.Era,

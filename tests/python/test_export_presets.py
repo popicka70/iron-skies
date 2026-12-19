@@ -96,10 +96,14 @@ class ExportPresetTests(unittest.TestCase):
         common_runtime_files.extend(_tracked_files("game/assets/structures/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/structures/palettes/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/ai/*.json"))
+        common_runtime_files.extend(_tracked_files("game/assets/ai/policies/*.ispn"))
         common_runtime_files.extend(_tracked_files("game/assets/airfields/*.json"))
+        common_runtime_files.extend(_tracked_files("game/assets/clutter/*.png"))
         common_runtime_files.extend(_tracked_files("game/assets/forest/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/forest/textures/*.png"))
         common_runtime_files.extend(_tracked_files("game/assets/stores/*.json"))
+        common_runtime_files.extend(_tracked_files("game/assets/terrain/cliffs/coastal_cliffs.json"))
+        common_runtime_files.extend(_tracked_files("game/assets/weapons/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/weather/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/weather/presets/*.json"))
         common_runtime_files.extend(_tracked_files("game/assets/locale/*.json"))
@@ -174,6 +178,12 @@ class ExportPresetTests(unittest.TestCase):
             "assets/terrain/europe-geodetic-1944/rgb900/0_32.bin",
             "assets/terrain/europe-geodetic-detail-1944/catalog.json",
             "assets/terrain/europe-geodetic-detail-1944/rgb3600/59_91.jpg.bin",
+            "assets/terrain/airfield-ortho-1944/manifest.json",
+            "assets/terrain/airfield-ortho-1944/LICENSE-DATA.txt",
+            "assets/terrain/airfield-ortho-1944/af_0001.jpg.bin",
+            "assets/terrain/baked-lod-1944/manifest.json",
+            "assets/terrain/baked-lod-1944/LICENSE-DATA.txt",
+            "assets/terrain/baked-lod-1944/tiles/b_0_0.jpg.bin",
         )
         for preset_name in ("Linux", "Windows"):
             includes = _split_patterns(self.presets[preset_name]["include_filter"])
@@ -182,6 +192,20 @@ class ExportPresetTests(unittest.TestCase):
                 with self.subTest(preset=preset_name, file=rel):
                     self.assertTrue(_matches_any(rel, includes))
                     self.assertFalse(_matches_any(rel, excludes))
+            # Raw terrain .jpg/.png duplicates stay excluded while .jpg.bin/.png.bin remain included.
+            for dup in (
+                "assets/terrain/europe-30m-tiles-1944/ortho/tile_00_00.jpg",
+                "assets/terrain/normandy-1944/ortho.jpg",
+                "assets/terrain/normandy-1944/landcover.png",
+            ):
+                self.assertTrue(_matches_any(dup, excludes), f"{dup} not excluded from {preset_name}")
+            self.assertFalse(
+                _matches_any("assets/terrain/europe-30m-tiles-1944/ortho/tile_00_00.jpg.bin", excludes),
+            )
+
+        server_excludes = _split_patterns(self.presets["Linux Server"]["exclude_filter"])
+        self.assertTrue(_matches_any("assets/terrain/baked-lod-1944/manifest.json", server_excludes))
+        self.assertTrue(_matches_any("assets/terrain/baked-lod-1944/tiles/b_0_0.jpg.bin", server_excludes))
 
     def test_minimal_presets_exclude_non_normandy_bundles_and_keep_rock(self) -> None:
         theatre_dirs = sorted(
@@ -198,9 +222,14 @@ class ExportPresetTests(unittest.TestCase):
                     f"{region} not excluded from {preset_name}",
                 )
             self.assertTrue(_matches_any("assets/terrain/water-paris-1944/water/manifest.json", excludes))
+            self.assertTrue(_matches_any("assets/terrain/baked-lod-1944/manifest.json", excludes))
+            self.assertTrue(_matches_any("assets/terrain/normandy-1944/ortho.jpg", excludes))
+            self.assertTrue(_matches_any("assets/terrain/normandy-1944/landcover.png", excludes))
             self.assertTrue(_matches_any("assets/terrain/europe-30m-tiles-1944/ortho/tile_0_0.jpg", excludes))
             self.assertTrue(_matches_any("tests/globe/catalog.json", excludes))
             self.assertFalse(_matches_any("assets/terrain/rock/rock_cliff_detail.png", excludes))
+            self.assertFalse(_matches_any("assets/terrain/cliffs/coastal_cliffs.json", excludes))
+            self.assertFalse(_matches_any("assets/terrain/normandy-1944/ortho.jpg.bin", excludes))
             self.assertFalse(_matches_any("assets/terrain/normandy-1944/structures/cells/c_0_0.bin", excludes))
             self.assertFalse(_matches_any("assets/terrain/normandy-1944/forests/tiles/t_0_0.bin.gz", excludes))
 
@@ -213,7 +242,7 @@ class ExportPresetTests(unittest.TestCase):
             text = imp.read_text(encoding="utf-8")
             self.assertIn('importer="keep"', text, f"{imp} must use importer=\"keep\"")
 
-        for png_path in _tracked_files("game/assets/forest/textures/*.png"):
+        for png_path in _tracked_files("game/assets/forest/textures/*.png") + _tracked_files("game/assets/clutter/*.png"):
             imp = png_path.with_name(png_path.name + ".import")
             self.assertTrue(imp.is_file(), f"Missing {imp}")
             text = imp.read_text(encoding="utf-8")

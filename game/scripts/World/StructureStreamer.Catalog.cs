@@ -119,6 +119,28 @@ public sealed partial class StructureStreamer : Node3D
         return false;
     }
 
+    internal static byte[]? ReadStructureFileBytes(string path)
+    {
+        bool isVirtual = path.StartsWith("res://", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("user://", StringComparison.OrdinalIgnoreCase);
+        string global = isVirtual ? ProjectSettings.GlobalizePath(path) : path;
+        if (!string.IsNullOrEmpty(global)
+            && !global.StartsWith("res://", StringComparison.OrdinalIgnoreCase)
+            && !global.StartsWith("user://", StringComparison.OrdinalIgnoreCase)
+            && File.Exists(global))
+        {
+            return File.ReadAllBytes(global);
+        }
+
+        if (!isVirtual || !FileAccess.FileExists(path))
+        {
+            return null;
+        }
+
+        byte[] bytes = FileAccess.GetFileAsBytes(path);
+        return bytes.Length > 0 ? bytes : null;
+    }
+
     internal StructureObstacleField? TryCreateObstacleField(
         IGroundSurface ground,
         Func<double, double, bool>? excluded,
@@ -136,7 +158,69 @@ public sealed partial class StructureStreamer : Node3D
         _obstacleCellCatalog = null;
         _preloadedObstacleRegions = null;
         return StructureObstacleField.FromPreloaded(
-            regions, catalog, ground, excluded, buildingFilter, damageReader, maxLoadedCells);
+            regions, catalog, ground, excluded, buildingFilter, damageReader, maxLoadedCells,
+            ReadStructureFileBytes);
+    }
+
+    internal static StructureObstacleField? DiscoverObstacleField(
+        IGroundSurface ground,
+        Func<double, double, bool>? excluded,
+        StructureWorldBounds? bounds,
+        out LandmarkPrecincts precincts,
+        IBuildingDamageReader? damageReader = null,
+        int maxLoadedCells = StructureObstacleField.DefaultMaxCells)
+    {
+        List<Bundle> bundles = DiscoverBundles(bounds);
+        if (bundles.Count == 0)
+        {
+            precincts = new LandmarkPrecincts();
+            return null;
+        }
+
+        List<Bundle> ordered = OrderBundles(bundles);
+        _orderedDirectoriesHandoff = ordered.ConvertAll(bundle => bundle.Directory);
+        precincts = LoadObstaclePrecincts(bounds);
+
+        var cellBuilder = new CompactStructureCatalog.Builder(isBlock: false);
+        var regions = new List<StructureObstacleField.PreloadedRegion>(ordered.Count);
+        for (int regionIndex = 0; regionIndex < ordered.Count; regionIndex++)
+        {
+            Bundle bundle = ordered[regionIndex];
+            regions.Add(new StructureObstacleField.PreloadedRegion
+            {
+                Id = bundle.Id,
+                Directory = bundle.Directory,
+                CellSizeMeters = bundle.Manifest.CellSizeMeters,
+                Registry = bundle.Manifest.Registry,
+                Era = bundle.Manifest.Era,
+                Year = bundle.Manifest.Year,
+                Sources = bundle.Manifest.Sources,
+            });
+            foreach (Entry entry in bundle.Manifest.Cells)
+            {
+                cellBuilder.Add(
+                    StructureObstacleField.MakeKey(entry.X, entry.Y),
+                    entry.X,
+                    entry.Y,
+                    (ushort)regionIndex,
+                    entry.File);
+            }
+
+            bundle.Manifest.Cells.Clear();
+            bundle.Manifest.Cells.TrimExcess();
+            bundle.Manifest.Blocks.Clear();
+            bundle.Manifest.Blocks.TrimExcess();
+        }
+
+        return StructureObstacleField.FromPreloaded(
+            regions,
+            cellBuilder.Build(),
+            ground,
+            excluded,
+            precincts.Count == 0 ? null : precincts,
+            damageReader,
+            maxLoadedCells,
+            ReadStructureFileBytes);
     }
 
     private static List<Bundle> DiscoverBundles(StructureWorldBounds? bounds = null)

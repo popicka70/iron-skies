@@ -51,14 +51,13 @@ public static class StructureObstacleBootstrap
                 map.Meta.Origin.Northing + map.HalfExtent + 48_000.0)
             : null;
 
-        string root = ProjectSettings.GlobalizePath("res://assets/terrain");
-        LandmarkPrecincts precincts = StructureStreamer.LoadObstaclePrecincts(bounds);
-        StructureObstacleField? field = StructureObstacleField.Discover(
-            root, terrain, (east, north) => Airfield.IsInClearZone(east, north, AirfieldMargin),
-            precincts.Count == 0 ? null : precincts,
+        StructureObstacleField? field = StructureStreamer.DiscoverObstacleField(
+            terrain,
+            (east, north) => Airfield.IsInClearZone(east, north, AirfieldMargin),
+            bounds,
+            out LandmarkPrecincts precincts,
             damageReader: null,
-            maxLoadedCells: StructureObstacleField.DefaultMaxCells,
-            bounds: bounds);
+            maxLoadedCells: StructureObstacleField.DefaultMaxCells);
         if (field is null)
         {
             GD.Print("Obstacles: no structure bundle installed");

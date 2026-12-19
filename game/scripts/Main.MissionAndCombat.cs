@@ -666,20 +666,41 @@ public partial class Main : Node3D
 
     private static PolicyNetwork? LoadPolicyFromPath(string candidate)
     {
-        string globalPath = candidate.StartsWith("res://", StringComparison.OrdinalIgnoreCase)
-            || candidate.StartsWith("user://", StringComparison.OrdinalIgnoreCase)
-            ? ProjectSettings.GlobalizePath(candidate)
-            : candidate;
+        bool isGodotVirtual = candidate.StartsWith("res://", StringComparison.OrdinalIgnoreCase)
+            || candidate.StartsWith("user://", StringComparison.OrdinalIgnoreCase);
+        string globalPath = isGodotVirtual ? ProjectSettings.GlobalizePath(candidate) : candidate;
 
         try
         {
-            PolicyNetwork net = PolicyNetwork.Load(globalPath);
-            GD.Print($"[learned-ai] Loaded ISPN policy ({net.ObsDim}->{net.ActDim}) from {globalPath}");
+            PolicyNetwork net;
+            string sourceLabel;
+            if (!isGodotVirtual || System.IO.File.Exists(globalPath))
+            {
+                net = PolicyNetwork.Load(globalPath);
+                sourceLabel = globalPath;
+            }
+            else if (FileAccess.FileExists(candidate))
+            {
+                byte[] bytes = FileAccess.GetFileAsBytes(candidate);
+                if (bytes.Length == 0)
+                {
+                    throw new System.IO.IOException($"Empty policy resource '{candidate}'.");
+                }
+
+                net = PolicyNetwork.FromBytes(bytes);
+                sourceLabel = candidate;
+            }
+            else
+            {
+                throw new System.IO.FileNotFoundException($"Policy file not found: '{candidate}'.", globalPath);
+            }
+
+            GD.Print($"[learned-ai] Loaded ISPN policy ({net.ObsDim}->{net.ActDim}) from {sourceLabel}");
             return net;
         }
         catch (Exception ex)
         {
-            GD.PushWarning($"[learned-ai] Failed to load policy from '{globalPath}' ({ex.Message}); falling back to PursuitPilot.");
+            GD.PushWarning($"[learned-ai] Failed to load policy from '{candidate}' ({ex.Message}); falling back to PursuitPilot.");
             return null;
         }
     }
