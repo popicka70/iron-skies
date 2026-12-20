@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-19
+updated: 2026-12-20
 covers:
   - "tools/**"
   - "game/scripts/**"
@@ -53,6 +53,7 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Regional single-file `ortho.jpg.bin` `[164, 201, 131]` fallback patches (`check_ortho_tiles.py`, `rebuild_regional_ortho.py`):** Older single-file regional orthos (like `france-northwest-1944`) can contain Sentinel-2 mosaic holes filled with flat light green `RGB(164, 201, 131)` that appear beyond the streamed 3×3 `europe-30m-tiles-1944` window as `mid_tex` takes over. Validate both tiled and single-file bundles with `tools/check_ortho_tiles.py` and rebuild single-file regional orthos from clean 30 m tiles via `tools/rebuild_regional_ortho.py`.
 - **Exported `.pck` non-resource loaders & duplicate `.ctex` bloat (`gen_export_presets.py`, `Main.MissionAndCombat.cs`, `StructureObstacleField.Reader.cs`):** Runtime loaders for `res://` data files (`.ispn` AI policies, structure obstacle cells/landmarks, `.json` catalogs) must fall back to `Godot.FileAccess.GetFileAsBytes` when `ProjectSettings.GlobalizePath` is not an OS file (exported `.pck`) and join virtual URIs with `/` (not `Path.Combine`), every new runtime asset folder must be registered in `tools/gen_export_presets.py`, and raw terrain `.jpg`/`.png` siblings stay excluded in `exclude_filter` so Godot does not pack ~6.3 GiB of unused `.ctex` duplicates alongside `.jpg.bin`/`.png.bin`.
 - **Modular world `.pck` auto-mount (`ContentPackLoader.cs`, `ADR-0028`):** `ContentPackLoader` must stay the **first** autoload in `game/project.godot` so `packs/*.pck` mount in `_EnterTree()` before any scene queries `res://assets/terrain/`, and MUST check `OS.HasFeature("template")` (Godot 4 removed Godot 3's `"standalone"` feature tag!). Exported builds auto-mount `<exe>/packs/` and `user://packs/` unless `--no-packs` is passed; editor/dev runs mount nothing unless `--packs-dir` or `IRON_SKIES_PACKS_DIR` is set. Never delete a published `world-pck-*` GitHub Release referenced by `content/world-packs.json`.
+- **Cross-compiled Windows installer & GitHub Release tag/archive traps (`tools/installer/`, `tools/build_installers.sh`):** Keep `<RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />` on `IronSkies.Installer.Windows.csproj` (prevents `u_charsToUChars` `libicuuc` crashes on older Windows 10 builds and `wine64`), copy embedded `Image.FromStream` bitmaps before disposing the resource stream, set `AutoScaleMode.Dpi` (`96 DPI`) for HiDPI Windows displays, exclude `-server-linux-x86_64.tar.gz` when matching `linux-x86_64` archives, and skip non-`v*` tags (`world-pck-*`) when auto-resolving the latest app release.
 
 ## Key Entry Points
 
