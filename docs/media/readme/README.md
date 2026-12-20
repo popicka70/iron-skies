@@ -1,24 +1,28 @@
-# README Screenshot Set (1280×720)
+# README Screenshot Set (1280×720, JPEG)
 
-Ten unedited in-game frames captured directly from `scenes/Main.tscn` at
-1280×720 (`--no-fullscreen`, `--no-hud`, AMD Radeon RX 9060 XT RADV,
+Thirteen unedited in-game frames (ten from `scenes/Main.tscn` and three from
+`scenes/Launcher.tscn`) plus a 192×192 JPEG variant of the application icon for
+the top-level [`README.md`](../../../README.md). All frames are stored as JPEG
+because some external sites only accept JPEG images. Flight frames were captured
+at 1280×720 (`--no-fullscreen`, `--no-hud`, AMD Radeon RX 9060 XT RADV,
 `europe-1944` theatre with installed regional structures, waterways,
-forests/swamps, and WGS84 `--globe` Europe & North Africa bundles) for the
-top-level [`README.md`](../../../README.md).
+forests/swamps, and WGS84 `--globe` Europe & North Africa bundles); weather-map
+frames were captured at 1600×900 in `Launcher.tscn` and downscaled to 1280×720
+JPEG quality 88 for crisp labels, isobars, fronts, and wind barbs.
 
 The set spans **eight flyable WW2 aircraft** across RAF, USAAF and Luftwaffe
 roles (`p51d-25`, `b17g`, `spitfire-mk9`, `bf109-g6`, `he111-h16`, `bf110-g4`,
-`me262-a1a`, `p47d-25`), daylight and night hero 3D cockpits, 1944 flare-lit
-night airfield operations, wartime blackout towns, volumetric European forests
-and waterways, and round-Earth `--globe` flight over both the Alps and North
-Africa. Every frame is compressed from the raw `--screenshot` PNG to 1280×720
-JPEG quality 88 (101–295 KB) and can be regenerated with the exact commands
-below.
+`me262-a1a`, `p47d-25` — refreshed with the rebuilt photoreal bubble-top model),
+daylight and night hero 3D cockpits, 1944 flare-lit night airfield operations,
+wartime blackout towns, volumetric European forests and waterways, round-Earth
+`--globe` flight over both the Alps and North Africa, and forecast-grade Spec
+0058 continental synoptic weather maps (`Radar / Rain`, `Wind`, and `Clouds`).
 
 ## Index and honest notes
 
-| # | File | Aircraft | Delay | Size | What the frame shows |
+| # | File | Source / Aircraft | Delay | Size | What the frame shows |
 | --- | --- | --- | ---: | ---: | --- |
+| — | [`iron-skies-icon.jpg`](iron-skies-icon.jpg) | `iron-skies-256.png` | — | 17 KB | 192×192 JPEG variant (white background, displayed at 96×96) of the machined-brass Iron Skies application icon so `README.md` uses JPEG images exclusively. |
 | 1 | [`01-hero-p51d-normandy.jpg`](01-hero-p51d-normandy.jpg) | `p51d-25` | 6 s | 159 KB | Bare-metal P-51D-25 Mustang (`PE-H`) over the Normandy coast at late afternoon (`--sun-elevation 15`): 4K PBR finish, sky-coupled Fresnel bubble canopy with seated pilot, motion-blur propeller disc, red-roofed coastal town, English Channel and cumulus clouds. |
 | 2 | [`02-b17g-paris-landmarks.jpg`](02-b17g-paris-landmarks.jpg) | `b17g` | 8 s | 295 KB | B-17G Flying Fortress (`231909 OR`) over Paris at ~540 m MSL: authored Tour Eiffel unobstructed left of the port wingtip, golden dome of Les Invalides in mid-ground, the Seine with bridges, and era-filtered Haussmann blocks to the horizon. Ground under the Champ-de-Mars uses 120 m regional imagery. |
 | 3 | [`03-spitfire-rhine-forest.jpg`](03-spitfire-rhine-forest.jpg) | `spitfire-mk9` | 8 s | 206 KB | Spitfire LF Mk IX (`JE-J`) low over the Siebengebirge and Rhine (~410 m MSL): volumetric 3D beech/oak/conifer forest slopes on the left, red-roofed riverside villages in the foreground/distance, and the bank-bounded Fresnel-reflective Rhine curving north-west. |
@@ -28,7 +32,10 @@ below.
 | 7 | [`07-cockpit-night-bf110.jpg`](07-cockpit-night-bf110.jpg) | `bf110-g4` | 6 s | 104 KB | Messerschmitt Bf 110 G-4 hero 3D night-fighter cockpit at night (`--sun-elevation -10`, `--no-cockpit-life`) over Caen: Luftwaffe UV *Schwarzlicht* flood lighting, self-illuminated pale-green *Leuchtfarbe* twin-engine dials, dimmed Revi 16 B gunsight, starry sky, and 1944 blackout-curtain Caen outside the starboard panes without unshaded town glare. |
 | 8 | [`08-night-airfield-flares.jpg`](08-night-airfield-flares.jpg) | `spitfire-mk9` | 4 s | 101 KB | Spitfire LF Mk IX on the 1944 Normandy ALG at dusk/night (`--sun-elevation -2.5`): warm-white gear-down landing light beam illuminating the PSP steel matting, glowing port red / starboard green nav lights, moonlit Perspex canopy, gooseneck paraffin runway flares, green approach threshold bar, blue dispersal marker, warm Watch Office windows, ruby roof beacon and illuminated windsock. |
 | 9 | [`09-night-blackout-me262.jpg`](09-night-blackout-me262.jpg) | `me262-a1a` | 6 s | 168 KB | Messerschmitt Me 262 A-1a (`White 3`) night patrol (`--sun-elevation -3.8`) over Caen: port red and tail white navigation lights, moonlit fuselage/canopy, and era-filtered 1944 Caen buildings showing sparse warm tungsten-amber blackout-curtain window slits and shaded moonlit rooftops. |
-| 10 | [`10-formation-weather-p47d.jpg`](10-formation-weather-p47d.jpg) | `p47d-25` | 1 s | 122 KB | Republic P-47D-25 Thunderbolt (`42-26641 K-AB`, D-Day invasion stripes) in `clear-summer` continental weather over the Normandy coast (`--wingmen 2 --bandits 1`): spinning 4-blade motion-blur prop disc, seated pilot under the bubble canopy, and a banking P-47D wingman trailing twin translucent wingtip condensation vortices overhead (`--bandits 1` is spawned out of frame). |
+| 10 | [`10-formation-weather-p47d.jpg`](10-formation-weather-p47d.jpg) | `p47d-25` | 2 s | 119 KB | Rebuilt photoreal Republic P-47D-25 Thunderbolt (`42-26641`, `A8-K`, June 1944 D-Day invasion stripes) sunlit starboard front 3/4 view over the Normandy coast in `clear-summer` weather: bubble canopy with seated pilot, exposed R-2800 radial engine inside the horse-collar cowling, 4-blade yellow-tipped motion-blur prop disc, bocage/villages, English Channel and 3D volumetric cumulus clouds with ground shadows (`--wingmen 2` are spawned out of frame). |
+| 11 | [`11-weather-map-cyclone-radar.jpg`](11-weather-map-cyclone-radar.jpg) | `Launcher.tscn` | — | 151 KB | Spec 0058 forecast-grade continental weather map (`01-atlantic-bomb-cyclone`, `Radar / Rain` layer, `weather_month=1`): Natural Earth 110 m coastlines, 973/974 hPa Lows, 1035/1034 hPa Highs, 4 hPa MSLP isobars, WMO cold/warm/occluded fronts, rain/storm/snow radar bands and Normandy Carpiquet telemetry readout. |
+| 12 | [`12-weather-map-cyclone-wind.jpg`](12-weather-map-cyclone-wind.jpg) | `Launcher.tscn` | — | 153 KB | Same January Atlantic Bomb Cyclone on the `Wind` layer: curved RK2 wind streamlines, WMO wind barbs, 5–50+ kt isotachs, counter-clockwise cyclonic inflow and clockwise anticyclonic outflow. |
+| 13 | [`13-weather-map-overlord-clouds.jpg`](13-weather-map-overlord-clouds.jpg) | `Launcher.tscn` | — | 145 KB | Spec 0058 continental weather map (`06-normandy-overlord-front`, `Clouds` layer, `weather_month=6`): Meteosat/MODIS-style spiraling comma-cloud shield, frontal bands, dry slot and 979 hPa Channel depression readout. |
 
 ## Regeneration commands
 
@@ -125,13 +132,35 @@ capture_auto 09-night-blackout-me262 \
   --sun-elevation -3.8 --camera chase --chase-yaw -26 --chase-pitch 8 --chase-distance 11.0 \
   --screenshot-delay 6
 
-# 10. Formation patrol & continental weather: P-47D-25 over Normandy (delay 1 s)
+# Icon JPEG variant (192x192 displayed at 96x96)
+magick game/assets/ui/icon/iron-skies-256.png \
+  -background white -alpha remove -alpha off -resize 192x192 -quality 92 \
+  docs/media/readme/iron-skies-icon.jpg
+
+# 10. Rebuilt photoreal P-47D-25 coastal patrol & volumetric clouds over Normandy (delay 2 s)
 capture_auto 10-formation-weather-p47d \
   --theatre europe-1944 --aircraft p47d-25 --weather clear-summer \
-  --bandits 1 --wingmen 2 \
-  --spawn-east -2000 --spawn-north 9200 --altitude 820 --heading 95 \
-  --sun-elevation 16 --camera chase --chase-yaw 62 --chase-pitch -2 --chase-distance 13.5 \
-  --screenshot-delay 1
+  --bandits 0 --wingmen 2 \
+  --spawn-east -2000 --spawn-north 9200 --altitude 950 --heading 95 \
+  --sun-elevation 22 --camera chase --chase-yaw 132 --chase-pitch 8 --chase-distance 11.2 \
+  --screenshot-delay 2
+
+# 11-13. Forecast-grade continental weather maps (Spec 0058, 1600x900 resized to 1280x720)
+for spec in \
+  "11-weather-map-cyclone-radar:1:01-atlantic-bomb-cyclone:radar" \
+  "12-weather-map-cyclone-wind:1:01-atlantic-bomb-cyclone:wind" \
+  "13-weather-map-overlord-clouds:6:06-normandy-overlord-front:clouds"; do
+  IFS=: read -r out month preset layer <<< "$spec"
+  xdg="$XDG_DATA_HOME-w$month"
+  mkdir -p "$xdg/godot/app_userdata/Iron Skies"
+  printf '[game]\ntheatre="europe-1944"\nweather_month=%s\n' "$month" \
+    > "$xdg/godot/app_userdata/Iron Skies/settings.cfg"
+  flock --no-fork -w 300 /tmp/iron-skies-gpu.lock timeout 60s \
+    env XDG_DATA_HOME="$xdg" godot --path game --resolution 1600x900 scenes/Launcher.tscn -- \
+      --no-fullscreen --open-singleplayer --weather "$preset" --weather-layer "$layer" \
+      --launcher-shot "$RAW/$out.png"
+  magick "$RAW/$out.png" -resize 1280x720 -quality 88 "docs/media/readme/$out.jpg"
+done
 ```
 
 ## Licensing
