@@ -72,37 +72,38 @@ COL_SOOT_LEAD = np.array([98, 92, 80], dtype=np.float32) / 255.0          # 100-
 COL_GUN_SCORCH = np.array([19, 18, 17], dtype=np.float32) / 255.0         # .50-cal M2 cordite & blast scorch
 COL_OIL = np.array([18, 15, 11], dtype=np.float32) / 255.0                # Radial oil & hydraulic seepage
 COL_DIRT = np.array([86, 78, 62], dtype=np.float32) / 255.0               # Wing-walk mud & scuff dust
+COL_WHEEL_WELL = np.array([96, 108, 48], dtype=np.float32) / 255.0        # USAAF Zinc Chromate / Interior Green
 
-# Exact P-47D-25-RE geometry references matching tools/blender/build_p47d.py
+# Exact P-47D-25-RE geometry references matching manilov.ap-adapted tools/blender/build_p47d.py
 # Blender frame: +Y nose, +Z up, +X starboard, metres, origin at CoG
 SPINNER_TIP_Y = 4.45
 THRUST_Z = -0.72
 SPAN_HALF = 6.21
-TAIL_SPAN_HALF = 2.44
+TAIL_SPAN_HALF = 2.50
 
-# Sampled elliptical wing planform (matches BP.planform in build_p47d.py)
+# Sampled elliptical wing planform (matches LineXX11/21 in build_p47d.py)
 _WING_X = np.array(
     [0.00, 0.65, 1.00, 1.50, 2.00, 2.55, 2.90, 3.25, 3.60, 4.05, 4.60, 5.20, 5.80, 6.10, 6.21],
     dtype=np.float32,
 )
 _WING_LE_Y = np.array(
-    [2.020, 2.020, 2.020, 1.995, 1.975, 1.940, 1.972, 1.905, 1.885, 1.853, 1.832, 1.797, 1.693, 1.078, 1.080],
+    [2.050, 2.050, 1.871, 1.845, 1.823, 1.801, 1.782, 1.766, 1.752, 1.741, 1.711, 1.677, 1.594, 1.431, 1.295],
     dtype=np.float32,
 )
 _WING_TE_Y = np.array(
-    [-0.745, -0.745, -0.745, -0.708, -0.658, -0.586, -0.537, -0.475, -0.423, -0.310, -0.168, 0.033, 0.427, 0.738, 0.945],
+    [-1.450, -1.142, -0.860, -0.811, -0.762, -0.685, -0.641, -0.587, -0.517, -0.448, -0.245, 0.050, 0.381, 0.588, 0.757],
     dtype=np.float32,
 )
 
-# Sampled elliptical tailplane planform
-_TAIL_X = np.array([0.00, 0.50, 1.00, 1.50, 2.00, 2.35, 2.44], dtype=np.float32)
-_TAIL_LE_Y = np.array([-4.560, -4.625, -4.790, -4.935, -5.090, -5.278, -5.490], dtype=np.float32)
-_TAIL_TE_Y = np.array([-6.130, -6.140, -6.173, -6.150, -6.088, -6.058, -6.032], dtype=np.float32)
+# Sampled elliptical tailplane planform (matches LineXX13/20 + Object06/18)
+_TAIL_X = np.array([0.00, 0.50, 1.00, 1.50, 2.00, 2.35, 2.50], dtype=np.float32)
+_TAIL_LE_Y = np.array([-4.620, -4.846, -5.001, -5.164, -5.294, -5.438, -5.526], dtype=np.float32)
+_TAIL_TE_Y = np.array([-6.430, -6.430, -6.431, -6.380, -6.288, -6.071, -5.978], dtype=np.float32)
 
-# Sampled swept vertical fin planform
-_FIN_Z = np.array([-0.18, 0.005, 0.305, 0.605, 0.905, 1.205, 1.445, 1.505], dtype=np.float32)
-_FIN_LE_Y = np.array([-4.78, -4.910, -5.090, -5.270, -5.450, -5.630, -5.870, -5.845], dtype=np.float32)
-_FIN_TE_Y = np.array([-6.35, -6.320, -6.260, -6.220, -6.150, -6.090, -6.020, -5.855], dtype=np.float32)
+# Sampled swept vertical fin planform (matches Circle10 + Object01)
+_FIN_Z = np.array([-0.20, 0.00, 0.30, 0.60, 0.90, 1.20, 1.45], dtype=np.float32)
+_FIN_LE_Y = np.array([-4.507, -4.611, -4.870, -4.998, -5.202, -5.368, -5.516], dtype=np.float32)
+_FIN_TE_Y = np.array([-6.548, -6.530, -6.446, -6.387, -6.269, -6.143, -6.000], dtype=np.float32)
 
 
 # ---------------------------------------------------------------------------
@@ -483,10 +484,11 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
     #   6 = Fabric-covered Empennage Control Surfaces (Elevators, Rudder)
     #   7 = Wing-root Fairings & Outer Main Gear Doors
     is_fuse = (tag_id == 0) | (tag_id == 2)
-    is_cowl = (tag_id == 2) | ((tag_id == 0) & (Y > 1.70))
+    is_cowl = (tag_id == 2) | ((tag_id == 0) & (Y > 2.10))
     is_wing = tag_id == 1
     is_tailplane = tag_id == 3
-    is_fin = tag_id == 4
+    is_fin = (tag_id == 4) & (Y < -3.5)
+    is_canopy_frame = (tag_id == 4) & (Y >= -3.5)
     is_wing_ctrl = tag_id == 5
     is_fabric = tag_id == 6
     is_fairing = tag_id == 7
@@ -569,13 +571,13 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
     # Wings & tailplane: OD 41 upper surface wrapping softly around the leading edge, NG 43 underside
     wing_od_w = smoothstep(-0.16, 0.14, Nz + np.where(c_frac < 0.06, 0.18, 0.0))
     tail_od_w = smoothstep(-0.16, 0.14, Nz + np.where(tc_frac < 0.08, 0.16, 0.0))
-    # Vertical fin & rudder: full Olive Drab 41
+    # Vertical fin, rudder & bubble canopy frame: full Olive Drab 41
     fin_od_w = np.ones((H, W), dtype=np.float32)
-    # Fairings & outer main gear doors: OD 41 on upper wing-root fillets, Neutral Gray 43 on gear doors
-    fairing_od_w = smoothstep(-0.18, 0.15, Nz)
+    # Main/tail gear doors & pylons: Neutral Gray 43 undersides
+    fairing_od_w = np.zeros((H, W), dtype=np.float32)
 
     od_w = np.where(
-        is_fin_all,
+        is_fin_all | is_canopy_frame,
         fin_od_w,
         np.where(
             is_wing_all,
@@ -601,35 +603,49 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
     )
     albedo = ng_col * (1.0 - od_w[:, :, None]) + od_col * od_w[:, :, None]
 
-    # Matte dark Olive Drab anti-glare panel along forward nose crown (Y = 0.95..3.65)
+    # Matte dark Olive Drab anti-glare panel along forward nose crown (Y = 0.90..3.82)
     anti_glare_m = np.where(
-        is_fuse & (Y > 0.90) & (Y < 3.68) & (Nz > 0.35),
-        smoothstep(0.90, 1.02, Y) * smoothstep(3.68, 3.55, Y) * smoothstep(0.46, 0.34, absX),
+        is_fuse & (Y > 0.90) & (Y < 3.85) & (Nz > 0.35),
+        smoothstep(0.90, 1.02, Y) * smoothstep(3.85, 3.72, Y) * smoothstep(0.46, 0.34, absX),
         0.0,
     ).astype(np.float32)
     ag_col = COL_OD_ANTIGLARE[None, None, :] * (0.94 + 0.10 * (n_mid[:, :, None] - 0.5))
     albedo = albedo * (1.0 - anti_glare_m[:, :, None]) + ag_col * anti_glare_m[:, :, None]
 
+    # Recessed main wing wheel-well cavities painted USAAF Zinc Chromate / Interior Green
+    in_well_bay = (
+        is_wing
+        & (Nz < 0.15)
+        & (
+            ((absX > 0.78) & (absX < 1.56) & (Y > 0.64) & (Y < 1.54))
+            | ((absX >= 1.52) & (absX < 2.46) & (Y > 1.12) & (Y < 1.44))
+        )
+        & (ao_4k < 0.78)
+    )
+    well_mask = np.where(in_well_bay, smoothstep(0.78, 0.62, ao_4k), 0.0).astype(np.float32)
+    ww_col = COL_WHEEL_WELL[None, None, :] * (0.90 + 0.16 * (n_mid[:, :, None] - 0.5))
+    albedo = albedo * (1.0 - well_mask[:, :, None]) + ww_col * well_mask[:, :, None]
+
     # --- Full-Wrap June 1944 D-Day Invasion Stripes (5 x 18 in bands: W-B-W-B-W) ---
-    # 1. Rear fuselage: Y in [-4.85, -2.75], 5 x 0.42 m bands (strictly on is_fuse, never tailplane!)
+    # 1. Rear fuselage: Y in [-4.50, -2.50], 5 x 0.40 m bands (strictly forward of tailplane LE at -4.62!)
     fuse_edge_j = (n_brush - 0.5) * 0.022 + (n_fine - 0.5) * 0.010
     fy_pos = Y + fuse_edge_j
-    f_band_f = (fy_pos - (-4.85)) / 0.42
+    f_band_f = (fy_pos - (-4.50)) / 0.40
     f_band_i = np.floor(f_band_f).astype(np.int32)
-    f_in = is_fuse & (fy_pos >= -4.85) & (fy_pos <= -2.75)
-    f_outer_soft = smoothstep(-4.865, -4.835, fy_pos) * smoothstep(-2.735, -2.765, fy_pos)
+    f_in = is_fuse & (fy_pos >= -4.50) & (fy_pos <= -2.50)
+    f_outer_soft = smoothstep(-4.515, -4.485, fy_pos) * smoothstep(-2.485, -2.515, fy_pos)
     f_seam_dist = np.abs(f_band_f - np.rint(f_band_f))
     f_seam_soft = smoothstep(0.0, 0.045, f_seam_dist)
     fuse_white_m = np.where(f_in & ((f_band_i % 2) == 0), f_outer_soft * (0.84 + 0.16 * f_seam_soft), 0.0).astype(np.float32)
     fuse_black_m = np.where(f_in & ((f_band_i % 2) == 1), f_outer_soft * (0.84 + 0.16 * f_seam_soft), 0.0).astype(np.float32)
 
-    # 2. Both wings (upper & lower, chordwise): |X| in [1.20, 3.40], 5 x 0.44 m bands
+    # 2. Both wings (upper & lower, chordwise): |X| in [1.15, 3.35], 5 x 0.44 m bands (masked out of wheel wells!)
     wing_edge_j = (n_brush - 0.5) * 0.022 + (n_fine - 0.5) * 0.010
     wx_pos = absX + wing_edge_j
-    w_band_f = (wx_pos - 1.20) / 0.44
+    w_band_f = (wx_pos - 1.15) / 0.44
     w_band_i = np.floor(w_band_f).astype(np.int32)
-    w_in = is_wing_all & (wx_pos >= 1.20) & (wx_pos <= 3.40)
-    w_outer_soft = smoothstep(1.185, 1.215, wx_pos) * smoothstep(3.415, 3.385, wx_pos)
+    w_in = is_wing_all & (wx_pos >= 1.15) & (wx_pos <= 3.35) & (well_mask < 0.35)
+    w_outer_soft = smoothstep(1.135, 1.165, wx_pos) * smoothstep(3.365, 3.335, wx_pos)
     w_seam_dist = np.abs(w_band_f - np.rint(w_band_f))
     w_seam_soft = smoothstep(0.0, 0.045, w_seam_dist)
     wing_white_m = np.where(w_in & ((w_band_i % 2) == 0), w_outer_soft * (0.84 + 0.16 * w_seam_soft), 0.0).astype(np.float32)
@@ -654,45 +670,45 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
     print("[p47d-skin] Painting Spec AN-I-9b Star-and-Bar, non-mirrored A8 / K codes & 42-26641 fin serial...")
     mark_grain = 0.94 + 0.10 * (n_mid[:, :, None] - 0.5) + 0.04 * (n_fine[:, :, None] - 0.5)
 
-    # --- A. Fuselage USAAF Star-and-Bar (Y = -1.90, Z = -0.46, r = 0.22 m) ---
-    fuse_flank_star = is_fuse & (absX > 0.30) & (np.abs(Nx) > 0.42) & (Y > -2.42) & (Y < -1.38) & (Z > -0.82) & (Z < -0.10)
-    sb_blue_f, sb_white_f = star_and_bar_masks(Y, Z, -1.90, -0.46, 0.22, star_up_sign=1.0)
+    # --- A. Fuselage USAAF Star-and-Bar (Y = -1.62, Z = -0.54, r = 0.21 m) ---
+    fuse_flank_star = is_fuse & (absX > 0.30) & (np.abs(Nx) > 0.42) & (Y > -2.12) & (Y < -1.12) & (Z > -0.90) & (Z < -0.18)
+    sb_blue_f, sb_white_f = star_and_bar_masks(Y, Z, -1.62, -0.54, 0.21, star_up_sign=1.0)
     sb_blue_f = np.where(fuse_flank_star, sb_blue_f, 0.0)
     sb_white_f = np.where(fuse_flank_star, sb_white_f, 0.0)
 
     # --- B. Wing USAAF Star-and-Bar (Upper Port & Lower Starboard, outboard of wing stripes!) ---
-    in_wing_up_l = is_wing_all & (Nz > 0.35) & (X < -3.46) & (X > -5.50)
-    sb_blue_wu, sb_white_wu = star_and_bar_masks(X, Y, -4.35, 0.62, 0.42, star_up_sign=1.0)
+    in_wing_up_l = is_wing_all & (Nz > 0.35) & (X < -3.42) & (X > -5.55)
+    sb_blue_wu, sb_white_wu = star_and_bar_masks(X, Y, -4.45, 0.72, 0.42, star_up_sign=1.0)
     sb_blue_wu = np.where(in_wing_up_l, sb_blue_wu, 0.0)
     sb_white_wu = np.where(in_wing_up_l, sb_white_wu, 0.0)
 
-    in_wing_lo_r = is_wing_all & (Nz < -0.35) & (X > 3.46) & (X < 5.50)
-    sb_blue_wl, sb_white_wl = star_and_bar_masks(X, Y, 4.35, 0.62, 0.42, star_up_sign=1.0)
+    in_wing_lo_r = is_wing_all & (Nz < -0.35) & (X > 3.42) & (X < 5.55)
+    sb_blue_wl, sb_white_wl = star_and_bar_masks(X, Y, 4.45, 0.72, 0.42, star_up_sign=1.0)
     sb_blue_wl = np.where(in_wing_lo_r, sb_blue_wl, 0.0)
     sb_white_wl = np.where(in_wing_lo_r, sb_white_wl, 0.0)
 
     # --- C. Non-Mirrored White 'A8' (ahead of star) & 'K' (aft of star) Fuselage Codes ---
-    # Starboard (+X, Nx > 0): left is -Y (tail), right is +Y (nose) -> mirror_u=False, 'A' at -1.08, '8' at -0.76
-    # Port      (-X, Nx < 0): left is +Y (nose), right is -Y (tail) -> mirror_u=True,  'A' at -0.76, '8' at -1.08
-    fuse_stbd_code = is_fuse & (X > 0.30) & (Nx > 0.42) & (Y > -2.74) & (Y < -0.45) & (Z > -0.78) & (Z < -0.04)
-    fuse_port_code = is_fuse & (X < -0.30) & (Nx < -0.42) & (Y > -2.74) & (Y < -0.45) & (Z > -0.78) & (Z < -0.04)
-    code_u_range = (-2.78, -0.42)
-    code_v_range = (-0.82, -0.02)
+    # Starboard (+X, Nx > 0): left is -Y (tail), right is +Y (nose) -> mirror_u=False, 'A' at -0.86, '8' at -0.56
+    # Port      (-X, Nx < 0): left is +Y (nose), right is -Y (tail) -> mirror_u=True,  'A' at -0.56, '8' at -0.86
+    fuse_stbd_code = is_fuse & (X > 0.30) & (Nx > 0.42) & (Y > -2.48) & (Y < -0.25) & (Z > -0.88) & (Z < -0.10)
+    fuse_port_code = is_fuse & (X < -0.30) & (Nx < -0.42) & (Y > -2.48) & (Y < -0.25) & (Z > -0.88) & (Z < -0.10)
+    code_u_range = (-2.54, -0.22)
+    code_v_range = (-0.92, -0.08)
 
     code_a8_stbd = rasterize_usaaf_string(
-        "A8", [-1.08, -0.76], -0.40, 0.39, 0.24, 0.062,
+        "A8", [-0.86, -0.56], -0.48, 0.37, 0.23, 0.058,
         code_u_range, code_v_range, ppm=280, mirror_u=False,
     )
     code_a8_port = rasterize_usaaf_string(
-        "A8", [-0.76, -1.08], -0.40, 0.39, 0.24, 0.062,
+        "A8", [-0.56, -0.86], -0.48, 0.37, 0.23, 0.058,
         code_u_range, code_v_range, ppm=280, mirror_u=True,
     )
     code_k_stbd = rasterize_usaaf_string(
-        "K", [-2.55], -0.44, 0.37, 0.22, 0.058,
+        "K", [-2.26], -0.52, 0.36, 0.21, 0.056,
         code_u_range, code_v_range, ppm=280, mirror_u=False,
     )
     code_k_port = rasterize_usaaf_string(
-        "K", [-2.55], -0.44, 0.37, 0.22, 0.058,
+        "K", [-2.26], -0.52, 0.36, 0.21, 0.056,
         code_u_range, code_v_range, ppm=280, mirror_u=True,
     )
     codes_white = np.maximum.reduce([
@@ -704,19 +720,19 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
     del code_a8_stbd, code_a8_port, code_k_stbd, code_k_port
 
     # --- D. Non-Mirrored '42-26641' Vertical Fin Serial ---
-    fin_stbd = is_fin_all & (Nx > 0.32) & (Z > 0.15) & (Z < 0.72)
-    fin_port = is_fin_all & (Nx < -0.32) & (Z > 0.15) & (Z < 0.72)
-    fin_u_range = (-6.28, -5.12)
-    fin_v_range = (0.16, 0.70)
+    fin_stbd = is_fin_all & (Nx > 0.32) & (Z > 0.16) & (Z < 0.76)
+    fin_port = is_fin_all & (Nx < -0.32) & (Z > 0.16) & (Z < 0.76)
+    fin_u_range = (-6.38, -4.90)
+    fin_v_range = (0.16, 0.76)
     ser_text = "42-26641"
-    ser_ys_stbd = [-6.08 + i * 0.100 for i in range(len(ser_text))]
+    ser_ys_stbd = [-6.08 + i * 0.115 for i in range(len(ser_text))]
     ser_ys_port = list(reversed(ser_ys_stbd))
     ser_stbd = rasterize_usaaf_string(
-        ser_text, ser_ys_stbd, 0.42, 0.135, 0.076, 0.020,
+        ser_text, ser_ys_stbd, 0.44, 0.145, 0.082, 0.022,
         fin_u_range, fin_v_range, ppm=320, mirror_u=False,
     )
     ser_port = rasterize_usaaf_string(
-        ser_text, ser_ys_port, 0.42, 0.135, 0.076, 0.020,
+        ser_text, ser_ys_port, 0.44, 0.145, 0.082, 0.022,
         fin_u_range, fin_v_range, ppm=320, mirror_u=True,
     )
     fin_serial_m = np.maximum(
@@ -727,45 +743,44 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
 
     # --- E. Upper Wing Non-Skid Walkways, Red NO STEP Stencils & Yellow Fuel-Filler Caps ---
     wing_walk_m = np.where(
-        is_wing & (Nz > 0.45) & (absX > 0.66) & (absX < 1.18) & (c_frac > 0.22) & (c_frac < 0.72),
-        smoothstep(0.66, 0.70, absX) * smoothstep(1.18, 1.14, absX)
+        is_wing & (Nz > 0.45) & (absX > 0.66) & (absX < 1.14) & (c_frac > 0.22) & (c_frac < 0.72),
+        smoothstep(0.66, 0.70, absX) * smoothstep(1.14, 1.10, absX)
         * smoothstep(0.22, 0.25, c_frac) * smoothstep(0.72, 0.69, c_frac),
         0.0,
     )
     # Red walkway & flap NO STEP boundary line (cleanly clear of invasion stripes & star-and-bar)
-    not_stripe_x = (absX < 1.16) | (absX > 3.44)
-    not_star_x = (X > -3.50) | (X < -5.20)
+    not_stripe_x = (absX < 1.12) | (absX > 3.38)
+    not_star_x = (X > -3.45) | (X < -5.35)
     walk_red_line = np.where(
         is_wing_all & (Nz > 0.45) & (absX > 0.66) & (absX < 5.20) & not_stripe_x & not_star_x & (
-            (np.abs(c_frac - 0.735) < 0.008)
-            | ((np.abs(absX - 1.19) < 0.016) & (c_frac > 0.22) & (c_frac < 0.735))
+            (np.abs(c_frac - 0.745) < 0.008)
+            | ((np.abs(absX - 1.14) < 0.016) & (c_frac > 0.22) & (c_frac < 0.745))
         ),
         0.88,
         0.0,
     )
     ns_text = "NO STEP"
-    # Placed on inboard wing trailing edge/flap (|X| = 0.72..1.16) & outboard starboard trailing edge
-    ns_u_r = (0.64, 1.24)
-    ns_u_l = (-1.24, -0.64)
-    ns_v = (-0.76, -0.18)
+    # Placed on inboard wing trailing edge/flap (|X| = 0.70..1.12)
+    ns_u_r = (0.64, 1.20)
+    ns_u_l = (-1.20, -0.64)
+    ns_v = (-0.98, -0.35)
     ns_img_r = rasterize_usaaf_string(
-        ns_text, [0.73 + i * 0.072 for i in range(len(ns_text))], -0.46,
-        0.078, 0.048, 0.013, ns_u_r, ns_v, ppm=300, mirror_u=False,
+        ns_text, [0.71 + i * 0.068 for i in range(len(ns_text))], -0.64,
+        0.072, 0.044, 0.012, ns_u_r, ns_v, ppm=300, mirror_u=False,
     )
     ns_img_l = rasterize_usaaf_string(
-        ns_text, [-1.15 + i * 0.072 for i in range(len(ns_text))], -0.46,
-        0.078, 0.048, 0.013, ns_u_l, ns_v, ppm=300, mirror_u=False,
+        ns_text, [-1.12 + i * 0.068 for i in range(len(ns_text))], -0.64,
+        0.072, 0.044, 0.012, ns_u_l, ns_v, ppm=300, mirror_u=False,
     )
-    ns_red_r = np.where(is_wing_all & (Nz > 0.45) & (X > 0.64) & (X < 1.24), sample_2d(ns_img_r, X, Y, ns_u_r, ns_v), 0.0)
-    ns_red_l = np.where(is_wing_all & (Nz > 0.45) & (X < -0.64) & (X > -1.24), sample_2d(ns_img_l, X, Y, ns_u_l, ns_v), 0.0)
+    ns_red_r = np.where(is_wing_all & (Nz > 0.45) & (X > 0.64) & (X < 1.20), sample_2d(ns_img_r, X, Y, ns_u_r, ns_v), 0.0)
+    ns_red_l = np.where(is_wing_all & (Nz > 0.45) & (X < -0.64) & (X > -1.20), sample_2d(ns_img_l, X, Y, ns_u_l, ns_v), 0.0)
     walk_red_line = np.maximum.reduce([walk_red_line, ns_red_r * 0.90, ns_red_l * 0.90])
     del ns_img_r, ns_img_l, ns_red_r, ns_red_l
 
-    # Yellow fuel-filler cap rings on fuselage spine (main & aux tanks: s=6.05 -> Y=-1.60, s=6.85 -> Y=-2.40)
-    # and port nose oil filler cap (Y=+2.20, X=-0.42, Z=-0.10)
+    # Yellow fuel-filler cap rings on cut-down fuselage spine (Y = -1.55, -2.35)
     cap_d_spine = np.minimum(
-        np.hypot(X, Y - (-1.60)),
-        np.hypot(X, Y - (-2.40)),
+        np.hypot(X, Y - (-1.55)),
+        np.hypot(X, Y - (-2.35)),
     )
     fuel_ring_spine = np.where(
         is_fuse & (Nz > 0.55) & (cap_d_spine < 0.092),
@@ -846,18 +861,17 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
     for wx in wing_x_stops:
         add_groove(np.abs(absX - float(wx)), is_wing_all & (c_frac > 0.04) & (c_frac < 0.96), 0.0033, 0.38, 0.24, edge_wear=0.22)
 
-    # Upper wing 8x .50-cal M2 Browning gun-bay & ammo-bay hinged access doors (|X| = 2.38..3.78, c = 0.14..0.56)
+    # Upper wing 8x .50-cal M2 Browning gun-bay & ammo-bay hinged access doors (|X| = 2.60..3.42, c = 0.14..0.56)
     gb_d = np.minimum(
-        np.minimum(np.abs(absX - 2.38), np.abs(absX - 3.78)) + np.where((c_frac >= 0.14) & (c_frac <= 0.56), 0.0, 1.0),
-        np.minimum(np.abs(c_frac - 0.14) * chord, np.abs(c_frac - 0.56) * chord) + np.where((absX >= 2.38) & (absX <= 3.78), 0.0, 1.0),
+        np.minimum(np.abs(absX - 2.60), np.abs(absX - 3.42)) + np.where((c_frac >= 0.14) & (c_frac <= 0.56), 0.0, 1.0),
+        np.minimum(np.abs(c_frac - 0.14) * chord, np.abs(c_frac - 0.56) * chord) + np.where((absX >= 2.60) & (absX <= 3.42), 0.0, 1.0),
     )
     add_groove(gb_d, is_wing & (Nz > 0.45), 0.0040, 0.58, 0.40, edge_wear=0.66)
-    # Divider between inboard/outboard gun bay doors at |X| = 3.08
-    add_groove(np.abs(absX - 3.08), is_wing & (Nz > 0.45) & (c_frac > 0.14) & (c_frac < 0.56), 0.0036, 0.50, 0.34, edge_wear=0.50)
+    add_groove(np.abs(absX - 3.00), is_wing & (Nz > 0.45) & (c_frac > 0.14) & (c_frac < 0.56), 0.0036, 0.50, 0.34, edge_wear=0.50)
 
-    # Underwing shell-ejector chutes (4 slots per wing aligned with gun stations)
+    # Underwing shell-ejector chutes (4 slots per wing aligned with Tube05/07 gun stations)
     eject_d = np.full((H, W), 1.0, dtype=np.float32)
-    for gx in (2.55, 2.90, 3.25, 3.60):
+    for gx in (2.74, 2.91, 3.06, 3.20):
         le_g, te_g = wing_le_te(np.array(gx, dtype=np.float32))
         y_ej = float(le_g - 0.38 * (le_g - te_g))
         d_rect = np.maximum(np.abs(absX - gx) - 0.032, np.abs(Y - y_ej) - 0.075)
@@ -959,14 +973,14 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
     metallic = (0.048 * od_w + 0.034 * (1.0 - od_w)) * (1.0 - np.clip(marking_mask + stripe_any, 0.0, 1.0))
     metallic += 0.015 * marking_mask
 
-    # --- A. 8x .50-Cal M2 Browning Wing Gun-Blast Scorching (4 per wing at |X|=2.55, 2.90, 3.25, 3.60) ---
+    # --- A. 8x .50-Cal M2 Browning Wing Gun-Blast Scorching (4 per wing at |X|=2.74, 2.91, 3.06, 3.20) ---
     gun_scorch = np.zeros((H, W), dtype=np.float32)
     turb = 0.76 + 0.40 * n_stream + 0.20 * (n_fine - 0.5)
-    for gx in (2.55, 2.90, 3.25, 3.60):
+    for gx in (2.74, 2.91, 3.06, 3.20):
         le_g, _ = wing_le_te(np.array(gx, dtype=np.float32))
         y_g0 = float(le_g)
         d_aft_g = np.clip(y_g0 - Y, 0.0, 1.45)
-        sig_x = 0.052 + 0.068 * (d_aft_g / 1.45)
+        sig_x = 0.048 + 0.064 * (d_aft_g / 1.45)
         trail_g = smoothstep(0.0, 0.06, d_aft_g) * (1.0 - smoothstep(0.45, 1.38, d_aft_g))
         plume_g = np.where(
             is_wing_all & (Y <= y_g0 + 0.08),
@@ -975,7 +989,7 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
         )
         muzzle_g = np.where(
             is_wing_all,
-            np.exp(-(((absX - gx) / 0.062) ** 2 + ((Y - y_g0) / 0.14) ** 2)) * 0.68,
+            np.exp(-(((absX - gx) / 0.056) ** 2 + ((Y - y_g0) / 0.14) ** 2)) * 0.68,
             0.0,
         )
         gun_scorch = np.maximum(gun_scorch, np.maximum(plume_g, muzzle_g))
@@ -986,29 +1000,29 @@ def synthesize(cache_dir: str, out_dir: str) -> None:
     metallic *= 1.0 - 0.85 * gun_scorch
 
     # --- B. Pratt & Whitney R-2800-59 Cowl-Flap & Side Exhaust + Turbosupercharger Soot ---
-    # 1. Forward fuselage lower-side exhaust & cowl-flap wash (Y < 2.95, Z around -1.05)
-    y_ex_fwd = 2.82
+    # 1. Forward fuselage lower-side wastegate & cowl-flap exhaust wash (Tube01/06 at Y=2.05, Z=-1.52)
+    y_ex_fwd = 2.10
     d_aft_f = np.clip(y_ex_fwd - Y, 0.0, 2.75)
     sig_zf = 0.16 + 0.14 * (d_aft_f / 2.75)
     trail_f = smoothstep(0.0, 0.22, d_aft_f) * (1.0 - smoothstep(1.10, 2.65, d_aft_f))
     plume_fwd = is_fuse & (absX > 0.30) & (Y < y_ex_fwd + 0.12) & (Y > y_ex_fwd - 2.75)
-    soot_core = np.where(plume_fwd, np.exp(-(((Z - (-1.06)) / sig_zf) ** 2)) * trail_f * turb * 0.48, 0.0)
+    soot_core = np.where(plume_fwd, np.exp(-(((Z - (-1.45)) / sig_zf) ** 2)) * trail_f * turb * 0.48, 0.0)
     soot_halo = np.where(
         plume_fwd,
-        np.exp(-(((Z - (-1.06)) / (sig_zf * 1.85)) ** 2)) * trail_f * (0.70 + 0.30 * n_broad) * 0.32,
+        np.exp(-(((Z - (-1.45)) / (sig_zf * 1.85)) ** 2)) * trail_f * (0.70 + 0.30 * n_broad) * 0.32,
         0.0,
     )
     soot_lead = np.where(
         plume_fwd,
-        np.exp(-(((Z - (-1.06)) / (sig_zf * 0.48)) ** 2))
+        np.exp(-(((Z - (-1.45)) / (sig_zf * 0.48)) ** 2))
         * smoothstep(0.0, 0.18, d_aft_f)
         * (1.0 - smoothstep(0.85, 2.10, d_aft_f))
         * 0.24,
         0.0,
     )
 
-    # 2. Rear belly General Electric CH-5 turbosupercharger waste-gate exhaust plume (Y = -3.30 aft!)
-    y_turbo = -3.22
+    # 2. Rear belly General Electric CH-5 turbosupercharger waste-gate exhaust plume (Cylinder02 at Y=-3.05 aft!)
+    y_turbo = -3.05
     d_aft_t = np.clip(y_turbo - Y, 0.0, 3.15)
     sig_xt = 0.20 + 0.18 * (d_aft_t / 3.15)
     trail_t = smoothstep(0.0, 0.18, d_aft_t) * (1.0 - smoothstep(1.45, 3.10, d_aft_t))

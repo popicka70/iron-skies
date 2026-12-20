@@ -1,0 +1,70 @@
+Iron Skies Republic P-47D-25-RE Thunderbolt model and textures
+==============================================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `p47d-25_lod0.glb`, `p47d-25_lod1.glb`,
+   `p47d-25_lod2.glb`, and `art/aircraft/p47d-25/p47d-25.blend` is adapted from:
+
+     "P47" (`p47.glb`, converted from 3ds Max VRML97 `P47.WRL`) by manilov.ap
+     Source: Sketchfab `30002b04d490465b90c7ecbfe01e0f52`
+     Local reference: `art/reference-models/p47b-manilov/source/p47.glb`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'P47' by manilov.ap
+   (Sketchfab 30002b04d490465b90c7ecbfe01e0f52) under Creative Commons Attribution
+   4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_p47d.py`):
+   stripped all 37 third-party materials, 21 textures, Poser pilot placeholder
+   (`Group01`), and razorback canopy/tub (`kabina01`, `Line_J_J02-FACES.003`);
+   aligned rigidly from glTF (`P47.WRL.cleaner.materialmerger.gles`) into the
+   Iron Skies P-47D-25-RE datum (`12.42 m` span, `11.00 m` length, CoG origin,
+   spinner tip `Y = +4.45 m`, thrust line `Z = -0.72 m`, main/tail gear ground
+   contacts matching `aircraft.json` at `Z = -2.805 m` / `-1.600 m`); converted
+   the razorback turtledeck into the authentic P-47D-25-RE cut-down rear
+   fuselage spine (smooth rounded rear deck tapering cleanly to the vertical
+   fin root with no dorsal fin fillet) with flush cockpit sill collar and
+   forward/rear deck bridges; subdivided and sliced into articulated contract
+   nodes (`FuselageFront`, `FuselageCenter`, `FuselageRear`, watertight sliced
+   `FlapL/R`, `AileronL/R` with flush port trim tab, `ElevatorL/R`, `Rudder`,
+   `GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`, `GearDoorsL/R`, `GearTail`,
+   `GearWheelTail`, `Propeller` 4-blade 3.71 m Curtiss Electric paddle prop +
+   trimmed hub dome); preserved and detailed the exposed 18-cylinder Pratt &
+   Whitney R-2800-59 Double Wasp radial engine inside the horse-collar cowling,
+   chin oil-cooler/intercooler intake vanes, flush cooling cowl flaps, side
+   intercooler louver gills, wastegate exhaust outlets, ventral GE
+   turbosupercharger exhaust shroud, 8x .50-cal M2 Browning wing gun blast
+   tubes, streamlined underwing bomb/drop-tank pylons, Interior Green recessed
+   wing wheel-well liners/ribs/retract jacks/brass hydraulic lines, clear flat
+   armoured windscreen (`Canopy`) + blown teardrop bubble hood (`CanopyHood` ->
+   `CanopyHoodGlass` + `CanopyHoodFrame`) + `CanopyFrameLegacy` with seated
+   1944 USAAF 9th AF fighter pilot, Pitot tube, dorsal VHF mast, IFF whips,
+   spine fuel caps, landing light, and wingtip/tail nav lights; exported LOD0 /
+   LOD1 / LOD2 and packed all airframe meshes into an original 4K UV atlas.
+
+2. Original 4K procedural PBR textures, imposter, and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`p47_paint_albedo.png`,
+   `p47_camo_normal.png`, `p47_camo_orm.png`, `p47_camo_ao.png` and their
+   extracted GLB images), `imposter.png`, and `tools/blender/build_p47d_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015). Skin artwork depicts a
+   June 1944 USAAF 9th Air Force Republic P-47D-25-RE Thunderbolt (391st Fighter
+   Squadron / 366th Fighter Group, codes `A8-K`, serial `42-26641`, Normandy)
+   in weathered Olive Drab 41 over Neutral Gray 43 undersides with full-wrap
+   June 1944 D-Day black-and-white invasion stripes, pure-vector Spec AN-I-9b
+   Star-and-Bar national insignias, non-mirrored fuselage codes and fin serial,
+   stressed-skin Republic Alclad 24S-T panel lines, flush rivets, Dzus cowl
+   fasteners, Interior Green wheel-well cavities, .50-cal M2 gun-blast
+   scorching, and R-2800 / turbosupercharger exhaust soot; no third-party
+   textures or photographs ship.
+
+3. Hero Cockpit (`p47d-25_cockpit.glb`, Protected — ADR-0015):
+   `p47d-25_cockpit.glb`, `p47d-25_cockpit_parts.json`, and
+   `tools/blender/build_p47d_cockpit.py` are **Protected** (all rights reserved;
+   see `LICENSE-ASSETS.md` per ADR-0015). `p47d-25_cockpit.glb` is refitted
+   directly against the rebuilt P-47D-25-RE bubble-canopy & fuselage BVHs.
+   AN 01-65BC-1A/2 manuals and photographs are layout references, not texture
+   inputs; cockpit labels rasterize Pillow's CC0 Aileron Regular font.

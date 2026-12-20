@@ -658,23 +658,31 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
             off += len(obj.data.vertices)
         return BVHTree.FromPolygons(verts, tris, all_triangles=True)
 
-    can_obj = bpy.data.objects["Canopy"]
-    mw = can_obj.matrix_world
-    can_pts = [mw @ v.co for v in can_obj.data.vertices]
+    can_names = tuple(n for n in ("Canopy", "CanopyHoodGlass") if bpy.data.objects.get(n) is not None)
+    can_pts: list[Vector] = []
+    for cname in can_names:
+        cobj = bpy.data.objects[cname]
+        mw = cobj.matrix_world
+        can_pts.extend(mw @ v.co for v in cobj.data.vertices)
     can_ys = sorted({round(p.y, 4) for p in can_pts})
     # Record exact sill (x, z) and crown z at every Canopy Y station
     sill_table = []
     for y_st in can_ys:
-        band = [p for p in can_pts if abs(p.y - y_st) < 0.004]
+        band = [p for p in can_pts if abs(p.y - y_st) < 0.006]
+        if not band:
+            continue
         sill_z = min(p.z for p in band)
-        sill_x = max(abs(p.x) for p in band if p.z <= sill_z + 0.015)
+        sill_x = max(abs(p.x) for p in band if p.z <= sill_z + 0.025)
         top_z = max(p.z for p in band)
         sill_table.append((y_st, sill_x, sill_z, top_z))
 
+    hull_names = ("FuselageFront", "FuselageCenter", "FuselageRear") + can_names + tuple(
+        n for n in ("CanopyHoodFrame", "WindscreenFrame") if bpy.data.objects.get(n) is not None
+    )
     return {
-        "canopy_bvh": make_bvh(("Canopy",)),
+        "canopy_bvh": make_bvh(can_names),
         "fuselage_bvh": make_bvh(("FuselageFront", "FuselageCenter", "FuselageRear")),
-        "hull_bvh": make_bvh(("FuselageFront", "FuselageCenter", "FuselageRear", "Canopy")),
+        "hull_bvh": make_bvh(hull_names),
         "sill_table": sill_table,
     }
 
@@ -1610,7 +1618,8 @@ def build_tub_and_cabin(c: P47ShowcaseCockpit, ext: dict) -> None:
     c.plate("Pilot armour backplate", ARMOUR_XZ, -.545, .022, "ddg", .005, tilt_slope=-0.09, z_ref=0.15)
     for side in (-1, 1):
         # Diagonal armour support struts anchored cleanly into armour backplate & aft turtledeck
-        c.strip("Armour side strut", (side * .180, -.556, .410), (side * .235, -.840, .035), .024, .020, "steel")
+        _, sz_strut, _ = canopy_sill_and_top(-.840, sill_table)
+        c.strip("Armour side strut", (side * .180, -.556, .410), (side * .235, -.840, sz_strut + .004), .024, .020, "steel")
         # Horizontal mounting gussets tying armour plate into sidewall frames
         wx = tub_wall_x(-.545, .020, inset=0.022)
         c.strip("Armour wall gusset", (side * .225, -.540, .015), (side * wx, -.540, .015), .024, .028, "ddg")
@@ -1739,12 +1748,12 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
     can_bvh = ext["canopy_bvh"]
     sill_table = ext["sill_table"]
 
-    # Windscreen bow is at y = +0.600 (matches exterior CanopyFrameWindscreen!)
-    # Windscreen foot is at y = +0.865 (matches exterior CanopyFrameFoot!)
-    bow_y = 0.600
+    # Windscreen bow is at y = +0.580 (matches exterior WindscreenFrame & CanopyHood bow!)
+    # Windscreen foot is at y = +0.860, bubble tail reaches -1.235
+    bow_y = 0.580
     foot_y = 0.860
-    rear_y = -1.095
-    front_y = 0.895
+    rear_y = max(sill_table[0][0] + 0.010, -1.230)
+    front_y = min(sill_table[-1][0] - 0.002, 0.888)
 
     # 1. Exact Armoured Front Windscreen (`ArmourPane`) fitted cleanly on Canopy BVH (0 mm error!)
     # Sample 11 columns across x in [-0.132, +0.132] at foot_y and bow_y so ArmourPane sits
@@ -1756,15 +1765,31 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
         p = snap_to_bvh((x, y, 0.35), can_bvh)
         return (x, y, p.z)
 
+    # 2. Bubble Canopy Sliding Hood (`HoodPane`) & Separated Windscreen Quarter Panes (`QuarterPanes`)
+    #    Sample HoodPane first so ArmourPane upper edge meets HoodPane's bow ring with 0.0 mm gap!
+    hood_ys = [rear_y + i * (bow_y - rear_y) / 40 for i in range(41)]
+    hood_rings = [sample_canopy_ring(y, can_bvh, sill_table, count=49) for y in hood_ys]
+
+    def _bow_ring_at_x(xq: float) -> tuple[float, float, float]:
+        ring = hood_rings[-1]
+        best = min(range(len(ring) - 1), key=lambda k: abs(0.5 * (ring[k][0] + ring[k + 1][0]) - xq))
+        p0, p1 = ring[best], ring[best + 1]
+        dx = p1[0] - p0[0]
+        t = max(0.0, min(1.0, (xq - p0[0]) / dx)) if abs(dx) > 1e-6 else 0.0
+        return (xq, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t)
+
     arm_half_w_foot = 0.126
     arm_half_w_bow = 0.134
     n_arm = 11
     lower_edge = [canopy_at_xy(-arm_half_w_foot + 2 * arm_half_w_foot * i / (n_arm - 1), foot_y) for i in range(n_arm)]
-    upper_edge = [canopy_at_xy(-arm_half_w_bow + 2 * arm_half_w_bow * i / (n_arm - 1), bow_y) for i in range(n_arm)]
+    upper_edge = [_bow_ring_at_x(-arm_half_w_bow + 2 * arm_half_w_bow * i / (n_arm - 1)) for i in range(n_arm)]
     # 5 chordwise rows between foot and bow snapped strictly to Canopy BVH so max_mm ~ 0.0 mm!
     arm_rows = []
     for k in range(5):
         t = k / 4.0
+        if k == 4:
+            arm_rows.append(list(upper_edge))
+            continue
         row = []
         for i in range(n_arm):
             a, b = lower_edge[i], upper_edge[i]
@@ -1817,8 +1842,6 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
             c.disk("Windscreen hex bolt", bp, .0030, .0034, "alloy", 6, tuple(pane_n))
 
     # 2. Bubble Canopy Sliding Hood (`HoodPane`) & Separated Windscreen Quarter Panes (`QuarterPanes`)
-    hood_ys = [rear_y + i * (bow_y - rear_y) / 40 for i in range(41)]
-    hood_rings = [sample_canopy_ring(y, can_bvh, sill_table, count=49) for y in hood_ys]
     c.live.append(c.skin("HoodPane", hood_rings, "glass", smooth=True))
 
     # Windscreen curved side quarter panes flanking ArmourPane from bow_y to foot_y (meets ArmourPane at 0 mm!)
