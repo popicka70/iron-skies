@@ -25,7 +25,7 @@ public sealed partial class DetonationAudio : AudioStreamPlayer
     {
         if (_built) return;
         _built = true;
-        Bus = AudioServer.GetBusIndex("SFX") >= 0 ? "SFX" : "Master";
+        Bus = AudioServer.GetBusIndex("Weapons") >= 0 ? "Weapons" : "Master";
         VolumeDb = 0.0f;
 
         if (string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase))
@@ -35,7 +35,7 @@ public sealed partial class DetonationAudio : AudioStreamPlayer
             return;
         }
 
-        _buffer = new Vector2[2048];
+        _buffer = new Vector2[6144];
         Stream = new AudioStreamGenerator
         {
             MixRate = DetonationAudioSynth.Rate,
