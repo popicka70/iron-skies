@@ -507,7 +507,7 @@ public partial class Main : Node3D
     {
         if (!_sim.AutoReleaseEnabled
             || _sim.Stores.RemainingStores <= 0
-            || !_sim.BombBay.IsOpenForRelease
+            || !IsBombBayReadyForActiveLoadout()
             || !_bombingHasTarget)
         {
             return playerControls;
@@ -629,7 +629,8 @@ public partial class Main : Node3D
         bool hasCutout = activeSight == BombsightKind.ReflectorDive && _bombingSpec?.HasBombBay != true
             ? true
             : (_bombingSpec?.Station?.HasExteriorCutout ?? false);
-        bool bayReady = !_sim.Stores.IsBayInterlockActive;
+        bool hasBombBay = HasActiveBombBay();
+        bool bayReady = IsBombBayReadyForActiveLoadout();
 
         var state = new BombsightOverlayState(
             Active: overlayVisible,
@@ -645,7 +646,7 @@ public partial class Main : Node3D
             AutopilotMode: _sim.BombingAutopilotState.Mode,
             AutoReleaseArmed: _sim.AutoReleaseEnabled,
             BayReady: bayReady,
-            BayOpenFraction: _sim.BombBay.OpenFraction,
+            BayOpenFraction: hasBombBay ? _sim.BombBay.OpenFraction : -1.0,
             DiveBrakesDeployed: _sim.DiveBrakes.TargetDeployed || _sim.DiveBrakes.DeployFraction > 0.1,
             DiveBrakeFraction: (float)_sim.DiveBrakes.DeployFraction,
             FuzeMode: _sim.Stores.FuzeMode,
@@ -705,11 +706,22 @@ public partial class Main : Node3D
             HasTarget: _bombingHasTarget,
             CourseOffsetRad: _bombingCourseOffsetDeg * DeterministicMath.DegToRad,
             BayOpenFraction: _sim.BombBay.OpenFraction,
-            RequireBayOpen: _sim.BombBay.HasBay && _sim.Stores.StationGroup != StationGroupFilter.ExternalRacks,
+            RequireBayOpen: HasActiveBombBay()
+                && _sim.Stores.HasInternalStations
+                && _sim.Stores.StationGroup != StationGroupFilter.ExternalRacks,
             SightKind: sightKind == BombsightKind.None ? BombsightKind.NordenM9 : sightKind,
             PulloutLoadG: pulloutG);
         BombsightModel.Solve(in input, store, out sol, frame: null);
     }
+
+    private bool HasActiveBombBay() =>
+        _bombingSpec?.BombBay is { Style: not BombBayStyle.None };
+
+    private bool IsBombBayReadyForActiveLoadout() =>
+        !HasActiveBombBay()
+        || !_sim.Stores.HasInternalStations
+        || _sim.Stores.StationGroup == StationGroupFilter.ExternalRacks
+        || !_sim.Stores.IsBayInterlockActive;
 
     private BombsightKind ResolveActiveSight(out string variantId)
     {
