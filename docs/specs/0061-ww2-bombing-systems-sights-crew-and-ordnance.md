@@ -59,7 +59,7 @@ Zero overlapping file edits between parallel workers:
 
 | Wave / Worker | Owned Files (Exclusive) |
 | --- | --- |
-| **3A `fm-core`** | `src/IronSkies.FlightModel/Combat/{BombsightModel.cs,BombingAutopilot.cs,BombBayState.cs,BombingSpec.cs,BombingSpecLoader.cs,StoreSystem.Bombing.cs,DiveBrakeState.cs}` (NEW); minimal edits to `StoreDefinition.cs`, `StoreLoader.cs`, `StoreSystem.cs`, `LoadoutDefinition.cs`, `LoadoutLoader.cs`; new `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.Bombing.cs` + `<= 10`-line hook in `AircraftSimulator.cs` (trim comments to stay `<= 1,695`); new `src/IronSkies.FlightModel/Net/NetProtocol.Bombing.cs` (`TypeInputBombing = 30`); unit tests in `tests/IronSkies.FlightModel.Tests/{BombsightModelTests,BombingAutopilotTests,BombBayStateTests,StoreBombingPhysicsTests,BombingSpecLoaderTests}.cs`. |
+| **3A `fm-core`** | `src/IronSkies.FlightModel/Combat/{BombsightModel.cs,BombingAutopilot.cs,BombBayState.cs,BombingSpec.cs,BombingSpecLoader.cs,StoreSystem.Bombing.cs,DiveBrakeState.cs}` (NEW); minimal edits to `StoreDefinition.cs`, `StoreLoader.cs`, `StoreSystem.cs` (add `partial` to `public sealed class StoreSystem`, `915/1,200`), `LoadoutDefinition.cs`, `LoadoutLoader.cs`; new `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.Bombing.cs` (`AircraftSimulator` is already `partial`) + `<= 10`-line hook in `AircraftSimulator.cs` (trim comments to stay `<= 1,695`); new standalone `public static class BombingNetProtocol` in `src/IronSkies.FlightModel/Net/BombingNetProtocol.cs` (`TypeInputBombing = 30`, zero edits to `NetProtocol.cs`); unit tests in `tests/IronSkies.FlightModel.Tests/{BombsightModelTests,BombingAutopilotTests,BombBayStateTests,StoreBombingPhysicsTests,BombingSpecLoaderTests}.cs`. |
 | **3A `data-catalog`** | `game/assets/stores/stores.json` (add optional `visual*` fields only — **preserve** all calibrated physics fields on all 27 existing IDs); 27× `game/assets/aircraft/<id>/bombing.json` (NEW; `c47` & `p47b` marked `sight: "None"`, bay `None`). |
 | **3B `visual-ordnance`** | `game/scripts/{OrdnanceMeshBuilder.cs,OrdnanceRackBuilder.cs,OrdnanceTextureFactory.cs}` (NEW); update `StoreVisual.cs`, `StoreVisual.BombBay.cs` (fix line 42 `\|Y\| > 0.90` bug!), `BombBayVisual.cs` (all 11 bays + `b17g`/`b24j` door colours + `VerticalCells`/`WingCells`), `AircraftVisual.BombBay.cs` (drive from `BombingSpec`, add wing-cell doors + `ju88-a4` dive-brake flaps). |
 | **3B `visual-stations-sights`** | `game/scripts/{BombsightOverlay.cs,BombingHudStrip.cs,BombardierCameraRig.cs}` (NEW); `game/assets/locale/*.json` (29 files: new `input.action.*` + `bombing.*` keys verified by `check_locales.py`). |
@@ -94,10 +94,10 @@ public double AdjustTrainInterval(double deltaSeconds);   // clamped [0.10, 2.50
 public BombFuzeMode CycleFuzeMode();
 public StationGroupFilter CycleStationGroup();
 
-// BombsightModel (zero-alloc, RK2 dt = 0.05 s, max 2,400 steps)
-public static void Solve(in BombsightInput input, in StoreDefinition store, out BombsightSolution sol);
+// BombsightModel (zero-alloc, RK2 dt = 0.05 s, max 2,400 steps; --globe via optional frame)
+public static void Solve(in BombsightInput input, StoreDefinition store, out BombsightSolution sol, ICombatFrame? frame = null);
 
-// NetProtocol.Bombing.cs — TypeInputBombing = 30 (flags byte: bayOpen, diveBrake, apCoupled,
+// BombingNetProtocol.cs — standalone static class, TypeInputBombing = 30 (flags byte: bayOpen, diveBrake, apCoupled,
 // autoRelease, plus packed fuzeMode[3b]/releaseMode[2b]/stationGroup[2b])
 ```
 
@@ -177,7 +177,7 @@ the standalone viewer.*
 
 1. [x] **Phase 1 — Research:** Four primary-source WW2 bombing docs merged (`1691a203`).
 2. [x] **Phase 2 — Architecture & Spec:** `docs/research/ww2-bombing/README.md`, ADR-0030, Spec 0061, and indexes.
-3. [ ] **Wave 3A — `fm-core`:** `BombsightModel`, `BombingAutopilot`, `BombBayState`, `DiveBrakeState`, `BombingSpecLoader`, `StoreSystem.Bombing`, `AircraftSimulator.Bombing`, `NetProtocol.Bombing`, and unit tests (`0 B/step`).
+3. [ ] **Wave 3A — `fm-core`:** `BombsightModel`, `BombingAutopilot`, `BombBayState`, `DiveBrakeState`, `BombingSpecLoader`, `StoreSystem.Bombing` (add `partial` to `StoreSystem`), `AircraftSimulator.Bombing`, standalone `BombingNetProtocol`, and unit tests (`0 B/step`).
 4. [ ] **Wave 3A — `data-catalog`:** Add optional `visual*` / `skipCapable` fields to `stores.json` (zero physics diffs) and author all 27 `bombing.json` files.
 5. [ ] **Wave 3B — `visual-ordnance`:** `OrdnanceMeshBuilder`, `OrdnanceRackBuilder`, `OrdnanceTextureFactory`, persistent racks, Halifax wing-cell fix, all 11 animated bomb bays, `ju88-a4` dive brakes.
 6. [ ] **Wave 3B — `visual-stations-sights`:** `BombsightOverlay`, `BombingHudStrip`, `BombardierCameraRig`, and 29-locale `input.action.*` / `bombing.*` translations.

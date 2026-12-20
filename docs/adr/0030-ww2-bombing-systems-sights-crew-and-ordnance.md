@@ -58,8 +58,8 @@ entries against primary WW2 manuals. Six structural gaps prevent authentic WW2 b
      recalibration ships in its own dedicated PR with explicit golden re-pinning.
 
 2. **Wind-aware free-fall, selectable fuzes, arming vane & water-skip bounce (`StoreSystem.Bombing.cs`):**
-   - Keep `StoreSystem.cs` under `1,200` lines by placing new logic in partial class
-     `StoreSystem.Bombing.cs`.
+   - Keep `StoreSystem.cs` under `1,200` lines by marking `StoreSystem` `partial` and placing new
+     logic in `StoreSystem.Bombing.cs`.
    - Extend `StoreSystem.Step(..., Vec3 wind = default)` — passing `WindVelocityEnu` from
      `AircraftSimulator` (matching `WeaponSystem.Step` on line 1249). Default `Vec3.Zero` stays
      bit-identical to pre-0061 zero-wind behaviour.
@@ -155,12 +155,14 @@ entries against primary WW2 manuals. Six structural gaps prevent authentic WW2 b
      `WIND SPEED`); all controls/keybinding labels and HUD status captions use `input.action.*` /
      `bombing.*` keys mirrored across all **29** locale JSON files (`tools/check_locales.py`).
    - Every new `FlightAction` has a verified conflict-free default binding (`N`, `V`, `P`, and
-     `Shift`/`Ctrl` modifiers — zero clash with `M` map, `H` HUD, `F1–F5`, `F8–F11`) and a
+     `Shift`/`Ctrl` modifiers — zero clash with `M` map, `H` HUD, `F1–F5`, `F7–F12`) and a
      1-to-1 `HotasButton` mapping in `HotasInput.TryGetHotasButton`.
 
 8. **Multiplayer & `--globe` compatibility:**
-   - Add `TypeInputBombing = 30` in a new companion file `NetProtocol.Bombing.cs` (leaving
-     `NetProtocol.cs` at its `2,397`-line baseline cap) carrying optional flags (`bayOpen`,
+   - Add `TypeInputBombing = 30` in a standalone `public static class BombingNetProtocol`
+     (`src/IronSkies.FlightModel/Net/BombingNetProtocol.cs`, matching `DestructionNetProtocol` /
+     `GlobeNetProtocol` — zero edits to `NetProtocol.cs` at its `2,397`-line cap), carrying
+     optional flags (`bayOpen`,
      `diveBrake`, `fuzeMode`, `releaseMode`, `stationGroup`, `autoRelease`, `apCoupled`).
      Legacy clients using `TypeInputBrakes` (`15`) continue decoding cleanly with defaults.
      Server remains authoritative for `StoreSystem` and `BombBayState`.
