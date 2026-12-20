@@ -134,6 +134,22 @@ public sealed class LocalizationCatalog
     public const string CanonicalLocaleCode = "en";
     private const int MaxFallbackChainDepth = 16;
 
+    private static readonly FrozenDictionary<string, string> LocaleAliases =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["no"] = "nb",
+            ["nn"] = "nb",
+            ["cz"] = "cs",
+            ["gr"] = "el",
+            ["ua"] = "uk",
+            ["se"] = "sv",
+            ["dk"] = "da",
+            ["sh"] = "hr",
+            ["bs"] = "hr",
+            ["me"] = "sr",
+            ["mo"] = "ro",
+        }.ToFrozenDictionary(StringComparer.Ordinal);
+
     private static readonly JsonDocumentOptions ParseOptions = new()
     {
         AllowTrailingCommas = true,
@@ -353,7 +369,8 @@ public sealed class LocalizationCatalog
     }
 
     /// <summary>
-    /// Resolves <paramref name="code"/> to an available locale (<c>exact -&gt; primary subtag -&gt; en</c>).
+    /// Resolves <paramref name="code"/> to an available locale
+    /// (<c>exact -&gt; alias(exact) -&gt; primary subtag -&gt; alias(primary subtag) -&gt; en</c>).
     /// </summary>
     public string ResolveAvailableCode(string? code)
     {
@@ -368,6 +385,11 @@ public sealed class LocalizationCatalog
             return normalized;
         }
 
+        if (LocaleAliases.TryGetValue(normalized, out string? alias) && _resolvedByCode.ContainsKey(alias))
+        {
+            return alias;
+        }
+
         int dashIdx = normalized.IndexOf('-');
         if (dashIdx > 0)
         {
@@ -376,9 +398,29 @@ public sealed class LocalizationCatalog
             {
                 return primary;
             }
+
+            if (LocaleAliases.TryGetValue(primary, out string? primaryAlias)
+                && _resolvedByCode.ContainsKey(primaryAlias))
+            {
+                return primaryAlias;
+            }
         }
 
         return CanonicalLocaleCode;
+    }
+
+    /// <summary>
+    /// Resolves a normalized legacy/BCP-47 alias code if one exists; otherwise returns <paramref name="normalizedCode"/>.
+    /// </summary>
+    public static string ResolveAlias(string? normalizedCode)
+    {
+        string normalized = NormalizeCode(normalizedCode);
+        if (string.IsNullOrEmpty(normalized))
+        {
+            return string.Empty;
+        }
+
+        return LocaleAliases.TryGetValue(normalized, out string? alias) ? alias : normalized;
     }
 
     /// <summary>
@@ -456,6 +498,39 @@ public sealed class LocalizationCatalog
     public string Format(string? key, params object?[]? args)
     {
         string template = Translate(key);
+        if (args is null || args.Length == 0)
+        {
+            return FormatSafe(template, null, null, null, 0);
+        }
+
+        if (args.Length == 1)
+        {
+            return FormatSafe(template, args[0], null, null, 1);
+        }
+
+        if (args.Length == 2)
+        {
+            return FormatSafe(template, args[0], args[1], null, 2);
+        }
+
+        return FormatSafe(template, null, null, args, args.Length);
+    }
+
+    public string FormatForLocale(string? localeCode, string? key, object? arg0)
+    {
+        string template = TranslateForLocale(localeCode, key);
+        return FormatSafe(template, arg0, null, null, 1);
+    }
+
+    public string FormatForLocale(string? localeCode, string? key, object? arg0, object? arg1)
+    {
+        string template = TranslateForLocale(localeCode, key);
+        return FormatSafe(template, arg0, arg1, null, 2);
+    }
+
+    public string FormatForLocale(string? localeCode, string? key, params object?[]? args)
+    {
+        string template = TranslateForLocale(localeCode, key);
         if (args is null || args.Length == 0)
         {
             return FormatSafe(template, null, null, null, 0);
