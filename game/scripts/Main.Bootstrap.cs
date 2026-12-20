@@ -686,7 +686,7 @@ public partial class Main : Node3D
 
         // Any data bundle under game/assets/aircraft/<id>/ is loadable; the
         // mission only needs to know which id to spawn.
-        LoadingScreen.Step("Fuelling and arming aircraft");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.arming"));
         _definition = LoadAircraft(playerAircraft);
         _loadoutName = _replayData?.Globe?.Loadout ?? (_strikeTest
             ? "2x500lb+108gal"

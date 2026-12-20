@@ -597,7 +597,7 @@ public sealed partial class Launcher : Control
         var objLabels = new List<string>(d.Objectives.Count);
         for (int i = 0; i < d.Objectives.Count; i++)
         {
-            objLabels.Add($"• {ScriptedMissionCatalog.ObjectiveLabel(d.Objectives[i], d)}");
+            objLabels.Add($"• {LocalizedObjectiveDescription(d.Objectives[i], d)}");
         }
         _missionDetailObjectives.Text =
             LocalizationService.Tr("missions.detail_objectives_header") + "\n" + string.Join("\n", objLabels);
@@ -621,7 +621,7 @@ public sealed partial class Launcher : Control
         if (template is null)
         {
             _missionEditId.Text = $"custom-sortie-{_missionEntries.Count + 1}";
-            _missionEditTitle.Text = "Custom Normandy Patrol";
+            _missionEditTitle.Text = LocalizationService.Tr("missions.editor.default_title");
             SelectOptionByMetadata(_missionEditTheatre, ScriptedMissionCatalog.NormandyTheatreId);
             SelectOptionByMetadata(_missionEditAircraft, GameSettings.PlayerAircraft);
             SelectOptionByMetadata(_missionEditWeather, "clear-summer");
@@ -638,13 +638,15 @@ public sealed partial class Launcher : Control
             _missionObjStrikeDump.ButtonPressed = false;
             _missionObjInterceptBombers.ButtonPressed = false;
             _missionObjReturnToBase.ButtonPressed = true;
-            _missionEditBriefing.Text = "Custom patrol sortie over Normandy.";
+            _missionEditBriefing.Text = LocalizationService.Tr("missions.editor.default_briefing");
         }
         else
         {
             bool isCustom = FindSelectedMissionEntry()?.IsCustom == true;
             _missionEditId.Text = isCustom ? template.Id : $"{template.Id}-custom";
-            _missionEditTitle.Text = isCustom ? template.Title : $"{template.Title} (Custom)";
+            _missionEditTitle.Text = isCustom
+                ? template.Title
+                : $"{template.Title} {LocalizationService.Tr("missions.editor.clone_suffix")}";
             SelectOptionByMetadata(_missionEditTheatre, template.Theatre);
             SelectOptionByMetadata(_missionEditAircraft, template.Aircraft);
             SelectOptionByMetadata(_missionEditWeather, template.Weather);
@@ -788,6 +790,22 @@ public sealed partial class Launcher : Control
         LaunchConfig.Mission = mission;
         LoadingScreen.Go("res://scenes/Main.tscn", MissionTitle(mission), SinglePlayerDetail());
     }
+
+    private static string LocalizedObjectiveDescription(ScriptedObjectiveKind kind, ScriptedMissionDefinition d) =>
+        kind switch
+        {
+            ScriptedObjectiveKind.AirCombat => d.Bandits == 1
+                ? LocalizationService.Tr("missions.obj.desc.air_combat_one")
+                : LocalizationService.Tr("missions.obj.desc.air_combat_many", ScriptedMissionCatalog.ClampInt(d.Bandits, 1, ScriptedMissionCatalog.MaxBandits)),
+            ScriptedObjectiveKind.StrikeDump => d.StrikeTargets == 1
+                ? LocalizationService.Tr("missions.obj.desc.strike_one")
+                : LocalizationService.Tr("missions.obj.desc.strike_many", ScriptedMissionCatalog.ClampInt(d.StrikeTargets, 1, ScriptedMissionCatalog.MaxStrikeTargets)),
+            ScriptedObjectiveKind.InterceptBombers => d.BomberCount == 1
+                ? LocalizationService.Tr("missions.obj.desc.bombers_one")
+                : LocalizationService.Tr("missions.obj.desc.bombers_many", ScriptedMissionCatalog.ClampInt(d.BomberCount, 1, ScriptedMissionCatalog.MaxBombers)),
+            ScriptedObjectiveKind.ReturnToBase => LocalizationService.Tr("missions.obj.desc.rtb"),
+            _ => ScriptedMissionCatalog.ObjectiveLabel(kind, d),
+        };
 
     private static string SinglePlayerDetail() => LocalizationService.Tr("loading.building_world");
 

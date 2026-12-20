@@ -25,24 +25,25 @@ public sealed partial class Launcher : Control
             return;
         }
 
+        int previousSelected = _singleDateOption.Selected >= 0 ? _singleDateOption.Selected : 0;
         _singleDateOption.Clear();
-        (string Label, string DateText)[] presets =
+        (string Key, string DateText)[] presets =
         {
-            ("All 1940–45 (Sandbox)", ""),
-            ("1940-08-15 · Battle of Britain", "1940-08-15"),
-            ("1941-06-22 · Barbarossa", "1941-06-22"),
-            ("1942-10-23 · El Alamein", "1942-10-23"),
-            ("1943-07-10 · Sicily / Kursk", "1943-07-10"),
-            ("1944-06-20 · Normandy D-Day", "1944-06-20"),
-            ("1945-04-15 · Endgame Europe", "1945-04-15"),
+            ("single.date.all", ""),
+            ("single.date.bob", "1940-08-15"),
+            ("single.date.barbarossa", "1941-06-22"),
+            ("single.date.alamein", "1942-10-23"),
+            ("single.date.sicily_kursk", "1943-07-10"),
+            ("single.date.normandy", "1944-06-20"),
+            ("single.date.endgame", "1945-04-15"),
         };
         for (int i = 0; i < presets.Length; i++)
         {
-            _singleDateOption.AddItem(presets[i].Label);
+            _singleDateOption.AddItem(LocalizationService.Tr(presets[i].Key));
             _singleDateOption.SetItemMetadata(i, presets[i].DateText);
         }
 
-        _singleDateOption.Select(0);
+        _singleDateOption.Select(Math.Clamp(previousSelected, 0, presets.Length - 1));
     }
 
     private void OnSingleMissionDateSelected(long index)
@@ -83,7 +84,8 @@ public sealed partial class Launcher : Control
         for (int i = 0; i < countries.Length; i++)
         {
             string country = countries[i];
-            int idx = _countryList.AddItem($"{country} ({counts[country]})");
+            string displayCountry = LocalizationService.CountryDisplayName(country);
+            int idx = _countryList.AddItem($"{displayCountry} ({counts[country]})");
             _countryList.SetItemMetadata(idx, country);
             if (string.Equals(country, _selectedCountry, StringComparison.OrdinalIgnoreCase))
             {
@@ -145,9 +147,10 @@ public sealed partial class Launcher : Control
         _locationList.Clear();
         StartLocationEntry[] entries = StartLocationCatalog.ForCountry(
             TheatreCatalog.StartLocationsForDate(_selectedMissionDate), country);
+        string displayCountry = LocalizationService.CountryDisplayName(country);
         _locationHeader.Text = LocalizationService.Tr(
             "single.locations_country_count",
-            country.ToUpperInvariant(),
+            displayCountry.ToUpperInvariant(),
             entries.Length);
 
         var counts = new Dictionary<StartLocationKind, int>();
@@ -192,12 +195,64 @@ public sealed partial class Launcher : Control
     private void PopulateSearchResults(string query)
     {
         _locationList.Clear();
-        StartLocationEntry[] matches = StartLocationCatalog.Search(
-            TheatreCatalog.StartLocationsForDate(_selectedMissionDate), query);
+        IReadOnlyList<StartLocationEntry> pool = TheatreCatalog.StartLocationsForDate(_selectedMissionDate);
+        StartLocationEntry[] matches = StartLocationCatalog.Search(pool, query);
+        // Also match against localized country display names (e.g. searching in Russian/German/Polish).
+        string trimmedQuery = query.Trim();
+        if (trimmedQuery.Length > 0)
+        {
+            var seenIds = new HashSet<string>(matches.Length, StringComparer.Ordinal);
+            var combined = new List<StartLocationEntry>(matches.Length);
+            for (int i = 0; i < matches.Length; i++)
+            {
+                if (seenIds.Add(matches[i].Id))
+                {
+                    combined.Add(matches[i]);
+                }
+            }
+
+            string[] tokens = trimmedQuery.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < pool.Count; i++)
+            {
+                StartLocationEntry entry = pool[i];
+                if (seenIds.Contains(entry.Id))
+                {
+                    continue;
+                }
+
+                string locCountry = LocalizationService.CountryDisplayName(entry.Country);
+                string locKindGroup = LocalizedKindGroupLabel(entry.Kind);
+                string locKindSingle = LocalizedKindSingularLabel(entry.Kind);
+                bool allMatch = true;
+                for (int t = 0; t < tokens.Length; t++)
+                {
+                    string tok = tokens[t];
+                    bool hit = locCountry.Contains(tok, StringComparison.OrdinalIgnoreCase)
+                        || locKindGroup.Contains(tok, StringComparison.OrdinalIgnoreCase)
+                        || locKindSingle.Contains(tok, StringComparison.OrdinalIgnoreCase)
+                        || entry.Label.Contains(tok, StringComparison.OrdinalIgnoreCase)
+                        || entry.Country.Contains(tok, StringComparison.OrdinalIgnoreCase)
+                        || entry.Id.Contains(tok, StringComparison.OrdinalIgnoreCase);
+                    if (!hit)
+                    {
+                        allMatch = false;
+                        break;
+                    }
+                }
+
+                if (allMatch && seenIds.Add(entry.Id))
+                {
+                    combined.Add(entry);
+                }
+            }
+
+            matches = combined.ToArray();
+        }
+
         _locationHeader.Text = LocalizationService.Tr(
             "single.search_results_header",
             matches.Length,
-            query.Trim());
+            trimmedQuery);
 
         if (matches.Length == 0)
         {
@@ -234,8 +289,9 @@ public sealed partial class Launcher : Control
         StartLocationEntry entry, bool includeCountry, string rememberedId)
     {
         StartLocationAvailability availability = TheatreCatalog.CheckStartAvailability(entry);
+        string displayCountry = LocalizationService.CountryDisplayName(entry.Country);
         string text = includeCountry
-            ? $"{entry.Label}  ·  {entry.Country} ({LocalizedKindSingularLabel(entry.Kind)})"
+            ? $"{entry.Label}  ·  {displayCountry} ({LocalizedKindSingularLabel(entry.Kind)})"
             : entry.Label;
         if (entry.GlobeOnly)
         {
@@ -357,7 +413,7 @@ public sealed partial class Launcher : Control
             _locationDetail.Text = LocalizationService.TrFormat(
                 "single.detail_unavailable",
                 entry.Label,
-                entry.Country,
+                LocalizationService.CountryDisplayName(entry.Country),
                 LocalizedDisabledReason(entry, availability));
             _locationDetail.AddThemeColorOverride("font_color", new Color(0.92f, 0.72f, 0.45f));
             _singleFlyButton.Disabled = true;
@@ -366,7 +422,7 @@ public sealed partial class Launcher : Control
         }
 
         _locationDetail.Text =
-            $"{entry.Label} · {entry.Country} · {Math.Abs(entry.Latitude):F2}°{latDir}, " +
+            $"{entry.Label} · {LocalizationService.CountryDisplayName(entry.Country)} · {Math.Abs(entry.Latitude):F2}°{latDir}, " +
             $"{Math.Abs(entry.Longitude):F2}°{lonDir} · {altText} · {modeText}";
         _singleWeatherMapPreview?.SetSpawnLocation(entry.Latitude, entry.Longitude, entry.Label);
         _locationDetail.AddThemeColorOverride(

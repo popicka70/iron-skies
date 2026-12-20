@@ -277,7 +277,7 @@ public static class FlightInput
         Key key = Get(action);
         if (key == Key.None)
         {
-            return "Not bound";
+            return LocalizationService.Tr("input.not_bound");
         }
 
         string text = OS.GetKeycodeString(key);
@@ -315,49 +315,104 @@ public static class FlightInput
         return modifiers;
     }
 
-    public static string Label(FlightAction action) => action switch
+    public static string ActionLocaleKey(FlightAction action) => action switch
     {
-        FlightAction.PitchUp => "Pitch up",
-        FlightAction.PitchDown => "Pitch down",
-        FlightAction.RollLeft => "Roll left",
-        FlightAction.RollRight => "Roll right",
-        FlightAction.RudderLeft => "Rudder left",
-        FlightAction.RudderRight => "Rudder right",
-        FlightAction.ThrottleUp => "Throttle up",
-        FlightAction.ThrottleDown => "Throttle down",
-        FlightAction.Fire => "Fire guns",
-        FlightAction.Brake => "Wheel brakes",
-        FlightAction.BrakeLeft => "Left wheel brake",
-        FlightAction.BrakeRight => "Right wheel brake",
-        FlightAction.Flaps => "Flaps",
-        FlightAction.Gear => "Landing gear",
-        FlightAction.RadiatorUp => "Radiator open",
-        FlightAction.RadiatorDown => "Radiator close",
-        FlightAction.MixtureRich => "Mixture rich",
-        FlightAction.MixtureLean => "Mixture lean",
-        FlightAction.SuperchargerToggle => "Supercharger stage",
-        FlightAction.TrimUp => "Trim nose up",
-        FlightAction.TrimDown => "Trim nose down",
-        FlightAction.TrimAileronLeft => "Trim roll left",
-        FlightAction.TrimAileronRight => "Trim roll right",
-        FlightAction.TrimRudderLeft => "Trim yaw left",
-        FlightAction.TrimRudderRight => "Trim yaw right",
-        FlightAction.TrimReset => "Reset all trim",
-        FlightAction.Camera => "Camera",
-        FlightAction.Extinguish => "Extinguish fire",
-        FlightAction.Feather => "Feather damaged engine",
-        FlightAction.Release => "Release store",
-        FlightAction.Jettison => "Jettison stores",
-        FlightAction.Reset => "Reset flight",
-        FlightAction.CockpitFovWide => "Cockpit FOV wide",
-        FlightAction.CockpitFovNormal => "Cockpit FOV normal",
-        FlightAction.CockpitFovZoom => "Cockpit FOV zoom",
-        FlightAction.LookLeft => "Look left",
-        FlightAction.LookRight => "Look right",
-        FlightAction.LookUp => "Look up",
-        FlightAction.LookDown => "Look down",
-        FlightAction.LookCenter => "Center cockpit view",
-        FlightAction.HeadTrackToggle => "Toggle head tracking",
-        _ => action.ToString(),
+        FlightAction.PitchUp => "input.action.pitch_up",
+        FlightAction.PitchDown => "input.action.pitch_down",
+        FlightAction.RollLeft => "input.action.roll_left",
+        FlightAction.RollRight => "input.action.roll_right",
+        FlightAction.RudderLeft => "input.action.rudder_left",
+        FlightAction.RudderRight => "input.action.rudder_right",
+        FlightAction.ThrottleUp => "input.action.throttle_up",
+        FlightAction.ThrottleDown => "input.action.throttle_down",
+        FlightAction.Fire => "input.action.fire",
+        FlightAction.Brake => "input.action.brake",
+        FlightAction.BrakeLeft => "input.action.brake_left",
+        FlightAction.BrakeRight => "input.action.brake_right",
+        FlightAction.Flaps => "input.action.flaps",
+        FlightAction.Gear => "input.action.gear",
+        FlightAction.RadiatorUp => "input.action.radiator_up",
+        FlightAction.RadiatorDown => "input.action.radiator_down",
+        FlightAction.MixtureRich => "input.action.mixture_rich",
+        FlightAction.MixtureLean => "input.action.mixture_lean",
+        FlightAction.SuperchargerToggle => "input.action.supercharger_toggle",
+        FlightAction.TrimUp => "input.action.trim_up",
+        FlightAction.TrimDown => "input.action.trim_down",
+        FlightAction.TrimAileronLeft => "input.action.trim_aileron_left",
+        FlightAction.TrimAileronRight => "input.action.trim_aileron_right",
+        FlightAction.TrimRudderLeft => "input.action.trim_rudder_left",
+        FlightAction.TrimRudderRight => "input.action.trim_rudder_right",
+        FlightAction.TrimReset => "input.action.trim_reset",
+        FlightAction.Camera => "input.action.camera",
+        FlightAction.Extinguish => "input.action.extinguish",
+        FlightAction.Feather => "input.action.feather",
+        FlightAction.Release => "input.action.release",
+        FlightAction.Jettison => "input.action.jettison",
+        FlightAction.Reset => "input.action.reset",
+        FlightAction.CockpitFovWide => "input.action.cockpit_fov_wide",
+        FlightAction.CockpitFovNormal => "input.action.cockpit_fov_normal",
+        FlightAction.CockpitFovZoom => "input.action.cockpit_fov_zoom",
+        FlightAction.LookLeft => "input.action.look_left",
+        FlightAction.LookRight => "input.action.look_right",
+        FlightAction.LookUp => "input.action.look_up",
+        FlightAction.LookDown => "input.action.look_down",
+        FlightAction.LookCenter => "input.action.look_center",
+        FlightAction.HeadTrackToggle => "input.action.head_track_toggle",
+        _ => string.Empty,
     };
+
+    public static string Label(FlightAction action)
+    {
+        string key = ActionLocaleKey(action);
+        if (key.Length > 0 && LocalizationService.Catalog.ContainsKey(key))
+        {
+            return LocalizationService.Tr(key);
+        }
+
+        return action switch
+        {
+            FlightAction.PitchUp => "Pitch up",
+            FlightAction.PitchDown => "Pitch down",
+            FlightAction.RollLeft => "Roll left",
+            FlightAction.RollRight => "Roll right",
+            FlightAction.RudderLeft => "Rudder left",
+            FlightAction.RudderRight => "Rudder right",
+            FlightAction.ThrottleUp => "Throttle up",
+            FlightAction.ThrottleDown => "Throttle down",
+            FlightAction.Fire => "Fire guns",
+            FlightAction.Brake => "Wheel brakes",
+            FlightAction.BrakeLeft => "Left wheel brake",
+            FlightAction.BrakeRight => "Right wheel brake",
+            FlightAction.Flaps => "Flaps",
+            FlightAction.Gear => "Landing gear",
+            FlightAction.RadiatorUp => "Radiator open",
+            FlightAction.RadiatorDown => "Radiator close",
+            FlightAction.MixtureRich => "Mixture rich",
+            FlightAction.MixtureLean => "Mixture lean",
+            FlightAction.SuperchargerToggle => "Supercharger stage",
+            FlightAction.TrimUp => "Trim nose up",
+            FlightAction.TrimDown => "Trim nose down",
+            FlightAction.TrimAileronLeft => "Trim roll left",
+            FlightAction.TrimAileronRight => "Trim roll right",
+            FlightAction.TrimRudderLeft => "Trim yaw left",
+            FlightAction.TrimRudderRight => "Trim yaw right",
+            FlightAction.TrimReset => "Reset all trim",
+            FlightAction.Camera => "Camera",
+            FlightAction.Extinguish => "Extinguish fire",
+            FlightAction.Feather => "Feather damaged engine",
+            FlightAction.Release => "Release store",
+            FlightAction.Jettison => "Jettison stores",
+            FlightAction.Reset => "Reset flight",
+            FlightAction.CockpitFovWide => "Cockpit FOV wide",
+            FlightAction.CockpitFovNormal => "Cockpit FOV normal",
+            FlightAction.CockpitFovZoom => "Cockpit FOV zoom",
+            FlightAction.LookLeft => "Look left",
+            FlightAction.LookRight => "Look right",
+            FlightAction.LookUp => "Look up",
+            FlightAction.LookDown => "Look down",
+            FlightAction.LookCenter => "Center cockpit view",
+            FlightAction.HeadTrackToggle => "Toggle head tracking",
+            _ => action.ToString(),
+        };
+    }
 }

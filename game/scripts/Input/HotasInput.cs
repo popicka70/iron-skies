@@ -142,71 +142,155 @@ public static class HotasInput
         _ => false,
     };
 
-    public static string AxisLabel(HotasAxis action) => action switch
+    public static string AxisLocaleKey(HotasAxis action) => action switch
     {
-        HotasAxis.Pitch => "Pitch",
-        HotasAxis.Roll => "Roll",
-        HotasAxis.Yaw => "Yaw",
-        HotasAxis.Throttle => "Throttle",
-        HotasAxis.Radiator => "Radiator",
-        HotasAxis.TrimElevator => "Pitch trim",
-        HotasAxis.TrimAileron => "Roll trim",
-        HotasAxis.TrimRudder => "Yaw trim",
-        HotasAxis.Mixture => "Mixture",
-        HotasAxis.Brake => "Brake axis",
-        HotasAxis.BrakeLeft => "Left brake axis",
-        HotasAxis.BrakeRight => "Right brake axis",
-        HotasAxis.CameraYaw => "Camera yaw",
-        HotasAxis.CameraPitch => "Camera pitch",
-        HotasAxis.CockpitFov => "Cockpit FOV",
-        _ => action.ToString(),
+        HotasAxis.Pitch => "input.axis.pitch",
+        HotasAxis.Roll => "input.axis.roll",
+        HotasAxis.Yaw => "input.axis.yaw",
+        HotasAxis.Throttle => "input.axis.throttle",
+        HotasAxis.Radiator => "input.axis.radiator",
+        HotasAxis.TrimElevator => "input.axis.trim_elevator",
+        HotasAxis.TrimAileron => "input.axis.trim_aileron",
+        HotasAxis.TrimRudder => "input.axis.trim_rudder",
+        HotasAxis.Mixture => "input.axis.mixture",
+        HotasAxis.Brake => "input.axis.brake",
+        HotasAxis.BrakeLeft => "input.axis.brake_left",
+        HotasAxis.BrakeRight => "input.axis.brake_right",
+        HotasAxis.CameraYaw => "input.axis.camera_yaw",
+        HotasAxis.CameraPitch => "input.axis.camera_pitch",
+        HotasAxis.CockpitFov => "input.axis.cockpit_fov",
+        _ => string.Empty,
     };
 
-    public static string ButtonLabel(HotasButton action) => action switch
+    public static string AxisLabel(HotasAxis action)
     {
-        HotasButton.PitchUp => "Pitch up",
-        HotasButton.PitchDown => "Pitch down",
-        HotasButton.RollLeft => "Roll left",
-        HotasButton.RollRight => "Roll right",
-        HotasButton.RudderLeft => "Rudder left",
-        HotasButton.RudderRight => "Rudder right",
-        HotasButton.Fire => "Fire guns",
-        HotasButton.Brake => "Wheel brakes",
-        HotasButton.BrakeLeft => "Left wheel brake",
-        HotasButton.BrakeRight => "Right wheel brake",
-        HotasButton.Flaps => "Flaps",
-        HotasButton.Gear => "Landing gear",
-        HotasButton.Camera => "Switch view",
-        HotasButton.CameraLeft => "Camera look left",
-        HotasButton.CameraRight => "Camera look right",
-        HotasButton.CameraUp => "Camera look up",
-        HotasButton.CameraDown => "Camera look down",
-        HotasButton.CameraCenter => "Center cockpit view",
-        HotasButton.ThrottleUp => "Throttle up",
-        HotasButton.ThrottleDown => "Throttle down",
-        HotasButton.RadiatorUp => "Radiator open",
-        HotasButton.RadiatorDown => "Radiator close",
-        HotasButton.MixtureRich => "Mixture rich",
-        HotasButton.MixtureLean => "Mixture lean",
-        HotasButton.SuperchargerToggle => "Supercharger stage",
-        HotasButton.TrimUp => "Trim nose up",
-        HotasButton.TrimDown => "Trim nose down",
-        HotasButton.TrimAileronLeft => "Trim roll left",
-        HotasButton.TrimAileronRight => "Trim roll right",
-        HotasButton.TrimRudderLeft => "Trim yaw left",
-        HotasButton.TrimRudderRight => "Trim yaw right",
-        HotasButton.TrimReset => "Reset all trim",
-        HotasButton.Extinguish => "Extinguish fire",
-        HotasButton.Feather => "Feather damaged engine",
-        HotasButton.Release => "Release store",
-        HotasButton.Jettison => "Jettison stores",
-        HotasButton.Reset => "Reset flight",
-        HotasButton.CockpitFovWide => "Cockpit FOV wide",
-        HotasButton.CockpitFovNormal => "Cockpit FOV normal",
-        HotasButton.CockpitFovZoom => "Cockpit FOV zoom",
-        HotasButton.HeadTrackToggle => "Toggle head tracking",
-        _ => action.ToString(),
+        string key = AxisLocaleKey(action);
+        if (key.Length > 0 && LocalizationService.Catalog.ContainsKey(key))
+        {
+            return LocalizationService.Tr(key);
+        }
+
+        return action switch
+        {
+            HotasAxis.Pitch => "Pitch",
+            HotasAxis.Roll => "Roll",
+            HotasAxis.Yaw => "Yaw",
+            HotasAxis.Throttle => "Throttle",
+            HotasAxis.Radiator => "Radiator",
+            HotasAxis.TrimElevator => "Pitch trim",
+            HotasAxis.TrimAileron => "Roll trim",
+            HotasAxis.TrimRudder => "Yaw trim",
+            HotasAxis.Mixture => "Mixture",
+            HotasAxis.Brake => "Brake axis",
+            HotasAxis.BrakeLeft => "Left brake axis",
+            HotasAxis.BrakeRight => "Right brake axis",
+            HotasAxis.CameraYaw => "Camera yaw",
+            HotasAxis.CameraPitch => "Camera pitch",
+            HotasAxis.CockpitFov => "Cockpit FOV",
+            _ => action.ToString(),
+        };
+    }
+
+    public static string ButtonLocaleKey(HotasButton action) => action switch
+    {
+        HotasButton.PitchUp => "input.action.pitch_up",
+        HotasButton.PitchDown => "input.action.pitch_down",
+        HotasButton.RollLeft => "input.action.roll_left",
+        HotasButton.RollRight => "input.action.roll_right",
+        HotasButton.RudderLeft => "input.action.rudder_left",
+        HotasButton.RudderRight => "input.action.rudder_right",
+        HotasButton.Fire => "input.action.fire",
+        HotasButton.Brake => "input.action.brake",
+        HotasButton.BrakeLeft => "input.action.brake_left",
+        HotasButton.BrakeRight => "input.action.brake_right",
+        HotasButton.Flaps => "input.action.flaps",
+        HotasButton.Gear => "input.action.gear",
+        HotasButton.Camera => "input.action.camera",
+        HotasButton.CameraLeft => "input.action.look_left",
+        HotasButton.CameraRight => "input.action.look_right",
+        HotasButton.CameraUp => "input.action.look_up",
+        HotasButton.CameraDown => "input.action.look_down",
+        HotasButton.CameraCenter => "input.action.look_center",
+        HotasButton.ThrottleUp => "input.action.throttle_up",
+        HotasButton.ThrottleDown => "input.action.throttle_down",
+        HotasButton.RadiatorUp => "input.action.radiator_up",
+        HotasButton.RadiatorDown => "input.action.radiator_down",
+        HotasButton.MixtureRich => "input.action.mixture_rich",
+        HotasButton.MixtureLean => "input.action.mixture_lean",
+        HotasButton.SuperchargerToggle => "input.action.supercharger_toggle",
+        HotasButton.TrimUp => "input.action.trim_up",
+        HotasButton.TrimDown => "input.action.trim_down",
+        HotasButton.TrimAileronLeft => "input.action.trim_aileron_left",
+        HotasButton.TrimAileronRight => "input.action.trim_aileron_right",
+        HotasButton.TrimRudderLeft => "input.action.trim_rudder_left",
+        HotasButton.TrimRudderRight => "input.action.trim_rudder_right",
+        HotasButton.TrimReset => "input.action.trim_reset",
+        HotasButton.Extinguish => "input.action.extinguish",
+        HotasButton.Feather => "input.action.feather",
+        HotasButton.Release => "input.action.release",
+        HotasButton.Jettison => "input.action.jettison",
+        HotasButton.Reset => "input.action.reset",
+        HotasButton.CockpitFovWide => "input.action.cockpit_fov_wide",
+        HotasButton.CockpitFovNormal => "input.action.cockpit_fov_normal",
+        HotasButton.CockpitFovZoom => "input.action.cockpit_fov_zoom",
+        HotasButton.HeadTrackToggle => "input.action.head_track_toggle",
+        _ => string.Empty,
     };
+
+    public static string ButtonLabel(HotasButton action)
+    {
+        string key = ButtonLocaleKey(action);
+        if (key.Length > 0 && LocalizationService.Catalog.ContainsKey(key))
+        {
+            return LocalizationService.Tr(key);
+        }
+
+        return action switch
+        {
+            HotasButton.PitchUp => "Pitch up",
+            HotasButton.PitchDown => "Pitch down",
+            HotasButton.RollLeft => "Roll left",
+            HotasButton.RollRight => "Roll right",
+            HotasButton.RudderLeft => "Rudder left",
+            HotasButton.RudderRight => "Rudder right",
+            HotasButton.Fire => "Fire guns",
+            HotasButton.Brake => "Wheel brakes",
+            HotasButton.BrakeLeft => "Left wheel brake",
+            HotasButton.BrakeRight => "Right wheel brake",
+            HotasButton.Flaps => "Flaps",
+            HotasButton.Gear => "Landing gear",
+            HotasButton.Camera => "Switch view",
+            HotasButton.CameraLeft => "Camera look left",
+            HotasButton.CameraRight => "Camera look right",
+            HotasButton.CameraUp => "Camera look up",
+            HotasButton.CameraDown => "Camera look down",
+            HotasButton.CameraCenter => "Center cockpit view",
+            HotasButton.ThrottleUp => "Throttle up",
+            HotasButton.ThrottleDown => "Throttle down",
+            HotasButton.RadiatorUp => "Radiator open",
+            HotasButton.RadiatorDown => "Radiator close",
+            HotasButton.MixtureRich => "Mixture rich",
+            HotasButton.MixtureLean => "Mixture lean",
+            HotasButton.SuperchargerToggle => "Supercharger stage",
+            HotasButton.TrimUp => "Trim nose up",
+            HotasButton.TrimDown => "Trim nose down",
+            HotasButton.TrimAileronLeft => "Trim roll left",
+            HotasButton.TrimAileronRight => "Trim roll right",
+            HotasButton.TrimRudderLeft => "Trim yaw left",
+            HotasButton.TrimRudderRight => "Trim yaw right",
+            HotasButton.TrimReset => "Reset all trim",
+            HotasButton.Extinguish => "Extinguish fire",
+            HotasButton.Feather => "Feather damaged engine",
+            HotasButton.Release => "Release store",
+            HotasButton.Jettison => "Jettison stores",
+            HotasButton.Reset => "Reset flight",
+            HotasButton.CockpitFovWide => "Cockpit FOV wide",
+            HotasButton.CockpitFovNormal => "Cockpit FOV normal",
+            HotasButton.CockpitFovZoom => "Cockpit FOV zoom",
+            HotasButton.HeadTrackToggle => "Toggle head tracking",
+            _ => action.ToString(),
+        };
+    }
 
     /// <summary>
     /// Maps a <see cref="FlightAction"/> to its corresponding <see cref="HotasButton"/>
@@ -577,10 +661,10 @@ public static class HotasInput
         }
 
         string name = string.IsNullOrEmpty(binding.DeviceName)
-            ? $"Device {binding.DeviceIndex}"
+            ? LocalizationService.Tr("input.device_fmt", binding.DeviceIndex)
             : binding.DeviceName;
-        string suffix = IsAxisAvailable(action) ? "" : " (disconnected)";
-        return $"{name} · axis {binding.AxisIndex + 1}{suffix}";
+        string suffix = IsAxisAvailable(action) ? "" : $" {LocalizationService.Tr("input.disconnected")}";
+        return LocalizationService.Tr("input.axis_fmt", name, binding.AxisIndex + 1) + suffix;
     }
 
     public static string ButtonBindingLabel(HotasButton action)
@@ -588,7 +672,7 @@ public static class HotasInput
         HotasButtonBinding binding = Buttons[action];
         if (!binding.Bound)
         {
-            return "Not bound";
+            return LocalizationService.Tr("input.not_bound");
         }
 
         bool connected = Resolve(
@@ -602,7 +686,7 @@ public static class HotasInput
         HotasButtonBinding binding = Buttons[action];
         if (!binding.Bound)
         {
-            return "Not bound";
+            return LocalizationService.Tr("input.not_bound");
         }
 
         int resolved = Resolve(

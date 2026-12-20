@@ -1182,14 +1182,14 @@ public sealed partial class MapEditorController : Node
             const int Count = 6;
             int next = (((int)_model.SelectedBrush + delta) % Count + Count) % Count;
             _model.SelectedBrush = (GroundBrushKind)next;
-            _statusMessage = $"Brush: {MapEditorModel.DisplayName(_model.SelectedBrush)}";
+            _statusMessage = LocalizationService.Tr("map_editor.status.brush", LocalizedBrushName(_model.SelectedBrush));
         }
         else
         {
             const int Count = 8;
             int next = (((int)_model.SelectedKind + delta) % Count + Count) % Count;
             _model.SelectedKind = (EditorPlaceableKind)next;
-            _statusMessage = $"Object: {MapEditorModel.DisplayName(_model.SelectedKind)}";
+            _statusMessage = LocalizationService.Tr("map_editor.status.object", LocalizedPlaceableName(_model.SelectedKind));
         }
 
         SyncToolbarState();
@@ -1237,9 +1237,9 @@ public sealed partial class MapEditorController : Node
         row.AddThemeConstantOverride("separation", 6);
         _topPanel.AddChild(row);
 
-        _placeBtn = AddToolbarButton(row, "Place [1]", () => SelectTool(MapEditorTool.PlaceObject));
-        _removeBtn = AddToolbarButton(row, "Remove [2]", () => SelectTool(MapEditorTool.RemoveObject));
-        _paintBtn = AddToolbarButton(row, "Paint [3]", () => SelectTool(MapEditorTool.PaintGround));
+        _placeBtn = AddToolbarButton(row, LocalizationService.Tr("map_editor.tool.place"), () => SelectTool(MapEditorTool.PlaceObject));
+        _removeBtn = AddToolbarButton(row, LocalizationService.Tr("map_editor.tool.remove"), () => SelectTool(MapEditorTool.RemoveObject));
+        _paintBtn = AddToolbarButton(row, LocalizationService.Tr("map_editor.tool.paint"), () => SelectTool(MapEditorTool.PaintGround));
 
         _paletteOption = new OptionButton
         {
@@ -1252,7 +1252,7 @@ public sealed partial class MapEditorController : Node
         _paramMinusBtn = AddToolbarButton(row, "-", () => AdjustPrimaryParam(-1), minWidth: 32.0f);
         _paramLabel = new Label
         {
-            Text = "Yaw 0°",
+            Text = LocalizationService.Tr("map_editor.param.yaw", "0"),
             CustomMinimumSize = new Vector2(88.0f, 0.0f),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -1260,10 +1260,10 @@ public sealed partial class MapEditorController : Node
         row.AddChild(_paramLabel);
         _paramPlusBtn = AddToolbarButton(row, "+", () => AdjustPrimaryParam(+1), minWidth: 32.0f);
 
-        _undoBtn = AddToolbarButton(row, "Undo", PerformUndo);
-        _redoBtn = AddToolbarButton(row, "Redo", PerformRedo);
-        _saveBtn = AddToolbarButton(row, "Save", () => SaveDeltas(includeCheckpoint: true));
-        _clearBtn = AddToolbarButton(row, "Clear", PerformClear);
+        _undoBtn = AddToolbarButton(row, LocalizationService.Tr("map_editor.undo"), PerformUndo);
+        _redoBtn = AddToolbarButton(row, LocalizationService.Tr("map_editor.redo"), PerformRedo);
+        _saveBtn = AddToolbarButton(row, LocalizationService.Tr("map_editor.save"), () => SaveDeltas(includeCheckpoint: true));
+        _clearBtn = AddToolbarButton(row, LocalizationService.Tr("map_editor.clear"), PerformClear);
 
         _statusPanel = new PanelContainer
         {
@@ -1281,7 +1281,7 @@ public sealed partial class MapEditorController : Node
 
         _statusLabel = new Label
         {
-            Text = "MAP EDITOR",
+            Text = LocalizationService.Tr("map_editor.title"),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -1311,12 +1311,12 @@ public sealed partial class MapEditorController : Node
         if (_model.ActiveTool == MapEditorTool.PaintGround)
         {
             _model.SelectedBrush = (GroundBrushKind)index;
-            _statusMessage = $"Brush: {MapEditorModel.DisplayName(_model.SelectedBrush)}";
+            _statusMessage = LocalizationService.Tr("map_editor.status.brush", LocalizedBrushName(_model.SelectedBrush));
         }
         else
         {
             _model.SelectedKind = (EditorPlaceableKind)index;
-            _statusMessage = $"Object: {MapEditorModel.DisplayName(_model.SelectedKind)}";
+            _statusMessage = LocalizationService.Tr("map_editor.status.object", LocalizedPlaceableName(_model.SelectedKind));
         }
 
         UpdateCursorVisuals();
@@ -1344,31 +1344,32 @@ public sealed partial class MapEditorController : Node
             _paintBtn.AddThemeColorOverride(
                 "font_color", _model.ActiveTool == MapEditorTool.PaintGround ? activeCol : normalCol);
 
+            SyncToolbarLocalizedLabels();
             _paletteOption.Clear();
             if (_model.ActiveTool == MapEditorTool.PaintGround)
             {
                 for (int i = 0; i <= (int)GroundBrushKind.Grass; i++)
                 {
-                    _paletteOption.AddItem(MapEditorModel.DisplayName((GroundBrushKind)i), i);
+                    _paletteOption.AddItem(LocalizedBrushName((GroundBrushKind)i), i);
                 }
 
                 _paletteOption.Select((int)_model.SelectedBrush);
-                _paramLabel.Text = FormattableString.Invariant($"Rad {_model.BrushRadiusMeters:F0}m");
+                _paramLabel.Text = LocalizationService.Tr("map_editor.param.rad", _model.BrushRadiusMeters.ToString("F0", CultureInfo.InvariantCulture));
             }
             else
             {
                 for (int i = 0; i <= (int)EditorPlaceableKind.Barricade; i++)
                 {
-                    _paletteOption.AddItem(MapEditorModel.DisplayName((EditorPlaceableKind)i), i);
+                    _paletteOption.AddItem(LocalizedPlaceableName((EditorPlaceableKind)i), i);
                 }
 
                 _paletteOption.Select((int)_model.SelectedKind);
-                _paramLabel.Text = FormattableString.Invariant($"Yaw {_model.BrushYawDeg:F0}°");
+                _paramLabel.Text = LocalizationService.Tr("map_editor.param.yaw", _model.BrushYawDeg.ToString("F0", CultureInfo.InvariantCulture));
             }
 
             _undoBtn.Disabled = !_model.CanUndo;
             _redoBtn.Disabled = !_model.CanRedo;
-            _saveBtn.Text = _model.IsDirty ? "Save*" : "Save";
+            _saveBtn.Text = _model.IsDirty ? LocalizationService.Tr("map_editor.save_dirty") : LocalizationService.Tr("map_editor.save");
         }
         finally
         {
@@ -1383,12 +1384,6 @@ public sealed partial class MapEditorController : Node
             return;
         }
 
-        string activeItem = _model.ActiveTool == MapEditorTool.PaintGround
-            ? MapEditorModel.DisplayName(_model.SelectedBrush)
-            : MapEditorModel.DisplayName(_model.SelectedKind);
-        string dirtyStr = _model.IsDirty ? "Unsaved*" : "Saved";
-
-        _statusLabel.Text = FormattableString.Invariant(
-            $"MAP EDITOR  |  {MapEditorModel.DisplayName(_model.ActiveTool)}: {activeItem}  |  E {_hoverEast:F0} N {_hoverNorth:F0} ({_hoverElev:F1}m)  |  Obj {_model.ObjectCount} · Patches {_model.GroundPatchCount}  |  {dirtyStr}  |  {_statusMessage}  |  LMB Apply · RMB Orbit · WASD Pan · Q/E Param · Ctrl+Z/Y/S");
+        _statusLabel.Text = FormatLocalizedStatusBar();
     }
 }

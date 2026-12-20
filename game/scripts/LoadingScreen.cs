@@ -22,14 +22,14 @@ public sealed partial class LoadingScreen : CanvasLayer
     private const string FontPath = "res://assets/fonts/BlackOpsOne-Regular.ttf";
     private const string FallbackFontPath = "res://assets/fonts/NotoSans-Regular.ttf";
 
-    private static readonly string[] Tips =
+    private static readonly string[] TipKeys =
     {
-        "Press Print Screen (or F12) to save a screenshot.",
-        "Trim for level flight: a trimmed aircraft is a steadier gun platform.",
-        "Watch your six. Most pilots shot down never saw their attacker.",
-        "Energy is life: trade height for speed, never both at once.",
-        "Short bursts at close range save ammunition and hit harder.",
-        "Mind the engine temperatures on a long climb.",
+        "loading.tip.0",
+        "loading.tip.1",
+        "loading.tip.2",
+        "loading.tip.3",
+        "loading.tip.4",
+        "loading.tip.5",
     };
 
     private Control _root = null!;
@@ -179,7 +179,7 @@ public sealed partial class LoadingScreen : CanvasLayer
         _headline.Text = headline;
         _detail.Text = detail;
         _detail.Visible = detail.Length > 0;
-        _tip.Text = Tips[(int)(Time.GetTicksMsec() / 1000 % (ulong)Tips.Length)];
+        _tip.Text = LocalizationService.Tr(TipKeys[(int)(Time.GetTicksMsec() / 1000 % (ulong)TipKeys.Length)]);
         _root.Modulate = Colors.White;
         _root.Visible = true;
     }

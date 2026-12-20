@@ -43,6 +43,7 @@ public sealed partial class InGameMenu : CanvasLayer
 
     private HSlider _volumeSlider = null!;
     private CheckButton _fullscreenCheck = null!;
+    private Label _graphicsQualityLabel = null!;
     private OptionButton _graphicsQualityOption = null!;
     private Label _antiAliasingLabel = null!;
     private OptionButton _antiAliasingOption = null!;
@@ -64,6 +65,8 @@ public sealed partial class InGameMenu : CanvasLayer
     private CheckButton _visualCaptionsCheck = null!;
     private HSlider _uiTextScaleSlider = null!;
     private OptionButton _languageOption = null!;
+    private Label _radioLanguageLabel = null!;
+    private OptionButton _radioLanguageOption = null!;
     private Label _diagHeaderLabel = null!;
     private CheckButton _crashReportingCheck = null!;
     private CheckButton _autoUpdateCheck = null!;
@@ -429,17 +432,12 @@ public sealed partial class InGameMenu : CanvasLayer
         _settingsFocusControls.Add(_frameRateCapOption);
 
         // Graphics quality
-        var qualityLabel = new Label { Text = "Graphics quality" };
-        RegisterFontScale(qualityLabel, 14);
-        body.AddChild(qualityLabel);
+        _graphicsQualityLabel = new Label { Text = LocalizationService.Tr("settings.graphics_quality") };
+        RegisterFontScale(_graphicsQualityLabel, 14);
+        body.AddChild(_graphicsQualityLabel);
         _graphicsQualityOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
         RegisterFontScale(_graphicsQualityOption, 14);
-        foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
-        {
-            int idx = _graphicsQualityOption.ItemCount;
-            _graphicsQualityOption.AddItem(GraphicsQualityModel.DisplayName(preset));
-            _graphicsQualityOption.SetItemMetadata(idx, (int)preset);
-        }
+        PopulateGraphicsQualityOptions();
         _graphicsQualityOption.ItemSelected += index =>
         {
             if (_syncingSettings) return;
@@ -708,6 +706,24 @@ public sealed partial class InGameMenu : CanvasLayer
         body.AddChild(_languageOption);
         _settingsFocusControls.Add(_languageOption);
 
+        _radioLanguageLabel = new Label { Text = LocalizationService.Tr("settings.radio_language") };
+        RegisterFontScale(_radioLanguageLabel, 14);
+        body.AddChild(_radioLanguageLabel);
+        _radioLanguageOption = new OptionButton { CustomMinimumSize = new Vector2(0.0f, 32.0f) };
+        RegisterFontScale(_radioLanguageOption, 14);
+        PopulateRadioLanguageOptions();
+        _radioLanguageOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            string code = _radioLanguageOption.GetItemMetadata((int)index).AsString();
+            GameSettings.RadioLanguage = RadioCommsLanguageResolver.NormalizeSetting(code);
+            GameSettings.Save();
+            LocalizationService.SetRadioLanguage(GameSettings.RadioLanguage);
+            SettingsChanged?.Invoke();
+        };
+        body.AddChild(_radioLanguageOption);
+        _settingsFocusControls.Add(_radioLanguageOption);
+
         _diagHeaderLabel = new Label { Text = LocalizationService.Tr("settings.diagnostics_section") };
         RegisterFontScale(_diagHeaderLabel, 12);
         _diagHeaderLabel.AddThemeColorOverride("font_color", new Color(0.65f, 0.78f, 0.72f));
@@ -877,216 +893,10 @@ public sealed partial class InGameMenu : CanvasLayer
             _uiTextScaleSlider.Value = GameSettings.UiTextScale;
             _uiTextScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.UiTextScale * 100.0f)}%";
             SelectLanguageOption(LocalizationService.CurrentLanguage);
+            SelectRadioLanguageOption(GameSettings.RadioLanguage);
             _crashReportingCheck.ButtonPressed = GameSettings.CrashReportingEnabled;
             _autoUpdateCheck.ButtonPressed = GameSettings.AutoUpdateCheckEnabled;
             _diagnosticStatusLabel.Text = "";
-        }
-        finally
-        {
-            _syncingSettings = false;
-        }
-    }
-
-    private void PopulateColorVisionOptions()
-    {
-        if (_colorVisionOption is null)
-        {
-            return;
-        }
-
-        _colorVisionOption.Clear();
-        foreach (ColorVisionMode mode in Enum.GetValues<ColorVisionMode>())
-        {
-            int idx = _colorVisionOption.ItemCount;
-            _colorVisionOption.AddItem(LocalizationService.ColorVisionDisplayName(mode));
-            _colorVisionOption.SetItemMetadata(idx, (int)mode);
-        }
-
-        _colorVisionOption.Selected = (int)GameSettings.ColorVision;
-    }
-
-    private void PopulateVsyncOptions()
-    {
-        bool wasSyncing = _syncingSettings;
-        _syncingSettings = true;
-        _vsyncOption.Clear();
-        foreach (DisplayVsyncMode mode in DisplayPacingModel.VsyncModes)
-        {
-            int idx = _vsyncOption.ItemCount;
-            _vsyncOption.AddItem(LocalizationService.Tr(
-                "settings.vsync." + DisplayPacingModel.ToConfigString(mode)));
-            _vsyncOption.SetItemMetadata(idx, (int)mode);
-        }
-        _vsyncOption.Selected = (int)GameSettings.VsyncMode;
-        _syncingSettings = wasSyncing;
-    }
-
-    private void PopulateFrameRateCapOptions()
-    {
-        bool wasSyncing = _syncingSettings;
-        _syncingSettings = true;
-        _frameRateCapOption.Clear();
-        foreach (FrameRateCapSetting cap in DisplayPacingModel.FrameRateCaps)
-        {
-            int idx = _frameRateCapOption.ItemCount;
-            _frameRateCapOption.AddItem(LocalizationService.Tr(
-                "settings.frame_rate_cap." + DisplayPacingModel.ToConfigString(cap)));
-            _frameRateCapOption.SetItemMetadata(idx, (int)cap);
-        }
-        _frameRateCapOption.Selected = (int)GameSettings.FrameRateCap;
-        _syncingSettings = wasSyncing;
-    }
-
-    private void PopulateAntiAliasingOptions()
-    {
-        bool wasSyncing = _syncingSettings;
-        _syncingSettings = true;
-        _antiAliasingOption.Clear();
-        foreach (GraphicsAntiAliasingSetting setting in GraphicsQualityModel.AntiAliasingSettings)
-        {
-            int idx = _antiAliasingOption.ItemCount;
-            _antiAliasingOption.AddItem(LocalizationService.Tr(
-                "settings.anti_aliasing." + GraphicsQualityModel.ToConfigString(setting)));
-            _antiAliasingOption.SetItemMetadata(idx, (int)setting);
-        }
-        _antiAliasingOption.Selected = (int)GameSettings.AntiAliasing;
-        _syncingSettings = wasSyncing;
-    }
-
-    private void PopulateCockpitFovModeOptions()
-    {
-        if (_cockpitFovModeOption is null)
-        {
-            return;
-        }
-
-        _cockpitFovModeOption.Clear();
-        _cockpitFovModeOption.AddItem(LocalizationService.Tr("settings.cockpit_fov_presets"));
-        _cockpitFovModeOption.SetItemMetadata(0, (int)CockpitFovMode.Presets);
-        _cockpitFovModeOption.AddItem(LocalizationService.Tr("settings.cockpit_fov_axis"));
-        _cockpitFovModeOption.SetItemMetadata(1, (int)CockpitFovMode.JoystickAxis);
-        _cockpitFovModeOption.Selected = (int)GameSettings.CockpitFovControlMode;
-    }
-
-    private void PopulateLanguageOptions()
-    {
-        if (_languageOption is null)
-        {
-            return;
-        }
-
-        _languageOption.Clear();
-        IReadOnlyList<LocaleDescriptor> locales = LocalizationService.AvailableLocales;
-        for (int i = 0; i < locales.Count; i++)
-        {
-            _languageOption.AddItem(locales[i].DisplayLabel);
-            _languageOption.SetItemMetadata(i, locales[i].Code);
-        }
-
-        SelectLanguageOption(LocalizationService.CurrentLanguage);
-    }
-
-    private void SelectLanguageOption(string languageCode)
-    {
-        if (_languageOption is null || _languageOption.ItemCount == 0)
-        {
-            return;
-        }
-
-        string resolved = LocalizationService.Catalog.ResolveAvailableCode(languageCode);
-        for (int i = 0; i < _languageOption.ItemCount; i++)
-        {
-            if (string.Equals(_languageOption.GetItemMetadata(i).AsString(), resolved, StringComparison.Ordinal))
-            {
-                _languageOption.Selected = i;
-                return;
-            }
-        }
-
-        _languageOption.Selected = 0;
-    }
-
-    private void OnLanguageChanged()
-    {
-        ApplyLocalizedTexts();
-    }
-
-    private void ApplyLocalizedTexts()
-    {
-        if (_root is null)
-        {
-            return;
-        }
-
-        _syncingSettings = true;
-        try
-        {
-            _titleLabel.Text = _kind == MenuKind.SinglePlayer
-                ? LocalizationService.Tr("pause.title_single")
-                : LocalizationService.Tr("pause.title_multiplayer");
-            _subtitleLabel.Text = _kind == MenuKind.SinglePlayer
-                ? LocalizationService.Tr("pause.subtitle_single")
-                : LocalizationService.Tr("pause.subtitle_multiplayer");
-            _continueButton.Text = LocalizationService.Tr("pause.continue");
-            if (_sortieDebriefButton is not null)
-            {
-                _sortieDebriefButton.Text = LocalizationService.Tr("pause.sortie_debrief");
-            }
-            if (_restartButton is not null)
-            {
-                _restartButton.Text = LocalizationService.Tr("pause.restart_mission");
-            }
-            if (_changeFlightButton is not null)
-            {
-                _changeFlightButton.Text = LocalizationService.Tr("pause.change_mission");
-            }
-            if (_mapEditorButton is not null)
-            {
-                _mapEditorButton.Text = LocalizationService.Tr("pause.map_editor");
-            }
-            if (_leaveServerButton is not null)
-            {
-                _leaveServerButton.Text = LocalizationService.Tr("pause.leave_server");
-            }
-
-            _settingsButton.Text = LocalizationService.Tr("pause.settings");
-            _mainMenuButton.Text = LocalizationService.Tr("pause.main_menu");
-            _exitGameButton.Text = LocalizationService.Tr("pause.exit_game");
-
-            _confirmHeading.Text = LocalizationService.Tr("pause.confirm_heading");
-            _confirmYesButton.Text = LocalizationService.Tr("pause.yes");
-            _confirmNoButton.Text = LocalizationService.Tr("pause.no");
-
-            _settingsTitleLabel.Text = LocalizationService.Tr("settings.pause_title");
-            _volLabel.Text = LocalizationService.Tr("settings.master_volume");
-            _fullscreenCheck.Text = LocalizationService.Tr("settings.fullscreen");
-            _cockpitFovModeLabel.Text = LocalizationService.Tr("settings.cockpit_fov_control");
-            PopulateCockpitFovModeOptions();
-            _antiAliasingLabel.Text = LocalizationService.Tr("settings.anti_aliasing");
-            PopulateAntiAliasingOptions();
-            RefreshAircraftVisibilityLocalization();
-            _vsyncLabel.Text = LocalizationService.Tr("settings.vsync");
-            PopulateVsyncOptions();
-            _frameRateCapLabel.Text = LocalizationService.Tr("settings.frame_rate_cap");
-            PopulateFrameRateCapOptions();
-            _headTrackingEnabledCheck.Text = LocalizationService.Tr("settings.head_tracking_enabled");
-            _headTrackingPortLabel.Text = LocalizationService.Tr("settings.head_tracking_port");
-            _headTracking6DofCheck.Text = LocalizationService.Tr("settings.head_tracking_6dof");
-            _cockpitCameraShakeCheck.Text = LocalizationService.Tr("settings.cockpit_camera_shake");
-            _armoredGlassRefractionCheck.Text = LocalizationService.Tr("settings.armored_glass_refraction");
-            _hudScaleLabel.Text = LocalizationService.Tr("settings.hud_scale");
-            _colorVisionLabel.Text = LocalizationService.Tr("settings.color_vision_mode");
-            PopulateColorVisionOptions();
-            _highContrastCheck.Text = LocalizationService.Tr("settings.hud_high_contrast");
-            _visualCaptionsCheck.Text = LocalizationService.Tr("settings.visual_captions");
-            _textScaleLabel.Text = LocalizationService.Tr("settings.ui_text_scale");
-            _languageLabel.Text = LocalizationService.Tr("settings.language");
-            SelectLanguageOption(LocalizationService.CurrentLanguage);
-            _diagHeaderLabel.Text = LocalizationService.Tr("settings.diagnostics_section");
-            _crashReportingCheck.Text = LocalizationService.Tr("settings.crash_reporting");
-            _autoUpdateCheck.Text = LocalizationService.Tr("settings.auto_update_check");
-            _exportDiagnosticButton.Text = LocalizationService.Tr("settings.export_diagnostic_bundle");
-            _settingsBackButton.Text = LocalizationService.Tr("menu.back");
         }
         finally
         {
