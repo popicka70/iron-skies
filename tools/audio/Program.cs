@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using System.Globalization;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
 using IronSkies.Game;
+using IronSkies.Game.World;
 
 const int rate = EngineSynth.Rate;
 const int block = rate / 60;
@@ -194,9 +197,14 @@ switch (args)
             + $"peak={m.MasterPeak:F4} ({m.MasterPeakDbfs:F2} dBFS) clipped={m.ClippedSamples}; allocated=0 B; checksum={sum:F3}");
         return 0;
     }
+    case ["detonation", var output]:
+    {
+        RenderDetonationMatrix(output);
+        return 0;
+    }
     default:
         Console.Error.WriteLine("From the repo root: dotnet run -c Release --project tools/audio -- "
-            + "render OUT [--engine-roar-off] | tone ID PREFIX RPM LOAD SPEED_M_S ALT_M | bench [--engine-roar-off] | bench-soundscape");
+            + "render OUT [--engine-roar-off] | tone ID PREFIX RPM LOAD SPEED_M_S ALT_M | bench [--engine-roar-off] | bench-soundscape | detonation OUT");
         return 2;
 }
 
@@ -238,11 +246,116 @@ static double Ease(double t, double a, double b)
     return x * x * (3 - 2 * x);
 }
 
+static void RenderDetonationMatrix(string outputDir)
+{
+    Directory.CreateDirectory(outputDir);
+    int detRate = DetonationAudioSynth.Rate;
+    const double leadInSec = 0.05;
+    int leadInFrames = (int)Math.Round(leadInSec * detRate);
+    Console.WriteLine($"Rendering detonation acoustic matrix at {detRate} Hz -> {outputDir}");
+
+    var sc50 = new DetonationEvent(Vec3.Zero, 10.0, 25.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Aluminized, ImpactMediumKind.SoilGrass);
+    var gp500 = new DetonationEvent(Vec3.Zero, 15.0, 68.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.SoilGrass);
+    var hc4000 = new DetonationEvent(Vec3.Zero, 42.0, 1360.0, WarheadClass.HighCapacity, ExplosiveFillerKind.Amatol, ImpactMediumKind.SoilGrass);
+    var gp500Water = new DetonationEvent(Vec3.Zero, 15.0, 68.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.Water);
+    var gp500Urban = new DetonationEvent(Vec3.Zero, 15.0, 68.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.UrbanStructure);
+    var gp500Buried = new DetonationEvent(Vec3.Zero, 15.0, 68.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.SoilGrass, IsBuriedOrInterior: true);
+    var fuelTank = new DetonationEvent(Vec3.Zero, 12.0, 0.0, WarheadClass.FuelTank, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.SoilGrass, FuelMassKg: 180.0, EventKind: DetonationEventKind.FuelDeflagration);
+    var thermite = new DetonationEvent(Vec3.Zero, 8.0, 0.0, WarheadClass.IncendiaryThermite, ExplosiveFillerKind.ThermiteMagnesium, ImpactMediumKind.SoilGrass);
+
+    RenderSingle("sc50-150m.wav", sc50, 150.0, 0.0, false, 1.0, 4.5);
+    RenderSingle("gp500-80m.wav", gp500, 80.0, 0.0, false, 1.0, 4.5);
+    RenderSingle("gp500-300m.wav", gp500, 300.0, 0.0, false, 1.0, 4.5);
+    RenderSingle("gp500-1000m.wav", gp500, 1000.0, 0.0, false, 1.0, 5.0);
+    RenderSingle("gp500-3500m.wav", gp500, 3500.0, 0.0, false, 1.0, 5.5);
+    RenderSingle("gp500-300m-cockpit-closed.wav", gp500, 300.0, 0.0, true, 0.0, 4.5);
+    RenderSingle("gp500-300m-cockpit-open.wav", gp500, 300.0, 0.0, true, 1.0, 4.5);
+    RenderSingle("hc4000-300m.wav", hc4000, 300.0, 0.0, false, 1.0, 6.5);
+    RenderSingle("hc4000-1500m.wav", hc4000, 1500.0, 0.0, false, 1.0, 6.5);
+    RenderSingle("gp500-250m-water.wav", gp500Water, 250.0, 0.0, false, 1.0, 5.5);
+    RenderSingle("gp500-250m-urban.wav", gp500Urban, 250.0, 0.0, false, 1.0, 5.0);
+    RenderSingle("gp500-250m-buried.wav", gp500Buried, 250.0, 0.0, false, 1.0, 4.5);
+    RenderSingle("fuel-200m.wav", fuelTank, 200.0, 0.0, false, 1.0, 5.0);
+    RenderSingle("thermite-200m.wav", thermite, 200.0, 0.0, false, 1.0, 4.5);
+    RenderStick12("stick12-350m.wav", gp500);
+
+    void RenderSingle(string name, DetonationEvent evt, double distM, double panOffset, bool cockpit, double canopyOpen, double durationSec)
+    {
+        var synth = new DetonationAudioSynth();
+        synth.SetListenerContext(cockpit, canopyOpen);
+        DetonationFxProfile profile = DetonationFxModel.Compute(in evt, 0.65);
+        Vec3 rel = new Vec3(distM * panOffset, 0.0, distM * Math.Sqrt(Math.Max(0.0, 1.0 - panOffset * panOffset)));
+        double delaySec = synth.Trigger(in evt, in profile, rel, Vec3.UnitX);
+        int skipFrames = delaySec > 0.0 ? (int)Math.Floor(delaySec * detRate) : 0;
+        for (int i = 0; i < skipFrames; i++)
+            synth.Next(out _, out _);
+
+        int totalFrames = (int)Math.Round(durationSec * detRate);
+        using var wav = new WaveFile(Path.Combine(outputDir, name), totalFrames, detRate);
+        for (int i = 0; i < leadInFrames && i < totalFrames; i++)
+            wav.Frame(0.0f, 0.0f);
+        for (int i = leadInFrames; i < totalFrames; i++)
+        {
+            synth.Next(out float l, out float r);
+            wav.Frame(l, r);
+        }
+        Console.WriteLine($"  {name} (delay_skipped={delaySec:F3}s, dur={durationSec:F1}s)");
+    }
+
+    void RenderStick12(string name, DetonationEvent evt)
+    {
+        const int count = 12;
+        const double cadenceSec = 0.42;
+        const double recordSec = 7.5;
+        var synth = new DetonationAudioSynth();
+        synth.SetListenerContext(false, 1.0);
+        DetonationFxProfile profile = DetonationFxModel.Compute(in evt, 0.65);
+
+        var rels = new Vec3[count];
+        var delays = new double[count];
+        double maxDelay = 0.0;
+        for (int k = 0; k < count; k++)
+        {
+            double frac = k / (double)(count - 1);
+            double dist = 280.0 + 170.0 * frac;
+            double pan = -0.80 + 1.60 * frac;
+            rels[k] = new Vec3(dist * pan, 0.0, dist * Math.Sqrt(Math.Max(0.0, 1.0 - pan * pan)));
+            delays[k] = dist / DetonationAudioSynth.SpeedOfSoundMs;
+            if (delays[k] > maxDelay) maxDelay = delays[k];
+        }
+
+        int[] triggerFrame = new int[count];
+        for (int k = 0; k < count; k++)
+        {
+            double tArr = maxDelay + leadInSec + k * cadenceSec;
+            double tTrig = Math.Max(0.0, tArr - delays[k]);
+            triggerFrame[k] = (int)Math.Round(tTrig * detRate);
+        }
+
+        int startRecordFrame = (int)Math.Round(maxDelay * detRate);
+        int recordFrames = (int)Math.Round(recordSec * detRate);
+        int totalSimFrames = startRecordFrame + recordFrames;
+        using var wav = new WaveFile(Path.Combine(outputDir, name), recordFrames, detRate);
+        for (int frame = 0; frame < totalSimFrames; frame++)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                if (triggerFrame[k] == frame)
+                    synth.Trigger(in evt, in profile, rels[k], Vec3.UnitX);
+            }
+            synth.Next(out float l, out float r);
+            if (frame >= startRecordFrame)
+                wav.Frame(l, r);
+        }
+        Console.WriteLine($"  {name} (12x bombs, cadence={cadenceSec:F2}s, dur={recordSec:F1}s)");
+    }
+}
+
 sealed class WaveFile : IDisposable
 {
     private readonly BinaryWriter _file;
 
-    public WaveFile(string path, int frames)
+    public WaveFile(string path, int frames, int sampleRate = EngineSynth.Rate)
     {
         _file = new BinaryWriter(File.Create(path));
         _file.Write("RIFF"u8);
@@ -251,8 +364,8 @@ sealed class WaveFile : IDisposable
         _file.Write(16);
         _file.Write((short)1);
         _file.Write((short)2);
-        _file.Write(EngineSynth.Rate);
-        _file.Write(EngineSynth.Rate * 4);
+        _file.Write(sampleRate);
+        _file.Write(sampleRate * 4);
         _file.Write((short)4);
         _file.Write((short)16);
         _file.Write("data"u8);
