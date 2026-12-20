@@ -149,8 +149,7 @@ clean configuration):
   fitted to the 2,000 hp military/take-off rating; separate normal-rated
   (1,625 hp) and cruise ratings are represented by throttle modulation.
 - **Inertia & recoil gas factor** are engineering estimates.
-- **Takeoff golden distance** in `tests/data/takeoff_goldens.json` will be
-  recorded once `p47b_lod0.glb` and C# integration are merged and Godot
-  headless `--takeoff-test --aircraft p47b` runs on the integrated tree.
+- **Takeoff golden distance** recorded in `tests/data/takeoff_goldens.json`:
+  `929.0 m` (`29 s`, `55.6 m/s`), `tick = 7123`, `hash = 60F8D4AA8CE8ACD9`.
 - **2D cockpit overlay** (`CockpitPanel.cs`) uses imperial units (MPH/FT/RPM),
   which is historically accurate for USAAF P-47B operations.
