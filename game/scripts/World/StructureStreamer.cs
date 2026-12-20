@@ -457,7 +457,7 @@ public sealed partial class StructureStreamer : Node3D
         _cellCatalog.ForEachSharedKey((_, entries) => WarnConflictingSharedKey(_regions, entries, "cell"));
         _blockCatalog.ForEachSharedKey((_, entries) => WarnConflictingSharedKey(_regions, entries, "block"));
 
-        LoadingScreen.Step("Placing towns and structures: landmarks");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.structures_landmarks"));
         _landmarkData = LandmarkPrecinctData.Load();
         foreach (Region region in regions)
         {
@@ -467,7 +467,7 @@ public sealed partial class StructureStreamer : Node3D
         if (Precincts.Count > 0)
             GD.Print($"Structures: {Precincts.Count} authored visual precinct(s)");
 
-        LoadingScreen.Step("Placing towns and structures: building kit");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.structures_kit"));
         _kit = StructureKit.BuildAll();
         _kitTriangles = new int[_kit.Length];
         for (int i = 0; i < _kit.Length; i++)
@@ -504,7 +504,7 @@ public sealed partial class StructureStreamer : Node3D
 
         InitSurfaceLayout();
         VerifyBufferLayout();
-        LoadingScreen.Step("Placing towns and structures: warm-up");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.structures_warmup"));
         WarmUp();
 
         _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "structures-io" };

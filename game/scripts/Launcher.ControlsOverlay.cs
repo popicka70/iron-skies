@@ -106,6 +106,7 @@ public sealed partial class Launcher : Control
                 CustomMinimumSize = new Vector2(96.0f, 0.0f),
                 SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
             };
+            _hotasAxisLabels[action] = label;
             row.AddChild(label);
 
             var bind = new Button
@@ -172,6 +173,7 @@ public sealed partial class Launcher : Control
                 CustomMinimumSize = new Vector2(96.0f, 0.0f),
                 SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
             };
+            _hotasButtonLabels[action] = label;
             row.AddChild(label);
 
             var bind = new Button
@@ -493,6 +495,7 @@ public sealed partial class Launcher : Control
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
             };
+            _keyActionLabels[action] = actionLabel;
             RegisterFontScale(actionLabel, 14);
             grid.AddChild(actionLabel);
 

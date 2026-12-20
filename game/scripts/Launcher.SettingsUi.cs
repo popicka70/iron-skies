@@ -603,6 +603,37 @@ public sealed partial class Launcher : Control
             LocalizationService.SetLanguage(GameSettings.Language);
         };
         languageRow.AddChild(_languageOption);
+
+        // Row 7b: Radio / ATC language
+        var radioLanguageRow = new HBoxContainer();
+        radioLanguageRow.AddThemeConstantOverride("separation", 16);
+        content.AddChild(radioLanguageRow);
+
+        _settingsRadioLanguageLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.radio_language"),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            CustomMinimumSize = new Vector2(120.0f, 0.0f),
+        };
+        RegisterFontScale(_settingsRadioLanguageLabel, 13);
+        radioLanguageRow.AddChild(_settingsRadioLanguageLabel);
+
+        _radioLanguageOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_radioLanguageOption, 14);
+        PopulateRadioLanguageOptions();
+        _radioLanguageOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            string code = _radioLanguageOption.GetItemMetadata((int)index).AsString();
+            GameSettings.RadioLanguage = RadioCommsLanguageResolver.NormalizeSetting(code);
+            GameSettings.Save();
+            LocalizationService.SetRadioLanguage(GameSettings.RadioLanguage);
+        };
+        radioLanguageRow.AddChild(_radioLanguageOption);
     }
 
     private void BuildSettingsDiagnosticsAndBindingsSection(VBoxContainer content)
@@ -721,6 +752,7 @@ public sealed partial class Launcher : Control
             _colorVisionOption,
             _highContrastCheck,
             _languageOption,
+            _radioLanguageOption,
             _crashReportingCheck,
             _exportDiagnosticButton,
             _settingsHotasButton,
@@ -776,7 +808,7 @@ public sealed partial class Launcher : Control
         _settingsKeysButton.FocusNeighborBottom = _settingsBackButton.GetPath();
 
         _autoUpdateCheck.FocusMode = FocusModeEnum.All;
-        _autoUpdateCheck.FocusNeighborTop = _languageOption.GetPath();
+        _autoUpdateCheck.FocusNeighborTop = _radioLanguageOption.GetPath();
         _autoUpdateCheck.FocusNeighborBottom = _exportDiagnosticButton.GetPath();
     }
 
@@ -818,6 +850,7 @@ public sealed partial class Launcher : Control
             _uiTextScaleSlider.Value = GameSettings.UiTextScale;
             _uiTextScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.UiTextScale * 100.0f)}%";
             SelectLanguageOption(LocalizationService.CurrentLanguage);
+            SelectRadioLanguageOption(GameSettings.RadioLanguage);
             _crashReportingCheck.ButtonPressed = GameSettings.CrashReportingEnabled;
             _autoUpdateCheck.ButtonPressed = GameSettings.AutoUpdateCheckEnabled;
             _diagnosticStatusLabel.Text = "";

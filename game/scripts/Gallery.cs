@@ -157,6 +157,7 @@ public sealed partial class Gallery : Node3D
         AircraftVisual.MergeEnabled = !HasFlag("--no-merge");
         GameSettings.Load();
         GameSettings.ApplyCommandLineOverrides(OS.GetCmdlineUserArgs());
+        LocalizationService.ApplyFromSettings();
 
         _shotAllDirectory = ReadOption("--gallery-shot-all");
         _shotPath = ReadOption("--gallery-shot");
@@ -676,7 +677,7 @@ public sealed partial class Gallery : Node3D
 
         _headerTitle = new Label
         {
-            Text = "AIRCRAFT GALLERY",
+            Text = LocalizationService.Tr("gallery.title"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         _headerTitle.AddThemeFontSizeOverride("font_size", 26);
@@ -738,7 +739,7 @@ public sealed partial class Gallery : Node3D
         column.AddThemeConstantOverride("separation", 5);
         panel.AddChild(column);
 
-        column.AddChild(CreateSectionHeader("AIRCRAFT (26)"));
+        column.AddChild(CreateSectionHeader(LocalizationService.Tr("gallery.aircraft_section", Aircraft.Length)));
 
         _aircraftList = new ItemList
         {
@@ -760,7 +761,7 @@ public sealed partial class Gallery : Node3D
         };
         column.AddChild(_aircraftList);
 
-        column.AddChild(CreateSectionHeader("VIEWS"));
+        column.AddChild(CreateSectionHeader(LocalizationService.Tr("gallery.views_section")));
 
         _viewList = new ItemList
         {
@@ -770,7 +771,7 @@ public sealed partial class Gallery : Node3D
         };
         foreach (ViewDefinition view in Views)
         {
-            _viewList.AddItem(view.Name);
+            _viewList.AddItem(LocalizedGalleryViewName(view.Name));
         }
 
         _viewList.ItemSelected += index =>
@@ -786,27 +787,27 @@ public sealed partial class Gallery : Node3D
         };
         column.AddChild(_viewList);
 
-        column.AddChild(CreateSectionHeader("LIGHTING (T)"));
+        column.AddChild(CreateSectionHeader(LocalizationService.Tr("gallery.lighting_section")));
 
         var timeRow = new HBoxContainer();
         timeRow.AddThemeConstantOverride("separation", 4);
         column.AddChild(timeRow);
 
-        _middayButton = CreateCompactToggle("Midday", () => ApplyLightingPreset(GalleryTimePreset.Midday));
-        _duskButton = CreateCompactToggle("Dusk", () => ApplyLightingPreset(GalleryTimePreset.Dusk));
-        _nightButton = CreateCompactToggle("Night", () => ApplyLightingPreset(GalleryTimePreset.Night));
+        _middayButton = CreateCompactToggle(LocalizationService.Tr("gallery.light.midday"), () => ApplyLightingPreset(GalleryTimePreset.Midday));
+        _duskButton = CreateCompactToggle(LocalizationService.Tr("gallery.light.dusk"), () => ApplyLightingPreset(GalleryTimePreset.Dusk));
+        _nightButton = CreateCompactToggle(LocalizationService.Tr("gallery.light.night"), () => ApplyLightingPreset(GalleryTimePreset.Night));
         timeRow.AddChild(_middayButton);
         timeRow.AddChild(_duskButton);
         timeRow.AddChild(_nightButton);
 
-        column.AddChild(CreateSectionHeader("SHOWROOM"));
+        column.AddChild(CreateSectionHeader(LocalizationService.Tr("gallery.showroom_section")));
 
         var modeRow = new HBoxContainer();
         modeRow.AddThemeConstantOverride("separation", 4);
         column.AddChild(modeRow);
 
-        _cockpitButton = CreateCompactToggle("Cockpit (V)", () => ApplyCockpitMode(!_cockpitMode));
-        _demoButton = CreateCompactToggle("Demo (Space)", () => SetDemoMode(!_demoMode));
+        _cockpitButton = CreateCompactToggle(LocalizationService.Tr("gallery.toggle.cockpit"), () => ApplyCockpitMode(!_cockpitMode));
+        _demoButton = CreateCompactToggle(LocalizationService.Tr("gallery.toggle.demo"), () => SetDemoMode(!_demoMode));
         modeRow.AddChild(_cockpitButton);
         modeRow.AddChild(_demoButton);
 
@@ -814,14 +815,14 @@ public sealed partial class Gallery : Node3D
         configRow.AddThemeConstantOverride("separation", 4);
         column.AddChild(configRow);
 
-        _flapsButton = CreateCompactToggle("Flaps (F)", () => SetFlapsExtended(!_flapsExtended));
-        _gearButton = CreateCompactToggle("Gear Up (G)", () => SetGearRetracted(!_gearRetracted));
+        _flapsButton = CreateCompactToggle(LocalizationService.Tr("gallery.toggle.flaps"), () => SetFlapsExtended(!_flapsExtended));
+        _gearButton = CreateCompactToggle(LocalizationService.Tr("gallery.toggle.gear_up"), () => SetGearRetracted(!_gearRetracted));
         configRow.AddChild(_flapsButton);
         configRow.AddChild(_gearButton);
 
         var snapshot = new Button
         {
-            Text = "Take Snapshot (S)",
+            Text = LocalizationService.Tr("gallery.snapshot"),
             CustomMinimumSize = new Vector2(0.0f, 32.0f),
         };
         snapshot.AddThemeFontSizeOverride("font_size", 14);
@@ -830,7 +831,7 @@ public sealed partial class Gallery : Node3D
 
         var back = new Button
         {
-            Text = "Back to Menu (Esc)",
+            Text = LocalizationService.Tr("gallery.back"),
             CustomMinimumSize = new Vector2(0.0f, 28.0f),
         };
         back.AddThemeFontSizeOverride("font_size", 13);
@@ -882,7 +883,7 @@ public sealed partial class Gallery : Node3D
 
         _distanceLabel = new Label
         {
-            Text = "Distance: 16.0 m — hold Right Mouse to orbit, wheel to zoom",
+            Text = LocalizationService.Tr("gallery.hint.exterior", "16.0"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         _distanceLabel.AddThemeFontSizeOverride("font_size", 12);
@@ -930,7 +931,7 @@ public sealed partial class Gallery : Node3D
         vbox.AddThemeConstantOverride("separation", 5);
         card.AddChild(vbox);
 
-        vbox.AddChild(CreateSectionHeader("SPECIFICATIONS"));
+        vbox.AddChild(CreateSectionHeader(LocalizationService.Tr("gallery.specs_section")));
 
         _specNameLabel = new Label
         {
@@ -954,10 +955,10 @@ public sealed partial class Gallery : Node3D
         grid.AddThemeConstantOverride("v_separation", 4);
         vbox.AddChild(grid);
 
-        _specPowerplantValue = AddSpecRow(grid, "Powerplant");
-        _specWingspanValue = AddSpecRow(grid, "Wingspan");
-        _specMassValue = AddSpecRow(grid, "Loaded Mass");
-        _specArmamentValue = AddSpecRow(grid, "Armament");
+        _specPowerplantValue = AddSpecRow(grid, LocalizationService.Tr("gallery.spec.powerplant"));
+        _specWingspanValue = AddSpecRow(grid, LocalizationService.Tr("gallery.spec.wingspan"));
+        _specMassValue = AddSpecRow(grid, LocalizationService.Tr("gallery.spec.loaded_mass"));
+        _specArmamentValue = AddSpecRow(grid, LocalizationService.Tr("gallery.spec.armament"));
 
         var sepBottom = new HSeparator();
         vbox.AddChild(sepBottom);
@@ -1094,13 +1095,7 @@ public sealed partial class Gallery : Node3D
 
         if (_specModeBadge is not null)
         {
-            GalleryLightingPresetInfo lighting = GalleryShowcaseModel.GetLightingPreset(_timePreset);
-            string viewState = _cockpitMode ? "Hero Cockpit" : "Exterior";
-            string demoState = _demoMode ? "Living Demo" : "Static";
-            string gearState = _gearRetracted ? "Gear Up" : "Gear Down";
-            string flapState = _flapsExtended ? " · Flaps Down" : "";
-            _specModeBadge.Text =
-                $"{lighting.Label} ({lighting.ClockLabel}) · {viewState} · {demoState} · {gearState}{flapState}";
+            _specModeBadge.Text = FormatLocalizedModeBadge();
         }
     }
 
@@ -1232,11 +1227,11 @@ public sealed partial class Gallery : Node3D
         }
 
         _specNameLabel.Text = _currentSpec.DisplayName;
-        _specNationLabel.Text = _currentSpec.Nation;
-        _specPowerplantValue.Text = _currentSpec.PowerplantLabel;
+        _specNationLabel.Text = LocalizedGalleryNation(_currentSpec.Nation);
+        _specPowerplantValue.Text = LocalizedGalleryPowerplant(_currentSpec);
         _specWingspanValue.Text = _currentSpec.WingSpanLabel;
         _specMassValue.Text = _currentSpec.LoadedMassLabel;
-        _specArmamentValue.Text = _currentSpec.ArmamentSummary;
+        _specArmamentValue.Text = LocalizedGalleryArmament(_currentSpec.ArmamentSummary);
     }
 
     private void ApplyCockpitMode(bool enabled)
@@ -1427,13 +1422,15 @@ public sealed partial class Gallery : Node3D
 
         if (_cockpitMode)
         {
-            _distanceLabel.Text =
-                $"Cockpit FOV: {_cockpitFovDeg:0}° — Right Mouse look, wheel zoom, V exterior, T lighting";
+            _distanceLabel.Text = LocalizationService.Tr(
+                "gallery.hint.cockpit",
+                _cockpitFovDeg.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
         }
         else
         {
-            _distanceLabel.Text =
-                $"Distance: {_distance:0.0} m — Right Mouse orbit, wheel zoom, V cockpit, Space demo";
+            _distanceLabel.Text = LocalizationService.Tr(
+                "gallery.hint.exterior",
+                _distance.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
         }
     }
 
@@ -1591,7 +1588,7 @@ public sealed partial class Gallery : Node3D
             GD.Print($"Gallery snapshot written to {path}");
             if (_status is not null)
             {
-                _status.Text = $"Saved {path}";
+                _status.Text = LocalizationService.Tr("gallery.saved", path);
             }
         }
         else
@@ -1743,7 +1740,7 @@ public sealed partial class Gallery : Node3D
 
     private void BackToMenu()
     {
-        LoadingScreen.Go("res://scenes/Launcher.tscn", "Returning to the menu");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", LocalizationService.Tr("loading.returning_menu"));
     }
 
     private static string? ReadOption(string name)

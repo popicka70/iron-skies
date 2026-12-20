@@ -179,13 +179,13 @@ public sealed partial class MultiplayerMain : Node3D
     private void LeaveServer()
     {
         _client?.Disconnect();
-        LoadingScreen.Go("res://scenes/Launcher.tscn", "Leaving the server");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", LocalizationService.Tr("loading.leaving_server"));
     }
 
     private void BackToMainMenu()
     {
         _client?.Disconnect();
-        LoadingScreen.Go("res://scenes/Launcher.tscn", "Leaving the server");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", LocalizationService.Tr("loading.leaving_server"));
     }
 
     private void ExitGame()

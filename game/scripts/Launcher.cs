@@ -170,6 +170,8 @@ public sealed partial class Launcher : Control
     private Label _settingsTsLabel = null!;
     private Label _settingsLanguageLabel = null!;
     private OptionButton _languageOption = null!;
+    private Label _settingsRadioLanguageLabel = null!;
+    private OptionButton _radioLanguageOption = null!;
     private Label _settingsDiagHeader = null!;
     private CheckButton _crashReportingCheck = null!;
     private CheckButton _autoUpdateCheck = null!;
@@ -233,6 +235,7 @@ public sealed partial class Launcher : Control
     private Label _keysColKeyboardLabel = null!;
     private Label _keysColJoystickLabel = null!;
     private ScrollContainer _keysScroll = null!;
+    private readonly Dictionary<FlightAction, Label> _keyActionLabels = new();
     private readonly Dictionary<FlightAction, Button> _keyButtons = new();
     private readonly Dictionary<FlightAction, Button> _keyJoyButtons = new();
     private readonly List<Button> _keyJoyClearButtons = new();
@@ -246,9 +249,11 @@ public sealed partial class Launcher : Control
     private Label _hotasStatus = null!;
     private HSlider _hotasDeadzone = null!;
     private ScrollContainer _hotasScroll = null!;
+    private readonly Dictionary<HotasAxis, Label> _hotasAxisLabels = new();
     private readonly Dictionary<HotasAxis, Button> _hotasAxisButtons = new();
     private readonly Dictionary<HotasAxis, CheckButton> _hotasInvertChecks = new();
     private readonly Dictionary<HotasAxis, Button> _hotasCalibrateButtons = new();
+    private readonly Dictionary<HotasButton, Label> _hotasButtonLabels = new();
     private readonly Dictionary<HotasButton, Button> _hotasButtonButtons = new();
     private readonly LauncherNavigation _navigation = new();
     private HotasAxis? _awaitingHotasAxis;
@@ -371,6 +376,12 @@ public sealed partial class Launcher : Control
         if (ReadOption("--display-settings-selftest") is { } displaySelfTest)
         {
             RunDisplaySettingsSelfTest(displaySelfTest);
+            return;
+        }
+
+        if (ReadOption("--lang-selftest") is { } langSelfTest)
+        {
+            RunLanguageSelfTest(langSelfTest);
             return;
         }
 

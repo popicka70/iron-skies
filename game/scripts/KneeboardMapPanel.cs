@@ -47,8 +47,34 @@ public sealed partial class KneeboardMapPanel : Control
     private float _cachedScale = -1.0f;
     private float _cachedBottomReserve = -1.0f;
     private Vector2 _cachedViewport = new(-1.0f, -1.0f);
+    private string _cachedLanguage = string.Empty;
+    private string _lblWindCalm = "WIND CALM";
+    private string _lblCalm = "CALM";
+    private string _lblFooterHint = "[M] MAP  [-/+] ZOOM";
+    private string _lblFrd = "FRD";
+    private string _lblBnd = "BND";
+    private string _lblBmb = "BMB";
+    private string _lblTgt = "TGT";
 
     public KneeboardMapModel Model => _model;
+
+    private void RefreshLocalizedLabelsIfNeeded()
+    {
+        string active = LocalizationService.CurrentLanguage;
+        if (string.Equals(active, _cachedLanguage, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _cachedLanguage = active;
+        _lblWindCalm = LocalizationService.Tr("kneeboard.wind_calm");
+        _lblCalm = LocalizationService.Tr("kneeboard.calm");
+        _lblFooterHint = LocalizationService.Tr("kneeboard.footer_hint");
+        _lblFrd = LocalizationService.Tr("kneeboard.legend.frd");
+        _lblBnd = LocalizationService.Tr("kneeboard.legend.bnd");
+        _lblBmb = LocalizationService.Tr("kneeboard.legend.bmb");
+        _lblTgt = LocalizationService.Tr("kneeboard.legend.tgt");
+    }
 
     public override void _Ready()
     {
@@ -119,6 +145,7 @@ public sealed partial class KneeboardMapPanel : Control
         float bottomReservePx = 0.0f)
     {
         UpdatePlacement(hudScale, viewportSize, bottomReservePx);
+        RefreshLocalizedLabelsIfNeeded();
         _model.Update(in player);
         _hasSnapshot = true;
         QueueRedraw();
@@ -217,7 +244,7 @@ public sealed partial class KneeboardMapPanel : Control
         KneeboardWindBarb wind = _model.WindBarb;
         if (wind.IsCalm)
         {
-            DrawString(_font, new Vector2(224.0f, row2Y), "WIND CALM", HorizontalAlignment.Right, 118.0f, 10, headerSub);
+            DrawString(_font, new Vector2(224.0f, row2Y), _lblWindCalm, HorizontalAlignment.Right, 118.0f, 10, headerSub);
         }
         else
         {
@@ -555,7 +582,7 @@ public sealed partial class KneeboardMapPanel : Control
         {
             DrawArc(origin, 6.0f, 0.0f, Mathf.Tau, 20, barbCol, 1.2f, antialiased: true);
             DrawCircle(origin, 2.2f, barbCol);
-            DrawString(_font, new Vector2(x, y + boxH - 5.0f), "CALM", HorizontalAlignment.Center, boxW, 9, txtCol);
+            DrawString(_font, new Vector2(x, y + boxH - 5.0f), _lblCalm, HorizontalAlignment.Center, boxW, 9, txtCol);
             return;
         }
 
@@ -641,22 +668,22 @@ public sealed partial class KneeboardMapPanel : Control
         Color strikeCol = ToColor(pal.StrikeTargetColor);
 
         // Compact color-coded legend / live contact counts.
-        x = DrawLegendCounter(x, midY, textY, friendlyCol, "FRD", _model.FriendlyCount, textCol);
-        x = DrawLegendCounter(x, midY, textY, enemyCol, "BND", _model.EnemyCount, textCol);
+        x = DrawLegendCounter(x, midY, textY, friendlyCol, _lblFrd, _model.FriendlyCount, textCol);
+        x = DrawLegendCounter(x, midY, textY, enemyCol, _lblBnd, _model.EnemyCount, textCol);
         if (_model.BomberCount > 0 || _model.StrikeTargetCount == 0)
         {
-            x = DrawLegendCounter(x, midY, textY, bomberCol, "BMB", _model.BomberCount, textCol);
+            x = DrawLegendCounter(x, midY, textY, bomberCol, _lblBmb, _model.BomberCount, textCol);
         }
 
         if (_model.StrikeTargetCount > 0)
         {
-            DrawLegendCounter(x, midY, textY, strikeCol, "TGT", _model.StrikeTargetCount, textCol);
+            DrawLegendCounter(x, midY, textY, strikeCol, _lblTgt, _model.StrikeTargetCount, textCol);
         }
 
         DrawString(
             _font,
             new Vector2(PanelWidth - 132.0f, textY),
-            "[M] MAP  [-/+] ZOOM",
+            _lblFooterHint,
             HorizontalAlignment.Right,
             118.0f,
             9,

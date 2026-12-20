@@ -313,7 +313,7 @@ public sealed partial class MultiplayerMain : Node3D
         string theatreId = TheatreCatalog.Resolve(
             ReadOption("--theatre") ?? (_globe ? TheatreCatalog.EuropeId : LaunchConfig.CurrentTheatre));
         GeodeticTerrain.Catalog? catalog = null;
-        LoadingScreen.Step("Loading terrain");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.terrain"));
         if (_globe)
         {
             catalog = GeodeticTerrain.Catalog.Load();
@@ -370,7 +370,7 @@ public sealed partial class MultiplayerMain : Node3D
         _ground = _geographicCollision is { } pages
             ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask, resolvedAirfields).Surface
             : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask), resolvedAirfields);
-        LoadingScreen.Step("Indexing towns and structures");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.indexing_structures"));
         _obstacles = StructureObstacleBootstrap.Build(_map, !HasFlag("--no-structures"), terrainSource: _map);
         _structureObstacles = _obstacles as StructureObstacleField;
         bool extendedRoster = _globe || _destructionNetTest;

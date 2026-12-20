@@ -331,7 +331,7 @@ public sealed partial class StructureStreamer : Node3D
 
         foreach ((string id, string directory, string manifestPath) in godotCandidates)
         {
-            LoadingScreen.Step($"Placing towns and structures: {id}");
+            LoadingScreen.Step(LocalizationService.Tr("loading.step.structures_region", id));
             Manifest? manifest;
             try
             {
