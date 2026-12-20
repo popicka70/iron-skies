@@ -52,6 +52,10 @@ public sealed partial class NetworkClient : Node
     private byte _aircraftType;
     private bool _authFailed;
     private uint _sequence;
+    private uint _bombingSequence;
+    private readonly byte[] _bombingBuffer = new byte[BombingNetProtocol.PacketSize];
+    private BombingInputFrame _lastSentBombingFrame;
+    private bool _hasSentBombingFrame;
     private double _sendTimer;
     private double _timeSinceSend;
     internal bool Globe { get; init; }
@@ -119,6 +123,37 @@ public sealed partial class NetworkClient : Node
         var frame = new NetControlFrame(++_sequence, ackTick, controls);
         byte[] data = NetProtocol.EncodeInputBrakes(frame);
         _multiplayer.SendBytes(data, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
+    }
+
+    /// <summary>
+    /// Sends the standalone Spec 0061 bombing-control frame (<see cref="BombingNetProtocol.TypeInputBombing"/> = 30)
+    /// alongside legacy type-15 frames. Server remains authoritative for store release and bay interlocks.
+    /// </summary>
+    public void SendBombingInput(in BombingInputFrame frame)
+    {
+        if (!Connected || !Joined || _multiplayer is null)
+        {
+            return;
+        }
+
+        uint seq = frame.Sequence == 0 ? ++_bombingSequence : frame.Sequence;
+        BombingInputFrame stamped = frame with { Sequence = seq };
+        BombingNetProtocol.Encode(in stamped, _bombingBuffer);
+        _lastSentBombingFrame = stamped;
+        _hasSentBombingFrame = true;
+        _multiplayer.SendBytes(_bombingBuffer, 1, MultiplayerPeer.TransferModeEnum.Unreliable, 1);
+    }
+
+    /// <summary>Sends a bombing-control packet only when any control field changed since the last send.</summary>
+    public void SendBombingInputIfChanged(in BombingInputFrame frame)
+    {
+        if (_hasSentBombingFrame
+            && (frame with { Sequence = _lastSentBombingFrame.Sequence }) == _lastSentBombingFrame)
+        {
+            return;
+        }
+
+        SendBombingInput(in frame);
     }
 
     /// <summary>Updates a remote aircraft's per-peer pose interpolator from a decoded snapshot sample.</summary>

@@ -651,10 +651,7 @@ public partial class Main : Node3D
         _camPosOverride = null;
         _camTargetOverride = null;
         _cockpitFixateTargetInitialized = false;
-        bool initialBayOpen = _bombBayStartOpen
-            || (_cameraMode == CameraMode.BombBay && _bombBayOpenAtSec <= 0.0);
-        _aircraft.SetBombBayOpen(initialBayOpen, 0.0, immediate: true);
-        _storeVisual.SetBombBayOpen(initialBayOpen);
+        ResetBombingState();
         _detonationFx?.ResetAll();
         _detonationAudio?.ResetAll();
 

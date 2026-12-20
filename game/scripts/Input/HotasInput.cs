@@ -67,6 +67,21 @@ public enum HotasButton
     CockpitFovNormal,
     CockpitFovZoom,
     HeadTrackToggle,
+    BombBayToggle,
+    BombAutopilotToggle,
+    BombAutoReleaseToggle,
+    BombsightStation,
+    BombsightView,
+    DiveBrakeToggle,
+    ReleaseModeCycle,
+    StationGroupCycle,
+    FuzeModeCycle,
+    TrainIntervalDown,
+    TrainIntervalUp,
+    BombsightCourseLeft,
+    BombsightCourseRight,
+    BombsightRateDown,
+    BombsightRateUp,
 }
 
 public sealed class HotasAxisBinding
@@ -234,6 +249,21 @@ public static class HotasInput
         HotasButton.CockpitFovNormal => "input.action.cockpit_fov_normal",
         HotasButton.CockpitFovZoom => "input.action.cockpit_fov_zoom",
         HotasButton.HeadTrackToggle => "input.action.head_track_toggle",
+        HotasButton.BombBayToggle => "input.action.bomb_bay_toggle",
+        HotasButton.BombAutopilotToggle => "input.action.bomb_autopilot_toggle",
+        HotasButton.BombAutoReleaseToggle => "input.action.bomb_auto_release_toggle",
+        HotasButton.BombsightStation => "input.action.bombsight_station",
+        HotasButton.BombsightView => "input.action.bombsight_view",
+        HotasButton.DiveBrakeToggle => "input.action.dive_brake_toggle",
+        HotasButton.ReleaseModeCycle => "input.action.release_mode_cycle",
+        HotasButton.StationGroupCycle => "input.action.station_group_cycle",
+        HotasButton.FuzeModeCycle => "input.action.fuze_mode_cycle",
+        HotasButton.TrainIntervalDown => "input.action.train_interval_down",
+        HotasButton.TrainIntervalUp => "input.action.train_interval_up",
+        HotasButton.BombsightCourseLeft => "input.action.bombsight_course_left",
+        HotasButton.BombsightCourseRight => "input.action.bombsight_course_right",
+        HotasButton.BombsightRateDown => "input.action.bombsight_rate_down",
+        HotasButton.BombsightRateUp => "input.action.bombsight_rate_up",
         _ => string.Empty,
     };
 
@@ -288,6 +318,21 @@ public static class HotasInput
             HotasButton.CockpitFovNormal => "Cockpit FOV normal",
             HotasButton.CockpitFovZoom => "Cockpit FOV zoom",
             HotasButton.HeadTrackToggle => "Toggle head tracking",
+            HotasButton.BombBayToggle => "Toggle bomb bay doors",
+            HotasButton.BombAutopilotToggle => "Toggle bombing autopilot",
+            HotasButton.BombAutoReleaseToggle => "Toggle bombsight auto-release",
+            HotasButton.BombsightStation => "Cycle bombardier station",
+            HotasButton.BombsightView => "Toggle bombsight eyepiece",
+            HotasButton.DiveBrakeToggle => "Toggle dive brakes",
+            HotasButton.ReleaseModeCycle => "Cycle bomb release mode",
+            HotasButton.StationGroupCycle => "Cycle station group",
+            HotasButton.FuzeModeCycle => "Cycle bomb fuze mode",
+            HotasButton.TrainIntervalDown => "Decrease stick interval",
+            HotasButton.TrainIntervalUp => "Increase stick interval",
+            HotasButton.BombsightCourseLeft => "Bombsight course left",
+            HotasButton.BombsightCourseRight => "Bombsight course right",
+            HotasButton.BombsightRateDown => "Bombsight rate down",
+            HotasButton.BombsightRateUp => "Bombsight rate up",
             _ => action.ToString(),
         };
     }
@@ -341,6 +386,21 @@ public static class HotasInput
             case FlightAction.LookDown: button = HotasButton.CameraDown; return true;
             case FlightAction.LookCenter: button = HotasButton.CameraCenter; return true;
             case FlightAction.HeadTrackToggle: button = HotasButton.HeadTrackToggle; return true;
+            case FlightAction.BombBayToggle: button = HotasButton.BombBayToggle; return true;
+            case FlightAction.BombAutopilotToggle: button = HotasButton.BombAutopilotToggle; return true;
+            case FlightAction.BombAutoReleaseToggle: button = HotasButton.BombAutoReleaseToggle; return true;
+            case FlightAction.BombsightStation: button = HotasButton.BombsightStation; return true;
+            case FlightAction.BombsightView: button = HotasButton.BombsightView; return true;
+            case FlightAction.DiveBrakeToggle: button = HotasButton.DiveBrakeToggle; return true;
+            case FlightAction.ReleaseModeCycle: button = HotasButton.ReleaseModeCycle; return true;
+            case FlightAction.StationGroupCycle: button = HotasButton.StationGroupCycle; return true;
+            case FlightAction.FuzeModeCycle: button = HotasButton.FuzeModeCycle; return true;
+            case FlightAction.TrainIntervalDown: button = HotasButton.TrainIntervalDown; return true;
+            case FlightAction.TrainIntervalUp: button = HotasButton.TrainIntervalUp; return true;
+            case FlightAction.BombsightCourseLeft: button = HotasButton.BombsightCourseLeft; return true;
+            case FlightAction.BombsightCourseRight: button = HotasButton.BombsightCourseRight; return true;
+            case FlightAction.BombsightRateDown: button = HotasButton.BombsightRateDown; return true;
+            case FlightAction.BombsightRateUp: button = HotasButton.BombsightRateUp; return true;
             default:
                 button = default;
                 return false;

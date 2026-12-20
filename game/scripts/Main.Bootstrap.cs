@@ -719,6 +719,7 @@ public partial class Main : Node3D
         string enemyAircraft = EnemyAircraftFor(playerAircraft);
         _aiDefinition = LoadAircraft(enemyAircraft);
         BuildAircraft();
+        InitializeBombingVisuals();
         _combat = new CombatVisual { RenderOrigin = _renderOrigin };
         _combat.Build();
         _combat.SetSurfaceQueries(IsImpactOverWater, ImpactGroundHeightAt);
@@ -885,6 +886,7 @@ public partial class Main : Node3D
             {
                 _kneeboardPanel.Visible = false;
             }
+            HideBombingOverlays();
             TerrainLodCapture.Run(
                 this, terrainLodPlan, _terrain, _heightmap, _renderOrigin, _worldRoot, _camera,
                 (east, north) =>
@@ -917,6 +919,7 @@ public partial class Main : Node3D
                 _kneeboardPanel.Visible = false;
             if (_clouds is not null)
                 _clouds.Visible = false;
+            HideBombingOverlays();
             OrthoCapture.Run(
                 this, orthoPlan, _renderOrigin, _camera, _environment, _sun,
                 (east, north) =>
