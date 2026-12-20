@@ -157,19 +157,15 @@ public partial class Main : Node3D
 
         if (_bombardierNoseFrame is not null)
         {
+            _bombardierNoseFrame.GetParent()?.RemoveChild(_bombardierNoseFrame);
             _bombardierNoseFrame.QueueFree();
             _bombardierNoseFrame = null;
         }
 
         if (_bombingSpec is { Station: not null } && HasDedicatedBombardierStation(_bombingSpec))
         {
-            _bombardierNoseFrame = new Node3D
-            {
-                Name = "BombardierNoseFrame",
-                Visible = false,
-            };
-            _aircraft.AddChild(_bombardierNoseFrame);
-            BombardierCameraRig.BuildNoseFrameNode(_bombardierNoseFrame, _bombingSpec);
+            BombardierCameraRig.BuildNoseFrameNode(_aircraft, _bombingSpec);
+            _bombardierNoseFrame = _aircraft.GetNodeOrNull<Node3D>(BombardierCameraRig.NoseFrameNodeName);
         }
 
         if (_bombsightStartEyepiece && _bombingSpec is not null)
