@@ -504,7 +504,8 @@ public static class OrdnanceMeshBuilder
         float zDrum = zTail - drumLen * 0.5f;
         body.AddTubeRing(zDrum, MathF.Max(r * 0.96f, finSpan * 0.5f), 0.014f, drumLen, BombRadialSegs);
         body.AddFinCross(zDrum, MathF.Max(dia * 0.92f, finSpan * 0.94f), drumLen * 1.06f, 0.011f);
-        gun.AddBox(new Vector3(0.0f, 0.0f, zNose + 0.01f), new Vector3(dia * 0.20f, dia * 0.20f, 0.036f));
+        Span<Vector2> fuzePlug = stackalloc Vector2[2] { new(zNose - 0.014f, dia * 0.08f), new(zNose + 0.022f, dia * 0.11f) };
+        gun.AddLathe(fuzePlug, 12);
         steel.AddBox(new Vector3(0.0f, r + 0.018f, zNose + bodyLen * 0.50f), new Vector3(0.036f, 0.040f, 0.090f));
     }
 
@@ -563,7 +564,8 @@ public static class OrdnanceMeshBuilder
             new(zBodyEnd + 0.06f, r * 0.45f),
         };
         body.AddLathe(prof, 22);
-        gun.AddBox(new Vector3(0.0f, 0.0f, zNose + 0.02f), new Vector3(0.10f, 0.10f, 0.06f));
+        Span<Vector2> hcFuze = stackalloc Vector2[2] { new(zNose - 0.016f, 0.045f), new(zNose + 0.032f, 0.056f) };
+        gun.AddLathe(hcFuze, 12);
         // Long slotted cylindrical tail drum approximated by front/aft rings + 4 curved sheet panels.
         body.AddTubeRing(zBodyEnd + 0.14f, r * 0.99f, 0.016f, 0.26f, 22);
         body.AddTubeRing(zTail - 0.18f, r * 0.99f, 0.016f, 0.34f, 22);
@@ -641,7 +643,8 @@ public static class OrdnanceMeshBuilder
             new(zTail, r * 0.14f),
         };
         body.AddLathe(prof, BombRadialSegs);
-        gun.AddBox(new Vector3(0.0f, 0.0f, zNose - 0.01f), new Vector3(r * 0.48f, r * 0.48f, 0.04f));
+        Span<Vector2> tiFuze = stackalloc Vector2[2] { new(zNose - 0.022f, r * 0.20f), new(zNose + 0.016f, r * 0.26f) };
+        gun.AddLathe(tiFuze, 12);
         float drumLen = tailLen * 0.78f;
         body.AddTubeRing(zTail - drumLen * 0.5f, MathF.Max(r * 0.98f, finSpan * 0.5f), 0.012f, drumLen, BombRadialSegs);
         body.AddFinCross(zTail - drumLen * 0.5f, finSpan * 0.95f, drumLen * 1.02f, 0.010f);
@@ -769,7 +772,8 @@ public static class OrdnanceMeshBuilder
             new(zTail + 0.01f, r * 0.40f),
         };
         body.AddLathe(prof, RocketRadialSegs);
-        gun.AddBox(new Vector3(0.0f, 0.0f, zNose - 0.015f), new Vector3(0.032f, 0.032f, 0.035f));
+        Span<Vector2> hvarFuze = stackalloc Vector2[2] { new(zNose - 0.028f, r * 0.22f), new(zNose + 0.008f, r * 0.30f) };
+        gun.AddLathe(hvarFuze, 12);
         steel.AddFinCross(zTail - 0.16f, finSpan, 0.24f, 0.008f);
     }
 

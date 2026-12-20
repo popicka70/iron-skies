@@ -11,7 +11,7 @@
           "position": [
             0.35,
             -1.95,
-            1.35
+            1.216
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -24,7 +24,7 @@
           "position": [
             0.35,
             1.95,
-            1.35
+            1.207
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -44,7 +44,7 @@
           "position": [
             0.35,
             -1.95,
-            1.35
+            1.2
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -57,7 +57,7 @@
           "position": [
             0.35,
             1.95,
-            1.35
+            1.191
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -77,7 +77,7 @@
           "position": [
             0.35,
             -1.95,
-            1.4
+            1.236
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -90,7 +90,7 @@
           "position": [
             0.35,
             1.95,
-            1.4
+            1.227
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -110,7 +110,7 @@
           "position": [
             0.3,
             -2.8,
-            1.15
+            0.979
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -123,7 +123,7 @@
           "position": [
             0.3,
             -3.3,
-            1.15
+            0.913
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -136,7 +136,7 @@
           "position": [
             0.3,
             -3.8,
-            1.15
+            0.867
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -149,7 +149,7 @@
           "position": [
             0.3,
             -4.3,
-            1.15
+            0.825
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -162,7 +162,7 @@
           "position": [
             0.3,
             2.8,
-            1.15
+            0.978
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -175,7 +175,7 @@
           "position": [
             0.3,
             3.3,
-            1.15
+            0.921
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -188,7 +188,7 @@
           "position": [
             0.3,
             3.8,
-            1.15
+            0.866
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -201,7 +201,7 @@
           "position": [
             0.3,
             4.3,
-            1.15
+            0.826
           ],
           "internal": false,
           "rackStyle": "rp3-rail",

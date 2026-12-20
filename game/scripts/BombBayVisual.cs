@@ -38,12 +38,12 @@ public sealed partial class BombBayVisual : Node3D
 {
     private static readonly WingCellSpec[] HalifaxWingCells =
     {
-        new() { XLocal = -1.80, YLocal = -0.80, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
-        new() { XLocal = 1.80, YLocal = -0.80, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
-        new() { XLocal = -2.35, YLocal = -0.80, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
-        new() { XLocal = 2.35, YLocal = -0.80, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
-        new() { XLocal = -2.90, YLocal = -0.80, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
-        new() { XLocal = 2.90, YLocal = -0.80, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
+        new() { XLocal = -1.80, YLocal = -0.96, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
+        new() { XLocal = 1.80, YLocal = -0.96, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
+        new() { XLocal = -2.35, YLocal = -0.94, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
+        new() { XLocal = 2.35, YLocal = -0.94, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
+        new() { XLocal = -2.90, YLocal = -0.92, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
+        new() { XLocal = 2.90, YLocal = -0.92, ZLocal = -0.20, Width = 0.52, Length = 1.65 },
     };
 
     private static readonly Dictionary<string, BombBaySpec> Specs = new(StringComparer.Ordinal)
@@ -319,15 +319,15 @@ public sealed partial class BombBayVisual : Node3D
             BuildWingCellWellsAndDoors(interiorMat, frameMat, rackMat, doorOuterMat);
         }
 
-        // Subtle local bay light so internal racks, ribs, and bombs read clearly.
+        // Local bay fill light so yellow HE bands, ribs, and racks read cleanly inside shadowed bays.
         AddChild(new OmniLight3D
         {
             Name = "BombBayLight",
             Position = new Vector3(0.0f, _spec.TopY - 0.25f, zMid),
-            LightColor = new Color(1.0f, 0.95f, 0.86f),
-            LightEnergy = 0.55f,
-            OmniRange = 7.5f,
-            OmniAttenuation = 1.4f,
+            LightColor = new Color(1.0f, 0.96f, 0.88f),
+            LightEnergy = 1.15f,
+            OmniRange = 9.0f,
+            OmniAttenuation = 1.15f,
             ShadowEnabled = false,
         });
     }

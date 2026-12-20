@@ -57,7 +57,7 @@
           "position": [
             0.3,
             -1.8,
-            0.85
+            1.527
           ],
           "internal": false,
           "rackStyle": "hvar-stub",
@@ -70,7 +70,7 @@
           "position": [
             0.3,
             -2.4,
-            0.85
+            1.292
           ],
           "internal": false,
           "rackStyle": "hvar-stub",
@@ -83,7 +83,7 @@
           "position": [
             0.3,
             -3.0,
-            0.85
+            1.255
           ],
           "internal": false,
           "rackStyle": "hvar-stub",
@@ -96,7 +96,7 @@
           "position": [
             0.3,
             -3.6,
-            0.85
+            1.204
           ],
           "internal": false,
           "rackStyle": "hvar-stub",
@@ -109,7 +109,7 @@
           "position": [
             0.3,
             -4.2,
-            0.85
+            1.112
           ],
           "internal": false,
           "rackStyle": "hvar-stub",
@@ -122,7 +122,7 @@
           "position": [
             0.3,
             1.8,
-            0.85
+            1.527
           ],
           "internal": false,
           "rackStyle": "hvar-stub",
@@ -135,7 +135,7 @@
           "position": [
             0.3,
             2.4,
-            0.85
+            1.29
           ],
           "internal": false,
           "rackStyle": "hvar-stub",
@@ -148,7 +148,7 @@
           "position": [
             0.3,
             3.0,
-            0.85
+            1.251
           ],
           "internal": false,
           "rackStyle": "hvar-stub",
@@ -161,7 +161,7 @@
           "position": [
             0.3,
             3.6,
-            0.85
+            1.197
           ],
           "internal": false,
           "rackStyle": "hvar-stub",
@@ -174,7 +174,7 @@
           "position": [
             0.3,
             4.2,
-            0.85
+            1.118
           ],
           "internal": false,
           "rackStyle": "hvar-stub",

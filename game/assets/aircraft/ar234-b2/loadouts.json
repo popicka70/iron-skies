@@ -11,7 +11,7 @@
           "position": [
             -0.1,
             0.0,
-            1.05
+            1.025
           ],
           "internal": false,
           "rackStyle": "etc-504",
@@ -24,7 +24,7 @@
           "position": [
             0.0,
             -2.0,
-            0.95
+            0.955
           ],
           "internal": false,
           "rackStyle": "etc-503",
@@ -37,7 +37,7 @@
           "position": [
             0.0,
             2.0,
-            0.95
+            0.955
           ],
           "internal": false,
           "rackStyle": "etc-503",
@@ -57,7 +57,7 @@
           "position": [
             0.0,
             -2.0,
-            0.95
+            0.955
           ],
           "internal": false,
           "rackStyle": "etc-503",
@@ -70,7 +70,7 @@
           "position": [
             0.0,
             2.0,
-            0.95
+            0.955
           ],
           "internal": false,
           "rackStyle": "etc-503",
@@ -90,7 +90,7 @@
           "position": [
             -0.1,
             0.0,
-            1.15
+            1.12
           ],
           "internal": false,
           "rackStyle": "etc-504",

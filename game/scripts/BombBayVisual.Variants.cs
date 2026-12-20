@@ -55,15 +55,17 @@ public sealed partial class BombBayVisual : Node3D
         int cellRows = Math.Clamp((int)MathF.Round(len / 0.80f), 2, 5);
         float cellLen = len / cellRows;
 
-        // Longitudinal center spine wall dividing port and starboard vertical shafts.
-        AddBox(this, new Vector3(0.05f, height - 0.02f, len),
-            new Vector3(0.0f, yMid, zMid), frameMat);
+        // Open centerline truss spine posts & upper divider beams (keeps sightline clear in bay cam).
+        AddBox(this, new Vector3(0.045f, 0.14f, len),
+            new Vector3(0.0f, _spec.TopY - 0.10f, zMid), frameMat);
 
         for (int i = 1; i < cellRows; i++)
         {
             float zDiv = _spec.ZMin + i * cellLen;
-            AddBox(this, new Vector3(hw * 1.96f, height - 0.04f, 0.045f),
-                new Vector3(0.0f, yMid, zDiv), frameMat);
+            AddBox(this, new Vector3(hw * 1.96f, 0.08f, 0.04f),
+                new Vector3(0.0f, _spec.TopY - 0.10f, zDiv), frameMat);
+            AddBox(this, new Vector3(0.04f, height * 0.72f, 0.04f),
+                new Vector3(0.0f, _spec.TopY - height * 0.36f, zDiv), frameMat);
         }
 
         // Ribbed guide rails inside each vertical cell + individual hinged belly trap-door pairs.

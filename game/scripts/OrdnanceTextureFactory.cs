@@ -12,8 +12,8 @@ namespace IronSkies.Game;
 /// </summary>
 public static class OrdnanceTextureFactory
 {
-    private const int TexWidth = 128;
-    private const int TexHeight = 256;
+    private const int TexWidth = 256;
+    private const int TexHeight = 512;
 
     private readonly record struct BandSpec(float VCenter, float VHalfWidth, Color Color);
 
@@ -381,16 +381,18 @@ public static class OrdnanceTextureFactory
                 }
 
                 Color pixelBase = rowBase;
-                // Simulate subtle stenciled lettering block on body flank without legible fonts.
-                if (!inBand && v > 0.35f && v < 0.42f && ((u > 0.18f && u < 0.34f) || (u > 0.68f && u < 0.84f)))
+                // Subtle anti-aliased stenciled marking lines on body flank (smooth at close range).
+                if (!inBand && v > 0.355f && v < 0.405f && ((u > 0.19f && u < 0.33f) || (u > 0.69f && u < 0.83f)))
                 {
-                    int gx = x % 6;
-                    int gy = y % 7;
-                    if (gx >= 1 && gx <= 4 && gy >= 1 && gy <= 4 && (n > 0.32f))
+                    int rowInBlock = (y - (int)(0.355f * TexHeight));
+                    bool inLine = (rowInBlock >= 2 && rowInBlock <= 6) || (rowInBlock >= 11 && rowInBlock <= 14) || (rowInBlock >= 19 && rowInBlock <= 22);
+                    int colMod = x % 7;
+                    if (inLine && colMod >= 1 && colMod <= 4)
                     {
+                        float edgeFade = (colMod == 1 || colMod == 4) ? 0.30f : 0.58f;
                         float stencilLuma = pixelBase.R * 0.299f + pixelBase.G * 0.587f + pixelBase.B * 0.114f;
-                        pixelBase = stencilLuma > 0.35f ? pixelBase.Darkened(0.45f) : pixelBase.Lightened(0.45f);
-                        shade = 1.0f;
+                        Color targetCol = stencilLuma > 0.35f ? pixelBase.Darkened(0.55f) : pixelBase.Lightened(0.55f);
+                        pixelBase = pixelBase.Lerp(targetCol, edgeFade);
                     }
                 }
 

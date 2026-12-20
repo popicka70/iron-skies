@@ -90,7 +90,7 @@
           "position": [
             0.2,
             -1.8,
-            0.8
+            0.74
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -103,7 +103,7 @@
           "position": [
             0.2,
             1.8,
-            0.8
+            0.74
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -116,7 +116,7 @@
           "position": [
             0.2,
             -2.35,
-            0.8
+            0.72
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -129,7 +129,7 @@
           "position": [
             0.2,
             2.35,
-            0.8
+            0.72
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -142,7 +142,7 @@
           "position": [
             0.2,
             -2.9,
-            0.8
+            0.7
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -155,7 +155,7 @@
           "position": [
             0.2,
             2.9,
-            0.8
+            0.7
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -280,7 +280,7 @@
           "position": [
             0.2,
             -1.9,
-            0.8
+            0.72
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -293,7 +293,7 @@
           "position": [
             0.2,
             1.9,
-            0.8
+            0.72
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -306,7 +306,7 @@
           "position": [
             0.2,
             -2.6,
-            0.8
+            0.72
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -319,7 +319,7 @@
           "position": [
             0.2,
             2.6,
-            0.8
+            0.72
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -353,7 +353,7 @@
           "position": [
             0.2,
             -1.8,
-            0.8
+            0.74
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -366,7 +366,7 @@
           "position": [
             0.2,
             1.8,
-            0.8
+            0.74
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -379,7 +379,7 @@
           "position": [
             0.2,
             -2.35,
-            0.8
+            0.72
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -392,7 +392,7 @@
           "position": [
             0.2,
             2.35,
-            0.8
+            0.72
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -405,7 +405,7 @@
           "position": [
             0.2,
             -2.9,
-            0.8
+            0.7
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -418,7 +418,7 @@
           "position": [
             0.2,
             2.9,
-            0.8
+            0.7
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -465,7 +465,7 @@
           "position": [
             0.2,
             -1.8,
-            0.8
+            0.74
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -478,7 +478,7 @@
           "position": [
             0.2,
             1.8,
-            0.8
+            0.74
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -491,7 +491,7 @@
           "position": [
             0.2,
             -2.35,
-            0.8
+            0.72
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -504,7 +504,7 @@
           "position": [
             0.2,
             2.35,
-            0.8
+            0.72
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -517,7 +517,7 @@
           "position": [
             0.2,
             -2.9,
-            0.8
+            0.7
           ],
           "internal": true,
           "rackStyle": "wing-cell",
@@ -530,7 +530,7 @@
           "position": [
             0.2,
             2.9,
-            0.8
+            0.7
           ],
           "internal": true,
           "rackStyle": "wing-cell",

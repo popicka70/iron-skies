@@ -10,8 +10,8 @@
           "count": 1,
           "position": [
             0.8,
-            -0.55,
-            1.25
+            -0.24,
+            0.56
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -23,8 +23,8 @@
           "count": 1,
           "position": [
             0.8,
-            0.55,
-            1.25
+            0.24,
+            0.56
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -36,8 +36,8 @@
           "count": 1,
           "position": [
             -0.4,
-            -0.55,
-            1.25
+            -0.24,
+            0.56
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -49,8 +49,8 @@
           "count": 1,
           "position": [
             -0.4,
-            0.55,
-            1.25
+            0.24,
+            0.56
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -69,8 +69,8 @@
           "count": 1,
           "position": [
             0.8,
-            -0.55,
-            1.25
+            -0.24,
+            0.56
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -82,8 +82,8 @@
           "count": 1,
           "position": [
             0.8,
-            0.55,
-            1.25
+            0.24,
+            0.56
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -95,8 +95,8 @@
           "count": 1,
           "position": [
             -0.4,
-            -0.55,
-            1.25
+            -0.24,
+            0.56
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -108,8 +108,8 @@
           "count": 1,
           "position": [
             -0.4,
-            0.55,
-            1.25
+            0.24,
+            0.56
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -120,9 +120,9 @@
           "store": "an-m57-250",
           "count": 1,
           "position": [
-            0.2,
-            -3.1,
-            0.9
+            0.1,
+            -3.75,
+            -0.528
           ],
           "internal": false,
           "rackStyle": "us-pylon-b7",
@@ -133,9 +133,9 @@
           "store": "an-m57-250",
           "count": 1,
           "position": [
-            0.2,
-            -3.8,
-            0.9
+            0.1,
+            -4.3,
+            -0.575
           ],
           "internal": false,
           "rackStyle": "us-pylon-b7",
@@ -146,9 +146,9 @@
           "store": "an-m57-250",
           "count": 1,
           "position": [
-            0.2,
-            3.1,
-            0.9
+            0.1,
+            3.75,
+            -0.528
           ],
           "internal": false,
           "rackStyle": "us-pylon-b7",
@@ -159,9 +159,9 @@
           "store": "an-m57-250",
           "count": 1,
           "position": [
-            0.2,
-            3.8,
-            0.9
+            0.1,
+            4.3,
+            -0.575
           ],
           "internal": false,
           "rackStyle": "us-pylon-b7",

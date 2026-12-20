@@ -11,7 +11,7 @@
           "position": [
             0.3,
             -2.2,
-            1.3
+            0.992
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -24,7 +24,7 @@
           "position": [
             0.3,
             2.2,
-            1.3
+            0.992
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -44,7 +44,7 @@
           "position": [
             0.3,
             -1.8,
-            0.9
+            0.785
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -57,7 +57,7 @@
           "position": [
             0.3,
             -2.4,
-            0.9
+            0.782
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -70,7 +70,7 @@
           "position": [
             0.3,
             -3.0,
-            0.9
+            0.702
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -83,7 +83,7 @@
           "position": [
             0.3,
             -3.6,
-            0.9
+            0.532
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -96,7 +96,7 @@
           "position": [
             0.3,
             1.8,
-            0.9
+            0.785
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -109,7 +109,7 @@
           "position": [
             0.3,
             2.4,
-            0.9
+            0.782
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -122,7 +122,7 @@
           "position": [
             0.3,
             3.0,
-            0.9
+            0.702
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -135,7 +135,7 @@
           "position": [
             0.3,
             3.6,
-            0.9
+            0.532
           ],
           "internal": false,
           "rackStyle": "rp3-rail",
@@ -155,7 +155,7 @@
           "position": [
             0.3,
             -2.2,
-            1.25
+            0.956
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -168,7 +168,7 @@
           "position": [
             0.3,
             2.2,
-            1.25
+            0.956
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -188,7 +188,7 @@
           "position": [
             0.3,
             -2.2,
-            1.2
+            0.972
           ],
           "internal": false,
           "rackStyle": "raf-carrier",
@@ -201,7 +201,7 @@
           "position": [
             0.3,
             2.2,
-            1.2
+            0.972
           ],
           "internal": false,
           "rackStyle": "raf-carrier",

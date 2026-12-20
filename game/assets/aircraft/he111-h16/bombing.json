@@ -39,9 +39,9 @@
     "style": "VerticalCells",
     "zMin": -1.65,
     "zMax": 1.65,
-    "halfWidth": 0.72,
-    "bottomY": -1.65,
-    "topY": -0.4,
+    "halfWidth": 0.58,
+    "bottomY": -1.22,
+    "topY": -0.1,
     "hasCenterCatwalk": false,
     "interiorColor": "#767666",
     "exteriorColor": "#1a1c1e",
@@ -49,14 +49,14 @@
     "openDragAreaM2": 0.85,
     "pitchMomentCue": -0.009,
     "cameraPosLocal": [
-      0.0,
-      -0.82,
-      -1.38
+      0.24,
+      -1.18,
+      -1.52
     ],
     "cameraLookLocal": [
       0.0,
-      -2.85,
-      0.25
+      -1.95,
+      0.45
     ],
     "cameraFovDeg": 64.0,
     "wingCells": []
