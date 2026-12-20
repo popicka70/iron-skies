@@ -7,9 +7,27 @@ Windows (x86-64), built on Godot 4.7 and .NET 10.
 
 ---
 
-## Installation (Modular World Packs — ADR-0028)
+## Installation (Automated Setup & Modular World Packs — ADR-0028)
 
-Each platform release ships Normandy + all 26 aircraft (~700–800 MiB client, ~120 MiB
+### Option A — Automated User-Friendly Setup (Recommended)
+
+Zero prerequisites, no administrator/root password required, resumable SHA-256 downloads,
+desktop/Start Menu shortcuts, and clean uninstall preserving your settings & replays:
+
+- **Windows 10 / 11 (x86-64):** Download and double-click **`IronSkies-Setup-win-x64.exe`**.
+  Choose **Full Europe & North Africa** (~32.8 GiB download / ~38.2 GiB disk) or
+  **Normandy Starter** (~1.2 GiB, upgradeable anytime from Start Menu → *Manage World Packs*).
+  Supports automated installs via `--silent --edition full|starter --dir <path>` and clean
+  uninstall from Windows *Settings → Apps*.
+- **Linux (x86-64):** Download and run **`iron-skies-setup-linux.sh`**
+  (`chmod +x iron-skies-setup-linux.sh && ./iron-skies-setup-linux.sh`). Opens a graphical
+  wizard (`zenity` / `kdialog`) on desktop sessions or an interactive terminal wizard on
+  headless servers; supports **Full Europe & North Africa**, **Normandy Starter**, and
+  **Dedicated Server**, plus `--yes --edition full|starter|server` for unattended setup.
+
+### Option B — Manual Portable Archives
+
+Each platform release ships Normandy + all 26 aircraft (~1.2 GiB client, ~114 MiB
 dedicated server) and automatically mounts modular `.pck` packs placed in `packs/` at
 startup (`ContentPackLoader`). All platforms share the exact same world content release
 (`world-pck-2026.12.19`, 27 packs, all `< 1.8 GiB`), so future simulator patches only
@@ -31,9 +49,9 @@ require updating the base binary without re-downloading the world:
      ~18.2 GiB download, skipping client-only visual packs).
   3. Start with `./iron-skies-server.sh --headless -- --server --port 7777`.
 
-*(While the repository is private, run `gh auth login` once before running the installer.
-Pass `--no-packs` to launch Normandy-only, or `--packs-dir <path>` to mount packs from a
-shared directory.)*
+*(While the repository is private, run `gh auth login` once before running an installer, or
+paste a read-only GitHub personal access token when prompted. Pass `--no-packs` to launch
+Normandy-only, or `--packs-dir <path>` to mount packs from a shared directory.)*
 
 ---
 

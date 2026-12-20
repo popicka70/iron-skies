@@ -142,9 +142,38 @@ with a banking wingman trailing wingtip condensation vortices overhead.*
 
 ## Getting started
 
+### Easy install for players (Windows & Linux)
+
+No Godot, .NET, or administrator privileges are required — use the automated installer from
+the [GitHub Releases](https://github.com/popicka70/iron-skies/releases) page:
+
+- **Windows 10 / 11 (64-bit):**
+  1. Download **`IronSkies-Setup-win-x64.exe`** from the latest release and double-click it.
+  2. Choose **Full Europe & North Africa** (~32.8 GiB download, ~38.2 GiB disk) or
+     **Normandy Starter** (~1.2 GiB — play right away and add the rest of Europe anytime
+     from **Start Menu → Iron Skies → Manage World Packs**).
+  3. The wizard verifies every file with SHA-256, resumes automatically if interrupted,
+     creates Desktop & Start Menu shortcuts, and registers clean uninstall under
+     **Settings → Apps** (keeping your graphics settings, HOTAS bindings, and replays by default).
+- **Linux (x86-64 — Ubuntu, Mint, Pop!_OS, Fedora, Debian, Arch, SteamOS):**
+  1. Download **`iron-skies-setup-linux.sh`** from the latest release (or run the command below):
+     ```bash
+     curl -fsSL https://github.com/popicka70/iron-skies/releases/latest/download/iron-skies-setup-linux.sh \
+       -o iron-skies-setup-linux.sh && chmod +x iron-skies-setup-linux.sh && ./iron-skies-setup-linux.sh
+     ```
+  2. Opens a native desktop wizard (`zenity` / `kdialog`) or friendly terminal menu with
+     **Full Europe & North Africa**, **Normandy Starter**, and **Dedicated Server** options.
+  3. Installs per-user into `~/.local/share/iron-skies` (no `sudo`), adds application-menu
+     and Desktop shortcuts, and puts `iron-skies` / `iron-skies-setup` in `~/.local/bin`.
+
+*(While the repository is private, run `gh auth login` first or paste a read-only GitHub token
+when prompted by the installer.)*
+
+### Building from source (developers)
+
 Prerequisites: **.NET SDK 10**, **Python 3.11+**, **Git LFS** (`git lfs install` before
 cloning), and **Godot 4.7.2 (.NET build)** to run the game (the simulation library builds
-and tests without Godot). Full build, export and server instructions live in
+and tests without Godot). Full build, export, installer and server instructions live in
 [docs/building.md](docs/building.md) and [docs/dedicated-server.md](docs/dedicated-server.md).
 
 A fresh clone includes the committed 40 km Normandy sample and the continental overview.

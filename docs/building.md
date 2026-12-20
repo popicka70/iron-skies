@@ -169,6 +169,25 @@ Each minimal release package bundles `world-packs.json` and zero-dependency inst
 into `packs/`. Dedicated servers default to `--profile server` (`sim` role packs only),
 skipping ~13.5 GiB of client-only visual packs.
 
+### Automated end-user installers (Windows & Linux)
+
+To build the one-click end-user installers attached to GitHub Releases:
+
+```bash
+./tools/build_installers.sh
+```
+
+This runs `dotnet test tools/installer/IronSkies.Installer.Tests -c Release`, cross-compiles
+the self-contained single-file Windows 10/11 GUI wizard (`build/installers/IronSkies-Setup-win-x64.exe`,
+~50 MiB, `net10.0-windows` WinForms with `EnableWindowsTargeting=true` and `System.Globalization.UseNls=true`),
+and bundles the standalone Linux GUI/CLI installer (`build/installers/iron-skies-setup-linux.sh`,
+~98 KiB, embedding `linux_ui.py`, `installer_engine.py`, and `iron-skies.svg`) alongside
+`build/installers/SHA256SUMS`. Both installers verify SHA-256 checksums, resume interrupted
+HTTP downloads via `Range`, preserve existing `packs/*.pck` across game updates, create native
+shortcuts/uninstaller entries without elevated privileges, and preserve player settings and
+replays on uninstall by default. Linux installer lifecycle tests live in
+`tests/python/test_linux_installer.py`.
+
 Measured locally (2026-12-07, with `normandy-1944/{structures,forests,osm}` present): Linux
 **669 MiB** (`701,203,952` B) embedded PCK (**757 MiB** directory with `data_*`), Windows
 **105 MiB** (`109,479,424` B) `.exe` + **599 MiB** (`627,531,028` B) sidecar `.pck`
