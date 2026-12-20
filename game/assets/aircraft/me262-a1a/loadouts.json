@@ -3,32 +3,320 @@
     {
       "name": "24xr4m",
       "releaseMode": "salvo",
-      "source": "Me 262 A-1a/R7 W.Nr. 500071 Rüstsatz 7: 24 R4M 'Orkan' 55 mm rockets on two wooden under-wing racks, 12 per wing (6 x 2), outboard of the nacelles. The Deutsches Museum record for 500071 states the aircraft received the wooden 24-rocket racks at Erding in April 1945; the racks are S5 stores, not fixed airframe geometry. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down).",
+      "source": "Me 262 A-1a/R7 W.Nr. 500071 R\u00fcstsatz 7: 24 R4M 'Orkan' 55 mm rockets on two wooden under-wing racks, 12 per wing (6 x 2), outboard of the nacelles. The Deutsches Museum record for 500071 states the aircraft received the wooden 24-rocket racks at Erding in April 1945; the racks are S5 stores, not fixed airframe geometry. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down).",
       "stations": [
-        { "store": "r4m-orkan", "count": 1, "position": [0.10, -2.60, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [0.10, -2.90, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [0.10, -3.20, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [0.10, -3.50, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.30, -2.60, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.30, -2.90, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.30, -3.20, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.30, -3.50, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.70, -2.60, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.70, -2.90, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.70, -3.20, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.70, -3.50, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [0.10, 2.60, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [0.10, 2.90, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [0.10, 3.20, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [0.10, 3.50, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.30, 2.60, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.30, 2.90, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.30, 3.20, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.30, 3.50, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.70, 2.60, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.70, 2.90, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.70, 3.20, 0.95], "internal": false },
-        { "store": "r4m-orkan", "count": 1, "position": [-0.70, 3.50, 0.95], "internal": false }
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            0.15,
+            -3.2,
+            0.564
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            0.15,
+            -3.5,
+            0.542
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            0.15,
+            -3.8,
+            0.512
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            0.15,
+            -4.1,
+            0.475
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.05,
+            -3.2,
+            0.581
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.05,
+            -3.5,
+            0.55
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.05,
+            -3.8,
+            0.512
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.05,
+            -4.1,
+            0.494
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.25,
+            -3.2,
+            0.582
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.25,
+            -3.5,
+            0.559
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.25,
+            -3.8,
+            0.531
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.25,
+            -4.1,
+            0.498
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            0.15,
+            3.2,
+            0.564
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            0.15,
+            3.5,
+            0.542
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            0.15,
+            3.8,
+            0.512
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            0.15,
+            4.1,
+            0.475
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.05,
+            3.2,
+            0.581
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.05,
+            3.5,
+            0.55
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.05,
+            3.8,
+            0.512
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.05,
+            4.1,
+            0.494
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.25,
+            3.2,
+            0.582
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.25,
+            3.5,
+            0.559
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.25,
+            3.8,
+            0.531
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.25,
+            4.1,
+            0.498
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -36,8 +324,32 @@
       "releaseMode": "pairs",
       "source": "Me 262 A-2a 'Sturmvogel' Blitzbomber / field fit: two SC 250 (250 kg) bombs side-by-side on forward ventral Wikingerschiff racks beneath the nose fuselage. Me 262 Handbuch; body-frame estimates.",
       "stations": [
-        { "store": "sc-250", "count": 1, "position": [1.80, -0.35, 0.85], "internal": false },
-        { "store": "sc-250", "count": 1, "position": [1.80, 0.35, 0.85], "internal": false }
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            1.8,
+            -0.35,
+            1.055
+          ],
+          "internal": false,
+          "rackStyle": "wikingerschiff",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            1.8,
+            0.35,
+            1.055
+          ],
+          "internal": false,
+          "rackStyle": "wikingerschiff",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

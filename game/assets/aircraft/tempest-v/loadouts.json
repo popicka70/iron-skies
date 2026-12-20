@@ -5,8 +5,32 @@
       "releaseMode": "pairs",
       "source": "Tempest V armed-reconnaissance standard fit: two Hawker 45 imp gal (205 L) teardrop drop tanks on underwing pylons (y = +/-1.95 m, inboard of main gear). AP 2458B Tempest V pilot's notes; body-frame estimates.",
       "stations": [
-        { "store": "tank-45imp", "count": 1, "position": [0.35, -1.95, 1.35], "internal": false },
-        { "store": "tank-45imp", "count": 1, "position": [0.35, 1.95, 1.35], "internal": false }
+        {
+          "store": "tank-45imp",
+          "count": 1,
+          "position": [
+            0.35,
+            -1.95,
+            1.216
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "tank-45imp",
+          "count": 1,
+          "position": [
+            0.35,
+            1.95,
+            1.207
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -14,8 +38,32 @@
       "releaseMode": "pairs",
       "source": "Tempest V Series 2 fighter-bomber fit: two 500 lb British MC bombs on underwing carriers. AP 2458B; body-frame estimates.",
       "stations": [
-        { "store": "uk-mc-500", "count": 1, "position": [0.35, -1.95, 1.35], "internal": false },
-        { "store": "uk-mc-500", "count": 1, "position": [0.35, 1.95, 1.35], "internal": false }
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.35,
+            -1.95,
+            1.2
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.35,
+            1.95,
+            1.191
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -23,8 +71,32 @@
       "releaseMode": "pairs",
       "source": "Tempest V Series 2 heavy strike fit: two 1,000 lb British MC bombs on underwing carriers. AP 2458B; body-frame estimates.",
       "stations": [
-        { "store": "uk-mc-1000", "count": 1, "position": [0.35, -1.95, 1.40], "internal": false },
-        { "store": "uk-mc-1000", "count": 1, "position": [0.35, 1.95, 1.40], "internal": false }
+        {
+          "store": "uk-mc-1000",
+          "count": 1,
+          "position": [
+            0.35,
+            -1.95,
+            1.236
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-1000",
+          "count": 1,
+          "position": [
+            0.35,
+            1.95,
+            1.227
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -32,14 +104,110 @@
       "releaseMode": "pairs",
       "source": "Tempest V Series 2 rocket fit: eight 3 in RP-3 rockets (60 lb HE warhead) on underwing rails, four per wing outboard of main gear (y = +/-2.8, 3.3, 3.8, 4.3 m). Body-frame estimates.",
       "stations": [
-        { "store": "rp3-60", "count": 1, "position": [0.30, -2.80, 1.15], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.30, -3.30, 1.15], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.30, -3.80, 1.15], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.30, -4.30, 1.15], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.30, 2.80, 1.15], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.30, 3.30, 1.15], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.30, 3.80, 1.15], "internal": false },
-        { "store": "rp3-60", "count": 1, "position": [0.30, 4.30, 1.15], "internal": false }
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.3,
+            -2.8,
+            0.979
+          ],
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.3,
+            -3.3,
+            0.913
+          ],
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.3,
+            -3.8,
+            0.867
+          ],
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.3,
+            -4.3,
+            0.825
+          ],
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.3,
+            2.8,
+            0.978
+          ],
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.3,
+            3.3,
+            0.921
+          ],
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.3,
+            3.8,
+            0.866
+          ],
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "rp3-60",
+          "count": 1,
+          "position": [
+            0.3,
+            4.3,
+            0.826
+          ],
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

@@ -5,8 +5,32 @@
       "releaseMode": "pairs",
       "source": "P-38J-25 fighter-bomber fit: two 1,000 lb AN-M65 general-purpose bombs on the under-wing shackles, one each side outboard of the booms. The P-38J could carry two 1,000 lb bombs or two drop tanks (plus under-wing rockets on later L blocks); the 1,000 lb / 300 US gal combination is the documented P-38J load. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down): the wing shackles sit at y = +/-3.15 m, between the boom and the wing tip.",
       "stations": [
-        { "store": "an-m65-1000", "count": 1, "position": [0.55, -3.15, 1.00], "internal": false },
-        { "store": "an-m65-1000", "count": 1, "position": [0.55, 3.15, 1.00], "internal": false }
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            0.55,
+            -3.15,
+            0.825
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b10",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            0.55,
+            3.15,
+            0.825
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b10",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -14,8 +38,32 @@
       "releaseMode": "pairs",
       "source": "P-38J long-range fit: two 150 US gal (568 L) drop tanks on the same under-wing shackles. The P-38J/L ferry/escort tanks were 150 or 300 US gal; 150 gal is the standard combat-tank fit with the 1,000 lb bomb shackles. Body-frame stations as above.",
       "stations": [
-        { "store": "tank-150us", "count": 1, "position": [0.55, -3.15, 1.00], "internal": false },
-        { "store": "tank-150us", "count": 1, "position": [0.55, 3.15, 1.00], "internal": false }
+        {
+          "store": "tank-150us",
+          "count": 1,
+          "position": [
+            0.55,
+            -3.15,
+            0.881
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b10",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "tank-150us",
+          "count": 1,
+          "position": [
+            0.55,
+            3.15,
+            0.881
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b10",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -23,8 +71,32 @@
       "releaseMode": "pairs",
       "source": "P-38J fighter-bomber standard strike fit: two 500 lb AN-M64 GP bombs on the inner underwing shackles. T.O. 01-75FF-1; body-frame estimates.",
       "stations": [
-        { "store": "an-m64-500", "count": 1, "position": [0.55, -3.15, 1.00], "internal": false },
-        { "store": "an-m64-500", "count": 1, "position": [0.55, 3.15, 1.00], "internal": false }
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.55,
+            -3.15,
+            0.767
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b10",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.55,
+            3.15,
+            0.767
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b10",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -32,16 +104,136 @@
       "releaseMode": "pairs",
       "source": "P-38J/L late-war ground-attack rocket fit: ten 5 in HVAR rockets on outer underwing zero-length/tree launchers, five per outer wing (y = +/-3.4..5.4 m). Body-frame estimates.",
       "stations": [
-        { "store": "hvar-5in", "count": 1, "position": [0.45, -3.40, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.45, -3.90, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.45, -4.40, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.45, -4.90, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.45, -5.40, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.45, 3.40, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.45, 3.90, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.45, 4.40, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.45, 4.90, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.45, 5.40, 0.85], "internal": false }
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.45,
+            -3.4,
+            -0.089
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.45,
+            -3.9,
+            -0.127
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.45,
+            -4.4,
+            -0.202
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.45,
+            -4.9,
+            -0.269
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.45,
+            -5.4,
+            -0.335
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.45,
+            3.4,
+            -0.089
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.45,
+            3.9,
+            -0.127
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.45,
+            4.4,
+            -0.202
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.45,
+            4.9,
+            -0.269
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.45,
+            5.4,
+            -0.335
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

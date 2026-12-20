@@ -708,6 +708,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _client?.SendControls(controls, delta, _lastSnapshotTick);
+        SendMpBombingInputIfChanged();
         TickClientDestruction(delta);
 
         if (_globe)

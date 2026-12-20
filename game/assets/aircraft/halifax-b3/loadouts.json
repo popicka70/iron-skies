@@ -3,21 +3,165 @@
     {
       "name": "12x500lb",
       "releaseMode": "train",
-      "releaseIntervalSeconds": 0.50,
+      "releaseIntervalSeconds": 0.5,
       "source": "Halifax B.III internal bomb load: 6 x 500 lb MC bombs in the 22 ft fuselage bay plus 6 x 500 lb MC bombs in the inner-wing bomb cells (6,000 lb total) released in a 0.50 s (2/s) stick. AP 2305C; all stations internal.",
       "stations": [
-        { "store": "uk-mc-500", "count": 1, "position": [1.40, -0.38, 1.00], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [1.40,  0.38, 1.00], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.00, -0.38, 1.00], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.00,  0.38, 1.00], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [-1.40, -0.38, 1.00], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [-1.40,  0.38, 1.00], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20, -1.80, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20,  1.80, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20, -2.35, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20,  2.35, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20, -2.90, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20,  2.90, 0.80], "internal": true }
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            1.4,
+            -0.38,
+            1.0
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            1.4,
+            0.38,
+            1.0
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.0,
+            -0.38,
+            1.0
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.0,
+            0.38,
+            1.0
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -1.4,
+            -0.38,
+            1.0
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -1.4,
+            0.38,
+            1.0
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -1.8,
+            0.74
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            1.8,
+            0.74
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -2.35,
+            0.72
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            2.35,
+            0.72
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -2.9,
+            0.7
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            2.9,
+            0.7
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -26,18 +170,162 @@
       "releaseIntervalSeconds": 0.55,
       "source": "Halifax B.III heavy night-raid load (10,000 lb): 8 x 1,000 lb MC bombs in the main fuselage bay plus 4 x 500 lb MC bombs in the inner-wing cells released at 0.55 s. AP 2305C; all stations internal.",
       "stations": [
-        { "store": "uk-mc-1000", "count": 1, "position": [1.80, -0.36, 0.98], "internal": true },
-        { "store": "uk-mc-1000", "count": 1, "position": [1.80,  0.36, 0.98], "internal": true },
-        { "store": "uk-mc-1000", "count": 1, "position": [0.60, -0.36, 0.98], "internal": true },
-        { "store": "uk-mc-1000", "count": 1, "position": [0.60,  0.36, 0.98], "internal": true },
-        { "store": "uk-mc-1000", "count": 1, "position": [-0.60, -0.36, 0.98], "internal": true },
-        { "store": "uk-mc-1000", "count": 1, "position": [-0.60,  0.36, 0.98], "internal": true },
-        { "store": "uk-mc-1000", "count": 1, "position": [-1.80, -0.36, 0.98], "internal": true },
-        { "store": "uk-mc-1000", "count": 1, "position": [-1.80,  0.36, 0.98], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20, -1.90, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20,  1.90, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20, -2.60, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20,  2.60, 0.80], "internal": true }
+        {
+          "store": "uk-mc-1000",
+          "count": 1,
+          "position": [
+            1.8,
+            -0.36,
+            0.98
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-1000",
+          "count": 1,
+          "position": [
+            1.8,
+            0.36,
+            0.98
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-1000",
+          "count": 1,
+          "position": [
+            0.6,
+            -0.36,
+            0.98
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-1000",
+          "count": 1,
+          "position": [
+            0.6,
+            0.36,
+            0.98
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-1000",
+          "count": 1,
+          "position": [
+            -0.6,
+            -0.36,
+            0.98
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-1000",
+          "count": 1,
+          "position": [
+            -0.6,
+            0.36,
+            0.98
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-1000",
+          "count": 1,
+          "position": [
+            -1.8,
+            -0.36,
+            0.98
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-1000",
+          "count": 1,
+          "position": [
+            -1.8,
+            0.36,
+            0.98
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -1.9,
+            0.72
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            1.9,
+            0.72
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -2.6,
+            0.72
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            2.6,
+            0.72
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -46,13 +334,209 @@
       "releaseIntervalSeconds": 0.65,
       "source": "Halifax B.III blockbuster mix (7,000 lb): one 4,000 lb HC 'Cookie' in the fuselage bay plus 6 x 500 lb MC bombs in the inner-wing cells released at 0.65 s. AP 2305C; all stations internal.",
       "stations": [
-        { "store": "uk-hc-4000", "count": 1, "position": [0.00, 0.00, 0.96], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20, -1.80, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20,  1.80, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20, -2.35, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20,  2.35, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20, -2.90, 0.80], "internal": true },
-        { "store": "uk-mc-500", "count": 1, "position": [0.20,  2.90, 0.80], "internal": true }
+        {
+          "store": "uk-hc-4000",
+          "count": 1,
+          "position": [
+            0.0,
+            0.0,
+            0.96
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -1.8,
+            0.74
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            1.8,
+            0.74
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -2.35,
+            0.72
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            2.35,
+            0.72
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -2.9,
+            0.7
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            2.9,
+            0.7
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x2000lb-hc+6x500lb",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.6,
+      "source": "Halifax B.III heavy blast mix (7,000 lb nominal): two 2,000 lb HC bombs in tandem in the 22 ft fuselage bay plus 6 x 500 lb MC bombs in the inner-wing cells. AP 1535 / AP 2305C.",
+      "stations": [
+        {
+          "store": "uk-hc-2000",
+          "count": 1,
+          "position": [
+            1.1,
+            0.0,
+            0.96
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-hc-2000",
+          "count": 1,
+          "position": [
+            -1.1,
+            0.0,
+            0.96
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -1.8,
+            0.74
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            1.8,
+            0.74
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -2.35,
+            0.72
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            2.35,
+            0.72
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            -2.9,
+            0.7
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            2.9,
+            0.7
+          ],
+          "internal": true,
+          "rackStyle": "wing-cell",
+          "bayGroup": "wing-cell",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

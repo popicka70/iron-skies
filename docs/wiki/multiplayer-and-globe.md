@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-19
+updated: 2026-12-20
 covers:
   - "game/scripts/MultiplayerMain*.cs"
   - "game/scripts/World/Globe*.cs"
@@ -13,6 +13,7 @@ related_adrs:
   - "0016"
   - "0020"
   - "0022"
+  - "0030"
 related_specs:
   - "0018"
   - "0021"
@@ -22,6 +23,7 @@ related_specs:
   - "0034"
   - "0035"
   - "0057"
+  - "0061"
 ---
 
 # Multiplayer & Round-Earth (`--globe`) Boundary
@@ -41,11 +43,12 @@ Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms,
 - **MP feature parity (`C`, `F1/F2/F5`, HUD, crosshair, OpenTrack):** Owner expects identical cockpit ergonomics, eye datums, crosshair rules (`ShouldShowFallbackCrosshair`), settings menus, and OpenTrack support in multiplayer as in single-player.
 - **North Africa & Europe `--globe` expansion (spec 0025):** `--globe` automatically activates for North Africa starts and long continental flights (`europe-1944`), using geodetic terrain/imagery tiles and WGS84 surface curvature (`--globe-terrain-check` verifies placement).
 - **Authoritative 32-part airframe damage (`TypeAirframeDamage = 29`, `ADR-0020`):** Event-driven 42-byte reliable wire frames replicate `AirframeDamageState` masks, 4-bit part integrities, pilot state, and fluid leaks whenever `Revision` changes. Remote MP clients set `AllowIrreversibleStructuralFailure = false` and sync `Part_*`/`Stub_*` + pooled debris from server frames.
+- **Bombing input sync & `--globe` solver parity (`TypeInputBombing = 30`, [Spec 0061](../specs/0061-ww2-bombing-systems-sights-crew-and-ordnance.md), ADR-0030):** Standalone `src/IronSkies.FlightModel/Net/BombingNetProtocol.cs` carries bay open, dive brake, autopilot/auto-release flags, fuze, release mode, and station group without growing `NetProtocol.cs` (`2,397 / 2,397`); legacy `TypeInputBrakes` (`15`) still decodes cleanly. Client emission lives in `game/scripts/MultiplayerMain.Bombing.cs`, server authority in `game/scripts/Net/NetworkServer.Bombing.cs` (`NetworkServer.cs` `1,712 / 1,714`). `BombsightModel.Solve` and skip-bounce normals accept `ICombatFrame` for WGS84 `--globe` parity.
 - **Unified bomb detonation sync & acoustic delay ([Spec 0057](../specs/0057-realistic-bomb-explosions.md)):** `DestructionNetProtocol.DetonationV2.cs` keeps `TypeStructDetonation` compact (`35 B` legacy when fields default, `42 B` extended with warhead/filler/medium/buried/fuel/event-kind metadata), broadcasting both explosive `DetonationCount` and `ImpactFxCount` from `NetworkServer.cs`. One `DetonationFxSystem` serves local stores, AI formations, and remote events identically across flat and `--globe` tangent frames (`ICombatFrame.TryWorldToHorizontal`), paired with `d / 343 m/s` speed-of-sound delayed synthesis in `DetonationAudioSynth.cs` / `DetonationAudio.cs`.
 
 ## Key Entry Points
 
-- Network protocol & destruction sync: `src/IronSkies.FlightModel/Net/NetProtocol.cs`, `DestructionNetProtocol.cs`
+- Network protocol & destruction/bombing sync: `src/IronSkies.FlightModel/Net/{NetProtocol,DestructionNetProtocol,BombingNetProtocol}.cs`, `game/scripts/MultiplayerMain.Bombing.cs`, `game/scripts/Net/NetworkServer.Bombing.cs`
 - Continental airfield catalog, dates & spatial index: `src/IronSkies.FlightModel/World/AirfieldCatalog.cs`, `AirfieldSpatialIndex.cs`, `MissionDate.cs`, `GradedAirfieldGround.cs`
 - Geodesy & globe frame: `game/scripts/World/GlobeFlight.cs`, `GlobeGeodesy.cs`, `game/scripts/SimBridge.cs`
 - Multiplayer host/client: `game/scripts/MultiplayerMain.cs`, `tools/net_smoke_test.sh`

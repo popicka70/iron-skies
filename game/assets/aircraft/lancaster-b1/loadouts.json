@@ -14,7 +14,10 @@
             0.0,
             0.88
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -24,7 +27,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -34,7 +40,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -44,7 +53,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -54,7 +66,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -64,7 +79,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -74,7 +92,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -84,7 +105,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -94,7 +118,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -104,7 +131,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -114,7 +144,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -124,7 +157,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -134,7 +170,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -152,7 +191,10 @@
             -0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -162,7 +204,10 @@
             0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -172,7 +217,10 @@
             -0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -182,7 +230,10 @@
             0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -192,7 +243,10 @@
             -0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -202,7 +256,10 @@
             0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -212,7 +269,10 @@
             -0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -222,7 +282,10 @@
             0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -232,7 +295,10 @@
             -0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -242,7 +308,10 @@
             0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -252,7 +321,10 @@
             -0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -262,7 +334,10 @@
             0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -272,7 +347,10 @@
             -0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-1000",
@@ -282,7 +360,10 @@
             0.36,
             0.9
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -300,7 +381,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -310,7 +394,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -320,7 +407,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -330,7 +420,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -340,7 +433,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -350,7 +446,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -360,7 +459,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -370,7 +472,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -380,7 +485,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -390,7 +498,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -400,7 +511,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -410,7 +524,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -420,7 +537,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -430,7 +550,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -448,7 +571,10 @@
             -0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -458,7 +584,10 @@
             0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -468,7 +597,10 @@
             0.0,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -478,7 +610,10 @@
             -0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -488,7 +623,10 @@
             0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -498,7 +636,10 @@
             0.0,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -508,7 +649,10 @@
             -0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -518,7 +662,10 @@
             0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -528,7 +675,10 @@
             0.0,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -538,7 +688,10 @@
             -0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -548,7 +701,10 @@
             0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -558,7 +714,10 @@
             0.0,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -568,7 +727,10 @@
             -0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -578,7 +740,10 @@
             0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -588,7 +753,10 @@
             0.0,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -598,7 +766,10 @@
             -0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -608,7 +779,10 @@
             0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -618,7 +792,10 @@
             0.0,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -628,7 +805,10 @@
             -0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -638,7 +818,10 @@
             0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -648,7 +831,10 @@
             0.0,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -658,7 +844,10 @@
             -0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -668,7 +857,10 @@
             0.44,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-250",
@@ -678,7 +870,10 @@
             0.0,
             0.96
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -696,7 +891,10 @@
             0.0,
             0.88
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -706,7 +904,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -716,7 +917,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -726,7 +930,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -736,7 +943,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -746,7 +956,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -756,7 +969,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -766,7 +982,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -776,7 +995,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -786,7 +1008,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -796,7 +1021,10 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -806,7 +1034,10 @@
             -0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sbc-4lb",
@@ -816,7 +1047,207 @@
             0.38,
             0.92
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1x12000lb-tallboy",
+      "releaseMode": "single",
+      "source": "Lancaster B.I (Special) No. 617 Sqn precision deep-penetration load: one 12,000 lb DP 'Tallboy' earthquake bomb on the centreline sling (historical fit used bulged doors). OP 1665 / AP 1535.",
+      "stations": [
+        {
+          "store": "uk-tallboy-12000",
+          "count": 1,
+          "position": [
+            0.0,
+            0.0,
+            0.9
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "cookie+10x500lb+2xTI-250",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.55,
+      "source": "RAF Bomber Command Pathfinder Force (PFF) marking mix: one 4,000 lb HC Cookie, 2 x TI 250 lb pyrotechnic Target Indicators, and 10 x 500 lb MC bombs released in a 0.55 s stick. AP 1535 / AP 2062A.",
+      "stations": [
+        {
+          "store": "uk-hc-4000",
+          "count": 1,
+          "position": [
+            0.2,
+            0.0,
+            0.88
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-ti-250",
+          "count": 1,
+          "position": [
+            2.2,
+            -0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-ti-250",
+          "count": 1,
+          "position": [
+            2.2,
+            0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            1.3,
+            -0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            1.3,
+            0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.4,
+            -0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.4,
+            0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -0.8,
+            -0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -0.8,
+            0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -1.7,
+            -0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -1.7,
+            0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -2.6,
+            -0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            -2.6,
+            0.38,
+            0.92
+          ],
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     }

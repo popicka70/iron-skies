@@ -9,11 +9,13 @@ related_adrs:
   - "0007"
   - "0009"
   - "0029"
+  - "0030"
 related_specs:
   - "0004"
   - "0026"
   - "0032"
   - "0060"
+  - "0061"
 ---
 
 # Operational Pitfalls & Gotchas
@@ -59,6 +61,9 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **`BlackOpsOne-Regular.ttf` is Latin-only (`project.godot`, `LoadingScreen.cs`):** `BlackOpsOne-Regular.ttf` has only 693 glyphs and lacks **all** Cyrillic and Greek characters; keep `NotoSans-Regular.ttf` (`607 KiB`, SIL OFL 1.1) registered as `[gui] theme/custom_font` and `LoadingScreen.BuildHeadingFont()` bold fallback (with `allow_system_fallback=true` for `←↑→↓─✓`).
 - **Locale key parity & glyph gate (`tools/check_locales.py`, `game/assets/locale/*.json`):** Whenever adding or renaming any UI, country, or ATC/radio key in `en.json`, propagate it to all 29 locale files preserving `{placeholder}` tokens and run `python3 tools/check_locales.py` (enforces duplicate-key rejection, 100% key/placeholder parity, non-English sentinel threshold, and `NotoSans-Regular.ttf` cmap coverage against `SYSTEM_FALLBACK_SYMBOLS`).
 - **Release export hygiene (`release-publish`, `tools/export_builds.sh`):** Always clean `build/minimal` and `build/release-<VER>` before `--minimal` exports so stale artifacts never leak; keep regenerated untracked `.uid` files during export and remove them afterward (`git clean -f -- 'game/assets/shaders/*.uid' 'game/scripts/*.uid' 'game/scripts/**/*.uid'`); wrap headless dedicated-server smoke checks in `stdbuf -oL -eL` (Godot block-buffers stdout without a TTY); and verify `git worktree list` before switching branches in the primary checkout so concurrent branches are never disrupted.
+- **GLB vertex-slice station & rack seating (`loadouts.json`, `bombing.json`):** Never eyeball underwing rack, rail, or bay-camera offsets — measure exact `*_lod0.glb` skin vertex slices before placing `PVC 1006`, `ETC`, `RP-3`, `HVAR`, `WGr 21`, `R4M`, or belly cutaway bounds, then inspect GPU zoom crops (`069bd385`).
+- **Bombardier nose eye vs `ExteriorCockpitDark` (`bombing.json`):** Glazed-nose bomber GLBs can carry an opaque internal `ExteriorCockpitDark` block ahead of the flight deck; inspect rendered sight-eye GPU captures and advance `station.eyeBody` clear of the block (e.g., `b17g` `[5.86, 0.0, 0.86]`, `5b33969f`).
+- **Never filter internal bomb bays by fuselage `|Y| > 0.90` (`StoreVisual.BombBay.cs`):** Key internal bay membership from `station.Internal` + `wingCells[]` in `bombing.json`, not a fixed `|Y|` width cutoff that silently drops outer inner-wing cells (Halifax's 6 wing cells); also suppress bay interlocks on external-only bomber loadouts and omit the HUD `BAY` token when `BayOpenFraction < 0.0` (`BombingHudStrip.cs`).
 
 ## Key Entry Points
 

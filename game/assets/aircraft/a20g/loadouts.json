@@ -10,40 +10,52 @@
           "count": 1,
           "position": [
             0.8,
-            -0.55,
-            1.25
+            -0.24,
+            0.56
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
           "count": 1,
           "position": [
             0.8,
-            0.55,
-            1.25
+            0.24,
+            0.56
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
           "count": 1,
           "position": [
             -0.4,
-            -0.55,
-            1.25
+            -0.24,
+            0.56
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
           "count": 1,
           "position": [
             -0.4,
-            0.55,
-            1.25
+            0.24,
+            0.56
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -52,14 +64,110 @@
       "releaseMode": "salvo",
       "source": "A-20G-20/35 maximum tactical load (3,000 lb): 4 x 500 lb AN-M64 GP bombs in the internal bay plus 4 x 250 lb AN-M57 GP bombs on underwing racks outboard of the nacelles (y = +/-3.1, 3.8 m). T.O. 01-40AJ-1; body-frame estimates.",
       "stations": [
-        { "store": "an-m64-500", "count": 1, "position": [0.8, -0.55, 1.25], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.8, 0.55, 1.25], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-0.4, -0.55, 1.25], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-0.4, 0.55, 1.25], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [0.2, -3.10, 0.90], "internal": false },
-        { "store": "an-m57-250", "count": 1, "position": [0.2, -3.80, 0.90], "internal": false },
-        { "store": "an-m57-250", "count": 1, "position": [0.2, 3.10, 0.90], "internal": false },
-        { "store": "an-m57-250", "count": 1, "position": [0.2, 3.80, 0.90], "internal": false }
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.8,
+            -0.24,
+            0.56
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.8,
+            0.24,
+            0.56
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -0.4,
+            -0.24,
+            0.56
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -0.4,
+            0.24,
+            0.56
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            0.1,
+            -3.75,
+            -0.528
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            0.1,
+            -4.3,
+            -0.575
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            0.1,
+            3.75,
+            -0.528
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            0.1,
+            4.3,
+            -0.575
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

@@ -37,8 +37,17 @@ public sealed class StoreStation
     /// <summary>Station position in the body frame (m).</summary>
     public Vec3 PositionBody { get; init; }
 
-    /// <summary>Bomb-bay station: no drag while carried (doors not modelled).</summary>
+    /// <summary>Bomb-bay station: no drag while carried (doors modelled via bombing.json).</summary>
     public bool Internal { get; init; }
+
+    /// <summary>Optional rack/rail archetype (e.g. <c>pvc-1006</c>, <c>rp3-rail</c>, <c>etc-500</c>).</summary>
+    public string? RackStyle { get; init; }
+
+    /// <summary>Optional bay grouping (e.g. <c>fuselage</c>, <c>vertical-cell</c>, <c>wing-cell</c>).</summary>
+    public string? BayGroup { get; init; }
+
+    /// <summary>Optional stowage orientation (<c>horizontal</c> or <c>vertical-nose-up</c>).</summary>
+    public string? Orientation { get; init; }
 
     public void Validate(string loadoutName, int index)
     {

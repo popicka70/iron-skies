@@ -572,6 +572,7 @@ public partial class Main : Node3D
         Flyby,
         Track,
         BombBay,
+        Bombardier,
     }
 
     private CameraMode _cameraMode = CameraMode.Chase;
@@ -738,7 +739,7 @@ public partial class Main : Node3D
 
     private bool IsAutomatedOrHeadlessRun() =>
         _isHeadlessDisplay
-        || _takeoffTest || _missionTest || _strikeTest || _formationTest
+        || _takeoffTest || _missionTest || _strikeTest || _formationTest || _bombingTest
         || _gunnerTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _visibilityTest || _damageTest || _warmupTest
         || _structuresTest || _forestsTest || _traversalTest
         || _benchmarkMode || _replaying || _perfBox || _mapEditorSmoke

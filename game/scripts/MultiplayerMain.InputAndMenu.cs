@@ -301,6 +301,7 @@ public sealed partial class MultiplayerMain : Node3D
             || HotasInput.Pressed(HotasButton.Release);
         _jettison = FlightInput.Pressed(FlightAction.Jettison)
             || HotasInput.Pressed(HotasButton.Jettison);
+        ReadMpBombingControls();
 
         double radiatorDelta = (FlightInput.Pressed(FlightAction.RadiatorUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.RadiatorDown) ? 1.0 : 0.0)

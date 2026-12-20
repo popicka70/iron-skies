@@ -5,12 +5,84 @@
       "releaseMode": "salvo",
       "source": "B-25J Mitchell medium-bomber fit: 6 x 500 lb GP bombs in the internal bomb bay (two columns of three, 3,000 lb). 320 (Netherlands) Sqn RAF Mitchell III HD358 (the aircraft's paint) carried 500/1,000 lb GP bombs in the bay. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down); all stations are internal (bomb-bay, no drag while carried).",
       "stations": [
-        { "store": "an-m64-500", "count": 1, "position": [1.0, -0.6, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.0, -0.6, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-1.0, -0.6, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [1.0, 0.6, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.0, 0.6, 1.40], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-1.0, 0.6, 1.40], "internal": true }
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            1.0,
+            -0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.0,
+            -0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -1.0,
+            -0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            1.0,
+            0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.0,
+            0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -1.0,
+            0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -18,9 +90,45 @@
       "releaseMode": "salvo",
       "source": "B-25J Mitchell heavy-bay fit: 3 x 1,000 lb AN-M65 GP bombs (3,000 lb) in the internal bomb bay. T.O. 01-60GB-1; all stations internal. Body-frame estimates.",
       "stations": [
-        { "store": "an-m65-1000", "count": 1, "position": [1.0, 0.0, 1.40], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [0.0, 0.0, 1.40], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-1.0, 0.0, 1.40], "internal": true }
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            1.0,
+            0.0,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            0.0,
+            0.0,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            -1.0,
+            0.0,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -28,14 +136,110 @@
       "releaseMode": "salvo",
       "source": "B-25J Mitchell fragmentation/light-GP bay fit: 8 x 250 lb AN-M57 GP bombs (2,000 lb) in the internal bomb bay. T.O. 01-60GB-1; all stations internal. Body-frame estimates.",
       "stations": [
-        { "store": "an-m57-250", "count": 1, "position": [1.2, -0.55, 1.40], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [0.4, -0.55, 1.40], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-0.4, -0.55, 1.40], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-1.2, -0.55, 1.40], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [1.2, 0.55, 1.40], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [0.4, 0.55, 1.40], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-0.4, 0.55, 1.40], "internal": true },
-        { "store": "an-m57-250", "count": 1, "position": [-1.2, 0.55, 1.40], "internal": true }
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            1.2,
+            -0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            0.4,
+            -0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -0.4,
+            -0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -1.2,
+            -0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            1.2,
+            0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            0.4,
+            0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -0.4,
+            0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m57-250",
+          "count": 1,
+          "position": [
+            -1.2,
+            0.26,
+            0.62
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

@@ -91,6 +91,23 @@ public sealed class StoreDefinition
     public double LengthM { get; init; }
     public double DiameterM { get; init; }
 
+    /// <summary>Optional visual-only dimensions/style for procedural ordnance (ADR-0030).</summary>
+    public double? VisualLengthM { get; init; }
+    public double? VisualBodyLengthM { get; init; }
+    public double? VisualDiameterM { get; init; }
+    public double? VisualWarheadDiameterM { get; init; }
+    public double? VisualFinSpanM { get; init; }
+    public double? VisualKopfringM { get; init; }
+    public double? VisualLugSpacingM { get; init; }
+    public string? VisualProfile { get; init; }
+    public string? VisualPaintScheme { get; init; }
+
+    /// <summary>Optional override for water-skip eligibility; null infers from warhead class.</summary>
+    public bool? SkipCapable { get; init; }
+
+    /// <summary>Minimum free-fall time (s) before impact fuze arms; 0 preserves legacy behaviour.</summary>
+    public double ArmingVaneMinSeconds { get; init; }
+
     /// <summary>Explosive filler mass (kg); 0 for a drop tank. Drives the blast damage.</summary>
     public double ExplosiveMassKg { get; init; }
 
@@ -132,6 +149,16 @@ public sealed class StoreDefinition
 
     public bool IsDropTank => Kind == StoreKind.DropTank;
     public bool IsRocket => Kind == StoreKind.Rocket;
+
+    public double EffectiveVisualLengthM => VisualLengthM ?? LengthM;
+    public double EffectiveVisualDiameterM => VisualDiameterM ?? DiameterM;
+
+    public bool EffectiveSkipCapable => SkipCapable ?? (
+        Kind == StoreKind.Bomb
+        && WarheadClass is WarheadClass.GeneralPurpose
+            or WarheadClass.MediumCapacity
+            or WarheadClass.SemiArmorPiercing
+            or WarheadClass.ArmorPiercing);
 
     public void Validate(string storeId)
     {
@@ -179,6 +206,35 @@ public sealed class StoreDefinition
         if (Kind == StoreKind.Rocket && PropellantMassKg >= MassKg)
         {
             throw new InvalidOperationException($"{storeId}: propellantMassKg must be < massKg.");
+        }
+
+        if (!double.IsFinite(ArmingVaneMinSeconds) || ArmingVaneMinSeconds < 0.0)
+        {
+            throw new InvalidOperationException($"{storeId}: armingVaneMinSeconds must be finite and >= 0.");
+        }
+
+        ValidateOptionalPositive(storeId, "visualLengthM", VisualLengthM);
+        ValidateOptionalPositive(storeId, "visualBodyLengthM", VisualBodyLengthM);
+        ValidateOptionalPositive(storeId, "visualDiameterM", VisualDiameterM);
+        ValidateOptionalPositive(storeId, "visualWarheadDiameterM", VisualWarheadDiameterM);
+        ValidateOptionalPositive(storeId, "visualFinSpanM", VisualFinSpanM);
+        ValidateOptionalNonNegative(storeId, "visualKopfringM", VisualKopfringM);
+        ValidateOptionalNonNegative(storeId, "visualLugSpacingM", VisualLugSpacingM);
+    }
+
+    private static void ValidateOptionalPositive(string storeId, string field, double? value)
+    {
+        if (value.HasValue && (!double.IsFinite(value.Value) || value.Value <= 0.0))
+        {
+            throw new InvalidOperationException($"{storeId}: {field} must be finite and > 0.");
+        }
+    }
+
+    private static void ValidateOptionalNonNegative(string storeId, string field, double? value)
+    {
+        if (value.HasValue && (!double.IsFinite(value.Value) || value.Value < 0.0))
+        {
+            throw new InvalidOperationException($"{storeId}: {field} must be finite and >= 0.");
         }
     }
 }

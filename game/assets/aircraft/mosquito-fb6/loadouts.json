@@ -13,7 +13,10 @@
             -0.26,
             0.73
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -23,7 +26,10 @@
             0.26,
             0.73
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -31,8 +37,11 @@
           "position": [
             -0.05,
             -3.76,
-            0.17
-          ]
+            0.339
+          ],
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -40,8 +49,11 @@
           "position": [
             -0.05,
             3.76,
-            0.17
-          ]
+            0.339
+          ],
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -56,9 +68,12 @@
           "position": [
             0.1,
             -3.3,
-            0.25
+            0.219
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         },
         {
           "store": "rp3-60",
@@ -66,9 +81,12 @@
           "position": [
             0.1,
             -3.8,
-            0.25
+            0.167
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         },
         {
           "store": "rp3-60",
@@ -76,9 +94,12 @@
           "position": [
             0.1,
             -4.3,
-            0.25
+            0.101
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         },
         {
           "store": "rp3-60",
@@ -86,9 +107,12 @@
           "position": [
             0.1,
             -4.8,
-            0.25
+            0.059
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         },
         {
           "store": "rp3-60",
@@ -96,9 +120,12 @@
           "position": [
             0.1,
             3.3,
-            0.25
+            0.219
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         },
         {
           "store": "rp3-60",
@@ -106,9 +133,12 @@
           "position": [
             0.1,
             3.8,
-            0.25
+            0.167
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         },
         {
           "store": "rp3-60",
@@ -116,9 +146,12 @@
           "position": [
             0.1,
             4.3,
-            0.25
+            0.101
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         },
         {
           "store": "rp3-60",
@@ -126,9 +159,12 @@
           "position": [
             0.1,
             4.8,
-            0.25
+            0.059
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "rp3-rail",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -145,7 +181,10 @@
             -0.26,
             0.73
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-mc-500",
@@ -155,7 +194,10 @@
             0.26,
             0.73
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "tank-45imp",
@@ -163,9 +205,12 @@
           "position": [
             -0.05,
             -3.76,
-            0.17
+            0.355
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         },
         {
           "store": "tank-45imp",
@@ -173,9 +218,12 @@
           "position": [
             -0.05,
             3.76,
-            0.17
+            0.355
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -192,7 +240,10 @@
             -0.26,
             0.73
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sap-500",
@@ -202,7 +253,10 @@
             0.26,
             0.73
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "raf-bay-beam",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sap-500",
@@ -210,9 +264,12 @@
           "position": [
             -0.05,
             -3.76,
-            0.17
+            0.308
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         },
         {
           "store": "uk-sap-500",
@@ -220,9 +277,12 @@
           "position": [
             -0.05,
             3.76,
-            0.17
+            0.308
           ],
-          "internal": false
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
         }
       ]
     }

@@ -92,6 +92,8 @@ public partial class Main : Node3D
         _flybyDistance = 28.0f;
         _flybyFovOffsetDeg = 0.0f;
         _trackState.Reset();
+        _bombardierLookYawRad = 0.0;
+        _bombardierLookPitchRad = 0.0;
     }
 
     private bool IsAutomatedCameraLocked() =>
@@ -175,6 +177,10 @@ public partial class Main : Node3D
                     _flybyPitchDeg + (float)(pitch * 40.0 * PhysicsDt), -35.0f, 75.0f);
             }
         }
+        else if (_cameraMode == CameraMode.Bombardier)
+        {
+            ApplyBombardierLook(yaw, pitch);
+        }
     }
 
     /// <summary>
@@ -214,7 +220,7 @@ public partial class Main : Node3D
         bool inBombBayView = _cameraMode == CameraMode.BombBay
             && !(_camFixedOffset.HasValue
                 && PromoCameraModel.ShouldCutBombBayToImpact(_tick * PhysicsDt + _viewTimeOffset, _bombBayCutAtSec));
-        _camera.Near = _cameraMode == CameraMode.Cockpit ? 0.05f : inBombBayView ? 0.08f : 1.0f;
+        _camera.Near = _cameraMode is CameraMode.Cockpit or CameraMode.Bombardier ? 0.05f : inBombBayView ? 0.08f : 1.0f;
         if (_cameraMode != _lastCameraMode)
         {
             _cockpitViewStabilizer.Reset();
@@ -279,6 +285,12 @@ public partial class Main : Node3D
         if (_cameraMode == CameraMode.BombBay)
         {
             UpdateBombBayCamera(delta);
+            return;
+        }
+
+        if (_cameraMode == CameraMode.Bombardier)
+        {
+            UpdateBombardierCamera(delta);
             return;
         }
 
