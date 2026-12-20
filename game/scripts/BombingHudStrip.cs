@@ -123,9 +123,10 @@ public sealed partial class BombingHudStrip : PanelContainer
         _forceShow = forceShow;
         ApplyAccessibility(GameSettings.ColorVision, GameSettings.HudHighContrast);
 
-        int qBayPct = state.BayOpenFraction >= 0.0 && double.IsFinite(state.BayOpenFraction)
+        bool hasBay = double.IsFinite(state.BayOpenFraction) && state.BayOpenFraction >= 0.0;
+        int qBayPct = hasBay
             ? (int)System.Math.Round(System.Math.Clamp(state.BayOpenFraction, 0.0, 1.0) * 100.0)
-            : 0;
+            : -1;
         int qIntervalCs = double.IsFinite(state.TrainIntervalSec)
             ? (int)System.Math.Round(state.TrainIntervalSec * 100.0)
             : 50;
@@ -226,7 +227,6 @@ public sealed partial class BombingHudStrip : PanelContainer
 
     private static string BuildText(in BombsightOverlayState s, int bayPct, int intervalCs)
     {
-        string bay = ResolveBayText(s.BayReady, bayPct, s.StationGroup);
         string mode = s.ReleaseMode switch
         {
             ReleaseMode.Single => LocalizationService.Tr("bombing.mode.single"),
@@ -268,6 +268,12 @@ public sealed partial class BombingHudStrip : PanelContainer
             : LocalizationService.Tr("bombing.ap.off");
         string bombs = LocalizationService.Tr("bombing.hud.bombs_remaining", s.RemainingBombs);
 
+        if (bayPct < 0)
+        {
+            return $"{modePart}  ·  {fuze}  ·  {group}  ·  {ap}  ·  {bombs}";
+        }
+
+        string bay = ResolveBayText(s.BayReady, bayPct, s.StationGroup);
         return LocalizationService.TrFormat("bombing.hud.status_fmt", bay, modePart, fuze, group, ap, bombs);
     }
 

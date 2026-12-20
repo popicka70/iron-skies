@@ -6,8 +6,8 @@ namespace IronSkies.Game;
 
 public sealed partial class BombsightOverlay
 {
-    private static readonly Color MaskBlack = new(0.015f, 0.017f, 0.018f, 0.96f);
-    private static readonly Color MaskDeep = new(0.012f, 0.014f, 0.015f, 0.985f);
+    private static readonly Color MaskBlack = new(0.010f, 0.012f, 0.013f, 1.0f);
+    private static readonly Color MaskDeep = new(0.008f, 0.010f, 0.011f, 1.0f);
     private static readonly Color BezelSteel = new(0.14f, 0.15f, 0.14f, 0.98f);
     private static readonly Color BezelRim = new(0.36f, 0.35f, 0.30f, 0.92f);
     private static readonly Color BezelBrass = new(0.62f, 0.52f, 0.30f, 0.92f);
@@ -141,7 +141,7 @@ public sealed partial class BombsightOverlay
         else
         {
             var frame = new Rect2(center.X - halfW, center.Y - halfH, halfW * 2.0f, halfH * 2.0f);
-            DrawRectMask(c, size, frame, new Color(0.015f, 0.018f, 0.020f, 0.88f));
+            DrawRectMask(c, size, frame, MaskBlack);
             c.DrawRect(frame, new Color(0.95f, 0.84f, 0.56f, 0.04f), filled: true);
             c.DrawRect(frame, BezelSteel, filled: false, width: 6.0f);
             c.DrawRect(frame.Grow(3.0f), BezelRim, filled: false, width: 1.6f);
@@ -288,69 +288,74 @@ public sealed partial class BombsightOverlay
     // -------------------------------------------------------------------------
     private void DrawStuvi5B(Control c, Vector2 size, Vector2 center, float minDim)
     {
-        float halfW = minDim * 0.28f;
-        float halfH = minDim * 0.31f;
-        var pane = new Rect2(center.X - halfW, center.Y - halfH, halfW * 2.0f, halfH * 2.0f);
+        // Shift compactly upward so the 2D pane aligns cleanly with the Ju 88 3D combiner glass
+        // instead of overlapping the armored brow pad and placard below.
+        Vector2 glassCenter = new(center.X, center.Y - minDim * 0.07f);
+        float halfW = minDim * 0.22f;
+        float halfH = minDim * 0.21f;
+        var pane = new Rect2(glassCenter.X - halfW, glassCenter.Y - halfH, halfW * 2.0f, halfH * 2.0f);
 
         // Transparent angled Zeiss-Ikon reflector glass outline (NO full-screen blackout).
-        c.DrawRect(pane, new Color(0.76f, 0.94f, 0.88f, 0.05f), filled: true);
-        c.DrawRect(pane, new Color(0.28f, 0.34f, 0.32f, 0.72f), filled: false, width: 3.0f);
-        c.DrawRect(new Rect2(pane.Position.X - 10.0f, pane.End.Y, pane.Size.X + 20.0f, 10.0f), BezelSteel, filled: true);
+        c.DrawRect(pane, new Color(0.76f, 0.94f, 0.88f, 0.045f), filled: true);
+        c.DrawRect(pane, new Color(0.28f, 0.34f, 0.32f, 0.72f), filled: false, width: 2.6f);
+        c.DrawRect(new Rect2(pane.Position.X - 8.0f, pane.End.Y, pane.Size.X + 16.0f, 8.0f), BezelSteel, filled: true);
 
-        // Fixed boresight wings & central cross.
-        c.DrawLine(new Vector2(center.X - 72.0f, center.Y), new Vector2(center.X - 18.0f, center.Y), ReticleAmber, 2.0f, true);
-        c.DrawLine(new Vector2(center.X + 18.0f, center.Y), new Vector2(center.X + 72.0f, center.Y), ReticleAmber, 2.0f, true);
-        c.DrawArc(center, 14.0f, 0.0f, Mathf.Tau, 28, ReticleAmber, 1.4f, true);
-        c.DrawCircle(center, 2.0f, ReticleAmber);
+        // Fixed boresight wings & central cross aligned on glass center.
+        c.DrawLine(new Vector2(glassCenter.X - 64.0f, glassCenter.Y), new Vector2(glassCenter.X - 18.0f, glassCenter.Y), ReticleAmber, 1.8f, true);
+        c.DrawLine(new Vector2(glassCenter.X + 18.0f, glassCenter.Y), new Vector2(glassCenter.X + 64.0f, glassCenter.Y), ReticleAmber, 1.8f, true);
+        c.DrawArc(glassCenter, 13.0f, 0.0f, Mathf.Tau, 28, ReticleAmber, 1.4f, true);
+        c.DrawCircle(glassCenter, 2.0f, ReticleAmber);
 
         // Vertical axis rail & dynamic mil/Strich depression pip driven by Solution.MilDepression.
-        c.DrawLine(new Vector2(center.X, pane.Position.Y + 18.0f), new Vector2(center.X, pane.End.Y - 18.0f), new Color(0.98f, 0.84f, 0.36f, 0.45f), 1.2f, true);
+        c.DrawLine(new Vector2(glassCenter.X, pane.Position.Y + 14.0f), new Vector2(glassCenter.X, pane.End.Y - 14.0f), new Color(0.98f, 0.84f, 0.36f, 0.42f), 1.1f, true);
         float pxPerRad = (size.Y * 0.5f) / Mathf.Tan(Mathf.DegToRad(24.0f));
         float depRad = (float)(_state.Solution.MilDepression * (Mathf.Tau / 6400.0));
-        float pipOffsetY = Mathf.Clamp(depRad * pxPerRad, -halfH * 0.78f, halfH * 0.78f);
-        Vector2 pipPos = new(center.X, center.Y + pipOffsetY);
+        float pipOffsetY = Mathf.Clamp(depRad * pxPerRad, -halfH * 0.76f, halfH * 0.76f);
+        Vector2 pipPos = new(glassCenter.X, glassCenter.Y + pipOffsetY);
 
         Color pipCol = _state.Solution.PulloutWarning ? LampRed : ReticleGreen;
-        c.DrawLine(pipPos + new Vector2(-24.0f, 0.0f), pipPos + new Vector2(-7.0f, 0.0f), pipCol, 2.2f, true);
-        c.DrawLine(pipPos + new Vector2(7.0f, 0.0f), pipPos + new Vector2(24.0f, 0.0f), pipCol, 2.2f, true);
-        c.DrawArc(pipPos, 6.5f, 0.0f, Mathf.Tau, 20, pipCol, 2.0f, true);
+        c.DrawLine(pipPos + new Vector2(-22.0f, 0.0f), pipPos + new Vector2(-7.0f, 0.0f), pipCol, 2.2f, true);
+        c.DrawLine(pipPos + new Vector2(7.0f, 0.0f), pipPos + new Vector2(22.0f, 0.0f), pipCol, 2.2f, true);
+        c.DrawArc(pipPos, 6.0f, 0.0f, Mathf.Tau, 20, pipCol, 1.9f, true);
 
-        // Angular pitch/dive scale (40°/50°/60°/70°) along left rail.
+        // Angular pitch/dive scale (40°/50°/60°) along left rail.
         float diveDeg = Mathf.Clamp((float)(-_state.PitchRad * RadToDeg), 0.0f, 85.0f);
-        float scaleX = pane.Position.X + 26.0f;
-        c.DrawLine(new Vector2(scaleX, center.Y - halfH * 0.65f), new Vector2(scaleX, center.Y + halfH * 0.65f), DialLabel, 1.4f, true);
+        float scaleX = pane.Position.X + 24.0f;
+        c.DrawLine(new Vector2(scaleX, glassCenter.Y - halfH * 0.72f), new Vector2(scaleX, glassCenter.Y + halfH * 0.72f), DialLabel, 1.3f, true);
         for (int i = 0; i < DiveMarks.Length; i++)
         {
             int mark = 30 + i * 10;
-            float my = center.Y + ((mark - 50.0f) / 25.0f) * (halfH * 0.52f);
-            c.DrawLine(new Vector2(scaleX - 6.0f, my), new Vector2(scaleX + 8.0f, my), ReticleLight, 1.3f, true);
+            float my = glassCenter.Y + ((mark - 50.0f) / 25.0f) * (halfH * 0.62f);
+            c.DrawLine(new Vector2(scaleX - 5.0f, my), new Vector2(scaleX + 7.0f, my), ReticleLight, 1.2f, true);
             if (i >= 1 && i <= 3)
             {
-                c.DrawString(_font, new Vector2(scaleX + 12.0f, my + 4.0f), DiveMarks[i], HorizontalAlignment.Left, -1.0f, 11, DialValue);
+                c.DrawString(_font, new Vector2(scaleX + 10.0f, my + 4.0f), DiveMarks[i], HorizontalAlignment.Left, -1.0f, 11, DialValue);
             }
         }
 
-        float markerY = center.Y + ((Mathf.Clamp(diveDeg, 25.0f, 75.0f) - 50.0f) / 25.0f) * (halfH * 0.52f);
-        DrawPointerTriangle(c, new Vector2(scaleX - 18.0f, markerY - 5.0f), new Vector2(scaleX - 18.0f, markerY + 5.0f), new Vector2(scaleX - 4.0f, markerY), ReticleAmber);
+        float markerY = glassCenter.Y + ((Mathf.Clamp(diveDeg, 25.0f, 75.0f) - 50.0f) / 25.0f) * (halfH * 0.62f);
+        DrawPointerTriangle(c, new Vector2(scaleX - 16.0f, markerY - 5.0f), new Vector2(scaleX - 16.0f, markerY + 5.0f), new Vector2(scaleX - 4.0f, markerY), ReticleAmber);
 
-        // Dive-brake slatted icon & compact readout along right glass edge.
-        Vector2 brakePos = new(pane.End.X - 62.0f, pane.Position.Y + 42.0f);
+        // Dive-brake slatted icon & wide readout boxes (>= 196f so "DIVE BRAKES: OUT" never truncates).
+        Vector2 brakePos = new(pane.End.X - 38.0f, pane.Position.Y + 28.0f);
         DrawDiveBrakeIcon(c, brakePos, _state.DiveBrakeFraction, _state.DiveBrakesDeployed);
-        DrawDialBox(c, new Rect2(pane.End.X + 14.0f, center.Y - 94.0f, 134.0f, 44.0f), DialBg, BezelRim, "ZIELHÖHE", _txtAlt);
-        DrawDialBox(c, new Rect2(pane.End.X + 14.0f, center.Y - 42.0f, 134.0f, 44.0f), DialBg, BezelRim, "STURZWINKEL", _txtDiveDeg);
-        DrawDialBox(c, new Rect2(pane.End.X + 14.0f, center.Y + 10.0f, 134.0f, 44.0f), DialBg, BezelRim, "STRICH", _txtStrich);
-        DrawDialBox(c, new Rect2(pane.End.X + 14.0f, center.Y + 62.0f, 134.0f, 38.0f), DialBg, BezelRim, "BREMSE", _state.DiveBrakesDeployed ? _txtDiveBrakeOn : _txtDiveBrakeOff);
+        float dialW = 196.0f;
+        float dialX = Mathf.Min(size.X - dialW - 18.0f, pane.End.X + 14.0f);
+        DrawDialBox(c, new Rect2(dialX, glassCenter.Y - 94.0f, dialW, 44.0f), DialBg, BezelRim, "ZIELHÖHE", _txtAlt);
+        DrawDialBox(c, new Rect2(dialX, glassCenter.Y - 42.0f, dialW, 44.0f), DialBg, BezelRim, "STURZWINKEL", _txtDiveDeg);
+        DrawDialBox(c, new Rect2(dialX, glassCenter.Y + 10.0f, dialW, 44.0f), DialBg, BezelRim, "STRICH", _txtStrich);
+        DrawDialBox(c, new Rect2(dialX, glassCenter.Y + 62.0f, dialW, 40.0f), DialBg, BezelRim, "BREMSE", _state.DiveBrakesDeployed ? _txtDiveBrakeOn : _txtDiveBrakeOff);
 
-        DrawCenteredBadge(c, new Vector2(center.X, pane.Position.Y - 18.0f), "STUVI 5B", DialValue, DialBg, BezelBrass);
+        DrawCenteredBadge(c, new Vector2(glassCenter.X, pane.Position.Y - 18.0f), "STUVI 5B", DialValue, DialBg, BezelBrass);
 
         if (_state.Solution.PulloutWarning && _flashOn)
         {
-            DrawCenteredBadge(c, new Vector2(center.X, pane.End.Y + 34.0f), _txtPulloutWarn, new Color(1.0f, 0.96f, 0.94f), new Color(0.72f, 0.08f, 0.06f, 0.94f), LampRed);
+            DrawCenteredBadge(c, new Vector2(glassCenter.X, pane.End.Y + 28.0f), _txtPulloutWarn, new Color(1.0f, 0.96f, 0.94f), new Color(0.72f, 0.08f, 0.06f, 0.94f), LampRed);
         }
 
         if (!_state.BayReady && _state.StationGroup != StationGroupFilter.ExternalRacks)
         {
-            DrawCenteredBadge(c, new Vector2(center.X, pane.End.Y + 66.0f), _txtBayInterlock, LampAmber, DialBg, LampAmber);
+            DrawCenteredBadge(c, new Vector2(glassCenter.X, pane.End.Y + 58.0f), _txtBayInterlock, LampAmber, DialBg, LampAmber);
         }
     }
 
@@ -472,8 +477,9 @@ public sealed partial class BombsightOverlay
             c.DrawArc(new Vector2(center.X, pipY), 4.5f, 0.0f, Mathf.Tau, 16, pipCol, 1.5f, true);
         }
 
-        // Subtle variant tag & mil readout at top of scale (never crowding gunsight center).
-        DrawCenteredBadge(c, new Vector2(center.X, center.Y - ringPx - 24.0f), _txtVariantDep, ReticleAmber, new Color(0.03f, 0.04f, 0.04f, 0.58f), new Color(0.76f, 0.64f, 0.28f, 0.58f));
+        // Subtle variant tag & mil readout placed well above the 3D combiner glass.
+        float pillY = center.Y - Mathf.Max(ringPx + 84.0f, minDim * 0.22f);
+        DrawCenteredBadge(c, new Vector2(center.X, pillY), _txtVariantDep, ReticleAmber, new Color(0.03f, 0.04f, 0.04f, 0.64f), new Color(0.76f, 0.64f, 0.28f, 0.62f));
 
         if (_state.Solution.PulloutWarning && _flashOn)
         {

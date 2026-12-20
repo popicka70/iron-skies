@@ -143,23 +143,27 @@ public static class BombardierCameraRig
 
         var matteBlack = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.08f, 0.085f, 0.085f),
-            Roughness = 0.72f,
-            Metallic = 0.35f,
+            AlbedoColor = new Color(0.055f, 0.058f, 0.055f),
+            AlbedoTexture = GetWrinkleTexture(),
+            Roughness = 0.88f,
+            Metallic = 0.18f,
+            Uv1Scale = new Vector3(4.0f, 4.0f, 4.0f),
         };
         var bezelOlive = new StandardMaterial3D
         {
             AlbedoColor = spec.Sight is BombsightKind.Lotfe7 or BombsightKind.Lotfe7K or BombsightKind.GoerzGv219
-                ? new Color(0.24f, 0.25f, 0.23f)
-                : new Color(0.18f, 0.22f, 0.16f),
-            Roughness = 0.68f,
-            Metallic = 0.25f,
+                ? new Color(0.16f, 0.17f, 0.155f)
+                : new Color(0.12f, 0.145f, 0.105f),
+            AlbedoTexture = GetWrinkleTexture(),
+            Roughness = 0.82f,
+            Metallic = 0.16f,
+            Uv1Scale = new Vector3(3.0f, 3.0f, 3.0f),
         };
         var brassMat = new StandardMaterial3D
         {
-            AlbedoColor = new Color(0.58f, 0.48f, 0.26f),
-            Roughness = 0.42f,
-            Metallic = 0.78f,
+            AlbedoColor = new Color(0.50f, 0.41f, 0.22f),
+            Roughness = 0.48f,
+            Metallic = 0.72f,
         };
         var glassRingMat = new StandardMaterial3D
         {
@@ -172,7 +176,7 @@ public static class BombardierCameraRig
         switch (spec.Sight)
         {
             case BombsightKind.NordenM9:
-                BuildNordenPedestal(root, midSight, flatLocal, matteBlack, bezelOlive, brassMat, glassRingMat);
+                BuildNordenPedestal(root, eyeLocal, flatLocal, matteBlack, bezelOlive, brassMat, glassRingMat);
                 break;
             case BombsightKind.RafMk14:
             case BombsightKind.RafSabs:
@@ -190,42 +194,78 @@ public static class BombardierCameraRig
         }
     }
 
+    private static Texture2D? _wrinkleTexture;
+
+    private static Texture2D GetWrinkleTexture()
+    {
+        if (_wrinkleTexture is not null)
+        {
+            return _wrinkleTexture;
+        }
+
+        // Subtle procedural wrinkle-enamel grain (ADR-0015, zero external assets).
+        var img = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8);
+        uint seed = 0x51A7C0DEu;
+        for (int y = 0; y < 64; y++)
+        {
+            for (int x = 0; x < 64; x++)
+            {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                float grain = 0.84f + ((seed & 0xFFu) / 255.0f) * 0.24f;
+                img.SetPixel(x, y, new Color(grain, grain, grain, 1.0f));
+            }
+        }
+
+        _wrinkleTexture = ImageTexture.CreateFromImage(img);
+        return _wrinkleTexture;
+    }
+
     private static void BuildNordenPedestal(
-        Node3D root, Vector3 sightPos, Vector3 flatPos,
+        Node3D root, Vector3 eyePos, Vector3 flatPos,
         Material black, Material olive, Material brass, Material glass)
     {
-        AddCylinder(root, "NordenBase", sightPos + new Vector3(0.0f, -0.24f, 0.0f), 0.11f, 0.13f, 0.22f, black);
-        AddCylinder(root, "NordenHead", sightPos + new Vector3(0.0f, -0.06f, 0.0f), 0.085f, 0.085f, 0.18f, black);
-        AddCylinder(root, "NordenEyepiece", sightPos + new Vector3(0.0f, 0.06f, 0.07f), 0.032f, 0.042f, 0.08f, black);
-        AddBox(root, "NordenDrum", sightPos + new Vector3(0.11f, -0.04f, 0.0f), new Vector3(0.05f, 0.09f, 0.09f), brass);
-        AddBox(root, "SwitchboxB3A", sightPos + new Vector3(0.30f, -0.05f, 0.14f), new Vector3(0.16f, 0.18f, 0.12f), olive);
-        AddOpticalBezel(root, "OpticalFlatRing", flatPos, (flatPos - sightPos).Normalized(), 0.20f, black, glass);
+        // Keep the entire Norden pedestal tucked below the eye-to-optical-flat sightline
+        // and stow the B-2/B-3A switchbox low on the starboard console so center and right
+        // nose glazing stay completely clear.
+        Vector3 toFlat = flatPos - eyePos;
+        Vector3 fwdDir = toFlat.LengthSquared() > 1e-4f ? toFlat.Normalized() : Vector3.Forward;
+        Vector3 pedestalAnchor = new(eyePos.X, eyePos.Y - 0.56f, eyePos.Z - 0.42f);
+        AddCylinder(root, "NordenBase", pedestalAnchor + new Vector3(0.0f, -0.06f, 0.0f), 0.075f, 0.095f, 0.16f, black);
+        AddCylinder(root, "NordenHead", pedestalAnchor + new Vector3(0.0f, 0.07f, -0.02f), 0.062f, 0.068f, 0.12f, black);
+        AddCylinder(root, "NordenEyepiece", pedestalAnchor + new Vector3(0.0f, 0.145f, 0.03f), 0.022f, 0.028f, 0.055f, black);
+        AddBox(root, "NordenDrum", pedestalAnchor + new Vector3(0.078f, 0.08f, -0.01f), new Vector3(0.036f, 0.062f, 0.062f), brass);
+        AddBox(root, "SwitchboxB3A", eyePos + new Vector3(0.42f, -0.46f, -0.34f), new Vector3(0.14f, 0.11f, 0.11f), olive);
+        AddOpticalBezel(root, "OpticalFlatRing", flatPos, fwdDir, 0.20f, black, glass);
     }
 
     private static void BuildRafComputorFrame(
         Node3D root, Vector3 eyePos, Vector3 sightPos, Vector3 flatPos,
         Material black, Material olive, Material brass, Material glass)
     {
-        AddBox(root, "Mk14Head", sightPos + new Vector3(0.0f, -0.08f, 0.0f), new Vector3(0.18f, 0.14f, 0.16f), black);
-        AddBox(root, "Mk14Computor", eyePos + new Vector3(-0.36f, -0.08f, -0.18f), new Vector3(0.18f, 0.22f, 0.30f), olive);
-        AddBox(root, "Switchbox5D656", eyePos + new Vector3(0.36f, -0.06f, -0.18f), new Vector3(0.14f, 0.20f, 0.24f), black);
-        AddCylinder(root, "WindDial", eyePos + new Vector3(-0.27f, -0.02f, -0.16f), 0.032f, 0.032f, 0.03f, brass);
-        AddOpticalBezel(root, "PerspexFlatBezel", flatPos, (flatPos - sightPos).Normalized(), 0.24f, black, glass);
+        Vector3 tucked = new(sightPos.X, Mathf.Min(sightPos.Y, eyePos.Y - 0.34f), sightPos.Z);
+        AddBox(root, "Mk14Head", tucked + new Vector3(0.0f, -0.06f, 0.0f), new Vector3(0.14f, 0.10f, 0.12f), black);
+        AddBox(root, "Mk14Computor", eyePos + new Vector3(-0.42f, -0.26f, -0.24f), new Vector3(0.14f, 0.16f, 0.24f), olive);
+        AddBox(root, "Switchbox5D656", eyePos + new Vector3(0.42f, -0.26f, -0.24f), new Vector3(0.12f, 0.15f, 0.20f), black);
+        AddCylinder(root, "WindDial", eyePos + new Vector3(-0.34f, -0.21f, -0.20f), 0.026f, 0.026f, 0.024f, brass);
+        AddOpticalBezel(root, "PerspexFlatBezel", flatPos, (flatPos - eyePos).Normalized(), 0.24f, black, glass);
     }
 
     private static void BuildLotfeColumn(
         Node3D root, Vector3 sightPos, Vector3 flatPos,
         Material black, Material grey, Material brass, Material glass, bool compactPeriscope)
     {
-        float rad = compactPeriscope ? 0.055f : 0.072f;
-        float h = compactPeriscope ? 0.28f : 0.34f;
-        AddCylinder(root, "LotfeBarrel", sightPos + new Vector3(0.0f, -0.08f, 0.0f), rad, rad * 1.1f, h, black);
-        AddCylinder(root, "LotfeDrumL", sightPos + new Vector3(-rad - 0.025f, -0.02f, 0.0f), 0.032f, 0.032f, 0.045f, brass);
-        AddCylinder(root, "LotfeDrumR", sightPos + new Vector3(rad + 0.025f, -0.02f, 0.0f), 0.032f, 0.032f, 0.045f, brass);
-        AddCylinder(root, "LotfeBrowCup", sightPos + new Vector3(0.0f, h * 0.32f, 0.04f), 0.042f, 0.034f, 0.07f, black);
+        float rad = compactPeriscope ? 0.048f : 0.060f;
+        float h = compactPeriscope ? 0.22f : 0.26f;
+        Vector3 tucked = sightPos + new Vector3(0.0f, -0.22f, 0.0f);
+        AddCylinder(root, "LotfeBarrel", tucked, rad, rad * 1.1f, h, black);
+        AddCylinder(root, "LotfeDrumL", tucked + new Vector3(-rad - 0.022f, 0.04f, 0.0f), 0.026f, 0.026f, 0.036f, brass);
+        AddCylinder(root, "LotfeDrumR", tucked + new Vector3(rad + 0.022f, 0.04f, 0.0f), 0.026f, 0.026f, 0.036f, brass);
+        AddCylinder(root, "LotfeBrowCup", tucked + new Vector3(0.0f, h * 0.45f, 0.03f), 0.034f, 0.028f, 0.055f, black);
         if (!compactPeriscope)
         {
-            AddBox(root, "Zsk244Box", sightPos + new Vector3(0.28f, -0.04f, 0.12f), new Vector3(0.14f, 0.16f, 0.11f), grey);
+            AddBox(root, "Zsk244Box", tucked + new Vector3(0.32f, -0.06f, 0.14f), new Vector3(0.12f, 0.12f, 0.10f), grey);
             AddOpticalBezel(root, "BugkanzelFlat", flatPos, (flatPos - sightPos).Normalized(), 0.20f, grey, glass);
         }
     }
