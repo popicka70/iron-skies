@@ -62,6 +62,17 @@ public static class StoreLoader
                 CdFreeFall = row.CdFreeFall,
                 LengthM = row.LengthM,
                 DiameterM = row.DiameterM,
+                VisualLengthM = row.VisualLengthM,
+                VisualBodyLengthM = row.VisualBodyLengthM,
+                VisualDiameterM = row.VisualDiameterM,
+                VisualWarheadDiameterM = row.VisualWarheadDiameterM,
+                VisualFinSpanM = row.VisualFinSpanM,
+                VisualKopfringM = row.VisualKopfringM,
+                VisualLugSpacingM = row.VisualLugSpacingM,
+                VisualProfile = string.IsNullOrWhiteSpace(row.VisualProfile) ? null : row.VisualProfile.Trim(),
+                VisualPaintScheme = string.IsNullOrWhiteSpace(row.VisualPaintScheme) ? null : row.VisualPaintScheme.Trim(),
+                SkipCapable = row.SkipCapable,
+                ArmingVaneMinSeconds = row.ArmingVaneMinSeconds,
                 ExplosiveMassKg = row.ExplosiveMassKg,
                 WarheadClass = warhead,
                 ExplosiveFiller = filler,
@@ -167,6 +178,17 @@ internal sealed class StoreDto
     public double CdFreeFall { get; init; } = 0.70;
     public double LengthM { get; init; }
     public double DiameterM { get; init; }
+    public double? VisualLengthM { get; init; }
+    public double? VisualBodyLengthM { get; init; }
+    public double? VisualDiameterM { get; init; }
+    public double? VisualWarheadDiameterM { get; init; }
+    public double? VisualFinSpanM { get; init; }
+    public double? VisualKopfringM { get; init; }
+    public double? VisualLugSpacingM { get; init; }
+    public string? VisualProfile { get; init; }
+    public string? VisualPaintScheme { get; init; }
+    public bool? SkipCapable { get; init; }
+    public double ArmingVaneMinSeconds { get; init; }
     public double ExplosiveMassKg { get; init; }
     public string? WarheadType { get; init; }
     public string? ExplosiveType { get; init; }
