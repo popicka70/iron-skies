@@ -25,14 +25,15 @@ For structures work, follow [`docs/structures-playbook.md`](docs/structures-play
 
 ### Feedback triage & learning rule (mandatory)
 
-Whenever the owner gives corrective feedback, states a product preference, or a task reveals a recurring bug trap, **distill and update the matching document before closing the task**:
+Before closing any task, **reflect** on owner corrections, stated preferences, recurring questions (e.g. "did we remember X?", "do we need to rebuild Y?"), and operational traps encountered during the session. Distill and **replace in place** — never append a chronological log — in the matching durable record:
 
 - **Product taste / workflow preference** -> update [`docs/wiki/owner-preferences.md`](docs/wiki/owner-preferences.md) (or this file if global).
 - **Subsystem invariant / operational pitfall** -> update the relevant `docs/wiki/<topic>.md` or [`docs/wiki/pitfalls-and-gotchas.md`](docs/wiki/pitfalls-and-gotchas.md).
+- **Repeatable multi-step workflow** -> create or update `.opencode/skills/<name>/SKILL.md` and index it in [`docs/README.md`](docs/README.md).
 - **Irreversible architectural decision** -> add a dated ADR in `docs/adr/` and index it in [`docs/adr/README.md`](docs/adr/README.md).
 - **Deferred work** -> record it in [`docs/ROADMAP.md`](docs/ROADMAP.md) or the active spec (`docs/specs/NNNN-*.md`).
 
-Distill and **replace in place** — never append a chronological log. Every feature merge must include an explicit **Wiki delta** (updated L2 page or confirmed none needed).
+Every final task report and feature merge must include an explicit **Persistence / Wiki delta** (updated rule, doc, L2 wiki page, or skill — or confirmed none needed).
 
 ## Mandatory workflow
 
