@@ -458,6 +458,7 @@ def create_materials(texture_dir: str) -> dict[str, bpy.types.Material]:
         "dark": material("dark", (0.028, 0.030, 0.032), roughness=0.68, metallic=0.20),
         "frame_od": material("frame_od", (0.088, 0.082, 0.036), roughness=0.62, metallic=0.06),
         "glass": material("glass", (0.48, 0.60, 0.62), roughness=0.05, metallic=0.06, alpha=0.15, double_sided=True),
+        "armour_glass": material("armour_glass", (0.14, 0.34, 0.24), roughness=0.06, metallic=0.04, alpha=0.28, double_sided=True),
         "port_lens": material("port_lens", (0.45, 0.014, 0.010), roughness=0.12, metallic=0.15),
         "starboard_lens": material("starboard_lens", (0.012, 0.30, 0.095), roughness=0.12, metallic=0.15),
         "tail_lens": material("tail_lens", (0.85, 0.84, 0.78), roughness=0.12, metallic=0.10),
@@ -1230,11 +1231,11 @@ def build_razorback_canopy_and_legacy(
     frame_parts: list[bpy.types.Object] = []
 
     # 1. Authentic P-47B Razorback Birdcage Framing (OD 41 exterior frames)
-    #    - Windscreen foot arch (-0.155), windscreen main bow (-0.645),
+    #    - Windscreen foot sill rim (-0.155), windscreen main horseshoe bow (-0.645),
     #      mid hinged birdcage bow (-1.050), rear hinged birdcage bow (-1.465),
     #      and rear quarter glazing aft frame (-1.985)
     for nm, y_b, rad in (
-        ("WindFootBow", -0.155, 0.016),
+        ("WindFootBow", -0.155, 0.015),
         ("WindMainBow", -0.645, 0.022),
         ("HoodMidBow", -1.050, 0.017),
         ("HoodRearBow", -1.465, 0.020),
@@ -1242,33 +1243,42 @@ def build_razorback_canopy_and_legacy(
     ):
         frame_parts.append(clean_tube(nm, canopy_ring(y_b, count=33, inflate=0.005), rad, exterior, mats["frame_od"], resolution=1))
 
-    # Flat armoured windscreen mullions + longitudinal birdcage framing bars
-    r_foot = canopy_ring(-0.195, count=33, inflate=0.005)
+    # Authentic Republic P-47B wrap-around outer windscreen upper curved brow / transom arch
+    # Planar oblique cut across upper outer windscreen (y=-0.645, z=1.138 -> y=-0.445, z=1.114)
+    # matching 1942 NACA P-47B 41-5897 & NMUSAF Razorback (ZERO exterior vertical side mullions!)
+    def _brow_pt(side_sign: float, u: float, inflate: float = 0.005) -> Vector:
+        y0, y1 = -0.645, -0.445
+        z0, z1 = 1.138, 1.114
+        y_b = y0 + (y1 - y0) * (1.0 - (1.0 - u) ** 1.6)
+        z_tgt = z0 + (z1 - z0) * ((y_b - y0) / (y1 - y0))
+        w, sill_z, top_z = _interp_canopy(y_b)
+        exp = 2.35 if y_b <= -0.645 else 2.15
+        frac = max(0.0, min(1.0, (z_tgt - sill_z) / max(1e-6, top_z - sill_z)))
+        theta = math.pi * 0.5 if u >= 0.999 else math.asin(min(1.0, frac ** (exp * 0.5)))
+        w += inflate
+        top_z += inflate
+        pwr = 2.0 / exp
+        c, s = math.cos(theta), math.sin(theta)
+        return Vector((side_sign * w * (abs(c) ** pwr), y_b, sill_z + (top_z - sill_z) * (abs(s) ** pwr)))
+
+    brow_full = [tuple(_brow_pt(-1.0, k / 10.0, inflate=0.005)) for k in range(10)] + [
+        tuple(_brow_pt(1.0, (10 - k) / 10.0, inflate=0.005)) for k in range(11)
+    ]
+    frame_parts.append(clean_tube("WindBrowArch", brow_full, 0.017, exterior, mats["frame_od"], resolution=1))
+
+    # Longitudinal birdcage framing bars (NO mid-window horizontal rail on real P-47B!)
     r_bow = canopy_ring(-0.645, count=33, inflate=0.005)
     r_mid = canopy_ring(-1.050, count=33, inflate=0.005)
     r_rear = canopy_ring(-1.465, count=33, inflate=0.005)
     r_aft = canopy_ring(-1.985, count=33, inflate=0.005)
 
     for side in (-1.0, 1.0):
-        # Windscreen front armoured pane side pillars (aligned cleanly with hero ArmourPane)
-        idx_f = 11 if side > 0 else 21
-        idx_b = 12 if side > 0 else 20
-        frame_parts.append(cylinder_between(
-            f"WindPillar_{side:+.0f}", r_foot[idx_f], r_bow[idx_b], 0.015, exterior, mats["frame_od"], vertices=8,
-        ))
         # Upper birdcage horizontal greenhouse longeron bars (classic P-47B birdcage!)
         idx_hi = 10 if side > 0 else 22
         frame_parts.append(clean_tube(
             f"BirdcageUpperRail_{side:+.0f}",
             [r_bow[idx_hi], r_mid[idx_hi], r_rear[idx_hi]],
             0.015, exterior, mats["frame_od"], resolution=1,
-        ))
-        # Mid-window horizontal birdcage stiffener bar
-        idx_md = 5 if side > 0 else 27
-        frame_parts.append(clean_tube(
-            f"BirdcageMidRail_{side:+.0f}",
-            [r_bow[idx_md], r_mid[idx_md], r_rear[idx_md]],
-            0.012, exterior, mats["frame_od"], resolution=1,
         ))
         # Lower cockpit sill rail running full canopy length
         idx_lo = 0 if side > 0 else 32
@@ -1278,6 +1288,46 @@ def build_razorback_canopy_and_legacy(
         frame_parts.append(cylinder_between(
             f"RearQtrDiag_{side:+.0f}", r_rear[idx_hi], r_aft[idx_lo], 0.015, exterior, mats["frame_od"], vertices=8,
         ))
+
+    # Internal flat bulletproof armored glass slab standing INSIDE the curved outer windscreen,
+    # reaching cleanly up under WindBrowArch (exact match to hero cockpit ArmourPane & NACA P-47B 41-5897!)
+    arm_hw_bot, arm_hw_top = 0.132, 0.096
+    arm_bl = Vector((-arm_hw_bot, -0.295, 0.852))
+    arm_br = Vector((+arm_hw_bot, -0.295, 0.852))
+    arm_tr = Vector((+arm_hw_top, -0.470, 1.088))
+    arm_tl = Vector((-arm_hw_top, -0.470, 1.088))
+    arm_n = (arm_br - arm_bl).cross(arm_tl - arm_bl).normalized()
+    if arm_n.y > 0:
+        arm_n = -arm_n  # points aft-down into cockpit
+    arm_front = [arm_bl, arm_br, arm_tr, arm_tl]
+    arm_back = [p + arm_n * 0.018 for p in arm_front]
+    arm_slab_verts = [tuple(p) for p in (*arm_front, *arm_back)]
+    arm_slab_faces = [
+        (0, 1, 2, 3), (7, 6, 5, 4),
+        (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0),
+    ]
+    frame_parts.append(mesh_object("ExtArmourGlass", arm_slab_verts, arm_slab_faces, exterior, mats["armour_glass"], smooth=False))
+    arm_corners = [arm_bl, arm_br, arm_tr, arm_tl]
+    for ei in range(4):
+        pa = arm_corners[ei] + arm_n * 0.008
+        pb = arm_corners[(ei + 1) % 4] + arm_n * 0.008
+        d_e = (pb - pa).normalized()
+        frame_parts.append(cylinder_between(
+            f"ExtArmourFrame_{ei}", pa - d_e * 0.004, pb + d_e * 0.004, 0.007, exterior, mats["cockpit_dark"], vertices=8,
+        ))
+    # Bottom coaming mounting feet + compact top-center splice tying internal armored glass right into WindBrowArch
+    for side in (-1.0, 1.0):
+        frame_parts.append(cylinder_between(
+            f"ExtArmourFoot_{side:+.0f}",
+            (side * 0.108, -0.295, 0.852), (side * 0.108, -0.300, 0.818),
+            0.008, exterior, mats["cockpit_dark"], vertices=8,
+        ))
+    brow_apex = _brow_pt(1.0, 1.0, inflate=0.0)
+    frame_parts.append(cylinder_between(
+        "ExtArmourTopBrace",
+        (0.0, -0.470, 1.088), (0.0, brow_apex.y, brow_apex.z - 0.006),
+        0.007, exterior, mats["cockpit_dark"], vertices=8,
+    ))
 
     # Central dorsal birdcage spine bar along canopy crown (-0.645 to -1.465)
     frame_parts.append(clean_tube(
