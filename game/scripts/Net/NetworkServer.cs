@@ -458,7 +458,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         // Wait for the client's JoinRequest so the server knows which aircraft to use.
         _pending[peerId] = new PendingPeer { Authenticated = true, RemoteIp = remoteIp };
     }
-
     private string GetPeerIp(long peerId)
     {
         try
@@ -735,6 +734,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             loadout: loadout, storeCatalogue: StoreCatalog.Catalogue,
             ammoCatalogue: AmmoCatalog.Catalogue);
         sim.Stores.StructureImpactHandler = _impactHandler;
+        ConfigureServerPlayerBombing(playerId, sim, definition);
         var player = new ServerPlayer
         {
             Id = playerId,
@@ -1057,6 +1057,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
+        if (TryHandleBombingPacket(player, packet)) return;
         if (!NetProtocol.TryDecodeInputBrakes(packet, out NetControlFrame frame))
         {
             return;
@@ -1326,6 +1327,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             loadout: loadout, storeCatalogue: StoreCatalog.Catalogue,
             ammoCatalogue: AmmoCatalog.Catalogue);
         newSim.Stores.StructureImpactHandler = _impactHandler;
+        ConfigureServerPlayerBombing(player.Id, newSim, player.Definition);
         // Keep this player's damage against other aircraft; only the respawned
         // aircraft's own hitbox is reset below.
         foreach (DamageTarget target in player.Targets.Values)
@@ -1592,11 +1594,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
     private void Broadcast()
     {
-        if (_players.Count == 0)
-        {
-            return;
-        }
-
+        if (_players.Count == 0) { return; }
         _broadcastPlayers.Clear();
         _broadcastPeerIds.Clear();
         foreach ((long peerId, ServerPlayer player) in _players)
