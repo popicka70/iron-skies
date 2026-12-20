@@ -11,7 +11,7 @@
 // and far water fades to the orthophoto so it matches the photo imagery.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled,
-    diffuse_burley, specular_disabled;
+    diffuse_burley, specular_disabled, fog_disabled;
 
 uniform sampler2D normal_a : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D normal_b : hint_normal, repeat_enable, filter_linear_mipmap;
@@ -24,6 +24,19 @@ uniform float ortho_fade_end = 22000.0;
 
 #include "river_light.gdshaderinc"
 #include "cloud_shadow_map.gdshaderinc"
+#include "volumetric_cloud_overlay.gdshaderinc"
+
+uniform vec3 sky_solar_horizon : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 sky_antisolar_horizon : source_color = vec3(0.68, 0.76, 0.84);
+uniform vec3 fog_light_color : source_color = vec3(0.65, 0.72, 0.80);
+uniform float fog_sky_affect = 0.30;
+uniform float fog_aerial_perspective = 0.65;
+uniform float fog_begin = 55000.0;
+uniform float fog_end = 100000.0;
+uniform float fog_curve = 2.0;
+uniform float fog_density = 0.0;
+uniform float low_sun_weight = 0.0;
+uniform float overcast_weight = 0.0;
 
 uniform vec2 wind_dir = vec2(-0.707, 0.707);
 uniform float wind_speed = 2.5;
@@ -134,6 +147,32 @@ vec3 river_rain_dimples(vec2 pos, float camera_distance, float t) {
         acc += river_rain_ring_layer(pos, 8.5, 0.98, t, 47.1) * (0.36 * w_broad);
     }
     return acc * master_fade;
+}
+
+vec3 river_azimuthal_horizon(vec3 ray_dir) {
+    vec3 horizon_col = sky_horizon;
+    if (low_sun_weight > 0.001) {
+        float solar_glow = low_sun_weight * (1.0 - overcast_weight * 0.85);
+        vec2 ray_h = ray_dir.xz;
+        vec2 sun_h = sun_direction.xz;
+        float ray_len = length(ray_h);
+        float sun_len = length(sun_h);
+        float cos_az = (ray_len > 1e-4 && sun_len > 1e-4)
+            ? dot(ray_h / ray_len, sun_h / sun_len)
+            : 0.0;
+        float solar_w = smoothstep(-0.35, 0.92, cos_az);
+        float anti_w = smoothstep(0.10, -0.85, cos_az);
+        horizon_col = mix(sky_horizon, sky_solar_horizon, solar_w * 0.85);
+        horizon_col = mix(horizon_col, sky_antisolar_horizon, anti_w * 0.80);
+
+        vec3 h_dir = ray_len > 1e-4 ? vec3(ray_h.x / ray_len, 0.0, ray_h.y / ray_len) : vec3(0.0, 0.0, 1.0);
+        float sun_dot_h = clamp(dot(normalize(sun_direction), h_dir), 0.0, 1.0);
+        float mie_broad = pow(sun_dot_h, 3.0) * 0.38 + pow(sun_dot_h, 14.0) * 0.60;
+        float mie_corona = pow(sun_dot_h, 110.0) * 1.45;
+        horizon_col += sky_solar_horizon * mie_broad * solar_glow * 0.80;
+        horizon_col += sun_color * mie_corona * solar_glow * 1.10;
+    }
+    return horizon_col;
 }
 
 void vertex() {
@@ -409,6 +448,21 @@ void fragment() {
     METALLIC = 0.0;
     SPECULAR = 0.0;
     EMISSION = reflection + glint_colour + moon_glint_colour + river_foam_scatter + storm_fx_emission;
+
+    // Apply matching distance depth fog BEFORE volumetric clouds so thick clouds over
+    // rivers never get re-tinted by distant fog or bleed dark silhouettes on white clouds.
+    if (fog_density > 0.0001 && fog_end > fog_begin + 1.0) {
+        vec3 view_ray_fog = normalize(world_pos - CAMERA_POSITION_WORLD);
+        vec3 sky_h_fog = river_azimuthal_horizon(view_ray_fog);
+        vec3 horizon_sky = mix(sky_h_fog, fog_light_color, fog_sky_affect);
+        float fog_t = clamp((camera_distance - fog_begin) / max(fog_end - fog_begin, 1.0), 0.0, 1.0);
+        float env_fog = clamp(pow(fog_t, max(fog_curve, 0.01)) * fog_density, 0.0, 1.0);
+        vec3 env_fog_col = mix(fog_light_color, horizon_sky, clamp(fog_aerial_perspective * 0.65, 0.0, 1.0));
+        ALBEDO *= 1.0 - env_fog;
+        EMISSION = mix(EMISSION, env_fog_col, env_fog);
+    }
+
+    apply_volumetric_cloud_overlay(SCREEN_UV, ALBEDO, EMISSION);
 
     // Keep narrow centreline rivers legible even when the terrain beneath
     // them is coarser than their width, while eliminating hard polygon shore steps.

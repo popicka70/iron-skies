@@ -750,6 +750,8 @@ public partial class Main : Node3D
             clutter: _groundClutter)
         {
             ForceDisableVolumetricFog = _diagNoVolFog,
+            DamHydrology = _damHydrologyRenderer,
+            DetonationFx = _detonationFx,
         };
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,

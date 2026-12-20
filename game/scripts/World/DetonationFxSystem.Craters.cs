@@ -29,7 +29,12 @@ public sealed partial class DetonationFxSystem
     private double _craterCachedOriginE = double.NaN;
     private double _craterCachedOriginN = double.NaN;
 
+    private static readonly StringName ParamCloudVolEnabled = new("cloud_vol_enabled");
+    private static readonly StringName ParamCloudVolTex = new("cloud_vol_tex");
+
     private ShaderMaterial? _craterMaterial;
+    private Texture2D? _volumetricCloudTex;
+    private bool _volumetricCloudActive;
     private MultiMesh? _craterMm;
     private MultiMeshInstance3D? _craterNode;
     private float[] _craterBuffer = Array.Empty<float>();
@@ -43,6 +48,7 @@ public sealed partial class DetonationFxSystem
             Shader = GD.Load<Shader>("res://assets/shaders/detonation_crater.gdshader"),
             RenderPriority = 1,
         };
+        ApplyCloudOverlayToCraterMaterial();
         _craterBuffer = new float[MaxCraters * FloatsPerInstance];
         _craterMm = CreateMultiMesh(
             MaxCraters,
@@ -147,5 +153,32 @@ public sealed partial class DetonationFxSystem
         _craterMaterial.SetShaderParameter(SunEnergyParam, sunEn);
         _craterMaterial.SetShaderParameter(SkyHorizonParam, skyHor);
         _craterMaterial.SetShaderParameter(SkyTopParam, skyTop);
+    }
+
+    public void SetVolumetricCloudBuffer(Texture2D? cloudTex, bool active)
+    {
+        bool enable = active && cloudTex is not null;
+        if (_volumetricCloudActive == enable && ReferenceEquals(_volumetricCloudTex, cloudTex))
+        {
+            return;
+        }
+
+        _volumetricCloudTex = cloudTex;
+        _volumetricCloudActive = enable;
+        ApplyCloudOverlayToCraterMaterial();
+    }
+
+    private void ApplyCloudOverlayToCraterMaterial()
+    {
+        if (_craterMaterial is null)
+        {
+            return;
+        }
+
+        _craterMaterial.SetShaderParameter(ParamCloudVolEnabled, _volumetricCloudActive ? 1.0f : 0.0f);
+        if (_volumetricCloudActive && _volumetricCloudTex is not null)
+        {
+            _craterMaterial.SetShaderParameter(ParamCloudVolTex, _volumetricCloudTex);
+        }
     }
 }

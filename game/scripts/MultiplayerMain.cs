@@ -939,6 +939,9 @@ public sealed partial class MultiplayerMain : Node3D
     {
         _headTrackingReceiver.Dispose();
         _terrain?.SetVolumetricCloudBuffer(null, false);
+        _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);
+        _aircraftVisibility?.SetVolumetricCloudBuffer(null, false);
+        _detonationFx?.SetVolumetricCloudBuffer(null, false);
         _terrain?.SetVolumetricCloudShadowMap(default, force: true);
         _volumetricClouds?.DisposeGpuResources();
         ServerProcessManager.Instance?.Stop();

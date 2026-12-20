@@ -90,7 +90,11 @@ public sealed class WeatherMapPreviewData
         double maxTempC,
         double maxWindMs,
         double maxPrecipIntensity,
-        double maxThunderstorm)
+        double maxThunderstorm,
+        SynopticFrontCurve[]? frontCurves = null,
+        WeatherIsobarSegment[]? isobarSegments = null,
+        WeatherIsobarLabel[]? isobarLabels = null,
+        WeatherWindStreamline[]? windStreamlines = null)
     {
         PresetName = presetName;
         Cols = cols;
@@ -103,6 +107,10 @@ public sealed class WeatherMapPreviewData
         MaxWindMs = maxWindMs;
         MaxPrecipIntensity = maxPrecipIntensity;
         MaxThunderstorm = maxThunderstorm;
+        FrontCurves = frontCurves ?? Array.Empty<SynopticFrontCurve>();
+        IsobarSegments = isobarSegments ?? Array.Empty<WeatherIsobarSegment>();
+        IsobarLabels = isobarLabels ?? Array.Empty<WeatherIsobarLabel>();
+        WindStreamlines = windStreamlines ?? Array.Empty<WeatherWindStreamline>();
     }
 
     public string PresetName { get; }
@@ -116,6 +124,10 @@ public sealed class WeatherMapPreviewData
     public double MaxWindMs { get; }
     public double MaxPrecipIntensity { get; }
     public double MaxThunderstorm { get; }
+    public SynopticFrontCurve[] FrontCurves { get; }
+    public WeatherIsobarSegment[] IsobarSegments { get; }
+    public WeatherIsobarLabel[] IsobarLabels { get; }
+    public WeatherWindStreamline[] WindStreamlines { get; }
 
     public WeatherPreviewCell CellAt(int col, int row) => Cells[row * Cols + col];
 }
@@ -133,8 +145,8 @@ public static class WeatherMapPreviewModel
     public const double MinLonDeg = -11.0;
     public const double MaxLonDeg = 30.0;
 
-    public const int DefaultCols = 52;
-    public const int DefaultRows = 36;
+    public const int DefaultCols = 104;
+    public const int DefaultRows = 72;
     public const int DefaultWindCols = 11;
     public const int DefaultWindRows = 7;
 
@@ -166,169 +178,10 @@ public static class WeatherMapPreviewModel
     };
 
     /// <summary>
-    /// Simplified public-domain geographic coastline contours covering the 4,000 km
-    /// Europe + North Africa theatre for the Windy-style interactive weather preview.
-    /// Pairs are (latDeg, lonDeg).
+    /// Public-domain Natural Earth 110 m land polygons covering Europe + North Africa
+    /// (8 polygons, 454 vertices) clipped to [29..64 N, -13..32 E].
     /// </summary>
-    public static readonly WeatherMapPolyline[] Coastlines =
-    {
-        // Mainland Western/Central/Southern/Eastern Europe + Scandinavia loop (open at east edge)
-        new("europe-mainland", false, new[]
-        {
-            36.1, -5.4,   // Gibraltar
-            37.0, -8.9,   // SW Portugal
-            41.2, -8.7,   // Porto
-            43.4, -9.0,   // Galicia
-            43.5, -5.6,   // Asturias
-            43.4, -1.8,   // Basque
-            45.6, -1.2,   // Gironde
-            47.6, -3.2,   // South Brittany
-            48.4, -4.7,   // Brest
-            49.6, -1.8,   // Cherbourg
-            49.3, -0.3,   // Normandy
-            50.9, 1.8,    // Calais
-            51.9, 4.1,    // Rotterdam
-            53.4, 6.2,    // Frisia
-            53.9, 8.7,    // Elbe mouth
-            55.5, 8.4,    // Jutland W
-            57.7, 10.6,   // Skagen
-            55.6, 12.6,   // Copenhagen
-            54.4, 10.2,   // Kiel
-            54.4, 13.4,   // Rugen
-            54.5, 18.6,   // Gdansk
-            55.7, 21.1,   // Klaipeda
-            57.0, 24.1,   // Riga
-            59.4, 24.7,   // Tallinn
-            60.0, 30.0,   // Gulf of Finland
-        }),
-        new("scandinavia", false, new[]
-        {
-            58.0, 7.0,    // Lindesnes
-            59.0, 5.5,    // Stavanger
-            60.4, 5.1,    // Bergen
-            62.5, 6.2,    // Alesund
-            62.0, 10.0,   // Interior north edge
-            62.0, 17.5,   // Gulf of Bothnia W
-            59.3, 18.1,   // Stockholm
-            56.2, 15.6,   // Karlskrona
-            55.4, 13.0,   // Malmo
-            57.7, 11.9,   // Gothenburg
-            59.9, 10.7,   // Oslo fjord
-            58.0, 7.0,    // Close south tip
-        }),
-        new("mediterranean-europe", false, new[]
-        {
-            36.1, -5.4,   // Gibraltar
-            36.7, -2.5,   // Almeria
-            39.5, -0.3,   // Valencia
-            41.4, 2.2,    // Barcelona
-            43.3, 3.5,    // Gulf of Lion
-            43.3, 5.4,    // Marseille
-            44.4, 8.9,    // Genoa
-            42.4, 11.1,   // Tuscany
-            41.7, 12.3,   // Rome coast
-            40.8, 14.2,   // Naples
-            38.1, 15.6,   // Calabria
-            40.5, 18.1,   // Apulia
-            41.9, 16.0,   // Gargano
-            44.4, 12.3,   // Ravenna
-            45.5, 13.7,   // Trieste
-            44.1, 15.2,   // Zadar
-            42.6, 18.1,   // Dubrovnik
-            40.5, 19.4,   // Albania
-            38.2, 21.7,   // Patras
-            36.5, 22.5,   // Peloponnese
-            37.9, 23.7,   // Athens
-            40.6, 22.9,   // Thessaloniki
-            40.9, 26.0,   // Thrace
-            41.1, 29.0,   // Bosphorus
-            42.7, 27.9,   // Black Sea W
-            45.2, 29.7,   // Danube delta
-        }),
-        new("great-britain", true, new[]
-        {
-            50.1, -5.6,   // Land's End
-            50.4, -4.1,   // Plymouth
-            50.8, -1.1,   // Portsmouth
-            51.1, 1.4,    // Dover
-            51.5, 0.7,    // Thames
-            52.9, 1.7,    // Norfolk
-            54.5, -0.6,   // Yorkshire
-            55.9, -2.1,   // Berwick
-            57.6, -1.8,   // Aberdeen
-            58.6, -3.1,   // John o' Groats
-            58.5, -5.0,   // NW Scotland
-            56.5, -5.8,   // Argyll
-            54.8, -3.4,   // Solway
-            53.4, -3.1,   // Liverpool
-            52.4, -4.1,   // Cardigan
-            51.6, -5.0,   // Pembroke
-            51.4, -3.2,   // Bristol Ch
-        }),
-        new("ireland", true, new[]
-        {
-            51.5, -9.5,
-            52.2, -6.4,
-            53.4, -6.1,
-            55.2, -6.2,
-            55.2, -8.3,
-            54.1, -10.1,
-            52.6, -9.9,
-        }),
-        new("sicily", true, new[]
-        {
-            38.2, 15.6,
-            37.5, 15.1,
-            36.7, 15.1,
-            37.5, 12.6,
-            38.1, 12.7,
-            38.2, 13.4,
-        }),
-        new("sardinia", true, new[]
-        {
-            41.2, 9.4,
-            39.2, 9.5,
-            39.0, 8.4,
-            40.9, 8.2,
-        }),
-        new("corsica", true, new[]
-        {
-            43.0, 9.4,
-            41.4, 9.2,
-            41.5, 8.8,
-            42.6, 8.7,
-        }),
-        new("crete", true, new[]
-        {
-            35.5, 23.6,
-            35.3, 26.2,
-            35.0, 26.1,
-            35.2, 23.6,
-        }),
-        new("north-africa", false, new[]
-        {
-            31.0, -9.8,   // Morocco Atlantic
-            33.6, -7.6,   // Casablanca
-            35.8, -5.8,   // Tangier
-            35.2, -2.9,   // Melilla
-            35.7, -0.6,   // Oran
-            36.8, 3.1,    // Algiers
-            36.9, 7.8,    // Annaba
-            37.3, 9.9,    // Bizerte
-            36.8, 10.9,   // Cap Bon
-            34.7, 10.8,   // Sfax
-            33.1, 11.5,   // Djerba
-            32.9, 13.2,   // Tripoli
-            32.4, 15.1,   // Misrata
-            31.1, 16.6,   // Sirte
-            31.1, 19.6,   // Gulf of Sidra E
-            32.1, 20.1,   // Benghazi
-            32.9, 22.2,   // Derna
-            32.1, 24.0,   // Tobruk
-            31.4, 27.2,   // Marsa Matruh
-            31.2, 30.0,   // Alexandria
-        }),
-    };
+    public static readonly WeatherMapPolyline[] Coastlines = EuropeanCoastlinesData.Polygons;
 
     /// <summary>
     /// Projects WGS84 (<paramref name="latDeg"/>, <paramref name="lonDeg"/>) onto normalized
@@ -340,6 +193,20 @@ public static class WeatherMapPreviewModel
         double clampedLat = DeterministicMath.Clamp(latDeg, MinLatDeg, MaxLatDeg);
         double u = (lonDeg - MinLonDeg) / (MaxLonDeg - MinLonDeg);
         double my = LatToMercatorY(clampedLat);
+        double v = (MercatorMaxY - my) / (MercatorMaxY - MercatorMinY);
+        return (u, v);
+    }
+
+    /// <summary>
+    /// Projects WGS84 coordinates without clamping to the visible map box (clamping only
+    /// latitude to [-85, 85] for Mercator safety) so clipped polygons and front arcs extend
+    /// cleanly past the viewport edge.
+    /// </summary>
+    public static (double U, double V) ProjectUnclamped(double latDeg, double lonDeg)
+    {
+        double safeLat = DeterministicMath.Clamp(latDeg, -85.0, 85.0);
+        double u = (lonDeg - MinLonDeg) / (MaxLonDeg - MinLonDeg);
+        double my = LatToMercatorY(safeLat);
         double v = (MercatorMaxY - my) / (MercatorMaxY - MercatorMinY);
         return (u, v);
     }
@@ -367,7 +234,8 @@ public static class WeatherMapPreviewModel
     {
         ArgumentNullException.ThrowIfNull(preset);
         WeatherSample sample = preset.SampleAt(latDeg, lonDeg, PreviewSampleAltM, simTimeSec, groundHeightM: 0.0);
-        return BuildCell(sample);
+        double pressureHpa = preset.SamplePressureHpa(latDeg, lonDeg, simTimeSec);
+        return BuildCell(sample, pressureHpa);
     }
 
     /// <summary>
@@ -408,7 +276,8 @@ public static class WeatherMapPreviewModel
                 double u = (c + 0.5) / cols;
                 (double lat, double lon) = Unproject(u, v);
                 WeatherSample sample = preset.SampleAt(lat, lon, PreviewSampleAltM, simTimeSec, groundHeightM: 0.0);
-                WeatherPreviewCell cell = BuildCell(sample);
+                double pressureHpa = preset.SamplePressureHpa(lat, lon, simTimeSec);
+                WeatherPreviewCell cell = BuildCell(sample, pressureHpa);
                 cells[r * cols + c] = cell;
 
                 if (cell.TemperatureC < minTemp) minTemp = cell.TemperatureC;
@@ -440,6 +309,10 @@ public static class WeatherMapPreviewModel
         }
 
         WeatherPreviewSynopticMarker[] markers = BuildSynopticMarkers(preset, simTimeSec);
+        SynopticFrontCurve[] fronts = WeatherMapForecastGeometry.BuildFrontCurves(preset.SynopticSystems);
+        (WeatherIsobarSegment[] isobars, WeatherIsobarLabel[] isobarLabels) =
+            WeatherMapForecastGeometry.BuildIsobars(cells, cols, rows, stepHpa: 4.0);
+        WeatherWindStreamline[] streamlines = WeatherMapForecastGeometry.BuildWindStreamlines(preset, simTimeSec);
 
         return new WeatherMapPreviewData(
             preset.Name,
@@ -452,7 +325,11 @@ public static class WeatherMapPreviewModel
             maxTemp,
             maxWind,
             maxPrecip,
-            maxThunder);
+            maxThunder,
+            fronts,
+            isobars,
+            isobarLabels,
+            streamlines);
     }
 
     /// <summary>
@@ -490,7 +367,7 @@ public static class WeatherMapPreviewModel
         };
     }
 
-    private static WeatherPreviewCell BuildCell(in WeatherSample sample)
+    private static WeatherPreviewCell BuildCell(in WeatherSample sample, double pressureHpa)
     {
         double tempC = sample.TemperatureK - KelvinOffset;
         double visKm = sample.VisibilityKm ?? RegionalWeatherMap.DefaultClearVisibilityKm;
@@ -500,7 +377,6 @@ public static class WeatherMapPreviewModel
         double snowMmHr = sample.SnowIntensity > 0.0
             ? 0.3 + 12.0 * sample.SnowIntensity * sample.SnowIntensity
             : 0.0;
-        double pressureHpa = EstimateSynopticPressureHpa(sample);
 
         return new WeatherPreviewCell(
             sample.LatitudeDeg,
@@ -525,25 +401,42 @@ public static class WeatherMapPreviewModel
             sample.HasStormCell);
     }
 
-    private static double EstimateSynopticPressureHpa(in WeatherSample sample)
-    {
-        // Derive a physically plausible synoptic MSL pressure indicator (975..1034 hPa)
-        // from storm/precipitation/wind/cloud regime so hover readouts & L/H badges are consistent.
-        double pressure = 1015.0;
-        pressure -= sample.PrecipitationIntensity * 16.0;
-        pressure -= sample.ThunderstormActivity * 8.0;
-        pressure -= DeterministicMath.Max(0.0, sample.WindSpeedMs - 6.0) * 1.15;
-        pressure -= (sample.TotalCloudCoverage - 0.35) * 9.0;
-        if (sample.PrecipitationIntensity <= 0.02 && sample.TotalCloudCoverage < 0.25 && sample.WindSpeedMs < 7.0)
-        {
-            pressure += 10.5;
-        }
-
-        return DeterministicMath.Clamp(pressure, 972.0, 1036.0);
-    }
+    private static double EstimateSynopticPressureHpa(in WeatherSample sample) =>
+        SynopticFieldModel.EstimateLegacyPressureHpa(in sample);
 
     private static WeatherPreviewSynopticMarker[] BuildSynopticMarkers(WeatherPreset preset, double simTimeSec)
     {
+        if (preset.SynopticSystems.Count > 0)
+        {
+            var markers = new List<WeatherPreviewSynopticMarker>(preset.SynopticSystems.Count);
+            for (int i = 0; i < preset.SynopticSystems.Count; i++)
+            {
+                SynopticSystem sys = preset.SynopticSystems[i];
+                if (sys.CenterLatDeg < MinLatDeg - 1.0 || sys.CenterLatDeg > MaxLatDeg + 1.0
+                    || sys.CenterLonDeg < MinLonDeg - 1.0 || sys.CenterLonDeg > MaxLonDeg + 1.0)
+                {
+                    continue;
+                }
+
+                (double u, double v) = Project(sys.CenterLatDeg, sys.CenterLonDeg);
+                double pressure = preset.SamplePressureHpa(sys.CenterLatDeg, sys.CenterLonDeg, simTimeSec);
+                markers.Add(new WeatherPreviewSynopticMarker(
+                    sys.Kind == SynopticSystemKind.Low ? "L" : "H",
+                    u,
+                    v,
+                    sys.CenterLatDeg,
+                    sys.CenterLonDeg,
+                    pressure,
+                    sys.Kind == SynopticSystemKind.Low,
+                    sys.Kind == SynopticSystemKind.Low && sys.ThunderstormActivity >= 0.40));
+            }
+
+            if (markers.Count > 0)
+            {
+                return markers.ToArray();
+            }
+        }
+
         if (preset.Regions.Count == 0)
         {
             return Array.Empty<WeatherPreviewSynopticMarker>();
@@ -677,18 +570,24 @@ public static class WeatherMapPreviewModel
     private static (double R, double G, double B, double A) EvaluateCloudsColor(in WeatherPreviewCell cell)
     {
         double cov = DeterministicMath.Clamp(cell.TotalCloudCoverage, 0.0, 1.0);
-        if (cov <= 0.05)
+        if (cov <= 0.06)
         {
             return (0.0, 0.0, 0.0, 0.0);
         }
 
-        // Low/storm clouds lean cooler dense slate-white; high cirrus leans silvery pale blue.
-        double stormDark = cell.HasStormCell ? 0.22 : 0.0;
-        double lowBias = cell.LowCloudCoverage * 0.12;
-        double r = DeterministicMath.Clamp(0.84 - stormDark - lowBias * 0.6, 0.38, 0.94);
-        double g = DeterministicMath.Clamp(0.89 - stormDark * 0.9 - lowBias * 0.4, 0.44, 0.96);
-        double b = DeterministicMath.Clamp(0.96 - stormDark * 0.5, 0.56, 0.99);
-        double a = DeterministicMath.Clamp(cov * 0.84, 0.08, 0.88);
+        // Meteosat/MODIS infrared + visible satellite blend:
+        // high ice tops / storm anvils shine crisp luminous white, mid decks silver-white,
+        // low marine/cumulus decks cool slate-blue-grey with crisp dry-slot contrast.
+        double hiW = DeterministicMath.Clamp(cell.HighCloudCoverage * 0.90 + (cell.HasStormCell ? 0.35 : 0.0), 0.0, 1.0);
+        double midW = DeterministicMath.Clamp(cell.MidCloudCoverage, 0.0, 1.0);
+        double lowW = DeterministicMath.Clamp(cell.LowCloudCoverage, 0.0, 1.0);
+        double wSum = DeterministicMath.Max(hiW + midW + lowW, 0.001);
+
+        double r = (0.60 * lowW + 0.80 * midW + 0.95 * hiW) / wSum;
+        double g = (0.69 * lowW + 0.86 * midW + 0.97 * hiW) / wSum;
+        double b = (0.78 * lowW + 0.93 * midW + 1.00 * hiW) / wSum;
+        double norm = DeterministicMath.Clamp((cov - 0.06) / 0.94, 0.0, 1.0);
+        double a = DeterministicMath.Clamp(norm * norm * 0.32 + norm * 0.62, 0.0, 0.92);
         return (r, g, b, a);
     }
 

@@ -385,13 +385,13 @@ public sealed partial class WeatherMapPreview : VBoxContainer
                 WeatherMapLayer.Clouds => (
                     new[]
                     {
-                        new Color(0.08f, 0.15f, 0.25f),
-                        new Color(0.32f, 0.42f, 0.54f),
-                        new Color(0.68f, 0.76f, 0.84f),
-                        new Color(0.90f, 0.94f, 0.98f),
-                        new Color(0.50f, 0.54f, 0.62f),
+                        new Color(0.05f, 0.095f, 0.165f),
+                        new Color(0.42f, 0.52f, 0.62f),
+                        new Color(0.72f, 0.80f, 0.88f),
+                        new Color(0.88f, 0.93f, 0.98f),
+                        new Color(0.96f, 0.98f, 1.00f),
                     },
-                    new[] { "0%", "30%", "60%", "95%", "Storm" }
+                    new[] { "Clear", "Low", "Mid", "Dense", "Anvil" }
                 ),
                 WeatherMapLayer.Wind => (
                     new[]
@@ -584,10 +584,11 @@ public sealed partial class WeatherMapPreview : VBoxContainer
 
             var rect = new Rect2(Vector2.Zero, sz);
 
-            // 1. Deep maritime dark-slate ocean base.
-            DrawRect(rect, new Color(0.055f, 0.105f, 0.175f, 1.0f), filled: true);
+            // 1. Deep maritime navy sea + Natural Earth 110 m land fill.
+            DrawRect(rect, SeaBaseColor, filled: true);
+            DrawLandPolygons(sz);
 
-            // 2. Subtle graticule lines (10° grid).
+            // 2. Subtle graticule lines (5°/10° grid).
             DrawGraticule(sz);
 
             // 3. Smooth bilinear-interpolated meteorological heatmap.
@@ -596,7 +597,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
                 DrawTextureRect(_heatmapTexture, rect, tile: false);
             }
 
-            // 4. European & North African coastline contours (dark casing + crisp pale line).
+            // 4. European & North African coastline contours (skip clip-frame boundary edges).
             DrawCoastlines(sz);
 
             // 5. Layer-specific vector overlays (lightning, snow stipple, wind barbs, 0°C isotherm, fog).
@@ -656,10 +657,11 @@ public sealed partial class WeatherMapPreview : VBoxContainer
 
         private void DrawCoastlines(Vector2 sz)
         {
-            var casingColor = new Color(0.03f, 0.06f, 0.10f, 0.78f);
-            var lineColor = new Color(0.84f, 0.90f, 0.94f, 0.80f);
+            var casingColor = new Color(0.03f, 0.06f, 0.10f, 0.82f);
+            var lineColor = new Color(0.84f, 0.90f, 0.95f, 0.84f);
 
-            WeatherMapPolyline[] lines = WeatherMapPreviewModel.Coastlines;
+            WeatherMapPolyline[] lines = EuropeanCoastlinesData.Polygons;
+            var run = new System.Collections.Generic.List<Vector2>(128);
             for (int i = 0; i < lines.Length; i++)
             {
                 double[] pairs = lines[i].LatLonPairs;
@@ -669,22 +671,46 @@ public sealed partial class WeatherMapPreview : VBoxContainer
                     continue;
                 }
 
-                int segPts = lines[i].Closed ? count + 1 : count;
-                var pts = new Vector2[segPts];
+                run.Clear();
                 for (int k = 0; k < count; k++)
                 {
-                    (double u, double v) = WeatherMapPreviewModel.Project(pairs[k * 2], pairs[k * 2 + 1]);
-                    pts[k] = new Vector2((float)(u * sz.X), (float)(v * sz.Y));
+                    int next = (k + 1) % count;
+                    double lat0 = pairs[k * 2];
+                    double lon0 = pairs[k * 2 + 1];
+                    double lat1 = pairs[next * 2];
+                    double lon1 = pairs[next * 2 + 1];
+                    if (EuropeanCoastlinesData.IsClipBoundarySegment(lat0, lon0, lat1, lon1))
+                    {
+                        FlushCoastRun(run, casingColor, lineColor);
+                        continue;
+                    }
+
+                    (double u0, double v0) = WeatherMapPreviewModel.ProjectUnclamped(lat0, lon0);
+                    (double u1, double v1) = WeatherMapPreviewModel.ProjectUnclamped(lat1, lon1);
+                    var p0 = new Vector2((float)(u0 * sz.X), (float)(v0 * sz.Y));
+                    var p1 = new Vector2((float)(u1 * sz.X), (float)(v1 * sz.Y));
+                    if (run.Count == 0)
+                    {
+                        run.Add(p0);
+                    }
+
+                    run.Add(p1);
                 }
 
-                if (lines[i].Closed)
-                {
-                    pts[count] = pts[0];
-                }
-
-                DrawPolyline(pts, casingColor, 2.8f, antialiased: true);
-                DrawPolyline(pts, lineColor, 1.25f, antialiased: true);
+                FlushCoastRun(run, casingColor, lineColor);
             }
+        }
+
+        private void FlushCoastRun(System.Collections.Generic.List<Vector2> run, Color casing, Color line)
+        {
+            if (run.Count >= 2)
+            {
+                Vector2[] pts = run.ToArray();
+                DrawPolyline(pts, casing, 2.5f, antialiased: true);
+                DrawPolyline(pts, line, 1.25f, antialiased: true);
+            }
+
+            run.Clear();
         }
 
         private void DrawLayerVectors(Vector2 sz, WeatherMapPreviewData preview)
@@ -693,10 +719,13 @@ public sealed partial class WeatherMapPreview : VBoxContainer
 
             if (_layer == WeatherMapLayer.Radar)
             {
-                // Draw snow stipple dots and lightning bolt icons.
-                for (int r = 1; r < preview.Rows - 1; r += 2)
+                DrawIsobars(sz, preview, alphaScale: 0.78f);
+                DrawSynopticFronts(sz, preview, alphaScale: 0.95f);
+
+                // Draw snow stipple dots and lightning bolt icons on coarser stride for 104x72 grid.
+                for (int r = 2; r < preview.Rows - 2; r += 4)
                 {
-                    for (int c = 1; c < preview.Cols - 1; c += 2)
+                    for (int c = 2; c < preview.Cols - 2; c += 4)
                     {
                         WeatherPreviewCell cell = preview.CellAt(c, r);
                         float x = (c + 0.5f) / preview.Cols * sz.X;
@@ -706,7 +735,7 @@ public sealed partial class WeatherMapPreview : VBoxContainer
                         {
                             DrawCircle(new Vector2(x, y), 1.6f, new Color(0.92f, 0.98f, 1.0f, 0.85f));
                         }
-                        else if (cell.ThunderstormActivity >= 0.42 && ((r + c) % 4 == 0))
+                        else if (cell.ThunderstormActivity >= 0.42 && (((r + c) / 4) % 3 == 0))
                         {
                             DrawLightningBolt(new Vector2(x, y), 6.5f);
                         }
@@ -717,18 +746,33 @@ public sealed partial class WeatherMapPreview : VBoxContainer
             }
             else if (_layer == WeatherMapLayer.Wind)
             {
-                // Draw oriented wind barbs / arrows across the 11x7 lattice.
-                for (int i = 0; i < preview.WindPoints.Length; i++)
+                DrawIsobars(sz, preview, alphaScale: 0.70f);
+                DrawWindStreamlines(sz, preview, alphaScale: 0.92f);
+                DrawSynopticFronts(sz, preview, alphaScale: 0.72f);
+
+                // Authentic WMO wind barbs on a clean 7x5 subsample of the 11x7 lattice.
+                int wCols = WeatherMapPreviewModel.DefaultWindCols;
+                int wRows = WeatherMapPreviewModel.DefaultWindRows;
+                for (int wr = 0; wr < wRows; wr++)
                 {
-                    WeatherPreviewWindPoint wp = preview.WindPoints[i];
-                    Vector2 center = new((float)(wp.U * sz.X), (float)(wp.V * sz.Y));
-                    DrawWindArrow(center, wp.DirectionDeg, wp.SpeedKnots);
+                    if ((wr & 1) == 1 && wr != wRows / 2) continue;
+                    for (int wc = 0; wc < wCols; wc++)
+                    {
+                        if ((wc & 1) == 1 && wc != 1 && wc != wCols - 2) continue;
+                        int idx = wr * wCols + wc;
+                        if (idx >= preview.WindPoints.Length) continue;
+                        WeatherPreviewWindPoint wp = preview.WindPoints[idx];
+                        Vector2 center = new((float)(wp.U * sz.X), (float)(wp.V * sz.Y));
+                        DrawWindBarb(center, wp.DirectionDeg, wp.SpeedKnots);
+                    }
                 }
 
-                DrawSynopticBadges(sz, preview, font, showPressure: false);
+                DrawSynopticBadges(sz, preview, font, showPressure: true);
             }
             else if (_layer == WeatherMapLayer.Temperature)
             {
+                DrawIsobars(sz, preview, alphaScale: 0.28f);
+                DrawSynopticFronts(sz, preview, alphaScale: 0.42f);
                 // Draw smooth marching-squares 0 °C freezing isotherm contour + fog hatch ticks.
                 var freezeShadow = new Color(0.02f, 0.06f, 0.12f, 0.85f);
                 var freezeColor = new Color(0.62f, 0.97f, 1.0f, 0.96f);
@@ -736,12 +780,12 @@ public sealed partial class WeatherMapPreview : VBoxContainer
                 float cellW = sz.X / preview.Cols;
                 float cellH = sz.Y / preview.Rows;
 
-                for (int r = 0; r < preview.Rows; r++)
+                for (int r = 0; r < preview.Rows; r += 2)
                 {
-                    for (int c = 0; c < preview.Cols; c++)
+                    for (int c = 0; c < preview.Cols; c += 2)
                     {
                         WeatherPreviewCell cell = preview.CellAt(c, r);
-                        if (cell.VisibilityKm < 4.5 && ((r + c) % 2 == 0))
+                        if (cell.VisibilityKm < 4.5 && (((r + c) / 2) % 2 == 0))
                         {
                             float cx = (c + 0.5f) * cellW;
                             float cy = (r + 0.5f) * cellH;
@@ -831,7 +875,10 @@ public sealed partial class WeatherMapPreview : VBoxContainer
             }
             else if (_layer == WeatherMapLayer.Clouds)
             {
-                DrawSynopticBadges(sz, preview, font, showPressure: false);
+                DrawWindStreamlines(sz, preview, alphaScale: 0.28f);
+                DrawIsobars(sz, preview, alphaScale: 0.88f);
+                DrawSynopticFronts(sz, preview, alphaScale: 0.96f);
+                DrawSynopticBadges(sz, preview, font, showPressure: true);
             }
         }
 
@@ -849,21 +896,22 @@ public sealed partial class WeatherMapPreview : VBoxContainer
                 Color fill = m.IsLow
                     ? new Color(0.86f, 0.22f, 0.20f, 0.92f)
                     : new Color(0.18f, 0.52f, 0.88f, 0.92f);
-                DrawCircle(pos, 9.5f, new Color(0.02f, 0.04f, 0.07f, 0.82f));
+                DrawCircle(pos, 9.5f, new Color(0.02f, 0.04f, 0.07f, 0.86f));
                 DrawCircle(pos, 8.2f, fill);
                 DrawString(
                     font,
-                    pos + new Vector2(-4.2f, 4.2f),
+                    pos + new Vector2(-8.0f, 4.2f),
                     m.Label,
-                    HorizontalAlignment.Left,
-                    -1,
+                    HorizontalAlignment.Center,
+                    16.0f,
                     12,
                     Colors.White);
 
                 if (showPressure)
                 {
                     string hpa = string.Format(CultureInfo.InvariantCulture, "{0:F0}", m.EstimatedPressureHpa);
-                    DrawOutlinedText(font, pos + new Vector2(-11.0f, 18.0f), hpa, 9, new Color(0.92f, 0.96f, 1.0f));
+                    DrawRect(new Rect2(pos.X - 14.0f, pos.Y + 9.5f, 28.0f, 11.5f), new Color(0.03f, 0.06f, 0.11f, 0.78f), filled: true);
+                    DrawString(font, pos + new Vector2(-14.0f, 18.5f), hpa, HorizontalAlignment.Center, 28.0f, 9, new Color(0.95f, 0.98f, 1.0f));
                 }
 
                 if (m.HasLightning && _layer == WeatherMapLayer.Radar)

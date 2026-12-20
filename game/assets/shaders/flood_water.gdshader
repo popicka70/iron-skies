@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
 
+#include "volumetric_cloud_overlay.gdshaderinc"
+
 uniform float time_sec = 0.0;
 uniform float waterfall_mode = 0.0;
 uniform float turbulence = 0.8;
@@ -80,4 +82,8 @@ void fragment() {
 		SPECULAR = 0.45;
 		ALPHA = clamp(0.84 + surge * 0.14, 0.0, 0.97);
 	}
+	vec3 cloud_em = vec3(0.0);
+	float cloud_t = apply_volumetric_cloud_overlay(SCREEN_UV, ALBEDO, cloud_em);
+	SPECULAR *= cloud_t;
+	EMISSION = cloud_em;
 }

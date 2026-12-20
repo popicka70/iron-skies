@@ -36,6 +36,7 @@ layout(std140, set = 0, binding = 0) uniform CloudParams {
     ivec4 frame_and_quality;
     ivec4 flags_and_bayer;
     vec4 shadow_params;
+    vec4 adv_delta_and_cone;
 } u;
 
 layout(set = 0, binding = 1) uniform sampler3D tex_base_noise;
@@ -45,6 +46,7 @@ layout(set = 0, binding = 4) uniform sampler2D tex_weather0;
 layout(set = 0, binding = 5) uniform sampler2D tex_weather1;
 
 layout(r8, set = 0, binding = 6) uniform writeonly image2D out_shadow_map;
+layout(set = 0, binding = 7) uniform sampler2D tex_weather2;
 
 // Stratified sample positions across the active cloud deck (weighted toward lower/mid bulk).
 const float STEP_FRACS[5] = float[5](0.10, 0.28, 0.48, 0.68, 0.88);
@@ -86,7 +88,7 @@ void main() {
     float mid_shell_m = 0.5 * (u.shell_bounds.x + u.shell_bounds.y);
     vec2 mid_en = ground_en + sun_en_dir * min(mid_shell_m * cot_elev, 12000.0);
     CloudWeatherSample wf_mid = vc_sample_weather_field(
-        tex_weather0, tex_weather1, mid_en,
+        tex_weather0, tex_weather1, tex_weather2, mid_en,
         u.adv_high_and_wf_center.zw, u.shell_bounds.z);
 
     if (wf_mid.low_cov <= 0.01 && wf_mid.mid_cov <= 0.01 && wf_mid.high_cov <= 0.02) {
@@ -120,7 +122,7 @@ void main() {
             CloudWeatherSample wf = (i == 2)
                 ? wf_mid
                 : vc_sample_weather_field(
-                    tex_weather0, tex_weather1, sample_en,
+                    tex_weather0, tex_weather1, tex_weather2, sample_en,
                     u.adv_high_and_wf_center.zw, u.shell_bounds.z);
 
             float h_unused;
@@ -128,7 +130,7 @@ void main() {
             float d = vc_sample_cloud_density(
                 sample_en, alt_m, wf,
                 u.adv_low_mid.xy, u.adv_low_mid.zw,
-                u.aurora_and_lightning.z, 0.0,
+                u.aurora_and_lightning.z, 0.0, 500.0,
                 tex_base_noise, tex_detail_noise, tex_curl_noise,
                 h_unused, storm_loc);
 
@@ -150,7 +152,7 @@ void main() {
         float cirrus_alt = u.shell_bounds.w;
         vec2 cirrus_en = ground_en + sun_en_dir * min(cirrus_alt * cot_elev, 12000.0);
         CloudWeatherSample wf_hi = vc_sample_weather_field(
-            tex_weather0, tex_weather1, cirrus_en,
+            tex_weather0, tex_weather1, tex_weather2, cirrus_en,
             u.adv_high_and_wf_center.zw, u.shell_bounds.z);
         if (wf_hi.high_cov > 0.02) {
             vec2 adv_hi = cirrus_en + u.adv_high_and_wf_center.xy;

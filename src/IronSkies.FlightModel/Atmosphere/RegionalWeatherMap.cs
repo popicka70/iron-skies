@@ -32,6 +32,7 @@ public sealed class RegionalWeatherMap
     private readonly double _basePrecipIntensity;
     private readonly double _baseThunderstormActivity;
     private readonly WeatherRegion[] _regions;
+    private readonly SynopticSystem[] _synopticSystems;
 
     public RegionalWeatherMap(
         double surfaceWindSpeedMs,
@@ -49,7 +50,8 @@ public sealed class RegionalWeatherMap
         PrecipitationKind? precipitationKind = null,
         double precipitationIntensity = 0.0,
         double thunderstormActivity = 0.0,
-        WeatherRegion[]? regions = null)
+        WeatherRegion[]? regions = null,
+        SynopticSystem[]? synopticSystems = null)
     {
         WeatherRegion.ValidateAtmosphericParameters(
             surfaceWindSpeedMs,
@@ -108,10 +110,28 @@ public sealed class RegionalWeatherMap
                     ?? throw new ArgumentNullException(nameof(regions), $"Region #{i} is null.");
             }
         }
+
+        _synopticSystems = synopticSystems ?? SynopticFieldModel.BakeFromRegions(_regions);
     }
 
     public IReadOnlyList<WeatherRegion> Regions => _regions;
+    public IReadOnlyList<SynopticSystem> SynopticSystems => _synopticSystems;
     public IReadOnlyList<CloudLayerSpec> BaselineCloudLayers => _baseCloudLayers;
+
+    /// <summary>
+    /// Samples the continuous synoptic mean sea-level pressure (hPa) at a WGS84 point.
+    /// Zero allocations; deterministic.
+    /// </summary>
+    public double SamplePressureHpa(double latDeg, double lonDeg, double simTimeSec = 0.0)
+    {
+        if (_synopticSystems.Length > 0)
+        {
+            return SynopticFieldModel.EvaluateAt(_synopticSystems, latDeg, lonDeg, simTimeSec).PressureHpa;
+        }
+
+        WeatherSample sample = SampleAt(latDeg, lonDeg, WeatherMapPreviewModel.PreviewSampleAltM, simTimeSec, 0.0);
+        return SynopticFieldModel.EstimateLegacyPressureHpa(in sample);
+    }
 
     /// <summary>
     /// Haversine great-circle distance (km) on a spherical Earth of radius
@@ -360,21 +380,35 @@ public sealed class RegionalWeatherMap
             highAcc.Add(alpha, region.HighCloud);
         }
 
+        CloudLayerSpec lowCloud = lowAcc.Resolve();
+        CloudLayerSpec midCloud = midAcc.Resolve();
+        CloudLayerSpec highCloud = highAcc.Resolve();
+
+        if (_synopticSystems.Length > 0)
+        {
+            ApplySynopticModulation(
+                lat,
+                lon,
+                altMslM,
+                agl,
+                simTimeSec,
+                freezingLevel,
+                ref windEast,
+                ref windNorth,
+                ref lowCloud,
+                ref midCloud,
+                ref highCloud,
+                ref rainIntensity,
+                ref snowIntensity,
+                ref thunderstorm);
+        }
+
         Vec3 windEnu = new(windEast, windNorth, 0.0);
         double windSpeed = windEnu.Length;
         double windDir = windSpeed > 1e-9
             ? WeatherRegion.NormalizeDirection(
                 DeterministicMath.Atan2(-windEast, -windNorth) / DeterministicMath.DegToRad)
             : 0.0;
-
-        double? visibilityKm = hasAnyVisibility && extinctionSum > 0.0
-            ? WeatherVisibility.KoschmiederConstant / extinctionSum / 1_000.0
-            : null;
-        double? fogTopMslM = fogTopDen > 0.0 ? fogTopNum / fogTopDen : null;
-
-        CloudLayerSpec lowCloud = lowAcc.Resolve();
-        CloudLayerSpec midCloud = midAcc.Resolve();
-        CloudLayerSpec highCloud = highAcc.Resolve();
 
         return BuildSample(
             lat,
@@ -386,8 +420,10 @@ public sealed class RegionalWeatherMap
             windSpeed,
             windDir,
             DeterministicMath.Clamp(turbulence, 0.0, 1.0),
-            visibilityKm,
-            fogTopMslM,
+            hasAnyVisibility && extinctionSum > 0.0
+                ? WeatherVisibility.KoschmiederConstant / extinctionSum / 1_000.0
+                : null,
+            fogTopDen > 0.0 ? fogTopNum / fogTopDen : null,
             tempOffset,
             freezingLevel,
             lowCloud,
@@ -397,6 +433,113 @@ public sealed class RegionalWeatherMap
             snowIntensity,
             DeterministicMath.Clamp(thunderstorm, 0.0, 1.0),
             activeCount);
+    }
+
+    private void ApplySynopticModulation(
+        double lat,
+        double lon,
+        double altMslM,
+        double agl,
+        double simTimeSec,
+        double freezingLevel,
+        ref double windEast,
+        ref double windNorth,
+        ref CloudLayerSpec lowCloud,
+        ref CloudLayerSpec midCloud,
+        ref CloudLayerSpec highCloud,
+        ref double rainIntensity,
+        ref double snowIntensity,
+        ref double thunderstorm)
+    {
+        SynopticFieldSample syn = SynopticFieldModel.EvaluateAt(_synopticSystems, lat, lon, simTimeSec);
+
+        // Apply Hellmann vertical shear to the rotating synoptic vortex wind.
+        if (syn.VortexWeight > 1e-6)
+        {
+            double height = agl > 0.0 ? agl : 0.0;
+            double effective = height < _baseGradientHeightM ? height : _baseGradientHeightM;
+            double shearScale = DeterministicMath.Pow(effective / WeatherPreset.ReferenceHeightM, _baseShearExponent);
+            double vEast = syn.VortexWindEastMs * shearScale;
+            double vNorth = syn.VortexWindNorthMs * shearScale;
+            windEast = DeterministicMath.Lerp(windEast, vEast, syn.VortexWeight);
+            windNorth = DeterministicMath.Lerp(windNorth, vNorth, syn.VortexWeight);
+
+            double speedSq = windEast * windEast + windNorth * windNorth;
+            const double maxWindMs = 38.0;
+            if (speedSq > maxWindMs * maxWindMs)
+            {
+                double clampScale = maxWindMs / DeterministicMath.Sqrt(speedSq);
+                windEast *= clampScale;
+                windNorth *= clampScale;
+            }
+        }
+
+        // Comma-cloud spiral arms & dry-slot / anticyclone clearing reshape all three cloud decks.
+        double dryKeep = 1.0 - syn.DrySlotSuppress * 0.88;
+        double lowCov = lowCloud.Coverage * dryKeep;
+        double midCov = midCloud.Coverage * dryKeep;
+        double highCov = highCloud.Coverage * (1.0 - syn.DrySlotSuppress * 0.72);
+
+        bool stormFlagLow = lowCloud.IsStormCell || syn.StormBoost >= 0.42;
+        bool stormFlagMid = midCloud.IsStormCell || syn.StormBoost >= 0.42;
+
+        if (syn.CommaCloudAdd > 0.01)
+        {
+            lowCov = DeterministicMath.Clamp(DeterministicMath.Max(lowCov, syn.CommaCloudAdd * 0.94), 0.0, 1.0);
+            midCov = DeterministicMath.Clamp(DeterministicMath.Max(midCov, syn.CommaCloudAdd * 0.86), 0.0, 1.0);
+        }
+
+        if (syn.HighCloudAdd > 0.01)
+        {
+            highCov = DeterministicMath.Clamp(DeterministicMath.Max(highCov, syn.HighCloudAdd * 0.88), 0.0, 1.0);
+        }
+
+        lowCloud = lowCov > 0.005
+            ? new CloudLayerSpec(
+                lowCloud.IsActive ? lowCloud.BaseMslM : 650.0,
+                lowCloud.IsActive ? lowCloud.TopMslM : 2_600.0,
+                lowCov,
+                stormFlagLow)
+            : default;
+
+        midCloud = midCov > 0.005
+            ? new CloudLayerSpec(
+                midCloud.IsActive ? midCloud.BaseMslM : 3_100.0,
+                midCloud.IsActive ? midCloud.TopMslM : 6_800.0,
+                midCov,
+                stormFlagMid)
+            : default;
+
+        highCloud = highCov > 0.005
+            ? new CloudLayerSpec(
+                highCloud.IsActive ? highCloud.BaseMslM : 7_600.0,
+                highCloud.IsActive ? highCloud.TopMslM : 9_600.0,
+                highCov,
+                false)
+            : default;
+
+        double precipKeep = 1.0 - syn.DrySlotSuppress * 0.92;
+        rainIntensity *= precipKeep;
+        snowIntensity *= precipKeep;
+        thunderstorm *= precipKeep;
+
+        if (syn.PrecipBandAdd > 0.08)
+        {
+            bool isSnow = altMslM >= freezingLevel;
+            if (isSnow)
+            {
+                snowIntensity = DeterministicMath.Max(snowIntensity, syn.PrecipBandAdd);
+            }
+            else
+            {
+                rainIntensity = DeterministicMath.Max(rainIntensity, syn.PrecipBandAdd);
+            }
+        }
+
+        if (syn.StormBoost > thunderstorm)
+        {
+            thunderstorm = syn.StormBoost;
+        }
     }
 
     private WeatherSample SampleBaselineOnly(

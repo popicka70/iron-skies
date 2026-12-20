@@ -117,7 +117,7 @@ public readonly record struct VolumetricCloudShadowBinding(
 [GlobalClass]
 public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 {
-    private const int UboSizeBytes = 496;
+    private const int UboSizeBytes = 512;
     private const int BaseNoiseDim = 128;
     private const int DetailNoiseDim = 64;
     private const int CurlNoiseDim = 128;
@@ -237,6 +237,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private Rid _blueNoiseTex;
     private Rid _weatherTex0;
     private Rid _weatherTex1;
+    private Rid _weatherTex2;
     private Rid _uboRid;
 
     // Resolution-dependent ping-pong render targets & persistent 2D shadow map
@@ -274,6 +275,9 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private long _prevOriginEpoch;
     private bool _prevHasGlobeFrame;
     private GlobeGeodesy.Frame _prevGlobeFrame;
+    private bool _hasPrevAdv;
+    private double _prevLowAdvEastM;
+    private double _prevLowAdvNorthM;
 
     public VolumetricCloudsCompositorEffect()
     {
@@ -544,6 +548,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         FreeRid(rd, _blueNoiseTex);
         FreeRid(rd, _weatherTex0);
         FreeRid(rd, _weatherTex1);
+        FreeRid(rd, _weatherTex2);
         FreeRid(rd, _uboRid);
         FreeRid(rd, _samplerRepeatLinear);
         FreeRid(rd, _samplerClampLinear);
@@ -571,6 +576,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             if (!_pendingState.HasActiveClouds)
             {
                 _hasPrevFrame = false;
+                _hasPrevAdv = false;
                 _activeCloudsRendered = false;
                 _shadowMapActive = false;
                 return;
@@ -616,6 +622,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             {
                 rd.TextureUpdate(_weatherTex0, 0, _weatherField.Tex0Bytes);
                 rd.TextureUpdate(_weatherTex1, 0, _weatherField.Tex1Bytes);
+                rd.TextureUpdate(_weatherTex2, 0, _weatherField.Tex2Bytes);
                 _weatherField.ClearDirty();
             }
         }
@@ -723,13 +730,14 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             state.Quality,
             state.Atmosphere.OvercastFactor);
 
-        // Update UBO (std140, 496 bytes)
+        // Update UBO (std140, 512 bytes)
         int cbSize = qualityCfg.CheckerboardSize;
         (int bayerX, int bayerY) = cbSize > 1 ? Bayer2x2[_frameIndex & 3] : (0, 0);
         PackUniformBuffer(
             in state,
             in qualityCfg,
             in shadowParams,
+            in proj,
             in invProj,
             in camTransform,
             in prevVpInCurSpace,
@@ -737,7 +745,9 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             lowSize,
             resetHistory,
             bayerX,
-            bayerY);
+            bayerY,
+            out double curLowAdvEastM,
+            out double curLowAdvNorthM);
         rd.BufferUpdate(_uboRid, 0, (uint)_uboBytes.Length, _uboBytes);
 
         // Ping-pong history selection
@@ -761,6 +771,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 MakeSamplerTextureUniform(7, _samplerClampNearest, resolvedDepthLayer),
                 MakeUniform(RenderingDevice.UniformType.Image, 8, _rawCloudTex),
                 MakeUniform(RenderingDevice.UniformType.Image, 9, _rawMetaTex),
+                MakeSamplerTextureUniform(10, _samplerClampLinear, _weatherTex2),
             ];
             _cachedRaySet = UniformSetCacheRD.GetCache(_raymarchShader, 0, rayUniforms);
         }
@@ -837,6 +848,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                     MakeSamplerTextureUniform(4, _samplerClampLinear, _weatherTex0),
                     MakeSamplerTextureUniform(5, _samplerClampLinear, _weatherTex1),
                     MakeUniform(RenderingDevice.UniformType.Image, 6, _publishedShadowTex),
+                    MakeSamplerTextureUniform(7, _samplerClampLinear, _weatherTex2),
                 ];
                 _cachedShadowSet = UniformSetCacheRD.GetCache(_shadowShader, 0, shadowUniforms);
             }
@@ -950,6 +962,9 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         _prevOriginEpoch = state.RenderOriginEpoch;
         _prevHasGlobeFrame = state.HasGlobeFrame;
         _prevGlobeFrame = state.GlobeFrame;
+        _prevLowAdvEastM = curLowAdvEastM;
+        _prevLowAdvNorthM = curLowAdvNorthM;
+        _hasPrevAdv = true;
         _hasPrevFrame = true;
     }
 
@@ -1018,6 +1033,8 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             RenderingDevice.DataFormat.R16G16B16A16Sfloat, wfUsage);
         _weatherTex1 = Create2DTexture(rd, VolumetricCloudWeatherField.TextureSize, VolumetricCloudWeatherField.TextureSize,
             RenderingDevice.DataFormat.R16G16B16A16Sfloat, wfUsage);
+        _weatherTex2 = Create2DTexture(rd, VolumetricCloudWeatherField.TextureSize, VolumetricCloudWeatherField.TextureSize,
+            RenderingDevice.DataFormat.R8G8B8A8Unorm, wfUsage);
 
         _uboRid = rd.UniformBufferCreate((uint)UboSizeBytes, _uboBytes);
 
@@ -1251,236 +1268,6 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 
         return pipe;
     }
-
-    private Transform3D ComputeCurrentToPreviousTransform(in VolumetricCloudFrameState state)
-    {
-        if (state.RenderOriginEpoch == _prevOriginEpoch)
-        {
-            return Transform3D.Identity;
-        }
-
-        if (state.HasGlobeFrame && _prevHasGlobeFrame)
-        {
-            GlobeGeodesy.Frame cur = state.GlobeFrame;
-            GlobeGeodesy.Frame prev = _prevGlobeFrame;
-            // Transform a point P_cur in current render space -> ECEF -> previous render space
-            Basis basis = new(
-                SimBridge.ToGodot(prev.ToLocalVector(cur.East)),
-                SimBridge.ToGodot(prev.ToLocalVector(cur.Up)),
-                SimBridge.ToGodot(prev.ToLocalVector(-cur.North)));
-            Vector3 origin = SimBridge.ToGodot(prev.ToLocal(cur.Origin));
-            return new Transform3D(basis, origin);
-        }
-
-        // Flat floating-origin shift: renderX = absE - originE, renderZ = -(absN - originN)
-        float dX = (float)(state.RenderOriginEastM - _prevOriginEastM);
-        float dZ = (float)-(state.RenderOriginNorthM - _prevOriginNorthM);
-        return new Transform3D(Basis.Identity, new Vector3(dX, 0.0f, dZ));
-    }
-
-    private void PackUniformBuffer(
-        in VolumetricCloudFrameState state,
-        in VolumetricCloudQualityConfig qualityCfg,
-        in VolumetricCloudShadowParams shadowParams,
-        in Projection invProj,
-        in Transform3D camTransform,
-        in Projection prevVpInCurSpace,
-        Vector2I fullSize,
-        Vector2I lowSize,
-        bool resetHistory,
-        int bayerX,
-        int bayerY)
-    {
-        Span<float> f = MemoryMarshal.Cast<byte, float>(_uboBytes.AsSpan());
-        Span<int> iv = MemoryMarshal.Cast<byte, int>(_uboBytes.AsSpan());
-        int o = 0;
-
-        WriteMat4(f, ref o, in invProj);
-        WriteMat4(f, ref o, new Projection(camTransform));
-        WriteMat4(f, ref o, in prevVpInCurSpace);
-
-        // cam_pos_and_alt
-        f[o++] = camTransform.Origin.X;
-        f[o++] = camTransform.Origin.Y;
-        f[o++] = camTransform.Origin.Z;
-        f[o++] = (float)state.CameraAltitudeMslM;
-
-        // sun_dir_and_energy: pass UN-DIMMED solar energy above the cloud tops!
-        // The sun shining onto cloud crowns is never attenuated by the clouds themselves;
-        // internal cloud self-shadowing (tau_sun) dims the undersides physically.
-        SkyAtmosphereState clearSolar = SkyAtmosphereModel.Evaluate(state.Atmosphere.SunElevationDegrees);
-        f[o++] = state.SunDirection.X;
-        f[o++] = state.SunDirection.Y;
-        f[o++] = state.SunDirection.Z;
-        f[o++] = clearSolar.DirectionalLightEnergy;
-
-        // Convert sRGB atmosphere palette to Linear HDR to match Forward+ render target!
-        Color sunLin = ToLinear(clearSolar.DirectionalLightColor);
-        Color skyTopLin = ToLinear(state.Atmosphere.SkyTopColor);
-        Color skyHorLin = ToLinear(state.Atmosphere.SkyHorizonColor);
-        Color skySolLin = ToLinear(state.Atmosphere.SkySolarHorizonColor);
-        Color skyAntiLin = ToLinear(state.Atmosphere.SkyAntiSolarHorizonColor);
-        Color fogLin = ToLinear(state.Atmosphere.FogLightColor);
-        Color groundLin = ToLinear(state.Atmosphere.GroundHorizonColor);
-
-        // sun_color_and_elev
-        f[o++] = sunLin.R;
-        f[o++] = sunLin.G;
-        f[o++] = sunLin.B;
-        f[o++] = state.Atmosphere.SunElevationDegrees;
-
-        // sky_top_and_lowsun
-        f[o++] = skyTopLin.R;
-        f[o++] = skyTopLin.G;
-        f[o++] = skyTopLin.B;
-        f[o++] = state.Atmosphere.LowSunFactor;
-
-        // sky_horizon_and_night
-        f[o++] = skyHorLin.R;
-        f[o++] = skyHorLin.G;
-        f[o++] = skyHorLin.B;
-        f[o++] = state.Atmosphere.NightFactor;
-
-        // sky_solar_and_overcast
-        f[o++] = skySolLin.R;
-        f[o++] = skySolLin.G;
-        f[o++] = skySolLin.B;
-        f[o++] = state.Atmosphere.OvercastFactor;
-
-        // sky_antisolar_and_flash
-        f[o++] = skyAntiLin.R;
-        f[o++] = skyAntiLin.G;
-        f[o++] = skyAntiLin.B;
-        f[o++] = state.Atmosphere.LightningFlash;
-
-        // fog_color_and_outer
-        f[o++] = fogLin.R;
-        f[o++] = fogLin.G;
-        f[o++] = fogLin.B;
-        f[o++] = (float)state.OuterRangeMeters;
-
-        // ground_color_and_snow
-        f[o++] = groundLin.R;
-        f[o++] = groundLin.G;
-        f[o++] = groundLin.B;
-        f[o++] = (float)state.SnowBias;
-
-        // moon_dir_and_silver
-        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonDirX : 0.0f;
-        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonDirY : 1.0f;
-        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonDirZ : 0.0f;
-        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonSilverStrength : 0.0f;
-
-        // aurora_and_lightning
-        f[o++] = state.NightLighting.Active ? state.NightLighting.AuroraCloudGlow : 0.0f;
-        f[o++] = state.NightLighting.Active ? state.NightLighting.LightningCoreGlow : 0.0f;
-        f[o++] = (float)(state.SimTimeSec % 86_400.0);
-        f[o++] = state.GlobalMaxTopMslM;
-
-        // Wrapped double-precision origin-relative advection offsets (rebase-invariant!)
-        CloudAdvectionOffsets adv = VolumetricCloudModel.ComputeAdvection(
-            state.WindSpeedMs,
-            state.WindDirectionDeg,
-            state.SimTimeSec,
-            state.RenderOriginEastM,
-            state.RenderOriginNorthM);
-
-        // adv_low_mid
-        f[o++] = (float)adv.LowOriginRelativeEastM;
-        f[o++] = (float)adv.LowOriginRelativeNorthM;
-        f[o++] = (float)adv.MidOriginRelativeEastM;
-        f[o++] = (float)adv.MidOriginRelativeNorthM;
-
-        // adv_high_and_wf_center
-        f[o++] = (float)adv.HighOriginRelativeEastM;
-        f[o++] = (float)adv.HighOriginRelativeNorthM;
-        f[o++] = (float)(state.WeatherFieldCenterEastM - state.RenderOriginEastM);
-        f[o++] = (float)(state.WeatherFieldCenterNorthM - state.RenderOriginNorthM);
-
-        // shell_bounds
-        f[o++] = state.GlobalMinBaseMslM;
-        f[o++] = state.GlobalMaxTopMslM;
-        f[o++] = (float)VolumetricCloudWeatherField.FieldExtentMeters;
-        f[o++] = HighCirrusAltitudeM;
-
-        // screen_and_fog
-        f[o++] = fullSize.X;
-        f[o++] = fullSize.Y;
-        f[o++] = lowSize.X;
-        f[o++] = lowSize.Y;
-
-        // fog_params
-        f[o++] = state.FogBeginMeters;
-        f[o++] = state.FogEndMeters;
-        f[o++] = state.FogDensity;
-        f[o++] = state.FogAerialPerspective;
-
-        // frame_and_quality (ivec4)
-        iv[o++] = _frameIndex;
-        iv[o++] = qualityCfg.CheckerboardSize;
-        iv[o++] = qualityCfg.PrimarySteps;
-        iv[o++] = qualityCfg.LightSteps;
-
-        // flags_and_bayer (ivec4)
-        iv[o++] = resetHistory ? 1 : 0;
-        iv[o++] = bayerX;
-        iv[o++] = bayerY;
-        iv[o++] = 0;
-
-        // shadow_params (vec4: center_rel_east, center_rel_north, extent_m, dim)
-        f[o++] = (float)shadowParams.CenterRelEastM;
-        f[o++] = (float)shadowParams.CenterRelNorthM;
-        f[o++] = (float)(shadowParams.ExtentMeters > 0.0
-            ? shadowParams.ExtentMeters
-            : VolumetricCloudModel.ShadowMapExtentMeters);
-        f[o++] = shadowParams.Resolution > 0
-            ? shadowParams.Resolution
-            : VolumetricCloudModel.ShadowMapHighResolution;
-    }
-
-    private static double ResolveCameraAltitudeMsl(
-        Vector3 camRenderPos,
-        GlobeRender? globe,
-        double fallbackAltMsl)
-    {
-        if (globe is not null)
-        {
-            Vec3 grid = globe.GridPosition(camRenderPos);
-            if (double.IsFinite(grid.Z))
-            {
-                return grid.Z;
-            }
-        }
-
-        return double.IsFinite(camRenderPos.Y) ? camRenderPos.Y : fallbackAltMsl;
-    }
-
-    private static Projection AlignVulkanProjectionY(Projection proj)
-    {
-        // Godot's Projection uses OpenGL-style +Y up in NDC (Y.Y > 0), whereas Vulkan
-        // RenderSceneBuffersRD texture row 0 is screen TOP (uv.y = 0 -> ndc.y = -1).
-        // Flipping row 1 aligns clip/NDC directly with RenderSceneBuffersRD texture UVs.
-        if (proj.Y.Y > 0.0f)
-        {
-            proj.X = new Vector4(proj.X.X, -proj.X.Y, proj.X.Z, proj.X.W);
-            proj.Y = new Vector4(proj.Y.X, -proj.Y.Y, proj.Y.Z, proj.Y.W);
-            proj.Z = new Vector4(proj.Z.X, -proj.Z.Y, proj.Z.Z, proj.Z.W);
-            proj.W = new Vector4(proj.W.X, -proj.W.Y, proj.W.Z, proj.W.W);
-        }
-
-        return proj;
-    }
-
-    private static void WriteMat4(Span<float> dst, ref int offset, in Projection m)
-    {
-        dst[offset++] = m.X.X; dst[offset++] = m.X.Y; dst[offset++] = m.X.Z; dst[offset++] = m.X.W;
-        dst[offset++] = m.Y.X; dst[offset++] = m.Y.Y; dst[offset++] = m.Y.Z; dst[offset++] = m.Y.W;
-        dst[offset++] = m.Z.X; dst[offset++] = m.Z.Y; dst[offset++] = m.Z.Z; dst[offset++] = m.Z.W;
-        dst[offset++] = m.W.X; dst[offset++] = m.W.Y; dst[offset++] = m.W.Z; dst[offset++] = m.W.W;
-    }
-
-    private static Color ToLinear(Rgb rgb) =>
-        new Color(rgb.R, rgb.G, rgb.B, 1.0f).SrgbToLinear();
 
     private static Rid CompileShader(RenderingDevice rd, RDShaderFile file, string label)
     {
