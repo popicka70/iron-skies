@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-17
+updated: 2026-12-20
 covers:
   - "src/IronSkies.FlightModel/Dynamics/**"
   - "src/IronSkies.FlightModel/Aero/**"
@@ -11,6 +11,7 @@ covers:
   - "src/IronSkies.FlightModel/World/RunwayGradeProfile.cs"
   - "game/assets/aircraft/*/aircraft.json"
   - "game/assets/aircraft/*/aero.csv"
+  - "game/assets/aircraft/*/bombing.json"
   - "game/assets/aircraft/*/loadouts.json"
   - "game/assets/stores/stores.json"
   - "tools/ai_training/**"
@@ -23,6 +24,7 @@ related_adrs:
   - "0019"
   - "0020"
   - "0021"
+  - "0030"
 related_specs:
   - "0012"
   - "0019"
@@ -31,6 +33,7 @@ related_specs:
   - "0034"
   - "0036"
   - "0054"
+  - "0061"
 ---
 
 # Flight & Landing Physics
@@ -57,12 +60,12 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
   - `ammunition.json` (22 cartridges, 9 belts) drives quadratic projectile drag (`DeterministicMath`), convergence harmonization, and AP/HE/Zerleger terminal ballistics (`BallisticHitResolver`).
   - `AirframeDamageState` tracks 32 hierarchical parts, fuel leaks/fires, and coolant/oil thermal seizure; `IsIntact` short-circuits intact aircraft so normal flight stays bit-identical.
   - All 26 `aircraft.json` declare sourced `vneIasMs`, `criticalMachLimit`, `limitLoadPositiveG/NegativeG`, `vfeFlapsMs`, `vleGearMs`. Synthetic wind-tunnel high-speed probes running bombers past `V_ne` set `StructuralEnvelopeEnabled = false`; MP clients set `AllowIrreversibleStructuralFailure = false` so only the server detaches wings.
-- **Intervalometer train bomb release (spec 0054):** `ReleaseMode.Train` (`StoreSystem.cs`) drops one store per `ReleaseIntervalSeconds` (`DefaultTrainIntervalSeconds = 0.50 s`, configurable via loadout JSON `"releaseMode": "train"` / `"releaseIntervalSeconds"`, CLI `--release-mode` / `--release-interval`, and `StoreSystem.ConfigureReleaseOverride`) with deterministic fixed-step cadence and zero heap allocations; heavy-bomber `loadouts.json` (`b17g`, `b24j`, `lancaster-b1`, `halifax-b3`) alternate port/starboard internal bays (including `20x250lb` / `24x250lb` sticks) while preserving `Salvo`/`Pairs`/`Single` bit-for-bit.
+- **Intervalometer train & WW2 bombing physics (specs 0054, 0061; ADR-0030):** `StoreSystem.cs` (`partial`, `ReleaseMode.Train`, clamped `[0.10, 2.50] s`) pairs with `StoreSystem.Bombing.cs` for air-relative wind drag (`v_rel = v - v_wind`, default `Vec3.Zero` preserves legacy drops), selectable `BombFuzeMode` (`Auto`/`Safe`/`Instant`/`ShortDelay`/`LowLevel`/`Skip`), arming vane (`armingVaneMinSeconds`, default `0.0 s`), and water-skip ricochet (`<= 12°` graze, `>= 75 m/s` horizontal, up to `3` bounces, `0.76` tangential / `0.42` normal). `BombsightModel.Solve` integrates the exact same `Isa.Sample` + `StoreDefinition` + wind equations via zero-alloc RK2 (`dt = 0.05 s`, max `2,400` steps; `0.250 m` error from `6,000 m` with `15 m/s` crosswind, `0 B/step`). `BombBayState` couples door drag (`OpenFraction * BayOpenDragAreaM2`) and blocks `Internal` normal release below `0.90` (external stations bypass); `DiveBrakeState` models `ju88-a4` perforated dive brakes + *Sturzflugautomatik* `4.2 g` pull-out; `BombingAutopilot` (`C1`, `KurssteuerungK4u`, `PatinPds`, `VirtualPilotPdi`, `LevelHold`) drives real PD `Controls` with immediate `15%` stick breakout. `stores.json` keeps all `27` original IDs physics-preserved verbatim plus `12` additive WW2 IDs (`39` total); all `27` aircraft carry `bombing.json` (`25` bomb-capable + unarmed `c47`/`p47b`).
 
 ## Key Entry Points
 
 - Simulation step & structural limits: `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.cs`, `AirframeDamageState.cs`, `AirframeMassProperties.cs`
-- Ballistics, belts & intervalometer stores: `src/IronSkies.FlightModel/Combat/WeaponSystem.cs`, `StoreSystem.cs`, `BallisticHitResolver.cs`, `game/assets/weapons/ammunition.json`
+- Ballistics, belts, bombing solver & stores: `src/IronSkies.FlightModel/Combat/{WeaponSystem,StoreSystem,StoreSystem.Bombing,BombsightModel,BombingAutopilot,BombBayState,DiveBrakeState,BombingSpec,BombingSpecLoader,BallisticHitResolver}.cs`, `Dynamics/AircraftSimulator.Bombing.cs`, `game/assets/weapons/ammunition.json`, `game/assets/stores/stores.json` (`39` stores), `game/assets/aircraft/*/bombing.json` (`27` files)
 - Aerodynamics & cruise stability: `src/IronSkies.FlightModel/Aero/AeroModel.cs`
 - Graded runway surface & landing tests: `RunwayGradeProfile.cs`, `LandingPhysicsTests.cs`, `InFlightStructuralFailureTests.cs`
 - AI senses & training: `Ai/PilotPerception.cs`, `Ai/PerceptionProfile.cs`, `Ai/CloudLineOfSightQuery.cs`, `Ai/PilotGPhysiology.cs`; throughput & RL bridge: `tools/sim_bench`, `tools/ai_training/`
@@ -71,6 +74,6 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 
 ## Verification
 
-- `dotnet test` (all flight, envelope, landing, and 0-byte `Step` allocation tests)
-- `python3 tools/check_takeoffs.py` and full `./tools/run_gates.sh --jobs 2`
-- Spec 0012 / 0023 data changes always re-verify `--strike-test` (`hits=3/3`) and `--gunner-test`, not just takeoffs.
+- `dotnet test` (all flight, envelope, landing, bombing, and 0-byte `Step` allocation tests; `3,120 / 3,120 PASS` on `feature/0061-ww2-bombing`)
+- `python3 tools/check_takeoffs.py`, `godot --headless --path game -- --bombing-test` (`4/4 PASS`: `level-b17g`, `dive-ju88`, `skip-a20g`, `interlock`), and full `./tools/run_gates.sh` (runs on merged `main` after Spec 0061 closure)
+- Spec 0012 / 0023 / 0061 data changes always re-verify `--strike-test` (`hits=3/3`) and `--gunner-test`, not just takeoffs.

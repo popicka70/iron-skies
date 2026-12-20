@@ -1,9 +1,11 @@
 ---
-updated: 2026-12-17
+updated: 2026-12-20
 covers:
   - "game/scripts/CameraCinemaModel.cs"
   - "game/scripts/PromoCameraModel.cs"
   - "game/scripts/BombBayVisual.cs"
+  - "game/scripts/BombingHudStrip.cs"
+  - "game/scripts/BombardierCameraRig.cs"
   - "game/scripts/HudMessagePolicy.cs"
   - "game/scripts/FlightInput.cs"
   - "game/scripts/CockpitCameraImpulseModel.cs"
@@ -18,11 +20,13 @@ related_adrs:
   - "0001"
   - "0006"
   - "0007"
+  - "0030"
 related_specs:
   - "0007"
   - "0018"
   - "0026"
   - "0054"
+  - "0061"
 ---
 
 # Camera, Head Tracking & HUD Policy
@@ -43,13 +47,14 @@ Contracts for external cameras (`Chase`, `Fly-By`, `Target Track`, `Top`), cockp
 - **Cockpit shake still visible with toggle OFF (fixed 2026-12-12):** Zeroing `StepPilotLife` and `CockpitCameraImpulseModel` alone still left the camera rigidly coupled 1:1 to `_sim.State.Orientation` during Dryden gusts, stall buffet, and runway roll. `CockpitViewStabilizer` removes those high-frequency tremors when shake is disabled while leaving raw attitude untouched when shake is enabled.
 - **Cockpit head movement & OpenTrack:** Supports ±145° neck yaw (`CockpitLookModel`), HAT/key pan, and 48-byte IEEE-754 little-endian OpenTrack UDP (`127.0.0.1:4242`, already filtered by OpenTrack — never inject artificial in-game head shake when shake toggle is off).
 - **Head tracking is sampled at render time (spec 0038 L7):** `OpenTrackUdpReceiver` keeps every packet in a lock-free ring and `HeadTrackingModel` interpolates the packet timeline one measured packet interval behind the newest packet (default; `--head-tracking-sampling latest` restores the newest-packet read). Reading only the newest packet repeated the previous pose on up to 62 % of frames with a 60 Hz tracker and left a 32 % step error at 250 Hz; interpolation brings both to about 10 % for half a packet interval of latency (+2 ms at the owner's 250 Hz). Use a monotonic clock for packet timing, never accumulated frame deltas.
+- **Bombing controls, HUD strip & clean sight views (Spec 0061, ADR-0030):** Conflict-free defaults use `N`/`Shift+N`/`Ctrl+N` (bay, autopilot, auto-release), `V`/`Shift+V` (bombardier/bay station & stabilized sight view), `P` (dive brakes), `Shift+T`/`Ctrl+T`/`Shift+Y` (release mode, station group, fuze), `Shift+[/]` (train interval), and `Shift+W/A/S/D` (sight rate/course) with exact `56/56` `FlightAction`/`HotasButton` parity and zero clash with `M`/`H`/`F1–F5`/`F7–F12`. `BombingHudStrip.cs` auto-hides after `4.5 s` and omits the `BAY` token whenever `BayOpenFraction < 0.0` (bay-less aircraft); `StoreHudState.cs` carries short names for all `39` stores; optical reticles stay strictly inside sight views with zero 3D floating CCIP diamonds. All `+58` bombing/action strings are mirrored across `29` locales (`765` keys each, `0` missing glyphs).
 - **Minimal HUD:** When HUD is visible (`H`), keep top compass visible and top-left debug text off by default (`F11` toggles telemetry text).
 - **Promotional cinema camera flags (`CameraCinemaModel.cs`, `PromoCameraModel.cs`, `Main.cs`):** Opt-in `--chase-sway <yawAmpDeg,pitchAmpDeg,periodSec>` and `--chase-orbit-rate <degPerSec>` drive deterministic sinusoidal/orbiting chase shots via `EvaluateChaseSway`, while `--cam-fixed-offset <rightM,fwdM,upFromAircraftM[,fovDeg]>` + `--cam-fixed-target <aircraft|bombs>` + `--cam-fixed-post-pan <rightM,fwdM,upM,delaySec,durSec>` + `--release-at <sec1[,sec2,...]>` anchor a stationary spectator camera (`StepFixedVantageCamera` + `ComputeSmoothPanAlpha`). Spec `0054` adds `--altitude-agl <m>`, `--cockpit-look-keyframes` (`t:yawDeg:pitchDeg`), `--cockpit-look-sway`, `--cockpit-fixate-offset`, `--cockpit-fixate-latlon`, and `--camera bombbay` + `--bomb-bay-open` / `--bomb-bay-open-at` / `--bombbay-cut-at` (`BombBayVisual.cs` + `AircraftVisual.BombBay.cs` belly cutaway) rendered in batch by `tools/render_promo_set.py`. All lock peripheral look overrides in `IsAutomatedCameraLocked()`.
 
 ## Key Entry Points
 
 - `game/scripts/Main.cs` (`UpdateCamera`, `_UnhandledInput`, `ReadControls`) & `game/scripts/MultiplayerMain.cs`
-- `game/scripts/CameraCinemaModel.cs`, `game/scripts/PromoCameraModel.cs`, `game/scripts/BombBayVisual.cs`, `game/scripts/HudMessagePolicy.cs`, `game/scripts/FlightInput.cs`
+- `game/scripts/CameraCinemaModel.cs`, `game/scripts/PromoCameraModel.cs`, `game/scripts/BombBayVisual.cs`, `game/scripts/BombingHudStrip.cs`, `game/scripts/BombardierCameraRig.cs`, `game/scripts/Main.Bombing.cs`, `game/scripts/HudMessagePolicy.cs`, `game/scripts/FlightInput.cs`, `game/scripts/Input/HotasInput.cs`, `game/scripts/StoreHudState.cs`
 - `tools/render_promo_set.py` (40-video 1080p60 AV1/MP4 promo set generator)
 - `src/IronSkies.FlightModel/Control/CockpitViewStabilizer.cs`, `src/IronSkies.FlightModel/Control/HeadTrackingModel.cs`
 
