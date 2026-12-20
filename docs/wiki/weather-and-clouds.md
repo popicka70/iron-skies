@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-16
+updated: 2026-12-20
 covers:
   - "src/IronSkies.FlightModel/Atmosphere/**"
   - "game/scripts/World/VolumetricCloud*.cs"
@@ -15,6 +15,7 @@ related_adrs:
 related_specs:
   - "0024"
   - "0028"
+  - "0058"
 ---
 
 # Weather, Monthly Continental Maps & Volumetric Clouds
@@ -25,22 +26,27 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 
 - **External drop-in presets without rebuild:** Weather JSON files under `game/assets/weather/presets/` (standard + `monthly/`) load dynamically; content creators can add presets without recompiling. Absent optional keys (`visibilityKm`, `hazeTopM`, regions) keep the baseline output bit-identical.
 - **Authoritative multiplayer weather sync:** In online sorties, the server broadcasts the selected preset / regional weather field via `NetProtocol.TypeWeather`, and clients respect it rather than their local launcher preset.
-- **Synced volumetric clouds + ground shadows (spec 0028):** 3D clouds (`CompositorEffect` `PreTransparent` spherical shell) wind-advect deterministically and write into the shared `512x512` `CloudShadowMap` used across terrain, sea, rivers, airfields, structures, and forests.
+- **Synced volumetric clouds + ground shadows (spec 0028, 0058):** 3D clouds (`CompositorEffect` `PreTransparent` spherical shell) wind-advect deterministically, classify WMO genera via `VolumetricCloudModel.ClassifyMorphology` (`128×128 -> 256×256` RGBA8 `tex_weather2` with circular `cos/sin` flow-angle interpolation), and write into the shared `512×512` `CloudShadowMap` used across terrain, sea, rivers, airfields, structures, and forests.
+- **Transparent ground shader cloud occlusion (spec 0058):** Every transparent ground-plane shader drawn after `PreTransparent` (`water_plane.gdshader`, `river.gdshader` with `fog_disabled`, `flood_water.gdshader`, `aircraft_ground_shadow.gdshader`, `detonation_crater.gdshader`) must `#include "volumetric_cloud_overlay.gdshaderinc"` and premultiply `C_src * vc_t + vc.rgb` (scaling `SPECULAR *= vc_t` for `specular_schlick_ggx`) so rivers, craters, and shadows never bleed darkly onto white clouds.
+- **Spiraling rotating synoptic fields with zero wire changes (spec 0058):** `SynopticFieldModel.BakeFromRegions` deterministically bakes up to 2 rotating NH Lows (CCW + 18° inflow, comma-cloud spiral, warm shield, occluded head, dry slot) and 2 Highs (CW + 14° outflow, subsidence clearing) from `WeatherRegion[]` whenever `regions.Length >= 5` — keeping `NetProtocol.cs` untouched while guaranteeing bit-identical server/client parity.
 
 ## Owner Feedback & Lessons Learned
 
 - **Regional continental weather vs tiny maps (spec 0024):** Simplified theatre-wide presets remain available for small theatres (e.g. `normandy-1944`), whereas `europe-1944` (`4000x4000 km`) selects rich, semi-fictional continental weather systems modeled after Windy (fronts, thunderstorms, wind gradients, rain/snowstorm cells, visibility) including **36 monthly ERA5-grounded presets** (`01`–`12`, 3 synoptic regimes per month).
-- **Real 3D translucent clouds instead of flat grey fog (spec 0028 feedback):** Owner rejected uniform grey haze when flying through "cloudy" presets. Clouds must be true semi-transparent 3D objects with distinct bases and tops (`Windy` synoptic systems), move with wind, cast shadows on terrain below, and yield unobstructed blue-sky horizontal views once climbing above cloud tops.
+- **Forecast-grade continental weather maps (spec 0058):** `WeatherMapPreview` renders a `104×72` grid over Public Domain Natural Earth 110 m land polygons (`EuropeanCoastlinesData`, 8 polygons / 454 vertices, skipping clip-frame boundary segments), continuous MSLP 4 hPa isobars with pill labels, WMO cold/warm/occluded front curves matching `SynopticFieldModel` spiral math, RK2 wind streamlines, WMO wind barbs, and Meteosat/MODIS-style satellite cloud shading.
+- **Real 3D translucent clouds instead of flat grey fog (spec 0028, 0058):** Owner rejected uniform grey haze and shimmering/poorly-occluded clouds. Clouds must be true semi-transparent 3D objects with distinct genus shapes (St/Ns, Sc, Cu, welded Cb + downwind-sheared anvil, As/Ac, flow-aligned Ci/Cc/Cs), move with wind, cast shadows on terrain below, fully occlude ground/rivers, and yield unobstructed blue-sky views once climbing above tops.
 - **Visibility & aerial perspective:** Weather presets drive atmospheric fog (`sigma = 3.912 / V`) and the polar `FarTerrainLod` outer band (30 km in storms up to 200 km in clear high-altitude air).
-- **Light-cloud temporal stability & high-altitude stepping (`volumetric_clouds_*.glsl`):** On `CheckerboardSize = 2`, non-updated (`!is_updated`) pixels must skip the sparse `stride=2` `3×3` YCoCg/transmittance clamp during smooth camera motion (`uv_delta <= 0.012`) and use their own previous `cloud_dist` when the active checkerboard pixel hits clear sky so thin cumulus puffs do not blink on alternating frames. `volumetric_clouds_raymarch.glsl` bounds `dt_coarse` / `dt_fine` by vertical `rd.y` and shell `march_span` so steep high-altitude downward rays do not skip thin cumulus layers, and all three passes treat reverse-Z `raw_depth <= 1e-8` (with `2e-6` distant horizon tolerance) as sky so `Near = 0.05` cockpit views do not trigger a `50 km` sea/sky discontinuity.
+- **Anti-shimmering & morphology (`volumetric_clouds_*.glsl`):** Use Nyquist pixel-footprint band-limiting (`VC_DETAIL_MED_M = 1280`, `VC_DETAIL_FINE_M = 512`), conservative 2×2 reverse-Z depth fetch, shimmer-free sun march (no `dn_fine`), softened 1-tap `sky_ao`, gentle Beer-Powder (`>= 0.62`, eliminating dark ink contour rims), wind-advected 5-tap clamped Catmull-Rom history lookup, Salvi YCoCg variance clipping, and sky-disocclusion clearing (`sky_disocc`). `volumetric_clouds_raymarch.glsl` bounds `dt_coarse` / `dt_fine` by vertical `rd.y` and shell `march_span`, and treats reverse-Z `raw_depth <= 1e-8` (with `2e-6` distant horizon tolerance) as sky.
 
 ## Key Entry Points
 
-- Weather data & sampler: `src/IronSkies.FlightModel/Atmosphere/RegionalWeatherMap.cs`, `game/assets/weather/presets/`
-- Volumetric clouds & shadows: `game/scripts/World/VolumetricCloudCompositor.cs`, `CloudShadowModel.cs`
-- Weather map UI: `game/scripts/UI/WeatherMapPreview.cs`, [`docs/weather-presets.md`](../weather-presets.md)
+- Weather data, synoptic model & sampler: `src/IronSkies.FlightModel/Atmosphere/RegionalWeatherMap.cs`, `SynopticFieldModel.cs`, `game/assets/weather/presets/`, `data/weather/` (`era5_synoptic_patterns.json`, `europe_coastlines_ne110m.json`)
+- Volumetric clouds & shadows: `src/IronSkies.FlightModel/Atmosphere/VolumetricCloudModel.cs`, `game/scripts/World/VolumetricCloudWeatherField.cs`, `VolumetricCloudsCompositorEffect.cs` (`.Uniforms.cs`), `game/assets/shaders/volumetric_cloud_overlay.gdshaderinc`, `volumetric_clouds_*.glsl*`
+- Weather forecast map UI: `src/IronSkies.FlightModel/Atmosphere/WeatherMapPreviewModel.cs`, `WeatherMapForecastGeometry.cs`, `EuropeanCoastlinesData.cs`, `game/scripts/UI/WeatherMapPreview.cs` (`.ForecastOverlays.cs`), [`docs/weather-presets.md`](../weather-presets.md)
+- Reference pattern fetcher: `tools/fetch_weather_patterns.py` (`reference-photos/weather/` git-ignored)
 
 ## Verification
 
-- `dotnet test --filter "FullyQualifiedName~Weather|FullyQualifiedName~Cloud"`
-- `--globe` headless + GPU cloud/shadow checks and `net_smoke_test.sh` (verifies MP weather wire sync).
+- `dotnet test --filter "FullyQualifiedName~Weather|FullyQualifiedName~Cloud|FullyQualifiedName~Synoptic"`
+- `python3 tools/fetch_weather_patterns.py --self-test`
+- `--globe` GPU captures (after clearing `game/.godot/imported/volumetric_clouds_*.{res,md5}` and running `godot --headless --path game --import`), `Launcher --open-singleplayer --launcher-shot`, `--globe-profile --globe-profile-stages --quit-after 8`, and `net_smoke_test.sh`.

@@ -20,7 +20,7 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 
 ## Non-Negotiable Invariants
 
-- **Reimport before any GLB visual check:** Running Godot directly after editing/rebuilding `.glb` models serves stale cached meshes from `game/.godot/imported/`. Always run `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import` first.
+- **Reimport before any GLB or compute-shader visual check:** Running Godot directly after editing/rebuilding `.glb` models serves stale cached meshes from `game/.godot/imported/`. Godot's `.glsl` importer also does not track `#include "*.glslinc"` changes — always run `rm -f game/.godot/imported/volumetric_clouds_*.{res,md5}` before `XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game --import`.
 - **Isolate Godot with an absolute `XDG_DATA_HOME`:** Never invoke `godot` without an **absolute** `XDG_DATA_HOME` (e.g. `XDG_DATA_HOME="$PWD/build/gates/xdg"` or `"$HOME/.cache/iron-skies/<lane>/xdg"`). Per the XDG Base Directory spec, a relative `XDG_DATA_HOME` is ignored and Godot silently falls back to `~/.local/share/godot/app_userdata/Iron Skies/settings.cfg`, tainting takeoff goldens and active theatre selection.
 - **Serialize GPU & Blender locks:** Always wrap GPU/windowed Godot captures in `flock /tmp/iron-skies-gpu.lock ...` and Blender builds/checks in `flock /tmp/iron-skies-blender.lock blender ...`. Never take `/tmp/iron-skies-gpu.lock` inside `--headless` gates.
 

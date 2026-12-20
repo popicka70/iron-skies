@@ -1,6 +1,6 @@
 # 0058 — Realistic Shimmer-Free Multi-Genus Clouds & Synoptic Forecast Weather Maps
 
-**Status:** in-progress  
+**Status:** done  
 **Updated:** 2026-12-20  
 **Area:** atmosphere, weather, rendering, UI, tools, docs
 
@@ -52,8 +52,10 @@ Elevate Iron Skies' clouds and continental weather maps from clean baseline volu
 5. [x] **Phase 5 — Forecast-grade continental weather map UI (`WeatherMapPreview`):**
    - Added Public Domain Natural Earth 110 m polygons (`EuropeanCoastlinesData.cs`, 8 polygons / 454 vertices, `IsClipBoundarySegment`), pure-`double` `WeatherMapForecastGeometry.cs` (logarithmic-spiral cold/warm/occluded fronts, marching-squares 4 hPa MSLP isobars + spaced labels, RK2 curved wind streamlines), `104×72` grid + satellite-style `EvaluateCloudsColor` in `WeatherMapPreviewModel.cs`, and `WeatherMapPreview.ForecastOverlays.cs` (land polygon fill, isobar pills, WMO fronts, streamlines + WMO wind barbs, centered `L`/`H` badges).
    - Verified visually via `Launcher --open-singleplayer --launcher-shot` across `01-atlantic-bomb-cyclone` (`weather_month=1`: Clouds/Radar/Wind) and `06-normandy-overlord-front` (`weather_month=6`: Clouds) with tightened `SpiralTightness = 1.05 + 0.35 * bestScore`.
-6. [ ] **Phase 6 — Visual & performance verification, wiki delta & release gates:**
-   - Capture multi-weather / above-cloud / motion-stability proof set, verify RX 9060 XT `--globe-profile` budgets, update `docs/wiki/weather-and-clouds.md`, and pass full release gates.
+6. [x] **Phase 6 — Visual & performance verification, wiki delta & release gates:**
+   - Final 3D in-sky proof capture (`build/gates/phase6-checks/01-overlord-spiral-above-rivers.png`) and RX 9060 XT `--globe-profile` re-check with Phase 4 synoptic spiral active:
+     - `06-normandy-overlord-front`: `render-gpu` p50/p95/p99 `5.374 / 5.599 / 5.792 ms` (**`+1.779 ms` p50 / `+1.873 ms` p95** vs `calm --no-clouds` `3.595 / 3.726 ms`, `frame` p50/p95 `5.509 / 5.973 ms`, 1,267 samples, ~181.5 FPS).
+   - Distilled wiki updates into `docs/wiki/weather-and-clouds.md`, `docs/wiki/pitfalls-and-gotchas.md`, and `docs/wiki/owner-preferences.md`; updated `docs/specs/README.md` status to `done`.
 
 ## Acceptance and verification
 
@@ -77,9 +79,12 @@ python3 tools/check_file_sizes.py
 
 ## Remaining work
 
-- Phases 4–6 active on `feature/0058-realistic-clouds-and-synoptic-weather-maps`.
+None.
 
 ## Changelog
 
-- 2026-12-20 — `feature/0058-realistic-clouds-and-synoptic-weather-maps` — Completed Phase 3 (WMO multi-genus morphology, Nyquist band-limiting, anti-shimmer Catmull-Rom + Salvi YCoCg reprojection, shader polish pass, clean reimport, visual verification, and RX 9060 XT GPU profiling: `calm` `+0.020 ms`, `06-normandy-overlord-front` `+1.835 ms` p50). Also restored dropped `TickQuitAndGlobeProfile(delta)` call in `Main.FrameLoop.cs` (`1ee415d5`).
+- 2026-12-20 — `feature/0058-realistic-clouds-and-synoptic-weather-maps` — Completed Phase 6 (final 3D proof capture, RX 9060 XT perf re-check `+1.779 ms` p50 / `+1.873 ms` p95 on `06-normandy-overlord-front` with synoptic spirals active, wiki delta across `weather-and-clouds.md` / `pitfalls-and-gotchas.md` / `owner-preferences.md`, marked `done`).
+- 2026-12-20 — `7bbd3697` — Completed Phase 5 (Natural Earth 110 m land polygons, `104×72` grid, marching-squares 4 hPa MSLP isobars + pills, WMO cold/warm/occluded fronts, RK2 streamlines + WMO wind barbs, centered `L`/`H` badges, tightened `SpiralTightness`, visually verified on Jan Bomb Cyclone & Jun Overlord Front).
+- 2026-12-20 — `6f2c332d` — Completed Phase 4 (`SynopticFieldModel` rotating NH CCW/CW cyclones & anticyclones, comma-cloud spirals, dry slots, zero-alloc pure-double parity with zero `NetProtocol.cs` changes; `169/169` weather/cloud/synoptic tests green).
+- 2026-12-20 — `20f4ea5a` — Completed Phase 3 (WMO multi-genus morphology, Nyquist band-limiting, anti-shimmer Catmull-Rom + Salvi YCoCg reprojection, shader polish pass, clean reimport, visual verification, and RX 9060 XT GPU profiling: `calm` `+0.020 ms`, `06-normandy-overlord-front` `+1.835 ms` p50). Also restored dropped `TickQuitAndGlobeProfile(delta)` call in `Main.FrameLoop.cs` (`1ee415d5`).
 - 2026-12-20 — `feature/0058-realistic-clouds-and-synoptic-weather-maps` — Created Spec 0058 covering satellite/ERA5/coastline references, transparent ground/river cloud occlusion fix, anti-shimmering multi-genus volumetric clouds, rotating synoptic weather fields, and forecast-grade weather map UI.
