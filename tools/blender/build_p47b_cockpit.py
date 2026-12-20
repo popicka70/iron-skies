@@ -958,13 +958,13 @@ def build_tub_and_cabin(c: P47BCockpit, ext: dict) -> None:
             c.box("Tread serration", (side * .138, -0.87 + k * .054, FLOOR_Z + 0.016), (.092, .009, .004), "rubber", .0008)
         c.box("Floor edge stiffener", (side * .288, -0.91, FLOOR_Z + 0.012), (.028, 1.30, .016), "paint", .002)
 
-    # Forward Anti-Glare Coaming Deck sealing y in [-0.475, -0.195] edge-to-edge under windscreen
-    cowl_ys = [-0.475 + i * (-0.195 - (-0.475)) / 14.0 for i in range(15)]
+    # Forward Anti-Glare Coaming Deck sealing y in [-0.475, -0.180] edge-to-edge under windscreen
+    cowl_ys = [-0.475 + i * (-0.180 - (-0.475)) / 15.0 for i in range(16)]
     cowl_rings = []
     for cy in cowl_ys:
         sx, sz, _ = canopy_sill_and_top(cy, sill_table)
-        w_out = min(sx - 0.014, 0.340)
-        t_f = max(0.0, (cy - (-0.425)) / (-0.195 - (-0.425)))
+        w_out = min(sx - 0.016, 0.340)
+        t_f = max(0.0, (cy - (-0.425)) / (-0.180 - (-0.425)))
         center_z = 0.854 * (1.0 - t_f) + 0.836 * t_f
         row = []
         for k in range(19):

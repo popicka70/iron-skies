@@ -110,8 +110,11 @@ PROP_Y = 3.040
 THRUST_Z = 0.000
 PROP_RADIUS = 1.855  # 3.710 m Curtiss Electric C542S 4-blade propeller
 
-# Fuselage slice planes cleanly enclosing the razorback cockpit & rear quarter glazing
-FUSELAGE_CUT_FRONT_Y = 0.050
+# Fuselage slice planes cleanly enclosing the open cockpit bay (`FuselageCenter`) while
+# keeping the entire forward cowling & outer nose shoulders beside the windscreen
+# (`y >= -0.645`, windscreen main bow) on `FuselageFront` so hero cockpit view sees
+# unbroken nose cowling right down to the windscreen sills (no floating cut rim!).
+FUSELAGE_CUT_FRONT_Y = -0.645
 FUSELAGE_CUT_REAR_Y = -2.180
 
 # Exact landing gear contacts matching aircraft.json (Z_bot = -2.022 main, -0.761 tail)
@@ -488,8 +491,8 @@ def build_and_slice_fuselage(
     )
 
     # Remove manilov.ap's thin birdcage canopy frame bars inside the canopy dome
-    # (y in [-1.98, -0.15], z > sill + 0.015) so `FuselageCenter` has a clean cockpit opening
-    # while keeping the entire solid razorback turtledeck spine aft of y = -1.98!
+    # (y in [-1.98, -0.15], z > sill + 0.015) so the cockpit opening stays cleanly
+    # outside the windscreen & canopy sills while keeping the solid razorback spine aft of -1.98!
     bm = bmesh.new()
     bm.from_mesh(raw_obj.data)
     bm.faces.ensure_lookup_table()
@@ -498,10 +501,6 @@ def build_and_slice_fuselage(
         c = f.calc_center_median()
         if -1.96 <= c.y <= -0.145:
             w_can, sill_z, _ = _interp_canopy(c.y)
-            # Keep solid upper dorsal razorback spine behind y < -1.52 ONLY near centerline?
-            # No — `Canopy` + hero cockpit covers y in [-2.005, -0.146] cleanly, and we add
-            # the dorsal razorback spine cap inside `CanopyFrameLegacy` + `p47b_cockpit.glb`
-            # so hero cockpit glazing/hull checks never see an interior-protruding stub!
             if c.z > sill_z + 0.015 and abs(c.x) < w_can + 0.045:
                 drop_canopy_bars.append(f)
     if drop_canopy_bars:
@@ -554,8 +553,12 @@ def build_and_slice_fuselage(
                 xo, zo = hit.x, hit.z
             else:
                 xo, zo = side * (wk + 0.04), sk - 0.015
-            pts_in.append((side * max(0.02, wk - 0.020), yk, sk - 0.006))
-            pts_out.append((xo + side * 0.008, yk, min(zo, sk - 0.006)))
+            # Keep sill skirt tucked cleanly below the windscreen sill rail & glare shield
+            # while overlapping slightly past `Canopy` sill for a 100% watertight exterior hull.
+            in_off = 0.016 if yk < -0.640 else 0.010
+            z_off = 0.008 if yk < -0.640 else 0.012
+            pts_in.append((side * max(0.02, wk - in_off), yk, sk - z_off))
+            pts_out.append((xo + side * 0.008, yk, min(zo, sk - z_off)))
         sv = pts_in + pts_out
         nk = len(pts_in)
         sf = []
@@ -571,7 +574,7 @@ def build_and_slice_fuselage(
         canopy_ring(-1.970, count=25, inflate=0.000),
     ]
     skirt_parts.append(loft("RearRazorbackBridge", aft_bridge_rings, exterior, mats["airframe"], cap_start=True, cap_end=False, split_angle_deg=42.0))
-    # Flush forward cowling deck lip sealing y in [-0.17, -0.10] ahead of windscreen foot
+    # Flush forward cowling deck lip sealing y in [-0.165, -0.110] ahead of windscreen foot
     fwd_bridge_rings = [
         canopy_ring(-0.165, count=17, inflate=0.000),
         [(x * 1.15, -0.110, min(z, 0.842)) for x, _, z in canopy_ring(-0.146, count=17, inflate=0.002)],
