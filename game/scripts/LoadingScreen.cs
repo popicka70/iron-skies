@@ -20,6 +20,7 @@ public sealed partial class LoadingScreen : CanvasLayer
 
     private const string SplashPath = "res://assets/ui/splash.png";
     private const string FontPath = "res://assets/fonts/BlackOpsOne-Regular.ttf";
+    private const string FallbackFontPath = "res://assets/fonts/NotoSans-Regular.ttf";
 
     private static readonly string[] Tips =
     {
@@ -244,7 +245,7 @@ public sealed partial class LoadingScreen : CanvasLayer
         box.AddThemeConstantOverride("separation", 6);
         _root.AddChild(box);
 
-        Font? stencil = ResourceLoader.Exists(FontPath) ? GD.Load<Font>(FontPath) : null;
+        Font? stencil = BuildHeadingFont();
 
         _loadingHeading = new Label
         {
@@ -284,5 +285,32 @@ public sealed partial class LoadingScreen : CanvasLayer
         _tip.AddThemeFontSizeOverride("font_size", 14);
         _tip.AddThemeColorOverride("font_color", new Color(0.55f, 0.60f, 0.56f));
         box.AddChild(_tip);
+    }
+
+    private static Font? BuildHeadingFont()
+    {
+        Font? stencilBase = ResourceLoader.Exists(FontPath) ? GD.Load<Font>(FontPath) : null;
+        Font? notoBase = ResourceLoader.Exists(FallbackFontPath) ? GD.Load<Font>(FallbackFontPath) : null;
+        if (stencilBase is null)
+        {
+            return notoBase;
+        }
+
+        if (notoBase is null)
+        {
+            return stencilBase;
+        }
+
+        var boldFallback = new FontVariation
+        {
+            BaseFont = notoBase,
+            VariationEmbolden = 0.35f,
+        };
+        var variation = new FontVariation
+        {
+            BaseFont = stencilBase,
+            Fallbacks = new Godot.Collections.Array<Font> { boldFallback },
+        };
+        return variation;
     }
 }
