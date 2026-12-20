@@ -19,7 +19,7 @@ whitelist = { "ReflectorPane*" = "reflector glass is carried by the K-14A posts"
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.38, -0.73, -0.08], max_m = [0.38, 0.88, 0.84] }
+intrusion_box = { min_m = [-0.38, -0.73, -0.08], max_m = [0.38, 1.00, 0.84] }
 penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
 
 [pilot]

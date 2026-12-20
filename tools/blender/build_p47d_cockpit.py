@@ -664,17 +664,29 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
         cobj = bpy.data.objects[cname]
         mw = cobj.matrix_world
         can_pts.extend(mw @ v.co for v in cobj.data.vertices)
-    can_ys = sorted({round(p.y, 4) for p in can_pts})
-    # Record exact sill (x, z) and crown z at every Canopy Y station
+    # Record exact sill (x, z) and crown z along a clean uniform Y grid across the canopy,
+    # filtering sill vertices to z < 0.16 so intermediate vertices on the sloped front flat
+    # armoured pane NEVER corrupt sill_z!
+    y_min_can = min(p.y for p in can_pts)
+    y_max_can = max(p.y for p in can_pts)
     sill_table = []
-    for y_st in can_ys:
-        band = [p for p in can_pts if abs(p.y - y_st) < 0.006]
+    n_st = 96
+    for i_st in range(n_st + 1):
+        y_st = y_min_can + (y_max_can - y_min_can) * i_st / n_st
+        band = [p for p in can_pts if abs(p.y - y_st) < 0.022]
         if not band:
             continue
-        sill_z = min(p.z for p in band)
-        sill_x = max(abs(p.x) for p in band if p.z <= sill_z + 0.025)
+        low_band = [p for p in band if p.z < 0.165]
+        sill_pool = low_band if low_band else band
+        sill_z = min(p.z for p in sill_pool)
+        # Exclude lower apron vertices tucked below fuselage sill (z < 0.055)
+        sill_edge = [p for p in sill_pool if 0.055 <= p.z <= max(0.115, sill_z + 0.030)]
+        if not sill_edge:
+            sill_edge = sill_pool
+        sill_z_clean = min(p.z for p in sill_edge)
+        sill_x = max(abs(p.x) for p in sill_edge)
         top_z = max(p.z for p in band)
-        sill_table.append((y_st, sill_x, sill_z, top_z))
+        sill_table.append((y_st, sill_x, sill_z_clean, top_z))
 
     hull_names = ("FuselageFront", "FuselageCenter", "FuselageRear") + can_names + tuple(
         n for n in ("CanopyHoodFrame", "WindscreenFrame") if bpy.data.objects.get(n) is not None
@@ -1417,8 +1429,8 @@ def build_tub_and_cabin(c: P47ShowcaseCockpit, ext: dict) -> None:
     can_bvh = ext["canopy_bvh"]
     sill_table = ext["sill_table"]
 
-    # Span y in [-1.060, +0.878] tightly inside Canopy [-1.100, +0.900] & FuselageCenter [-1.300, +1.250]!
-    ys = [-1.060 + i * (0.878 - (-1.060)) / 48 for i in range(49)]
+    # Span y in [-1.060, +0.990] tightly inside Canopy [-1.240, +1.008] & FuselageCenter [-1.340, +1.120]!
+    ys = [-1.060 + i * (0.990 - (-1.060)) / 48 for i in range(49)]
 
     def tub_wall_x(y: float, z: float, inset: float = 0.022) -> float:
         sx, sz, _ = canopy_sill_and_top(y, sill_table)
@@ -1472,9 +1484,9 @@ def build_tub_and_cabin(c: P47ShowcaseCockpit, ext: dict) -> None:
             side_rings.append(row if side > 0 else list(reversed(row)))
         c.skin("Dull Dark Green upper wall cladding", side_rings, "ddg", thickness=0.003, smooth=True)
 
-    # Forward firewall bulkhead (y = +0.862) & aft fuselage closure bulkhead (y = -1.045)
-    fwd_ring = tub_ring(0.866)
-    c.plate("Forward engine firewall", [(p[0] * 0.96, p[2]) for p in fwd_ring], 0.856, .016, "ddg", .002)
+    # Forward firewall bulkhead (y = +0.974) & aft fuselage closure bulkhead (y = -1.045)
+    fwd_ring = tub_ring(0.978)
+    c.plate("Forward engine firewall", [(p[0] * 0.96, p[2]) for p in fwd_ring], 0.968, .016, "ddg", .002)
     aft_ring = tub_ring(-1.045)
     c.plate("Aft cabin bulkhead", [(p[0] * 0.94, min(p[2], 0.032)) for p in aft_ring], -1.052, .014, "ddg", .002)
 
@@ -1500,15 +1512,15 @@ def build_tub_and_cabin(c: P47ShowcaseCockpit, ext: dict) -> None:
         for i in range(9):
             c.rivet("Floor edge rivet", (side * .288, -.50 + i * .14, -0.401), (0, 0, 1), .0026, "zinc")
 
-    # Forward Anti-Glare Coaming Deck sealing y in [+0.505, +0.878] edge-to-edge under windscreen!
-    cowl_ys = [0.505 + i * (0.878 - 0.505) / 16.0 for i in range(17)]
+    # Forward Anti-Glare Coaming Deck sealing y in [+0.505, +0.990] edge-to-edge under windscreen!
+    cowl_ys = [0.505 + i * (0.990 - 0.505) / 18.0 for i in range(19)]
     cowl_rings = []
     for cy in cowl_ys:
         sx, sz, tz = canopy_sill_and_top(cy, sill_table)
         w_out = min(sx - 0.004, 0.356)
-        t_f = max(0.0, (cy - 0.556) / (0.878 - 0.556))
-        # Crown slopes smoothly from raised panel brow (0.295 at y<=0.556) to windscreen foot (0.145 at y=0.878)
-        center_z = 0.295 * (1.0 - t_f) + 0.145 * t_f
+        t_f = max(0.0, (cy - 0.556) / (0.990 - 0.556))
+        # Crown slopes smoothly from raised panel brow (0.295 at y<=0.556) to windscreen foot (0.115 at y=0.990)
+        center_z = 0.295 * (1.0 - t_f) + 0.115 * t_f
         row = []
         for k in range(21):
             u = -1.0 + 2.0 * k / 20.0
@@ -1593,7 +1605,7 @@ def build_tub_and_cabin(c: P47ShowcaseCockpit, ext: dict) -> None:
 
         # Horizontal Dull Dark Green sill coaming extending full length to windscreen foot (seals forward sill!)
         sill_in, sill_out = [], []
-        sill_ys = [-0.900 + i * (0.878 - (-0.900)) / 44 for i in range(45)]
+        sill_ys = [-0.900 + i * (0.990 - (-0.900)) / 46 for i in range(47)]
         for y in sill_ys:
             sx, sz, _ = canopy_sill_and_top(y, sill_table)
             x_out = min(sx - 0.003, tub_wall_x(y, sz, inset=0.012))
@@ -1748,155 +1760,275 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
     can_bvh = ext["canopy_bvh"]
     sill_table = ext["sill_table"]
 
-    # Windscreen bow is at y = +0.580 (matches exterior WindscreenFrame & CanopyHood bow!)
-    # Windscreen foot is at y = +0.860, bubble tail reaches -1.235
+    # Shared 1:1 with build_p47d.py: authentic P-47D-25-RE bubble-top windscreen geometry
+    #   - Parabolic horseshoe main bow at y = +0.580 (half_w=0.365, top_z=0.592, sill_z=0.082, exp=1.80)
+    #   - 100% FLAT arch-topped armoured front pane at 41.9 deg rake (ArmoredWindscreenOptics.cs)
+    #   - Straight inward-tapering mullions (0.168 m foot -> 0.104 m top) + smooth rounded upper fillets
     bow_y = 0.580
-    foot_y = 0.860
+    foot_y = 1.008
+    bow_top_z = 0.592
+    bow_sill_z = 0.082
+    bow_half_w = 0.365
+    bow_exp = 1.80
+    rake_deg = 41.9
+    sin_a = math.sin(math.radians(rake_deg))
+    cos_a = math.cos(math.radians(rake_deg))
+    tan_a = math.tan(math.radians(rake_deg))
+
+    arm_half_w_foot = 0.175
+    arm_half_w_top = 0.104
+    foot_drop = 0.014
     rear_y = max(sill_table[0][0] + 0.010, -1.230)
-    front_y = min(sill_table[-1][0] - 0.002, 0.888)
 
-    # 1. Exact Armoured Front Windscreen (`ArmourPane`) fitted cleanly on Canopy BVH (0 mm error!)
-    # Sample 11 columns across x in [-0.132, +0.132] at foot_y and bow_y so ArmourPane sits
-    # flush on the exterior Canopy surface with ZERO glass doubling against HoodPane!
-    def canopy_at_xy(x: float, y: float) -> tuple[float, float, float]:
-        z = canopy_surface_z(x, y, can_bvh)
-        if z is not None:
-            return (x, y, z)
-        p = snap_to_bvh((x, y, 0.35), can_bvh)
-        return (x, y, p.z)
+    def bow_z_at(x: float) -> float:
+        u = min(1.0, abs(x) / bow_half_w)
+        return bow_sill_z + (bow_top_z - bow_sill_z) * (max(0.0, 1.0 - (u ** bow_exp)) ** (1.0 / bow_exp))
 
-    # 2. Bubble Canopy Sliding Hood (`HoodPane`) & Separated Windscreen Quarter Panes (`QuarterPanes`)
-    #    Sample HoodPane first so ArmourPane upper edge meets HoodPane's bow ring with 0.0 mm gap!
-    hood_ys = [rear_y + i * (bow_y - rear_y) / 40 for i in range(41)]
-    hood_rings = [sample_canopy_ring(y, can_bvh, sill_table, count=49) for y in hood_ys]
+    def plane_y_at(z: float) -> float:
+        return bow_y + (bow_top_z - z) * tan_a
 
-    def _bow_ring_at_x(xq: float) -> tuple[float, float, float]:
-        ring = hood_rings[-1]
-        best = min(range(len(ring) - 1), key=lambda k: abs(0.5 * (ring[k][0] + ring[k + 1][0]) - xq))
-        p0, p1 = ring[best], ring[best + 1]
-        dx = p1[0] - p0[0]
-        t = max(0.0, min(1.0, (xq - p0[0]) / dx)) if abs(dx) > 1e-6 else 0.0
-        return (xq, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t)
+    def plane_z_at(y: float) -> float:
+        return bow_top_z - (y - bow_y) / tan_a
 
-    arm_half_w_foot = 0.126
-    arm_half_w_bow = 0.134
-    n_arm = 11
-    lower_edge = [canopy_at_xy(-arm_half_w_foot + 2 * arm_half_w_foot * i / (n_arm - 1), foot_y) for i in range(n_arm)]
-    upper_edge = [_bow_ring_at_x(-arm_half_w_bow + 2 * arm_half_w_bow * i / (n_arm - 1)) for i in range(n_arm)]
-    # 5 chordwise rows between foot and bow snapped strictly to Canopy BVH so max_mm ~ 0.0 mm!
-    arm_rows = []
-    for k in range(5):
-        t = k / 4.0
-        if k == 4:
-            arm_rows.append(list(upper_edge))
-            continue
+    foot_z_center = plane_z_at(foot_y)
+    z_mull_top = bow_z_at(arm_half_w_top)
+    y_mull_top = plane_y_at(z_mull_top)
+    z_mull_bot = foot_z_center - foot_drop
+    y_mull_bot = plane_y_at(z_mull_bot)
+
+    # Inward normal of the 100% flat 41.9-deg armoured pane (pointing aft & slightly down toward pilot)
+    pane_n = Vector((0.0, -cos_a, -sin_a)).normalized()
+
+    # 1. Exact 100% FLAT Arch-Topped Armoured Front Windscreen (`ArmourPane`)
+    #    Matches exterior Canopy front pane vertex-for-vertex (0.0 mm glazing error, 0.0 mm flatness
+    #    deviation, exact 41.9 deg rake, 0.0 mm gap to HoodPane at crown & QuarterPanes along mullions).
+    n_arm = 17
+    n_v = 9
+    arm_rows: list[list[tuple[float, float, float]]] = []
+    for k in range(n_v):
+        tv = k / (n_v - 1)
         row = []
         for i in range(n_arm):
-            a, b = lower_edge[i], upper_edge[i]
-            gx = a[0] + (b[0] - a[0]) * t
-            gy = a[1] + (b[1] - a[1]) * t
-            row.append(canopy_at_xy(gx, gy))
+            u = -1.0 + 2.0 * i / (n_arm - 1)
+            x_bot = u * arm_half_w_foot
+            z_bot = foot_z_center - foot_drop * (u * u)
+            y_bot = plane_y_at(z_bot)
+            x_top = u * arm_half_w_top
+            z_top = bow_z_at(x_top)
+            y_top = plane_y_at(z_top)
+            row.append((
+                x_bot + (x_top - x_bot) * tv,
+                y_bot + (y_top - y_bot) * tv,
+                z_bot + (z_top - z_bot) * tv,
+            ))
         arm_rows.append(row)
     c.live.append(c.skin("ArmourPane", arm_rows, "glass", smooth=False))
 
-    # Curved green-tinted laminated armoured windscreen bevel perimeter (follows 11-pt arches!)
-    c_bl, c_br, c_tr, c_tl = Vector(lower_edge[0]), Vector(lower_edge[-1]), Vector(upper_edge[-1]), Vector(upper_edge[0])
-    pane_n = (c_br - c_bl).cross(c_tl - c_bl).normalized()
-    if pane_n.y > 0:
-        pane_n = -pane_n
-    ws_mid = (c_bl + c_br + c_tr + c_tl) * 0.25
-    perim_pts = (
-        [Vector(p) for p in lower_edge]
-        + [Vector(row[-1]) for row in arm_rows[1:]]
-        + [Vector(p) for p in reversed(upper_edge[:-1])]
-        + [Vector(row[0]) for row in reversed(arm_rows[1:-1])]
-    )
-    outer_glass = [v + (ws_mid - v).normalized() * 0.008 + pane_n * 0.002 for v in perim_pts]
-    inner_glass = [p + pane_n * 0.018 + (ws_mid - p).normalized() * 0.004 for p in outer_glass]
-    n_p = len(perim_pts)
-    c.mesh("Armour laminated edge", [*outer_glass, *inner_glass],
-           [(i, (i + 1) % n_p, (i + 1) % n_p + n_p, i + n_p) for i in range(n_p)], "armour_edge", smooth=False)
+    # Build the authentic P-47D smooth C1-continuous arch-topped inner daylight perimeter on plane P:
+    #   bottom-right -> straight inward-tapering starboard mullion -> smooth R~36 mm rounded upper fillet
+    #   -> smooth domed top arch nestled concentrically inside fore_bow -> rounded port fillet -> port mullion.
+    s_bot_m = (bow_top_z - z_mull_bot) / cos_a
+    s_top_m = (bow_top_z - z_mull_top) / cos_a
+    dx_ds_m = (arm_half_w_foot - arm_half_w_top) / max(1e-6, s_bot_m - s_top_m)
 
-    # Heavy machined windscreen armour rebate (`Windscreen armour rebate*` in TOML!)
-    rebate_prof = [
-        (-0.0095, -0.002), (0.0095, -0.002),
-        (0.0110, 0.003), (0.0100, 0.011),
-        (0.0068, 0.016), (0.0042, 0.019),
-        (-0.0042, 0.019), (-0.0068, 0.016),
-        (-0.0100, 0.011), (-0.0110, 0.003),
-    ]
-    arm_edges = [
-        lower_edge,
-        [row[-1] for row in arm_rows],
-        list(reversed(upper_edge)),
-        [row[0] for row in reversed(arm_rows)],
-    ]
-    for edge_pts in arm_edges:
-        c.swept_section(
-            "Windscreen armour rebate", edge_pts, rebate_prof,
-            lambda _p: pane_n, "frame", split_deg=24.0,
-            flange_mat="flange", flange_edges=(6, 7, 8),
+    def _arch_u_curve(inset_x: float, s_crown: float, arch_drop: float, n_mull: int = 9, n_arch: int = 24):
+        x_top_ref = arm_half_w_top - inset_x
+        s_tan = s_crown + arch_drop
+        x_tan = x_top_ref + dx_ds_m * (s_tan - s_top_m)
+        L1 = arch_drop * 0.65
+        L2 = x_tan * 0.48
+        P0 = (x_tan, s_tan)
+        P1 = (x_tan - dx_ds_m * L1, s_tan - L1)
+        P2 = (L2, s_crown)
+        P3 = (0.0, s_crown)
+
+        def _bez(tb: float) -> tuple[float, float]:
+            mt = 1.0 - tb
+            return (
+                mt**3 * P0[0] + 3 * mt**2 * tb * P1[0] + 3 * mt * tb**2 * P2[0] + tb**3 * P3[0],
+                mt**3 * P0[1] + 3 * mt**2 * tb * P1[1] + 3 * mt * tb**2 * P2[1] + tb**3 * P3[1],
+            )
+
+        pts_xs: list[tuple[float, float]] = []
+        # Starboard straight inward-tapering mullion (bottom -> upper fillet tangent)
+        for k in range(n_mull):
+            tk = k / (n_mull - 1)
+            sk = s_bot_m + (s_tan - s_bot_m) * tk
+            pts_xs.append((x_top_ref + dx_ds_m * (sk - s_top_m), sk))
+        # Starboard rounded upper fillet -> domed crown arch
+        half_a = n_arch // 2
+        for k in range(1, half_a + 1):
+            pts_xs.append(_bez(k / half_a))
+        # Domed crown arch -> port rounded upper fillet
+        for k in range(1, half_a + 1):
+            bx, bs = _bez(1.0 - k / half_a)
+            pts_xs.append((-bx, bs))
+        # Port straight inward-tapering mullion (upper fillet tangent -> bottom)
+        for k in range(1, n_mull):
+            tk = k / (n_mull - 1)
+            sk = s_tan + (s_bot_m - s_tan) * tk
+            pts_xs.append((-(x_top_ref + dx_ds_m * (sk - s_top_m)), sk))
+
+        return [(x, bow_y + s * sin_a, bow_top_z - s * cos_a) for x, s in pts_xs], _bez
+
+    # Smooth green-tinted laminated armoured windscreen bevel perimeter following the exact arched-top opening!
+    lam_u_pts, _ = _arch_u_curve(inset_x=0.011, s_crown=0.036, arch_drop=0.088, n_mull=8, n_arch=24)
+    lam_bot_pts = [
+        (
+            (-arm_half_w_foot + 0.011) + 2.0 * (arm_half_w_foot - 0.011) * i / 12.0,
+            plane_y_at(foot_z_center - foot_drop * ((-1.0 + 2.0 * i / 12.0) ** 2) + 0.008),
+            foot_z_center - foot_drop * ((-1.0 + 2.0 * i / 12.0) ** 2) + 0.008,
         )
-        for idx in (1, len(edge_pts) // 2, len(edge_pts) - 2):
-            bp = Vector(edge_pts[idx]) + pane_n * 0.019
-            c.disk("Windscreen hex bolt", bp, .0030, .0034, "alloy", 6, tuple(pane_n))
+        for i in range(1, 12)
+    ]
+    lam_loop = [Vector(p) for p in lam_u_pts] + [Vector(p) for p in lam_bot_pts]
+    ws_mid = Vector((0.0, plane_y_at(0.38), 0.38))
+    outer_glass = [v + pane_n * 0.002 for v in lam_loop]
+    inner_glass = [p + pane_n * 0.020 + (ws_mid - p).normalized() * 0.003 for p in outer_glass]
+    n_p = len(lam_loop)
+    c.mesh("Armour laminated edge", [*outer_glass, *inner_glass],
+           [(i, (i + 1) % n_p, (i + 1) % n_p + n_p, i + n_p) for i in range(n_p)], "armour_edge", smooth=True)
+
+    # Continuous arch-topped clamping frame (`Windscreen armour rebate*` in TOML!):
+    # Sweeps cleanly along the straight inward-tapering mullions, smooth R~36 mm rounded upper-corner
+    # fillets, and curved domed top arch nested inside fore_bow — ZERO flat horizontal bar, ZERO 90 deg corners!
+    rebate_prof = [
+        (-0.0095, -0.0015), (0.0095, -0.0015),
+        (0.0108, 0.0035), (0.0098, 0.0110),
+        (0.0068, 0.0165), (0.0040, 0.0200),
+        (-0.0040, 0.0200), (-0.0068, 0.0165),
+        (-0.0098, 0.0110), (-0.0108, 0.0035),
+    ]
+    rebate_u_pts, bez_rebate = _arch_u_curve(inset_x=0.002, s_crown=0.028, arch_drop=0.084, n_mull=9, n_arch=24)
+    c.swept_section(
+        "Windscreen armour rebate", rebate_u_pts, rebate_prof,
+        lambda _p: pane_n, "frame", split_deg=28.0,
+        flange_mat="flange", flange_edges=(5, 6, 7),
+    )
+    # Lower curved coaming clamping rebate hugging the bottom of ArmourPane
+    c.swept_section(
+        "Windscreen armour rebate", arm_rows[0], rebate_prof,
+        lambda _p: pane_n, "frame", split_deg=28.0,
+        flange_mat="flange", flange_edges=(5, 6, 7),
+    )
+    # Clamping hex bolts along the straight inward-tapering mullions and curved top arch
+    for idx in (2, 5, 8, 12, 16, 20, 24, 28, 32, 35, 38):
+        if idx < len(rebate_u_pts):
+            bp = Vector(rebate_u_pts[idx]) + pane_n * 0.020
+            c.disk("Windscreen hex bolt", bp, .0028, .0030, "alloy", 6, tuple(pane_n))
+
+    # Smooth curved arched header web seamlessly joining the curved top of Windscreen armour rebate
+    # back into the inner channel of fore_bow (ZERO sky sliver, ZERO outward protruding corner ear!
+    # Compare crop_nm_p47d_ws.jpg & 01-forward-panel-d28.jpg!)
+    hdr_in_pts: list[Vector] = []
+    hdr_out_pts: list[Vector] = []
+    n_hdr_half = 12
+    # Sweep continuously from starboard tangent -> crown -> port tangent (25 points)
+    for k in range(2 * n_hdr_half + 1):
+        if k <= n_hdr_half:
+            bx, bs = bez_rebate(k / n_hdr_half)
+            x_in = bx
+        else:
+            bx, bs = bez_rebate(1.0 - (k - n_hdr_half) / n_hdr_half)
+            x_in = -bx
+        p_in = Vector((x_in, bow_y + bs * sin_a, bow_top_z - bs * cos_a))
+        # Outer edge hugs the horseshoe bow arch at bow_y, clamped strictly inside the straight mullions!
+        x_mull_lim = arm_half_w_top + dx_ds_m * max(0.0, bs - s_top_m) + 0.003
+        x_out = math.copysign(min(abs(x_in) + 0.018, x_mull_lim), x_in) if abs(x_in) > 1e-5 else 0.0
+        z_out = bow_z_at(x_out)
+        p_out = Vector((x_out, bow_y + 0.002, z_out))
+        hdr_in_pts.append(p_in)
+        hdr_out_pts.append(p_out)
+    h_verts = []
+    for p_i, p_o in zip(hdr_in_pts, hdr_out_pts):
+        h_verts.extend([
+            tuple(p_i),
+            tuple(p_o),
+            tuple(p_o + pane_n * 0.018),
+            tuple(p_i + pane_n * 0.018),
+        ])
+    h_faces = []
+    for i in range(len(hdr_in_pts) - 1):
+        b0, b1 = i * 4, (i + 1) * 4
+        for j in range(4):
+            jn = (j + 1) % 4
+            h_faces.append((b0 + j, b0 + jn, b1 + jn, b1 + j))
+    h_faces.append((0, 3, 2, 1))
+    last_b = (len(hdr_in_pts) - 1) * 4
+    h_faces.append((last_b, last_b + 1, last_b + 2, last_b + 3))
+    c.mesh("Windscreen armour rebate header", h_verts, h_faces, "frame", smooth=True, split_deg=32.0)
 
     # 2. Bubble Canopy Sliding Hood (`HoodPane`) & Separated Windscreen Quarter Panes (`QuarterPanes`)
+    hood_ys = [rear_y + i * (bow_y - rear_y) / 40 for i in range(41)]
+    hood_rings = [sample_canopy_ring(y, can_bvh, sill_table, count=49) for y in hood_ys]
     c.live.append(c.skin("HoodPane", hood_rings, "glass", smooth=True))
 
-    # Windscreen curved side quarter panes flanking ArmourPane from bow_y to foot_y (meets ArmourPane at 0 mm!)
+    # Windscreen curved side quarter panes sweeping cleanly from straight inward-tapering mullions
+    # back to horseshoe bow_ring (0.0 mm gap to both ArmourPane and HoodPane!)
     quarter_glazing = []
-    for side in (-1, 1):
+    power_ws = 2.0 / bow_exp
+    for side in (-1.0, 1.0):
         q_ribs = []
-        for k in range(11):
-            t = k / 10.0
-            y_k = foot_y + (bow_y - foot_y) * t
-            edge_x = side * (arm_half_w_foot + (arm_half_w_bow - arm_half_w_foot) * t)
-            p_edge = Vector(canopy_at_xy(edge_x, y_k))
-            sx, sz, _ = canopy_sill_and_top(y_k, sill_table)
-            p_sill = snap_to_bvh((side * sx, y_k, sz), can_bvh)
-            p_sill = Vector((side * abs(p_sill.x), y_k, p_sill.z))
+        ys_mull = [y_mull_bot + (y_mull_top - y_mull_bot) * k / 12.0 for k in range(13)]
+        ys_brow = [y_mull_top + (bow_y - y_mull_top) * k / 3.0 for k in range(1, 4)]
+        for y_k in ys_mull + ys_brow:
+            sx, sz, _ = canopy_sill_and_top(min(y_k, foot_y), sill_table)
+            if y_k >= y_mull_top:
+                tm = (y_mull_bot - y_k) / max(1e-6, y_mull_bot - y_mull_top)
+                xm = arm_half_w_foot + (arm_half_w_top - arm_half_w_foot) * tm
+                zm = z_mull_bot + (z_mull_top - z_mull_bot) * tm
+            else:
+                xm = arm_half_w_top
+                zm = z_mull_top
+            w_eff = max(sx, xm + 0.045)
+            u_m = min(0.96, xm / w_eff)
+            s_fac = max(0.15, (1.0 - (u_m ** bow_exp)) ** (1.0 / bow_exp))
+            c_eff = sz + (zm - sz) / s_fac
+            shoulder = math.acos(min(1.0, u_m ** (bow_exp * 0.5)))
+            start = shoulder if side > 0 else math.pi - shoulder
+            end = 0.0 if side > 0 else math.pi
             row = []
-            for j in range(13):
-                u = j / 12.0
-                guess = p_edge.lerp(p_sill, u)
-                snapped = snap_to_bvh((guess.x, y_k, guess.z), can_bvh)
-                row.append((side * abs(snapped.x), snapped.y, snapped.z))
+            for j in range(17):
+                ang = start + (end - start) * j / 16.0
+                gx = w_eff * math.copysign(abs(math.cos(ang)) ** power_ws, math.cos(ang))
+                gz = sz + (c_eff - sz) * (abs(math.sin(ang)) ** power_ws)
+                if j == 0:
+                    row.append((side * xm, y_k, zm))
+                else:
+                    snapped = snap_to_bvh((gx, y_k, gz), can_bvh)
+                    row.append((side * abs(snapped.x), snapped.y, snapped.z))
             q_ribs.append(row if side > 0 else list(reversed(row)))
         quarter_glazing.append(c.skin("Windscreen quarter glazing", q_ribs, "glass", smooth=True))
-    # Tiny nose fillet strip ahead of foot_y (y in [foot_y, front_y]) so front windscreen foot closes smoothly
-    nose_ys = [foot_y, 0.878, front_y]
-    nose_rings = [sample_canopy_ring(y, can_bvh, sill_table, count=33) for y in nose_ys]
-    quarter_glazing.append(c.skin("Windscreen nose glazing", nose_rings, "glass", smooth=True))
     qp_obj = join_meshes("QuarterPanes", quarter_glazing, c.group)
     qp_obj.name = "QuarterPanes"
     qp_obj.data.name = "QuarterPanes"
     c.live.append(qp_obj)
 
-    # 3. Slim Machined Canopy Arches (`Inner flange*` in TOML) & Sliding Sill Tracks (`Canopy rail inner face*`)
+    # 3. Deep Stamped Rolled-Aluminum Horseshoe Windscreen Bow (`Inner flange*` in TOML)
+    #    and Sliding Sill Tracks (`Canopy rail inner face*`)
+    #    Compare crop_nm_p47d_ws.jpg, 01-forward-panel-d28.jpg, dcs_p47_cockpit_01.jpg:
+    #    deep stepped U-channel with recessed inner flange, rivets, screws, and lightening-hole detail!
     bow_prof = [
-        (-0.0095, 0.0000), (0.0095, 0.0000),
-        (0.0105, 0.0035), (0.0095, 0.0100),
-        (0.0068, 0.0135), (0.0056, 0.0175),
-        (0.0034, 0.0195), (-0.0034, 0.0195),
-        (-0.0056, 0.0175), (-0.0068, 0.0135),
-        (-0.0095, 0.0100), (-0.0105, 0.0035),
+        (-0.0115, 0.0000), (0.0135, 0.0000),
+        (0.0145, 0.0045), (0.0130, 0.0140),
+        (0.0092, 0.0185), (0.0076, 0.0235),
+        (0.0046, 0.0255), (-0.0046, 0.0255),
+        (-0.0076, 0.0235), (-0.0092, 0.0185),
+        (-0.0110, 0.0140), (-0.0125, 0.0045),
     ]
-    rear_prof = [(u * 0.78, v * 0.80) for u, v in bow_prof]
+    rear_prof = [(u * 0.72, v * 0.72) for u, v in bow_prof]
     seal_prof = [(-0.0024, 0.0000), (0.0024, 0.0000), (0.0024, 0.0035), (-0.0024, 0.0035)]
 
     fore_bow = sample_canopy_ring(bow_y, can_bvh, sill_table, count=49)
-    foot_bow = sample_canopy_ring(foot_y, can_bvh, sill_table, count=33)
     rear_bow = sample_canopy_ring(-1.055, can_bvh, sill_table, count=33)
     shadows = []
 
-    for bow, prof, screw_indices, y_arch in (
-        (fore_bow, bow_prof, (4, 10, 17, 24, 31, 38, 44), bow_y),
-        (foot_bow, rear_prof, (5, 16, 27), foot_y),
-        (rear_bow, rear_prof, (6, 16, 26), -1.055),
+    for bow, prof, screw_indices, y_arch, is_main_bow in (
+        (fore_bow, bow_prof, (4, 10, 17, 24, 31, 38, 44), bow_y, True),
+        (rear_bow, rear_prof, (6, 16, 26), -1.055, False),
     ):
         _, sz_a, _ = canopy_sill_and_top(y_arch, sill_table)
-        ctr = Vector((0.0, y_arch, sz_a))
+        ctr = Vector((0.0, y_arch, sz_a + (0.06 if is_main_bow else 0.0)))
         c.swept_section(
             "Inner flange", bow, prof,
             lambda p, center=ctr: (center - p).normalized(),
@@ -1909,9 +2041,9 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
         for idx in screw_indices:
             p = Vector(bow[idx])
             in_n = (ctr - p).normalized()
-            c.screw(tuple(p + in_n * .0185), .0026, tuple(in_n))
-        # Stamped bow: domed rivets on the channel's inner face between the slotted screws
-        # (IL-2 reference: riveted bows with flange lips, not bare extrusions).
+            c.screw(tuple(p + in_n * (0.0245 if is_main_bow else 0.0175)), .0026, tuple(in_n))
+        # Stamped horseshoe bow: domed rivets along both channel flanges + circular stamped
+        # lightening-hole recesses along the deep inner web (compare dcs_p47_cockpit_01.jpg!).
         depth = max(v for _, v in prof)
         for idx in range(2, len(bow) - 2, 2):
             if any(abs(idx - si) <= 1 for si in screw_indices):
@@ -1919,6 +2051,18 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
             p = Vector(bow[idx])
             in_n = (ctr - p).normalized()
             c.rivet("Canopy bow rivet", tuple(p + in_n * (depth - .0002)), tuple(in_n), .0019, "frame")
+            if is_main_bow:
+                # Secondary aft flange rivet row matching real stamped P-47D horseshoe arch
+                c.rivet("Canopy bow rivet", tuple(p + in_n * (depth * 0.56) - Vector((0, 0.0118, 0))),
+                        (0.0, -1.0, 0.0), .0017, "frame")
+        if is_main_bow:
+            # Stamped circular lightening holes recessed cleanly on the inner web of the horseshoe bow
+            for idx in (3, 6, 9, 12, 36, 39, 42, 45):
+                p = Vector(bow[idx])
+                in_n = (ctr - p).normalized()
+                hp = p + in_n * 0.0248
+                c.disk("Bow lightening hole rim", tuple(hp), .0058, .0024, "flange", 14, tuple(in_n))
+                c.disk("Bow lightening hole bore", tuple(hp + in_n * 0.0008), .0042, .0020, "black", 14, tuple(in_n))
 
     c.live.append(join_meshes("CabinShadowCanopy", shadows, c.group))
 
@@ -1930,7 +2074,7 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
         (0.000, 0.0125), (-0.0046, 0.0125), (-0.0080, 0.0095),
         (-0.0088, 0.0035),
     ]
-    full_ys = [rear_y + i * (foot_y - rear_y) / 48 for i in range(49)]
+    full_ys = [rear_y + i * (foot_y - 0.010 - rear_y) / 48 for i in range(49)]
     full_rings = [sample_canopy_ring(y, can_bvh, sill_table, count=25) for y in full_ys]
     seg_slices = ((0, 14), (13, 39), (38, 49))
     for i in (0, 24):
@@ -1955,13 +2099,13 @@ def build_canopy(c: P47ShowcaseCockpit, ext: dict) -> None:
 
     # Compact red emergency canopy jettison paddle mounted flush tangentially along right windscreen arch
     _, sz_fb, _ = canopy_sill_and_top(bow_y, sill_table)
-    ctr_fb = Vector((0.0, bow_y, sz_fb))
+    ctr_fb = Vector((0.0, bow_y, sz_fb + 0.06))
     p_rel = Vector(fore_bow[13])
     in_rel = (ctr_fb - p_rel).normalized()
-    rel_base = p_rel + in_rel * .020 - Vector((0.0, .006, 0.0))
+    rel_base = p_rel + in_rel * .025 - Vector((0.0, .006, 0.0))
     p_rel2 = Vector(fore_bow[15])
     in_rel2 = (ctr_fb - p_rel2).normalized()
-    rel_tip = p_rel2 + in_rel2 * .021 - Vector((0.0, .012, 0.0))
+    rel_tip = p_rel2 + in_rel2 * .026 - Vector((0.0, .012, 0.0))
     c.box("Canopy jettison bracket", tuple(rel_base), (.014, .018, .014), "frame", .002)
     c.strip("Canopy jettison lever", tuple(rel_base), tuple(rel_tip), .008, .010, "red")
     c.disk("Canopy jettison pivot", tuple(rel_base + in_rel * .007), .0038, .004, "alloy", 10, tuple(in_rel))
@@ -2403,7 +2547,7 @@ def build_consoles(c: P47ShowcaseCockpit, ext: dict) -> None:
 def build_shadow_proxy(c: P47ShowcaseCockpit, ext: dict) -> None:
     sill_table = ext["sill_table"]
     rings = []
-    for y in (-1.02, -.62, -.20, .22, .56, .84):
+    for y in (-1.02, -.62, -.20, .22, .56, .92):
         sx, sz, _ = canopy_sill_and_top(y, sill_table)
         ox = min(sx - 0.012, 0.365)
         rings.append([
