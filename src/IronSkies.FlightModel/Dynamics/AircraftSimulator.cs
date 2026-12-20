@@ -119,17 +119,9 @@ public sealed partial class AircraftSimulator
     /// <summary>Authoritative 32-part structural damage state (ADR-0020).</summary>
     public AirframeDamageState AirframeDamage { get; }
 
-    /// <summary>
-    /// True on single-player and authoritative server so overspeed/over-G can snap parts;
-    /// false on remote multiplayer clients which apply irreversible detachments from server frames.
-    /// </summary>
-    /// <summary>
-    /// Enables V_NE/M_crit_limit/V_FE/V_LE/over-G structural limits and high-speed aeroelastic
-    /// effects. Defaults true for all SP/MP simulation; synthetic wind-tunnel tests probing
-    /// above structural limits set this false.
-    /// </summary>
+    /// <summary>Enables structural limits and high-speed aeroelastic effects (true for SP/MP).</summary>
     public bool StructuralEnvelopeEnabled { get; set; } = true;
-
+    /// <summary>True on SP/server so overspeed/over-G can snap parts; false on remote clients.</summary>
     public bool AllowIrreversibleStructuralFailure { get; set; } = true;
 
     public AircraftDefinition Definition { get; }
@@ -673,6 +665,7 @@ public sealed partial class AircraftSimulator
             return;
         }
 
+        c = StepBombingPreStep(c, dt);
         _flapPosition = MoveToward(_flapPosition, c.Flaps, dt, d.FlapTravelSeconds);
         StepGearActuator(c.GearDown, dt, d.GearTravelSeconds);
         LastTunnelCorrectionMeters = 0.0;
@@ -891,7 +884,7 @@ public sealed partial class AircraftSimulator
 
         // Carried external stores add parasite drag (q̄·CdAttached·A, summed over the
         // external stations). 0 when no loadout, so the pre-S5 trajectory is unchanged.
-        drag += qbar * _stores.AttachedDragArea;
+        drag += qbar * (_stores.AttachedDragArea + BombingExtraDragArea());
 
         // Lift is perpendicular to the relative wind, in the body X–Z plane, toward "up" (−Z).
         Vec3 liftDirection = new Vec3(vhat.Z, 0.0, -vhat.X).NormalizedOrZero();
@@ -1128,7 +1121,7 @@ public sealed partial class AircraftSimulator
 
         // Pitch and yaw moments. The propwash increment (if any) adds dynamic pressure to
         // the elevator and rudder control terms only, not the stability derivatives.
-        double pitchMoment = qbar * d.WingAreaM2 * d.MeanChordM * cm;
+        double pitchMoment = qbar * d.WingAreaM2 * d.MeanChordM * cm + BombingExtraPitchMoment(qbar);
         double yawMoment = qbar * d.WingAreaM2 * d.WingSpanM * yawCoef;
         if (propwashTailQbar > 0.0)
         {
@@ -1248,7 +1241,7 @@ public sealed partial class AircraftSimulator
         _weapons.Step(c.Fire && !Crashed, State.Orientation, State.Position, State.VelocityEnu,
             _ground, dt, combatFrame, WindVelocityEnu, WeaponFireMask.All);
         _stores.Step(c.Release && !Crashed, c.Jettison && !Crashed, State.Orientation, State.Position,
-            State.VelocityEnu, _ground, dt, combatFrame);
+            State.VelocityEnu, _ground, dt, combatFrame, WindVelocityEnu);
 
         // Weapon recoil: the fired projectiles carry momentum forward, so the airframe is
         // pushed back and, for an off-centre gun, yawed/rolled (spec 0012 step 4).
@@ -1288,6 +1281,7 @@ public sealed partial class AircraftSimulator
         Telemetry = new FlightTelemetry(
             alpha, beta, mach, loadFactor, thrust, qbar, airspeed, atm.DensityKgM3, onGround,
             buffetIntensity);
+        StepBombingPostStep(loadFactor);
         _healthAfterLastStep = Health;
     }
 

@@ -78,6 +78,9 @@ public static class LoadoutLoader
                     Count = station.Count,
                     PositionBody = new Vec3(position[0], position[1], position[2]),
                     Internal = station.Internal,
+                    RackStyle = string.IsNullOrWhiteSpace(station.RackStyle) ? null : station.RackStyle.Trim(),
+                    BayGroup = string.IsNullOrWhiteSpace(station.BayGroup) ? null : station.BayGroup.Trim(),
+                    Orientation = string.IsNullOrWhiteSpace(station.Orientation) ? null : station.Orientation.Trim(),
                 };
             }
 
@@ -200,6 +203,9 @@ internal sealed class StationDto
     public int Count { get; init; } = 1;
     public double[]? Position { get; init; }
     public bool Internal { get; init; }
+    public string? RackStyle { get; init; }
+    public string? BayGroup { get; init; }
+    public string? Orientation { get; init; }
 }
 
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]

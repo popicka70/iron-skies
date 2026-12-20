@@ -44,7 +44,7 @@ public readonly record struct DetonationEvent(
 /// the projectile pool and the event ring are preallocated, so a step allocates nothing.
 /// In multiplayer the server owns this system; clients render its results.</para>
 /// </summary>
-public sealed class StoreSystem
+public sealed partial class StoreSystem
 {
     private const int MaxFallingStores = 96;
     private const int MaxEvents = 16;
@@ -86,6 +86,12 @@ public sealed class StoreSystem
         public Vec3 ImpactVelocity;
         public ImpactMediumKind ImpactMedium;
         public bool IsBuriedOrInterior;
+        public BombFuzeMode FuzeMode;
+        public double EffectiveFuzeDelay;
+        public bool IsSafeDud;
+        public int SkipBounces;
+        public bool SkipDelayActive;
+        public double SkipDelayRemaining;
     }
 
     private readonly List<Station> _stations = new();
@@ -435,10 +441,11 @@ public sealed class StoreSystem
     public void Step(
         bool release, bool jettison,
         Quat orientation, Vec3 position, Vec3 velocity,
-        IGroundSurface ground, double dt, ICombatFrame? frame = null)
+        IGroundSurface ground, double dt, ICombatFrame? frame = null, Vec3 wind = default)
     {
         _eventCount = 0;
         _impactFxCount = 0;
+        Vec3 windWorld = frame?.ToWorldVector(wind) ?? wind;
 
         bool startedTrainThisTick = false;
         // Edge-triggered release so holding the button does not empty the aircraft in one
@@ -473,6 +480,7 @@ public sealed class StoreSystem
 
         _lastRelease = release;
         _lastJettison = jettison;
+        StepPendingInternalJettison(orientation, position, velocity, frame);
 
         if (_trainActive && !startedTrainThisTick)
         {
@@ -512,6 +520,11 @@ public sealed class StoreSystem
                 continue;
             }
 
+            if (StepSkipDelayCountdown(store, dt))
+            {
+                continue;
+            }
+
             // Current mass: constant before the burn, linearly decreasing during the burn
             // (constant-thrust, linearly-decreasing-mass model — the standard solid-motor
             // approximation), constant at the burnout value after.
@@ -545,15 +558,31 @@ public sealed class StoreSystem
             else
                 store.Velocity += frame.Acceleration(store.Position, store.Velocity, out altitude) * dt;
 
-            // Free-fall drag: a = ½ρV²·CdFreeFall·A / m, opposing the velocity.
-            double speed = store.Velocity.Length;
-            if (speed > 0.1)
+            // Free-fall drag: air-relative v_rel = v - wind. Zero wind keeps exact pre-0061 math.
+            if (windWorld.LengthSquared > 0.0)
             {
-                AtmosphereSample atm = Isa.Sample(DeterministicMath.Max(altitude, 0.0));
-                double dragAccel = 0.5 * atm.DensityKgM3 * speed * speed
-                    * store.Store.CdFreeFall * store.Store.ReferenceAreaM2 / currentMass;
-                double factor = DeterministicMath.Max(0.0, 1.0 - dragAccel * dt / speed);
-                store.Velocity *= factor;
+                Vec3 vRel = store.Velocity - windWorld;
+                double relSpeed = vRel.Length;
+                if (relSpeed > 0.1)
+                {
+                    AtmosphereSample atm = Isa.Sample(DeterministicMath.Max(altitude, 0.0));
+                    double dragAccel = 0.5 * atm.DensityKgM3 * relSpeed * relSpeed
+                        * store.Store.CdFreeFall * store.Store.ReferenceAreaM2 / currentMass;
+                    double dvScale = DeterministicMath.Min(1.0, dragAccel * dt / relSpeed);
+                    store.Velocity -= vRel * dvScale;
+                }
+            }
+            else
+            {
+                double speed = store.Velocity.Length;
+                if (speed > 0.1)
+                {
+                    AtmosphereSample atm = Isa.Sample(DeterministicMath.Max(altitude, 0.0));
+                    double dragAccel = 0.5 * atm.DensityKgM3 * speed * speed
+                        * store.Store.CdFreeFall * store.Store.ReferenceAreaM2 / currentMass;
+                    double factor = DeterministicMath.Max(0.0, 1.0 - dragAccel * dt / speed);
+                    store.Velocity *= factor;
+                }
             }
 
             Vec3 prevPos = store.Position;
@@ -595,7 +624,7 @@ public sealed class StoreSystem
 
                 if (structureBeforeGround)
                 {
-                    HandleSurfaceContact(store, structContact, ImpactMediumKind.UrbanStructure);
+                    HandleSurfaceContact(store, structContact, ImpactMediumKind.UrbanStructure, frame);
                     continue;
                 }
             }
@@ -603,7 +632,7 @@ public sealed class StoreSystem
             if (onGround)
             {
                 ImpactMediumKind medium = ClassifyGroundMedium(contact, ground, frame);
-                HandleSurfaceContact(store, contact, medium);
+                HandleSurfaceContact(store, contact, medium, frame);
                 continue;
             }
 
@@ -626,6 +655,11 @@ public sealed class StoreSystem
             for (int i = 0; i < _stations.Count; i++)
             {
                 Station s = _stations[i];
+                if (!CanReleaseStation(s))
+                {
+                    continue;
+                }
+
                 while (s.Remaining > 0)
                 {
                     Spawn(s, orientation, position, velocity, frame);
@@ -640,6 +674,11 @@ public sealed class StoreSystem
         for (int i = 0; i < _stations.Count && toRelease > 0; i++)
         {
             Station s = _stations[i];
+            if (!CanReleaseStation(s))
+            {
+                continue;
+            }
+
             while (s.Remaining > 0 && toRelease > 0)
             {
                 Spawn(s, orientation, position, velocity, frame);
@@ -659,7 +698,7 @@ public sealed class StoreSystem
         for (int i = 0; i < _stations.Count; i++)
         {
             Station s = _stations[i];
-            if (s.Remaining > 0 && !s.Store.IsDropTank)
+            if (s.Remaining > 0 && !s.Store.IsDropTank && CanReleaseStation(s))
             {
                 return true;
             }
@@ -675,7 +714,7 @@ public sealed class StoreSystem
         for (int i = 0; i < _stations.Count; i++)
         {
             Station s = _stations[i];
-            if (s.Remaining > 0 && !s.Store.IsDropTank)
+            if (s.Remaining > 0 && !s.Store.IsDropTank && CanReleaseStation(s))
             {
                 Spawn(s, orientation, position, velocity, frame);
                 s.Remaining--;
@@ -686,7 +725,7 @@ public sealed class StoreSystem
         for (int i = 0; i < _stations.Count; i++)
         {
             Station s = _stations[i];
-            if (s.Remaining > 0)
+            if (s.Remaining > 0 && CanReleaseStation(s))
             {
                 Spawn(s, orientation, position, velocity, frame);
                 s.Remaining--;
@@ -701,15 +740,29 @@ public sealed class StoreSystem
     {
         _trainActive = false;
         _trainCountdown = 0.0;
+        bool deferredInternal = false;
         for (int i = 0; i < _stations.Count; i++)
         {
             Station s = _stations[i];
+            if (s.Remaining <= 0)
+            {
+                continue;
+            }
+
+            if (s.Internal && IsBayInterlockActive)
+            {
+                deferredInternal = true;
+                continue;
+            }
+
             while (s.Remaining > 0)
             {
                 Spawn(s, orientation, position, velocity, frame);
                 s.Remaining--;
             }
         }
+
+        _pendingInternalJettison = deferredInternal;
     }
 
     private void Spawn(Station station, Quat orientation, Vec3 position, Vec3 velocity, ICombatFrame? frame)
@@ -737,6 +790,7 @@ public sealed class StoreSystem
         slot.ImpactVelocity = Vec3.Zero;
         slot.ImpactMedium = ImpactMediumKind.SoilGrass;
         slot.IsBuriedOrInterior = false;
+        InitializeBombingSlot(slot, station.Store);
         if (station.Store.IsDropTank && station.Remaining > 0)
         {
             double perTankFuel = station.FuelRemainingKg / station.Remaining;
@@ -800,11 +854,16 @@ public sealed class StoreSystem
         return ImpactMediumKind.SoilGrass;
     }
 
-    private void HandleSurfaceContact(FallingStore store, Vec3 contact, ImpactMediumKind medium)
+    private void HandleSurfaceContact(FallingStore store, Vec3 contact, ImpactMediumKind medium, ICombatFrame? frame)
     {
         Vec3 impactVel = store.Velocity;
         store.ImpactVelocity = impactVel;
         store.ImpactMedium = medium;
+
+        if (TryHandleBombingContact(store, contact, medium, frame, impactVel))
+        {
+            return;
+        }
 
         if (store.Inert)
         {
@@ -825,13 +884,17 @@ public sealed class StoreSystem
             return;
         }
 
-        if (store.Store.FuzeDelaySeconds > 0.0 && !store.Armed)
+        double fuzeDelay = store.EffectiveFuzeDelay;
+        if (fuzeDelay > 0.0 && !store.Armed)
         {
             // Delayed fuze: emit kinetic entry puff and arm subterranean/interior delay.
             store.Position = contact;
             store.Velocity = Vec3.Zero;
             store.Armed = true;
-            store.FuzeDelay = store.Store.FuzeDelaySeconds;
+            store.FuzeDelay = store.SkipDelayActive
+                ? DeterministicMath.Min(store.SkipDelayRemaining, fuzeDelay)
+                : fuzeDelay;
+            store.SkipDelayActive = false;
             store.IsBuriedOrInterior = medium != ImpactMediumKind.Water;
             EmitImpactFx(new DetonationEvent(
                 contact,
@@ -840,7 +903,7 @@ public sealed class StoreSystem
                 Warhead: store.Store.WarheadClass,
                 Filler: store.Store.ExplosiveFiller,
                 Medium: medium,
-                FuzeDelaySeconds: store.Store.FuzeDelaySeconds,
+                FuzeDelaySeconds: store.FuzeDelay,
                 ImpactVelocity: impactVel,
                 IsBuriedOrInterior: store.IsBuriedOrInterior,
                 FuelMassKg: 0.0,
@@ -900,7 +963,7 @@ public sealed class StoreSystem
             store.Store.WarheadClass,
             store.Store.ExplosiveFiller,
             store.ImpactMedium,
-            store.Store.FuzeDelaySeconds,
+            store.EffectiveFuzeDelay,
             store.ImpactVelocity,
             store.IsBuriedOrInterior,
             store.FuelMassKg,
