@@ -1,0 +1,76 @@
+# 0058 — Realistic Shimmer-Free Multi-Genus Clouds & Synoptic Forecast Weather Maps
+
+**Status:** in-progress  
+**Updated:** 2026-12-20  
+**Area:** atmosphere, weather, rendering, UI, tools, docs
+
+> **Related specs, research & ADRs:** [0024 — Regional variable weather](0024-regional-variable-weather.md), [0028 — True 3D volumetric clouds](0028-volumetric-3d-clouds.md), [`volumetric-3d-clouds.md`](../research/volumetric-3d-clouds.md), [ADR-0006](../adr/0006-floating-origin.md), [ADR-0014](../adr/0014-round-earth-world.md), [ADR-0015](../adr/0015-open-code-protected-assets.md).
+
+## Goal
+
+Elevate Iron Skies' clouds and continental weather maps from clean baseline volumetrics to **photorealistic, shimmer-free, meteorologically authentic multi-genus 3D clouds** and **real forecast-grade synoptic weather maps**:
+
+1. **Zero ground/river bleed-through over clouds:** Transparent ground-plane shaders drawn after `PreTransparent` (`river.gdshader`, `flood_water.gdshader`, `aircraft_ground_shadow.gdshader`, `detonation_crater.gdshader`) must composite the live volumetric cloud radiance/transmittance buffer just like `water_plane.gdshader`, preventing dark rivers, shadows, and craters from showing sharply on top of white clouds.
+2. **Real-world meteorological reference grounding:** Fetch open-licensed NASA GIBS MODIS/VIIRS satellite cyclone/front/high-pressure imagery (reference-only in git-ignored `reference-photos/weather/`), real ERA5 gridded synoptic snapshots (`data/weather/era5_synoptic_patterns.json`), and Natural Earth 110 m land polygons (`data/weather/europe_coastlines_ne110m.json`).
+3. **Eliminate shimmering & expand WMO cloud morphology:** Stabilize temporal checkerboard reprojection and distance detail filtering, and distinguish realistic WMO cloud genera (cumulus humilis/mediocris/congestus, stratocumulus rolls, stratus/nimbostratus sheets, altocumulus/altostratus, cumulonimbus anvils, cirrus filaments) with physically calibrated optical depth and scattering.
+4. **Spiraling rotating synoptic systems:** Model extratropical cyclone comma-cloud spirals, warm/cold/occluded frontal bands, dry slots, and anticyclone clearing rings deterministically in `IronSkies.FlightModel`.
+5. **Forecast-grade continental weather maps:** Upgrade `WeatherMapPreviewModel` / `WeatherMapPreview` with accurate Natural Earth European coastlines, mean sea-level pressure isobars, synoptic frontal curves, curved wind streamlines/barbs, and satellite-style cloud shading while preserving `NetProtocol` backward compatibility.
+6. **Full GPU visual & performance verification:** Confirm shimmer-free motion, complete river occlusion, authentic rotating spirals, and preserved frame budgets across `calm` and active storm presets.
+
+## Requirements and constraints
+
+- **Engine-free deterministic simulation core:** `src/IronSkies.FlightModel/Atmosphere/` uses `double` and `DeterministicMath` exclusively (no `float`, no `System.Math`, no Godot types, `AllocationProbe == 0L`).
+- **GPU & frame-time budgets (`1600×900`, `High`):**
+  - Clear-sky (`calm`) early-out delta `<= +0.02 ms`.
+  - Active cloud + shadow GPU delta `<= +2.00 ms` over `calm --no-clouds`.
+- **Backward compatibility:** Preserve `NetProtocol` wire compatibility, default uniform behavior on `river.gdshader` / `flood_water.gdshader` / `aircraft_ground_shadow.gdshader` / `detonation_crater.gdshader` when `cloud_vol_enabled = 0.0`, and `calm` baseline invariance.
+- **File-size ratchet (`tools/check_file_sizes.py`):** All non-grandfathered C#/Python files stay `<= 1,200` lines; do not grow grandfathered `VolumetricCloudsCompositorEffect.cs` (`1,603`) or `tools/build_monthly_weather_presets.py` (`1,654`).
+- **Licensing & privacy (ADR-0015):** All new GLSL shaders/includes are project-original protected assets (`LICENSE-ASSETS.md`). Third-party datasets are open-licensed and recorded in `docs/assets-and-licensing.md`. External fetch scripts send `IronSkies-reference-fetch/1.0 (open-source flight sim; contact via repo)` with zero personal data. Never commit `reference-photos/`.
+
+## Plan
+
+1. [x] **Phase 1 — Meteorological pattern research & reference downloader (`tools/fetch_weather_patterns.py`):**
+   - Fetch 8 NASA GIBS MODIS/VIIRS European synoptic satellite reference images into git-ignored `reference-photos/weather/` + `manifest.json`.
+   - Fetch 5 gridded ERA5 synoptic snapshots (63 points each) into `data/weather/era5_synoptic_patterns.json` (CC BY 4.0).
+   - Fetch and clip Natural Earth 110 m land polygons covering Europe + North Africa into `data/weather/europe_coastlines_ne110m.json` (Public Domain).
+   - Record all datasets in `docs/assets-and-licensing.md` and pass `--self-test`.
+2. [ ] **Phase 2 — Eliminate transparent ground/river bleed-through over clouds:**
+   - Extract shared `game/assets/shaders/volumetric_cloud_overlay.gdshaderinc` and reuse it in `water_plane.gdshader`, `river.gdshader` (plus matching fog uniforms + `fog_disabled`), `flood_water.gdshader`, `aircraft_ground_shadow.gdshader`, and `detonation_crater.gdshader`.
+   - Bind live `cloud_vol_tex` / `cloud_vol_enabled` across terrain/sea/rivers (`TerrainWorld.Materials.cs`), flood water (`DamReservoirAndFloodRenderer`), aircraft ground shadows (`AircraftVisibilityFx`), and craters (`DetonationFxSystem`).
+   - Verify with `--globe` capture above Normandy clouds over rivers (`build/gates/phase2-river-check.jpg`).
+3. [ ] **Phase 3 — Anti-shimmering & WMO multi-genus volumetric cloud realism:**
+   - Fix temporal checkerboard variance-clipping / shimmer artifacts and sharpen multi-genus morphology (Cu, Sc, St/Ns, Ac/As, Cb anvil, Ci) in `volumetric_clouds_*.glsl`.
+4. [ ] **Phase 4 — Rotating spiraling synoptic weather fields (`IronSkies.FlightModel`):**
+   - Add deterministic cyclone spiral/comma-cloud, frontal-band, dry-slot, and anticyclonic wind-rotation modeling to `RegionalWeatherMap` / presets while preserving zero allocations and `NetProtocol` parity.
+5. [ ] **Phase 5 — Forecast-grade continental weather map UI (`WeatherMapPreview`):**
+   - Integrate Natural Earth coastlines, MSLP isobars, frontal symbols, curved streamlines/barbs, and satellite-style cloud rendering into `WeatherMapPreviewModel` / `WeatherMapPreview`.
+6. [ ] **Phase 6 — Visual & performance verification, wiki delta & release gates:**
+   - Capture multi-weather / above-cloud / motion-stability proof set, verify RX 9060 XT `--globe-profile` budgets, update `docs/wiki/weather-and-clouds.md`, and pass full release gates.
+
+## Acceptance and verification
+
+```bash
+python3 tools/fetch_weather_patterns.py --self-test
+dotnet build game/IronSkies.Game.csproj
+dotnet test tests/IronSkies.FlightModel.Tests -c Release --filter "FullyQualifiedName~Weather|FullyQualifiedName~Cloud"
+python3 tools/check_licenses.py
+python3 tools/check_docs.py
+python3 tools/check_file_sizes.py
+```
+
+- Phase 1: 8 non-trivial satellite reference JPEGs (`> 30 KB` each) under git-ignored `reference-photos/weather/`, valid compact `era5_synoptic_patterns.json` and `europe_coastlines_ne110m.json` (`< 300 KB` each), `--self-test` passes.
+- Phase 2: Above-cloud `--globe` capture confirms rivers/shadows/craters are cleanly occluded by white clouds with zero dark bleed-through.
+- Phases 3–6: Shimmer-free volumetric clouds, spiraling rotating synoptic cloud cover on both 3D sky and forecast map UI, zero-alloc deterministic tests, GPU perf within budget.
+
+## Risks and decisions
+
+- **Exactness of `blend_mix` cloud overlay:** Because `PreTransparent` already writes `C_terrain * T + L_cloud` to the framebuffer, premultiplying each transparent ground shader's outgoing color as `C_src * T + L_cloud` yields `((1 - alpha) * C_terrain + alpha * C_src) * T + L_cloud` algebraically for all `alpha` and `T` in `[0, 1]`. Adding `fog_disabled` on `river.gdshader` ensures Godot's post-fragment fog never re-tints the already-composited cloud radiance.
+- **Grandfathered file sizes:** `VolumetricCloudsCompositorEffect.cs` (`1,603`) and `tools/build_monthly_weather_presets.py` (`1,654`) must not grow; keep new runtime plumbing in helper classes/partial files and shared `.gdshaderinc` includes.
+
+## Remaining work
+
+- Phases 1–6 active on `feature/0058-realistic-clouds-and-synoptic-weather-maps`.
+
+## Changelog
+
+- 2026-12-20 — `feature/0058-realistic-clouds-and-synoptic-weather-maps` — Created Spec 0058 covering satellite/ERA5/coastline references, transparent ground/river cloud occlusion fix, anti-shimmering multi-genus volumetric clouds, rotating synoptic weather fields, and forecast-grade weather map UI.
