@@ -54,7 +54,7 @@ If a bombsight used a hardcoded vacuum formula or historical TM 9-1980 table aga
 
 ## 2. Norden M-9 / M-9B (+ Minneapolis-Honeywell C-1 Autopilot)
 
-- **Fleet assignment:** `b17g` (primary), `b24j` (primary), `b25j` (glass-nose bombardier variants; repo cockpit models solid-nose/8-gun/package strafer `N-3B` + `PDI`), `b26b` (primary in glass-nose bomber variants; repo models `PDI` + `N-3B`). Early/low-level B-25/B-26 variants substituted the **Estoppey D-8** or **N-9/N-3B** (Section 6).
+- **Fleet assignment:** `b17g` (primary), `b24j` (primary), `b25j` (glazed Plexiglas nose in `tools/blender/build_b25j.py` with Norden M-9 + flexible `.50` nose gun; pilot deck `build_b25j_cockpit.py` mounts `N-3B` + ring sight + `PDI` for strafer/package runs), `b26b` (primary in glass-nose bomber variants; pilot deck models `PDI` + `N-3B`). Early/low-level B-25/B-26 variants substituted the **Estoppey D-8** or **N-9/N-3B** (Section 6).
 - **Primary docs:** *AN 11-30-69* / *T.O. 11-30-69* (Norden M-9 maintenance & operation), *USAAF Bombardier's Information File (BIF)*, *TM 1-250* (*Precision Bombing Practice*), *USN OP 1326* (Mk XV Mod 1–3, Navy equivalent of M-9) `[PRIMARY]`.
 
 ### 2.1 Tachometric Operating Principle
@@ -140,7 +140,7 @@ Let aircraft position be `(E, N, H_msl)`, target ground position `(E_t, N_t, H_t
    $$\theta_d = \operatorname{atan2}(R_{\text{req}},\, H), \qquad T = \|(V_E,\, V_N)\,t_f - (\Delta E_{\text{imp}},\, \Delta N_{\text{imp}})\|$$
    $$\text{trailMils} = 1000 \cdot \operatorname{atan2}(T,\, H)$$
    *(In air-relative coordinates, `V_air · t_f - (Δimp - W · t_f)` reduces identically to `V_g · t_f - Δimp`.)*
-5. **Tachometric tracking (interactive player mode):** Player adjusts `rateScale` (ground-speed estimate `V_est`) and `driftOffset` (course knob); simulated prism angular rate tracks `ω_s = V_est · cos²(θ_s) / H`. Auto-release triggers when `|ψ_err| <= ψ_gate` (e.g. `0.5°`), `θ_s <= θ_d`, and bay doors are open (`bayDoorOpen >= 0.99`).
+5. **Tachometric tracking (interactive player mode):** Player adjusts `rateScale` (ground-speed estimate `V_est`) and `driftOffset` (course knob); simulated prism angular rate tracks `ω_s = V_est · cos²(θ_s) / H`. Auto-release triggers when `|ψ_err| <= ψ_gate` (e.g. `0.5°`), `θ_s <= θ_d`, and bay doors are open (`bayDoorOpen >= 0.90`).
 
 ---
 
@@ -222,7 +222,7 @@ Given bomb aimer's *dialed* inputs `(H_set, V_t_set, W_spd_set, W_dir_from_set)`
 
 ---
 
-## 4. Luftwaffe Lotfe 7C / 7D / 7H / 7K (+ Patin PDS Autopilot)
+## 4. Luftwaffe Lotfe 7C / 7D / 7H / 7K (+ Siemens K 4ü / Patin PDS Autopilot)
 
 - **Fleet assignment:** `he111-h16` (`Lotfe 7C`/`7D`, repo models `Lotfe 7C` + `LotfeDial Fl.52640`), `ju88-a4` (`Lotfe 7C`/`7D` for level bombing alongside `Stuvi 5B` dive sight; repo models `Lotfe 7C` + `BZA 1` placard), `ar234-b2` (`Lotfe 7K` floor column + `BZA 1` + `RF 2C` rear periscope `[REPO]`).
 - **Primary docs:** *D.(Luft) T. 5205* (`Lotfe 7C/7D` horizontal & glide bombing), Carl Zeiss *Lotfernrohr 7* spec (`Fl. 52640` series), *Ar 234 B-2 Flugzeug-Handbuch Teil 0–10* (Dec 1944, Teil 9A pp. 168–169 held locally `[REPO]`), *He 111 H-16 Teil 9A* `[PRIMARY]`.
@@ -242,7 +242,7 @@ Given bomb aimer's *dialed* inputs `(H_set, V_t_set, W_spd_set, W_dir_from_set)`
 
 | Variant | Aircraft / Role | Key Distinctions |
 | --- | --- | --- |
-| **Lotfe 7C** | He 111 H-16, Ju 88 A-4 | Standard mid-war tachometric sight; manual/assisted drift & rate knobs, coupling to *Kurssteuerung* (`Patin`). |
+| **Lotfe 7C** | He 111 H-16, Ju 88 A-4 | Standard mid-war tachometric sight; manual/assisted drift & rate knobs, coupling to Siemens *Kurssteuerung K 4ü* / `LKu 4` (`he111-h16`) or *Patin* (`ju88-a4`). |
 | **Lotfe 7D** | He 111 H-16 (late), Ju 88 A-4 | Improved gyro stabilization, enhanced autopilot course-steering output, horizontal + shallow-glide capability (*D.(Luft) T. 5205*). |
 | **Lotfe 7H** | Ju 88 / Do 217 / He 177 | Late-war variant with refined mechanical range/speed gear ratios for higher-altitude/faster piston bombers. |
 | **Lotfe 7K / 7K-2** | **Ar 234 B-2** (and Me 262 A-2a/U2 trials) | Compact floor-mounted periscopic column adapted for **single-seat high-speed jet bombers** (`600–742 km/h`). Paired with **Patin PDS** 3-axis autopilot (`LKS 7D-15` override). |
@@ -250,7 +250,7 @@ Given bomb aimer's *dialed* inputs `(H_set, V_t_set, W_spd_set, W_dir_from_set)`
 ### 4.3 Arado Ar 234 B-2 Single-Seat Installation & Critical Periscope Distinction
 
 Because the Ar 234 B-2 had **no separate bombardier**, its cockpit (`[REPO]` `build_ar234_cockpit.py`, Teil 9A) uniquely combines three separate optical devices:
-1. **`Lotfe 7K` (Floor-mounted tachometric bombsight column, center-forward):** Pilot trims level at `6,000–8,000 m`, engages the **Patin PDS 3-axis autopilot**, swings aside the control yoke (`ControlColumn`), leans forward over the central eyepiece with rubber brow rest, tracks the target, and lets the sight steer the autopilot and fire automatic release `[PRIMARY/SECONDARY]`. *Speed limit:* Level-bombing `Lotfe 7K` runs were constrained by external-bomb drag speed (`~690–700 km/h` max at `6,000 m` vs `742 km/h` clean) and narrow pilot tracking time at `~194 m/s` (`~5.5 km` release range at `6,000 m`!).
+1. **`Lotfe 7K` (Floor-mounted tachometric bombsight column, center-forward):** Pilot trims level at `6,000–8,000 m`, engages the **Patin PDS 3-axis autopilot**, swings aside the control yoke (`ControlColumn`), leans forward over the central eyepiece with rubber brow rest, tracks the target, and lets the sight steer the autopilot and fire automatic release `[PRIMARY/SECONDARY]`. *Speed limit:* Level-bombing `Lotfe 7K` runs were constrained by external-bomb drag speed (`~690–700 km/h` max at `6,000 m` vs `742 km/h` clean — operational level band `~660–740 km/h TAS` depending on load/altitude) and narrow pilot tracking time at `~194 m/s` (`~5.5 km` release range at `6,000 m`!).
 2. **`BZA 1` (*Bombenzielanlage 1*) / `PV 1B` (*Periskopvisier*):** In operational **KG 76** jet combat, pilots frequently abandoned level `Lotfe 7K` runs in favor of **shallow/medium dive-bombing (`20°–40°`)** using the **BZA 1** dive computer + port-mounted aiming glass (`BZA 1 — ZIELANLAGE · STURZ` `[REPO]`) or *PV 1B* periscopic dive sight `[SECONDARY]`.
 3. **`RF 2C` (*Rückblickfernrohr 2C*, Steinheil Söhne, overhead starboard):** **Important correction vs common myth `[REPO]` `[PRIMARY/SECONDARY]`:** `RF 2C` is a pressure-tight **rearward-looking** roof periscope (originally for rear-hemisphere threat warning / aiming fixed aft MG 151 cannons on prototypes), **not** the primary downward bombing optic. Do not map `RF 2C` as the bombing sight camera — map `Lotfe 7K` (down/forward nadir column) and `BZA 1` (forward-left shallow-dive glass).
 
@@ -513,13 +513,13 @@ Verified directly against `game/assets/aircraft/` and `tools/blender/build_*cock
 
 | # | Directory ID | Aircraft | Modeled Cockpit Sight / AP (`[REPO]`) | Historical Primary Bombsight | Secondary / Tactical Optic | Coupling / Release | Key Gap / Variant Note |
 | ---: | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `b17g` | Boeing B-17G | C-1 autopilot box (pedestal) | **Norden M-9 / M-9B** | X-1 reflex attach; visual lead-drop | C-1 3-axis AP + auto-release + B-2/B-3A | Nose bombardier station not modeled |
-| 2 | `b24j` | Consolidated B-24J | C-1 autopilot box + `PDI` dial | **Norden M-9 / M-9B** | X-1 reflex; wing-follow lead | C-1 AP + PDI + auto-release | Nose bombardier station not modeled |
-| 3 | `lancaster-b1` | Avro Lancaster B Mk I | Pilot deck only (no bombsight) | **RAF Mk XIV / XIVA** | **SABS Mk II/IIA** (617 Sqn Tallboy) | Manual pickle + verbal/PDI (`Type 5D/VII`) | Nose bomb-aimer station not modeled |
-| 4 | `halifax-b3` | HP Halifax B Mk III | Pilot deck + `Autopilot attitude box` | **RAF Mk XIV / XIVA** | Mk IX legacy (early marks) | Manual pickle + verbal/PDI | Nose bomb-aimer station not modeled |
-| 5 | `b25j` | NA B-25J Mitchell | `N-3B` + ring sight + `PDI` dial | **Norden M-9** (glass-nose) | **N-3B** / **Estoppey D-8** (strafer/skip) | PDI manual (optional C-1) | Repo models solid-nose/gunship variant |
-| 6 | `b26b` | Martin B-26B Marauder | `N-3B` + `PDI` dial | **Norden M-9** | Estoppey D-8 (low-level) | PDI manual / C-1 auto (glass-nose) | Nose bombardier station not modeled |
-| 7 | `he111-h16` | Heinkel He 111 H-16 | `Lotfe 7C` (`Fl.52640`) + `LotfeDial` | **Lotfe 7C / 7D** | *Kurssteuerung* (`Patin`) | Autopilot-coupled auto-release + `RAB` | Dedicated bombardier view TBD |
+| 1 | `b17g` | Boeing B-17G | C-1 autopilot box (pedestal) | **Norden M-9 / M-9B** | X-1 reflex attach; visual lead-drop | C-1 3-axis AP + auto-release + B-2/B-3A | Simplified nose in `_lod0.glb`; no `*_bombardier.glb` |
+| 2 | `b24j` | Consolidated B-24J | C-1 autopilot box + `PDI` dial | **Norden M-9 / M-9B** | X-1 reflex; wing-follow lead | C-1 AP + PDI + auto-release | Chin skin opaque in `_lod0.glb`; no `*_bombardier.glb` |
+| 3 | `lancaster-b1` | Avro Lancaster B Mk I | Pilot deck only (no bombsight) | **RAF Mk XIV / XIVA** | **SABS Mk II/IIA** (617 Sqn Tallboy) | Manual pickle + verbal/PDI (`Type 5D/VII`) | Simplified nose in `_lod0.glb`; no `*_bombardier.glb` |
+| 4 | `halifax-b3` | HP Halifax B Mk III | Pilot deck + `Autopilot attitude box` | **RAF Mk XIV / XIVA** | Mk IX legacy (early marks) | Manual pickle + verbal/PDI | Simplified nose in `_lod0.glb`; no `*_bombardier.glb` |
+| 5 | `b25j` | NA B-25J Mitchell | `N-3B` + ring sight + `PDI` dial (pilot deck); glazed nose w/ Norden (`build_b25j.py`) | **Norden M-9** (glass-nose) | **N-3B** / **Estoppey D-8** (strafer/skip) | PDI manual (optional C-1) | Glazed nose in `_lod0.glb`; no `*_bombardier.glb` |
+| 6 | `b26b` | Martin B-26B Marauder | `N-3B` + `PDI` dial | **Norden M-9** | Estoppey D-8 (low-level) | PDI manual / C-1 auto (glass-nose) | Simplified nose in `_lod0.glb`; no `*_bombardier.glb` |
+| 7 | `he111-h16` | Heinkel He 111 H-16 | `Lotfe 7C` (`Fl.52640`) + `LotfeDial` *(dossier notes `Revi C/12D` on pilot deck)* | **Lotfe 7C / 7D** | Siemens *Kurssteuerung K 4ü* / `LKu 4` | Autopilot-coupled auto-release + `RAB` | Glazed nose in `_lod0.glb`; no `*_bombardier.glb` |
 | 8 | `ju88-a4` | Junkers Ju 88 A-4 | `Stuvi 5B` (`Fl.52950*`) + `Lotfe 7C` + `BZA` | **Lotfe 7C / 7D** (level) + **Stuvi 5B** (dive) | `BZA 1` shallow-dive computer | `Sturzflugautomatik` + `Lotfe` auto | `*`Check `Fl. 52870` vs `Fl.52950` placard |
 | 9 | `a20g` | Douglas A-20G Havoc | `N-3B / N-6` reflector | **N-3B / N-6** (gunship/skip) | Estoppey D-8 (glass-nose A-20B/C/J) | Manual pickle, fixed depression | Solid-nose 6× .50 cal variant |
 | 10 | `mosquito-fb6` | DH Mosquito FB Mk VI | `Mk II` reflector | **Mk II / II*** reflector | *(Mk XIV only on B.IV/B.XVI bombers)* | Manual pickle, glide/skip/low-level | Fighter-bomber has no glazed nose |
@@ -554,7 +554,7 @@ public enum BombsightKind : byte
     NordenM9 = 1,      // Tachometric + C-1 AP + auto-release
     RafMk14 = 2,       // Preset vector triangle + sword graticule + PDI
     RafSabs = 3,       // Tachometric precision + auto-release (No. 617 Sqn)
-    Lotfe7 = 4,        // 1.4x/35° tachometric + Patin PDS + auto-release
+    Lotfe7 = 4,        // 1.4x/35° tachometric + K 4ü / Patin AP + auto-release
     Lotfe7K = 5,       // Single-seat Ar 234 variant (same math, cockpit camera + yoke stow)
     Stuvi5B = 6,       // Gyro/baro computed dive pip + pull-out warning
     GoerzGv219 = 7,    // Non-gyro drift grid + 2-angle timing groundspeed
@@ -597,5 +597,5 @@ public readonly struct BombsightSolution
 2. **`Stuvi 5B` `Fl.` number mismatch (`[REPO]`):** `build_ju88_cockpit.py` labels `Stuvi 5B` as `Fl.52950`; Luftwaffe catalog lists **`Fl. 52870`** (with `Fl. 52955` = Revi 16B). Verify against *Ju 88 A-4 Teil 9C* before updating cockpit art.
 3. **`stores.json` `cdFreeFall = 0.70` vs TM 9-1980 `~0.25–0.35`:** Current drag coefficient produces `645–836 m` more trail at `25,000 ft` than real GP bombs (`1,322 m` vs `486–677 m`). Keep `BombsightModel.cs` coupled to `stores.json` so any future physics tuning propagates automatically.
 4. **Wind vector in `StoreSystem.Step`:** Currently computes drag relative to ground velocity rather than `v - v_wind`; must be updated jointly with `BombsightModel.cs` for realistic crosswind drift (`xwind10` column in Section 8).
-5. **Unmodeled bombardier stations:** `b17g`, `b24j`, `lancaster-b1`, `halifax-b3`, `he111-h16`, `ju88-a4`, and `ju52-3m` currently model only the pilot flight deck (`ar234-b2` already has `Lotfe 7K` + `BZA 1` modeled in 3D). Phase 2 bombsight camera mode can initially present a dedicated authentic optical viewport overlay before building full 3D nose-bay interiors.
+5. **Dedicated bombardier interiors (`*_bombardier.glb`) not yet authored:** No dedicated interior `*_bombardier.glb` exists yet for any bomber, although simplified nose interiors *are* modeled inside `*_lod0.glb` for `b17g`, `lancaster-b1`, `halifax-b3`, `b25j`, `b26b`, `he111-h16`, and `ju88-a4` (`b24j`'s chin skin is currently opaque, `ju52-3m` has no floor hatch/sight, and `ar234-b2` already has `Lotfe 7K` + `BZA 1` modeled in 3D inside its single-seat cockpit). Phase 2 bombsight camera mode can initially present a dedicated authentic optical viewport overlay before building full 3D nose-bay interiors.
 6. **Variant-specific gunsights pending confirmation:** `fw190-d9` (`EZ 42` vs standard `Revi 16B`), `spitfire-mk9` (late-1944 `G.G.S. Mk IID` option vs `Mk II*`), `a20g` / `b25j` / `b26b` (`N-3B` vs `N-6` nose placards).
