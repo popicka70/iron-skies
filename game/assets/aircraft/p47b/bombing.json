@@ -1,0 +1,31 @@
+{
+  "aircraftId": "p47b",
+  "sight": "None",
+  "secondarySight": "None",
+  "sightVariantId": null,
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "none",
+  "defaultFuze": "Safe",
+  "rackProfile": null,
+  "optics": null,
+  "station": {
+    "eyeBody": [
+      -1.02,
+      0.0,
+      -1.015
+    ],
+    "lookDirBody": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": null
+}

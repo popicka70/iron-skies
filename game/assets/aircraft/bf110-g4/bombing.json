@@ -1,0 +1,36 @@
+{
+  "aircraftId": "bf110-g4",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "revi-16b",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "glide",
+  "defaultFuze": "Instant",
+  "rackProfile": "etc-500+etc-503+wgr21-tube",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 12.0,
+    "maxForwardDeg": 15.0,
+    "trailMaxMrad": 150.0
+  },
+  "station": {
+    "eyeBody": [
+      1.04,
+      0.0,
+      -0.905
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": null
+}

@@ -5,16 +5,136 @@
       "releaseMode": "salvo",
       "source": "Ju 52/3m g4e/g7e auxiliary bomber fit: ten SC 50 (50 kg) bombs in internal fuselage bomb bays (500 kg total, used in early-war auxiliary bombing roles). Ju 52/3m data; all stations internal (no drag while carried). Body-frame estimates.",
       "stations": [
-        { "store": "sc-50", "count": 1, "position": [1.4, -0.55, 1.25], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [0.7, -0.55, 1.25], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [0.0, -0.55, 1.25], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [-0.7, -0.55, 1.25], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [-1.4, -0.55, 1.25], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [1.4, 0.55, 1.25], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [0.7, 0.55, 1.25], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [0.0, 0.55, 1.25], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [-0.7, 0.55, 1.25], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [-1.4, 0.55, 1.25], "internal": true }
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            1.4,
+            -0.55,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "dsac-250",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.7,
+            -0.55,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "dsac-250",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.0,
+            -0.55,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "dsac-250",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            -0.7,
+            -0.55,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "dsac-250",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            -1.4,
+            -0.55,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "dsac-250",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            1.4,
+            0.55,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "dsac-250",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.7,
+            0.55,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "dsac-250",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.0,
+            0.55,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "dsac-250",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            -0.7,
+            0.55,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "dsac-250",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            -1.4,
+            0.55,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "dsac-250",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        }
       ]
     }
   ]

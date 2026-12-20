@@ -5,12 +5,84 @@
       "releaseMode": "salvo",
       "source": "Ju 88 A-4 bomber fit: four SC 50 bombs in the internal bomb bay plus two SC 250 bombs on the external wing racks (the standard 1943-44 mix). Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down); the four SC 50 stations are internal (bomb-bay, no drag while carried) and the two SC 250 are external (drag while carried).",
       "stations": [
-        { "store": "sc-50", "count": 1, "position": [0.5, -0.5, 1.20], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [-0.3, -0.5, 1.20], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [0.5, 0.5, 1.20], "internal": true },
-        { "store": "sc-50", "count": 1, "position": [-0.3, 0.5, 1.20], "internal": true },
-        { "store": "sc-250", "count": 1, "position": [0.3, -2.5, 1.00], "internal": false },
-        { "store": "sc-250", "count": 1, "position": [0.3, 2.5, 1.00], "internal": false }
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.5,
+            -0.5,
+            1.2
+          ],
+          "internal": true,
+          "rackStyle": "dsac-50",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            -0.3,
+            -0.5,
+            1.2
+          ],
+          "internal": true,
+          "rackStyle": "dsac-50",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            0.5,
+            0.5,
+            1.2
+          ],
+          "internal": true,
+          "rackStyle": "dsac-50",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-50",
+          "count": 1,
+          "position": [
+            -0.3,
+            0.5,
+            1.2
+          ],
+          "internal": true,
+          "rackStyle": "dsac-50",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            0.3,
+            -2.5,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            0.3,
+            2.5,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -18,8 +90,32 @@
       "releaseMode": "pairs",
       "source": "Ju 88 A-4 bomber fit: two SC 500 bombs on the external wing racks (the heavy 1944-45 anti-shipping/ground mix). Stations are body-frame estimates (origin at the CoG); both stations are external (drag while carried).",
       "stations": [
-        { "store": "sc-500", "count": 1, "position": [0.3, -2.5, 1.00], "internal": false },
-        { "store": "sc-500", "count": 1, "position": [0.3, 2.5, 1.00], "internal": false }
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            0.3,
+            -2.5,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            0.3,
+            2.5,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -27,8 +123,242 @@
       "releaseMode": "pairs",
       "source": "Ju 88 A-4 heavy external dive/glide-bomber fit: two SC 1000 (1,000 kg) 'Hermann' bombs on the inner underwing ETC racks (rated 1,000 kg per station). Ju 88 A-4 Handbuch; both stations external. Body-frame estimates.",
       "stations": [
-        { "store": "sc-1000", "count": 1, "position": [0.3, -2.5, 1.10], "internal": false },
-        { "store": "sc-1000", "count": 1, "position": [0.3, 2.5, 1.10], "internal": false }
+        {
+          "store": "sc-1000",
+          "count": 1,
+          "position": [
+            0.3,
+            -2.5,
+            1.1
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-1000",
+          "count": 1,
+          "position": [
+            0.3,
+            2.5,
+            1.1
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4xpc500",
+      "releaseMode": "pairs",
+      "source": "Ju 88 A-4 anti-ship / bunker dive load: 4 x PC 500 (500 kg) AP bombs on the four underwing PVC 1006 racks. L.Dv. T. 2150 / TM 9-1985-2.",
+      "stations": [
+        {
+          "store": "pc-500",
+          "count": 1,
+          "position": [
+            0.3,
+            -2.5,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "pc-500",
+          "count": 1,
+          "position": [
+            0.3,
+            2.5,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "pc-500",
+          "count": 1,
+          "position": [
+            0.3,
+            -3.1,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "pc-500",
+          "count": 1,
+          "position": [
+            0.3,
+            3.1,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4xsd250",
+      "releaseMode": "pairs",
+      "source": "Ju 88 A-4 fragmentation strike load: 4 x SD 250 (250 kg) bombs on the four underwing PVC 1006 racks. L.Dv. T. 2150 / TM 9-1985-2.",
+      "stations": [
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            0.3,
+            -2.5,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            0.3,
+            2.5,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            0.3,
+            -3.1,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            0.3,
+            3.1,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4xab250",
+      "releaseMode": "pairs",
+      "source": "Ju 88 A-4 area/convoy cluster load: 4 x AB 250-2 SD submunition containers on the four underwing PVC 1006 racks. L.Dv. T. 2150 / TM 9-1985-2.",
+      "stations": [
+        {
+          "store": "ab-250",
+          "count": 1,
+          "position": [
+            0.3,
+            -2.5,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "ab-250",
+          "count": 1,
+          "position": [
+            0.3,
+            2.5,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "ab-250",
+          "count": 1,
+          "position": [
+            0.3,
+            -3.1,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "ab-250",
+          "count": 1,
+          "position": [
+            0.3,
+            3.1,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2xsc1800",
+      "releaseMode": "pairs",
+      "source": "Ju 88 A-4 heavy overload: 2 x SC 1800 'Satan' (1,800 kg) HE bombs on inner-wing PVC 1006 pylons. TM 9-1985-2.",
+      "stations": [
+        {
+          "store": "sc-1800",
+          "count": 1,
+          "position": [
+            0.3,
+            -2.5,
+            1.15
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-1800",
+          "count": 1,
+          "position": [
+            0.3,
+            2.5,
+            1.15
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

@@ -5,9 +5,45 @@
       "releaseMode": "pairs",
       "source": "P-47D-25 fighter-bomber fit: two 500 lb GP bombs on the inboard wing racks plus one 108 US gal (409 L) centreline drop tank. 366th FG/391st FS A8 (the aircraft's paint) is a 90-day ETO 1944 fit; the 108 gal tank was the standard P-47D ferry/combat tank. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down): the wing racks sit just outboard of the main gear (y = +/-2.0 m) and the tank on the centreline under the belly.",
       "stations": [
-        { "store": "an-m64-500", "count": 1, "position": [0.4, -2.0, 1.15], "internal": false },
-        { "store": "an-m64-500", "count": 1, "position": [0.4, 2.0, 1.15], "internal": false },
-        { "store": "tank-108us", "count": 1, "position": [0.2, 0.0, 1.35], "internal": false }
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.4,
+            -2.0,
+            1.15
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.4,
+            2.0,
+            1.15
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "tank-108us",
+          "count": 1,
+          "position": [
+            0.2,
+            0.0,
+            1.35
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -15,16 +51,136 @@
       "releaseMode": "pairs",
       "source": "P-47D-25 fighter-bomber fit: ten 5 in HVAR rockets on zero-length launch rails, five per wing (y = +/-1.8, 2.4, 3.0, 3.6, 4.2 m), outboard of the gear and inboard of the outer .50 gun. HVAR was the standard P-47D anti-shipping/ground rocket in 1944-45. Stations are body-frame estimates (origin at the CoG).",
       "stations": [
-        { "store": "hvar-5in", "count": 1, "position": [0.3, -1.8, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.3, -2.4, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.3, -3.0, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.3, -3.6, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.3, -4.2, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.3, 1.8, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.3, 2.4, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.3, 3.0, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.3, 3.6, 0.85], "internal": false },
-        { "store": "hvar-5in", "count": 1, "position": [0.3, 4.2, 0.85], "internal": false }
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.3,
+            -1.8,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.3,
+            -2.4,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.3,
+            -3.0,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.3,
+            -3.6,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.3,
+            -4.2,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.3,
+            1.8,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.3,
+            2.4,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.3,
+            3.0,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.3,
+            3.6,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "hvar-5in",
+          "count": 1,
+          "position": [
+            0.3,
+            4.2,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "hvar-stub",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -32,9 +188,45 @@
       "releaseMode": "pairs",
       "source": "P-47D-25 maximum fighter-bomber ordnance load (2,500 lb): two 1,000 lb AN-M65 GP bombs on the wing pylons plus one 500 lb AN-M64 GP bomb on the centreline shackle. T.O. 01-65BC-1; body-frame estimates.",
       "stations": [
-        { "store": "an-m65-1000", "count": 1, "position": [0.4, -2.0, 1.20], "internal": false },
-        { "store": "an-m65-1000", "count": 1, "position": [0.4, 2.0, 1.20], "internal": false },
-        { "store": "an-m64-500", "count": 1, "position": [0.2, 0.0, 1.35], "internal": false }
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            0.4,
+            -2.0,
+            1.2
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            0.4,
+            2.0,
+            1.2
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.2,
+            0.0,
+            1.35
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -42,7 +234,19 @@
       "releaseMode": "single",
       "source": "P-47D-25 high-altitude escort fit: one 108 US gal (409 L) drop tank on the centreline belly shackle. T.O. 01-65BC-1; body-frame estimate.",
       "stations": [
-        { "store": "tank-108us", "count": 1, "position": [0.2, 0.0, 1.35], "internal": false }
+        {
+          "store": "tank-108us",
+          "count": 1,
+          "position": [
+            0.2,
+            0.0,
+            1.35
+          ],
+          "internal": false,
+          "rackStyle": "us-pylon-b7",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

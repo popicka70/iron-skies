@@ -5,14 +5,110 @@
       "releaseMode": "salvo",
       "source": "He 111 H-16 standard internal bomb load: eight SC 250 (250 kg) bombs in the vertical ESAC fuselage cassettes (2,000 kg total). He 111 H Flughandbuch; all stations internal (no drag while carried). Body-frame estimates.",
       "stations": [
-        { "store": "sc-250", "count": 1, "position": [1.35, -0.50, 1.25], "internal": true },
-        { "store": "sc-250", "count": 1, "position": [0.45, -0.50, 1.25], "internal": true },
-        { "store": "sc-250", "count": 1, "position": [-0.45, -0.50, 1.25], "internal": true },
-        { "store": "sc-250", "count": 1, "position": [-1.35, -0.50, 1.25], "internal": true },
-        { "store": "sc-250", "count": 1, "position": [1.35, 0.50, 1.25], "internal": true },
-        { "store": "sc-250", "count": 1, "position": [0.45, 0.50, 1.25], "internal": true },
-        { "store": "sc-250", "count": 1, "position": [-0.45, 0.50, 1.25], "internal": true },
-        { "store": "sc-250", "count": 1, "position": [-1.35, 0.50, 1.25], "internal": true }
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            1.35,
+            -0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            0.45,
+            -0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            -0.45,
+            -0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            -1.35,
+            -0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            1.35,
+            0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            0.45,
+            0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            -0.45,
+            0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            -1.35,
+            0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        }
       ]
     },
     {
@@ -20,8 +116,32 @@
       "releaseMode": "pairs",
       "source": "He 111 H-16 heavy external fit: two SC 1000 (1,000 kg) 'Hermann' bombs on ventral ETC 2000 fuselage racks (2,000 kg total). He 111 H Flughandbuch; external stations carry drag. Body-frame estimates.",
       "stations": [
-        { "store": "sc-1000", "count": 1, "position": [0.20, -0.55, 1.45], "internal": false },
-        { "store": "sc-1000", "count": 1, "position": [0.20, 0.55, 1.45], "internal": false }
+        {
+          "store": "sc-1000",
+          "count": 1,
+          "position": [
+            0.2,
+            -0.55,
+            1.45
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-1000",
+          "count": 1,
+          "position": [
+            0.2,
+            0.55,
+            1.45
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -29,8 +149,196 @@
       "releaseMode": "single",
       "source": "He 111 H-16 asymmetric heavy external fit: one SC 1000 and one SC 500 on the ventral ETC 2000 racks (1,500 kg total). He 111 H Flughandbuch; external stations. Body-frame estimates.",
       "stations": [
-        { "store": "sc-1000", "count": 1, "position": [0.20, -0.45, 1.45], "internal": false },
-        { "store": "sc-500", "count": 1, "position": [0.20, 0.45, 1.45], "internal": false }
+        {
+          "store": "sc-1000",
+          "count": 1,
+          "position": [
+            0.2,
+            -0.45,
+            1.45
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            0.2,
+            0.45,
+            1.45
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1xsc1800",
+      "releaseMode": "single",
+      "source": "He 111 H-16 heavy external load: 1 x SC 1800 'Satan' (1,800 kg) HE bomb on ventral PVC 1006 / heavy carrier. TM 9-1985-2 / He 111 H-16 Teil 9A.",
+      "stations": [
+        {
+          "store": "sc-1800",
+          "count": 1,
+          "position": [
+            0.2,
+            0.0,
+            1.5
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2xpc1000",
+      "releaseMode": "pairs",
+      "source": "He 111 H-16 armored-target external load: 2 x PC 1000 'Esau' (1,000 kg) AP bombs on twin ventral PVC 1006 racks. TM 9-1985-2.",
+      "stations": [
+        {
+          "store": "pc-1000",
+          "count": 1,
+          "position": [
+            0.2,
+            -0.55,
+            1.45
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "pc-1000",
+          "count": 1,
+          "position": [
+            0.2,
+            0.55,
+            1.45
+          ],
+          "internal": false,
+          "rackStyle": "pvc-1006",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "8xsd250",
+      "releaseMode": "salvo",
+      "source": "He 111 H-16 internal ESAC 250/IX vertical-cell load: 8 x SD 250 thick-walled fragmentation bombs hung nose-up vertically. TM 9-1985-2.",
+      "stations": [
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            1.35,
+            -0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            0.45,
+            -0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            -0.45,
+            -0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            -1.35,
+            -0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            1.35,
+            0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            0.45,
+            0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            -0.45,
+            0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        },
+        {
+          "store": "sd-250",
+          "count": 1,
+          "position": [
+            -1.35,
+            0.5,
+            1.25
+          ],
+          "internal": true,
+          "rackStyle": "esac-250-ix",
+          "bayGroup": "vertical-cell",
+          "orientation": "vertical-nose-up"
+        }
       ]
     }
   ]

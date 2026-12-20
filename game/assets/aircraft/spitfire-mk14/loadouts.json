@@ -5,7 +5,19 @@
       "releaseMode": "single",
       "source": "Spitfire F Mk XIVe fighter-bomber fit: one 500 lb British MC bomb on the centre-section carrier beneath the fuselage. The XIVe added one 250 lb bomb under each wing to the earlier XIVc's single 500 lb centreline load; no 250 lb store is in the shared store library, so only the cited centreline 500 lb is offered. Station is a body-frame estimate (origin at the CoG, +X forward, +Y right, +Z down) on the wing centre section.",
       "stations": [
-        { "store": "uk-mc-500", "count": 1, "position": [0.4, 0.0, 1.05], "internal": false }
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.4,
+            0.0,
+            1.05
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -13,9 +25,45 @@
       "releaseMode": "pairs",
       "source": "Spitfire F Mk XIVe tactical fighter-bomber fit: one 500 lb MC bomb on the centreline plus two 250 lb MC bombs under the wings (y = +/-1.8 m). Body-frame estimates.",
       "stations": [
-        { "store": "uk-mc-250", "count": 1, "position": [0.35, -1.80, 0.95], "internal": false },
-        { "store": "uk-mc-250", "count": 1, "position": [0.35, 1.80, 0.95], "internal": false },
-        { "store": "uk-mc-500", "count": 1, "position": [0.4, 0.0, 1.05], "internal": false }
+        {
+          "store": "uk-mc-250",
+          "count": 1,
+          "position": [
+            0.35,
+            -1.8,
+            0.95
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-250",
+          "count": 1,
+          "position": [
+            0.35,
+            1.8,
+            0.95
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [
+            0.4,
+            0.0,
+            1.05
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -23,7 +71,19 @@
       "releaseMode": "single",
       "source": "Spitfire F Mk XIVe escort/sweep range fit: one 45 imp gal (205 L) drop tank on the centreline shackle. Body-frame estimate.",
       "stations": [
-        { "store": "tank-45imp", "count": 1, "position": [0.35, 0.0, 1.05], "internal": false }
+        {
+          "store": "tank-45imp",
+          "count": 1,
+          "position": [
+            0.35,
+            0.0,
+            1.05
+          ],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -31,7 +91,19 @@
       "releaseMode": "single",
       "source": "Spitfire F Mk XIVe long-range fit: one 90 imp gal (409 L) conformal belly slipper tank. Body-frame estimate.",
       "stations": [
-        { "store": "tank-90imp-slipper", "count": 1, "position": [0.30, 0.0, 1.00], "internal": false }
+        {
+          "store": "tank-90imp-slipper",
+          "count": 1,
+          "position": [
+            0.3,
+            0.0,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "raf-slipper-flush",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

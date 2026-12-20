@@ -1,0 +1,36 @@
+{
+  "aircraftId": "fw190-d9",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "ez42",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "dive",
+  "defaultFuze": "Instant",
+  "rackProfile": "etc-503",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 12.0,
+    "maxForwardDeg": 15.0,
+    "trailMaxMrad": 150.0
+  },
+  "station": {
+    "eyeBody": [
+      -0.2,
+      0.0,
+      -0.783
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": null
+}

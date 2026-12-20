@@ -5,7 +5,19 @@
       "releaseMode": "single",
       "source": "Fw 190 A-8 standard range fit: one 300 L drop tank on the wet centreline ETC 501 rack. Fw 190 A-8 Flughandbuch; body-frame estimate.",
       "stations": [
-        { "store": "tank-300l-lw", "count": 1, "position": [0.15, 0.0, 1.00], "internal": false }
+        {
+          "store": "tank-300l-lw",
+          "count": 1,
+          "position": [
+            0.15,
+            0.0,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -13,7 +25,19 @@
       "releaseMode": "single",
       "source": "Fw 190 A-8 Jabo fit: one SC 250 (250 kg) bomb on the centreline ETC 501 rack. Fw 190 A-8 Flughandbuch; body-frame estimate.",
       "stations": [
-        { "store": "sc-250", "count": 1, "position": [0.15, 0.0, 1.00], "internal": false }
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [
+            0.15,
+            0.0,
+            1.0
+          ],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -21,7 +45,19 @@
       "releaseMode": "single",
       "source": "Fw 190 A-8 heavy Jabo fit: one SC 500 (500 kg) bomb on the centreline ETC 501 rack. Fw 190 A-8 Flughandbuch; body-frame estimate.",
       "stations": [
-        { "store": "sc-500", "count": 1, "position": [0.15, 0.0, 1.05], "internal": false }
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            0.15,
+            0.0,
+            1.05
+          ],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -29,8 +65,52 @@
       "releaseMode": "pairs",
       "source": "Fw 190 A-8/R6 (BR 21) anti-bomber fit: two 21 cm WGr 21 mortar-rockets under the wings (y = +/-2.45 m, outboard of main gear). Luftwaffe Reichsverteidigung fit; body-frame estimates.",
       "stations": [
-        { "store": "wgr-21", "count": 1, "position": [0.15, -2.45, 0.85], "internal": false },
-        { "store": "wgr-21", "count": 1, "position": [0.15, 2.45, 0.85], "internal": false }
+        {
+          "store": "wgr-21",
+          "count": 1,
+          "position": [
+            0.15,
+            -2.45,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "wgr21-tube",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "wgr-21",
+          "count": 1,
+          "position": [
+            0.15,
+            2.45,
+            0.85
+          ],
+          "internal": false,
+          "rackStyle": "wgr21-tube",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1xpc500",
+      "releaseMode": "single",
+      "source": "Fw 190 A-8/F-8 Jabo AP load: 1 x PC 500 (500 kg) armor-piercing bomb on centerline ETC 501 rack. TM 9-1985-2.",
+      "stations": [
+        {
+          "store": "pc-500",
+          "count": 1,
+          "position": [
+            0.15,
+            0.0,
+            1.05
+          ],
+          "internal": false,
+          "rackStyle": "etc-501",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

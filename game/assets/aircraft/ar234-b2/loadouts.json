@@ -5,9 +5,45 @@
       "releaseMode": "salvo",
       "source": "Ar 234 B-2 standard bomber load: three SC 500 bombs, one under each engine nacelle and one on the semi-recessed centreline station (the load the KG 76 B-2s used over the Ardennes and at Remagen). Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down); all three are external and carry drag while attached. Derived from the drawing's under-nacelle bomb/rack and the bottom-plan centreline cradle; the airframe itself is the bare model.",
       "stations": [
-        { "store": "sc-500", "count": 1, "position": [-0.10, 0.0, 1.05], "internal": false },
-        { "store": "sc-500", "count": 1, "position": [0.00, -2.00, 0.95], "internal": false },
-        { "store": "sc-500", "count": 1, "position": [0.00, 2.00, 0.95], "internal": false }
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            -0.1,
+            0.0,
+            1.05
+          ],
+          "internal": false,
+          "rackStyle": "etc-504",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            0.0,
+            -2.0,
+            0.95
+          ],
+          "internal": false,
+          "rackStyle": "etc-503",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            0.0,
+            2.0,
+            0.95
+          ],
+          "internal": false,
+          "rackStyle": "etc-503",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -15,8 +51,32 @@
       "releaseMode": "pairs",
       "source": "Ar 234 B-2 light bomber/reconnaissance-strike load: two SC 500 bombs under the engine nacelles, centreline station empty. Body-frame estimates as above; both external.",
       "stations": [
-        { "store": "sc-500", "count": 1, "position": [0.00, -2.00, 0.95], "internal": false },
-        { "store": "sc-500", "count": 1, "position": [0.00, 2.00, 0.95], "internal": false }
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            0.0,
+            -2.0,
+            0.95
+          ],
+          "internal": false,
+          "rackStyle": "etc-503",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "sc-500",
+          "count": 1,
+          "position": [
+            0.0,
+            2.0,
+            0.95
+          ],
+          "internal": false,
+          "rackStyle": "etc-503",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -24,7 +84,19 @@
       "releaseMode": "single",
       "source": "Ar 234 B-2 heavy single-bomb fit: one SC 1000 (1,000 kg) 'Hermann' bomb on the semi-recessed centreline ETC 504 rack. Ar 234 B-2 Flughandbuch; body-frame estimate.",
       "stations": [
-        { "store": "sc-1000", "count": 1, "position": [-0.10, 0.0, 1.15], "internal": false }
+        {
+          "store": "sc-1000",
+          "count": 1,
+          "position": [
+            -0.1,
+            0.0,
+            1.15
+          ],
+          "internal": false,
+          "rackStyle": "etc-504",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]
