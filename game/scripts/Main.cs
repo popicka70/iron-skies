@@ -808,6 +808,9 @@ public partial class Main : Node3D
         (_obstacles as IDisposable)?.Dispose();
         _headTrackingReceiver.Dispose();
         _terrain?.SetVolumetricCloudBuffer(null, false);
+        _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);
+        _aircraftVisibility?.SetVolumetricCloudBuffer(null, false);
+        _detonationFx?.SetVolumetricCloudBuffer(null, false);
         _terrain?.SetVolumetricCloudShadowMap(default, force: true);
         _volumetricClouds?.DisposeGpuResources();
         if (!_mapEditorShowcase)

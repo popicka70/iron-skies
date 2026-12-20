@@ -32,6 +32,8 @@ public sealed partial class AircraftVisibilityFx : Node3D
     private static readonly StringName ParamFogColor = new("fog_color");
     private static readonly StringName ParamNightFactor = new("night_factor");
     private static readonly StringName ParamOvercastFactor = new("overcast_factor");
+    private static readonly StringName ParamCloudVolEnabled = new("cloud_vol_enabled");
+    private static readonly StringName ParamCloudVolTex = new("cloud_vol_tex");
 
     private MultiMesh _silMm = null!;
     private MultiMeshInstance3D _silNode = null!;
@@ -49,6 +51,8 @@ public sealed partial class AircraftVisibilityFx : Node3D
     private readonly float[] _shadowBuffer = new float[MaxAircraft * FloatsPerInstance];
 
     private bool _built;
+    private Texture2D? _volumetricCloudTex;
+    private bool _volumetricCloudActive;
     private int _silCount;
     private int _glintCount;
     private int _shadowCount;
@@ -99,6 +103,7 @@ public sealed partial class AircraftVisibilityFx : Node3D
             Shader = shadowShader,
             RenderPriority = 0,
         };
+        ApplyCloudOverlayToShadowMaterial();
 
         ArrayMesh silMesh = BuildSilhouetteMesh();
         ArrayMesh glintMesh = BuildUnitQuadMesh(horizontal: false, halfExtent: 0.5f);
@@ -107,6 +112,33 @@ public sealed partial class AircraftVisibilityFx : Node3D
         (_silMm, _silNode) = CreatePool("AircraftSilhouettes", silMesh, _silMat);
         (_glintMm, _glintNode) = CreatePool("AircraftSunGlints", glintMesh, _glintMat);
         (_shadowMm, _shadowNode) = CreatePool("AircraftGroundShadows", shadowMesh, _shadowMat);
+    }
+
+    public void SetVolumetricCloudBuffer(Texture2D? cloudTex, bool active)
+    {
+        bool enable = active && cloudTex is not null;
+        if (_volumetricCloudActive == enable && ReferenceEquals(_volumetricCloudTex, cloudTex))
+        {
+            return;
+        }
+
+        _volumetricCloudTex = cloudTex;
+        _volumetricCloudActive = enable;
+        ApplyCloudOverlayToShadowMaterial();
+    }
+
+    private void ApplyCloudOverlayToShadowMaterial()
+    {
+        if (!_built || _shadowMat is null)
+        {
+            return;
+        }
+
+        _shadowMat.SetShaderParameter(ParamCloudVolEnabled, _volumetricCloudActive ? 1.0f : 0.0f);
+        if (_volumetricCloudActive && _volumetricCloudTex is not null)
+        {
+            _shadowMat.SetShaderParameter(ParamCloudVolTex, _volumetricCloudTex);
+        }
     }
 
     private (MultiMesh Mm, MultiMeshInstance3D Node) CreatePool(

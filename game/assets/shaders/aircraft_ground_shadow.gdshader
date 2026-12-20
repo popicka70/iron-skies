@@ -9,6 +9,8 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabl
 uniform vec3 sky_horizon_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 fog_color = vec3(0.65, 0.72, 0.80);
 
+#include "volumetric_cloud_overlay.gdshaderinc"
+
 varying vec4 v_custom;
 varying vec4 v_color;
 
@@ -57,5 +59,6 @@ void fragment() {
 	// Cool ambient-lit ground shadow tinted subtly toward sky bounce and distance haze.
 	vec3 shadow_col = vec3(0.045, 0.055, 0.070) + sky_horizon_color * 0.04;
 	ALBEDO = mix(shadow_col, fog_color * 0.35, clamp(v_color.a, 0.0, 0.6));
+	apply_volumetric_cloud_overlay_unshaded(SCREEN_UV, ALBEDO);
 	ALPHA = alpha;
 }

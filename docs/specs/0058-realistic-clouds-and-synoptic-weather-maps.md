@@ -34,7 +34,7 @@ Elevate Iron Skies' clouds and continental weather maps from clean baseline volu
    - Fetch 5 gridded ERA5 synoptic snapshots (63 points each) into `data/weather/era5_synoptic_patterns.json` (CC BY 4.0).
    - Fetch and clip Natural Earth 110 m land polygons covering Europe + North Africa into `data/weather/europe_coastlines_ne110m.json` (Public Domain).
    - Record all datasets in `docs/assets-and-licensing.md` and pass `--self-test`.
-2. [ ] **Phase 2 — Eliminate transparent ground/river bleed-through over clouds:**
+2. [x] **Phase 2 — Eliminate transparent ground/river bleed-through over clouds:**
    - Extract shared `game/assets/shaders/volumetric_cloud_overlay.gdshaderinc` and reuse it in `water_plane.gdshader`, `river.gdshader` (plus matching fog uniforms + `fog_disabled`), `flood_water.gdshader`, `aircraft_ground_shadow.gdshader`, and `detonation_crater.gdshader`.
    - Bind live `cloud_vol_tex` / `cloud_vol_enabled` across terrain/sea/rivers (`TerrainWorld.Materials.cs`), flood water (`DamReservoirAndFloodRenderer`), aircraft ground shadows (`AircraftVisibilityFx`), and craters (`DetonationFxSystem`).
    - Verify with `--globe` capture above Normandy clouds over rivers (`build/gates/phase2-river-check.jpg`).

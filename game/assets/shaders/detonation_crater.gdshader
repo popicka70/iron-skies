@@ -15,6 +15,8 @@ uniform float sun_energy = 1.4;
 uniform vec3 sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 sky_top : source_color = vec3(0.15, 0.32, 0.62);
 
+#include "volumetric_cloud_overlay.gdshaderinc"
+
 varying vec4 v_custom;
 varying vec3 v_tangent_x;
 varying vec3 v_tangent_y;
@@ -140,5 +142,6 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = albedo * light;
+	apply_volumetric_cloud_overlay_unshaded(SCREEN_UV, ALBEDO);
 	ALPHA = clamp(alpha, 0.0, 0.94);
 }

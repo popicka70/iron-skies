@@ -410,6 +410,7 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter("normal_a", fine);
         material.SetShaderParameter("normal_b", broad);
         ApplyWaterEnvironment(material);
+        ApplySeaVolumetricCloudUniforms(material);
         ApplyWaterOrtho(material);
         ApplyRiverOrigin(material);
         if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
@@ -579,13 +580,17 @@ public sealed partial class TerrainWorld : Node3D
         {
             ApplySeaFogUniforms(_seaMaterial);
         }
+        if (_riverMaterial is not null)
+        {
+            ApplySeaFogUniforms(_riverMaterial);
+        }
     }
 
     /// <summary>
     /// Binds the half-res volumetric cloud radiance/transmittance buffer (<c>PreTransparent</c>)
-    /// onto the transparent sea plane (<c>water_plane.gdshader</c>) so clouds in front of the
-    /// ocean (in-cloud, low storm fronts, and above-cloud sea of clouds over water) are never
-    /// overwritten by the transparent water pass.
+    /// onto the transparent sea plane (<c>water_plane.gdshader</c>) and river surfaces
+    /// (<c>river.gdshader</c>) so clouds in front of water (in-cloud, low storm fronts, and
+    /// above-cloud sea of clouds) are never overwritten by transparent water passes.
     /// </summary>
     public void SetVolumetricCloudBuffer(Texture2D? cloudTex, bool active)
     {
@@ -600,6 +605,10 @@ public sealed partial class TerrainWorld : Node3D
         if (_seaMaterial is not null)
         {
             ApplySeaVolumetricCloudUniforms(_seaMaterial);
+        }
+        if (_riverMaterial is not null)
+        {
+            ApplySeaVolumetricCloudUniforms(_riverMaterial);
         }
     }
 
@@ -648,14 +657,17 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter(ParamSunEnergy, _sunEnergy);
         material.SetShaderParameter(ParamSkyTop, _skyTop);
         material.SetShaderParameter(ParamSkyHorizon, _skyHorizon);
-        if (material == _seaMaterial)
+        if (material == _seaMaterial || material == _riverMaterial)
         {
             material.SetShaderParameter(ParamSkySolarHorizon, _skySolarHorizon);
             material.SetShaderParameter(ParamSkyAntiSolarHorizon, _skyAntiSolarHorizon);
             material.SetShaderParameter(ParamFogLightColor, _fogLightColor);
             material.SetShaderParameter(ParamLowSunWeight, _lowSunWeight);
             material.SetShaderParameter(ParamOvercastWeight, _overcastWeight);
-            material.SetShaderParameter(ParamGlobeOuterM, (float)_outerViewMeters);
+            if (material == _seaMaterial)
+            {
+                material.SetShaderParameter(ParamGlobeOuterM, (float)_outerViewMeters);
+            }
             ApplySeaFogUniforms(material);
         }
     }

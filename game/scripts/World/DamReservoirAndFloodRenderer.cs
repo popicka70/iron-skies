@@ -20,6 +20,8 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
     private static readonly StringName ParamTimeSec = "time_sec";
     private static readonly StringName ParamSunDir = "sun_dir";
     private static readonly StringName ParamSunColor = "sun_color";
+    private static readonly StringName ParamCloudVolEnabled = "cloud_vol_enabled";
+    private static readonly StringName ParamCloudVolTex = "cloud_vol_tex";
 
     private sealed class DamEntry
     {
@@ -50,7 +52,38 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
     private ShaderMaterial? _calmMaterial;
     private ShaderMaterial? _floodMaterial;
     private ShaderMaterial? _waterfallMaterial;
+    private Texture2D? _volumetricCloudTex;
+    private bool _volumetricCloudActive;
     private double _elapsedSec;
+
+    internal void SetVolumetricCloudBuffer(Texture2D? cloudTex, bool active)
+    {
+        bool enable = active && cloudTex is not null;
+        if (_volumetricCloudActive == enable && ReferenceEquals(_volumetricCloudTex, cloudTex))
+        {
+            return;
+        }
+
+        _volumetricCloudTex = cloudTex;
+        _volumetricCloudActive = enable;
+        ApplyVolumetricCloudBuffer(_calmMaterial);
+        ApplyVolumetricCloudBuffer(_floodMaterial);
+        ApplyVolumetricCloudBuffer(_waterfallMaterial);
+    }
+
+    private void ApplyVolumetricCloudBuffer(ShaderMaterial? material)
+    {
+        if (material is null)
+        {
+            return;
+        }
+
+        material.SetShaderParameter(ParamCloudVolEnabled, _volumetricCloudActive ? 1.0f : 0.0f);
+        if (_volumetricCloudActive && _volumetricCloudTex is not null)
+        {
+            material.SetShaderParameter(ParamCloudVolTex, _volumetricCloudTex);
+        }
+    }
 
     internal int ActiveDamCount => _dams.Length;
 
@@ -651,6 +684,9 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
         _waterfallMaterial = new ShaderMaterial { Shader = shader };
         _waterfallMaterial.SetShaderParameter("waterfall_mode", 1.0f);
         _waterfallMaterial.SetShaderParameter("turbulence", 1.0f);
+        ApplyVolumetricCloudBuffer(_calmMaterial);
+        ApplyVolumetricCloudBuffer(_floodMaterial);
+        ApplyVolumetricCloudBuffer(_waterfallMaterial);
     }
 
     private void ClearMeshes()

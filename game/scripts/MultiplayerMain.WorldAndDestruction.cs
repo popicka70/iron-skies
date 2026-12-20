@@ -346,7 +346,12 @@ public sealed partial class MultiplayerMain : Node3D
             renderOrigin: _renderOrigin,
             outerRangeProvider: () => _viewRange?.OuterMeters ?? TerrainWorld.DefaultViewRangeMeters,
             structures: _structures,
-            clutter: _groundClutter);
+            clutter: _groundClutter)
+        {
+            DamHydrology = _damHydrologyRenderer,
+            AircraftVisibility = _aircraftVisibility,
+            DetonationFx = _detonationFx,
+        };
 
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,

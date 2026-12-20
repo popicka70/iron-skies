@@ -71,18 +71,13 @@ uniform float lightning_water_flash = 0.0;
 uniform float rain_ripple_time = 0.0;
 
 #include "cloud_shadow_map.gdshaderinc"
+#include "volumetric_cloud_overlay.gdshaderinc"
 // Dynamic sun-projected cumulus cloud shadows (legacy fallback when
 // cloud_shadow_map_enabled < 0.5; 0.0 = strictly off / zero ALU).
 uniform float cloud_shadow_strength = 0.0;
 uniform float cloud_shadow_coverage = 0.0;
 uniform float cloud_shadow_softness = 0.14;
 uniform vec2 cloud_shadow_offset = vec2(0.0);
-
-// PreTransparent volumetric 3D cloud buffer (RGB = inscattered radiance, A = transmittance).
-// Composited after distance fog so clouds in front of the ocean (in-cloud, storms, and
-// above-cloud flight over water) are never overwritten by the transparent water pass.
-uniform sampler2D cloud_vol_tex : filter_linear, repeat_disable;
-uniform float cloud_vol_enabled = 0.0;
 
 varying vec3 world_pos;
 varying vec2 source_pos;
@@ -580,16 +575,7 @@ void fragment() {
         EMISSION = mix(EMISSION, env_fog_col, env_fog);
     }
 
-    if (cloud_vol_enabled > 0.5) {
-        vec4 vc = texture(cloud_vol_tex, SCREEN_UV);
-        float vc_t = clamp(vc.a, 0.0, 1.0);
-        // Physical Beer-Lambert guard against Godot's fallback white texture (1,1,1,1):
-        // full sky transmittance (>= 0.9995) cannot simultaneously carry RGB sum > 2.5.
-        if (!(vc_t >= 0.9995 && (vc.r + vc.g + vc.b) > 2.5)) {
-            ALBEDO *= vc_t;
-            EMISSION = EMISSION * vc_t + max(vc.rgb, vec3(0.0));
-        }
-    }
+    apply_volumetric_cloud_overlay(SCREEN_UV, ALBEDO, EMISSION);
 
     ALPHA = alpha;
     if (lod_debug) {

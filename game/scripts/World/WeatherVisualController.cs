@@ -113,6 +113,9 @@ internal sealed class WeatherVisualController
     }
 
     public bool ForceDisableVolumetricFog { get; set; }
+    internal DamReservoirAndFloodRenderer? DamHydrology { get; set; }
+    public AircraftVisibilityFx? AircraftVisibility { get; set; }
+    public DetonationFxSystem? DetonationFx { get; set; }
     public WeatherSample? LatestSample => _latestSample;
     public WeatherVisualParams LatestVisual => _latestVisual;
     public WorldSurfaceWeatherState LatestSurfaceWeather => _latestSurfaceWeather;
@@ -214,7 +217,7 @@ internal sealed class WeatherVisualController
                     camera,
                     GraphicsQualityApplier.CloudQuality(currentPreset, camera.GetViewport()));
                 _volumetricClouds.SyncPublishedTexturesOnMainThread();
-                _terrain.SetVolumetricCloudBuffer(
+                ApplyVolumetricCloudBuffer(
                     _volumetricClouds.CloudBufferTexture,
                     _volumetricClouds.IsRenderingActiveClouds);
                 VolumetricCloudShadowBinding shadowBinding = _volumetricClouds.GetPublishedShadowBinding(
@@ -243,7 +246,7 @@ internal sealed class WeatherVisualController
             }
             else if (_volumetricClouds is not null)
             {
-                _terrain.SetVolumetricCloudBuffer(null, false);
+                ApplyVolumetricCloudBuffer(null, false);
                 ApplyVolumetricShadowBindings(default);
             }
 
@@ -476,7 +479,7 @@ internal sealed class WeatherVisualController
                 GraphicsQualityApplier.CloudQuality(currentPreset, camera.GetViewport()),
                 forceReset: force);
             _volumetricClouds.SyncPublishedTexturesOnMainThread();
-            _terrain.SetVolumetricCloudBuffer(
+            ApplyVolumetricCloudBuffer(
                 _volumetricClouds.CloudBufferTexture,
                 _volumetricClouds.IsRenderingActiveClouds);
             VolumetricCloudShadowBinding shadowBinding = _volumetricClouds.GetPublishedShadowBinding(
@@ -501,7 +504,7 @@ internal sealed class WeatherVisualController
         }
         else
         {
-            _terrain.SetVolumetricCloudBuffer(null, false);
+            ApplyVolumetricCloudBuffer(null, false);
             ApplyVolumetricShadowBindings(default, force: force);
             _smoothedLocalSunTrans = 1.0f;
         }
@@ -573,6 +576,14 @@ internal sealed class WeatherVisualController
                 _environment.FogSkyAffect,
                 _environment.FogAerialPerspective);
         }
+    }
+
+    private void ApplyVolumetricCloudBuffer(Texture2D? cloudTex, bool active)
+    {
+        _terrain.SetVolumetricCloudBuffer(cloudTex, active);
+        DamHydrology?.SetVolumetricCloudBuffer(cloudTex, active);
+        AircraftVisibility?.SetVolumetricCloudBuffer(cloudTex, active);
+        DetonationFx?.SetVolumetricCloudBuffer(cloudTex, active);
     }
 
     private void ApplyVolumetricShadowBindings(in VolumetricCloudShadowBinding binding, bool force = false)
