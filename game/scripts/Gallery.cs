@@ -7,11 +7,10 @@ using IronSkies.Game.World;
 namespace IronSkies.Game;
 
 /// <summary>
-/// Interactive showroom for every shipped aircraft (all 26 flyable WW2 types).
+/// Interactive showroom for every shipped aircraft (all 27 flyable WW2 types).
 /// Orbit with the right mouse button, zoom with the wheel, switch lighting presets
 /// (Midday / Golden Hour / Night), step inside any hero 3D cockpit (V), run the living
 /// exterior demo (Space), cycle flaps (F) and landing gear (G), and save snapshots to disk.
-///
 /// Preserves the scripted batch snapshot mode used by
 /// <c>tools/capture_aircraft_snapshots.sh</c> bit-for-bit when invoked without the new
 /// showroom flags:
@@ -51,6 +50,7 @@ public sealed partial class Gallery : Node3D
         new("p51d-25", "P-51D-25 Mustang", "North American P-51D-25 Mustang"),
         new("fw190-a8", "Fw 190 A-8", "Focke-Wulf Fw 190 A-8"),
         new("fw190-d9", "Fw 190 D-9", "Focke-Wulf Fw 190 D-9"),
+        new("p47b", "P-47B Thunderbolt", "Republic P-47B Thunderbolt"),
         new("p47d-25", "P-47D-25 Thunderbolt", "Republic P-47D-25-RE Thunderbolt"),
         new("typhoon-1b", "Typhoon Mk Ib", "Hawker Typhoon Mk Ib"),
         new("tempest-v", "Tempest V", "Hawker Tempest V"),

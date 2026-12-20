@@ -134,7 +134,7 @@ public static class FleetExteriorKinematicsModel
             or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
-            or "mosquito-fb6" or "p38j" or "p47d-25" or "p51d-25"
+            or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
             or "spitfire-mk14" or "tempest-v" or "typhoon-1b" => true,
         _ => false,
     };
@@ -504,6 +504,20 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: W(0.457f, -2.430f, -1.844f, 0.950f),
         thirdWheel: W(0.343f, 0.0f, -1.958f, -1.750f));
 
+    // Republic P-47B Thunderbolt (razorback, CoG-origin datum, hinged/fixed early canopy -> travel = 0)
+    private static readonly KinematicsProfile ProfileP47b = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9639f, -0.098f, 0.2476f),
+        elevatorLeft: H(0.9981f, 0.0105f, -0.0607f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.425f, -2.350f, -1.597f, -0.640f),
+        thirdWheel: W(0.172f, 0.0f, -0.589f, 5.619f));
+
     // Republic P-47D-25 Thunderbolt (single canopy mesh, no separate CanopyHood -> travel = 0)
     private static readonly KinematicsProfile ProfileP47d = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
@@ -611,6 +625,7 @@ public static class FleetExteriorKinematicsModel
         "me262-a1a" => ProfileMe262,
         "mosquito-fb6" => ProfileMosquito,
         "p38j" => ProfileP38j,
+        "p47b" => ProfileP47b,
         "p47d-25" => ProfileP47d,
         "p51d-25" => ProfileP51d,
         "spitfire-mk14" => ProfileSpitfireMk14,

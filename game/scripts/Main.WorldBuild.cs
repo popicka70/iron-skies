@@ -750,7 +750,7 @@ public partial class Main : Node3D
         "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
             or "ar234-b2" or "me262-a1a" => "spitfire-mk9",
         "p51d-25" => "fw190-a8",
-        "p47d-25" => "bf109-g6",
+        "p47b" or "p47d-25" => "bf109-g6",
         "typhoon-1b" => "fw190-a8",
         "tempest-v" => "fw190-a8",
         "spitfire-mk14" => "fw190-a8",

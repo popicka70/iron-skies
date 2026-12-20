@@ -19,7 +19,7 @@ public static class FleetExhaustAndPropModel
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
 
@@ -210,7 +210,7 @@ public static class FleetExhaustAndPropModel
         // Single-engine Allied fighters
         "spitfire-mk14" => new(true, 1, 5, 1.590f, 0.115f, 0.0f, 0.510f, 2750.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false),
         "p51d-25" => new(true, 1, 4, 1.900f, 0.112f, 0.0f, 0.479f, 3000.0f, SpitfireBladeColor, UsaafTipColor, 1.0f, false),
-        "p47d-25" => new(true, 1, 4, 1.855f, 0.115f, 0.0f, 0.500f, 2700.0f, SpitfireBladeColor, UsaafTipColor, 1.0f, false),
+        "p47b" or "p47d-25" => new(true, 1, 4, 1.855f, 0.115f, 0.0f, 0.500f, 2700.0f, SpitfireBladeColor, UsaafTipColor, 1.0f, false),
         "tempest-v" => new(true, 1, 4, 2.135f, 0.105f, 0.0f, 0.274f, 3700.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false),
         "typhoon-1b" => new(true, 1, 3, 2.135f, 0.105f, 0.0f, 0.274f, 3700.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false),
 
@@ -361,7 +361,7 @@ public static class FleetExhaustAndPropModel
             MerlinBlueOrangeCore, MerlinBlueOrangeTip, 1.10f, 1.05f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f),
 
         // Single-engine radial fighters
-        "p47d-25" => new(true, ExhaustTopology.RadialSideStubs, 1, 180.0f, 450.0f, 2700.0f,
+        "p47b" or "p47d-25" => new(true, ExhaustTopology.RadialSideStubs, 1, 180.0f, 450.0f, 2700.0f,
             RadialFlameCore, RadialFlameTip, 1.05f, 1.15f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.6f),
         "fw190-a8" => new(true, ExhaustTopology.RadialSideStubs, 1, 180.0f, 450.0f, 2700.0f,
             RadialFlameCore, RadialFlameTip, 1.00f, 1.10f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.6f),
@@ -659,6 +659,7 @@ public static class FleetExhaustAndPropModel
             case "spitfire-mk9": hubs[0] = new(0.0f, 0.230f, -3.834f); return 1;
             case "spitfire-mk14": hubs[0] = new(0.0f, 0.150f, -4.380f); return 1;
             case "p51d-25": hubs[0] = new(0.0f, -0.057f, -4.217f); return 1;
+            case "p47b": hubs[0] = new(0.0f, 0.000f, -3.040f); return 1;
             case "p47d-25": hubs[0] = new(0.0f, -0.720f, -4.090f); return 1;
             case "bf109-g6": hubs[0] = new(0.0f, 0.060f, -3.145f); return 1;
             case "bf109-k4": hubs[0] = new(0.0f, 0.060f, -3.145f); return 1;
@@ -782,13 +783,12 @@ public static class FleetExhaustAndPropModel
                     ref emitterCounter, dst, count);
 
             // Single-engine radials (lower/side collector stubs behind the cowling)
+            case "p47b":
+                return AppendSymmetricBank(hub, engineIndex, stubsPerSide: 3, xFront: 0.560f, xAft: 0.580f, yFront: -0.560f, yAft: -0.580f,
+                    zFront: 1.35f, zAft: 1.95f, outwardDirX: 0.20f, dirY: -0.04f, lengthM: 0.64f, startHalfW: 0.048f, endHalfW: 0.118f, smokeScale: 1.15f, ref emitterCounter, dst, count);
             case "p47d-25":
-                return AppendSymmetricBank(hub, engineIndex, stubsPerSide: 3,
-                    xFront: 0.672f, xAft: 0.692f, yFront: -0.382f, yAft: -0.382f,
-                    zFront: 0.99f, zAft: 1.47f,
-                    outwardDirX: 0.20f, dirY: -0.04f,
-                    lengthM: 0.64f, startHalfW: 0.048f, endHalfW: 0.118f, smokeScale: 1.15f,
-                    ref emitterCounter, dst, count);
+                return AppendSymmetricBank(hub, engineIndex, stubsPerSide: 3, xFront: 0.672f, xAft: 0.692f, yFront: -0.382f, yAft: -0.382f,
+                    zFront: 0.99f, zAft: 1.47f, outwardDirX: 0.20f, dirY: -0.04f, lengthM: 0.64f, startHalfW: 0.048f, endHalfW: 0.118f, smokeScale: 1.15f, ref emitterCounter, dst, count);
 
             case "fw190-a8":
                 return AppendSymmetricBank(hub, engineIndex, stubsPerSide: 3,
@@ -1170,10 +1170,10 @@ public static class FleetExhaustAndPropModel
                 anchors = new(new(-5.625f, -0.212f, -1.360f), new(5.625f, -0.212f, -1.360f), new(0.0f, 0.100f, 5.090f),
                     new(-2.450f, -0.520f, -1.720f), 0.032f, 0.52f, -11.0f, 175.0f, 33.0f);
                 return true;
+            case "p47b":
+                anchors = new(new(-6.200f, 0.015f, -0.010f), new(6.200f, 0.015f, -0.010f), new(0.0f, 0.225f, 7.350f), new(-4.250f, -0.120f, -0.820f), 0.034f, 0.54f, -11.0f, 175.0f, 33.0f); return true;
             case "p47d-25":
-                anchors = new(new(-6.170f, -0.407f, -1.182f), new(6.170f, -0.407f, -1.182f), new(0.0f, -0.350f, 6.480f),
-                    new(-4.250f, -0.580f, -1.550f), 0.034f, 0.54f, -11.0f, 175.0f, 33.0f);
-                return true;
+                anchors = new(new(-6.170f, -0.407f, -1.182f), new(6.170f, -0.407f, -1.182f), new(0.0f, -0.350f, 6.480f), new(-4.250f, -0.580f, -1.550f), 0.034f, 0.54f, -11.0f, 175.0f, 33.0f); return true;
             case "tempest-v":
                 anchors = new(new(-6.220f, -0.390f, -1.750f), new(6.220f, -0.390f, -1.750f), new(0.0f, 0.159f, 5.650f),
                     new(-2.850f, -0.520f, -2.020f), 0.034f, 0.54f, -11.0f, 175.0f, 33.0f);

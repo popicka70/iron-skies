@@ -151,7 +151,7 @@ public static class AircraftVisibilityModel
 
             // Semi-gloss daylight camouflage + perspex bubble/framed canopies
             "spitfire-mk9" or "spitfire-mk14" or "tempest-v" or "typhoon-1b" => (0.78, 0.24),
-            "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" => (0.76, 0.28),
+            "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "p47b" => (0.76, 0.28),
             "me262-a1a" or "ar234-b2" or "a20g" or "bf110-g4" or "ju52-3m" => (0.74, 0.25),
 
             _ => (0.76, 0.26),

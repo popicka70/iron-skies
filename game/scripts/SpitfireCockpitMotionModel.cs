@@ -411,8 +411,8 @@ public static class SpitfireCockpitMotionModel
         // RAF (7)
         "spitfire-mk9", "spitfire-mk14", "typhoon-1b", "tempest-v",
         "mosquito-fb6", "lancaster-b1", "halifax-b3",
-        // USAAF (9)
-        "p51d-25", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
+        // USAAF (10)
+        "p51d-25", "p47b", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
         // Luftwaffe (10)
         "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2",
@@ -535,7 +535,7 @@ public static class SpitfireCockpitMotionModel
             "spitfire-mk9" or "spitfire-mk14" or "typhoon-1b" or "tempest-v"
                 or "mosquito-fb6" or "lancaster-b1" or "halifax-b3"
                 => CockpitLightingNation.Raf,
-            "p51d-25" or "p47d-25" or "p38j" or "a20g" or "b25j" or "b26b"
+            "p51d-25" or "p47b" or "p47d-25" or "p38j" or "a20g" or "b25j" or "b26b"
                 or "b17g" or "b24j" or "c47"
                 => CockpitLightingNation.UsaAf,
             "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
@@ -593,6 +593,7 @@ public static class SpitfireCockpitMotionModel
             "spitfire-mk9" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk14" => (0.0f, 0.680f, -0.205f),
             "p51d-25" => (0.0f, 0.748f, -0.46f),
+            "p47b" => (0.0f, 1.015f, 1.020f),
             "p47d-25" => (0.0f, 0.455f, 0.06f),
             "typhoon-1b" => (0.0f, 0.660f, 0.27f),
             "tempest-v" => (0.0f, 0.737f, -0.02f),
@@ -639,6 +640,7 @@ public static class SpitfireCockpitMotionModel
             "me262-a1a" => (0.0f, 0.76f, 0.55f),
             // Retain the original P-38 eye for fallback and A/B runs.
             "p38j" => (0.0f, 0.70f, -0.25f),
+            "p47b" => (0.0f, 1.015f, 1.020f),
             _ => (0.0f, 0.72f, -0.05f),
         };
 
@@ -669,6 +671,7 @@ public static class SpitfireCockpitMotionModel
                     FloodSpotAngleDeg: 54.0f, FloodSpotAttenuation: 1.75f);
 
             case "spitfire-mk14":
+            case "p47b":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: ey + 0.075f, BounceZ: ez + 0.12f, BounceRange: 1.55f,
                     FloodX: ex, FloodY: ey - 0.17f, FloodZ: ez - 0.18f, FloodRange: 1.55f,

@@ -40,7 +40,7 @@ public sealed partial class AircraftVisual : Node3D
         "a20g", "b17g", "b24j", "b25j", "b26b",
         "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1",
-        "mosquito-fb6", "p38j", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
 
@@ -65,7 +65,7 @@ public sealed partial class AircraftVisual : Node3D
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
 
@@ -76,7 +76,7 @@ public sealed partial class AircraftVisual : Node3D
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
 
@@ -110,7 +110,7 @@ public sealed partial class AircraftVisual : Node3D
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
 
@@ -478,6 +478,7 @@ public sealed partial class AircraftVisual : Node3D
             "p51d-25" => 9.83f,
             "fw190-a8" => 9.00f,
             "fw190-d9" => 10.20f,
+            "p47b" => 10.67f,
             "p47d-25" => 11.00f,
             "typhoon-1b" => 9.732f,
             "tempest-v" => 10.26f,
