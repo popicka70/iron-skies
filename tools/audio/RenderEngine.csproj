@@ -11,6 +11,7 @@
     <Compile Include="../../game/scripts/EngineSynth.cs" Link="EngineSynth.cs" />
     <Compile Include="../../game/scripts/SpitfireAudioMath.cs" Link="SpitfireAudioMath.cs" />
     <Compile Include="../../game/scripts/SpitfireSoundscapeSynth.cs" Link="SpitfireSoundscapeSynth.cs" />
+    <Compile Include="../../game/scripts/World/DetonationAudioSynth.cs" Link="DetonationAudioSynth.cs" />
     <ProjectReference Include="../../src/IronSkies.FlightModel/IronSkies.FlightModel.csproj" />
   </ItemGroup>
 </Project>
