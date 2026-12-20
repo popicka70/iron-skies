@@ -42,6 +42,7 @@ Documentation is organized into four layers (`L0 -> L3`) by abstraction depth an
 | Document | Role |
 | --- | --- |
 | [`building.md`](building.md) | Build, export templates, packages, CI. |
+| [`RELEASE-NOTES-1.1.md`](RELEASE-NOTES-1.1.md) | Version 1.1 release notes and verification summary. |
 | [`RELEASE-NOTES-1.0.md`](RELEASE-NOTES-1.0.md) | Version 1.0 release notes and verification summary. |
 | [`dedicated-server.md`](dedicated-server.md) | Server package, ports, Docker. |
 | [`multiplayer.md`](multiplayer.md) | Netcode, protocol, load tests. |
