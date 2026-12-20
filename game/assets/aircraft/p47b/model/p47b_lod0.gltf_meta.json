@@ -20,11 +20,12 @@
   },
   "expected_span_m": 12.42,
   "expected_length_m": 10.67,
-  "triangles": 50570,
+  "triangles": 50914,
   "objects": 58,
   "meshes": 38,
   "materials": [
     "airframe",
+    "armour_glass",
     "chrome",
     "cockpit_dark",
     "dark",
