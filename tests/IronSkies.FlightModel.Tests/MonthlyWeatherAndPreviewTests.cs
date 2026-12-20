@@ -357,4 +357,57 @@ public sealed class MonthlyWeatherAndPreviewTests
         Assert.Equal(raw.PrecipitationKind, hover.PrecipitationKind);
         Assert.Equal(raw.TemperatureK - WeatherMapPreviewModel.KelvinOffset, hover.TemperatureC, 10);
     }
+
+    [Fact]
+    public void NaturalEarthCoastlinesAndForecastGeometry_AreCompleteAndFinite()
+    {
+        Assert.Equal(8, WeatherMapPreviewModel.Coastlines.Length);
+        int totalVertices = 0;
+        for (int i = 0; i < WeatherMapPreviewModel.Coastlines.Length; i++)
+        {
+            WeatherMapPolyline poly = WeatherMapPreviewModel.Coastlines[i];
+            Assert.True(poly.Closed);
+            Assert.Equal(0, poly.LatLonPairs.Length % 2);
+            totalVertices += poly.LatLonPairs.Length / 2;
+        }
+        Assert.Equal(454, totalVertices);
+        Assert.Equal(454, EuropeanCoastlinesData.TotalVertexCount);
+
+        (double uOut, double vOut) = WeatherMapPreviewModel.ProjectUnclamped(64.0, 32.0);
+        Assert.True(double.IsFinite(uOut) && double.IsFinite(vOut) && uOut > 1.0 && vOut < 0.0);
+
+        WeatherLoadResult result = LoadFullShippedLibrary();
+        foreach (string name in new[] { "01-atlantic-bomb-cyclone", "06-normandy-overlord-front" })
+        {
+            WeatherPreset preset = result.Library.Resolve(name);
+            WeatherMapPreviewData preview = WeatherMapPreviewModel.BuildPreview(preset);
+
+            Assert.Equal(104, preview.Cols);
+            Assert.Equal(72, preview.Rows);
+            Assert.NotEmpty(preview.FrontCurves);
+            Assert.Contains(preview.FrontCurves, f => f.Kind == SynopticFrontKind.Cold);
+            Assert.Contains(preview.FrontCurves, f => f.Kind == SynopticFrontKind.Warm);
+            Assert.Contains(preview.FrontCurves, f => f.Kind == SynopticFrontKind.Occluded);
+            Assert.NotEmpty(preview.IsobarSegments);
+            Assert.NotEmpty(preview.IsobarLabels);
+            Assert.NotEmpty(preview.WindStreamlines);
+
+            foreach (SynopticFrontCurve fc in preview.FrontCurves)
+            {
+                Assert.True(fc.UvPairs.Length >= 8);
+                foreach (double v in fc.UvPairs) Assert.True(double.IsFinite(v));
+            }
+
+            foreach (WeatherIsobarSegment seg in preview.IsobarSegments)
+            {
+                Assert.True(double.IsFinite(seg.U0) && double.IsFinite(seg.V0) && double.IsFinite(seg.U1) && double.IsFinite(seg.V1));
+            }
+
+            foreach (WeatherWindStreamline sl in preview.WindStreamlines)
+            {
+                Assert.True(sl.UvPairs.Length >= 8 && double.IsFinite(sl.MeanSpeedKnots));
+                foreach (double v in sl.UvPairs) Assert.InRange(v, 0.0, 1.0);
+            }
+        }
+    }
 }

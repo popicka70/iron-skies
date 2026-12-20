@@ -49,8 +49,9 @@ Elevate Iron Skies' clouds and continental weather maps from clean baseline volu
 4. [x] **Phase 4 — Rotating spiraling synoptic weather fields (`IronSkies.FlightModel`):**
    - Added pure-`double`, zero-alloc `SynopticFieldModel` (`SynopticSystem`, `SynopticFieldSample`, `BakeFromRegions`, `EvaluateAt`, `ComputePressureHpa`) integrated into `RegionalWeatherMap` and `WeatherPreset` with zero `NetProtocol.cs` wire-format changes (bit-identical server/client bake from `WeatherRegion[]`).
    - Verified NH CCW/CW Rankine-Ekman wind rotation, logarithmic comma-cloud spirals + warm shield + occluded head + crisp dry slots, zero heap allocations, pure-double IL purity, and `169/169` weather/cloud/synoptic tests green.
-5. [ ] **Phase 5 — Forecast-grade continental weather map UI (`WeatherMapPreview`):**
-   - Integrate Natural Earth coastlines, MSLP isobars, frontal symbols, curved streamlines/barbs, and satellite-style cloud rendering into `WeatherMapPreviewModel` / `WeatherMapPreview`.
+5. [x] **Phase 5 — Forecast-grade continental weather map UI (`WeatherMapPreview`):**
+   - Added Public Domain Natural Earth 110 m polygons (`EuropeanCoastlinesData.cs`, 8 polygons / 454 vertices, `IsClipBoundarySegment`), pure-`double` `WeatherMapForecastGeometry.cs` (logarithmic-spiral cold/warm/occluded fronts, marching-squares 4 hPa MSLP isobars + spaced labels, RK2 curved wind streamlines), `104×72` grid + satellite-style `EvaluateCloudsColor` in `WeatherMapPreviewModel.cs`, and `WeatherMapPreview.ForecastOverlays.cs` (land polygon fill, isobar pills, WMO fronts, streamlines + WMO wind barbs, centered `L`/`H` badges).
+   - Verified visually via `Launcher --open-singleplayer --launcher-shot` across `01-atlantic-bomb-cyclone` (`weather_month=1`: Clouds/Radar/Wind) and `06-normandy-overlord-front` (`weather_month=6`: Clouds) with tightened `SpiralTightness = 1.05 + 0.35 * bestScore`.
 6. [ ] **Phase 6 — Visual & performance verification, wiki delta & release gates:**
    - Capture multi-weather / above-cloud / motion-stability proof set, verify RX 9060 XT `--globe-profile` budgets, update `docs/wiki/weather-and-clouds.md`, and pass full release gates.
 

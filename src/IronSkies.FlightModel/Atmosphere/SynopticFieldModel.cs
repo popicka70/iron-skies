@@ -199,7 +199,7 @@ public static class SynopticFieldModel
                 DeterministicMath.Max(maxWind * 0.95, 8.0 + (1012.0 - centralP) * 0.42),
                 7.0,
                 26.0);
-            double spiralTight = 1.95 + 0.55 * bestScore;
+            double spiralTight = 1.05 + 0.35 * bestScore;
             double coldHeading = 212.0 + 18.0 * DeterministicMath.Sin(centerLat * 0.31 + centerLon * 0.19);
             double warmHeading = 108.0 + 16.0 * DeterministicMath.Cos(centerLat * 0.27 - centerLon * 0.23);
             double occSpan = 1.35 + 0.95 * bestScore;
