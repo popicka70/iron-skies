@@ -1,0 +1,74 @@
+Iron Skies Republic P-47B Thunderbolt model and textures
+========================================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `p47b_lod0.glb`, `p47b_lod1.glb`,
+   `p47b_lod2.glb`, and `art/aircraft/p47b/p47b.blend` is adapted from:
+
+     "P47" (`p47.glb`, 3ds Max VRML97 `P47.WRL`) by manilov.ap
+     Source: Sketchfab `30002b04d490465b90c7ecbfe01e0f52`
+     Local reference: `art/reference-models/p47b-manilov/source/p47.glb`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'P47' by manilov.ap
+   (Sketchfab 30002b04d490465b90c7ecbfe01e0f52) under Creative Commons Attribution
+   4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_p47b.py`):
+   stripped all 37 third-party materials, all 21 embedded JPEG textures, and the
+   `Group01` Poser pilot placeholder; converted coordinates from
+   `P47.WRL.cleaner.materialmerger.gles` (`-X, -Y, +Z`) and aligned to the
+   Iron Skies Republic P-47B Thunderbolt datum (`12.420 m` wingspan, `10.670 m`
+   length — authentic 8-inch shorter nose than P-47C/D, physical CoG origin,
+   `Z = 0.000 m` thrust line, `3.710 m` 4-blade Curtiss Electric propeller,
+   gear ground contacts matching `aircraft.json` at `Z = -2.022 m` main and
+   `-0.761 m` tail, and 8x .50 M2 wing gun muzzles at `Tube05`/`Tube07` tips);
+   preserved authentic P-47B razorback turtledeck spine, horse-collar cowling
+   with chin intercooler/oil-cooler vanes, exposed 18-cylinder Pratt & Whitney
+   R-2800-21 radial engine, side intercooler gills & wastegates, ventral GE C-1
+   turbosupercharger shroud, elliptical wings with carved Interior Green main
+   wheel wells (ribs, retract jacks, brass lines), all-metal early P-47B
+   elevators and horn-balanced rudder (no dorsal fin fillet), tall dorsal radio
+   mast + wire, port wing L-pitot, and articulated main/tail undercarriage;
+   sliced `FuselageFront` / `FuselageCenter` / `FuselageRear` with
+   `DATA_TRANSFER` boundary normals and sliced hinged `FlapL/R` with capped
+   coves alongside separated `AileronL/R`, `ElevatorL/R`, and `Rudder`; built a
+   watertight symmetric razorback `Canopy` shell aligned to `p47b_cockpit.glb`
+   plus `CanopyHood` and `CanopyFrameLegacy` (exterior birdcage framing, flat
+   armoured windscreen, rear quarter window frames, exterior cockpit tub, N-3B
+   gunsight, armour bulkhead, and seated early-1943 USAAF pilot); decimated to
+   LOD0 / LOD1 / LOD2 and repacked into an original 4K UV atlas.
+
+2. Original 4K procedural PBR textures, imposter, and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`p47b_paint_albedo.png`,
+   `p47b_camo_normal.png`, `p47b_camo_orm.png`, `p47b_camo_ao.png` and their
+   extracted GLB images), `imposter.png`, and `tools/blender/build_p47b_skin.py`
+   are 100% original Iron Skies assets and are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   Skin artwork depicts a Spring 1943 USAAF 8th Air Force Republic P-47B-RE
+   Thunderbolt (61st Fighter Squadron / 56th Fighter Group, Horsham St. Faith,
+   UK, May 1943, squadron codes `HV-M`, serial `41-5938`) in USAAF Olive Drab
+   41 over Neutral Gray 43 undersides, matte dark OD nose anti-glare deck,
+   Spring 1943 ETO white 24-inch cowling identification ring and white tail
+   stripes, authentic May 1942 - June 1943 USAAF white five-point star on
+   Insignia Blue disc national insignia (without side bars), all-metal
+   stressed-skin Republic Alclad 24S-T panel seams, flush rivets, Dzus cowl
+   fasteners, wing gun-bay doors, `NO STEP` walkways, .50-cal cordite scorch,
+   and R-2800-21 / GE C-1 turbo exhaust & oil weathering; no third-party
+   textures or photographs ship.
+
+3. Hero Razorback Cockpit (`p47b_cockpit.glb`, Protected — ADR-0015):
+   `p47b_cockpit.glb`, `p47b_cockpit_parts.json`,
+   `art/aircraft/p47b/cockpit_geometry.toml`, and
+   `tools/blender/build_p47b_cockpit.py` are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   `p47b_cockpit.glb` is 100% original procedural geometry and PBR textures
+   fitted watertight inside the P-47B razorback canopy/fuselage BVHs, featuring
+   birdcage framing, flat armoured windscreen, rear quarter glazing, armour
+   bulkhead, N-3B reflector sight, corrugated metal floor, and live
+   `Fit.Thunderbolt` USAAF R-2800-21 instrumentation. USAAF manuals and
+   photographs are layout references, not texture inputs; cockpit labels
+   rasterize Pillow's CC0 Aileron Regular font.
