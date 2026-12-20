@@ -46,8 +46,9 @@ Elevate Iron Skies' clouds and continental weather maps from clean baseline volu
      - `calm --no-clouds`: `render-gpu` p50/p95 `3.595 / 3.726 ms`, `frame` p50/p95 `3.692 / 3.995 ms` (1,898 samples).
      - `calm` early-out: `render-gpu` p50/p95 `3.615 / 3.743 ms` (**`+0.020 ms` p50 / `+0.017 ms` p95** — within `<= +0.02 ms` budget).
      - `06-normandy-overlord-front`: `render-gpu` p50/p95 `5.430 / 5.661 ms` (**`+1.835 ms` p50 / `+1.935 ms` p95** — within `<= +2.00 ms` budget), `frame` p50/p95 `5.576 / 6.020 ms` (1,250 samples).
-4. [ ] **Phase 4 — Rotating spiraling synoptic weather fields (`IronSkies.FlightModel`):**
-   - Add deterministic cyclone spiral/comma-cloud, frontal-band, dry-slot, and anticyclonic wind-rotation modeling to `RegionalWeatherMap` / presets while preserving zero allocations and `NetProtocol` parity.
+4. [x] **Phase 4 — Rotating spiraling synoptic weather fields (`IronSkies.FlightModel`):**
+   - Added pure-`double`, zero-alloc `SynopticFieldModel` (`SynopticSystem`, `SynopticFieldSample`, `BakeFromRegions`, `EvaluateAt`, `ComputePressureHpa`) integrated into `RegionalWeatherMap` and `WeatherPreset` with zero `NetProtocol.cs` wire-format changes (bit-identical server/client bake from `WeatherRegion[]`).
+   - Verified NH CCW/CW Rankine-Ekman wind rotation, logarithmic comma-cloud spirals + warm shield + occluded head + crisp dry slots, zero heap allocations, pure-double IL purity, and `169/169` weather/cloud/synoptic tests green.
 5. [ ] **Phase 5 — Forecast-grade continental weather map UI (`WeatherMapPreview`):**
    - Integrate Natural Earth coastlines, MSLP isobars, frontal symbols, curved streamlines/barbs, and satellite-style cloud rendering into `WeatherMapPreviewModel` / `WeatherMapPreview`.
 6. [ ] **Phase 6 — Visual & performance verification, wiki delta & release gates:**

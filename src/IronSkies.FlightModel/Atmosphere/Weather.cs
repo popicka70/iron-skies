@@ -231,6 +231,10 @@ public sealed class WeatherPreset
 
     /// <summary>Regional weather cells blended on top of the baseline preset.</summary>
     public IReadOnlyList<WeatherRegion> Regions => RegionalMap.Regions;
+    public IReadOnlyList<SynopticSystem> SynopticSystems => RegionalMap.SynopticSystems;
+
+    public double SamplePressureHpa(double latDeg, double lonDeg, double simTimeSec = 0.0) =>
+        RegionalMap.SamplePressureHpa(latDeg, lonDeg, simTimeSec);
 
     /// <summary>True when the preset carries one or more spatial <see cref="WeatherRegion"/> cells.</summary>
     public bool HasRegions => RegionalMap.Regions.Count > 0;
