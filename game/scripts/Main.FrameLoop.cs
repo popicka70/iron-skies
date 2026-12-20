@@ -318,6 +318,11 @@ public partial class Main : Node3D
             return;
         }
 
+        if (!TickQuitAndGlobeProfile(delta))
+        {
+            return;
+        }
+
         if (_injectStallMs > 0.0 && !_injectStallFired)
         {
             if (_injectStallStartTs == 0L)
