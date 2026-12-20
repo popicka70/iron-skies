@@ -171,6 +171,38 @@ public sealed class BombingSpecLoaderTests
     }
 
     [Fact]
+    public void StoreValidation_VisualKopfringAndLugSpacing_AllowZeroAndRejectNegative()
+    {
+        const string zeroJson = """
+        {
+          "stores": [
+            {
+              "id": "zero-optional-visuals",
+              "displayName": "US Bomb",
+              "kind": "bomb",
+              "massKg": 227,
+              "referenceAreaM2": 0.0995,
+              "lengthM": 1.5,
+              "diameterM": 0.35,
+              "explosiveMassKg": 68,
+              "damageRadiusM": 15,
+              "visualKopfringM": 0.0,
+              "visualLugSpacingM": 0.0
+            }
+          ]
+        }
+        """;
+        StoreDefinition[] parsed = StoreLoader.Parse(zeroJson);
+        Assert.Equal(0.0, parsed[0].VisualKopfringM);
+        Assert.Equal(0.0, parsed[0].VisualLugSpacingM);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            StoreLoader.Parse(zeroJson.Replace("\"visualKopfringM\": 0.0", "\"visualKopfringM\": -0.1")));
+        Assert.Throws<InvalidOperationException>(() =>
+            StoreLoader.Parse(zeroJson.Replace("\"visualLugSpacingM\": 0.0", "\"visualLugSpacingM\": -0.1")));
+    }
+
+    [Fact]
     public void BombingNetProtocol_RoundTripsValidFramesAndRejectsInvalid()
     {
         var frame = new BombingInputFrame(

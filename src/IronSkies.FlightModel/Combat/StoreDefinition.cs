@@ -218,8 +218,8 @@ public sealed class StoreDefinition
         ValidateOptionalPositive(storeId, "visualDiameterM", VisualDiameterM);
         ValidateOptionalPositive(storeId, "visualWarheadDiameterM", VisualWarheadDiameterM);
         ValidateOptionalPositive(storeId, "visualFinSpanM", VisualFinSpanM);
-        ValidateOptionalPositive(storeId, "visualKopfringM", VisualKopfringM);
-        ValidateOptionalPositive(storeId, "visualLugSpacingM", VisualLugSpacingM);
+        ValidateOptionalNonNegative(storeId, "visualKopfringM", VisualKopfringM);
+        ValidateOptionalNonNegative(storeId, "visualLugSpacingM", VisualLugSpacingM);
     }
 
     private static void ValidateOptionalPositive(string storeId, string field, double? value)
@@ -227,6 +227,14 @@ public sealed class StoreDefinition
         if (value.HasValue && (!double.IsFinite(value.Value) || value.Value <= 0.0))
         {
             throw new InvalidOperationException($"{storeId}: {field} must be finite and > 0.");
+        }
+    }
+
+    private static void ValidateOptionalNonNegative(string storeId, string field, double? value)
+    {
+        if (value.HasValue && (!double.IsFinite(value.Value) || value.Value < 0.0))
+        {
+            throw new InvalidOperationException($"{storeId}: {field} must be finite and >= 0.");
         }
     }
 }
