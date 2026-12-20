@@ -6,10 +6,13 @@ hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
 
 [glazing]
 objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"], ["HoodPane", "QuarterPanes"], ["QuarterPanes", "ArmourPane"]]
+internal_objects = ["ArmourPane"]
+mount_objects = ["Windscreen armour rebate*"]
+mount_pairs = [["HoodPane", "QuarterPanes"]]
 
 [frames]
 objects = ["Inner flange*", "Canopy rail inner face*", "Windscreen armour rebate*"]
+internal_mounts = { "Windscreen armour rebate*" = "ArmourPane" }
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 
