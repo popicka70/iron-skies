@@ -67,7 +67,7 @@ with open(summary_path, "r", encoding="utf-8") as f:
 
 data = json.loads(raw_json)
 assert data["schemaVersion"] == 1, data
-assert data["appVersion"] == "1.0.2", data
+assert data["appVersion"] == "1.1.0", data
 assert data["health"]["status"] == "Healthy", data["health"]
 assert data["health"]["hasNonFiniteValues"] is False, data["health"]
 assert isinstance(data["events"], list) and len(data["events"]) >= 1, data["events"]
@@ -102,12 +102,12 @@ SHA = "a" * 64
 
 PAYLOADS = {
     "/up-to-date.json": (200, json.dumps({
-        "version": "1.0.2",
-        "tag": "v1.0.2",
-        "notesUrl": "https://example.org/iron-skies/releases/v1.0.2",
+        "version": "1.1.0",
+        "tag": "v1.1.0",
+        "notesUrl": "https://example.org/iron-skies/releases/v1.1.0",
         "sha256": SHA,
         "minSupportedVersion": "1.0.0",
-        "publishedUtc": "2026-12-19T00:00:00Z",
+        "publishedUtc": "2026-12-20T00:00:00Z",
     })),
     "/update-available.json": (200, json.dumps({
         "version": "1.2.0",
@@ -164,7 +164,7 @@ base_url="http://127.0.0.1:$upd_port"
 
 godot --headless --path game scenes/Launcher.tscn -- \
   --check-update-url "$base_url/up-to-date.json" >"$upd1_log" 2>&1
-if ! grep -q '^\[update-check\] status=UpToDate current=1.0.2 latest=1.0.2' "$upd1_log"; then
+if ! grep -q '^\[update-check\] status=UpToDate current=1.1.0 latest=1.1.0' "$upd1_log"; then
   echo "error: expected UpToDate output, got:" >&2
   cat "$upd1_log" >&2
   exit 1
@@ -172,7 +172,7 @@ fi
 
 godot --headless --path game scenes/Launcher.tscn -- \
   --check-update-url "$base_url/update-available.json" >"$upd2_log" 2>&1
-if ! grep -q '^\[update-check\] status=UpdateAvailable current=1.0.2 latest=1.2.0' "$upd2_log"; then
+if ! grep -q '^\[update-check\] status=UpdateAvailable current=1.1.0 latest=1.2.0' "$upd2_log"; then
   echo "error: expected UpdateAvailable output, got:" >&2
   cat "$upd2_log" >&2
   exit 1
