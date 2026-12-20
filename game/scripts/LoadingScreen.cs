@@ -20,15 +20,16 @@ public sealed partial class LoadingScreen : CanvasLayer
 
     private const string SplashPath = "res://assets/ui/splash.png";
     private const string FontPath = "res://assets/fonts/BlackOpsOne-Regular.ttf";
+    private const string FallbackFontPath = "res://assets/fonts/NotoSans-Regular.ttf";
 
-    private static readonly string[] Tips =
+    private static readonly string[] TipKeys =
     {
-        "Press Print Screen (or F12) to save a screenshot.",
-        "Trim for level flight: a trimmed aircraft is a steadier gun platform.",
-        "Watch your six. Most pilots shot down never saw their attacker.",
-        "Energy is life: trade height for speed, never both at once.",
-        "Short bursts at close range save ammunition and hit harder.",
-        "Mind the engine temperatures on a long climb.",
+        "loading.tip.0",
+        "loading.tip.1",
+        "loading.tip.2",
+        "loading.tip.3",
+        "loading.tip.4",
+        "loading.tip.5",
     };
 
     private Control _root = null!;
@@ -178,7 +179,7 @@ public sealed partial class LoadingScreen : CanvasLayer
         _headline.Text = headline;
         _detail.Text = detail;
         _detail.Visible = detail.Length > 0;
-        _tip.Text = Tips[(int)(Time.GetTicksMsec() / 1000 % (ulong)Tips.Length)];
+        _tip.Text = LocalizationService.Tr(TipKeys[(int)(Time.GetTicksMsec() / 1000 % (ulong)TipKeys.Length)]);
         _root.Modulate = Colors.White;
         _root.Visible = true;
     }
@@ -244,7 +245,7 @@ public sealed partial class LoadingScreen : CanvasLayer
         box.AddThemeConstantOverride("separation", 6);
         _root.AddChild(box);
 
-        Font? stencil = ResourceLoader.Exists(FontPath) ? GD.Load<Font>(FontPath) : null;
+        Font? stencil = BuildHeadingFont();
 
         _loadingHeading = new Label
         {
@@ -284,5 +285,32 @@ public sealed partial class LoadingScreen : CanvasLayer
         _tip.AddThemeFontSizeOverride("font_size", 14);
         _tip.AddThemeColorOverride("font_color", new Color(0.55f, 0.60f, 0.56f));
         box.AddChild(_tip);
+    }
+
+    private static Font? BuildHeadingFont()
+    {
+        Font? stencilBase = ResourceLoader.Exists(FontPath) ? GD.Load<Font>(FontPath) : null;
+        Font? notoBase = ResourceLoader.Exists(FallbackFontPath) ? GD.Load<Font>(FallbackFontPath) : null;
+        if (stencilBase is null)
+        {
+            return notoBase;
+        }
+
+        if (notoBase is null)
+        {
+            return stencilBase;
+        }
+
+        var boldFallback = new FontVariation
+        {
+            BaseFont = notoBase,
+            VariationEmbolden = 0.35f,
+        };
+        var variation = new FontVariation
+        {
+            BaseFont = stencilBase,
+            Fallbacks = new Godot.Collections.Array<Font> { boldFallback },
+        };
+        return variation;
     }
 }

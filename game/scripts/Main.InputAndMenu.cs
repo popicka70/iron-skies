@@ -603,21 +603,21 @@ public partial class Main : Node3D
     private void RestartMission()
     {
         ResumeBeforeTransition();
-        LoadingScreen.Go("res://scenes/Main.tscn", "Restarting mission",
-            "Building terrain, structures and aircraft");
+        LoadingScreen.Go("res://scenes/Main.tscn", LocalizationService.Tr("loading.restarting_mission"),
+            LocalizationService.Tr("loading.building_world"));
     }
 
     private void ChangeMissionOrAircraft()
     {
         ResumeBeforeTransition();
         LaunchConfig.OpenSinglePlayerSetup = true;
-        LoadingScreen.Go("res://scenes/Launcher.tscn", "Returning to the menu");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", LocalizationService.Tr("loading.returning_menu"));
     }
 
     private void BackToMainMenu()
     {
         ResumeBeforeTransition();
-        LoadingScreen.Go("res://scenes/Launcher.tscn", "Returning to the menu");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", LocalizationService.Tr("loading.returning_menu"));
     }
 
     private static bool IsMenuOpenEvent(InputEvent @event)

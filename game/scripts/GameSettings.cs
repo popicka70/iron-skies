@@ -45,6 +45,8 @@ public static class GameSettings
     public static bool VisualCaptionsEnabled { get; set; } = true;
     public static float UiTextScale { get; set; } = (float)AccessibilityModel.DefaultUiTextScale;
     public static string Language { get; set; } = LocalizationCatalog.CanonicalLocaleCode;
+    /// <summary>Radio / ATC communications language (<c>"auto"</c> follows UI <see cref="Language"/>).</summary>
+    public static string RadioLanguage { get; set; } = RadioCommsLanguageResolver.FollowUiToken;
     public static GraphicsQualityPreset GraphicsQuality { get; set; } = GraphicsQualityModel.DefaultPreset;
     /// <summary>Anti-aliasing technique; <c>Auto</c> follows the quality preset (spec 0037).</summary>
     public static GraphicsAntiAliasingSetting AntiAliasing { get; set; } =
@@ -118,6 +120,9 @@ public static class GameSettings
             "accessibility", "language", LocalizationCatalog.CanonicalLocaleCode);
         string savedLanguage = (string)config.GetValue("general", "language", fallbackLanguage);
         Language = LocalizationCatalog.NormalizeOrDefault(savedLanguage);
+        string savedRadioLanguage = (string)config.GetValue(
+            "general", "radio_language", RadioCommsLanguageResolver.FollowUiToken);
+        RadioLanguage = RadioCommsLanguageResolver.NormalizeSetting(savedRadioLanguage);
         string qualityRaw = (string)config.GetValue(
             "graphics", "graphics_quality",
             GraphicsQualityModel.ToConfigString(GraphicsQualityModel.DefaultPreset));
@@ -167,6 +172,7 @@ public static class GameSettings
             (float)AccessibilityModel.ClampUiTextScale(UiTextScale));
         config.SetValue("hud", "hud_high_contrast", HudHighContrast);
         config.SetValue("general", "language", LocalizationCatalog.NormalizeOrDefault(Language));
+        config.SetValue("general", "radio_language", RadioCommsLanguageResolver.NormalizeSetting(RadioLanguage));
         config.SetValue("graphics", "graphics_quality",
             GraphicsQualityModel.ToConfigString(GraphicsQuality));
         config.SetValue("graphics", "anti_aliasing",
@@ -215,6 +221,10 @@ public static class GameSettings
             else if (arg == "--lang" && i + 1 < args.Length)
             {
                 Language = LocalizationCatalog.NormalizeOrDefault(args[++i]);
+            }
+            else if (arg == "--radio-lang" && i + 1 < args.Length)
+            {
+                RadioLanguage = RadioCommsLanguageResolver.NormalizeSetting(args[++i]);
             }
             else if (arg == "--quality" && i + 1 < args.Length)
             {

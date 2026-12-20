@@ -8,7 +8,13 @@ namespace IronSkies.FlightModel.Tests;
 
 public sealed class LocalizationModelTests
 {
-    private static readonly string[] BuiltInLocaleCodes = { "en", "cs", "de", "fr", "pl" };
+    private static readonly string[] BuiltInLocaleCodes =
+    {
+        "en",
+        "be", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr",
+        "hr", "hu", "is", "it", "lt", "lv", "nb", "nl", "pl", "pt",
+        "ro", "ru", "sk", "sl", "sq", "sr", "sv", "uk",
+    };
 
     private static string BuiltInLocaleDir =>
         Path.Combine(AppContext.BaseDirectory, "locale");
@@ -578,6 +584,62 @@ public sealed class LocalizationModelTests
             Assert.Contains("med-islands-1944", catalog.Format("single.disabled.region_not_installed", "med-islands-1944"));
             Assert.Contains("80", catalog.Format("weather.cond.vis_km", "80"));
         }
+    }
+
+    [Fact]
+    public void LegacyAndRegionalLocaleAliasesResolveDeterministically()
+    {
+        LocalizationCatalog catalog = LocalizationCatalog.LoadFromSources(
+            new[] { LocalizationSource.FromDirectory(BuiltInLocaleDir) });
+
+        Assert.False(catalog.HasErrors);
+        Assert.Equal(BuiltInLocaleCodes.Length, catalog.Count);
+
+        Assert.Equal("nb", catalog.ResolveAvailableCode("no"));
+        Assert.Equal("nb", catalog.ResolveAvailableCode("no-NO"));
+        Assert.Equal("nb", catalog.ResolveAvailableCode("nn"));
+        Assert.Equal("cs", catalog.ResolveAvailableCode("cz"));
+        Assert.Equal("el", catalog.ResolveAvailableCode("gr"));
+        Assert.Equal("uk", catalog.ResolveAvailableCode("ua"));
+        Assert.Equal("sv", catalog.ResolveAvailableCode("se"));
+        Assert.Equal("da", catalog.ResolveAvailableCode("dk"));
+        Assert.Equal("hr", catalog.ResolveAvailableCode("sh"));
+        Assert.Equal("hr", catalog.ResolveAvailableCode("bs"));
+        Assert.Equal("sr", catalog.ResolveAvailableCode("me"));
+        Assert.Equal("sr", catalog.ResolveAvailableCode("sr-Cyrl-RS"));
+        Assert.Equal("ro", catalog.ResolveAvailableCode("mo"));
+        Assert.Equal("de", catalog.ResolveAvailableCode("de-AT"));
+        Assert.Equal("en", catalog.ResolveAvailableCode("xx-unknown"));
+
+        var nativeNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string code in BuiltInLocaleCodes)
+        {
+            Assert.True(catalog.TryGetExactLocale(code, out LocaleDescriptor? desc), $"Missing '{code}'");
+            Assert.NotNull(desc);
+            Assert.True(nativeNames.Add(desc!.NativeName), $"Duplicate native name '{desc.NativeName}' on '{code}'");
+            catalog.SetLanguage(code);
+            Assert.Equal(code, catalog.ActiveLanguage);
+            Assert.NotEqual("settings.radio_language", catalog.Translate("settings.radio_language"));
+            Assert.NotEqual("gallery.title", catalog.Translate("gallery.title"));
+            Assert.NotEqual("map_editor.title", catalog.Translate("map_editor.title"));
+        }
+
+        // Zero-allocation check on TranslateForLocale.
+        for (int i = 0; i < 64; i++)
+        {
+            _ = catalog.TranslateForLocale("ru", "settings.title");
+            _ = catalog.TranslateForLocale("el", "menu.settings");
+        }
+
+        long allocForLocale = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 500; i++)
+            {
+                _ = catalog.TranslateForLocale("ru", "settings.title");
+                _ = catalog.TranslateForLocale("el", "menu.settings");
+            }
+        });
+        Assert.Equal(0L, allocForLocale);
     }
 
     private static HashSet<int> ExtractPlaceholderIndices(string template)

@@ -22,6 +22,7 @@ public static class LocalizationService
     private static LocalizationCatalog? _catalog;
 
     public static event Action? LanguageChanged;
+    public static event Action? RadioLanguageChanged;
 
     public static LocalizationCatalog Catalog
     {
@@ -33,6 +34,10 @@ public static class LocalizationService
     }
 
     public static string CurrentLanguage => Catalog.ActiveLanguage;
+
+    public static string EffectiveRadioLanguage =>
+        RadioCommsLanguageResolver.ResolveEffectiveLocale(
+            Catalog, CurrentLanguage, GameSettings.RadioLanguage);
 
     public static IReadOnlyList<LocaleDescriptor> AvailableLocales => Catalog.Locales;
 
@@ -148,6 +153,30 @@ public static class LocalizationService
         if (changed && notify)
         {
             LanguageChanged?.Invoke();
+            if (string.Equals(
+                    RadioCommsLanguageResolver.NormalizeSetting(GameSettings.RadioLanguage),
+                    RadioCommsLanguageResolver.FollowUiToken,
+                    StringComparison.Ordinal))
+            {
+                RadioLanguageChanged?.Invoke();
+            }
+        }
+
+        return changed;
+    }
+
+    public static bool SetRadioLanguage(string? setting, bool notify = true)
+    {
+        EnsureInitialized();
+        string normalized = RadioCommsLanguageResolver.NormalizeSetting(setting);
+        bool changed = !string.Equals(
+            RadioCommsLanguageResolver.NormalizeSetting(GameSettings.RadioLanguage),
+            normalized,
+            StringComparison.Ordinal);
+        GameSettings.RadioLanguage = normalized;
+        if (changed && notify)
+        {
+            RadioLanguageChanged?.Invoke();
         }
 
         return changed;
@@ -160,6 +189,28 @@ public static class LocalizationService
     public static string Tr(string key, object? arg0, object? arg1) => Catalog.Format(key, arg0, arg1);
 
     public static string TrFormat(string key, params object?[] args) => Catalog.Format(key, args);
+
+    public static string TrForLocale(string? localeCode, string key, params object?[] args) =>
+        Catalog.FormatForLocale(localeCode, key, args);
+
+    public static string CountryDisplayName(string canonicalCountry)
+    {
+        if (string.IsNullOrWhiteSpace(canonicalCountry))
+        {
+            return string.Empty;
+        }
+
+        string key = CountryLocaleKey(canonicalCountry);
+        return Catalog.ContainsKey(key) ? Catalog.Translate(key) : canonicalCountry;
+    }
+
+    public static string CountryLocaleKey(string canonicalCountry)
+    {
+        string slug = canonicalCountry.Trim().ToLowerInvariant()
+            .Replace(' ', '_')
+            .Replace('-', '_');
+        return $"country.{slug}";
+    }
 
     public static string ColorVisionDisplayName(ColorVisionMode mode) => mode switch
     {

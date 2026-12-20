@@ -11,6 +11,7 @@ related_adrs:
   - "0022"
   - "0024"
   - "0026"
+  - "0029"
 related_specs:
   - "0016"
   - "0024"
@@ -32,6 +33,7 @@ related_specs:
   - "0057"
   - "0058"
   - "0059"
+  - "0060"
 ---
 
 # Owner Preferences & Product Taste
@@ -73,6 +75,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Coastlines, cliffs, rural woodland & distant-city LOD continuity ([ADR-0026](../adr/0026-europe-coastal-canopy-and-baked-lod-imagery.md), [Specs 0048](../specs/0048-southern-england-coastlines-sea-and-cliffs.md)–[0053](../specs/0053-europe-rollout-wave3-mediterranean-east-and-packaging.md)):** Coastlines must be smooth (no blocky harbour sea-mask stairs, sawtooth cliff teeth, or offshore foaming sea triangles), iconic coastal geology such as the White Cliffs of Dover must read clearly as stratified white chalk, farmland/countryside woodland must include unmapped copses/shaws via open satellite canopy fusion, and high-altitude city views (e.g. London) must eliminate the visible building-LOD circle via sun-neutral world-baked distant-LOD bitmaps rather than drawing more 3D buildings. Always pilot and owner-evaluate in **Southern England** first before rolling out across Europe in waves.
 - **Realistic WW2 bomb explosion presentation ([Spec 0057](../specs/0057-realistic-bomb-explosions.md), [Spec 0059](../specs/0059-realistic-bomb-blast-acoustics.md), owner 2026-12-18 / 2026-12-20):** Ordnance detonations must follow real-world physics rather than uniform campfire puffs or hissing white noise — visually: actinic flash, Mach-stem shockwave dust scour & humidity-gated Wilson condensation cloud, ballistic debris/ejecta with trailing dust whips, buoyant toroidal-vortex smoke plumes, hydrodynamic white water columns on water, surface-aware craters, and delayed flammability-gated secondary fires; acoustically: a dominant Hopkinson–Cranz/Friedlander blast shockwave on arrival, brief distance-attenuated N-wave air snap, `-24 dB/oct` rolling atmospheric thunder (zero sustained broadband hiss), physical cockpit canopy low-pass filtering, and yield/warhead/medium differentiation (`44.1 kHz` `"Weapons"` bus, zero-alloc).
 - **User-friendly automated distribution (owner 2026-12-20):** Public GitHub Releases must ship one-step automated installers for non-technical desktop players on both **Windows** (`IronSkies-Setup-win-x64.exe`, self-contained WinForms wizard) and **Linux** (`iron-skies-setup-linux.sh`, auto-detecting `zenity`/`kdialog` GUI or terminal wizard) with zero runtime prerequisites, no admin/sudo prompts, resumable SHA-256 downloads, choice of Full Europe vs quick Normandy Starter, native shortcuts/Add-Remove registration, and clean uninstall preserving player settings and replays by default (`tools/build_installers.sh`).
+- **Pan-European WW2 multilingual UI & ATC/radio ([ADR-0029](../adr/0029-multilingual-localization-and-radio-comms.md), [Spec 0060](../specs/0060-multilingual-european-localization-and-atc-comms.md), owner 2026-12-20):** Support all 29 European WW2 languages (including `en`, `de`, `fr`, `pl`, `cs`, `sk`, `hu`, `it`, `ru`, `fi`, plus remaining theatre languages) with persisted `[general] language` and independent persisted `[general] radio_language` (`"auto"` follows UI) covering all game dialogs and future ATC/tactical radio communications, while keeping canonical English IDs/CLI flags stable.
 - **README images must always be `.jpg` (owner 2026-12-20):** Always use `.jpg` images in `README.md` (converting non-JPEG assets such as the top icon to `.jpg` variants under `docs/media/readme/`) because some external websites only support JPEG.
 
 ## Key Entry Points

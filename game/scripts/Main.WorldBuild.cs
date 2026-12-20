@@ -440,7 +440,7 @@ public partial class Main : Node3D
         // _theatreRequest was resolved in _Ready (--theatre > launcher/saved default,
         // raised to Europe for a capital/mountain start unless --theatre is explicit).
         string theatreId = TheatreCatalog.Resolve(_theatreRequest);
-        LoadingScreen.Step("Loading terrain");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.terrain"));
         string directory, osmPath;
         GeodeticTerrain? geographic = null, geographicCollision = null;
         if (_globe && GeodeticTerrain.Catalog.Load() is { } catalog)
@@ -506,7 +506,7 @@ public partial class Main : Node3D
             EnableGroundMask = !HasUserFlag("--no-ground-mask"),
             EnableRockShader = !HasUserFlag("--no-rock-shader"),
         };
-        LoadingScreen.Step("Building the landscape");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.landscape"));
         _terrain.Build(
             _heightmap, directory, _patchManager, waterMask, legacyFar: _legacyFar);
         _terrain.SetRenderOrigin(_renderOrigin);
@@ -541,7 +541,7 @@ public partial class Main : Node3D
             MeasureCells = _globeProfileFrames is not null,
         };
         bool structuresEnabled = !HasUserFlag("--no-structures");
-        LoadingScreen.Step("Placing towns and structures");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.structures"));
         _structures.SetGroundMaskCache(_terrain.GroundMaskCache);
         if (structuresEnabled)
         {
@@ -595,7 +595,7 @@ public partial class Main : Node3D
         };
         if (_globe)
             _worldRoot.AddChild(_osm);
-        LoadingScreen.Step("Laying roads and railways");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.roads"));
         _osm.Build(_heightmap, osmPath);
 
         // Forests (spec 0017) own the trees when a bundle is installed; the legacy
@@ -609,7 +609,7 @@ public partial class Main : Node3D
         _forests.SetLighting(_atmosphere.SunElevationDegrees, _atmosphere.DirectionalLightEnergy);
         if (!HasUserFlag("--no-forest-detail"))
             _forests.SetCanopyMaterial(_terrain.ForestCanopyMaterial, _terrain.ForestCanopyLowlandMaterial);
-        LoadingScreen.Step("Planting forests");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.forests"));
         _forests.Build(_heightmap, directory, !HasUserFlag("--no-forests"),
             roadsideEnabled: !HasUserFlag("--no-roadside-trees"), waterMask: waterMask,
             shadowsEnabled: !HasUserFlag("--no-forest-shadows"));
@@ -625,7 +625,7 @@ public partial class Main : Node3D
         frameTimer.ProcessPriority = 1000;
         AddChild(frameTimer);
 
-        LoadingScreen.Step("Preparing airfields and skies");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.airfields"));
         AirfieldProfileLibrary airfieldProfileLibrary = Airfield.LoadProfileLibrary();
         string? airfieldProfileOpt = ReadUserOption("--airfield-profile");
         string? airfieldSurfaceOpt = ReadUserOption("--airfield-surface");
@@ -673,7 +673,7 @@ public partial class Main : Node3D
             _worldRoot.AddChild(_clouds);
         }
 
-        LoadingScreen.Step("Filling rivers and lakes");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.rivers"));
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
         _worldRoot.AddChild(rivers);
         rivers.Build(_heightmap, riverData, _terrain.WaterMaterial);

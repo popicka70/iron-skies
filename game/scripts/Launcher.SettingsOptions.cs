@@ -347,6 +347,110 @@ public sealed partial class Launcher : Control
         _languageOption.Selected = 0;
     }
 
+    private void PopulateRadioLanguageOptions()
+    {
+        if (_radioLanguageOption is null)
+        {
+            return;
+        }
+
+        _radioLanguageOption.Clear();
+        _radioLanguageOption.AddItem(LocalizationService.Tr("settings.radio_language.follow_ui"));
+        _radioLanguageOption.SetItemMetadata(0, RadioCommsLanguageResolver.FollowUiToken);
+        IReadOnlyList<LocaleDescriptor> locales = LocalizationService.AvailableLocales;
+        for (int i = 0; i < locales.Count; i++)
+        {
+            int idx = i + 1;
+            _radioLanguageOption.AddItem(locales[i].DisplayLabel);
+            _radioLanguageOption.SetItemMetadata(idx, locales[i].Code);
+        }
+
+        SelectRadioLanguageOption(GameSettings.RadioLanguage);
+    }
+
+    private void SelectRadioLanguageOption(string radioSetting)
+    {
+        if (_radioLanguageOption is null || _radioLanguageOption.ItemCount == 0)
+        {
+            return;
+        }
+
+        string normalized = RadioCommsLanguageResolver.NormalizeSetting(radioSetting);
+        if (string.Equals(normalized, RadioCommsLanguageResolver.FollowUiToken, StringComparison.Ordinal))
+        {
+            _radioLanguageOption.Selected = 0;
+            return;
+        }
+
+        string resolved = LocalizationService.Catalog.ResolveAvailableCode(normalized);
+        for (int i = 1; i < _radioLanguageOption.ItemCount; i++)
+        {
+            if (string.Equals(_radioLanguageOption.GetItemMetadata(i).AsString(), resolved, StringComparison.Ordinal))
+            {
+                _radioLanguageOption.Selected = i;
+                return;
+            }
+        }
+
+        _radioLanguageOption.Selected = 0;
+    }
+
+    private void RunLanguageSelfTest(string spec)
+    {
+        string[] parts = spec.Split(':');
+        string requestedLang = parts[0];
+        string requestedRadio = parts.Length > 1 ? parts[1] : RadioCommsLanguageResolver.FollowUiToken;
+
+        string resolvedLang = LocalizationService.Catalog.ResolveAvailableCode(requestedLang);
+        int langIdx = 0;
+        for (int i = 0; i < _languageOption.ItemCount; i++)
+        {
+            if (string.Equals(_languageOption.GetItemMetadata(i).AsString(), resolvedLang, StringComparison.Ordinal))
+            {
+                langIdx = i;
+                break;
+            }
+        }
+
+        _languageOption.Select(langIdx);
+        _languageOption.EmitSignal(OptionButton.SignalName.ItemSelected, langIdx);
+
+        string normRadio = RadioCommsLanguageResolver.NormalizeSetting(requestedRadio);
+        int radioIdx = 0;
+        if (!string.Equals(normRadio, RadioCommsLanguageResolver.FollowUiToken, StringComparison.Ordinal))
+        {
+            string resolvedRadio = LocalizationService.Catalog.ResolveAvailableCode(normRadio);
+            for (int i = 1; i < _radioLanguageOption.ItemCount; i++)
+            {
+                if (string.Equals(_radioLanguageOption.GetItemMetadata(i).AsString(), resolvedRadio, StringComparison.Ordinal))
+                {
+                    radioIdx = i;
+                    break;
+                }
+            }
+        }
+
+        _radioLanguageOption.Select(radioIdx);
+        _radioLanguageOption.EmitSignal(OptionButton.SignalName.ItemSelected, radioIdx);
+
+        // Reload from persisted user://settings.cfg to prove round-trip persistence.
+        GameSettings.Load();
+        LocalizationService.ApplyFromSettings();
+        string expectedRadio = RadioCommsLanguageResolver.ResolveEffectiveLocale(
+            LocalizationService.Catalog, resolvedLang, normRadio);
+        string actualEffectiveRadio = LocalizationService.EffectiveRadioLanguage;
+        string title = LocalizationService.Tr("settings.title");
+        string atcLine = RadioCommsService.FormatPreview(RadioMessageId.TowerClearedTakeoff, "Spitfire 1", "09", "270/8");
+
+        bool ok = string.Equals(GameSettings.Language, resolvedLang, StringComparison.Ordinal)
+            && string.Equals(actualEffectiveRadio, expectedRadio, StringComparison.Ordinal)
+            && !string.Equals(title, "settings.title", StringComparison.Ordinal)
+            && !string.Equals(atcLine, "atc.tower.cleared_takeoff", StringComparison.Ordinal);
+
+        GD.Print($"[lang-selftest] {(ok ? "PASS" : "FAIL")} lang={GameSettings.Language} radio={GameSettings.RadioLanguage} effective_radio={actualEffectiveRadio} title={title} atc={atcLine}");
+        GetTree().Quit(ok ? 0 : 1);
+    }
+
     private void OnLanguageChanged()
     {
         ApplyLocalizedTexts();
@@ -468,6 +572,8 @@ public sealed partial class Launcher : Control
             if (_visualCaptionsCheck is not null) _visualCaptionsCheck.Text = LocalizationService.Tr("settings.visual_captions");
             if (_settingsLanguageLabel is not null) _settingsLanguageLabel.Text = LocalizationService.Tr("settings.language");
             SelectLanguageOption(LocalizationService.CurrentLanguage);
+            if (_settingsRadioLanguageLabel is not null) _settingsRadioLanguageLabel.Text = LocalizationService.Tr("settings.radio_language");
+            PopulateRadioLanguageOptions();
             if (_settingsDiagHeader is not null) _settingsDiagHeader.Text = LocalizationService.Tr("settings.diagnostics_section");
             if (_crashReportingCheck is not null) _crashReportingCheck.Text = LocalizationService.Tr("settings.crash_reporting");
             if (_autoUpdateCheck is not null) _autoUpdateCheck.Text = LocalizationService.Tr("settings.auto_update_check");
@@ -485,6 +591,10 @@ public sealed partial class Launcher : Control
             {
                 _keyJoyClearButtons[i].Text = LocalizationService.Tr("settings.hotas.clear");
             }
+            foreach ((FlightAction action, Label label) in _keyActionLabels)
+            {
+                label.Text = FlightInput.Label(action);
+            }
             if (_keysResetButton is not null) _keysResetButton.Text = LocalizationService.Tr("settings.reset_defaults");
             if (_keysBackButton is not null) _keysBackButton.Text = LocalizationService.Tr("menu.back");
             if (_hotasCaptureClearButton is not null) _hotasCaptureClearButton.Text = LocalizationService.Tr("settings.keys.clear_binding");
@@ -495,6 +605,14 @@ public sealed partial class Launcher : Control
             if (_hotasDeadzoneLabel is not null) _hotasDeadzoneLabel.Text = LocalizationService.Tr("settings.hotas_deadzone");
             if (_hotasAxesLabel is not null) _hotasAxesLabel.Text = LocalizationService.Tr("settings.hotas_axes_section");
             if (_hotasButtonsLabel is not null) _hotasButtonsLabel.Text = LocalizationService.Tr("settings.hotas.buttons_section");
+            foreach ((HotasAxis axis, Label label) in _hotasAxisLabels)
+            {
+                label.Text = HotasInput.AxisLabel(axis);
+            }
+            foreach ((HotasButton button, Label label) in _hotasButtonLabels)
+            {
+                label.Text = HotasInput.ButtonLabel(button);
+            }
             foreach (CheckButton invertCheck in _hotasInvertChecks.Values)
             {
                 invertCheck.Text = LocalizationService.Tr("settings.hotas.invert");
@@ -520,8 +638,10 @@ public sealed partial class Launcher : Control
         RefreshTheatreStatus();
         RefreshHotas();
         UpdateScanStatusLabel();
+        PopulateSingleMissionDateOptions();
         if (_countryList is not null && _countryList.ItemCount > 0)
         {
+            PopulateCountryList();
             OnSingleSearchChanged(_singleSearch?.Text ?? "");
         }
         else if (_singleFlyButton is not null)

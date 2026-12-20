@@ -357,7 +357,7 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 _visualCaptionsPanel.Visible = false;
             }
-            _hudText.Append("Connecting to ").Append(_serverAddress).Append(':').Append(_port).Append("\n\n");
+            _hudText.Append(LocalizationService.Tr("mp.connecting_to", _serverAddress, _port)).Append("\n\n");
             _hudText.Append(
                 "W/S throttle   arrows pitch/roll   A/D rudder   Space fire   C view   X extinguish");
             _hud.Text = _hudText.ToString();
@@ -382,7 +382,7 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 _visualCaptionsPanel.Visible = false;
             }
-            _hudText.Append("Connected; waiting for spawn...\n");
+            _hudText.Append(LocalizationService.Tr("mp.waiting_for_spawn")).Append('\n');
             _hud.Text = _hudText.ToString();
             return;
         }

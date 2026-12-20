@@ -179,7 +179,7 @@ public sealed partial class MultiplayerMain : Node3D
             GeographicCollision = _geographicCollision,
             EnableGroundMask = !HasFlag("--no-ground-mask"),
         };
-        LoadingScreen.Step("Building the landscape");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.landscape"));
         _terrain.Build(_map, _terrainDirectory, _patchManager, _waterMask);
         _terrain.SetRenderOrigin(_renderOrigin);
         if (_sun is not null)
@@ -243,7 +243,7 @@ public sealed partial class MultiplayerMain : Node3D
             SkipWoods = _globe,
             Globe = _renderOrigin.Globe,
         };
-        LoadingScreen.Step("Laying roads and railways");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.roads"));
         _osm.Build(_map, _terrainOsmPath);
         _worldRoot.AddChild(_osm);
         AirfieldSurfaceProfile airfieldProfile = Airfield.LoadProfileLibrary().Resolve(
@@ -271,7 +271,7 @@ public sealed partial class MultiplayerMain : Node3D
 
         var rivers = new RiverNetwork { Globe = _renderOrigin.Globe };
         _worldRoot.AddChild(rivers);
-        LoadingScreen.Step("Filling rivers and lakes");
+        LoadingScreen.Step(LocalizationService.Tr("loading.step.rivers"));
         rivers.Build(_map, _riverData, _terrain.WaterMaterial);
         _groundClutter = new GroundClutterRing { Name = "GroundClutter" };
         _groundClutter.Build(

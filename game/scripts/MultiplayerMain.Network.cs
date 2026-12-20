@@ -33,7 +33,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         await ToSignal(GetTree().CreateTimer(2.5), SceneTreeTimer.SignalName.Timeout);
-        LoadingScreen.Go("res://scenes/Launcher.tscn", "Returning to the menu");
+        LoadingScreen.Go("res://scenes/Launcher.tscn", LocalizationService.Tr("loading.returning_menu"));
     }
 
     private void OnServerNotice(string notice)
