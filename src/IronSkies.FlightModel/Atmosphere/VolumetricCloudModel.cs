@@ -75,6 +75,21 @@ public readonly record struct VolumetricCloudShadowParams(
     double Strength);
 
 /// <summary>
+/// Deterministic WMO cloud genus morphology channels packed into <c>tex_weather2</c> (Spec 0058 Phase 3):
+/// <list type="bullet">
+/// <item><description><see cref="LowType"/>: 0.0–0.14 Stratus, 0.14–0.24 Nimbostratus, 0.30–0.44 Stratocumulus, 0.62–0.76 Cumulus, 0.85–1.00 Cumulonimbus.</description></item>
+/// <item><description><see cref="MidType"/>: 0.08–0.22 Altostratus, 0.45–0.62 Altocumulus, 0.85–1.00 Cumulonimbus upper turret/anvil.</description></item>
+/// <item><description><see cref="HighType"/>: 0.08–0.22 Cirrus filaments, 0.35–0.55 Cirrocumulus, 0.75–0.95 Cirrostratus veil.</description></item>
+/// <item><description><see cref="FlowAngleDeg"/>: normalized meteorological wind/shear direction in <c>[0, 360)</c>.</description></item>
+/// </list>
+/// </summary>
+public readonly record struct CloudMorphologyParams(
+    double LowType,
+    double MidType,
+    double HighType,
+    double FlowAngleDeg);
+
+/// <summary>
 /// Engine-free, deterministic, zero-allocation volumetric cloud simulation helpers
 /// (Spec 0028 Phases 1 &amp; 3). Uses <see cref="DeterministicMath"/> and <c>double</c>
 /// exclusively (zero <c>float</c>, zero <c>System.Math</c>, zero Godot types).
@@ -684,6 +699,118 @@ public static class VolumetricCloudModel
         double effTau = altState.OverheadOpticalDepth * localMod;
         double trans = effTau <= 1e-9 ? 1.0 : DeterministicMath.Exp(-effTau);
         return DeterministicMath.Clamp(trans, 0.0, 1.0);
+    }
+
+    /// <summary>
+    /// Deterministically classifies WMO low/mid/high cloud genera and shear/flow alignment
+    /// from an atmospheric sample and resolved cloud layers (zero allocations, pure <c>double</c>).
+    /// </summary>
+    public static CloudMorphologyParams ClassifyMorphology(
+        in WeatherSample sample,
+        in CloudLayerSpec low,
+        in CloudLayerSpec mid,
+        in CloudLayerSpec high,
+        double stormWeight)
+    {
+        double clampedStorm = double.IsFinite(stormWeight)
+            ? DeterministicMath.Clamp(stormWeight, 0.0, 1.0)
+            : 0.0;
+        double precip = double.IsFinite(sample.PrecipitationIntensity)
+            ? DeterministicMath.Clamp(sample.PrecipitationIntensity, 0.0, 1.0)
+            : 0.0;
+        double thunder = double.IsFinite(sample.ThunderstormActivity)
+            ? DeterministicMath.Clamp(sample.ThunderstormActivity, 0.0, 1.0)
+            : 0.0;
+
+        // Low genus: 0.06..0.14 St, 0.14..0.24 Ns, 0.30..0.44 Sc, 0.62..0.76 Cu, 0.85..1.00 Cb.
+        double lowType = 0.66;
+        if (low.Coverage > MinActiveCoverage)
+        {
+            double lowThickness = DeterministicMath.Max(0.0, low.TopMslM - low.BaseMslM);
+            if (clampedStorm >= 0.45 || low.IsStormCell || thunder >= 0.45)
+            {
+                double strength = DeterministicMath.Clamp(
+                    DeterministicMath.Max(clampedStorm, thunder), 0.0, 1.0);
+                lowType = 0.85 + 0.15 * strength;
+            }
+            else if (low.BaseMslM < 550.0 && lowThickness < 950.0 && clampedStorm < 0.25)
+            {
+                double thickT = DeterministicMath.Clamp(lowThickness / 950.0, 0.0, 1.0);
+                lowType = 0.06 + 0.08 * thickT;
+            }
+            else if (low.Coverage > 0.78 && precip > 0.35 && thunder < 0.30)
+            {
+                double rainT = DeterministicMath.Clamp((precip - 0.35) / 0.65, 0.0, 1.0);
+                lowType = 0.14 + 0.10 * rainT;
+            }
+            else if (low.Coverage >= 0.52)
+            {
+                double covT = DeterministicMath.Clamp((low.Coverage - 0.52) / 0.48, 0.0, 1.0);
+                lowType = 0.30 + 0.14 * (1.0 - covT);
+            }
+            else
+            {
+                double vertT = DeterministicMath.Clamp((lowThickness - 700.0) / 1_900.0, 0.0, 1.0);
+                lowType = 0.62 + 0.14 * vertT;
+            }
+        }
+
+        // Mid genus: 0.08..0.22 As, 0.45..0.62 Ac, 0.85..1.00 Cb upper turret/anvil.
+        double midType = 0.50;
+        if (mid.Coverage > MinActiveCoverage)
+        {
+            if (clampedStorm >= 0.45 || mid.IsStormCell || thunder >= 0.45)
+            {
+                double strength = DeterministicMath.Clamp(
+                    DeterministicMath.Max(clampedStorm, thunder), 0.0, 1.0);
+                midType = 0.85 + 0.15 * strength;
+            }
+            else if (mid.Coverage >= 0.65 || (precip > 0.30 && mid.Coverage >= 0.42))
+            {
+                double sheetT = DeterministicMath.Clamp((mid.Coverage - 0.42) / 0.58, 0.0, 1.0);
+                midType = 0.22 - 0.14 * sheetT;
+            }
+            else
+            {
+                double covT = DeterministicMath.Clamp(mid.Coverage / 0.65, 0.0, 1.0);
+                midType = 0.45 + 0.17 * covT;
+            }
+        }
+
+        // High genus: 0.08..0.22 Ci, 0.35..0.55 Cc, 0.75..0.95 Cs.
+        double highType = 0.14;
+        if (high.Coverage > MinActiveCoverage)
+        {
+            if (high.Coverage < 0.35)
+            {
+                double t = DeterministicMath.Clamp(high.Coverage / 0.35, 0.0, 1.0);
+                highType = 0.08 + 0.14 * t;
+            }
+            else if (high.Coverage <= 0.65)
+            {
+                double t = DeterministicMath.Clamp((high.Coverage - 0.35) / 0.30, 0.0, 1.0);
+                highType = 0.35 + 0.20 * t;
+            }
+            else
+            {
+                double t = DeterministicMath.Clamp((high.Coverage - 0.65) / 0.35, 0.0, 1.0);
+                highType = 0.75 + 0.20 * t;
+            }
+        }
+
+        double flowAngleDeg = double.IsFinite(sample.WindDirectionDeg)
+            ? WeatherRegion.NormalizeDirection(sample.WindDirectionDeg)
+            : 270.0;
+        if (flowAngleDeg >= 360.0 || flowAngleDeg == 0.0)
+        {
+            flowAngleDeg = 0.0;
+        }
+
+        return new CloudMorphologyParams(
+            LowType: DeterministicMath.Clamp(lowType, 0.0, 1.0),
+            MidType: DeterministicMath.Clamp(midType, 0.0, 1.0),
+            HighType: DeterministicMath.Clamp(highType, 0.0, 1.0),
+            FlowAngleDeg: flowAngleDeg);
     }
 
     private static double LayerFractionAbove(double altitudeMslM, in CloudLayerSpec layer)

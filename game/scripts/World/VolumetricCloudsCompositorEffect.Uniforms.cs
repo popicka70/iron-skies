@@ -1,0 +1,268 @@
+using System;
+using System.Runtime.InteropServices;
+using Godot;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.Game.World;
+
+public sealed partial class VolumetricCloudsCompositorEffect
+{
+    private Transform3D ComputeCurrentToPreviousTransform(in VolumetricCloudFrameState state)
+    {
+        if (state.RenderOriginEpoch == _prevOriginEpoch)
+        {
+            return Transform3D.Identity;
+        }
+
+        if (state.HasGlobeFrame && _prevHasGlobeFrame)
+        {
+            GlobeGeodesy.Frame cur = state.GlobeFrame;
+            GlobeGeodesy.Frame prev = _prevGlobeFrame;
+            // Transform a point P_cur in current render space -> ECEF -> previous render space
+            Basis basis = new(
+                SimBridge.ToGodot(prev.ToLocalVector(cur.East)),
+                SimBridge.ToGodot(prev.ToLocalVector(cur.Up)),
+                SimBridge.ToGodot(prev.ToLocalVector(-cur.North)));
+            Vector3 origin = SimBridge.ToGodot(prev.ToLocal(cur.Origin));
+            return new Transform3D(basis, origin);
+        }
+
+        // Flat floating-origin shift: renderX = absE - originE, renderZ = -(absN - originN)
+        float dX = (float)(state.RenderOriginEastM - _prevOriginEastM);
+        float dZ = (float)-(state.RenderOriginNorthM - _prevOriginNorthM);
+        return new Transform3D(Basis.Identity, new Vector3(dX, 0.0f, dZ));
+    }
+
+    private void PackUniformBuffer(
+        in VolumetricCloudFrameState state,
+        in VolumetricCloudQualityConfig qualityCfg,
+        in VolumetricCloudShadowParams shadowParams,
+        in Projection proj,
+        in Projection invProj,
+        in Transform3D camTransform,
+        in Projection prevVpInCurSpace,
+        Vector2I fullSize,
+        Vector2I lowSize,
+        bool resetHistory,
+        int bayerX,
+        int bayerY,
+        out double curLowAdvEastM,
+        out double curLowAdvNorthM)
+    {
+        Span<float> f = MemoryMarshal.Cast<byte, float>(_uboBytes.AsSpan());
+        Span<int> iv = MemoryMarshal.Cast<byte, int>(_uboBytes.AsSpan());
+        int o = 0;
+
+        WriteMat4(f, ref o, in invProj);
+        WriteMat4(f, ref o, new Projection(camTransform));
+        WriteMat4(f, ref o, in prevVpInCurSpace);
+
+        // cam_pos_and_alt
+        f[o++] = camTransform.Origin.X;
+        f[o++] = camTransform.Origin.Y;
+        f[o++] = camTransform.Origin.Z;
+        f[o++] = (float)state.CameraAltitudeMslM;
+
+        // sun_dir_and_energy: pass UN-DIMMED solar energy above the cloud tops!
+        // The sun shining onto cloud crowns is never attenuated by the clouds themselves;
+        // internal cloud self-shadowing (tau_sun) dims the undersides physically.
+        SkyAtmosphereState clearSolar = SkyAtmosphereModel.Evaluate(state.Atmosphere.SunElevationDegrees);
+        f[o++] = state.SunDirection.X;
+        f[o++] = state.SunDirection.Y;
+        f[o++] = state.SunDirection.Z;
+        f[o++] = clearSolar.DirectionalLightEnergy;
+
+        // Convert sRGB atmosphere palette to Linear HDR to match Forward+ render target!
+        Color sunLin = ToLinear(clearSolar.DirectionalLightColor);
+        Color skyTopLin = ToLinear(state.Atmosphere.SkyTopColor);
+        Color skyHorLin = ToLinear(state.Atmosphere.SkyHorizonColor);
+        Color skySolLin = ToLinear(state.Atmosphere.SkySolarHorizonColor);
+        Color skyAntiLin = ToLinear(state.Atmosphere.SkyAntiSolarHorizonColor);
+        Color fogLin = ToLinear(state.Atmosphere.FogLightColor);
+        Color groundLin = ToLinear(state.Atmosphere.GroundHorizonColor);
+
+        // sun_color_and_elev
+        f[o++] = sunLin.R;
+        f[o++] = sunLin.G;
+        f[o++] = sunLin.B;
+        f[o++] = state.Atmosphere.SunElevationDegrees;
+
+        // sky_top_and_lowsun
+        f[o++] = skyTopLin.R;
+        f[o++] = skyTopLin.G;
+        f[o++] = skyTopLin.B;
+        f[o++] = state.Atmosphere.LowSunFactor;
+
+        // sky_horizon_and_night
+        f[o++] = skyHorLin.R;
+        f[o++] = skyHorLin.G;
+        f[o++] = skyHorLin.B;
+        f[o++] = state.Atmosphere.NightFactor;
+
+        // sky_solar_and_overcast
+        f[o++] = skySolLin.R;
+        f[o++] = skySolLin.G;
+        f[o++] = skySolLin.B;
+        f[o++] = state.Atmosphere.OvercastFactor;
+
+        // sky_antisolar_and_flash
+        f[o++] = skyAntiLin.R;
+        f[o++] = skyAntiLin.G;
+        f[o++] = skyAntiLin.B;
+        f[o++] = state.Atmosphere.LightningFlash;
+
+        // fog_color_and_outer
+        f[o++] = fogLin.R;
+        f[o++] = fogLin.G;
+        f[o++] = fogLin.B;
+        f[o++] = (float)state.OuterRangeMeters;
+
+        // ground_color_and_snow
+        f[o++] = groundLin.R;
+        f[o++] = groundLin.G;
+        f[o++] = groundLin.B;
+        f[o++] = (float)state.SnowBias;
+
+        // moon_dir_and_silver
+        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonDirX : 0.0f;
+        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonDirY : 1.0f;
+        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonDirZ : 0.0f;
+        f[o++] = state.NightLighting.Active ? state.NightLighting.MoonSilverStrength : 0.0f;
+
+        // aurora_and_lightning
+        f[o++] = state.NightLighting.Active ? state.NightLighting.AuroraCloudGlow : 0.0f;
+        f[o++] = state.NightLighting.Active ? state.NightLighting.LightningCoreGlow : 0.0f;
+        f[o++] = (float)(state.SimTimeSec % 86_400.0);
+        f[o++] = state.GlobalMaxTopMslM;
+
+        // Wrapped double-precision origin-relative advection offsets (rebase-invariant!)
+        CloudAdvectionOffsets adv = VolumetricCloudModel.ComputeAdvection(
+            state.WindSpeedMs,
+            state.WindDirectionDeg,
+            state.SimTimeSec,
+            state.RenderOriginEastM,
+            state.RenderOriginNorthM);
+        curLowAdvEastM = adv.LowOffsetEastM;
+        curLowAdvNorthM = adv.LowOffsetNorthM;
+
+        // adv_low_mid
+        f[o++] = (float)adv.LowOriginRelativeEastM;
+        f[o++] = (float)adv.LowOriginRelativeNorthM;
+        f[o++] = (float)adv.MidOriginRelativeEastM;
+        f[o++] = (float)adv.MidOriginRelativeNorthM;
+
+        // adv_high_and_wf_center
+        f[o++] = (float)adv.HighOriginRelativeEastM;
+        f[o++] = (float)adv.HighOriginRelativeNorthM;
+        f[o++] = (float)(state.WeatherFieldCenterEastM - state.RenderOriginEastM);
+        f[o++] = (float)(state.WeatherFieldCenterNorthM - state.RenderOriginNorthM);
+
+        // shell_bounds
+        f[o++] = state.GlobalMinBaseMslM;
+        f[o++] = state.GlobalMaxTopMslM;
+        f[o++] = (float)VolumetricCloudWeatherField.FieldExtentMeters;
+        f[o++] = HighCirrusAltitudeM;
+
+        // screen_and_fog
+        f[o++] = fullSize.X;
+        f[o++] = fullSize.Y;
+        f[o++] = lowSize.X;
+        f[o++] = lowSize.Y;
+
+        // fog_params
+        f[o++] = state.FogBeginMeters;
+        f[o++] = state.FogEndMeters;
+        f[o++] = state.FogDensity;
+        f[o++] = state.FogAerialPerspective;
+
+        // frame_and_quality (ivec4)
+        iv[o++] = _frameIndex;
+        iv[o++] = qualityCfg.CheckerboardSize;
+        iv[o++] = qualityCfg.PrimarySteps;
+        iv[o++] = qualityCfg.LightSteps;
+
+        // flags_and_bayer (ivec4)
+        iv[o++] = resetHistory ? 1 : 0;
+        iv[o++] = bayerX;
+        iv[o++] = bayerY;
+        iv[o++] = 0;
+
+        // shadow_params (vec4: center_rel_east, center_rel_north, extent_m, dim)
+        f[o++] = (float)shadowParams.CenterRelEastM;
+        f[o++] = (float)shadowParams.CenterRelNorthM;
+        f[o++] = (float)(shadowParams.ExtentMeters > 0.0
+            ? shadowParams.ExtentMeters
+            : VolumetricCloudModel.ShadowMapExtentMeters);
+        f[o++] = shadowParams.Resolution > 0
+            ? shadowParams.Resolution
+            : VolumetricCloudModel.ShadowMapHighResolution;
+
+        // adv_delta_and_cone (vec4: dLowAdvEastM, dLowAdvNorthM, pixelConeAngleRad, reserved)
+        float dAdvE = 0.0f;
+        float dAdvN = 0.0f;
+        if (!resetHistory && _hasPrevAdv)
+        {
+            dAdvE = (float)ShortestWrappedDelta(curLowAdvEastM, _prevLowAdvEastM, VolumetricCloudModel.WrapPeriodMeters);
+            dAdvN = (float)ShortestWrappedDelta(curLowAdvNorthM, _prevLowAdvNorthM, VolumetricCloudModel.WrapPeriodMeters);
+        }
+        float pixelConeAngleRad = 2.0f / (MathF.Max(MathF.Abs(proj.Y.Y), 0.1f) * MathF.Max(lowSize.Y, 1));
+        f[o++] = dAdvE;
+        f[o++] = dAdvN;
+        f[o++] = pixelConeAngleRad;
+        f[o++] = 0.0f;
+    }
+
+    private static double ShortestWrappedDelta(double current, double previous, double period)
+    {
+        double d = current - previous;
+        double half = period * 0.5;
+        if (d > half) d -= period;
+        else if (d < -half) d += period;
+        return d;
+    }
+
+    private static double ResolveCameraAltitudeMsl(
+        Vector3 camRenderPos,
+        GlobeRender? globe,
+        double fallbackAltMsl)
+    {
+        if (globe is not null)
+        {
+            Vec3 grid = globe.GridPosition(camRenderPos);
+            if (double.IsFinite(grid.Z))
+            {
+                return grid.Z;
+            }
+        }
+
+        return double.IsFinite(camRenderPos.Y) ? camRenderPos.Y : fallbackAltMsl;
+    }
+
+    private static Projection AlignVulkanProjectionY(Projection proj)
+    {
+        // Godot's Projection uses OpenGL-style +Y up in NDC (Y.Y > 0), whereas Vulkan
+        // RenderSceneBuffersRD texture row 0 is screen TOP (uv.y = 0 -> ndc.y = -1).
+        // Flipping row 1 aligns clip/NDC directly with RenderSceneBuffersRD texture UVs.
+        if (proj.Y.Y > 0.0f)
+        {
+            proj.X = new Vector4(proj.X.X, -proj.X.Y, proj.X.Z, proj.X.W);
+            proj.Y = new Vector4(proj.Y.X, -proj.Y.Y, proj.Y.Z, proj.Y.W);
+            proj.Z = new Vector4(proj.Z.X, -proj.Z.Y, proj.Z.Z, proj.Z.W);
+            proj.W = new Vector4(proj.W.X, -proj.W.Y, proj.W.Z, proj.W.W);
+        }
+
+        return proj;
+    }
+
+    private static void WriteMat4(Span<float> dst, ref int offset, in Projection m)
+    {
+        dst[offset++] = m.X.X; dst[offset++] = m.X.Y; dst[offset++] = m.X.Z; dst[offset++] = m.X.W;
+        dst[offset++] = m.Y.X; dst[offset++] = m.Y.Y; dst[offset++] = m.Y.Z; dst[offset++] = m.Y.W;
+        dst[offset++] = m.Z.X; dst[offset++] = m.Z.Y; dst[offset++] = m.Z.Z; dst[offset++] = m.Z.W;
+        dst[offset++] = m.W.X; dst[offset++] = m.W.Y; dst[offset++] = m.W.Z; dst[offset++] = m.W.W;
+    }
+
+    private static Color ToLinear(Rgb rgb) =>
+        new Color(rgb.R, rgb.G, rgb.B, 1.0f).SrgbToLinear();
+}

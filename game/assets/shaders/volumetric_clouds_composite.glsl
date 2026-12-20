@@ -49,6 +49,7 @@ layout(std140, set = 0, binding = 0) uniform CloudParams {
     ivec4 frame_and_quality;
     ivec4 flags_and_bayer;
     vec4 shadow_params;
+    vec4 adv_delta_and_cone;
 } u;
 
 layout(set = 0, binding = 1) uniform sampler2D tex_cloud_history;

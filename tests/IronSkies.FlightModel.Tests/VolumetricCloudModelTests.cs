@@ -414,6 +414,110 @@ public sealed class VolumetricCloudModelTests
     }
 
     [Fact]
+    public void ClassifyMorphology_DistinguishesAllWmoGeneraAndAllocatesZeroBytes()
+    {
+        WeatherSample MakeSample(double precip, double thunder, double windDeg) =>
+            new(
+                LatitudeDeg: 49.3,
+                LongitudeDeg: -0.4,
+                AltitudeMslM: 1_500.0,
+                AltitudeAglM: 1_450.0,
+                WindVelocityEnu: default,
+                WindSpeedMs: 10.0,
+                WindDirectionDeg: windDeg,
+                TurbulenceIntensity: 0.2,
+                VisibilityKm: 20.0,
+                FogTopMslM: null,
+                SurfaceTemperatureOffsetC: 0.0,
+                TemperatureK: 278.0,
+                FreezingLevelMslM: 2_300.0,
+                LowCloud: default,
+                MidCloud: default,
+                HighCloud: default,
+                TotalCloudCoverage: 0.5,
+                LowestCloudBaseMslM: 500.0,
+                HighestCloudTopMslM: 8_000.0,
+                HasStormCell: false,
+                PrecipitationKind: precip > 0.0 ? PrecipitationKind.Rain : PrecipitationKind.None,
+                PrecipitationIntensity: precip,
+                RainIntensity: precip,
+                SnowIntensity: 0.0,
+                ThunderstormActivity: thunder,
+                LightningIntensity: 0.0,
+                ActiveRegionCount: 1);
+
+        // 1. Stratus (very low thin deck, non-storm)
+        var st = VolumetricCloudModel.ClassifyMorphology(
+            MakeSample(0.0, 0.0, 270.0),
+            new CloudLayerSpec(300.0, 800.0, 0.85, false),
+            default,
+            new CloudLayerSpec(7_800.0, 9_000.0, 0.20, false),
+            stormWeight: 0.05);
+        Assert.InRange(st.LowType, 0.06, 0.14);
+        Assert.InRange(st.HighType, 0.08, 0.22); // Cirrus
+
+        // 2. Nimbostratus + Altostratus (heavy continuous rain overcast, low thunder)
+        var ns = VolumetricCloudModel.ClassifyMorphology(
+            MakeSample(0.65, 0.10, 240.0),
+            new CloudLayerSpec(650.0, 2_200.0, 0.90, false),
+            new CloudLayerSpec(3_000.0, 5_200.0, 0.78, false),
+            new CloudLayerSpec(7_500.0, 9_000.0, 0.82, false),
+            stormWeight: 0.20);
+        Assert.InRange(ns.LowType, 0.14, 0.24);
+        Assert.InRange(ns.MidType, 0.08, 0.22); // Altostratus
+        Assert.InRange(ns.HighType, 0.75, 0.95); // Cirrostratus
+
+        // 3. Stratocumulus + Altocumulus
+        var sc = VolumetricCloudModel.ClassifyMorphology(
+            MakeSample(0.0, 0.0, 355.0),
+            new CloudLayerSpec(950.0, 2_400.0, 0.68, false),
+            new CloudLayerSpec(3_600.0, 5_000.0, 0.42, false),
+            new CloudLayerSpec(7_800.0, 9_100.0, 0.50, false),
+            stormWeight: 0.10);
+        Assert.InRange(sc.LowType, 0.30, 0.44);
+        Assert.InRange(sc.MidType, 0.45, 0.62); // Altocumulus
+        Assert.InRange(sc.HighType, 0.35, 0.55); // Cirrocumulus
+        Assert.Equal(355.0, sc.FlowAngleDeg, 6);
+
+        // 4. Cumulus
+        var cu = VolumetricCloudModel.ClassifyMorphology(
+            MakeSample(0.0, 0.0, -30.0),
+            new CloudLayerSpec(1_100.0, 2_750.0, 0.38, false),
+            default,
+            default,
+            stormWeight: 0.0);
+        Assert.InRange(cu.LowType, 0.62, 0.76);
+        Assert.Equal(330.0, cu.FlowAngleDeg, 6);
+
+        // 5. Cumulonimbus + anvil
+        var cb = VolumetricCloudModel.ClassifyMorphology(
+            MakeSample(0.85, 0.75, 250.0),
+            new CloudLayerSpec(600.0, 2_600.0, 0.95, true),
+            new CloudLayerSpec(2_800.0, 8_500.0, 0.88, true),
+            new CloudLayerSpec(8_000.0, 10_000.0, 0.70, true),
+            stormWeight: 0.90);
+        Assert.InRange(cb.LowType, 0.85, 1.00);
+        Assert.InRange(cb.MidType, 0.85, 1.00);
+
+        WeatherSample sample = MakeSample(0.25, 0.05, 215.0);
+        var low = new CloudLayerSpec(1_000.0, 2_400.0, 0.62, false);
+        var mid = new CloudLayerSpec(3_400.0, 4_800.0, 0.35, false);
+        var high = new CloudLayerSpec(7_800.0, 9_200.0, 0.45, false);
+        double sink = 0.0;
+        long bytes = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 10_000; i++)
+            {
+                CloudMorphologyParams m = VolumetricCloudModel.ClassifyMorphology(
+                    in sample, in low, in mid, in high, 0.15);
+                sink += m.LowType + m.MidType + m.HighType + m.FlowAngleDeg;
+            }
+        });
+        Assert.True(sink > 0.0);
+        Assert.Equal(0L, bytes);
+    }
+
+    [Fact]
     public void VolumetricCloudModel_HasPureDoubleAndDeterministicMathSignatures()
     {
         Type[] types =
@@ -423,6 +527,7 @@ public sealed class VolumetricCloudModelTests
             typeof(CloudAdvectionOffsets),
             typeof(CloudDeckAltitudeState),
             typeof(VolumetricCloudShadowParams),
+            typeof(CloudMorphologyParams),
         };
 
         foreach (Type t in types)

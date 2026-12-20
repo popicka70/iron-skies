@@ -38,8 +38,14 @@ Elevate Iron Skies' clouds and continental weather maps from clean baseline volu
    - Extract shared `game/assets/shaders/volumetric_cloud_overlay.gdshaderinc` and reuse it in `water_plane.gdshader`, `river.gdshader` (plus matching fog uniforms + `fog_disabled`), `flood_water.gdshader`, `aircraft_ground_shadow.gdshader`, and `detonation_crater.gdshader`.
    - Bind live `cloud_vol_tex` / `cloud_vol_enabled` across terrain/sea/rivers (`TerrainWorld.Materials.cs`), flood water (`DamReservoirAndFloodRenderer`), aircraft ground shadows (`AircraftVisibilityFx`), and craters (`DetonationFxSystem`).
    - Verify with `--globe` capture above Normandy clouds over rivers (`build/gates/phase2-river-check.jpg`).
-3. [ ] **Phase 3 — Anti-shimmering & WMO multi-genus volumetric cloud realism:**
-   - Fix temporal checkerboard variance-clipping / shimmer artifacts and sharpen multi-genus morphology (Cu, Sc, St/Ns, Ac/As, Cb anvil, Ci) in `volumetric_clouds_*.glsl`.
+3. [x] **Phase 3 — Anti-shimmering & WMO multi-genus volumetric cloud realism:**
+   - Added pure-`double` zero-alloc `CloudMorphologyParams` / `ClassifyMorphology` in `VolumetricCloudModel.cs`, upgraded `VolumetricCloudWeatherField.cs` to `128×128` coarse grid + `256×256` RGBA8 `tex_weather2` (circular `cos/sin` flow angle interpolation), and extracted `VolumetricCloudsCompositorEffect.Uniforms.cs` (`VolumetricCloudsCompositorEffect.cs` reduced `1,603 -> 1,390` lines, UBO `496 -> 512` bytes ending in `adv_delta_and_cone`).
+   - Updated all 5 GLSL shaders for WMO genus morphology (St/Ns, Sc, Cu, welded Cb + sheared anvil, As/Ac, flow-aligned Ci/Cc/Cs), Nyquist pixel-footprint band-limiting (`VC_DETAIL_MED_M = 1280`, `VC_DETAIL_FINE_M = 512`), conservative 2×2 reverse-Z depth fetch, shimmer-free sun march, softened 1-tap `sky_ao`, gentle Beer-Powder (zero dark ink rims), 4-octave multiple scattering, wind-advected Catmull-Rom + Salvi YCoCg reprojection, and sky-disocclusion clearing.
+   - Note: Godot's `.glsl` importer does not track `#include "*.glslinc"` changes; clear `game/.godot/imported/volumetric_clouds_*.{res,md5}` before `godot --headless --path game --import`.
+   - Verified on RX 9060 XT (`1600×900`, `High`, `Msaa4X`, 8 s steady flight, zero SPIR-V/shader errors, 6 visual views + `--chase-sway 18,6,4`):
+     - `calm --no-clouds`: `render-gpu` p50/p95 `3.595 / 3.726 ms`, `frame` p50/p95 `3.692 / 3.995 ms` (1,898 samples).
+     - `calm` early-out: `render-gpu` p50/p95 `3.615 / 3.743 ms` (**`+0.020 ms` p50 / `+0.017 ms` p95** — within `<= +0.02 ms` budget).
+     - `06-normandy-overlord-front`: `render-gpu` p50/p95 `5.430 / 5.661 ms` (**`+1.835 ms` p50 / `+1.935 ms` p95** — within `<= +2.00 ms` budget), `frame` p50/p95 `5.576 / 6.020 ms` (1,250 samples).
 4. [ ] **Phase 4 — Rotating spiraling synoptic weather fields (`IronSkies.FlightModel`):**
    - Add deterministic cyclone spiral/comma-cloud, frontal-band, dry-slot, and anticyclonic wind-rotation modeling to `RegionalWeatherMap` / presets while preserving zero allocations and `NetProtocol` parity.
 5. [ ] **Phase 5 — Forecast-grade continental weather map UI (`WeatherMapPreview`):**
@@ -69,8 +75,9 @@ python3 tools/check_file_sizes.py
 
 ## Remaining work
 
-- Phases 1–6 active on `feature/0058-realistic-clouds-and-synoptic-weather-maps`.
+- Phases 4–6 active on `feature/0058-realistic-clouds-and-synoptic-weather-maps`.
 
 ## Changelog
 
+- 2026-12-20 — `feature/0058-realistic-clouds-and-synoptic-weather-maps` — Completed Phase 3 (WMO multi-genus morphology, Nyquist band-limiting, anti-shimmer Catmull-Rom + Salvi YCoCg reprojection, shader polish pass, clean reimport, visual verification, and RX 9060 XT GPU profiling: `calm` `+0.020 ms`, `06-normandy-overlord-front` `+1.835 ms` p50). Also restored dropped `TickQuitAndGlobeProfile(delta)` call in `Main.FrameLoop.cs` (`1ee415d5`).
 - 2026-12-20 — `feature/0058-realistic-clouds-and-synoptic-weather-maps` — Created Spec 0058 covering satellite/ERA5/coastline references, transparent ground/river cloud occlusion fix, anti-shimmering multi-genus volumetric clouds, rotating synoptic weather fields, and forecast-grade weather map UI.

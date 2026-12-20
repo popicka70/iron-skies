@@ -12,22 +12,28 @@ namespace IronSkies.Game.World;
 ///
 /// <para>Tex0 RGBA16F: <c>(low_cov, low_base_m, low_top_m, storm_weight)</c>.</para>
 /// <para>Tex1 RGBA16F: <c>(mid_cov, mid_base_m, mid_top_m, high_cov)</c>.</para>
+/// <para>Tex2 RGBA8: <c>(low_type, mid_type, high_type, flow_angle_deg / 360)</c> (Spec 0058 Phase 3).</para>
 /// </summary>
 internal sealed class VolumetricCloudWeatherField
 {
     public const int TextureSize = 256;
     public const double FieldExtentMeters = 400_000.0;
-    private const int CoarseGridSize = 64;
+    private const int CoarseGridSize = 128;
     private const double RecenterThresholdMeters = 45_000.0;
 
     private readonly Half[] _tex0Half = new Half[TextureSize * TextureSize * 4];
     private readonly Half[] _tex1Half = new Half[TextureSize * TextureSize * 4];
     private readonly byte[] _tex0Bytes = new byte[TextureSize * TextureSize * 4 * 2];
     private readonly byte[] _tex1Bytes = new byte[TextureSize * TextureSize * 4 * 2];
+    private readonly byte[] _tex2Bytes = new byte[TextureSize * TextureSize * 4];
 
-    // Coarse 64x64 scratch buffers (zero steady-state allocations)
+    // Coarse 128x128 scratch buffers (zero steady-state allocations).
+    // _coarse2 stores (lowType, midType, highType, cosFlow) and _coarse2Sin stores sinFlow
+    // so bilinear upsampling interpolates wind/shear flow angle circularly with zero wrap seam.
     private readonly float[] _coarse0 = new float[CoarseGridSize * CoarseGridSize * 4];
     private readonly float[] _coarse1 = new float[CoarseGridSize * CoarseGridSize * 4];
+    private readonly float[] _coarse2 = new float[CoarseGridSize * CoarseGridSize * 4];
+    private readonly float[] _coarse2Sin = new float[CoarseGridSize * CoarseGridSize];
 
     private WeatherPreset? _preset;
     private double _originEasting;
@@ -52,6 +58,7 @@ internal sealed class VolumetricCloudWeatherField
 
     public byte[] Tex0Bytes => _tex0Bytes;
     public byte[] Tex1Bytes => _tex1Bytes;
+    public byte[] Tex2Bytes => _tex2Bytes;
 
     public void ClearDirty() => _dirty = false;
 
@@ -200,6 +207,7 @@ internal sealed class VolumetricCloudWeatherField
     {
         Array.Clear(_tex0Half);
         Array.Clear(_tex1Half);
+        Array.Clear(_tex2Bytes);
         _isUniform = true;
         _uniformLow = default;
         _uniformMid = default;
@@ -262,6 +270,13 @@ internal sealed class VolumetricCloudWeatherField
         Half h1b = (Half)midTop;
         Half h1a = (Half)highCov;
 
+        CloudMorphologyParams morph = VolumetricCloudModel.ClassifyMorphology(
+            in sample, in low, in mid, in high, stormW);
+        byte m0 = ToByte01((float)morph.LowType);
+        byte m1 = ToByte01((float)morph.MidType);
+        byte m2 = ToByte01((float)morph.HighType);
+        byte m3 = ToByte01((float)(morph.FlowAngleDeg / 360.0));
+
         for (int i = 0; i < TextureSize * TextureSize; i++)
         {
             int idx = i * 4;
@@ -273,6 +288,10 @@ internal sealed class VolumetricCloudWeatherField
             _tex1Half[idx + 1] = h1g;
             _tex1Half[idx + 2] = h1b;
             _tex1Half[idx + 3] = h1a;
+            _tex2Bytes[idx] = m0;
+            _tex2Bytes[idx + 1] = m1;
+            _tex2Bytes[idx + 2] = m2;
+            _tex2Bytes[idx + 3] = m3;
         }
 
         CopyHalfsToBytes();
@@ -328,6 +347,15 @@ internal sealed class VolumetricCloudWeatherField
                 _coarse1[cIdx + 1] = midBase;
                 _coarse1[cIdx + 2] = midTop;
                 _coarse1[cIdx + 3] = highCov;
+
+                CloudMorphologyParams morph = VolumetricCloudModel.ClassifyMorphology(
+                    in sample, in low, in mid, in high, stormW);
+                double flowRad = morph.FlowAngleDeg * DeterministicMath.DegToRad;
+                _coarse2[cIdx] = (float)morph.LowType;
+                _coarse2[cIdx + 1] = (float)morph.MidType;
+                _coarse2[cIdx + 2] = (float)morph.HighType;
+                _coarse2[cIdx + 3] = (float)DeterministicMath.Cos(flowRad);
+                _coarse2Sin[y * CoarseGridSize + x] = (float)DeterministicMath.Sin(flowRad);
 
                 float cellMax = MathF.Max(lowCov, MathF.Max(midCov, highCov));
                 if (cellMax > maxCov)
@@ -391,11 +419,38 @@ internal sealed class VolumetricCloudWeatherField
                     float b1 = _coarse1[i01 + c] + (_coarse1[i11 + c] - _coarse1[i01 + c]) * tx;
                     _tex1Half[dst + c] = (Half)(a1 + (b1 - a1) * ty);
                 }
+
+                for (int c = 0; c < 3; c++)
+                {
+                    float a2 = _coarse2[i00 + c] + (_coarse2[i10 + c] - _coarse2[i00 + c]) * tx;
+                    float b2 = _coarse2[i01 + c] + (_coarse2[i11 + c] - _coarse2[i01 + c]) * tx;
+                    _tex2Bytes[dst + c] = ToByte01(a2 + (b2 - a2) * ty);
+                }
+
+                float ca0 = _coarse2[i00 + 3] + (_coarse2[i10 + 3] - _coarse2[i00 + 3]) * tx;
+                float cb0 = _coarse2[i01 + 3] + (_coarse2[i11 + 3] - _coarse2[i01 + 3]) * tx;
+                float cosFlow = ca0 + (cb0 - ca0) * ty;
+
+                int s00 = y0 * CoarseGridSize + x0;
+                int s10 = y0 * CoarseGridSize + x1;
+                int s01 = y1 * CoarseGridSize + x0;
+                int s11 = y1 * CoarseGridSize + x1;
+                float sa0 = _coarse2Sin[s00] + (_coarse2Sin[s10] - _coarse2Sin[s00]) * tx;
+                float sb0 = _coarse2Sin[s01] + (_coarse2Sin[s11] - _coarse2Sin[s01]) * tx;
+                float sinFlow = sa0 + (sb0 - sa0) * ty;
+                float angleDeg = (MathF.Atan2(sinFlow, cosFlow) * (180.0f / MathF.PI) + 360.0f) % 360.0f;
+                _tex2Bytes[dst + 3] = ToByte01(angleDeg / 360.0f);
             }
         }
 
         CopyHalfsToBytes();
         _dirty = true;
+    }
+
+    private static byte ToByte01(float value)
+    {
+        float clamped = Math.Clamp(value, 0.0f, 1.0f);
+        return (byte)MathF.Round(clamped * 255.0f);
     }
 
     private static float ComputeStormWeight(
