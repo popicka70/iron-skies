@@ -10,8 +10,8 @@
           "count": 1,
           "position": [
             0.5,
-            -0.5,
-            1.2
+            -0.24,
+            0.06
           ],
           "internal": true,
           "rackStyle": "dsac-50",
@@ -23,8 +23,8 @@
           "count": 1,
           "position": [
             -0.3,
-            -0.5,
-            1.2
+            -0.24,
+            0.06
           ],
           "internal": true,
           "rackStyle": "dsac-50",
@@ -36,8 +36,8 @@
           "count": 1,
           "position": [
             0.5,
-            0.5,
-            1.2
+            0.24,
+            0.06
           ],
           "internal": true,
           "rackStyle": "dsac-50",
@@ -49,8 +49,8 @@
           "count": 1,
           "position": [
             -0.3,
-            0.5,
-            1.2
+            0.24,
+            0.06
           ],
           "internal": true,
           "rackStyle": "dsac-50",
@@ -63,7 +63,7 @@
           "position": [
             0.3,
             -2.5,
-            1.0
+            0.048
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -76,7 +76,7 @@
           "position": [
             0.3,
             2.5,
-            1.0
+            0.048
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -96,7 +96,7 @@
           "position": [
             0.3,
             -2.5,
-            1.0
+            0.096
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -109,7 +109,7 @@
           "position": [
             0.3,
             2.5,
-            1.0
+            0.096
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -129,7 +129,7 @@
           "position": [
             0.3,
             -2.5,
-            1.1
+            0.191
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -142,7 +142,7 @@
           "position": [
             0.3,
             2.5,
-            1.1
+            0.191
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -162,7 +162,7 @@
           "position": [
             0.3,
             -2.5,
-            1.0
+            0.061
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -175,7 +175,7 @@
           "position": [
             0.3,
             2.5,
-            1.0
+            0.061
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -188,7 +188,7 @@
           "position": [
             0.3,
             -3.1,
-            1.0
+            0.041
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -201,7 +201,7 @@
           "position": [
             0.3,
             3.1,
-            1.0
+            0.041
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -221,7 +221,7 @@
           "position": [
             0.3,
             -2.5,
-            1.0
+            0.048
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -234,7 +234,7 @@
           "position": [
             0.3,
             2.5,
-            1.0
+            0.048
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -247,7 +247,7 @@
           "position": [
             0.3,
             -3.1,
-            1.0
+            0.028
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -260,7 +260,7 @@
           "position": [
             0.3,
             3.1,
-            1.0
+            0.028
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -280,7 +280,7 @@
           "position": [
             0.3,
             -2.5,
-            1.0
+            0.052
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -293,7 +293,7 @@
           "position": [
             0.3,
             2.5,
-            1.0
+            0.052
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -306,7 +306,7 @@
           "position": [
             0.3,
             -3.1,
-            1.0
+            0.032
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -319,7 +319,7 @@
           "position": [
             0.3,
             3.1,
-            1.0
+            0.032
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -339,7 +339,7 @@
           "position": [
             0.3,
             -2.5,
-            1.15
+            0.194
           ],
           "internal": false,
           "rackStyle": "pvc-1006",
@@ -352,7 +352,7 @@
           "position": [
             0.3,
             2.5,
-            1.15
+            0.194
           ],
           "internal": false,
           "rackStyle": "pvc-1006",

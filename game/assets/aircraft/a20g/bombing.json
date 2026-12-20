@@ -33,11 +33,11 @@
   },
   "bombBay": {
     "style": "Clamshell",
-    "zMin": -1.45,
-    "zMax": 1.05,
-    "halfWidth": 0.72,
-    "bottomY": -1.55,
-    "topY": -0.65,
+    "zMin": -1.35,
+    "zMax": 0.95,
+    "halfWidth": 0.52,
+    "bottomY": -0.82,
+    "topY": 0.14,
     "hasCenterCatwalk": false,
     "interiorColor": "#b2b8ba",
     "exteriorColor": "#707068",
@@ -46,12 +46,12 @@
     "pitchMomentCue": -0.006,
     "cameraPosLocal": [
       0.0,
-      -0.95,
-      -1.2
+      -0.28,
+      -1.08
     ],
     "cameraLookLocal": [
       0.0,
-      -2.75,
+      -2.4,
       0.1
     ],
     "cameraFovDeg": 62.0,

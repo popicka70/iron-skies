@@ -9,35 +9,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            0.1,
-            -2.6,
-            0.95
-          ],
-          "internal": false,
-          "rackStyle": "r4m-comb",
-          "bayGroup": "external",
-          "orientation": "horizontal"
-        },
-        {
-          "store": "r4m-orkan",
-          "count": 1,
-          "position": [
-            0.1,
-            -2.9,
-            0.95
-          ],
-          "internal": false,
-          "rackStyle": "r4m-comb",
-          "bayGroup": "external",
-          "orientation": "horizontal"
-        },
-        {
-          "store": "r4m-orkan",
-          "count": 1,
-          "position": [
-            0.1,
+            0.15,
             -3.2,
-            0.95
+            0.564
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -48,9 +22,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            0.1,
+            0.15,
             -3.5,
-            0.95
+            0.542
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -61,9 +35,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.3,
-            -2.6,
-            0.95
+            0.15,
+            -3.8,
+            0.512
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -74,9 +48,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.3,
-            -2.9,
-            0.95
+            0.15,
+            -4.1,
+            0.475
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -87,9 +61,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.3,
+            -0.05,
             -3.2,
-            0.95
+            0.581
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -100,9 +74,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.3,
+            -0.05,
             -3.5,
-            0.95
+            0.55
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -113,9 +87,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.7,
-            -2.6,
-            0.95
+            -0.05,
+            -3.8,
+            0.512
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -126,9 +100,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.7,
-            -2.9,
-            0.95
+            -0.05,
+            -4.1,
+            0.494
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -139,9 +113,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.7,
+            -0.25,
             -3.2,
-            0.95
+            0.582
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -152,9 +126,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.7,
+            -0.25,
             -3.5,
-            0.95
+            0.559
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -165,9 +139,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            0.1,
-            2.6,
-            0.95
+            -0.25,
+            -3.8,
+            0.531
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -178,9 +152,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            0.1,
-            2.9,
-            0.95
+            -0.25,
+            -4.1,
+            0.498
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -191,9 +165,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            0.1,
+            0.15,
             3.2,
-            0.95
+            0.564
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -204,9 +178,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            0.1,
+            0.15,
             3.5,
-            0.95
+            0.542
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -217,9 +191,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.3,
-            2.6,
-            0.95
+            0.15,
+            3.8,
+            0.512
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -230,9 +204,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.3,
-            2.9,
-            0.95
+            0.15,
+            4.1,
+            0.475
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -243,9 +217,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.3,
+            -0.05,
             3.2,
-            0.95
+            0.581
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -256,9 +230,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.3,
+            -0.05,
             3.5,
-            0.95
+            0.55
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -269,9 +243,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.7,
-            2.6,
-            0.95
+            -0.05,
+            3.8,
+            0.512
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -282,9 +256,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.7,
-            2.9,
-            0.95
+            -0.05,
+            4.1,
+            0.494
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -295,9 +269,9 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.7,
+            -0.25,
             3.2,
-            0.95
+            0.582
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -308,9 +282,35 @@
           "store": "r4m-orkan",
           "count": 1,
           "position": [
-            -0.7,
+            -0.25,
             3.5,
-            0.95
+            0.559
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.25,
+            3.8,
+            0.531
+          ],
+          "internal": false,
+          "rackStyle": "r4m-comb",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "r4m-orkan",
+          "count": 1,
+          "position": [
+            -0.25,
+            4.1,
+            0.498
           ],
           "internal": false,
           "rackStyle": "r4m-comb",
@@ -330,7 +330,7 @@
           "position": [
             1.8,
             -0.35,
-            0.85
+            1.055
           ],
           "internal": false,
           "rackStyle": "wikingerschiff",
@@ -343,7 +343,7 @@
           "position": [
             1.8,
             0.35,
-            0.85
+            1.055
           ],
           "internal": false,
           "rackStyle": "wikingerschiff",

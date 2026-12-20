@@ -10,8 +10,8 @@
           "count": 1,
           "position": [
             1.0,
-            -0.6,
-            1.4
+            -0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -23,8 +23,8 @@
           "count": 1,
           "position": [
             0.0,
-            -0.6,
-            1.4
+            -0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -36,8 +36,8 @@
           "count": 1,
           "position": [
             -1.0,
-            -0.6,
-            1.4
+            -0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -49,8 +49,8 @@
           "count": 1,
           "position": [
             1.0,
-            0.6,
-            1.4
+            0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -62,8 +62,8 @@
           "count": 1,
           "position": [
             0.0,
-            0.6,
-            1.4
+            0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -75,8 +75,8 @@
           "count": 1,
           "position": [
             -1.0,
-            0.6,
-            1.4
+            0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -96,7 +96,7 @@
           "position": [
             1.0,
             0.0,
-            1.4
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -109,7 +109,7 @@
           "position": [
             0.0,
             0.0,
-            1.4
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -122,7 +122,7 @@
           "position": [
             -1.0,
             0.0,
-            1.4
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -141,8 +141,8 @@
           "count": 1,
           "position": [
             1.2,
-            -0.55,
-            1.4
+            -0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -154,8 +154,8 @@
           "count": 1,
           "position": [
             0.4,
-            -0.55,
-            1.4
+            -0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -167,8 +167,8 @@
           "count": 1,
           "position": [
             -0.4,
-            -0.55,
-            1.4
+            -0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -180,8 +180,8 @@
           "count": 1,
           "position": [
             -1.2,
-            -0.55,
-            1.4
+            -0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -193,8 +193,8 @@
           "count": 1,
           "position": [
             1.2,
-            0.55,
-            1.4
+            0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -206,8 +206,8 @@
           "count": 1,
           "position": [
             0.4,
-            0.55,
-            1.4
+            0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -219,8 +219,8 @@
           "count": 1,
           "position": [
             -0.4,
-            0.55,
-            1.4
+            0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",
@@ -232,8 +232,8 @@
           "count": 1,
           "position": [
             -1.2,
-            0.55,
-            1.4
+            0.26,
+            0.62
           ],
           "internal": true,
           "rackStyle": "us-bay-shackle",

@@ -62,42 +62,42 @@
     "wingCells": [
       {
         "xLocal": -1.8,
-        "yLocal": -0.8,
+        "yLocal": -0.96,
         "zLocal": -0.2,
         "width": 0.52,
         "length": 1.65
       },
       {
         "xLocal": 1.8,
-        "yLocal": -0.8,
+        "yLocal": -0.96,
         "zLocal": -0.2,
         "width": 0.52,
         "length": 1.65
       },
       {
         "xLocal": -2.35,
-        "yLocal": -0.8,
+        "yLocal": -0.94,
         "zLocal": -0.2,
         "width": 0.52,
         "length": 1.65
       },
       {
         "xLocal": 2.35,
-        "yLocal": -0.8,
+        "yLocal": -0.94,
         "zLocal": -0.2,
         "width": 0.52,
         "length": 1.65
       },
       {
         "xLocal": -2.9,
-        "yLocal": -0.8,
+        "yLocal": -0.92,
         "zLocal": -0.2,
         "width": 0.52,
         "length": 1.65
       },
       {
         "xLocal": 2.9,
-        "yLocal": -0.8,
+        "yLocal": -0.92,
         "zLocal": -0.2,
         "width": 0.52,
         "length": 1.65
