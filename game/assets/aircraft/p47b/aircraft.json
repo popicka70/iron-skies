@@ -1,0 +1,408 @@
+{
+  "id": "p47b",
+  "displayName": "Republic P-47B Thunderbolt",
+  "notes": "Engineering data set, not a flight-test model. Geometry, weights, R-2800-21 military rating (2,000 hp, GE C-1 turbo, no water injection/WEP), 305 US gal internal fuel, and performance anchors are public; aero coefficients are estimates. Early P-47B had no underwing bomb racks (clean fighter configuration). See validation.md.",
+  "aeroTable": "aero.csv",
+  "emptyMassKg": 4082.0,
+  "fuelMassKg": 830.0,
+  "fixedPayloadKg": 570.0,
+  "fuelTanks": [
+    {
+      "name": "Main (take-off allowance)",
+      "arm": [
+        0.45,
+        0.0,
+        0.18
+      ],
+      "capacityKg": 68.0,
+      "drainGroup": 0
+    },
+    {
+      "name": "Auxiliary",
+      "arm": [
+        -2.5,
+        0.0,
+        0.32
+      ],
+      "capacityKg": 272.2,
+      "drainGroup": 1
+    },
+    {
+      "name": "Main (remainder)",
+      "arm": [
+        0.45,
+        0.0,
+        0.18
+      ],
+      "capacityKg": 489.8,
+      "drainGroup": 2
+    }
+  ],
+  "wingAreaM2": 27.87,
+  "wingSpanM": 12.42,
+  "meanChordM": 2.244,
+  "cl0": 0.22,
+  "clAlphaPerRad": 4.6,
+  "clElevatorPerRad": 0.16,
+  "clFlapsPerUnit": 0.4,
+  "alphaStallDeg": 15.0,
+  "stallBlendDeg": 2.5,
+  "cd0": 0.0196,
+  "oswaldEfficiency": 0.56,
+  "cdGear": 0.024,
+  "cdFlapsPerUnit": 0.065,
+  "cdRadiator": 0.004,
+  "cyBetaPerRad": 0.3,
+  "cm0": 0.0,
+  "cmAlphaPerRad": -0.55,
+  "cmElevatorPerRad": 0.34,
+  "cmQ": -14.0,
+  "clBetaPerRad": -0.07,
+  "clAileronPerRad": 0.045,
+  "clP": -0.9,
+  "cnBetaPerRad": 0.12,
+  "cnRudderPerRad": 0.055,
+  "cnR": -0.344,
+  "ixxKgM2": 5000.0,
+  "iyyKgM2": 10500.0,
+  "izzKgM2": 14200.0,
+  "maxStaticThrustN": 16500.0,
+  "fuelBurnKgPerSecondAtFullThrottle": 0.135,
+  "propellerEfficiency": 0.85,
+  "propellerDiameterM": 3.71,
+  "propellerInertiaKgM2": 37.0,
+  "rotation": "cw",
+  "cnAileronPerRad": -0.0135,
+  "clRudderPerRad": 0.012,
+  "groundEffectStrength": 1.0,
+  "propwashLiftFactor": 0.3,
+  "propwashTailFactor": 0.25,
+  "criticalMach": 0.68,
+  "machTuckFactor": 0.35,
+  "buffetStrength": 0.05,
+  "wingDropStrength": 0.0427,
+  "idleRpm": 600,
+  "maxRpm": 2700,
+  "engineSound": {
+    "layout": "radial18",
+    "cylinders": 18,
+    "displacementL": 46.0,
+    "exhaust": "turbo",
+    "outletCount": 1,
+    "outletDiameterM": 0.105,
+    "outletNote": "Single effective GE C-1 turbo outlet, including bypass flow; estimated equivalent diameter.",
+    "propRatio": 0.5,
+    "blades": 4,
+    "boostDrive": "gear",
+    "boostStages": 1,
+    "boostRatios": [
+      7.6
+    ],
+    "boostVanes": 15,
+    "turboMaxRpm": 22000
+  },
+  "rpmLagSeconds": 1.5,
+  "maxManifoldPressureInHg": 52.0,
+  "boostLimitSeconds": 300,
+  "coolantMaxC": 260,
+  "oilMaxC": 95,
+  "mixtureLeaningEnabled": true,
+  "autoMixtureControl": true,
+  "trim": {
+    "elevator": true,
+    "aileron": true,
+    "rudder": true
+  },
+  "trimElevatorAuthority": 0.3,
+  "trimAileronAuthority": 0.1,
+  "trimRudderAuthority": 0.2,
+  "flapTravelSeconds": 7.0,
+  "gearTravelSeconds": 11.0,
+  "gear": [
+    {
+      "contact": [
+        0.64,
+        -2.35,
+        2.022
+      ],
+      "spring": 185000,
+      "damping": 42000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        0.64,
+        2.35,
+        2.022
+      ],
+      "spring": 185000,
+      "damping": 42000,
+      "maxCompression": 0.42,
+      "rollingFriction": 0.03,
+      "lateralFriction": 0.9,
+      "braked": true,
+      "reboundDampingMultiplier": 2.6
+    },
+    {
+      "contact": [
+        -5.619,
+        0.0,
+        0.761
+      ],
+      "spring": 46000,
+      "damping": 10500,
+      "maxCompression": 0.45,
+      "rollingFriction": 0.05,
+      "lateralFriction": 0.5,
+      "braked": false,
+      "steerable": true,
+      "reboundDampingMultiplier": 2.6
+    }
+  ],
+  "enginePowerHp": [
+    [
+      0,
+      2000
+    ],
+    [
+      2000,
+      2000
+    ],
+    [
+      4572,
+      2000
+    ],
+    [
+      6096,
+      2000
+    ],
+    [
+      7925,
+      2000
+    ],
+    [
+      8473,
+      1857
+    ],
+    [
+      9144,
+      1693
+    ],
+    [
+      10700,
+      1357
+    ],
+    [
+      12000,
+      1083
+    ],
+    [
+      12800,
+      937
+    ]
+  ],
+  "weapons": [
+    {
+      "name": ".50 M2 (inner left)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
+      "muzzle": [
+        1.232,
+        -2.737,
+        0.278
+      ]
+    },
+    {
+      "name": ".50 M2 (mid left)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
+      "muzzle": [
+        1.104,
+        -2.911,
+        0.261
+      ]
+    },
+    {
+      "name": ".50 M2 (outer left)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
+      "muzzle": [
+        0.967,
+        -3.057,
+        0.247
+      ]
+    },
+    {
+      "name": ".50 M2 (far left)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
+      "muzzle": [
+        0.8,
+        -3.203,
+        0.23
+      ]
+    },
+    {
+      "name": ".50 M2 (inner right)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
+      "muzzle": [
+        1.232,
+        2.737,
+        0.278
+      ]
+    },
+    {
+      "name": ".50 M2 (mid right)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
+      "muzzle": [
+        1.104,
+        2.911,
+        0.261
+      ]
+    },
+    {
+      "name": ".50 M2 (outer right)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
+      "muzzle": [
+        0.967,
+        3.057,
+        0.247
+      ]
+    },
+    {
+      "name": ".50 M2 (far right)",
+      "muzzleVelocity": 865,
+      "rpm": 800,
+      "ammo": 350,
+      "damage": 4,
+      "dispersion": 0.0035,
+      "projectileMassKg": 0.046,
+      "recoilGasFactor": 1.16,
+      "muzzle": [
+        0.8,
+        3.203,
+        0.23
+      ]
+    }
+  ],
+  "structuralHealth": 1250.0,
+  "propellerGearRatio": 0.5,
+  "pFactorStrength": 0.55,
+  "slipstreamSwirlFactor": 1.0,
+  "slipstreamTorqueRecovery": 0.63,
+  "engineSideCantDeg": 0.8,
+  "engineDownThrustDeg": 0.5,
+  "finOffsetDeg": 1.617,
+  "wingWashInDiffDeg": 0.1234,
+  "fixedElevatorTabBias": 0.0112,
+  "cyR": 0.3,
+  "cyP": -0.02,
+  "cyRudderPerRad": 0.132,
+  "clR": 0.04,
+  "clRPerCl": 0.24,
+  "cnP": 0.015,
+  "cnPPerCl": -0.075,
+  "cmAlphaDot": -2.5,
+  "aileronStiffeningQPa": 28000.0,
+  "elevatorStiffeningQPa": 36000.0,
+  "rudderStiffeningQPa": 30000.0,
+  "machControlRolloff": 1.2,
+  "superchargerGears": [
+    {
+      "ratedPowerHp": 2000,
+      "fullThrottleHeightM": 7925.0,
+      "decayExponent": 1.15
+    }
+  ],
+  "propellerEfficiencySchedule": [
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.206,
+      0.459
+    ],
+    [
+      0.368,
+      0.671
+    ],
+    [
+      0.508,
+      0.756
+    ],
+    [
+      0.641,
+      0.816
+    ],
+    [
+      0.737,
+      0.85
+    ],
+    [
+      2.2,
+      0.85
+    ]
+  ],
+  "buffetOnsetMarginDeg": 2.2,
+  "wingDropBias": 0.2,
+  "wingDropBetaScaleDeg": 3.0,
+  "stallAileronWashout": 0.65,
+  "stallElevatorWashout": 0.32,
+  "cnAlphaSpin": 0.21,
+  "cmFlapsPerUnit": -0.0574,
+  "cmGear": -0.018,
+  "vneIasMs": 223.6,
+  "criticalMachLimit": 0.78,
+  "limitLoadPositiveG": 7.3,
+  "limitLoadNegativeG": -3.5,
+  "vfeFlapsMs": 87.5,
+  "vleGearMs": 88.9,
+  "perception": {
+    "rearBlindHalfAngleDeg": 24,
+    "downwardLimitForwardDeg": 10,
+    "downwardLimitSideDeg": 30
+  }
+}

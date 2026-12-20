@@ -70,6 +70,7 @@ case "$aircraft" in
   fw190-a8) hero="Fw 190 A-8" ;;
   fw190-d9) hero="Fw 190 D-9" ;;
   p51d-25) hero="P-51D-25" ;;
+  p47b) hero="P-47B" ;;
   p47d-25) hero="P-47D-25" ;;
   typhoon-1b) hero="Typhoon Mk Ib" ;;
   tempest-v) hero="Tempest V" ;;

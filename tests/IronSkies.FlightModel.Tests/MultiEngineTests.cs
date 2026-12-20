@@ -24,6 +24,7 @@ public sealed class MultiEngineTests
     [InlineData("bf109-k4", 0x8013A9641A66E9A4UL)]
     [InlineData("p51d-25", 0x1B525323608A730AUL)]
     [InlineData("fw190-a8", 0xC5D9F72B2C644509UL)]
+    [InlineData("p47b", 0xEA0EAC288DE1D84BUL)]
     [InlineData("p47d-25", 0xD1239EBAA7E517D1UL)]
     [InlineData("typhoon-1b", 0x6AB219BFF0A93CCFUL)]
     [InlineData("tempest-v", 0x599A7180BDD47776UL)]
