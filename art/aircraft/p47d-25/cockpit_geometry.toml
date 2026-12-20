@@ -1,8 +1,8 @@
 aircraft = "p47d-25"
 
 [exterior]
-canopy_objects = ["Canopy"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]
+canopy_objects = ["Canopy", "CanopyHoodGlass"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame", "WindscreenFrame"]
 
 [glazing]
 objects = ["HoodPane", "QuarterPanes", "ArmourPane"]

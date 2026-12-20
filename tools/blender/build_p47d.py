@@ -1,37 +1,48 @@
-"""Republic P-47D-25-RE Thunderbolt (4K PBR showcase exterior, Protected ADR-0015).
+"""Build the photoreal Republic P-47D-25-RE Thunderbolt exterior from the CC BY 4.0 manilov.ap base mesh.
 
-Shape sources: USAAF AN 01-65BC-2 general-arrangement 3-view (page 3, revised
-25 November 1944, public domain) via `art/aircraft/p47d-25/profiles.json`, with
-the documented P-47D-25-RE bubble canopy and cut-down rear fuselage (no dorsal
-fin fillet). Airframe identity (matching `art/aircraft/p47d-25/scheme.json`):
-Republic P-47D-25-RE Thunderbolt, serial 42-26641, codes A8-K, 391st Fighter
-Squadron / 366th Fighter Group, 9th Air Force, Normandy, June 1944 (Olive Drab 41
-over Neutral Gray 43 + full-wrap June 1944 D-Day invasion stripes). 100% original
-geometry & procedural 4K PBR textures via `build_p47d_skin.py`.
-
-CRITICAL HERO-COCKPIT COMPATIBILITY CONTRACT:
-    `p47d-25_cockpit.glb` is geometry-fitted to:
-      - `canopy_objects = ["Canopy"]`
-      - `hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy"]`
-      - `intrusion_objects = ["ExteriorStatic"]`
-      - `intrusion_box = { min_m = [-0.38, -0.73, -0.08], max_m = [0.38, 0.88, 0.84] }`
-    Therefore:
-      1. `Canopy`, `FuselageCenter`, `FuselageRear`, and `FuselageFront` aft of
-         the open horse-collar cowling mouth (`s >= 1.00`, `y <= 3.45`) preserve
-         the EXACT rings and outer envelope so `p47d-25_cockpit.glb` passes
-         `check_cockpit_geometry.py` 6/6 with 0 defects.
-      2. ALL exterior-only bubble canopy frames/rails, windscreen arch, rear
-         headrest/armour, N-3B gunsight, cockpit tub liner, and seated USAAF 9th AF
-         pilot live under `CanopyFrameLegacy`, which `AircraftVisual.cs`
-         automatically hides in hero cockpit view (`Visible = !HasActiveHeroCockpit`)
-         and which is NEVER joined into `ExteriorStatic`.
-      3. ALL 42 contract/animated nodes are preserved.
+Reproducible pipeline (3D-model driven — adapted from CC BY 4.0 manilov.ap P-47B):
+  1. Imports `art/reference-models/p47b-manilov/source/p47.glb` (`manilov.ap`, Sketchfab
+     `30002b04d490465b90c7ecbfe01e0f52`, CC BY 4.0), strips ALL 37 third-party materials,
+     21 textures, Poser pilot placeholder (`Group01`), and razorback canopy glazing/tub,
+     and aligns rigidly into the Iron Skies `p47d-25` datum (+Y nose, +X starboard, +Z up,
+     origin at CoG):
+       - Exact span `12.42 m` (`X in [-6.21, +6.21]`)
+       - Exact length `11.00 m` (`Y in [-6.55, +4.45]`, spinner tip `Y = +4.45`,
+         propeller blade plane `Y = +4.09`, thrust line `Z = -0.72`)
+       - Exact `aircraft.json` runway ground contact Z (`-2.805 m` main, `-1.600 m` tail).
+  2. Transforms the razorback fuselage (`Line_J_J02`) into an authentic P-47D-25-RE
+     **cut-down rear fuselage deck** (smooth convex rounded turtledeck tapering cleanly
+     into the vertical fin root with NO dorsal fin fillet), sculpts the cockpit opening
+     and tapered sill collar around `p47d-25_cockpit.glb`, applies sharp-crease-preserving
+     Catmull-Clark subdivision, and slices `FuselageFront` / `FuselageCenter` /
+     `FuselageRear` with `DATA_TRANSFER` boundary normals.
+  3. Builds the authentic P-47D-25-RE **flat armoured windscreen (`Canopy`) + sleek
+     teardrop blown bubble canopy (`CanopyHood` -> `CanopyHoodGlass` + `CanopyHoodFrame`)**
+     plus `CanopyFrameLegacy` (exterior-only Dull Dark Green tub, K-14/N-3B gunsight,
+     sloped seat armour + headrest, seated 1944 USAAF 9th AF fighter pilot) and fallback
+     `CockpitInterior` (`CockpitStatic` + 7 `Needle*` contract nodes).
+  4. Retains and refines `manilov.ap`'s accurate R-2800 18-cylinder radial engine
+     (`Group58`), horse-collar cowling + chin oil-cooler/intercooler duct (`Circle01`),
+     4-blade 3.71 m Curtiss Electric paddle propeller (`Group86`), elliptical wings
+     (`LineXX11/21`) with watertight sliced `FlapL/R` & `AileronL/R`, carved USAAF
+     Interior Green main wheel wells with ribs/retract jacks/hydraulic lines, 8x .50-cal
+     M2 Browning wing gun blast tubes (`Tube05/07`), intercooler louvers (`Object15/24`),
+     wastegate outlets (`Tube01/06`), ventral GE turbosupercharger shroud (`Cylinder02`),
+     horizontal tailplanes & `ElevatorL/R`, fin & horn-balanced `Rudder`, and articulated
+     main/tail undercarriage (`GearMainL/R`, `GearOleoL/R`, `GearWheelL/R`, `GearDoorsL/R`,
+     `GearTail`, `GearWheelTail`) aligned to `FleetExteriorKinematicsModel.cs`.
+  5. Packs all `airframe` surfaces into a single 4K UV atlas, bakes 2K Cycles AO and 4K
+     world geometry buffers (`pos.npy`, `nrm.npy`, `tag.npy`), and synthesizes 100%
+     original 4K PBR maps (`p47_paint_albedo.png`, `p47_camo_normal.png`,
+     `p47_camo_orm.png`, `p47_camo_ao.png`) via `build_p47d_skin.py` (Protected ADR-0015).
 
 Run:
-    flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python tools/blender/build_p47d.py
+    flock /tmp/iron-skies-blender.lock blender --background --threads 6 \\
+        --python tools/blender/build_p47d.py
 
-Fast geometry check (no 4K bake):
-    AIRCRAFT_FAST=1 flock /tmp/iron-skies-blender.lock blender --background --threads 6 --python tools/blender/build_p47d.py
+Fast geometry-only test (skips 4K texture bakes):
+    AIRCRAFT_FAST=1 flock /tmp/iron-skies-blender.lock blender --background --threads 6 \\
+        --python tools/blender/build_p47d.py
 """
 
 from __future__ import annotations
@@ -45,18 +56,17 @@ from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from aircraft_blueprint import Blueprint, Planform, egg_section, span_stations  # noqa: E402
 from aircraft_common import (  # noqa: E402
     attach_occlusion,
     box,
     collection_objects,
     cylinder,
     cylinder_between,
-    descendants,
     export_glb,
     gauge_needle,
     image_material,
@@ -64,15 +74,17 @@ from aircraft_common import (  # noqa: E402
     loft,
     material,
     mesh_object,
-    naca_offset,
     new_collection,
     reset_scene,
     tube_from_points,
 )
 from aircraft_paint import atlas_unwrap, bake_atlas_ao, textured_objects  # noqa: E402
+from hinged_surface import chord_fraction_hinge, rebuild_trailing_surface, trim_tab_pose  # noqa: E402
+
 
 # ---------------------------------------------------------------------------
-# Dimensions (metres, Blender frame: +Y nose, +Z up, +X starboard, origin CoG)
+# Authoritative P-47D-25-RE datum & frame constants
+# (Blender frame: +Y nose, +X starboard, +Z up, metres, origin at CoG)
 # ---------------------------------------------------------------------------
 
 ID = "p47d-25"
@@ -81,1198 +93,110 @@ SPAN_HALF = SPAN / 2.0
 LENGTH = 11.00
 
 SPINNER_TIP_Y = 4.45
-THRUST_Z = -0.72
-BP = Blueprint("p47d-25", nose_y=SPINNER_TIP_Y, thrust_z=THRUST_Z)
+PROP_Y = 4.090       # Matches FleetExhaustAndPropModel.cs hubs[0] = (0, -0.720, -4.090)
+PROP_RADIUS = 1.855  # 3.71 m Curtiss Electric C542S paddle propeller
+THRUST_Z = -0.720
 
+# Rigid + minimal uniform scale alignment from manilov.ap W2IS -> Iron Skies P-47D-25 datum:
+#   Raw W2IS span = 12.40492 m -> 12.420 m (SCALE_X = 1.0012156)
+#   Raw W2IS blade-plane (+3.25185) to rudder TE (-7.34544) = 10.59729 m
+#     -> target (+4.090 to -6.550 = 10.640 m) => SCALE_Y = 1.0040303
+#   SCALE_Z = SCALE_X keeps radial engine, horse-collar cowling, and tyres circular.
+SCALE_X = SPAN / 12.40492
+SCALE_Y = 10.640 / 10.59729
+SCALE_Z = SCALE_X
+SHIFT_Y = PROP_Y - 3.25185 * SCALE_Y
+SHIFT_Z = THRUST_Z - 2.02485 * SCALE_Z
 
-def _y(s: float) -> float:
-    """Model Y of a station measured aft of the spinner tip."""
-    return SPINNER_TIP_Y - s
+# Exact aircraft.json runway contact Z values
+MAIN_GROUND_Z = -2.805
+MAIN_WHEEL_RADIUS = 0.430
+MAIN_WHEEL_Z = MAIN_GROUND_Z + MAIN_WHEEL_RADIUS  # -2.375 m -> bottom = -2.8050 m EXACT
+TAIL_GROUND_Z = -1.600
+TAIL_WHEEL_RADIUS = 0.160
+TAIL_WHEEL_Z = TAIL_GROUND_Z + TAIL_WHEEL_RADIUS  # -1.440 m -> bottom = -1.6000 m EXACT
 
+# Fuselage cutaway slice planes enclosing p47d-25_cockpit.glb (Y in [-1.24, +0.90])
+FUSELAGE_CUT_FRONT_Y = 1.120
+FUSELAGE_CUT_REAR_Y = -1.340
 
-def _z(rel: float) -> float:
-    """Model Z of a height measured from the thrust line in the drawing."""
-    return THRUST_Z + rel
+# FleetExteriorKinematicsModel.cs ProfileP47d non-zero local pivots (converted Godot -> Blender):
+#   Godot (x, y, z) -> Blender (x, -z, y)
+AILERON_L_LOCAL_PIVOT = Vector((0.0, -0.029, +0.049))
+AILERON_R_LOCAL_PIVOT = Vector((0.0, -0.029, +0.049))
+ELEVATOR_L_LOCAL_PIVOT = Vector((0.0, +0.001, +0.040))
+ELEVATOR_R_LOCAL_PIVOT = Vector((0.0, +0.001, +0.040))
+WHEEL_L_LOCAL_CENTER = Vector((-2.750, +0.552, -2.375))
+WHEEL_R_LOCAL_CENTER = Vector((+2.750, +0.552, -2.375))
+WHEEL_TAIL_LOCAL_CENTER = Vector((0.0, -5.330, -1.440))
 
+# ---------------------------------------------------------------------------
+# P-47D-25-RE Cut-Down Rear Deck & Sleek Teardrop Bubble Canopy Profile
+# ---------------------------------------------------------------------------
 
-def _pz(z_profile: float) -> float:
-    """Model Z of a drawing-profile height (shifted by BP.dz)."""
-    return z_profile + BP.dz
+WINDSCREEN_FOOT_Y = 0.890
+WINDSCREEN_BOW_Y = 0.580
+CANOPY_REAR_Y = -1.240
+SILL_Z = 0.088
 
+# Cut-down P-47D-25-RE rear spine crown (Y descending aft from cockpit sill to fin root)
+# Replaces the razorback turtledeck (+0.37 at Y=-1.26) with the authentic D-25 cut-down deck.
+_CUTDOWN_SPINE = [
+    (-1.05, 0.090, -0.140, 0.480),
+    (-1.25, 0.080, -0.155, 0.470),
+    (-1.60, 0.056, -0.185, 0.455),
+    (-2.20, 0.008, -0.235, 0.425),
+    (-2.85, -0.046, -0.285, 0.385),
+    (-3.55, -0.104, -0.330, 0.330),
+    (-4.20, -0.154, -0.365, 0.265),
+    (-4.83, -0.191, -0.395, 0.195),
+]
 
-# Drawing stations (metres aft of the spinner tip).
-SPINNER_BACK_S = 0.62
-COWL_MOUTH_S = 0.72
-PROP_S = 0.36
-WINDSCREEN_S = 3.55
-CANOPY_REAR_S = 5.55
-MAST_S = 6.30
-FIN_LE_S = 8.60
-RUDDER_HINGE_S = 10.30
-FUSELAGE_END_S = 10.95
-SILL_Z = _pz(0.38)
-
-# Exact fuselage profile curves (preserved verbatim for hero-cockpit & blueprint IoU!)
-FUSELAGE_TOP = BP.top_curve(
-    windows=[(_y(3.30), _y(FUSELAGE_END_S + 0.30))],
-    anchors=[
-        (_y(3.15), _pz(0.38)), (_y(3.55), SILL_Z), (_y(4.20), _pz(0.34)),
-        (_y(5.55), _pz(0.33)), (_y(6.40), _pz(0.28)), (_y(7.40), _pz(0.19)),
-        (_y(8.30), _pz(0.10)), (_y(FIN_LE_S), _pz(0.10)),
-        (_y(9.50), _pz(0.08)), (_y(FUSELAGE_END_S), _pz(0.02)),
-    ],
-    radius=2,
-)
-FUSELAGE_BOTTOM = BP.bottom_curve(
-    windows=[(_y(1.2), _y(11.2))],
-    anchors=[
-        (_y(1.10), _pz(-1.16)), (_y(2.00), _pz(-1.60)), (_y(3.00), _pz(-1.68)),
-        (_y(4.00), _pz(-1.72)), (_y(5.00), _pz(-1.71)), (_y(6.00), _pz(-1.63)),
-        (_y(7.00), _pz(-1.44)), (_y(8.00), _pz(-1.20)), (_y(9.00), _pz(-1.12)),
-        (_y(10.00), _pz(-0.86)), (_y(FUSELAGE_END_S), _pz(-0.60)),
-    ],
-    radius=2,
-)
-FUSELAGE_HALF_WIDTH = BP.half_width_curve(
-    windows=[(_y(0.0), _y(FUSELAGE_END_S + 0.30))],
-    anchors=[
-        (_y(0.62), 0.10), (_y(1.00), 0.60), (_y(1.50), 0.63),
-        (_y(2.00), 0.65), (_y(3.00), 0.66), (_y(4.00), 0.63),
-        (_y(5.00), 0.61), (_y(6.00), 0.58), (_y(7.00), 0.53),
-        (_y(8.00), 0.47), (_y(9.00), 0.40), (_y(10.00), 0.27),
-        (_y(FUSELAGE_END_S), 0.07),
-    ],
-    radius=2,
-)
-CANOPY_TOP_POINTS = [
-    (3.55, 0.42), (3.85, 0.81), (4.20, 0.94), (4.55, 0.97),
-    (4.95, 0.91), (5.30, 0.71), (5.55, 0.44),
+# Sleek elongated P-47D-25-RE teardrop bubble canopy profile (Y descending aft)
+# Pilot eye is at (0.0, -0.06, +0.455) -> 24.5 cm clear headroom above eye, sleek taper aft.
+_CANOPY_PROFILE_PTS = [
+    # (y,     half_w, top_z,  sill_z)
+    (0.890, 0.215, 0.145, 0.095),  # windscreen foot on forward deck
+    (0.750, 0.310, 0.370, 0.088),  # mid armoured windscreen
+    (0.580, 0.365, 0.578, 0.082),  # windscreen bow arch
+    (0.400, 0.380, 0.654, 0.078),  # forward bubble rise
+    (0.160, 0.386, 0.700, 0.074),  # bubble crown peak (ahead of pilot head)
+    (-0.060, 0.384, 0.696, 0.070),  # above pilot eye datum (24.1 cm headroom)
+    (-0.320, 0.372, 0.652, 0.067),  # aft of pilot head
+    (-0.580, 0.346, 0.570, 0.065),  # mid-rear teardrop sweep
+    (-0.840, 0.302, 0.445, 0.064),  # lower-rear teardrop sweep
+    (-1.060, 0.236, 0.285, 0.066),  # rear taper into deck
+    (-1.240, 0.135, 0.098, 0.070),  # aft teardrop tail meeting cut-down spine
 ]
 
 
-def canopy_top(y: float) -> float:
-    s = BP.s(y)
-    points = CANOPY_TOP_POINTS
-    if s <= points[0][0]:
-        return _pz(points[0][1])
-    if s >= points[-1][0]:
-        return _pz(points[-1][1])
-    for (s0, z0), (s1, z1) in zip(points, points[1:]):
-        if s0 <= s <= s1:
-            return _pz(z0 + (z1 - z0) * (s - s0) / (s1 - s0))
-    raise AssertionError("unreachable")
-
-
-# Exact 34 segments preserved for hero-cockpit compatibility
-FUSELAGE_SEGMENTS = 34
-
-# Low elliptical wing with 6 deg dihedral
-WING_ROOT_Z = _z(-0.23)
-WING_DIHEDRAL = math.radians(6.0)
-WING_ROOT_THICKNESS = 0.15
-WING_TIP_THICKNESS = 0.09
-WING_CAMBER = 0.02
-WING_ROOT_X = 1.00
-WING = Planform(
-    BP.planform(y_min=_y(5.45), y_max=_y(2.20), x_min=WING_ROOT_X),
-    WING_ROOT_X,
-    SPAN_HALF,
-)
-
-# Elliptical horizontal tailplane
-TAIL_Z = -0.45
-TAIL_THICKNESS = 0.10
-_TAIL_STATIONS = BP.planform(y_min=_y(10.95), y_max=_y(8.65), x_min=0.10)
-TAIL = Planform(_TAIL_STATIONS, 0.10, max(x for x, _, _ in _TAIL_STATIONS))
-TAIL_SPAN_HALF = 2.44
-
-PROP_Y = _y(PROP_S)
-PROP_RADIUS = 1.855  # 3.71 m Curtiss Electric C542S paddle prop
-
-# Exact ground contact coordinates (matching aircraft.json!)
-MAIN_GEAR_Y = 0.55
-MAIN_GEAR_X = 2.75
-MAIN_WHEEL_RADIUS = 0.4278  # +0.0022 diamond tread peak -> bottom EXACT -2.8050 m!
-MAIN_GROUND_Z = -2.805
-MAIN_WHEEL_Z = MAIN_GROUND_Z + 0.43  # -2.375 m -> tyre bottom EXACT -2.8050 m!
-TAIL_GEAR_Y = -5.25
-TAIL_WHEEL_RADIUS = 0.1578  # +0.0022 diamond tread peak -> bottom EXACT -1.6000 m!
-TAIL_GROUND_Z = -1.600
-TAIL_WHEEL_Z = TAIL_GROUND_Z + 0.16  # -1.440 m -> bottom EXACT -1.6000 m!
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-def empty(name: str, location, collection):
-    obj = bpy.data.objects.new(name, None)
-    collection.objects.link(obj)
-    obj.empty_display_type = "PLAIN_AXES"
-    obj.empty_display_size = 0.18
-    obj.location = location
-    return obj
-
-
-def parent_keep(child, parent):
-    bpy.context.view_layer.update()
-    child.parent = parent
-    child.matrix_parent_inverse = parent.matrix_world.inverted()
-
-
-def maybe_join(name: str, parts: list[bpy.types.Object], collection) -> bpy.types.Object:
-    if len(parts) == 1:
-        parts[0].name = name
-        return parts[0]
-    return join_meshes(name, parts, collection)
-
-
-def set_part_tag(obj: bpy.types.Object, tag_id: int) -> None:
-    """Tag every vertex of *obj* with a semantic part_tag colour for 4K skin synthesis."""
-    mesh = obj.data
-    attr = mesh.color_attributes.get("part_tag")
-    if attr is None:
-        attr = mesh.color_attributes.new(name="part_tag", type="BYTE_COLOR", domain="CORNER")
-    col = (tag_id / 10.0, 1.0, 0.0, 1.0)
-    data = attr.data
-    for i in range(len(data)):
-        data[i].color = col
-
-
-def ellipse_y(cx: float, y: float, cz: float, rx: float, rz: float, n: int = 24):
-    return [
-        (cx + rx * math.cos(math.tau * k / n), y, cz + rz * math.sin(math.tau * k / n))
-        for k in range(n)
-    ]
-
-
-def clean_tube(name: str, points, radius: float, collection, mat, sides: int = 8):
-    """Build a crisp closed-ring polygonal tube along a 3D polyline."""
-    pts = [Vector(p) for p in points]
-    rings = []
-    for i, p in enumerate(pts):
-        if i == 0:
-            t = pts[1] - pts[0]
-        elif i == len(pts) - 1:
-            t = pts[-1] - pts[-2]
-        else:
-            t = pts[i + 1] - pts[i - 1]
-        if t.length < 1e-6:
-            t = Vector((0.0, 1.0, 0.0))
-        else:
-            t.normalize()
-        up = Vector((0.0, 0.0, 1.0)) if abs(t.z) < 0.92 else Vector((1.0, 0.0, 0.0))
-        u = t.cross(up).normalized()
-        v = t.cross(u).normalized()
-        rings.append([
-            tuple(p + (u * math.cos(a) + v * math.sin(a)) * radius)
-            for a in (math.tau * k / sides for k in range(sides))
-        ])
-    return loft(name, rings, collection, mat, cap_start=True, cap_end=True, split_angle_deg=48.0)
-
-
-def contoured_tyre(
-    name: str,
-    center: tuple[float, float, float],
-    radius: float,
-    width: float,
-    collection,
-    mat,
-    radial_seg: int = 36,
-    diamond_tread: bool = True,
-):
-    """Build a rounded balloon-profile WW2 aircraft tyre with optional diamond-tread crown."""
-    cx, cy, cz = center
-    r_rim = radius * 0.44
-    hw = width * 0.50
-    profile = [
-        (r_rim, -hw * 0.64),
-        (radius * 0.58, -hw * 0.90),
-        (radius * 0.78, -hw * 1.00),
-        (radius * 0.94, -hw * 0.88),
-        (radius * 0.996, -hw * 0.44),
-        (radius * 1.000, 0.0),
-        (radius * 0.996, hw * 0.44),
-        (radius * 0.94, hw * 0.88),
-        (radius * 0.78, hw * 1.00),
-        (radius * 0.58, hw * 0.90),
-        (r_rim, hw * 0.64),
-    ]
-    verts = []
-    np_ = len(profile)
-    for i in range(radial_seg):
-        a = math.tau * i / radial_seg
-        ca, sa = math.cos(a), math.sin(a)
-        for j, (r_p, x_off) in enumerate(profile):
-            r_use = r_p
-            if diamond_tread and 4 <= j <= 6:
-                phase = 1.0 if ((i + j) % 2 == 0) else -0.4
-                r_use += 0.0022 * phase
-            verts.append((cx + x_off, cy + r_use * ca, cz + r_use * sa))
-    faces = []
-    for i in range(radial_seg):
-        i2 = (i + 1) % radial_seg
-        for j in range(np_ - 1):
-            faces.append((i * np_ + j, i2 * np_ + j, i2 * np_ + j + 1, i * np_ + j + 1))
-    return mesh_object(name, verts, faces, collection, mat, smooth=True, split_angle_deg=52.0)
-
-
-def build_m2_gun(name: str, p0, p1, collection, mats):
-    """Build a detailed .50-cal M2 Browning barrel with perforated cooling jacket & muzzle bore."""
-    v0 = Vector(p0)
-    v1 = Vector(p1)
-    d = v1 - v0
-    L = d.length
-    if L < 1e-4:
-        return
-    u = d / L
-    # Heavy barrel core
-    cylinder_between(f"{name}Barrel", tuple(v0), tuple(v1), 0.0155, collection, mats["gun_metal"], vertices=10)
-    # Perforated cooling jacket collar near wing root exit
-    j0 = v0 + u * (L * 0.05)
-    j1 = v0 + u * (L * 0.42)
-    cylinder_between(f"{name}Jacket", tuple(j0), tuple(j1), 0.0225, collection, mats["gun_metal"], vertices=10)
-    for k in range(3):
-        rf = 0.12 + k * 0.11
-        ra = v0 + u * (L * rf)
-        rb = v0 + u * (L * (rf + 0.035))
-        cylinder_between(f"{name}Ring{k}", tuple(ra), tuple(rb), 0.0245, collection, mats["metal_strut"], vertices=10)
-    # Dark hollow muzzle bore
-    cylinder_between(f"{name}Bore", tuple(v1 - u * 0.005), tuple(v1 + u * 0.004), 0.0105,
-                     collection, mats["exhaust_bore"], vertices=8)
-
-
-# ---------------------------------------------------------------------------
-# Fuselage (Exact Hero-Cockpit Envelope + Open Horse-Collar Oval Cowling)
-# ---------------------------------------------------------------------------
-
-
-def upper_exponent(y: float) -> float:
-    """Round cowl crown, flatter deck behind the cockpit."""
-    s = BP.s(y)
-    if s < 2.6:
-        return 2.15
-    inside = min(s - 5.55, (8.80 - s))
-    f = max(0.0, min(1.0, inside / 0.8))
-    return 2.6 + f * (3.4 - 2.6)
-
-
-def fuselage_station_at(y: float):
-    """(half width, z top, z bottom, z of max breadth) at a station."""
-    width = max(0.02, FUSELAGE_HALF_WIDTH(y))
-    top = FUSELAGE_TOP(y)
-    bottom = min(FUSELAGE_BOTTOM(y), top - 0.05)
-    s = BP.s(y)
-    blend = min(1.0, max(0.0, (s - 1.8) / 2.8))
-    breadth = _z(-0.05) + blend * (0.5 * (top + bottom) - _z(-0.05))
-    breadth = min(max(breadth, bottom + 0.22 * (top - bottom)),
-                  bottom + 0.78 * (top - bottom))
-    return width, top, bottom, breadth
-
-
-def section_ring(y: float, segments: int = FUSELAGE_SEGMENTS):
-    width, top, bottom, mid = fuselage_station_at(y)
-    return egg_section(
-        y, width, top, bottom, count=segments,
-        breadth_frac=(mid - bottom) / max(top - bottom, 1e-6),
-        n_upper=upper_exponent(y), n_lower=2.2,
-    )
-
-
-def horse_collar_ring(y: float, width: float, top: float, bottom: float, segments: int = FUSELAGE_SEGMENTS):
-    """Iconic P-47D horse-collar oval cowling mouth ring (slightly broader lower chin)."""
-    mid = _z(-0.05)
-    breadth = min(max(mid, bottom + 0.25 * (top - bottom)), bottom + 0.75 * (top - bottom))
-    return egg_section(
-        y, width, top, bottom, count=segments,
-        breadth_frac=(breadth - bottom) / max(top - bottom, 1e-6),
-        n_upper=2.15, n_lower=2.35,
-    )
-
-
-def fuselage_ys(y_start: float, y_end: float, step: float = 0.15) -> list[float]:
-    count = max(2, int(math.ceil(abs(y_start - y_end) / step)) + 1)
-    return [y_start + (y_end - y_start) * i / (count - 1) for i in range(count)]
-
-
-def fuselage_side_x(y: float, z: float, side: float, offset: float = 0.008) -> float:
-    width, z_top, z_bottom, mid = fuselage_station_at(y)
-    if z >= mid:
-        n, radius = upper_exponent(y), max(1e-6, z_top - mid)
-    else:
-        n, radius = 2.2, max(1e-6, mid - z_bottom)
-    t = min(1.0, abs((z - mid) / radius))
-    x = width * (max(0.0, 1.0 - t**n) ** (1.0 / n))
-    return side * (x + offset)
-
-
-def build_fuselage(exterior, mat):
-    """Build FuselageFront (watertight open horse-collar cowling cavity), FuselageCenter & FuselageRear.
-
-    CRITICAL:
-      1. FuselageCenter, FuselageRear, and FuselageFront for y <= 3.45 preserve
-         the EXACT original rings so `p47d-25_cockpit.glb` fits with 0 defects.
-      2. FuselageFront wraps forward to the cowling lip (s=0.72), curves INSIDE
-         the open horse-collar cowling mouth back to the engine baffle wall (s=1.30),
-         and closes with `cap_start=True`. That makes the entire exterior hull
-         100% closed & watertight for `check_cockpit_geometry.py` inside() ray parity
-         while keeping the cowling mouth 0.58 m deep and wide open!
-    """
-    end_y = _y(FUSELAGE_END_S)
-
-    # Inner baffle wall (capped!) -> inner cowling throat -> rolled lip -> outer horse-collar -> exact s=1.00..3.20
-    front_rings = [
-        horse_collar_ring(_y(1.30), 0.435, -0.230, -1.605),
-        horse_collar_ring(_y(1.00), 0.440, -0.220, -1.620),
-        horse_collar_ring(_y(0.76), 0.460, -0.190, -1.660),
-        horse_collar_ring(_y(0.715), 0.500, -0.145, -1.715),
-        horse_collar_ring(_y(0.76), 0.540, -0.110, -1.760),
-        horse_collar_ring(_y(0.86), 0.580, -0.072, -1.805),
-    ]
-    # Exact original rings from y = 3.45 (s=1.00) back to y = 1.25
-    for y in fuselage_ys(_y(1.00), 1.25, step=0.14):
-        front_rings.append(section_ring(y))
-    f_front = loft("FuselageFront", front_rings, exterior, mat,
-                   cap_start=True, cap_end=False, split_angle_deg=32.0)
-    set_part_tag(f_front, 0)
-
-    # Bit-for-bit identical FuselageCenter & FuselageRear!
-    f_center = loft("FuselageCenter", [section_ring(y) for y in fuselage_ys(1.25, -1.30)],
-                    exterior, mat, cap_start=False, cap_end=False, split_angle_deg=32.0)
-    set_part_tag(f_center, 0)
-
-    f_rear = loft("FuselageRear", [section_ring(y) for y in fuselage_ys(-1.30, end_y)],
-                  exterior, mat, cap_start=False, cap_end=True, split_angle_deg=32.0)
-    set_part_tag(f_rear, 0)
-
-
-# ---------------------------------------------------------------------------
-# Exposed 18-Cyl Pratt & Whitney R-2800-59 Double Wasp, Horse-Collar Cowling,
-# Chin Oil-Cooler/Intercooler Ducts, Cowl Flaps & 4-Blade Curtiss Prop
-# ---------------------------------------------------------------------------
-
-
-def build_cowl_and_r2800(exterior, mats):
-    """Horse-collar oval cowling lip, chin intercooler/oil-cooler vanes, exposed
-    18-cylinder Pratt & Whitney R-2800-59 Double Wasp radial, flared cooling
-    cowl flaps, side intercooler exit doors, auxiliary exhausts & ventral turbo duct.
-    """
-    # 1. Rolled satin-aluminum horse-collar NACA intake lip bullnose (inner throat dark!)
-    lip_rings = [
-        horse_collar_ring(_y(0.750), 0.530, -0.118, -1.750, segments=44),
-        horse_collar_ring(_y(0.710), 0.504, -0.142, -1.718, segments=44),
-        horse_collar_ring(_y(0.725), 0.456, -0.192, -1.660, segments=44),
-        horse_collar_ring(_y(0.840), 0.436, -0.220, -1.620, segments=44),
-    ]
-    loft("CowlHorseCollarLip", lip_rings, exterior, mats["metal_strut"],
-         cap_start=False, cap_end=False, split_angle_deg=48.0)
-
-    # Dark matte cowling throat liner + baffle wall behind rear cylinder bank
-    throat_rings = [
-        horse_collar_ring(_y(0.835), 0.434, -0.222, -1.618, segments=36),
-        horse_collar_ring(_y(1.27), 0.430, -0.228, -1.605, segments=36),
-    ]
-    loft("CowlInnerThroat", throat_rings, exterior, mats["exhaust_bore"],
-         cap_start=False, cap_end=False, split_angle_deg=44.0)
-    baffle_ring = horse_collar_ring(_y(1.27), 0.432, -0.228, -1.605, segments=32)
-    baffle_verts = [(0.0, _y(1.27), -0.92)] + baffle_ring
-    baffle_faces = [(0, i + 1, (i + 1) % 32 + 1) for i in range(32)]
-    mesh_object("CowlBaffle", baffle_verts, baffle_faces, exterior, mats["exhaust_bore"], smooth=False)
-
-    # 2. Sculpted Chin Oil-Cooler & Intercooler Intake Ducts + Internal Cooling Vanes
-    # Horizontal curved splitter shelf separating upper circular R-2800 bay from lower chin cooler bay
-    splitter_y0, splitter_y1 = _y(0.73), _y(1.26)
-    z_split = -1.235
-    box("ChinSplitterDeck", (0.0, 0.5 * (splitter_y0 + splitter_y1), z_split),
-        (0.82, abs(splitter_y0 - splitter_y1), 0.026), exterior, mats["metal_hub"])
-    # Twin vertical oil-cooler divider cheeks inside the chin duct (center intercooler + 2 side oil coolers)
-    for side in (-1.0, 1.0):
-        box(f"ChinDivider{side:+.0f}", (side * 0.215, 0.5 * (splitter_y0 + splitter_y1), -1.435),
-            (0.022, abs(splitter_y0 - splitter_y1) * 0.92, 0.36), exterior, mats["metal_hub"])
-    # Horizontal & vertical internal cooling vanes + aluminum radiator honeycomb core
-    for vi, zv in enumerate((-1.31, -1.39, -1.47, -1.55)):
-        box(f"ChinHoriVane{vi}", (0.0, _y(0.84), zv), (0.74, 0.16, 0.012), exterior, mats["metal_strut"])
-    for xi in (-0.31, -0.105, 0.0, 0.105, 0.31):
-        box(f"ChinVertVane{xi:+.2f}", (xi, _y(0.92), -1.43), (0.010, 0.14, 0.34), exterior, mats["metal_strut"])
-    box("ChinRadiatorCore", (0.0, _y(1.06), -1.43), (0.76, 0.04, 0.36), exterior, mats["engine_iron"])
-
-    # Sculpted lower chin fairing cheek beneath the horse-collar lip (matches blueprint belly line!)
-    chin_rings = []
-    for f, half_w, depth in ((0.0, 0.14, 0.02), (0.20, 0.30, 0.16),
-                             (0.65, 0.34, 0.20), (1.0, 0.20, 0.06)):
-        y = _y(0.76 + 1.52 * f)
-        centre_z = FUSELAGE_BOTTOM(y) + 0.02
-        chin_rings.append([
-            (half_w * math.cos(math.tau * k / 24.0), y, centre_z - depth * math.sin(math.tau * k / 24.0))
-            for k in range(24)
-        ])
-    chin = loft("ChinIntake", chin_rings, exterior, mats["airframe"],
-                cap_start=True, cap_end=True, split_angle_deg=40.0)
-    set_part_tag(chin, 0)
-
-    # 3. Exposed 18-Cylinder Pratt & Whitney R-2800-59 Double Wasp Staggered Double-Row Radial!
-    y_eng = _y(0.95)  # +3.50 m, clearly visible inside the open horse-collar mouth!
-    cz_eng = THRUST_Z  # -0.72 m
-    # Cast Pratt & Whitney grey conical reduction gear nose case dome + prop shaft flange
-    crank_rings = [
-        ellipse_y(0.0, y_eng + 0.20, cz_eng, 0.095, 0.095, 22),
-        ellipse_y(0.0, y_eng + 0.14, cz_eng, 0.150, 0.150, 22),
-        ellipse_y(0.0, y_eng + 0.06, cz_eng, 0.195, 0.195, 22),
-        ellipse_y(0.0, y_eng - 0.04, cz_eng, 0.205, 0.205, 22),
-    ]
-    loft("R2800CrankcaseDome", crank_rings, exterior, mats["engine_grey"],
-         cap_start=True, cap_end=True, split_angle_deg=44.0)
-    cylinder("R2800PropFlange", (0.0, y_eng + 0.22, cz_eng), 0.115, 0.055,
-             exterior, mats["metal_hub"], axis=(0, 1, 0), vertices=18)
-    # Tubular ignition harness ring + twin Bendix-Scintilla magnetos on upper flanks
-    ign_pts = [
-        (0.225 * math.cos(math.tau * i / 24.0), y_eng + 0.05, cz_eng + 0.225 * math.sin(math.tau * i / 24.0))
-        for i in range(25)
-    ]
-    clean_tube("R2800IgnitionRing", ign_pts, 0.014, exterior, mats["metal_strut"], sides=6)
-    for ms in (-1.0, 1.0):
-        box(f"R2800Magneto{ms:+.0f}", (ms * 0.125, y_eng + 0.09, cz_eng + 0.125),
-            (0.058, 0.080, 0.064), exterior, mats["cockpit_dark"])
-    # Crankcase nose bolts (12 radial studs around nose flange)
-    for bi in range(12):
-        ba = math.tau * bi / 12.0
-        cylinder(f"R2800Bolt{bi}", (0.175 * math.cos(ba), y_eng + 0.115, cz_eng + 0.175 * math.sin(ba)),
-                 0.0085, 0.022, exterior, mats["chrome"], axis=(0, 1, 0), vertices=6)
-
-    # Rear hot-steel exhaust collector ring behind cylinder banks
-    r_cyl_outer = 0.455
-    coll_pts = [
-        (0.38 * math.cos(math.tau * i / 20.0), y_eng - 0.23, cz_eng + 0.38 * math.sin(math.tau * i / 20.0))
-        for i in range(21)
-    ]
-    clean_tube("R2800CollectorRing", coll_pts, 0.026, exterior, mats["hot_steel"], sides=6)
-
-    # 9 Front Cylinders (y_eng - 0.01) + 9 Staggered Rear Cylinders (y_eng - 0.15, offset pi/9 = 20 deg)
-    for row_idx, (y_row, phase, fin_cnt) in enumerate(((y_eng - 0.01, 0.0, 6), (y_eng - 0.15, math.pi / 9.0, 4))):
-        for ci in range(9):
-            a = math.pi * 0.5 + math.tau * ci / 9.0 + phase
-            ca, sa = math.cos(a), math.sin(a)
-            tx, tz = -sa, ca
-            # Finned iron cylinder barrel
-            cylinder_between(
-                f"R2800Cyl_r{row_idx}_{ci}",
-                (0.185 * ca, y_row, cz_eng + 0.185 * sa),
-                (r_cyl_outer * ca, y_row, cz_eng + r_cyl_outer * sa),
-                0.050, exterior, mats["engine_iron"], vertices=16,
-            )
-            for fi in range(fin_cnt):
-                rf = 0.212 + fi * 0.034
-                cylinder_between(
-                    f"R2800Fin_r{row_idx}_{ci}_{fi}",
-                    ((rf - 0.006) * ca, y_row, cz_eng + (rf - 0.006) * sa),
-                    ((rf + 0.006) * ca, y_row, cz_eng + (rf + 0.006) * sa),
-                    0.065, exterior, mats["engine_iron"], vertices=16,
-                )
-            # Cast aluminum rocker head box & valve cover at cylinder tip
-            cylinder_between(
-                f"R2800Head_r{row_idx}_{ci}",
-                ((r_cyl_outer - 0.024) * ca, y_row, cz_eng + (r_cyl_outer - 0.024) * sa),
-                ((r_cyl_outer + 0.036) * ca, y_row, cz_eng + (r_cyl_outer + 0.036) * sa),
-                0.056, exterior, mats["metal_strut"], vertices=12,
-            )
-            # Twin chrome pushrod tubes per cylinder (18 front + 18 rear = 36 pushrods!)
-            y_pr = y_row + (0.044 if row_idx == 0 else 0.036)
-            for ps in (-0.020, 0.020):
-                cylinder_between(
-                    f"R2800Pushrod_r{row_idx}_{ci}_{ps:+.2f}",
-                    (0.178 * ca + tx * ps * 0.70, y_pr + 0.012, cz_eng + 0.178 * sa + tz * ps * 0.70),
-                    (r_cyl_outer * ca + tx * ps, y_pr - 0.006, cz_eng + r_cyl_outer * sa + tz * ps),
-                    0.0065, exterior, mats["chrome"], vertices=8,
-                )
-            # Braided ignition lead curving from harness ring to front cylinder spark plug
-            if row_idx == 0:
-                clean_tube(
-                    f"R2800Lead_{ci}",
-                    [
-                        (0.225 * ca, y_eng + 0.055, cz_eng + 0.225 * sa),
-                        (0.320 * ca + tx * 0.014, y_eng + 0.048, cz_eng + 0.320 * sa + tz * 0.014),
-                        ((r_cyl_outer - 0.01) * ca + tx * 0.010, y_row + 0.028, cz_eng + (r_cyl_outer - 0.01) * sa + tz * 0.010),
-                    ],
-                    0.0042, exterior, mats["dark_ext"], sides=6,
-                )
-
-    # 4. Flared Cooling Cowl Flaps around cowling trailing edge (s = 1.56..1.84, y = 2.61..2.89)
-    y_cf0, y_cf1 = _y(1.56), _y(1.84)
-    w0, t0, b0, m0 = fuselage_station_at(y_cf0)
-    w1, t1, b1, m1 = fuselage_station_at(y_cf1)
-    # Narrow dark recessed cooling exit slot right at the aft edge of the cowl flaps
-    slot_ring0 = section_ring(y_cf1 + 0.04, segments=32)
-    slot_ring1 = section_ring(y_cf1 - 0.01, segments=32)
-    loft("CowlFlapRecess", [slot_ring0, slot_ring1], exterior, mats["exhaust_bore"],
-         cap_start=False, cap_end=False, split_angle_deg=40.0)
-    n_flaps = 16
-    for fi in range(n_flaps):
-        ang = math.tau * fi / n_flaps + math.pi / n_flaps
-        # Skip the bottom chin intake centerline where the fairing continues smoothly
-        if math.sin(ang) < -0.92:
-            continue
-        d_ang = math.tau / n_flaps * 0.44
-        p_pts = []
-        for a_p in (ang - d_ang, ang + d_ang):
-            ca, sa = math.cos(a_p), math.sin(a_p)
-            r0_z = (t0 - m0) if sa >= 0 else (m0 - b0)
-            n_exp = 2.15 if sa >= 0 else 2.2
-            pw = 2.0 / n_exp
-            px = w0 * 1.006 * math.copysign(abs(ca) ** pw, ca)
-            pz = m0 + r0_z * 1.006 * math.copysign(abs(sa) ** pw, sa)
-            p_pts.append((px, y_cf0, pz))
-        for a_p in (ang + d_ang, ang - d_ang):
-            ca, sa = math.cos(a_p), math.sin(a_p)
-            r1_z = (t1 - m1) if sa >= 0 else (m1 - b1)
-            n_exp = 2.15 if sa >= 0 else 2.2
-            pw = 2.0 / n_exp
-            px = w1 * 1.028 * math.copysign(abs(ca) ** pw, ca)
-            pz = m1 + r1_z * 1.028 * math.copysign(abs(sa) ** pw, sa)
-            p_pts.append((px, y_cf1, pz))
-        in_pts = []
-        for px, py_c, pz in p_pts:
-            rx_v = px
-            rz_v = pz - m0
-            rl = max(1e-4, math.hypot(rx_v, rz_v))
-            in_pts.append((px - 0.010 * rx_v / rl, py_c, pz - 0.010 * rz_v / rl))
-        mesh_object(
-            f"CowlFlap_{fi}",
-            p_pts + in_pts,
-            [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)],
-            exterior,
-            mats["cowl_flap"],
-            smooth=False,
-        )
-
-    # 5. Side Turbosupercharger Intercooler Exit Doors, Recessed Ports & Louvers
-    for side in (-1.0, 1.0):
-        for index, s in enumerate((2.24, 2.74)):
-            y = _y(s)
-            zc = _z(-0.04)
-            x_skin = fuselage_side_x(y, zc, side, -0.002)
-            # Dark recessed intercooler exhaust duct cavity
-            box(f"IntercoolerRecess{side:+.0f}{index}", (x_skin, y, zc),
-                (0.024, 0.34, 0.30), exterior, mats["exhaust_bore"])
-            # 3 slanted aluminum internal cooling vanes inside each exit port
-            for vi, dz in enumerate((-0.08, 0.0, 0.08)):
-                box(f"IntercoolerVane{side:+.0f}{index}_{vi}", (x_skin + side * 0.008, y, zc + dz),
-                    (0.018, 0.30, 0.012), exterior, mats["metal_strut"])
-            # Cracked-open hinged intercooler exit door (flared slightly aft!)
-            door_x = fuselage_side_x(y, zc, side, 0.020)
-            door = box(f"IntercoolerDoor{side:+.0f}{index}", (door_x, y - 0.02, zc),
-                       (0.016, 0.34, 0.31), exterior, mats["cowl_flap"],
-                       rotation=(0.0, 0.0, -side * math.radians(7.0)))
-
-    # 6. Lower-Cowling Auxiliary Exhaust Outlets (recessed hot-steel shrouds + hollow bores)
-    for side in (-1.0, 1.0):
-        for i in range(3):
-            y = _y(1.22 + i * 0.24)
-            z = _z(-0.34)
-            base = (fuselage_side_x(y, z, side, -0.016), y, z)
-            tip = (base[0] + side * 0.075, y - 0.12, z - 0.045)
-            cylinder_between(f"Exhaust{'+' if side > 0 else '-'}_{i}", base, tip,
-                             0.036, exterior, mats["exhaust"], vertices=10)
-            cylinder(f"ExhaustBore{'+' if side > 0 else '-'}_{i}", tip, 0.028, 0.012,
-                     exterior, mats["exhaust_bore"], axis=(0, 1, 0), vertices=10)
-
-    # 7. Ventral Turbosupercharger Exhaust Duct & Flush Waste-Gate Exhaust Fairing
-    turbo_rings = []
-    for f, half_w, depth in ((0.0, 0.11, 0.05), (0.12, 0.22, 0.11),
-                             (0.75, 0.24, 0.12), (0.94, 0.18, 0.07),
-                             (1.0, 0.09, 0.025)):
-        y = _y(2.15 + 5.55 * f)
-        centre_z = FUSELAGE_BOTTOM(y) + 0.075
-        turbo_rings.append([
-            (half_w * math.cos(math.tau * k / 18.0), y, centre_z - depth * math.sin(math.tau * k / 18.0))
-            for k in range(18)
-        ])
-    tduct = loft("TurboDuct", turbo_rings, exterior, mats["airframe"],
-                 cap_start=True, cap_end=True, split_angle_deg=40.0)
-    set_part_tag(tduct, 0)
-    # Flush hot-steel turbo waste-gate exhaust bezel & dark turbine discharge bore at s=7.75
-    waste_y = _y(7.75)
-    waste_z = FUSELAGE_BOTTOM(waste_y) + 0.018
-    box("WasteGateShroud", (0.0, waste_y, waste_z), (0.30, 0.24, 0.016), exterior, mats["hot_steel"])
-    cylinder("WasteGateBore", (0.0, waste_y - 0.01, waste_z - 0.004), 0.095, 0.018,
-             exterior, mats["exhaust_bore"], axis=(0, 0, 1), vertices=16)
-
-
-def build_propeller(exterior, mats):
-    """4-blade Curtiss Electric C542S broad-chord paddle propeller (3.71 m dia)
-    with domed Curtiss hub, machined aluminum cuffs & crisp yellow warning tips.
-    """
-    prop = empty("Propeller", (0.0, PROP_Y, THRUST_Z), exterior)
-
-    # Compact domed Curtiss Electric hub & nose fairing (tip reaches y = 4.445 m for exact 10.95 m length!)
-    hub_rings = [
-        ellipse_y(0.0, _y(0.010), THRUST_Z, 0.020, 0.020, 24),
-        ellipse_y(0.0, _y(0.060), THRUST_Z, 0.078, 0.078, 24),
-        ellipse_y(0.0, _y(0.160), THRUST_Z, 0.145, 0.145, 24),
-        ellipse_y(0.0, _y(0.290), THRUST_Z, 0.188, 0.188, 24),
-        ellipse_y(0.0, _y(0.460), THRUST_Z, 0.200, 0.200, 24),
-        ellipse_y(0.0, _y(0.640), THRUST_Z, 0.182, 0.182, 24),
-    ]
-    hub_dome = loft("PropellerHubDome", hub_rings, exterior, mats["spinner"],
-                    cap_start=True, cap_end=True, split_angle_deg=45.0)
-    parent_keep(hub_dome, prop)
-
-    # Machined aluminum Curtiss Electric front hub dome cap & pitch-change motor housing
-    hub_cap = cylinder("PropellerHubCap", (0.0, _y(0.13), THRUST_Z), 0.108, 0.14,
-                       exterior, mats["metal_hub"], axis=(0, 1, 0), vertices=20)
-    parent_keep(hub_cap, prop)
-
-    # Contract node `PropellerRoot` preserved inside the hub
-    root = cylinder("PropellerRoot", (0.0, PROP_Y, THRUST_Z), 0.175, 0.22, exterior,
-                    mats["dark_ext"], axis=(0.0, 1.0, 0.0), vertices=20)
-    parent_keep(root, prop)
-
-    # Curtiss Electric C542S asymmetric broad-chord paddle blades (4 blades, 3.71 m dia)
-    blade_sec = (
-        (-0.50, 0.00), (-0.36, 0.40), (-0.10, 0.50), (0.20, 0.42), (0.44, 0.16),
-        (0.50, 0.00), (0.42, -0.14), (0.12, -0.34), (-0.20, -0.38), (-0.42, -0.26),
-    )
-    blade_body_stations = (
-        (0.24, 0.185, 50.0, 0.056),
-        (0.48, 0.305, 44.0, 0.048),
-        (0.80, 0.395, 37.5, 0.038),
-        (1.15, 0.410, 31.0, 0.030),
-        (1.48, 0.355, 25.5, 0.022),
-        (1.70, 0.270, 22.5, 0.017),
-    )
-    blade_tip_stations = (
-        (1.70, 0.270, 22.5, 0.017),
-        (1.79, 0.185, 21.0, 0.013),
-        (PROP_RADIUS, 0.065, 19.5, 0.009),
-    )
-    blade_meshes = []
-    tip_meshes = []
-    cuff_meshes = []
-    for bi in range(4):
-        theta = bi * math.tau / 4.0 + math.radians(15.0)
-        rx, rz = math.cos(theta), math.sin(theta)
-        tx, tz = -rz, rx
-
-        def _blade_rings(st_list):
-            rings_b = []
-            for r, chord, pitch_deg, thick in st_list:
-                a = math.radians(pitch_deg)
-                cx = rx * r
-                cz = THRUST_Z + rz * r
-                cdir = (tx * math.cos(a), math.sin(a), tz * math.cos(a))
-                hdir = (-tx * math.sin(a), math.cos(a), -tz * math.sin(a))
-                rings_b.append([
-                    (
-                        cx + cdir[0] * chord * sc + hdir[0] * thick * sh,
-                        PROP_Y + cdir[1] * chord * sc + hdir[1] * thick * sh,
-                        cz + cdir[2] * chord * sc + hdir[2] * thick * sh,
-                    )
-                    for sc, sh in blade_sec
-                ])
-            return rings_b
-
-        blade_meshes.append(
-            loft(f"PropBladeBody_{bi}", _blade_rings(blade_body_stations),
-                 exterior, mats["prop_blade"], cap_start=True, cap_end=True, split_angle_deg=48.0)
-        )
-        tip_meshes.append(
-            loft(f"PropBladeTip_{bi}", _blade_rings(blade_tip_stations),
-                 exterior, mats["yellow_tip"], cap_start=True, cap_end=True, split_angle_deg=48.0)
-        )
-        # Machined aluminum blade root cuff & pitch-change clamping collar
-        cuff_meshes.append(
-            cylinder_between(
-                f"PropBladeCuff_{bi}",
-                (rx * 0.15, PROP_Y, THRUST_Z + rz * 0.15),
-                (rx * 0.34, PROP_Y, THRUST_Z + rz * 0.34),
-                0.068, exterior, mats["metal_hub"], vertices=12,
-            )
-        )
-
-    # Names MUST contain "Blades" so render_silhouette.py --hide-blades hides them cleanly!
-    parent_keep(join_meshes("PropellerBlades", blade_meshes, exterior), prop)
-    parent_keep(join_meshes("PropellerBladesTips", tip_meshes, exterior), prop)
-    parent_keep(join_meshes("PropellerBladesCuffs", cuff_meshes, exterior), prop)
-
-
-# ---------------------------------------------------------------------------
-# Elliptical Wing, Horizontal Tailplane, Swept Fin & Separated Control Surfaces
-# ---------------------------------------------------------------------------
-
-
-def wing_planform(t: float):
-    """Return (x, chord, leading-edge y, centre z) for span fraction t in [-1, 1]."""
-    x = SPAN_HALF * t
-    a = abs(t)
-    # Silky-smooth elliptical P-47D wingtip rounding beyond t = 0.90 (fixes blueprint sampler kink at x=5.80..6.10!)
-    if a > 0.90:
-        le0, te0 = WING.edges(math.copysign(0.90 * SPAN_HALF, x))
-        mid = 0.5 * (le0 + te0) - 0.04 * ((a - 0.90) / 0.10)
-        u = min(1.0, (a - 0.90) / 0.10)
-        f = math.sqrt(max(0.0, 1.0 - u * u))
-        le_y = mid + (le0 - mid) * max(0.04, f)
-        te_y = mid + (te0 - mid) * max(0.04, f)
-    else:
-        le_y, te_y = WING.edges(x)
-    chord = max(le_y - te_y, 0.008)
-    z = WING_ROOT_Z + math.tan(WING_DIHEDRAL) * max(0.0, abs(x) - WING_ROOT_X)
-    return x, chord, le_y, z
-
-
-def wing_thickness(t: float) -> float:
-    return WING_ROOT_THICKNESS + (WING_TIP_THICKNESS - WING_ROOT_THICKNESS) * min(1.0, abs(t))
-
-
-def wing_point(t: float, chord_fraction: float, upper: bool):
-    x, chord, le_y, z_center = wing_planform(t)
-    yc, yt, _theta = naca_offset(WING_CAMBER, 0.4, wing_thickness(t), chord_fraction)
-    offset = yc + yt if upper else yc - yt
-    dy = -chord_fraction * chord
-    dz = offset * chord
-    twist = math.radians(-1.5) * (abs(t) ** 1.4)
-    return (
-        x,
-        le_y + dy * math.cos(twist) - dz * math.sin(twist),
-        z_center + dy * math.sin(twist) + dz * math.cos(twist),
-    )
-
-
-def wing_section_loop(t: float, c0: float, c1: float, n_chord: int = 16):
-    cs = [c0 + (c1 - c0) * 0.5 * (1.0 - math.cos(math.pi * i / (n_chord - 1))) for i in range(n_chord)]
-    upper = [wing_point(t, c, True) for c in cs]
-    lower = [wing_point(t, c, False) for c in reversed(cs[1:-1])]
-    return upper + lower
-
-
-def wing_lower_z(x: float, y: float) -> float:
-    t = max(-1.0, min(1.0, x / SPAN_HALF))
-    _, chord, le_y, _ = wing_planform(t)
-    c = max(0.0, min(1.0, (le_y - y) / max(chord, 1e-6)))
-    return wing_point(t, c, upper=False)[2]
-
-
-def wing_upper_z(x: float, y: float) -> float:
-    t = max(-1.0, min(1.0, x / SPAN_HALF))
-    _, chord, le_y, _ = wing_planform(t)
-    c = max(0.0, min(1.0, (le_y - y) / max(chord, 1e-6)))
-    return wing_point(t, c, upper=True)[2]
-
-
-def tail_edges(x: float):
-    le_y, te_y = TAIL.edges(x)
-    a = abs(x) / TAIL_SPAN_HALF
-    if a > 0.94:
-        mid = 0.5 * (le_y + te_y)
-        u = min(1.0, (a - 0.94) / 0.06)
-        f = math.sqrt(max(0.0, 1.0 - u * u))
-        le_y = mid + (le_y - mid) * max(0.05, f)
-        te_y = mid + (te_y - mid) * max(0.05, f)
-    return le_y, te_y
-
-
-def tail_point(x: float, chord_fraction: float, upper: bool):
-    le_y, te_y = tail_edges(x)
-    chord = max(le_y - te_y, 0.006)
-    yc, yt, _ = naca_offset(0.0, 0.4, TAIL_THICKNESS, chord_fraction)
-    dz = (yc + yt if upper else yc - yt) * chord
-    return (x, le_y - chord_fraction * chord, TAIL_Z + dz)
-
-
-def tail_section_loop(x: float, c0: float, c1: float, n_chord: int = 12):
-    cs = [c0 + (c1 - c0) * 0.5 * (1.0 - math.cos(math.pi * i / (n_chord - 1))) for i in range(n_chord)]
-    upper = [tail_point(x, c, True) for c in cs]
-    lower = [tail_point(x, c, False) for c in reversed(cs[1:-1])]
-    return upper + lower
-
-
-def build_surfaces(exterior, mats):
-    """Build elliptical P-47D wings, wing-root fillets, tailplane, fin & cleanly
-    separated control surfaces (`FlapL/R`, `AileronL/R`, `ElevatorL/R`, `Rudder`).
-    """
-    mat = mats["airframe"]
-
-    # Center wing carry-through inside lower fuselage
-    center_ts = [-0.085, -0.042, 0.0, 0.042, 0.085]
-    w_ctr = loft("WingCenter", [wing_section_loop(t, 0.0, 1.0, 14) for t in center_ts],
-                 exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-    set_part_tag(w_ctr, 1)
-
-    for sign, side in ((-1.0, "L"), (1.0, "R")):
-        # Fixed wing torsion box (0.082..0.945, chord 0.0..0.738)
-        box_ts = [sign * (0.082 + (0.945 - 0.082) * i / 34.0) for i in range(35)]
-        box_ts = sorted(
-            set(box_ts + [sign * (WING_ROOT_X / SPAN_HALF), sign * 0.580, sign * 0.618]),
-            reverse=(sign < 0),
-        )
-        w_box = loft(f"WingFixed{side}", [wing_section_loop(t, 0.0, 0.738, 26) for t in box_ts],
-                     exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-        set_part_tag(w_box, 1)
-
-        # Fixed trailing-edge pier between Flap (0.580) and Aileron (0.618)
-        pier_ts = [sign * t for t in ((0.618, 0.599, 0.580) if sign < 0 else (0.580, 0.599, 0.618))]
-        w_pier = loft(f"WingMidPier{side}", [wing_section_loop(t, 0.736, 1.0, 8) for t in pier_ts],
-                      exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-        set_part_tag(w_pier, 1)
-
-        # Smooth rounded elliptical wingtip beyond aileron (0.942..1.000, full chord)
-        tip_vals = (0.942, 0.956, 0.970, 0.982, 0.992, 0.997, 1.000)
-        tip_ts = [sign * t for t in (reversed(tip_vals) if sign < 0 else tip_vals)]
-        w_tip = loft(f"WingTip{side}", [wing_section_loop(t, 0.0, 1.0, 22) for t in tip_ts],
-                     exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-        set_part_tag(w_tip, 1)
-
-        # Sculpted wing-root fuselage fairing fillets
-        fillet_rings = []
-        for cf in (0.04, 0.18, 0.38, 0.62, 0.85, 0.98):
-            t_in = sign * (0.56 / SPAN_HALF)
-            t_out = sign * (0.92 / SPAN_HALF)
-            p_u_in = wing_point(t_in, cf, True)
-            p_u_out = wing_point(t_out, cf, True)
-            p_l_in = wing_point(t_in, cf, False)
-            p_l_out = wing_point(t_out, cf, False)
-            fillet_rings.append([
-                (p_u_in[0], p_u_in[1], p_u_in[2] + 0.055),
-                (p_u_out[0], p_u_out[1], p_u_out[2] + 0.008),
-                (p_l_out[0], p_l_out[1], p_l_out[2] - 0.008),
-                (p_l_in[0], p_l_in[1], p_l_in[2] - 0.045),
-            ])
-        fillet = loft(f"WingRootFillet{side}", fillet_rings, exterior, mat,
-                      cap_start=True, cap_end=True, split_angle_deg=44.0)
-        set_part_tag(fillet, 7)
-
-        # Cleanly separated Flap (0.084..0.578) & Aileron (0.620..0.942), chord 0.742..1.0
-        for cname, t0, t1 in ((f"Flap{side}", 0.084, 0.578), (f"Aileron{side}", 0.620, 0.942)):
-            st0, st1 = (sign * t1, sign * t0) if sign < 0 else (sign * t0, sign * t1)
-            t_mid = 0.5 * (st0 + st1)
-            x_mid, chord_mid, le_mid, z_mid = wing_planform(t_mid)
-            hinge = (x_mid, le_mid - 0.74 * chord_mid, z_mid)
-            c_rings = []
-            for i in range(13):
-                t = st0 + (st1 - st0) * i / 12.0
-                loop = wing_section_loop(t, 0.742, 1.0, 8)
-                c_rings.append([(p[0] - hinge[0], p[1] - hinge[1], p[2] - hinge[2]) for p in loop])
-            ctrl = loft(cname, c_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-            ctrl.location = hinge
-            set_part_tag(ctrl, 5)  # Metal-skinned wing control surfaces
-
-        # Underwing flap & aileron hinge actuator fairings
-        for t_h in (0.18, 0.36, 0.52, 0.68, 0.84):
-            p_lo = wing_point(sign * t_h, 0.74, False)
-            box(f"WingHinge{side}_{t_h:.2f}", (p_lo[0], p_lo[1], p_lo[2] - 0.018),
-                (0.022, 0.12, 0.030), exterior, mats["metal_strut"])
-
-        # Horizontal Tailplane (chord 0.0..0.696) & cleanly separated Elevator (0.702..1.0)
-        xs_tail = [sign * x for x in span_stations(TAIL_SPAN_HALF, 18, 0.10)]
-        if sign < 0:
-            xs_tail = list(reversed(xs_tail))
-        tp = loft(f"Tailplane{side}", [tail_section_loop(x, 0.0, 0.696, 18) for x in xs_tail],
-                  exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-        set_part_tag(tp, 3)
-
-        xs_ttip = [sign * x for x in (0.94 * TAIL_SPAN_HALF, 0.975 * TAIL_SPAN_HALF, TAIL_SPAN_HALF)]
-        if sign < 0:
-            xs_ttip = list(reversed(xs_ttip))
-        ttip = loft(f"TailTip{side}", [tail_section_loop(x, 0.696, 1.0, 7) for x in xs_ttip],
-                    exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-        set_part_tag(ttip, 3)
-
-        x0, x1 = (
-            (sign * 0.94 * TAIL_SPAN_HALF, sign * 0.12)
-            if sign < 0
-            else (sign * 0.12, sign * 0.94 * TAIL_SPAN_HALF)
-        )
-        x_mid = 0.5 * (x0 + x1)
-        le_mid, te_mid = tail_edges(x_mid)
-        el_hinge = (x_mid, le_mid - 0.70 * (le_mid - te_mid), TAIL_Z)
-        el_rings = []
-        for i in range(11):
-            x = x0 + (x1 - x0) * i / 10.0
-            loop = tail_section_loop(x, 0.702, 1.0, 8)
-            el_rings.append([(p[0] - el_hinge[0], p[1] - el_hinge[1], p[2] - el_hinge[2]) for p in loop])
-        el = loft(f"Elevator{side}", el_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-        el.location = el_hinge
-        set_part_tag(el, 6)  # Fabric-covered elevator
-
-    build_fin(exterior, mats)
-
-
-def build_fin(exterior, mats):
-    """Swept P-47D-25 vertical fin and cleanly separated fabric Rudder (no dorsal fillet)."""
-    mat = mats["airframe"]
-    hinge_y = _y(RUDDER_HINGE_S)
-    root_z = -0.20
-    rows = []
-    for row in BP.data["side"]["rows"]:
-        z = row["z"] + BP.dz
-        best = None
-        for s_le, s_te in row["runs"]:
-            if s_le > FIN_LE_S - 0.5 and s_te > RUDDER_HINGE_S + 0.05:
-                if best is None or (s_te - s_le) > (best[1] - best[0]):
-                    best = (s_le, s_te)
-        if best is not None:
-            rows.append((z, best[0], best[1]))
-    rows.sort()
-    rows = [r for r in rows if r[0] >= root_z]
-    monotonic = []
-    for z, s_le, s_te in rows:
-        if monotonic:
-            s_le = max(s_le, monotonic[-1][1])
-            s_te = min(s_te, monotonic[-1][2]) if z > rows[-1][0] - 0.35 else s_te
-        monotonic.append((z, s_le, max(s_te, s_le + 0.02)))
-    rows = monotonic
-    top_z = rows[-1][0]
-    zs = [r[0] for r in rows]
-
-    def at(z):
-        if z <= zs[0]:
-            return rows[0][1], rows[0][2]
-        if z >= zs[-1]:
-            return rows[-1][1], rows[-1][2]
-        i = max(0, min(len(rows) - 2, next((k for k, v in enumerate(zs) if v >= z), 1) - 1))
-        f = (z - zs[i]) / max(zs[i + 1] - zs[i], 1e-6)
-        return (
-            rows[i][1] + (rows[i + 1][1] - rows[i][1]) * f,
-            rows[i][2] + (rows[i + 1][2] - rows[i][2]) * f,
-        )
-
-    stations = []
-    for i in range(18):
-        z = root_z + (top_z - root_z) * math.sin(0.5 * math.pi * i / 18.0)
-        s_le, s_te = at(z)
-        stations.append((z, _y(s_le), _y(s_te)))
-    stations.append((top_z, hinge_y + 0.005, hinge_y - 0.005))
-
-    hinge_z = 0.5 * (root_z + top_z)
-    fin_rings = []
-    rudder_rings = []
-    for z, le_y, te_y in stations:
-        le_y = max(le_y, hinge_y + 0.005)
-        te_y = min(te_y, hinge_y - 0.005)
-        chord = le_y - te_y
-        hinge_fraction = (le_y - hinge_y) / chord
-        thickness = 0.11 if z < 1.2 else 0.11 - 0.04 * (z - 1.2) / max(top_z - 1.2, 1e-6)
-
-        def point(x_c, sign_x):
-            return (sign_x * naca_offset(0.0, 0.4, thickness, x_c)[1] * chord, le_y - x_c * chord, z)
-
-        fin_xs = [max(0.0, hinge_fraction - 0.004) * 0.5 * (1.0 - math.cos(math.pi * i / 13.0)) for i in range(14)]
-        r_start = min(0.95, hinge_fraction + 0.004)
-        rudder_xs = [r_start + (1.0 - r_start) * i / 9.0 for i in range(10)]
-        fin_rings.append([point(x_c, 1.0) for x_c in fin_xs]
-                         + [point(x_c, -1.0) for x_c in reversed(fin_xs[1:])])
-        rudder_rings.append([
-            (p[0], p[1] - hinge_y, p[2] - hinge_z)
-            for p in ([point(x_c, 1.0) for x_c in rudder_xs]
-                      + [point(x_c, -1.0) for x_c in reversed(rudder_xs[:-1])])
-        ])
-
-    fin = loft("Fin", fin_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-    set_part_tag(fin, 4)
-    rudder = loft("Rudder", rudder_rings, exterior, mat, cap_start=True, cap_end=True, split_angle_deg=32.0)
-    rudder.location = (0.0, hinge_y, hinge_z)
-    set_part_tag(rudder, 6)  # Fabric-covered rudder
-
-    # Rudder hinge brackets
-    for z_h in (0.05, 0.65, 1.20):
-        box(f"FinHinge_{z_h:.2f}", (0.0, hinge_y, z_h), (0.072, 0.036, 0.020), exterior, mats["metal_strut"])
-
-
-# ---------------------------------------------------------------------------
-# Articulated Wide-Track Undercarriage (Exact Ground Contact Z = -2.805 m)
-# ---------------------------------------------------------------------------
-
-
-def build_gear(exterior, mats):
-    """Articulated Republic P-47D wide-track undercarriage:
-    - Main gear (`GearMainL/R`) hinged cleanly under the wing at |X| = 2.62 m with
-      recessed Zinc Chromate wing wheel wells, vertical-canted oleo struts (`GearLegL/R`),
-      bright chrome telescoping pistons (`GearOleoL/R`), retracting diagonal side/drag
-      braces, torque scissor links, sculpted outer gear-leg fairing doors & inner bay
-      doors, brake backing plates & hydraulic lines, bolted aluminum hubs (`GearHubL/R`),
-      and contoured diamond-tread tyres (`GearWheelL/R`) at EXACT Z = -2.805 m.
-    - Articulated tailwheel (`GearTail`) with recessed bay & clam-shell doors, oleo
-      strut (`GearTailLeg`), chrome shock piston, twin fork arms (`GearTailFork+1/-1`),
-      and contoured diamond-tread tailwheel (`GearTailWheel`) at EXACT Z = -1.600 m.
-    """
-    for side, suffix in ((-1.0, "L"), (1.0, "R")):
-        x_top = side * 2.58
-        x_mid = side * 2.65
-        x_wheel = side * MAIN_GEAR_X  # +/- 2.75 m
-        y_g = MAIN_GEAR_Y             # +0.55 m
-        z_wing = wing_lower_z(x_top, y_g) + 0.03
-        z_oleo_top = -1.62
-        z_wheel = MAIN_WHEEL_Z        # -2.375 m -> tyre bottom = -2.805 m EXACT!
-        rad = MAIN_WHEEL_RADIUS       # 0.43 m
-        wid = 0.235
-
-        pivot = empty(f"GearMain{suffix}", (x_top, y_g, z_wing), exterior)
-
-        # Recessed Zinc Chromate wing main wheel well (inboard of strut attachment, flush in wing!)
-        z_well = wing_lower_z(side * 1.75, y_g) + 0.045
-        box(f"MainWheelWell{suffix}", (side * 1.75, y_g, z_well), (1.45, 0.64, 0.06),
-            exterior, mats["wheel_well"])
-        box(f"MainWheelWellDark{suffix}", (side * 1.75, y_g, z_well + 0.015), (1.32, 0.54, 0.05),
-            exterior, mats["exhaust_bore"])
-
-        # Main outer oleo cylinder + retracting diagonal side-brace + upper/lower scissor links
-        knee = (x_mid, y_g - 0.18, -1.96)
-        leg_parts = [
-            cylinder_between(f"GearStrutUpper{suffix}", (x_top, y_g, z_wing),
-                             (x_mid, y_g, z_oleo_top), 0.064, exterior, mats["metal_strut"], vertices=16),
-            cylinder(f"GearTrunnion{suffix}", (x_top, y_g, z_wing - 0.03), 0.052, 0.24,
-                     exterior, mats["metal_strut"], axis=(0, 1, 0), vertices=12),
-            cylinder(f"GearOleoCollar{suffix}", (x_mid, y_g, z_oleo_top + 0.04), 0.076, 0.09,
-                     exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=14),
-            # Diagonal inboard retracting side-brace running into wing wheel well
-            cylinder_between(f"GearSideBrace{suffix}", (side * 1.62, y_g + 0.08, wing_lower_z(side * 1.62, y_g) + 0.01),
-                             (x_mid - side * 0.02, y_g, -1.52), 0.030, exterior, mats["metal_strut"], vertices=10),
-            # Forward drag strut
-            cylinder_between(f"GearDragBrace{suffix}", (x_top - side * 0.06, y_g + 0.44, wing_lower_z(x_top, y_g + 0.44) + 0.01),
-                             (x_mid, y_g + 0.02, -1.42), 0.026, exterior, mats["metal_strut"], vertices=10),
-            # Articulated torque scissor links
-            cylinder_between(f"GearScissorUp{suffix}", (x_mid, y_g - 0.03, z_oleo_top + 0.03), knee,
-                             0.016, exterior, mats["metal_strut"], vertices=8),
-            cylinder_between(f"GearScissorLo{suffix}", knee, (x_mid + side * 0.02, y_g - 0.03, z_wheel + 0.14),
-                             0.016, exterior, mats["metal_strut"], vertices=8),
-            # Lower axle fork / yoke knuckle
-            cylinder_between(f"GearYoke{suffix}", (x_mid, y_g, z_wheel + 0.14),
-                             (x_mid + side * 0.04, y_g, z_wheel), 0.052, exterior, mats["metal_strut"], vertices=12),
-        ]
-        leg_obj = join_meshes(f"GearLeg{suffix}", leg_parts, exterior)
-
-        # Bright chrome telescoping oleo piston (`GearOleoL/R` contract node!)
-        oleo_obj = cylinder_between(
-            f"GearOleo{suffix}",
-            (x_mid, y_g, z_oleo_top + 0.06),
-            (x_mid + side * 0.02, y_g, z_wheel + 0.10),
-            0.044, exterior, mats["chrome"], vertices=14,
-        )
-
-        # Machined steel wheel axle (`GearAxleL/R` contract node!)
-        axle_obj = cylinder_between(
-            f"GearAxle{suffix}",
-            (x_mid, y_g, z_wheel),
-            (x_wheel + side * 0.14, y_g, z_wheel),
-            0.040, exterior, mats["metal_hub"], vertices=14,
-        )
-
-        # Contoured diamond-tread rubber tyre (`GearWheelL/R` contract node at EXACT Z=-2.805 m!)
-        wheel_obj = contoured_tyre(
-            f"GearWheel{suffix}", (x_wheel, y_g, z_wheel), rad, wid,
-            exterior, mats["tyre"], radial_seg=36, diamond_tread=True,
-        )
-
-        # Multi-piece bolted aluminum wheel hub + brake drum (`GearHubL/R` contract node!)
-        hub_parts = [
-            cylinder(f"GearHubMain{suffix}", (x_wheel, y_g, z_wheel), rad * 0.45, wid * 0.90,
-                     exterior, mats["metal_hub"], axis=(1, 0, 0), vertices=22),
-            cylinder(f"GearHubCap{suffix}", (x_wheel + side * 0.02, y_g, z_wheel), rad * 0.21, wid * 1.04,
-                     exterior, mats["metal_hub"], axis=(1, 0, 0), vertices=14),
-            cylinder(f"GearScissorPin{suffix}", knee, 0.018, 0.052,
-                     exterior, mats["metal_hub"], axis=(1, 0, 0), vertices=8),
-        ]
-        hub_obj = join_meshes(f"GearHub{suffix}", hub_parts, exterior)
-
-        # Sculpted outer gear-leg fairing door (follows leg!) + open inner wheel-well cover door
-        door_outer = box(
-            f"GearDoorOuter{suffix}",
-            (x_top + side * 0.11, y_g, 0.5 * (z_wing + z_oleo_top) - 0.10),
-            (0.022, 0.34, abs(z_wing - z_oleo_top) + 0.22),
-            exterior, mats["cowl_flap"],
-            rotation=(0.0, side * math.radians(-3.5), 0.0),
-        )
-        door_inner = box(
-            f"GearDoorInner{suffix}",
-            (side * 1.12, y_g, z_well - 0.26),
-            (0.020, 0.62, 0.46),
-            exterior, mats["cowl_flap"],
-            rotation=(0.0, side * math.radians(12.0), 0.0),
-        )
-        # Mudguard / stone guard behind wheel + hydraulic brake hose + 8 hub rim bolts
-        detail_parts = [
-            clean_tube(
-                f"GearBrakeLine{suffix}",
-                [
-                    (x_top - side * 0.05, y_g - 0.06, z_wing - 0.08),
-                    (x_mid - side * 0.06, y_g - 0.07, -1.35),
-                    (x_mid - side * 0.07, y_g - 0.12, -1.85),
-                    (x_mid - side * 0.04, y_g - 0.04, z_wheel + 0.04),
-                ],
-                0.010, exterior, mats["dark_ext"], sides=6,
-            ),
-            # Arched stone/mud splash guard behind upper tyre
-            box(f"GearBrakeDrum{suffix}", (x_wheel - side * (wid * 0.46), y_g, z_wheel),
-                (0.036, 0.26, 0.26), exterior, mats["dark_ext"]),
-        ]
-        for bi in range(8):
-            ba = math.tau * bi / 8.0
-            for fs in (-1.0, 1.0):
-                detail_parts.append(cylinder(
-                    f"GearBolt{suffix}_{bi}_{fs:+.0f}",
-                    (x_wheel + fs * wid * 0.46, y_g + 0.145 * math.cos(ba), z_wheel + 0.145 * math.sin(ba)),
-                    0.012, 0.016, exterior, mats["dark_ext"], axis=(1, 0, 0), vertices=6,
-                ))
-        detail_obj = join_meshes(f"GearDetail{suffix}", detail_parts, exterior)
-        doors_obj = join_meshes(f"GearDoors{suffix}", [door_outer, door_inner], exterior)
-
-        for part in (leg_obj, oleo_obj, axle_obj, wheel_obj, hub_obj, detail_obj, doors_obj):
-            parent_keep(part, pivot)
-
-    # --- Grounded Articulated Tailwheel (`GearTail`, exact ground Z = -1.600 m) ---
-    tail_top = FUSELAGE_BOTTOM(TAIL_GEAR_Y + 0.05) + 0.05
-    tail_pivot = empty("GearTail", (0.0, TAIL_GEAR_Y + 0.05, tail_top), exterior)
-
-    # Recessed tailwheel well & open clam-shell doors
-    box("TailWheelWell", (0.0, TAIL_GEAR_Y + 0.02, tail_top - 0.01), (0.18, 0.42, 0.05),
-        exterior, mats["wheel_well"])
-    tail_doors = join_meshes("GearTailDoors", [
-        box("GearTailDoorL", (-0.11, TAIL_GEAR_Y + 0.02, tail_top - 0.10), (0.014, 0.40, 0.14),
-            exterior, mats["cowl_flap"], rotation=(0.0, math.radians(-10.0), 0.0)),
-        box("GearTailDoorR", (0.11, TAIL_GEAR_Y + 0.02, tail_top - 0.10), (0.014, 0.40, 0.14),
-            exterior, mats["cowl_flap"], rotation=(0.0, math.radians(10.0), 0.0)),
-    ], exterior)
-
-    tail_leg = join_meshes("GearTailLeg", [
-        cylinder_between("GearTailOleoUpper", (0.0, TAIL_GEAR_Y + 0.05, tail_top),
-                         (0.0, TAIL_GEAR_Y - 0.01, TAIL_WHEEL_Z + 0.24), 0.036,
-                         exterior, mats["metal_strut"], vertices=12),
-        cylinder_between("GearTailDrag", (0.0, TAIL_GEAR_Y + 0.26, tail_top - 0.02),
-                         (0.0, TAIL_GEAR_Y - 0.01, TAIL_WHEEL_Z + 0.22), 0.018,
-                         exterior, mats["metal_strut"], vertices=8),
-        box("GearTailCrown", (0.0, TAIL_GEAR_Y - 0.02, TAIL_WHEEL_Z + 0.18),
-            (0.15, 0.062, 0.030), exterior, mats["metal_strut"]),
-    ], exterior)
-    tail_chrome = cylinder_between("GearTailPiston", (0.0, TAIL_GEAR_Y - 0.01, TAIL_WHEEL_Z + 0.25),
-                                   (0.0, TAIL_GEAR_Y - 0.02, TAIL_WHEEL_Z + 0.18), 0.024,
-                                   exterior, mats["chrome"], vertices=10)
-    tail_parts = [tail_leg, tail_chrome, tail_doors]
-    for side in (-1.0, 1.0):
-        tail_parts.append(cylinder_between(
-            f"GearTailFork{side:+.0f}",
-            (side * 0.068, TAIL_GEAR_Y - 0.02, TAIL_WHEEL_Z + 0.18),
-            (side * 0.068, TAIL_GEAR_Y - 0.08, TAIL_WHEEL_Z),
-            0.014, exterior, mats["metal_strut"], vertices=10,
-        ))
-    tail_parts.append(contoured_tyre(
-        "GearTailWheel", (0.0, TAIL_GEAR_Y - 0.08, TAIL_WHEEL_Z),
-        TAIL_WHEEL_RADIUS, 0.105, exterior, mats["tyre"], radial_seg=24, diamond_tread=True,
-    ))
-    tail_parts.append(cylinder(
-        "GearTailHub", (0.0, TAIL_GEAR_Y - 0.08, TAIL_WHEEL_Z),
-        TAIL_WHEEL_RADIUS * 0.45, 0.115, exterior, mats["metal_hub"], axis=(1, 0, 0), vertices=14,
-    ))
-    for part in tail_parts:
-        parent_keep(part, tail_pivot)
-
-
-# ---------------------------------------------------------------------------
-# Bubble Canopy (EXACT Hero-Cockpit Glazing Envelope) + Exterior-Only Pilot
-# Cockpit & Framing under `CanopyFrameLegacy` (Auto-Hidden in Cockpit View!)
-# ---------------------------------------------------------------------------
-
-
-def canopy_ring(y, width, top, base, count=49, exponent=2.15):
-    """D-25 bubble: round sides and a slightly flattened crown (EXACT for cockpit fit!)."""
+def _interp_y_desc(table: list[tuple], y: float) -> tuple[float, ...]:
+    """Linearly interpolate a table sorted by descending Y."""
+    if y >= table[0][0]:
+        return table[0][1:]
+    if y <= table[-1][0]:
+        return table[-1][1:]
+    for row0, row1 in zip(table, table[1:]):
+        y0, y1 = row0[0], row1[0]
+        if y1 <= y <= y0:
+            t = (y0 - y) / max(1e-6, y0 - y1)
+            return tuple(a + (b - a) * t for a, b in zip(row0[1:], row1[1:]))
+    return table[-1][1:]
+
+
+def cutdown_deck_params(y: float) -> tuple[float, float, float]:
+    """Return (z_spine, z_shoulder, w_shoulder) for the cut-down rear deck."""
+    return _interp_y_desc(_CUTDOWN_SPINE, y)  # type: ignore[return-value]
+
+
+def canopy_station(y: float) -> tuple[float, float, float]:
+    """Return (half_width, top_z, sill_z) of the P-47D-25-RE teardrop bubble canopy."""
+    return _interp_y_desc(_CANOPY_PROFILE_PTS, y)  # type: ignore[return-value]
+
+
+def canopy_ring(y: float, count: int = 49, exponent: float = 2.15) -> list[tuple[float, float, float]]:
+    """Super-elliptical P-47D bubble canopy cross-section ring from +X to -X."""
+    width, top, base = canopy_station(y)
     power = 2.0 / exponent
     ring = []
     for i in range(count):
@@ -1284,52 +208,1369 @@ def canopy_ring(y, width, top, base, count=49, exponent=2.15):
     return ring
 
 
-CANOPY_WIDTH = [
-    (3.55, 0.20), (3.70, 0.30), (3.95, 0.36), (4.40, 0.38),
-    (4.90, 0.37), (5.25, 0.33), (5.45, 0.25), (5.55, 0.14),
-]
+# ---------------------------------------------------------------------------
+# Reference GLB extractor (strips all third-party materials/textures/pilot)
+# ---------------------------------------------------------------------------
 
 
-def canopy_profile(y):
-    s = BP.s(y)
-    width = CANOPY_WIDTH[-1][1]
-    for (s0, w0), (s1, w1) in zip(CANOPY_WIDTH, CANOPY_WIDTH[1:]):
-        if s0 <= s <= s1:
-            width = w0 + (w1 - w0) * (s - s0) / (s1 - s0)
-            break
-    else:
-        if s < CANOPY_WIDTH[0][0]:
-            width = CANOPY_WIDTH[0][1]
-    top = max(canopy_top(y), FUSELAGE_TOP(y) + 0.04)
-    return width, top
+def _to_p47d(v: Vector) -> Vector:
+    return Vector((v.x * SCALE_X, v.y * SCALE_Y + SHIFT_Y, v.z * SCALE_Z + SHIFT_Z))
 
 
-def build_canopy(exterior, mats):
-    """Build exact hero-compatible `Canopy` bubble glass + exterior-only canopy
-    framing, headrest/armour, N-3B gunsight, cockpit tub & seated USAAF pilot
-    under `CanopyFrameLegacy` (auto-hidden whenever hero cockpit is active!).
+def extract_manilov_shapes(glb_path: str) -> dict[str, list[dict]]:
+    """Import p47.glb, extract transformed raw mesh arrays by part name, and discard all third-party assets."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    res = bpy.ops.import_scene.gltf(filepath=glb_path)
+    if "FINISHED" not in res:
+        raise RuntimeError(f"Failed to import {glb_path}: {res}")
+
+    gles = bpy.data.objects.get("P47.WRL.cleaner.materialmerger.gles")
+    if gles is None:
+        raise RuntimeError("Expected node 'P47.WRL.cleaner.materialmerger.gles' in p47.glb")
+    w2is = Matrix.Rotation(math.pi, 4, "Z") @ gles.matrix_world.inverted()
+
+    shapes: dict[str, list[dict]] = {}
+
+    def collect_meshes(node: bpy.types.Object, key: str) -> None:
+        if node.type == "MESH" and node.data and len(node.data.polygons) > 0:
+            mw = w2is @ node.matrix_world
+            verts = [_to_p47d(mw @ v.co) for v in node.data.vertices]
+            faces = [tuple(p.vertices) for p in node.data.polygons]
+            shapes.setdefault(key, []).append({
+                "mesh_name": node.name,
+                "verts": verts,
+                "faces": faces,
+            })
+        for ch in node.children:
+            collect_meshes(ch, key)
+
+    # Top-level parts under gles (skip Group01 Poser pilot & kabina01 razorback tub!)
+    skip_top = {"Group01", "kabina01"}
+    for child in gles.children:
+        if child.name in skip_top:
+            continue
+        if child.name == "Group89":
+            # Recurse into engine (Group58 -> Cylinder10, Group16, Group17) and propeller (Group86 -> Cylinder17..23)
+            for sub in child.children_recursive:
+                if sub.name in ("Cylinder10", "Group16", "Group17",
+                                "Cylinder17", "Cylinder18", "Cylinder19", "Cylinder20",
+                                "Cylinder21", "Cylinder22", "Cylinder23"):
+                    collect_meshes(sub, sub.name)
+        else:
+            collect_meshes(child, child.name)
+
+    return shapes
+
+
+def merge_shape_list(shape_list: list[dict]) -> tuple[list[Vector], list[tuple[int, ...]]]:
+    verts: list[Vector] = []
+    faces: list[tuple[int, ...]] = []
+    for sh in shape_list:
+        off = len(verts)
+        verts.extend(sh["verts"])
+        faces.extend(tuple(idx + off for idx in f) for f in sh["faces"])
+    return verts, faces
+
+
+# ---------------------------------------------------------------------------
+# Mesh & hierarchy utilities
+# ---------------------------------------------------------------------------
+
+
+def empty(name: str, location, collection: bpy.types.Collection) -> bpy.types.Object:
+    obj = bpy.data.objects.new(name, None)
+    collection.objects.link(obj)
+    obj.empty_display_type = "PLAIN_AXES"
+    obj.empty_display_size = 0.18
+    obj.location = location
+    return obj
+
+
+def parent_keep(child: bpy.types.Object, parent: bpy.types.Object) -> None:
+    bpy.context.view_layer.update()
+    child.parent = parent
+    child.matrix_parent_inverse = parent.matrix_world.inverted()
+
+
+def repivot_and_parent(obj: bpy.types.Object, pivot: Vector, parent: bpy.types.Object) -> None:
+    bpy.context.view_layer.update()
+    obj.data.transform(Matrix.Translation(-pivot) @ obj.matrix_world)
+    obj.matrix_world = Matrix.Translation(pivot)
+    parent_keep(obj, parent)
+
+
+def set_origin_world(obj: bpy.types.Object, origin_world: Vector) -> None:
+    bpy.context.view_layer.update()
+    obj.data.transform(Matrix.Translation(-origin_world) @ obj.matrix_world)
+    obj.matrix_world = Matrix.Translation(origin_world)
+
+
+def clean_tube(name: str, points, radius: float, collection: bpy.types.Collection, mat, resolution: int = 1):
+    bpy.ops.object.select_all(action="DESELECT")
+    return tube_from_points(name, points, radius, collection, mat, resolution=resolution)
+
+
+def set_part_tag(obj: bpy.types.Object, tag_id: int) -> None:
+    """Tag every loop corner with `part_tag` (R = tag_id/10, G = 1) for 4K skin synthesis."""
+    attr = obj.data.color_attributes.get("part_tag")
+    if attr is None:
+        attr = obj.data.color_attributes.new(name="part_tag", type="FLOAT_COLOR", domain="CORNER")
+    val = tag_id / 10.0
+    n = len(attr.data)
+    attr.data.foreach_set("color", [val, 1.0, 0.0, 1.0] * n)
+
+
+def make_bvh(objs: list[bpy.types.Object]) -> BVHTree:
+    verts: list[Vector] = []
+    tris: list[tuple[int, int, int]] = []
+    for obj in objs:
+        obj.data.calc_loop_triangles()
+        off = len(verts)
+        mw = obj.matrix_world
+        verts.extend(mw @ v.co for v in obj.data.vertices)
+        tris.extend((t.vertices[0] + off, t.vertices[1] + off, t.vertices[2] + off) for t in obj.data.loop_triangles)
+    return BVHTree.FromPolygons(verts, tris, all_triangles=True)
+
+
+def _surface_z(bvh: BVHTree, x: float, y: float, z_lo_fb: float = -1.15, z_hi_fb: float = -0.75) -> tuple[float, float]:
+    h_lo, _, _, _ = bvh.ray_cast(Vector((x, y, -3.0)), Vector((0.0, 0.0, 1.0)), 6.0)
+    h_hi, _, _, _ = bvh.ray_cast(Vector((x, y, 2.0)), Vector((0.0, 0.0, -1.0)), 6.0)
+    return (h_lo.z if h_lo is not None else z_lo_fb, h_hi.z if h_hi is not None else z_hi_fb)
+
+
+def build_mesh_obj(
+    name: str,
+    verts: list[Vector] | list[tuple[float, float, float]],
+    faces: list[tuple[int, ...]],
+    collection: bpy.types.Collection,
+    mat: bpy.types.Material,
+    subsurf_levels: int = 0,
+    crease_angle_deg: float = 36.0,
+    decimate_ratio: float | None = None,
+    split_angle_deg: float = 38.0,
+    recalc_normals: bool = True,
+    smooth: bool = True,
+    weld_dist: float = 0.0004,
+) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([Vector(v) for v in verts], [], faces)
+
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    if weld_dist > 0.0:
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld_dist)
+    if recalc_normals:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if subsurf_levels > 0:
+        crease_layer = bm.edges.layers.float.new("crease_edge")
+        thresh = math.radians(crease_angle_deg)
+        for e in bm.edges:
+            if not e.is_manifold or e.calc_face_angle(0.0) > thresh:
+                e[crease_layer] = 0.90
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+    obj = bpy.data.objects.new(name, mesh)
+    collection.objects.link(obj)
+    if mat is not None:
+        obj.data.materials.append(mat)
+    if smooth:
+        for p in obj.data.polygons:
+            p.use_smooth = True
+
+    if subsurf_levels > 0:
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        sub = obj.modifiers.new("Subsurf", "SUBSURF")
+        sub.levels = subsurf_levels
+        sub.render_levels = subsurf_levels
+        sub.use_creases = True
+        bpy.ops.object.modifier_apply(modifier=sub.name)
+
+    if decimate_ratio is not None and decimate_ratio < 0.999:
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        mod = obj.modifiers.new("Decimate", "DECIMATE")
+        mod.decimate_type = "COLLAPSE"
+        mod.ratio = decimate_ratio
+        mod.use_collapse_triangulate = False
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+    if smooth and split_angle_deg < 179.0:
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        es = obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es.use_edge_angle = True
+        es.split_angle = math.radians(split_angle_deg)
+        es.use_edge_sharp = False
+        bpy.ops.object.modifier_apply(modifier=es.name)
+
+    return obj
+
+
+def assign_fast_uvs(objects) -> None:
+    """Instant box-projected UVs for untextured solid-colour hardware meshes."""
+    for obj in objects:
+        if obj.type != "MESH" or not obj.data.polygons:
+            continue
+        if not obj.data.uv_layers:
+            obj.data.uv_layers.new(name="UVMap")
+        uv_layer = obj.data.uv_layers.active.data
+        verts = obj.data.vertices
+        loops = obj.data.loops
+        for poly in obj.data.polygons:
+            n = poly.normal
+            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+            for li in poly.loop_indices:
+                v = verts[loops[li].vertex_index].co
+                if az >= ax and az >= ay:
+                    uv_layer[li].uv = (v.x * 0.1 + 0.5, v.y * 0.1 + 0.5)
+                elif ax >= ay:
+                    uv_layer[li].uv = (v.y * 0.1 + 0.5, v.z * 0.1 + 0.5)
+                else:
+                    uv_layer[li].uv = (v.x * 0.1 + 0.5, v.z * 0.1 + 0.5)
+
+
+# ---------------------------------------------------------------------------
+# Materials (100% original Iron Skies procedural PBR — zero third-party textures)
+# ---------------------------------------------------------------------------
+
+
+def create_materials(texture_dir: Path, fast: bool) -> dict[str, bpy.types.Material]:
+    paint_path = str(texture_dir / "p47_paint_albedo.png")
+    normal_path = str(texture_dir / "p47_camo_normal.png")
+    orm_path = str(texture_dir / "p47_camo_orm.png")
+
+    if not fast:
+        for path, rgba in (
+            (paint_path, [0.32, 0.31, 0.20, 1.0]),
+            (normal_path, [0.5, 0.5, 1.0, 1.0]),
+            (orm_path, [1.0, 0.66, 0.04, 1.0]),
+        ):
+            if not os.path.exists(path):
+                img = bpy.data.images.new(os.path.basename(path), 8, 8)
+                img.pixels = rgba * 64
+                img.filepath_raw = path
+                img.file_format = "PNG"
+                img.save()
+
+    skin_mat = (
+        material("airframe", (0.32, 0.31, 0.20), roughness=0.65, metallic=0.04)
+        if fast
+        else image_material(
+            "airframe",
+            paint_path,
+            normal_path,
+            roughness=1.0,
+            metallic=1.0,
+            uv_scale=1.0,
+            orm_path=orm_path,
+        )
+    )
+    if not fast:
+        for node in skin_mat.node_tree.nodes:
+            if node.type == "NORMAL_MAP":
+                node.inputs["Strength"].default_value = 0.85
+
+    return {
+        "airframe": skin_mat,
+        "glass": material("glass", (0.42, 0.54, 0.58), roughness=0.05, metallic=0.08, alpha=0.18, double_sided=True),
+        "glass_clear": material("optical_glass", (0.38, 0.52, 0.56), roughness=0.05, metallic=0.08, alpha=0.22, double_sided=True),
+        "frame_ext": material("frame_ext", (0.072, 0.074, 0.052), roughness=0.56, metallic=0.24),
+        "dark_ext": material("dark_ext", (0.022, 0.023, 0.024), roughness=0.78, metallic=0.14),
+        "spinner": material("spinner", (0.078, 0.078, 0.056), roughness=0.46, metallic=0.22),
+        "prop_blade": material("prop_blade", (0.022, 0.023, 0.024), roughness=0.40, metallic=0.18),
+        "yellow_tip": material("yellow_tip", (0.84, 0.64, 0.10), roughness=0.42, metallic=0.04),
+        "cowl_flap": material("cowl_flap", (0.088, 0.084, 0.052), roughness=0.64, metallic=0.08),
+        "metal_strut": material("metal_strut", (0.28, 0.30, 0.31), roughness=0.44, metallic=0.66),
+        "metal_hub": material("metal_hub", (0.58, 0.60, 0.62), roughness=0.25, metallic=0.86),
+        "chrome": material("chrome", (0.84, 0.86, 0.88), roughness=0.10, metallic=0.96),
+        "engine_grey": material("engine_grey", (0.24, 0.26, 0.28), roughness=0.52, metallic=0.34),
+        "engine_iron": material("engine_iron", (0.066, 0.068, 0.070), roughness=0.55, metallic=0.72),
+        "hot_steel": material("hot_steel", (0.14, 0.10, 0.082), roughness=0.48, metallic=0.78),
+        "exhaust": material("exhaust", (0.094, 0.065, 0.048), roughness=0.66, metallic=0.48),
+        "exhaust_bore": material("exhaust_bore", (0.008, 0.008, 0.009), roughness=0.95, metallic=0.0),
+        "gun_metal": material("gun_metal", (0.045, 0.048, 0.052), roughness=0.44, metallic=0.82),
+        "tyre": material("tyre", (0.026, 0.026, 0.028), roughness=0.88, metallic=0.0),
+        "wheel_well": material("wheel_well", (0.18, 0.23, 0.072), roughness=0.68, metallic=0.14, double_sided=True),
+        "wheel_well_rib": material("wheel_well_rib", (0.22, 0.27, 0.095), roughness=0.56, metallic=0.28, double_sided=True),
+        "hydraulic_brass": material("hydraulic_brass", (0.36, 0.21, 0.075), roughness=0.38, metallic=0.78),
+        "interior": material("interior", (0.082, 0.118, 0.056), roughness=0.74, metallic=0.08, double_sided=True),
+        "cockpit_dark": material("cockpit_dark", (0.016, 0.017, 0.018), roughness=0.82, metallic=0.06, double_sided=True),
+        "leather": material("leather", (0.105, 0.048, 0.025), roughness=0.62, metallic=0.02),
+        "harness": material("harness", (0.24, 0.21, 0.12), roughness=0.92, metallic=0.0),
+        "needle": material("needle", (0.84, 0.84, 0.78), roughness=0.45, metallic=0.10),
+        "gauge_face": material("gauge_face", (0.045, 0.055, 0.045), roughness=0.55, metallic=0.05),
+        "pilot_jacket": material("pilot_jacket", (0.115, 0.058, 0.032), roughness=0.70, metallic=0.0),
+        "pilot_mae_west": material("pilot_mae_west", (0.66, 0.48, 0.10), roughness=0.74, metallic=0.0),
+        "pilot_skin": material("pilot_skin", (0.46, 0.29, 0.20), roughness=0.62, metallic=0.0),
+        "port_lens": material("port_lens", (0.48, 0.015, 0.012), roughness=0.12, metallic=0.15),
+        "starboard_lens": material("starboard_lens", (0.014, 0.34, 0.10), roughness=0.12, metallic=0.15),
+        "tail_lens": material("tail_lens", (0.86, 0.85, 0.78), roughness=0.12, metallic=0.10),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Fuselage: Transform Razorback into P-47D-25-RE Cut-Down Deck + Slice
+# ---------------------------------------------------------------------------
+
+
+def build_and_slice_fuselage(
+    shapes: dict[str, list[dict]],
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.Object, bpy.types.Object]:
+    """Sculpt manilov.ap's fuselage into the P-47D-25-RE cut-down rear deck,
+    open & collar the cockpit cleanly around `p47d-25_cockpit.glb`, subdivide
+    smoothly, and slice `FuselageFront` / `FuselageCenter` / `FuselageRear`.
     """
-    count = 49
-    ys = [_y(WINDSCREEN_S + (CANOPY_REAR_S - WINDSCREEN_S) * i / 17.0) for i in range(18)]
-    rings = []
-    for y in ys:
-        width, top = canopy_profile(y)
-        rings.append(canopy_ring(y, width, top, base=min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.03,
-                                 count=count))
-    # EXACT `Canopy` mesh preserved verbatim for `p47d-25_cockpit.glb`!
-    mesh_object(
-        "Canopy",
-        [v for ring in rings for v in ring],
-        [(i * count + j, i * count + j + 1, (i + 1) * count + j + 1, (i + 1) * count + j)
-         for i in range(len(rings) - 1) for j in range(count - 1)],
-        exterior, mats["glass"], smooth=True, split_angle_deg=58.0,
+    # Select the main body mesh (`Line_J_J02-FACES.001`, 3058 tris), discarding `.003` razorback glass
+    body_shapes = [sh for sh in shapes["Line_J_J02"] if len(sh["faces"]) > 500]
+    verts, faces = merge_shape_list(body_shapes)
+    raw_obj = build_mesh_obj(
+        "FuselageRaw", verts, faces, exterior, mats["airframe"],
+        subsurf_levels=0, split_angle_deg=180.0, weld_dist=0.0005,
     )
 
-    # All exterior canopy frames, windscreen arch, rails, cockpit tub, armour,
-    # N-3B gunsight & seated USAAF 9th AF pilot go under `CanopyFrameLegacy`!
+    bm = bmesh.new()
+    bm.from_mesh(raw_obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+
+    # 1. Remove ALL razorback birdcage canopy frames & interior canopy wall faces in Y in [-1.20, +0.87]
+    drop_razor = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        # Razorback birdcage greenhouse above sill
+        if -1.18 <= c.y <= 0.87 and abs(c.x) < 0.45 and c.z > 0.015:
+            drop_razor.append(f)
+        # Front windscreen arch frame rising above forward nose crown
+        elif 0.20 <= c.y <= 0.90 and abs(c.x) < 0.44 and c.z > 0.085:
+            drop_razor.append(f)
+        # Any inner bulkhead/sill lips protruding inside the cockpit cutout
+        elif -1.06 <= c.y <= 0.84 and abs(c.x) < 0.40 and c.z > -0.18:
+            drop_razor.append(f)
+    if drop_razor:
+        bmesh.ops.delete(bm, geom=drop_razor, context="FACES")
+
+    # Also remove any loose/isolated verts left behind
+    loose_v = [v for v in bm.verts if not v.link_faces]
+    if loose_v:
+        bmesh.ops.delete(bm, geom=loose_v, context="VERTS")
+
+    # 2. Sculpt the P-47D-25-RE cut-down rear fuselage turtledeck (Y in [-4.83, -1.00]):
+    #    Lowers the razorback dorsal ridge smoothly onto a broad convex rounded arch
+    #    matching the real P-47D-25-RE cut-down spine, blending 100% seamlessly into
+    #    the original fuselage at Y = -4.83 (fin root, NO dorsal fin fillet!).
+    for v in bm.verts:
+        p = v.co
+        if -4.83 < p.y < -1.02:
+            z_spine, z_sh, w_sh = cutdown_deck_params(p.y)
+            if p.z > z_sh - 0.08:
+                # Smooth fade weight near Y = -4.83 so fin root stays untouched
+                t_fade = min(1.0, max(0.0, (p.y - (-4.83)) / 0.60))
+                w_fade = t_fade * t_fade * (3.0 - 2.0 * t_fade)
+                # Smooth vertical blend across shoulder so zero horizontal flank crease forms
+                t_z = min(1.0, max(0.0, (p.z - (z_sh - 0.08)) / 0.12))
+                w_z = t_z * t_z * (3.0 - 2.0 * t_z)
+                u_x = min(1.0, abs(p.x) / max(0.05, w_sh))
+                # Convex semi-elliptical cut-down deck crown
+                z_dome = z_sh + (z_spine - z_sh) * ((max(0.0, 1.0 - u_x * u_x)) ** 0.52)
+                if p.z > z_dome:
+                    w_eff = w_fade * w_z
+                    p.z = p.z * (1.0 - w_eff) + z_dome * w_eff
+        # Smooth forward crown right ahead of windscreen foot so it never blocks pilot view
+        if 0.82 <= p.y <= 1.35 and p.z > 0.08:
+            t_f = max(0.0, min(1.0, (1.35 - p.y) / 0.53))
+            z_cap = 0.118 - 0.014 * t_f
+            if p.z > z_cap:
+                p.z = z_cap
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(raw_obj.data)
+    bm.free()
+    raw_obj.data.update()
+
+    # 3. Sharp-crease-preserving Catmull-Clark subdivision (level 1)
+    bm2 = bmesh.new()
+    bm2.from_mesh(raw_obj.data)
+    crease_layer = bm2.edges.layers.float.new("crease_edge")
+    for e in bm2.edges:
+        mid = 0.5 * (e.verts[0].co + e.verts[1].co)
+        # Preserve crisp cowl front lip, open cockpit rim, and tailcone edge
+        if not e.is_manifold or e.calc_face_angle(0.0) > math.radians(40.0) or mid.y > 3.70 or mid.y < -5.20:
+            e[crease_layer] = 0.90
+    bm2.to_mesh(raw_obj.data)
+    bm2.free()
+
+    bpy.ops.object.select_all(action="DESELECT")
+    raw_obj.select_set(True)
+    bpy.context.view_layer.objects.active = raw_obj
+    sub = raw_obj.modifiers.new("Subsurf", "SUBSURF")
+    sub.levels = 1
+    sub.render_levels = 1
+    sub.use_creases = True
+    bpy.ops.object.modifier_apply(modifier=sub.name)
+
+    dec = raw_obj.modifiers.new("Decimate", "DECIMATE")
+    dec.decimate_type = "COLLAPSE"
+    dec.ratio = 0.62
+    dec.use_collapse_triangulate = False
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+
+    # 4. Cleanly bisect cockpit opening along tapered sill lines (Y in [-1.24, +0.90])
+    def cut_half_width(yq: float) -> float:
+        w, _, _ = canopy_station(yq)
+        return max(0.145, w - 0.015)
+
+    bm3 = bmesh.new()
+    bm3.from_mesh(raw_obj.data)
+    for y_p in (CANOPY_REAR_Y, WINDSCREEN_FOOT_Y):
+        c_geom = [f for f in bm3.faces if abs(f.calc_center_median().y - y_p) < 0.45 and f.calc_center_median().z > -0.20]
+        if c_geom:
+            sv = list({v for f in c_geom for v in f.verts})
+            se = list({e for f in c_geom for e in f.edges})
+            bmesh.ops.bisect_plane(bm3, geom=sv + se + c_geom, plane_co=(0.0, y_p, 0.0), plane_no=(0.0, 1.0, 0.0))
+
+    bm3.faces.ensure_lookup_table()
+    open_faces = [
+        f for f in bm3.faces
+        if CANOPY_REAR_Y <= f.calc_center_median().y <= WINDSCREEN_FOOT_Y
+        and abs(f.calc_center_median().x) < cut_half_width(f.calc_center_median().y)
+        and f.calc_center_median().z > -0.15
+    ]
+    if open_faces:
+        bmesh.ops.delete(bm3, geom=open_faces, context="FACES")
+    bmesh.ops.recalc_face_normals(bm3, faces=bm3.faces)
+    bm3.to_mesh(raw_obj.data)
+    bm3.free()
+    raw_obj.data.update()
+
+    # 5. Build seamless flush upper-deck collar: CowlUpperBridge (Y in [0.85, 1.15]),
+    #    SillSkirt_L/R (Y in [-1.14, 0.89]) and RearDeckBridge (Y in [-1.36, -1.12])
+    bvh_fus = make_bvh([raw_obj])
+
+    def flank_xz(side_s: float, y_q: float) -> tuple[float, float]:
+        cw = cut_half_width(y_q)
+        # Cast downward slightly outboard of the cut opening to find exact hull skin edge
+        for dx in (0.04, 0.09, 0.14, 0.20):
+            hit, _, _, _ = bvh_fus.ray_cast(Vector((side_s * (cw + dx), y_q, 0.80)), Vector((0.0, 0.0, -1.0)), 1.6)
+            if hit is not None and hit.z > -0.35:
+                return hit.x, hit.z
+        loc, _, _, _ = bvh_fus.find_nearest(Vector((side_s * (cw + 0.08), y_q, 0.02)), 0.45)
+        if loc is not None:
+            return loc.x, loc.z
+        return side_s * (cw + 0.12), -0.02
+
+    def top_z_at(x_q: float, y_q: float, fallback: float) -> float:
+        hit, _, _, _ = bvh_fus.ray_cast(Vector((x_q, y_q, 0.80)), Vector((0.0, 0.0, -1.0)), 1.6)
+        if hit is not None and hit.z > -0.35:
+            return hit.z
+        return fallback
+
+    skirt_parts: list[bpy.types.Object] = []
+
+    # Forward upper deck bridge seamlessly blending windscreen foot (Y=0.78) into forward fuselage (Y=1.18)
+    cowl_rings = []
+    for k in range(6):
+        tc = k / 5.0
+        yk = 0.78 + (1.16 - 0.78) * tc
+        xl, zl = flank_xz(-1.0, yk)
+        xr, zr = flank_xz(1.0, yk)
+        z_top_nom = 0.100 + 0.015 * tc
+        ring = []
+        for j in range(13):
+            u = -1.0 + 2.0 * j / 12.0
+            x_j = xl + (xr - xl) * (j / 12.0)
+            z_edge = zl if u < 0 else zr
+            z_nom = z_edge + (z_top_nom - z_edge) * ((max(0.0, 1.0 - u * u)) ** 0.72)
+            if k >= 3:
+                z_raw = top_z_at(x_j, yk, z_nom)
+                blend = 1.0 if k == 5 else (0.65 if k == 4 else 0.35)
+                z_j = z_nom * (1.0 - blend) + z_raw * blend
+            else:
+                z_j = z_nom
+            ring.append((x_j, yk, z_j))
+        cowl_rings.append(ring)
+    c_verts = [v for r in cowl_rings for v in r]
+    c_faces = [
+        (i * 13 + j, (i + 1) * 13 + j, (i + 1) * 13 + j + 1, i * 13 + j + 1)
+        for i in range(len(cowl_rings) - 1) for j in range(12)
+    ]
+    skirt_parts.append(mesh_object("CowlUpperBridge", c_verts, c_faces, exterior, mats["airframe"], smooth=True))
+
+    # Port & starboard cockpit sill shoulder fairings (smooth curved deck from fuselage flank up to canopy rail!)
+    for side in (-1.0, 1.0):
+        s_rings = []
+        for k in range(19):
+            yk = CANOPY_REAR_Y + (WINDSCREEN_FOOT_Y - CANOPY_REAR_Y) * k / 18.0
+            wk, _, zk_sill = canopy_station(yk)
+            x_in = side * max(0.130, wk - 0.018)
+            x_out, z_out = flank_xz(side, min(max(yk, -1.12), 0.86))
+            # Ensure outer edge stays smoothly outboard of inner edge
+            if abs(x_out) < abs(x_in) + 0.04:
+                x_out = side * (abs(x_in) + 0.14)
+                z_out = top_z_at(x_out, yk, zk_sill - 0.08)
+            # 4-point convex curved shoulder from canopy rail out to fuselage flank
+            row = []
+            for j in range(4):
+                u = j / 3.0
+                xj = x_in + (x_out - x_in) * u
+                # Gentle convex crown so the shoulder looks rolled, not flat
+                zj = zk_sill * (1.0 - u) + (z_out - 0.002) * u + 0.016 * math.sin(math.pi * u)
+                row.append((xj, yk, zj))
+            s_rings.append(row)
+        sv = [v for r in s_rings for v in r]
+        sf = []
+        for i in range(len(s_rings) - 1):
+            for j in range(3):
+                q = (i * 4 + j, (i + 1) * 4 + j, (i + 1) * 4 + j + 1, i * 4 + j + 1)
+                sf.append(q if side < 0 else q[::-1])
+        skirt_parts.append(mesh_object(f"SillSkirt_{side:+.0f}", sv, sf, exterior, mats["airframe"], smooth=True))
+
+    # Seamless rear turtledeck bridge connecting canopy tail (Y=-1.22) onto the cut-down rear spine (Y=-1.56)
+    rear_rings = []
+    for k in range(6):
+        tr = k / 5.0
+        yk = (CANOPY_REAR_Y + 0.02) - 0.34 * tr
+        z_sp, z_sh, _ = cutdown_deck_params(yk)
+        xl, zl = flank_xz(-1.0, yk)
+        xr, zr = flank_xz(1.0, yk)
+        ring = []
+        for j in range(13):
+            u = -1.0 + 2.0 * j / 12.0
+            x_j = xl + (xr - xl) * (j / 12.0)
+            z_edge = (zl if u < 0 else zr) - 0.002
+            z_nom = z_edge + (z_sp - z_edge) * ((max(0.0, 1.0 - u * u)) ** 0.56)
+            if k >= 3:
+                z_raw = top_z_at(x_j, yk, z_nom)
+                blend = 1.0 if k == 5 else (0.65 if k == 4 else 0.35)
+                z_j = z_nom * (1.0 - blend) + z_raw * blend
+            else:
+                z_j = z_nom
+            ring.append((x_j, yk, z_j))
+        rear_rings.append(ring)
+    r_verts = [v for r in rear_rings for v in r]
+    r_faces = [
+        (i * 13 + j, i * 13 + j + 1, (i + 1) * 13 + j + 1, (i + 1) * 13 + j)
+        for i in range(len(rear_rings) - 1) for j in range(12)
+    ]
+    skirt_parts.append(mesh_object("RearDeckBridge", r_verts, r_faces, exterior, mats["airframe"], smooth=True))
+
+    raw_obj = join_meshes("FuselageIntact", [raw_obj] + skirt_parts, exterior)
+    bpy.ops.object.select_all(action="DESELECT")
+    raw_obj.select_set(True)
+    bpy.context.view_layer.objects.active = raw_obj
+    es = raw_obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+    es.use_edge_angle = True
+    es.split_angle = math.radians(42.0)
+    bpy.ops.object.modifier_apply(modifier=es.name)
+    set_part_tag(raw_obj, 0)
+
+    # Keep a temporary BVH reference of intact fuselage for mounting cowl flaps, masts & louvers
+    fuse_ref = raw_obj.copy()
+    fuse_ref.data = raw_obj.data.copy()
+    fuse_ref.name = "FuselageRefTmp"
+    exterior.objects.link(fuse_ref)
+
+    def _cut_piece(name: str, keep_fn) -> bpy.types.Object:
+        copy = raw_obj.copy()
+        copy.data = raw_obj.data.copy()
+        copy.name = name
+        exterior.objects.link(copy)
+
+        bm_c = bmesh.new()
+        bm_c.from_mesh(copy.data)
+        for cut_y in (FUSELAGE_CUT_FRONT_Y, FUSELAGE_CUT_REAR_Y):
+            bmesh.ops.bisect_plane(
+                bm_c,
+                geom=bm_c.verts[:] + bm_c.edges[:] + bm_c.faces[:],
+                plane_co=(0.0, cut_y, 0.0),
+                plane_no=(0.0, 1.0, 0.0),
+            )
+        drop = [f for f in bm_c.faces if not keep_fn(f.calc_center_median().y)]
+        if drop:
+            bmesh.ops.delete(bm_c, geom=drop, context="FACES")
+        bm_c.to_mesh(copy.data)
+        bm_c.free()
+        copy.data.update()
+
+        dt = copy.modifiers.new("FuseNormals", "DATA_TRANSFER")
+        dt.object = raw_obj
+        dt.use_loop_data = True
+        dt.data_types_loops = {"CUSTOM_NORMAL"}
+        dt.loop_mapping = "NEAREST_POLYNOR"
+        bpy.context.view_layer.objects.active = copy
+        bpy.ops.object.modifier_apply(modifier=dt.name)
+        set_part_tag(copy, 0)
+        return copy
+
+    f_front = _cut_piece("FuselageFront", lambda y: y >= FUSELAGE_CUT_FRONT_Y)
+    f_center = _cut_piece("FuselageCenter", lambda y: FUSELAGE_CUT_REAR_Y <= y <= FUSELAGE_CUT_FRONT_Y)
+    f_rear = _cut_piece("FuselageRear", lambda y: y <= FUSELAGE_CUT_REAR_Y)
+    bpy.data.objects.remove(raw_obj, do_unlink=True)
+    return f_front, f_center, f_rear, fuse_ref
+
+
+# ---------------------------------------------------------------------------
+# R-2800-59 Double Wasp Radial Engine, Horse-Collar Cowling, Cowl Flaps & Turbo
+# ---------------------------------------------------------------------------
+
+
+def build_engine_and_cowling(
+    shapes: dict[str, list[dict]],
+    fuse_bvh: BVHTree,
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> tuple[list[bpy.types.Object], list[bpy.types.Object]]:
+    """Build manilov.ap's 18-cylinder R-2800 radial engine, horse-collar chin duct,
+    clean flush cowl flaps, intercooler louvers, wastegate outlets & ventral turbo shroud.
+    """
+    af_parts: list[bpy.types.Object] = []
+    hw_parts: list[bpy.types.Object] = []
+
+    # 1. Pratt & Whitney R-2800-59 Double Wasp 18-cylinder radial (`Cylinder10`, `Group16`, `Group17`)
+    #    Decimate slightly if needed to keep LOD0 comfortably ~45k tris while preserving crisp fins & pushrods.
+    c10_v, c10_f = merge_shape_list(shapes["Cylinder10"])
+    hw_parts.append(build_mesh_obj("R2800Crankcase", c10_v, c10_f, exterior, mats["engine_grey"], split_angle_deg=44.0))
+
+    # Front & rear 9-cylinder banks: split cylinder barrels/fins (`engine_iron`) vs pushrods/heads (`metal_strut`)
+    iron_parts = []
+    alloy_parts = []
+    for gname in ("Group16", "Group17"):
+        for sh in shapes[gname]:
+            mname = sh["mesh_name"]
+            # In manilov.ap's P-47, Cylinder* are finned barrels, Box* are rocker heads, Line* are pushrod tubes
+            if mname.startswith("Line") or mname.startswith("Box"):
+                alloy_parts.append(sh)
+            else:
+                iron_parts.append(sh)
+
+    if iron_parts:
+        iv, ifc = merge_shape_list(iron_parts)
+        hw_parts.append(build_mesh_obj(
+            "R2800Cylinders", iv, ifc, exterior, mats["engine_iron"],
+            decimate_ratio=0.52, split_angle_deg=48.0,
+        ))
+    if alloy_parts:
+        av, afc = merge_shape_list(alloy_parts)
+        hw_parts.append(build_mesh_obj(
+            "R2800HeadsAndPushrods", av, afc, exterior, mats["metal_strut"],
+            decimate_ratio=0.60, split_angle_deg=48.0,
+        ))
+
+    # Ignition harness ring in front of crankcase + dark baffle wall behind rear bank
+    ign_pts = [
+        (0.22 * math.cos(math.tau * i / 24.0), 3.74, THRUST_Z + 0.22 * math.sin(math.tau * i / 24.0))
+        for i in range(25)
+    ]
+    hw_parts.append(clean_tube("R2800IgnitionRing", ign_pts, 0.012, exterior, mats["chrome"], resolution=1))
+    hw_parts.append(cylinder(
+        "CowlEngineBaffle", (0.0, 2.94, THRUST_Z - 0.08), 0.56, 0.04,
+        exterior, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=28,
+    ))
+
+    # 2. Lower Chin Oil-Cooler & Intercooler Intake Duct (`Circle01`) + recessed internal radiator vanes
+    if "Circle01" in shapes:
+        cv, cf = merge_shape_list(shapes["Circle01"])
+        chin_duct = build_mesh_obj(
+            "ChinIntakeDuct", cv, cf, exterior, mats["airframe"],
+            subsurf_levels=1, crease_angle_deg=36.0, decimate_ratio=0.65, split_angle_deg=42.0,
+        )
+        set_part_tag(chin_duct, 2)
+        af_parts.append(chin_duct)
+
+    # Recessed dark chin intake throat + horizontal/vertical cooling vanes inside horse-collar lower lip
+    hw_parts.append(box("ChinRadiatorCore", (0.0, 3.40, -1.32), (0.64, 0.05, 0.30), exterior, mats["exhaust_bore"]))
+    for vi, zv in enumerate((-1.21, -1.28, -1.35, -1.42)):
+        hw_parts.append(box(f"ChinVaneH_{vi}", (0.0, 3.58, zv), (0.58, 0.14, 0.010), exterior, mats["metal_strut"]))
+    for xi in (-0.22, -0.075, 0.075, 0.22):
+        hw_parts.append(box(f"ChinVaneV_{xi:+.2f}", (xi, 3.55, -1.32), (0.010, 0.14, 0.28), exterior, mats["metal_strut"]))
+
+    # 3. Clean, Sleek Flared Cooling Cowl Flaps hugging the real cowling skin at Y = 2.48..2.74
+    #    (Ray-cast directly onto `fuse_bvh` so flaps hug the hull cleanly with a subtle 1.4 cm flare!)
+    y_cf0, y_cf1 = 2.74, 2.48
+    n_flaps = 14
+    for fi in range(n_flaps):
+        ang = math.tau * fi / n_flaps + math.pi / n_flaps
+        # Skip bottom centerline where ventral chin duct continues smoothly
+        if math.sin(ang) < -0.82:
+            continue
+        d_ang = math.tau / n_flaps * 0.42
+        pts_out = []
+        pts_in = []
+        ok = True
+        for y_st, flare in ((y_cf0, 0.004), (y_cf1, 0.018)):
+            for a_p in (ang - d_ang, ang + d_ang) if y_st == y_cf0 else (ang + d_ang, ang - d_ang):
+                ray_dir = Vector((math.cos(a_p), 0.0, math.sin(a_p)))
+                origin = Vector((0.0, y_st, THRUST_Z - 0.08)) + ray_dir * 1.4
+                hit, nrm, _, _ = fuse_bvh.ray_cast(origin, -ray_dir, 1.4)
+                if hit is None:
+                    ok = False
+                    break
+                pts_out.append(tuple(hit + ray_dir * flare))
+                pts_in.append(tuple(hit + ray_dir * (flare - 0.008)))
+            if not ok:
+                break
+        if ok and len(pts_out) == 4:
+            cf_obj = mesh_object(
+                f"CowlFlap_{fi}",
+                pts_out + pts_in,
+                [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)],
+                exterior, mats["airframe"], smooth=False,
+            )
+            set_part_tag(cf_obj, 2)
+            af_parts.append(cf_obj)
+
+    # 4. Side Intercooler Louver Gills (`Object15` L, `Object24` R) & Wastegate Exhaust Outlets (`Tube01` L, `Tube06` R)
+    for kname in ("Object15", "Object24"):
+        if kname in shapes:
+            lv, lf = merge_shape_list(shapes[kname])
+            louver = build_mesh_obj(f"IntercoolerGill_{kname}", lv, lf, exterior, mats["airframe"], split_angle_deg=44.0)
+            set_part_tag(louver, 0)
+            af_parts.append(louver)
+
+    for kname in ("Tube01", "Tube06"):
+        if kname in shapes:
+            tv, tf = merge_shape_list(shapes[kname])
+            hw_parts.append(build_mesh_obj(f"WastegateExhaust_{kname}", tv, tf, exterior, mats["hot_steel"], split_angle_deg=44.0))
+
+    # 5. Ventral GE Turbosupercharger Exhaust Shroud (`Cylinder02`)
+    if "Cylinder02" in shapes:
+        sv, sf = merge_shape_list(shapes["Cylinder02"])
+        hw_parts.append(build_mesh_obj("TurboSuperchargerShroud", sv, sf, exterior, mats["hot_steel"], split_angle_deg=44.0))
+        hw_parts.append(cylinder(
+            "TurboWasteBore", (0.0, -3.05, -1.46), 0.11, 0.03,
+            exterior, mats["exhaust_bore"], axis=(0.0, 0.0, 1.0), vertices=16,
+        ))
+
+    return af_parts, hw_parts
+
+
+# ---------------------------------------------------------------------------
+# Propeller: 4-Blade 3.71 m Curtiss Electric Paddle Prop (`Group86`)
+# ---------------------------------------------------------------------------
+
+
+def build_propeller(
+    shapes: dict[str, list[dict]],
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> None:
+    """Build 4-blade 3.71 m Curtiss Electric propeller from manilov.ap Group86
+    at exact hub (0.0, +4.090, -0.720) and spinner tip Y = +4.450 m.
+    """
+    prop_pivot = Vector((0.0, PROP_Y, THRUST_Z))
+    prop_empty = empty("Propeller", prop_pivot, exterior)
+
+    # 1. Trimmed Curtiss Electric hub dome (`Cylinder18`): compress forward length cleanly
+    #    so nose tip reaches EXACT Y = SPINNER_TIP_Y = +4.450 m (total length = 11.000 m!)
+    hub_v_raw, hub_f = merge_shape_list(shapes["Cylinder18"])
+    max_y_raw = max(v.y for v in hub_v_raw)
+    # Only rescale the portion protruding ahead of PROP_Y so back seats flush into engine shaft
+    hub_v = []
+    for v in hub_v_raw:
+        if v.y > PROP_Y:
+            t = (v.y - PROP_Y) / max(1e-5, max_y_raw - PROP_Y)
+            new_y = PROP_Y + t * (SPINNER_TIP_Y - PROP_Y)
+            hub_v.append(Vector((v.x, new_y, v.z)))
+        else:
+            hub_v.append(v.copy())
+    hub_dome = build_mesh_obj("PropellerHubDome", hub_v, hub_f, exterior, mats["metal_hub"], split_angle_deg=44.0)
+    repivot_and_parent(hub_dome, prop_pivot, prop_empty)
+
+    # 2. Contract node `PropellerRoot` inside hub + blade root clamps (`Cylinder19`, `Cylinder20`)
+    prop_root = cylinder(
+        "PropellerRoot", prop_pivot, 0.145, 0.22, exterior, mats["dark_ext"],
+        axis=(0.0, 1.0, 0.0), vertices=20,
+    )
+    repivot_and_parent(prop_root, prop_pivot, prop_empty)
+
+    cuff_v, cuff_f = merge_shape_list(shapes["Cylinder19"] + shapes["Cylinder20"])
+    cuffs_obj = build_mesh_obj("PropellerBladesCuffs", cuff_v, cuff_f, exterior, mats["metal_hub"], split_angle_deg=44.0)
+    repivot_and_parent(cuffs_obj, prop_pivot, prop_empty)
+
+    # 3. Four broad-chord Curtiss Electric blades (`Cylinder17`, `Cylinder21`, `Cylinder22`, `Cylinder23`),
+    #    scaled radially to exact R = 1.855 m (3.71 m diameter) and split at R = 1.74 m for yellow tips!
+    blade_keys = ("Cylinder17", "Cylinder21", "Cylinder22", "Cylinder23")
+    raw_max_r = max(
+        math.hypot(v.x, v.z - THRUST_Z)
+        for bk in blade_keys for sh in shapes[bk] for v in sh["verts"]
+    )
+    r_scale = PROP_RADIUS / max(0.5, raw_max_r)
+
+    blade_bodies = []
+    blade_tips = []
+    for bi, bk in enumerate(blade_keys):
+        bv_raw, bf = merge_shape_list(shapes[bk])
+        bv = [
+            Vector((v.x * r_scale, v.y, THRUST_Z + (v.z - THRUST_Z) * r_scale))
+            for v in bv_raw
+        ]
+        b_obj = build_mesh_obj(f"PropBlade_{bi}", bv, bf, exterior, mats["prop_blade"], split_angle_deg=42.0)
+
+        t_obj = b_obj.copy()
+        t_obj.data = b_obj.data.copy()
+        t_obj.name = f"PropTip_{bi}"
+        exterior.objects.link(t_obj)
+        t_obj.data.materials.clear()
+        t_obj.data.materials.append(mats["yellow_tip"])
+
+        for part_obj, keep_tip in ((b_obj, False), (t_obj, True)):
+            bm = bmesh.new()
+            bm.from_mesh(part_obj.data)
+            drop = []
+            for f in bm.faces:
+                c = f.calc_center_median()
+                rad = math.hypot(c.x, c.z - THRUST_Z)
+                if (rad >= PROP_RADIUS - 0.115) != keep_tip:
+                    drop.append(f)
+            if drop:
+                bmesh.ops.delete(bm, geom=drop, context="FACES")
+            bm.to_mesh(part_obj.data)
+            bm.free()
+            part_obj.data.update()
+
+        blade_bodies.append(b_obj)
+        blade_tips.append(t_obj)
+
+    # Names MUST contain "Blades" so render_silhouette.py --hide-blades hides them cleanly!
+    blades = join_meshes("PropellerBlades", blade_bodies, exterior)
+    repivot_and_parent(blades, prop_pivot, prop_empty)
+    tips = join_meshes("PropellerBladesTips", blade_tips, exterior)
+    repivot_and_parent(tips, prop_pivot, prop_empty)
+
+
+# ---------------------------------------------------------------------------
+# Wings, Sliced Flaps, Ailerons, Carved Wheel Wells & Empennage
+# ---------------------------------------------------------------------------
+
+
+def build_wings_and_empennage(
+    shapes: dict[str, list[dict]],
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> tuple[list[bpy.types.Object], list[bpy.types.Object]]:
+    """Build smooth subdivided wings, sliced watertight FlapL/R, AileronL/R,
+    carved Interior Green main wheel wells, TailplaneL/R, ElevatorL/R, Fin & Rudder.
+    """
+    af_static: list[bpy.types.Object] = []
+    hw_static: list[bpy.types.Object] = []
+
+    # 1. Port & Starboard Elliptical Wings (`LineXX11` L, `LineXX21` R)
+    wl_v, wl_f = merge_shape_list(shapes["LineXX11"])
+    wr_v, wr_f = merge_shape_list(shapes["LineXX21"])
+    wing_l = build_mesh_obj(
+        "WingL", wl_v, wl_f, exterior, mats["airframe"],
+        subsurf_levels=1, crease_angle_deg=34.0, decimate_ratio=0.40, split_angle_deg=180.0,
+    )
+    wing_r = build_mesh_obj(
+        "WingR", wr_v, wr_f, exterior, mats["airframe"],
+        subsurf_levels=1, crease_angle_deg=34.0, decimate_ratio=0.40, split_angle_deg=180.0,
+    )
+
+    # 2. Slice watertight Flaps (`FlapL`, `FlapR`) from inboard wing TE (|X| in [0.76, 3.28])
+    for sfx, wing, side in (("L", wing_l, -1.0), ("R", wing_r, 1.0)):
+        y_root, y_tip = chord_fraction_hinge([wing], side, 0.76, 3.28, 0.75, y_probe=0.35)
+        res = rebuild_trailing_surface(
+            f"FlapSurf{sfx}", side, 0.76, 3.28, y_root, y_tip, [wing], [wing],
+            exterior, mats["airframe"], cove_name=f"FlapCove{sfx}", n_span=14, n_chord=7,
+        )
+        wing = join_meshes(wing.name, [wing, res.cove], exterior)
+        if sfx == "L":
+            wing_l = wing
+        else:
+            wing_r = wing
+        flap_obj = res.obj
+        set_part_tag(flap_obj, 5)
+        fl_empty = empty(f"Flap{sfx}", res.pivot.copy(), exterior)
+        repivot_and_parent(flap_obj, res.pivot.copy(), fl_empty)
+
+    for w in (wing_l, wing_r):
+        bpy.ops.object.select_all(action="DESELECT")
+        w.select_set(True)
+        bpy.context.view_layer.objects.active = w
+        es = w.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es.use_edge_angle = True
+        es.split_angle = math.radians(36.0)
+        bpy.ops.object.modifier_apply(modifier=es.name)
+        set_part_tag(w, 1)
+    af_static.extend([wing_l, wing_r])
+
+    # 3. Recessed Interior Green Main Wheel Well Details (ribs, retract jacks, brass lines)
+    #    manilov.ap's wings already carve the wheel-well bays (`|X| in [0.85, 1.55], Y in [0.65, 1.55]`,
+    #    leg trough `|X| in [1.55, 2.45], Y in [1.15, 1.40]`). Every vertex is ray-clamped strictly
+    #    inside the recessed cavity below `zhi - 0.04` so ZERO poke-through occurs on the upper wing!
+    bvh_w = make_bvh([wing_l, wing_r])
+    for side, sfx in ((-1.0, "L"), (1.0, "R")):
+        cx, cy, rad = side * 1.18, 1.08, 0.34
+        # Build airfoil-conforming ceiling disc strictly inside cavity
+        n_seg = 20
+        c_zlo, c_zhi = _surface_z(bvh_w, cx, cy)
+        c_z = min(c_zhi - 0.042, c_zlo + 0.008)
+        disc_v = [(cx, cy, c_z)]
+        for i in range(n_seg):
+            ang = math.tau * i / n_seg
+            px = cx + rad * math.cos(ang)
+            py = cy + rad * math.sin(ang)
+            zlo, zhi = _surface_z(bvh_w, px, py)
+            disc_v.append((px, py, min(zhi - 0.042, zlo + 0.008)))
+        disc_f = [(0, i + 1, (i + 1) % n_seg + 1) for i in range(n_seg)]
+        hw_static.append(mesh_object(f"WheelWellCeiling_{sfx}", disc_v, disc_f, exterior, mats["wheel_well"], smooth=True))
+
+        for rx_off in (-0.15, 0.0, 0.15):
+            rx = cx + side * rx_off
+            half_r = math.sqrt(max(0.01, (rad - 0.06) ** 2 - rx_off * rx_off))
+            zlo_r, zhi_r = _surface_z(bvh_w, rx, cy)
+            rz = min(zhi_r - 0.052, zlo_r - 0.005)
+            hw_static.append(box(
+                f"WellRib_{sfx}_{rx_off:+.2f}", (rx, cy, rz),
+                (0.014, half_r * 1.35, 0.018), exterior, mats["wheel_well_rib"],
+            ))
+        # Retract jack & brass hydraulic lines inside leg trough (`Y ~ 1.28`)
+        def _trough_z(xq: float, yq: float) -> float:
+            zlo_t, zhi_t = _surface_z(bvh_w, xq, yq)
+            return min(zhi_t - 0.055, zlo_t + 0.015)
+
+        j_a = (side * 2.25, 1.30, _trough_z(side * 2.25, 1.30))
+        j_m = (side * 1.85, 1.28, _trough_z(side * 1.85, 1.28))
+        j_b = (side * 1.45, 1.24, _trough_z(side * 1.45, 1.24))
+        hw_static.append(cylinder_between(f"RetractJackBody_{sfx}", j_a, j_m, 0.018, exterior, mats["wheel_well_rib"], vertices=10))
+        hw_static.append(cylinder_between(f"RetractJackRod_{sfx}", j_m, j_b, 0.010, exterior, mats["chrome"], vertices=10))
+        hyd_pts = [
+            (side * 2.20, 1.22, _trough_z(side * 2.20, 1.22)),
+            (side * 1.75, 1.18, _trough_z(side * 1.75, 1.18)),
+            (side * 1.28, 1.14, _trough_z(side * 1.28, 1.14)),
+        ]
+        hw_static.append(clean_tube(f"WellHydLine_{sfx}", hyd_pts, 0.0055, exterior, mats["hydraulic_brass"], resolution=1))
+
+    # 4. Ailerons (`Object17` L, `Object19` R) aligned cleanly to `ProfileP47d` local pivot offset!
+    for sfx, key, side, local_piv in (
+        ("L", "Object17", -1.0, AILERON_L_LOCAL_PIVOT),
+        ("R", "Object19", 1.0, AILERON_R_LOCAL_PIVOT),
+    ):
+        av, af = merge_shape_list(shapes[key])
+        ail_obj = build_mesh_obj(f"AileronSurf{sfx}", av, af, exterior, mats["airframe"], split_angle_deg=34.0)
+        set_part_tag(ail_obj, 5)
+        # Compute leading-edge nose midpoint along span
+        apts = [v.co for v in ail_obj.data.vertices]
+        x_mid = 0.5 * (min(p.x for p in apts) + max(p.x for p in apts))
+        mid_band = [p for p in apts if abs(p.x - x_mid) < 0.25]
+        y_le = max(p.y for p in mid_band)
+        nose_pts = [p for p in mid_band if p.y >= y_le - 0.08]
+        z_nose = 0.5 * (min(p.z for p in nose_pts) + max(p.z for p in nose_pts))
+        hinge_world = Vector((x_mid, y_le - 0.045, z_nose))
+
+        # Add flush aileron trim tab on port aileron (authentic P-47D left-only trim tab!)
+        if sfx == "L":
+            tab_ctr, tab_yaw = trim_tab_pose(ail_obj, side, 3.60, 4.35)
+            trim = box(
+                "AileronTrimL", tuple(tab_ctr), (0.72, 0.055, 0.008),
+                exterior, mats["airframe"], rotation=(0.0, side * math.radians(-5.5), tab_yaw),
+            )
+            set_part_tag(trim, 5)
+            ail_obj = join_meshes(f"AileronMesh{sfx}", [ail_obj, trim], exterior)
+
+        # Node origin = hinge_world - local_piv so ProfileP47d rotates right around hinge_world!
+        node_origin = hinge_world - local_piv
+        ail_empty = empty(f"Aileron{sfx}", node_origin, exterior)
+        repivot_and_parent(ail_obj, node_origin, ail_empty)
+
+    # 5. Horizontal Tailplanes (`LineXX13` L, `LineXX20` R) & Elevators (`Object06` L, `Object18` R)
+    for sfx, key in (("L", "LineXX13"), ("R", "LineXX20")):
+        tv, tf = merge_shape_list(shapes[key])
+        tp = build_mesh_obj(
+            f"Tailplane{sfx}", tv, tf, exterior, mats["airframe"],
+            subsurf_levels=1, crease_angle_deg=34.0, decimate_ratio=0.45, split_angle_deg=34.0,
+        )
+        set_part_tag(tp, 3)
+        af_static.append(tp)
+
+    for sfx, key, side, local_piv in (
+        ("L", "Object06", -1.0, ELEVATOR_L_LOCAL_PIVOT),
+        ("R", "Object18", 1.0, ELEVATOR_R_LOCAL_PIVOT),
+    ):
+        ev, ef = merge_shape_list(shapes[key])
+        el_obj = build_mesh_obj(f"ElevatorSurf{sfx}", ev, ef, exterior, mats["airframe"], split_angle_deg=34.0)
+        set_part_tag(el_obj, 6)  # Fabric-covered elevator
+        epts = [v.co for v in el_obj.data.vertices]
+        x_mid = 0.5 * (min(p.x for p in epts) + max(p.x for p in epts))
+        y_le = max(p.y for p in epts if abs(p.x - x_mid) < 0.35)
+        z_mid = 0.5 * (min(p.z for p in epts) + max(p.z for p in epts))
+        hinge_world = Vector((x_mid, y_le - 0.030, z_mid))
+
+        node_origin = hinge_world - local_piv
+        el_empty = empty(f"Elevator{sfx}", node_origin, exterior)
+        repivot_and_parent(el_obj, node_origin, el_empty)
+
+    # 6. Vertical Fin (`Circle10`, NO dorsal fillet on P-47D-25!) & Horn-Balanced Rudder (`Object01`)
+    fv, ff = merge_shape_list(shapes["Circle10"])
+    fin_obj = build_mesh_obj(
+        "Fin", fv, ff, exterior, mats["airframe"],
+        subsurf_levels=1, crease_angle_deg=35.0, decimate_ratio=0.45, split_angle_deg=34.0,
+    )
+    set_part_tag(fin_obj, 4)
+    af_static.append(fin_obj)
+
+    rv, rf = merge_shape_list(shapes["Object01"])
+    rud_obj = build_mesh_obj(
+        "RudderSurface", rv, rf, exterior, mats["airframe"],
+        subsurf_levels=1, crease_angle_deg=35.0, decimate_ratio=0.45, split_angle_deg=34.0,
+    )
+    set_part_tag(rud_obj, 6)  # Fabric-covered rudder
+    rpts = [v.co for v in rud_obj.data.vertices]
+    rud_hinge_y = max(p.y for p in rpts if -0.50 < p.z < 1.00) - 0.025
+    rud_pivot = Vector((0.0, rud_hinge_y, 0.5 * (min(p.z for p in rpts) + max(p.z for p in rpts))))
+    rud_empty = empty("Rudder", rud_pivot, exterior)
+    repivot_and_parent(rud_obj, rud_pivot, rud_empty)
+
+    # Tail rudder trailing-edge white navigation light (moves with rudder!)
+    te_y = min(p.y for p in rpts)
+    tail_nav = cylinder(
+        "TailLight", (0.0, te_y + 0.02, -0.36), 0.018, 0.032,
+        exterior, mats["tail_lens"], axis=(0.0, 1.0, 0.0), vertices=10,
+    )
+    repivot_and_parent(tail_nav, rud_pivot, rud_empty)
+
+    return af_static, hw_static
+
+
+# ---------------------------------------------------------------------------
+# Articulated Undercarriage (Exact Ground Contact Z = -2.805 m / -1.600 m)
+# ---------------------------------------------------------------------------
+
+
+def build_landing_gear(
+    shapes: dict[str, list[dict]],
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> None:
+    """Build manilov.ap's multi-part P-47 undercarriage aligned to exact `aircraft.json`
+    runway Z heights (`-2.805 m` main, `-1.600 m` tail) and `ProfileP47d` wheel spin pivots.
+    """
+    # Main undercarriage specs per side (Port L / Starboard R)
+    main_specs = [
+        ("L", -1.0, "Cylinder45", "Cylinder43", ("Box39", "Box40", "Cylinder44"),
+         "Cylinder47", "Cylinder46", "Torus07", ("Object12", "Object13", "Object21"),
+         WHEEL_L_LOCAL_CENTER),
+        ("R", 1.0, "Cylinder36", "Cylinder31", ("Box05_0", "Box06_0", "Cylinder35"),
+         "Cylinder33", "Cylinder34", "Torus05", ("Object23", "Object22", "Object05"),
+         WHEEL_R_LOCAL_CENTER),
+    ]
+
+    for sfx, side, upper_k, lower_k, scissor_ks, axle_k, hub_k, tyre_k, door_ks, spin_local_ctr in main_specs:
+        # Measure raw tyre center & vertical drop needed to reach EXACT Z_bottom = -2.8050 m
+        tv_raw, tf = merge_shape_list(shapes[tyre_k])
+        t_cx = 0.5 * (min(v.x for v in tv_raw) + max(v.x for v in tv_raw))
+        t_cy = 0.5 * (min(v.y for v in tv_raw) + max(v.y for v in tv_raw))
+        t_cz_raw = 0.5 * (min(v.z for v in tv_raw) + max(v.z for v in tv_raw))
+        r_raw = 0.5 * (max(v.z for v in tv_raw) - min(v.z for v in tv_raw))
+        r_scale = MAIN_WHEEL_RADIUS / max(0.1, r_raw)
+        wheel_center = Vector((t_cx, t_cy, MAIN_WHEEL_Z))  # bottom = -2.8050 m EXACT!
+        dz_drop = MAIN_WHEEL_Z - t_cz_raw  # ~ -0.056 m oleo extension to match aircraft.json
+
+        # Wing trunnion pivot at top of upper strut
+        uv_raw, uf = merge_shape_list(shapes[upper_k])
+        pivot = Vector((
+            0.5 * (min(v.x for v in uv_raw) + max(v.x for v in uv_raw)),
+            0.5 * (min(v.y for v in uv_raw) + max(v.y for v in uv_raw)),
+            max(v.z for v in uv_raw) - 0.04,
+        ))
+        gear_empty = empty(f"GearMain{sfx}", pivot, exterior)
+
+        # Upper strut + scissor torque links (`GearLegL/R`)
+        leg_parts = [build_mesh_obj(f"GearStrutUpper{sfx}", uv_raw, uf, exterior, mats["metal_strut"], split_angle_deg=44.0)]
+        for sk in scissor_ks:
+            sv, sf = merge_shape_list(shapes[sk])
+            leg_parts.append(build_mesh_obj(f"GearScissor_{sk}", sv, sf, exterior, mats["metal_strut"], split_angle_deg=44.0))
+        leg_obj = join_meshes(f"GearLeg{sfx}", leg_parts, exterior)
+        repivot_and_parent(leg_obj, pivot, gear_empty)
+
+        # Outer fairing doors + open inner wheel-well root door (`GearDoorsL/R`, airframe NG 43!)
+        door_objs = []
+        for dk in door_ks:
+            dv_raw, df = merge_shape_list(shapes[dk])
+            # Lower wheel fairing door (`Object13`/`Object22`) drops slightly with the wheel
+            dz_d = dz_drop * 0.75 if dk in ("Object13", "Object22") else 0.0
+            dv = [Vector((v.x, v.y, v.z + dz_d)) for v in dv_raw]
+            d_obj = build_mesh_obj(f"GearDoor_{dk}", dv, df, exterior, mats["airframe"], split_angle_deg=42.0)
+            set_part_tag(d_obj, 7)
+            door_objs.append(d_obj)
+        doors_obj = join_meshes(f"GearDoors{sfx}", door_objs, exterior)
+        repivot_and_parent(doors_obj, pivot, gear_empty)
+
+        # Lower sliding chrome oleo fork + axle/brake drum (`GearOleoL/R`)
+        oleo_empty = empty(f"GearOleo{sfx}", wheel_center, exterior)
+        parent_keep(oleo_empty, gear_empty)
+
+        lv_raw, lf = merge_shape_list(shapes[lower_k])
+        # Stretch top of lower oleo smoothly into upper cylinder while bottom drops by dz_drop
+        z_l_max = max(v.z for v in lv_raw)
+        z_l_min = min(v.z for v in lv_raw)
+        lv = [
+            Vector((v.x, v.y, v.z + dz_drop * ((z_l_max - v.z) / max(0.05, z_l_max - z_l_min))))
+            for v in lv_raw
+        ]
+        axv_raw, axf = merge_shape_list(shapes[axle_k])
+        axv = [Vector((v.x, v.y, v.z + dz_drop)) for v in axv_raw]
+        oleo_parts = [
+            build_mesh_obj(f"GearOleoChrome_{sfx}", lv, lf, exterior, mats["chrome"], split_angle_deg=44.0),
+            build_mesh_obj(f"GearAxle_{sfx}", axv, axf, exterior, mats["metal_strut"], split_angle_deg=44.0),
+        ]
+        oleo_mesh = join_meshes(f"GearOleoPiston{sfx}", oleo_parts, exterior)
+        repivot_and_parent(oleo_mesh, wheel_center, oleo_empty)
+
+        # Main tyre + bolted aluminum hub (`GearWheelL/R`)
+        # IMPORTANT: set GearWheel object origin = wheel_center - spin_local_ctr so
+        # FleetExteriorKinematicsModel.cs `ProfileP47d.MainWheel*.LocalCenter` rotates
+        # the wheel around its EXACT geometric hub center with ZERO wobble!
+        tyre_verts = [
+            Vector((
+                t_cx + (v.x - t_cx),
+                t_cy + (v.y - t_cy) * r_scale,
+                MAIN_WHEEL_Z + (v.z - t_cz_raw) * r_scale,
+            ))
+            for v in tv_raw
+        ]
+        tyre_obj = build_mesh_obj(f"GearTyre_{sfx}", tyre_verts, tf, exterior, mats["tyre"], split_angle_deg=52.0)
+
+        hv_raw, hf = merge_shape_list(shapes[hub_k])
+        hv = [
+            Vector((
+                t_cx + (v.x - t_cx),
+                t_cy + (v.y - t_cy) * r_scale,
+                MAIN_WHEEL_Z + (v.z - t_cz_raw) * r_scale,
+            ))
+            for v in hv_raw
+        ]
+        hub_obj = build_mesh_obj(f"GearHub_{sfx}", hv, hf, exterior, mats["metal_hub"], split_angle_deg=44.0)
+        wheel_mesh = join_meshes(f"GearWheel{sfx}", [tyre_obj, hub_obj], exterior)
+        wheel_origin = wheel_center - spin_local_ctr
+        set_origin_world(wheel_mesh, wheel_origin)
+        parent_keep(wheel_mesh, oleo_empty)
+
+    # --- Articulated Tail Undercarriage (`GearTail` + `GearWheelTail`, exact bottom Z = -1.6000 m) ---
+    tw_raw, twf = merge_shape_list(shapes["Torus06"])
+    tw_cx = 0.5 * (min(v.x for v in tw_raw) + max(v.x for v in tw_raw))
+    tw_cy = 0.5 * (min(v.y for v in tw_raw) + max(v.y for v in tw_raw))
+    tw_cz_raw = 0.5 * (min(v.z for v in tw_raw) + max(v.z for v in tw_raw))
+    tw_r_raw = 0.5 * (max(v.z for v in tw_raw) - min(v.z for v in tw_raw))
+    tw_scale = TAIL_WHEEL_RADIUS / max(0.05, tw_r_raw)
+    tail_wheel_center = Vector((tw_cx, tw_cy, TAIL_WHEEL_Z))  # bottom = -1.6000 m EXACT!
+    dz_tail = TAIL_WHEEL_Z - tw_cz_raw  # ~ -0.130 m extension to match aircraft.json
+
+    tstrut_v, tstrut_f = merge_shape_list(shapes["Cylinder37"])
+    tail_pivot = Vector((0.0, 0.5 * (min(v.y for v in tstrut_v) + max(v.y for v in tstrut_v)), max(v.z for v in tstrut_v) - 0.03))
+    tail_empty = empty("GearTail", tail_pivot, exterior)
+
+    tail_parts = []
+    # Clamshell bay doors (`Object09`, `Object20`) painted airframe NG 43
+    for dk in ("Object09", "Object20"):
+        dv, df = merge_shape_list(shapes[dk])
+        d_obj = build_mesh_obj(f"GearTailDoor_{dk}", dv, df, exterior, mats["airframe"], split_angle_deg=42.0)
+        set_part_tag(d_obj, 7)
+        tail_parts.append(d_obj)
+
+    # Upper strut & drag link stretched gently down to meet lowered caster yoke
+    z_ts_max = max(v.z for v in tstrut_v)
+    z_ts_min = min(v.z for v in tstrut_v)
+    tstrut_ext = [
+        Vector((v.x, v.y, v.z + dz_tail * 0.55 * ((z_ts_max - v.z) / max(0.05, z_ts_max - z_ts_min))))
+        for v in tstrut_v
+    ]
+    tail_parts.append(build_mesh_obj("GearTailStrut", tstrut_ext, tstrut_f, exterior, mats["metal_strut"], split_angle_deg=44.0))
+
+    drag_v, drag_f = merge_shape_list(shapes["Box38"])
+    tail_parts.append(build_mesh_obj("GearTailDrag", drag_v, drag_f, exterior, mats["metal_strut"], split_angle_deg=44.0))
+
+    # Caster yoke (`Cylinder42`), half-fork (`Cylinder38`), axle (`Cylinder40`) shifted cleanly down with tailwheel
+    for tk, mat_key, dz_f in (("Cylinder42", "metal_strut", 0.55), ("Cylinder38", "chrome", 1.0), ("Cylinder40", "metal_hub", 1.0)):
+        tv_k, tf_k = merge_shape_list(shapes[tk])
+        tv_s = [Vector((v.x, v.y, v.z + dz_tail * dz_f)) for v in tv_k]
+        tail_parts.append(build_mesh_obj(f"GearTail_{tk}", tv_s, tf_k, exterior, mats[mat_key], split_angle_deg=44.0))
+    # Bridge chrome piston cleanly between lowered strut and yoke
+    tail_parts.append(cylinder_between(
+        "GearTailPistonBridge",
+        (0.0, tw_cy + 0.16, tw_cz_raw + 0.24 + dz_tail * 0.45),
+        (0.0, tw_cy + 0.12, tw_cz_raw + 0.18 + dz_tail),
+        0.022, exterior, mats["chrome"], vertices=10,
+    ))
+
+    tail_asm = join_meshes("GearTailAssembly", tail_parts, exterior)
+    repivot_and_parent(tail_asm, tail_pivot, tail_empty)
+
+    # Tailwheel tyre + hub (`GearWheelTail`) with exact ProfileP47d spin local-center alignment!
+    tw_verts = [
+        Vector((
+            tw_cx + (v.x - tw_cx),
+            tw_cy + (v.y - tw_cy) * tw_scale,
+            TAIL_WHEEL_Z + (v.z - tw_cz_raw) * tw_scale,
+        ))
+        for v in tw_raw
+    ]
+    tw_tyre = build_mesh_obj("TailTyre", tw_verts, twf, exterior, mats["tyre"], split_angle_deg=52.0)
+    th_raw, thf = merge_shape_list(shapes["Cylinder41"])
+    th_verts = [
+        Vector((
+            tw_cx + (v.x - tw_cx),
+            tw_cy + (v.y - tw_cy) * tw_scale,
+            TAIL_WHEEL_Z + (v.z - tw_cz_raw) * tw_scale,
+        ))
+        for v in th_raw
+    ]
+    tw_hub = build_mesh_obj("TailHub", th_verts, thf, exterior, mats["metal_hub"], split_angle_deg=44.0)
+    tail_wheel = join_meshes("GearWheelTail", [tw_tyre, tw_hub], exterior)
+    set_origin_world(tail_wheel, tail_wheel_center - WHEEL_TAIL_LOCAL_CENTER)
+    parent_keep(tail_wheel, tail_empty)
+
+
+# ---------------------------------------------------------------------------
+# P-47D-25-RE Teardrop Bubble Canopy (`Canopy`, `CanopyHood`, `CanopyFrameLegacy`)
+# ---------------------------------------------------------------------------
+
+
+def build_p47d_canopy(
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> None:
+    """Build authentic P-47D-25-RE flat armoured windscreen (`Canopy`), blown teardrop
+    bubble hood (`CanopyHood` -> `CanopyHoodGlass` + `CanopyHoodFrame`), and exterior
+    pilot/tub (`CanopyFrameLegacy`, auto-hidden in hero cockpit view).
+    """
+    count = 49
+    bow_ring = canopy_ring(WINDSCREEN_BOW_Y, count=count)
+    front_ring = canopy_ring(WINDSCREEN_FOOT_Y, count=count)
+
+    def _near_x(ring, x_target):
+        return min(ring, key=lambda p: abs(p[0] - x_target))
+
+    # Flat armoured front windscreen pane corners
+    fl = _near_x(front_ring, -0.155)
+    fr = _near_x(front_ring, +0.155)
+    bl = _near_x(bow_ring, -0.148)
+    br = _near_x(bow_ring, +0.148)
+
+    wind_verts = [fl, fr, br, bl]
+    wind_faces = [(0, 1, 2, 3)]
+
+    # Seal curved eyebrow crescent between flat pane top edge (bl..br) and bow_ring arch so hull is 100% watertight
+    bow_top_arc = [p for p in bow_ring if bl[0] - 1e-4 <= p[0] <= br[0] + 1e-4]
+    bow_top_arc.sort(key=lambda p: p[0])  # left (-X) to right (+X)
+    if len(bow_top_arc) >= 3:
+        arc_base = len(wind_verts)
+        wind_verts.extend(bow_top_arc)
+        # Stitch straight chord (bl -> br) up to bow_top_arc
+        mid_chord_idx = len(wind_verts)
+        wind_verts.append((0.5 * (bl[0] + br[0]), 0.5 * (bl[1] + br[1]), 0.5 * (bl[2] + br[2])))
+        for i in range(len(bow_top_arc) - 1):
+            wind_faces.append((mid_chord_idx, arc_base + i + 1, arc_base + i))
+        wind_faces.append((3, mid_chord_idx, arc_base))
+        wind_faces.append((mid_chord_idx, 2, arc_base + len(bow_top_arc) - 1))
+
+    # Seal lower front apron under windscreen foot (fl..fr down 4 cm into forward deck)
+    apron_base = len(wind_verts)
+    wind_verts.extend([(fl[0], fl[1], fl[2] - 0.045), (fr[0], fr[1], fr[2] - 0.045)])
+    wind_faces.append((0, apron_base, apron_base + 1, 1))
+
+    # Curved side quarter panes between front windscreen foot and bow arch
+    for s in (-1.0, 1.0):
+        top_pt = Vector(br if s > 0 else bl)
+        foot_pt = Vector(fr if s > 0 else fl)
+        ribs = []
+        for k in range(13):
+            t = k / 12.0
+            y_k = foot_pt.y + (top_pt.y - foot_pt.y) * t
+            w_k, c_k, b_k = canopy_station(y_k)
+            edge_x = foot_pt.x + (top_pt.x - foot_pt.x) * t
+            shoulder = math.acos(min(1.0, (abs(edge_x) / max(0.05, w_k)) ** (2.15 / 2.0)))
+            start = shoulder if s > 0 else math.pi - shoulder
+            end = 0.0 if s > 0 else math.pi
+            power = 2.0 / 2.15
+            row = []
+            for i in range(17):
+                ang = start + (end - start) * i / 16.0
+                row.append((
+                    w_k * math.copysign(abs(math.cos(ang)) ** power, math.cos(ang)),
+                    y_k,
+                    b_k + (c_k - b_k) * (abs(math.sin(ang)) ** power),
+                ))
+            ribs.append(row)
+        base_idx = len(wind_verts)
+        nr, nc = len(ribs), len(ribs[0])
+        for row in ribs:
+            wind_verts.extend(row)
+        for i in range(nr - 1):
+            for j in range(nc - 1):
+                q = (base_idx + i * nc + j, base_idx + i * nc + j + 1,
+                     base_idx + (i + 1) * nc + j + 1, base_idx + (i + 1) * nc + j)
+                wind_faces.append(q if s > 0 else q[::-1])
+
+    canopy_obj = mesh_object("Canopy", wind_verts, wind_faces, exterior, mats["glass"], smooth=True, split_angle_deg=44.0)
+
+    # Windscreen structural framing (parented to Canopy -> auto-hidden in cockpit view!)
+    wf_parts = []
+    wf_corners = [fl, fr, br, bl]
+    for i in range(4):
+        wf_parts.append(cylinder_between(
+            f"WindArmourFrame_{i}", wf_corners[i], wf_corners[(i + 1) % 4],
+            0.015, exterior, mats["airframe"], vertices=10,
+        ))
+    for s in (-1.0, 1.0):
+        foot_pt = fr if s > 0 else fl
+        sill_bow = bow_ring[0] if s > 0 else bow_ring[-1]
+        sh_pt = br if s > 0 else bl
+        wf_parts.append(cylinder_between(f"WindQuarterSill_{s:+.0f}", foot_pt, sill_bow, 0.015, exterior, mats["airframe"], vertices=10))
+        wf_parts.append(cylinder_between(f"WindQuarterArch_{s:+.0f}", sill_bow, sh_pt, 0.014, exterior, mats["airframe"], vertices=10))
+    # Rear-view mirror blister on top of windscreen bow
+    _, bow_top, _ = canopy_station(WINDSCREEN_BOW_Y)
+    wf_parts.append(box(
+        "WindscreenMirror", (0.0, WINDSCREEN_BOW_Y - 0.01, bow_top + 0.012),
+        (0.095, 0.048, 0.034), exterior, mats["airframe"], rotation=(math.radians(-10.0), 0.0, 0.0),
+    ))
+    wind_frame = join_meshes("WindscreenFrame", wf_parts, exterior)
+    set_part_tag(wind_frame, 4)
+    repivot_and_parent(wind_frame, Vector((0.0, 0.0, 0.0)), canopy_obj)
+
+    # 2. Sleek Blown Teardrop Bubble Canopy (`CanopyHood` parented to `Canopy`)
+    hood_pivot = Vector((0.0, WINDSCREEN_BOW_Y, 0.085))
+    canopy_hood = empty("CanopyHood", hood_pivot, exterior)
+    parent_keep(canopy_hood, canopy_obj)
+
+    ys_hood = [CANOPY_REAR_Y + (WINDSCREEN_BOW_Y - CANOPY_REAR_Y) * i / 18.0 for i in range(19)]
+    hood_rings = [canopy_ring(y, count=count) for y in ys_hood]
+    hood_verts = [v for ring in hood_rings for v in ring]
+    hood_faces = [
+        (i * count + j, i * count + j + 1, (i + 1) * count + j + 1, (i + 1) * count + j)
+        for i in range(len(hood_rings) - 1) for j in range(count - 1)
+    ]
+    hood_glass = mesh_object("CanopyHoodGlass", hood_verts, hood_faces, exterior, mats["glass"], smooth=True, split_angle_deg=58.0)
+    repivot_and_parent(hood_glass, hood_pivot, canopy_hood)
+
+    # Frameless blown bubble canopy hardware: slim front bow + bottom sliding rail skirt + aft teardrop fairing
+    hf_parts = [
+        clean_tube("HoodFrontBow", canopy_ring(WINDSCREEN_BOW_Y, count=33), 0.015, exterior, mats["airframe"], resolution=1),
+        clean_tube("HoodRearRim", canopy_ring(CANOPY_REAR_Y, count=21), 0.014, exterior, mats["airframe"], resolution=1),
+    ]
+    for s in (-1.0, 1.0):
+        idx = 0 if s > 0 else -1
+        pts = [r[idx] for r in hood_rings]
+        hf_parts.append(clean_tube(f"HoodSlideRail_{s:+.0f}", pts, 0.016, exterior, mats["airframe"], resolution=1))
+    # Rear solid metal teardrop tail cap blending hood smoothly into cut-down rear deck
+    r0 = canopy_ring(CANOPY_REAR_Y + 0.02, count=21)
+    r1 = [(x * 0.55, CANOPY_REAR_Y - 0.14, min(z, 0.080)) for x, _, z in r0]
+    hf_parts.append(loft("CanopyRearTailCap", [r0, r1], exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=42.0))
+
+    hood_frame = join_meshes("CanopyHoodFrame", hf_parts, exterior)
+    set_part_tag(hood_frame, 4)
+    repivot_and_parent(hood_frame, hood_pivot, canopy_hood)
+
+    # 3. Exterior-Only Cockpit Tub, Coaming, K-14/N-3B Gunsight, Armour & Seated USAAF 9th AF Pilot
     legacy = empty("CanopyFrameLegacy", (0.0, 0.0, 0.0), exterior)
     parts_by_mat: dict[str, list[bpy.types.Object]] = {
-        "ExtCanopyFrame": [],
         "ExtCockpitInterior": [],
         "ExtCockpitDark": [],
         "ExtCockpitLeather": [],
@@ -1338,231 +1579,152 @@ def build_canopy(exterior, mats):
         "ExtPilotSkin": [],
         "ExtCockpitMetal": [],
         "ExtGunsightGlass": [],
+        "ExtHarness": [],
     }
 
-    # 1. External Windscreen Foot, Heavy Armoured Windscreen Arch, Rear Bubble Frame & Rails
-    for name, s, radius in (
-        ("Foot", WINDSCREEN_S + 0.02, 0.020),
-        ("Windscreen", WINDSCREEN_S + 0.32, 0.024),
-        ("Rear", CANOPY_REAR_S - 0.02, 0.022),
-    ):
-        y = _y(s)
-        width, top = canopy_profile(y)
-        parts_by_mat["ExtCanopyFrame"].append(
-            clean_tube(
-                f"ExtCanopyArch{name}",
-                canopy_ring(y, width + 0.005, top + 0.005,
-                            base=min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.03, count=33),
-                radius, exterior, mats["frame_ext"], sides=8,
-            )
-        )
-    # Angled side windscreen quarter-panel mullions framing the flat bullet-proof pane
-    y_w0, y_w1 = _y(WINDSCREEN_S + 0.03), _y(WINDSCREEN_S + 0.32)
-    w_w0, t_w0 = canopy_profile(y_w0)
-    w_w1, t_w1 = canopy_profile(y_w1)
-    for side in (-1.0, 1.0):
-        parts_by_mat["ExtCanopyFrame"].append(
-            clean_tube(
-                f"ExtWindscreenPillar{side:+.0f}",
-                [(side * 0.14, y_w0, min(FUSELAGE_TOP(y_w0), SILL_Z) + 0.02),
-                 (side * 0.16, y_w1, t_w1 - 0.05)],
-                0.015, exterior, mats["frame_ext"], sides=6,
-            )
-        )
-        # Canopy sliding sill rails & rear teardrop fairing rail
-        rail_pts = [(side * (canopy_profile(y)[0] + 0.004), y,
-                     min(FUSELAGE_TOP(y), SILL_Z + 0.02) - 0.018) for y in ys]
-        parts_by_mat["ExtCanopyFrame"].append(
-            clean_tube(f"ExtCanopyRail{side:+.0f}", rail_pts, 0.018, exterior, mats["frame_ext"], sides=6)
-        )
-
-    # 2. Exterior-Only Dull Dark Green Cockpit Tub, Coaming, N-3B Gunsight & Rear Armour/Headrest
     parts_by_mat["ExtCockpitInterior"].extend([
-        box("ExtTubFloor", (0.0, -0.08, -0.10), (0.64, 1.48, 0.04), exterior, mats["interior"]),
-        box("ExtTubWallL", (-0.31, -0.08, 0.04), (0.04, 1.44, 0.28), exterior, mats["interior"]),
-        box("ExtTubWallR", (0.31, -0.08, 0.04), (0.04, 1.44, 0.28), exterior, mats["interior"]),
-        box("ExtRearDeck", (0.0, -0.78, 0.12), (0.52, 0.42, 0.05), exterior, mats["interior"]),
-        box("ExtRadioBox", (0.0, -0.84, 0.24), (0.34, 0.24, 0.18), exterior, mats["cockpit_dark"]),
+        box("ExtTubFloor", (0.0, -0.08, -0.34), (0.64, 1.56, 0.04), exterior, mats["interior"]),
+        box("ExtTubWallL", (-0.33, -0.08, -0.14), (0.04, 1.52, 0.42), exterior, mats["interior"]),
+        box("ExtTubWallR", (0.33, -0.08, -0.14), (0.04, 1.52, 0.42), exterior, mats["interior"]),
+        box("ExtRearDeck", (0.0, -0.78, -0.06), (0.54, 0.46, 0.05), exterior, mats["interior"]),
+        box("ExtRadioBox", (0.0, -0.84, 0.04), (0.34, 0.24, 0.16), exterior, mats["cockpit_dark"]),
     ])
-    # Curved glare shield coaming, instrument panel & N-3B reflector gunsight
     parts_by_mat["ExtCockpitDark"].extend([
-        box("ExtGlareShield", (0.0, 0.64, 0.26), (0.50, 0.30, 0.05), exterior, mats["cockpit_dark"],
+        box("ExtGlareShield", (0.0, 0.65, 0.14), (0.50, 0.30, 0.05), exterior, mats["cockpit_dark"],
             rotation=(math.radians(-10.0), 0.0, 0.0)),
-        box("ExtInstPanel", (0.0, 0.56, 0.10), (0.48, 0.06, 0.30), exterior, mats["cockpit_dark"]),
-        box("ExtN3BBase", (0.0, 0.54, 0.31), (0.11, 0.13, 0.07), exterior, mats["cockpit_dark"]),
-        box("ExtN3BShade", (0.0, 0.50, 0.42), (0.14, 0.07, 0.018), exterior, mats["cockpit_dark"]),
+        box("ExtInstPanel", (0.0, 0.56, -0.02), (0.48, 0.06, 0.32), exterior, mats["cockpit_dark"]),
+        box("ExtGunsightBase", (0.0, 0.54, 0.21), (0.11, 0.14, 0.07), exterior, mats["cockpit_dark"]),
+        box("ExtGunsightShade", (0.0, 0.50, 0.32), (0.13, 0.06, 0.016), exterior, mats["cockpit_dark"]),
         # Sloped rear seat armour plate & pylon behind pilot's shoulders/head
-        box("ExtSeatArmour", (0.0, -0.54, 0.20), (0.40, 0.04, 0.48), exterior, mats["cockpit_dark"],
+        box("ExtSeatArmour", (0.0, -0.46, 0.12), (0.40, 0.04, 0.48), exterior, mats["cockpit_dark"],
             rotation=(math.radians(-12.0), 0.0, 0.0)),
-        box("ExtHeadArmour", (0.0, -0.59, 0.46), (0.28, 0.035, 0.24), exterior, mats["cockpit_dark"],
+        box("ExtHeadArmour", (0.0, -0.52, 0.39), (0.26, 0.032, 0.24), exterior, mats["cockpit_dark"],
             rotation=(math.radians(-10.0), 0.0, 0.0)),
     ])
     parts_by_mat["ExtCockpitMetal"].append(
-        box("ExtN3BMount", (0.0, 0.53, 0.35), (0.036, 0.04, 0.06), exterior, mats["metal_strut"])
+        box("ExtGunsightMount", (0.0, 0.53, 0.25), (0.036, 0.04, 0.06), exterior, mats["metal_strut"])
     )
     parts_by_mat["ExtGunsightGlass"].append(
-        box("ExtN3BGlass", (0.0, 0.52, 0.39), (0.12, 0.008, 0.10), exterior, mats["glass_clear"],
+        box("ExtGunsightGlass", (0.0, 0.52, 0.29), (0.11, 0.008, 0.095), exterior, mats["glass_clear"],
             rotation=(math.radians(-42.0), 0.0, 0.0))
     )
     parts_by_mat["ExtCockpitLeather"].append(
-        box("ExtHeadrestPad", (0.0, -0.54, 0.47), (0.16, 0.075, 0.11), exterior, mats["leather"])
+        box("ExtHeadrestPad", (0.0, -0.47, 0.41), (0.15, 0.070, 0.105), exterior, mats["leather"])
     )
 
-    # 3. Seated USAAF 9th AF Fighter Pilot Figure (A-2 jacket, Mae West, helmet, goggles, O2 mask)
-    py = -0.26
-    sz = 0.02
+    # Seated 1944 USAAF 9th AF Fighter Pilot (head/eyes centered around Y=-0.18, Z=+0.45 inside bubble!)
+    py = -0.20
+    sz = -0.04
     parts_by_mat["ExtPilotJacket"].extend([
-        box("ExtPilotTorso", (0.0, py - 0.04, sz + 0.19), (0.34, 0.21, 0.32), exterior, mats["pilot_jacket"],
+        box("ExtPilotTorso", (0.0, py - 0.03, sz + 0.19), (0.34, 0.21, 0.32), exterior, mats["pilot_jacket"],
             rotation=(math.radians(-10.0), 0.0, 0.0)),
-        cylinder_between("ExtPilotArmL", (-0.18, py - 0.03, sz + 0.28), (-0.16, py + 0.18, sz + 0.14),
-                         0.052, exterior, mats["pilot_jacket"], vertices=10),
-        cylinder_between("ExtPilotArmR", (0.18, py - 0.03, sz + 0.28), (0.10, py + 0.22, sz + 0.14),
-                         0.052, exterior, mats["pilot_jacket"], vertices=10),
+        cylinder_between("ExtPilotArmL", (-0.18, py - 0.02, sz + 0.28), (-0.18, py + 0.20, sz + 0.14),
+                         0.050, exterior, mats["pilot_jacket"], vertices=10),
+        cylinder_between("ExtPilotArmR", (0.18, py - 0.02, sz + 0.28), (0.08, py + 0.24, sz + 0.14),
+                         0.050, exterior, mats["pilot_jacket"], vertices=10),
     ])
-    # Yellow B-4 Mae West life preserver collar & chest lobes
     parts_by_mat["ExtPilotMaeWest"].extend([
-        box("ExtMaeWestL", (-0.095, py + 0.05, sz + 0.24), (0.11, 0.06, 0.22), exterior, mats["pilot_mae_west"]),
-        box("ExtMaeWestR", (0.095, py + 0.05, sz + 0.24), (0.11, 0.06, 0.22), exterior, mats["pilot_mae_west"]),
-        cylinder("ExtMaeWestCollar", (0.0, py - 0.02, sz + 0.36), 0.11, 0.05,
+        box("ExtMaeWestL", (-0.092, py + 0.05, sz + 0.24), (0.105, 0.06, 0.22), exterior, mats["pilot_mae_west"]),
+        box("ExtMaeWestR", (0.092, py + 0.05, sz + 0.24), (0.105, 0.06, 0.22), exterior, mats["pilot_mae_west"]),
+        cylinder("ExtMaeWestCollar", (0.0, py - 0.02, sz + 0.36), 0.105, 0.05,
                  exterior, mats["pilot_mae_west"], axis=(0, 0, 1), vertices=14),
     ])
-    # Neck & face
+    for s in (-1.0, 1.0):
+        parts_by_mat["ExtHarness"].append(
+            box(f"ExtPilotHarness_{s:+.0f}", (s * 0.09, py + 0.08, sz + 0.24), (0.032, 0.020, 0.28),
+                exterior, mats["harness"], rotation=(math.radians(-8.0), 0.0, 0.0))
+        )
     parts_by_mat["ExtPilotSkin"].extend([
-        cylinder("ExtPilotNeck", (0.0, py - 0.01, sz + 0.39), 0.058, 0.075,
+        cylinder("ExtPilotNeck", (0.0, py - 0.01, sz + 0.39), 0.055, 0.072,
                  exterior, mats["pilot_skin"], axis=(0, 0, 1), vertices=12),
-        cylinder("ExtPilotFace", (0.0, py + 0.015, sz + 0.475), 0.078, 0.11,
+        cylinder("ExtPilotFace", (0.0, py + 0.015, sz + 0.475), 0.076, 0.105,
                  exterior, mats["pilot_skin"], axis=(0, 0, 1), vertices=14),
     ])
-    # Brown leather Type A-11 flight helmet dome
     head_rings = [
         [(rx * math.cos(a), py + 0.005 + ry * math.sin(a), sz + dz)
          for a in (math.tau * i / 14 for i in range(14))]
         for dz, rx, ry in (
-            (0.42, 0.062, 0.072),
-            (0.475, 0.092, 0.102),
-            (0.530, 0.086, 0.094),
-            (0.572, 0.044, 0.048),
+            (0.42, 0.060, 0.070),
+            (0.475, 0.090, 0.100),
+            (0.530, 0.084, 0.092),
+            (0.570, 0.042, 0.046),
         )
     ]
     parts_by_mat["ExtCockpitLeather"].append(
         loft("ExtPilotHelmet", head_rings, exterior, mats["leather"],
              cap_start=True, cap_end=True, split_angle_deg=45.0)
     )
-    # Dark Polaroid flight goggles & A-14 rubber oxygen mask
     parts_by_mat["ExtCockpitDark"].extend([
-        box("ExtPilotGoggles", (0.0, py + 0.102, sz + 0.500), (0.105, 0.024, 0.036), exterior, mats["cockpit_dark"]),
-        box("ExtPilotO2Mask", (0.0, py + 0.095, sz + 0.440), (0.072, 0.052, 0.064), exterior, mats["cockpit_dark"]),
+        box("ExtPilotGoggles", (0.0, py + 0.100, sz + 0.500), (0.102, 0.024, 0.035), exterior, mats["cockpit_dark"]),
+        box("ExtPilotO2Mask", (0.0, py + 0.092, sz + 0.440), (0.070, 0.050, 0.062), exterior, mats["cockpit_dark"]),
+        clean_tube("ExtPilotO2Hose", [(0.0, py + 0.11, sz + 0.42), (0.04, py + 0.10, sz + 0.30), (0.06, py + 0.06, sz + 0.20)],
+                   0.010, exterior, mats["cockpit_dark"], resolution=1),
     ])
 
     for group_name, parts in parts_by_mat.items():
-        if parts:
-            parent_keep(maybe_join(group_name, parts, exterior), legacy)
+        if len(parts) == 1:
+            parts[0].name = group_name
+            parent_keep(parts[0], legacy)
+        elif len(parts) > 1:
+            parent_keep(join_meshes(group_name, parts, exterior), legacy)
 
 
-def build_cockpit(cockpit, mats):
-    """Legacy fallback `CockpitInterior` (`CockpitStatic` + 7 `Needle*` contract nodes).
-    Automatically hidden in external view and whenever `p47d-25_cockpit.glb` is active.
-    """
-    interior = mats["interior"]
-    dark = mats["dark_ext"]
-    metal = mats["metal_strut"]
-    leather = mats["leather"]
-    face = mats["gauge_face"]
-    harness = mats["harness"]
+def build_fallback_cockpit(cockpit: bpy.types.Collection, mats: dict[str, bpy.types.Material]) -> None:
+    """Fallback `CockpitInterior` (`CockpitStatic` + 7 `Needle*` contract nodes)."""
+    root = empty("CockpitInterior", (0.0, 0.0, 0.0), cockpit)
+    parts = [
+        box("FallbackFloor", (0.0, -0.05, -0.35), (0.64, 1.45, 0.04), cockpit, mats["interior"]),
+        box("FallbackPanel", (0.0, 0.62, 0.12), (0.50, 0.05, 0.36), cockpit, mats["cockpit_dark"],
+            rotation=(math.radians(-8.0), 0.0, 0.0)),
+        box("FallbackSeat", (0.0, -0.35, -0.05), (0.38, 0.34, 0.38), cockpit, mats["interior"]),
+    ]
+    static_mesh = join_meshes("CockpitStatic", parts, cockpit)
+    parent_keep(static_mesh, root)
 
-    box("CockpitFloor", (0.0, -0.05, -0.09), (0.74, 1.55, 0.05), cockpit, interior)
-    box("CockpitWallL", (-0.31, -0.05, 0.19), (0.05, 1.55, 0.50), cockpit, interior)
-    box("CockpitWallR", (0.31, -0.05, 0.19), (0.05, 1.55, 0.50), cockpit, interior)
-    box("CockpitRear", (0.0, -0.82, 0.19), (0.58, 0.06, 0.52), cockpit, interior)
-    box("CockpitFront", (0.0, 0.80, 0.22), (0.66, 0.06, 0.62), cockpit, interior)
-
-    box("CoamingFront", (0.0, 0.78, 0.57), (0.60, 0.10, 0.07), cockpit, leather,
-        rotation=(math.radians(-8.0), 0.0, 0.0))
-    box("CoamingL", (-0.32, -0.05, SILL_Z - 0.03), (0.06, 1.52, 0.05), cockpit, leather)
-    box("CoamingR", (0.32, -0.05, SILL_Z - 0.03), (0.06, 1.52, 0.05), cockpit, leather)
-
-    tilt = math.radians(-8.0)
-    box("InstrumentPanel", (0.0, 0.70, 0.42), (0.52, 0.06, 0.40), cockpit, dark,
-        rotation=(tilt, 0.0, 0.0))
-    box("PanelFace", (0.0, 0.668, 0.42), (0.48, 0.02, 0.34), cockpit, face,
-        rotation=(tilt, 0.0, 0.0))
-    box("GlareShield", (0.0, 0.72, 0.61), (0.60, 0.14, 0.03), cockpit, leather,
-        rotation=(math.radians(-14.0), 0.0, 0.0))
-
-    for i in range(8):
-        x = (-1.5 + (i % 4)) * 0.105
-        z = 0.505 - (i // 4) * 0.115
-        cylinder(f"Gauge{i}", (x, 0.658, z), 0.046, 0.018, cockpit, metal,
-                 axis=(0.0, 1.0, 0.0), vertices=14)
-        cylinder(f"GaugeFace{i}", (x, 0.650, z), 0.037, 0.016, cockpit, face,
-                 axis=(0.0, 1.0, 0.0), vertices=14)
-
-    needle_names = ("NeedleAirspeed", "NeedleAltimeter", "NeedleRpm",
-                    "NeedleManifold", "NeedleCoolant", "NeedleFuel", "NeedleOil")
-    for index, name in enumerate(needle_names):
-        x = (-1.5 + (index % 4)) * 0.105
-        z = 0.505 - (index // 4) * 0.115
-        gauge_needle(name, (x, 0.637, z), 0.039, cockpit, mats["needle"])
-
-    box("SeatPan", (0.0, -0.30, 0.02), (0.42, 0.38, 0.08), cockpit, leather)
-    box("SeatBack", (0.0, -0.52, 0.30), (0.42, 0.09, 0.50), cockpit, leather)
-    box("SeatArmour", (0.0, -0.60, 0.32), (0.46, 0.04, 0.56), cockpit, dark)
-    box("LapBelt", (0.0, -0.37, 0.10), (0.34, 0.045, 0.04), cockpit, harness)
-    cylinder_between("ControlColumn", (0.0, 0.40, -0.05), (0.0, 0.34, 0.24),
-                     0.026, cockpit, metal)
+    needle_names = (
+        "NeedleAirspeed", "NeedleAltimeter", "NeedleRpm",
+        "NeedleManifold", "NeedleCoolant", "NeedleFuel", "NeedleOil",
+    )
+    for idx, name in enumerate(needle_names):
+        x = (-1.5 + (idx % 4)) * 0.10
+        z = 0.22 - (idx // 4) * 0.11
+        n_obj = gauge_needle(name, (x, 0.59, z), 0.036, cockpit, mats["needle"])
+        parent_keep(n_obj, root)
 
 
 # ---------------------------------------------------------------------------
-# 8x .50-Cal M2 Browning Wing Guns, Pylon Shackles, Aerials, Pitot & Nav Lights
+# 8x .50-Cal M2 Browning Wing Guns, Pylons, Aerials, Pitot & Nav Lights
 # ---------------------------------------------------------------------------
 
 
-def build_weapons_and_details(exterior, mats):
-    """Build 8x staggered .50-cal M2 Browning wing barrels & blast tubes,
-    underwing pylon shackles, dorsal/ventral aerials, chrome pitot, spine fuel
-    caps, landing light & wingtip/tail navigation lights.
+def build_weapons_and_details(
+    shapes: dict[str, list[dict]],
+    wing_bvh: BVHTree,
+    fuse_bvh: BVHTree,
+    mats: dict[str, bpy.types.Material],
+    exterior: bpy.types.Collection,
+) -> tuple[list[bpy.types.Object], list[bpy.types.Object]]:
+    """Build 8x .50-cal M2 Browning wing barrels (`Tube05/07`), streamlined underwing
+    pylon shackles, Pitot tube (`Line02`), dorsal VHF mast & whips on cut-down deck,
+    spine fuel caps, landing light, and wingtip nav lights.
     """
-    # 1. 8x .50-cal M2 Browning staggered wing barrels with stainless blast tubes & bezels
-    gun_xs = (2.55, 2.90, 3.25, 3.60)
-    # Slight authentic P-47D outboard stagger in protrusion along elliptical leading edge
-    protrusions = (0.32, 0.30, 0.28, 0.26)
-    for side in (-1.0, 1.0):
-        for index, (gun_x, prot) in enumerate(zip(gun_xs, protrusions)):
-            x = side * gun_x
-            le_y, _ = WING.edges(x)
-            p_hi = wing_point(x / SPAN_HALF, 0.025, True)
-            p_lo = wing_point(x / SPAN_HALF, 0.025, False)
-            z = 0.5 * (p_hi[2] + p_lo[2]) + 0.008
-            # Leading-edge stainless blast-port fairing collar
-            cylinder_between(
-                f"GunBlastCollar{side:+.0f}_{index}",
-                (x, le_y - 0.08, z), (x, le_y + 0.06, z),
-                0.028, exterior, mats["metal_hub"], vertices=12,
-            )
-            # Detailed .50-cal M2 Browning barrel + perforated jacket + muzzle bore
-            build_m2_gun(
-                f"WingGun{side:+.0f}_{index}",
-                (x, le_y - 0.04, z), (x, le_y + prot, z),
-                exterior, mats,
-            )
+    af_parts: list[bpy.types.Object] = []
+    hw_parts: list[bpy.types.Object] = []
 
-        # Flush stainless latches along upper wing gun-bay access door edges (|X| = 2.38..3.78)
-        for lx_abs in (2.60, 3.08, 3.56):
-            lx = side * lx_abs
-            le_l, te_l = WING.edges(lx)
-            ly = le_l - 0.56 * (le_l - te_l)
-            lz = wing_upper_z(lx, ly) + 0.004
-            box(f"GunBayLatch{side:+.0f}_{lx_abs:.2f}", (lx, ly, lz),
-                (0.048, 0.018, 0.008), exterior, mats["metal_hub"])
+    # 1. 8x .50-cal M2 Browning stepped wing blast tubes (`Tube05` L, `Tube07` R) + dark bores
+    for key in ("Tube05", "Tube07"):
+        if key in shapes:
+            gv, gf = merge_shape_list(shapes[key])
+            hw_parts.append(build_mesh_obj(f"WingGuns_{key}", gv, gf, exterior, mats["gun_metal"], split_angle_deg=44.0))
 
-    # 2. Underwing Bomb / Drop-Tank Pylon Shackles (streamlined D-25 shackles at |X| = 1.72 m)
+    # 2. Streamlined D-25 underwing bomb / drop-tank pylon shackles at |X| = 1.78 m
     for side in (-1.0, 1.0):
-        px = side * 1.72
-        le_p, te_p = WING.edges(px)
-        py_mid = le_p - 0.34 * (le_p - te_p)
-        z_lo = wing_lower_z(px, py_mid)
+        px = side * 1.78
+        py_mid = 0.88
+        zlo, _ = _surface_z(wing_bvh, px, py_mid)
         pylon_rings = [
-            ellipse_y(px, py_mid + dy, z_lo - dz, rx, rz, 12)
+            [(px + rx * math.cos(math.tau * k / 12), py_mid + dy, zlo - dz + rz * math.sin(math.tau * k / 12))
+             for k in range(12)]
             for dy, rx, rz, dz in (
                 (0.32, 0.014, 0.022, 0.03),
                 (0.18, 0.042, 0.072, 0.065),
@@ -1573,81 +1735,71 @@ def build_weapons_and_details(exterior, mats):
         pf = loft(f"PylonFairing{side:+.0f}", pylon_rings, exterior, mats["airframe"],
                   cap_start=True, cap_end=True, split_angle_deg=44.0)
         set_part_tag(pf, 7)
-        # Sway-brace arms & twin bomb shackle lugs under pylon
+        af_parts.append(pf)
         for sy in (-0.12, 0.12):
-            cylinder(f"PylonLug{side:+.0f}_{sy:+.2f}", (px, py_mid + sy, z_lo - 0.135),
-                     0.012, 0.048, exterior, mats["metal_strut"], axis=(1, 0, 0), vertices=8)
+            hw_parts.append(cylinder(
+                f"PylonLug{side:+.0f}_{sy:+.2f}", (px, py_mid + sy, zlo - 0.135),
+                0.012, 0.048, exterior, mats["metal_strut"], axis=(1, 0, 0), vertices=8,
+            ))
             for sw in (-1.0, 1.0):
-                cylinder_between(
+                hw_parts.append(cylinder_between(
                     f"PylonSway{side:+.0f}_{sy:+.2f}_{sw:+.0f}",
-                    (px + sw * 0.035, py_mid + sy, z_lo - 0.08),
-                    (px + sw * 0.115, py_mid + sy, z_lo - 0.145),
+                    (px + sw * 0.035, py_mid + sy, zlo - 0.08),
+                    (px + sw * 0.115, py_mid + sy, zlo - 0.145),
                     0.009, exterior, mats["metal_strut"], vertices=8,
-                )
+                ))
 
-    # 3. Chrome Pitot Probe under Starboard Outer Wing (X = +4.60 m)
-    px = 4.60
-    le_p, _ = WING.edges(px)
-    pz = wing_lower_z(px, le_p - 0.10)
-    cylinder_between("PitotMast", (px, le_p - 0.10, pz + 0.02),
-                     (px, le_p - 0.10, pz - 0.16), 0.014, exterior, mats["metal_strut"], vertices=10)
-    cylinder_between("PitotBase", (px, le_p - 0.12, pz - 0.16),
-                     (px, le_p + 0.08, pz - 0.16), 0.013, exterior, mats["metal_hub"], vertices=10)
-    cylinder_between("PitotTip", (px, le_p + 0.06, pz - 0.16),
-                     (px, le_p + 0.42, pz - 0.16), 0.008, exterior, mats["chrome"], vertices=10)
+    # 3. Port outer-wing L-shaped Pitot tube (`Line02`)
+    if "Line02" in shapes:
+        pv, pf = merge_shape_list(shapes["Line02"])
+        hw_parts.append(build_mesh_obj("PitotTube", pv, pf, exterior, mats["chrome"], split_angle_deg=40.0))
 
-    # 4. Port-Wing Retractable Landing Light Lens under Outer Wing (X = -4.25 m)
-    lx = -4.25
-    le_l, te_l = WING.edges(lx)
-    ly_l = le_l - 0.24 * (le_l - te_l)
-    lz_l = wing_lower_z(lx, ly_l)
-    cylinder("LandingLightBezel", (lx, ly_l, lz_l - 0.006), 0.105, 0.018,
-             exterior, mats["metal_hub"], axis=(0, 0, 1), vertices=16)
-    cylinder("LandingLightLens", (lx, ly_l, lz_l - 0.012), 0.092, 0.010,
-             exterior, mats["glass_clear"], axis=(0, 0, 1), vertices=16)
-
-    # 5. Dorsal VHF Blade Aerial Mast + Aft Whip Aerial + Ventral IFF Whip
-    mast_y = _y(MAST_S)
-    mast_base_z = FUSELAGE_TOP(mast_y)
+    # 4. Dorsal VHF blade radio mast mounted cleanly onto the cut-down rear spine (Y = -1.95)
+    mast_y = -1.95
+    _, mast_base_z = _surface_z(fuse_bvh, 0.0, mast_y, z_hi_fb=0.02)
     mast_rings = [
         [(0.011 * math.cos(a), mast_y + 0.048 * math.sin(a), mast_base_z - 0.02)
          for a in (math.tau * k / 12 for k in range(12))],
-        [(0.009 * math.cos(a), mast_y - 0.015 + 0.040 * math.sin(a), mast_base_z + 0.16)
+        [(0.009 * math.cos(a), mast_y - 0.015 + 0.040 * math.sin(a), mast_base_z + 0.18)
          for a in (math.tau * k / 12 for k in range(12))],
-        [(0.006 * math.cos(a), mast_y - 0.032 + 0.026 * math.sin(a), mast_base_z + 0.34)
+        [(0.006 * math.cos(a), mast_y - 0.032 + 0.026 * math.sin(a), mast_base_z + 0.36)
          for a in (math.tau * k / 12 for k in range(12))],
     ]
-    loft("AntennaMast", mast_rings, exterior, mats["dark_ext"], cap_start=True, cap_end=True, split_angle_deg=44.0)
-    cylinder("AntennaMastFoot", (0.0, mast_y, mast_base_z + 0.004), 0.046, 0.016,
-             exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=12)
-    # Aft dorsal IFF whip aerial behind mast (s = 7.45)
-    wy = _y(7.45)
-    wz = FUSELAGE_TOP(wy)
-    cylinder_between("DorsalWhip", (0.0, wy, wz - 0.01), (0.0, wy - 0.09, wz + 0.24),
-                     0.0045, exterior, mats["chrome"], vertices=6)
-    # Ventral IFF whip aerial under mid-rear belly (s = 8.40)
-    vy = _y(8.40)
-    vz = FUSELAGE_BOTTOM(vy)
-    cylinder_between("VentralWhip", (0.0, vy, vz + 0.01), (0.0, vy - 0.07, vz - 0.22),
-                     0.0045, exterior, mats["chrome"], vertices=6)
+    hw_parts.append(loft("AntennaMast", mast_rings, exterior, mats["dark_ext"], cap_start=True, cap_end=True, split_angle_deg=44.0))
+    hw_parts.append(cylinder("AntennaMastFoot", (0.0, mast_y, mast_base_z + 0.004), 0.042, 0.016,
+                             exterior, mats["metal_strut"], axis=(0, 0, 1), vertices=12))
+    # Aft dorsal IFF whip aerial (Y = -3.05) + ventral IFF whip under rear belly (Y = -3.85)
+    _, wz = _surface_z(fuse_bvh, 0.0, -3.05, z_hi_fb=-0.06)
+    hw_parts.append(cylinder_between("DorsalWhip", (0.0, -3.05, wz - 0.01), (0.0, -3.14, wz + 0.24),
+                                     0.0045, exterior, mats["chrome"], vertices=6))
+    vz, _ = _surface_z(fuse_bvh, 0.0, -3.85, z_lo_fb=-1.22)
+    hw_parts.append(cylinder_between("VentralWhip", (0.0, -3.85, vz + 0.01), (0.0, -3.92, vz - 0.22),
+                                     0.0045, exterior, mats["chrome"], vertices=6))
 
-    # 6. Flush Machined Spine Fuel Filler Caps (main & aux tanks at s = 6.05, 6.85)
-    for s, radius in ((6.05, 0.068), (6.85, 0.052)):
-        y = _y(s)
-        cylinder(f"FuelCap{s:.2f}", (0.0, y, FUSELAGE_TOP(y) + 0.004), radius, 0.012,
-                 exterior, mats["metal_hub"], axis=(0.0, 0.0, 1.0), vertices=16)
+    # 5. Flush Machined Spine Fuel Filler Caps on cut-down rear deck (Y = -1.55, -2.35)
+    for y_cap, rad in ((-1.55, 0.064), (-2.35, 0.050)):
+        _, z_cap = _surface_z(fuse_bvh, 0.0, y_cap, z_hi_fb=0.04)
+        hw_parts.append(cylinder(f"FuelCap_{y_cap:.2f}", (0.0, y_cap, z_cap + 0.003), rad, 0.010,
+                                 exterior, mats["metal_hub"], axis=(0, 0, 1), vertices=16))
 
-    # 7. Wingtip Navigation Lights (port red, starboard green) & White Tail Navigation Light
-    for sign, side, lmat in ((-1.0, "L", mats["port_lens"]), (1.0, "R", mats["starboard_lens"])):
-        tx = sign * (SPAN_HALF - 0.04)
-        _, _, tle, tz = wing_planform(tx / SPAN_HALF)
-        cylinder(f"NavLightBezel{side}", (tx - sign * 0.015, tle - 0.08, tz), 0.025, 0.030,
-                 exterior, mats["metal_hub"], axis=(0, 1, 0), vertices=10)
-        cylinder(f"NavLight{side}", (tx, tle - 0.07, tz), 0.022, 0.044,
-                 exterior, lmat, axis=(0, 1, 0), vertices=10)
-    # Tail rudder trailing-edge white navigation light
-    cylinder("TailLight", (0.0, _y(FUSELAGE_END_S) + 0.02, -0.35), 0.018, 0.032,
-             exterior, mats["tail_lens"], axis=(0, 1, 0), vertices=10)
+    # 6. Port Outer Wing Retractable Landing Light + Wingtip Navigation Lights
+    lz_l, _ = _surface_z(wing_bvh, -4.25, 1.05)
+    hw_parts.append(cylinder("LandingLightBezel", (-4.25, 1.05, lz_l - 0.005), 0.095, 0.016,
+                             exterior, mats["metal_hub"], axis=(0, 0, 1), vertices=16))
+    hw_parts.append(cylinder("LandingLightLens", (-4.25, 1.05, lz_l - 0.010), 0.082, 0.010,
+                             exterior, mats["glass_clear"], axis=(0, 0, 1), vertices=16))
+
+    for side, sfx, lmat in ((-1.0, "L", mats["port_lens"]), (1.0, "R", mats["starboard_lens"])):
+        tx = side * (SPAN_HALF - 0.045)
+        ty = 1.24
+        zlo, zhi = _surface_z(wing_bvh, side * (SPAN_HALF - 0.14), ty, z_lo_fb=-0.76, z_hi_fb=-0.68)
+        tz = 0.5 * (zlo + zhi)
+        hw_parts.append(cylinder(f"NavLightBezel{sfx}", (tx - side * 0.015, ty, tz), 0.024, 0.028,
+                                 exterior, mats["metal_hub"], axis=(0, 1, 0), vertices=10))
+        hw_parts.append(cylinder(f"NavLight{sfx}", (tx, ty + 0.01, tz), 0.021, 0.042,
+                                 exterior, lmat, axis=(0, 1, 0), vertices=10))
+
+    return af_parts, hw_parts
 
 
 # ---------------------------------------------------------------------------
@@ -1719,8 +1871,7 @@ def bake_geometry_buffers(objects: list[bpy.types.Object], out_dir: str, size: i
         links.new(emit.outputs["Emission"], out_node.inputs["Surface"])
         setup_fn(nodes, links, emit)
 
-        img = bpy.data.images.new(f"Bake_{mat_name}", width=size, height=size,
-                                  alpha=False, float_buffer=True)
+        img = bpy.data.images.new(f"Bake_{mat_name}", width=size, height=size, alpha=False, float_buffer=True)
         img.colorspace_settings.name = "Non-Color"
         tex_node = nodes.new("ShaderNodeTexImage")
         tex_node.image = img
@@ -1777,213 +1928,69 @@ def bake_geometry_buffers(objects: list[bpy.types.Object], out_dir: str, size: i
 
 
 # ---------------------------------------------------------------------------
-# Materials, Consolidation & Fast UVs
+# Main build pipeline
 # ---------------------------------------------------------------------------
 
 
-def create_materials(texture_dir: Path, fast: bool) -> dict[str, bpy.types.Material]:
-    paint_path = str(texture_dir / "p47_paint_albedo.png")
-    normal_path = str(texture_dir / "p47_camo_normal.png")
-    orm_path = str(texture_dir / "p47_camo_orm.png")
-
-    if not fast:
-        for path, rgba in (
-            (paint_path, [0.32, 0.31, 0.20, 1.0]),
-            (normal_path, [0.5, 0.5, 1.0, 1.0]),
-            (orm_path, [1.0, 0.66, 0.04, 1.0]),
-        ):
-            if not os.path.exists(path):
-                img = bpy.data.images.new(os.path.basename(path), 8, 8)
-                img.pixels = rgba * 64
-                img.filepath_raw = path
-                img.file_format = "PNG"
-                img.save()
-
-    skin_mat = (
-        material("airframe", (0.32, 0.31, 0.20), roughness=0.65, metallic=0.04)
-        if fast
-        else image_material(
-            "airframe",
-            paint_path,
-            normal_path,
-            roughness=1.0,
-            metallic=1.0,
-            uv_scale=1.0,
-            orm_path=orm_path,
-        )
-    )
-    if not fast:
-        for node in skin_mat.node_tree.nodes:
-            if node.type == "NORMAL_MAP":
-                node.inputs["Strength"].default_value = 0.85
-
-    return {
-        "airframe": skin_mat,
-        "glass": material("glass", (0.42, 0.54, 0.58), roughness=0.05, metallic=0.08, alpha=0.26, double_sided=True),
-        "glass_clear": material("optical_glass", (0.38, 0.52, 0.56), roughness=0.05, metallic=0.08, alpha=0.24, double_sided=True),
-        "frame_ext": material("frame_ext", (0.072, 0.074, 0.052), roughness=0.56, metallic=0.24),
-        "dark_ext": material("dark_ext", (0.022, 0.023, 0.024), roughness=0.78, metallic=0.14),
-        "spinner": material("spinner", (0.078, 0.078, 0.056), roughness=0.46, metallic=0.22),
-        "prop_blade": material("prop_blade", (0.022, 0.023, 0.024), roughness=0.40, metallic=0.18),
-        "yellow_tip": material("yellow_tip", (0.84, 0.64, 0.10), roughness=0.42, metallic=0.04),
-        "cowl_flap": material("cowl_flap", (0.088, 0.084, 0.052), roughness=0.64, metallic=0.08),
-        "metal_strut": material("metal_strut", (0.28, 0.30, 0.31), roughness=0.44, metallic=0.66),
-        "metal_hub": material("metal_hub", (0.58, 0.60, 0.62), roughness=0.25, metallic=0.86),
-        "chrome": material("chrome", (0.84, 0.86, 0.88), roughness=0.10, metallic=0.96),
-        "engine_grey": material("engine_grey", (0.24, 0.26, 0.28), roughness=0.52, metallic=0.34),
-        "engine_iron": material("engine_iron", (0.066, 0.068, 0.070), roughness=0.55, metallic=0.72),
-        "hot_steel": material("hot_steel", (0.14, 0.10, 0.082), roughness=0.48, metallic=0.78),
-        "exhaust": material("exhaust", (0.094, 0.065, 0.048), roughness=0.66, metallic=0.48),
-        "exhaust_bore": material("exhaust_bore", (0.008, 0.008, 0.009), roughness=0.95, metallic=0.0),
-        "gun_metal": material("gun_metal", (0.045, 0.048, 0.052), roughness=0.44, metallic=0.82),
-        "tyre": material("tyre", (0.026, 0.026, 0.028), roughness=0.88, metallic=0.0),
-        "wheel_well": material("wheel_well", (0.19, 0.24, 0.075), roughness=0.68, metallic=0.14, double_sided=True),
-        "interior": material("interior", (0.082, 0.118, 0.056), roughness=0.74, metallic=0.08, double_sided=True),
-        "cockpit_dark": material("cockpit_dark", (0.016, 0.017, 0.018), roughness=0.82, metallic=0.06, double_sided=True),
-        "leather": material("leather", (0.105, 0.048, 0.025), roughness=0.62, metallic=0.02),
-        "harness": material("harness", (0.24, 0.21, 0.12), roughness=0.92, metallic=0.0),
-        "needle": material("needle", (0.84, 0.84, 0.78), roughness=0.45, metallic=0.10),
-        "gauge_face": material("gauge_face", (0.045, 0.055, 0.045), roughness=0.55, metallic=0.05),
-        "pilot_jacket": material("pilot_jacket", (0.115, 0.058, 0.032), roughness=0.70, metallic=0.0),
-        "pilot_mae_west": material("pilot_mae_west", (0.66, 0.48, 0.10), roughness=0.74, metallic=0.0),
-        "pilot_skin": material("pilot_skin", (0.46, 0.29, 0.20), roughness=0.62, metallic=0.0),
-        "port_lens": material("port_lens", (0.48, 0.015, 0.012), roughness=0.12, metallic=0.15),
-        "starboard_lens": material("starboard_lens", (0.014, 0.34, 0.10), roughness=0.12, metallic=0.15),
-        "tail_lens": material("tail_lens", (0.86, 0.85, 0.78), roughness=0.12, metallic=0.10),
-    }
-
-
-def consolidate(exterior, cockpit, mats):
-    """Join static `airframe` meshes into `ExteriorStatic` (strictly outside
-    `intrusion_box`!), group static hardware meshes per single material, and join
-    legacy fallback `CockpitStatic` under `CockpitInterior`.
-    """
-    protected = set()
-    roots = [
-        "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
-        "ElevatorL", "ElevatorR", "Rudder", "GearMainL", "GearMainR",
-        "GearTail", "Canopy", "CanopyFrameLegacy",
-        "FuselageFront", "FuselageCenter", "FuselageRear",
-    ]
-    for name in roots:
-        obj = bpy.data.objects.get(name)
-        if obj is not None:
-            protected.update(id(part) for part in descendants(obj))
-
-    # 1. ExteriorStatic: ALL static `airframe` meshes (zero cockpit-box intrusion!)
-    static_airframe = [
-        obj for obj in collection_objects(exterior)
-        if obj.type == "MESH"
-        and id(obj) not in protected
-        and len(obj.material_slots) == 1
-        and obj.material_slots[0].material == mats["airframe"]
-    ]
-    ext_static = join_meshes("ExteriorStatic", static_airframe, exterior)
-    protected.add(id(ext_static))
-
-    # 2. Group remaining static hardware meshes cleanly per single material
-    groups = [
-        ("ExteriorGlassClear", mats["glass_clear"]),
-        ("ExteriorFrame", mats["frame_ext"]),
-        ("ExteriorCowlFlap", mats["cowl_flap"]),
-        ("ExteriorMetalStrut", mats["metal_strut"]),
-        ("ExteriorMetalHub", mats["metal_hub"]),
-        ("ExteriorChrome", mats["chrome"]),
-        ("ExteriorEngineGrey", mats["engine_grey"]),
-        ("ExteriorEngineIron", mats["engine_iron"]),
-        ("ExteriorHotSteel", mats["hot_steel"]),
-        ("ExteriorExhaust", mats["exhaust"]),
-        ("ExteriorExhaustBore", mats["exhaust_bore"]),
-        ("ExteriorGunMetal", mats["gun_metal"]),
-        ("ExteriorDark", mats["dark_ext"]),
-        ("ExteriorWheelWell", mats["wheel_well"]),
-        ("ExteriorCockpitDark", mats["cockpit_dark"]),
-        ("ExteriorPortLens", mats["port_lens"]),
-        ("ExteriorStarboardLens", mats["starboard_lens"]),
-        ("ExteriorTailLens", mats["tail_lens"]),
-    ]
-    for group_name, mat in groups:
-        parts = [
-            obj for obj in collection_objects(exterior)
-            if obj.type == "MESH"
-            and id(obj) not in protected
-            and len(obj.material_slots) == 1
-            and obj.material_slots[0].material == mat
-        ]
-        if len(parts) == 1:
-            parts[0].name = group_name
-        elif len(parts) > 1:
-            join_meshes(group_name, parts, exterior)
-
-    # 3. Legacy fallback `CockpitStatic` under `CockpitInterior`
-    cockpit_root = bpy.data.objects.get("CockpitInterior")
-    if cockpit_root is not None:
-        cockpit_meshes = [
-            obj for obj in descendants(cockpit_root)
-            if obj.type == "MESH" and not obj.name.startswith("Needle")
-        ]
-        join_meshes("CockpitStatic", cockpit_meshes, cockpit)
-
-
-def assign_fast_uvs(objects) -> None:
-    """Instant box-projected UVs for untextured solid-colour hardware meshes."""
-    for obj in objects:
-        if obj.type != "MESH" or not obj.data.polygons:
-            continue
-        if not obj.data.uv_layers:
-            obj.data.uv_layers.new(name="UVMap")
-        uv_layer = obj.data.uv_layers.active.data
-        verts = obj.data.vertices
-        loops = obj.data.loops
-        for poly in obj.data.polygons:
-            n = poly.normal
-            ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
-            for li in poly.loop_indices:
-                v = verts[loops[li].vertex_index].co
-                if az >= ax and az >= ay:
-                    uv_layer[li].uv = (v.x * 0.1 + 0.5, v.y * 0.1 + 0.5)
-                elif ax >= ay:
-                    uv_layer[li].uv = (v.y * 0.1 + 0.5, v.z * 0.1 + 0.5)
-                else:
-                    uv_layer[li].uv = (v.x * 0.1 + 0.5, v.z * 0.1 + 0.5)
-
-
-def main():
+def main() -> None:
+    fast = os.environ.get("AIRCRAFT_FAST", "0") == "1"
     root = Path(__file__).resolve().parents[2]
-    model_dir = root / "game/assets/aircraft" / ID / "model"
+    ref_glb = root / "art" / "reference-models" / "p47b-manilov" / "source" / "p47.glb"
+    model_dir = root / "game" / "assets" / "aircraft" / ID / "model"
+    source_dir = root / "art" / "aircraft" / ID
     texture_dir = model_dir / "textures"
-    source_dir = root / "art/aircraft" / ID
     texture_dir.mkdir(parents=True, exist_ok=True)
     source_dir.mkdir(parents=True, exist_ok=True)
 
+    # 1. Extract verified CC BY 4.0 manilov.ap geometry (zero third-party textures/materials)
+    shapes = extract_manilov_shapes(str(ref_glb))
+
+    # 2. Rebuild cleanly into Iron Skies collections & contract nodes
     reset_scene()
     exterior = new_collection("EXTERIOR")
     cockpit = new_collection("COCKPIT")
-    fast = os.getenv("AIRCRAFT_FAST") == "1"
     mats = create_materials(texture_dir, fast)
 
-    build_fuselage(exterior, mats["airframe"])
-    build_surfaces(exterior, mats)
-    build_cowl_and_r2800(exterior, mats)
-    build_propeller(exterior, mats)
-    build_gear(exterior, mats)
-    build_canopy(exterior, mats)
-    build_weapons_and_details(exterior, mats)
-    build_cockpit(cockpit, mats)
+    # --- Fuselage (`FuselageFront`, `FuselageCenter`, `FuselageRear`) ---
+    _, _, _, fuse_ref = build_and_slice_fuselage(shapes, mats, exterior)
+    fuse_bvh = make_bvh([fuse_ref])
 
-    cockpit_root = empty("CockpitInterior", (0.0, 0.0, 0.0), cockpit)
-    for obj in collection_objects(cockpit):
-        if obj is not cockpit_root:
-            parent_keep(obj, cockpit_root)
-    empty("DamageSmokeAnchor", (0.0, _y(1.35), _z(0.10)), exterior)
+    # --- Wings, Flaps, Ailerons, Wheel Wells, Tailplanes, Elevators, Fin & Rudder ---
+    wing_af, wing_hw = build_wings_and_empennage(shapes, mats, exterior)
+    wing_bvh = make_bvh([o for o in wing_af if o.name.startswith("Wing")])
 
-    consolidate(exterior, cockpit, mats)
+    # --- R-2800-59 18-cyl Radial Engine, Horse-Collar Cowling, Cowl Flaps & Turbo ---
+    cowl_af, cowl_hw = build_engine_and_cowling(shapes, fuse_bvh, mats, exterior)
+
+    # --- 4-Blade 3.71 m Curtiss Electric Paddle Propeller ---
+    build_propeller(shapes, mats, exterior)
+
+    # --- 8x .50-Cal M2 Browning Wing Guns, Pylons, Aerials, Pitot & Nav Lights ---
+    det_af, det_hw = build_weapons_and_details(shapes, wing_bvh, fuse_bvh, mats, exterior)
+
+    # Remove temporary fuselage reference
+    bpy.data.objects.remove(fuse_ref, do_unlink=True)
+
+    # --- Consolidate static airframe & hardware (strictly outside cockpit intrusion_box!) ---
+    join_meshes("ExteriorStatic", wing_af + cowl_af + det_af, exterior)
+    join_meshes("ExteriorHardware", wing_hw + cowl_hw + det_hw, exterior)
+
+    # --- P-47D-25-RE Teardrop Bubble Canopy, Exterior Pilot & Fallback Cockpit ---
+    build_p47d_canopy(mats, exterior)
+    build_fallback_cockpit(cockpit, mats)
+
+    # --- Articulated Wide-Track Landing Gear ---
+    build_landing_gear(shapes, mats, exterior)
+
+    # --- Contract Empty ---
+    empty("DamageSmokeAnchor", (0.0, 3.10, -0.62), exterior)
+
+    # 3. Single 4K non-overlapping UV atlas for all `airframe` meshes + fast UVs for hardware
     ext_objects = collection_objects(exterior)
     all_objects = ext_objects + collection_objects(cockpit)
     painted = textured_objects(ext_objects, "airframe")
 
     if not fast:
-        # Triangulate only large n-gon end-caps (>4 verts) before atlas_unwrap
         for obj in painted:
             bm = bmesh.new()
             bm.from_mesh(obj.data)
@@ -2032,12 +2039,14 @@ def main():
         if obj.type == "MESH" and (attr := obj.data.color_attributes.get("part_tag")):
             obj.data.color_attributes.remove(attr)
 
+    # 4. Scene metadata, save .blend, and export LOD0 GLB
     scene = bpy.context.scene
     scene["aircraft_id"] = ID
     scene["display_name"] = "Republic P-47D-25-RE Thunderbolt"
     scene["frame"] = "Blender +Y nose, +Z up, metres, origin at CoG"
     scene["model_variant"] = (
-        "P-47D-25-RE 42-26641 (A8-K, 391st FS / 366th FG, 9th AF, Normandy, June 1944, Protected ADR-0015)"
+        "P-47D-25-RE 42-26641 (A8-K, 391st FS / 366th FG, 9th AF, Normandy, June 1944; "
+        "CC BY 4.0 manilov.ap base mesh + Protected ADR-0015 skin)"
     )
 
     bpy.context.preferences.filepaths.save_version = 0

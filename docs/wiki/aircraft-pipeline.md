@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-16
+updated: 2026-12-20
 covers:
   - "art/aircraft/**"
   - "tools/blueprint_score.py"
@@ -33,6 +33,7 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
 - **Control-surface & spinner proportionality:** Verify ailerons, canopies, gear doors, and spinners against 3D views (Gallery multi-angle captures) — several early fighters (`spitfire`, `p38j`, `p51d`) needed re-measured aileron chords and canopy rails.
 - **Mask flood-fill traps (`docs/agent-orchestration.md`):** Always inspect regenerated masks-on-source overlays, not just final IoU numbers; blueprint dimension lines touching outlines can leak into masks and fool naive IoU checks.
 - **Fin/rudder continuity (B-17G, 2026-12-16):** Build the fixed fin and rudder from the digitised outline as one continuous airfoil split at the drawing's slanted hinge; keep the cap overhang seam, close the top raster row with a dome, update the skin curves and `FleetExteriorKinematicsModel` hinge axis together, and keep fin markings forward of the gap. Erase cap extension lines back to the drawn arc before trusting the mask (side IoU 0.932 -> 0.957).
+- **FuselageFront cockpit cut-line alignment (P-47B, 2026-12-20):** Keep `FuselageFront` extending aft to the windscreen bow arch (`FUSELAGE_CUT_FRONT_Y`) so when `AircraftVisual.CockpitView` hides `FuselageCenter` in hero cockpit view, the open backface-culled rear cut rim of `FuselageFront` is never exposed ahead of the windscreen corners.
 
 ## Key Entry Points
 

@@ -1,0 +1,6 @@
+Model: "P47" (Republic P-47 Thunderbolt, razorback)
+Author: manilov.ap (https://sketchfab.com/manilov.ap)
+Licence: CC BY 4.0 (Sketchfab "CC Attribution", https://creativecommons.org/licenses/by/4.0/)
+Source: https://sketchfab.com/3d-models/p47-30002b04d490465b90c7ecbfe01e0f52
+
+See ../README.md for the reference-model policy and provenance audit.

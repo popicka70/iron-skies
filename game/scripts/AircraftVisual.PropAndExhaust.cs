@@ -31,6 +31,7 @@ public sealed partial class AircraftVisual : Node3D
         "p51d-25" => 1.70f,
         "fw190-a8" => 1.65f,
         "fw190-d9" => 1.75f,
+        "p47b" => 1.855f,
         "p47d-25" => 1.855f,
         "typhoon-1b" => 2.135f,
         "tempest-v" => 2.135f,

@@ -244,7 +244,7 @@ public sealed class HighSpeedAndEnvelopeTests
         Assert.True(v6 >= 220.0, $"{id}: 6km Vmax={v6:F1} km/h unexpectedly low");
 
         if (id is "spitfire-mk9" or "spitfire-mk14" or "bf109-g6" or "bf109-k4"
-            or "p51d-25" or "p47d-25" or "p38j" or "mosquito-fb6"
+            or "p51d-25" or "p47b" or "p47d-25" or "p38j" or "mosquito-fb6"
             or "me262-a1a" or "ar234-b2" or "b17g" or "b24j")
         {
             Assert.True(v9 >= 400.0, $"{id}: high-alt Vmax at 9km={v9:F1} km/h < 400 km/h");

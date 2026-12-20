@@ -76,6 +76,7 @@ EYES: dict[str, tuple[float, float, float]] = {
     "spitfire-mk9": (0.0, 0.731, 0.05),
     "spitfire-mk14": (0.0, 0.680, -0.205),
     "p51d-25": (0.0, 0.748, -0.46),
+    "p47b": (0.0, 1.015, 1.020),
     "p47d-25": (0.0, 0.455, 0.06),
     "typhoon-1b": (0.0, 0.660, 0.27),
     "tempest-v": (0.0, 0.737, -0.02),
@@ -113,6 +114,7 @@ GLASS: dict[str, tuple[float, float, float, float]] = {
     "spitfire-mk9": (1.5 * INCH, 1.52, 0.0, 1.0),
     "spitfire-mk14": (1.5 * INCH, 1.52, 0.0, 1.0),
     "p51d-25": (1.5 * INCH, 1.52, 0.0, 1.0),
+    "p47b": (1.5 * INCH, 1.52, 0.0, 1.0),
     "p47d-25": (1.5 * INCH, 1.52, 0.0, 1.0),
     "typhoon-1b": (1.5 * INCH, 1.52, 0.0, 1.0),
     "tempest-v": (1.75 * INCH, 1.52, 0.0, 1.0),
@@ -138,7 +140,7 @@ REBATE_DEPTH_M = 0.03
 # Reticle extents (cockpit_glass.gdshader): the classic stadia cross reaches 0.013 rad, the
 # classic ring sits at 0.024 rad and the K-14 gyro diamonds (P-51D, Tempest) at 0.030 rad.
 RETICLE_CROSS_DEG = math.degrees(0.013)
-RETICLE_RING_DEG = {"p51d-25": math.degrees(0.030), "p47d-25": math.degrees(0.030), "tempest-v": math.degrees(0.030)}
+RETICLE_RING_DEG = {"p51d-25": math.degrees(0.030), "p47b": math.degrees(0.030), "p47d-25": math.degrees(0.030), "tempest-v": math.degrees(0.030)}
 CLASSIC_RING_DEG = math.degrees(0.024)
 # --check acceptance.
 MAX_NOSE_THROUGH_GLASS_DEG = -1.0
