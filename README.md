@@ -261,7 +261,7 @@ python3 tools/fetch_assets.py --profile europe  # or: minimal, normandy
 Build, test and fly:
 
 ```bash
-dotnet test                                     # 3,082 pure .NET sim/world tests (no Godot needed)
+dotnet test                                     # 3,088 pure .NET sim/world tests (no Godot needed)
 dotnet build game/IronSkies.Game.csproj
 ./tools/launch.sh                               # Linux launcher (sets DOTNET_GCgen0size=0x400000)
                                                 # Windows: tools\launch.cmd (or godot --path game)
@@ -296,7 +296,7 @@ deadzone and inversion) can be rebound under **Settings** ([UI & navigation](doc
 Tracked in [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/specs/](docs/specs/README.md):
 
 - **M0 Bootstrap & M1 Flight core** — complete: engine-free deterministic 6-DOF core
-  (zero allocations, **3,082 unit tests**), MIL-F-8785C stability & asymmetric rigging
+  (zero allocations, **3,088 unit tests**), MIL-F-8785C stability & asymmetric rigging
   across all **27 aircraft**, ground-contact physics, continental weather maps (**36
   monthly + 7 curated**), shimmer-free **3D volumetric clouds**, replays, continental
   terrain streaming, floating origin, and fleet-wide procedural engine/blast acoustics.
@@ -316,7 +316,9 @@ Tracked in [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/specs/](docs/specs/READM
 - **M5 Content & active work** — automated Windows/Linux installers, round-Earth `--globe`
   Europe & North Africa theatre, forecast-grade synoptic weather maps, combat payloads,
   32-part structural damage, Hopkinson–Cranz explosions & Friedlander blast acoustics,
-  distant aircraft spotting, OpenTrack 6-DOF head tracking, localisation framework,
+  distant aircraft spotting, OpenTrack 6-DOF head tracking, 29 European WW2 locales &
+  ATC/radio language framework
+  ([spec 0060](docs/specs/0060-multilingual-european-localization-and-atc-comms.md)),
   scripted sorties, learned AI pilots (`--learned-ai`), and opt-in diagnostics are in;
   ongoing train-bombing/promo showcase ([spec 0054](docs/specs/0054-train-bombing-bombbay-and-promo-set.md))
   and airframe damage recalibration ([spec 0027](docs/specs/0027-airframe-damage-and-ground-contact.md),
@@ -347,5 +349,5 @@ mission/formation/strike/gunner/destruction tests and multiplayer smoke tests) b
 - **ESA WorldCover 2021 (10 m v200):** © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0).
 - **Open-Meteo / Copernicus ERA5 Reanalysis:** Weather data by Open-Meteo.com (Copernicus ERA5 reanalysis), CC BY 4.0.
 - **GHSL built-up era mask:** GHS-BUILT-S R2023A, European Commission JRC (Pesaresi & Politis 2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA (CC BY 4.0; modified: thresholded into an era mask).
-- **Other open datasets & assets:** Natural Earth 1:10m & 1:110m, NOAA ETOPO1, NASA Blue Marble, NGA EGM2008 via PROJ-data (public domain); Poly Haven / ambientCG materials (CC0); Black Ops One font (SIL OFL 1.1); adapted CC0/CC BY reference airframes (`spitfire-mk9`, `fw190-a8`, `me262-a1a`, `p51d-25`, `bf109-g6`, `mosquito-fb6`, `tempest-v`, `typhoon-1b`, `p47b`, `p47d-25` — full author credits in [docs/assets-and-licensing.md](docs/assets-and-licensing.md)).
+- **Other open datasets & assets:** Natural Earth 1:10m & 1:110m, NOAA ETOPO1, NASA Blue Marble, NGA EGM2008 via PROJ-data (public domain); Poly Haven / ambientCG materials (CC0); Black Ops One & Noto Sans fonts (SIL OFL 1.1); adapted CC0/CC BY reference airframes (`spitfire-mk9`, `fw190-a8`, `me262-a1a`, `p51d-25`, `bf109-g6`, `mosquito-fb6`, `tempest-v`, `typhoon-1b`, `p47b`, `p47d-25` — full author credits in [docs/assets-and-licensing.md](docs/assets-and-licensing.md)).
 - **Engine & runtime:** Godot Engine 4.7, .NET 10, Jolt Physics, ENet (MIT). Full per-path register: [docs/assets-and-licensing.md](docs/assets-and-licensing.md).
