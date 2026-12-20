@@ -1142,16 +1142,18 @@ def build_canopy(c: P47BCockpit, ext: dict) -> None:
     ws_rings = [hood_rings[-1]] + [sample_canopy_ring(y, can_bvh, sill_table, count=49) for y in ws_ys[1:]]
     c.live.append(c.skin("QuarterPanes", ws_rings, "glass", smooth=True))
 
-    # 2. Internal Flat Rectangular Bulletproof Armored Glass (`ArmourPane`)
+    # 2. Internal Flat Bulletproof Armored Glass (`ArmourPane`)
     #    Mounted INTERNALLY on the forward anti-glare coaming deck, cleanly BEHIND the curved outer windscreen
-    #    and AHEAD of the N-3B reflector gunsight (100% flat 4-vertex quad, 244 x 266 mm, 36.4 deg rake!).
-    arm_hw = 0.122
-    arm_y_bot, arm_z_bot = -0.300, 0.854
-    arm_y_top, arm_z_top = -0.458, 1.068
-    c_bl = Vector((-arm_hw, arm_y_bot, arm_z_bot))
-    c_br = Vector((+arm_hw, arm_y_bot, arm_z_bot))
-    c_tr = Vector((+arm_hw, arm_y_top, arm_z_top))
-    c_tl = Vector((-arm_hw, arm_y_top, arm_z_top))
+    #    and AHEAD of the N-3B reflector gunsight (100% flat 4-vertex quad, 36.6 deg rake, gently inward-tapering
+    #    in 3D from hw_bot=0.132 -> hw_top=0.096 so from pilot eye y=-1.020 its left/right edges read crisp
+    #    vertical / subtly inward-tapering matching 02-forward-panel-d22.jpg, reaching right under the outer brow!).
+    arm_hw_bot, arm_hw_top = 0.132, 0.096
+    arm_y_bot, arm_z_bot = -0.295, 0.852
+    arm_y_top, arm_z_top = -0.470, 1.088
+    c_bl = Vector((-arm_hw_bot, arm_y_bot, arm_z_bot))
+    c_br = Vector((+arm_hw_bot, arm_y_bot, arm_z_bot))
+    c_tr = Vector((+arm_hw_top, arm_y_top, arm_z_top))
+    c_tl = Vector((-arm_hw_top, arm_y_top, arm_z_top))
     arm_corners = [c_bl, c_br, c_tr, c_tl]
     c.pane("ArmourPane", [tuple(p) for p in arm_corners])
 
@@ -1160,9 +1162,9 @@ def build_canopy(c: P47BCockpit, ext: dict) -> None:
         pane_n = -pane_n  # points aft-down into cockpit toward pilot
     ws_mid = (c_bl + c_br + c_tr + c_tl) * 0.25
 
-    # Visible translucent green 1.5-inch laminated bulletproof glass bevel edge seated inside the clamping frame
-    outer_glass = [v + (ws_mid - v).normalized() * 0.005 + pane_n * 0.001 for v in arm_corners]
-    inner_glass = [p + pane_n * 0.022 + (ws_mid - p).normalized() * 0.003 for p in outer_glass]
+    # Crisp translucent green laminated bulletproof glass bevel edge tucked neatly inside the slim clamping frame
+    outer_glass = [v + (ws_mid - v).normalized() * 0.0030 + pane_n * 0.0010 for v in arm_corners]
+    inner_glass = [p + pane_n * 0.0125 + (ws_mid - p).normalized() * 0.0020 for p in outer_glass]
     edge_verts, edge_faces = [], []
     for i in range(4):
         o0, o1 = outer_glass[i], outer_glass[(i + 1) % 4]
@@ -1177,18 +1179,18 @@ def build_canopy(c: P47BCockpit, ext: dict) -> None:
             edge_faces.append((a, a + 2, a + 3, a + 1))
     c.mesh("Armour laminated edge", edge_verts, edge_faces, "armour_edge", smooth=False)
 
-    # Slim dark-green rectangular sheet-metal clamping channel (`Windscreen armour rebate`) with hex screws
-    # Horizontal top/bottom bars extend cleanly to flush outer corner bounds; vertical side bars butt cleanly inside!
+    # Razor-slim dark-green sheet-metal clamping channel (`Windscreen armour rebate`, ~6.8 mm wide x 15 mm deep)
+    # Flush mitered/butted corners with zero protruding T-overhang tabs (matches 02-forward-panel-d22.jpg!)
     rebate_prof = [
-        (-0.0080, -0.0030), (0.0080, -0.0030), (0.0090, 0.0020), (0.0085, 0.0180),
-        (0.0068, 0.0235), (0.0042, 0.0255), (-0.0042, 0.0255), (-0.0068, 0.0235),
-        (-0.0085, 0.0180), (-0.0090, 0.0020),
+        (-0.0034, -0.0015), (0.0034, -0.0015), (0.0036, 0.0015), (0.0034, 0.0110),
+        (0.0026, 0.0135), (0.0018, 0.0145), (-0.0018, 0.0145), (-0.0026, 0.0135),
+        (-0.0034, 0.0110), (-0.0036, 0.0015),
     ]
     for i in range(4):
         pa = arm_corners[i]
         pb = arm_corners[(i + 1) % 4]
         d_edge = (pb - pa).normalized()
-        ext_len = 0.0085 if i in (0, 2) else 0.0010
+        ext_len = 0.0032 if i in (0, 2) else 0.0004
         p0 = pa - d_edge * ext_len
         p1 = pb + d_edge * ext_len
         pts_edge = [p0.lerp(p1, k / 6.0) for k in range(7)]
@@ -1196,26 +1198,31 @@ def build_canopy(c: P47BCockpit, ext: dict) -> None:
             "Windscreen armour rebate", pts_edge, rebate_prof, lambda _p: pane_n, "frame",
             split_deg=24.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
         )
-        for t in (0.18, 0.50, 0.82):
-            sp = pa.lerp(pb, t) + pane_n * 0.0255
-            c.screw(tuple(sp), .0028, tuple(pane_n), "zinc")
+        for t in (0.20, 0.50, 0.80):
+            sp = pa.lerp(pb, t) + pane_n * 0.0146
+            c.screw(tuple(sp), .0018, tuple(pane_n), "zinc")
 
-    # Bottom glare-shield coaming mounting brackets bolting the internal armored glass solidly to the deck
+    # Compact bottom glare-shield coaming mounting brackets bolting the internal armored glass solidly to the deck
     for side in (-1, 1):
-        bx = side * 0.100
-        c.box("Armour lower mount bracket", (bx, arm_y_bot - 0.008, 0.840), (0.024, 0.036, 0.030), "frame", .0025)
-        c.box("Armour coaming foot plate", (bx, arm_y_bot - 0.010, 0.828), (0.036, 0.048, 0.008), "ddg", .0015)
-        c.screw((bx - side * 0.010, arm_y_bot - 0.022, 0.833), .0026, (0, 0, 1), "zinc")
-        c.screw((bx + side * 0.010, arm_y_bot - 0.022, 0.833), .0026, (0, 0, 1), "zinc")
-    c.box("Armour lower center foot", (0.0, arm_y_bot - 0.008, 0.846), (0.044, 0.034, 0.018), "frame", .0020)
+        bx = side * 0.106
+        c.box("Armour lower mount bracket", (bx, arm_y_bot - 0.004, 0.838), (0.018, 0.026, 0.028), "frame", .0020)
+        c.box("Armour coaming foot plate", (bx, arm_y_bot - 0.006, 0.828), (0.028, 0.038, 0.007), "ddg", .0012)
+        c.screw((bx, arm_y_bot - 0.016, 0.832), .0022, (0, 0, 1), "zinc")
+    c.box("Armour lower center foot", (0.0, arm_y_bot - 0.005, 0.844), (0.036, 0.026, 0.018), "frame", .0018)
 
-    # 3. Authentic P-47B Razorback Outer Windscreen Horseshoe Bow, Curved Upper Brow Arch & Birdcage Framing (`Inner flange*`)
+    # 3. Authentic P-47B Razorback Outer Windscreen Horseshoe Bow, Wide Stamped Riveted Brow Arch & Birdcage Framing
     bow_prof = [
         (-0.0092, 0.0000), (0.0092, 0.0000), (0.0102, 0.0035), (0.0092, 0.0100),
         (0.0066, 0.0135), (0.0054, 0.0170), (0.0032, 0.0190), (-0.0032, 0.0190),
         (-0.0054, 0.0170), (-0.0066, 0.0135), (-0.0092, 0.0100), (-0.0102, 0.0035),
     ]
-    brow_prof = [(u * 0.84, v * 0.84) for u, v in bow_prof]
+    # Wider stamped rolled-aluminum sheet-metal web (~24 mm tall facing pilot with beaded inner lip,
+    # slim 16 mm fore-aft depth) matching the prominent riveted transverse brow in 02-forward-panel-d22.jpg!
+    brow_prof = [
+        (-0.0080, 0.0000), (0.0080, 0.0000), (0.0086, 0.0040), (0.0062, 0.0080),
+        (0.0052, 0.0210), (0.0068, 0.0238), (0.0042, 0.0255), (-0.0042, 0.0255),
+        (-0.0068, 0.0238), (-0.0052, 0.0210), (-0.0062, 0.0080), (-0.0086, 0.0040),
+    ]
     slim_prof = [(u * 0.70, v * 0.70) for u, v in bow_prof]
     shadows = []
 
@@ -1244,10 +1251,10 @@ def build_canopy(c: P47BCockpit, ext: dict) -> None:
             c.rivet("Canopy bow rivet", tuple(p + in_n * .0175), tuple(in_n), .0020, "frame")
 
     # Outer curved transverse windscreen brow / transom arch curving smoothly across upper ~75% of
-    # the curved windscreen (planar oblique cut y=-0.645 z=1.132 -> y=-0.430 z=1.108) with smooth
-    # concave-up pilot-eye arch and crisp center splice bracket!
-    brow_y0, brow_y1 = bow_y, -0.430
-    brow_z0, brow_z1 = 1.132, 1.108
+    # the curved windscreen (planar oblique cut y=-0.645 z=1.138 -> y=-0.445 z=1.114), dipping cleanly
+    # to a shallow riveted V-apex kissing right above the top rail of ArmourPane (zero dangling peg!).
+    brow_y0, brow_y1 = bow_y, -0.445
+    brow_z0, brow_z1 = 1.138, 1.114
     brow_apex_pt = snap_to_bvh((0.0, brow_y1, brow_z1), can_bvh)
     brow_apex_pt = Vector((0.0, brow_apex_pt.y, brow_apex_pt.z))
     for side in (-1, 1):
@@ -1271,23 +1278,27 @@ def build_canopy(c: P47BCockpit, ext: dict) -> None:
         c.swept_section(
             "Inner flange", brow_pts, brow_prof,
             lambda p: (Vector((0.0, p.y - 0.14, 0.78)) - p).normalized(),
-            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7, 8),
+            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(5, 6, 7, 8),
         )
-        shadows.append(c.tube("Canopy bow shadow", brow_pts, .004, "frame", 3))
-        for p_b in brow_pts[2:-1:2]:
-            pv = Vector(p_b)
+        shadows.append(c.tube("Canopy bow shadow", brow_pts, .005, "frame", 3))
+        # Prominent row of rivets along the pilot-facing stamped sheet-metal web (matches 02-forward-panel-d22.jpg!)
+        for k_r in range(1, 12):
+            pv = Vector(brow_pts[k_r])
             in_n = (Vector((0.0, pv.y - 0.14, 0.78)) - pv).normalized()
-            c.rivet("Canopy bow rivet", tuple(pv + in_n * .0150), tuple(in_n), .0020, "zinc")
+            tang = (Vector(brow_pts[min(12, k_r + 1)]) - Vector(brow_pts[max(0, k_r - 1)])).normalized()
+            aft_n = tang.cross(in_n).normalized()
+            if aft_n.y > 0:
+                aft_n = -aft_n
+            c.rivet("Canopy bow rivet", tuple(pv + in_n * 0.0145 + aft_n * 0.0056), tuple(aft_n), .0021, "zinc")
 
-    # Central upper brace strut + riveted splice plate tying top center of internal armored glass to brow apex!
+    # Compact riveted center V-apex bracket tying top rail of ArmourPane directly into the brow web (zero long peg!)
     apex_in = (Vector((0.0, brow_apex_pt.y - 0.14, 0.78)) - brow_apex_pt).normalized()
-    brace_top = brow_apex_pt + apex_in * 0.009
-    brace_bot = Vector((0.0, arm_y_top, arm_z_top)) + pane_n * 0.011
-    c.box("Armour brow apex splice", tuple(brace_top + apex_in * 0.003), (0.036, 0.018, 0.014), "frame", .0025)
-    c.strip("Armour brow brace strut", tuple(brace_bot), tuple(brace_top), 0.016, 0.013, "frame")
-    c.box("Armour brow brace clevis", tuple(brace_bot + Vector((0.0, 0.0, 0.003))), (0.030, 0.016, 0.013), "frame", .0020)
-    c.screw(tuple(brace_bot + pane_n * 0.008 + Vector((0.0, 0.0, 0.003))), .0026, tuple(pane_n), "zinc")
-    c.screw(tuple(brace_top + apex_in * 0.009), .0026, tuple(apex_in), "zinc")
+    brace_fwd = brow_apex_pt + apex_in * 0.018
+    brace_aft = Vector((0.0, arm_y_top, arm_z_top)) + pane_n * 0.006
+    c.box("Armour brow apex splice", tuple(brow_apex_pt + apex_in * 0.015), (0.038, 0.018, 0.022), "frame", .0020)
+    c.strip("Armour brow brace strut", tuple(brace_aft), tuple(brace_fwd), 0.022, 0.010, "frame")
+    for sx_b in (-0.011, 0.011):
+        c.screw(tuple(brow_apex_pt + apex_in * 0.015 + Vector((sx_b, -0.009, 0.0))), .0022, (0, -1, 0), "zinc")
 
     # Longitudinal birdcage greenhouse frame bars (dorsal central spine + upper shoulder bars, y in [-1.465, -0.645])
     bird_ys = [rear_bow_y + i * (bow_y - rear_bow_y) / 14 for i in range(15)]

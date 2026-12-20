@@ -1244,11 +1244,11 @@ def build_razorback_canopy_and_legacy(
         frame_parts.append(clean_tube(nm, canopy_ring(y_b, count=33, inflate=0.005), rad, exterior, mats["frame_od"], resolution=1))
 
     # Authentic Republic P-47B wrap-around outer windscreen upper curved brow / transom arch
-    # Planar oblique cut across upper outer windscreen (y=-0.645, z=1.132 -> y=-0.430, z=1.108)
+    # Planar oblique cut across upper outer windscreen (y=-0.645, z=1.138 -> y=-0.445, z=1.114)
     # matching 1942 NACA P-47B 41-5897 & NMUSAF Razorback (ZERO exterior vertical side mullions!)
     def _brow_pt(side_sign: float, u: float, inflate: float = 0.005) -> Vector:
-        y0, y1 = -0.645, -0.430
-        z0, z1 = 1.132, 1.108
+        y0, y1 = -0.645, -0.445
+        z0, z1 = 1.138, 1.114
         y_b = y0 + (y1 - y0) * (1.0 - (1.0 - u) ** 1.6)
         z_tgt = z0 + (z1 - z0) * ((y_b - y0) / (y1 - y0))
         w, sill_z, top_z = _interp_canopy(y_b)
@@ -1264,7 +1264,7 @@ def build_razorback_canopy_and_legacy(
     brow_full = [tuple(_brow_pt(-1.0, k / 10.0, inflate=0.005)) for k in range(10)] + [
         tuple(_brow_pt(1.0, (10 - k) / 10.0, inflate=0.005)) for k in range(11)
     ]
-    frame_parts.append(clean_tube("WindBrowArch", brow_full, 0.015, exterior, mats["frame_od"], resolution=1))
+    frame_parts.append(clean_tube("WindBrowArch", brow_full, 0.017, exterior, mats["frame_od"], resolution=1))
 
     # Longitudinal birdcage framing bars (NO mid-window horizontal rail on real P-47B!)
     r_bow = canopy_ring(-0.645, count=33, inflate=0.005)
@@ -1289,18 +1289,18 @@ def build_razorback_canopy_and_legacy(
             f"RearQtrDiag_{side:+.0f}", r_rear[idx_hi], r_aft[idx_lo], 0.015, exterior, mats["frame_od"], vertices=8,
         ))
 
-    # Internal flat rectangular bulletproof armored glass slab standing INSIDE the curved outer windscreen
-    # (exact match to hero cockpit ArmourPane & real 1942 NACA P-47B 41-5897!)
-    arm_hw = 0.122
-    arm_bl = Vector((-arm_hw, -0.300, 0.854))
-    arm_br = Vector((+arm_hw, -0.300, 0.854))
-    arm_tr = Vector((+arm_hw, -0.458, 1.068))
-    arm_tl = Vector((-arm_hw, -0.458, 1.068))
+    # Internal flat bulletproof armored glass slab standing INSIDE the curved outer windscreen,
+    # reaching cleanly up under WindBrowArch (exact match to hero cockpit ArmourPane & NACA P-47B 41-5897!)
+    arm_hw_bot, arm_hw_top = 0.132, 0.096
+    arm_bl = Vector((-arm_hw_bot, -0.295, 0.852))
+    arm_br = Vector((+arm_hw_bot, -0.295, 0.852))
+    arm_tr = Vector((+arm_hw_top, -0.470, 1.088))
+    arm_tl = Vector((-arm_hw_top, -0.470, 1.088))
     arm_n = (arm_br - arm_bl).cross(arm_tl - arm_bl).normalized()
     if arm_n.y > 0:
         arm_n = -arm_n  # points aft-down into cockpit
     arm_front = [arm_bl, arm_br, arm_tr, arm_tl]
-    arm_back = [p + arm_n * 0.022 for p in arm_front]
+    arm_back = [p + arm_n * 0.018 for p in arm_front]
     arm_slab_verts = [tuple(p) for p in (*arm_front, *arm_back)]
     arm_slab_faces = [
         (0, 1, 2, 3), (7, 6, 5, 4),
@@ -1309,24 +1309,24 @@ def build_razorback_canopy_and_legacy(
     frame_parts.append(mesh_object("ExtArmourGlass", arm_slab_verts, arm_slab_faces, exterior, mats["armour_glass"], smooth=False))
     arm_corners = [arm_bl, arm_br, arm_tr, arm_tl]
     for ei in range(4):
-        pa = arm_corners[ei] + arm_n * 0.010
-        pb = arm_corners[(ei + 1) % 4] + arm_n * 0.010
+        pa = arm_corners[ei] + arm_n * 0.008
+        pb = arm_corners[(ei + 1) % 4] + arm_n * 0.008
         d_e = (pb - pa).normalized()
         frame_parts.append(cylinder_between(
-            f"ExtArmourFrame_{ei}", pa - d_e * 0.008, pb + d_e * 0.008, 0.011, exterior, mats["cockpit_dark"], vertices=8,
+            f"ExtArmourFrame_{ei}", pa - d_e * 0.004, pb + d_e * 0.004, 0.007, exterior, mats["cockpit_dark"], vertices=8,
         ))
-    # Bottom coaming mounting feet + top-center brace strut tying internal armored glass to outer brow V-apex
+    # Bottom coaming mounting feet + compact top-center splice tying internal armored glass right into WindBrowArch
     for side in (-1.0, 1.0):
         frame_parts.append(cylinder_between(
             f"ExtArmourFoot_{side:+.0f}",
-            (side * 0.100, -0.300, 0.854), (side * 0.100, -0.305, 0.818),
-            0.010, exterior, mats["cockpit_dark"], vertices=8,
+            (side * 0.108, -0.295, 0.852), (side * 0.108, -0.300, 0.818),
+            0.008, exterior, mats["cockpit_dark"], vertices=8,
         ))
     brow_apex = _brow_pt(1.0, 1.0, inflate=0.0)
     frame_parts.append(cylinder_between(
         "ExtArmourTopBrace",
-        (0.0, -0.456, 1.072), (0.0, brow_apex.y, brow_apex.z - 0.004),
-        0.009, exterior, mats["cockpit_dark"], vertices=8,
+        (0.0, -0.470, 1.088), (0.0, brow_apex.y, brow_apex.z - 0.006),
+        0.007, exterior, mats["cockpit_dark"], vertices=8,
     ))
 
     # Central dorsal birdcage spine bar along canopy crown (-0.645 to -1.465)
