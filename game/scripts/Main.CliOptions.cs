@@ -117,6 +117,22 @@ public partial class Main : Node3D
             return false;
         }
 
+        if (HasUserFlag("--bombing-test"))
+        {
+            _bombingTest = true;
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = RunBombingTestSuite();
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
+            return false;
+        }
+
         return true;
     }
 
@@ -595,6 +611,7 @@ public partial class Main : Node3D
         {
             _cameraMode = CameraMode.BombBay;
         }
+        ParseBombingCliOptions();
         _bombBayStartOpen = HasUserFlag("--bomb-bay-open");
         if (double.TryParse(
                 ReadUserOption("--bomb-bay-open-at"),

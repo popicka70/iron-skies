@@ -16,6 +16,7 @@ namespace IronSkies.Game;
 public static class StoreCatalog
 {
     private static IReadOnlyDictionary<string, StoreDefinition>? _catalogue;
+    private static readonly Dictionary<string, BombingSpec?> _bombingSpecs = new(StringComparer.Ordinal);
 
     /// <summary>The store catalogue keyed by id (loaded once; empty on failure).</summary>
     public static IReadOnlyDictionary<string, StoreDefinition> Catalogue =>
@@ -79,5 +80,40 @@ public static class StoreCatalog
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Loads and caches the optional per-aircraft bombing specification
+    /// (<c>res://assets/aircraft/&lt;id&gt;/bombing.json</c>). Returns <see langword="null"/> when absent.
+    /// </summary>
+    public static BombingSpec? LoadBombingSpec(string aircraftId)
+    {
+        if (string.IsNullOrWhiteSpace(aircraftId))
+        {
+            return null;
+        }
+
+        if (_bombingSpecs.TryGetValue(aircraftId, out BombingSpec? cached))
+        {
+            return cached;
+        }
+
+        BombingSpec? spec = null;
+        try
+        {
+            string path = $"res://assets/aircraft/{aircraftId}/bombing.json";
+            if (FileAccess.FileExists(path))
+            {
+                spec = BombingSpecLoader.Parse(FileAccess.GetFileAsString(path));
+            }
+        }
+        catch (Exception error)
+        {
+            GD.PushError($"Could not load bombing spec for {aircraftId}: {error.Message}");
+            spec = null;
+        }
+
+        _bombingSpecs[aircraftId] = spec;
+        return spec;
     }
 }

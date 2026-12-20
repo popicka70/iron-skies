@@ -644,6 +644,7 @@ public partial class Main : Node3D
             // per-kind counts stay in step with the StoreSystem (which edge-triggers too).
             // This runs here (not in ReadControls) so a scripted release (strike test) and a
             // keyboard release both update the HUD in lockstep with the sim step.
+            playerControls = ApplyBombingAutoRelease(playerControls);
             if (_release && !_prevReleaseKey)
             {
                 _storeHud.ApplyRelease();

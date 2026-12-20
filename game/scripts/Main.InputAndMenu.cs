@@ -301,6 +301,7 @@ public partial class Main : Node3D
             || HotasInput.Pressed(HotasButton.Release);
         _jettison = FlightInput.Pressed(FlightAction.Jettison)
             || HotasInput.Pressed(HotasButton.Jettison);
+        ReadBombingControls();
 
         double radiatorDelta = (FlightInput.Pressed(FlightAction.RadiatorUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.RadiatorDown) ? 1.0 : 0.0)
@@ -539,6 +540,7 @@ public partial class Main : Node3D
         {
             _sortieDebriefPanel.Close(notify: false);
         }
+        HideBombingOverlays();
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
     }
@@ -795,6 +797,10 @@ public partial class Main : Node3D
                     _flybyYawRad - motion.Relative.X * 0.004f, -Mathf.Pi, Mathf.Pi);
                 _flybyPitchDeg = Mathf.Clamp(
                     _flybyPitchDeg + motion.Relative.Y * 0.15f, -35.0f, 75.0f);
+            }
+            else if (_cameraMode == CameraMode.Bombardier)
+            {
+                ApplyBombardierMouseDelta(motion.Relative.X, motion.Relative.Y);
             }
 
             GetViewport().SetInputAsHandled();
