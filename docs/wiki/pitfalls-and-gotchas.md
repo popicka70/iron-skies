@@ -8,10 +8,12 @@ related_adrs:
   - "0001"
   - "0007"
   - "0009"
+  - "0029"
 related_specs:
   - "0004"
   - "0026"
   - "0032"
+  - "0060"
 ---
 
 # Operational Pitfalls & Gotchas
@@ -54,6 +56,8 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Exported `.pck` non-resource loaders & duplicate `.ctex` bloat (`gen_export_presets.py`, `Main.MissionAndCombat.cs`, `StructureObstacleField.Reader.cs`):** Runtime loaders for `res://` data files (`.ispn` AI policies, structure obstacle cells/landmarks, `.json` catalogs) must fall back to `Godot.FileAccess.GetFileAsBytes` when `ProjectSettings.GlobalizePath` is not an OS file (exported `.pck`) and join virtual URIs with `/` (not `Path.Combine`), every new runtime asset folder must be registered in `tools/gen_export_presets.py`, and raw terrain `.jpg`/`.png` siblings stay excluded in `exclude_filter` so Godot does not pack ~6.3 GiB of unused `.ctex` duplicates alongside `.jpg.bin`/`.png.bin`.
 - **Modular world `.pck` auto-mount (`ContentPackLoader.cs`, `ADR-0028`):** `ContentPackLoader` must stay the **first** autoload in `game/project.godot` so `packs/*.pck` mount in `_EnterTree()` before any scene queries `res://assets/terrain/`, and MUST check `OS.HasFeature("template")` (Godot 4 removed Godot 3's `"standalone"` feature tag!). Exported builds auto-mount `<exe>/packs/` and `user://packs/` unless `--no-packs` is passed; editor/dev runs mount nothing unless `--packs-dir` or `IRON_SKIES_PACKS_DIR` is set. Never delete a published `world-pck-*` GitHub Release referenced by `content/world-packs.json`.
 - **Cross-compiled Windows installer & GitHub Release tag/archive traps (`tools/installer/`, `tools/build_installers.sh`):** Keep `<RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />` on `IronSkies.Installer.Windows.csproj` (prevents `u_charsToUChars` `libicuuc` crashes on older Windows 10 builds and `wine64`), copy embedded `Image.FromStream` bitmaps before disposing the resource stream, set `AutoScaleMode.Dpi` (`96 DPI`) for HiDPI Windows displays, exclude `-server-linux-x86_64.tar.gz` when matching `linux-x86_64` archives, and skip non-`v*` tags (`world-pck-*`) when auto-resolving the latest app release.
+- **`BlackOpsOne-Regular.ttf` is Latin-only (`project.godot`, `LoadingScreen.cs`):** `BlackOpsOne-Regular.ttf` has only 693 glyphs and lacks **all** Cyrillic and Greek characters; keep `NotoSans-Regular.ttf` (`607 KiB`, SIL OFL 1.1) registered as `[gui] theme/custom_font` and `LoadingScreen.BuildHeadingFont()` bold fallback (with `allow_system_fallback=true` for `←↑→↓─✓`).
+- **Locale key parity & glyph gate (`tools/check_locales.py`, `game/assets/locale/*.json`):** Whenever adding or renaming any UI, country, or ATC/radio key in `en.json`, propagate it to all 29 locale files preserving `{placeholder}` tokens and run `python3 tools/check_locales.py` (enforces duplicate-key rejection, 100% key/placeholder parity, non-English sentinel threshold, and `NotoSans-Regular.ttf` cmap coverage against `SYSTEM_FALLBACK_SYMBOLS`).
 
 ## Key Entry Points
 
