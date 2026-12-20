@@ -53,6 +53,28 @@ ship_launcher() {
   esac
 }
 
+# Official desktop/shortcut icons (all rights reserved; LICENSE-ASSETS.md).
+ship_icons() {
+  local platform="$1" dir="$2"
+  mkdir -p "$dir/icons"
+  case "$platform" in
+    linux)
+      cp "$root/game/assets/ui/icon/iron-skies.svg" \
+         "$root/game/assets/ui/icon/iron-skies-48.png" \
+         "$root/game/assets/ui/icon/iron-skies-128.png" \
+         "$root/game/assets/ui/icon/iron-skies-256.png" \
+         "$root/game/assets/ui/icon/iron-skies-512.png" "$dir/icons/"
+      ;;
+    windows)
+      cp "$root/game/assets/ui/icon/iron-skies.ico" "$dir/icons/"
+      ;;
+    server)
+      rmdir "$dir/icons" 2>/dev/null || true
+      ;;
+    *) echo "error: unknown icon platform '$platform'" >&2; return 2 ;;
+  esac
+}
+
 # Modular world-pack installer + manifest (ADR-0028).
 ship_pack_installer() {
   local platform="$1" dir="$2"
@@ -98,6 +120,8 @@ case "$mode" in
     ship_launcher linux "$build_dir/minimal/linux"
     ship_launcher windows "$build_dir/minimal/windows"
     ship_launcher server "$build_dir/minimal/server"
+    ship_icons linux "$build_dir/minimal/linux"
+    ship_icons windows "$build_dir/minimal/windows"
     ship_pack_installer linux "$build_dir/minimal/linux"
     ship_pack_installer windows "$build_dir/minimal/windows"
     ship_pack_installer server "$build_dir/minimal/server"
@@ -116,6 +140,7 @@ case "$mode" in
 
     ship_licences "$build_dir/minimal/linux"
     ship_launcher linux "$build_dir/minimal/linux"
+    ship_icons linux "$build_dir/minimal/linux"
     ship_pack_installer linux "$build_dir/minimal/linux"
     echo
     ls -lh "$build_dir/minimal/linux"
@@ -130,6 +155,7 @@ case "$mode" in
 
     ship_licences "$build_dir/minimal/windows"
     ship_launcher windows "$build_dir/minimal/windows"
+    ship_icons windows "$build_dir/minimal/windows"
     ship_pack_installer windows "$build_dir/minimal/windows"
     echo
     ls -lh "$build_dir/minimal/windows"
@@ -172,5 +198,7 @@ ship_licences "$build_dir/linux" "$build_dir/windows" "$build_dir/server"
 ship_launcher linux "$build_dir/linux"
 ship_launcher windows "$build_dir/windows"
 ship_launcher server "$build_dir/server"
+ship_icons linux "$build_dir/linux"
+ship_icons windows "$build_dir/windows"
 echo
 ls -lh "$build_dir/linux" "$build_dir/windows" "$build_dir/server"

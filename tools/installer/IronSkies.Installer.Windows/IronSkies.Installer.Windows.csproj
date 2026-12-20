@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>IronSkies-Setup</AssemblyName>
+    <RootNamespace>IronSkies.Installer.Windows</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\..\game\assets\ui\icon\iron-skies.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Version>1.0.2</Version>
+    <Product>Iron Skies Setup</Product>
+    <Company>Iron Skies Project</Company>
+    <Description>Automated installer and world pack manager for Iron Skies</Description>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\IronSkies.Installer.Core\IronSkies.Installer.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\game\assets\ui\icon\iron-skies.ico" LogicalName="IronSkies.Installer.Windows.Resources.iron-skies.ico" />
+    <EmbeddedResource Include="..\..\..\game\assets\ui\icon\iron-skies-128.png" LogicalName="IronSkies.Installer.Windows.Resources.iron-skies-128.png" />
+  </ItemGroup>
+
+</Project>
