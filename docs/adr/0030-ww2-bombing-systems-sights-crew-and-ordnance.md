@@ -191,3 +191,14 @@ entries against primary WW2 manuals. Six structural gaps prevent authentic WW2 b
 - Deferred follow-ups (`cdFreeFall`/TNT golden re-pin, Blender nose cutouts for `b24j`/`ju52-3m`,
   `GunnerVisual.cs:145`, `ju88-a4/gunners.json`, `Stuvi 5B` placard, shared-crew MP UI, and the
   12 optional new ordnance IDs) have crisp, non-blocking extension points.
+
+### Implementation alignment note (2026-12-20)
+
+- The 12 new WW2 ordnance IDs (`uk-tallboy-12000`, `uk-hc-2000`, `uk-ti-250`, `an-m47-100-inc`,
+  `an-m59-1000-sap`, `an-mk1-1600-ap`, `sd-50`, `sd-250`, `pc-500`, `pc-1000`, `ab-250`, `sc-1800`)
+  shipped additively in `3e8ecf20` alongside the 27 physics-preserved original IDs (**39 stores**
+  total in `game/assets/stores/stores.json`), leaving only the remaining deferred follow-ups above
+  open.
+- Client-side `TypeInputBombing = 30` emission is wired in
+  `game/scripts/MultiplayerMain.Bombing.cs` (`031b555f`), complementing `BombingNetProtocol.cs` and
+  `game/scripts/Net/NetworkServer.Bombing.cs` (`NetworkServer.cs` at `1,712 / 1,714` lines).

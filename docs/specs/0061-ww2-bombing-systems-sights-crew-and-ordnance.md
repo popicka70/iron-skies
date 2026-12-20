@@ -1,6 +1,6 @@
 # 0061 — WW2 Bombing Systems, Optical Sights, Bombardier Stations & Procedural Ordnance
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-20
 **Area:** flight-model, combat, cameras, UI, rendering, aircraft data, net, localization
 
@@ -21,20 +21,12 @@ period-authentic optical eyepiece overlays, procedural weathered PBR ordnance wi
 racks/pylons/rails, conflict-free key/HOTAS bindings, and 29-locale parity — with zero regressions
 to existing take-off, strike, blast, or net smoke tests.
 
-## Current State
+## Current State (Shipped on `feature/0061-ww2-bombing`)
 
-- `src/IronSkies.FlightModel/Combat/StoreSystem.cs` (`915 / 1,200` lines): `Single`/`Pairs`/
-  `Salvo`/`Train`, no wind term, no water-skip bounce, no selectable fuze, no bay interlock.
-- `game/scripts/StoreVisual.cs` (`489` lines): flat nation tint + single yellow band; rails and
-  pylons are children of released projectile nodes (fly off on release).
-- `game/scripts/StoreVisual.BombBay.cs` (`127` lines): line 42 filters `|Y| > 0.90`, hiding
-  Halifax's 6 inner-wing bomb cells (`Y = ±1.80..±2.90 m`).
-- `game/scripts/BombBayVisual.cs` (`316` lines): only 4/11 internal-bay bombers; `b17g` and
-  `b24j` exterior doors use Olive Drab instead of `scheme.json` Neutral Gray / Aluminum.
-- Baseline line caps (`tools/file_size_baseline.json`): `AircraftSimulator.cs` **`1,695`**,
-  `NetProtocol.cs` **`2,397`**, `NetworkServer.cs` **`1,714`** — all at exact cap (must use
-  partial/companion files).
-- `game/assets/locale/en.json`: `707` keys across `29` locales (`tools/check_locales.py`).
+- **Flight-model core & data (`3e8ecf20`):** `StoreSystem.cs` (`978 / 1,200`, `partial`) + `StoreSystem.Bombing.cs` (`359`), `BombsightModel.cs`, `BombingAutopilot.cs`, `BombBayState.cs`, `DiveBrakeState.cs`, `BombingSpec.cs`/`BombingSpecLoader.cs`, `AircraftSimulator.Bombing.cs`, and standalone `BombingNetProtocol.cs` (`137`, `TypeInputBombing = 30`). `stores.json` holds **39 stores** (27 original IDs physics-preserved verbatim + 12 new WW2 IDs); all **27** `bombing.json` files and additive `loadouts.json` rack/bay/orientation annotations are committed.
+- **Visuals, sights & locales (`311a37d2`):** `OrdnanceMeshBuilder.cs`, `OrdnanceRackBuilder.cs` (persistent `_persistentRacksRoot`), `OrdnanceTextureFactory.cs` (`256×512`, 22 procedural PBR schemes, ADR-0015), `StoreVisual.BombBay.cs` (`|Y| > 0.90` filter removed; `vertical-nose-up` cells), `BombBayVisual.cs`/`.Variants.cs` (all 11 bays, `b17g` `#707068` / `b24j` `#bfc5c8`), `AircraftVisual.BombBay.cs` (`ju88-a4` perforated slatted dive brakes), `BombsightOverlay.cs`/`.Reticles.cs` (7 period reticles, solid hood alpha `1.0f`, zero 3D floating CCIP diamonds), `BombingHudStrip.cs` (`4.5 s` auto-hide, omits `BAY` when `BayOpenFraction < 0.0`), `BombardierCameraRig.cs` (wrinkle-enamel tucked pedestal), and **29 locales × `765` keys** (`+58` new keys, `0` missing glyphs).
+- **Wiring & MP (`311a37d2`, `031b555f`):** `56/56` `FlightAction`/`HotasButton` parity, `39/39` `StoreHudState` short names, `Main.Bombing.cs`, `MultiplayerMain.Bombing.cs` (`213`, client `TypeInputBombing = 30`), `NetworkServer.Bombing.cs` (`133`), and `Main.TestBombing.cs` (`--bombing-test`).
+- **Grandfathered file-size caps (`tools/file_size_baseline.json`):** `AircraftSimulator.cs` **`1,689 / 1,695`**, `NetProtocol.cs` **`2,397 / 2,397`**, `NetworkServer.cs` **`1,712 / 1,714`**.
 
 ## Requirements and Constraints
 
@@ -60,10 +52,10 @@ Zero overlapping file edits between parallel workers:
 | Wave / Worker | Owned Files (Exclusive) |
 | --- | --- |
 | **3A `fm-core`** | `src/IronSkies.FlightModel/Combat/{BombsightModel.cs,BombingAutopilot.cs,BombBayState.cs,BombingSpec.cs,BombingSpecLoader.cs,StoreSystem.Bombing.cs,DiveBrakeState.cs}` (NEW); minimal edits to `StoreDefinition.cs`, `StoreLoader.cs`, `StoreSystem.cs` (add `partial` to `public sealed class StoreSystem`, `915/1,200`), `LoadoutDefinition.cs`, `LoadoutLoader.cs`; new `src/IronSkies.FlightModel/Dynamics/AircraftSimulator.Bombing.cs` (`AircraftSimulator` is already `partial`) + `<= 10`-line hook in `AircraftSimulator.cs` (trim comments to stay `<= 1,695`); new standalone `public static class BombingNetProtocol` in `src/IronSkies.FlightModel/Net/BombingNetProtocol.cs` (`TypeInputBombing = 30`, zero edits to `NetProtocol.cs`); unit tests in `tests/IronSkies.FlightModel.Tests/{BombsightModelTests,BombingAutopilotTests,BombBayStateTests,StoreBombingPhysicsTests,BombingSpecLoaderTests}.cs`. |
-| **3A `data-catalog`** | `game/assets/stores/stores.json` (add optional `visual*` fields only — **preserve** all calibrated physics fields on all 27 existing IDs); 27× `game/assets/aircraft/<id>/bombing.json` (NEW; `c47` & `p47b` marked `sight: "None"`, bay `None`). |
-| **3B `visual-ordnance`** | `game/scripts/{OrdnanceMeshBuilder.cs,OrdnanceRackBuilder.cs,OrdnanceTextureFactory.cs}` (NEW); update `StoreVisual.cs`, `StoreVisual.BombBay.cs` (fix line 42 `\|Y\| > 0.90` bug!), `BombBayVisual.cs` (all 11 bays + `b17g`/`b24j` door colours + `VerticalCells`/`WingCells`), `AircraftVisual.BombBay.cs` (drive from `BombingSpec`, add wing-cell doors + `ju88-a4` dive-brake flaps). |
-| **3B `visual-stations-sights`** | `game/scripts/{BombsightOverlay.cs,BombingHudStrip.cs,BombardierCameraRig.cs}` (NEW); `game/assets/locale/*.json` (29 files: new `input.action.*` + `bombing.*` keys verified by `check_locales.py`). |
-| **3B `gameplay-wiring`** | `game/scripts/FlightInput.cs`, `game/scripts/Input/HotasInput.cs` (1-to-1 `HotasButton` parity), `game/scripts/StoreHudState.cs`, `game/scripts/Main.Bombing.cs` (NEW), minimal hooks in `Main.{InputAndMenu,PhysicsLoop,FrameLoop,Camera,CliOptions,ResetFlight,Hud}.cs`, `game/scripts/Net/NetworkClient.cs`, `game/scripts/Net/NetworkServer.Bombing.cs` (NEW; keep `NetworkServer.cs <= 1,714`), `game/scripts/Main.TestBombing.cs` (`--bombing-test`). |
+| **3A `data-catalog`** | `game/assets/stores/stores.json` (27 physics-preserved IDs + 12 new WW2 ordnance IDs = **39 stores**, plus optional `visual*`/`skipCapable`/`armingVaneMinSeconds` fields); additive `loadouts.json` (`rackStyle`/`bayGroup`/`orientation`); 27× `game/assets/aircraft/<id>/bombing.json` (`c47` & `p47b` marked `sight: "None"`, bay `None`). |
+| **3B `visual-ordnance`** | `game/scripts/{OrdnanceMeshBuilder.cs,OrdnanceRackBuilder.cs,OrdnanceTextureFactory.cs,BombBayVisual.Variants.cs}` (NEW); update `StoreVisual.cs`, `StoreVisual.BombBay.cs` (remove `\|Y\| > 0.90` filter; `vertical-nose-up` cells), `BombBayVisual.cs` (all 11 bays + `b17g`/`b24j` door colours + `VerticalCells`/`WingCells`), `AircraftVisual.BombBay.cs` (drive from `BombingSpec`, wing-cell doors + `ju88-a4` dive-brake flaps). |
+| **3B `visual-stations-sights`** | `game/scripts/{BombsightOverlay.cs,BombsightOverlay.Reticles.cs,BombingHudStrip.cs,BombardierCameraRig.cs}` (NEW); `game/assets/locale/*.json` (29 files × `765` keys, `+58` new `input.action.*` + `bombing.*` keys verified by `check_locales.py`). |
+| **3B `gameplay-wiring`** | `game/scripts/FlightInput.cs`, `game/scripts/Input/HotasInput.cs` (`56/56` `HotasButton` parity), `game/scripts/StoreHudState.cs` (`39/39` short names), `game/scripts/Main.Bombing.cs` (NEW), `game/scripts/MultiplayerMain.Bombing.cs` (NEW, `031b555f`, client `TypeInputBombing = 30`), minimal hooks in `Main.{InputAndMenu,PhysicsLoop,FrameLoop,Camera,CliOptions,ResetFlight,Hud}.cs` & `MultiplayerMain*.cs`, `game/scripts/Net/NetworkClient.cs`, `game/scripts/Net/NetworkServer.Bombing.cs` (NEW; `NetworkServer.cs` `1,712/1,714`), `game/scripts/Main.TestBombing.cs` (`--bombing-test`). |
 
 ### Key Shared Contracts (Frozen for Wave 3A/3B)
 
@@ -163,26 +155,31 @@ the standalone viewer.*
 
 ## Repo Bugs Triaged (from Phase 1 Audit)
 
-- **Fixed in Spec 0061:** `StoreVisual.BombBay.cs:42` (`|Y| > 0.90` hiding Halifax wing cells);
-  `StoreVisual.cs` rail/pylon persistence; `BombBayVisual.cs` `b17g`/`b24j` door colours & 7 missing
-  bays; missing wind term in `StoreSystem.Step`; `stores.json` visual dimensions (`visual*` fields).
+- **Fixed in Spec 0061:** `StoreVisual.BombBay.cs` (`|Y| > 0.90` hiding Halifax wing cells);
+  `StoreVisual.cs` rail/pylon persistence (`_persistentRacksRoot`); `BombBayVisual.cs` `b17g`/`b24j`
+  door colours & 7 missing bays; missing wind term in `StoreSystem.Step`; `stores.json` visual
+  dimensions (`visual*` fields) + 12 additive WW2 ordnance IDs (`uk-tallboy-12000`, `uk-hc-2000`,
+  `uk-ti-250`, `an-m47-100-inc`, `an-m59-1000-sap`, `an-mk1-1600-ap`, `sd-50`, `sd-250`, `pc-500`,
+  `pc-1000`, `ab-250`, `sc-1800` → **39** stores total); GLB-measured station mount points & bay
+  cameras across Wave 4 QA (`069bd385`); `b17g` `ExteriorCockpitDark` clearance (`eyeBody =
+  [5.86, 0.0, 0.86]`, `5b33969f`).
 - **Explicit follow-ups (out of scope):** `GunnerVisual.cs:145` missing `-pivot.X`;
   `ju88-a4/gunners.json` stale nose pivot `[4.7, 0, 0]`; `build_ju88_cockpit.py:177` `Stuvi 5B`
   `Fl.52950` vs `Fl.52870`; `build_ar234_cockpit.py:1422` `ASK 234` horn side; `b24j` chin &
   `ju52-3m` *Bodenluke* Blender cutouts; `spitfire-mk{9,14}` `1x45gal-slipper` → `tank-45imp`
-  mapping (`tank-30imp-slipper`); `cdFreeFall` / TNT-filler golden re-pin; 12 new ordnance IDs;
-  shared-crew multiplayer seat UI.
+  mapping (`tank-30imp-slipper`); `cdFreeFall` / TNT-filler golden re-pin; shared-crew multiplayer
+  seat UI.
 
 ## Plan (Ordered Checklist)
 
-1. [x] **Phase 1 — Research:** Four primary-source WW2 bombing docs merged (`1691a203`).
-2. [x] **Phase 2 — Architecture & Spec:** `docs/research/ww2-bombing/README.md`, ADR-0030, Spec 0061, and indexes.
-3. [ ] **Wave 3A — `fm-core`:** `BombsightModel`, `BombingAutopilot`, `BombBayState`, `DiveBrakeState`, `BombingSpecLoader`, `StoreSystem.Bombing` (add `partial` to `StoreSystem`), `AircraftSimulator.Bombing`, standalone `BombingNetProtocol`, and unit tests (`0 B/step`).
-4. [ ] **Wave 3A — `data-catalog`:** Add optional `visual*` / `skipCapable` fields to `stores.json` (zero physics diffs) and author all 27 `bombing.json` files.
-5. [ ] **Wave 3B — `visual-ordnance`:** `OrdnanceMeshBuilder`, `OrdnanceRackBuilder`, `OrdnanceTextureFactory`, persistent racks, Halifax wing-cell fix, all 11 animated bomb bays, `ju88-a4` dive brakes.
-6. [ ] **Wave 3B — `visual-stations-sights`:** `BombsightOverlay`, `BombingHudStrip`, `BombardierCameraRig`, and 29-locale `input.action.*` / `bombing.*` translations.
-7. [ ] **Wave 3B — `gameplay-wiring`:** `FlightInput`/`HotasInput` bindings, `StoreHudState`, `Main.Bombing.cs`, `NetworkServer.Bombing.cs`, and `--bombing-test`.
-8. [ ] **Wave 4 — Visual QA, Wiki Delta & Gates:** Reimport, capture & inspect downscaled (`<= 1200 px`) screenshots (Norden, Mk XIV, Lotfe 7, Lotfe 7K, Stuvi 5B, GV 219, Halifax wing cells, B-17G/B-24J doors, He 111 vertical bay, Ju 88 dive brakes, persistent empty `RP-3`/`HVAR`/`ETC` racks), update L2 wiki (`cockpits-and-optics.md`, `flight-and-landing-physics.md`, `camera-and-hud.md`, `multiplayer-and-globe.md`, `pitfalls-and-gotchas.md`), merge `--no-ff`, and run full `tools/run_gates.sh`.
+1. [x] **Phase 1 — Research (`1691a203`):** Four primary-source WW2 bombing docs merged in `docs/research/ww2-bombing/`.
+2. [x] **Phase 2 — Architecture & Spec (`3dd2f0b8`):** `docs/research/ww2-bombing/README.md`, ADR-0030, Spec 0061, and indexes.
+3. [x] **Wave 3A — `fm-core` (`3e8ecf20`):** `BombsightModel`, `BombingAutopilot`, `BombBayState`, `DiveBrakeState`, `BombingSpec`/`BombingSpecLoader`, `StoreSystem.Bombing` (`partial StoreSystem`, wind drag `v - v_wind`, selectable `BombFuzeMode`, arming vane, water-skip `<= 12°` / `>= 75 m/s` up to 3 bounces), `AircraftSimulator.Bombing`, standalone `BombingNetProtocol` (`TypeInputBombing = 30`), and unit tests (`dotnet test -c Release`: **3,120 / 3,120 PASS**, `6,000 m` + `15 m/s` crosswind solver error **`0.250 m`**, `0 B/step`).
+4. [x] **Wave 3A — `data-catalog` (`3e8ecf20`):** `stores.json` preserves all 27 original IDs verbatim and adds 12 new WW2 ordnance IDs (**39 stores total**); additive `loadouts.json` (`rackStyle`/`bayGroup`/`orientation`); all **27** `bombing.json` files (25 bomb-capable + unarmed `c47`/`p47b`).
+5. [x] **Wave 3B — `visual-ordnance` (`311a37d2`):** `OrdnanceMeshBuilder.cs`, `OrdnanceRackBuilder.cs` (`_persistentRacksRoot`, zero rails/pylons in `_released[]`), `OrdnanceTextureFactory.cs` (`256×512` anti-aliased procedural PBR, 22 schemes, ADR-0015), `StoreVisual.BombBay.cs` (removed `|Y| > 0.90` filter for Halifax 6 wing cells; `vertical-nose-up` cells), `BombBayVisual.cs`/`.Variants.cs` (all 11 bays, `b17g` `#707068` / `b24j` `#bfc5c8` door colours, `Clamshell`/`RollUp`/`VerticalCells`/`WingCells`), `AircraftVisual.BombBay.cs` (`ju88-a4` perforated slatted dive brakes).
+6. [x] **Wave 3B — `visual-stations-sights` (`311a37d2`):** `BombsightOverlay.cs`/`.Reticles.cs` (7 period reticles: `NordenM9`, `RafMk14`/`RafSabs`, `Lotfe7`, `Lotfe7K`, `Stuvi5B`, `GoerzGv219`, `ReflectorDive`; solid optical hood alpha `1.0f`; zero 3D floating CCIP diamonds), `BombingHudStrip.cs` (`4.5 s` auto-hide, omits `BAY` token when `BayOpenFraction < 0.0`), `BombardierCameraRig.cs` (wrinkle-enamel tucked pedestal), and **29 locales × `765` keys** (`+58` new keys, `0` missing glyphs).
+7. [x] **Wave 3B — `gameplay-wiring` (`311a37d2`, `031b555f`):** `56/56` `FlightAction`/`HotasButton` parity, `39/39` `StoreHudState` short names, `Main.Bombing.cs`, `MultiplayerMain.Bombing.cs` (`TypeInputBombing = 30`), `NetworkServer.Bombing.cs` (`NetworkServer.cs` `1,712/1,714`), and `Main.TestBombing.cs` (`--bombing-test`).
+8. [x] **Wave 4 — Visual QA & Wiki Delta (`069bd385`, `5b33969f`):** Round 1 caught 12 real defects across 39 GPU shots; Round 2 fixed all station mount points via exact GLB vertex-slice measurement (`ju88-a4` `PVC 1006`, `ar234-b2` `ETC 504/503`, `fw190-a8`/`bf109-g6`/`bf110-g4` `WGr 21`, `typhoon-1b`/`tempest-v`/`mosquito-fb6` `RP-3`, `a20g`/`b25j`/`b26b` bays, `p47d-25`/`p51d-25`/`p38j` `HVAR`, `me262-a1a` `R4M`, `he111-h16`/`ju52-3m` cams, `b24j`/`lancaster-b1` stencils, `halifax-b3` 6 wing cells & rounded caps), plus pedestal/Stuvi/hood/interlock/bay-less strip; Round 3 cleared `b17g` `ExteriorCockpitDark` (`station.eyeBody = [5.86, 0.0, 0.86]`). Final QA: **33 / 33 GPU shots + 6 zoom crops PASS**, `--bombing-test` **4/4**, `--strike-test` **3/3**. L2 wiki delta applied; full 13-check `tools/run_gates.sh` runs on merged `main`.
 
 ## Acceptance and Verification
 
@@ -211,19 +208,34 @@ reverting stray `game/default_bus_layout.tres` / `game/assets/terrain/*.import`)
 - Downscaled screenshot review confirms zero floating CCIP markers, colour-matched `b17g`/`b24j`
   doors, Halifax wing cells visible, persistent empty racks/rails post-release, and legible reticles.
 
+### Verified Results on `feature/0061-ww2-bombing` (`5b33969f`)
+
+Visual QA, `--bombing-test`, `--strike-test`, `dotnet test` (3,120), `check_locales.py`, `check_file_sizes.py`, and `check_licenses.py` passed on `feature/0061-ww2-bombing`; the full 13-check `tools/run_gates.sh` sweep runs on merged `main` right after this documentation merge.
+
+- `dotnet test tests/IronSkies.FlightModel.Tests -c Release`: **3,120 / 3,120 PASS** (`6,000 m` + `15 m/s` crosswind solver error **`0.250 m`** `< 5 m`; `0 B/step`).
+- `python3 tools/check_locales.py`: **29 locales × `765` keys** (`+58`), **`0` missing glyphs**.
+- `godot --headless --path game -- --bombing-test`: **4 / 4 PASS** (`level-b17g` `solverErr=1.29m impactErr=2.72m`, `dive-ju88` `minAgl=878.3m maxSpd=155.9m/s`, `skip-a20g` `skipBounces=2`, `interlock` `halifax` 6 wing cells & `he111` 8 vertical cells).
+- `godot --headless --path game -- --strike-test`: **3 / 3 PASS**.
+- Visual QA (Round 3): **33 / 33 GPU shots + 6 zoom crops PASS** (zero floating CCIP markers, colour-matched `b17g`/`b24j` doors, Halifax 6 wing cells & rounded caps, GLB-seated racks/rails, `b17g` nose eye cleared of `ExteriorCockpitDark`, solid hood alpha `1.0f`, bay-less HUD strip omitting `BAY`).
+- `python3 tools/check_file_sizes.py` & `python3 tools/check_licenses.py`: PASS (`AircraftSimulator.cs` `1,689/1,695`, `NetProtocol.cs` `2,397/2,397`, `NetworkServer.cs` `1,712/1,714`).
+
 ## Risks and Decisions
 
-- All trade-offs and rejected alternatives live in [ADR-0030](../adr/0030-ww2-bombing-systems-sights-crew-and-ordnance.md).
-- Key risk: `BombBayVisual` belly cutaway coordinates for the 7 newly added bays (`b25j`, `b26b`,
-  `he111-h16`, `ju88-a4`, `a20g`, `mosquito-fb6`, `ju52-3m`) must be checked against each `*_lod0.glb`
-  during Wave 4 visual QA so no gaps or z-fighting appear.
+- All trade-offs and rejected alternatives live in [ADR-0030](../adr/0030-ww2-bombing-systems-sights-crew-and-ordnance.md) (including the 2026-12-20 implementation alignment note for the 12 additive ordnance IDs and `MultiplayerMain.Bombing.cs`).
+- Key risk resolved in Wave 4 QA (`069bd385`, `5b33969f`): all 7 newly added bay cutaways, external station mount points, and `b17g`'s `ExteriorCockpitDark` nose block clearance were measured against `*_lod0.glb` and verified in GPU captures.
 
 ## Remaining Work
 
-Execute Wave 3A (`fm-core`, `data-catalog`), Wave 3B (`visual-ordnance`, `visual-stations-sights`,
-`gameplay-wiring`), and Wave 4 (Visual QA, Wiki delta, full gates).
+1. Merge `feature/0061-ww2-bombing` into `main` (`git merge --no-ff`) and run the full 13-check `./tools/run_gates.sh` sweep on merged `main`.
+2. Out-of-scope follow-ups tracked above (`GunnerVisual.cs:145`, `ju88-a4/gunners.json`, `Stuvi 5B` placard, `ASK 234` horn side, `b24j`/`ju52-3m` Blender cutouts, `spitfire-mk{9,14}` `1x45gal-slipper` mapping, `cdFreeFall`/TNT golden re-pin, shared-crew MP seat UI).
 
 ## Changelog
 
 - 2026-12-20 — `1691a203` — Merged all four Phase 1 WW2 bombing research documents.
-- 2026-12-20 — Phase 2 — Authored `docs/research/ww2-bombing/README.md`, ADR-0030, and Spec 0061.
+- 2026-12-20 — `3dd2f0b8` — Merged `docs/research/ww2-bombing/README.md`, ADR-0030, Spec 0061, and indexes.
+- 2026-12-20 — `3e8ecf20` — Merged Wave 3A FM core (`BombsightModel`, `BombingAutopilot`, `BombBayState`, `DiveBrakeState`, `StoreSystem.Bombing`, `AircraftSimulator.Bombing`, `BombingNetProtocol`; 3,120/3,120 tests, `0.250 m` error, `0 B/step`) and data catalog (39 stores, additive loadouts, 27 `bombing.json`).
+- 2026-12-20 — `311a37d2` — Merged Wave 3B procedural PBR ordnance, persistent racks, 11 bomb bays, Ju 88 dive brakes, 7 optical reticles, HUD strip, bombardier rig, 29×765 locales, `56/56` HOTAS parity, `39/39` store names, `Main.Bombing.cs`, `NetworkServer.Bombing.cs`, and `--bombing-test`.
+- 2026-12-20 — `031b555f` — Merged `MultiplayerMain.Bombing.cs` client `TypeInputBombing = 30` wiring.
+- 2026-12-20 — `069bd385` — Merged Wave 4 QA Round 2 fixes (GLB-measured station seating & bays, pedestal/Stuvi/hood/interlock/bay-less strip).
+- 2026-12-20 — `5b33969f` — Cleared `b17g` bombardier eye (`[5.86, 0.0, 0.86]`) past `ExteriorCockpitDark`; Round 3 33/33 GPU shots + 6 crops, `--bombing-test` 4/4, `--strike-test` 3/3 PASS.
+- 2026-12-20 — docs-closure — Marked Spec 0061 `done`, aligned ADR-0030, and distilled L2 wiki deltas.
