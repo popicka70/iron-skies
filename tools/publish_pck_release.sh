@@ -33,7 +33,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 repo="${REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
-upload_jobs="${UPLOAD_JOBS:-3}"
+upload_jobs="${UPLOAD_JOBS:-1}"
 draft="${DRAFT:-0}"
 
 ensure_release() {
@@ -61,16 +61,14 @@ upload_dir_assets() {
   for f in "${files[@]}"; do
     name="$(basename "$f")"
     local_size="$(stat -c%s "$f")"
-    remote_size="$(python3 - "$name" <<'PY' <<<"$existing_json"
+    remote_size="$(python3 -c '
 import json, sys
 target = sys.argv[1]
-data = json.load(sys.stdin)
-for a in data.get("assets", []):
+for a in json.load(sys.stdin).get("assets", []):
     if a.get("name") == target:
         print(a.get("size", -1))
         break
-PY
-)"
+' "$name" <<<"$existing_json")"
     if [[ -n "$remote_size" && "$remote_size" == "$local_size" ]]; then
       echo "  SKIP (already uploaded, ${local_size} B): $name"
     else
