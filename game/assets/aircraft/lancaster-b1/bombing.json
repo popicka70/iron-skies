@@ -1,0 +1,65 @@
+{
+  "aircraftId": "lancaster-b1",
+  "sight": "RafMk14",
+  "secondarySight": "RafSabs",
+  "sightVariantId": "mk14-vector",
+  "secondarySightVariantId": "sabs-mk2",
+  "autopilot": "VirtualPilotPdi",
+  "defaultApproach": "high-level",
+  "defaultFuze": "Instant",
+  "rackProfile": "raf-bay-beam",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 32.0,
+    "maxForwardDeg": 65.0,
+    "trailMaxMrad": 350.0
+  },
+  "station": {
+    "eyeBody": [
+      6.45,
+      0.0,
+      0.78
+    ],
+    "lookDirBody": [
+      0.74,
+      0.0,
+      0.67
+    ],
+    "freeLookFovDeg": 64.0,
+    "opticalFlatBody": [
+      7.01,
+      0.0,
+      1.04
+    ],
+    "isGlazedNose": true,
+    "hasExteriorCutout": true,
+    "posture": "prone"
+  },
+  "bombBay": {
+    "style": "Clamshell",
+    "zMin": -3.15,
+    "zMax": 3.55,
+    "halfWidth": 0.68,
+    "bottomY": -1.42,
+    "topY": -0.18,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#1e1f21",
+    "exteriorColor": "#1b1c1e",
+    "transitSeconds": 7.0,
+    "openDragAreaM2": 1.55,
+    "pitchMomentCue": -0.012,
+    "cameraPosLocal": [
+      0.0,
+      -0.78,
+      -2.75
+    ],
+    "cameraLookLocal": [
+      0.0,
+      -3.2,
+      0.55
+    ],
+    "cameraFovDeg": 66.0,
+    "wingCells": []
+  },
+  "diveBrakes": null
+}

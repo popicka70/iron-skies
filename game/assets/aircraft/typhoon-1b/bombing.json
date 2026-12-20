@@ -1,0 +1,36 @@
+{
+  "aircraftId": "typhoon-1b",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "mk2",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "dive",
+  "defaultFuze": "Instant",
+  "rackProfile": "raf-carrier+rp3-rail",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 12.0,
+    "maxForwardDeg": 15.0,
+    "trailMaxMrad": 150.0
+  },
+  "station": {
+    "eyeBody": [
+      -0.27,
+      0.0,
+      -0.66
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": null
+}

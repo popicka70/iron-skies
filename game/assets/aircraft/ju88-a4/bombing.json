@@ -1,0 +1,71 @@
+{
+  "aircraftId": "ju88-a4",
+  "sight": "Lotfe7",
+  "secondarySight": "Stuvi5B",
+  "sightVariantId": "lotfe-7c",
+  "secondarySightVariantId": "stuvi-5b",
+  "autopilot": "PatinPds",
+  "defaultApproach": "dive",
+  "defaultFuze": "Instant",
+  "rackProfile": "dsac-50+pvc-1006",
+  "optics": {
+    "magnification": 1.4,
+    "fovDeg": 35.0,
+    "maxForwardDeg": 70.0,
+    "trailMaxMrad": 300.0
+  },
+  "station": {
+    "eyeBody": [
+      3.45,
+      0.02,
+      -1.08
+    ],
+    "lookDirBody": [
+      0.57,
+      0.0,
+      0.82
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": [
+      3.72,
+      0.02,
+      -0.64
+    ],
+    "isGlazedNose": true,
+    "hasExteriorCutout": true,
+    "posture": "prone"
+  },
+  "bombBay": {
+    "style": "VerticalCells",
+    "zMin": -0.95,
+    "zMax": 0.75,
+    "halfWidth": 0.68,
+    "bottomY": -1.45,
+    "topY": -0.4,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#767666",
+    "exteriorColor": "#8ea6b4",
+    "transitSeconds": 4.0,
+    "openDragAreaM2": 0.6,
+    "pitchMomentCue": -0.007,
+    "cameraPosLocal": [
+      0.0,
+      -0.8,
+      -0.75
+    ],
+    "cameraLookLocal": [
+      0.0,
+      -2.6,
+      0.2
+    ],
+    "cameraFovDeg": 62.0,
+    "wingCells": []
+  },
+  "diveBrakes": {
+    "cd0Increment": 0.065,
+    "transitSeconds": 1.5,
+    "hasAutoPullout": true,
+    "pulloutG": 4.2,
+    "defaultReleaseAglM": 600.0
+  }
+}

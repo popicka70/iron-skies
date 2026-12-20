@@ -1,0 +1,36 @@
+{
+  "aircraftId": "spitfire-mk14",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "ggs-mk2d",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "dive",
+  "defaultFuze": "Instant",
+  "rackProfile": "raf-carrier+raf-slipper-flush",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 12.0,
+    "maxForwardDeg": 15.0,
+    "trailMaxMrad": 150.0
+  },
+  "station": {
+    "eyeBody": [
+      0.205,
+      0.0,
+      -0.68
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": null,
+  "diveBrakes": null
+}

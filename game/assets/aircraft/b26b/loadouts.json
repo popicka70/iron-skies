@@ -5,14 +5,110 @@
       "releaseMode": "salvo",
       "source": "B-26B Marauder medium-bomber fit: 4,000 lb of 500 lb GP bombs in the internal bomb bay (8 x 500 lb = 4,000 lb), two columns of four on the bay's internal stations. 449th BS/322nd BG B-26B-25-MA 'Flak-Bait' (the aircraft's paint) carried 500/1,000 lb GP bombs in the bay. Stations are body-frame estimates (origin at the CoG, +X forward, +Y right, +Z down); all stations are internal (bomb-bay, no drag while carried).",
       "stations": [
-        { "store": "an-m64-500", "count": 1, "position": [1.2, -0.8, 1.50], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.4, -0.8, 1.50], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-0.4, -0.8, 1.50], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-1.2, -0.8, 1.50], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [1.2, 0.8, 1.50], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [0.4, 0.8, 1.50], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-0.4, 0.8, 1.50], "internal": true },
-        { "store": "an-m64-500", "count": 1, "position": [-1.2, 0.8, 1.50], "internal": true }
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            1.2,
+            -0.8,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.4,
+            -0.8,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -0.4,
+            -0.8,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -1.2,
+            -0.8,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            1.2,
+            0.8,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            0.4,
+            0.8,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -0.4,
+            0.8,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m64-500",
+          "count": 1,
+          "position": [
+            -1.2,
+            0.8,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -20,10 +116,58 @@
       "releaseMode": "salvo",
       "source": "B-26B Marauder internal bomb-bay fit (4,000 lb): 4 x 1,000 lb AN-M65 GP bombs in two columns of two. T.O. 01-35EB-1; all stations internal. Body-frame estimates.",
       "stations": [
-        { "store": "an-m65-1000", "count": 1, "position": [0.8, -0.75, 1.50], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-0.8, -0.75, 1.50], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [0.8, 0.75, 1.50], "internal": true },
-        { "store": "an-m65-1000", "count": 1, "position": [-0.8, 0.75, 1.50], "internal": true }
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            0.8,
+            -0.75,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            -0.8,
+            -0.75,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            0.8,
+            0.75,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m65-1000",
+          "count": 1,
+          "position": [
+            -0.8,
+            0.75,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
       ]
     },
     {
@@ -31,8 +175,32 @@
       "releaseMode": "salvo",
       "source": "B-26B Marauder heavy-demolition bay fit (4,000 lb): 2 x 2,000 lb AN-M66 GP bombs on the centreline bomb-bay stations. T.O. 01-35EB-1; all stations internal. Body-frame estimates.",
       "stations": [
-        { "store": "an-m66-2000", "count": 1, "position": [0.8, 0.0, 1.50], "internal": true },
-        { "store": "an-m66-2000", "count": 1, "position": [-0.8, 0.0, 1.50], "internal": true }
+        {
+          "store": "an-m66-2000",
+          "count": 1,
+          "position": [
+            0.8,
+            0.0,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m66-2000",
+          "count": 1,
+          "position": [
+            -0.8,
+            0.0,
+            1.5
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
       ]
     }
   ]

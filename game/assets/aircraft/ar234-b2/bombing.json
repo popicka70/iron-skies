@@ -1,0 +1,40 @@
+{
+  "aircraftId": "ar234-b2",
+  "sight": "Lotfe7K",
+  "secondarySight": "ReflectorDive",
+  "sightVariantId": "lotfe-7k",
+  "secondarySightVariantId": "bza-1",
+  "autopilot": "PatinPds",
+  "defaultApproach": "high-level",
+  "defaultFuze": "Instant",
+  "rackProfile": "etc-504+etc-503",
+  "optics": {
+    "magnification": 1.4,
+    "fovDeg": 35.0,
+    "maxForwardDeg": 70.0,
+    "trailMaxMrad": 450.0
+  },
+  "station": {
+    "eyeBody": [
+      3.95,
+      0.0,
+      0.05
+    ],
+    "lookDirBody": [
+      0.45,
+      0.0,
+      0.89
+    ],
+    "freeLookFovDeg": 66.0,
+    "opticalFlatBody": [
+      4.08,
+      0.0,
+      0.56
+    ],
+    "isGlazedNose": true,
+    "hasExteriorCutout": true,
+    "posture": "single-seat-lean"
+  },
+  "bombBay": null,
+  "diveBrakes": null
+}

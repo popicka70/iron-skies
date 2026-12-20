@@ -14,7 +14,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -24,7 +27,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -34,7 +40,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -44,7 +53,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -54,7 +66,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -64,7 +79,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -74,7 +92,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -84,7 +105,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -94,7 +118,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -104,7 +131,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -114,7 +144,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m64-500",
@@ -124,7 +157,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -142,7 +178,10 @@
             -0.42,
             1.65
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -152,7 +191,10 @@
             0.42,
             1.65
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -162,7 +204,10 @@
             -0.42,
             1.65
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -172,7 +217,10 @@
             0.42,
             1.65
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -182,7 +230,10 @@
             -0.42,
             1.65
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -192,7 +243,10 @@
             0.42,
             1.65
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -202,7 +256,10 @@
             -0.42,
             1.65
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -212,7 +269,10 @@
             0.42,
             1.65
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -222,7 +282,10 @@
             -0.42,
             1.65
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -232,7 +295,10 @@
             0.42,
             1.65
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -242,7 +308,10 @@
             -0.38,
             1.15
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -252,7 +321,10 @@
             0.38,
             1.15
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -262,7 +334,10 @@
             -0.38,
             1.15
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -272,7 +347,10 @@
             0.38,
             1.15
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -282,7 +360,10 @@
             -0.38,
             1.15
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -292,7 +373,10 @@
             0.38,
             1.15
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -302,7 +386,10 @@
             -0.38,
             1.15
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -312,7 +399,10 @@
             0.38,
             1.15
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -322,7 +412,10 @@
             -0.38,
             1.15
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m57-250",
@@ -332,7 +425,10 @@
             0.38,
             1.15
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -350,7 +446,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m65-1000",
@@ -360,7 +459,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m65-1000",
@@ -370,7 +472,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m65-1000",
@@ -380,7 +485,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m65-1000",
@@ -390,7 +498,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m65-1000",
@@ -400,7 +511,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -418,7 +532,10 @@
             -0.4,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m66-2000",
@@ -428,7 +545,10 @@
             0.4,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m66-2000",
@@ -438,7 +558,10 @@
             -0.4,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m66-2000",
@@ -448,7 +571,10 @@
             0.4,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     },
@@ -466,7 +592,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -476,7 +605,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -486,7 +618,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -496,7 +631,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -506,7 +644,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -516,7 +657,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -526,7 +670,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -536,7 +683,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -546,7 +696,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -556,7 +709,10 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -566,7 +722,10 @@
             -0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         },
         {
           "store": "an-m76-500-inc",
@@ -576,7 +735,476 @@
             0.42,
             1.45
           ],
-          "internal": true
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "6x1000lb-sap",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.65,
+      "source": "USAAF B-17G fortified-target / maritime load: 6 x AN-M59 1,000 lb SAP bombs (short-delay tail fuze) in the internal bay. TM 9-1980 / T.O. 01-20EF-1.",
+      "stations": [
+        {
+          "store": "an-m59-1000-sap",
+          "count": 1,
+          "position": [
+            0.9,
+            -0.42,
+            1.45
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m59-1000-sap",
+          "count": 1,
+          "position": [
+            0.9,
+            0.42,
+            1.45
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m59-1000-sap",
+          "count": 1,
+          "position": [
+            -0.25,
+            -0.42,
+            1.45
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m59-1000-sap",
+          "count": 1,
+          "position": [
+            -0.25,
+            0.42,
+            1.45
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m59-1000-sap",
+          "count": 1,
+          "position": [
+            -1.4,
+            -0.42,
+            1.45
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m59-1000-sap",
+          "count": 1,
+          "position": [
+            -1.4,
+            0.42,
+            1.45
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4x1600lb-ap",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.8,
+      "source": "USAAF B-17G armored-deck / bunker load: 4 x AN-Mk 1 1,600 lb AP forged-steel bombs in the internal bay. TM 9-1980 / OP 1664.",
+      "stations": [
+        {
+          "store": "an-mk1-1600-ap",
+          "count": 1,
+          "position": [
+            0.65,
+            -0.4,
+            1.45
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-mk1-1600-ap",
+          "count": 1,
+          "position": [
+            0.65,
+            0.4,
+            1.45
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-mk1-1600-ap",
+          "count": 1,
+          "position": [
+            -1.05,
+            -0.4,
+            1.45
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-mk1-1600-ap",
+          "count": 1,
+          "position": [
+            -1.05,
+            0.4,
+            1.45
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "24x100lb-M47-inc",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.3,
+      "source": "USAAF B-17G incendiary load: 24 x AN-M47 100 lb class PT-1 gelled oil incendiary bombs in two columns across upper/lower bay tiers. TM 9-1980.",
+      "stations": [
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            1.15,
+            -0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            1.15,
+            0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            0.63,
+            -0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            0.63,
+            0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            0.11,
+            -0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            0.11,
+            0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -0.41,
+            -0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -0.41,
+            0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -0.93,
+            -0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -0.93,
+            0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -1.45,
+            -0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -1.45,
+            0.42,
+            1.15
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            1.15,
+            -0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            1.15,
+            0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            0.63,
+            -0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            0.63,
+            0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            0.11,
+            -0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            0.11,
+            0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -0.41,
+            -0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -0.41,
+            0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -0.93,
+            -0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -0.93,
+            0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -1.45,
+            -0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "an-m47-100-inc",
+          "count": 1,
+          "position": [
+            -1.45,
+            0.42,
+            1.65
+          ],
+          "internal": true,
+          "rackStyle": "us-bay-shackle",
+          "bayGroup": "fuselage-bay",
+          "orientation": "horizontal"
         }
       ]
     }

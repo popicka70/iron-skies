@@ -1,0 +1,65 @@
+{
+  "aircraftId": "b26b",
+  "sight": "NordenM9",
+  "secondarySight": "ReflectorDive",
+  "sightVariantId": "norden-m9",
+  "secondarySightVariantId": "n-3b",
+  "autopilot": "C1",
+  "defaultApproach": "medium-level",
+  "defaultFuze": "Instant",
+  "rackProfile": "us-bay-shackle",
+  "optics": {
+    "magnification": 2.0,
+    "fovDeg": 18.0,
+    "maxForwardDeg": 75.0,
+    "trailMaxMrad": 230.0
+  },
+  "station": {
+    "eyeBody": [
+      6.15,
+      0.0,
+      -0.06
+    ],
+    "lookDirBody": [
+      0.82,
+      0.0,
+      0.57
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": [
+      6.65,
+      0.0,
+      -0.02
+    ],
+    "isGlazedNose": true,
+    "hasExteriorCutout": true,
+    "posture": "kneeling"
+  },
+  "bombBay": {
+    "style": "Clamshell",
+    "zMin": -1.85,
+    "zMax": 1.85,
+    "halfWidth": 0.95,
+    "bottomY": -1.85,
+    "topY": -0.7,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#a8adac",
+    "exteriorColor": "#707068",
+    "transitSeconds": 5.0,
+    "openDragAreaM2": 0.75,
+    "pitchMomentCue": -0.008,
+    "cameraPosLocal": [
+      0.0,
+      -1.05,
+      -1.55
+    ],
+    "cameraLookLocal": [
+      0.0,
+      -3.0,
+      0.3
+    ],
+    "cameraFovDeg": 64.0,
+    "wingCells": []
+  },
+  "diveBrakes": null
+}

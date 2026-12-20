@@ -1,0 +1,61 @@
+{
+  "aircraftId": "a20g",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "n-3b",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "low-level",
+  "defaultFuze": "LowLevel",
+  "rackProfile": "us-bay-shackle+us-pylon-b7",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 16.0,
+    "maxForwardDeg": 15.0,
+    "trailMaxMrad": 150.0
+  },
+  "station": {
+    "eyeBody": [
+      1.52,
+      0.0,
+      -1.12
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": {
+    "style": "Clamshell",
+    "zMin": -1.45,
+    "zMax": 1.05,
+    "halfWidth": 0.72,
+    "bottomY": -1.55,
+    "topY": -0.65,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#b2b8ba",
+    "exteriorColor": "#707068",
+    "transitSeconds": 4.0,
+    "openDragAreaM2": 0.55,
+    "pitchMomentCue": -0.006,
+    "cameraPosLocal": [
+      0.0,
+      -0.95,
+      -1.2
+    ],
+    "cameraLookLocal": [
+      0.0,
+      -2.75,
+      0.1
+    ],
+    "cameraFovDeg": 62.0,
+    "wingCells": []
+  },
+  "diveBrakes": null
+}

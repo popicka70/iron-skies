@@ -1,0 +1,61 @@
+{
+  "aircraftId": "mosquito-fb6",
+  "sight": "ReflectorDive",
+  "secondarySight": "None",
+  "sightVariantId": "mk2-star",
+  "secondarySightVariantId": null,
+  "autopilot": "None",
+  "defaultApproach": "low-level",
+  "defaultFuze": "ShortDelay",
+  "rackProfile": "raf-bay-beam+raf-carrier+rp3-rail",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 16.0,
+    "maxForwardDeg": 15.0,
+    "trailMaxMrad": 150.0
+  },
+  "station": {
+    "eyeBody": [
+      0.905,
+      -0.238,
+      -0.85
+    ],
+    "lookDirBody": [
+      0.985,
+      0.0,
+      0.174
+    ],
+    "freeLookFovDeg": 60.0,
+    "opticalFlatBody": null,
+    "isGlazedNose": false,
+    "hasExteriorCutout": false,
+    "posture": "pilot"
+  },
+  "bombBay": {
+    "style": "Clamshell",
+    "zMin": 0.35,
+    "zMax": 1.85,
+    "halfWidth": 0.46,
+    "bottomY": -0.92,
+    "topY": -0.35,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#6a806c",
+    "exteriorColor": "#9b9f9f",
+    "transitSeconds": 3.0,
+    "openDragAreaM2": 0.35,
+    "pitchMomentCue": -0.005,
+    "cameraPosLocal": [
+      0.0,
+      -0.58,
+      0.52
+    ],
+    "cameraLookLocal": [
+      0.0,
+      -2.2,
+      1.35
+    ],
+    "cameraFovDeg": 60.0,
+    "wingCells": []
+  },
+  "diveBrakes": null
+}

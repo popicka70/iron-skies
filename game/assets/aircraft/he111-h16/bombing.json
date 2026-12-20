@@ -1,0 +1,65 @@
+{
+  "aircraftId": "he111-h16",
+  "sight": "Lotfe7",
+  "secondarySight": "None",
+  "sightVariantId": "lotfe-7c",
+  "secondarySightVariantId": null,
+  "autopilot": "KurssteuerungK4u",
+  "defaultApproach": "medium-level",
+  "defaultFuze": "Instant",
+  "rackProfile": "esac-250-ix+pvc-1006",
+  "optics": {
+    "magnification": 1.4,
+    "fovDeg": 35.0,
+    "maxForwardDeg": 70.0,
+    "trailMaxMrad": 300.0
+  },
+  "station": {
+    "eyeBody": [
+      3.72,
+      0.22,
+      0.12
+    ],
+    "lookDirBody": [
+      0.5,
+      0.0,
+      0.87
+    ],
+    "freeLookFovDeg": 64.0,
+    "opticalFlatBody": [
+      3.88,
+      0.2,
+      0.76
+    ],
+    "isGlazedNose": true,
+    "hasExteriorCutout": true,
+    "posture": "prone-starboard"
+  },
+  "bombBay": {
+    "style": "VerticalCells",
+    "zMin": -1.65,
+    "zMax": 1.65,
+    "halfWidth": 0.72,
+    "bottomY": -1.65,
+    "topY": -0.4,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#767666",
+    "exteriorColor": "#1a1c1e",
+    "transitSeconds": 5.0,
+    "openDragAreaM2": 0.85,
+    "pitchMomentCue": -0.009,
+    "cameraPosLocal": [
+      0.0,
+      -0.82,
+      -1.38
+    ],
+    "cameraLookLocal": [
+      0.0,
+      -2.85,
+      0.25
+    ],
+    "cameraFovDeg": 64.0,
+    "wingCells": []
+  },
+  "diveBrakes": null
+}
