@@ -203,7 +203,7 @@ public static class ArmoredWindscreenOptics
             "spitfire-mk14" => new("spitfire-mk14", 1.5 * Inch, Glass, 0.0, 1.0, 56.8, Integral, Low),
             // AN 01-60JE-1 / AN 01-65BC-1A armour diagrams: 1½ in bullet-resistant glass.
             "p51d-25" => new("p51d-25", 1.5 * Inch, Glass, 0.0, 1.0, 60.4, Integral, High),
-            "p47b" => new("p47b", 1.5 * Inch, Glass, 0.0, 1.0, 41.9, Integral, High),
+            "p47b" => new("p47b", 1.5 * Inch, Glass, 0.0, 1.0, 60.7, Integral, High),
             "p47d-25" => new("p47d-25", 1.5 * Inch, Glass, 0.0, 1.0, 41.9, Integral, High),
             "typhoon-1b" => new("typhoon-1b", 1.5 * Inch, Glass, 0.0, 1.0, 52.1, Integral, Low),
             // 1.5 in + 0.25 in glass, 1.75 in total (Ovčáčík & Susa, Hawker Tempest).
