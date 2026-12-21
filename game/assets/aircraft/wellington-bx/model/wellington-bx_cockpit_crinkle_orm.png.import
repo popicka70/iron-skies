@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ba2346ccyqs8t"
-path="res://.godot/imported/wellington-bx_cockpit_wall_alb.png-ca9f2218b96cd7d6ed202e130d5a801b.ctex"
+uid="uid://dwfj1r0ljsbdu"
+path="res://.godot/imported/wellington-bx_cockpit_crinkle_orm.png-a2a2f8807fb42c256296a712c4042268.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "94e84b3965946309231f4011db1b3f9c"
+"md5": "69e23501aee3ee88c6e55840f74a7fba"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/wellington-bx/model/wellington-bx_cockpit_wall_alb.png"
-dest_files=["res://.godot/imported/wellington-bx_cockpit_wall_alb.png-ca9f2218b96cd7d6ed202e130d5a801b.ctex"]
+source_file="res://assets/aircraft/wellington-bx/model/wellington-bx_cockpit_crinkle_orm.png"
+dest_files=["res://.godot/imported/wellington-bx_cockpit_crinkle_orm.png-a2a2f8807fb42c256296a712c4042268.ctex"]
 
 [params]
 
