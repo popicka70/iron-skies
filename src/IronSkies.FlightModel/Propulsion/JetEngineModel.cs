@@ -120,6 +120,7 @@ public sealed class JetEngineModel : IEngineModel
     public bool Feathered { get; set; }
     public bool Windmilling => false;
     public bool IsJet => true;
+    public bool IsRocket => false;
     public bool SelfSeized => _selfSeized;
     public bool FlamedOut => _flamedOut;
     public int SuperchargerStageIndex => 0;

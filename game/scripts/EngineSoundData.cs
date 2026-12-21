@@ -36,6 +36,8 @@ internal sealed class EngineSoundData
     public int CompressorBlades { get; init; }
     public int TurbineBlades { get; init; }
     public bool IsJet => Layout == "jet";
+    public bool IsRocket => Layout == "rocket";
+    public bool IsDirectThrust => IsJet || IsRocket;
 
     public static EngineSoundData?[] Parse(string json, int engineCount)
     {
@@ -73,13 +75,19 @@ internal sealed class EngineSoundData
         int expected = Layout switch
         {
             "v12" => 12, "h24" => 24, "radial9" => 9, "radial14" => 14, "radial18" => 18,
-            "inline" => Cylinders, "jet" => 0, _ => -1,
+            "inline" => Cylinders, "jet" or "rocket" => 0, _ => -1,
         };
         if (IsJet)
         {
             if (Cylinders != 0 || CompressorStages <= 0 || TurbineStages <= 0
                 || CompressorBlades is < 1 or > 150 || TurbineBlades is < 1 or > 150)
                 throw new InvalidDataException("Invalid jet stage or blade count.");
+            return;
+        }
+        if (IsRocket)
+        {
+            if (Cylinders != 0)
+                throw new InvalidDataException("Rocket layout must declare cylinders = 0.");
             return;
         }
 

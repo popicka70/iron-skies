@@ -26,14 +26,19 @@ public sealed class EngineDefinition
     public required string Id { get; init; }
 
     /// <summary>
-    /// Engine type: <c>"piston"</c> (default, the pre-S3 model) or <c>"jet"</c> (turbojet,
-    /// spec 0011 S3). An absent type is <c>"piston"</c>, so every existing aircraft is
-    /// byte-identical.
+    /// Engine type: <c>"piston"</c> (default, the pre-S3 model), <c>"jet"</c> (turbojet,
+    /// spec 0011 S3), or <c>"rocket"</c> (liquid-fuel bipropellant rocket, HWK 109-509 class).
     /// </summary>
     public string Type { get; init; } = "piston";
 
     /// <summary>True when this is a turbojet (selects <see cref="JetEngineModel"/>).</summary>
     public bool IsJet => string.Equals(Type, "jet", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True when this is a liquid-fuel rocket engine (selects <see cref="RocketEngineModel"/>).</summary>
+    public bool IsRocket => string.Equals(Type, "rocket", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>True for direct-thrust non-propeller engines (turbojet or rocket).</summary>
+    public bool IsDirectThrust => IsJet || IsRocket;
 
     /// <summary>Engine/propeller position in body axes (+X forward, +Y right, +Z down), metres from the CoG.</summary>
     public Vec3 PositionBody { get; init; }
@@ -107,6 +112,18 @@ public sealed class EngineDefinition
     /// 0.5 is the original first-order estimate, so an absent key is unchanged.
     /// </summary>
     public double JetRamThrustSlope { get; init; } = 0.5;
+
+    /// <summary>Minimum throttled rocket chamber fraction (default 0.09 ~ HWK 109-509 cruise idle).</summary>
+    public double RocketMinThrustFraction { get; init; } = 0.09;
+
+    /// <summary>Throttle fraction below which the rocket shuts off cleanly for unpowered gliding.</summary>
+    public double RocketCutoffThrottle { get; init; } = 0.04;
+
+    /// <summary>Fractional nozzle thrust rise from sea level to vacuum (default 0.08 = +8%).</summary>
+    public double RocketVacuumThrustGain { get; init; } = 0.08;
+
+    /// <summary>Turbopump first-order thrust response time constant in seconds (default 0.5 s).</summary>
+    public double RocketLagSeconds { get; init; } = 0.5;
 
     /// <summary>
     /// Fastest throttle advance (fraction/second) a turbojet accepts below the stall
@@ -302,10 +319,20 @@ public sealed class EngineDefinition
         }
 
         if (!string.Equals(Type, "piston", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(Type, "jet", StringComparison.OrdinalIgnoreCase))
+            && !string.Equals(Type, "jet", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(Type, "rocket", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                $"{aircraftId}: engine '{Id}' type must be 'piston' or 'jet'.");
+                $"{aircraftId}: engine '{Id}' type must be 'piston', 'jet', or 'rocket'.");
+        }
+
+        if (!double.IsFinite(RocketMinThrustFraction) || RocketMinThrustFraction < 0.0 || RocketMinThrustFraction > 1.0
+            || !double.IsFinite(RocketCutoffThrottle) || RocketCutoffThrottle < 0.0 || RocketCutoffThrottle >= 0.5
+            || !double.IsFinite(RocketVacuumThrustGain) || RocketVacuumThrustGain < 0.0 || RocketVacuumThrustGain > 0.5
+            || !double.IsFinite(RocketLagSeconds) || RocketLagSeconds < 0.0 || RocketLagSeconds > 10.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: engine '{Id}' has invalid rocket propulsion parameters.");
         }
 
         if (JetThrustAltitudeExponent <= 0.0 || JetThrustAltitudeExponent > 2.0

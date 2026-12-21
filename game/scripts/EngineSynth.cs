@@ -28,7 +28,7 @@ internal sealed class EngineSynth
         for (int i = 0; i < data.Length; i++)
         {
             _voices[i] = new Voice(data[i], diameters[i], pans[i], ratedRpms[i], i, data.Length, roarEnabled);
-            _limitRoarMix |= roarEnabled && data[i] is { IsJet: false, OutletCount: > 0 };
+            _limitRoarMix |= roarEnabled && data[i] is { IsDirectThrust: false, OutletCount: > 0 };
         }
     }
 
@@ -112,7 +112,7 @@ internal sealed class EngineSynth
         private readonly EngineSoundData? _data;
         private readonly float[]? _soft, _hard;
         private readonly double _diameter, _ratedRpm, _detune, _size, _exhaust, _resonance, _radius2, _feed;
-        private readonly bool _exposedTwinRow, _isJet;
+        private readonly bool _exposedTwinRow, _isJet, _isRocket;
         private readonly bool _hasRoar;
         private readonly double _blowdown, _roarAreaScale;
         private uint _random;
@@ -135,6 +135,7 @@ internal sealed class EngineSynth
         {
             _data = data;
             _isJet = data is { IsJet: true };
+            _isRocket = data is { IsRocket: true };
             _diameter = data is { DiameterM: > 0 } ? data.DiameterM : diameter;
             _ratedRpm = ratedRpm;
             _detune = count == 1 ? 1 : 1 + 0.006 * (index / (double)(count - 1) - 0.5);
@@ -143,7 +144,7 @@ internal sealed class EngineSynth
             _prop = Wrap(0.618034 * index);
             Left = Math.Sqrt(1 - pan);
             Right = Math.Sqrt(1 + pan);
-            if (data is null || _isJet)
+            if (data is null || _isJet || _isRocket)
                 return;
 
             (_soft, _hard) = BuildPulses(data);
@@ -203,6 +204,20 @@ internal sealed class EngineSynth
                 return;
             }
 
+            if (_isRocket)
+            {
+                double chamber = _ratedRpm > 0 ? Math.Clamp(_rpm / _ratedRpm, 0, 1.05) : 0;
+                double active = Math.Clamp(_rpm / 400.0, 0, 1);
+                _rotorStep = revs * 12.0 / Rate;
+                if (hasDoppler)
+                    _rotorStep *= doppler;
+                _rotorGain = 0.0085 * active * chamber * _burn * Audible(_rotorStep);
+                _rotorGain2 = 0.0;
+                // Heavy low-mid combustion roar + supersonic shear crackle when burning; silent when gliding.
+                _band = _burn * active * Math.Pow(chamber, 1.15) * (0.28 + 0.56 * _load);
+                _initialised = true;
+                return;
+            }
             if (_isJet)
             {
                 _rotorStep = revs * d.CompressorBlades / Rate;
@@ -308,7 +323,7 @@ internal sealed class EngineSynth
                 return 0;
             double white = Noise(ref _random);
             _lowNoise += 0.038 * (white - _lowNoise);
-            _fastNoise += (_isJet ? 0.19 : 0.39) * (white - _fastNoise);
+            _fastNoise += (_isJet ? 0.19 : _isRocket ? 0.34 : 0.39) * (white - _fastNoise);
             double noiseBand = _fastNoise - _lowNoise;
             if (_data is null)
             {
@@ -322,6 +337,12 @@ internal sealed class EngineSynth
             _rotor2 = Wrap(_rotor2 + _rotorStep2);
             _shaft = Wrap(_shaft + _shaftStep);
             double whine = _rotorGain * Sin(_rotor) + _rotorGain2 * Sin(_rotor2);
+            if (_isRocket)
+            {
+                double rumble = 1.65 * _lowNoise;
+                double crackle = 0.92 * noiseBand + 0.18 * white * Math.Abs(noiseBand);
+                return whine * 0.65 + _band * (rumble + crackle);
+            }
             if (_isJet)
             {
                 return whine * (0.91 + 0.09 * Sin(_shaft))

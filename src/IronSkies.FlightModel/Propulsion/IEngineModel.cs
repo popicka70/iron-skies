@@ -58,6 +58,9 @@ public interface IEngineModel
     /// <summary>True for the turbojet model (selects the thrust curve in <see cref="ThrustN"/>).</summary>
     bool IsJet { get; }
 
+    /// <summary>True for the liquid-fuel rocket model (no windmill drag when shut down).</summary>
+    bool IsRocket { get; }
+
     /// <summary>True once the engine has seized itself from sustained overspeed/over-temperature.</summary>
     bool SelfSeized { get; }
 

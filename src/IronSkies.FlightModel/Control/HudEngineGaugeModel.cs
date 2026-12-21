@@ -297,7 +297,7 @@ public sealed class HudEngineGaugeModel
         for (int i = 0; i < n; i++)
         {
             EngineDefinition def = units[i];
-            bool isJet = def.IsJet;
+            bool isJet = def.IsDirectThrust;
             if (isJet)
             {
                 anyJet = true;

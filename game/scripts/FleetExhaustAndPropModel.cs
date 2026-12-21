@@ -8,7 +8,7 @@ namespace IronSkies.Game;
 /// Preserves <c>spitfire-mk9</c> bit-identically (exact Rotol 4-blade 1.642 m disc, shader
 /// defaults, Merlin 66 12-stub coordinates, dusk flame ramp, and 3.5 s start-up cough smoke).
 /// </summary>
-public static class FleetExhaustAndPropModel
+public static partial class FleetExhaustAndPropModel
 {
     public const int MaxEngines = 4;
     public const int MaxEmittersPerAircraft = 64;
@@ -33,6 +33,7 @@ public static class FleetExhaustAndPropModel
         RadialTurboWastegate = 5,
         InlineTurboWastegate = 6,
         AxialTurbojet = 7,
+        RocketPlume = 8,
     }
 
     public readonly record struct Vec3F(float X, float Y, float Z);
@@ -156,8 +157,7 @@ public static class FleetExhaustAndPropModel
     public static readonly RgbF JetHazeDark = new(0.34f, 0.36f, 0.38f);
     public static readonly RgbF JetHazeLight = new(0.54f, 0.55f, 0.56f);
 
-    // Measured Spitfire LF Mk IX Merlin 66 exhaust bore openings in Godot local coordinates (|X|, Y, Z).
-    // Preserved verbatim for 100% bit-identity.
+    // Measured Spitfire LF Mk IX Merlin 66 exhaust bores in Godot coords (|X|, Y, Z).
     public static readonly (float AbsX, float Y, float Z)[] SpitfireExhaustStubs =
     {
         (0.390f, 0.362f, -3.242f),

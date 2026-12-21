@@ -517,7 +517,7 @@ public static class FleetContrailModel
         double power = index < enginePowerWatts.Length ? enginePowerWatts[index] : 0.0;
         bool inactive = index < engineInactive.Length && engineInactive[index];
         return ComputeEngineContrailIntensity(
-            engine.IsJet,
+            engine.IsDirectThrust,
             engine.IdleRpm,
             engine.MaxRpm,
             rpm,
@@ -545,7 +545,7 @@ public static class FleetContrailModel
         }
 
         // Wing-mounted nacelle or turbojet pod: exhaust exits aft of the nacelle/nozzle.
-        double aftOffset = engine.IsJet
+        double aftOffset = engine.IsDirectThrust
             ? 2.40
             : DeterministicMath.Clamp(meanChord * 0.85, 2.20, 3.60);
         return new Vec3(pos.X - aftOffset, pos.Y, pos.Z);

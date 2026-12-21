@@ -92,10 +92,10 @@ public static class AirborneSpawnTrimmer
         EngineDefinition[] engines = d.EngineUnits;
         for (int i = 0; i < engines.Length; i++)
         {
-            if (engines[i].IsJet)
+            if (engines[i].IsDirectThrust)
             {
                 hasJet = true;
-                if (engines[i].JetFlameoutThrottleRatePerSec > 0.0)
+                if (engines[i].IsJet && engines[i].JetFlameoutThrottleRatePerSec > 0.0)
                 {
                     minJetFlameoutRate = DeterministicMath.Min(
                         minJetFlameoutRate, engines[i].JetFlameoutThrottleRatePerSec);
@@ -738,6 +738,12 @@ public static class AirborneSpawnTrimmer
                     : DeterministicMath.Pow(atm.DensityRatio, exponent);
                 double machFactor = DeterministicMath.Max(0.0, 1.0 - eng.JetRamThrustSlope * mach);
                 total += eng.MaxStaticThrustN * altFactor * machFactor;
+            }
+            else if (eng.IsRocket)
+            {
+                double pressureRatio = DeterministicMath.Clamp(atm.PressurePa / 101325.0, 0.0, 1.0);
+                double vacGain = 1.0 + eng.RocketVacuumThrustGain * (1.0 - pressureRatio);
+                total += eng.MaxStaticThrustN * vacGain;
             }
             else
             {

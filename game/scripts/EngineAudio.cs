@@ -144,7 +144,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             var shifts = new double[engines.Length];
             for (int i = 0; i < engines.Length; i++)
             {
-                if (data[i] is { } sound && sound.IsJet != engines[i].IsJet)
+                if (data[i] is { } sound && (sound.IsJet != engines[i].IsJet || sound.IsRocket != engines[i].IsRocket))
                     throw new InvalidDataException($"engineSound layout does not match engine {engines[i].Id}.");
                 diameters[i] = engines[i].PropellerDiameterM;
                 pans[i] = Math.Clamp(engines[i].PositionBody.Y / 13, -0.55, 0.55);
@@ -403,7 +403,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             EngineDefinition engine = _engines[0];
             double maxMap = Math.Max(engine.MaxManifoldPressureInHg, engine.TakeoffManifoldPressureInHg);
             double manifold = sim.EngineManifoldPressureAt(0);
-            double load = maxMap > 12 && _soundData[0] is { IsJet: false }
+            double load = maxMap > 12 && _soundData[0] is { IsDirectThrust: false }
                 ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                 : throttle;
             bool burning = !sim.EngineFailedAt(0) && !sim.EngineFlamedOutAt(0)
@@ -458,7 +458,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
             EngineDefinition eng = _engines[i];
             double maxMap = Math.Max(eng.MaxManifoldPressureInHg, eng.TakeoffManifoldPressureInHg);
             double manifold = sim.EngineManifoldPressureAt(i);
-            double load = maxMap > 12 && _soundData[i] is { IsJet: false }
+            double load = maxMap > 12 && _soundData[i] is { IsDirectThrust: false }
                 ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                 : throttle;
             bool burning = !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)
@@ -571,7 +571,7 @@ public sealed partial class EngineAudio : AudioStreamPlayer
                 var engine = _engines![i];
                 double maxMap = Math.Max(engine.MaxManifoldPressureInHg, engine.TakeoffManifoldPressureInHg);
                 double manifold = sim.EngineManifoldPressureAt(i);
-                double load = maxMap > 12 && _soundData![i] is { IsJet: false }
+                double load = maxMap > 12 && _soundData![i] is { IsDirectThrust: false }
                     ? Math.Clamp((manifold - 12) / (maxMap - 12), 0, 1)
                     : throttle;
                 bool burning = !sim.EngineFailedAt(i) && !sim.EngineFlamedOutAt(i)

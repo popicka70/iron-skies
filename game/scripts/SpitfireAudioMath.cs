@@ -330,7 +330,7 @@ public static class SpitfireAudioMath
 
         EngineDefinition[] engines = aircraft.EngineUnits;
         int engineCount = Math.Max(1, engines.Length);
-        bool isJet = engines.Length > 0 && engines[0].IsJet;
+        bool isJet = engines.Length > 0 && engines[0].IsDirectThrust;
 
         // Retractable vs fixed undercarriage: fixed gear uses sentinel travel >= 120 s (e.g. ju52-3m = 999 s) or <= 0.
         bool hasRetractableGear = double.IsFinite(aircraft.GearTravelSeconds)

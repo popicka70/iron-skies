@@ -203,7 +203,7 @@ public sealed class AirframeContactModel
         int propCount = 0;
         for (int i = 0; i < engines.Length; i++)
         {
-            if (!engines[i].IsJet && engines[i].PropellerDiameterM > 0.0)
+            if (!engines[i].IsDirectThrust && engines[i].PropellerDiameterM > 0.0)
             {
                 propCount++;
             }
@@ -239,7 +239,7 @@ public sealed class AirframeContactModel
         for (int i = 0; i < engines.Length; i++)
         {
             EngineDefinition eng = engines[i];
-            if (eng.IsJet || eng.PropellerDiameterM <= 0.0)
+            if (eng.IsDirectThrust || eng.PropellerDiameterM <= 0.0)
             {
                 continue;
             }

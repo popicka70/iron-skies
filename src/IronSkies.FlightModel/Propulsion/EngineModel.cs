@@ -69,6 +69,9 @@ public sealed class EngineModel : IEngineModel
     /// <summary>Piston engines are never the turbojet model.</summary>
     public bool IsJet => false;
 
+    /// <summary>Piston engines are never the rocket model.</summary>
+    public bool IsRocket => false;
+
     /// <summary>True once coolant or oil loss caused fatal thermal seizure (ADR-0020).</summary>
     public bool SelfSeized => _selfSeized;
 
