@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c54xbjhwcxpiv"
-path="res://.godot/imported/ho229-v3_cockpit_leather_alb.png-631d90e95ac00609a86b1166592c12dc.ctex"
+uid="uid://f0djqkg0exrp"
+path="res://.godot/imported/ho229-v3_cockpit_crinkle_orm.png-56f2db5f4e2de6887387c741299b5588.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9d29ca4df5bc8a78377f44fae417ad09"
+"md5": "7925ea23de0d8ee82b5f9c09929cc8b6"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/ho229-v3/model/ho229-v3_cockpit_leather_alb.png"
-dest_files=["res://.godot/imported/ho229-v3_cockpit_leather_alb.png-631d90e95ac00609a86b1166592c12dc.ctex"]
+source_file="res://assets/aircraft/ho229-v3/model/ho229-v3_cockpit_crinkle_orm.png"
+dest_files=["res://.godot/imported/ho229-v3_cockpit_crinkle_orm.png-56f2db5f4e2de6887387c741299b5588.ctex"]
 
 [params]
 

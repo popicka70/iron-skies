@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dilqgowp7lsla"
-path="res://.godot/imported/ho229-v3_cockpit_cockpit_atlas.png-4c0f024e964afa327d9541245ba71715.ctex"
+uid="uid://cjlw20wyo3kw6"
+path="res://.godot/imported/ho229-v3_cockpit_truss_nrm.png-95ab7b5f4c0101adad2ce2ec3a83f91a.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "971b764915d1e96288c5e3c6474fb305"
+"md5": "bdb5da05b706580c9c29a90a47af2b84"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/ho229-v3/model/ho229-v3_cockpit_cockpit_atlas.png"
-dest_files=["res://.godot/imported/ho229-v3_cockpit_cockpit_atlas.png-4c0f024e964afa327d9541245ba71715.ctex"]
+source_file="res://assets/aircraft/ho229-v3/model/ho229-v3_cockpit_truss_nrm.png"
+dest_files=["res://.godot/imported/ho229-v3_cockpit_truss_nrm.png-95ab7b5f4c0101adad2ce2ec3a83f91a.ctex"]
 
 [params]
 

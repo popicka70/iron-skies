@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnstiq5xv60a3"
-path="res://.godot/imported/ho229-v3_cockpit_wall_alb.png-b869dff6b4b01ba9e45abcd7c18b0796.ctex"
+uid="uid://dne42y451nb70"
+path="res://.godot/imported/ho229-v3_cockpit_plywood_nrm.png-231a97bfd97a4717c5bbaf30ff07b551.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "25c72c45bd5a42733f411f82a3ffc808"
+"md5": "fd833cfacca3ed6bf727b6d71a4535ba"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/ho229-v3/model/ho229-v3_cockpit_wall_alb.png"
-dest_files=["res://.godot/imported/ho229-v3_cockpit_wall_alb.png-b869dff6b4b01ba9e45abcd7c18b0796.ctex"]
+source_file="res://assets/aircraft/ho229-v3/model/ho229-v3_cockpit_plywood_nrm.png"
+dest_files=["res://.godot/imported/ho229-v3_cockpit_plywood_nrm.png-231a97bfd97a4717c5bbaf30ff07b551.ctex"]
 
 [params]
 
