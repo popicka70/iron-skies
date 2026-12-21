@@ -27,6 +27,7 @@ public sealed partial class NetworkServer
     {
         BombingSpec? spec = StoreCatalog.LoadBombingSpec(definition.Id);
         sim.ConfigureBombing(spec);
+        sim.SetGearAndFlaps(0.0, 0.0);
         _bombingStates[playerId] = new BombingPeerNetState
         {
             LastSequence = 0,

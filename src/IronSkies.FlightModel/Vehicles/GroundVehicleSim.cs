@@ -14,8 +14,14 @@ public struct GroundVehicleInstance
     public int LeaderIndex; // -1 if convoy leader
     public int EdgeIndex;
     public double ArcS;
+    public double EastM;
+    public double NorthM;
     public double LateralOffsetM;
     public double TargetLateralOffsetM;
+    public double TargetScatterArcS;
+    public bool ScatterTargetSet;
+    public double SteerAngleRad;
+    public double YawRateRadS;
     public double SpeedMs;
     public double TargetSpeedMs;
     public double DesiredSpacingM;
@@ -40,6 +46,13 @@ public sealed class GroundVehicleSim
     public const int CombatSubTicks = 8;    // 240 Hz / 8  = 30 Hz
     public const double SimStepDt = 1.0 / 240.0;
     public const int MaxHazardEvents = 64;
+    public const double GravityMs2 = 9.80665;
+    public const double MaxWheelSteerRad = 0.56;       // ~32 deg front wheel lock
+    public const double MaxSteerRateRadS = 1.65;       // steering wheel slew rate limit
+    public const double RoadLateralGripG = 0.62;
+    public const double OffRoadLateralGripG = 0.42;
+    public const double RoadRollingResistance = 0.025;
+    public const double OffRoadRollingResistance = 0.085;
 
     private readonly GroundVehicleCatalog _catalog;
     private readonly GroundVehicleInstance[] _vehicles;
@@ -90,6 +103,12 @@ public sealed class GroundVehicleSim
         }
 
         VehicleArchetype arch = _catalog.GetAt(archIdx);
+        RoadEdgeSpan edge = _edges[startEdgeIndex];
+        double len = edge.LengthM;
+        double clampedArc = DeterministicMath.Clamp(startArcS, 0.0, len);
+        double t = len > 1e-6 ? clampedArc / len : 0.0;
+        double dx = len > 1e-6 ? (edge.EndEastM - edge.StartEastM) / len : 1.0;
+        double dy = len > 1e-6 ? (edge.EndNorthM - edge.StartNorthM) / len : 0.0;
         double clampedSpeed = DeterministicMath.Clamp(cruiseSpeedMs, 0.0, arch.MaxSpeedMs);
         int idx = _vehicleCount++;
         _vehicles[idx] = new GroundVehicleInstance
@@ -99,9 +118,16 @@ public sealed class GroundVehicleSim
             ArchetypeIndex = archIdx,
             LeaderIndex = leaderIndex,
             EdgeIndex = startEdgeIndex,
-            ArcS = startArcS,
+            ArcS = clampedArc,
+            EastM = edge.StartEastM + (edge.EndEastM - edge.StartEastM) * t,
+            NorthM = edge.StartNorthM + (edge.EndNorthM - edge.StartNorthM) * t,
             LateralOffsetM = 0.0,
             TargetLateralOffsetM = 0.0,
+            TargetScatterArcS = clampedArc,
+            ScatterTargetSet = false,
+            SteerAngleRad = 0.0,
+            YawRateRadS = 0.0,
+            YawRad = DeterministicMath.Atan2(dy, dx),
             SpeedMs = clampedSpeed,
             TargetSpeedMs = clampedSpeed,
             DesiredSpacingM = desiredSpacingM,
@@ -135,6 +161,7 @@ public sealed class GroundVehicleSim
         {
             v.AlertState = VehicleAlertState.UnderAttackHalted;
             v.TargetLateralOffsetM = 0.0;
+            v.ScatterTargetSet = false;
         }
         else
         {
@@ -143,6 +170,11 @@ public sealed class GroundVehicleSim
             double offset = 12.0 + rng.NextDouble() * 23.0; // +/- 12..35 m onto verges
             v.AlertState = VehicleAlertState.UnderAttackScattering;
             v.TargetLateralOffsetM = sign * offset;
+            double edgeLen = _edges[v.EdgeIndex].LengthM;
+            double maxArc = DeterministicMath.Max(0.0, edgeLen - 4.0);
+            // Steer forward along a natural emergency curve off the road shoulder onto the verge.
+            v.TargetScatterArcS = DeterministicMath.Clamp(v.ArcS + 14.0 + offset * 0.55, 0.0, maxArc);
+            v.ScatterTargetSet = true;
         }
     }
 
@@ -297,27 +329,79 @@ public sealed class GroundVehicleSim
 
         if (!v.Damage.CanMove)
         {
-            double brakeDecel = DeterministicMath.Max(4.0, arch.MaxBrakeDecelMs2);
+            double brakeDecel = DeterministicMath.Max(6.5, arch.MaxBrakeDecelMs2);
             v.SpeedMs = DeterministicMath.Max(0.0, v.SpeedMs - brakeDecel * dt);
-            v.ArcS += v.SpeedMs * dt;
+            v.YawRateRadS = 0.0;
+            double coastFwdE = DeterministicMath.Cos(v.YawRad);
+            double coastFwdN = DeterministicMath.Sin(v.YawRad);
+            v.EastM += coastFwdE * v.SpeedMs * dt;
+            v.NorthM += coastFwdN * v.SpeedMs * dt;
+            ProjectOntoRoadAndAdvanceEdge(ref v, segmentedDamage);
             UpdatePose(ref v, ground, water);
             return;
         }
 
-        double edgeLen = _edges[v.EdgeIndex].LengthM;
-        double desiredSpeed = DeterministicMath.Min(v.TargetSpeedMs, _edges[v.EdgeIndex].SpeedLimitMs);
+        RoadEdgeSpan curEdge = _edges[v.EdgeIndex];
+        double edgeLen = curEdge.LengthM;
+        double desiredSpeed = DeterministicMath.Min(v.TargetSpeedMs, curEdge.SpeedLimitMs);
+        double wheelbase = DeterministicMath.Clamp(arch.LengthM * 0.60, 2.2, 5.2);
+        bool isTracked = arch.Category is VehicleCategory.LightTank
+            or VehicleCategory.MediumTank
+            or VehicleCategory.HeavyTank
+            or VehicleCategory.Spaa;
+        bool offRoad = DeterministicMath.Abs(v.LateralOffsetM) > 3.5;
+        double latGripG = offRoad ? OffRoadLateralGripG : RoadLateralGripG;
+        double maxLatAccel = latGripG * GravityMs2;
 
-        // Tactical air-attack reaction: soft vehicles brake + scatter laterally; armoured halt.
+        // Pure-pursuit target point in world ENU.
+        double targetE;
+        double targetN;
         if (v.AlertState == VehicleAlertState.UnderAttackHalted)
         {
             desiredSpeed = 0.0;
+            targetE = v.EastM + DeterministicMath.Cos(v.YawRad) * 10.0;
+            targetN = v.NorthM + DeterministicMath.Sin(v.YawRad) * 10.0;
         }
         else if (v.AlertState == VehicleAlertState.UnderAttackScattering)
         {
-            double latErr = v.TargetLateralOffsetM - v.LateralOffsetM;
-            double latStep = DeterministicMath.Clamp(latErr, -4.5 * dt, 4.5 * dt);
-            v.LateralOffsetM += latStep;
-            desiredSpeed = DeterministicMath.Abs(latErr) < 0.8 ? 0.0 : DeterministicMath.Min(desiredSpeed, 5.5);
+            if (!v.ScatterTargetSet)
+            {
+                double maxArc = DeterministicMath.Max(0.0, edgeLen - 4.0);
+                v.TargetScatterArcS = DeterministicMath.Clamp(
+                    v.ArcS + 14.0 + DeterministicMath.Abs(v.TargetLateralOffsetM) * 0.55, 0.0, maxArc);
+                v.ScatterTargetSet = true;
+            }
+
+            ComputeRoadPoint(curEdge, v.TargetScatterArcS, v.TargetLateralOffsetM, out targetE, out targetN);
+            double remE = targetE - v.EastM;
+            double remN = targetN - v.NorthM;
+            double remDist = DeterministicMath.Sqrt(remE * remE + remN * remN);
+            if (remDist < 2.0)
+            {
+                desiredSpeed = 0.0;
+            }
+            else
+            {
+                double scatterCap = offRoad ? 9.5 : 10.5;
+                if (remDist < 6.0)
+                {
+                    scatterCap = DeterministicMath.Min(scatterCap, remDist * 1.4);
+                }
+
+                desiredSpeed = DeterministicMath.Min(DeterministicMath.Max(desiredSpeed, scatterCap), scatterCap);
+            }
+        }
+        else
+        {
+            double lookAhead = DeterministicMath.Clamp(6.0 + v.SpeedMs * 0.7, 6.0, 18.0);
+            if (v.ArcS + lookAhead > edgeLen && v.EdgeIndex + 1 < _edges.Length)
+            {
+                ComputeRoadPoint(_edges[v.EdgeIndex + 1], v.ArcS + lookAhead - edgeLen, 0.0, out targetE, out targetN);
+            }
+            else
+            {
+                ComputeRoadPoint(curEdge, DeterministicMath.Min(edgeLen, v.ArcS + lookAhead), 0.0, out targetE, out targetN);
+            }
         }
 
         // Check ADR-0023 collapsed bridge on current or next edge.
@@ -342,6 +426,9 @@ public sealed class GroundVehicleSim
                     v.Damage.Stage = VehicleDamageStage.Wrecked;
                     v.Damage.StructuralHp = 0.0;
                     v.SpeedMs = 0.0;
+                    v.YawRateRadS = 0.0;
+                    UpdatePose(ref v, ground, water);
+                    return;
                 }
             }
         }
@@ -364,67 +451,185 @@ public sealed class GroundVehicleSim
             }
         }
 
+        // Pure-pursuit Ackermann front-wheel steering angle with rate limiting.
+        double dTE = targetE - v.EastM;
+        double dTN = targetN - v.NorthM;
+        double lookDist = DeterministicMath.Sqrt(dTE * dTE + dTN * dTN);
+        double alpha = lookDist > 0.5 ? WrapAngle(DeterministicMath.Atan2(dTN, dTE) - v.YawRad) : 0.0;
+        double desiredSteer = 0.0;
+        if (v.AlertState != VehicleAlertState.UnderAttackHalted && desiredSpeed > 0.05)
+        {
+            desiredSteer = DeterministicMath.Clamp(
+                DeterministicMath.Atan2(2.0 * wheelbase * DeterministicMath.Sin(alpha), DeterministicMath.Max(lookDist, 2.5)),
+                -MaxWheelSteerRad,
+                MaxWheelSteerRad);
+        }
+
+        double maxSteerStep = MaxSteerRateRadS * dt;
+        v.SteerAngleRad += DeterministicMath.Clamp(desiredSteer - v.SteerAngleRad, -maxSteerStep, maxSteerStep);
+
+        // Cornering speed governance based on active front-wheel steer lock.
+        double tanSteerAbs = DeterministicMath.Abs(DeterministicMath.Sin(v.SteerAngleRad) / DeterministicMath.Max(0.2, DeterministicMath.Cos(v.SteerAngleRad)));
+        if (tanSteerAbs > 0.03 && !isTracked)
+        {
+            double turnRadius = wheelbase / tanSteerAbs;
+            double maxCornerSpeed = DeterministicMath.Sqrt(maxLatAccel * turnRadius);
+            if (v.AlertState == VehicleAlertState.UnderAttackScattering)
+            {
+                maxCornerSpeed = DeterministicMath.Max(maxCornerSpeed, 5.5);
+            }
+
+            desiredSpeed = DeterministicMath.Min(desiredSpeed, maxCornerSpeed);
+        }
+
+        // Longitudinal traction, rolling resistance, grade force, and grip-limited braking.
+        double cRr = offRoad ? OffRoadRollingResistance : RoadRollingResistance;
+        double gradeAccel = -GravityMs2 * DeterministicMath.Sin(v.PitchRad);
+        double rollDragAccel = cRr * GravityMs2;
         if (v.SpeedMs < desiredSpeed)
         {
-            v.SpeedMs = DeterministicMath.Min(desiredSpeed, v.SpeedMs + arch.MaxAccelMs2 * dt);
+            double availAccel = DeterministicMath.Max(0.4, arch.MaxAccelMs2 + gradeAccel - rollDragAccel);
+            v.SpeedMs = DeterministicMath.Min(desiredSpeed, v.SpeedMs + availAccel * dt);
         }
         else if (v.SpeedMs > desiredSpeed)
         {
-            v.SpeedMs = DeterministicMath.Max(desiredSpeed, v.SpeedMs - arch.MaxBrakeDecelMs2 * dt);
+            double maxBrake = DeterministicMath.Min(arch.MaxBrakeDecelMs2, maxLatAccel + 2.5) + rollDragAccel - gradeAccel;
+            double decel = DeterministicMath.Max(2.5, maxBrake);
+            v.SpeedMs = DeterministicMath.Max(desiredSpeed, v.SpeedMs - decel * dt);
         }
 
-        v.ArcS += v.SpeedMs * dt;
-        while (v.ArcS > _edges[v.EdgeIndex].LengthM)
+        if (v.SpeedMs < 0.0)
         {
-            v.ArcS -= _edges[v.EdgeIndex].LengthM;
-            if (v.EdgeIndex + 1 < _edges.Length)
-            {
-                int cand = v.EdgeIndex + 1;
-                if (segmentedDamage is not null && _edges[cand].BridgeStructureId != 0
-                    && segmentedDamage.TryGetSegmentedState(_edges[cand].BridgeStructureId, out SegmentedStructureSnapshot bs)
-                    && bs.HasAnyCollapsedSection)
-                {
-                    v.ArcS = _edges[v.EdgeIndex].LengthM;
-                    v.SpeedMs = 0.0;
-                    break;
-                }
+            v.SpeedMs = 0.0;
+        }
 
-                v.EdgeIndex = cand;
-            }
-            else
+        // Non-holonomic heading & position integration: motion strictly follows wheel direction.
+        double yawRate;
+        if (v.AlertState == VehicleAlertState.UnderAttackHalted)
+        {
+            yawRate = 0.0;
+        }
+        else if (isTracked)
+        {
+            yawRate = v.SpeedMs > 0.05 ? DeterministicMath.Clamp(alpha * 1.4, -0.65, 0.65) : 0.0;
+        }
+        else
+        {
+            double tanSteer = DeterministicMath.Sin(v.SteerAngleRad) / DeterministicMath.Max(0.2, DeterministicMath.Cos(v.SteerAngleRad));
+            double rawYawRate = (v.SpeedMs / wheelbase) * tanSteer;
+            double maxYawRate = maxLatAccel / DeterministicMath.Max(v.SpeedMs, 1.5);
+            yawRate = DeterministicMath.Clamp(rawYawRate, -maxYawRate, maxYawRate);
+        }
+
+        v.YawRateRadS = yawRate;
+        v.YawRad = WrapAngle(v.YawRad + yawRate * dt);
+
+        double fwdE = DeterministicMath.Cos(v.YawRad);
+        double fwdN = DeterministicMath.Sin(v.YawRad);
+        v.EastM += fwdE * v.SpeedMs * dt;
+        v.NorthM += fwdN * v.SpeedMs * dt;
+
+        ProjectOntoRoadAndAdvanceEdge(ref v, segmentedDamage);
+        UpdatePose(ref v, ground, water);
+    }
+
+    private void ProjectOntoRoadAndAdvanceEdge(ref GroundVehicleInstance v, ISegmentedDamageReader? segmentedDamage)
+    {
+        RoadEdgeSpan e = _edges[v.EdgeIndex];
+        double len = e.LengthM;
+        double dx = len > 1e-6 ? (e.EndEastM - e.StartEastM) / len : 1.0;
+        double dy = len > 1e-6 ? (e.EndNorthM - e.StartNorthM) / len : 0.0;
+        double rightE = dy;
+        double rightN = -dx;
+
+        double relE = v.EastM - e.StartEastM;
+        double relN = v.NorthM - e.StartNorthM;
+        double arc = relE * dx + relN * dy;
+        v.LateralOffsetM = relE * rightE + relN * rightN;
+
+        while (arc > len && v.EdgeIndex + 1 < _edges.Length)
+        {
+            int cand = v.EdgeIndex + 1;
+            if (segmentedDamage is not null && _edges[cand].BridgeStructureId != 0
+                && segmentedDamage.TryGetSegmentedState(_edges[cand].BridgeStructureId, out SegmentedStructureSnapshot bs)
+                && bs.HasAnyCollapsedSection)
             {
-                v.ArcS = _edges[v.EdgeIndex].LengthM;
+                arc = len;
                 v.SpeedMs = 0.0;
                 break;
             }
+
+            v.EdgeIndex = cand;
+            e = _edges[v.EdgeIndex];
+            len = e.LengthM;
+            dx = len > 1e-6 ? (e.EndEastM - e.StartEastM) / len : 1.0;
+            dy = len > 1e-6 ? (e.EndNorthM - e.StartNorthM) / len : 0.0;
+            rightE = dy;
+            rightN = -dx;
+            relE = v.EastM - e.StartEastM;
+            relN = v.NorthM - e.StartNorthM;
+            arc = relE * dx + relN * dy;
+            v.LateralOffsetM = relE * rightE + relN * rightN;
         }
 
-        UpdatePose(ref v, ground, water);
+        if (arc > len && v.EdgeIndex + 1 >= _edges.Length)
+        {
+            arc = len;
+            v.SpeedMs = 0.0;
+            v.EastM = e.EndEastM + rightE * v.LateralOffsetM;
+            v.NorthM = e.EndNorthM + rightN * v.LateralOffsetM;
+        }
+        else if (arc < 0.0)
+        {
+            arc = 0.0;
+        }
+
+        v.ArcS = arc;
     }
 
     private void UpdatePose(ref GroundVehicleInstance v, IGroundSurface ground, IWaterSurfaceProvider? water)
     {
         RoadEdgeSpan e = _edges[v.EdgeIndex];
         double len = e.LengthM;
-        double t = len > 1e-6 ? DeterministicMath.Clamp(v.ArcS / len, 0.0, 1.0) : 0.0;
+        double fwdE = DeterministicMath.Cos(v.YawRad);
+        double fwdN = DeterministicMath.Sin(v.YawRad);
+        double rightE = fwdN;
+        double rightN = -fwdE;
+
+        double east = v.EastM;
+        double north = v.NorthM;
+        double h = SampleDeckOrGround(east, north, e, len, ground, water);
+        double hF = SampleDeckOrGround(east + fwdE * 1.5, north + fwdN * 1.5, e, len, ground, water);
+        double hR = SampleDeckOrGround(east - fwdE * 1.5, north - fwdN * 1.5, e, len, ground, water);
+        double hLeft = SampleDeckOrGround(east - rightE * 1.0, north - rightN * 1.0, e, len, ground, water);
+        double hRight = SampleDeckOrGround(east + rightE * 1.0, north + rightN * 1.0, e, len, ground, water);
+
+        v.PitchRad = DeterministicMath.Atan2(hF - hR, 3.0);
+        double terrainRoll = DeterministicMath.Atan2(hLeft - hRight, 2.0);
+        double bodyRoll = DeterministicMath.Clamp(v.SpeedMs * v.YawRateRadS * 0.016, -0.10, 0.10);
+        v.RollRad = terrainRoll + bodyRoll;
+        v.WorldPosition = new Vec3(east, north, h);
+    }
+
+    private static void ComputeRoadPoint(in RoadEdgeSpan e, double arcS, double lateralOffsetM, out double east, out double north)
+    {
+        double len = e.LengthM;
+        double clampedArc = DeterministicMath.Clamp(arcS, 0.0, len);
+        double t = len > 1e-6 ? clampedArc / len : 0.0;
         double dx = len > 1e-6 ? (e.EndEastM - e.StartEastM) / len : 1.0;
         double dy = len > 1e-6 ? (e.EndNorthM - e.StartNorthM) / len : 0.0;
         double rightE = dy;
         double rightN = -dx;
+        east = e.StartEastM + (e.EndEastM - e.StartEastM) * t + rightE * lateralOffsetM;
+        north = e.StartNorthM + (e.EndNorthM - e.StartNorthM) * t + rightN * lateralOffsetM;
+    }
 
-        double east = e.StartEastM + (e.EndEastM - e.StartEastM) * t + rightE * v.LateralOffsetM;
-        double north = e.StartNorthM + (e.EndNorthM - e.StartNorthM) * t + rightN * v.LateralOffsetM;
-
-        double h = SampleDeckOrGround(east, north, e, len, ground, water);
-        double hF = SampleDeckOrGround(east + dx * 1.5, north + dy * 1.5, e, len, ground, water);
-        double hR = SampleDeckOrGround(east - dx * 1.5, north - dy * 1.5, e, len, ground, water);
-        double hLeft = SampleDeckOrGround(east - rightE * 1.0, north - rightN * 1.0, e, len, ground, water);
-        double hRight = SampleDeckOrGround(east + rightE * 1.0, north + rightN * 1.0, e, len, ground, water);
-
-        v.YawRad = DeterministicMath.Atan2(dy, dx);
-        v.PitchRad = DeterministicMath.Atan2(hF - hR, 3.0);
-        v.RollRad = DeterministicMath.Atan2(hLeft - hRight, 2.0);
-        v.WorldPosition = new Vec3(east, north, h);
+    private static double WrapAngle(double rad)
+    {
+        double twoPi = DeterministicMath.Pi * 2.0;
+        while (rad > DeterministicMath.Pi) rad -= twoPi;
+        while (rad < -DeterministicMath.Pi) rad += twoPi;
+        return rad;
     }
 
     private static double SampleDeckOrGround(

@@ -367,4 +367,92 @@ public sealed class GroundVehicleAndTrainTests
         Assert.True(totalEvents >= 1);
         Assert.True(sim.GetConsist(0).Cars[2].Damage.IsDestroyed);
     }
+
+    [Fact]
+    public void DerailmentSolver_HighPloughFrictionStopsCarsShortAndRollsOver()
+    {
+        var rng = new DeterministicRandom(0xDE4A_1101UL);
+        DerailedCarState car = default;
+        DerailmentSolver.BeginDerailment(
+            ref car,
+            worldEastM: 0.0,
+            worldNorthM: 0.0,
+            worldElevM: 0.0,
+            headingYawRad: 0.0,
+            pitchRad: 0.0,
+            speedMs: 20.0,
+            carIndexFromSplit: 0,
+            bridgeCollapse: false,
+            blastImpulse: 350.0,
+            ref rng);
+
+        double maxAbsRoll = 0.0;
+        double settledAtSec = -1.0;
+        const double dt = 0.05;
+        for (int i = 1; i <= 200; i++)
+        {
+            DerailmentSolver.Step(ref car, dt, FlatGround.Instance);
+            double r = DeterministicMath.Abs(car.RollRad);
+            if (r > maxAbsRoll) maxAbsRoll = r;
+            if (car.Resting && settledAtSec < 0.0)
+            {
+                settledAtSec = i * dt;
+            }
+        }
+
+        Assert.True(car.Resting, "Derailed railcar must settle into a resting carcass.");
+        Assert.InRange(settledAtSec, 0.5, 5.0);
+        Assert.InRange(DeterministicMath.Abs(car.OffsetEastM), 0.1, 25.0);
+        Assert.InRange(DeterministicMath.Abs(car.OffsetNorthM), 0.1, 12.0);
+        Assert.True(maxAbsRoll > 0.3, $"Expected visible rollover, got maxAbsRoll={maxAbsRoll:F3} rad");
+    }
+
+    [Fact]
+    public void GroundVehicleSim_BicycleSteeringFollowsWheelDirectionWithZeroSidewaysCrabbing()
+    {
+        GroundVehicleCatalog catalog = LoadFullCatalog();
+        var edges = new[]
+        {
+            new RoadEdgeSpan(1, 0.0, 0.0, 1000.0, 0.0, 18.0),
+        };
+        var sim = new GroundVehicleSim(catalog, edges);
+        int truck = sim.Spawn(1, "opel_blitz_36", 0, 100.0, 12.0, leaderIndex: -1, seed: 11);
+        sim.AlertAirAttack(truck);
+
+        double maxAbsSteer = 0.0;
+        double maxAbsYaw = 0.0;
+        double maxLatSlipMs = 0.0;
+        const double dt = 0.05;
+        for (int i = 0; i < 120; i++)
+        {
+            ref readonly GroundVehicleInstance before = ref sim.GetVehicleRef(truck);
+            double prevE = before.EastM;
+            double prevN = before.NorthM;
+            sim.StepFixed(dt, FlatGround.Instance);
+            ref readonly GroundVehicleInstance after = ref sim.GetVehicleRef(truck);
+
+            double absSteer = DeterministicMath.Abs(after.SteerAngleRad);
+            if (absSteer > maxAbsSteer) maxAbsSteer = absSteer;
+            Assert.True(absSteer <= GroundVehicleSim.MaxWheelSteerRad + 1e-6);
+            double absYaw = DeterministicMath.Abs(after.YawRad);
+            if (absYaw > maxAbsYaw) maxAbsYaw = absYaw;
+
+            if (after.SpeedMs > 0.2)
+            {
+                double vE = (after.EastM - prevE) / dt;
+                double vN = (after.NorthM - prevN) / dt;
+                double rightE = DeterministicMath.Sin(after.YawRad);
+                double rightN = -DeterministicMath.Cos(after.YawRad);
+                double latSlip = DeterministicMath.Abs(vE * rightE + vN * rightN);
+                if (latSlip > maxLatSlipMs) maxLatSlipMs = latSlip;
+                Assert.True(latSlip < 0.05, $"Truck crabbed sideways at {latSlip:F4} m/s");
+            }
+        }
+
+        ref readonly GroundVehicleInstance finalTruck = ref sim.GetVehicleRef(truck);
+        Assert.True(maxAbsSteer > 0.05, $"Expected front wheel steering, got maxAbsSteer={maxAbsSteer:F3}");
+        Assert.True(maxAbsYaw > 0.25, $"Expected heading turn off road, got maxAbsYaw={maxAbsYaw:F3}");
+        Assert.True(maxLatSlipMs < 0.05);
+        Assert.InRange(DeterministicMath.Abs(finalTruck.LateralOffsetM), 12.0, 35.0);
+    }
 }

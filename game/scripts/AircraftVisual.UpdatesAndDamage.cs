@@ -533,6 +533,15 @@ public sealed partial class AircraftVisual : Node3D
                 SetGearLeg(tail, gearDown, gearScale);
             }
         }
+        else if (_genericGearLods.Count > 0)
+        {
+            foreach (var (left, right, tail) in _genericGearLods)
+            {
+                SetGearLeg(left, gearDown, gearScale);
+                SetGearLeg(right, gearDown, gearScale);
+                SetGearLeg(tail, gearDown, gearScale);
+            }
+        }
         else
         {
             SetGearLeg(_gearMainLeft, gearDown, gearScale);

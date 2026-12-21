@@ -598,7 +598,24 @@ public sealed partial class AircraftVisual : Node3D
         {
             _cockpitInterior.Visible = false;
         }
+        if (_model is not null
+            && !_useShowcaseExterior
+            && _aircraftId is not ("b24j" or "halifax-b3" or "mosquito-fb6" or "me262-a1a"))
+        {
+            BindGenericGear(_model);
+        }
         RegisterBombBayCutaways();
+    }
+
+    private void BindGenericGear(Node3D model)
+    {
+        var left = model.FindChild("GearMainL", true, false) as Node3D;
+        var right = model.FindChild("GearMainR", true, false) as Node3D;
+        var tail = model.FindChild("GearTail", true, false) as Node3D;
+        if (left is not null || right is not null || tail is not null)
+        {
+            _genericGearLods.Add((left, right, tail));
+        }
     }
 
     private static ShaderMaterial GetOrCreateExteriorCanopyMaterial(string aircraftId)
@@ -800,6 +817,10 @@ public sealed partial class AircraftVisual : Node3D
             else if (_useShowcaseExterior)
             {
                 BindSpitfireExterior(lod);
+            }
+            else
+            {
+                BindGenericGear(lod);
             }
 
             if (_useFleetLivingExterior)

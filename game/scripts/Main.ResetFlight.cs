@@ -801,6 +801,7 @@ public partial class Main : Node3D
         _enginePanel.Bind(_definition);
         _enginePanel.SyncFrom(
             _sim, in _lastPlayerControls, GameSettings.HudScale, GetViewport().GetVisibleRect().Size);
+        _aircraft?.UpdateFrom(_sim, 0.0, _lastPlayerControls);
         _telemetryGraphPanel.Reset();
         _graphMaxFrameMs = 0.0;
         _graphLastFrameMs = 0.0;

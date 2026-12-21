@@ -673,7 +673,7 @@ public partial class Main : Node3D
             }
             case "convoy-strike":
             {
-                if (!_lwShowcaseConvoyAlerted && _lwShowcaseElapsedSec >= 3.5 && _groundVehicles is not null && _groundVehicles.Count > 0)
+                if (!_lwShowcaseConvoyAlerted && _lwShowcaseElapsedSec >= 2.0 && _groundVehicles is not null && _groundVehicles.Count > 0)
                 {
                     _lwShowcaseConvoyAlerted = true;
                     for (int i = 0; i < _groundVehicles.Count; i++)
@@ -682,7 +682,7 @@ public partial class Main : Node3D
                     }
                     GD.Print("[living-world-showcase] convoy alerted -> scattering onto verges");
                 }
-                if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 5.5 && _groundVehicles is not null && _groundVehicles.Count > 3)
+                if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 6.2 && _groundVehicles is not null && _groundVehicles.Count > 3)
                 {
                     _lwShowcasePrimaryTriggered = true;
                     Vec3 tankerPos = _groundVehicles.GetVehicleRef(3).WorldPosition;
@@ -691,7 +691,7 @@ public partial class Main : Node3D
                         tankerPos, 30.0, 280.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.ConcreteTarmac, FuelMassKg: 360.0), isEcef: false);
                     GD.Print($"[living-world-showcase] convoy tanker struck at E={tankerPos.X:F0} N={tankerPos.Y:F0}");
                 }
-                if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 6.8 && _groundVehicles is not null && _groundVehicles.Count > 6)
+                if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 7.4 && _groundVehicles is not null && _groundVehicles.Count > 6)
                 {
                     _lwShowcaseSecondaryTriggered = true;
                     Vec3 truckPos = _groundVehicles.GetVehicleRef(6).WorldPosition;
