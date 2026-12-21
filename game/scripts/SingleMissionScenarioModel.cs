@@ -490,6 +490,59 @@ public static class SingleMissionScenarioModel
     }
 
     /// <summary>
+    /// Computes an aircraft-appropriate airborne spawn speed (m/s) for a non-approach
+    /// single-player scenario. Turbojets spawn fast enough to keep axial compressors
+    /// cleanly above the 6,000 RPM stall zone, rockets spawn at interceptor speed, and
+    /// slower heavy bombers stay comfortably below their level Vmax so auto-trim never
+    /// pins throttle at 95%. Deterministic and zero-allocation.
+    /// </summary>
+    public static double ComputeAirborneSpawnSpeedMs(
+        SingleMissionScenarioSpec scenario,
+        AircraftDefinition definition)
+    {
+        double baseSpeed = scenario.CruiseSpeedMs > 10.0 ? scenario.CruiseSpeedMs : 120.0;
+        EngineDefinition[] units = definition.EngineUnits;
+        bool isJet = false;
+        bool isRocket = false;
+        double totalPowerW = 0.0;
+        for (int i = 0; i < units.Length; i++)
+        {
+            if (units[i].IsJet)
+            {
+                isJet = true;
+            }
+            else if (units[i].IsRocket)
+            {
+                isRocket = true;
+            }
+            else
+            {
+                totalPowerW += units[i].Gearbox?.PowerWattsAt(scenario.AltitudeAglMeters, 0.86)
+                    ?? units[i].EnginePower?.PowerWattsAt(scenario.AltitudeAglMeters)
+                    ?? units[i].MaxStaticThrustN * 120.0;
+            }
+        }
+
+        if (isJet)
+        {
+            return 180.0;
+        }
+
+        if (isRocket)
+        {
+            return scenario.Id == SingleMissionScenarioId.Strike ? 155.0 : 175.0;
+        }
+
+        double cd0 = DeterministicMath.Max(definition.Cd0, 0.015);
+        double area = DeterministicMath.Max(definition.WingAreaM2, 5.0);
+        double rho = scenario.AltitudeAglMeters > 1000.0 ? 1.058 : 1.190;
+        double vEstMax = System.Math.Cbrt(
+            DeterministicMath.Max((0.78 * totalPowerW) / (0.5 * rho * area * cd0), 1.0));
+        double safeCruiseCap = DeterministicMath.Max(ComputeApproachSpeedMs(definition) * 1.25, vEstMax * 0.82);
+        return DeterministicMath.Min(baseSpeed, safeCruiseCap);
+    }
+
+    /// <summary>
     /// Computes a stabilized final-approach spawn point <paramref name="distanceMeters"/> before
     /// the runway threshold at <paramref name="aglMeters"/> above <paramref name="groundHeightMeters"/>,
     /// aligned directly along <paramref name="headingRad"/> facing toward the runway.

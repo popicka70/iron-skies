@@ -613,14 +613,17 @@ internal sealed class FighterCockpit
             return;
         }
 
-        SetAngle("NeedleRpm", Linear(sim.EngineRpm, us || typhoon ? 0 : 500, _fit switch
-        {
-            Fit.Fw190 => 3000,
-            Fit.Fw190D9 => 3500,
-            Fit.Thunderbolt => 4500,
-            Fit.Typhoon => 4000,
-            _ => 3500,
-        }));
+        bool isRocket = sim.Definition.EngineUnits.Length > 0 && sim.Definition.EngineUnits[0].IsRocket;
+        SetAngle("NeedleRpm", isRocket
+            ? Linear(sim.EngineRpm, 0.0, Math.Max(1.0, sim.Definition.EngineUnits[0].MaxRpm))
+            : Linear(sim.EngineRpm, us || typhoon ? 0 : 500, _fit switch
+            {
+                Fit.Fw190 => 3000,
+                Fit.Fw190D9 => 3500,
+                Fit.Thunderbolt => 4500,
+                Fit.Typhoon => 4000,
+                _ => 3500,
+            }));
         // ata is absolute technical atmospheres (1 kgf/cm²), not gauge pressure.
         SetAngle("NeedleBoost", _fit switch
         {

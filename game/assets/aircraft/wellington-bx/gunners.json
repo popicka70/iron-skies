@@ -17,7 +17,7 @@
     },
     {
       "name": "tail",
-      "pivot": [-8.95, 0.0, -0.15],
+      "pivot": [-8.65, 0.0, -0.15],
       "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 1000, "damage": 2, "dispersion": 0.0045, "projectileMass": 0.0113 },
       "count": 4,
       "azimuth": [105, 255],
@@ -25,7 +25,7 @@
       "traverse": 48,
       "elevationRate": 43,
       "powered": true,
-      "crew": [-8.55, 0.0, -0.10],
+      "crew": [-8.30, 0.0, -0.10],
       "occlusion": [],
       "source": "Nash & Thompson FN.20 quad .303 powered tail turret."
     },

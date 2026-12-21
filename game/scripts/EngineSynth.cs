@@ -207,8 +207,11 @@ internal sealed class EngineSynth
             if (_isRocket)
             {
                 double chamber = _ratedRpm > 0 ? Math.Clamp(_rpm / _ratedRpm, 0, 1.05) : 0;
-                double active = Math.Clamp(_rpm / 400.0, 0, 1);
-                _rotorStep = revs * 12.0 / Rate;
+                // Rocket motors report chamber % (e.g. 0..100 for HWK 109-509A), so gate on chamber fraction,
+                // not raw RPM / 400 (which silently capped Komet audio at ~25% amplitude).
+                double active = Math.Clamp(chamber / 0.05, 0, 1);
+                double pumpRevs = (_ratedRpm > 500.0 ? _rpm : chamber * 16000.0) / 60.0;
+                _rotorStep = pumpRevs * 12.0 / Rate;
                 if (hasDoppler)
                     _rotorStep *= doppler;
                 _rotorGain = 0.0085 * active * chamber * _burn * Audible(_rotorStep);

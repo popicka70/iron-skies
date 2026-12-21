@@ -62,6 +62,7 @@ public sealed class JetEngineModel : IEngineModel
     private const double IdleEgtC = 400.0;
     private const double MaxEgtC = 800.0;
     private const double MaxContinuousEgtC = 750.0;
+    private const double EgtTauSeconds = 7.0;        // combustor + turbine thermal soak lag
     private const double AbuseGraceSeconds = 60.0;
 
     // --- fuel ---
@@ -222,8 +223,14 @@ public sealed class JetEngineModel : IEngineModel
             + (_config.MaxRpm - _config.IdleRpm) * throttle * PowerScale;
         SpoolToward(targetRpm, dt);
 
-        double egtTarget = IdleEgtC + (MaxEgtC - IdleEgtC) * throttle;
-        _egtC += (egtTarget - _egtC) * DeterministicMath.Clamp(dt / 2.0, 0.0, 1.0);
+        // Couple EGT to spooled turbine state (85% spool + 15% fuel-flow lead) with a
+        // convex high-RPM rise so <= 90% throttle stays continuously safe (< 750 °C) and
+        // takeoff/combat acceleration never triggers an instant false overheat before spool-up.
+        double rpmSpan = DeterministicMath.Max(1.0, _config.MaxRpm - _config.IdleRpm);
+        double spoolFrac = DeterministicMath.Clamp((_rpm - _config.IdleRpm) / rpmSpan, 0.0, 1.0);
+        double thermalLoad = 0.85 * spoolFrac + 0.15 * throttle;
+        double egtTarget = IdleEgtC + (MaxEgtC - IdleEgtC) * (0.65 * thermalLoad + 0.35 * thermalLoad * thermalLoad);
+        _egtC += (egtTarget - _egtC) * DeterministicMath.Clamp(dt / EgtTauSeconds, 0.0, 1.0);
 
         double thrust = ComputeThrustN(_airspeed, atmosphere);
         FuelBurnKgPerSecond = _tsfc * thrust + IdleFuelKgPerSecond;
