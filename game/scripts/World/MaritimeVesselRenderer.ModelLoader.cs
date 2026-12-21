@@ -102,7 +102,9 @@ public sealed partial class MaritimeVesselRenderer
         if (node is MeshInstance3D mi && mi.Mesh is not null)
         {
             Mesh mesh = mi.Mesh;
-            Basis normalBasis = local.Basis.Inverse().Transposed();
+            Basis normalBasis = MathF.Abs(local.Basis.Determinant()) > 1e-6f
+                ? local.Basis.Inverse().Transposed()
+                : Basis.Identity;
             int surfCount = mesh.GetSurfaceCount();
             for (int s = 0; s < surfCount; s++)
             {

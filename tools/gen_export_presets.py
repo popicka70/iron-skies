@@ -75,6 +75,8 @@ COMMON_DATA_INCLUDE = (
     "assets/terrain/cliffs/LICENSE",
     "assets/traffic/*.json",
     "assets/vehicles/*.json",
+    "assets/vehicles/vessels/*.glb",
+    "assets/vehicles/vessels/LICENSE",
     "assets/water/europe-rivers.json",
     "assets/water/polder-mask.json",
     "assets/water/LICENSE",

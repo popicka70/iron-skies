@@ -33,6 +33,22 @@ public partial class Main : Node3D
         public double HeightAt(double eastMeters, double northMeters) => 0.0;
     }
 
+    private sealed class Glo30ZeroSeaTerrain : ITerrainSource
+    {
+        public TerrainMeta Meta { get; } = new()
+        {
+            Id = "test-glo30",
+            Origin = new TerrainOrigin { Easting = 691506.364, Northing = 5455241.9 },
+        };
+
+        public int Width => 2;
+        public int Height => 2;
+        public double Spacing => 1000.0;
+        public double HalfExtent => 2_000_000.0;
+        public IReadOnlyList<TerrainLayer> Layers { get; } = Array.Empty<TerrainLayer>();
+        public double HeightAt(double eastMeters, double northMeters) => 0.0;
+    }
+
     /// <summary>
     /// Headless verification harness (<c>--living-world-test</c>) proving Wave 2 wiring across
     /// catalogs, deterministic traffic tiers, rail cuts/trains, maritime attitude &amp; dive/sink,
@@ -445,6 +461,117 @@ public partial class Main : Node3D
             }
 
             GD.Print($"[living-world-test] regressions OK (lanesLocal, originLocal={normandyLocal.X:F0}/{normandyLocal.Y:F0}, hazardScale={fullHp:F0}, flakJink={jinkDeg:F2}deg)");
+
+            // 9. Channel + Biscay real-traffic lanes, docked berths, GLO-30 sea depth, and --globe renderer transform.
+            if (catalogs.MaritimeBerths.Count < 18)
+            {
+                GD.PushError($"[living-world-test] FAIL expected >=18 maritime berths, got {catalogs.MaritimeBerths.Count}");
+                return false;
+            }
+
+            var glo30Water = new NavigableWaterQuery(new Glo30ZeroSeaTerrain());
+            glo30Water.SampleWater(113337.0, 215173.0, out WaterSample gloSample);
+            if (!gloSample.IsWater || gloSample.WaterDepthM < 45.0
+                || System.Math.Abs(gloSample.BedElevationM - (gloSample.SurfaceElevationM - gloSample.WaterDepthM)) > 1e-6)
+            {
+                GD.PushError($"[living-world-test] FAIL GLO-30 water sample isWater={gloSample.IsWater} depth={gloSample.WaterDepthM:F1} bed={gloSample.BedElevationM:F1}");
+                return false;
+            }
+
+            int channelLaneIdx = -1;
+            int biscayLaneIdx = -1;
+            for (int i = 0; i < catalogs.MaritimeLanes.LaneCount; i++)
+            {
+                uint lid = catalogs.MaritimeLanes.GetLane(i).LaneId;
+                if (lid == 1001) channelLaneIdx = i;
+                if (lid == 2004) biscayLaneIdx = i;
+            }
+            if (channelLaneIdx < 0 || biscayLaneIdx < 0)
+            {
+                GD.PushError($"[living-world-test] FAIL missing Channel/Biscay lanes ch={channelLaneIdx} bi={biscayLaneIdx}");
+                return false;
+            }
+
+            var testDate = new MissionDate(1944, 6, 20);
+            int[] checkLanes = { channelLaneIdx, biscayLaneIdx };
+            foreach (int li in checkLanes)
+            {
+                string[] ids = catalogs.MaritimeLanes.GetLaneVesselIds(li);
+                if (ids.Length == 0 || !catalogs.Vessels.TryGetById(ids[0], out MaritimeVesselSpec laneSpec))
+                {
+                    GD.PushError($"[living-world-test] FAIL lane[{li}] has invalid vesselIds");
+                    return false;
+                }
+
+                double laneLen = catalogs.MaritimeLanes.LaneLengthMeters(li);
+                double p0 = laneLen * 0.25;
+                catalogs.MaritimeLanes.SampleLanePosition(li, p0, false, out double le0, out double ln0, out double lc0, out double ls0);
+                var cruiser = new MaritimeVesselSim(9001u, laneSpec, le0, ln0, lc0);
+                var follower = new MaritimeRouteFollowerState
+                {
+                    LaneIndex = li,
+                    ProgressMeters = p0,
+                    TargetSpeedMs = ls0,
+                };
+                for (int k = 0; k < 200; k++)
+                {
+                    MaritimeControlInput helm = MaritimeRouteAutopilot.ComputeHelm(
+                        cruiser, catalogs.MaritimeLanes, ref follower, glo30Water);
+                    cruiser.Step(in helm, glo30Water, 0.0, 0.0, 0.25);
+                }
+                double movedM = System.Math.Sqrt(
+                    (cruiser.EastM - le0) * (cruiser.EastM - le0)
+                    + (cruiser.NorthM - ln0) * (cruiser.NorthM - ln0));
+                if (movedM < 100.0 || cruiser.IsGrounded || cruiser.Wake.Intensity01 <= 0.05)
+                {
+                    GD.PushError($"[living-world-test] FAIL cruising lane[{li}] moved={movedM:F1}m grounded={cruiser.IsGrounded} wake={cruiser.Wake.Intensity01:F2}");
+                    return false;
+                }
+            }
+
+            MaritimeBerth testBerth = catalogs.MaritimeBerths.GetBerth(0);
+            if (!catalogs.MaritimeBerths.IsBerthActive(0, testDate)
+                || !catalogs.Vessels.TryGetById(testBerth.VesselId, out MaritimeVesselSpec berthSpec))
+            {
+                GD.PushError($"[living-world-test] FAIL berth[0] '{testBerth.Id}' inactive or missing vessel '{testBerth.VesselId}'");
+                return false;
+            }
+            var docked = new MaritimeVesselSim(9501u, berthSpec, testBerth.EastMeters, testBerth.NorthMeters, testBerth.HeadingRad);
+            var mooredHold = new MaritimeControlInput(Throttle: 0.0, Rudder: 0.0);
+            for (int k = 0; k < 40; k++)
+            {
+                docked.Step(in mooredHold, glo30Water, 5.0, 270.0, 0.25);
+            }
+            double driftM = System.Math.Sqrt(
+                (docked.EastM - testBerth.EastMeters) * (docked.EastM - testBerth.EastMeters)
+                + (docked.NorthM - testBerth.NorthMeters) * (docked.NorthM - testBerth.NorthMeters));
+            if (driftM > 1e-6 || docked.SpeedMs != 0.0 || docked.Wake.Intensity01 > 1e-6 || docked.IsGrounded)
+            {
+                GD.PushError($"[living-world-test] FAIL docked drift={driftM:E3}m spd={docked.SpeedMs:F3} wake={docked.Wake.Intensity01:F3} grounded={docked.IsGrounded}");
+                return false;
+            }
+
+            var testGlobe = new GlobeRender(new TerrainOrigin { Easting = 691506.364, Northing = 5455241.9 }, showHorizon: false);
+            Transform3D globeXform = MaritimeVesselRenderer.ComputeVesselWorldTransform(
+                testGlobe, testBerth.EastMeters, testBerth.NorthMeters, 0.0,
+                testBerth.HeadingRad, 0.0, 0.0, 0.0, 0.0);
+            float upDot = globeXform.Basis.Y.Normalized().Dot(Vector3.Up);
+            float det = globeXform.Basis.Determinant();
+            if (globeXform.Origin.Y > -1000.0f || upDot >= 0.9999f || MathF.Abs(det - 1.0f) > 0.01f)
+            {
+                GD.PushError($"[living-world-test] FAIL --globe vessel transform origin={globeXform.Origin} upDot={upDot:F6} det={det:F4}");
+                return false;
+            }
+
+            Transform3D flatXform = MaritimeVesselRenderer.ComputeVesselWorldTransform(
+                null, 1200.0, 3400.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 3000.0);
+            if (MathF.Abs(flatXform.Origin.X - 200.0f) > 0.01f || MathF.Abs(flatXform.Origin.Z + 400.0f) > 0.01f)
+            {
+                GD.PushError($"[living-world-test] FAIL flat vessel transform origin={flatXform.Origin}");
+                return false;
+            }
+
+            GD.Print($"[living-world-test] maritime-traffic OK (berths={catalogs.MaritimeBerths.Count}, glo30Depth={gloSample.WaterDepthM:F0}m, dockedDrift={driftM:E1}m, globeY={globeXform.Origin.Y:F0}m, upDot={upDot:F5})");
             GD.Print("living_world=PASS");
             return true;
         }
