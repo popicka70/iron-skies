@@ -36,10 +36,10 @@ public class MaritimeVesselTests
     private static MaritimeVesselCatalog LoadCatalog() => MaritimeVesselCatalog.LoadFromFile(VesselsJsonPath());
 
     [Fact]
-    public void Catalog_LoadsAllTwentyTwoArchetypes_AndFiltersByMissionDateAndFaction()
+    public void Catalog_LoadsAllTwentySevenArchetypes_AndFiltersByMissionDateAndFaction()
     {
         MaritimeVesselCatalog catalog = LoadCatalog();
-        Assert.Equal(22, catalog.Count);
+        Assert.Equal(27, catalog.Count);
 
         string[] expectedIds =
         {
@@ -49,6 +49,7 @@ public class MaritimeVesselTests
             "type-viic-uboat", "type-ixc-uboat", "rn-s-class-sub",
             "hms-tiger", "hms-revenge", "allied-battleship", "uss-nc-battleship",
             "cruiser-admiral-scheer", "battleship-bismarck",
+            "torpedo-boat", "trawler-rita", "merchant-coaster-ii", "merchant-coaster-hh", "merchant-boat-uuu",
         };
         foreach (string id in expectedIds)
         {
@@ -75,6 +76,27 @@ public class MaritimeVesselTests
         Assert.Contains("qf-4in", catalog.GetRequired("destroyer").DeckAaaMountIds);
         Assert.Equal("Admiralty V-Class Destroyer", catalog.GetRequired("destroyer").DisplayName);
         Assert.Equal("res://assets/vehicles/vessels/destroyer-v-class.glb", catalog.GetRequired("destroyer").ModelPath);
+
+        (string Id, string Glb, double Loa)[] merchantAndCraft =
+        [
+            ("freighter", "res://assets/vehicles/vessels/freighter-liberty.glb", 134.6),
+            ("coastal-steamer", "res://assets/vehicles/vessels/coastal-steamer.glb", 55.0),
+            ("fishing-trawler", "res://assets/vehicles/vessels/fishing-trawler.glb", 26.0),
+            ("harbour-tug", "res://assets/vehicles/vessels/harbour-boat-aaa.glb", 22.0),
+            ("e-boat", "res://assets/vehicles/vessels/torpedo-boat.glb", 34.9),
+            ("mtb-mgb", "res://assets/vehicles/vessels/torpedo-boat.glb", 22.0),
+            ("torpedo-boat", "res://assets/vehicles/vessels/torpedo-boat.glb", 38.0),
+            ("trawler-rita", "res://assets/vehicles/vessels/trawler-rita.glb", 28.0),
+            ("merchant-coaster-ii", "res://assets/vehicles/vessels/merchant-coaster-ii.glb", 42.0),
+            ("merchant-coaster-hh", "res://assets/vehicles/vessels/merchant-coaster-hh.glb", 48.0),
+            ("merchant-boat-uuu", "res://assets/vehicles/vessels/merchant-boat-uuu.glb", 36.0),
+        ];
+        foreach (var boat in merchantAndCraft)
+        {
+            MaritimeVesselSpec spec = catalog.GetRequired(boat.Id);
+            Assert.Equal(boat.Glb, spec.ModelPath);
+            Assert.Equal(boat.Loa, spec.LengthM, 1e-6);
+        }
 
         (string Id, string Glb, double Loa, double Beam, double Draft, double Freeboard, VesselFaction Faction, string Nation)[] capitals =
         [

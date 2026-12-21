@@ -141,6 +141,11 @@ public sealed class VehicleArchetype
     public string AaaMountId { get; init; } = string.Empty;
     public HazardMetadata Hazard { get; init; } = new(0.0, 0.0, 0.0, 0.0, "none", false);
     public string WreckVariant { get; init; } = "default_wreck";
+    /// <summary>
+    /// Optional <c>res://</c> path to an authored 3D GLB model (railcar forward +X, up +Y,
+    /// wheel treads at Y = 0). Empty falls back to procedural geometry.
+    /// </summary>
+    public string ModelPath { get; init; } = string.Empty;
     public required VehicleHitbox[] Hitboxes { get; init; }
 
     public bool IsSoftTarget => Armor.SideMm <= 4.0 && Armor.FrontMm <= 6.0;

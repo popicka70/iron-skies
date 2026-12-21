@@ -39,6 +39,7 @@ internal sealed class VehicleArchetypeDto
     public string? AaaMountId { get; set; }
     public HazardDto? HazardProfile { get; set; }
     public string WreckVariant { get; set; } = "default_wreck";
+    public string? ModelPath { get; set; }
     public List<HitboxDto> Hitboxes { get; set; } = new();
 }
 
@@ -264,6 +265,7 @@ public sealed class GroundVehicleCatalog
             AaaMountId = d.AaaMountId ?? string.Empty,
             Hazard = hazard,
             WreckVariant = string.IsNullOrWhiteSpace(d.WreckVariant) ? "default_wreck" : d.WreckVariant,
+            ModelPath = string.IsNullOrWhiteSpace(d.ModelPath) ? string.Empty : d.ModelPath.Trim(),
             Hitboxes = hitboxes,
         };
     }

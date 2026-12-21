@@ -257,10 +257,28 @@ public sealed class WorldTrafficDirectorTests
     {
         string path = Path.Combine(RepoRoot(), "game", "assets", "traffic", "maritime_lanes.json");
         MaritimeLaneCatalog catalog = MaritimeLaneCatalog.LoadJson(path);
-        Assert.True(catalog.LaneCount >= 21);
-        Assert.True(catalog.GetLaneVesselCount(0) >= 2);
+        Assert.True(catalog.LaneCount >= 26);
+        Assert.True(catalog.GetLaneVesselCount(0) >= 6);
         Assert.NotEmpty(catalog.GetLaneVesselIds(0));
         Assert.False(catalog.IsLaneLooping(0));
+
+        int merchantConvoyCount = 0;
+        bool sawNewMerchant = false;
+        for (int i = 0; i < catalog.LaneCount; i++)
+        {
+            if (catalog.GetLane(i).Kind == MaritimeLaneKind.CoastalConvoy && catalog.GetLaneVesselCount(i) >= 6)
+            {
+                merchantConvoyCount++;
+                string[] ids = catalog.GetLaneVesselIds(i);
+                if (Array.IndexOf(ids, "merchant-coaster-hh") >= 0 && Array.IndexOf(ids, "freighter") >= 0)
+                {
+                    sawNewMerchant = true;
+                }
+            }
+        }
+
+        Assert.True(merchantConvoyCount >= 6, $"Expected >= 6 enriched CoastalConvoy lanes, got {merchantConvoyCount}");
+        Assert.True(sawNewMerchant);
 
         catalog.SampleLanePosition(0, 50_000.0, reverse: false, out double fe, out double fn, out double fCourse, out double fSpeed);
         catalog.SampleLanePosition(0, 50_000.0, reverse: true, out double re, out double rn, out double rCourse, out double rSpeed);
@@ -289,19 +307,28 @@ public sealed class WorldTrafficDirectorTests
         MaritimeBerthCatalog berths = MaritimeBerthCatalog.LoadJson(berthsPath);
         MaritimeVesselCatalog vessels = MaritimeVesselCatalog.LoadFromFile(vesselsPath);
         Assert.Equal(0, MaritimeBerthCatalog.Empty.Count);
-        Assert.InRange(berths.Count, 18, 30);
+        Assert.InRange(berths.Count, 40, 50);
 
         var dDay = new MissionDate(1944, 6, 6);
         var postVe = new MissionDate(1945, 6, 1);
         int activeDDay = 0;
         bool sawAxisInactivePostVe = false;
+        var seenVesselTypes = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < berths.Count; i++)
         {
             ref readonly MaritimeBerth b = ref berths.GetBerth(i);
             Assert.True(vessels.TryGetById(b.VesselId, out _), $"Unknown berth vessel '{b.VesselId}'");
+            seenVesselTypes.Add(b.VesselId);
             if (berths.IsBerthActive(i, dDay)) activeDDay++;
             if (b.Faction == TrafficFaction.Axis && !berths.IsBerthActive(i, postVe)) sawAxisInactivePostVe = true;
         }
+
+        Assert.Contains("freighter", seenVesselTypes);
+        Assert.Contains("coastal-steamer", seenVesselTypes);
+        Assert.Contains("fishing-trawler", seenVesselTypes);
+        Assert.Contains("trawler-rita", seenVesselTypes);
+        Assert.Contains("harbour-tug", seenVesselTypes);
+        Assert.Contains("torpedo-boat", seenVesselTypes);
 
         Assert.Equal(berths.Count, activeDDay);
         Assert.True(sawAxisInactivePostVe);
