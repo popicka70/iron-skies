@@ -740,14 +740,14 @@ public partial class Main : Node3D
     /// </summary>
     private static bool IsAxisAircraft(string id) => id switch
     {
-        "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
+        "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
             or "ar234-b2" or "me262-a1a" => true,
         _ => false,
     };
 
     private static string EnemyAircraftFor(string playerAircraft) => playerAircraft switch
     {
-        "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
+        "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
             or "ar234-b2" or "me262-a1a" => "spitfire-mk9",
         "p51d-25" => "fw190-a8",
         "p47b" or "p47d-25" => "bf109-g6",
@@ -851,7 +851,7 @@ public partial class Main : Node3D
     private void BuildAircraft()
     {
         _aircraft = new AircraftVisual();
-        _aircraft.Build(_definition.Id, _definition.Id is "bf109-g6" or "bf109-k4"
+        _aircraft.Build(_definition.Id, _definition.Id is "bf109-f2" or "bf109-g6" or "bf109-k4"
             ? new Color(0.42f, 0.44f, 0.42f)
             : new Color(0.20f, 0.27f, 0.17f));
         _aircraft.SetCanopyOverride(_canopyOverrideMode, _canopyOverrideFraction);

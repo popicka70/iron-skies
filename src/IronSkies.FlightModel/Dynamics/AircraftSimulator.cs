@@ -240,7 +240,7 @@ public sealed partial class AircraftSimulator
         bool multiSpeed = false;
         for (int i = 0; i < _engineConfigs.Length; i++)
         {
-            if (!_engineConfigs[i].IsJet && _engineConfigs[i].Gearbox is { GearCount: > 1 })
+            if (!_engineConfigs[i].IsDirectThrust && _engineConfigs[i].Gearbox is { GearCount: > 1 })
             {
                 multiSpeed = true;
                 break;
@@ -474,8 +474,8 @@ public sealed partial class AircraftSimulator
         _engineFailed = new bool[_engineConfigs.Length];
         for (int i = 0; i < _engineConfigs.Length; i++)
         {
-            _engineModels[i] = _engineConfigs[i].IsJet
-                ? new JetEngineModel(_engineConfigs[i])
+            _engineModels[i] = _engineConfigs[i].IsJet ? new JetEngineModel(_engineConfigs[i])
+                : _engineConfigs[i].IsRocket ? new RocketEngineModel(_engineConfigs[i])
                 : new EngineModel(_engineConfigs[i]);
             _engineThrottleOverride[i] = -1.0;
             _engineMixtureOverride[i] = -1.0;

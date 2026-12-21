@@ -1,0 +1,47 @@
+{
+  "loadouts": [
+    {
+      "name": "1x300l-tank",
+      "releaseMode": "single",
+      "source": "Bf 109 F-2 range-extension fit: one 300 L drop tank on the centreline ETC 500/IXb rack.",
+      "stations": [
+        {
+          "store": "tank-300l-lw",
+          "count": 1,
+          "position": [0.15, 0.0, 0.831],
+          "internal": false,
+          "rackStyle": "etc-500",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "1xsc250",
+      "releaseMode": "single",
+      "source": "Bf 109 F-2/B Jabo fit: one SC 250 (250 kg) bomb on the centreline ETC 500/IXb rack.",
+      "stations": [
+        {
+          "store": "sc-250",
+          "count": 1,
+          "position": [0.15, 0.0, 0.745],
+          "internal": false,
+          "rackStyle": "etc-500",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "4xsc50",
+      "releaseMode": "salvo",
+      "source": "Bf 109 F-2/B Jabo fragmentation fit: four SC 50 (50 kg) bombs on an ER 4 centreline adapter.",
+      "stations": [
+        { "store": "sc-50", "count": 1, "position": [0.3, -0.22, 0.662], "internal": false, "rackStyle": "er4", "bayGroup": "external", "orientation": "horizontal" },
+        { "store": "sc-50", "count": 1, "position": [0.3, 0.22, 0.662], "internal": false, "rackStyle": "er4", "bayGroup": "external", "orientation": "horizontal" },
+        { "store": "sc-50", "count": 1, "position": [-0.3, -0.22, 0.661], "internal": false, "rackStyle": "er4", "bayGroup": "external", "orientation": "horizontal" },
+        { "store": "sc-50", "count": 1, "position": [-0.3, 0.22, 0.661], "internal": false, "rackStyle": "er4", "bayGroup": "external", "orientation": "horizontal" }
+      ]
+    }
+  ]
+}

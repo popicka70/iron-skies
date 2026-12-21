@@ -22,9 +22,9 @@ public sealed class MixtureLeaningTests
 
     private static readonly string[] AutoMixturePistons =
     {
-        "bf109-g6", "bf109-k4", "bf110-g4", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "ju88-a4", "lancaster-b1", "mosquito-fb6",
-        "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "fw190-a8", "fw190-d9",
+        "halifax-b3", "he111-h16", "ju88-a4", "lancaster-b1", "mosquito-fb6", "wellington-bx",
+        "p38j", "p47b", "p47d-25", "p51d-25", "hurricane-mk2b", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
 
@@ -33,7 +33,8 @@ public sealed class MixtureLeaningTests
         "a20g", "b17g", "b24j", "b25j", "b26b", "c47", "ju52-3m",
     };
 
-    private static readonly string[] Jets = { "ar234-b2", "me262-a1a" };
+    private static readonly string[] Jets = { "ar234-b2", "ho229-v3", "me262-a1a" };
+    private static readonly string[] Rockets = { "me163-b1a" };
 
     [Fact]
     public void LegacyMode_MixtureLeaningDisabled_RemainsBinaryAndBitIdentical()
@@ -65,7 +66,7 @@ public sealed class MixtureLeaningTests
     [Fact]
     public void FleetDefinitions_HaveExpectedMixtureFlagsAndUntouchedJets()
     {
-        Assert.Equal(25, AutoMixturePistons.Length + ManualMixturePistons.Length);
+        Assert.Equal(29, AutoMixturePistons.Length + ManualMixturePistons.Length);
 
         foreach (string id in AutoMixturePistons)
         {
@@ -96,6 +97,16 @@ public sealed class MixtureLeaningTests
             {
                 Assert.True(eng.IsJet);
                 Assert.False(eng.MixtureLeaningEnabled, $"{id}: jet must keep mixtureLeaningEnabled=false");
+            }
+        }
+
+        foreach (string id in Rockets)
+        {
+            AircraftDefinition d = Load(id);
+            foreach (EngineDefinition eng in d.EngineUnits)
+            {
+                Assert.True(eng.IsRocket);
+                Assert.False(eng.MixtureLeaningEnabled, $"{id}: rocket must keep mixtureLeaningEnabled=false");
             }
         }
     }

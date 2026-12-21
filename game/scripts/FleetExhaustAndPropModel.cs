@@ -8,7 +8,7 @@ namespace IronSkies.Game;
 /// Preserves <c>spitfire-mk9</c> bit-identically (exact Rotol 4-blade 1.642 m disc, shader
 /// defaults, Merlin 66 12-stub coordinates, dusk flame ramp, and 3.5 s start-up cough smoke).
 /// </summary>
-public static class FleetExhaustAndPropModel
+public static partial class FleetExhaustAndPropModel
 {
     public const int MaxEngines = 4;
     public const int MaxEmittersPerAircraft = 64;
@@ -17,10 +17,10 @@ public static class FleetExhaustAndPropModel
     public static readonly string[] All26Aircraft =
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
-        "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
+        "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
-        "tempest-v", "typhoon-1b",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "hurricane-mk2b", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a",
     };
 
     public enum ExhaustTopology
@@ -33,6 +33,7 @@ public static class FleetExhaustAndPropModel
         RadialTurboWastegate = 5,
         InlineTurboWastegate = 6,
         AxialTurbojet = 7,
+        RocketPlume = 8,
     }
 
     public readonly record struct Vec3F(float X, float Y, float Z);
@@ -156,8 +157,7 @@ public static class FleetExhaustAndPropModel
     public static readonly RgbF JetHazeDark = new(0.34f, 0.36f, 0.38f);
     public static readonly RgbF JetHazeLight = new(0.54f, 0.55f, 0.56f);
 
-    // Measured Spitfire LF Mk IX Merlin 66 exhaust bore openings in Godot local coordinates (|X|, Y, Z).
-    // Preserved verbatim for 100% bit-identity.
+    // Measured Spitfire LF Mk IX Merlin 66 exhaust bores in Godot coords (|X|, Y, Z).
     public static readonly (float AbsX, float Y, float Z)[] SpitfireExhaustStubs =
     {
         (0.390f, 0.362f, -3.242f),
@@ -171,8 +171,9 @@ public static class FleetExhaustAndPropModel
     private static readonly float[] MultiEngineInitialPhases = { 0.0f, 1.73f, 3.91f, 5.17f };
 
     public static bool IsJetAircraft(string aircraftId) =>
-        string.Equals(aircraftId, "ar234-b2", StringComparison.Ordinal)
-        || string.Equals(aircraftId, "me262-a1a", StringComparison.Ordinal);
+        aircraftId is "ar234-b2" or "me262-a1a" or "ho229-v3";
+    public static bool IsRocketAircraft(string aircraftId) => aircraftId == "me163-b1a";
+    public static bool IsDirectThrustAircraft(string aircraftId) => IsJetAircraft(aircraftId) || IsRocketAircraft(aircraftId);
 
     public static bool UsesShowcasePropBlur(string aircraftId) =>
         ResolvePropBlurProfile(aircraftId).Enabled;
@@ -215,7 +216,7 @@ public static class FleetExhaustAndPropModel
         "typhoon-1b" => new(true, 1, 3, 2.135f, 0.105f, 0.0f, 0.274f, 3700.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false),
 
         // Single-engine Luftwaffe fighters (RLM 70 black-green blades, subtle metal tip edge)
-        "bf109-g6" => new(true, 1, 3, 1.501f, 0.128f, 0.0f, 0.593f, 2800.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.18f, false),
+        "bf109-f2" or "bf109-g6" => new(true, 1, 3, 1.501f, 0.128f, 0.0f, 0.593f, 2800.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.18f, false),
         "bf109-k4" => new(true, 1, 3, 1.501f, 0.128f, 0.0f, 0.532f, 2800.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.18f, false),
         "fw190-a8" => new(true, 1, 3, 1.661f, 0.130f, 0.0f, 0.540f, 2700.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.18f, false),
         "fw190-d9" => new(true, 1, 3, 1.751f, 0.115f, 0.0f, 0.417f, 3000.0f, LuftwaffeRlm70BladeColor, LuftwaffeWornTipColor, 0.18f, false),
@@ -244,7 +245,7 @@ public static class FleetExhaustAndPropModel
         "ar234-b2" => new(false, 2, 0, 0.0f, 0.0f, 0.0f, 0.0f, 8700.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false),
         "me262-a1a" => new(false, 2, 0, 0.0f, 0.0f, 0.0f, 0.0f, 8700.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false),
 
-        _ => new(false, 0, 0, 0.0f, 0.122f, 0.0f, 0.477f, 3000.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false),
+        _ => TryResolveWave3PropBlurProfile(aircraftId, out var w3p) ? w3p : new(false, 0, 0, 0.0f, 0.122f, 0.0f, 0.477f, 3000.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false),
     };
 
     /// <summary>
@@ -349,7 +350,7 @@ public static class FleetExhaustAndPropModel
             SpitfireFlameCore, SpitfireFlameTip, 1.05f, 1.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f),
         "p51d-25" => new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 3000.0f,
             MerlinBlueOrangeCore, MerlinBlueOrangeTip, 1.25f, 1.05f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f),
-        "bf109-g6" => new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2800.0f,
+        "bf109-f2" or "bf109-g6" => new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2800.0f,
             InlineAmberCore, InlineAmberTip, 1.05f, 1.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f),
         "bf109-k4" => new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 2800.0f,
             InlineAmberCore, InlineAmberTip, 1.10f, 1.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f),
@@ -406,7 +407,7 @@ public static class FleetExhaustAndPropModel
         "ar234-b2" => new(true, ExhaustTopology.AxialTurbojet, 2, 1200.0f, 2800.0f, 8700.0f,
             JetTurbineCore, JetTurbineTip, 1.15f, 1.60f, true, 0.14f, JetHazeDark, JetHazeLight, 4.0f),
 
-        _ => new(false, ExhaustTopology.InlineEjectorBanks, 0, 180.0f, 450.0f, 3000.0f,
+        _ => TryResolveWave3ExhaustProfile(aircraftId, out var w3e) ? w3e : new(false, ExhaustTopology.InlineEjectorBanks, 0, 180.0f, 450.0f, 3000.0f,
             SpitfireFlameCore, SpitfireFlameTip, 0.0f, 0.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f),
     };
 
@@ -661,7 +662,7 @@ public static class FleetExhaustAndPropModel
             case "p51d-25": hubs[0] = new(0.0f, -0.057f, -4.217f); return 1;
             case "p47b": hubs[0] = new(0.0f, 0.000f, -3.040f); return 1;
             case "p47d-25": hubs[0] = new(0.0f, -0.720f, -4.090f); return 1;
-            case "bf109-g6": hubs[0] = new(0.0f, 0.060f, -3.145f); return 1;
+            case "bf109-f2": case "bf109-g6": hubs[0] = new(0.0f, 0.060f, -3.145f); return 1;
             case "bf109-k4": hubs[0] = new(0.0f, 0.060f, -3.145f); return 1;
             case "fw190-a8": hubs[0] = new(0.0f, -0.020f, -3.445f); return 1;
             case "fw190-d9": hubs[0] = new(0.0f, 0.000f, -4.050f); return 1;
@@ -714,9 +715,7 @@ public static class FleetExhaustAndPropModel
                 hubs[3] = new(7.650f, 0.070f, -3.069f);
                 return 4;
 
-            default:
-                hubs[0] = new(0.0f, 0.0f, -3.5f);
-                return 1;
+            default: if (TryGetWave3PropHubs(aircraftId, hubs, out int w3c)) return w3c; hubs[0] = new(0.0f, 0.0f, -3.5f); return 1;
         }
     }
 
@@ -749,7 +748,7 @@ public static class FleetExhaustAndPropModel
                     lengthM: 0.55f, startHalfW: 0.031f, endHalfW: 0.086f, smokeScale: 1.0f,
                     ref emitterCounter, dst, count);
 
-            case "bf109-g6":
+            case "bf109-f2": case "bf109-g6":
             case "bf109-k4":
                 return AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
                     xFront: 0.312f, xAft: 0.312f, yFront: -0.221f, yAft: -0.221f,
@@ -943,8 +942,7 @@ public static class FleetExhaustAndPropModel
                     sideSign: 0.0f, engineIndex: engineIndex,
                     ref emitterCounter, dst, count);
 
-            default:
-                return count;
+            default: TryAppendWave3Emitters(aircraftId, engineIndex, hub, ref emitterCounter, dst, ref count); return count;
         }
     }
 
@@ -1182,7 +1180,7 @@ public static class FleetExhaustAndPropModel
                 anchors = new(new(-6.280f, -0.161f, -1.963f), new(6.280f, -0.161f, -1.963f), new(0.0f, 0.161f, 5.325f),
                     new(-2.850f, -0.360f, -2.180f), 0.034f, 0.54f, -11.0f, 175.0f, 33.0f);
                 return true;
-            case "bf109-g6":
+            case "bf109-f2": case "bf109-g6":
                 anchors = new(new(-4.910f, 0.210f, -0.720f), new(4.910f, 0.210f, -0.720f), new(0.0f, 0.443f, 5.352f),
                     new(-2.300f, -0.100f, -1.150f), 0.030f, 0.50f, -11.5f, 165.0f, 32.0f);
                 return true;
@@ -1269,9 +1267,7 @@ public static class FleetExhaustAndPropModel
                     new(-3.350f, 0.050f, -0.650f), 0.036f, 0.58f, -6.5f, 185.0f, 31.0f);
                 return true;
 
-            default:
-                anchors = default;
-                return false;
+            default: return TryGetWave3NavLightAnchors(aircraftId, out anchors);
         }
     }
 

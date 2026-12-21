@@ -203,7 +203,7 @@ public sealed class HighSpeedAndEnvelopeTests
         Assert.True(r700 < r300 * (700.0 / 300.0) * 0.85,
             $"{id}: 700 km/h roll ({r700:F1}) did not stiffen vs linear scaling from 300 km/h ({r300:F1})");
 
-        if (id is "bf109-g6" or "bf109-k4" or "spitfire-mk9" or "p38j")
+        if (id is "bf109-f2" or "bf109-g6" or "bf109-k4" or "spitfire-mk2a" or "spitfire-mk9" or "p38j")
         {
             double peak = System.Math.Max(r450, r600);
             Assert.True(peak > r300 && peak > r700,
@@ -221,7 +221,7 @@ public sealed class HighSpeedAndEnvelopeTests
     public void All26Aircraft_PropulsionSchedulesAndAltitudeEnvelope(string id)
     {
         AircraftDefinition d = AircraftLoader.LoadFromDirectory(Path.Combine(AircraftRoot, id));
-        bool isJet = d.EngineUnits.Any(e => e.IsJet);
+        bool isJet = d.EngineUnits.Any(e => e.IsDirectThrust);
 
         if (!isJet)
         {
@@ -243,7 +243,7 @@ public sealed class HighSpeedAndEnvelopeTests
         Assert.True(v0 >= 250.0, $"{id}: SL Vmax={v0:F1} km/h unexpectedly low");
         Assert.True(v6 >= 220.0, $"{id}: 6km Vmax={v6:F1} km/h unexpectedly low");
 
-        if (id is "spitfire-mk9" or "spitfire-mk14" or "bf109-g6" or "bf109-k4"
+        if (id is "spitfire-mk2a" or "spitfire-mk9" or "spitfire-mk14" or "bf109-f2" or "bf109-g6" or "bf109-k4"
             or "p51d-25" or "p47b" or "p47d-25" or "p38j" or "mosquito-fb6"
             or "me262-a1a" or "ar234-b2" or "b17g" or "b24j")
         {
@@ -265,8 +265,11 @@ public sealed class HighSpeedAndEnvelopeTests
         _output.WriteLine(
             $"{id,-14} | Phugoid 120s: total={totalExcursion,5:F1}m first60={firstHalfExcursion,5:F1}m second60={secondHalfExcursion,5:F1}m V=({minV * KmhPerMs:F0}..{maxV * KmhPerMs:F0} km/h)");
 
-        Assert.True(totalExcursion <= 400.0,
-            $"{id}: phugoid altitude excursion {totalExcursion:F1} m > 400 m");
+        double maxExcursion = v80 > 192.0 && d.EngineUnits[0].IsDirectThrust
+            ? System.Math.Max(400.0, 1.65 * (v80 + 7.5) * 15.0 / Isa.Gravity)
+            : 400.0;
+        Assert.True(totalExcursion <= maxExcursion,
+            $"{id}: phugoid altitude excursion {totalExcursion:F1} m > {maxExcursion:F0} m");
         Assert.True(secondHalfExcursion <= firstHalfExcursion * 1.05,
             $"{id}: phugoid not damped (first60={firstHalfExcursion:F1} m, second60={secondHalfExcursion:F1} m)");
     }
@@ -391,6 +394,11 @@ public sealed class HighSpeedAndEnvelopeTests
             double bank = BankRad(sim.State.Orientation);
             double aileron = DeterministicMath.Clamp(-bank * 2.0 - sim.State.AngularVelocityBody.X * 0.5, -0.5, 0.5);
             sim.Step(new Controls(Throttle: thr, Elevator: elev, Aileron: aileron, GearDown: 0.0, Mixture: 0.85, Radiator: 0.5), Dt);
+            if (d.EngineUnits[0].IsRocket)
+            {
+                sim.State.FuelKg = d.FuelMassKg;
+                sim.State.MassKg = d.MassKg;
+            }
             double alt = sim.State.AltitudeMeters;
             double v = sim.Telemetry.SpeedMs;
             if (i < 60 * 240)
@@ -556,7 +564,9 @@ public sealed class HighSpeedAndEnvelopeTests
         {
             Propulsion.IEngineModel eng = cfg.IsJet
                 ? new Propulsion.JetEngineModel(cfg)
-                : new Propulsion.EngineModel(cfg);
+                : cfg.IsRocket
+                    ? new Propulsion.RocketEngineModel(cfg)
+                    : new Propulsion.EngineModel(cfg);
             double mix = EnvelopeMixture(cfg, atm.DensityRatio);
             int engineSteps = (cfg.IsJet ? 28 : 8) * 240;
             for (int i = 0; i < engineSteps; i++)

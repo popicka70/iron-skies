@@ -131,11 +131,11 @@ public static class FleetExteriorKinematicsModel
     public static bool UsesFleetLivingExterior(string? aircraftId) => aircraftId switch
     {
         "a20g" or "ar234-b2" or "b17g" or "b24j" or "b25j" or "b26b"
-            or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
+            or "bf109-f2" or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
-            or "spitfire-mk14" or "tempest-v" or "typhoon-1b" => true,
+            or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
     };
 
@@ -548,6 +548,36 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: WheelSpec.Disabled,
         thirdWheel: W(0.176f));
 
+    // Hawker Hurricane Mk IIb (verified rear-sliding greenhouse hood +0.48 m,
+    // ventral fixed radiator without separate RadiatorFlap nodes).
+    private static readonly KinematicsProfile ProfileHurricaneMk2b = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 27.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.48f,
+        aileronLeft: H(0.9901f, -0.0959f, 0.1029f),
+        elevatorLeft: H(0.9985f, 0.0002f, 0.0552f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.332f),
+        thirdWheel: W(0.215f));
+
+    // Supermarine Spitfire Mk IIa (verified rear-sliding hood +0.52 m, starboard glycol
+    // radiator only without twin RadiatorFlapL/R nodes, Frise differential ailerons +26/-18 deg).
+    private static readonly KinematicsProfile ProfileSpitfireMk2a = BuildProfile(
+        aileronUpDeg: 26.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 23.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.52f,
+        aileronLeft: H(0.9665f, -0.1028f, 0.2352f),
+        elevatorLeft: H(0.9989f, -0.0447f, -0.0123f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.314f),
+        thirdWheel: W(0.135f));
+
     // Supermarine Spitfire FR Mk XIVe (verified rear-sliding teardrop bubble hood +0.52 m,
     // twin underwing RadiatorFlapL/R, Frise differential ailerons +26/-18 deg).
     private static readonly KinematicsProfile ProfileSpitfireMk14 = BuildProfile(
@@ -599,6 +629,48 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: W(0.363f, 0.0f, 0.0f, 0.0f, 0.996f, -0.094f, 0.0f),
         thirdWheel: W(0.160f));
 
+    // Vickers Wellington B Mk X (twin-radial heavy/medium bomber, fixed closed glazing)
+    private static readonly KinematicsProfile ProfileWellingtonBx = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
+        rudderMaxDeg: 24.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9920f, -0.0950f, 0.0820f),
+        elevatorLeft: H(0.9980f, 0.0f, -0.0630f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.650f),
+        thirdWheel: W(0.320f));
+
+    // Horten Ho 229 V3 (swept flying wing twin jet, fixed canopy, tricycle gear)
+    private static readonly KinematicsProfile ProfileHo229v3 = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 24.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 22.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9500f, -0.0500f, -0.3080f),
+        elevatorLeft: H(0.9850f, -0.0300f, -0.1700f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.380f),
+        thirdWheel: W(0.490f));
+
+    // Messerschmitt Me 163 B-1a Komet (swept tailless rocket interceptor, fixed bubble canopy, takeoff dolly)
+    private static readonly KinematicsProfile ProfileMe163b1a = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 24.0f, elevatorDownDeg: 20.0f,
+        rudderMaxDeg: 22.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9920f, 0.0f, -0.1200f),
+        elevatorLeft: H(0.9920f, 0.0f, -0.1200f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.280f),
+        thirdWheel: W(0.140f));
+
     /// <summary>
     /// Resolves the calibrated kinematics profile for <paramref name="aircraftId"/>.
     /// Zero allocations.
@@ -611,6 +683,7 @@ public static class FleetExteriorKinematicsModel
         "b24j" => ProfileB24j,
         "b25j" => ProfileB25j,
         "b26b" => ProfileB26b,
+        "bf109-f2" => ProfileBf109g6,
         "bf109-g6" => ProfileBf109g6,
         "bf109-k4" => ProfileBf109k4,
         "bf110-g4" => ProfileBf110g4,
@@ -628,9 +701,14 @@ public static class FleetExteriorKinematicsModel
         "p47b" => ProfileP47b,
         "p47d-25" => ProfileP47d,
         "p51d-25" => ProfileP51d,
+        "hurricane-mk2b" => ProfileHurricaneMk2b,
+        "spitfire-mk2a" => ProfileSpitfireMk2a,
         "spitfire-mk14" => ProfileSpitfireMk14,
         "tempest-v" => ProfileTempest,
         "typhoon-1b" => ProfileTyphoon,
+        "wellington-bx" => ProfileWellingtonBx,
+        "ho229-v3" => ProfileHo229v3,
+        "me163-b1a" => ProfileMe163b1a,
         _ => DefaultProfile,
     };
 

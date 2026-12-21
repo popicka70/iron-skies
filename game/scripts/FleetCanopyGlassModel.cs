@@ -173,6 +173,7 @@ public static class FleetCanopyGlassModel
             || id.Equals("b26b", StringComparison.OrdinalIgnoreCase)
             || id.Equals("c47", StringComparison.OrdinalIgnoreCase)
             || id.Equals("halifax-b3", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("wellington-bx", StringComparison.OrdinalIgnoreCase)
             || id.Equals("he111-h16", StringComparison.OrdinalIgnoreCase)
             || id.Equals("ju52-3m", StringComparison.OrdinalIgnoreCase)
             || id.Equals("lancaster-b1", StringComparison.OrdinalIgnoreCase);
@@ -200,16 +201,21 @@ public static class FleetCanopyGlassModel
             || id.Equals("p47d-25", StringComparison.OrdinalIgnoreCase)
             || id.Equals("spitfire-mk14", StringComparison.OrdinalIgnoreCase)
             || id.Equals("tempest-v", StringComparison.OrdinalIgnoreCase)
-            || id.Equals("typhoon-1b", StringComparison.OrdinalIgnoreCase))
+            || id.Equals("typhoon-1b", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("me163-b1a", StringComparison.OrdinalIgnoreCase))
         {
             return BubbleFighterProfile;
         }
 
-        if (id.Equals("bf109-g6", StringComparison.OrdinalIgnoreCase)
+        if (id.Equals("bf109-f2", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("hurricane-mk2b", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("spitfire-mk2a", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("bf109-g6", StringComparison.OrdinalIgnoreCase)
             || id.Equals("bf109-k4", StringComparison.OrdinalIgnoreCase)
             || id.Equals("fw190-a8", StringComparison.OrdinalIgnoreCase)
             || id.Equals("fw190-d9", StringComparison.OrdinalIgnoreCase)
             || id.Equals("me262-a1a", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("ho229-v3", StringComparison.OrdinalIgnoreCase)
             || id.Equals("p38j", StringComparison.OrdinalIgnoreCase)
             || id.Equals("p47b", StringComparison.OrdinalIgnoreCase))
         {
@@ -232,6 +238,7 @@ public static class FleetCanopyGlassModel
             || id.Equals("b24j", StringComparison.OrdinalIgnoreCase)
             || id.Equals("lancaster-b1", StringComparison.OrdinalIgnoreCase)
             || id.Equals("halifax-b3", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("wellington-bx", StringComparison.OrdinalIgnoreCase)
             || id.Equals("c47", StringComparison.OrdinalIgnoreCase)
             || id.Equals("ju52-3m", StringComparison.OrdinalIgnoreCase))
         {

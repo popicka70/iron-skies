@@ -8,10 +8,10 @@ public class FleetCockpitLifeAndFxTests
     private static readonly string[] All26Aircraft =
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
-        "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
+        "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
-        "tempest-v", "typhoon-1b",
+        "hurricane-mk2b", "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a",
     };
 
     [Fact]

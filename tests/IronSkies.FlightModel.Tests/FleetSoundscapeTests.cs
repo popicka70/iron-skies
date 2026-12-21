@@ -19,7 +19,7 @@ public sealed class FleetSoundscapeTests
         string[] files = Directory.GetFiles(root, "aircraft.json", SearchOption.AllDirectories)
             .OrderBy(static f => f, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(27, files.Length);
+        Assert.Equal(33, files.Length);
 
         // Unknown / placeholder IDs safely fall back to false.
         Assert.False(SpitfireAudioMath.IsShowcaseAircraftId(null));
@@ -40,7 +40,7 @@ public sealed class FleetSoundscapeTests
             var profile = SpitfireAudioMath.BuildFleetProfile(def, soundData);
             Assert.Equal(def.Id == "spitfire-mk9", profile.IsSpitfireShowcase);
             Assert.Equal(def.EngineCount, profile.EngineCount);
-            Assert.Equal(def.EngineUnits[0].IsJet, profile.IsJet);
+            Assert.Equal(def.EngineUnits[0].IsDirectThrust, profile.IsJet);
             Assert.Equal(def.Weapons.Length > 0, profile.HasForwardGuns);
             Assert.InRange(profile.ReferenceSpeedMs, 85.0, 265.0);
             Assert.True(profile.DiveWhistleFullSpeedMs > profile.DiveWhistleMinSpeedMs);

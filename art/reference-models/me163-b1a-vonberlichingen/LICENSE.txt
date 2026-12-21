@@ -1,0 +1,7 @@
+Model: "Messerschmitt 163 (low poly)"
+Author: vonBerlichingen (https://sketchfab.com/vonBerlichingen)
+Licence: CC BY 4.0 (Sketchfab "CC Attribution", https://creativecommons.org/licenses/by/4.0/)
+Source: https://sketchfab.com/3d-models/messerschmitt-163-low-poly-efd3765279bf44209917c88c0c794875
+
+Note: Only geometry (`me163b.dae`) is retained; bundled `Me163b.png` texture is omitted.
+See ../README.md for the reference-model policy and provenance audit.

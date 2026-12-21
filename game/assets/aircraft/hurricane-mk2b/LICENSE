@@ -1,0 +1,44 @@
+Iron Skies Hawker Hurricane Mk IIb model and textures
+=====================================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `hurricane-mk2b_lod0.glb`,
+   `hurricane-mk2b_lod1.glb`, `hurricane-mk2b_lod2.glb`, and
+   `art/aircraft/hurricane-mk2b/hurricane-mk2b.blend` is adapted from:
+
+     "Hurricane MkII" (`model/model.dae`) by nicefilms.ua
+     Source: Sketchfab `668a1bac995043fa83f2d72a08714f96`
+     Local reference: `art/reference-models/hurricane-mk2b-nicefilms/model/model.dae`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'Hurricane MkII' by nicefilms.ua
+   (Sketchfab 668a1bac995043fa83f2d72a08714f96) under Creative Commons Attribution
+   4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_hurricane_mk2b.py`):
+   stripped all third-party Substance Painter textures and materials; scaled to
+   12.19 m span (~9.86 m length) in the Iron Skies Blender frame (+Y nose, +X
+   starboard, +Z up, CoG origin); subdivided and smoothed the base airframe;
+   sliced watertight `FuselageFront`/`FuselageCenter`/`FuselageRear`, separated
+   hinged control surfaces (`FlapL/R`, `AileronL/R`, `ElevatorL/R`, `Rudder`),
+   3-blade Rotol propeller, retracted/extended gear assemblies (`GearMainL/R`,
+   `GearWheelL/R`, `GearTail`, `GearWheelTail`), clear canopy (`Canopy` +
+   `CanopyHood` + `CanopyFrameLegacy`), and repacked into an original 4K UV atlas.
+
+2. Original 4K procedural PBR textures and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`hurricane_mk2b_paint_albedo.png`,
+   `hurricane_mk2b_camo_normal.png`, `hurricane_mk2b_camo_orm.png`,
+   `hurricane_mk2b_camo_ao.png` and their extracted GLB images) and
+   `tools/blender/build_hurricane_mk2b_skin.py` are 100% original Iron Skies assets
+   and are **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   Skin artwork depicts a 1941 RAF Day Fighter Scheme Hurricane Mk IIb (Dark Green /
+   Ocean Grey over Medium Sea Grey, Sky spinner & fuselage band, Z3152 / BE-V).
+
+3. Hero Cockpit (`hurricane-mk2b_cockpit.glb`, Protected — ADR-0015):
+   `hurricane-mk2b_cockpit.glb`, `hurricane-mk2b_cockpit_parts.json`,
+   `art/aircraft/hurricane-mk2b/cockpit_geometry.toml`, and
+   `tools/blender/build_hurricane_mk2b_cockpit.py` are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).

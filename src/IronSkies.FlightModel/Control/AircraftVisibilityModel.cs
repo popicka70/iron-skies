@@ -146,13 +146,13 @@ public static class AircraftVisibilityModel
             "b25j" or "b26b" or "c47" => (0.86, 0.36),
 
             // Matte / dark bomber and night finishes
-            "lancaster-b1" or "halifax-b3" => (0.56, 0.16),
+            "lancaster-b1" or "halifax-b3" or "wellington-bx" => (0.56, 0.16),
             "he111-h16" or "ju88-a4" or "mosquito-fb6" => (0.62, 0.20),
 
             // Semi-gloss daylight camouflage + perspex bubble/framed canopies
-            "spitfire-mk9" or "spitfire-mk14" or "tempest-v" or "typhoon-1b" => (0.78, 0.24),
-            "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "p47b" => (0.76, 0.28),
-            "me262-a1a" or "ar234-b2" or "a20g" or "bf110-g4" or "ju52-3m" => (0.74, 0.25),
+            "hurricane-mk2b" or "spitfire-mk2a" or "spitfire-mk9" or "spitfire-mk14" or "tempest-v" or "typhoon-1b" => (0.78, 0.24),
+            "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "p47b" => (0.76, 0.28),
+            "me262-a1a" or "ho229-v3" or "me163-b1a" or "ar234-b2" or "a20g" or "bf110-g4" or "ju52-3m" => (0.74, 0.25),
 
             _ => (0.76, 0.26),
         };

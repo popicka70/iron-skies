@@ -156,6 +156,8 @@ internal sealed class FighterCockpit
     {
         (Fit fit, string label) = aircraftId switch
         {
+            "bf109-f2" => (Fit.Bf109, "Bf 109 F-2"),
+            "hurricane-mk2b" => (Fit.Typhoon, "Hurricane Mk IIb"),
             "bf109-g6" => (Fit.Bf109, "Bf 109 G-6"),
             "bf109-k4" => (Fit.Bf109K4, "Bf 109 K-4"),
             "fw190-a8" => (Fit.Fw190, "Fw 190 A-8"),
@@ -165,8 +167,11 @@ internal sealed class FighterCockpit
             "p47d-25" => (Fit.Thunderbolt, "P-47D-25"),
             "typhoon-1b" => (Fit.Typhoon, "Typhoon Mk Ib"),
             "me262-a1a" => (Fit.Me262, "Me 262 A-1a"),
+            "ho229-v3" => (Fit.Me262, "Horten Ho 229 V3"),
+            "me163-b1a" => (Fit.Bf109K4, "Me 163 B-1a Komet"),
             "p38j" => (Fit.Lightning, "P-38J-25"),
             "mosquito-fb6" => (Fit.Mosquito, "Mosquito FB VI"),
+            "wellington-bx" => (Fit.Mosquito, "Wellington B Mk X"),
             "bf110-g4" => (Fit.Bf110, "Bf 110 G-4"),
             "ar234-b2" => (Fit.Ar234, "Ar 234 B-2"),
             "a20g" => (Fit.Havoc, "A-20G Havoc"),

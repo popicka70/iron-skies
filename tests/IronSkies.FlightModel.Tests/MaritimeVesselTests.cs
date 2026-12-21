@@ -71,6 +71,8 @@ public class MaritimeVesselTests
         Assert.Contains("flak-105-39", catalog.GetRequired("light-cruiser").DeckAaaMountIds);
         Assert.Contains("flak-37mm", catalog.GetRequired("e-boat").DeckAaaMountIds);
         Assert.Contains("qf-4in", catalog.GetRequired("destroyer").DeckAaaMountIds);
+        Assert.Equal("Admiralty V-Class Destroyer", catalog.GetRequired("destroyer").DisplayName);
+        Assert.Equal("res://assets/vehicles/vessels/destroyer-v-class.glb", catalog.GetRequired("destroyer").ModelPath);
 
         var earlyDate = new MissionDate(1940, 2, 1);
         var dDayDate = new MissionDate(1944, 6, 6);

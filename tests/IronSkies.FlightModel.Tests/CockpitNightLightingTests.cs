@@ -9,6 +9,8 @@ public class CockpitNightLightingTests
     private static readonly (string Id, SpitfireCockpitMotionModel.CockpitLightingNation Nation)[] ExpectedFleetNations =
     [
         // RAF (7)
+        ("hurricane-mk2b", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
+        ("spitfire-mk2a", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
         ("spitfire-mk9", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
         ("spitfire-mk14", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
         ("typhoon-1b", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
@@ -16,6 +18,7 @@ public class CockpitNightLightingTests
         ("mosquito-fb6", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
         ("lancaster-b1", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
         ("halifax-b3", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
+        ("wellington-bx", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
         // USAAF (10)
         ("p51d-25", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
         ("p47b", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
@@ -28,6 +31,7 @@ public class CockpitNightLightingTests
         ("b24j", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
         ("c47", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
         // Luftwaffe (10)
+        ("bf109-f2", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("bf109-g6", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("bf109-k4", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("fw190-a8", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
@@ -38,13 +42,15 @@ public class CockpitNightLightingTests
         ("ju52-3m", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("me262-a1a", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("ar234-b2", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
+        ("ho229-v3", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
+        ("me163-b1a", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
     ];
 
     [Fact]
     public void All26Aircraft_MapToExpectedHistoricalNationProfiles()
     {
-        Assert.Equal(27, ExpectedFleetNations.Length);
-        Assert.Equal(27, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
+        Assert.Equal(33, ExpectedFleetNations.Length);
+        Assert.Equal(33, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string id, SpitfireCockpitMotionModel.CockpitLightingNation expectedNation) in ExpectedFleetNations)
@@ -232,7 +238,7 @@ public class CockpitNightLightingTests
         }
 
         // Verify single-seat fighters keep tighter panel-hooded cones (54-58 deg)
-        foreach (string id in new[] { "spitfire-mk9", "bf109-g6", "p47d-25", "tempest-v", "p51d-25" })
+        foreach (string id in new[] { "spitfire-mk9", "bf109-f2", "bf109-g6", "p47d-25", "tempest-v", "p51d-25" })
         {
             (float ex, float ey, float ez) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(id);
             var placement = SpitfireCockpitMotionModel.ComputeLightPlacement(id, ex, ey, ez);

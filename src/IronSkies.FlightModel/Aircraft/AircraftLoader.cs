@@ -446,6 +446,10 @@ public static class AircraftLoader
                 JetRamThrustSlope = engine.JetRamThrustSlope ?? 0.5,
                 JetFlameoutThrottleRatePerSec =
                     engine.JetFlameoutThrottleRatePerSec ?? 0.1,
+                RocketMinThrustFraction = engine.RocketMinThrustFraction ?? 0.09,
+                RocketCutoffThrottle = engine.RocketCutoffThrottle ?? 0.04,
+                RocketVacuumThrustGain = engine.RocketVacuumThrustGain ?? 0.08,
+                RocketLagSeconds = engine.RocketLagSeconds ?? 0.5,
                 IdleRpm = engine.IdleRpm ?? dto.IdleRpm,
                 MaxRpm = engine.MaxRpm ?? dto.MaxRpm,
                 RpmLagSeconds = engine.RpmLagSeconds ?? dto.RpmLagSeconds,
@@ -782,6 +786,10 @@ internal sealed class EngineDto
     public double? JetThrustAltitudeCurvature { get; init; }
     public double? JetRamThrustSlope { get; init; }
     public double? JetFlameoutThrottleRatePerSec { get; init; }
+    public double? RocketMinThrustFraction { get; init; }
+    public double? RocketCutoffThrottle { get; init; }
+    public double? RocketVacuumThrustGain { get; init; }
+    public double? RocketLagSeconds { get; init; }
     public double? IdleRpm { get; init; }
     public double? MaxRpm { get; init; }
     public double? RpmLagSeconds { get; init; }

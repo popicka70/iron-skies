@@ -26,7 +26,7 @@ public sealed class NightAirfieldAndNavLightsTests
     [Fact]
     public void All26Aircraft_HaveValidNonNanNavAndLandingLightAnchors()
     {
-        Assert.Equal(27, FleetExhaustAndPropModel.All26Aircraft.Length);
+        Assert.Equal(33, FleetExhaustAndPropModel.All26Aircraft.Length);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (string id in FleetExhaustAndPropModel.All26Aircraft)
@@ -51,9 +51,9 @@ public sealed class NightAirfieldAndNavLightsTests
             Assert.Equal(resolved.PortPosition.Y, resolved.StarboardPosition.Y, precision: 3);
             Assert.Equal(resolved.PortPosition.Z, resolved.StarboardPosition.Z, precision: 3);
 
-            // Tail white light sits near centerline aft of the CG.
+            // Tail white light sits near centerline aft of the CG (short-coupled flying wings sit ~3.0-3.6 m aft).
             Assert.InRange(resolved.TailPosition.X, -0.25f, 0.25f);
-            Assert.True(resolved.TailPosition.Z > 4.5f, $"{id} tail Z={resolved.TailPosition.Z}");
+            Assert.True(resolved.TailPosition.Z > 2.5f, $"{id} tail Z={resolved.TailPosition.Z}");
 
             // Landing light sits on port wing forward of CG.
             Assert.True(resolved.LandingLightPosition.X < -1.5f, $"{id} landing X={resolved.LandingLightPosition.X}");

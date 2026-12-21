@@ -32,6 +32,11 @@
       "tick": 8594,
       "hash": "A1A24492D49413BE"
     },
+    "bf109-f2": {
+      "distance_m": 778.0,
+      "tick": 5893,
+      "hash": "5A95BA8458B86F79"
+    },
     "bf109-g6": {
       "distance_m": 843.0,
       "tick": 6265,
@@ -72,6 +77,16 @@
       "tick": 7259,
       "hash": "C07490E5301B08B4"
     },
+    "ho229-v3": {
+      "distance_m": 823.0,
+      "tick": 8843,
+      "hash": "030FCAFBB70F813E"
+    },
+    "hurricane-mk2b": {
+      "distance_m": 749.0,
+      "tick": 6281,
+      "hash": "AA7B19EF3E39DACF"
+    },
     "ju52-3m": {
       "distance_m": 398.0,
       "tick": 4625,
@@ -86,6 +101,11 @@
       "distance_m": 1179.0,
       "tick": 7553,
       "hash": "B584B72251B033DD"
+    },
+    "me163-b1a": {
+      "distance_m": 1141.0,
+      "tick": 6706,
+      "hash": "319F76A8A28035EB"
     },
     "me262-a1a": {
       "distance_m": 999.0,
@@ -102,6 +122,11 @@
       "tick": 7224,
       "hash": "FB3EACA2BCE4E19C"
     },
+    "p47b": {
+      "distance_m": 929.0,
+      "tick": 7123,
+      "hash": "60F8D4AA8CE8ACD9"
+    },
     "p47d-25": {
       "distance_m": 1008.0,
       "tick": 7496,
@@ -116,6 +141,11 @@
       "distance_m": 605.0,
       "tick": 4893,
       "hash": "2ABB7D29160F1557"
+    },
+    "spitfire-mk2a": {
+      "distance_m": 618.0,
+      "tick": 5311,
+      "hash": "19A9817BE2EAA052"
     },
     "spitfire-mk9": {
       "distance_m": 642.0,
@@ -132,10 +162,10 @@
       "tick": 5527,
       "hash": "8DCFD98FEE96A322"
     },
-    "p47b": {
-      "distance_m": 929.0,
-      "tick": 7123,
-      "hash": "60F8D4AA8CE8ACD9"
+    "wellington-bx": {
+      "distance_m": 953.0,
+      "tick": 6988,
+      "hash": "D12DBDD622BC0506"
     }
   },
   "default": {

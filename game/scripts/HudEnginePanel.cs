@@ -130,20 +130,18 @@ public sealed partial class HudEnginePanel : Control
         Size = new Vector2(PanelWidth, height);
 
         bool anyJet = false;
+        bool anyRocket = false;
         EngineDefinition[] units = definition.EngineUnits;
         for (int i = 0; i < units.Length; i++)
         {
-            if (units[i].IsJet)
-            {
-                anyJet = true;
-                break;
-            }
+            if (units[i].IsJet) anyJet = true;
+            if (units[i].IsRocket) anyRocket = true;
         }
 
         _headerText = count switch
         {
-            1 => anyJet ? "TURBOJET" : "ENGINE",
-            2 => anyJet ? "TURBOJETS ×2" : "ENGINES ×2",
+            1 => anyRocket ? "ROCKET" : anyJet ? "TURBOJET" : "ENGINE",
+            2 => anyRocket ? "ROCKETS ×2" : anyJet ? "TURBOJETS ×2" : "ENGINES ×2",
             3 => anyJet ? "TURBOJETS ×3" : "ENGINES ×3",
             _ => anyJet ? "TURBOJETS ×4" : "ENGINES ×4",
         };

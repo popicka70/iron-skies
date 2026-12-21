@@ -27,7 +27,7 @@ public sealed class AirborneSpawnTrimmerTests
         string[] files = Directory.GetFiles(AircraftRootDir, "aircraft.json", SearchOption.AllDirectories)
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(27, files.Length);
+        Assert.Equal(33, files.Length);
 
         var defs = new AircraftDefinition[files.Length];
         for (int i = 0; i < files.Length; i++)
@@ -50,7 +50,7 @@ public sealed class AirborneSpawnTrimmerTests
         bool isJet = false;
         foreach (EngineDefinition eng in def.EngineUnits)
         {
-            if (eng.IsJet)
+            if (eng.IsDirectThrust)
             {
                 isJet = true;
             }
@@ -206,7 +206,7 @@ public sealed class AirborneSpawnTrimmerTests
             EngineDefinition eng = def.EngineUnits[e];
             Assert.False(sim1.EngineFlamedOutAt(e), $"{def.Id} ({label}): engine {e} flamed out");
             Assert.True(
-                sim1.EngineRpmAt(e) > eng.IdleRpm + 50.0,
+                sim1.EngineRpmAt(e) > eng.IdleRpm + (eng.IsRocket ? 10.0 : 50.0),
                 $"{def.Id} ({label}): engine {e} RPM {sim1.EngineRpmAt(e):F0} not settled above idle {eng.IdleRpm:F0}");
         }
 

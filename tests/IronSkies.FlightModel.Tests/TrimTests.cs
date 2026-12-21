@@ -38,6 +38,8 @@ public sealed class TrimTests
     }
 
     [Theory]
+    [InlineData("hurricane-mk2b", false, true)]
+    [InlineData("spitfire-mk2a", false, true)]
     [InlineData("spitfire-mk9", false, true)]
     [InlineData("spitfire-mk14", false, true)]
     [InlineData("p51d-25", true, true)]
@@ -45,6 +47,7 @@ public sealed class TrimTests
     [InlineData("p47d-25", true, true)]
     [InlineData("typhoon-1b", false, true)]
     [InlineData("tempest-v", false, true)]
+    [InlineData("bf109-f2", false, false)]
     [InlineData("bf109-g6", false, false)]
     [InlineData("bf109-k4", false, false)]
     [InlineData("fw190-a8", false, false)]
@@ -56,6 +59,7 @@ public sealed class TrimTests
     [InlineData("a20g", true, true)]
     [InlineData("lancaster-b1", true, true)]
     [InlineData("halifax-b3", true, true)]
+    [InlineData("wellington-bx", true, true)]
     [InlineData("ju88-a4", false, true)]
     [InlineData("he111-h16", true, true)]
     [InlineData("bf110-g4", false, true)]
@@ -65,6 +69,8 @@ public sealed class TrimTests
     [InlineData("p38j", true, true)]
     [InlineData("me262-a1a", false, true)]
     [InlineData("ar234-b2", false, true)]
+    [InlineData("ho229-v3", false, true)]
+    [InlineData("me163-b1a", false, true)]
     public void FlyableAircraft_HaveDocumentedTrimFit(
         string aircraftId, bool aileron, bool rudder)
     {

@@ -30,7 +30,13 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly HashSet<string> JetAircraft = new(StringComparer.Ordinal)
     {
         "ar234-b2",
+        "ho229-v3",
         "me262-a1a",
+    };
+
+    private static readonly HashSet<string> RocketAircraft = new(StringComparer.Ordinal)
+    {
+        "me163-b1a",
     };
 
     // Fleet-wide layered motion-blur propeller disc shader across all 24 propeller aircraft.
@@ -38,10 +44,10 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly HashSet<string> ShowcasePropBlurAircraft = new(StringComparer.Ordinal)
     {
         "a20g", "b17g", "b24j", "b25j", "b26b",
-        "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
-        "tempest-v", "typhoon-1b",
+        "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "tempest-v", "typhoon-1b", "wellington-bx",
     };
 
     public static bool UsesShowcasePropBlur(string aircraftId) =>
@@ -63,10 +69,10 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly HashSet<string> ShowcaseExhaustAircraft = new(StringComparer.Ordinal)
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
-        "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
-        "tempest-v", "typhoon-1b",
+        "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a",
     };
 
     // Fleet-wide pilot-eye and panel life (engine-RPM vibration calibrated per airframe
@@ -74,10 +80,10 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly HashSet<string> ShowcaseCockpitLifeAircraft = new(StringComparer.Ordinal)
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
-        "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
-        "tempest-v", "typhoon-1b",
+        "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a",
     };
 
     public static bool UsesShowcaseCockpitLife(string aircraftId) =>
@@ -108,10 +114,10 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly HashSet<string> ShowcaseCombatFxAircraft = new(StringComparer.Ordinal)
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
-        "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
-        "tempest-v", "typhoon-1b",
+        "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3", "me163-b1a",
     };
 
     public static bool UsesShowcaseCombatFx(string aircraftId) =>
@@ -321,7 +327,7 @@ public sealed partial class AircraftVisual : Node3D
     public void Build(string aircraftId, Color? tint = null)
     {
         _aircraftId = aircraftId;
-        _isJet = JetAircraft.Contains(aircraftId);
+        _isJet = JetAircraft.Contains(aircraftId) || RocketAircraft.Contains(aircraftId);
         _useShowcasePropBlur = UsesShowcasePropBlur(aircraftId);
         _useShowcaseExhaust = UsesShowcaseExhaust(aircraftId);
         _useShowcaseExterior = UsesShowcaseExterior(aircraftId);
@@ -462,6 +468,9 @@ public sealed partial class AircraftVisual : Node3D
         }
         float length = _aircraftId switch
         {
+            "hurricane-mk2b" => 9.82f,
+            "spitfire-mk2a" => 9.12f,
+            "bf109-f2" => 8.94f,
             "bf109-g6" => 9.07f,
             "bf109-k4" => 9.02f,
             "ju88-a4" => 14.36f,
@@ -473,6 +482,7 @@ public sealed partial class AircraftVisual : Node3D
             "b24j" => 20.47f,
             "lancaster-b1" => 21.18f,
             "halifax-b3" => 21.82f,
+            "wellington-bx" => 18.31f,
             "mosquito-fb6" => 12.47f,
             "he111-h16" => 16.40f,
             "bf110-g4" => 13.05f,
@@ -487,6 +497,8 @@ public sealed partial class AircraftVisual : Node3D
             "spitfire-mk14" => 9.96f,
             "ar234-b2" => 12.64f,
             "me262-a1a" => 10.535f,
+            "ho229-v3" => 7.15f,
+            "me163-b1a" => 6.03f,
             "p38j" => 11.53f,
             _ => 9.55f,
         };

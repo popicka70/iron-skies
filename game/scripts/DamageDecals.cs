@@ -41,6 +41,9 @@ public sealed partial class DamageDecals : Node3D
         _anchors.Clear();
         _anchors.AddRange(aircraftId switch
         {
+            "hurricane-mk2b" => SpitfireMk14Anchors(),
+            "spitfire-mk2a" => SpitfireMk14Anchors(),
+            "bf109-f2" => Bf109Anchors(),
             "bf109-g6" => Bf109Anchors(),
             "bf109-k4" => Bf109K4Anchors(),
             "ju88-a4" => Ju88Anchors(),
@@ -52,9 +55,12 @@ public sealed partial class DamageDecals : Node3D
             "b24j" => B24jAnchors(),
             "lancaster-b1" => LancasterB1Anchors(),
             "halifax-b3" => HalifaxB3Anchors(),
+            "wellington-bx" => B25jAnchors(),
             "mosquito-fb6" => MosquitoFb6Anchors(),
             "ar234-b2" => Ar234Anchors(),
             "me262-a1a" => Me262Anchors(),
+            "ho229-v3" => Me262Anchors(),
+            "me163-b1a" => Bf109K4Anchors(),
             "p38j" => P38jAnchors(),
             "he111-h16" => He111Anchors(),
             "bf110-g4" => Bf110Anchors(),

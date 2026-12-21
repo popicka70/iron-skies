@@ -267,8 +267,9 @@ public static class GalleryShowcaseModel
 
         EngineDefinition[] units = def.EngineUnits;
         int engineCount = Math.Max(1, units.Length);
-        bool isJet = units.Length > 0 && units[0].IsJet;
-        string powerplantType = isJet ? "Turbojet" : "Piston";
+        bool isRocket = units.Length > 0 && units[0].IsRocket;
+        bool isJet = units.Length > 0 && units[0].IsDirectThrust;
+        string powerplantType = isRocket ? "Rocket" : isJet ? "Turbojet" : "Piston";
 
         string armament = FormatArmamentSummary(def.Weapons);
 

@@ -1,0 +1,54 @@
+{
+  "loadouts": [
+    {
+      "name": "2x250lb",
+      "releaseMode": "pairs",
+      "source": "Hurribomber Mk IIb fit: two 250 lb British MC bombs on underwing Universal Carriers.",
+      "stations": [
+        {
+          "store": "uk-mc-250",
+          "count": 1,
+          "position": [0.25, -2.05, 0.72],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-250",
+          "count": 1,
+          "position": [0.25, 2.05, 0.72],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    },
+    {
+      "name": "2x500lb",
+      "releaseMode": "pairs",
+      "source": "Hurribomber Mk IIb fit: two 500 lb British MC bombs on underwing Universal Carriers.",
+      "stations": [
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [0.25, -2.05, 0.76],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        },
+        {
+          "store": "uk-mc-500",
+          "count": 1,
+          "position": [0.25, 2.05, 0.76],
+          "internal": false,
+          "rackStyle": "raf-carrier",
+          "bayGroup": "external",
+          "orientation": "horizontal"
+        }
+      ]
+    }
+  ]
+}

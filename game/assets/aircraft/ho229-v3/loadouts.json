@@ -1,0 +1,13 @@
+{
+  "loadouts": [
+    {
+      "name": "2xsc500",
+      "releaseMode": "pairs",
+      "source": "Horten Ho 229 / Go 229 A-0 fighter-bomber specification: two SC 500 (500 kg) bombs carried on inboard underwing racks.",
+      "stations": [
+        { "store": "sc-500", "count": 1, "position": [0.40, -1.95, 0.55], "internal": false, "rackStyle": "etc-500", "bayGroup": "external", "orientation": "horizontal" },
+        { "store": "sc-500", "count": 1, "position": [0.40,  1.95, 0.55], "internal": false, "rackStyle": "etc-500", "bayGroup": "external", "orientation": "horizontal" }
+      ]
+    }
+  ]
+}

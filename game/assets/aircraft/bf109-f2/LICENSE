@@ -1,0 +1,45 @@
+Iron Skies Messerschmitt Bf 109 F-2 model and textures
+=======================================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `bf109-f2_lod0.glb`, `bf109-f2_lod1.glb`,
+   `bf109-f2_lod2.glb`, and `art/aircraft/bf109-f2/bf109-f2.blend` is adapted from:
+
+     "BF 109 F-2 Messerschmitt" (`BF-109_F2_Grounded.fbx`) by GRIP420 (Spu Spaehling)
+     Source: Sketchfab `e48914913f2140158bee87495916d64e`
+     Local reference: `art/reference-models/bf109-f2-grip420/source/BF-109_F2_Grounded.fbx`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'BF 109 F-2 Messerschmitt' by GRIP420
+   (Sketchfab e48914913f2140158bee87495916d64e) under Creative Commons Attribution
+   4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_bf109_f2.py`):
+   stripped all third-party FBX materials, textures, and armature; converted to the
+   Iron Skies Blender frame (+Y nose, +X starboard, +Z up, CoG origin, 9.92 m span,
+   8.94 m length, gear ground contacts matching `aircraft.json`); preserved the
+   authentic sleek Friedrich airframe (no G-6 cowling Beulen, no upper-wing
+   Radbeulen wheel bulges); carved recessed RLM 02 main wheel wells; built split
+   clear canopy (`Canopy` + `CanopyHood` + `CanopyFrameLegacy`), watertight sliced
+   `FuselageFront`/`FuselageCenter`/`FuselageRear` with `DATA_TRANSFER` boundary
+   normals, separated hinged control surfaces (`FlapL/R`, `AileronL/R`,
+   `ElevatorL/R`, `Rudder`), 3-blade VDM 9-11207 propeller, and repacked into an
+   original 4K UV atlas.
+
+2. Original 4K procedural PBR textures, imposter, and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`bf109_f2_paint_albedo.png`,
+   `bf109_f2_camo_normal.png`, `bf109_f2_camo_orm.png`, `bf109_f2_camo_ao.png`
+   and their extracted GLB images), `imposter.png`, and
+   `tools/blender/build_bf109_f2_skin.py` are 100% original Iron Skies assets and
+   are **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   Skin artwork depicts a Summer 1941 Luftwaffe Bf 109 F-2 (RLM 74/75/76 with
+   RLM 04 yellow nose cowling and rudder, tactical markings, zero swastikas).
+
+3. Hero Cockpit (`bf109-f2_cockpit.glb`, Protected — ADR-0015):
+   `bf109-f2_cockpit.glb`, `bf109-f2_cockpit_parts.json`,
+   `art/aircraft/bf109-f2/cockpit_geometry.toml`, and
+   `tools/blender/build_bf109_f2_cockpit.py` are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).

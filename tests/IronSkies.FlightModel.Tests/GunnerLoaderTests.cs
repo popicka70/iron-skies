@@ -117,7 +117,7 @@ public sealed class GunnerLoaderTests
     [Fact]
     public void EveryMount_HasACitedSourceAndValidArc()
     {
-        foreach (string id in new[] { "b17g", "lancaster-b1", "b26b", "b25j", "ju88-a4", "he111-h16" })
+        foreach (string id in new[] { "b17g", "lancaster-b1", "b26b", "b25j", "ju88-a4", "he111-h16", "wellington-bx" })
         {
             foreach (GunMountDefinition m in Load(id))
             {

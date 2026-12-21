@@ -1,0 +1,55 @@
+{
+  "loadouts": [
+    {
+      "name": "4000lb-cookie",
+      "releaseMode": "single",
+      "source": "Wellington B Mk X Bomber Command special fit: one 4,000 lb HC 'Cookie' in the internal bomb bay.",
+      "stations": [
+        { "store": "uk-hc-4000", "count": 1, "position": [0.2, 0.0, 0.85], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" }
+      ]
+    },
+    {
+      "name": "9x500lb",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.45,
+      "source": "Wellington B Mk X standard 4,500 lb high-explosive bay fit: 9x 500 lb MC bombs in three internal cells.",
+      "stations": [
+        { "store": "uk-mc-500", "count": 1, "position": [1.4, -0.36, 0.88], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-500", "count": 1, "position": [1.4,  0.00, 0.88], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-500", "count": 1, "position": [1.4,  0.36, 0.88], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-500", "count": 1, "position": [0.0, -0.36, 0.88], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-500", "count": 1, "position": [0.0,  0.00, 0.88], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-500", "count": 1, "position": [0.0,  0.36, 0.88], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-500", "count": 1, "position": [-1.4, -0.36, 0.88], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-500", "count": 1, "position": [-1.4,  0.00, 0.88], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-500", "count": 1, "position": [-1.4,  0.36, 0.88], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" }
+      ]
+    },
+    {
+      "name": "18x250lb",
+      "releaseMode": "train",
+      "releaseIntervalSeconds": 0.30,
+      "source": "Wellington B Mk X 18x 250 lb MC bay load.",
+      "stations": [
+        { "store": "uk-mc-250", "count": 1, "position": [1.8, -0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [1.8,  0.00, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [1.8,  0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [1.1, -0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [1.1,  0.00, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [1.1,  0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [0.4, -0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [0.4,  0.00, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [0.4,  0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [-0.3, -0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [-0.3,  0.00, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [-0.3,  0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [-1.0, -0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [-1.0,  0.00, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [-1.0,  0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [-1.7, -0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [-1.7,  0.00, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" },
+        { "store": "uk-mc-250", "count": 1, "position": [-1.7,  0.40, 0.90], "internal": true, "rackStyle": "raf-bay-beam", "bayGroup": "fuselage-bay", "orientation": "horizontal" }
+      ]
+    }
+  ]
+}
