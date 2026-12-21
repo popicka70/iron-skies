@@ -1,6 +1,6 @@
 # 0064 — Destructible Maritime Vessels & Submarines
 
-**Status:** active
+**Status:** active (Phase 2 core & renderer complete; Wave 2 wiring pending)
 **Updated:** 2026-12-21
 **Area:** vehicles, maritime, combat, water, rendering, net, art
 
@@ -88,7 +88,7 @@ Parsed by `MaritimeVesselCatalog` using `System.Text.Json` source generation (`J
   "reserveBuoyancyFactor": 0.42,
   "naturalRollPeriodSec": 7.5,
   "naturalPitchPeriodSec": 5.8,
-  "deckAaaMountIds": ["flak38-20mm"],
+  "deckAaaMountIds": ["flak-38-20mm"],
   "cargoHazardClass": "Munitions",
   "hazardProfileId": "ammo-depot",
   "hazardEquivalentTntKg": 1200.0,
@@ -121,16 +121,16 @@ Parsed by `MaritimeVesselCatalog` using `System.Text.Json` source generation (`J
 | `fishing-trawler` | `CoastalCraft` | `Allied` | no | 2 | none | `None` |
 | `coastal-steamer` | `CoastalCraft` | `Allied` | yes | 3 | `oerlikon-20mm` | `Fuel` |
 | `landing-craft` | `CoastalCraft` | `Allied` | yes | 2 | `oerlikon-20mm` | `None` |
-| `e-boat` | `FastAttack` | `Axis` | no | 3 | `flak38-20mm`, `flak37-37mm` | `Fuel` |
+| `e-boat` | `FastAttack` | `Axis` | no | 3 | `flak-38-20mm`, `flak-37mm` | `Fuel` |
 | `mtb-mgb` | `FastAttack` | `Allied` | no | 3 | `oerlikon-20mm`, `bofors-40mm` | `Fuel` |
-| `vorpostenboot` | `PatrolEscort` | `Axis` | no | 4 | `flakvierling-38`, `flak37-37mm`, `flak36-88mm` | `Munitions` |
+| `vorpostenboot` | `PatrolEscort` | `Axis` | no | 4 | `flakvierling-20mm`, `flak-37mm`, `flak-88-36` | `Munitions` |
 | `freighter` | `Merchant` | `Allied` | no | 5 | `oerlikon-20mm`, `bofors-40mm` | `Munitions` |
 | `oil-tanker` | `Merchant` | `Allied` | no | 6 | `oerlikon-20mm` | `FuelTanker` (`fuel-depot`) |
 | `corvette` | `Combatant` | `Allied` | no | 4 | `oerlikon-20mm`, `bofors-40mm`, `qf-4in` | `Magazine` (`ammo-depot`) |
 | `destroyer` | `Combatant` | `Allied` | no | 5 | `oerlikon-20mm`, `bofors-40mm`, `qf-4in` | `Magazine` (`ammo-depot`) |
-| `light-cruiser` | `Combatant` | `Axis` | no | 6 | `flakvierling-38`, `flak37-37mm`, `flak-105mm` | `Magazine` (`ammo-depot`) |
-| `type-viic-uboat` | `Submarine` | `Axis` | no | 4 | `flak38-20mm` | `Munitions` |
-| `type-ixc-uboat` | `Submarine` | `Axis` | no | 5 | `flak38-20mm`, `flak37-37mm` | `Munitions` |
+| `light-cruiser` | `Combatant` | `Axis` | no | 6 | `flakvierling-20mm`, `flak-37mm`, `flak-105-39` | `Magazine` (`ammo-depot`) |
+| `type-viic-uboat` | `Submarine` | `Axis` | no | 4 | `flak-38-20mm` | `Munitions` |
+| `type-ixc-uboat` | `Submarine` | `Axis` | no | 5 | `flak-38-20mm`, `flak-37mm` | `Munitions` |
 | `rn-s-class-sub` | `Submarine` | `Allied` | no | 4 | `oerlikon-20mm` | `Munitions` |
 
 `MissionDate` filtering (`activeFrom` / `activeTo`) reuses `IronSkies.FlightModel.World.MissionDate`.
@@ -199,11 +199,11 @@ Explicit enum `SubmarineState`: `Surfaced`, `SnorkelOrPeriscope`, `CrashDiving`,
 ## Plan
 
 1. [x] Merge `main` (`c91d8a46`, accepted ADRs 0031–0037) and write Spec 0064 (`check_docs.py` clean).
-2. [ ] Author `game/assets/vehicles/vessels.json` with all 16 WW2 vessel/submarine archetypes, `MissionDate`, AAA mount IDs, and hazard metadata.
-3. [ ] Implement engine-free `INavigableWaterQuery.cs`, `MaritimeVesselCatalog.cs` (source-gen JSON), and `MaritimeVesselSim.cs` (hydrostatics, turning circles, swell, Kelvin wake, grounding/depth gating, submarine state machine).
-4. [ ] Implement engine-free `MaritimeDamageModel.cs` (5 hitboxes, weapon calibration, mining shocks, pressure-hull `< 60%` gating, progressive sinking, oil slicks, hazard event ring).
-5. [ ] Implement Godot `NavigableWaterQuery.cs` (unifying `WaterMask`, `FarWaterMask`, `WaterwayData`, terrain/ETOPO1 height) and `MaritimeVesselRenderer.cs` (`MultiMeshInstance3D` procedural hulls/wakes/turrets anchored to `RenderOrigin`, `ADR-0015`).
-6. [ ] Add `tests/IronSkies.FlightModel.Tests/MaritimeVesselTests.cs` and verify `dotnet test`, `dotnet build`, `check_file_sizes.py`, `check_licenses.py`, and `check_docs.py`.
+2. [x] Author `game/assets/vehicles/vessels.json` with all 16 WW2 vessel/submarine archetypes, `MissionDate`, AAA mount IDs, and hazard metadata.
+3. [x] Implement engine-free `INavigableWaterQuery.cs`, `MaritimeVesselCatalog.cs` (source-gen JSON), and `MaritimeVesselSim.cs` (hydrostatics, turning circles, swell, Kelvin wake, grounding/depth gating, submarine state machine).
+4. [x] Implement engine-free `MaritimeDamageModel.cs` (5 hitboxes, weapon calibration, mining shocks, pressure-hull `< 60%` gating, progressive sinking, oil slicks, hazard event ring).
+5. [x] Implement Godot `NavigableWaterQuery.cs` (unifying `WaterMask`, `FarWaterMask`, `WaterwayData`, terrain/ETOPO1 height) and `MaritimeVesselRenderer.cs` (`MultiMeshInstance3D` procedural hulls/wakes/turrets anchored to `RenderOrigin`, `ADR-0015`).
+6. [x] Add `tests/IronSkies.FlightModel.Tests/MaritimeVesselTests.cs` and verify `dotnet test`, `dotnet build`, `check_file_sizes.py`, `check_licenses.py`, and `check_docs.py`.
 
 ## Acceptance and verification
 
@@ -242,3 +242,4 @@ Required test assertions:
 ## Changelog
 
 - 2026-12-21 — initial draft — Merged accepted ADRs 0031–0037 (`c91d8a46`) and wrote Spec 0064 covering data schema, hydrostatics, damage/crash-dive formulas, budgets, and test plan.
+- 2026-12-21 — Phase 2 — Aligned `deckAaaMountIds` and `hazardProfileId` to canonical kebab-case IDs (`flak-38-20mm`, `flak-37mm`, `flakvierling-20mm`, `flak-88-36`, `flak-105-39`, `qf-4in`, `oerlikon-20mm`, `bofors-40mm`; `ammo-depot`, `fuel-depot`). Implemented catalog, engine-free water/sim/damage models, Godot `NavigableWaterQuery` + `MaritimeVesselRenderer`, and `MaritimeVesselTests`.
