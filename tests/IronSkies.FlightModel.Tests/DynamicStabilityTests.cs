@@ -777,7 +777,9 @@ public sealed class DynamicStabilityTests
         {
             Propulsion.IEngineModel eng = cfg.IsJet
                 ? new Propulsion.JetEngineModel(cfg)
-                : new Propulsion.EngineModel(cfg);
+                : cfg.IsRocket
+                    ? new Propulsion.RocketEngineModel(cfg)
+                    : new Propulsion.EngineModel(cfg);
             int engineSteps = (cfg.IsJet ? 28 : 8) * 240;
             for (int i = 0; i < engineSteps; i++)
             {

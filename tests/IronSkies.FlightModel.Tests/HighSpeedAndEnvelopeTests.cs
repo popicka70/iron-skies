@@ -221,7 +221,7 @@ public sealed class HighSpeedAndEnvelopeTests
     public void All26Aircraft_PropulsionSchedulesAndAltitudeEnvelope(string id)
     {
         AircraftDefinition d = AircraftLoader.LoadFromDirectory(Path.Combine(AircraftRoot, id));
-        bool isJet = d.EngineUnits.Any(e => e.IsJet);
+        bool isJet = d.EngineUnits.Any(e => e.IsDirectThrust);
 
         if (!isJet)
         {
@@ -394,6 +394,11 @@ public sealed class HighSpeedAndEnvelopeTests
             double bank = BankRad(sim.State.Orientation);
             double aileron = DeterministicMath.Clamp(-bank * 2.0 - sim.State.AngularVelocityBody.X * 0.5, -0.5, 0.5);
             sim.Step(new Controls(Throttle: thr, Elevator: elev, Aileron: aileron, GearDown: 0.0, Mixture: 0.85, Radiator: 0.5), Dt);
+            if (d.EngineUnits[0].IsRocket)
+            {
+                sim.State.FuelKg = d.FuelMassKg;
+                sim.State.MassKg = d.MassKg;
+            }
             double alt = sim.State.AltitudeMeters;
             double v = sim.Telemetry.SpeedMs;
             if (i < 60 * 240)
@@ -559,7 +564,9 @@ public sealed class HighSpeedAndEnvelopeTests
         {
             Propulsion.IEngineModel eng = cfg.IsJet
                 ? new Propulsion.JetEngineModel(cfg)
-                : new Propulsion.EngineModel(cfg);
+                : cfg.IsRocket
+                    ? new Propulsion.RocketEngineModel(cfg)
+                    : new Propulsion.EngineModel(cfg);
             double mix = EnvelopeMixture(cfg, atm.DensityRatio);
             int engineSteps = (cfg.IsJet ? 28 : 8) * 240;
             for (int i = 0; i < engineSteps; i++)

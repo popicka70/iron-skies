@@ -21,6 +21,13 @@ import bpy
 from mathutils import Vector
 
 REQUIRED_NODES = {
+    "me163-b1a": [
+        "Propeller",
+        "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
     "ho229-v3": [
         "PropellerL", "PropellerR",
         "AileronL", "AileronR", "FlapL", "FlapR",

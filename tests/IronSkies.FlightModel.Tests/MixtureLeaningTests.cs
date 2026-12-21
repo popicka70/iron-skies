@@ -34,6 +34,7 @@ public sealed class MixtureLeaningTests
     };
 
     private static readonly string[] Jets = { "ar234-b2", "ho229-v3", "me262-a1a" };
+    private static readonly string[] Rockets = { "me163-b1a" };
 
     [Fact]
     public void LegacyMode_MixtureLeaningDisabled_RemainsBinaryAndBitIdentical()
@@ -96,6 +97,16 @@ public sealed class MixtureLeaningTests
             {
                 Assert.True(eng.IsJet);
                 Assert.False(eng.MixtureLeaningEnabled, $"{id}: jet must keep mixtureLeaningEnabled=false");
+            }
+        }
+
+        foreach (string id in Rockets)
+        {
+            AircraftDefinition d = Load(id);
+            foreach (EngineDefinition eng in d.EngineUnits)
+            {
+                Assert.True(eng.IsRocket);
+                Assert.False(eng.MixtureLeaningEnabled, $"{id}: rocket must keep mixtureLeaningEnabled=false");
             }
         }
     }

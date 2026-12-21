@@ -12,7 +12,7 @@ public class FleetExhaustAndPropTests
     [Fact]
     public void All26AircraftHaveFiniteProfilesMatchingEngineAndBladeCounts()
     {
-        Assert.Equal(32, FleetExhaustAndPropModel.All26Aircraft.Length);
+        Assert.Equal(33, FleetExhaustAndPropModel.All26Aircraft.Length);
 
         int propBlurEnabledCount = 0;
         int exhaustEnabledCount = 0;
@@ -25,7 +25,7 @@ public class FleetExhaustAndPropTests
             var prop = FleetExhaustAndPropModel.ResolvePropBlurProfile(id);
             var exhaust = FleetExhaustAndPropModel.ResolveExhaustProfile(id);
 
-            bool isJet = FleetExhaustAndPropModel.IsJetAircraft(id);
+            bool isJet = FleetExhaustAndPropModel.IsDirectThrustAircraft(id);
             Assert.Equal(!isJet, prop.Enabled);
             Assert.Equal(!isJet, FleetExhaustAndPropModel.UsesShowcasePropBlur(id));
             Assert.True(exhaust.Enabled);
@@ -99,7 +99,7 @@ public class FleetExhaustAndPropTests
         }
 
         Assert.Equal(29, propBlurEnabledCount);
-        Assert.Equal(32, exhaustEnabledCount);
+        Assert.Equal(33, exhaustEnabledCount);
     }
 
     [Fact]

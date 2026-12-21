@@ -129,7 +129,7 @@ public sealed class SingleMissionScenarioTests
         string[] aircraftFiles = Directory.GetFiles(AircraftRootDir, "aircraft.json", SearchOption.AllDirectories)
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(32, aircraftFiles.Length);
+        Assert.Equal(33, aircraftFiles.Length);
 
         foreach (string file in aircraftFiles)
         {

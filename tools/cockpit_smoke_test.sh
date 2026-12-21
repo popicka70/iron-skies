@@ -65,6 +65,7 @@ fi
 hero=""
 case "$aircraft" in
   spitfire-mk9) hero="Spitfire LF IX" ;;
+  me163-b1a) hero="Me 163 B-1a Komet" ;;
   ho229-v3) hero="Horten Ho 229 V3" ;;
   wellington-bx) hero="Wellington B Mk X" ;;
   hurricane-mk2b) hero="Hurricane Mk IIb" ;;

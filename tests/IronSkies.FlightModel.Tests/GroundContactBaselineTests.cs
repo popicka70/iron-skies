@@ -176,7 +176,7 @@ public sealed class GroundContactBaselineTests
         Assert.True(actual.FinalHealth > 0.0,
             $"{id}: survivable belly landing should retain positive health");
 
-        bool hasPistonProp = d.EngineUnits.Any(e => !e.IsJet && e.PropellerDiameterM > 0.0);
+        bool hasPistonProp = d.EngineUnits.Any(e => !e.IsDirectThrust && e.PropellerDiameterM > 0.0);
         if (hasPistonProp)
         {
             Assert.True(actual.PropellerStruck,

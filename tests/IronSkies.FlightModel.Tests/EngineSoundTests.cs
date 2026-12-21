@@ -32,8 +32,9 @@ public sealed class EngineSoundTests
             {
                 Assert.NotNull(data[i]);
                 Assert.Equal(plane.EngineUnits[i].IsJet, data[i]!.IsJet);
-                Assert.True(data[i]!.IsJet || data[i]!.DiameterM > 0 || plane.EngineUnits[i].PropellerDiameterM > 0, file);
-                if (!data[i]!.IsJet)
+                Assert.Equal(plane.EngineUnits[i].IsRocket, data[i]!.IsRocket);
+                Assert.True(data[i]!.IsDirectThrust || data[i]!.DiameterM > 0 || plane.EngineUnits[i].PropellerDiameterM > 0, file);
+                if (!data[i]!.IsDirectThrust)
                 {
                     Assert.True(data[i]!.OutletCount > 0 && data[i]!.OutletDiameterM > 0, file);
                     Assert.False(string.IsNullOrWhiteSpace(data[i]!.OutletNote), file);

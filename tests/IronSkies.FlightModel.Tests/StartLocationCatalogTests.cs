@@ -252,10 +252,10 @@ public sealed class StartLocationCatalogTests
     {
         string aircraftDir = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] entries = AircraftCatalog.LoadFromDirectory(aircraftDir);
-        Assert.Equal(32, entries.Length);
+        Assert.Equal(33, entries.Length);
 
         var ids = new HashSet<string>(entries.Select(e => e.Id), StringComparer.Ordinal);
-        Assert.Equal(32, ids.Count);
+        Assert.Equal(33, ids.Count);
         Assert.Contains("spitfire-mk9", ids);
         Assert.Contains("b17g", ids);
         Assert.Contains("me262-a1a", ids);

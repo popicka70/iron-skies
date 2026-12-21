@@ -168,6 +168,7 @@ internal sealed class FighterCockpit
             "typhoon-1b" => (Fit.Typhoon, "Typhoon Mk Ib"),
             "me262-a1a" => (Fit.Me262, "Me 262 A-1a"),
             "ho229-v3" => (Fit.Me262, "Horten Ho 229 V3"),
+            "me163-b1a" => (Fit.Bf109K4, "Me 163 B-1a Komet"),
             "p38j" => (Fit.Lightning, "P-38J-25"),
             "mosquito-fb6" => (Fit.Mosquito, "Mosquito FB VI"),
             "wellington-bx" => (Fit.Mosquito, "Wellington B Mk X"),

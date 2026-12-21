@@ -201,7 +201,8 @@ public static class FleetCanopyGlassModel
             || id.Equals("p47d-25", StringComparison.OrdinalIgnoreCase)
             || id.Equals("spitfire-mk14", StringComparison.OrdinalIgnoreCase)
             || id.Equals("tempest-v", StringComparison.OrdinalIgnoreCase)
-            || id.Equals("typhoon-1b", StringComparison.OrdinalIgnoreCase))
+            || id.Equals("typhoon-1b", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("me163-b1a", StringComparison.OrdinalIgnoreCase))
         {
             return BubbleFighterProfile;
         }

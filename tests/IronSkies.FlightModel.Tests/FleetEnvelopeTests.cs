@@ -49,7 +49,7 @@ public sealed class FleetEnvelopeTests
     public void Roster_ContainsAll26FlyableAircraft()
     {
         IReadOnlyList<string> ids = AllAircraftIds();
-        Assert.Equal(32, ids.Count);
+        Assert.Equal(33, ids.Count);
         foreach (string id in ids)
         {
             AircraftDefinition d = Load(id);
@@ -1328,9 +1328,7 @@ public sealed class FleetEnvelopeTests
         Vec3 vec = Vec3.Zero;
         foreach (EngineDefinition cfg in d.EngineUnits)
         {
-            Propulsion.IEngineModel eng = cfg.IsJet
-                ? new Propulsion.JetEngineModel(cfg)
-                : new Propulsion.EngineModel(cfg);
+            Propulsion.IEngineModel eng = cfg.IsJet ? new Propulsion.JetEngineModel(cfg) : cfg.IsRocket ? new Propulsion.RocketEngineModel(cfg) : new Propulsion.EngineModel(cfg);
             double mix = EnvelopeMixture(cfg, atm.DensityRatio);
             int engineSteps = (cfg.IsJet ? 28 : 8) * 240;
             for (int i = 0; i < engineSteps; i++)

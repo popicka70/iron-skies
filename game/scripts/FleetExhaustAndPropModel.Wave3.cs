@@ -83,7 +83,7 @@ public static partial class FleetExhaustAndPropModel
                 count = 2;
                 return true;
             case "me163-b1a":
-                hubs[0] = new(0.0f, 0.050f, 2.850f);
+                hubs[0] = new(0.0f, 0.088f, -2.965f);
                 count = 1;
                 return true;
             default:
@@ -137,7 +137,7 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "me163-b1a":
                 count = AppendSingleEmitter(
-                    new(0.0f, 0.05f, 3.05f),
+                    new(0.0f, 0.02f, 3.02f),
                     Normalize(new(0.0f, -0.01f, 1.0f)),
                     lengthM: 3.10f, startHalfW: 0.18f, endHalfW: 0.48f, smokeScale: 1.25f,
                     sideSign: 0.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
@@ -169,7 +169,7 @@ public static partial class FleetExhaustAndPropModel
                 return true;
             case "me163-b1a":
                 anchors = new(new(-4.620f, 0.050f, 1.350f), new(4.620f, 0.050f, 1.350f), new(0.0f, 0.420f, 2.950f),
-                    new(-2.050f, -0.100f, 0.150f), 0.030f, 0.48f, -11.0f, 165.0f, 31.0f);
+                    new(-2.050f, -0.100f, -0.350f), 0.030f, 0.48f, -11.0f, 165.0f, 31.0f);
                 return true;
             default:
                 anchors = default;

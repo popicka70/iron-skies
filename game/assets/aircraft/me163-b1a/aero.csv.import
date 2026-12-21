@@ -1,0 +1,16 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cojh7id5eo3ah"
+
+[deps]
+
+source_file="res://assets/aircraft/me163-b1a/aero.csv"
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

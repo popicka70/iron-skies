@@ -627,7 +627,9 @@ public sealed class LandingAndGroundTests
         {
             Propulsion.IEngineModel eng = cfg.IsJet
                 ? new Propulsion.JetEngineModel(cfg)
-                : new Propulsion.EngineModel(cfg);
+                : cfg.IsRocket
+                    ? new Propulsion.RocketEngineModel(cfg)
+                    : new Propulsion.EngineModel(cfg);
             int engineSteps = (cfg.IsJet ? 20 : 6) * 240;
             for (int i = 0; i < engineSteps; i++)
             {
@@ -667,7 +669,7 @@ public sealed class LandingAndGroundTests
     public void PropwashTailFactor_IsCalibratedAcrossAll26Aircraft(string id)
     {
         AircraftDefinition d = Load(id);
-        bool allJets = d.EngineUnits.All(u => u.IsJet);
+        bool allJets = d.EngineUnits.All(u => u.IsDirectThrust);
         if (allJets)
         {
             Assert.Equal(0.0, d.PropwashTailFactor, precision: 6);

@@ -86,7 +86,7 @@ public sealed class GroundContactRealismTests
         Assert.True(result.FinalHealth < d.StructuralHealth,
             $"{id}: belly slide must inflict structural damage");
 
-        bool hasPistonProp = d.EngineUnits.Any(e => !e.IsJet && e.PropellerDiameterM > 0.0);
+        bool hasPistonProp = d.EngineUnits.Any(e => !e.IsDirectThrust && e.PropellerDiameterM > 0.0);
         if (hasPistonProp)
         {
             Assert.True(result.PropellerStruck, $"{id}: piston belly landing must strike propeller");
