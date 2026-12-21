@@ -27,10 +27,12 @@ public sealed class WorldTrafficDirector
     private readonly uint _tickRateHz;
     private readonly uint _combatFreeDemotionTicks;
     private readonly RoadNetworkGraph? _roadGraph;
+    private readonly MaritimeLaneCatalog? _maritimeLanes;
 
     private readonly TrafficActorRecord[] _actors;
     private readonly double[] _routeLengths;
     private readonly double[] _actorHeadingRad;
+    private readonly bool[] _actorReverse;
     private readonly double[] _nearestPlayerDist;
     private int _actorCount;
 
@@ -48,7 +50,8 @@ public sealed class WorldTrafficDirector
         TrafficDensityPreset density,
         int maxActors = 2048,
         uint tickRateHz = 240,
-        RoadNetworkGraph? roadGraph = null)
+        RoadNetworkGraph? roadGraph = null,
+        MaritimeLaneCatalog? maritimeLanes = null)
     {
         if (maxActors < 1)
         {
@@ -67,10 +70,12 @@ public sealed class WorldTrafficDirector
         _tickRateHz = tickRateHz;
         _combatFreeDemotionTicks = (uint)(MinDemotionCombatFreeSeconds * tickRateHz);
         _roadGraph = roadGraph;
+        _maritimeLanes = maritimeLanes;
 
         _actors = new TrafficActorRecord[maxActors];
         _routeLengths = new double[maxActors];
         _actorHeadingRad = new double[maxActors];
+        _actorReverse = new bool[maxActors];
         _nearestPlayerDist = new double[maxActors];
     }
 
@@ -99,11 +104,15 @@ public sealed class WorldTrafficDirector
         _actors[index] = normalized;
         _routeLengths[index] = routeLengthMeters > 0.0 ? routeLengthMeters : 100_000.0;
         _actorHeadingRad[index] = headingRad;
+        _actorReverse[index] = false;
         _nearestPlayerDist[index] = double.PositiveInfinity;
         return index;
     }
 
     public ref readonly TrafficActorRecord GetActor(int index) => ref _actors[index];
+    public double GetActorHeadingRad(int index) => _actorHeadingRad[index];
+    public bool IsActorReversing(int index) => _actorReverse[index];
+    public void SetActorReverse(int index, bool reverse) => _actorReverse[index] = reverse;
 
     public int FindActorIndex(ulong actorId)
     {
@@ -333,6 +342,76 @@ public sealed class WorldTrafficDirector
                 0.0,
                 _roadGraph.GetEdge((int)a.RouteId).LengthMeters);
             _roadGraph.SampleEdge((int)a.RouteId, a.ProgressMeters, out a.EastMeters, out a.NorthMeters, out _actorHeadingRad[index]);
+            _actors[index] = a;
+            return;
+        }
+
+        if (a.Domain == TrafficDomain.Sea
+            && _maritimeLanes is not null
+            && a.RouteId < (uint)_maritimeLanes.LaneCount)
+        {
+            if (a.SpeedCmS == 0)
+            {
+                // Docked/moored berth stays fixed in place.
+                return;
+            }
+
+            int laneIdx = (int)a.RouteId;
+            double laneLen = _maritimeLanes.LaneLengthMeters(laneIdx);
+            if (laneLen <= 0.0)
+            {
+                return;
+            }
+
+            bool rev = _actorReverse[index];
+            double step = a.SpeedMs * dt;
+            double p = a.ProgressMeters + (rev ? -step : step);
+
+            if (_maritimeLanes.IsLaneLooping(laneIdx))
+            {
+                p -= laneLen * DeterministicMath.Floor(p / laneLen);
+            }
+            else if (p >= laneLen)
+            {
+                double overflow = p - laneLen;
+                int bounces = 1 + (int)DeterministicMath.Floor(overflow / laneLen);
+                double rem = overflow - (bounces - 1) * laneLen;
+                if ((bounces & 1) == 1)
+                {
+                    p = laneLen - rem;
+                    rev = !rev;
+                }
+                else
+                {
+                    p = rem;
+                }
+            }
+            else if (p <= 0.0)
+            {
+                double underflow = -p;
+                int bounces = 1 + (int)DeterministicMath.Floor(underflow / laneLen);
+                double rem = underflow - (bounces - 1) * laneLen;
+                if ((bounces & 1) == 1)
+                {
+                    p = rem;
+                    rev = !rev;
+                }
+                else
+                {
+                    p = laneLen - rem;
+                }
+            }
+
+            a.ProgressMeters = p;
+            _actorReverse[index] = rev;
+            _maritimeLanes.SampleLanePosition(
+                laneIdx,
+                p,
+                rev,
+                out a.EastMeters,
+                out a.NorthMeters,
+                out _actorHeadingRad[index],
+                out _);
             _actors[index] = a;
             return;
         }

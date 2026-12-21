@@ -65,12 +65,19 @@ public sealed class NavigableWaterQuery : INavigableWaterQuery
             if (double.IsFinite(riverSurfaceM) && bankDistM <= 0.001)
             {
                 bool isInland = _waterways.IsInland(eastMeters, northMeters)
-                    || (_waterMask is not null && _waterMask.ClassAt(eastMeters, northMeters) != WaterClass.Water);
+                    || (_waterMask is not null && _waterMask.ClassAt(eastMeters, northMeters) == WaterClass.Land);
                 double surfaceM = isInland ? riverSurfaceM : Math.Max(_seaLevelM, riverSurfaceM);
-                double bedM = Math.Min(carvedBedM, surfaceM - 1.5);
-                double depthM = Math.Max(0.0, surfaceM - bedM);
-                double clearanceM = EstimateShoreClearance(
-                    eastMeters, northMeters, isWater: true, isInland: isInland, RiverShoreShoulderM);
+                double clearanceM = isInland
+                    ? EstimateShoreClearance(eastMeters, northMeters, isWater: true, isInland: true, RiverShoreShoulderM)
+                    : (_waterMask is not null && _waterMask.Covers(eastMeters, northMeters)
+                        ? EstimateShoreClearance(
+                            eastMeters, northMeters, isWater: true, isInland: false, _waterMask.CellSize * MaxShoreSearchRings)
+                        : EstimateTerrainShoreClearance(eastMeters, northMeters));
+                double depthM = Math.Max(0.0, surfaceM - carvedBedM);
+                depthM = isInland
+                    ? Math.Max(depthM, 1.5)
+                    : Math.Max(depthM, EstimateOpenSeaDepth(clearanceM));
+                double bedM = surfaceM - depthM;
                 sample = new WaterSample(
                     IsWater: true,
                     SurfaceElevationM: surfaceM,
@@ -119,10 +126,10 @@ public sealed class NavigableWaterQuery : INavigableWaterQuery
 
             if (maskClass == WaterClass.Water)
             {
-                double bedM = Math.Min(rawBedM, _seaLevelM - 0.5);
-                double depthM = Math.Max(0.0, _seaLevelM - bedM);
                 double clearanceM = EstimateShoreClearance(
                     eastMeters, northMeters, isWater: true, isInland: false, _waterMask.CellSize * MaxShoreSearchRings);
+                double depthM = Math.Max(Math.Max(0.0, _seaLevelM - rawBedM), EstimateOpenSeaDepth(clearanceM));
+                double bedM = _seaLevelM - depthM;
                 sample = new WaterSample(
                     IsWater: true,
                     SurfaceElevationM: _seaLevelM,
@@ -134,16 +141,29 @@ public sealed class NavigableWaterQuery : INavigableWaterQuery
             }
         }
 
-        // 4. Outside mask coverage: NOAA ETOPO1 / terrain elevation bathymetry fallback.
-        if (rawBedM < _seaLevelM)
+        // 4. Outside mask coverage (or WaterClass.Unknown): GLO-30 returns 0.0 m for open ocean,
+        //    so <= seaLevel + 0.05 is treated as water with shelf-scaled bathymetry fallback.
+        if (rawBedM <= _seaLevelM + 0.05)
         {
-            double depthM = _seaLevelM - rawBedM;
+            double depthM;
+            double clearanceM;
+            if (rawBedM < _seaLevelM - 1.0)
+            {
+                depthM = _seaLevelM - rawBedM;
+                clearanceM = Math.Min(2000.0, depthM * 25.0);
+            }
+            else
+            {
+                depthM = EstimateOpenSeaDepthFromTerrain(eastMeters, northMeters, out clearanceM);
+            }
+
+            double bedM = _seaLevelM - depthM;
             sample = new WaterSample(
                 IsWater: true,
                 SurfaceElevationM: _seaLevelM,
-                BedElevationM: rawBedM,
+                BedElevationM: bedM,
                 WaterDepthM: depthM,
-                ShoreClearanceM: Math.Min(2000.0, depthM * 25.0),
+                ShoreClearanceM: clearanceM,
                 IsInlandWaterway: false);
             return;
         }
@@ -153,8 +173,67 @@ public sealed class NavigableWaterQuery : INavigableWaterQuery
             SurfaceElevationM: _seaLevelM,
             BedElevationM: rawBedM,
             WaterDepthM: 0.0,
-            ShoreClearanceM: -Math.Max(1.0, rawBedM * 10.0),
+            ShoreClearanceM: -Math.Max(1.0, (rawBedM - _seaLevelM) * 10.0),
             IsInlandWaterway: false);
+    }
+
+    private static double EstimateOpenSeaDepth(double clearanceM)
+    {
+        // Keep coastal/harbour roadsteads >= 14 m (clears capital-ship drafts ~9.6 m),
+        // deepening across the shelf to >= 50 m offshore (clears U-boat dive floor).
+        double c = Math.Max(0.0, clearanceM);
+        double t = Math.Min(1.0, c / 1000.0);
+        return 14.0 + 36.0 * t;
+    }
+
+    private double EstimateOpenSeaDepthFromTerrain(double eastM, double northM, out double clearanceM)
+    {
+        clearanceM = EstimateTerrainShoreClearance(eastM, northM);
+        if (clearanceM <= 250.0)
+        {
+            return 15.0;
+        }
+        if (clearanceM <= 1000.0)
+        {
+            return 32.0;
+        }
+        if (clearanceM <= 2500.0)
+        {
+            return 44.0;
+        }
+        return 50.0;
+    }
+
+    private double EstimateTerrainShoreClearance(double eastM, double northM)
+    {
+        // Probe 4 cardinal directions at 250 m / 1000 m / 2500 m with zero allocations.
+        const double r0 = 250.0;
+        const double r1 = 1000.0;
+        const double r2 = 2500.0;
+        if (IsTerrainLand(eastM + r0, northM) || IsTerrainLand(eastM - r0, northM)
+            || IsTerrainLand(eastM, northM + r0) || IsTerrainLand(eastM, northM - r0))
+        {
+            return r0;
+        }
+        if (IsTerrainLand(eastM + r1, northM) || IsTerrainLand(eastM - r1, northM)
+            || IsTerrainLand(eastM, northM + r1) || IsTerrainLand(eastM, northM - r1))
+        {
+            return r1;
+        }
+        if (IsTerrainLand(eastM + r2, northM) || IsTerrainLand(eastM - r2, northM)
+            || IsTerrainLand(eastM, northM + r2) || IsTerrainLand(eastM, northM - r2))
+        {
+            return r2;
+        }
+        return 5000.0;
+    }
+
+    private bool IsTerrainLand(double eastM, double northM)
+    {
+        double h = _carved is not null
+            ? _carved.UncarvedHeightAt(eastM, northM)
+            : _terrain.HeightAt(eastM, northM);
+        return h > _seaLevelM + 0.05;
     }
 
     private double EstimateShoreClearance(

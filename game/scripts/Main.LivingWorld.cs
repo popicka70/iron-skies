@@ -133,7 +133,7 @@ public partial class Main : Node3D
         _groundVehicles = new GroundVehicleSim(catalogs.Vehicles, Array.Empty<RoadEdgeSpan>(), maxVehicles: 256);
         _trains = new TrainConsistSim(catalogs.Vehicles, _railGraph, maxConsists: 16);
         _navWaterQuery = new NavigableWaterQuery(_heightmap, _waterMask);
-        _vessels.Clear();
+        ResetMaritimeTrafficState();
 
         // 3. Deterministic multi-domain traffic director respecting TrafficDensity setting.
         _trafficDirector = new WorldTrafficDirector(
@@ -141,7 +141,8 @@ public partial class Main : Node3D
             date,
             density,
             maxActors: 512,
-            tickRateHz: 240);
+            tickRateHz: 240,
+            maritimeLanes: catalogs.MaritimeLanes);
         SeedTrafficActorsFromCatalogs(catalogs, date, isContinental);
 
         // 4. Historical AAA batteries (unless --no-aaa).
@@ -156,11 +157,19 @@ public partial class Main : Node3D
         // 6. Scene renderers anchored to RenderOrigin (flat UTM & --globe compatible).
         BuildLivingWorldRenderers();
         BuildLivingWorldShowcase(catalogs, date, nav);
+        // Defer initial maritime bubble promotion until _sim exists and --spawn-lat/--spawn-lon
+        // has resolved (Main.Bootstrap runs BuildLivingWorld before geodetic spawn conversion).
+        if (!IsStagedMaritimeShowcase() && _sim is not null)
+        {
+            Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
+            SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: true);
+        }
         _livingWorldEnabled = true;
 
         GD.Print($"[living-world] active density={GameSettings.ToConfigString(density)} aaa={!_noAaaFlag} " +
                  $"aaaSites={_aaaActiveSites.Length} strategic={_stratActiveFacilities.Length} " +
-                 $"trafficActors={_trafficDirector.ActorCount} railEdges={_railGraph.EdgeCount} " +
+                 $"trafficActors={_trafficDirector.ActorCount} maritimeActors={_maritimeActorCount} " +
+                 $"berths={catalogs.MaritimeBerths.Count} railEdges={_railGraph.EdgeCount} " +
                  $"vessels={_vessels.Count} showcase={_lwShowcaseScenario ?? "none"}");
     }
 
@@ -294,54 +303,7 @@ public partial class Main : Node3D
             return;
         }
 
-        ulong nextId = 1000UL;
-        for (int i = 0; i < catalogs.MaritimeLanes.LaneCount && _trafficDirector.ActorCount < _trafficDirector.MaxActors - 4; i++)
-        {
-            if (!catalogs.MaritimeLanes.IsLaneActive(i, date))
-            {
-                continue;
-            }
-
-            // MaritimeLaneCatalog stores UTM 30N local metres relative to the shared structures origin (0, 0).
-            ref readonly MaritimeLane lane = ref catalogs.MaritimeLanes.GetLane(i);
-            catalogs.MaritimeLanes.SampleLane(i, 0.0, out double eastM0, out double northM0, out double courseRad, out double speedMs0);
-            if (!isContinental && !WithinRadius(eastM0, northM0, 0.0, 0.0, LivingWorldActiveRadiusM))
-            {
-                continue;
-            }
-
-            var rec = new TrafficActorRecord
-            {
-                ActorId = nextId++,
-                RouteId = (uint)i,
-                ArchetypeId = 1u,
-                EastMeters = eastM0,
-                NorthMeters = northM0,
-                AltitudeMeters = 0,
-                SpeedCmS = (int)System.Math.Clamp(speedMs0 * 100.0, 100.0, 2000.0),
-                Domain = TrafficDomain.Sea,
-                Faction = lane.DefaultFaction,
-                AliveMask = 1,
-            };
-            _trafficDirector.RegisterActor(in rec, routeLengthMeters: catalogs.MaritimeLanes.LaneLengthMeters(i), headingRad: courseRad);
-
-            // Promote active coastal/river lane actors into real MaritimeVesselSim instances (capped to renderer pool).
-            if (_vessels.Count < MaritimeVesselRenderer.MaxActiveVessels && _navWaterQuery is not null)
-            {
-                _navWaterQuery.SampleWater(eastM0, northM0, out WaterSample ws);
-                string vesselId = lane.Kind switch
-                {
-                    MaritimeLaneKind.UBoatPatrol => "type-viic-uboat",
-                    MaritimeLaneKind.RiverBarge => "river-barge",
-                    MaritimeLaneKind.NavalPatrol => (lane.LaneId & 1) == 1 ? "destroyer" : "corvette",
-                    _ => "freighter",
-                };
-                if (ws.IsWater && catalogs.Vessels.TryGetById(vesselId, out MaritimeVesselSpec vSpec))
-                {
-                    _vessels.Add(new MaritimeVesselSim((uint)rec.ActorId, vSpec, eastM0, northM0, courseRad));
-                }
-            }
-        }
+        SeedMaritimeTrafficActors(catalogs, date, isContinental);
     }
 
     private void BuildLivingWorldRenderers()
@@ -358,7 +320,11 @@ public partial class Main : Node3D
         AddChild(_trainRenderer);
         _trainRenderer.Initialize();
 
-        _maritimeVesselRenderer = new MaritimeVesselRenderer { Name = "MaritimeVesselRenderer" };
+        _maritimeVesselRenderer = new MaritimeVesselRenderer
+        {
+            Name = "MaritimeVesselRenderer",
+            Globe = _renderOrigin.Globe,
+        };
         AddChild(_maritimeVesselRenderer);
         _maritimeVesselRenderer.Initialize(_renderOrigin);
 
@@ -513,25 +479,16 @@ public partial class Main : Node3D
         double stepDt = _livingWorldAccumSec;
         _livingWorldAccumSec = 0.0;
 
-        // 1. Traffic director.
+        // 1. Traffic director (always theatre-local ENU even under --globe).
         if (_trafficDirector is not null)
         {
-            Vec3 pPos = _sim.State.Position;
+            Vec3 pPos = ResolveLivingWorldPlayerFocusLocal();
             _trafficFocusScratch[0] = new TrafficPlayerFocus(pPos.X, pPos.Y, pPos.Z);
             _trafficDirector.Tick((uint)_tick, stepDt, _trafficFocusScratch);
         }
 
-        // 2. Maritime vessels (showcase maritime scenes step once via DeepChannelShowcaseWater).
-        if (_navWaterQuery is not null && _vessels.Count > 0
-            && _lwShowcaseScenario != "maritime-uboat"
-            && _lwShowcaseScenario != "destroyer-v-class")
-        {
-            var idle = new MaritimeControlInput(Throttle: 0.4, Rudder: 0.0);
-            for (int i = 0; i < _vessels.Count; i++)
-            {
-                _vessels[i].Step(in idle, _navWaterQuery, _weatherPreset, stepDt);
-            }
-        }
+        // 2. Dynamic Tier-0 maritime bubble + autopilot cruising & moored berths.
+        StepLivingWorldMaritimeVessels(stepDt);
 
         // 3. Collect airborne targets for AAA & strategic blast impulses (zero alloc).
         int targetCount = CollectLivingWorldAirTargets();
@@ -820,9 +777,18 @@ public partial class Main : Node3D
             _trainRenderer.Sync(_trains, _lwCatalogs.Vehicles, _renderOrigin, camE, camN);
         }
 
-        if (_maritimeVesselRenderer is not null && _vessels.Count > 0)
+        if (_maritimeVesselRenderer is not null)
         {
-            _maritimeVesselRenderer.SyncVessels(_vessels);
+            if (!IsStagedMaritimeShowcase())
+            {
+                Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
+                SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: false);
+            }
+
+            if (_vessels.Count > 0)
+            {
+                _maritimeVesselRenderer.SyncVessels(_vessels);
+            }
         }
 
         if (_aaaSiteRenderer is not null && _aaaModel is not null && _lwCatalogs is not null)

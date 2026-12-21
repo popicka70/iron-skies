@@ -45,8 +45,24 @@ public partial class Main : Node3D
     private int _lwShowcaseFlakSeq;
     private bool _lwShowcaseCamInit;
     private bool _lwShowcaseFormationsLogged;
+    private uint _lwShowcaseLoggedVesselId;
+    private uint _lwShowcaseTrackedVesselId;
+    private long _lwShowcaseLastOriginEpoch = -1;
+    private uint _lwShowcaseLastCamVesselId;
     private Vector3 _lwShowcaseCamLook;
     private Vector3 _lwShowcaseCamPos;
+
+    private void ResetShowcaseMaritimeCameraLock()
+    {
+        if (IsStagedMaritimeShowcase())
+        {
+            return;
+        }
+
+        _lwShowcaseTrackedVesselId = 0;
+        _lwShowcaseLoggedVesselId = 0;
+        _lwShowcaseCamInit = false;
+    }
 
     private bool TryUpdateLivingWorldShowcaseCamera(double delta)
     {
@@ -61,6 +77,7 @@ public partial class Main : Node3D
         double t = _lwShowcaseElapsedSec;
         Vector3 desiredPos;
         Vector3 desiredLook;
+        Vector3 lookUp = Vector3.Up;
         float fov = 46.0f;
 
         switch (_lwShowcaseScenario)
@@ -196,6 +213,23 @@ public partial class Main : Node3D
                 fov = 48.0f;
                 break;
             }
+            case "channel-traffic":
+            case "biscay-traffic":
+            case "channel-docked":
+            case "biscay-docked":
+            {
+                if (!TryComputeRealMaritimeShowcaseCamera(
+                        t,
+                        wantDocked: _lwShowcaseScenario is "channel-docked" or "biscay-docked",
+                        out desiredPos,
+                        out desiredLook,
+                        out lookUp,
+                        out fov))
+                {
+                    return false;
+                }
+                break;
+            }
             case "aaa-raid":
             {
                 if (_aaaSiteOrigins.Length == 0)
@@ -236,11 +270,17 @@ public partial class Main : Node3D
                 return false;
         }
 
-        if (!_lwShowcaseCamInit)
+        bool snapCam = !_lwShowcaseCamInit
+            || _renderOrigin.Epoch != _lwShowcaseLastOriginEpoch
+            || _lwShowcaseTrackedVesselId != _lwShowcaseLastCamVesselId
+            || desiredPos.DistanceTo(_lwShowcaseCamPos) > 1000.0f;
+        if (snapCam)
         {
             _lwShowcaseCamPos = desiredPos;
             _lwShowcaseCamLook = desiredLook;
             _lwShowcaseCamInit = true;
+            _lwShowcaseLastOriginEpoch = _renderOrigin.Epoch;
+            _lwShowcaseLastCamVesselId = _lwShowcaseTrackedVesselId;
         }
         else
         {
@@ -253,9 +293,112 @@ public partial class Main : Node3D
         _camera.GlobalPosition = _lwShowcaseCamPos;
         if (_lwShowcaseCamPos.DistanceSquaredTo(_lwShowcaseCamLook) > 1.0f)
         {
-            _camera.LookAt(_lwShowcaseCamLook, Vector3.Up);
+            _camera.LookAt(_lwShowcaseCamLook, lookUp);
         }
 
+        return true;
+    }
+
+    private bool TryComputeRealMaritimeShowcaseCamera(
+        double t,
+        bool wantDocked,
+        out Vector3 desiredPos,
+        out Vector3 desiredLook,
+        out Vector3 lookUp,
+        out float fov)
+    {
+        desiredPos = Vector3.Zero;
+        desiredLook = Vector3.Zero;
+        lookUp = Vector3.Up;
+        fov = 46.0f;
+
+        Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
+        SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: _vessels.Count == 0);
+
+        int slot = _lwShowcaseTrackedVesselId != 0
+            ? FindPromotedMaritimeSlotById(_lwShowcaseTrackedVesselId)
+            : -1;
+        if (slot < 0)
+        {
+            slot = FindNearestPromotedMaritimeSlot(focus.X, focus.Y, wantDocked);
+            if (slot < 0)
+            {
+                return false;
+            }
+            _lwShowcaseTrackedVesselId = _vessels[slot].Id;
+            _lwShowcaseCamInit = false;
+        }
+
+        MaritimeVesselSim primary = _vessels[slot];
+        double lookE = primary.EastM;
+        double lookN = primary.NorthM;
+        double lookZ = primary.ElevationM + Math.Max(8.0, primary.Spec.FreeboardM * 1.1);
+        double dist;
+        double camAlt;
+        double bearingRad;
+
+        if (wantDocked)
+        {
+            // Blend toward the nearest neighbour berth within 6 km so harbour groups read together.
+            double sumE = primary.EastM;
+            double sumN = primary.NorthM;
+            int groupCount = 1;
+            for (int s = 0; s < _vessels.Count; s++)
+            {
+                if (s == slot) continue;
+                int mIdx = _vesselToMetaIndex[s];
+                if (mIdx < 0 || !_maritimeActors[mIdx].IsDocked) continue;
+                MaritimeVesselSim other = _vessels[s];
+                if (other.State == SubmarineState.Sunk) continue;
+                double dx = other.EastM - primary.EastM;
+                double dy = other.NorthM - primary.NorthM;
+                if (dx * dx + dy * dy <= 6_000.0 * 6_000.0)
+                {
+                    sumE += other.EastM;
+                    sumN += other.NorthM;
+                    groupCount++;
+                }
+            }
+
+            lookE = sumE / groupCount;
+            lookN = sumN / groupCount;
+            double sweep = Math.Clamp(t / 18.0, 0.0, 1.0);
+            bearingRad = primary.HeadingRad + 0.72 + sweep * 0.65;
+            dist = Math.Max(primary.Spec.LengthM * 2.5, groupCount > 1 ? 680.0 : 420.0);
+            camAlt = Math.Max(primary.Spec.LengthM * 0.42, 92.0);
+            fov = 48.0f;
+        }
+        else
+        {
+            // Bow-to-stern 3/4 sweeping arc showing both hull superstructure and trailing Kelvin V-wake.
+            double sweep = Math.Clamp(t / 18.0, 0.0, 1.0);
+            bearingRad = primary.HeadingRad + 0.85 + sweep * 1.35;
+            dist = Math.Max(primary.Spec.LengthM * 2.15, 340.0);
+            camAlt = Math.Max(primary.Spec.LengthM * 0.30, 56.0);
+            lookE -= Math.Sin(primary.HeadingRad) * (primary.Spec.LengthM * 0.32);
+            lookN -= Math.Cos(primary.HeadingRad) * (primary.Spec.LengthM * 0.32);
+            fov = 48.0f;
+        }
+
+        if (_lwShowcaseLoggedVesselId != primary.Id)
+        {
+            _lwShowcaseLoggedVesselId = primary.Id;
+            GD.Print($"[living-world-showcase] {_lwShowcaseScenario} tracking real vessel id={primary.Id} " +
+                     $"spec={primary.Spec.Id} docked={wantDocked} E={primary.EastM:F0} N={primary.NorthM:F0} " +
+                     $"hdg={primary.HeadingRad * (180.0 / Math.PI):F1}deg spd={primary.SpeedMs:F2}m/s " +
+                     $"depth={primary.WaterDepthM:F1}m wake={primary.Wake.Intensity01:F2} promoted={_vessels.Count}");
+        }
+
+        double originE = _renderOrigin.East;
+        double originN = _renderOrigin.North;
+        GlobeRender? globe = _renderOrigin.Globe;
+        GlobeGeodesy.Frame? anchor = globe is { } g ? g.UnitAt(originE, originN).Basis : null;
+        MaritimeVesselRenderer.ComputeLocalFrame(
+            globe, lookE, lookN, lookZ, originE, originN, anchor,
+            out desiredLook, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
+        Vector3 offsetDir = eastAxis * (float)Math.Sin(bearingRad) + northAxis * (float)Math.Cos(bearingRad);
+        desiredPos = desiredLook + offsetDir * (float)dist + upAxis * (float)(camAlt - lookZ);
+        lookUp = upAxis;
         return true;
     }
 
@@ -292,6 +435,10 @@ public partial class Main : Node3D
         _lwShowcaseFlakSeq = 0;
         _lwShowcaseCamInit = false;
         _lwShowcaseFormationsLogged = false;
+        _lwShowcaseLoggedVesselId = 0;
+        _lwShowcaseTrackedVesselId = 0;
+        _lwShowcaseLastOriginEpoch = -1;
+        _lwShowcaseLastCamVesselId = 0;
 
         // Project a deterministic target centre ahead of the spawn point along heading.
         double spawnE = _spawnEast;
@@ -334,6 +481,13 @@ public partial class Main : Node3D
                 break;
             case "destroyer-v-class":
                 StageShowcaseDestroyerVClass(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
+                break;
+            case "channel-traffic":
+            case "biscay-traffic":
+            case "channel-docked":
+            case "biscay-docked":
+                GD.Print($"[living-world-showcase] observing real seeded maritime traffic scenario='{_lwShowcaseScenario}' " +
+                         $"(actors={_maritimeActorCount}, berths={catalogs.MaritimeBerths.Count})");
                 break;
             case "aaa-raid":
                 StageShowcaseAaaRaid(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);

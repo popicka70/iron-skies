@@ -27,6 +27,7 @@ public sealed class LivingWorldCatalogs
     public const string VesselsPath = "res://assets/vehicles/vessels.json";
     public const string FrontlinesPath = "res://assets/traffic/frontlines.json";
     public const string MaritimeLanesPath = "res://assets/traffic/maritime_lanes.json";
+    public const string MaritimeBerthsPath = "res://assets/traffic/maritime_berths.json";
 
     public required AaaCatalog Aaa { get; init; }
     public required HazardPropertyCatalog Hazards { get; init; }
@@ -37,6 +38,7 @@ public sealed class LivingWorldCatalogs
     public required MaritimeVesselCatalog Vessels { get; init; }
     public required FrontlineCatalog Frontlines { get; init; }
     public required MaritimeLaneCatalog MaritimeLanes { get; init; }
+    public required MaritimeBerthCatalog MaritimeBerths { get; init; }
 
     public static LivingWorldCatalogs LoadAll()
     {
@@ -64,6 +66,9 @@ public sealed class LivingWorldCatalogs
         MaritimeVesselCatalog vessels = MaritimeVesselCatalog.Parse(ReadText(VesselsPath));
         FrontlineCatalog frontlines = FrontlineCatalog.Parse(ReadText(FrontlinesPath));
         MaritimeLaneCatalog lanes = MaritimeLaneCatalog.ParseJson(ReadText(MaritimeLanesPath));
+        MaritimeBerthCatalog berths = FileAccess.FileExists(MaritimeBerthsPath)
+            ? MaritimeBerthCatalog.ParseJson(ReadText(MaritimeBerthsPath))
+            : MaritimeBerthCatalog.Empty;
 
         return new LivingWorldCatalogs
         {
@@ -76,6 +81,7 @@ public sealed class LivingWorldCatalogs
             Vessels = vessels,
             Frontlines = frontlines,
             MaritimeLanes = lanes,
+            MaritimeBerths = berths,
         };
     }
 
@@ -165,6 +171,27 @@ public sealed class LivingWorldCatalogs
             if (!string.IsNullOrEmpty(v.HazardProfileId) && !Hazards.TryGetProfile(v.HazardProfileId, out _))
             {
                 errors.Add($"vessel '{v.Id}' missing hazardProfileId '{v.HazardProfileId}'");
+            }
+        }
+
+        for (int i = 0; i < MaritimeLanes.LaneCount; i++)
+        {
+            string[] laneVesselIds = MaritimeLanes.GetLaneVesselIds(i);
+            for (int v = 0; v < laneVesselIds.Length; v++)
+            {
+                if (!Vessels.TryGetById(laneVesselIds[v], out _))
+                {
+                    errors.Add($"maritime lane[{i}] references missing vesselId '{laneVesselIds[v]}'");
+                }
+            }
+        }
+
+        for (int i = 0; i < MaritimeBerths.Count; i++)
+        {
+            MaritimeBerth berth = MaritimeBerths.GetBerth(i);
+            if (!Vessels.TryGetById(berth.VesselId, out _))
+            {
+                errors.Add($"maritime berth '{berth.Id}' references missing vesselId '{berth.VesselId}'");
             }
         }
 
