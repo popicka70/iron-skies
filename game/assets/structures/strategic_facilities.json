@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "notes": "Curated historical WW2 multi-component strategic complexes (Spec 0066 / ADR-0037), paired with Spec 0065 AAA sites via facilityId and filtered by MissionDate.",
+  "facilities": [
+    {
+      "id": 2001,
+      "slug": "caen-airfield-pol-dump",
+      "name": "Caen–Carpiquet POL Dump",
+      "theatre": "normandy-1944",
+      "faction": "axis",
+      "latitude": 49.1765,
+      "longitude": -0.4420,
+      "activeFrom": "1940-08-01",
+      "activeTo": "1944-07-19",
+      "components": [
+        { "name": "Tank_01", "profileId": "airfield-pol-dump", "offsetEastM": -36.0, "offsetNorthM": -18.0, "radiusM": 10.0, "heightM": 9.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_02", "profileId": "airfield-pol-dump", "offsetEastM": -14.0, "offsetNorthM": -18.0, "radiusM": 10.0, "heightM": 9.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_03", "profileId": "airfield-pol-dump", "offsetEastM": 8.0, "offsetNorthM": -18.0, "radiusM": 10.0, "heightM": 9.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_04", "profileId": "airfield-pol-dump", "offsetEastM": -36.0, "offsetNorthM": 16.0, "radiusM": 10.0, "heightM": 9.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_05", "profileId": "airfield-pol-dump", "offsetEastM": -14.0, "offsetNorthM": 16.0, "radiusM": 10.0, "heightM": 9.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_06", "profileId": "airfield-pol-dump", "offsetEastM": 8.0, "offsetNorthM": 16.0, "radiusM": 10.0, "heightM": 9.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "PumpHouse", "profileId": "industrial-warehouse", "offsetEastM": 42.0, "offsetNorthM": 0.0, "radiusM": 12.0, "heightM": 8.0, "shapeKind": "sawtooth_hall", "outputWeight": 0.8 }
+      ]
+    },
+    {
+      "id": 2002,
+      "slug": "cherbourg-ammo-depot",
+      "name": "Cherbourg Naval Ammunition Depot",
+      "theatre": "seine-cotentin-1944",
+      "faction": "axis",
+      "latitude": 49.6490,
+      "longitude": -1.6110,
+      "activeFrom": "1940-07-01",
+      "activeTo": "1944-06-29",
+      "components": [
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -60.0, "offsetNorthM": -24.0, "radiusM": 16.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.5 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": -18.0, "offsetNorthM": -24.0, "radiusM": 16.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.5 },
+        { "name": "Magazine_03", "profileId": "ammo-depot", "offsetEastM": 24.0, "offsetNorthM": -24.0, "radiusM": 16.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.5 },
+        { "name": "Magazine_04", "profileId": "ammo-depot", "offsetEastM": 66.0, "offsetNorthM": -24.0, "radiusM": 16.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.5 },
+        { "name": "LoadingShed", "profileId": "industrial-warehouse", "offsetEastM": 0.0, "offsetNorthM": 32.0, "radiusM": 18.0, "heightM": 9.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2003,
+      "slug": "duisburg-ammo-factory",
+      "name": "Duisburg Ordnance Filling Works",
+      "theatre": "rhine-ruhr-1944",
+      "faction": "axis",
+      "latitude": 51.4520,
+      "longitude": 6.7510,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-04-12",
+      "components": [
+        { "name": "FillingHall", "profileId": "ammo-factory", "offsetEastM": 0.0, "offsetNorthM": 0.0, "radiusM": 24.0, "heightM": 12.0, "shapeKind": "sawtooth_hall", "outputWeight": 2.5 },
+        { "name": "Magazine_01", "profileId": "ammo-depot", "offsetEastM": -58.0, "offsetNorthM": 18.0, "radiusM": 14.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.5 },
+        { "name": "Magazine_02", "profileId": "ammo-depot", "offsetEastM": 58.0, "offsetNorthM": 18.0, "radiusM": 14.0, "heightM": 7.0, "shapeKind": "magazine", "outputWeight": 1.5 },
+        { "name": "Warehouse_01", "profileId": "industrial-warehouse", "offsetEastM": 0.0, "offsetNorthM": -52.0, "radiusM": 20.0, "heightM": 10.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2004,
+      "slug": "gelsenkirchen-refinery",
+      "name": "Gelsenkirchen–Scholven Synthetic Oil Refinery",
+      "theatre": "rhine-ruhr-1944",
+      "faction": "axis",
+      "latitude": 51.5290,
+      "longitude": 7.0410,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-04-10",
+      "components": [
+        { "name": "CrackingTower", "profileId": "synthetic-fuel-plant", "offsetEastM": 0.0, "offsetNorthM": 55.0, "radiusM": 18.0, "heightM": 38.0, "shapeKind": "cracking_tower", "outputWeight": 3.0 },
+        { "name": "Tank_01", "profileId": "oil-refinery", "offsetEastM": -75.0, "offsetNorthM": -28.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_02", "profileId": "oil-refinery", "offsetEastM": -45.0, "offsetNorthM": -28.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_03", "profileId": "oil-refinery", "offsetEastM": -15.0, "offsetNorthM": -28.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_04", "profileId": "oil-refinery", "offsetEastM": 15.0, "offsetNorthM": -28.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_05", "profileId": "oil-refinery", "offsetEastM": 45.0, "offsetNorthM": -28.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_06", "profileId": "oil-refinery", "offsetEastM": 75.0, "offsetNorthM": -28.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_07", "profileId": "oil-refinery", "offsetEastM": -75.0, "offsetNorthM": 4.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_08", "profileId": "oil-refinery", "offsetEastM": -45.0, "offsetNorthM": 4.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_09", "profileId": "oil-refinery", "offsetEastM": -15.0, "offsetNorthM": 4.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_10", "profileId": "oil-refinery", "offsetEastM": 15.0, "offsetNorthM": 4.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_11", "profileId": "oil-refinery", "offsetEastM": 45.0, "offsetNorthM": 4.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_12", "profileId": "oil-refinery", "offsetEastM": 75.0, "offsetNorthM": 4.0, "radiusM": 14.0, "heightM": 12.0, "shapeKind": "storage_tank", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2005,
+      "slug": "bremen-valentin-pen",
+      "name": "Bremen–Farge U-Boat Pen & Power Complex",
+      "theatre": "nw-germany-1944",
+      "faction": "axis",
+      "latitude": 53.2165,
+      "longitude": 8.5015,
+      "activeFrom": "1943-01-01",
+      "activeTo": "1945-04-28",
+      "components": [
+        { "name": "Bunker_01", "profileId": "u-boat-pen", "offsetEastM": 0.0, "offsetNorthM": 0.0, "radiusM": 48.0, "heightM": 24.0, "shapeKind": "bunker", "outputWeight": 3.5 },
+        { "name": "TurbineHall", "profileId": "power-station", "offsetEastM": 95.0, "offsetNorthM": 42.0, "radiusM": 26.0, "heightM": 22.0, "shapeKind": "sawtooth_hall", "outputWeight": 2.0 },
+        { "name": "Tank_01", "profileId": "fuel-depot", "offsetEastM": -92.0, "offsetNorthM": 30.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_02", "profileId": "fuel-depot", "offsetEastM": -92.0, "offsetNorthM": -2.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2006,
+      "slug": "london-battersea-power",
+      "name": "London Thames Power & Dock Stores",
+      "theatre": "se-england-1944",
+      "faction": "allied",
+      "latitude": 51.4817,
+      "longitude": -0.1446,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "components": [
+        { "name": "TurbineHall", "profileId": "power-station", "offsetEastM": 0.0, "offsetNorthM": 0.0, "radiusM": 32.0, "heightM": 30.0, "shapeKind": "sawtooth_hall", "outputWeight": 2.5 },
+        { "name": "Warehouse_01", "profileId": "industrial-warehouse", "offsetEastM": 72.0, "offsetNorthM": -18.0, "radiusM": 20.0, "heightM": 12.0, "shapeKind": "sawtooth_hall", "outputWeight": 1.2 },
+        { "name": "Tank_01", "profileId": "fuel-depot", "offsetEastM": -68.0, "offsetNorthM": 14.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_02", "profileId": "fuel-depot", "offsetEastM": -68.0, "offsetNorthM": -18.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.0 }
+      ]
+    },
+    {
+      "id": 2007,
+      "slug": "lorient-keroman-complex",
+      "name": "Lorient Keroman Base & Flak Tower",
+      "theatre": "brittany-1944",
+      "faction": "axis",
+      "latitude": 47.7295,
+      "longitude": -3.3705,
+      "activeFrom": "1941-02-01",
+      "activeTo": "1945-05-08",
+      "components": [
+        { "name": "Bunker_01", "profileId": "u-boat-pen", "offsetEastM": 0.0, "offsetNorthM": 0.0, "radiusM": 46.0, "heightM": 20.0, "shapeKind": "bunker", "outputWeight": 3.5 },
+        { "name": "FlakTower_01", "profileId": "flak-tower", "offsetEastM": 78.0, "offsetNorthM": 50.0, "radiusM": 18.0, "heightM": 28.0, "shapeKind": "bunker", "outputWeight": 2.0 },
+        { "name": "Tank_01", "profileId": "fuel-depot", "offsetEastM": -78.0, "offsetNorthM": 30.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Tank_02", "profileId": "fuel-depot", "offsetEastM": -78.0, "offsetNorthM": -2.0, "radiusM": 12.0, "heightM": 10.0, "shapeKind": "storage_tank", "outputWeight": 1.0 },
+        { "name": "Vat_01", "profileId": "chemical-plant", "offsetEastM": -118.0, "offsetNorthM": 12.0, "radiusM": 14.0, "heightM": 18.0, "shapeKind": "cracking_tower", "outputWeight": 1.5 }
+      ]
+    }
+  ]
+}
