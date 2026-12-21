@@ -1,0 +1,483 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.Traffic;
+using IronSkies.FlightModel.Vehicles;
+using IronSkies.FlightModel.World;
+using IronSkies.Game.World;
+
+namespace IronSkies.Game.Net;
+
+public sealed partial class NetworkServer
+{
+    public const int LivingWorldChannelCount = 4; // Ch 0 ctrl, Ch 1 flight, Ch 2 rail/AAA/hazard, Ch 3 traffic/fire
+    private const int LivingWorldChannel2 = 2;
+    private const int LivingWorldChannel3 = EntityNetProtocol.EntityChannel;
+    private const int MaxLivingWorldNetPeers = 64;
+    private const double LivingWorldServerTickSec = 0.1; // 10 Hz
+
+    internal bool DisableAaa { get; init; }
+    internal TrafficDensityPreset TrafficDensity { get; init; } = TrafficDensityPreset.Medium;
+
+    private LivingWorldCatalogs? _lwCatalogs;
+    private WorldTrafficDirector? _lwTraffic;
+    private EntityInterestScheduler? _lwEntityScheduler;
+    private RailNetworkGraph? _lwRailGraph;
+    private RailNetworkState? _lwRailState;
+    private TrainConsistSim? _lwTrains;
+    private AaaBatteryModel? _lwAaa;
+    private StrategicHazardResolver? _lwHazards;
+    private AaaSiteSpec[] _lwAaaSites = Array.Empty<AaaSiteSpec>();
+    private Vec3[] _lwAaaOrigins = Array.Empty<Vec3>();
+    private StrategicFacilitySpec[] _lwFacilities = Array.Empty<StrategicFacilitySpec>();
+    private Vec3[] _lwFacilityOrigins = Array.Empty<Vec3>();
+
+    private readonly Dictionary<long, int> _lwPeerSlots = new();
+    private readonly long[] _lwSlotPeerIds = new long[MaxLivingWorldNetPeers];
+    private readonly bool[] _lwSlotInUse = new bool[MaxLivingWorldNetPeers];
+    private readonly Dictionary<ulong, byte> _lwTrainCarCounts = new();
+    private readonly Dictionary<long, uint> _lwAckedRailRev = new();
+    private readonly Dictionary<long, ushort> _lwAckedAaaRev = new();
+    private readonly Dictionary<long, ushort> _lwAckedHazardRev = new();
+
+    private readonly byte[] _lwCh2Scratch = new byte[1100];
+    private readonly RailCutEntry[] _lwRailCutScratch = new RailCutEntry[RailNetProtocol.MaxEntriesPerPacket];
+    private readonly RailCutWireEntry[] _lwRailWireScratch = new RailCutWireEntry[RailNetProtocol.MaxEntriesPerPacket];
+    private readonly AaaSiteNetEntry[] _lwAaaWireScratch = new AaaSiteNetEntry[32];
+    private readonly AaaUnitState[] _lwAaaStateScratch = new AaaUnitState[AaaNetProtocol.MaxUnitsPerSiteEntry];
+    private readonly AaaFireRecord[] _lwAaaFireScratch = new AaaFireRecord[32];
+    private readonly AaaAirframeDamageEvent[] _lwAaaDmgScratch = new AaaAirframeDamageEvent[32];
+    private readonly AaaAircraftTarget[] _lwAaaTargetScratch = new AaaAircraftTarget[MaxLivingWorldNetPeers];
+    private readonly Vec3[] _lwHazardPosScratch = new Vec3[MaxLivingWorldNetPeers];
+    private readonly StrategicAircraftBlastHazard[] _lwHazardOutScratch = new StrategicAircraftBlastHazard[MaxLivingWorldNetPeers];
+    private readonly StrategicComponentNetEntry[] _lwHazardWireScratch = new StrategicComponentNetEntry[32];
+    private readonly StrategicCascadeRecord[] _lwCascadeScratch = new StrategicCascadeRecord[16];
+    private readonly TrafficPlayerFocus[] _lwFocusScratch = new TrafficPlayerFocus[MaxLivingWorldNetPeers];
+    private readonly List<ServerPlayer> _lwPlayersScratch = new(MaxLivingWorldNetPeers);
+
+    private EntityPacketSink? _lwCachedEntitySink;
+    private Func<ulong, byte>? _lwCachedTrainCarLookup;
+    private double _lwAccumSec;
+    private uint _lwRailLastSentRev;
+    private ushort _lwAaaBatchRev;
+    private ushort _lwHazardBatchRev;
+    private bool _lwInitialized;
+
+    private void InitLivingWorld()
+    {
+        if (_lwInitialized)
+        {
+            return;
+        }
+
+        _lwInitialized = true;
+        if (TrafficDensity == TrafficDensityPreset.Off && DisableAaa)
+        {
+            return;
+        }
+
+        if (!LivingWorldCatalogs.TryLoadAll(out LivingWorldCatalogs? catalogs, out string? error) || catalogs is null)
+        {
+            GD.PushWarning($"[living-world-server] catalog load skipped: {error}");
+            return;
+        }
+
+        _lwCatalogs = catalogs;
+        MissionDate date = _missionDatePacked != 0 && MissionDate.TryFromPacked(_missionDatePacked, out MissionDate md)
+            ? md
+            : new MissionDate(1944, 6, 20);
+        TerrainOrigin origin = GlobeOrigin ?? new TerrainOrigin { Easting = 0.0, Northing = 0.0 };
+        var nav = new GlobeNavigation(origin);
+
+        _lwRailGraph = LivingWorldCatalogs.CreateEmptyRailGraph();
+        _lwRailState = new RailNetworkState();
+        _lwTrains = new TrainConsistSim(catalogs.Vehicles, _lwRailGraph, maxConsists: 16);
+
+        _lwTraffic = new WorldTrafficDirector(
+            0x5E27_1944_0068UL ^ (ulong)(uint)date.Packed,
+            date,
+            TrafficDensity,
+            maxActors: 512,
+            tickRateHz: 240);
+        _lwEntityScheduler = new EntityInterestScheduler(
+            maxPeers: MaxLivingWorldNetPeers,
+            maxActors: 512);
+        _lwCachedTrainCarLookup = LookupTrainCarCount;
+        _lwEntityScheduler.SetTrainCarCountLookup(_lwCachedTrainCarLookup);
+        _lwCachedEntitySink = SendEntityPacketToSlot;
+
+        if (!DisableAaa)
+        {
+            var activeSites = new List<AaaSiteSpec>();
+            catalogs.Aaa.GetActiveSites(date, activeSites);
+            _lwAaaSites = activeSites.ToArray();
+            _lwAaaOrigins = new Vec3[_lwAaaSites.Length];
+            for (int i = 0; i < _lwAaaSites.Length; i++)
+            {
+                Vec3 pos = _lwAaaSites[i].ExactLocalEast is double e && _lwAaaSites[i].ExactLocalNorth is double n
+                    ? new Vec3(e, n, 0.0)
+                    : nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(_lwAaaSites[i].Latitude, _lwAaaSites[i].Longitude));
+                _lwAaaOrigins[i] = new Vec3(pos.X, pos.Y, _map.HeightAt(pos.X, pos.Y));
+            }
+            _lwAaa = new AaaBatteryModel(_lwAaaSites, _lwAaaOrigins, catalogs.Aaa);
+        }
+
+        var activeFacilities = new List<StrategicFacilitySpec>();
+        catalogs.StrategicFacilities.GetActiveFacilities(date, activeFacilities);
+        _lwFacilities = activeFacilities.ToArray();
+        _lwFacilityOrigins = new Vec3[_lwFacilities.Length];
+        for (int i = 0; i < _lwFacilities.Length; i++)
+        {
+            Vec3 pos = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(_lwFacilities[i].Latitude, _lwFacilities[i].Longitude));
+            _lwFacilityOrigins[i] = new Vec3(pos.X, pos.Y, _map.HeightAt(pos.X, pos.Y));
+        }
+        _lwHazards = new StrategicHazardResolver(_lwFacilities, _lwFacilityOrigins, catalogs.Hazards);
+
+        GD.Print($"[living-world-server] ready channels={LivingWorldChannelCount} density={TrafficDensity} aaa={!DisableAaa} sites={_lwAaaSites.Length} facilities={_lwFacilities.Length}");
+    }
+
+    private void OnPeerDisconnectedLivingWorld(long peerId)
+    {
+        if (_lwPeerSlots.Remove(peerId, out int slot))
+        {
+            _lwEntityScheduler?.RemovePeer(slot);
+            _lwSlotInUse[slot] = false;
+            _lwSlotPeerIds[slot] = 0;
+        }
+        _lwAckedRailRev.Remove(peerId);
+        _lwAckedAaaRev.Remove(peerId);
+        _lwAckedHazardRev.Remove(peerId);
+    }
+
+    private int EnsureLivingWorldPeerSlot(long peerId)
+    {
+        if (_lwPeerSlots.TryGetValue(peerId, out int existing))
+        {
+            return existing;
+        }
+
+        for (int s = 0; s < MaxLivingWorldNetPeers; s++)
+        {
+            if (!_lwSlotInUse[s])
+            {
+                _lwSlotInUse[s] = true;
+                _lwSlotPeerIds[s] = peerId;
+                _lwPeerSlots[peerId] = s;
+                _lwEntityScheduler?.RegisterPeer(s, peerId);
+                return s;
+            }
+        }
+
+        return -1;
+    }
+
+    private byte LookupTrainCarCount(ulong actorId) =>
+        _lwTrainCarCounts.TryGetValue(actorId, out byte count) ? count : (byte)0;
+
+    private bool TryHandleLivingWorldPacket(long peerId, byte[] packet)
+    {
+        if (packet.Length == 0)
+        {
+            return false;
+        }
+
+        switch (packet[0])
+        {
+            case RailNetProtocol.TypeRailCut:
+                if (RailNetProtocol.TryDecode(packet, _lwRailWireScratch, out RailCutPacketHeader rh)
+                    && rh.Kind == RailCutPacketKind.Ack)
+                {
+                    _lwAckedRailRev[peerId] = rh.Revision;
+                }
+                return true;
+
+            case AaaNetProtocol.TypeAaaSiteState:
+                if (AaaNetProtocol.TryDecodeSiteStates(
+                        packet, _lwAaaWireScratch, out _, out ushort aaaRev, out bool aaaAck, out _, out _)
+                    && aaaAck)
+                {
+                    _lwAckedAaaRev[peerId] = aaaRev;
+                }
+                return true;
+
+            case HazardNetProtocol.TypeStrategicState:
+                if (HazardNetProtocol.TryDecodeStrategicState(
+                        packet, _lwHazardWireScratch, out _, out ushort hazRev, out bool hazAck, out _, out _)
+                    && hazAck)
+                {
+                    _lwAckedHazardRev[peerId] = hazRev;
+                }
+                return true;
+
+            case EntityNetProtocol.TypeEntityAck:
+                if (EntityNetProtocol.TryDecodeAck(packet, out EntityAckMessage ack)
+                    && _lwPeerSlots.TryGetValue(peerId, out int slot))
+                {
+                    _lwEntityScheduler?.OnAck(slot, in ack);
+                }
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private void ForwardLivingWorldDetonation(in DetonationEvent det)
+    {
+        if (!_lwInitialized)
+        {
+            return;
+        }
+
+        Vec3 localPos = det.Position;
+        if (IsGlobe)
+        {
+            if (GlobeOrigin is null
+                || !GlobeStructureImpactAdapter.TryEcefToTheatreLocal(
+                    det.Position, GlobeOrigin, GlobeRender.Datum, out localPos))
+            {
+                return;
+            }
+        }
+
+        if (_lwRailGraph is not null && _lwRailState is not null)
+        {
+            _lwRailState.ApplyBlast(_lwRailGraph, localPos.X, localPos.Y, det.Radius, (uint)_simStep);
+        }
+
+        _lwAaa?.ApplyBlastDamage(localPos, det.Radius, det.ExplosiveKg);
+
+        if (_lwHazards is not null)
+        {
+            for (int f = 0; f < _lwFacilities.Length; f++)
+            {
+                StrategicFacilitySpec fac = _lwFacilities[f];
+                Vec3 origin = _lwFacilityOrigins[f];
+                for (int c = 0; c < fac.Components.Length; c++)
+                {
+                    StrategicComponentSpec comp = fac.Components[c];
+                    double dx = localPos.X - (origin.X + comp.OffsetEastM);
+                    double dy = localPos.Y - (origin.Y + comp.OffsetNorthM);
+                    double reach = comp.RadiusM + det.Radius;
+                    if (dx * dx + dy * dy <= reach * reach)
+                    {
+                        _lwHazards.ApplyOrdnanceHit(
+                            fac.Id, c, det.ExplosiveKg * 12.0, det.ExplosiveKg * 0.5, det.ExplosiveKg);
+                    }
+                }
+            }
+        }
+    }
+
+    private void TickLivingWorldSync()
+    {
+        if (!_lwInitialized || _players.Count == 0 || _multiplayer is null)
+        {
+            return;
+        }
+
+        _lwAccumSec += DestructionTickInterval / 30.0;
+        if (_lwAccumSec < LivingWorldServerTickSec)
+        {
+            return;
+        }
+
+        double dt = _lwAccumSec;
+        _lwAccumSec = 0.0;
+        double nowSec = _simStep / 240.0;
+
+        _lwPlayersScratch.Clear();
+        int playerCount = 0;
+        foreach ((long peerId, ServerPlayer player) in _players)
+        {
+            int slot = EnsureLivingWorldPeerSlot(peerId);
+            Vec3 pos = Position(player);
+            if (slot >= 0)
+            {
+                _lwEntityScheduler?.UpdatePeerPose(slot, pos.X, pos.Y);
+            }
+
+            if (playerCount < MaxLivingWorldNetPeers)
+            {
+                _lwPlayersScratch.Add(player);
+                _lwFocusScratch[playerCount] = new TrafficPlayerFocus(pos.X, pos.Y, pos.Z);
+                _lwAaaTargetScratch[playerCount] = new AaaAircraftTarget((uint)playerCount, pos, player.Sim.State.VelocityEnu, AaaFaction.Allied);
+                _lwHazardPosScratch[playerCount] = pos;
+                playerCount++;
+            }
+        }
+
+        // Refresh live train car count lookup map (zero alloc).
+        if (_lwTrains is not null)
+        {
+            _lwTrainCarCounts.Clear();
+            for (int t = 0; t < _lwTrains.Count; t++)
+            {
+                TrainConsist consist = _lwTrains.GetConsist(t);
+                _lwTrainCarCounts[consist.ConsistId] = (byte)System.Math.Clamp(consist.CarCount, 0, byte.MaxValue);
+            }
+        }
+
+        if (_lwTraffic is not null)
+        {
+            _lwTraffic.Tick((uint)_simStep, dt, _lwFocusScratch.AsSpan(0, playerCount));
+            if (_lwEntityScheduler is not null && _lwCachedEntitySink is not null)
+            {
+                _lwEntityScheduler.Tick(nowSec, dt, _lwTraffic, _lwCachedEntitySink);
+            }
+        }
+
+        // Step authoritative AAA and replicate dirty Channel 2 states + Channel 3 fire events.
+        if (_lwAaa is not null && playerCount > 0)
+        {
+            var clear = new CloudLayerSpec(1500.0, 2200.0, 0.0);
+            _lwAaa.Step(dt, _lwAaaTargetScratch.AsSpan(0, playerCount), 35.0, in clear, in clear, in clear, false, Vec3.Zero);
+
+            int dmgCount = _lwAaa.DrainDamageEvents(_lwAaaDmgScratch);
+            for (int i = 0; i < dmgCount; i++)
+            {
+                int idx = (int)_lwAaaDmgScratch[i].AircraftId;
+                if ((uint)idx < (uint)_lwPlayersScratch.Count)
+                {
+                    AircraftSimulator sim = _lwPlayersScratch[idx].Sim;
+                    double maxHp = sim.Health > 0.0 ? System.Math.Max(sim.Health, 100.0) : 100.0;
+                    sim.Health = DeterministicMath.Max(0.0, sim.Health - _lwAaaDmgScratch[i].NormalizedDamage * maxHp);
+                }
+            }
+
+            int fireCount = _lwAaa.DrainFireEvents(_lwAaaFireScratch);
+            for (int i = 0; i < fireCount; i++)
+            {
+                AaaFireRecord rec = _lwAaaFireScratch[i];
+                var wireEvt = new AaaFireNetEvent(rec.SiteId, rec.UnitIndex, rec.Kind, IsGlobe, rec.RadiusCode, rec.Seed, rec.Position);
+                int bytes = AaaNetProtocol.EncodeFireEvent(in wireEvt, _lwCh2Scratch);
+                BroadcastLivingWorldBytes(_lwCh2Scratch.AsSpan(0, bytes), LivingWorldChannel3, MultiplayerPeer.TransferModeEnum.Unreliable);
+            }
+
+            BroadcastDirtyAaaSites();
+        }
+
+        // Step authoritative strategic hazards and replicate dirty states + cascade events on Ch 2.
+        if (_lwHazards is not null)
+        {
+            _lwHazards.Step(dt, 0.0, 0.0, 0.0, _lwHazardPosScratch.AsSpan(0, playerCount), _lwHazardOutScratch, out int hazCount);
+            for (int i = 0; i < hazCount; i++)
+            {
+                int idx = _lwHazardOutScratch[i].AircraftIndex;
+                if ((uint)idx < (uint)_lwPlayersScratch.Count)
+                {
+                    _lwPlayersScratch[idx].Sim.State.VelocityEnu += Vec3.UnitZ * _lwHazardOutScratch[i].TurbulenceImpulseMs;
+                }
+            }
+
+            int cascadeCount = _lwHazards.DrainCascadeRecords(_lwCascadeScratch);
+            for (int i = 0; i < cascadeCount; i++)
+            {
+                StrategicCascadeRecord cr = _lwCascadeScratch[i];
+                var wire = new StrategicCascadeNetEvent(
+                    cr.FacilityId, cr.ComponentIndex, cr.Kind, IsGlobe, cr.IsPrimary, cr.TriggersBleve,
+                    cr.Seed, cr.EquivalentTntKg, cr.Position, cr.DurationSec);
+                int bytes = HazardNetProtocol.EncodeCascadeEvent(in wire, _lwCh2Scratch);
+                BroadcastLivingWorldBytes(_lwCh2Scratch.AsSpan(0, bytes), LivingWorldChannel2, MultiplayerPeer.TransferModeEnum.Unreliable);
+            }
+
+            BroadcastDirtyStrategicComponents();
+        }
+
+        // Broadcast new rail cuts on Channel 2.
+        if (_lwRailState is not null && _lwRailState.Revision != _lwRailLastSentRev)
+        {
+            _lwRailState.CopyActiveCuts(_lwRailCutScratch, out int cutCount);
+            int clamped = System.Math.Min(cutCount, RailNetProtocol.MaxEntriesPerPacket);
+            for (int i = 0; i < clamped; i++)
+            {
+                _lwRailWireScratch[i] = RailCutWireEntry.FromEntry(in _lwRailCutScratch[i]);
+            }
+            int bytes = RailNetProtocol.Encode(
+                RailCutPacketKind.Delta, _lwRailState.Revision, 0, 1,
+                _lwRailWireScratch.AsSpan(0, clamped), _lwCh2Scratch);
+            BroadcastLivingWorldBytes(_lwCh2Scratch.AsSpan(0, bytes), LivingWorldChannel2, MultiplayerPeer.TransferModeEnum.Unreliable);
+            _lwRailLastSentRev = _lwRailState.Revision;
+        }
+    }
+
+    private void BroadcastDirtyAaaSites()
+    {
+        if (_lwAaa is null) return;
+        int written = 0;
+        for (int s = 0; s < _lwAaa.SiteCount && written < _lwAaaWireScratch.Length; s++)
+        {
+            if (!_lwAaa.IsSiteDirty(s)) continue;
+            int uCount = _lwAaa.CopySiteUnitStates(s, _lwAaaStateScratch);
+            AaaNetProtocol.PackUnitStates(_lwAaaStateScratch.AsSpan(0, uCount), out byte packedCount, out ulong lo, out ulong hi);
+            _lwAaaWireScratch[written++] = new AaaSiteNetEntry(_lwAaa.GetSiteId(s), _lwAaa.GetSiteRevision(s), packedCount, lo, hi);
+            _lwAaa.ClearSiteDirty(s);
+        }
+
+        if (written == 0) return;
+        int bytes = AaaNetProtocol.EncodeSiteStates((uint)_simStep, ++_lwAaaBatchRev, IsGlobe, _lwAaaWireScratch.AsSpan(0, written), _lwCh2Scratch, out _);
+        BroadcastLivingWorldBytes(_lwCh2Scratch.AsSpan(0, bytes), LivingWorldChannel2, MultiplayerPeer.TransferModeEnum.Unreliable);
+    }
+
+    private void BroadcastDirtyStrategicComponents()
+    {
+        if (_lwHazards is null) return;
+        int written = 0;
+        for (int f = 0; f < _lwFacilities.Length && written < _lwHazardWireScratch.Length; f++)
+        {
+            StrategicFacilitySpec fac = _lwFacilities[f];
+            for (int c = 0; c < fac.Components.Length && written < _lwHazardWireScratch.Length; c++)
+            {
+                if (!_lwHazards.IsComponentDirty(f, c)) continue;
+                double fireSec = _lwHazards.GetComponentFireTimer(f, c);
+                byte flags = 0;
+                if (fireSec > 0.0) flags |= HazardNetProtocol.CompFlagOnFire;
+                if (_lwHazards.IsComponentBlevePending(f, c)) flags |= HazardNetProtocol.CompFlagBlevePending;
+                _lwHazardWireScratch[written++] = new StrategicComponentNetEntry(
+                    fac.Id,
+                    (ushort)c,
+                    _lwHazards.GetComponentStage(f, c),
+                    HazardNetProtocol.QuantizeUnit01(_lwHazards.GetComponentIntegrity(f, c)),
+                    HazardNetProtocol.QuantizeUnit01(_lwHazards.GetComponentThermalHeat(f, c)),
+                    flags,
+                    (ushort)System.Math.Clamp(fireSec, 0.0, ushort.MaxValue));
+                _lwHazards.ClearComponentDirty(f, c);
+            }
+        }
+
+        if (written == 0) return;
+        int bytes = HazardNetProtocol.EncodeStrategicState((uint)_simStep, ++_lwHazardBatchRev, IsGlobe, _lwHazardWireScratch.AsSpan(0, written), _lwCh2Scratch, out _);
+        BroadcastLivingWorldBytes(_lwCh2Scratch.AsSpan(0, bytes), LivingWorldChannel2, MultiplayerPeer.TransferModeEnum.Unreliable);
+    }
+
+    private void SendEntityPacketToSlot(int peerSlot, ReadOnlySpan<byte> packet)
+    {
+        if ((uint)peerSlot >= MaxLivingWorldNetPeers || !_lwSlotInUse[peerSlot])
+        {
+            return;
+        }
+
+        long peerId = _lwSlotPeerIds[peerSlot];
+        byte[] copy = packet.ToArray();
+        _multiplayer.SendBytes(copy, (int)peerId, MultiplayerPeer.TransferModeEnum.Unreliable, LivingWorldChannel3);
+        _bytesThisSecond += copy.Length;
+    }
+
+    private void BroadcastLivingWorldBytes(
+        ReadOnlySpan<byte> payload,
+        int channel,
+        MultiplayerPeer.TransferModeEnum mode)
+    {
+        byte[] copy = payload.ToArray();
+        foreach (long peerId in _players.Keys)
+        {
+            _multiplayer.SendBytes(copy, (int)peerId, mode, channel);
+            _bytesThisSecond += copy.Length;
+        }
+    }
+}

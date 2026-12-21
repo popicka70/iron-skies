@@ -74,7 +74,7 @@ public sealed partial class NetworkClient : Node
         _aircraftType = aircraftType;
 
         var peer = new ENetMultiplayerPeer();
-        Error error = peer.CreateClient(address, port);
+        Error error = peer.CreateClient(address, port, LivingWorldChannelCount);
         if (error != Error.Ok)
         {
             Failed = true;
@@ -334,6 +334,10 @@ public sealed partial class NetworkClient : Node
             case DestructionNetProtocol.TypeStructDetonation:
             case DestructionNetProtocol.TypeStructSegmented:
                 DestructionPacketReceived?.Invoke(packet);
+                break;
+
+            default:
+                DispatchLivingWorldPacket(packet);
                 break;
         }
     }

@@ -594,6 +594,7 @@ public partial class Main : Node3D
             }
         }
         ApplyGraphicsQuality();
+        BuildLivingWorld();
         if (GetViewport() is { } mainViewport && !_viewportSizeHooked)
         {
             _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
