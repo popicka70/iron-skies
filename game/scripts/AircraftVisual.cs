@@ -257,6 +257,7 @@ public sealed partial class AircraftVisual : Node3D
     private readonly List<LiberatorMechanisms> _liberatorMechanisms = new();
     private readonly List<AftFoldingGear> _aftFoldingGear = new();
     private readonly List<(Node3D? Left, Node3D? Right, Node3D? Nose)> _me262Gear = new();
+    private readonly List<(Node3D? Left, Node3D? Right, Node3D? Tail)> _genericGearLods = new();
     private readonly Dictionary<string, Material> _lodMaterials = new();
     private Material? _airframeMaterial;
     // Shared across instances (rework defect 2): the decimated-LOD material copies
@@ -332,6 +333,7 @@ public sealed partial class AircraftVisual : Node3D
         _propBlurProfile = FleetExhaustAndPropModel.ResolvePropBlurProfile(aircraftId);
         _exhaustProfile = FleetExhaustAndPropModel.ResolveExhaustProfile(aircraftId);
         _exhaustState.Reset();
+        _genericGearLods.Clear();
         string path = $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb";
         if (ResourceLoader.Exists(path))
         {

@@ -75,6 +75,7 @@ public partial class Main : Node3D
                 0xB0B0C0DE12345678UL + (ulong)i * 0x9E3779B9UL, SimBridge.ObstaclesFor(_obstacles, flight),
                 forestCanopy: SimBridge.ForestCanopyFor(_forests, flight),
                 ammoCatalogue: AmmoCatalog.Catalogue);
+            sim.SetGearAndFlaps(0.0, 0.0);
             var target = new DamageTarget
             {
                 Position = state.Position,
@@ -101,6 +102,7 @@ public partial class Main : Node3D
             smoke.Build();
             visual.GlobalTransform = SimBridge.ToGodot(
                 state.Orientation, state.Position, _renderOrigin);
+            visual.UpdateFrom(sim, 0.0);
 
             _bombers.Add(new Bomber
             {
@@ -246,6 +248,7 @@ public partial class Main : Node3D
                     SimBridge.ObstaclesFor(_obstacles, flight),
                     forestCanopy: SimBridge.ForestCanopyFor(_forests, flight),
                     ammoCatalogue: AmmoCatalog.Catalogue);
+                sim.SetGearAndFlaps(0.0, 0.0);
                 var target = new DamageTarget
                 {
                     Position = state.Position,
@@ -273,6 +276,7 @@ public partial class Main : Node3D
                 smoke.Build();
                 visual.GlobalTransform = SimBridge.ToGodot(
                     state.Orientation, state.Position, _renderOrigin);
+                visual.UpdateFrom(sim, 0.0);
 
                 _bombers.Add(new Bomber
                 {

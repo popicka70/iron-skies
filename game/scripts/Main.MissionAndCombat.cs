@@ -234,10 +234,7 @@ public partial class Main : Node3D
                 0x7E11C0DE12345678UL + (ulong)i * 0x9E3779B9UL, SimBridge.ObstaclesFor(_obstacles, flight),
                 forestCanopy: SimBridge.ForestCanopyFor(_forests, flight),
                 ammoCatalogue: AmmoCatalog.Catalogue);
-            if (_wingmenTrail)
-            {
-                sim.SetGearAndFlaps(0.0, 0.0);
-            }
+            sim.SetGearAndFlaps(0.0, 0.0);
             foreach (Enemy enemy in _enemies)
             {
                 sim.AddTarget(enemy.Target);
@@ -260,6 +257,7 @@ public partial class Main : Node3D
             smoke.Build();
             visual.GlobalTransform = SimBridge.ToGodot(
                 state.Orientation, state.Position, _renderOrigin);
+            visual.UpdateFrom(sim, 0.0);
 
             _wingmen.Add(new Wingman
             {
@@ -447,6 +445,7 @@ public partial class Main : Node3D
                 0x51A7C0DE12345678UL + (ulong)i * 0x9E3779B9UL, SimBridge.ObstaclesFor(_obstacles, flight),
                 forestCanopy: SimBridge.ForestCanopyFor(_forests, flight),
                 ammoCatalogue: AmmoCatalog.Catalogue);
+            sim.SetGearAndFlaps(0.0, 0.0);
             var target = new DamageTarget
             {
                 Position = state.Position,
@@ -470,6 +469,7 @@ public partial class Main : Node3D
             smoke.Build();
             visual.GlobalTransform = SimBridge.ToGodot(
                 state.Orientation, state.Position, _renderOrigin);
+            visual.UpdateFrom(sim, 0.0);
 
             _sim.AddTarget(target);
             sim.AddTarget(_playerTarget);

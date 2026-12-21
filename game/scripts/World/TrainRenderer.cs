@@ -170,6 +170,10 @@ public sealed partial class TrainRenderer : Node3D
                 double dist = Math.Sqrt(de * de + dn * dn);
 
                 Vector3 pos = RailDamageVisual.ToRenderPos(car.WorldPosition.X, car.WorldPosition.Y, car.WorldPosition.Z, origin);
+                if (car.Derailed)
+                {
+                    pos.Y += MathF.Abs(MathF.Sin((float)car.RollRad)) * 0.35f;
+                }
                 var basis = Basis.FromEuler(new Vector3((float)car.RollRad, (float)car.YawRad, (float)car.PitchRad), EulerOrder.Yzx);
                 var xf = new Transform3D(basis, pos);
                 Color tint = car.Damage.Stage switch

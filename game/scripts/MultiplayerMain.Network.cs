@@ -288,6 +288,7 @@ public sealed partial class MultiplayerMain : Node3D
         {
             AllowIrreversibleStructuralFailure = false,
         };
+        _localSim.SetGearAndFlaps(state.Gear, 0.0);
         if (_globe)
             _netEngineDamage = new double[_localSim.EngineCount];
         _localSim.Health = state.Health;

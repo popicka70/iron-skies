@@ -39,11 +39,13 @@ public struct DerailedCarState
 public static class DerailmentSolver
 {
     public const double GravityMs2 = 9.80665;
-    public const double GroundSlideFrictionMu = 0.58;
+    public const double LongitudinalPloughMu = 1.25;
+    public const double LateralPloughMu = 1.85;
+    public const double RolledBodyFrictionMu = 2.20;
     public const double SlopeSampleDeltaM = 2.0;
-    public const double RestingSpeedThresholdMs = 0.15;
-    public const double RestingAngularThresholdRadS = 0.04;
-    public const double MaxRollRad = 1.48; // ~85 deg resting on side
+    public const double RestingSpeedThresholdMs = 0.22;
+    public const double RestingAngularThresholdRadS = 0.06;
+    public const double MaxRollRad = DeterministicMath.Pi; // Allows 90 deg side rest or up to 180 deg partial tumble
 
     /// <summary>
     /// Initializes a derailed car's analytic trajectory with seeded jackknife yaw,
@@ -71,11 +73,12 @@ public static class DerailmentSolver
         double sideSign = ((carIndexFromSplit & 1) == 0 ? 1.0 : -1.0);
         if (rng.NextDouble() < 0.25) sideSign = -sideSign;
 
-        double lateralKick = (1.6 + 0.18 * DeterministicMath.Abs(speedMs) + blastImpulse * 0.08) * sideSign;
-        double forwardRetain = bridgeCollapse ? 0.55 : DeterministicMath.Clamp(0.88 - carIndexFromSplit * 0.03, 0.35, 0.88);
         double absSpeed = DeterministicMath.Abs(speedMs);
+        double blastLat = DeterministicMath.Clamp(blastImpulse * 0.016, 0.0, 4.2);
+        double baseLat = DeterministicMath.Clamp(1.35 + 0.14 * absSpeed + blastLat, 0.0, 6.8);
+        double forwardRetain = bridgeCollapse ? 0.48 : DeterministicMath.Clamp(0.52 - carIndexFromSplit * 0.05, 0.18, 0.52);
         double vF = absSpeed * forwardRetain;
-        double vL = lateralKick * (0.75 + 0.5 * rng.NextDouble());
+        double vL = DeterministicMath.Clamp(baseLat * (0.75 + 0.5 * rng.NextDouble()), 0.0, 7.2) * sideSign;
 
         state = new DerailedCarState
         {
@@ -89,13 +92,13 @@ public static class DerailmentSolver
             OffsetUpM = 0.0,
             VelEastMs = fwdE * vF + rightE * vL,
             VelNorthMs = fwdN * vF + rightN * vL,
-            VelUpMs = blastImpulse > 5.0 ? DeterministicMath.Min(4.5, blastImpulse * 0.04) : 0.0,
+            VelUpMs = blastImpulse > 8.0 ? DeterministicMath.Min(2.0, blastImpulse * 0.012) : 0.0,
             YawRad = headingYawRad,
-            YawRateRadS = sideSign * (0.28 + 0.035 * absSpeed + rng.NextDouble() * 0.35),
+            YawRateRadS = sideSign * (0.35 + 0.03 * absSpeed + rng.NextDouble() * 0.45),
             RollRad = 0.0,
-            RollRateRadS = (bridgeCollapse || absSpeed > 11.0 || blastImpulse > 6.0)
-                ? sideSign * (0.45 + rng.NextDouble() * 0.85)
-                : sideSign * 0.12,
+            RollRateRadS = (bridgeCollapse || absSpeed > 10.0 || blastImpulse > 8.0)
+                ? sideSign * (1.25 + DeterministicMath.Min(2.2, blastImpulse * 0.012) + rng.NextDouble() * 1.1)
+                : sideSign * (0.35 + rng.NextDouble() * 0.35),
             PitchRad = pitchRad,
             AgeSeconds = 0.0,
         };
@@ -128,6 +131,8 @@ public static class DerailmentSolver
         double dHdE = (hEast - hWest) / (2.0 * SlopeSampleDeltaM);
         double dHdN = (hNorth - hSouth) / (2.0 * SlopeSampleDeltaM);
 
+        double dispE;
+        double dispN;
         double currentElev = state.WorldElevM;
         bool airborne = currentElev > hCenter + 0.08 || state.VelUpMs > 0.0;
         if (airborne)
@@ -137,29 +142,48 @@ public static class DerailmentSolver
             if (state.WorldElevM <= hCenter)
             {
                 state.OffsetUpM = hCenter - state.BaseElevM;
-                // Damped ground impact bounce suppression.
+                // Damped ground impact bounce suppression and heavy earth dig-in.
                 state.VelUpMs = 0.0;
-                state.VelEastMs *= 0.65;
-                state.VelNorthMs *= 0.65;
+                state.VelEastMs *= 0.45;
+                state.VelNorthMs *= 0.45;
             }
+
+            dispE = state.VelEastMs * dtSeconds;
+            dispN = state.VelNorthMs * dtSeconds;
         }
         else
         {
-            // Slope acceleration along downhill tangent + Coulomb ballast/soil friction.
+            // Decompose motion into car longitudinal and broadside axes for ballast/soil ploughing friction.
+            double prevVelE = state.VelEastMs;
+            double prevVelN = state.VelNorthMs;
             double gravE = -GravityMs2 * dHdE;
             double gravN = -GravityMs2 * dHdN;
-            double speed = DeterministicMath.Sqrt(state.VelEastMs * state.VelEastMs + state.VelNorthMs * state.VelNorthMs);
+            double speed = DeterministicMath.Sqrt(prevVelE * prevVelE + prevVelN * prevVelN);
             if (speed > 1e-4)
             {
-                double drag = GroundSlideFrictionMu * GravityMs2;
-                double decel = DeterministicMath.Min(drag, speed / dtSeconds);
-                state.VelEastMs += (gravE - (state.VelEastMs / speed) * decel) * dtSeconds;
-                state.VelNorthMs += (gravN - (state.VelNorthMs / speed) * decel) * dtSeconds;
+                double fwdE = DeterministicMath.Cos(state.YawRad);
+                double fwdN = DeterministicMath.Sin(state.YawRad);
+                double rightE = fwdN;
+                double rightN = -fwdE;
+                double vLong = prevVelE * fwdE + prevVelN * fwdN;
+                double vLat = prevVelE * rightE + prevVelN * rightN;
+                double gravLong = gravE * fwdE + gravN * fwdN;
+                double gravLat = gravE * rightE + gravN * rightN;
+
+                double muLong = DeterministicMath.Abs(state.RollRad) > 0.55 ? RolledBodyFrictionMu : LongitudinalPloughMu;
+                double muLat = DeterministicMath.Abs(state.RollRad) > 0.55 ? RolledBodyFrictionMu : LateralPloughMu;
+
+                vLong = ApplyAxisPloughFriction(vLong, gravLong, muLong * GravityMs2, dtSeconds, out double dLong);
+                vLat = ApplyAxisPloughFriction(vLat, gravLat, muLat * GravityMs2, dtSeconds, out double dLat);
+                state.VelEastMs = fwdE * vLong + rightE * vLat;
+                state.VelNorthMs = fwdN * vLong + rightN * vLat;
+                dispE = fwdE * dLong + rightE * dLat;
+                dispN = fwdN * dLong + rightN * dLat;
             }
             else
             {
                 double slopeMag = DeterministicMath.Sqrt(gravE * gravE + gravN * gravN);
-                if (slopeMag > GroundSlideFrictionMu * GravityMs2)
+                if (slopeMag > LongitudinalPloughMu * GravityMs2)
                 {
                     state.VelEastMs += gravE * dtSeconds;
                     state.VelNorthMs += gravN * dtSeconds;
@@ -169,25 +193,41 @@ public static class DerailmentSolver
                     state.VelEastMs = 0.0;
                     state.VelNorthMs = 0.0;
                 }
+
+                dispE = state.VelEastMs * dtSeconds;
+                dispN = state.VelNorthMs * dtSeconds;
             }
 
             state.OffsetUpM = hCenter - state.BaseElevM;
         }
 
-        state.OffsetEastM += state.VelEastMs * dtSeconds;
-        state.OffsetNorthM += state.VelNorthMs * dtSeconds;
+        state.OffsetEastM += dispE;
+        state.OffsetNorthM += dispN;
 
-        // Angular damping for jackknife yaw and rollover.
-        double yawDamp = DeterministicMath.Exp(-2.2 * dtSeconds);
+        // Faster angular damping for jackknife yaw and rollover onto stable side/roof rest angles.
+        double yawDamp = DeterministicMath.Exp(-3.4 * dtSeconds);
         state.YawRad += state.YawRateRadS * dtSeconds;
         state.YawRateRadS *= yawDamp;
 
-        double targetRoll = DeterministicMath.Abs(state.RollRad) > 0.72
-            ? DeterministicMath.Sign(state.RollRad) * MaxRollRad
-            : 0.0;
-        double rollSpring = (targetRoll - state.RollRad) * 3.2;
-        state.RollRateRadS = (state.RollRateRadS + rollSpring * dtSeconds) * DeterministicMath.Exp(-1.8 * dtSeconds);
+        double prevAbsRoll = DeterministicMath.Abs(state.RollRad);
+        double rollSign = state.RollRad >= 0.0 ? 1.0 : -1.0;
+        double targetRoll = prevAbsRoll < 0.62
+            ? 0.0
+            : (prevAbsRoll < 2.25 ? rollSign * (DeterministicMath.Pi * 0.5) : rollSign * DeterministicMath.Pi);
+        double rollSpring = (targetRoll - state.RollRad) * 6.5;
+        state.RollRateRadS = (state.RollRateRadS + rollSpring * dtSeconds) * DeterministicMath.Exp(-2.6 * dtSeconds);
         state.RollRad = DeterministicMath.Clamp(state.RollRad + state.RollRateRadS * dtSeconds, -MaxRollRad, MaxRollRad);
+        double halfPi = DeterministicMath.Pi * 0.5;
+        double newAbsRoll = DeterministicMath.Abs(state.RollRad);
+        if ((prevAbsRoll < halfPi && newAbsRoll >= halfPi) || (prevAbsRoll > halfPi && newAbsRoll <= halfPi))
+        {
+            double curSpeedSq = state.VelEastMs * state.VelEastMs + state.VelNorthMs * state.VelNorthMs;
+            if (curSpeedSq > 1.0)
+            {
+                state.VelEastMs *= 0.78;
+                state.VelNorthMs *= 0.78;
+            }
+        }
 
         // Align pitch gently with terrain slope along car heading.
         double carSlope = dHdE * DeterministicMath.Cos(state.YawRad) + dHdN * DeterministicMath.Sin(state.YawRad);
@@ -199,7 +239,7 @@ public static class DerailmentSolver
             && newSpeed < RestingSpeedThresholdMs
             && DeterministicMath.Abs(state.YawRateRadS) < RestingAngularThresholdRadS
             && DeterministicMath.Abs(state.RollRateRadS) < RestingAngularThresholdRadS
-            && state.AgeSeconds > 1.2)
+            && state.AgeSeconds > 0.6)
         {
             state.VelEastMs = 0.0;
             state.VelNorthMs = 0.0;
@@ -207,5 +247,37 @@ public static class DerailmentSolver
             state.RollRateRadS = 0.0;
             state.Resting = true;
         }
+    }
+
+    private static double ApplyAxisPloughFriction(
+        double velocity, double gravityAccel, double frictionAccel, double dt, out double displacement)
+    {
+        if (DeterministicMath.Abs(velocity) <= 1e-4)
+        {
+            if (DeterministicMath.Abs(gravityAccel) > frictionAccel)
+            {
+                double nextV = gravityAccel * dt;
+                displacement = 0.5 * nextV * dt;
+                return nextV;
+            }
+
+            displacement = 0.0;
+            return 0.0;
+        }
+
+        double dir = velocity > 0.0 ? 1.0 : -1.0;
+        double netAccel = gravityAccel - dir * frictionAccel;
+        double decel = DeterministicMath.Min(frictionAccel, DeterministicMath.Abs(velocity) / dt);
+        double next = velocity + (gravityAccel - dir * decel) * dt;
+        // Exact sub-step stopping distance so large dt (e.g. 0.1 s) never erases real slide displacement.
+        if (next * velocity <= 0.0 && DeterministicMath.Abs(gravityAccel) <= frictionAccel)
+        {
+            double stopTime = DeterministicMath.Min(dt, DeterministicMath.Abs(velocity) / DeterministicMath.Max(1e-6, DeterministicMath.Abs(netAccel)));
+            displacement = velocity * stopTime + 0.5 * netAccel * stopTime * stopTime;
+            return 0.0;
+        }
+
+        displacement = 0.5 * (velocity + next) * dt;
+        return next;
     }
 }
