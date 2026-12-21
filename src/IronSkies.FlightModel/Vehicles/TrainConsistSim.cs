@@ -45,6 +45,8 @@ public sealed class TrainConsist
     public double ActiveCombatTimerS;
     public bool EmergencyBraking;
     public bool HasDerailed;
+    public bool IsParked;
+    public bool LoopShuttle;
     public int SplitCarIndex = -1;
     public ulong Seed;
     public readonly RailCarInstance[] Cars = new RailCarInstance[MaxCars];
@@ -100,6 +102,67 @@ public sealed class TrainConsistSim
 
     public int Count => _consistCount;
     public TrainConsist GetConsist(int index) => _consists[index];
+
+    public void SetConsistParked(int index, bool parked)
+    {
+        if ((uint)index >= (uint)_consistCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
+        TrainConsist consist = _consists[index];
+        consist.IsParked = parked;
+        if (parked && !consist.HasDerailed)
+        {
+            consist.SpeedMs = 0.0;
+            consist.Throttle = 0.0;
+            consist.AirBrakeApplication = 1.0;
+        }
+        else if (!parked && !consist.HasDerailed && !consist.EmergencyBraking)
+        {
+            consist.AirBrakeApplication = 0.0;
+            consist.Throttle = consist.TargetSpeedMs > 0.1 ? 0.65 : 0.0;
+        }
+    }
+
+    public void SetConsistLoopShuttle(int index, bool loopShuttle)
+    {
+        if ((uint)index >= (uint)_consistCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
+        _consists[index].LoopShuttle = loopShuttle;
+    }
+
+    public void RemoveConsist(int index)
+    {
+        if ((uint)index >= (uint)_consistCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
+        int last = --_consistCount;
+        for (int i = index; i < last; i++)
+        {
+            _consists[i] = _consists[i + 1];
+        }
+
+        _consists[last] = null!;
+    }
+
+    public void Clear()
+    {
+        for (int i = 0; i < _consistCount; i++)
+        {
+            _consists[i] = null!;
+        }
+
+        _consistCount = 0;
+        _hazardEventCount = 0;
+        _boilerEventCount = 0;
+        _subTickCounter = 0;
+    }
 
     public int SpawnConsist(
         uint consistId,
@@ -385,6 +448,16 @@ public sealed class TrainConsistSim
             }
         }
 
+        if (consist.IsParked && !consist.HasDerailed)
+        {
+            consist.SpeedMs = 0.0;
+            consist.Throttle = 0.0;
+            consist.AirBrakeApplication = 1.0;
+            UpdateAllCarPoses(consist, ground, water);
+            consist.Seed = rng.NextUInt64();
+            return;
+        }
+
         // Compute aggregate mass, tractive effort, rolling resistance, grade resistance, air-brake decel.
         double totalMass = 0.0;
         double maxTractive = 0.0;
@@ -471,6 +544,18 @@ public sealed class TrainConsistSim
             consist.LeadDistanceAlongRouteM = DeterministicMath.Clamp(
                 consist.LeadDistanceAlongRouteM + nextV * dt, 0.0, consist.TotalRouteLengthM);
 
+            if (consist.LoopShuttle && !consist.IsParked && !consist.HasDerailed && !consist.EmergencyBraking && nextV > 0.0)
+            {
+                double consistTailLengthM = ComputeTailLengthM(consist);
+                double resetLeadM = DeterministicMath.Min(consist.TotalRouteLengthM - 10.0, consistTailLengthM + 20.0);
+                double reverseTriggerM = consist.TotalRouteLengthM - 150.0;
+                if (reverseTriggerM > resetLeadM + 50.0 && consist.LeadDistanceAlongRouteM >= reverseTriggerM)
+                {
+                    ReverseRouteInPlace(consist);
+                    consist.LeadDistanceAlongRouteM = resetLeadM;
+                }
+            }
+
             // Chuff cadence proportional to wheel travel + boiler pressure decay on rupture.
             consist.ChuffPhaseRad += nextV * dt * 1.25;
             if (consist.BoilerPressureRatio < 1.0)
@@ -497,6 +582,41 @@ public sealed class TrainConsistSim
         }
 
         consist.Seed = rng.NextUInt64();
+    }
+
+    private double ComputeTailLengthM(TrainConsist consist)
+    {
+        int lastCarIdx = consist.CarCount - 1;
+        if (lastCarIdx < 0)
+        {
+            return 0.0;
+        }
+
+        ref readonly RailCarInstance lastCar = ref consist.Cars[lastCarIdx];
+        VehicleArchetype lastArch = _catalog.GetAt(lastCar.ArchetypeIndex);
+        return lastCar.CenterOffsetBehindLeadM + lastArch.LengthM * 0.5;
+    }
+
+    private static void ReverseRouteInPlace(TrainConsist consist)
+    {
+        int[] edges = consist.RouteEdgeIndices;
+        bool[] fwd = consist.RouteEdgeForward;
+        int lo = 0;
+        int hi = edges.Length - 1;
+        while (lo < hi)
+        {
+            (edges[lo], edges[hi]) = (edges[hi], edges[lo]);
+            bool tmpFwd = !fwd[lo];
+            fwd[lo] = !fwd[hi];
+            fwd[hi] = tmpFwd;
+            lo++;
+            hi--;
+        }
+
+        if (lo == hi)
+        {
+            fwd[lo] = !fwd[lo];
+        }
     }
 
     private void TriggerSplitAndDerail(

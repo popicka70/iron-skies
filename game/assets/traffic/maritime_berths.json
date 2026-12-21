@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Docked and moored capital-ship berths across English Channel and Bay of Biscay harbours in UTM 30N local metres (shared structures origin).",
+  "description": "Docked and moored warships, Liberty freighters, coastal steamers, trawlers, torpedo boats, and harbour tugs across English Channel and Bay of Biscay harbours in UTM 30N local metres (shared structures origin).",
   "berths": [
     {
       "berthId": 5001,
@@ -22,6 +22,30 @@
       "northMeters": 214338.0,
       "headingRad": 1.15,
       "vesselId": "destroyer",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5003,
+      "id": "dover-outer-3",
+      "harbour": "Dover",
+      "eastMeters": 111548.0,
+      "northMeters": 215736.0,
+      "headingRad": 1.08,
+      "vesselId": "torpedo-boat",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5004,
+      "id": "dover-outer-4",
+      "harbour": "Dover",
+      "eastMeters": 113092.0,
+      "northMeters": 213374.0,
+      "headingRad": 1.12,
+      "vesselId": "harbour-tug",
       "faction": "Allies",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02"
@@ -63,6 +87,78 @@
       "activeTo": "1945-09-02"
     },
     {
+      "berthId": 5014,
+      "id": "portsmouth-spithead-4",
+      "harbour": "Portsmouth",
+      "eastMeters": -50758.0,
+      "northMeters": 168124.0,
+      "headingRad": 1.90,
+      "vesselId": "freighter",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5015,
+      "id": "portsmouth-spithead-5",
+      "harbour": "Portsmouth",
+      "eastMeters": -56034.0,
+      "northMeters": 167428.0,
+      "headingRad": 2.02,
+      "vesselId": "harbour-tug",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5016,
+      "id": "southampton-solent-1",
+      "harbour": "Southampton",
+      "eastMeters": -59993.0,
+      "northMeters": 170442.0,
+      "headingRad": 1.92,
+      "vesselId": "freighter",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5017,
+      "id": "southampton-solent-2",
+      "harbour": "Southampton",
+      "eastMeters": -61775.0,
+      "northMeters": 171177.0,
+      "headingRad": 1.92,
+      "vesselId": "coastal-steamer",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5018,
+      "id": "southampton-solent-3",
+      "harbour": "Southampton",
+      "eastMeters": -63199.0,
+      "northMeters": 171698.0,
+      "headingRad": 1.88,
+      "vesselId": "merchant-coaster-hh",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5019,
+      "id": "southampton-solent-4",
+      "harbour": "Southampton",
+      "eastMeters": -64975.0,
+      "northMeters": 172210.0,
+      "headingRad": 1.85,
+      "vesselId": "trawler-rita",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
       "berthId": 5021,
       "id": "plymouth-sound-1",
       "harbour": "Plymouth",
@@ -82,6 +178,66 @@
       "northMeters": 117909.0,
       "headingRad": 1.57,
       "vesselId": "destroyer",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5023,
+      "id": "plymouth-sound-3",
+      "harbour": "Plymouth",
+      "eastMeters": -272662.0,
+      "northMeters": 119590.0,
+      "headingRad": 1.62,
+      "vesselId": "freighter",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5024,
+      "id": "plymouth-sound-4",
+      "harbour": "Plymouth",
+      "eastMeters": -270543.0,
+      "northMeters": 118446.0,
+      "headingRad": 1.52,
+      "vesselId": "fishing-trawler",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5026,
+      "id": "weymouth-bay-1",
+      "harbour": "Weymouth",
+      "eastMeters": -150451.0,
+      "northMeters": 149152.0,
+      "headingRad": 1.35,
+      "vesselId": "coastal-steamer",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5027,
+      "id": "weymouth-bay-2",
+      "harbour": "Weymouth",
+      "eastMeters": -149760.0,
+      "northMeters": 151381.0,
+      "headingRad": 1.35,
+      "vesselId": "merchant-boat-uuu",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5028,
+      "id": "weymouth-portland-3",
+      "harbour": "Weymouth",
+      "eastMeters": -149017.0,
+      "northMeters": 146939.0,
+      "headingRad": 1.40,
+      "vesselId": "trawler-rita",
       "faction": "Allies",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02"
@@ -123,6 +279,30 @@
       "activeTo": "1945-09-02"
     },
     {
+      "berthId": 5034,
+      "id": "cherbourg-rade-4",
+      "harbour": "Cherbourg",
+      "eastMeters": -91670.0,
+      "northMeters": 52956.0,
+      "headingRad": 1.52,
+      "vesselId": "freighter",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5035,
+      "id": "cherbourg-rade-5",
+      "harbour": "Cherbourg",
+      "eastMeters": -93452.0,
+      "northMeters": 51811.0,
+      "headingRad": 1.44,
+      "vesselId": "harbour-tug",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
       "berthId": 5041,
       "id": "le-havre-outer-1",
       "harbour": "Le Havre",
@@ -142,6 +322,30 @@
       "northMeters": 28834.0,
       "headingRad": -1.25,
       "vesselId": "destroyer",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5043,
+      "id": "le-havre-outer-3",
+      "harbour": "Le Havre",
+      "eastMeters": 30180.0,
+      "northMeters": 28965.0,
+      "headingRad": -1.20,
+      "vesselId": "coastal-steamer",
+      "faction": "Allies",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02"
+    },
+    {
+      "berthId": 5044,
+      "id": "le-havre-outer-4",
+      "harbour": "Le Havre",
+      "eastMeters": 28776.0,
+      "northMeters": 27795.0,
+      "headingRad": -1.28,
+      "vesselId": "fishing-trawler",
       "faction": "Allies",
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02"
@@ -207,6 +411,18 @@
       "activeTo": "1945-05-08"
     },
     {
+      "berthId": 6004,
+      "id": "brest-outer-4",
+      "harbour": "Brest",
+      "eastMeters": -304165.0,
+      "northMeters": -101146.0,
+      "headingRad": 1.86,
+      "vesselId": "harbour-tug",
+      "faction": "Axis",
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08"
+    },
+    {
       "berthId": 6011,
       "id": "lorient-roadstead-1",
       "harbour": "Lorient",
@@ -226,6 +442,18 @@
       "northMeters": -173108.0,
       "headingRad": -1.45,
       "vesselId": "battleship-bismarck",
+      "faction": "Axis",
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08"
+    },
+    {
+      "berthId": 6013,
+      "id": "lorient-roadstead-3",
+      "harbour": "Lorient",
+      "eastMeters": -220017.0,
+      "northMeters": -172215.0,
+      "headingRad": -1.40,
+      "vesselId": "trawler-rita",
       "faction": "Axis",
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08"
@@ -255,9 +483,21 @@
       "activeTo": "1945-05-08"
     },
     {
+      "berthId": 6023,
+      "id": "st-nazaire-outer-3",
+      "harbour": "Saint-Nazaire",
+      "eastMeters": -136615.0,
+      "northMeters": -225375.0,
+      "headingRad": -2.20,
+      "vesselId": "harbour-tug",
+      "faction": "Axis",
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08"
+    },
+    {
       "berthId": 6031,
       "id": "la-pallice-pertuis-1",
-      "harbour": "La Pallice",
+      "harbour": "La Rochelle",
       "eastMeters": -57489.0,
       "northMeters": -344732.0,
       "headingRad": -1.65,
@@ -269,11 +509,47 @@
     {
       "berthId": 6032,
       "id": "la-pallice-pertuis-2",
-      "harbour": "La Pallice",
+      "harbour": "La Rochelle",
       "eastMeters": -59389.0,
       "northMeters": -346218.0,
       "headingRad": -1.65,
       "vesselId": "battleship-bismarck",
+      "faction": "Axis",
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08"
+    },
+    {
+      "berthId": 6033,
+      "id": "la-rochelle-outer-3",
+      "harbour": "La Rochelle",
+      "eastMeters": -55595.0,
+      "northMeters": -343023.0,
+      "headingRad": -1.60,
+      "vesselId": "freighter",
+      "faction": "Axis",
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08"
+    },
+    {
+      "berthId": 6034,
+      "id": "la-rochelle-outer-4",
+      "harbour": "La Rochelle",
+      "eastMeters": -58660.0,
+      "northMeters": -344201.0,
+      "headingRad": -1.68,
+      "vesselId": "coastal-steamer",
+      "faction": "Axis",
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08"
+    },
+    {
+      "berthId": 6035,
+      "id": "la-rochelle-outer-5",
+      "harbour": "La Rochelle",
+      "eastMeters": -53228.0,
+      "northMeters": -345193.0,
+      "headingRad": -1.58,
+      "vesselId": "merchant-coaster-ii",
       "faction": "Axis",
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08"

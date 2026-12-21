@@ -94,6 +94,22 @@ public sealed class GroundVehicleAndTrainTests
         // MissionDate filter excludes Tiger I in June 1940, includes it in June 1944.
         Assert.False(tiger.IsActiveOn(new MissionDate(1940, 6, 15)));
         Assert.True(tiger.IsActiveOn(new MissionDate(1944, 6, 6)));
+
+        // Road vehicles default to empty ModelPath; all 13 train archetypes wire GLBs.
+        Assert.Equal(string.Empty, tiger.ModelPath);
+        GroundVehicleCatalog trains = GroundVehicleCatalog.LoadFromFile(RepoPath("game", "assets", "vehicles", "trains.json"));
+        Assert.Equal(13, trains.Count);
+        for (int i = 0; i < trains.Count; i++)
+        {
+            VehicleArchetype a = trains.GetAt(i);
+            Assert.StartsWith("res://assets/vehicles/trains/", a.ModelPath, StringComparison.Ordinal);
+            Assert.EndsWith(".glb", a.ModelPath, StringComparison.Ordinal);
+        }
+
+        Assert.True(trains.TryGetById("shunter_steam", out VehicleArchetype shunter));
+        Assert.Equal(11.6, shunter.LengthM, 1e-6);
+        Assert.True(shunter.IsLocomotive);
+        Assert.Equal("res://assets/vehicles/trains/loco-shunter.glb", shunter.ModelPath);
     }
 
     [Fact]
@@ -454,5 +470,232 @@ public sealed class GroundVehicleAndTrainTests
         Assert.True(maxAbsYaw > 0.25, $"Expected heading turn off road, got maxAbsYaw={maxAbsYaw:F3}");
         Assert.True(maxLatSlipMs < 0.05);
         Assert.InRange(DeterministicMath.Abs(finalTruck.LateralOffsetM), 12.0, 35.0);
+    }
+
+    private sealed class SlopedGround : IGroundSurface
+    {
+        public double HeightAt(double eastMeters, double northMeters) => eastMeters * 0.04;
+    }
+
+    private static RailNetworkGraph BuildMultiEdgeMainlineGraph(int edgeCount = 3, double edgeLenM = 1000.0)
+    {
+        var nodes = new RailNode[edgeCount + 1];
+        for (int i = 0; i <= edgeCount; i++)
+        {
+            nodes[i] = new RailNode((ulong)(i + 1), i * edgeLenM, 0.0, RailNodeKind.Station, 2, 1435);
+        }
+
+        var edges = new RailEdge[edgeCount];
+        var vertE = new double[edgeCount * 2];
+        var vertN = new double[edgeCount * 2];
+        var csrOffsets = new uint[edgeCount + 2];
+        var csrRefs = new RailCsrEdgeRef[edgeCount * 2];
+        uint cursor = 0;
+        for (int i = 0; i < edgeCount; i++)
+        {
+            edges[i] = new RailEdge((ulong)(100 + i), (uint)i, (uint)(i + 1), (uint)(i * 2), 2, RailTrackClass.MainlineDouble, RailEdgeFlags.DoubleTrack, 1435, 0, edgeLenM, 50000.0);
+            vertE[i * 2] = i * edgeLenM;
+            vertE[i * 2 + 1] = (i + 1) * edgeLenM;
+        }
+
+        for (int n = 0; n <= edgeCount; n++)
+        {
+            csrOffsets[n] = cursor;
+            if (n > 0) csrRefs[cursor++] = new RailCsrEdgeRef((uint)(n - 1), (uint)(n - 1));
+            if (n < edgeCount) csrRefs[cursor++] = new RailCsrEdgeRef((uint)n, (uint)(n + 1));
+        }
+
+        csrOffsets[edgeCount + 1] = cursor;
+        return new RailNetworkGraph(new RailNetworkData
+        {
+            Nodes = nodes,
+            Edges = edges,
+            VertexEastM = vertE,
+            VertexNorthM = vertN,
+            Yards = Array.Empty<RailYardRecord>(),
+            CsrOffsets = csrOffsets,
+            CsrEdgeRefs = csrRefs,
+        });
+    }
+
+    [Fact]
+    public void TrainConsistSim_ParkedZeroDriftDestructibleAndRemoveClear()
+    {
+        GroundVehicleCatalog catalog = LoadFullCatalog();
+        RailNetworkGraph straight = BuildStraightMainlineGraph(4000.0);
+        var sim = new TrainConsistSim(catalog, straight);
+        var sloped = new SlopedGround();
+
+        int idx0 = sim.SpawnConsist(
+            101,
+            new[] { 0 },
+            new[] { "shunter_steam", "tender_br52", "ammo_wagon_de" },
+            leadDistanceAlongRouteM: 1200.0,
+            initialSpeedMs: 12.0,
+            ground: sloped,
+            seed: 101);
+        int idx1 = sim.SpawnConsist(
+            102,
+            new[] { 0 },
+            new[] { "br52_kriegslok", "boxcar_g10" },
+            leadDistanceAlongRouteM: 2500.0,
+            initialSpeedMs: 15.0,
+            ground: sloped,
+            seed: 102);
+
+        sim.SetConsistParked(idx0, true);
+        TrainConsist parked = sim.GetConsist(idx0);
+        Assert.True(parked.IsParked);
+        Assert.Equal(0.0, parked.SpeedMs);
+        Assert.Equal(0.0, parked.Throttle);
+        Assert.Equal(1.0, parked.AirBrakeApplication);
+
+        double startLead = parked.LeadDistanceAlongRouteM;
+        Vec3 startPos = parked.Cars[0].WorldPosition;
+        for (int i = 0; i < 100; i++)
+        {
+            sim.StepFixed(0.1, sloped);
+        }
+
+        Assert.Equal(startLead, parked.LeadDistanceAlongRouteM);
+        Assert.Equal(0.0, parked.SpeedMs);
+        Assert.Equal(startPos, parked.Cars[0].WorldPosition);
+
+        // Boiler rupture still works on parked locomotive.
+        Vec3 locoPos = parked.Cars[0].WorldPosition;
+        bool ruptured = false;
+        for (int i = 0; i < 8 && !ruptured; i++)
+        {
+            sim.ApplyProjectileHit(
+                idx0, 0,
+                new Vec3(locoPos.X + 1.4, locoPos.Y + 5.0, locoPos.Z + 2.1),
+                new Vec3(locoPos.X + 1.4, locoPos.Y - 5.0, locoPos.Z + 2.1),
+                caliberMm: 20.0, penetrationMmRha: 28.0, AmmunitionKind.ArmorPiercing,
+                kineticDamage: 35.0, explosiveMassKg: 0.0, incendiary: false,
+                out GroundVehicleDamage.BallisticHitResult r);
+            ruptured |= r.BoilerRuptured;
+        }
+
+        Assert.True(ruptured);
+        Assert.True(parked.Cars[0].Damage.BoilerRuptured);
+
+        // Ammo wagon cook-off still fires while parked.
+        Vec3 ammoPos = parked.Cars[2].WorldPosition;
+        sim.ApplyProjectileHit(
+            idx0, 2,
+            new Vec3(ammoPos.X, ammoPos.Y + 5.0, ammoPos.Z + 2.0),
+            new Vec3(ammoPos.X, ammoPos.Y - 5.0, ammoPos.Z + 2.0),
+            caliberMm: 20.0, penetrationMmRha: 20.0, AmmunitionKind.HighExplosiveIncendiary,
+            kineticDamage: 40.0, explosiveMassKg: 0.015, incendiary: true,
+            out _);
+
+        Span<VehicleHazardEvent> events = stackalloc VehicleHazardEvent[8];
+        int totalEvents = 0;
+        for (int i = 0; i < 120; i++)
+        {
+            sim.StepFixed(0.1, sloped);
+            sim.DrainHazardEvents(events, out int n);
+            totalEvents += n;
+        }
+
+        Assert.True(totalEvents >= 1);
+        Assert.True(parked.Cars[2].Damage.IsDestroyed);
+
+        // RemoveConsist compacts indices; Clear resets count to 0.
+        uint remainingId = sim.GetConsist(idx1).ConsistId;
+        sim.RemoveConsist(idx0);
+        Assert.Equal(1, sim.Count);
+        Assert.Equal(remainingId, sim.GetConsist(0).ConsistId);
+        sim.Clear();
+        Assert.Equal(0, sim.Count);
+    }
+
+    [Fact]
+    public void TrainConsistSim_LoopShuttleReversesInPlaceZeroAlloc()
+    {
+        GroundVehicleCatalog catalog = LoadFullCatalog();
+        RailNetworkGraph multi = BuildMultiEdgeMainlineGraph(edgeCount: 3, edgeLenM: 1000.0);
+        var sim = new TrainConsistSim(catalog, multi);
+
+        int idx = sim.SpawnConsist(
+            201,
+            new[] { 0, 1, 2 },
+            new[] { "br52_kriegslok", "tender_br52", "boxcar_g10", "coach_drg" },
+            leadDistanceAlongRouteM: 2800.0,
+            initialSpeedMs: 18.0,
+            ground: FlatGround.Instance,
+            seed: 201);
+        sim.SetConsistLoopShuttle(idx, true);
+
+        TrainConsist consist = sim.GetConsist(idx);
+        Assert.True(consist.LoopShuttle);
+        int[] routeArrRef = consist.RouteEdgeIndices;
+        bool[] fwdArrRef = consist.RouteEdgeForward;
+
+        // Warm up before measuring allocations across reversal.
+        sim.StepFixed(0.1, FlatGround.Instance);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 40; i++)
+        {
+            sim.StepFixed(0.1, FlatGround.Instance);
+        }
+
+        long after = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(0, after - before);
+        Assert.Same(routeArrRef, consist.RouteEdgeIndices);
+        Assert.Same(fwdArrRef, consist.RouteEdgeForward);
+        Assert.Equal(new[] { 2, 1, 0 }, consist.RouteEdgeIndices);
+        Assert.Equal(new[] { false, false, false }, consist.RouteEdgeForward);
+        Assert.True(consist.SpeedMs > 1.0);
+        Assert.InRange(consist.LeadDistanceAlongRouteM, 50.0, 200.0);
+        Assert.True(consist.Cars[0].FrontBogieEastM < consist.Cars[0].RearBogieEastM);
+
+        // Second end reverses back to original edge order.
+        for (int i = 0; i < 2000 && consist.RouteEdgeIndices[0] != 0; i++)
+        {
+            sim.StepFixed(0.1, FlatGround.Instance);
+        }
+
+        Assert.Equal(new[] { 0, 1, 2 }, consist.RouteEdgeIndices);
+        Assert.Equal(new[] { true, true, true }, consist.RouteEdgeForward);
+    }
+
+    [Fact]
+    public void RailFranceEnglandIsrn_DecodesWithFranceAndEnglandCoverage()
+    {
+        string path = RepoPath("game", "assets", "traffic", "rail_france_england.isrn");
+        Assert.True(File.Exists(path), $"Missing {path}");
+        byte[] bytes = File.ReadAllBytes(path);
+        Assert.InRange(bytes.Length, 100_000, 5 * 1024 * 1024);
+
+        RailNetworkData data = RailNetworkCodec.Decode(bytes);
+        Assert.True(data.Edges.Length >= 500);
+        Assert.True(data.Yards.Length >= 20);
+
+        int frStdEdges = 0;
+        int enStdEdges = 0;
+        for (int i = 0; i < data.Edges.Length; i++)
+        {
+            RailEdge e = data.Edges[i];
+            if (e.GaugeMm != 1435) continue;
+            double midN = (data.Nodes[e.StartNodeIndex].NorthM + data.Nodes[e.EndNodeIndex].NorthM) * 0.5;
+            if (midN < 55_000.0) frStdEdges++;
+            else if (midN > 105_000.0) enStdEdges++;
+        }
+
+        int frNamedYards = 0;
+        int enNamedYards = 0;
+        for (int i = 0; i < data.Yards.Length; i++)
+        {
+            if (string.IsNullOrWhiteSpace(data.Yards[i].Name)) continue;
+            double n = data.Yards[i].NorthM;
+            if (n < 55_000.0) frNamedYards++;
+            else if (n > 105_000.0) enNamedYards++;
+        }
+
+        Assert.True(frStdEdges >= 500, $"Expected >= 500 FR std-gauge edges, got {frStdEdges}");
+        Assert.True(enStdEdges >= 500, $"Expected >= 500 EN std-gauge edges, got {enStdEdges}");
+        Assert.True(frNamedYards >= 10, $"Expected >= 10 FR named stations, got {frNamedYards}");
+        Assert.True(enNamedYards >= 10, $"Expected >= 10 EN named stations, got {enNamedYards}");
     }
 }
