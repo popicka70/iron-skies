@@ -15,7 +15,7 @@ namespace IronSkies.Game.World;
 /// </summary>
 public sealed partial class MaritimeVesselRenderer : Node3D
 {
-    public const int MaxActiveVessels = 48;
+    public const int MaxActiveVessels = 64;
     private const int ClassCount = 7;
 
     private readonly MultiMeshInstance3D[] _hullNodes = new MultiMeshInstance3D[ClassCount];
@@ -32,6 +32,8 @@ public sealed partial class MaritimeVesselRenderer : Node3D
     private RenderOrigin? _renderOrigin;
     private bool _initialized;
 
+    internal GlobeRender? Globe { get; set; }
+
     public bool IsInitialized => _initialized;
 
     public void Initialize(RenderOrigin origin)
@@ -45,7 +47,9 @@ public sealed partial class MaritimeVesselRenderer : Node3D
         TopLevel = true;
         GlobalTransform = Transform3D.Identity;
 
-        var sharedBounds = new Aabb(new Vector3(-32000.0f, -500.0f, -32000.0f), new Vector3(64000.0f, 1000.0f, 64000.0f));
+        var sharedBounds = new Aabb(
+            new Vector3(-80000.0f, -4000.0f, -80000.0f),
+            new Vector3(160000.0f, 8000.0f, 160000.0f));
         _sharedBounds = sharedBounds;
         var hullMaterial = CreateHullMaterial();
 
@@ -147,6 +151,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
 
         double originEast = _renderOrigin.East;
         double originNorth = _renderOrigin.North;
+        GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(originEast, originNorth).Basis : null;
 
         for (int c = 0; c < ClassCount; c++)
         {
@@ -172,13 +177,16 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             }
 
             MaritimeVesselSpec spec = vessel.Spec;
-            float rx = (float)(vessel.EastM - originEast);
-            float ry = (float)vessel.ElevationM;
-            float rz = (float)(originNorth - vessel.NorthM);
+            ComputeLocalFrame(
+                vessel.EastM, vessel.NorthM, vessel.ElevationM,
+                originEast, originNorth, globeAnchor,
+                out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
 
+            // Local tangent frame matches Godot ENU (+X east, +Y up, -Z north) on both flat and --globe worlds.
+            var tangentBasis = new Basis(eastAxis, upAxis, -northAxis);
             // Model forward is -Z in Godot; heading 0 is North (-Z), clockwise yaw is -Y.
             float yawRad = (float)(-vessel.HeadingRad);
-            var basis = ComputeVesselBasis(vessel.HeadingRad, vessel.PitchDeg, vessel.RollDeg);
+            Basis basis = tangentBasis * ComputeVesselBasis(vessel.HeadingRad, vessel.PitchDeg, vessel.RollDeg);
             float fire = (float)vessel.Damage.FireIntensity01;
             float flood = (float)vessel.Damage.TotalFlood01;
             float factionTint = spec.Faction switch
@@ -194,7 +202,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
                 ModelBatch? batch = GetOrCreateModelBatch(spec.ModelPath);
                 if (batch is not null && batch.Count < MaxActiveVessels)
                 {
-                    var modelTransform = new Transform3D(basis, new Vector3(rx, ry, rz));
+                    var modelTransform = new Transform3D(basis, pos);
                     batch.MeshBatch.SetInstanceTransform(batch.Count, modelTransform);
                     batch.MeshBatch.SetInstanceCustomData(batch.Count, new Color(factionTint, flood, fire, 1.0f));
                     batch.Count++;
@@ -212,7 +220,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
                         (float)spec.BeamM,
                         (float)(spec.FreeboardM + spec.DraftM),
                         (float)spec.LengthM));
-                    var hullTransform = new Transform3D(scaledBasis, new Vector3(rx, ry, rz));
+                    var hullTransform = new Transform3D(scaledBasis, pos);
                     _hullMeshes[classIdx].SetInstanceTransform(slot, hullTransform);
                     _hullMeshes[classIdx].SetInstanceCustomData(slot, new Color(factionTint, flood, fire, 1.0f));
                     _hullCounts[classIdx] = slot + 1;
@@ -228,27 +236,26 @@ public sealed partial class MaritimeVesselRenderer : Node3D
                 {
                     float zOff = (t - (aaaCount - 1) * 0.5f) * (float)(spec.LengthM * 0.22);
                     Vector3 turretLocal = new(0.0f, (float)spec.FreeboardM * 0.85f, zOff);
-                    Vector3 turretWorld = new Vector3(rx, ry, rz) + basis * turretLocal;
+                    Vector3 turretWorld = pos + basis * turretLocal;
                     float turretScale = Math.Clamp((float)spec.BeamM * 0.22f, 1.0f, 3.2f);
                     var tBasis = basis.ScaledLocal(new Vector3(turretScale, turretScale, turretScale));
                     _turretMesh.SetInstanceTransform(turretCount++, new Transform3D(tBasis, turretWorld));
                 }
             }
 
-            // Analytical Kelvin V-wake quad rendered flush to water surface.
+            // Analytical Kelvin V-wake quad rendered flush to curved water surface; suppressed when moored/stationary.
             WakeParams wake = vessel.Wake;
-            if ((wake.Intensity01 > 0.01 || wake.BallastVentFoam || wake.RisingBubbles)
+            bool movingWake = Math.Abs(vessel.SpeedMs) >= 0.25 && wake.Intensity01 > 0.01;
+            if ((movingWake || wake.BallastVentFoam || wake.RisingBubbles)
                 && _wakeMesh is not null && wakeCount < MaxActiveVessels)
             {
                 float wakeLen = Math.Max((float)spec.LengthM * 1.4f, (float)wake.LengthM);
                 float wakeWidth = (float)(spec.BeamM * 2.4 + wakeLen * Math.Tan(wake.HalfAngleRad) * 1.2)
                     * (float)Math.Max(0.6, wake.WidthScale * 0.65);
-                var wakeBasis = Basis.FromEuler(new Vector3(0.0f, yawRad, 0.0f))
-                    .ScaledLocal(new Vector3(wakeWidth, 1.0f, wakeLen));
-                Vector3 wakeCenter = new(
-                    rx - (float)Math.Sin(vessel.HeadingRad) * (wakeLen * 0.35f),
-                    (float)vessel.WaterSurfaceM + 0.08f,
-                    rz + (float)Math.Cos(vessel.HeadingRad) * (wakeLen * 0.35f));
+                Basis wakeOrient = tangentBasis * Basis.FromEuler(new Vector3(0.0f, yawRad, 0.0f));
+                Basis wakeBasis = wakeOrient.ScaledLocal(new Vector3(wakeWidth, 1.0f, wakeLen));
+                Vector3 waterPos = pos + upAxis * (float)(vessel.WaterSurfaceM + 0.08 - vessel.ElevationM);
+                Vector3 wakeCenter = waterPos + wakeOrient.Z * (wakeLen * 0.35f);
                 _wakeMesh.SetInstanceTransform(wakeCount, new Transform3D(wakeBasis, wakeCenter));
                 _wakeMesh.SetInstanceCustomData(wakeCount, new Color(
                     (float)wake.Intensity01,
@@ -258,13 +265,13 @@ public sealed partial class MaritimeVesselRenderer : Node3D
                 wakeCount++;
             }
 
-            // Slowly spreading surface oil slick (dark sheen or burning patch).
+            // Slowly spreading surface oil slick (dark sheen or burning patch) tangent to curved water surface.
             if (vessel.Damage.OilSlickActive && vessel.Damage.OilSlickRadiusM > 1.0
                 && _oilMesh is not null && oilCount < MaxActiveVessels)
             {
                 float diam = (float)vessel.Damage.OilSlickRadiusM * 2.0f;
-                var oilBasis = Basis.Identity.ScaledLocal(new Vector3(diam, 1.0f, diam));
-                Vector3 oilPos = new(rx, (float)vessel.WaterSurfaceM + 0.04f, rz);
+                Basis oilBasis = tangentBasis.ScaledLocal(new Vector3(diam, 1.0f, diam));
+                Vector3 oilPos = pos + upAxis * (float)(vessel.WaterSurfaceM + 0.04 - vessel.ElevationM);
                 _oilMesh.SetInstanceTransform(oilCount, new Transform3D(oilBasis, oilPos));
                 _oilMesh.SetInstanceCustomData(oilCount, new Color(
                     vessel.Damage.OilSlickIgnited ? 1.0f : 0.0f,
@@ -491,17 +498,65 @@ void vertex() { v_wake = INSTANCE_CUSTOM; }
 void fragment() {
     float x = abs(UV.x - 0.5) * 2.0;
     float y = clamp(UV.y, 0.0, 1.0);
+    float scroll = y * 14.0 - TIME * (2.6 + v_wake.g * 3.0);
+    float ripple = 0.78 + 0.22 * sin(scroll + x * 6.5) * (0.65 + 0.35 * cos(y * 9.0 - TIME * 1.9 + x * 11.0));
     float arm = exp(-pow((x - y * 0.85) * 8.5, 2.0));
     float center_foam = exp(-x * x * 14.0) * (1.0 - y * 0.6);
     float vent = v_wake.b * exp(-pow((y - 0.18) * 6.0, 2.0)) * exp(-x * x * 6.0);
     float bubbles = v_wake.a * exp(-pow((y - 0.15) * 5.0, 2.0)) * exp(-x * x * 9.0);
-    float alpha = clamp((arm * 0.72 + center_foam * 0.55) * (1.0 - y) * v_wake.r + vent * 0.85 + bubbles * 0.65, 0.0, 0.85);
-    ALBEDO = vec3(0.86, 0.91, 0.94);
+    float alpha = clamp((arm * 0.72 + center_foam * 0.55) * ripple * (1.0 - y) * v_wake.r + vent * 0.85 + bubbles * 0.65, 0.0, 0.88);
+    ALBEDO = vec3(0.88, 0.93, 0.96);
     ALPHA = alpha;
 }
 """,
         },
     };
+
+    /// <summary>
+    /// Computes the local-tangent render frame at theatre-local ENU (<paramref name="eastM"/>,
+    /// <paramref name="northM"/>, <paramref name="altM"/>) matching <c>AaaSiteRenderer.ComputeLocalFrame</c>.
+    /// </summary>
+    internal static void ComputeLocalFrame(
+        GlobeRender? globe,
+        double eastM, double northM, double altM,
+        double originE, double originN, GlobeGeodesy.Frame? globeAnchor,
+        out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis)
+    {
+        if (globe is not null && globeAnchor is { } anchor)
+        {
+            GlobeGeodesy.Frame surf = globe.SurfaceAt(eastM, northM);
+            pos = SimBridge.ToGodot(anchor.ToLocalVector(surf.Origin - anchor.Origin + surf.Up * altM));
+            eastAxis = SimBridge.ToGodot(anchor.ToLocalVector(surf.East));
+            northAxis = SimBridge.ToGodot(anchor.ToLocalVector(surf.North));
+            upAxis = SimBridge.ToGodot(anchor.ToLocalVector(surf.Up));
+            return;
+        }
+
+        pos = new Vector3((float)(eastM - originE), (float)altM, (float)(originN - northM));
+        eastAxis = Vector3.Right;
+        northAxis = Vector3.Forward;
+        upAxis = Vector3.Up;
+    }
+
+    private void ComputeLocalFrame(
+        double eastM, double northM, double altM,
+        double originE, double originN, GlobeGeodesy.Frame? globeAnchor,
+        out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis) =>
+        ComputeLocalFrame(Globe, eastM, northM, altM, originE, originN, globeAnchor,
+            out pos, out eastAxis, out northAxis, out upAxis);
+
+    internal static Transform3D ComputeVesselWorldTransform(
+        GlobeRender? globe,
+        double eastM, double northM, double elevationM,
+        double headingRad, double pitchDeg, double rollDeg,
+        double originE, double originN)
+    {
+        GlobeGeodesy.Frame? anchor = globe is { } g ? g.UnitAt(originE, originN).Basis : null;
+        ComputeLocalFrame(globe, eastM, northM, elevationM, originE, originN, anchor,
+            out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
+        var tangentBasis = new Basis(eastAxis, upAxis, -northAxis);
+        return new Transform3D(tangentBasis * ComputeVesselBasis(headingRad, pitchDeg, rollDeg), pos);
+    }
 
     /// <summary>
     /// Computes vessel world rotation in Godot right-handed space (+X east/starboard, +Y up, -Z north/bow).
