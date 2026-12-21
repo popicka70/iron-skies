@@ -1,0 +1,671 @@
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
+
+namespace IronSkies.FlightModel.Vehicles;
+
+/// <summary>Live runtime state of one coupled or derailed railcar in a consist.</summary>
+public struct RailCarInstance
+{
+    public int ArchetypeIndex;
+    public double CenterOffsetBehindLeadM;
+    public double FrontBogieEastM;
+    public double FrontBogieNorthM;
+    public double RearBogieEastM;
+    public double RearBogieNorthM;
+    public Vec3 WorldPosition;
+    public double YawRad;
+    public double PitchRad;
+    public double RollRad;
+    public bool InTunnel;
+    public bool Detached;
+    public bool Derailed;
+    public VehicleDamageState Damage;
+    public DerailedCarState DerailState;
+}
+
+/// <summary>One articulated railway consist (<c>1..24</c> cars) riding <see cref="RailNetworkGraph"/>.</summary>
+public sealed class TrainConsist
+{
+    public const int MaxCars = 24;
+
+    public uint ConsistId;
+    public int CarCount;
+    public int[] RouteEdgeIndices = Array.Empty<int>();
+    public bool[] RouteEdgeForward = Array.Empty<bool>();
+    public double TotalRouteLengthM;
+    public double LeadDistanceAlongRouteM;
+    public double SpeedMs;
+    public double TargetSpeedMs;
+    public double Throttle;           // [0, 1]
+    public double AirBrakeApplication; // [0, 1]
+    public double BoilerPressureRatio = 1.0;
+    public double ChuffPhaseRad;
+    public double ActiveCombatTimerS;
+    public bool EmergencyBraking;
+    public bool HasDerailed;
+    public int SplitCarIndex = -1;
+    public ulong Seed;
+    public readonly RailCarInstance[] Cars = new RailCarInstance[MaxCars];
+
+    public int PackCarDamageMask2Bit(Span<byte> maskOut)
+    {
+        int bytesNeeded = (CarCount + 3) / 4;
+        maskOut[..bytesNeeded].Clear();
+        for (int i = 0; i < CarCount; i++)
+        {
+            int byteIdx = i >> 2;
+            int shift = (i & 3) * 2;
+            maskOut[byteIdx] |= (byte)(((byte)Cars[i].Damage.Stage & 0b11) << shift);
+        }
+
+        return bytesNeeded;
+    }
+}
+
+/// <summary>
+/// Engine-free deterministic articulated train simulator with dual-bogie curve seating,
+/// tractive effort / grade / air-brake longitudinal physics (400–900 m stopping distance),
+/// boiler rupture steam jets, sympathetic cargo cook-offs, coupler splits, and analytic
+/// derailments (Spec 0063, ADR-0033). Zero allocations per tick.
+/// </summary>
+public sealed class TrainConsistSim
+{
+    public const double EmergencyAlertDistanceM = 600.0;
+    public const double GravityMs2 = 9.80665;
+    public const int MaxEvents = 64;
+    public const int NominalSubTicks = 24;
+    public const int CombatSubTicks = 8;
+    public const double SimStepDt = 1.0 / 240.0;
+
+    private readonly GroundVehicleCatalog _catalog;
+    private readonly RailNetworkGraph _graph;
+    private readonly TrainConsist[] _consists;
+    private readonly VehicleHazardEvent[] _hazardEvents = new VehicleHazardEvent[MaxEvents];
+    private readonly BoilerRuptureEvent[] _boilerEvents = new BoilerRuptureEvent[MaxEvents];
+    private int _consistCount;
+    private int _hazardEventCount;
+    private int _boilerEventCount;
+    private int _subTickCounter;
+
+    public TrainConsistSim(GroundVehicleCatalog catalog, RailNetworkGraph graph, int maxConsists = 32)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(graph);
+        _catalog = catalog;
+        _graph = graph;
+        _consists = new TrainConsist[maxConsists];
+    }
+
+    public int Count => _consistCount;
+    public TrainConsist GetConsist(int index) => _consists[index];
+
+    public int SpawnConsist(
+        uint consistId,
+        ReadOnlySpan<int> routeEdgeIndices,
+        ReadOnlySpan<string> carArchetypeIds,
+        double leadDistanceAlongRouteM,
+        double initialSpeedMs,
+        IGroundSurface ground,
+        IWaterSurfaceProvider? water = null,
+        ulong seed = 1)
+    {
+        if (_consistCount >= _consists.Length)
+        {
+            throw new InvalidOperationException("TrainConsistSim capacity exhausted.");
+        }
+
+        if (carArchetypeIds.Length is < 1 or > TrainConsist.MaxCars)
+        {
+            throw new ArgumentOutOfRangeException(nameof(carArchetypeIds), "Consist must have 1..24 cars.");
+        }
+
+        if (routeEdgeIndices.Length < 1)
+        {
+            throw new ArgumentException("Route must contain at least one edge.", nameof(routeEdgeIndices));
+        }
+
+        var edgeArr = routeEdgeIndices.ToArray();
+        var fwdArr = new bool[edgeArr.Length];
+        double totalLen = 0.0;
+        int prevEndNode = -1;
+        for (int i = 0; i < edgeArr.Length; i++)
+        {
+            ref readonly RailEdge edge = ref _graph.GetEdge(edgeArr[i]);
+            if (i == 0)
+            {
+                if (edgeArr.Length > 1)
+                {
+                    ref readonly RailEdge next = ref _graph.GetEdge(edgeArr[1]);
+                    bool endShares = edge.EndNodeIndex == next.StartNodeIndex || edge.EndNodeIndex == next.EndNodeIndex;
+                    fwdArr[0] = endShares;
+                }
+                else
+                {
+                    fwdArr[0] = true;
+                }
+            }
+            else
+            {
+                fwdArr[i] = (int)edge.StartNodeIndex == prevEndNode;
+            }
+
+            prevEndNode = fwdArr[i] ? (int)edge.EndNodeIndex : (int)edge.StartNodeIndex;
+            totalLen += edge.LengthM;
+        }
+
+        var consist = new TrainConsist
+        {
+            ConsistId = consistId,
+            CarCount = carArchetypeIds.Length,
+            RouteEdgeIndices = edgeArr,
+            RouteEdgeForward = fwdArr,
+            TotalRouteLengthM = totalLen,
+            LeadDistanceAlongRouteM = DeterministicMath.Clamp(leadDistanceAlongRouteM, 0.0, totalLen),
+            SpeedMs = initialSpeedMs,
+            TargetSpeedMs = initialSpeedMs,
+            Throttle = initialSpeedMs > 0.1 ? 0.65 : 0.0,
+            Seed = seed == 0 ? (ulong)(consistId + 1) * 0x9E3779B97F4A7C15UL : seed,
+        };
+
+        double offset = 0.0;
+        for (int i = 0; i < carArchetypeIds.Length; i++)
+        {
+            if (!_catalog.TryGetIndex(carArchetypeIds[i], out int archIdx))
+            {
+                throw new ArgumentException($"Unknown rail archetype '{carArchetypeIds[i]}'.");
+            }
+
+            VehicleArchetype arch = _catalog.GetAt(archIdx);
+            if (i > 0)
+            {
+                VehicleArchetype prevArch = _catalog.GetAt(consist.Cars[i - 1].ArchetypeIndex);
+                offset += (prevArch.LengthM * 0.5) + prevArch.CouplerGapM + (arch.LengthM * 0.5);
+            }
+
+            consist.Cars[i] = new RailCarInstance
+            {
+                ArchetypeIndex = archIdx,
+                CenterOffsetBehindLeadM = offset,
+                Damage = VehicleDamageState.CreateFrom(arch),
+            };
+        }
+
+        UpdateAllCarPoses(consist, ground, water);
+        int idx = _consistCount++;
+        _consists[idx] = consist;
+        return idx;
+    }
+
+    public bool ApplyProjectileHit(
+        int consistIndex,
+        int carIndex,
+        Vec3 worldSegStart,
+        Vec3 worldSegEnd,
+        double caliberMm,
+        double penetrationMmRha,
+        AmmunitionKind ammoKind,
+        double kineticDamage,
+        double explosiveMassKg,
+        bool incendiary,
+        out GroundVehicleDamage.BallisticHitResult result)
+    {
+        TrainConsist consist = _consists[consistIndex];
+        ref RailCarInstance car = ref consist.Cars[carIndex];
+        VehicleArchetype arch = _catalog.GetAt(car.ArchetypeIndex);
+        Quat q = GroundVehicleSim.BuildOrientation(car.YawRad, car.PitchRad, car.RollRad);
+        var rng = new DeterministicRandom(consist.Seed ^ (ulong)(carIndex * 31 + 11));
+        result = GroundVehicleDamage.ApplyProjectileHit(
+            arch,
+            ref car.Damage,
+            car.WorldPosition,
+            q,
+            worldSegStart,
+            worldSegEnd,
+            caliberMm,
+            penetrationMmRha,
+            ammoKind,
+            kineticDamage,
+            explosiveMassKg,
+            incendiary,
+            ref rng);
+        consist.Seed = rng.NextUInt64();
+        if (result.Hit)
+        {
+            consist.ActiveCombatTimerS = DeterministicMath.Max(consist.ActiveCombatTimerS, 24.0);
+        }
+
+        if (result.BoilerRuptured)
+        {
+            consist.Throttle = 0.0;
+            consist.BoilerPressureRatio = 0.15;
+            if (_boilerEventCount < _boilerEvents.Length)
+            {
+                Vec3 fwd = new(DeterministicMath.Cos(car.YawRad), DeterministicMath.Sin(car.YawRad), 0.0);
+                _boilerEvents[_boilerEventCount++] = new BoilerRuptureEvent(consist.ConsistId, carIndex, car.WorldPosition, fwd, 1.0);
+            }
+        }
+
+        return result.Hit;
+    }
+
+    public int ApplyBlast(Vec3 blastPos, double blastRadiusM, double equivalentTntKg, IGroundSurface ground)
+    {
+        int hits = 0;
+        for (int c = 0; c < _consistCount; c++)
+        {
+            TrainConsist consist = _consists[c];
+            var rng = new DeterministicRandom(consist.Seed ^ 0x517CC1B727220A95UL);
+            for (int i = 0; i < consist.CarCount; i++)
+            {
+                ref RailCarInstance car = ref consist.Cars[i];
+                VehicleArchetype arch = _catalog.GetAt(car.ArchetypeIndex);
+                if (GroundVehicleDamage.ApplyBlastDamage(arch, ref car.Damage, car.WorldPosition, blastPos, blastRadiusM, equivalentTntKg, ref rng))
+                {
+                    hits++;
+                    consist.ActiveCombatTimerS = DeterministicMath.Max(consist.ActiveCombatTimerS, 30.0);
+                    if (car.Damage.BoilerRuptured && _boilerEventCount < _boilerEvents.Length)
+                    {
+                        consist.Throttle = 0.0;
+                        Vec3 fwd = new(DeterministicMath.Cos(car.YawRad), DeterministicMath.Sin(car.YawRad), 0.0);
+                        _boilerEvents[_boilerEventCount++] = new BoilerRuptureEvent(consist.ConsistId, i, car.WorldPosition, fwd, 1.0);
+                    }
+
+                    if (car.Damage.DerailImpulsePending && !car.Derailed)
+                    {
+                        car.Damage.DerailImpulsePending = false;
+                        TriggerSplitAndDerail(consist, i, bridgeCollapse: false, car.Damage.LastBlastImpulse, ref rng);
+                    }
+                }
+            }
+
+            consist.Seed = rng.NextUInt64();
+        }
+
+        return hits;
+    }
+
+    public void StepFrom240Hz(
+        IGroundSurface ground,
+        IWaterSurfaceProvider? water = null,
+        RailNetworkState? railState = null,
+        ISegmentedDamageReader? segmentedDamage = null)
+    {
+        _subTickCounter++;
+        bool runCombat = (_subTickCounter % CombatSubTicks) == 0;
+        bool runNominal = (_subTickCounter % NominalSubTicks) == 0;
+        if (!runCombat && !runNominal)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _consistCount; i++)
+        {
+            TrainConsist consist = _consists[i];
+            bool inCombat = consist.ActiveCombatTimerS > 0.0 || consist.HasDerailed;
+            if (inCombat && runCombat)
+            {
+                StepConsist(consist, CombatSubTicks * SimStepDt, ground, water, railState, segmentedDamage);
+            }
+            else if (!inCombat && runNominal)
+            {
+                StepConsist(consist, NominalSubTicks * SimStepDt, ground, water, railState, segmentedDamage);
+            }
+        }
+    }
+
+    public void StepFixed(
+        double dtSeconds,
+        IGroundSurface ground,
+        IWaterSurfaceProvider? water = null,
+        RailNetworkState? railState = null,
+        ISegmentedDamageReader? segmentedDamage = null)
+    {
+        for (int i = 0; i < _consistCount; i++)
+        {
+            StepConsist(_consists[i], dtSeconds, ground, water, railState, segmentedDamage);
+        }
+    }
+
+    public void DrainHazardEvents(Span<VehicleHazardEvent> destination, out int count)
+    {
+        int n = _hazardEventCount < destination.Length ? _hazardEventCount : destination.Length;
+        for (int i = 0; i < n; i++) destination[i] = _hazardEvents[i];
+        count = n;
+        _hazardEventCount = 0;
+    }
+
+    public void DrainBoilerRuptureEvents(Span<BoilerRuptureEvent> destination, out int count)
+    {
+        int n = _boilerEventCount < destination.Length ? _boilerEventCount : destination.Length;
+        for (int i = 0; i < n; i++) destination[i] = _boilerEvents[i];
+        count = n;
+        _boilerEventCount = 0;
+    }
+
+    private void StepConsist(
+        TrainConsist consist,
+        double dt,
+        IGroundSurface ground,
+        IWaterSurfaceProvider? water,
+        RailNetworkState? railState,
+        ISegmentedDamageReader? segmentedDamage)
+    {
+        if (consist.ActiveCombatTimerS > 0.0)
+        {
+            consist.ActiveCombatTimerS = DeterministicMath.Max(0.0, consist.ActiveCombatTimerS - dt);
+        }
+
+        // Advance damage timers and sympathetic cargo cook-offs across adjacent cars.
+        var rng = new DeterministicRandom(consist.Seed ^ 0x9E3779B97F4A7C15UL);
+        for (int i = 0; i < consist.CarCount; i++)
+        {
+            ref RailCarInstance car = ref consist.Cars[i];
+            VehicleArchetype arch = _catalog.GetAt(car.ArchetypeIndex);
+            if (GroundVehicleDamage.StepDamageTimers(arch, ref car.Damage, dt, out VehicleHazardEventKind hKind))
+            {
+                if (_hazardEventCount < _hazardEvents.Length)
+                {
+                    _hazardEvents[_hazardEventCount++] = new VehicleHazardEvent(
+                        consist.ConsistId,
+                        i,
+                        hKind,
+                        car.WorldPosition,
+                        arch.Hazard.EquivalentTntKg,
+                        arch.Hazard.CookoffRadiusM,
+                        consist.Seed);
+                }
+
+                PropagateSympatheticHazard(consist, i, arch.Hazard.CookoffRadiusM, arch.Hazard.EquivalentTntKg, ref rng);
+                if (DeterministicMath.Abs(consist.SpeedMs) > 6.0 && !car.Derailed)
+                {
+                    TriggerSplitAndDerail(consist, i, bridgeCollapse: false, arch.Hazard.EquivalentTntKg * 0.2, ref rng);
+                }
+            }
+        }
+
+        // Compute aggregate mass, tractive effort, rolling resistance, grade resistance, air-brake decel.
+        double totalMass = 0.0;
+        double maxTractive = 0.0;
+        double totalPowerW = 0.0;
+        double brakeDecelSum = 0.0;
+        int intactCoupledCount = 0;
+        double gradeSinSum = 0.0;
+
+        for (int i = 0; i < consist.CarCount; i++)
+        {
+            ref RailCarInstance car = ref consist.Cars[i];
+            if (car.Derailed || car.Detached) continue;
+            VehicleArchetype arch = _catalog.GetAt(car.ArchetypeIndex);
+            totalMass += arch.MassKg;
+            brakeDecelSum += arch.AirBrakeDecelMs2 > 0.0 ? arch.AirBrakeDecelMs2 : 0.45;
+            gradeSinSum += DeterministicMath.Sin(car.PitchRad);
+            intactCoupledCount++;
+
+            if (arch.IsLocomotive && car.Damage.CanMove && !car.Damage.BoilerRuptured)
+            {
+                maxTractive += arch.TractiveEffortN;
+                totalPowerW += arch.PowerKw * 1000.0;
+            }
+        }
+
+        // Check rail cuts and collapsed ADR-0023 bridges ahead along route.
+        bool blockedAhead = false;
+        double blockageDist = double.PositiveInfinity;
+        bool isBridgeCollapse = false;
+        if (railState is not null && intactCoupledCount > 0)
+        {
+            blockedAhead = FindNextBlockageAlongRoute(
+                consist, railState, segmentedDamage, out blockageDist, out isBridgeCollapse);
+        }
+
+        double avgBrakeDecel = intactCoupledCount > 0 ? brakeDecelSum / intactCoupledCount : 0.45;
+        double stoppingDist = (consist.SpeedMs * consist.SpeedMs) / DeterministicMath.Max(0.2, 2.0 * avgBrakeDecel);
+
+        if (blockedAhead)
+        {
+            if (blockageDist >= EmergencyAlertDistanceM || blockageDist >= stoppingDist)
+            {
+                consist.EmergencyBraking = true;
+                consist.Throttle = 0.0;
+                consist.AirBrakeApplication = 1.0;
+            }
+            else if (blockageDist <= DeterministicMath.Max(6.0, consist.SpeedMs * dt + 2.0) && !consist.HasDerailed)
+            {
+                TriggerSplitAndDerail(consist, 0, isBridgeCollapse, consist.SpeedMs * 1.5, ref rng);
+            }
+            else
+            {
+                // Cut occurred inside stopping distance: apply emergency air brake, still likely derails at impact.
+                consist.EmergencyBraking = true;
+                consist.Throttle = 0.0;
+                consist.AirBrakeApplication = 1.0;
+            }
+        }
+
+        if (intactCoupledCount > 0 && totalMass > 1.0)
+        {
+            double v = consist.SpeedMs;
+            double fTractive = 0.0;
+            if (maxTractive > 0.0 && consist.Throttle > 0.0 && !consist.EmergencyBraking)
+            {
+                double vCut = DeterministicMath.Max(1.0, v);
+                double fByPower = totalPowerW / vCut;
+                fTractive = DeterministicMath.Min(maxTractive, fByPower) * consist.Throttle;
+            }
+
+            // Davis-style rolling + aerodynamic resistance.
+            double massTonnes = totalMass * 0.001;
+            double fRoll = (1.6 + 0.03 * v + 0.0018 * v * v) * massTonnes * 9.81;
+            double avgSinGrade = gradeSinSum / intactCoupledCount;
+            double fGrade = totalMass * GravityMs2 * avgSinGrade;
+            double fBrake = consist.AirBrakeApplication * avgBrakeDecel * totalMass;
+
+            double fNet = fTractive - fGrade - (v > 0.0 ? fRoll + fBrake : 0.0);
+            double accel = fNet / totalMass;
+            double nextV = v + accel * dt;
+            if (nextV < 0.0) nextV = 0.0;
+            consist.SpeedMs = nextV;
+
+            consist.LeadDistanceAlongRouteM = DeterministicMath.Clamp(
+                consist.LeadDistanceAlongRouteM + nextV * dt, 0.0, consist.TotalRouteLengthM);
+
+            // Chuff cadence proportional to wheel travel + boiler pressure decay on rupture.
+            consist.ChuffPhaseRad += nextV * dt * 1.25;
+            if (consist.BoilerPressureRatio < 1.0)
+            {
+                consist.BoilerPressureRatio = DeterministicMath.Max(0.0, consist.BoilerPressureRatio - 0.06 * dt);
+            }
+        }
+        else
+        {
+            consist.SpeedMs = 0.0;
+        }
+
+        // Update poses for coupled cars and step analytic derailment solver for derailed cars.
+        UpdateAllCarPoses(consist, ground, water);
+        for (int i = 0; i < consist.CarCount; i++)
+        {
+            ref RailCarInstance car = ref consist.Cars[i];
+            if (!car.Derailed) continue;
+            DerailmentSolver.Step(ref car.DerailState, dt, ground);
+            car.WorldPosition = new Vec3(car.DerailState.WorldEastM, car.DerailState.WorldNorthM, car.DerailState.WorldElevM);
+            car.YawRad = car.DerailState.YawRad;
+            car.PitchRad = car.DerailState.PitchRad;
+            car.RollRad = car.DerailState.RollRad;
+        }
+
+        consist.Seed = rng.NextUInt64();
+    }
+
+    private void TriggerSplitAndDerail(
+        TrainConsist consist,
+        int splitIndex,
+        bool bridgeCollapse,
+        double blastImpulse,
+        ref DeterministicRandom rng)
+    {
+        consist.HasDerailed = true;
+        consist.SplitCarIndex = splitIndex;
+        consist.EmergencyBraking = true;
+        consist.Throttle = 0.0;
+        consist.AirBrakeApplication = 1.0;
+        consist.ActiveCombatTimerS = DeterministicMath.Max(consist.ActiveCombatTimerS, 30.0);
+
+        int derailEnd = DeterministicMath.Max(splitIndex, consist.CarCount - 1) > splitIndex + 4
+            ? splitIndex + 4
+            : consist.CarCount - 1;
+        // Cars at and immediately behind the severed coupler derail; trailing cars detach & brake.
+        for (int i = splitIndex; i < consist.CarCount; i++)
+        {
+            ref RailCarInstance car = ref consist.Cars[i];
+            if (i <= derailEnd && !car.Derailed)
+            {
+                car.Derailed = true;
+                car.Detached = true;
+                DerailmentSolver.BeginDerailment(
+                    ref car.DerailState,
+                    car.WorldPosition.X,
+                    car.WorldPosition.Y,
+                    car.WorldPosition.Z,
+                    car.YawRad,
+                    car.PitchRad,
+                    consist.SpeedMs,
+                    i - splitIndex,
+                    bridgeCollapse,
+                    blastImpulse,
+                    ref rng);
+            }
+            else if (i > derailEnd)
+            {
+                car.Detached = true;
+            }
+        }
+    }
+
+    private void PropagateSympatheticHazard(
+        TrainConsist consist,
+        int sourceCarIndex,
+        double cookoffRadiusM,
+        double equivTntKg,
+        ref DeterministicRandom rng)
+    {
+        Vec3 srcPos = consist.Cars[sourceCarIndex].WorldPosition;
+        for (int j = 0; j < consist.CarCount; j++)
+        {
+            if (j == sourceCarIndex) continue;
+            ref RailCarInstance other = ref consist.Cars[j];
+            VehicleArchetype arch = _catalog.GetAt(other.ArchetypeIndex);
+            GroundVehicleDamage.ApplyBlastDamage(arch, ref other.Damage, other.WorldPosition, srcPos, cookoffRadiusM, equivTntKg * 0.5, ref rng);
+        }
+    }
+
+    private bool FindNextBlockageAlongRoute(
+        TrainConsist consist,
+        RailNetworkState railState,
+        ISegmentedDamageReader? segmentedDamage,
+        out double blockageDistM,
+        out bool isBridgeCollapse)
+    {
+        double routeCursor = 0.0;
+        double leadS = consist.LeadDistanceAlongRouteM;
+        for (int i = 0; i < consist.RouteEdgeIndices.Length; i++)
+        {
+            int edgeIdx = consist.RouteEdgeIndices[i];
+            bool fwd = consist.RouteEdgeForward[i];
+            double edgeLen = _graph.GetEdge(edgeIdx).LengthM;
+            double edgeEnd = routeCursor + edgeLen;
+            if (edgeEnd < leadS)
+            {
+                routeCursor = edgeEnd;
+                continue;
+            }
+
+            double localFrom = leadS > routeCursor ? leadS - routeCursor : 0.0;
+            double queryS = fwd ? localFrom : (edgeLen - localFrom);
+            if (railState.TryGetNearestBlockageOnEdge(_graph, edgeIdx, queryS, fwd, segmentedDamage, out double localAhead, out bool bridge))
+            {
+                double baseOffset = routeCursor > leadS ? routeCursor - leadS : 0.0;
+                blockageDistM = baseOffset + localAhead;
+                isBridgeCollapse = bridge;
+                return true;
+            }
+
+            routeCursor = edgeEnd;
+        }
+
+        blockageDistM = double.PositiveInfinity;
+        isBridgeCollapse = false;
+        return false;
+    }
+
+    private void UpdateAllCarPoses(TrainConsist consist, IGroundSurface ground, IWaterSurfaceProvider? water)
+    {
+        for (int i = 0; i < consist.CarCount; i++)
+        {
+            ref RailCarInstance car = ref consist.Cars[i];
+            if (car.Derailed) continue;
+            VehicleArchetype arch = _catalog.GetAt(car.ArchetypeIndex);
+            double centerS = DeterministicMath.Clamp(
+                consist.LeadDistanceAlongRouteM - car.CenterOffsetBehindLeadM, 0.0, consist.TotalRouteLengthM);
+            double bogieHalf = arch.BogieHalfWheelbaseM > 0.2 ? arch.BogieHalfWheelbaseM : arch.LengthM * 0.35;
+
+            SampleRoute(consist, DeterministicMath.Clamp(centerS + bogieHalf, 0.0, consist.TotalRouteLengthM),
+                ground, water, out double fE, out double fN, out double fZ, out bool fTunnel);
+            SampleRoute(consist, DeterministicMath.Clamp(centerS - bogieHalf, 0.0, consist.TotalRouteLengthM),
+                ground, water, out double rE, out double rN, out double rZ, out bool rTunnel);
+
+            car.FrontBogieEastM = fE;
+            car.FrontBogieNorthM = fN;
+            car.RearBogieEastM = rE;
+            car.RearBogieNorthM = rN;
+            car.WorldPosition = new Vec3((fE + rE) * 0.5, (fN + rN) * 0.5, (fZ + rZ) * 0.5);
+
+            double dE = fE - rE;
+            double dN = fN - rN;
+            double horiz = DeterministicMath.Sqrt(dE * dE + dN * dN);
+            car.YawRad = horiz > 1e-6 ? DeterministicMath.Atan2(dN, dE) : car.YawRad;
+            car.PitchRad = horiz > 1e-6 ? DeterministicMath.Atan2(fZ - rZ, horiz) : 0.0;
+            car.RollRad = 0.0;
+            car.InTunnel = fTunnel && rTunnel;
+        }
+    }
+
+    private void SampleRoute(
+        TrainConsist consist,
+        double routeS,
+        IGroundSurface ground,
+        IWaterSurfaceProvider? water,
+        out double eastM,
+        out double northM,
+        out double elevM,
+        out bool inTunnel)
+    {
+        double cursor = 0.0;
+        for (int i = 0; i < consist.RouteEdgeIndices.Length; i++)
+        {
+            int edgeIdx = consist.RouteEdgeIndices[i];
+            double edgeLen = _graph.GetEdge(edgeIdx).LengthM;
+            bool isLast = i == consist.RouteEdgeIndices.Length - 1;
+            if (routeS <= cursor + edgeLen || isLast)
+            {
+                double local = DeterministicMath.Clamp(routeS - cursor, 0.0, edgeLen);
+                double edgeS = consist.RouteEdgeForward[i] ? local : (edgeLen - local);
+                _graph.SampleEdge(edgeIdx, edgeS, out RailEdgeSample s);
+                eastM = s.EastM;
+                northM = s.NorthM;
+                elevM = _graph.SampleSmoothedElevation(edgeIdx, edgeS, ground, water);
+                inTunnel = (s.Flags & RailEdgeFlags.Tunnel) != 0;
+                return;
+            }
+
+            cursor += edgeLen;
+        }
+
+        eastM = 0.0;
+        northM = 0.0;
+        elevM = 0.0;
+        inTunnel = false;
+    }
+}
