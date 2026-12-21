@@ -141,11 +141,11 @@ All packets carry a `byte messageType` + `byte version (= 1)` header and stay st
 ## Plan
 
 1. [x] Merge `main` (ADRs 0031–0037) and author Spec 0068.
-2. [ ] Implement `TrafficActorRecord.cs`, `RoadNetworkGraph.cs`, `MaritimeLaneCatalog.cs`, `FrontlineCatalog.cs`, and `WorldTrafficDirector.cs`.
-3. [ ] Author `game/assets/traffic/frontlines.json`, `game/assets/traffic/maritime_lanes.json`, and `tools/mapgen/build_road_network.py`.
-4. [ ] Implement `EntityNetProtocol.cs` and `EntityInterestScheduler.cs`.
-5. [ ] Add `WorldTrafficDirectorTests.cs`, `EntityNetProtocolTests.cs`, and `tests/python/test_road_network.py`.
-6. [ ] Run all verification checks and commit cleanly.
+2. [x] Implement `TrafficActorRecord.cs`, `RoadNetworkGraph.cs`, `MaritimeLaneCatalog.cs`, `FrontlineCatalog.cs`, and `WorldTrafficDirector.cs`.
+3. [x] Author `game/assets/traffic/frontlines.json`, `game/assets/traffic/maritime_lanes.json`, and `tools/mapgen/build_road_network.py`.
+4. [x] Implement `EntityNetProtocol.cs` and `EntityInterestScheduler.cs`.
+5. [x] Add `WorldTrafficDirectorTests.cs`, `EntityNetProtocolTests.cs`, and `tests/python/test_road_network.py`.
+6. [x] Run all verification checks and commit cleanly.
 
 ## Acceptance and Verification
 
