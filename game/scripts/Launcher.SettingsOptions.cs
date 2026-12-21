@@ -7,6 +7,7 @@ using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Traffic;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
@@ -169,6 +170,25 @@ public sealed partial class Launcher : Control
         }
 
         _aircraftVisibilityOption.Selected = (int)GameSettings.AircraftVisibility;
+    }
+
+    private void PopulateTrafficDensityOptions()
+    {
+        if (_trafficDensityOption is null)
+        {
+            return;
+        }
+
+        _trafficDensityOption.Clear();
+        foreach (TrafficDensityPreset preset in Enum.GetValues<TrafficDensityPreset>())
+        {
+            int idx = _trafficDensityOption.ItemCount;
+            _trafficDensityOption.AddItem(LocalizationService.Tr(
+                "settings.traffic_density." + GameSettings.ToConfigString(preset)));
+            _trafficDensityOption.SetItemMetadata(idx, (int)preset);
+        }
+
+        _trafficDensityOption.Selected = (int)GameSettings.TrafficDensity;
     }
 
     private void RunDisplaySettingsSelfTest(string spec)
@@ -574,6 +594,8 @@ public sealed partial class Launcher : Control
             SelectLanguageOption(LocalizationService.CurrentLanguage);
             if (_settingsRadioLanguageLabel is not null) _settingsRadioLanguageLabel.Text = LocalizationService.Tr("settings.radio_language");
             PopulateRadioLanguageOptions();
+            if (_settingsTrafficDensityLabel is not null) _settingsTrafficDensityLabel.Text = LocalizationService.Tr("settings.traffic_density");
+            PopulateTrafficDensityOptions();
             if (_settingsDiagHeader is not null) _settingsDiagHeader.Text = LocalizationService.Tr("settings.diagnostics_section");
             if (_crashReportingCheck is not null) _crashReportingCheck.Text = LocalizationService.Tr("settings.crash_reporting");
             if (_autoUpdateCheck is not null) _autoUpdateCheck.Text = LocalizationService.Tr("settings.auto_update_check");

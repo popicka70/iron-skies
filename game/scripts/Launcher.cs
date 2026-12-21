@@ -8,6 +8,7 @@ using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Mission;
+using IronSkies.FlightModel.Traffic;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
 using IronSkies.Game.Net;
@@ -172,6 +173,8 @@ public sealed partial class Launcher : Control
     private OptionButton _languageOption = null!;
     private Label _settingsRadioLanguageLabel = null!;
     private OptionButton _radioLanguageOption = null!;
+    private Label _settingsTrafficDensityLabel = null!;
+    private OptionButton _trafficDensityOption = null!;
     private Label _settingsDiagHeader = null!;
     private CheckButton _crashReportingCheck = null!;
     private CheckButton _autoUpdateCheck = null!;
