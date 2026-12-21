@@ -84,7 +84,7 @@ public class FleetExteriorGlassTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(29, catalog.Length);
+        Assert.Equal(30, catalog.Length);
 
         foreach (AircraftCatalogEntry entry in catalog)
         {
@@ -160,7 +160,7 @@ public class FleetExteriorGlassTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(29, catalog.Length);
+        Assert.Equal(30, catalog.Length);
 
         foreach (AircraftCatalogEntry entry in catalog)
         {
@@ -181,7 +181,7 @@ public class FleetExteriorGlassTests
         }
 
         // Fighters/heavy fighters where optical_glass is internal reflector-sight combiner glass:
-        foreach (string fighter in new[] { "bf110-g4", "ju88-a4", "p47b", "p47d-25", "p51d-25", "spitfire-mk2a", "spitfire-mk9", "bf109-f2", "bf109-g6" })
+        foreach (string fighter in new[] { "bf110-g4", "ju88-a4", "p47b", "p47d-25", "p51d-25", "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "bf109-f2", "bf109-g6" })
         {
             Assert.False(FleetCanopyGlassModel.IsExteriorCanopyGlassMaterial(fighter, "optical_glass"));
         }

@@ -39,7 +39,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "b17g", "b24j", "b25j", "b26b",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
@@ -64,7 +64,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
@@ -75,7 +75,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
@@ -109,7 +109,7 @@ public sealed partial class AircraftVisual : Node3D
     {
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
-        "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
+        "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
@@ -462,6 +462,7 @@ public sealed partial class AircraftVisual : Node3D
         }
         float length = _aircraftId switch
         {
+            "hurricane-mk2b" => 9.82f,
             "spitfire-mk2a" => 9.12f,
             "bf109-f2" => 8.94f,
             "bf109-g6" => 9.07f,

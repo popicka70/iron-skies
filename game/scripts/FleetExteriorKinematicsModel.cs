@@ -135,7 +135,7 @@ public static class FleetExteriorKinematicsModel
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
-            or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" => true,
+            or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" => true,
         _ => false,
     };
 
@@ -548,6 +548,21 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: WheelSpec.Disabled,
         thirdWheel: W(0.176f));
 
+    // Hawker Hurricane Mk IIb (verified rear-sliding greenhouse hood +0.48 m,
+    // ventral fixed radiator without separate RadiatorFlap nodes).
+    private static readonly KinematicsProfile ProfileHurricaneMk2b = BuildProfile(
+        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 27.0f, elevatorDownDeg: 22.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.48f,
+        aileronLeft: H(0.9901f, -0.0959f, 0.1029f),
+        elevatorLeft: H(0.9985f, 0.0002f, 0.0552f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.332f),
+        thirdWheel: W(0.215f));
+
     // Supermarine Spitfire Mk IIa (verified rear-sliding hood +0.52 m, starboard glycol
     // radiator only without twin RadiatorFlapL/R nodes, Frise differential ailerons +26/-18 deg).
     private static readonly KinematicsProfile ProfileSpitfireMk2a = BuildProfile(
@@ -644,6 +659,7 @@ public static class FleetExteriorKinematicsModel
         "p47b" => ProfileP47b,
         "p47d-25" => ProfileP47d,
         "p51d-25" => ProfileP51d,
+        "hurricane-mk2b" => ProfileHurricaneMk2b,
         "spitfire-mk2a" => ProfileSpitfireMk2a,
         "spitfire-mk14" => ProfileSpitfireMk14,
         "tempest-v" => ProfileTempest,

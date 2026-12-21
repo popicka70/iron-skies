@@ -181,7 +181,7 @@ public sealed class GalleryShowcaseTests
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(29, jsonFiles.Length);
+        Assert.Equal(30, jsonFiles.Length);
 
         int jetCount = 0;
         int pistonCount = 0;
@@ -257,6 +257,6 @@ public sealed class GalleryShowcaseTests
         }
 
         Assert.Equal(2, jetCount);
-        Assert.Equal(27, pistonCount);
+        Assert.Equal(28, pistonCount);
     }
 }

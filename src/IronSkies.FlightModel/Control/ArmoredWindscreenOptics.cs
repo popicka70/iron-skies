@@ -175,7 +175,7 @@ public static class ArmoredWindscreenOptics
 
     private static readonly string[] Ids =
     [
-        "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
+        "fw190-a8", "fw190-d9", "bf109-f2", "bf109-g6", "bf109-k4", "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "p51d-25",
         "p47b", "p47d-25", "typhoon-1b", "tempest-v", "me262-a1a", "p38j", "bf110-g4", "mosquito-fb6",
     ];
 
@@ -201,6 +201,7 @@ public static class ArmoredWindscreenOptics
             "bf109-g6" => new("bf109-g6", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 50.7, Integral, Medium),
             "bf109-k4" => new("bf109-k4", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 36.0, Integral, Low),
             // 1½ in is the RAF/USAAF fighter standard; Spitfire figure unsourced (internal panel from Mk Vc).
+            "hurricane-mk2b" => new("hurricane-mk2b", 1.5 * Inch, Glass, 0.0, 1.0, 43.4, Integral, Low),
             "spitfire-mk2a" => new("spitfire-mk2a", 1.5 * Inch, Glass, 0.0, 1.0, 61.2, Integral, Low),
             "spitfire-mk9" => new("spitfire-mk9", 1.5 * Inch, Glass, 0.0, 1.0, 60.3, Integral, Low),
             "spitfire-mk14" => new("spitfire-mk14", 1.5 * Inch, Glass, 0.0, 1.0, 56.8, Integral, Low),

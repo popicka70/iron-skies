@@ -49,7 +49,7 @@ public sealed class FleetEnvelopeTests
     public void Roster_ContainsAll26FlyableAircraft()
     {
         IReadOnlyList<string> ids = AllAircraftIds();
-        Assert.Equal(29, ids.Count);
+        Assert.Equal(30, ids.Count);
         foreach (string id in ids)
         {
             AircraftDefinition d = Load(id);

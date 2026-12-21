@@ -1,0 +1,16 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c65igb7yom555"
+
+[deps]
+
+source_file="res://assets/aircraft/hurricane-mk2b/aero.csv"
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
