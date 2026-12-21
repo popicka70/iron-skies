@@ -77,7 +77,6 @@ EYES: dict[str, tuple[float, float, float]] = {
     "spitfire-mk9": (0.0, 0.731, 0.05),
     "me163-b1a": (0.0, 0.82, -0.88),
     "ho229-v3": (0.0, 0.90, -2.50),
-    "wellington-bx": (0.0, 0.45, -5.92),
     "hurricane-mk2b": (0.0, 0.920, 0.02),
     "spitfire-mk2a": (0.0, 0.731, 0.05),
     "spitfire-mk14": (0.0, 0.680, -0.205),
@@ -106,6 +105,7 @@ NON_ARMORED_EYES: dict[str, tuple[float, float, float]] = {
     "b24j": (-0.410, 1.080, -3.400),
     "lancaster-b1": (-0.340, 1.620, -3.860),
     "halifax-b3": (-0.300, 1.120, -4.300),
+    "wellington-bx": (-0.310, 0.450, -5.920),
     "ju52-3m": (-0.310, 1.290, -2.160),
 }
 ALL_EYES: dict[str, tuple[float, float, float]] = {**EYES, **NON_ARMORED_EYES}
@@ -128,6 +128,8 @@ GLASS: dict[str, tuple[float, float, float, float]] = {
     "typhoon-1b": (1.5 * INCH, 1.52, 0.0, 1.0),
     "tempest-v": (1.75 * INCH, 1.52, 0.0, 1.0),
     "me262-a1a": (0.090, 1.52, 0.0, 1.0),
+    "ho229-v3": (0.050, 1.52, 0.0, 1.0),
+    "me163-b1a": (0.090, 1.52, 0.0, 1.0),
     "p38j": (1.5 * INCH, 1.52, 0.0, 1.0),
     "bf110-g4": (0.050, 1.52, 0.0, 1.0),
     "mosquito-fb6": (1.5 * INCH, 1.52, 0.0, 1.0),

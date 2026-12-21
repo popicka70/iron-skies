@@ -192,21 +192,42 @@ public class FleetExteriorKinematicsTests
 
             // Validate bounds and normalized axes.
             Assert.InRange(profile.AileronUpDeg, 15.0f, 30.0f);
-            Assert.InRange(profile.AileronDownDeg, 12.0f, 26.0f);
-            Assert.InRange(profile.ElevatorUpDeg, 20.0f, 32.0f);
-            Assert.InRange(profile.ElevatorDownDeg, 15.0f, 28.0f);
-            Assert.InRange(profile.RudderMaxDeg, 20.0f, 32.0f);
+            Assert.InRange(profile.AileronDownDeg, 10.0f, 26.0f);
+            Assert.InRange(profile.ElevatorUpDeg, 10.0f, 32.0f);
+            Assert.InRange(profile.ElevatorDownDeg, 10.0f, 28.0f);
+            if (profile.DragRudders.HasDragRudders)
+            {
+                Assert.Equal(0.0f, profile.RudderMaxDeg);
+                Assert.InRange(profile.DragRudders.MaxDeg, 40.0f, 65.0f);
+                AssertUnitAxis(profile.DragRudders.UpperLeft.Axis, $"{id}.DragRudderUpperL.Axis");
+                AssertUnitAxis(profile.DragRudders.LowerLeft.Axis, $"{id}.DragRudderLowerL.Axis");
+                AssertUnitAxis(profile.DragRudders.UpperRight.Axis, $"{id}.DragRudderUpperR.Axis");
+                AssertUnitAxis(profile.DragRudders.LowerRight.Axis, $"{id}.DragRudderLowerR.Axis");
+                Assert.True(nodes.ContainsKey("DragRudderUpperL"), $"{id} missing DragRudderUpperL in GLB");
+                Assert.True(nodes.ContainsKey("DragRudderLowerL"), $"{id} missing DragRudderLowerL in GLB");
+                Assert.True(nodes.ContainsKey("DragRudderUpperR"), $"{id} missing DragRudderUpperR in GLB");
+                Assert.True(nodes.ContainsKey("DragRudderLowerR"), $"{id} missing DragRudderLowerR in GLB");
+            }
+            else
+            {
+                Assert.InRange(profile.RudderMaxDeg, 20.0f, 32.0f);
+            }
+            Assert.InRange(profile.FlapMaxDeg, 30.0f, 90.0f);
 
             AssertUnitAxis(profile.AileronLeft.Axis, $"{id}.AileronLeft.Axis");
             AssertUnitAxis(profile.AileronRight.Axis, $"{id}.AileronRight.Axis");
             AssertUnitAxis(profile.ElevatorLeft.Axis, $"{id}.ElevatorLeft.Axis");
             AssertUnitAxis(profile.ElevatorRight.Axis, $"{id}.ElevatorRight.Axis");
+            AssertUnitAxis(profile.FlapLeft.Axis, $"{id}.FlapLeft.Axis");
+            AssertUnitAxis(profile.FlapRight.Axis, $"{id}.FlapRight.Axis");
             AssertUnitAxis(profile.RudderLeftOrSingle.Axis, $"{id}.RudderLeftOrSingle.Axis");
             AssertUnitAxis(profile.RudderRight.Axis, $"{id}.RudderRight.Axis");
             Assert.True(profile.AileronLeft.Axis.X > 0.85f, $"{id} AileronLeft axis must point +X");
             Assert.True(profile.AileronRight.Axis.X > 0.85f, $"{id} AileronRight axis must point +X");
             Assert.True(profile.ElevatorLeft.Axis.X > 0.85f, $"{id} ElevatorLeft axis must point +X");
             Assert.True(profile.ElevatorRight.Axis.X > 0.85f, $"{id} ElevatorRight axis must point +X");
+            Assert.True(profile.FlapLeft.Axis.X > 0.85f, $"{id} FlapLeft axis must point +X");
+            Assert.True(profile.FlapRight.Axis.X > 0.85f, $"{id} FlapRight axis must point +X");
             Assert.True(profile.RudderLeftOrSingle.Axis.Y > 0.90f, $"{id} Rudder axis must point +Y");
             Assert.True(profile.RudderRight.Axis.Y > 0.90f, $"{id} RudderR axis must point +Y");
 
@@ -418,6 +439,89 @@ public class FleetExteriorKinematicsTests
     }
 
     [Fact]
+    public void Wave3bKinematicsSweptFlapsElevonsAndHo229DragRudders()
+    {
+        (string Id, float FlapMaxDeg, float MainWheelM, float ThirdWheelM)[] wave3b =
+        [
+            ("hurricane-mk2b", 80.0f, 0.340f, 0.142f),
+            ("spitfire-mk2a", 85.0f, 0.302f, 0.128f),
+            ("bf109-f2", 40.0f, 0.340f, 0.140f),
+            ("wellington-bx", 70.0f, 0.650f, 0.260f),
+            ("me163-b1a", 55.0f, 0.280f, 0.140f),
+            ("ho229-v3", 50.0f, 0.377f, 0.488f),
+        ];
+
+        foreach ((string id, float flapMaxDeg, float mainWheelM, float thirdWheelM) in wave3b)
+        {
+            var p = FleetExteriorKinematicsModel.ResolveProfile(id);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.AileronLeft.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.AileronRight.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.ElevatorLeft.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.ElevatorRight.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.FlapLeft.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.FlapRight.Pivot);
+            Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p.RudderLeftOrSingle.Pivot);
+            Assert.Equal(flapMaxDeg, FleetExteriorKinematicsModel.ComputeFlapDeg(in p, 1.0), precision: 3);
+            Assert.Equal(0.0f, FleetExteriorKinematicsModel.ComputeFlapDeg(in p, 0.0), precision: 3);
+            Assert.Equal(mainWheelM, p.MainWheelLeft.RadiusM, precision: 3);
+            Assert.Equal(thirdWheelM, p.ThirdWheel.RadiusM, precision: 3);
+        }
+
+        // Bf 109 F-2 must have its own dedicated profile, not alias Bf 109 G-6.
+        var f2 = FleetExteriorKinematicsModel.ResolveProfile("bf109-f2");
+        var g6 = FleetExteriorKinematicsModel.ResolveProfile("bf109-g6");
+        Assert.NotEqual(g6, f2);
+        Assert.Equal(22.7f, f2.AileronUpDeg, precision: 3);
+        Assert.Equal(11.3f, f2.AileronDownDeg, precision: 3);
+
+        // Ho 229 V3: inert center Rudder + wingtip clamshell drag rudders opening on yaw-inside wingtip.
+        var ho = FleetExteriorKinematicsModel.ResolveProfile("ho229-v3");
+        Assert.True(ho.DragRudders.HasDragRudders);
+        Assert.Equal(0.0f, FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in ho, 0.0, 0.0, 1.0).RudderDeg);
+
+        var dragZero = FleetExteriorKinematicsModel.ComputeDragRuddersDeg(in ho, 0.0);
+        Assert.Equal(0.0f, dragZero.UpperLeftDeg);
+        Assert.Equal(0.0f, dragZero.LowerLeftDeg);
+        Assert.Equal(0.0f, dragZero.UpperRightDeg);
+        Assert.Equal(0.0f, dragZero.LowerRightDeg);
+
+        // Yaw left (-1): port upper opens UP (-60 deg), port lower opens DOWN (+60 deg), starboard flush.
+        var dragLeft = FleetExteriorKinematicsModel.ComputeDragRuddersDeg(in ho, -1.0);
+        Assert.Equal(-60.0f, dragLeft.UpperLeftDeg, precision: 3);
+        Assert.Equal(+60.0f, dragLeft.LowerLeftDeg, precision: 3);
+        Assert.Equal(0.0f, dragLeft.UpperRightDeg);
+        Assert.Equal(0.0f, dragLeft.LowerRightDeg);
+
+        // Yaw right (+1): starboard upper opens UP (-60 deg), starboard lower opens DOWN (+60 deg), port flush.
+        var dragRight = FleetExteriorKinematicsModel.ComputeDragRuddersDeg(in ho, +1.0);
+        Assert.Equal(0.0f, dragRight.UpperLeftDeg);
+        Assert.Equal(0.0f, dragRight.LowerLeftDeg);
+        Assert.Equal(-60.0f, dragRight.UpperRightDeg, precision: 3);
+        Assert.Equal(+60.0f, dragRight.LowerRightDeg, precision: 3);
+
+        // Ho 229 & Me 163 elevons mix roll + pitch cleanly and clamp to mechanical stops.
+        var hoRoll = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in ho, 0.0, +1.0, 0.0);
+        Assert.Equal(+16.0f, hoRoll.AileronLeftDeg, precision: 3);
+        Assert.Equal(-20.0f, hoRoll.AileronRightDeg, precision: 3);
+        var hoPitchUp = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in ho, +1.0, 0.0, 0.0);
+        Assert.Equal(-20.0f, hoPitchUp.AileronLeftDeg, precision: 3);
+        Assert.Equal(-20.0f, hoPitchUp.AileronRightDeg, precision: 3);
+        Assert.Equal(-22.0f, hoPitchUp.ElevatorLeftDeg, precision: 3);
+        var hoCombined = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in ho, +1.0, +1.0, 0.0);
+        Assert.Equal(-24.0f, hoCombined.AileronRightDeg, precision: 3);
+
+        var komet = FleetExteriorKinematicsModel.ResolveProfile("me163-b1a");
+        var kometRoll = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in komet, 0.0, +1.0, 0.0);
+        Assert.Equal(+14.0f, kometRoll.AileronLeftDeg, precision: 3);
+        Assert.Equal(-18.0f, kometRoll.AileronRightDeg, precision: 3);
+        Assert.Equal(0.0f, kometRoll.ElevatorLeftDeg, precision: 3);
+        var kometPitchUp = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in komet, +1.0, 0.0, 0.0);
+        Assert.Equal(-20.0f, kometPitchUp.AileronLeftDeg, precision: 3);
+        Assert.Equal(-20.0f, kometPitchUp.AileronRightDeg, precision: 3);
+        Assert.Equal(-12.0f, kometPitchUp.ElevatorLeftDeg, precision: 3);
+    }
+
+    [Fact]
     public void SteadyStateEvaluationAllocatesZeroBytes()
     {
         string[] ids = FleetExhaustAndPropModel.All26Aircraft;
@@ -437,6 +541,8 @@ public class FleetExteriorKinematicsTests
 
                 var profile = FleetExteriorKinematicsModel.ResolveProfile(id);
                 var cs = FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(in profile, 0.45, -0.65, 0.35);
+                float flp = FleetExteriorKinematicsModel.ComputeFlapDeg(in profile, 0.5);
+                var dr = FleetExteriorKinematicsModel.ComputeDragRuddersDeg(in profile, 0.35);
                 float rad = FleetExteriorKinematicsModel.ComputeRadiatorFlapDeg(in profile, 102.0, false, 95.0, 0.5);
                 float can = FleetExteriorKinematicsModel.StepCanopySlideOffsetM(
                     in profile, ref canopyState, 0.016, onGround: false, speedMs: 95.0, engineRpm: 2400.0);
@@ -445,6 +551,7 @@ public class FleetExteriorKinematicsTests
                 var comp = FleetExteriorKinematicsModel.ComputePivotCompensationLocal(
                     profile.RudderLeftOrSingle.Pivot, profile.RudderLeftOrSingle.Axis, 0.3f);
                 sink += cs.AileronLeftDeg + cs.AileronRightDeg + cs.ElevatorLeftDeg + cs.RudderDeg
+                    + flp + dr.UpperLeftDeg + dr.LowerRightDeg
                     + rad + can + whl + comp.X + comp.Y + comp.Z;
             }
         }

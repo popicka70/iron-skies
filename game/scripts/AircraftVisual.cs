@@ -200,6 +200,7 @@ public sealed partial class AircraftVisual : Node3D
     private Node3D? _gearTail;
     private Node3D? _canopy;
     private Node3D? _legacyCanopyFrame;
+    private readonly List<Node3D> _exteriorCanopyNodes = new();
     private Node3D? _fuselageCentre;
     private Node3D? _cockpitInterior;
     private MeshInstance3D? _twinSkin;

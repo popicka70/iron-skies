@@ -197,11 +197,11 @@ public static class ArmoredWindscreenOptics
             "fw190-a8" => new("fw190-a8", 0.050, Glass, 0.0, 1.0, 55.5, Integral, Medium),
             "fw190-d9" => new("fw190-d9", 0.050, Glass, 0.0, 1.0, 58.0, Integral, Low),
             // 2½ in armour glass behind a ¼ in Plexiglas plate (Tactical & Technical Trends No. 23, 1943).
-            "bf109-f2" => new("bf109-f2", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 51.0, Integral, Medium),
+            "bf109-f2" => new("bf109-f2", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 46.4, Integral, Medium),
             "bf109-g6" => new("bf109-g6", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 50.7, Integral, Medium),
             "bf109-k4" => new("bf109-k4", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 36.0, Integral, Low),
             // 1½ in is the RAF/USAAF fighter standard; Spitfire figure unsourced (internal panel from Mk Vc).
-            "hurricane-mk2b" => new("hurricane-mk2b", 1.5 * Inch, Glass, 0.0, 1.0, 43.4, Integral, Low),
+            "hurricane-mk2b" => new("hurricane-mk2b", 1.5 * Inch, Glass, 0.0, 1.0, 43.6, Integral, Low),
             "spitfire-mk2a" => new("spitfire-mk2a", 1.5 * Inch, Glass, 0.0, 1.0, 61.2, Integral, Low),
             "spitfire-mk9" => new("spitfire-mk9", 1.5 * Inch, Glass, 0.0, 1.0, 60.3, Integral, Low),
             "spitfire-mk14" => new("spitfire-mk14", 1.5 * Inch, Glass, 0.0, 1.0, 56.8, Integral, Low),
@@ -214,8 +214,9 @@ public static class ArmoredWindscreenOptics
             // 1.5 in + 0.25 in glass, 1.75 in total (Ovčáčík & Susa, Hawker Tempest).
             "tempest-v" => new("tempest-v", 1.75 * Inch, Glass, 0.0, 1.0, 52.0, Integral, Medium),
             "me262-a1a" => new("me262-a1a", 0.090, Glass, 0.0, 1.0, 64.9, Integral, Low),
-            "ho229-v3" => new("ho229-v3", 0.050, Glass, 0.0, 1.0, 66.3, Integral, Low),
-            "me163-b1a" => new("me163-b1a", 0.050, Glass, 0.0, 1.0, 54.6, Integral, Low),
+            "ho229-v3" => new("ho229-v3", 0.050, Glass, 0.0, 1.0, 64.9, Integral, Low),
+            // 90 mm separate internal Panzerglas slab behind the outer Plexiglas teardrop (Me 163 B-1a Handbuch).
+            "me163-b1a" => new("me163-b1a", 0.090, Glass, 0.0, 1.0, 53.2, SeparateInternal, High),
             "p38j" => new("p38j", 1.5 * Inch, Glass, 0.0, 1.0, 62.8, Integral, Low),
             "bf110-g4" => new("bf110-g4", 0.050, Glass, 0.0, 1.0, 56.9, Integral, Low),
             "mosquito-fb6" => new("mosquito-fb6", 1.5 * Inch, Glass, 0.0, 1.0, 57.3, Integral, Low),

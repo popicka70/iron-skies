@@ -256,6 +256,11 @@ public sealed partial class AircraftVisual : Node3D
         {
             _legacyCanopyFrame.Visible = !HasActiveHeroCockpit;
         }
+        bool hideExteriorCanopy = HasActiveHeroCockpit;
+        for (int i = 0; i < _exteriorCanopyNodes.Count; i++)
+        {
+            _exteriorCanopyNodes[i].Visible = !hideExteriorCanopy;
+        }
         if (_cockpitInterior is not null)
         {
             _cockpitInterior.Visible = active && !HasActiveHeroCockpit;

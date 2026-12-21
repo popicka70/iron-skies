@@ -198,6 +198,12 @@ public sealed partial class AircraftVisual : Node3D
         BoundSurface ElevatorR,
         BoundSurface RudderLeftOrSingle,
         BoundSurface RudderRight,
+        BoundSurface FlapL,
+        BoundSurface FlapR,
+        BoundSurface DragRudderUpperL,
+        BoundSurface DragRudderLowerL,
+        BoundSurface DragRudderUpperR,
+        BoundSurface DragRudderLowerR,
         BoundSurface RadiatorFlapLOrCenter,
         BoundSurface RadiatorFlapR,
         BoundSurface WheelLeft,
@@ -277,6 +283,18 @@ public sealed partial class AircraftVisual : Node3D
             ? model.FindChild("CanopyHood", true, false) as Node3D
             : null;
 
+        Node3D? dragUpperL = null;
+        Node3D? dragLowerL = null;
+        Node3D? dragUpperR = null;
+        Node3D? dragLowerR = null;
+        if (_fleetKinematics.DragRudders.HasDragRudders)
+        {
+            dragUpperL = model.FindChild("DragRudderUpperL", true, false) as Node3D;
+            dragLowerL = model.FindChild("DragRudderLowerL", true, false) as Node3D;
+            dragUpperR = model.FindChild("DragRudderUpperR", true, false) as Node3D;
+            dragLowerR = model.FindChild("DragRudderLowerR", true, false) as Node3D;
+        }
+
         _fleetControlRigs.Add(new FleetControlRig(
             AileronL: BoundSurface.Bind(model.FindChild("AileronL", true, false) as Node3D),
             AileronR: BoundSurface.Bind(model.FindChild("AileronR", true, false) as Node3D),
@@ -284,6 +302,12 @@ public sealed partial class AircraftVisual : Node3D
             ElevatorR: BoundSurface.Bind(model.FindChild("ElevatorR", true, false) as Node3D),
             RudderLeftOrSingle: BoundSurface.Bind(rudderLeftOrSingle),
             RudderRight: BoundSurface.Bind(rudderRight),
+            FlapL: BoundSurface.Bind(model.FindChild("FlapL", true, false) as Node3D),
+            FlapR: BoundSurface.Bind(model.FindChild("FlapR", true, false) as Node3D),
+            DragRudderUpperL: BoundSurface.Bind(dragUpperL),
+            DragRudderLowerL: BoundSurface.Bind(dragLowerL),
+            DragRudderUpperR: BoundSurface.Bind(dragUpperR),
+            DragRudderLowerR: BoundSurface.Bind(dragLowerR),
             RadiatorFlapLOrCenter: BoundSurface.Bind(radLeftOrCenter),
             RadiatorFlapR: BoundSurface.Bind(radRight),
             WheelLeft: BoundSurface.Bind(wheelL),
@@ -297,6 +321,7 @@ public sealed partial class AircraftVisual : Node3D
         double elevator,
         double aileron,
         double rudder,
+        double flapPosition,
         double gearPosition,
         double coolantC,
         bool onGround,
@@ -318,6 +343,11 @@ public sealed partial class AircraftVisual : Node3D
         FleetExteriorKinematicsModel.ControlSurfaceAngles cs =
             FleetExteriorKinematicsModel.ComputeControlSurfacesDeg(
                 in _fleetKinematics, elevator, aileron, rudder);
+
+        float flapDeg = FleetExteriorKinematicsModel.ComputeFlapDeg(in _fleetKinematics, flapPosition);
+
+        FleetExteriorKinematicsModel.DragRudderAngles dragRudders =
+            FleetExteriorKinematicsModel.ComputeDragRuddersDeg(in _fleetKinematics, rudder);
 
         float radDeg = FleetExteriorKinematicsModel.ComputeRadiatorFlapDeg(
             in _fleetKinematics, coolantC, onGround, speedMs, manualRadiator);
@@ -346,6 +376,22 @@ public sealed partial class AircraftVisual : Node3D
         Basis rudderRRot = _fleetKinematics.HasTwinRudder
             ? new(ToGodotVec(_fleetKinematics.RudderRight.Axis), rudderRad)
             : Basis.Identity;
+        float flapRad = Mathf.DegToRad(flapDeg);
+        Basis flapLRot = new(ToGodotVec(_fleetKinematics.FlapLeft.Axis), flapRad);
+        Basis flapRRot = new(ToGodotVec(_fleetKinematics.FlapRight.Axis), flapRad);
+
+        Basis dragUpperLRot = _fleetKinematics.DragRudders.HasDragRudders
+            ? new(ToGodotVec(_fleetKinematics.DragRudders.UpperLeft.Axis), Mathf.DegToRad(dragRudders.UpperLeftDeg))
+            : Basis.Identity;
+        Basis dragLowerLRot = _fleetKinematics.DragRudders.HasDragRudders
+            ? new(ToGodotVec(_fleetKinematics.DragRudders.LowerLeft.Axis), Mathf.DegToRad(dragRudders.LowerLeftDeg))
+            : Basis.Identity;
+        Basis dragUpperRRot = _fleetKinematics.DragRudders.HasDragRudders
+            ? new(ToGodotVec(_fleetKinematics.DragRudders.UpperRight.Axis), Mathf.DegToRad(dragRudders.UpperRightDeg))
+            : Basis.Identity;
+        Basis dragLowerRRot = _fleetKinematics.DragRudders.HasDragRudders
+            ? new(ToGodotVec(_fleetKinematics.DragRudders.LowerRight.Axis), Mathf.DegToRad(dragRudders.LowerRightDeg))
+            : Basis.Identity;
 
         Basis radRot = _fleetKinematics.Radiator.HasRadiator
             ? new(ToGodotVec(_fleetKinematics.Radiator.Hinge.Axis), Mathf.DegToRad(radDeg))
@@ -367,6 +413,12 @@ public sealed partial class AircraftVisual : Node3D
         Vector3 elevatorRPivot = ToGodotVec(_fleetKinematics.ElevatorRight.Pivot);
         Vector3 rudderLPivot = ToGodotVec(_fleetKinematics.RudderLeftOrSingle.Pivot);
         Vector3 rudderRPivot = ToGodotVec(_fleetKinematics.RudderRight.Pivot);
+        Vector3 flapLPivot = ToGodotVec(_fleetKinematics.FlapLeft.Pivot);
+        Vector3 flapRPivot = ToGodotVec(_fleetKinematics.FlapRight.Pivot);
+        Vector3 dragUpperLPivot = ToGodotVec(_fleetKinematics.DragRudders.UpperLeft.Pivot);
+        Vector3 dragLowerLPivot = ToGodotVec(_fleetKinematics.DragRudders.LowerLeft.Pivot);
+        Vector3 dragUpperRPivot = ToGodotVec(_fleetKinematics.DragRudders.UpperRight.Pivot);
+        Vector3 dragLowerRPivot = ToGodotVec(_fleetKinematics.DragRudders.LowerRight.Pivot);
         Vector3 radPivot = ToGodotVec(_fleetKinematics.Radiator.Hinge.Pivot);
         Vector3 wheelLPivot = ToGodotVec(_fleetKinematics.MainWheelLeft.LocalCenter);
         Vector3 wheelRPivot = ToGodotVec(_fleetKinematics.MainWheelRight.LocalCenter);
@@ -384,6 +436,15 @@ public sealed partial class AircraftVisual : Node3D
             if (_fleetKinematics.HasTwinRudder)
             {
                 ApplyPivotRotation(rig.RudderRight, in rudderRRot, in rudderRPivot);
+            }
+            ApplyPivotRotation(rig.FlapL, in flapLRot, in flapLPivot);
+            ApplyPivotRotation(rig.FlapR, in flapRRot, in flapRPivot);
+            if (_fleetKinematics.DragRudders.HasDragRudders)
+            {
+                ApplyPivotRotation(rig.DragRudderUpperL, in dragUpperLRot, in dragUpperLPivot);
+                ApplyPivotRotation(rig.DragRudderLowerL, in dragLowerLRot, in dragLowerLPivot);
+                ApplyPivotRotation(rig.DragRudderUpperR, in dragUpperRRot, in dragUpperRPivot);
+                ApplyPivotRotation(rig.DragRudderLowerR, in dragLowerRRot, in dragLowerRPivot);
             }
             if (_fleetKinematics.Radiator.HasRadiator)
             {
