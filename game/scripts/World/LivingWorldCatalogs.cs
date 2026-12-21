@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Traffic;
 using IronSkies.FlightModel.Vehicles;
 using IronSkies.FlightModel.World;
@@ -167,6 +169,35 @@ public sealed class LivingWorldCatalogs
         }
 
         return errors.Count == 0;
+    }
+
+    /// <summary>
+    /// Applies normalized blast/shrapnel damage scaled by <see cref="AircraftDefinition.StructuralHealth"/>
+    /// (never current <c>Health</c>) and pushes airframe velocity away from <paramref name="blastPos"/>.
+    /// Shared across SP (<c>Main.LivingWorld</c>) and MP (<c>NetworkServer.LivingWorld</c>).
+    /// </summary>
+    public static void ApplyAirframeHazard(
+        AircraftSimulator sim,
+        double normalizedDamage,
+        double turbulenceImpulseMs,
+        Vec3 blastPos)
+    {
+        if (normalizedDamage > 0.0)
+        {
+            double maxHp = sim.Definition.StructuralHealth;
+            if (maxHp > 0.0)
+            {
+                sim.Health = DeterministicMath.Max(0.0, sim.Health - normalizedDamage * maxHp);
+            }
+        }
+
+        if (turbulenceImpulseMs > 0.0)
+        {
+            Vec3 away = sim.State.Position - blastPos;
+            double len = away.Length;
+            Vec3 dir = len > 0.1 ? away * (1.0 / len) : Vec3.UnitZ;
+            sim.State.VelocityEnu += dir * turbulenceImpulseMs;
+        }
     }
 
     /// <summary>Builds a valid empty <see cref="RailNetworkGraph"/> when no <c>ISRN</c> sidecar is installed.</summary>

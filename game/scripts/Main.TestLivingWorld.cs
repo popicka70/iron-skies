@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
@@ -380,6 +381,70 @@ public partial class Main : Node3D
             }
 
             GD.Print($"[living-world-test] net-codecs OK (Ch2+Ch3 round-trip, liveCarCount={td.CarCount})");
+
+            // 8. Verifier regression checks (#1-#5): local maritime lane coords, origin-local active radius,
+            //    constant StructuralHealth scaling & directional blast impulse, and SetFlakThreat angle args.
+            bool foundAxisOrNeutralLane = false;
+            for (int i = 0; i < catalogs.MaritimeLanes.LaneCount; i++)
+            {
+                catalogs.MaritimeLanes.SampleLane(i, 0.0, out double le, out double ln, out _, out _);
+                if (!double.IsFinite(le) || !double.IsFinite(ln) || System.Math.Abs(le) > 5_000_000.0 || System.Math.Abs(ln) > 5_000_000.0)
+                {
+                    GD.PushError($"[living-world-test] FAIL maritime lane[{i}] invalid local coords ({le}, {ln})");
+                    return false;
+                }
+                if (catalogs.MaritimeLanes.GetLane(i).DefaultFaction != TrafficFaction.Allies)
+                {
+                    foundAxisOrNeutralLane = true;
+                }
+            }
+            if (!foundAxisOrNeutralLane)
+            {
+                GD.PushError("[living-world-test] FAIL expected at least one non-Allied maritime lane faction");
+                return false;
+            }
+
+            var testNav = new GlobeNavigation(new TerrainOrigin { Easting = 691506.364, Northing = 5455241.9 });
+            Vec3 normandyLocal = testNav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(49.22, -0.37));
+            if (System.Math.Abs(normandyLocal.X) > 25_000.0 || System.Math.Abs(normandyLocal.Y) > 25_000.0)
+            {
+                GD.PushError($"[living-world-test] FAIL GlobeNavigation.ToGrid expected near (0,0), got {normandyLocal}");
+                return false;
+            }
+
+            var dummyDef = AircraftDefinition.TrainingAircraft;
+            var dummySim = new AircraftSimulator(dummyDef, AircraftState.CreateAirborne(dummyDef, 1000.0, 80.0));
+            double fullHp = dummyDef.StructuralHealth;
+            dummySim.Health = fullHp;
+            Vec3 velBefore = dummySim.State.VelocityEnu;
+            LivingWorldCatalogs.ApplyAirframeHazard(dummySim, 0.25, 10.0, dummySim.State.Position + new Vec3(-100.0, 0.0, 0.0));
+            double hpAfter1 = dummySim.Health;
+            double dvx = dummySim.State.VelocityEnu.X - velBefore.X;
+            LivingWorldCatalogs.ApplyAirframeHazard(dummySim, 0.25, 0.0, dummySim.State.Position);
+            double hpAfter2 = dummySim.Health;
+            if (System.Math.Abs((fullHp - hpAfter1) - 0.25 * fullHp) > 0.01
+                || System.Math.Abs((hpAfter1 - hpAfter2) - 0.25 * fullHp) > 0.01
+                || dvx <= 9.0)
+            {
+                GD.PushError($"[living-world-test] FAIL hazard scaling full={fullHp} hp1={hpAfter1} hp2={hpAfter2} dvx={dvx}");
+                return false;
+            }
+
+            var flakGeom = new FormationGeometry("flak-reg", 60.0, 30.0, 1, new[] { new FormationSlot(0.0, 0.0, 0.0) });
+            var flakTactics = new FormationTacticsController(flakGeom, 42UL, FormationTactic.Cruise);
+            flakTactics.SetFlakThreat(true, headingAmpDeg: 16.0, altitudeAmpMeters: 140.0);
+            AircraftState[] flakStates = { dummySim.State };
+            bool[] flakActive = { true };
+            double[] flakMargin = { 1.0 };
+            flakTactics.Tick(5.0, flakStates, flakActive, 0, flakMargin);
+            double jinkDeg = System.Math.Abs(flakTactics.ComputeFlakHeadingJinkRad()) * (180.0 / System.Math.PI);
+            if (!flakTactics.FlakThreatActive || jinkDeg > 16.01)
+            {
+                GD.PushError($"[living-world-test] FAIL SetFlakThreat jinkDeg={jinkDeg:F2} (expected <=16.0 deg)");
+                return false;
+            }
+
+            GD.Print($"[living-world-test] regressions OK (lanesLocal, originLocal={normandyLocal.X:F0}/{normandyLocal.Y:F0}, hazardScale={fullHp:F0}, flakJink={jinkDeg:F2}deg)");
             GD.Print("living_world=PASS");
             return true;
         }

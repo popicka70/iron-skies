@@ -122,8 +122,6 @@ public partial class Main : Node3D
         MissionDate date = ResolveMissionDate() ?? new MissionDate(1944, 6, 20);
         bool isContinental = _heightmap.Meta.HalfExtentMeters >= 500_000.0;
         var nav = new GlobeNavigation(_heightmap.Meta.Origin);
-        double theatreCenterE = _heightmap.Meta.Origin.Easting;
-        double theatreCenterN = _heightmap.Meta.Origin.Northing;
 
         // 1. Rail graph/state (loads ISRN sidecar if present in active theatre; empty otherwise).
         _railGraph = TryLoadTheatreRailGraph() ?? LivingWorldCatalogs.CreateEmptyRailGraph();
@@ -142,16 +140,16 @@ public partial class Main : Node3D
             density,
             maxActors: 512,
             tickRateHz: 240);
-        SeedTrafficActorsFromCatalogs(catalogs, date, nav, theatreCenterE, theatreCenterN, isContinental);
+        SeedTrafficActorsFromCatalogs(catalogs, date, isContinental);
 
         // 4. Historical AAA batteries (unless --no-aaa).
         if (!_noAaaFlag)
         {
-            BuildLivingWorldAaa(catalogs, date, nav, theatreCenterE, theatreCenterN, isContinental);
+            BuildLivingWorldAaa(catalogs, date, nav, isContinental);
         }
 
         // 5. Curated strategic hazard facilities.
-        BuildLivingWorldStrategicFacilities(catalogs, date, nav, theatreCenterE, theatreCenterN, isContinental);
+        BuildLivingWorldStrategicFacilities(catalogs, date, nav, isContinental);
 
         // 6. Scene renderers anchored to RenderOrigin (flat UTM & --globe compatible).
         BuildLivingWorldRenderers();
@@ -193,8 +191,6 @@ public partial class Main : Node3D
         LivingWorldCatalogs catalogs,
         MissionDate date,
         GlobeNavigation nav,
-        double centerE,
-        double centerN,
         bool isContinental)
     {
         var active = new List<AaaSiteSpec>();
@@ -207,7 +203,8 @@ public partial class Main : Node3D
         {
             AaaSiteSpec site = active[i];
             Vec3 pos = ResolveSiteLocalPosition(site, nav);
-            if (!isContinental && !WithinRadius(pos.X, pos.Y, centerE, centerN, LivingWorldActiveRadiusM))
+            // GlobeNavigation.ToGrid returns origin-relative local metres centred at (0, 0).
+            if (!isContinental && !WithinRadius(pos.X, pos.Y, 0.0, 0.0, LivingWorldActiveRadiusM))
             {
                 continue;
             }
@@ -228,8 +225,6 @@ public partial class Main : Node3D
         LivingWorldCatalogs catalogs,
         MissionDate date,
         GlobeNavigation nav,
-        double centerE,
-        double centerN,
         bool isContinental)
     {
         var active = new List<StrategicFacilitySpec>();
@@ -242,7 +237,8 @@ public partial class Main : Node3D
         {
             StrategicFacilitySpec fac = active[i];
             Vec3 pos = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(fac.Latitude, fac.Longitude));
-            if (!isContinental && !WithinRadius(pos.X, pos.Y, centerE, centerN, LivingWorldActiveRadiusM))
+            // GlobeNavigation.ToGrid returns origin-relative local metres centred at (0, 0).
+            if (!isContinental && !WithinRadius(pos.X, pos.Y, 0.0, 0.0, LivingWorldActiveRadiusM))
             {
                 continue;
             }
@@ -263,9 +259,6 @@ public partial class Main : Node3D
     private void SeedTrafficActorsFromCatalogs(
         LivingWorldCatalogs catalogs,
         MissionDate date,
-        GlobeNavigation nav,
-        double centerE,
-        double centerN,
         bool isContinental)
     {
         if (_trafficDirector is null || GameSettings.TrafficDensity == TrafficDensityPreset.Off)
@@ -281,30 +274,28 @@ public partial class Main : Node3D
                 continue;
             }
 
-            catalogs.MaritimeLanes.SampleLane(i, 0.0, out double lat0, out double lon0, out _, out double speedMs0);
-            catalogs.MaritimeLanes.SampleLane(i, 1000.0, out double lat1, out double lon1, out _, out _);
-            Vec3 wp0 = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(lat0, lon0));
-            Vec3 wp1 = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(lat1, lon1));
-            if (!isContinental && !WithinRadius(wp0.X, wp0.Y, centerE, centerN, LivingWorldActiveRadiusM))
+            // MaritimeLaneCatalog stores UTM 30N local metres relative to the shared structures origin (0, 0).
+            ref readonly MaritimeLane lane = ref catalogs.MaritimeLanes.GetLane(i);
+            catalogs.MaritimeLanes.SampleLane(i, 0.0, out double eastM0, out double northM0, out double courseRad, out double speedMs0);
+            if (!isContinental && !WithinRadius(eastM0, northM0, 0.0, 0.0, LivingWorldActiveRadiusM))
             {
                 continue;
             }
 
-            double heading = DeterministicMath.Atan2(wp1.X - wp0.X, wp1.Y - wp0.Y);
             var rec = new TrafficActorRecord
             {
                 ActorId = nextId++,
                 RouteId = (uint)i,
                 ArchetypeId = 1u,
-                EastMeters = wp0.X,
-                NorthMeters = wp0.Y,
+                EastMeters = eastM0,
+                NorthMeters = northM0,
                 AltitudeMeters = 0,
                 SpeedCmS = (int)System.Math.Clamp(speedMs0 * 100.0, 100.0, 2000.0),
                 Domain = TrafficDomain.Sea,
-                Faction = TrafficFaction.Allies,
+                Faction = lane.DefaultFaction,
                 AliveMask = 1,
             };
-            _trafficDirector.RegisterActor(in rec, routeLengthMeters: catalogs.MaritimeLanes.LaneLengthMeters(i), headingRad: heading);
+            _trafficDirector.RegisterActor(in rec, routeLengthMeters: catalogs.MaritimeLanes.LaneLengthMeters(i), headingRad: courseRad);
         }
     }
 
@@ -528,6 +519,7 @@ public partial class Main : Node3D
                     NotifyFormationFlakThreat(rec.Position);
                     if (_detonationFx is not null)
                     {
+                        // rec.Position is always theatre-local ENU metres, matching DetonationFxSystem isEcef=false even under --globe.
                         _detonationFx.EnqueueEvent(new DetonationEvent(
                             rec.Position,
                             24.0,
@@ -629,46 +621,20 @@ public partial class Main : Node3D
     private void ApplyAaaDamageEvent(in AaaAirframeDamageEvent evt)
     {
         AircraftSimulator? targetSim = ResolveAircraftByTargetIndex((int)evt.AircraftId);
-        if (targetSim is null)
+        if (targetSim is not null)
         {
-            return;
-        }
-
-        if (evt.NormalizedDamage > 0.0)
-        {
-            double maxHp = targetSim.Health > 0.0 ? System.Math.Max(targetSim.Health, 100.0) : 100.0;
-            targetSim.Health = DeterministicMath.Max(0.0, targetSim.Health - evt.NormalizedDamage * maxHp);
-        }
-
-        if (evt.TurbulenceImpulseMs > 0.0)
-        {
-            Vec3 away = targetSim.State.Position - evt.BlastPosition;
-            double len = away.Length;
-            Vec3 dir = len > 0.1 ? away * (1.0 / len) : Vec3.UnitZ;
-            targetSim.State.VelocityEnu += dir * evt.TurbulenceImpulseMs;
+            LivingWorldCatalogs.ApplyAirframeHazard(
+                targetSim, evt.NormalizedDamage, evt.TurbulenceImpulseMs, evt.BlastPosition);
         }
     }
 
     private void ApplyStrategicBlastHazard(in StrategicAircraftBlastHazard hazard)
     {
         AircraftSimulator? targetSim = ResolveAircraftByTargetIndex(hazard.AircraftIndex);
-        if (targetSim is null)
+        if (targetSim is not null)
         {
-            return;
-        }
-
-        if (hazard.NormalizedAirframeDamage > 0.0)
-        {
-            double maxHp = targetSim.Health > 0.0 ? System.Math.Max(targetSim.Health, 100.0) : 100.0;
-            targetSim.Health = DeterministicMath.Max(0.0, targetSim.Health - hazard.NormalizedAirframeDamage * maxHp);
-        }
-
-        if (hazard.TurbulenceImpulseMs > 0.0)
-        {
-            Vec3 away = targetSim.State.Position - hazard.BlastPosition;
-            double len = away.Length;
-            Vec3 dir = len > 0.1 ? away * (1.0 / len) : Vec3.UnitZ;
-            targetSim.State.VelocityEnu += dir * hazard.TurbulenceImpulseMs;
+            LivingWorldCatalogs.ApplyAirframeHazard(
+                targetSim, hazard.NormalizedAirframeDamage, hazard.TurbulenceImpulseMs, hazard.BlastPosition);
         }
     }
 
@@ -712,7 +678,7 @@ public partial class Main : Node3D
         double d = (leadPos - burstPos).Length;
         if (d <= 2500.0)
         {
-            _formationTactics.SetFlakThreat(true, (uint)(_tick & 0xFFFF));
+            _formationTactics.SetFlakThreat(true, headingAmpDeg: 16.0, altitudeAmpMeters: 140.0);
         }
     }
 
@@ -751,10 +717,6 @@ public partial class Main : Node3D
             else if (argCount == 1)
             {
                 RadioCommsService.Emit(_livingWorldSimTimeSec, evt.MessageId, callsign);
-            }
-            else
-            {
-                RadioCommsService.Emit(_livingWorldSimTimeSec, evt.MessageId, callsign, "flak");
             }
         }
 
