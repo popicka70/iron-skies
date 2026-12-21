@@ -15,7 +15,7 @@ public sealed partial class RailDamageVisual : Node3D
     public const int MaxPortals = 512;
     public const int MaxCuts = 1024;
     public const int MaxTrackSegments = 8192;
-    public const double RailheadHeightM = 0.40;
+    public const double RailheadHeightM = 0.56;
     private const float PortalHalfWidthM = 3.2f;
     private const float PortalHeightM = 6.2f;
     private const double TrackSegmentLengthM = 10.0;
@@ -217,7 +217,7 @@ public sealed partial class RailDamageVisual : Node3D
                     double hBack = ground.HeightAt(sample.EastM - sample.TangentEast * halfSeg, sample.NorthM - sample.TangentNorth * halfSeg);
                     double hMid = ground.HeightAt(sample.EastM, sample.NorthM);
                     double hFwd = ground.HeightAt(sample.EastM + sample.TangentEast * halfSeg, sample.NorthM + sample.TangentNorth * halfSeg);
-                    double y = Math.Max(0.5 * (hBack + hFwd), hMid) + 0.02;
+                    double y = Math.Max(0.5 * (hBack + hFwd), hMid) + 0.06;
                     float yaw = ComputeTangentYaw(sample.TangentEast, sample.TangentNorth);
                     float pitch = MathF.Atan2((float)(hFwd - hBack), (float)TrackSegmentLengthM);
                     MaritimeVesselRenderer.ComputeLocalFrame(
@@ -395,20 +395,20 @@ public sealed partial class RailDamageVisual : Node3D
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
 
-        // Low-profile gravel ballast embankment (5.4 m base, 3.6 m crown, 0.26 m tall, -0.35 m skirt).
+        // Flared gravel ballast embankment (6.8 m base, 3.6 m crown, 0.42 m tall, -1.20 m skirt).
         // All faces use Godot 4 Vulkan CW front-face winding ((c - a) x (b - a) points outward).
         st.SetColor(new Color(0.42f, 0.39f, 0.34f));
         const float hx = 5.05f;
         Vector3[] b =
         {
-            new(-hx, -0.35f, -2.70f),
-            new( hx, -0.35f, -2.70f),
-            new( hx, -0.35f,  2.70f),
-            new(-hx, -0.35f,  2.70f),
-            new(-hx,  0.26f, -1.80f),
-            new( hx,  0.26f, -1.80f),
-            new( hx,  0.26f,  1.80f),
-            new(-hx,  0.26f,  1.80f),
+            new(-hx, -1.20f, -3.40f),
+            new( hx, -1.20f, -3.40f),
+            new( hx, -1.20f,  3.40f),
+            new(-hx, -1.20f,  3.40f),
+            new(-hx,  0.42f, -1.80f),
+            new( hx,  0.42f, -1.80f),
+            new( hx,  0.42f,  1.80f),
+            new(-hx,  0.42f,  1.80f),
         };
         int[] bFaces =
         {
@@ -428,13 +428,13 @@ public sealed partial class RailDamageVisual : Node3D
         for (int s = 0; s < 8; s++)
         {
             float sx = -4.375f + s * 1.25f;
-            AddBox(st, new Vector3(sx, 0.28f, 0.0f), new Vector3(0.28f, 0.08f, 2.90f));
+            AddBox(st, new Vector3(sx, 0.44f, 0.0f), new Vector3(0.28f, 0.08f, 2.90f));
         }
 
-        // Twin steel rails at standard gauge (1.435 m spacing), railhead top at y = 0.41 m (RailheadHeightM = 0.40 m).
+        // Twin steel rails at standard gauge (1.435 m spacing), railhead top at y = 0.57 m (RailheadHeightM = 0.56 m).
         st.SetColor(new Color(0.76f, 0.77f, 0.80f));
-        AddBox(st, new Vector3(0.0f, 0.36f, -0.7175f), new Vector3(10.1f, 0.10f, 0.16f));
-        AddBox(st, new Vector3(0.0f, 0.36f,  0.7175f), new Vector3(10.1f, 0.10f, 0.16f));
+        AddBox(st, new Vector3(0.0f, 0.52f, -0.7175f), new Vector3(10.1f, 0.10f, 0.16f));
+        AddBox(st, new Vector3(0.0f, 0.52f,  0.7175f), new Vector3(10.1f, 0.10f, 0.16f));
 
         st.GenerateNormals();
         return st.Commit();
