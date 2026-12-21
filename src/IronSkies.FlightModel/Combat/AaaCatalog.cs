@@ -1,0 +1,401 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using IronSkies.FlightModel.World;
+
+namespace IronSkies.FlightModel.Combat;
+
+/// <summary>Functional class of an integrated air-defence unit (Spec 0065 / ADR-0035).</summary>
+public enum AaaEquipmentCategory : byte
+{
+    EarlyWarningRadar = 0,
+    FireControlRadar = 1,
+    OpticalDirector = 2,
+    Searchlight = 3,
+    HeavyGun = 4,
+    LightGun = 5,
+    BarrageBalloon = 6,
+}
+
+/// <summary>Combat faction controlling an AAA site or unit.</summary>
+public enum AaaFaction : byte
+{
+    Neutral = 0,
+    Allied = 1,
+    Axis = 2,
+}
+
+/// <summary>Immutable definition of one radar, director, projector, gun, or barrage balloon.</summary>
+public sealed class AaaEquipmentSpec
+{
+    public required string Id { get; init; }
+    public required string DisplayName { get; init; }
+    public AaaEquipmentCategory Category { get; init; }
+    public AaaFaction Faction { get; init; }
+    public MissionDate ActiveFrom { get; init; } = MissionDate.MinWW2;
+    public MissionDate ActiveTo { get; init; } = MissionDate.MaxWW2;
+    public double MaxHp { get; init; }
+    public double ArmorMmRha { get; init; }
+    public double RevetmentShielding { get; init; }
+    public double HitboxHalfX { get; init; }
+    public double HitboxHalfY { get; init; }
+    public double HitboxHalfZ { get; init; }
+    public double SuppressionSeconds { get; init; }
+    public double SuppressionThreshold { get; init; }
+    public double DetectRangeM { get; init; }
+    public double EngagementMinRangeM { get; init; }
+    public double EngagementMaxRangeM { get; init; }
+    public double EngagementMinAltM { get; init; }
+    public double EngagementMaxAltM { get; init; }
+    public double MuzzleVelocityMs { get; init; }
+    public double DragPerMeter { get; init; }
+    public double FireRateRpm { get; init; }
+    public double BurstRadiusLethalM { get; init; }
+    public double BurstRadiusLightM { get; init; }
+    public double DirectDamage { get; init; }
+    public bool AllWeather { get; init; }
+    public bool TracksOptical { get; init; }
+    public bool IsIlluminator { get; init; }
+    public bool MountsOnMobile { get; init; }
+    public bool HasReadyAmmo { get; init; }
+
+    public bool IsActiveOn(MissionDate date) => date >= ActiveFrom && date <= ActiveTo;
+}
+
+/// <summary>Relative unit placement inside a curated historical AAA site.</summary>
+public sealed class AaaSiteUnitPlacement
+{
+    public required string EquipmentId { get; init; }
+    public double OffsetEastM { get; init; }
+    public double OffsetNorthM { get; init; }
+    public double HeadingDeg { get; init; }
+    public bool Revetment { get; init; }
+}
+
+/// <summary>Curated historical AAA battery / radar belt definition.</summary>
+public sealed class AaaSiteSpec
+{
+    public ushort Id { get; init; }
+    public required string Slug { get; init; }
+    public required string Name { get; init; }
+    public required string Theatre { get; init; }
+    public AaaFaction Faction { get; init; }
+    public double Latitude { get; init; }
+    public double Longitude { get; init; }
+    public double? ExactLocalEast { get; init; }
+    public double? ExactLocalNorth { get; init; }
+    public MissionDate ActiveFrom { get; init; } = MissionDate.MinWW2;
+    public MissionDate ActiveTo { get; init; } = MissionDate.MaxWW2;
+    public required string SectorId { get; init; }
+    public uint PairedFacilityId { get; init; }
+    public required AaaSiteUnitPlacement[] Units { get; init; }
+
+    public bool IsActiveOn(MissionDate date) => date >= ActiveFrom && date <= ActiveTo;
+}
+
+/// <summary>
+/// Engine-free source-generated loader and lookup table for WW2 AAA equipment and curated sites.
+/// Strictly uses <see cref="double"/> and zero reflection.
+/// </summary>
+public sealed class AaaCatalog
+{
+    private readonly AaaEquipmentSpec[] _equipment;
+    private readonly AaaSiteSpec[] _sites;
+    private readonly Dictionary<string, AaaEquipmentSpec> _equipmentById;
+
+    public AaaCatalog(AaaEquipmentSpec[] equipment, AaaSiteSpec[] sites)
+    {
+        ArgumentNullException.ThrowIfNull(equipment);
+        ArgumentNullException.ThrowIfNull(sites);
+        _equipment = equipment;
+        _sites = sites;
+        _equipmentById = new Dictionary<string, AaaEquipmentSpec>(equipment.Length, StringComparer.Ordinal);
+        for (int i = 0; i < equipment.Length; i++)
+        {
+            _equipmentById[equipment[i].Id] = equipment[i];
+        }
+    }
+
+    public ReadOnlySpan<AaaEquipmentSpec> Equipment => _equipment;
+    public ReadOnlySpan<AaaSiteSpec> Sites => _sites;
+
+    public bool TryGetEquipment(string id, out AaaEquipmentSpec? spec) =>
+        _equipmentById.TryGetValue(id, out spec);
+
+    /// <summary>Populates <paramref name="destination"/> with all sites active on <paramref name="date"/>.</summary>
+    public int GetActiveSites(MissionDate date, List<AaaSiteSpec> destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        destination.Clear();
+        for (int i = 0; i < _sites.Length; i++)
+        {
+            if (_sites[i].IsActiveOn(date))
+            {
+                destination.Add(_sites[i]);
+            }
+        }
+
+        return destination.Count;
+    }
+
+    public static AaaCatalog LoadFromDirectory(string combatAssetDirectory)
+    {
+        string equipJson = File.ReadAllText(Path.Combine(combatAssetDirectory, "aaa_catalog.json"));
+        string sitesJson = File.ReadAllText(Path.Combine(combatAssetDirectory, "aaa_sites.json"));
+        AaaEquipmentSpec[] equipment = ParseEquipment(equipJson);
+        AaaSiteSpec[] sites = ParseSites(sitesJson, equipment);
+        return new AaaCatalog(equipment, sites);
+    }
+
+    public static AaaEquipmentSpec[] ParseEquipment(string json)
+    {
+        AaaEquipmentCatalogDto? dto =
+            JsonSerializer.Deserialize(json, AaaJsonContext.Default.AaaEquipmentCatalogDto);
+        if (dto?.Equipment is null || dto.Equipment.Length == 0)
+        {
+            throw new InvalidDataException("AAA equipment catalog is empty.");
+        }
+
+        var result = new AaaEquipmentSpec[dto.Equipment.Length];
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < dto.Equipment.Length; i++)
+        {
+            AaaEquipmentDto row = dto.Equipment[i];
+            if (string.IsNullOrWhiteSpace(row.Id))
+            {
+                throw new InvalidDataException($"equipment[{i}] is missing 'id'.");
+            }
+            if (!seen.Add(row.Id))
+            {
+                throw new InvalidDataException($"Duplicate AAA equipment id '{row.Id}'.");
+            }
+            if (row.MaxHp <= 0.0 || !double.IsFinite(row.MaxHp))
+            {
+                throw new InvalidDataException($"equipment '{row.Id}': maxHp must be finite and > 0.");
+            }
+
+            double hx = row.HitboxHalfExtentsM is { Length: >= 1 } ? row.HitboxHalfExtentsM[0] : 2.0;
+            double hy = row.HitboxHalfExtentsM is { Length: >= 2 } ? row.HitboxHalfExtentsM[1] : hx;
+            double hz = row.HitboxHalfExtentsM is { Length: >= 3 } ? row.HitboxHalfExtentsM[2] : 1.8;
+
+            result[i] = new AaaEquipmentSpec
+            {
+                Id = row.Id,
+                DisplayName = string.IsNullOrWhiteSpace(row.DisplayName) ? row.Id : row.DisplayName,
+                Category = ParseCategory(row.Category, row.Id),
+                Faction = ParseFaction(row.Faction, row.Id),
+                ActiveFrom = ParseDate(row.ActiveFrom, isUpper: false, MissionDate.MinWW2),
+                ActiveTo = ParseDate(row.ActiveTo, isUpper: true, MissionDate.MaxWW2),
+                MaxHp = row.MaxHp,
+                ArmorMmRha = row.ArmorMmRha < 0.0 ? 0.0 : row.ArmorMmRha,
+                RevetmentShielding = Clamp01(row.RevetmentShielding),
+                HitboxHalfX = hx > 0.0 ? hx : 1.0,
+                HitboxHalfY = hy > 0.0 ? hy : 1.0,
+                HitboxHalfZ = hz > 0.0 ? hz : 1.0,
+                SuppressionSeconds = row.SuppressionSeconds < 0.0 ? 0.0 : row.SuppressionSeconds,
+                SuppressionThreshold = Clamp01(row.SuppressionThreshold),
+                DetectRangeM = row.DetectRangeM < 0.0 ? 0.0 : row.DetectRangeM,
+                EngagementMinRangeM = row.EngagementMinRangeM < 0.0 ? 0.0 : row.EngagementMinRangeM,
+                EngagementMaxRangeM = row.EngagementMaxRangeM < 0.0 ? 0.0 : row.EngagementMaxRangeM,
+                EngagementMinAltM = row.EngagementMinAltM < 0.0 ? 0.0 : row.EngagementMinAltM,
+                EngagementMaxAltM = row.EngagementMaxAltM < 0.0 ? 0.0 : row.EngagementMaxAltM,
+                MuzzleVelocityMs = row.MuzzleVelocityMs < 0.0 ? 0.0 : row.MuzzleVelocityMs,
+                DragPerMeter = row.DragPerMeter < 0.0 ? 0.0 : row.DragPerMeter,
+                FireRateRpm = row.FireRateRpm < 0.0 ? 0.0 : row.FireRateRpm,
+                BurstRadiusLethalM = row.BurstRadiusLethalM < 0.0 ? 0.0 : row.BurstRadiusLethalM,
+                BurstRadiusLightM = row.BurstRadiusLightM < 0.0 ? 0.0 : row.BurstRadiusLightM,
+                DirectDamage = row.DirectDamage < 0.0 ? 0.0 : row.DirectDamage,
+                AllWeather = row.AllWeather,
+                TracksOptical = row.TracksOptical,
+                IsIlluminator = row.IsIlluminator,
+                MountsOnMobile = row.MountsOnMobile,
+                HasReadyAmmo = row.HasReadyAmmo,
+            };
+        }
+
+        return result;
+    }
+
+    public static AaaSiteSpec[] ParseSites(string json, ReadOnlySpan<AaaEquipmentSpec> equipment)
+    {
+        AaaSiteCatalogDto? dto =
+            JsonSerializer.Deserialize(json, AaaJsonContext.Default.AaaSiteCatalogDto);
+        if (dto?.Sites is null)
+        {
+            throw new InvalidDataException("AAA sites catalog is null.");
+        }
+
+        var equipIds = new HashSet<string>(equipment.Length, StringComparer.Ordinal);
+        for (int i = 0; i < equipment.Length; i++)
+        {
+            equipIds.Add(equipment[i].Id);
+        }
+
+        var seenIds = new HashSet<ushort>();
+        var result = new AaaSiteSpec[dto.Sites.Length];
+        for (int i = 0; i < dto.Sites.Length; i++)
+        {
+            AaaSiteDto row = dto.Sites[i];
+            if (row.Id == 0 || !seenIds.Add(row.Id))
+            {
+                throw new InvalidDataException($"sites[{i}]: invalid or duplicate id '{row.Id}'.");
+            }
+            if (string.IsNullOrWhiteSpace(row.Slug))
+            {
+                throw new InvalidDataException($"sites[{i}]: missing slug.");
+            }
+            if (row.Units is null || row.Units.Length == 0)
+            {
+                throw new InvalidDataException($"site '{row.Slug}': must contain at least one unit.");
+            }
+
+            var units = new AaaSiteUnitPlacement[row.Units.Length];
+            for (int u = 0; u < row.Units.Length; u++)
+            {
+                AaaSiteUnitDto ud = row.Units[u];
+                if (string.IsNullOrWhiteSpace(ud.EquipmentId) || !equipIds.Contains(ud.EquipmentId))
+                {
+                    throw new InvalidDataException(
+                        $"site '{row.Slug}' unit[{u}]: unknown equipmentId '{ud.EquipmentId}'.");
+                }
+
+                units[u] = new AaaSiteUnitPlacement
+                {
+                    EquipmentId = ud.EquipmentId,
+                    OffsetEastM = ud.OffsetEastM,
+                    OffsetNorthM = ud.OffsetNorthM,
+                    HeadingDeg = ud.HeadingDeg,
+                    Revetment = ud.Revetment,
+                };
+            }
+
+            result[i] = new AaaSiteSpec
+            {
+                Id = row.Id,
+                Slug = row.Slug,
+                Name = string.IsNullOrWhiteSpace(row.Name) ? row.Slug : row.Name,
+                Theatre = row.Theatre ?? "",
+                Faction = ParseFaction(row.Faction, row.Slug),
+                Latitude = row.Latitude,
+                Longitude = row.Longitude,
+                ExactLocalEast = row.ExactLocalEast,
+                ExactLocalNorth = row.ExactLocalNorth,
+                ActiveFrom = ParseDate(row.ActiveFrom, isUpper: false, MissionDate.MinWW2),
+                ActiveTo = ParseDate(row.ActiveTo, isUpper: true, MissionDate.MaxWW2),
+                SectorId = row.SectorId ?? "",
+                PairedFacilityId = row.PairedFacilityId,
+                Units = units,
+            };
+        }
+
+        return result;
+    }
+
+    private static AaaEquipmentCategory ParseCategory(string? raw, string id) =>
+        (raw ?? "").Trim().ToLowerInvariant() switch
+        {
+            "early_warning_radar" => AaaEquipmentCategory.EarlyWarningRadar,
+            "fire_control_radar" => AaaEquipmentCategory.FireControlRadar,
+            "optical_director" => AaaEquipmentCategory.OpticalDirector,
+            "searchlight" => AaaEquipmentCategory.Searchlight,
+            "heavy_gun" => AaaEquipmentCategory.HeavyGun,
+            "light_gun" => AaaEquipmentCategory.LightGun,
+            "barrage_balloon" => AaaEquipmentCategory.BarrageBalloon,
+            _ => throw new InvalidDataException($"equipment '{id}': unknown category '{raw}'."),
+        };
+
+    private static AaaFaction ParseFaction(string? raw, string id) =>
+        (raw ?? "").Trim().ToLowerInvariant() switch
+        {
+            "neutral" or "" => AaaFaction.Neutral,
+            "allied" => AaaFaction.Allied,
+            "axis" => AaaFaction.Axis,
+            _ => throw new InvalidDataException($"'{id}': unknown faction '{raw}'."),
+        };
+
+    private static MissionDate ParseDate(string? raw, bool isUpper, MissionDate fallback) =>
+        MissionDate.TryParseRangeBound(raw, isUpper, out MissionDate parsed) ? parsed : fallback;
+
+    private static double Clamp01(double v) =>
+        !double.IsFinite(v) || v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
+}
+
+internal sealed class AaaEquipmentCatalogDto
+{
+    public int Version { get; init; }
+    public AaaEquipmentDto[]? Equipment { get; init; }
+}
+
+internal sealed class AaaEquipmentDto
+{
+    public string? Id { get; init; }
+    public string? DisplayName { get; init; }
+    public string? Category { get; init; }
+    public string? Faction { get; init; }
+    public string? ActiveFrom { get; init; }
+    public string? ActiveTo { get; init; }
+    public double MaxHp { get; init; }
+    public double ArmorMmRha { get; init; }
+    public double RevetmentShielding { get; init; }
+    public double[]? HitboxHalfExtentsM { get; init; }
+    public double SuppressionSeconds { get; init; }
+    public double SuppressionThreshold { get; init; }
+    public double DetectRangeM { get; init; }
+    public double EngagementMinRangeM { get; init; }
+    public double EngagementMaxRangeM { get; init; }
+    public double EngagementMinAltM { get; init; }
+    public double EngagementMaxAltM { get; init; }
+    public double MuzzleVelocityMs { get; init; }
+    public double DragPerMeter { get; init; }
+    public double FireRateRpm { get; init; }
+    public double BurstRadiusLethalM { get; init; }
+    public double BurstRadiusLightM { get; init; }
+    public double DirectDamage { get; init; }
+    public bool AllWeather { get; init; }
+    public bool TracksOptical { get; init; }
+    public bool IsIlluminator { get; init; }
+    public bool MountsOnMobile { get; init; }
+    public bool HasReadyAmmo { get; init; }
+}
+
+internal sealed class AaaSiteCatalogDto
+{
+    public int Version { get; init; }
+    public AaaSiteDto[]? Sites { get; init; }
+}
+
+internal sealed class AaaSiteDto
+{
+    public ushort Id { get; init; }
+    public string? Slug { get; init; }
+    public string? Name { get; init; }
+    public string? Theatre { get; init; }
+    public string? Faction { get; init; }
+    public double Latitude { get; init; }
+    public double Longitude { get; init; }
+    public double? ExactLocalEast { get; init; }
+    public double? ExactLocalNorth { get; init; }
+    public string? ActiveFrom { get; init; }
+    public string? ActiveTo { get; init; }
+    public string? SectorId { get; init; }
+    public uint PairedFacilityId { get; init; }
+    public AaaSiteUnitDto[]? Units { get; init; }
+}
+
+internal sealed class AaaSiteUnitDto
+{
+    public string? EquipmentId { get; init; }
+    public double OffsetEastM { get; init; }
+    public double OffsetNorthM { get; init; }
+    public double HeadingDeg { get; init; }
+    public bool Revetment { get; init; }
+}
+
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(AaaEquipmentCatalogDto))]
+[JsonSerializable(typeof(AaaSiteCatalogDto))]
+internal partial class AaaJsonContext : JsonSerializerContext
+{
+}

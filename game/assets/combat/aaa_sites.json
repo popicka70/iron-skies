@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "notes": "Curated historical WW2 integrated air-defence sites (Spec 0065 / ADR-0035): Atlantic Wall, Ruhr Kammhuber radar/flak belts, Dover/London, Normandy, major dams, and strategic refineries/depots.",
+  "sites": [
+    {
+      "id": 1001,
+      "slug": "dover-chain-home",
+      "name": "Dover Chain Home & Heavy Battery",
+      "theatre": "se-england-1944",
+      "faction": "allied",
+      "latitude": 51.1325,
+      "longitude": 1.3510,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "sectorId": "uk-southeast",
+      "pairedFacilityId": 0,
+      "units": [
+        { "equipmentId": "chain-home", "offsetEastM": -180.0, "offsetNorthM": 40.0, "headingDeg": 135.0, "revetment": false },
+        { "equipmentId": "chain-home-low", "offsetEastM": -85.0, "offsetNorthM": -90.0, "headingDeg": 135.0, "revetment": false },
+        { "equipmentId": "gl-mk2", "offsetEastM": 40.0, "offsetNorthM": 20.0, "headingDeg": 120.0, "revetment": true },
+        { "equipmentId": "kerrison-predictor", "offsetEastM": 65.0, "offsetNorthM": -15.0, "headingDeg": 120.0, "revetment": true },
+        { "equipmentId": "qf-3-7in", "offsetEastM": 110.0, "offsetNorthM": 45.0, "headingDeg": 120.0, "revetment": true },
+        { "equipmentId": "qf-3-7in", "offsetEastM": 150.0, "offsetNorthM": 15.0, "headingDeg": 120.0, "revetment": true },
+        { "equipmentId": "bofors-40mm", "offsetEastM": 25.0, "offsetNorthM": -65.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "barrage-balloon", "offsetEastM": 210.0, "offsetNorthM": -130.0, "headingDeg": 270.0, "revetment": false }
+      ]
+    },
+    {
+      "id": 1002,
+      "slug": "london-thames-estuary",
+      "name": "Thames Estuary Heavy AA Box",
+      "theatre": "se-england-1944",
+      "faction": "allied",
+      "latitude": 51.4950,
+      "longitude": 0.0850,
+      "activeFrom": "1940-05-01",
+      "activeTo": "1945-09-02",
+      "sectorId": "uk-london",
+      "pairedFacilityId": 2006,
+      "units": [
+        { "equipmentId": "scr-584", "offsetEastM": -40.0, "offsetNorthM": 30.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "kerrison-predictor", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "qf-3-7in", "offsetEastM": 55.0, "offsetNorthM": 35.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "qf-3-7in", "offsetEastM": 55.0, "offsetNorthM": -35.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "90mm-m1", "offsetEastM": -55.0, "offsetNorthM": -40.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "bofors-40mm", "offsetEastM": 95.0, "offsetNorthM": 0.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "oerlikon-20mm", "offsetEastM": -95.0, "offsetNorthM": 20.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "barrage-balloon", "offsetEastM": 160.0, "offsetNorthM": 120.0, "headingDeg": 240.0, "revetment": false }
+      ]
+    },
+    {
+      "id": 1003,
+      "slug": "calais-cap-gris-nez",
+      "name": "Cap Gris-Nez Atlantic Wall Flak Belt",
+      "theatre": "pas-de-calais-1944",
+      "faction": "axis",
+      "latitude": 50.8708,
+      "longitude": 1.5844,
+      "activeFrom": "1940-07-01",
+      "activeTo": "1944-09-30",
+      "sectorId": "atlantic-wall",
+      "pairedFacilityId": 0,
+      "units": [
+        { "equipmentId": "freya", "offsetEastM": -220.0, "offsetNorthM": 120.0, "headingDeg": 315.0, "revetment": false },
+        { "equipmentId": "wurzburg-riese", "offsetEastM": -110.0, "offsetNorthM": 55.0, "headingDeg": 315.0, "revetment": true },
+        { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 315.0, "revetment": true },
+        { "equipmentId": "flakscheinwerfer-150", "offsetEastM": -60.0, "offsetNorthM": -95.0, "headingDeg": 300.0, "revetment": true },
+        { "equipmentId": "flak-105-39", "offsetEastM": 60.0, "offsetNorthM": 40.0, "headingDeg": 315.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": 90.0, "offsetNorthM": -25.0, "headingDeg": 315.0, "revetment": true },
+        { "equipmentId": "flakvierling-20mm", "offsetEastM": -35.0, "offsetNorthM": 85.0, "headingDeg": 315.0, "revetment": true },
+        { "equipmentId": "flak-37mm", "offsetEastM": 130.0, "offsetNorthM": -60.0, "headingDeg": 300.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1004,
+      "slug": "caen-carpiquet-flak",
+      "name": "Caen–Carpiquet Airfield Flak Ring",
+      "theatre": "normandy-1944",
+      "faction": "axis",
+      "latitude": 49.1794,
+      "longitude": -0.4500,
+      "activeFrom": "1940-08-01",
+      "activeTo": "1944-07-19",
+      "sectorId": "normandy-west",
+      "pairedFacilityId": 2001,
+      "units": [
+        { "equipmentId": "wurzburg", "offsetEastM": -140.0, "offsetNorthM": 60.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": 55.0, "offsetNorthM": 55.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": -55.0, "offsetNorthM": -55.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "flak-38-20mm", "offsetEastM": 115.0, "offsetNorthM": -25.0, "headingDeg": 90.0, "revetment": true },
+        { "equipmentId": "flakvierling-20mm", "offsetEastM": -115.0, "offsetNorthM": -40.0, "headingDeg": 270.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1005,
+      "slug": "cherbourg-harbour-flak",
+      "name": "Cherbourg Fortress Flak Battery",
+      "theatre": "seine-cotentin-1944",
+      "faction": "axis",
+      "latitude": 49.6540,
+      "longitude": -1.6220,
+      "activeFrom": "1940-07-01",
+      "activeTo": "1944-06-29",
+      "sectorId": "atlantic-wall",
+      "pairedFacilityId": 2002,
+      "units": [
+        { "equipmentId": "wurzburg-riese", "offsetEastM": -130.0, "offsetNorthM": 90.0, "headingDeg": 340.0, "revetment": true },
+        { "equipmentId": "flakscheinwerfer-150", "offsetEastM": 140.0, "offsetNorthM": 80.0, "headingDeg": 340.0, "revetment": true },
+        { "equipmentId": "flak-105-39", "offsetEastM": 45.0, "offsetNorthM": 30.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": -45.0, "offsetNorthM": -25.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "flak-37mm", "offsetEastM": 90.0, "offsetNorthM": -50.0, "headingDeg": 0.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1006,
+      "slug": "lorient-keroman-flak",
+      "name": "Lorient Keroman U-Boat Base Flak",
+      "theatre": "brittany-1944",
+      "faction": "axis",
+      "latitude": 47.7285,
+      "longitude": -3.3720,
+      "activeFrom": "1941-02-01",
+      "activeTo": "1945-05-08",
+      "sectorId": "atlantic-wall",
+      "pairedFacilityId": 2007,
+      "units": [
+        { "equipmentId": "wurzburg", "offsetEastM": -100.0, "offsetNorthM": 110.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "kommandogeraet-40", "offsetEastM": 20.0, "offsetNorthM": 40.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": 65.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": -65.0, "offsetNorthM": -25.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flakvierling-20mm", "offsetEastM": 15.0, "offsetNorthM": -65.0, "headingDeg": 225.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1007,
+      "slug": "duisburg-ruhr-belt",
+      "name": "Duisburg–Ruhr Kammhuber Flak Belt",
+      "theatre": "rhine-ruhr-1944",
+      "faction": "axis",
+      "latitude": 51.4560,
+      "longitude": 6.7620,
+      "activeFrom": "1941-10-01",
+      "activeTo": "1945-04-12",
+      "sectorId": "ruhr-kammhuber",
+      "pairedFacilityId": 2003,
+      "units": [
+        { "equipmentId": "freya", "offsetEastM": -310.0, "offsetNorthM": 140.0, "headingDeg": 270.0, "revetment": false },
+        { "equipmentId": "wurzburg-riese", "offsetEastM": -160.0, "offsetNorthM": 65.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flakscheinwerfer-150", "offsetEastM": -110.0, "offsetNorthM": -120.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-128-40", "offsetEastM": 75.0, "offsetNorthM": 55.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-105-39", "offsetEastM": 75.0, "offsetNorthM": -55.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": -75.0, "offsetNorthM": 50.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flakvierling-20mm", "offsetEastM": 140.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1008,
+      "slug": "gelsenkirchen-flak",
+      "name": "Gelsenkirchen Synthetic Fuel Flak",
+      "theatre": "rhine-ruhr-1944",
+      "faction": "axis",
+      "latitude": 51.5310,
+      "longitude": 7.0480,
+      "activeFrom": "1940-06-01",
+      "activeTo": "1945-04-10",
+      "sectorId": "ruhr-kammhuber",
+      "pairedFacilityId": 2004,
+      "units": [
+        { "equipmentId": "wurzburg-riese", "offsetEastM": -145.0, "offsetNorthM": 80.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "kommandogeraet-40", "offsetEastM": 0.0, "offsetNorthM": 0.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flakscheinwerfer-150", "offsetEastM": 135.0, "offsetNorthM": -95.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-105-39", "offsetEastM": 60.0, "offsetNorthM": 45.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": -65.0, "offsetNorthM": -45.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-37mm", "offsetEastM": 95.0, "offsetNorthM": 10.0, "headingDeg": 270.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1009,
+      "slug": "mohne-dam-flak",
+      "name": "Möhne Dam Point-Defence Battery",
+      "theatre": "rhine-ruhr-1944",
+      "faction": "axis",
+      "latitude": 51.4897,
+      "longitude": 8.0593,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-04-15",
+      "sectorId": "ruhr-dams",
+      "pairedFacilityId": 0,
+      "units": [
+        { "equipmentId": "kommandogeraet-40", "offsetEastM": -40.0, "offsetNorthM": 75.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": 90.0, "offsetNorthM": 60.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-38-20mm", "offsetEastM": -90.0, "offsetNorthM": -45.0, "headingDeg": 0.0, "revetment": true },
+        { "equipmentId": "flakvierling-20mm", "offsetEastM": 110.0, "offsetNorthM": -35.0, "headingDeg": 0.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1010,
+      "slug": "eder-dam-flak",
+      "name": "Eder Dam Light Flak Detachment",
+      "theatre": "rhine-ruhr-1944",
+      "faction": "axis",
+      "latitude": 51.1835,
+      "longitude": 9.0585,
+      "activeFrom": "1943-06-01",
+      "activeTo": "1945-04-01",
+      "sectorId": "ruhr-dams",
+      "pairedFacilityId": 0,
+      "units": [
+        { "equipmentId": "flak-38-20mm", "offsetEastM": -65.0, "offsetNorthM": 55.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flak-37mm", "offsetEastM": 70.0, "offsetNorthM": -45.0, "headingDeg": 270.0, "revetment": true },
+        { "equipmentId": "flakscheinwerfer-150", "offsetEastM": 10.0, "offsetNorthM": 120.0, "headingDeg": 270.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1011,
+      "slug": "bremen-u-pen-flak",
+      "name": "Bremen Valentin Flak Complex",
+      "theatre": "nw-germany-1944",
+      "faction": "axis",
+      "latitude": 53.2170,
+      "longitude": 8.5040,
+      "activeFrom": "1943-01-01",
+      "activeTo": "1945-04-28",
+      "sectorId": "north-sea-flak",
+      "pairedFacilityId": 2005,
+      "units": [
+        { "equipmentId": "wurzburg-riese", "offsetEastM": -150.0, "offsetNorthM": 90.0, "headingDeg": 300.0, "revetment": true },
+        { "equipmentId": "flak-128-40", "offsetEastM": 85.0, "offsetNorthM": 65.0, "headingDeg": 300.0, "revetment": true },
+        { "equipmentId": "flak-88-36", "offsetEastM": -85.0, "offsetNorthM": -55.0, "headingDeg": 300.0, "revetment": true },
+        { "equipmentId": "flakvierling-20mm", "offsetEastM": 120.0, "offsetNorthM": -45.0, "headingDeg": 300.0, "revetment": true }
+      ]
+    },
+    {
+      "id": 1012,
+      "slug": "normandy-beachhead-aaa",
+      "name": "Allied Omaha/Gold Mobile AAA",
+      "theatre": "normandy-1944",
+      "faction": "allied",
+      "latitude": 49.3690,
+      "longitude": -0.8710,
+      "activeFrom": "1944-06-08",
+      "activeTo": "1944-09-15",
+      "sectorId": "normandy-beachhead",
+      "pairedFacilityId": 0,
+      "units": [
+        { "equipmentId": "scr-584", "offsetEastM": -90.0, "offsetNorthM": 20.0, "headingDeg": 135.0, "revetment": true },
+        { "equipmentId": "90mm-m1", "offsetEastM": 45.0, "offsetNorthM": 30.0, "headingDeg": 135.0, "revetment": true },
+        { "equipmentId": "bofors-40mm", "offsetEastM": -35.0, "offsetNorthM": -45.0, "headingDeg": 135.0, "revetment": true },
+        { "equipmentId": "m45-quadmount", "offsetEastM": 85.0, "offsetNorthM": -35.0, "headingDeg": 180.0, "revetment": true },
+        { "equipmentId": "barrage-balloon", "offsetEastM": 140.0, "offsetNorthM": 110.0, "headingDeg": 180.0, "revetment": false }
+      ]
+    }
+  ]
+}

@@ -76,11 +76,11 @@ authentically while maneuvering defeats timed-fuze predictions.
   - `TypeAaaFireEvent = 33` (ENet **Channel 3**, unreliable, exact **`18 B`** per event:
     type `1 B` + flags `1 B` + `SiteId 2 B` + `UnitIndex 1 B` + `Seed 1 B` + quantized
     `X/Y/Z` at `0.25 m` resolution `3 × 4 B` supporting both flat UTM and `--globe` ECEF).
-- `game/assets/combat/aaa_catalog.json` — 20 equipment types: `freya`, `chain-home`,
+- `game/assets/combat/aaa_catalog.json` — 23 equipment types: `freya`, `chain-home`,
   `chain-home-low`, `wurzburg`, `wurzburg-riese`, `scr-584`, `gl-mk2`, `kommandogeraet-40`,
   `kerrison-predictor`, `flakscheinwerfer-150`, `flak-88-36`, `flak-105-39`, `flak-128-40`,
-  `qf-3-7in`, `m1-90mm`, `flak-38-20mm`, `flakvierling-20mm`, `flak-37mm`, `bofors-40mm`,
-  `oerlikon-20mm`, `m45-quadmount`, and `barrage-balloon` (22 total entries).
+  `qf-3-7in`, `qf-4in`, `90mm-m1`, `flak-38-20mm`, `flakvierling-20mm`, `flak-37mm`,
+  `bofors-40mm`, `oerlikon-20mm`, `m45-quadmount`, and `barrage-balloon`.
 - `game/assets/combat/aaa_sites.json` — curated historical belts (Atlantic Wall, Ruhr
   *Kammhuber* radar/flak belts, Dover/London, Normandy, major dams, strategic refineries/depots)
   filtered by `MissionDate` (`activeFrom` / `activeTo`).
@@ -170,13 +170,13 @@ Each site carries `id` (integer `SiteId`), `slug`, `name`, `theatre`, `faction`,
 ## Plan
 
 1. [x] Write Spec 0065 aligned with accepted ADR-0035.
-2. [ ] Author `game/assets/combat/aaa_catalog.json` and curated `game/assets/combat/aaa_sites.json`.
-3. [ ] Implement `AaaCatalog.cs`, `AaaBallisticsSolver.cs`, `AaaBatteryModel.cs`, and `AaaNetProtocol.cs`.
-4. [ ] Implement `game/scripts/World/AaaSiteRenderer.cs` (procedural `MultiMeshInstance3D`, ADR-0015).
-5. [ ] Write `tests/IronSkies.FlightModel.Tests/AaaBatteryTests.cs` covering sensor tiers, cloud
+2. [x] Author `game/assets/combat/aaa_catalog.json` and curated `game/assets/combat/aaa_sites.json`.
+3. [x] Implement `AaaCatalog.cs`, `AaaBallisticsSolver.cs`, `AaaBatteryModel.cs`, and `AaaNetProtocol.cs`.
+4. [x] Implement `game/scripts/World/AaaSiteRenderer.cs` (procedural `MultiMeshInstance3D`, ADR-0015).
+5. [x] Write `tests/IronSkies.FlightModel.Tests/AaaBatteryTests.cs` covering sensor tiers, cloud
    occlusion, maneuvering defeat, crew suppression, radar/searchlight kills, revetment shielding,
    protocol round-trips, `MissionDate` filtering, bit-for-bit determinism, and `0 B/tick` alloc.
-6. [ ] Run targeted verification suite and hand off to `@verifier`.
+6. [x] Run targeted verification suite and hand off to `@verifier`.
 
 ## Acceptance and verification
 
@@ -212,4 +212,5 @@ indexes `0065` in `docs/specs/README.md`).
 
 ## Changelog
 
+- 2026-12-21 — Phase 2 — Implemented catalog (`23` canonical kebab-case entries incl. `90mm-m1` & `qf-4in`), sites, solver, battery model, `AaaNetProtocol`, `AaaSiteRenderer`, and `AaaBatteryTests`.
 - 2026-12-21 — initial draft — Spec 0065 written aligned with accepted ADR-0035.

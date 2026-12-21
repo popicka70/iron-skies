@@ -1,0 +1,417 @@
+using System;
+using Godot;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.World;
+
+namespace IronSkies.Game.World;
+
+/// <summary>Render input record for one AAA site unit seated in ENU theatre metres (Spec 0065).</summary>
+public readonly record struct AaaSiteUnitRenderItem(
+    AaaEquipmentCategory Category,
+    AaaUnitState State,
+    double EastM,
+    double NorthM,
+    double AltitudeM,
+    double HeadingRad,
+    bool HasRevetment,
+    double Scale = 1.0);
+
+/// <summary>
+/// Procedural <see cref="MultiMeshInstance3D"/> renderer for WW2 integrated air-defence units:
+/// gun pits, sandbag revetments, rotating radar dishes, optical directors, searchlight
+/// projectors, barrage balloons, and charred wreck swaps (Spec 0065 / ADR-0035, ADR-0015).
+/// Zero external assets; anchored to <see cref="RenderOrigin"/> and optional <see cref="GlobeRender"/>.
+/// </summary>
+public sealed partial class AaaSiteRenderer : Node3D
+{
+    public const int MaxUnitsPerBatch = 256;
+    private const int FloatsPerInstance = 16; // 3x4 row-major transform + RGBA color
+
+    private readonly float[] _revetmentBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
+    private readonly float[] _heavyGunBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
+    private readonly float[] _lightGunBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
+    private readonly float[] _radarBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
+    private readonly float[] _directorBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
+    private readonly float[] _projectorBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
+    private readonly float[] _balloonBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
+    private readonly float[] _wreckBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
+
+    private ShaderMaterial? _propMaterial;
+    private MultiMeshInstance3D? _revetmentNode;
+    private MultiMeshInstance3D? _heavyGunNode;
+    private MultiMeshInstance3D? _lightGunNode;
+    private MultiMeshInstance3D? _radarNode;
+    private MultiMeshInstance3D? _directorNode;
+    private MultiMeshInstance3D? _projectorNode;
+    private MultiMeshInstance3D? _balloonNode;
+    private MultiMeshInstance3D? _wreckNode;
+
+    private RenderOrigin? _origin;
+    internal GlobeRender? Globe { get; set; }
+
+    public int VisibleUnitCount { get; private set; }
+
+    public override void _Ready()
+    {
+        SetProcess(false);
+        EnsureResources();
+    }
+
+    public void SetRenderOrigin(RenderOrigin? origin)
+    {
+        _origin = origin;
+        if (origin is not null && IsInsideTree())
+        {
+            TopLevel = true;
+            GlobalTransform = Transform3D.Identity;
+        }
+    }
+
+    public void HideAll()
+    {
+        VisibleUnitCount = 0;
+        SetNodeCount(_revetmentNode, 0);
+        SetNodeCount(_heavyGunNode, 0);
+        SetNodeCount(_lightGunNode, 0);
+        SetNodeCount(_radarNode, 0);
+        SetNodeCount(_directorNode, 0);
+        SetNodeCount(_projectorNode, 0);
+        SetNodeCount(_balloonNode, 0);
+        SetNodeCount(_wreckNode, 0);
+    }
+
+    /// <summary>Updates all batched AAA unit transforms with zero managed heap allocations.</summary>
+    public void UpdateUnits(ReadOnlySpan<AaaSiteUnitRenderItem> units, double simTimeSec)
+    {
+        if (units.IsEmpty)
+        {
+            HideAll();
+            return;
+        }
+
+        EnsureResources();
+        double originE = _origin?.East ?? 0.0;
+        double originN = _origin?.North ?? 0.0;
+        GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(originE, originN).Basis : null;
+
+        int revN = 0, heavyN = 0, lightN = 0, radN = 0, dirN = 0, projN = 0, balN = 0, wreckN = 0;
+        float radarSpin = (float)(simTimeSec * 0.45 % (Math.PI * 2.0));
+
+        for (int i = 0; i < units.Length; i++)
+        {
+            ref readonly AaaSiteUnitRenderItem item = ref units[i];
+            ComputeLocalFrame(
+                item.EastM, item.NorthM, item.AltitudeM,
+                originE, originN, globeAnchor,
+                out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
+
+            float scale = (float)Math.Clamp(item.Scale, 0.4, 3.0);
+            float yaw = (float)item.HeadingRad;
+            if (item.Category is AaaEquipmentCategory.EarlyWarningRadar or AaaEquipmentCategory.FireControlRadar
+                && item.State != AaaUnitState.Destroyed)
+            {
+                yaw += radarSpin;
+            }
+
+            Vector3 fwd = (eastAxis * MathF.Sin(yaw) + northAxis * MathF.Cos(yaw)).Normalized();
+            Vector3 right = fwd.Cross(upAxis).Normalized();
+            var basis = new Basis(right * scale, upAxis * scale, -fwd * scale);
+
+            if (item.HasRevetment && item.Category != AaaEquipmentCategory.BarrageBalloon && revN < MaxUnitsPerBatch)
+            {
+                float revScale = item.Category == AaaEquipmentCategory.HeavyGun ? 1.35f : 0.95f;
+                var revBasis = new Basis(right * (scale * revScale), upAxis * scale, -fwd * (scale * revScale));
+                WriteInstance(_revetmentBuf, revN++, revBasis, pos, new Color(0.68f, 0.62f, 0.50f, 1.0f));
+            }
+
+            if (item.State == AaaUnitState.Destroyed)
+            {
+                if (wreckN < MaxUnitsPerBatch)
+                {
+                    WriteInstance(_wreckBuf, wreckN++, basis, pos, new Color(0.18f, 0.17f, 0.16f, 1.0f));
+                }
+                continue;
+            }
+
+            Color tint = item.State switch
+            {
+                AaaUnitState.Suppressed => new Color(0.55f, 0.52f, 0.44f, 1.0f),
+                AaaUnitState.Damaged => new Color(0.40f, 0.36f, 0.32f, 1.0f),
+                _ => new Color(0.42f, 0.45f, 0.38f, 1.0f),
+            };
+
+            switch (item.Category)
+            {
+                case AaaEquipmentCategory.HeavyGun:
+                    if (heavyN < MaxUnitsPerBatch) WriteInstance(_heavyGunBuf, heavyN++, basis, pos, tint);
+                    break;
+                case AaaEquipmentCategory.LightGun:
+                    if (lightN < MaxUnitsPerBatch) WriteInstance(_lightGunBuf, lightN++, basis, pos, tint);
+                    break;
+                case AaaEquipmentCategory.EarlyWarningRadar:
+                case AaaEquipmentCategory.FireControlRadar:
+                    if (radN < MaxUnitsPerBatch) WriteInstance(_radarBuf, radN++, basis, pos, new Color(0.56f, 0.58f, 0.54f, 1.0f));
+                    break;
+                case AaaEquipmentCategory.OpticalDirector:
+                    if (dirN < MaxUnitsPerBatch) WriteInstance(_directorBuf, dirN++, basis, pos, tint);
+                    break;
+                case AaaEquipmentCategory.Searchlight:
+                    if (projN < MaxUnitsPerBatch) WriteInstance(_projectorBuf, projN++, basis, pos, new Color(0.62f, 0.64f, 0.66f, 1.0f));
+                    break;
+                case AaaEquipmentCategory.BarrageBalloon:
+                    if (balN < MaxUnitsPerBatch) WriteInstance(_balloonBuf, balN++, basis, pos, new Color(0.58f, 0.60f, 0.62f, 1.0f));
+                    break;
+            }
+        }
+
+        UploadBatch(_revetmentNode, _revetmentBuf, revN);
+        UploadBatch(_heavyGunNode, _heavyGunBuf, heavyN);
+        UploadBatch(_lightGunNode, _lightGunBuf, lightN);
+        UploadBatch(_radarNode, _radarBuf, radN);
+        UploadBatch(_directorNode, _directorBuf, dirN);
+        UploadBatch(_projectorNode, _projectorBuf, projN);
+        UploadBatch(_balloonNode, _balloonBuf, balN);
+        UploadBatch(_wreckNode, _wreckBuf, wreckN);
+        VisibleUnitCount = heavyN + lightN + radN + dirN + projN + balN + wreckN;
+    }
+
+    private void EnsureResources()
+    {
+        if (_propMaterial is not null)
+        {
+            return;
+        }
+
+        _propMaterial = new ShaderMaterial
+        {
+            Shader = GD.Load<Shader>("res://assets/shaders/airfield_prop.gdshader"),
+        };
+
+        var bounds = new Aabb(new Vector3(-30_000f, -2_000f, -30_000f), new Vector3(60_000f, 10_000f, 60_000f));
+        _revetmentNode = CreateBatch("AaaRevetments", BuildRevetmentMesh(_propMaterial), bounds);
+        _heavyGunNode = CreateBatch("AaaHeavyGuns", BuildGunMesh(_propMaterial, heavy: true), bounds);
+        _lightGunNode = CreateBatch("AaaLightGuns", BuildGunMesh(_propMaterial, heavy: false), bounds);
+        _radarNode = CreateBatch("AaaRadars", BuildRadarMesh(_propMaterial), bounds);
+        _directorNode = CreateBatch("AaaDirectors", BuildDirectorMesh(_propMaterial), bounds);
+        _projectorNode = CreateBatch("AaaProjectors", BuildProjectorMesh(_propMaterial), bounds);
+        _balloonNode = CreateBatch("AaaBalloons", BuildBalloonMesh(_propMaterial), bounds);
+        _wreckNode = CreateBatch("AaaWrecks", BuildWreckMesh(_propMaterial), bounds);
+    }
+
+    private MultiMeshInstance3D CreateBatch(string name, ArrayMesh mesh, Aabb bounds)
+    {
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            InstanceCount = MaxUnitsPerBatch,
+            VisibleInstanceCount = 0,
+            Mesh = mesh,
+            CustomAabb = bounds,
+        };
+        var node = new MultiMeshInstance3D
+        {
+            Name = name,
+            Multimesh = mm,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            CustomAabb = bounds,
+            Visible = false,
+        };
+        AddChild(node);
+        return node;
+    }
+
+    private static void UploadBatch(MultiMeshInstance3D? node, float[] buffer, int count)
+    {
+        if (node?.Multimesh is not { } mm)
+        {
+            return;
+        }
+
+        if (count <= 0)
+        {
+            mm.VisibleInstanceCount = 0;
+            node.Visible = false;
+            return;
+        }
+
+        mm.Buffer = buffer;
+        mm.VisibleInstanceCount = count;
+        node.Visible = true;
+    }
+
+    private static void SetNodeCount(MultiMeshInstance3D? node, int count)
+    {
+        if (node?.Multimesh is { } mm)
+        {
+            mm.VisibleInstanceCount = count;
+            node.Visible = count > 0;
+        }
+    }
+
+    private static void WriteInstance(float[] buf, int idx, in Basis basis, in Vector3 pos, in Color color)
+    {
+        int o = idx * FloatsPerInstance;
+        buf[o + 0] = basis.X.X; buf[o + 1] = basis.Y.X; buf[o + 2] = basis.Z.X; buf[o + 3] = pos.X;
+        buf[o + 4] = basis.X.Y; buf[o + 5] = basis.Y.Y; buf[o + 6] = basis.Z.Y; buf[o + 7] = pos.Y;
+        buf[o + 8] = basis.X.Z; buf[o + 9] = basis.Y.Z; buf[o + 10] = basis.Z.Z; buf[o + 11] = pos.Z;
+        buf[o + 12] = color.R; buf[o + 13] = color.G; buf[o + 14] = color.B; buf[o + 15] = color.A;
+    }
+
+    private void ComputeLocalFrame(
+        double eastM, double northM, double altM,
+        double originE, double originN, GlobeGeodesy.Frame? globeAnchor,
+        out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis)
+    {
+        if (Globe is { } globe && globeAnchor is { } anchor)
+        {
+            GlobeGeodesy.Frame surf = globe.SurfaceAt(eastM, northM);
+            pos = SimBridge.ToGodot(anchor.ToLocalVector(surf.Origin - anchor.Origin + surf.Up * altM));
+            eastAxis = SimBridge.ToGodot(anchor.ToLocalVector(surf.East));
+            northAxis = SimBridge.ToGodot(anchor.ToLocalVector(surf.North));
+            upAxis = SimBridge.ToGodot(anchor.ToLocalVector(surf.Up));
+            return;
+        }
+
+        pos = new Vector3((float)(eastM - originE), (float)altM, (float)-(northM - originN));
+        eastAxis = Vector3.Right;
+        northAxis = Vector3.Forward;
+        upAxis = Vector3.Up;
+    }
+
+    private static ArrayMesh BuildRevetmentMesh(Material mat) =>
+        BuildRingMesh(outerR: 5.2f, innerR: 3.9f, height: 1.55f, segs: 12, new Color(0.55f, 0.50f, 0.39f, 0.90f), 4.0f, mat);
+
+    private static ArrayMesh BuildGunMesh(Material mat, bool heavy)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        float baseW = heavy ? 1.8f : 0.95f;
+        float baseH = heavy ? 1.5f : 0.9f;
+        AddBox(st, new Vector3(0, baseH * 0.5f, 0), new Vector3(baseW, baseH, baseW), new Color(0.32f, 0.34f, 0.29f, 0.9f), 0.72f, 0.35f, 0.0f);
+        float barrelLen = heavy ? 5.2f : 2.1f;
+        float barrelW = heavy ? 0.28f : 0.14f;
+        AddBox(st, new Vector3(0, baseH + 1.15f, -barrelLen * 0.35f), new Vector3(barrelW, barrelW, barrelLen), new Color(0.22f, 0.23f, 0.24f, 1.0f), 0.52f, 0.65f, 0.0f);
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
+    }
+
+    private static ArrayMesh BuildRadarMesh(Material mat)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0, 1.8f, 0), new Vector3(1.6f, 3.6f, 1.6f), new Color(0.36f, 0.37f, 0.34f, 0.9f), 0.78f, 0.25f, 2.0f);
+        AddBox(st, new Vector3(0, 4.4f, 0), new Vector3(7.2f, 2.4f, 0.45f), new Color(0.54f, 0.56f, 0.52f, 1.0f), 0.58f, 0.55f, 3.0f);
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
+    }
+
+    private static ArrayMesh BuildDirectorMesh(Material mat)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0, 0.9f, 0), new Vector3(1.9f, 1.8f, 1.5f), new Color(0.38f, 0.40f, 0.34f, 0.9f), 0.68f, 0.30f, 0.0f);
+        AddBox(st, new Vector3(0, 2.0f, 0), new Vector3(4.0f, 0.45f, 0.45f), new Color(0.32f, 0.34f, 0.30f, 1.0f), 0.55f, 0.45f, 0.0f);
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
+    }
+
+    private static ArrayMesh BuildProjectorMesh(Material mat)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0, 0.7f, 0), new Vector3(1.6f, 1.4f, 1.6f), new Color(0.35f, 0.36f, 0.37f, 0.9f), 0.62f, 0.42f, 0.0f);
+        AddBox(st, new Vector3(0, 1.8f, 0), new Vector3(1.7f, 1.7f, 1.3f), new Color(0.84f, 0.87f, 0.90f, 1.0f), 0.32f, 0.65f, 0.0f);
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
+    }
+
+    private static ArrayMesh BuildBalloonMesh(Material mat)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0, 0, 0), new Vector3(7.5f, 7.2f, 18.0f), new Color(0.62f, 0.64f, 0.66f, 1.0f), 0.76f, 0.05f, 0.0f);
+        AddBox(st, new Vector3(0, 0, 8.2f), new Vector3(11.0f, 1.1f, 3.2f), new Color(0.54f, 0.56f, 0.58f, 1.0f), 0.80f, 0.05f, 0.0f);
+        AddBox(st, new Vector3(0, 0, 8.2f), new Vector3(1.1f, 10.5f, 3.2f), new Color(0.54f, 0.56f, 0.58f, 1.0f), 0.80f, 0.05f, 0.0f);
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
+    }
+
+    private static ArrayMesh BuildWreckMesh(Material mat)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0, 0.45f, 0), new Vector3(3.4f, 0.9f, 3.2f), new Color(0.16f, 0.14f, 0.13f, 0.6f), 0.94f, 0.15f, 0.0f);
+        AddBox(st, new Vector3(0.4f, 0.8f, -0.3f), new Vector3(1.1f, 0.5f, 2.2f), new Color(0.18f, 0.15f, 0.14f, 0.55f), 0.90f, 0.30f, 0.0f);
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
+    }
+
+    private static ArrayMesh BuildRingMesh(float outerR, float innerR, float height, int segs, Color col, float mode, Material mat)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        for (int i = 0; i < segs; i++)
+        {
+            float a0 = i * (MathF.PI * 2.0f) / segs;
+            float a1 = (i + 1) * (MathF.PI * 2.0f) / segs;
+            float c0 = MathF.Cos(a0), s0 = MathF.Sin(a0);
+            float c1 = MathF.Cos(a1), s1 = MathF.Sin(a1);
+            float midA = (a0 + a1) * 0.5f;
+            float segLen = 2.0f * MathF.PI * outerR / segs;
+            Vector3 center = new(MathF.Cos(midA) * ((outerR + innerR) * 0.5f), height * 0.5f, MathF.Sin(midA) * ((outerR + innerR) * 0.5f));
+            _ = c0; _ = s0; _ = c1; _ = s1;
+            AddBox(st, center, new Vector3(segLen * 0.92f, height, outerR - innerR), col, 0.92f, 0.0f, mode);
+        }
+        st.GenerateNormals();
+        ArrayMesh mesh = st.Commit();
+        mesh.SurfaceSetMaterial(0, mat);
+        return mesh;
+    }
+
+    private static void AddBox(SurfaceTool st, Vector3 c, Vector3 size, Color col, float rough, float metal, float mode)
+    {
+        Vector3 h = size * 0.5f;
+        Vector3[] p =
+        {
+            c + new Vector3(-h.X, -h.Y, -h.Z), c + new Vector3(h.X, -h.Y, -h.Z),
+            c + new Vector3(h.X, h.Y, -h.Z),   c + new Vector3(-h.X, h.Y, -h.Z),
+            c + new Vector3(-h.X, -h.Y, h.Z),  c + new Vector3(h.X, -h.Y, h.Z),
+            c + new Vector3(h.X, h.Y, h.Z),    c + new Vector3(-h.X, h.Y, h.Z),
+        };
+        int[][] faces =
+        {
+            new[] { 0, 2, 1, 0, 3, 2 }, // -Z
+            new[] { 4, 5, 6, 4, 6, 7 }, // +Z
+            new[] { 0, 4, 7, 0, 7, 3 }, // -X
+            new[] { 1, 2, 6, 1, 6, 5 }, // +X
+            new[] { 3, 7, 6, 3, 6, 2 }, // +Y
+            new[] { 0, 1, 5, 0, 5, 4 }, // -Y
+        };
+        var uv = new Vector2(rough, metal);
+        var uv2 = new Vector2(mode, 0.7f);
+        st.SetColor(col);
+        st.SetUV(uv);
+        st.SetUV2(uv2);
+        for (int f = 0; f < faces.Length; f++)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                st.AddVertex(p[faces[f][i]]);
+            }
+        }
+    }
+}
