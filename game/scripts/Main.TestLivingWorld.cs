@@ -572,6 +572,126 @@ public partial class Main : Node3D
             }
 
             GD.Print($"[living-world-test] maritime-traffic OK (berths={catalogs.MaritimeBerths.Count}, glo30Depth={gloSample.WaterDepthM:F0}m, dockedDrift={driftM:E1}m, globeY={globeXform.Origin.Y:F0}m, upDot={upDot:F5})");
+
+            // 10. Real France/England ISRN rail graph, moving + parked train bubbles, and catalog GLB existence.
+            const string isrnPath = "res://assets/traffic/rail_france_england.isrn";
+            if (!FileAccess.FileExists(isrnPath))
+            {
+                GD.PushError($"[living-world-test] FAIL missing '{isrnPath}'");
+                return false;
+            }
+
+            RailNetworkGraph realRail = new(RailNetworkCodec.Decode(FileAccess.GetFileAsBytes(isrnPath)));
+            if (realRail.EdgeCount < 500 || realRail.YardCount < 20)
+            {
+                GD.PushError($"[living-world-test] FAIL rail_france_england.isrn too small edges={realRail.EdgeCount} yards={realRail.YardCount}");
+                return false;
+            }
+
+            int frYards = 0;
+            int enYards = 0;
+            for (int y = 0; y < realRail.YardCount; y++)
+            {
+                RailYardRecord yr = realRail.Yards[y];
+                double latDeg = testNav.FromGrid(new Vec3(yr.EastM, yr.NorthM, 0.0)).Latitude * (180.0 / System.Math.PI);
+                if (latDeg < 49.8) frYards++;
+                else if (latDeg > 50.2) enYards++;
+            }
+
+            if (frYards == 0 || enYards == 0)
+            {
+                GD.PushError($"[living-world-test] FAIL expected stations in both FR (<49.8) and EN (>50.2), got fr={frYards} en={enYards}");
+                return false;
+            }
+
+            (string Label, double Lat, double Lon)[] railProbes =
+            {
+                ("normandy-fr", 49.18, -0.37),
+                ("southampton-en", 50.90, -1.40),
+            };
+            foreach (var probe in railProbes)
+            {
+                Vec3 focusLocal = testNav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(probe.Lat, probe.Lon));
+                var bubbleSim = new TrainConsistSim(catalogs.Vehicles, realRail, maxConsists: 24);
+                PopulateRealTrainBubble(
+                    bubbleSim,
+                    catalogs.Vehicles,
+                    realRail,
+                    ground,
+                    water: null,
+                    railState: null,
+                    segmentedDamage: null,
+                    testNav,
+                    focusLocal.X,
+                    focusLocal.Y,
+                    out int movingCnt,
+                    out int parkedCnt);
+                if (movingCnt == 0 || parkedCnt == 0)
+                {
+                    GD.PushError($"[living-world-test] FAIL train bubble '{probe.Label}' moving={movingCnt} parked={parkedCnt}");
+                    return false;
+                }
+
+                var startPos = new Vec3[bubbleSim.Count];
+                var wasParked = new bool[bubbleSim.Count];
+                for (int c = 0; c < bubbleSim.Count; c++)
+                {
+                    TrainConsist tc = bubbleSim.GetConsist(c);
+                    startPos[c] = tc.Cars[0].WorldPosition;
+                    wasParked[c] = tc.IsParked;
+                }
+
+                for (int step = 0; step < 100; step++)
+                {
+                    bubbleSim.StepFixed(0.1, ground, null, null, null);
+                }
+
+                for (int c = 0; c < bubbleSim.Count; c++)
+                {
+                    Vec3 endPos = bubbleSim.GetConsist(c).Cars[0].WorldPosition;
+                    double disp = System.Math.Sqrt(
+                        (endPos.X - startPos[c].X) * (endPos.X - startPos[c].X)
+                        + (endPos.Y - startPos[c].Y) * (endPos.Y - startPos[c].Y));
+                    if (wasParked[c] && disp >= 0.01)
+                    {
+                        GD.PushError($"[living-world-test] FAIL '{probe.Label}' parked consist[{c}] drifted {disp:F3}m");
+                        return false;
+                    }
+                    if (!wasParked[c] && disp <= 50.0)
+                    {
+                        GD.PushError($"[living-world-test] FAIL '{probe.Label}' moving consist[{c}] only moved {disp:F1}m over 10s");
+                        return false;
+                    }
+                }
+            }
+
+            int trainGlbs = 0;
+            for (int i = 0; i < catalogs.TrainsOnly.Count; i++)
+            {
+                VehicleArchetype arch = catalogs.TrainsOnly.GetAt(i);
+                if (string.IsNullOrEmpty(arch.ModelPath) || !FileAccess.FileExists(arch.ModelPath))
+                {
+                    GD.PushError($"[living-world-test] FAIL train '{arch.Id}' missing modelPath GLB '{arch.ModelPath}'");
+                    return false;
+                }
+                trainGlbs++;
+            }
+
+            int vesselGlbs = 0;
+            foreach (MaritimeVesselSpec vs in catalogs.Vessels.All)
+            {
+                if (!string.IsNullOrEmpty(vs.ModelPath))
+                {
+                    if (!FileAccess.FileExists(vs.ModelPath))
+                    {
+                        GD.PushError($"[living-world-test] FAIL vessel '{vs.Id}' missing modelPath GLB '{vs.ModelPath}'");
+                        return false;
+                    }
+                    vesselGlbs++;
+                }
+            }
+
+            GD.Print($"[living-world-test] rail-and-glbs OK (edges={realRail.EdgeCount}, yards={realRail.YardCount} [fr={frYards}, en={enYards}], trainGlbs={trainGlbs}, vesselGlbs={vesselGlbs})");
             GD.Print("living_world=PASS");
             return true;
         }

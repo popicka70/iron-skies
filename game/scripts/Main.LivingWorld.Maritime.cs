@@ -28,6 +28,7 @@ public partial class Main : Node3D
         public double LateralOffsetMeters;
         public double TargetSpeedMs;
         public bool IsDocked;
+        public bool IsConvoy;
         public bool Promoted;
         public int VesselSlot; // index in _vessels, or -1
         public MaritimeRouteFollowerState Follower;
@@ -118,6 +119,14 @@ public partial class Main : Node3D
                 _ => "freighter",
             };
 
+            bool isConvoy = lane.Kind == MaritimeLaneKind.CoastalConvoy && vesselCount >= 3;
+            if (isConvoy)
+            {
+                SeedConvoyLaneActors(
+                    catalogs, i, in lane, laneLen, vesselCount, laneVesselIds, fallbackId, chWidth, ref nextCruiseId, isContinental);
+                continue;
+            }
+
             for (int k = 0; k < vesselCount; k++)
             {
                 if (_trafficDirector.ActorCount >= _trafficDirector.MaxActors - 1
@@ -151,46 +160,8 @@ public partial class Main : Node3D
                     continue;
                 }
 
-                ulong actorId = nextCruiseId++;
-                var rec = new TrafficActorRecord
-                {
-                    ActorId = actorId,
-                    RouteId = (uint)i,
-                    ArchetypeId = 1u,
-                    EastMeters = eastM,
-                    NorthMeters = northM,
-                    AltitudeMeters = 0,
-                    ProgressMeters = progress,
-                    SpeedCmS = (int)System.Math.Clamp(maxSpeedMs * 100.0, 100.0, 2000.0),
-                    Domain = TrafficDomain.Sea,
-                    Faction = lane.DefaultFaction,
-                    AliveMask = 1,
-                };
-                int dirIdx = _trafficDirector.RegisterActor(in rec, routeLengthMeters: laneLen, headingRad: courseRad);
-                _trafficDirector.SetActorReverse(dirIdx, reverse);
-
-                _maritimeActors[_maritimeActorCount++] = new MaritimeActorMeta
-                {
-                    ActorId = actorId,
-                    DirectorIndex = dirIdx,
-                    LaneIndex = i,
-                    BerthIndex = -1,
-                    Spec = spec,
-                    LateralOffsetMeters = lateral,
-                    TargetSpeedMs = maxSpeedMs,
-                    IsDocked = false,
-                    Promoted = false,
-                    VesselSlot = -1,
-                    Follower = new MaritimeRouteFollowerState
-                    {
-                        LaneIndex = i,
-                        ProgressMeters = progress,
-                        LateralOffsetMeters = lateral,
-                        Reverse = reverse,
-                        IsDocked = false,
-                        TargetSpeedMs = maxSpeedMs,
-                    },
-                };
+                RegisterCruisingMaritimeActor(
+                    i, in lane, laneLen, spec, progress, lateral, reverse, eastM, northM, courseRad, maxSpeedMs, isConvoy: false, ref nextCruiseId);
             }
         }
 
@@ -255,6 +226,247 @@ public partial class Main : Node3D
                 },
             };
         }
+    }
+
+    private void SeedConvoyLaneActors(
+        LivingWorldCatalogs catalogs,
+        int laneIndex,
+        in MaritimeLane lane,
+        double laneLen,
+        int vesselCount,
+        string[] laneVesselIds,
+        string fallbackId,
+        int chWidth,
+        ref ulong nextCruiseId,
+        bool isContinental)
+    {
+        if (_trafficDirector is null)
+        {
+            return;
+        }
+
+        double minWpSpeed = double.PositiveInfinity;
+        for (int w = 0; w < lane.WaypointCount; w++)
+        {
+            double wpSpd = catalogs.MaritimeLanes.GetWaypoint((int)lane.WaypointStart + w).MaxSpeedMs;
+            if (wpSpd > 0.5 && wpSpd < minWpSpeed)
+            {
+                minWpSpeed = wpSpd;
+            }
+        }
+        if (!double.IsFinite(minWpSpeed))
+        {
+            minWpSpeed = 6.0;
+        }
+
+        var specs = new System.Collections.Generic.List<MaritimeVesselSpec>(vesselCount);
+        double minShipSpeed = double.PositiveInfinity;
+        for (int k = 0; k < vesselCount; k++)
+        {
+            string vesselId = laneVesselIds.Length > 0
+                ? laneVesselIds[k % laneVesselIds.Length]
+                : fallbackId;
+            if (!catalogs.Vessels.TryGetById(vesselId, out MaritimeVesselSpec spec))
+            {
+                continue;
+            }
+
+            specs.Add(spec);
+            if (spec.MaxSpeedMs > 0.5 && spec.MaxSpeedMs < minShipSpeed)
+            {
+                minShipSpeed = spec.MaxSpeedMs;
+            }
+        }
+
+        if (specs.Count == 0)
+        {
+            return;
+        }
+
+        double convoySpeedMs = System.Math.Clamp(
+            System.Math.Min(minWpSpeed, double.IsFinite(minShipSpeed) ? minShipSpeed : minWpSpeed),
+            2.8,
+            8.5);
+
+        var merchantIdx = new System.Collections.Generic.List<int>(specs.Count);
+        var escortIdx = new System.Collections.Generic.List<int>(specs.Count);
+        for (int k = 0; k < specs.Count; k++)
+        {
+            bool isEscort = specs[k].VesselClass is VesselClass.Combatant or VesselClass.PatrolEscort or VesselClass.FastAttack;
+            if (isEscort)
+            {
+                escortIdx.Add(k);
+            }
+            else
+            {
+                merchantIdx.Add(k);
+            }
+        }
+
+        if (merchantIdx.Count == 0)
+        {
+            merchantIdx.AddRange(escortIdx);
+            escortIdx.Clear();
+        }
+
+        int cols = merchantIdx.Count >= 7 ? 3 : (merchantIdx.Count >= 2 ? 2 : 1);
+        int rows = (merchantIdx.Count + cols - 1) / cols;
+        const double colSpacingM = 230.0;
+        const double rowSpacingM = 400.0;
+        double safeMaxLat = System.Math.Clamp(chWidth * 0.34, 0.0, 900.0);
+        double halfFormationLen = rows * rowSpacingM * 0.5;
+        double minCenter = System.Math.Min(laneLen * 0.5, halfFormationLen + 900.0);
+        double maxCenter = System.Math.Max(minCenter, laneLen - halfFormationLen - 900.0);
+        double centerProgress = System.Math.Clamp(laneLen * 0.40, minCenter, maxCenter);
+
+        double frontRowOff = ((rows - 1) * 0.5) * rowSpacingM;
+        double rearRowOff = -frontRowOff;
+        double outerColLat = ((cols - 1) * 0.5) * colSpacingM;
+
+        for (int m = 0; m < merchantIdx.Count; m++)
+        {
+            if (_trafficDirector.ActorCount >= _trafficDirector.MaxActors - 1
+                || _maritimeActorCount >= MaxMaritimeActors)
+            {
+                break;
+            }
+
+            int row = m / cols;
+            int col = m % cols;
+            double colOffset = (col - (cols - 1) * 0.5) * colSpacingM;
+            double rowOffset = frontRowOff - row * rowSpacingM;
+            double progress = System.Math.Clamp(centerProgress + rowOffset, 200.0, System.Math.Max(200.0, laneLen - 200.0));
+            double lateral = System.Math.Clamp(colOffset, -safeMaxLat, safeMaxLat);
+
+            catalogs.MaritimeLanes.SampleLanePosition(
+                laneIndex, progress, reverse: false,
+                out double eastM, out double northM, out double courseRad, out _);
+            if (!isContinental && !WithinRadius(eastM, northM, 0.0, 0.0, LivingWorldActiveRadiusM))
+            {
+                continue;
+            }
+
+            RegisterCruisingMaritimeActor(
+                laneIndex, in lane, laneLen, specs[merchantIdx[m]],
+                progress, lateral, reverse: false, eastM, northM, courseRad, convoySpeedMs, isConvoy: true, ref nextCruiseId);
+        }
+
+        double flankLat = outerColLat + 220.0;
+        for (int e = 0; e < escortIdx.Count; e++)
+        {
+            if (_trafficDirector.ActorCount >= _trafficDirector.MaxActors - 1
+                || _maritimeActorCount >= MaxMaritimeActors)
+            {
+                break;
+            }
+
+            double progressOffset;
+            double rawLat;
+            switch (e)
+            {
+                case 0:
+                    progressOffset = frontRowOff + 360.0;
+                    rawLat = 0.0;
+                    break;
+                case 1:
+                    progressOffset = 0.0;
+                    rawLat = flankLat;
+                    break;
+                case 2:
+                    progressOffset = 0.0;
+                    rawLat = -flankLat;
+                    break;
+                case 3:
+                    progressOffset = rearRowOff - 320.0;
+                    rawLat = System.Math.Max(200.0, outerColLat);
+                    break;
+                case 4:
+                    progressOffset = rearRowOff - 320.0;
+                    rawLat = -System.Math.Max(200.0, outerColLat);
+                    break;
+                default:
+                    progressOffset = rearRowOff - 360.0 - ((e - 5) / 2) * 340.0;
+                    rawLat = ((e & 1) == 0 ? 1.0 : -1.0) * flankLat;
+                    break;
+            }
+
+            double progress = System.Math.Clamp(centerProgress + progressOffset, 200.0, System.Math.Max(200.0, laneLen - 200.0));
+            double lateral = System.Math.Clamp(rawLat, -safeMaxLat, safeMaxLat);
+            catalogs.MaritimeLanes.SampleLanePosition(
+                laneIndex, progress, reverse: false,
+                out double eastM, out double northM, out double courseRad, out _);
+            if (!isContinental && !WithinRadius(eastM, northM, 0.0, 0.0, LivingWorldActiveRadiusM))
+            {
+                continue;
+            }
+
+            RegisterCruisingMaritimeActor(
+                laneIndex, in lane, laneLen, specs[escortIdx[e]],
+                progress, lateral, reverse: false, eastM, northM, courseRad, convoySpeedMs, isConvoy: true, ref nextCruiseId);
+        }
+    }
+
+    private void RegisterCruisingMaritimeActor(
+        int laneIndex,
+        in MaritimeLane lane,
+        double laneLen,
+        MaritimeVesselSpec spec,
+        double progress,
+        double lateral,
+        bool reverse,
+        double eastM,
+        double northM,
+        double courseRad,
+        double targetSpeedMs,
+        bool isConvoy,
+        ref ulong nextCruiseId)
+    {
+        if (_trafficDirector is null)
+        {
+            return;
+        }
+
+        ulong actorId = nextCruiseId++;
+        var rec = new TrafficActorRecord
+        {
+            ActorId = actorId,
+            RouteId = (uint)laneIndex,
+            ArchetypeId = 1u,
+            EastMeters = eastM,
+            NorthMeters = northM,
+            AltitudeMeters = 0,
+            ProgressMeters = progress,
+            SpeedCmS = (int)System.Math.Clamp(targetSpeedMs * 100.0, 100.0, 2000.0),
+            Domain = TrafficDomain.Sea,
+            Faction = lane.DefaultFaction,
+            AliveMask = 1,
+        };
+        int dirIdx = _trafficDirector.RegisterActor(in rec, routeLengthMeters: laneLen, headingRad: courseRad);
+        _trafficDirector.SetActorReverse(dirIdx, reverse);
+
+        _maritimeActors[_maritimeActorCount++] = new MaritimeActorMeta
+        {
+            ActorId = actorId,
+            DirectorIndex = dirIdx,
+            LaneIndex = laneIndex,
+            BerthIndex = -1,
+            Spec = spec,
+            LateralOffsetMeters = lateral,
+            TargetSpeedMs = targetSpeedMs,
+            IsDocked = false,
+            IsConvoy = isConvoy,
+            Promoted = false,
+            VesselSlot = -1,
+            Follower = new MaritimeRouteFollowerState
+            {
+                LaneIndex = laneIndex,
+                ProgressMeters = progress,
+                LateralOffsetMeters = lateral,
+                Reverse = reverse,
+                IsDocked = false,
+                TargetSpeedMs = targetSpeedMs,
+            },
+        };
     }
 
     private void SyncLivingWorldMaritimeBubble(double focusE, double focusN, bool force)
@@ -366,6 +578,20 @@ public partial class Main : Node3D
             _maritimeCandIndices[bestPos] = _maritimeCandIndices[candCount];
             _maritimeCandDistSq[bestPos] = _maritimeCandDistSq[candCount];
 
+            if (_maritimeActors[bestMetaIdx].Promoted)
+            {
+                continue;
+            }
+
+            if (_maritimeActors[bestMetaIdx].IsConvoy && _maritimeActors[bestMetaIdx].LaneIndex >= 0)
+            {
+                if (!TryPromoteConvoyGroup(_maritimeActors[bestMetaIdx].LaneIndex, focusE, focusN, bestDistSq))
+                {
+                    break;
+                }
+                continue;
+            }
+
             if (_vessels.Count >= MaritimeVesselRenderer.MaxActiveVessels)
             {
                 int farthestSlot = -1;
@@ -395,6 +621,85 @@ public partial class Main : Node3D
 
             PromoteMaritimeActor(bestMetaIdx);
         }
+    }
+
+    private bool TryPromoteConvoyGroup(int laneIndex, double focusE, double focusN, double leadDistSq)
+    {
+        if (_trafficDirector is null)
+        {
+            return false;
+        }
+
+        int needed = 0;
+        for (int i = 0; i < _maritimeActorCount; i++)
+        {
+            ref MaritimeActorMeta meta = ref _maritimeActors[i];
+            if (!meta.IsConvoy || meta.LaneIndex != laneIndex || meta.Promoted || meta.Spec is null)
+            {
+                continue;
+            }
+
+            if (!_trafficDirector.GetActor(meta.DirectorIndex).IsDead)
+            {
+                needed++;
+            }
+        }
+
+        if (needed == 0)
+        {
+            return true;
+        }
+
+        double leadDist = DeterministicMath.Sqrt(leadDistSq);
+        while (_vessels.Count + needed > MaritimeVesselRenderer.MaxActiveVessels)
+        {
+            int farthestSlot = -1;
+            double farthestDistSq = 0.0;
+            for (int s = 0; s < _vessels.Count; s++)
+            {
+                int mIdx = _vesselToMetaIndex[s];
+                if (mIdx >= 0 && _maritimeActors[mIdx].LaneIndex == laneIndex)
+                {
+                    continue;
+                }
+
+                MaritimeVesselSim v = _vessels[s];
+                double dx = v.EastM - focusE;
+                double dy = v.NorthM - focusN;
+                double dSq = dx * dx + dy * dy;
+                if (dSq > farthestDistSq)
+                {
+                    farthestDistSq = dSq;
+                    farthestSlot = s;
+                }
+            }
+
+            double farthestDist = DeterministicMath.Sqrt(farthestDistSq);
+            if (farthestSlot < 0 || leadDist + MaritimeEvictMarginM >= farthestDist)
+            {
+                return false;
+            }
+
+            DemoteMaritimeVesselSlot(farthestSlot);
+        }
+
+        for (int i = 0; i < _maritimeActorCount && _vessels.Count < MaritimeVesselRenderer.MaxActiveVessels; i++)
+        {
+            ref MaritimeActorMeta meta = ref _maritimeActors[i];
+            if (!meta.IsConvoy || meta.LaneIndex != laneIndex || meta.Promoted || meta.Spec is null)
+            {
+                continue;
+            }
+
+            if (_trafficDirector.GetActor(meta.DirectorIndex).IsDead)
+            {
+                continue;
+            }
+
+            PromoteMaritimeActor(i);
+        }
+
+        return true;
     }
 
     private void PromoteMaritimeActor(int metaIdx)
