@@ -6,16 +6,18 @@ hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "Ca
 
 [glazing]
 objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
-mount_pairs = [["HoodPane", "QuarterPanes"], ["QuarterPanes", "ArmourPane"]]
+# HoodPane / QuarterPanes is not a mount pair: the sliding hood and the fixed windscreen are separate
+# assemblies and the 34 mm front bow fills the space between their panels.
+mount_pairs = [["QuarterPanes", "ArmourPane"]]
 
 [frames]
-objects = ["Glazing flange*", "Greenhouse hoop*", "Greenhouse roof mullion*", "Sliding rail web*", "Windscreen armour rebate*", "Windscreen quarter sill*"]
+objects = ["Hood bow*", "Hood side rail*", "Quarter panel rail*", "Sliding rail web*", "Windscreen frame*", "Windscreen quarter sill*"]
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 
 [floating]
-detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "FuelCock", "Electrical", "Limits", "Sight", "BoostNote", "Oxygen", "Armament", "Supercharger", "Radiator", "Radio", "Hydraulic", "Ignition", "Priming", "Escape", "HoodLatch"]
-whitelist = { "ReflectorPane*" = "reflector glass is carried by the G.M.2 Mk II posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Tread serration*", "Needle*", "*glass*", "* label*", "Power", "Trim", "Flap", "FuelCock", "Electrical", "Limits", "Oxygen", "Supercharger", "Radiator", "Radio", "Hydraulic", "Ignition", "Priming"]
+whitelist = { "ReflectorPane*" = "reflector glass is carried by the reflector sight's two arms", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
 
 [skin]
 intrusion_objects = ["ExteriorStatic"]
