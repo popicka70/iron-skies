@@ -49,7 +49,7 @@ public sealed partial class TrainRenderer : Node3D
         public Color Tint;
     }
 
-    private const int MaxSmokePuffs = 512;
+    private const int MaxSmokePuffs = 768;
     private readonly SmokePuff[] _smokePuffs = new SmokePuff[MaxSmokePuffs];
     private int _smokeCursor;
     private float _smokeEmitAccum = 0.06f;
@@ -227,22 +227,28 @@ public sealed partial class TrainRenderer : Node3D
                         if (emitSmoke)
                         {
                             float chuff = 0.5f + 0.5f * MathF.Sin((float)consist.ChuffPhaseRad);
-                            float jx = ((_smokeCursor * 37) % 100) * 0.01f - 0.5f;
-                            float jz = ((_smokeCursor * 53) % 100) * 0.01f - 0.5f;
-                            Vector3 trailVel = -locoFwd * (2.6f + chuff * 1.8f)
-                                + upAxis * (4.4f + chuff * 2.2f + MathF.Abs(jz) * 0.9f)
-                                + locoRight * (jx * 1.1f);
-                            // Alternate bold dark-grey coal smoke with warm-white steam chuffs.
-                            Color plumeCol = chuff > 0.58f
-                                ? new Color(0.86f, 0.85f, 0.82f, 0.64f)
-                                : new Color(0.22f, 0.21f, 0.20f, 0.72f);
-                            SpawnSmokePuff(
-                                stackPos + locoRight * (jx * 0.45f) + upAxis * 0.25f,
-                                trailVel,
-                                life: 6.4f,
-                                startScale: 2.2f + chuff * 1.1f,
-                                endScale: 15.5f + chuff * 3.5f,
-                                plumeCol);
+                            float stepDist = (float)consist.SpeedMs * stepDt;
+                            // Emit 3 staggered overlapping puffs back-interpolated along the trail to avoid discrete beads.
+                            for (int sub = 0; sub < 3; sub++)
+                            {
+                                float frac = sub * 0.35f; // 0.0f, 0.35f, 0.70f
+                                float jx = ((_smokeCursor * 37) % 100) * 0.01f - 0.5f;
+                                float jz = ((_smokeCursor * 53) % 100) * 0.01f - 0.5f;
+                                Vector3 trailVel = -locoFwd * (2.6f + chuff * 1.8f)
+                                    + upAxis * (4.4f + chuff * 2.2f + MathF.Abs(jz) * 0.9f)
+                                    + locoRight * (jx * 1.1f);
+                                // Soft charcoal-grey coal smoke alternating with translucent warm steam chuffs.
+                                Color plumeCol = chuff > 0.58f
+                                    ? new Color(0.76f, 0.74f, 0.71f, 0.36f)
+                                    : new Color(0.20f, 0.19f, 0.18f, 0.46f);
+                                SpawnSmokePuff(
+                                    stackPos - locoFwd * (stepDist * frac) + locoRight * (jx * 0.45f) + upAxis * (0.25f + frac * 0.35f),
+                                    trailVel,
+                                    life: 6.4f,
+                                    startScale: 3.2f + chuff * 1.0f,
+                                    endScale: 14.0f + chuff * 4.0f,
+                                    plumeCol);
+                            }
                         }
 
                         OnCoalSmoke?.Invoke(stackPos, (float)Math.Clamp(consist.Throttle, 0.35, 1.0));
@@ -370,7 +376,7 @@ public sealed partial class TrainRenderer : Node3D
             {
                 float dx = x * invHalf - 1.0f;
                 float r2 = dx * dx + dy * dy;
-                float a = MathF.Pow(MathF.Max(0.0f, 1.0f - r2), 2.6f);
+                float a = MathF.Pow(MathF.Max(0.0f, 1.0f - r2), 1.55f);
                 int idx = (y * Size + x) * 4;
                 pixels[idx + 0] = 255;
                 pixels[idx + 1] = 255;
