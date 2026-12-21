@@ -1,0 +1,248 @@
+using System;
+using Godot;
+using IronSkies.FlightModel.Vehicles;
+
+namespace IronSkies.Game.World;
+
+/// <summary>
+/// Procedural 3-LOD MultiMeshInstance3D pool renderer for road vehicles and burnt wrecks
+/// anchored to <see cref="RenderOrigin"/> (Spec 0063, ADR-0033, ADR-0015).
+/// Targets &lt;= 0.5 ms GPU overhead for 256 active vehicles; zero external assets.
+/// </summary>
+public sealed partial class GroundVehicleRenderer : Node3D
+{
+    public const int MaxInstancesPerPool = 512;
+    public const double Lod0DistanceM = 350.0;
+    public const double Lod1DistanceM = 1200.0;
+
+    private struct PoolSlot
+    {
+        public MultiMesh Lod0;
+        public MultiMesh Lod1;
+        public MultiMesh Lod2;
+        public int Count0;
+        public int Count1;
+        public int Count2;
+    }
+
+    // 0 = SoftTruck/Car, 1 = HalfTrack/ArmoredCar, 2 = Tank/SPAA, 3 = BurntWreck
+    private readonly PoolSlot[] _pools = new PoolSlot[4];
+    private bool _initialized;
+
+    public void Initialize()
+    {
+        if (DisplayServer.GetName() == "headless" || _initialized)
+        {
+            return;
+        }
+
+        _pools[0] = CreatePool("RoadSoft", BuildTruckMesh(detailed: true), BuildTruckMesh(detailed: false), BuildBoxMesh(new Vector3(5.6f, 2.2f, 2.2f)), new Color(0.36f, 0.38f, 0.30f), 0.85f);
+        _pools[1] = CreatePool("RoadHalfTrack", BuildArmoredCarMesh(detailed: true), BuildArmoredCarMesh(detailed: false), BuildBoxMesh(new Vector3(6.0f, 1.9f, 2.1f)), new Color(0.42f, 0.40f, 0.33f), 0.78f);
+        _pools[2] = CreatePool("RoadTank", BuildTankMesh(detailed: true), BuildTankMesh(detailed: false), BuildBoxMesh(new Vector3(6.2f, 2.6f, 2.9f)), new Color(0.34f, 0.35f, 0.29f), 0.72f);
+        _pools[3] = CreatePool("RoadWreck", BuildTruckMesh(detailed: false), BuildBoxMesh(new Vector3(5.4f, 1.5f, 2.2f)), BuildBoxMesh(new Vector3(5.4f, 1.4f, 2.2f)), new Color(0.11f, 0.10f, 0.09f), 0.96f);
+        _initialized = true;
+    }
+
+    public void Sync(
+        GroundVehicleSim sim,
+        GroundVehicleCatalog catalog,
+        RenderOrigin origin,
+        double cameraEastM,
+        double cameraNorthM)
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        for (int p = 0; p < _pools.Length; p++)
+        {
+            _pools[p].Count0 = 0;
+            _pools[p].Count1 = 0;
+            _pools[p].Count2 = 0;
+        }
+
+        ReadOnlySpan<GroundVehicleInstance> vehicles = sim.Vehicles;
+        for (int i = 0; i < vehicles.Length; i++)
+        {
+            ref readonly GroundVehicleInstance v = ref vehicles[i];
+            if (!v.Active) continue;
+
+            VehicleArchetype arch = catalog.GetAt(v.ArchetypeIndex);
+            int poolIdx = v.Damage.Stage == VehicleDamageStage.Wrecked
+                ? 3
+                : arch.Category switch
+                {
+                    VehicleCategory.LightTank or VehicleCategory.MediumTank or VehicleCategory.HeavyTank or VehicleCategory.Spaa => 2,
+                    VehicleCategory.HalfTrack or VehicleCategory.ArmoredCar or VehicleCategory.PrimeMover => 1,
+                    _ => 0,
+                };
+
+            double de = v.WorldPosition.X - cameraEastM;
+            double dn = v.WorldPosition.Y - cameraNorthM;
+            double dist = Math.Sqrt(de * de + dn * dn);
+
+            Vector3 pos = RailDamageVisual.ToRenderPos(v.WorldPosition.X, v.WorldPosition.Y, v.WorldPosition.Z, origin);
+            var basis = Basis.FromEuler(new Vector3((float)v.RollRad, (float)v.YawRad, (float)v.PitchRad), EulerOrder.Yzx);
+            var xf = new Transform3D(basis, pos);
+            Color tint = v.Damage.Stage switch
+            {
+                VehicleDamageStage.Burning => new Color(0.28f, 0.16f, 0.10f),
+                VehicleDamageStage.Wrecked => new Color(0.12f, 0.11f, 0.10f),
+                _ => arch.Faction == VehicleFaction.Allies
+                    ? new Color(0.32f, 0.37f, 0.25f)
+                    : new Color(0.45f, 0.43f, 0.37f),
+            };
+
+            ref PoolSlot pool = ref _pools[poolIdx];
+            if (dist <= Lod0DistanceM && pool.Count0 < MaxInstancesPerPool)
+            {
+                pool.Lod0.SetInstanceTransform(pool.Count0, xf);
+                pool.Lod0.SetInstanceColor(pool.Count0, tint);
+                pool.Count0++;
+            }
+            else if (dist <= Lod1DistanceM && pool.Count1 < MaxInstancesPerPool)
+            {
+                pool.Lod1.SetInstanceTransform(pool.Count1, xf);
+                pool.Lod1.SetInstanceColor(pool.Count1, tint);
+                pool.Count1++;
+            }
+            else if (pool.Count2 < MaxInstancesPerPool)
+            {
+                pool.Lod2.SetInstanceTransform(pool.Count2, xf);
+                pool.Lod2.SetInstanceColor(pool.Count2, tint);
+                pool.Count2++;
+            }
+        }
+
+        for (int p = 0; p < _pools.Length; p++)
+        {
+            _pools[p].Lod0.VisibleInstanceCount = _pools[p].Count0;
+            _pools[p].Lod1.VisibleInstanceCount = _pools[p].Count1;
+            _pools[p].Lod2.VisibleInstanceCount = _pools[p].Count2;
+        }
+    }
+
+    private PoolSlot CreatePool(string name, Mesh lod0, Mesh lod1, Mesh lod2, Color baseColor, float roughness)
+    {
+        var mat = new StandardMaterial3D
+        {
+            AlbedoColor = baseColor,
+            Roughness = roughness,
+            VertexColorUseAsAlbedo = true,
+        };
+        return new PoolSlot
+        {
+            Lod0 = AddMultiMesh(name + "_L0", lod0, mat, true),
+            Lod1 = AddMultiMesh(name + "_L1", lod1, mat, false),
+            Lod2 = AddMultiMesh(name + "_L2", lod2, mat, false),
+        };
+    }
+
+    private MultiMesh AddMultiMesh(string name, Mesh mesh, Material mat, bool shadows)
+    {
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = mesh,
+            InstanceCount = MaxInstancesPerPool,
+            VisibleInstanceCount = 0,
+        };
+        var node = new MultiMeshInstance3D
+        {
+            Name = name,
+            Multimesh = mm,
+            MaterialOverride = mat,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(node);
+        return mm;
+    }
+
+    private static ArrayMesh BuildBoxMesh(Vector3 size)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0.0f, size.Y * 0.5f, 0.0f), size);
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static ArrayMesh BuildTruckMesh(bool detailed)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(-0.7f, 1.55f, 0.0f), new Vector3(4.0f, 1.75f, 2.2f));
+        AddBox(st, new Vector3(1.85f, 1.25f, 0.0f), new Vector3(1.5f, 1.4f, 1.9f));
+        if (detailed)
+        {
+            AddBox(st, new Vector3(1.9f, 0.45f, 0.95f), new Vector3(0.9f, 0.9f, 0.35f));
+            AddBox(st, new Vector3(1.9f, 0.45f, -0.95f), new Vector3(0.9f, 0.9f, 0.35f));
+            AddBox(st, new Vector3(-1.5f, 0.45f, 0.95f), new Vector3(0.9f, 0.9f, 0.35f));
+            AddBox(st, new Vector3(-1.5f, 0.45f, -0.95f), new Vector3(0.9f, 0.9f, 0.35f));
+        }
+
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static ArrayMesh BuildArmoredCarMesh(bool detailed)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0.0f, 0.95f, 0.0f), new Vector3(5.8f, 1.1f, 2.15f));
+        AddBox(st, new Vector3(0.2f, 1.85f, 0.0f), new Vector3(1.8f, 0.8f, 1.55f));
+        if (detailed)
+        {
+            AddBox(st, new Vector3(1.7f, 1.9f, 0.0f), new Vector3(1.6f, 0.14f, 0.14f));
+        }
+
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static ArrayMesh BuildTankMesh(bool detailed)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0.0f, 0.9f, 0.0f), new Vector3(6.1f, 1.25f, 2.85f));
+        AddBox(st, new Vector3(0.15f, 2.0f, 0.0f), new Vector3(2.3f, 0.95f, 2.1f));
+        AddBox(st, new Vector3(2.4f, 2.05f, 0.0f), new Vector3(2.6f, 0.18f, 0.18f));
+        if (detailed)
+        {
+            AddBox(st, new Vector3(0.0f, 0.5f, 1.35f), new Vector3(5.8f, 0.95f, 0.55f));
+            AddBox(st, new Vector3(0.0f, 0.5f, -1.35f), new Vector3(5.8f, 0.95f, 0.55f));
+        }
+
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static void AddBox(SurfaceTool st, Vector3 center, Vector3 size)
+    {
+        Vector3 h = size * 0.5f;
+        Vector3[] c =
+        {
+            center + new Vector3(-h.X, -h.Y, -h.Z),
+            center + new Vector3( h.X, -h.Y, -h.Z),
+            center + new Vector3( h.X,  h.Y, -h.Z),
+            center + new Vector3(-h.X,  h.Y, -h.Z),
+            center + new Vector3(-h.X, -h.Y,  h.Z),
+            center + new Vector3( h.X, -h.Y,  h.Z),
+            center + new Vector3( h.X,  h.Y,  h.Z),
+            center + new Vector3(-h.X,  h.Y,  h.Z),
+        };
+        int[] faces =
+        {
+            0,1,2, 0,2,3,  5,4,7, 5,7,6,
+            4,0,3, 4,3,7,  1,5,6, 1,6,2,
+            3,2,6, 3,6,7,  4,5,1, 4,1,0,
+        };
+        for (int i = 0; i < faces.Length; i++)
+        {
+            st.AddVertex(c[faces[i]]);
+        }
+    }
+}

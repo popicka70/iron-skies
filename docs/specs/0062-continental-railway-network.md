@@ -118,10 +118,10 @@ cell-relative coordinates: `8,000 m` block cells for `rail`/`narrow_gauge`, `2,0
 ## Plan
 
 1. [x] Draft Spec 0062 aligned with accepted [ADR-0032](../adr/0032-continental-railway-network.md).
-2. [ ] Implement `tools/mapgen/build_rail_network.py` (OSM PBF reader, era filter, tunnel preservation with `TunnelPortal`, gauge tags `1435/1520/1668/1000/750`, `<= 15 m` border stitching, canonical `BridgeStructureId`, `<= 1.0 m` simplification, `ISRN` v1 zlib writer) and `tests/python/test_rail_network.py`.
-3. [ ] Implement engine-free `RailNetworkTypes.cs`, `RailNetworkCodec.cs`, `RailNetworkGraph.cs` (CSR adjacency + arc-length sampling + grade smoothing), `RailNetworkState.cs` (sparse `250 m` cut table + automatic `ISegmentedDamageReader` collapsed-bridge coupling), `RailRoutePlanner.cs` (preallocated zero-alloc A*), and `RailNetProtocol.cs` (`TypeRailCut = 31`, Channel 2, `<= 1,100 B/packet`).
-4. [ ] Implement `game/scripts/World/RailDamageVisual.cs` (procedural tunnel portals + instanced cut rails/sleepers/ballast craters anchored to `RenderOrigin`).
-5. [ ] Implement `tests/IronSkies.FlightModel.Tests/RailNetworkTests.cs` (codec round-trip, golden cross-language `BridgeStructureId`, gauge breaks, tunnel continuity, bridge-collapse coupling, A* routing, `RailNetProtocol` MTU/round-trip, determinism, `0 B` query/step allocations) and pass all checks.
+2. [x] Implement `tools/mapgen/build_rail_network.py` (OSM PBF reader, era filter, tunnel preservation with `TunnelPortal`, gauge tags `1435/1520/1668/1000/750`, `<= 15 m` border stitching, canonical `BridgeStructureId`, `<= 1.0 m` simplification, `ISRN` v1 zlib writer) and `tests/python/test_rail_network.py`.
+3. [x] Implement engine-free `RailNetworkTypes.cs`, `RailNetworkCodec.cs`, `RailNetworkGraph.cs` (CSR adjacency + arc-length sampling + grade smoothing), `RailNetworkState.cs` (sparse `250 m` cut table + automatic `ISegmentedDamageReader` collapsed-bridge coupling), `RailRoutePlanner.cs` (preallocated zero-alloc A*), and `RailNetProtocol.cs` (`TypeRailCut = 31`, Channel 2, `<= 1,100 B/packet`).
+4. [x] Implement `game/scripts/World/RailDamageVisual.cs` (procedural tunnel portals + instanced cut rails/sleepers/ballast craters anchored to `RenderOrigin`).
+5. [x] Implement `tests/IronSkies.FlightModel.Tests/RailNetworkTests.cs` (codec round-trip, golden cross-language `BridgeStructureId`, gauge breaks, tunnel continuity, bridge-collapse coupling, A* routing, `RailNetProtocol` MTU/round-trip, determinism, `0 B` query/step allocations) and pass all checks.
 
 ## Acceptance and verification
 
@@ -158,9 +158,9 @@ Expected: all unit tests pass, `0` new warnings, `0` issues in `check_file_sizes
 
 ## Remaining work
 
-- Steps 2–5 above (implementation in Phase 2 immediately following spec review).
 - Continental batch generation & modular `.pck` packaging once regional PBF builds are scheduled.
 
 ## Changelog
 
+- 2026-12-21 — impl — Implemented Python builder/tests, engine-free `ISRN` v1 codec/graph/state/A* router, `RailNetProtocol` (31), `RailDamageVisual`, and unit tests.
 - 2026-12-21 — initial draft — Authored Spec 0062 implementing accepted [ADR-0032](../adr/0032-continental-railway-network.md).

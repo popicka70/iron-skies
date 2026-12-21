@@ -70,10 +70,12 @@ Top-level object:
   - Armour & HP: `armor` `{ frontMm, sideMm, rearMm, topMm }`, `structuralHp`, `engineHp`,
     `wreckVariant` (string).
   - Cargo / hazard / AAA hooks: `cargoHazard` (`"None" | "Fuel" | "Ammunition" | "Troops" |
-    "FlakMount"`), optional `aaaMountId` (referencing [ADR-0035](../adr/0035-destructible-integrated-aaa-and-radars.md)),
-    optional `hazardProfile` `{ equivalentTntKg, bleveDelayMinS, bleveDelayMaxS,
-    cookoffRadiusM, smokePlumeKind, allowCannonIncendiary }` (compatible with
-    [ADR-0037](../adr/0037-strategic-property-buildings-and-hazard-destruction.md)).
+    "FlakMount"`), optional `aaaMountId` (kebab-case canonical IDs from
+    [ADR-0035](../adr/0035-destructible-integrated-aaa-and-radars.md), e.g. `flakvierling-20mm`,
+    `flak-38-20mm`, `m45-quadmount`), optional `hazardProfile` `{ hazardProfileId, equivalentTntKg,
+    bleveDelayMinS, bleveDelayMaxS, cookoffRadiusM, smokePlumeKind, allowCannonIncendiary }`
+    using kebab-case IDs (`fuel-depot`, `ammo-depot`) matching
+    [ADR-0037](../adr/0037-strategic-property-buildings-and-hazard-destruction.md).
   - Hitboxes (`1..3`): `{ zone: "EngineOrBoiler" | "HullOrCargo" | "TurretOrAa",
     centerX, centerY, centerZ, halfX, halfY, halfZ, armorScale }`.
 
@@ -115,11 +117,11 @@ Top-level object:
 ## Plan
 
 1. [x] Draft Spec 0063 aligned with accepted [ADR-0033](../adr/0033-destructible-ground-vehicles-and-trains.md).
-2. [ ] Author `game/assets/vehicles/ground_vehicles.json` and `game/assets/vehicles/trains.json` covering all road and rolling-stock classes with `MissionDate`, armour, hazard profiles, and `aaaMountId` hooks.
-3. [ ] Implement engine-free `GroundVehicleTypes.cs`, `GroundVehicleCatalog.cs` (source-gen JSON), and `GroundVehicleDamage.cs` (directional RHA, state progression, fuel/ammo hazard events, boiler rupture).
-4. [ ] Implement `GroundVehicleSim.cs` (arc-length road traversal, convoy spacing, attack scatter/halt, bridge collapse handling), `DerailmentSolver.cs` (coupler split + analytic jackknife/rollover), and `TrainConsistSim.cs` (`1..24` cars, dual-bogie seating, tractive/grade/air-brake `400–900 m` stopping, steam chuff/boiler kill).
-5. [ ] Implement `GroundVehicleRenderer.cs` and `TrainRenderer.cs` (procedural 3-LOD `MultiMeshInstance3D` pools anchored to `RenderOrigin`, burnt/derailed variants).
-6. [ ] Implement `tests/IronSkies.FlightModel.Tests/GroundVehicleAndTrainTests.cs` and run all checks.
+2. [x] Author `game/assets/vehicles/ground_vehicles.json` and `game/assets/vehicles/trains.json` covering all road and rolling-stock classes with `MissionDate`, armour, hazard profiles, and `aaaMountId` hooks.
+3. [x] Implement engine-free `GroundVehicleTypes.cs`, `GroundVehicleCatalog.cs` (source-gen JSON), and `GroundVehicleDamage.cs` (directional RHA, state progression, fuel/ammo hazard events, boiler rupture).
+4. [x] Implement `GroundVehicleSim.cs` (arc-length road traversal, convoy spacing, attack scatter/halt, bridge collapse handling), `DerailmentSolver.cs` (coupler split + analytic jackknife/rollover), and `TrainConsistSim.cs` (`1..24` cars, dual-bogie seating, tractive/grade/air-brake `400–900 m` stopping, steam chuff/boiler kill).
+5. [x] Implement `GroundVehicleRenderer.cs` and `TrainRenderer.cs` (procedural 3-LOD `MultiMeshInstance3D` pools anchored to `RenderOrigin`, burnt/derailed variants).
+6. [x] Implement `tests/IronSkies.FlightModel.Tests/GroundVehicleAndTrainTests.cs` and run all checks.
 
 ## Acceptance and verification
 
@@ -153,11 +155,11 @@ allocations.
 
 ## Remaining work
 
-- Steps 2–6 above (implementation in Phase 2 immediately following spec review).
 - Wave 2 wiring into `Main*.cs`, `NetworkServer.cs`, `EntityNetProtocol` (`ISRD` v1 road graph
   from [ADR-0036](../adr/0036-realtime-multi-domain-ai-traffic.md)), `DetonationFxSystem`, and
   `DetonationAudio`.
 
 ## Changelog
 
+- 2026-12-21 — impl — Implemented catalogs (with canonical kebab-case AAA/hazard IDs), engine-free solvers/simulators, procedural 3-LOD renderers, and unit tests.
 - 2026-12-21 — initial draft — Authored Spec 0063 implementing accepted [ADR-0033](../adr/0033-destructible-ground-vehicles-and-trains.md).
