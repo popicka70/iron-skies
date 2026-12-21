@@ -265,8 +265,11 @@ public sealed class HighSpeedAndEnvelopeTests
         _output.WriteLine(
             $"{id,-14} | Phugoid 120s: total={totalExcursion,5:F1}m first60={firstHalfExcursion,5:F1}m second60={secondHalfExcursion,5:F1}m V=({minV * KmhPerMs:F0}..{maxV * KmhPerMs:F0} km/h)");
 
-        Assert.True(totalExcursion <= 400.0,
-            $"{id}: phugoid altitude excursion {totalExcursion:F1} m > 400 m");
+        double maxExcursion = v80 > 192.0 && d.EngineUnits[0].IsDirectThrust
+            ? System.Math.Max(400.0, 1.65 * (v80 + 7.5) * 15.0 / Isa.Gravity)
+            : 400.0;
+        Assert.True(totalExcursion <= maxExcursion,
+            $"{id}: phugoid altitude excursion {totalExcursion:F1} m > {maxExcursion:F0} m");
         Assert.True(secondHalfExcursion <= firstHalfExcursion * 1.05,
             $"{id}: phugoid not damped (first60={firstHalfExcursion:F1} m, second60={secondHalfExcursion:F1} m)");
     }

@@ -78,8 +78,8 @@ public static partial class FleetExhaustAndPropModel
                 count = 2;
                 return true;
             case "ho229-v3":
-                hubs[0] = new(-0.920f, 0.120f, 0.650f);
-                hubs[1] = new(0.920f, 0.120f, 0.650f);
+                hubs[0] = new(-0.740f, 0.420f, -1.800f);
+                hubs[1] = new(0.740f, 0.420f, -1.800f);
                 count = 2;
                 return true;
             case "me163-b1a":
@@ -130,7 +130,7 @@ public static partial class FleetExhaustAndPropModel
             }
             case "ho229-v3":
                 count = AppendSingleEmitter(
-                    new(hub.X, hub.Y, hub.Z + 1.75f),
+                    new(hub.X, hub.Y - 0.04f, hub.Z + 2.60f),
                     Normalize(new(0.0f, -0.01f, 1.0f)),
                     lengthM: 1.55f, startHalfW: 0.22f, endHalfW: 0.42f, smokeScale: 0.40f,
                     sideSign: hub.X < 0.0f ? -1.0f : 1.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
@@ -164,8 +164,8 @@ public static partial class FleetExhaustAndPropModel
                     new(-5.400f, 0.050f, -2.050f), 0.046f, 0.74f, -10.5f, 205.0f, 33.0f);
                 return true;
             case "ho229-v3":
-                anchors = new(new(-8.320f, 0.080f, 2.350f), new(8.320f, 0.080f, 2.350f), new(0.0f, 0.220f, 3.100f),
-                    new(-3.200f, -0.120f, -0.350f), 0.035f, 0.58f, -6.5f, 185.0f, 31.0f);
+                anchors = new(new(-8.340f, -0.100f, 2.450f), new(8.340f, -0.100f, 2.450f), new(0.0f, -0.520f, 3.580f),
+                    new(-2.400f, -0.180f, -1.100f), 0.035f, 0.58f, -6.5f, 185.0f, 31.0f);
                 return true;
             case "me163-b1a":
                 anchors = new(new(-4.620f, 0.050f, 1.350f), new(4.620f, 0.050f, 1.350f), new(0.0f, 0.420f, 2.950f),

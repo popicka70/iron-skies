@@ -30,6 +30,7 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly HashSet<string> JetAircraft = new(StringComparer.Ordinal)
     {
         "ar234-b2",
+        "ho229-v3",
         "me262-a1a",
     };
 
@@ -66,7 +67,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b", "wellington-bx",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3",
     };
 
     // Fleet-wide pilot-eye and panel life (engine-RPM vibration calibrated per airframe
@@ -77,7 +78,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b", "wellington-bx",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3",
     };
 
     public static bool UsesShowcaseCockpitLife(string aircraftId) =>
@@ -111,7 +112,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b", "wellington-bx",
+        "tempest-v", "typhoon-1b", "wellington-bx", "ho229-v3",
     };
 
     public static bool UsesShowcaseCombatFx(string aircraftId) =>
@@ -491,6 +492,7 @@ public sealed partial class AircraftVisual : Node3D
             "spitfire-mk14" => 9.96f,
             "ar234-b2" => 12.64f,
             "me262-a1a" => 10.535f,
+            "ho229-v3" => 7.15f,
             "p38j" => 11.53f,
             _ => 9.55f,
         };

@@ -59,6 +59,7 @@ public sealed partial class DamageDecals : Node3D
             "mosquito-fb6" => MosquitoFb6Anchors(),
             "ar234-b2" => Ar234Anchors(),
             "me262-a1a" => Me262Anchors(),
+            "ho229-v3" => Me262Anchors(),
             "p38j" => P38jAnchors(),
             "he111-h16" => He111Anchors(),
             "bf110-g4" => Bf110Anchors(),

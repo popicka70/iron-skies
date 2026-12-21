@@ -33,7 +33,7 @@ public sealed class MixtureLeaningTests
         "a20g", "b17g", "b24j", "b25j", "b26b", "c47", "ju52-3m",
     };
 
-    private static readonly string[] Jets = { "ar234-b2", "me262-a1a" };
+    private static readonly string[] Jets = { "ar234-b2", "ho229-v3", "me262-a1a" };
 
     [Fact]
     public void LegacyMode_MixtureLeaningDisabled_RemainsBinaryAndBitIdentical()

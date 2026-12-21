@@ -12,7 +12,7 @@ public class FleetExhaustAndPropTests
     [Fact]
     public void All26AircraftHaveFiniteProfilesMatchingEngineAndBladeCounts()
     {
-        Assert.Equal(31, FleetExhaustAndPropModel.All26Aircraft.Length);
+        Assert.Equal(32, FleetExhaustAndPropModel.All26Aircraft.Length);
 
         int propBlurEnabledCount = 0;
         int exhaustEnabledCount = 0;
@@ -99,7 +99,7 @@ public class FleetExhaustAndPropTests
         }
 
         Assert.Equal(29, propBlurEnabledCount);
-        Assert.Equal(31, exhaustEnabledCount);
+        Assert.Equal(32, exhaustEnabledCount);
     }
 
     [Fact]

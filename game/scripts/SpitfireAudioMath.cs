@@ -147,7 +147,7 @@ public static class SpitfireAudioMath
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16" or "hurricane-mk2b"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
-            or "spitfire-mk14" or "spitfire-mk2a" or "spitfire-mk9" or "tempest-v" or "typhoon-1b" or "wellington-bx" => true,
+            or "spitfire-mk14" or "spitfire-mk2a" or "spitfire-mk9" or "tempest-v" or "typhoon-1b" or "wellington-bx" or "ho229-v3" => true,
         _ => false,
     };
 
