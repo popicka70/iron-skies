@@ -176,10 +176,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
 
             // Model forward is -Z in Godot; heading 0 is North (-Z), clockwise yaw is -Y.
             float yawRad = (float)(-vessel.HeadingRad);
-            float pitchRad = (float)(vessel.PitchDeg * (Math.PI / 180.0));
-            float rollRad = (float)(vessel.RollDeg * (Math.PI / 180.0));
-
-            var basis = Basis.FromEuler(new Vector3(pitchRad, yawRad, rollRad));
+            var basis = ComputeVesselBasis(vessel.HeadingRad, vessel.PitchDeg, vessel.RollDeg);
             var scaledBasis = basis.ScaledLocal(new Vector3(
                 (float)spec.BeamM,
                 (float)(spec.FreeboardM + spec.DraftM),
@@ -465,6 +462,21 @@ void fragment() {
 """,
         },
     };
+
+    /// <summary>
+    /// Computes vessel world rotation in Godot right-handed space (+X east/starboard, +Y up, -Z north/bow).
+    /// Heading 0 faces North (-Z) with clockwise yaw (-Y). Positive <paramref name="pitchDeg"/> raises the
+    /// bow (+X rotation tilts -Z toward +Y). Positive <paramref name="rollDeg"/> is starboard list
+    /// (starboard +X drops toward -Y), which requires negative Z rotation (-rollRad) because RotZ(+theta)
+    /// lifts +X upward (port list).
+    /// </summary>
+    internal static Basis ComputeVesselBasis(double headingRad, double pitchDeg, double rollDeg)
+    {
+        float yawRad = (float)(-headingRad);
+        float pitchRad = (float)(pitchDeg * (Math.PI / 180.0));
+        float rollRad = (float)(rollDeg * (Math.PI / 180.0));
+        return Basis.FromEuler(new Vector3(pitchRad, yawRad, -rollRad));
+    }
 
     private static ShaderMaterial CreateOilMaterial() => new()
     {

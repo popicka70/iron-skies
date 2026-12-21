@@ -118,7 +118,10 @@ public sealed partial class RailDamageVisual : Node3D
                 graph.SampleEdge((int)adj[k].EdgeIndex, fromStart ? 2.0 : edge.LengthM - 2.0, out RailEdgeSample sample);
                 float dx = (float)(sample.EastM - node.EastM);
                 float dz = (float)(node.NorthM - sample.NorthM);
-                yaw = MathF.Atan2(-dz, dx);
+                // Local +X points along the track tangent into the tunnel (dark recess faces -X).
+                // In Godot right-handed space (+X east, +Y up, -Z north), RotY(yaw) maps +X to
+                // (cos(yaw), 0, -sin(yaw)), so matching (dx, dz) requires yaw = Atan2(-dz, dx).
+                yaw = ComputeTangentYaw(dx, -dz);
                 break;
             }
 
@@ -148,7 +151,8 @@ public sealed partial class RailDamageVisual : Node3D
             graph.SampleEdge(edgeIdx, cut.DistanceM, out RailEdgeSample sample);
             double y = ground.HeightAt(sample.EastM, sample.NorthM);
             Vector3 pos = ToRenderPos(sample.EastM, sample.NorthM, y, origin);
-            float yaw = MathF.Atan2((float)sample.TangentNorth, (float)sample.TangentEast);
+            // Matches RebuildPortals: local +X aligns with (TangentEast, 0, -TangentNorth).
+            float yaw = ComputeTangentYaw(sample.TangentEast, sample.TangentNorth);
             float scale = Math.Clamp((float)(cut.RadiusM / 4.5), 0.7f, 2.8f);
             var basis = Basis.FromEuler(new Vector3(0.0f, yaw, 0.0f)).Scaled(new Vector3(scale, 1.0f, scale));
             var xf = new Transform3D(basis, pos);
@@ -164,6 +168,13 @@ public sealed partial class RailDamageVisual : Node3D
         _cutCraterMultiMesh!.VisibleInstanceCount = written;
         _cutRailMultiMesh!.VisibleInstanceCount = written;
     }
+
+    /// <summary>
+    /// Returns Y-axis Euler yaw aligning local +X along horizontal world tangent (east, north)
+    /// in Godot right-handed space (+X east, +Y up, -Z north).
+    /// </summary>
+    internal static float ComputeTangentYaw(double tangentEast, double tangentNorth) =>
+        MathF.Atan2((float)tangentNorth, (float)tangentEast);
 
     internal static Vector3 ToRenderPos(double eastM, double northM, double elevM, RenderOrigin origin) =>
         new((float)(eastM - origin.East), (float)elevM, (float)(origin.North - northM));

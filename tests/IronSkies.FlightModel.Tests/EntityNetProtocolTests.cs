@@ -181,4 +181,59 @@ public sealed class EntityNetProtocolTests
         });
         Assert.Equal(0, alloc);
     }
+
+    [Fact]
+    public void InterestScheduler_UsesLiveTrainCarCountLookup()
+    {
+        var director = new WorldTrafficDirector(11UL, new MissionDate(1944, 6, 6), TrafficDensityPreset.Medium, maxActors: 8);
+        director.RegisterActor(new TrafficActorRecord
+        {
+            ActorId = 501UL,
+            RouteId = 7u,
+            EastMeters = 100.0,
+            NorthMeters = 0.0,
+            SpeedCmS = 900,
+            Domain = TrafficDomain.Rail,
+            AliveMask = 1,
+        });
+        director.RegisterActor(new TrafficActorRecord
+        {
+            ActorId = 502UL,
+            RouteId = 8u,
+            EastMeters = 200.0,
+            NorthMeters = 0.0,
+            SpeedCmS = 900,
+            Domain = TrafficDomain.Rail,
+            AliveMask = 1,
+        });
+
+        var scheduler = new EntityInterestScheduler(maxPeers: 2, maxActors: 8);
+        scheduler.RegisterPeer(0, 1L);
+        scheduler.UpdatePeerPose(0, 0.0, 0.0);
+        scheduler.SetTrainCarCountLookup(id => id == 501UL ? (byte)11 : (byte)0);
+
+        byte[] captured = new byte[EntityNetProtocol.MaxPacketBytes];
+        int capturedLen = 0;
+        scheduler.Tick(1.0, 0.1, director, (_, pkt) =>
+        {
+            pkt.CopyTo(captured);
+            capturedLen = pkt.Length;
+        });
+
+        Assert.True(capturedLen > EntityNetProtocol.BatchHeaderSize);
+        ReadOnlySpan<byte> readBuf = captured.AsSpan(0, capturedLen);
+        Assert.True(EntityNetProtocol.TryReadBatchHeader(readBuf, EntityNetProtocol.TypeEntityStateDelta, out _, out ushort count));
+        Assert.Equal(2, count);
+
+        int off = EntityNetProtocol.BatchHeaderSize;
+        Assert.True(EntityNetProtocol.TryDecodeDeltaEntry(readBuf, ref off, out byte dom1, out _, out _, out TrainConsistDelta t1, out _));
+        Assert.Equal(EntityNetProtocol.DomainTrain, dom1);
+        Assert.Equal(501u, t1.ActorId32);
+        Assert.Equal(11, t1.CarCount);
+
+        Assert.True(EntityNetProtocol.TryDecodeDeltaEntry(readBuf, ref off, out byte dom2, out _, out _, out TrainConsistDelta t2, out _));
+        Assert.Equal(EntityNetProtocol.DomainTrain, dom2);
+        Assert.Equal(502u, t2.ActorId32);
+        Assert.Equal(0, t2.CarCount);
+    }
 }
