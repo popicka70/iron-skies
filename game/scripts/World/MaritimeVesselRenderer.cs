@@ -249,13 +249,14 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             if ((movingWake || wake.BallastVentFoam || wake.RisingBubbles)
                 && _wakeMesh is not null && wakeCount < MaxActiveVessels)
             {
-                float wakeLen = Math.Max((float)spec.LengthM * 1.4f, (float)wake.LengthM);
-                float wakeWidth = (float)(spec.BeamM * 2.4 + wakeLen * Math.Tan(wake.HalfAngleRad) * 1.2)
-                    * (float)Math.Max(0.6, wake.WidthScale * 0.65);
+                // Start UV.y=0 right behind the bow stem (-0.46 L) so ~66% of the quad trails boldly astern.
+                float wakeLen = Math.Max((float)spec.LengthM * 2.8f, (float)wake.LengthM * 1.9f);
+                float wakeWidth = (float)(spec.BeamM * 1.6 + wakeLen * 0.72);
                 Basis wakeOrient = tangentBasis * Basis.FromEuler(new Vector3(0.0f, yawRad, 0.0f));
                 Basis wakeBasis = wakeOrient.ScaledLocal(new Vector3(wakeWidth, 1.0f, wakeLen));
-                Vector3 waterPos = pos + upAxis * (float)(vessel.WaterSurfaceM + 0.08 - vessel.ElevationM);
-                Vector3 wakeCenter = waterPos + wakeOrient.Z * (wakeLen * 0.35f);
+                Vector3 waterPos = pos + upAxis * (float)(vessel.WaterSurfaceM + 0.35 - vessel.ElevationM);
+                float bowToCenter = wakeLen * 0.5f - (float)spec.LengthM * 0.46f;
+                Vector3 wakeCenter = waterPos + wakeOrient.Z * bowToCenter;
                 _wakeMesh.SetInstanceTransform(wakeCount, new Transform3D(wakeBasis, wakeCenter));
                 _wakeMesh.SetInstanceCustomData(wakeCount, new Color(
                     (float)wake.Intensity01,
@@ -498,14 +499,22 @@ void vertex() { v_wake = INSTANCE_CUSTOM; }
 void fragment() {
     float x = abs(UV.x - 0.5) * 2.0;
     float y = clamp(UV.y, 0.0, 1.0);
-    float scroll = y * 14.0 - TIME * (2.6 + v_wake.g * 3.0);
-    float ripple = 0.78 + 0.22 * sin(scroll + x * 6.5) * (0.65 + 0.35 * cos(y * 9.0 - TIME * 1.9 + x * 11.0));
-    float arm = exp(-pow((x - y * 0.85) * 8.5, 2.0));
-    float center_foam = exp(-x * x * 14.0) * (1.0 - y * 0.6);
+    float strength = clamp(sqrt(max(v_wake.r, 0.0)) * 1.25, 0.0, 1.0);
+    float scroll = y * 24.0 - TIME * (3.2 + v_wake.g * 3.8);
+    float lacy = 0.72 + 0.28 * sin(scroll + x * 12.0) * (0.55 + 0.45 * cos(y * 17.0 - TIME * 2.3 + x * 19.0));
+    float arm_center = 0.04 + y * 0.82;
+    float arm_width = mix(0.055, 0.095, y);
+    float arm = exp(-pow((x - arm_center) / arm_width, 2.0));
+    float arm2 = exp(-pow((x - arm_center * 0.62) / (arm_width * 0.85), 2.0)) * 0.45;
+    float prop_env = smoothstep(0.18, 0.34, y) * pow(max(1.0 - y, 1e-4), 0.65);
+    float prop_core = exp(-pow(x / mix(0.08, 0.26, y), 2.0)) * prop_env;
+    float bow_collar = exp(-pow((y - 0.08) / 0.14, 2.0)) * exp(-pow((x - 0.06) / 0.05, 2.0));
+    float fade = smoothstep(0.0, 0.05, y) * smoothstep(1.0, 0.88, y) * pow(max(1.0 - y, 1e-4), 0.55);
+    float foam = (arm * 0.95 + arm2 * 0.50 + prop_core * 0.92 + bow_collar * 0.75) * lacy * fade * strength;
     float vent = v_wake.b * exp(-pow((y - 0.18) * 6.0, 2.0)) * exp(-x * x * 6.0);
     float bubbles = v_wake.a * exp(-pow((y - 0.15) * 5.0, 2.0)) * exp(-x * x * 9.0);
-    float alpha = clamp((arm * 0.72 + center_foam * 0.55) * ripple * (1.0 - y) * v_wake.r + vent * 0.85 + bubbles * 0.65, 0.0, 0.88);
-    ALBEDO = vec3(0.88, 0.93, 0.96);
+    float alpha = clamp(foam + vent * 0.85 + bubbles * 0.65, 0.0, 0.92);
+    ALBEDO = vec3(0.92, 0.95, 0.98);
     ALPHA = alpha;
 }
 """,
