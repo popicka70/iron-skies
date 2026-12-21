@@ -76,9 +76,10 @@ sympathetic ammo cook-offs, thermal BLEVE fireballs, physical secondary blasts, 
   - `TypeStrategicCascadeEvent = 40` (ENet **Channel 2**, unreliable, exact **`48 B`**:
     type `1 B` + version `1 B` + frameFlag `1 B` + cascadeKind `1 B` + `FacilityId 4 B` +
     `ComponentIndex 2 B` + `Seed 4 B` + `EquivalentTntKg 8 B` + `PosX/Y/Z 24 B` + `DurationDs 2 B`).
-- `game/assets/structures/hazard_properties.json` — 12 profiles: `AmmoDepot`, `AmmoFactory`,
-  `OilRefinery`, `FuelDepot`, `AirfieldPolDump`, `PowerStation`, `ChemicalPlant`,
-  `SyntheticFuelPlant`, `ReinforcedBunker`, `FlakTower`, `UBoatPen`, `IndustrialWarehouse`.
+- `game/assets/structures/hazard_properties.json` — 12 kebab-case JSON profiles (`AmmoDepot`..`IndustrialWarehouse`
+  in C# enum/prose): `ammo-depot`, `ammo-factory`, `oil-refinery`, `fuel-depot`,
+  `airfield-pol-dump`, `power-station`, `chemical-plant`, `synthetic-fuel-plant`,
+  `reinforced-bunker`, `flak-tower`, `u-boat-pen`, `industrial-warehouse`.
 - `game/assets/structures/strategic_facilities.json` — curated historical compounds with named
   child components (`Tank_01..12`, `CrackingTower`, `FillingHall`, `Magazine_01`, `TurbineHall`,
   `Bunker_01`, etc.) across Normandy, Ruhr, Channel coast, and Atlantic ports.
@@ -137,15 +138,15 @@ Entries are sorted ascending by `CanonicalId` on encode for `O(log N)` zero-allo
 ## Plan
 
 1. [x] Write Spec 0066 aligned with accepted ADR-0037.
-2. [ ] Author `game/assets/structures/hazard_properties.json` and `strategic_facilities.json`.
-3. [ ] Implement `HazardPropertyCatalog.cs`, `StrategicFacilityCatalog.cs`, `StrategicSidecarCodec.cs`,
+2. [x] Author `game/assets/structures/hazard_properties.json` and `strategic_facilities.json`.
+3. [x] Implement `HazardPropertyCatalog.cs`, `StrategicFacilityCatalog.cs`, `StrategicSidecarCodec.cs`,
    `StrategicHazardResolver.cs`, and `HazardNetProtocol.cs`.
-4. [ ] Implement `StrategicFacilityKit.cs` and `StrategicPlumeRenderer.cs` (`<= 32` plumes, `40 km`).
-5. [ ] Write `tests/IronSkies.FlightModel.Tests/StrategicHazardTests.cs` covering ammo cascades,
+4. [x] Implement `StrategicFacilityKit.cs` and `StrategicPlumeRenderer.cs` (`<= 32` plumes, `40 km`).
+5. [x] Write `tests/IronSkies.FlightModel.Tests/StrategicHazardTests.cs` covering ammo cascades,
    depth-4 cap, queue-256 cap, thermal spread & BLEVE delay, weather attenuation, cannon-vs-bunker
    exceptions, `ISSP` v1 round-trip & binary lookup, protocol round-trips, `outputMultiplier`,
    bit-for-bit determinism, and `0 B/tick` alloc.
-6. [ ] Run targeted verification suite and hand off to `@verifier`.
+6. [x] Run targeted verification suite and hand off to `@verifier`.
 
 ## Acceptance and verification
 
@@ -181,4 +182,5 @@ indexes `0066` in `docs/specs/README.md`).
 
 ## Changelog
 
+- 2026-12-21 — Phase 2 — Implemented kebab-case `hazard_properties.json` (`12` profiles), `strategic_facilities.json`, `HazardPropertyCatalog`, `StrategicFacilityCatalog`, `StrategicSidecarCodec`, `StrategicHazardResolver`, `HazardNetProtocol`, `StrategicFacilityKit`, `StrategicPlumeRenderer`, and `StrategicHazardTests`.
 - 2026-12-21 — initial draft — Spec 0066 written aligned with accepted ADR-0037.
