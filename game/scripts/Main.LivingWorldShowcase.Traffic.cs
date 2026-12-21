@@ -14,6 +14,9 @@ public partial class Main : Node3D
     private double _lwShowcaseLastTrackRebuildE;
     private double _lwShowcaseLastTrackRebuildN;
     private bool _lwShowcaseHasTrackRebuild;
+    private bool _lwShowcaseHasTerrainFocus;
+    private double _lwShowcaseTerrainFocusE;
+    private double _lwShowcaseTerrainFocusN;
 
     private void ResetShowcaseTrainCameraLock()
     {
@@ -26,6 +29,7 @@ public partial class Main : Node3D
         _lwShowcaseLoggedTrainId = 0;
         _lwShowcaseCamInit = false;
         _lwShowcaseHasTrackRebuild = false;
+        _lwShowcaseHasTerrainFocus = false;
     }
 
     private bool TryComputeConvoyShowcaseCamera(
@@ -372,6 +376,9 @@ public partial class Main : Node3D
         double lookN = 0.60 * loco.WorldPosition.Y + 0.40 * rearCar.WorldPosition.Y;
         double lookZ = 0.60 * loco.WorldPosition.Z + 0.40 * rearCar.WorldPosition.Z
             + RailDamageVisual.RailheadHeightM + (wantParked ? 2.4 : 2.8);
+        _lwShowcaseHasTerrainFocus = true;
+        _lwShowcaseTerrainFocusE = lookE;
+        _lwShowcaseTerrainFocusN = lookN;
 
         double yaw = loco.YawRad;
         double fwdE = Math.Cos(yaw);
@@ -397,6 +404,7 @@ public partial class Main : Node3D
         if (_lwShowcaseLoggedTrainId != consist.ConsistId)
         {
             _lwShowcaseLoggedTrainId = consist.ConsistId;
+            _terrain?.SetFocus(new Vector3((float)lookE, 0.0f, (float)-lookN), immediatePatches: true);
             GD.Print($"[living-world-showcase] {_lwShowcaseScenario} tracking real train id={consist.ConsistId} " +
                      $"parked={consist.IsParked} cars={consist.CarCount} spd={consist.SpeedMs:F2}m/s " +
                      $"E={loco.WorldPosition.X:F0} N={loco.WorldPosition.Y:F0} Z={loco.WorldPosition.Z:F1}m");
