@@ -1,7 +1,7 @@
 # 0011 — Aircraft roster: all major European-theatre types
 
 **Status:** proposed (systems S1–S2 and wave 1 may start once spec 0006's follow-ups merge)
-**Updated:** 2026-12-20
+**Updated:** 2026-12-21
 **Area:** flight-model, rendering, art, tools
 
 ## Goal
@@ -124,6 +124,19 @@ Column 7 stays open for the owner's look.
 | W3-10 | `beaufighter-tfx` | Bristol Beaufighter TF.X | Allied | strike fighter | B | | | | | | | | | S1, S5 (torpedo/RP) |
 | W3-11 | `sm79` | Savoia-Marchetti SM.79 | Axis (Italy) | bomber | B | | | | | | | | | three engines; S1, S2 |
 | W3-12 | `he177` | Heinkel He 177 A-5 | Axis | heavy bomber | B | | | | | | | | | coupled engines; S1, S2 |
+
+### Wave 3B — Vetted 3D expansion & propulsion additions (2026-12-21, 33 flyable aircraft total + Admiralty V-class Destroyer)
+
+| # | Id | Aircraft | Side | Role | Tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| W3B-01 | `bf109-f2` | Messerschmitt Bf 109 F-2 | Axis | fighter | A | x | x | x | x | x | x | x | x | CC BY 4.0 `GRIP420` base mesh + Protected ADR-0015 4K PBR/hero cockpit (`0213f829`); DB 601N, MG 151/15, LOD0 45,352 tris, 0 cockpit defects, takeoff golden `778.0 m`. |
+| W3B-02 | `spitfire-mk2a` | Supermarine Spitfire Mk IIa | Allied | fighter | A | x | x | x | x | x | x | x | x | CC BY 4.0 `barking_dogo` base mesh + Protected ADR-0015 BoB camo/hero cockpit (`20a722c6`); Merlin XII, 8× .303, `wave3_builder_lib.py` / `FleetExhaustAndPropModel.Wave3.cs`, 0 cockpit defects, takeoff golden `618.0 m`. |
+| W3B-03 | `hurricane-mk2b` | Hawker Hurricane Mk IIb | Allied | fighter-bomber | A | x | x | x | x | x | x | x | x | CC BY 4.0 `nicefilms.ua` base mesh (Mk IIc cannons stripped) + Protected ADR-0015 PBR/hero cockpit (`0d732f8f`); Merlin XX, 12× .303 Hurribomber, `wave3_cockpit_lib.py`, 0 cockpit defects, takeoff golden `749.0 m`. |
+| W3B-04 | `wellington-bx` | Vickers Wellington B Mk X | Allied | medium bomber | A | x | x | x | x | x | x | x | x | CC0 1.0 `mgg8` base mesh (radial cylinders separated, static bay doors stripped) + Protected ADR-0015 PBR/hero cockpit (`818a3359`); 2× Hercules XVI, LOD0 46,346 tris, 0 cockpit defects, takeoff golden `953.0 m`. |
+| W3B-05 | `ho229-v3` | Horten Ho 229 V3 | Axis | jet flying wing | A | x | x | x | x | x | x | x | x | CC BY 4.0 `vit4ce` base mesh (canopy inner shells deduplicated, beaver-tail rudder restored) + Protected ADR-0015 RLM 81/82 splinter / plywood PBR & `Fit.Me262` hero cockpit (`36136543`); 2× Jumo 004B, 2× MK 103, `2xsc500`, LOD0 36,052 tris, rake `66.3°`, 0 cockpit defects, takeoff golden `823.0 m`. |
+| W3B-06 | `me163-b1a` | Messerschmitt Me 163 B-1a Komet | Axis | rocket interceptor | A | x | x | x | x | x | x | x | x | CC BY 4.0 `vonBerlichingen` base mesh (Catmull-Clark smoothed hull/wings, procedural bubble canopy + jettisonable takeoff dolly) + Protected ADR-0015 JG 400 `"White 14"` PBR & `Fit.Bf109K4` hero cockpit (`f3bff45a`); Walter HWK 109-509A-2 `RocketEngineModel` (`16.7 kN`, `4.46 kg/s`), 2× MK 108, LOD0 23,170 tris, rake `54.6°`, 0 cockpit defects, takeoff golden `1141.0 m`. |
+
+**Naval vessel addition (non-aircraft):** `game/assets/vehicles/vessels/destroyer-v-class.glb` (`5044b3d2`, 4,924 tris, Protected ADR-0015 procedural Admiralty V-class Destroyer replacing the rejected World of Warships rip; rendered via `MaritimeVesselRenderer.ModelLoader.cs` with sRGB→linear vertex colour conversion).
 
 ### Static and background (tier C, any time)
 

@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-20
+updated: 2026-12-21
 covers:
   - "*"
 related_adrs:
@@ -78,6 +78,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Pan-European WW2 multilingual UI & ATC/radio ([ADR-0029](../adr/0029-multilingual-localization-and-radio-comms.md), [Spec 0060](../specs/0060-multilingual-european-localization-and-atc-comms.md), owner 2026-12-20):** Support all 29 European WW2 languages (including `en`, `de`, `fr`, `pl`, `cs`, `sk`, `hu`, `it`, `ru`, `fi`, plus remaining theatre languages) with persisted `[general] language` and independent persisted `[general] radio_language` (`"auto"` follows UI) covering all game dialogs and future ATC/tactical radio communications, while keeping canonical English IDs/CLI flags stable.
 - **README images must always be `.jpg` (owner 2026-12-20):** Always use `.jpg` images in `README.md` (converting non-JPEG assets such as the top icon to `.jpg` variants under `docs/media/readme/`) because some external websites only support JPEG.
 - **Frequent modular releases & mandatory LLM feedback persistence (owner 2026-12-20):** Follow [`.opencode/skills/release-publish/SKILL.md`](../../.opencode/skills/release-publish/SKILL.md) for frequent app releases (reuse `world-pck-*` whenever `game/assets/terrain/` is unchanged; existing installers auto-discover new `v*` releases and `world-packs.json` dynamically). At the end of every task, proactively reflect on owner requests, corrections, and recurring workflow questions and persist durable updates into `AGENTS.md`, `docs/wiki/*.md`, or `.opencode/skills/` so instructions improve automatically across sessions.
+- **Forensic 3D model vetting & vertex-colour linearity (2026-12-21):** Inspect every user-supplied or downloaded 3D model before ingesting it: reject ripped game assets (World of Warships, War Thunder), SketchUp 3D Warehouse re-uploads (`"Not my model."`), and GPL/FlightGear sources even when mislabelled CC0/CC BY on Sketchfab, log exclusions in `art/reference-models/README.md`, and substitute a 100% original procedural ADR-0015 asset where needed (e.g. `destroyer-v-class.glb`). When rendering vertex-coloured GLB meshes in Godot (`MaritimeVesselRenderer.ModelLoader.cs`), convert sRGB vertex colours to linear (`SrgbToLinear()`) so hulls do not render washed out.
 
 ## Key Entry Points
 

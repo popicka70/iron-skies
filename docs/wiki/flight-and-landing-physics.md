@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-20
+updated: 2026-12-21
 covers:
   - "src/IronSkies.FlightModel/Dynamics/**"
   - "src/IronSkies.FlightModel/Aero/**"
@@ -43,7 +43,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 ## Non-Negotiable Invariants
 
 - **Engine-free & deterministic core:** `src/IronSkies.FlightModel` never references Godot. Inside `AircraftSimulator.Step`, **zero allocations**, fixed `1/240 s` timestep, **no `float`**, **no `System.Math` transcendentals** (`Sin/Cos/Atan2/Exp/Log/Pow` must go through `DeterministicMath`), no FMA, and deterministic iteration order.
-- **No weakening goldens:** Physics or aero edits must preserve or deliberately re-verify all 27 takeoff goldens (`tests/data/takeoff_goldens.json`), `--mission-test`, `--formation-test`, `--strike-test`, `--gunner-test`, and `FleetEnvelopeTests`.
+- **No weakening goldens:** Physics or aero edits must preserve or deliberately re-verify all 33 takeoff goldens (`tests/data/takeoff_goldens.json`), `--mission-test`, `--formation-test`, `--strike-test`, `--gunner-test`, and `FleetEnvelopeTests`.
 - **AI flies by the player's rules (spec 0036):** AI pilots act only through `Controls` on the real `AircraftSimulator`; `PilotPerception` is enabled **by default** for AI bandits (`--no-ai-senses` opts out for A/B) so they act only on what they have seen (view/blind sectors + optional `CanopyVisibility` per `aircraft.json`, sun glare, `CloudSlabLineOfSight`, reaction delay, noise, memory). G physiology is one shared integrator, `Ai/PilotGPhysiology` (player overlay and AI) — never fork its thresholds. Perception randomness is seeded `DeterministicRandom`, a fixed 25 draws per update. RL training (`tools/ai_training/`) stays strictly outside `IronSkies.FlightModel` and `IronSkies.Game`.
 - **Inertial translational integration (ADR-0018):** Integrate velocity in the inertial world frame rather than pre-step body `-omega x v` projection, eliminating upward catapult spikes during hard turns and gear springback.
 
@@ -61,6 +61,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
   - `AirframeDamageState` tracks 32 hierarchical parts, fuel leaks/fires, and coolant/oil thermal seizure; `IsIntact` short-circuits intact aircraft so normal flight stays bit-identical.
   - All 26 `aircraft.json` declare sourced `vneIasMs`, `criticalMachLimit`, `limitLoadPositiveG/NegativeG`, `vfeFlapsMs`, `vleGearMs`. Synthetic wind-tunnel high-speed probes running bombers past `V_ne` set `StructuralEnvelopeEnabled = false`; MP clients set `AllowIrreversibleStructuralFailure = false` so only the server detaches wings.
 - **Intervalometer train & WW2 bombing physics (specs 0054, 0061; ADR-0030):** `StoreSystem.cs` (`partial`, `ReleaseMode.Train`, clamped `[0.10, 2.50] s`) pairs with `StoreSystem.Bombing.cs` for air-relative wind drag (`v_rel = v - v_wind`, default `Vec3.Zero` preserves legacy drops), selectable `BombFuzeMode` (`Auto`/`Safe`/`Instant`/`ShortDelay`/`LowLevel`/`Skip`), arming vane (`armingVaneMinSeconds`, default `0.0 s`), and water-skip ricochet (`<= 12°` graze, `>= 75 m/s` horizontal, up to `3` bounces, `0.76` tangential / `0.42` normal). `BombsightModel.Solve` integrates the exact same `Isa.Sample` + `StoreDefinition` + wind equations via zero-alloc RK2 (`dt = 0.05 s`, max `2,400` steps; `0.250 m` error from `6,000 m` with `15 m/s` crosswind, `0 B/step`). `BombBayState` couples door drag (`OpenFraction * BayOpenDragAreaM2`) and blocks `Internal` normal release below `0.90` (external stations bypass); `DiveBrakeState` models `ju88-a4` perforated dive brakes + *Sturzflugautomatik* `4.2 g` pull-out; `BombingAutopilot` (`C1`, `KurssteuerungK4u`, `PatinPds`, `VirtualPilotPdi`, `LevelHold`) drives real PD `Controls` with immediate `15%` stick breakout. `stores.json` keeps all `27` original IDs physics-preserved verbatim plus `12` additive WW2 IDs (`39` total); all `27` aircraft carry `bombing.json` (`25` bomb-capable + unarmed `c47`/`p47b`).
+- **Liquid-bipropellant rocket propulsion (`RocketEngineModel`, 2026-12-21):** `engines[].type: "rocket"` (`EngineDefinition.IsRocket`, `IsDirectThrust => IsJet || IsRocket`, `engineSound.layout: "rocket"`, `ExhaustTopology.RocketPlume`) implements deterministic, zero-alloc thrust with `rocketMinThrustFraction`, `rocketCutoffThrottle`, `rocketVacuumThrustGain` (thrust rises with altitude pressure drop), and `rocketLagSeconds` (`EngineDefinition.Validate` still expects positive `maxManifoldPressureInHg` nominal gauge ceiling, e.g. `30`). For high-speed direct-thrust types (`v80 > 192 m/s`), `HighSpeedAndEnvelopeTests` scales the phugoid altitude-excursion bound proportionally to the `vTrim + 15 m/s` kinetic-energy impulse (`1.65 * (v80 + 7.5) * 15 / g`), and holds `FuelKg`/`MassKg` constant inside `MeasurePhugoid120s` for `IsRocket` only so the ~8%/2 min propellant burn does not mask aerodynamic phugoid damping.
 
 ## Key Entry Points
 
@@ -74,6 +75,6 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 
 ## Verification
 
-- `dotnet test` (all flight, envelope, landing, bombing, and 0-byte `Step` allocation tests; `3,120 / 3,120 PASS` on `feature/0061-ww2-bombing`)
+- `dotnet test` (all flight, envelope, landing, rocket, bombing, and 0-byte `Step` allocation tests; `3,376 / 3,376 PASS` on `feature/new-aircraft-and-v-class-destroyer`)
 - `python3 tools/check_takeoffs.py`, `godot --headless --path game -- --bombing-test` (`4/4 PASS`: `level-b17g`, `dive-ju88`, `skip-a20g`, `interlock`), and full `./tools/run_gates.sh` (runs on merged `main` after Spec 0061 closure)
 - Spec 0012 / 0023 / 0061 data changes always re-verify `--strike-test` (`hits=3/3`) and `--gunner-test`, not just takeoffs.
