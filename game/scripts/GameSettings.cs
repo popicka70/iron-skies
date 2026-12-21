@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Godot;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Traffic;
 using IronSkies.Game.World;
 
 namespace IronSkies.Game;
@@ -47,6 +48,8 @@ public static class GameSettings
     public static string Language { get; set; } = LocalizationCatalog.CanonicalLocaleCode;
     /// <summary>Radio / ATC communications language (<c>"auto"</c> follows UI <see cref="Language"/>).</summary>
     public static string RadioLanguage { get; set; } = RadioCommsLanguageResolver.FollowUiToken;
+    /// <summary>Continental AI road/rail/maritime/air traffic density preset (ADR-0036 / Spec 0068).</summary>
+    public static TrafficDensityPreset TrafficDensity { get; set; } = TrafficDensityPreset.Medium;
     public static GraphicsQualityPreset GraphicsQuality { get; set; } = GraphicsQualityModel.DefaultPreset;
     /// <summary>Anti-aliasing technique; <c>Auto</c> follows the quality preset (spec 0037).</summary>
     public static GraphicsAntiAliasingSetting AntiAliasing { get; set; } =
@@ -123,6 +126,7 @@ public static class GameSettings
         string savedRadioLanguage = (string)config.GetValue(
             "general", "radio_language", RadioCommsLanguageResolver.FollowUiToken);
         RadioLanguage = RadioCommsLanguageResolver.NormalizeSetting(savedRadioLanguage);
+        TrafficDensity = ParseTrafficDensity((string)config.GetValue("general", "traffic_density", "medium"));
         string qualityRaw = (string)config.GetValue(
             "graphics", "graphics_quality",
             GraphicsQualityModel.ToConfigString(GraphicsQualityModel.DefaultPreset));
@@ -173,6 +177,7 @@ public static class GameSettings
         config.SetValue("hud", "hud_high_contrast", HudHighContrast);
         config.SetValue("general", "language", LocalizationCatalog.NormalizeOrDefault(Language));
         config.SetValue("general", "radio_language", RadioCommsLanguageResolver.NormalizeSetting(RadioLanguage));
+        config.SetValue("general", "traffic_density", ToConfigString(TrafficDensity));
         config.SetValue("graphics", "graphics_quality",
             GraphicsQualityModel.ToConfigString(GraphicsQuality));
         config.SetValue("graphics", "anti_aliasing",
@@ -225,6 +230,10 @@ public static class GameSettings
             else if (arg == "--radio-lang" && i + 1 < args.Length)
             {
                 RadioLanguage = RadioCommsLanguageResolver.NormalizeSetting(args[++i]);
+            }
+            else if (arg == "--traffic-density" && i + 1 < args.Length)
+            {
+                TrafficDensity = ParseTrafficDensity(args[++i]);
             }
             else if (arg == "--quality" && i + 1 < args.Length)
             {
@@ -339,6 +348,22 @@ public static class GameSettings
             }
         }
     }
+
+    public static string ToConfigString(TrafficDensityPreset preset) => preset switch
+    {
+        TrafficDensityPreset.Off => "off",
+        TrafficDensityPreset.Low => "low",
+        TrafficDensityPreset.High => "high",
+        _ => "medium",
+    };
+
+    public static TrafficDensityPreset ParseTrafficDensity(string? raw) => (raw ?? "").Trim().ToLowerInvariant() switch
+    {
+        "off" or "none" or "0" => TrafficDensityPreset.Off,
+        "low" or "1" => TrafficDensityPreset.Low,
+        "high" or "3" => TrafficDensityPreset.High,
+        _ => TrafficDensityPreset.Medium,
+    };
 
     public static void ApplyAudio()
     {

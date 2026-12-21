@@ -258,9 +258,22 @@ public static class RailNetworkCodec
             throw new InvalidDataException("ISRN CSR offset count mismatch.");
         }
 
+        long minRequired = HeaderBytes
+            + (long)nodeCount * NodeBytes
+            + (long)edgeCount * EdgeBytes
+            + (long)vertexCount * VertexBytes
+            + (long)yardCount * YardHeaderBytes
+            + (long)csrOffsetCount * sizeof(uint)
+            + (long)csrRefCount * CsrRefBytes;
+        if (minRequired > p.Length)
+        {
+            throw new InvalidDataException($"ISRN payload truncated: need at least {minRequired} bytes, got {p.Length}.");
+        }
+
         var nodes = new RailNode[nodeCount];
         for (int i = 0; i < nodes.Length; i++)
         {
+            EnsureRemaining(p.Length, pos, NodeBytes, "node record");
             ulong nodeId = BinaryPrimitives.ReadUInt64LittleEndian(p.Slice(pos, 8)); pos += 8;
             double east = BinaryPrimitives.ReadDoubleLittleEndian(p.Slice(pos, 8)); pos += 8;
             double north = BinaryPrimitives.ReadDoubleLittleEndian(p.Slice(pos, 8)); pos += 8;
@@ -275,6 +288,7 @@ public static class RailNetworkCodec
         var edges = new RailEdge[edgeCount];
         for (int i = 0; i < edges.Length; i++)
         {
+            EnsureRemaining(p.Length, pos, EdgeBytes, "edge record");
             ulong edgeId = BinaryPrimitives.ReadUInt64LittleEndian(p.Slice(pos, 8)); pos += 8;
             uint startIdx = BinaryPrimitives.ReadUInt32LittleEndian(p.Slice(pos, 4)); pos += 4;
             uint endIdx = BinaryPrimitives.ReadUInt32LittleEndian(p.Slice(pos, 4)); pos += 4;
@@ -300,12 +314,14 @@ public static class RailNetworkCodec
         }
 
         int vertexStart = pos;
+        long vertexBytes = (long)vertexCount * VertexBytes;
+        EnsureRemaining(p.Length, vertexStart, vertexBytes, "vertex array");
         var vertEast = new double[vertexCount];
         var vertNorth = new double[vertexCount];
         for (int i = 0; i < edges.Length; i++)
         {
             ref readonly RailEdge e = ref edges[i];
-            if (e.FirstVertexIndex + e.VertexCount > vertexCount)
+            if ((ulong)e.FirstVertexIndex + e.VertexCount > vertexCount)
             {
                 throw new InvalidDataException($"Edge {e.EdgeId} vertex range out of bounds.");
             }
@@ -322,10 +338,11 @@ public static class RailNetworkCodec
             }
         }
 
-        pos = vertexStart + (int)vertexCount * VertexBytes;
+        pos = vertexStart + (int)vertexBytes;
         var yards = new RailYardRecord[yardCount];
         for (int i = 0; i < yards.Length; i++)
         {
+            EnsureRemaining(p.Length, pos, YardHeaderBytes, "yard header");
             ulong yardId = BinaryPrimitives.ReadUInt64LittleEndian(p.Slice(pos, 8)); pos += 8;
             uint anchor = BinaryPrimitives.ReadUInt32LittleEndian(p.Slice(pos, 4)); pos += 4;
             double east = BinaryPrimitives.ReadDoubleLittleEndian(p.Slice(pos, 8)); pos += 8;
@@ -335,22 +352,30 @@ public static class RailNetworkCodec
             var kind = (RailYardKind)p[pos++];
             byte nameLen = p[pos++];
             pos += 2; // reserved
+            EnsureRemaining(p.Length, pos, nameLen, "yard name");
             string name = nameLen > 0 ? Encoding.UTF8.GetString(p.Slice(pos, nameLen)) : string.Empty;
             pos += nameLen;
             yards[i] = new RailYardRecord(yardId, anchor, east, north, sidings, capacity, kind, name);
         }
 
+        EnsureRemaining(p.Length, pos, (long)csrOffsetCount * sizeof(uint), "CSR offsets");
         var csrOffsets = new uint[csrOffsetCount];
         for (int i = 0; i < csrOffsets.Length; i++)
         {
             csrOffsets[i] = BinaryPrimitives.ReadUInt32LittleEndian(p.Slice(pos, 4)); pos += 4;
         }
 
+        EnsureRemaining(p.Length, pos, (long)csrRefCount * CsrRefBytes, "CSR edge refs");
         var csrRefs = new RailCsrEdgeRef[csrRefCount];
         for (int i = 0; i < csrRefs.Length; i++)
         {
             uint ei = BinaryPrimitives.ReadUInt32LittleEndian(p.Slice(pos, 4)); pos += 4;
             uint ni = BinaryPrimitives.ReadUInt32LittleEndian(p.Slice(pos, 4)); pos += 4;
+            if (ei >= edgeCount || ni >= nodeCount)
+            {
+                throw new InvalidDataException($"CSR ref ({ei}, {ni}) out of bounds.");
+            }
+
             csrRefs[i] = new RailCsrEdgeRef(ei, ni);
         }
 
@@ -365,6 +390,15 @@ public static class RailNetworkCodec
             CsrEdgeRefs = csrRefs,
             SourcePinFingerprint = fingerprint,
         };
+    }
+
+    private static void EnsureRemaining(int totalLength, int offset, long bytesNeeded, string section)
+    {
+        if (bytesNeeded < 0 || offset < 0 || offset > totalLength || totalLength - offset < bytesNeeded)
+        {
+            throw new InvalidDataException(
+                $"ISRN truncated while reading {section} (offset={offset}, need={bytesNeeded}, len={totalLength}).");
+        }
     }
 
     private static long RoundNearest(double value) =>

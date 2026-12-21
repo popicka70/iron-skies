@@ -241,5 +241,6 @@ Required test assertions:
 
 ## Changelog
 
+- 2026-12-21 — Wave 2 runtime-wiring — Fixed starboard `ListRollDeg > 0` sign in `MaritimeVesselRenderer.ComputeVesselBasis` (`-rollRad` in Godot right-handed space), wired `NavigableWaterQuery`/`MaritimeVesselRenderer`/blast shocks into `Main.LivingWorld.cs`, and added dive/sink/attitude verification in `--living-world-test`. GPU coastal showcase captures remain deferred.
 - 2026-12-21 — initial draft — Merged accepted ADRs 0031–0037 (`c91d8a46`) and wrote Spec 0064 covering data schema, hydrostatics, damage/crash-dive formulas, budgets, and test plan.
 - 2026-12-21 — Phase 2 — Aligned `deckAaaMountIds` and `hazardProfileId` to canonical kebab-case IDs (`flak-38-20mm`, `flak-37mm`, `flakvierling-20mm`, `flak-88-36`, `flak-105-39`, `qf-4in`, `oerlikon-20mm`, `bofors-40mm`; `ammo-depot`, `fuel-depot`). Implemented catalog, engine-free water/sim/damage models, Godot `NavigableWaterQuery` + `MaritimeVesselRenderer`, and `MaritimeVesselTests`.

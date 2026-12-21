@@ -7,6 +7,7 @@ using Godot;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
+using IronSkies.FlightModel.Traffic;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
@@ -634,6 +635,36 @@ public sealed partial class Launcher : Control
             LocalizationService.SetRadioLanguage(GameSettings.RadioLanguage);
         };
         radioLanguageRow.AddChild(_radioLanguageOption);
+
+        // Row 7c: Living world traffic density (ADR-0036 / Spec 0068)
+        var trafficRow = new HBoxContainer();
+        trafficRow.AddThemeConstantOverride("separation", 16);
+        content.AddChild(trafficRow);
+
+        _settingsTrafficDensityLabel = new Label
+        {
+            Text = LocalizationService.Tr("settings.traffic_density"),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            CustomMinimumSize = new Vector2(120.0f, 0.0f),
+        };
+        RegisterFontScale(_settingsTrafficDensityLabel, 13);
+        trafficRow.AddChild(_settingsTrafficDensityLabel);
+
+        _trafficDensityOption = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(0.0f, 30.0f),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_trafficDensityOption, 14);
+        PopulateTrafficDensityOptions();
+        _trafficDensityOption.ItemSelected += index =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.TrafficDensity =
+                (TrafficDensityPreset)_trafficDensityOption.GetItemMetadata((int)index).AsInt32();
+            GameSettings.Save();
+        };
+        trafficRow.AddChild(_trafficDensityOption);
     }
 
     private void BuildSettingsDiagnosticsAndBindingsSection(VBoxContainer content)
@@ -753,6 +784,7 @@ public sealed partial class Launcher : Control
             _highContrastCheck,
             _languageOption,
             _radioLanguageOption,
+            _trafficDensityOption,
             _crashReportingCheck,
             _exportDiagnosticButton,
             _settingsHotasButton,
@@ -808,7 +840,7 @@ public sealed partial class Launcher : Control
         _settingsKeysButton.FocusNeighborBottom = _settingsBackButton.GetPath();
 
         _autoUpdateCheck.FocusMode = FocusModeEnum.All;
-        _autoUpdateCheck.FocusNeighborTop = _radioLanguageOption.GetPath();
+        _autoUpdateCheck.FocusNeighborTop = _trafficDensityOption.GetPath();
         _autoUpdateCheck.FocusNeighborBottom = _exportDiagnosticButton.GetPath();
     }
 
@@ -851,6 +883,7 @@ public sealed partial class Launcher : Control
             _uiTextScaleValueLabel.Text = $"{Mathf.RoundToInt(GameSettings.UiTextScale * 100.0f)}%";
             SelectLanguageOption(LocalizationService.CurrentLanguage);
             SelectRadioLanguageOption(GameSettings.RadioLanguage);
+            _trafficDensityOption.Selected = (int)GameSettings.TrafficDensity;
             _crashReportingCheck.ButtonPressed = GameSettings.CrashReportingEnabled;
             _autoUpdateCheck.ButtonPressed = GameSettings.AutoUpdateCheckEnabled;
             _diagnosticStatusLabel.Text = "";

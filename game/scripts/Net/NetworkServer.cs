@@ -240,7 +240,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _accessControl = accessControl ?? new NetAccessControl();
 
         var peer = new ENetMultiplayerPeer();
-        Error error = peer.CreateServer(port, MaxPlayers);
+        Error error = peer.CreateServer(port, MaxPlayers, LivingWorldChannelCount);
         if (error != Error.Ok)
         {
             GD.PushError($"Could not listen on port {port}: {error}");
@@ -277,8 +277,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         if (registryConfig is not null)
         {
             _registryReporter = new ServerRegistryReporter(registryConfig);
-            _registryReporter.Start();
-        }
+            _registryReporter.Start(); } InitLivingWorld();
     }
 
     public override void _ExitTree()
@@ -904,7 +903,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _pending.Remove(peerId);
         _disconnectAt.Remove(peerId);
 
-        if (!RemovePeer(peerId, out ServerPlayer? player) || player is null)
+        OnPeerDisconnectedLivingWorld(peerId); if (!RemovePeer(peerId, out ServerPlayer? player) || player is null)
         {
             return;
         }
@@ -1057,7 +1056,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             return;
         }
 
-        if (TryHandleBombingPacket(player, packet)) return;
+        if (TryHandleBombingPacket(player, packet) || TryHandleLivingWorldPacket(peerId, packet)) return;
         if (!NetProtocol.TryDecodeInputBrakes(packet, out NetControlFrame frame))
         {
             return;
@@ -1553,7 +1552,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
 
         var wire = NetStructureDetonation.FromEvent(in det, IsGlobe);
-        _destructionScheduler.BroadcastDetonation(in wire, localE, localN, SendDestructionPacket);
+        _destructionScheduler.BroadcastDetonation(in wire, localE, localN, SendDestructionPacket); ForwardLivingWorldDetonation(in det);
 
         if (DestructionNetTest)
         {
@@ -1589,7 +1588,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             _simStep / 240.0,
             NetworkTick * DestructionTickInterval,
             _destructionState,
-            SendDestructionPacket);
+            SendDestructionPacket); TickLivingWorldSync();
     }
 
     private void Broadcast()

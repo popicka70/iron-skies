@@ -256,4 +256,28 @@ public sealed class RailNetworkTests
         Assert.Equal(RailCutPacketKind.Ack, ackHeader.Kind);
         Assert.Equal(42u, ackHeader.Revision);
     }
+
+    [Fact]
+    public void RailNetworkCodec_RejectsTruncatedAndCorruptedPayloads()
+    {
+        byte[] encoded = RailNetworkCodec.Encode(BuildFixtureData(), compress: false);
+
+        // Truncate right in the middle of the yard / CSR section.
+        Assert.Throws<System.IO.InvalidDataException>(() => RailNetworkCodec.Decode(encoded.AsSpan(0, encoded.Length - 1)));
+
+        // Corrupt expected uncompressed length smaller than header-declared table sizes.
+        byte[] badHeader = (byte[])encoded.Clone();
+        // Overwrite yard count at payload offset 12 (envelope 12 + 3*4).
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(badHeader.AsSpan(12 + 12, 4), 10_000u);
+        Assert.Throws<System.IO.InvalidDataException>(() => RailNetworkCodec.Decode(badHeader));
+
+        // Corrupt yard name length beyond remaining payload bytes.
+        RailNetworkData withYard = BuildFixtureData();
+        byte[] yardEncoded = RailNetworkCodec.Encode(withYard, compress: false);
+        byte[] truncatedYard = (byte[])yardEncoded.Clone();
+        // Trim last byte and keep envelope expectedLen matching body length so inner bounds check triggers.
+        byte[] shorter = truncatedYard[..^1];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(shorter.AsSpan(8, 4), (uint)(shorter.Length - 12));
+        Assert.Throws<System.IO.InvalidDataException>(() => RailNetworkCodec.Decode(shorter));
+    }
 }

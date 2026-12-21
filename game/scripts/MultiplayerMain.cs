@@ -478,6 +478,8 @@ public sealed partial class MultiplayerMain : Node3D
                 MissionDatePacked = missionDate?.Packed ?? 0,
                 QuitAfterSeconds = quitAfterSec,
                 SessionSmokeMutate = sessionSmokeMutate,
+                DisableAaa = HasFlag("--no-aaa"),
+                TrafficDensity = GameSettings.TrafficDensity,
             };
             AddChild(_server);
             NetAccessControl? accessControl = LoadServerAccessControl();
@@ -547,6 +549,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.GunnerFireReceived += OnGunnerFire;
         _client.StructureCompatReceived += OnStructureCompat;
         _client.DestructionPacketReceived += OnDestructionPacket;
+        WireClientLivingWorldEvents();
         string? callsign = ReadOption("--callsign");
         _client.Start(_serverAddress, _port, password, _localType, callsign);
     }

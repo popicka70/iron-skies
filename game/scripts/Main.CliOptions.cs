@@ -133,6 +133,21 @@ public partial class Main : Node3D
             return false;
         }
 
+        if (HasUserFlag("--living-world-test"))
+        {
+            _quitAfterInit = true;
+            bool pass = false;
+            try
+            {
+                pass = RunLivingWorldTestSuite();
+            }
+            finally
+            {
+                GetTree().Quit(pass ? 0 : 1);
+            }
+            return false;
+        }
+
         return true;
     }
 

@@ -252,6 +252,7 @@ public partial class Main : Node3D
         }
 
         UpdateAudioFromScene(delta);
+        UpdateLivingWorldVisuals(delta);
     }
 
     private void UpdateWorldStreamerFocus()

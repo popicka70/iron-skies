@@ -49,6 +49,7 @@ public sealed class EntityInterestScheduler
     private readonly byte[] _packetScratch = new byte[EntityNetProtocol.MaxPacketBytes];
     private readonly int[] _candidateIndices;
     private readonly double[] _candidateDistSq;
+    private Func<ulong, byte>? _trainCarCountLookup;
 
     public EntityInterestScheduler(
         int maxPeers = 64,
@@ -77,6 +78,12 @@ public sealed class EntityInterestScheduler
     public double NominalBytesPerSecond => _nominalBytesPerSecond;
     public double BurstBytes => _burstBytes;
     public int MaxPeers => _maxPeers;
+
+    /// <summary>
+    /// Registers a zero-alloc cached delegate resolving live <c>TrainConsist.CarCount</c> by actor ID
+    /// for Channel 3 train delta encoding (defaults to 0 when unset or unattached).
+    /// </summary>
+    public void SetTrainCarCountLookup(Func<ulong, byte>? lookup) => _trainCarCountLookup = lookup;
 
     public void RegisterPeer(int peerSlot, long peerId)
     {
@@ -254,7 +261,7 @@ public sealed class EntityInterestScheduler
                 {
                     int actorIndex = _candidateIndices[cursor];
                     ref readonly TrafficActorRecord rec = ref director.GetActor(actorIndex);
-                    bool appended = AppendRecordDelta(in rec, buf, ref offset);
+                    bool appended = AppendRecordDelta(in rec, _trainCarCountLookup, buf, ref offset);
                     if (!appended)
                     {
                         break;
@@ -283,7 +290,11 @@ public sealed class EntityInterestScheduler
         return totalPackets;
     }
 
-    private static bool AppendRecordDelta(in TrafficActorRecord rec, Span<byte> buf, ref int offset)
+    private static bool AppendRecordDelta(
+        in TrafficActorRecord rec,
+        Func<ulong, byte>? trainCarCountLookup,
+        Span<byte> buf,
+        ref int offset)
     {
         uint id32 = unchecked((uint)rec.ActorId);
         int east = (int)DeterministicMath.Floor(rec.EastMeters + 0.5);
@@ -321,6 +332,7 @@ public sealed class EntityInterestScheduler
 
             case TrafficDomain.Rail:
             {
+                byte carCount = trainCarCountLookup is not null ? trainCarCountLookup(rec.ActorId) : (byte)0;
                 var d = new TrainConsistDelta
                 {
                     ActorId32 = id32,
@@ -328,7 +340,7 @@ public sealed class EntityInterestScheduler
                     ProgressDm = progDm,
                     SpeedCmS = speed,
                     Flags = (byte)rec.Flags,
-                    CarCount = 20,
+                    CarCount = carCount,
                     DamageMask48 = rec.DamageSummary,
                     CouplerAndBrake = 0,
                     PitchCdeg = 0,

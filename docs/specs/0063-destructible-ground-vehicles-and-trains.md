@@ -161,5 +161,6 @@ allocations.
 
 ## Changelog
 
+- 2026-12-21 — Wave 2 runtime-wiring — Wired `GroundVehicleSim`/`TrainConsistSim` + renderers into `Main.LivingWorld.cs` (detonation blast forwarding, `--living-world-test`) and replaced hardcoded `CarCount=20` in `EntityInterestScheduler` with live `TrainConsist.CarCount` lookup. Continental `ISRD`/`ISRN` `.pck` baking and GPU showcase captures remain deferred.
 - 2026-12-21 — impl — Implemented catalogs (with canonical kebab-case AAA/hazard IDs), engine-free solvers/simulators, procedural 3-LOD renderers, and unit tests.
 - 2026-12-21 — initial draft — Authored Spec 0063 implementing accepted [ADR-0033](../adr/0033-destructible-ground-vehicles-and-trains.md).

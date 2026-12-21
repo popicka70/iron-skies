@@ -711,6 +711,7 @@ public partial class Main : Node3D
                 }
             }
             _detonationFx?.CaptureStores(_sim.Stores, isEcef: _globe);
+            ForwardLivingWorldDetonations();
             if (_camFixedTrackBombs && _sim.Stores.DetonationCount > 0)
             {
                 if (_camFixedFirstImpactTick < 0)
@@ -742,6 +743,7 @@ public partial class Main : Node3D
             // moved, using the same target-snapshot timing in both worlds. The player's
             // target pose stays at the start of the tick even though its aircraft has moved.
             StepGunners(PhysicsDt);
+            StepLivingWorld(PhysicsDt);
 
             _tick++;
             if (_gunnerParityTrace && _tick % 240 == 0)
