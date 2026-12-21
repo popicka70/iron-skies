@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Traffic;
+using IronSkies.FlightModel.Vehicles;
 using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Tests;
@@ -255,7 +257,19 @@ public sealed class WorldTrafficDirectorTests
     {
         string path = Path.Combine(RepoRoot(), "game", "assets", "traffic", "maritime_lanes.json");
         MaritimeLaneCatalog catalog = MaritimeLaneCatalog.LoadJson(path);
-        Assert.True(catalog.LaneCount >= 10);
+        Assert.True(catalog.LaneCount >= 21);
+        Assert.True(catalog.GetLaneVesselCount(0) >= 2);
+        Assert.NotEmpty(catalog.GetLaneVesselIds(0));
+        Assert.False(catalog.IsLaneLooping(0));
+
+        catalog.SampleLanePosition(0, 50_000.0, reverse: false, out double fe, out double fn, out double fCourse, out double fSpeed);
+        catalog.SampleLanePosition(0, 50_000.0, reverse: true, out double re, out double rn, out double rCourse, out double rSpeed);
+        Assert.Equal(fe, re, 1e-6);
+        Assert.Equal(fn, rn, 1e-6);
+        Assert.Equal(fSpeed, rSpeed, 1e-6);
+        double courseDiff = DeterministicMath.Abs(fCourse - rCourse);
+        if (courseDiff > DeterministicMath.Pi) courseDiff = DeterministicMath.TwoPi - courseDiff;
+        Assert.InRange(courseDiff, DeterministicMath.Pi - 1e-6, DeterministicMath.Pi + 1e-6);
 
         byte[] binary = catalog.ToBinary();
         MaritimeLaneCatalog roundTrip = MaritimeLaneCatalog.FromBinary(binary);
@@ -265,6 +279,236 @@ public sealed class WorldTrafficDirectorTests
 
         roundTrip.SampleLane(0, 50_000.0, out double e, out double n, out double course, out double speed);
         Assert.True(double.IsFinite(e) && double.IsFinite(n) && double.IsFinite(course) && speed > 0.0);
+    }
+
+    [Fact]
+    public void MaritimeBerthCatalog_LoadsBerthsValidatesVesselsAndDateFiltering()
+    {
+        string berthsPath = Path.Combine(RepoRoot(), "game", "assets", "traffic", "maritime_berths.json");
+        string vesselsPath = Path.Combine(RepoRoot(), "game", "assets", "vehicles", "vessels.json");
+        MaritimeBerthCatalog berths = MaritimeBerthCatalog.LoadJson(berthsPath);
+        MaritimeVesselCatalog vessels = MaritimeVesselCatalog.LoadFromFile(vesselsPath);
+        Assert.Equal(0, MaritimeBerthCatalog.Empty.Count);
+        Assert.InRange(berths.Count, 18, 30);
+
+        var dDay = new MissionDate(1944, 6, 6);
+        var postVe = new MissionDate(1945, 6, 1);
+        int activeDDay = 0;
+        bool sawAxisInactivePostVe = false;
+        for (int i = 0; i < berths.Count; i++)
+        {
+            ref readonly MaritimeBerth b = ref berths.GetBerth(i);
+            Assert.True(vessels.TryGetById(b.VesselId, out _), $"Unknown berth vessel '{b.VesselId}'");
+            if (berths.IsBerthActive(i, dDay)) activeDDay++;
+            if (b.Faction == TrafficFaction.Axis && !berths.IsBerthActive(i, postVe)) sawAxisInactivePostVe = true;
+        }
+
+        Assert.Equal(berths.Count, activeDDay);
+        Assert.True(sawAxisInactivePostVe);
+        Assert.Throws<InvalidDataException>(() => MaritimeBerthCatalog.ParseJson("""{"version":2,"berths":[]}"""));
+        Assert.Throws<InvalidDataException>(() => MaritimeBerthCatalog.ParseJson("""
+        {
+          "version": 1,
+          "berths": [
+            { "berthId": 1, "id": "a", "harbour": "H", "eastMeters": 0, "northMeters": 0, "headingRad": 0, "vesselId": "destroyer", "faction": "Allies" },
+            { "berthId": 1, "id": "b", "harbour": "H", "eastMeters": 100, "northMeters": 0, "headingRad": 0, "vesselId": "destroyer", "faction": "Allies" }
+          ]
+        }
+        """));
+    }
+
+    [Fact]
+    public void MaritimeRouteAutopilot_TracksTurnsAvoidsLandAndIsZeroAlloc()
+    {
+        string vesselsPath = Path.Combine(RepoRoot(), "game", "assets", "vehicles", "vessels.json");
+        MaritimeVesselSpec destroyer = MaritimeVesselCatalog.LoadFromFile(vesselsPath).GetRequired("destroyer");
+
+        MaritimeLane[] lanes =
+        [
+            new(1u, 0u, 3, 20, MaritimeLaneKind.NavalPatrol, TrafficFaction.Allies, 0, 0, 1UL),
+            new(2u, 3u, 3, 20, MaritimeLaneKind.NavalPatrol, TrafficFaction.Allies, 0, 0, 2UL),
+        ];
+        MaritimeWaypoint[] waypoints =
+        [
+            // Lane 0: straight ping-pong leg going North -> East
+            new(0.0, 0.0, 1000, 3000),
+            new(0.0, 3000.0, 1000, 3000),
+            new(2500.0, 3000.0, 1000, 3000),
+            // Lane 1: looping triangle
+            new(0.0, 0.0, 900, 3000),
+            new(2000.0, 0.0, 900, 3000),
+            new(1000.0, 2000.0, 900, 3000),
+        ];
+        var catalog = new MaritimeLaneCatalog(lanes, waypoints, [1, 1], [["destroyer"], ["destroyer"]], [false, true]);
+        Assert.True(catalog.IsLaneLooping(1));
+        double totalLoopLen = catalog.LaneLengthMeters(1);
+        Assert.True(totalLoopLen > 6000.0);
+
+        // 1. Docked hold produces zero helm.
+        var dockedSim = new MaritimeVesselSim(1, destroyer, 0.0, 0.0, 0.0);
+        var dockedState = new MaritimeRouteFollowerState { LaneIndex = 0, IsDocked = true, TargetSpeedMs = 8.0 };
+        MaritimeControlInput dockedHelm = MaritimeRouteAutopilot.ComputeHelm(dockedSim, catalog, ref dockedState, ConstantWaterQuery.OpenOcean);
+        Assert.Equal(0.0, dockedHelm.Throttle);
+        Assert.Equal(0.0, dockedHelm.Rudder);
+
+        // 2. Multi-waypoint ping-pong turnaround reverses cleanly at endpoint.
+        var simA = new MaritimeVesselSim(2, destroyer, 0.0, 0.0, 0.0);
+        var stateA = new MaritimeRouteFollowerState { LaneIndex = 0, ProgressMeters = 0.0, TargetSpeedMs = 10.0 };
+        bool sawReverse = false;
+        for (int i = 0; i < 8000; i++)
+        {
+            MaritimeControlInput helm = MaritimeRouteAutopilot.ComputeHelm(simA, catalog, ref stateA, ConstantWaterQuery.OpenOcean);
+            simA.Step(helm, ConstantWaterQuery.OpenOcean, 0.0, 0.0, 0.1);
+            if (stateA.Reverse) sawReverse = true;
+        }
+
+        Assert.True(sawReverse);
+        Assert.False(simA.IsGrounded);
+
+        // 3. Whiskers steer away from land located ahead and to port.
+        var wallQuery = new LandNorthWaterQuery(landNorthThresholdM: 600.0, landWestThresholdM: -300.0);
+        var avoidSim = new MaritimeVesselSim(3, destroyer, 0.0, 200.0, headingRad: 0.0);
+        var avoidState = new MaritimeRouteFollowerState { LaneIndex = 0, ProgressMeters = 200.0, TargetSpeedMs = 8.0 };
+        MaritimeControlInput avoidHelm = MaritimeRouteAutopilot.ComputeHelm(avoidSim, catalog, ref avoidState, wallQuery);
+        Assert.True(avoidHelm.Rudder > 0.5, $"Expected starboard avoidance rudder, got {avoidHelm.Rudder}");
+
+        // 4. Determinism + zero heap allocation over 10,000 ticks.
+        static ulong RunAuto(MaritimeVesselSpec spec, MaritimeLaneCatalog cat)
+        {
+            var s = new MaritimeVesselSim(10, spec, 0.0, 0.0, 1.57);
+            var st = new MaritimeRouteFollowerState { LaneIndex = 1, ProgressMeters = 0.0, TargetSpeedMs = 9.0 };
+            for (int i = 0; i < 1000; i++)
+            {
+                MaritimeControlInput h = MaritimeRouteAutopilot.ComputeHelm(s, cat, ref st, ConstantWaterQuery.OpenOcean);
+                s.Step(h, ConstantWaterQuery.OpenOcean, 0.0, 0.0, 0.1);
+            }
+
+            return s.StateHash();
+        }
+
+        Assert.Equal(RunAuto(destroyer, catalog), RunAuto(destroyer, catalog));
+
+        var perfSim = new MaritimeVesselSim(11, destroyer, 0.0, 0.0, 1.57);
+        var perfState = new MaritimeRouteFollowerState { LaneIndex = 1, ProgressMeters = 0.0, TargetSpeedMs = 9.0 };
+        for (int i = 0; i < 50; i++)
+        {
+            MaritimeControlInput h = MaritimeRouteAutopilot.ComputeHelm(perfSim, catalog, ref perfState, ConstantWaterQuery.OpenOcean);
+            perfSim.Step(h, ConstantWaterQuery.OpenOcean, 0.0, 0.0, 0.1);
+        }
+
+        long allocated = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int i = 0; i < 10_000; i++)
+            {
+                MaritimeControlInput h = MaritimeRouteAutopilot.ComputeHelm(perfSim, catalog, ref perfState, ConstantWaterQuery.OpenOcean);
+                perfSim.Step(h, ConstantWaterQuery.OpenOcean, 0.0, 0.0, 0.1);
+            }
+        });
+        Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public void Director_AdvancesCruisingSeaLanesAndHoldsDockedBerthsZeroAlloc()
+    {
+        MaritimeLane[] lanes =
+        [
+            new(10u, 0u, 2, 20, MaritimeLaneKind.NavalPatrol, TrafficFaction.Allies, 0, 0, 10UL),
+            new(20u, 2u, 3, 20, MaritimeLaneKind.CoastalConvoy, TrafficFaction.Axis, 0, 0, 20UL),
+        ];
+        MaritimeWaypoint[] waypoints =
+        [
+            new(0.0, 0.0, 1000, 3000),
+            new(1000.0, 0.0, 1000, 3000),
+            new(0.0, 0.0, 1000, 3000),
+            new(500.0, 0.0, 1000, 3000),
+            new(500.0, 500.0, 1000, 3000),
+        ];
+        var laneCatalog = new MaritimeLaneCatalog(lanes, waypoints, [2, 1], [["hms-tiger"], ["battleship-bismarck"]], [false, true]);
+        var director = new WorldTrafficDirector(
+            sessionSeed: 55UL,
+            new MissionDate(1944, 6, 6),
+            TrafficDensityPreset.Medium,
+            maxActors: 32,
+            tickRateHz: 10,
+            maritimeLanes: laneCatalog);
+
+        int cruiserIdx = director.RegisterActor(new TrafficActorRecord
+        {
+            ActorId = 5001UL,
+            RouteId = 0u,
+            ProgressMeters = 900.0,
+            EastMeters = 900.0,
+            NorthMeters = 0.0,
+            SpeedCmS = 1000, // 10 m/s
+            Domain = TrafficDomain.Sea,
+            Faction = TrafficFaction.Allies,
+            AliveMask = 1,
+        });
+        int loopIdx = director.RegisterActor(new TrafficActorRecord
+        {
+            ActorId = 5002UL,
+            RouteId = 1u,
+            ProgressMeters = laneCatalog.LaneLengthMeters(1) - 50.0,
+            EastMeters = 0.0,
+            NorthMeters = 0.0,
+            SpeedCmS = 1000,
+            Domain = TrafficDomain.Sea,
+            Faction = TrafficFaction.Axis,
+            AliveMask = 1,
+        });
+        int dockedIdx = director.RegisterActor(new TrafficActorRecord
+        {
+            ActorId = 5003UL,
+            RouteId = 0u,
+            ProgressMeters = 0.0,
+            EastMeters = 250.0,
+            NorthMeters = 100.0,
+            SpeedCmS = 0,
+            Domain = TrafficDomain.Sea,
+            Faction = TrafficFaction.Allies,
+            AliveMask = 1,
+        }, headingRad: 1.25);
+
+        TrafficPlayerFocus[] player = [new(500.0, 0.0, 1000.0)];
+        for (uint t = 1; t <= 20; t++)
+        {
+            director.Tick(t, 1.0, player);
+        }
+
+        // Ping-pong cruiser crossed 1000 m and bounced westward.
+        Assert.True(director.IsActorReversing(cruiserIdx));
+        Assert.InRange(director.GetActor(cruiserIdx).ProgressMeters, 890.0, 910.0);
+        Assert.InRange(director.GetActor(cruiserIdx).EastMeters, 890.0, 910.0);
+        Assert.True(director.GetActorHeadingRad(cruiserIdx) < -1.0);
+
+        // Looping ship wrapped cleanly back onto the triangle.
+        Assert.False(director.IsActorReversing(loopIdx));
+        Assert.InRange(director.GetActor(loopIdx).ProgressMeters, 0.0, laneCatalog.LaneLengthMeters(1));
+
+        // Docked ship stayed completely stationary.
+        Assert.Equal(250.0, director.GetActor(dockedIdx).EastMeters, 1e-9);
+        Assert.Equal(100.0, director.GetActor(dockedIdx).NorthMeters, 1e-9);
+        Assert.Equal(1.25, director.GetActorHeadingRad(dockedIdx), 1e-9);
+
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (uint t = 21; t <= 1_020; t++)
+            {
+                director.Tick(t, 0.1, player);
+            }
+        });
+        Assert.Equal(0, alloc);
+    }
+
+    private sealed class LandNorthWaterQuery(double landNorthThresholdM, double landWestThresholdM) : INavigableWaterQuery
+    {
+        public void SampleWater(double eastMeters, double northMeters, out WaterSample sample)
+        {
+            bool isLand = northMeters >= landNorthThresholdM || eastMeters <= landWestThresholdM;
+            sample = isLand
+                ? new WaterSample(false, 0.0, 10.0, 0.0, -50.0, false)
+                : new WaterSample(true, 0.0, -40.0, 40.0, 500.0, false);
+        }
     }
 
     [Fact]
