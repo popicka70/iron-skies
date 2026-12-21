@@ -1,0 +1,491 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IronSkies.FlightModel.Vehicles;
+
+namespace IronSkies.Game.World;
+
+/// <summary>
+/// Instanced procedural renderer for maritime vessels, deck turrets, Kelvin V-wakes, and oil
+/// slicks anchored to <see cref="RenderOrigin"/> (ADR-0006, ADR-0015, ADR-0034).
+///
+/// Uses per-<see cref="VesselClass"/> <see cref="MultiMeshInstance3D"/> batches capped at
+/// <see cref="MaxActiveVessels"/> (ADR-0036 Tier-0 pool) targeting &lt;= 0.5 ms GPU time with
+/// zero external downloaded assets and zero per-frame allocations.
+/// </summary>
+public sealed partial class MaritimeVesselRenderer : Node3D
+{
+    public const int MaxActiveVessels = 48;
+    private const int ClassCount = 7;
+
+    private readonly MultiMeshInstance3D[] _hullNodes = new MultiMeshInstance3D[ClassCount];
+    private readonly MultiMesh[] _hullMeshes = new MultiMesh[ClassCount];
+    private readonly int[] _hullCounts = new int[ClassCount];
+
+    private MultiMeshInstance3D? _turretNode;
+    private MultiMesh? _turretMesh;
+    private MultiMeshInstance3D? _wakeNode;
+    private MultiMesh? _wakeMesh;
+    private MultiMeshInstance3D? _oilNode;
+    private MultiMesh? _oilMesh;
+
+    private RenderOrigin? _renderOrigin;
+    private bool _initialized;
+
+    public bool IsInitialized => _initialized;
+
+    public void Initialize(RenderOrigin origin)
+    {
+        _renderOrigin = origin ?? throw new ArgumentNullException(nameof(origin));
+        if (_initialized)
+        {
+            return;
+        }
+
+        var sharedBounds = new Aabb(new Vector3(-32000.0f, -500.0f, -32000.0f), new Vector3(64000.0f, 1000.0f, 64000.0f));
+        var hullMaterial = CreateHullMaterial();
+
+        for (int c = 0; c < ClassCount; c++)
+        {
+            VesselClass vc = (VesselClass)c;
+            var mm = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseCustomData = true,
+                Mesh = BuildProceduralHullMesh(vc),
+                InstanceCount = MaxActiveVessels,
+                VisibleInstanceCount = 0,
+            };
+            var node = new MultiMeshInstance3D
+            {
+                Name = $"MaritimeHulls_{vc}",
+                Multimesh = mm,
+                MaterialOverride = hullMaterial,
+                CustomAabb = sharedBounds,
+                GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+            };
+            _hullMeshes[c] = mm;
+            _hullNodes[c] = node;
+            AddChild(node);
+        }
+
+        _turretMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = false,
+            Mesh = BuildProceduralTurretMesh(),
+            InstanceCount = MaxActiveVessels * 3,
+            VisibleInstanceCount = 0,
+        };
+        _turretNode = new MultiMeshInstance3D
+        {
+            Name = "MaritimeTurrets",
+            Multimesh = _turretMesh,
+            MaterialOverride = CreateTurretMaterial(),
+            CustomAabb = sharedBounds,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(_turretNode);
+
+        _wakeMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = BuildProceduralWakeQuad(),
+            InstanceCount = MaxActiveVessels,
+            VisibleInstanceCount = 0,
+        };
+        _wakeNode = new MultiMeshInstance3D
+        {
+            Name = "MaritimeWakes",
+            Multimesh = _wakeMesh,
+            MaterialOverride = CreateWakeMaterial(),
+            CustomAabb = sharedBounds,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(_wakeNode);
+
+        _oilMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = BuildProceduralOilDisk(),
+            InstanceCount = MaxActiveVessels,
+            VisibleInstanceCount = 0,
+        };
+        _oilNode = new MultiMeshInstance3D
+        {
+            Name = "MaritimeOilSlicks",
+            Multimesh = _oilMesh,
+            MaterialOverride = CreateOilMaterial(),
+            CustomAabb = sharedBounds,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        AddChild(_oilNode);
+
+        _initialized = true;
+    }
+
+    /// <summary>
+    /// Updates all per-archetype <see cref="MultiMesh"/> transforms relative to the current
+    /// <see cref="RenderOrigin"/> cell. Zero heap allocations per frame.
+    /// </summary>
+    public void SyncVessels(IReadOnlyList<MaritimeVesselSim> vessels)
+    {
+        if (!_initialized || _renderOrigin is null)
+        {
+            return;
+        }
+
+        double originEast = _renderOrigin.East;
+        double originNorth = _renderOrigin.North;
+
+        for (int c = 0; c < ClassCount; c++)
+        {
+            _hullCounts[c] = 0;
+        }
+
+        int turretCount = 0;
+        int wakeCount = 0;
+        int oilCount = 0;
+
+        int total = Math.Min(vessels.Count, MaxActiveVessels);
+        for (int i = 0; i < total; i++)
+        {
+            MaritimeVesselSim vessel = vessels[i];
+            if (vessel.State == SubmarineState.Sunk)
+            {
+                continue;
+            }
+
+            MaritimeVesselSpec spec = vessel.Spec;
+            int classIdx = (int)spec.VesselClass;
+            int slot = _hullCounts[classIdx];
+            if (slot >= MaxActiveVessels)
+            {
+                continue;
+            }
+
+            float rx = (float)(vessel.EastM - originEast);
+            float ry = (float)vessel.ElevationM;
+            float rz = (float)(originNorth - vessel.NorthM);
+
+            // Model forward is -Z in Godot; heading 0 is North (-Z), clockwise yaw is -Y.
+            float yawRad = (float)(-vessel.HeadingRad);
+            float pitchRad = (float)(vessel.PitchDeg * (Math.PI / 180.0));
+            float rollRad = (float)(vessel.RollDeg * (Math.PI / 180.0));
+
+            var basis = Basis.FromEuler(new Vector3(pitchRad, yawRad, rollRad));
+            var scaledBasis = basis.ScaledLocal(new Vector3(
+                (float)spec.BeamM,
+                (float)(spec.FreeboardM + spec.DraftM),
+                (float)spec.LengthM));
+
+            var hullTransform = new Transform3D(scaledBasis, new Vector3(rx, ry, rz));
+            float fire = (float)vessel.Damage.FireIntensity01;
+            float flood = (float)vessel.Damage.TotalFlood01;
+            float factionTint = spec.Faction switch
+            {
+                VesselFaction.Axis => 0.15f,
+                VesselFaction.Allied => 0.55f,
+                _ => 0.90f,
+            };
+            _hullMeshes[classIdx].SetInstanceTransform(slot, hullTransform);
+            _hullMeshes[classIdx].SetInstanceCustomData(slot, new Color(factionTint, flood, fire, 1.0f));
+            _hullCounts[classIdx] = slot + 1;
+
+            // Embarked naval AAA turret placeholders when surfaced and intact.
+            int aaaCount = Math.Min(spec.DeckAaaMountIds.Length, 3);
+            if (aaaCount > 0 && vessel.State != SubmarineState.Submerged && vessel.DepthM < 2.0
+                && vessel.Damage.DeckArmamentIntegrity01 > 0.05 && _turretMesh is not null)
+            {
+                for (int t = 0; t < aaaCount && turretCount < MaxActiveVessels * 3; t++)
+                {
+                    float zOff = (t - (aaaCount - 1) * 0.5f) * (float)(spec.LengthM * 0.22);
+                    Vector3 turretLocal = new(0.0f, (float)spec.FreeboardM * 0.85f, zOff);
+                    Vector3 turretWorld = new Vector3(rx, ry, rz) + basis * turretLocal;
+                    float turretScale = Math.Clamp((float)spec.BeamM * 0.22f, 1.0f, 3.2f);
+                    var tBasis = basis.ScaledLocal(new Vector3(turretScale, turretScale, turretScale));
+                    _turretMesh.SetInstanceTransform(turretCount++, new Transform3D(tBasis, turretWorld));
+                }
+            }
+
+            // Analytical Kelvin V-wake quad rendered flush to water surface.
+            WakeParams wake = vessel.Wake;
+            if ((wake.Intensity01 > 0.01 || wake.BallastVentFoam || wake.RisingBubbles)
+                && _wakeMesh is not null && wakeCount < MaxActiveVessels)
+            {
+                float wakeLen = Math.Max((float)spec.LengthM * 1.4f, (float)wake.LengthM);
+                float wakeWidth = (float)(spec.BeamM * 2.4 + wakeLen * Math.Tan(wake.HalfAngleRad) * 1.2)
+                    * (float)Math.Max(0.6, wake.WidthScale * 0.65);
+                var wakeBasis = Basis.FromEuler(new Vector3(0.0f, yawRad, 0.0f))
+                    .ScaledLocal(new Vector3(wakeWidth, 1.0f, wakeLen));
+                Vector3 wakeCenter = new(
+                    rx - (float)Math.Sin(vessel.HeadingRad) * (wakeLen * 0.35f),
+                    (float)vessel.WaterSurfaceM + 0.08f,
+                    rz + (float)Math.Cos(vessel.HeadingRad) * (wakeLen * 0.35f));
+                _wakeMesh.SetInstanceTransform(wakeCount, new Transform3D(wakeBasis, wakeCenter));
+                _wakeMesh.SetInstanceCustomData(wakeCount, new Color(
+                    (float)wake.Intensity01,
+                    (float)Math.Clamp(wake.FroudeNumber, 0.0, 2.0) * 0.5f,
+                    wake.BallastVentFoam ? 1.0f : 0.0f,
+                    wake.RisingBubbles ? 1.0f : 0.0f));
+                wakeCount++;
+            }
+
+            // Slowly spreading surface oil slick (dark sheen or burning patch).
+            if (vessel.Damage.OilSlickActive && vessel.Damage.OilSlickRadiusM > 1.0
+                && _oilMesh is not null && oilCount < MaxActiveVessels)
+            {
+                float diam = (float)vessel.Damage.OilSlickRadiusM * 2.0f;
+                var oilBasis = Basis.Identity.ScaledLocal(new Vector3(diam, 1.0f, diam));
+                Vector3 oilPos = new(rx, (float)vessel.WaterSurfaceM + 0.04f, rz);
+                _oilMesh.SetInstanceTransform(oilCount, new Transform3D(oilBasis, oilPos));
+                _oilMesh.SetInstanceCustomData(oilCount, new Color(
+                    vessel.Damage.OilSlickIgnited ? 1.0f : 0.0f,
+                    (float)Math.Clamp(vessel.Damage.OilSlickRadiusM / 140.0, 0.0, 1.0),
+                    0.0f,
+                    1.0f));
+                oilCount++;
+            }
+        }
+
+        for (int c = 0; c < ClassCount; c++)
+        {
+            _hullMeshes[c].VisibleInstanceCount = _hullCounts[c];
+        }
+
+        if (_turretMesh is not null)
+        {
+            _turretMesh.VisibleInstanceCount = turretCount;
+        }
+
+        if (_wakeMesh is not null)
+        {
+            _wakeMesh.VisibleInstanceCount = wakeCount;
+        }
+
+        if (_oilMesh is not null)
+        {
+            _oilMesh.VisibleInstanceCount = oilCount;
+        }
+    }
+
+    private static ArrayMesh BuildProceduralHullMesh(VesselClass vc)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+
+        bool isSub = vc == VesselClass.Submarine;
+        bool isWideMerchant = vc is VesselClass.Merchant or VesselClass.InlandCraft;
+        float topY = isSub ? 0.35f : 0.45f;
+        float botY = -0.45f;
+        float hw = isSub ? 0.38f : 0.50f;
+        float bowZ = -0.50f;
+        float shoulderZ = isWideMerchant ? -0.32f : -0.22f;
+        float sternZ = 0.50f;
+
+        // Low-poly original hull block + bow wedge + superstructure deckhouse (ADR-0015).
+        AddBox(st, new Vector3(0.0f, (topY + botY) * 0.5f, (shoulderZ + sternZ) * 0.5f),
+            new Vector3(hw * 2.0f, topY - botY, sternZ - shoulderZ));
+        AddBowWedge(st, hw, botY, topY, shoulderZ, bowZ);
+
+        if (isSub)
+        {
+            // Conning tower sail.
+            AddBox(st, new Vector3(0.0f, topY + 0.22f, -0.04f), new Vector3(0.28f, 0.44f, 0.22f));
+        }
+        else if (vc is VesselClass.Combatant or VesselClass.PatrolEscort)
+        {
+            AddBox(st, new Vector3(0.0f, topY + 0.28f, -0.08f), new Vector3(0.55f, 0.56f, 0.24f));
+            AddBox(st, new Vector3(0.0f, topY + 0.36f, 0.14f), new Vector3(0.24f, 0.48f, 0.14f));
+        }
+        else if (vc == VesselClass.Merchant)
+        {
+            AddBox(st, new Vector3(0.0f, topY + 0.30f, 0.16f), new Vector3(0.68f, 0.60f, 0.26f));
+        }
+        else
+        {
+            AddBox(st, new Vector3(0.0f, topY + 0.20f, 0.08f), new Vector3(0.52f, 0.40f, 0.24f));
+        }
+
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static ArrayMesh BuildProceduralTurretMesh()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0.0f, 0.25f, 0.0f), new Vector3(0.8f, 0.5f, 0.9f));
+        AddBox(st, new Vector3(0.0f, 0.32f, -0.85f), new Vector3(0.16f, 0.14f, 1.1f));
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static ArrayMesh BuildProceduralWakeQuad()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        var p0 = new Vector3(-0.5f, 0.0f, -0.5f);
+        var p1 = new Vector3(0.5f, 0.0f, -0.5f);
+        var p2 = new Vector3(0.5f, 0.0f, 0.5f);
+        var p3 = new Vector3(-0.5f, 0.0f, 0.5f);
+        EmitTri(st, p0, p1, p2, new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1));
+        EmitTri(st, p0, p2, p3, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 1));
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static ArrayMesh BuildProceduralOilDisk()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        const int segs = 12;
+        var center = Vector3.Zero;
+        for (int i = 0; i < segs; i++)
+        {
+            double a0 = i * (Math.PI * 2.0 / segs);
+            double a1 = (i + 1) * (Math.PI * 2.0 / segs);
+            var p0 = new Vector3((float)Math.Cos(a0) * 0.5f, 0.0f, (float)Math.Sin(a0) * 0.5f);
+            var p1 = new Vector3((float)Math.Cos(a1) * 0.5f, 0.0f, (float)Math.Sin(a1) * 0.5f);
+            EmitTri(st, center, p1, p0, new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f + p1.X, 0.5f + p1.Z), new Vector2(0.5f + p0.X, 0.5f + p0.Z));
+        }
+
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static void AddBowWedge(SurfaceTool st, float hw, float botY, float topY, float shoulderZ, float bowZ)
+    {
+        var bl = new Vector3(-hw, botY, shoulderZ);
+        var br = new Vector3(hw, botY, shoulderZ);
+        var tl = new Vector3(-hw, topY, shoulderZ);
+        var tr = new Vector3(hw, topY, shoulderZ);
+        var bt = new Vector3(0.0f, botY, bowZ);
+        var tt = new Vector3(0.0f, topY, bowZ);
+        EmitTri(st, tl, tr, tt, Vector2.Zero, Vector2.Right, Vector2.Down);
+        EmitTri(st, bl, bt, br, Vector2.Zero, Vector2.Down, Vector2.Right);
+        EmitQuad(st, bl, tl, tt, bt);
+        EmitQuad(st, br, bt, tt, tr);
+    }
+
+    private static void AddBox(SurfaceTool st, Vector3 c, Vector3 s)
+    {
+        float hx = s.X * 0.5f, hy = s.Y * 0.5f, hz = s.Z * 0.5f;
+        var p000 = c + new Vector3(-hx, -hy, -hz);
+        var p100 = c + new Vector3(hx, -hy, -hz);
+        var p110 = c + new Vector3(hx, hy, -hz);
+        var p010 = c + new Vector3(-hx, hy, -hz);
+        var p001 = c + new Vector3(-hx, -hy, hz);
+        var p101 = c + new Vector3(hx, -hy, hz);
+        var p111 = c + new Vector3(hx, hy, hz);
+        var p011 = c + new Vector3(-hx, hy, hz);
+        EmitQuad(st, p011, p111, p110, p010); // top
+        EmitQuad(st, p000, p100, p101, p001); // bottom
+        EmitQuad(st, p001, p101, p111, p011); // stern +Z
+        EmitQuad(st, p100, p000, p010, p110); // bow -Z
+        EmitQuad(st, p101, p100, p110, p111); // right +X
+        EmitQuad(st, p000, p001, p011, p010); // left -X
+    }
+
+    private static void EmitQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+    {
+        EmitTri(st, a, b, c, Vector2.Zero, Vector2.Right, Vector2.One);
+        EmitTri(st, a, c, d, Vector2.Zero, Vector2.One, Vector2.Down);
+    }
+
+    private static void EmitTri(
+        SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector2 ua, Vector2 ub, Vector2 uc)
+    {
+        st.SetUV(ua);
+        st.AddVertex(a);
+        st.SetUV(ub);
+        st.AddVertex(b);
+        st.SetUV(uc);
+        st.AddVertex(c);
+    }
+
+    private static ShaderMaterial CreateHullMaterial() => new()
+    {
+        Shader = new Shader
+        {
+            Code = """
+shader_type spatial;
+render_mode cull_back, depth_draw_opaque;
+varying vec4 v_data;
+void vertex() { v_data = INSTANCE_CUSTOM; }
+void fragment() {
+    vec3 axis_hull = vec3(0.18, 0.21, 0.24);
+    vec3 allied_hull = vec3(0.24, 0.26, 0.27);
+    vec3 neutral_hull = vec3(0.22, 0.19, 0.16);
+    vec3 base_col = v_data.r < 0.35 ? axis_hull : (v_data.r < 0.75 ? allied_hull : neutral_hull);
+    float scorch = clamp(v_data.g * 0.7 + v_data.b * 0.9, 0.0, 1.0);
+    ALBEDO = mix(base_col, vec3(0.06, 0.05, 0.045), scorch);
+    ROUGHNESS = mix(0.72, 0.92, scorch);
+    METALLIC = mix(0.35, 0.10, scorch);
+    EMISSION = vec3(1.6, 0.42, 0.08) * v_data.b * 0.6;
+}
+""",
+        },
+    };
+
+    private static StandardMaterial3D CreateTurretMaterial() => new()
+    {
+        AlbedoColor = new Color(0.16f, 0.17f, 0.18f),
+        Roughness = 0.68f,
+        Metallic = 0.55f,
+    };
+
+    private static ShaderMaterial CreateWakeMaterial() => new()
+    {
+        Shader = new Shader
+        {
+            Code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+varying vec4 v_wake;
+void vertex() { v_wake = INSTANCE_CUSTOM; }
+void fragment() {
+    float x = abs(UV.x - 0.5) * 2.0;
+    float y = clamp(UV.y, 0.0, 1.0);
+    float arm = exp(-pow((x - y * 0.85) * 8.5, 2.0));
+    float center_foam = exp(-x * x * 14.0) * (1.0 - y * 0.6);
+    float vent = v_wake.b * exp(-pow((y - 0.18) * 6.0, 2.0)) * exp(-x * x * 6.0);
+    float bubbles = v_wake.a * exp(-pow((y - 0.15) * 5.0, 2.0)) * exp(-x * x * 9.0);
+    float alpha = clamp((arm * 0.72 + center_foam * 0.55) * (1.0 - y) * v_wake.r + vent * 0.85 + bubbles * 0.65, 0.0, 0.85);
+    ALBEDO = vec3(0.86, 0.91, 0.94);
+    ALPHA = alpha;
+}
+""",
+        },
+    };
+
+    private static ShaderMaterial CreateOilMaterial() => new()
+    {
+        Shader = new Shader
+        {
+            Code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+varying vec4 v_oil;
+void vertex() { v_oil = INSTANCE_CUSTOM; }
+void fragment() {
+    vec2 p = UV - vec2(0.5);
+    float r = length(p) * 2.0;
+    float edge = clamp(1.0 - smoothstep(0.55, 1.0, r), 0.0, 1.0);
+    vec3 oil_col = vec3(0.03, 0.035, 0.045);
+    vec3 fire_col = vec3(1.4, 0.45, 0.08);
+    float core = v_oil.r * clamp(1.0 - r * 1.4, 0.0, 1.0);
+    ALBEDO = mix(oil_col, fire_col, core);
+    ALPHA = edge * (0.48 + core * 0.35);
+}
+""",
+        },
+    };
+}
