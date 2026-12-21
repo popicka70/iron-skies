@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://88t0wj3qu8o1"
-path="res://.godot/imported/me163-b1a_cockpit_cockpit_atlas.png-c0ce5351795b74195509ad61dd7f8db7.ctex"
+uid="uid://bpec55i1y5aq"
+path="res://.godot/imported/me163-b1a_cockpit_crinkle_alb.png-6c901c91ac4982f6c7860f37a3c10869.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "e68f0bfe46f3b16eda371472e860e4e8"
+"md5": "f846cd528079aa586f5d28b6b64396fc"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/me163-b1a/model/me163-b1a_cockpit_cockpit_atlas.png"
-dest_files=["res://.godot/imported/me163-b1a_cockpit_cockpit_atlas.png-c0ce5351795b74195509ad61dd7f8db7.ctex"]
+source_file="res://assets/aircraft/me163-b1a/model/me163-b1a_cockpit_crinkle_alb.png"
+dest_files=["res://.godot/imported/me163-b1a_cockpit_crinkle_alb.png-6c901c91ac4982f6c7860f37a3c10869.ctex"]
 
 [params]
 

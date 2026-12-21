@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdk5umemglu6x"
-path="res://.godot/imported/me163-b1a_cockpit_wall_alb.png-c07c18ec6f9df860da8bc4fbd9e9da43.ctex"
+uid="uid://b8qubejlf6dxl"
+path="res://.godot/imported/me163-b1a_cockpit_steel_orm.png-6ea165e4c6d5254811ba9bba4518c1db.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "25c72c45bd5a42733f411f82a3ffc808"
+"md5": "eb7672010e29bd64fbab048bb3c41363"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/me163-b1a/model/me163-b1a_cockpit_wall_alb.png"
-dest_files=["res://.godot/imported/me163-b1a_cockpit_wall_alb.png-c07c18ec6f9df860da8bc4fbd9e9da43.ctex"]
+source_file="res://assets/aircraft/me163-b1a/model/me163-b1a_cockpit_steel_orm.png"
+dest_files=["res://.godot/imported/me163-b1a_cockpit_steel_orm.png-6ea165e4c6d5254811ba9bba4518c1db.ctex"]
 
 [params]
 
