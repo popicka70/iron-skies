@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gom132m0sqju"
-path="res://.godot/imported/hurricane-mk2b_cockpit_wall_alb.png-029bdc88ba687acb79c952e88d1a9bd9.ctex"
+uid="uid://dcrmcjyag5uvk"
+path="res://.godot/imported/hurricane-mk2b_cockpit_hurricane_mk2b_cockpit_atlas.png-6daa26fb49fb3e7f7a79494b87f0df93.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "94e84b3965946309231f4011db1b3f9c"
+"md5": "61983d37c1ff64c6f5b96dd110043b13"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/hurricane-mk2b/model/hurricane-mk2b_cockpit_wall_alb.png"
-dest_files=["res://.godot/imported/hurricane-mk2b_cockpit_wall_alb.png-029bdc88ba687acb79c952e88d1a9bd9.ctex"]
+source_file="res://assets/aircraft/hurricane-mk2b/model/hurricane-mk2b_cockpit_hurricane_mk2b_cockpit_atlas.png"
+dest_files=["res://.godot/imported/hurricane-mk2b_cockpit_hurricane_mk2b_cockpit_atlas.png-6daa26fb49fb3e7f7a79494b87f0df93.ctex"]
 
 [params]
 

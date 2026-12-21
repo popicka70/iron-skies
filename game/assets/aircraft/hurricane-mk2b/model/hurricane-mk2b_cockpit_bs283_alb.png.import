@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ccl001upusoeh"
-path="res://.godot/imported/hurricane-mk2b_cockpit_leather_alb.png-70ebc6ba7597076d0151af7defee12bf.ctex"
+uid="uid://bbs0i6on4v72h"
+path="res://.godot/imported/hurricane-mk2b_cockpit_bs283_alb.png-6a8d2ea87752df7c72ffdef5ad3c56d8.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "9d29ca4df5bc8a78377f44fae417ad09"
+"md5": "bc373d1ba5d0cc8f241296ea4f6eccff"
 }
 
 [deps]
 
-source_file="res://assets/aircraft/hurricane-mk2b/model/hurricane-mk2b_cockpit_leather_alb.png"
-dest_files=["res://.godot/imported/hurricane-mk2b_cockpit_leather_alb.png-70ebc6ba7597076d0151af7defee12bf.ctex"]
+source_file="res://assets/aircraft/hurricane-mk2b/model/hurricane-mk2b_cockpit_bs283_alb.png"
+dest_files=["res://.godot/imported/hurricane-mk2b_cockpit_bs283_alb.png-6a8d2ea87752df7c72ffdef5ad3c56d8.ctex"]
 
 [params]
 
