@@ -45,6 +45,21 @@ public sealed partial class AaaSiteRenderer : Node3D
     private MultiMeshInstance3D? _projectorNode;
     private MultiMeshInstance3D? _balloonNode;
     private MultiMeshInstance3D? _wreckNode;
+    private struct TracerStreak
+    {
+        public bool Active;
+        public double StartEastM, StartNorthM, StartAltM;
+        public double EndEastM, EndNorthM, EndAltM;
+        public double AgeSec;
+        public double LifeSec;
+        public Color Color;
+    }
+
+    private const int MaxTracers = 64;
+    private readonly TracerStreak[] _tracers = new TracerStreak[MaxTracers];
+    private int _tracerCursor;
+    private MultiMesh? _tracerMm;
+    private MultiMeshInstance3D? _tracerNode;
 
     private RenderOrigin? _origin;
     internal GlobeRender? Globe { get; set; }
@@ -196,6 +211,94 @@ public sealed partial class AaaSiteRenderer : Node3D
         _projectorNode = CreateBatch("AaaProjectors", BuildProjectorMesh(_propMaterial), bounds);
         _balloonNode = CreateBatch("AaaBalloons", BuildBalloonMesh(_propMaterial), bounds);
         _wreckNode = CreateBatch("AaaWrecks", BuildWreckMesh(_propMaterial), bounds);
+
+        var tracerMat = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            VertexColorUseAsAlbedo = true,
+            EmissionEnabled = true,
+            Emission = new Color(1.0f, 0.72f, 0.25f),
+            EmissionEnergyMultiplier = 3.2f,
+        };
+        _tracerMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            InstanceCount = MaxTracers,
+            VisibleInstanceCount = 0,
+            Mesh = new BoxMesh { Size = new Vector3(0.45f, 0.45f, 1.0f), Material = tracerMat },
+            CustomAabb = bounds,
+        };
+        _tracerNode = new MultiMeshInstance3D
+        {
+            Name = "AaaLightTracers",
+            Multimesh = _tracerMm,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            CustomAabb = bounds,
+            Visible = false,
+        };
+        AddChild(_tracerNode);
+    }
+
+    public void SpawnTracer(
+        double startEastM, double startNorthM, double startAltM,
+        double endEastM, double endNorthM, double endAltM,
+        bool isAxis)
+    {
+        _tracers[_tracerCursor] = new TracerStreak
+        {
+            Active = true,
+            StartEastM = startEastM,
+            StartNorthM = startNorthM,
+            StartAltM = startAltM,
+            EndEastM = endEastM,
+            EndNorthM = endNorthM,
+            EndAltM = endAltM,
+            AgeSec = 0.0,
+            LifeSec = 0.85,
+            Color = isAxis ? new Color(1.0f, 0.85f, 0.35f) : new Color(1.0f, 0.35f, 0.22f),
+        };
+        _tracerCursor = (_tracerCursor + 1) % MaxTracers;
+    }
+
+    public void StepTracers(double dt)
+    {
+        if (_tracerMm is null || _tracerNode is null) return;
+        double originE = _origin?.East ?? 0.0;
+        double originN = _origin?.North ?? 0.0;
+        GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(originE, originN).Basis : null;
+        int visible = 0;
+        for (int i = 0; i < MaxTracers; i++)
+        {
+            ref TracerStreak t = ref _tracers[i];
+            if (!t.Active) continue;
+            t.AgeSec += dt;
+            if (t.AgeSec >= t.LifeSec)
+            {
+                t.Active = false;
+                continue;
+            }
+            float u = (float)(t.AgeSec / t.LifeSec);
+            ComputeLocalFrame(t.StartEastM, t.StartNorthM, t.StartAltM, originE, originN, globeAnchor, out Vector3 a, out _, out _, out _);
+            ComputeLocalFrame(t.EndEastM, t.EndNorthM, t.EndAltM, originE, originN, globeAnchor, out Vector3 b, out _, out _, out _);
+            Vector3 seg = b - a;
+            float totalLen = seg.Length();
+            if (totalLen < 1.0f) continue;
+            Vector3 dir = seg / totalLen;
+            Vector3 head = a.Lerp(b, Math.Min(1.0f, u * 1.15f));
+            float streakLen = Math.Min(totalLen * 0.24f, 65.0f);
+            Vector3 mid = head - dir * (streakLen * 0.5f);
+            Vector3 up = Math.Abs(dir.Y) > 0.95f ? Vector3.Right : Vector3.Up;
+            Vector3 right = dir.Cross(up).Normalized();
+            up = right.Cross(dir).Normalized();
+            var basis = new Basis(right, up, -dir).ScaledLocal(new Vector3(1.0f, 1.0f, streakLen));
+            _tracerMm.SetInstanceTransform(visible, new Transform3D(basis, mid));
+            _tracerMm.SetInstanceColor(visible, t.Color);
+            visible++;
+        }
+        _tracerMm.VisibleInstanceCount = visible;
+        _tracerNode.Visible = visible > 0;
     }
 
     private MultiMeshInstance3D CreateBatch(string name, ArrayMesh mesh, Aabb bounds)
@@ -339,9 +442,36 @@ public sealed partial class AaaSiteRenderer : Node3D
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        AddBox(st, new Vector3(0, 0, 0), new Vector3(7.5f, 7.2f, 18.0f), new Color(0.62f, 0.64f, 0.66f, 1.0f), 0.76f, 0.05f, 0.0f);
-        AddBox(st, new Vector3(0, 0, 8.2f), new Vector3(11.0f, 1.1f, 3.2f), new Color(0.54f, 0.56f, 0.58f, 1.0f), 0.80f, 0.05f, 0.0f);
-        AddBox(st, new Vector3(0, 0, 8.2f), new Vector3(1.1f, 10.5f, 3.2f), new Color(0.54f, 0.56f, 0.58f, 1.0f), 0.80f, 0.05f, 0.0f);
+        Color bodyCol = new(0.66f, 0.68f, 0.70f, 1.0f);
+        Color finCol = new(0.54f, 0.56f, 0.58f, 1.0f);
+        const int segs = 12;
+        const int rings = 6;
+        for (int r = 0; r < rings; r++)
+        {
+            float v0 = r / (float)rings;
+            float v1 = (r + 1) / (float)rings;
+            float z0 = Mathf.Lerp(-10.5f, 10.5f, v0);
+            float z1 = Mathf.Lerp(-10.5f, 10.5f, v1);
+            float rad0 = MathF.Sin(v0 * MathF.PI) * 4.4f * (1.0f - 0.18f * v0);
+            float rad1 = MathF.Sin(v1 * MathF.PI) * 4.4f * (1.0f - 0.18f * v1);
+            for (int i = 0; i < segs; i++)
+            {
+                float a0 = i * (MathF.PI * 2.0f) / segs;
+                float a1 = (i + 1) * (MathF.PI * 2.0f) / segs;
+                Vector3 p00 = new(MathF.Cos(a0) * rad0, MathF.Sin(a0) * rad0, z0);
+                Vector3 p10 = new(MathF.Cos(a1) * rad0, MathF.Sin(a1) * rad0, z0);
+                Vector3 p01 = new(MathF.Cos(a0) * rad1, MathF.Sin(a0) * rad1, z1);
+                Vector3 p11 = new(MathF.Cos(a1) * rad1, MathF.Sin(a1) * rad1, z1);
+                st.SetColor(bodyCol);
+                st.SetUV(new Vector2(0.76f, 0.08f));
+                st.SetUV2(new Vector2(0.0f, 0.6f));
+                st.AddVertex(p00); st.AddVertex(p11); st.AddVertex(p10);
+                st.AddVertex(p00); st.AddVertex(p01); st.AddVertex(p11);
+            }
+        }
+        // Stabilising tail fins and tether mooring cable stub.
+        AddBox(st, new Vector3(0, 0, 7.6f), new Vector3(11.6f, 0.8f, 3.8f), finCol, 0.80f, 0.05f, 0.0f);
+        AddBox(st, new Vector3(0, 0, 7.6f), new Vector3(0.8f, 10.6f, 3.8f), finCol, 0.80f, 0.05f, 0.0f);
         st.GenerateNormals();
         ArrayMesh mesh = st.Commit();
         mesh.SurfaceSetMaterial(0, mat);
@@ -394,12 +524,13 @@ public sealed partial class AaaSiteRenderer : Node3D
         };
         int[][] faces =
         {
-            new[] { 0, 2, 1, 0, 3, 2 }, // -Z
-            new[] { 4, 5, 6, 4, 6, 7 }, // +Z
-            new[] { 0, 4, 7, 0, 7, 3 }, // -X
-            new[] { 1, 2, 6, 1, 6, 5 }, // +X
-            new[] { 3, 7, 6, 3, 6, 2 }, // +Y
-            new[] { 0, 1, 5, 0, 5, 4 }, // -Y
+            // Clockwise winding matching Godot 4 Vulkan front faces (inward cross product).
+            new[] { 0, 1, 2, 0, 2, 3 }, // -Z
+            new[] { 4, 6, 5, 4, 7, 6 }, // +Z
+            new[] { 0, 7, 4, 0, 3, 7 }, // -X
+            new[] { 1, 6, 2, 1, 5, 6 }, // +X
+            new[] { 3, 6, 7, 3, 2, 6 }, // +Y
+            new[] { 0, 5, 1, 0, 4, 5 }, // -Y
         };
         var uv = new Vector2(rough, metal);
         var uv2 = new Vector2(mode, 0.7f);
