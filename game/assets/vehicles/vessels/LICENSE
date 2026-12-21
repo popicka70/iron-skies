@@ -1,14 +1,37 @@
-Iron Skies maritime vessel 3D models (Protected — ADR-0015)
-==============================================================
+Iron Skies maritime vessel 3D models (ADR-0015 + CC BY 4.0 adapted meshes)
+===========================================================================
 
-Copyright © 2026 Pavel Opička (GitHub: popicka70). All rights reserved.
+Copyright © 2026 Pavel Opička (GitHub: popicka70). All rights reserved for
+original project assets and colour-only PBR naval material palettes.
 
-All 3D models in this directory (`destroyer-v-class.glb`) and their procedural
-Blender generator script (`tools/blender/vehicles/build_destroyer_v_class.py`)
-are 100% original project assets created for Iron Skies and are **Protected**
-under `LICENSE-ASSETS.md` (ADR-0015).
+1. 100% original procedural ADR-0015 vessels (Protected — LICENSE-ASSETS.md):
+   - `destroyer-v-class.glb` (`tools/blender/vehicles/build_destroyer_v_class.py`)
+     Published Admiralty V-class Destroyer dimensions (95.1 m LOA, 9.0 m beam,
+     3.4 m draft) and weapon layouts are historical facts only.
+   - `cruiser-admiral-scheer.glb` (`tools/blender/vehicles/build_cruiser_admiral_scheer.py`)
+     Published Deutschland-class heavy cruiser dimensions (186.0 m LOA, 21.65 m
+     beam, 7.25 m draft) are historical facts only. Replaces an excluded
+     World of Warships rip.
+   - `battleship-bismarck.glb` (`tools/blender/vehicles/build_battleship_bismarck.py`)
+     Published Bismarck-class battleship dimensions (251.0 m LOA, 36.0 m beam,
+     9.3 m draft) are historical facts only. Replaces an excluded NinjaRipper rip.
+   Zero third-party meshes, ripped game assets, or external textures are used.
 
-Zero third-party meshes, ripped game assets, or external textures are used.
-Published Admiralty V-class Destroyer dimensions (95.1 m LOA, 9.0 m beam,
-3.4 m draft) and weapon layouts (4x QF 4-inch Mk V, 2x triple 21-inch torpedo
-tubes) are historical facts only.
+2. Adapted CC BY 4.0 base meshes + Protected ADR-0015 colour-only PBR palettes
+   (adapted via `tools/blender/vehicles/adapt_ccby_ships.py`; all embedded
+   third-party textures, UVs, SketchUp edge lines, and non-geometry empties
+   stripped; normalized to +Y bow / Z=0 waterline / true metres; decimated):
+   - `hms-tiger.glb`: mesh adapted from "HMS Tiger 1913" by gogiart (`agt14032013`,
+     Sketchfab b4ec106edd744a6c862e6b6945a5d8af) under Creative Commons
+     Attribution 4.0 (CC BY 4.0).
+   - `hms-revenge.glb`: mesh adapted from "HMS Revenge 1915" by martyn169
+     (Sketchfab b1f0e6871c814cccac69d5fa515f1273) under Creative Commons
+     Attribution 4.0 (CC BY 4.0).
+   - `allied-battleship.glb`: mesh adapted from "battleship" by Ma Ruey-Cherng
+     (`Zmars3D` / `RueyCherngMa`, Sketchfab c2e7bbfb952e4ba8b2736aa16ee0d28d)
+     under Creative Commons Attribution 4.0 (CC BY 4.0).
+   - `uss-nc-battleship.glb`: mesh adapted from "USS NC Battleship" by h1ggs
+     (Sketchfab 1565aa9d76784fffb0659e4a246a15aa) under Creative Commons
+     Attribution 4.0 (CC BY 4.0).
+   Original RN Admiralty AP 507A/B/C and USN Measure 22 colour-only PBR
+   palettes assigned during adaptation are **Protected** (ADR-0015).

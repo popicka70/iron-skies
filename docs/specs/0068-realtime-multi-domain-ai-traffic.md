@@ -172,5 +172,6 @@ Expected: `TrafficActorRecord` size `== 64 B`, `Tier 2/1/0` hysteresis & `>= 30 
 
 ## Changelog
 
+- 2026-12-21 — Channel & Biscay maritime POC — Extended `MaritimeLaneCatalog` (backward-compatible with `ISML` v1) with `vesselCount`/`vesselIds`/`loop`, added `MaritimeBerthCatalog` (`maritime_berths.json`, 25 berths) and `MaritimeRouteAutopilot`, wired sea lane ping-pong/loop progression & docked hold (`SpeedCmS == 0`) in `WorldTrafficDirector`, fixed `--globe` player focus via `GlobeStructureImpactAdapter.TryEcefToTheatreLocal`, and validated all 14 Channel/Biscay lanes + 25 berths via `tools/check_maritime_lanes.py` (0 violations).
 - 2026-12-21 — Wave 2 runtime-wiring — Wired `WorldTrafficDirector`, `EntityInterestScheduler` (with live `TrainConsist.CarCount` lookup), ENet 4-channel `EntityNetProtocol` (34..38), persisted `[general] traffic_density` + Launcher Settings UI across all 29 locales, `--traffic-density`, and `--living-world-test`. Note: `tools/mapgen/build_road_network.py` real PBF ingestion and continental `ISRD` `.pck` baking remain deferred.
 - 2026-12-20 — initial draft — authored Spec 0068 from accepted ADR-0036.
