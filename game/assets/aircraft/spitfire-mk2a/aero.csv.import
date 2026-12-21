@@ -1,16 +1,7 @@
 [remap]
 
-importer="csv_translation"
-type="Translation"
-uid="uid://ca7w3long5gjh"
+importer="keep"
 
 [deps]
 
 source_file="res://assets/aircraft/spitfire-mk2a/aero.csv"
-
-[params]
-
-compress=1
-delimiter=0
-unescape_keys=false
-unescape_translations=true

@@ -47,6 +47,7 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
   - **Physical windscreen rake & `check_licenses.py` wording:** Measure `ArmourPane` lean in Godot coordinates as `atan2(dz, dy)` (must sit in `[30°, 70°]`). In combined-provenance `LICENSE` files, match `hurricane-mk2b/LICENSE` wording (`Creative Commons Attribution 4.0`, without `"International"` so `declares_plain_cc_by()` does not reject Protected ADR-0015 sections).
   - **Tracked vs untracked `.uid` cleanup after `godot --import`:** Revert `game/default_bus_layout.tres` and remove **only** untracked `*.uid` files (`git status --porcelain | awk '/^\?\? .*\.uid$/{print $2}' | xargs -r rm -f`); some `.uid` files under `game/scripts/` and `game/assets/shaders/` are tracked.
   - **Equilibrium & static-part checks:** Include `cdRadiator` when matching drag polar equilibrium tests, and inspect gallery snapshots to confirm static radial engine cylinders are not swept into spinning `PropBlades*` and static bomb-bay door panels are stripped where `BombBayVisual` animates doors.
+  - **New `aero.csv.import` must use `importer="keep"`:** Fresh `godot --import` defaults `aero.csv` to `importer="csv_translation"`, which breaks raw reads in exported builds and fails `test_export_presets.py`. Copy the 7-line `importer="keep"` stub from `p47b/aero.csv.import`.
 
 ## Key Entry Points
 
