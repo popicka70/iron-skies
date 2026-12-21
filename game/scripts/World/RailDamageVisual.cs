@@ -14,20 +14,27 @@ public sealed partial class RailDamageVisual : Node3D
 {
     public const int MaxPortals = 512;
     public const int MaxCuts = 1024;
+    public const int MaxTrackSegments = 2048;
     private const float PortalHalfWidthM = 3.2f;
     private const float PortalHeightM = 6.2f;
+    private const double TrackSegmentLengthM = 20.0;
+    private const double TrackVisibleRadiusM = 12000.0;
 
     private MultiMeshInstance3D? _portalNode;
     private MultiMeshInstance3D? _cutCraterNode;
     private MultiMeshInstance3D? _cutRailNode;
+    private MultiMeshInstance3D? _trackNode;
     private MultiMesh? _portalMultiMesh;
     private MultiMesh? _cutCraterMultiMesh;
     private MultiMesh? _cutRailMultiMesh;
+    private MultiMesh? _trackMultiMesh;
 
     private readonly RailCutEntry[] _cutScratch = new RailCutEntry[MaxCuts];
     private uint _lastRevision = uint.MaxValue;
     private long _lastOriginEpoch = -1;
+    private RailNetworkGraph? _lastGraph;
     private bool _portalsBuilt;
+    private bool _trackBuilt;
 
     public void Initialize()
     {
@@ -35,6 +42,9 @@ public sealed partial class RailDamageVisual : Node3D
         {
             return;
         }
+
+        TopLevel = true;
+        GlobalTransform = Transform3D.Identity;
 
         _portalMultiMesh = new MultiMesh
         {
@@ -68,6 +78,19 @@ public sealed partial class RailDamageVisual : Node3D
         };
         _cutRailNode = CreateInstanceNode("RailCutTwistedSteel", _cutRailMultiMesh, CreateMaterial(new Color(0.32f, 0.27f, 0.24f), 0.65f, 0.72f));
         AddChild(_cutRailNode);
+
+        _trackMultiMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = BuildTrackSegmentMesh(),
+            InstanceCount = MaxTrackSegments,
+            VisibleInstanceCount = 0,
+        };
+        var trackMat = CreateMaterial(Colors.White, 0.78f, 0.28f);
+        trackMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        _trackNode = CreateInstanceNode("RailTrackSegments", _trackMultiMesh, trackMat);
+        AddChild(_trackNode);
     }
 
     public void Sync(
@@ -76,9 +99,16 @@ public sealed partial class RailDamageVisual : Node3D
         IGroundSurface ground,
         RenderOrigin origin)
     {
-        if (_portalMultiMesh is null || _cutCraterMultiMesh is null || _cutRailMultiMesh is null)
+        if (_portalMultiMesh is null || _cutCraterMultiMesh is null || _cutRailMultiMesh is null || _trackMultiMesh is null)
         {
             return;
+        }
+
+        if (!ReferenceEquals(graph, _lastGraph))
+        {
+            _lastGraph = graph;
+            _portalsBuilt = false;
+            _trackBuilt = false;
         }
 
         bool originChanged = origin.Epoch != _lastOriginEpoch;
@@ -88,6 +118,12 @@ public sealed partial class RailDamageVisual : Node3D
             _portalsBuilt = true;
         }
 
+        if (originChanged || !_trackBuilt)
+        {
+            RebuildTracks(graph, ground, origin);
+            _trackBuilt = true;
+        }
+
         if (originChanged || state.Revision != _lastRevision)
         {
             RebuildCuts(graph, state, ground, origin);
@@ -95,6 +131,50 @@ public sealed partial class RailDamageVisual : Node3D
         }
 
         _lastOriginEpoch = origin.Epoch;
+    }
+
+    private void RebuildTracks(RailNetworkGraph graph, IGroundSurface ground, RenderOrigin origin)
+    {
+        int written = 0;
+        double maxDistSq = TrackVisibleRadiusM * TrackVisibleRadiusM;
+        for (int e = 0; e < graph.EdgeCount && written < MaxTrackSegments; e++)
+        {
+            ref readonly RailEdge edge = ref graph.GetEdge(e);
+            if (edge.IsTunnel || edge.LengthM < 2.0)
+            {
+                continue;
+            }
+
+            double halfSeg = TrackSegmentLengthM * 0.5;
+            for (double d = halfSeg; d < edge.LengthM + halfSeg * 0.5 && written < MaxTrackSegments; d += TrackSegmentLengthM)
+            {
+                double clampedD = Math.Min(d, edge.LengthM);
+                graph.SampleEdge(e, clampedD, out RailEdgeSample sample);
+                double de = sample.EastM - origin.East;
+                double dn = sample.NorthM - origin.North;
+                if (de * de + dn * dn > maxDistSq)
+                {
+                    continue;
+                }
+
+                double hBack = ground.HeightAt(sample.EastM - sample.TangentEast * halfSeg, sample.NorthM - sample.TangentNorth * halfSeg);
+                double hFwd = ground.HeightAt(sample.EastM + sample.TangentEast * halfSeg, sample.NorthM + sample.TangentNorth * halfSeg);
+                double y = 0.5 * (hBack + hFwd);
+                float yaw = ComputeTangentYaw(sample.TangentEast, sample.TangentNorth);
+                float pitch = MathF.Atan2((float)(hFwd - hBack), (float)TrackSegmentLengthM);
+                var basis = new Basis(Vector3.Up, yaw) * new Basis(Vector3.Back, pitch);
+                Vector3 pos = ToRenderPos(sample.EastM, sample.NorthM, y, origin);
+                _trackMultiMesh!.SetInstanceTransform(written, new Transform3D(basis, pos));
+                _trackMultiMesh.SetInstanceColor(written, Colors.White);
+                written++;
+            }
+        }
+
+        _trackMultiMesh!.VisibleInstanceCount = written;
+        if (_trackNode is not null)
+        {
+            _trackNode.Visible = written > 0;
+        }
     }
 
     private void RebuildPortals(RailNetworkGraph graph, IGroundSurface ground, RenderOrigin origin)
@@ -185,6 +265,7 @@ public sealed partial class RailDamageVisual : Node3D
             Name = name,
             Multimesh = mm,
             MaterialOverride = mat,
+            CustomAabb = new Aabb(new Vector3(-32000.0f, -500.0f, -32000.0f), new Vector3(64000.0f, 1000.0f, 64000.0f)),
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
@@ -217,6 +298,55 @@ public sealed partial class RailDamageVisual : Node3D
         AddBox(st, new Vector3(0.0f, 0.12f, 0.0f), new Vector3(7.5f, 0.24f, 5.2f));
         AddBox(st, new Vector3(-2.6f, 0.35f, 0.9f), new Vector3(0.28f, 0.22f, 2.5f));
         AddBox(st, new Vector3(2.4f, 0.30f, -0.8f), new Vector3(0.28f, 0.22f, 2.4f));
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static ArrayMesh BuildTrackSegmentMesh()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+
+        // Raised gravel ballast embankment (5.4 m base, 3.6 m crown, 0.55 m tall, -0.60 m skirt).
+        st.SetColor(new Color(0.42f, 0.39f, 0.34f));
+        const float hx = 10.05f;
+        Vector3[] b =
+        {
+            new(-hx, -0.60f, -2.70f),
+            new( hx, -0.60f, -2.70f),
+            new( hx, -0.60f,  2.70f),
+            new(-hx, -0.60f,  2.70f),
+            new(-hx,  0.55f, -1.80f),
+            new( hx,  0.55f, -1.80f),
+            new( hx,  0.55f,  1.80f),
+            new(-hx,  0.55f,  1.80f),
+        };
+        int[] bFaces =
+        {
+            4,5,6, 4,6,7,  // top crown
+            0,1,5, 0,5,4,  // -Z slope
+            2,3,7, 2,7,6,  // +Z slope
+            3,0,4, 3,4,7,  // -X end
+            1,2,6, 1,6,5,  // +X end
+        };
+        for (int i = 0; i < bFaces.Length; i++)
+        {
+            st.AddVertex(b[bFaces[i]]);
+        }
+
+        // Weathered wooden sleeper cross-ties every 1.25 m.
+        st.SetColor(new Color(0.24f, 0.16f, 0.10f));
+        for (int s = 0; s < 16; s++)
+        {
+            float sx = -9.375f + s * 1.25f;
+            AddBox(st, new Vector3(sx, 0.56f, 0.0f), new Vector3(0.28f, 0.10f, 2.90f));
+        }
+
+        // Twin gleaming steel rails at standard gauge (1.435 m spacing) at y = 0.62 m.
+        st.SetColor(new Color(0.76f, 0.77f, 0.80f));
+        AddBox(st, new Vector3(0.0f, 0.62f, -0.7175f), new Vector3(20.1f, 0.12f, 0.16f));
+        AddBox(st, new Vector3(0.0f, 0.62f,  0.7175f), new Vector3(20.1f, 0.12f, 0.16f));
+
         st.GenerateNormals();
         return st.Commit();
     }

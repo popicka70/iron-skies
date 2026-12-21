@@ -372,6 +372,10 @@ public partial class Main : Node3D
             _camera.LookAt(_camTargetOverride.Value, Vector3.Up);
             return true;
         }
+        if (TryUpdateLivingWorldShowcaseCamera(delta))
+        {
+            return true;
+        }
         if (_camFixedOffset is { } fx)
         {
             StepCockpitCameraImpulse(delta, inCockpit: false);

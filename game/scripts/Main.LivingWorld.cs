@@ -44,9 +44,11 @@ public partial class Main : Node3D
 
     private AaaSiteSpec[] _aaaActiveSites = Array.Empty<AaaSiteSpec>();
     private Vec3[] _aaaSiteOrigins = Array.Empty<Vec3>();
+    private double[] _aaaUnitHeights = Array.Empty<double>();
     private AaaSiteUnitRenderItem[] _aaaRenderScratch = Array.Empty<AaaSiteUnitRenderItem>();
     private StrategicFacilitySpec[] _stratActiveFacilities = Array.Empty<StrategicFacilitySpec>();
     private Vec3[] _stratFacilityOrigins = Array.Empty<Vec3>();
+    private double[] _stratComponentHeights = Array.Empty<double>();
     private StrategicComponentRenderItem[] _stratRenderScratch = Array.Empty<StrategicComponentRenderItem>();
 
     private RailDamageVisual? _railDamageVisual;
@@ -153,11 +155,13 @@ public partial class Main : Node3D
 
         // 6. Scene renderers anchored to RenderOrigin (flat UTM & --globe compatible).
         BuildLivingWorldRenderers();
+        BuildLivingWorldShowcase(catalogs, date, nav);
         _livingWorldEnabled = true;
 
         GD.Print($"[living-world] active density={GameSettings.ToConfigString(density)} aaa={!_noAaaFlag} " +
                  $"aaaSites={_aaaActiveSites.Length} strategic={_stratActiveFacilities.Length} " +
-                 $"trafficActors={_trafficDirector.ActorCount} railEdges={_railGraph.EdgeCount}");
+                 $"trafficActors={_trafficDirector.ActorCount} railEdges={_railGraph.EdgeCount} " +
+                 $"vessels={_vessels.Count} showcase={_lwShowcaseScenario ?? "none"}");
     }
 
     private RailNetworkGraph? TryLoadTheatreRailGraph()
@@ -217,6 +221,18 @@ public partial class Main : Node3D
 
         _aaaActiveSites = keptSites.ToArray();
         _aaaSiteOrigins = origins.ToArray();
+        _aaaUnitHeights = new double[totalUnits];
+        int unitCursor = 0;
+        for (int s = 0; s < _aaaActiveSites.Length; s++)
+        {
+            AaaSiteSpec site = _aaaActiveSites[s];
+            Vec3 origin = _aaaSiteOrigins[s];
+            for (int u = 0; u < site.Units.Length; u++)
+            {
+                AaaSiteUnitPlacement up = site.Units[u];
+                _aaaUnitHeights[unitCursor++] = _ground.HeightAt(origin.X + up.OffsetEastM, origin.Y + up.OffsetNorthM);
+            }
+        }
         _aaaRenderScratch = new AaaSiteUnitRenderItem[System.Math.Min(totalUnits, AaaSiteRenderer.MaxUnitsPerBatch)];
         _aaaModel = new AaaBatteryModel(_aaaActiveSites, _aaaSiteOrigins, catalogs.Aaa);
     }
@@ -251,6 +267,18 @@ public partial class Main : Node3D
 
         _stratActiveFacilities = kept.ToArray();
         _stratFacilityOrigins = origins.ToArray();
+        _stratComponentHeights = new double[totalComponents];
+        int compCursor = 0;
+        for (int f = 0; f < _stratActiveFacilities.Length; f++)
+        {
+            StrategicFacilitySpec fac = _stratActiveFacilities[f];
+            Vec3 origin = _stratFacilityOrigins[f];
+            for (int c = 0; c < fac.Components.Length; c++)
+            {
+                StrategicComponentSpec comp = fac.Components[c];
+                _stratComponentHeights[compCursor++] = _ground.HeightAt(origin.X + comp.OffsetEastM, origin.Y + comp.OffsetNorthM);
+            }
+        }
         _stratRenderScratch = new StrategicComponentRenderItem[
             System.Math.Min(totalComponents, StrategicFacilityKit.MaxComponentsPerBatch)];
         _strategicResolver = new StrategicHazardResolver(_stratActiveFacilities, _stratFacilityOrigins, catalogs.Hazards);
@@ -296,6 +324,23 @@ public partial class Main : Node3D
                 AliveMask = 1,
             };
             _trafficDirector.RegisterActor(in rec, routeLengthMeters: catalogs.MaritimeLanes.LaneLengthMeters(i), headingRad: courseRad);
+
+            // Promote active coastal/river lane actors into real MaritimeVesselSim instances (capped to renderer pool).
+            if (_vessels.Count < MaritimeVesselRenderer.MaxActiveVessels && _navWaterQuery is not null)
+            {
+                _navWaterQuery.SampleWater(eastM0, northM0, out WaterSample ws);
+                string vesselId = lane.Kind switch
+                {
+                    MaritimeLaneKind.UBoatPatrol => "type-viic-uboat",
+                    MaritimeLaneKind.RiverBarge => "river-barge",
+                    MaritimeLaneKind.NavalPatrol => "corvette",
+                    _ => "freighter",
+                };
+                if (ws.IsWater && catalogs.Vessels.TryGetById(vesselId, out MaritimeVesselSpec vSpec))
+                {
+                    _vessels.Add(new MaritimeVesselSim((uint)rec.ActorId, vSpec, eastM0, northM0, courseRad));
+                }
+            }
         }
     }
 
@@ -476,8 +521,8 @@ public partial class Main : Node3D
             _trafficDirector.Tick((uint)_tick, stepDt, _trafficFocusScratch);
         }
 
-        // 2. Maritime vessels.
-        if (_navWaterQuery is not null && _vessels.Count > 0)
+        // 2. Maritime vessels (showcase 'maritime-uboat' steps once via DeepChannelShowcaseWater).
+        if (_navWaterQuery is not null && _vessels.Count > 0 && _lwShowcaseScenario != "maritime-uboat")
         {
             var idle = new MaritimeControlInput(Throttle: 0.4, Rudder: 0.0);
             for (int i = 0; i < _vessels.Count; i++)
@@ -531,6 +576,23 @@ public partial class Main : Node3D
                             isEcef: false);
                     }
                 }
+                else if (rec.Kind == AaaFireEventKind.LightTracer && _aaaSiteRenderer is not null)
+                {
+                    int siteIdx = FindAaaSiteIndex(rec.SiteId);
+                    if (siteIdx >= 0 && rec.UnitIndex < _aaaActiveSites[siteIdx].Units.Length)
+                    {
+                        Vec3 sOrig = _aaaSiteOrigins[siteIdx];
+                        AaaSiteUnitPlacement up = _aaaActiveSites[siteIdx].Units[rec.UnitIndex];
+                        _aaaSiteRenderer.SpawnTracer(
+                            sOrig.X + up.OffsetEastM,
+                            sOrig.Y + up.OffsetNorthM,
+                            sOrig.Z + 2.0,
+                            rec.Position.X,
+                            rec.Position.Y,
+                            rec.Position.Z,
+                            isAxis: _aaaActiveSites[siteIdx].Faction == AaaFaction.Axis);
+                    }
+                }
             }
 
             int dmgCount = _aaaModel.DrainDamageEvents(_aaaDamageScratch);
@@ -582,6 +644,7 @@ public partial class Main : Node3D
         }
 
         StepFormationTacticsAndRadio(stepDt);
+        StepLivingWorldShowcase(stepDt);
     }
 
     private int CollectLivingWorldAirTargets()
@@ -763,6 +826,7 @@ public partial class Main : Node3D
         if (_aaaSiteRenderer is not null && _aaaModel is not null && _lwCatalogs is not null)
         {
             int written = 0;
+            int flatUnitIdx = 0;
             for (int s = 0; s < _aaaActiveSites.Length && written < _aaaRenderScratch.Length; s++)
             {
                 AaaSiteSpec site = _aaaActiveSites[s];
@@ -770,9 +834,15 @@ public partial class Main : Node3D
                 for (int u = 0; u < site.Units.Length && written < _aaaRenderScratch.Length; u++)
                 {
                     AaaSiteUnitPlacement up = site.Units[u];
+                    double unitZ = flatUnitIdx < _aaaUnitHeights.Length ? _aaaUnitHeights[flatUnitIdx] : origin.Z;
+                    flatUnitIdx++;
                     if (!_lwCatalogs.Aaa.TryGetEquipment(up.EquipmentId, out AaaEquipmentSpec? eq) || eq is null)
                     {
                         continue;
+                    }
+                    if (eq.Category == AaaEquipmentCategory.BarrageBalloon)
+                    {
+                        unitZ += 95.0;
                     }
                     double ue = origin.X + up.OffsetEastM;
                     double un = origin.Y + up.OffsetNorthM;
@@ -781,18 +851,20 @@ public partial class Main : Node3D
                         _aaaModel.GetUnitState(s, u),
                         ue,
                         un,
-                        origin.Z,
+                        unitZ,
                         up.HeadingDeg * DeterministicMath.DegToRad,
                         up.Revetment);
                 }
             }
 
             _aaaSiteRenderer.UpdateUnits(_aaaRenderScratch.AsSpan(0, written), _livingWorldSimTimeSec);
+            _aaaSiteRenderer.StepTracers(0.05);
         }
 
         if (_strategicFacilityKit is not null && _strategicResolver is not null)
         {
             int written = 0;
+            int flatCompIdx = 0;
             for (int f = 0; f < _stratActiveFacilities.Length && written < _stratRenderScratch.Length; f++)
             {
                 StrategicFacilitySpec fac = _stratActiveFacilities[f];
@@ -800,12 +872,14 @@ public partial class Main : Node3D
                 for (int c = 0; c < fac.Components.Length && written < _stratRenderScratch.Length; c++)
                 {
                     StrategicComponentSpec comp = fac.Components[c];
+                    double compZ = flatCompIdx < _stratComponentHeights.Length ? _stratComponentHeights[flatCompIdx] : origin.Z;
+                    flatCompIdx++;
                     _stratRenderScratch[written++] = new StrategicComponentRenderItem(
                         comp.ShapeKind,
                         _strategicResolver.GetComponentStage(f, c),
                         origin.X + comp.OffsetEastM,
                         origin.Y + comp.OffsetNorthM,
-                        origin.Z,
+                        compZ,
                         comp.RadiusM,
                         comp.HeightM);
                 }

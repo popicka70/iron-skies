@@ -350,12 +350,13 @@ public sealed partial class StrategicFacilityKit : Node3D
         };
         int[][] faces =
         {
-            new[] { 0, 2, 1, 0, 3, 2 },
-            new[] { 4, 5, 6, 4, 6, 7 },
-            new[] { 0, 4, 7, 0, 7, 3 },
-            new[] { 1, 2, 6, 1, 6, 5 },
-            new[] { 3, 7, 6, 3, 6, 2 },
-            new[] { 0, 1, 5, 0, 5, 4 },
+            // Clockwise winding matching Godot 4 Vulkan front faces (inward cross product).
+            new[] { 0, 1, 2, 0, 2, 3 },
+            new[] { 4, 6, 5, 4, 7, 6 },
+            new[] { 0, 7, 4, 0, 3, 7 },
+            new[] { 1, 6, 2, 1, 5, 6 },
+            new[] { 3, 6, 7, 3, 2, 6 },
+            new[] { 0, 5, 1, 0, 4, 5 },
         };
         for (int f = 0; f < faces.Length; f++)
         {

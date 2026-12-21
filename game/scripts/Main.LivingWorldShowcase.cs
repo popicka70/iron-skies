@@ -1,0 +1,782 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IronSkies.FlightModel.Combat;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Vehicles;
+using IronSkies.FlightModel.World;
+using IronSkies.Game.World;
+
+namespace IronSkies.Game;
+
+/// <summary>
+/// Opt-in <c>--living-world-showcase &lt;scenario&gt;</c> deterministic staging harness for
+/// showcasing Specs 0062–0068 (ADRs 0031–0037) in rendered video captures. Zero effect when
+/// omitted and never enabled during legacy <c>--*-test</c> harnesses.
+/// </summary>
+public partial class Main : Node3D
+{
+    private sealed class DeepChannelShowcaseWater : INavigableWaterQuery
+    {
+        private readonly double _surfaceM;
+        public DeepChannelShowcaseWater(double surfaceM = 0.0) => _surfaceM = surfaceM;
+
+        public void SampleWater(double eastMeters, double northMeters, out WaterSample sample) =>
+            sample = new WaterSample(
+                IsWater: true,
+                SurfaceElevationM: _surfaceM,
+                BedElevationM: _surfaceM - 48.0,
+                WaterDepthM: 48.0,
+                ShoreClearanceM: 6000.0,
+                IsInlandWaterway: false);
+    }
+
+    private string? _lwShowcaseScenario;
+    private double _lwShowcaseCenterE;
+    private double _lwShowcaseCenterN;
+    private double _lwShowcaseElapsedSec;
+    private bool _lwShowcaseSubAlerted;
+    private bool _lwShowcasePrimaryTriggered;
+    private bool _lwShowcaseConvoyAlerted;
+    private bool _lwShowcaseSecondaryTriggered;
+    private double _lwShowcaseTracerAccumSec;
+    private double _lwShowcaseFlakBurstAccumSec;
+    private int _lwShowcaseTracerSeq;
+    private int _lwShowcaseFlakSeq;
+    private bool _lwShowcaseCamInit;
+    private bool _lwShowcaseFormationsLogged;
+    private Vector3 _lwShowcaseCamLook;
+    private Vector3 _lwShowcaseCamPos;
+
+    private bool TryUpdateLivingWorldShowcaseCamera(double delta)
+    {
+        if (_lwShowcaseScenario is null || _camera is null || _sim is null)
+        {
+            return false;
+        }
+
+        _aircraft.SetCockpitView(false, _useHeroCockpit);
+        _aircraft.SetCockpitPanelOffset(Vector3.Zero);
+
+        double t = _lwShowcaseElapsedSec;
+        Vector3 desiredPos;
+        Vector3 desiredLook;
+        float fov = 46.0f;
+
+        switch (_lwShowcaseScenario)
+        {
+            case "formations":
+            {
+                if (_bombers.Count == 0)
+                {
+                    return false;
+                }
+
+                int leadIndex = _bomberFormation?.LeaderIndex is int li && li >= 0 && li < _bombers.Count ? li : 0;
+                Basis leadBasis = SimBridge.ToGodot(_bombers[leadIndex].Sim.State.Orientation);
+                Vector3 sum = Vector3.Zero;
+                int alive = 0;
+                for (int i = 0; i < _bombers.Count; i++)
+                {
+                    if (_bombers[i].Down) continue;
+                    sum += SimBridge.ToGodot(_bombers[i].Sim.State.Position, _renderOrigin);
+                    alive++;
+                }
+
+                Vector3 boxCenter = alive > 0
+                    ? sum / alive
+                    : SimBridge.ToGodot(_bombers[leadIndex].Sim.State.Position, _renderOrigin);
+                float maxRadius = 120.0f;
+                for (int i = 0; i < _bombers.Count; i++)
+                {
+                    if (_bombers[i].Down) continue;
+                    float d = SimBridge.ToGodot(_bombers[i].Sim.State.Position, _renderOrigin).DistanceTo(boxCenter);
+                    if (d > maxRadius) maxRadius = d;
+                }
+                if (!_lwShowcaseFormationsLogged)
+                {
+                    _lwShowcaseFormationsLogged = true;
+                    GD.Print($"[living-world-showcase] formations alive={alive} maxRadius={maxRadius:F1}m center={boxCenter}");
+                }
+                // Front-starboard 3/4 sweep keeping all 12 B-17Gs stacked diagonally against the sky/clouds.
+                double sweep = Math.Clamp(t / 16.0, 0.0, 1.0);
+                float angle = (float)(0.42 + sweep * 0.68);
+                Vector3 fwd = new Vector3(-leadBasis.Z.X, 0.0f, -leadBasis.Z.Z);
+                if (fwd.LengthSquared() < 1e-4f) fwd = Vector3.Forward;
+                fwd = fwd.Normalized();
+                Vector3 right = fwd.Cross(Vector3.Up).Normalized();
+                float horizDist = Math.Clamp(maxRadius * 1.48f, 360.0f, 560.0f);
+                const float vertOffset = -30.0f;
+                desiredLook = boxCenter;
+                desiredPos = boxCenter
+                    + fwd * (MathF.Cos(angle) * horizDist)
+                    + right * (MathF.Sin(angle) * horizDist)
+                    + Vector3.Up * vertOffset;
+                fov = 46.0f;
+                break;
+            }
+            case "train-busting":
+            {
+                if (_trains is null || _trains.Count == 0)
+                {
+                    return false;
+                }
+
+                TrainConsist consist = _trains.GetConsist(0);
+                int focusCar = Math.Min(2, consist.CarCount - 1);
+                Vec3 carEnu = consist.Cars[focusCar].WorldPosition;
+                if (_lwShowcasePrimaryTriggered)
+                {
+                    Vec3 locoEnu = consist.Cars[0].WorldPosition;
+                    carEnu = new Vec3(
+                        0.55 * locoEnu.X + 0.45 * carEnu.X,
+                        0.55 * locoEnu.Y + 0.45 * carEnu.Y,
+                        0.55 * locoEnu.Z + 0.45 * carEnu.Z);
+                }
+
+                desiredLook = SimBridge.ToGodot(carEnu, _renderOrigin) + Vector3.Up * 4.0f;
+                double pan = Math.Clamp(t / 16.0, 0.0, 1.0);
+                float eastOff = (float)(52.0 - pan * 92.0);
+                float southOff = 68.0f;
+                double camE = carEnu.X + eastOff;
+                double camN = carEnu.Y - southOff;
+                double g = _ground.HeightAt(camE, camN);
+                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, g + 32.0), _renderOrigin);
+                fov = 46.0f;
+                break;
+            }
+            case "convoy-strike":
+            {
+                if (_groundVehicles is null || _groundVehicles.Count == 0)
+                {
+                    return false;
+                }
+
+                int midIdx = Math.Min(3, _groundVehicles.Count - 1);
+                Vec3 midEnu = _groundVehicles.GetVehicleRef(midIdx).WorldPosition;
+                desiredLook = SimBridge.ToGodot(midEnu, _renderOrigin) + Vector3.Up * 3.0f;
+                double pan = Math.Clamp(t / 16.0, 0.0, 1.0);
+                // High aerial gunship angle cleanly above Normandy poplar/bocage tree canopies.
+                float eastOff = (float)(56.0 - pan * 84.0);
+                float southOff = 98.0f;
+                double camE = midEnu.X + eastOff;
+                double camN = midEnu.Y - southOff;
+                double g = _ground.HeightAt(camE, camN);
+                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, g + 58.0), _renderOrigin);
+                fov = 42.0f;
+                break;
+            }
+            case "maritime-uboat":
+            {
+                if (_vessels.Count < 4)
+                {
+                    return false;
+                }
+
+                MaritimeVesselSim tanker = _vessels[0];
+                MaritimeVesselSim uboat = _vessels[3];
+                Vec3 focusEnu = new(
+                    0.52 * tanker.EastM + 0.48 * uboat.EastM,
+                    0.52 * tanker.NorthM + 0.48 * uboat.NorthM,
+                    0.0);
+                desiredLook = SimBridge.ToGodot(focusEnu, _renderOrigin) + Vector3.Up * 5.0f;
+                double drift = Math.Clamp(t / 18.0, 0.0, 1.0);
+                double camE = focusEnu.X + 78.0 - drift * 34.0;
+                double camN = focusEnu.Y - 112.0 + drift * 18.0;
+                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, 42.0), _renderOrigin);
+                fov = 48.0f;
+                break;
+            }
+            case "aaa-raid":
+            {
+                if (_aaaSiteOrigins.Length == 0)
+                {
+                    return false;
+                }
+
+                Vec3 orig = _aaaSiteOrigins[0];
+                double upLook = 20.0 + Math.Sin(Math.Clamp(t / 16.0, 0.0, 1.0) * Math.PI) * 14.0;
+                desiredLook = SimBridge.ToGodot(orig, _renderOrigin) + Vector3.Up * (float)upLook;
+                double drift = Math.Clamp(t / 16.0, 0.0, 1.0);
+                double camE = orig.X + 96.0 - drift * 36.0;
+                double camN = orig.Y - 102.0;
+                double g = _ground.HeightAt(camE, camN);
+                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, g + 42.0), _renderOrigin);
+                fov = 52.0f;
+                break;
+            }
+            case "strategic-refinery":
+            {
+                if (_stratFacilityOrigins.Length == 0)
+                {
+                    return false;
+                }
+
+                Vec3 orig = _stratFacilityOrigins[0];
+                desiredLook = SimBridge.ToGodot(orig, _renderOrigin) + Vector3.Up * 34.0f;
+                double az = -0.62 + Math.Clamp(t / 20.0, 0.0, 1.0) * (22.0 * Math.PI / 180.0);
+                const double dist = 245.0;
+                double camE = orig.X + Math.Sin(az) * dist;
+                double camN = orig.Y - Math.Cos(az) * dist;
+                double g = _ground.HeightAt(camE, camN);
+                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, g + 108.0), _renderOrigin);
+                fov = 48.0f;
+                break;
+            }
+            default:
+                return false;
+        }
+
+        if (!_lwShowcaseCamInit)
+        {
+            _lwShowcaseCamPos = desiredPos;
+            _lwShowcaseCamLook = desiredLook;
+            _lwShowcaseCamInit = true;
+        }
+        else
+        {
+            float alpha = 1.0f - MathF.Exp((float)(-Math.Max(0.0, delta) * 6.5));
+            _lwShowcaseCamPos = _lwShowcaseCamPos.Lerp(desiredPos, alpha);
+            _lwShowcaseCamLook = _lwShowcaseCamLook.Lerp(desiredLook, alpha);
+        }
+
+        _camera.Fov = fov;
+        _camera.GlobalPosition = _lwShowcaseCamPos;
+        if (_lwShowcaseCamPos.DistanceSquaredTo(_lwShowcaseCamLook) > 1.0f)
+        {
+            _camera.LookAt(_lwShowcaseCamLook, Vector3.Up);
+        }
+
+        return true;
+    }
+
+    private int FindAaaSiteIndex(ushort siteId)
+    {
+        for (int i = 0; i < _aaaActiveSites.Length; i++)
+        {
+            if (_aaaActiveSites[i].Id == siteId)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private void BuildLivingWorldShowcase(LivingWorldCatalogs catalogs, MissionDate date, GlobeNavigation nav)
+    {
+        _lwShowcaseScenario = ReadUserOption("--living-world-showcase")?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(_lwShowcaseScenario))
+        {
+            _lwShowcaseScenario = null;
+            return;
+        }
+
+        _lwShowcaseElapsedSec = 0.0;
+        _lwShowcaseSubAlerted = false;
+        _lwShowcasePrimaryTriggered = false;
+        _lwShowcaseConvoyAlerted = false;
+        _lwShowcaseSecondaryTriggered = false;
+        _lwShowcaseTracerAccumSec = 0.0;
+        _lwShowcaseFlakBurstAccumSec = 0.0;
+        _lwShowcaseTracerSeq = 0;
+        _lwShowcaseFlakSeq = 0;
+        _lwShowcaseCamInit = false;
+        _lwShowcaseFormationsLogged = false;
+
+        // Project a deterministic target centre ahead of the spawn point along heading.
+        double spawnE = _spawnEast;
+        double spawnN = _spawnNorth;
+        double headingRad = _spawnHeadingRad;
+        double fwdE = DeterministicMath.Sin(headingRad);
+        double fwdN = DeterministicMath.Cos(headingRad);
+        double groundAtSpawn = _ground.HeightAt(spawnE, spawnN);
+        double altAgl = _spawnAltitudeAgl > 0.0 ? _spawnAltitudeAgl : Math.Max(160.0, _spawnAltitude - groundAtSpawn);
+        double releaseSec = _scriptedReleaseTicks is { Length: > 0 } ? _scriptedReleaseTicks[0] / 240.0 : 2.0;
+        double fallSec = Math.Sqrt(2.0 * Math.Max(40.0, altAgl) / 9.80665) * 1.07;
+        double cruiseMs = 115.0;
+        double leadDist = _lwShowcaseScenario switch
+        {
+            "train-busting" => 660.0,
+            "convoy-strike" => 660.0,
+            "maritime-uboat" => 740.0,
+            "aaa-raid" => 820.0,
+            "strategic-refinery" => 600.0,
+            _ => Math.Clamp(cruiseMs * (releaseSec + fallSec), 320.0, 2600.0),
+        };
+
+        _lwShowcaseCenterE = spawnE + fwdE * leadDist;
+        _lwShowcaseCenterN = spawnN + fwdN * leadDist;
+
+        switch (_lwShowcaseScenario)
+        {
+            case "formations":
+                StageShowcaseFormations();
+                break;
+            case "train-busting":
+                StageShowcaseTrainBusting(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
+                break;
+            case "convoy-strike":
+                StageShowcaseConvoyStrike(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
+                break;
+            case "maritime-uboat":
+                StageShowcaseMaritimeUboat(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
+                break;
+            case "aaa-raid":
+                StageShowcaseAaaRaid(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
+                break;
+            case "strategic-refinery":
+                StageShowcaseStrategicRefinery(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
+                break;
+            default:
+                GD.PushWarning($"[living-world-showcase] unknown scenario '{_lwShowcaseScenario}'");
+                _lwShowcaseScenario = null;
+                break;
+        }
+
+        _ = date;
+        _ = nav;
+    }
+
+    private void StageShowcaseFormations()
+    {
+        _flakFlag = true;
+        EnsureFormationTacticsController();
+        _formationTactics?.SetFlakThreat(true, headingAmpDeg: 14.0, altitudeAmpMeters: 120.0);
+        GD.Print("[living-world-showcase] staged 'formations' (combat-box + tactical flak weave)");
+    }
+
+    private void StageShowcaseTrainBusting(LivingWorldCatalogs catalogs, double cx, double cy)
+    {
+        // Build a 4 km east-west mainline corridor centred at the bomb impact point with a tunnel portal.
+        double y = cy;
+        var nodes = new[]
+        {
+            new RailNode(10, cx - 2200.0, y, RailNodeKind.Station, 1, 1435),
+            new RailNode(11, cx - 200.0, y, RailNodeKind.Switch, 1, 1435),
+            new RailNode(12, cx + 1000.0, y, RailNodeKind.TunnelPortal, 1, 1435),
+            new RailNode(13, cx + 2200.0, y, RailNodeKind.Station, 1, 1435),
+        };
+        var edges = new[]
+        {
+            new RailEdge(5001, 0, 1, 0, 2, RailTrackClass.MainlineDouble, RailEdgeFlags.DoubleTrack, 1435, 0, 2000.0, 50000.0),
+            new RailEdge(5002, 1, 2, 2, 2, RailTrackClass.MainlineDouble, RailEdgeFlags.DoubleTrack, 1435, 0, 1200.0, 50000.0),
+            new RailEdge(5003, 2, 3, 4, 2, RailTrackClass.MainlineDouble, RailEdgeFlags.Tunnel, 1435, 0, 1200.0, 50000.0),
+        };
+        var railData = new RailNetworkData
+        {
+            Nodes = nodes,
+            Edges = edges,
+            VertexEastM = new[] { cx - 2200.0, cx - 200.0, cx - 200.0, cx + 1000.0, cx + 1000.0, cx + 2200.0 },
+            VertexNorthM = new[] { y, y, y, y, y, y },
+            Yards = Array.Empty<RailYardRecord>(),
+            CsrOffsets = new uint[] { 0, 1, 3, 5, 6 },
+            CsrEdgeRefs = new[]
+            {
+                new RailCsrEdgeRef(0, 1),
+                new RailCsrEdgeRef(0, 0), new RailCsrEdgeRef(1, 2),
+                new RailCsrEdgeRef(1, 1), new RailCsrEdgeRef(2, 3),
+                new RailCsrEdgeRef(2, 2),
+            },
+            SourcePinFingerprint = 0x5452_4149_4E30UL,
+        };
+
+        _railGraph = new RailNetworkGraph(railData);
+        _railState = new RailNetworkState();
+        _trains = new TrainConsistSim(catalogs.Vehicles, _railGraph, maxConsists: 4);
+
+        string[] consistCars =
+        {
+            "br52_kriegslok",
+            "tender_br52",
+            "boxcar_g10",
+            "tanker_zas",
+            "ammo_wagon_de",
+            "flak_flatcar_20mm",
+            "tanker_zas",
+            "boxcar_g10",
+            "coach_drg",
+            "flatbed_ssys",
+            "boxcar_g10",
+            "flak_flatcar_20mm",
+        };
+        int[] route = { 0, 1, 2 };
+        // Start locomotive ~85 m west of centre so at t = 5.5 s (18 m/s) the locomotive reaches the cut zone dead-centre.
+        _trains.SpawnConsist(801u, route, consistCars, 2115.0, 18.0, _ground, null, seed: 0x5449_0001UL);
+        GD.Print($"[living-world-showcase] staged 'train-busting' 12-car consist at E={cx:F0} N={cy:F0}");
+    }
+
+    private void StageShowcaseConvoyStrike(LivingWorldCatalogs catalogs, double cx, double cy)
+    {
+        var roadEdges = new[]
+        {
+            new RoadEdgeSpan(6001UL, cx - 1500.0, cy, cx + 1500.0, cy, SpeedLimitMs: 16.0),
+        };
+        _groundVehicles = new GroundVehicleSim(catalogs.Vehicles, roadEdges, maxVehicles: 32);
+
+        string[] column =
+        {
+            "kubelwagen_82",
+            "sdkfz_234",
+            "opel_blitz_36",
+            "opel_blitz_tanker",
+            "sdkfz_251",
+            "panzer_iv_h",
+            "opel_blitz_tanker",
+            "opel_blitz_36",
+            "wirbelwind",
+            "sdkfz_7",
+        };
+
+        int leaderIdx = -1;
+        for (int i = 0; i < column.Length; i++)
+        {
+            double startArc = 1480.0 - i * 18.0; // tight 162 m column for clear framing
+            int idx = _groundVehicles.Spawn(
+                entityId: (uint)(700 + i),
+                archetypeId: column[i],
+                startEdgeIndex: 0,
+                startArcS: startArc,
+                cruiseSpeedMs: 12.0,
+                leaderIndex: leaderIdx,
+                desiredSpacingM: 18.0,
+                seed: 0xC047_0001UL + (ulong)i);
+            if (leaderIdx < 0)
+            {
+                leaderIdx = idx;
+            }
+        }
+        GD.Print($"[living-world-showcase] staged 'convoy-strike' 10-vehicle column at E={cx:F0} N={cy:F0}");
+    }
+
+    private void StageShowcaseMaritimeUboat(LivingWorldCatalogs catalogs, double cx, double cy)
+    {
+        _navWaterQuery = new NavigableWaterQuery(_heightmap, _waterMask);
+        _vessels.Clear();
+
+        var placements = new (uint Id, string Archetype, double OffE, double OffN, double HeadingRad)[]
+        {
+            (901u, "oil-tanker", 0.0, 0.0, DeterministicMath.Pi * 0.5),
+            (902u, "freighter", -95.0, -28.0, DeterministicMath.Pi * 0.5),
+            (903u, "vorpostenboot", 75.0, -35.0, DeterministicMath.Pi * 0.5),
+            (904u, "type-viic-uboat", 55.0, 36.0, DeterministicMath.Pi * 0.48),
+        };
+
+        foreach (var p in placements)
+        {
+            if (catalogs.Vessels.TryGetById(p.Archetype, out MaritimeVesselSpec spec))
+            {
+                var vessel = new MaritimeVesselSim(p.Id, spec, cx + p.OffE, cy + p.OffN, p.HeadingRad);
+                _vessels.Add(vessel);
+            }
+        }
+
+        // Prime initial wakes and hydrostatics immediately over deep Channel water.
+        var deepWater = new DeepChannelShowcaseWater(surfaceM: 0.0);
+        var cruise = new MaritimeControlInput(Throttle: 0.72, Rudder: 0.0);
+        for (int i = 0; i < _vessels.Count; i++)
+        {
+            for (int k = 0; k < 4; k++)
+            {
+                _vessels[i].Step(in cruise, deepWater, _weatherPreset, 0.25);
+            }
+        }
+
+        GD.Print($"[living-world-showcase] staged 'maritime-uboat' {_vessels.Count} vessels at E={cx:F0} N={cy:F0}");
+    }
+
+    private void StageShowcaseAaaRaid(LivingWorldCatalogs catalogs, double cx, double cy)
+    {
+        _flakFlag = true;
+        _searchlightsFlag = true;
+
+        var units = new[]
+        {
+            new AaaSiteUnitPlacement { EquipmentId = "freya", OffsetEastM = -115.0, OffsetNorthM = 55.0, HeadingDeg = 180.0, Revetment = false },
+            new AaaSiteUnitPlacement { EquipmentId = "wurzburg-riese", OffsetEastM = -55.0, OffsetNorthM = 30.0, HeadingDeg = 180.0, Revetment = true },
+            new AaaSiteUnitPlacement { EquipmentId = "kommandogeraet-40", OffsetEastM = 0.0, OffsetNorthM = 0.0, HeadingDeg = 180.0, Revetment = true },
+            new AaaSiteUnitPlacement { EquipmentId = "flakscheinwerfer-150", OffsetEastM = -40.0, OffsetNorthM = -65.0, HeadingDeg = 180.0, Revetment = true },
+            new AaaSiteUnitPlacement { EquipmentId = "flakscheinwerfer-150", OffsetEastM = 60.0, OffsetNorthM = -55.0, HeadingDeg = 180.0, Revetment = true },
+            new AaaSiteUnitPlacement { EquipmentId = "flak-88-36", OffsetEastM = 45.0, OffsetNorthM = 28.0, HeadingDeg = 180.0, Revetment = true },
+            new AaaSiteUnitPlacement { EquipmentId = "flak-88-36", OffsetEastM = -35.0, OffsetNorthM = -28.0, HeadingDeg = 180.0, Revetment = true },
+            new AaaSiteUnitPlacement { EquipmentId = "flak-105-39", OffsetEastM = 85.0, OffsetNorthM = 5.0, HeadingDeg = 180.0, Revetment = true },
+            new AaaSiteUnitPlacement { EquipmentId = "flakvierling-20mm", OffsetEastM = 15.0, OffsetNorthM = -42.0, HeadingDeg = 180.0, Revetment = true },
+            new AaaSiteUnitPlacement { EquipmentId = "flak-37mm", OffsetEastM = -85.0, OffsetNorthM = -20.0, HeadingDeg = 180.0, Revetment = true },
+            new AaaSiteUnitPlacement { EquipmentId = "barrage-balloon", OffsetEastM = 110.0, OffsetNorthM = 75.0, HeadingDeg = 0.0, Revetment = false },
+            new AaaSiteUnitPlacement { EquipmentId = "barrage-balloon", OffsetEastM = -95.0, OffsetNorthM = 95.0, HeadingDeg = 0.0, Revetment = false },
+        };
+
+        var site = new AaaSiteSpec
+        {
+            Id = 9001,
+            Slug = "showcase-flak-battery",
+            Name = "Showcase Heavy Flak & Radar Battery",
+            Theatre = "europe-1944",
+            Faction = AaaFaction.Axis,
+            ExactLocalEast = cx,
+            ExactLocalNorth = cy,
+            SectorId = "showcase",
+            Units = units,
+        };
+
+        double gz = _ground.HeightAt(cx, cy);
+        _aaaActiveSites = new[] { site };
+        _aaaSiteOrigins = new[] { new Vec3(cx, cy, gz) };
+        _aaaUnitHeights = new double[units.Length];
+        for (int u = 0; u < units.Length; u++)
+        {
+            _aaaUnitHeights[u] = _ground.HeightAt(cx + units[u].OffsetEastM, cy + units[u].OffsetNorthM);
+        }
+        _aaaRenderScratch = new AaaSiteUnitRenderItem[units.Length];
+        _aaaModel = new AaaBatteryModel(_aaaActiveSites, _aaaSiteOrigins, catalogs.Aaa);
+        GD.Print($"[living-world-showcase] staged 'aaa-raid' 12-unit battery at E={cx:F0} N={cy:F0}");
+    }
+
+    private void StageShowcaseStrategicRefinery(LivingWorldCatalogs catalogs, double cx, double cy)
+    {
+        var components = new[]
+        {
+            new StrategicComponentSpec { Name = "CrackingTower", ProfileId = "synthetic-fuel-plant", OffsetEastM = 0.0, OffsetNorthM = 48.0, RadiusM = 18.0, HeightM = 42.0, ShapeKind = "cracking_tower", OutputWeight = 3.0 },
+            new StrategicComponentSpec { Name = "Tank_01", ProfileId = "oil-refinery", OffsetEastM = -62.0, OffsetNorthM = -18.0, RadiusM = 13.0, HeightM = 13.0, ShapeKind = "storage_tank", OutputWeight = 1.0 },
+            new StrategicComponentSpec { Name = "Tank_02", ProfileId = "oil-refinery", OffsetEastM = -30.0, OffsetNorthM = -18.0, RadiusM = 13.0, HeightM = 13.0, ShapeKind = "storage_tank", OutputWeight = 1.0 },
+            new StrategicComponentSpec { Name = "Tank_03", ProfileId = "oil-refinery", OffsetEastM = 2.0, OffsetNorthM = -18.0, RadiusM = 13.0, HeightM = 13.0, ShapeKind = "storage_tank", OutputWeight = 1.0 },
+            new StrategicComponentSpec { Name = "Tank_04", ProfileId = "oil-refinery", OffsetEastM = 34.0, OffsetNorthM = -18.0, RadiusM = 13.0, HeightM = 13.0, ShapeKind = "storage_tank", OutputWeight = 1.0 },
+            new StrategicComponentSpec { Name = "Tank_05", ProfileId = "fuel-depot", OffsetEastM = -46.0, OffsetNorthM = 14.0, RadiusM = 12.0, HeightM = 12.0, ShapeKind = "storage_tank", OutputWeight = 1.0 },
+            new StrategicComponentSpec { Name = "Tank_06", ProfileId = "fuel-depot", OffsetEastM = 48.0, OffsetNorthM = 14.0, RadiusM = 12.0, HeightM = 12.0, ShapeKind = "storage_tank", OutputWeight = 1.0 },
+            new StrategicComponentSpec { Name = "Magazine_01", ProfileId = "ammo-depot", OffsetEastM = -86.0, OffsetNorthM = 28.0, RadiusM = 16.0, HeightM = 8.0, ShapeKind = "magazine", OutputWeight = 1.6 },
+            new StrategicComponentSpec { Name = "Magazine_02", ProfileId = "ammo-depot", OffsetEastM = 82.0, OffsetNorthM = -4.0, RadiusM = 16.0, HeightM = 8.0, ShapeKind = "magazine", OutputWeight = 1.6 },
+            new StrategicComponentSpec { Name = "FillingHall", ProfileId = "ammo-factory", OffsetEastM = 0.0, OffsetNorthM = -58.0, RadiusM = 22.0, HeightM = 12.0, ShapeKind = "sawtooth_hall", OutputWeight = 2.2 },
+        };
+
+        var facility = new StrategicFacilitySpec
+        {
+            Id = 9002u,
+            Slug = "showcase-refinery-ammo-complex",
+            Name = "Showcase Synthetic Refinery & Munitions Depot",
+            Theatre = "europe-1944",
+            Faction = "axis",
+            Latitude = 49.18,
+            Longitude = -0.37,
+            Components = components,
+        };
+
+        double gz = _ground.HeightAt(cx, cy);
+        _stratActiveFacilities = new[] { facility };
+        _stratFacilityOrigins = new[] { new Vec3(cx, cy, gz) };
+        _stratComponentHeights = new double[components.Length];
+        for (int c = 0; c < components.Length; c++)
+        {
+            _stratComponentHeights[c] = _ground.HeightAt(cx + components[c].OffsetEastM, cy + components[c].OffsetNorthM);
+        }
+        _stratRenderScratch = new StrategicComponentRenderItem[components.Length];
+        _strategicResolver = new StrategicHazardResolver(_stratActiveFacilities, _stratFacilityOrigins, catalogs.Hazards);
+        GD.Print($"[living-world-showcase] staged 'strategic-refinery' 10-component complex at E={cx:F0} N={cy:F0}");
+    }
+
+    private void StepLivingWorldShowcase(double dt)
+    {
+        if (_lwShowcaseScenario is null || _sim is null)
+        {
+            return;
+        }
+
+        _lwShowcaseElapsedSec += dt;
+
+        switch (_lwShowcaseScenario)
+        {
+            case "maritime-uboat":
+            {
+                var deepWater = new DeepChannelShowcaseWater(surfaceM: 0.0);
+                // Keep all vessels advancing across open Channel water in the showcase.
+                if (_vessels.Count >= 4)
+                {
+                    if (!_lwShowcaseSubAlerted && _lwShowcaseElapsedSec >= 1.8)
+                    {
+                        _lwShowcaseSubAlerted = true;
+                        GD.Print("[living-world-showcase] Type VIIC U-boat spotted aircraft -> CRASH DIVE");
+                    }
+
+                    var surfaceCmd = new MaritimeControlInput(Throttle: 0.72, Rudder: 0.0);
+                    var diveCmd = new MaritimeControlInput(
+                        Throttle: 0.85, Rudder: 0.08, HostileAircraftAlert: _lwShowcaseSubAlerted, RequestDive: _lwShowcaseSubAlerted);
+                    for (int i = 0; i < _vessels.Count; i++)
+                    {
+                        if (i == 3)
+                        {
+                            _vessels[i].Step(in diveCmd, deepWater, _weatherPreset, dt);
+                        }
+                        else
+                        {
+                            _vessels[i].Step(in surfaceCmd, deepWater, _weatherPreset, dt);
+                        }
+                    }
+
+                    // Trigger crisp anti-shipping hit + progressive listing/sinking at t = 6.2 s (synced to aircraft overflight).
+                    if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 6.2)
+                    {
+                        _lwShowcasePrimaryTriggered = true;
+                        MaritimeVesselSim tanker = _vessels[0];
+                        var shock = new MaritimeBlastShock(
+                            new Vec3(tanker.EastM, tanker.NorthM, 0.0), 450.0, 90.0, ExplosiveFillerKind.RdxCompB, ImpactMediumKind.Water);
+                        tanker.ApplyUnderwaterShock(in shock);
+                        var bomb = new MaritimeProjectileHit(
+                            VesselHitZone.Midships, VesselWeaponKind.SkipBomb, 250.0, 12000.0, 800.0, 40.0, IsIncendiary: true, IsWaterline: true);
+                        tanker.ApplyProjectileHit(in bomb);
+                        tanker.ApplyProjectileHit(in bomb);
+                        _detonationFx?.EnqueueEvent(new DetonationEvent(
+                            new Vec3(tanker.EastM, tanker.NorthM, 0.5),
+                            38.0, 450.0, WarheadClass.MediumCapacity, ExplosiveFillerKind.RdxCompB, ImpactMediumKind.Water), isEcef: false);
+                        _detonationFx?.EnqueueEvent(new DetonationEvent(
+                            new Vec3(tanker.EastM + 18.0, tanker.NorthM + 6.0, 1.0),
+                            26.0, 220.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Aluminized, ImpactMediumKind.Water), isEcef: false);
+                    }
+
+                    if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 8.4)
+                    {
+                        _lwShowcaseSecondaryTriggered = true;
+                        MaritimeVesselSim tanker = _vessels[0];
+                        _detonationFx?.EnqueueEvent(new DetonationEvent(
+                            new Vec3(tanker.EastM - 8.0, tanker.NorthM + 4.0, 2.0),
+                            32.0, 340.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.Water, FuelMassKg: 420.0), isEcef: false);
+                    }
+                }
+                break;
+            }
+            case "train-busting":
+            {
+                if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 5.5 && _trains is not null && _trains.Count > 0 && _railGraph is not null && _railState is not null)
+                {
+                    _lwShowcasePrimaryTriggered = true;
+                    TrainConsist consist = _trains.GetConsist(0);
+                    Vec3 locoPos = consist.Cars[0].WorldPosition;
+                    Vec3 tankPos = consist.CarCount > 3 ? consist.Cars[3].WorldPosition : locoPos;
+                    _railState.ApplyBlast(_railGraph, locoPos.X + 18.0, locoPos.Y, 28.0, (uint)_tick);
+                    _trains.ApplyBlast(locoPos, 38.0, 400.0, _ground);
+                    _trains.ApplyBlast(tankPos, 32.0, 260.0, _ground);
+                    _detonationFx?.EnqueueEvent(new DetonationEvent(
+                        locoPos, 28.0, 260.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.SoilGrass), isEcef: false);
+                    _detonationFx?.EnqueueEvent(new DetonationEvent(
+                        tankPos, 34.0, 320.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.SoilGrass, FuelMassKg: 420.0), isEcef: false);
+                    GD.Print($"[living-world-showcase] train track cut & blast at E={locoPos.X:F0} N={locoPos.Y:F0}");
+                }
+                if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 7.2 && _trains is not null && _trains.Count > 0)
+                {
+                    _lwShowcaseSecondaryTriggered = true;
+                    TrainConsist consist = _trains.GetConsist(0);
+                    Vec3 ammoPos = consist.CarCount > 4 ? consist.Cars[4].WorldPosition : consist.Cars[0].WorldPosition;
+                    _trains.ApplyBlast(ammoPos, 30.0, 320.0, _ground);
+                    _detonationFx?.EnqueueEvent(new DetonationEvent(
+                        ammoPos, 36.0, 380.0, WarheadClass.MediumCapacity, ExplosiveFillerKind.RdxCompB, ImpactMediumKind.SoilGrass), isEcef: false);
+                    GD.Print($"[living-world-showcase] train ammo wagon secondary blast at E={ammoPos.X:F0} N={ammoPos.Y:F0}");
+                }
+                break;
+            }
+            case "convoy-strike":
+            {
+                if (!_lwShowcaseConvoyAlerted && _lwShowcaseElapsedSec >= 3.5 && _groundVehicles is not null && _groundVehicles.Count > 0)
+                {
+                    _lwShowcaseConvoyAlerted = true;
+                    for (int i = 0; i < _groundVehicles.Count; i++)
+                    {
+                        _groundVehicles.AlertAirAttack(i, 25.0);
+                    }
+                    GD.Print("[living-world-showcase] convoy alerted -> scattering onto verges");
+                }
+                if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 5.5 && _groundVehicles is not null && _groundVehicles.Count > 3)
+                {
+                    _lwShowcasePrimaryTriggered = true;
+                    Vec3 tankerPos = _groundVehicles.GetVehicleRef(3).WorldPosition;
+                    _groundVehicles.ApplyBlast(tankerPos, 34.0, 280.0);
+                    _detonationFx?.EnqueueEvent(new DetonationEvent(
+                        tankerPos, 30.0, 280.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.ConcreteTarmac, FuelMassKg: 360.0), isEcef: false);
+                    GD.Print($"[living-world-showcase] convoy tanker struck at E={tankerPos.X:F0} N={tankerPos.Y:F0}");
+                }
+                if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 6.8 && _groundVehicles is not null && _groundVehicles.Count > 6)
+                {
+                    _lwShowcaseSecondaryTriggered = true;
+                    Vec3 truckPos = _groundVehicles.GetVehicleRef(6).WorldPosition;
+                    _groundVehicles.ApplyBlast(truckPos, 28.0, 220.0);
+                    _detonationFx?.EnqueueEvent(new DetonationEvent(
+                        truckPos, 24.0, 200.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.ConcreteTarmac), isEcef: false);
+                    GD.Print($"[living-world-showcase] convoy second vehicle struck at E={truckPos.X:F0} N={truckPos.Y:F0}");
+                }
+                break;
+            }
+            case "aaa-raid":
+            {
+                // Keep lively glowing light-AAA tracer streams climbing toward the attacking bomber in dusk sky.
+                _lwShowcaseTracerAccumSec += dt;
+                if (_lwShowcaseTracerAccumSec >= 0.16 && _aaaActiveSites.Length > 0 && _aaaSiteRenderer is not null)
+                {
+                    _lwShowcaseTracerAccumSec = 0.0;
+                    AaaSiteSpec site = _aaaActiveSites[0];
+                    Vec3 orig = _aaaSiteOrigins[0];
+                    Vec3 pPos = _sim.State.Position;
+                    int idx = _lwShowcaseTracerSeq++ % 4;
+                    int unitIdx = idx switch { 0 => 8, 1 => 9, 2 => 5, _ => 6 };
+                    if (unitIdx < site.Units.Length && (_aaaModel?.GetUnitState(0, unitIdx) != AaaUnitState.Destroyed))
+                    {
+                        double jx = ((_lwShowcaseTracerSeq * 37) % 120) - 60.0;
+                        double jy = ((_lwShowcaseTracerSeq * 53) % 120) - 60.0;
+                        _aaaSiteRenderer.SpawnTracer(
+                            orig.X + site.Units[unitIdx].OffsetEastM,
+                            orig.Y + site.Units[unitIdx].OffsetNorthM,
+                            _aaaUnitHeights[unitIdx] + 2.5,
+                            pPos.X + jx,
+                            pPos.Y + jy,
+                            pPos.Z + 18.0,
+                            isAxis: true);
+                    }
+                }
+                // Trigger heavy flak bursts in the air above the battery every 0.9 s.
+                _lwShowcaseFlakBurstAccumSec += dt;
+                if (_lwShowcaseFlakBurstAccumSec >= 0.9 && _aaaSiteOrigins.Length > 0)
+                {
+                    _lwShowcaseFlakBurstAccumSec = 0.0;
+                    Vec3 orig = _aaaSiteOrigins[0];
+                    int s = _lwShowcaseFlakSeq++;
+                    double offE = ((s * 67) % 180) - 90.0;
+                    double offN = ((s * 43) % 140) - 70.0;
+                    double alt = 95.0 + ((s * 29) % 85);
+                    _detonationFx?.EnqueueEvent(new DetonationEvent(
+                        new Vec3(orig.X + offE, orig.Y + offN, orig.Z + alt),
+                        24.0, 8.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.SoilGrass), isEcef: false);
+                }
+                if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 7.0 && _aaaModel is not null && _aaaActiveSites.Length > 0)
+                {
+                    _lwShowcasePrimaryTriggered = true;
+                    Vec3 orig = _aaaSiteOrigins[0];
+                    _aaaModel.ApplyBlastDamage(new Vec3(orig.X - 45.0, orig.Y + 25.0, orig.Z), 55.0, 480.0);
+                    _detonationFx?.EnqueueEvent(new DetonationEvent(
+                        new Vec3(orig.X - 45.0, orig.Y + 25.0, orig.Z), 32.0, 480.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.SoilGrass), isEcef: false);
+                }
+                if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 8.2 && _aaaModel is not null && _aaaActiveSites.Length > 0)
+                {
+                    _lwShowcaseSecondaryTriggered = true;
+                    Vec3 orig = _aaaSiteOrigins[0];
+                    _aaaModel.ApplyBlastDamage(new Vec3(orig.X + 45.0, orig.Y + 28.0, orig.Z), 45.0, 420.0);
+                    _detonationFx?.EnqueueEvent(new DetonationEvent(
+                        new Vec3(orig.X + 45.0, orig.Y + 28.0, orig.Z), 30.0, 420.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.SoilGrass), isEcef: false);
+                }
+                break;
+            }
+            case "strategic-refinery":
+            {
+                if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 4.8 && _strategicResolver is not null && _stratActiveFacilities.Length > 0)
+                {
+                    _lwShowcasePrimaryTriggered = true;
+                    uint facId = _stratActiveFacilities[0].Id;
+                    _strategicResolver.ApplyOrdnanceHit(facId, 1, 2400.0, 120.0, 260.0); // Tank_01
+                    _strategicResolver.ApplyOrdnanceHit(facId, 2, 2400.0, 120.0, 260.0); // Tank_02
+                    _strategicResolver.ApplyOrdnanceHit(facId, 7, 3200.0, 140.0, 380.0); // Magazine_01 (ammo cascade!)
+                    _strategicResolver.ApplyOrdnanceHit(facId, 9, 2800.0, 110.0, 300.0); // FillingHall
+                    _strategicResolver.TryEnqueueCascade(facId, 3, StrategicCascadeKind.BleveFireball, 1.8, 1200.0, 1, isPrimary: true);
+                    _strategicResolver.TryEnqueueCascade(facId, 4, StrategicCascadeKind.BleveFireball, 3.8, 1400.0, 1, isPrimary: true);
+                    _strategicResolver.TryEnqueueCascade(facId, 8, StrategicCascadeKind.PrimarySympathetic, 2.8, 1900.0, 1, isPrimary: true);
+                    GD.Print("[living-world-showcase] strategic refinery BLEVE + ammo depot cook-offs triggered");
+                }
+                break;
+            }
+        }
+    }
+}

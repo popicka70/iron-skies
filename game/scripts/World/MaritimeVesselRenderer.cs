@@ -42,6 +42,9 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             return;
         }
 
+        TopLevel = true;
+        GlobalTransform = Transform3D.Identity;
+
         var sharedBounds = new Aabb(new Vector3(-32000.0f, -500.0f, -32000.0f), new Vector3(64000.0f, 1000.0f, 64000.0f));
         var hullMaterial = CreateHullMaterial();
 
@@ -366,10 +369,11 @@ public sealed partial class MaritimeVesselRenderer : Node3D
         var tr = new Vector3(hw, topY, shoulderZ);
         var bt = new Vector3(0.0f, botY, bowZ);
         var tt = new Vector3(0.0f, topY, bowZ);
-        EmitTri(st, tl, tr, tt, Vector2.Zero, Vector2.Right, Vector2.Down);
-        EmitTri(st, bl, bt, br, Vector2.Zero, Vector2.Down, Vector2.Right);
-        EmitQuad(st, bl, tl, tt, bt);
-        EmitQuad(st, br, bt, tt, tr);
+        // Godot 4 Vulkan front faces are clockwise (inward cross product).
+        EmitTri(st, tl, tt, tr, Vector2.Zero, Vector2.Down, Vector2.Right);
+        EmitTri(st, bl, br, bt, Vector2.Zero, Vector2.Right, Vector2.Down);
+        EmitQuad(st, bl, bt, tt, tl);
+        EmitQuad(st, br, tr, tt, bt);
     }
 
     private static void AddBox(SurfaceTool st, Vector3 c, Vector3 s)
@@ -383,12 +387,12 @@ public sealed partial class MaritimeVesselRenderer : Node3D
         var p101 = c + new Vector3(hx, -hy, hz);
         var p111 = c + new Vector3(hx, hy, hz);
         var p011 = c + new Vector3(-hx, hy, hz);
-        EmitQuad(st, p011, p111, p110, p010); // top
-        EmitQuad(st, p000, p100, p101, p001); // bottom
-        EmitQuad(st, p001, p101, p111, p011); // stern +Z
-        EmitQuad(st, p100, p000, p010, p110); // bow -Z
-        EmitQuad(st, p101, p100, p110, p111); // right +X
-        EmitQuad(st, p000, p001, p011, p010); // left -X
+        EmitQuad(st, p011, p010, p110, p111); // top (+Y)
+        EmitQuad(st, p000, p001, p101, p100); // bottom (-Y)
+        EmitQuad(st, p001, p011, p111, p101); // stern (+Z)
+        EmitQuad(st, p100, p110, p010, p000); // bow (-Z)
+        EmitQuad(st, p101, p111, p110, p100); // right (+X)
+        EmitQuad(st, p000, p010, p011, p001); // left (-X)
     }
 
     private static void EmitQuad(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
@@ -416,17 +420,26 @@ public sealed partial class MaritimeVesselRenderer : Node3D
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 varying vec4 v_data;
-void vertex() { v_data = INSTANCE_CUSTOM; }
+varying vec3 v_nrm;
+varying vec3 v_pos;
+void vertex() {
+    v_data = INSTANCE_CUSTOM;
+    v_nrm = NORMAL;
+    v_pos = VERTEX;
+}
 void fragment() {
-    vec3 axis_hull = vec3(0.18, 0.21, 0.24);
-    vec3 allied_hull = vec3(0.24, 0.26, 0.27);
-    vec3 neutral_hull = vec3(0.22, 0.19, 0.16);
+    vec3 axis_hull = vec3(0.24, 0.27, 0.30);
+    vec3 allied_hull = vec3(0.28, 0.31, 0.33);
+    vec3 neutral_hull = vec3(0.26, 0.22, 0.19);
     vec3 base_col = v_data.r < 0.35 ? axis_hull : (v_data.r < 0.75 ? allied_hull : neutral_hull);
+    float deck = clamp(v_nrm.y, 0.0, 1.0);
+    base_col = mix(base_col, base_col * 1.35 + vec3(0.05, 0.04, 0.03), deck * 0.55);
     float scorch = clamp(v_data.g * 0.7 + v_data.b * 0.9, 0.0, 1.0);
+    float deck_fire = v_data.b * smoothstep(0.35, 0.9, deck) * (0.5 + 0.5 * sin(v_pos.z * 28.0 + v_pos.x * 19.0));
     ALBEDO = mix(base_col, vec3(0.06, 0.05, 0.045), scorch);
     ROUGHNESS = mix(0.72, 0.92, scorch);
     METALLIC = mix(0.35, 0.10, scorch);
-    EMISSION = vec3(1.6, 0.42, 0.08) * v_data.b * 0.6;
+    EMISSION = vec3(1.4, 0.38, 0.06) * deck_fire * 0.55;
 }
 """,
         },
