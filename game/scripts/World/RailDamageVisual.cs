@@ -15,7 +15,7 @@ public sealed partial class RailDamageVisual : Node3D
     public const int MaxPortals = 512;
     public const int MaxCuts = 1024;
     public const int MaxTrackSegments = 8192;
-    public const double RailheadHeightM = 0.56;
+    public const double RailheadHeightM = 0.60;
     private const float PortalHalfWidthM = 3.2f;
     private const float PortalHeightM = 6.2f;
     private const double TrackSegmentLengthM = 10.0;
@@ -24,6 +24,13 @@ public sealed partial class RailDamageVisual : Node3D
     private const double PortalVisibleRadiusM = 75000.0;
 
     internal GlobeRender? Globe { get; set; }
+    /// <summary>
+    /// Procedural 10 m track MultiMesh segments are disabled by default because
+    /// <see cref="StructureNetwork"/> already renders seamless PBR ballast, sleepers,
+    /// twin steel rails, and embankments at <c>ground + 0.60 m</c> across OSM theatres.
+    /// Enable only for synthetic staged showcases (e.g. <c>train-busting</c>).
+    /// </summary>
+    internal bool RenderProceduralTracks { get; set; }
 
     private MultiMeshInstance3D? _portalNode;
     private MultiMeshInstance3D? _cutCraterNode;
@@ -178,6 +185,15 @@ public sealed partial class RailDamageVisual : Node3D
         double radiusM)
     {
         int written = 0;
+        if (!RenderProceduralTracks)
+        {
+            _trackMultiMesh!.VisibleInstanceCount = 0;
+            if (_trackNode is not null)
+            {
+                _trackNode.Visible = false;
+            }
+            return;
+        }
         double maxDistSq = radiusM * radiusM;
         double priorityRadius = Math.Min(TrackPriorityRadiusM, radiusM);
         double priorityDistSq = priorityRadius * priorityRadius;

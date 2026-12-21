@@ -158,6 +158,12 @@ public partial class Main : Node3D
         // 6. Scene renderers anchored to RenderOrigin (flat UTM & --globe compatible).
         BuildLivingWorldRenderers();
         BuildLivingWorldShowcase(catalogs, date, nav);
+        if (_railDamageVisual is not null)
+        {
+            // StructureNetwork already renders seamless PBR ballast/sleepers/rails at +0.60 m across OSM theatres;
+            // keep procedural track segments only for the synthetic train-busting showcase.
+            _railDamageVisual.RenderProceduralTracks = IsStagedTrainShowcase();
+        }
         // Defer initial maritime/train bubble promotion until _sim exists and --spawn-lat/--spawn-lon
         // has resolved (Main.Bootstrap runs BuildLivingWorld before geodetic spawn conversion).
         if (!IsStagedMaritimeShowcase() && _sim is not null)
