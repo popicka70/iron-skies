@@ -19,7 +19,7 @@ public sealed class FleetSoundscapeTests
         string[] files = Directory.GetFiles(root, "aircraft.json", SearchOption.AllDirectories)
             .OrderBy(static f => f, StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(27, files.Length);
+        Assert.Equal(28, files.Length);
 
         // Unknown / placeholder IDs safely fall back to false.
         Assert.False(SpitfireAudioMath.IsShowcaseAircraftId(null));

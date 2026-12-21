@@ -414,7 +414,7 @@ public static class SpitfireCockpitMotionModel
         // USAAF (10)
         "p51d-25", "p47b", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
         // Luftwaffe (10)
-        "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
+        "bf109-f2", "bf109-g6", "bf109-k4", "fw190-a8", "fw190-d9", "bf110-g4",
         "ju88-a4", "he111-h16", "ju52-3m", "me262-a1a", "ar234-b2",
     ];
 
@@ -538,7 +538,7 @@ public static class SpitfireCockpitMotionModel
             "p51d-25" or "p47b" or "p47d-25" or "p38j" or "a20g" or "b25j" or "b26b"
                 or "b17g" or "b24j" or "c47"
                 => CockpitLightingNation.UsaAf,
-            "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
+            "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
                 or "ju88-a4" or "he111-h16" or "ju52-3m" or "me262-a1a" or "ar234-b2"
                 => CockpitLightingNation.Luftwaffe,
             _ => CockpitLightingNation.Raf,
@@ -687,6 +687,7 @@ public static class SpitfireCockpitMotionModel
                     FloodTargetX: ex, FloodTargetY: ey - 0.49f, FloodTargetZ: ez - 0.62f,
                     FloodSpotAngleDeg: 55.0f, FloodSpotAttenuation: 1.72f);
 
+            case "bf109-f2":
             case "bf109-g6":
             case "bf109-k4":
             case "fw190-a8":

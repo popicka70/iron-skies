@@ -45,6 +45,7 @@ public sealed class TrimTests
     [InlineData("p47d-25", true, true)]
     [InlineData("typhoon-1b", false, true)]
     [InlineData("tempest-v", false, true)]
+    [InlineData("bf109-f2", false, false)]
     [InlineData("bf109-g6", false, false)]
     [InlineData("bf109-k4", false, false)]
     [InlineData("fw190-a8", false, false)]

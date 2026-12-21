@@ -28,6 +28,7 @@ public class CockpitNightLightingTests
         ("b24j", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
         ("c47", SpitfireCockpitMotionModel.CockpitLightingNation.UsaAf),
         // Luftwaffe (10)
+        ("bf109-f2", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("bf109-g6", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("bf109-k4", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
         ("fw190-a8", SpitfireCockpitMotionModel.CockpitLightingNation.Luftwaffe),
@@ -43,8 +44,8 @@ public class CockpitNightLightingTests
     [Fact]
     public void All26Aircraft_MapToExpectedHistoricalNationProfiles()
     {
-        Assert.Equal(27, ExpectedFleetNations.Length);
-        Assert.Equal(27, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
+        Assert.Equal(28, ExpectedFleetNations.Length);
+        Assert.Equal(28, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string id, SpitfireCockpitMotionModel.CockpitLightingNation expectedNation) in ExpectedFleetNations)
@@ -232,7 +233,7 @@ public class CockpitNightLightingTests
         }
 
         // Verify single-seat fighters keep tighter panel-hooded cones (54-58 deg)
-        foreach (string id in new[] { "spitfire-mk9", "bf109-g6", "p47d-25", "tempest-v", "p51d-25" })
+        foreach (string id in new[] { "spitfire-mk9", "bf109-f2", "bf109-g6", "p47d-25", "tempest-v", "p51d-25" })
         {
             (float ex, float ey, float ez) = SpitfireCockpitMotionModel.GetHeroPilotEyeDatum(id);
             var placement = SpitfireCockpitMotionModel.ComputeLightPlacement(id, ex, ey, ez);

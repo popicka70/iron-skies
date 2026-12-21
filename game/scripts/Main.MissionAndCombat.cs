@@ -246,7 +246,7 @@ public partial class Main : Node3D
             }
 
             var visual = new AircraftVisual();
-            visual.Build(_definition.Id, _definition.Id is "bf109-g6" or "bf109-k4"
+            visual.Build(_definition.Id, _definition.Id is "bf109-f2" or "bf109-g6" or "bf109-k4"
                 ? new Color(0.42f, 0.44f, 0.42f)
                 : new Color(0.20f, 0.27f, 0.17f));
             visual.SetHumidityOverride(_humidityOverride);
@@ -458,7 +458,7 @@ public partial class Main : Node3D
             };
 
             var visual = new AircraftVisual();
-            visual.Build(_aiDefinition.Id, _aiDefinition.Id is "bf109-g6" or "bf109-k4"
+            visual.Build(_aiDefinition.Id, _aiDefinition.Id is "bf109-f2" or "bf109-g6" or "bf109-k4"
                 ? new Color(0.42f, 0.44f, 0.42f)
                 : new Color(0.20f, 0.27f, 0.17f));
             visual.SetHumidityOverride(_humidityOverride);

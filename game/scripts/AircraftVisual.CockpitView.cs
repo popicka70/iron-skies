@@ -70,7 +70,7 @@ public sealed partial class AircraftVisual : Node3D
             _heroCockpit = SpitfireMk14Cockpit.Load(
                 this, "res://assets/aircraft/spitfire-mk14/model/spitfire-mk14_cockpit.glb");
         }
-        else if (_aircraftId is "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
+        else if (_aircraftId is "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9"
                  or "p51d-25" or "p47b" or "p47d-25" or "typhoon-1b" or "me262-a1a" or "p38j" or "mosquito-fb6" or "bf110-g4" or "ar234-b2" or "a20g" or "ju88-a4" or "b25j" or "b26b" or "he111-h16" or "c47" or "b17g" or "b24j" or "lancaster-b1" or "halifax-b3" or "ju52-3m")
         {
             _fighterCockpit = FighterCockpit.Load(this, _aircraftId);

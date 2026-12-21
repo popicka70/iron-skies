@@ -49,7 +49,7 @@ public sealed class FleetEnvelopeTests
     public void Roster_ContainsAll26FlyableAircraft()
     {
         IReadOnlyList<string> ids = AllAircraftIds();
-        Assert.Equal(27, ids.Count);
+        Assert.Equal(28, ids.Count);
         foreach (string id in ids)
         {
             AircraftDefinition d = Load(id);
@@ -203,7 +203,7 @@ public sealed class FleetEnvelopeTests
         Assert.True(r700 < r300 * (700.0 / 300.0) * 0.85,
             $"{id}: 700 km/h roll ({r700:F1}) did not stiffen vs linear scaling from 300 km/h ({r300:F1})");
 
-        if (id is "bf109-g6" or "bf109-k4" or "spitfire-mk9" or "p38j")
+        if (id is "bf109-f2" or "bf109-g6" or "bf109-k4" or "spitfire-mk9" or "p38j")
         {
             double peak = System.Math.Max(r450, r600);
             Assert.True(peak > r300 && peak > r700,

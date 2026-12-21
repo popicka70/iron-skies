@@ -143,7 +143,7 @@ public static class SpitfireAudioMath
     public static bool IsShowcaseAircraftId(string? aircraftId) => aircraftId switch
     {
         "a20g" or "ar234-b2" or "b17g" or "b24j" or "b25j" or "b26b"
-            or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
+            or "bf109-f2" or "bf109-g6" or "bf109-k4" or "bf110-g4" or "c47"
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"

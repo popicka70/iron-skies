@@ -108,7 +108,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(27, catalog.Length);
+        Assert.Equal(28, catalog.Length);
 
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("spitfire-mk9"));
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(""));
@@ -138,7 +138,7 @@ public class FleetExteriorKinematicsTests
             }
         }
 
-        Assert.Equal(26, fleetCount);
+        Assert.Equal(27, fleetCount);
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(27, catalog.Length);
+        Assert.Equal(28, catalog.Length);
 
         var expectedTwinTail = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -269,7 +269,7 @@ public class FleetExteriorKinematicsTests
     {
         string[] neverSlide =
         [
-            "bf109-g6", "bf109-k4", "me262-a1a", "fw190-a8", "fw190-d9", "mosquito-fb6",
+            "bf109-f2", "bf109-g6", "bf109-k4", "me262-a1a", "fw190-a8", "fw190-d9", "mosquito-fb6",
             "b17g", "b24j", "b25j", "b26b", "a20g", "ar234-b2", "bf110-g4",
             "c47", "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1",
             "p38j", "p47b", "p47d-25",

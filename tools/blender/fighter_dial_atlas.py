@@ -152,7 +152,7 @@ TYPHOON = {
     "Oxygen": ("OXYGEN", "INOP"),
     "Sight": ("REFLECTOR", "MK II"),
 }
-FITS = {"bf109-g6": BF109, "fw190-a8": FW190, "fw190-d9": FW190, "p51d-25": P51,
+FITS = {"bf109-f2": BF109, "bf109-g6": BF109, "fw190-a8": FW190, "fw190-d9": FW190, "p51d-25": P51,
         "p47b": P47, "p47d-25": P47, "typhoon-1b": TYPHOON}
 
 

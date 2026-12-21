@@ -71,6 +71,7 @@ GATE_DIR = ROOT / "build" / "cockpit_parts"
 EYES: dict[str, tuple[float, float, float]] = {
     "fw190-a8": (0.0, 0.762, 0.05),
     "fw190-d9": (0.0, 0.783, 0.20),
+    "bf109-f2": (0.0, 0.720, 0.05),
     "bf109-g6": (0.0, 0.720, 0.05),
     "bf109-k4": (0.0, 0.720, 0.05),
     "spitfire-mk9": (0.0, 0.731, 0.05),
@@ -109,6 +110,7 @@ INCH = 0.0254
 GLASS: dict[str, tuple[float, float, float, float]] = {
     "fw190-a8": (0.050, 1.52, 0.0, 1.0),
     "fw190-d9": (0.050, 1.52, 0.0, 1.0),
+    "bf109-f2": (2.5 * INCH, 1.52, 0.25 * INCH, 1.49),
     "bf109-g6": (2.5 * INCH, 1.52, 0.25 * INCH, 1.49),
     "bf109-k4": (2.5 * INCH, 1.52, 0.25 * INCH, 1.49),
     "spitfire-mk9": (1.5 * INCH, 1.52, 0.0, 1.0),
