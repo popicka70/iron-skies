@@ -30,6 +30,9 @@ public sealed class Formation
     private readonly double _recoveryClearanceMeters;
     private readonly IFlightNavigation? _navigation;
     private readonly Vec3[] _avoidancePositions;
+    private readonly double[] _slotBanks;
+    private FormationTacticsController? _tactics;
+    private FormationHumanVariance? _variance;
     private int _trackHead;
     private double _trackSampleAccumulator;
     private double _trackLeaderGapMeters;
@@ -55,6 +58,7 @@ public sealed class Formation
         _geometry = geometry;
         _navigation = navigation;
         _avoidancePositions = navigation is null ? Array.Empty<Vec3>() : new Vec3[geometry.Slots.Length];
+        _slotBanks = new double[geometry.Slots.Length];
         _leaderPilot = new FormationLeaderPilot(
             route,
             bankLimitRad: leaderBankLimitRad,
@@ -104,6 +108,20 @@ public sealed class Formation
     public int RouteWaypointIndex => _leaderPilot.WaypointIndex;
     public double LeaderDesiredBankRad => _leaderPilot.DesiredBankRad;
     public double SuccessionSecondsRemaining => _successionSecondsRemaining;
+    public FormationTacticsController? Tactics => _tactics;
+    public FormationHumanVariance? HumanVariance => _variance;
+
+    /// <summary>
+    /// Attaches optional ADR-0031 tactical state machine and human-like station variance.
+    /// Leave unattached for bit-exact Spec 0013 legacy baseline behavior.
+    /// </summary>
+    public void AttachTactics(
+        FormationTacticsController? tactics,
+        FormationHumanVariance? variance = null)
+    {
+        _tactics = tactics;
+        _variance = variance;
+    }
 
     /// <summary>Returns the compacted slot index assigned to a member, or -1 if destroyed.</summary>
     public int SlotIndexFor(int memberIndex) =>
@@ -165,6 +183,10 @@ public sealed class Formation
             _stationRecoverySecondsRemaining = 60.0;
             _successionProgress = 0.0;
             CaptureSuccessionStartSlots(states);
+            if (_tactics is not null && LeaderIndex >= 0)
+            {
+                _tactics.RecordLeaderSuccession(LeaderIndex);
+            }
         }
 
         if (LeaderIndex < 0)
@@ -197,11 +219,14 @@ public sealed class Formation
             0.0,
             _stationRecoverySecondsRemaining - dt);
         BuildCollisionAdjustedSlots(states);
+        _variance?.Advance(dt);
         double leaderThrottle = controls[LeaderIndex].Throttle;
-        double leaderBank = _leaderPilot.DesiredBankRad;
+        double leaderBank = _leaderPilot.DesiredBankRad + (_tactics?.ComputeFlakHeadingJinkRad() ?? 0.0);
+        _slotBanks[_slotIndices[LeaderIndex]] = leaderBank;
         double stationCorrectionScale = _stationRecoverySecondsRemaining > 0.0
             ? _stationRecoveryGain
             : 1.0;
+        FormationHierarchy? hierarchy = _tactics is not null ? _geometry.Hierarchy : null;
         for (int i = 0; i < MemberCount; i++)
         {
             if (!_active[i])
@@ -215,10 +240,47 @@ public sealed class Formation
                 continue;
             }
 
+            if (_tactics is not null)
+            {
+                ref readonly FormationMemberTacticState memberTactic = ref _tactics.GetMemberState(i);
+                if (memberTactic.Detached)
+                {
+                    // Detached element yields control exclusively to PursuitPilot / LearnedPilot.
+                    continue;
+                }
+
+                if (memberTactic.IsStraggler)
+                {
+                    controls[i] = new Controls(
+                        Elevator: 0.0,
+                        Aileron: 0.0,
+                        Rudder: 0.0,
+                        Throttle: 0.65,
+                        Flaps: 0.0,
+                        GearDown: 0.0,
+                        Radiator: 0.8,
+                        Mixture: 0.9,
+                        Fire: false);
+                    continue;
+                }
+            }
+
+            FormationSlot targetSlot = _adjustedSlots[i];
+            if (_variance is not null)
+            {
+                FormationSlot breathing = _variance.SampleBreathingOffset(i, isLeader: false);
+                FormationSlot wake = FormationHumanVariance.ComputeWakeStepBias(
+                    i, _geometry.Slots, _active, _geometry.ReferenceWingSpanMeters);
+                targetSlot = new FormationSlot(
+                    targetSlot.RightMeters + breathing.RightMeters + wake.RightMeters,
+                    targetSlot.BackMeters + breathing.BackMeters + wake.BackMeters,
+                    targetSlot.DownMeters + breathing.DownMeters + wake.DownMeters);
+            }
+
             if (_isStream)
             {
                 StreamTarget(
-                    _adjustedSlots[i],
+                    targetSlot,
                     out Vec3 targetPosition,
                     out Vec3 targetVelocity);
                 if (_successionSecondsRemaining > 0.0)
@@ -229,13 +291,12 @@ public sealed class Formation
                         .Orientation.Rotate(Vec3.UnitY);
                     Vec3 leaderDown = states[LeaderIndex]
                         .Orientation.Rotate(Vec3.UnitZ);
-                    FormationSlot slot = _adjustedSlots[i];
                     Vec3 leaderPosition = states[LeaderIndex].Position;
                     Vec3 framePosition = _navigation is null
-                        ? leaderPosition + leaderRight * slot.RightMeters
-                            - leaderForward * slot.BackMeters + leaderDown * slot.DownMeters
-                        : _navigation.Offset(leaderPosition, leaderRight * slot.RightMeters
-                            - leaderForward * slot.BackMeters + leaderDown * slot.DownMeters);
+                        ? leaderPosition + leaderRight * targetSlot.RightMeters
+                            - leaderForward * targetSlot.BackMeters + leaderDown * targetSlot.DownMeters
+                        : _navigation.Offset(leaderPosition, leaderRight * targetSlot.RightMeters
+                            - leaderForward * targetSlot.BackMeters + leaderDown * targetSlot.DownMeters);
                     double blend = SmoothStep(_successionProgress);
                     Vec3 leaderVelocity = states[LeaderIndex].VelocityEnu;
                     if (_navigation is null)
@@ -252,24 +313,30 @@ public sealed class Formation
                     }
                 }
 
-                controls[i] = _slotPilots[i].ComputeTrack(
+                Controls computed = _slotPilots[i].ComputeTrack(
                     states[i],
                     targetPosition,
                     targetVelocity,
                     leaderThrottle,
                     dt,
                     stationCorrectionScale);
+                controls[i] = _variance is not null ? _variance.ApplyReactionLag(i, computed) : computed;
             }
             else
             {
-                controls[i] = _slotPilots[i].Compute(
+                double bankFeedForward = hierarchy is not null
+                    ? hierarchy.ComputeDampedBankFeedForward(_slotIndices[i], _slotBanks)
+                    : leaderBank;
+                Controls computed = _slotPilots[i].Compute(
                     states[i],
                     states[LeaderIndex],
-                    _adjustedSlots[i],
+                    targetSlot,
                     leaderThrottle,
-                    leaderBank,
+                    bankFeedForward,
                     dt,
                     stationCorrectionScale);
+                _slotBanks[_slotIndices[i]] = _slotPilots[i].DesiredBankRad;
+                controls[i] = _variance is not null ? _variance.ApplyReactionLag(i, computed) : computed;
             }
         }
 
@@ -599,6 +666,11 @@ public sealed class Formation
             }
 
             FormationSlot baseSlot = _geometry.Slots[_slotIndices[i]];
+            if (_tactics is not null && i != LeaderIndex)
+            {
+                baseSlot = _tactics.ApplySlotModifier(i, baseSlot, out _, out _);
+            }
+
             if (_successionProgress < 1.0 && i != LeaderIndex)
             {
                 FormationSlot startSlot = _successionStartSlots[i];

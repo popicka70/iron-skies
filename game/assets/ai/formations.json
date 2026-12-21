@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "minimumSeparationM": 30.0,
   "typeProfiles": {
     "c47": {
@@ -12,12 +12,25 @@
   "formations": [
     {
       "id": "combat-box",
+      "role": "HeavyBomber",
+      "activeFrom": "1942-08-17",
+      "activeTo": "1945-09-02",
+      "defaultBankLimitDeg": 12.0,
       "referenceWingSpanM": 21.64,
       "closeUpGroupSize": 7,
       "source": {
         "name": "Orvil A. Anderson, Eighth Air Force: Tactical Development, 1942-1945 (USAAF history, public domain); layouts are simplified for the simulator",
         "url": "https://archive.org/details/EighthAirForce00"
       },
+      "parentSlot": [
+        -1,
+        0, 1, 1, 0, 4, 4,
+        0, 7, 8, 8, 7, 11, 11,
+        0, 14, 15, 15, 14, 18, 18,
+        7, 21, 22, 22, 21, 25, 25,
+        14, 28, 29, 29, 28, 32, 32,
+        0
+      ],
       "slots": [
         [0, 0, 0],
         [0, 100, -35],
@@ -59,6 +72,10 @@
     },
     {
       "id": "stream",
+      "role": "HeavyBomber",
+      "activeFrom": "1942-05-30",
+      "activeTo": "1945-09-02",
+      "defaultBankLimitDeg": 12.0,
       "referenceWingSpanM": 21.64,
       "closeUpGroupSize": 36,
       "source": {
@@ -70,11 +87,16 @@
     },
     {
       "id": "vic",
+      "role": "Fighter",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "defaultBankLimitDeg": 25.0,
       "referenceWingSpanM": 11.2,
       "closeUpGroupSize": 3,
       "source": {
         "name": "Generic three-aircraft vic used as a reusable game formation"
       },
+      "parentSlot": [-1, 0, 0],
       "slots": [
         [0, 0, 0],
         [-55, 70, 0],
@@ -83,16 +105,251 @@
     },
     {
       "id": "echelon",
+      "role": "Fighter",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "defaultBankLimitDeg": 30.0,
       "referenceWingSpanM": 11.2,
       "closeUpGroupSize": 4,
       "source": {
         "name": "Generic four-aircraft right echelon used as a reusable game formation"
       },
+      "parentSlot": [-1, 0, 1, 2],
       "slots": [
         [0, 0, 0],
         [45, 55, 0],
         [90, 110, 0],
         [135, 165, 0]
+      ]
+    },
+    {
+      "id": "rotte",
+      "role": "Fighter",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "isCrossOverCapable": true,
+      "defaultBankLimitDeg": 45.0,
+      "referenceWingSpanM": 9.92,
+      "closeUpGroupSize": 2,
+      "source": {
+        "name": "Luftwaffe two-aircraft Rotte (Kaczmarek) loose combat pair doctrine; original game-scale spacing"
+      },
+      "parentSlot": [-1, 0],
+      "slots": [
+        [0, 0, 0],
+        [120, 45, -15]
+      ]
+    },
+    {
+      "id": "schwarm",
+      "role": "Fighter",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "isCrossOverCapable": true,
+      "defaultBankLimitDeg": 45.0,
+      "referenceWingSpanM": 9.92,
+      "closeUpGroupSize": 4,
+      "source": {
+        "name": "Luftwaffe four-aircraft Schwarm (two Rotte pairs) doctrine; original game-scale spacing"
+      },
+      "parentSlot": [-1, 0, 0, 2],
+      "slots": [
+        [0, 0, 0],
+        [90, 40, -10],
+        [-140, 35, -15],
+        [-230, 80, -25]
+      ]
+    },
+    {
+      "id": "staffel",
+      "role": "Fighter",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "isCrossOverCapable": true,
+      "defaultBankLimitDeg": 35.0,
+      "referenceWingSpanM": 9.92,
+      "closeUpGroupSize": 4,
+      "source": {
+        "name": "Luftwaffe twelve-aircraft Staffel composed of three staggered Schwarms; original game-scale spacing"
+      },
+      "parentSlot": [
+        -1, 0, 0, 2,
+        0, 4, 4, 6,
+        0, 8, 8, 10
+      ],
+      "slots": [
+        [0, 0, 0],
+        [90, 40, -10],
+        [-140, 35, -15],
+        [-230, 80, -25],
+        [320, 160, -60],
+        [410, 200, -70],
+        [180, 195, -75],
+        [90, 240, -85],
+        [-360, 220, 50],
+        [-270, 260, 40],
+        [-500, 255, 35],
+        [-590, 300, 25]
+      ]
+    },
+    {
+      "id": "finger-four",
+      "role": "Fighter",
+      "activeFrom": "1941-01-01",
+      "activeTo": "1945-09-02",
+      "isCrossOverCapable": true,
+      "defaultBankLimitDeg": 45.0,
+      "referenceWingSpanM": 11.28,
+      "closeUpGroupSize": 4,
+      "source": {
+        "name": "RAF/USAAF Finger-Four combat flight doctrine; original game-scale spacing"
+      },
+      "parentSlot": [-1, 0, 0, 2],
+      "slots": [
+        [0, 0, 0],
+        [-55, 45, 5],
+        [65, 35, -10],
+        [125, 85, -15]
+      ]
+    },
+    {
+      "id": "fluid-four",
+      "role": "Escort",
+      "activeFrom": "1942-06-01",
+      "activeTo": "1945-09-02",
+      "isCrossOverCapable": true,
+      "defaultBankLimitDeg": 45.0,
+      "referenceWingSpanM": 11.28,
+      "closeUpGroupSize": 4,
+      "source": {
+        "name": "USAAF Fluid-Four wide tactical escort formation; original game-scale spacing"
+      },
+      "parentSlot": [-1, 0, 0, 2],
+      "slots": [
+        [0, 0, 0],
+        [-110, 60, -15],
+        [180, 40, -25],
+        [290, 100, -40]
+      ]
+    },
+    {
+      "id": "vic-1940",
+      "role": "Fighter",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1941-06-01",
+      "defaultBankLimitDeg": 25.0,
+      "referenceWingSpanM": 11.23,
+      "closeUpGroupSize": 3,
+      "source": {
+        "name": "RAF 1940 close three-ship Vic doctrine (Battle of Britain period); spaced safely above minimum separation"
+      },
+      "parentSlot": [-1, 0, 0],
+      "slots": [
+        [0, 0, 0],
+        [-38, 42, 0],
+        [38, 42, 0]
+      ]
+    },
+    {
+      "id": "lufbery",
+      "role": "Fighter",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "isDefensiveCircle": true,
+      "defaultBankLimitDeg": 40.0,
+      "referenceWingSpanM": 11.23,
+      "closeUpGroupSize": 6,
+      "source": {
+        "name": "Defensive Lufbery circle mutually covering tails; original game-scale radius"
+      },
+      "parentSlot": [-1, 0, 1, 2, 0, 4],
+      "slots": [
+        [0, 0, 0],
+        [104, 60, 0],
+        [104, 180, 0],
+        [0, 240, 0],
+        [-104, 180, 0],
+        [-104, 60, 0]
+      ]
+    },
+    {
+      "id": "echelon-left",
+      "role": "Fighter",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "isCrossOverCapable": true,
+      "defaultBankLimitDeg": 35.0,
+      "referenceWingSpanM": 11.2,
+      "closeUpGroupSize": 4,
+      "source": {
+        "name": "Standard four-aircraft left echelon for break-to-land and visual sweeps"
+      },
+      "parentSlot": [-1, 0, 1, 2],
+      "slots": [
+        [0, 0, 0],
+        [-45, 55, 0],
+        [-90, 110, 0],
+        [-135, 165, 0]
+      ]
+    },
+    {
+      "id": "echelon-right",
+      "role": "Fighter",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "isCrossOverCapable": true,
+      "defaultBankLimitDeg": 35.0,
+      "referenceWingSpanM": 11.2,
+      "closeUpGroupSize": 4,
+      "source": {
+        "name": "Standard four-aircraft right echelon for break-to-land and visual sweeps"
+      },
+      "parentSlot": [-1, 0, 1, 2],
+      "slots": [
+        [0, 0, 0],
+        [45, 55, 0],
+        [90, 110, 0],
+        [135, 165, 0]
+      ]
+    },
+    {
+      "id": "trail",
+      "role": "Fighter",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "defaultBankLimitDeg": 40.0,
+      "referenceWingSpanM": 11.2,
+      "closeUpGroupSize": 4,
+      "source": {
+        "name": "Line-astern trail formation for cloud penetration, night transit and strafing runs"
+      },
+      "parentSlot": [-1, 0, 1, 2],
+      "slots": [
+        [0, 0, 0],
+        [0, 80, -10],
+        [0, 160, -20],
+        [0, 240, -30]
+      ]
+    },
+    {
+      "id": "dive-echelon",
+      "role": "DiveBomber",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "defaultBankLimitDeg": 25.0,
+      "referenceWingSpanM": 13.8,
+      "closeUpGroupSize": 3,
+      "source": {
+        "name": "Six-aircraft dive-bomber peel-off echelon stacked step-up for sequential roll-in attacks"
+      },
+      "parentSlot": [-1, 0, 1, 0, 3, 4],
+      "slots": [
+        [0, 0, 0],
+        [50, 60, -25],
+        [100, 120, -50],
+        [160, 180, -80],
+        [210, 240, -105],
+        [260, 300, -130]
       ]
     }
   ]

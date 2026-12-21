@@ -1,0 +1,371 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
+
+namespace IronSkies.FlightModel.Traffic;
+
+public enum MaritimeLaneKind : byte
+{
+    CoastalConvoy = 0,
+    UBoatPatrol = 1,
+    RiverBarge = 2,
+    NavalPatrol = 3,
+}
+
+public readonly record struct MaritimeLane(
+    uint LaneId,
+    uint WaypointStart,
+    ushort WaypointCount,
+    ushort MinDepthMeters,
+    MaritimeLaneKind Kind,
+    TrafficFaction DefaultFaction,
+    int ActiveFromPacked,
+    int ActiveToPacked,
+    ulong NameHash);
+
+public readonly record struct MaritimeWaypoint(
+    double EastMeters,
+    double NorthMeters,
+    int MaxSpeedCmS,
+    int ChannelWidthMeters)
+{
+    public double MaxSpeedMs => MaxSpeedCmS * 0.01;
+}
+
+/// <summary>
+/// Engine-free <c>ISML</c> v1 maritime &amp; inland-waterway lane catalog (ADR-0036 / Spec 0068).
+/// Supports binary round-trip (<c>ISML</c> v1, zero <c>float</c>) and source-generated JSON loading
+/// with <see cref="MissionDate"/> filtering.
+/// </summary>
+public sealed class MaritimeLaneCatalog
+{
+    public const uint Magic = 0x4C4D5349u; // "ISML" little-endian
+    public const ushort FormatVersion = 1;
+    public const int HeaderSize = 24;
+    public const int LaneRecordSize = 32;
+    public const int WaypointRecordSize = 24;
+
+    private readonly MaritimeLane[] _lanes;
+    private readonly MaritimeWaypoint[] _waypoints;
+    private readonly double[] _laneLengths;
+
+    public MaritimeLaneCatalog(MaritimeLane[] lanes, MaritimeWaypoint[] waypoints)
+    {
+        _lanes = lanes ?? throw new ArgumentNullException(nameof(lanes));
+        _waypoints = waypoints ?? throw new ArgumentNullException(nameof(waypoints));
+        _laneLengths = new double[_lanes.Length];
+
+        for (int i = 0; i < _lanes.Length; i++)
+        {
+            MaritimeLane lane = _lanes[i];
+            if (lane.WaypointCount < 2 || (uint)lane.WaypointStart + lane.WaypointCount > (uint)_waypoints.Length)
+            {
+                throw new InvalidDataException($"Maritime lane {lane.LaneId} has invalid waypoint range.");
+            }
+
+            double len = 0.0;
+            int start = (int)lane.WaypointStart;
+            int end = start + lane.WaypointCount - 1;
+            for (int w = start; w < end; w++)
+            {
+                double dx = _waypoints[w + 1].EastMeters - _waypoints[w].EastMeters;
+                double dy = _waypoints[w + 1].NorthMeters - _waypoints[w].NorthMeters;
+                len += DeterministicMath.Sqrt(dx * dx + dy * dy);
+            }
+
+            _laneLengths[i] = len;
+        }
+    }
+
+    public int LaneCount => _lanes.Length;
+    public int WaypointCount => _waypoints.Length;
+    public ref readonly MaritimeLane GetLane(int index) => ref _lanes[index];
+    public ref readonly MaritimeWaypoint GetWaypoint(int index) => ref _waypoints[index];
+    public double LaneLengthMeters(int index) => _laneLengths[index];
+
+    public bool IsLaneActive(int index, MissionDate date)
+    {
+        int packed = date.Packed;
+        MaritimeLane lane = _lanes[index];
+        return (lane.ActiveFromPacked == 0 || packed >= lane.ActiveFromPacked)
+            && (lane.ActiveToPacked == 0 || packed <= lane.ActiveToPacked);
+    }
+
+    public void SampleLane(
+        int laneIndex,
+        double progressMeters,
+        out double eastMeters,
+        out double northMeters,
+        out double courseRad,
+        out double maxSpeedMs)
+    {
+        MaritimeLane lane = _lanes[laneIndex];
+        double total = _laneLengths[laneIndex];
+        double remaining = total > 0.0 ? DeterministicMath.Clamp(progressMeters, 0.0, total) : 0.0;
+        int start = (int)lane.WaypointStart;
+        int end = start + lane.WaypointCount - 1;
+
+        for (int w = start; w < end; w++)
+        {
+            MaritimeWaypoint a = _waypoints[w];
+            MaritimeWaypoint b = _waypoints[w + 1];
+            double dx = b.EastMeters - a.EastMeters;
+            double dy = b.NorthMeters - a.NorthMeters;
+            double seg = DeterministicMath.Sqrt(dx * dx + dy * dy);
+            if (seg <= 1e-6)
+            {
+                continue;
+            }
+
+            if (remaining <= seg || w == end - 1)
+            {
+                double t = DeterministicMath.Clamp(remaining / seg, 0.0, 1.0);
+                eastMeters = a.EastMeters + dx * t;
+                northMeters = a.NorthMeters + dy * t;
+                courseRad = DeterministicMath.Atan2(dx, dy);
+                maxSpeedMs = DeterministicMath.Lerp(a.MaxSpeedMs, b.MaxSpeedMs, t);
+                return;
+            }
+
+            remaining -= seg;
+        }
+
+        MaritimeWaypoint last = _waypoints[end];
+        eastMeters = last.EastMeters;
+        northMeters = last.NorthMeters;
+        courseRad = 0.0;
+        maxSpeedMs = last.MaxSpeedMs;
+    }
+
+    public byte[] ToBinary()
+    {
+        int payloadSize = _lanes.Length * LaneRecordSize + _waypoints.Length * WaypointRecordSize;
+        var output = new byte[HeaderSize + payloadSize];
+        Span<byte> payload = output.AsSpan(HeaderSize, payloadSize);
+        int pos = 0;
+
+        for (int i = 0; i < _lanes.Length; i++)
+        {
+            MaritimeLane l = _lanes[i];
+            BinaryPrimitives.WriteUInt32LittleEndian(payload.Slice(pos, 4), l.LaneId);
+            BinaryPrimitives.WriteUInt32LittleEndian(payload.Slice(pos + 4, 4), l.WaypointStart);
+            BinaryPrimitives.WriteUInt16LittleEndian(payload.Slice(pos + 8, 2), l.WaypointCount);
+            BinaryPrimitives.WriteUInt16LittleEndian(payload.Slice(pos + 10, 2), l.MinDepthMeters);
+            payload[pos + 12] = (byte)l.Kind;
+            payload[pos + 13] = (byte)l.DefaultFaction;
+            BinaryPrimitives.WriteUInt16LittleEndian(payload.Slice(pos + 14, 2), 0);
+            BinaryPrimitives.WriteUInt32LittleEndian(payload.Slice(pos + 16, 4), (uint)l.ActiveFromPacked);
+            BinaryPrimitives.WriteUInt32LittleEndian(payload.Slice(pos + 20, 4), (uint)l.ActiveToPacked);
+            BinaryPrimitives.WriteUInt64LittleEndian(payload.Slice(pos + 24, 8), l.NameHash);
+            pos += LaneRecordSize;
+        }
+
+        for (int i = 0; i < _waypoints.Length; i++)
+        {
+            MaritimeWaypoint w = _waypoints[i];
+            BinaryPrimitives.WriteDoubleLittleEndian(payload.Slice(pos, 8), w.EastMeters);
+            BinaryPrimitives.WriteDoubleLittleEndian(payload.Slice(pos + 8, 8), w.NorthMeters);
+            BinaryPrimitives.WriteInt32LittleEndian(payload.Slice(pos + 16, 4), w.MaxSpeedCmS);
+            BinaryPrimitives.WriteInt32LittleEndian(payload.Slice(pos + 20, 4), w.ChannelWidthMeters);
+            pos += WaypointRecordSize;
+        }
+
+        uint crc = RoadNetworkGraph.ComputeCrc32(payload);
+        Span<byte> h = output.AsSpan(0, HeaderSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(h.Slice(0, 4), Magic);
+        BinaryPrimitives.WriteUInt16LittleEndian(h.Slice(4, 2), FormatVersion);
+        BinaryPrimitives.WriteUInt16LittleEndian(h.Slice(6, 2), 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(h.Slice(8, 4), (uint)_lanes.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(h.Slice(12, 4), (uint)_waypoints.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(h.Slice(16, 4), 0u);
+        BinaryPrimitives.WriteUInt32LittleEndian(h.Slice(20, 4), crc);
+        return output;
+    }
+
+    public static MaritimeLaneCatalog FromBinary(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < HeaderSize)
+        {
+            throw new InvalidDataException("ISML buffer smaller than 24-byte header.");
+        }
+
+        uint magic = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(0, 4));
+        if (magic != Magic)
+        {
+            throw new InvalidDataException($"Invalid ISML magic 0x{magic:X8}.");
+        }
+
+        ushort version = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(4, 2));
+        if (version != FormatVersion)
+        {
+            throw new InvalidDataException($"Unsupported ISML version {version}.");
+        }
+
+        int laneCount = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(8, 4)));
+        int waypointCount = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(12, 4)));
+        uint expectedCrc = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(20, 4));
+
+        int payloadSize = checked(laneCount * LaneRecordSize + waypointCount * WaypointRecordSize);
+        if (data.Length != HeaderSize + payloadSize)
+        {
+            throw new InvalidDataException("ISML payload length mismatch.");
+        }
+
+        ReadOnlySpan<byte> payload = data.Slice(HeaderSize, payloadSize);
+        uint actualCrc = RoadNetworkGraph.ComputeCrc32(payload);
+        if (actualCrc != expectedCrc)
+        {
+            throw new InvalidDataException($"ISML CRC32 mismatch: expected 0x{expectedCrc:X8}, got 0x{actualCrc:X8}.");
+        }
+
+        int pos = 0;
+        var lanes = new MaritimeLane[laneCount];
+        for (int i = 0; i < laneCount; i++)
+        {
+            lanes[i] = new MaritimeLane(
+                LaneId: BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(pos, 4)),
+                WaypointStart: BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(pos + 4, 4)),
+                WaypointCount: BinaryPrimitives.ReadUInt16LittleEndian(payload.Slice(pos + 8, 2)),
+                MinDepthMeters: BinaryPrimitives.ReadUInt16LittleEndian(payload.Slice(pos + 10, 2)),
+                Kind: (MaritimeLaneKind)payload[pos + 12],
+                DefaultFaction: (TrafficFaction)payload[pos + 13],
+                ActiveFromPacked: (int)BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(pos + 16, 4)),
+                ActiveToPacked: (int)BinaryPrimitives.ReadUInt32LittleEndian(payload.Slice(pos + 20, 4)),
+                NameHash: BinaryPrimitives.ReadUInt64LittleEndian(payload.Slice(pos + 24, 8)));
+            pos += LaneRecordSize;
+        }
+
+        var waypoints = new MaritimeWaypoint[waypointCount];
+        for (int i = 0; i < waypointCount; i++)
+        {
+            waypoints[i] = new MaritimeWaypoint(
+                EastMeters: BinaryPrimitives.ReadDoubleLittleEndian(payload.Slice(pos, 8)),
+                NorthMeters: BinaryPrimitives.ReadDoubleLittleEndian(payload.Slice(pos + 8, 8)),
+                MaxSpeedCmS: BinaryPrimitives.ReadInt32LittleEndian(payload.Slice(pos + 16, 4)),
+                ChannelWidthMeters: BinaryPrimitives.ReadInt32LittleEndian(payload.Slice(pos + 20, 4)));
+            pos += WaypointRecordSize;
+        }
+
+        return new MaritimeLaneCatalog(lanes, waypoints);
+    }
+
+    public static MaritimeLaneCatalog LoadJson(string path) => ParseJson(File.ReadAllText(path));
+
+    public static MaritimeLaneCatalog ParseJson(string json)
+    {
+        MaritimeLaneFile? file = JsonSerializer.Deserialize(json, MaritimeJsonContext.Default.MaritimeLaneFile);
+        if (file is null || file.Version != 1 || file.Lanes is not { Length: > 0 })
+        {
+            throw new InvalidDataException("Invalid maritime_lanes.json catalog.");
+        }
+
+        int totalWaypoints = 0;
+        for (int i = 0; i < file.Lanes.Length; i++)
+        {
+            if (file.Lanes[i].Waypoints is not { Length: >= 2 })
+            {
+                throw new InvalidDataException($"Lane '{file.Lanes[i].Id}' needs >= 2 waypoints.");
+            }
+
+            totalWaypoints += file.Lanes[i].Waypoints!.Length;
+        }
+
+        var lanes = new MaritimeLane[file.Lanes.Length];
+        var waypoints = new MaritimeWaypoint[totalWaypoints];
+        uint wpCursor = 0;
+        for (int i = 0; i < file.Lanes.Length; i++)
+        {
+            MaritimeLaneDto dto = file.Lanes[i];
+            int fromPacked = MissionDate.TryParseRangeBound(dto.ActiveFrom, false, out MissionDate fromDate) ? fromDate.Packed : 0;
+            int toPacked = MissionDate.TryParseRangeBound(dto.ActiveTo, true, out MissionDate toDate) ? toDate.Packed : 0;
+            lanes[i] = new MaritimeLane(
+                LaneId: dto.LaneId,
+                WaypointStart: wpCursor,
+                WaypointCount: (ushort)dto.Waypoints!.Length,
+                MinDepthMeters: dto.MinDepthM,
+                Kind: ParseKind(dto.Kind),
+                DefaultFaction: ParseFaction(dto.Faction),
+                ActiveFromPacked: fromPacked,
+                ActiveToPacked: toPacked,
+                NameHash: Fnv1a64(dto.Id ?? string.Empty));
+
+            for (int w = 0; w < dto.Waypoints.Length; w++)
+            {
+                MaritimeWaypointDto wp = dto.Waypoints[w];
+                waypoints[wpCursor++] = new MaritimeWaypoint(
+                    wp.EastM,
+                    wp.NorthM,
+                    (int)DeterministicMath.Floor(wp.MaxSpeedMs * 100.0 + 0.5),
+                    wp.ChannelWidthM);
+            }
+        }
+
+        return new MaritimeLaneCatalog(lanes, waypoints);
+    }
+
+    private static MaritimeLaneKind ParseKind(string? kind) =>
+        (kind ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "coastalconvoy" => MaritimeLaneKind.CoastalConvoy,
+            "uboatpatrol" => MaritimeLaneKind.UBoatPatrol,
+            "riverbarge" => MaritimeLaneKind.RiverBarge,
+            "navalpatrol" => MaritimeLaneKind.NavalPatrol,
+            _ => throw new InvalidDataException($"Unknown maritime lane kind '{kind}'."),
+        };
+
+    internal static TrafficFaction ParseFaction(string? faction) =>
+        (faction ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "neutral" or "" => TrafficFaction.Neutral,
+            "allies" => TrafficFaction.Allies,
+            "axis" => TrafficFaction.Axis,
+            "soviet" => TrafficFaction.Soviet,
+            _ => throw new InvalidDataException($"Unknown faction '{faction}'."),
+        };
+
+    private static ulong Fnv1a64(string text)
+    {
+        ulong h = 14695981039346656037UL;
+        for (int i = 0; i < text.Length; i++)
+        {
+            h ^= text[i];
+            h *= 1099511628211UL;
+        }
+
+        return h;
+    }
+}
+
+internal sealed class MaritimeLaneFile
+{
+    public int Version { get; init; }
+    public MaritimeLaneDto[]? Lanes { get; init; }
+}
+
+internal sealed class MaritimeLaneDto
+{
+    public uint LaneId { get; init; }
+    public string? Id { get; init; }
+    public string? Kind { get; init; }
+    public string? Faction { get; init; }
+    public ushort MinDepthM { get; init; }
+    public string? ActiveFrom { get; init; }
+    public string? ActiveTo { get; init; }
+    public MaritimeWaypointDto[]? Waypoints { get; init; }
+}
+
+internal sealed class MaritimeWaypointDto
+{
+    public double EastM { get; init; }
+    public double NorthM { get; init; }
+    public double MaxSpeedMs { get; init; }
+    public int ChannelWidthM { get; init; }
+}
+
+[JsonSerializable(typeof(MaritimeLaneFile))]
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+internal partial class MaritimeJsonContext : JsonSerializerContext;

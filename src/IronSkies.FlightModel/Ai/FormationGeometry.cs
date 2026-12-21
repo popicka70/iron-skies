@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.World;
 
 namespace IronSkies.FlightModel.Ai;
 
@@ -40,12 +41,51 @@ public sealed class FormationGeometry
         double referenceWingSpanMeters,
         int closeUpGroupSize,
         FormationSlot[] slots)
+        : this(
+            id,
+            minimumSeparationMeters,
+            referenceWingSpanMeters,
+            closeUpGroupSize,
+            slots,
+            FormationRole.Unspecified,
+            null,
+            null,
+            null,
+            false,
+            false,
+            null)
+    {
+    }
+
+    public FormationGeometry(
+        string id,
+        double minimumSeparationMeters,
+        double referenceWingSpanMeters,
+        int closeUpGroupSize,
+        FormationSlot[] slots,
+        FormationRole role,
+        MissionDate? activeFrom,
+        MissionDate? activeTo,
+        int[]? parentSlot,
+        bool isCrossOverCapable,
+        bool isDefensiveCircle,
+        double? defaultBankLimitDeg)
     {
         Id = id;
         MinimumSeparationMeters = minimumSeparationMeters;
         ReferenceWingSpanMeters = referenceWingSpanMeters;
         CloseUpGroupSize = closeUpGroupSize;
         Slots = slots;
+        Role = role;
+        ActiveFrom = activeFrom;
+        ActiveTo = activeTo;
+        ParentSlot = parentSlot is null
+            ? CreateFlatParents(slots.Length)
+            : ValidatePrefixParents(parentSlot, slots.Length);
+        Hierarchy = slots.Length > 0 ? new FormationHierarchy(ParentSlot) : null;
+        IsCrossOverCapable = isCrossOverCapable;
+        IsDefensiveCircle = isDefensiveCircle;
+        DefaultBankLimitDeg = defaultBankLimitDeg;
     }
 
     public string Id { get; }
@@ -53,6 +93,38 @@ public sealed class FormationGeometry
     public double ReferenceWingSpanMeters { get; }
     public int CloseUpGroupSize { get; }
     public FormationSlot[] Slots { get; }
+    public FormationRole Role { get; }
+    public MissionDate? ActiveFrom { get; }
+    public MissionDate? ActiveTo { get; }
+    public int[] ParentSlot { get; }
+    public FormationHierarchy? Hierarchy { get; }
+    public bool IsCrossOverCapable { get; }
+    public bool IsDefensiveCircle { get; }
+    public double? DefaultBankLimitDeg { get; }
+
+    private static int[] CreateFlatParents(int count)
+    {
+        if (count <= 0)
+        {
+            return Array.Empty<int>();
+        }
+
+        var parents = new int[count];
+        parents[0] = -1;
+        return parents;
+    }
+
+    private static int[] ValidatePrefixParents(int[] source, int count)
+    {
+        if (source.Length < count)
+        {
+            throw new InvalidDataException($"parentSlot length {source.Length} < slot count {count}.");
+        }
+
+        var copy = new int[count];
+        Array.Copy(source, copy, count);
+        return copy;
+    }
 }
 
 /// <summary>
@@ -98,7 +170,7 @@ public sealed class FormationCatalog
             throw new InvalidDataException("Empty formation catalog.");
         }
 
-        if (file.Version != 1)
+        if (file.Version is not (1 or 2))
         {
             throw new InvalidDataException($"Unsupported formation catalog version {file.Version}.");
         }
@@ -160,6 +232,32 @@ public sealed class FormationCatalog
             templates,
             typeProfiles,
             file.MinimumSeparationM);
+    }
+
+    /// <summary>Number of templates in this catalog.</summary>
+    public int TemplateCount => _templates.Length;
+
+    /// <summary>Returns the template ID at <paramref name="index"/>.</summary>
+    public string TemplateIdAt(int index) => _templates[index].Id;
+
+    /// <summary>Returns the authored doctrine role for <paramref name="id"/>.</summary>
+    public FormationRole RoleFor(string id) => Find(id).Role;
+
+    /// <summary>Returns whether <paramref name="id"/> is historically active on <paramref name="date"/>.</summary>
+    public bool IsActiveOn(string id, MissionDate date)
+    {
+        FormationTemplate template = Find(id);
+        if (template.ActiveFrom is MissionDate from && date < from)
+        {
+            return false;
+        }
+
+        if (template.ActiveTo is MissionDate to && date > to)
+        {
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -247,12 +345,26 @@ public sealed class FormationCatalog
             }
         }
 
+        int[]? parents = null;
+        if (template.ParentSlot is not null)
+        {
+            parents = new int[size];
+            Array.Copy(template.ParentSlot, parents, size);
+        }
+
         return new FormationGeometry(
             template.Id,
             _minimumSeparationMeters,
             template.ReferenceWingSpanMeters,
             template.CloseUpGroupSize,
-            slots);
+            slots,
+            template.Role,
+            template.ActiveFrom,
+            template.ActiveTo,
+            parents,
+            template.IsCrossOverCapable,
+            template.IsDefensiveCircle,
+            template.DefaultBankLimitDeg);
     }
 
     private FormationTemplate Find(string id)
@@ -288,6 +400,20 @@ public sealed class FormationCatalog
                 $"formations[{index}].closeUpGroupSize must be positive.");
         }
 
+        FormationRole role = ParseRole(dto.Role, index);
+        MissionDate? activeFrom = ParseOptionalDate(dto.ActiveFrom, isUpperBound: false, $"formations[{index}].activeFrom");
+        MissionDate? activeTo = ParseOptionalDate(dto.ActiveTo, isUpperBound: true, $"formations[{index}].activeTo");
+        if (activeFrom is MissionDate f && activeTo is MissionDate t && f > t)
+        {
+            throw new InvalidDataException($"formations[{index}] activeFrom > activeTo.");
+        }
+
+        if (dto.DefaultBankLimitDeg is double bankLimit
+            && (!double.IsFinite(bankLimit) || bankLimit <= 0.0 || bankLimit > 45.0))
+        {
+            throw new InvalidDataException($"formations[{index}].defaultBankLimitDeg must be in (0, 45].");
+        }
+
         if (dto.Slots is { Length: > 0 })
         {
             if (dto.CloseUpGroupSize > dto.Slots.Length)
@@ -315,12 +441,35 @@ public sealed class FormationCatalog
                     $"Formation '{id}' must put its leader in slot zero.");
             }
 
+            int[]? parentSlot = null;
+            if (dto.ParentSlot is not null)
+            {
+                if (dto.ParentSlot.Length != slots.Length)
+                {
+                    throw new InvalidDataException(
+                        $"Formation '{id}' parentSlot length ({dto.ParentSlot.Length}) must match slots length ({slots.Length}).");
+                }
+
+                // Validate acyclic parent tree and max depth <= 4 immediately on load.
+                var validatedTree = new FormationHierarchy(dto.ParentSlot);
+                parentSlot = validatedTree.CloneParentSlots();
+            }
+
             return new FormationTemplate(
                 id,
                 dto.ReferenceWingSpanM,
                 slots,
                 dto.CloseUpGroupSize,
-                maxSlots: null);
+                maxSlots: null,
+                columnStep: default,
+                scatter: default,
+                role: role,
+                activeFrom: activeFrom,
+                activeTo: activeTo,
+                parentSlot: parentSlot,
+                isCrossOverCapable: dto.IsCrossOverCapable,
+                isDefensiveCircle: dto.IsDefensiveCircle,
+                defaultBankLimitDeg: dto.DefaultBankLimitDeg);
         }
 
         double[] spacing = RequireVector(
@@ -344,7 +493,14 @@ public sealed class FormationCatalog
             closeUpGroupSize: dto.CloseUpGroupSize,
             maxSlots: dto.MaxSlots,
             columnStep: new FormationSlot(spacing[0], spacing[1], spacing[2]),
-            scatter: new FormationSlot(scatter[0], 0.0, scatter[2]));
+            scatter: new FormationSlot(scatter[0], 0.0, scatter[2]),
+            role: role,
+            activeFrom: activeFrom,
+            activeTo: activeTo,
+            parentSlot: null,
+            isCrossOverCapable: dto.IsCrossOverCapable,
+            isDefensiveCircle: dto.IsDefensiveCircle,
+            defaultBankLimitDeg: dto.DefaultBankLimitDeg);
     }
 
     private static double[] RequireVector(double[]? values, string name)
@@ -438,6 +594,40 @@ public sealed class FormationCatalog
         return value;
     }
 
+    private static FormationRole ParseRole(string? roleText, int index)
+    {
+        if (string.IsNullOrWhiteSpace(roleText))
+        {
+            return FormationRole.Unspecified;
+        }
+
+        return roleText.Trim().ToLowerInvariant() switch
+        {
+            "fighter" => FormationRole.Fighter,
+            "heavybomber" => FormationRole.HeavyBomber,
+            "mediumbomber" => FormationRole.MediumBomber,
+            "divebomber" => FormationRole.DiveBomber,
+            "transport" => FormationRole.Transport,
+            "escort" => FormationRole.Escort,
+            _ => throw new InvalidDataException($"formations[{index}].role '{roleText}' is invalid."),
+        };
+    }
+
+    private static MissionDate? ParseOptionalDate(string? text, bool isUpperBound, string fieldName)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        if (!MissionDate.TryParseRangeBound(text, isUpperBound, out MissionDate date))
+        {
+            throw new InvalidDataException($"{fieldName} '{text}' is not a valid ISO date.");
+        }
+
+        return date;
+    }
+
     private readonly struct FormationTemplate
     {
         public FormationTemplate(
@@ -447,7 +637,14 @@ public sealed class FormationCatalog
             int closeUpGroupSize,
             int? maxSlots,
             FormationSlot columnStep = default,
-            FormationSlot scatter = default)
+            FormationSlot scatter = default,
+            FormationRole role = FormationRole.Unspecified,
+            MissionDate? activeFrom = null,
+            MissionDate? activeTo = null,
+            int[]? parentSlot = null,
+            bool isCrossOverCapable = false,
+            bool isDefensiveCircle = false,
+            double? defaultBankLimitDeg = null)
         {
             Id = id;
             ReferenceWingSpanMeters = referenceWingSpanMeters;
@@ -456,6 +653,13 @@ public sealed class FormationCatalog
             MaxSlots = slots?.Length ?? maxSlots!.Value;
             ColumnStep = columnStep;
             Scatter = scatter;
+            Role = role;
+            ActiveFrom = activeFrom;
+            ActiveTo = activeTo;
+            ParentSlot = parentSlot;
+            IsCrossOverCapable = isCrossOverCapable;
+            IsDefensiveCircle = isDefensiveCircle;
+            DefaultBankLimitDeg = defaultBankLimitDeg;
         }
 
         public string Id { get; }
@@ -465,6 +669,13 @@ public sealed class FormationCatalog
         public FormationSlot[]? Slots { get; }
         public FormationSlot ColumnStep { get; }
         public FormationSlot Scatter { get; }
+        public FormationRole Role { get; }
+        public MissionDate? ActiveFrom { get; }
+        public MissionDate? ActiveTo { get; }
+        public int[]? ParentSlot { get; }
+        public bool IsCrossOverCapable { get; }
+        public bool IsDefensiveCircle { get; }
+        public double? DefaultBankLimitDeg { get; }
     }
 
     private readonly record struct FormationTypeProfileEntry(
@@ -491,6 +702,13 @@ internal sealed class FormationTypeProfileDto
 internal sealed class FormationDto
 {
     public string? Id { get; init; }
+    public string? Role { get; init; }
+    public string? ActiveFrom { get; init; }
+    public string? ActiveTo { get; init; }
+    public double? DefaultBankLimitDeg { get; init; }
+    public bool IsCrossOverCapable { get; init; }
+    public bool IsDefensiveCircle { get; init; }
+    public int[]? ParentSlot { get; init; }
     public double ReferenceWingSpanM { get; init; }
     public int CloseUpGroupSize { get; init; }
     public FormationSourceDto? Source { get; init; }
