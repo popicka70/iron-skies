@@ -536,12 +536,12 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
         albedo = albedo * (1.0 - w[:, :, None]) + col * w[:, :, None]
         marking_mask = np.maximum(marking_mask, w)
 
-    # Fin flash Type C (24 in x 24 in = 0.61 m x 0.61 m, ratio 11:2:11 red-white-blue)
-    fin_side = ((tag == 7) | ((tag == 2) & (absX < 0.14))) & (np.abs(Nx) > 0.45)
+    # Fin flash Type A/C on fixed vertical Fin ahead of sternpost (Y=-4.245, 24 in x 24 in = 0.61 m)
+    fin_side = (tag == 7) & (np.abs(Nx) > 0.45)
     ff_z = smoothstep(0.675, 0.688, Z) * (1.0 - smoothstep(1.285, 1.298, Z))
-    ff_red = np.where(fin_side, ff_z * smoothstep(-4.265, -4.255, Y) * (1.0 - smoothstep(-3.985, -3.975, Y)), 0.0)
-    ff_wht = np.where(fin_side, ff_z * smoothstep(-4.316, -4.306, Y) * (1.0 - smoothstep(-4.265, -4.255, Y)), 0.0)
-    ff_blu = np.where(fin_side, ff_z * smoothstep(-4.595, -4.585, Y) * (1.0 - smoothstep(-4.316, -4.306, Y)), 0.0)
+    ff_red = np.where(fin_side, ff_z * smoothstep(-3.825, -3.815, Y) * (1.0 - smoothstep(-3.625, -3.615, Y)), 0.0)
+    ff_wht = np.where(fin_side, ff_z * smoothstep(-4.025, -4.015, Y) * (1.0 - smoothstep(-3.825, -3.815, Y)), 0.0)
+    ff_blu = np.where(fin_side, ff_z * smoothstep(-4.235, -4.225, Y) * (1.0 - smoothstep(-4.025, -4.015, Y)), 0.0)
     for msk, col in ((ff_red, COL_RAF_RED), (ff_wht, COL_RAF_WHITE), (ff_blu, COL_RAF_BLUE)):
         albedo = albedo * (1.0 - msk[:, :, None]) + col * msk[:, :, None]
         marking_mask = np.maximum(marking_mask, msk)

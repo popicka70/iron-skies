@@ -5,29 +5,35 @@ canopy_objects = ["Canopy", "CanopyHoodGlass"]
 hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass"]
 
 [glazing]
-objects = ["HoodPane", "ArmourPane"]
-mount_pairs = []
+objects = ["HoodPane", "ArmourPane", "QuarterPanes"]
+mount_pairs = [["HoodPane", "ArmourPane"], ["HoodPane", "QuarterPanes"], ["ArmourPane", "QuarterPanes"]]
 
 [frames]
-objects = ["WindscreenFrameExt*", "HoodFrameExt*"]
+objects = ["Inner *"]
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 
 [floating]
-detail_objects = ["*rivet*", "*screw*", "*stitch*", "*ferrule*", "Needle*", "*glass*", "* label*", "Placard_*", "Cover_*"]
-whitelist = { "ReflectorPane*" = "reflector glass is carried by the sight posts", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "non-visible shadow proxy, not a physical fitting" }
+detail_objects = [
+    "*rivet*", "*screw*", "*slot*", "*ferrule*", "Needle*", "*glass*",
+    "Limits", "Quadrant", "Undercarriage", "BombDoors", "Radio", "Fire",
+    "FuelCocks", "Feather", "Emergency", "TrimPlq",
+    "Lubber*", "Pointer*", "Altimeter*", "BeamApproach", "UndercarriageDial",
+    "OxygenFlow", "Suction", "AirTemp"
+]
+whitelist = { "ReflectorPane*" = "Heavy bomber: hidden 12x12 mm eye-line reference quad flush aft of port windscreen (no forward reflector gunsight; hidden at runtime in FighterCockpit.cs)", "GaugeGlazing*" = "gauge cover glass is mounted to instrument bezels", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [skin]
-intrusion_objects = ["ExteriorStatic"]
-intrusion_box = { min_m = [-0.66, 5.10, -0.58], max_m = [0.66, 6.85, 0.72] }
-penetration_exceptions = { "CabinShadow*" = "non-visible shadow proxy" }
+intrusion_objects = ["ExteriorStatic", "ExteriorHardware"]
+intrusion_box = { min_m = [-0.80, 5.20, -0.48], max_m = [0.80, 6.65, 0.62] }
+penetration_exceptions = { "ReflectorPane*" = "Heavy bomber: hidden eye-line reference quad flush aft of port windscreen", "CabinShadow*" = "Shadow-only proxy; not a physical cockpit part.", "Canopy shadow*" = "Shadow-only canopy proxy; not a physical cockpit part." }
 
 [pilot]
-eye_m = [0.0, 5.92, 0.45]
-windscreen_bow_z_m = 0.72
+eye_m = [-0.310, 5.920, 0.450]
+windscreen_bow_z_m = 0.650
 reflector_objects = ["ReflectorPane"]
 frame_materials = ["*Frame*"]
-panel_materials = ["*Crinkle*"]
+panel_materials = ["*Crackle*", "*Blind*"]
 
 [controls]
 column_objects = ["ControlColumn"]

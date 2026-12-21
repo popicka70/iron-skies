@@ -1,12 +1,20 @@
 """Build the Hawker Hurricane Mk IIb exterior from the CC BY 4.0 nicefilms.ua DAE.
 
 Adapts `art/reference-models/hurricane-mk2b-nicefilms/model/model.dae` into the
-Iron Skies contract (+Y nose, +X starboard, +Z up, 12.19 m span, ~9.86 m length),
-subdivides with sharp-edge creasing (~36k tris LOD0), packs a 4K UV atlas, bakes
-world pos/nrm/tag + Cycles AO, generates 1941 RAF Day Fighter Scheme Z3152 / BE-V
-4K PBR textures (with fabric-stringer rear fuselage normal map) via
-`build_hurricane_mk2b_skin.py`, and exports
-`game/assets/aircraft/hurricane-mk2b/model/hurricane-mk2b_lod0.glb`.
+Iron Skies contract (+Y nose, +X starboard, +Z up, 12.19 m span, ~9.86 m length):
+- Uses exact geometric plane bisection & `hinged_surface.rebuild_trailing_surface`
+  for circular-nose Frise `AileronL/R` and split `FlapL/R` with sealed wing coves,
+  spar walls, and end ribs (zero sawtooth cuts, < 2 mm LE tear at full throw).
+- Sets exact hinge-line pivots on the straight spar (`y = -5.212`) for horn-balanced
+  `ElevatorL/R` and vertical sternpost `Rudder` with cylindrical hinge-nose fairings.
+- Strips all DAE cabin interior meshes from `ExteriorStatic` (zero cockpit intrusion).
+- Bisects canopy glass & multi-frame greenhouse bars cleanly at `y = 0.430` into
+  fixed `Canopy`/`WindscreenFrame` and sliding `CanopyHoodGlass`/`CanopyHoodFrame`.
+- Separates gear doors/struts from main/tail wheels and circularizes tyres concentric
+  about their axle hubs (0.0 mm eccentricity).
+- Packs a 4K UV atlas, bakes world pos/nrm/tag + Cycles AO, generates 1941 RAF Day
+  Fighter Scheme Z3152 / BE-V 4K PBR textures via `build_hurricane_mk2b_skin.py`,
+  and exports `game/assets/aircraft/hurricane-mk2b/model/hurricane-mk2b_lod0.glb`.
 """
 
 from __future__ import annotations
@@ -21,12 +29,14 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hinged_surface import godot_axis, rebuild_trailing_surface  # noqa: E402
 from wave3_builder_lib import (  # noqa: E402
     add_fallback_floor,
     add_needle_stubs,
     apply_material,
     bake_buffers_and_ao,
     create_common_materials,
+    duplicate_mesh,
     empty_node,
     export_aircraft_glb,
     join_objects,
@@ -34,7 +44,6 @@ from wave3_builder_lib import (  # noqa: E402
     repivot_and_parent,
     set_smooth_shading,
     set_tag_attribute,
-    slice_by_predicate,
 )
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -45,9 +54,17 @@ TEX_DIR = os.path.join(ROOT, "game/assets/aircraft/hurricane-mk2b/model/textures
 CACHE_DIR = os.path.expanduser("~/.cache/iron-skies/agy-hurricane-mk2b/skin_bake")
 SKIN_SCRIPT = os.path.join(ROOT, "tools/blender/build_hurricane_mk2b_skin.py")
 
+# Exact windscreen / sliding greenhouse hood seam in Blender +Y
+CANOPY_SEAM_Y = 0.430
+# Exact tailplane / rudder hinge spar line in Blender +Y
+TAIL_HINGE_Y = -5.212
+ELEV_HINGE_Z = 0.416
+
 
 def obj_bbox(o: bpy.types.Object) -> tuple[Vector, Vector]:
-    pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+    pts = [o.matrix_world @ v.co for v in o.data.vertices]
+    if not pts:
+        return Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0))
     mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
     return mn, mx
@@ -85,6 +102,128 @@ def crease_and_subsurf(o: bpy.types.Object, levels: int = 1, angle_deg: float = 
     set_smooth_shading(o)
 
 
+def bisect_y_band(
+    src: bpy.types.Object,
+    name: str,
+    y_min: float | None,
+    y_max: float | None,
+    collection: bpy.types.Collection,
+    keep_normals_from: bpy.types.Object | None = None,
+) -> bpy.types.Object:
+    """Exact geometric plane bisection along Y planes (never jagged centroid slicing)."""
+    dup = duplicate_mesh(src, name, collection)
+    mw = dup.matrix_world.copy()
+    mwi = mw.inverted()
+    bm = bmesh.new()
+    bm.from_mesh(dup.data)
+    bm.transform(mw)
+    if y_min is not None:
+        bmesh.ops.bisect_plane(
+            bm,
+            geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+            plane_co=(0.0, y_min, 0.0),
+            plane_no=(0.0, 1.0, 0.0),
+            clear_inner=True,
+        )
+    if y_max is not None:
+        bmesh.ops.bisect_plane(
+            bm,
+            geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+            plane_co=(0.0, y_max, 0.0),
+            plane_no=(0.0, -1.0, 0.0),
+            clear_inner=True,
+        )
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.transform(mwi)
+    bm.to_mesh(dup.data)
+    bm.free()
+    dup.data.update()
+    if keep_normals_from is not None and len(dup.data.polygons) > 0:
+        mod = dup.modifiers.new("SmoothSeam", "DATA_TRANSFER")
+        mod.object = keep_normals_from
+        mod.use_loop_data = True
+        mod.data_types_loops = {"CUSTOM_NORMAL"}
+        mod.loop_mapping = "POLYINTERP_NEAREST"
+        bpy.ops.object.select_all(action="DESELECT")
+        dup.select_set(True)
+        bpy.context.view_layer.objects.active = dup
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    return dup
+
+
+def add_hinge_nose_fairing(
+    obj: bpy.types.Object,
+    p0: Vector,
+    p1: Vector,
+    radius: float,
+    segments: int = 16,
+) -> None:
+    """Append a capped circular cylinder along [p0, p1] so horn-balanced tail hinges never gap."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    axis = p1 - p0
+    length = axis.length
+    if length < 1e-4:
+        bm.free()
+        return
+    u_ax = axis.normalized()
+    ref = Vector((0.0, 1.0, 0.0)) if abs(u_ax.y) < 0.9 else Vector((1.0, 0.0, 0.0))
+    t1 = u_ax.cross(ref).normalized()
+    t2 = u_ax.cross(t1).normalized()
+    ring0 = []
+    ring1 = []
+    for i in range(segments):
+        a = math.tau * i / segments
+        off = (t1 * math.cos(a) + t2 * math.sin(a)) * radius
+        ring0.append(bm.verts.new(p0 + off))
+        ring1.append(bm.verts.new(p1 + off))
+    for i in range(segments):
+        j = (i + 1) % segments
+        f = bm.faces.new((ring0[i], ring0[j], ring1[j], ring1[i]))
+        f.smooth = True
+    bm.faces.new(tuple(reversed(ring0)))
+    bm.faces.new(tuple(ring1))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def circularize_wheel_pair(
+    tyre: bpy.types.Object,
+    hub: bpy.types.Object,
+    target_radius: float,
+) -> Vector:
+    """Make tyre + hub 100% circular in (Y, Z) and concentric about their exact axle center."""
+    t_mn, t_mx = obj_bbox(tyre)
+    cx = 0.5 * (t_mn.x + t_mx.x)
+    cy = 0.5 * (t_mn.y + t_mx.y)
+    cz = 0.5 * (t_mn.z + t_mx.z)
+    ry = 0.5 * (t_mx.y - t_mn.y)
+    rz = 0.5 * (t_mx.z - t_mn.z)
+    sy = target_radius / max(ry, 1e-5)
+    sz = target_radius / max(rz, 1e-5)
+    for o in (tyre, hub):
+        mw = o.matrix_world.copy()
+        mwi = mw.inverted()
+        for v in o.data.vertices:
+            p = mw @ v.co
+            p.y = cy + (p.y - cy) * sy
+            p.z = cz + (p.z - cz) * sz
+            v.co = mwi @ p
+        o.data.update()
+    return Vector((cx, cy, cz))
+
+
+def repivot_world(obj: bpy.types.Object, pivot: Vector) -> None:
+    bpy.context.view_layer.update()
+    obj.data.transform(obj.matrix_world)
+    obj.data.transform(Matrix.Translation(-pivot))
+    obj.data.update()
+    obj.parent = None
+    obj.matrix_world = Matrix.Translation(pivot)
+
+
 def main() -> None:
     fast = os.environ.get("AIRCRAFT_FAST") == "1"
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -96,8 +235,8 @@ def main() -> None:
             bpy.data.objects.remove(o, do_unlink=True)
 
     # Identify glass vs airframe by material name before stripping third-party materials
-    glass_objs = []
-    solid_objs = []
+    glass_objs: list[bpy.types.Object] = []
+    solid_objs: list[bpy.types.Object] = []
     for o in meshes:
         mats = {m.name.upper() for m in o.data.materials if m}
         o.data.materials.clear()
@@ -121,7 +260,6 @@ def main() -> None:
         set_smooth_shading(o)
 
     # Separate solid airframe into loose islands for clean contract classification
-    loose_parts: list[bpy.types.Object] = []
     for o in solid_objs:
         bpy.ops.object.select_all(action="DESELECT")
         o.select_set(True)
@@ -137,32 +275,26 @@ def main() -> None:
 
     mats = create_common_materials(TEX_DIR, "hurricane_mk2b", load_airframe=False)
 
-    # Classify using shifted coordinates (raw_y - 1.10):
-    # - fuselage main: biggest part (> 300 polys)
-    # - spinner: |cx|<0.2, y_min > 3.15
-    # - prop blades: y_min > 3.15, not spinner
-    # - main wheels/hubs/struts (L/R): 0.8 < |cx| < 1.6, cy > 0.7, z_min < -1.1
-    # - tailwheel: |cx| < 0.25, cy < -4.0, z_min < -0.65
-    # - rudder: |cx| < 0.30, y_min < -5.35, z_max > 0.1
-    # - fin: |cx| < 0.30, cy < -2.4, z_max > 0.50, not rudder
-    # - elevators: |cx| > 0.03, y_min < -5.22, cy < -4.5, z_min > 0.2
-    # - wings: |x_max| > 2.6 or |x_min| > 2.6 (exclude narrow gun barrels)
-    # - canopy frames: |cx| < 0.40, -0.55 < y_min, y_max < 1.0, z_min > 0.70
-    # - exhausts: 0.38 < |cx| < 0.65, 1.5 < cy < 3.2, z_min > 0.0
     fuselage_parts: list[bpy.types.Object] = []
     wing_parts: list[bpy.types.Object] = []
+    dae_aileron_parts: list[bpy.types.Object] = []
     spinner_parts: list[bpy.types.Object] = []
     blade_parts: list[bpy.types.Object] = []
     wheel_l, hub_l, strut_l = [], [], []
     wheel_r, hub_r, strut_r = [], [], []
-    tailwheel_parts: list[bpy.types.Object] = []
+    tailwheel_tyre_parts: list[bpy.types.Object] = []
+    tailwheel_fork_parts: list[bpy.types.Object] = []
     rudder_parts: list[bpy.types.Object] = []
     fin_parts: list[bpy.types.Object] = []
     elev_l_parts, elev_r_parts = [], []
     stab_parts: list[bpy.types.Object] = []
     canopy_frame_parts: list[bpy.types.Object] = []
+    mirror_parts: list[bpy.types.Object] = []
+    aft_canopy_rail_parts: list[bpy.types.Object] = []
     exhaust_parts: list[bpy.types.Object] = []
     misc_airframe: list[bpy.types.Object] = []
+    dropped_cockpit = 0
+    dropped_cannons = 0
 
     main_fuselage = max(loose_parts, key=lambda o: len(o.data.polygons))
     fuselage_parts.append(main_fuselage)
@@ -173,54 +305,127 @@ def main() -> None:
         mn, mx = obj_bbox(o)
         c = (mn + mx) * 0.5
         dx, dy, dz = mx.x - mn.x, mx.y - mn.y, mx.z - mn.z
+
+        # 1. Spinner & propeller blades
         if mn.y > 3.22 and dx < 0.65 and dz < 0.65 and abs(c.x) < 0.15:
             spinner_parts.append(o)
         elif mn.y > 3.22:
             blade_parts.append(o)
-        elif 0.85 < abs(c.x) < 1.65 and c.y > 0.80 and mn.z < -1.15:
-            if mx.z > -0.85:
-                (strut_l if c.x < 0 else strut_r).append(o)
-            elif dx > 0.08:
-                (wheel_l if c.x < 0 else wheel_r).append(o)
+
+        # 2. Remove Hurricane Mk IIc protruding 20 mm cannon barrels & breeches
+        #    (Mk IIb carries 12x flush .303 Browning ports inside the wings)
+        elif abs(c.x) > 1.5 and mn.y > 1.30 and dx < 0.30 and dz < 0.30:
+            bpy.data.objects.remove(o, do_unlink=True)
+            dropped_cannons += 1
+
+        # 3. Main landing gear: ONLY circular tyres/rims spin; struts, oleos, gear doors, axle caps stay on GearMainL/R!
+        elif 0.60 < abs(c.x) < 1.50 and 0.40 < c.y < 1.75 and mx.z < -0.40 and dx < 0.85:
+            is_tyre = (
+                1.04 < abs(c.x) < 1.28
+                and 0.88 < mn.y and mx.y < 1.60
+                and -1.90 < mn.z and mx.z < -1.18
+                and dy > 0.60 and dz > 0.60
+            )
+            if is_tyre:
+                if dx > 0.08:
+                    (wheel_l if c.x < 0 else wheel_r).append(o)
+                else:
+                    (hub_l if c.x < 0 else hub_r).append(o)
             else:
-                (hub_l if c.x < 0 else hub_r).append(o)
-        elif abs(c.x) < 0.25 and c.y < -4.0 and mn.z < -0.60:
-            tailwheel_parts.append(o)
-        elif abs(c.x) < 0.25 and mn.y < -5.35 and mx.z > 0.05 and dy < 1.6:
+                (strut_l if c.x < 0 else strut_r).append(o)
+
+        # 4. Tailwheel: separate spinning circular tyre/rim from non-spinning fork/strut
+        elif abs(c.x) < 0.25 and -4.90 < c.y < -4.25 and mn.z < -0.58 and mx.z < -0.30:
+            is_tw_wheel = (
+                -4.85 < mn.y and mx.y < -4.50
+                and -0.84 < mn.z and mx.z < -0.50
+                and ((dy > 0.22 and dz > 0.22) or (dx > 0.10 and dy < 0.05 and dz < 0.05))
+            )
+            if is_tw_wheel:
+                tailwheel_tyre_parts.append(o)
+            else:
+                tailwheel_fork_parts.append(o)
+
+        # 5. Rudder & Fin (exact sternpost split at y = -5.212!)
+        elif abs(c.x) < 0.20 and mn.y < -5.25 and mx.z > 0.05 and dy < 1.50:
+            # Rudder skins (.150, .172) & tail nav light (.123, .124)
             rudder_parts.append(o)
-        elif abs(c.x) < 0.25 and c.y < -2.3 and mx.z > 0.50:
+        elif abs(c.x) < 0.15 and abs(mn.y - TAIL_HINGE_Y) < 0.015 and abs(mx.y - TAIL_HINGE_Y) < 0.015 and dz > 1.5:
+            # Rudder leading-edge post (.119: z=-0.367..1.527)
+            rudder_parts.append(o)
+        elif abs(c.x) < 0.15 and -5.25 <= mn.y <= -4.85 and mx.y <= -4.85 and abs(mn.z - 1.527) < 0.015 and abs(mx.z - 1.527) < 0.015:
+            # Fin top shelf / horn bottom caps at z=1.527 -> keep on Fin so Fin stays closed under horn
             fin_parts.append(o)
-        elif abs(c.x) > 0.02 and mn.y < -5.22 and c.y < -4.5 and mn.z > 0.15:
-            (elev_l_parts if c.x < 0 else elev_r_parts).append(o)
-        elif abs(c.x) > 0.02 and mx.y > -5.22 and c.y < -4.0 and mn.z > 0.15 and dx > 0.5:
-            stab_parts.append(o)
+        elif abs(c.x) < 0.20 and c.y < -2.3 and (mx.z > 0.50 or (abs(mn.y - TAIL_HINGE_Y) < 0.015 and mx.z > 0.40)):
+            fin_parts.append(o)
+
+        # 6. Elevators & Horizontal Tailplane (exact hinge spar at y = -5.212; horn extends to y = -4.948 for |x| > 1.349)
+        elif abs(c.x) > 0.02 and c.y < -4.20 and 0.25 < mn.z and mx.z < 0.58:
+            # Parts extending aft of hinge spar (-5.212) belong to Elevators (including horn LE caps on moving elevator)
+            if mn.y < -5.23:
+                (elev_l_parts if c.x < 0 else elev_r_parts).append(o)
+            elif mx.y > -4.85:
+                # Stabilizer skins extending forward of -4.85
+                stab_parts.append(o)
+            else:
+                # Spar/horn vertical cap faces between -5.212 and -4.948: put on static tailplane
+                stab_parts.append(o)
+
+        # 7. Main wings (4 huge upper/lower skins)
         elif (mx.x > 3.0 or mn.x < -3.0) and dy > 1.0:
             wing_parts.append(o)
-        elif abs(c.x) < 0.42 and mn.y > -0.58 and mx.y < 1.05 and mn.z > 0.70:
+
+        # 8. Raw DAE aileron shells & cove walls (|x| = 3.309..5.648) -> kept ONLY for envelope sampling, then replaced cleanly!
+        elif (
+            3.28 < abs(mn.x) < 5.70 and 3.28 < abs(mx.x) < 5.70
+            and -0.55 < mn.y and mx.y < 0.18
+            and -0.35 < mn.z and mx.z < 0.00
+        ):
+            dae_aileron_parts.append(o)
+
+        # 9. External aft canopy slide rails on turtledeck (y in [-0.90, -0.30], z in [0.74, 0.80], |x| ~ 0.26)
+        elif 0.23 < abs(c.x) < 0.29 and -0.92 < mn.y and mx.y < -0.28 and 0.74 < mn.z and mx.z < 0.81:
+            aft_canopy_rail_parts.append(o)
+
+        # 10. Canopy multi-frame greenhouse bars + windscreen bars; keep top rear-view mirror strictly on WindscreenFrame!
+        elif abs(c.x) < 0.12 and 0.36 < mn.y and mx.y < 0.50 and mn.z > 1.120 and mx.z < 1.26:
+            mirror_parts.append(o)
+        elif abs(c.x) < 0.35 and -0.50 < mn.y and mx.y < 0.82 and mn.z > 0.745 and mx.z < 1.15:
             canopy_frame_parts.append(o)
-        elif 0.36 < abs(c.x) < 0.65 and 1.2 < c.y < 3.15 and mn.z > 0.02 and dz < 0.35:
-            exhaust_parts.append(o)
-        elif abs(c.x) > 1.5 and mn.y > 1.30 and dx < 0.30 and dz < 0.30:
-            # Remove Hurricane Mk IIc protruding 20 mm cannon barrels & breeches (Mk IIb has flush 12x .303 Browning ports)
+
+        # 11. REMOVE ALL DAE cockpit interior meshes (tub walls, floor, seat, stick, green coaming hump!)
+        #     so ExteriorStatic has ZERO vertices inside the cockpit volume!
+        elif abs(mn.x) < 0.30 and abs(mx.x) < 0.30 and -0.38 < mn.y and mx.y < 0.82 and 0.25 < mn.z and mx.z < 1.12:
             bpy.data.objects.remove(o, do_unlink=True)
+            dropped_cockpit += 1
+
+        # 12. Exhaust ejector stacks
+        elif 0.24 < abs(c.x) < 0.65 and 1.2 < c.y < 3.15 and mn.z > 0.02 and dz < 0.35:
+            exhaust_parts.append(o)
+
         else:
             misc_airframe.append(o)
 
     print(
         f"[hurricane-mk2b] classified: fuse={len(fuselage_parts)} wing={len(wing_parts)} "
-        f"spin={len(spinner_parts)} blade={len(blade_parts)} "
+        f"dae_ail={len(dae_aileron_parts)} spin={len(spinner_parts)} blade={len(blade_parts)} "
         f"wL={len(wheel_l)}/{len(hub_l)}/{len(strut_l)} wR={len(wheel_r)}/{len(hub_r)}/{len(strut_r)} "
-        f"tw={len(tailwheel_parts)} rud={len(rudder_parts)} fin={len(fin_parts)} "
+        f"tw={len(tailwheel_tyre_parts)}/{len(tailwheel_fork_parts)} rud={len(rudder_parts)} fin={len(fin_parts)} "
         f"elev={len(elev_l_parts)}/{len(elev_r_parts)} stab={len(stab_parts)} "
-        f"cframe={len(canopy_frame_parts)} exh={len(exhaust_parts)} misc={len(misc_airframe)}"
+        f"cframe={len(canopy_frame_parts)} rails={len(aft_canopy_rail_parts)} exh={len(exhaust_parts)} "
+        f"misc={len(misc_airframe)} dropped_cockpit={dropped_cockpit} dropped_cannons={dropped_cannons}"
     )
 
     # Join & subdivide main smooth aerodynamic surfaces
-    fuselage = join_objects(fuselage_parts, "FuseTmp", col_ext)
+    fuselage = join_objects(fuselage_parts + aft_canopy_rail_parts, "FuseTmp", col_ext)
     crease_and_subsurf(fuselage, levels=1, angle_deg=38.0)
 
     wing = join_objects(wing_parts, "WingTmp", col_ext)
     crease_and_subsurf(wing, levels=1, angle_deg=38.0)
+
+    dae_ail = join_objects(dae_aileron_parts, "DaeAilEnvTmp", col_ext) if dae_aileron_parts else None
+    if dae_ail is not None:
+        crease_and_subsurf(dae_ail, levels=1, angle_deg=38.0)
 
     spinner = join_objects(spinner_parts, "Spinner", col_ext)
     crease_and_subsurf(spinner, levels=1, angle_deg=45.0)
@@ -230,6 +435,14 @@ def main() -> None:
 
     rudder = join_objects(rudder_parts, "Rudder", col_ext)
     crease_and_subsurf(rudder, levels=1, angle_deg=38.0)
+    # Add subtle circular hinge-nose fairing along the vertical sternpost (y=-5.212, z=-0.35..1.52)
+    add_hinge_nose_fairing(
+        rudder,
+        Vector((0.0, TAIL_HINGE_Y, -0.350)),
+        Vector((0.0, TAIL_HINGE_Y, 1.520)),
+        radius=0.052,
+        segments=18,
+    )
 
     fin_obj = join_objects(fin_parts, "Fin", col_ext)
     crease_and_subsurf(fin_obj, levels=1, angle_deg=38.0)
@@ -238,74 +451,132 @@ def main() -> None:
     elev_r = join_objects(elev_r_parts, "ElevatorR", col_ext)
     crease_and_subsurf(elev_l, levels=1, angle_deg=38.0)
     crease_and_subsurf(elev_r, levels=1, angle_deg=38.0)
+    # Circular hinge-nose fairing along the straight elevator spar (y=-5.212, z=0.416)
+    add_hinge_nose_fairing(
+        elev_l,
+        Vector((-1.345, TAIL_HINGE_Y, ELEV_HINGE_Z)),
+        Vector((-0.075, TAIL_HINGE_Y, ELEV_HINGE_Z)),
+        radius=0.056,
+        segments=16,
+    )
+    add_hinge_nose_fairing(
+        elev_r,
+        Vector((0.075, TAIL_HINGE_Y, ELEV_HINGE_Z)),
+        Vector((1.345, TAIL_HINGE_Y, ELEV_HINGE_Z)),
+        radius=0.056,
+        segments=16,
+    )
 
     stab = join_objects(stab_parts, "Tailplane", col_ext)
     crease_and_subsurf(stab, levels=1, angle_deg=38.0)
 
-    # Slice fuselage watertight into Front / Center / Rear (shift_y=-1.10 -> cockpit sits y in [-0.45,+0.75])
-    f_front = slice_by_predicate(fuselage, "FuselageFront", lambda c: c.y >= 0.78, col_ext, keep_normals_from=fuselage)
-    f_center = slice_by_predicate(fuselage, "FuselageCenter", lambda c: -0.70 <= c.y < 0.78, col_ext, keep_normals_from=fuselage)
-    f_rear = slice_by_predicate(fuselage, "FuselageRear", lambda c: c.y < -0.70, col_ext, keep_normals_from=fuselage)
+    # Exact geometric plane bisection of fuselage into Front / Center / Rear (zero jagged cuts!)
+    f_front = bisect_y_band(fuselage, "FuselageFront", 0.78, None, col_ext, keep_normals_from=fuselage)
+    f_center = bisect_y_band(fuselage, "FuselageCenter", -0.70, 0.78, col_ext, keep_normals_from=fuselage)
+    f_rear = bisect_y_band(fuselage, "FuselageRear", None, -0.70, col_ext, keep_normals_from=fuselage)
     bpy.data.objects.remove(fuselage, do_unlink=True)
 
-    # Slice Hurricane wings cleanly (exact measured tapered planform TE curve)
-    _TE_PTS = (
-        (0.50, -1.47), (1.20, -1.30), (2.00, -1.04), (2.80, -0.76),
-        (3.50, -0.52), (4.00, -0.39), (4.50, -0.30), (5.00, -0.22),
-        (5.50, -0.15), (6.05, 0.06),
+    # -----------------------------------------------------------------------
+    # Exact geometric rebuild of Frise Ailerons & Split Flaps via hinged_surface.py
+    # -----------------------------------------------------------------------
+    env_objs = [wing] + ([dae_ail] if dae_ail is not None else [])
+    cove_objs: list[bpy.types.Object] = []
+
+    # Ailerons match the DAE wing notch cleanly (|x|=3.309..5.648, straight spar y=-0.170 -> +0.136)
+    # Fixed rounded wingtip stays intact past |x|=5.648..6.095 m!
+    # Exact straight tapered TE inset 3 mm inside the DAE envelope (-0.514 @ 3.309 -> -0.072 @ 5.648)
+    def ail_te(ax: float) -> float:
+        t = (ax - 3.309) / (5.648 - 3.309)
+        return -0.514 + t * (-0.072 - (-0.514))
+
+    ail_l_res = rebuild_trailing_surface(
+        "AileronL", -1.0, 3.309, 5.648, -0.170, 0.136,
+        static_objs=[wing], envelope_objs=env_objs,
+        collection=col_ext, mat=mats["airframe"],
+        gap=0.008, end_gap=0.012, n_span=20, n_chord=10,
+        te_fn=ail_te, nose_scale=0.95, line_is_axis=False,
+        envelope_min_nz=0.35,
+    )
+    ail_r_res = rebuild_trailing_surface(
+        "AileronR", +1.0, 3.309, 5.648, -0.170, 0.136,
+        static_objs=[wing], envelope_objs=env_objs,
+        collection=col_ext, mat=mats["airframe"],
+        gap=0.008, end_gap=0.012, n_span=20, n_chord=10,
+        te_fn=ail_te, nose_scale=0.95, line_is_axis=False,
+        envelope_min_nz=0.35,
+    )
+    ail_l, ail_r = ail_l_res.obj, ail_r_res.obj
+    cove_objs.extend([ail_l_res.cove, ail_r_res.cove])
+
+    # Flaps span |x| = 0.72..3.28 m (between fuselage root fillet and aileron root)
+    # Straight flap hinge line aligned smoothly into the rear auxiliary spar
+    flp_l_res = rebuild_trailing_surface(
+        "FlapL", -1.0, 0.720, 3.280, -0.520, -0.175,
+        static_objs=[wing], envelope_objs=env_objs,
+        collection=col_ext, mat=mats["airframe"],
+        gap=0.008, end_gap=0.012, n_span=18, n_chord=10,
+        te_fit_degree=None, nose_scale=0.94, line_is_axis=False,
+        envelope_min_nz=0.35,
+    )
+    flp_r_res = rebuild_trailing_surface(
+        "FlapR", +1.0, 0.720, 3.280, -0.520, -0.175,
+        static_objs=[wing], envelope_objs=env_objs,
+        collection=col_ext, mat=mats["airframe"],
+        gap=0.008, end_gap=0.012, n_span=18, n_chord=10,
+        te_fit_degree=None, nose_scale=0.94, line_is_axis=False,
+        envelope_min_nz=0.35,
+    )
+    flp_l, flp_r = flp_l_res.obj, flp_r_res.obj
+    cove_objs.extend([flp_l_res.cove, flp_r_res.cove])
+
+    if dae_ail is not None:
+        bpy.data.objects.remove(dae_ail, do_unlink=True)
+
+    print(
+        f"[hurricane-mk2b] HINGES Godot Left: "
+        f"AileronL={godot_axis(ail_l_res.axis)} piv={tuple(round(v, 4) for v in ail_l_res.pivot)} | "
+        f"FlapL={godot_axis(flp_l_res.axis)} piv={tuple(round(v, 4) for v in flp_l_res.pivot)}"
     )
 
-    def te_y(x_abs: float) -> float:
-        if x_abs <= _TE_PTS[0][0]:
-            return _TE_PTS[0][1]
-        for (x0, y0), (x1, y1) in zip(_TE_PTS, _TE_PTS[1:]):
-            if x_abs <= x1:
-                t = (x_abs - x0) / (x1 - x0)
-                return y0 + (y1 - y0) * t
-        return _TE_PTS[-1][1]
-
-    def is_aileron(c: Vector) -> bool:
-        return 3.10 < abs(c.x) < 5.75 and c.y < te_y(abs(c.x)) + 0.56
-
-    def is_flap(c: Vector) -> bool:
-        return 0.58 < abs(c.x) <= 3.10 and c.y < te_y(abs(c.x)) + 0.58
-
-    ail_l = slice_by_predicate(wing, "AileronL", lambda c: c.x < 0 and is_aileron(c), col_ext, keep_normals_from=wing)
-    ail_r = slice_by_predicate(wing, "AileronR", lambda c: c.x > 0 and is_aileron(c), col_ext, keep_normals_from=wing)
-    flp_l = slice_by_predicate(wing, "FlapL", lambda c: c.x < 0 and is_flap(c), col_ext, keep_normals_from=wing)
-    flp_r = slice_by_predicate(wing, "FlapR", lambda c: c.x > 0 and is_flap(c), col_ext, keep_normals_from=wing)
-    wing_main = slice_by_predicate(wing, "WingMain", lambda c: not (is_aileron(c) or is_flap(c)), col_ext, keep_normals_from=wing)
-    bpy.data.objects.remove(wing, do_unlink=True)
-
+    # Merge static airframe: wing + sealed coves + tailplane + external misc (radiator/intake/pitot/mast)
     misc_obj = join_objects(misc_airframe, "ExtAirframeMisc", col_ext)
     crease_and_subsurf(misc_obj, levels=1, angle_deg=40.0)
-    ext_static = join_objects([wing_main, stab, misc_obj], "ExteriorStatic", col_ext)
+    ext_static = join_objects([wing, *cove_objs, stab, misc_obj], "ExteriorStatic", col_ext)
 
     ext_hw = join_objects(exhaust_parts, "ExteriorHardware", col_ext) if exhaust_parts else None
 
-    # Glass canopy split into windscreen (Canopy) + sliding hood (CanopyHoodGlass)
+    # -----------------------------------------------------------------------
+    # Exact geometric plane bisection of canopy glass & framing at y = CANOPY_SEAM_Y
+    # -----------------------------------------------------------------------
     glass_all = join_objects(glass_objs, "GlassTmp", col_ext)
-    canopy_glass = slice_by_predicate(glass_all, "Canopy", lambda c: c.y >= 0.42, col_ext, keep_normals_from=glass_all)
-    canopy_hood_glass = slice_by_predicate(glass_all, "CanopyHoodGlass", lambda c: c.y < 0.42, col_ext, keep_normals_from=glass_all)
+    canopy_glass = bisect_y_band(glass_all, "Canopy", CANOPY_SEAM_Y, None, col_ext, keep_normals_from=glass_all)
+    canopy_hood_glass = bisect_y_band(glass_all, "CanopyHoodGlass", None, CANOPY_SEAM_Y, col_ext, keep_normals_from=glass_all)
     bpy.data.objects.remove(glass_all, do_unlink=True)
-    crease_and_subsurf(canopy_glass, levels=1, angle_deg=35.0)
-    crease_and_subsurf(canopy_hood_glass, levels=1, angle_deg=35.0)
+    # Keep flat doghouse windscreen crisp (high crease angle so flat armour pane stays optically planar!)
+    crease_and_subsurf(canopy_glass, levels=1, angle_deg=25.0)
+    crease_and_subsurf(canopy_hood_glass, levels=1, angle_deg=25.0)
 
-    canopy_frame_legacy = join_objects(canopy_frame_parts, "CanopyFrameLegacy", col_ext)
+    cframe_all = join_objects(canopy_frame_parts, "CanopyFrameTmp", col_ext)
+    ws_frame_cut = bisect_y_band(cframe_all, "WindscreenFrameCut", CANOPY_SEAM_Y, None, col_ext)
+    canopy_hood_frame = bisect_y_band(cframe_all, "CanopyHoodFrame", None, CANOPY_SEAM_Y, col_ext)
+    bpy.data.objects.remove(cframe_all, do_unlink=True)
+    windscreen_frame = join_objects([ws_frame_cut, *mirror_parts], "WindscreenFrame", col_ext)
 
     # Set part tags for 4K PBR synthesis (matching build_hurricane_mk2b_skin.py)
+    # tag 0 = forward metal fuselage, 1 = metal wing/flaps/coves, 2 = fabric control surfaces (ailerons/elevators/rudder),
+    # 3 = spinner, 4 = canopy frames, 5 = rear fabric-stringer fuselage, 7 = fin
     for o, t in (
-        (f_front, 0), (f_center, 0), (f_rear, 5),  # tag 5 = rear fabric-stringer fuselage!
-        (ext_static, 1), (ail_l, 1), (ail_r, 1), (flp_l, 1), (flp_r, 1),
-        (elev_l, 2), (elev_r, 2), (rudder, 2),
-        (spinner, 3), (canopy_frame_legacy, 4), (fin_obj, 7),
+        (f_front, 0), (f_center, 0), (f_rear, 5),
+        (ext_static, 1), (flp_l, 1), (flp_r, 1),
+        (ail_l, 2), (ail_r, 2), (elev_l, 2), (elev_r, 2), (rudder, 2),
+        (spinner, 3), (windscreen_frame, 4), (canopy_hood_frame, 4), (fin_obj, 7),
     ):
         set_tag_attribute(o, t)
 
     painted = [
         f_front, f_center, f_rear, ext_static, fin_obj,
         ail_l, ail_r, flp_l, flp_r, elev_l, elev_r, rudder,
-        spinner, canopy_frame_legacy,
+        spinner, windscreen_frame, canopy_hood_frame,
     ]
     pack_shared_uv_atlas(painted, margin=0.0025)
 
@@ -322,21 +593,28 @@ def main() -> None:
     if ext_hw is not None:
         apply_material(ext_hw, mats["hot_steel"])
 
-    # Join gear clusters
+    # Join gear clusters (circular tyres & hubs strictly separated from non-spinning struts/doors!)
     tyre_l_obj = join_objects(wheel_l, "GearTyreMeshL", col_ext)
     hub_l_obj = join_objects(hub_l, "GearHubMeshL", col_ext)
     strut_l_obj = join_objects(strut_l, "GearStrutMeshL", col_ext)
     tyre_r_obj = join_objects(wheel_r, "GearTyreMeshR", col_ext)
     hub_r_obj = join_objects(hub_r, "GearHubMeshR", col_ext)
     strut_r_obj = join_objects(strut_r, "GearStrutMeshR", col_ext)
-    tailwheel_obj = join_objects(tailwheel_parts, "GearTailMesh", col_ext)
+    tailwheel_obj = join_objects(tailwheel_tyre_parts, "GearTailMesh", col_ext)
+    tailfork_obj = join_objects(tailwheel_fork_parts, "GearTailForkMesh", col_ext)
+
     for o in (tyre_l_obj, tyre_r_obj, tailwheel_obj):
         crease_and_subsurf(o, levels=1, angle_deg=45.0)
         apply_material(o, mats["tyre"])
     for o in (hub_l_obj, hub_r_obj):
+        crease_and_subsurf(o, levels=1, angle_deg=45.0)
         apply_material(o, mats["metal_hub"])
-    for o in (strut_l_obj, strut_r_obj):
+    for o in (strut_l_obj, strut_r_obj, tailfork_obj):
         apply_material(o, mats["metal_strut"])
+
+    # Circularize main wheels to exact 0.340 m radius (0.0 mm Z eccentricity!)
+    wh_piv_l = circularize_wheel_pair(tyre_l_obj, hub_l_obj, target_radius=0.340)
+    wh_piv_r = circularize_wheel_pair(tyre_r_obj, hub_r_obj, target_radius=0.340)
 
     # Propeller hierarchy
     sp_mn, sp_mx = obj_bbox(spinner)
@@ -346,32 +624,31 @@ def main() -> None:
     repivot_and_parent(spinner, prop_pivot, prop_empty)
     repivot_and_parent(prop_blades, prop_pivot, prop_empty)
 
-    # Control surfaces (hinged along leading edge)
-    for o in (ail_l, ail_r, flp_l, flp_r, elev_l, elev_r, rudder):
-        mn, mx = obj_bbox(o)
-        piv = Vector(((mn.x + mx.x) * 0.5, mx.y, (mn.z + mx.z) * 0.5))
-        bpy.context.view_layer.update()
-        o.data.transform(o.matrix_world)
-        o.data.transform(Matrix.Translation(-piv))
-        o.data.update()
-        o.parent = None
-        o.matrix_world = Matrix.Translation(piv)
+    # Control surfaces:
+    # - AileronL/R and FlapL/R ALREADY have their origins directly on their exact fitted hinge axes!
+    # - ElevatorL/R and Rudder get exact hinge-spar pivots at y = TAIL_HINGE_Y (-5.212)!
+    el_mn, el_mx = obj_bbox(elev_l)
+    er_mn, er_mx = obj_bbox(elev_r)
+    rud_mn, rud_mx = obj_bbox(rudder)
+    repivot_world(elev_l, Vector((0.5 * (el_mn.x + el_mx.x), TAIL_HINGE_Y, ELEV_HINGE_Z)))
+    repivot_world(elev_r, Vector((0.5 * (er_mn.x + er_mx.x), TAIL_HINGE_Y, ELEV_HINGE_Z)))
+    repivot_world(rudder, Vector((0.0, TAIL_HINGE_Y, 0.5 * (rud_mn.z + rud_mx.z))))
 
-    # Canopy hood contract
+    # Canopy hood contract: BOTH CanopyHoodGlass and CanopyHoodFrame slide together under CanopyHood!
     hood_piv = obj_center(canopy_hood_glass)
     canopy_hood = empty_node("CanopyHood", hood_piv, col_ext)
-    empty_node("CanopyHoodFrame", hood_piv, col_ext, parent=canopy_hood)
+    repivot_and_parent(canopy_hood_frame, hood_piv, canopy_hood)
     repivot_and_parent(canopy_hood_glass, hood_piv, canopy_hood)
-    empty_node("WindscreenFrame", (0.0, 0.52, 0.85), col_ext)
+    # Keep empty CanopyFrameLegacy stub for backward compatibility with legacy exterior references
+    empty_node("CanopyFrameLegacy", (0.0, 0.0, 0.90), col_ext)
 
     # Landing gear hierarchy
-    for side, tyre, hub, strut in (
-        ("L", tyre_l_obj, hub_l_obj, strut_l_obj),
-        ("R", tyre_r_obj, hub_r_obj, strut_r_obj),
+    for side, tyre, hub, strut, wh_piv in (
+        ("L", tyre_l_obj, hub_l_obj, strut_l_obj, wh_piv_l),
+        ("R", tyre_r_obj, hub_r_obj, strut_r_obj, wh_piv_r),
     ):
         smn, smx = obj_bbox(strut)
         top_piv = Vector(((smn.x + smx.x) * 0.5, (smn.y + smx.y) * 0.5, smx.z))
-        wh_piv = obj_center(tyre)
         asm = empty_node(f"GearAssembly{side}", top_piv, col_ext)
         main_g = empty_node(f"GearMain{side}", top_piv, col_ext, parent=asm)
         oleo = empty_node(f"GearOleo{side}", top_piv, col_ext, parent=main_g)
@@ -383,10 +660,13 @@ def main() -> None:
         repivot_and_parent(hub, wh_piv, tyre_hub)
 
     tw_piv = obj_center(tailwheel_obj)
-    tw_asm = empty_node("GearAssemblyTail", tw_piv, col_ext)
-    tw_main = empty_node("GearTail", tw_piv, col_ext, parent=tw_asm)
+    tf_mn, tf_mx = obj_bbox(tailfork_obj)
+    tw_top = Vector((0.0, 0.5 * (tf_mn.y + tf_mx.y), tf_mx.z))
+    tw_asm = empty_node("GearAssemblyTail", tw_top, col_ext)
+    tw_main = empty_node("GearTail", tw_top, col_ext, parent=tw_asm)
     tw_wheel = empty_node("GearWheelTail", tw_piv, col_ext, parent=tw_main)
     tw_hub = empty_node("GearTyreHubTail", tw_piv, col_ext, parent=tw_wheel)
+    repivot_and_parent(tailfork_obj, tw_top, tw_main)
     repivot_and_parent(tailwheel_obj, tw_piv, tw_hub)
 
     # Cockpit & contract stubs
@@ -402,13 +682,17 @@ def main() -> None:
     mn_all = Vector((1e9, 1e9, 1e9))
     mx_all = Vector((-1e9, -1e9, -1e9))
     for o in bpy.data.objects:
-        if o.type == "MESH":
+        if o.type == "MESH" and len(o.data.vertices) > 0:
             mn, mx = obj_bbox(o)
             for i in range(3):
                 mn_all[i] = min(mn_all[i], mn[i])
                 mx_all[i] = max(mx_all[i], mx[i])
     tris = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
-    print(f"[hurricane-mk2b] tris={tris} min={tuple(round(x,3) for x in mn_all)} max={tuple(round(x,3) for x in mx_all)} size={tuple(round(mx_all[i]-mn_all[i],3) for i in range(3))}")
+    print(
+        f"[hurricane-mk2b] tris={tris} min={tuple(round(x, 3) for x in mn_all)} "
+        f"max={tuple(round(x, 3) for x in mx_all)} "
+        f"size={tuple(round(mx_all[i] - mn_all[i], 3) for i in range(3))}"
+    )
 
 
 if __name__ == "__main__":

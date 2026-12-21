@@ -5,29 +5,30 @@
     "min": [
       -13.145,
       -8.7617,
-      -2.9734
+      -2.9724
     ],
     "max": [
       13.145,
       9.5519,
-      3.8806
+      3.8585
     ],
     "size": [
       26.29,
       18.3136,
-      6.854
+      6.8309
     ]
   },
   "expected_span_m": 26.26,
-  "expected_length_m": 18.31,
-  "triangles": 46346,
-  "objects": 55,
-  "meshes": 31,
+  "expected_length_m": 18.54,
+  "triangles": 47512,
+  "objects": 59,
+  "meshes": 37,
   "materials": [
     "airframe",
     "cockpit_dark",
     "glass",
     "hot_steel",
+    "metal_hub",
     "metal_strut",
     "needle",
     "prop_blade",
@@ -75,6 +76,8 @@
     "GearWheelL",
     "GearWheelR",
     "GearWheelTail",
+    "HubMeshL",
+    "HubMeshR",
     "NeedleAirspeed",
     "NeedleAltimeter",
     "NeedleCoolant",
@@ -89,6 +92,8 @@
     "Rudder",
     "StrutMeshL",
     "StrutMeshR",
+    "TailGearForkMesh",
+    "TailWheelHubMesh",
     "TailWheelMesh",
     "TurretGlass",
     "TyreMeshL",
