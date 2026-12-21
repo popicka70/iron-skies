@@ -14,13 +14,13 @@ public sealed partial class RailDamageVisual : Node3D
 {
     public const int MaxPortals = 512;
     public const int MaxCuts = 1024;
-    public const int MaxTrackSegments = 4096;
-    public const double RailheadHeightM = 0.62;
+    public const int MaxTrackSegments = 8192;
+    public const double RailheadHeightM = 0.40;
     private const float PortalHalfWidthM = 3.2f;
     private const float PortalHeightM = 6.2f;
-    private const double TrackSegmentLengthM = 20.0;
+    private const double TrackSegmentLengthM = 10.0;
     private const double TrackVisibleRadiusM = 12000.0;
-    private const double TrackPriorityRadiusM = 4000.0;
+    private const double TrackPriorityRadiusM = 1500.0;
     private const double PortalVisibleRadiusM = 75000.0;
 
     internal GlobeRender? Globe { get; set; }
@@ -97,8 +97,8 @@ public sealed partial class RailDamageVisual : Node3D
             InstanceCount = MaxTrackSegments,
             VisibleInstanceCount = 0,
         };
-        var trackMat = CreateMaterial(Colors.White, 0.78f, 0.28f);
-        trackMat.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
+        var trackMat = CreateMaterial(Colors.White, 0.90f, 0.0f);
+        trackMat.CullMode = BaseMaterial3D.CullModeEnum.Back;
         _trackNode = CreateInstanceNode("RailTrackSegments", _trackMultiMesh, trackMat);
         AddChild(_trackNode);
     }
@@ -215,8 +215,9 @@ public sealed partial class RailDamageVisual : Node3D
                     }
 
                     double hBack = ground.HeightAt(sample.EastM - sample.TangentEast * halfSeg, sample.NorthM - sample.TangentNorth * halfSeg);
+                    double hMid = ground.HeightAt(sample.EastM, sample.NorthM);
                     double hFwd = ground.HeightAt(sample.EastM + sample.TangentEast * halfSeg, sample.NorthM + sample.TangentNorth * halfSeg);
-                    double y = 0.5 * (hBack + hFwd);
+                    double y = Math.Max(0.5 * (hBack + hFwd), hMid) + 0.02;
                     float yaw = ComputeTangentYaw(sample.TangentEast, sample.TangentNorth);
                     float pitch = MathF.Atan2((float)(hFwd - hBack), (float)TrackSegmentLengthM);
                     MaritimeVesselRenderer.ComputeLocalFrame(
@@ -394,23 +395,24 @@ public sealed partial class RailDamageVisual : Node3D
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
 
-        // Raised gravel ballast embankment (5.4 m base, 3.6 m crown, 0.55 m tall, -0.60 m skirt).
+        // Low-profile gravel ballast embankment (5.4 m base, 3.6 m crown, 0.26 m tall, -0.35 m skirt).
+        // All faces use Godot 4 Vulkan CW front-face winding ((c - a) x (b - a) points outward).
         st.SetColor(new Color(0.42f, 0.39f, 0.34f));
-        const float hx = 10.05f;
+        const float hx = 5.05f;
         Vector3[] b =
         {
-            new(-hx, -0.60f, -2.70f),
-            new( hx, -0.60f, -2.70f),
-            new( hx, -0.60f,  2.70f),
-            new(-hx, -0.60f,  2.70f),
-            new(-hx,  0.55f, -1.80f),
-            new( hx,  0.55f, -1.80f),
-            new( hx,  0.55f,  1.80f),
-            new(-hx,  0.55f,  1.80f),
+            new(-hx, -0.35f, -2.70f),
+            new( hx, -0.35f, -2.70f),
+            new( hx, -0.35f,  2.70f),
+            new(-hx, -0.35f,  2.70f),
+            new(-hx,  0.26f, -1.80f),
+            new( hx,  0.26f, -1.80f),
+            new( hx,  0.26f,  1.80f),
+            new(-hx,  0.26f,  1.80f),
         };
         int[] bFaces =
         {
-            4,5,6, 4,6,7,  // top crown
+            4,5,6, 4,6,7,  // top crown (+Y)
             0,1,5, 0,5,4,  // -Z slope
             2,3,7, 2,7,6,  // +Z slope
             3,0,4, 3,4,7,  // -X end
@@ -421,18 +423,18 @@ public sealed partial class RailDamageVisual : Node3D
             st.AddVertex(b[bFaces[i]]);
         }
 
-        // Weathered wooden sleeper cross-ties every 1.25 m.
+        // Weathered wooden sleeper cross-ties every 1.25 m (8 sleepers per 10 m segment).
         st.SetColor(new Color(0.24f, 0.16f, 0.10f));
-        for (int s = 0; s < 16; s++)
+        for (int s = 0; s < 8; s++)
         {
-            float sx = -9.375f + s * 1.25f;
-            AddBox(st, new Vector3(sx, 0.56f, 0.0f), new Vector3(0.28f, 0.10f, 2.90f));
+            float sx = -4.375f + s * 1.25f;
+            AddBox(st, new Vector3(sx, 0.28f, 0.0f), new Vector3(0.28f, 0.08f, 2.90f));
         }
 
-        // Twin gleaming steel rails at standard gauge (1.435 m spacing) at y = 0.62 m.
+        // Twin steel rails at standard gauge (1.435 m spacing), railhead top at y = 0.41 m (RailheadHeightM = 0.40 m).
         st.SetColor(new Color(0.76f, 0.77f, 0.80f));
-        AddBox(st, new Vector3(0.0f, 0.62f, -0.7175f), new Vector3(20.1f, 0.12f, 0.16f));
-        AddBox(st, new Vector3(0.0f, 0.62f,  0.7175f), new Vector3(20.1f, 0.12f, 0.16f));
+        AddBox(st, new Vector3(0.0f, 0.36f, -0.7175f), new Vector3(10.1f, 0.10f, 0.16f));
+        AddBox(st, new Vector3(0.0f, 0.36f,  0.7175f), new Vector3(10.1f, 0.10f, 0.16f));
 
         st.GenerateNormals();
         return st.Commit();

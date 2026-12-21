@@ -67,8 +67,6 @@ public partial class Main : Node3D
         int anchorLane = anchorMeta >= 0 ? _maritimeActors[anchorMeta].LaneIndex : -1;
         bool isConvoy = anchorMeta >= 0 && _maritimeActors[anchorMeta].IsConvoy;
 
-        double sumE = 0.0;
-        double sumN = 0.0;
         double sinH = 0.0;
         double cosH = 0.0;
         int groupCount = 0;
@@ -97,18 +95,22 @@ public partial class Main : Node3D
                 continue;
             }
 
-            sumE += v.EastM;
-            sumN += v.NorthM;
             sinH += Math.Sin(v.HeadingRad);
             cosH += Math.Cos(v.HeadingRad);
             groupCount++;
         }
 
-        double centerE = groupCount > 0 ? sumE / groupCount : anchor.EastM;
-        double centerN = groupCount > 0 ? sumN / groupCount : anchor.NorthM;
         double avgHeading = groupCount > 0 ? Math.Atan2(sinH, cosH) : anchor.HeadingRad;
+        double fwdE = Math.Sin(avgHeading);
+        double fwdN = Math.Cos(avgHeading);
+        double rightE = Math.Cos(avgHeading);
+        double rightN = -Math.Sin(avgHeading);
 
-        double maxRadius = 220.0;
+        // Compute true longitudinal/lateral bounding-box midpoint along avgHeading so lead ships never crop.
+        double minLong = double.PositiveInfinity;
+        double maxLong = double.NegativeInfinity;
+        double minLat = double.PositiveInfinity;
+        double maxLat = double.NegativeInfinity;
         for (int s = 0; s < _vessels.Count; s++)
         {
             MaritimeVesselSim v = _vessels[s];
@@ -132,25 +134,42 @@ public partial class Main : Node3D
                 continue;
             }
 
-            double d = Math.Sqrt((v.EastM - centerE) * (v.EastM - centerE) + (v.NorthM - centerN) * (v.NorthM - centerN));
-            if (d > maxRadius)
-            {
-                maxRadius = d;
-            }
+            double de = v.EastM - anchor.EastM;
+            double dn = v.NorthM - anchor.NorthM;
+            double projLong = de * fwdE + dn * fwdN;
+            double projLat = de * rightE + dn * rightN;
+            double halfLen = 0.5 * v.Spec.LengthM;
+            double halfBeam = 0.5 * v.Spec.BeamM;
+            minLong = Math.Min(minLong, projLong - halfLen);
+            maxLong = Math.Max(maxLong, projLong + halfLen);
+            minLat = Math.Min(minLat, projLat - halfBeam);
+            maxLat = Math.Max(maxLat, projLat + halfBeam);
         }
 
-        maxRadius = Math.Clamp(maxRadius, 220.0, 950.0);
+        double centerE = anchor.EastM;
+        double centerN = anchor.NorthM;
+        double halfSpan = 220.0;
+        if (groupCount > 0 && maxLong >= minLong && maxLat >= minLat)
+        {
+            double midLong = 0.5 * (minLong + maxLong);
+            double midLat = 0.5 * (minLat + maxLat);
+            centerE = anchor.EastM + fwdE * midLong + rightE * midLat;
+            centerN = anchor.NorthM + fwdN * midLong + rightN * midLat;
+            halfSpan = 0.5 * Math.Max(maxLong - minLong, (maxLat - minLat) * 1.35);
+        }
+
+        halfSpan = Math.Clamp(halfSpan, 220.0, 950.0);
         double sweep = Math.Clamp(t / 18.0, 0.0, 1.0);
-        double bearingRad = avgHeading + 0.62 + sweep * 0.72;
-        double dist = Math.Clamp(maxRadius * 1.48, 860.0, 1450.0);
-        double camAlt = Math.Clamp(maxRadius * 0.28, 145.0, 235.0);
+        double bearingRad = avgHeading + 0.72 + sweep * 0.60;
+        double dist = Math.Clamp(halfSpan * 1.95, 960.0, 1850.0);
+        double camAlt = Math.Clamp(halfSpan * 0.30, 155.0, 260.0);
         double lookZ = anchor.ElevationM + 8.0;
 
         if (_lwShowcaseLoggedVesselId != anchor.Id)
         {
             _lwShowcaseLoggedVesselId = anchor.Id;
             GD.Print($"[living-world-showcase] {_lwShowcaseScenario} tracking convoy anchor={anchor.Id} " +
-                     $"spec={anchor.Spec.Id} lane={anchorLane} ships={groupCount} spanR={maxRadius:F0}m " +
+                     $"spec={anchor.Spec.Id} lane={anchorLane} ships={groupCount} spanR={halfSpan:F0}m " +
                      $"spd={anchor.SpeedMs:F2}m/s wake={anchor.Wake.Intensity01:F2} E={centerE:F0} N={centerN:F0}");
         }
 
@@ -198,7 +217,7 @@ public partial class Main : Node3D
         }
 
         MaritimeVesselSim anchor = _vessels[slot];
-        const double clusterRadiusSq = 3_200.0 * 3_200.0;
+        const double clusterRadiusSq = 1_500.0 * 1_500.0;
         double sumE = 0.0;
         double sumN = 0.0;
         int groupCount = 0;
@@ -273,8 +292,8 @@ public partial class Main : Node3D
         maxRadius = Math.Clamp(maxRadius, 260.0, 900.0);
         double sweep = Math.Clamp(t / 18.0, 0.0, 1.0);
         double bearingRad = anchor.HeadingRad + 0.55 + sweep * 1.15;
-        double dist = Math.Clamp(maxRadius * 1.38, 420.0, 980.0);
-        double camAlt = Math.Clamp(maxRadius * 0.26, 72.0, 175.0);
+        double dist = Math.Clamp(maxRadius * 1.55, 420.0, 820.0);
+        double camAlt = Math.Clamp(maxRadius * 0.25, 65.0, 140.0);
         double lookZ = anchor.ElevationM + 9.0;
 
         if (_lwShowcaseLoggedVesselId != anchor.Id)
@@ -360,10 +379,13 @@ public partial class Main : Node3D
         double rightE = Math.Sin(yaw);
         double rightN = -Math.Cos(yaw);
 
+        bool isEnglandTrains = !wantParked && _lwShowcaseScenario == "england-trains";
         double sweep = Math.Clamp(t / 18.0, 0.0, 1.0);
-        double angle = wantParked ? (0.68 + sweep * 0.72) : (0.56 + sweep * 0.68);
-        double dist = wantParked ? 42.0 : 56.0;
-        double heightAboveRail = wantParked ? 11.5 : 15.0;
+        double angle = wantParked
+            ? (0.68 + sweep * 0.72)
+            : (isEnglandTrains ? (0.35 + sweep * 0.50) : (0.56 + sweep * 0.68));
+        double dist = wantParked ? 46.0 : (isEnglandTrains ? 64.0 : 56.0);
+        double heightAboveRail = wantParked ? 16.0 : (isEnglandTrains ? 36.0 : 18.0);
 
         double offE = fwdE * (Math.Cos(angle) * dist) + rightE * (Math.Sin(angle) * dist);
         double offN = fwdN * (Math.Cos(angle) * dist) + rightN * (Math.Sin(angle) * dist);
@@ -521,7 +543,10 @@ public partial class Main : Node3D
             return -1;
         }
 
+        bool preferOpenCorridor = !wantParked && _lwShowcaseScenario == "england-trains";
         int bestIdx = -1;
+        int bestTier = -1;
+        double bestYardDist = -1.0;
         double bestDistSq = double.PositiveInfinity;
         for (int i = 0; i < _trains.Count; i++)
         {
@@ -538,13 +563,58 @@ public partial class Main : Node3D
 
             Vec3 p = c.Cars[0].WorldPosition;
             double dSq = (p.X - focusE) * (p.X - focusE) + (p.Y - focusN) * (p.Y - focusN);
-            if (dSq < bestDistSq)
+            if (!preferOpenCorridor)
             {
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    bestIdx = i;
+                }
+                continue;
+            }
+
+            // For england-trains prefer long moving consists outside dense rail yards (> 600 m),
+            // falling back to the consist farthest from any yard to avoid urban apartment occlusion.
+            double minYardDist = ComputeNearestYardDistanceM(p.X, p.Y);
+            bool clearOfYards = minYardDist > 600.0;
+            bool longEnough = c.CarCount >= 7;
+            int tier = (clearOfYards ? 2 : 0) + (longEnough ? 1 : 0);
+            bool better = tier > bestTier
+                || (tier == bestTier && (clearOfYards
+                    ? dSq < bestDistSq
+                    : (minYardDist > bestYardDist || (Math.Abs(minYardDist - bestYardDist) < 1e-6 && dSq < bestDistSq))));
+            if (better)
+            {
+                bestTier = tier;
+                bestYardDist = minYardDist;
                 bestDistSq = dSq;
                 bestIdx = i;
             }
         }
 
         return bestIdx;
+    }
+
+    private double ComputeNearestYardDistanceM(double eastM, double northM)
+    {
+        if (_railGraph is null || _railGraph.YardCount == 0)
+        {
+            return double.PositiveInfinity;
+        }
+
+        double bestDistSq = double.PositiveInfinity;
+        ReadOnlySpan<IronSkies.FlightModel.World.RailYardRecord> yards = _railGraph.Yards;
+        for (int i = 0; i < yards.Length; i++)
+        {
+            double de = yards[i].EastM - eastM;
+            double dn = yards[i].NorthM - northM;
+            double dSq = de * de + dn * dn;
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+            }
+        }
+
+        return Math.Sqrt(bestDistSq);
     }
 }
