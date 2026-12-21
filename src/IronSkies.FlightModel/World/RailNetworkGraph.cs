@@ -1,0 +1,249 @@
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.FlightModel.World;
+
+/// <summary>
+/// Read-only, engine-free runtime representation of an <c>ISRN</c> v1 continental railway
+/// graph with CSR adjacency, arc-length edge sampling, and moving-average grade smoothing
+/// (Spec 0062, ADR-0032). Zero allocations on every query.
+/// </summary>
+public sealed class RailNetworkGraph
+{
+    public const int GradeSmoothHalfWindow = 2;
+    public const double GradeSampleStepM = 20.0;
+
+    private readonly RailNode[] _nodes;
+    private readonly RailEdge[] _edges;
+    private readonly double[] _vertexEastM;
+    private readonly double[] _vertexNorthM;
+    private readonly double[] _vertexArcM;
+    private readonly RailYardRecord[] _yards;
+    private readonly uint[] _csrOffsets;
+    private readonly RailCsrEdgeRef[] _csrRefs;
+    private readonly Dictionary<ulong, int> _edgeById;
+
+    public RailNetworkGraph(RailNetworkData data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        _nodes = data.Nodes;
+        _edges = data.Edges;
+        _vertexEastM = data.VertexEastM;
+        _vertexNorthM = data.VertexNorthM;
+        _yards = data.Yards;
+        _csrOffsets = data.CsrOffsets;
+        _csrRefs = data.CsrEdgeRefs;
+        SourcePinFingerprint = data.SourcePinFingerprint;
+
+        _vertexArcM = new double[_vertexEastM.Length];
+        _edgeById = new Dictionary<ulong, int>(_edges.Length);
+        for (int i = 0; i < _edges.Length; i++)
+        {
+            ref readonly RailEdge e = ref _edges[i];
+            _edgeById[e.EdgeId] = i;
+
+            int first = (int)e.FirstVertexIndex;
+            double run = 0.0;
+            if (e.VertexCount > 0)
+            {
+                _vertexArcM[first] = 0.0;
+            }
+
+            for (int k = 1; k < e.VertexCount; k++)
+            {
+                int prev = first + k - 1;
+                int cur = first + k;
+                double de = _vertexEastM[cur] - _vertexEastM[prev];
+                double dn = _vertexNorthM[cur] - _vertexNorthM[prev];
+                run += DeterministicMath.Sqrt(de * de + dn * dn);
+                _vertexArcM[cur] = run;
+            }
+        }
+    }
+
+    public ulong SourcePinFingerprint { get; }
+    public int NodeCount => _nodes.Length;
+    public int EdgeCount => _edges.Length;
+    public int YardCount => _yards.Length;
+    public ReadOnlySpan<RailNode> Nodes => _nodes;
+    public ReadOnlySpan<RailEdge> Edges => _edges;
+    public ReadOnlySpan<RailYardRecord> Yards => _yards;
+    public ReadOnlySpan<uint> CsrOffsets => _csrOffsets;
+    public ReadOnlySpan<RailCsrEdgeRef> CsrRefs => _csrRefs;
+
+    public bool TryFindEdgeIndex(ulong edgeId, out int edgeIndex) =>
+        _edgeById.TryGetValue(edgeId, out edgeIndex);
+
+    public ref readonly RailNode GetNode(int nodeIndex) => ref _nodes[nodeIndex];
+
+    public ref readonly RailEdge GetEdge(int edgeIndex) => ref _edges[edgeIndex];
+
+    public ReadOnlySpan<RailCsrEdgeRef> GetAdjacentEdges(int nodeIndex)
+    {
+        uint start = _csrOffsets[nodeIndex];
+        uint end = _csrOffsets[nodeIndex + 1];
+        return _csrRefs.AsSpan((int)start, (int)(end - start));
+    }
+
+    public int GetOtherNodeIndex(int edgeIndex, int nodeIndex)
+    {
+        ref readonly RailEdge e = ref _edges[edgeIndex];
+        return (int)e.StartNodeIndex == nodeIndex ? (int)e.EndNodeIndex : (int)e.StartNodeIndex;
+    }
+
+    /// <summary>Zero-allocation nearest-node search restricted by gauge.</summary>
+    public int FindNearestNode(double eastM, double northM, ushort gaugeMm, double maxDistanceM)
+    {
+        double bestD2 = maxDistanceM * maxDistanceM;
+        int bestIdx = -1;
+        for (int i = 0; i < _nodes.Length; i++)
+        {
+            if (gaugeMm != 0 && _nodes[i].GaugeMm != gaugeMm)
+            {
+                continue;
+            }
+
+            double de = _nodes[i].EastM - eastM;
+            double dn = _nodes[i].NorthM - northM;
+            double d2 = de * de + dn * dn;
+            if (d2 <= bestD2)
+            {
+                bestD2 = d2;
+                bestIdx = i;
+            }
+        }
+
+        return bestIdx;
+    }
+
+    /// <summary>Zero-allocation arc-length position/tangent sample along an edge.</summary>
+    public void SampleEdge(int edgeIndex, double distanceM, out RailEdgeSample sample)
+    {
+        ref readonly RailEdge e = ref _edges[edgeIndex];
+        int first = (int)e.FirstVertexIndex;
+        int count = e.VertexCount;
+        if (count < 2)
+        {
+            double px = count == 1 ? _vertexEastM[first] : _nodes[e.StartNodeIndex].EastM;
+            double py = count == 1 ? _vertexNorthM[first] : _nodes[e.StartNodeIndex].NorthM;
+            sample = new RailEdgeSample(px, py, 1.0, 0.0, 0.0, e.Flags);
+            return;
+        }
+
+        double maxS = _vertexArcM[first + count - 1];
+        double s = DeterministicMath.Clamp(distanceM, 0.0, maxS);
+
+        int lo = 0;
+        int hi = count - 2;
+        while (lo < hi)
+        {
+            int mid = (lo + hi) >> 1;
+            if (_vertexArcM[first + mid + 1] < s)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        int i0 = first + lo;
+        int i1 = i0 + 1;
+        double s0 = _vertexArcM[i0];
+        double s1 = _vertexArcM[i1];
+        double segLen = s1 - s0;
+        double t = segLen > 1e-9 ? DeterministicMath.Clamp((s - s0) / segLen, 0.0, 1.0) : 0.0;
+
+        double east = _vertexEastM[i0] + (_vertexEastM[i1] - _vertexEastM[i0]) * t;
+        double north = _vertexNorthM[i0] + (_vertexNorthM[i1] - _vertexNorthM[i0]) * t;
+        double dx = _vertexEastM[i1] - _vertexEastM[i0];
+        double dy = _vertexNorthM[i1] - _vertexNorthM[i0];
+        double invLen = segLen > 1e-9 ? 1.0 / segLen : 0.0;
+        sample = new RailEdgeSample(
+            east,
+            north,
+            segLen > 1e-9 ? dx * invLen : 1.0,
+            segLen > 1e-9 ? dy * invLen : 0.0,
+            s,
+            e.Flags);
+    }
+
+    /// <summary>
+    /// Moving-average longitudinal rail-bed elevation eliminating DEM quantization steps
+    /// (ADR-0032). Uses bridge water clearance when over water on a bridge edge.
+    /// </summary>
+    public double SampleSmoothedElevation(
+        int edgeIndex,
+        double distanceM,
+        IGroundSurface ground,
+        IWaterSurfaceProvider? water = null)
+    {
+        ref readonly RailEdge e = ref _edges[edgeIndex];
+        double sum = 0.0;
+        int samples = 0;
+        for (int k = -GradeSmoothHalfWindow; k <= GradeSmoothHalfWindow; k++)
+        {
+            double sk = DeterministicMath.Clamp(distanceM + k * GradeSampleStepM, 0.0, e.LengthM);
+            SampleEdge(edgeIndex, sk, out RailEdgeSample pt);
+            double h = ground.HeightAt(pt.EastM, pt.NorthM);
+            if (e.IsBridge && water is not null && water.TryGetWaterSurface(pt.EastM, pt.NorthM, out double waterY))
+            {
+                double minDeck = waterY + BridgeGeometry.MinWaterClearanceMeters(e.LengthM);
+                if (minDeck > h)
+                {
+                    h = minDeck;
+                }
+            }
+
+            sum += h;
+            samples++;
+        }
+
+        return samples > 0 ? sum / samples : 0.0;
+    }
+
+    /// <summary>Shortest Euclidean distance in the horizontal plane from a point to an edge polyline.</summary>
+    public double DistanceToEdgeMeters(int edgeIndex, double eastM, double northM, out double closestDistanceM)
+    {
+        ref readonly RailEdge e = ref _edges[edgeIndex];
+        int first = (int)e.FirstVertexIndex;
+        int count = e.VertexCount;
+        closestDistanceM = 0.0;
+        if (count < 2)
+        {
+            return double.PositiveInfinity;
+        }
+
+        double bestD2 = double.PositiveInfinity;
+        double bestS = 0.0;
+        for (int k = 0; k < count - 1; k++)
+        {
+            int i0 = first + k;
+            int i1 = i0 + 1;
+            double ax = _vertexEastM[i0];
+            double ay = _vertexNorthM[i0];
+            double bx = _vertexEastM[i1];
+            double by = _vertexNorthM[i1];
+            double abx = bx - ax;
+            double aby = by - ay;
+            double len2 = abx * abx + aby * aby;
+            double t = len2 > 1e-12
+                ? DeterministicMath.Clamp(((eastM - ax) * abx + (northM - ay) * aby) / len2, 0.0, 1.0)
+                : 0.0;
+            double cx = ax + abx * t;
+            double cy = ay + aby * t;
+            double dx = eastM - cx;
+            double dy = northM - cy;
+            double d2 = dx * dx + dy * dy;
+            if (d2 < bestD2)
+            {
+                bestD2 = d2;
+                bestS = _vertexArcM[i0] + (_vertexArcM[i1] - _vertexArcM[i0]) * t;
+            }
+        }
+
+        closestDistanceM = bestS;
+        return DeterministicMath.Sqrt(bestD2);
+    }
+}

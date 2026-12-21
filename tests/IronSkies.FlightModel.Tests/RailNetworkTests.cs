@@ -1,0 +1,259 @@
+using System;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Net;
+using IronSkies.FlightModel.World;
+using Xunit;
+
+namespace IronSkies.FlightModel.Tests;
+
+public sealed class RailNetworkTests
+{
+    private sealed class FakeSegmentedDamage : ISegmentedDamageReader
+    {
+        private readonly ulong _collapsedId;
+
+        public FakeSegmentedDamage(ulong collapsedId) => _collapsedId = collapsedId;
+
+        public uint SegmentedRevision => 1;
+
+        public bool TryGetSegmentedState(ulong canonicalId, out SegmentedStructureSnapshot snapshot)
+        {
+            if (canonicalId == _collapsedId)
+            {
+                snapshot = new SegmentedStructureSnapshot(
+                    canonicalId, SegmentedKind.Bridge, 2, 0b00_10, 0, 0, 1, 0f, 0f, 0f);
+                return true;
+            }
+
+            snapshot = default;
+            return false;
+        }
+
+        public SectionStage GetSectionStage(ulong canonicalId, int sectionIndex) =>
+            canonicalId == _collapsedId && sectionIndex == 0 ? SectionStage.Collapsed : SectionStage.Intact;
+
+        public bool IsPierCollapsed(ulong canonicalId, int pierIndex) => false;
+
+        public bool IsDamBreached(ulong canonicalId, out double breachFraction, out double floodAgeSeconds, out double reservoirDrawdownMeters)
+        {
+            breachFraction = 0.0;
+            floodAgeSeconds = 0.0;
+            reservoirDrawdownMeters = 0.0;
+            return false;
+        }
+
+        public void CopyActiveDamFloods(Span<ActiveDamFlood> destination, out int count) => count = 0;
+    }
+
+    private sealed class SteppedGround : IGroundSurface
+    {
+        public double HeightAt(double eastMeters, double northMeters) => eastMeters >= 500.0 ? 20.0 : 10.0;
+    }
+
+    private static RailNetworkData BuildFixtureData()
+    {
+        var nodes = new[]
+        {
+            new RailNode(1001, 0.0, 0.0, RailNodeKind.Station, 2, 1435),
+            new RailNode(1002, 1000.0, 0.0, RailNodeKind.TunnelPortal, 2, 1435),
+            new RailNode(1003, 2000.0, 0.0, RailNodeKind.TunnelPortal, 2, 1435),
+            new RailNode(1004, 3000.0, 0.0, RailNodeKind.BridgeAbutment, 2, 1435),
+            new RailNode(1005, 4000.0, 0.0, RailNodeKind.Station, 2, 1435),
+            // Alternate southern bypass (avoids bridge on edge 3).
+            new RailNode(1006, 2000.0, -500.0, RailNodeKind.Switch, 1, 1435),
+            // Isolated broad-gauge node (1520 mm).
+            new RailNode(2001, 4000.0, 0.0, RailNodeKind.Endpoint, 1, 1520),
+            new RailNode(2002, 5000.0, 0.0, RailNodeKind.Endpoint, 1, 1520),
+        };
+
+        var bridgeLine = new StructureCell.Line
+        {
+            Kind = StructureCell.LineKind.Rail,
+            Bridge = StructureCell.Bridge.Truss,
+            Flags = StructureCell.LineBridge,
+            Width = 3.8f,
+            Points = new[] { 3000f, 0f, 3500f, 10f, 4000f, 0f },
+        };
+        ulong bridgeId = BridgeGeometry.ComputeCellBridgeId(0, 0, bridgeLine);
+
+        var edges = new[]
+        {
+            new RailEdge(10, 0, 1, 0, 2, RailTrackClass.MainlineDouble, RailEdgeFlags.DoubleTrack, 1435, 50, 1000.0, 50000.0),
+            new RailEdge(11, 1, 2, 2, 2, RailTrackClass.MainlineDouble, RailEdgeFlags.Tunnel | RailEdgeFlags.DoubleTrack, 1435, 0, 1000.0, 50000.0),
+            new RailEdge(12, 2, 3, 4, 2, RailTrackClass.MainlineDouble, RailEdgeFlags.DoubleTrack, 1435, 40, 1000.0, 50000.0),
+            new RailEdge(13, 3, 4, 6, 3, RailTrackClass.MainlineSingle, RailEdgeFlags.Bridge, 1435, 0, 1000.2, 2500.0, bridgeId),
+            new RailEdge(14, 2, 5, 9, 2, RailTrackClass.Branch, RailEdgeFlags.None, 1435, 80, 500.0, 400.0),
+            new RailEdge(15, 5, 4, 11, 2, RailTrackClass.Branch, RailEdgeFlags.None, 1435, 80, 2061.5528128, 800.0),
+            new RailEdge(16, 6, 7, 13, 2, RailTrackClass.MainlineSingle, RailEdgeFlags.None, 1520, 0, 1000.0, 50000.0),
+        };
+
+        var vertE = new[]
+        {
+            0.0, 1000.0,
+            1000.0, 2000.0,
+            2000.0, 3000.0,
+            3000.0, 3500.0, 4000.0,
+            2000.0, 2000.0,
+            2000.0, 4000.0,
+            4000.0, 5000.0,
+        };
+        var vertN = new[]
+        {
+            0.0, 0.0,
+            0.0, 0.0,
+            0.0, 0.0,
+            0.0, 10.0, 0.0,
+            0.0, -500.0,
+            -500.0, 0.0,
+            0.0, 0.0,
+        };
+
+        var yards = new[]
+        {
+            new RailYardRecord(501, 0, 0.0, 0.0, 6, 80, RailYardKind.MarshallingYard, "Caen Triage"),
+        };
+
+        var csrOffsets = new uint[] { 0, 1, 3, 6, 8, 10, 12, 13, 14 };
+        var csrRefs = new[]
+        {
+            new RailCsrEdgeRef(0, 1),
+            new RailCsrEdgeRef(0, 0), new RailCsrEdgeRef(1, 2),
+            new RailCsrEdgeRef(1, 1), new RailCsrEdgeRef(2, 3), new RailCsrEdgeRef(4, 5),
+            new RailCsrEdgeRef(2, 2), new RailCsrEdgeRef(3, 4),
+            new RailCsrEdgeRef(3, 3), new RailCsrEdgeRef(5, 5),
+            new RailCsrEdgeRef(4, 2), new RailCsrEdgeRef(5, 4),
+            new RailCsrEdgeRef(6, 7),
+            new RailCsrEdgeRef(6, 6),
+        };
+
+        return new RailNetworkData
+        {
+            Nodes = nodes,
+            Edges = edges,
+            VertexEastM = vertE,
+            VertexNorthM = vertN,
+            Yards = yards,
+            CsrOffsets = csrOffsets,
+            CsrEdgeRefs = csrRefs,
+            SourcePinFingerprint = 0xCAFEBABE12345678UL,
+        };
+    }
+
+    [Fact]
+    public void IsrnV1Codec_RoundTripsCompressedAndUncompressed()
+    {
+        RailNetworkData original = BuildFixtureData();
+        foreach (bool compress in new[] { false, true })
+        {
+            byte[] encoded = RailNetworkCodec.Encode(original, compress);
+            Assert.Equal((byte)'I', encoded[0]);
+            Assert.Equal((byte)'S', encoded[1]);
+            Assert.Equal((byte)'R', encoded[2]);
+            Assert.Equal((byte)'N', encoded[3]);
+
+            RailNetworkData decoded = RailNetworkCodec.Decode(encoded);
+            Assert.Equal(original.SourcePinFingerprint, decoded.SourcePinFingerprint);
+            Assert.Equal(original.Nodes.Length, decoded.Nodes.Length);
+            Assert.Equal(original.Edges.Length, decoded.Edges.Length);
+            Assert.Single(decoded.Yards);
+            Assert.Equal("Caen Triage", decoded.Yards[0].Name);
+            Assert.Equal(original.Edges[3].BridgeStructureId, decoded.Edges[3].BridgeStructureId);
+            Assert.Equal(0xBD0EEE42ED54793BUL, decoded.Edges[3].BridgeStructureId); // matches Python build_rail_network.py
+            Assert.True(decoded.Edges[1].IsTunnel);
+            Assert.Equal(1520, decoded.Edges[6].GaugeMm);
+            for (int i = 0; i < original.VertexEastM.Length; i++)
+            {
+                Assert.Equal(original.VertexEastM[i], decoded.VertexEastM[i], precision: 3);
+                Assert.Equal(original.VertexNorthM[i], decoded.VertexNorthM[i], precision: 3);
+            }
+        }
+    }
+
+    [Fact]
+    public void RoutePlanner_RespectsTunnelBridgeCollapseGaugeBreakAndZeroAlloc()
+    {
+        var graph = new RailNetworkGraph(BuildFixtureData());
+        var state = new RailNetworkState();
+        var planner = new RailRoutePlanner(graph);
+        Span<int> route = stackalloc int[16];
+
+        // Intact mainline takes edges 0 -> 1 (tunnel) -> 2 -> 3 (bridge).
+        Assert.True(planner.TryFindRoute(0, 4, 1435, state, null, null, false, route, out int count, out double len));
+        Assert.Equal(4, count);
+        Assert.Equal(1, route[1]);
+        Assert.Equal(3, route[3]);
+        Assert.InRange(len, 4000.0, 4001.0);
+
+        // Collapsing ADR-0023 bridge forces automatic reroute onto southern bypass (0 -> 1 -> 4 -> 5).
+        var collapsed = new FakeSegmentedDamage(graph.GetEdge(3).BridgeStructureId);
+        Assert.True(planner.TryFindRoute(0, 4, 1435, state, collapsed, null, false, route, out int bypassCount, out double bypassLen));
+        Assert.Equal(4, bypassCount);
+        Assert.Equal(4, route[2]);
+        Assert.Equal(5, route[3]);
+        Assert.True(bypassLen > len);
+
+        // Gauge break: cannot route from 1435 node 0 to 1520 node 7.
+        Assert.False(planner.TryFindRoute(0, 7, 1435, state, null, null, false, route, out _, out _));
+
+        // Zero-allocation verification after warmup.
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            Assert.True(planner.TryFindRoute(0, 4, 1435, state, collapsed, null, false, route, out _, out _));
+        }
+
+        long after = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(0, after - before);
+    }
+
+    [Fact]
+    public void RailNetworkState_BlastCutsAndGradeSmoothingWork()
+    {
+        var graph = new RailNetworkGraph(BuildFixtureData());
+        var state = new RailNetworkState();
+        // Blast 5 m north of edge 0 with 5 m crater radius (threshold = 6.0 m).
+        int added = state.ApplyBlast(graph, 500.0, 5.0, 5.0, cutTick: 120);
+        Assert.Equal(1, added);
+        Assert.False(state.IsEdgePassable(graph, 0, null));
+        Assert.True(state.IsSegmentCut(10, RailNetworkState.SegmentIndexForDistance(500.0)));
+        Assert.True(state.TryGetNearestBlockageOnEdge(graph, 0, 100.0, true, null, out double ahead, out bool isBridge));
+        Assert.False(isBridge);
+        Assert.InRange(ahead, 399.0, 401.0);
+
+        // Moving-average grade smoothing produces smooth transition across step at x = 500.
+        double hAtStep = graph.SampleSmoothedElevation(0, 500.0, new SteppedGround());
+        Assert.InRange(hAtStep, 12.0, 18.0);
+    }
+
+    [Fact]
+    public void RailNetProtocol_RoundTripsWithinMtuAndZeroAlloc()
+    {
+        var entries = new RailCutWireEntry[RailNetProtocol.MaxEntriesPerPacket];
+        for (int i = 0; i < entries.Length; i++)
+        {
+            entries[i] = new RailCutWireEntry((ulong)(100 + i), (uint)(i * 250_000), 650, (ushort)i, (uint)(1000 + i));
+        }
+
+        Span<byte> packet = stackalloc byte[RailNetProtocol.MaxPacketBytes];
+        int bytes = RailNetProtocol.Encode(RailCutPacketKind.FullChunk, 42, 0, 1, entries, packet);
+        Assert.InRange(bytes, RailNetProtocol.HeaderBytes, RailNetProtocol.MaxPacketBytes);
+        Assert.Equal(RailNetProtocol.TypeRailCut, packet[0]);
+
+        Span<RailCutWireEntry> decoded = stackalloc RailCutWireEntry[RailNetProtocol.MaxEntriesPerPacket];
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.True(RailNetProtocol.TryDecode(packet[..bytes], decoded, out RailCutPacketHeader header));
+        long after = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(0, after - before);
+        Assert.Equal(RailCutPacketKind.FullChunk, header.Kind);
+        Assert.Equal(42u, header.Revision);
+        Assert.Equal(entries.Length, header.EntryCount);
+        Assert.Equal(entries[53], decoded[53]);
+
+        Span<byte> ackBuf = stackalloc byte[RailNetProtocol.HeaderBytes];
+        int ackLen = RailNetProtocol.EncodeAck(42, ackBuf);
+        Assert.Equal(RailNetProtocol.HeaderBytes, ackLen);
+        Assert.True(RailNetProtocol.TryDecode(ackBuf[..ackLen], decoded, out RailCutPacketHeader ackHeader));
+        Assert.Equal(RailCutPacketKind.Ack, ackHeader.Kind);
+        Assert.Equal(42u, ackHeader.Revision);
+    }
+}

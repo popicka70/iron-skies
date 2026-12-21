@@ -1,0 +1,248 @@
+using System;
+using Godot;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.World;
+
+namespace IronSkies.Game.World;
+
+/// <summary>
+/// Procedural MultiMeshInstance3D renderer for railway tunnel portals and bomb/rocket
+/// track cuts (twisted rails, splintered sleepers, ballast craters), anchored to
+/// <see cref="RenderOrigin"/> (Spec 0062, ADR-0032, ADR-0015). Zero external assets.
+/// </summary>
+public sealed partial class RailDamageVisual : Node3D
+{
+    public const int MaxPortals = 512;
+    public const int MaxCuts = 1024;
+    private const float PortalHalfWidthM = 3.2f;
+    private const float PortalHeightM = 6.2f;
+
+    private MultiMeshInstance3D? _portalNode;
+    private MultiMeshInstance3D? _cutCraterNode;
+    private MultiMeshInstance3D? _cutRailNode;
+    private MultiMesh? _portalMultiMesh;
+    private MultiMesh? _cutCraterMultiMesh;
+    private MultiMesh? _cutRailMultiMesh;
+
+    private readonly RailCutEntry[] _cutScratch = new RailCutEntry[MaxCuts];
+    private uint _lastRevision = uint.MaxValue;
+    private long _lastOriginEpoch = -1;
+    private bool _portalsBuilt;
+
+    public void Initialize()
+    {
+        if (DisplayServer.GetName() == "headless" || _portalNode is not null)
+        {
+            return;
+        }
+
+        _portalMultiMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = BuildTunnelPortalMesh(),
+            InstanceCount = MaxPortals,
+            VisibleInstanceCount = 0,
+        };
+        _portalNode = CreateInstanceNode("RailTunnelPortals", _portalMultiMesh, CreateMaterial(new Color(0.45f, 0.43f, 0.40f), 0.90f, 0.0f));
+        AddChild(_portalNode);
+
+        _cutCraterMultiMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = BuildCraterAndSleepersMesh(),
+            InstanceCount = MaxCuts,
+            VisibleInstanceCount = 0,
+        };
+        _cutCraterNode = CreateInstanceNode("RailCutCraters", _cutCraterMultiMesh, CreateMaterial(new Color(0.18f, 0.15f, 0.12f), 0.96f, 0.0f));
+        AddChild(_cutCraterNode);
+
+        _cutRailMultiMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = BuildTwistedRailsMesh(),
+            InstanceCount = MaxCuts,
+            VisibleInstanceCount = 0,
+        };
+        _cutRailNode = CreateInstanceNode("RailCutTwistedSteel", _cutRailMultiMesh, CreateMaterial(new Color(0.32f, 0.27f, 0.24f), 0.65f, 0.72f));
+        AddChild(_cutRailNode);
+    }
+
+    public void Sync(
+        RailNetworkGraph graph,
+        RailNetworkState state,
+        IGroundSurface ground,
+        RenderOrigin origin)
+    {
+        if (_portalMultiMesh is null || _cutCraterMultiMesh is null || _cutRailMultiMesh is null)
+        {
+            return;
+        }
+
+        bool originChanged = origin.Epoch != _lastOriginEpoch;
+        if (originChanged || !_portalsBuilt)
+        {
+            RebuildPortals(graph, ground, origin);
+            _portalsBuilt = true;
+        }
+
+        if (originChanged || state.Revision != _lastRevision)
+        {
+            RebuildCuts(graph, state, ground, origin);
+            _lastRevision = state.Revision;
+        }
+
+        _lastOriginEpoch = origin.Epoch;
+    }
+
+    private void RebuildPortals(RailNetworkGraph graph, IGroundSurface ground, RenderOrigin origin)
+    {
+        int written = 0;
+        for (int i = 0; i < graph.NodeCount && written < MaxPortals; i++)
+        {
+            ref readonly RailNode node = ref graph.GetNode(i);
+            if (node.Kind != RailNodeKind.TunnelPortal)
+            {
+                continue;
+            }
+
+            float yaw = 0.0f;
+            ReadOnlySpan<RailCsrEdgeRef> adj = graph.GetAdjacentEdges(i);
+            for (int k = 0; k < adj.Length; k++)
+            {
+                ref readonly RailEdge edge = ref graph.GetEdge((int)adj[k].EdgeIndex);
+                if (!edge.IsTunnel) continue;
+                bool fromStart = (int)edge.StartNodeIndex == i;
+                graph.SampleEdge((int)adj[k].EdgeIndex, fromStart ? 2.0 : edge.LengthM - 2.0, out RailEdgeSample sample);
+                float dx = (float)(sample.EastM - node.EastM);
+                float dz = (float)(node.NorthM - sample.NorthM);
+                yaw = MathF.Atan2(-dz, dx);
+                break;
+            }
+
+            double y = ground.HeightAt(node.EastM, node.NorthM);
+            Vector3 pos = ToRenderPos(node.EastM, node.NorthM, y, origin);
+            var basis = Basis.FromEuler(new Vector3(0.0f, yaw, 0.0f));
+            _portalMultiMesh!.SetInstanceTransform(written, new Transform3D(basis, pos));
+            _portalMultiMesh.SetInstanceColor(written, new Color(0.55f, 0.52f, 0.48f));
+            written++;
+        }
+
+        _portalMultiMesh!.VisibleInstanceCount = written;
+    }
+
+    private void RebuildCuts(RailNetworkGraph graph, RailNetworkState state, IGroundSurface ground, RenderOrigin origin)
+    {
+        state.CopyActiveCuts(_cutScratch, out int count);
+        int written = 0;
+        for (int i = 0; i < count && written < MaxCuts; i++)
+        {
+            RailCutEntry cut = _cutScratch[i];
+            if (!graph.TryFindEdgeIndex(cut.EdgeId, out int edgeIdx))
+            {
+                continue;
+            }
+
+            graph.SampleEdge(edgeIdx, cut.DistanceM, out RailEdgeSample sample);
+            double y = ground.HeightAt(sample.EastM, sample.NorthM);
+            Vector3 pos = ToRenderPos(sample.EastM, sample.NorthM, y, origin);
+            float yaw = MathF.Atan2((float)sample.TangentNorth, (float)sample.TangentEast);
+            float scale = Math.Clamp((float)(cut.RadiusM / 4.5), 0.7f, 2.8f);
+            var basis = Basis.FromEuler(new Vector3(0.0f, yaw, 0.0f)).Scaled(new Vector3(scale, 1.0f, scale));
+            var xf = new Transform3D(basis, pos);
+
+            _cutCraterMultiMesh!.SetInstanceTransform(written, xf);
+            _cutCraterMultiMesh.SetInstanceColor(written, new Color(0.24f, 0.20f, 0.16f));
+
+            _cutRailMultiMesh!.SetInstanceTransform(written, xf);
+            _cutRailMultiMesh.SetInstanceColor(written, new Color(0.35f, 0.28f, 0.24f));
+            written++;
+        }
+
+        _cutCraterMultiMesh!.VisibleInstanceCount = written;
+        _cutRailMultiMesh!.VisibleInstanceCount = written;
+    }
+
+    internal static Vector3 ToRenderPos(double eastM, double northM, double elevM, RenderOrigin origin) =>
+        new((float)(eastM - origin.East), (float)elevM, (float)(origin.North - northM));
+
+    private static MultiMeshInstance3D CreateInstanceNode(string name, MultiMesh mm, Material mat) =>
+        new()
+        {
+            Name = name,
+            Multimesh = mm,
+            MaterialOverride = mat,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        };
+
+    private static StandardMaterial3D CreateMaterial(Color albedo, float roughness, float metallic) =>
+        new()
+        {
+            AlbedoColor = albedo,
+            Roughness = roughness,
+            Metallic = metallic,
+            VertexColorUseAsAlbedo = true,
+        };
+
+    private static ArrayMesh BuildTunnelPortalMesh()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0.0f, PortalHeightM * 0.5f, -PortalHalfWidthM - 0.9f), new Vector3(2.2f, PortalHeightM, 1.8f));
+        AddBox(st, new Vector3(0.0f, PortalHeightM * 0.5f, PortalHalfWidthM + 0.9f), new Vector3(2.2f, PortalHeightM, 1.8f));
+        AddBox(st, new Vector3(0.0f, PortalHeightM + 0.9f, 0.0f), new Vector3(2.4f, 1.8f, PortalHalfWidthM * 2.0f + 3.8f));
+        AddBox(st, new Vector3(-1.0f, PortalHeightM * 0.45f, 0.0f), new Vector3(0.6f, PortalHeightM * 0.9f, PortalHalfWidthM * 1.9f));
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static ArrayMesh BuildCraterAndSleepersMesh()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(0.0f, 0.12f, 0.0f), new Vector3(7.5f, 0.24f, 5.2f));
+        AddBox(st, new Vector3(-2.6f, 0.35f, 0.9f), new Vector3(0.28f, 0.22f, 2.5f));
+        AddBox(st, new Vector3(2.4f, 0.30f, -0.8f), new Vector3(0.28f, 0.22f, 2.4f));
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static ArrayMesh BuildTwistedRailsMesh()
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(st, new Vector3(-2.2f, 0.9f, -0.72f), new Vector3(4.0f, 0.22f, 0.18f));
+        AddBox(st, new Vector3(2.1f, 0.7f, 0.76f), new Vector3(3.8f, 0.22f, 0.18f));
+        st.GenerateNormals();
+        return st.Commit();
+    }
+
+    private static void AddBox(SurfaceTool st, Vector3 center, Vector3 size)
+    {
+        Vector3 h = size * 0.5f;
+        Vector3[] c =
+        {
+            center + new Vector3(-h.X, -h.Y, -h.Z),
+            center + new Vector3( h.X, -h.Y, -h.Z),
+            center + new Vector3( h.X,  h.Y, -h.Z),
+            center + new Vector3(-h.X,  h.Y, -h.Z),
+            center + new Vector3(-h.X, -h.Y,  h.Z),
+            center + new Vector3( h.X, -h.Y,  h.Z),
+            center + new Vector3( h.X,  h.Y,  h.Z),
+            center + new Vector3(-h.X,  h.Y,  h.Z),
+        };
+        int[] faces =
+        {
+            0,1,2, 0,2,3,  5,4,7, 5,7,6,
+            4,0,3, 4,3,7,  1,5,6, 1,6,2,
+            3,2,6, 3,6,7,  4,5,1, 4,1,0,
+        };
+        for (int i = 0; i < faces.Length; i++)
+        {
+            st.AddVertex(c[faces[i]]);
+        }
+    }
+}
