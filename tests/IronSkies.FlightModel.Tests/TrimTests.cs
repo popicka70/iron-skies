@@ -59,6 +59,7 @@ public sealed class TrimTests
     [InlineData("a20g", true, true)]
     [InlineData("lancaster-b1", true, true)]
     [InlineData("halifax-b3", true, true)]
+    [InlineData("wellington-bx", true, true)]
     [InlineData("ju88-a4", false, true)]
     [InlineData("he111-h16", true, true)]
     [InlineData("bf110-g4", false, true)]

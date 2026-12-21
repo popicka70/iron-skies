@@ -55,6 +55,7 @@ public sealed partial class DamageDecals : Node3D
             "b24j" => B24jAnchors(),
             "lancaster-b1" => LancasterB1Anchors(),
             "halifax-b3" => HalifaxB3Anchors(),
+            "wellington-bx" => B25jAnchors(),
             "mosquito-fb6" => MosquitoFb6Anchors(),
             "ar234-b2" => Ar234Anchors(),
             "me262-a1a" => Me262Anchors(),

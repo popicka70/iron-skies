@@ -146,7 +146,7 @@ public static class AircraftVisibilityModel
             "b25j" or "b26b" or "c47" => (0.86, 0.36),
 
             // Matte / dark bomber and night finishes
-            "lancaster-b1" or "halifax-b3" => (0.56, 0.16),
+            "lancaster-b1" or "halifax-b3" or "wellington-bx" => (0.56, 0.16),
             "he111-h16" or "ju88-a4" or "mosquito-fb6" => (0.62, 0.20),
 
             // Semi-gloss daylight camouflage + perspex bubble/framed canopies

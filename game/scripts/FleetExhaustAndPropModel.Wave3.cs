@@ -73,8 +73,8 @@ public static partial class FleetExhaustAndPropModel
                 count = 1;
                 return true;
             case "wellington-bx":
-                hubs[0] = new(-3.000f, 0.120f, -3.950f);
-                hubs[1] = new(3.000f, 0.120f, -3.950f);
+                hubs[0] = new(-2.930f, -0.378f, -5.751f);
+                hubs[1] = new(2.930f, -0.378f, -5.751f);
                 count = 2;
                 return true;
             case "ho229-v3":

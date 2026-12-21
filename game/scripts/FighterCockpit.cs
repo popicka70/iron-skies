@@ -169,6 +169,7 @@ internal sealed class FighterCockpit
             "me262-a1a" => (Fit.Me262, "Me 262 A-1a"),
             "p38j" => (Fit.Lightning, "P-38J-25"),
             "mosquito-fb6" => (Fit.Mosquito, "Mosquito FB VI"),
+            "wellington-bx" => (Fit.Mosquito, "Wellington B Mk X"),
             "bf110-g4" => (Fit.Bf110, "Bf 110 G-4"),
             "ar234-b2" => (Fit.Ar234, "Ar 234 B-2"),
             "a20g" => (Fit.Havoc, "A-20G Havoc"),

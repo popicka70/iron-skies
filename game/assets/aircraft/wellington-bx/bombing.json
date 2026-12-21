@@ -1,0 +1,45 @@
+{
+  "aircraftId": "wellington-bx",
+  "sight": "RafMk14",
+  "secondarySight": "None",
+  "sightVariantId": "mk14-vector",
+  "secondarySightVariantId": null,
+  "autopilot": "VirtualPilotPdi",
+  "defaultApproach": "high-level",
+  "defaultFuze": "Instant",
+  "rackProfile": "raf-bay-beam",
+  "optics": {
+    "magnification": 1.0,
+    "fovDeg": 32.0,
+    "maxForwardDeg": 65.0,
+    "trailMaxMrad": 350.0
+  },
+  "station": {
+    "eyeBody": [7.55, 0.0, 0.28],
+    "lookDirBody": [0.73, 0.0, 0.68],
+    "freeLookFovDeg": 64.0,
+    "opticalFlatBody": [8.10, 0.0, 0.65],
+    "isGlazedNose": true,
+    "hasExteriorCutout": true,
+    "posture": "prone"
+  },
+  "bombBay": {
+    "style": "Clamshell",
+    "zMin": -2.4,
+    "zMax": 2.4,
+    "halfWidth": 0.62,
+    "bottomY": -1.35,
+    "topY": -0.25,
+    "hasCenterCatwalk": false,
+    "interiorColor": "#1e1f21",
+    "exteriorColor": "#1b1c1d",
+    "transitSeconds": 6.0,
+    "openDragAreaM2": 1.05,
+    "pitchMomentCue": -0.008,
+    "cameraPosLocal": [0.0, -0.78, -2.25],
+    "cameraLookLocal": [0.0, -3.15, 0.40],
+    "cameraFovDeg": 66.0,
+    "wingCells": []
+  },
+  "diveBrakes": null
+}

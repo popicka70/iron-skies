@@ -41,7 +41,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b",
+        "tempest-v", "typhoon-1b", "wellington-bx",
     };
 
     public static bool UsesShowcasePropBlur(string aircraftId) =>
@@ -66,7 +66,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b",
+        "tempest-v", "typhoon-1b", "wellington-bx",
     };
 
     // Fleet-wide pilot-eye and panel life (engine-RPM vibration calibrated per airframe
@@ -77,7 +77,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b",
+        "tempest-v", "typhoon-1b", "wellington-bx",
     };
 
     public static bool UsesShowcaseCockpitLife(string aircraftId) =>
@@ -111,7 +111,7 @@ public sealed partial class AircraftVisual : Node3D
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "hurricane-mk2b", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
         "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
-        "tempest-v", "typhoon-1b",
+        "tempest-v", "typhoon-1b", "wellington-bx",
     };
 
     public static bool UsesShowcaseCombatFx(string aircraftId) =>
@@ -476,6 +476,7 @@ public sealed partial class AircraftVisual : Node3D
             "b24j" => 20.47f,
             "lancaster-b1" => 21.18f,
             "halifax-b3" => 21.82f,
+            "wellington-bx" => 18.31f,
             "mosquito-fb6" => 12.47f,
             "he111-h16" => 16.40f,
             "bf110-g4" => 13.05f,

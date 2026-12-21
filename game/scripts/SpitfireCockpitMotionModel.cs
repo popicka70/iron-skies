@@ -410,7 +410,7 @@ public static class SpitfireCockpitMotionModel
     [
         // RAF (7)
         "hurricane-mk2b", "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "typhoon-1b", "tempest-v",
-        "mosquito-fb6", "lancaster-b1", "halifax-b3",
+        "mosquito-fb6", "lancaster-b1", "halifax-b3", "wellington-bx",
         // USAAF (10)
         "p51d-25", "p47b", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
         // Luftwaffe (10)
@@ -533,7 +533,7 @@ public static class SpitfireCockpitMotionModel
         aircraftId switch
         {
             "hurricane-mk2b" or "spitfire-mk2a" or "spitfire-mk9" or "spitfire-mk14" or "typhoon-1b" or "tempest-v"
-                or "mosquito-fb6" or "lancaster-b1" or "halifax-b3"
+                or "mosquito-fb6" or "lancaster-b1" or "halifax-b3" or "wellington-bx"
                 => CockpitLightingNation.Raf,
             "p51d-25" or "p47b" or "p47d-25" or "p38j" or "a20g" or "b25j" or "b26b"
                 or "b17g" or "b24j" or "c47"
@@ -616,6 +616,7 @@ public static class SpitfireCockpitMotionModel
             "b24j" => (-0.410f, 1.080f, -3.400f),
             "lancaster-b1" => (-0.340f, 1.620f, -3.860f),
             "halifax-b3" => (-0.300f, 1.120f, -4.300f),
+            "wellington-bx" => (0.0f, 0.45f, -5.92f),
             "ju52-3m" => (-0.310f, 1.290f, -2.160f),
             _ => (0.0f, 0.720f, 0.05f),
         };
@@ -723,6 +724,7 @@ public static class SpitfireCockpitMotionModel
 
             // Side-by-side medium twins: shift inboard slightly so panel, pedestal & co-pilot gauges light evenly
             case "mosquito-fb6":
+            case "wellington-bx":
             case "ju88-a4":
             case "he111-h16":
             case "b25j":

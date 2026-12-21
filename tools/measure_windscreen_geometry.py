@@ -75,6 +75,7 @@ EYES: dict[str, tuple[float, float, float]] = {
     "bf109-g6": (0.0, 0.720, 0.05),
     "bf109-k4": (0.0, 0.720, 0.05),
     "spitfire-mk9": (0.0, 0.731, 0.05),
+    "wellington-bx": (0.0, 0.45, -5.92),
     "hurricane-mk2b": (0.0, 0.920, 0.02),
     "spitfire-mk2a": (0.0, 0.731, 0.05),
     "spitfire-mk14": (0.0, 0.680, -0.205),

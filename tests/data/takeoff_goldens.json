@@ -112,6 +112,11 @@
       "tick": 7224,
       "hash": "FB3EACA2BCE4E19C"
     },
+    "p47b": {
+      "distance_m": 929.0,
+      "tick": 7123,
+      "hash": "60F8D4AA8CE8ACD9"
+    },
     "p47d-25": {
       "distance_m": 1008.0,
       "tick": 7496,
@@ -147,10 +152,10 @@
       "tick": 5527,
       "hash": "8DCFD98FEE96A322"
     },
-    "p47b": {
-      "distance_m": 929.0,
-      "tick": 7123,
-      "hash": "60F8D4AA8CE8ACD9"
+    "wellington-bx": {
+      "distance_m": 953.0,
+      "tick": 6988,
+      "hash": "D12DBDD622BC0506"
     }
   },
   "default": {

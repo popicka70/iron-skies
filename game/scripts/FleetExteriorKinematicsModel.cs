@@ -135,7 +135,7 @@ public static class FleetExteriorKinematicsModel
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
-            or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" => true,
+            or "hurricane-mk2b" or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" or "wellington-bx" => true,
         _ => false,
     };
 
@@ -629,6 +629,20 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: W(0.363f, 0.0f, 0.0f, 0.0f, 0.996f, -0.094f, 0.0f),
         thirdWheel: W(0.160f));
 
+    // Vickers Wellington B Mk X (twin-radial heavy/medium bomber, fixed closed glazing)
+    private static readonly KinematicsProfile ProfileWellingtonBx = BuildProfile(
+        aileronUpDeg: 22.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
+        rudderMaxDeg: 24.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9920f, -0.0950f, 0.0820f),
+        elevatorLeft: H(0.9980f, 0.0f, -0.0630f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.650f),
+        thirdWheel: W(0.320f));
+
     /// <summary>
     /// Resolves the calibrated kinematics profile for <paramref name="aircraftId"/>.
     /// Zero allocations.
@@ -664,6 +678,7 @@ public static class FleetExteriorKinematicsModel
         "spitfire-mk14" => ProfileSpitfireMk14,
         "tempest-v" => ProfileTempest,
         "typhoon-1b" => ProfileTyphoon,
+        "wellington-bx" => ProfileWellingtonBx,
         _ => DefaultProfile,
     };
 
