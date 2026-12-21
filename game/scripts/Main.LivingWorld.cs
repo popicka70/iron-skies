@@ -157,7 +157,9 @@ public partial class Main : Node3D
         // 6. Scene renderers anchored to RenderOrigin (flat UTM & --globe compatible).
         BuildLivingWorldRenderers();
         BuildLivingWorldShowcase(catalogs, date, nav);
-        if (!IsStagedMaritimeShowcase())
+        // Defer initial maritime bubble promotion until _sim exists and --spawn-lat/--spawn-lon
+        // has resolved (Main.Bootstrap runs BuildLivingWorld before geodetic spawn conversion).
+        if (!IsStagedMaritimeShowcase() && _sim is not null)
         {
             Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
             SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: true);

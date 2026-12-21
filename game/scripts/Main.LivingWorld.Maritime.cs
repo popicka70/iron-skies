@@ -41,6 +41,7 @@ public partial class Main : Node3D
     private double _maritimeBubbleSyncAccumSec;
     private double _maritimeLastFocusE;
     private double _maritimeLastFocusN;
+    private long _maritimeLastOriginEpoch = -1;
     private bool _maritimeBubbleInitialized;
 
     private bool IsStagedMaritimeShowcase() =>
@@ -71,6 +72,7 @@ public partial class Main : Node3D
     {
         _maritimeActorCount = 0;
         _maritimeBubbleSyncAccumSec = 0.0;
+        _maritimeLastOriginEpoch = -1;
         _maritimeBubbleInitialized = false;
         _vessels.Clear();
         Array.Fill(_vesselToMetaIndex, -1);
@@ -264,7 +266,10 @@ public partial class Main : Node3D
 
         double jumpSq = (focusE - _maritimeLastFocusE) * (focusE - _maritimeLastFocusE)
             + (focusN - _maritimeLastFocusN) * (focusN - _maritimeLastFocusN);
-        if (!force && _maritimeBubbleInitialized && jumpSq < 5_000.0 * 5_000.0 && _maritimeBubbleSyncAccumSec < MaritimeBubbleSyncIntervalSec)
+        bool originChanged = _renderOrigin.Epoch != _maritimeLastOriginEpoch;
+        bool focusJumped = _maritimeBubbleInitialized && jumpSq >= 5_000.0 * 5_000.0;
+        if (!force && _maritimeBubbleInitialized && !originChanged && !focusJumped
+            && _maritimeBubbleSyncAccumSec < MaritimeBubbleSyncIntervalSec)
         {
             return;
         }
@@ -272,7 +277,13 @@ public partial class Main : Node3D
         _maritimeBubbleSyncAccumSec = 0.0;
         _maritimeLastFocusE = focusE;
         _maritimeLastFocusN = focusN;
+        _maritimeLastOriginEpoch = _renderOrigin.Epoch;
         _maritimeBubbleInitialized = true;
+
+        if (focusJumped || originChanged)
+        {
+            ResetShowcaseMaritimeCameraLock();
+        }
 
         double promoteRSq = MaritimePromoteRadiusM * MaritimePromoteRadiusM;
         double demoteRSq = MaritimeDemoteRadiusM * MaritimeDemoteRadiusM;

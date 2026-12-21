@@ -45,10 +45,24 @@ public partial class Main : Node3D
     private int _lwShowcaseFlakSeq;
     private bool _lwShowcaseCamInit;
     private bool _lwShowcaseFormationsLogged;
-    private bool _lwShowcaseTrafficLogged;
+    private uint _lwShowcaseLoggedVesselId;
     private uint _lwShowcaseTrackedVesselId;
+    private long _lwShowcaseLastOriginEpoch = -1;
+    private uint _lwShowcaseLastCamVesselId;
     private Vector3 _lwShowcaseCamLook;
     private Vector3 _lwShowcaseCamPos;
+
+    private void ResetShowcaseMaritimeCameraLock()
+    {
+        if (IsStagedMaritimeShowcase())
+        {
+            return;
+        }
+
+        _lwShowcaseTrackedVesselId = 0;
+        _lwShowcaseLoggedVesselId = 0;
+        _lwShowcaseCamInit = false;
+    }
 
     private bool TryUpdateLivingWorldShowcaseCamera(double delta)
     {
@@ -256,11 +270,17 @@ public partial class Main : Node3D
                 return false;
         }
 
-        if (!_lwShowcaseCamInit)
+        bool snapCam = !_lwShowcaseCamInit
+            || _renderOrigin.Epoch != _lwShowcaseLastOriginEpoch
+            || _lwShowcaseTrackedVesselId != _lwShowcaseLastCamVesselId
+            || desiredPos.DistanceTo(_lwShowcaseCamPos) > 1000.0f;
+        if (snapCam)
         {
             _lwShowcaseCamPos = desiredPos;
             _lwShowcaseCamLook = desiredLook;
             _lwShowcaseCamInit = true;
+            _lwShowcaseLastOriginEpoch = _renderOrigin.Epoch;
+            _lwShowcaseLastCamVesselId = _lwShowcaseTrackedVesselId;
         }
         else
         {
@@ -293,10 +313,7 @@ public partial class Main : Node3D
         fov = 46.0f;
 
         Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
-        if (_vessels.Count == 0)
-        {
-            SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: true);
-        }
+        SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: _vessels.Count == 0);
 
         int slot = _lwShowcaseTrackedVesselId != 0
             ? FindPromotedMaritimeSlotById(_lwShowcaseTrackedVesselId)
@@ -309,6 +326,7 @@ public partial class Main : Node3D
                 return false;
             }
             _lwShowcaseTrackedVesselId = _vessels[slot].Id;
+            _lwShowcaseCamInit = false;
         }
 
         MaritimeVesselSim primary = _vessels[slot];
@@ -357,14 +375,14 @@ public partial class Main : Node3D
             bearingRad = primary.HeadingRad + 0.85 + sweep * 1.35;
             dist = Math.Max(primary.Spec.LengthM * 2.15, 340.0);
             camAlt = Math.Max(primary.Spec.LengthM * 0.30, 56.0);
-            lookE -= Math.Sin(primary.HeadingRad) * (primary.Spec.LengthM * 0.25);
-            lookN -= Math.Cos(primary.HeadingRad) * (primary.Spec.LengthM * 0.25);
+            lookE -= Math.Sin(primary.HeadingRad) * (primary.Spec.LengthM * 0.32);
+            lookN -= Math.Cos(primary.HeadingRad) * (primary.Spec.LengthM * 0.32);
             fov = 48.0f;
         }
 
-        if (!_lwShowcaseTrafficLogged)
+        if (_lwShowcaseLoggedVesselId != primary.Id)
         {
-            _lwShowcaseTrafficLogged = true;
+            _lwShowcaseLoggedVesselId = primary.Id;
             GD.Print($"[living-world-showcase] {_lwShowcaseScenario} tracking real vessel id={primary.Id} " +
                      $"spec={primary.Spec.Id} docked={wantDocked} E={primary.EastM:F0} N={primary.NorthM:F0} " +
                      $"hdg={primary.HeadingRad * (180.0 / Math.PI):F1}deg spd={primary.SpeedMs:F2}m/s " +
@@ -417,8 +435,10 @@ public partial class Main : Node3D
         _lwShowcaseFlakSeq = 0;
         _lwShowcaseCamInit = false;
         _lwShowcaseFormationsLogged = false;
-        _lwShowcaseTrafficLogged = false;
+        _lwShowcaseLoggedVesselId = 0;
         _lwShowcaseTrackedVesselId = 0;
+        _lwShowcaseLastOriginEpoch = -1;
+        _lwShowcaseLastCamVesselId = 0;
 
         // Project a deterministic target centre ahead of the spawn point along heading.
         double spawnE = _spawnEast;
