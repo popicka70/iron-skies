@@ -1,0 +1,6 @@
+Model: "Horten Ho 229"
+Author: vit4ce (https://sketchfab.com/vit4ce)
+Licence: CC BY 4.0 (Sketchfab "CC Attribution", https://creativecommons.org/licenses/by/4.0/)
+Source: https://sketchfab.com/3d-models/horten-ho-229-3b3683869d484aa9b559cc1ab461524b
+
+See ../README.md for the reference-model policy and provenance audit.

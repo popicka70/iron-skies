@@ -1,0 +1,8 @@
+Model: "Hurricane MkII"
+Author: nicefilms.ua (https://sketchfab.com/nicefilms.ua)
+Licence: CC BY 4.0 (Sketchfab "CC Attribution", https://creativecommons.org/licenses/by/4.0/)
+Source: https://sketchfab.com/3d-models/hurricane-mkii-668a1bac995043fa83f2d72a08714f96
+
+Note: Third-party textures bundled inside hurricane-mkii.zip are stripped during
+Blender import; only clean base mesh geometry (`model.dae`) is adapted.
+See ../README.md for the reference-model policy and provenance audit.

@@ -1,0 +1,6 @@
+Model: "Vickers Wellington B.X"
+Author: mgg8 (https://sketchfab.com/mgg8 — "airmuseums" / airmuseums.co.uk)
+Licence: CC0 1.0 (http://creativecommons.org/publicdomain/zero/1.0/)
+Source: https://sketchfab.com/3d-models/vickers-wellington-bx-b4fa6f7ddbfa43798e79cabfdd142de3
+
+See ../README.md for the reference-model policy and provenance audit.
