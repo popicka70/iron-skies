@@ -521,8 +521,10 @@ public partial class Main : Node3D
             _trafficDirector.Tick((uint)_tick, stepDt, _trafficFocusScratch);
         }
 
-        // 2. Maritime vessels (showcase 'maritime-uboat' steps once via DeepChannelShowcaseWater).
-        if (_navWaterQuery is not null && _vessels.Count > 0 && _lwShowcaseScenario != "maritime-uboat")
+        // 2. Maritime vessels (showcase maritime scenes step once via DeepChannelShowcaseWater).
+        if (_navWaterQuery is not null && _vessels.Count > 0
+            && _lwShowcaseScenario != "maritime-uboat"
+            && _lwShowcaseScenario != "destroyer-v-class")
         {
             var idle = new MaritimeControlInput(Throttle: 0.4, Rudder: 0.0);
             for (int i = 0; i < _vessels.Count; i++)

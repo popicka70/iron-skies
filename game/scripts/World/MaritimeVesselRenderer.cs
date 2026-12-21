@@ -46,6 +46,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
         GlobalTransform = Transform3D.Identity;
 
         var sharedBounds = new Aabb(new Vector3(-32000.0f, -500.0f, -32000.0f), new Vector3(64000.0f, 1000.0f, 64000.0f));
+        _sharedBounds = sharedBounds;
         var hullMaterial = CreateHullMaterial();
 
         for (int c = 0; c < ClassCount; c++)
@@ -152,6 +153,11 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             _hullCounts[c] = 0;
         }
 
+        for (int m = 0; m < _activeModelBatches.Count; m++)
+        {
+            _activeModelBatches[m].Count = 0;
+        }
+
         int turretCount = 0;
         int wakeCount = 0;
         int oilCount = 0;
@@ -166,13 +172,6 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             }
 
             MaritimeVesselSpec spec = vessel.Spec;
-            int classIdx = (int)spec.VesselClass;
-            int slot = _hullCounts[classIdx];
-            if (slot >= MaxActiveVessels)
-            {
-                continue;
-            }
-
             float rx = (float)(vessel.EastM - originEast);
             float ry = (float)vessel.ElevationM;
             float rz = (float)(originNorth - vessel.NorthM);
@@ -180,12 +179,6 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             // Model forward is -Z in Godot; heading 0 is North (-Z), clockwise yaw is -Y.
             float yawRad = (float)(-vessel.HeadingRad);
             var basis = ComputeVesselBasis(vessel.HeadingRad, vessel.PitchDeg, vessel.RollDeg);
-            var scaledBasis = basis.ScaledLocal(new Vector3(
-                (float)spec.BeamM,
-                (float)(spec.FreeboardM + spec.DraftM),
-                (float)spec.LengthM));
-
-            var hullTransform = new Transform3D(scaledBasis, new Vector3(rx, ry, rz));
             float fire = (float)vessel.Damage.FireIntensity01;
             float flood = (float)vessel.Damage.TotalFlood01;
             float factionTint = spec.Faction switch
@@ -194,13 +187,41 @@ public sealed partial class MaritimeVesselRenderer : Node3D
                 VesselFaction.Allied => 0.55f,
                 _ => 0.90f,
             };
-            _hullMeshes[classIdx].SetInstanceTransform(slot, hullTransform);
-            _hullMeshes[classIdx].SetInstanceCustomData(slot, new Color(factionTint, flood, fire, 1.0f));
-            _hullCounts[classIdx] = slot + 1;
 
-            // Embarked naval AAA turret placeholders when surfaced and intact.
+            bool usedAuthoredModel = false;
+            if (!string.IsNullOrEmpty(spec.ModelPath))
+            {
+                ModelBatch? batch = GetOrCreateModelBatch(spec.ModelPath);
+                if (batch is not null && batch.Count < MaxActiveVessels)
+                {
+                    var modelTransform = new Transform3D(basis, new Vector3(rx, ry, rz));
+                    batch.MeshBatch.SetInstanceTransform(batch.Count, modelTransform);
+                    batch.MeshBatch.SetInstanceCustomData(batch.Count, new Color(factionTint, flood, fire, 1.0f));
+                    batch.Count++;
+                    usedAuthoredModel = true;
+                }
+            }
+
+            if (!usedAuthoredModel)
+            {
+                int classIdx = (int)spec.VesselClass;
+                int slot = _hullCounts[classIdx];
+                if (slot < MaxActiveVessels)
+                {
+                    var scaledBasis = basis.ScaledLocal(new Vector3(
+                        (float)spec.BeamM,
+                        (float)(spec.FreeboardM + spec.DraftM),
+                        (float)spec.LengthM));
+                    var hullTransform = new Transform3D(scaledBasis, new Vector3(rx, ry, rz));
+                    _hullMeshes[classIdx].SetInstanceTransform(slot, hullTransform);
+                    _hullMeshes[classIdx].SetInstanceCustomData(slot, new Color(factionTint, flood, fire, 1.0f));
+                    _hullCounts[classIdx] = slot + 1;
+                }
+            }
+
+            // Embarked naval AAA turret placeholders when surfaced and intact (skip for authored GLB hulls).
             int aaaCount = Math.Min(spec.DeckAaaMountIds.Length, 3);
-            if (aaaCount > 0 && vessel.State != SubmarineState.Submerged && vessel.DepthM < 2.0
+            if (!usedAuthoredModel && aaaCount > 0 && vessel.State != SubmarineState.Submerged && vessel.DepthM < 2.0
                 && vessel.Damage.DeckArmamentIntegrity01 > 0.05 && _turretMesh is not null)
             {
                 for (int t = 0; t < aaaCount && turretCount < MaxActiveVessels * 3; t++)
@@ -257,6 +278,12 @@ public sealed partial class MaritimeVesselRenderer : Node3D
         for (int c = 0; c < ClassCount; c++)
         {
             _hullMeshes[c].VisibleInstanceCount = _hullCounts[c];
+        }
+
+        for (int m = 0; m < _activeModelBatches.Count; m++)
+        {
+            ModelBatch batch = _activeModelBatches[m];
+            batch.MeshBatch.VisibleInstanceCount = batch.Count;
         }
 
         if (_turretMesh is not null)

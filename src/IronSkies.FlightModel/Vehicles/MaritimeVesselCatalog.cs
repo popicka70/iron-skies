@@ -100,6 +100,12 @@ public sealed class MaritimeVesselSpec
 
     public SubmarineSpec? Submarine { get; init; }
 
+    /// <summary>
+    /// Optional <c>res://</c> path to an authored 3D GLB hull model (waterline at Y = 0,
+    /// bow toward -Z, starboard +X). Empty falls back to the procedural hull batch.
+    /// </summary>
+    public string ModelPath { get; init; } = string.Empty;
+
     public bool IsSubmarine => VesselClass == VesselClass.Submarine && Submarine is not null;
 
     public bool IsActiveOn(MissionDate date) => date >= ActiveFrom && date <= ActiveTo;
@@ -357,6 +363,7 @@ public sealed class MaritimeVesselCatalog
             HazardEquivalentTntKg = dto.HazardEquivalentTntKg,
             HazardFuelMassKg = dto.HazardFuelMassKg,
             Submarine = submarine,
+            ModelPath = dto.ModelPath?.Trim() ?? string.Empty,
         };
     }
 
@@ -519,6 +526,7 @@ internal sealed class VesselEntryDto
     public double HazardEquivalentTntKg { get; init; }
     public double HazardFuelMassKg { get; init; }
     public SubmarineDto? Submarine { get; init; }
+    public string? ModelPath { get; init; }
 }
 
 internal sealed class SubmarineDto

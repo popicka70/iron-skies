@@ -167,23 +167,32 @@ public partial class Main : Node3D
                 break;
             }
             case "maritime-uboat":
+            case "destroyer-v-class":
             {
-                if (_vessels.Count < 4)
+                if (_vessels.Count < 1)
                 {
                     return false;
                 }
 
-                MaritimeVesselSim tanker = _vessels[0];
-                MaritimeVesselSim uboat = _vessels[3];
-                Vec3 focusEnu = new(
-                    0.52 * tanker.EastM + 0.48 * uboat.EastM,
-                    0.52 * tanker.NorthM + 0.48 * uboat.NorthM,
-                    0.0);
+                MaritimeVesselSim focus = _lwShowcaseScenario == "destroyer-v-class" || _vessels.Count < 4
+                    ? _vessels[0]
+                    : _vessels[3];
+                Vec3 focusEnu = _lwShowcaseScenario == "destroyer-v-class"
+                    ? new Vec3(focus.EastM, focus.NorthM, 0.0)
+                    : new Vec3(
+                        0.52 * _vessels[0].EastM + 0.48 * _vessels[3].EastM,
+                        0.52 * _vessels[0].NorthM + 0.48 * _vessels[3].NorthM,
+                        0.0);
                 desiredLook = SimBridge.ToGodot(focusEnu, _renderOrigin) + Vector3.Up * 5.0f;
                 double drift = Math.Clamp(t / 18.0, 0.0, 1.0);
-                double camE = focusEnu.X + 78.0 - drift * 34.0;
-                double camN = focusEnu.Y - 112.0 + drift * 18.0;
-                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, 42.0), _renderOrigin);
+                double camE = _lwShowcaseScenario == "destroyer-v-class"
+                    ? focusEnu.X + 76.0 - drift * 22.0
+                    : focusEnu.X + 78.0 - drift * 34.0;
+                double camN = _lwShowcaseScenario == "destroyer-v-class"
+                    ? focusEnu.Y - 68.0 + drift * 12.0
+                    : focusEnu.Y - 112.0 + drift * 18.0;
+                double camAlt = _lwShowcaseScenario == "destroyer-v-class" ? 26.0 : 42.0;
+                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, camAlt), _renderOrigin);
                 fov = 48.0f;
                 break;
             }
@@ -300,6 +309,7 @@ public partial class Main : Node3D
             "train-busting" => 660.0,
             "convoy-strike" => 660.0,
             "maritime-uboat" => 740.0,
+            "destroyer-v-class" => 650.0,
             "aaa-raid" => 820.0,
             "strategic-refinery" => 600.0,
             _ => Math.Clamp(cruiseMs * (releaseSec + fallSec), 320.0, 2600.0),
@@ -321,6 +331,9 @@ public partial class Main : Node3D
                 break;
             case "maritime-uboat":
                 StageShowcaseMaritimeUboat(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
+                break;
+            case "destroyer-v-class":
+                StageShowcaseDestroyerVClass(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
                 break;
             case "aaa-raid":
                 StageShowcaseAaaRaid(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
@@ -483,6 +496,28 @@ public partial class Main : Node3D
         }
 
         GD.Print($"[living-world-showcase] staged 'maritime-uboat' {_vessels.Count} vessels at E={cx:F0} N={cy:F0}");
+    }
+
+    private void StageShowcaseDestroyerVClass(LivingWorldCatalogs catalogs, double cx, double cy)
+    {
+        _navWaterQuery = new NavigableWaterQuery(_heightmap, _waterMask);
+        _vessels.Clear();
+        if (catalogs.Vessels.TryGetById("destroyer", out MaritimeVesselSpec spec))
+        {
+            _vessels.Add(new MaritimeVesselSim(910u, spec, cx, cy, DeterministicMath.Pi * 0.5));
+        }
+
+        var deepWater = new DeepChannelShowcaseWater(surfaceM: 0.0);
+        var cruise = new MaritimeControlInput(Throttle: 0.78, Rudder: 0.0);
+        for (int i = 0; i < _vessels.Count; i++)
+        {
+            for (int k = 0; k < 4; k++)
+            {
+                _vessels[i].Step(in cruise, deepWater, _weatherPreset, 0.25);
+            }
+        }
+
+        GD.Print($"[living-world-showcase] staged 'destroyer-v-class' {_vessels.Count} vessel at E={cx:F0} N={cy:F0}");
     }
 
     private void StageShowcaseAaaRaid(LivingWorldCatalogs catalogs, double cx, double cy)
