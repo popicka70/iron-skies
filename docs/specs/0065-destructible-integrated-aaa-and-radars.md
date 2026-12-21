@@ -212,5 +212,6 @@ indexes `0065` in `docs/specs/README.md`).
 
 ## Changelog
 
+- 2026-12-21 — Wave 2 runtime-wiring — Wired `AaaBatteryModel`/`AaaSiteRenderer`, `--no-aaa`, detonation blast forwarding, airframe shrapnel/turbulence damage, Channel 2/3 `AaaNetProtocol` (32/33), and `--living-world-test` sensor-degradation/fire checks. GPU visual showcase captures and unauthored airfield procedural rings remain deferred.
 - 2026-12-21 — Phase 2 — Implemented catalog (`23` canonical kebab-case entries incl. `90mm-m1` & `qf-4in`), sites, solver, battery model, `AaaNetProtocol`, `AaaSiteRenderer`, and `AaaBatteryTests`.
 - 2026-12-21 — initial draft — Spec 0065 written aligned with accepted ADR-0035.

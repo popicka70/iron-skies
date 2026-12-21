@@ -129,4 +129,5 @@ Expected: all existing + new `TacticalFormationTests` pass (`0` failures), `game
 
 ## Changelog
 
+- 2026-12-21 — Wave 2 runtime-wiring — Hooked `FormationTacticsController` to live `AaaBatteryModel` `HeavyAirburst` threats and typed `RadioCommsService.Emit` callouts in `Main.LivingWorld.cs` (isolated off inside legacy `--formation-test`).
 - 2026-12-20 — initial draft — authored Spec 0067 from accepted ADR-0031.

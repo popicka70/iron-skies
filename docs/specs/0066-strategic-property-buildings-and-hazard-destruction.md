@@ -182,5 +182,6 @@ indexes `0066` in `docs/specs/README.md`).
 
 ## Changelog
 
+- 2026-12-21 — Wave 2 runtime-wiring — Wired `StrategicHazardResolver`, `StrategicFacilityKit`, `StrategicPlumeRenderer`, detonation/blast coupling (AAA/vehicles/rail/airframes), Channel 2 `HazardNetProtocol` (39/40), and `--living-world-test` ammo depot cascade verification (`depth <= 4`). Regional `ISSP` `.pck` sidecars and GPU showcase captures remain deferred.
 - 2026-12-21 — Phase 2 — Implemented kebab-case `hazard_properties.json` (`12` profiles), `strategic_facilities.json`, `HazardPropertyCatalog`, `StrategicFacilityCatalog`, `StrategicSidecarCodec`, `StrategicHazardResolver`, `HazardNetProtocol`, `StrategicFacilityKit`, `StrategicPlumeRenderer`, and `StrategicHazardTests`.
 - 2026-12-21 — initial draft — Spec 0066 written aligned with accepted ADR-0037.

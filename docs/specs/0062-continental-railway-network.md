@@ -162,5 +162,6 @@ Expected: all unit tests pass, `0` new warnings, `0` issues in `check_file_sizes
 
 ## Changelog
 
+- 2026-12-21 — Wave 2 runtime-wiring — Added `RailNetworkCodec` remaining-length/index bounds checks (+ unit test), documented `RailDamageVisual.ComputeTangentYaw` convention, wired `RailNetworkState`/`RailDamageVisual` & Channel 2 `RailNetProtocol` (31) into `Main.LivingWorld.cs`, `NetworkServer.LivingWorld.cs`, `NetworkClient.LivingWorld.cs`, `MultiplayerMain.LivingWorld.cs`, and `--living-world-test`. Continental `ISRN` PBF `.pck` baking and GPU showcase captures remain deferred.
 - 2026-12-21 — impl — Implemented Python builder/tests, engine-free `ISRN` v1 codec/graph/state/A* router, `RailNetProtocol` (31), `RailDamageVisual`, and unit tests.
 - 2026-12-21 — initial draft — Authored Spec 0062 implementing accepted [ADR-0032](../adr/0032-continental-railway-network.md).

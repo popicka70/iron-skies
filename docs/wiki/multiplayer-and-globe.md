@@ -24,6 +24,10 @@ related_specs:
   - "0035"
   - "0057"
   - "0061"
+  - "0062"
+  - "0065"
+  - "0066"
+  - "0068"
 ---
 
 # Multiplayer & Round-Earth (`--globe`) Boundary
@@ -45,6 +49,7 @@ Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms,
 - **Authoritative 32-part airframe damage (`TypeAirframeDamage = 29`, `ADR-0020`):** Event-driven 42-byte reliable wire frames replicate `AirframeDamageState` masks, 4-bit part integrities, pilot state, and fluid leaks whenever `Revision` changes. Remote MP clients set `AllowIrreversibleStructuralFailure = false` and sync `Part_*`/`Stub_*` + pooled debris from server frames.
 - **Bombing input sync & `--globe` solver parity (`TypeInputBombing = 30`, [Spec 0061](../specs/0061-ww2-bombing-systems-sights-crew-and-ordnance.md), ADR-0030):** Standalone `src/IronSkies.FlightModel/Net/BombingNetProtocol.cs` carries bay open, dive brake, autopilot/auto-release flags, fuze, release mode, and station group without growing `NetProtocol.cs` (`2,397 / 2,397`); legacy `TypeInputBrakes` (`15`) still decodes cleanly. Client emission lives in `game/scripts/MultiplayerMain.Bombing.cs`, server authority in `game/scripts/Net/NetworkServer.Bombing.cs` (`NetworkServer.cs` `1,712 / 1,714`). `BombsightModel.Solve` and skip-bounce normals accept `ICombatFrame` for WGS84 `--globe` parity.
 - **Unified bomb detonation sync & acoustic delay ([Spec 0057](../specs/0057-realistic-bomb-explosions.md)):** `DestructionNetProtocol.DetonationV2.cs` keeps `TypeStructDetonation` compact (`35 B` legacy when fields default, `42 B` extended with warhead/filler/medium/buried/fuel/event-kind metadata), broadcasting both explosive `DetonationCount` and `ImpactFxCount` from `NetworkServer.cs`. One `DetonationFxSystem` serves local stores, AI formations, and remote events identically across flat and `--globe` tangent frames (`ICombatFrame.TryWorldToHorizontal`), paired with `d / 343 m/s` speed-of-sound delayed synthesis in `DetonationAudioSynth.cs` / `DetonationAudio.cs`.
+- **Living World Channel 2/3 networking (ADRs [0032](../adr/0032-continental-railway-network.md)/[0035](../adr/0035-destructible-integrated-aaa-and-radars.md)/[0036](../adr/0036-realtime-multi-domain-ai-traffic.md)/[0037](../adr/0037-strategic-property-buildings-and-hazard-destruction.md), Specs 0062–0068):** ENet explicitly opens 4 channels (`0` control, `1` flight, `2` destruction + `RailNetProtocol` `31` + `AaaNetProtocol` `32` + `HazardNetProtocol` `39`/`40`, `3` `AaaNetProtocol` `33` + `EntityNetProtocol` `34`..`38`). `NetworkServer.LivingWorld.cs`, `NetworkClient.LivingWorld.cs`, and `MultiplayerMain.LivingWorld.cs` keep `NetworkServer.cs` within its baseline cap while enforcing `EntityInterestScheduler` (`<= 6 KB/s` nominal, `10 KB/s` burst) and live `TrainConsist.CarCount` lookup. `GameSettings.TrafficDensity` persists `[general] traffic_density` (`medium` default; `--traffic-density off|low|medium|high`, `--no-aaa`), and legacy automated `--*-test` harnesses disable ambient traffic/lethal AAA automatically.
 
 ## Key Entry Points
 
