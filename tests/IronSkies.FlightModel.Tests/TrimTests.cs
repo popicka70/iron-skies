@@ -38,6 +38,7 @@ public sealed class TrimTests
     }
 
     [Theory]
+    [InlineData("spitfire-mk2a", false, true)]
     [InlineData("spitfire-mk9", false, true)]
     [InlineData("spitfire-mk14", false, true)]
     [InlineData("p51d-25", true, true)]

@@ -21,6 +21,12 @@ import bpy
 from mathutils import Vector
 
 REQUIRED_NODES = {
+    "spitfire-mk2a": [
+        "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
+        "ElevatorL", "ElevatorR", "Rudder",
+        "GearMainL", "GearMainR", "GearTail",
+        "Canopy", "CockpitInterior", "DamageSmokeAnchor", "FuselageCenter",
+    ],
     "spitfire-mk9": [
         "Propeller", "AileronL", "AileronR", "FlapL", "FlapR",
         "ElevatorL", "ElevatorR", "Rudder",

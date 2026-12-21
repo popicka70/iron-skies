@@ -50,14 +50,14 @@ public sealed class LoadoutLoaderTests
             .Where(d => File.Exists(Path.Combine(d, "aircraft.json")))
             .OrderBy(d => Path.GetFileName(d), StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(28, dirs.Length);
+        Assert.Equal(29, dirs.Length);
 
         int armedCount = 0;
         foreach (string dir in dirs)
         {
             string id = Path.GetFileName(dir);
             LoadoutDefinition[] loadouts = Load(id);
-            if (id is "c47" or "p47b")
+            if (id is "c47" or "p47b" or "spitfire-mk2a")
             {
                 Assert.Empty(loadouts);
                 continue;

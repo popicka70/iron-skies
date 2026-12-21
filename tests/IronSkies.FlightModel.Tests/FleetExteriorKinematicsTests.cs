@@ -108,7 +108,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(28, catalog.Length);
+        Assert.Equal(29, catalog.Length);
 
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior("spitfire-mk9"));
         Assert.False(FleetExteriorKinematicsModel.UsesFleetLivingExterior(""));
@@ -138,7 +138,7 @@ public class FleetExteriorKinematicsTests
             }
         }
 
-        Assert.Equal(27, fleetCount);
+        Assert.Equal(28, fleetCount);
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public class FleetExteriorKinematicsTests
     {
         string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
         AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
-        Assert.Equal(28, catalog.Length);
+        Assert.Equal(29, catalog.Length);
 
         var expectedTwinTail = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -288,7 +288,7 @@ public class FleetExteriorKinematicsTests
             Assert.Equal(0.0f, state.OpenFraction);
         }
 
-        string[] verifiedSliding = ["p51d-25", "spitfire-mk14", "tempest-v", "typhoon-1b"];
+        string[] verifiedSliding = ["p51d-25", "spitfire-mk2a", "spitfire-mk14", "tempest-v", "typhoon-1b"];
         foreach (string id in verifiedSliding)
         {
             var profile = FleetExteriorKinematicsModel.ResolveProfile(id);

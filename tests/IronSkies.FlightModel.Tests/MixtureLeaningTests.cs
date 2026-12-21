@@ -24,7 +24,7 @@ public sealed class MixtureLeaningTests
     {
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "ju88-a4", "lancaster-b1", "mosquito-fb6",
-        "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
 
@@ -65,7 +65,7 @@ public sealed class MixtureLeaningTests
     [Fact]
     public void FleetDefinitions_HaveExpectedMixtureFlagsAndUntouchedJets()
     {
-        Assert.Equal(26, AutoMixturePistons.Length + ManualMixturePistons.Length);
+        Assert.Equal(27, AutoMixturePistons.Length + ManualMixturePistons.Length);
 
         foreach (string id in AutoMixturePistons)
         {

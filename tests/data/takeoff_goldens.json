@@ -122,6 +122,11 @@
       "tick": 4893,
       "hash": "2ABB7D29160F1557"
     },
+    "spitfire-mk2a": {
+      "distance_m": 618.0,
+      "tick": 5311,
+      "hash": "19A9817BE2EAA052"
+    },
     "spitfire-mk9": {
       "distance_m": 642.0,
       "tick": 5389,

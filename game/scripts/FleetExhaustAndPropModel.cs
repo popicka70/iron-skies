@@ -19,7 +19,7 @@ public static partial class FleetExhaustAndPropModel
         "a20g", "ar234-b2", "b17g", "b24j", "b25j", "b26b",
         "bf109-f2", "bf109-g6", "bf109-k4", "bf110-g4", "c47", "fw190-a8", "fw190-d9",
         "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1", "me262-a1a",
-        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk9",
+        "mosquito-fb6", "p38j", "p47b", "p47d-25", "p51d-25", "spitfire-mk14", "spitfire-mk2a", "spitfire-mk9",
         "tempest-v", "typhoon-1b",
     };
 
@@ -244,7 +244,7 @@ public static partial class FleetExhaustAndPropModel
         "ar234-b2" => new(false, 2, 0, 0.0f, 0.0f, 0.0f, 0.0f, 8700.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false),
         "me262-a1a" => new(false, 2, 0, 0.0f, 0.0f, 0.0f, 0.0f, 8700.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false),
 
-        _ => new(false, 0, 0, 0.0f, 0.122f, 0.0f, 0.477f, 3000.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false),
+        _ => TryResolveWave3PropBlurProfile(aircraftId, out var w3p) ? w3p : new(false, 0, 0, 0.0f, 0.122f, 0.0f, 0.477f, 3000.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false),
     };
 
     /// <summary>
@@ -406,7 +406,7 @@ public static partial class FleetExhaustAndPropModel
         "ar234-b2" => new(true, ExhaustTopology.AxialTurbojet, 2, 1200.0f, 2800.0f, 8700.0f,
             JetTurbineCore, JetTurbineTip, 1.15f, 1.60f, true, 0.14f, JetHazeDark, JetHazeLight, 4.0f),
 
-        _ => new(false, ExhaustTopology.InlineEjectorBanks, 0, 180.0f, 450.0f, 3000.0f,
+        _ => TryResolveWave3ExhaustProfile(aircraftId, out var w3e) ? w3e : new(false, ExhaustTopology.InlineEjectorBanks, 0, 180.0f, 450.0f, 3000.0f,
             SpitfireFlameCore, SpitfireFlameTip, 0.0f, 0.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f),
     };
 
@@ -714,9 +714,7 @@ public static partial class FleetExhaustAndPropModel
                 hubs[3] = new(7.650f, 0.070f, -3.069f);
                 return 4;
 
-            default:
-                hubs[0] = new(0.0f, 0.0f, -3.5f);
-                return 1;
+            default: if (TryGetWave3PropHubs(aircraftId, hubs, out int w3c)) return w3c; hubs[0] = new(0.0f, 0.0f, -3.5f); return 1;
         }
     }
 
@@ -943,8 +941,7 @@ public static partial class FleetExhaustAndPropModel
                     sideSign: 0.0f, engineIndex: engineIndex,
                     ref emitterCounter, dst, count);
 
-            default:
-                return count;
+            default: TryAppendWave3Emitters(aircraftId, engineIndex, hub, ref emitterCounter, dst, ref count); return count;
         }
     }
 
@@ -1269,9 +1266,7 @@ public static partial class FleetExhaustAndPropModel
                     new(-3.350f, 0.050f, -0.650f), 0.036f, 0.58f, -6.5f, 185.0f, 31.0f);
                 return true;
 
-            default:
-                anchors = default;
-                return false;
+            default: return TryGetWave3NavLightAnchors(aircraftId, out anchors);
         }
     }
 

@@ -409,7 +409,7 @@ public static class SpitfireCockpitMotionModel
     public static readonly string[] AllFleetAircraftIds =
     [
         // RAF (7)
-        "spitfire-mk9", "spitfire-mk14", "typhoon-1b", "tempest-v",
+        "spitfire-mk2a", "spitfire-mk9", "spitfire-mk14", "typhoon-1b", "tempest-v",
         "mosquito-fb6", "lancaster-b1", "halifax-b3",
         // USAAF (10)
         "p51d-25", "p47b", "p47d-25", "p38j", "a20g", "b25j", "b26b", "b17g", "b24j", "c47",
@@ -532,7 +532,7 @@ public static class SpitfireCockpitMotionModel
     public static CockpitLightingNation GetNightLightingNation(string? aircraftId) =>
         aircraftId switch
         {
-            "spitfire-mk9" or "spitfire-mk14" or "typhoon-1b" or "tempest-v"
+            "spitfire-mk2a" or "spitfire-mk9" or "spitfire-mk14" or "typhoon-1b" or "tempest-v"
                 or "mosquito-fb6" or "lancaster-b1" or "halifax-b3"
                 => CockpitLightingNation.Raf,
             "p51d-25" or "p47b" or "p47d-25" or "p38j" or "a20g" or "b25j" or "b26b"
@@ -590,6 +590,7 @@ public static class SpitfireCockpitMotionModel
             "fw190-d9" => (0.0f, 0.783f, 0.20f),
             // Spitfire IX: on the reflector centre (was 0.720), so the reticle ring clears the
             // windscreen deck fairing; Spitfire XIV: shifted forward (+0.255 m) & lowered to match lowered sill.
+            "spitfire-mk2a" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk9" => (0.0f, 0.731f, 0.05f),
             "spitfire-mk14" => (0.0f, 0.680f, -0.205f),
             "p51d-25" => (0.0f, 0.748f, -0.46f),
@@ -662,6 +663,7 @@ public static class SpitfireCockpitMotionModel
 
         switch (aircraftId)
         {
+            case "spitfire-mk2a":
             case "spitfire-mk9":
                 return new CockpitLightPlacement(
                     BounceX: 0.0f, BounceY: 0.58f, BounceZ: -0.08f, BounceRange: 1.60f,

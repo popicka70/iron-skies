@@ -19,6 +19,7 @@ public sealed class MultiEngineTests
 
     // Hashes re-recorded for ADR-0018 (inertial translational integration).
     [Theory]
+    [InlineData("spitfire-mk2a", 0x780DAC28F2AE9EEBUL)]
     [InlineData("spitfire-mk9", 0x4D021F625C6EFEABUL)]
     [InlineData("bf109-f2", 0x80D872C982F2525AUL)]
     [InlineData("bf109-g6", 0x1308475E8AAC9CBCUL)]

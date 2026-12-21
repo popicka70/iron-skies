@@ -1,0 +1,179 @@
+using System;
+
+namespace IronSkies.Game;
+
+public static partial class FleetExhaustAndPropModel
+{
+    private static bool TryResolveWave3PropBlurProfile(string aircraftId, out PropBlurProfile profile)
+    {
+        switch (aircraftId)
+        {
+            case "spitfire-mk2a":
+                profile = new(true, 1, 3, 1.640f, 0.120f, 0.0f, 0.477f, 3000.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
+                return true;
+            case "hurricane-mk2b":
+                profile = new(true, 1, 3, 1.640f, 0.122f, 0.0f, 0.477f, 3000.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
+                return true;
+            case "wellington-bx":
+                profile = new(true, 2, 3, 1.780f, 0.125f, 0.0f, 0.444f, 2900.0f, SpitfireBladeColor, SpitfireTipColor, 1.0f, false);
+                return true;
+            case "ho229-v3":
+                profile = new(false, 2, 0, 0.0f, 0.0f, 0.0f, 0.0f, 8700.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false);
+                return true;
+            case "me163-b1a":
+                profile = new(false, 1, 0, 0.0f, 0.0f, 0.0f, 0.0f, 100.0f, SpitfireBladeColor, SpitfireTipColor, 0.0f, false);
+                return true;
+            default:
+                profile = default;
+                return false;
+        }
+    }
+
+    private static bool TryResolveWave3ExhaustProfile(string aircraftId, out ExhaustProfile profile)
+    {
+        switch (aircraftId)
+        {
+            case "spitfire-mk2a":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 3000.0f,
+                    SpitfireFlameCore, SpitfireFlameTip, 1.0f, 1.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
+            case "hurricane-mk2b":
+                profile = new(true, ExhaustTopology.InlineEjectorBanks, 1, 180.0f, 450.0f, 3000.0f,
+                    SpitfireFlameCore, SpitfireFlameTip, 1.0f, 1.0f, false, 1.0f, PistonSmokeDark, PistonSmokeLight, 3.5f);
+                return true;
+            case "wellington-bx":
+                profile = new(true, ExhaustTopology.RadialCollectorRing, 2, 180.0f, 450.0f, 2900.0f,
+                    RadialFlameCore, RadialFlameTip, 0.85f, 1.15f, false, 0.85f, PistonSmokeDark, PistonSmokeLight, 3.7f);
+                return true;
+            case "ho229-v3":
+                profile = new(true, ExhaustTopology.AxialTurbojet, 2, 1200.0f, 2800.0f, 8700.0f,
+                    JetTurbineCore, JetTurbineTip, 1.15f, 1.60f, true, 0.14f, JetHazeDark, JetHazeLight, 4.0f);
+                return true;
+            case "me163-b1a":
+                profile = new(true, ExhaustTopology.RocketPlume, 1, 10.0f, 100.0f, 100.0f,
+                    new(1.0f, 0.94f, 0.72f), new(1.0f, 0.48f, 0.14f), 2.40f, 2.10f, true, 0.85f,
+                    new(0.88f, 0.90f, 0.94f), new(0.96f, 0.97f, 1.0f), 2.5f);
+                return true;
+            default:
+                profile = default;
+                return false;
+        }
+    }
+
+    private static bool TryGetWave3PropHubs(string aircraftId, Span<Vec3F> hubs, out int count)
+    {
+        switch (aircraftId)
+        {
+            case "spitfire-mk2a":
+                hubs[0] = new(0.0f, 0.120f, -3.920f);
+                count = 1;
+                return true;
+            case "hurricane-mk2b":
+                hubs[0] = new(0.0f, 0.100f, -4.150f);
+                count = 1;
+                return true;
+            case "wellington-bx":
+                hubs[0] = new(-3.000f, 0.120f, -3.950f);
+                hubs[1] = new(3.000f, 0.120f, -3.950f);
+                count = 2;
+                return true;
+            case "ho229-v3":
+                hubs[0] = new(-0.920f, 0.120f, 0.650f);
+                hubs[1] = new(0.920f, 0.120f, 0.650f);
+                count = 2;
+                return true;
+            case "me163-b1a":
+                hubs[0] = new(0.0f, 0.050f, 2.850f);
+                count = 1;
+                return true;
+            default:
+                count = 0;
+                return false;
+        }
+    }
+
+    private static bool TryAppendWave3Emitters(
+        string aircraftId,
+        int engineIndex,
+        Vec3F hub,
+        ref int emitterCounter,
+        Span<ExhaustEmitter> dst,
+        ref int count)
+    {
+        switch (aircraftId)
+        {
+            case "spitfire-mk2a":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 3,
+                    xFront: 0.440f, xAft: 0.445f, yFront: 0.095f, yAft: 0.095f,
+                    zFront: 0.72f, zAft: 1.56f,
+                    outwardDirX: 0.17f, dirY: -0.02f,
+                    lengthM: 0.56f, startHalfW: 0.036f, endHalfW: 0.092f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "hurricane-mk2b":
+                count = AppendSymmetricBank(hub, engineIndex, stubsPerSide: 6,
+                    xFront: 0.455f, xAft: 0.455f, yFront: 0.090f, yAft: 0.090f,
+                    zFront: 0.76f, zAft: 1.72f,
+                    outwardDirX: 0.17f, dirY: -0.02f,
+                    lengthM: 0.54f, startHalfW: 0.030f, endHalfW: 0.086f, smokeScale: 1.0f,
+                    ref emitterCounter, dst, count);
+                return true;
+            case "wellington-bx":
+            {
+                float outSign = hub.X < 0.0f ? -1.0f : 1.0f;
+                count = AppendSingleEmitter(
+                    new(hub.X + outSign * 0.62f, hub.Y - 0.16f, hub.Z + 1.38f),
+                    Normalize(new(outSign * 0.12f, -0.04f, 1.0f)),
+                    lengthM: 0.78f, startHalfW: 0.068f, endHalfW: 0.160f, smokeScale: 1.15f,
+                    sideSign: outSign, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                return true;
+            }
+            case "ho229-v3":
+                count = AppendSingleEmitter(
+                    new(hub.X, hub.Y, hub.Z + 1.75f),
+                    Normalize(new(0.0f, -0.01f, 1.0f)),
+                    lengthM: 1.55f, startHalfW: 0.22f, endHalfW: 0.42f, smokeScale: 0.40f,
+                    sideSign: hub.X < 0.0f ? -1.0f : 1.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                return true;
+            case "me163-b1a":
+                count = AppendSingleEmitter(
+                    new(0.0f, 0.05f, 3.05f),
+                    Normalize(new(0.0f, -0.01f, 1.0f)),
+                    lengthM: 3.10f, startHalfW: 0.18f, endHalfW: 0.48f, smokeScale: 1.25f,
+                    sideSign: 0.0f, engineIndex: engineIndex, ref emitterCounter, dst, count);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool TryGetWave3NavLightAnchors(string aircraftId, out NavLightAnchors anchors)
+    {
+        switch (aircraftId)
+        {
+            case "spitfire-mk2a":
+                anchors = new(new(-5.550f, 0.195f, -0.680f), new(5.550f, 0.195f, -0.680f), new(0.0f, 0.480f, 5.100f),
+                    new(-2.450f, -0.190f, -0.980f), 0.032f, 0.52f, -11.5f, 170.0f, 32.0f);
+                return true;
+            case "hurricane-mk2b":
+                anchors = new(new(-6.050f, 0.140f, -0.820f), new(6.050f, 0.140f, -0.820f), new(0.0f, 0.520f, 5.450f),
+                    new(-2.750f, -0.120f, -1.250f), 0.033f, 0.54f, -11.5f, 172.0f, 32.0f);
+                return true;
+            case "wellington-bx":
+                anchors = new(new(-13.050f, 0.550f, -0.250f), new(13.050f, 0.550f, -0.250f), new(0.0f, 0.650f, 10.650f),
+                    new(-5.400f, 0.050f, -2.050f), 0.046f, 0.74f, -10.5f, 205.0f, 33.0f);
+                return true;
+            case "ho229-v3":
+                anchors = new(new(-8.320f, 0.080f, 2.350f), new(8.320f, 0.080f, 2.350f), new(0.0f, 0.220f, 3.100f),
+                    new(-3.200f, -0.120f, -0.350f), 0.035f, 0.58f, -6.5f, 185.0f, 31.0f);
+                return true;
+            case "me163-b1a":
+                anchors = new(new(-4.620f, 0.050f, 1.350f), new(4.620f, 0.050f, 1.350f), new(0.0f, 0.420f, 2.950f),
+                    new(-2.050f, -0.100f, 0.150f), 0.030f, 0.48f, -11.0f, 165.0f, 31.0f);
+                return true;
+            default:
+                anchors = default;
+                return false;
+        }
+    }
+}

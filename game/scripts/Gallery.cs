@@ -32,7 +32,7 @@ public sealed partial class Gallery : Node3D
 
     private static readonly AircraftInfo[] Aircraft =
     {
-        new("spitfire-mk9", "Spitfire LF Mk IX", "Supermarine Spitfire LF Mk IX"),
+        new("spitfire-mk2a", "Spitfire Mk IIa", "Supermarine Spitfire Mk IIa"), new("spitfire-mk9", "Spitfire LF Mk IX", "Supermarine Spitfire LF Mk IX"),
         new("bf109-f2", "Bf 109 F-2", "Messerschmitt Bf 109 F-2"), new("bf109-g6", "Bf 109 G-6", "Messerschmitt Bf 109 G-6"),
         new("bf109-k4", "Bf 109 K-4", "Messerschmitt Bf 109 K-4"),
         new("ju88-a4", "Ju 88 A-4", "Junkers Ju 88 A-4"),

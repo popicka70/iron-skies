@@ -135,7 +135,7 @@ public static class FleetExteriorKinematicsModel
             or "fw190-a8" or "fw190-d9" or "halifax-b3" or "he111-h16"
             or "ju52-3m" or "ju88-a4" or "lancaster-b1" or "me262-a1a"
             or "mosquito-fb6" or "p38j" or "p47b" or "p47d-25" or "p51d-25"
-            or "spitfire-mk14" or "tempest-v" or "typhoon-1b" => true,
+            or "spitfire-mk14" or "spitfire-mk2a" or "tempest-v" or "typhoon-1b" => true,
         _ => false,
     };
 
@@ -548,6 +548,21 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: WheelSpec.Disabled,
         thirdWheel: W(0.176f));
 
+    // Supermarine Spitfire Mk IIa (verified rear-sliding hood +0.52 m, starboard glycol
+    // radiator only without twin RadiatorFlapL/R nodes, Frise differential ailerons +26/-18 deg).
+    private static readonly KinematicsProfile ProfileSpitfireMk2a = BuildProfile(
+        aileronUpDeg: 26.0f, aileronDownDeg: 18.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 23.0f,
+        rudderMaxDeg: 28.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.52f,
+        aileronLeft: H(0.9665f, -0.1028f, 0.2352f),
+        elevatorLeft: H(0.9989f, -0.0447f, -0.0123f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.314f),
+        thirdWheel: W(0.135f));
+
     // Supermarine Spitfire FR Mk XIVe (verified rear-sliding teardrop bubble hood +0.52 m,
     // twin underwing RadiatorFlapL/R, Frise differential ailerons +26/-18 deg).
     private static readonly KinematicsProfile ProfileSpitfireMk14 = BuildProfile(
@@ -629,6 +644,7 @@ public static class FleetExteriorKinematicsModel
         "p47b" => ProfileP47b,
         "p47d-25" => ProfileP47d,
         "p51d-25" => ProfileP51d,
+        "spitfire-mk2a" => ProfileSpitfireMk2a,
         "spitfire-mk14" => ProfileSpitfireMk14,
         "tempest-v" => ProfileTempest,
         "typhoon-1b" => ProfileTyphoon,

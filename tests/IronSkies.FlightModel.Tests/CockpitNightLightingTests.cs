@@ -9,6 +9,7 @@ public class CockpitNightLightingTests
     private static readonly (string Id, SpitfireCockpitMotionModel.CockpitLightingNation Nation)[] ExpectedFleetNations =
     [
         // RAF (7)
+        ("spitfire-mk2a", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
         ("spitfire-mk9", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
         ("spitfire-mk14", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
         ("typhoon-1b", SpitfireCockpitMotionModel.CockpitLightingNation.Raf),
@@ -44,8 +45,8 @@ public class CockpitNightLightingTests
     [Fact]
     public void All26Aircraft_MapToExpectedHistoricalNationProfiles()
     {
-        Assert.Equal(28, ExpectedFleetNations.Length);
-        Assert.Equal(28, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
+        Assert.Equal(29, ExpectedFleetNations.Length);
+        Assert.Equal(29, SpitfireCockpitMotionModel.AllFleetAircraftIds.Length);
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string id, SpitfireCockpitMotionModel.CockpitLightingNation expectedNation) in ExpectedFleetNations)

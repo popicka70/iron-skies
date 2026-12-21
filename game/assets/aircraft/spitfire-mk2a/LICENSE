@@ -1,0 +1,45 @@
+Iron Skies Supermarine Spitfire Mk IIa model and textures
+========================================================
+
+Combined provenance notice (CC BY 4.0 adapted mesh + Protected ADR-0015 textures & hero cockpit):
+-------------------------------------------------------------------------------------------------
+
+1. Exterior base mesh & adapted 3D geometry (CC BY 4.0):
+   The 3D exterior mesh geometry in `spitfire-mk2a_lod0.glb`,
+   `spitfire-mk2a_lod1.glb`, `spitfire-mk2a_lod2.glb`, and
+   `art/aircraft/spitfire-mk2a/spitfire-mk2a.blend` is adapted from:
+
+     "Supermarine Spitfire Mk IIa" (`Sketchfab_2022_10_10_14_48_42.blend`) by barking_dogo
+     Source: Sketchfab `a49be5ab6d624e75b55231948a31b1b3`
+     Local reference: `art/reference-models/spitfire-mk2a-barkingdogo/source/Sketchfab_2022_10_10_14_48_42.blend`
+     Licence: Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+   Attribution: "Exterior mesh adapted from 'Supermarine Spitfire Mk IIa' by
+   barking_dogo (Sketchfab a49be5ab6d624e75b55231948a31b1b3) under Creative
+   Commons Attribution 4.0 (CC BY 4.0)."
+
+   Summary of modifications made by Iron Skies (`tools/blender/build_spitfire_mk2a.py`):
+   stripped all third-party Blender materials, textures, and cabin interior;
+   rotated 180 deg around Z into the Iron Skies Blender frame (+Y nose, +X starboard,
+   +Z up, CoG origin, 11.23 m span, ~9.0 m length, gear contacts matching
+   `aircraft.json`); verified starboard glycol radiator (+X) and port oil cooler
+   (-X); carved recessed gear wells; split clear canopy (`Canopy` + `CanopyHood` +
+   `CanopyFrameLegacy`), watertight sliced `FuselageFront`/`FuselageCenter`/
+   `FuselageRear`, separated hinged control surfaces (`FlapL/R`, `AileronL/R`,
+   `ElevatorL/R`, `Rudder`), 3-blade Rotol propeller, and repacked into an original
+   4K UV atlas.
+
+2. Original 4K procedural PBR textures and skin builder (Protected — ADR-0015):
+   The 4K/2K procedural PBR textures (`spitfire_mk2a_paint_albedo.png`,
+   `spitfire_mk2a_camo_normal.png`, `spitfire_mk2a_camo_orm.png`,
+   `spitfire_mk2a_camo_ao.png` and their extracted GLB images) and
+   `tools/blender/build_spitfire_mk2a_skin.py` are 100% original Iron Skies assets
+   and are **Protected** (all rights reserved; see `LICENSE-ASSETS.md` per ADR-0015).
+   Skin artwork depicts a Battle of Britain 1940 RAF Spitfire Mk IIa (Dark Earth /
+   Dark Green over Sky Type S, P7350 / QV-K tactical markings).
+
+3. Hero Cockpit (`spitfire-mk2a_cockpit.glb`, Protected — ADR-0015):
+   `spitfire-mk2a_cockpit.glb`, `spitfire-mk2a_cockpit_parts.json`,
+   `art/aircraft/spitfire-mk2a/cockpit_geometry.toml`, and
+   `tools/blender/build_spitfire_mk2a_cockpit.py` are **Protected** (all rights
+   reserved; see `LICENSE-ASSETS.md` per ADR-0015).

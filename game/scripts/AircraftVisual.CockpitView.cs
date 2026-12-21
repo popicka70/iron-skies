@@ -55,10 +55,10 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         _heroCockpitTried = true;
-        if (_aircraftId == "spitfire-mk9")
+        if (_aircraftId is "spitfire-mk9" or "spitfire-mk2a")
         {
             _heroCockpit = SpitfireCockpit.Load(
-                this, "res://assets/aircraft/spitfire-mk9/model/spitfire-mk9_cockpit.glb");
+                this, $"res://assets/aircraft/{_aircraftId}/model/{_aircraftId}_cockpit.glb");
         }
         else if (_aircraftId == "tempest-v")
         {
