@@ -101,10 +101,10 @@ Cross-cutting rules:
 ## Plan
 
 1. [x] Merge `main` (ADRs 0031–0037) and author Spec 0067.
-2. [ ] Upgrade `game/assets/ai/formations.json` to backward-compatible `version: 2` with all 13 doctrine templates (+ `vic`/`echelon` aliases) and add additive v2 metadata loading in `FormationGeometry.cs`.
-3. [ ] Implement `FormationHierarchy.cs`, `FormationTacticsState.cs`, `FormationTacticsController.cs`, `FormationHumanVariance.cs`, and minimal additive hooks in `Formation.cs`.
-4. [ ] Add `tests/IronSkies.FlightModel.Tests/TacticalFormationTests.cs` covering all doctrine templates, v1 compat, cross-over tac-turns, detach/rejoin leases, bomb-run lead-cue lag, flak evasion, escort weave, straggler detachment, human variance, radio events, bit-for-bit determinism, and `0 B/tick` alloc.
-5. [ ] Verify with `dotnet test`, `dotnet build`, `check_file_sizes.py`, `check_licenses.py`, and `check_docs.py`.
+2. [x] Upgrade `game/assets/ai/formations.json` to backward-compatible `version: 2` with all 13 doctrine templates (+ `vic`/`echelon` aliases) and add additive v2 metadata loading in `FormationGeometry.cs`.
+3. [x] Implement `FormationHierarchy.cs`, `FormationTacticsState.cs`, `FormationTacticsController.cs`, `FormationHumanVariance.cs`, and minimal additive hooks in `Formation.cs`.
+4. [x] Add `tests/IronSkies.FlightModel.Tests/TacticalFormationTests.cs` covering all doctrine templates, v1 compat, cross-over tac-turns, detach/rejoin leases, bomb-run lead-cue lag, flak evasion, escort weave, straggler detachment, human variance, radio events, bit-for-bit determinism, and `0 B/tick` alloc.
+5. [x] Verify with `dotnet test`, `dotnet build`, `check_file_sizes.py`, `check_licenses.py`, and `check_docs.py`.
 
 ## Acceptance and Verification
 
