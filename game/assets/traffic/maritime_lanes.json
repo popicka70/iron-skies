@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "European and North African coastal convoy, U-boat patrol, and major river barge lanes in UTM 30N local metres (shared structures origin).",
+  "description": "European and North African coastal convoy, naval patrol, U-boat patrol, and major river barge lanes in UTM 30N local metres (shared structures origin).",
   "lanes": [
     {
       "laneId": 1001,
@@ -10,10 +10,15 @@
       "minDepthM": 18,
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
+      "vesselCount": 4,
+      "vesselIds": ["hms-revenge", "hms-tiger", "destroyer", "uss-nc-battleship"],
+      "loop": false,
       "waypoints": [
-        { "eastM": -280000.0, "northM": 120000.0, "maxSpeedMs": 5.5, "channelWidthM": 4000 },
-        { "eastM": -140000.0, "northM": 160000.0, "maxSpeedMs": 5.5, "channelWidthM": 4000 },
-        { "eastM": -20000.0, "northM": 210000.0, "maxSpeedMs": 5.0, "channelWidthM": 3000 }
+        { "eastM": -280000.0, "northM": 92000.0, "maxSpeedMs": 7.5, "channelWidthM": 5000 },
+        { "eastM": -170000.0, "northM": 108000.0, "maxSpeedMs": 7.5, "channelWidthM": 5000 },
+        { "eastM": -60000.0, "northM": 128000.0, "maxSpeedMs": 7.5, "channelWidthM": 5000 },
+        { "eastM": 50000.0, "northM": 165000.0, "maxSpeedMs": 7.0, "channelWidthM": 4000 },
+        { "eastM": 125000.0, "northM": 210000.0, "maxSpeedMs": 6.5, "channelWidthM": 3500 }
       ]
     },
     {
@@ -24,10 +29,14 @@
       "minDepthM": 16,
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": ["destroyer", "hms-revenge", "hms-tiger"],
+      "loop": false,
       "waypoints": [
-        { "eastM": -35000.0, "northM": 195000.0, "maxSpeedMs": 5.0, "channelWidthM": 2500 },
-        { "eastM": 15000.0, "northM": 225000.0, "maxSpeedMs": 5.0, "channelWidthM": 2500 },
-        { "eastM": 65000.0, "northM": 265000.0, "maxSpeedMs": 5.2, "channelWidthM": 3000 }
+        { "eastM": 90000.0, "northM": 192000.0, "maxSpeedMs": 6.5, "channelWidthM": 3000 },
+        { "eastM": 120000.0, "northM": 208000.0, "maxSpeedMs": 6.5, "channelWidthM": 3000 },
+        { "eastM": 140000.0, "northM": 232000.0, "maxSpeedMs": 6.5, "channelWidthM": 3000 },
+        { "eastM": 160000.0, "northM": 260000.0, "maxSpeedMs": 6.5, "channelWidthM": 3500 }
       ]
     },
     {
@@ -45,6 +54,97 @@
       ]
     },
     {
+      "laneId": 1004,
+      "id": "dover-strait-westbound",
+      "kind": "NavalPatrol",
+      "faction": "Allies",
+      "minDepthM": 20,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": ["hms-tiger", "destroyer", "hms-revenge"],
+      "loop": false,
+      "waypoints": [
+        { "eastM": 148000.0, "northM": 244000.0, "maxSpeedMs": 9.0, "channelWidthM": 3500 },
+        { "eastM": 124000.0, "northM": 212000.0, "maxSpeedMs": 8.5, "channelWidthM": 3000 },
+        { "eastM": 92000.0, "northM": 188000.0, "maxSpeedMs": 9.0, "channelWidthM": 3500 },
+        { "eastM": 48000.0, "northM": 160000.0, "maxSpeedMs": 9.0, "channelWidthM": 4000 }
+      ]
+    },
+    {
+      "laneId": 1005,
+      "id": "portsmouth-normandy-taskforce",
+      "kind": "NavalPatrol",
+      "faction": "Allies",
+      "minDepthM": 20,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 4,
+      "vesselIds": ["uss-nc-battleship", "allied-battleship", "destroyer", "hms-revenge"],
+      "loop": false,
+      "waypoints": [
+        { "eastM": -44000.0, "northM": 160000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
+        { "eastM": -42000.0, "northM": 125000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
+        { "eastM": -38000.0, "northM": 78000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
+        { "eastM": -18000.0, "northM": 32000.0, "maxSpeedMs": 8.0, "channelWidthM": 4000 }
+      ]
+    },
+    {
+      "laneId": 1006,
+      "id": "plymouth-western-channel",
+      "kind": "NavalPatrol",
+      "faction": "Allies",
+      "minDepthM": 24,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": ["hms-tiger", "hms-revenge", "destroyer"],
+      "loop": false,
+      "waypoints": [
+        { "eastM": -276000.0, "northM": 112000.0, "maxSpeedMs": 8.0, "channelWidthM": 4000 },
+        { "eastM": -265000.0, "northM": 82000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
+        { "eastM": -195000.0, "northM": 86000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
+        { "eastM": -125000.0, "northM": 96000.0, "maxSpeedMs": 9.0, "channelWidthM": 5000 }
+      ]
+    },
+    {
+      "laneId": 1007,
+      "id": "seine-bay-coastal-transit",
+      "kind": "CoastalConvoy",
+      "faction": "Allies",
+      "minDepthM": 16,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": ["allied-battleship", "destroyer", "uss-nc-battleship"],
+      "loop": false,
+      "waypoints": [
+        { "eastM": 18000.0, "northM": 36000.0, "maxSpeedMs": 7.5, "channelWidthM": 3500 },
+        { "eastM": -12000.0, "northM": 44000.0, "maxSpeedMs": 8.0, "channelWidthM": 4000 },
+        { "eastM": -52000.0, "northM": 62000.0, "maxSpeedMs": 8.0, "channelWidthM": 4000 },
+        { "eastM": -90000.0, "northM": 64000.0, "maxSpeedMs": 7.5, "channelWidthM": 3500 }
+      ]
+    },
+    {
+      "laneId": 1008,
+      "id": "normandy-offshore-patrol",
+      "kind": "NavalPatrol",
+      "faction": "Allies",
+      "minDepthM": 12,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": ["uss-nc-battleship", "destroyer", "allied-battleship"],
+      "loop": false,
+      "harbourApproach": true,
+      "waypoints": [
+        { "eastM": -17500.0, "northM": 17500.0, "maxSpeedMs": 6.5, "channelWidthM": 2000 },
+        { "eastM": -6000.0, "northM": 17200.0, "maxSpeedMs": 6.5, "channelWidthM": 2000 },
+        { "eastM": 6000.0, "northM": 17800.0, "maxSpeedMs": 6.5, "channelWidthM": 2000 },
+        { "eastM": 17500.0, "northM": 18200.0, "maxSpeedMs": 6.5, "channelWidthM": 2000 }
+      ]
+    },
+    {
       "laneId": 2001,
       "id": "biscay-uboat-transit",
       "kind": "UBoatPatrol",
@@ -52,6 +152,9 @@
       "minDepthM": 45,
       "activeFrom": "1940-07-01",
       "activeTo": "1944-08-31",
+      "vesselCount": 2,
+      "vesselIds": ["type-viic-uboat", "type-ixc-uboat"],
+      "loop": false,
       "waypoints": [
         { "eastM": -480000.0, "northM": -140000.0, "maxSpeedMs": 7.5, "channelWidthM": 8000 },
         { "eastM": -620000.0, "northM": -180000.0, "maxSpeedMs": 7.5, "channelWidthM": 8000 },
@@ -84,6 +187,111 @@
         { "eastM": 680000.0, "northM": 650000.0, "maxSpeedMs": 5.2, "channelWidthM": 3500 },
         { "eastM": 860000.0, "northM": 720000.0, "maxSpeedMs": 5.2, "channelWidthM": 3500 },
         { "eastM": 1050000.0, "northM": 820000.0, "maxSpeedMs": 5.2, "channelWidthM": 3500 }
+      ]
+    },
+    {
+      "laneId": 2004,
+      "id": "brest-iroise-sortie",
+      "kind": "NavalPatrol",
+      "faction": "Axis",
+      "minDepthM": 24,
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": ["battleship-bismarck", "cruiser-admiral-scheer", "battleship-bismarck"],
+      "loop": false,
+      "waypoints": [
+        { "eastM": -322000.0, "northM": -104000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
+        { "eastM": -348000.0, "northM": -108000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
+        { "eastM": -390000.0, "northM": -120000.0, "maxSpeedMs": 10.0, "channelWidthM": 6000 },
+        { "eastM": -430000.0, "northM": -145000.0, "maxSpeedMs": 10.0, "channelWidthM": 6000 }
+      ]
+    },
+    {
+      "laneId": 2005,
+      "id": "lorient-biscay-patrol",
+      "kind": "NavalPatrol",
+      "faction": "Axis",
+      "minDepthM": 22,
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": ["cruiser-admiral-scheer", "battleship-bismarck"],
+      "loop": false,
+      "waypoints": [
+        { "eastM": -232000.0, "northM": -182000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
+        { "eastM": -265000.0, "northM": -205000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
+        { "eastM": -310000.0, "northM": -235000.0, "maxSpeedMs": 10.0, "channelWidthM": 6000 }
+      ]
+    },
+    {
+      "laneId": 2006,
+      "id": "st-nazaire-biscay-corridor",
+      "kind": "NavalPatrol",
+      "faction": "Axis",
+      "minDepthM": 20,
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": ["battleship-bismarck", "cruiser-admiral-scheer"],
+      "loop": false,
+      "waypoints": [
+        { "eastM": -152000.0, "northM": -232000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
+        { "eastM": -190000.0, "northM": -255000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
+        { "eastM": -245000.0, "northM": -285000.0, "maxSpeedMs": 10.0, "channelWidthM": 6000 }
+      ]
+    },
+    {
+      "laneId": 2007,
+      "id": "la-rochelle-biscay-patrol",
+      "kind": "NavalPatrol",
+      "faction": "Axis",
+      "minDepthM": 20,
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": ["cruiser-admiral-scheer", "battleship-bismarck"],
+      "loop": false,
+      "waypoints": [
+        { "eastM": -78000.0, "northM": -346000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
+        { "eastM": -120000.0, "northM": -350000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
+        { "eastM": -175000.0, "northM": -356000.0, "maxSpeedMs": 9.5, "channelWidthM": 6000 }
+      ]
+    },
+    {
+      "laneId": 2008,
+      "id": "gironde-bordeaux-approach",
+      "kind": "CoastalConvoy",
+      "faction": "Axis",
+      "minDepthM": 15,
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": ["cruiser-admiral-scheer", "battleship-bismarck"],
+      "loop": false,
+      "harbourApproach": true,
+      "waypoints": [
+        { "eastM": -54000.0, "northM": -408000.0, "maxSpeedMs": 7.5, "channelWidthM": 3000 },
+        { "eastM": -82000.0, "northM": -412000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
+        { "eastM": -120000.0, "northM": -416000.0, "maxSpeedMs": 9.0, "channelWidthM": 5000 }
+      ]
+    },
+    {
+      "laneId": 2009,
+      "id": "biscay-deep-sea-sweep",
+      "kind": "NavalPatrol",
+      "faction": "Axis",
+      "minDepthM": 40,
+      "activeFrom": "1940-07-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": ["battleship-bismarck", "cruiser-admiral-scheer"],
+      "loop": false,
+      "waypoints": [
+        { "eastM": -370000.0, "northM": -195000.0, "maxSpeedMs": 10.5, "channelWidthM": 8000 },
+        { "eastM": -315000.0, "northM": -295000.0, "maxSpeedMs": 10.5, "channelWidthM": 8000 },
+        { "eastM": -235000.0, "northM": -385000.0, "maxSpeedMs": 10.5, "channelWidthM": 8000 },
+        { "eastM": -165000.0, "northM": -445000.0, "maxSpeedMs": 10.5, "channelWidthM": 8000 }
       ]
     },
     {

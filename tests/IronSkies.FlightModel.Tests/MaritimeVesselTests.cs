@@ -36,10 +36,10 @@ public class MaritimeVesselTests
     private static MaritimeVesselCatalog LoadCatalog() => MaritimeVesselCatalog.LoadFromFile(VesselsJsonPath());
 
     [Fact]
-    public void Catalog_LoadsAllSixteenArchetypes_AndFiltersByMissionDateAndFaction()
+    public void Catalog_LoadsAllTwentyTwoArchetypes_AndFiltersByMissionDateAndFaction()
     {
         MaritimeVesselCatalog catalog = LoadCatalog();
-        Assert.Equal(16, catalog.Count);
+        Assert.Equal(22, catalog.Count);
 
         string[] expectedIds =
         {
@@ -47,6 +47,8 @@ public class MaritimeVesselTests
             "e-boat", "mtb-mgb", "vorpostenboot", "freighter", "oil-tanker",
             "corvette", "destroyer", "light-cruiser",
             "type-viic-uboat", "type-ixc-uboat", "rn-s-class-sub",
+            "hms-tiger", "hms-revenge", "allied-battleship", "uss-nc-battleship",
+            "cruiser-admiral-scheer", "battleship-bismarck",
         };
         foreach (string id in expectedIds)
         {
@@ -73,6 +75,29 @@ public class MaritimeVesselTests
         Assert.Contains("qf-4in", catalog.GetRequired("destroyer").DeckAaaMountIds);
         Assert.Equal("Admiralty V-Class Destroyer", catalog.GetRequired("destroyer").DisplayName);
         Assert.Equal("res://assets/vehicles/vessels/destroyer-v-class.glb", catalog.GetRequired("destroyer").ModelPath);
+
+        (string Id, string Glb, double Loa, double Beam, double Draft, double Freeboard, VesselFaction Faction, string Nation)[] capitals =
+        [
+            ("hms-tiger", "res://assets/vehicles/vessels/hms-tiger.glb", 214.6, 27.6, 8.7, 7.2, VesselFaction.Allied, "UK"),
+            ("hms-revenge", "res://assets/vehicles/vessels/hms-revenge.glb", 189.1, 27.0, 8.7, 6.8, VesselFaction.Allied, "UK"),
+            ("allied-battleship", "res://assets/vehicles/vessels/allied-battleship.glb", 225.0, 31.4, 9.5, 7.5, VesselFaction.Allied, "UK"),
+            ("uss-nc-battleship", "res://assets/vehicles/vessels/uss-nc-battleship.glb", 222.1, 33.0, 9.6, 7.6, VesselFaction.Allied, "US"),
+            ("cruiser-admiral-scheer", "res://assets/vehicles/vessels/cruiser-admiral-scheer.glb", 186.0, 21.7, 7.3, 6.2, VesselFaction.Axis, "DE"),
+            ("battleship-bismarck", "res://assets/vehicles/vessels/battleship-bismarck.glb", 251.0, 36.0, 9.3, 8.0, VesselFaction.Axis, "DE"),
+        ];
+        foreach (var cap in capitals)
+        {
+            MaritimeVesselSpec spec = catalog.GetRequired(cap.Id);
+            Assert.Equal(cap.Glb, spec.ModelPath);
+            Assert.Equal(cap.Loa, spec.LengthM, 1e-6);
+            Assert.Equal(cap.Beam, spec.BeamM, 1e-6);
+            Assert.Equal(cap.Draft, spec.DraftM, 1e-6);
+            Assert.Equal(cap.Freeboard, spec.FreeboardM, 1e-6);
+            Assert.Equal(cap.Faction, spec.Faction);
+            Assert.Equal(cap.Nation, spec.Nation);
+            Assert.Equal("ammo-depot", spec.HazardProfileId);
+            Assert.NotEmpty(spec.DeckAaaMountIds);
+        }
 
         var earlyDate = new MissionDate(1940, 2, 1);
         var dDayDate = new MissionDate(1944, 6, 6);
