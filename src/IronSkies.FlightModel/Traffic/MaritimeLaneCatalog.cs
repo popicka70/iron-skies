@@ -52,12 +52,28 @@ public sealed class MaritimeLaneCatalog
     private readonly MaritimeLane[] _lanes;
     private readonly MaritimeWaypoint[] _waypoints;
     private readonly double[] _laneLengths;
+    private readonly int[] _laneVesselCounts;
+    private readonly string[][] _laneVesselIds;
+    private readonly bool[] _laneLoops;
 
     public MaritimeLaneCatalog(MaritimeLane[] lanes, MaritimeWaypoint[] waypoints)
+        : this(lanes, waypoints, null, null, null)
+    {
+    }
+
+    public MaritimeLaneCatalog(
+        MaritimeLane[] lanes,
+        MaritimeWaypoint[] waypoints,
+        int[]? laneVesselCounts,
+        string[][]? laneVesselIds,
+        bool[]? laneLoops)
     {
         _lanes = lanes ?? throw new ArgumentNullException(nameof(lanes));
         _waypoints = waypoints ?? throw new ArgumentNullException(nameof(waypoints));
         _laneLengths = new double[_lanes.Length];
+        _laneVesselCounts = new int[_lanes.Length];
+        _laneVesselIds = new string[_lanes.Length][];
+        _laneLoops = new bool[_lanes.Length];
 
         for (int i = 0; i < _lanes.Length; i++)
         {
@@ -67,6 +83,15 @@ public sealed class MaritimeLaneCatalog
                 throw new InvalidDataException($"Maritime lane {lane.LaneId} has invalid waypoint range.");
             }
 
+            bool isLoop = laneLoops is not null && i < laneLoops.Length && laneLoops[i] && lane.WaypointCount > 2;
+            _laneLoops[i] = isLoop;
+            _laneVesselCounts[i] = laneVesselCounts is not null && i < laneVesselCounts.Length && laneVesselCounts[i] > 0
+                ? laneVesselCounts[i]
+                : 1;
+            _laneVesselIds[i] = laneVesselIds is not null && i < laneVesselIds.Length && laneVesselIds[i] is { Length: > 0 } ids
+                ? ids
+                : Array.Empty<string>();
+
             double len = 0.0;
             int start = (int)lane.WaypointStart;
             int end = start + lane.WaypointCount - 1;
@@ -74,6 +99,13 @@ public sealed class MaritimeLaneCatalog
             {
                 double dx = _waypoints[w + 1].EastMeters - _waypoints[w].EastMeters;
                 double dy = _waypoints[w + 1].NorthMeters - _waypoints[w].NorthMeters;
+                len += DeterministicMath.Sqrt(dx * dx + dy * dy);
+            }
+
+            if (isLoop)
+            {
+                double dx = _waypoints[start].EastMeters - _waypoints[end].EastMeters;
+                double dy = _waypoints[start].NorthMeters - _waypoints[end].NorthMeters;
                 len += DeterministicMath.Sqrt(dx * dx + dy * dy);
             }
 
@@ -86,6 +118,9 @@ public sealed class MaritimeLaneCatalog
     public ref readonly MaritimeLane GetLane(int index) => ref _lanes[index];
     public ref readonly MaritimeWaypoint GetWaypoint(int index) => ref _waypoints[index];
     public double LaneLengthMeters(int index) => _laneLengths[index];
+    public int GetLaneVesselCount(int laneIndex) => _laneVesselCounts[laneIndex];
+    public string[] GetLaneVesselIds(int laneIndex) => _laneVesselIds[laneIndex];
+    public bool IsLaneLooping(int laneIndex) => _laneLoops[laneIndex];
 
     public bool IsLaneActive(int index, MissionDate date)
     {
@@ -102,17 +137,49 @@ public sealed class MaritimeLaneCatalog
         out double northMeters,
         out double courseRad,
         out double maxSpeedMs)
+        => SampleLanePosition(laneIndex, progressMeters, reverse: false, out eastMeters, out northMeters, out courseRad, out maxSpeedMs);
+
+    /// <summary>
+    /// Samples position, travel course (<c>0</c> = North, clockwise <c>+</c>), and waypoint speed limit
+    /// along <paramref name="laneIndex"/> at arc-length <paramref name="progressMeters"/> from waypoint 0.
+    /// Zero heap allocations.
+    /// </summary>
+    public void SampleLanePosition(
+        int laneIndex,
+        double progressMeters,
+        bool reverse,
+        out double eastMeters,
+        out double northMeters,
+        out double courseRad,
+        out double maxSpeedMs)
     {
         MaritimeLane lane = _lanes[laneIndex];
         double total = _laneLengths[laneIndex];
-        double remaining = total > 0.0 ? DeterministicMath.Clamp(progressMeters, 0.0, total) : 0.0;
-        int start = (int)lane.WaypointStart;
-        int end = start + lane.WaypointCount - 1;
-
-        for (int w = start; w < end; w++)
+        bool isLoop = _laneLoops[laneIndex];
+        double remaining;
+        if (total <= 0.0)
         {
-            MaritimeWaypoint a = _waypoints[w];
-            MaritimeWaypoint b = _waypoints[w + 1];
+            remaining = 0.0;
+        }
+        else if (isLoop)
+        {
+            remaining = progressMeters - total * DeterministicMath.Floor(progressMeters / total);
+        }
+        else
+        {
+            remaining = DeterministicMath.Clamp(progressMeters, 0.0, total);
+        }
+
+        int start = (int)lane.WaypointStart;
+        int count = lane.WaypointCount;
+        int segCount = isLoop ? count : count - 1;
+
+        for (int s = 0; s < segCount; s++)
+        {
+            int idxA = start + s;
+            int idxB = isLoop && s == count - 1 ? start : start + s + 1;
+            MaritimeWaypoint a = _waypoints[idxA];
+            MaritimeWaypoint b = _waypoints[idxB];
             double dx = b.EastMeters - a.EastMeters;
             double dy = b.NorthMeters - a.NorthMeters;
             double seg = DeterministicMath.Sqrt(dx * dx + dy * dy);
@@ -121,12 +188,12 @@ public sealed class MaritimeLaneCatalog
                 continue;
             }
 
-            if (remaining <= seg || w == end - 1)
+            if (remaining <= seg || s == segCount - 1)
             {
                 double t = DeterministicMath.Clamp(remaining / seg, 0.0, 1.0);
                 eastMeters = a.EastMeters + dx * t;
                 northMeters = a.NorthMeters + dy * t;
-                courseRad = DeterministicMath.Atan2(dx, dy);
+                courseRad = reverse ? DeterministicMath.Atan2(-dx, -dy) : DeterministicMath.Atan2(dx, dy);
                 maxSpeedMs = DeterministicMath.Lerp(a.MaxSpeedMs, b.MaxSpeedMs, t);
                 return;
             }
@@ -134,10 +201,10 @@ public sealed class MaritimeLaneCatalog
             remaining -= seg;
         }
 
-        MaritimeWaypoint last = _waypoints[end];
+        MaritimeWaypoint last = _waypoints[start + count - 1];
         eastMeters = last.EastMeters;
         northMeters = last.NorthMeters;
-        courseRad = 0.0;
+        courseRad = reverse ? DeterministicMath.Pi : 0.0;
         maxSpeedMs = last.MaxSpeedMs;
     }
 
@@ -276,6 +343,9 @@ public sealed class MaritimeLaneCatalog
 
         var lanes = new MaritimeLane[file.Lanes.Length];
         var waypoints = new MaritimeWaypoint[totalWaypoints];
+        var vesselCounts = new int[file.Lanes.Length];
+        var vesselIds = new string[file.Lanes.Length][];
+        var loops = new bool[file.Lanes.Length];
         uint wpCursor = 0;
         for (int i = 0; i < file.Lanes.Length; i++)
         {
@@ -292,6 +362,22 @@ public sealed class MaritimeLaneCatalog
                 ActiveFromPacked: fromPacked,
                 ActiveToPacked: toPacked,
                 NameHash: Fnv1a64(dto.Id ?? string.Empty));
+            vesselCounts[i] = dto.VesselCount > 0 ? dto.VesselCount : 1;
+            loops[i] = dto.Loop;
+            if (dto.VesselIds is { Length: > 0 } rawIds)
+            {
+                var cleaned = new string[rawIds.Length];
+                for (int k = 0; k < rawIds.Length; k++)
+                {
+                    cleaned[k] = rawIds[k]?.Trim() ?? string.Empty;
+                }
+
+                vesselIds[i] = cleaned;
+            }
+            else
+            {
+                vesselIds[i] = Array.Empty<string>();
+            }
 
             for (int w = 0; w < dto.Waypoints.Length; w++)
             {
@@ -304,7 +390,7 @@ public sealed class MaritimeLaneCatalog
             }
         }
 
-        return new MaritimeLaneCatalog(lanes, waypoints);
+        return new MaritimeLaneCatalog(lanes, waypoints, vesselCounts, vesselIds, loops);
     }
 
     private static MaritimeLaneKind ParseKind(string? kind) =>
@@ -355,6 +441,9 @@ internal sealed class MaritimeLaneDto
     public ushort MinDepthM { get; init; }
     public string? ActiveFrom { get; init; }
     public string? ActiveTo { get; init; }
+    public int VesselCount { get; init; } = 1;
+    public string[]? VesselIds { get; init; }
+    public bool Loop { get; init; }
     public MaritimeWaypointDto[]? Waypoints { get; init; }
 }
 
