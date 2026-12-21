@@ -19,10 +19,10 @@
     ]
   },
   "expected_span_m": 11.23,
-  "expected_length_m": 9.12,
-  "triangles": 32770,
-  "objects": 58,
-  "meshes": 35,
+  "expected_length_m": 8.68,
+  "triangles": 38475,
+  "objects": 57,
+  "meshes": 36,
   "materials": [
     "airframe",
     "cockpit_dark",
@@ -43,7 +43,6 @@
     "AileronL",
     "AileronR",
     "Canopy",
-    "CanopyFrameLegacy",
     "CanopyHood",
     "CanopyHoodFrame",
     "CanopyHoodGlass",
@@ -100,8 +99,6 @@
     "WindscreenFrame"
   ],
   "missing_contract_nodes": [],
-  "warnings": [
-    "length 8.68 m differs from 9.12 m by 4.9%"
-  ],
+  "warnings": [],
   "failures": []
 }

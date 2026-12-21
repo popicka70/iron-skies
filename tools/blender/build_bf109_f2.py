@@ -89,6 +89,11 @@ from aircraft_paint import (  # noqa: E402
     bake_atlas_ao,
     textured_objects,
 )
+from hinged_surface import (  # noqa: E402
+    godot_axis,
+    rebuild_trailing_surface,
+    section_leading_edges,
+)
 
 # ---------------------------------------------------------------------------
 # Authoritative dimensions & frame constants
@@ -867,19 +872,19 @@ def build_propeller_and_spinner(
 
 
 # ---------------------------------------------------------------------------
-# Erla-Haube Split Canopy (`Canopy` + `CanopyHood` + `CanopyFrameLegacy`)
+# Authentic Bf 109 F-2 Framed Birdcage Canopy (`Canopy` + `CanopyHood`)
 # ---------------------------------------------------------------------------
 
 
-def build_erla_canopy(
+def build_f2_birdcage_canopy(
     fuse_front: bpy.types.Object,
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
 ) -> None:
-    """Build split clear Erla-Haube canopy aligned to bf109-g6_cockpit.glb."""
+    """Build authentic 1941 Bf 109 F-2 multi-framed birdcage canopy aligned to bf109-f2_cockpit.glb."""
     count = 49
-    # Tight Erla-Haube aligned cleanly to eye (0, -0.05, 0.72) & rear spine (0.854 m)
     fore_y = 0.435
+    mid_y = -0.055
     rear_y = -0.590
     ys_hood = [fore_y + (rear_y - fore_y) * i / 8.0 for i in range(9)]
 
@@ -888,11 +893,10 @@ def build_erla_canopy(
         base = min(FUSELAGE_TOP(y), 0.485) - 0.03
         return canopy_ring(y, width, top, base=base, count=count)
 
-    # 1. Fixed Windscreen (`Canopy`): wider raked armoured pane (~48 deg) + raised quarter-lights + cowl skirts
+    # 1. Fixed Windscreen (`Canopy`): flat raked armoured pane + triangular lower quarter-lights
     fore_ring = _section(fore_y)
     w_foot = min(fore_ring, key=lambda p: abs(p[0] - (-0.168)))
     e_foot = min(fore_ring, key=lambda p: abs(p[0] - (+0.168)))
-    # Lower foot seated onto FuselageFront cowl arch (Z = 0.625 at Y = 0.658 -> ~48 deg rake to Z = 0.858)
     cowl_z_foot = 0.625
     c_bl = (-0.195, 0.658, cowl_z_foot)
     c_br = (0.195, 0.658, cowl_z_foot)
@@ -916,19 +920,34 @@ def build_erla_canopy(
 
     canopy_obj = mesh_object("Canopy", wind_verts, wind_faces, exterior, mats["glass"], smooth=False)
 
-    # Windscreen frame bars & cowl/sill sealing skirts (parented to Canopy so hidden in cockpit view)
+    # Heavy riveted F-2 windscreen frame, external armoured pane framing, triangular lower quarter-light
+    # divider bars, sliding vent bars, cowl/sill skirts & rear fixed turtledeck frame (parented to Canopy)
     wf_parts = []
     wf_corners = [c_bl, c_br, c_tr, c_tl]
     for i in range(4):
-        wf_parts.append(cylinder_between(f"WindFrame_{i}", wf_corners[i], wf_corners[(i + 1) % 4], 0.014, exterior, mats["airframe"], vertices=10))
+        wf_parts.append(cylinder_between(f"WindFrame_{i}", wf_corners[i], wf_corners[(i + 1) % 4], 0.016, exterior, mats["airframe"], vertices=10))
+    # External bolt-on 60 mm Panzerglas perimeter bezel proud of main windscreen glass
+    pane_n = (Vector(c_br) - Vector(c_bl)).cross(Vector(c_tl) - Vector(c_bl)).normalized()
+    if pane_n.y < 0:
+        pane_n = -pane_n
+    ext_armour = [tuple(Vector(p) + pane_n * 0.012) for p in wf_corners]
+    for i in range(4):
+        wf_parts.append(cylinder_between(f"ExtArmourBar_{i}", ext_armour[i], ext_armour[(i + 1) % 4], 0.010, exterior, mats["airframe"], vertices=10))
     for side in (-1, 1):
         sill = fore_ring[0] if side > 0 else fore_ring[-1]
         sill_fwd = (side * 0.348, 0.645, 0.485)
         foot = c_br if side > 0 else c_bl
         shoulder = c_tr if side > 0 else c_tl
-        wf_parts.append(cylinder_between(f"WindQuarterFoot_{side:+.0f}", foot, sill_fwd, 0.014, exterior, mats["airframe"], vertices=10))
-        wf_parts.append(cylinder_between(f"WindQuarterSill_{side:+.0f}", sill_fwd, sill, 0.015, exterior, mats["airframe"], vertices=10))
-        wf_parts.append(cylinder_between(f"WindQuarterPost_{side:+.0f}", sill, shoulder, 0.013, exterior, mats["airframe"], vertices=10))
+        # Authentic Bf 109 F-2 triangular forward lower quarter-light post splitting side pane
+        tri_sill = (side * 0.348, 0.555, 0.472)
+        wf_parts.append(cylinder_between(f"WindQuarterFoot_{side:+.0f}", foot, sill_fwd, 0.015, exterior, mats["airframe"], vertices=10))
+        wf_parts.append(cylinder_between(f"WindQuarterTriBar_{side:+.0f}", foot, tri_sill, 0.012, exterior, mats["airframe"], vertices=10))
+        # Clear-vision sliding vent bar across lower main quarter pane
+        vent_fwd = tuple(Vector(foot).lerp(Vector(tri_sill), 0.45))
+        vent_aft = (sill[0] * 0.94, sill[1], sill[2] + 0.105)
+        wf_parts.append(cylinder_between(f"WindVentBar_{side:+.0f}", vent_fwd, vent_aft, 0.008, exterior, mats["airframe"], vertices=8))
+        wf_parts.append(cylinder_between(f"WindQuarterSill_{side:+.0f}", sill_fwd, sill, 0.016, exterior, mats["airframe"], vertices=10))
+        wf_parts.append(cylinder_between(f"WindQuarterPost_{side:+.0f}", sill, shoulder, 0.015, exterior, mats["airframe"], vertices=10))
         rear_sill = _section(rear_y)[0 if side > 0 else -1]
         wf_parts.append(loft(
             f"WindCowlSkirt_{side:+.0f}",
@@ -938,11 +957,12 @@ def build_erla_canopy(
             ],
             exterior, mats["airframe"], cap_start=True, cap_end=True,
         ))
-        wf_parts.append(cylinder_between(f"WindSillSkirt_{side:+.0f}", (side * 0.352, 0.645, 0.436), (sill[0], sill[1], 0.438), 0.014, exterior, mats["airframe"], vertices=10))
+        wf_parts.append(cylinder_between(f"WindSillSkirt_{side:+.0f}", (side * 0.352, 0.645, 0.436), (sill[0], sill[1], 0.438), 0.015, exterior, mats["airframe"], vertices=10))
         wf_parts.append(cylinder_between(f"HoodSillSkirt_{side:+.0f}", (sill[0], sill[1], 0.438), (rear_sill[0], rear_sill[1], 0.455), 0.016, exterior, mats["airframe"], vertices=10))
-    # Rear fixed deck behind Erla hood (Y in [-0.675, -0.590]) closing flush onto FuselageRear spine (0.854 m)
+
+    # Rear fixed deck behind birdcage hood (Y in [-0.675, -0.590]) closing flush onto FuselageRear spine
     rear_ring = _section(rear_y)
-    wf_parts.append(clean_tube("CanopyRearArch", rear_ring, 0.014, exterior, mats["airframe"], resolution=1))
+    wf_parts.append(clean_tube("CanopyRearArch", rear_ring, 0.015, exterior, mats["airframe"], resolution=1))
     rear_deck_end = [(x * 0.96, -0.675, min(z, 0.854)) for x, _, z in rear_ring]
     deck_loft = loft("CanopyRearDeck", [rear_ring, rear_deck_end], exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=36.0)
     wf_parts.append(deck_loft)
@@ -950,7 +970,7 @@ def build_erla_canopy(
     wind_frame_mesh = join_meshes("WindscreenFrame", wf_parts, exterior)
     repivot_and_parent(wind_frame_mesh, Vector((0.0, 0.0, 0.0)), canopy_obj)
 
-    # 2. Hinged Erla-Haube Canopy Hood (`CanopyHood` -> `CanopyHoodGlass` + `CanopyHoodFrame`)
+    # 2. Side-Hinged Bf 109 F-2 Birdcage Hood (`CanopyHood` -> `CanopyHoodGlass` + `CanopyHoodFrame`)
     hood_hinge_pt = Vector((fore_ring[0][0], 0.0, fore_ring[0][2]))
     canopy_hood = empty("CanopyHood", hood_hinge_pt, exterior)
     parent_keep(canopy_hood, canopy_obj)
@@ -963,27 +983,47 @@ def build_erla_canopy(
         for j in range(count - 1)
     ]
     hood_glass = mesh_object("CanopyHoodGlass", hood_verts, hood_faces, exterior, mats["glass"], smooth=True, split_angle_deg=28.0)
+    repivot_and_parent(hood_glass, hood_hinge_pt, canopy_hood)
 
-    # Armored glass headrest ("Galland-Panzer") inside hood
-    galland_corners = [(-0.125, -0.486, 0.637), (0.125, -0.486, 0.637), (0.098, -0.523, 0.817), (-0.098, -0.523, 0.817)]
-    galland_pane = mesh_object("ArmourHeadGlass", galland_corners, [(0, 1, 2, 3)], exterior, mats["glass"], smooth=False)
-    hood_glass_joined = join_meshes("CanopyHoodGlass", [hood_glass, galland_pane], exterior)
-    repivot_and_parent(hood_glass_joined, hood_hinge_pt, canopy_hood)
-
-    # Erla hood framing: straight front bow, rear bow, sill rails, starboard hinge bearings, Galland-Panzer carrier + armour head-plate
+    # Authentic Bf 109 F-2 birdcage steel framing:
+    # - Heavy front arch bow, signature transverse mid-hood cross-rib, heavy rear arch bow
+    # - Twin longitudinal upper roof-shoulder rails (port & starboard) creating the rectangular birdcage panes
+    # - Lower sill rails, 3 starboard external barrel hinges
+    # - Solid 8 mm RLM 66 curved steel head & shoulder armour plate (NO transparent G-6 Galland Panzer glass!)
     hf_parts = []
-    hf_parts.append(clean_tube("ErlaForeBow", _section(fore_y), 0.014, exterior, mats["airframe"], resolution=1))
-    hf_parts.append(clean_tube("ErlaRearBow", _section(rear_y), 0.011, exterior, mats["airframe"], resolution=1))
-    for side in (-1.0, 1.0):
-        idx = 0 if side > 0 else -1
-        pts = [r[idx] for r in hood_rings]
-        hf_parts.append(clean_tube(f"ErlaSill_{side:+.0f}", pts, 0.014, exterior, mats["airframe"], resolution=1))
+    hf_parts.append(clean_tube("BirdcageForeBow", _section(fore_y), 0.015, exterior, mats["airframe"], resolution=1))
+    hf_parts.append(clean_tube("BirdcageMidArch", _section(mid_y), 0.014, exterior, mats["airframe"], resolution=1))
+    hf_parts.append(clean_tube("BirdcageRearBow", _section(rear_y), 0.014, exterior, mats["airframe"], resolution=1))
+
+    # Find exact roof-shoulder corner index on starboard & port halves
+    half_n = (count + 1) // 2
+    corner_idx_r = min(range(half_n), key=lambda k: abs(fore_ring[k][0] - 0.56 * fore_ring[0][0]))
+    corner_idx_l = (count - 1) - corner_idx_r
+    for side, s_idx, c_idx in ((1.0, 0, corner_idx_r), (-1.0, -1, corner_idx_l)):
+        sill_pts = [r[s_idx] for r in hood_rings]
+        hf_parts.append(clean_tube(f"BirdcageSill_{side:+.0f}", sill_pts, 0.015, exterior, mats["airframe"], resolution=1))
+        roof_rail_pts = [r[c_idx] for r in hood_rings]
+        hf_parts.append(clean_tube(f"BirdcageRoofRail_{side:+.0f}", roof_rail_pts, 0.013, exterior, mats["airframe"], resolution=1))
+        # Short vertical stiffener gusset at mid-arch sill junction
+        mid_ring = _section(mid_y)
+        hf_parts.append(cylinder_between(
+            f"BirdcageMidGusset_{side:+.0f}",
+            mid_ring[s_idx],
+            mid_ring[c_idx],
+            0.013,
+            exterior,
+            mats["airframe"],
+            vertices=10,
+        ))
+
     for hy in (-0.43, -0.17, 0.095):
         hx, _, hz = _section(hy)[0]
         hf_parts.append(cylinder_between(f"HoodHinge_{hy:+.2f}", (hx + 0.006, hy - 0.025, hz), (hx + 0.006, hy + 0.025, hz), 0.012, exterior, mats["airframe"], vertices=10))
-    for i in range(4):
-        hf_parts.append(cylinder_between(f"GallandFrame_{i}", galland_corners[i], galland_corners[(i + 1) % 4], 0.013, exterior, mats["airframe"], vertices=10))
-    hf_parts.append(box("HeadArmourPlate", (0.0, -0.515, 0.51), (0.34, 0.025, 0.26), exterior, mats["airframe"], rotation=(math.radians(10.0), 0.0, 0.0)))
+
+    # Solid 8 mm curved steel head & shoulder armour plate bolted inside rear birdcage hoop
+    hf_parts.append(box("HeadArmourLowerPlate", (0.0, -0.510, 0.520), (0.35, 0.022, 0.25), exterior, mats["airframe"], rotation=(math.radians(10.0), 0.0, 0.0)))
+    hf_parts.append(box("HeadArmourUpperSteel", (0.0, -0.502, 0.725), (0.25, 0.018, 0.19), exterior, mats["airframe"], rotation=(math.radians(11.0), 0.0, 0.0)))
+    hf_parts.append(box("HeadArmourTopCap", (0.0, -0.520, 0.818), (0.19, 0.040, 0.018), exterior, mats["airframe"]))
 
     hood_frame = join_meshes("CanopyHoodFrame", hf_parts, exterior)
     repivot_and_parent(hood_frame, hood_hinge_pt, canopy_hood)
@@ -1461,31 +1501,129 @@ def main() -> None:
     wing_obj = build_mesh_obj("Wing", wing_isl["verts"], wing_isl["faces"], exterior, mats["airframe"], split_angle_deg=36.0)
     well_hw_parts, bulge_af_parts = carve_and_build_wheel_wells(wing_obj, mats, exterior)
 
-    # --- Flaps & Ailerons (leading-edge pivots + clean surface refinement) ---
+    # --- Flaps & Ailerons (exact straight-hinge rebuild + sealed wing coves -> 0 tip notch & 0 LE tear!) ---
     ailerons.sort(key=lambda d: d["ctr"].x)
     flaps.sort(key=lambda d: d["ctr"].x)
-    for idx, sfx in ((0, "L"), (1, "R")):
-        refine_wing_surface(f"Aileron{sfx}", ailerons[idx]["verts"], ailerons[idx]["faces"], mats["airframe"], exterior)
-        refine_wing_surface(f"Flap{sfx}", flaps[idx]["verts"], flaps[idx]["faces"], mats["airframe"], exterior)
+    wing_env = build_mesh_obj("WingEnvTmp", wing_isl["verts"], wing_isl["faces"], exterior, mats["airframe"], split_angle_deg=180.0)
+    cove_af_parts: list[bpy.types.Object] = []
+    kin_report: dict[str, dict] = {}
 
-    # --- Tailplanes, Elevators & Rudder ---
+    for idx, sfx, side in ((0, "L", -1.0), (1, "R", 1.0)):
+        env_ail = build_mesh_obj(f"EnvAilTmp_{sfx}", ailerons[idx]["verts"], ailerons[idx]["faces"], exterior, mats["airframe"], split_angle_deg=180.0)
+        xs_a = [abs(v.x) for v in ailerons[idx]["verts"]]
+        x_root, x_tip = min(xs_a), max(xs_a)
+        s0 = x_root + 0.04 * (x_tip - x_root)
+        s1 = x_root + 0.96 * (x_tip - x_root)
+        le0, le1 = section_leading_edges([env_ail], [side * s0, side * s1])
+        slope = (le1 - le0) / (s1 - s0)
+        res_a = rebuild_trailing_surface(
+            f"Aileron{sfx}",
+            side,
+            x_root,
+            x_tip,
+            le0 + slope * (x_root - s0),
+            le0 + slope * (x_tip - s0),
+            [wing_obj],
+            [wing_env, env_ail],
+            exterior,
+            mats["airframe"],
+            cove_name=f"WingCoveAil{sfx}",
+            gap=0.008,
+            end_gap=0.008,
+            n_span=16,
+            n_chord=9,
+            envelope_min_nz=0.25,
+        )
+        cove_af_parts.append(res_a.cove)
+        kin_report[f"Aileron{sfx}"] = {
+            "godot_axis": godot_axis(res_a.axis),
+            "pivot_blender": [round(v, 4) for v in res_a.pivot],
+            "pivot_godot": [round(res_a.pivot.x, 4), round(res_a.pivot.z, 4), round(-res_a.pivot.y, 4)],
+        }
+        bpy.data.objects.remove(env_ail, do_unlink=True)
+
+        env_flp = build_mesh_obj(f"EnvFlpTmp_{sfx}", flaps[idx]["verts"], flaps[idx]["faces"], exterior, mats["airframe"], split_angle_deg=180.0)
+        xs_f = [abs(v.x) for v in flaps[idx]["verts"]]
+        fx_root, fx_tip = min(xs_f), max(xs_f)
+        fs0 = fx_root + 0.04 * (fx_tip - fx_root)
+        fs1 = fx_root + 0.96 * (fx_tip - fx_root)
+        fle0, fle1 = section_leading_edges([env_flp], [side * fs0, side * fs1])
+        fslope = (fle1 - fle0) / (fs1 - fs0)
+        res_f = rebuild_trailing_surface(
+            f"Flap{sfx}",
+            side,
+            fx_root,
+            fx_tip,
+            fle0 + fslope * (fx_root - fs0),
+            fle0 + fslope * (fx_tip - fs0),
+            [wing_obj],
+            [wing_env, env_flp],
+            exterior,
+            mats["airframe"],
+            cove_name=f"WingCoveFlap{sfx}",
+            gap=0.008,
+            end_gap=0.008,
+            n_span=14,
+            n_chord=8,
+            envelope_min_nz=0.25,
+        )
+        cove_af_parts.append(res_f.cove)
+        kin_report[f"Flap{sfx}"] = {
+            "godot_axis": godot_axis(res_f.axis),
+            "pivot_blender": [round(v, 4) for v in res_f.pivot],
+            "pivot_godot": [round(res_f.pivot.x, 4), round(res_f.pivot.z, 4), round(-res_f.pivot.y, 4)],
+        }
+        bpy.data.objects.remove(env_flp, do_unlink=True)
+
+    bpy.data.objects.remove(wing_env, do_unlink=True)
+
+    # --- Tailplanes, Elevators & Rudder (exact spar/sternpost hinge pivots, NEVER horn tips!) ---
     tp_objs = [
         build_mesh_obj(f"Tailplane_{i}", tp["verts"], tp["faces"], exterior, mats["airframe"], split_angle_deg=34.0)
         for i, tp in enumerate(tailplanes)
     ]
     elevators.sort(key=lambda d: d["ctr"].x)
-    for idx, sfx in ((0, "L"), (1, "R")):
+    for idx, sfx, side in ((0, "L", -1.0), (1, "R", 1.0)):
         el = elevators[idx]
-        build_mesh_obj(f"Elevator{sfx}", el["verts"], el["faces"], exterior, mats["airframe"], pivot=fit_leading_edge_pivot(el["verts"]), split_angle_deg=32.0)
+        # Measure exact straight spar hinge line from inboard LE (|x| in [0.10, 1.15]), ignoring outer horn balance
+        inb = [v for v in el["verts"] if 0.10 <= abs(v.x) <= 1.15]
+        y_hinge = max(v.y for v in inb)
+        le_pts = [v for v in inb if v.y >= y_hinge - 0.020]
+        z_hinge = sum(v.z for v in le_pts) / max(1, len(le_pts))
+        x_mid = 0.5 * (min(v.x for v in el["verts"]) + max(v.x for v in el["verts"]))
+        el_piv = Vector((x_mid, y_hinge, z_hinge))
+        el_body = build_mesh_obj(f"ElevatorBody{sfx}", el["verts"], el["faces"], exterior, mats["airframe"], split_angle_deg=32.0)
+        el_nose = cylinder_between(
+            f"ElevatorNose{sfx}",
+            (side * 0.05, y_hinge, z_hinge),
+            (side * 1.16, y_hinge, z_hinge),
+            0.021,
+            exterior,
+            mats["airframe"],
+            vertices=14,
+        )
+        el_obj = join_meshes(f"Elevator{sfx}", [el_body, el_nose], exterior)
+        bpy.context.view_layer.update()
+        el_obj.data.transform(Matrix.Translation(-el_piv) @ el_obj.matrix_world)
+        el_obj.matrix_world = Matrix.Translation(el_piv)
+        kin_report[f"Elevator{sfx}"] = {
+            "godot_axis": (1.0, 0.0, 0.0),
+            "pivot_blender": [round(v, 4) for v in el_piv],
+            "pivot_godot": [round(el_piv.x, 4), round(el_piv.z, 4), round(-el_piv.y, 4)],
+        }
 
-    # Rudder + TailCone (gently thicken forward rudder post to +-0.028 m so it mates cleanly with Fin)
-    rud_pivot = Vector((0.0, -4.705, 0.86))
+    # Rudder + TailCone pivoted directly on vertical sternpost (measured below top horn balance)
+    post_pts = [v for v in rudder_isl["verts"] if 0.30 <= v.z <= 1.25]
+    rud_hinge_y = max(v.y for v in post_pts)
+    rud_z_mid = 0.5 * (min(v.z for v in rudder_isl["verts"]) + max(v.z for v in rudder_isl["verts"]))
+    rud_pivot = Vector((0.0, rud_hinge_y, rud_z_mid))
     rud_verts_thick = []
     for v in rudder_isl["verts"]:
-        f_le = max(0.0, min(1.0, (v.y - (-5.32)) / ((-4.705) - (-5.32))))
+        f_le = max(0.0, min(1.0, (v.y - (-5.32)) / (rud_hinge_y - (-5.32))))
         rud_verts_thick.append(Vector((v.x * (1.0 + 1.45 * f_le), v.y, v.z)))
     rud_parts = [
         build_mesh_obj("RudderBody", rud_verts_thick, rudder_isl["faces"], exterior, mats["airframe"], split_angle_deg=34.0),
+        cylinder_between("RudderSternpostNose", (0.0, rud_hinge_y, 0.24), (0.0, rud_hinge_y, 1.32), 0.022, exterior, mats["airframe"], vertices=14),
     ]
     if tail_cone_isl is not None:
         rud_parts.append(build_mesh_obj("TailCone", tail_cone_isl["verts"], tail_cone_isl["faces"], exterior, mats["airframe"], split_angle_deg=34.0))
@@ -1494,6 +1632,12 @@ def main() -> None:
     bpy.context.view_layer.update()
     rudder_obj.data.transform(Matrix.Translation(-rud_pivot) @ rudder_obj.matrix_world)
     rudder_obj.matrix_world = Matrix.Translation(rud_pivot)
+    kin_report["Rudder"] = {
+        "godot_axis": (0.0, 1.0, 0.0),
+        "pivot_blender": [round(v, 4) for v in rud_pivot],
+        "pivot_godot": [round(rud_pivot.x, 4), round(rud_pivot.z, 4), round(-rud_pivot.y, 4)],
+    }
+    print("[bf109-f2] calibrated hinges:", kin_report)
 
     # --- G-6 MG 131 Beulen + Blast Troughs + Gun Barrels ---
     beulen_af, guns_hw = [], []  # Bf 109 F-2 has clean cowling (MG 17s flush, no G-6 MG 131 Beulen)
@@ -1541,7 +1685,7 @@ def main() -> None:
 
     # --- Exterior Static & Hardware Joins ---
     # Join all non-animated airframe-painted static parts into ExteriorStatic
-    static_airframe = [wing_obj, spinner_obj] + tp_objs + bulge_af_parts + beulen_af + scoop_af + oil_af + rad_af
+    static_airframe = [wing_obj, spinner_obj] + cove_af_parts + tp_objs + bulge_af_parts + beulen_af + scoop_af + oil_af + rad_af
     join_meshes("ExteriorStatic", static_airframe, exterior)
 
     # Fine exterior details (slats, pitot L-mast, dorsal antenna mast + wire, nav lights)
@@ -1574,8 +1718,8 @@ def main() -> None:
 
     join_meshes("ExteriorHardware", well_hw_parts + guns_hw + scoop_hw + oil_hw + rad_hw + ex_hw + spinner_hw + extra_hw, exterior)
 
-    # --- Erla-Haube Split Canopy (`Canopy` + `CanopyHood`) + Exterior Cockpit Tub (`CanopyFrameLegacy`) ---
-    build_erla_canopy(fuse_front, mats, exterior)
+    # --- Authentic Bf 109 F-2 Framed Birdcage Canopy (`Canopy` + `CanopyHood`) + Exterior Cockpit Tub ---
+    build_f2_birdcage_canopy(fuse_front, mats, exterior)
     build_exterior_cockpit_legacy(mats, exterior)
 
     # --- Articulated Landing Gear ---
@@ -1585,8 +1729,17 @@ def main() -> None:
     build_fallback_cockpit(cockpit, mats)
     empty("DamageSmokeAnchor", (0.0, 2.00, 0.06), exterior)
 
-    # 3. Shared 4K UV atlas for all airframe-painted meshes + standard UVs for hardware
+    # 3. Triangulate n-gons for clean glTF tangents, then pack shared 4K UV atlas
     painted = textured_objects(collection_objects(exterior), "airframe")
+    for obj in painted:
+        bm_t = bmesh.new()
+        bm_t.from_mesh(obj.data)
+        ngons = [f for f in bm_t.faces if len(f.verts) > 4]
+        if ngons:
+            bmesh.ops.triangulate(bm_t, faces=ngons)
+            bm_t.to_mesh(obj.data)
+            obj.data.update()
+        bm_t.free()
     atlas_unwrap(painted, margin=0.0045)
     others = [
         obj for obj in collection_objects(exterior) + collection_objects(cockpit)

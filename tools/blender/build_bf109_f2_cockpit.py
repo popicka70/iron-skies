@@ -1,11 +1,16 @@
-"""Build the showcase Messerschmitt Bf 109 F-2 Erla cockpit; see spec 0016.
+"""Build the showcase Messerschmitt Bf 109 F-2 birdcage cockpit; see spec 0016.
 
-Refitted directly to the Dec 8 CC BY 4.0 GRIP420-derived exterior geometry
+Refitted directly to the CC BY 4.0 GRIP420-derived Bf 109 F-2 exterior geometry
 (`bf109-f2_lod0.glb`: `Canopy`, `CanopyHoodGlass`, `FuselageFront`,
-`FuselageCenter`, `FuselageRear`) so the Erla Haube glazing, angular armoured
-windscreen, forward cowl deck, aft turtledeck, and lower tub close cleanly
-with zero exterior clipping while preserving every live node and material
-contract expected by `FighterCockpit.cs` and `tools/cockpit_smoke_test.sh`.
+`FuselageCenter`, `FuselageRear`) with authentic 1941 Friedrich details:
+- Multi-framed birdcage canopy with triangular lower windscreen quarter-lights,
+  transverse mid-hood steel arch rib, and longitudinal roof-shoulder mullions
+- Authentic 1941 RLM 02 Grau lower tub/floor/seat/ribs + RLM 66 Schwarzgrau
+  instrument panel, coaming, birdcage framing, and solid 8 mm steel head armour
+- Heavier Revi C/12D (Fl. 52950) gunsight body with vertical rear lamp cylinder,
+  starboard dimming rheostat, smoked sun-filter, and centered collimated reticle
+- DB 601N boost (1.42 ata redline) & RPM (2600 RPM redline) arcs, SZKK 2
+  (MG 151/15 + 2x MG 17), FuG 7a radio, and 400 L C3 fuel placards.
 
 100% original geometry & procedural textures (Protected ADR-0015).
 """
@@ -103,8 +108,10 @@ BF109_DIALS: dict[str, tuple] = {
 
 BF109_ARCS: dict[str, list[tuple[float, float, tuple[int, int, int]]]] = {
     "Airspeed": [(118, 150, (196, 46, 36))],
-    "Rpm": [(-25, 45, (64, 154, 72)), (45, 72, (206, 162, 52)), (72, 135, (196, 46, 36))],
-    "Boost": [(23, 52, (206, 162, 52)), (52, 135, (196, 46, 36))],
+    # DB 601N: 1800-2300 RPM green cruise, 2300-2600 RPM yellow climb/combat, >2600 RPM redline
+    "Rpm": [(-18, 27, (64, 154, 72)), (27, 54, (206, 162, 52)), (54, 135, (196, 46, 36))],
+    # DB 601N: 1.35 ata (+34 deg) climb, 1.42 ata (+50 deg) Start-/Notleistung redline
+    "Boost": [(34, 50, (206, 162, 52)), (50, 135, (196, 46, 36))],
     "Coolant": [(-27, 48, (64, 154, 72)), (48, 81, (206, 162, 52)), (81, 135, (196, 46, 36))],
     "OilTemp": [(68, 95, (206, 162, 52)), (95, 135, (196, 46, 36))],
     "Fuel": [(-135, -88, (196, 46, 36))],
@@ -128,7 +135,7 @@ FL_CODES: dict[str, str] = {
 
 # Wide-aspect & rectangular German placards: (line1, line2, aspect_w_over_h, style)
 BF109_PLACARDS: dict[str, tuple[str, str, float, str]] = {
-    "Szkk": ("SZKK 3", "MG 151/15 · 2× MG 17", 4.2, "dark"),
+    "Szkk": ("SZKK 2", "MG 151/15 · 2× MG 17", 4.2, "dark"),
     "Gear": ("FAHRWERK", "EIN   /   AUS", 4.0, "dark"),
     "Fl52955": ("REVI C/12D", "Fl. 52950", 2.4, "dark"),
     "Trim": ("HÖHENFLOSSE", "KOPF  /  SCHWANZ", 3.8, "dark"),
@@ -136,12 +143,12 @@ BF109_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Power": ("GASHEBEL", "LEERLAUF  /  VOLL", 4.08, "dark"),
     "Radiator": ("KÜHLERKLAPPEN", "AUF   /   ZU", 3.82, "dark"),
     "Electrical": ("BORDNETZ", "SELBSTSCHALTER", 8.33, "dark"),
-    "Radio": ("FuG 16 ZY", "FERN  /  NAH  /  Y", 6.25, "dark"),
-    "FuelLine": ("KRAFTSTOFF-SCHAUGLAS", "400 LITER  B4", 5.08, "yellow"),
+    "Radio": ("FuG 7a", "FUNKGERÄT · E / S", 6.25, "dark"),
+    "FuelLine": ("KRAFTSTOFF-SCHAUGLAS", "400 LITER  C3", 5.08, "yellow"),
     "OxygenValve": ("HÖHENATEMGERÄT", "SAUERSTOFF  AUF/ZU", 4.0, "blue"),
     "Magneto": ("ZÜNDUNG", "0 · M1 · M2 · M1+2", 3.4, "dark"),
     "Zsk244": ("ZSK 244 A", "m.V. · o.V. · STURZ · WAAGR.", 4.38, "dark"),
-    "Cannon": ("15 mm MG 151/15", "SCHUSSBEREIT", 3.17, "dark"),
+    "Cannon": ("BF 109 F-2 · DB 601 N", "15 mm MG 151/15", 3.17, "dark"),
     "Kabinenabwurf": ("KABINENABWURF", "HEBEL ZIEHEN", 3.9, "red"),
     "Emergency": ("NOTAUSFAHREN", "FAHRWERK / KLAPPEN", 3.82, "red"),
     "Reststand": ("RESTSTANDWARNLAMPE", "10 MIN FLUGZEIT", 3.47, "dark"),
@@ -231,6 +238,9 @@ def generate_bf109_atlas(path: str) -> None:
         # Operational colour arcs (red/yellow/green)
         for a0, a1, col in BF109_ARCS.get(name, ()):
             draw.arc((c - 228, c - 228, c + 228, c + 228), a0 - 90, a1 - 90, fill=col, width=9)
+        if name == "Boost":
+            # Crisp red DB 601N 1.42 ata Start-/Notleistung limit marker tick (+49.5 deg)
+            draw.line((dial_pt(49.5, 228), dial_pt(49.5, 184)), fill=(214, 52, 40), width=8)
 
         for j, (mark, angle) in enumerate(zip(marks, angles)):
             draw.line((dial_pt(angle, 224), dial_pt(angle, 190)), fill=ink, width=7)
@@ -400,16 +410,17 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     crinkle_orm[..., 1] = np.clip(174 + crinkle_h * 32, 130, 225)  # roughness ~0.68
     crinkle_orm[..., 2] = 18  # metallic ~0.07
 
-    # 2. RLM 66 Sprayed Lacquer Painted Sheet Metal (tub/sidewalls)
+    # 2. Authentic 1941 RLM 02 Grau Sprayed Lacquer Sheet Metal (lower tub, floor, sidewall ribs, seat)
+    #    Distinguishes the 1941 Bf 109 F-2 RLM 02/66 transition from all-RLM-66 late-war G-6/K-4!
     metal_h = 0.25 * _tile_noise(128) + 0.45 * _tile_noise(32) + 0.30 * _tile_noise(12)
     metal_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    metal_albedo[..., 0] = np.clip(50 + metal_h * 18, 30, 74)
-    metal_albedo[..., 1] = np.clip(55 + metal_h * 18, 34, 78)
-    metal_albedo[..., 2] = np.clip(60 + metal_h * 20, 38, 84)
+    metal_albedo[..., 0] = np.clip(106 + metal_h * 22, 74, 138)
+    metal_albedo[..., 1] = np.clip(112 + metal_h * 22, 78, 144)
+    metal_albedo[..., 2] = np.clip(95 + metal_h * 20, 64, 124)
     metal_nrm = _height_to_normal(metal_h, 1.35)
     metal_orm = np.zeros((n, n, 3), dtype=np.uint8)
     metal_orm[..., 0] = 255
-    metal_orm[..., 1] = np.clip(146 + metal_h * 28, 108, 195)  # roughness ~0.57
+    metal_orm[..., 1] = np.clip(134 + metal_h * 28, 98, 182)  # satin RLM 02 roughness ~0.52
     metal_orm[..., 2] = 36  # metallic ~0.14
 
     # 3. RLM 66 Frame / Hardware Satin Painted Alloy (#373d42)
@@ -569,7 +580,7 @@ class Bf109ShowcaseCockpit:
         # cockpit_geometry.toml globs (*Crackle*, *Blind*, *Frame*).
         panel_mat = image_material("Bf109PanelCrackle", crinkle_alb, crinkle_nrm, uv_scale=4.2, orm_path=crinkle_orm)
         blind_mat = image_material("Bf109BlindCrackle", crinkle_alb, crinkle_nrm, uv_scale=4.8, orm_path=crinkle_orm)
-        tub_mat = image_material("Bf109Rlm66Tub", metal_alb, metal_nrm, uv_scale=2.2, orm_path=metal_orm)
+        tub_mat = image_material("Bf109Rlm02Tub", metal_alb, metal_nrm, uv_scale=2.2, orm_path=metal_orm)
         frame_mat = image_material("Bf109Rlm66Frame", frame_alb, frame_nrm, uv_scale=3.0, orm_path=frame_orm)
 
         self.mat = {
@@ -1396,18 +1407,18 @@ def build_tub(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         deck_end_pts.append((loc.x * 0.982, -0.660, loc.z - 0.004))
     c.skin("Aft turtledeck bridge", [deck_end_pts, rear_bow_pts], "paint", thickness=0.005, smooth=True)
 
-    # Internal formed transverse wall stiffeners (Spanten) + longitudinal stringers (strictly inset inside tub!)
+    # Internal formed transverse wall stiffeners (Spanten) + longitudinal stringers in RLM 02 (1941 F-2 transition)
     for side in (-1, 1):
         for y in (-.52, -.38, -.23, -.07, .10, .27, .43):
             rib_pts = [(side * tub_wall_x(y, z, inset=0.020), y, z)
                        for z in (0.04, 0.12, 0.21, 0.30, 0.38, 0.422)]
-            c.tube("Formed wall stiffener", rib_pts, .0060, "frame", 3)
+            c.tube("Formed wall stiffener", rib_pts, .0060, "paint", 3)
             for px, _, pz in rib_pts[1::2]:
                 c.rivet("Wall frame rivet", (px - side * .005, y, pz), (-side, 0, 0), .0022, "zinc")
 
         for z in (.380, .292, .178):
             edge = [(side * tub_wall_x(y, z, inset=0.022), y, z) for y in ys[3:-3:2]]
-            c.tube("Wall longeron edge", edge, .0048, "frame", 3)
+            c.tube("Wall longeron edge", edge, .0048, "paint", 3)
             for px, py, pz in edge[::3]:
                 c.rivet("Longeron rivet", (px - side * .0045, py, pz + .004), (-side, 0, 0), .0020, "zinc")
 
@@ -1443,14 +1454,14 @@ def build_tub(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         ]
         c.animated_specs.append((pedal_name, pedal_parts, (px, .458, .205), None))
 
-    # Bucket seat pan, pressed side lips, backrest pressings, cushion & 4-point harness
-    c.box("Seat bucket", (0, -.242, .134), (.392, .346, .082), "frame", .024)
+    # Bucket seat pan, pressed side lips, backrest pressings (RLM 02 on 1941 F-2), cushion & 4-point harness
+    c.box("Seat bucket", (0, -.242, .134), (.392, .346, .082), "paint", .024)
     c.box("Seat cushion pad", (0, -.235, .182), (.312, .272, .034), "leather", .015)
     c.box("Seat back", (0, -.384, .272), (.366, .044, .316), "paint", .018, (.19, 0, 0))
     for x in (-.166, .166):
-        c.box("Pressed seat lip", (x, -.242, .198), (.050, .312, .108), "frame", .018)
+        c.box("Pressed seat lip", (x, -.242, .198), (.050, .312, .108), "paint", .018)
     for x_rib in (-.10, 0.0, .10):
-        c.box("Seat back pressing", (x_rib, -.360, .275), (.022, .014, .230), "frame", .005, (.19, 0, 0))
+        c.box("Seat back pressing", (x_rib, -.360, .275), (.022, .014, .230), "paint", .005, (.19, 0, 0))
     for side in (-1, 1):
         belt = [
             (side * (.107 + .027 * math.sin(math.pi * i / 24)),
@@ -1512,34 +1523,39 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     fuse_bvh = ext["fuselage_bvh"]
 
     front_y = 0.435
+    mid_y = -0.055
     rear_y = -0.590
     fore_bow = sample_hood_ring(front_y, hood_bvh, count=49)
+    mid_bow = sample_hood_ring(mid_y, hood_bvh, count=49)
     rear_bow = sample_hood_ring(rear_y, hood_bvh, count=49)
 
     mid_ys = [rear_y + i * (front_y - rear_y) / 8.0 for i in range(9)]
     hood_rings = [sample_hood_ring(yy, hood_bvh, count=49) for yy in mid_ys]
     glazing = [c.skin("HoodPane", hood_rings, "glass", smooth=True)]
 
-    # Slimmed Erla bow width ~19 mm, depth ~21 mm so quarter-lights open up cleanly
+    # Authentic Bf 109 F-2 birdcage steel arch bows (front, mid transverse cross-rib, rear)
     bow_prof = [
-        (-0.0086, 0.0000), (0.0086, 0.0000),
-        (0.0096, 0.0030), (0.0090, 0.0110),
-        (0.0064, 0.0135), (0.0056, 0.0190),
-        (0.0034, 0.0210), (-0.0034, 0.0210),
-        (-0.0056, 0.0190), (-0.0064, 0.0135),
-        (-0.0090, 0.0110), (-0.0096, 0.0030),
+        (-0.0095, 0.0000), (0.0095, 0.0000),
+        (0.0108, 0.0032), (0.0100, 0.0118),
+        (0.0070, 0.0145), (0.0062, 0.0205),
+        (0.0038, 0.0225), (-0.0038, 0.0225),
+        (-0.0062, 0.0205), (-0.0070, 0.0145),
+        (-0.0100, 0.0118), (-0.0108, 0.0032),
     ]
-    rear_bow_prof = [(u * 0.72, v * 0.76) for u, v in bow_prof]
+    mid_bow_prof = [(u * 0.90, v * 0.90) for u, v in bow_prof]
+    rear_bow_prof = [(u * 0.84, v * 0.84) for u, v in bow_prof]
+    rail_prof = [(u * 0.82, v * 0.82) for u, v in bow_prof]
     seal_prof = [(-0.0022, 0.0000), (0.0022, 0.0000), (0.0022, 0.0032), (-0.0022, 0.0032)]
 
     shadows = []
-    for bow, prof, screw_indices, bow_y in (
-        (fore_bow, bow_prof, (4, 10, 16, 24, 32, 38, 44), front_y),
-        (rear_bow, rear_bow_prof, (9, 24, 39), rear_y),
+    for bow_name, bow, prof, screw_indices, bow_y in (
+        ("Birdcage front bow", fore_bow, bow_prof, (4, 10, 16, 24, 32, 38, 44), front_y),
+        ("Birdcage mid arch", mid_bow, mid_bow_prof, (6, 14, 24, 34, 42), mid_y),
+        ("Birdcage rear bow", rear_bow, rear_bow_prof, (9, 24, 39), rear_y),
     ):
         center = Vector((0.0, bow_y, 0.47))
         c.swept_section(
-            "Straight Erla bow", bow, prof,
+            bow_name, bow, prof,
             lambda p, ctr=center: (ctr - p).normalized(),
             "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7, 8),
         )
@@ -1550,7 +1566,23 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         for idx in screw_indices:
             p = Vector(bow[idx])
             in_n = (center - p).normalized()
-            c.screw(tuple(p + in_n * .021), .0030, tuple(in_n))
+            c.screw(tuple(p + in_n * .020), .0030, tuple(in_n))
+
+    # Twin longitudinal upper roof-shoulder steel birdcage mullions (port & starboard)
+    half_n = 25
+    corner_idx_r = min(range(half_n), key=lambda k: abs(fore_bow[k][0] - 0.56 * fore_bow[0][0]))
+    corner_idx_l = 48 - corner_idx_r
+    for side, c_idx in ((1, corner_idx_r), (-1, corner_idx_l)):
+        rail_pts = [r[c_idx] for r in hood_rings]
+        c.swept_section(
+            "Birdcage roof rail", rail_pts, rail_prof,
+            lambda p, s=side: Vector((-s * 0.65, 0.0, -0.76)).normalized(),
+            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7, 8),
+        )
+        shadows.append(c.tube("Roof rail shadow", rail_pts, .0045, "frame", 3))
+        for p in rail_pts[1:-1:2]:
+            in_n = Vector((-side * 0.65, 0.0, -0.76)).normalized()
+            c.screw(tuple(Vector(p) + in_n * .018), .0026, tuple(in_n))
 
     sill_prof = [
         (-0.011, 0.000), (0.011, 0.000),
@@ -1561,7 +1593,7 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     for i in (0, 48):
         side = 1 if i == 0 else -1
         pts = [r[i] for r in hood_rings]
-        c.swept_section("Erla sill rail", pts, sill_prof,
+        c.swept_section("Birdcage sill rail", pts, sill_prof,
                         lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.50)).normalized(),
                         "frame", split_deg=26.0, flange_mat="flange", flange_edges=(3, 4, 5, 6))
 
@@ -1636,10 +1668,20 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         quarter_parts.append(c.mesh("QuarterPanes", q_verts, q_faces, "glass"))
 
         q_prof = [(-0.010, 0.000), (0.010, 0.000), (0.011, 0.012), (0.007, 0.015), (-0.007, 0.015), (-0.011, 0.012)]
+        tri_prof = [(-0.0075, 0.000), (0.0075, 0.000), (0.008, 0.010), (0.005, 0.013), (-0.005, 0.013), (-0.008, 0.010)]
         in_dir = Vector((-side * 0.85, -0.15, -0.50)).normalized()
         c.swept_section("Windscreen quarter base", [tuple(cb), tuple(sill_fwd)], q_prof,
                         lambda _p, d=in_dir: d, "frame", split_deg=28.0)
         c.swept_section("Windscreen quarter base", [tuple(sill_fwd), tuple(sill_aft)], q_prof,
+                        lambda _p, d=in_dir: d, "frame", split_deg=28.0)
+        # Authentic Bf 109 F-2 triangular lower quarter-light divider bar & sliding vent frame bar
+        tri_sill = snap_to_bvh((side * 0.348, 0.555, 0.472), ws_bvh)
+        c.swept_section("Windscreen quarter tri bar", [tuple(cb), tuple(tri_sill)], tri_prof,
+                        lambda _p, d=in_dir: d, "frame", split_deg=28.0)
+        vent_fwd = snap_to_bvh(cb.lerp(tri_sill, 0.48), ws_bvh)
+        vent_aft = snap_to_bvh((sill_aft.x * 0.94, sill_aft.y, sill_aft.z + 0.105), ws_bvh)
+        c.swept_section("Windscreen vent bar", [tuple(vent_fwd), tuple(vent_aft)],
+                        [(u * 0.72, v * 0.75) for u, v in tri_prof],
                         lambda _p, d=in_dir: d, "frame", split_deg=28.0)
 
         ox_f = fuselage_outer_x(0.645, 0.460, fuse_bvh) - 0.014
@@ -1668,27 +1710,33 @@ def build_canopy(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     sh_obj.data.name = "CabinShadowCanopy"
     c.live.append(sh_obj)
 
-    # Galland-Panzer rear armoured glass + carrier + head-plate + leather headrest
-    back = [(-.125, -.486, .637), (.125, -.486, .637),
-            (.098, -.523, .817), (-.098, -.523, .817)]
-    c.pane("RearArmourPane", back)
-    rear_n = Vector((0.0, 0.98, 0.20)).normalized()
-    rear_prof = [(-0.012, -0.002), (0.012, -0.002), (0.013, 0.012), (0.008, 0.020),
-                 (-0.008, 0.020), (-0.013, 0.012)]
-    for i in range(4):
-        c.swept_section("Rear armour carrier", [back[i], back[(i + 1) % 4]], rear_prof,
-                        lambda _p: rear_n, "frame", split_deg=26.0)
-    for bx, bz in ((-.108, .654), (.108, .654), (.085, .802), (-.085, .802)):
-        c.disk("Galland bolt", (bx, -.482 - (bz - .637) * .20, bz), .0038, .0048, "alloy", 6, (0, 1, 0))
-    c.box("Rear armour centre mount", (0, -.4955, .727), (.222, .016, .016), "frame", .002)
+    # Authentic Bf 109 F-2 solid 8 mm RLM 66 curved steel head & shoulder armour plate bolted inside rear birdcage hoop
+    # (NO transparent G-6 Galland Panzer glass! Keep RearArmourPane tucked flush behind the steel plate for
+    # FighterCockpit.cs Fit.Bf109 contract compatibility.)
+    back_stub = [(-.080, -.514, .650), (.080, -.514, .650),
+                 (.068, -.532, .790), (-.068, -.532, .790)]
+    c.pane("RearArmourPane", back_stub)
+    # Solid curved 8 mm steel head armour shield + riveted side gussets + top lip
+    armour_plate_pts = [
+        (-.145, .625), (.145, .625), (.132, .725), (.106, .815),
+        (0.0, .828), (-.106, .815), (-.132, .725),
+    ]
+    c.plate("F2 steel head armour", armour_plate_pts, -.512, .016, "frame", .005)
+    c.box("F2 head armour brow lip", (0.0, -.516, .822), (.205, .042, .016), "frame", .004)
+    for side in (-1, 1):
+        c.box("F2 head armour flange", (side * .136, -.518, .718), (.020, .036, .185), "frame", .004)
+        for bz in (.648, .720, .792):
+            bx = side * (.126 if bz < .75 else .094)
+            c.disk("Head armour bolt", (bx, -.494, bz), .0042, .0048, "alloy", 6, (0, 1, 0))
+    c.box("Rear armour centre brace", (0, -.502, .640), (.260, .022, .020), "frame", .003)
     c.plate("Rear head-plate", [(-.180, .378), (.180, .378), (.160, .645), (-.160, .645)],
-            -.52, .026, "frame", .007)
-    c.knob_sculpted("Headrest", 0.0, -.484, .614, .073, .024, .035, "leather")
-    c.tube("Headrest welt", [(.072 * math.cos(math.tau * k / 48), -.484, .614 + .034 * math.sin(math.tau * k / 48))
+            -.520, .026, "frame", .007)
+    c.knob_sculpted("Headrest", 0.0, -.482, .614, .073, .024, .035, "leather")
+    c.tube("Headrest welt", [(.072 * math.cos(math.tau * k / 48), -.482, .614 + .034 * math.sin(math.tau * k / 48))
                              for k in range(49)], .0016, "black", 1)
     for xq in (-.030, .030):
-        c.tube("Headrest stitch", [(xq, -.4660, .590), (xq, -.4610, .603), (xq, -.4598, .614),
-                                   (xq, -.4610, .625), (xq, -.4660, .638)], .0009, "black", 1)
+        c.tube("Headrest stitch", [(xq, -.4640, .590), (xq, -.4590, .603), (xq, -.4578, .614),
+                                   (xq, -.4590, .625), (xq, -.4640, .638)], .0009, "black", 1)
 
     for y in (-.43, -.17, .095):
         hx = fuselage_outer_x(y, 0.435, fuse_bvh) - 0.010
@@ -1887,7 +1935,8 @@ def build_panel(c: Bf109ShowcaseCockpit, ext: dict) -> None:
         if obj not in panel_start_objs:
             obj.matrix_world = tilt_mat @ obj.matrix_world
 
-    # Compact Lower-Clamped Revi 16B Reflector Gunsight (built AFTER tilt -> ReflectorPane 0.00 mm eye offset!)
+    # Authentic Revi C/12D (Fl. 52950) Reflector Gunsight (built AFTER tilt -> ReflectorPane 0.00 mm eye offset!)
+    # Heavier cast-box optical body + vertical cylindrical rear lamp housing + starboard knurled rheostat
     c.box("Revi coaming base", (.056, .528, .602), (.078, .084, .016), "frame", .004)
     for bx in (.028, .084):
         c.disk("Revi base bolt", (bx, .488, .606), .004, .005, "alloy", 6)
@@ -1899,21 +1948,26 @@ def build_panel(c: Bf109ShowcaseCockpit, ext: dict) -> None:
     knurled_handwheel(c, "Revi clamp thumbwheel", (.065, .484, .628), (1, 0, 0), .0080, .0024, "black",
                       teeth=18, spokes=0, hub_r=.0065, hub_len=.004)
 
-    # Compact Revi 16B casting + smooth vertical forehead pad (clears -2 deg aim, no aft billboard)
-    revi = c.box("Revi 16 B casting", (0.0, .439, .656), (.062, .078, .054), "black", .012,
-                 (math.radians(-16), 0, 0))
+    # Heavier Revi C/12D cast-box body + vertical cylindrical lamp housing + starboard dimming rheostat
+    revi = c.box("Revi C12D casting", (0.0, .444, .654), (.068, .090, .062), "black", .008,
+                 (math.radians(-12), 0, 0))
     revi.modifiers["Machined edges"].segments = 4
-    for rz in (.642, .652, .662):
-        c.box("Revi cooling rib", (0.0, .439, rz), (.068, .062, .0036), "frame", .001,
-              (math.radians(-16), 0, 0))
-    c.box("Revi crash pad", (0.0, .398, .654), (.058, .016, .054), "leather", .008,
-          (math.radians(-16), 0, 0), smooth=True)
-    for sx in (-.015, .015):
-        c.tube("Revi crash pad seam", [(sx, .3895, .636), (sx, .3935, .654), (sx, .3975, .672)], .0009, "black", 1)
-    c.disk("Revi brightness knob", (-.036, .435, .654), .0085, .009, "brass", 16, (1, 0, 0))
-    c.disk("Revi range knob", (.036, .435, .654), .0085, .009, "steel", 16, (1, 0, 0))
+    # Characteristic Revi C/12D vertical cylindrical rear lamp housing & bayonet base cap
+    c.disk("Revi C12D lamp cylinder", (0.0, .406, .646), .019, .058, "black", 24, (0, 0, 1))
+    c.disk("Revi C12D lamp cap", (0.0, .406, .616), .020, .008, "steel", 24, (0, 0, 1))
+    c.box("Revi C12D side cover", (-.035, .444, .654), (.006, .066, .044), "frame", .002,
+          (math.radians(-12), 0, 0))
+    c.box("Revi crash pad", (0.0, .392, .668), (.064, .016, .036), "leather", .008,
+          (math.radians(-12), 0, 0), smooth=True)
+    for sx in (-.018, .018):
+        c.tube("Revi crash pad seam", [(sx, .3835, .654), (sx, .3865, .668), (sx, .3895, .682)], .0009, "black", 1)
+    # Starboard knurled dimming rheostat knob + port elevation lock knob
+    c.disk("Revi C12D rheostat boss", (.039, .442, .652), .011, .010, "frame", 18, (1, 0, 0))
+    knurled_handwheel(c, "Revi C12D dimmer rheostat", (.047, .442, .652), (1, 0, 0), .0095, .0026, "brass",
+                      teeth=16, spokes=0, hub_r=.0075, hub_len=.005)
+    c.disk("Revi C12D port lock knob", (-.039, .442, .652), .0085, .009, "steel", 16, (1, 0, 0))
     coil_pts = [
-        (.035 + .014 * math.cos(k * math.tau / 16), .457 + k * .0024, .640 - k * .002 + .008 * math.sin(k * math.tau / 16))
+        (.036 + .014 * math.cos(k * math.tau / 16), .457 + k * .0024, .636 - k * .002 + .008 * math.sin(k * math.tau / 16))
         for k in range(16)
     ]
     c.tube("Revi power coil", coil_pts, .0024, "rubber", 3)
