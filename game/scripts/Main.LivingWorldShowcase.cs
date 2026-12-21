@@ -230,6 +230,39 @@ public partial class Main : Node3D
                 }
                 break;
             }
+            case "channel-convoy":
+            case "biscay-convoy":
+            {
+                if (!TryComputeConvoyShowcaseCamera(t, out desiredPos, out desiredLook, out lookUp, out fov))
+                {
+                    return false;
+                }
+                break;
+            }
+            case "harbour-docked":
+            {
+                if (!TryComputeHarbourShowcaseCamera(t, out desiredPos, out desiredLook, out lookUp, out fov))
+                {
+                    return false;
+                }
+                break;
+            }
+            case "france-trains":
+            case "england-trains":
+            case "station-idling":
+            {
+                if (!TryComputeRealTrainShowcaseCamera(
+                        t,
+                        wantParked: _lwShowcaseScenario == "station-idling",
+                        out desiredPos,
+                        out desiredLook,
+                        out lookUp,
+                        out fov))
+                {
+                    return false;
+                }
+                break;
+            }
             case "aaa-raid":
             {
                 if (_aaaSiteOrigins.Length == 0)
@@ -273,6 +306,7 @@ public partial class Main : Node3D
         bool snapCam = !_lwShowcaseCamInit
             || _renderOrigin.Epoch != _lwShowcaseLastOriginEpoch
             || _lwShowcaseTrackedVesselId != _lwShowcaseLastCamVesselId
+            || _lwShowcaseTrackedTrainId != _lwShowcaseLastCamTrainId
             || desiredPos.DistanceTo(_lwShowcaseCamPos) > 1000.0f;
         if (snapCam)
         {
@@ -281,6 +315,7 @@ public partial class Main : Node3D
             _lwShowcaseCamInit = true;
             _lwShowcaseLastOriginEpoch = _renderOrigin.Epoch;
             _lwShowcaseLastCamVesselId = _lwShowcaseTrackedVesselId;
+            _lwShowcaseLastCamTrainId = _lwShowcaseTrackedTrainId;
         }
         else
         {
@@ -437,8 +472,12 @@ public partial class Main : Node3D
         _lwShowcaseFormationsLogged = false;
         _lwShowcaseLoggedVesselId = 0;
         _lwShowcaseTrackedVesselId = 0;
+        _lwShowcaseLoggedTrainId = 0;
+        _lwShowcaseTrackedTrainId = 0;
         _lwShowcaseLastOriginEpoch = -1;
         _lwShowcaseLastCamVesselId = 0;
+        _lwShowcaseLastCamTrainId = 0;
+        _lwShowcaseHasTrackRebuild = false;
 
         // Project a deterministic target centre ahead of the spawn point along heading.
         double spawnE = _spawnEast;
@@ -486,8 +525,17 @@ public partial class Main : Node3D
             case "biscay-traffic":
             case "channel-docked":
             case "biscay-docked":
+            case "channel-convoy":
+            case "biscay-convoy":
+            case "harbour-docked":
                 GD.Print($"[living-world-showcase] observing real seeded maritime traffic scenario='{_lwShowcaseScenario}' " +
                          $"(actors={_maritimeActorCount}, berths={catalogs.MaritimeBerths.Count})");
+                break;
+            case "france-trains":
+            case "england-trains":
+            case "station-idling":
+                GD.Print($"[living-world-showcase] observing real OSM rail traffic scenario='{_lwShowcaseScenario}' " +
+                         $"(edges={_railGraph?.EdgeCount ?? 0}, yards={_railGraph?.YardCount ?? 0})");
                 break;
             case "aaa-raid":
                 StageShowcaseAaaRaid(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);

@@ -5,16 +5,24 @@ using IronSkies.FlightModel.Vehicles;
 namespace IronSkies.Game.World;
 
 /// <summary>
-/// Procedural 3-LOD MultiMeshInstance3D renderer for articulated railway consists
+/// Procedural + authored-GLB MultiMeshInstance3D renderer for articulated railway consists
 /// anchored to <see cref="RenderOrigin"/> (Spec 0063, ADR-0032, ADR-0033, ADR-0015).
-/// Hides cars inside tunnels, renders burnt/derailed variants, and exposes steam/smoke
-/// hooks for <c>DetonationFxSystem</c>. Zero external assets.
+/// Supports curved-Earth (<c>--globe</c>) tangent frames, hides cars inside tunnels,
+/// renders burnt/derailed variants, and emits moving coal-steam plumes and idling wisps.
 /// </summary>
 public sealed partial class TrainRenderer : Node3D
 {
     public const int MaxCarsPerPool = 512;
     public const double Lod0DistanceM = 450.0;
     public const double Lod1DistanceM = 1600.0;
+    public const double Lod1MaxDistM = 2000.0;
+    private const double SmokeEmissionMaxDistM = 6000.0;
+
+    private static readonly Aabb SharedBounds = new(
+        new Vector3(-80000.0f, -4000.0f, -80000.0f),
+        new Vector3(160000.0f, 8000.0f, 160000.0f));
+
+    internal GlobeRender? Globe { get; set; }
 
     private struct PoolSlot
     {
@@ -41,10 +49,11 @@ public sealed partial class TrainRenderer : Node3D
         public Color Tint;
     }
 
-    private const int MaxSmokePuffs = 384;
+    private const int MaxSmokePuffs = 512;
     private readonly SmokePuff[] _smokePuffs = new SmokePuff[MaxSmokePuffs];
     private int _smokeCursor;
-    private float _smokeEmitAccum;
+    private float _smokeEmitAccum = 0.06f;
+    private int _smokePulseCount;
     private MultiMesh? _smokeMm;
     private bool _initialized;
 
@@ -92,7 +101,7 @@ public sealed partial class TrainRenderer : Node3D
         {
             Name = "TrainSmokePuffs",
             Multimesh = _smokeMm,
-            CustomAabb = new Aabb(new Vector3(-32000.0f, -500.0f, -32000.0f), new Vector3(64000.0f, 1500.0f, 64000.0f)),
+            CustomAabb = SharedBounds,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
@@ -105,7 +114,8 @@ public sealed partial class TrainRenderer : Node3D
         GroundVehicleCatalog catalog,
         RenderOrigin origin,
         double cameraEastM,
-        double cameraNorthM)
+        double cameraNorthM,
+        float dt = 0.05f)
     {
         if (!_initialized)
         {
@@ -119,17 +129,29 @@ public sealed partial class TrainRenderer : Node3D
             _pools[p].Count2 = 0;
         }
 
+        for (int m = 0; m < _activeModelBatches.Count; m++)
+        {
+            _activeModelBatches[m].Count = 0;
+        }
+
+        GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(origin.East, origin.North).Basis : null;
+
         sim.DrainBoilerRuptureEvents(_boilerScratch, out int boilerCount);
         for (int b = 0; b < boilerCount; b++)
         {
             BoilerRuptureEvent ev = _boilerScratch[b];
-            Vector3 wp = RailDamageVisual.ToRenderPos(ev.Position.X, ev.Position.Y, ev.Position.Z + 2.6, origin);
-            Vector3 fwd = new((float)ev.ForwardDir.X, 0.0f, (float)-ev.ForwardDir.Y);
+            MaritimeVesselRenderer.ComputeLocalFrame(
+                Globe, ev.Position.X, ev.Position.Y, ev.Position.Z + RailDamageVisual.RailheadHeightM + 2.6,
+                origin.East, origin.North, globeAnchor,
+                out Vector3 wp, out Vector3 evEast, out Vector3 evNorth, out Vector3 evUp);
+            Vector3 fwd = (evEast * (float)ev.ForwardDir.X + evNorth * (float)ev.ForwardDir.Y).Normalized();
+            Vector3 side = fwd.Cross(evUp).Normalized();
             for (int k = 0; k < 16; k++)
             {
+                Vector3 puffVel = fwd * ((k - 8) * 0.9f) + evUp * (6.5f + k * 0.85f) + side * ((k % 3 - 1) * 1.1f);
                 SpawnSmokePuff(
                     wp + fwd * (k * 0.55f),
-                    new Vector3((k - 8) * 0.9f, 6.5f + k * 0.85f, (k % 3 - 1) * 1.1f),
+                    puffVel,
                     life: 5.0f,
                     startScale: 5.0f,
                     endScale: 22.0f,
@@ -138,9 +160,17 @@ public sealed partial class TrainRenderer : Node3D
             OnSteamPlume?.Invoke(wp, fwd, (float)ev.SteamPressureRatio);
         }
 
-        _smokeEmitAccum += 0.05f;
+        float stepDt = MathF.Max(0.01f, dt);
+        _smokeEmitAccum += stepDt;
         bool emitSmoke = _smokeEmitAccum >= 0.06f;
-        if (emitSmoke) _smokeEmitAccum = 0.0f;
+        if (emitSmoke)
+        {
+            _smokeEmitAccum = 0.0f;
+            _smokePulseCount++;
+        }
+
+        bool emitIdleWisp = emitSmoke && (_smokePulseCount % 4 == 0);
+        bool emitValveHiss = emitSmoke && (_smokePulseCount % 8 == 0);
 
         for (int c = 0; c < sim.Count; c++)
         {
@@ -169,13 +199,118 @@ public sealed partial class TrainRenderer : Node3D
                 double dn = car.WorldPosition.Y - cameraNorthM;
                 double dist = Math.Sqrt(de * de + dn * dn);
 
-                Vector3 pos = RailDamageVisual.ToRenderPos(car.WorldPosition.X, car.WorldPosition.Y, car.WorldPosition.Z, origin);
+                MaritimeVesselRenderer.ComputeLocalFrame(
+                    Globe, car.WorldPosition.X, car.WorldPosition.Y,
+                    car.WorldPosition.Z + RailDamageVisual.RailheadHeightM,
+                    origin.East, origin.North, globeAnchor,
+                    out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
                 if (car.Derailed)
                 {
-                    pos.Y += MathF.Abs(MathF.Sin((float)car.RollRad)) * 0.35f;
+                    pos += upAxis * (MathF.Abs(MathF.Sin((float)car.RollRad)) * 0.35f);
                 }
-                var basis = Basis.FromEuler(new Vector3((float)car.RollRad, (float)car.YawRad, (float)car.PitchRad), EulerOrder.Yzx);
+
+                Basis basis = RailDamageVisual.ComputeTangentBasis(
+                    eastAxis, northAxis, upAxis, (float)car.YawRad, (float)car.PitchRad, (float)car.RollRad);
                 var xf = new Transform3D(basis, pos);
+
+                if (arch.IsLocomotive && !car.Damage.BoilerRuptured && car.Damage.Stage != VehicleDamageStage.Wrecked
+                    && dist <= SmokeEmissionMaxDistM)
+                {
+                    Vector3 locoFwd = basis.X.Normalized();
+                    Vector3 locoRight = basis.Z.Normalized();
+                    float stackX = (float)(arch.LengthM * 0.34);
+                    float stackY = (float)(arch.HeightM + 0.15);
+                    Vector3 stackPos = pos + basis * new Vector3(stackX, stackY, 0.0f);
+
+                    if (!consist.IsParked && consist.SpeedMs >= 0.25)
+                    {
+                        if (emitSmoke)
+                        {
+                            float chuff = 0.5f + 0.5f * MathF.Sin((float)consist.ChuffPhaseRad);
+                            float jx = ((_smokeCursor * 37) % 100) * 0.01f - 0.5f;
+                            float jz = ((_smokeCursor * 53) % 100) * 0.01f - 0.5f;
+                            Vector3 trailVel = -locoFwd * (2.6f + chuff * 1.8f)
+                                + upAxis * (4.4f + chuff * 2.2f + MathF.Abs(jz) * 0.9f)
+                                + locoRight * (jx * 1.1f);
+                            // Alternate bold dark-grey coal smoke with warm-white steam chuffs.
+                            Color plumeCol = chuff > 0.58f
+                                ? new Color(0.86f, 0.85f, 0.82f, 0.64f)
+                                : new Color(0.22f, 0.21f, 0.20f, 0.72f);
+                            SpawnSmokePuff(
+                                stackPos + locoRight * (jx * 0.45f) + upAxis * 0.25f,
+                                trailVel,
+                                life: 6.4f,
+                                startScale: 2.2f + chuff * 1.1f,
+                                endScale: 15.5f + chuff * 3.5f,
+                                plumeCol);
+                        }
+
+                        OnCoalSmoke?.Invoke(stackPos, (float)Math.Clamp(consist.Throttle, 0.35, 1.0));
+                    }
+                    else if (consist.IsParked && emitIdleWisp)
+                    {
+                        float jx = ((_smokeCursor * 29) % 100) * 0.01f - 0.5f;
+                        float jz = ((_smokeCursor * 43) % 100) * 0.01f - 0.5f;
+                        Vector3 wispVel = upAxis * (2.1f + MathF.Abs(jz) * 0.7f)
+                            + locoFwd * (jx * 0.4f)
+                            + locoRight * (jz * 0.4f);
+                        SpawnSmokePuff(
+                            stackPos + upAxis * 0.15f,
+                            wispVel,
+                            life: 4.8f,
+                            startScale: 0.85f,
+                            endScale: 4.4f,
+                            new Color(0.94f, 0.95f, 0.97f, 0.34f));
+
+                        if (emitValveHiss)
+                        {
+                            Vector3 domePos = pos + basis * new Vector3((float)(arch.LengthM * 0.08), (float)(arch.HeightM + 0.05), 0.0f);
+                            SpawnSmokePuff(
+                                domePos,
+                                upAxis * 1.7f + locoRight * (0.35f + jx * 0.3f),
+                                life: 2.8f,
+                                startScale: 0.55f,
+                                endScale: 2.6f,
+                                new Color(0.97f, 0.98f, 1.0f, 0.28f));
+                        }
+                    }
+                }
+                else if (emitSmoke && car.Damage.Stage == VehicleDamageStage.Burning && dist <= SmokeEmissionMaxDistM)
+                {
+                    SpawnSmokePuff(
+                        pos + upAxis * 3.2f,
+                        eastAxis * 1.8f + upAxis * 5.8f + northAxis * 0.8f,
+                        life: 6.5f,
+                        startScale: 4.4f,
+                        endScale: 20.0f,
+                        new Color(0.11f, 0.09f, 0.08f, 0.82f));
+                }
+
+                bool usedModel = false;
+                if (dist <= Lod1MaxDistM && !string.IsNullOrEmpty(arch.ModelPath))
+                {
+                    ModelBatch? batch = GetOrCreateModelBatch(arch.ModelPath);
+                    if (batch is not null && batch.Count < MaxModelCarsPerPool)
+                    {
+                        Color modelTint = car.Damage.Stage switch
+                        {
+                            VehicleDamageStage.Burning => new Color(0.28f, 0.14f, 0.09f),
+                            VehicleDamageStage.Wrecked => new Color(0.11f, 0.10f, 0.09f),
+                            VehicleDamageStage.Immobilized => new Color(0.62f, 0.58f, 0.55f),
+                            _ => car.Derailed ? new Color(0.45f, 0.42f, 0.40f) : Colors.White,
+                        };
+                        batch.MeshBatch.SetInstanceTransform(batch.Count, xf);
+                        batch.MeshBatch.SetInstanceColor(batch.Count, modelTint);
+                        batch.Count++;
+                        usedModel = true;
+                    }
+                }
+
+                if (usedModel)
+                {
+                    continue;
+                }
+
                 Color tint = car.Damage.Stage switch
                 {
                     VehicleDamageStage.Burning => new Color(0.32f, 0.16f, 0.10f),
@@ -184,34 +319,6 @@ public sealed partial class TrainRenderer : Node3D
                         ? new Color(0.24f, 0.34f, 0.24f)
                         : Colors.White,
                 };
-
-                if (arch.IsLocomotive && !car.Damage.BoilerRuptured && consist.Throttle > 0.1)
-                {
-                    Vector3 stackPos = pos + basis * new Vector3(5.0f, 4.65f, 0.0f);
-                    if (emitSmoke)
-                    {
-                        float jx = ((_smokeCursor * 37) % 100) * 0.01f - 0.5f;
-                        float jz = ((_smokeCursor * 53) % 100) * 0.01f - 0.5f;
-                        SpawnSmokePuff(
-                            stackPos + new Vector3(jx * 0.8f, 0.3f, jz * 0.8f),
-                            new Vector3(1.6f + jx * 1.4f, 4.0f + MathF.Abs(jz) * 1.2f, 0.5f + jz * 1.4f),
-                            life: 7.0f,
-                            startScale: 4.5f,
-                            endScale: 19.0f,
-                            new Color(0.28f, 0.27f, 0.26f, 0.56f));
-                    }
-                    OnCoalSmoke?.Invoke(stackPos, (float)consist.Throttle);
-                }
-                else if (emitSmoke && car.Damage.Stage == VehicleDamageStage.Burning)
-                {
-                    SpawnSmokePuff(
-                        pos + new Vector3(0.0f, 3.2f, 0.0f),
-                        new Vector3(2.2f, 5.8f, 0.9f),
-                        life: 6.5f,
-                        startScale: 4.4f,
-                        endScale: 20.0f,
-                        new Color(0.11f, 0.09f, 0.08f, 0.82f));
-                }
 
                 ref PoolSlot pool = ref _pools[poolIdx];
                 if (dist <= Lod0DistanceM && pool.Count0 < MaxCarsPerPool)
@@ -242,7 +349,13 @@ public sealed partial class TrainRenderer : Node3D
             _pools[p].Lod2.VisibleInstanceCount = _pools[p].Count2;
         }
 
-        UpdateSmokePuffs(0.05f);
+        for (int m = 0; m < _activeModelBatches.Count; m++)
+        {
+            ModelBatch batch = _activeModelBatches[m];
+            batch.MeshBatch.VisibleInstanceCount = batch.Count;
+        }
+
+        UpdateSmokePuffs(stepDt);
     }
 
     internal static ImageTexture BuildSoftSmokeTexture()
@@ -342,7 +455,7 @@ public sealed partial class TrainRenderer : Node3D
             Name = name,
             Multimesh = mm,
             MaterialOverride = mat,
-            CustomAabb = new Aabb(new Vector3(-32000.0f, -500.0f, -32000.0f), new Vector3(64000.0f, 1000.0f, 64000.0f)),
+            CustomAabb = SharedBounds,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
         };
