@@ -333,7 +333,7 @@ public partial class Main : Node3D
                 {
                     MaritimeLaneKind.UBoatPatrol => "type-viic-uboat",
                     MaritimeLaneKind.RiverBarge => "river-barge",
-                    MaritimeLaneKind.NavalPatrol => "corvette",
+                    MaritimeLaneKind.NavalPatrol => (lane.LaneId & 1) == 1 ? "destroyer" : "corvette",
                     _ => "freighter",
                 };
                 if (ws.IsWater && catalogs.Vessels.TryGetById(vesselId, out MaritimeVesselSpec vSpec))

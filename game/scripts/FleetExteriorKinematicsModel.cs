@@ -95,6 +95,51 @@ public static class FleetExteriorKinematicsModel
     }
 
     /// <summary>
+    /// Wingtip split-clamshell drag-rudder specification for tailless flying wings
+    /// (e.g. Horten Ho 229 V3). Left yaw opens the port upper/lower clamshell; right yaw
+    /// opens the starboard clamshell; zero yaw holds all four panels flush.
+    /// </summary>
+    public readonly record struct DragRudderSpec(
+        bool HasDragRudders,
+        float MaxDeg,
+        HingeSpec UpperLeft,
+        HingeSpec LowerLeft,
+        HingeSpec UpperRight,
+        HingeSpec LowerRight)
+    {
+        public static readonly DragRudderSpec None = new(
+            false,
+            0.0f,
+            new HingeSpec(Vec3F.UnitX, Vec3F.Zero),
+            new HingeSpec(Vec3F.UnitX, Vec3F.Zero),
+            new HingeSpec(Vec3F.UnitX, Vec3F.Zero),
+            new HingeSpec(Vec3F.UnitX, Vec3F.Zero));
+    }
+
+    /// <summary>
+    /// Elevon pitch+roll mixing specification for tailless swept-wing aircraft
+    /// (Horten Ho 229 V3, Messerschmitt Me 163 B-1a Komet).
+    /// </summary>
+    public readonly record struct ElevonSpec(
+        bool Enabled,
+        float OuterPitchUpDeg,
+        float OuterPitchDownDeg,
+        float OuterMaxUpDeg,
+        float OuterMaxDownDeg,
+        float InnerRollMix,
+        float InnerMaxUpDeg,
+        float InnerMaxDownDeg)
+    {
+        public static readonly ElevonSpec None = default;
+    }
+
+    public readonly record struct DragRudderAngles(
+        float UpperLeftDeg,
+        float LowerLeftDeg,
+        float UpperRightDeg,
+        float LowerRightDeg);
+
+    /// <summary>
     /// Complete per-aircraft exterior kinematics profile.
     /// </summary>
     public readonly record struct KinematicsProfile(
@@ -103,6 +148,7 @@ public static class FleetExteriorKinematicsModel
         float ElevatorUpDeg,
         float ElevatorDownDeg,
         float RudderMaxDeg,
+        float FlapMaxDeg,
         bool HasTwinRudder,
         float SlidingCanopyTravelM,
         HingeSpec AileronLeft,
@@ -111,7 +157,11 @@ public static class FleetExteriorKinematicsModel
         HingeSpec ElevatorRight,
         HingeSpec RudderLeftOrSingle,
         HingeSpec RudderRight,
+        HingeSpec FlapLeft,
+        HingeSpec FlapRight,
         RadiatorSpec Radiator,
+        DragRudderSpec DragRudders,
+        ElevonSpec Elevons,
         WheelSpec MainWheelLeft,
         WheelSpec MainWheelRight,
         WheelSpec ThirdWheel);
@@ -148,6 +198,8 @@ public static class FleetExteriorKinematicsModel
         float ax = 1.0f, float ay = 0.0f, float az = 0.0f) =>
         new(new Vec3F(ax, ay, az).Normalized(), new Vec3F(cx, cy, cz), radiusM, true);
 
+    private const float DefaultFlapMaxDeg = 40.107f; // 0.7 rad legacy fleet flap throw
+
     private static KinematicsProfile BuildProfile(
         float aileronUpDeg,
         float aileronDownDeg,
@@ -161,13 +213,19 @@ public static class FleetExteriorKinematicsModel
         HingeSpec rudderLeftOrSingle,
         RadiatorSpec radiator,
         WheelSpec mainWheelLeft,
-        WheelSpec thirdWheel)
+        WheelSpec thirdWheel,
+        HingeSpec? flapLeft = null,
+        float flapMaxDeg = DefaultFlapMaxDeg,
+        DragRudderSpec? dragRudders = null,
+        ElevonSpec? elevons = null)
     {
         HingeSpec aileronRight = aileronLeft.MirrorLeftToRightX();
         HingeSpec elevatorRight = elevatorLeft.MirrorLeftToRightX();
         HingeSpec rudderRight = hasTwinRudder
             ? rudderLeftOrSingle.MirrorLeftToRightRudder()
             : rudderLeftOrSingle;
+        HingeSpec resolvedFlapLeft = flapLeft ?? H(1.0f, 0.0f, 0.0f);
+        HingeSpec resolvedFlapRight = resolvedFlapLeft.MirrorLeftToRightX();
         WheelSpec mainWheelRight = mainWheelLeft.Enabled
             ? mainWheelLeft.MirrorLeftToRight()
             : WheelSpec.Disabled;
@@ -178,6 +236,7 @@ public static class FleetExteriorKinematicsModel
             ElevatorUpDeg: elevatorUpDeg,
             ElevatorDownDeg: elevatorDownDeg,
             RudderMaxDeg: rudderMaxDeg,
+            FlapMaxDeg: flapMaxDeg,
             HasTwinRudder: hasTwinRudder,
             SlidingCanopyTravelM: slidingCanopyTravelM,
             AileronLeft: aileronLeft,
@@ -186,7 +245,11 @@ public static class FleetExteriorKinematicsModel
             ElevatorRight: elevatorRight,
             RudderLeftOrSingle: rudderLeftOrSingle,
             RudderRight: rudderRight,
+            FlapLeft: resolvedFlapLeft,
+            FlapRight: resolvedFlapRight,
             Radiator: radiator,
+            DragRudders: dragRudders ?? DragRudderSpec.None,
+            Elevons: elevons ?? ElevonSpec.None,
             MainWheelLeft: mainWheelLeft,
             MainWheelRight: mainWheelRight,
             ThirdWheel: thirdWheel);
@@ -297,6 +360,23 @@ public static class FleetExteriorKinematicsModel
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.655f, -3.550f, -2.180f, 0.450f),
         thirdWheel: W(0.458f, 0.0f, -2.380f, -4.850f));
+
+    // Messerschmitt Bf 109 F-2 (1941 framed birdcage side-hinged canopy -> travel = 0;
+    // reworked midspan hinge origins -> Pivot = Vec3F.Zero; F-series differential +22.7/-11.3 deg).
+    private static readonly KinematicsProfile ProfileBf109f2 = BuildProfile(
+        aileronUpDeg: 22.7f, aileronDownDeg: 11.3f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 24.0f,
+        rudderMaxDeg: 32.0f,
+        hasTwinRudder: false,
+        slidingCanopyTravelM: 0.0f,
+        aileronLeft: H(0.9815f, -0.1082f, 0.1578f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
+        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        radiator: RadiatorSpec.None,
+        mainWheelLeft: W(0.340f),
+        thirdWheel: W(0.140f),
+        flapLeft: H(0.9849f, -0.1323f, 0.1115f),
+        flapMaxDeg: 40.0f);
 
     // Messerschmitt Bf 109 G-6 (side-hinged Erla/framed canopy -> SlidingCanopyTravelM = 0;
     // cambered splayed main wheels -> calibrated axle axis prevents lateral wobble;
@@ -549,34 +629,38 @@ public static class FleetExteriorKinematicsModel
         thirdWheel: W(0.176f));
 
     // Hawker Hurricane Mk IIb (verified rear-sliding greenhouse hood +0.48 m,
-    // ventral fixed radiator without separate RadiatorFlap nodes).
+    // reworked midspan hinge origins -> Pivot = Vec3F.Zero, 80 deg hydraulic split flaps).
     private static readonly KinematicsProfile ProfileHurricaneMk2b = BuildProfile(
-        aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
-        elevatorUpDeg: 27.0f, elevatorDownDeg: 22.0f,
+        aileronUpDeg: 24.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 28.0f, elevatorDownDeg: 20.0f,
         rudderMaxDeg: 28.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.48f,
-        aileronLeft: H(0.9901f, -0.0959f, 0.1029f),
-        elevatorLeft: H(0.9985f, 0.0002f, 0.0552f),
+        aileronLeft: H(0.9873f, -0.0675f, 0.1440f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
-        mainWheelLeft: W(0.332f),
-        thirdWheel: W(0.215f));
+        mainWheelLeft: W(0.340f),
+        thirdWheel: W(0.142f),
+        flapLeft: H(0.9875f, -0.0577f, 0.1465f),
+        flapMaxDeg: 80.0f);
 
-    // Supermarine Spitfire Mk IIa (verified rear-sliding hood +0.52 m, starboard glycol
-    // radiator only without twin RadiatorFlapL/R nodes, Frise differential ailerons +26/-18 deg).
+    // Supermarine Spitfire Mk IIa (verified rear-sliding hood +0.52 m, reworked midspan
+    // hinge origins -> Pivot = Vec3F.Zero, 85 deg pneumatic split flaps, Frise +26/-18 deg).
     private static readonly KinematicsProfile ProfileSpitfireMk2a = BuildProfile(
         aileronUpDeg: 26.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 28.0f, elevatorDownDeg: 23.0f,
         rudderMaxDeg: 28.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.52f,
-        aileronLeft: H(0.9665f, -0.1028f, 0.2352f),
-        elevatorLeft: H(0.9989f, -0.0447f, -0.0123f),
+        aileronLeft: H(0.9669f, -0.0896f, 0.2389f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
-        mainWheelLeft: W(0.314f),
-        thirdWheel: W(0.135f));
+        mainWheelLeft: W(0.302f),
+        thirdWheel: W(0.128f),
+        flapLeft: H(0.9895f, -0.1048f, 0.0998f),
+        flapMaxDeg: 85.0f);
 
     // Supermarine Spitfire FR Mk XIVe (verified rear-sliding teardrop bubble hood +0.52 m,
     // twin underwing RadiatorFlapL/R, Frise differential ailerons +26/-18 deg).
@@ -629,47 +713,82 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: W(0.363f, 0.0f, 0.0f, 0.0f, 0.996f, -0.094f, 0.0f),
         thirdWheel: W(0.160f));
 
-    // Vickers Wellington B Mk X (twin-radial heavy/medium bomber, fixed closed glazing)
+    // Vickers Wellington B Mk X (twin-radial bomber, reworked midspan hinge origins -> Pivot = Vec3F.Zero,
+    // +4.17 deg raked tall rudder, 70 deg hydraulic split flaps, circular tailwheel 0.260 m).
     private static readonly KinematicsProfile ProfileWellingtonBx = BuildProfile(
-        aileronUpDeg: 22.0f, aileronDownDeg: 16.0f,
+        aileronUpDeg: 22.0f, aileronDownDeg: 15.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
-        rudderMaxDeg: 24.0f,
+        rudderMaxDeg: 26.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9920f, -0.0950f, 0.0820f),
-        elevatorLeft: H(0.9980f, 0.0f, -0.0630f),
-        rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
+        aileronLeft: H(0.9910f, -0.0472f, 0.1249f),
+        elevatorLeft: H(0.9986f, -0.0010f, -0.0525f),
+        rudderLeftOrSingle: H(0.0f, 0.9974f, 0.0727f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.650f),
-        thirdWheel: W(0.320f));
+        thirdWheel: W(0.260f),
+        flapLeft: H(0.9860f, -0.0638f, 0.1540f),
+        flapMaxDeg: 70.0f);
 
-    // Horten Ho 229 V3 (swept flying wing twin jet, fixed canopy, tricycle gear)
+    // Horten Ho 229 V3 (tailless swept flying wing twin jet; outer/inner swept elevons with
+    // pitch+roll mixing, inboard 50 deg split flaps, inert center Rudder node, and wingtip
+    // clamshell drag rudders opening 0..60 deg on the yaw-inside wingtip).
     private static readonly KinematicsProfile ProfileHo229v3 = BuildProfile(
-        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
-        elevatorUpDeg: 24.0f, elevatorDownDeg: 20.0f,
-        rudderMaxDeg: 22.0f,
+        aileronUpDeg: 20.0f, aileronDownDeg: 16.0f,
+        elevatorUpDeg: 22.0f, elevatorDownDeg: 16.0f,
+        rudderMaxDeg: 0.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9500f, -0.0500f, -0.3080f),
-        elevatorLeft: H(0.9850f, -0.0300f, -0.1700f),
+        aileronLeft: H(0.9415f, 0.0170f, -0.3367f),
+        elevatorLeft: H(0.9639f, -0.0051f, -0.2663f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
-        mainWheelLeft: W(0.380f),
-        thirdWheel: W(0.490f));
+        mainWheelLeft: W(0.377f),
+        thirdWheel: W(0.488f),
+        flapLeft: H(0.9106f, -0.1052f, 0.3998f),
+        flapMaxDeg: 50.0f,
+        dragRudders: new DragRudderSpec(
+            HasDragRudders: true,
+            MaxDeg: 60.0f,
+            UpperLeft: H(0.9096f, 0.0708f, -0.4093f),
+            LowerLeft: H(0.9119f, 0.0059f, -0.4104f),
+            UpperRight: H(0.9096f, -0.0708f, 0.4093f),
+            LowerRight: H(0.9119f, -0.0059f, 0.4104f)),
+        elevons: new ElevonSpec(
+            Enabled: true,
+            OuterPitchUpDeg: 20.0f,
+            OuterPitchDownDeg: 15.0f,
+            OuterMaxUpDeg: 24.0f,
+            OuterMaxDownDeg: 24.0f,
+            InnerRollMix: 0.30f,
+            InnerMaxUpDeg: 24.0f,
+            InnerMaxDownDeg: 24.0f));
 
-    // Messerschmitt Me 163 B-1a Komet (swept tailless rocket interceptor, fixed bubble canopy, takeoff dolly)
+    // Messerschmitt Me 163 B-1a Komet (swept tailless rocket interceptor; outboard swept elevons
+    // mixing roll + pitch, inboard +-12 deg trim flaps, 55 deg ventral split landing flaps, +-26 deg rudder).
     private static readonly KinematicsProfile ProfileMe163b1a = BuildProfile(
-        aileronUpDeg: 22.0f, aileronDownDeg: 18.0f,
-        elevatorUpDeg: 24.0f, elevatorDownDeg: 20.0f,
-        rudderMaxDeg: 22.0f,
+        aileronUpDeg: 18.0f, aileronDownDeg: 14.0f,
+        elevatorUpDeg: 12.0f, elevatorDownDeg: 12.0f,
+        rudderMaxDeg: 26.0f,
         hasTwinRudder: false,
         slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9920f, 0.0f, -0.1200f),
-        elevatorLeft: H(0.9920f, 0.0f, -0.1200f),
+        aileronLeft: H(0.9787f, -0.0269f, -0.2037f),
+        elevatorLeft: H(0.9924f, -0.0302f, -0.1191f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.280f),
-        thirdWheel: W(0.140f));
+        thirdWheel: W(0.140f),
+        flapLeft: H(0.9831f, -0.0715f, -0.1685f),
+        flapMaxDeg: 55.0f,
+        elevons: new ElevonSpec(
+            Enabled: true,
+            OuterPitchUpDeg: 20.0f,
+            OuterPitchDownDeg: 16.0f,
+            OuterMaxUpDeg: 24.0f,
+            OuterMaxDownDeg: 20.0f,
+            InnerRollMix: 0.0f,
+            InnerMaxUpDeg: 12.0f,
+            InnerMaxDownDeg: 12.0f));
 
     /// <summary>
     /// Resolves the calibrated kinematics profile for <paramref name="aircraftId"/>.
@@ -683,7 +802,7 @@ public static class FleetExteriorKinematicsModel
         "b24j" => ProfileB24j,
         "b25j" => ProfileB25j,
         "b26b" => ProfileB26b,
-        "bf109-f2" => ProfileBf109g6,
+        "bf109-f2" => ProfileBf109f2,
         "bf109-g6" => ProfileBf109g6,
         "bf109-k4" => ProfileBf109k4,
         "bf110-g4" => ProfileBf110g4,
@@ -744,12 +863,79 @@ public static class FleetExteriorKinematicsModel
 
         float rudderDeg = (float)(r * profile.RudderMaxDeg);
 
+        if (profile.Elevons.Enabled)
+        {
+            ElevonSpec ev = profile.Elevons;
+            float outerPitchDeg = e >= 0.0
+                ? (float)(-e * ev.OuterPitchUpDeg)
+                : (float)(-e * ev.OuterPitchDownDeg);
+            float outerLeft = Math.Clamp(aileronLeftDeg + outerPitchDeg, -ev.OuterMaxUpDeg, ev.OuterMaxDownDeg);
+            float outerRight = Math.Clamp(aileronRightDeg + outerPitchDeg, -ev.OuterMaxUpDeg, ev.OuterMaxDownDeg);
+            float innerLeft = Math.Clamp(elevatorDeg + aileronLeftDeg * ev.InnerRollMix, -ev.InnerMaxUpDeg, ev.InnerMaxDownDeg);
+            float innerRight = Math.Clamp(elevatorDeg + aileronRightDeg * ev.InnerRollMix, -ev.InnerMaxUpDeg, ev.InnerMaxDownDeg);
+
+            return new ControlSurfaceAngles(
+                AileronLeftDeg: outerLeft,
+                AileronRightDeg: outerRight,
+                ElevatorLeftDeg: innerLeft,
+                ElevatorRightDeg: innerRight,
+                RudderDeg: rudderDeg);
+        }
+
         return new ControlSurfaceAngles(
             AileronLeftDeg: aileronLeftDeg,
             AileronRightDeg: aileronRightDeg,
             ElevatorLeftDeg: elevatorDeg,
             ElevatorRightDeg: elevatorDeg,
             RudderDeg: rudderDeg);
+    }
+
+    /// <summary>
+    /// Computes calibrated flap deflection angle (degrees, <c>0..FlapMaxDeg</c>, trailing edge down)
+    /// about the aircraft's <see cref="KinematicsProfile.FlapLeft"/> / <see cref="KinematicsProfile.FlapRight"/>
+    /// hinge axes.
+    /// </summary>
+    public static float ComputeFlapDeg(in KinematicsProfile profile, double flapPosition)
+    {
+        double f = SanitizeClamp(flapPosition, 0.0, 1.0);
+        return (float)(f * Math.Max(0.0f, profile.FlapMaxDeg));
+    }
+
+    /// <summary>
+    /// Computes wingtip clamshell drag-rudder deflections (degrees about each panel's +X-pointing
+    /// hinge axis) for tailless flying wings. Left yaw (<c>rudder &lt; 0</c>) opens the port upper panel
+    /// UP (<c>&lt; 0</c>) and port lower panel DOWN (<c>&gt; 0</c>); right yaw (<c>rudder &gt; 0</c>)
+    /// opens the starboard clamshell; zero yaw closes all four panels flush.
+    /// </summary>
+    public static DragRudderAngles ComputeDragRuddersDeg(in KinematicsProfile profile, double rudder)
+    {
+        if (!profile.DragRudders.HasDragRudders || profile.DragRudders.MaxDeg <= 0.0f)
+        {
+            return default;
+        }
+
+        double r = SanitizeClamp(rudder, -1.0, 1.0);
+        if (r < 0.0)
+        {
+            float openDeg = (float)(-r * profile.DragRudders.MaxDeg);
+            return new DragRudderAngles(
+                UpperLeftDeg: -openDeg,
+                LowerLeftDeg: +openDeg,
+                UpperRightDeg: 0.0f,
+                LowerRightDeg: 0.0f);
+        }
+
+        if (r > 0.0)
+        {
+            float openDeg = (float)(r * profile.DragRudders.MaxDeg);
+            return new DragRudderAngles(
+                UpperLeftDeg: 0.0f,
+                LowerLeftDeg: 0.0f,
+                UpperRightDeg: -openDeg,
+                LowerRightDeg: +openDeg);
+        }
+
+        return default;
     }
 
     /// <summary>

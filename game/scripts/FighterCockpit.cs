@@ -9,7 +9,7 @@ namespace IronSkies.Game;
 /// <summary>Render-only telemetry for individual fighter instrument fits.</summary>
 internal sealed class FighterCockpit
 {
-    private enum Fit { Bf109, Bf109K4, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
+    private enum Fit { Bf109, Bf109K4, Komet, Fw190, Fw190D9, Mustang, Thunderbolt, Typhoon, Me262, Lightning, Mosquito, Wellington, Bf110, Ar234, Havoc, Ju88, Mitchell, Marauder, He111, Skytrain, Fortress, Liberator, Lancaster, Halifax, TanteJu }
 
     private static readonly double[] SpeedMarks = [100, 150, 200, 300, 400, 500, 600, 700, 750];
     private static readonly float[] SpeedAngles = [-144, -132, -110, -60, -8, 44, 94, 132, 150];
@@ -24,6 +24,7 @@ internal sealed class FighterCockpit
     private static readonly double[] He111SpeedMarks = [80, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550];
     private static readonly float[] He111SpeedAngles = [-144, -130, -96, -62, -28, 6, 40, 74, 108, 134, 150];
     private static readonly double[] ClimbMarks = [-30, -20, -10, -5, 0, 5, 10, 20, 30];
+    private static readonly double[] KometClimbMarks = [-80, -40, -20, -10, 0, 10, 20, 40, 80];
     private static readonly double[] Ju88ClimbMarks = [-15, -10, -5, -2.5, 0, 2.5, 5, 10, 15];
     private static readonly float[] ClimbAngles = [-139, -107, -71, -43, 0, 43, 71, 107, 139];
     private static readonly double[] UsClimbMarks = [-6000, -4000, -2000, -1000, 0, 1000, 2000, 4000, 6000];
@@ -128,7 +129,7 @@ internal sealed class FighterCockpit
         _gearUp = gearUp;
         _gearDown = gearDown;
         _flapLamps = flapLamps;
-        if (fit is Fit.Bf109 or Fit.Bf109K4 && root.FindChild("LowFuelLamp", true, false) is MeshInstance3D lowFuelMesh)
+        if (fit is Fit.Bf109 or Fit.Bf109K4 or Fit.Komet && root.FindChild("LowFuelLamp", true, false) is MeshInstance3D lowFuelMesh)
         {
             _lowFuelLamp = CreateLamp(new Color("#d99022"));
             lowFuelMesh.MaterialOverride = _lowFuelLamp;
@@ -168,10 +169,10 @@ internal sealed class FighterCockpit
             "typhoon-1b" => (Fit.Typhoon, "Typhoon Mk Ib"),
             "me262-a1a" => (Fit.Me262, "Me 262 A-1a"),
             "ho229-v3" => (Fit.Me262, "Horten Ho 229 V3"),
-            "me163-b1a" => (Fit.Bf109K4, "Me 163 B-1a Komet"),
+            "me163-b1a" => (Fit.Komet, "Me 163 B-1a Komet"),
             "p38j" => (Fit.Lightning, "P-38J-25"),
             "mosquito-fb6" => (Fit.Mosquito, "Mosquito FB VI"),
-            "wellington-bx" => (Fit.Mosquito, "Wellington B Mk X"),
+            "wellington-bx" => (Fit.Wellington, "Wellington B Mk X"),
             "bf110-g4" => (Fit.Bf110, "Bf 110 G-4"),
             "ar234-b2" => (Fit.Ar234, "Ar 234 B-2"),
             "a20g" => (Fit.Havoc, "A-20G Havoc"),
@@ -198,12 +199,12 @@ internal sealed class FighterCockpit
         var moving = new Dictionary<string, Node3D>();
         string[] required = fit switch
         {
-            Fit.Bf109 or Fit.Bf109K4 => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
+            Fit.Bf109 or Fit.Bf109K4 or Fit.Komet => [.. CommonMovingNodes, .. Bf109K4MovingNodes],
             Fit.Mustang => [.. CommonMovingNodes, .. MustangMovingNodes],
             Fit.Thunderbolt => [.. CommonMovingNodes, .. ThunderboltMovingNodes],
             Fit.Typhoon => [.. CommonMovingNodes, .. TyphoonMovingNodes],
             Fit.Me262 or Fit.Ar234 => Me262MovingNodes,
-            Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Ju88 or Fit.He111 => PistonTwinMovingNodes,
+            Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Bf110 or Fit.Ju88 or Fit.He111 => PistonTwinMovingNodes,
             Fit.Mitchell or Fit.Marauder or Fit.Havoc or Fit.Skytrain => TwinUtilityMovingNodes,
             Fit.TanteJu => PistonTriMovingNodes,
             Fit.Fortress or Fit.Liberator => UsBomberMovingNodes,
@@ -258,7 +259,7 @@ internal sealed class FighterCockpit
             SetPassiveGlazing(rearArmour, passiveGlass, 0.038f, 1);
         }
         SetPassiveGlazing(gauges, passiveGlass, 0.013f, 1);
-        if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.TanteJu)
+        if (fit is Fit.Ar234 or Fit.He111 or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax or Fit.Wellington or Fit.TanteJu)
         {
             // Unarmed transport / heavy or glazed-nose bomber without forward fixed guns: keep eye-line reference quad hidden at runtime.
             reflector.Visible = false;
@@ -482,10 +483,10 @@ internal sealed class FighterCockpit
             Fit.Mitchell or Fit.Marauder => Linear(ias * 2.23693629, 0, 400, -144, 144),
             Fit.Skytrain => Linear(ias * 2.23693629, 0, 300, -144, 144),
             Fit.Fortress or Fit.Liberator => Linear(ias * 2.23693629, 0, 350, -144, 144),
-            Fit.Typhoon or Fit.Lancaster or Fit.Halifax => Interpolate(ias * 2.23693629, RafSpeedMarks, RafSpeedAngles),
+            Fit.Typhoon or Fit.Lancaster or Fit.Halifax or Fit.Wellington => Interpolate(ias * 2.23693629, RafSpeedMarks, RafSpeedAngles),
             Fit.Mosquito => Interpolate(ias * 1.94384449, RafSpeedMarks, RafSpeedAngles),
             Fit.Fw190 or Fit.Fw190D9 => Linear(ias * 3.6, 0, 900, 0, 432),
-            Fit.Me262 => Linear(ias * 3.6, 0, 1000, -150, 150),
+            Fit.Me262 or Fit.Komet => Linear(ias * 3.6, 0, 1000, -150, 150),
             Fit.Ar234 => Linear(ias * 3.6, 0, 900, -150, 150),
             Fit.Bf109K4 => Interpolate(ias * 3.6, K4SpeedMarks, K4SpeedAngles),
             Fit.He111 => Interpolate(ias * 3.6, He111SpeedMarks, He111SpeedAngles),
@@ -493,14 +494,16 @@ internal sealed class FighterCockpit
             _ => Interpolate(ias * 3.6, SpeedMarks, SpeedAngles),
         });
         const double FeetPerMetre = 3.280839895;
-        double altitude = sim.State.AltitudeMeters * (us || typhoon || _fit is Fit.Mosquito or Fit.Lancaster or Fit.Halifax ? FeetPerMetre : 1.0);
+        double altitude = sim.State.AltitudeMeters * (us || typhoon || _fit is Fit.Mosquito or Fit.Lancaster or Fit.Halifax or Fit.Wellington ? FeetPerMetre : 1.0);
         SetAngle("NeedleAltitude", (float)(altitude % 1000 / 1000 * 360));
-        SetAngle("NeedleAltitudeThousands", (float)(altitude % 10000 / 10000 * 360));
+        double altThousandsFullScale = _fit == Fit.Komet ? 15000.0 : 10000.0;
+        SetAngle("NeedleAltitudeThousands", (float)(altitude % altThousandsFullScale / altThousandsFullScale * 360));
         double fpm = sim.State.VelocityEnu.Z * FeetPerMetre * 60;
         SetAngle("NeedleClimb", _fit switch
         {
-            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Mosquito or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => Interpolate(fpm, UsClimbMarks, ClimbAngles),
+            Fit.Mustang or Fit.Thunderbolt or Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Lancaster or Fit.Halifax => Interpolate(fpm, UsClimbMarks, ClimbAngles),
             Fit.Typhoon => Linear(fpm, -3000, 3000),
+            Fit.Komet => Interpolate(sim.State.VelocityEnu.Z, KometClimbMarks, ClimbAngles),
             Fit.Ju88 or Fit.He111 => Interpolate(sim.State.VelocityEnu.Z, Ju88ClimbMarks, ClimbAngles),
             _ => Interpolate(sim.State.VelocityEnu.Z, ClimbMarks, ClimbAngles),
         });
@@ -571,7 +574,7 @@ internal sealed class FighterCockpit
             return;
         }
 
-        if (_fit is Fit.Lightning or Fit.Mosquito or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder or Fit.He111 or Fit.Skytrain)
+        if (_fit is Fit.Lightning or Fit.Mosquito or Fit.Wellington or Fit.Bf110 or Fit.Havoc or Fit.Ju88 or Fit.Mitchell or Fit.Marauder or Fit.He111 or Fit.Skytrain)
         {
             UpdatePistonEngine(sim, 0, "Left");
             UpdatePistonEngine(sim, 1, "Right");
@@ -613,14 +616,38 @@ internal sealed class FighterCockpit
             return;
         }
 
-        SetAngle("NeedleRpm", Linear(sim.EngineRpm, us || typhoon ? 0 : 500, _fit switch
+        if (_fit == Fit.Komet)
         {
-            Fit.Fw190 => 3000,
-            Fit.Fw190D9 => 3500,
-            Fit.Thunderbolt => 4500,
-            Fit.Typhoon => 4000,
-            _ => 3500,
-        }));
+            // Walter HWK 109-509A-2 liquid-rocket instrumentation:
+            // SCHUB 0..100% thrust, DRUCK 0..30 atü combustion chamber pressure (~24 atü full),
+            // T-STOFF / C-STOFF 0..120 °C, VORRAT 0..2010 kg combined propellant + LowFuelLamp.
+            double maxRpm = sim.Definition.EngineUnits.Length > 0
+                ? Math.Max(1.0, sim.Definition.EngineUnits[0].MaxRpm)
+                : 10000.0;
+            double thrustFrac = Math.Clamp(sim.EngineRpm / maxRpm, 0.0, 1.0);
+            SetAngle("NeedleRpm", Linear(thrustFrac * 100.0, 0.0, 100.0));
+            SetAngle("NeedleBoost", Linear(thrustFrac * 24.0, 0.0, 30.0));
+            SetAngle("NeedleCoolant", Linear(sim.CoolantC, 0.0, 120.0));
+            SetAngle("NeedleOilTemp", Linear(sim.OilC, 0.0, 120.0));
+            SetAngle("NeedleFuel", Linear(sim.State.FuelKg, 0.0, 2010.0));
+            if (_lowFuelLamp is not null)
+            {
+                _lowFuelLamp.EmissionEnabled = sim.State.FuelKg <= sim.Definition.FuelMassKg * 0.10;
+            }
+            return;
+        }
+
+        bool isRocket = sim.Definition.EngineUnits.Length > 0 && sim.Definition.EngineUnits[0].IsRocket;
+        SetAngle("NeedleRpm", isRocket
+            ? Linear(sim.EngineRpm, 0.0, Math.Max(1.0, sim.Definition.EngineUnits[0].MaxRpm))
+            : Linear(sim.EngineRpm, us || typhoon ? 0 : 500, _fit switch
+            {
+                Fit.Fw190 => 3000,
+                Fit.Fw190D9 => 3500,
+                Fit.Thunderbolt => 4500,
+                Fit.Typhoon => 4000,
+                _ => 3500,
+            }));
         // ata is absolute technical atmospheres (1 kgf/cm²), not gauge pressure.
         SetAngle("NeedleBoost", _fit switch
         {
@@ -750,12 +777,12 @@ internal sealed class FighterCockpit
         {
             SetAngle("NeedleBoost" + side, _fit switch
             {
-                Fit.Mosquito or Fit.Lancaster or Fit.Halifax => Linear((map - 29.92126) * 0.491154, -4, 20),
+                Fit.Mosquito or Fit.Lancaster or Fit.Halifax or Fit.Wellington => Linear((map - 29.92126) * 0.491154, -4, 20),
                 Fit.Bf110 or Fit.Ju88 or Fit.He111 => Linear(map * (3386.389 / 98066.5), 0.6, 1.8),
                 Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator => Linear(map, 10, 60),
                 _ => Linear(map, 10, 80),
             });
-            SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Halifax
+            SetAngle("NeedleCoolant" + side, _fit is Fit.Havoc or Fit.Mitchell or Fit.Marauder or Fit.Skytrain or Fit.Fortress or Fit.Liberator or Fit.Halifax or Fit.Wellington
                 ? Linear(sim.EngineCoolantAt(index) * 2.15, 0, 300)
                 : he111
                     ? Linear(sim.EngineCoolantAt(index), 0, 120)

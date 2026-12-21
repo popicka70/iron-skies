@@ -3,28 +3,29 @@
   "source": "ho229-v3_lod0.glb",
   "bounds": {
     "min": [
-      -8.3808,
-      -3.63,
+      -8.3804,
+      -3.6147,
       -1.6002
     ],
     "max": [
-      8.3808,
-      3.5245,
-      1.1947
+      8.3804,
+      3.5061,
+      1.2039
     ],
     "size": [
-      16.7615,
-      7.1545,
-      2.7948
+      16.7608,
+      7.1208,
+      2.8041
     ]
   },
   "expected_span_m": 16.76,
   "expected_length_m": 7.15,
-  "triangles": 42916,
-  "objects": 53,
-  "meshes": 28,
+  "triangles": 38842,
+  "objects": 57,
+  "meshes": 33,
   "materials": [
     "airframe",
+    "canopy_frame_rlm66",
     "cockpit_dark",
     "glass",
     "hot_steel",
@@ -47,6 +48,10 @@
     "CockpitInterior",
     "CockpitStatic",
     "DamageSmokeAnchor",
+    "DragRudderLowerL",
+    "DragRudderLowerR",
+    "DragRudderUpperL",
+    "DragRudderUpperR",
     "ElevatorL",
     "ElevatorR",
     "ExteriorHardware",

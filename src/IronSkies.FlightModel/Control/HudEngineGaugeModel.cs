@@ -127,6 +127,7 @@ public sealed class HudEngineGaugeModel
 
     public int EngineCount => _engines.Length;
     public bool HasJetEngines { get; private set; }
+    public bool HasRocketEngines { get; private set; }
     public double ThrottleFraction { get; private set; }
     public double ThrottlePercent { get; private set; }
     public bool IsWep { get; private set; }
@@ -266,6 +267,7 @@ public sealed class HudEngineGaugeModel
         }
 
         bool anyJet = false;
+        bool anyRocket = false;
         int failedCount = 0;
         int featheredCount = 0;
         int flamedOutCount = 0;
@@ -298,9 +300,14 @@ public sealed class HudEngineGaugeModel
         {
             EngineDefinition def = units[i];
             bool isJet = def.IsDirectThrust;
+            bool isRocket = def.IsRocket;
             if (isJet)
             {
                 anyJet = true;
+            }
+            if (isRocket)
+            {
+                anyRocket = true;
             }
 
             bool failed = sim.EngineFailedAt(i);
@@ -345,18 +352,20 @@ public sealed class HudEngineGaugeModel
                 ? GaugeBand.Normal
                 : ClassifyLimit(oilC, oilMaxC);
 
-            double egtC = isJet ? (sim.EngineExhaustGasTempAt(i) ?? 0.0) : 0.0;
-            GaugeBand egtBand = isJet
-                ? (flamedOut || failed
+            double egtC = def.IsJet ? (sim.EngineExhaustGasTempAt(i) ?? 0.0) : 0.0;
+            GaugeBand egtThermalBand = def.IsJet && !flamedOut && !failed
+                ? (egtC >= JetContinuousEgtLimitC
                     ? GaugeBand.Danger
-                    : egtC >= JetContinuousEgtLimitC
-                        ? GaugeBand.Danger
-                        : egtC >= JetCautionEgtC
-                            ? GaugeBand.Caution
-                            : GaugeBand.Normal)
+                    : egtC >= JetCautionEgtC
+                        ? GaugeBand.Caution
+                        : GaugeBand.Normal)
+                : GaugeBand.Normal;
+            GaugeBand egtBand = def.IsJet
+                ? (flamedOut || failed ? GaugeBand.Danger : egtThermalBand)
                 : GaugeBand.Normal;
 
-            GaugeBand thermalBand = isJet ? egtBand : MaxBand(coolantBand, oilBand);
+            // Thermal overheat band must reflect actual over-temperature only, never a cold flameout/seizure.
+            GaugeBand thermalBand = isJet ? egtThermalBand : MaxBand(coolantBand, oilBand);
 
             double manifoldInHg = isJet ? 0.0 : DeterministicMath.Max(0.0, sim.EngineManifoldPressureAt(i));
             double maxManifoldInHg = DeterministicMath.Max(
@@ -419,7 +428,7 @@ public sealed class HudEngineGaugeModel
                 OilMaxC: oilMaxC,
                 OilBand: oilBand,
                 ExhaustGasTempC: egtC,
-                ExhaustGasTempMaxC: isJet ? JetContinuousEgtLimitC : 0.0,
+                ExhaustGasTempMaxC: def.IsJet ? JetContinuousEgtLimitC : 0.0,
                 ExhaustGasTempBand: egtBand,
                 ThermalBand: thermalBand,
                 ManifoldPressureInHg: manifoldInHg,
@@ -473,6 +482,7 @@ public sealed class HudEngineGaugeModel
         }
 
         HasJetEngines = anyJet;
+        HasRocketEngines = anyRocket;
         FailedEngineCount = failedCount;
         FeatheredEngineCount = featheredCount;
         FlamedOutEngineCount = flamedOutCount;
@@ -516,7 +526,7 @@ public sealed class HudEngineGaugeModel
         WorstOilBand = worstOil;
 
         MaxEgtC = maxEgt > double.NegativeInfinity ? maxEgt : 0.0;
-        EgtMaxLimitC = anyJet ? JetContinuousEgtLimitC : 0.0;
+        EgtMaxLimitC = anyJet && !anyRocket ? JetContinuousEgtLimitC : 0.0;
         WorstEgtBand = worstEgt;
 
         WorstThermalBand = worstThermal;

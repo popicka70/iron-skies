@@ -98,7 +98,8 @@ public static class SpitfireAudioMath
         double MultiEngineHarmonicScale,
         double JetCompressorBlades,
         double JetTurbineBlades,
-        double JetRatedRpm)
+        double JetRatedRpm,
+        bool IsRocket = false)
     {
         public static readonly FleetSoundscapeProfile SpitfireShowcase = new(
             IsSpitfireShowcase: true,
@@ -331,6 +332,7 @@ public static class SpitfireAudioMath
         EngineDefinition[] engines = aircraft.EngineUnits;
         int engineCount = Math.Max(1, engines.Length);
         bool isJet = engines.Length > 0 && engines[0].IsDirectThrust;
+        bool isRocket = engines.Length > 0 && engines[0].IsRocket;
 
         // Retractable vs fixed undercarriage: fixed gear uses sentinel travel >= 120 s (e.g. ju52-3m = 999 s) or <= 0.
         bool hasRetractableGear = double.IsFinite(aircraft.GearTravelSeconds)
@@ -425,7 +427,7 @@ public static class SpitfireAudioMath
                 _ => 0.0,
             };
 
-        double ratedRpm = engines.Length > 0 && engines[0].MaxRpm > 500.0
+        double ratedRpm = engines.Length > 0 && (engines[0].MaxRpm > 500.0 || (isRocket && engines[0].MaxRpm > 0.0))
             ? engines[0].MaxRpm
             : (isJet ? 8700.0 : 3000.0);
 
@@ -453,7 +455,8 @@ public static class SpitfireAudioMath
             MultiEngineHarmonicScale: multiEngineHarmonic,
             JetCompressorBlades: isJet ? compBlades : 0.0,
             JetTurbineBlades: isJet ? turbBlades : 0.0,
-            JetRatedRpm: isJet ? ratedRpm : 0.0);
+            JetRatedRpm: isJet ? ratedRpm : 0.0,
+            IsRocket: isRocket);
     }
 
     private static bool DetectTricycleGear(GearLeg[] legs)
@@ -1065,26 +1068,27 @@ public static class SpitfireAudioMath
         return Math.Clamp((brake - 0.05) / 0.95 * speedEnv * 0.16, 0.0, 0.22);
     }
 
-    /// <summary>
-    /// Axial turbojet (Jumo 004B) showcase acoustic parameters: high-pitched compressor whine
-    /// + broadband jet efflux roar + damaged compressor-stall surge severity.
-    /// </summary>
+    /// <summary>Axial turbojet / rocket showcase acoustic parameters.</summary>
     public static JetAcousticParams ComputeJetAcousticParams(
-        double rpm,
-        double load,
-        bool burning,
-        double engineDamage,
-        double dopplerRatio,
-        in FleetSoundscapeProfile profile)
+        double rpm, double load, bool burning, double engineDamage, double dopplerRatio, in FleetSoundscapeProfile profile)
     {
         if (!profile.IsJet)
-        {
             return default;
-        }
-        double rated = profile.JetRatedRpm > 500.0 ? profile.JetRatedRpm : 8700.0;
+        double rated = profile.IsRocket
+            ? (profile.JetRatedRpm > 0.0 ? profile.JetRatedRpm : 100.0)
+            : (profile.JetRatedRpm > 500.0 ? profile.JetRatedRpm : 8700.0);
         double rpmNorm = double.IsFinite(rpm) ? Math.Clamp(rpm / rated, 0.0, 1.15) : 0.0;
         double l = double.IsFinite(load) ? Math.Clamp(load, 0.0, 1.0) : 0.0;
         double dop = double.IsFinite(dopplerRatio) ? Math.Clamp(dopplerRatio, MinDopplerRatio, MaxDopplerRatio) : 1.0;
+
+        if (profile.IsRocket)
+        {
+            double roarGain = burning && rpmNorm > 0.04
+                ? Math.Clamp(0.08 + 0.48 * Math.Pow(rpmNorm, 1.2) * (0.35 + 0.65 * l), 0.0, 0.56)
+                : 0.0;
+            double roarCutHz = Math.Clamp((320.0 + 780.0 * rpmNorm + 220.0 * l) * dop, 180.0, 1900.0);
+            return new JetAcousticParams(0.0, 0.0, roarGain, roarCutHz, 0.0);
+        }
 
         // Jumo 004 axial compressor 1st-stage acoustic whine (scaled into crisp audible 1.1 - 4.7 kHz).
         double blades = profile.JetCompressorBlades > 1.0 ? profile.JetCompressorBlades : 32.0;

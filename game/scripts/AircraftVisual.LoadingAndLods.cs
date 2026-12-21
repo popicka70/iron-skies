@@ -20,13 +20,17 @@ public sealed partial class AircraftVisual : Node3D
             "Propeller", "PropellerL", "PropellerR", "PropellerL1", "PropellerR1",
             "PropellerL2", "PropellerR2", "PropBlade0", "PropBlade1", "PropBlade2", "PropBlade3",
             "FlapL", "FlapR", "AileronL", "AileronR",
-            "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR", "GearMainL",
+            "ElevatorL", "ElevatorR", "Rudder", "RudderL", "RudderR",
+            "DragRudderUpperL", "DragRudderUpperR", "DragRudderLowerL", "DragRudderLowerR",
+            "GearMainL",
             "GearMainR", "GearTail", "GearOleoL", "GearOleoR", "GearOleoPistonL", "GearOleoPistonR",
             "GearWheelL", "GearWheelR", "GearWheelTail", "GearTailWheel", "GearNoseWheel",
             "GearTyreMainL", "GearTyreMainR", "GearTyreTail",
             "GearTyreHubL", "GearTyreHubR", "GearTyreHubTail",
             "Canopy", "CanopyFrameLegacy", "CanopyHood",
-            "CanopyHoodGlass", "CanopyHoodFrame", "RadiatorFlap", "RadiatorFlapL", "RadiatorFlapR",
+            "CanopyHoodGlass", "CanopyHoodFrame",
+            "WindscreenFrame", "WindscreenGlass", "RearCanopyFrame", "RearCanopyGlass",
+            "RadiatorFlap", "RadiatorFlapL", "RadiatorFlapR",
             "FuselageCenter",
             "CockpitInterior", "NeedleAirspeed", "NeedleAltimeter", "NeedleRpm",
             "NeedleManifold", "NeedleCoolant", "NeedleFuel", "NeedleOil",
@@ -350,6 +354,21 @@ public sealed partial class AircraftVisual : Node3D
         _gearTail = FindChild("GearTail", true, false) as Node3D;
         _canopy = FindChild("Canopy", true, false) as Node3D;
         _legacyCanopyFrame = FindChild("CanopyFrameLegacy", true, false) as Node3D;
+        _exteriorCanopyNodes.Clear();
+        if (_model is not null)
+        {
+            foreach (string canopyName in new[]
+                     {
+                         "CanopyHood", "CanopyHoodGlass", "CanopyHoodFrame",
+                         "WindscreenFrame", "WindscreenGlass", "RearCanopyFrame", "RearCanopyGlass",
+                     })
+            {
+                if (_model.FindChild(canopyName, true, false) is Node3D canopyNode)
+                {
+                    _exteriorCanopyNodes.Add(canopyNode);
+                }
+            }
+        }
         _fuselageCentre = FindChild("FuselageCenter", true, false) as Node3D;
         _cockpitInterior = FindChild("CockpitInterior", true, false) as Node3D;
         if (_aircraftId is "p38j" or "mosquito-fb6" or "ar234-b2" or "he111-h16")

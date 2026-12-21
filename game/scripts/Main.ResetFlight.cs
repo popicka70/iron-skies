@@ -486,9 +486,14 @@ public partial class Main : Node3D
                 : 2000.0);
         double spawnSpeed = structuresStart ? _structuresSpeed
             : scenarioApproach is { } appSpd ? appSpd.ApproachSpeedMs
-            : _hasScenarioOverride && _scenario.AirborneOverride ? _scenario.CruiseSpeedMs
+            : _hasScenarioOverride && _scenario.AirborneOverride
+                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition)
             : _strikeStart ? 90.0
-            : _destructionTest ? DestructionTestSpeed : 120.0;
+            : _destructionTest ? DestructionTestSpeed
+            : (_definition.EngineUnits.Length > 0 && _definition.EngineUnits[0].IsDirectThrust
+                && !_takeoffTest && !_missionTest && !_strikeTest && !_formationTest && !_gunnerTest && !_warmupTest)
+                ? SingleMissionScenarioModel.ComputeAirborneSpawnSpeedMs(_scenario, _definition)
+            : 120.0;
         double spawnHeading = structuresStart ? structuresHeading
             : scenarioApproach is { } appHdg ? appHdg.HeadingRad
             : dataStartApplied ? startHeadingRad : _spawnHeadingRad;

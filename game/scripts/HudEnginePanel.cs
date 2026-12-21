@@ -197,7 +197,9 @@ public sealed partial class HudEnginePanel : Control
             dirty = true;
         }
 
-        int qRpm = (int)Math.Round(model.PrimaryRpm / 10.0) * 10;
+        int qRpm = model.PrimaryMaxRpm <= 200.0
+            ? (int)Math.Round(model.PrimaryRpm)
+            : (int)Math.Round(model.PrimaryRpm / 10.0) * 10;
         if (qRpm != _qRpm)
         {
             _qRpm = qRpm;
@@ -238,6 +240,22 @@ public sealed partial class HudEnginePanel : Control
             {
                 _qOil = qOil;
                 _oilText = FormatIntSuffix(qOil, "°C");
+                dirty = true;
+            }
+        }
+        else if (model.HasRocketEngines)
+        {
+            int qSpool = (int)Math.Round(model.PrimaryRpmFraction * 100.0);
+            if (qSpool != _qEgt)
+            {
+                _qEgt = qSpool;
+                _egtDialText = LookupPercent(qSpool);
+                dirty = true;
+            }
+            if (qSpool != _qJetSpool)
+            {
+                _qJetSpool = qSpool;
+                _jetSpoolText = model.FailedEngineCount > 0 ? "FAIL" : LookupPercent(qSpool);
                 dirty = true;
             }
         }
@@ -353,7 +371,7 @@ public sealed partial class HudEnginePanel : Control
             {
                 SuperchargerStage.High => manualSc ? "S/C S*" : "S/C S",
                 SuperchargerStage.Medium => manualSc ? "S/C M*" : "S/C M",
-                _ => "JET",
+                _ => model.HasRocketEngines ? "RKT" : "JET",
             };
             dirty = true;
         }
@@ -514,9 +532,9 @@ public sealed partial class HudEnginePanel : Control
             dangerStart: 1.00f / 1.05f,
             needleBand: m.PrimaryRpmBand,
             valueText: _rpmText,
-            subText: "RPM");
+            subText: m.HasRocketEngines ? "CHM%" : "RPM");
 
-        // Middle Arc Gauge: Boost/Manifold (Piston) or EGT (Jet)
+        // Middle Arc Gauge: Boost/Manifold (Piston), Chamber (Rocket), or EGT (Jet)
         if (!m.HasJetEngines)
         {
             DrawArcDial(
@@ -528,6 +546,19 @@ public sealed partial class HudEnginePanel : Control
                 needleBand: m.IsWep ? GaugeBand.Danger : m.IsBoostActive ? GaugeBand.Caution : GaugeBand.Normal,
                 valueText: _boostText,
                 subText: _manifoldSubText);
+        }
+        else if (m.HasRocketEngines)
+        {
+            float chmFrac = (float)Math.Clamp(m.PrimaryRpmFraction, 0.0, 1.0);
+            DrawArcDial(
+                center: new Vector2(130.0f, 64.0f),
+                radius: 29.0f,
+                fraction: chmFrac,
+                cautionStart: 0.95f,
+                dangerStart: 1.0f,
+                needleBand: m.FailedEngineCount > 0 ? GaugeBand.Danger : m.PrimaryRpmBand,
+                valueText: _egtDialText,
+                subText: "THRUST");
         }
         else
         {
@@ -573,6 +604,18 @@ public sealed partial class HudEnginePanel : Control
             Color oilColor = BandColor(m.WorstOilBand);
             DrawBarRow(barRowX, 76.0f, barX, barW, valX, "OIL", oilFrac, 0.0f,
                 oilColor, _oilText, m.WorstOilBand == GaugeBand.Normal ? _textColor : oilColor);
+        }
+        else if (m.HasRocketEngines)
+        {
+            // 2. Chamber thrust %
+            float chmFrac = (float)Math.Clamp(m.PrimaryRpmFraction, 0.0, 1.0);
+            Color chmColor = m.FailedEngineCount > 0 ? _dangerColor : BandColor(m.PrimaryRpmBand);
+            DrawBarRow(barRowX, 55.0f, barX, barW, valX, "CHM", chmFrac, 0.0f,
+                chmColor, _egtDialText, m.FailedEngineCount > 0 ? _dangerColor : _textColor);
+
+            // 3. Turbopump state
+            DrawBarRow(barRowX, 76.0f, barX, barW, valX, "PMP", chmFrac, 0.0f,
+                chmColor, _jetSpoolText, m.FailedEngineCount > 0 ? _dangerColor : _textColor);
         }
         else
         {

@@ -3,8 +3,9 @@
 
 JG 400 late-war scheme: RLM 81 Braunviolett / RLM 82 Hellgrun upper camouflage
 with soft flank mottling, RLM 76 Lichtblau undersides, "White 14", Balkenkreuz
-markings (zero swastikas), T-Stoff / C-Stoff stencils, and bare-metal rocket
-exhaust shroud. 100% original Iron Skies artwork (Protected, ADR-0015).
+markings (zero swastikas), T-Stoff / C-Stoff stencils, subtle fabric rib tapes
+on elevons/trim flaps/rudder, and bare-metal rocket exhaust shroud.
+100% original Iron Skies artwork (Protected, ADR-0015).
 """
 
 from __future__ import annotations
@@ -80,7 +81,9 @@ def main() -> None:
     splinter = ((y + ax * 0.65 > 0.15) ^ (ax > 2.2) ^ (y < -1.1)).astype(np.float32)
     upper = np.where((splinter > 0.5)[..., None], COL_RLM82, COL_RLM81)
     mottle = (np.sin(y * 7.5 + z * 9.0) * np.cos(y * 4.3 - z * 6.5)) > 0.28
-    is_upper = ((tag == 1) & (nz > 0.05)) | ((tag == 0) & (z > 0.05)) | (tag == 7) | ((tag == 2) & ((nz > 0.08) | (z > 0.62) | (y < -2.30)))
+    is_rudder = (tag == 2) & (ax < 0.35) & (y < -2.20)
+    is_wing_ctrl = (tag == 2) & (ax >= 0.50)
+    is_upper = ((tag == 1) & (nz > 0.05)) | ((tag == 0) & (z > 0.05)) | (tag == 7) | is_rudder | (is_wing_ctrl & (nz > 0.05))
     base = np.where(is_upper[..., None], upper, COL_RLM76)
     flank = (tag == 0) & (np.abs(nx) > 0.45) & (z > -0.35) & (z <= 0.12)
     base = np.where((flank & mottle)[..., None], COL_RLM81 * 0.72 + COL_RLM76 * 0.28, base)
@@ -93,11 +96,11 @@ def main() -> None:
     tri_t = (tag == 0) & (np.abs(nx) > 0.55) & (np.abs(y - 0.55) < 0.09) & (np.abs(z - 0.16) < 0.08)
     base = np.where(tri_t[..., None], COL_YELLOW, base)
 
-    # Wing & fuselage Balkenkreuz (zero swastikas!)
+    # Wing & fuselage Balkenkreuz (zero swastikas!) — positioned cleanly ahead of elevon hinge line
     on_wing_top = (tag == 1) & (nz > 0.45) & (ax > 1.8) & (ax < 3.9)
     on_wing_bot = (tag == 1) & (nz < -0.45) & (ax > 1.8) & (ax < 3.9)
-    base = np.where(on_wing_top[..., None], draw_balkenkreuz(base, ax - 2.85, y - (-0.15), 0.85), base)
-    base = np.where(on_wing_bot[..., None], draw_balkenkreuz(base, ax - 2.85, y - (-0.15), 0.85), base)
+    base = np.where(on_wing_top[..., None], draw_balkenkreuz(base, ax - 2.85, y - (-0.10), 0.82), base)
+    base = np.where(on_wing_bot[..., None], draw_balkenkreuz(base, ax - 2.85, y - (-0.10), 0.82), base)
     on_fside = (tag == 0) & (np.abs(nx) > 0.55)
     base = np.where(on_fside[..., None], draw_balkenkreuz(base, y - (-1.30), z - 0.24, 0.44), base)
 
@@ -107,24 +110,32 @@ def main() -> None:
     base = np.where((on_fside & (nx < -0.55) & (sample_mask(m14, (0.15 - y) / 0.55, v_c) > 0.4))[..., None], COL_WHITE, base)
     base = np.where((on_fside & (nx > 0.55) & (sample_mask(m14, (y - (-0.40)) / 0.55, v_c) > 0.4))[..., None], COL_WHITE, base)
 
-    # Subtle panel seams
-    seam = np.where((np.abs(np.sin(ax * math.pi / 0.90)) < 0.025) | (np.abs(np.sin(y * math.pi / 0.85)) < 0.025), 1.0, 0.0).astype(np.float32)
-    base = base * (1.0 - 0.11 * seam[..., None])
+    # Subtle panel seams on fuselage/wings + fabric rib tapes on elevons, trim flaps, and rudder
+    seam_metal = np.where(
+        (tag != 2) & ((np.abs(np.sin(ax * math.pi / 0.90)) < 0.025) | (np.abs(np.sin(y * math.pi / 0.85)) < 0.025)),
+        1.0, 0.0,
+    ).astype(np.float32)
+    fabric_rib = np.where(
+        is_wing_ctrl,
+        np.clip(np.cos(ax * math.pi / 0.14) ** 8, 0.0, 1.0),
+        np.where(is_rudder, np.clip(np.cos(z * math.pi / 0.15) ** 8, 0.0, 1.0), 0.0),
+    ).astype(np.float32)
+    base = base * (1.0 - 0.11 * seam_metal[..., None] + 0.035 * fabric_rib[..., None])
 
     ao_path = cache / "ao_raw.png"
     ao = np.asarray(Image.open(ao_path).convert("L").resize((w, h), Image.BILINEAR), dtype=np.float32) / 255.0 if ao_path.exists() else np.ones((h, w), dtype=np.float32)
     ao = np.clip(0.35 + 0.65 * ao, 0.0, 1.0)
     base = np.clip(base * (0.78 + 0.22 * ao[..., None]), 0.0, 1.0)
 
-    height = -seam * 0.35
+    height = -seam_metal * 0.35 + fabric_rib * 0.22
     dx_h = np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)
     dy_h = np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)
     nnx, nny, nnz = -dx_h * 1.4, dy_h * 1.4, np.ones_like(dx_h)
     inv_l = 1.0 / np.sqrt(nnx * nnx + nny * nny + nnz * nnz + 1e-8)
     normal_rgb = np.where(valid[..., None], np.stack([nnx * inv_l * 0.5 + 0.5, nny * inv_l * 0.5 + 0.5, nnz * inv_l * 0.5 + 0.5], -1), np.array([0.5, 0.5, 1.0], np.float32))
 
-    rough = np.where(nozzle_ring, 0.40, np.where(is_upper, 0.66, 0.70)).astype(np.float32)
-    metal = np.where(nozzle_ring, 0.85, 0.06).astype(np.float32)
+    rough = np.where(nozzle_ring, 0.40, np.where(tag == 2, 0.78, np.where(is_upper, 0.66, 0.70))).astype(np.float32)
+    metal = np.where(nozzle_ring, 0.85, np.where(tag == 2, 0.02, 0.06)).astype(np.float32)
     orm = np.stack([ao, rough, metal], -1)
 
     Image.fromarray(np.clip(base * 255.0, 0, 255).astype(np.uint8), "RGB").save(tex_dir / "me163_b1a_paint_albedo.png")

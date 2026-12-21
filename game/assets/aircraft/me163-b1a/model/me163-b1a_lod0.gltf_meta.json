@@ -20,10 +20,11 @@
   },
   "expected_span_m": 9.33,
   "expected_length_m": 6.03,
-  "triangles": 23170,
+  "triangles": 35838,
   "objects": 53,
-  "meshes": 30,
+  "meshes": 32,
   "materials": [
+    "CanopyFrameRLM66",
     "airframe",
     "cockpit_dark",
     "glass",

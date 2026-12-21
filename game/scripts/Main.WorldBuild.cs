@@ -741,14 +741,14 @@ public partial class Main : Node3D
     private static bool IsAxisAircraft(string id) => id switch
     {
         "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
-            or "ar234-b2" or "me262-a1a" => true,
+            or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => true,
         _ => false,
     };
 
     private static string EnemyAircraftFor(string playerAircraft) => playerAircraft switch
     {
         "bf109-f2" or "bf109-g6" or "bf109-k4" or "fw190-a8" or "fw190-d9" or "bf110-g4"
-            or "ar234-b2" or "me262-a1a" => "spitfire-mk9",
+            or "ar234-b2" or "me262-a1a" or "ho229-v3" or "me163-b1a" => "spitfire-mk9",
         "p51d-25" => "fw190-a8",
         "p47b" or "p47d-25" => "bf109-g6",
         "typhoon-1b" => "fw190-a8",

@@ -67,6 +67,7 @@ public sealed partial class AircraftVisual : Node3D
                 sim.LastElevatorDeflection,
                 sim.LastAileronDeflection,
                 sim.LastRudderDeflection,
+                sim.FlapPosition,
                 sim.GearPosition,
                 sim.CoolantC,
                 sim.Telemetry.OnGround,
@@ -311,6 +312,7 @@ public sealed partial class AircraftVisual : Node3D
                 elevator: 0.0,
                 aileron: 0.0,
                 rudder: 0.0,
+                flapPosition: flapPosition,
                 gearPosition: gearPosition,
                 coolantC: 70.0,
                 onGround: false,
@@ -377,6 +379,7 @@ public sealed partial class AircraftVisual : Node3D
                 elevator: elevator,
                 aileron: aileron,
                 rudder: rudder,
+                flapPosition: flapPosition,
                 gearPosition: gearPosition,
                 coolantC: coolantC,
                 onGround: false,
@@ -488,14 +491,17 @@ public sealed partial class AircraftVisual : Node3D
             return;
         }
 
-        float flap = (float)flapPosition * 0.7f;
-        if (_flapLeft is not null)
+        if (!_useFleetLivingExterior)
         {
-            _flapLeft.Rotation = new Vector3(flap, 0.0f, 0.0f);
-        }
-        if (_flapRight is not null)
-        {
-            _flapRight.Rotation = new Vector3(flap, 0.0f, 0.0f);
+            float flap = (float)flapPosition * 0.7f;
+            if (_flapLeft is not null)
+            {
+                _flapLeft.Basis = new Basis(Vector3.Right, flap);
+            }
+            if (_flapRight is not null)
+            {
+                _flapRight.Basis = new Basis(Vector3.Right, flap);
+            }
         }
 
         bool gearDown = gearPosition > 0.04;

@@ -1,9 +1,11 @@
-"""Build the showcase Spitfire LF Mk IX hero cockpit GLB.
+"""Build the showcase Spitfire Mk IIa (1940, Merlin XII) hero cockpit GLB.
 
-Refitted directly to the CC0 MH434 exterior Canopy and FuselageCenter geometry
-(spitfire-mk2a_lod0.glb) so all glazing and frame extrusions hug the exterior
+Refitted directly to the spitfire-mk2a_lod0.glb exterior Canopy and
+FuselageCenter geometry so all glazing and frame extrusions hug the exterior
 canopy within millimetres while keeping every live gauge/lever/part binding in
-SpitfireCockpit.cs intact. 100% original geometry (Protected, ADR-0015).
+SpitfireCockpit.cs intact. Includes authentic Battle of Britain 1940 Mk IIa
+deltas (Coffman cartridge starter, Merlin XII +12 lb boost scale, 8x .303 /
+TR.9D placards). 100% original geometry (Protected, ADR-0015).
 
 See docs/aircraft-playbook.md section 7 and docs/specs/0016-photoreal-cockpits.md.
 """
@@ -23,8 +25,8 @@ from aircraft_common import (
     box, cylinder, cylinder_between, export_glb, image_material, join_cockpit_meshes,
     material, mesh_object, new_collection, reset_scene, tube_from_points,
 )
-from spitfire_dial_atlas import (CELL, CHASSIS_LAMP_WINDOWS, COLS, FACE_ASPECTS, PLACARD_ASPECTS, SIZE,
-                                 SLOTS)
+from spitfire_mk2a_dial_atlas import (CELL, CHASSIS_LAMP_WINDOWS, COLS, FACE_ASPECTS, PLACARD_ASPECTS, SIZE,
+                                      SLOTS)
 from cockpit_card_audit import audit_cards, create_card, pilot_eye_blender, placard_band
 
 
@@ -515,9 +517,9 @@ def build(atlas: str, output: Path, exterior: Path):
     # Padded black leather glare-shield coaming tucked behind the green brow arch
     coaming_pts = [(x * 0.99, .586, z + .009) for x, z in arch[2:] + arch[:1]]
     pipe("Padded leather crash pad", coaming_pts, .014, pad, 2)
-    # Forward glare-shield hood extension under the windscreen base
+    # Forward glare-shield hood extension under the windscreen base (extends to y=0.752 to seal lower sill corners)
     glare_rear = [(x * 0.98, .584, z + .010) for x, z in arch[3:12]]
-    glare_front = [(x * 0.91, .690, min(z + .046, .668)) for x, z in arch[3:12]]
+    glare_front = [(x * 0.88, .748, min(z + .046, .664)) for x, z in arch[3:12]]
     n_g = len(glare_rear)
     skin_thickness(mesh("Glare shield deck", [*glare_rear, *glare_front],
                         [(i, i + 1, n_g + i + 1, n_g + i) for i in range(n_g - 1)],
@@ -647,12 +649,12 @@ def build(atlas: str, output: Path, exterior: Path):
         disk("Panel collar", x, .567, z, .0065, .006, alloy, 12)
         rod("Toggle", (x, .565, z), (x, .553, z + .009), .0025, red if x < -.31 else silver, 10)
 
-    # AP 1565J #13/#15: Brushed-alloy Supercharger test/warning sub-plate (starboard)
+    # AP 1565B Spitfire Mk IIa (single-stage Merlin XII): brushed-alloy identity & armament plate
+    # (no Mk IX 2-stage supercharger test button or intercooler warning lamp)
     placard("Cooling", .236, .576, .398, .046, .036)
-    disk("Supercharger test housing", .224, .569, .396, .007, .010, black, 14)
-    disk("Supercharger test button", .224, .562, .396, .005, .006, steel, 12)
-    disk("Supercharger lamp socket", .248, .569, .396, .0075, .010, black, 14)
-    disk("Supercharger lamp lens", .248, .562, .396, .0048, .005, red, 12)
+    for dx in (-.019, .019):
+        for dz in (-.014, .014):
+            rivet("Data plate rivet", (.236 + dx, .574, .398 + dz), (0, -1, 0), .0018, alloy)
 
     # AP 1565J #18/#19: Fuel Contents push-to-test button & Fuel Pressure Warning lamp
     disk("Fuel test button housing", .212, .574, .242, .008, .012, steel, 14)
@@ -673,12 +675,16 @@ def build(atlas: str, output: Path, exterior: Path):
         disk("Dimmer housing", x, .575, .218, .011, .014, black, 16)
         disk("Dimmer knob", x, .563, .218, .0085, .012, black, 16)
         block("Dimmer pointer", (x, .556, .221), (.0025, .003, .011), alloy, .0005)
-    for x in (.064, .116):
-        block("Starter cover base", (x, .575, .218), (.028, .014, .030), black, .002)
-        disk("Pushbutton housing", x, .566, .218, .0095, .010, silver, 14)
-        disk("Pushbutton", x, .559, .218, .0065, .008, black, 12)
-        # Hinged flip-up alloy safety guard hood over starter & booster buttons (FOF photo)
-        block("Starter safety flap", (x, .560, .232), (.024, .016, .004), alloy, .001, (math.radians(-28), 0, 0))
+    # AP 1565B Spitfire Mk IIa Coffman 5-cartridge ("shotgun") starter controls:
+    # Left (x=0.064): cartridge breech indexing T-pull toggle; Right (x=0.116): guarded firing button
+    block("Coffman index base", (.064, .575, .218), (.028, .014, .030), black, .002)
+    disk("Coffman index collar", .064, .566, .218, .0095, .010, brass, 16)
+    rod("Coffman index shaft", (.064, .564, .218), (.064, .544, .218), .0038, steel, 12)
+    rod("Coffman index T-grip", (.048, .542, .218), (.080, .542, .218), .0055, black, 14)
+    block("Starter cover base", (.116, .575, .218), (.028, .014, .030), black, .002)
+    disk("Coffman starter housing", .116, .566, .218, .0100, .010, brass, 16)
+    disk("Coffman starter button", .116, .559, .218, .0068, .008, red, 14)
+    block("Starter safety flap", (.116, .560, .232), (.024, .016, .004), alloy, .001, (math.radians(-28), 0, 0))
 
     # Crisp Air Ministry data placards around the panel
     for key, x, z, width, height in (
@@ -729,13 +735,23 @@ def build(atlas: str, output: Path, exterior: Path):
     # Fully sealed floor and forward/aft bulkheads (zero sky/light leaks!)
     # -----------------------------------------------------------------------
     block("Lower fuselage skin", (0, -.013, -.106), (.690, 1.380, .028), paint, .010)
-    # Contoured full-width forward footwell bulkhead extending seamlessly to sidewalls
+    # Contoured full-width forward footwell bulkhead at Y=0.618..0.638 (42 mm clear ahead of starboard gauges
+    # at Y=0.576 and >=8 mm ahead of full-forward rudder pedal stroke, contoured inside exterior fuselage skin!)
+    def _bh_x(z: float, fallback: float) -> float:
+        hit, _, _, _ = fuselage_bvh.ray_cast(Vector((0.0, .630, z)), Vector((1.0, 0.0, 0.0)), 1.0)
+        if hit is not None:
+            return min(fallback, max(0.06, hit.x - .018))
+        return fallback
+
     fwd_bh = [
-        (-.368, -.125), (.368, -.125), (.368, .195), (.356, .348),
-        (.312, .458), (.256, .534), (0.0, .605), (-.256, .534),
-        (-.312, .458), (-.356, .348), (-.368, .195),
+        (-_bh_x(-.110, .335), -.125), (_bh_x(-.110, .335), -.125),
+        (_bh_x(.195, .348), .195), (_bh_x(.348, .338), .348),
+        (_bh_x(.458, .300), .458), (_bh_x(.534, .248), .534),
+        (0.0, .605),
+        (-_bh_x(.534, .248), .534), (-_bh_x(.458, .300), .458),
+        (-_bh_x(.348, .338), .348), (-_bh_x(.195, .348), .195),
     ]
-    plate("Forward footwell bulkhead", fwd_bh, .560, .024, paint)
+    plate("Forward footwell bulkhead", fwd_bh, .618, .020, paint)
     # Closed aft seat bulkhead so zero backlight leaks from behind the seat
     aft_bh = [
         (-.350, -.125), (.350, -.125), (.346, .200), (.336, .380),
@@ -1574,10 +1590,23 @@ def build(atlas: str, output: Path, exterior: Path):
                          (.012, .036, .011), steel, .002)
             hood_frame_parts.append(shoe)
         base = [Vector(row[0]) for row in ribs]
-        wall_top = [(s * wall_x(p.y, .490), min(p.y, .66), .490) for p in base]
+        wall_top = []
+        for p in base:
+            t_fwd = max(0.0, min(1.0, (p.y - .58) / .16))
+            z_lo = .486 + (.585 - .486) * t_fwd
+            x_lim = min(wall_x(min(p.y, .66), .490), abs(p.x) + .018)
+            wall_top.append((s * x_lim, min(p.y, .745), min(z_lo, p.z - .010)))
         skin_thickness(mesh("Windscreen sill fairing", [tuple(p) for p in base] + wall_top,
                             [(i, i + 1, len(base) + i + 1, len(base) + i)
                              for i in range(len(base) - 1)], rail, True), .004)
+        # Seal lower forward windscreen sill corner wedge against glare shield & deck fairing
+        corner_a = base[0]
+        corner_b = Vector(wall_top[0])
+        corner_c = Vector((s * max(0.08, abs(corner_b.x) - .075), min(corner_a.y, .742), corner_b.z - .015))
+        corner_d = Vector((s * max(0.08, abs(corner_a.x) - .065), min(corner_a.y, .742), corner_a.z - .010))
+        skin_thickness(mesh("Windscreen sill fairing corner",
+                            [tuple(corner_a), tuple(corner_b), tuple(corner_c), tuple(corner_d)],
+                            [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], rail, False), .005)
     animated_specs.append(("CockpitHoodFrame", hood_frame_parts, (0.0, 0.0, 0.0), None))
     # Card audit (cockpit_card_audit): every atlas card and needle must face the pilot eye
     # and read upright and unmirrored at 1:1 texels; the build fails otherwise. Placards and

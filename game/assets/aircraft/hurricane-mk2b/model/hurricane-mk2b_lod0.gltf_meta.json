@@ -5,7 +5,7 @@
     "min": [
       -6.094,
       -6.062,
-      -1.8798
+      -1.8877
     ],
     "max": [
       6.094,
@@ -15,14 +15,14 @@
     "size": [
       12.188,
       9.9197,
-      3.7627
+      3.7706
     ]
   },
   "expected_span_m": 12.19,
   "expected_length_m": 9.82,
-  "triangles": 19081,
-  "objects": 56,
-  "meshes": 33,
+  "triangles": 24204,
+  "objects": 57,
+  "meshes": 35,
   "materials": [
     "airframe",
     "cockpit_dark",
@@ -75,6 +75,7 @@
     "GearStrutMeshL",
     "GearStrutMeshR",
     "GearTail",
+    "GearTailForkMesh",
     "GearTailMesh",
     "GearTyreHubL",
     "GearTyreHubR",

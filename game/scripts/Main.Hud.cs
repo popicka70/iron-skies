@@ -177,10 +177,25 @@ public partial class Main : Node3D
                 AppendNumber(_hudText, _sim.EngineRpm, "F0");
                 _hudText.Append(" RPM   ");
             }
-            AppendNumber(_hudText, _sim.ManifoldPressureInHg, "F1");
-            _hudText.Append(" inHg   ");
-            AppendNumber(_hudText, _sim.CoolantC, "F0");
-            _hudText.Append("°C   Fuel ");
+            if (_definition.EngineUnits.Length > 0 && _definition.EngineUnits[0].IsJet)
+            {
+                _hudText.Append("EGT ");
+                AppendNumber(_hudText, _sim.EngineExhaustGasTempAt(0) ?? 0.0, "F0");
+                _hudText.Append("°C   Fuel ");
+            }
+            else if (_definition.EngineUnits.Length > 0 && _definition.EngineUnits[0].IsRocket)
+            {
+                _hudText.Append("CHM ");
+                AppendNumber(_hudText, _sim.EngineRpm, "F0");
+                _hudText.Append("%   Fuel ");
+            }
+            else
+            {
+                AppendNumber(_hudText, _sim.ManifoldPressureInHg, "F1");
+                _hudText.Append(" inHg   ");
+                AppendNumber(_hudText, _sim.CoolantC, "F0");
+                _hudText.Append("°C   Fuel ");
+            }
             AppendNumber(_hudText, _sim.State.FuelKg, "F0");
             _hudText.Append(" kg\n");
             _hudText.Append("Trim      E ");

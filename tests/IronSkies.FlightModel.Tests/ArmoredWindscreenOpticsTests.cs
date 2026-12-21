@@ -189,6 +189,25 @@ public sealed class ArmoredWindscreenOpticsTests
     }
 
     [Fact]
+    public void Database_Wave3bMe163SeparateInternal90mmAndMeasuredRakes()
+    {
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("me163-b1a", out ArmoredWindscreenSpec komet));
+        Assert.Equal(0.090, komet.GlassThicknessM, 12);
+        Assert.Equal(ArmoredGlassMounting.SeparateInternal, komet.Mounting);
+        Assert.Equal(53.2, komet.ReferenceRakeDeg, 6);
+        Assert.True(ArmoredWindscreenOptics.LateralShift(komet, komet.ReferenceRakeDeg * Deg) >= 0.035);
+
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("bf109-f2", out ArmoredWindscreenSpec bf109f2));
+        Assert.Equal(46.4, bf109f2.ReferenceRakeDeg, 6);
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("hurricane-mk2b", out ArmoredWindscreenSpec hurri));
+        Assert.Equal(43.6, hurri.ReferenceRakeDeg, 6);
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("spitfire-mk2a", out ArmoredWindscreenSpec spit2a));
+        Assert.Equal(61.2, spit2a.ReferenceRakeDeg, 6);
+        Assert.True(ArmoredWindscreenOptics.TryGetSpec("ho229-v3", out ArmoredWindscreenSpec ho229));
+        Assert.Equal(64.9, ho229.ReferenceRakeDeg, 6);
+    }
+
+    [Fact]
     public void Database_TwoPlyBf109Screen_AddsBothParallelShifts()
     {
         Assert.True(ArmoredWindscreenOptics.TryGetSpec("bf109-g6", out ArmoredWindscreenSpec spec));

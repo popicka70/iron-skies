@@ -229,6 +229,12 @@ def pack_shared_uv_atlas(objs: list[bpy.types.Object], margin: float = 0.0025) -
         o.select_set(True)
         if not o.data.uv_layers:
             o.data.uv_layers.new(name="UVMap")
+        else:
+            # Unify UV layer name across imported & procedural meshes so join_objects()
+            # inside bake_buffers_and_ao() merges all islands into one UVMap.
+            while len(o.data.uv_layers) > 1:
+                o.data.uv_layers.remove(o.data.uv_layers[-1])
+            o.data.uv_layers[0].name = "UVMap"
         o.data.uv_layers.active_index = 0
     bpy.context.view_layer.objects.active = valid[0]
     bpy.ops.object.mode_set(mode="EDIT")
