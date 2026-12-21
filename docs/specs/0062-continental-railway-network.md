@@ -162,6 +162,7 @@ Expected: all unit tests pass, `0` new warnings, `0` issues in `check_file_sizes
 
 ## Changelog
 
+- 2026-12-21 — France & England `ISRN` sidecar & `--globe` rail tracks — Built compact real OSM `game/assets/traffic/rail_france_england.isrn` (2.62 MB, 30,436 nodes, 26,940 edges, 772 stations/yards across FR `lat < 49.8` and EN `lat > 50.2`, bbox `-4.6, 47.9, 1.9, 51.35`, ODbL 1.0), added fallback loading in `Main.LivingWorld.TryLoadTheatreRailGraph()`, and upgraded `RailDamageVisual` with `--globe` curved-Earth tangent frames + `RebuildAroundFocus(..., radiusM = 12_000)` priority track rendering beneath live trains.
 - 2026-12-21 — Wave 2 runtime-wiring — Added `RailNetworkCodec` remaining-length/index bounds checks (+ unit test), documented `RailDamageVisual.ComputeTangentYaw` convention, wired `RailNetworkState`/`RailDamageVisual` & Channel 2 `RailNetProtocol` (31) into `Main.LivingWorld.cs`, `NetworkServer.LivingWorld.cs`, `NetworkClient.LivingWorld.cs`, `MultiplayerMain.LivingWorld.cs`, and `--living-world-test`. Continental `ISRN` PBF `.pck` baking and GPU showcase captures remain deferred.
 - 2026-12-21 — impl — Implemented Python builder/tests, engine-free `ISRN` v1 codec/graph/state/A* router, `RailNetProtocol` (31), `RailDamageVisual`, and unit tests.
 - 2026-12-21 — initial draft — Authored Spec 0062 implementing accepted [ADR-0032](../adr/0032-continental-railway-network.md).

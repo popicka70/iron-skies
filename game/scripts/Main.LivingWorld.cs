@@ -131,9 +131,10 @@ public partial class Main : Node3D
 
         // 2. Road/train/water sims.
         _groundVehicles = new GroundVehicleSim(catalogs.Vehicles, Array.Empty<RoadEdgeSpan>(), maxVehicles: 256);
-        _trains = new TrainConsistSim(catalogs.Vehicles, _railGraph, maxConsists: 16);
+        _trains = new TrainConsistSim(catalogs.Vehicles, _railGraph, maxConsists: 24);
         _navWaterQuery = new NavigableWaterQuery(_heightmap, _waterMask);
         ResetMaritimeTrafficState();
+        ResetLivingWorldTrainBubbleState();
 
         // 3. Deterministic multi-domain traffic director respecting TrafficDensity setting.
         _trafficDirector = new WorldTrafficDirector(
@@ -157,31 +158,41 @@ public partial class Main : Node3D
         // 6. Scene renderers anchored to RenderOrigin (flat UTM & --globe compatible).
         BuildLivingWorldRenderers();
         BuildLivingWorldShowcase(catalogs, date, nav);
-        // Defer initial maritime bubble promotion until _sim exists and --spawn-lat/--spawn-lon
+        if (_railDamageVisual is not null)
+        {
+            // StructureNetwork already renders seamless PBR ballast/sleepers/rails at +0.60 m across OSM theatres;
+            // keep procedural track segments only for the synthetic train-busting showcase.
+            _railDamageVisual.RenderProceduralTracks = IsStagedTrainShowcase();
+        }
+        // Defer initial maritime/train bubble promotion until _sim exists and --spawn-lat/--spawn-lon
         // has resolved (Main.Bootstrap runs BuildLivingWorld before geodetic spawn conversion).
         if (!IsStagedMaritimeShowcase() && _sim is not null)
         {
             Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
             SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: true);
         }
+        BuildLivingWorldTrains();
         _livingWorldEnabled = true;
 
         GD.Print($"[living-world] active density={GameSettings.ToConfigString(density)} aaa={!_noAaaFlag} " +
                  $"aaaSites={_aaaActiveSites.Length} strategic={_stratActiveFacilities.Length} " +
                  $"trafficActors={_trafficDirector.ActorCount} maritimeActors={_maritimeActorCount} " +
                  $"berths={catalogs.MaritimeBerths.Count} railEdges={_railGraph.EdgeCount} " +
-                 $"vessels={_vessels.Count} showcase={_lwShowcaseScenario ?? "none"}");
+                 $"trains={_trains.Count} vessels={_vessels.Count} showcase={_lwShowcaseScenario ?? "none"}");
     }
+
+    private const string DefaultRailNetworkPath = "res://assets/traffic/rail_france_england.isrn";
 
     private RailNetworkGraph? TryLoadTheatreRailGraph()
     {
         string theatreId = TheatreCatalog.Resolve(_theatreRequest);
-        if (string.IsNullOrEmpty(theatreId))
+        string sidecarPath = string.IsNullOrEmpty(theatreId)
+            ? DefaultRailNetworkPath
+            : $"res://assets/terrain/{theatreId}/rail/network.isrn";
+        if (!FileAccess.FileExists(sidecarPath))
         {
-            return null;
+            sidecarPath = DefaultRailNetworkPath;
         }
-
-        string sidecarPath = $"res://assets/terrain/{theatreId}/rail/network.isrn";
         if (!FileAccess.FileExists(sidecarPath))
         {
             return null;
@@ -191,7 +202,9 @@ public partial class Main : Node3D
         {
             byte[] bytes = FileAccess.GetFileAsBytes(sidecarPath);
             RailNetworkData data = RailNetworkCodec.Decode(bytes);
-            return new RailNetworkGraph(data);
+            var graph = new RailNetworkGraph(data);
+            GD.Print($"[living-world] loaded rail graph '{sidecarPath}' nodes={graph.NodeCount} edges={graph.EdgeCount} yards={graph.YardCount}");
+            return graph;
         }
         catch (Exception ex)
         {
@@ -308,7 +321,11 @@ public partial class Main : Node3D
 
     private void BuildLivingWorldRenderers()
     {
-        _railDamageVisual = new RailDamageVisual { Name = "RailDamageVisual" };
+        _railDamageVisual = new RailDamageVisual
+        {
+            Name = "RailDamageVisual",
+            Globe = _renderOrigin.Globe,
+        };
         AddChild(_railDamageVisual);
         _railDamageVisual.Initialize();
 
@@ -316,7 +333,11 @@ public partial class Main : Node3D
         AddChild(_groundVehicleRenderer);
         _groundVehicleRenderer.Initialize();
 
-        _trainRenderer = new TrainRenderer { Name = "TrainRenderer" };
+        _trainRenderer = new TrainRenderer
+        {
+            Name = "TrainRenderer",
+            Globe = _renderOrigin.Globe,
+        };
         AddChild(_trainRenderer);
         _trainRenderer.Initialize();
 
@@ -487,8 +508,18 @@ public partial class Main : Node3D
             _trafficDirector.Tick((uint)_tick, stepDt, _trafficFocusScratch);
         }
 
-        // 2. Dynamic Tier-0 maritime bubble + autopilot cruising & moored berths.
+        // 2. Dynamic Tier-0 maritime bubble + autopilot cruising & moored berths, plus train bubble.
         StepLivingWorldMaritimeVessels(stepDt);
+        if (!IsStagedTrainShowcase())
+        {
+            _trainBubbleSyncAccumSec += stepDt;
+            if (_trainBubbleSyncAccumSec >= TrainBubbleSyncIntervalSec)
+            {
+                _trainBubbleSyncAccumSec = 0.0;
+                Vec3 trainFocus = ResolveLivingWorldPlayerFocusLocal();
+                SyncLivingWorldTrainBubble(trainFocus.X, trainFocus.Y, force: false);
+            }
+        }
 
         // 3. Collect airborne targets for AAA & strategic blast impulses (zero alloc).
         int targetCount = CollectLivingWorldAirTargets();
@@ -762,6 +793,12 @@ public partial class Main : Node3D
         double camE = _renderOrigin.AbsoluteEast(_camera.GlobalPosition.X);
         double camN = _renderOrigin.AbsoluteNorth(_camera.GlobalPosition.Z);
 
+        if (!IsStagedTrainShowcase())
+        {
+            Vec3 trainFocus = ResolveLivingWorldPlayerFocusLocal();
+            SyncLivingWorldTrainBubble(trainFocus.X, trainFocus.Y, force: false);
+        }
+
         if (_railDamageVisual is not null && _railGraph is not null && _railState is not null)
         {
             _railDamageVisual.Sync(_railGraph, _railState, _ground, _renderOrigin);
@@ -774,7 +811,7 @@ public partial class Main : Node3D
 
         if (_trainRenderer is not null && _trains is not null && _lwCatalogs is not null)
         {
-            _trainRenderer.Sync(_trains, _lwCatalogs.Vehicles, _renderOrigin, camE, camN);
+            _trainRenderer.Sync(_trains, _lwCatalogs.Vehicles, _renderOrigin, camE, camN, 0.05f);
         }
 
         if (_maritimeVesselRenderer is not null)

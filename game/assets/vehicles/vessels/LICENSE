@@ -35,3 +35,39 @@ original project assets and colour-only PBR naval material palettes.
      Attribution 4.0 (CC BY 4.0).
    Original RN Admiralty AP 507A/B/C and USN Measure 22 colour-only PBR
    palettes assigned during adaptation are **Protected** (ADR-0015).
+
+3. Adapted CC BY 4.0 merchant, fishing, harbour & torpedo boats + Protected
+   ADR-0015 colour-only PBR palettes (adapted via
+   `tools/blender/vehicles/adapt_ccby_boats.py`; all embedded third-party
+   textures, UVs, empties, cameras, lights, water planes/stands, and clutter
+   stripped; normalized to +Y bow / Z=0 waterline / true metres; decimated):
+   - `freighter-liberty.glb`: mesh adapted from "Liberty ship" by AlanTinka
+     (Sketchfab a1db8e8414464c5d8b11383e202fcf26) under Creative Commons
+     Attribution 4.0 (CC BY 4.0).
+   - `coastal-steamer.glb`: mesh adapted from "S/S Norrtelje lowpoly" by
+     norlinmartin (Sketchfab 001af7535b894162995cef3f90568ead) under Creative
+     Commons Attribution 4.0 (CC BY 4.0).
+   - `torpedo-boat.glb`: mesh adapted from "Swedish 2nd class torpedo boat
+     1908" by maritima (Swedish National Maritime and Transport Museums,
+     Sketchfab d71822cc900b43dfa76b014c250e9e7f) under Creative Commons
+     Attribution 4.0 (CC BY 4.0).
+   - `fishing-trawler.glb`: mesh adapted from "Fishing boat 03" by gogiart
+     (`agt14032013`, Sketchfab ff76f0fc22c54bec99217166b0fa0e37) under
+     Creative Commons Attribution 4.0 (CC BY 4.0).
+   - `trawler-rita.glb`: mesh adapted from "Fishing boat Rita" by gogiart
+     (`agt14032013`, Sketchfab a2ccbe59e1cc4baba97c98c112d76e35) under
+     Creative Commons Attribution 4.0 (CC BY 4.0).
+   - `merchant-coaster-ii.glb`: mesh adapted from "Boat II" by gogiart
+     (`agt14032013`, Sketchfab 30b900fd78f04acebd2fbd355766a57f) under
+     Creative Commons Attribution 4.0 (CC BY 4.0).
+   - `merchant-coaster-hh.glb`: mesh adapted from "Boat HH" by gogiart
+     (`agt14032013`, Sketchfab 349d477712a84532b629872de1ccf9e5) under
+     Creative Commons Attribution 4.0 (CC BY 4.0).
+   - `harbour-boat-aaa.glb`: mesh adapted from "Boat AAA" by gogiart
+     (`agt14032013`, Sketchfab 4d77435e805e4705bed46fb61963485c) under
+     Creative Commons Attribution 4.0 (CC BY 4.0).
+   - `merchant-boat-uuu.glb`: mesh adapted from "Boat UUU" by gogiart
+     (`agt14032013`, Sketchfab 55121d0f05a24a42ba55d48935fe6529) under
+     Creative Commons Attribution 4.0 (CC BY 4.0).
+   Original WW2 merchant, trawler, harbour, and naval colour-only PBR palettes
+   assigned during adaptation are **Protected** (ADR-0015).

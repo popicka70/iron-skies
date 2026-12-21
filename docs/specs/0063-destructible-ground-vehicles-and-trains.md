@@ -161,6 +161,7 @@ allocations.
 
 ## Changelog
 
+- 2026-12-21 — Authored train GLBs, `--globe` framing & FR/EN live rail traffic — Added 10 colour-only PBR GLBs under `game/assets/vehicles/trains/` (2.61 MB total; 5 clean CC BY 4.0 adaptations via `adapt_ccby_trains.py` + 5 original ADR-0015 procedural rolling stock via `build_ww2_rolling_stock.py` replacing 4 excluded train downloads), wired `VehicleArchetype.ModelPath` across all 13 `trains.json` archetypes (incl. `shunter_steam`), added `IsParked` (zero-drift destructible station idling) & zero-alloc `LoopShuttle` turnaround in `TrainConsistSim`, built `TrainRenderer.ModelLoader.cs` + `--globe` tangent frames + `elevM + 0.62` railhead seating + idling steam wisps vs moving coal smoke, and wired real-time FR/EN moving + parked station train traffic in `Main.LivingWorld.Trains.cs` and showcase modes (`france-trains`, `england-trains`, `station-idling`).
 - 2026-12-21 — Wave 2 runtime-wiring — Wired `GroundVehicleSim`/`TrainConsistSim` + renderers into `Main.LivingWorld.cs` (detonation blast forwarding, `--living-world-test`) and replaced hardcoded `CarCount=20` in `EntityInterestScheduler` with live `TrainConsist.CarCount` lookup. Continental `ISRD`/`ISRN` `.pck` baking and GPU showcase captures remain deferred.
 - 2026-12-21 — impl — Implemented catalogs (with canonical kebab-case AAA/hazard IDs), engine-free solvers/simulators, procedural 3-LOD renderers, and unit tests.
 - 2026-12-21 — initial draft — Authored Spec 0063 implementing accepted [ADR-0033](../adr/0033-destructible-ground-vehicles-and-trains.md).

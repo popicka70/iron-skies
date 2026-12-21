@@ -263,7 +263,9 @@ public partial class Main : Node3D
         }
 
         _lastFocusUpdateTick = _tick;
-        _terrain.SetFocus(SimBridge.ToGodot(_sim.State.Position));
+        _terrain.SetFocus(_lwShowcaseHasTerrainFocus
+            ? new Vector3((float)_lwShowcaseTerrainFocusE, 0.0f, (float)-_lwShowcaseTerrainFocusN)
+            : SimBridge.ToGodot(_sim.State.Position));
         long osmStart = Stopwatch.GetTimestamp();
         _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
         _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
