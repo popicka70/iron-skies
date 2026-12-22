@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Rumo da mira à direita",
     "input.action.bombsight_rate_down": "Taxa / altitude da mira abaixo",
     "input.action.bombsight_rate_up": "Taxa / altitude da mira acima",
+    "input.action.autopilot_toggle": "Piloto automático nivelado",
+    "input.action.rudder_assist_toggle": "Assistência do leme",
+    "hud.assist.autopilot": "PILOTO AUTOMÁTICO",
+    "hud.assist.rudder": "ASSISTÊNCIA DO LEME",
+    "hud.assist.on": "LIGADO",
+    "hud.assist.off": "DESLIGADO",
+    "hud.assist.airborne_only": "PILOTO AUTOMÁTICO: SÓ EM VOO",
 
     "bombing.bay.closed": "COMPART. FECHADO",
     "bombing.bay.opening": "ABRINDO",

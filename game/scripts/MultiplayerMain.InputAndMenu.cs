@@ -241,6 +241,7 @@ public sealed partial class MultiplayerMain : Node3D
             _aileron, targetRoll, PhysicsDt, StickResponse.DefaultAileronTauSeconds);
         _rudder = StickResponse.FilterAxis(
             _rudder, targetYaw, PhysicsDt, StickResponse.DefaultRudderTauSeconds);
+        ReadMpFlightAssistControls();
 
         double throttleDelta = (FlightInput.Pressed(FlightAction.ThrottleUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.ThrottleDown) ? 1.0 : 0.0)

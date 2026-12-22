@@ -305,6 +305,7 @@ public partial class Main : Node3D
 
     private void UpdateHeadTrackStatusOverlay(double delta)
     {
+        _flightAssist.UpdateIndicator(_hudVisible, FlightAidsAvailable);
         if (_headTrackStatusLabel is not null && _headTrackStatusRemaining > 0.0)
         {
             _headTrackStatusRemaining -= delta;

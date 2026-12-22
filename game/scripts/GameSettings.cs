@@ -29,6 +29,8 @@ public static class GameSettings
     public static float HudScale { get; set; } = 1.0f;
     public static bool InvertPitch { get; set; }
     public static float HotasDeadzone { get; set; } = 0.08f;
+    /// <summary>Automatic rudder (spec 0069): coordinated flight and a straight take-off run.</summary>
+    public static bool RudderAssistEnabled { get; set; }
     public static float StickExpo { get; set; } = (float)IronSkies.FlightModel.Input.StickResponse.DefaultStickExpo;
     public static CockpitFovMode CockpitFovControlMode { get; set; } = CockpitFovMode.Presets;
     public static bool HeadTrackingEnabled { get; set; }
@@ -98,6 +100,7 @@ public static class GameSettings
         InvertPitch = (bool)config.GetValue("game", "invert_pitch", false);
         HotasDeadzone = Mathf.Clamp(
             (float)config.GetValue("game", "hotas_deadzone", 0.08f), 0.02f, 0.3f);
+        RudderAssistEnabled = (bool)config.GetValue("controls", "rudder_assist", false);
         StickExpo = Mathf.Clamp(
             (float)config.GetValue("game", "stick_expo",
                 (float)IronSkies.FlightModel.Input.StickResponse.DefaultStickExpo), 0.0f, 0.75f);
@@ -161,6 +164,7 @@ public static class GameSettings
         config.SetValue("game", "invert_pitch", InvertPitch);
         config.SetValue("game", "hotas_deadzone", HotasDeadzone);
         config.SetValue("game", "stick_expo", StickExpo);
+        config.SetValue("controls", "rudder_assist", RudderAssistEnabled);
         config.SetValue("controls", "cockpit_fov_mode",
             CockpitFovModel.ToConfigString(CockpitFovControlMode));
         config.SetValue("head_tracking", "enabled", HeadTrackingEnabled);

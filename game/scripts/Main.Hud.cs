@@ -538,6 +538,7 @@ public partial class Main : Node3D
         _headTrackStatusLabel.AddThemeConstantOverride("shadow_offset_x", 1);
         _headTrackStatusLabel.AddThemeConstantOverride("shadow_offset_y", 1);
         layer.AddChild(_headTrackStatusLabel);
+        _flightAssist.BuildIndicator(layer);
 
         _cinemaCameraBadge = new Label
         {

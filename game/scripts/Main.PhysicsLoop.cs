@@ -528,6 +528,7 @@ public partial class Main : Node3D
         steps = 0;
         aiTicks = 0;
         BeginRenderPoseTick();
+        Controls pilotControls = playerControls;
         Span<ActiveDamFlood> activeFloods = stackalloc ActiveDamFlood[8];
         while (steps < 8 && _stepClock.TryTakeStep(PhysicsDt))
         {
@@ -575,6 +576,10 @@ public partial class Main : Node3D
             {
                 playerControls = _takeoffPilot.Compute(
                     _sim.State, _sim.Telemetry, PhysicsDt);
+            }
+            else
+            {
+                playerControls = ApplyFlightAssist(pilotControls);
             }
 
             if (_globe)

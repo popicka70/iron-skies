@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Курс нишана десно",
     "input.action.bombsight_rate_down": "Брзина / висина нишана доле",
     "input.action.bombsight_rate_up": "Брзина / висина нишана горе",
+    "input.action.autopilot_toggle": "Аутопилот за хоризонтални лет",
+    "input.action.rudder_assist_toggle": "Помоћ кормила правца",
+    "hud.assist.autopilot": "АУТОПИЛОТ",
+    "hud.assist.rudder": "ПОМОЋ КОРМИЛА ПРАВЦА",
+    "hud.assist.on": "УКЉУЧЕНО",
+    "hud.assist.off": "ИСКЉУЧЕНО",
+    "hud.assist.airborne_only": "АУТОПИЛОТ: САМО У ЛЕТУ",
 
     "bombing.bay.closed": "БОМБАЛУК ЗАТВОР.",
     "bombing.bay.opening": "ОТВАРА СЕ",

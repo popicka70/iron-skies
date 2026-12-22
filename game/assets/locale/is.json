@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Stefna miðs til hægri",
     "input.action.bombsight_rate_down": "Hraði / hæð miðs niður",
     "input.action.bombsight_rate_up": "Hraði / hæð miðs upp",
+    "input.action.autopilot_toggle": "Sjálfstýring í láréttu flugi af/á",
+    "input.action.rudder_assist_toggle": "Hliðarstýrisaðstoð af/á",
+    "hud.assist.autopilot": "SJÁLFSTÝRING",
+    "hud.assist.rudder": "HLIÐARSTÝRISAÐSTOÐ",
+    "hud.assist.on": "Á",
+    "hud.assist.off": "AF",
+    "hud.assist.airborne_only": "SJÁLFSTÝRING: AÐEINS Á FLUGI",
 
     "bombing.bay.closed": "RÝMI LOKAÐ",
     "bombing.bay.opening": "OPNAST",

@@ -138,7 +138,7 @@ public partial class Main : Node3D
         string? requestedMissionId = ReadUserOption("--mission-id")
             ?? (string.IsNullOrWhiteSpace(LaunchConfig.MissionId) ? null : LaunchConfig.MissionId);
         bool allowScriptedMission = requestedMissionId is not null
-            && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest
+            && !_takeoffTest && !_missionTest && !_strikeTest && !_gunnerTest && !_flightAssistTest
             && !_formationTest && !_warmupTest && !_benchmarkMode && !_perfBox
             && !_replaying && !_structuresTest && !_forestsTest && !_traversalTest
             && !_destructionTest && !_bridgeDamTest && !_bridgeDamVisualProof;
@@ -806,6 +806,7 @@ public partial class Main : Node3D
             && !HasUserFlag("--no-fast-forward")
             && (_takeoffTest || _formationTest
                 || (_strikeTest && _strikeShotsDir is null)
+                || _flightAssistTest
                 || (_gunnerTest && _gunnerShotsDir is null)
                 || _missionTest || _destructionTest || _bridgeDamTest || _visibilityTest);
         if (_headlessFastForward)

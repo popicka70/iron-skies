@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Smer merila desno",
     "input.action.bombsight_rate_down": "Hitrost / višina merila dol",
     "input.action.bombsight_rate_up": "Hitrost / višina merila gor",
+    "input.action.autopilot_toggle": "Avtopilot za vodoravni let",
+    "input.action.rudder_assist_toggle": "Pomoč smernega krmila",
+    "hud.assist.autopilot": "AVTOPILOT",
+    "hud.assist.rudder": "POMOČ SMERNEGA KRMILA",
+    "hud.assist.on": "VKLOPLJENO",
+    "hud.assist.off": "IZKLOPLJENO",
+    "hud.assist.airborne_only": "AVTOPILOT: SAMO MED LETOM",
 
     "bombing.bay.closed": "JAŠEK ZAPRT",
     "bombing.bay.opening": "ODPIRA SE",

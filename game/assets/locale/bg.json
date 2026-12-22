@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Курс на прицела надясно",
     "input.action.bombsight_rate_down": "Скорост / височина надолу",
     "input.action.bombsight_rate_up": "Скорост / височина нагоре",
+    "input.action.autopilot_toggle": "Автопилот за хоризонтален полет",
+    "input.action.rudder_assist_toggle": "Помощ за кормилото за посока",
+    "hud.assist.autopilot": "АВТОПИЛОТ",
+    "hud.assist.rudder": "ПОМОЩ ЗА КОРМИЛОТО",
+    "hud.assist.on": "ВКЛ",
+    "hud.assist.off": "ИЗКЛ",
+    "hud.assist.airborne_only": "АВТОПИЛОТ: САМО В ПОЛЕТ",
 
     "bombing.bay.closed": "ОТСЕК ЗАТВОРЕН",
     "bombing.bay.opening": "ОТСЕК СЕ ОТВАРЯ",

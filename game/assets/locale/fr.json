@@ -751,6 +751,13 @@
     "input.action.bombsight_course_right": "Cap du viseur droite",
     "input.action.bombsight_rate_down": "Vitesse / altitude viseur bas",
     "input.action.bombsight_rate_up": "Vitesse / altitude viseur haut",
+    "input.action.autopilot_toggle": "Pilote auto en palier",
+    "input.action.rudder_assist_toggle": "Assistance au palonnier",
+    "hud.assist.autopilot": "PILOTE AUTO",
+    "hud.assist.rudder": "ASSISTANCE PALONNIER",
+    "hud.assist.on": "ACTIVÉ",
+    "hud.assist.off": "DÉSACTIVÉ",
+    "hud.assist.airborne_only": "PILOTE AUTO : EN VOL SEULEMENT",
 
     "bombing.bay.closed": "SOUTE FERMÉE",
     "bombing.bay.opening": "OUVERTURE",

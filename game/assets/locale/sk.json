@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Kurz zameriavača vpravo",
     "input.action.bombsight_rate_down": "Rýchlosť / výška zameriavača dole",
     "input.action.bombsight_rate_up": "Rýchlosť / výška zameriavača hore",
+    "input.action.autopilot_toggle": "Zapnúť/vypnúť autopilota (priamy let)",
+    "input.action.rudder_assist_toggle": "Zapnúť/vypnúť asistenciu smerovky",
+    "hud.assist.autopilot": "AUTOPILOT",
+    "hud.assist.rudder": "ASISTENCIA SMEROVKY",
+    "hud.assist.on": "ZAPNUTÉ",
+    "hud.assist.off": "VYPNUTÉ",
+    "hud.assist.airborne_only": "AUTOPILOT: IBA POČAS LETU",
 
     "bombing.bay.closed": "PUMOVNICA ZAVR.",
     "bombing.bay.opening": "OTVÁRA SA",

@@ -751,6 +751,13 @@
     "input.action.bombsight_course_right": "Bombsight course right",
     "input.action.bombsight_rate_down": "Bombsight rate / altitude down",
     "input.action.bombsight_rate_up": "Bombsight rate / altitude up",
+    "input.action.autopilot_toggle": "Toggle level autopilot",
+    "input.action.rudder_assist_toggle": "Toggle rudder assistance",
+    "hud.assist.autopilot": "AUTOPILOT",
+    "hud.assist.rudder": "RUDDER ASSIST",
+    "hud.assist.on": "ON",
+    "hud.assist.off": "OFF",
+    "hud.assist.airborne_only": "AUTOPILOT: ONLY IN FLIGHT",
 
     "bombing.bay.closed": "BAY CLOSED",
     "bombing.bay.opening": "BAY OPENING",

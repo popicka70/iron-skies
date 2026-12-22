@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Rotta traguardo destra",
     "input.action.bombsight_rate_down": "Velocità / quota traguardo giù",
     "input.action.bombsight_rate_up": "Velocità / quota traguardo su",
+    "input.action.autopilot_toggle": "Autopilota in volo livellato",
+    "input.action.rudder_assist_toggle": "Assistenza al timone",
+    "hud.assist.autopilot": "AUTOPILOTA",
+    "hud.assist.rudder": "ASSISTENZA TIMONE",
+    "hud.assist.on": "ATTIVO",
+    "hud.assist.off": "DISATTIVO",
+    "hud.assist.airborne_only": "AUTOPILOTA: SOLO IN VOLO",
 
     "bombing.bay.closed": "STIVA CHIUSA",
     "bombing.bay.opening": "APERTURA",

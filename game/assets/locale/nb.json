@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Siktekurs høyre",
     "input.action.bombsight_rate_down": "Sikterate / høyde ned",
     "input.action.bombsight_rate_up": "Sikterate / høyde opp",
+    "input.action.autopilot_toggle": "Autopilot for planflukt av/på",
+    "input.action.rudder_assist_toggle": "Siderorshjelp av/på",
+    "hud.assist.autopilot": "AUTOPILOT",
+    "hud.assist.rudder": "SIDERORSHJELP",
+    "hud.assist.on": "PÅ",
+    "hud.assist.off": "AV",
+    "hud.assist.airborne_only": "AUTOPILOT: KUN I LUFTEN",
 
     "bombing.bay.closed": "BOMBEROM LUKKET",
     "bombing.bay.opening": "ÅPNER",

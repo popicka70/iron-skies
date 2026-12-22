@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Tähtäimen suunta oikealle",
     "input.action.bombsight_rate_down": "Tähtäimen nopeus / korkeus alas",
     "input.action.bombsight_rate_up": "Tähtäimen nopeus / korkeus ylös",
+    "input.action.autopilot_toggle": "Vaakalennon autopilotti päälle/pois",
+    "input.action.rudder_assist_toggle": "Sivuperäsinavustus päälle/pois",
+    "hud.assist.autopilot": "AUTOPILOTTI",
+    "hud.assist.rudder": "SIVUPERÄSINAVUSTUS",
+    "hud.assist.on": "PÄÄLLÄ",
+    "hud.assist.off": "POIS",
+    "hud.assist.airborne_only": "AUTOPILOTTI: VAIN LENNOSSA",
 
     "bombing.bay.closed": "KUILU KIINNI",
     "bombing.bay.opening": "AVAUTUU",

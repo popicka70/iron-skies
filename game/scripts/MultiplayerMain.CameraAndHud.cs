@@ -138,6 +138,7 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void UpdateCamera(double delta)
     {
+        _flightAssist.UpdateIndicator(_hudVisible, _localSim is not null);
         if (_headTrackStatusLabel is not null && _headTrackStatusRemaining > 0.0)
         {
             _headTrackStatusRemaining -= delta;

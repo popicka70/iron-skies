@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Sihikukurss paremale",
     "input.action.bombsight_rate_down": "Sihiku kiirus / kõrgus alla",
     "input.action.bombsight_rate_up": "Sihiku kiirus / kõrgus üles",
+    "input.action.autopilot_toggle": "Horisontaallennu autopiloot sisse/välja",
+    "input.action.rudder_assist_toggle": "Pöördetüüri abi sisse/välja",
+    "hud.assist.autopilot": "AUTOPILOOT",
+    "hud.assist.rudder": "PÖÖRDETÜÜRI ABI",
+    "hud.assist.on": "SEES",
+    "hud.assist.off": "VÄLJAS",
+    "hud.assist.airborne_only": "AUTOPILOOT: AINULT LENNUS",
 
     "bombing.bay.closed": "LUUGID KINNI",
     "bombing.bay.opening": "AVANEB",

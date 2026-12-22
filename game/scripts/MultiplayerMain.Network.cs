@@ -289,6 +289,8 @@ public sealed partial class MultiplayerMain : Node3D
             AllowIrreversibleStructuralFailure = false,
         };
         _localSim.SetGearAndFlaps(state.Gear, 0.0);
+        _flightAssist.Reset();
+        _mpAssistedControls = null;
         if (_globe)
             _netEngineDamage = new double[_localSim.EngineCount];
         _localSim.Health = state.Health;

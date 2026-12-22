@@ -63,6 +63,8 @@ public enum FlightAction
     BombsightCourseRight,
     BombsightRateDown,
     BombsightRateUp,
+    AutopilotToggle,
+    RudderAssistToggle,
 }
 
 [Flags]
@@ -138,6 +140,9 @@ public static class FlightInput
         [FlightAction.BombsightCourseRight] = Key.D,
         [FlightAction.BombsightRateDown] = Key.S,
         [FlightAction.BombsightRateUp] = Key.W,
+        // Spec 0069 flight aids: one free key, plain and shifted.
+        [FlightAction.AutopilotToggle] = Key.F6,
+        [FlightAction.RudderAssistToggle] = Key.F6,
     };
 
     private static readonly Dictionary<FlightAction, Key> Keys = new();
@@ -161,6 +166,7 @@ public static class FlightInput
         [FlightAction.BombsightCourseRight] = FlightModifiers.Shift,
         [FlightAction.BombsightRateDown] = FlightModifiers.Shift,
         [FlightAction.BombsightRateUp] = FlightModifiers.Shift,
+        [FlightAction.RudderAssistToggle] = FlightModifiers.Shift,
     };
 
     static FlightInput()
@@ -416,6 +422,8 @@ public static class FlightInput
         FlightAction.BombsightCourseRight => "input.action.bombsight_course_right",
         FlightAction.BombsightRateDown => "input.action.bombsight_rate_down",
         FlightAction.BombsightRateUp => "input.action.bombsight_rate_up",
+        FlightAction.AutopilotToggle => "input.action.autopilot_toggle",
+        FlightAction.RudderAssistToggle => "input.action.rudder_assist_toggle",
         _ => string.Empty,
     };
 
@@ -485,6 +493,8 @@ public static class FlightInput
             FlightAction.BombsightCourseRight => "Bombsight course right",
             FlightAction.BombsightRateDown => "Bombsight rate down",
             FlightAction.BombsightRateUp => "Bombsight rate up",
+            FlightAction.AutopilotToggle => "Toggle level autopilot",
+            FlightAction.RudderAssistToggle => "Toggle rudder assistance",
             _ => action.ToString(),
         };
     }
