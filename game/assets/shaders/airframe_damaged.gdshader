@@ -14,10 +14,9 @@ render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 //       bit  6 = WingInnerR    bit  7 = WingOuterR
 //       bit 12 = TailplaneL    bit 13 = TailplaneR
 //       bit 16 = Fin
-//   - Exposed sheared duralumin lip glint + curled soot rim + warm burning embers
+//   - Exposed sheared duralumin lip glint + curled soot rim + tight embers on active burning seams
 //   - Darkened matte interior cavity tint on !FRONT_FACING hollow backfaces
-//   - Oil/soot streaking aft along +Z from damaged forward cowling and wing zones
-//   - Localized torn-skin / bullet-riddled roughening on panels with damage > 0.25
+//   - Subtle low-frequency oil/soot darkening trailing aft along +Z from damaged engines & burning zones
 //
 // Coordinates are aircraft model-local Godot space (+X right, +Y up, -Z forward).
 
@@ -224,36 +223,19 @@ void fragment() {
 			w_wing_r * damage_scorch.z,
 			0.0, 1.0);
 
-		// Oil/soot streaking trailing aft along +Z from damaged cowling & burning wings.
-		float streak_n = vnoise3(vec3(px * 6.5, py * 6.5, pz * 0.85)) * 0.65
-			+ vnoise3(vec3(px * 14.0 + 3.2, py * 14.0 - 1.9, pz * 1.8)) * 0.35;
-		float aft_mask = smoothstep(wing_z_min - 0.45, wing_z_min + 0.55, pz);
-		float oil_streak_drive = max(damage_scorch.w * 0.85, local_dmg * 0.70) * aft_mask;
-		float oil_streak = smoothstep(0.46, 0.84, streak_n) * oil_streak_drive * (0.45 + 0.55 * w_fuse);
+		// Subtle low-frequency oil/soot darkening trailing aft along +Z from damaged engines & burning zones.
+		float wash_n = vnoise3(vec3(px * 1.15, py * 1.35, pz * 0.42)) * 0.68
+			+ vnoise3(vec3(px * 2.35 + 3.2, py * 2.40 - 1.9, pz * 0.90)) * 0.32;
+		float aft_mask = smoothstep(wing_z_min - 0.50, wing_z_min + 0.75, pz);
+		float oil_wash_drive = max(damage_scorch.w * 0.55, local_dmg * 0.48) * aft_mask;
+		float oil_wash = mix(0.28, 0.82, wash_n) * oil_wash_drive * (0.35 + 0.65 * w_fuse);
 
-		// Localized torn-skin & bullet-riddled pitting when panel damage exceeds 0.25.
-		if (local_dmg > 0.25) {
-			float dmg_t = smoothstep(0.25, 0.95, local_dmg);
-			float patch_n = vnoise3(v_local_pos * 12.5) * 0.58 + vnoise3(v_local_pos * 31.0 + 5.7) * 0.42;
-			float pit_mask = smoothstep(0.68 - 0.22 * dmg_t, 0.82 - 0.16 * dmg_t, patch_n) * dmg_t;
-			float bare_rim = smoothstep(0.58 - 0.18 * dmg_t, 0.66 - 0.18 * dmg_t, patch_n) * (1.0 - pit_mask) * dmg_t;
-
-			albedo = mix(albedo, vec3(0.055, 0.050, 0.046), pit_mask * 0.82);
-			rough = mix(rough, 0.90, pit_mask * 0.80);
-			metal = mix(metal, 0.08, pit_mask * 0.70);
-
-			// Exposed bright duralumin skin-tear lip around cannon/MG impacts.
-			albedo = mix(albedo, vec3(0.56, 0.58, 0.60), bare_rim * 0.55);
-			metal = mix(metal, 0.82, bare_rim * 0.60);
-			rough = mix(rough, 0.36, bare_rim * 0.60);
-		}
-
-		// Heavy carbonized scorch from fires and soot streaks.
-		float scorch_amt = clamp(oil_streak * 0.78 + local_fire * (0.55 + 0.40 * streak_n), 0.0, 0.92);
-		vec3 soot_col = vec3(0.032, 0.029, 0.026);
+		// Matte carbonized soot darkening from fires and damaged-engine wash (no stripes or pitting).
+		float scorch_amt = clamp(oil_wash * 0.52 + local_fire * mix(0.28, 0.62, wash_n), 0.0, 0.78);
+		vec3 soot_col = vec3(0.042, 0.038, 0.034);
 		albedo = mix(albedo, soot_col, scorch_amt);
 		rough = mix(rough, 0.94, scorch_amt * 0.85);
-		metal = mix(metal, 0.04, scorch_amt * 0.80);
+		metal = mix(metal, 0.04, scorch_amt * 0.78);
 
 		// Fracture-seam bare sheared aluminum lip + curled scorched edge.
 		float lip_width = 0.036 * scale_ref;
@@ -270,18 +252,13 @@ void fragment() {
 			metal = mix(metal, 0.86, sheared_lip * 0.85);
 			rough = mix(rough, 0.34, sheared_lip * 0.80);
 
-			// Warm glowing ember rim hugging ripped seams near active fires.
-			float ember_flicker = 0.78 + 0.22 * sin(TIME * 7.3 + pz * 3.1 + px * 2.7);
-			float ember_band = (1.0 - smoothstep(0.0, 0.18 * scale_ref, edge_dist)) * (0.45 + 0.55 * rim_noise);
-			float seam_fire = max(local_fire, damage_scorch.w * 0.35);
-			emission += vec3(1.65, 0.38, 0.05) * ember_band * seam_fire * ember_flicker;
-		}
-
-		// Subtle hot metal ember glow directly inside heavily burning wing/fuselage zones.
-		if (local_fire > 0.20) {
-			float hot_flicker = 0.80 + 0.20 * sin(TIME * 9.1 + px * 4.3 - pz * 2.9);
-			float hot_patch = smoothstep(0.58, 0.88, streak_n) * smoothstep(0.20, 0.95, local_fire);
-			emission += vec3(1.15, 0.24, 0.03) * hot_patch * 0.55 * hot_flicker;
+			// Tight warm ember glow strictly hugging an active burning fracture seam.
+			float ember_limit = 0.14 * scale_ref;
+			if (edge_dist < ember_limit && local_fire > 0.02) {
+				float ember_flicker = 0.78 + 0.22 * sin(TIME * 7.3 + pz * 3.1 + px * 2.7);
+				float ember_band = (1.0 - smoothstep(0.0, ember_limit, edge_dist)) * (0.45 + 0.55 * rim_noise);
+				emission += vec3(1.55, 0.36, 0.05) * ember_band * local_fire * ember_flicker;
+			}
 		}
 	}
 

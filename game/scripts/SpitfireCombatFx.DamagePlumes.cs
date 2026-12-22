@@ -178,16 +178,52 @@ public sealed partial class SpitfireCombatFx : Node3D
             }
         }
 
-        float peakFire = 0.0f, fireWeightSum = 0.0f;
+        float peakFire = 0.0f, peakZoneFire = 0.0f, fireWeightSum = 0.0f;
         Vector3 fireCentroidSum = Vector3.Zero;
+
+        // Fuel-zone fires (Main=0, WingL=1, WingR=2) and finite-fuel atomized mist ribbons (kind = 4.0f).
+        for (int z = 0; z < MaxFuelZones; z++)
+        {
+            float zoneFire = AirframeDamageVisualModel.ComputeZoneFireIntensity(z, airDmg.BurningMask, airDmg.ZoneFire(z));
+            if (zoneFire > peakZoneFire) peakZoneFire = zoneFire;
+            if (zoneFire > 0.02f)
+            {
+                AccumulateFireSource(_fuelTankAnchors[z], zoneFire, ref peakFire, ref fireWeightSum, ref fireCentroidSum);
+                EmitFireTongues(MaxEngines + z, aircraftXform, aircraftVelWorld, airBasis, dt, zoneFire, false, _fuelTankAnchors[z]);
+            }
+
+            float leakIntensity = airDmg.IsTankActivelyLeaking(z, remainingFuelKg)
+                ? SpitfireCombatFxModel.ComputeFuelLeakMistIntensity(airDmg.TankLeakAreaCm2(z), airDmg.TankFuelFraction(z), remainingFuelKg) * 0.62f
+                : 0.0f;
+            UpdateDamageRibbon(ref _fuelLeaks[z], aircraftXform * _fuelTankAnchors[z], leakIntensity, speedMs, dt, 0.022f, 1.25f, -0.35f, 0.22f);
+        }
 
         if (_isSpitfireMk9)
         {
-            UpdateLegacySingleEngineRibbons(aircraftXform, speedMs, dt, legacy);
+            double eng0Dmg = 1.0 - airDmg.EngineIntegrityAt(0);
+            double cool0Loss = 1.0 - airDmg.EngineCoolantLevel(0);
+            double oil0Loss = 1.0 - airDmg.EngineOilLevel(0);
+            double fluidLoss0 = Math.Max(cool0Loss, oil0Loss);
+            double cool0C = sim.EngineCount > 0 ? sim.EngineCoolantAt(0) : sim.CoolantC;
+            bool seized0 = d.EngineSeized || (sim.EngineCount > 0 && sim.EngineFailedAt(0));
+            var eng0Plume = SpitfireCombatFxModel.ComputeDamagePlumes(
+                Math.Max(eng0Dmg, fluidLoss0 * 0.7), d.StructuralFraction, 0.0, d.Smoke, 0.0, cool0C, seized0, remainingFuelKg);
+
             float eng0Fire = MathF.Max(
                 (float)airDmg.EngineFireIntensity(0),
                 (airDmg.BurningMask & (1u << 3)) != 0u ? AirframeDamageVisualModel.RemoteBurningFallbackIntensity : 0.0f);
             if (!hasExplicitFire) eng0Fire = MathF.Max(eng0Fire, legacy.EngineFireIntensity);
+
+            float glycol = MathF.Max(legacy.GlycolIntensity, eng0Plume.GlycolIntensity);
+            if (cool0Loss > 0.01) glycol = MathF.Max(glycol, Math.Clamp(0.45f + (float)cool0Loss * 0.65f, 0.0f, 1.0f));
+            float oil = MathF.Max(legacy.OilSmokeIntensity, eng0Plume.OilSmokeIntensity);
+            if (oil0Loss > 0.01) oil = MathF.Max(oil, Math.Clamp(0.45f + (float)oil0Loss * 0.70f, 0.0f, 1.0f));
+            if (eng0Dmg > 0.12) oil = MathF.Max(oil, Math.Clamp(((float)eng0Dmg - 0.12f) * 1.45f + 0.35f, 0.0f, 1.0f));
+            float anyFire = MathF.Max(eng0Fire, peakZoneFire);
+            if (anyFire > 0.02f) oil = MathF.Max(oil, Mathf.Lerp(0.70f, 1.0f, anyFire));
+
+            var spitPlume = new SpitfireCombatFxModel.DamagePlumeState(glycol, oil, eng0Fire, seized0);
+            UpdateLegacySingleEngineRibbons(aircraftXform, speedMs, dt, spitPlume);
             if (eng0Fire > 0.02f)
             {
                 AccumulateFireSource(0.5f * (_engineFirePortOrigin + _engineFireStbdOrigin), eng0Fire, ref peakFire, ref fireWeightSum, ref fireCentroidSum);
@@ -199,7 +235,9 @@ public sealed partial class SpitfireCombatFx : Node3D
             for (int e = 0; e < _engineCount; e++)
             {
                 double engDmg = 1.0 - airDmg.EngineIntegrityAt(e);
-                double fluidLoss = Math.Max(1.0 - airDmg.EngineCoolantLevel(e), 1.0 - airDmg.EngineOilLevel(e));
+                double coolLoss = 1.0 - airDmg.EngineCoolantLevel(e);
+                double oilLoss = 1.0 - airDmg.EngineOilLevel(e);
+                double fluidLoss = Math.Max(coolLoss, oilLoss);
                 double coolC = e < sim.EngineCount ? sim.EngineCoolantAt(e) : sim.CoolantC;
                 bool seized = e < sim.EngineCount && sim.EngineFailedAt(e);
                 var engPlume = SpitfireCombatFxModel.ComputeDamagePlumes(
@@ -211,12 +249,16 @@ public sealed partial class SpitfireCombatFx : Node3D
                     glycol = MathF.Max(glycol, legacy.GlycolIntensity);
                     oil = MathF.Max(oil, legacy.OilSmokeIntensity);
                 }
+                if (coolLoss > 0.01) glycol = MathF.Max(glycol, Math.Clamp(0.45f + (float)coolLoss * 0.65f, 0.0f, 1.0f));
+                if (oilLoss > 0.01) oil = MathF.Max(oil, Math.Clamp(0.45f + (float)oilLoss * 0.70f, 0.0f, 1.0f));
+                if (engDmg > 0.12) oil = MathF.Max(oil, Math.Clamp(((float)engDmg - 0.12f) * 1.45f + 0.35f, 0.0f, 1.0f));
 
                 float engFire = (float)airDmg.EngineFireIntensity(e);
                 if (engFire <= 0.01f && (airDmg.BurningMask & (1u << (3 + e))) != 0u)
                     engFire = AirframeDamageVisualModel.RemoteBurningFallbackIntensity;
                 if (!hasExplicitFire && e == 0) engFire = MathF.Max(engFire, legacy.EngineFireIntensity);
-                if (engFire > 0.05f) oil = MathF.Max(oil, 0.65f * engFire);
+                float smokeFire = e == 0 ? MathF.Max(engFire, peakZoneFire) : engFire;
+                if (smokeFire > 0.02f) oil = MathF.Max(oil, Mathf.Lerp(0.70f, 1.0f, smokeFire));
 
                 UpdateDamageRibbon(ref _engineGlycol[e], aircraftXform * _engineGlycolAnchors[e], glycol, speedMs, dt, 0.022f, 1.65f, 1.15f, 0.65f);
                 UpdateDamageRibbon(ref _engineOil[e], aircraftXform * _engineOilAnchors[e], oil, speedMs, dt, 0.028f, 2.10f, 1.55f, 0.80f);
@@ -226,22 +268,6 @@ public sealed partial class SpitfireCombatFx : Node3D
                     EmitFireTongues(e, aircraftXform, aircraftVelWorld, airBasis, dt, engFire, false, _engineFireAnchors[e]);
                 }
             }
-        }
-
-        // Fuel-zone fires (Main=0, WingL=1, WingR=2) and finite-fuel atomized mist ribbons (kind = 4.0f).
-        for (int z = 0; z < MaxFuelZones; z++)
-        {
-            float zoneFire = AirframeDamageVisualModel.ComputeZoneFireIntensity(z, airDmg.BurningMask, airDmg.ZoneFire(z));
-            if (zoneFire > 0.02f)
-            {
-                AccumulateFireSource(_fuelTankAnchors[z], zoneFire, ref peakFire, ref fireWeightSum, ref fireCentroidSum);
-                EmitFireTongues(MaxEngines + z, aircraftXform, aircraftVelWorld, airBasis, dt, zoneFire, false, _fuelTankAnchors[z]);
-            }
-
-            float leakIntensity = airDmg.IsTankActivelyLeaking(z, remainingFuelKg)
-                ? SpitfireCombatFxModel.ComputeFuelLeakMistIntensity(airDmg.TankLeakAreaCm2(z), airDmg.TankFuelFraction(z), remainingFuelKg)
-                : 0.0f;
-            UpdateDamageRibbon(ref _fuelLeaks[z], aircraftXform * _fuelTankAnchors[z], leakIntensity, speedMs, dt, 0.022f, 1.35f, -0.35f, 0.25f);
         }
 
         _lastEngineFireIntensity = peakFire;
@@ -302,16 +328,21 @@ public sealed partial class SpitfireCombatFx : Node3D
         int sourceIdx, Transform3D aircraftXform, Vector3 aircraftVelWorld, Basis airBasis,
         float dt, float intensity, bool useSpitfireTwin, Vector3 localOrigin)
     {
-        _fireSourceAccum[sourceIdx] += dt * Mathf.Lerp(18.0f, 36.0f, intensity);
-        int count = Math.Min((int)_fireSourceAccum[sourceIdx], 3);
+        _fireSourceAccum[sourceIdx] += dt * Mathf.Lerp(70.0f, 110.0f, intensity);
+        int count = Math.Min((int)_fireSourceAccum[sourceIdx], 5);
         _fireSourceAccum[sourceIdx] -= count;
+        float stepBack = MathF.Min(dt, 0.06f);
         for (int i = 0; i < count; i++)
         {
             Vector3 origin = useSpitfireTwin ? ((i & 1) == 0 ? _engineFirePortOrigin : _engineFireStbdOrigin) : localOrigin;
-            origin += new Vector3((NextFloat() - 0.5f) * 0.16f, (NextFloat() - 0.5f) * 0.12f, (NextFloat() - 0.5f) * 0.30f);
-            Vector3 puffVel = aircraftVelWorld * 0.78f + airBasis * new Vector3((NextFloat() - 0.5f) * 1.2f, 0.35f + NextFloat() * 0.6f, 2.8f);
-            SpawnPlume(aircraftXform * origin, puffVel, 0.22f + NextFloat() * 0.12f,
-                (0.38f + 0.26f * intensity) * _damageWidthScale, (1.05f + 0.65f * intensity) * _damageWidthScale,
+            origin += new Vector3((NextFloat() - 0.5f) * 0.10f, (NextFloat() - 0.5f) * 0.08f, (NextFloat() - 0.5f) * 0.18f);
+            float velFactor = 0.93f + NextFloat() * 0.03f;
+            float aftJet = 1.1f + NextFloat() * 0.7f;
+            Vector3 puffVel = aircraftVelWorld * velFactor + airBasis * new Vector3((NextFloat() - 0.5f) * 0.65f, 0.20f + NextFloat() * 0.35f, aftJet);
+            float frac = count > 1 ? (i + NextFloat() * 0.35f) / count : 0.0f;
+            Vector3 relDrift = -(1.0f - velFactor) * aircraftVelWorld + airBasis * new Vector3(0.0f, 0.0f, aftJet);
+            SpawnPlume(aircraftXform * origin + relDrift * (frac * stepBack), puffVel, 0.11f + NextFloat() * 0.07f,
+                (0.24f + 0.14f * intensity) * _damageWidthScale, (0.38f + 0.17f * intensity) * _damageWidthScale,
                 kind: 3.0f, opacity: 0.78f + 0.22f * intensity);
         }
     }
@@ -329,8 +360,8 @@ public sealed partial class SpitfireCombatFx : Node3D
             }
             if (_oilCount >= 2 && _oilHead >= 0)
             {
-                AppendLiveTip(_oilSmoke, _oilHead, aircraftXform * _engineCowlSmokeOrigin, 3.0f, 0.42f * _damageWidthScale, 3.60f * _damageWidthScale, ref segCount);
-                AppendRibbon(_oilSmoke, _oilHead, _oilCount, DamageRibbonSamples, 3.0f, 0.42f * _damageWidthScale, 3.60f * _damageWidthScale, ref segCount);
+                AppendLiveTip(_oilSmoke, _oilHead, aircraftXform * _engineCowlSmokeOrigin, 3.0f, 0.48f * _damageWidthScale, 3.85f * _damageWidthScale, ref segCount);
+                AppendRibbon(_oilSmoke, _oilHead, _oilCount, DamageRibbonSamples, 3.0f, 0.48f * _damageWidthScale, 3.85f * _damageWidthScale, ref segCount);
             }
         }
         else
@@ -344,13 +375,13 @@ public sealed partial class SpitfireCombatFx : Node3D
                 }
                 if (_engineOil[e].Count >= 2 && _engineOil[e].Head >= 0)
                 {
-                    AppendLiveTip(_engineOil[e].Samples, _engineOil[e].Head, aircraftXform * _engineOilAnchors[e], 3.0f, 0.40f * _damageWidthScale, 3.45f * _damageWidthScale, ref segCount);
-                    AppendRibbon(_engineOil[e].Samples, _engineOil[e].Head, _engineOil[e].Count, DamageRibbonSamples, 3.0f, 0.40f * _damageWidthScale, 3.45f * _damageWidthScale, ref segCount);
+                    AppendLiveTip(_engineOil[e].Samples, _engineOil[e].Head, aircraftXform * _engineOilAnchors[e], 3.0f, 0.46f * _damageWidthScale, 3.70f * _damageWidthScale, ref segCount);
+                    AppendRibbon(_engineOil[e].Samples, _engineOil[e].Head, _engineOil[e].Count, DamageRibbonSamples, 3.0f, 0.46f * _damageWidthScale, 3.70f * _damageWidthScale, ref segCount);
                 }
             }
         }
 
-        float fStart = 0.14f * _damageWidthScale, fEnd = 1.05f * _damageWidthScale;
+        float fStart = 0.10f * _damageWidthScale, fEnd = 0.68f * _damageWidthScale;
         for (int z = 0; z < MaxFuelZones; z++)
         {
             if (_fuelLeaks[z].Count >= 2 && _fuelLeaks[z].Head >= 0)

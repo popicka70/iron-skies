@@ -256,11 +256,11 @@ public sealed partial class AircraftVisual : Node3D
                 Name = "AirframeDebrisPool",
                 TopLevel = true,
                 Multimesh = _debrisMultiMesh,
-                MaterialOverride = _airframeMaterial ?? new StandardMaterial3D
+                MaterialOverride = new StandardMaterial3D
                 {
-                    AlbedoColor = new Color(0.28f, 0.30f, 0.27f),
-                    Roughness = 0.65f,
-                    Metallic = 0.25f,
+                    AlbedoColor = new Color(0.24f, 0.26f, 0.23f),
+                    Roughness = 0.72f,
+                    Metallic = 0.30f,
                 },
             };
             AddChild(_debrisNode);

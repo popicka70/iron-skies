@@ -15,6 +15,7 @@ public sealed partial class AircraftVisual : Node3D
     private static readonly StringName DmgHasRoughnessTex = "has_roughness_tex", DmgHasMetallicTex = "has_metallic_tex";
     private static readonly StringName DmgDetachedMask = "detached_mask", DmgWingCutX = "wing_cut_x";
     private static readonly StringName DmgTailCutZY = "tail_cut_zy", DmgDamageScorch = "damage_scorch", DmgPanelDamage = "panel_damage";
+    private static readonly StringName ReflectorParam = "reflector";
 
     private static readonly Dictionary<string, AirframeHitboxLayout> s_remoteHitboxCache = new(StringComparer.Ordinal);
     private static readonly string[] ExcludedDamageMaterialTokens =
@@ -32,6 +33,9 @@ public sealed partial class AircraftVisual : Node3D
     private double _damageTimeSec, _damageSpeedMs;
     private double _lastExternalFlap, _lastExternalGear = 1.0;
     private bool _electricalFailed, _instrumentsFailed;
+    private ShaderMaterial? _reflectorSightMat;
+    private Node3D? _reflectorLookupRoot;
+    private bool _hasAppliedReflectorState, _lastAppliedReflectorOn;
 
     private bool _contractPartNodesBound;
     private List<BoundContractPart>? _boundContractParts;
@@ -69,18 +73,66 @@ public sealed partial class AircraftVisual : Node3D
 
     private void UpdateEquipmentFailureFlags(AirframeDamageState? damage)
     {
-        if (damage is null || damage.IsIntact) { _electricalFailed = false; _instrumentsFailed = false; return; }
-        _electricalFailed = damage.IsEquipmentFailed(EquipmentFailureFlags.Electrical);
-        _instrumentsFailed = damage.IsEquipmentFailed(EquipmentFailureFlags.Instruments);
+        bool prevElec = _electricalFailed;
+        if (damage is null || damage.IsIntact)
+        {
+            _electricalFailed = false;
+            _instrumentsFailed = false;
+        }
+        else
+        {
+            _electricalFailed = damage.IsEquipmentFailed(EquipmentFailureFlags.Electrical);
+            _instrumentsFailed = damage.IsEquipmentFailed(EquipmentFailureFlags.Instruments);
+        }
+
+        if (prevElec != _electricalFailed || _electricalFailed || (_hasAppliedReflectorState && !_lastAppliedReflectorOn))
+        {
+            SyncReflectorSightPower();
+        }
     }
+
+    private void SyncReflectorSightPower()
+    {
+        bool reflectorOn = !_electricalFailed;
+        if (reflectorOn && !_hasAppliedReflectorState)
+        {
+            return;
+        }
+
+        Node3D searchRoot = _heroCockpit?.Root ?? _fighterCockpit?.Root ?? this;
+        bool rootChanged = !ReferenceEquals(_reflectorLookupRoot, searchRoot);
+        if (rootChanged || (_reflectorSightMat is not null && !IsInstanceValid(_reflectorSightMat)))
+        {
+            _reflectorLookupRoot = searchRoot;
+            _reflectorSightMat = FindReflectorSightMaterial(_heroCockpit?.Root)
+                ?? FindReflectorSightMaterial(_fighterCockpit?.Root)
+                ?? FindReflectorSightMaterial(this);
+            _hasAppliedReflectorState = false;
+        }
+
+        if (_reflectorSightMat is null || (_hasAppliedReflectorState && _lastAppliedReflectorOn == reflectorOn))
+        {
+            return;
+        }
+
+        _reflectorSightMat.SetShaderParameter(ReflectorParam, reflectorOn);
+        _hasAppliedReflectorState = true;
+        _lastAppliedReflectorOn = reflectorOn;
+    }
+
+    private static ShaderMaterial? FindReflectorSightMaterial(Node3D? root) =>
+        root is not null && IsInstanceValid(root)
+            && root.FindChild("ReflectorPane", true, false) is MeshInstance3D pane
+            && pane.MaterialOverride is ShaderMaterial mat
+            ? mat
+            : null;
 
     private void ClearDamageVisualState()
     {
         _cachedDamageState = null;
         _uploadedDamageRevision = ushort.MaxValue;
         _hasUploadedDamage = false;
-        _electricalFailed = false;
-        _instrumentsFailed = false;
+        UpdateEquipmentFailureFlags(null);
         _damageTimeSec = 0.0;
         _damageSpeedMs = 0.0;
         RestoreOriginalMaterials();
