@@ -3,15 +3,16 @@ using System.Collections.Generic;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Traffic;
 using IronSkies.FlightModel.Vehicles;
 using IronSkies.FlightModel.World;
 using IronSkies.Game.World;
+using FileAccess = Godot.FileAccess;
 
 namespace IronSkies.Game;
 
 public partial class Main : Node3D
 {
-    private const double TrainBubbleResyncDistM = 15_000.0;
     private const double TrainTrackRebuildDistM = 4_000.0;
     private const double TrainCorridorSearchRadiusM = 45_000.0;
     private const double TrainStationSearchRadiusM = 40_000.0;
@@ -25,21 +26,45 @@ public partial class Main : Node3D
     private const int TrainTargetParkedCount = 6;
     private const int TrainWarmupSteps = 10;
     private const double TrainBubbleSyncIntervalSec = 1.5;
+    private const int MaxTrainMeta = 192;
+    private const int MaxRailAStarEdges = 4096;
 
+    private struct TrainActorMeta
+    {
+        public ulong ActorId;
+        public int DirectorIndex;
+        public int MacroSlot; // -1 for parked consists
+        public int RouteIndex;
+        public int[] ParkedRouteEdges;
+        public string[] CarIds;
+        public double CruiseSpeedMs;
+        public double DwellDurationSec;
+        public double ParkedLeadM;
+        public bool IsParked;
+        public bool Promoted;
+        public ulong Seed;
+    }
+
+    private RailRoutePlanner? _railPlanner;
+    private readonly TrainActorMeta[] _trainActors = new TrainActorMeta[MaxTrainMeta];
+    private int _trainActorCount;
+    private bool _trainZoneSeeded;
+    private double _trainZoneCenterE;
+    private double _trainZoneCenterN;
     private double _trainBubbleSyncAccumSec;
-    private double _trainLastFocusE;
-    private double _trainLastFocusN;
     private double _trainLastTrackE;
     private double _trainLastTrackN;
-    private bool _trainBubbleInitialized;
     private bool _trainTrackCenterInitialized;
+    private readonly int[] _railAStarEdgesScratch = new int[MaxRailAStarEdges];
+    private readonly bool[] _railAStarFwdScratch = new bool[MaxRailAStarEdges];
 
     private bool IsStagedTrainShowcase() => _lwShowcaseScenario == "train-busting";
 
     private void ResetLivingWorldTrainBubbleState()
     {
         _trainBubbleSyncAccumSec = 0.0;
-        _trainBubbleInitialized = false;
+        _trainZoneSeeded = false;
+        _trainActorCount = 0;
         _trainTrackCenterInitialized = false;
     }
 
@@ -53,58 +78,119 @@ public partial class Main : Node3D
         }
     }
 
-    private void SyncLivingWorldTrainBubble(double focusE, double focusN, bool force)
+    /// <summary>
+    /// Wave 3 hook: loads overlapping regional <c>rail.isrn</c> (or fallback FR/EN / runtime structure
+    /// extraction) and seeds 300 km moving station-to-station trains + parked station consists under
+    /// <see cref="WorldTrafficDirector"/>.
+    /// </summary>
+    internal void EnsureLivingWorldTrainsSeeded(double focusE, double focusN)
     {
-        if (_trains is null || _railGraph is null || _lwCatalogs is null || IsStagedTrainShowcase())
+        if (IsStagedTrainShowcase() || _trafficDirector is null || _lwCatalogs is null || _trains is null)
         {
             return;
         }
 
-        if (_railGraph.EdgeCount == 0)
+        if (GameSettings.TrafficDensity == TrafficDensityPreset.Off)
         {
             return;
         }
 
-        double jumpSq = (focusE - _trainLastFocusE) * (focusE - _trainLastFocusE)
-            + (focusN - _trainLastFocusN) * (focusN - _trainLastFocusN);
-        bool needBubble = force || !_trainBubbleInitialized || jumpSq >= TrainBubbleResyncDistM * TrainBubbleResyncDistM;
-
-        if (needBubble)
+        if (_trainZoneSeeded)
         {
-            _trainBubbleSyncAccumSec = 0.0;
-            _trainLastFocusE = focusE;
-            _trainLastFocusN = focusN;
-            _trainBubbleInitialized = true;
-            ResetShowcaseTrainCameraLock();
+            double de = focusE - _trainZoneCenterE;
+            double dn = focusN - _trainZoneCenterN;
+            if (de * de + dn * dn < GroundTrafficRescopeDistM * GroundTrafficRescopeDistM)
+            {
+                return;
+            }
+        }
 
-            var nav = new GlobeNavigation(_heightmap.Meta.Origin);
-            PopulateRealTrainBubble(
-                _trains,
-                _lwCatalogs.Vehicles,
-                _railGraph,
-                _heightmap,
-                _heightmap as IWaterSurfaceProvider,
-                _railState,
-                _sessionDestructionState,
-                nav,
-                focusE,
-                focusN,
-                out int movingSpawned,
-                out int parkedSpawned);
+        _trainZoneSeeded = true;
+        _trainZoneCenterE = focusE;
+        _trainZoneCenterN = focusN;
+        _trainActorCount = 0;
+        _trains.Clear();
+        _groundRailRouteTable ??= new TrafficRouteTable(maxHubs: 1024, maxRoutes: 512, maxRouteEdges: 65_536, maxActors: 1536);
 
-            _trainLastTrackE = focusE;
-            _trainLastTrackN = focusN;
-            _trainTrackCenterInitialized = true;
-            _railDamageVisual?.RebuildAroundFocus(focusE, focusN, _railGraph, _heightmap, TrainTrackVisibleRadiusM);
+        RailNetworkGraph? loaded = LoadOrExtractRailGraph(focusE, focusN);
+        if (loaded is not null && loaded.EdgeCount > 0)
+        {
+            if (!ReferenceEquals(loaded, _railGraph))
+            {
+                _railGraph = loaded;
+                _trains = new TrainConsistSim(_lwCatalogs.Vehicles, _railGraph, maxConsists: 32);
+            }
+        }
 
-            GD.Print($"[living-world] train bubble synced focus=({focusE:F0},{focusN:F0}) " +
-                     $"moving={movingSpawned} parked={parkedSpawned} total={_trains.Count}");
+        if (_railGraph is null || _railGraph.EdgeCount == 0)
+        {
             return;
+        }
+
+        _railPlanner = new RailRoutePlanner(_railGraph);
+        MissionDate date = ResolveMissionDate() ?? new MissionDate(1944, 6, 20);
+        var nav = new GlobeNavigation(_heightmap.Meta.Origin);
+
+        SeedMovingAndParkedTrains300Km(focusE, focusN, date, nav, out int movingCount, out int parkedCount);
+        _railDamageVisual?.RebuildAroundFocus(focusE, focusN, _railGraph, _heightmap, TrainTrackVisibleRadiusM);
+        _trainLastTrackE = focusE;
+        _trainLastTrackN = focusN;
+        _trainTrackCenterInitialized = true;
+
+        GD.Print($"[living-world] rail 300km zone seeded focus=({focusE:F0},{focusN:F0}) " +
+                 $"edges={_railGraph.EdgeCount} yards={_railGraph.YardCount} " +
+                 $"moving={movingCount} parked={parkedCount}");
+    }
+
+    internal void SyncLivingWorldTrainBubble(double focusE, double focusN, bool force)
+    {
+        if (_trains is null || _lwCatalogs is null || _trafficDirector is null || IsStagedTrainShowcase())
+        {
+            return;
+        }
+
+        EnsureLivingWorldTrainsSeeded(focusE, focusN);
+        if (_railGraph is null || _railGraph.EdgeCount == 0)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _trainActorCount; i++)
+        {
+            ref TrainActorMeta m = ref _trainActors[i];
+            if ((uint)m.DirectorIndex >= (uint)_trafficDirector.ActorCount)
+            {
+                continue;
+            }
+
+            ref readonly TrafficActorRecord rec = ref _trafficDirector.GetActor(m.DirectorIndex);
+            if (rec.IsDead)
+            {
+                if (m.Promoted)
+                {
+                    _trains.RemoveConsist(m.ActorId);
+                    m.Promoted = false;
+                }
+                continue;
+            }
+
+            if (rec.IsPromoted && !m.Promoted)
+            {
+                PromoteTrainActorToTier0(ref m, in rec);
+            }
+            else if (!rec.IsPromoted && m.Promoted)
+            {
+                DemoteTrainActorFromTier0(ref m);
+            }
+            else if (m.Promoted)
+            {
+                SyncPromotedTrainActorToDirector(ref m);
+            }
         }
 
         double trackJumpSq = (focusE - _trainLastTrackE) * (focusE - _trainLastTrackE)
             + (focusN - _trainLastTrackN) * (focusN - _trainLastTrackN);
-        if (!_trainTrackCenterInitialized || trackJumpSq >= TrainTrackRebuildDistM * TrainTrackRebuildDistM)
+        if (force || !_trainTrackCenterInitialized || trackJumpSq >= TrainTrackRebuildDistM * TrainTrackRebuildDistM)
         {
             _trainLastTrackE = focusE;
             _trainLastTrackN = focusN;
@@ -113,6 +199,438 @@ public partial class Main : Node3D
         }
     }
 
+    private RailNetworkGraph? LoadOrExtractRailGraph(double focusE, double focusN)
+    {
+        if (_structures is not null)
+        {
+            List<string> sidecars = _structures.FindOverlappingTrafficSidecars(
+                "rail.isrn", focusE, focusN, GroundTrafficZoneRadiusM);
+            if (sidecars.Count == 1)
+            {
+                RailNetworkGraph? g = StructureStreamer.TryLoadRailGraphFile(sidecars[0]);
+                if (g is not null && StructureStreamer.HasRailNodeWithin(g, focusE, focusN, GroundTrafficZoneRadiusM))
+                {
+                    return g;
+                }
+            }
+            else if (sidecars.Count > 1)
+            {
+                RailNetworkGraph? merged = StructureStreamer.TryLoadAndMergeRailGraphs(sidecars);
+                if (merged is not null && StructureStreamer.HasRailNodeWithin(merged, focusE, focusN, GroundTrafficZoneRadiusM))
+                {
+                    return merged;
+                }
+            }
+        }
+
+        if (_railGraph is not null && _railGraph.EdgeCount > 0
+            && StructureStreamer.HasRailNodeWithin(_railGraph, focusE, focusN, GroundTrafficZoneRadiusM))
+        {
+            return _railGraph;
+        }
+
+        return _structures?.ExtractLocalRailGraph(focusE, focusN, 65_000.0);
+    }
+
+    private void SeedMovingAndParkedTrains300Km(
+        double focusE,
+        double focusN,
+        MissionDate date,
+        GlobeNavigation nav,
+        out int movingCount,
+        out int parkedCount)
+    {
+        movingCount = 0;
+        parkedCount = 0;
+        if (_railGraph is null || _railPlanner is null || _trafficDirector is null
+            || _groundRailRouteTable is null || _lwCatalogs is null)
+        {
+            return;
+        }
+
+        double densityScale = GameSettings.TrafficDensity switch
+        {
+            TrafficDensityPreset.Low => 0.5,
+            TrafficDensityPreset.High => 1.5,
+            TrafficDensityPreset.Off => 0.0,
+            _ => 1.0,
+        };
+        int targetMoving = (int)Math.Round(36 * densityScale);
+        int targetParked = (int)Math.Round(48 * densityScale);
+        if (targetMoving <= 0 && targetParked <= 0)
+        {
+            return;
+        }
+
+        var rng = new DeterministicRandom(0x5241_494C_3030_0072UL ^ (ulong)(uint)date.Packed);
+        var zoneYards = CollectCandidateYards(_railGraph, focusE, focusN, GroundTrafficZoneRadiusM);
+        var usedMovingEdges = new HashSet<int>();
+        ulong nextActorId = 400_000UL;
+
+        // 1. Plan station/yard-to-station/yard A* routes using RailRoutePlanner.
+        for (int attempt = 0; attempt < targetMoving * 6 && movingCount < targetMoving && zoneYards.Count >= 2; attempt++)
+        {
+            if (_trainActorCount >= MaxTrainMeta - 1 || _trafficDirector.ActorCount >= _trafficDirector.MaxActors - 1)
+            {
+                break;
+            }
+
+            RailYardRecord yA = _railGraph.Yards[zoneYards[(int)(rng.NextUInt64() % (ulong)zoneYards.Count)].YardIndex];
+            RailYardRecord yB = _railGraph.Yards[zoneYards[(int)(rng.NextUInt64() % (ulong)zoneYards.Count)].YardIndex];
+            if (yA.AnchorNodeIndex == yB.AnchorNodeIndex) continue;
+
+            double dSq = (yA.EastM - yB.EastM) * (yA.EastM - yB.EastM) + (yA.NorthM - yB.NorthM) * (yA.NorthM - yB.NorthM);
+            if (dSq < 6_000.0 * 6_000.0 || dSq > 220_000.0 * 220_000.0) continue;
+
+            TrafficFaction facA = ResolveRailFaction(yA.EastM, yA.NorthM, date, nav);
+            TrafficFaction facB = ResolveRailFaction(yB.EastM, yB.NorthM, date, nav);
+            if (facA != facB && facA != TrafficFaction.Neutral && facB != TrafficFaction.Neutral) continue;
+
+            if (!_railPlanner.TryFindRoute(
+                    (int)yA.AnchorNodeIndex, (int)yB.AnchorNodeIndex, 1435, _railState, _sessionDestructionState,
+                    date, allowDisused: false, _railAStarEdgesScratch, out int edgeCnt, out double totalLen)
+                || edgeCnt < 2 || totalLen < 2_500.0)
+            {
+                continue;
+            }
+
+            ComputeRailRouteDirections(_railGraph, _railAStarEdgesScratch, edgeCnt, (int)yA.AnchorNodeIndex, _railAStarFwdScratch);
+            int routeIdx = _groundRailRouteTable.RegisterRailRoute(
+                _railGraph,
+                _railAStarEdgesScratch.AsSpan(0, edgeCnt),
+                _railAStarFwdScratch.AsSpan(0, edgeCnt),
+                -1,
+                -1,
+                loopShuttle: true);
+            if (routeIdx < 0) break;
+
+            string[] cars = BuildMovingConsistCars(_lwCatalogs.Vehicles, facA != TrafficFaction.Axis, movingCount);
+            if (cars.Length < 2) continue;
+
+            double consistLen = EstimateConsistLengthM(_lwCatalogs.Vehicles, cars);
+            if (totalLen < consistLen + 400.0) continue;
+
+            double prog = DeterministicMath.Clamp(totalLen * (0.20 + 0.60 * rng.NextDouble()), consistLen + 120.0, totalLen - 200.0);
+            double speedMs = 11.0 + (movingCount % 4) * 2.2;
+            double dwellSec = 75.0 + (movingCount % 4) * 25.0;
+            bool rev = (movingCount & 1) == 1;
+
+            _groundRailRouteTable.SampleRoutePose(routeIdx, prog, rev, null, _railGraph, out double eM, out double nM, out double hdg, out _);
+            ulong actorId = nextActorId++;
+            var rec = new TrafficActorRecord
+            {
+                ActorId = actorId,
+                RouteId = (uint)routeIdx,
+                ArchetypeId = 3u,
+                ProgressMeters = prog,
+                EastMeters = eM,
+                NorthMeters = nM,
+                AltitudeMeters = 0,
+                SpeedCmS = (int)DeterministicMath.Floor(speedMs * 100.0 + 0.5),
+                Domain = TrafficDomain.Rail,
+                Faction = facA,
+                AliveMask = BuildFullAliveMask(cars.Length),
+                Flags = TrafficActorFlags.ExternalMacro,
+            };
+            int dirIdx = _trafficDirector.RegisterActor(in rec, totalLen, hdg, externalMacro: true);
+            int macroSlot = _groundRailRouteTable.RegisterActor(
+                actorId, dirIdx, routeIdx, TrafficDomain.Rail, prog, speedMs, dwellSec, rev, isParked: false);
+            if (macroSlot < 0) break;
+
+            _trainActors[_trainActorCount++] = new TrainActorMeta
+            {
+                ActorId = actorId,
+                DirectorIndex = dirIdx,
+                MacroSlot = macroSlot,
+                RouteIndex = routeIdx,
+                ParkedRouteEdges = Array.Empty<int>(),
+                CarIds = cars,
+                CruiseSpeedMs = speedMs,
+                DwellDurationSec = dwellSec,
+                IsParked = false,
+                Promoted = false,
+                Seed = rng.NextUInt64(),
+            };
+
+            for (int r = 0; r < edgeCnt; r++) usedMovingEdges.Add(_railAStarEdgesScratch[r]);
+            movingCount++;
+        }
+
+        // 2. Fallback corridor seeding if few yard pairs connected cleanly.
+        if (movingCount < targetMoving / 3)
+        {
+            var cands = CollectCandidateEdges(_railGraph, focusE, focusN, GroundTrafficZoneRadiusM, minEdgeLenM: 80.0);
+            for (int i = 0; i < cands.Count && movingCount < targetMoving / 2; i += Math.Max(1, cands.Count / 64))
+            {
+                if (_trainActorCount >= MaxTrainMeta || _trafficDirector.ActorCount >= _trafficDirector.MaxActors) break;
+                int seedEdge = cands[i].EdgeIndex;
+                if (usedMovingEdges.Contains(seedEdge)) continue;
+                if (!TryDiscoverCorridor(_railGraph, seedEdge, usedMovingEdges, TrainMinCorridorLenM, TrainMaxCorridorLenM, out int[] route, out double totalLen))
+                {
+                    continue;
+                }
+
+                for (int r = 0; r < route.Length; r++) _railAStarEdgesScratch[r] = route[r];
+                ComputeRailRouteDirectionsFromChain(_railGraph, route, _railAStarFwdScratch);
+                int routeIdx = _groundRailRouteTable.RegisterRailRoute(
+                    _railGraph, _railAStarEdgesScratch.AsSpan(0, route.Length), _railAStarFwdScratch.AsSpan(0, route.Length), -1, -1, loopShuttle: true);
+                if (routeIdx < 0) break;
+
+                SampleRoutePoint(_railGraph, route, totalLen * 0.5, out double midE, out double midN);
+                TrafficFaction fac = ResolveRailFaction(midE, midN, date, nav);
+                string[] cars = BuildMovingConsistCars(_lwCatalogs.Vehicles, fac != TrafficFaction.Axis, movingCount);
+                if (cars.Length < 2) continue;
+
+                double prog = totalLen * 0.45;
+                double speedMs = 12.0;
+                _groundRailRouteTable.SampleRoutePose(routeIdx, prog, false, null, _railGraph, out double eM, out double nM, out double hdg, out _);
+                ulong actorId = nextActorId++;
+                var rec = new TrafficActorRecord
+                {
+                    ActorId = actorId,
+                    RouteId = (uint)routeIdx,
+                    ArchetypeId = 3u,
+                    ProgressMeters = prog,
+                    EastMeters = eM,
+                    NorthMeters = nM,
+                    SpeedCmS = (int)(speedMs * 100.0),
+                    Domain = TrafficDomain.Rail,
+                    Faction = fac,
+                    AliveMask = BuildFullAliveMask(cars.Length),
+                    Flags = TrafficActorFlags.ExternalMacro,
+                };
+                int dirIdx = _trafficDirector.RegisterActor(in rec, totalLen, hdg, externalMacro: true);
+                int macroSlot = _groundRailRouteTable.RegisterActor(actorId, dirIdx, routeIdx, TrafficDomain.Rail, prog, speedMs, 90.0, false, false);
+                if (macroSlot < 0) break;
+
+                _trainActors[_trainActorCount++] = new TrainActorMeta
+                {
+                    ActorId = actorId,
+                    DirectorIndex = dirIdx,
+                    MacroSlot = macroSlot,
+                    RouteIndex = routeIdx,
+                    ParkedRouteEdges = Array.Empty<int>(),
+                    CarIds = cars,
+                    CruiseSpeedMs = speedMs,
+                    DwellDurationSec = 90.0,
+                    IsParked = false,
+                    Promoted = false,
+                    Seed = rng.NextUInt64(),
+                };
+                for (int r = 0; r < route.Length; r++) usedMovingEdges.Add(route[r]);
+                movingCount++;
+            }
+        }
+
+        // 3. Seed parked idling consists at stations/yards within 300 km without blocking moving mainlines.
+        for (int i = 0; i < zoneYards.Count && parkedCount < targetParked; i++)
+        {
+            if (_trainActorCount >= MaxTrainMeta || _trafficDirector.ActorCount >= _trafficDirector.MaxActors) break;
+            RailYardRecord yard = _railGraph.Yards[zoneYards[i].YardIndex];
+            int seedEdge = FindBestYardEdge(_railGraph, yard, usedMovingEdges);
+            if (seedEdge < 0) continue;
+            if (!TryDiscoverCorridor(_railGraph, seedEdge, usedMovingEdges, TrainMinStationEdgeLenM, TrainMaxStationSegLenM, out int[] route, out double totalLen))
+            {
+                continue;
+            }
+
+            SampleRoutePoint(_railGraph, route, totalLen * 0.5, out double midE, out double midN);
+            TrafficFaction fac = ResolveRailFaction(midE, midN, date, nav);
+            string[] cars = BuildParkedConsistCars(_lwCatalogs.Vehicles, fac != TrafficFaction.Axis, parkedCount, totalLen);
+            if (cars.Length < 2) continue;
+
+            double consistLen = EstimateConsistLengthM(_lwCatalogs.Vehicles, cars);
+            if (totalLen < consistLen + 16.0) continue;
+
+            double leadM = Math.Clamp((totalLen + consistLen) * 0.5, consistLen + 6.0, totalLen - 6.0);
+            ulong actorId = nextActorId++;
+            var rec = new TrafficActorRecord
+            {
+                ActorId = actorId,
+                RouteId = uint.MaxValue,
+                ArchetypeId = 4u,
+                EastMeters = midE,
+                NorthMeters = midN,
+                SpeedCmS = 0,
+                Domain = TrafficDomain.Rail,
+                Faction = fac,
+                AliveMask = BuildFullAliveMask(cars.Length),
+                Flags = TrafficActorFlags.ExternalMacro,
+            };
+            int dirIdx = _trafficDirector.RegisterActor(in rec, routeLengthMeters: 0.0, headingRad: 0.0, externalMacro: true);
+            _trainActors[_trainActorCount++] = new TrainActorMeta
+            {
+                ActorId = actorId,
+                DirectorIndex = dirIdx,
+                MacroSlot = -1,
+                RouteIndex = -1,
+                ParkedRouteEdges = route,
+                CarIds = cars,
+                CruiseSpeedMs = 0.0,
+                DwellDurationSec = 0.0,
+                ParkedLeadM = leadM,
+                IsParked = true,
+                Promoted = false,
+                Seed = rng.NextUInt64(),
+            };
+            for (int r = 0; r < route.Length; r++) usedMovingEdges.Add(route[r]);
+            parkedCount++;
+        }
+    }
+
+    private void PromoteTrainActorToTier0(ref TrainActorMeta m, in TrafficActorRecord rec)
+    {
+        if (_trains is null || _railGraph is null || _lwCatalogs is null || _trains.Count >= 32)
+        {
+            return;
+        }
+
+        if (m.IsParked)
+        {
+            if (m.ParkedRouteEdges.Length == 0) return;
+            int idx = _trains.SpawnConsist(
+                unchecked((uint)m.ActorId), m.ParkedRouteEdges, m.CarIds, m.ParkedLeadM, 0.0,
+                _heightmap, _heightmap as IWaterSurfaceProvider, m.Seed);
+            TrainConsist c = _trains.GetConsist(idx);
+            c.ActorId = m.ActorId;
+            _trains.SetConsistParked(idx, true);
+            _trains.SetConsistLoopShuttle(idx, false);
+            _trains.ApplyAliveCarMask(idx, rec.AliveMask);
+            m.Promoted = true;
+            return;
+        }
+
+        if (_groundRailRouteTable is null || m.RouteIndex < 0) return;
+        int edgeCnt = _groundRailRouteTable.CopyRouteEdges(m.RouteIndex, _railAStarEdgesScratch, _railAStarFwdScratch);
+        if (edgeCnt <= 0) return;
+
+        bool rev = m.MacroSlot >= 0 && _groundRailRouteTable.GetActor(m.MacroSlot).Reverse;
+        var simEdges = new int[edgeCnt];
+        for (int i = 0; i < edgeCnt; i++)
+        {
+            simEdges[i] = rev ? _railAStarEdgesScratch[edgeCnt - 1 - i] : _railAStarEdgesScratch[i];
+        }
+
+        double totalLen = _groundRailRouteTable.GetRoute(m.RouteIndex).TotalLengthM;
+        double leadM = rev ? (totalLen - rec.ProgressMeters) : rec.ProgressMeters;
+        double dwellRem = m.MacroSlot >= 0 ? _groundRailRouteTable.GetActor(m.MacroSlot).DwellRemainingSec : 0.0;
+        double initSpeed = dwellRem > 0.0 ? 0.0 : m.CruiseSpeedMs;
+
+        int cIdx = _trains.SpawnConsist(
+            unchecked((uint)m.ActorId), simEdges, m.CarIds, leadM, initSpeed,
+            _heightmap, _heightmap as IWaterSurfaceProvider, m.Seed);
+        TrainConsist consist = _trains.GetConsist(cIdx);
+        consist.ActorId = m.ActorId;
+        _trains.SetConsistParked(cIdx, false);
+        _trains.SetConsistLoopShuttle(cIdx, true);
+        _trains.SetConsistDwell(cIdx, m.DwellDurationSec, dwellRem);
+        _trains.ApplyAliveCarMask(cIdx, rec.AliveMask);
+        m.Promoted = true;
+    }
+
+    private void DemoteTrainActorFromTier0(ref TrainActorMeta m)
+    {
+        if (_trains is null) return;
+        SyncPromotedTrainActorToDirector(ref m);
+        _trains.RemoveConsist(m.ActorId);
+        m.Promoted = false;
+    }
+
+    private void SyncPromotedTrainActorToDirector(ref TrainActorMeta m)
+    {
+        if (_trains is null || _trafficDirector is null) return;
+        int cIdx = _trains.FindConsistIndex(m.ActorId);
+        if (cIdx < 0)
+        {
+            m.Promoted = false;
+            return;
+        }
+
+        TrainConsist c = _trains.GetConsist(cIdx);
+        ushort aliveMask = c.ComputeAliveCarMask();
+        if (aliveMask == 0)
+        {
+            _trafficDirector.MarkActorDead(m.ActorId, (uint)_tick);
+            return;
+        }
+
+        Vec3 locoPos = c.Cars[0].WorldPosition;
+        double compassHdg = EnuYawToCompass(c.Cars[0].YawRad);
+        int speedCmS = c.IsIdlingAtStation ? 0 : (int)DeterministicMath.Floor(c.SpeedMs * 100.0 + 0.5);
+        if (m.MacroSlot >= 0 && _groundRailRouteTable is not null)
+        {
+            bool rev = _groundRailRouteTable.GetActor(m.MacroSlot).Reverse;
+            double routeLen = _groundRailRouteTable.GetRoute(m.RouteIndex).TotalLengthM;
+            double macroProg = rev ? (routeLen - c.LeadDistanceAlongRouteM) : c.LeadDistanceAlongRouteM;
+            _groundRailRouteTable.SyncFromTier0(
+                m.MacroSlot, _trafficDirector, macroProg, rev, locoPos.X, locoPos.Y, compassHdg, speedCmS, c.DwellRemainingSec);
+        }
+        else
+        {
+            _trafficDirector.TrySetActorPose(m.DirectorIndex, locoPos.X, locoPos.Y, 0, compassHdg, speedCmS);
+        }
+
+        bool inCombat = c.ActiveCombatTimerS > 0.0 || c.HasDerailed;
+        _trafficDirector.TrySyncActorDamage(m.DirectorIndex, aliveMask, c.ComputeDamageSummary(), inCombat, (uint)_tick);
+    }
+
+    private TrafficFaction ResolveRailFaction(double eastM, double northM, MissionDate date, GlobeNavigation nav)
+    {
+        if (_lwCatalogs is null) return TrafficFaction.Axis;
+        GlobeGeodesy.Geodetic geo = nav.FromGrid(new Vec3(eastM, northM, 0.0));
+        return _lwCatalogs.Frontlines.ResolveFaction(
+            date, geo.Longitude * (180.0 / Math.PI), geo.Latitude * (180.0 / Math.PI));
+    }
+
+    private static ushort BuildFullAliveMask(int carCount)
+    {
+        int n = Math.Clamp(carCount, 1, 16);
+        return n >= 16 ? (ushort)0xFFFF : (ushort)((1 << n) - 1);
+    }
+
+    private static void ComputeRailRouteDirections(
+        RailNetworkGraph graph, int[] edges, int count, int startNode, bool[] fwdOut)
+    {
+        int curNode = startNode;
+        for (int i = 0; i < count; i++)
+        {
+            ref readonly RailEdge e = ref graph.GetEdge(edges[i]);
+            bool fwd = (int)e.StartNodeIndex == curNode;
+            fwdOut[i] = fwd;
+            curNode = fwd ? (int)e.EndNodeIndex : (int)e.StartNodeIndex;
+        }
+    }
+
+    private static void ComputeRailRouteDirectionsFromChain(RailNetworkGraph graph, int[] route, bool[] fwdOut)
+    {
+        int prevEnd = -1;
+        for (int i = 0; i < route.Length; i++)
+        {
+            ref readonly RailEdge e = ref graph.GetEdge(route[i]);
+            if (i == 0)
+            {
+                if (route.Length > 1)
+                {
+                    ref readonly RailEdge nxt = ref graph.GetEdge(route[1]);
+                    fwdOut[0] = e.EndNodeIndex == nxt.StartNodeIndex || e.EndNodeIndex == nxt.EndNodeIndex;
+                }
+                else
+                {
+                    fwdOut[0] = true;
+                }
+            }
+            else
+            {
+                fwdOut[i] = (int)e.StartNodeIndex == prevEnd;
+            }
+
+            prevEnd = fwdOut[i] ? (int)e.EndNodeIndex : (int)e.StartNodeIndex;
+        }
+    }
+
+    /// <summary>
+    /// Legacy static helper retained for existing <c>--living-world-test</c> and rail showcases.
+    /// </summary>
     internal static void PopulateRealTrainBubble(
         TrainConsistSim trains,
         GroundVehicleCatalog catalog,
@@ -125,31 +643,26 @@ public partial class Main : Node3D
         double focusE,
         double focusN,
         out int movingSpawned,
-        out int parkedSpawned)
+        out int parkedSpawned,
+        FrontlineCatalog? frontlines = null,
+        MissionDate? missionDate = null)
     {
         trains.Clear();
         movingSpawned = 0;
         parkedSpawned = 0;
 
-        if (graph.EdgeCount == 0)
-        {
-            return;
-        }
+        if (graph.EdgeCount == 0) return;
 
         var usedEdges = new HashSet<int>();
         var corridorCandidates = CollectCandidateEdges(graph, focusE, focusN, TrainCorridorSearchRadiusM, minEdgeLenM: 60.0);
         var movingStarts = new List<(double E, double N)>(TrainTargetMovingCount);
         uint nextConsistId = 2001u;
+        MissionDate effDate = missionDate ?? new MissionDate(1944, 6, 20);
 
-        // 1. Discover distinct standard-gauge non-tunnel mainline corridors (2.5–25 km) and spawn 4–8 moving shuttles.
         for (int i = 0; i < corridorCandidates.Count && movingSpawned < TrainTargetMovingCount; i++)
         {
             int seedEdge = corridorCandidates[i].EdgeIndex;
-            if (usedEdges.Contains(seedEdge))
-            {
-                continue;
-            }
-
+            if (usedEdges.Contains(seedEdge)) continue;
             if (!TryDiscoverCorridor(graph, seedEdge, usedEdges, TrainMinCorridorLenM, TrainMaxCorridorLenM, out int[] route, out double totalLen))
             {
                 continue;
@@ -161,113 +674,82 @@ public partial class Main : Node3D
             {
                 double dx = movingStarts[s].E - midE;
                 double dy = movingStarts[s].N - midN;
-                if (dx * dx + dy * dy < 180.0 * 180.0)
-                {
-                    tooClose = true;
-                    break;
-                }
+                if (dx * dx + dy * dy < 180.0 * 180.0) { tooClose = true; break; }
             }
-            if (tooClose)
-            {
-                continue;
-            }
+            if (tooClose) continue;
 
-            double latDeg = nav.FromGrid(new Vec3(midE, midN, 0.0)).Latitude * (180.0 / Math.PI);
-            string[] cars = BuildMovingConsistCars(catalog, latDeg >= 49.8, movingSpawned);
-            if (cars.Length == 0)
-            {
-                continue;
-            }
+            bool isAllied = ResolveLegacyAllied(midE, midN, nav, frontlines, effDate);
+            string[] cars = BuildMovingConsistCars(catalog, isAllied, movingSpawned);
+            if (cars.Length == 0) continue;
 
             double consistLen = EstimateConsistLengthM(catalog, cars);
-            if (totalLen < consistLen + 380.0)
-            {
-                continue;
-            }
+            if (totalLen < consistLen + 380.0) continue;
 
             double minLead = consistLen + 120.0;
             double maxLead = totalLen - 220.0;
             double frac = 0.34 + 0.12 * (movingSpawned % 3);
             double leadDist = Math.Clamp(totalLen * frac, minLead, Math.Max(minLead, maxLead));
-            double speedMs = 10.0 + (movingSpawned % 4) * 2.5; // 10.0..17.5 m/s
+            double speedMs = 10.0 + (movingSpawned % 4) * 2.5;
 
             int idx = trains.SpawnConsist(
-                nextConsistId++,
-                route,
-                cars,
-                leadDist,
-                speedMs,
-                ground,
-                water,
+                nextConsistId++, route, cars, leadDist, speedMs, ground, water,
                 seed: 0x7472_6169_0000UL + (ulong)movingSpawned);
             trains.SetConsistParked(idx, false);
             trains.SetConsistLoopShuttle(idx, true);
 
-            for (int r = 0; r < route.Length; r++)
-            {
-                usedEdges.Add(route[r]);
-            }
-
+            for (int r = 0; r < route.Length; r++) usedEdges.Add(route[r]);
             movingStarts.Add((midE, midN));
             movingSpawned++;
         }
 
-        // 2. Snap 3–6 parked idling station trains onto real yard edges without overlapping moving corridors.
         var yardCandidates = CollectCandidateYards(graph, focusE, focusN, TrainStationSearchRadiusM);
         for (int i = 0; i < yardCandidates.Count && parkedSpawned < TrainTargetParkedCount; i++)
         {
             RailYardRecord yard = graph.Yards[yardCandidates[i].YardIndex];
             int seedEdge = FindBestYardEdge(graph, yard, usedEdges);
-            if (seedEdge < 0)
-            {
-                continue;
-            }
-
+            if (seedEdge < 0) continue;
             if (!TryDiscoverCorridor(graph, seedEdge, usedEdges, TrainMinStationEdgeLenM, TrainMaxStationSegLenM, out int[] route, out double totalLen))
             {
                 continue;
             }
 
             SampleRoutePoint(graph, route, totalLen * 0.5, out double midE, out double midN);
-            double latDeg = nav.FromGrid(new Vec3(midE, midN, 0.0)).Latitude * (180.0 / Math.PI);
-            string[] cars = BuildParkedConsistCars(catalog, latDeg >= 49.8, parkedSpawned, totalLen);
-            if (cars.Length < 2)
-            {
-                continue;
-            }
+            bool isAllied = ResolveLegacyAllied(midE, midN, nav, frontlines, effDate);
+            string[] cars = BuildParkedConsistCars(catalog, isAllied, parkedSpawned, totalLen);
+            if (cars.Length < 2) continue;
 
             double consistLen = EstimateConsistLengthM(catalog, cars);
-            if (totalLen < consistLen + 16.0)
-            {
-                continue;
-            }
+            if (totalLen < consistLen + 16.0) continue;
 
             double leadDist = Math.Clamp((totalLen + consistLen) * 0.5, consistLen + 6.0, totalLen - 6.0);
             int idx = trains.SpawnConsist(
-                nextConsistId++,
-                route,
-                cars,
-                leadDist,
-                initialSpeedMs: 0.0,
-                ground,
-                water,
+                nextConsistId++, route, cars, leadDist, initialSpeedMs: 0.0, ground, water,
                 seed: 0x7374_6174_0000UL + (ulong)parkedSpawned);
             trains.SetConsistParked(idx, true);
             trains.SetConsistLoopShuttle(idx, false);
 
-            for (int r = 0; r < route.Length; r++)
-            {
-                usedEdges.Add(route[r]);
-            }
-
+            for (int r = 0; r < route.Length; r++) usedEdges.Add(route[r]);
             parkedSpawned++;
         }
 
-        // 3. Warm up moving trains so bogies, grades, and steam/chuff phase are settled on frame 1.
         for (int w = 0; w < TrainWarmupSteps; w++)
         {
             trains.StepFixed(0.1, ground, water, railState, segmentedDamage);
         }
+    }
+
+    private static bool ResolveLegacyAllied(
+        double eastM, double northM, GlobeNavigation nav, FrontlineCatalog? frontlines, MissionDate date)
+    {
+        GlobeGeodesy.Geodetic geo = nav.FromGrid(new Vec3(eastM, northM, 0.0));
+        double latDeg = geo.Latitude * (180.0 / Math.PI);
+        double lonDeg = geo.Longitude * (180.0 / Math.PI);
+        if (frontlines is not null)
+        {
+            return frontlines.ResolveFaction(date, lonDeg, latDeg) != TrafficFaction.Axis;
+        }
+
+        return latDeg >= 49.8;
     }
 
     private static List<(double DistSq, int EdgeIndex)> CollectCandidateEdges(
@@ -278,19 +760,12 @@ public partial class Main : Node3D
         for (int e = 0; e < graph.EdgeCount; e++)
         {
             ref readonly RailEdge edge = ref graph.GetEdge(e);
-            if (!IsEligibleRailEdge(in edge) || edge.LengthM < minEdgeLenM)
-            {
-                continue;
-            }
-
+            if (!IsEligibleRailEdge(in edge) || edge.LengthM < minEdgeLenM) continue;
             graph.SampleEdge(e, edge.LengthM * 0.5, out RailEdgeSample sample);
             double de = sample.EastM - focusE;
             double dn = sample.NorthM - focusN;
             double dSq = de * de + dn * dn;
-            if (dSq <= maxSq)
-            {
-                list.Add((dSq, e));
-            }
+            if (dSq <= maxSq) list.Add((dSq, e));
         }
 
         list.Sort(static (a, b) =>
@@ -312,10 +787,7 @@ public partial class Main : Node3D
             double de = yards[i].EastM - focusE;
             double dn = yards[i].NorthM - focusN;
             double dSq = de * de + dn * dn;
-            if (dSq <= maxSq)
-            {
-                list.Add((dSq, i));
-            }
+            if (dSq <= maxSq) list.Add((dSq, i));
         }
 
         list.Sort(static (a, b) =>
@@ -337,51 +809,24 @@ public partial class Main : Node3D
             for (int k = 0; k < adj.Length; k++)
             {
                 int eIdx = (int)adj[k].EdgeIndex;
-                if (usedEdges.Contains(eIdx))
-                {
-                    continue;
-                }
-
+                if (usedEdges.Contains(eIdx)) continue;
                 ref readonly RailEdge edge = ref graph.GetEdge(eIdx);
-                if (!IsEligibleRailEdge(in edge))
-                {
-                    continue;
-                }
-
-                if (edge.LengthM > bestLen)
-                {
-                    bestLen = edge.LengthM;
-                    bestEdge = eIdx;
-                }
+                if (!IsEligibleRailEdge(in edge)) continue;
+                if (edge.LengthM > bestLen) { bestLen = edge.LengthM; bestEdge = eIdx; }
             }
         }
 
-        if (bestEdge >= 0)
-        {
-            return bestEdge;
-        }
+        if (bestEdge >= 0) return bestEdge;
 
         double bestDistSq = 650.0 * 650.0;
         for (int e = 0; e < graph.EdgeCount; e++)
         {
-            if (usedEdges.Contains(e))
-            {
-                continue;
-            }
-
+            if (usedEdges.Contains(e)) continue;
             ref readonly RailEdge edge = ref graph.GetEdge(e);
-            if (!IsEligibleRailEdge(in edge) || edge.LengthM < 25.0)
-            {
-                continue;
-            }
-
+            if (!IsEligibleRailEdge(in edge) || edge.LengthM < 25.0) continue;
             double d = graph.DistanceToEdgeMeters(e, yard.EastM, yard.NorthM, out _);
             double dSq = d * d;
-            if (dSq < bestDistSq)
-            {
-                bestDistSq = dSq;
-                bestEdge = e;
-            }
+            if (dSq < bestDistSq) { bestDistSq = dSq; bestEdge = e; }
         }
 
         return bestEdge;
@@ -400,39 +845,24 @@ public partial class Main : Node3D
         totalLenM = 0.0;
 
         ref readonly RailEdge seed = ref graph.GetEdge(seedEdge);
-        if (!IsEligibleRailEdge(in seed))
-        {
-            return false;
-        }
+        if (!IsEligibleRailEdge(in seed)) return false;
 
         var localVisited = new HashSet<int> { seedEdge };
         double halfCap = maxLenM * 0.5;
         var fwdEdges = new List<int>(16);
         var backEdges = new List<int>(16);
 
-        double fwdLen = WalkDirection(
-            graph, seedEdge, (int)seed.EndNodeIndex, fromStartOfSeed: false, usedEdges, localVisited, halfCap, fwdEdges);
-        double backLen = WalkDirection(
-            graph, seedEdge, (int)seed.StartNodeIndex, fromStartOfSeed: true, usedEdges, localVisited, halfCap, backEdges);
+        double fwdLen = WalkDirection(graph, seedEdge, (int)seed.EndNodeIndex, usedEdges, localVisited, halfCap, fwdEdges);
+        double backLen = WalkDirection(graph, seedEdge, (int)seed.StartNodeIndex, usedEdges, localVisited, halfCap, backEdges);
 
         totalLenM = seed.LengthM + fwdLen + backLen;
-        if (totalLenM < minLenM)
-        {
-            return false;
-        }
+        if (totalLenM < minLenM) return false;
 
         routeEdges = new int[backEdges.Count + 1 + fwdEdges.Count];
         int cursor = 0;
-        for (int i = backEdges.Count - 1; i >= 0; i--)
-        {
-            routeEdges[cursor++] = backEdges[i];
-        }
+        for (int i = backEdges.Count - 1; i >= 0; i--) routeEdges[cursor++] = backEdges[i];
         routeEdges[cursor++] = seedEdge;
-        for (int i = 0; i < fwdEdges.Count; i++)
-        {
-            routeEdges[cursor++] = fwdEdges[i];
-        }
-
+        for (int i = 0; i < fwdEdges.Count; i++) routeEdges[cursor++] = fwdEdges[i];
         return true;
     }
 
@@ -440,15 +870,13 @@ public partial class Main : Node3D
         RailNetworkGraph graph,
         int currentEdgeIdx,
         int exitNodeIdx,
-        bool fromStartOfSeed,
         HashSet<int> usedEdges,
         HashSet<int> localVisited,
         double maxAddLenM,
         List<int> outEdges)
     {
         double added = 0.0;
-        ref readonly RailEdge startEdge = ref graph.GetEdge(currentEdgeIdx);
-        GetEdgeOutTangent(graph, currentEdgeIdx, exitNodeIdx, fromStartOfSeed, out double dirE, out double dirN);
+        GetEdgeOutTangent(graph, currentEdgeIdx, exitNodeIdx, out double dirE, out double dirN);
 
         int curNode = exitNodeIdx;
         while (added < maxAddLenM && curNode >= 0 && curNode < graph.NodeCount)
@@ -462,26 +890,16 @@ public partial class Main : Node3D
             for (int k = 0; k < adj.Length; k++)
             {
                 int candIdx = (int)adj[k].EdgeIndex;
-                if (localVisited.Contains(candIdx) || usedEdges.Contains(candIdx))
-                {
-                    continue;
-                }
-
+                if (localVisited.Contains(candIdx) || usedEdges.Contains(candIdx)) continue;
                 ref readonly RailEdge cand = ref graph.GetEdge(candIdx);
-                if (!IsEligibleRailEdge(in cand) || cand.LengthM < 2.0 || cand.StartNodeIndex == cand.EndNodeIndex)
-                {
-                    continue;
-                }
+                if (!IsEligibleRailEdge(in cand) || cand.LengthM < 2.0 || cand.StartNodeIndex == cand.EndNodeIndex) continue;
 
                 bool entersAtStart = (int)cand.StartNodeIndex == curNode;
                 graph.SampleEdge(candIdx, entersAtStart ? 0.0 : cand.LengthM, out RailEdgeSample s);
                 double outE = entersAtStart ? s.TangentEast : -s.TangentEast;
                 double outN = entersAtStart ? s.TangentNorth : -s.TangentNorth;
                 double dot = dirE * outE + dirN * outN;
-                if (dot < TrainMaxForwardTurnCos)
-                {
-                    continue;
-                }
+                if (dot < TrainMaxForwardTurnCos) continue;
 
                 double bias = cand.TrackClass is RailTrackClass.MainlineDouble or RailTrackClass.MainlineSingle ? 0.08 : 0.0;
                 double score = dot + bias;
@@ -494,10 +912,7 @@ public partial class Main : Node3D
                 }
             }
 
-            if (bestNext < 0)
-            {
-                break;
-            }
+            if (bestNext < 0) break;
 
             ref readonly RailEdge nextEdge = ref graph.GetEdge(bestNext);
             localVisited.Add(bestNext);
@@ -509,28 +924,20 @@ public partial class Main : Node3D
             graph.SampleEdge(bestNext, nextFromStart ? nextEdge.LengthM : 0.0, out RailEdgeSample endS);
             dirE = nextFromStart ? endS.TangentEast : -endS.TangentEast;
             dirN = nextFromStart ? endS.TangentNorth : -endS.TangentNorth;
-            if (dirE * dirE + dirN * dirN < 1e-6)
-            {
-                dirE = bestOutE;
-                dirN = bestOutN;
-            }
-
+            if (dirE * dirE + dirN * dirN < 1e-6) { dirE = bestOutE; dirN = bestOutN; }
             curNode = nextExitNode;
         }
 
-        _ = startEdge;
         return added;
     }
 
-    private static void GetEdgeOutTangent(
-        RailNetworkGraph graph, int edgeIdx, int nodeIdx, bool isBackwardWalk, out double outE, out double outN)
+    private static void GetEdgeOutTangent(RailNetworkGraph graph, int edgeIdx, int nodeIdx, out double outE, out double outN)
     {
         ref readonly RailEdge edge = ref graph.GetEdge(edgeIdx);
         bool atStart = (int)edge.StartNodeIndex == nodeIdx;
         graph.SampleEdge(edgeIdx, atStart ? 0.0 : edge.LengthM, out RailEdgeSample s);
         outE = atStart ? -s.TangentEast : s.TangentEast;
         outN = atStart ? -s.TangentNorth : s.TangentNorth;
-        _ = isBackwardWalk;
     }
 
     private static bool IsEligibleRailEdge(in RailEdge edge) =>
@@ -545,7 +952,7 @@ public partial class Main : Node3D
             double len = graph.GetEdge(eIdx).LengthM;
             if (distanceM <= cursor + len || i == routeEdges.Length - 1)
             {
-                bool fwd;
+                bool fwd = true;
                 if (i + 1 < routeEdges.Length)
                 {
                     ref readonly RailEdge cur = ref graph.GetEdge(eIdx);
@@ -558,10 +965,7 @@ public partial class Main : Node3D
                     ref readonly RailEdge prev = ref graph.GetEdge(routeEdges[i - 1]);
                     fwd = cur.StartNodeIndex == prev.StartNodeIndex || cur.StartNodeIndex == prev.EndNodeIndex;
                 }
-                else
-                {
-                    fwd = true;
-                }
+
                 double local = Math.Clamp(distanceM - cursor, 0.0, len);
                 graph.SampleEdge(eIdx, fwd ? local : len - local, out RailEdgeSample s);
                 eastM = s.EastM;
@@ -576,9 +980,8 @@ public partial class Main : Node3D
         northM = 0.0;
     }
 
-    private static string[] BuildMovingConsistCars(GroundVehicleCatalog catalog, bool isEngland, int variant)
+    private static string[] BuildMovingConsistCars(GroundVehicleCatalog catalog, bool isAllied, int variant)
     {
-        string? loco;
         string? tender = PickFirst(catalog, "tender_br52", "drg_tender_2_2_t26");
         string? box = PickFirst(catalog, "boxcar_g10");
         string? tank = PickFirst(catalog, "tanker_zas", "tankcar_zas");
@@ -589,55 +992,31 @@ public partial class Main : Node3D
         string? gun = PickFirst(catalog, "armoured_gun_car_bp42", "armored_gun_car");
 
         string?[] raw;
-        if (isEngland)
+        if (isAllied)
         {
-            switch (variant % 4)
+            raw = (variant % 4) switch
             {
-                case 0:
-                    loco = PickFirst(catalog, "usatc_s160", "shunter_steam", "br52_kriegslok");
-                    raw = new[] { loco, tender, box, flat, tank, box, flat, box };
-                    break;
-                case 1:
-                    loco = PickFirst(catalog, "usatc_s160", "br01_express", "br52_kriegslok");
-                    raw = new[] { loco, tender, coach, coach, coach, coach, box };
-                    break;
-                case 2:
-                    loco = PickFirst(catalog, "shunter_steam", "usatc_s160", "br52_kriegslok");
-                    raw = new[] { loco, box, flat, tank, box, flat, box };
-                    break;
-                default:
-                    loco = PickFirst(catalog, "usatc_s160", "shunter_steam", "br52_kriegslok");
-                    raw = new[] { loco, tender, tank, tank, box, flat, tank };
-                    break;
-            }
+                0 => new[] { PickFirst(catalog, "usatc_s160", "shunter_steam", "br52_kriegslok"), tender, box, flat, tank, box, flat, box },
+                1 => new[] { PickFirst(catalog, "usatc_s160", "br01_express", "br52_kriegslok"), tender, coach, coach, coach, coach, box },
+                2 => new[] { PickFirst(catalog, "shunter_steam", "usatc_s160", "br52_kriegslok"), box, flat, tank, box, flat, box },
+                _ => new[] { PickFirst(catalog, "usatc_s160", "shunter_steam", "br52_kriegslok"), tender, tank, tank, box, flat, tank },
+            };
         }
         else
         {
-            switch (variant % 4)
+            raw = (variant % 4) switch
             {
-                case 0:
-                    loco = PickFirst(catalog, "br52_kriegslok", "br01_express");
-                    raw = new[] { loco, tender, box, tank, flat, box, flak, tank, box };
-                    break;
-                case 1:
-                    loco = PickFirst(catalog, "br01_express", "br52_kriegslok");
-                    raw = new[] { loco, tender, coach, coach, coach, coach, flak };
-                    break;
-                case 2:
-                    loco = PickFirst(catalog, "armoured_loco_bp42", "br52_kriegslok");
-                    raw = new[] { loco, tender, gun, flat, ammo, tank, box, gun };
-                    break;
-                default:
-                    loco = PickFirst(catalog, "br52_kriegslok", "br01_express");
-                    raw = new[] { loco, tender, tank, tank, ammo, flak, box, flat };
-                    break;
-            }
+                0 => new[] { PickFirst(catalog, "br52_kriegslok", "br01_express"), tender, box, tank, flat, box, flak, tank, box },
+                1 => new[] { PickFirst(catalog, "br01_express", "br52_kriegslok"), tender, coach, coach, coach, coach, flak },
+                2 => new[] { PickFirst(catalog, "armoured_loco_bp42", "br52_kriegslok"), tender, gun, flat, ammo, tank, box, gun },
+                _ => new[] { PickFirst(catalog, "br52_kriegslok", "br01_express"), tender, tank, tank, ammo, flak, box, flat },
+            };
         }
 
         return CompactIds(raw);
     }
 
-    private static string[] BuildParkedConsistCars(GroundVehicleCatalog catalog, bool isEngland, int variant, double maxTrackLenM)
+    private static string[] BuildParkedConsistCars(GroundVehicleCatalog catalog, bool isAllied, int variant, double maxTrackLenM)
     {
         string? tender = PickFirst(catalog, "tender_br52", "drg_tender_2_2_t26");
         string? box = PickFirst(catalog, "boxcar_g10");
@@ -645,7 +1024,7 @@ public partial class Main : Node3D
         string? flat = PickFirst(catalog, "flatbed_ssys");
         string? coach = PickFirst(catalog, "coach_drg");
 
-        string?[] raw = isEngland
+        string?[] raw = isAllied
             ? (variant % 2 == 0
                 ? new[] { PickFirst(catalog, "shunter_steam", "usatc_s160"), box, flat, tank, box }
                 : new[] { PickFirst(catalog, "usatc_s160", "shunter_steam"), tender, coach, coach, box })
@@ -666,10 +1045,7 @@ public partial class Main : Node3D
     {
         for (int i = 0; i < ids.Length; i++)
         {
-            if (catalog.TryGetIndex(ids[i], out _))
-            {
-                return ids[i];
-            }
+            if (catalog.TryGetIndex(ids[i], out _)) return ids[i];
         }
 
         return null;
@@ -680,10 +1056,7 @@ public partial class Main : Node3D
         var list = new List<string>(ids.Length);
         for (int i = 0; i < ids.Length; i++)
         {
-            if (!string.IsNullOrEmpty(ids[i]))
-            {
-                list.Add(ids[i]!);
-            }
+            if (!string.IsNullOrEmpty(ids[i])) list.Add(ids[i]!);
         }
 
         return list.ToArray();
