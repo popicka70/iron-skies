@@ -68,8 +68,13 @@ mapped water (`IMappedWater`: permanent water only, no floods) at the water surf
 rails. A road over water without a mapped bridge stays 0.9 m clear of it, with ramps of at most 10 %,
 and is drawn as a slab. Beside water, side walls (`StructureNetwork.RoadWalls`) close the gap wherever
 the road stands more than 0.5 m above the drawn ground. In six places on the globe, road and rail
-samples below water fell from 3,272 to 1. Roads near water take longer to build, up to about twice;
-others skip the search with one bounds test (`MayHoldMappedWater`).
+samples below water fell from 3,272 to 1. Roads near water take longer to build, up to
+about twice, so road and rail geometry is now built on the streaming worker; only bridges, which show
+live damage, stay on the main thread. Trains remember which track sections are near water.
+
+Measured over London (45 s, High, 1080p, before -> after): main-thread work per cell 102 -> 72 ms
+(p50), worker 88 -> 123 ms, frame time p50 5.75 -> 5.78 ms, p95 8.2 -> 8.4-8.5 ms. The remaining
+0.2-0.3 ms at p95 is mostly the water check for trains beside rivers.
 
 ## Road convoys
 
