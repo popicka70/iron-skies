@@ -232,6 +232,9 @@ public sealed partial class AircraftVisual : Node3D
     private readonly AirframeDebrisModel _debrisModel = new();
     private MultiMesh? _debrisMultiMesh;
     private MultiMeshInstance3D? _debrisNode;
+    private IGroundSurface? _debrisGround;
+    private Func<IronSkies.FlightModel.Math.Vec3, double>? _debrisGroundHeight;
+    private World.RenderOrigin? _debrisOrigin;
     private readonly Node3D?[] _partNodes = new Node3D?[AirframePartHierarchy.PartCount];
     private readonly Node3D?[] _stubNodes = new Node3D?[AirframePartHierarchy.PartCount];
     private bool _partNodesCached;
@@ -614,10 +617,22 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
+    /// <summary>Gives detached airframe chunks the ground they fall to and the frame they are drawn in.</summary>
+    public void SetDebrisWorld(IGroundSurface ground, World.RenderOrigin origin)
+    {
+        _debrisOrigin = origin;
+        if (!ReferenceEquals(_debrisGround, ground))
+        {
+            _debrisGround = ground;
+            _debrisGroundHeight = p => ground.HeightAt(p.X, p.Y);
+        }
+    }
+
     /// <summary>Updates per-wheel ground contact shadows against the terrain/airfield surface.</summary>
     public void UpdateGroundContact(
         IGroundSurface ground, World.RenderOrigin origin, IronSkies.FlightModel.Math.Vec3 positionEnu, double gearPosition)
     {
+        SetDebrisWorld(ground, origin);
         double aglMeters = positionEnu.Z - ground.HeightAt(positionEnu.X, positionEnu.Y);
         _wheelGroundFx?.UpdateGroundContext(ground, origin, positionEnu, aglMeters);
 

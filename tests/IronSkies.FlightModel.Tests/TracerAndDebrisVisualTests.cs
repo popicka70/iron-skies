@@ -70,6 +70,37 @@ public sealed class TracerAndDebrisVisualTests
     }
 
     [Fact]
+    public void AirframeDebris_FallsAllTheWayToTheGround()
+    {
+        var debris = new AirframeDebrisModel();
+        debris.SpawnForDetachedMask(
+            0u, AirframePartHierarchy.DescendantMaskOf(AirframePartId.FuselageRear),
+            new Vec3(0.0, 0.0, 3000.0), Quat.FromHeading(0.0), new Vec3(0.0, 120.0, 0.0));
+        int spawned = debris.ActiveCount;
+        double lowest = 3000.0;
+        double seconds = 0.0;
+        for (; debris.ActiveCount > 0 && seconds < 200.0; seconds += 1.0 / 60.0)
+        {
+            foreach (AirframeDebrisModel.Piece piece in debris.Pieces)
+            {
+                if (piece.Active)
+                {
+                    lowest = System.Math.Min(lowest, piece.Position.Z);
+                }
+            }
+            if (lowest > 100.0)
+            {
+                Assert.Equal(spawned, debris.ActiveCount); // nothing may vanish in mid-air
+            }
+            debris.Step(1.0 / 60.0, _ => 50.0);
+        }
+
+        Assert.Equal(0, debris.ActiveCount);
+        Assert.InRange(lowest, 50.0, 52.0);
+        Assert.InRange(seconds, 30.0, AirframeDebrisModel.MaxLifetimeS);
+    }
+
+    [Fact]
     public void BallisticImpactFxModel_RoutesZerlegerAirburst_ToHeBurst()
     {
         BallisticImpactVisualKind kind = BallisticImpactFxModel.ClassifyImpact(

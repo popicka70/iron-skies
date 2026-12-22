@@ -702,6 +702,7 @@ public sealed partial class MultiplayerMain : Node3D
             visual.UpdateExternal(rpm, flap, gear, delta);
             if (remote.AirframeDamage is not null)
             {
+                visual.SetDebrisWorld(_ground, _renderOrigin);
                 if (_renderOrigin.Globe is { } dmgGlobe)
                 {
                     Vec3 localPos = dmgGlobe.GridAt(GlobeGeodesy.FromEcef(position));
