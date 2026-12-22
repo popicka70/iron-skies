@@ -36,7 +36,7 @@ public sealed partial class TerrainWorld : Node3D
     private const double DetailInvalidateRadiusMeters = 20_000.0;
     private const int MinBaseStepMeters = 200;
     private const int MaxBaseQuads = 200;
-    private const float ChunkLiftMeters = 0.35f;
+    private const float ChunkLiftMeters = (float)IronSkies.FlightModel.World.DrawnTerrain.MeshLiftM;
     public const double DefaultViewRangeMeters = 100_000.0;
     private const int BuildsPerUpdate = 8;
     private const int MaxChunkEvictionsPerFrame = 4;

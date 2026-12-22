@@ -25,12 +25,21 @@ public struct RailBed
 
     private const double DiagonalM = HalfWidthM * 0.70710678118654752;
 
+    /// <summary>Lowest rail bed above a stream without a mapped bridge.</summary>
+    private const double WaterClearanceM = 0.4;
+
     private DrawnTerrain _terrain;
 
     /// <summary>Highest drawn ground under the track at a point (without any mesh lift).</summary>
     public double HeightAt(IGroundSurface ground, double east, double north)
     {
+        _terrain.Water = ground as IMappedWater;
         double h = _terrain.HeightAt(ground, east, north);
+        if (_terrain.Water is not null && _terrain.Water.TryGetMappedWater(east, north, out double water))
+        {
+            h = DeterministicMath.Max(h, water + WaterClearanceM);
+        }
+
         h = DeterministicMath.Max(h, _terrain.HeightAt(ground, east + HalfWidthM, north));
         h = DeterministicMath.Max(h, _terrain.HeightAt(ground, east - HalfWidthM, north));
         h = DeterministicMath.Max(h, _terrain.HeightAt(ground, east, north + HalfWidthM));

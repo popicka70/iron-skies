@@ -22,6 +22,11 @@ internal sealed class RailBedReport
     public double HighestM;
     public double HighestEast;
     public double HighestNorth;
+    /// <summary>Ribbon samples below mapped water, bridge decks left out.</summary>
+    public int UnderWater;
+    public double DeepestM;
+    public double DeepestEast;
+    public double DeepestNorth;
     public double WorstBuriedM;
     public double WorstEast;
     public double WorstNorth;
@@ -94,13 +99,18 @@ public sealed partial class StructureStreamer
             report.RibbonVertices += roads.Count;
             for (int v = 0; v + 2 < roads.Count; v += 3)
             {
+                if (roads.Colors[v] != track)
+                {
+                    continue; // culvert walls belong in the ground
+                }
+
                 MeasureTriangle(roads.Vertices[v], roads.Vertices[v + 1], roads.Vertices[v + 2],
                     frame, renderedTerrain, report, onBridge: false);
             }
         }
     }
 
-    private static void MeasureTriangle(Vector3 a, Vector3 b, Vector3 c, in StructureNetwork.Frame frame,
+    private void MeasureTriangle(Vector3 a, Vector3 b, Vector3 c, in StructureNetwork.Frame frame,
         Func<double, double, int, double> renderedTerrain, RailBedReport report, bool onBridge)
     {
         float longest = Math.Max(a.DistanceTo(b), Math.Max(b.DistanceTo(c), c.DistanceTo(a)));
@@ -112,6 +122,15 @@ public sealed partial class StructureStreamer
             Vector3 p = a.Lerp(b, (float)i / n).Lerp(a.Lerp(c, (float)i / n), j * 0.5f);
             double e = frame.CentreEast + p.X, no = frame.CentreNorth - p.Z;
             report.Samples++;
+            if (!onBridge && (_map as IMappedWater)?.TryGetMappedWater(e, no, out double water) == true && water > p.Y)
+            {
+                report.UnderWater++;
+                if (water - p.Y > report.DeepestM)
+                {
+                    (report.DeepestM, report.DeepestEast, report.DeepestNorth) = (water - p.Y, e, no);
+                }
+            }
+
             for (int k = 0; k < RailBedReport.TerrainSteps.Length; k++)
             {
                 double depth = renderedTerrain(e, no, RailBedReport.TerrainSteps[k]) - p.Y;

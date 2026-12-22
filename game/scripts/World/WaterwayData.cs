@@ -93,6 +93,28 @@ internal sealed class WaterwayData
             }
         }
 
+        /// <summary>True when a water triangle's bounds meet the rectangle (tile coordinates).</summary>
+        internal bool MayTouch(double minEast, double minNorth, double maxEast, double maxNorth)
+        {
+            for (int y = Bin(minNorth); y <= Bin(maxNorth); y++)
+            for (int x = Bin(minEast); x <= Bin(maxEast); x++)
+            {
+                if (_bins[y * BinsPerSide + x] is not { } list)
+                    continue;
+                foreach (int i in list)
+                {
+                    Vector3 a = Vertices[Indices[i]], b = Vertices[Indices[i + 1]],
+                        c = Vertices[Indices[i + 2]];
+                    if (Math.Min(a.X, Math.Min(b.X, c.X)) <= maxEast
+                        && Math.Max(a.X, Math.Max(b.X, c.X)) >= minEast
+                        && -Math.Max(a.Z, Math.Max(b.Z, c.Z)) <= maxNorth
+                        && -Math.Min(a.Z, Math.Min(b.Z, c.Z)) >= minNorth)
+                        return true;
+                }
+            }
+            return false;
+        }
+
         internal bool ContainsPoint(double east, double north)
         {
             if (east < 0.0 || east >= TileSize || north < 0.0 || north >= TileSize)
@@ -278,6 +300,21 @@ internal sealed class WaterwayData
         double cell = value / TileSize;
         double boundary = delta > 0 ? Math.Floor(cell) + 1 : Math.Ceiling(cell) - 1;
         return (boundary * TileSize - value) / delta;
+    }
+
+    internal bool MayTouch(double minEast, double minNorth, double maxEast, double maxNorth)
+    {
+        Vector2I low = Key(minEast, minNorth), high = Key(maxEast, maxNorth);
+        for (int y = low.Y; y <= high.Y; y++)
+        for (int x = low.X; x <= high.X; x++)
+        {
+            double e = x * (double)TileSize, n = y * (double)TileSize;
+            if (Get(new Vector2I(x, y))?.MayTouch(
+                    Math.Max(minEast - e, 0.0), Math.Max(minNorth - n, 0.0),
+                    Math.Min(maxEast - e, TileSize), Math.Min(maxNorth - n, TileSize)) == true)
+                return true;
+        }
+        return false;
     }
 
     internal double SurfaceAt(double east, double north) =>

@@ -73,7 +73,7 @@ public partial class Main : Node3D
                     && gapP99 <= RailBedMaxWheelGapM;
                 pass &= ok;
                 GD.Print(FormattableString.Invariant(
-                    $"[rail-bed] {(ok ? "ok" : "BAD")} {name} {(block ? "block" : "cell")} cells={report.Cells} samples={report.Samples} vertices={report.RibbonVertices} bridgeTris={report.BridgeSamples} buried:{line} above: p50={above(0.5):F2}m p99={above(0.99):F2}m max={report.HighestM:F2}m@{report.HighestEast:F0},{report.HighestNorth:F0} build={report.BuildMs:F0}ms slowestLine={report.SlowestLineMs:F2}ms worst={report.WorstBuriedM:F2}m@{report.WorstEast:F0},{report.WorstNorth:F0} wheelGap p99={gapP99:F2}m max={gapMax:F2}m n={wheels}"));
+                    $"[rail-bed] {(ok ? "ok" : "BAD")} {name} {(block ? "block" : "cell")} cells={report.Cells} samples={report.Samples} vertices={report.RibbonVertices} bridgeTris={report.BridgeSamples} buried:{line} underWater={report.UnderWater}/{report.DeepestM:F2}m@{report.DeepestEast:F0},{report.DeepestNorth:F0} above: p50={above(0.5):F2}m p99={above(0.99):F2}m max={report.HighestM:F2}m@{report.HighestEast:F0},{report.HighestNorth:F0} build={report.BuildMs:F0}ms slowestLine={report.SlowestLineMs:F2}ms worst={report.WorstBuriedM:F2}m@{report.WorstEast:F0},{report.WorstNorth:F0} wheelGap p99={gapP99:F2}m max={gapMax:F2}m n={wheels}"));
             }
         }
 

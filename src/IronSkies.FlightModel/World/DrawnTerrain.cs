@@ -5,6 +5,18 @@ using IronSkies.FlightModel.Math;
 namespace IronSkies.FlightModel.World;
 
 /// <summary>
+/// Permanent water as it is drawn (rivers, canals, lakes). Unlike <see cref="IWaterSurfaceProvider"/>
+/// it leaves out floods, so roads and rails do not move when a dam breaks.
+/// </summary>
+public interface IMappedWater
+{
+    bool TryGetMappedWater(double eastMeters, double northMeters, out double surfaceMeters);
+
+    /// <summary>Quick test for a rectangle; false only when it holds no mapped water at all.</summary>
+    bool MayHoldMappedWater(double minEast, double minNorth, double maxEast, double maxNorth);
+}
+
+/// <summary>
 /// The ground as it is drawn nearby: flat triangles between 25 m lattice points, which can stand
 /// metres above or below <see cref="IGroundSurface.HeightAt"/> (spec 0069). Anything laid on the
 /// ground must follow this surface. Holds a small lattice cache; keep one instance per line or per
@@ -15,7 +27,16 @@ public struct DrawnTerrain
     /// <summary>Lattice of the finest drawn terrain mesh (LOD 0), aligned to the world origin.</summary>
     public const double LatticeM = 25.0;
 
+    /// <summary>The terrain mesh is drawn this far above the height data.</summary>
+    public const double MeshLiftM = 0.35;
+
     private const int CacheSide = 4;
+
+    /// <summary>
+    /// When set, lattice points in water count as the water surface, not the stream bed. Roads and
+    /// rails use this; otherwise one point in a stream pulls 25 m of road down to the bed.
+    /// </summary>
+    public IMappedWater? Water;
 
     private CornerCache _cache;
 
@@ -62,6 +83,11 @@ public struct DrawnTerrain
             corner.X = x;
             corner.Y = y;
             corner.Height = ground.HeightAt(x * LatticeM, y * LatticeM);
+            if (Water is not null && Water.TryGetMappedWater(x * LatticeM, y * LatticeM, out double water))
+            {
+                corner.Height = DeterministicMath.Max(corner.Height, water);
+            }
+
             corner.Valid = true;
         }
 

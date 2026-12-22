@@ -276,7 +276,7 @@ public static partial class StructureNetwork
         _ => new Color(0.42f, 0.40f, 0.36f, Rail),
     };
 
-    private static double Lift(StructureCell.LineKind kind) => kind switch
+    internal static double Lift(StructureCell.LineKind kind) => kind switch
     {
         // Distinct lifts keep overlapping ribbons at junctions from z-fighting;
         // major roads win over minor ones and railways over roads.
@@ -307,6 +307,7 @@ public static partial class StructureNetwork
 
         double lift = Lift(line.Kind);
         List<Sample> samples;
+        bool nearWater = false;
         if (line.IsRail)
         {
             samples = Densify(line, frame, RailBed.SampleStepM);
@@ -315,12 +316,17 @@ public static partial class StructureNetwork
         else
         {
             samples = t_densifySamples ??= new List<Sample>(256);
-            RoadBed.Drape(map, line.Points, frame.OriginEast, frame.OriginNorth,
-                line.Width * 0.5, lift, samples);
+            nearWater = RoadBed.Drape(map, line.Points, frame.OriginEast, frame.OriginNorth,
+                line.Width * 0.5, lift, samples, t_waterCrossings ??= new List<RoadWaterCrossing>());
         }
 
         List<Sample> simplified = Simplify(samples, isBlock, line.IsRail);
         AddStrip(roads, simplified, frame, line.Width * 0.5, KindColour(line.Kind));
+        if (nearWater)
+        {
+            AddRoadWalls(roads, simplified, t_waterCrossings!, frame, map, line.Width * 0.5);
+        }
+
         return samples.Count;
     }
 
