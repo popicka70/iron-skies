@@ -20,13 +20,20 @@ public sealed class AirframeDamageState
     private readonly double[] _engineOilLeak = new double[MaxEngines];
     private readonly double[] _tankLeakAreaCm2 = new double[MaxFuelZones];
     private readonly bool[] _tankSelfSealing = new bool[MaxFuelZones];
+    private readonly double[] _tankFuelFraction = new double[MaxFuelZones];
+    private readonly double[] _tankCapacityShare = { 0.40, 0.30, 0.30 };
     private readonly double[] _zoneFire = new double[MaxFuelZones];
+    private readonly double[] _zoneFireExposure = new double[MaxFuelZones];
+    private readonly double[] _engineFire = new double[MaxEngines];
+    private readonly double[] _engineFireExposure = new double[MaxEngines];
 
     private int _engineCount = 1;
+    private double _totalFuelCapacityKg = 450.0;
     private uint _detachedMask;
     private uint _jammedMask;
     private uint _freeMask;
     private uint _burningMask;
+    private EquipmentFailureFlags _equipmentFailures;
     private double _overstressFraction;
     private double _flutterFatigue;
     private PilotCondition _pilot = PilotCondition.Ok;
@@ -43,13 +50,33 @@ public sealed class AirframeDamageState
     public uint JammedMask => _jammedMask;
     public uint FreeFloatingMask => _freeMask;
     public uint BurningMask => _burningMask;
+    public EquipmentFailureFlags EquipmentFailures => _equipmentFailures;
     public double OverstressFraction => _overstressFraction;
     public double FlutterFatigue => _flutterFatigue;
     public PilotCondition Pilot => _pilot;
     public ushort Revision => _revision;
 
     /// <summary>Fast-path guard so intact aircraft stay bit-identical to pre-0020 flight.</summary>
-    public bool IsIntact => _revision == 0 && _flutterFatigue == 0.0 && _overstressFraction == 0.0;
+    public bool IsIntact => _revision == 0 && _flutterFatigue == 0.0 && _overstressFraction == 0.0
+        && _equipmentFailures == EquipmentFailureFlags.None;
+
+    public bool IsEquipmentFailed(EquipmentFailureFlags flag) =>
+        flag != EquipmentFailureFlags.None && (_equipmentFailures & flag) == flag;
+
+    public void FailEquipment(EquipmentFailureFlags flags)
+    {
+        EquipmentFailureFlags next = _equipmentFailures | flags;
+        if (next != _equipmentFailures)
+        {
+            _equipmentFailures = next;
+            _revision++;
+        }
+    }
+
+    public void SetFuelCapacityKg(double totalFuelKg)
+    {
+        _totalFuelCapacityKg = DeterministicMath.Max(1.0, totalFuelKg);
+    }
 
     public bool IsPilotKilled => _pilot == PilotCondition.Killed;
 
@@ -73,17 +100,22 @@ public sealed class AirframeDamageState
             _engineOil[e] = 1.0;
             _engineCoolantLeak[e] = 0.0;
             _engineOilLeak[e] = 0.0;
+            _engineFire[e] = 0.0;
+            _engineFireExposure[e] = 0.0;
         }
         for (int z = 0; z < MaxFuelZones; z++)
         {
             _tankLeakAreaCm2[z] = 0.0;
             _tankSelfSealing[z] = false;
+            _tankFuelFraction[z] = 1.0;
             _zoneFire[z] = 0.0;
+            _zoneFireExposure[z] = 0.0;
         }
         _detachedMask = 0u;
         _jammedMask = 0u;
         _freeMask = 0u;
         _burningMask = 0u;
+        _equipmentFailures = EquipmentFailureFlags.None;
         _overstressFraction = 0.0;
         _flutterFatigue = 0.0;
         _pilot = PilotCondition.Ok;
@@ -155,15 +187,41 @@ public sealed class AirframeDamageState
     public double ZoneFire(int zone) =>
         (uint)zone < MaxFuelZones ? _zoneFire[zone] : 0.0;
 
-    public double TotalFuelLeakKgPerSecond()
+    public double EngineFireIntensity(int engineIndex) =>
+        (uint)engineIndex < MaxEngines ? _engineFire[engineIndex] : 0.0;
+
+    public double TankLeakAreaCm2(int zone) =>
+        (uint)zone < MaxFuelZones ? _tankLeakAreaCm2[zone] : 0.0;
+
+    public double TankFuelFraction(int zone) =>
+        (uint)zone < MaxFuelZones ? _tankFuelFraction[zone] : 0.0;
+
+    public bool IsTankActivelyLeaking(int zone, double remainingFuelKg) =>
+        (uint)zone < MaxFuelZones
+        && remainingFuelKg > 0.0
+        && _tankLeakAreaCm2[zone] > 0.0
+        && _tankFuelFraction[zone] > 0.0;
+
+    public double EffectiveFuelLeakKgPerSecond(double remainingFuelKg)
     {
+        if (remainingFuelKg <= 0.0)
+        {
+            return 0.0;
+        }
         double total = 0.0;
         for (int z = 0; z < MaxFuelZones; z++)
         {
-            total += _tankLeakAreaCm2[z] * 0.12 + _zoneFire[z] * 2.5;
+            if (_tankFuelFraction[z] <= 0.0)
+            {
+                continue;
+            }
+            total += _tankLeakAreaCm2[z] * 0.12 + (_zoneFire[z] > 0.05 ? _zoneFire[z] * 2.5 : 0.0);
         }
         return DeterministicMath.Clamp(total, 0.0, 8.0);
     }
+
+    public double TotalFuelLeakKgPerSecond() =>
+        EffectiveFuelLeakKgPerSecond(double.PositiveInfinity);
 
     public double MaxFireIntensity()
     {
@@ -173,6 +231,13 @@ public sealed class AirframeDamageState
             if (_zoneFire[z] > m)
             {
                 m = _zoneFire[z];
+            }
+        }
+        for (int e = 0; e < _engineCount; e++)
+        {
+            if (_engineFire[e] > m)
+            {
+                m = _engineFire[e];
             }
         }
         return m;
@@ -332,6 +397,10 @@ public sealed class AirframeDamageState
         }
         _tankSelfSealing[zone] = selfSealing;
         _tankLeakAreaCm2[zone] = DeterministicMath.Clamp(_tankLeakAreaCm2[zone] + holeAreaCm2, 0.0, 35.0);
+        if (_tankLeakAreaCm2[zone] > 0.0 && _tankFuelFraction[zone] > 0.0)
+        {
+            _burningMask |= (1u << (8 + zone));
+        }
 
         double ignitionChance = incendiary ? 0.38 : 0.06;
         if (selfSealing)
@@ -360,6 +429,22 @@ public sealed class AirframeDamageState
         }
     }
 
+    public void IgniteEngine(int engineIndex, double initialIntensity = 0.45)
+    {
+        if ((uint)engineIndex >= MaxEngines)
+        {
+            return;
+        }
+        double next = DeterministicMath.Clamp(
+            DeterministicMath.Max(_engineFire[engineIndex], initialIntensity), 0.0, 1.0);
+        if (next > 0.0)
+        {
+            _engineFire[engineIndex] = next;
+            _burningMask |= (1u << (3 + engineIndex));
+            _revision++;
+        }
+    }
+
     public void DamagePilot(bool severe)
     {
         PilotCondition next = severe ? PilotCondition.Killed : PilotCondition.Wounded;
@@ -370,13 +455,15 @@ public sealed class AirframeDamageState
         }
     }
 
-    public void TickSystems(double dt, bool extinguish)
+    public void TickSystems(double dt, bool extinguish, double remainingFuelKg = double.PositiveInfinity)
     {
         if (dt <= 0.0)
         {
             return;
         }
 
+        bool hasTotalFuel = remainingFuelKg > 0.0;
+        uint newBurning = 0u;
         for (int e = 0; e < _engineCount; e++)
         {
             if (_engineCoolantLeak[e] > 0.0 && _engineCoolant[e] > 0.0)
@@ -387,9 +474,53 @@ public sealed class AirframeDamageState
             {
                 _engineOil[e] = DeterministicMath.Max(0.0, _engineOil[e] - _engineOilLeak[e] * dt);
             }
+
+            if (_engineFire[e] > 0.0)
+            {
+                if (extinguish)
+                {
+                    _engineFire[e] = DeterministicMath.Max(0.0, _engineFire[e] - 0.85 * dt);
+                }
+                else if (hasTotalFuel || _engineOil[e] > 0.02)
+                {
+                    _engineFire[e] = DeterministicMath.Clamp(_engineFire[e] + 0.08 * dt, 0.0, 1.0);
+                }
+                else
+                {
+                    _engineFire[e] = DeterministicMath.Max(0.0, _engineFire[e] - 0.25 * dt);
+                }
+
+                if (_engineFire[e] > 0.05)
+                {
+                    newBurning |= (1u << (3 + e));
+                    DamagePart((AirframePartId)((int)AirframePartId.Engine0 + e), _engineFire[e] * 0.03 * dt);
+                    _engineFireExposure[e] += _engineFire[e] * dt;
+                    double exp = _engineFireExposure[e];
+                    if (exp >= 3.0)
+                    {
+                        FailEquipment(EquipmentFailureFlags.EngineControls);
+                    }
+                    if (exp >= 5.0)
+                    {
+                        FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Radio);
+                    }
+                    if (!extinguish && exp >= 6.0 && _zoneFire[0] < 0.25)
+                    {
+                        IgniteZone(0, 0.35);
+                        newBurning |= 1u;
+                    }
+                    if (exp >= 8.0)
+                    {
+                        FailEquipment(EquipmentFailureFlags.Hydraulics);
+                    }
+                }
+                else
+                {
+                    _engineFire[e] = 0.0;
+                }
+            }
         }
 
-        uint newBurning = 0u;
         for (int z = 0; z < MaxFuelZones; z++)
         {
             if (_tankLeakAreaCm2[z] > 0.0 && _tankSelfSealing[z] && _tankLeakAreaCm2[z] <= 6.0)
@@ -402,9 +533,30 @@ public sealed class AirframeDamageState
                 }
             }
 
+            bool tankHasFuel = hasTotalFuel && _tankFuelFraction[z] > 0.0;
+            if (tankHasFuel)
+            {
+                double zoneLossKgS = _tankLeakAreaCm2[z] * 0.12 + (_zoneFire[z] > 0.05 ? _zoneFire[z] * 2.5 : 0.0);
+                if (zoneLossKgS > 0.0)
+                {
+                    double tankCapKg = DeterministicMath.Max(1.0, _totalFuelCapacityKg * _tankCapacityShare[z]);
+                    _tankFuelFraction[z] = DeterministicMath.Max(0.0, _tankFuelFraction[z] - (zoneLossKgS * dt) / tankCapKg);
+                    tankHasFuel = _tankFuelFraction[z] > 0.0;
+                }
+                if (tankHasFuel && _tankLeakAreaCm2[z] > 0.0)
+                {
+                    newBurning |= (1u << (8 + z));
+                }
+            }
+
             if (_zoneFire[z] > 0.0)
             {
-                if (extinguish)
+                if (!tankHasFuel)
+                {
+                    // Starved fuel-fed fire decays quickly once tank/total fuel reaches 0.
+                    _zoneFire[z] = DeterministicMath.Max(0.0, _zoneFire[z] - 0.65 * dt);
+                }
+                else if (extinguish)
                 {
                     _zoneFire[z] = DeterministicMath.Max(0.0, _zoneFire[z] - 0.85 * dt);
                 }
@@ -420,7 +572,7 @@ public sealed class AirframeDamageState
                 if (_zoneFire[z] > 0.05)
                 {
                     newBurning |= (1u << z);
-                    // Fire gradually burns adjacent structure.
+                    // Fire gradually burns adjacent structure and progressively fails onboard systems.
                     AirframePartId targetPart = z switch
                     {
                         1 => AirframePartId.WingInnerL,
@@ -428,6 +580,8 @@ public sealed class AirframeDamageState
                         _ => AirframePartId.FuselageCenter,
                     };
                     DamagePart(targetPart, _zoneFire[z] * 0.025 * dt);
+                    _zoneFireExposure[z] += _zoneFire[z] * dt;
+                    ApplyZoneFireEquipmentFailures(z, _zoneFireExposure[z]);
                 }
                 else
                 {
@@ -440,6 +594,30 @@ public sealed class AirframeDamageState
         {
             _burningMask = newBurning;
             _revision++;
+        }
+    }
+
+    private void ApplyZoneFireEquipmentFailures(int zone, double exposure)
+    {
+        if (zone == 0)
+        {
+            if (exposure >= 2.0) FailEquipment(EquipmentFailureFlags.CockpitSmoke);
+            if (exposure >= 3.2) FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Radio);
+            if (exposure >= 6.0) FailEquipment(EquipmentFailureFlags.Instruments);
+            if (exposure >= 8.0) FailEquipment(EquipmentFailureFlags.Hydraulics);
+            if (exposure >= 12.0) FailEquipment(EquipmentFailureFlags.ControlCables);
+        }
+        else if (zone == 1)
+        {
+            if (exposure >= 3.2) FailEquipment(EquipmentFailureFlags.GunsLeft);
+            if (exposure >= 7.5) FailEquipment(EquipmentFailureFlags.Hydraulics);
+            if (exposure >= 11.0) FailEquipment(EquipmentFailureFlags.Electrical);
+        }
+        else if (zone == 2)
+        {
+            if (exposure >= 3.2) FailEquipment(EquipmentFailureFlags.GunsRight);
+            if (exposure >= 7.5) FailEquipment(EquipmentFailureFlags.Hydraulics);
+            if (exposure >= 11.0) FailEquipment(EquipmentFailureFlags.Electrical);
         }
     }
 
@@ -462,7 +640,7 @@ public sealed class AirframeDamageState
     }
 
     /// <summary>Projects 32-part state onto the legacy <see cref="DamageModel"/> adapter.</summary>
-    public void ProjectToLegacy(DamageModel legacy)
+    public void ProjectToLegacy(DamageModel legacy, double remainingFuelKg = double.PositiveInfinity)
     {
         double maxEngDmg = 0.0;
         for (int e = 0; e < _engineCount; e++)
@@ -484,16 +662,24 @@ public sealed class AirframeDamageState
         ctrlDmg = DeterministicMath.Max(ctrlDmg, 1.0 - _integrity[(int)AirframePartId.Rudder]);
 
         double fuelDmg = 0.0;
-        for (int z = 0; z < MaxFuelZones; z++)
+        if (remainingFuelKg > 0.0)
         {
-            double zoneDmg = DeterministicMath.Clamp(_tankLeakAreaCm2[z] / 12.0, 0.0, 1.0);
-            if (zoneDmg > fuelDmg)
+            for (int z = 0; z < MaxFuelZones; z++)
             {
-                fuelDmg = zoneDmg;
+                if (_tankFuelFraction[z] <= 0.0)
+                {
+                    continue;
+                }
+                double zoneDmg = DeterministicMath.Clamp(_tankLeakAreaCm2[z] / 12.0, 0.0, 1.0);
+                if (zoneDmg > fuelDmg)
+                {
+                    fuelDmg = zoneDmg;
+                }
             }
         }
 
         legacy.SetComponents(maxEngDmg, ctrlDmg, fuelDmg);
+        legacy.SetFuelLeakKgPerSecond(EffectiveFuelLeakKgPerSecond(remainingFuelKg));
         double maxFire = MaxFireIntensity();
         if (maxFire > legacy.Fire)
         {
@@ -521,12 +707,14 @@ public sealed class AirframeDamageState
         PilotCondition pilot,
         double overstressFraction,
         ReadOnlySpan<byte> partNibbles16,
-        ReadOnlySpan<byte> engineFluidBytes4)
+        ReadOnlySpan<byte> engineFluidBytes4,
+        EquipmentFailureFlags equipmentFailures = EquipmentFailureFlags.None)
     {
         _detachedMask = detachedMask;
         _jammedMask = jammedMask;
         _freeMask = freeMask;
         _burningMask = burningMask;
+        _equipmentFailures = equipmentFailures;
         _pilot = pilot;
         _overstressFraction = DeterministicMath.Clamp(overstressFraction, 0.0, 1.0);
 
@@ -564,6 +752,20 @@ public sealed class AirframeDamageState
             else
             {
                 _zoneFire[z] = 0.0;
+            }
+        }
+        for (int e = 0; e < MaxEngines; e++)
+        {
+            if ((_burningMask & (1u << (3 + e))) != 0u)
+            {
+                if (_engineFire[e] < 0.5)
+                {
+                    _engineFire[e] = 0.65;
+                }
+            }
+            else
+            {
+                _engineFire[e] = 0.0;
             }
         }
 

@@ -309,10 +309,10 @@ public static class NetProtocol
 
     /// <summary>
     /// Server → client event-driven 32-part structural damage & systems delta (reliable, Channel 0).
-    /// Fixed 42 bytes (&lt;= 45 B ADR-0020 wire budget). Leaves types 1..28 byte-identical.
+    /// Fixed 44 bytes (&lt;= 45 B ADR-0020 wire budget). Leaves types 1..28 byte-identical.
     /// </summary>
     public const byte TypeAirframeDamage = 29;
-    public const int AirframeDamageSize = 42;
+    public const int AirframeDamageSize = 44;
 
     public const byte AuthFailWrongPassword = 1;
     public const byte AuthFailBanned = 6;
@@ -2288,10 +2288,7 @@ public static class NetProtocol
         return true;
     }
 
-    /// <summary>
-    /// Fixed 42-byte event-driven 32-part airframe damage frame (ADR-0020).
-    /// Reusable instance so client/server encoding and decoding allocate 0 bytes in steady state.
-    /// </summary>
+    /// <summary>Fixed 44-byte event-driven 32-part airframe damage frame (ADR-0020, spec 0071).</summary>
     public sealed class NetAirframeDamage
     {
         public byte PlayerId;
@@ -2302,6 +2299,7 @@ public static class NetProtocol
         public uint BurningMask;
         public byte Pilot;
         public byte OverstressByte;
+        public ushort EquipmentFailureMask;
         public readonly byte[] PartNibbles16 = new byte[16];
         public readonly byte[] EngineFluidBytes4 = new byte[4];
 
@@ -2314,35 +2312,25 @@ public static class NetProtocol
             frame.JammedMask = state.JammedMask;
             frame.FreeFloatingMask = state.FreeFloatingMask;
             frame.BurningMask = state.BurningMask;
+            frame.EquipmentFailureMask = (ushort)state.EquipmentFailures;
             frame.Pilot = (byte)state.Pilot;
-            frame.OverstressByte = (byte)System.Math.Clamp(
-                System.Math.Round(state.OverstressFraction * 255.0), 0.0, 255.0);
+            frame.OverstressByte = (byte)System.Math.Clamp(System.Math.Round(state.OverstressFraction * 255.0), 0.0, 255.0);
             state.CopyPartNibbles(frame.PartNibbles16);
             state.PackEngineFluidBytes(frame.EngineFluidBytes4);
             return frame;
         }
 
-        public void ApplyTo(AirframeDamageState state)
-        {
-            state.ApplyWireState(
-                DetachedMask,
-                JammedMask,
-                FreeFloatingMask,
-                BurningMask,
-                (PilotCondition)System.Math.Clamp((int)Pilot, 0, (int)PilotCondition.Killed),
-                OverstressByte / 255.0,
-                PartNibbles16,
-                EngineFluidBytes4);
-        }
+        public void ApplyTo(AirframeDamageState state) => state.ApplyWireState(
+            DetachedMask, JammedMask, FreeFloatingMask, BurningMask,
+            (PilotCondition)System.Math.Clamp((int)Pilot, 0, (int)PilotCondition.Killed),
+            OverstressByte / 255.0, PartNibbles16, EngineFluidBytes4,
+            (EquipmentFailureFlags)EquipmentFailureMask);
     }
 
     public static void EncodeAirframeDamage(NetAirframeDamage frame, Span<byte> dest)
     {
         if (dest.Length < AirframeDamageSize)
-        {
             throw new ArgumentException($"Destination span must be at least {AirframeDamageSize} bytes.", nameof(dest));
-        }
-
         dest[0] = TypeAirframeDamage;
         dest[1] = frame.PlayerId;
         BinaryPrimitives.WriteUInt16LittleEndian(dest.Slice(2), frame.Revision);
@@ -2354,6 +2342,7 @@ public static class NetProtocol
         dest[21] = frame.OverstressByte;
         frame.PartNibbles16.AsSpan(0, 16).CopyTo(dest.Slice(22, 16));
         frame.EngineFluidBytes4.AsSpan(0, 4).CopyTo(dest.Slice(38, 4));
+        BinaryPrimitives.WriteUInt16LittleEndian(dest.Slice(42), frame.EquipmentFailureMask);
     }
 
     public static byte[] EncodeAirframeDamage(NetAirframeDamage frame)
@@ -2365,11 +2354,7 @@ public static class NetProtocol
 
     public static bool TryDecodeAirframeDamage(ReadOnlySpan<byte> data, NetAirframeDamage target)
     {
-        if (data.Length != AirframeDamageSize || data[0] != TypeAirframeDamage)
-        {
-            return false;
-        }
-
+        if (data.Length != AirframeDamageSize || data[0] != TypeAirframeDamage) return false;
         target.PlayerId = data[1];
         target.Revision = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(2));
         target.DetachedMask = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4));
@@ -2380,17 +2365,13 @@ public static class NetProtocol
         target.OverstressByte = data[21];
         data.Slice(22, 16).CopyTo(target.PartNibbles16);
         data.Slice(38, 4).CopyTo(target.EngineFluidBytes4);
+        target.EquipmentFailureMask = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(42));
         return true;
     }
 
     public static bool TryDecodeAirframeDamage(byte[]? data, out NetAirframeDamage frame)
     {
-        if (data is null || data.Length != AirframeDamageSize || data[0] != TypeAirframeDamage)
-        {
-            frame = null!;
-            return false;
-        }
-
+        if (data is null || data.Length != AirframeDamageSize || data[0] != TypeAirframeDamage) { frame = null!; return false; }
         frame = new NetAirframeDamage();
         return TryDecodeAirframeDamage(data.AsSpan(), frame);
     }

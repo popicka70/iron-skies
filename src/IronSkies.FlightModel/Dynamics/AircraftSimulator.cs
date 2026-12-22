@@ -493,6 +493,7 @@ public sealed partial class AircraftSimulator
         };
         HitboxLayout = AirframeHitboxLayout.FromDefinition(definition);
         AirframeDamage = new AirframeDamageState(_engineModels.Length);
+        AirframeDamage.SetFuelCapacityKg(definition.FuelMassKg);
         _airframeMassProperties = new AirframeMassProperties(definition, HitboxLayout);
         _fuelMassModel = definition.FuelTanks is null ? null : new FuelMassModel(definition);
         _lastGearCompressionM = new double[definition.GearLegs.Length];
@@ -553,6 +554,7 @@ public sealed partial class AircraftSimulator
         }
 
         AircraftDefinition d = Definition;
+        ApplyDamageEquipmentControls(ref c, out bool hydraulicsFailed, out bool engineControlsStuck);
         if (!AirframeDamage.IsIntact)
         {
             if (AirframeDamage.IsPilotKilled)
@@ -560,8 +562,8 @@ public sealed partial class AircraftSimulator
                 c = c with { Elevator = 0.0, Aileron = 0.0, Rudder = 0.0 };
             }
 
-            AirframeDamage.TickSystems(dt, c.Extinguish);
-            double leakKgS = AirframeDamage.TotalFuelLeakKgPerSecond();
+            AirframeDamage.TickSystems(dt, c.Extinguish, State.FuelKg);
+            double leakKgS = AirframeDamage.EffectiveFuelLeakKgPerSecond(State.FuelKg);
             if (leakKgS > 0.0 && State.FuelKg > 0.0)
             {
                 double leaked = DeterministicMath.Min(State.FuelKg, leakKgS * dt);
@@ -602,7 +604,7 @@ public sealed partial class AircraftSimulator
 
         if (!AirframeDamage.IsIntact)
         {
-            AirframeDamage.ProjectToLegacy(Damage);
+            AirframeDamage.ProjectToLegacy(Damage, State.FuelKg);
             double derivedHealth = AirframeDamage.DerivedHealthFraction() * d.StructuralHealth;
             if (derivedHealth < Health)
             {
@@ -617,6 +619,10 @@ public sealed partial class AircraftSimulator
         {
             Damage.Update(Health, d.StructuralHealth, GroundContactDamage);
             Damage.Tick(dt, c.Extinguish);
+            if (State.FuelKg <= 0.0)
+            {
+                Damage.SetFuelLeakKgPerSecond(0.0);
+            }
         }
 
         for (int i = 0; i < _engineModels.Length; i++)
@@ -661,8 +667,17 @@ public sealed partial class AircraftSimulator
             return;
         }
 
+        double prevBayOpen = hydraulicsFailed && _bombBay.HasBay ? _bombBay.OpenFraction : 0.0;
         c = StepBombingPreStep(c, dt);
-        _flapPosition = MoveToward(_flapPosition, c.Flaps, dt, d.FlapTravelSeconds);
+        if (hydraulicsFailed && _bombBay.HasBay)
+        {
+            _bombBay.SetOpenImmediate(prevBayOpen);
+            _stores.SetBayOpenFraction(prevBayOpen);
+        }
+        if (!hydraulicsFailed)
+        {
+            _flapPosition = MoveToward(_flapPosition, c.Flaps, dt, d.FlapTravelSeconds);
+        }
         StepGearActuator(c.GearDown, dt, d.GearTravelSeconds);
         LastTunnelCorrectionMeters = 0.0;
         if (!Crashed && (State.Position != _lastStepPosition || !State.Orientation.Equals(_lastStepOrientation)))
@@ -673,13 +688,14 @@ public sealed partial class AircraftSimulator
             ResetAlphaDotState();
         }
 
-        double authority = Damage.ControlScale;
-        double elevatorInput = Damage.ElevatorJammed ? 0.05 : c.Elevator;
-        double aileronInput = Damage.AileronJammed ? 0.0 : c.Aileron;
-        double rudderInput = Damage.RudderJammed ? 0.0 : c.Rudder;
-        double trimElevator = Damage.TrimJammed || !d.Trim.Elevator ? 0.0 : c.TrimElevator;
-        double trimAileron = Damage.TrimJammed || !d.Trim.Aileron ? 0.0 : c.TrimAileron;
-        double trimRudder = Damage.TrimJammed || !d.Trim.Rudder ? 0.0 : c.TrimRudder;
+        bool usePerPartDamage = !AirframeDamage.IsIntact;
+        double authority = usePerPartDamage ? 1.0 : Damage.ControlScale;
+        double elevatorInput = !usePerPartDamage && Damage.ElevatorJammed ? 0.05 : c.Elevator;
+        double aileronInput = !usePerPartDamage && Damage.AileronJammed ? 0.0 : c.Aileron;
+        double rudderInput = !usePerPartDamage && Damage.RudderJammed ? 0.0 : c.Rudder;
+        double trimElevator = (!usePerPartDamage && Damage.TrimJammed) || !d.Trim.Elevator ? 0.0 : c.TrimElevator;
+        double trimAileron = (!usePerPartDamage && Damage.TrimJammed) || !d.Trim.Aileron ? 0.0 : c.TrimAileron;
+        double trimRudder = (!usePerPartDamage && Damage.TrimJammed) || !d.Trim.Rudder ? 0.0 : c.TrimRudder;
 
         Quat q = State.Orientation;
         Vec3 previousPosition = State.Position;
@@ -693,16 +709,14 @@ public sealed partial class AircraftSimulator
         Vec3 airVelocityBody = vBody - q.InverseRotate(WindVelocityEnu + gustEnu);
         double airspeed = airVelocityBody.Length;
         AtmosphereSample atm = Isa.Sample(environment?.GeopotentialAltitude ?? State.AltitudeMeters);
+        double usableFuelKg = ComputeUsableFuelKgForEngine();
         for (int i = 0; i < _engineModels.Length; i++)
         {
-            double throttle = _engineThrottleOverride[i] >= 0.0
-                ? _engineThrottleOverride[i]
-                : c.Throttle;
-            double mixture = _engineMixtureOverride[i] >= 0.0
-                ? _engineMixtureOverride[i]
-                : c.Mixture;
-            _engineModels[i].Step(throttle, mixture, c.Radiator, atm, dt,
-                State.FuelKg + _stores.DropTankFuelKg);
+            double throttle = engineControlsStuck ? c.Throttle
+                : _engineThrottleOverride[i] >= 0.0 ? _engineThrottleOverride[i] : c.Throttle;
+            double mixture = engineControlsStuck ? c.Mixture
+                : _engineMixtureOverride[i] >= 0.0 ? _engineMixtureOverride[i] : c.Mixture;
+            _engineModels[i].Step(throttle, mixture, c.Radiator, atm, dt, usableFuelKg);
         }
 
         double alpha = 0.0;
@@ -759,7 +773,7 @@ public sealed partial class AircraftSimulator
         elevatorRaw *= machCtrl;
 
         double aileronRaw = (aileronInput * ailStiff + trimAileron * d.TrimAileronAuthority) * authority
-            + Damage.RollBias;
+            + (usePerPartDamage ? 0.0 : Damage.RollBias);
         if (d.FixedAileronTabBias != 0.0)
         {
             aileronRaw += d.FixedAileronTabBias;
@@ -773,29 +787,23 @@ public sealed partial class AircraftSimulator
         }
         rudderRaw *= machCtrl;
 
-        double elevator = DeterministicMath.Clamp(elevatorRaw, -1.0, 1.0);
-        double aileron = DeterministicMath.Clamp(aileronRaw, -1.0, 1.0);
-        double rudder = DeterministicMath.Clamp(rudderRaw, -1.0, 1.0);
-        double effectiveFlapPos = _flapPosition;
-        if (!AirframeDamage.IsIntact)
+        double elevator;
+        double aileron;
+        double rudder;
+        double effectiveFlapPos;
+        DamageAeroState damageAero = default;
+        if (usePerPartDamage)
         {
-            double tailAuthority = 0.5 * (
-                AirframeDamage.SurfaceEffectiveness(AirframePartId.TailplaneL)
-                + AirframeDamage.SurfaceEffectiveness(AirframePartId.TailplaneR));
-            double elevAuthority = 0.5 * (
-                AirframeDamage.SurfaceEffectiveness(AirframePartId.ElevatorL)
-                + AirframeDamage.SurfaceEffectiveness(AirframePartId.ElevatorR));
-            double ailAuthority = 0.5 * (
-                AirframeDamage.SurfaceEffectiveness(AirframePartId.AileronL)
-                + AirframeDamage.SurfaceEffectiveness(AirframePartId.AileronR));
-            double rudAuthority = AirframeDamage.SurfaceEffectiveness(AirframePartId.Rudder)
-                * AirframeDamage.SurfaceEffectiveness(AirframePartId.Fin);
-            elevator *= elevAuthority * tailAuthority;
-            aileron *= ailAuthority;
-            rudder *= rudAuthority;
-            effectiveFlapPos *= 0.5 * (
-                AirframeDamage.SurfaceEffectiveness(AirframePartId.FlapL)
-                + AirframeDamage.SurfaceEffectiveness(AirframePartId.FlapR));
+            ApplyDamagedControlSurfaces(
+                elevatorRaw, aileronRaw, rudderRaw,
+                out elevator, out aileron, out rudder, out effectiveFlapPos, out damageAero);
+        }
+        else
+        {
+            elevator = DeterministicMath.Clamp(elevatorRaw, -1.0, 1.0);
+            aileron = DeterministicMath.Clamp(aileronRaw, -1.0, 1.0);
+            rudder = DeterministicMath.Clamp(rudderRaw, -1.0, 1.0);
+            effectiveFlapPos = _flapPosition;
         }
 
         // High-speed compressibility / aeroelastic aileron reversal roll-off above 1.05 V_NE (ADR-0020).
@@ -856,22 +864,10 @@ public sealed partial class AircraftSimulator
             cy -= d.CyBetaPerRad * (d.FinOffsetDeg * DeterministicMath.DegToRad);
         }
 
-        double leftWingLift = 1.0;
-        double rightWingLift = 1.0;
-        double tailPitchScale = 1.0;
-        double finYawScale = 1.0;
-        if (!AirframeDamage.IsIntact)
+        double finYawScale = usePerPartDamage ? damageAero.FinYawScale : 1.0;
+        if (usePerPartDamage)
         {
-            leftWingLift = WingPanelLiftFactor(AirframePartId.WingInnerL, AirframePartId.WingOuterL);
-            rightWingLift = WingPanelLiftFactor(AirframePartId.WingInnerR, AirframePartId.WingOuterR);
-            double wingLiftScale = 0.5 * (leftWingLift + rightWingLift);
-            cl *= wingLiftScale;
-            cd += AirframeDamage.ParasiteDragIncrement();
-            double tailL = AirframeDamage.SurfaceEffectiveness(AirframePartId.TailplaneL);
-            double tailR = AirframeDamage.SurfaceEffectiveness(AirframePartId.TailplaneR);
-            tailPitchScale = 0.15 + 0.85 * 0.5 * (tailL + tailR);
-            finYawScale = 0.15 + 0.85 * AirframeDamage.SurfaceEffectiveness(AirframePartId.Fin);
-            cy *= finYawScale;
+            ApplyDamagedAeroForces(d, alpha, ref cl, ref cd, ref cy, in damageAero);
         }
 
         double lift = qbarWing * d.WingAreaM2 * cl;
@@ -903,7 +899,8 @@ public sealed partial class AircraftSimulator
         {
             IEngineModel engine = _engineModels[i];
             EngineDefinition config = _engineConfigs[i];
-            double engineThrust = engine.ThrustN(airspeed, atm);
+            bool propDetached = IsPropellerDetached(i);
+            double engineThrust = propDetached ? 0.0 : engine.ThrustN(airspeed, atm);
             Vec3 engineForce = config.ThrustAxisBody * engineThrust;
             forceBody += engineForce;
             thrust += engineThrust;
@@ -928,7 +925,7 @@ public sealed partial class AircraftSimulator
             double tailPropwashFactor = config.SlipstreamSwirlFactor > 0.0
                 ? DeterministicMath.Max(d.PropwashTailFactor, 0.25)
                 : d.PropwashTailFactor;
-            if (tailPropwashFactor > 0.0 && config.PropellerDiameterM > 0.0
+            if (!propDetached && tailPropwashFactor > 0.0 && config.PropellerDiameterM > 0.0
                 && SlipstreamReachesTail(config))
             {
                 double discArea = DeterministicMath.Pi
@@ -938,7 +935,7 @@ public sealed partial class AircraftSimulator
 
             double rotationSign = config.RotationSign;
             double propRpm = engine.Rpm * config.PropellerGearRatio;
-            if (rotationSign != 0.0 && engine.PowerWatts > 0.0)
+            if (!propDetached && rotationSign != 0.0 && engine.PowerWatts > 0.0)
             {
                 double omegaProp = DeterministicMath.Max(propRpm, 1.0)
                     * DeterministicMath.TwoPi / 60.0;
@@ -952,7 +949,7 @@ public sealed partial class AircraftSimulator
             // Propeller angular momentum: a spinning prop resists axis changes, so a
             // pitch or yaw rate produces a gyroscopic precession moment (ω × L). Off
             // unless the engine declares a propeller inertia (spec 0012 step 2).
-            if (rotationSign != 0.0 && config.PropellerInertiaKgM2 > 0.0 && propRpm > 1.0)
+            if (!propDetached && rotationSign != 0.0 && config.PropellerInertiaKgM2 > 0.0 && propRpm > 1.0)
             {
                 double omegaProp = propRpm * DeterministicMath.TwoPi / 60.0;
                 propAngularMomentum += config.ThrustAxisBody
@@ -961,7 +958,7 @@ public sealed partial class AircraftSimulator
 
             // P-factor (spec 0023 phase 1): asymmetric blade AoA at non-zero α/β shifts
             // the thrust centre laterally/vertically proportional to T, R, rotation hand.
-            if (config.PFactorStrength > 0.0 && rotationSign != 0.0
+            if (!propDetached && config.PFactorStrength > 0.0 && rotationSign != 0.0
                 && config.PropellerDiameterM > 0.0 && engineThrust > 0.0
                 && airspeed > MinSpeedForAero)
             {
@@ -977,7 +974,7 @@ public sealed partial class AircraftSimulator
 
             // Helical slipstream swirl on the vertical fin (spec 0023 phase 1): swirl
             // angle scales with shaft torque vs slipstream dynamic pressure at the tail.
-            if (config.SlipstreamSwirlFactor > 0.0 && rotationSign != 0.0
+            if (!propDetached && config.SlipstreamSwirlFactor > 0.0 && rotationSign != 0.0
                 && config.PropellerDiameterM > 0.0 && engine.PowerWatts > 0.0
                 && SlipstreamReachesTail(config))
             {
@@ -1002,7 +999,7 @@ public sealed partial class AircraftSimulator
                     qFin * d.WingAreaM2 * d.WingSpanM * d.CnBetaPerRad * swirlAngle);
             }
 
-            double propDrag = PropellerDragN(engine, config, airVelocityBody.Dot(config.ThrustAxisBody), atm);
+            double propDrag = PropellerDragN(engine, config, airVelocityBody.Dot(config.ThrustAxisBody), atm, propDetached);
             if (propDrag != 0.0)
             {
                 Vec3 propForce = config.ThrustAxisBody * -propDrag;
@@ -1021,8 +1018,9 @@ public sealed partial class AircraftSimulator
             ? AeroModel.PitchMomentCoefficient(d, alpha, elevatorAero, qhat, mach)
             : AeroModel.PitchMomentCoefficient(
                 d, alpha, elevatorAero, qhat, mach, alphaDotHat, effectiveFlapPos, _gearPosition);
+        double rollDamping = usePerPartDamage ? d.ClP * damageAero.RollDampingScale : d.ClP;
         double rollCoef = d.ClBetaPerRad * beta + d.ClAileronPerRad * aileronRollAero
-            + d.ClRudderPerRad * rudder + d.ClP * phat;
+            + d.ClRudderPerRad * rudder + rollDamping * phat;
         double clR = d.ClR + d.ClRPerCl * cl;
         if (clR != 0.0)
         {
@@ -1050,23 +1048,12 @@ public sealed partial class AircraftSimulator
             yawCoef += d.CnBetaPerRad * finYawScale * (d.FinOffsetDeg * DeterministicMath.DegToRad);
         }
 
-        if (!AirframeDamage.IsIntact)
-        {
-            // Tailplane damage removes longitudinal static stability / pitch damping.
-            cm *= tailPitchScale;
-            // Flap asymmetry (one flap torn/jammed) rolls toward the un-flapped wing.
-            double flapEffL = AirframeDamage.SurfaceEffectiveness(AirframePartId.FlapL);
-            double flapEffR = AirframeDamage.SurfaceEffectiveness(AirframePartId.FlapR);
-            rollCoef += (flapEffL - flapEffR) * _flapPosition * 0.025;
-            // Fuselage/wing-root fuel fire smoke & minor structural shudder.
-            double wingAsym = leftWingLift - rightWingLift;
-            rollCoef += wingAsym * (0.28 * DeterministicMath.Max(0.25, DeterministicMath.Abs(cl)));
-            yawCoef += (rightWingLift - leftWingLift) * 0.045;
-        }
-
-        // Pre-stall / post-stall buffet and smooth wing drop (spec 0012 step 6 goal 3 /
-        // spec 0023 phase 4). Defaults (0) leave the pre-spec path byte-identical.
         double buffetIntensity = 0.0;
+        if (usePerPartDamage)
+        {
+            ApplyDamagedAeroMoments(
+                d, alpha, cl, qbar, ref cm, ref rollCoef, ref yawCoef, ref buffetIntensity, in damageAero);
+        }
         if (d.BuffetStrength > 0.0)
         {
             double buffetBlend = d.BuffetOnsetMarginDeg > 0.0
@@ -1434,10 +1421,17 @@ public sealed partial class AircraftSimulator
             burn += _engineModels[i].FuelBurnKgPerSecond;
         }
 
-        burn += Damage.FuelLeakKgPerSecond;
+        if (AirframeDamage.IsIntact)
+        {
+            burn += Damage.FuelLeakKgPerSecond;
+        }
         burn *= dt;
         if (burn <= 0.0 || (State.FuelKg <= 0.0 && _stores.DropTankFuelKg <= 0.0))
         {
+            if (State.FuelKg <= 0.0 && _stores.DropTankFuelKg <= 0.0)
+            {
+                Damage.SetFuelLeakKgPerSecond(0.0);
+            }
             return;
         }
 
@@ -1473,16 +1467,6 @@ public sealed partial class AircraftSimulator
         _prevAlphaRad = 0.0;
         _alphaDotFiltered = 0.0;
         _hasPrevAlpha = false;
-    }
-
-    private double WingPanelLiftFactor(AirframePartId inner, AirframePartId outer)
-    {
-        if (AirframeDamage.IsDetached(inner))
-        {
-            return 0.0;
-        }
-        return 0.60 * AirframeDamage.SurfaceEffectiveness(inner)
-            + 0.40 * AirframeDamage.SurfaceEffectiveness(outer);
     }
 
     private double EvaluateHighSpeedFlutter(

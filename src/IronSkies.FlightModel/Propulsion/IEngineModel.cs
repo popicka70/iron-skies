@@ -67,6 +67,15 @@ public interface IEngineModel
     /// <summary>True while a turbojet is flamed out (no combustion; windmill rpm and drag).</summary>
     bool FlamedOut { get; }
 
+    /// <summary>Permanent progressive internal thermal/lubrication wear (0..1).</summary>
+    double ThermalWear { get; }
+
+    /// <summary>Oil pressure (0..100 psi; nominal ~70-80 psi healthy, drops with oil level and wear).</summary>
+    double OilPressurePsi { get; }
+
+    /// <summary>True when fuel available to the engine is exhausted (fuelKg &lt;= 0).</summary>
+    bool FuelStarved { get; }
+
     /// <summary>Numeric supercharger stage (0 = NA/jet, 1 = MS/low, 2 = FS/high).</summary>
     int SuperchargerStageIndex { get; }
 
