@@ -593,6 +593,8 @@ public sealed class GroundContactRealismTests
             var sim = new AircraftSimulator(def, AircraftState.CreateAirborne(def, 500.0, 58.0), FlatGround.Instance);
             AirborneTrimResult trim = AirborneSpawnTrimmer.SolveAndSettle(
                 sim, headingRad: 0.0, speedMs: 58.0, flightPathAngleRad: -0.066, gearDown: 1.0, flaps: flaps);
+            // Airframe drag only: the braking of a throttled propeller has its own tests (spec 0070).
+            sim.SetEngineFeathered(0, true);
             double initialEnergy = 0.5 * 58.0 * 58.0 + Isa.Gravity * 500.0;
             for (int i = 0; i < 10 * 240; i++)
             {

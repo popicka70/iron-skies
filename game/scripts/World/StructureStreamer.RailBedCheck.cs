@@ -14,6 +14,14 @@ internal sealed class RailBedReport
     public int Cells;
     public int Samples;
     public int BridgeSamples;
+    public int RibbonVertices;
+    public double BuildMs;
+    public double SlowestLineMs;
+    /// <summary>Height above the finest terrain, bridge decks left out.</summary>
+    public readonly List<double> Clearances = new();
+    public double HighestM;
+    public double HighestEast;
+    public double HighestNorth;
     public double WorstBuriedM;
     public double WorstEast;
     public double WorstNorth;
@@ -28,7 +36,7 @@ public sealed partial class StructureStreamer
 {
     /// <summary>Builds the real network meshes around a point and compares rails with the terrain mesh.</summary>
     internal void MeasureRailBed(double east, double north, double radiusMeters, bool block,
-        Func<double, double, int, double> renderedTerrain, RailBedReport report)
+        Func<double, double, int, double> renderedTerrain, RailBedReport report, bool roads = false)
     {
         double size = block ? _blockSize : _cellSize;
         CompactStructureCatalog catalog = block ? _blockCatalog : _cellCatalog;
@@ -49,25 +57,29 @@ public sealed partial class StructureStreamer
                 string path = $"{_regions[e.RegionIndex].Directory}/{catalog.ResolveRelativePath(in e, block)}";
                 StructureCell.Data data = StructureCell.Decode(File.ReadAllBytes(ProjectSettings.GlobalizePath(path)));
                 report.Cells++;
-                MeasureRailLines(data, x * size, y * size, size, block, renderedTerrain, report);
+                MeasureRailLines(data, x * size, y * size, size, block, renderedTerrain, report, roads);
             }
         }
     }
 
     private void MeasureRailLines(StructureCell.Data data, double originEast, double originNorth, double size,
-        bool block, Func<double, double, int, double> renderedTerrain, RailBedReport report)
+        bool block, Func<double, double, int, double> renderedTerrain, RailBedReport report, bool measureRoads)
     {
         var frame = new StructureNetwork.Frame(originEast, originNorth, originEast + size / 2, originNorth + size / 2);
         foreach (StructureCell.Line line in data.Lines)
         {
-            if (!line.IsRail || LineInClearZone(line, originEast, originNorth))
+            if (line.IsRail == measureRoads || LineInClearZone(line, originEast, originNorth))
             {
                 continue;
             }
 
             // Bridge meshes also hold piers and trusses; only their track-coloured deck counts.
             NetMesh roads = new(), bridges = new();
+            long buildStart = System.Diagnostics.Stopwatch.GetTimestamp();
             StructureNetwork.AddLine(roads, bridges, line, frame, _map, isBlock: block);
+            double buildMs = System.Diagnostics.Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
+            report.BuildMs += buildMs;
+            report.SlowestLineMs = Math.Max(report.SlowestLineMs, buildMs);
             Color track = StructureNetwork.KindColour(line.Kind);
             for (int v = 0; v + 2 < bridges.Count; v += 3)
             {
@@ -75,20 +87,21 @@ public sealed partial class StructureStreamer
                 {
                     report.BridgeSamples++;
                     MeasureTriangle(bridges.Vertices[v], bridges.Vertices[v + 1], bridges.Vertices[v + 2],
-                        frame, renderedTerrain, report);
+                        frame, renderedTerrain, report, onBridge: true);
                 }
             }
 
+            report.RibbonVertices += roads.Count;
             for (int v = 0; v + 2 < roads.Count; v += 3)
             {
                 MeasureTriangle(roads.Vertices[v], roads.Vertices[v + 1], roads.Vertices[v + 2],
-                    frame, renderedTerrain, report);
+                    frame, renderedTerrain, report, onBridge: false);
             }
         }
     }
 
     private static void MeasureTriangle(Vector3 a, Vector3 b, Vector3 c, in StructureNetwork.Frame frame,
-        Func<double, double, int, double> renderedTerrain, RailBedReport report)
+        Func<double, double, int, double> renderedTerrain, RailBedReport report, bool onBridge)
     {
         float longest = Math.Max(a.DistanceTo(b), Math.Max(b.DistanceTo(c), c.DistanceTo(a)));
         int n = Math.Clamp((int)Math.Ceiling(longest / 2.0f), 2, 160);
@@ -106,6 +119,15 @@ public sealed partial class StructureStreamer
                 if (depth > 0.0)
                 {
                     report.Buried[k]++;
+                }
+
+                if (k == 0 && !onBridge)
+                {
+                    report.Clearances.Add(-depth);
+                    if (-depth > report.HighestM)
+                    {
+                        (report.HighestM, report.HighestEast, report.HighestNorth) = (-depth, e, no);
+                    }
                 }
 
                 if (k == 0 && depth > report.WorstBuriedM)

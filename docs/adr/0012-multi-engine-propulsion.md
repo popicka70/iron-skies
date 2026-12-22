@@ -124,7 +124,8 @@ and the 832 m takeoff must stay 832 m.
 - Net snapshots carry one extra block for multi-engine aircraft only; single-engine
   traffic keeps its existing packet size.
 - Windmilling/feather drag coefficients are engineering estimates until a propeller
-  map or test data exists.
+  map or test data exists. (2026-12-22, spec 0070: NACA TR 464 supports 0.12 for the windmill
+  coefficient, and running engines with a closed throttle now use it too.)
 
 ## Addendum (2026-12-02, spec 0011 S3): engine `type`
 

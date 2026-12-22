@@ -59,11 +59,6 @@ public sealed partial class AircraftSimulator
     private const double CanopySkimYawImpulseRadPerSec2 = 0.9;
     private const double CanopySkimPitchDownImpulseRadPerSec2 = 0.4;
 
-    // Propeller drag coefficients referenced to disc area. Engineering estimates
-    // (see ADR-0012 and game/assets/aircraft/ju88-a4/validation.md).
-    private const double WindmillDragCoefficient = 0.12;
-    private const double FeatherDragCoefficient = 0.015;
-
     private readonly IGroundSurface _ground;
     private Vec3 _lastStepPosition;
     private Quat _lastStepOrientation;
@@ -1007,24 +1002,12 @@ public sealed partial class AircraftSimulator
                     qFin * d.WingAreaM2 * d.WingSpanM * d.CnBetaPerRad * swirlAngle);
             }
 
-            // A failed engine's propeller windmills (high drag); feathering reduces it.
-            if (config.PropellerDiameterM > 0.0 && (engine.Seized || engine.Feathered))
+            double propDrag = PropellerDragN(engine, config, airVelocityBody.Dot(config.ThrustAxisBody), atm);
+            if (propDrag != 0.0)
             {
-                double axialSpeed = airVelocityBody.Dot(config.ThrustAxisBody);
-                if (DeterministicMath.Abs(axialSpeed) > 0.5)
-                {
-                    double discArea = DeterministicMath.Pi
-                        * config.PropellerDiameterM * config.PropellerDiameterM * 0.25;
-                    double coefficient = engine.Feathered
-                        ? FeatherDragCoefficient
-                        : WindmillDragCoefficient;
-                    double propDrag = 0.5 * atm.DensityKgM3 * axialSpeed * axialSpeed
-                        * discArea * coefficient;
-                    Vec3 propForce = config.ThrustAxisBody
-                        * (-DeterministicMath.Sign(axialSpeed) * propDrag);
-                    forceBody += propForce;
-                    engineMomentBody += Vec3.Cross(engineArm, propForce);
-                }
+                Vec3 propForce = config.ThrustAxisBody * -propDrag;
+                forceBody += propForce;
+                engineMomentBody += Vec3.Cross(engineArm, propForce);
             }
         }
 

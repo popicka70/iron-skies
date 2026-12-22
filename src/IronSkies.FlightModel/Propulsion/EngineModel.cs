@@ -25,6 +25,8 @@ public sealed class EngineModel : IEngineModel
     private bool _externalSeized;
     private bool _selfSeized;
     private double _overheatSeconds;
+    private readonly double _frictionPowerW;
+    private readonly double _discAreaM2;
 
     public EngineModel(EngineDefinition config, double ambientC = 15.0)
     {
@@ -32,6 +34,9 @@ public sealed class EngineModel : IEngineModel
         _rpm = config.IdleRpm;
         _coolantC = ambientC + 25.0;
         _oilC = ambientC + 20.0;
+        _frictionPowerW = FrictionPowerFraction * MaxPowerWatts(0.0, 1.0);
+        _discAreaM2 = DeterministicMath.Pi
+            * config.PropellerDiameterM * config.PropellerDiameterM * 0.25;
     }
 
     public string Id => _config.Id;
@@ -149,6 +154,50 @@ public sealed class EngineModel : IEngineModel
             0.0, _config.MaxStaticThrustN);
         double blended = staticCap + (scheduleThrust - staticCap) * t;
         return DeterministicMath.Clamp(blended, 0.0, staticCap);
+    }
+
+    /// <summary>
+    /// Drag coefficient of a windmilling propeller in fine pitch, on disc area. NACA TR 464
+    /// (Hartman 1933, fig. 4) measures 0.07-0.09 for two blades set 22-17 degrees; about 0.12
+    /// for the three and four blades used here.
+    /// </summary>
+    public const double WindmillDragCoefficient = 0.12;
+
+    /// <summary>
+    /// Friction and pumping power of a closed-throttle engine at governed rpm as a fraction of
+    /// its rated power. Merlin and V-1710 motoring data: about 210 hp at 3,000 rpm.
+    /// </summary>
+    private const double FrictionPowerFraction = 0.13;
+
+    /// <summary>Shaft power per drag power of a propeller working as a turbine (estimate, TR 464).</summary>
+    private const double TurbineEfficiency = 0.6;
+
+    /// <summary>
+    /// An idling propeller in fine pitch neither pulls nor drags at V = 1.1 n D (TR 464), which
+    /// is 19-22 m/s for the geared propellers in the fleet.
+    /// </summary>
+    private const double IdleZeroThrustMs = 20.0;
+
+    /// <summary>
+    /// Drag of the propeller while the airflow turns the throttled engine (spec 0070). It grows
+    /// with dynamic pressure until the engine's own friction is the limit, because the governor
+    /// then coarsens the blades. It fades as engine power replaces that friction.
+    /// </summary>
+    public double IdlingPropellerDragN(double axialSpeedMs, in AtmosphereSample atmosphere)
+    {
+        double brakingPowerW = _frictionPowerW - PowerWatts;
+        if (axialSpeedMs <= IdleZeroThrustMs || brakingPowerW <= 0.0 || _discAreaM2 <= 0.0
+            || Seized || Feathered)
+        {
+            return 0.0;
+        }
+
+        double idle = IdleZeroThrustMs / axialSpeedMs;
+        double finePitchDrag = 0.5 * atmosphere.DensityKgM3 * axialSpeedMs * axialSpeedMs
+            * _discAreaM2 * WindmillDragCoefficient * (1.0 - idle * idle * idle)
+            * (brakingPowerW / _frictionPowerW);
+        double governedDrag = brakingPowerW / (TurbineEfficiency * axialSpeedMs);
+        return DeterministicMath.Min(finePitchDrag, governedDrag);
     }
 
     /// <summary>

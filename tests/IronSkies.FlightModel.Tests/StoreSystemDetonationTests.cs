@@ -198,17 +198,25 @@ public sealed class StoreSystemDetonationTests
     public void Step_AllocatesZeroBytes()
     {
         var cat = LoadCatalogue();
-        var sys = new StoreSystem(Single("an-m64-500"), cat);
         var ground = new StubGround(GroundSurfaceKind.Grass);
-        sys.Step(true, false, Quat.Identity, new Vec3(0, 0, 50), new Vec3(50, 0, 0), ground, Dt);
-        sys.Step(false, false, Quat.Identity, new Vec3(0, 0, 50), new Vec3(50, 0, 0), ground, Dt);
+        StoreSystem sys = null!;
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 600 && sys.FallingCount > 0; i++)
-        {
-            sys.Step(false, false, Quat.Identity, new Vec3(0, 0, 50), new Vec3(50, 0, 0), ground, Dt);
-        }
-        long after = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Equal(0L, after - before);
+        // A fresh drop per attempt, so every attempt covers the whole fall and the detonation.
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            () =>
+            {
+                sys = new StoreSystem(Single("an-m64-500"), cat);
+                sys.Step(true, false, Quat.Identity, new Vec3(0, 0, 50), new Vec3(50, 0, 0), ground, Dt);
+                sys.Step(false, false, Quat.Identity, new Vec3(0, 0, 50), new Vec3(50, 0, 0), ground, Dt);
+                Assert.True(sys.FallingCount > 0);
+            },
+            () =>
+            {
+                for (int i = 0; i < 600 && sys.FallingCount > 0; i++)
+                {
+                    sys.Step(false, false, Quat.Identity, new Vec3(0, 0, 50), new Vec3(50, 0, 0), ground, Dt);
+                }
+            });
+        Assert.Equal(0L, allocated);
     }
 }

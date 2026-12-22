@@ -64,11 +64,7 @@ Take-off goldens (33 flat, 3 globe) were re-recorded: distance grows about 1 %, 
 
 ## Remaining work
 
-- [ ] **Idle propeller drag.** A piston engine at idle makes exactly zero thrust, so a wind-milling
-  propeller does not slow the roll-out or the glide. This changes glide and dive data for the whole
-  fleet, so it needs its own validation pass.
-- [ ] **Roads.** They still use the old centre-height drape with 0.08–0.20 m of clearance. The painted
-  ground mask hides most of it. Move them to the same bed if the owner sees gaps; watch vertex count.
+- [x] Idle propeller drag and road ribbons: done in [spec 0070](0070-idling-propeller-drag-and-road-bed.md).
 - [ ] Gate: run the `LearnedPilotTests` latency budgets without other jobs; they fail on `main` too under load.
 - [ ] Wet runway friction (`wetness` is always 0 in the game).
 
