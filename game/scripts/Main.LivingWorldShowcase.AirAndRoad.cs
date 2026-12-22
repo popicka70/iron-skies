@@ -84,17 +84,48 @@ public partial class Main : Node3D
         FocusTerrainOnShowcase(lookE, lookN);
 
         double sweep = Math.Clamp(t / 18.0, 0.0, 1.0);
-        double angle = 0.55 + sweep * 0.85;
-        double dist = groupCnt > 1 ? 42.0 : 28.0;
-        double camAlt = groupCnt > 1 ? 15.0 : 10.5;
+        double baseAngle = 0.55 + sweep * 0.85;
+        double dist = groupCnt > 1 ? 40.0 : 28.0;
+        double camAlt = groupCnt > 1 ? 16.0 : 12.0;
         double fwdE = Math.Cos(vYaw);
         double fwdN = Math.Sin(vYaw);
         double rightE = Math.Sin(vYaw);
         double rightN = -Math.Cos(vYaw);
-        double camE = lookE + (fwdE * Math.Cos(angle) + rightE * Math.Sin(angle)) * dist;
-        double camN = lookN + (fwdN * Math.Cos(angle) + rightN * Math.Sin(angle)) * dist;
+
+        // Pick an unoccluded camera offset so downtown rooftops never block the tracked road convoy.
+        double camE = lookE + (fwdE * Math.Cos(baseAngle) + rightE * Math.Sin(baseAngle)) * dist;
+        double camN = lookN + (fwdN * Math.Cos(baseAngle) + rightN * Math.Sin(baseAngle)) * dist;
         double camGround = _ground.HeightAt(camE, camN);
-        double camZ = Math.Max(camGround + 4.5, lookZ + camAlt);
+        double camZ = Math.Max(camGround + 6.0, lookZ + camAlt);
+        if (IsShowcaseSightlineOccluded(lookE, lookN, lookZ, camE, camN, camZ))
+        {
+            double[] angleOffsets = { 0.0, 0.85, -0.85, 1.65, -1.65, Math.PI };
+            double[] altSteps = { camAlt, 24.0, 34.0, 46.0 };
+            bool foundClear = false;
+            for (int a = 0; a < altSteps.Length && !foundClear; a++)
+            {
+                for (int o = 0; o < angleOffsets.Length; o++)
+                {
+                    double tryAng = baseAngle + angleOffsets[o];
+                    double tryE = lookE + (fwdE * Math.Cos(tryAng) + rightE * Math.Sin(tryAng)) * dist;
+                    double tryN = lookN + (fwdN * Math.Cos(tryAng) + rightN * Math.Sin(tryAng)) * dist;
+                    double tryG = _ground.HeightAt(tryE, tryN);
+                    double tryZ = Math.Max(tryG + 6.0, lookZ + altSteps[a]);
+                    if (!IsShowcaseSightlineOccluded(lookE, lookN, lookZ, tryE, tryN, tryZ))
+                    {
+                        camE = tryE;
+                        camN = tryN;
+                        camZ = tryZ;
+                        foundClear = true;
+                        break;
+                    }
+                }
+            }
+            if (!foundClear)
+            {
+                camZ = Math.Max(camGround + 38.0, lookZ + 44.0);
+            }
+        }
 
         if (_lwShowcaseLoggedVehicleId != inst.ActorId)
         {
@@ -109,6 +140,51 @@ public partial class Main : Node3D
         return true;
     }
 
+    private bool IsShowcaseSightlineOccluded(
+        double lookE,
+        double lookN,
+        double lookZ,
+        double camE,
+        double camN,
+        double camZ)
+    {
+        if (_obstacles is null)
+        {
+            return false;
+        }
+
+        // Sample camera point + intermediate sightline points with a 3 m clearance margin.
+        for (int s = 1; s <= 4; s++)
+        {
+            double frac = s * 0.25;
+            double pe = lookE + (camE - lookE) * frac;
+            double pn = lookN + (camN - lookN) * frac;
+            double pz = lookZ + (camZ - lookZ) * frac;
+            if (_obstacles.Intersects(new Vec3(pe, pn, pz))
+                || _obstacles.Intersects(new Vec3(pe, pn, pz - 3.0)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsRoadSpotOpenForShowcase(double eastM, double northM, double elevM)
+    {
+        if (_obstacles is null)
+        {
+            return true;
+        }
+
+        const double checkRadius = 24.0;
+        double z = elevM + 6.0;
+        return !_obstacles.Intersects(new Vec3(eastM + checkRadius, northM, z))
+            && !_obstacles.Intersects(new Vec3(eastM - checkRadius, northM, z))
+            && !_obstacles.Intersects(new Vec3(eastM, northM + checkRadius, z))
+            && !_obstacles.Intersects(new Vec3(eastM, northM - checkRadius, z));
+    }
+
     private int FindBestRoadShowcaseVehicleIndex(double focusE, double focusN)
     {
         if (_groundVehicles is null || _groundVehicles.Count == 0)
@@ -116,6 +192,8 @@ public partial class Main : Node3D
             return -1;
         }
 
+        int bestOpenMoving = -1;
+        double bestOpenMovingDistSq = double.MaxValue;
         int bestMoving = -1;
         double bestMovingDistSq = double.MaxValue;
         int bestParked = -1;
@@ -132,6 +210,11 @@ public partial class Main : Node3D
             double dSq = dx * dx + dy * dy;
             if (!v.IsParked && v.SpeedMs > 1.0)
             {
+                if (IsRoadSpotOpenForShowcase(v.EastM, v.NorthM, v.WorldPosition.Z) && dSq < bestOpenMovingDistSq)
+                {
+                    bestOpenMovingDistSq = dSq;
+                    bestOpenMoving = i;
+                }
                 if (dSq < bestMovingDistSq)
                 {
                     bestMovingDistSq = dSq;
@@ -145,6 +228,7 @@ public partial class Main : Node3D
             }
         }
 
+        if (bestOpenMoving >= 0) return bestOpenMoving;
         return bestMoving >= 0 ? bestMoving : bestParked;
     }
 

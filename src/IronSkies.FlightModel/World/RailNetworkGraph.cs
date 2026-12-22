@@ -374,27 +374,42 @@ public sealed class RailNetworkGraph
             return total / (2 * GradeSmoothHalfWindow + 1);
         }
 
-        double sum = 0.0;
-        int samples = 0;
-        for (int k = -GradeSmoothHalfWindow; k <= GradeSmoothHalfWindow; k++)
-        {
-            double sk = DeterministicMath.Clamp(distanceM + k * GradeSampleStepM, 0.0, e.LengthM);
-            SampleEdge(edgeIndex, sk, out RailEdgeSample pt);
-            double h = ground.HeightAt(pt.EastM, pt.NorthM);
-            if (water is not null && water.TryGetWaterSurface(pt.EastM, pt.NorthM, out double waterY))
-            {
-                double minDeck = waterY + BridgeGeometry.MinWaterClearanceMeters(e.LengthM);
-                if (minDeck > h)
-                {
-                    h = minDeck;
-                }
-            }
+        const int bridgeSamples = 9;
+        const double railLiftM = 0.60;
+        double clampedS = DeterministicMath.Clamp(distanceM, 0.0, e.LengthM);
+        SampleEdge(edgeIndex, clampedS, out RailEdgeSample queryPt);
 
-            sum += h;
-            samples++;
+        Span<double> sampleE = stackalloc double[bridgeSamples];
+        Span<double> sampleN = stackalloc double[bridgeSamples];
+        Span<double> sampleAlong = stackalloc double[bridgeSamples];
+        for (int i = 0; i < bridgeSamples; i++)
+        {
+            double along = e.LengthM * i / (bridgeSamples - 1);
+            SampleEdge(edgeIndex, along, out RailEdgeSample pt);
+            sampleE[i] = pt.EastM;
+            sampleN[i] = pt.NorthM;
+            sampleAlong[i] = along;
         }
 
-        return samples > 0 ? sum / samples : 0.0;
+        // Match tools/mapgen/network.py bridge_type() + BridgeGeometry.RendererThicknessMeters() for rail bridges.
+        double thicknessM = e.LengthM < 25.0 ? 0.9 : (e.LengthM < 40.0 ? 1.7 : 1.0);
+        double t = e.LengthM > 1e-6 ? clampedS / e.LengthM : 0.0;
+        double deckTopY = BridgeGeometry.SampleBridgeDeckTopElevation(
+            t,
+            queryPt.EastM,
+            queryPt.NorthM,
+            e.LengthM,
+            railLiftM,
+            thicknessM,
+            isRail: true,
+            sampleE,
+            sampleN,
+            sampleAlong,
+            ground,
+            water);
+
+        // TrainRenderer adds +RailDamageVisual.RailheadHeightM (0.60 m) to car.WorldPosition.Z.
+        return deckTopY - railLiftM;
     }
 
     private bool EdgeMayTouchWater(int edgeIndex, IMappedWater water)

@@ -840,14 +840,42 @@ public sealed partial class GroundVehicleSim
         IGroundSurface ground,
         IWaterSurfaceProvider? water)
     {
-        double h = ground.HeightAt(east, north);
-        if (edge.BridgeStructureId != 0 && water is not null && water.TryGetWaterSurface(east, north, out double waterY))
+        if (edge.BridgeStructureId == 0 || len <= 1e-6)
         {
-            double deck = waterY + BridgeGeometry.MinWaterClearanceMeters(len);
-            if (deck > h) h = deck;
+            return ground.HeightAt(east, north);
         }
 
-        return h;
+        const int bridgeSamples = 9;
+        const double roadLiftM = 0.52;
+        Span<double> sampleE = stackalloc double[bridgeSamples];
+        Span<double> sampleN = stackalloc double[bridgeSamples];
+        Span<double> sampleAlong = stackalloc double[bridgeSamples];
+        double de = edge.EndEastM - edge.StartEastM;
+        double dn = edge.EndNorthM - edge.StartNorthM;
+        for (int i = 0; i < bridgeSamples; i++)
+        {
+            double frac = (double)i / (bridgeSamples - 1);
+            sampleE[i] = edge.StartEastM + de * frac;
+            sampleN[i] = edge.StartNorthM + dn * frac;
+            sampleAlong[i] = len * frac;
+        }
+
+        double lenSq = DeterministicMath.Max(de * de + dn * dn, 1e-9);
+        double t = DeterministicMath.Clamp(((east - edge.StartEastM) * de + (north - edge.StartNorthM) * dn) / lenSq, 0.0, 1.0);
+        double thicknessM = len >= 120.0 ? 1.7 : 0.9;
+        return BridgeGeometry.SampleBridgeDeckTopElevation(
+            t,
+            east,
+            north,
+            len,
+            roadLiftM,
+            thicknessM,
+            isRail: false,
+            sampleE,
+            sampleN,
+            sampleAlong,
+            ground,
+            water);
     }
 
     public static Quat BuildOrientation(double yawRad, double pitchRad, double rollRad) =>
