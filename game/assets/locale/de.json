@@ -422,7 +422,7 @@
     "pause.no": "Nein",
 
     "hud.key_legend_sp": "W/S Schub  B Bremse  SPACE Feuer  C Kam  [ \\\\ ] FOV  RMB Sicht  PgUp/Dn Sitz  F Klapp  G Fahrw  K/L Kühl  I/O Gem  U Lad  E/A/R Trim ,/.  Z Rst  X Ext  T/Y Last  ↑/↓ Höhe  ←/→ Quer  A/D Seite  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S Schub  Space Feuer  C Kam  [ \\\\ ] FOV  F Klapp  G Fahrw  B Bremse  I/O Gem  E/A/R Trim ,/.  Z Rst  X Ext  T/Y Last  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S Schub  Space Feuer  [ \\\\ ] FOV  F Klapp  G Fahrw  B Bremse  I/O Gem  E/A/R Trim ,/.  Z Rst  X Ext  T/Y Last  H HUD  F9/F10",
     "hud.banner.mission_failed": "EINSATZ GESCHEITERT — R FÜR NEUSTART",
     "hud.banner.mission_complete": "EINSATZ ERFÜLLT  {0} — R FÜR ERNEUTEN FLUG",
     "hud.banner.takeoff_prompt": "W HALTEN — BEI 90–100 MPH SANFT ZIEHEN",

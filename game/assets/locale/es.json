@@ -412,7 +412,7 @@
     "pause.yes": "Sí",
     "pause.no": "No",
     "hud.key_legend_sp": "W/S gas  B frn  SPACE fuego  C cám  [ \\\\ ] FOV  BD vista  PgUp/Dn asiento  F flap  G tren  K/L rad  I/O mez  U comp  E/A/R trim ,/.  Z rst  X ext  T/Y armas  ↑/↓ cab  ←/→ alab  A/D tim  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gas  Space fuego  C cám  [ \\\\ ] FOV  F flap  G tren  B frn  I/O mez  E/A/R trim ,/.  Z rst  X ext  T/Y armas  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gas  Space fuego  [ \\\\ ] FOV  F flap  G tren  B frn  I/O mez  E/A/R trim ,/.  Z rst  X ext  T/Y armas  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISIÓN FALLIDA — R PARA REINTENTAR",
     "hud.banner.mission_complete": "MISIÓN COMPLETADA  {0} — R PARA VOLAR DE NUEVO",
     "hud.banner.takeoff_prompt": "MANTENGA W — TIRE SUAVEMENTE A 90-100 MPH",

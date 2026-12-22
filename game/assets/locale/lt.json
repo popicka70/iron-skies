@@ -412,7 +412,7 @@
     "pause.yes": "Taip",
     "pause.no": "Ne",
     "hud.key_legend_sp": "W/S trauk.  B stabd.  SPACE ugnis  C kam.  [ \\\\ ] FOV  RMB žvalgymas  PgUp/Dn sėdynė  F užsp.  G važ.  K/L rad.  I/O miš.  U kompr.  E/A/R trim. ,/.  Z nust.  X gesint.  T/Y pakab.  ↑/↓ tang.  ←/→ posv.  A/D vairas  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S trauk.  Space ugnis  C kam.  [ \\\\ ] FOV  F užsp.  G važ.  B stabd.  I/O miš.  E/A/R trim. ,/.  Z nust.  X gesint.  T/Y pakab.  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S trauk.  Space ugnis  [ \\\\ ] FOV  F užsp.  G važ.  B stabd.  I/O miš.  E/A/R trim. ,/.  Z nust.  X gesint.  T/Y pakab.  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISIJA ŽLUGO — R PAKARTOTI",
     "hud.banner.mission_complete": "MISIJA ĮVYKDYTA  {0} — R NAUJAM SKRYDŽIUI",
     "hud.banner.takeoff_prompt": "LAIKYKITE W — ŠVELNIAI PATRAUKITE ESANT 90–100 MPH",

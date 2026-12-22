@@ -412,7 +412,7 @@
     "pause.yes": "Да",
     "pause.no": "Нет",
     "hud.key_legend_sp": "W/S газ  B торм  ПРОБЕЛ огонь  C кам  [ \\\\ ] FOV  ПКМ обзор  PgUp/Dn сид  F закр  G шасси  K/L рад  I/O смесь  U нагн  E/A/R трим ,/.  Z сбр  X туш  T/Y подв  ↑/↓ танг  ←/→ крен  A/D руль  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S газ  Пробел огонь  C кам  [ \\\\ ] FOV  F закр  G шасси  B торм  I/O смесь  E/A/R трим ,/.  Z сбр  X туш  T/Y подв  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S газ  Пробел огонь  [ \\\\ ] FOV  F закр  G шасси  B торм  I/O смесь  E/A/R трим ,/.  Z сбр  X туш  T/Y подв  H HUD  F9/F10",
     "hud.banner.mission_failed": "МИССИЯ ПРОВАЛЕНА — R: ПОВТОР",
     "hud.banner.mission_complete": "МИССИЯ ВЫПОЛНЕНА  {0} — R: ЕЩЁ РАЗ",
     "hud.banner.takeoff_prompt": "ДЕРЖИТЕ W — НА 90-100 MPH ПЛАВНО НА СЕБЯ",

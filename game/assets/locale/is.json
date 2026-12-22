@@ -412,7 +412,7 @@
     "pause.yes": "Já",
     "pause.no": "Nei",
     "hud.key_legend_sp": "W/S afl  B bremsa  BIL skot  C mynd  [ \\\\ ] sjón  RMB líta  PgUp/Dn sæti  F börð  G hjól  K/L kæl  I/O blnd  U þjappa  E/A/R trimm ,/.  Z end  X slökkv  T/Y farm  ↑/↓ kink  ←/→ velt  A/D geig  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S afl  Bil skot  C mynd  [ \\\\ ] sjón  F börð  G hjól  B bremsa  I/O blnd  E/A/R trimm ,/.  Z end  X slökkv  T/Y farm  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S afl  Bil skot  [ \\\\ ] sjón  F börð  G hjól  B bremsa  I/O blnd  E/A/R trimm ,/.  Z end  X slökkv  T/Y farm  H HUD  F9/F10",
     "hud.banner.mission_failed": "VERKEFNI MISTÓKST — R TIL AÐ REYNA AFTUR",
     "hud.banner.mission_complete": "VERKEFNI LOKIÐ  {0} — R TIL AÐ FLJÚGA AFTUR",
     "hud.banner.takeoff_prompt": "HALTU W — TOGAÐU MJÚKLEGA AFTUR VIÐ 90-100 MPH",

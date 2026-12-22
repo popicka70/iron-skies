@@ -412,7 +412,7 @@
     "pause.yes": "Igen",
     "pause.no": "Nem",
     "hud.key_legend_sp": "W/S gáz  B fék  SZÓKÖZ tűz  C kam  [ \\\\ ] FOV  JEG néz  PgUp/Dn ülés  F szárny  G futó  K/L hűtő  I/O kev  U felt  E/A/R trim ,/.  Z rst  X olt  T/Y függ  ↑/↓ mag  ←/→ csűr  A/D old  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gáz  Szóköz tűz  C kam  [ \\\\ ] FOV  F szárny  G futó  B fék  I/O kev  E/A/R trim ,/.  Z rst  X olt  T/Y függ  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gáz  Szóköz tűz  [ \\\\ ] FOV  F szárny  G futó  B fék  I/O kev  E/A/R trim ,/.  Z rst  X olt  T/Y függ  H HUD  F9/F10",
     "hud.banner.mission_failed": "KÜLDETÉS ELBUKVA — R: ÚJRAPRÓBÁLÁS",
     "hud.banner.mission_complete": "KÜLDETÉS TELJESÍTVE  {0} — R: ÚJRA",
     "hud.banner.takeoff_prompt": "TARTSD A W-T — 90-100 MPH-NÁL FINOMAN HÚZD MEG",

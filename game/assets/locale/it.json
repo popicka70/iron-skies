@@ -412,7 +412,7 @@
     "pause.yes": "Sì",
     "pause.no": "No",
     "hud.key_legend_sp": "W/S man  B frn  SPAZIO fuoco  C cam  [ \\\\ ] FOV  TD guarda  PgSu/Giù sedile  F flap  G car  K/L rad  I/O misc  U comp  E/A/R trim ,/.  Z rst  X est  T/Y carichi  ↑/↓ becc  ←/→ roll  A/D tim  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S man  Spazio fuoco  C cam  [ \\\\ ] FOV  F flap  G car  B frn  I/O misc  E/A/R trim ,/.  Z rst  X est  T/Y carichi  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S man  Spazio fuoco  [ \\\\ ] FOV  F flap  G car  B frn  I/O misc  E/A/R trim ,/.  Z rst  X est  T/Y carichi  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISSIONE FALLITA — R PER RIPROVARE",
     "hud.banner.mission_complete": "MISSIONE COMPLETATA  {0} — R PER RIVOLARE",
     "hud.banner.takeoff_prompt": "TIENI W — TIRA DOLCEMENTE A 90-100 MPH",

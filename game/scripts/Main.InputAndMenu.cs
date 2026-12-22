@@ -246,14 +246,14 @@ public partial class Main : Node3D
             - (FlightInput.Pressed(FlightAction.ThrottleDown) ? 1.0 : 0.0)
             + (HotasInput.Pressed(HotasButton.ThrottleUp) ? 1.0 : 0.0)
             - (HotasInput.Pressed(HotasButton.ThrottleDown) ? 1.0 : 0.0);
-        if (HotasInput.IsAxisAvailable(HotasAxis.Throttle))
-        {
-            _throttle = HotasInput.GetAxis(HotasAxis.Throttle);
-        }
-        else
-        {
-            _throttle = Mathf.Clamp(_throttle + throttleDelta * 0.35 * PhysicsDt, 0.0, 1.0);
-        }
+        bool hasThrottleAxis = HotasInput.IsAxisAvailable(HotasAxis.Throttle);
+        _throttle = _groundThrottleLatch.Resolve(
+            _throttle,
+            hasThrottleAxis,
+            hasThrottleAxis ? HotasInput.GetAxis(HotasAxis.Throttle) : 0.0,
+            throttleDelta,
+            0.35,
+            PhysicsDt);
 
         double brake = FlightInput.Pressed(FlightAction.Brake) ? 1.0 : 0.0;
         if (HotasInput.Pressed(HotasButton.Brake))

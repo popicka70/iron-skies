@@ -412,7 +412,7 @@
     "pause.yes": "Kyllä",
     "pause.no": "Ei",
     "hud.key_legend_sp": "W/S kaasu  B jarru  VÄLI tuli  C kam  [ \\\\ ] FOV  Oikea katse  PgUp/Dn istuin  F laip  G tel  K/L jäähd  I/O seos  U ahd  E/A/R trim ,/.  Z noll  X sam  T/Y kuorma  ↑/↓ nokka  ←/→ kall  A/D sivu  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S kaasu  Väli tuli  C kam  [ \\\\ ] FOV  F laip  G tel  B jarru  I/O seos  E/A/R trim ,/.  Z noll  X sam  T/Y kuorma  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S kaasu  Väli tuli  [ \\\\ ] FOV  F laip  G tel  B jarru  I/O seos  E/A/R trim ,/.  Z noll  X sam  T/Y kuorma  H HUD  F9/F10",
     "hud.banner.mission_failed": "TEHTÄVÄ EPÄONNISTUI — R YRITÄ UUDELLEEN",
     "hud.banner.mission_complete": "TEHTÄVÄ SUORITETTU  {0} — R LENNÄ UUDELLEEN",
     "hud.banner.takeoff_prompt": "PIDÄ W — VEDÄ KEVYESTI NOPEUDESSA 90-100 MPH",

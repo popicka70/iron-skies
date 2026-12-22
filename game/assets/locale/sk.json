@@ -412,7 +412,7 @@
     "pause.yes": "Áno",
     "pause.no": "Nie",
     "hud.key_legend_sp": "W/S plyn  B brzda  MEDZERA streľba  C kam  [ \\\\ ] FOV  PM pohľad  PgUp/Dn sedadlo  F klapky  G podv  K/L chl  I/O zmes  U komp  E/A/R vyv ,/.  Z rst  X has  T/Y záves  ↑/↓ výšk  ←/→ kríd  A/D smer  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S plyn  Medzera streľba  C kam  [ \\\\ ] FOV  F klapky  G podv  B brzda  I/O zmes  E/A/R vyv ,/.  Z rst  X has  T/Y záves  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S plyn  Medzera streľba  [ \\\\ ] FOV  F klapky  G podv  B brzda  I/O zmes  E/A/R vyv ,/.  Z rst  X has  T/Y záves  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISIA ZLYHALA — R PRE OPAKOVANIE",
     "hud.banner.mission_complete": "MISIA SPLNENÁ  {0} — R PRE ĎALŠÍ LET",
     "hud.banner.takeoff_prompt": "DRŽTE W — PRI 90-100 MPH JEMNE PRITIAHNITE",

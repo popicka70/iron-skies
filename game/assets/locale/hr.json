@@ -412,7 +412,7 @@
     "pause.yes": "Da",
     "pause.no": "Ne",
     "hud.key_legend_sp": "W/S gas  B koč  SPACE paljba  C kam  [ \\\\ ] FOV  DT pogled  PgUp/Dn sjed  F zakr  G trap  K/L hlad  I/O smj  U komp  E/A/R trim ,/.  Z rst  X gaš.  T/Y teret  ↑/↓ pon  ←/→ nag  A/D korm  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gas  Space paljba  C kam  [ \\\\ ] FOV  F zakr  G trap  B koč  I/O smj  E/A/R trim ,/.  Z rst  X gaš.  T/Y teret  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gas  Space paljba  [ \\\\ ] FOV  F zakr  G trap  B koč  I/O smj  E/A/R trim ,/.  Z rst  X gaš.  T/Y teret  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISIJA NEUSPJEŠNA — R ZA PONOVNI POKUŠAJ",
     "hud.banner.mission_complete": "MISIJA USPJEŠNA  {0} — R ZA NOVI LET",
     "hud.banner.takeoff_prompt": "DRŽITE W — LAGANO POVUCITE NA 90-100 MPH",

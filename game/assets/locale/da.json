@@ -412,7 +412,7 @@
     "pause.yes": "Ja",
     "pause.no": "Nej",
     "hud.key_legend_sp": "W/S gas  B bremse  MELLEMRUM skyd  C kam  [ \\\\ ] FOV  RMB se  PgUp/Dn sæde  F flaps  G hjul  K/L køl  I/O blnd  U komp  E/A/R trim ,/.  Z rst  X sluk  T/Y last  ↑/↓ nik  ←/→ kræng  A/D side  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gas  Mellemrum skyd  C kam  [ \\\\ ] FOV  F flaps  G hjul  B bremse  I/O blnd  E/A/R trim ,/.  Z rst  X sluk  T/Y last  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gas  Mellemrum skyd  [ \\\\ ] FOV  F flaps  G hjul  B bremse  I/O blnd  E/A/R trim ,/.  Z rst  X sluk  T/Y last  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISSION MISLYKKEDES — R FOR NYT FORSØG",
     "hud.banner.mission_complete": "MISSION FULDFØRT  {0} — R FOR AT FLYVE IGEN",
     "hud.banner.takeoff_prompt": "HOLD W — TRÆK ROLIGT OP VED 90-100 MPH",

@@ -412,7 +412,7 @@
     "pause.yes": "Jā",
     "pause.no": "Nē",
     "hud.key_legend_sp": "W/S drosele  B bremz.  SPACE uguns  C kam.  [ \\\\ ] FOV  RMB skats  PgUp/Dn sēd.  F aizsp.  G šas.  K/L rad.  I/O mais.  U kompr.  E/A/R trim. ,/.  Z atiest.  X dzēs.  T/Y pak.  ↑/↓ tang.  ←/→ sānsv.  A/D stūre  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S drosele  Space uguns  C kam.  [ \\\\ ] FOV  F aizsp.  G šas.  B bremz.  I/O mais.  E/A/R trim. ,/.  Z atiest.  X dzēs.  T/Y pak.  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S drosele  Space uguns  [ \\\\ ] FOV  F aizsp.  G šas.  B bremz.  I/O mais.  E/A/R trim. ,/.  Z atiest.  X dzēs.  T/Y pak.  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISIJA NEIZDEVĀS — R ATKĀRTOT",
     "hud.banner.mission_complete": "MISIJA PABEIGTA  {0} — R JAUNAM LIDOJUMAM",
     "hud.banner.takeoff_prompt": "TURIET W — MAIGI VELCIET PIE 90–100 MPH",

@@ -412,7 +412,7 @@
     "pause.yes": "Так",
     "pause.no": "Ні",
     "hud.key_legend_sp": "W/S газ  B гальма  SPACE вогонь  C кам.  [ \\\\ ] FOV  RMB огляд  PgUp/Dn сидіння  F закр.  G шасі  K/L рад.  I/O суміш  U нагн.  E/A/R трим. ,/.  Z скид  X вогнегасн.  T/Y підвіси  ↑/↓ тангаж  ←/→ крен  A/D кермо  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S газ  Space вогонь  C кам.  [ \\\\ ] FOV  F закр.  G шасі  B гальма  I/O суміш  E/A/R трим. ,/.  Z скид  X вогнегасн.  T/Y підвіси  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S газ  Space вогонь  [ \\\\ ] FOV  F закр.  G шасі  B гальма  I/O суміш  E/A/R трим. ,/.  Z скид  X вогнегасн.  T/Y підвіси  H HUD  F9/F10",
     "hud.banner.mission_failed": "МІСІЮ ПРОВАЛЕНО — R ДЛЯ ПОВТОРУ",
     "hud.banner.mission_complete": "МІСІЮ ВИКОНАНО  {0} — R ДЛЯ НОВОГО ВИЛЬОТУ",
     "hud.banner.takeoff_prompt": "ТРИМАЙТЕ W — ПЛАВНО НА СЕБЕ НА 90–100 МИЛЬ/ГОД",

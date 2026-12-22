@@ -412,7 +412,7 @@
     "pause.yes": "Ναι",
     "pause.no": "Όχι",
     "hud.key_legend_sp": "W/S ισχύς  B φρένο  SPACE πυρ  C κάμ.  [ \\\\ ] FOV  RMB όψη  PgUp/Dn κάθισμα  F φλαπς  G τροχοί  K/L ψυγ.  I/O μείγμα  U υπερσ.  E/A/R τριμ ,/.  Z επαν.  X πυρσβ.  T/Y φορτίο  ↑/↓ πρόν.  ←/→ κλίση  A/D πηδ.  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S ισχύς  Space πυρ  C κάμ.  [ \\\\ ] FOV  F φλαπς  G τροχοί  B φρένο  I/O μείγμα  E/A/R τριμ ,/.  Z επαν.  X πυρσβ.  T/Y φορτίο  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S ισχύς  Space πυρ  [ \\\\ ] FOV  F φλαπς  G τροχοί  B φρένο  I/O μείγμα  E/A/R τριμ ,/.  Z επαν.  X πυρσβ.  T/Y φορτίο  H HUD  F9/F10",
     "hud.banner.mission_failed": "ΑΠΟΤΥΧΙΑ ΑΠΟΣΤΟΛΗΣ — R ΓΙΑ ΕΠΑΝΑΛΗΨΗ",
     "hud.banner.mission_complete": "ΕΠΙΤΥΧΙΑ ΑΠΟΣΤΟΛΗΣ  {0} — R ΓΙΑ ΝΕΑ ΠΤΗΣΗ",
     "hud.banner.takeoff_prompt": "ΚΡΑΤΗΣΤΕ W — ΤΡΑΒΗΞΤΕ ΑΠΑΛΑ ΣΤΑ 90-100 MPH",

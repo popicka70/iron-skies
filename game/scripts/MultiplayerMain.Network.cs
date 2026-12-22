@@ -289,6 +289,20 @@ public sealed partial class MultiplayerMain : Node3D
             AllowIrreversibleStructuralFailure = false,
         };
         _localSim.SetGearAndFlaps(state.Gear, 0.0);
+        double spawnAgl = _localGlobe is not null
+            ? _localGlobe.HeightAboveGround
+            : localState.Position.Z - _ground.HeightAt(localState.Position.X, localState.Position.Y);
+        bool spawnOnGround = state.Velocity.LengthSquared < 25.0 && spawnAgl < 10.0;
+        if (spawnOnGround)
+        {
+            _throttle = 0.0;
+            _groundThrottleLatch.Arm();
+        }
+        else
+        {
+            _throttle = 0.6;
+            _groundThrottleLatch.Disarm();
+        }
         _flightAssist.Reset();
         _mpAssistedControls = null;
         if (_globe)

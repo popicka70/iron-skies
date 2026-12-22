@@ -617,6 +617,10 @@ public partial class Main : Node3D
         {
             _cameraMode = CameraMode.Cockpit;
         }
+        else if (string.Equals(cameraOption, "chase", StringComparison.OrdinalIgnoreCase))
+        {
+            _cameraMode = CameraMode.Chase;
+        }
         else if (string.Equals(cameraOption, "top", StringComparison.OrdinalIgnoreCase))
         {
             _cameraMode = CameraMode.Top;
@@ -812,19 +816,23 @@ public partial class Main : Node3D
             _hudVisible = false;
         }
 
+        bool hasChaseOption = false;
         if (float.TryParse(ReadUserOption("--chase-yaw"), out float chaseYaw))
         {
             _chaseYaw = Mathf.DegToRad(chaseYaw);
+            hasChaseOption = true;
         }
 
         if (float.TryParse(ReadUserOption("--chase-pitch"), out float chasePitch))
         {
             _chasePitch = Mathf.Clamp(chasePitch, -12.0f, 85.0f);
+            hasChaseOption = true;
         }
 
         if (float.TryParse(ReadUserOption("--chase-distance"), out float chaseDistance))
         {
             _chaseDistance = Mathf.Clamp(chaseDistance, 8.0f, 2_000.0f);
+            hasChaseOption = true;
         }
 
         if (ReadUserOption("--chase-sway") is { } chaseSwayOpt)
@@ -841,6 +849,7 @@ public partial class Main : Node3D
                 _chaseSwayYawAmpDeg = yawAmp;
                 _chaseSwayPitchAmpDeg = pitchAmp;
                 _chaseSwayPeriodSec = period;
+                hasChaseOption = true;
             }
             else
             {
@@ -852,6 +861,12 @@ public partial class Main : Node3D
             && float.IsFinite(chaseOrbitRate))
         {
             _chaseOrbitRateDegPerSec = chaseOrbitRate;
+            hasChaseOption = true;
+        }
+
+        if (string.IsNullOrEmpty(cameraOption) && hasChaseOption)
+        {
+            _cameraMode = CameraMode.Chase;
         }
 
         if (ReadUserOption("--cam-fixed-offset") is { } camFixedOpt)
@@ -992,6 +1007,7 @@ public partial class Main : Node3D
         _mapEditorShowcase = HasUserFlag("--map-editor-showcase");
         _mapEditorSmoke = HasUserFlag("--map-editor-smoke");
         _mapEditorMode = HasUserFlag("--map-editor") || LaunchConfig.MapEditor || _mapEditorShowcase;
+        _lastCameraMode = _cameraMode;
         _editorDeltasPath = ReadUserOption("--editor-deltas");
         LaunchConfig.MapEditor = false;
     }

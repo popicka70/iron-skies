@@ -159,6 +159,11 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
+        if (_cameraMode != CameraMode.Cockpit)
+        {
+            _cameraMode = CameraMode.Cockpit;
+        }
+
         bool showLegacyHud = _hasWelcome
             ? HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible)
             : _hudVisible;
@@ -360,7 +365,7 @@ public sealed partial class MultiplayerMain : Node3D
             }
             _hudText.Append(LocalizationService.Tr("mp.connecting_to", _serverAddress, _port)).Append("\n\n");
             _hudText.Append(
-                "W/S throttle   arrows pitch/roll   A/D rudder   Space fire   C view   X extinguish");
+                "W/S throttle   arrows pitch/roll   A/D rudder   Space fire   X extinguish");
             _hud.Text = _hudText.ToString();
             return;
         }

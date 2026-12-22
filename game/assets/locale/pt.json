@@ -412,7 +412,7 @@
     "pause.yes": "Sim",
     "pause.no": "Não",
     "hud.key_legend_sp": "W/S pot  B trv  SPACE fogo  C câm  [ \\\\ ] FOV  BD vista  PgUp/Dn ass  F flap  G trem  K/L rad  I/O mist  U comp  E/A/R trim ,/.  Z rst  X ext  T/Y armas  ↑/↓ pic  ←/→ rol  A/D lem  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S pot  Space fogo  C câm  [ \\\\ ] FOV  F flap  G trem  B trv  I/O mist  E/A/R trim ,/.  Z rst  X ext  T/Y armas  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S pot  Space fogo  [ \\\\ ] FOV  F flap  G trem  B trv  I/O mist  E/A/R trim ,/.  Z rst  X ext  T/Y armas  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISSÃO FALHADA — R PARA TENTAR DE NOVO",
     "hud.banner.mission_complete": "MISSÃO CONCLUÍDA  {0} — R PARA VOAR DE NOVO",
     "hud.banner.takeoff_prompt": "MANTENHA W — PUXE SUAVEMENTE AOS 90-100 MPH",
