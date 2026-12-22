@@ -51,10 +51,11 @@ Baseline audit of `main` (`d143ab63`):
 ## Plan
 
 1. [x] **Wave 1 — Core director contract & Spec 0072:** Add `TrafficActorFlags.ExternalMacro` (bit 7 = `128`), `IsExternalMacro`/`IsParked`, O(1) zero-alloc ID lookup (`GetActorIndexById`/`FindActorIndex`), `TrySetActorPose`, `TrySetActorRouteState`, `TrySyncActorDamage`, `TrySetExternalMacro`, `TryGetActorHeadingRad`/`TryGetActorReverse`, and unit/allocation tests.
-2. [ ] **Wave 2A — Ground, rail & parked traffic:** Offline `ISRD`/`ISRN` extraction from 49 structure regions + runtime fallback, `RoadRoutePlanner`, `TrafficRouteTable`, multi-route + parked `GroundVehicleSim`, station-dwell `TrainConsistSim`, `Main.LivingWorld.Roads.cs`, and `WorldTrafficDirector`-backed `Main.LivingWorld.Trains.cs`.
-3. [ ] **Wave 2B — Ambient 6-DOF AI air traffic:** `AirTrafficPlan.cs` (300 km ferry legs + circuits + runway reservation), `AirTrafficPilot.cs` (takeoff, pattern, 3° final, flare, touch-and-go / full-stop + vacate, go-around), `Main.LivingWorld.Air.cs`, and full 6-DOF golden tests (`AirTrafficTests.cs`).
-4. [ ] **Wave 2C — Continental maritime & docked ships:** `MaritimePortCatalog`, water-verified continental `maritime_ports.json` / `maritime_lanes.json` / `maritime_berths.json` (`check_maritime_lanes.py` 0 violations across all regions), port turnarounds + U-boat crash-dive AI, `vessels.json` GLB coverage, and lazy 300 km `Main.LivingWorld.MaritimeSeeding.cs`.
-5. [ ] **Wave 3 — Runtime integration, gun strafing & verification:** Wire all three domains into `Main.LivingWorld.cs`, `Main.PhysicsLoop.cs` (`<= 1,200 L`), `Main.FrameLoop.cs`, `Main.RenderPose.cs`, `Main.ResetFlight.cs`, gun/cannon projectile forwarding, expanded `--living-world-test` across 6+ continental spawns, GPU visual captures (flat + `--globe`), full gate sweep, and wiki update.
+2. [x] **Wave 2A — Ground, rail & parked traffic:** Offline `ISRD`/`ISRN` extraction from 49 structure regions + runtime fallback, `RoadRoutePlanner`, `TrafficRouteTable`, multi-route + parked `GroundVehicleSim`, station-dwell `TrainConsistSim`, `Main.LivingWorld.Roads.cs`, and `WorldTrafficDirector`-backed `Main.LivingWorld.Trains.cs`.
+3. [x] **Wave 2B — Ambient 6-DOF AI air traffic:** `AirTrafficPlan.cs` (300 km ferry legs + circuits + runway reservation), `AirTrafficPilot.cs` (takeoff, pattern, 3° final, flare, touch-and-go / full-stop + vacate, go-around), `Main.LivingWorld.Air.cs`, and full 6-DOF golden tests (`AirTrafficTests.cs`).
+4. [x] **Wave 2C — Continental maritime & docked ships:** `MaritimePortCatalog`, water-verified continental `maritime_ports.json` / `maritime_lanes.json` / `maritime_berths.json` (`check_maritime_lanes.py` 0 violations across all regions), port turnarounds + U-boat crash-dive AI, `vessels.json` GLB coverage, and lazy 300 km `Main.LivingWorld.MaritimeSeeding.cs`.
+5. [x] **Wave 3 — Runtime integration, gun strafing & verification:** Wire all three domains into `Main.LivingWorld.cs`, `Main.PhysicsLoop.cs` (`<= 1,200 L`), `Main.FrameLoop.cs`, `Main.RenderPose.cs`, `Main.ResetFlight.cs`, gun/cannon projectile forwarding, expanded `--living-world-test` across continental spawns, showcase camera modes (`road-traffic`, `med-maritime`, `air-traffic`), and local 49-region `.isrd`/`.isrn` bake (`422 MiB`).
+6. [ ] **Wave 4 — GPU visual verification, full gate sweep & merge:** Capture flat + `--globe` showcase clips (`road-traffic`, `med-maritime`, `air-traffic`, continental rail), verify seating/wakes/circuits visually, update L2 wiki if needed, and run full `tools/run_gates.sh` before merge to `main`.
 
 ## Acceptance and verification
 
@@ -86,9 +87,9 @@ XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game -- --living-wo
 
 ## Remaining work
 
-- Execute Wave 2A (ground/rail/parked), Wave 2B (ambient 6-DOF AI air), and Wave 2C (continental maritime/docked) in parallel against the Wave 1 `WorldTrafficDirector` contract.
-- Execute Wave 3 integration, expanded `--living-world-test`, GPU visual verification, wiki delta, and full `run_gates.sh` sweep before merge.
+- Execute Wave 4 GPU visual verification (`road-traffic`, `med-maritime`, `air-traffic`, continental rail on flat UTM and `--globe`) and full `tools/run_gates.sh` sweep before merging to `main`.
 
 ## Changelog
 
 - 2026-12-22 — Wave 1 foundation: created Spec 0072 and extended `TrafficActorRecord` (`ExternalMacro = 128`, `IsExternalMacro`, `IsParked`) + `WorldTrafficDirector` (O(1) ID lookup, zero-alloc pose/route/damage sync, and external-macro guard) with unit & `0 B/tick` allocation tests.
+- 2026-12-22 — Wave 2A/2B/2C & Wave 3 integration: merged ground/rail/parked (`8086473a`), continental maritime (`1c333112`), and 6-DOF AI air traffic (`d767c6a1`); wired shared runtime glue (`Main.LivingWorld.cs`, `Main.PhysicsLoop.cs`, `Main.FrameLoop.cs`, `Main.RenderPose.cs`, `Main.ResetFlight.cs`, `LivingWorldCatalogs.cs`, `gen_export_presets.py`); fixed `frontlines.json` UK polygon precedence (`1940-Q2..1944-Q2`); baked all 49 regional `roads.isrd` + `rail.isrn` sidecars (`422 MiB`, git-ignored); added expanded `--living-world-test` (`Main.TestLivingWorld.Traffic.cs`) and `road-traffic`/`med-maritime`/`air-traffic` showcase cameras (`Main.LivingWorldShowcase.AirAndRoad.cs`).

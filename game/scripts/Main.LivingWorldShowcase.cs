@@ -286,6 +286,30 @@ public partial class Main : Node3D
                 }
                 break;
             }
+            case "road-traffic":
+            {
+                if (!TryComputeRoadTrafficShowcaseCamera(t, out desiredPos, out desiredLook, out lookUp, out fov))
+                {
+                    return false;
+                }
+                break;
+            }
+            case "med-maritime":
+            {
+                if (!TryComputeMedMaritimeShowcaseCamera(t, out desiredPos, out desiredLook, out lookUp, out fov))
+                {
+                    return false;
+                }
+                break;
+            }
+            case "air-traffic":
+            {
+                if (!TryComputeAirTrafficShowcaseCamera(t, out desiredPos, out desiredLook, out lookUp, out fov))
+                {
+                    return false;
+                }
+                break;
+            }
             case "aaa-raid":
             {
                 if (_aaaSiteOrigins.Length == 0)
@@ -569,6 +593,11 @@ public partial class Main : Node3D
             case "station-idling":
                 GD.Print($"[living-world-showcase] observing real OSM rail traffic scenario='{_lwShowcaseScenario}' " +
                          $"(edges={_railGraph?.EdgeCount ?? 0}, yards={_railGraph?.YardCount ?? 0})");
+                break;
+            case "road-traffic":
+            case "med-maritime":
+            case "air-traffic":
+                GD.Print($"[living-world-showcase] observing live 300 km singleplayer traffic scenario='{_lwShowcaseScenario}'");
                 break;
             case "aaa-raid":
                 StageShowcaseAaaRaid(catalogs, _lwShowcaseCenterE, _lwShowcaseCenterN);
