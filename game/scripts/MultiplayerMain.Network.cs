@@ -303,8 +303,9 @@ public sealed partial class MultiplayerMain : Node3D
             _terrain.Prewarm(SimBridge.ToGodot(localState.Position));
             _osm.SetFocus(
                 localState.Position.X, localState.Position.Y, immediate: true);
-            _structures?.SetFocus(
-                localState.Position.X, localState.Position.Y, immediate: true);
+            // Streamed over the next frames: building everything here froze the client for seconds
+            // while the server already flew its aircraft.
+            _structures?.SetFocus(localState.Position.X, localState.Position.Y);
             _structureDamageFx?.SetFocus(
                 localState.Position.X, localState.Position.Y);
             _camera.GlobalPosition = _playerVisual.GlobalPosition
