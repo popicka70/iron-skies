@@ -305,7 +305,7 @@ public partial class Main : Node3D
 
     private void UpdateHeadTrackStatusOverlay(double delta)
     {
-        _flightAssist.UpdateIndicator(_hudVisible, FlightAidsAvailable);
+        _flightAssist.UpdateIndicator(_hudVisible, FlightAidsAvailable, _visualCaptionsPanel);
         if (_headTrackStatusLabel is not null && _headTrackStatusRemaining > 0.0)
         {
             _headTrackStatusRemaining -= delta;
@@ -316,7 +316,8 @@ public partial class Main : Node3D
             else
             {
                 Vector2 vp = GetViewport().GetVisibleRect().Size;
-                _headTrackStatusLabel.Position = new Vector2(vp.X * 0.5f - 180.0f, vp.Y - 84.0f);
+                _headTrackStatusLabel.Position = new Vector2(
+                    vp.X * 0.5f - 180.0f, HudBottomStack.StatusTop(_visualCaptionsPanel.TopEdge(vp.Y)));
                 _headTrackStatusLabel.Visible = true;
             }
         }

@@ -138,8 +138,8 @@ public sealed partial class MultiplayerMain : Node3D
 
     private void UpdateCamera(double delta)
     {
-        _flightAssist.UpdateIndicator(_hudVisible, _localSim is not null);
-        if (_headTrackStatusLabel is not null && _headTrackStatusRemaining > 0.0)
+        _flightAssist.UpdateIndicator(_hudVisible, _localSim is not null, _visualCaptionsPanel);
+        if (_headTrackStatusLabel is not null && _visualCaptionsPanel is not null && _headTrackStatusRemaining > 0.0)
         {
             _headTrackStatusRemaining -= delta;
             if (_headTrackStatusRemaining <= 0.0 || !_hudVisible)
@@ -149,7 +149,8 @@ public sealed partial class MultiplayerMain : Node3D
             else
             {
                 Vector2 vp = GetViewport().GetVisibleRect().Size;
-                _headTrackStatusLabel.Position = new Vector2(vp.X * 0.5f - 180.0f, vp.Y - 84.0f);
+                _headTrackStatusLabel.Position = new Vector2(
+                    vp.X * 0.5f - 180.0f, HudBottomStack.StatusTop(_visualCaptionsPanel.TopEdge(vp.Y)));
                 _headTrackStatusLabel.Visible = true;
             }
         }

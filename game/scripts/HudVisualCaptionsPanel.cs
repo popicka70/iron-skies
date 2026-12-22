@@ -15,7 +15,6 @@ namespace IronSkies.Game;
 public sealed partial class HudVisualCaptionsPanel : Control
 {
     private const float BasePanelHeight = 36.0f;
-    private const float BottomMarginPx = 38.0f;
     private const float HorizontalPaddingPx = 12.0f;
     private const float BadgeGapPx = 8.0f;
     private const float BadgeHeightPx = 22.0f;
@@ -54,6 +53,11 @@ public sealed partial class HudVisualCaptionsPanel : Control
     private Vector2 _cachedViewport = new(-1.0f, -1.0f);
 
     public int ActiveCount => _bannerModel.ActiveCount;
+
+    /// <summary>Top edge of the strip in canvas pixels, also valid while the strip is hidden.</summary>
+    public float TopEdge(float viewportHeight) =>
+        HudBottomStack.CaptionTop(viewportHeight, _panelHeight, GameSettings.HudScale);
+
     public AccessibilityAlertBannerModel Model => _bannerModel;
 
     public override void _Ready()
@@ -203,7 +207,7 @@ public sealed partial class HudVisualCaptionsPanel : Control
 
     private void UpdatePlacement(float hudScale, Vector2 viewportSize)
     {
-        float s = Mathf.Clamp(hudScale, 0.8f, 1.6f);
+        float s = HudBottomStack.ClampScale(hudScale);
         if (Mathf.Abs(s - _cachedScale) < 0.001f && _cachedViewport == viewportSize)
         {
             return;
@@ -213,10 +217,9 @@ public sealed partial class HudVisualCaptionsPanel : Control
         _cachedViewport = viewportSize;
         Scale = new Vector2(s, s);
         float scaledW = _panelWidth * s;
-        float scaledH = _panelHeight * s;
         Position = new Vector2(
             Mathf.Max(12.0f, (viewportSize.X - scaledW) * 0.5f),
-            Mathf.Max(12.0f, viewportSize.Y - scaledH - BottomMarginPx));
+            HudBottomStack.CaptionTop(viewportSize.Y, _panelHeight, s));
     }
 
     public override void _Draw()
