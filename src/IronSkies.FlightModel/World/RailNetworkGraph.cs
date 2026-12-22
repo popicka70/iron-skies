@@ -24,12 +24,17 @@ public sealed class RailNetworkGraph
     private readonly RailCsrEdgeRef[] _csrRefs;
     private readonly Dictionary<ulong, int> _edgeById;
 
+    /// <summary>Per edge: 0 not asked yet, 1 no mapped water near, 2 maybe. Tracks and water never move.</summary>
+    private readonly byte[] _edgeWater;
+    private IMappedWater? _edgeWaterSource;
+
     public RailNetworkGraph(RailNetworkData data)
     {
         ArgumentNullException.ThrowIfNull(data);
         _nodes = data.Nodes;
         _edges = data.Edges;
         _vertexEastM = data.VertexEastM;
+        _edgeWater = new byte[data.Edges.Length];
         _vertexNorthM = data.VertexNorthM;
         _yards = data.Yards;
         _csrOffsets = data.CsrOffsets;
@@ -184,7 +189,10 @@ public sealed class RailNetworkGraph
         ref readonly RailEdge e = ref _edges[edgeIndex];
         if (!e.IsBridge)
         {
-            var bed = new RailBed();
+            SampleEdge(edgeIndex, DeterministicMath.Clamp(distanceM, 0.0, e.LengthM), out RailEdgeSample middle);
+            RailBed bed = ground is IMappedWater mapped && EdgeMayTouchWater(edgeIndex, mapped)
+                ? RailBed.Around(ground, middle.EastM, middle.NorthM, GradeSmoothHalfWindow * RailBedSmoothStepM)
+                : RailBed.OnDryGround;
             double total = 0.0;
             for (int k = -GradeSmoothHalfWindow; k <= GradeSmoothHalfWindow; k++)
             {
@@ -217,6 +225,36 @@ public sealed class RailNetworkGraph
         }
 
         return samples > 0 ? sum / samples : 0.0;
+    }
+
+    private bool EdgeMayTouchWater(int edgeIndex, IMappedWater water)
+    {
+        if (!ReferenceEquals(_edgeWaterSource, water))
+        {
+            _edgeWaterSource = water;
+            Array.Clear(_edgeWater);
+        }
+
+        if (_edgeWater[edgeIndex] == 0)
+        {
+            ref readonly RailEdge e = ref _edges[edgeIndex];
+            double minE = double.PositiveInfinity, minN = minE, maxE = double.NegativeInfinity, maxN = maxE;
+            for (int i = 0; i < e.VertexCount; i++)
+            {
+                double east = _vertexEastM[e.FirstVertexIndex + i], north = _vertexNorthM[e.FirstVertexIndex + i];
+                minE = DeterministicMath.Min(minE, east);
+                maxE = DeterministicMath.Max(maxE, east);
+                minN = DeterministicMath.Min(minN, north);
+                maxN = DeterministicMath.Max(maxN, north);
+            }
+
+            const double reach = RailBed.WaterReachM;
+            _edgeWater[edgeIndex] = water.MayHoldMappedWater(minE - reach, minN - reach, maxE + reach, maxN + reach)
+                ? (byte)2
+                : (byte)1;
+        }
+
+        return _edgeWater[edgeIndex] == 2;
     }
 
     /// <summary>Shortest Euclidean distance in the horizontal plane from a point to an edge polyline.</summary>

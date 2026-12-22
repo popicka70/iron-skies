@@ -143,7 +143,9 @@ public sealed class RoadBedTests
         var ground = new Stream();
         for (double east = 60.0; east < 140.0; east += 0.5)
         {
-            Assert.True(new RailBed().HeightAt(ground, east, 7.0) >= 9.5);
+            double height = new RailBed().HeightAt(ground, east, 7.0);
+            Assert.True(height >= 9.5);
+            Assert.Equal(height, RailBed.Around(ground, east + 4.0, 7.0, 4.0).HeightAt(ground, east, 7.0));
         }
     }
 }

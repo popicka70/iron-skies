@@ -451,9 +451,6 @@ public sealed partial class StructureStreamer : Node3D
         public List<Vector2> Uv2 = new();
         public List<Color> Colors = new();
         public int LineIndex;
-        public int PolishCapIndex;
-        public int PolishCrossingIndex;
-        public int PolishEmbankmentIndex;
         public NetMesh Roads = new();
         public NetMesh Bridges = new();
         public List<Action>? CommitSteps;

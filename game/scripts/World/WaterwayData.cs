@@ -20,6 +20,20 @@ internal sealed class WaterwayData
         private const int BinSize = 250;
         private const int BinsPerSide = TileSize / BinSize;
         private readonly List<int>?[] _bins = new List<int>?[BinsPerSide * BinsPerSide];
+        /// <summary>Bounds per triangle, a hair wide, to skip most of a bin without touching vertices.</summary>
+        private readonly Bounds[] _bounds;
+
+        private readonly record struct Bounds(float West, float East, float South, float North)
+        {
+            /// <summary>Squared distance from a point; zero inside.</summary>
+            public double DistanceSquared(double east, double north)
+            {
+                double x = Math.Max(Math.Max(West - east, east - East), 0.0);
+                double y = Math.Max(Math.Max(South - north, north - North), 0.0);
+                return x * x + y * y;
+            }
+        }
+
         internal Vector3[] Vertices { get; }
         internal int[] Indices { get; }
 
@@ -27,10 +41,15 @@ internal sealed class WaterwayData
         {
             Vertices = vertices;
             Indices = indices;
+            _bounds = new Bounds[indices.Length / 3];
             for (int i = 0; i < indices.Length; i += 3)
             {
                 Vector3 a = vertices[indices[i]], b = vertices[indices[i + 1]],
                     c = vertices[indices[i + 2]];
+                const float slack = 0.01f;
+                _bounds[i / 3] = new Bounds(
+                    Math.Min(a.X, Math.Min(b.X, c.X)) - slack, Math.Max(a.X, Math.Max(b.X, c.X)) + slack,
+                    -Math.Max(a.Z, Math.Max(b.Z, c.Z)) - slack, -Math.Min(a.Z, Math.Min(b.Z, c.Z)) + slack);
                 int minX = Bin(Math.Min(a.X, Math.Min(b.X, c.X)) - MaxBankShoulder);
                 int maxX = Bin(Math.Max(a.X, Math.Max(b.X, c.X)) + MaxBankShoulder);
                 int minY = Bin(-Math.Max(a.Z, Math.Max(b.Z, c.Z)) - MaxBankShoulder);
@@ -53,6 +72,8 @@ internal sealed class WaterwayData
             double best = nearest;
             foreach (int i in list)
             {
+                if (_bounds[i / 3].DistanceSquared(east, north) > best)
+                    continue;
                 Vector3 a = Vertices[Indices[i]], b = Vertices[Indices[i + 1]],
                     c = Vertices[Indices[i + 2]];
                 double dx = east - a.X, dn = north + a.Z;
@@ -103,12 +124,8 @@ internal sealed class WaterwayData
                     continue;
                 foreach (int i in list)
                 {
-                    Vector3 a = Vertices[Indices[i]], b = Vertices[Indices[i + 1]],
-                        c = Vertices[Indices[i + 2]];
-                    if (Math.Min(a.X, Math.Min(b.X, c.X)) <= maxEast
-                        && Math.Max(a.X, Math.Max(b.X, c.X)) >= minEast
-                        && -Math.Max(a.Z, Math.Max(b.Z, c.Z)) <= maxNorth
-                        && -Math.Min(a.Z, Math.Min(b.Z, c.Z)) >= minNorth)
+                    Bounds b = _bounds[i / 3];
+                    if (b.West <= maxEast && b.East >= minEast && b.South <= maxNorth && b.North >= minNorth)
                         return true;
                 }
             }

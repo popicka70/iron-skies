@@ -136,13 +136,12 @@ public sealed partial class StructureStreamer : Node3D
         while (job.LineIndex < data.Lines.Length)
         {
             StructureCell.Line line = data.Lines[job.LineIndex];
-            if (!LineInClearZone(line, originEast, originNorth))
+            // Roads and rails arrive built from the worker; bridges depend on live damage.
+            if (IsBridge(line) && !LineInClearZone(line, originEast, originNorth))
             {
                 int cellX = request.Kind == Kind.Cell ? request.X : 0;
                 int cellY = request.Kind == Kind.Cell ? request.Y : 0;
-                if ((line.Flags & StructureCell.LineBridge) != 0
-                    && line.Bridge != StructureCell.Bridge.None
-                    && request.Kind == Kind.Cell)
+                if (request.Kind == Kind.Cell)
                 {
                     job.BridgeIds ??= new HashSet<ulong>();
                     job.BridgeIds.Add(BridgeGeometry.ComputeCellBridgeId(cellX, cellY, line));
@@ -152,63 +151,16 @@ public sealed partial class StructureStreamer : Node3D
                     job.Roads, job.Bridges, line, frame, _map,
                     isBlock: request.Kind == Kind.Block,
                     cellX: cellX, cellY: cellY, segmentedDamage: _destructionState);
+                job.LineIndex++;
+                if (Elapsed(start) >= budgetMilliseconds)
+                {
+                    return false;
+                }
+
+                continue;
             }
 
             job.LineIndex++;
-            if (Elapsed(start) >= budgetMilliseconds)
-            {
-                return false;
-            }
-        }
-
-        if (job.Decoded.Polish is { } polish)
-        {
-            while (job.PolishCapIndex < polish.JunctionCaps.Count)
-            {
-                JunctionCapPlan cap = polish.JunctionCaps[job.PolishCapIndex];
-                if (!Airfield.IsInClearZone(cap.East, cap.North))
-                {
-                    StructureNetwork.AddJunctionCap(job.Roads, cap, frame, _map);
-                }
-
-                job.PolishCapIndex++;
-                if ((job.PolishCapIndex & 3) == 0 && Elapsed(start) >= budgetMilliseconds)
-                {
-                    return false;
-                }
-            }
-
-            while (job.PolishCrossingIndex < polish.LevelCrossings.Count)
-            {
-                LevelCrossingPlan crossing = polish.LevelCrossings[job.PolishCrossingIndex];
-                if (!Airfield.IsInClearZone(crossing.CenterEast, crossing.CenterNorth))
-                {
-                    StructureNetwork.AddLevelCrossing(job.Roads, crossing, frame, _map);
-                }
-
-                job.PolishCrossingIndex++;
-                if (Elapsed(start) >= budgetMilliseconds)
-                {
-                    return false;
-                }
-            }
-
-            while (job.PolishEmbankmentIndex < polish.Embankments.Count)
-            {
-                RailEmbankmentRun run = polish.Embankments[job.PolishEmbankmentIndex];
-                if (!EmbankmentInClearZone(run, polish.EmbankmentNodes))
-                {
-                    StructureNetwork.AddRailEmbankment(
-                        job.Roads, run, polish.EmbankmentNodes, frame, _map,
-                        isBlock: request.Kind == Kind.Block);
-                }
-
-                job.PolishEmbankmentIndex++;
-                if (Elapsed(start) >= budgetMilliseconds)
-                {
-                    return false;
-                }
-            }
         }
 
         if (request.Kind == Kind.Block && !StepPartitionNetworkQuadrants(
