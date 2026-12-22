@@ -307,7 +307,7 @@ public sealed class WorldTrafficDirectorTests
         MaritimeBerthCatalog berths = MaritimeBerthCatalog.LoadJson(berthsPath);
         MaritimeVesselCatalog vessels = MaritimeVesselCatalog.LoadFromFile(vesselsPath);
         Assert.Equal(0, MaritimeBerthCatalog.Empty.Count);
-        Assert.InRange(berths.Count, 40, 50);
+        Assert.True(berths.Count >= 250, $"Expected >= 250 continental berths, got {berths.Count}");
 
         var dDay = new MissionDate(1944, 6, 6);
         var postVe = new MissionDate(1945, 6, 1);
@@ -581,6 +581,253 @@ public sealed class WorldTrafficDirectorTests
             for (uint t = 21; t <= 1_020; t++)
             {
                 perf.Tick(t, 0.1, players);
+            }
+        });
+        Assert.Equal(0, alloc);
+    }
+
+    [Fact]
+    public void TrafficActorRecord_ExternalMacroAndParkedFlagsPreserveSizeAndMasks()
+    {
+        Assert.Equal(64, Marshal.SizeOf<TrafficActorRecord>());
+        Assert.Equal((byte)128, (byte)TrafficActorFlags.ExternalMacro);
+
+        var rec = new TrafficActorRecord
+        {
+            ActorId = 42UL,
+            SpeedCmS = 0,
+            Domain = TrafficDomain.Rail,
+            Faction = TrafficFaction.Allies,
+        };
+        Assert.True(rec.IsParked);
+        Assert.False(rec.IsExternalMacro);
+
+        rec.SetFlag(TrafficActorFlags.ExternalMacro, true);
+        rec.SetCargoKind(TrafficCargoKind.Ammunition);
+        Assert.True(rec.IsExternalMacro);
+        Assert.Equal(TrafficCargoKind.Ammunition, rec.CargoKind);
+        Assert.False(rec.IsDead);
+        Assert.False(rec.IsInCombat);
+        Assert.False(rec.IsPromoted);
+
+        rec.SpeedCmS = 1200;
+        Assert.False(rec.IsParked);
+    }
+
+    [Fact]
+    public void ExternalMacro_SkipsStraightLineDriftWhilePreservingLifecycleAndEviction()
+    {
+        var director = new WorldTrafficDirector(
+            sessionSeed: 123UL,
+            new MissionDate(1944, 6, 6),
+            TrafficDensityPreset.Low, // AirCap=24, RoadCap=96, TrainCap=4, SeaCap=16
+            maxActors: 64,
+            tickRateHz: 10);
+
+        // Register via externalMacro parameter AND via pre-set flag on TrafficActorRecord.
+        int extAir = director.RegisterActor(new TrafficActorRecord
+        {
+            ActorId = 9001UL,
+            RouteId = 7u,
+            EastMeters = 50_000.0,
+            NorthMeters = 10_000.0,
+            AltitudeMeters = 1200,
+            SpeedCmS = 7500, // 75 m/s — would drift 750 m per 10 s if not ExternalMacro!
+            Domain = TrafficDomain.Air,
+            Faction = TrafficFaction.Allies,
+            AliveMask = 0x0001,
+        }, headingRad: 0.5, externalMacro: true);
+
+        var railRec = new TrafficActorRecord
+        {
+            ActorId = 9002UL,
+            RouteId = 12u,
+            EastMeters = 1000.0,
+            NorthMeters = 0.0,
+            SpeedCmS = 2000,
+            Domain = TrafficDomain.Rail,
+            Faction = TrafficFaction.Axis,
+            AliveMask = 0x00FF,
+        };
+        railRec.SetFlag(TrafficActorFlags.ExternalMacro, true);
+        int extRail = director.RegisterActor(in railRec, headingRad: 1.0);
+
+        Assert.True(director.GetActor(extAir).IsExternalMacro);
+        Assert.True(director.GetActor(extRail).IsExternalMacro);
+
+        // Tier 2 step (10 s): ExternalMacro MUST NOT drift along heading.
+        TrafficPlayerFocus[] farPlayer = [new(200_000.0, 0.0, 1000.0)];
+        director.Tick(1, 10.0, farPlayer);
+        Assert.Equal(TrafficTier.Tier2, director.GetActor(extAir).Tier);
+        Assert.Equal(50_000.0, director.GetActor(extAir).EastMeters, 1e-9);
+        Assert.Equal(10_000.0, director.GetActor(extAir).NorthMeters, 1e-9);
+        Assert.Equal(1000.0, director.GetActor(extRail).EastMeters, 1e-9);
+
+        // Move player near extAir (within 25 km Tier 0 air radius): promotes and still does not drift!
+        TrafficPlayerFocus[] nearAir = [new(40_000.0, 10_000.0, 1000.0)];
+        director.Tick(2, 1.0, nearAir);
+        Assert.Equal(TrafficTier.Tier0, director.GetActor(extAir).Tier);
+        Assert.True(director.GetActor(extAir).IsPromoted);
+        Assert.Equal(1, director.ActiveTier0Air);
+        Assert.Equal(50_000.0, director.GetActor(extAir).EastMeters, 1e-9);
+        Assert.Equal(10_000.0, director.GetActor(extAir).NorthMeters, 1e-9);
+
+        // Mark combat via TrySyncActorDamage and move player outside 25 km + 3 km hysteresis.
+        Assert.True(director.TrySyncActorDamage(extAir, aliveMask: 0x0001, damageSummary: 42, inCombat: true, simTick: 10));
+        TrafficPlayerFocus[] exitAir = [new(10_000.0, 10_000.0, 1000.0)]; // 40 km > 28 km
+        director.Tick(20, 1.0, exitAir);
+        Assert.Equal(TrafficTier.Tier0, director.GetActor(extAir).Tier); // still InCombat
+
+        // Clear InCombat, but < 30 s elapsed -> stays promoted.
+        Assert.True(director.TrySyncActorDamage(extAir, aliveMask: 0x0001, damageSummary: 42, inCombat: false, simTick: 10));
+        director.Tick(200, 1.0, exitAir); // 19 s < 30 s
+        Assert.Equal(TrafficTier.Tier0, director.GetActor(extAir).Tier);
+
+        // >= 30 s elapsed combat-free -> demotes to Tier 1 cleanly, preserving damage.
+        director.Tick(310, 1.0, exitAir);
+        Assert.Equal(TrafficTier.Tier1, director.GetActor(extAir).Tier);
+        Assert.Equal(0, director.ActiveTier0Air);
+        Assert.Equal((ushort)42, director.GetActor(extAir).DamageSummary);
+
+        // Eviction test on Rail (Low TrainCap = 4): register 4 closer rail actors to evict a distant promoted one.
+        for (int i = 0; i < 4; i++)
+        {
+            director.RegisterActor(new TrafficActorRecord
+            {
+                ActorId = 9100UL + (ulong)i,
+                EastMeters = 10_000.0 - i * 100.0,
+                NorthMeters = 0.0,
+                SpeedCmS = 1500,
+                Domain = TrafficDomain.Rail,
+                AliveMask = 0x000F,
+            }, externalMacro: true);
+        }
+
+        // First promote extRail (at 1 km) + 3 others while player is at 2 km (dist 1 km vs 8 km).
+        TrafficPlayerFocus[] railPlayer = [new(10_000.0, 0.0, 500.0)];
+        director.Tick(320, 0.1, railPlayer);
+        Assert.Equal(4, director.ActiveTier0Rail);
+        // The 4 actors near 10 km are all closer than extRail (9 km away), so extRail is evicted/not promoted.
+        Assert.False(director.GetActor(extRail).IsPromoted);
+
+        // Permanent death on ExternalMacro actor prevents re-promotion and rejects pose/damage mutations.
+        Assert.True(director.MarkActorDead(9001UL, simTick: 330));
+        director.Tick(331, 0.1, nearAir);
+        Assert.True(director.GetActor(extAir).IsDead);
+        Assert.False(director.GetActor(extAir).IsPromoted);
+        Assert.Equal(TrafficTier.Tier2, director.GetActor(extAir).Tier);
+        Assert.False(director.TrySetActorPose(extAir, 1.0, 2.0, 100, 0.0, 100));
+        Assert.False(director.TrySetActorRouteState(extAir, 1u, 0.0, false, 1.0, 2.0, 100, 0.0, 100));
+        Assert.False(director.TrySyncActorDamage(extAir, 1, 1, true, 332));
+        Assert.False(director.TrySetExternalMacro(extAir, false));
+    }
+
+    [Fact]
+    public void RouteStatePoseSyncLookupAndAccessors_PreserveContinuityAndZeroAlloc()
+    {
+        var director = new WorldTrafficDirector(
+            sessionSeed: 777UL,
+            new MissionDate(1944, 6, 6),
+            TrafficDensityPreset.Medium,
+            maxActors: 128,
+            tickRateHz: 10);
+
+        // Verify ActorId == 0 and non-zero IDs both resolve via O(1) lookup.
+        int zeroIdx = director.RegisterActor(new TrafficActorRecord
+        {
+            ActorId = 0UL,
+            EastMeters = 100.0,
+            NorthMeters = 200.0,
+            Domain = TrafficDomain.Road,
+            AliveMask = 1,
+        }, externalMacro: true);
+
+        int shipIdx = director.RegisterActor(new TrafficActorRecord
+        {
+            ActorId = 0xCAFE_0001UL,
+            RouteId = 3u,
+            ProgressMeters = 1250.0,
+            EastMeters = 5000.0,
+            NorthMeters = 6000.0,
+            AltitudeMeters = 0,
+            SpeedCmS = 900,
+            Domain = TrafficDomain.Sea,
+            Faction = TrafficFaction.Allies,
+            AliveMask = 0x00FF,
+        }, headingRad: 0.75, externalMacro: true);
+
+        Assert.Equal(zeroIdx, director.GetActorIndexById(0UL));
+        Assert.Equal(shipIdx, director.GetActorIndexById(0xCAFE_0001UL));
+        Assert.Equal(-1, director.GetActorIndexById(0xDEAD_BEEFUL));
+
+        // Out-of-bounds accessors return false cleanly.
+        Assert.False(director.TryGetActorHeadingRad(-1, out _));
+        Assert.False(director.TryGetActorHeadingRad(99, out _));
+        Assert.False(director.TryGetActorReverse(-1, out _));
+        Assert.False(director.TryGetActorReverse(99, out _));
+        Assert.False(director.TrySetActorPose(shipIdx, double.NaN, 0.0, 0, 0.0, 0));
+        Assert.False(director.TrySetActorRouteState(shipIdx, 1u, double.PositiveInfinity, false, 0.0, 0.0, 0, 0.0, 0));
+
+        // Update pose + route state (e.g. multi-edge transition or Tier-0 demotion write-back).
+        Assert.True(director.TrySetActorPose(zeroIdx, 1234.5, -567.25, 45, 1.57, 1450));
+        ref readonly TrafficActorRecord z = ref director.GetActor(zeroIdx);
+        Assert.Equal(1234.5, z.EastMeters, 1e-9);
+        Assert.Equal(-567.25, z.NorthMeters, 1e-9);
+        Assert.Equal(45, z.AltitudeMeters);
+        Assert.Equal(1450, z.SpeedCmS);
+        Assert.True(director.TryGetActorHeadingRad(zeroIdx, out double zHdg));
+        Assert.Equal(1.57, zHdg, 1e-9);
+
+        Assert.True(director.TrySetActorRouteState(
+            shipIdx,
+            routeId: 9u,
+            progressM: 4321.5,
+            reverse: true,
+            eastM: 8100.0,
+            northM: 9200.0,
+            altitudeM: -18,
+            headingRad: -2.1,
+            speedCmS: 650));
+
+        ref readonly TrafficActorRecord s = ref director.GetActor(shipIdx);
+        Assert.Equal(9u, s.RouteId);
+        Assert.Equal(4321.5, s.ProgressMeters, 1e-9);
+        Assert.Equal(8100.0, s.EastMeters, 1e-9);
+        Assert.Equal(9200.0, s.NorthMeters, 1e-9);
+        Assert.Equal(-18, s.AltitudeMeters);
+        Assert.Equal(650, s.SpeedCmS);
+        Assert.True(director.TryGetActorHeadingRad(shipIdx, out double sHdg));
+        Assert.Equal(-2.1, sHdg, 1e-9);
+        Assert.True(director.TryGetActorReverse(shipIdx, out bool sRev));
+        Assert.True(sRev);
+
+        // Toggle ExternalMacro off and back on.
+        Assert.True(director.TrySetExternalMacro(shipIdx, false));
+        Assert.False(director.GetActor(shipIdx).IsExternalMacro);
+        Assert.True(director.TrySetExternalMacro(shipIdx, true));
+        Assert.True(director.GetActor(shipIdx).IsExternalMacro);
+
+        // Zero-allocation verification across all new mutation/lookup APIs + Tick.
+        TrafficPlayerFocus[] players = [new(8000.0, 9000.0, 500.0)];
+        for (uint t = 1; t <= 10; t++)
+        {
+            director.TrySetActorPose(zeroIdx, 1200.0 + t, -500.0, 40, 1.5, 1000);
+            director.TrySetActorRouteState(shipIdx, 9u, 4000.0 + t * 5.0, true, 8100.0, 9200.0, -18, -2.1, 650);
+            director.TrySyncActorDamage(shipIdx, 0x007F, 12, false, t);
+            director.Tick(t, 0.1, players);
+        }
+
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (uint t = 11; t <= 1_010; t++)
+            {
+                int idx = director.GetActorIndexById(0xCAFE_0001UL);
+                director.TrySetActorPose(zeroIdx, 1200.0 + t, -500.0, 40, 1.5, 1000);
+                director.TrySetActorRouteState(idx, 9u, 4000.0 + t * 5.0, true, 8100.0 + t, 9200.0, -18, -2.1, 650);
+                director.TrySyncActorDamage(idx, 0x007F, 12, false, t);
+                director.TryGetActorHeadingRad(idx, out _);
+                director.TryGetActorReverse(idx, out _);
+                director.Tick(t, 0.1, players);
             }
         });
         Assert.Equal(0, alloc);

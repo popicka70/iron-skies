@@ -121,6 +121,9 @@ reference-photos
 # Generated world-structures bundles (ODbL derivative, built locally, spec 0009)
 game/assets/terrain/*/structures/
 
+# Generated regional road/rail traffic sidecars (built locally from structures, spec 0072)
+game/assets/terrain/*/traffic/
+
 # Optional generated hydrography packs (spec 0014)
 game/assets/terrain/water-*/
 

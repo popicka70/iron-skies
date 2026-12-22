@@ -13,6 +13,9 @@ public sealed class RailNetworkGraph
     public const int GradeSmoothHalfWindow = 2;
     public const double GradeSampleStepM = 20.0;
     public const double RailBedSmoothStepM = 2.0;
+    private const double SpatialCellSizeM = 4_000.0;
+    private const double InvSpatialCellSize = 1.0 / SpatialCellSizeM;
+    private const long EmptyCellKey = long.MinValue;
 
     private readonly RailNode[] _nodes;
     private readonly RailEdge[] _edges;
@@ -23,6 +26,11 @@ public sealed class RailNetworkGraph
     private readonly uint[] _csrOffsets;
     private readonly RailCsrEdgeRef[] _csrRefs;
     private readonly Dictionary<ulong, int> _edgeById;
+    private readonly long[] _gridCellKeys;
+    private readonly int[] _gridBucketStart;
+    private readonly int[] _gridBucketCount;
+    private readonly int[] _gridNodeIndices;
+    private readonly int _gridMask;
 
     /// <summary>Per edge: 0 not asked yet, 1 no mapped water near, 2 maybe. Tracks and water never move.</summary>
     private readonly byte[] _edgeWater;
@@ -65,6 +73,14 @@ public sealed class RailNetworkGraph
                 _vertexArcM[cur] = run;
             }
         }
+
+        BuildSpatialNodeGrid(
+            _nodes,
+            out _gridCellKeys,
+            out _gridBucketStart,
+            out _gridBucketCount,
+            out _gridNodeIndices,
+            out _gridMask);
     }
 
     public ulong SourcePinFingerprint { get; }
@@ -100,8 +116,57 @@ public sealed class RailNetworkGraph
     /// <summary>Zero-allocation nearest-node search restricted by gauge.</summary>
     public int FindNearestNode(double eastM, double northM, ushort gaugeMm, double maxDistanceM)
     {
+        if (_nodes.Length == 0 || maxDistanceM < 0.0 || !double.IsFinite(eastM) || !double.IsFinite(northM))
+        {
+            return -1;
+        }
+
         double bestD2 = maxDistanceM * maxDistanceM;
         int bestIdx = -1;
+
+        int minCx = (int)DeterministicMath.Floor((eastM - maxDistanceM) * InvSpatialCellSize);
+        int maxCx = (int)DeterministicMath.Floor((eastM + maxDistanceM) * InvSpatialCellSize);
+        int minCy = (int)DeterministicMath.Floor((northM - maxDistanceM) * InvSpatialCellSize);
+        int maxCy = (int)DeterministicMath.Floor((northM + maxDistanceM) * InvSpatialCellSize);
+        long cellSpan = (long)(maxCx - minCx + 1) * (long)(maxCy - minCy + 1);
+
+        if (_gridCellKeys.Length > 0 && cellSpan <= 121L)
+        {
+            for (int cy = minCy; cy <= maxCy; cy++)
+            {
+                for (int cx = minCx; cx <= maxCx; cx++)
+                {
+                    int slot = FindGridSlot(PackCellKey(cx, cy));
+                    if (slot < 0)
+                    {
+                        continue;
+                    }
+
+                    int start = _gridBucketStart[slot];
+                    int end = start + _gridBucketCount[slot];
+                    for (int k = start; k < end; k++)
+                    {
+                        int i = _gridNodeIndices[k];
+                        if (gaugeMm != 0 && _nodes[i].GaugeMm != gaugeMm)
+                        {
+                            continue;
+                        }
+
+                        double de = _nodes[i].EastM - eastM;
+                        double dn = _nodes[i].NorthM - northM;
+                        double d2 = de * de + dn * dn;
+                        if (d2 < bestD2 || (d2 == bestD2 && (bestIdx < 0 || i < bestIdx)))
+                        {
+                            bestD2 = d2;
+                            bestIdx = i;
+                        }
+                    }
+                }
+            }
+
+            return bestIdx;
+        }
+
         for (int i = 0; i < _nodes.Length; i++)
         {
             if (gaugeMm != 0 && _nodes[i].GaugeMm != gaugeMm)
@@ -112,7 +177,7 @@ public sealed class RailNetworkGraph
             double de = _nodes[i].EastM - eastM;
             double dn = _nodes[i].NorthM - northM;
             double d2 = de * de + dn * dn;
-            if (d2 <= bestD2)
+            if (d2 < bestD2 || (d2 == bestD2 && (bestIdx < 0 || i < bestIdx)))
             {
                 bestD2 = d2;
                 bestIdx = i;
@@ -120,6 +185,111 @@ public sealed class RailNetworkGraph
         }
 
         return bestIdx;
+    }
+
+    private static long PackCellKey(int cx, int cy) => ((long)cx << 32) | (uint)cy;
+
+    private static int HashCellKey(long key)
+    {
+        ulong h = (ulong)key;
+        h ^= h >> 33;
+        h *= 0xFF51AFD7ED558CCDUL;
+        h ^= h >> 33;
+        return (int)h;
+    }
+
+    private int FindGridSlot(long key)
+    {
+        int slot = HashCellKey(key) & _gridMask;
+        while (true)
+        {
+            long k = _gridCellKeys[slot];
+            if (k == key) return slot;
+            if (k == EmptyCellKey) return -1;
+            slot = (slot + 1) & _gridMask;
+        }
+    }
+
+    private static void BuildSpatialNodeGrid(
+        RailNode[] nodes,
+        out long[] keys,
+        out int[] bucketStart,
+        out int[] bucketCount,
+        out int[] nodeIndices,
+        out int mask)
+    {
+        int n = nodes.Length;
+        if (n == 0)
+        {
+            keys = Array.Empty<long>();
+            bucketStart = Array.Empty<int>();
+            bucketCount = Array.Empty<int>();
+            nodeIndices = Array.Empty<int>();
+            mask = 0;
+            return;
+        }
+
+        int tableSize = 64;
+        int minTable = System.Math.Max(64, n / 2);
+        while (tableSize < minTable && tableSize < (1 << 22))
+        {
+            tableSize <<= 1;
+        }
+
+        mask = tableSize - 1;
+        keys = new long[tableSize];
+        bucketCount = new int[tableSize];
+        Array.Fill(keys, EmptyCellKey);
+        int occupied = 0;
+        var nodeSlots = new int[n];
+
+        for (int i = 0; i < n; i++)
+        {
+            int cx = (int)DeterministicMath.Floor(nodes[i].EastM * InvSpatialCellSize);
+            int cy = (int)DeterministicMath.Floor(nodes[i].NorthM * InvSpatialCellSize);
+            long key = PackCellKey(cx, cy);
+            int slot = HashCellKey(key) & mask;
+            while (keys[slot] != EmptyCellKey && keys[slot] != key)
+            {
+                slot = (slot + 1) & mask;
+            }
+
+            if (keys[slot] == EmptyCellKey)
+            {
+                keys[slot] = key;
+                occupied++;
+                if (occupied * 10 >= tableSize * 7)
+                {
+                    tableSize <<= 1;
+                    mask = tableSize - 1;
+                    keys = new long[tableSize];
+                    bucketCount = new int[tableSize];
+                    Array.Fill(keys, EmptyCellKey);
+                    occupied = 0;
+                    i = -1;
+                    continue;
+                }
+            }
+
+            bucketCount[slot]++;
+            nodeSlots[i] = slot;
+        }
+
+        bucketStart = new int[tableSize];
+        int running = 0;
+        for (int s = 0; s < tableSize; s++)
+        {
+            bucketStart[s] = running;
+            running += bucketCount[s];
+        }
+
+        var cursor = new int[tableSize];
+        Array.Copy(bucketStart, cursor, tableSize);
+        nodeIndices = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            nodeIndices[cursor[nodeSlots[i]]++] = i;
+        }
     }
 
     /// <summary>Zero-allocation arc-length position/tangent sample along an edge.</summary>
@@ -204,27 +374,42 @@ public sealed class RailNetworkGraph
             return total / (2 * GradeSmoothHalfWindow + 1);
         }
 
-        double sum = 0.0;
-        int samples = 0;
-        for (int k = -GradeSmoothHalfWindow; k <= GradeSmoothHalfWindow; k++)
-        {
-            double sk = DeterministicMath.Clamp(distanceM + k * GradeSampleStepM, 0.0, e.LengthM);
-            SampleEdge(edgeIndex, sk, out RailEdgeSample pt);
-            double h = ground.HeightAt(pt.EastM, pt.NorthM);
-            if (water is not null && water.TryGetWaterSurface(pt.EastM, pt.NorthM, out double waterY))
-            {
-                double minDeck = waterY + BridgeGeometry.MinWaterClearanceMeters(e.LengthM);
-                if (minDeck > h)
-                {
-                    h = minDeck;
-                }
-            }
+        const int bridgeSamples = 9;
+        const double railLiftM = 0.60;
+        double clampedS = DeterministicMath.Clamp(distanceM, 0.0, e.LengthM);
+        SampleEdge(edgeIndex, clampedS, out RailEdgeSample queryPt);
 
-            sum += h;
-            samples++;
+        Span<double> sampleE = stackalloc double[bridgeSamples];
+        Span<double> sampleN = stackalloc double[bridgeSamples];
+        Span<double> sampleAlong = stackalloc double[bridgeSamples];
+        for (int i = 0; i < bridgeSamples; i++)
+        {
+            double along = e.LengthM * i / (bridgeSamples - 1);
+            SampleEdge(edgeIndex, along, out RailEdgeSample pt);
+            sampleE[i] = pt.EastM;
+            sampleN[i] = pt.NorthM;
+            sampleAlong[i] = along;
         }
 
-        return samples > 0 ? sum / samples : 0.0;
+        // Match tools/mapgen/network.py bridge_type() + BridgeGeometry.RendererThicknessMeters() for rail bridges.
+        double thicknessM = e.LengthM < 25.0 ? 0.9 : (e.LengthM < 40.0 ? 1.7 : 1.0);
+        double t = e.LengthM > 1e-6 ? clampedS / e.LengthM : 0.0;
+        double deckTopY = BridgeGeometry.SampleBridgeDeckTopElevation(
+            t,
+            queryPt.EastM,
+            queryPt.NorthM,
+            e.LengthM,
+            railLiftM,
+            thicknessM,
+            isRail: true,
+            sampleE,
+            sampleN,
+            sampleAlong,
+            ground,
+            water);
+
+        // TrainRenderer adds +RailDamageVisual.RailheadHeightM (0.60 m) to car.WorldPosition.Z.
+        return deckTopY - railLiftM;
     }
 
     private bool EdgeMayTouchWater(int edgeIndex, IMappedWater water)

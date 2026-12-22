@@ -34,6 +34,10 @@ public sealed class WorldTrafficDirector
     private readonly double[] _actorHeadingRad;
     private readonly bool[] _actorReverse;
     private readonly double[] _nearestPlayerDist;
+    private readonly ulong[] _idTableKeys;
+    private readonly int[] _idTableIndices;
+    private readonly int _idHashMask;
+    private int _zeroIdIndex = -1;
     private int _actorCount;
 
     private int _activeAir;
@@ -77,6 +81,17 @@ public sealed class WorldTrafficDirector
         _actorHeadingRad = new double[maxActors];
         _actorReverse = new bool[maxActors];
         _nearestPlayerDist = new double[maxActors];
+
+        int tableSize = 1;
+        int minTableSize = maxActors <= (int.MaxValue / 2) ? maxActors * 2 : maxActors;
+        while (tableSize < minTableSize && tableSize < (1 << 30))
+        {
+            tableSize <<= 1;
+        }
+
+        _idTableKeys = new ulong[tableSize];
+        _idTableIndices = new int[tableSize];
+        _idHashMask = tableSize - 1;
     }
 
     public ulong SessionSeed => _sessionSeed;
@@ -90,7 +105,11 @@ public sealed class WorldTrafficDirector
     public int ActiveTier0Rail => _activeRail;
     public int ActiveTier0Sea => _activeSea;
 
-    public int RegisterActor(in TrafficActorRecord record, double routeLengthMeters = 100_000.0, double headingRad = 0.0)
+    public int RegisterActor(
+        in TrafficActorRecord record,
+        double routeLengthMeters = 100_000.0,
+        double headingRad = 0.0,
+        bool externalMacro = false)
     {
         if (_actorCount >= _actors.Length)
         {
@@ -101,11 +120,17 @@ public sealed class WorldTrafficDirector
         TrafficActorRecord normalized = record;
         normalized.Tier = TrafficTier.Tier2;
         normalized.SetFlag(TrafficActorFlags.Promoted, false);
+        if (externalMacro)
+        {
+            normalized.SetFlag(TrafficActorFlags.ExternalMacro, true);
+        }
+
         _actors[index] = normalized;
         _routeLengths[index] = routeLengthMeters > 0.0 ? routeLengthMeters : 100_000.0;
         _actorHeadingRad[index] = headingRad;
         _actorReverse[index] = false;
         _nearestPlayerDist[index] = double.PositiveInfinity;
+        IndexActorId(normalized.ActorId, index);
         return index;
     }
 
@@ -114,17 +139,155 @@ public sealed class WorldTrafficDirector
     public bool IsActorReversing(int index) => _actorReverse[index];
     public void SetActorReverse(int index, bool reverse) => _actorReverse[index] = reverse;
 
+    public bool TryGetActorHeadingRad(int actorIndex, out double headingRad)
+    {
+        if ((uint)actorIndex >= (uint)_actorCount)
+        {
+            headingRad = 0.0;
+            return false;
+        }
+
+        headingRad = _actorHeadingRad[actorIndex];
+        return true;
+    }
+
+    public bool TryGetActorReverse(int actorIndex, out bool reverse)
+    {
+        if ((uint)actorIndex >= (uint)_actorCount)
+        {
+            reverse = false;
+            return false;
+        }
+
+        reverse = _actorReverse[actorIndex];
+        return true;
+    }
+
+    public int GetActorIndexById(ulong actorId) => FindActorIndex(actorId);
+
     public int FindActorIndex(ulong actorId)
     {
-        for (int i = 0; i < _actorCount; i++)
+        if (actorId == 0UL)
         {
-            if (_actors[i].ActorId == actorId)
+            return _zeroIdIndex;
+        }
+
+        int slot = HashActorId(actorId) & _idHashMask;
+        for (int probe = 0; probe <= _idHashMask; probe++)
+        {
+            ulong key = _idTableKeys[slot];
+            if (key == 0UL)
             {
-                return i;
+                return -1;
             }
+
+            if (key == actorId)
+            {
+                return _idTableIndices[slot];
+            }
+
+            slot = (slot + 1) & _idHashMask;
         }
 
         return -1;
+    }
+
+    /// <summary>Toggles external macro ownership for a live actor so <see cref="Tick"/> skips straight-line drift.</summary>
+    public bool TrySetExternalMacro(int actorIndex, bool enabled)
+    {
+        if ((uint)actorIndex >= (uint)_actorCount || _actors[actorIndex].IsDead)
+        {
+            return false;
+        }
+
+        _actors[actorIndex].SetFlag(TrafficActorFlags.ExternalMacro, enabled);
+        return true;
+    }
+
+    /// <summary>Updates a live actor's pose and speed without allocating.</summary>
+    public bool TrySetActorPose(
+        int actorIndex,
+        double eastM,
+        double northM,
+        int altitudeM,
+        double headingRad,
+        int speedCmS)
+    {
+        if ((uint)actorIndex >= (uint)_actorCount
+            || _actors[actorIndex].IsDead
+            || !double.IsFinite(eastM)
+            || !double.IsFinite(northM)
+            || !double.IsFinite(headingRad))
+        {
+            return false;
+        }
+
+        _actors[actorIndex].EastMeters = eastM;
+        _actors[actorIndex].NorthMeters = northM;
+        _actors[actorIndex].AltitudeMeters = altitudeM;
+        _actors[actorIndex].SpeedCmS = speedCmS;
+        _actorHeadingRad[actorIndex] = headingRad;
+        return true;
+    }
+
+    /// <summary>
+    /// Updates a live actor's route cursor, travel direction, pose, and speed for multi-edge
+    /// macro progression or lossless Tier-0 demotion write-back. Zero allocations.
+    /// </summary>
+    public bool TrySetActorRouteState(
+        int actorIndex,
+        uint routeId,
+        double progressM,
+        bool reverse,
+        double eastM,
+        double northM,
+        int altitudeM,
+        double headingRad,
+        int speedCmS)
+    {
+        if ((uint)actorIndex >= (uint)_actorCount
+            || _actors[actorIndex].IsDead
+            || !double.IsFinite(progressM)
+            || !double.IsFinite(eastM)
+            || !double.IsFinite(northM)
+            || !double.IsFinite(headingRad))
+        {
+            return false;
+        }
+
+        _actors[actorIndex].RouteId = routeId;
+        _actors[actorIndex].ProgressMeters = progressM;
+        _actors[actorIndex].EastMeters = eastM;
+        _actors[actorIndex].NorthMeters = northM;
+        _actors[actorIndex].AltitudeMeters = altitudeM;
+        _actors[actorIndex].SpeedCmS = speedCmS;
+        _actorReverse[actorIndex] = reverse;
+        _actorHeadingRad[actorIndex] = headingRad;
+        return true;
+    }
+
+    /// <summary>Persists surviving masks/damage on a live actor by index and stamps combat tick if in combat.</summary>
+    public bool TrySyncActorDamage(
+        int actorIndex,
+        ushort aliveMask,
+        ushort damageSummary,
+        bool inCombat,
+        uint simTick)
+    {
+        if ((uint)actorIndex >= (uint)_actorCount || _actors[actorIndex].IsDead)
+        {
+            return false;
+        }
+
+        _actors[actorIndex].AliveMask = aliveMask;
+        _actors[actorIndex].DamageSummary = damageSummary;
+        _actors[actorIndex].SetFlag(TrafficActorFlags.InCombat, inCombat);
+        if (inCombat)
+        {
+            _actors[actorIndex].LastCombatTick = simTick;
+        }
+
+        return true;
     }
 
     /// <summary>Updates surviving masks/damage on a live actor and stamps combat tick if damaged.</summary>
@@ -133,24 +296,8 @@ public sealed class WorldTrafficDirector
         ushort aliveMask,
         ushort damageSummary,
         uint simTick,
-        bool inCombat)
-    {
-        int idx = FindActorIndex(actorId);
-        if (idx < 0 || _actors[idx].IsDead)
-        {
-            return false;
-        }
-
-        _actors[idx].AliveMask = aliveMask;
-        _actors[idx].DamageSummary = damageSummary;
-        _actors[idx].SetFlag(TrafficActorFlags.InCombat, inCombat);
-        if (inCombat)
-        {
-            _actors[idx].LastCombatTick = simTick;
-        }
-
-        return true;
-    }
+        bool inCombat) =>
+        TrySyncActorDamage(FindActorIndex(actorId), aliveMask, damageSummary, inCombat, simTick);
 
     /// <summary>Marks an actor permanently dead for the session and releases its Tier-0 slot.</summary>
     public bool MarkActorDead(ulong actorId, uint simTick)
@@ -219,6 +366,11 @@ public sealed class WorldTrafficDirector
             }
 
             _nearestPlayerDist[i] = nearest;
+
+            if (_actors[i].IsExternalMacro)
+            {
+                continue;
+            }
 
             if (_actors[i].Tier == TrafficTier.Tier2 && stepTier2)
             {
@@ -327,6 +479,11 @@ public sealed class WorldTrafficDirector
     private void AdvanceAlongHeading(int index, double dt)
     {
         TrafficActorRecord a = _actors[index];
+        if (a.IsExternalMacro || a.SpeedCmS == 0)
+        {
+            return;
+        }
+
         if (a.Domain == TrafficDomain.Road
             && _roadGraph is not null
             && a.RouteId < (uint)_roadGraph.EdgeCount)
@@ -491,6 +648,46 @@ public sealed class WorldTrafficDirector
             case TrafficDomain.Rail: _activeRail++; break;
             case TrafficDomain.Sea: _activeSea++; break;
         }
+    }
+
+    private void IndexActorId(ulong actorId, int index)
+    {
+        if (actorId == 0UL)
+        {
+            if (_zeroIdIndex < 0)
+            {
+                _zeroIdIndex = index;
+            }
+
+            return;
+        }
+
+        int slot = HashActorId(actorId) & _idHashMask;
+        for (int probe = 0; probe <= _idHashMask; probe++)
+        {
+            ulong existing = _idTableKeys[slot];
+            if (existing == 0UL)
+            {
+                _idTableKeys[slot] = actorId;
+                _idTableIndices[slot] = index;
+                return;
+            }
+
+            if (existing == actorId)
+            {
+                // Preserve first-registered semantics matching legacy linear scan.
+                return;
+            }
+
+            slot = (slot + 1) & _idHashMask;
+        }
+    }
+
+    private static int HashActorId(ulong actorId)
+    {
+        ulong h = (actorId ^ (actorId >> 33)) * 0xff51afd7ed558ccdUL;
+        h = (h ^ (h >> 33)) * 0xc4ceb9fe1a85ec53UL;
+        return (int)(h ^ (h >> 33));
     }
 
     private void DecrementActivePool(TrafficDomain domain)

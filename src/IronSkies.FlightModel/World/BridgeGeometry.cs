@@ -482,4 +482,165 @@ public static class BridgeGeometry
             hasWater = t_hasWater = new bool[cap];
         }
     }
+
+    /// <summary>
+    /// Zero-allocation exact evaluation of a rendered bridge's top deck elevation at normalized
+    /// span fraction <paramref name="t"/> in <c>[0, 1]</c>, matching
+    /// <see cref="ComputeDeckProfile"/> plus <c>StructureNetwork.RaiseEndsToApproach</c>
+    /// (Spec 0072 / ADR-0032 / ADR-0033). Strictly <c>double</c> and <see cref="DeterministicMath"/>.
+    /// </summary>
+    public static double SampleBridgeDeckTopElevation(
+        double t,
+        double queryEastM,
+        double queryNorthM,
+        double lengthMeters,
+        double liftMeters,
+        double thicknessMeters,
+        bool isRail,
+        ReadOnlySpan<double> sampleEastM,
+        ReadOnlySpan<double> sampleNorthM,
+        ReadOnlySpan<double> sampleAlongM,
+        IGroundSurface ground,
+        IWaterSurfaceProvider? water)
+    {
+        int count = sampleEastM.Length;
+        if (count < 2 || lengthMeters <= 1e-6)
+        {
+            return ground.HeightAt(queryEastM, queryNorthM) + liftMeters;
+        }
+
+        double clampedT = DeterministicMath.Clamp(t, 0.0, 1.0);
+        Span<double> bedY = stackalloc double[count];
+        Span<double> waterZ = stackalloc double[count];
+        Span<bool> hasWater = stackalloc bool[count];
+        bool hasAnyWater = false;
+        double maxWater = double.NegativeInfinity;
+
+        for (int i = 0; i < count; i++)
+        {
+            double g = ground.HeightAt(sampleEastM[i], sampleNorthM[i]);
+            bedY[i] = g;
+            if (water is not null
+                && water.TryGetWaterSurface(sampleEastM[i], sampleNorthM[i], out double wz)
+                && double.IsFinite(wz))
+            {
+                hasWater[i] = true;
+                waterZ[i] = wz;
+                hasAnyWater = true;
+                if (wz > maxWater)
+                {
+                    maxWater = wz;
+                }
+            }
+        }
+
+        double startY = bedY[0] + liftMeters;
+        double endY = bedY[count - 1] + liftMeters;
+        double clearance = MinWaterClearanceMeters(lengthMeters);
+        double raise = 0.0;
+
+        if (hasAnyWater)
+        {
+            if (hasWater[0])
+            {
+                startY = DeterministicMath.Max(startY, waterZ[0] + thicknessMeters + clearance);
+            }
+            else
+            {
+                double bankFloor = maxWater + thicknessMeters * 0.5 + 0.6;
+                if (startY < bankFloor) startY = bankFloor;
+            }
+
+            if (hasWater[count - 1])
+            {
+                endY = DeterministicMath.Max(endY, waterZ[count - 1] + thicknessMeters + clearance);
+            }
+            else
+            {
+                double bankFloor = maxWater + thicknessMeters * 0.5 + 0.6;
+                if (endY < bankFloor) endY = bankFloor;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (!hasWater[i]) continue;
+                double si = sampleAlongM[i] / lengthMeters;
+                double req = waterZ[i] + thicknessMeters + clearance;
+                double chord = startY + (endY - startY) * si;
+                if (chord < req)
+                {
+                    if (si <= 0.15)
+                    {
+                        startY = DeterministicMath.Max(startY, req + (req - endY) * (si / DeterministicMath.Max(1.0 - si, 0.5)));
+                    }
+                    else if (si >= 0.85)
+                    {
+                        endY = DeterministicMath.Max(endY, req + (req - startY) * ((1.0 - si) / DeterministicMath.Max(si, 0.5)));
+                    }
+                }
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                double si = sampleAlongM[i] / lengthMeters;
+                double chord = startY + (endY - startY) * si;
+                double groundReq = bedY[i] + 1.0;
+                if (groundReq > chord)
+                {
+                    raise = DeterministicMath.Max(raise, groundReq - chord);
+                }
+
+                if (hasWater[i])
+                {
+                    double waterReq = waterZ[i] + thicknessMeters + clearance;
+                    if (waterReq > chord)
+                    {
+                        double sinT = DeterministicMath.Max(DeterministicMath.Sin(DeterministicMath.Pi * si), 0.35);
+                        raise = DeterministicMath.Max(raise, (waterReq - chord) / sinT);
+                    }
+                }
+            }
+        }
+        else
+        {
+            for (int i = 0; i < count; i++)
+            {
+                double si = sampleAlongM[i] / lengthMeters;
+                double chord = startY + (endY - startY) * si;
+                raise = DeterministicMath.Max(raise, bedY[i] + 1.0 - chord);
+            }
+        }
+
+        double y = startY + (endY - startY) * clampedT
+            + raise * DeterministicMath.Sin(DeterministicMath.Pi * clampedT);
+        if (hasAnyWater
+            && water is not null
+            && water.TryGetWaterSurface(queryEastM, queryNorthM, out double qWater)
+            && double.IsFinite(qWater))
+        {
+            double hardFloor = qWater + thicknessMeters + clearance;
+            if (y < hardFloor)
+            {
+                y = hardFloor;
+            }
+        }
+
+        // Match StructureNetwork.RaiseEndsToApproach so deck transitions meet RailBed/RoadBed seamlessly.
+        double y0 = startY;
+        if (hasWater[0]) y0 = DeterministicMath.Max(y0, waterZ[0] + thicknessMeters + clearance);
+        double y1 = endY;
+        if (hasWater[count - 1]) y1 = DeterministicMath.Max(y1, waterZ[count - 1] + thicknessMeters + clearance);
+
+        double approachStart = liftMeters + (isRail
+            ? RailBed.OnDryGround.HeightAt(ground, sampleEastM[0], sampleNorthM[0])
+            : RoadBed.HeightAt(ground, sampleEastM[0], sampleNorthM[0]));
+        double approachEnd = liftMeters + (isRail
+            ? RailBed.OnDryGround.HeightAt(ground, sampleEastM[count - 1], sampleNorthM[count - 1])
+            : RoadBed.HeightAt(ground, sampleEastM[count - 1], sampleNorthM[count - 1]));
+        double raiseStart = DeterministicMath.Max(approachStart - y0, 0.0);
+        double raiseEnd = DeterministicMath.Max(approachEnd - y1, 0.0);
+        y += raiseStart * (1.0 - clampedT) + raiseEnd * clampedT;
+
+        return y;
+    }
 }

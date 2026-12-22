@@ -12,16 +12,20 @@ public struct MaritimeRouteFollowerState
     public bool Reverse;
     public bool IsDocked;
     public double TargetSpeedMs;
+    public double DwellRemainingSec;
+    public double SubAlertCooldownSec;
 }
 
 /// <summary>
 /// Engine-free, deterministic, zero-allocation helm autopilot that drives a
 /// <see cref="MaritimeVesselSim"/> along a <see cref="MaritimeLaneCatalog"/> route using
-/// multi-waypoint lookahead pursuit, smooth ping-pong/loop turnarounds, and
+/// multi-waypoint lookahead pursuit, port arrival turnaround dwells, smooth ping-pong/loop
+/// turnarounds, submarine hostile-aircraft crash-dive/resurface triggers, and
 /// forward/port/starboard water-clearance whiskers.
 /// </summary>
 public static class MaritimeRouteAutopilot
 {
+    public const double DefaultSubmarineAlertHoldSec = 45.0;
     private const double InnerWhiskerAngleRad = 0.5585053606381855; // 32 deg
     private const double OuterWhiskerAngleRad = 1.1344640137963142; // 65 deg
     private const double MaxProportionalErrorRad = 0.65;
@@ -30,7 +34,16 @@ public static class MaritimeRouteAutopilot
         MaritimeVesselSim vessel,
         MaritimeLaneCatalog lanes,
         ref MaritimeRouteFollowerState state,
-        INavigableWaterQuery waterQuery)
+        INavigableWaterQuery waterQuery) =>
+        ComputeHelm(vessel, lanes, ref state, waterQuery, dtSec: MaritimeVesselSim.NominalStepSeconds, hostileAircraftNearby: false);
+
+    public static MaritimeControlInput ComputeHelm(
+        MaritimeVesselSim vessel,
+        MaritimeLaneCatalog lanes,
+        ref MaritimeRouteFollowerState state,
+        INavigableWaterQuery waterQuery,
+        double dtSec,
+        bool hostileAircraftNearby = false)
     {
         if (state.IsDocked
             || vessel.State == SubmarineState.Sinking
@@ -41,16 +54,45 @@ public static class MaritimeRouteAutopilot
             return new MaritimeControlInput(Throttle: 0.0, Rudder: 0.0);
         }
 
+        double safeDt = dtSec > 0.0 && double.IsFinite(dtSec) ? dtSec : MaritimeVesselSim.NominalStepSeconds;
+        ComputeSubmarineAlertCommands(
+            vessel,
+            waterQuery,
+            ref state,
+            safeDt,
+            hostileAircraftNearby,
+            out bool alertFlag,
+            out bool requestDive,
+            out bool requestSurface);
+
         double totalLen = lanes.LaneLengthMeters(state.LaneIndex);
         if (totalLen <= 1.0)
         {
-            return new MaritimeControlInput(Throttle: 0.0, Rudder: 0.0);
+            return new MaritimeControlInput(
+                Throttle: 0.0,
+                Rudder: 0.0,
+                HostileAircraftAlert: alertFlag,
+                RequestDive: requestDive,
+                RequestSurface: requestSurface);
         }
 
         bool isLoop = lanes.IsLaneLooping(state.LaneIndex);
+        double turnaroundSec = isLoop ? 0.0 : lanes.GetLaneTurnaroundSeconds(state.LaneIndex);
         double turnBuffer = DeterministicMath.Min(
             totalLen * 0.25,
             DeterministicMath.Max(250.0, vessel.Spec.TurningCircleDiameterM * 0.6));
+
+        // Hold cleanly at terminal port approach during loading/unloading turnaround dwell.
+        if (!isLoop && state.DwellRemainingSec > 0.0)
+        {
+            state.DwellRemainingSec = DeterministicMath.Max(0.0, state.DwellRemainingSec - safeDt);
+            return new MaritimeControlInput(
+                Throttle: 0.0,
+                Rudder: 0.0,
+                HostileAircraftAlert: alertFlag,
+                RequestDive: requestDive,
+                RequestSurface: requestSurface);
+        }
 
         lanes.SampleLanePosition(
             state.LaneIndex,
@@ -69,6 +111,7 @@ public static class MaritimeRouteAutopilot
             state.ProgressMeters += state.Reverse ? -stepAlong : stepAlong;
         }
 
+        bool arrivedAtPortTerminal = false;
         if (isLoop)
         {
             state.ProgressMeters -= totalLen * DeterministicMath.Floor(state.ProgressMeters / totalLen);
@@ -78,13 +121,26 @@ public static class MaritimeRouteAutopilot
             if (!state.Reverse && state.ProgressMeters >= totalLen - turnBuffer)
             {
                 state.Reverse = true;
+                arrivedAtPortTerminal = turnaroundSec > 0.0;
             }
             else if (state.Reverse && state.ProgressMeters <= turnBuffer)
             {
                 state.Reverse = false;
+                arrivedAtPortTerminal = turnaroundSec > 0.0;
             }
 
             state.ProgressMeters = DeterministicMath.Clamp(state.ProgressMeters, 0.0, totalLen);
+        }
+
+        if (arrivedAtPortTerminal)
+        {
+            state.DwellRemainingSec = turnaroundSec;
+            return new MaritimeControlInput(
+                Throttle: 0.0,
+                Rudder: 0.0,
+                HostileAircraftAlert: alertFlag,
+                RequestDive: requestDive,
+                RequestSurface: requestSurface);
         }
 
         double lookaheadDist = DeterministicMath.Clamp(
@@ -147,6 +203,20 @@ public static class MaritimeRouteAutopilot
         double maxSpeed = DeterministicMath.Max(0.5, vessel.Spec.MaxSpeedMs);
         double throttle = DeterministicMath.Clamp(desiredSpeed / maxSpeed, 0.0, 1.0);
 
+        // Ease speed smoothly on final approach to a port turnaround endpoint.
+        if (!isLoop && turnaroundSec > 0.0)
+        {
+            double distToTerminal = state.Reverse
+                ? DeterministicMath.Max(0.0, state.ProgressMeters - turnBuffer)
+                : DeterministicMath.Max(0.0, (totalLen - turnBuffer) - state.ProgressMeters);
+            double slowZone = DeterministicMath.Max(600.0, turnBuffer * 2.5);
+            if (distToTerminal < slowZone)
+            {
+                double approachFrac = DeterministicMath.Clamp(distToTerminal / slowZone, 0.0, 1.0);
+                throttle *= 0.35 + 0.65 * approachFrac;
+            }
+        }
+
         if (DeterministicMath.Abs(headingErr) > 0.8)
         {
             throttle *= 0.55;
@@ -196,7 +266,63 @@ public static class MaritimeRouteAutopilot
             rudder = DeterministicMath.Clamp(headingErr / MaxProportionalErrorRad + avoidBias, -1.0, 1.0);
         }
 
-        return new MaritimeControlInput(Throttle: throttle, Rudder: rudder);
+        return new MaritimeControlInput(
+            Throttle: throttle,
+            Rudder: rudder,
+            HostileAircraftAlert: alertFlag,
+            RequestDive: requestDive,
+            RequestSurface: requestSurface);
+    }
+
+    private static void ComputeSubmarineAlertCommands(
+        MaritimeVesselSim vessel,
+        INavigableWaterQuery waterQuery,
+        ref MaritimeRouteFollowerState state,
+        double dtSec,
+        bool hostileAircraftNearby,
+        out bool alertFlag,
+        out bool requestDive,
+        out bool requestSurface)
+    {
+        alertFlag = false;
+        requestDive = false;
+        requestSurface = false;
+
+        if (!vessel.Spec.IsSubmarine)
+        {
+            return;
+        }
+
+        double waterDepthM = vessel.WaterDepthM;
+        if (waterDepthM <= 0.0)
+        {
+            waterQuery.SampleWater(vessel.EastM, vessel.NorthM, out WaterSample current);
+            waterDepthM = current.IsWater ? current.WaterDepthM : 0.0;
+        }
+
+        bool canDiveHere = vessel.CanSubmergeInDepth(waterDepthM);
+        if (hostileAircraftNearby)
+        {
+            state.SubAlertCooldownSec = DefaultSubmarineAlertHoldSec;
+            if (canDiveHere)
+            {
+                alertFlag = true;
+                requestDive = vessel.State is SubmarineState.Surfaced or SubmarineState.SnorkelOrPeriscope;
+            }
+
+            return;
+        }
+
+        if (state.SubAlertCooldownSec > 0.0)
+        {
+            state.SubAlertCooldownSec = DeterministicMath.Max(0.0, state.SubAlertCooldownSec - dtSec);
+            return;
+        }
+
+        if (vessel.State is SubmarineState.Submerged or SubmarineState.SnorkelOrPeriscope)
+        {
+            requestSurface = true;
+        }
     }
 
     private static bool IsNavigable(

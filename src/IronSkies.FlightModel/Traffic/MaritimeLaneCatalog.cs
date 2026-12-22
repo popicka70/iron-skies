@@ -16,6 +16,18 @@ public enum MaritimeLaneKind : byte
     NavalPatrol = 3,
 }
 
+/// <summary>Operational mission profile for a maritime lane (Spec 0072).</summary>
+public enum MaritimePatrolKind : byte
+{
+    Transit = 0,
+    Convoy = 1,
+    PicketLoop = 2,
+    CoastalSweep = 3,
+    SubmarineZone = 4,
+    FishingCircuit = 5,
+    RiverBarge = 6,
+}
+
 public readonly record struct MaritimeLane(
     uint LaneId,
     uint WaypointStart,
@@ -55,9 +67,17 @@ public sealed class MaritimeLaneCatalog
     private readonly int[] _laneVesselCounts;
     private readonly string[][] _laneVesselIds;
     private readonly bool[] _laneLoops;
+    private readonly uint[] _laneOriginPortIds;
+    private readonly uint[] _laneDestPortIds;
+    private readonly MaritimePatrolKind[] _lanePatrolKinds;
+    private readonly double[] _laneTurnaroundSeconds;
+    private readonly bool[] _laneFactionOverrides;
+    private readonly double[] _waypointLats;
+    private readonly double[] _waypointLons;
+    private readonly bool[] _waypointHasLatLon;
 
     public MaritimeLaneCatalog(MaritimeLane[] lanes, MaritimeWaypoint[] waypoints)
-        : this(lanes, waypoints, null, null, null)
+        : this(lanes, waypoints, null, null, null, null, null, null, null, null, null, null, null)
     {
     }
 
@@ -67,6 +87,24 @@ public sealed class MaritimeLaneCatalog
         int[]? laneVesselCounts,
         string[][]? laneVesselIds,
         bool[]? laneLoops)
+        : this(lanes, waypoints, laneVesselCounts, laneVesselIds, laneLoops, null, null, null, null, null, null, null, null)
+    {
+    }
+
+    public MaritimeLaneCatalog(
+        MaritimeLane[] lanes,
+        MaritimeWaypoint[] waypoints,
+        int[]? laneVesselCounts,
+        string[][]? laneVesselIds,
+        bool[]? laneLoops,
+        uint[]? laneOriginPortIds,
+        uint[]? laneDestPortIds,
+        MaritimePatrolKind[]? lanePatrolKinds,
+        double[]? laneTurnaroundSeconds,
+        bool[]? laneFactionOverrides = null,
+        double[]? waypointLats = null,
+        double[]? waypointLons = null,
+        bool[]? waypointHasLatLon = null)
     {
         _lanes = lanes ?? throw new ArgumentNullException(nameof(lanes));
         _waypoints = waypoints ?? throw new ArgumentNullException(nameof(waypoints));
@@ -74,6 +112,20 @@ public sealed class MaritimeLaneCatalog
         _laneVesselCounts = new int[_lanes.Length];
         _laneVesselIds = new string[_lanes.Length][];
         _laneLoops = new bool[_lanes.Length];
+        _laneOriginPortIds = new uint[_lanes.Length];
+        _laneDestPortIds = new uint[_lanes.Length];
+        _lanePatrolKinds = new MaritimePatrolKind[_lanes.Length];
+        _laneTurnaroundSeconds = new double[_lanes.Length];
+        _laneFactionOverrides = new bool[_lanes.Length];
+        _waypointLats = waypointLats is not null && waypointLats.Length == _waypoints.Length
+            ? waypointLats
+            : new double[_waypoints.Length];
+        _waypointLons = waypointLons is not null && waypointLons.Length == _waypoints.Length
+            ? waypointLons
+            : new double[_waypoints.Length];
+        _waypointHasLatLon = waypointHasLatLon is not null && waypointHasLatLon.Length == _waypoints.Length
+            ? waypointHasLatLon
+            : new bool[_waypoints.Length];
 
         for (int i = 0; i < _lanes.Length; i++)
         {
@@ -91,6 +143,16 @@ public sealed class MaritimeLaneCatalog
             _laneVesselIds[i] = laneVesselIds is not null && i < laneVesselIds.Length && laneVesselIds[i] is { Length: > 0 } ids
                 ? ids
                 : Array.Empty<string>();
+            _laneOriginPortIds[i] = laneOriginPortIds is not null && i < laneOriginPortIds.Length ? laneOriginPortIds[i] : 0u;
+            _laneDestPortIds[i] = laneDestPortIds is not null && i < laneDestPortIds.Length ? laneDestPortIds[i] : 0u;
+            _lanePatrolKinds[i] = lanePatrolKinds is not null && i < lanePatrolKinds.Length
+                ? lanePatrolKinds[i]
+                : DefaultPatrolKind(lane.Kind, isLoop);
+            double turnSec = laneTurnaroundSeconds is not null && i < laneTurnaroundSeconds.Length
+                ? laneTurnaroundSeconds[i]
+                : 0.0;
+            _laneTurnaroundSeconds[i] = !isLoop && double.IsFinite(turnSec) && turnSec > 0.0 ? turnSec : 0.0;
+            _laneFactionOverrides[i] = laneFactionOverrides is not null && i < laneFactionOverrides.Length && laneFactionOverrides[i];
 
             double len = 0.0;
             int start = (int)lane.WaypointStart;
@@ -121,6 +183,59 @@ public sealed class MaritimeLaneCatalog
     public int GetLaneVesselCount(int laneIndex) => _laneVesselCounts[laneIndex];
     public string[] GetLaneVesselIds(int laneIndex) => _laneVesselIds[laneIndex];
     public bool IsLaneLooping(int laneIndex) => _laneLoops[laneIndex];
+    public uint GetLaneOriginPortId(int laneIndex) => _laneOriginPortIds[laneIndex];
+    public uint GetLaneDestPortId(int laneIndex) => _laneDestPortIds[laneIndex];
+    public MaritimePatrolKind GetLanePatrolKind(int laneIndex) => _lanePatrolKinds[laneIndex];
+    public double GetLaneTurnaroundSeconds(int laneIndex) => _laneTurnaroundSeconds[laneIndex];
+    public bool IsLaneFactionOverride(int laneIndex) => _laneFactionOverrides[laneIndex];
+
+    public bool TryGetWaypointLatLon(int waypointIndex, out double latDeg, out double lonDeg)
+    {
+        if ((uint)waypointIndex < (uint)_waypointHasLatLon.Length && _waypointHasLatLon[waypointIndex])
+        {
+            latDeg = _waypointLats[waypointIndex];
+            lonDeg = _waypointLons[waypointIndex];
+            return true;
+        }
+
+        latDeg = 0.0;
+        lonDeg = 0.0;
+        return false;
+    }
+
+    /// <summary>Returns the minimum squared horizontal distance from a point to any segment of <paramref name="laneIndex"/>. Zero alloc.</summary>
+    public double MinDistanceSqToPoint(int laneIndex, double eastMeters, double northMeters)
+    {
+        MaritimeLane lane = _lanes[laneIndex];
+        int start = (int)lane.WaypointStart;
+        int count = lane.WaypointCount;
+        bool isLoop = _laneLoops[laneIndex];
+        int segCount = isLoop ? count : count - 1;
+        double bestSq = double.PositiveInfinity;
+
+        for (int s = 0; s < segCount; s++)
+        {
+            MaritimeWaypoint a = _waypoints[start + s];
+            MaritimeWaypoint b = _waypoints[isLoop && s == count - 1 ? start : start + s + 1];
+            double abx = b.EastMeters - a.EastMeters;
+            double aby = b.NorthMeters - a.NorthMeters;
+            double lenSq = abx * abx + aby * aby;
+            double t = lenSq > 1e-6
+                ? DeterministicMath.Clamp(((eastMeters - a.EastMeters) * abx + (northMeters - a.NorthMeters) * aby) / lenSq, 0.0, 1.0)
+                : 0.0;
+            double px = a.EastMeters + abx * t;
+            double py = a.NorthMeters + aby * t;
+            double dx = eastMeters - px;
+            double dy = northMeters - py;
+            double dSq = dx * dx + dy * dy;
+            if (dSq < bestSq)
+            {
+                bestSq = dSq;
+            }
+        }
+
+        return bestSq;
+    }
 
     public bool IsLaneActive(int index, MissionDate date)
     {
@@ -346,24 +461,40 @@ public sealed class MaritimeLaneCatalog
         var vesselCounts = new int[file.Lanes.Length];
         var vesselIds = new string[file.Lanes.Length][];
         var loops = new bool[file.Lanes.Length];
+        var originPortIds = new uint[file.Lanes.Length];
+        var destPortIds = new uint[file.Lanes.Length];
+        var patrolKinds = new MaritimePatrolKind[file.Lanes.Length];
+        var turnaroundSeconds = new double[file.Lanes.Length];
+        var factionOverrides = new bool[file.Lanes.Length];
+        var wpLats = new double[totalWaypoints];
+        var wpLons = new double[totalWaypoints];
+        var wpHasLatLon = new bool[totalWaypoints];
         uint wpCursor = 0;
         for (int i = 0; i < file.Lanes.Length; i++)
         {
             MaritimeLaneDto dto = file.Lanes[i];
             int fromPacked = MissionDate.TryParseRangeBound(dto.ActiveFrom, false, out MissionDate fromDate) ? fromDate.Packed : 0;
             int toPacked = MissionDate.TryParseRangeBound(dto.ActiveTo, true, out MissionDate toDate) ? toDate.Packed : 0;
+            MaritimeLaneKind laneKind = ParseKind(dto.Kind);
             lanes[i] = new MaritimeLane(
                 LaneId: dto.LaneId,
                 WaypointStart: wpCursor,
                 WaypointCount: (ushort)dto.Waypoints!.Length,
                 MinDepthMeters: dto.MinDepthM,
-                Kind: ParseKind(dto.Kind),
+                Kind: laneKind,
                 DefaultFaction: ParseFaction(dto.Faction),
                 ActiveFromPacked: fromPacked,
                 ActiveToPacked: toPacked,
                 NameHash: Fnv1a64(dto.Id ?? string.Empty));
             vesselCounts[i] = dto.VesselCount > 0 ? dto.VesselCount : 1;
             loops[i] = dto.Loop;
+            originPortIds[i] = dto.OriginPortId;
+            destPortIds[i] = dto.DestPortId;
+            patrolKinds[i] = string.IsNullOrWhiteSpace(dto.PatrolKind)
+                ? DefaultPatrolKind(laneKind, dto.Loop && dto.Waypoints.Length > 2)
+                : ParsePatrolKind(dto.PatrolKind);
+            turnaroundSeconds[i] = dto.TurnaroundSec > 0.0 && double.IsFinite(dto.TurnaroundSec) ? dto.TurnaroundSec : 0.0;
+            factionOverrides[i] = dto.FactionOverride;
             if (dto.VesselIds is { Length: > 0 } rawIds)
             {
                 var cleaned = new string[rawIds.Length];
@@ -382,6 +513,13 @@ public sealed class MaritimeLaneCatalog
             for (int w = 0; w < dto.Waypoints.Length; w++)
             {
                 MaritimeWaypointDto wp = dto.Waypoints[w];
+                if (wp.Lat is double lat && wp.Lon is double lon && double.IsFinite(lat) && double.IsFinite(lon))
+                {
+                    wpLats[wpCursor] = lat;
+                    wpLons[wpCursor] = lon;
+                    wpHasLatLon[wpCursor] = true;
+                }
+
                 waypoints[wpCursor++] = new MaritimeWaypoint(
                     wp.EastM,
                     wp.NorthM,
@@ -390,7 +528,20 @@ public sealed class MaritimeLaneCatalog
             }
         }
 
-        return new MaritimeLaneCatalog(lanes, waypoints, vesselCounts, vesselIds, loops);
+        return new MaritimeLaneCatalog(
+            lanes,
+            waypoints,
+            vesselCounts,
+            vesselIds,
+            loops,
+            originPortIds,
+            destPortIds,
+            patrolKinds,
+            turnaroundSeconds,
+            factionOverrides,
+            wpLats,
+            wpLons,
+            wpHasLatLon);
     }
 
     private static MaritimeLaneKind ParseKind(string? kind) =>
@@ -401,6 +552,28 @@ public sealed class MaritimeLaneCatalog
             "riverbarge" => MaritimeLaneKind.RiverBarge,
             "navalpatrol" => MaritimeLaneKind.NavalPatrol,
             _ => throw new InvalidDataException($"Unknown maritime lane kind '{kind}'."),
+        };
+
+    private static MaritimePatrolKind DefaultPatrolKind(MaritimeLaneKind kind, bool isLoop) => kind switch
+    {
+        MaritimeLaneKind.CoastalConvoy => MaritimePatrolKind.Convoy,
+        MaritimeLaneKind.UBoatPatrol => MaritimePatrolKind.SubmarineZone,
+        MaritimeLaneKind.RiverBarge => MaritimePatrolKind.RiverBarge,
+        MaritimeLaneKind.NavalPatrol => isLoop ? MaritimePatrolKind.PicketLoop : MaritimePatrolKind.Transit,
+        _ => MaritimePatrolKind.Transit,
+    };
+
+    private static MaritimePatrolKind ParsePatrolKind(string? kind) =>
+        (kind ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "transit" => MaritimePatrolKind.Transit,
+            "convoy" => MaritimePatrolKind.Convoy,
+            "picketloop" => MaritimePatrolKind.PicketLoop,
+            "coastalsweep" => MaritimePatrolKind.CoastalSweep,
+            "submarinezone" => MaritimePatrolKind.SubmarineZone,
+            "fishingcircuit" => MaritimePatrolKind.FishingCircuit,
+            "riverbarge" => MaritimePatrolKind.RiverBarge,
+            _ => throw new InvalidDataException($"Unknown maritime patrolKind '{kind}'."),
         };
 
     internal static TrafficFaction ParseFaction(string? faction) =>
@@ -444,6 +617,11 @@ internal sealed class MaritimeLaneDto
     public int VesselCount { get; init; } = 1;
     public string[]? VesselIds { get; init; }
     public bool Loop { get; init; }
+    public uint OriginPortId { get; init; }
+    public uint DestPortId { get; init; }
+    public string? PatrolKind { get; init; }
+    public double TurnaroundSec { get; init; }
+    public bool FactionOverride { get; init; }
     public MaritimeWaypointDto[]? Waypoints { get; init; }
 }
 
@@ -451,6 +629,8 @@ internal sealed class MaritimeWaypointDto
 {
     public double EastM { get; init; }
     public double NorthM { get; init; }
+    public double? Lat { get; init; }
+    public double? Lon { get; init; }
     public double MaxSpeedMs { get; init; }
     public int ChannelWidthM { get; init; }
 }

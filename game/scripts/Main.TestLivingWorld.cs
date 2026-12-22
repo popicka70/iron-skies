@@ -692,6 +692,12 @@ public partial class Main : Node3D
             }
 
             GD.Print($"[living-world-test] rail-and-glbs OK (edges={realRail.EdgeCount}, yards={realRail.YardCount} [fr={frYards}, en={enYards}], trainGlbs={trainGlbs}, vesselGlbs={vesselGlbs})");
+
+            if (!RunSpec0072AmbientTrafficTests(catalogs))
+            {
+                return false;
+            }
+
             GD.Print("living_world=PASS");
             return true;
         }

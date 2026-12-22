@@ -180,6 +180,7 @@ public partial class Main : Node3D
         _aircraft?.ResetCombatFx();
         _fleetContrails?.ResetState();
         _aircraftVisibility?.ResetState();
+        ResetLivingWorldTrafficForFlight();
         if (_replaying && _replayData is not null)
         {
             ResetReplayFlight();
@@ -881,6 +882,7 @@ public partial class Main : Node3D
         _combat.RenderOrigin = _renderOrigin;
         _combat.Bind(_sim, fighters);
         BindGunners();
+        SeedLivingWorldTrafficForFlight(ctx.East, ctx.North, ctx.Airborne);
         if (_gunnerTest)
         {
             // The scripted fighter attack starts 6 o'clock high on the box (spec 0011 S2b

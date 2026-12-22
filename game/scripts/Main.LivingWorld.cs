@@ -16,7 +16,7 @@ namespace IronSkies.Game;
 
 public partial class Main : Node3D
 {
-    private const double LivingWorldActiveRadiusM = 150_000.0;
+    private const double LivingWorldActiveRadiusM = 300_000.0;
     private const double LivingWorldSubStepSec = 0.1; // 10 Hz for maritime, hazards, traffic
     private const int MaxLivingWorldTargets = 64;
     private const int MaxLivingWorldAaaEvents = 64;
@@ -28,6 +28,7 @@ public partial class Main : Node3D
     private double _livingWorldAccumSec;
     private double _livingWorldSimTimeSec;
     private double _livingWorldVisualAccumSec;
+    private long _lwPlayerForwardedImpactSeq;
 
     private LivingWorldCatalogs? _lwCatalogs;
     private WorldTrafficDirector? _trafficDirector;
@@ -90,6 +91,8 @@ public partial class Main : Node3D
         || _detonationShowcaseDir is not null
         || _bridgeDamVisualProof
         || _perfBox
+        || _allocProbe
+        || _benchmarkMode
         || _globeReplayCheckTicks > 0;
 
     private void BuildLivingWorld()
@@ -131,8 +134,8 @@ public partial class Main : Node3D
         _railState = new RailNetworkState();
 
         // 2. Road/train/water sims.
-        _groundVehicles = new GroundVehicleSim(catalogs.Vehicles, Array.Empty<RoadEdgeSpan>(), maxVehicles: 256);
-        _trains = new TrainConsistSim(catalogs.Vehicles, _railGraph, maxConsists: 24);
+        _groundVehicles = new GroundVehicleSim(catalogs.Vehicles, Array.Empty<RoadEdgeSpan>(), maxVehicles: 512);
+        _trains = new TrainConsistSim(catalogs.Vehicles, _railGraph, maxConsists: 32);
         _navWaterQuery = new NavigableWaterQuery(_heightmap, _waterMask);
         ResetMaritimeTrafficState();
         ResetLivingWorldTrainBubbleState();
@@ -142,7 +145,7 @@ public partial class Main : Node3D
             0x4C57_1944_0068UL ^ (ulong)(uint)date.Packed,
             date,
             density,
-            maxActors: 512,
+            maxActors: 2048,
             tickRateHz: 240,
             maritimeLanes: catalogs.MaritimeLanes);
         SeedTrafficActorsFromCatalogs(catalogs, date, isContinental);
@@ -330,7 +333,11 @@ public partial class Main : Node3D
         AddChild(_railDamageVisual);
         _railDamageVisual.Initialize();
 
-        _groundVehicleRenderer = new GroundVehicleRenderer { Name = "GroundVehicleRenderer" };
+        _groundVehicleRenderer = new GroundVehicleRenderer
+        {
+            Name = "GroundVehicleRenderer",
+            Globe = _renderOrigin.Globe,
+        };
         AddChild(_groundVehicleRenderer);
         _groundVehicleRenderer.Initialize();
 
@@ -423,6 +430,7 @@ public partial class Main : Node3D
         _aaaModel?.ApplyBlastDamage(localPos, radiusM, explosiveKg);
         _groundVehicles?.ApplyBlast(localPos, radiusM, explosiveKg);
         _trains?.ApplyBlast(localPos, radiusM, explosiveKg, _heightmap);
+        ApplyBlastToLivingWorldAir(localPos, radiusM, explosiveKg);
 
         for (int v = 0; v < _vessels.Count; v++)
         {
@@ -492,6 +500,7 @@ public partial class Main : Node3D
         {
             _trains.StepFrom240Hz(_heightmap, _heightmap as IWaterSurfaceProvider, _railState, _sessionDestructionState);
         }
+        ForwardLivingWorldGunProjectiles();
 
         _livingWorldAccumSec += dt;
         if (_livingWorldAccumSec < LivingWorldSubStepSec - 1e-9)
@@ -502,7 +511,9 @@ public partial class Main : Node3D
         double stepDt = _livingWorldAccumSec;
         _livingWorldAccumSec = Math.Max(0.0, _livingWorldAccumSec - LivingWorldSubStepSec);
 
-        // 1. Traffic director (always theatre-local ENU even under --globe).
+        // 1. Advance external macro planners (0 B/tick), then tick director (always theatre-local ENU even under --globe).
+        StepLivingWorldRoadMacro(stepDt);
+        StepLivingWorldAirMacro(stepDt);
         if (_trafficDirector is not null)
         {
             Vec3 pPos = ResolveLivingWorldPlayerFocusLocal();
@@ -510,18 +521,8 @@ public partial class Main : Node3D
             _trafficDirector.Tick((uint)_tick, stepDt, _trafficFocusScratch);
         }
 
-        // 2. Dynamic Tier-0 maritime bubble + autopilot cruising & moored berths, plus train bubble.
+        // 2. Step promoted Tier-0 maritime vessels (bubble sync runs at 20 Hz in UpdateLivingWorldVisuals).
         StepLivingWorldMaritimeVessels(stepDt);
-        if (!IsStagedTrainShowcase())
-        {
-            _trainBubbleSyncAccumSec += stepDt;
-            if (_trainBubbleSyncAccumSec >= TrainBubbleSyncIntervalSec)
-            {
-                _trainBubbleSyncAccumSec = 0.0;
-                Vec3 trainFocus = ResolveLivingWorldPlayerFocusLocal();
-                SyncLivingWorldTrainBubble(trainFocus.X, trainFocus.Y, force: false);
-            }
-        }
 
         // 3. Collect airborne targets for AAA & strategic blast impulses (zero alloc).
         int targetCount = CollectLivingWorldAirTargets();
@@ -679,7 +680,7 @@ public partial class Main : Node3D
             n++;
         }
 
-        return n;
+        return AppendLivingWorldAirAaaTargets(n);
     }
 
     private void ApplyAaaDamageEvent(in AaaAirframeDamageEvent evt)
@@ -728,7 +729,9 @@ public partial class Main : Node3D
             if (cursor == index) return _enemies[i].Sim;
             cursor++;
         }
-        return null;
+        return TryResolveLivingWorldAirByTargetIndex(index, cursor, out AircraftSimulator? lwAirSim)
+            ? lwAirSim
+            : null;
     }
 
     private void NotifyFormationFlakThreat(Vec3 burstPos)
@@ -843,12 +846,16 @@ public partial class Main : Node3D
             return;
         }
 
+        double visualStepDt = _livingWorldVisualAccumSec;
         _livingWorldVisualAccumSec = 0.0;
 
+        Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
+        EnsureLivingWorldRoadAndRailSeeded(focus.X, focus.Y);
+        EnsureLivingWorldMaritimeSeeded(focus.X, focus.Y);
+        SyncLivingWorldRoadBubble(focus.X, focus.Y, force: false);
         if (!IsStagedTrainShowcase())
         {
-            Vec3 trainFocus = ResolveLivingWorldPlayerFocusLocal();
-            SyncLivingWorldTrainBubble(trainFocus.X, trainFocus.Y, force: false);
+            SyncLivingWorldTrainBubble(focus.X, focus.Y, force: false);
         }
 
         if (_railDamageVisual is not null && _railGraph is not null && _railState is not null)
@@ -858,9 +865,10 @@ public partial class Main : Node3D
 
         if (_maritimeVesselRenderer is not null && !IsStagedMaritimeShowcase())
         {
-            Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
             SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: false);
         }
+
+        SyncLivingWorldAirBubblePeriodic(visualStepDt, focus.X, focus.Y);
 
         if (_aaaSiteRenderer is not null && _aaaModel is not null && _lwCatalogs is not null)
         {
@@ -948,5 +956,178 @@ public partial class Main : Node3D
         double de = e - ce;
         double dn = n - cn;
         return de * de + dn * dn <= radiusM * radiusM;
+    }
+
+    /// <summary>Resets all 300 km singleplayer ambient traffic zones on flight reset.</summary>
+    private void ResetLivingWorldTrafficForFlight()
+    {
+        _lwPlayerForwardedImpactSeq = 0;
+        if (!_livingWorldEnabled || _lwCatalogs is null)
+        {
+            return;
+        }
+
+        ResetLivingWorldRoadZone();
+        ResetLivingWorldMaritimeZone();
+        ResetLivingWorldAirTraffic();
+
+        bool hasStaged = IsStagedRoadShowcase() || IsStagedTrainShowcase() || IsStagedMaritimeShowcase();
+        if (!hasStaged)
+        {
+            MissionDate date = ResolveMissionDate() ?? new MissionDate(1944, 6, 20);
+            _trafficDirector = new WorldTrafficDirector(
+                0x4C57_1944_0068UL ^ (ulong)(uint)date.Packed,
+                date,
+                GameSettings.TrafficDensity,
+                maxActors: 2048,
+                tickRateHz: 240,
+                maritimeLanes: _lwCatalogs.MaritimeLanes);
+        }
+    }
+
+    /// <summary>
+    /// Seeds all 300 km road/rail/maritime/air zones around resolved player spawn and prewarms
+    /// visual batches before <see cref="CompactHeapForFlight"/> runs.
+    /// </summary>
+    private void SeedLivingWorldTrafficForFlight(double spawnEastM, double spawnNorthM, bool airborne)
+    {
+        if (!_livingWorldEnabled || _lwCatalogs is null || _sim is null
+            || GameSettings.TrafficDensity == TrafficDensityPreset.Off)
+        {
+            return;
+        }
+
+        Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
+        double focusE = double.IsFinite(focus.X) ? focus.X : spawnEastM;
+        double focusN = double.IsFinite(focus.Y) ? focus.Y : spawnNorthM;
+
+        bool playerStartedOnGround = !airborne;
+        int playerAirfieldIndex = -1;
+        if (playerStartedOnGround && Airfield.RegisteredAirfields.Length > 0)
+        {
+            int nearestAf = Airfield.RegisteredSpatialIndex.ClosestAirfieldIndexFlat(focusE, focusN);
+            if ((uint)nearestAf < (uint)Airfield.RegisteredAirfields.Length)
+            {
+                AirfieldPlacementSpec af = Airfield.RegisteredAirfields[nearestAf];
+                double dE = focusE - af.CenterEast;
+                double dN = focusN - af.CenterNorth;
+                if (dE * dE + dN * dN <= 2_000.0 * 2_000.0)
+                {
+                    playerAirfieldIndex = nearestAf;
+                }
+            }
+        }
+
+        EnsureLivingWorldRoadAndRailSeeded(focusE, focusN);
+        EnsureLivingWorldMaritimeSeeded(focusE, focusN);
+        SeedLivingWorldAirTrafficAfterSpawn(focusE, focusN, playerStartedOnGround, playerAirfieldIndex);
+        WarmLivingWorldAirTrafficVisuals();
+
+        if (_trafficDirector is not null)
+        {
+            _trafficFocusScratch[0] = new TrafficPlayerFocus(focusE, focusN, focus.Z);
+            _trafficDirector.Tick((uint)_tick, 0.0, _trafficFocusScratch);
+        }
+
+        SyncLivingWorldRoadBubble(focusE, focusN, force: true);
+        if (!IsStagedTrainShowcase())
+        {
+            SyncLivingWorldTrainBubble(focusE, focusN, force: true);
+        }
+        if (!IsStagedMaritimeShowcase())
+        {
+            SyncLivingWorldMaritimeBubble(focusE, focusN, force: true);
+        }
+        WireLivingWorldAirDamageTargets();
+    }
+
+    private void ForwardLivingWorldGunProjectiles()
+    {
+        if (!_livingWorldEnabled || _sim is null)
+        {
+            return;
+        }
+
+        bool hasTargets = (_groundVehicles is { Count: > 0 }) || (_trains is { Count: > 0 });
+        if (!hasTargets)
+        {
+            _lwPlayerForwardedImpactSeq = _sim.Weapons.ImpactEventTotal;
+            return;
+        }
+
+        ForwardSimWeaponsToGroundAndRail(_sim.Weapons, ref _lwPlayerForwardedImpactSeq, includeImpacts: true);
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            WeaponSystem ew = _enemies[i].Sim.Weapons;
+            if (ew.Projectiles.Count > 0)
+            {
+                long unused = ew.ImpactEventTotal;
+                ForwardSimWeaponsToGroundAndRail(ew, ref unused, includeImpacts: false);
+            }
+        }
+        for (int i = 0; i < _wingmen.Count; i++)
+        {
+            WeaponSystem ww = _wingmen[i].Sim.Weapons;
+            if (ww.Projectiles.Count > 0)
+            {
+                long unused = ww.ImpactEventTotal;
+                ForwardSimWeaponsToGroundAndRail(ww, ref unused, includeImpacts: false);
+            }
+        }
+    }
+
+    private void ForwardSimWeaponsToGroundAndRail(WeaponSystem weapons, ref long lastImpactSeq, bool includeImpacts)
+    {
+        IReadOnlyList<Projectile> projectiles = weapons.Projectiles;
+        for (int i = 0; i < projectiles.Count; i++)
+        {
+            Projectile p = projectiles[i];
+            if (!p.Alive)
+            {
+                continue;
+            }
+
+            Vec3 segEnd = p.Position;
+            Vec3 segStart = segEnd - p.Velocity * PhysicsDt;
+            int hits = ForwardProjectileHitsToGroundAndRail(
+                segStart, segEnd, p.CaliberMm, p.PenetrationMmRha, p.Kind,
+                p.Damage, p.ExplosiveMassKg, p.Incendiary);
+            if (hits > 0)
+            {
+                p.Alive = false;
+            }
+        }
+
+        if (!includeImpacts)
+        {
+            return;
+        }
+
+        long total = weapons.ImpactEventTotal;
+        if (lastImpactSeq > total)
+        {
+            lastImpactSeq = total;
+        }
+        long oldest = total - weapons.ImpactEventCount;
+        if (lastImpactSeq < oldest)
+        {
+            lastImpactSeq = oldest;
+        }
+        while (lastImpactSeq < total)
+        {
+            if (weapons.TryGetImpactEvent(lastImpactSeq, out ProjectileImpactEvent imp)
+                && imp.Kind == ProjectileImpactKind.Ground)
+            {
+                Vec3 segEnd = imp.Position;
+                Vec3 segStart = segEnd - imp.Velocity * PhysicsDt;
+                double pen = imp.CaliberMm >= 20.0 ? 15.0 : (imp.CaliberMm >= 12.7 ? 18.0 : 8.0);
+                AmmunitionKind kind = imp.Explosive ? AmmunitionKind.HighExplosive : AmmunitionKind.Ball;
+                double dmg = imp.CaliberMm >= 30.0 ? 22.0 : (imp.CaliberMm >= 20.0 ? 12.0 : (imp.CaliberMm >= 12.7 ? 5.0 : 2.0));
+                double heKg = imp.Explosive ? (imp.CaliberMm >= 30.0 ? 0.075 : 0.012) : 0.0;
+                ForwardProjectileHitsToGroundAndRail(
+                    segStart, segEnd, imp.CaliberMm, pen, kind, dmg, heKg, imp.Explosive);
+            }
+            lastImpactSeq++;
+        }
     }
 }
