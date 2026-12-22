@@ -17,6 +17,11 @@ internal sealed class RailBedReport
     public int RibbonVertices;
     public double BuildMs;
     public double SlowestLineMs;
+    /// <summary>Height above the finest terrain, bridge decks left out.</summary>
+    public readonly List<double> Clearances = new();
+    public double HighestM;
+    public double HighestEast;
+    public double HighestNorth;
     public double WorstBuriedM;
     public double WorstEast;
     public double WorstNorth;
@@ -82,7 +87,7 @@ public sealed partial class StructureStreamer
                 {
                     report.BridgeSamples++;
                     MeasureTriangle(bridges.Vertices[v], bridges.Vertices[v + 1], bridges.Vertices[v + 2],
-                        frame, renderedTerrain, report);
+                        frame, renderedTerrain, report, onBridge: true);
                 }
             }
 
@@ -90,13 +95,13 @@ public sealed partial class StructureStreamer
             for (int v = 0; v + 2 < roads.Count; v += 3)
             {
                 MeasureTriangle(roads.Vertices[v], roads.Vertices[v + 1], roads.Vertices[v + 2],
-                    frame, renderedTerrain, report);
+                    frame, renderedTerrain, report, onBridge: false);
             }
         }
     }
 
     private static void MeasureTriangle(Vector3 a, Vector3 b, Vector3 c, in StructureNetwork.Frame frame,
-        Func<double, double, int, double> renderedTerrain, RailBedReport report)
+        Func<double, double, int, double> renderedTerrain, RailBedReport report, bool onBridge)
     {
         float longest = Math.Max(a.DistanceTo(b), Math.Max(b.DistanceTo(c), c.DistanceTo(a)));
         int n = Math.Clamp((int)Math.Ceiling(longest / 2.0f), 2, 160);
@@ -114,6 +119,15 @@ public sealed partial class StructureStreamer
                 if (depth > 0.0)
                 {
                     report.Buried[k]++;
+                }
+
+                if (k == 0 && !onBridge)
+                {
+                    report.Clearances.Add(-depth);
+                    if (-depth > report.HighestM)
+                    {
+                        (report.HighestM, report.HighestEast, report.HighestNorth) = (-depth, e, no);
+                    }
                 }
 
                 if (k == 0 && depth > report.WorstBuriedM)

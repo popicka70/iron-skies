@@ -48,16 +48,29 @@ ramps and bridge ends use the same surface.
 | France, near cells / far blocks | 16.6 % / 16.0 % | 0.01 % / 0.03 % |
 | England, near cells / far blocks | 21.3 % / 21.7 % | 0.00 % / 0.01 % |
 
+Three more globe places and the flat map also pass. The median road surface is 0.11 m above the drawn
+ground. About 1 % stands metres higher, as before: beside waterways the terrain *mesh* is cut up to
+6 m below the real ground (`WaterwayData.MaxBankShoulder`) so banks do not poke through the water.
+Roads keep the real ground height there, or quayside roads would be under water.
+
 Cost over London at 1080p High (two runs each): frame p50 5.70 to 5.79 ms, p99 9.0 to 9.15 ms; road
 vertices up 1.5-2 times; a cell commits about 22 ms later, inside the same per-frame budget.
 `--rail-bed-check` now measures roads, far blocks, height above ground and build time as well.
+
+Two tests failed at random in the gate and were made stable without touching their limits:
+`LearnedPilotTests` runs in a non-parallel collection, and the store detonation test uses
+`AllocationProbe`.
 
 ## Remaining work
 
 - [ ] A *dead* engine still uses the plain 0.12 coefficient without the friction limit, so at high
   speed it drags more than an idling one. Changing it moves the engine-out validation figures.
 - [ ] The displayed rpm follows the throttle only; a real governor would hold rpm in a dive.
-- [ ] Convoy showcase vehicles are placed off the roads and at raw ground height.
+- [ ] Convoy vehicles stand at raw ground height (`GroundVehicleSim.SampleDeckOrGround`), not on the
+  road surface, so their wheels can be slightly sunk; in showcase clip 03 several stand off the road.
+- [ ] Where a road crosses a stream without a mapped bridge it still dips below the water (at most
+  0.1 % of the road surface in the places measured).
+- [ ] Some roads have short holes in the line data, for example 25 m near 4475, -4915.
 
 ## Changelog
 

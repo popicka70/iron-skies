@@ -64,12 +64,16 @@ public partial class Main : Node3D
                         $" step{RailBedReport.TerrainSteps[k]}={100.0 * report.Buried[k] / report.Samples:F2}%/p99={p99:F2}m"));
                 }
 
+                report.Clearances.Sort();
+                double above(double share) => report.Clearances.Count == 0
+                    ? 0.0
+                    : report.Clearances[(int)((report.Clearances.Count - 1) * share)];
                 (double gapP99, double gapMax, int wheels) = block || roads ? (0.0, 0.0, 0) : MeasureWheelGap(e, n, report);
                 bool ok = report.Buried[0] <= report.Samples * RailBedMaxBuriedShare
                     && gapP99 <= RailBedMaxWheelGapM;
                 pass &= ok;
                 GD.Print(FormattableString.Invariant(
-                    $"[rail-bed] {(ok ? "ok" : "BAD")} {name} {(block ? "block" : "cell")} cells={report.Cells} samples={report.Samples} vertices={report.RibbonVertices} bridgeTris={report.BridgeSamples} buried:{line} floatP99={-report.Depths[0][(int)(report.Depths[0].Count * 0.01)]:F2}m build={report.BuildMs:F0}ms slowestLine={report.SlowestLineMs:F2}ms worst={report.WorstBuriedM:F2}m@{report.WorstEast:F0},{report.WorstNorth:F0} wheelGap p99={gapP99:F2}m max={gapMax:F2}m n={wheels}"));
+                    $"[rail-bed] {(ok ? "ok" : "BAD")} {name} {(block ? "block" : "cell")} cells={report.Cells} samples={report.Samples} vertices={report.RibbonVertices} bridgeTris={report.BridgeSamples} buried:{line} above: p50={above(0.5):F2}m p99={above(0.99):F2}m max={report.HighestM:F2}m@{report.HighestEast:F0},{report.HighestNorth:F0} build={report.BuildMs:F0}ms slowestLine={report.SlowestLineMs:F2}ms worst={report.WorstBuriedM:F2}m@{report.WorstEast:F0},{report.WorstNorth:F0} wheelGap p99={gapP99:F2}m max={gapMax:F2}m n={wheels}"));
             }
         }
 
