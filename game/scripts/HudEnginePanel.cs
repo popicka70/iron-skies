@@ -21,6 +21,7 @@ public sealed partial class HudEnginePanel : Control
     private const float MarginPx = 18.0f;
 
     private Color _bgColor = new(0.03f, 0.045f, 0.055f, 0.80f);
+    private Color _warnStripBgColor = new(0.05f, 0.06f, 0.07f, 0.92f);
     private Color _cellBgColor = new(0.055f, 0.075f, 0.09f, 0.85f);
     private Color _borderColor = new(0.26f, 0.36f, 0.33f, 0.90f);
     private Color _dividerColor = new(0.20f, 0.28f, 0.26f, 0.65f);
@@ -57,6 +58,7 @@ public sealed partial class HudEnginePanel : Control
     private HudEngineGaugeModel? _model;
     private Font _font = null!;
     private readonly StringBuilder _sb = new(64);
+    private readonly StringBuilder _sb2 = new(64);
     private EngineRowCache[] _engineRows = Array.Empty<EngineRowCache>();
 
     private bool _hasSnapshot;
@@ -111,7 +113,8 @@ public sealed partial class HudEnginePanel : Control
     private int _qAlertCode = int.MinValue;
     private int _qBandCode = int.MinValue;
     private int _qDamageTagMask = int.MinValue;
-    private string _damageStripText = "";
+    private string _damageStripLine1 = "";
+    private string _damageStripLine2 = "";
 
     private float _cachedScale = -1.0f;
     private Vector2 _cachedViewport = new(-1.0f, -1.0f);
@@ -409,7 +412,7 @@ public sealed partial class HudEnginePanel : Control
         if (damageMask != _qDamageTagMask)
         {
             _qDamageTagMask = damageMask;
-            _damageStripText = FormatDamageTagStrip(damageMask);
+            FormatDamageTagStrip(damageMask);
             dirty = true;
         }
 
@@ -466,6 +469,7 @@ public sealed partial class HudEnginePanel : Control
         float borderAlpha = (float)AccessibilityModel.ComputeBorderAlpha(0.90, highContrast);
 
         _bgColor = UiAccessibility.ToColor(p.PanelBackground, bgAlpha);
+        _warnStripBgColor = new Color(0.05f, 0.06f, 0.07f, highContrast ? 0.97f : 0.92f);
         _cellBgColor = highContrast
             ? new Color(0.025f, 0.035f, 0.045f, cellAlpha)
             : new Color(0.055f, 0.075f, 0.09f, cellAlpha);
@@ -507,12 +511,20 @@ public sealed partial class HudEnginePanel : Control
         HudEngineGaugeModel m = _model;
         float height = Size.Y;
 
-        if (_damageStripText.Length > 0)
+        if (_damageStripLine1.Length > 0)
         {
-            DrawRect(new Rect2(0.0f, -20.0f, PanelWidth, 17.0f), _bgColor);
-            DrawRect(new Rect2(0.5f, -19.5f, PanelWidth - 1.0f, 16.0f), _dangerColor, filled: false, width: 1.0f);
-            DrawString(_font, new Vector2(6.0f, -7.5f), _damageStripText,
+            bool twoLines = _damageStripLine2.Length > 0;
+            float stripH = twoLines ? 30.0f : 17.0f;
+            float topY = -(stripH + 3.0f);
+            DrawRect(new Rect2(0.0f, topY, PanelWidth, stripH), _warnStripBgColor);
+            DrawRect(new Rect2(0.5f, topY + 0.5f, PanelWidth - 1.0f, stripH - 1.0f), _dangerColor, filled: false, width: 1.0f);
+            DrawString(_font, new Vector2(6.0f, topY + 12.5f), _damageStripLine1,
                 HorizontalAlignment.Left, PanelWidth - 12.0f, 9, _dangerColor);
+            if (twoLines)
+            {
+                DrawString(_font, new Vector2(6.0f, topY + 25.5f), _damageStripLine2,
+                    HorizontalAlignment.Left, PanelWidth - 12.0f, 9, _dangerColor);
+            }
         }
 
         // Background card & perimeter border
@@ -980,7 +992,8 @@ public sealed partial class HudEnginePanel : Control
         _qAlertCode = int.MinValue;
         _qBandCode = int.MinValue;
         _qDamageTagMask = int.MinValue;
-        _damageStripText = "";
+        _damageStripLine1 = "";
+        _damageStripLine2 = "";
     }
 
     private const uint WingTailLossMask =
@@ -1023,16 +1036,37 @@ public sealed partial class HudEnginePanel : Control
         return mask;
     }
 
-    private string FormatDamageTagStrip(int mask)
+    private void FormatDamageTagStrip(int mask)
     {
-        if (mask == 0) return "";
+        if (mask == 0) { _damageStripLine1 = ""; _damageStripLine2 = ""; return; }
         _sb.Clear();
-        void Add(int bit, string label) { if ((mask & (1 << bit)) != 0) { if (_sb.Length > 0) _sb.Append("  "); _sb.Append(label); } }
-        Add(1, "ENG FIRE"); Add(0, "FIRE"); Add(2, "FUEL LEAK"); Add(3, "FUEL EMPTY");
-        Add(5, "OIL LOSS"); Add(4, "COOLANT LOSS"); Add(6, "OVERHEAT"); Add(15, "WING/TAIL LOSS");
-        Add(7, "ELEC FAIL"); Add(8, "HYD FAIL"); Add(9, "INST FAIL"); Add(10, "RADIO OUT");
-        Add(11, "GUNS JAM"); Add(12, "CABLE DMG"); Add(13, "ENG CONTROLS"); Add(14, "FUEL XFER");
-        return _sb.ToString();
+        _sb2.Clear();
+        float maxW = PanelWidth - 20.0f;
+        float sepW = _font is not null ? _font.GetStringSize("  ", HorizontalAlignment.Left, -1, 9).X : 6.0f;
+        float w1 = 0.0f;
+        bool onLine2 = false;
+        void AddLabel(string label)
+        {
+            float lw = _font is not null ? _font.GetStringSize(label, HorizontalAlignment.Left, -1, 9).X : label.Length * 5.6f;
+            if (!onLine2)
+            {
+                if (_sb.Length > 0 && w1 + sepW + lw > maxW) onLine2 = true;
+                else { if (_sb.Length > 0) { _sb.Append("  "); w1 += sepW; } _sb.Append(label); w1 += lw; return; }
+            }
+            if (_sb2.Length > 0) _sb2.Append("  ");
+            _sb2.Append(label);
+        }
+        void Add(int bit, string label) { if ((mask & (1 << bit)) != 0) AddLabel(label); }
+        int fire = mask & 3;
+        if (fire == 3) AddLabel("ENG/FUEL FIRE");
+        else if (fire == 2) AddLabel("ENG FIRE");
+        else if (fire == 1) AddLabel("FIRE");
+        Add(2, "FUEL LEAK"); Add(3, "FUEL EMPTY"); Add(5, "OIL LOSS"); Add(4, "COOLANT LOSS");
+        Add(6, "OVERHEAT"); Add(15, "WING/TAIL LOSS"); Add(7, "ELEC FAIL"); Add(8, "HYD FAIL");
+        Add(9, "INST FAIL"); Add(10, "RADIO OUT"); Add(11, "GUNS JAM"); Add(12, "CABLE DMG");
+        Add(13, "ENG CONTROLS"); Add(14, "FUEL XFER");
+        _damageStripLine1 = _sb.ToString();
+        _damageStripLine2 = _sb2.ToString();
     }
 
     private string LookupPercent(int pct) =>

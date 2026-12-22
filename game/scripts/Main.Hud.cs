@@ -261,16 +261,47 @@ public partial class Main : Node3D
 
             DamageModel damage = _sim.Damage;
             AirframeDamageState af = _sim.AirframeDamage;
+            double engineScale = damage.EnginePowerScale;
+            double controlScale = damage.ControlScale;
+            if (!af.IsIntact)
+            {
+                double maxZoneFire = System.Math.Max(
+                    af.ZoneFire(0), System.Math.Max(af.ZoneFire(1), af.ZoneFire(2)));
+                double engSum = 0.0;
+                int engCount = _sim.EngineCount;
+                for (int e = 0; e < engCount; e++)
+                {
+                    if (_sim.EngineFailedAt(e))
+                    {
+                        continue;
+                    }
+                    double engInt = af.EngineIntegrityAt(e);
+                    double fluid = System.Math.Min(af.EngineCoolantAt(e), af.EngineOilAt(e));
+                    double firePen = af.EngineFireIntensity(e) * 0.25 + maxZoneFire * 0.15;
+                    engSum += System.Math.Clamp(
+                        System.Math.Min(engInt, 0.35 + 0.65 * fluid) - firePen, 0.0, 1.0);
+                }
+                engineScale = engCount > 0 ? engSum / engCount : engineScale;
+
+                double ctrlAvg = (af.SurfaceEffectiveness(AirframePartId.AileronL)
+                    + af.SurfaceEffectiveness(AirframePartId.AileronR)
+                    + af.SurfaceEffectiveness(AirframePartId.ElevatorL)
+                    + af.SurfaceEffectiveness(AirframePartId.ElevatorR)
+                    + af.SurfaceEffectiveness(AirframePartId.Rudder)) * 0.2;
+                if (af.IsEquipmentFailed(EquipmentFailureFlags.ControlCables)) ctrlAvg *= 0.70;
+                if (af.IsEquipmentFailed(EquipmentFailureFlags.Hydraulics)) ctrlAvg *= 0.85;
+                controlScale = System.Math.Clamp(ctrlAvg, 0.0, 1.0);
+            }
             double activeFuelLeakKgS = af.IsIntact
                 ? (_sim.State.FuelKg > 0.0 ? damage.FuelLeakKgPerSecond : 0.0)
                 : af.EffectiveFuelLeakKgPerSecond(_sim.State.FuelKg);
-            if (damage.EnginePowerScale < 0.99 || damage.ControlScale < 0.99
+            if (engineScale < 0.99 || controlScale < 0.99
                 || activeFuelLeakKgS > 0.0)
             {
                 _hudText.Append("Damage    Engine ");
-                AppendNumber(_hudText, damage.EnginePowerScale * 100.0, "F0");
+                AppendNumber(_hudText, engineScale * 100.0, "F0");
                 _hudText.Append("%   Controls ");
-                AppendNumber(_hudText, damage.ControlScale * 100.0, "F0");
+                AppendNumber(_hudText, controlScale * 100.0, "F0");
                 _hudText.Append('%');
                 if (activeFuelLeakKgS > 0.0)
                 {
@@ -330,8 +361,9 @@ public partial class Main : Node3D
             {
                 _hudText.Append("Status    ");
                 if (damage.EngineSeized) _hudText.Append("ENGINE SEIZED   ");
-                if (engFire) _hudText.Append("ENG FIRE   ");
-                if (zoneFire) _hudText.Append("FIRE   ");
+                if (engFire && zoneFire) _hudText.Append("ENG/FUEL FIRE   ");
+                else if (engFire) _hudText.Append("ENG FIRE   ");
+                else if (zoneFire) _hudText.Append("FIRE   ");
                 if (activeFuelLeakKgS > 0.0) _hudText.Append("FUEL LEAK   ");
                 if (fuelEmpty) _hudText.Append("FUEL EMPTY   ");
                 if (coolantLoss) _hudText.Append("COOLANT LOSS   ");

@@ -12,6 +12,7 @@ namespace IronSkies.Game;
 public sealed partial class CockpitPanel : Control
 {
     private Color _panelColor = new(0.02f, 0.03f, 0.035f, 0.65f);
+    private Color _warnBarBgColor = new(0.04f, 0.05f, 0.06f, 0.92f);
     private Color _dialColor = new(0.04f, 0.05f, 0.055f, 0.92f);
     private Color _tickColor = new(0.75f, 0.80f, 0.72f);
     private Color _needleColor = new(0.98f, 0.85f, 0.35f);
@@ -24,7 +25,7 @@ public sealed partial class CockpitPanel : Control
 
     private AircraftSimulator? _sim;
     private Font _font = null!;
-    private bool _hasFrozenInstruments;
+    private bool _hasValidSnapshot;
     private double _frozenSpeedMph;
     private double _frozenAltitudeFt;
     private double _frozenAltModFt;
@@ -44,7 +45,7 @@ public sealed partial class CockpitPanel : Control
     public void Bind(AircraftSimulator sim)
     {
         _sim = sim;
-        _hasFrozenInstruments = false;
+        _hasValidSnapshot = false;
         _cachedWarnMask = int.MinValue;
         _cachedWarnText = "";
     }
@@ -62,6 +63,7 @@ public sealed partial class CockpitPanel : Control
         AccessibilityPalette p = AccessibilityModel.PaletteFor(mode);
         float bgAlpha = (float)AccessibilityModel.ComputeBackdropAlpha(0.65, highContrast);
         _panelColor = UiAccessibility.ToColor(p.PanelBackground, bgAlpha);
+        _warnBarBgColor = new Color(0.04f, 0.05f, 0.06f, highContrast ? 0.97f : 0.92f);
         _dialColor = new Color(0.03f, 0.04f, 0.05f, highContrast ? 0.98f : 0.92f);
         _tickColor = highContrast ? new Color(0.92f, 0.95f, 0.92f) : UiAccessibility.ToColor(p.TextMuted, 0.92f);
         _needleColor = UiAccessibility.ToColor(p.TargetReticle);
@@ -113,9 +115,9 @@ public sealed partial class CockpitPanel : Control
 
         if (instFailed)
         {
-            if (!_hasFrozenInstruments)
+            if (!_hasValidSnapshot)
             {
-                _hasFrozenInstruments = true;
+                _hasValidSnapshot = true;
                 _frozenSpeedMph = speedMph;
                 _frozenAltitudeFt = altitudeFt;
                 _frozenAltModFt = altModFt;
@@ -130,7 +132,7 @@ public sealed partial class CockpitPanel : Control
         }
         else
         {
-            _hasFrozenInstruments = false;
+            _hasValidSnapshot = true;
             _frozenSpeedMph = speedMph;
             _frozenAltitudeFt = altitudeFt;
             _frozenAltModFt = altModFt;
@@ -195,7 +197,7 @@ public sealed partial class CockpitPanel : Control
         }
         if (_cachedWarnText.Length > 0)
         {
-            DrawRect(new Rect2(origin.X, origin.Y - 22.0f, width, 20.0f), _panelColor);
+            DrawRect(new Rect2(origin.X, origin.Y - 22.0f, width, 20.0f), _warnBarBgColor);
             DrawRect(new Rect2(origin.X + 0.5f, origin.Y - 21.5f, width - 1.0f, 19.0f), _warnColor, filled: false, width: 1.0f);
             DrawString(_font, origin + new Vector2(10.0f, -8.0f), _cachedWarnText,
                 HorizontalAlignment.Center, width - 20.0f, 11, _warnColor);
@@ -230,8 +232,13 @@ public sealed partial class CockpitPanel : Control
     {
         if (mask == 0) return "";
         var parts = new System.Text.StringBuilder(96);
-        void Add(int bit, string label) { if ((mask & (1 << bit)) != 0) { if (parts.Length > 0) parts.Append("   "); parts.Append(label); } }
-        Add(8, "ENG FIRE"); Add(9, "FIRE"); Add(10, "FUEL LEAK"); Add(11, "FUEL EMPTY");
+        void AddLabel(string label) { if (parts.Length > 0) parts.Append("   "); parts.Append(label); }
+        void Add(int bit, string label) { if ((mask & (1 << bit)) != 0) AddLabel(label); }
+        int fire = (mask >> 8) & 3;
+        if (fire == 3) AddLabel("ENG/FUEL FIRE");
+        else if (fire == 1) AddLabel("ENG FIRE");
+        else if (fire == 2) AddLabel("FIRE");
+        Add(10, "FUEL LEAK"); Add(11, "FUEL EMPTY");
         Add(0, "INST FAIL"); Add(1, "ELEC FAIL"); Add(2, "HYD FAIL"); Add(3, "RADIO OUT");
         Add(4, "GUNS JAM"); Add(5, "CABLE DMG"); Add(6, "ENG CONTROLS"); Add(7, "FUEL XFER");
         return parts.ToString();

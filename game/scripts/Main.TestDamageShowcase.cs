@@ -85,11 +85,12 @@ public partial class Main : Node3D
             ResetShowcasePose(ShowcaseCruiseSpeedMs, 1.0);
 
             var rng = new DeterministicRandom(0x0071_F0E1UL);
+            // Zone 1 = FuelTankWingL; keep tank 0 intact so pale wing fuel mist, white belly glycol steam,
+            // and thick dark nose-cowl oil smoke stay visually separated.
             _sim.AirframeDamage.PunctureTank(1, 22.0, selfSealing: false, incendiary: false, ref rng);
-            _sim.AirframeDamage.PunctureTank(0, 14.0, selfSealing: false, incendiary: false, ref rng);
-            _sim.AirframeDamage.DamagePart(AirframePartId.Engine0, 0.22);
-            _sim.AirframeDamage.DamageEngineFluid(0, coolantLeakRate: 0.30, oilLeakRate: 0.25);
-            AdvanceShowcaseAirframe(1.4, new Controls(Throttle: 0.90, Radiator: 0.25, GearDown: 0.0, Flaps: 0.0, Mixture: 0.85));
+            _sim.AirframeDamage.DamagePart(AirframePartId.Engine0, 0.45);
+            _sim.AirframeDamage.DamageEngineFluid(0, coolantLeakRate: 0.35, oilLeakRate: 0.40);
+            AdvanceShowcaseAirframe(2.0, new Controls(Throttle: 0.90, Radiator: 0.25, GearDown: 0.0, Flaps: 0.0, Mixture: 0.85));
             AimShowcaseCamera(fwdOffset: -11.5, rightOffset: -8.5, upOffset: 3.2, lookFwd: -1.5, lookRight: 0.0, fovDeg: 48.0f);
             return;
         }
@@ -109,6 +110,7 @@ public partial class Main : Node3D
             _hudVisible = true;
             _debugHudTextVisible = true;
             _enginePanelVisible = true;
+            _hud.Visible = true;
             _forceCockpitOverlay = false;
             _cameraMode = CameraMode.Chase;
             ResetShowcasePose(ShowcaseCruiseSpeedMs, 1.0);
@@ -125,6 +127,8 @@ public partial class Main : Node3D
                 | EquipmentFailureFlags.Radio
                 | EquipmentFailureFlags.GunsLeft);
             AdvanceShowcaseAirframe(1.0, new Controls(Throttle: 0.80, Radiator: 0.30, GearDown: 0.0, Flaps: 0.0, Mixture: 0.85));
+            _hudTimer = 0.0;
+            UpdateHud();
             AimShowcaseCamera(fwdOffset: 7.5, rightOffset: -11.0, upOffset: 2.8, lookFwd: -0.5, lookRight: 0.0, fovDeg: 50.0f);
             return;
         }
@@ -144,6 +148,7 @@ public partial class Main : Node3D
             _hudVisible = true;
             _debugHudTextVisible = true;
             _enginePanelVisible = true;
+            _hud.Visible = true;
             _cameraMode = CameraMode.Cockpit;
             _forceCockpitOverlay = true;
             _camPosOverride = null;
@@ -151,6 +156,11 @@ public partial class Main : Node3D
             _camFovOverride = null;
             _cockpitLook.SetImmediate(0.0, -0.14);
             ResetShowcasePose(ShowcaseCruiseSpeedMs, 0.6);
+            // Step 1 tick so Telemetry.SpeedMs reflects the fresh cruise pose before baseline capture.
+            var cruiseControls = new Controls(Throttle: 0.85, GearDown: 0.0, Flaps: 0.0, Mixture: 0.85);
+            if (_globeFlight is { } gfBase) gfBase.Step(_sim, cruiseControls, PhysicsDt);
+            else _sim.Step(cruiseControls, PhysicsDt);
+            _sim.State.Position = new Vec3(_dmgAnchorPos.X, _dmgAnchorPos.Y, _dmgAnchorPos.Z);
             _dmgFrozenBaselineSpeed = _sim.Telemetry.SpeedMs;
             _dmgFrozenBaselineAlt = _sim.State.AltitudeMeters;
             _sim.AirframeDamage.FailEquipment(
@@ -160,23 +170,31 @@ public partial class Main : Node3D
                 | EquipmentFailureFlags.GunsLeft
                 | EquipmentFailureFlags.CockpitSmoke);
             _cockpitPanel.Bind(_sim);
+            _hudTimer = 0.0;
+            UpdateHud();
             return;
         }
 
         _dmgSettleFrames++;
-        if (_dmgSettleFrames == 2)
+        if (_dmgSettleFrames == 3)
         {
-            // Latch pre-failure values for 1 frame, then fail instruments and jump speed/alt.
+            // After >= 2 healthy rendered cockpit frames, fail instruments, jump speed/alt,
+            // and step 1 tick so Telemetry.SpeedMs updates while CockpitPanel stays frozen.
             _sim.AirframeDamage.FailEquipment(EquipmentFailureFlags.Instruments);
             _sim.State.Position = new Vec3(
                 _sim.State.Position.X, _sim.State.Position.Y, _sim.State.Position.Z + 180.0);
             _sim.State.VelocityEnu *= 1.35;
+            var jumpedControls = new Controls(Throttle: 0.85, GearDown: 0.0, Flaps: 0.0, Mixture: 0.85);
+            if (_globeFlight is { } gfJump) gfJump.Step(_sim, jumpedControls, PhysicsDt);
+            else _sim.Step(jumpedControls, PhysicsDt);
+            _hudTimer = 0.0;
+            UpdateHud();
             GD.Print(string.Create(
                 CultureInfo.InvariantCulture,
-                $"[damage-showcase] cockpit-freeze baseSpeed={_dmgFrozenBaselineSpeed:F1}m/s jumpedSpeed={_sim.State.VelocityEnu.Length:F1}m/s baseAlt={_dmgFrozenBaselineAlt:F0}m jumpedAlt={_sim.State.AltitudeMeters:F0}m"));
+                $"[damage-showcase] cockpit-freeze baseSpeed={_dmgFrozenBaselineSpeed:F1}m/s jumpedSpeed={_sim.Telemetry.SpeedMs:F1}m/s baseAlt={_dmgFrozenBaselineAlt:F0}m jumpedAlt={_sim.State.AltitudeMeters:F0}m"));
             return;
         }
-        if (_dmgSettleFrames < 5) return;
+        if (_dmgSettleFrames < 6) return;
         SaveShowcaseShot("02b_cockpit_failures.jpg");
         AdvanceStage();
     }
