@@ -4,6 +4,7 @@
     {
       "id": "river-barge",
       "displayName": "European River Barge",
+      "modelPath": "res://assets/vehicles/vessels/merchant-boat-uuu.glb",
       "vesselClass": "InlandCraft",
       "faction": "Neutral",
       "nation": "NEUTRAL",
@@ -161,6 +162,7 @@
     {
       "id": "landing-craft",
       "displayName": "Allied Landing Craft (LCI/LCT)",
+      "modelPath": "res://assets/vehicles/vessels/merchant-boat-uuu.glb",
       "vesselClass": "CoastalCraft",
       "faction": "Allied",
       "nation": "US",
@@ -285,6 +287,7 @@
     {
       "id": "vorpostenboot",
       "displayName": "Vorpostenboot / Flakschiff Escort",
+      "modelPath": "res://assets/vehicles/vessels/coastal-steamer.glb",
       "vesselClass": "PatrolEscort",
       "faction": "Axis",
       "nation": "DE",
@@ -369,6 +372,7 @@
     {
       "id": "oil-tanker",
       "displayName": "Ocean Oil Tanker",
+      "modelPath": "res://assets/vehicles/vessels/freighter-liberty.glb",
       "vesselClass": "Merchant",
       "faction": "Allied",
       "nation": "US",
@@ -409,6 +413,7 @@
     {
       "id": "corvette",
       "displayName": "Flower-Class Corvette",
+      "modelPath": "res://assets/vehicles/vessels/destroyer-v-class.glb",
       "vesselClass": "Combatant",
       "faction": "Allied",
       "nation": "UK",
@@ -494,6 +499,7 @@
     {
       "id": "light-cruiser",
       "displayName": "Leipzig-Class Light Cruiser",
+      "modelPath": "res://assets/vehicles/vessels/cruiser-admiral-scheer.glb",
       "vesselClass": "Combatant",
       "faction": "Axis",
       "nation": "DE",
@@ -593,6 +599,7 @@
     {
       "id": "type-ixc-uboat",
       "displayName": "Type IXC U-Boat",
+      "modelPath": "res://assets/vehicles/vessels/type-viic-uboat.glb",
       "vesselClass": "Submarine",
       "faction": "Axis",
       "nation": "DE",
@@ -650,6 +657,7 @@
     {
       "id": "rn-s-class-sub",
       "displayName": "Royal Navy S-Class Submarine",
+      "modelPath": "res://assets/vehicles/vessels/type-viic-uboat.glb",
       "vesselClass": "Submarine",
       "faction": "Allied",
       "nation": "UK",
