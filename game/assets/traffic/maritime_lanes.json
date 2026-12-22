@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "European and North African coastal convoy, naval patrol, U-boat patrol, and major river barge lanes in UTM 30N local metres (shared structures origin).",
+  "description": "Continental WW2 European and North African port-to-port merchant/convoy lanes, military naval patrol loops, submarine patrol zones, fishing circuits, and estuary barge corridors (WGS84 + shared UTM 30N local metres).",
   "lanes": [
     {
       "laneId": 1001,
@@ -11,15 +11,63 @@
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
       "vesselCount": 8,
-      "vesselIds": ["destroyer", "freighter", "coastal-steamer", "merchant-coaster-hh", "freighter", "merchant-coaster-ii", "merchant-boat-uuu", "torpedo-boat"],
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "freighter",
+        "merchant-coaster-ii",
+        "merchant-boat-uuu",
+        "torpedo-boat"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -280000.0, "northM": 92000.0, "maxSpeedMs": 5.5, "channelWidthM": 5000 },
-        { "eastM": -170000.0, "northM": 108000.0, "maxSpeedMs": 5.5, "channelWidthM": 5000 },
-        { "eastM": -60000.0, "northM": 128000.0, "maxSpeedMs": 5.5, "channelWidthM": 5000 },
-        { "eastM": 50000.0, "northM": 165000.0, "maxSpeedMs": 5.2, "channelWidthM": 4000 },
-        { "eastM": 125000.0, "northM": 210000.0, "maxSpeedMs": 5.0, "channelWidthM": 3500 }
-      ]
+        {
+          "eastM": -280000.0,
+          "northM": 92000.0,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 5000,
+          "lat": 50.07086,
+          "lon": -4.23662
+        },
+        {
+          "eastM": -170000.0,
+          "northM": 108000.0,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 5000,
+          "lat": 50.22096,
+          "lon": -2.69853
+        },
+        {
+          "eastM": -60000.0,
+          "northM": 128000.0,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 5000,
+          "lat": 50.38651,
+          "lon": -1.15011
+        },
+        {
+          "eastM": 50000.0,
+          "northM": 165000.0,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4000,
+          "lat": 50.68381,
+          "lon": 0.41897
+        },
+        {
+          "eastM": 125000.0,
+          "northM": 210000.0,
+          "maxSpeedMs": 5.0,
+          "channelWidthM": 3500,
+          "lat": 51.05131,
+          "lon": 1.51655
+        }
+      ],
+      "originPortId": 104,
+      "destPortId": 101,
+      "patrolKind": "Convoy",
+      "turnaroundSec": 120.0
     },
     {
       "laneId": 1002,
@@ -30,27 +78,135 @@
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
       "vesselCount": 6,
-      "vesselIds": ["torpedo-boat", "coastal-steamer", "merchant-coaster-ii", "freighter", "merchant-boat-uuu", "destroyer"],
+      "vesselIds": [
+        "torpedo-boat",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "freighter",
+        "merchant-boat-uuu",
+        "destroyer"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": 90000.0, "northM": 192000.0, "maxSpeedMs": 5.2, "channelWidthM": 3000 },
-        { "eastM": 120000.0, "northM": 208000.0, "maxSpeedMs": 5.2, "channelWidthM": 3000 },
-        { "eastM": 140000.0, "northM": 232000.0, "maxSpeedMs": 5.2, "channelWidthM": 3000 },
-        { "eastM": 160000.0, "northM": 260000.0, "maxSpeedMs": 5.2, "channelWidthM": 3500 }
-      ]
+        {
+          "eastM": 90000.0,
+          "northM": 192000.0,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 3000,
+          "lat": 50.90806,
+          "lon": 1.00456
+        },
+        {
+          "eastM": 120000.0,
+          "northM": 208000.0,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 3000,
+          "lat": 51.03611,
+          "lon": 1.44372
+        },
+        {
+          "eastM": 140000.0,
+          "northM": 232000.0,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 3000,
+          "lat": 51.24001,
+          "lon": 1.75008
+        },
+        {
+          "eastM": 160000.0,
+          "northM": 260000.0,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 3500,
+          "lat": 51.47885,
+          "lon": 2.06314
+        }
+      ],
+      "originPortId": 101,
+      "destPortId": 109,
+      "patrolKind": "Convoy",
+      "turnaroundSec": 90.0
     },
     {
       "laneId": 1003,
       "id": "north-sea-convoy",
-      "kind": "NavalPatrol",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
       "faction": "Allies",
-      "minDepthM": 25,
+      "factionOverride": true,
+      "minDepthM": 22,
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
+      "vesselCount": 6,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 303,
+      "destPortId": 305,
+      "turnaroundSec": 120.0,
+      "harbourApproach": true,
       "waypoints": [
-        { "eastM": -120000.0, "northM": 420000.0, "maxSpeedMs": 8.0, "channelWidthM": 5000 },
-        { "eastM": 40000.0, "northM": 500000.0, "maxSpeedMs": 8.0, "channelWidthM": 5000 },
-        { "eastM": 180000.0, "northM": 560000.0, "maxSpeedMs": 8.0, "channelWidthM": 5000 }
+        {
+          "eastM": 20325.4,
+          "northM": 486314.2,
+          "lat": 53.58,
+          "lon": 0.2,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 40310.6,
+          "northM": 550793.3,
+          "lat": 54.15,
+          "lon": 0.55,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -48306.8,
+          "northM": 664115.0,
+          "lat": 55.2,
+          "lon": -0.75,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -140000.0,
+          "northM": 748000.0,
+          "lat": 55.97174,
+          "lon": -2.17474,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -176000.0,
+          "northM": 764000.0,
+          "lat": 56.11801,
+          "lon": -2.75061,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -188000.0,
+          "northM": 760000.0,
+          "lat": 56.08231,
+          "lon": -2.94366,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -187155.4,
+          "northM": 755978.1,
+          "lat": 56.04617,
+          "lon": -2.93015,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        }
       ]
     },
     {
@@ -62,14 +218,49 @@
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
       "vesselCount": 3,
-      "vesselIds": ["hms-tiger", "destroyer", "hms-revenge"],
+      "vesselIds": [
+        "hms-tiger",
+        "destroyer",
+        "hms-revenge"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": 148000.0, "northM": 244000.0, "maxSpeedMs": 9.0, "channelWidthM": 3500 },
-        { "eastM": 124000.0, "northM": 212000.0, "maxSpeedMs": 8.5, "channelWidthM": 3000 },
-        { "eastM": 92000.0, "northM": 188000.0, "maxSpeedMs": 9.0, "channelWidthM": 3500 },
-        { "eastM": 48000.0, "northM": 160000.0, "maxSpeedMs": 9.0, "channelWidthM": 4000 }
-      ]
+        {
+          "eastM": 148000.0,
+          "northM": 244000.0,
+          "maxSpeedMs": 9.0,
+          "channelWidthM": 3500,
+          "lat": 51.34282,
+          "lon": 1.87567
+        },
+        {
+          "eastM": 124000.0,
+          "northM": 212000.0,
+          "maxSpeedMs": 8.5,
+          "channelWidthM": 3000,
+          "lat": 51.06979,
+          "lon": 1.50407
+        },
+        {
+          "eastM": 92000.0,
+          "northM": 188000.0,
+          "maxSpeedMs": 9.0,
+          "channelWidthM": 3500,
+          "lat": 50.8712,
+          "lon": 1.02983
+        },
+        {
+          "eastM": 48000.0,
+          "northM": 160000.0,
+          "maxSpeedMs": 9.0,
+          "channelWidthM": 4000,
+          "lat": 50.63975,
+          "lon": 0.38747
+        }
+      ],
+      "originPortId": 101,
+      "destPortId": 102,
+      "patrolKind": "Transit"
     },
     {
       "laneId": 1005,
@@ -80,14 +271,50 @@
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
       "vesselCount": 4,
-      "vesselIds": ["uss-nc-battleship", "allied-battleship", "destroyer", "hms-revenge"],
+      "vesselIds": [
+        "uss-nc-battleship",
+        "allied-battleship",
+        "destroyer",
+        "hms-revenge"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -44000.0, "northM": 160000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
-        { "eastM": -42000.0, "northM": 125000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
-        { "eastM": -38000.0, "northM": 78000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
-        { "eastM": -18000.0, "northM": 32000.0, "maxSpeedMs": 8.0, "channelWidthM": 4000 }
-      ]
+        {
+          "eastM": -44000.0,
+          "northM": 160000.0,
+          "maxSpeedMs": 8.5,
+          "channelWidthM": 4000,
+          "lat": 50.67031,
+          "lon": -0.91253
+        },
+        {
+          "eastM": -42000.0,
+          "northM": 125000.0,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000,
+          "lat": 50.35525,
+          "lon": -0.89826
+        },
+        {
+          "eastM": -38000.0,
+          "northM": 78000.0,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000,
+          "lat": 49.93181,
+          "lon": -0.861
+        },
+        {
+          "eastM": -18000.0,
+          "northM": 32000.0,
+          "maxSpeedMs": 8.0,
+          "channelWidthM": 4000,
+          "lat": 49.51295,
+          "lon": -0.60301
+        }
+      ],
+      "originPortId": 102,
+      "destPortId": 107,
+      "patrolKind": "Transit"
     },
     {
       "laneId": 1006,
@@ -98,14 +325,49 @@
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
       "vesselCount": 3,
-      "vesselIds": ["hms-tiger", "hms-revenge", "destroyer"],
+      "vesselIds": [
+        "hms-tiger",
+        "hms-revenge",
+        "destroyer"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -276000.0, "northM": 112000.0, "maxSpeedMs": 8.0, "channelWidthM": 4000 },
-        { "eastM": -265000.0, "northM": 82000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
-        { "eastM": -195000.0, "northM": 86000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
-        { "eastM": -125000.0, "northM": 96000.0, "maxSpeedMs": 9.0, "channelWidthM": 5000 }
-      ]
+        {
+          "eastM": -276000.0,
+          "northM": 112000.0,
+          "maxSpeedMs": 8.0,
+          "channelWidthM": 4000,
+          "lat": 50.25128,
+          "lon": -4.18518
+        },
+        {
+          "eastM": -265000.0,
+          "northM": 82000.0,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000,
+          "lat": 49.98298,
+          "lon": -4.02513
+        },
+        {
+          "eastM": -195000.0,
+          "northM": 86000.0,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000,
+          "lat": 50.02347,
+          "lon": -3.04877
+        },
+        {
+          "eastM": -125000.0,
+          "northM": 96000.0,
+          "maxSpeedMs": 9.0,
+          "channelWidthM": 5000,
+          "lat": 50.1097,
+          "lon": -2.06988
+        }
+      ],
+      "originPortId": 104,
+      "destPortId": 105,
+      "patrolKind": "Transit"
     },
     {
       "laneId": 1007,
@@ -116,14 +378,54 @@
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
       "vesselCount": 7,
-      "vesselIds": ["destroyer", "freighter", "merchant-coaster-hh", "coastal-steamer", "merchant-coaster-ii", "merchant-boat-uuu", "torpedo-boat"],
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "merchant-coaster-hh",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "merchant-boat-uuu",
+        "torpedo-boat"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": 18000.0, "northM": 36000.0, "maxSpeedMs": 5.5, "channelWidthM": 3500 },
-        { "eastM": -12000.0, "northM": 44000.0, "maxSpeedMs": 5.5, "channelWidthM": 4000 },
-        { "eastM": -52000.0, "northM": 62000.0, "maxSpeedMs": 5.5, "channelWidthM": 4000 },
-        { "eastM": -90000.0, "northM": 64000.0, "maxSpeedMs": 5.2, "channelWidthM": 3500 }
-      ]
+        {
+          "eastM": 18000.0,
+          "northM": 36000.0,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 3500,
+          "lat": 49.53752,
+          "lon": -0.10416
+        },
+        {
+          "eastM": -12000.0,
+          "northM": 44000.0,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4000,
+          "lat": 49.61904,
+          "lon": -0.51473
+        },
+        {
+          "eastM": -52000.0,
+          "northM": 62000.0,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4000,
+          "lat": 49.79141,
+          "lon": -1.06172
+        },
+        {
+          "eastM": -90000.0,
+          "northM": 64000.0,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 3500,
+          "lat": 49.81702,
+          "lon": -1.58896
+        }
+      ],
+      "originPortId": 108,
+      "destPortId": 107,
+      "patrolKind": "Convoy",
+      "turnaroundSec": 90.0
     },
     {
       "laneId": 1008,
@@ -134,15 +436,50 @@
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
       "vesselCount": 3,
-      "vesselIds": ["uss-nc-battleship", "destroyer", "allied-battleship"],
+      "vesselIds": [
+        "uss-nc-battleship",
+        "destroyer",
+        "allied-battleship"
+      ],
       "loop": false,
       "harbourApproach": true,
       "waypoints": [
-        { "eastM": -17500.0, "northM": 17500.0, "maxSpeedMs": 6.5, "channelWidthM": 2000 },
-        { "eastM": -6000.0, "northM": 17200.0, "maxSpeedMs": 6.5, "channelWidthM": 2000 },
-        { "eastM": 6000.0, "northM": 17800.0, "maxSpeedMs": 6.5, "channelWidthM": 2000 },
-        { "eastM": 17500.0, "northM": 18200.0, "maxSpeedMs": 6.5, "channelWidthM": 2000 }
-      ]
+        {
+          "eastM": -17500.0,
+          "northM": 17500.0,
+          "maxSpeedMs": 6.5,
+          "channelWidthM": 2000,
+          "lat": 49.3825,
+          "lon": -0.60248
+        },
+        {
+          "eastM": -6000.0,
+          "northM": 17200.0,
+          "maxSpeedMs": 6.5,
+          "channelWidthM": 2000,
+          "lat": 49.37641,
+          "lon": -0.44433
+        },
+        {
+          "eastM": 6000.0,
+          "northM": 17800.0,
+          "maxSpeedMs": 6.5,
+          "channelWidthM": 2000,
+          "lat": 49.37803,
+          "lon": -0.2789
+        },
+        {
+          "eastM": 17500.0,
+          "northM": 18200.0,
+          "maxSpeedMs": 6.5,
+          "channelWidthM": 2000,
+          "lat": 49.37779,
+          "lon": -0.12045
+        }
+      ],
+      "originPortId": 107,
+      "destPortId": 108,
+      "patrolKind": "CoastalSweep"
     },
     {
       "laneId": 1009,
@@ -153,16 +490,72 @@
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
       "vesselCount": 9,
-      "vesselIds": ["hms-revenge", "destroyer", "freighter", "merchant-coaster-hh", "coastal-steamer", "freighter", "merchant-coaster-ii", "merchant-boat-uuu", "torpedo-boat"],
+      "vesselIds": [
+        "hms-revenge",
+        "destroyer",
+        "freighter",
+        "merchant-coaster-hh",
+        "coastal-steamer",
+        "freighter",
+        "merchant-coaster-ii",
+        "merchant-boat-uuu",
+        "torpedo-boat"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": 95982.0, "northM": 141264.0, "maxSpeedMs": 5.4, "channelWidthM": 5000 },
-        { "eastM": 51377.0, "northM": 105602.0, "maxSpeedMs": 5.4, "channelWidthM": 5500 },
-        { "eastM": -4990.0, "northM": 81070.0, "maxSpeedMs": 5.4, "channelWidthM": 6000 },
-        { "eastM": -62108.0, "northM": 68265.0, "maxSpeedMs": 5.4, "channelWidthM": 6000 },
-        { "eastM": -177128.0, "northM": 66731.0, "maxSpeedMs": 5.4, "channelWidthM": 6500 },
-        { "eastM": -278040.0, "northM": 50725.0, "maxSpeedMs": 5.4, "channelWidthM": 6500 }
-      ]
+        {
+          "eastM": 95982.0,
+          "northM": 141264.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 5000,
+          "lat": 50.45,
+          "lon": 1.05
+        },
+        {
+          "eastM": 51377.0,
+          "northM": 105602.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 5500,
+          "lat": 50.15,
+          "lon": 0.4
+        },
+        {
+          "eastM": -4990.0,
+          "northM": 81070.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 6000,
+          "lat": 49.95,
+          "lon": -0.4
+        },
+        {
+          "eastM": -62108.0,
+          "northM": 68265.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 6000,
+          "lat": 49.85,
+          "lon": -1.2
+        },
+        {
+          "eastM": -177128.0,
+          "northM": 66731.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 6500,
+          "lat": 49.85,
+          "lon": -2.79999
+        },
+        {
+          "eastM": -278040.0,
+          "northM": 50725.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 6500,
+          "lat": 49.7,
+          "lon": -4.2
+        }
+      ],
+      "originPortId": 101,
+      "destPortId": 104,
+      "patrolKind": "Convoy",
+      "turnaroundSec": 120.0
     },
     {
       "laneId": 1010,
@@ -173,15 +566,55 @@
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
       "vesselCount": 7,
-      "vesselIds": ["destroyer", "freighter", "coastal-steamer", "merchant-coaster-ii", "merchant-coaster-hh", "merchant-boat-uuu", "torpedo-boat"],
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "merchant-coaster-hh",
+        "merchant-boat-uuu",
+        "torpedo-boat"
+      ],
       "loop": false,
       "harbourApproach": true,
       "waypoints": [
-        { "eastM": -52845.0, "northM": 166956.0, "maxSpeedMs": 5.0, "channelWidthM": 3500 },
-        { "eastM": -60000.0, "northM": 120000.0, "maxSpeedMs": 5.4, "channelWidthM": 5000 },
-        { "eastM": -75000.0, "northM": 82000.0, "maxSpeedMs": 5.4, "channelWidthM": 5000 },
-        { "eastM": -88000.0, "northM": 56000.0, "maxSpeedMs": 5.0, "channelWidthM": 3500 }
-      ]
+        {
+          "eastM": -52845.0,
+          "northM": 166956.0,
+          "maxSpeedMs": 5.0,
+          "channelWidthM": 3500,
+          "lat": 50.735,
+          "lon": -1.03501
+        },
+        {
+          "eastM": -60000.0,
+          "northM": 120000.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 5000,
+          "lat": 50.3146,
+          "lon": -1.1529
+        },
+        {
+          "eastM": -75000.0,
+          "northM": 82000.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 5000,
+          "lat": 49.97613,
+          "lon": -1.37511
+        },
+        {
+          "eastM": -88000.0,
+          "northM": 56000.0,
+          "maxSpeedMs": 5.0,
+          "channelWidthM": 3500,
+          "lat": 49.74475,
+          "lon": -1.5633
+        }
+      ],
+      "originPortId": 102,
+      "destPortId": 107,
+      "patrolKind": "Convoy",
+      "turnaroundSec": 100.0
     },
     {
       "laneId": 1011,
@@ -192,14 +625,55 @@
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
       "vesselCount": 8,
-      "vesselIds": ["hms-tiger", "destroyer", "freighter", "freighter", "merchant-coaster-hh", "coastal-steamer", "merchant-coaster-ii", "torpedo-boat"],
+      "vesselIds": [
+        "hms-tiger",
+        "destroyer",
+        "freighter",
+        "freighter",
+        "merchant-coaster-hh",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "torpedo-boat"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -272000.0, "northM": 92000.0, "maxSpeedMs": 5.4, "channelWidthM": 5500 },
-        { "eastM": -200000.0, "northM": 100000.0, "maxSpeedMs": 5.4, "channelWidthM": 6000 },
-        { "eastM": -125000.0, "northM": 114000.0, "maxSpeedMs": 5.4, "channelWidthM": 6000 },
-        { "eastM": -55000.0, "northM": 134000.0, "maxSpeedMs": 5.4, "channelWidthM": 5500 }
-      ]
+        {
+          "eastM": -272000.0,
+          "northM": 92000.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 5500,
+          "lat": 50.072,
+          "lon": -4.12485
+        },
+        {
+          "eastM": -200000.0,
+          "northM": 100000.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 6000,
+          "lat": 50.14934,
+          "lon": -3.11888
+        },
+        {
+          "eastM": -125000.0,
+          "northM": 114000.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 6000,
+          "lat": 50.27157,
+          "lon": -2.06673
+        },
+        {
+          "eastM": -55000.0,
+          "northM": 134000.0,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 5500,
+          "lat": 50.4393,
+          "lon": -1.07763
+        }
+      ],
+      "originPortId": 104,
+      "destPortId": 102,
+      "patrolKind": "Convoy",
+      "turnaroundSec": 120.0
     },
     {
       "laneId": 2001,
@@ -210,40 +684,180 @@
       "activeFrom": "1940-07-01",
       "activeTo": "1944-08-31",
       "vesselCount": 2,
-      "vesselIds": ["type-viic-uboat", "type-ixc-uboat"],
+      "vesselIds": [
+        "type-viic-uboat",
+        "type-ixc-uboat"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -480000.0, "northM": -140000.0, "maxSpeedMs": 7.5, "channelWidthM": 8000 },
-        { "eastM": -620000.0, "northM": -180000.0, "maxSpeedMs": 7.5, "channelWidthM": 8000 },
-        { "eastM": -780000.0, "northM": -240000.0, "maxSpeedMs": 7.0, "channelWidthM": 10000 }
-      ]
+        {
+          "eastM": -480000.0,
+          "northM": -140000.0,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 8000,
+          "lat": 47.92549,
+          "lon": -6.86218
+        },
+        {
+          "eastM": -620000.0,
+          "northM": -180000.0,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 8000,
+          "lat": 47.48925,
+          "lon": -8.68912
+        },
+        {
+          "eastM": -780000.0,
+          "northM": -240000.0,
+          "maxSpeedMs": 7.0,
+          "channelWidthM": 10000,
+          "lat": 46.82979,
+          "lon": -10.71778
+        }
+      ],
+      "originPortId": 201,
+      "patrolKind": "SubmarineZone"
     },
     {
       "laneId": 2002,
       "id": "med-alexandria-convoy",
       "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
       "faction": "Allies",
+      "factionOverride": true,
       "minDepthM": 30,
-      "activeFrom": "1940-06-10",
-      "activeTo": "1945-05-08",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 6,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 907,
+      "destPortId": 906,
+      "turnaroundSec": 120.0,
+      "harbourApproach": true,
       "waypoints": [
-        { "eastM": 1450000.0, "northM": -1850000.0, "maxSpeedMs": 6.0, "channelWidthM": 6000 },
-        { "eastM": 1850000.0, "northM": -1920000.0, "maxSpeedMs": 6.0, "channelWidthM": 6000 },
-        { "eastM": 2150000.0, "northM": -1980000.0, "maxSpeedMs": 6.0, "channelWidthM": 6000 }
+        {
+          "eastM": 3010433.5,
+          "northM": -1485609.0,
+          "lat": 31.26,
+          "lon": 29.83,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2808935.9,
+          "northM": -1461384.0,
+          "lat": 31.95,
+          "lon": 28.1,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2572113.0,
+          "northM": -1470297.3,
+          "lat": 32.45,
+          "lon": 25.9,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2400750.4,
+          "northM": -1557918.6,
+          "lat": 32.14,
+          "lon": 24.06,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        }
       ]
     },
     {
       "laneId": 2003,
       "id": "baltic-iron-ore",
       "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
       "faction": "Axis",
+      "factionOverride": false,
       "minDepthM": 20,
-      "activeFrom": "1940-04-09",
+      "activeFrom": "1940-01-01",
       "activeTo": "1945-05-08",
+      "vesselCount": 6,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 608,
+      "destPortId": 604,
+      "turnaroundSec": 110.0,
+      "harbourApproach": true,
       "waypoints": [
-        { "eastM": 680000.0, "northM": 650000.0, "maxSpeedMs": 5.2, "channelWidthM": 3500 },
-        { "eastM": 860000.0, "northM": 720000.0, "maxSpeedMs": 5.2, "channelWidthM": 3500 },
-        { "eastM": 1050000.0, "northM": 820000.0, "maxSpeedMs": 5.2, "channelWidthM": 3500 }
+        {
+          "eastM": 1058181.2,
+          "northM": 1300569.7,
+          "lat": 59.05,
+          "lon": 19.05,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1100000.0,
+          "northM": 1232000.0,
+          "lat": 58.35859,
+          "lon": 19.33625,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1116000.0,
+          "northM": 1192000.0,
+          "lat": 57.97989,
+          "lon": 19.36808,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1129996.2,
+          "northM": 1139102.5,
+          "lat": 57.5,
+          "lon": 19.3,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1171977.1,
+          "northM": 937086.6,
+          "lat": 55.7,
+          "lon": 18.9,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1208000.0,
+          "northM": 816000.0,
+          "lat": 54.5913,
+          "lon": 18.84368,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1207214.1,
+          "northM": 804800.6,
+          "lat": 54.5,
+          "lon": 18.78,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        }
       ]
     },
     {
@@ -255,14 +869,48 @@
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08",
       "vesselCount": 3,
-      "vesselIds": ["battleship-bismarck", "cruiser-admiral-scheer", "battleship-bismarck"],
+      "vesselIds": [
+        "battleship-bismarck",
+        "cruiser-admiral-scheer",
+        "battleship-bismarck"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -322000.0, "northM": -104000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
-        { "eastM": -348000.0, "northM": -108000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
-        { "eastM": -390000.0, "northM": -120000.0, "maxSpeedMs": 10.0, "channelWidthM": 6000 },
-        { "eastM": -430000.0, "northM": -145000.0, "maxSpeedMs": 10.0, "channelWidthM": 6000 }
-      ]
+        {
+          "eastM": -322000.0,
+          "northM": -104000.0,
+          "maxSpeedMs": 8.5,
+          "channelWidthM": 4000,
+          "lat": 48.30091,
+          "lon": -4.75964
+        },
+        {
+          "eastM": -348000.0,
+          "northM": -108000.0,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000,
+          "lat": 48.25905,
+          "lon": -5.10853
+        },
+        {
+          "eastM": -390000.0,
+          "northM": -120000.0,
+          "maxSpeedMs": 10.0,
+          "channelWidthM": 6000,
+          "lat": 48.13944,
+          "lon": -5.66824
+        },
+        {
+          "eastM": -430000.0,
+          "northM": -145000.0,
+          "maxSpeedMs": 10.0,
+          "channelWidthM": 6000,
+          "lat": 47.90113,
+          "lon": -6.19123
+        }
+      ],
+      "originPortId": 201,
+      "patrolKind": "Transit"
     },
     {
       "laneId": 2005,
@@ -273,13 +921,39 @@
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08",
       "vesselCount": 3,
-      "vesselIds": ["cruiser-admiral-scheer", "battleship-bismarck"],
+      "vesselIds": [
+        "cruiser-admiral-scheer",
+        "battleship-bismarck"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -232000.0, "northM": -182000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
-        { "eastM": -265000.0, "northM": -205000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
-        { "eastM": -310000.0, "northM": -235000.0, "maxSpeedMs": 10.0, "channelWidthM": 6000 }
-      ]
+        {
+          "eastM": -232000.0,
+          "northM": -182000.0,
+          "maxSpeedMs": 8.5,
+          "channelWidthM": 4000,
+          "lat": 47.61132,
+          "lon": -3.53881
+        },
+        {
+          "eastM": -265000.0,
+          "northM": -205000.0,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000,
+          "lat": 47.40149,
+          "lon": -3.97402
+        },
+        {
+          "eastM": -310000.0,
+          "northM": -235000.0,
+          "maxSpeedMs": 10.0,
+          "channelWidthM": 6000,
+          "lat": 47.12503,
+          "lon": -4.56226
+        }
+      ],
+      "originPortId": 202,
+      "patrolKind": "Transit"
     },
     {
       "laneId": 2006,
@@ -290,13 +964,39 @@
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08",
       "vesselCount": 3,
-      "vesselIds": ["battleship-bismarck", "cruiser-admiral-scheer"],
+      "vesselIds": [
+        "battleship-bismarck",
+        "cruiser-admiral-scheer"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -152000.0, "northM": -232000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
-        { "eastM": -190000.0, "northM": -255000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
-        { "eastM": -245000.0, "northM": -285000.0, "maxSpeedMs": 10.0, "channelWidthM": 6000 }
-      ]
+        {
+          "eastM": -152000.0,
+          "northM": -232000.0,
+          "maxSpeedMs": 8.5,
+          "channelWidthM": 4000,
+          "lat": 47.16149,
+          "lon": -2.47878
+        },
+        {
+          "eastM": -190000.0,
+          "northM": -255000.0,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000,
+          "lat": 46.9557,
+          "lon": -2.9802
+        },
+        {
+          "eastM": -245000.0,
+          "northM": -285000.0,
+          "maxSpeedMs": 10.0,
+          "channelWidthM": 6000,
+          "lat": 46.6836,
+          "lon": -3.69951
+        }
+      ],
+      "originPortId": 203,
+      "patrolKind": "Transit"
     },
     {
       "laneId": 2007,
@@ -307,13 +1007,39 @@
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08",
       "vesselCount": 2,
-      "vesselIds": ["cruiser-admiral-scheer", "battleship-bismarck"],
+      "vesselIds": [
+        "cruiser-admiral-scheer",
+        "battleship-bismarck"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -78000.0, "northM": -346000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
-        { "eastM": -120000.0, "northM": -350000.0, "maxSpeedMs": 9.5, "channelWidthM": 5000 },
-        { "eastM": -175000.0, "northM": -356000.0, "maxSpeedMs": 9.5, "channelWidthM": 6000 }
-      ]
+        {
+          "eastM": -78000.0,
+          "northM": -346000.0,
+          "maxSpeedMs": 8.5,
+          "channelWidthM": 4000,
+          "lat": 46.12731,
+          "lon": -1.53074
+        },
+        {
+          "eastM": -120000.0,
+          "northM": -350000.0,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000,
+          "lat": 46.09701,
+          "lon": -2.07491
+        },
+        {
+          "eastM": -175000.0,
+          "northM": -356000.0,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 6000,
+          "lat": 46.04655,
+          "lon": -2.78665
+        }
+      ],
+      "originPortId": 204,
+      "patrolKind": "Transit"
     },
     {
       "laneId": 2008,
@@ -324,14 +1050,41 @@
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08",
       "vesselCount": 2,
-      "vesselIds": ["cruiser-admiral-scheer", "battleship-bismarck"],
+      "vesselIds": [
+        "cruiser-admiral-scheer",
+        "battleship-bismarck"
+      ],
       "loop": false,
       "harbourApproach": true,
       "waypoints": [
-        { "eastM": -54000.0, "northM": -408000.0, "maxSpeedMs": 7.5, "channelWidthM": 3000 },
-        { "eastM": -82000.0, "northM": -412000.0, "maxSpeedMs": 8.5, "channelWidthM": 4000 },
-        { "eastM": -120000.0, "northM": -416000.0, "maxSpeedMs": 9.0, "channelWidthM": 5000 }
-      ]
+        {
+          "eastM": -54000.0,
+          "northM": -408000.0,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 3000,
+          "lat": 45.56513,
+          "lon": -1.23792
+        },
+        {
+          "eastM": -82000.0,
+          "northM": -412000.0,
+          "maxSpeedMs": 8.5,
+          "channelWidthM": 4000,
+          "lat": 45.5341,
+          "lon": -1.5975
+        },
+        {
+          "eastM": -120000.0,
+          "northM": -416000.0,
+          "maxSpeedMs": 9.0,
+          "channelWidthM": 5000,
+          "lat": 45.50304,
+          "lon": -2.08469
+        }
+      ],
+      "originPortId": 205,
+      "patrolKind": "Convoy",
+      "turnaroundSec": 90.0
     },
     {
       "laneId": 2009,
@@ -342,14 +1095,48 @@
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08",
       "vesselCount": 3,
-      "vesselIds": ["battleship-bismarck", "cruiser-admiral-scheer"],
+      "vesselIds": [
+        "battleship-bismarck",
+        "cruiser-admiral-scheer"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -370000.0, "northM": -195000.0, "maxSpeedMs": 10.5, "channelWidthM": 8000 },
-        { "eastM": -315000.0, "northM": -295000.0, "maxSpeedMs": 10.5, "channelWidthM": 8000 },
-        { "eastM": -235000.0, "northM": -385000.0, "maxSpeedMs": 10.5, "channelWidthM": 8000 },
-        { "eastM": -165000.0, "northM": -445000.0, "maxSpeedMs": 10.5, "channelWidthM": 8000 }
-      ]
+        {
+          "eastM": -370000.0,
+          "northM": -195000.0,
+          "maxSpeedMs": 10.5,
+          "channelWidthM": 8000,
+          "lat": 47.47114,
+          "lon": -5.36877
+        },
+        {
+          "eastM": -315000.0,
+          "northM": -295000.0,
+          "maxSpeedMs": 10.5,
+          "channelWidthM": 8000,
+          "lat": 46.58438,
+          "lon": -4.61192
+        },
+        {
+          "eastM": -235000.0,
+          "northM": -385000.0,
+          "maxSpeedMs": 10.5,
+          "channelWidthM": 8000,
+          "lat": 45.78437,
+          "lon": -3.55953
+        },
+        {
+          "eastM": -165000.0,
+          "northM": -445000.0,
+          "maxSpeedMs": 10.5,
+          "channelWidthM": 8000,
+          "lat": 45.24517,
+          "lon": -2.66225
+        }
+      ],
+      "originPortId": 201,
+      "destPortId": 205,
+      "patrolKind": "Transit"
     },
     {
       "laneId": 2010,
@@ -360,14 +1147,54 @@
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08",
       "vesselCount": 7,
-      "vesselIds": ["cruiser-admiral-scheer", "freighter", "coastal-steamer", "merchant-coaster-hh", "merchant-coaster-ii", "merchant-boat-uuu", "e-boat"],
+      "vesselIds": [
+        "cruiser-admiral-scheer",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "merchant-coaster-ii",
+        "merchant-boat-uuu",
+        "e-boat"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -340116.0, "northM": -114778.0, "maxSpeedMs": 5.2, "channelWidthM": 6000 },
-        { "eastM": -304261.0, "northM": -182308.0, "maxSpeedMs": 5.2, "channelWidthM": 6000 },
-        { "eastM": -237207.0, "northM": -261016.0, "maxSpeedMs": 5.2, "channelWidthM": 6000 },
-        { "eastM": -160645.0, "northM": -338895.0, "maxSpeedMs": 5.2, "channelWidthM": 6000 }
-      ]
+        {
+          "eastM": -340116.0,
+          "northM": -114778.0,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 6000,
+          "lat": 48.2,
+          "lon": -4.99999
+        },
+        {
+          "eastM": -304261.0,
+          "northM": -182308.0,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 6000,
+          "lat": 47.6,
+          "lon": -4.5
+        },
+        {
+          "eastM": -237207.0,
+          "northM": -261016.0,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 6000,
+          "lat": 46.9,
+          "lon": -3.6
+        },
+        {
+          "eastM": -160645.0,
+          "northM": -338895.0,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 6000,
+          "lat": 46.2,
+          "lon": -2.6
+        }
+      ],
+      "originPortId": 201,
+      "destPortId": 204,
+      "patrolKind": "Convoy",
+      "turnaroundSec": 110.0
     },
     {
       "laneId": 2011,
@@ -378,69 +1205,5737 @@
       "activeFrom": "1940-07-01",
       "activeTo": "1945-05-08",
       "vesselCount": 6,
-      "vesselIds": ["e-boat", "freighter", "merchant-coaster-hh", "coastal-steamer", "merchant-coaster-ii", "e-boat"],
+      "vesselIds": [
+        "e-boat",
+        "freighter",
+        "merchant-coaster-hh",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "e-boat"
+      ],
       "loop": false,
       "waypoints": [
-        { "eastM": -185000.0, "northM": -345000.0, "maxSpeedMs": 5.0, "channelWidthM": 6500 },
-        { "eastM": -260000.0, "northM": -268000.0, "maxSpeedMs": 5.0, "channelWidthM": 6500 },
-        { "eastM": -328000.0, "northM": -185000.0, "maxSpeedMs": 5.0, "channelWidthM": 6500 },
-        { "eastM": -365000.0, "northM": -118000.0, "maxSpeedMs": 5.0, "channelWidthM": 6500 }
-      ]
+        {
+          "eastM": -185000.0,
+          "northM": -345000.0,
+          "maxSpeedMs": 5.0,
+          "channelWidthM": 6500,
+          "lat": 46.14572,
+          "lon": -2.91575
+        },
+        {
+          "eastM": -260000.0,
+          "northM": -268000.0,
+          "maxSpeedMs": 5.0,
+          "channelWidthM": 6500,
+          "lat": 46.8352,
+          "lon": -3.89817
+        },
+        {
+          "eastM": -328000.0,
+          "northM": -185000.0,
+          "maxSpeedMs": 5.0,
+          "channelWidthM": 6500,
+          "lat": 47.57123,
+          "lon": -4.81482
+        },
+        {
+          "eastM": -365000.0,
+          "northM": -118000.0,
+          "maxSpeedMs": 5.0,
+          "channelWidthM": 6500,
+          "lat": 48.16473,
+          "lon": -5.3333
+        }
+      ],
+      "originPortId": 204,
+      "destPortId": 201,
+      "patrolKind": "Convoy",
+      "turnaroundSec": 110.0
     },
     {
       "laneId": 3001,
       "id": "seine-barge-corridor",
       "kind": "RiverBarge",
-      "faction": "Axis",
+      "patrolKind": "RiverBarge",
+      "faction": "Allies",
       "minDepthM": 3,
-      "activeFrom": "1940-06-22",
-      "activeTo": "1944-08-25",
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "river-barge",
+        "harbour-tug"
+      ],
+      "loop": false,
+      "originPortId": 108,
+      "turnaroundSec": 60.0,
       "waypoints": [
-        { "eastM": -125000.0, "northM": 32000.0, "maxSpeedMs": 2.8, "channelWidthM": 140 },
-        { "eastM": -70000.0, "northM": 24000.0, "maxSpeedMs": 2.8, "channelWidthM": 140 },
-        { "eastM": -15000.0, "northM": -18000.0, "maxSpeedMs": 2.6, "channelWidthM": 120 }
+        {
+          "eastM": 24451.0,
+          "northM": 27065.5,
+          "lat": 49.455,
+          "lon": -0.02,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        },
+        {
+          "eastM": 20103.5,
+          "northM": 26895.2,
+          "lat": 49.455,
+          "lon": -0.08,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        },
+        {
+          "eastM": 15052.3,
+          "northM": 26145.2,
+          "lat": 49.45,
+          "lon": -0.15,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        }
       ]
     },
     {
       "laneId": 3002,
       "id": "rhine-barge-corridor",
       "kind": "RiverBarge",
+      "patrolKind": "RiverBarge",
       "faction": "Axis",
-      "minDepthM": 4,
+      "minDepthM": 3,
       "activeFrom": "1940-01-01",
-      "activeTo": "1945-03-25",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "river-barge",
+        "harbour-tug"
+      ],
+      "loop": false,
+      "originPortId": 403,
+      "turnaroundSec": 60.0,
       "waypoints": [
-        { "eastM": 380000.0, "northM": 240000.0, "maxSpeedMs": 3.0, "channelWidthM": 220 },
-        { "eastM": 420000.0, "northM": 160000.0, "maxSpeedMs": 3.0, "channelWidthM": 220 },
-        { "eastM": 465000.0, "northM": 50000.0, "maxSpeedMs": 3.0, "channelWidthM": 220 }
+        {
+          "eastM": 286175.7,
+          "northM": 327035.7,
+          "lat": 51.985,
+          "lon": 3.96,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        },
+        {
+          "eastM": 280374.9,
+          "northM": 329842.1,
+          "lat": 52.015,
+          "lon": 3.88,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        },
+        {
+          "eastM": 274581.2,
+          "northM": 332654.9,
+          "lat": 52.045,
+          "lon": 3.8,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        }
       ]
     },
     {
       "laneId": 3003,
       "id": "thames-estuary-barge",
       "kind": "RiverBarge",
+      "patrolKind": "RiverBarge",
       "faction": "Allies",
-      "minDepthM": 4,
+      "minDepthM": 3,
       "activeFrom": "1940-01-01",
       "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "river-barge",
+        "harbour-tug"
+      ],
+      "loop": false,
+      "originPortId": 301,
+      "turnaroundSec": 60.0,
       "waypoints": [
-        { "eastM": -145000.0, "northM": 258000.0, "maxSpeedMs": 3.2, "channelWidthM": 250 },
-        { "eastM": -95000.0, "northM": 262000.0, "maxSpeedMs": 3.2, "channelWidthM": 300 },
-        { "eastM": -40000.0, "northM": 268000.0, "maxSpeedMs": 3.4, "channelWidthM": 450 }
+        {
+          "eastM": 77798.3,
+          "northM": 256771.8,
+          "lat": 51.495,
+          "lon": 0.88,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        },
+        {
+          "eastM": 85400.2,
+          "northM": 257738.4,
+          "lat": 51.5,
+          "lon": 0.99,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        },
+        {
+          "eastM": 94324.7,
+          "northM": 259906.0,
+          "lat": 51.515,
+          "lon": 1.12,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        }
       ]
     },
     {
       "laneId": 3004,
       "id": "danube-barge-corridor",
       "kind": "RiverBarge",
+      "patrolKind": "RiverBarge",
       "faction": "Axis",
       "minDepthM": 3,
       "activeFrom": "1940-01-01",
-      "activeTo": "1945-04-15",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "river-barge",
+        "harbour-tug"
+      ],
+      "loop": false,
+      "originPortId": 951,
+      "turnaroundSec": 60.0,
       "waypoints": [
-        { "eastM": 980000.0, "northM": -45000.0, "maxSpeedMs": 2.9, "channelWidthM": 200 },
-        { "eastM": 1080000.0, "northM": -65000.0, "maxSpeedMs": 2.9, "channelWidthM": 200 },
-        { "eastM": 1190000.0, "northM": -110000.0, "maxSpeedMs": 2.9, "channelWidthM": 220 }
+        {
+          "eastM": 2348610.9,
+          "northM": -51339.7,
+          "lat": 44.13,
+          "lon": 28.78,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        },
+        {
+          "eastM": 2349718.7,
+          "northM": -43016.8,
+          "lat": 44.19,
+          "lon": 28.83,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        },
+        {
+          "eastM": 2350335.3,
+          "northM": -33593.1,
+          "lat": 44.26,
+          "lon": 28.88,
+          "maxSpeedMs": 3.1,
+          "channelWidthM": 350
+        }
+      ]
+    },
+    {
+      "laneId": 4001,
+      "id": "thames-harwich-coaster",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "corvette",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "torpedo-boat"
+      ],
+      "loop": false,
+      "originPortId": 301,
+      "destPortId": 302,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 82625.2,
+          "northM": 257587.7,
+          "lat": 51.5,
+          "lon": 0.95,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 122721.9,
+          "northM": 284458.0,
+          "lat": 51.72,
+          "lon": 1.55,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 109514.5,
+          "northM": 308190.1,
+          "lat": 51.94,
+          "lon": 1.38,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4002,
+      "id": "harwich-rotterdam-transit",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh"
+      ],
+      "loop": false,
+      "originPortId": 302,
+      "destPortId": 403,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 109514.5,
+          "northM": 308190.1,
+          "lat": 51.94,
+          "lon": 1.38,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 203073.6,
+          "northM": 321421.5,
+          "lat": 52.0,
+          "lon": 2.75,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 285330.3,
+          "northM": 328635.2,
+          "lat": 52.0,
+          "lon": 3.95,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4003,
+      "id": "dover-thames-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 6,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "merchant-boat-uuu",
+        "mtb-mgb"
+      ],
+      "loop": false,
+      "originPortId": 101,
+      "destPortId": 301,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 112218.5,
+          "northM": 215959.1,
+          "lat": 51.11164,
+          "lon": 1.33974,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 132000.0,
+          "northM": 237000.0,
+          "lat": 51.28941,
+          "lon": 1.64038,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 134330.8,
+          "northM": 243908.6,
+          "lat": 51.35,
+          "lon": 1.68,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 116000.0,
+          "northM": 252000.0,
+          "lat": 51.43275,
+          "lon": 1.42459,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 82625.2,
+          "northM": 257587.7,
+          "lat": 51.5,
+          "lon": 0.95,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4004,
+      "id": "forths-scapa-supply",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 305,
+      "destPortId": 306,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": -187155.4,
+          "northM": 755978.1,
+          "lat": 56.04617,
+          "lon": -2.93015,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -180000.0,
+          "northM": 768000.0,
+          "lat": 56.15406,
+          "lon": -2.81477,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -120000.0,
+          "northM": 820000.0,
+          "lat": 56.61593,
+          "lon": -1.83484,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -94836.9,
+          "northM": 885542.1,
+          "lat": 57.2,
+          "lon": -1.4,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -135745.7,
+          "northM": 1001695.2,
+          "lat": 58.25,
+          "lon": -2.05,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -194000.0,
+          "northM": 1059000.0,
+          "lat": 58.7682,
+          "lon": -3.04311,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -195277.3,
+          "northM": 1069923.1,
+          "lat": 58.86629,
+          "lon": -3.06538,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4005,
+      "id": "hull-tyne-coastal",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "fishing-trawler"
+      ],
+      "loop": false,
+      "originPortId": 303,
+      "destPortId": 304,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 20325.4,
+          "northM": 486314.2,
+          "lat": 53.58,
+          "lon": 0.2,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -3036.6,
+          "northM": 571099.3,
+          "lat": 54.35,
+          "lon": -0.1,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -86015.8,
+          "northM": 643019.8,
+          "lat": 55.02,
+          "lon": -1.35,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4006,
+      "id": "rotterdam-wilhelmshaven-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 403,
+      "destPortId": 405,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 285330.3,
+          "northM": 328635.2,
+          "lat": 52.0,
+          "lon": 3.95,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 295757.8,
+          "northM": 464190.9,
+          "lat": 53.2,
+          "lon": 4.3,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 411466.2,
+          "northM": 561999.5,
+          "lat": 53.95,
+          "lon": 6.2,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 532000.0,
+          "northM": 564000.0,
+          "lat": 53.81414,
+          "lon": 8.00951,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 535594.2,
+          "northM": 558428.2,
+          "lat": 53.76,
+          "lon": 8.05,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4007,
+      "id": "ostend-rotterdam-coastal",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 401,
+      "destPortId": 403,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 217804.9,
+          "northM": 240510.9,
+          "lat": 51.26572,
+          "lon": 2.86898,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 240413.4,
+          "northM": 288720.9,
+          "lat": 51.68,
+          "lon": 3.25,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 285330.3,
+          "northM": 328635.2,
+          "lat": 52.0,
+          "lon": 3.95,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4008,
+      "id": "hamburg-esbjerg-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 406,
+      "destPortId": 407,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 562935.7,
+          "northM": 584390.2,
+          "lat": 53.95,
+          "lon": 8.52,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 494350.2,
+          "northM": 652845.4,
+          "lat": 54.65,
+          "lon": 7.65,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 515448.8,
+          "northM": 745717.5,
+          "lat": 55.44,
+          "lon": 8.2,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4011,
+      "id": "liverpool-dublin-ferry",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii"
+      ],
+      "loop": false,
+      "originPortId": 307,
+      "destPortId": 310,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": -210079.4,
+          "northM": 472688.3,
+          "lat": 53.5,
+          "lon": -3.28,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -297634.4,
+          "northM": 473843.2,
+          "lat": 53.5,
+          "lon": -4.6,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -394553.9,
+          "northM": 459189.0,
+          "lat": 53.34,
+          "lon": -6.05,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4012,
+      "id": "liverpool-belfast-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 307,
+      "destPortId": 309,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": -210079.4,
+          "northM": 472688.3,
+          "lat": 53.5,
+          "lon": -3.28,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -266615.5,
+          "northM": 545580.0,
+          "lat": 54.15,
+          "lon": -4.15,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -280000.0,
+          "northM": 580000.0,
+          "lat": 54.45713,
+          "lon": -4.36507,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -360000.0,
+          "northM": 612000.0,
+          "lat": 54.72419,
+          "lon": -5.6164,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -362386.0,
+          "northM": 610637.0,
+          "lat": 54.71115,
+          "lon": -5.6526,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4013,
+      "id": "cardiff-plymouth-coastal",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "corvette",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "torpedo-boat"
+      ],
+      "loop": false,
+      "originPortId": 308,
+      "destPortId": 104,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": -206820.6,
+          "northM": 235752.7,
+          "lat": 51.37,
+          "lon": -3.22,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -340000.0,
+          "northM": 216000.0,
+          "lat": 51.1733,
+          "lon": -5.12424,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -348869.8,
+          "northM": 213670.7,
+          "lat": 51.15,
+          "lon": -5.25,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -392000.0,
+          "northM": 92000.0,
+          "lat": 50.04366,
+          "lon": -5.8003,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -374626.0,
+          "northM": 75388.4,
+          "lat": 49.9,
+          "lon": -5.55,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -344000.0,
+          "northM": 80000.0,
+          "lat": 49.95004,
+          "lon": -5.12569,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -272705.9,
+          "northM": 119092.2,
+          "lat": 50.31552,
+          "lon": -4.14051,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4014,
+      "id": "falmouth-plymouth-local",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "coastal-steamer",
+        "fishing-trawler",
+        "merchant-boat-uuu"
+      ],
+      "loop": false,
+      "originPortId": 106,
+      "destPortId": 104,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": -336286.6,
+          "northM": 100006.4,
+          "lat": 50.13179,
+          "lon": -5.0258,
+          "maxSpeedMs": 5.1,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -302241.9,
+          "northM": 101216.8,
+          "lat": 50.15,
+          "lon": -4.55,
+          "maxSpeedMs": 5.1,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -272705.9,
+          "northM": 119092.2,
+          "lat": 50.31552,
+          "lon": -4.14051,
+          "maxSpeedMs": 5.1,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4021,
+      "id": "esbjerg-kristiansand-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 407,
+      "destPortId": 501,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 515448.8,
+          "northM": 745717.5,
+          "lat": 55.44,
+          "lon": 8.2,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 464000.0,
+          "northM": 796000.0,
+          "lat": 55.95567,
+          "lon": 7.52063,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 429279.0,
+          "northM": 891907.1,
+          "lat": 56.85,
+          "lon": 7.2,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 457589.1,
+          "northM": 1033424.8,
+          "lat": 58.06,
+          "lon": 8.03,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4022,
+      "id": "kristiansand-stavanger-coastal",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "vorpostenboot"
+      ],
+      "loop": false,
+      "originPortId": 501,
+      "destPortId": 502,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 457589.1,
+          "northM": 1033424.8,
+          "lat": 58.06,
+          "lon": 8.03,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 432000.0,
+          "northM": 1016000.0,
+          "lat": 57.94276,
+          "lon": 7.55791,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 368298.6,
+          "northM": 995994.3,
+          "lat": 57.85,
+          "lon": 6.45,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 289255.1,
+          "northM": 1053145.2,
+          "lat": 58.45,
+          "lon": 5.25,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 291139.4,
+          "northM": 1117526.2,
+          "lat": 59.02,
+          "lon": 5.42,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4023,
+      "id": "stavanger-bergen-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 502,
+      "destPortId": 503,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 291139.4,
+          "northM": 1117526.2,
+          "lat": 59.02,
+          "lon": 5.42,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 268000.0,
+          "northM": 1132000.0,
+          "lat": 59.17418,
+          "lon": 5.05132,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 241868.4,
+          "northM": 1182378.8,
+          "lat": 59.65,
+          "lon": 4.7,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 237176.0,
+          "northM": 1260500.9,
+          "lat": 60.35,
+          "lon": 4.78,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4024,
+      "id": "bergen-trondheim-iron-ore",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "light-cruiser",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "vorpostenboot"
+      ],
+      "loop": false,
+      "originPortId": 503,
+      "destPortId": 504,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 237176.0,
+          "northM": 1260500.9,
+          "lat": 60.35,
+          "lon": 4.78,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 188000.0,
+          "northM": 1408000.0,
+          "lat": 61.71326,
+          "lon": 4.18867,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 188142.8,
+          "northM": 1412141.5,
+          "lat": 61.75,
+          "lon": 4.2,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 274112.9,
+          "northM": 1558171.1,
+          "lat": 62.95,
+          "lon": 6.2,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 381000.0,
+          "northM": 1677000.0,
+          "lat": 63.84343,
+          "lon": 8.68959,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 387000.0,
+          "northM": 1677000.0,
+          "lat": 63.83359,
+          "lon": 8.809,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 419916.5,
+          "northM": 1657224.5,
+          "lat": 63.60454,
+          "lon": 9.38527,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4025,
+      "id": "oslo-gothenburg-skagerrak",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii"
+      ],
+      "loop": false,
+      "originPortId": 505,
+      "destPortId": 506,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 581332.9,
+          "northM": 1188678.3,
+          "lat": 59.22,
+          "lon": 10.6,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 607482.7,
+          "northM": 1105882.4,
+          "lat": 58.45,
+          "lon": 10.75,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 678000.0,
+          "northM": 1030000.0,
+          "lat": 57.65744,
+          "lon": 11.64076,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 678965.9,
+          "northM": 1028206.3,
+          "lat": 57.64,
+          "lon": 11.65,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4026,
+      "id": "gothenburg-copenhagen-kattegat",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh"
+      ],
+      "loop": false,
+      "originPortId": 506,
+      "destPortId": 507,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 678965.9,
+          "northM": 1028206.3,
+          "lat": 57.64,
+          "lon": 11.65,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 718523.7,
+          "northM": 934515.8,
+          "lat": 56.75,
+          "lon": 11.95,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 782000.0,
+          "northM": 862000.0,
+          "lat": 55.9962,
+          "lon": 12.68295,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 782000.0,
+          "northM": 850000.0,
+          "lat": 55.89239,
+          "lon": 12.63998,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 794000.0,
+          "northM": 832000.0,
+          "lat": 55.71256,
+          "lon": 12.75999,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 793338.3,
+          "northM": 829237.0,
+          "lat": 55.69,
+          "lon": 12.74,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4031,
+      "id": "kiel-copenhagen-belt",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 601,
+      "destPortId": 507,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 667882.5,
+          "northM": 662364.1,
+          "lat": 54.47,
+          "lon": 10.3,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 716000.0,
+          "northM": 680000.0,
+          "lat": 54.54068,
+          "lon": 11.07445,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 734114.3,
+          "northM": 681362.7,
+          "lat": 54.52,
+          "lon": 11.35,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 801788.4,
+          "northM": 693696.8,
+          "lat": 54.5,
+          "lon": 12.4,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 810858.1,
+          "northM": 770864.0,
+          "lat": 55.15,
+          "lon": 12.8,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 796000.0,
+          "northM": 828000.0,
+          "lat": 55.67394,
+          "lon": 12.77633,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 793338.3,
+          "northM": 829237.0,
+          "lat": 55.69,
+          "lon": 12.74,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4032,
+      "id": "kiel-rostock-stettin",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 601,
+      "destPortId": 603,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 667882.5,
+          "northM": 662364.1,
+          "lat": 54.47,
+          "lon": 10.3,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 738668.9,
+          "northM": 691506.1,
+          "lat": 54.6,
+          "lon": 11.45,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 776000.0,
+          "northM": 692000.0,
+          "lat": 54.53478,
+          "lon": 12.00998,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 868623.7,
+          "northM": 738234.5,
+          "lat": 54.75,
+          "lon": 13.55,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 936207.6,
+          "northM": 665386.9,
+          "lat": 53.98,
+          "lon": 14.28,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4033,
+      "id": "stettin-danzig-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 6,
+      "vesselIds": [
+        "cruiser-admiral-scheer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 603,
+      "destPortId": 604,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 936207.6,
+          "northM": 665386.9,
+          "lat": 53.98,
+          "lon": 14.28,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1004518.5,
+          "northM": 761748.5,
+          "lat": 54.65,
+          "lon": 15.65,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1117445.3,
+          "northM": 841984.8,
+          "lat": 55.05,
+          "lon": 17.65,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1171000.0,
+          "northM": 834000.0,
+          "lat": 54.84169,
+          "lon": 18.39379,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1181000.0,
+          "northM": 828000.0,
+          "lat": 54.76465,
+          "lon": 18.51067,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1200000.0,
+          "northM": 808000.0,
+          "lat": 54.54626,
+          "lon": 18.69138,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1207214.1,
+          "northM": 804800.6,
+          "lat": 54.5,
+          "lon": 18.78,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4034,
+      "id": "danzig-pillau-riga",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 604,
+      "destPortId": 606,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1207214.1,
+          "northM": 804800.6,
+          "lat": 54.5,
+          "lon": 18.78,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1251894.8,
+          "northM": 952405.4,
+          "lat": 55.6,
+          "lon": 20.15,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1230613.0,
+          "northM": 1193723.6,
+          "lat": 57.65,
+          "lon": 21.15,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1318845.0,
+          "northM": 1253091.9,
+          "lat": 57.85,
+          "lon": 22.85,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1413818.4,
+          "northM": 1202119.2,
+          "lat": 57.12,
+          "lon": 23.95,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4035,
+      "id": "stockholm-helsinki-baltic",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Neutral",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii"
+      ],
+      "loop": false,
+      "originPortId": 608,
+      "destPortId": 609,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1058181.2,
+          "northM": 1300569.7,
+          "lat": 59.05,
+          "lon": 19.05,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1183099.7,
+          "northM": 1383156.5,
+          "lat": 59.35,
+          "lon": 21.55,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1264883.3,
+          "northM": 1466090.6,
+          "lat": 59.75,
+          "lon": 23.4,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1328000.0,
+          "northM": 1520000.0,
+          "lat": 59.95775,
+          "lon": 24.78196,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1332364.1,
+          "northM": 1533620.7,
+          "lat": 60.05,
+          "lon": 24.95,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4036,
+      "id": "tallinn-helsinki-gulf",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "vorpostenboot",
+        "coastal-steamer",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 607,
+      "destPortId": 609,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1345488.5,
+          "northM": 1472861.0,
+          "lat": 59.52,
+          "lon": 24.72,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1342500.0,
+          "northM": 1482000.0,
+          "lat": 59.6034,
+          "lon": 24.73807,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1340019.1,
+          "northM": 1503102.9,
+          "lat": 59.78,
+          "lon": 24.85,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1332364.1,
+          "northM": 1533620.7,
+          "lat": 60.05,
+          "lon": 24.95,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4037,
+      "id": "helsinki-leningrad-gulf",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Soviet",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 4,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "coastal-steamer",
+        "torpedo-boat"
+      ],
+      "loop": false,
+      "originPortId": 609,
+      "destPortId": 610,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1332364.1,
+          "northM": 1533620.7,
+          "lat": 60.05,
+          "lon": 24.95,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1444000.0,
+          "northM": 1580000.0,
+          "lat": 59.9932,
+          "lon": 27.05106,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1446158.6,
+          "northM": 1588396.6,
+          "lat": 60.05,
+          "lon": 27.15,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1543768.9,
+          "northM": 1638121.3,
+          "lat": 60.04,
+          "lon": 29.05,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4041,
+      "id": "verdon-bilbao-biscay",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh"
+      ],
+      "loop": false,
+      "originPortId": 205,
+      "destPortId": 206,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": -47944.5,
+          "northM": -406766.5,
+          "lat": 45.575,
+          "lon": -1.16,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -139877.0,
+          "northM": -522073.4,
+          "lat": 44.55,
+          "lon": -2.35,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -198276.4,
+          "northM": -649824.3,
+          "lat": 43.40161,
+          "lon": -3.08361,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4042,
+      "id": "bilbao-vigo-atlantic",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Neutral",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer"
+      ],
+      "loop": false,
+      "originPortId": 206,
+      "destPortId": 207,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": -198276.4,
+          "northM": -649824.3,
+          "lat": 43.40161,
+          "lon": -3.08361,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -240000.0,
+          "northM": -632000.0,
+          "lat": 43.56056,
+          "lon": -3.60044,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -448714.5,
+          "northM": -595050.4,
+          "lat": 43.85,
+          "lon": -6.2,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -596000.0,
+          "northM": -592000.0,
+          "lat": 43.81149,
+          "lon": -8.02902,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -698090.5,
+          "northM": -636553.4,
+          "lat": 43.35,
+          "lon": -9.25,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -708000.0,
+          "northM": -672000.0,
+          "lat": 43.02604,
+          "lon": -9.33848,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -708000.0,
+          "northM": -724000.0,
+          "lat": 42.56061,
+          "lon": -9.29097,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -691072.0,
+          "northM": -765507.9,
+          "lat": 42.2,
+          "lon": -9.05,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4043,
+      "id": "vigo-lisbon-atlantic",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Neutral",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii"
+      ],
+      "loop": false,
+      "originPortId": 207,
+      "destPortId": 208,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": -691072.0,
+          "northM": -765507.9,
+          "lat": 42.2,
+          "lon": -9.05,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -746702.9,
+          "northM": -951328.2,
+          "lat": 40.5,
+          "lon": -9.55,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -764000.0,
+          "northM": -1144000.0,
+          "lat": 38.76401,
+          "lon": -9.58643,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -748000.0,
+          "northM": -1160000.0,
+          "lat": 38.63093,
+          "lon": -9.39062,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -744312.5,
+          "northM": -1158127.7,
+          "lat": 38.65,
+          "lon": -9.35,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4044,
+      "id": "lisbon-gibraltar-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 208,
+      "destPortId": 209,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": -744312.5,
+          "northM": -1158127.7,
+          "lat": 38.65,
+          "lon": -9.35,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -757568.3,
+          "northM": -1352584.4,
+          "lat": 36.9,
+          "lon": -9.35,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -569427.9,
+          "northM": -1446476.5,
+          "lat": 36.15,
+          "lon": -7.2,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -424000.0,
+          "northM": -1468000.0,
+          "lat": 36.00195,
+          "lon": -5.5794,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -410000.0,
+          "northM": -1462000.0,
+          "lat": 36.05923,
+          "lon": -5.42586,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -406685.6,
+          "northM": -1458666.5,
+          "lat": 36.09,
+          "lon": -5.39,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4051,
+      "id": "gibraltar-oran-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 209,
+      "destPortId": 901,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": -406685.6,
+          "northM": -1458666.5,
+          "lat": 36.09,
+          "lon": -5.39,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": -200507.7,
+          "northM": -1460197.3,
+          "lat": 36.1,
+          "lon": -3.1,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 21803.3,
+          "northM": -1493124.8,
+          "lat": 35.78,
+          "lon": -0.64,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4052,
+      "id": "oran-algiers-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "corvette",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "torpedo-boat"
+      ],
+      "loop": false,
+      "originPortId": 901,
+      "destPortId": 902,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 21803.3,
+          "northM": -1493124.8,
+          "lat": 35.78,
+          "lon": -0.64,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 44000.0,
+          "northM": -1464000.0,
+          "lat": 36.03725,
+          "lon": -0.38602,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 180000.0,
+          "northM": -1400000.0,
+          "lat": 36.57039,
+          "lon": 1.15105,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 180004.0,
+          "northM": -1402267.0,
+          "lat": 36.55,
+          "lon": 1.15,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 340000.0,
+          "northM": -1360000.0,
+          "lat": 36.85358,
+          "lon": 2.95914,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 352000.0,
+          "northM": -1360000.0,
+          "lat": 36.84677,
+          "lon": 3.093,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 354602.1,
+          "northM": -1362819.6,
+          "lat": 36.82,
+          "lon": 3.12,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4053,
+      "id": "algiers-marseille-transit",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 902,
+      "destPortId": 702,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 354602.1,
+          "northM": -1362819.6,
+          "lat": 36.82,
+          "lon": 3.12,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 463242.7,
+          "northM": -1066422.8,
+          "lat": 39.4,
+          "lon": 4.6,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 471251.5,
+          "northM": -819243.5,
+          "lat": 41.6,
+          "lon": 4.95,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 478453.9,
+          "northM": -634613.3,
+          "lat": 43.24,
+          "lon": 5.25,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4054,
+      "id": "barcelona-marseille-coaster",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Neutral",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii"
+      ],
+      "loop": false,
+      "originPortId": 701,
+      "destPortId": 702,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 245384.5,
+          "northM": -866688.1,
+          "lat": 41.33,
+          "lon": 2.22,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 328000.0,
+          "northM": -800000.0,
+          "lat": 41.87824,
+          "lon": 3.25962,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 374146.0,
+          "northM": -760489.1,
+          "lat": 42.2,
+          "lon": 3.85,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 478453.9,
+          "northM": -634613.3,
+          "lat": 43.24,
+          "lon": 5.25,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4055,
+      "id": "marseille-toulon-genoa",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 702,
+      "destPortId": 705,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 478453.9,
+          "northM": -634613.3,
+          "lat": 43.24,
+          "lon": 5.25,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 490000.0,
+          "northM": -642000.0,
+          "lat": 43.16389,
+          "lon": 5.38162,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 559816.1,
+          "northM": -664285.8,
+          "lat": 42.9,
+          "lon": 6.2,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 681135.4,
+          "northM": -576333.7,
+          "lat": 43.55,
+          "lon": 7.8,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 756897.7,
+          "northM": -474016.0,
+          "lat": 44.36,
+          "lon": 8.9,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4056,
+      "id": "toulon-ajaccio-corsica",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "coastal-steamer"
+      ],
+      "loop": false,
+      "originPortId": 703,
+      "destPortId": 704,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 533642.0,
+          "northM": -651384.5,
+          "lat": 43.04,
+          "lon": 5.9,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 651755.4,
+          "northM": -704303.6,
+          "lat": 42.45,
+          "lon": 7.25,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 776813.7,
+          "northM": -753651.0,
+          "lat": 41.87,
+          "lon": 8.66,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4057,
+      "id": "genoa-spezia-rome",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 705,
+      "destPortId": 707,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 756897.7,
+          "northM": -474016.0,
+          "lat": 44.36,
+          "lon": 8.9,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 824669.7,
+          "northM": -516037.9,
+          "lat": 43.9,
+          "lon": 9.65,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 908000.0,
+          "northM": -616000.0,
+          "lat": 42.90674,
+          "lon": 10.46085,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 915412.6,
+          "northM": -615557.8,
+          "lat": 42.9,
+          "lon": 10.55,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 976000.0,
+          "northM": -672000.0,
+          "lat": 42.31807,
+          "lon": 11.15559,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1028528.0,
+          "northM": -692504.1,
+          "lat": 42.06,
+          "lon": 11.73,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4061,
+      "id": "algiers-bizerte-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 902,
+      "destPortId": 903,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 354602.1,
+          "northM": -1362819.6,
+          "lat": 36.82,
+          "lon": 3.12,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 428000.0,
+          "northM": -1340000.0,
+          "lat": 36.97913,
+          "lon": 3.95597,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 655337.0,
+          "northM": -1278497.2,
+          "lat": 37.35,
+          "lon": 6.55,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 952000.0,
+          "northM": -1236000.0,
+          "lat": 37.40965,
+          "lon": 9.8933,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 959183.9,
+          "northM": -1244066.4,
+          "lat": 37.33,
+          "lon": 9.96,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4062,
+      "id": "naples-palermo-convoy",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 708,
+      "destPortId": 709,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1264519.4,
+          "northM": -795628.7,
+          "lat": 40.78,
+          "lon": 14.22,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1252384.6,
+          "northM": -946582.9,
+          "lat": 39.5,
+          "lon": 13.75,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1251305.0,
+          "northM": -1100793.7,
+          "lat": 38.17,
+          "lon": 13.42,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4063,
+      "id": "palermo-valletta-malta",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "torpedo-boat"
+      ],
+      "loop": false,
+      "originPortId": 709,
+      "destPortId": 712,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1251305.0,
+          "northM": -1100793.7,
+          "lat": 38.17,
+          "lon": 13.42,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1240000.0,
+          "northM": -1092000.0,
+          "lat": 38.2638,
+          "lon": 13.31362,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1180000.0,
+          "northM": -1108000.0,
+          "lat": 38.21727,
+          "lon": 12.62337,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1164000.0,
+          "northM": -1140000.0,
+          "lat": 37.96317,
+          "lon": 12.38737,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1164000.0,
+          "northM": -1148000.0,
+          "lat": 37.89365,
+          "lon": 12.37253,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1145266.3,
+          "northM": -1184894.0,
+          "lat": 37.6,
+          "lon": 12.1,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1282954.3,
+          "northM": -1288297.3,
+          "lat": 36.5,
+          "lon": 13.4,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1380000.0,
+          "northM": -1320000.0,
+          "lat": 36.07611,
+          "lon": 14.37327,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1400309.8,
+          "northM": -1334397.4,
+          "lat": 35.92,
+          "lon": 14.56,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4064,
+      "id": "bizerte-tripoli-coastal",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "corvette",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "torpedo-boat"
+      ],
+      "loop": false,
+      "originPortId": 903,
+      "destPortId": 904,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 959183.9,
+          "northM": -1244066.4,
+          "lat": 37.33,
+          "lon": 9.96,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1064000.0,
+          "northM": -1252000.0,
+          "lat": 37.12675,
+          "lon": 11.09603,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1133644.0,
+          "northM": -1313060.2,
+          "lat": 36.5,
+          "lon": 11.75,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1225413.6,
+          "northM": -1539947.3,
+          "lat": 34.4,
+          "lon": 12.35,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1328985.6,
+          "northM": -1690804.0,
+          "lat": 32.95,
+          "lon": 13.18,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4065,
+      "id": "naples-sicily-taranto",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 708,
+      "destPortId": 711,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1264519.4,
+          "northM": -795628.7,
+          "lat": 40.78,
+          "lon": 14.22,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1154796.2,
+          "northM": -976129.5,
+          "lat": 39.4,
+          "lon": 12.6,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1140000.0,
+          "northM": -1148000.0,
+          "lat": 37.92859,
+          "lon": 12.10913,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1124734.4,
+          "northM": -1171026.5,
+          "lat": 37.75,
+          "lon": 11.9,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1396000.0,
+          "northM": -1244000.0,
+          "lat": 36.70357,
+          "lon": 14.69486,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1476876.3,
+          "northM": -1246130.4,
+          "lat": 36.55,
+          "lon": 15.55,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1609449.7,
+          "northM": -952255.5,
+          "lat": 38.8,
+          "lon": 17.65,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1524666.9,
+          "northM": -784055.0,
+          "lat": 40.39,
+          "lon": 17.16,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4066,
+      "id": "taranto-valletta-supply",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 4,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 711,
+      "destPortId": 712,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1524666.9,
+          "northM": -784055.0,
+          "lat": 40.39,
+          "lon": 17.16,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1568000.0,
+          "northM": -944000.0,
+          "lat": 38.95157,
+          "lon": 17.22316,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1560643.5,
+          "northM": -1022675.5,
+          "lat": 38.3,
+          "lon": 16.95,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1485947.4,
+          "northM": -1220889.9,
+          "lat": 36.75,
+          "lon": 15.7,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1400309.8,
+          "northM": -1334397.4,
+          "lat": 35.92,
+          "lon": 14.56,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4067,
+      "id": "tripoli-benghazi-libya",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "corvette",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "torpedo-boat"
+      ],
+      "loop": false,
+      "originPortId": 904,
+      "destPortId": 905,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1328985.6,
+          "northM": -1690804.0,
+          "lat": 32.95,
+          "lon": 13.18,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1631427.4,
+          "northM": -1614546.2,
+          "lat": 33.15,
+          "lon": 16.4,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1998172.5,
+          "northM": -1655554.0,
+          "lat": 32.16,
+          "lon": 19.96,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4068,
+      "id": "benghazi-tobruk-cyrenaica",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 4,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "coastal-steamer",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 905,
+      "destPortId": 906,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1998172.5,
+          "northM": -1655554.0,
+          "lat": 32.16,
+          "lon": 19.96,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2084024.5,
+          "northM": -1503463.9,
+          "lat": 33.25,
+          "lon": 21.15,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2280199.0,
+          "northM": -1465241.0,
+          "lat": 33.15,
+          "lon": 23.15,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2400750.4,
+          "northM": -1557918.6,
+          "lat": 32.14,
+          "lon": 24.06,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4071,
+      "id": "venice-trieste-adriatic",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 801,
+      "destPortId": 802,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1021436.0,
+          "northM": -318799.8,
+          "lat": 45.32,
+          "lon": 12.48,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1067010.5,
+          "northM": -294614.9,
+          "lat": 45.45,
+          "lon": 13.1,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1106234.6,
+          "northM": -264381.0,
+          "lat": 45.64,
+          "lon": 13.66,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4072,
+      "id": "venice-bari-adriatic",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 801,
+      "destPortId": 804,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1021436.0,
+          "northM": -318799.8,
+          "lat": 45.32,
+          "lon": 12.48,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1208417.9,
+          "northM": -473596.7,
+          "lat": 43.65,
+          "lon": 14.35,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1368644.7,
+          "northM": -595598.9,
+          "lat": 42.3,
+          "lon": 15.9,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1483213.4,
+          "northM": -700575.6,
+          "lat": 41.18,
+          "lon": 16.92,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4073,
+      "id": "trieste-split-dalmatia",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "freighter",
+        "coastal-steamer",
+        "vorpostenboot"
+      ],
+      "loop": false,
+      "originPortId": 802,
+      "destPortId": 803,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1106234.6,
+          "northM": -264381.0,
+          "lat": 45.64,
+          "lon": 13.66,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1092000.0,
+          "northM": -284000.0,
+          "lat": 45.49679,
+          "lon": 13.43401,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1116000.0,
+          "northM": -336000.0,
+          "lat": 45.00444,
+          "lon": 13.59344,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1136677.4,
+          "northM": -372737.0,
+          "lat": 44.65,
+          "lon": 13.75,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1265204.0,
+          "northM": -443557.8,
+          "lat": 43.8,
+          "lon": 15.1,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1356241.3,
+          "northM": -486930.5,
+          "lat": 43.25,
+          "lon": 16.05,
+          "maxSpeedMs": 5.3,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4074,
+      "id": "bari-brindisi-piraeus",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 4,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "coastal-steamer",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 805,
+      "destPortId": 806,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 1591597.3,
+          "northM": -732117.7,
+          "lat": 40.69,
+          "lon": 18.04,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1773618.0,
+          "northM": -863458.8,
+          "lat": 39.2,
+          "lon": 19.65,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 1924000.0,
+          "northM": -1028000.0,
+          "lat": 37.50599,
+          "lon": 20.77092,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2036000.0,
+          "northM": -1096000.0,
+          "lat": 36.69706,
+          "lon": 21.73019,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2048436.1,
+          "northM": -1098319.5,
+          "lat": 36.65,
+          "lon": 21.85,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2116000.0,
+          "northM": -1113000.0,
+          "lat": 36.37607,
+          "lon": 22.49121,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2180000.0,
+          "northM": -1088000.0,
+          "lat": 36.4295,
+          "lon": 23.20552,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2188285.4,
+          "northM": -1033492.7,
+          "lat": 36.85,
+          "lon": 23.45,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2184000.0,
+          "northM": -1022000.0,
+          "lat": 36.95307,
+          "lon": 23.44145,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2184000.0,
+          "northM": -956000.0,
+          "lat": 37.48513,
+          "lon": 23.64259,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2172753.5,
+          "northM": -926561.0,
+          "lat": 37.75,
+          "lon": 23.62,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4075,
+      "id": "piraeus-thessaloniki-aegean",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 4,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 806,
+      "destPortId": 807,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 2172753.5,
+          "northM": -926561.0,
+          "lat": 37.75,
+          "lon": 23.62,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2244000.0,
+          "northM": -936000.0,
+          "lat": 37.49638,
+          "lon": 24.30975,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2243509.4,
+          "northM": -931140.3,
+          "lat": 37.53652,
+          "lon": 24.3202,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2252000.0,
+          "northM": -916000.0,
+          "lat": 37.63617,
+          "lon": 24.45369,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2252000.0,
+          "northM": -860000.0,
+          "lat": 38.08355,
+          "lon": 24.63443,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2200000.0,
+          "northM": -772000.0,
+          "lat": 38.92152,
+          "lon": 24.39603,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2191918.6,
+          "northM": -746072.6,
+          "lat": 39.15,
+          "lon": 24.4,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2096000.0,
+          "northM": -704000.0,
+          "lat": 39.73689,
+          "lon": 23.54778,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2091375.3,
+          "northM": -703850.3,
+          "lat": 39.75,
+          "lon": 23.5,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2004000.0,
+          "northM": -644000.0,
+          "lat": 40.45742,
+          "lon": 22.77925,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2004000.0,
+          "northM": -636000.0,
+          "lat": 40.52229,
+          "lon": 22.80593,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2006455.6,
+          "northM": -635419.2,
+          "lat": 40.52074,
+          "lon": 22.83396,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4076,
+      "id": "piraeus-heraklion-crete",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-ii",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 806,
+      "destPortId": 808,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 2172753.5,
+          "northM": -926561.0,
+          "lat": 37.75,
+          "lon": 23.62,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2272000.0,
+          "northM": -1036000.0,
+          "lat": 36.62579,
+          "lon": 24.27859,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2293269.6,
+          "northM": -1032646.2,
+          "lat": 36.6,
+          "lon": 24.5,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2398447.1,
+          "northM": -1148033.1,
+          "lat": 35.42,
+          "lon": 25.18,
+          "maxSpeedMs": 5.5,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4077,
+      "id": "heraklion-alexandria-emed",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 4,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 808,
+      "destPortId": 907,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 2398447.1,
+          "northM": -1148033.1,
+          "lat": 35.42,
+          "lon": 25.18,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2496000.0,
+          "northM": -1124000.0,
+          "lat": 35.36536,
+          "lon": 26.19557,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2552000.0,
+          "northM": -1128000.0,
+          "lat": 35.19049,
+          "lon": 26.71901,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2567845.6,
+          "northM": -1134342.2,
+          "lat": 35.1,
+          "lon": 26.85,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2797660.6,
+          "northM": -1309348.5,
+          "lat": 33.15,
+          "lon": 28.45,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 3010433.5,
+          "northM": -1485609.0,
+          "lat": 31.26,
+          "lon": 29.83,
+          "maxSpeedMs": 5.8,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4078,
+      "id": "alexandria-portsaid-suez",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 907,
+      "destPortId": 908,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 3010433.5,
+          "northM": -1485609.0,
+          "lat": 31.26,
+          "lon": 29.83,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 3115262.5,
+          "northM": -1370851.7,
+          "lat": 31.85,
+          "lon": 31.1,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 3248000.0,
+          "northM": -1380000.0,
+          "lat": 31.42463,
+          "lon": 32.2217,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 3263728.2,
+          "northM": -1388413.8,
+          "lat": 31.32,
+          "lon": 32.33,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4081,
+      "id": "constanta-odessa-blacksea",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 5,
+      "vesselIds": [
+        "vorpostenboot",
+        "freighter",
+        "coastal-steamer",
+        "merchant-coaster-hh",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 951,
+      "destPortId": 952,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 2346548.7,
+          "northM": -50922.7,
+          "lat": 44.14,
+          "lon": 28.76,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2416233.5,
+          "northM": 126705.0,
+          "lat": 45.25,
+          "lon": 30.35,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2394767.6,
+          "northM": 275264.5,
+          "lat": 46.44,
+          "lon": 30.88,
+          "maxSpeedMs": 5.4,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4082,
+      "id": "odessa-sevastopol-blacksea",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Soviet",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 4,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "coastal-steamer",
+        "torpedo-boat"
+      ],
+      "loop": false,
+      "originPortId": 952,
+      "destPortId": 953,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 2394767.6,
+          "northM": 275264.5,
+          "lat": 46.44,
+          "lon": 30.88,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2526309.8,
+          "northM": 193135.1,
+          "lat": 45.35,
+          "lon": 31.85,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2681535.4,
+          "northM": 171975.6,
+          "lat": 44.62,
+          "lon": 33.34,
+          "maxSpeedMs": 5.6,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4083,
+      "id": "constanta-sevastopol-blacksea",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Soviet",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 4,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 951,
+      "destPortId": 953,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 2346548.7,
+          "northM": -50922.7,
+          "lat": 44.14,
+          "lon": 28.76,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2518371.6,
+          "northM": 61236.1,
+          "lat": 44.4,
+          "lon": 31.1,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2681535.4,
+          "northM": 171975.6,
+          "lat": 44.62,
+          "lon": 33.34,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4084,
+      "id": "varna-constanta-coastal",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Transit",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "coastal-steamer",
+        "fishing-trawler",
+        "e-boat"
+      ],
+      "loop": false,
+      "originPortId": 954,
+      "destPortId": 951,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 2334329.0,
+          "northM": -181028.1,
+          "lat": 43.18,
+          "lon": 28.05,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2364000.0,
+          "northM": -144000.0,
+          "lat": 43.36971,
+          "lon": 28.52489,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2376982.3,
+          "northM": -101886.0,
+          "lat": 43.65,
+          "lon": 28.85,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2346548.7,
+          "northM": -50922.7,
+          "lat": 44.14,
+          "lon": 28.76,
+          "maxSpeedMs": 5.2,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 4085,
+      "id": "sevastopol-novorossiysk-blacksea",
+      "kind": "CoastalConvoy",
+      "patrolKind": "Convoy",
+      "faction": "Soviet",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 5,
+      "vesselIds": [
+        "destroyer",
+        "freighter",
+        "oil-tanker",
+        "coastal-steamer",
+        "corvette"
+      ],
+      "loop": false,
+      "originPortId": 953,
+      "destPortId": 956,
+      "turnaroundSec": 100.0,
+      "harbourApproach": true,
+      "waypoints": [
+        {
+          "eastM": 2681535.4,
+          "northM": 171975.6,
+          "lat": 44.62,
+          "lon": 33.34,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2700000.0,
+          "northM": 160000.0,
+          "lat": 44.46404,
+          "lon": 33.46423,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2776000.0,
+          "northM": 164000.0,
+          "lat": 44.20591,
+          "lon": 34.24776,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2792185.4,
+          "northM": 171792.3,
+          "lat": 44.2,
+          "lon": 34.45,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 2913477.9,
+          "northM": 274257.4,
+          "lat": 44.45,
+          "lon": 36.2,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        },
+        {
+          "eastM": 3023410.3,
+          "northM": 360699.2,
+          "lat": 44.6,
+          "lon": 37.75,
+          "maxSpeedMs": 5.7,
+          "channelWidthM": 4500
+        }
+      ]
+    },
+    {
+      "laneId": 5001,
+      "id": "channel-picket-loop",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 24,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "destroyer",
+        "corvette"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": -113260.1,
+          "northM": 104857.4,
+          "lat": 50.18792,
+          "lon": -1.90391,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -77260.1,
+          "northM": 104857.4,
+          "lat": 50.18206,
+          "lon": -1.39979,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -77260.1,
+          "northM": 119257.4,
+          "lat": 50.31152,
+          "lon": -1.39544,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -113260.1,
+          "northM": 119257.4,
+          "lat": 50.3174,
+          "lon": -1.90093,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5002,
+      "id": "north-sea-dogger-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 26,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "destroyer",
+        "corvette",
+        "hms-tiger"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 117514.4,
+          "northM": 580006.2,
+          "lat": 54.37107,
+          "lon": 1.75847,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 173514.4,
+          "northM": 580006.2,
+          "lat": 54.33409,
+          "lon": 2.61655,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 173514.4,
+          "northM": 601606.2,
+          "lat": 54.52727,
+          "lon": 2.64312,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 117514.4,
+          "northM": 601606.2,
+          "lat": 54.56452,
+          "lon": 1.78102,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5003,
+      "id": "scapa-orkney-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 30,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "hms-revenge",
+        "destroyer",
+        "corvette"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": -134939.5,
+          "northM": 1025893.8,
+          "lat": 58.46721,
+          "lon": -2.03033,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -90939.5,
+          "northM": 1025893.8,
+          "lat": 58.45929,
+          "lon": -1.27638,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -90939.5,
+          "northM": 1045093.8,
+          "lat": 58.63165,
+          "lon": -1.2679,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -134939.5,
+          "northM": 1045093.8,
+          "lat": 58.63962,
+          "lon": -2.02555,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5004,
+      "id": "irish-sea-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 24,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "destroyer",
+        "corvette"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": -329492.1,
+          "northM": 493653.7,
+          "lat": 53.67056,
+          "lon": -5.08874,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -297492.1,
+          "northM": 493653.7,
+          "lat": 53.67803,
+          "lon": -4.60459,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -297492.1,
+          "northM": 510453.7,
+          "lat": 53.82897,
+          "lon": -4.61035,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -329492.1,
+          "northM": 510453.7,
+          "lat": 53.82146,
+          "lon": -5.09624,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5005,
+      "id": "german-bight-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 22,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "light-cruiser",
+        "vorpostenboot",
+        "e-boat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 424142.3,
+          "northM": 613528.6,
+          "lat": 54.39197,
+          "lon": 6.49555,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 468142.3,
+          "northM": 613528.6,
+          "lat": 54.3371,
+          "lon": 7.16278,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 468142.3,
+          "northM": 632728.6,
+          "lat": 54.50694,
+          "lon": 7.20534,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 424142.3,
+          "northM": 632728.6,
+          "lat": 54.56215,
+          "lon": 6.53542,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5006,
+      "id": "skagerrak-naval-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 30,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "cruiser-admiral-scheer",
+        "vorpostenboot",
+        "e-boat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 489577.0,
+          "northM": 988047.3,
+          "lat": 57.61284,
+          "lon": 8.43239,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 537577.0,
+          "northM": 988047.3,
+          "lat": 57.53826,
+          "lon": 9.21793,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 537577.0,
+          "northM": 1004847.3,
+          "lat": 57.68573,
+          "lon": 9.26829,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 489577.0,
+          "northM": 1004847.3,
+          "lat": 57.76074,
+          "lon": 8.47969,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5007,
+      "id": "norwegian-sea-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 35,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "light-cruiser",
+        "vorpostenboot"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 135494.6,
+          "northM": 1376050.4,
+          "lat": 61.47651,
+          "lon": 3.14454,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 187494.6,
+          "northM": 1376050.4,
+          "lat": 61.42917,
+          "lon": 4.11338,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 187494.6,
+          "northM": 1397650.4,
+          "lat": 61.62157,
+          "lon": 4.15772,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 135494.6,
+          "northM": 1397650.4,
+          "lat": 61.66929,
+          "lon": 3.18295,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5008,
+      "id": "central-baltic-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 26,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "cruiser-admiral-scheer",
+        "light-cruiser",
+        "vorpostenboot"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 1009861.0,
+          "northM": 878882.7,
+          "lat": 55.63283,
+          "lon": 16.21859,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1061861.0,
+          "northM": 878882.7,
+          "lat": 55.5035,
+          "lon": 16.99534,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1061861.0,
+          "northM": 898082.7,
+          "lat": 55.66557,
+          "lon": 17.08144,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1009861.0,
+          "northM": 898082.7,
+          "lat": 55.79569,
+          "lon": 16.30188,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5009,
+      "id": "gulf-of-finland-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Soviet",
+      "factionOverride": false,
+      "minDepthM": 22,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "destroyer",
+        "corvette",
+        "torpedo-boat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 1392300.6,
+          "northM": 1542503.8,
+          "lat": 59.89809,
+          "lon": 25.95961,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1424300.6,
+          "northM": 1542503.8,
+          "lat": 59.77685,
+          "lon": 26.4579,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1424300.6,
+          "northM": 1553303.8,
+          "lat": 59.86125,
+          "lon": 26.53988,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1392300.6,
+          "northM": 1553303.8,
+          "lat": 59.98291,
+          "lon": 26.04072,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5010,
+      "id": "ligurian-sea-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 35,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "light-cruiser",
+        "vorpostenboot",
+        "e-boat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 741609.0,
+          "northM": -556346.2,
+          "lat": 43.65371,
+          "lon": 8.56816,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 785609.0,
+          "northM": -556346.2,
+          "lat": 43.59764,
+          "lon": 9.10193,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 785609.0,
+          "northM": -539546.2,
+          "lat": 43.74553,
+          "lon": 9.13214,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 741609.0,
+          "northM": -539546.2,
+          "lat": 43.80189,
+          "lon": 8.59711,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5011,
+      "id": "tyrrhenian-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 40,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "hms-revenge",
+        "destroyer",
+        "corvette"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 1112826.8,
+          "northM": -897591.0,
+          "lat": 40.14646,
+          "lon": 12.28389,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1164826.8,
+          "northM": -897591.0,
+          "lat": 40.0654,
+          "lon": 12.87156,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1164826.8,
+          "northM": -875991.0,
+          "lat": 40.25255,
+          "lon": 12.91636,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1112826.8,
+          "northM": -875991.0,
+          "lat": 40.33414,
+          "lon": 12.3272,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5012,
+      "id": "malta-sicily-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 35,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "hms-tiger",
+        "destroyer",
+        "corvette"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 1309302.0,
+          "northM": -1305478.5,
+          "lat": 36.31142,
+          "lon": 13.64933,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1353302.0,
+          "northM": -1305478.5,
+          "lat": 36.24324,
+          "lon": 14.11807,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1353302.0,
+          "northM": -1288678.5,
+          "lat": 36.38796,
+          "lon": 14.15073,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1309302.0,
+          "northM": -1288678.5,
+          "lat": 36.4565,
+          "lon": 13.6812,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5013,
+      "id": "adriatic-naval-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 30,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "destroyer",
+        "corvette"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 1401096.6,
+          "northM": -585799.3,
+          "lat": 42.31901,
+          "lon": 16.29824,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1441096.6,
+          "northM": -585799.3,
+          "lat": 42.23799,
+          "lon": 16.75539,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1441096.6,
+          "northM": -568999.3,
+          "lat": 42.38035,
+          "lon": 16.80183,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1401096.6,
+          "northM": -568999.3,
+          "lat": 42.46177,
+          "lon": 16.34377,
+          "maxSpeedMs": 9.2,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5014,
+      "id": "aegean-sea-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 35,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 3,
+      "vesselIds": [
+        "light-cruiser",
+        "vorpostenboot",
+        "e-boat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 2348388.0,
+          "northM": -912206.3,
+          "lat": 37.4183,
+          "lon": 25.42933,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2380692.5,
+          "northM": -910675.6,
+          "lat": 37.34578,
+          "lon": 25.75464,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2380692.5,
+          "northM": -896275.6,
+          "lat": 37.4595,
+          "lon": 25.80223,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2344692.5,
+          "northM": -896275.6,
+          "lat": 37.55418,
+          "lon": 25.44482,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2355000.0,
+          "northM": -906000.0,
+          "lat": 37.45018,
+          "lon": 25.51534,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2353500.0,
+          "northM": -910500.0,
+          "lat": 37.41847,
+          "lon": 25.48568,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5015,
+      "id": "eastern-med-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 40,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "allied-battleship",
+        "destroyer",
+        "corvette"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 2794927.6,
+          "northM": -1396275.2,
+          "lat": 32.48735,
+          "lon": 28.16339,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2850927.6,
+          "northM": -1396275.2,
+          "lat": 32.3461,
+          "lon": 28.67136,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2850927.6,
+          "northM": -1374675.2,
+          "lat": 32.51179,
+          "lon": 28.73615,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2794927.6,
+          "northM": -1374675.2,
+          "lat": 32.65394,
+          "lon": 28.22759,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5016,
+      "id": "western-med-algiers-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 40,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "destroyer",
+        "corvette"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 367461.3,
+          "northM": -1249215.7,
+          "lat": 37.83031,
+          "lon": 3.34873,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 419461.3,
+          "northM": -1249215.7,
+          "lat": 37.79708,
+          "lon": 3.93553,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 419461.3,
+          "northM": -1230015.7,
+          "lat": 37.96885,
+          "lon": 3.95174,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 367461.3,
+          "northM": -1230015.7,
+          "lat": 38.0023,
+          "lon": 3.36359,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5017,
+      "id": "black-sea-crimea-picket",
+      "kind": "NavalPatrol",
+      "patrolKind": "PicketLoop",
+      "faction": "Soviet",
+      "factionOverride": false,
+      "minDepthM": 35,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 3,
+      "vesselIds": [
+        "destroyer",
+        "corvette",
+        "torpedo-boat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 2579455.0,
+          "northM": 86000.9,
+          "lat": 44.36591,
+          "lon": 31.85507,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2627455.0,
+          "northM": 86000.9,
+          "lat": 44.19236,
+          "lon": 32.34702,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2627455.0,
+          "northM": 105200.9,
+          "lat": 44.33322,
+          "lon": 32.4443,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2579455.0,
+          "northM": 105200.9,
+          "lat": 44.50762,
+          "lon": 31.95175,
+          "maxSpeedMs": 9.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5021,
+      "id": "dover-mtb-sweep",
+      "kind": "NavalPatrol",
+      "patrolKind": "CoastalSweep",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 14,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "mtb-mgb",
+        "torpedo-boat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 117558.1,
+          "northM": 203064.7,
+          "lat": 50.99318,
+          "lon": 1.40479,
+          "maxSpeedMs": 14.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 137558.1,
+          "northM": 203064.7,
+          "lat": 50.9821,
+          "lon": 1.68884,
+          "maxSpeedMs": 14.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 137558.1,
+          "northM": 210264.7,
+          "lat": 51.04663,
+          "lon": 1.69537,
+          "maxSpeedMs": 14.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 117558.1,
+          "northM": 210264.7,
+          "lat": 51.05774,
+          "lon": 1.41092,
+          "maxSpeedMs": 14.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5022,
+      "id": "dutch-coast-eboat-sweep",
+      "kind": "NavalPatrol",
+      "patrolKind": "CoastalSweep",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 14,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "e-boat",
+        "e-boat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 259733.4,
+          "northM": 373143.6,
+          "lat": 52.41886,
+          "lon": 3.63892,
+          "maxSpeedMs": 15.0,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 287733.4,
+          "northM": 373143.6,
+          "lat": 52.3951,
+          "lon": 4.04759,
+          "maxSpeedMs": 15.0,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 287733.4,
+          "northM": 382743.6,
+          "lat": 52.48075,
+          "lon": 4.06134,
+          "maxSpeedMs": 15.0,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 259733.4,
+          "northM": 382743.6,
+          "lat": 52.50459,
+          "lon": 3.65189,
+          "maxSpeedMs": 15.0,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5023,
+      "id": "sicily-strait-mtb-sweep",
+      "kind": "NavalPatrol",
+      "patrolKind": "CoastalSweep",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "mtb-mgb",
+        "torpedo-boat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 1077804.4,
+          "northM": -1227561.2,
+          "lat": 37.32185,
+          "lon": 11.28774,
+          "maxSpeedMs": 14.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1105804.4,
+          "northM": -1227561.2,
+          "lat": 37.2837,
+          "lon": 11.59368,
+          "maxSpeedMs": 14.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1105804.4,
+          "northM": -1216761.2,
+          "lat": 37.3779,
+          "lon": 11.61232,
+          "maxSpeedMs": 14.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1077804.4,
+          "northM": -1216761.2,
+          "lat": 37.41617,
+          "lon": 11.30602,
+          "maxSpeedMs": 14.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5024,
+      "id": "adriatic-eboat-sweep",
+      "kind": "NavalPatrol",
+      "patrolKind": "CoastalSweep",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 16,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "e-boat",
+        "vorpostenboot"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 1081345.1,
+          "northM": -397705.5,
+          "lat": 44.53302,
+          "lon": 13.01894,
+          "maxSpeedMs": 13.0,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1109345.1,
+          "northM": -397705.5,
+          "lat": 44.48375,
+          "lon": 13.35721,
+          "maxSpeedMs": 13.0,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1109345.1,
+          "northM": -388105.5,
+          "lat": 44.56667,
+          "lon": 13.38109,
+          "maxSpeedMs": 13.0,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1081345.1,
+          "northM": -388105.5,
+          "lat": 44.61608,
+          "lon": 13.04238,
+          "maxSpeedMs": 13.0,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5025,
+      "id": "black-sea-west-sweep",
+      "kind": "NavalPatrol",
+      "patrolKind": "CoastalSweep",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 18,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "e-boat",
+        "vorpostenboot"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 2396517.0,
+          "northM": -53323.2,
+          "lat": 43.95579,
+          "lon": 29.27765,
+          "maxSpeedMs": 13.0,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2424517.0,
+          "northM": -53323.2,
+          "lat": 43.86202,
+          "lon": 29.57191,
+          "maxSpeedMs": 13.0,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2424517.0,
+          "northM": -42523.2,
+          "lat": 43.94391,
+          "lon": 29.62216,
+          "maxSpeedMs": 13.0,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2396517.0,
+          "northM": -42523.2,
+          "lat": 44.03796,
+          "lon": 29.32767,
+          "maxSpeedMs": 13.0,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5031,
+      "id": "western-approaches-uboat-zone",
+      "kind": "UBoatPatrol",
+      "patrolKind": "SubmarineZone",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 45,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "type-viic-uboat",
+        "type-ixc-uboat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": -422065.0,
+          "northM": 16545.2,
+          "lat": 49.35515,
+          "lon": -6.17506,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -374065.0,
+          "northM": 16545.2,
+          "lat": 49.37141,
+          "lon": -5.5148,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -374065.0,
+          "northM": 35745.2,
+          "lat": 49.54395,
+          "lon": -5.52365,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -422065.0,
+          "northM": 35745.2,
+          "lat": 49.52759,
+          "lon": -6.18623,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5032,
+      "id": "north-sea-uboat-zone",
+      "kind": "UBoatPatrol",
+      "patrolKind": "SubmarineZone",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 45,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "type-viic-uboat",
+        "type-ixc-uboat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 142850.3,
+          "northM": 805476.6,
+          "lat": 56.37254,
+          "lon": 2.41636,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 194850.3,
+          "northM": 805476.6,
+          "lat": 56.333,
+          "lon": 3.25344,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 194850.3,
+          "northM": 827076.6,
+          "lat": 56.5259,
+          "lon": 3.28531,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 142850.3,
+          "northM": 827076.6,
+          "lat": 56.56573,
+          "lon": 2.44401,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5033,
+      "id": "norway-uboat-zone",
+      "kind": "UBoatPatrol",
+      "patrolKind": "SubmarineZone",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 50,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "type-viic-uboat",
+        "rn-s-class-sub"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 123768.3,
+          "northM": 1297422.6,
+          "lat": 60.78402,
+          "lon": 2.79507,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 171768.3,
+          "northM": 1297422.6,
+          "lat": 60.74319,
+          "lon": 3.6708,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 171768.3,
+          "northM": 1316622.6,
+          "lat": 60.9144,
+          "lon": 3.70671,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 123768.3,
+          "northM": 1316622.6,
+          "lat": 60.95552,
+          "lon": 2.82633,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5034,
+      "id": "baltic-sub-zone",
+      "kind": "UBoatPatrol",
+      "patrolKind": "SubmarineZone",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 40,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "type-viic-uboat",
+        "type-viic-uboat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 1134509.5,
+          "northM": 1037053.1,
+          "lat": 56.63766,
+          "lon": 18.8382,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1182509.5,
+          "northM": 1037053.1,
+          "lat": 56.50167,
+          "lon": 19.56142,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1182509.5,
+          "northM": 1056253.1,
+          "lat": 56.6609,
+          "lon": 19.66173,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1134509.5,
+          "northM": 1056253.1,
+          "lat": 56.79771,
+          "lon": 18.93597,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5035,
+      "id": "western-med-uboat-zone",
+      "kind": "UBoatPatrol",
+      "patrolKind": "SubmarineZone",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 50,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "type-viic-uboat",
+        "rn-s-class-sub"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 583896.5,
+          "northM": -1125032.1,
+          "lat": 38.77887,
+          "lon": 5.91923,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 639896.5,
+          "northM": -1125032.1,
+          "lat": 38.72816,
+          "lon": 6.55533,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 639896.5,
+          "northM": -1103432.1,
+          "lat": 38.9201,
+          "lon": 6.58126,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 583896.5,
+          "northM": -1103432.1,
+          "lat": 38.97115,
+          "lon": 5.94349,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5036,
+      "id": "central-med-sub-zone",
+      "kind": "UBoatPatrol",
+      "patrolKind": "SubmarineZone",
+      "faction": "Allies",
+      "factionOverride": false,
+      "minDepthM": 50,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "rn-s-class-sub",
+        "type-viic-uboat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 1509677.9,
+          "northM": -1408027.8,
+          "lat": 35.11129,
+          "lon": 15.56029,
+          "maxSpeedMs": 7.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1561677.9,
+          "northM": -1408027.8,
+          "lat": 35.02432,
+          "lon": 16.1,
+          "maxSpeedMs": 7.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1561677.9,
+          "northM": -1388827.8,
+          "lat": 35.18788,
+          "lon": 16.13969,
+          "maxSpeedMs": 7.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1509677.9,
+          "northM": -1388827.8,
+          "lat": 35.27537,
+          "lon": 15.59902,
+          "maxSpeedMs": 7.2,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5037,
+      "id": "eastern-med-uboat-zone",
+      "kind": "UBoatPatrol",
+      "patrolKind": "SubmarineZone",
+      "faction": "Axis",
+      "factionOverride": false,
+      "minDepthM": 50,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-05-08",
+      "vesselCount": 2,
+      "vesselIds": [
+        "type-viic-uboat",
+        "type-ixc-uboat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 2601643.2,
+          "northM": -1336191.1,
+          "lat": 33.43443,
+          "lon": 26.55672,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2657643.2,
+          "northM": -1336191.1,
+          "lat": 33.29622,
+          "lon": 27.07873,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2657643.2,
+          "northM": -1314591.1,
+          "lat": 33.46468,
+          "lon": 27.14286,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2601643.2,
+          "northM": -1314591.1,
+          "lat": 33.60376,
+          "lon": 26.62017,
+          "maxSpeedMs": 7.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5038,
+      "id": "black-sea-sub-zone",
+      "kind": "UBoatPatrol",
+      "patrolKind": "SubmarineZone",
+      "faction": "Soviet",
+      "factionOverride": false,
+      "minDepthM": 50,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "rn-s-class-sub",
+        "type-viic-uboat"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 2534779.9,
+          "northM": -3113.3,
+          "lat": 43.86243,
+          "lon": 30.95639,
+          "maxSpeedMs": 7.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2582779.9,
+          "northM": -3113.3,
+          "lat": 43.69428,
+          "lon": 31.44954,
+          "maxSpeedMs": 7.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2582779.9,
+          "northM": 16086.7,
+          "lat": 43.83671,
+          "lon": 31.54302,
+          "maxSpeedMs": 7.2,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 2534779.9,
+          "northM": 16086.7,
+          "lat": 44.00569,
+          "lon": 31.04924,
+          "maxSpeedMs": 7.2,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5041,
+      "id": "cornwall-fishing-circuit",
+      "kind": "CoastalConvoy",
+      "patrolKind": "FishingCircuit",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 16,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "fishing-trawler",
+        "trawler-rita"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": -324121.8,
+          "northM": 62617.0,
+          "lat": 49.79852,
+          "lon": -4.8428,
+          "maxSpeedMs": 4.6,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -296121.8,
+          "northM": 62617.0,
+          "lat": 49.80405,
+          "lon": -4.45387,
+          "maxSpeedMs": 4.6,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -296121.8,
+          "northM": 73417.0,
+          "lat": 49.90116,
+          "lon": -4.45678,
+          "maxSpeedMs": 4.6,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": -324121.8,
+          "northM": 73417.0,
+          "lat": 49.89561,
+          "lon": -4.8465,
+          "maxSpeedMs": 4.6,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5042,
+      "id": "dogger-fishing-circuit",
+      "kind": "CoastalConvoy",
+      "patrolKind": "FishingCircuit",
+      "faction": "Allies",
+      "factionOverride": true,
+      "minDepthM": 16,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "fishing-trawler",
+        "trawler-rita"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 84448.3,
+          "northM": 525891.1,
+          "lat": 53.90499,
+          "lon": 1.20146,
+          "maxSpeedMs": 4.6,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 116448.3,
+          "northM": 525891.1,
+          "lat": 53.88699,
+          "lon": 1.68696,
+          "maxSpeedMs": 4.6,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 116448.3,
+          "northM": 537891.1,
+          "lat": 53.99448,
+          "lon": 1.69905,
+          "maxSpeedMs": 4.6,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 84448.3,
+          "northM": 537891.1,
+          "lat": 54.01256,
+          "lon": 1.21231,
+          "maxSpeedMs": 4.6,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5043,
+      "id": "baltic-fishing-circuit",
+      "kind": "CoastalConvoy",
+      "patrolKind": "FishingCircuit",
+      "faction": "Neutral",
+      "factionOverride": true,
+      "minDepthM": 16,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "fishing-trawler",
+        "trawler-rita"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 894119.8,
+          "northM": 789223.2,
+          "lat": 55.13424,
+          "lon": 14.11964,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 922119.8,
+          "northM": 789223.2,
+          "lat": 55.07277,
+          "lon": 14.53855,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 922119.8,
+          "northM": 800023.2,
+          "lat": 55.1653,
+          "lon": 14.58046,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 894119.8,
+          "northM": 800023.2,
+          "lat": 55.22698,
+          "lon": 14.16067,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5044,
+      "id": "adriatic-fishing-circuit",
+      "kind": "CoastalConvoy",
+      "patrolKind": "FishingCircuit",
+      "faction": "Neutral",
+      "factionOverride": true,
+      "minDepthM": 16,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "fishing-trawler",
+        "trawler-rita"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 1126373.9,
+          "northM": -435348.7,
+          "lat": 44.12842,
+          "lon": 13.46884,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1154373.9,
+          "northM": -435348.7,
+          "lat": 44.07819,
+          "lon": 13.80402,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1154373.9,
+          "northM": -424548.7,
+          "lat": 44.17126,
+          "lon": 13.83121,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 1126373.9,
+          "northM": -424548.7,
+          "lat": 44.22165,
+          "lon": 13.49556,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        }
+      ]
+    },
+    {
+      "laneId": 5045,
+      "id": "med-fishing-circuit",
+      "kind": "CoastalConvoy",
+      "patrolKind": "FishingCircuit",
+      "faction": "Neutral",
+      "factionOverride": true,
+      "minDepthM": 16,
+      "activeFrom": "1940-01-01",
+      "activeTo": "1945-09-02",
+      "vesselCount": 2,
+      "vesselIds": [
+        "fishing-trawler",
+        "trawler-rita"
+      ],
+      "loop": true,
+      "waypoints": [
+        {
+          "eastM": 397103.9,
+          "northM": -712429.9,
+          "lat": 42.61256,
+          "lon": 4.17499,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 425103.9,
+          "northM": -712429.9,
+          "lat": 42.59074,
+          "lon": 4.51351,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 425103.9,
+          "northM": -701629.9,
+          "lat": 42.68716,
+          "lon": 4.52519,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        },
+        {
+          "eastM": 397103.9,
+          "northM": -701629.9,
+          "lat": 42.70905,
+          "lon": 4.18615,
+          "maxSpeedMs": 4.5,
+          "channelWidthM": 5000
+        }
       ]
     }
   ]
