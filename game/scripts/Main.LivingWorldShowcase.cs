@@ -74,9 +74,6 @@ public partial class Main : Node3D
             return false;
         }
 
-        _aircraft.SetCockpitView(false, _useHeroCockpit);
-        _aircraft.SetCockpitPanelOffset(Vector3.Zero);
-
         double subTickFraction = GetLivingWorldSubTickFraction();
         float maritimeAlpha = GetLivingWorldMaritimeAlpha();
         double t = _lwShowcaseElapsedSec + _livingWorldAccumSec + subTickFraction * PhysicsDt;
@@ -349,6 +346,9 @@ public partial class Main : Node3D
             default:
                 return false;
         }
+
+        _aircraft.SetCockpitView(false, _useHeroCockpit);
+        _aircraft.SetCockpitPanelOffset(Vector3.Zero);
 
         bool snapCam = !_lwShowcaseCamInit
             || _renderOrigin.Epoch != _lwShowcaseLastOriginEpoch

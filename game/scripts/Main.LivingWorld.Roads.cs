@@ -36,6 +36,9 @@ public partial class Main : Node3D
         public bool IsParked;
         public bool Promoted;
         public int SimRouteIndex; // route index in _groundVehicles, or -1
+        public double SimRouteWindowStartM;
+        public double SimRouteWindowEndM;
+        public bool SimRouteReversed;
         public ulong Seed;
     }
 
@@ -72,11 +75,12 @@ public partial class Main : Node3D
         }
     }
 
-    /// <summary>Wave 3 hook: lazily seeds both 300 km road and rail zones around resolved spawn.</summary>
+    /// <summary>Wave 3 hook: lazily seeds both 300 km rail and road zones around resolved spawn.</summary>
     internal void EnsureLivingWorldRoadAndRailSeeded(double focusEastM, double focusNorthM)
     {
-        EnsureLivingWorldRoadsSeeded(focusEastM, focusNorthM);
+        // Load regional ISRN rail graph first so BuildDestinationHubIndex sees local railway stations across all of Europe.
         EnsureLivingWorldTrainsSeeded(focusEastM, focusNorthM);
+        EnsureLivingWorldRoadsSeeded(focusEastM, focusNorthM);
     }
 
     /// <summary>
@@ -357,224 +361,6 @@ public partial class Main : Node3D
         return _structures?.ExtractLocalRoadGraph(focusE, focusN, 65_000.0, includeTertiary: true);
     }
 
-    private void BuildDestinationHubIndex(double focusE, double focusN, MissionDate date, GlobeNavigation nav)
-    {
-        if (_groundRailRouteTable is null || _lwCatalogs is null)
-        {
-            return;
-        }
-
-        double rSq = GroundTrafficZoneRadiusM * GroundTrafficZoneRadiusM;
-        uint nextHubId = 1u;
-
-        void TryAddHub(TrafficHubKind kind, double eM, double nM, string name, int railNodeOverride = -1)
-        {
-            double de = eM - focusE;
-            double dn = nM - focusN;
-            if (de * de + dn * dn > rSq) return;
-
-            GlobeGeodesy.Geodetic geo = nav.FromGrid(new Vec3(eM, nM, 0.0));
-            double latDeg = geo.Latitude * (180.0 / Math.PI);
-            double lonDeg = geo.Longitude * (180.0 / Math.PI);
-            TrafficFaction fac = _lwCatalogs.Frontlines.ResolveFaction(date, lonDeg, latDeg);
-            int roadNode = _roadPlanner is not null ? _roadPlanner.FindNearestNode(eM, nM, 4_500.0) : -1;
-            int railNode = railNodeOverride >= 0
-                ? railNodeOverride
-                : (_railGraph is not null && _railGraph.NodeCount > 0
-                    ? _railGraph.FindNearestNode(eM, nM, 1435, 3_500.0)
-                    : -1);
-            _groundRailRouteTable.AddHub(new TrafficHub(nextHubId++, kind, fac, eM, nM, roadNode, railNode, name));
-        }
-
-        // 1. Railway stations & yards from ISRN.
-        if (_railGraph is not null)
-        {
-            ReadOnlySpan<RailYardRecord> yards = _railGraph.Yards;
-            for (int i = 0; i < yards.Length; i++)
-            {
-                TrafficHubKind k = yards[i].Kind == RailYardKind.PortTerminal
-                    ? TrafficHubKind.Port
-                    : (yards[i].Kind == RailYardKind.Depot ? TrafficHubKind.Depot : TrafficHubKind.Station);
-                TryAddHub(k, yards[i].EastM, yards[i].NorthM, yards[i].Name, (int)yards[i].AnchorNodeIndex);
-            }
-        }
-
-        // 2. Active WW2 airfields.
-        AirfieldPlacementSpec[] airfields = Airfield.RegisteredAirfields;
-        for (int i = 0; i < airfields.Length; i++)
-        {
-            TryAddHub(TrafficHubKind.Airfield, airfields[i].CenterEast, airfields[i].CenterNorth, airfields[i].Id);
-        }
-
-        // 3. Cities/towns from start_locations.json.
-        IReadOnlyList<StartLocationEntry> starts = TheatreCatalog.StartLocations;
-        for (int i = 0; i < starts.Count; i++)
-        {
-            if (starts[i].Kind != StartLocationKind.City) continue;
-            Vec3 p = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(starts[i].Latitude, starts[i].Longitude));
-            TryAddHub(TrafficHubKind.Town, p.X, p.Y, starts[i].Label);
-        }
-
-        // 4. Maritime ports from berth clusters.
-        var seenHarbours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < _lwCatalogs.MaritimeBerths.Count; i++)
-        {
-            ref readonly MaritimeBerth b = ref _lwCatalogs.MaritimeBerths.GetBerth(i);
-            if (!seenHarbours.Add(b.Harbour)) continue;
-            TryAddHub(TrafficHubKind.Port, b.EastMeters, b.NorthMeters, b.Harbour);
-        }
-
-        // 5. Strategic depots/facilities.
-        ReadOnlySpan<StrategicFacilitySpec> facs = _lwCatalogs.StrategicFacilities.Facilities;
-        for (int i = 0; i < facs.Length; i++)
-        {
-            Vec3 p = nav.ToGrid(GlobeGeodesy.Geodetic.FromDegrees(facs[i].Latitude, facs[i].Longitude));
-            TryAddHub(TrafficHubKind.Depot, p.X, p.Y, facs[i].Slug);
-        }
-    }
-
-    private void SeedMovingRoadTraffic(
-        double focusE,
-        double focusN,
-        MissionDate date,
-        GlobeNavigation nav,
-        out int spawnedCount)
-    {
-        spawnedCount = 0;
-        if (_trafficDirector is null || _groundRailRouteTable is null || _roadGraph is null || _roadPlanner is null || _lwCatalogs is null)
-        {
-            return;
-        }
-
-        double densityScale = GameSettings.TrafficDensity switch
-        {
-            TrafficDensityPreset.Low => 0.5,
-            TrafficDensityPreset.High => 1.5,
-            TrafficDensityPreset.Off => 0.0,
-            _ => 1.0,
-        };
-        int targetRoutes = (int)Math.Round(72 * densityScale);
-        if (targetRoutes <= 0)
-        {
-            return;
-        }
-
-        var rng = new DeterministicRandom(0x524F_4144_3030_0072UL ^ (ulong)(uint)date.Packed);
-        var roadHubs = new List<int>(_groundRailRouteTable.HubCount);
-        for (int i = 0; i < _groundRailRouteTable.HubCount; i++)
-        {
-            if (_groundRailRouteTable.GetHub(i).RoadNodeIndex >= 0)
-            {
-                roadHubs.Add(i);
-            }
-        }
-
-        ulong nextActorId = 200_000UL;
-        int routesCreated = 0;
-
-        // 1. Plan hub-to-hub routes between same-faction hubs (stations/towns/ports/airfields/depots).
-        for (int attempt = 0; attempt < targetRoutes * 5 && routesCreated < targetRoutes && roadHubs.Count >= 2; attempt++)
-        {
-            if (_roadActorCount >= MaxRoadMeta - 4 || _trafficDirector.ActorCount >= _trafficDirector.MaxActors - 4)
-            {
-                break;
-            }
-
-            int hA = roadHubs[(int)(rng.NextUInt64() % (ulong)roadHubs.Count)];
-            int hB = roadHubs[(int)(rng.NextUInt64() % (ulong)roadHubs.Count)];
-            if (hA == hB) continue;
-
-            ref readonly TrafficHub hubA = ref _groundRailRouteTable.GetHub(hA);
-            ref readonly TrafficHub hubB = ref _groundRailRouteTable.GetHub(hB);
-            if (hubA.RoadNodeIndex == hubB.RoadNodeIndex) continue;
-            if (hubA.Faction != hubB.Faction && hubA.Faction != TrafficFaction.Neutral && hubB.Faction != TrafficFaction.Neutral)
-            {
-                continue;
-            }
-
-            double dSq = (hubA.EastM - hubB.EastM) * (hubA.EastM - hubB.EastM)
-                + (hubA.NorthM - hubB.NorthM) * (hubA.NorthM - hubB.NorthM);
-            if (dSq < 4_000.0 * 4_000.0 || dSq > 160_000.0 * 160_000.0)
-            {
-                continue;
-            }
-
-            if (!_roadPlanner.TryFindRoute(
-                    hubA.RoadNodeIndex, hubB.RoadNodeIndex, _sessionDestructionState, allowDisused: false,
-                    _roadAStarEdgesScratch, _roadAStarFwdScratch, out int edgeCnt, out double totalLen, maxExpansions: 24_000)
-                || edgeCnt < 1 || totalLen < 1_500.0)
-            {
-                continue;
-            }
-
-            int routeIdx = _groundRailRouteTable.RegisterRoadRoute(
-                _roadGraph,
-                _roadAStarEdgesScratch.AsSpan(0, edgeCnt),
-                _roadAStarFwdScratch.AsSpan(0, edgeCnt),
-                hA,
-                hB,
-                loopShuttle: true);
-            if (routeIdx < 0)
-            {
-                break;
-            }
-
-            TrafficFaction fac = hubA.Faction != TrafficFaction.Neutral ? hubA.Faction : hubB.Faction;
-            int convoySize = (routesCreated % 3 == 0) ? 3 : ((routesCreated % 3 == 1) ? 2 : 1);
-            double baseProg = totalLen * (0.15 + 0.70 * rng.NextDouble());
-            bool rev = (routesCreated & 1) == 1;
-            double speedMs = convoySize == 1 ? 13.5 : 10.5;
-            double dwellSec = 45.0 + (routesCreated % 4) * 20.0;
-
-            for (int v = 0; v < convoySize; v++)
-            {
-                if (_roadActorCount >= MaxRoadMeta || _trafficDirector.ActorCount >= _trafficDirector.MaxActors) break;
-                string archId = PickRoadArchetype(_lwCatalogs.Vehicles, fac, date, convoySize == 1, v, routesCreated);
-                if (string.IsNullOrEmpty(archId)) continue;
-
-                double prog = DeterministicMath.Clamp(baseProg - v * 35.0, 10.0, totalLen - 10.0);
-                if (RegisterMovingRoadActor(nextActorId++, routeIdx, archId, fac, prog, speedMs, dwellSec, rev, rng.NextUInt64()))
-                {
-                    spawnedCount++;
-                }
-            }
-
-            routesCreated++;
-        }
-
-        // 2. Fallback corridor seeding directly from road graph edges if hub-to-hub routes were sparse.
-        if (routesCreated < targetRoutes / 2 && _roadGraph.EdgeCount > 0)
-        {
-            int stride = Math.Max(1, _roadGraph.EdgeCount / Math.Max(1, targetRoutes * 2));
-            for (int e = 0; e < _roadGraph.EdgeCount && routesCreated < targetRoutes; e += stride)
-            {
-                if (_roadActorCount >= MaxRoadMeta - 2 || _trafficDirector.ActorCount >= _trafficDirector.MaxActors - 2) break;
-                ref readonly RoadEdge edge = ref _roadGraph.GetEdge(e);
-                if (edge.LengthMeters < 400.0 || (edge.Flags & RoadEdgeFlags.Disused) != 0) continue;
-
-                _roadGraph.SampleEdge(e, edge.LengthMeters * 0.5, out double me, out double mn, out _);
-                double dSq = (me - focusE) * (me - focusE) + (mn - focusN) * (mn - focusN);
-                if (dSq > GroundTrafficZoneRadiusM * GroundTrafficZoneRadiusM) continue;
-
-                _roadAStarEdgesScratch[0] = e;
-                _roadAStarFwdScratch[0] = true;
-                int routeIdx = _groundRailRouteTable.RegisterRoadRoute(
-                    _roadGraph, _roadAStarEdgesScratch.AsSpan(0, 1), _roadAStarFwdScratch.AsSpan(0, 1), -1, -1, loopShuttle: true);
-                if (routeIdx < 0) break;
-
-                GlobeGeodesy.Geodetic geo = nav.FromGrid(new Vec3(me, mn, 0.0));
-                TrafficFaction fac = _lwCatalogs.Frontlines.ResolveFaction(
-                    date, geo.Longitude * (180.0 / Math.PI), geo.Latitude * (180.0 / Math.PI));
-                string archId = PickRoadArchetype(_lwCatalogs.Vehicles, fac, date, civilianSingle: (routesCreated & 1) == 0, 0, routesCreated);
-                if (RegisterMovingRoadActor(nextActorId++, routeIdx, archId, fac, edge.LengthMeters * 0.4, 11.0, 35.0, false, rng.NextUInt64()))
-                {
-                    spawnedCount++;
-                    routesCreated++;
-                }
-            }
-        }
-    }
-
     private bool RegisterMovingRoadActor(
         ulong actorId,
         int routeIdx,
@@ -842,17 +628,32 @@ public partial class Main : Node3D
             return;
         }
 
-        if (m.SimRouteIndex < 0)
+        bool actorReverse = m.MacroSlot >= 0 && _groundRailRouteTable.GetActor(m.MacroSlot).Reverse;
+        bool needBuild = m.SimRouteIndex < 0
+            || m.SimRouteReversed != actorReverse
+            || rec.ProgressMeters < m.SimRouteWindowStartM
+            || rec.ProgressMeters > m.SimRouteWindowEndM;
+        if (needBuild)
         {
-            m.SimRouteIndex = BuildDrapedSimRoute(m.RouteIndex, rec.ProgressMeters, m.MacroSlot >= 0 && _groundRailRouteTable.GetActor(m.MacroSlot).Reverse);
+            m.SimRouteIndex = BuildDrapedSimRoute(
+                m.RouteIndex,
+                rec.ProgressMeters,
+                actorReverse,
+                out m.SimRouteWindowStartM,
+                out m.SimRouteWindowEndM);
+            m.SimRouteReversed = actorReverse;
             if (m.SimRouteIndex < 0)
             {
                 return;
             }
         }
 
-        double localProg = DeterministicMath.Clamp(
-            rec.ProgressMeters, 0.0, _groundVehicles.GetRoute(m.SimRouteIndex).TotalLengthM);
+        double windowLen = DeterministicMath.Max(1.0, m.SimRouteWindowEndM - m.SimRouteWindowStartM);
+        double simLen = DeterministicMath.Max(1.0, _groundVehicles.GetRoute(m.SimRouteIndex).TotalLengthM);
+        double frac = m.SimRouteReversed
+            ? (m.SimRouteWindowEndM - rec.ProgressMeters) / windowLen
+            : (rec.ProgressMeters - m.SimRouteWindowStartM) / windowLen;
+        double localProg = DeterministicMath.Clamp(frac, 0.0, 1.0) * simLen;
         int vIdx = _groundVehicles.SpawnOnRoute(
             m.ActorId, m.ArchetypeId, m.SimRouteIndex, localProg, m.CruiseSpeedMs,
             leaderIndex: -1, desiredSpacingM: 28.0, dwellDurationSec: m.DwellDurationSec,
@@ -901,12 +702,17 @@ public partial class Main : Node3D
 
         double compassHdg = EnuYawToCompass(v.YawRad);
         int speedCmS = m.IsParked ? 0 : (int)DeterministicMath.Floor(v.SpeedMs * 100.0 + 0.5);
-        if (m.MacroSlot >= 0 && _groundRailRouteTable is not null)
+        if (m.MacroSlot >= 0 && _groundRailRouteTable is not null && m.SimRouteIndex >= 0)
         {
-            double prog = _groundVehicles.GetVehicleRouteProgressM(vIdx);
-            bool rev = _groundRailRouteTable.GetActor(m.MacroSlot).Reverse;
+            double windowLen = DeterministicMath.Max(1.0, m.SimRouteWindowEndM - m.SimRouteWindowStartM);
+            double simLen = DeterministicMath.Max(1.0, _groundVehicles.GetRoute(m.SimRouteIndex).TotalLengthM);
+            double simProg = _groundVehicles.GetVehicleRouteProgressM(vIdx);
+            double frac = DeterministicMath.Clamp(simProg / simLen, 0.0, 1.0);
+            double macroProg = m.SimRouteReversed
+                ? (m.SimRouteWindowEndM - frac * windowLen)
+                : (m.SimRouteWindowStartM + frac * windowLen);
             _groundRailRouteTable.SyncFromTier0(
-                m.MacroSlot, _trafficDirector, prog, rev, v.EastM, v.NorthM, compassHdg, speedCmS, v.DwellRemainingSec);
+                m.MacroSlot, _trafficDirector, macroProg, m.SimRouteReversed, v.EastM, v.NorthM, compassHdg, speedCmS, v.DwellRemainingSec);
         }
         else
         {
@@ -927,77 +733,6 @@ public partial class Main : Node3D
             double hpFrac = stage == VehicleDamageStage.Immobilized ? 0.45 : (stage == VehicleDamageStage.Burning ? 0.2 : 0.0);
             _groundVehicles.ApplyDamageSummary(vehicleIndex, stage, hpFrac);
         }
-    }
-
-    private int BuildDrapedSimRoute(int macroRouteIdx, double focusProgressM, bool reverse)
-    {
-        if (_groundVehicles is null || _groundRailRouteTable is null || _roadGraph is null)
-        {
-            return -1;
-        }
-
-        int edgeCnt = _groundRailRouteTable.CopyRouteEdges(macroRouteIdx, _roadAStarEdgesScratch, _roadAStarFwdScratch);
-        if (edgeCnt <= 0)
-        {
-            return -1;
-        }
-
-        _roadDrapeScratch.Clear();
-        double minS = Math.Max(0.0, focusProgressM - RoadTier0WindowHalfM);
-        double maxS = focusProgressM + RoadTier0WindowHalfM;
-        double cumS = 0.0;
-
-        for (int i = 0; i < edgeCnt; i++)
-        {
-            int eIdx = _roadAStarEdgesScratch[i];
-            bool fwd = _roadAStarFwdScratch[i] ^ reverse;
-            ref readonly RoadEdge edge = ref _roadGraph.GetEdge(eIdx);
-            double edgeLen = edge.LengthMeters;
-            bool inWindow = (cumS + edgeLen >= minS && cumS <= maxS) || edgeCnt <= 4;
-            cumS += edgeLen;
-            if (!inWindow) continue;
-
-            int vStart = (int)edge.VertexStart;
-            int vCount = edge.VertexCount;
-            if (vCount < 2) continue;
-
-            double widthM = Math.Max(4.0, edge.WidthCm * 0.01);
-            double speedLimit = RoadRoutePlanner.SpeedLimitForClass(edge.RoadClass);
-            if (edge.BridgeStructureId != 0UL)
-            {
-                RoadVertex a = _roadGraph.GetVertex(fwd ? vStart : vStart + vCount - 1);
-                RoadVertex b = _roadGraph.GetVertex(fwd ? vStart + vCount - 1 : vStart);
-                _roadDrapeScratch.Add(new RoadEdgeSpan(
-                    edge.EdgeId, a.EastMeters, a.NorthMeters, b.EastMeters, b.NorthMeters, speedLimit, edge.BridgeStructureId));
-                continue;
-            }
-
-            var relPts = new float[vCount * 2];
-            RoadVertex originV = _roadGraph.GetVertex(fwd ? vStart : vStart + vCount - 1);
-            for (int k = 0; k < vCount; k++)
-            {
-                RoadVertex rv = _roadGraph.GetVertex(fwd ? vStart + k : vStart + vCount - 1 - k);
-                relPts[k * 2] = (float)(rv.EastMeters - originV.EastMeters);
-                relPts[k * 2 + 1] = (float)(rv.NorthMeters - originV.NorthMeters);
-            }
-
-            StructureCell.LineKind lk = edge.RoadClass switch
-            {
-                RoadClass.Primary => StructureCell.LineKind.Primary,
-                RoadClass.Secondary => StructureCell.LineKind.Secondary,
-                _ => StructureCell.LineKind.Tertiary,
-            };
-            RoadRoute.Append(
-                _roadDrapeScratch, _heightmap, relPts, originV.EastMeters, originV.NorthMeters,
-                widthM, StructureNetwork.Lift(lk), speedLimit);
-        }
-
-        if (_roadDrapeScratch.Count == 0)
-        {
-            return -1;
-        }
-
-        return _groundVehicles.RegisterRoute(_roadDrapeScratch.ToArray(), loopShuttle: true);
     }
 
     private static string PickRoadArchetype(

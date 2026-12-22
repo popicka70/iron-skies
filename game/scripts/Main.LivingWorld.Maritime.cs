@@ -59,17 +59,8 @@ public partial class Main : Node3D
             return new Vec3(_spawnEast, _spawnNorth, _spawnAltitude);
         }
 
-        if (_globe)
-        {
-            if (GlobeStructureImpactAdapter.TryEcefToTheatreLocal(
-                    _sim.State.Position, _heightmap.Meta.Origin, GlobeRender.Datum, out Vec3 localPos))
-            {
-                return localPos;
-            }
-
-            return new Vec3(_spawnEast, _spawnNorth, _spawnAltitude);
-        }
-
+        // GlobeFlight.Publish already stores theatre-local UTM east/north + MSL in _sim.State.Position
+        // (matching Main.FrameLoop.cs:275-286); never pass ENU coordinates into TryEcefToTheatreLocal.
         return _sim.State.Position;
     }
 
@@ -867,18 +858,7 @@ public partial class Main : Node3D
         return false;
     }
 
-    private Vec3 ResolveAircraftPosLocal(Vec3 pos)
-    {
-        if (!_globe)
-        {
-            return pos;
-        }
-
-        return GlobeStructureImpactAdapter.TryEcefToTheatreLocal(
-            pos, _heightmap.Meta.Origin, GlobeRender.Datum, out Vec3 local)
-            ? local
-            : pos;
-    }
+    private static Vec3 ResolveAircraftPosLocal(Vec3 pos) => pos;
 
     private int FindNearestPromotedMaritimeSlot(double focusE, double focusN, bool wantDocked)
     {

@@ -264,10 +264,21 @@ public partial class Main : Node3D
 
         var rng = new DeterministicRandom(0x5241_494C_3030_0072UL ^ (ulong)(uint)date.Packed);
         var zoneYards = CollectCandidateYards(_railGraph, focusE, focusN, GroundTrafficZoneRadiusM);
+        zoneYards.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+        int nearYardCount = 0;
+        const double nearYardRSq = 28_000.0 * 28_000.0;
+        while (nearYardCount < zoneYards.Count && zoneYards[nearYardCount].DistSq <= nearYardRSq)
+        {
+            nearYardCount++;
+        }
+
         var usedMovingEdges = new HashSet<int>();
         ulong nextActorId = 400_000UL;
+        int nearMovingCount = 0;
+        int nearTargetMoving = Math.Max(5, targetMoving / 4);
+        const double nearTrainBubbleRSq = 10_800.0 * 10_800.0;
 
-        // 1. Plan station/yard-to-station/yard A* routes using RailRoutePlanner.
+        // 1. Plan station/yard-to-station/yard A* routes (biasing ~25% near spawn so Tier-0 moving trains appear immediately).
         for (int attempt = 0; attempt < targetMoving * 6 && movingCount < targetMoving && zoneYards.Count >= 2; attempt++)
         {
             if (_trainActorCount >= MaxTrainMeta - 1 || _trafficDirector.ActorCount >= _trafficDirector.MaxActors - 1)
@@ -275,12 +286,18 @@ public partial class Main : Node3D
                 break;
             }
 
-            RailYardRecord yA = _railGraph.Yards[zoneYards[(int)(rng.NextUInt64() % (ulong)zoneYards.Count)].YardIndex];
-            RailYardRecord yB = _railGraph.Yards[zoneYards[(int)(rng.NextUInt64() % (ulong)zoneYards.Count)].YardIndex];
+            bool wantNear = nearMovingCount < nearTargetMoving && nearYardCount >= 1;
+            int idxA = wantNear
+                ? (int)(rng.NextUInt64() % (ulong)Math.Min(nearYardCount, 24))
+                : (int)(rng.NextUInt64() % (ulong)zoneYards.Count);
+            int idxB = (int)(rng.NextUInt64() % (ulong)zoneYards.Count);
+            RailYardRecord yA = _railGraph.Yards[zoneYards[idxA].YardIndex];
+            RailYardRecord yB = _railGraph.Yards[zoneYards[idxB].YardIndex];
             if (yA.AnchorNodeIndex == yB.AnchorNodeIndex) continue;
 
             double dSq = (yA.EastM - yB.EastM) * (yA.EastM - yB.EastM) + (yA.NorthM - yB.NorthM) * (yA.NorthM - yB.NorthM);
-            if (dSq < 6_000.0 * 6_000.0 || dSq > 220_000.0 * 220_000.0) continue;
+            double maxPairDist = wantNear ? 95_000.0 : 220_000.0;
+            if (dSq < 5_000.0 * 5_000.0 || dSq > maxPairDist * maxPairDist) continue;
 
             TrafficFaction facA = ResolveRailFaction(yA.EastM, yA.NorthM, date, nav);
             TrafficFaction facB = ResolveRailFaction(yB.EastM, yB.NorthM, date, nav);
@@ -311,6 +328,17 @@ public partial class Main : Node3D
             if (totalLen < consistLen + 400.0) continue;
 
             double prog = DeterministicMath.Clamp(totalLen * (0.20 + 0.60 * rng.NextDouble()), consistLen + 120.0, totalLen - 200.0);
+            bool landedNear = false;
+            if (wantNear)
+            {
+                double closestProg = FindClosestRailRouteProgress(
+                    _railGraph, _railAStarEdgesScratch, edgeCnt, focusE, focusN, out double closestDistSq);
+                if (closestDistSq <= nearTrainBubbleRSq)
+                {
+                    prog = DeterministicMath.Clamp(closestProg, consistLen + 120.0, totalLen - 200.0);
+                    landedNear = true;
+                }
+            }
             double speedMs = 11.0 + (movingCount % 4) * 2.2;
             double dwellSec = 75.0 + (movingCount % 4) * 25.0;
             bool rev = (movingCount & 1) == 1;
@@ -353,14 +381,26 @@ public partial class Main : Node3D
             };
 
             for (int r = 0; r < edgeCnt; r++) usedMovingEdges.Add(_railAStarEdgesScratch[r]);
+            if (landedNear) nearMovingCount++;
             movingCount++;
         }
 
-        // 2. Fallback corridor seeding if few yard pairs connected cleanly.
-        if (movingCount < targetMoving / 3)
+        // 2. Guaranteed near-spawn local mainline corridor pass + 300 km fallback corridor seeding.
+        for (int pass = 0; pass < 2; pass++)
         {
-            var cands = CollectCandidateEdges(_railGraph, focusE, focusN, GroundTrafficZoneRadiusM, minEdgeLenM: 80.0);
-            for (int i = 0; i < cands.Count && movingCount < targetMoving / 2; i += Math.Max(1, cands.Count / 64))
+            bool nearPass = pass == 0;
+            if (nearPass && nearMovingCount >= 3) continue;
+            if (!nearPass && movingCount >= targetMoving / 3) continue;
+
+            var cands = CollectCandidateEdges(
+                _railGraph,
+                focusE,
+                focusN,
+                nearPass ? 11_000.0 : GroundTrafficZoneRadiusM,
+                minEdgeLenM: 80.0);
+            int stride = nearPass ? 1 : Math.Max(1, cands.Count / 64);
+            int maxTarget = nearPass ? Math.Min(targetMoving, movingCount + (3 - nearMovingCount)) : targetMoving / 2;
+            for (int i = 0; i < cands.Count && movingCount < maxTarget; i += stride)
             {
                 if (_trainActorCount >= MaxTrainMeta || _trafficDirector.ActorCount >= _trafficDirector.MaxActors) break;
                 int seedEdge = cands[i].EdgeIndex;
@@ -381,7 +421,13 @@ public partial class Main : Node3D
                 string[] cars = BuildMovingConsistCars(_lwCatalogs.Vehicles, fac != TrafficFaction.Axis, movingCount);
                 if (cars.Length < 2) continue;
 
-                double prog = totalLen * 0.45;
+                double consistLen = EstimateConsistLengthM(_lwCatalogs.Vehicles, cars);
+                double prog = nearPass
+                    ? DeterministicMath.Clamp(
+                        FindClosestRailRouteProgress(_railGraph, _railAStarEdgesScratch, route.Length, focusE, focusN, out _),
+                        consistLen + 120.0,
+                        Math.Max(consistLen + 130.0, totalLen - 200.0))
+                    : totalLen * 0.45;
                 double speedMs = 12.0;
                 _groundRailRouteTable.SampleRoutePose(routeIdx, prog, false, null, _railGraph, out double eM, out double nM, out double hdg, out _);
                 ulong actorId = nextActorId++;
@@ -418,6 +464,7 @@ public partial class Main : Node3D
                     Seed = rng.NextUInt64(),
                 };
                 for (int r = 0; r < route.Length; r++) usedMovingEdges.Add(route[r]);
+                if (nearPass) nearMovingCount++;
                 movingCount++;
             }
         }
@@ -1074,5 +1121,36 @@ public partial class Main : Node3D
         }
 
         return total;
+    }
+
+    private static double FindClosestRailRouteProgress(
+        RailNetworkGraph graph,
+        int[] edgeIndices,
+        int edgeCount,
+        double focusE,
+        double focusN,
+        out double bestDistSq)
+    {
+        bestDistSq = double.PositiveInfinity;
+        double bestProg = 0.0;
+        double cum = 0.0;
+        for (int i = 0; i < edgeCount; i++)
+        {
+            int eIdx = edgeIndices[i];
+            ref readonly RailEdge e = ref graph.GetEdge(eIdx);
+            double len = e.LengthM;
+            graph.SampleEdge(eIdx, len * 0.5, out RailEdgeSample s);
+            double de = s.EastM - focusE;
+            double dn = s.NorthM - focusN;
+            double dSq = de * de + dn * dn;
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+                bestProg = cum + len * 0.5;
+            }
+            cum += len;
+        }
+
+        return bestProg;
     }
 }
