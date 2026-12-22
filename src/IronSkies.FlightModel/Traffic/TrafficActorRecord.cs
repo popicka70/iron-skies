@@ -59,6 +59,7 @@ public enum TrafficActorFlags : byte
     InCombat = 1 << 4,
     Promoted = 1 << 5,
     Evading = 1 << 6,
+    ExternalMacro = 1 << 7,
 }
 
 /// <summary>
@@ -89,6 +90,8 @@ public struct TrafficActorRecord
     public readonly bool IsDead => (Flags & TrafficActorFlags.Dead) != 0;
     public readonly bool IsInCombat => (Flags & TrafficActorFlags.InCombat) != 0;
     public readonly bool IsPromoted => (Flags & TrafficActorFlags.Promoted) != 0;
+    public readonly bool IsExternalMacro => (Flags & TrafficActorFlags.ExternalMacro) != 0;
+    public readonly bool IsParked => SpeedCmS == 0;
     public readonly double SpeedMs => SpeedCmS * 0.01;
 
     public readonly TrafficCargoKind CargoKind =>
