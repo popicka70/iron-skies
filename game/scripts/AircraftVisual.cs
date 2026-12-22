@@ -617,6 +617,8 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
+    public bool HasFallingDebris => _debrisModel.ActiveCount > 0;
+
     /// <summary>Gives detached airframe chunks the ground they fall to and the frame they are drawn in.</summary>
     public void SetDebrisWorld(IGroundSurface ground, World.RenderOrigin origin)
     {

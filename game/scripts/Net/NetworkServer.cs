@@ -364,6 +364,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                     return;
         }
         _emptySeconds = 0.0;
+        StepWreckNetTest(delta);
         _accumulator += delta;
         int guard = 0;
         while (_accumulator >= NetworkTick && guard++ < 5)
@@ -1624,6 +1625,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         for (int r = 0; r < count; r++)
         {
             ServerPlayer recipient = _broadcastPlayers[r];
+            // Joins and leaves re-broadcast a tick; a second version would corrupt the delta baseline.
+            if (recipient.History.ContainsKey(_tick)) { continue; }
             long peerId = _broadcastPeerIds[r];
             int selectedCount = _relevanceScheduler.SelectForRecipient(
                 _tick, r, candidateSpan, selectedSpan);
