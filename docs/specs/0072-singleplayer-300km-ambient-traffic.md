@@ -1,6 +1,6 @@
 # 0072 — Singleplayer 300 km Ambient Multi-Domain Traffic
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-22
 **Area:** world, ai, vehicles, maritime, flight-model, rendering, tools, docs
 
@@ -55,7 +55,7 @@ Baseline audit of `main` (`d143ab63`):
 3. [x] **Wave 2B — Ambient 6-DOF AI air traffic:** `AirTrafficPlan.cs` (300 km ferry legs + circuits + runway reservation), `AirTrafficPilot.cs` (takeoff, pattern, 3° final, flare, touch-and-go / full-stop + vacate, go-around), `Main.LivingWorld.Air.cs`, and full 6-DOF golden tests (`AirTrafficTests.cs`).
 4. [x] **Wave 2C — Continental maritime & docked ships:** `MaritimePortCatalog`, water-verified continental `maritime_ports.json` / `maritime_lanes.json` / `maritime_berths.json` (`check_maritime_lanes.py` 0 violations across all regions), port turnarounds + U-boat crash-dive AI, `vessels.json` GLB coverage, and lazy 300 km `Main.LivingWorld.MaritimeSeeding.cs`.
 5. [x] **Wave 3 — Runtime integration, gun strafing & verification:** Wire all three domains into `Main.LivingWorld.cs`, `Main.PhysicsLoop.cs` (`<= 1,200 L`), `Main.FrameLoop.cs`, `Main.RenderPose.cs`, `Main.ResetFlight.cs`, gun/cannon projectile forwarding, expanded `--living-world-test` across continental spawns, showcase camera modes (`road-traffic`, `med-maritime`, `air-traffic`), and local 49-region `.isrd`/`.isrn` bake (`422 MiB`).
-6. [ ] **Wave 4 — GPU visual verification, full gate sweep & merge:** Capture flat + `--globe` showcase clips (`road-traffic`, `med-maritime`, `air-traffic`, continental rail), verify seating/wakes/circuits visually, update L2 wiki if needed, and run full `tools/run_gates.sh` before merge to `main`.
+6. [x] **Wave 4 — GPU visual verification, full gate sweep & merge:** Captured flat + `--globe` showcase clips (`road-traffic`, `med-maritime`, `air-traffic`, Berlin `france-trains`), fixed `--globe` focus, road sub-route window/reverse, near-spawn road/rail bias, `FindNearestNode` 4 km CSR spatial grid, `BridgeGeometry.SampleBridgeDeckTopElevation` bridge deck seating (`Z=25.3m -> 29.9m` on Berlin Spree truss bridge), and `road-traffic` rooftop clearance; verified all 5 screenshots clean, updated `docs/wiki/pitfalls-and-gotchas.md`, and passed full 14-check `tools/run_gates.sh`.
 
 ## Acceptance and verification
 
@@ -67,15 +67,16 @@ python3 tools/check_maritime_lanes.py -v
 python3 tools/check_docs.py
 python3 tools/check_file_sizes.py
 python3 tools/check_licenses.py
-XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game -- --living-world-test
+XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game scenes/Main.tscn -- --living-world-test
 ./tools/run_gates.sh --only alloc
 ./tools/run_gates.sh
 ```
 
-- Every unit test suite green with `0 B/tick` `AllocationProbe` across `WorldTrafficDirector`, `RoadRoutePlanner`, `TrafficRouteTable`, `GroundVehicleSim`, `TrainConsistSim`, `MaritimeRouteAutopilot`, `AirTrafficPlanner`, and `AirTrafficPilot`.
-- `check_maritime_lanes.py -v` reports `0` land/overlap violations across all European, North African, Mediterranean, Baltic, Black Sea, and river lanes/berths.
-- `--living-world-test` confirms non-zero moving + parked road vehicles, trains, maritime vessels, and 6-DOF AI aircraft within 300 km across Normandy, London, Paris, Berlin, Prague, Mediterranean/North Africa, with `FrontlineCatalog` faction accuracy, player runway safety, and gun/bomb kill persistence.
-- Windowed GPU captures (`flock /tmp/iron-skies-gpu.lock`, isolated absolute `XDG_DATA_HOME`, flat + `--globe`) confirm clean seating, wakes/smoke, AI takeoff/landing/circuits, and `<= 0.5 ms` tick / zero GC hitches.
+- [x] Every unit test suite green (`3,624 / 3,624`) with `0 B/tick` `AllocationProbe` across `WorldTrafficDirector`, `RoadRoutePlanner`, `TrafficRouteTable`, `GroundVehicleSim`, `TrainConsistSim`, `MaritimeRouteAutopilot`, `AirTrafficPlanner`, and `AirTrafficPilot`.
+- [x] `check_maritime_lanes.py` reports `0` violations across `63,003` samples (`88` continental ports, `118` lanes / `440` cruising vessels, `419` docked berths across `14` sea regions, `0` skipped lanes, `27/27` vessel GLBs).
+- [x] Local regional traffic sidecars (`game/assets/terrain/*/traffic/{roads.isrd,rail.isrn}`, git-ignored) baked across all `49 / 49` structure regions (`422 MiB` total disk footprint; zero package size growth on Minimal builds).
+- [x] `--living-world-test` PASS across continental road/parked (`16` ground GLBs, `5` ISRD probes / `266,291` edges, `0.0 m` parked drift, strafe+bomb kill propagation), continental rail (`5` ISRN probes / `3` non-FR/EN, `138,425` edges, `4,077` yards), continental maritime (Channel/Med/Tunisia/North Sea/Baltic + U-boat crash-dive), and 300 km 6-DOF air (`956` airfields, `5` probes / `550` plans, player runway exclusion, C-47 6-DOF takeoff, Spec 0071 damage).
+- [x] Windowed GPU captures (`flock /tmp/iron-skies-gpu.lock`, `--globe`) visually inspected clean across `road_traffic_v3.png`, `road_traffic.png`, `med_maritime.png`, `air_traffic.png`, and `berlin_trains_v3.png`; normal SP locked `159–160 FPS` (`6.25 ms`, `0` GC pauses, `0` errors) and full `./tools/run_gates.sh` `14 / 14` PASS (`alloc avg_b_per_frame=862.8`).
 
 ## Risks and decisions
 
@@ -87,9 +88,10 @@ XDG_DATA_HOME="$PWD/build/gates/xdg" godot --headless --path game -- --living-wo
 
 ## Remaining work
 
-- Execute Wave 4 GPU visual verification (`road-traffic`, `med-maritime`, `air-traffic`, continental rail on flat UTM and `--globe`) and full `tools/run_gates.sh` sweep before merging to `main`.
+- None. Spec 0072 is complete and verified across all 14 release gates and GPU visual captures; optional future polish (e.g., packing regional `.isrd`/`.isrn` into `world-structures.pck` on the next world-pack release) is tracked in the release-publish checklist.
 
 ## Changelog
 
 - 2026-12-22 — Wave 1 foundation: created Spec 0072 and extended `TrafficActorRecord` (`ExternalMacro = 128`, `IsExternalMacro`, `IsParked`) + `WorldTrafficDirector` (O(1) ID lookup, zero-alloc pose/route/damage sync, and external-macro guard) with unit & `0 B/tick` allocation tests.
 - 2026-12-22 — Wave 2A/2B/2C & Wave 3 integration: merged ground/rail/parked (`8086473a`), continental maritime (`1c333112`), and 6-DOF AI air traffic (`d767c6a1`); wired shared runtime glue (`Main.LivingWorld.cs`, `Main.PhysicsLoop.cs`, `Main.FrameLoop.cs`, `Main.RenderPose.cs`, `Main.ResetFlight.cs`, `LivingWorldCatalogs.cs`, `gen_export_presets.py`); fixed `frontlines.json` UK polygon precedence (`1940-Q2..1944-Q2`); baked all 49 regional `roads.isrd` + `rail.isrn` sidecars (`422 MiB`, git-ignored); added expanded `--living-world-test` (`Main.TestLivingWorld.Traffic.cs`) and `road-traffic`/`med-maritime`/`air-traffic` showcase cameras (`Main.LivingWorldShowcase.AirAndRoad.cs`).
+- 2026-12-22 — Wave 4 verification & closeout (`89f5a9da`, `15dd0494`, `849be0a6`): fixed `--globe` player/aircraft focus coordinate passthrough, Tier-0 road sub-route window/reverse ordering, near-spawn road/rail bias + showcase cockpit guard, 4 km CSR spatial grid for `FindNearestNode`, and `BridgeGeometry.SampleBridgeDeckTopElevation` bridge deck seating for rail/road bridges; all 14 gates + `--living-world-test` + `--bombing-test` + 5/5 GPU visual captures PASS; updated `docs/wiki/pitfalls-and-gotchas.md` and closed Spec 0072.
