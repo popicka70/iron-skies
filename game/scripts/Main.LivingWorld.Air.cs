@@ -279,10 +279,23 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// Steps macro 300 km flight plans (<c>0 B/tick</c>) and runs Tier-0 bubble promotion/demotion
-    /// (max 1 promotion per sync interval in flight to avoid frame spikes).
+    /// Steps macro 300 km flight plans (<c>0 B/tick</c>, safe inside fixed physics loop).
     /// </summary>
-    internal void StepLivingWorldAirMacroAndBubble(double dt, double focusEastM, double focusNorthM)
+    internal void StepLivingWorldAirMacro(double dt)
+    {
+        if (!_livingWorldEnabled || !_airTrafficSeeded || _trafficDirector is null)
+        {
+            return;
+        }
+
+        _airTrafficPlanner.StepMacro(dt, _trafficDirector);
+    }
+
+    /// <summary>
+    /// Runs periodic Tier-0 air bubble promotion/demotion (max 1 promotion per sync interval)
+    /// and &gt; 150 km re-scoping outside the 240 Hz hot physics loop.
+    /// </summary>
+    internal void SyncLivingWorldAirBubblePeriodic(double dt, double focusEastM, double focusNorthM)
     {
         if (!_livingWorldEnabled || !_airTrafficSeeded || _trafficDirector is null)
         {
@@ -298,14 +311,22 @@ public partial class Main : Node3D
             return;
         }
 
-        _airTrafficPlanner.StepMacro(dt, _trafficDirector);
-
         _airBubbleSyncAccumSec += dt;
         if (_airBubbleSyncAccumSec >= AirBubbleSyncIntervalSec)
         {
             _airBubbleSyncAccumSec = 0.0;
             SyncLivingWorldAirBubble(focusEastM, focusNorthM, maxPromotionsPerCall: 1);
         }
+    }
+
+    /// <summary>
+    /// Steps macro 300 km flight plans (<c>0 B/tick</c>) and runs Tier-0 bubble promotion/demotion
+    /// (max 1 promotion per sync interval in flight to avoid frame spikes).
+    /// </summary>
+    internal void StepLivingWorldAirMacroAndBubble(double dt, double focusEastM, double focusNorthM)
+    {
+        StepLivingWorldAirMacro(dt);
+        SyncLivingWorldAirBubblePeriodic(dt, focusEastM, focusNorthM);
     }
 
     /// <summary>

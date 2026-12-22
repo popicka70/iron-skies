@@ -104,6 +104,8 @@ public partial class Main
         {
             wingman.Pose.BeginTick(wingman.Sim.State.Position, wingman.Sim.State.Orientation);
         }
+
+        BeginLivingWorldAirRenderPoseTick();
     }
 
     /// <summary>
@@ -137,6 +139,8 @@ public partial class Main
             AircraftState ws = wingman.Sim.State;
             wingman.Pose.EndTick(ws.Position, ws.Orientation, ws.VelocityEnu, ws.AngularVelocityBody);
         }
+
+        RecordLivingWorldAirRenderPoseTickEnd();
     }
 
     /// <summary>

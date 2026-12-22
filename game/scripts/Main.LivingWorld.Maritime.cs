@@ -786,7 +786,6 @@ public partial class Main : Node3D
 
         _maritimeBubbleSyncAccumSec += stepDt;
         Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
-        SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: false);
 
         var dockedHold = new MaritimeControlInput(Throttle: 0.0, Rudder: 0.0);
         for (int s = 0; s < _vessels.Count; s++)

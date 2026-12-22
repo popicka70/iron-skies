@@ -379,6 +379,7 @@ public partial class Main : Node3D
                 EnsureTarget(wingman.Sim, _bombers[b].Target);
             }
         }
+        WireLivingWorldAirDamageTargets();
     }
 
     private void PublishAllWingmanTargets()

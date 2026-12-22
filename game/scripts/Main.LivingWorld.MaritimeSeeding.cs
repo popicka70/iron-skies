@@ -59,6 +59,11 @@ public partial class Main : Node3D
 
     internal void ResetLivingWorldMaritimeZone()
     {
+        if (IsStagedMaritimeShowcase())
+        {
+            return;
+        }
+
         for (int s = _vessels.Count - 1; s >= 0; s--)
         {
             DemoteMaritimeVesselSlot(s);

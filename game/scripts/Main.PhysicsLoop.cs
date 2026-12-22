@@ -393,6 +393,8 @@ public partial class Main : Node3D
             {
                 ApplyWeather(wingman.Sim);
             }
+
+            ApplyLivingWorldAirWeatherFlat();
         }
     }
 
@@ -428,6 +430,7 @@ public partial class Main : Node3D
                 }
             }
             QueueFallingStoresObstaclePrewarm(obstacleField, _sim, _globeFlight);
+            QueueLivingWorldAirObstaclePrewarm(obstacleField);
         }
         else if (_obstacles is FrameProjectedObstacleField projectedField)
         {
@@ -1010,6 +1013,7 @@ public partial class Main : Node3D
             _detonationFx?.CaptureStores(wingman.Sim.Stores, isEcef: wingman.Globe is not null);
             FinishWingmanStep(wingman, wingHealthBefore);
         }
+        StepLivingWorldAirFixedTick();
     }
 
     private void EvaluatePostTickTestsAndRecovery(double delta)

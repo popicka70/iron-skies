@@ -28,6 +28,7 @@ public sealed class LivingWorldCatalogs
     public const string FrontlinesPath = "res://assets/traffic/frontlines.json";
     public const string MaritimeLanesPath = "res://assets/traffic/maritime_lanes.json";
     public const string MaritimeBerthsPath = "res://assets/traffic/maritime_berths.json";
+    public const string MaritimePortsPath = "res://assets/traffic/maritime_ports.json";
 
     public required AaaCatalog Aaa { get; init; }
     public required HazardPropertyCatalog Hazards { get; init; }
@@ -39,6 +40,7 @@ public sealed class LivingWorldCatalogs
     public required FrontlineCatalog Frontlines { get; init; }
     public required MaritimeLaneCatalog MaritimeLanes { get; init; }
     public required MaritimeBerthCatalog MaritimeBerths { get; init; }
+    public required MaritimePortCatalog Ports { get; init; }
 
     public static LivingWorldCatalogs LoadAll()
     {
@@ -69,6 +71,7 @@ public sealed class LivingWorldCatalogs
         MaritimeBerthCatalog berths = FileAccess.FileExists(MaritimeBerthsPath)
             ? MaritimeBerthCatalog.ParseJson(ReadText(MaritimeBerthsPath))
             : MaritimeBerthCatalog.Empty;
+        MaritimePortCatalog ports = Main.LoadMaritimePortsCatalog();
 
         return new LivingWorldCatalogs
         {
@@ -82,6 +85,7 @@ public sealed class LivingWorldCatalogs
             Frontlines = frontlines,
             MaritimeLanes = lanes,
             MaritimeBerths = berths,
+            Ports = ports,
         };
     }
 

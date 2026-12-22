@@ -52,7 +52,8 @@ public partial class Main : Node3D
     private readonly bool[] _roadAStarFwdScratch = new bool[MaxAStarRoadEdges];
     private readonly List<RoadEdgeSpan> _roadDrapeScratch = new(512);
 
-    private bool IsStagedRoadShowcase() => _lwShowcaseScenario == "convoy-interdiction";
+    private bool IsStagedRoadShowcase() =>
+        _lwShowcaseScenario is "convoy-strike" or "convoy-interdiction";
 
     /// <summary>Wave 3 hook: resets 300 km road &amp; shared route-table state on flight reset.</summary>
     internal void ResetLivingWorldRoadZone()
@@ -61,8 +62,14 @@ public partial class Main : Node3D
         _roadZoneSeeded = false;
         _roadBubbleSyncAccumSec = 0.0;
         _groundRailRouteTable?.Clear();
-        _groundVehicles?.ClearRoutes();
-        ResetLivingWorldTrainBubbleState();
+        if (!IsStagedRoadShowcase())
+        {
+            _groundVehicles?.ClearRoutes();
+        }
+        if (!IsStagedTrainShowcase())
+        {
+            ResetLivingWorldTrainBubbleState();
+        }
     }
 
     /// <summary>Wave 3 hook: lazily seeds both 300 km road and rail zones around resolved spawn.</summary>

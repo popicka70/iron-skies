@@ -176,6 +176,7 @@ public partial class Main : Node3D
             wingman.Visual.UpdateGroundContact(
                 _ground, _renderOrigin, wingman.Sim.State.Position, wingman.Sim.GearPosition);
         }
+        SyncLivingWorldAirVisuals((float)delta, relHumidity);
         _fleetContrails?.EndFrame();
 
         _hud.Visible = HudMessagePolicy.ShouldShowLegacyTelemetryText(_hudVisible, _debugHudTextVisible);
@@ -1056,6 +1057,7 @@ public partial class Main : Node3D
                 wingman.Visual);
         }
 
+        SubmitLivingWorldAirVisibilityFx();
         _aircraftVisibility.EndFrame();
     }
 }
