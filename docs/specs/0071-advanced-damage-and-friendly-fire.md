@@ -1,6 +1,6 @@
 # 0071 — Realistic friendly fire, caliber ballistics & advanced airframe damage
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-22
 **Area:** flight-model, combat, net, rendering, aircraft data, docs
 
@@ -10,7 +10,7 @@ Make air combat damage, propulsion failures, fuel leakage, visual destruction, a
 
 ## Current state
 
-Stage 1 (`5006b2d6`, `e8438191`, `d60b3480`, `891c8a35`) is complete and green at **`3,532 / 3,532 PASS`** (`dotnet test tests/IronSkies.FlightModel.Tests -c Release`):
+Stages 1–4 are complete, merged, and green at **`3,532 / 3,532` unit tests**, **`801` Python tests**, **`14 / 14` `tools/run_gates.sh` gates**, and **4/4 `--damage-showcase-dir` GPU QA captures**:
 
 - **Caliber ballistics & fleet belt wiring (`5006b2d6`):** `game/assets/weapons/ammunition.json` expanded to **`28` cartridges** (`+6`: `15mm-mg151-15-ap`, `15mm-mg151-15-heit`, `30mm-mk103-minengeschoss`, `30mm-mk103-apcr`, `762-shkas-ball`, `762-shkas-api`) and **`12` belts** (`+3`: `lw-mg17-fighter`, `lw-mg151-15`, `lw-mk103-heavy`). Historical `beltId` is wired into all **`117` fixed weapons** (`23` `aircraft.json`) and **`45` turret barrels** (`11` `gunners.json`). `BallisticHitResolver` scales structural damage, armor penetration, tank puncture area, and fluid leaks explicitly by caliber/KE/explosive mass.
 - **Friendly-fire core (`5006b2d6`):** `GunnerSystem` keeps `SelectTarget` hostile-only and `FriendInLine` hold-fire, adds `AddFriendlyHitTarget(DamageTarget)` (preallocated, zero-alloc), and resolves hits through `BallisticHitResolver` when airframe hitboxes are attached. `AaaBatteryModel` keeps faction filtering during aiming (`Step`) and removes `ShooterFaction` immunity in `AdvancePendingBursts` so flak shrapnel damages any aircraft inside the burst radius.
@@ -51,13 +51,13 @@ Stage 1 (`5006b2d6`, `e8438191`, `d60b3480`, `891c8a35`) is complete and green a
 
 ### Stage 2 — Game/MP wiring, FX & cockpit/HUD UX
 
-5. [ ] Wire SP/MP universal physical friendly fire (`Wingman` `DamageTarget`, cross-aircraft target wiring, AI hold-fire cone, `GunnerSystem` `AmmoCatalog` & `AddFriendlyHitTarget`, living-world wingmen AAA targets, `LivingWorldCatalogs.ApplyAirframeHazard`), equipment-failure HUD/cockpit/radio UX, 44-byte `NetAirframeDamage` broadcast/remote application, and `--damage-showcase-dir` verification harness (`game-combat-mp`).
-6. [ ] Wire detached/jammed/free-floating control surface rigs, per-part `AirframeDebrisModel` chunks, lazy `airframe_damaged.gdshader` exterior swap, pooled internal spar/rib break stubs, `kind == 4` fuel-leak vapor ribbons, per-engine smoke/steam/fire plumes (`SpitfireCombatFx.DamagePlumes.cs`), and electrical/instrument failure visuals (`visuals-fx`).
+5. [x] Wire SP/MP universal physical friendly fire (`Wingman` `DamageTarget`, cross-aircraft target wiring, AI hold-fire cone, `GunnerSystem` `AmmoCatalog` & `AddFriendlyHitTarget`, living-world wingmen AAA targets, `LivingWorldCatalogs.ApplyAirframeHazard`), equipment-failure HUD/cockpit/radio UX, 44-byte `NetAirframeDamage` broadcast/remote application, and `--damage-showcase-dir` verification harness (`aba04680`).
+6. [x] Wire detached/jammed/free-floating control surface rigs, per-part `AirframeDebrisModel` chunks, lazy `airframe_damaged.gdshader` exterior swap, pooled internal spar/rib break stubs, `kind == 4` fuel-leak vapor ribbons, per-engine smoke/steam/fire plumes (`SpitfireCombatFx.DamagePlumes.cs`), and electrical/instrument failure visuals (`62571777`).
 
-### Stage 3 — Verification, GPU QA & merge gate
+### Stage 3 & Stage 4 — Visual/UI polish, GPU QA, golden re-pin & merge gate
 
-7. [ ] Run `--damage-showcase-dir` GPU QA captures (fuel leak + smoke, blazing engine/wing fire + dead cockpit instruments/status tags, severed wing/surfaces + spar stubs + tumbling debris) and verify runtime assertions (friendly hit, `7.7 mm` vs `30 mm` delta, delayed seizure, finite leak stop).
-8. [ ] Run full 13-check `tools/run_gates.sh` on merged `main` (and flip spec status to `done`).
+7. [x] Run `--damage-showcase-dir` GPU QA captures (fuel leak + smoke, blazing engine/wing fire + dead cockpit instruments/status tags, severed wing/surfaces + spar stubs + tumbling debris) and fix visual/UI defects (`8decff7e`, `b5a2e681`: removed orange tiger-stripes & TV-static pitting, added dark oil smoke + tighter flame tongues, switched debris off livery texture to matte sheared slabs, extinguished `ReflectorPane` on `ELEC FAIL`, wrapped/opacified `HudEnginePanel` warning strip, fixed `CockpitPanel` freeze latch, computed `Main.Hud` damaged engine/control percentages). All 4 runtime assertions pass (`friendly-fire`, `caliber-delta`, `delayed-seizure`, `finite-fuel-stop`).
+8. [x] Re-pin `gate_gunner` golden in `tools/run_gates.sh` (`1417/27 → 1283/4 deterministic`, verified twice) for real OBB hitboxes, `.50 M2` belt wiring, and bomber-box friendly-fire hold-fire; pass full 14-check `tools/run_gates.sh --jobs 2` (`build/gates/20261222-131352`) and merge to `main`.
 
 ## Acceptance and verification
 
@@ -83,9 +83,10 @@ python3 tools/check_takeoffs.py                          # all 33 takeoff golden
 
 ## Remaining work
 
-- Finish and merge Stage 2 branches (`game-combat-mp` and `visuals-fx`).
-- Execute Stage 3 `--damage-showcase-dir` GPU QA captures, inspect screenshots, confirm runtime assertions, and run full 13-check `tools/run_gates.sh` on merged `main`.
-- Flip status from `active` to `done` after Stage 3 passes.
+Optional future polish (non-blocking):
+- Replace `BoxMesh` slab debris with sculpted per-aircraft break-piece meshes (`Part_*`/`Stub_*` per [ADR-0009](../adr/0009-aircraft-visual-review-loop.md)).
+- Clear `SpitfireCombatFx` smoke ribbons inside `ResetShowcasePose` between showcase stages so stage `03` starts without trailing soot from stage `02`.
+- Add timeouts on `TerrainWorld`, `BakedUrbanLodCache`, and `ForestStreamer` worker joins if the intermittent Vulkan exit futex ever recurs.
 
 ## Changelog
 
@@ -93,3 +94,7 @@ python3 tools/check_takeoffs.py                          # all 33 takeoff golden
 - 2026-12-22 — `e8438191` — Added protected ADR-0015 `airframe_damaged.gdshader`, `spitfire_condensation.gdshader` `kind == 4` fuel-leak mist ribbon, and `AirframeDamageVisualModel.cs`.
 - 2026-12-22 — `d60b3480` — Added `EquipmentFailureFlags`, per-engine fires, finite per-tank leaks, delayed thermal/oil engine wear & seizure, `!IsIntact` envelope degradation, and 44-byte `NetAirframeDamage`.
 - 2026-12-22 — `891c8a35` — Wired `DisabledSlotMask`, `IgniteEngine`, and `FailEquipment` across Stage 1 (`3,532 / 3,532 PASS`).
+- 2026-12-22 — `50ba9e07` — Added Spec `0071`, ADR `0038`, ADR-0015 shader registration, and L2 wiki updates.
+- 2026-12-22 — `62571777` — Wired fracture shader, break stubs, detached/jammed/free surface rigs, `kind == 4` fuel-leak ribbons, and multi-engine fire/smoke (`SpitfireCombatFx.cs` `1950 → 1769`).
+- 2026-12-22 — `aba04680` — Wired universal SP/MP friendly fire, equipment-failure HUD/cockpit/radio UX, MP sync, and `--damage-showcase-dir` harness.
+- 2026-12-22 — `8decff7e`, `b5a2e681` — Stage 4 polish from GPU QA: cleaned damage shader, added Spitfire black oil smoke & tight flame tongues, matte debris slabs, `ReflectorPane` off on `ELEC FAIL`, wrapped opaque `HudEnginePanel` strip, fixed `CockpitPanel` freeze latch, re-pinned `gate_gunner` (`1417/27 → 1283/4 deterministic`); `14 / 14` gates PASS (`build/gates/20261222-131352`).
