@@ -67,6 +67,6 @@ Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms,
 ## Verification
 
 - `./tools/net_smoke_test.sh <port>` (or `./tools/run_gates.sh --jobs 2`)
-- `./tools/net_globe_smoke_test.sh <port> combat` for globe join or snapshot changes (not in `run_gates.sh`)
+- `./tools/net_globe_smoke_test.sh <port> combat|idle|flat` for globe join or snapshot changes (not in `run_gates.sh`)
 - `./tools/net_wreck_test.sh <port> [--globe]` for respawn, wreck or remote-damage changes (not in `run_gates.sh`)
 - `godot --headless --path game scenes/Main.tscn -- --globe --globe-terrain-check` and `--precision-test`

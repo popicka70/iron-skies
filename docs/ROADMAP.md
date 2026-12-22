@@ -154,8 +154,6 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Control inputs are no longer lost in the first seconds after a join (Godot `CreateServer` `maxChannels` bug).
 - [x] The `--globe` server no longer pauses for a second when the first player joins: it traced all dam reservoirs
       and flood valleys on its first tick, and now does so before it listens (first tick 1,007 -> 54 ms).
-- [ ] `tools/net_globe_smoke_test.sh <port> idle` expects a render-cell crossing that 16 km cells (`a8ab9419`) made
-      impossible in 19 s; `combat` covers that check and passes.
 
 **Acceptance:** 16-player session at 60 ms RTT shows no rubber-banding; hits register
 within one tick; server CPU < 50% of one core per 16 players; 8-hour soak test clean.
