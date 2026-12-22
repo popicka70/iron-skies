@@ -35,6 +35,7 @@ public sealed class TrainConsist
     public const int MaxCars = 24;
 
     public uint ConsistId;
+    public ulong ActorId;
     public int CarCount;
     public int[] RouteEdgeIndices = Array.Empty<int>();
     public bool[] RouteEdgeForward = Array.Empty<bool>();
@@ -47,6 +48,8 @@ public sealed class TrainConsist
     public double BoilerPressureRatio = 1.0;
     public double ChuffPhaseRad;
     public double ActiveCombatTimerS;
+    public double DwellRemainingSec;
+    public double DwellDurationSec;
     public bool EmergencyBraking;
     public bool HasDerailed;
     public bool IsParked;
@@ -56,6 +59,39 @@ public sealed class TrainConsist
     public int LastStepSubTick;
     public int StepPeriodSubTicks;
     public readonly RailCarInstance[] Cars = new RailCarInstance[MaxCars];
+
+    public bool IsIdlingAtStation => IsParked || DwellRemainingSec > 0.0;
+
+    public ushort ComputeAliveCarMask()
+    {
+        ushort mask = 0;
+        int limit = CarCount < 16 ? CarCount : 16;
+        for (int i = 0; i < limit; i++)
+        {
+            if (Cars[i].Damage.Stage != VehicleDamageStage.Wrecked && !Cars[i].Derailed)
+            {
+                mask |= (ushort)(1 << i);
+            }
+        }
+
+        return mask;
+    }
+
+    public ushort ComputeDamageSummary()
+    {
+        int damaged = 0;
+        int burning = 0;
+        int wrecked = 0;
+        for (int i = 0; i < CarCount; i++)
+        {
+            VehicleDamageStage st = Cars[i].Damage.Stage;
+            if (st == VehicleDamageStage.Wrecked || Cars[i].Derailed) wrecked++;
+            else if (st == VehicleDamageStage.Burning) burning++;
+            else if (st == VehicleDamageStage.Immobilized) damaged++;
+        }
+
+        return (ushort)(((wrecked & 0x1F) << 10) | ((burning & 0x1F) << 5) | (damaged & 0x1F));
+    }
 
     public int PackCarDamageMask2Bit(Span<byte> maskOut)
     {
@@ -139,6 +175,54 @@ public sealed class TrainConsistSim
         }
 
         _consists[index].LoopShuttle = loopShuttle;
+    }
+
+    public void SetConsistDwell(int index, double dwellDurationSec, double dwellRemainingSec = 0.0)
+    {
+        if ((uint)index >= (uint)_consistCount) throw new ArgumentOutOfRangeException(nameof(index));
+        TrainConsist c = _consists[index];
+        c.DwellDurationSec = DeterministicMath.Max(0.0, dwellDurationSec);
+        c.DwellRemainingSec = DeterministicMath.Max(0.0, dwellRemainingSec);
+        if (c.DwellRemainingSec > 0.0 && !c.HasDerailed)
+        {
+            c.SpeedMs = 0.0;
+            c.Throttle = 0.0;
+            c.AirBrakeApplication = 1.0;
+        }
+    }
+
+    public int FindConsistIndex(ulong entityId)
+    {
+        for (int i = 0; i < _consistCount; i++)
+        {
+            if (_consists[i].ActorId == entityId || _consists[i].ConsistId == entityId) return i;
+        }
+        return -1;
+    }
+
+    public bool RemoveConsist(ulong entityId)
+    {
+        int idx = FindConsistIndex(entityId);
+        if (idx < 0) return false;
+        RemoveConsist(idx);
+        return true;
+    }
+
+    /// <summary>Restores surviving car mask when re-promoting a previously damaged consist.</summary>
+    public void ApplyAliveCarMask(int consistIndex, ushort aliveMask)
+    {
+        if ((uint)consistIndex >= (uint)_consistCount || aliveMask == 0xFFFF) return;
+        TrainConsist consist = _consists[consistIndex];
+        int limit = consist.CarCount < 16 ? consist.CarCount : 16;
+        for (int i = 0; i < limit; i++)
+        {
+            if ((aliveMask & (1 << i)) == 0)
+            {
+                consist.Cars[i].Damage.Stage = VehicleDamageStage.Wrecked;
+                consist.Cars[i].Damage.StructuralHp = 0.0;
+                consist.Cars[i].Damage.EngineHp = 0.0;
+            }
+        }
     }
 
     public void RemoveConsist(int index)
@@ -227,6 +311,7 @@ public sealed class TrainConsistSim
         var consist = new TrainConsist
         {
             ConsistId = consistId,
+            ActorId = consistId,
             CarCount = carArchetypeIds.Length,
             RouteEdgeIndices = edgeArr,
             RouteEdgeForward = fwdArr,
@@ -523,6 +608,36 @@ public sealed class TrainConsistSim
             return;
         }
 
+        if (consist.DwellRemainingSec > 0.0 && !consist.HasDerailed)
+        {
+            consist.SpeedMs = 0.0;
+            consist.Throttle = 0.0;
+            consist.AirBrakeApplication = 1.0;
+            consist.DwellRemainingSec = DeterministicMath.Max(0.0, consist.DwellRemainingSec - dt);
+            if (consist.DwellRemainingSec <= 0.0 && !consist.EmergencyBraking)
+            {
+                if (consist.LoopShuttle && consist.LeadDistanceAlongRouteM >= consist.TotalRouteLengthM - 200.0)
+                {
+                    double tailLen = ComputeTailLengthM(consist);
+                    double resetLead = DeterministicMath.Min(consist.TotalRouteLengthM - 10.0, tailLen + 20.0);
+                    ReverseRouteInPlace(consist);
+                    consist.LeadDistanceAlongRouteM = resetLead;
+                    UpdateAllCarPoses(consist, ground, water);
+                    SnapshotCarPoses(consist);
+                }
+
+                consist.AirBrakeApplication = 0.0;
+                consist.Throttle = consist.TargetSpeedMs > 0.1 ? 0.65 : 0.0;
+            }
+            else
+            {
+                UpdateAllCarPoses(consist, ground, water);
+            }
+
+            consist.Seed = rng.NextUInt64();
+            return;
+        }
+
         // Compute aggregate mass, tractive effort, rolling resistance, grade resistance, air-brake decel.
         double totalMass = 0.0;
         double maxTractive = 0.0;
@@ -617,9 +732,19 @@ public sealed class TrainConsistSim
                 double reverseTriggerM = consist.TotalRouteLengthM - 150.0;
                 if (reverseTriggerM > resetLeadM + 50.0 && consist.LeadDistanceAlongRouteM >= reverseTriggerM)
                 {
-                    ReverseRouteInPlace(consist);
-                    consist.LeadDistanceAlongRouteM = resetLeadM;
-                    wrappedRoute = true;
+                    if (consist.DwellDurationSec > 0.0)
+                    {
+                        consist.DwellRemainingSec = consist.DwellDurationSec;
+                        consist.SpeedMs = 0.0;
+                        consist.Throttle = 0.0;
+                        consist.AirBrakeApplication = 1.0;
+                    }
+                    else
+                    {
+                        ReverseRouteInPlace(consist);
+                        consist.LeadDistanceAlongRouteM = resetLeadM;
+                        wrappedRoute = true;
+                    }
                 }
             }
 
