@@ -260,38 +260,92 @@ public partial class Main : Node3D
             }
 
             DamageModel damage = _sim.Damage;
+            AirframeDamageState af = _sim.AirframeDamage;
+            double activeFuelLeakKgS = af.IsIntact
+                ? (_sim.State.FuelKg > 0.0 ? damage.FuelLeakKgPerSecond : 0.0)
+                : af.EffectiveFuelLeakKgPerSecond(_sim.State.FuelKg);
             if (damage.EnginePowerScale < 0.99 || damage.ControlScale < 0.99
-                || damage.FuelLeakKgPerSecond > 0.0)
+                || activeFuelLeakKgS > 0.0)
             {
                 _hudText.Append("Damage    Engine ");
                 AppendNumber(_hudText, damage.EnginePowerScale * 100.0, "F0");
                 _hudText.Append("%   Controls ");
                 AppendNumber(_hudText, damage.ControlScale * 100.0, "F0");
                 _hudText.Append('%');
-                if (damage.FuelLeakKgPerSecond > 0.0)
+                if (activeFuelLeakKgS > 0.0)
                 {
                     _hudText.Append("   Fuel leak ");
-                    AppendNumber(_hudText, damage.FuelLeakKgPerSecond, "F1");
+                    AppendNumber(_hudText, activeFuelLeakKgS, "F1");
                     _hudText.Append(" kg/s");
                 }
 
                 _hudText.Append('\n');
             }
 
-            if (damage.EngineSeized || damage.Fire > 0.15 || damage.TrimJammed
-                || damage.RudderJammed || damage.AileronJammed || damage.ElevatorJammed)
+            bool fuelEmpty = _sim.State.FuelKg <= 0.001;
+            bool coolantLoss = false;
+            bool oilLoss = false;
+            bool engFire = false;
+            for (int e = 0; e < _sim.EngineCount; e++)
+            {
+                if (af.EngineCoolantAt(e) < 0.85) coolantLoss = true;
+                if (af.EngineOilAt(e) < 0.85) oilLoss = true;
+                if (af.EngineFireIntensity(e) > 0.05) engFire = true;
+            }
+            bool zoneFire = damage.Fire > 0.15
+                || af.ZoneFire(0) > 0.05 || af.ZoneFire(1) > 0.05 || af.ZoneFire(2) > 0.05;
+            bool overheat = _enginePanel.GaugeModel?.IsOverheating == true;
+            bool elecFail = af.IsEquipmentFailed(EquipmentFailureFlags.Electrical);
+            bool hydFail = af.IsEquipmentFailed(EquipmentFailureFlags.Hydraulics);
+            bool instFail = af.IsEquipmentFailed(EquipmentFailureFlags.Instruments);
+            bool radioOut = af.IsEquipmentFailed(EquipmentFailureFlags.Radio);
+            bool gunsJam = (af.EquipmentFailures & (EquipmentFailureFlags.GunsLeft
+                | EquipmentFailureFlags.GunsRight | EquipmentFailureFlags.GunsNose)) != 0;
+            bool cableDmg = af.IsEquipmentFailed(EquipmentFailureFlags.ControlCables);
+            bool engControls = af.IsEquipmentFailed(EquipmentFailureFlags.EngineControls);
+            bool fuelXfer = af.IsEquipmentFailed(EquipmentFailureFlags.FuelTransfer);
+            bool wingTailLoss = (af.DetachedMask & (
+                AirframePartHierarchy.Mask(AirframePartId.WingInnerL)
+                | AirframePartHierarchy.Mask(AirframePartId.WingOuterL)
+                | AirframePartHierarchy.Mask(AirframePartId.WingInnerR)
+                | AirframePartHierarchy.Mask(AirframePartId.WingOuterR)
+                | AirframePartHierarchy.Mask(AirframePartId.TailplaneL)
+                | AirframePartHierarchy.Mask(AirframePartId.TailplaneR)
+                | AirframePartHierarchy.Mask(AirframePartId.Fin)
+                | AirframePartHierarchy.Mask(AirframePartId.FuselageRear)
+                | AirframePartHierarchy.Mask(AirframePartId.AileronL)
+                | AirframePartHierarchy.Mask(AirframePartId.AileronR)
+                | AirframePartHierarchy.Mask(AirframePartId.FlapL)
+                | AirframePartHierarchy.Mask(AirframePartId.FlapR)
+                | AirframePartHierarchy.Mask(AirframePartId.ElevatorL)
+                | AirframePartHierarchy.Mask(AirframePartId.ElevatorR)
+                | AirframePartHierarchy.Mask(AirframePartId.Rudder))) != 0u;
+
+            if (damage.EngineSeized || zoneFire || engFire || activeFuelLeakKgS > 0.0
+                || fuelEmpty || coolantLoss || oilLoss || overheat
+                || elecFail || hydFail || instFail || radioOut || gunsJam
+                || cableDmg || engControls || fuelXfer || wingTailLoss
+                || damage.TrimJammed || damage.RudderJammed
+                || damage.AileronJammed || damage.ElevatorJammed)
             {
                 _hudText.Append("Status    ");
-                if (damage.EngineSeized)
-                {
-                    _hudText.Append("ENGINE SEIZED   ");
-                }
-
-                if (damage.Fire > 0.15)
-                {
-                    _hudText.Append("FIRE   ");
-                }
-
+                if (damage.EngineSeized) _hudText.Append("ENGINE SEIZED   ");
+                if (engFire) _hudText.Append("ENG FIRE   ");
+                if (zoneFire) _hudText.Append("FIRE   ");
+                if (activeFuelLeakKgS > 0.0) _hudText.Append("FUEL LEAK   ");
+                if (fuelEmpty) _hudText.Append("FUEL EMPTY   ");
+                if (coolantLoss) _hudText.Append("COOLANT LOSS   ");
+                if (oilLoss) _hudText.Append("OIL LOSS   ");
+                if (overheat) _hudText.Append("OVERHEAT   ");
+                if (elecFail) _hudText.Append("ELEC FAIL   ");
+                if (hydFail) _hudText.Append("HYD FAIL   ");
+                if (instFail) _hudText.Append("INST FAIL   ");
+                if (radioOut) _hudText.Append("RADIO OUT   ");
+                if (gunsJam) _hudText.Append("GUNS JAM   ");
+                if (cableDmg) _hudText.Append("CABLE DMG   ");
+                if (engControls) _hudText.Append("ENG CONTROLS   ");
+                if (fuelXfer) _hudText.Append("FUEL XFER   ");
+                if (wingTailLoss) _hudText.Append("WING/TAIL LOSS   ");
                 if (damage.TrimJammed) _hudText.Append("TRIM JAM   ");
                 if (damage.RudderJammed) _hudText.Append("RUDDER JAM   ");
                 if (damage.AileronJammed) _hudText.Append("AILERON JAM   ");

@@ -837,6 +837,7 @@ public partial class Main : Node3D
         {
             PublishCombatTarget(enemy.Target, enemy.Sim.State, enemy.Globe);
         }
+        PublishAllWingmanTargets();
 
         bool flatFormationTick = !_globe || _gunnerGlobeFlatPhysics;
         if (_bomberFormation is not null
@@ -922,6 +923,8 @@ public partial class Main : Node3D
                     enemy.Globe?.GridDirectionTo(_playerTarget.Position),
                     enemy.Sim.Telemetry.LoadFactorG);
             }
+            if (aiControls.Fire && HasFriendlyInLineOfFire(enemy))
+                aiControls = aiControls with { Fire = false };
             double enemyHealthBefore = enemy.Sim.Health;
             if (enemy.Globe is { } enemyFlight)
                 enemyFlight.Step(enemy.Sim, aiControls, PhysicsDt);
@@ -972,6 +975,7 @@ public partial class Main : Node3D
                 ApplyWeather(wingman.Sim, wingman.Globe);
             }
 
+            SyncWingmanDamageInputs(wingman);
             Controls wingControls;
             if (wingman.Sim.Destroyed)
             {
@@ -996,11 +1000,15 @@ public partial class Main : Node3D
                 wingControls = wingman.Pilot.Compute(wingman.Sim.State, target, PhysicsDt,
                     wingman.Globe?.GridDirectionTo(targetEcef));
             }
+            if (wingControls.Fire && HasFriendlyInLineOfFire(wingman))
+                wingControls = wingControls with { Fire = false };
+            double wingHealthBefore = wingman.Sim.Health;
             if (wingman.Globe is { } wingmanFlight)
                 wingmanFlight.Step(wingman.Sim, wingControls, PhysicsDt);
             else
                 wingman.Sim.Step(wingControls, PhysicsDt);
             _detonationFx?.CaptureStores(wingman.Sim.Stores, isEcef: wingman.Globe is not null);
+            FinishWingmanStep(wingman, wingHealthBefore);
         }
     }
 

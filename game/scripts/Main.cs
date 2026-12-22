@@ -159,11 +159,13 @@ public partial class Main : Node3D
     private sealed class Wingman
     {
         public required AircraftSimulator Sim { get; init; }
+        public required DamageTarget Target { get; init; }
         public required AircraftVisual Visual { get; init; }
         public required DamageSmoke Smoke { get; init; }
         public GlobeFlight? Globe { get; init; }
         public PursuitPilot Pilot { get; } = new();
         public int Side;
+        public bool Down;
         public RenderPoseTrack Pose;
     }
 
@@ -436,6 +438,7 @@ public partial class Main : Node3D
     }
 
     private bool _damageTest;
+    private string? _damageShowcaseDir;
     // Human-like pilot senses (spec 0036 step 2): default on for bandits; --no-ai-senses opts out.
     private bool _aiSenses = true;
     private bool _learnedAi;
@@ -740,7 +743,7 @@ public partial class Main : Node3D
     private bool IsAutomatedOrHeadlessRun() =>
         _isHeadlessDisplay
         || _takeoffTest || _missionTest || _strikeTest || _formationTest || _bombingTest
-        || _gunnerTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _visibilityTest || _damageTest || _warmupTest
+        || _gunnerTest || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _visibilityTest || _damageTest || _damageShowcaseDir is not null || _warmupTest
         || _structuresTest || _forestsTest || _traversalTest
         || _benchmarkMode || _replaying || _perfBox || _mapEditorSmoke
         || _milanRoute || _globeProfileFrames is not null

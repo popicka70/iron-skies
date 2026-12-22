@@ -265,6 +265,11 @@ public partial class Main : Node3D
         _bridgeDamVisualProof = HasUserFlag("--bridge-dam-visual-proof");
         _bridgeDamProofScene = ReadUserOption("--proof-scene");
         _damageTest = HasUserFlag("--damage-test");
+        if (ReadUserOption("--damage-showcase-dir") is { } damageShowcaseRaw)
+        {
+            _damageShowcaseDir = ProjectSettings.GlobalizePath(damageShowcaseRaw);
+            System.IO.Directory.CreateDirectory(_damageShowcaseDir);
+        }
         _aiSenses = !HasUserFlag("--no-ai-senses");
         _learnedAiPolicyPath = ReadUserOption("--learned-ai-policy");
         _learnedAi = (HasUserFlag("--learned-ai") || !string.IsNullOrWhiteSpace(_learnedAiPolicyPath))

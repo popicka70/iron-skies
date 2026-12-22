@@ -627,7 +627,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         {
             GunMountDefinition[] mounts =
                 GunnerLoader.Parse(FileAccess.GetFileAsString(path));
-            return mounts.Length == 0 ? null : new GunnerSystem(mounts, seed);
+            return mounts.Length == 0 ? null : new GunnerSystem(mounts, seed, AmmoCatalog.Catalogue);
         }
         catch (Exception error)
         {
@@ -1349,8 +1349,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         {
             if (other.Targets.TryGetValue(player.Id, out DamageTarget? target))
             {
-                target.Reset();
-                target.Position = Position(player);
+                target.Reset(); target.Position = Position(player);
+                target.AirframeDamage = newSim.AirframeDamage; target.HitboxLayout = newSim.HitboxLayout;
             }
         }
 

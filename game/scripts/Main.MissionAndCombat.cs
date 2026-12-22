@@ -204,8 +204,10 @@ public partial class Main : Node3D
         }
 
         _wingmen.Clear();
-        if (_wingmanCount <= 0 || (!_wingmenTrail && _enemies.Count == 0 && _bombers.Count == 0))
+        if (_wingmanCount <= 0
+            || (!_wingmenTrail && _damageShowcaseDir is null && _enemies.Count == 0 && _bombers.Count == 0))
         {
+            WireAllAircraftTargets();
             return;
         }
 
@@ -235,14 +237,20 @@ public partial class Main : Node3D
                 forestCanopy: SimBridge.ForestCanopyFor(_forests, flight),
                 ammoCatalogue: AmmoCatalog.Catalogue);
             sim.SetGearAndFlaps(0.0, 0.0);
-            foreach (Enemy enemy in _enemies)
+            var target = new DamageTarget
             {
-                sim.AddTarget(enemy.Target);
-            }
-
-            foreach (Bomber bomber in _bombers)
+                Position = state.Position,
+                Orientation = state.Orientation,
+                Radius = 6.0,
+                MaxHealth = _definition.StructuralHealth,
+                Health = _definition.StructuralHealth,
+                Static = false,
+                AirframeDamage = sim.AirframeDamage,
+                HitboxLayout = sim.HitboxLayout,
+            };
+            if (_definition.EngineCount > 1)
             {
-                sim.AddTarget(bomber.Target);
+                target.ConfigureEngines(_definition.EngineUnits);
             }
 
             var visual = new AircraftVisual();
@@ -262,12 +270,225 @@ public partial class Main : Node3D
             _wingmen.Add(new Wingman
             {
                 Sim = sim,
+                Target = target,
                 Visual = visual,
                 Smoke = smoke,
                 Globe = flight,
                 Side = side,
             });
         }
+
+        WireAllAircraftTargets();
+    }
+
+    private static bool ContainsTarget(AircraftSimulator sim, DamageTarget target)
+    {
+        IReadOnlyList<DamageTarget> targets = sim.Weapons.Targets;
+        for (int i = 0; i < targets.Count; i++)
+        {
+            if (ReferenceEquals(targets[i], target))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void EnsureTarget(AircraftSimulator sim, DamageTarget target)
+    {
+        if (!ContainsTarget(sim, target))
+        {
+            sim.AddTarget(target);
+        }
+    }
+
+    /// <summary>
+    /// Registers every other aircraft's <see cref="DamageTarget"/> on every aircraft's
+    /// <see cref="WeaponSystem"/> so bullets, cannon shells, and bomb blast never discriminate
+    /// between friend and foe (spec 0071). Skips self and avoids duplicate registrations.
+    /// </summary>
+    private void WireAllAircraftTargets()
+    {
+        bool linkBombersToPlayer = !_milanRoute;
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            Enemy e = _enemies[i];
+            EnsureTarget(_sim, e.Target);
+            EnsureTarget(e.Sim, _playerTarget);
+            for (int j = 0; j < _enemies.Count; j++)
+            {
+                if (i != j)
+                {
+                    EnsureTarget(e.Sim, _enemies[j].Target);
+                }
+            }
+            for (int b = 0; b < _bombers.Count; b++)
+            {
+                EnsureTarget(e.Sim, _bombers[b].Target);
+            }
+            for (int w = 0; w < _wingmen.Count; w++)
+            {
+                EnsureTarget(e.Sim, _wingmen[w].Target);
+            }
+        }
+
+        for (int b = 0; b < _bombers.Count; b++)
+        {
+            Bomber bomber = _bombers[b];
+            if (linkBombersToPlayer)
+            {
+                EnsureTarget(_sim, bomber.Target);
+                EnsureTarget(bomber.Sim, _playerTarget);
+            }
+            for (int j = 0; j < _bombers.Count; j++)
+            {
+                if (b != j)
+                {
+                    EnsureTarget(bomber.Sim, _bombers[j].Target);
+                }
+            }
+            for (int e = 0; e < _enemies.Count; e++)
+            {
+                EnsureTarget(bomber.Sim, _enemies[e].Target);
+            }
+            for (int w = 0; w < _wingmen.Count; w++)
+            {
+                EnsureTarget(bomber.Sim, _wingmen[w].Target);
+            }
+        }
+
+        for (int w = 0; w < _wingmen.Count; w++)
+        {
+            Wingman wingman = _wingmen[w];
+            EnsureTarget(_sim, wingman.Target);
+            EnsureTarget(wingman.Sim, _playerTarget);
+            for (int j = 0; j < _wingmen.Count; j++)
+            {
+                if (w != j)
+                {
+                    EnsureTarget(wingman.Sim, _wingmen[j].Target);
+                }
+            }
+            for (int e = 0; e < _enemies.Count; e++)
+            {
+                EnsureTarget(wingman.Sim, _enemies[e].Target);
+            }
+            for (int b = 0; b < _bombers.Count; b++)
+            {
+                EnsureTarget(wingman.Sim, _bombers[b].Target);
+            }
+        }
+    }
+
+    private void PublishAllWingmanTargets()
+    {
+        for (int i = 0; i < _wingmen.Count; i++)
+        {
+            Wingman wingman = _wingmen[i];
+            PublishCombatTarget(wingman.Target, wingman.Sim.State, wingman.Globe);
+        }
+    }
+
+    private static void SyncWingmanDamageInputs(Wingman wingman)
+    {
+        wingman.Sim.Damage.SetComponents(
+            wingman.Target.EngineDamage,
+            wingman.Target.ControlDamage,
+            wingman.Target.FuelDamage);
+        wingman.Sim.Damage.SetEngineComponents(wingman.Target.EngineDamageByEngine);
+    }
+
+    private static void FinishWingmanStep(Wingman wingman, double healthBeforeStep)
+    {
+        SyncTargetHealthAfterStep(wingman.Sim, wingman.Target, healthBeforeStep);
+        PublishCombatTarget(wingman.Target, wingman.Sim.State, wingman.Globe);
+        if (wingman.Sim.Destroyed)
+        {
+            wingman.Down = true;
+        }
+    }
+
+    private static bool IsPointInFriendlyCone(
+        Vec3 shooterPos, Vec3 shooterForward, Vec3 friendPos)
+    {
+        Vec3 delta = friendPos - shooterPos;
+        double distSq = delta.LengthSquared;
+        if (distSq <= 0.25 || distSq >= 160_000.0)
+        {
+            return false;
+        }
+
+        double fwdProj = delta.Dot(shooterForward);
+        if (fwdProj <= 0.5 || fwdProj >= 400.0)
+        {
+            return false;
+        }
+
+        double perpSq = distSq - fwdProj * fwdProj;
+        double maxPerpSq = DeterministicMath.Max(100.0, fwdProj * fwdProj * 0.0064);
+        return perpSq <= maxPerpSq;
+    }
+
+    private bool HasFriendlyInLineOfFire(Enemy shooter)
+    {
+        Vec3 pos = shooter.Sim.State.Position;
+        Vec3 fwd = shooter.Sim.State.Orientation.Rotate(Vec3.UnitX);
+        for (int i = 0; i < _enemies.Count; i++)
+        {
+            Enemy other = _enemies[i];
+            if (ReferenceEquals(other, shooter) || other.Down || other.Sim.Destroyed)
+            {
+                continue;
+            }
+
+            if (IsPointInFriendlyCone(pos, fwd, other.Sim.State.Position))
+            {
+                return true;
+            }
+        }
+
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            Bomber bomber = _bombers[i];
+            if (bomber.Down || bomber.Sim.Destroyed)
+            {
+                continue;
+            }
+
+            if (IsPointInFriendlyCone(pos, fwd, bomber.Sim.State.Position))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool HasFriendlyInLineOfFire(Wingman shooter)
+    {
+        Vec3 pos = shooter.Sim.State.Position;
+        Vec3 fwd = shooter.Sim.State.Orientation.Rotate(Vec3.UnitX);
+        if (!_sim.Destroyed && IsPointInFriendlyCone(pos, fwd, _sim.State.Position))
+        {
+            return true;
+        }
+
+        for (int i = 0; i < _wingmen.Count; i++)
+        {
+            Wingman other = _wingmen[i];
+            if (ReferenceEquals(other, shooter) || other.Down || other.Sim.Destroyed)
+            {
+                continue;
+            }
+
+            if (IsPointInFriendlyCone(pos, fwd, other.Sim.State.Position))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private (AircraftState State, Vec3 Ecef) NearestEnemyState(Wingman wingman)
@@ -449,6 +670,7 @@ public partial class Main : Node3D
             var target = new DamageTarget
             {
                 Position = state.Position,
+                Orientation = state.Orientation,
                 Radius = 6.0,
                 MaxHealth = _aiDefinition.StructuralHealth,
                 Health = _aiDefinition.StructuralHealth,
@@ -456,6 +678,10 @@ public partial class Main : Node3D
                 AirframeDamage = sim.AirframeDamage,
                 HitboxLayout = sim.HitboxLayout,
             };
+            if (_aiDefinition.EngineCount > 1)
+            {
+                target.ConfigureEngines(_aiDefinition.EngineUnits);
+            }
 
             var visual = new AircraftVisual();
             visual.Build(_aiDefinition.Id, _aiDefinition.Id is "bf109-f2" or "bf109-g6" or "bf109-k4"

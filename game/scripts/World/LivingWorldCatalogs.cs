@@ -216,6 +216,8 @@ public sealed class LivingWorldCatalogs
             {
                 sim.Health = DeterministicMath.Max(0.0, sim.Health - normalizedDamage * maxHp);
             }
+
+            ApplyAirframeFlakShrapnel(sim, normalizedDamage, blastPos);
         }
 
         if (turbulenceImpulseMs > 0.0)
@@ -224,6 +226,56 @@ public sealed class LivingWorldCatalogs
             double len = away.Length;
             Vec3 dir = len > 0.1 ? away * (1.0 / len) : Vec3.UnitZ;
             sim.State.VelocityEnu += dir * turbulenceImpulseMs;
+        }
+    }
+
+    private static void ApplyAirframeFlakShrapnel(
+        AircraftSimulator sim,
+        double normalizedDamage,
+        Vec3 blastPos)
+    {
+        AirframeDamageState af = sim.AirframeDamage;
+        Vec3 rel = sim.State.Orientation.InverseRotate(blastPos - sim.State.Position);
+        double panelHit = DeterministicMath.Clamp(normalizedDamage * 0.55, 0.02, 0.30);
+
+        if (rel.Y < -0.5)
+        {
+            af.DamagePart(AirframePartId.WingInnerL, panelHit);
+            af.DamagePart(AirframePartId.WingOuterL, panelHit * 0.75);
+        }
+        else if (rel.Y > 0.5)
+        {
+            af.DamagePart(AirframePartId.WingInnerR, panelHit);
+            af.DamagePart(AirframePartId.WingOuterR, panelHit * 0.75);
+        }
+        else if (rel.X < -0.5)
+        {
+            af.DamagePart(AirframePartId.FuselageRear, panelHit);
+            af.DamagePart(AirframePartId.Fin, panelHit * 0.65);
+        }
+        else
+        {
+            af.DamagePart(AirframePartId.FuselageCenter, panelHit * 0.6);
+            af.DamagePart(AirframePartId.Engine0, panelHit * 0.65);
+        }
+
+        if (normalizedDamage >= 0.08)
+        {
+            af.DamageEngineFluid(0, normalizedDamage * 0.08, normalizedDamage * 0.06);
+        }
+
+        if (normalizedDamage >= 0.12)
+        {
+            uint selector = (uint)(DeterministicMath.Abs(rel.X * 13.0 + rel.Y * 29.0 + rel.Z * 7.0) + normalizedDamage * 97.0) % 5u;
+            EquipmentFailureFlags eq = selector switch
+            {
+                0 => EquipmentFailureFlags.Radio,
+                1 => EquipmentFailureFlags.Instruments,
+                2 => EquipmentFailureFlags.Electrical,
+                3 => EquipmentFailureFlags.Hydraulics,
+                _ => EquipmentFailureFlags.ControlCables,
+            };
+            af.FailEquipment(eq);
         }
     }
 
