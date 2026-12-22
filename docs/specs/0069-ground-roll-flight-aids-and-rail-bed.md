@@ -1,6 +1,6 @@
 # 0069 — Ground roll, flight aids and rail bed
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-22
 **Area:** flight model, controls, HUD, world, trains
 
@@ -69,6 +69,7 @@ Take-off goldens (33 flat, 3 globe) were re-recorded: distance grows about 1 %, 
   fleet, so it needs its own validation pass.
 - [ ] **Roads.** They still use the old centre-height drape with 0.08–0.20 m of clearance. The painted
   ground mask hides most of it. Move them to the same bed if the owner sees gaps; watch vertex count.
+- [ ] Gate: run the `LearnedPilotTests` latency budgets without other jobs; they fail on `main` too under load.
 - [ ] Wet runway friction (`wetness` is always 0 in the game).
 
 ## Changelog
