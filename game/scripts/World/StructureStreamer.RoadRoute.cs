@@ -130,7 +130,13 @@ public sealed partial class StructureStreamer
             {
                 CompactStructureCatalog.EntryRef e = entry;
                 string path = $"{_regions[e.RegionIndex].Directory}/{_cellCatalog.ResolveRelativePath(in e, false)}";
-                StructureCell.Data data = StructureCell.Decode(File.ReadAllBytes(ProjectSettings.GlobalizePath(path)));
+                byte[]? bytes = ReadStructureFileBytes(path);
+                if (bytes is null || bytes.Length == 0)
+                {
+                    continue;
+                }
+
+                StructureCell.Data data = StructureCell.Decode(bytes);
                 foreach (StructureCell.Record house in data.Records)
                 {
                     houses.Add((x * _cellSize + house.East, y * _cellSize + house.North));
