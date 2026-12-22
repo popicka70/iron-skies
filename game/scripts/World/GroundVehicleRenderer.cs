@@ -5,15 +5,22 @@ using IronSkies.FlightModel.Vehicles;
 namespace IronSkies.Game.World;
 
 /// <summary>
-/// Procedural 3-LOD MultiMeshInstance3D pool renderer for road vehicles and burnt wrecks
-/// anchored to <see cref="RenderOrigin"/> (Spec 0063, ADR-0033, ADR-0015).
-/// Targets &lt;= 0.5 ms GPU overhead for 256 active vehicles; zero external assets.
+/// Procedural + authored-GLB 3-LOD MultiMeshInstance3D pool renderer for road vehicles and
+/// burnt wrecks anchored to <see cref="RenderOrigin"/> (Spec 0063, ADR-0033, ADR-0015).
+/// Supports curved-Earth (<c>--globe</c>) tangent frames and keeps authored GLB silhouettes
+/// across all damage stages up to <see cref="Lod1DistanceM"/>.
 /// </summary>
 public sealed partial class GroundVehicleRenderer : Node3D
 {
     public const int MaxInstancesPerPool = 512;
     public const double Lod0DistanceM = 350.0;
     public const double Lod1DistanceM = 1200.0;
+
+    private static readonly Aabb SharedBounds = new(
+        new Vector3(-80000.0f, -4000.0f, -80000.0f),
+        new Vector3(160000.0f, 8000.0f, 160000.0f));
+
+    internal GlobeRender? Globe { get; set; }
 
     private struct PoolSlot
     {
@@ -37,7 +44,7 @@ public sealed partial class GroundVehicleRenderer : Node3D
         public Color Tint;
     }
 
-    private const int MaxSmokePuffs = 96;
+    private const int MaxSmokePuffs = 128;
     private readonly SmokePuff[] _smokePuffs = new SmokePuff[MaxSmokePuffs];
     private int _smokeCursor;
     private float _smokeEmitAccum;
@@ -66,6 +73,7 @@ public sealed partial class GroundVehicleRenderer : Node3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
             AlbedoTexture = TrainRenderer.BuildSoftSmokeTexture(),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -86,7 +94,7 @@ public sealed partial class GroundVehicleRenderer : Node3D
         {
             Name = "RoadVehicleSmokePuffs",
             Multimesh = _smokeMm,
-            CustomAabb = new Aabb(new Vector3(-32000.0f, -500.0f, -32000.0f), new Vector3(64000.0f, 1500.0f, 64000.0f)),
+            CustomAabb = SharedBounds,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         };
@@ -113,8 +121,16 @@ public sealed partial class GroundVehicleRenderer : Node3D
             _pools[p].Count2 = 0;
         }
 
+        for (int m = 0; m < _activeModelBatches.Count; m++)
+        {
+            _activeModelBatches[m].Count = 0;
+        }
+
+        GlobeRender? globe = Globe ?? origin.Globe;
+        GlobeGeodesy.Frame? globeAnchor = globe is { } g ? g.UnitAt(origin.East, origin.North).Basis : null;
+
         _smokeEmitAccum += 0.05f;
-        bool emitSmoke = _smokeEmitAccum >= 0.18f;
+        bool emitSmoke = _smokeEmitAccum >= 0.24f;
         if (emitSmoke) _smokeEmitAccum = 0.0f;
 
         ReadOnlySpan<GroundVehicleInstance> vehicles = sim.Vehicles;
@@ -137,9 +153,54 @@ public sealed partial class GroundVehicleRenderer : Node3D
             double dn = v.WorldPosition.Y - cameraNorthM;
             double dist = Math.Sqrt(de * de + dn * dn);
 
-            Vector3 pos = RailDamageVisual.ToRenderPos(v.WorldPosition.X, v.WorldPosition.Y, v.WorldPosition.Z, origin);
-            var basis = Basis.FromEuler(new Vector3((float)v.RollRad, (float)v.YawRad, (float)v.PitchRad), EulerOrder.Yzx);
+            MaritimeVesselRenderer.ComputeLocalFrame(
+                globe, v.WorldPosition.X, v.WorldPosition.Y, v.WorldPosition.Z,
+                origin.East, origin.North, globeAnchor,
+                out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
+            Basis basis = RailDamageVisual.ComputeTangentBasis(
+                eastAxis, northAxis, upAxis, (float)v.YawRad, (float)v.PitchRad, (float)v.RollRad);
             var xf = new Transform3D(basis, pos);
+
+            if (emitSmoke && v.Damage.Stage == VehicleDamageStage.Burning)
+            {
+                SpawnSmokePuff(
+                    pos + upAxis * 2.3f,
+                    eastAxis * 1.3f + upAxis * 4.4f + northAxis * 0.6f,
+                    life: 4.8f,
+                    startScale: 2.2f,
+                    endScale: 10.5f,
+                    new Color(0.11f, 0.10f, 0.09f, 0.50f));
+                if ((_smokeCursor & 3) == 0)
+                {
+                    SpawnSmokePuff(
+                        pos + upAxis * 1.7f,
+                        eastAxis * 0.35f + upAxis * 2.2f + northAxis * 0.2f,
+                        life: 1.2f,
+                        startScale: 1.6f,
+                        endScale: 3.6f,
+                        new Color(1.0f, 0.48f, 0.12f, 0.62f));
+                }
+            }
+
+            if (dist <= Lod1DistanceM && !string.IsNullOrEmpty(arch.ModelPath))
+            {
+                ModelBatch? batch = GetOrCreateModelBatch(arch.ModelPath);
+                if (batch is not null && batch.Count < MaxModelVehiclesPerPool)
+                {
+                    Color modelTint = v.Damage.Stage switch
+                    {
+                        VehicleDamageStage.Burning => new Color(0.32f, 0.18f, 0.12f),
+                        VehicleDamageStage.Wrecked => new Color(0.15f, 0.14f, 0.13f),
+                        VehicleDamageStage.Immobilized => new Color(0.68f, 0.64f, 0.60f),
+                        _ => Colors.White,
+                    };
+                    batch.MeshBatch.SetInstanceTransform(batch.Count, xf);
+                    batch.MeshBatch.SetInstanceColor(batch.Count, modelTint);
+                    batch.Count++;
+                    continue;
+                }
+            }
+
             Color tint = v.Damage.Stage switch
             {
                 VehicleDamageStage.Burning => new Color(0.28f, 0.16f, 0.10f),
@@ -148,27 +209,6 @@ public sealed partial class GroundVehicleRenderer : Node3D
                     ? new Color(0.42f, 0.48f, 0.32f)
                     : new Color(0.62f, 0.56f, 0.42f),
             };
-
-            if (emitSmoke && v.Damage.Stage == VehicleDamageStage.Burning)
-            {
-                SpawnSmokePuff(
-                    pos + new Vector3(0.0f, 2.6f, 0.0f),
-                    new Vector3(1.6f, 5.2f, 0.8f),
-                    life: 5.8f,
-                    startScale: 3.4f,
-                    endScale: 16.0f,
-                    new Color(0.10f, 0.09f, 0.08f, 0.82f));
-                if ((_smokeCursor & 3) == 0)
-                {
-                    SpawnSmokePuff(
-                        pos + new Vector3(0.0f, 1.9f, 0.0f),
-                        new Vector3(0.4f, 2.6f, 0.2f),
-                        life: 1.4f,
-                        startScale: 2.2f,
-                        endScale: 5.0f,
-                        new Color(1.0f, 0.45f, 0.12f, 0.78f));
-                }
-            }
 
             ref PoolSlot pool = ref _pools[poolIdx];
             if (dist <= Lod0DistanceM && pool.Count0 < MaxInstancesPerPool)
@@ -196,6 +236,12 @@ public sealed partial class GroundVehicleRenderer : Node3D
             _pools[p].Lod0.VisibleInstanceCount = _pools[p].Count0;
             _pools[p].Lod1.VisibleInstanceCount = _pools[p].Count1;
             _pools[p].Lod2.VisibleInstanceCount = _pools[p].Count2;
+        }
+
+        for (int m = 0; m < _activeModelBatches.Count; m++)
+        {
+            ModelBatch batch = _activeModelBatches[m];
+            batch.MeshBatch.VisibleInstanceCount = batch.Count;
         }
 
         UpdateSmokePuffs(0.05f);
@@ -234,7 +280,8 @@ public sealed partial class GroundVehicleRenderer : Node3D
             p.Pos += p.Vel * dt;
             float u = p.Age / p.Life;
             float s = Mathf.Lerp(p.StartScale, p.EndScale, u);
-            float alpha = p.Tint.A * (1.0f - u * u);
+            float fadeIn = Mathf.Clamp(u * 6.0f, 0.0f, 1.0f);
+            float alpha = p.Tint.A * fadeIn * (1.0f - u * u);
             _smokeMm.SetInstanceTransform(visible, new Transform3D(Basis.Identity.Scaled(new Vector3(s, s, s)), p.Pos));
             _smokeMm.SetInstanceColor(visible, new Color(p.Tint.R, p.Tint.G, p.Tint.B, alpha));
             visible++;
@@ -273,7 +320,7 @@ public sealed partial class GroundVehicleRenderer : Node3D
             Name = name,
             Multimesh = mm,
             MaterialOverride = mat,
-            CustomAabb = new Aabb(new Vector3(-32000.0f, -500.0f, -32000.0f), new Vector3(64000.0f, 1000.0f, 64000.0f)),
+            CustomAabb = SharedBounds,
             GIMode = GeometryInstance3D.GIModeEnum.Disabled,
             CastShadow = shadows ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
         };

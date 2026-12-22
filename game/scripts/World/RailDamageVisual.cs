@@ -16,7 +16,7 @@ public sealed partial class RailDamageVisual : Node3D
     public const int MaxCuts = 1024;
     public const int MaxTrackSegments = 8192;
     public const double RailheadHeightM = 0.60;
-    private const double CutDebrisLiftM = 0.46;
+    private const double CutDebrisLiftM = 0.08;
     private const float PortalHalfWidthM = 3.2f;
     private const float PortalHeightM = 6.2f;
     private const double TrackSegmentLengthM = 10.0;
@@ -83,7 +83,9 @@ public sealed partial class RailDamageVisual : Node3D
             InstanceCount = MaxCuts,
             VisibleInstanceCount = 0,
         };
-        _cutCraterNode = CreateInstanceNode("RailCutCraters", _cutCraterMultiMesh, CreateMaterial(new Color(0.18f, 0.15f, 0.12f), 0.96f, 0.0f));
+        var craterMat = CreateMaterial(Colors.White, 0.96f, 0.0f);
+        craterMat.VertexColorIsSrgb = true;
+        _cutCraterNode = CreateInstanceNode("RailCutCraters", _cutCraterMultiMesh, craterMat);
         AddChild(_cutCraterNode);
 
         _cutRailMultiMesh = new MultiMesh
@@ -331,12 +333,13 @@ public sealed partial class RailDamageVisual : Node3D
                 out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
             // Matches RebuildPortals: local +X aligns with (TangentEast, 0, -TangentNorth).
             float yaw = ComputeTangentYaw(sample.TangentEast, sample.TangentNorth);
-            float scale = Math.Clamp((float)(cut.RadiusM / 4.5), 0.7f, 2.8f);
+            // Keep crater berm proportional to the 3.6 m ballast crown / 6.8 m embankment base.
+            float scale = Math.Clamp((float)(cut.RadiusM / 8.5), 0.72f, 1.30f);
             Basis basis = ComputeTangentBasis(eastAxis, northAxis, upAxis, yaw).ScaledLocal(new Vector3(scale, 1.0f, scale));
             var xf = new Transform3D(basis, pos);
 
             _cutCraterMultiMesh!.SetInstanceTransform(written, xf);
-            _cutCraterMultiMesh.SetInstanceColor(written, new Color(0.24f, 0.20f, 0.16f));
+            _cutCraterMultiMesh.SetInstanceColor(written, Colors.White);
 
             _cutRailMultiMesh!.SetInstanceTransform(written, xf);
             _cutRailMultiMesh.SetInstanceColor(written, new Color(0.35f, 0.28f, 0.24f));
@@ -403,9 +406,59 @@ public sealed partial class RailDamageVisual : Node3D
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        AddBox(st, new Vector3(0.0f, 0.12f, 0.0f), new Vector3(7.5f, 0.24f, 5.2f));
-        AddBox(st, new Vector3(-2.6f, 0.35f, 0.9f), new Vector3(0.28f, 0.22f, 2.5f));
-        AddBox(st, new Vector3(2.4f, 0.30f, -0.8f), new Vector3(0.28f, 0.22f, 2.4f));
+        st.SetSmoothGroup(uint.MaxValue);
+
+        // Sculpted irregular 10-sided ballast crater berm + scorched blast pit sized to fit the
+        // 3.6 m crown / 6.8 m embankment base (no oversized flat rectangle overhanging the grass).
+        const int Sides = 10;
+        const float OuterRx = 3.55f;
+        const float OuterRz = 2.45f;
+        const float RimRx = 2.45f;
+        const float RimRz = 1.65f;
+        const float PitRx = 1.55f;
+        const float PitRz = 1.05f;
+        const float SkirtY = -0.35f;
+        const float RimY = 0.56f;
+        const float PitY = 0.22f;
+
+        Vector3[] outer = new Vector3[Sides];
+        Vector3[] rim = new Vector3[Sides];
+        Vector3[] pit = new Vector3[Sides];
+        for (int i = 0; i < Sides; i++)
+        {
+            float a = i * (2.0f * MathF.PI / Sides);
+            float wobble = 0.90f + 0.16f * MathF.Sin(i * 2.3f + 0.5f);
+            float ca = MathF.Cos(a);
+            float sa = MathF.Sin(a);
+            outer[i] = new Vector3(ca * OuterRx * wobble, SkirtY, sa * OuterRz * wobble);
+            rim[i] = new Vector3(ca * RimRx * wobble, RimY + 0.08f * MathF.Cos(i * 1.9f), sa * RimRz * wobble);
+            pit[i] = new Vector3(ca * PitRx * wobble, PitY, sa * PitRz * wobble);
+        }
+
+        Color bermCol = new(0.29f, 0.25f, 0.20f);
+        Color pitCol = new(0.11f, 0.10f, 0.09f);
+        Vector3 center = new(0.0f, PitY - 0.05f, 0.0f);
+        for (int i = 0; i < Sides; i++)
+        {
+            int next = (i + 1) % Sides;
+            // Godot 4 Vulkan CW front-face winding ((c - a) x (b - a) points outward/upward).
+            st.SetColor(bermCol);
+            AddQuadCw(st, outer[i], outer[next], rim[next], rim[i]);
+            st.SetColor(pitCol);
+            AddQuadCw(st, rim[i], rim[next], pit[next], pit[i]);
+            st.AddVertex(center);
+            st.AddVertex(pit[i]);
+            st.AddVertex(pit[next]);
+        }
+
+        // Splintered, displaced wooden sleepers tossed around the crater lip.
+        st.SetColor(new Color(0.20f, 0.14f, 0.09f));
+        AddOrientedBox(st, new Vector3(-2.35f, 0.58f,  0.75f), new Vector3(0.24f, 0.16f, 1.85f), yaw:  0.42f, pitch:  0.14f, roll:  0.08f);
+        AddOrientedBox(st, new Vector3(-1.85f, 0.54f, -0.95f), new Vector3(0.22f, 0.15f, 1.45f), yaw: -0.55f, pitch: -0.18f, roll: -0.12f);
+        AddOrientedBox(st, new Vector3( 2.25f, 0.57f, -0.65f), new Vector3(0.24f, 0.16f, 1.75f), yaw:  0.35f, pitch: -0.15f, roll:  0.10f);
+        AddOrientedBox(st, new Vector3( 1.90f, 0.55f,  0.90f), new Vector3(0.22f, 0.15f, 1.35f), yaw: -0.62f, pitch:  0.20f, roll: -0.09f);
+        AddOrientedBox(st, new Vector3( 0.15f, 0.50f,  1.55f), new Vector3(0.20f, 0.14f, 1.20f), yaw:  1.15f, pitch:  0.10f, roll:  0.18f);
+
         st.GenerateNormals();
         return st.Commit();
     }
@@ -466,10 +519,50 @@ public sealed partial class RailDamageVisual : Node3D
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
-        AddBox(st, new Vector3(-2.2f, 0.9f, -0.72f), new Vector3(4.0f, 0.22f, 0.18f));
-        AddBox(st, new Vector3(2.1f, 0.7f, 0.76f), new Vector3(3.8f, 0.22f, 0.18f));
+        // Four sheared steel rail stubs bending upward and outward from the cut ends.
+        AddOrientedBox(st, new Vector3(-2.35f, 0.80f, -0.78f), new Vector3(2.5f, 0.14f, 0.14f), yaw:  0.18f, pitch:  0.22f, roll: 0.0f);
+        AddOrientedBox(st, new Vector3(-2.25f, 0.72f,  0.80f), new Vector3(2.3f, 0.14f, 0.14f), yaw: -0.22f, pitch:  0.15f, roll: 0.0f);
+        AddOrientedBox(st, new Vector3( 2.30f, 0.84f, -0.82f), new Vector3(2.4f, 0.14f, 0.14f), yaw: -0.24f, pitch: -0.24f, roll: 0.0f);
+        AddOrientedBox(st, new Vector3( 2.20f, 0.74f,  0.76f), new Vector3(2.2f, 0.14f, 0.14f), yaw:  0.19f, pitch: -0.16f, roll: 0.0f);
         st.GenerateNormals();
         return st.Commit();
+    }
+
+    private static void AddQuadCw(SurfaceTool st, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+    {
+        st.AddVertex(a);
+        st.AddVertex(b);
+        st.AddVertex(c);
+        st.AddVertex(a);
+        st.AddVertex(c);
+        st.AddVertex(d);
+    }
+
+    private static void AddOrientedBox(SurfaceTool st, Vector3 center, Vector3 size, float yaw, float pitch, float roll)
+    {
+        Basis rot = Basis.FromEuler(new Vector3(roll, yaw, pitch), EulerOrder.Yzx);
+        Vector3 h = size * 0.5f;
+        Vector3[] c =
+        {
+            center + rot * new Vector3(-h.X, -h.Y, -h.Z),
+            center + rot * new Vector3( h.X, -h.Y, -h.Z),
+            center + rot * new Vector3( h.X,  h.Y, -h.Z),
+            center + rot * new Vector3(-h.X,  h.Y, -h.Z),
+            center + rot * new Vector3(-h.X, -h.Y,  h.Z),
+            center + rot * new Vector3( h.X, -h.Y,  h.Z),
+            center + rot * new Vector3( h.X,  h.Y,  h.Z),
+            center + rot * new Vector3(-h.X,  h.Y,  h.Z),
+        };
+        int[] faces =
+        {
+            0,1,2, 0,2,3,  5,4,7, 5,7,6,
+            4,0,3, 4,3,7,  1,5,6, 1,6,2,
+            3,2,6, 3,6,7,  4,5,1, 4,1,0,
+        };
+        for (int i = 0; i < faces.Length; i++)
+        {
+            st.AddVertex(c[faces[i]]);
+        }
     }
 
     private static void AddBox(SurfaceTool st, Vector3 center, Vector3 size)

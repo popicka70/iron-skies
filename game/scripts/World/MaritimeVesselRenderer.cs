@@ -177,8 +177,21 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             }
 
             MaritimeVesselSpec spec = vessel.Spec;
+            double renderElevM = vessel.ElevationM;
+            double renderPitchDeg = vessel.PitchDeg;
+            if (spec.IsSubmarine && vessel.State == SubmarineState.CrashDiving && vessel.PitchDeg < -0.5)
+            {
+                // Ramp visual dive angle smoothly with depth and lower the midships pivot so the stern
+                // and propellers stay in the sea instead of levering dry out of the water like a seesaw.
+                double diveRamp = Math.Clamp(vessel.DepthM / 4.2, 0.22, 1.0);
+                renderPitchDeg = vessel.PitchDeg * diveRamp;
+                double pitchSin = Math.Sin(Math.Abs(renderPitchDeg) * (Math.PI / 180.0));
+                double surfaceFactor = Math.Clamp(1.0 - vessel.DepthM / 14.0, 0.0, 1.0);
+                renderElevM -= spec.LengthM * 0.26 * pitchSin * surfaceFactor;
+            }
+
             ComputeLocalFrame(
-                vessel.EastM, vessel.NorthM, vessel.ElevationM,
+                vessel.EastM, vessel.NorthM, renderElevM,
                 originEast, originNorth, globeAnchor,
                 out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
 
@@ -186,7 +199,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             var tangentBasis = new Basis(eastAxis, upAxis, -northAxis);
             // Model forward is -Z in Godot; heading 0 is North (-Z), clockwise yaw is -Y.
             float yawRad = (float)(-vessel.HeadingRad);
-            Basis basis = tangentBasis * ComputeVesselBasis(vessel.HeadingRad, vessel.PitchDeg, vessel.RollDeg);
+            Basis basis = tangentBasis * ComputeVesselBasis(vessel.HeadingRad, renderPitchDeg, vessel.RollDeg);
             float fire = (float)vessel.Damage.FireIntensity01;
             float flood = (float)vessel.Damage.TotalFlood01;
             float factionTint = spec.Faction switch
@@ -254,7 +267,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
                 float wakeWidth = (float)(spec.BeamM * 1.35 + wakeLen * 0.48);
                 Basis wakeOrient = tangentBasis * Basis.FromEuler(new Vector3(0.0f, yawRad, 0.0f));
                 Basis wakeBasis = wakeOrient.ScaledLocal(new Vector3(wakeWidth, 1.0f, wakeLen));
-                Vector3 waterPos = pos + upAxis * (float)(vessel.WaterSurfaceM + 0.35 - vessel.ElevationM);
+                Vector3 waterPos = pos + upAxis * (float)(vessel.WaterSurfaceM + 0.35 - renderElevM);
                 float bowToCenter = wakeLen * 0.5f - (float)spec.LengthM * 0.46f;
                 Vector3 wakeCenter = waterPos + wakeOrient.Z * bowToCenter;
                 _wakeMesh.SetInstanceTransform(wakeCount, new Transform3D(wakeBasis, wakeCenter));
@@ -272,7 +285,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             {
                 float diam = (float)vessel.Damage.OilSlickRadiusM * 2.0f;
                 Basis oilBasis = tangentBasis.ScaledLocal(new Vector3(diam, 1.0f, diam));
-                Vector3 oilPos = pos + upAxis * (float)(vessel.WaterSurfaceM + 0.04 - vessel.ElevationM);
+                Vector3 oilPos = pos + upAxis * (float)(vessel.WaterSurfaceM + 0.04 - renderElevM);
                 _oilMesh.SetInstanceTransform(oilCount, new Transform3D(oilBasis, oilPos));
                 _oilMesh.SetInstanceCustomData(oilCount, new Color(
                     vessel.Damage.OilSlickIgnited ? 1.0f : 0.0f,
@@ -457,6 +470,20 @@ render_mode cull_back, depth_draw_opaque;
 varying vec4 v_data;
 varying vec3 v_nrm;
 varying vec3 v_pos;
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+        u.y);
+}
 void vertex() {
     v_data = INSTANCE_CUSTOM;
     v_nrm = NORMAL;
@@ -469,12 +496,21 @@ void fragment() {
     vec3 base_col = v_data.r < 0.35 ? axis_hull : (v_data.r < 0.75 ? allied_hull : neutral_hull);
     float deck = clamp(v_nrm.y, 0.0, 1.0);
     base_col = mix(base_col, base_col * 1.35 + vec3(0.05, 0.04, 0.03), deck * 0.55);
-    float scorch = clamp(v_data.g * 0.7 + v_data.b * 0.9, 0.0, 1.0);
-    float deck_fire = v_data.b * smoothstep(0.35, 0.9, deck) * (0.5 + 0.5 * sin(v_pos.z * 28.0 + v_pos.x * 19.0));
-    ALBEDO = mix(base_col, vec3(0.06, 0.05, 0.045), scorch);
+    vec2 p_macro = v_pos.xz * vec2(6.5, 11.0);
+    float n_macro = vnoise(p_macro) * 0.65 + vnoise(p_macro * 2.4 + vec2(3.1, 7.3)) * 0.35;
+    float n_flicker = vnoise(p_macro * 3.2 + vec2(TIME * 0.7, -TIME * 0.9));
+    float mid_mask = exp(-pow(v_pos.z / 0.28, 2.0));
+    float soot_patch = smoothstep(0.28, 0.78, n_macro * 0.72 + mid_mask * 0.35);
+    float scorch = clamp((v_data.g * 0.45 + v_data.b * 0.72) * mix(0.24, 0.95, soot_patch), 0.0, 0.88);
+    float burn_field = n_macro * 0.58 + n_flicker * 0.42;
+    float burn_zone = smoothstep(0.46, 0.76, burn_field * (0.45 + 0.70 * mid_mask));
+    float hot_core = smoothstep(0.68, 0.90, burn_field * (0.50 + 0.65 * mid_mask));
+    float deck_fire = v_data.b * smoothstep(0.35, 0.9, deck) * burn_zone;
+    vec3 ember_col = mix(vec3(0.75, 0.14, 0.02), vec3(1.85, 0.58, 0.09), hot_core);
+    ALBEDO = mix(base_col, vec3(0.05, 0.045, 0.04), scorch);
     ROUGHNESS = mix(0.72, 0.92, scorch);
-    METALLIC = mix(0.35, 0.10, scorch);
-    EMISSION = vec3(1.4, 0.38, 0.06) * deck_fire * 0.55;
+    METALLIC = mix(0.35, 0.08, scorch);
+    EMISSION = ember_col * deck_fire * (0.65 + 0.35 * n_flicker);
 }
 """,
         },
@@ -513,9 +549,11 @@ void fragment() {
     float bow_collar = exp(-pow((y - 0.08) / 0.14, 2.0)) * exp(-pow((x - 0.06) / 0.05, 2.0));
     float fade = smoothstep(0.0, 0.05, y) * smoothstep(1.0, 0.88, y) * pow(max(1.0 - y, 1e-4), 0.55);
     float foam = (arm * 0.80 + arm2 * 0.38 + prop_core * 0.74 + bow_collar * 0.68) * lacy * fade * strength;
-    float vent = v_wake.b * exp(-pow((y - 0.18) * 6.0, 2.0)) * exp(-x * x * 6.0);
-    float bubbles = v_wake.a * exp(-pow((y - 0.15) * 5.0, 2.0)) * exp(-x * x * 9.0);
-    float alpha = clamp(foam + vent * 0.85 + bubbles * 0.65, 0.0, 0.76);
+    float vent_edge = smoothstep(0.0, 0.14, y) * smoothstep(1.0, 0.78, y) * smoothstep(1.0, 0.45, x);
+    float vent_froth = 0.52 + 0.48 * sin(y * 38.0 - TIME * 4.5 + x * 18.0) * cos(y * 23.0 + TIME * 3.1 - x * 27.0);
+    float vent = v_wake.b * exp(-pow((y - 0.26) * 8.5, 2.0)) * exp(-x * x * 42.0) * vent_edge * vent_froth;
+    float bubbles = v_wake.a * exp(-pow((y - 0.22) * 7.5, 2.0)) * exp(-x * x * 50.0) * vent_edge * vent_froth;
+    float alpha = clamp(foam + vent * 0.82 + bubbles * 0.62, 0.0, 0.76);
     ALBEDO = vec3(0.92, 0.95, 0.98);
     ALPHA = alpha;
 }
