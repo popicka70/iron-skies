@@ -10,7 +10,8 @@ public readonly record struct DrapedSample(
     double East,
     double North,
     double Along,
-    double Y);
+    double Y,
+    double Bank = 0.0);
 
 /// <summary>
 /// Pure, engine-free math helpers for structure visibility bounds and adaptive
@@ -240,10 +241,12 @@ public static class StructureStreamingMath
 
                     double horizSq;
                     double interpY;
+                    double interpBank;
                     if (chordLenSq < 1e-12)
                     {
                         horizSq = px * px + pn * pn;
                         interpY = a.Y;
+                        interpBank = a.Bank;
                     }
                     else
                     {
@@ -259,10 +262,14 @@ public static class StructureStreamingMath
                         double rn = pn - tc * dn;
                         horizSq = rx * rx + rn * rn;
                         interpY = a.Y + dy * tc;
+                        interpBank = a.Bank + (b.Bank - a.Bank) * tc;
                     }
 
-                    if (horizSq > maxHorizSq || System.Math.Abs(p.Y - interpY) > maxVertErrM
-                        || p.Y - interpY > maxCutM)
+                    // Error at the worse edge of a leaning section.
+                    double middle = p.Y - interpY;
+                    double lean = System.Math.Abs(p.Bank - interpBank);
+                    if (horizSq > maxHorizSq || System.Math.Abs(middle) + lean > maxVertErrM
+                        || middle + lean > maxCutM)
                     {
                         valid = false;
                         break;

@@ -213,7 +213,8 @@ public static partial class StructureNetwork
     private const float Rail = 0.5f;
     private const float Masonry = 0.75f;
     private const float Steel = 1.0f;
-    internal const double DrapeStep = 25.0;
+    /// <summary>Typical spacing of road points after simplification; only sizes mesh buffers.</summary>
+    internal const double RoadPointSpacing = 10.0;
     internal const double DeckStep = 8.0;
 
     private static readonly Color MasonryColour = new(0.66f, 0.62f, 0.54f, Masonry);
@@ -304,19 +305,18 @@ public static partial class StructureNetwork
             return AddBridge(bridges, line, frame, map, cellX, cellY, segmentedDamage);
         }
 
-        List<Sample> samples = Densify(line, frame, line.IsRail ? RailBed.SampleStepM : DrapeStep);
         double lift = Lift(line.Kind);
+        List<Sample> samples;
         if (line.IsRail)
         {
+            samples = Densify(line, frame, RailBed.SampleStepM);
             SeatOnRailBed(samples, map, lift);
         }
         else
         {
-            for (int i = 0; i < samples.Count; i++)
-            {
-                Sample s = samples[i];
-                samples[i] = s with { Y = map.HeightAt(s.East, s.North) + lift };
-            }
+            samples = t_densifySamples ??= new List<Sample>(256);
+            RoadBed.Drape(map, line.Points, frame.OriginEast, frame.OriginNorth,
+                line.Width * 0.5, lift, samples);
         }
 
         List<Sample> simplified = Simplify(samples, isBlock, line.IsRail);
@@ -344,7 +344,7 @@ public static partial class StructureNetwork
             isBlock ? StructureStreamingMath.BlockRoadMaxSpanMeters : StructureStreamingMath.CellRoadMaxSpanMeters,
             StructureStreamingMath.RoadMaxHorizErrorMeters,
             isBlock ? StructureStreamingMath.BlockRoadMaxVertErrorMeters : StructureStreamingMath.CellRoadMaxVertErrorMeters,
-            isRail ? RailBed.MaxChordCutM : double.PositiveInfinity);
+            isRail ? RailBed.MaxChordCutM : RoadBed.MaxChordCutM);
         return simplified;
     }
 
@@ -363,31 +363,37 @@ public static partial class StructureNetwork
         float rf = (float)r;
         Color colour = KindColour(cap.HighestKind);
 
-        double centerY = map.HeightAt(cap.East, cap.North) + lift;
-        Vector3 center = frame.Local(cap.East, cap.North, centerY);
-        Vector2 centerUv = Vector2.Zero;
-
+        // Rim and centre sit on the drawn ground; a ridge under a wedge lifts the whole apron.
+        var terrain = new DrawnTerrain();
+        Span<double> rimE = stackalloc double[sides], rimN = stackalloc double[sides], rimY = stackalloc double[sides];
+        double centerY = terrain.HeightAt(map, cap.East, cap.North);
         const double stepAngle = Math.PI * 2.0 / sides;
-        double firstE = cap.East + r;
-        double firstN = cap.North;
-        Vector3 prev = frame.Local(firstE, firstN, map.HeightAt(firstE, firstN) + lift);
-        Vector3 first = prev;
+        for (int k = 0; k < sides; k++)
+        {
+            rimE[k] = cap.East + r * Math.Cos(k * stepAngle);
+            rimN[k] = cap.North + r * Math.Sin(k * stepAngle);
+            rimY[k] = terrain.HeightAt(map, rimE[k], rimN[k]);
+        }
+
+        double ridge = 0.0;
+        for (int k = 0; k < sides; k++)
+        {
+            int n = (k + 1) % sides;
+            ridge = Math.Max(ridge, terrain.HeightAt(map, 0.5 * (cap.East + rimE[k]), 0.5 * (cap.North + rimN[k]))
+                - 0.5 * (centerY + rimY[k]));
+            ridge = Math.Max(ridge, terrain.HeightAt(map, 0.5 * (rimE[n] + rimE[k]), 0.5 * (rimN[n] + rimN[k]))
+                - 0.5 * (rimY[n] + rimY[k]));
+        }
+
+        lift += ridge;
+        Vector3 center = frame.Local(cap.East, cap.North, centerY + lift);
+        Vector2 centerUv = Vector2.Zero;
+        Vector3 prev = frame.Local(rimE[0], rimN[0], rimY[0] + lift);
 
         for (int k = 1; k <= sides; k++)
         {
-            Vector3 next;
-            if (k == sides)
-            {
-                next = first;
-            }
-            else
-            {
-                double angle = k * stepAngle;
-                double pe = cap.East + r * Math.Cos(angle);
-                double pn = cap.North + r * Math.Sin(angle);
-                next = frame.Local(pe, pn, map.HeightAt(pe, pn) + lift);
-            }
-
+            int rim = k % sides;
+            Vector3 next = frame.Local(rimE[rim], rimN[rim], rimY[rim] + lift);
             Vector2 uvPrev = new(rf * 0.68f, (k - 1) * rf * 0.8f);
             Vector2 uvNext = new(rf * 0.68f, k * rf * 0.8f);
             roads.TriangleCw(center, next, prev, centerUv, uvNext, uvPrev, Vector3.Up, colour, rf);
@@ -416,10 +422,10 @@ public static partial class StructureNetwork
         var bed = new RailBed();
         double railBack = bed.HeightAt(map, ce - st * tdx, cn - st * tdy);
         double railFront = bed.HeightAt(map, ce + st * tdx, cn + st * tdy);
-        double g0 = Math.Max(map.HeightAt(c0e, c0n), railBack);
-        double g1 = Math.Max(map.HeightAt(c1e, c1n), railBack);
-        double g2 = Math.Max(map.HeightAt(c2e, c2n), railFront);
-        double g3 = Math.Max(map.HeightAt(c3e, c3n), railFront);
+        double g0 = Math.Max(RoadBed.HeightAt(map, c0e, c0n), railBack);
+        double g1 = Math.Max(RoadBed.HeightAt(map, c1e, c1n), railBack);
+        double g2 = Math.Max(RoadBed.HeightAt(map, c2e, c2n), railFront);
+        double g3 = Math.Max(RoadBed.HeightAt(map, c3e, c3n), railFront);
 
         Vector3 c0 = frame.Local(c0e, c0n, g0 + lc.DeckLift);
         Vector3 c1 = frame.Local(c1e, c1n, g1 + lc.DeckLift);
@@ -453,10 +459,10 @@ public static partial class StructureNetwork
         double p1e = c1e + ramp * rdx, p1n = c1n + ramp * rdy;
         double p2e = c2e + ramp * rdx, p2n = c2n + ramp * rdy;
 
-        Vector3 r0 = frame.Local(m0e, m0n, map.HeightAt(m0e, m0n) + lc.RoadLift);
-        Vector3 r3 = frame.Local(m3e, m3n, map.HeightAt(m3e, m3n) + lc.RoadLift);
-        Vector3 r1 = frame.Local(p1e, p1n, map.HeightAt(p1e, p1n) + lc.RoadLift);
-        Vector3 r2 = frame.Local(p2e, p2n, map.HeightAt(p2e, p2n) + lc.RoadLift);
+        Vector3 r0 = frame.Local(m0e, m0n, RoadBed.HeightAt(map, m0e, m0n) + lc.RoadLift);
+        Vector3 r3 = frame.Local(m3e, m3n, RoadBed.HeightAt(map, m3e, m3n) + lc.RoadLift);
+        Vector3 r1 = frame.Local(p1e, p1n, RoadBed.HeightAt(map, p1e, p1n) + lc.RoadLift);
+        Vector3 r2 = frame.Local(p2e, p2n, RoadBed.HeightAt(map, p2e, p2n) + lc.RoadLift);
 
         roads.QuadCw(r0, c0, c3, r3, Vector2.Zero, Vector2.Zero, Vector2.Zero, Vector2.Zero,
             Vector3.Up, CrossingRampColour);
@@ -705,8 +711,8 @@ public static partial class StructureNetwork
         for (int i = 0; i < s.Count; i++)
         {
             (double nx, double ny) = Normal(s, i);
-            left[i] = frame.Local(s[i].East + nx * half, s[i].North + ny * half, s[i].Y);
-            right[i] = frame.Local(s[i].East - nx * half, s[i].North - ny * half, s[i].Y);
+            left[i] = frame.Local(s[i].East + nx * half, s[i].North + ny * half, s[i].Y + s[i].Bank);
+            right[i] = frame.Local(s[i].East - nx * half, s[i].North - ny * half, s[i].Y - s[i].Bank);
         }
 
         float h = (float)half;

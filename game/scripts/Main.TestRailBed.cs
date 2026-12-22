@@ -41,15 +41,17 @@ public partial class Main : Node3D
         }
 
         bool pass = true;
-        foreach ((string name, double e, double n) in places)
+        foreach ((string place, double e, double n) in places)
+        foreach (bool roads in new[] { false, true })
         {
+            string name = $"{place} {(roads ? "roads" : "rails")}";
             foreach (bool block in new[] { false, true })
             {
                 var report = new RailBedReport();
-                _structures.MeasureRailBed(e, n, RailBedRadiusM, block, _terrain.RenderedHeightAt, report);
+                _structures.MeasureRailBed(e, n, RailBedRadiusM, block, _terrain.RenderedHeightAt, report, roads);
                 if (report.Samples == 0)
                 {
-                    GD.Print($"[rail-bed] {name} {(block ? "block" : "cell")}: no rails");
+                    GD.Print($"[rail-bed] {name} {(block ? "block" : "cell")}: none");
                     continue;
                 }
 
@@ -62,12 +64,12 @@ public partial class Main : Node3D
                         $" step{RailBedReport.TerrainSteps[k]}={100.0 * report.Buried[k] / report.Samples:F2}%/p99={p99:F2}m"));
                 }
 
-                (double gapP99, double gapMax, int wheels) = block ? (0.0, 0.0, 0) : MeasureWheelGap(e, n, report);
-                bool ok = block || (report.Buried[0] <= report.Samples * RailBedMaxBuriedShare
-                    && gapP99 <= RailBedMaxWheelGapM);
+                (double gapP99, double gapMax, int wheels) = block || roads ? (0.0, 0.0, 0) : MeasureWheelGap(e, n, report);
+                bool ok = report.Buried[0] <= report.Samples * RailBedMaxBuriedShare
+                    && gapP99 <= RailBedMaxWheelGapM;
                 pass &= ok;
                 GD.Print(FormattableString.Invariant(
-                    $"[rail-bed] {(ok ? "ok" : "BAD")} {name} {(block ? "block" : "cell")} cells={report.Cells} samples={report.Samples} bridgeTris={report.BridgeSamples} buried:{line} worst={report.WorstBuriedM:F2}m@{report.WorstEast:F0},{report.WorstNorth:F0} wheelGap p99={gapP99:F2}m max={gapMax:F2}m n={wheels}"));
+                    $"[rail-bed] {(ok ? "ok" : "BAD")} {name} {(block ? "block" : "cell")} cells={report.Cells} samples={report.Samples} vertices={report.RibbonVertices} bridgeTris={report.BridgeSamples} buried:{line} floatP99={-report.Depths[0][(int)(report.Depths[0].Count * 0.01)]:F2}m build={report.BuildMs:F0}ms slowestLine={report.SlowestLineMs:F2}ms worst={report.WorstBuriedM:F2}m@{report.WorstEast:F0},{report.WorstNorth:F0} wheelGap p99={gapP99:F2}m max={gapMax:F2}m n={wheels}"));
             }
         }
 

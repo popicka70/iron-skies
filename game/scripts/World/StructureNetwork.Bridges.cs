@@ -33,6 +33,7 @@ public static partial class StructureNetwork
 
         BridgeGeometry.ComputeDeckProfile(
             s, lift, thickness, map, map as IWaterSurfaceProvider, ground.AsSpan(0, s.Count));
+        RaiseEndsToApproach(s, line, map, lift, length);
 
         int sectionCount = BridgeGeometry.ComputeBridgeSectionCount(length, type);
         bool hasSeg = false;
@@ -144,6 +145,27 @@ public static partial class StructureNetwork
         }
 
         return s.Count + spans + 3;
+    }
+
+    /// <summary>Keeps the deck ends from dipping under the road or track that leads onto them.</summary>
+    private static void RaiseEndsToApproach(
+        List<Sample> s, StructureCell.Line line, ITerrainSource map, double lift, double length)
+    {
+        if (length <= 1e-3)
+        {
+            return;
+        }
+
+        double Approach(Sample p) => lift + (line.IsRail
+            ? new RailBed().HeightAt(map, p.East, p.North)
+            : RoadBed.HeightAt(map, p.East, p.North));
+        double start = Math.Max(Approach(s[0]) - s[0].Y, 0.0);
+        double end = Math.Max(Approach(s[^1]) - s[^1].Y, 0.0);
+        for (int i = 0; i < s.Count; i++)
+        {
+            double t = s[i].Along / length;
+            s[i] = s[i] with { Y = s[i].Y + start * (1.0 - t) + end * t };
+        }
     }
 
     private static void AddSegmentedDeckAndEdges(

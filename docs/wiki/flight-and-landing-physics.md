@@ -37,6 +37,7 @@ related_specs:
   - "0054"
   - "0061"
   - "0069"
+  - "0070"
 ---
 
 # Flight & Landing Physics
@@ -61,6 +62,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
   - Opt-in Phases 3–4 ground mechanics (`AircraftSimulator.GroundContact.cs`): `GearOleoSpec` nonlinear polytropic gas + quadratic orifice + series tyre law (`oleo` JSON block), `WheelMode` (`Legacy`, `Steered`, `Castering`, `Lockable` + `Controls.TailwheelLock`), `GearHydraulicsIntegrity` / `IsGearDownlocked`, `ISurfaceMaterialQuery` / `SurfaceMaterialTable` (`GradedAirfieldGround` regional concrete/PSP/grass/dirt/mud/snow), and controlled water ditching (`CrashCause.Water` / `IsDitched`); legacy defaults stay bit-identical when omitted.
   - **Roll-out depends on the surface (spec 0069, owner 2026-12-22):** an unbraked aircraft must stop in a believable distance, and *much* sooner off the runway. The game enables `SurfaceMaterialTable` through `AirfieldSurface` and `GlobeFlight`; any new ground wrapper must forward `ISurfaceMaterialQuery`, or every wheel silently falls back to 0.03. Hard-surface friction is capped by the Ar 234, which barely makes the 45 s take-off limit.
   - **A parked aircraft stays parked:** `StepTyreGrip` is a spring limited by friction. A purely viscous wheel creeps on any grade or headwind.
+- **A closed throttle brakes (spec 0070, owner 2026-12-22):** `EngineModel.IdlingPropellerDragN` adds windmilling drag to a running engine. It is zero once the engine makes 13 % power, so full-throttle goldens never move. Tests that measure airframe drag power-off must feather the propeller first.
 - **Player aids (`FlightAssist.cs`, spec 0069):** `F6` level autopilot, `Shift+F6` rudder assistance. They only move `Controls`, run once per fixed step on the assisted input that is also recorded and sent to the server, and always yield to the pilot. Scripted flights bypass them. `--flight-assist-test [--globe]` checks both in the real world.
 - **Combat ballistics & 32-part structural failure (`ADR-0017` §2, `ADR-0019`–`0021`, `Spec 0034`):**
   - `ammunition.json` (22 cartridges, 9 belts) drives quadratic projectile drag (`DeterministicMath`), convergence harmonization, and AP/HE/Zerleger terminal ballistics (`BallisticHitResolver`).

@@ -336,7 +336,9 @@ Thrust, moment and fuel burn are summed over engines; the same RPM lag, manifold
 thermal model runs per engine. One throttle/mixture/radiator input stays linked to all engines, with
 per-engine overrides in the simulator API for AI and tests. A seized engine that is not
 feathered windmills with disc drag `½ρV²(πD²/4)·0.12`; feathering drops it to `0.015`
-(estimates). Combat hits map to the nearest engine by body position; the single-engine
+(estimates). A *running* engine with a closed throttle also drags its propeller (spec 0070):
+`min(½ρV²·A_disc·0.12·(1 − (20/V)³), P_friction / (0.6 V))`, nothing below 20 m/s, fading out as
+power rises to 13 % of rated. Combat hits map to the nearest engine by body position; the single-engine
 zone rule is unchanged when the aircraft has no `engines`.
 
 ### Turbojet (spec 0011 S3, Jumo 004B class)
