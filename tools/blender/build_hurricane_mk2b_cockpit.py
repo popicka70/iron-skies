@@ -2,14 +2,10 @@
 
 Fitted directly to `hurricane-mk2b_lod0.glb` exterior BVHs (`Canopy`, `CanopyHoodGlass`,
 `FuselageFront`, `FuselageCenter`, `FuselageRear`) so the iconic Hurricane doghouse flat
-laminated armoured windscreen, multi-frame sliding greenhouse hood, exposed RAF Interior
-Grey-Green (BS 381C #283) tubular-steel Warren-truss fuselage frame, open girder floor
-with twin stamped-alloy heel-trough runners, raised shock-mounted RAF 6-instrument
-Blind-Flying Panel + Merlin XX engine gauges, RAF G.M.2 Mk II reflector gunsight, Dunlop
-ring-top spade grip, double-tier adjustable Hurricane rudder pedals, port throttle/prop/
-mixture/supercharger/radiator/trim quadrant, starboard Hawker H-gate combined gear/flap
-selector & emergency wobble pump, slung P.8 compass, and Sutton Q-type bucket seat seal
-watertight with zero exterior skin penetration and zero defects on
+laminated armoured windscreen, four-bow sliding hood, bolted head armour, tubular-steel lower
+truss under smooth painted side walls, ribbed footboards over an open floor, LF686-pattern
+instrument layout, Reflector Sight Mk II, cord-bound spade grip, port throttle/trim controls,
+starboard WHEELS/FLAPS gate, P.8 compass and Sutton harness close the cabin with zero defects on
 `check_cockpit_geometry.py --aircraft hurricane-mk2b --strict-controls`.
 
 100% original procedural geometry, seamless 512x512 RAF PBR surface maps (albedo, normal,
@@ -78,7 +74,6 @@ ART_PX = 512
 
 # Authoritative pilot eye datum (Blender frame: +X stbd, +Y nose, +Z up)
 EYE_BLENDER = (0.000, -0.020, 0.920)
-CANOPY_SEAM_Y = 0.430
 
 # (title, unit, marks, angles_cw_from_12, minor_divisions)
 HURRICANE_DIALS: dict[str, tuple] = {
@@ -200,23 +195,18 @@ STATIC_POINTERS: dict[str, float] = {
 # Authentic RAF Hurricane Mk IIb Air Ministry placards: (line1, line2, aspect_w_over_h, style)
 HURRICANE_PLACARDS: dict[str, tuple[str, str, float, str]] = {
     "Flap": ("FLAPS", "UP · DN", .022 / .068, "flap_strip"),
-    "Sight": ("G.M.2 Mk II SIGHT", "RANGE  ·  SPAN  ·  DIM", 2.8, "dark"),
-    "Limits": ("HURRICANE Mk IIb · Z3152", "MERLIN XX · VNE 395 MPH", 4.2, "dark"),
-    "BoostNote": ("MERLIN XX LIMITS", "+12 LB 5 MIN · 3000 RPM", 3.6, "dark"),
-    "Armament": ("12× .303 BROWNING", "SAFE  ·  FIRE  ·  CAMERA", 3.2, "dark"),
+    "Limits": ("HURRICANE Mk IIb · Z3152", "ROLLS-ROYCE MERLIN XX", 4.2, "dark"),
     "Power": ("THROTTLE · PROP · MIX", "SLOW  ·  OPEN  ·  CUT-OFF", 3.4, "dark"),
     "Supercharger": ("SUPERCHARGER", "M  MODERATE · S  FULL", 3.2, "dark"),
     "Radiator": ("RADIATOR SHUTTER", "OPEN  ·  CLIMB  ·  SHUT", 3.4, "dark"),
     "Trim": ("TRIMMING TABS", "NOSE HEAVY · TAIL HEAVY", 3.4, "dark"),
     "FuelCock": ("FUEL COCK", "MAIN  ·  RESERVE  ·  OFF", 3.2, "dark"),
     "Radio": ("T.R. 1133  V.H.F.", "A    B    C    D    OFF", 3.2, "dark"),
-    "Hydraulic": ("HYDRAULIC H-GATE", "WHEELS · NEUT · FLAPS", 3.4, "dark"),
-    "Ignition": ("MAGNETOS & STARTER", "1 · 2 · START · BOOST COIL", 3.6, "dark"),
+    "Hydraulic": ("WHEELS     FLAPS", "RETURN LEVER TO NEUTRAL", 3.2, "dark"),
+    "Ignition": ("STARTER    MAGNETOS", "START · BOOST COIL · 1 · 2", 3.6, "dark"),
     "Priming": ("KI-GASS PRIMING", "DE-ICE  ·  PUMP  ·  LOCK", 3.0, "dark"),
     "Electrical": ("SIGNALLING & LAMPS", "NAV · INST · PITOT · IFF", 3.4, "dark"),
     "Oxygen": ("OXYGEN MK VIIIC", "DELIVERY · SUPPLY", 2.8, "dark"),
-    "Escape": ("EMERGENCY ESCAPE", "PULL RED HANDLE", 3.2, "muted_red"),
-    "HoodLatch": ("SLIDING HOOD", "OPEN   ·   LOCKED", 3.2, "dark"),
 }
 
 ATLAS_SLOTS: dict[str, int] = {k: i for i, k in enumerate(HURRICANE_DIALS)}
@@ -409,10 +399,9 @@ def generate_hurricane_atlas(path: str) -> None:
             paste_tile(slot, letterbox_square(strip, bg))
             continue
 
-        bg_map = {"dark": (24, 26, 24), "muted_red": (78, 22, 18)}
+        bg_map = {"dark": (24, 26, 24)}
         fg_map = {
             "dark": ((236, 232, 210), (184, 186, 172), (140, 144, 134)),
-            "muted_red": ((244, 238, 226), (220, 198, 186), (194, 168, 156)),
         }
         bg = bg_map[style]
         fg1, fg2, brd = fg_map[style]
@@ -469,13 +458,13 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     crinkle_orm[..., 1] = np.clip(174 + crinkle_h * 28, 134, 224)
     crinkle_orm[..., 2] = 20
 
-    # 2. Authentic RAF Interior Grey-Green (BS 381C #283 / MAP Grey-Green) (#5e715b)
+    # 2. Authentic RAF Interior Grey-Green (BS 381C #283 / MAP Grey-Green) (#6a7664)
     #    Used on exposed Hurricane tubular-steel Warren truss, seat, brackets & forward tub!
     bs283_h = 0.24 * _tile_noise(128) + 0.46 * _tile_noise(36) + 0.30 * _tile_noise(12)
     bs283_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    bs283_albedo[..., 0] = np.clip(94 + bs283_h * 20, 64, 124)
-    bs283_albedo[..., 1] = np.clip(113 + bs283_h * 22, 80, 142)
-    bs283_albedo[..., 2] = np.clip(91 + bs283_h * 18, 62, 118)
+    bs283_albedo[..., 0] = np.clip(106 + bs283_h * 20, 76, 136)
+    bs283_albedo[..., 1] = np.clip(118 + bs283_h * 22, 85, 148)
+    bs283_albedo[..., 2] = np.clip(100 + bs283_h * 18, 70, 128)
     bs283_nrm = _height_to_normal(bs283_h, 1.35)
     bs283_orm = np.zeros((n, n, 3), dtype=np.uint8)
     bs283_orm[..., 0] = 255
@@ -485,9 +474,9 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     # 3. Hurricane Tubular-Steel Warren Truss Grey-Green Enamel (slightly more satin metallic gleam!)
     tube_h = 0.25 * _tile_noise(112) + 0.42 * _tile_noise(28)
     tube_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    tube_albedo[..., 0] = np.clip(98 + tube_h * 18, 68, 128)
+    tube_albedo[..., 0] = np.clip(106 + tube_h * 18, 76, 136)
     tube_albedo[..., 1] = np.clip(118 + tube_h * 20, 84, 148)
-    tube_albedo[..., 2] = np.clip(96 + tube_h * 18, 66, 124)
+    tube_albedo[..., 2] = np.clip(100 + tube_h * 18, 70, 128)
     tube_nrm = _height_to_normal(tube_h, 1.15)
     tube_orm = np.zeros((n, n, 3), dtype=np.uint8)
     tube_orm[..., 0] = 255
@@ -506,15 +495,15 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
     frame_orm[..., 1] = np.clip(142 + frame_h * 24, 108, 186)
     frame_orm[..., 2] = 42
 
-    # 5. Doped Red-Oxide / Silver-Dope Interior Linen Backing behind side truss
+    # 5. Fabric side wall painted cockpit grey-green (LF686 interior)
     u = np.linspace(0, math.tau * 64.0, n, endpoint=False, dtype=np.float32)
     uu, vv = np.meshgrid(u, u)
     weave = 0.22 * np.sin(uu) * np.sin(vv)
     doped_h = weave + 0.40 * _tile_noise(48) + 0.25 * _tile_noise(16)
     doped_albedo = np.zeros((n, n, 3), dtype=np.uint8)
-    doped_albedo[..., 0] = np.clip(112 + doped_h * 22, 76, 146)
-    doped_albedo[..., 1] = np.clip(76 + doped_h * 16, 48, 104)
-    doped_albedo[..., 2] = np.clip(62 + doped_h * 14, 38, 86)
+    doped_albedo[..., 0] = np.clip(104 + doped_h * 20, 74, 134)
+    doped_albedo[..., 1] = np.clip(114 + doped_h * 20, 82, 144)
+    doped_albedo[..., 2] = np.clip(97 + doped_h * 18, 66, 126)
     doped_nrm = _height_to_normal(doped_h, 1.80)
     doped_orm = np.zeros((n, n, 3), dtype=np.uint8)
     doped_orm[..., 0] = 255
@@ -560,7 +549,7 @@ def generate_surface_maps(tmp_dir: Path) -> dict[str, tuple[str, str, str]]:
 
 
 def extract_exterior_geometry(exterior_path: Path) -> dict:
-    """Import hurricane-mk2b_lod0.glb once to extract exact BVHs and flat doghouse windscreen."""
+    """Import hurricane-mk2b_lod0.glb once to extract its canopy and hull BVHs."""
     reset_scene()
     res = bpy.ops.import_scene.gltf(filepath=str(exterior_path.resolve()))
     if "FINISHED" not in res:
@@ -587,40 +576,10 @@ def extract_exterior_geometry(exterior_path: Path) -> dict:
             off += len(obj.data.vertices)
         return BVHTree.FromPolygons(verts, tris, all_triangles=True)
 
-    ws_bvh = make_bvh(("Canopy",))
-    hood_bvh = make_bvh(("CanopyHoodGlass",))
-
-    # Extract exact flat doghouse armoured windscreen corners directly from Canopy front plane:
-    # Bottom edge: y = +0.7445, z = +0.8078, x = +-0.1355
-    # Top edge:    y = +0.4820, z = +1.0860, x = +-0.1200 (snapped onto ws_bvh!)
-    raw_corners = [
-        (-0.1355, 0.7445, 0.8078),
-        (+0.1355, 0.7445, 0.8078),
-        (+0.1180, 0.4820, 1.0860),
-        (-0.1180, 0.4820, 1.0860),
-    ]
-    snapped = [snap_to_bvh(p, ws_bvh) for p in raw_corners]
-    # Symmetrize X/Y/Z cleanly while staying < 1.5 mm from Canopy BVH
-    bx = 0.5 * (abs(snapped[0].x) + abs(snapped[1].x))
-    by = 0.5 * (snapped[0].y + snapped[1].y)
-    bz = 0.5 * (snapped[0].z + snapped[1].z)
-    tx = 0.5 * (abs(snapped[2].x) + abs(snapped[3].x))
-    ty = 0.5 * (snapped[2].y + snapped[3].y)
-    tz = 0.5 * (snapped[2].z + snapped[3].z)
-    armour_corners = [
-        (-bx, by, bz),
-        (+bx, by, bz),
-        (+tx, ty, tz),
-        (-tx, ty, tz),
-    ]
-
     return {
-        "windscreen_bvh": ws_bvh,
-        "hood_bvh": hood_bvh,
         "canopy_bvh": make_bvh(("Canopy", "CanopyHoodGlass")),
         "fuselage_bvh": make_bvh(("FuselageFront", "FuselageCenter", "FuselageRear")),
         "hull_bvh": make_bvh(("FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass")),
-        "armour_corners": armour_corners,
     }
 
 
@@ -635,43 +594,6 @@ def hood_sill_z(y: float) -> float:
         t = max(0.0, min(1.0, (y - 0.560) / (0.746 - 0.560)))
         return 0.781 + 0.026 * t
     return 0.781
-
-
-def sample_hood_ring(y: float, bvh: BVHTree, count: int = 33) -> list[tuple[float, float, float]]:
-    """Sample symmetric starboard-to-port cross-section directly on CanopyHoodGlass or Canopy."""
-    z0 = hood_sill_z(y)
-    origin = Vector((0.0, y, z0 + 0.010))
-    ring: list[Vector] = []
-    for i in range(count):
-        theta = math.pi * i / (count - 1)
-        if i == 0:
-            p = snap_to_bvh((0.28, y, z0), bvh)
-            ring.append(Vector((abs(p.x), y, p.z)))
-            continue
-        if i == count - 1:
-            p = snap_to_bvh((-0.28, y, z0), bvh)
-            ring.append(Vector((-abs(p.x), y, p.z)))
-            continue
-        direction = Vector((math.cos(theta), 0.0, math.sin(theta))).normalized()
-        hit, _, _, _ = bvh.ray_cast(origin, direction, 0.8)
-        if hit is not None:
-            ring.append(Vector((hit.x, y, hit.z)))
-        else:
-            p = snap_to_bvh(origin + direction * 0.24, bvh)
-            ring.append(Vector((p.x, y, p.z)))
-
-    half = count // 2
-    sym: list[tuple[float, float, float]] = [(0.0, 0.0, 0.0)] * count
-    for i in range(half):
-        a, b = ring[i], ring[count - 1 - i]
-        x = 0.5 * (abs(a.x) + abs(b.x))
-        z = 0.5 * (a.z + b.z)
-        p_pos = snap_to_bvh((x, y, z), bvh)
-        sym[i] = (abs(p_pos.x), p_pos.y, p_pos.z)
-        sym[count - 1 - i] = (-abs(p_pos.x), p_pos.y, p_pos.z)
-    mid = snap_to_bvh((0.0, y, ring[half].z), bvh)
-    sym[half] = (0.0, mid.y, mid.z)
-    return sym
 
 
 def fuselage_outer_x(y: float, z: float, fuse_bvh: BVHTree) -> float:
@@ -731,6 +653,9 @@ class HurricaneShowcaseCockpit:
         frame_mat = image_material(
             "HurricaneCanopyFrame", frame_alb, frame_nrm, uv_scale=2.8, orm_path=frame_orm
         )
+        canopy_mat = image_material(
+            "HurricaneCanopyFramePaint", bs283_alb, bs283_nrm, uv_scale=2.8, orm_path=bs283_orm
+        )
         doped_mat = image_material(
             "HurricaneDopedLinen", doped_alb, doped_nrm, uv_scale=3.4, orm_path=doped_orm
         )
@@ -746,8 +671,7 @@ class HurricaneShowcaseCockpit:
             "tubular": tubular_mat,
             "frame": frame_mat,
             "doped": doped_mat,
-            "flange": material("HurricaneFrameFlange", (.032, .036, .034), .44, .24),
-            "wood": material("HurricaneStringerWood", (.18, .11, .055), .68, .02),
+            "canopy": canopy_mat,
             "black": material("HurricaneBakelite", (.022, .020, .018), .36, .03),
             "bakelite_brown": material("HurricaneBakeliteBrown", (.072, .036, .022), .42, .03),
             "steel": material("HurricaneSteel", (.28, .30, .28), .34, .82),
@@ -761,8 +685,8 @@ class HurricaneShowcaseCockpit:
             "amber": material("HurricaneAmber", (.82, .52, .08), .34, .06),
             "armour_edge": material("HurricaneArmourEdge", (.08, .28, .19), .12, .0, alpha=.56, double_sided=True),
             "refl_edge": material("HurricaneReflectorEdge", (.11, .34, .24), .10, .0, alpha=.52, double_sided=True),
-            "mirror": material("HurricaneMirror", (.56, .60, .62), .08, .94),
             "leather": material("HurricaneLeather", (.046, .030, .020), .70, .0),
+            "cord": material("HurricaneGripCord", (.40, .29, .15), .86, .0),
             "webbing": material("HurricaneWebbing", (.32, .26, .14), .88, .0, double_sided=True),
             "rubber": rubber_mat,
             "ink": material("HurricaneNeedle", (.86, .82, .62), .52, .04),
@@ -770,7 +694,7 @@ class HurricaneShowcaseCockpit:
             "dial": image_material("HurricaneDialAtlas", atlas_path, roughness=.66, metallic=.04),
         }
         for key, mat in self.mat.items():
-            if key in {"glass", "armour_edge", "refl_edge", "dial", "mirror"}:
+            if key in {"glass", "armour_edge", "refl_edge", "dial"}:
                 continue
             self._wire_vertex_ao(mat)
 
@@ -854,6 +778,14 @@ class HurricaneShowcaseCockpit:
             edge,
         )
 
+    def slab(self, name: str, outline, thickness, mat_key: str):
+        """Flat plate from a 3D outline extruded by the vector `thickness`."""
+        n = len(outline)
+        faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+        faces += [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)]
+        verts = [tuple(p) for p in outline] + [tuple(p + thickness) for p in outline]
+        return self.mesh(name, verts, faces, mat_key)
+
     def strip(self, name: str, a, b, width: float, depth: float, mat_key: str):
         a_v, b_v = Vector(a), Vector(b)
         obj = self.box(name, (a_v + b_v) / 2, (width, (b_v - a_v).length, depth), mat_key, min(width, depth) * .22)
@@ -861,59 +793,47 @@ class HurricaneShowcaseCockpit:
         obj.rotation_quaternion = (b_v - a_v).to_track_quat("Y", "Z")
         return obj
 
-    def swept_section(
-        self,
-        name: str,
-        points,
-        profile_2d,
-        inward_fn,
-        mat_key: str,
-        split_deg: float = 28.0,
-        flange_mat: str | None = None,
-        flange_edges=(),
-    ):
+    def mitred_bar(self, name: str, points, section, inward_fn, mat_key: str,
+                   closed: bool = False, outward_from: Vector | None = None):
+        """Sweep a constant section along straight segments with true mitred joints.
+
+        `section` is (across, inboard) from the glass line, `inward_fn(direction)` the inboard
+        normal of each segment. With `outward_from`, +across always points away from that point.
+        """
         pts = [Vector(p) for p in points]
-        n_pts = len(pts)
-        n_prof = len(profile_2d)
+        n_pts, n_sec = len(pts), len(section)
+        segs = []
+        for i in range(n_pts if closed else n_pts - 1):
+            a, b = pts[i], pts[(i + 1) % n_pts]
+            d = (b - a).normalized()
+            n = Vector(inward_fn(d))
+            n = (n - d * n.dot(d)).normalized()
+            w = d.cross(n)
+            if outward_from is not None and w.dot((a + b) * 0.5 - outward_from) < 0.0:
+                w = -w
+            segs.append((d, n, w))
         verts = []
-        prev_v = None
         for i, p in enumerate(pts):
-            if i == 0:
-                t = (pts[1] - pts[0]).normalized()
-            elif i == n_pts - 1:
-                t = (pts[-1] - pts[-2]).normalized()
+            if closed:
+                near = (segs[i - 1], segs[i])
             else:
-                t = (pts[i + 1] - pts[i - 1]).normalized()
-            raw_v = Vector(inward_fn(p)).normalized()
-            v = raw_v - t * raw_v.dot(t)
-            if v.length_squared < 1e-8:
-                v = prev_v if prev_v is not None else Vector((0.0, 0.0, -1.0))
-            else:
-                v.normalize()
-            if prev_v is not None and v.dot(prev_v) < 0.0:
-                v = -v
-            prev_v = v
-            u = t.cross(v).normalized()
-            v = u.cross(t).normalized()
-            for pu, pv in profile_2d:
-                verts.append(tuple(p + u * pu + v * pv))
+                near = (segs[max(0, i - 1)], segs[min(i, n_pts - 2)])
+            mitre = (near[0][0] + near[1][0]).normalized()
+            for u, v in section:
+                corner = Vector()
+                for d, n, w in near:
+                    q = w * u + n * v
+                    corner += p + q - d * (q.dot(mitre) / d.dot(mitre))
+                verts.append(tuple(corner * 0.5))
         faces = [
-            (i * n_prof + j, i * n_prof + (j + 1) % n_prof,
-             (i + 1) * n_prof + (j + 1) % n_prof, (i + 1) * n_prof + j)
-            for i in range(n_pts - 1) for j in range(n_prof)
+            (i * n_sec + j, i * n_sec + (j + 1) % n_sec,
+             ((i + 1) % n_pts) * n_sec + (j + 1) % n_sec, ((i + 1) % n_pts) * n_sec + j)
+            for i in range(len(segs)) for j in range(n_sec)
         ]
-        faces.append(tuple(range(n_prof - 1, -1, -1)))
-        base_last = (n_pts - 1) * n_prof
-        faces.append(tuple(base_last + j for j in range(n_prof)))
-        obj = self.mesh(name, verts, faces, mat_key, smooth=True, split_deg=split_deg)
-        if flange_mat is not None and flange_edges:
-            obj.data.materials.append(self.mat[flange_mat])
-            flange_set = set(flange_edges)
-            n_strip = (n_pts - 1) * n_prof
-            for idx, poly in enumerate(obj.data.polygons):
-                if idx < n_strip and (idx % n_prof) in flange_set:
-                    poly.material_index = 1
-        return obj
+        if not closed:
+            faces.append(tuple(range(n_sec - 1, -1, -1)))
+            faces.append(tuple((n_pts - 1) * n_sec + j for j in range(n_sec)))
+        return self.mesh(name, verts, faces, mat_key, smooth=True, split_deg=28.0)
 
     def screw(self, p, r: float = .0030, axis=(0, -1, 0), mat_key: str = "zinc"):
         self.disk("Screw head", p, r, .0022, mat_key, 8, axis)
@@ -1045,9 +965,14 @@ class HurricaneShowcaseCockpit:
         return self.badge(f"{key} label", pts, key=key)
 
     def pane(self, name: str, corners):
-        obj = self.card(name, corners, [(0, 1, 2, 3)], "glass", facing="any", kind="pane")
+        obj = self.card(name, corners, [tuple(range(len(corners)))], "glass", facing="any", kind="pane")
         uv = obj.data.uv_layers.new(name="UVMap").data
-        corner_uvs = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        if len(corners) == 4:
+            corner_uvs = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+        else:
+            xs, zs = [p[0] for p in corners], [p[2] for p in corners]
+            corner_uvs = [((x - min(xs)) / (max(xs) - min(xs)), (z - min(zs)) / (max(zs) - min(zs)))
+                          for x, z in zip(xs, zs)]
         for loop in obj.data.loops:
             uv[loop.index].uv = corner_uvs[loop.vertex_index]
         self.live.append(obj)
@@ -1273,10 +1198,24 @@ PANEL_XZ = [
     (-.215, .774), (-.260, .736), (-.308, .668), (-.352, .575),
 ]
 
-ARMOUR_XZ = [
-    (-.215, .465), (.215, .465), (.205, .820), (.172, .915),
-    (.115, 1.015), (-.115, 1.015), (-.172, .915), (-.205, .820),
-]
+# Armour plate behind the seat, below the sill.
+SEAT_ARMOUR_Y = -0.325
+ARMOUR_XZ = [(-.215, .465), (.215, .465), (.226, .752), (-.226, .752)]
+
+# Raked bulkhead closing the turtledeck fairing directly behind the pilot's head (starboard half of
+# the exterior opening). Cockpit view hides `FuselageCenter`, so the cockpit must close it itself.
+FAIRING_FRONT = ((0.2600, -0.2200, 0.7560), (0.1450, -0.3130, 1.0280), (0.0840, -0.3330, 1.0810),
+                 (0.0, -0.3340, 1.0870))
+FAIRING_LEAN = math.atan2(0.1140, 0.3310)
+
+
+def fairing_outline(inset: float, z_min: float = 0.0) -> list[Vector]:
+    """Port-to-starboard outline of the fairing bulkhead, shrunk by `inset` and cut at `z_min`."""
+    half = [Vector((max(0.0, x - inset), y, z - (inset if z > 0.8 else 0.0))) for x, y, z in FAIRING_FRONT]
+    if z_min > half[0].z:
+        half[0] = half[0].lerp(half[1], (z_min - half[0].z) / (half[1].z - half[0].z))
+    port = [Vector((-p.x, p.y, p.z)) for p in half[:-1]]
+    return port + list(reversed(half))
 
 
 def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
@@ -1312,17 +1251,8 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
         port = [(-x, yy, z) for x, yy, z in reversed(sb[1:])]
         return port + sb
 
-    # Authentic Hurricane interior backing: doped red-oxide linen outer skin aft, BS 283 forward
-    aft_rings = [tub_ring(y) for y in ys[:24]]
-    fwd_rings = [tub_ring(y) for y in ys[23:]]
-    c.skin("Doped linen outer cockpit wall", aft_rings, "doped", thickness=0.005, smooth=True)
-    c.skin("BS 283 forward cockpit liner", fwd_rings, "paint", thickness=0.005, smooth=True)
-
-    # Authentic longitudinal wooden stringers behind the tubular steel truss (signature Hurricane detail!)
-    for side in (-1, 1):
-        for z_str in (0.28, 0.40, 0.52, 0.64):
-            pts_s = [(side * (tub_wall_x(y, z_str, inset=0.030)), y, z_str) for y in ys[1:26:3]]
-            c.tube("Wooden fuselage stringer", pts_s, .0065, "wood", 2)
+    # Side walls: one continuous painted fabric skin from the aft bulkhead to the firewall
+    c.skin("Painted fabric cockpit wall", [tub_ring(y) for y in ys], "doped", thickness=0.005, smooth=True)
 
     # Forward firewall bulkhead (y=+0.702) & aft turtledeck bulkhead (y=-0.545) closing ends watertight!
     fwd_ring = tub_ring(0.702)
@@ -1346,12 +1276,12 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
     c.rod("Floor centre keel tube", (0.0, -0.44, 0.162), (0.0, 0.66, 0.162), .014, "tubular", 16)
 
     for side in (-1, 1):
-        # Twin Hurricane stamped aluminium heel-trough runners (NO flat wooden floor!)
-        c.box("Heel trough base", (side * .136, .345, .178), (.132, .560, .014), "alloy", .003)
+        # Twin painted footboards with lengthwise ribs; there is no flat floor
+        c.box("Heel trough base", (side * .136, .345, .178), (.132, .560, .014), "paint", .003)
         for wall_s in (-1, 1):
             c.box("Heel trough lip", (side * .136 + wall_s * .063, .345, .195), (.008, .545, .024), "paint", .002)
-        for i in range(9):
-            c.box("Tread serration", (side * .136, .110 + i * .054, .186), (.110, .009, .004), "rubber", .0008)
+        for i in range(5):
+            c.box("Tread serration", (side * .136 + (i - 2) * .0215, .345, .186), (.0045, .540, .004), "paint", .0010)
 
     # Forward Anti-Glare Coaming Deck sealing y in [+0.425, +0.712] tightly under windscreen!
     cowl_ys = [0.425 + i * (0.712 - 0.425) / 14.0 for i in range(15)]
@@ -1395,11 +1325,11 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
         ]
         c.mesh("Forward panel side cheek", cheek_verts, cheek_faces, "paint", smooth=False)
 
-    # Aft Turtledeck Shelf bridging behind seat armour (y=-0.42..-0.552)
-    aft_ys = [-0.550, -0.505, -0.460, -0.420]
+    # Shelf behind the shoulders, from the seat armour forward to the foot of the fairing bulkhead
+    aft_ys = [-0.335, -0.300, -0.262, -0.224]
     aft_sh_rings = []
     for ay in aft_ys:
-        z_s = hood_sill_z(ay) - 0.006
+        z_s = 0.742
         half_w = sill_x_at(ay)
         row = []
         for k in range(13):
@@ -1416,48 +1346,32 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
     truss_ys = [-0.48, -0.22, 0.06, 0.34, 0.60]
 
     def truss_x(y: float, z: float) -> float:
-        base = min(0.390, tub_wall_x(y, min(z, 0.74), inset=0.042))
-        if z >= 0.70:
-            base = min(base, sill_x_at(y) - 0.014)
-        return base
+        return min(0.390, tub_wall_x(y, z, inset=0.042))
 
     for side in (-1, 1):
-        # Upper longeron right under sill (z=0.748), mid longeron (0.465), lower longeron (0.185)
-        for z_lon, rad in ((0.748, 0.0125), (0.465, 0.0110), (0.185, 0.0130)):
+        # Upper and lower longerons. Nothing runs under the sill: the wall above the upper tube is smooth.
+        for z_lon, rad in ((0.465, 0.0125), (0.185, 0.0130)):
             pts = [(side * truss_x(y, z_lon), y, z_lon) for y in truss_ys]
             c.tube("Hawker tubular longeron", pts, rad, "tubular", 3)
             for px, py, pz in pts:
-                ox = side * (tub_wall_x(py, min(pz, 0.74), inset=0.022) - 0.002)
+                ox = side * (tub_wall_x(py, pz, inset=0.022) - 0.002)
                 c.rod("Longeron wall bracket", (px, py, pz), (ox, py, pz), .0080, "paint", 10)
 
         for i, y_st in enumerate(truss_ys):
-            x_top = side * truss_x(y_st, 0.748)
             x_mid = side * truss_x(y_st, 0.465)
             x_bot = side * truss_x(y_st, 0.185)
             c.rod("Hawker vertical strut", (x_bot, y_st, 0.185), (x_mid, y_st, 0.465), .0105, "tubular", 12)
-            c.rod("Hawker vertical strut", (x_mid, y_st, 0.465), (x_top, y_st, 0.748), .0105, "tubular", 12)
             if i < len(truss_ys) - 1:
                 y_nx = truss_ys[i + 1]
-                x_top2 = side * truss_x(y_nx, 0.748)
-                x_mid2 = side * truss_x(y_nx, 0.465)
-                x_bot2 = side * truss_x(y_nx, 0.185)
-                if i % 2 == 0:
-                    c.rod("Hawker diagonal truss", (x_mid, y_st, 0.465), (x_top2, y_nx, 0.748), .0090, "tubular", 12)
-                    c.rod("Hawker diagonal truss", (x_bot, y_st, 0.185), (x_mid2, y_nx, 0.465), .0090, "tubular", 12)
-                else:
-                    c.rod("Hawker diagonal truss", (x_top, y_st, 0.748), (x_mid2, y_nx, 0.465), .0090, "tubular", 12)
-                    c.rod("Hawker diagonal truss", (x_mid, y_st, 0.465), (x_bot2, y_nx, 0.185), .0090, "tubular", 12)
+                (z0, z1) = (0.185, 0.465) if i % 2 == 0 else (0.465, 0.185)
+                c.rod("Hawker diagonal truss", (side * truss_x(y_st, z0), y_st, z0),
+                      (side * truss_x(y_nx, z1), y_nx, z1), .0090, "tubular", 12)
 
             # Welded & riveted Hawker gusset plates at every longeron node (anchored to wall!)
-            for gz in (0.744, 0.465):
-                gx_in = truss_x(y_st, gz)
-                gx_wall = tub_wall_x(y_st, min(gz, 0.74), inset=0.026)
-                if gz >= 0.70:
-                    gx_wall = min(sill_x_at(y_st) - 0.004, gx_wall)
-                gx_mid = side * 0.5 * (gx_in + gx_wall)
-                gw = max(0.014, abs(gx_wall - gx_in) + 0.014)
-                c.box("Tubular gusset plate", (gx_mid, y_st, gz), (gw, .030, .028), "paint", .002)
-                c.rivet("Gusset bolt", (side * gx_in - side * .003, y_st, gz), (-side, 0, 0), .0030, "zinc")
+            gx_in, gx_wall = truss_x(y_st, 0.465), tub_wall_x(y_st, 0.465, inset=0.026)
+            gw = max(0.014, abs(gx_wall - gx_in) + 0.014)
+            c.box("Tubular gusset plate", (side * 0.5 * (gx_in + gx_wall), y_st, 0.465), (gw, .030, .028), "paint", .002)
+            c.rivet("Gusset bolt", (side * gx_in - side * .003, y_st, 0.465), (-side, 0, 0), .0030, "zinc")
 
         # Horizontal inner sill coaming capping sidewall up to canopy sill track
         sill_in, sill_out = [], []
@@ -1470,7 +1384,7 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
             sill_in.append((side * x_in, y, z_s - 0.008))
             sill_out.append((side * x_out, y, z_s - 0.001))
         c.skin("Cockpit sill coaming", [sill_in, sill_out] if side > 0 else [sill_out, sill_in],
-               "frame", thickness=0.006, smooth=False)
+               "canopy", thickness=0.006, smooth=False)
 
         # Clipped brass/copper hydraulic pipes & braided wiring looms along lower flank
         for j, mat_l in enumerate(("brass", "copper", "rubber")):
@@ -1521,37 +1435,42 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
     # RAF Pressed-Alloy Grey-Green Bucket Seat, Bolted Steel Back/Head Armour
     # & Sutton Q-Type 4-Strap Harness
     # -----------------------------------------------------------------------
-    y_arm = -0.455
-    c.plate("Seat and head armour", ARMOUR_XZ, y_arm, .022, "paint", .005)
+    y_arm = SEAT_ARMOUR_Y
+    c.plate("Seat armour", ARMOUR_XZ, y_arm, .014, "paint", .003)
     for side in (-1, 1):
-        # Anchored solidly into aft cabin bulkhead (0 mm floating gap!)
-        c.rod("Armour mounting brace", (side * .168, y_arm + .018, .855), (side * .215, -0.550, .775), .012, "tubular", 12)
-        c.strip("Armour lower gusset", (side * .212, y_arm + .012, .520),
-                (side * tub_wall_x(y_arm + .012, .520, inset=0.020), y_arm + .012, .520), .022, .024, "paint")
-        for z_b in (.560, .680, .800, .910):
-            c.disk("Armour hex bolt", (side * .172, y_arm + .024, z_b), .0052, .005, "zinc", 6)
-    # Contoured dark-brown leather pilot head-rest crash pad
-    c.box("Head pad backing plate", (0.0, y_arm + .026, .930), (.168, .012, .105), "paint", .003)
-    c.box("Leather head pad", (0.0, y_arm + .058, .930), (.158, .062, .096), "leather", .020, smooth=True)
+        c.rod("Armour mounting brace", (side * .190, y_arm + .004, .690), (side * .205, -0.550, .690), .012, "tubular", 12)
+        c.strip("Armour lower gusset", (side * .208, y_arm + .008, .520),
+                (side * tub_wall_x(y_arm + .008, .520, inset=0.020), y_arm + .008, .520), .022, .020, "paint")
+        for z_b in (.540, .640, .728):
+            c.disk("Armour hex bolt", (side * .196, y_arm + .015, z_b), .0052, .005, "zinc", 6)
 
+    # Fairing bulkhead with the bare bolted head armour (CH 4014-era photographs show no pad)
+    lean_n = Vector((0.0, math.cos(FAIRING_LEAN), math.sin(FAIRING_LEAN)))
+    c.slab("Turtledeck fairing bulkhead", fairing_outline(.007), -lean_n * .006, "paint")
+    c.slab("Head armour plate", [p + lean_n * .0005 for p in fairing_outline(.026, .790)], lean_n * .009, "paint")
+    for p in fairing_outline(.036, .806):
+        c.disk("Armour hex bolt", tuple(p + lean_n * .011), .0052, .005, "zinc", 6, tuple(lean_n))
     # Seat vertical adjustment tubes + pressed RAF Grey-Green alloy bucket seat
     for side in (-1, 1):
-        c.rod("Seat vertical guide rail", (side * .185, y_arm + .038, .152), (side * .185, y_arm + .038, .755), .011, "steel", 14)
+        c.rod("Seat vertical guide rail", (side * .185, y_arm + .032, .152), (side * .185, y_arm + .032, .735), .011, "steel", 14)
         c.box("Seat rail foot", (side * .185, y_arm + .055, .156), (.038, .088, .042), "paint", .004)
-    c.box("Seat pan", (0.0, -.230, .285), (.392, .340, .056), "paint", .022)
-    c.box("Seat cushion", (0.0, -.225, .326), (.336, .282, .048), "leather", .018, smooth=True)
-    c.box("Seat back", (0.0, -.392, .505), (.360, .050, .405), "paint", .020, (.11, 0, 0))
+    c.box("Seat pan", (0.0, -.100, .285), (.392, .340, .056), "paint", .022)
+    c.box("Seat cushion", (0.0, -.095, .326), (.336, .282, .048), "leather", .018, smooth=True)
+    c.box("Seat back", (0.0, -.262, .505), (.360, .050, .405), "paint", .020, (.11, 0, 0))
     for x_rib in (-.102, 0.0, .102):
-        c.box("Seat back stiffener", (x_rib, -.366, .510), (.020, .012, .270), "tubular", .004, (.11, 0, 0))
-    c.rod("Seat height lever", (.202, -.245, .305), (.236, -.135, .372), .0065, "steel", 10)
-    c.knob_sculpted("Seat height knob", .238, -.129, .376, .010, .010, .010, "black")
+        c.box("Seat back stiffener", (x_rib, -.236, .510), (.020, .012, .270), "tubular", .004, (.11, 0, 0))
+    c.rod("Seat height lever", (.202, -.115, .305), (.236, -.005, .372), .0065, "steel", 10)
+    c.knob_sculpted("Seat height knob", .238, .001, .376, .010, .010, .010, "black")
 
     # Sutton Q-Type 4-strap canvas webbing harness with central brass quick-release pin
     for side in (-1, 1):
-        c.box("Seat bucket side wall", (side * .180, -.225, .350), (.034, .305, .108), "paint", .014)
-        web = [
-            (side * (.080 + .036 * t), -.372 + .240 * t, .750 - .400 * t - .028 * math.sin(math.pi * t))
-            for t in (i / 18 for i in range(19))
+        c.box("Seat bucket side wall", (side * .180, -.095, .350), (.034, .305, .108), "paint", .014)
+        # Anchored on the armour, over the top of the seat back, then down to the release pin
+        web = [(side * .070, y, z) for y, z in
+               ((-.309, .690), (-.306, .716), (-.294, .732), (-.274, .738), (-.254, .734))]
+        web += [
+            (side * (.072 + .044 * t), -.242 + .240 * t, .722 - .372 * t - .028 * math.sin(math.pi * t))
+            for t in (i / 18 for i in range(1, 19))
         ]
         strap = c.skin("Sutton shoulder webbing", [[(x - .019, y, z), (x, y + .003, z + .004), (x + .019, y, z)]
                                                    for x, y, z in web], "webbing", .003)
@@ -1561,12 +1480,11 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
         bx, by, bz = web[-6]
         adj = c.box("Harness adjuster", (bx, by, bz), (.044, .018, .012), "brass", .002)
         join_meshes("Sutton shoulder webbing", [strap, adj], c.group)
-    c.disk("Sutton brass release pin", (0.0, -.165, .356), .022, .014, "brass", 20, (0, 0, 1))
+    c.disk("Sutton brass release pin", (0.0, -.035, .356), .022, .014, "brass", 20, (0, 0, 1))
 
     # -----------------------------------------------------------------------
-    # Animated Iconic Dunlop Ring-Top Spade-Grip Control Column
-    # (Pivot at floor girder y=+0.140, z=+0.195; top of spade ring at z=0.635,
-    #  28.5 cm below pilot eye and cleanly clear of panel & P.8 compass!)
+    # Animated control column: painted tube, black collar and a complete cord-bound ring with the
+    # firing button at the upper left and the brake lever curving up inside the ring.
     # -----------------------------------------------------------------------
     fork_parts = [
         c.box("Control column floor base", (0.0, .140, .174), (.152, .152, .032), "paint", .005),
@@ -1575,215 +1493,237 @@ def build_tub_and_spaceframe(c: HurricaneShowcaseCockpit, ext: dict) -> None:
         c.rod("Column pivot bolt", (-.050, .140, .200), (.050, .140, .200), .010, "steel", 14),
     ]
     join_meshes("Control column pivot fork", fork_parts, c.group)
-    n_sp = 32
-    grip_pts = [
-        (math.sin(math.tau * i / n_sp) * .066, .172, .572 + math.cos(math.tau * i / n_sp) * .060)
-        for i in range(n_sp + 1)
-    ]
+
+    def ring(a: float, k: float = 1.0) -> tuple[float, float, float]:
+        """Point on the grip ring, `a` clockwise from the top as the pilot sees it."""
+        return (math.sin(a) * .066 * k, .172, .575 + math.cos(a) * .063 * k)
+
     col_parts = [
         c.tube("Control column shaft", [
-            (0.0, .140, .200), (0.0, .145, .305), (.005, .164, .420), (0.0, .172, .512),
-        ], .0170, "black", 4),
-        c.disk("Spade hinge knuckle", (0.0, .172, .512), .020, .026, "steel", 18, (0, 1, 0)),
-        c.tube("Dunlop spade grip ring", grip_pts, .0115, "rubber", 3),
-        c.rod("Spade cross bar", (-.060, .172, .555), (.060, .172, .555), .0080, "black", 12),
-        # Brass/red 12x .303 Browning gun firing button (FIRE/SAFE rotating brass collar at top center!)
-        c.disk("Dunlop firing housing", (0.0, .164, .630), .015, .014, "brass", 20),
-        c.disk("Dunlop firing collar", (0.0, .157, .630), .0115, .008, "brass", 18),
-        c.disk("Dunlop firing button", (0.0, .152, .630), .0076, .008, "red", 16),
-        # Pneumatic differential wheel-brake lever hinged on front of ring
-        c.rod("Brake lever hinge", (-.050, .180, .592), (-.050, .194, .592), .0052, "steel", 10),
+            (0.0, .140, .200), (0.0, .145, .305), (0.0, .164, .420), (0.0, .172, .478),
+        ], .0170, "tubular", 4),
+        c.rod("Spade grip collar", (0.0, .170, .452), (0.0, .172, .516), .0205, "black", 24),
+        c.tube("Spade grip ring", [ring(math.pi + math.tau * i / 40) for i in range(41)], .0105, "cord", 3),
+    ]
+    for i in range(72):
+        a = math.tau * (i + .5) / 72
+        if abs(a - math.pi) < .30:
+            continue
+        x, y, z = ring(a)
+        tangent = Vector((math.cos(a) * .066, 0.0, -math.sin(a) * .063)).normalized()
+        col_parts.append(c.disk("Grip cord ferrule", (x, y, z), .0112, .0032, "cord", 14, tuple(tangent)))
+    bx, by, bz = ring(math.radians(-40))
+    col_parts += [
+        c.disk("Firing button housing", (bx, by - .010, bz), .0150, .018, "black", 24),
+        c.disk("Firing button safe collar", (bx, by - .021, bz), .0150, .007, "bakelite_brown", 24),
+        c.disk("Firing button", (bx, by - .027, bz), .0095, .008, "bakelite_brown", 20),
         c.tube("Pneumatic brake lever", [
-            (-.050, .192, .592), (-.018, .202, .586), (.026, .200, .574), (.044, .190, .562),
-        ], .0052, "alloy", 3),
-        c.tube("Column brake and gun loom", [
-            (-.022, .178, .572), (-.016, .180, .475), (-.015, .165, .360), (-.016, .145, .240), (-.020, .140, .178),
-        ], .0038, "rubber", 3),
+            (0.0, .164, .510), (.006, .160, .540), (-.004, .158, .572), (-.024, .158, .600),
+        ], .0046, "alloy", 3),
+        c.knob_sculpted("Pneumatic brake lever tip", -.024, .158, .600, .0062, .0062, .0062, "alloy"),
+        c.tube("Column brake pipe", [
+            (.012, .154, .512), (.020, .150, .440), (.021, .134, .330), (.020, .126, .210),
+        ], .0028, "copper", 3),
+        c.tube("Column gun loom", [
+            (.018, .160, .505), (.028, .160, .430), (.028, .146, .320), (.024, .134, .205),
+        ], .0050, "rubber", 3),
     ]
     c.animated_specs.append(("ControlColumn", col_parts, (0.0, .140, .200), None))
 
 
 # ---------------------------------------------------------------------------
-# Hurricane Doghouse Armoured Windscreen + Multi-Frame Sliding Greenhouse Hood
+# Hurricane Windscreen + Sliding Greenhouse Hood
+#
+# The hood is flat Perspex panels in a light frame: four parallel bows raked with the
+# windscreen's rear arch, one straight rail halfway up each side, and a sill rail. The nodes
+# below are the inner glass line of the exterior LOD0 frame (starboard half, Blender metres);
+# the port half is mirrored. Sampling the glass by ray instead bends every bar that crosses
+# a gap between two panes.
 # ---------------------------------------------------------------------------
+
+# Bow section (x, z) with the bow's rake as a Y offset from its sill node.
+HOOD_SECTION = (
+    (0.2490, 0.7810, 0.000),   # sill
+    (0.1725, 0.9900, -0.066),  # side rail
+    (0.1465, 1.0625, -0.091),  # roof shoulder
+    (0.0000, 1.1145, -0.118),  # crown
+)
+# (sill-node Y, rake factor) of the front, two intermediate and rear bows.
+HOOD_BOWS = ((0.5415, 1.07), (0.2025, 1.0), (-0.0660, 1.0), (-0.3145, 1.03))
+# Windscreen side edge, node for node with HOOD_SECTION (x, y, z).
+WINDSCREEN_EDGE = (
+    (0.1500, 0.7370, 0.8080),
+    (0.1475, 0.5670, 0.9950),
+    (0.1470, 0.5080, 1.0600),
+    (0.0000, 0.4615, 1.1085),
+)
+# Flat armoured pane outline, bottom corner to crown (starboard half).
+ARMOUR_EDGE = (
+    (0.1360, 0.7440, 0.8080),
+    (0.1410, 0.5130, 1.0560),
+    (0.0000, 0.4640, 1.1060),
+)
+
+
+# The Perspex stops this far short of a bow's centreline, inside the pressed flange.
+PANEL_REBATE = 0.0155
+
+
+def bow_nodes(bow: tuple[float, float]) -> list[Vector]:
+    y_sill, rake = bow
+    return [Vector((x, y_sill + dy * rake, z)) for x, z, dy in HOOD_SECTION]
+
+
+def arched_half(nodes, roof_steps: int = 14) -> list[Vector]:
+    """Half bow from the sill: straight side up to the shoulder node, then one roof curve to the crown."""
+    side = [Vector(n) for n in nodes[:-1]]
+    crown = Vector(nodes[-1])
+    up = (side[-1] - side[-2]).normalized()
+    start = side[-1] - up * 0.015
+    lead, level = start + up * 0.041, crown + Vector((0.090, 0.0, 0.0))
+    pts = side[:-1] + [start]
+    for k in range(1, roof_steps + 1):
+        t = k / roof_steps
+        r = 1.0 - t
+        pts.append(start * r ** 3 + lead * (3 * r * r * t) + level * (3 * r * t * t) + crown * t ** 3)
+    pts[-1].x = 0.0
+    return pts
+
+
+def full_arch(half: list[Vector]) -> list[Vector]:
+    """Mirror a starboard half (sill to crown) into a starboard-to-port arch."""
+    return half + [Vector((-p.x, p.y, p.z)) for p in reversed(half[:-1])]
 
 
 def build_canopy(c: HurricaneShowcaseCockpit, ext: dict) -> None:
-    ws_bvh = ext["windscreen_bvh"]
-    hood_bvh = ext["hood_bvh"]
-    armour_corners = ext["armour_corners"]
+    def glass_inward(d: Vector) -> Vector:
+        """Inward normal of the hood glass along a starboard-to-port bow segment (panes run along Y)."""
+        return Vector((-d.z, 0.0, d.x)).normalized()
 
-    # 1. Exact Flat Laminated Doghouse Armoured Front Windscreen (`ArmourPane` + 38.1 mm bottle-green edge!)
-    c.pane("ArmourPane", armour_corners)
-    c_bl, c_br, c_tr, c_tl = [Vector(p) for p in armour_corners]
-    pane_n = (c_br - c_bl).cross(c_tl - c_bl).normalized()
+    # 1. Glazing: flat armoured windscreen, two fixed quarter panels, sliding hood
+    # ----------------------------------------------------------------------------------
+    armour_half = arched_half(ARMOUR_EDGE)
+    armour = full_arch(armour_half)
+    c.pane("ArmourPane", [tuple(p) for p in reversed(armour)])
+    pane_n = (armour[-1] - armour[0]).cross(armour[1] - armour[0]).normalized()
     if pane_n.y > 0:
         pane_n = -pane_n
-    ws_mid = (c_bl + c_br + c_tr + c_tl) * 0.25
 
-    outer_glass = [Vector(v) + (ws_mid - Vector(v)).normalized() * 0.008 + pane_n * 0.002 for v in armour_corners]
-    inner_glass = [p + pane_n * 0.022 + (ws_mid - p).normalized() * 0.004 for p in outer_glass]
-    c.mesh("Armour polished edges", [*outer_glass, *inner_glass],
-           [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in (0, 1, 2, 3)], "armour_edge", smooth=False)
+    bows = [full_arch(arched_half(bow_nodes(b))) for b in HOOD_BOWS]
+    screen = full_arch(arched_half(WINDSCREEN_EDGE))
 
-    # Heavy bolted angle-section steel bars framing the flat doghouse windscreen
-    rebate_prof = [
-        (-0.0110, -0.002), (0.0110, -0.002),
-        (0.0120, 0.004), (0.0110, 0.014),
-        (0.0078, 0.019), (0.0050, 0.022),
-        (-0.0050, 0.022), (-0.0078, 0.019),
-        (-0.0110, 0.014), (-0.0120, 0.004),
-    ]
-    for i in (0, 1, 2, 3):
-        a = Vector(armour_corners[i])
-        b = Vector(armour_corners[(i + 1) % 4])
-        pts_edge = [a.lerp(b, k / 6) for k in range(7)]
-        c.swept_section(
-            "Windscreen armour rebate", pts_edge, rebate_prof,
-            lambda _p: pane_n, "frame", split_deg=24.0,
-            flange_mat="flange", flange_edges=(6, 7, 8),
-        )
-        for t in (.20, .50, .80):
-            bp = a.lerp(b, t) + pane_n * 0.022
-            c.disk("Windscreen hex bolt", bp, .0032, .0036, "alloy", 6, tuple(pane_n))
+    def panel_edge(line: list[Vector], shift_y: float) -> list[tuple[float, float, float]]:
+        """Glass edge under a bar: `shift_y` clear of the bar centreline, split at the side rail."""
+        out = []
+        for i, p in enumerate(line):
+            if i in (1, len(line) - 2):
+                sill, roof = (line[0], line[2]) if i == 1 else (line[-1], line[-3])
+                split = [p.lerp(sill, 0.045), p.lerp(roof, 0.12)]
+                out.extend(split if i == 1 else reversed(split))
+            else:
+                out.append(p)
+        return [(p.x, p.y + shift_y, p.z) for p in out]
 
-    # 2. Multi-Frame Sliding Greenhouse Hood (`HoodPane`) & Raked Side `QuarterPanes`
-    #    Sampled directly onto exterior CanopyHoodGlass & Canopy BVHs (< 2 mm glazing fit!)
-    hood_ys = [-0.414 + i * (0.428 - (-0.414)) / 36 for i in range(37)]
-    hood_rings = [sample_hood_ring(y, hood_bvh, count=33) for y in hood_ys]
-    c.live.append(join_meshes("HoodPane", [c.skin("Greenhouse hood glazing", hood_rings, "glass", smooth=True)], c.group))
+    c.live.append(join_meshes("HoodPane", [
+        c.skin("Greenhouse hood glazing", [panel_edge(a, -PANEL_REBATE), panel_edge(b, PANEL_REBATE)],
+               "glass", smooth=True)
+        for a, b in zip(bows, bows[1:])
+    ], c.group))
+    c.live.append(join_meshes("QuarterPanes", [
+        c.skin("Windscreen quarter glazing", [panel_edge(screen, 0.0), panel_edge(bows[0], PANEL_REBATE)],
+               "glass", smooth=True),
+    ], c.group))
 
-    ws_ys = [0.432 + i * (0.736 - 0.432) / 14 for i in range(15)]
-    ws_rings = [sample_hood_ring(y, ws_bvh, count=33) for y in ws_ys]
+    # 2. Frame sections: (across the bar, inboard from the glass)
+    # ----------------------------------------------------------------------------------
+    def tee(flange: float, web: float, depth: float) -> list[tuple[float, float]]:
+        """Pressed flange on the glass with a narrow stiffening web."""
+        f, w = flange * 0.5, web * 0.5
+        return [
+            (-f, 0.0005), (f, 0.0005), (f, 0.0030), (w + 0.0020, 0.0042),
+            (w, depth - 0.0015), (w - 0.0015, depth), (-w + 0.0015, depth), (-w, depth - 0.0015),
+            (-w - 0.0020, 0.0042), (-f, 0.0030),
+        ]
 
-    quarter_glazing = []
-    for side in (-1, 1):
-        foot_pt = Vector(armour_corners[1 if side > 0 else 0])
-        top_pt = Vector(armour_corners[2 if side > 0 else 3])
-        q_ribs = []
-        for k in range(13):
-            t = k / 12.0
-            p_edge = foot_pt.lerp(top_pt, t)
-            y_k = p_edge.y
-            z_s = hood_sill_z(y_k)
-            p_sill = snap_to_bvh((side * 0.28, y_k, z_s), ws_bvh)
-            p_sill = Vector((side * abs(p_sill.x), y_k, p_sill.z))
-            row = []
-            for j in range(11):
-                u = j / 10.0
-                guess = p_edge.lerp(p_sill, u)
-                snapped = snap_to_bvh((guess.x, y_k, guess.z), ws_bvh)
-                row.append((side * abs(snapped.x), snapped.y, snapped.z))
-            q_ribs.append(row if side > 0 else list(reversed(row)))
-        # Bridge aft edge of quarter glass cleanly to hood seam y = 0.430
-        seam_ring = sample_hood_ring(0.432, ws_bvh, count=33)
-        q_seam_pts = seam_ring[:12] if side > 0 else list(reversed(seam_ring[-12:]))
-        q_aft_edge = [Vector(p) for p in q_ribs[-1]]
-        bridge_rows = []
-        for k in range(4):
-            tf = k / 3.0
-            row = []
-            for j in range(11):
-                u = j / 10.0
-                idx_s = min(len(q_seam_pts) - 1, int(round((1.0 - u) * (len(q_seam_pts) - 1))))
-                guess = q_aft_edge[j].lerp(Vector(q_seam_pts[idx_s]), tf)
-                snapped = snap_to_bvh((guess.x, guess.y, guess.z), ws_bvh)
-                row.append((side * abs(snapped.x), snapped.y, snapped.z))
-            bridge_rows.append(row if side > 0 else list(reversed(row)))
-        quarter_glazing.append(c.skin("Windscreen quarter glazing", q_ribs, "glass", smooth=True))
-        quarter_glazing.append(c.skin("Windscreen quarter aft pane", bridge_rows, "glass", smooth=True))
-    c.live.append(join_meshes("QuarterPanes", quarter_glazing, c.group))
+    main_sec = tee(0.034, 0.014, 0.0165)
+    # The front arch is a round tube under a flat strip.
+    arch_sec = [(-0.017, 0.0005), (0.017, 0.0005), (0.017, 0.0030)] + [
+        (0.0145 * math.cos(math.pi * k / 10), 0.0040 + 0.0150 * math.sin(math.pi * k / 10)) for k in range(11)
+    ] + [(-0.017, 0.0030)]
+    mid_sec = tee(0.032, 0.010, 0.0120)
+    rail_sec = tee(0.022, 0.008, 0.0100)
+    sill_sec = tee(0.030, 0.016, 0.0140)
 
-    # 3. Authentic Hurricane Multi-Frame Greenhouse Hoops & Longitudinal Roof Stringers
-    #    Section width <= 24 mm (< 45 mm cap), depth <= 21 mm (< 35 mm cap), hugging glass < 3 mm!
-    bow_prof = [
-        (-0.0105, 0.0000), (0.0105, 0.0000),
-        (0.0115, 0.0035), (0.0105, 0.0110),
-        (0.0072, 0.0145), (0.0062, 0.0185),
-        (0.0036, 0.0205), (-0.0036, 0.0205),
-        (-0.0062, 0.0185), (-0.0072, 0.0145),
-        (-0.0105, 0.0110), (-0.0115, 0.0035),
-    ]
-    mid_prof = [(u * 0.80, v * 0.78) for u, v in bow_prof]
-    mullion_prof = [(u * 0.72, v * 0.72) for u, v in bow_prof]
-    seal_prof = [(-0.0024, 0.0000), (0.0024, 0.0000), (0.0024, 0.0035), (-0.0024, 0.0035)]
-
-    # Transverse greenhouse hoops: front windscreen arch (0.428), 2 intermediate greenhouse hoops
-    # (+0.110 & -0.155 matching DAE framing!), and rear hood arch (-0.408)!
     shadows = []
-    for bow_y, prof, bname, screw_indices in (
-        (0.426, bow_prof, "Glazing flange", (3, 8, 12, 16, 20, 24, 29)),
-        (0.110, mid_prof, "Greenhouse hoop", (4, 10, 16, 22, 28)),
-        (-0.155, mid_prof, "Greenhouse hoop", (4, 10, 16, 22, 28)),
-        (-0.408, mid_prof, "Glazing flange", (4, 10, 16, 22, 28)),
-    ):
-        bow = sample_hood_ring(bow_y, hood_bvh, count=33)
-        ctr = Vector((0.0, bow_y, 0.78))
-        c.swept_section(
-            bname, bow, prof,
-            lambda p, center=ctr: (center - p).normalized(),
-            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7, 8),
-        )
-        shadows.append(c.tube("Canopy bow shadow", bow, .005, "frame", 3))
-        seal_pts = [Vector(p) + (ctr - Vector(p)).normalized() * 0.004 for p in bow]
-        c.swept_section("Compression seal", seal_pts, seal_prof,
-                        lambda p, center=ctr: (center - p).normalized(), "rubber", split_deg=35.0)
-        for idx in screw_indices:
-            p = Vector(bow[idx])
-            in_n = (ctr - p).normalized()
-            c.screw(tuple(p + in_n * .018), .0024, tuple(in_n))
-        depth = max(v for _, v in prof)
-        for idx in range(2, len(bow) - 2, 3):
-            if any(abs(idx - si) <= 1 for si in screw_indices):
-                continue
-            p = Vector(bow[idx])
-            in_n = (ctr - p).normalized()
-            c.rivet("Canopy bow rivet", tuple(p + in_n * (depth - .0002)), tuple(in_n), .0017, "frame")
 
-    # Distinctive Hurricane longitudinal greenhouse roof stringers (indices 9 & 23 on 33-pt ring -> upper shoulder corner!)
-    for idx_m in (9, 23):
-        side = 1 if idx_m < 16 else -1
-        pts_m = [r[idx_m] for r in hood_rings]
-        c.swept_section(
-            "Greenhouse roof mullion", pts_m, mullion_prof,
-            lambda p, s=side: Vector((-s * 0.65, 0.0, -0.76)).normalized(),
-            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7, 8),
-        )
-        shadows.append(c.tube("Roof mullion shadow", pts_m, .0045, "frame", 2))
+    def shadow(name: str, pts, r: float) -> None:
+        shadows.append(c.tube(name, [tuple(p) for p in pts], r, "canopy", 2))
+
+    def rivets(pts, step: float, lateral: float) -> None:
+        """Flush rivets along both flange edges of a bow's straight side."""
+        a, b = pts[0], pts[-1]
+        d = (b - a).normalized()
+        n = glass_inward(d)
+        w = d.cross(n).normalized()
+        for k in range(1, int((b - a).length / step)):
+            for s in (-1, 1):
+                p = a + d * (k * step) + w * (s * lateral) + n * 0.0029
+                c.rivet("Canopy bar rivet", tuple(p), tuple(n), .0014, "canopy")
+
+    # 3. Four raked hood bows; the first doubles as the round-tube windscreen arch
+    # ----------------------------------------------------------------------------------
+    for i, bow in enumerate(bows):
+        end = i in (0, len(bows) - 1)
+        c.mitred_bar("Hood bow main" if end else "Hood bow", bow, (arch_sec, mid_sec, mid_sec, main_sec)[i],
+                     glass_inward, "canopy")
+        for straight in (bow[:3], bow[-3:]) if i else ():
+            rivets(straight, 0.034, 0.0125 if end else 0.0110)
+        shadow("Canopy bow shadow", bow, .005)
+
+    # 4. Straight side rails and sill rails
+    # ----------------------------------------------------------------------------------
+    side_n = glass_inward((Vector((HOOD_SECTION[1][0], 0.0, HOOD_SECTION[1][1]))
+                           - Vector((HOOD_SECTION[0][0], 0.0, HOOD_SECTION[0][1]))).normalized())
+    for s in (1, -1):
+        def m(p, s=s) -> Vector:
+            return Vector((s * p[0], p[1], p[2]))
+
+        n_hood = Vector((s * side_n.x, side_n.y, side_n.z))
+        front = [m(p) for p in bow_nodes(HOOD_BOWS[0])]
+        rear = [m(p) for p in bow_nodes(HOOD_BOWS[-1])]
+        edge = [m(p) for p in WINDSCREEN_EDGE]
+        # Quarter-panel plane: sill corner, rail and windscreen foot.
+        n_quarter = (edge[0] - front[0]).cross(front[1] - front[0]).normalized()
+        if n_quarter.x * s > 0:
+            n_quarter = -n_quarter
+
+        c.mitred_bar("Hood side rail", [front[1], rear[1]], rail_sec, lambda _d, n=n_hood: n, "canopy")
+        shadow("Hood rail shadow", [front[1], rear[1]], .0045)
+        c.mitred_bar("Quarter panel rail", [front[1], edge[1]], rail_sec, lambda _d, n=n_quarter: n, "canopy")
+        shadow("Hood rail shadow", [front[1], edge[1]], .0045)
+
+        c.mitred_bar("Sliding rail web", [front[0], rear[0]], sill_sec, lambda _d, n=n_hood: n, "canopy")
+        c.mitred_bar("Windscreen quarter sill", [front[0], edge[0]], sill_sec, lambda _d, n=n_quarter: n, "canopy")
+
+    # 5. Windscreen: one continuous frame around the armoured glass
+    # ----------------------------------------------------------------------------------
+    loop = armour
+    centre = sum(loop, Vector()) / len(loop)
+    screen_sec = [
+        (-0.0120, 0.0005), (0.0120, 0.0005), (0.0120, 0.0160), (0.0100, 0.0180),
+        (-0.0060, 0.0180), (-0.0080, 0.0160), (-0.0080, 0.0060), (-0.0120, 0.0045),
+    ]
+    c.mitred_bar("Windscreen frame", loop, screen_sec, lambda _d: pane_n, "canopy", closed=True, outward_from=centre)
+    shadow("Windscreen shadow", loop, .006)
+    for p, q in ((loop[0], loop[1]), (loop[-1], loop[-2]), (loop[0], loop[-1])):
+        along = (q - p).normalized()
+        out = p.lerp(q, 0.5) - centre
+        out = (out - along * out.dot(along)).normalized()
+        for k in range(5):
+            pos = p.lerp(q, (k + 0.5) / 5) + out * 0.0030 + pane_n * 0.0180
+            c.disk("Windscreen frame screw", tuple(pos), .0030, .0024, "zinc", 10, tuple(pane_n))
 
     c.live.append(join_meshes("CabinShadowCanopy", shadows, c.group))
-
-    # Sliding canopy sill rails along hood_rings (y in [-0.414, +0.428]) + fixed windscreen quarter sills!
-    sill_prof = [
-        (-0.0090, 0.000), (0.000, 0.000), (0.0090, 0.000),
-        (0.0100, 0.004), (0.0090, 0.011), (0.0052, 0.014),
-        (0.000, 0.014), (-0.0052, 0.014), (-0.0090, 0.011),
-        (-0.0100, 0.004),
-    ]
-    for i in (0, 32):
-        side = 1 if i == 0 else -1
-        pts = [r[i] for r in hood_rings]
-        c.swept_section(
-            "Sliding rail web", pts, sill_prof,
-            lambda _p, s=side: Vector((-s * 0.85, 0.0, -0.50)).normalized(),
-            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
-        )
-        track_pts = [(p[0] - side * 0.006, p[1], p[2] + 0.003) for p in pts]
-        c.tube("Canopy slide track", track_pts, .0050, "steel", 3)
-        for p in pts[3:-3:6]:
-            c.screw((p[0] - side * 0.012, p[1], p[2] + 0.002), .0024, (-side, 0, 1))
-
-        ws_pts = [r[i] for r in ws_rings]
-        c.swept_section(
-            "Windscreen quarter sill", ws_pts, [(u * 0.82, v * 0.80) for u, v in sill_prof],
-            lambda _p, s=side: Vector((-s * 0.80, 0.0, -0.55)).normalized(),
-            "frame", split_deg=26.0, flange_mat="flange", flange_edges=(4, 5, 6, 7),
-        )
-
-    # Interior rear-view mirror mounted cleanly under top arch (z=1.062, strictly clear of z=0.920 sightline!)
-    c.rod("Mirror stem", (0.0, .432, 1.096), (0.0, .418, 1.066), .0045, "steel", 12)
-    c.box("Mirror housing", (0.0, .416, 1.062), (.086, .020, .030), "frame", .006)
-    c.box("Mirror glass", (0.0, .405, 1.062), (.076, .005, .022), "mirror", .003)
 
 
 # ---------------------------------------------------------------------------
@@ -1827,18 +1767,18 @@ def build_panel_and_sight(c: HurricaneShowcaseCockpit) -> None:
         ("Altitude", -.092, .646, .036, "needle", "black"),
         ("Direction", 0.000, .648, .037, "card", "black"),
         ("Turn", .092, .646, .036, "needle", "black"),
-        # Port Merlin XX Engine, Fuel & Brake Air Group (y = py - 0.004 = 0.436)
-        ("Boost", -.226, .636, .030, "needle", "black"),
-        ("Rpm", -.226, .554, .031, "needle", "black"),
-        ("Fuel", -.148, .546, .028, "needle", "bakelite_brown"),
-        ("AirPressure", -.078, .546, .024, None, "bakelite_brown"),
-        # Starboard Merlin XX Radiator, Oil & Oxygen Group (y = py - 0.004 = 0.436)
-        ("Coolant", .198, .706, .029, "needle", "bakelite_brown"),
-        ("OilTemp", .212, .626, .029, "needle", "bakelite_brown"),
-        ("OilPressure", .212, .546, .027, None, "bakelite_brown"),
-        ("Clock", .140, .546, .024, None, "black"),
-        ("OxygenSupply", .072, .546, .023, None, "black"),
-        ("OxygenAlt", .282, .546, .023, None, "black"),
+        # Port: oxygen regulator pair, clock; brake air below the blind-flying panel
+        ("OxygenAlt", -.270, .650, .023, None, "black"),
+        ("OxygenSupply", -.214, .650, .023, None, "black"),
+        ("Clock", -.232, .556, .026, None, "black"),
+        ("AirPressure", -.072, .546, .024, None, "black"),
+        # Starboard: RPM over boost, fuel contents outboard, oil and radiator along the bottom
+        ("Rpm", .198, .706, .031, "needle", "black"),
+        ("Boost", .206, .626, .030, "needle", "black"),
+        ("Fuel", .284, .622, .028, "needle", "black"),
+        ("OilTemp", .144, .546, .027, "needle", "black"),
+        ("Coolant", .212, .546, .027, "needle", "black"),
+        ("OilPressure", .280, .546, .025, None, "black"),
     )
     for name, x, z, r, action, bmat in gauges:
         gy = (py - .022) if (-.142 < x < .142 and z >= .600) else (py - .004)
@@ -1875,16 +1815,22 @@ def build_panel_and_sight(c: HurricaneShowcaseCockpit) -> None:
     c.live.append(c.box("NeedleFlap", (fx - .003, fy - .011, fz + .022), (.014, .003, .0030), "ink", .0006))
 
     # 6. Hurricane Mk IIb Z3152 Data & Merlin XX Boost Limits Plates (lower center & port)
-    c.placard_front("Limits", 0.0, py - .008, .556, .088, .021)
-    c.placard_front("BoostNote", -.296, py - .008, .592, .066, .019)
-    c.placard_front("Oxygen", .282, py - .008, .600, .054, .019)
+    c.placard_front("Limits", .036, py - .008, .556, .088, .021)
+    c.placard_front("Oxygen", -.270, py - .008, .608, .054, .019)
 
-    # 7. Lower Port 12x .303 Browning Armament Master Switch Box
-    c.box("Armament switch box", (-.298, py - .006, .534), (.068, .024, .058), "frame", .004)
-    c.placard_front("Armament", -.298, py - .020, .552, .060, .019)
-    c.disk("Armament master ring", (-.314, py - .019, .524), .0064, .006, "steel", 14)
-    c.rod("Armament master toggle", (-.314, py - .021, .524), (-.314, py - .034, .532), .0028, "red", 10)
-    c.disk("Camera gun button", (-.282, py - .020, .524), .0075, .008, "brass", 14)
+    # 7. Starter and booster-coil buttons, magneto switches and the switch row along the lower port edge
+    c.placard_front("Ignition", -.150, py - .008, .574, .080, .022)
+    for bx in (-.176, -.152):
+        c.disk("Starter button rim", (bx, py - .006, .546), .0098, .012, "black", 20)
+        c.disk("Starter button cap", (bx, py - .014, .546), .0066, .006, "bakelite_brown", 18)
+    for bx in (-.132, -.116):
+        c.disk("Magneto switch boss", (bx, py - .005, .544), .0060, .008, "steel", 14)
+        c.rod("Magneto toggle", (bx, py - .008, .544), (bx, py - .022, .550), .0025, "alloy", 10)
+    c.box("Port switch box", (-.300, py - .006, .546), (.062, .022, .032), "black", .003)
+    for k in range(4):
+        bx = -.321 + k * .014
+        c.disk("Switch bezel nut", (bx, py - .018, .544), .0046, .004, "steel", 12)
+        c.rod("Switch toggle", (bx, py - .019, .544), (bx, py - .031, .550), .0020, "alloy", 10)
 
     # 8. Slung Horizontal Face-Up RAF P.8 Magnetic Compass on Center Cradle below Panel
     p8_tilt = -math.radians(72.0)
@@ -1928,32 +1874,32 @@ def build_panel_and_sight(c: HurricaneShowcaseCockpit) -> None:
         c.box("Gunsight stay foot", a_fwd, (.022, .022, .020), "frame", .003)
         c.box("Gunsight arch foot", (side * .215, .440, .782), (.026, .032, .030), "frame", .004)
 
-    # G.M.2 Mk II Reflector Sight Body (clamped to tubular arch at y=0.398, z=0.865)
-    sy, sz = 0.388, 0.920
-    c.disk("GM2 arch clamp collar", (0.0, .408, .838), .0165, .042, "frame", 20, (1, 0, 0))
-    c.rod("GM2 sight pedestal", (0.0, .408, .838), (0.0, sy + .008, sz - .052), .012, "black", 16)
-    c.disk("GM2 optical cylinder", (0.0, sy + .008, sz - .058), .031, .048, "black", 32, (0, 0, 1))
-    c.disk("GM2 range drum ring", (0.0, sy + .008, sz - .044), .034, .010, "brass", 28, (0, 0, 1))
-    c.disk("GM2 span knurl wheel", (.035, sy + .008, sz - .058), .011, .008, "brass", 18, (1, 0, 0))
-    c.disk("GM2 collimator rim", (0.0, sy + .008, sz - .033), .025, .007, "brass", 28, (0, 0, 1))
-    c.disk("GM2 projector lens", (0.0, sy + .008, sz - .031), .020, .004, "refl_edge", 28, (0, 0, 1))
-    c.box("GM2 dimmer rheostat", (-.040, sy + .008, sz - .058), (.022, .026, .028), "frame", .003)
-    c.disk("GM2 dimmer knob", (-.053, sy + .008, sz - .058), .0085, .010, "brass", 16, (1, 0, 0))
-    c.placard_front("Sight", 0.0, sy - .026, sz - .062, .054, .019)
-    c.box("GM2 forehead crash pad", (0.0, sy - .026, sz - .044), (.068, .015, .016), "leather", .005, smooth=True)
+    # Reflector Sight Mk II: black ribbed barrel, brown crash pad facing the pilot and a rectangular glass
+    # as wide as the pad, held at its lower corners by two slim arms.
+    sy, sz = 0.366, 0.920
+    c.disk("GM2 arch clamp collar", (0.0, .408, .838), .0165, .042, "black", 20, (1, 0, 0))
+    c.box("GM2 mounting block", (0.0, .396, .838), (.036, .034, .030), "black", .004)
+    c.disk("GM2 barrel", (0.0, sy, .838), .0300, .050, "black", 36, (0, 0, 1))
+    c.disk("GM2 barrel shoulder", (0.0, sy, .857), .0370, .016, "black", 36, (0, 0, 1))
+    for z_r in (.820, .831):
+        c.disk("GM2 range drum", (0.0, sy, z_r), .0335, .0085, "black", 36, (0, 0, 1))
+        c.disk("GM2 range scale", (0.0, sy, z_r + .0052), .0322, .0014, "steel", 36, (0, 0, 1))
+        for k in range(20):
+            a = math.tau * k / 20
+            tx, ty = .0335 * math.cos(a), sy + .0335 * math.sin(a)
+            c.rod("GM2 drum ferrule", (tx, ty, z_r - .0040), (tx, ty, z_r + .0040), .0018, "black", 6)
+    for side in (-1, 1):
+        c.disk("GM2 barrel clamp screw", (side * .038, sy - .012, .857), .0062, .012, "steel", 14, (1, 0, 0))
+    c.box("GM2 head casting", (0.0, sy, .873), (.094, .062, .018), "black", .004)
+    c.disk("GM2 collimator rim", (0.0, sy, .883), .026, .006, "black", 32, (0, 0, 1))
+    c.disk("GM2 projector lens", (0.0, sy, .885), .021, .004, "refl_edge", 28, (0, 0, 1))
+    c.box("GM2 forehead crash pad", (0.0, sy - .040, .871), (.094, .022, .024), "leather", .006, smooth=True)
     c.tube("GM2 sight power lead", [
-        (.028, sy + .008, sz - .064), (.042, sy + .028, sz - .076), (.052, sy + .055, .804),
+        (.026, sy + .010, .826), (.042, sy + .028, .818), (.052, sy + .060, .804),
     ], .0028, "rubber", 2)
 
-    # Folding ring-and-bead backup sight mounted neatly on starboard side of GM2 body
-    c.rod("Backup sight stem", (.034, sy + .018, sz - .038), (.052, sy + .018, sz - .016), .0025, "steel", 8)
-    ring_bk = [(.052 + math.cos(math.tau * i / 18) * .011, sy + .018, sz - .005 + math.sin(math.tau * i / 18) * .011)
-               for i in range(19)]
-    c.tube("Backup ring sight", ring_bk, .0016, "steel", 2)
-
-    # 45-degree raked ReflectorPane centered dead-on pilot eye boreline (0.000, 0.365, 0.920)!
-    # UV (0,0)-(1,1) maps cockpit_gunsight.gdshader reticle directly into the pilot's eye line!
-    rw = 0.052
+    # Raked ReflectorPane centred on the eye's boresight; its UV carries the collimated reticle.
+    rw = 0.046
     refl_pane = [
         (-rw, .335, .890), (+rw, .335, .890),
         (+rw, .395, .950), (-rw, .395, .950),
@@ -1966,10 +1912,11 @@ def build_panel_and_sight(c: HurricaneShowcaseCockpit) -> None:
     c.mesh("Reflector glass edge", [*refl_pane, *refl_back],
            [(1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "refl_edge", smooth=False)
     for side in (-1, 1):
-        px = side * (rw + 0.002)
-        c.strip("GM2 reflector post", (px, .334, .888), (px, .396, .952), .0068, .0084, "frame")
-        c.rod("GM2 post foot", (px, .336, .890), (side * .030, sy + .006, sz - .048), .0048, "steel", 10)
-        c.disk("GM2 clamp screw", (px + side * .0042, .365, .920), .0042, .0042, "brass", 12, (1, 0, 0))
+        px = side * (rw + 0.0018)
+        c.slab("GM2 reflector arm", [Vector((px - .0017, y, z)) for y, z in (
+            (.338, .868), (.392, .868), (.386, .906), (.380, .928), (.370, .932), (.331, .892))],
+               Vector((.0034, 0.0, 0.0)), "black")
+        c.disk("GM2 clamp screw", (px + side * .0022, .360, .906), .0042, .0030, "steel", 12, (1, 0, 0))
 
 
 # ---------------------------------------------------------------------------
@@ -2077,54 +2024,45 @@ def build_sidewall_controls(c: HurricaneShowcaseCockpit, ext: dict) -> None:
 
     # ==================== STARBOARD SIDEWALL CONTROLS (+X) ====================
 
-    # 1. Iconic Hawker Combined Hydraulic H-Gate Selector (`GearLever` & `FlapLever`!)
-    #    Famous Hurricane dog-leg H-gate on starboard tubular sidewall (y = +0.20, z = 0.485)
-    hx, hy, hz = .312, .205, .485
+    # 1. Hydraulic selector: one black gate plate facing the pilot, WHEELS slot inboard and FLAPS outboard,
+    #    UP at the top. The levers point out of the plate, so GearLever/FlapLever pitch moves them up and down.
+    gate = Vector((.236, .300, .452))
+    tilt = math.radians(38.0)
+    out_n = Vector((0.0, -math.cos(tilt), math.sin(tilt)))
+    up_n = Vector((0.0, math.sin(tilt), math.cos(tilt)))
+
+    def on_gate(x: float, up: float, off: float) -> tuple[float, float, float]:
+        return tuple(gate + Vector((x, 0.0, 0.0)) + up_n * up + out_n * off)
+
+    rot = (-tilt, 0, 0)
     hyd_parts = [
-        c.box("Hydraulic H-gate housing", (hx, hy, hz), (.092, .162, .084), "frame", .008),
-        c.rod("Hydraulic H-gate mount", (hx, hy, hz), (wall_anchor_x(1, hy, hz), hy, hz), .0085, "tubular", 10),
-        # Raised machined steel H-gate plate with dual parallel slots + safety cross-bridge!
-        c.box("H-gate top plate", (hx - .004, hy, hz + .044), (.076, .142, .008), "steel", .002),
-        c.box("H-gate slot U/C", (hx - .022, hy, hz + .048), (.012, .112, .006), "black", .001),
-        c.box("H-gate slot Flaps", (hx + .012, hy, hz + .048), (.012, .112, .006), "black", .001),
-        c.box("H-gate neutral bridge", (hx - .005, hy, hz + .048), (.038, .014, .006), "black", .001),
-        c.box("U/C safety latch plate", (hx - .022, hy + .044, hz + .052), (.022, .018, .010), "red", .002),
+        c.box("Hydraulic gate plate", tuple(gate), (.096, .005, .136), "black", .0015, rot),
+        c.box("Hydraulic valve body", on_gate(.004, .010, -.024), (.070, .044, .090), "paint", .006, rot),
+        c.rod("Hydraulic gate mount", on_gate(.010, .010, -.024), (wall_anchor_x(1, .330, .465), .330, .465),
+              .0095, "tubular", 12),
     ]
-    c.placard_side("Hydraulic", hx - .048, hy, hz + .004, .096, .028, normal_x=-1.0)
-    # Animated GearLever (red knob) & FlapLever (alloy knob) rising from H-gate slots
-    for lx_s, ly_s, lmat, anim in (
-        (hx - .022, hy + .022, "red", "GearLever"),
-        (hx + .012, hy - .020, "alloy", "FlapLever"),
-    ):
+    for x_s in (-.022, .022):
+        hyd_parts.append(c.box("Hydraulic gate slot rim", on_gate(x_s, .016, .0026), (.017, .0012, .088), "steel", .0004, rot))
+        hyd_parts.append(c.box("Hydraulic gate slot", on_gate(x_s, .016, .0030), (.013, .0014, .084), "rubber", .0004, rot))
+    join_meshes("Hydraulic gate selector", hyd_parts, c.group)
+    cx, cy, cz = on_gate(0.0, -.048, .0066)
+    c.placard_front("Hydraulic", cx, cy, cz, .084, .026, tilt_deg=-math.degrees(tilt))
+    for x_s, lmat, anim in ((-.022, "red", "GearLever"), (.022, "alloy", "FlapLever")):
         arm = [
-            c.strip("Hydraulic H-gate arm", (lx_s, ly_s, hz + .024), (lx_s - .026, ly_s - .010, hz + .126), .009, .008, "steel"),
-            c.knob_sculpted("Hydraulic H-gate knob", lx_s - .028, ly_s - .012, hz + .130, .011, .011, .011, lmat),
+            c.strip("Hydraulic selector arm", on_gate(x_s, .016, -.030), on_gate(x_s, .016, .034), .007, .006, "alloy"),
+            c.knob_sculpted("Hydraulic selector knob", *on_gate(x_s, .016, .040), .0085, .0085, .0085, lmat),
         ]
-        c.animated_specs.append((anim, arm, (lx_s, ly_s, hz + .024), None))
-    join_meshes("Hydraulic H-gate selector", hyd_parts, c.group)
+        c.animated_specs.append((anim, arm, on_gate(x_s, .016, -.030), None))
     for j in range(3):
+        x0, y0, z0 = on_gate(.020, -.010 + j * .014, -.040)
         c.tube("Hydraulic selector pipe", [
-            (hx + .014, hy + .074, hz - .014 + j * .014),
-            (hx + .018, .440, hz - .024 + j * .014),
-            (hx + .018, .692, hz - .024 + j * .014),
+            (x0, y0, z0), (.292, .440, .428 + j * .012), (.300, .692, .428 + j * .012),
         ], .0038, "copper", 2)
 
     # 2. Starboard Emergency Hydraulic Hand Wobble Pump (aft of H-gate, y = -0.04)
     c.rod("Emergency handpump barrel", (.348, -.160, .240), (.322, -.035, .410), .014, "steel", 16)
     c.rod("Emergency handpump rod", (.322, -.035, .410), (.300, .012, .512), .008, "alloy", 12)
     c.rod("Handpump T-grip", (.276, .012, .514), (.322, .012, .514), .011, "black", 16)
-
-    # 3. Starboard Engine Starter, Magneto Switches & Ki-Gass Priming / Windscreen De-icing Pump
-    igx, igy, igz = .326, .345, .565
-    c.box("Ignition and starter box", (igx, igy, igz), (.072, .122, .078), "frame", .007)
-    c.rod("Ignition box mount", (igx, igy, igz), (wall_anchor_x(1, igy, igz), igy, igz), .008, "tubular", 10)
-    c.placard_side("Ignition", igx - .038, igy, igz + .018, .092, .025, normal_x=-1.0)
-    for my_s in (igy + .034, igy + .008):
-        c.disk("Magneto switch boss", (igx - .038, my_s, igz - .014), .006, .008, "black", 14, (1, 0, 0))
-        c.rod("Magneto toggle", (igx - .041, my_s, igz - .014), (igx - .054, my_s, igz - .006), .0025, "steel", 10)
-    for my_b, bcol in ((igy - .018, "black"), (igy - .040, "brass")):
-        c.disk("Starter button rim", (igx - .038, my_b, igz - .014), .0085, .008, "brass", 16, (1, 0, 0))
-        c.disk("Starter button cap", (igx - .044, my_b, igz - .014), .0060, .007, bcol, 16, (1, 0, 0))
 
     # Ki-Gass primer & windscreen de-icing hand pump on lower starboard frame
     c.rod("Ki-Gass primer barrel", (.350, .335, .265), (.322, .348, .448), .010, "brass", 16)
@@ -2142,16 +2080,17 @@ def build_sidewall_controls(c: HurricaneShowcaseCockpit, ext: dict) -> None:
         c.rod("Switch toggle", (ex - .041, sy_s, ez - .014), (ex - .055, sy_s, ez - .006), .0028, "red" if i == 0 else "alloy", 10)
     c.disk("Panel dimmer knob", (ex - .041, ey - .064, ez - .014), .012, .012, "black", 18, (1, 0, 0))
 
-    # 5. Starboard Emergency Knock-Out Escape Rip-Panel & Red Release Handle (iconic Hurricane feature!)
-    #    Positioned right below starboard sill at y = +0.06, z = 0.705
+    # 5. Red cranked release lever of the starboard knock-out panel, high on the wall under the sill
+    ry, rz = .085, .716
+    rx = wall_anchor_x(1, ry, rz)
     esc_parts = [
-        c.box("Escape rip-panel frame", (.286, .065, .712), (.022, .120, .028), "frame", .004),
-        c.rod("Escape bracket mount", (.286, .065, .712), (wall_anchor_x(1, .065, .712), .065, .712), .007, "tubular", 8),
-        c.strip("Emergency escape handle", (.275, .018, .716), (.255, .102, .728), .011, .011, "red"),
-        c.knob_sculpted("Emergency escape knob", .253, .106, .730, .010, .010, .010, "red"),
+        c.box("Escape release bracket", (rx + .004, ry, rz), (.032, .050, .022), "paint", .003),
+        c.disk("Escape release pivot", (rx - .020, ry, rz), .011, .012, "red", 20, (1, 0, 0)),
+        c.strip("Escape release crank", (rx - .024, ry + .030, rz + .004), (rx - .026, ry - .034, rz - .006), .012, .014, "red"),
+        c.strip("Escape release handle", (rx - .026, ry - .030, rz + .001), (rx - .040, ry - .040, rz - .092), .012, .012, "red"),
+        c.knob_sculpted("Escape release toe", rx - .040, ry - .042, rz - .094, .008, .010, .008, "red"),
     ]
-    join_meshes("Emergency escape rip-panel", esc_parts, c.group)
-    c.placard_side("Escape", .272, .065, .684, .084, .026, normal_x=-1.0)
+    join_meshes("Emergency escape release", esc_parts, c.group)
 
     # Port sliding hood latch handle & UV cockpit flood lamps on upper longeron
     hl_parts = [
@@ -2161,15 +2100,14 @@ def build_sidewall_controls(c: HurricaneShowcaseCockpit, ext: dict) -> None:
         c.knob_sculpted("Sliding hood grip", -.242, -.106, .750, .0095, .011, .0095, "black"),
     ]
     join_meshes("Sliding hood latch assembly", hl_parts, c.group)
-    c.placard_side("HoodLatch", -.270, -.045, .704, .080, .025, normal_x=1.0)
 
     for side in (-1, 1):
         c.box("Cockpit UV clamp", (side * .258, .355, .742), (.024, .030, .024), "frame", .002)
         c.disk("Cockpit UV lamp body", (side * .244, .348, .736), .011, .022, "black", 14, (-side * .6, .6, -.5))
 
-    # Corrugated RAF oxygen breathing hose cleanly routed from starboard dash along seat flank
+    # Corrugated oxygen hose from the regulator on the port panel, down beside the seat
     c.tube("Oxygen corrugated hose", [
-        (.282, .432, .520), (.298, .280, .395), (.308, .080, .365), (.285, -.140, .410),
+        (-.268, .440, .520), (-.262, .300, .340), (-.258, .080, .270), (-.244, -.140, .350),
     ], .0100, "rubber", 4)
 
 
@@ -2190,7 +2128,7 @@ def build_shadow_proxy(c: HurricaneShowcaseCockpit, ext: dict) -> None:
         ])
     c.live.append(c.skin("CabinShadowTub", rings, "frame", smooth=False))
     c.live.append(c.plate("CabinShadowPanel", PANEL_XZ, .456, .010, "frame", 0))
-    c.live.append(c.plate("CabinShadowHeadPlate", ARMOUR_XZ, -.462, .011, "frame", 0))
+    c.live.append(c.slab("CabinShadowHeadPlate", fairing_outline(.012), Vector((0.0, -.008, 0.0)), "frame"))
 
 
 # ---------------------------------------------------------------------------
@@ -2200,15 +2138,8 @@ def build_shadow_proxy(c: HurricaneShowcaseCockpit, ext: dict) -> None:
 
 def build_all(output: Path, exterior: Path, atlas_override: str | None = None) -> None:
     ext = extract_exterior_geometry(exterior)
-    ac = ext["armour_corners"]
-    dy_ws = ac[0][1] - ac[3][1]
-    dz_ws = ac[3][2] - ac[0][2]
-    rake_horiz_deg = math.degrees(math.atan2(dz_ws, dy_ws))
-    rake_vert_deg = math.degrees(math.atan2(dy_ws, dz_ws))
-    print(
-        f"[hurricane-mk2b-cockpit] ArmourPane corners={[[round(v, 4) for v in p] for p in ac]} "
-        f"rake_atan2(dz,dy)={rake_horiz_deg:.2f} deg (from vert={rake_vert_deg:.2f} deg)"
-    )
+    (_, y0, z0), (_, y1, z1) = ARMOUR_EDGE[0], ARMOUR_EDGE[1]
+    print(f"[hurricane-mk2b-cockpit] ArmourPane rake {math.degrees(math.atan2(y0 - y1, z1 - z0)):.2f} deg from vertical")
 
     with tempfile.TemporaryDirectory(prefix="hurricane_cockpit_") as tmp:
         tmp_dir = Path(tmp)

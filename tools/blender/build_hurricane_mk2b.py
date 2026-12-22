@@ -8,7 +8,7 @@ Iron Skies contract (+Y nose, +X starboard, +Z up, 12.19 m span, ~9.86 m length)
 - Sets exact hinge-line pivots on the straight spar (`y = -5.212`) for horn-balanced
   `ElevatorL/R` and vertical sternpost `Rudder` with cylindrical hinge-nose fairings.
 - Strips all DAE cabin interior meshes from `ExteriorStatic` (zero cockpit intrusion).
-- Bisects canopy glass & multi-frame greenhouse bars cleanly at `y = 0.430` into
+- Splits canopy glass & greenhouse bars along the raked front hood bow into
   fixed `Canopy`/`WindscreenFrame` and sliding `CanopyHoodGlass`/`CanopyHoodFrame`.
 - Separates gear doors/struts from main/tail wheels and circularizes tyres concentric
   about their axle hubs (0.0 mm eccentricity).
@@ -54,8 +54,11 @@ TEX_DIR = os.path.join(ROOT, "game/assets/aircraft/hurricane-mk2b/model/textures
 CACHE_DIR = os.path.expanduser("~/.cache/iron-skies/agy-hurricane-mk2b/skin_bake")
 SKIN_SCRIPT = os.path.join(ROOT, "tools/blender/build_hurricane_mk2b_skin.py")
 
-# Exact windscreen / sliding greenhouse hood seam in Blender +Y
-CANOPY_SEAM_Y = 0.430
+# Windscreen / sliding hood seam: the plane through the middle of the raked front hood bow,
+# y = CANOPY_SEAM_Y0 + CANOPY_SEAM_DY_DZ * z. A vertical cut would slice the forward side panes
+# and leave half a bow on each part when the hood slides open.
+CANOPY_SEAM_Y0 = 0.8275
+CANOPY_SEAM_DY_DZ = -0.367
 # Exact tailplane / rudder hinge spar line in Blender +Y
 TAIL_HINGE_Y = -5.212
 ELEV_HINGE_Z = 0.416
@@ -149,6 +152,50 @@ def bisect_y_band(
         bpy.context.view_layer.objects.active = dup
         bpy.ops.object.modifier_apply(modifier=mod.name)
     return dup
+
+
+def split_at_canopy_seam(
+    src: bpy.types.Object,
+    name: str,
+    forward: bool,
+    collection: bpy.types.Collection,
+) -> bpy.types.Object:
+    """Copy of `src` clipped to the fixed-windscreen (forward) or sliding-hood side of the seam."""
+    dup = duplicate_mesh(src, name, collection)
+    mw = dup.matrix_world.copy()
+    bm = bmesh.new()
+    bm.from_mesh(dup.data)
+    bm.transform(mw)
+    sign = 1.0 if forward else -1.0
+    bmesh.ops.bisect_plane(
+        bm,
+        geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+        plane_co=(0.0, CANOPY_SEAM_Y0, 0.0),
+        plane_no=Vector((0.0, sign, -sign * CANOPY_SEAM_DY_DZ)).normalized(),
+        clear_inner=True,
+    )
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.transform(mw.inverted())
+    bm.to_mesh(dup.data)
+    bm.free()
+    dup.data.update()
+    return dup
+
+
+def flat_glazing(o: bpy.types.Object) -> None:
+    """Weld the flat canopy panes and shade them flat.
+
+    No subdivision: Catmull-Clark rounds the free corners of every separate pane, which opened
+    see-through holes at the frame joints and broke the cockpit builder's canopy measurements.
+    """
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    bm.to_mesh(o.data)
+    bm.free()
+    for poly in o.data.polygons:
+        poly.use_smooth = False
+    o.data.update()
 
 
 def add_hinge_nose_fairing(
@@ -291,6 +338,7 @@ def main() -> None:
     canopy_frame_parts: list[bpy.types.Object] = []
     mirror_parts: list[bpy.types.Object] = []
     aft_canopy_rail_parts: list[bpy.types.Object] = []
+    fairing_front_parts: list[bpy.types.Object] = []
     exhaust_parts: list[bpy.types.Object] = []
     misc_airframe: list[bpy.types.Object] = []
     dropped_cockpit = 0
@@ -390,6 +438,9 @@ def main() -> None:
         # 10. Canopy multi-frame greenhouse bars + windscreen bars; keep top rear-view mirror strictly on WindscreenFrame!
         elif abs(c.x) < 0.12 and 0.36 < mn.y and mx.y < 0.50 and mn.z > 1.120 and mx.z < 1.26:
             mirror_parts.append(o)
+        #     The raked bulkhead behind the pilot's head closes the turtledeck fairing: it stays on the fuselage.
+        elif abs(c.x) < 0.02 and -0.35 < mn.y and mx.y < -0.12 and 0.74 < mn.z < 0.80 and mx.z < 1.10:
+            fairing_front_parts.append(o)
         elif abs(c.x) < 0.35 and -0.50 < mn.y and mx.y < 0.82 and mn.z > 0.745 and mx.z < 1.15:
             canopy_frame_parts.append(o)
 
@@ -412,7 +463,7 @@ def main() -> None:
         f"wL={len(wheel_l)}/{len(hub_l)}/{len(strut_l)} wR={len(wheel_r)}/{len(hub_r)}/{len(strut_r)} "
         f"tw={len(tailwheel_tyre_parts)}/{len(tailwheel_fork_parts)} rud={len(rudder_parts)} fin={len(fin_parts)} "
         f"elev={len(elev_l_parts)}/{len(elev_r_parts)} stab={len(stab_parts)} "
-        f"cframe={len(canopy_frame_parts)} rails={len(aft_canopy_rail_parts)} exh={len(exhaust_parts)} "
+        f"cframe={len(canopy_frame_parts)} fairing_front={len(fairing_front_parts)} rails={len(aft_canopy_rail_parts)} exh={len(exhaust_parts)} "
         f"misc={len(misc_airframe)} dropped_cockpit={dropped_cockpit} dropped_cannons={dropped_cannons}"
     )
 
@@ -475,6 +526,12 @@ def main() -> None:
     f_center = bisect_y_band(fuselage, "FuselageCenter", -0.70, 0.78, col_ext, keep_normals_from=fuselage)
     f_rear = bisect_y_band(fuselage, "FuselageRear", None, -0.70, col_ext, keep_normals_from=fuselage)
     bpy.data.objects.remove(fuselage, do_unlink=True)
+    # Only the bulkhead: 1941 photographs show bare bolted armour here, not the source model's headrest pad.
+    fairing_front_parts.sort(key=lambda o: o.dimensions.z)
+    print("fairing front:", [tuple(round(d, 3) for d in o.dimensions) for o in fairing_front_parts])
+    for pad in fairing_front_parts[:-1]:
+        bpy.data.objects.remove(pad, do_unlink=True)
+    f_center = join_objects([f_center, fairing_front_parts[-1]], "FuselageCenter", col_ext)
 
     # -----------------------------------------------------------------------
     # Exact geometric rebuild of Frise Ailerons & Split Flaps via hinged_surface.py
@@ -546,19 +603,17 @@ def main() -> None:
     ext_hw = join_objects(exhaust_parts, "ExteriorHardware", col_ext) if exhaust_parts else None
 
     # -----------------------------------------------------------------------
-    # Exact geometric plane bisection of canopy glass & framing at y = CANOPY_SEAM_Y
+    # Split canopy glass & framing along the raked front hood bow
     # -----------------------------------------------------------------------
     glass_all = join_objects(glass_objs, "GlassTmp", col_ext)
-    canopy_glass = bisect_y_band(glass_all, "Canopy", CANOPY_SEAM_Y, None, col_ext, keep_normals_from=glass_all)
-    canopy_hood_glass = bisect_y_band(glass_all, "CanopyHoodGlass", None, CANOPY_SEAM_Y, col_ext, keep_normals_from=glass_all)
+    flat_glazing(glass_all)
+    canopy_glass = split_at_canopy_seam(glass_all, "Canopy", True, col_ext)
+    canopy_hood_glass = split_at_canopy_seam(glass_all, "CanopyHoodGlass", False, col_ext)
     bpy.data.objects.remove(glass_all, do_unlink=True)
-    # Keep flat doghouse windscreen crisp (high crease angle so flat armour pane stays optically planar!)
-    crease_and_subsurf(canopy_glass, levels=1, angle_deg=25.0)
-    crease_and_subsurf(canopy_hood_glass, levels=1, angle_deg=25.0)
 
     cframe_all = join_objects(canopy_frame_parts, "CanopyFrameTmp", col_ext)
-    ws_frame_cut = bisect_y_band(cframe_all, "WindscreenFrameCut", CANOPY_SEAM_Y, None, col_ext)
-    canopy_hood_frame = bisect_y_band(cframe_all, "CanopyHoodFrame", None, CANOPY_SEAM_Y, col_ext)
+    ws_frame_cut = split_at_canopy_seam(cframe_all, "WindscreenFrameCut", True, col_ext)
+    canopy_hood_frame = split_at_canopy_seam(cframe_all, "CanopyHoodFrame", False, col_ext)
     bpy.data.objects.remove(cframe_all, do_unlink=True)
     windscreen_frame = join_objects([ws_frame_cut, *mirror_parts], "WindscreenFrame", col_ext)
 
