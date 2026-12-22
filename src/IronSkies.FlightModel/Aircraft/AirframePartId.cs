@@ -57,6 +57,26 @@ public enum PilotCondition : byte
 }
 
 /// <summary>
+/// Progressive onboard equipment and system failures from hits or sustained fire (spec 0071).
+/// </summary>
+[Flags]
+public enum EquipmentFailureFlags : ushort
+{
+    None           = 0,
+    Electrical     = 1 << 0, // Gunsight reticle, nav/landing lights, powered electrics
+    Hydraulics     = 1 << 1, // Landing gear hydraulics & flap/bomb-bay actuation
+    Instruments    = 1 << 2, // Pitot/altimeter/attitude/compass gauges freeze or drop
+    Radio          = 1 << 3, // Radio comms silenced / garbled
+    GunsLeft       = 1 << 4, // Left wing gun bank jammed/disabled
+    GunsRight      = 1 << 5, // Right wing gun bank jammed/disabled
+    GunsNose       = 1 << 6, // Nose/cowl/centerline gun bank jammed/disabled
+    ControlCables  = 1 << 7, // Fuselage control runs damaged -> progressive jam/free-float
+    EngineControls = 1 << 8, // Throttle/mixture/radiator linkages stuck
+    FuelTransfer   = 1 << 9, // Fuel pump / crossfeed damaged
+    CockpitSmoke   = 1 << 10, // Persistent fuselage/cockpit fire smoke haze
+}
+
+/// <summary>
 /// Static parent-child relationships, detachment cascade bitmasks, and break-piece
 /// node naming for the 32 canonical parts. Zero allocations.
 /// </summary>

@@ -197,7 +197,8 @@
         3.65,
         -0.14,
         0.1
-      ]
+      ],
+      "beltId": "lw-mk108-bomber"
     },
     {
       "name": "MK 108 (R upper)",
@@ -212,7 +213,8 @@
         3.65,
         0.14,
         0.1
-      ]
+      ],
+      "beltId": "lw-mk108-bomber"
     },
     {
       "name": "MK 108 (L lower)",
@@ -227,7 +229,8 @@
         3.65,
         -0.26,
         0.14
-      ]
+      ],
+      "beltId": "lw-mk108-bomber"
     },
     {
       "name": "MK 108 (R lower)",
@@ -242,7 +245,8 @@
         3.65,
         0.26,
         0.14
-      ]
+      ],
+      "beltId": "lw-mk108-bomber"
     }
   ],
   "structuralHealth": 3000.0,

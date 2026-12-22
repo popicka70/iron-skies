@@ -57,6 +57,7 @@ public sealed partial class DamageSmoke : Node3D
 
     private float _smokeLevel;
     private float _fireLevel;
+    private float _fuelLeakLevel;
     private float _smokeDistAccum;
     private float _fireAccum;
     private bool _hasPrevPos;
@@ -114,9 +115,52 @@ public sealed partial class DamageSmoke : Node3D
 
     public void Update(double smokeLevel, double fireLevel = 0.0)
     {
-        _smokeLevel = Mathf.Clamp((float)smokeLevel, 0.0f, 1.0f);
-        _fireLevel = Mathf.Clamp((float)fireLevel, 0.0f, 1.0f);
+        _smokeLevel = double.IsFinite(smokeLevel) ? Mathf.Clamp((float)smokeLevel, 0.0f, 1.0f) : 0.0f;
+        _fireLevel = double.IsFinite(fireLevel) ? Mathf.Clamp((float)fireLevel, 0.0f, 1.0f) : 0.0f;
+        _fuelLeakLevel = 0.0f;
         if ((_smokeLevel > EmitThreshold || _fireLevel > EmitThreshold * 0.85f) && _built && !IsProcessing())
+        {
+            SetProcess(true);
+        }
+    }
+
+    /// <summary>
+    /// Updates smoke, fire, and finite-fuel leak mist directly from structural/engine damage
+    /// fields (useful for remote multiplayer or primitive fallback aircraft). Fuel-leak mist
+    /// stops cleanly once <paramref name="remainingFuelKg"/> reaches 0.
+    /// </summary>
+    public void UpdateFromDamage(
+        double engineDamage,
+        double structuralFraction,
+        double fuelDamage,
+        double smoke,
+        double fire,
+        double coolantC,
+        bool engineSeized,
+        double remainingFuelKg = double.PositiveInfinity)
+    {
+        SpitfireCombatFxModel.DamagePlumeState plumes = SpitfireCombatFxModel.ComputeDamagePlumes(
+            engineDamage,
+            structuralFraction,
+            fuelDamage,
+            smoke,
+            fire,
+            coolantC,
+            engineSeized,
+            remainingFuelKg);
+
+        float rawSmoke = double.IsFinite(smoke) ? Mathf.Clamp((float)smoke, 0.0f, 1.0f) : 0.0f;
+        float rawFire = double.IsFinite(fire) ? Mathf.Clamp((float)fire, 0.0f, 1.0f) : 0.0f;
+        _smokeLevel = MathF.Max(MathF.Max(plumes.GlycolIntensity * 0.65f, plumes.OilSmokeIntensity), rawSmoke);
+        _fireLevel = MathF.Max(plumes.EngineFireIntensity, rawFire);
+
+        bool hasFuel = !double.IsNaN(remainingFuelKg) && remainingFuelKg > 0.0;
+        _fuelLeakLevel = hasFuel && double.IsFinite(fuelDamage)
+            ? Mathf.Clamp((float)fuelDamage, 0.0f, 1.0f)
+            : 0.0f;
+
+        if ((_smokeLevel > EmitThreshold || _fireLevel > EmitThreshold * 0.85f || _fuelLeakLevel > EmitThreshold)
+            && _built && !IsProcessing())
         {
             SetProcess(true);
         }
@@ -136,8 +180,9 @@ public sealed partial class DamageSmoke : Node3D
         }
 
         float effectiveSmoke = MathF.Max(_smokeLevel, _fireLevel * 0.85f);
+        bool wantsFuelMist = effectiveSmoke <= EmitThreshold && _fireLevel <= EmitThreshold && _fuelLeakLevel > EmitThreshold;
         bool wantsEmit = IsVisibleInTree()
-            && (effectiveSmoke > EmitThreshold || _fireLevel > EmitThreshold);
+            && (effectiveSmoke > EmitThreshold || _fireLevel > EmitThreshold || wantsFuelMist);
 
         if (!wantsEmit && _activeSmokeCount == 0 && _activeFireCount == 0)
         {
@@ -203,6 +248,10 @@ public sealed partial class DamageSmoke : Node3D
             if (effectiveSmoke > EmitThreshold)
             {
                 EmitSmoke(prevPos, emitterPos, emitterVel, dist, dt, effectiveSmoke);
+            }
+            else if (wantsFuelMist)
+            {
+                EmitFuelMist(prevPos, emitterPos, emitterVel, dist, dt, _fuelLeakLevel);
             }
             if (_fireLevel > EmitThreshold)
             {
@@ -283,6 +332,67 @@ public sealed partial class DamageSmoke : Node3D
                 Opacity = opacity,
                 Buoyancy = buoyancy,
                 FireSpill = _fireLevel,
+            };
+        }
+    }
+
+    private void EmitFuelMist(
+        Vector3 prevPos, Vector3 currPos, Vector3 emitterVel, float dist, float dt, float leakLevel)
+    {
+        float spacing = Mathf.Lerp(2.10f, 1.15f, leakLevel);
+        float temporalRate = Mathf.Lerp(4.0f, 10.0f, leakLevel);
+        _smokeDistAccum += dist + temporalRate * spacing * dt;
+
+        int toSpawn = (int)(_smokeDistAccum / spacing);
+        if (toSpawn <= 0)
+        {
+            return;
+        }
+
+        _smokeDistAccum -= toSpawn * spacing;
+        if (toSpawn > 4)
+        {
+            toSpawn = 4;
+            _smokeDistAccum = 0.0f;
+        }
+
+        float opacity = Mathf.Lerp(0.10f, 0.28f, leakLevel);
+        float startScale = Mathf.Lerp(0.32f, 0.56f, leakLevel);
+        float endScale = Mathf.Lerp(1.25f, 2.25f, leakLevel);
+
+        for (int i = 0; i < toSpawn; i++)
+        {
+            float t = (i + 0.5f) / toSpawn;
+            Vector3 spawnPos = prevPos.Lerp(currPos, t) + new Vector3(
+                (NextFloat() - 0.5f) * 0.16f,
+                (NextFloat() - 0.5f) * 0.12f,
+                (NextFloat() - 0.5f) * 0.16f);
+            Vector3 vel = emitterVel * 0.72f + new Vector3(
+                (NextFloat() - 0.5f) * 0.8f,
+                -0.35f + (NextFloat() - 0.5f) * 0.4f,
+                (NextFloat() - 0.5f) * 0.8f);
+
+            int idx = _smokeCursor;
+            _smokeCursor = (_smokeCursor + 1) % MaxSmoke;
+            if (!_smokePuffs[idx].Active)
+            {
+                _activeSmokeCount++;
+            }
+
+            _smokePuffs[idx] = new PlumePuff
+            {
+                Active = true,
+                Pos = spawnPos,
+                Vel = vel,
+                Age = 0.0f,
+                Lifetime = 0.55f + NextFloat() * 0.25f,
+                StartScale = startScale * (0.90f + NextFloat() * 0.20f),
+                EndScale = endScale * (0.90f + NextFloat() * 0.20f),
+                Kind = 0.05f,
+                Seed = NextFloat(),
+                Opacity = opacity,
+                Buoyancy = -0.25f,
+                FireSpill = 0.0f,
             };
         }
     }

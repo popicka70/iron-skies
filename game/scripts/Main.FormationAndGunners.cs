@@ -362,6 +362,10 @@ public partial class Main : Node3D
     /// <see cref="GunnerSystem"/> (spec 0011 S2b). A missing/empty file returns null (no
     /// gunner, byte-identical). The skill is the <see cref="_gunnerSkill"/> default.
     /// </summary>
+    private GunnerFriend[] _bomberFriends = Array.Empty<GunnerFriend>();
+    private GunnerFriend[] _wingmanFriends = Array.Empty<GunnerFriend>();
+    private readonly GunnerFriend _playerFriend = new() { ClearanceRadius = 6.0 };
+
     private GunnerSystem? CreateGunner(AircraftDefinition definition, ulong seed)
     {
         string path = $"res://assets/aircraft/{definition.Id}/gunners.json";
@@ -379,7 +383,7 @@ public partial class Main : Node3D
                 return null;
             }
 
-            return new GunnerSystem(mounts, seed) { Skill = _gunnerSkill };
+            return new GunnerSystem(mounts, seed, AmmoCatalog.Catalogue) { Skill = _gunnerSkill };
         }
         catch (Exception error)
         {
@@ -422,12 +426,73 @@ public partial class Main : Node3D
     /// </summary>
     private void BindGunners()
     {
+        _bomberFriends = new GunnerFriend[_bombers.Count];
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            _bomberFriends[i] = new GunnerFriend { Position = _bombers[i].Target.Position, ClearanceRadius = 12.0 };
+        }
+        _wingmanFriends = new GunnerFriend[_wingmen.Count];
+        for (int i = 0; i < _wingmen.Count; i++)
+        {
+            _wingmanFriends[i] = new GunnerFriend { Position = _wingmen[i].Target.Position, ClearanceRadius = 6.0 };
+        }
+        _playerFriend.Position = _playerTarget.Position;
+        _playerFriend.ClearanceRadius = _sim.Destroyed ? 0.0 : 6.0;
+
         _playerGunner = CreateGunner(_definition, 0x5EED00000000000UL);
         if (_playerGunner is not null)
         {
             for (int e = 0; e < _enemies.Count; e++)
             {
                 _playerGunner.AddTarget(_enemies[e].Target);
+            }
+            for (int w = 0; w < _wingmen.Count; w++)
+            {
+                _playerGunner.AddFriend(_wingmanFriends[w]);
+                _playerGunner.AddFriendlyHitTarget(_wingmen[w].Target);
+            }
+            if (_formationTest)
+            {
+                for (int b = 0; b < _bombers.Count; b++)
+                {
+                    _playerGunner.AddFriend(_bomberFriends[b]);
+                    _playerGunner.AddFriendlyHitTarget(_bombers[b].Target);
+                }
+            }
+        }
+
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            if (_bombers[i].Gunner is not { } bomberGunner)
+            {
+                continue;
+            }
+
+            for (int j = 0; j < _bombers.Count; j++)
+            {
+                if (i != j)
+                {
+                    bomberGunner.AddFriend(_bomberFriends[j]);
+                    bomberGunner.AddFriendlyHitTarget(_bombers[j].Target);
+                }
+            }
+
+            if (_formationTest)
+            {
+                bomberGunner.AddFriend(_playerFriend);
+                bomberGunner.AddFriendlyHitTarget(_playerTarget);
+                for (int w = 0; w < _wingmen.Count; w++)
+                {
+                    bomberGunner.AddFriend(_wingmanFriends[w]);
+                    bomberGunner.AddFriendlyHitTarget(_wingmen[w].Target);
+                }
+            }
+            else
+            {
+                for (int w = 0; w < _wingmen.Count; w++)
+                {
+                    bomberGunner.AddTarget(_wingmen[w].Target);
+                }
             }
         }
 
@@ -512,6 +577,19 @@ public partial class Main : Node3D
     /// </summary>
     private void StepGunners(double dt)
     {
+        _playerFriend.Position = _playerTarget.Position;
+        _playerFriend.ClearanceRadius = _sim.Destroyed ? 0.0 : 6.0;
+        for (int i = 0; i < _bomberFriends.Length && i < _bombers.Count; i++)
+        {
+            _bomberFriends[i].Position = _bombers[i].Target.Position;
+            _bomberFriends[i].ClearanceRadius = (_bombers[i].Down || _bombers[i].Sim.Destroyed) ? 0.0 : 12.0;
+        }
+        for (int i = 0; i < _wingmanFriends.Length && i < _wingmen.Count; i++)
+        {
+            _wingmanFriends[i].Position = _wingmen[i].Target.Position;
+            _wingmanFriends[i].ClearanceRadius = (_wingmen[i].Down || _wingmen[i].Sim.Destroyed) ? 0.0 : 6.0;
+        }
+
         int hitsOnPlayer = 0;
         for (int i = 0; i < _bombers.Count; i++)
         {
@@ -552,6 +630,14 @@ public partial class Main : Node3D
         for (int i = 0; i < _enemies.Count; i++)
         {
             _enemies[i].Sim.Health = _enemies[i].Target.Health;
+        }
+        for (int i = 0; i < _bombers.Count; i++)
+        {
+            _bombers[i].Sim.Health = _bombers[i].Target.Health;
+        }
+        for (int i = 0; i < _wingmen.Count; i++)
+        {
+            _wingmen[i].Sim.Health = _wingmen[i].Target.Health;
         }
 
         if (hitsOnPlayer > 0)

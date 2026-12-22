@@ -77,11 +77,13 @@ public sealed class JetEngineModel : IEngineModel
     private bool _started;
     private double _egtC;
     private double _abuseSeconds;
+    private double _thermalWear;
     private double _relightTimer;
     private double _airspeed;      // last airspeed seen by ThrustN (one step lag, for relight)
     private bool _hasAirspeed;
     private bool _flamedOut;
     private bool _selfSeized;
+    private bool _fuelStarved;
 
     public JetEngineModel(EngineDefinition config, double ambientC = 15.0)
     {
@@ -124,9 +126,27 @@ public sealed class JetEngineModel : IEngineModel
     public bool IsRocket => false;
     public bool SelfSeized => _selfSeized;
     public bool FlamedOut => _flamedOut;
+    public double ThermalWear => _thermalWear;
+    public bool FuelStarved => _fuelStarved;
+    public double OilPressurePsi
+    {
+        get
+        {
+            if (_selfSeized || _flamedOut || _externalSeized || _rpm <= 10.0)
+            {
+                return 0.0;
+            }
+            double rpmFactor = _config.MaxRpm > 0.0
+                ? DeterministicMath.Clamp(0.40 + 0.60 * (_rpm / _config.MaxRpm), 0.0, 1.0)
+                : 1.0;
+            double wearFactor = DeterministicMath.Clamp(1.0 - 0.55 * _thermalWear, 0.25, 1.0);
+            return DeterministicMath.Clamp(
+                80.0 * DeterministicMath.Clamp(OilLevel, 0.0, 1.0) * wearFactor * rpmFactor, 0.0, 100.0);
+        }
+    }
     public int SuperchargerStageIndex => 0;
     public SuperchargerStage ActiveSuperchargerStage => SuperchargerStage.None;
-    public double MixturePowerFactor => _flamedOut || _selfSeized ? 0.0 : 1.0;
+    public double MixturePowerFactor => _flamedOut || _selfSeized || _fuelStarved ? 0.0 : 1.0;
     public double MixtureFuelScale => 1.0;
     public bool IsAutoMixture => true;
     public bool IsMixtureLeaningEnabled => false;
@@ -212,25 +232,50 @@ public sealed class JetEngineModel : IEngineModel
 
         if (!hasFuel)
         {
-            // Fuel starvation: spool down to windmill, no combustion.
+            // Fuel starvation: spool down to windmill, no combustion, no positive thrust.
+            _fuelStarved = true;
             SpoolToward(_windmillRpm, dt);
             _egtC += (0.0 - _egtC) * DeterministicMath.Clamp(dt / 4.0, 0.0, 1.0);
             FuelBurnKgPerSecond = 0.0;
             return;
         }
+        _fuelStarved = false;
 
+        double wearScale = _thermalWear > 0.0
+            ? DeterministicMath.Clamp(1.0 - 0.70 * _thermalWear, 0.25, 1.0)
+            : 1.0;
         double targetRpm = _config.IdleRpm
-            + (_config.MaxRpm - _config.IdleRpm) * throttle * PowerScale;
+            + (_config.MaxRpm - _config.IdleRpm) * throttle * PowerScale * wearScale;
         SpoolToward(targetRpm, dt);
 
         // Couple EGT to spooled turbine state (85% spool + 15% fuel-flow lead) with a
         // convex high-RPM rise so <= 90% throttle stays continuously safe (< 750 °C) and
         // takeoff/combat acceleration never triggers an instant false overheat before spool-up.
+        // Oil depletion raises bearing friction, accelerating EGT climb and permanent wear.
         double rpmSpan = DeterministicMath.Max(1.0, _config.MaxRpm - _config.IdleRpm);
         double spoolFrac = DeterministicMath.Clamp((_rpm - _config.IdleRpm) / rpmSpan, 0.0, 1.0);
         double thermalLoad = 0.85 * spoolFrac + 0.15 * throttle;
-        double egtTarget = IdleEgtC + (MaxEgtC - IdleEgtC) * (0.65 * thermalLoad + 0.35 * thermalLoad * thermalLoad);
+        double oilDeficit = OilLevel < 0.99 ? DeterministicMath.Clamp(1.0 - OilLevel, 0.0, 1.0) : 0.0;
+        double bearingHeatC = oilDeficit > 0.0 ? oilDeficit * (140.0 + 180.0 * thermalLoad) : 0.0;
+        double egtTarget = IdleEgtC
+            + (MaxEgtC - IdleEgtC) * (0.65 * thermalLoad + 0.35 * thermalLoad * thermalLoad)
+            + bearingHeatC;
         _egtC += (egtTarget - _egtC) * DeterministicMath.Clamp(dt / EgtTauSeconds, 0.0, 1.0);
+
+        if (oilDeficit > 0.0 || _egtC > MaxEgtC + 20.0)
+        {
+            double egtExcess = DeterministicMath.Max(0.0, _egtC - (MaxEgtC + 20.0));
+            double load = DeterministicMath.Max(0.10, thermalLoad);
+            double oilRate = oilDeficit * (oilDeficit > 0.65 ? 0.075 : 0.025);
+            double wearRate = (oilRate + egtExcess / 250.0 * 0.05) * load;
+            _thermalWear = DeterministicMath.Clamp(_thermalWear + wearRate * dt, 0.0, 1.0);
+            if (_thermalWear >= 1.0)
+            {
+                _selfSeized = true;
+                FuelBurnKgPerSecond = 0.0;
+                return;
+            }
+        }
 
         double thrust = ComputeThrustN(_airspeed, atmosphere);
         FuelBurnKgPerSecond = _tsfc * thrust + IdleFuelKgPerSecond;
@@ -245,7 +290,7 @@ public sealed class JetEngineModel : IEngineModel
 
     private double ComputeThrustN(double airspeedMs, in AtmosphereSample atmosphere)
     {
-        if (_selfSeized || _flamedOut)
+        if (_selfSeized || _flamedOut || _fuelStarved)
         {
             // Windmill drag: the windmilling spool is a bluff body to the airflow.
             double q = 0.5 * atmosphere.DensityKgM3 * airspeedMs * airspeedMs;
@@ -281,7 +326,10 @@ public sealed class JetEngineModel : IEngineModel
         double mach = airspeedMs / atmosphere.SpeedOfSoundMs;
         double machFactor = DeterministicMath.Max(
             0.0, 1.0 - _config.JetRamThrustSlope * mach);
-        return staticThrust * altitudeFactor * machFactor * PowerScale;
+        double wearScale = _thermalWear > 0.0
+            ? DeterministicMath.Clamp(1.0 - 0.70 * _thermalWear, 0.25, 1.0)
+            : 1.0;
+        return staticThrust * altitudeFactor * machFactor * PowerScale * wearScale;
     }
 
     private void SpoolToward(double targetRpm, double dt)

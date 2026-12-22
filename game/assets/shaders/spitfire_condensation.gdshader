@@ -8,8 +8,9 @@ render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabl
 //   kind 1 = high-altitude Schmidt-Appleman exhaust contrails
 //   kind 2 = pressurized Merlin 66 white ethylene-glycol radiator steam stream
 //   kind 3 = dark engine oil smoke stream
+//   kind 4 = atomized fuel-leak vapor mist stream (pale translucent bluish-white)
 // INSTANCE_CUSTOM: r = segment age along trail (0 fresh -> 1 old),
-//                  g = kind (0=vortex, 1=contrail, 2=glycol, 3=oil smoke),
+//                  g = kind (0=vortex, 1=contrail, 2=glycol, 3=oil smoke, 4=fuel vapor),
 //                  b = segment age span (delta age across UV.x 0..1 for seamless per-pixel age),
 //                  a = local intensity (0..1).
 
@@ -124,7 +125,7 @@ void fragment() {
 		vec3 sun_col = vec3(0.97, 0.985, 1.00);
 		col = mix(shadow_col, sun_col, clamp(lit_t * 0.46 + puff * 0.62, 0.0, 1.0));
 		alpha = density * fade * intensity * 0.70;
-	} else {
+	} else if (kind < 3.5) {
 		// 3: Thick turbulent dark engine oil smoke stream.
 		float n_macro = vnoise3(v_world_pos * 0.18);
 		float n_billow = fbm3(v_world_pos * 0.48);
@@ -139,6 +140,22 @@ void fragment() {
 		vec3 sun_col = vec3(0.19, 0.18, 0.17);
 		col = mix(shadow_col, sun_col, clamp(lit_t * 0.45 + puff * 0.55, 0.0, 1.0));
 		alpha = density * fade * intensity * 0.80;
+	} else {
+		// 4: Pale translucent bluish-white atomized aviation fuel-leak vapor stream.
+		// Sleeker, lower wobble, cooler cyan-blue tint, and markedly thinner than opaque
+		// white glycol steam (kind 2) or heavy black oil smoke (kind 3).
+		float n_drift = vnoise3(v_world_pos * 0.52);
+		float n_spray = fbm3(v_world_pos * 1.45 + vec3(3.7, -1.9, 5.3));
+		float wisp = clamp((n_spray - 0.22) * 1.85, 0.0, 1.0);
+		float wobble = (n_drift - 0.5) * mix(0.08, 0.28, age);
+		float across = abs(across_signed + wobble);
+		float core = (1.0 - smoothstep(0.0, 0.42, across)) * 0.56;
+		float mist = (1.0 - smoothstep(0.12, 0.92, across + (0.52 - wisp) * 0.48)) * 0.44;
+		float fade = smoothstep(0.0, 0.006, age) * (1.0 - smoothstep(0.14, 0.88, age));
+		vec3 shadow_col = vec3(0.46, 0.63, 0.78);
+		vec3 sun_col = vec3(0.80, 0.91, 0.99);
+		col = mix(shadow_col, sun_col, clamp(lit_t * 0.55 + wisp * 0.45, 0.0, 1.0));
+		alpha = (core + mist) * fade * intensity * 0.40;
 	}
 
 	if (alpha <= 0.004) {

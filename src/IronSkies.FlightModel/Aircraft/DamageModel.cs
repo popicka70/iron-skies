@@ -188,6 +188,12 @@ public sealed class DamageModel
         _fire = DeterministicMath.Clamp(fire, 0.0, 1.0);
     }
 
+    /// <summary>Overrides the reported leak rate (used by the 32-part damage adapter).</summary>
+    public void SetFuelLeakKgPerSecond(double leakKgPerSecond)
+    {
+        FuelLeakKgPerSecond = DeterministicMath.Clamp(leakKgPerSecond, 0.0, 8.0);
+    }
+
     /// <summary>Fire level from component damage; shared with remote aircraft rendering.</summary>
     public static double ComputeFire(double engineDamage, double fuelDamage)
     {

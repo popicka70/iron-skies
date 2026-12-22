@@ -316,7 +316,8 @@
         3.45,
         -0.16,
         0.1
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": "M2 .50 (R upper)",
@@ -331,7 +332,8 @@
         3.45,
         0.16,
         0.1
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": "M2 .50 (L lower)",
@@ -346,7 +348,8 @@
         3.45,
         -0.3,
         0.04
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": "M2 .50 (R lower)",
@@ -361,7 +364,8 @@
         3.45,
         0.3,
         0.04
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": "Hispano M2 20 mm",
@@ -376,7 +380,8 @@
         3.47,
         0.0,
         0.18
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     }
   ],
   "structuralHealth": 2800.0,

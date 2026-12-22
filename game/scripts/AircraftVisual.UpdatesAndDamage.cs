@@ -26,14 +26,21 @@ public sealed partial class AircraftVisual : Node3D
         {
             _wheelGroundFx.UpdateFrom(sim, GlobalTransform, delta, controls.Throttle);
         }
-        if (!sim.AirframeDamage.IsIntact || _syncedDetachedMask != 0u || _debrisModel.ActiveCount > 0)
+        if (!sim.AirframeDamage.IsIntact || _hasUploadedDamage || _cachedDamageState is not null
+            || _syncedDetachedMask != 0u || _debrisModel.ActiveCount > 0)
         {
             SyncAirframeDamage(
                 sim.AirframeDamage,
                 sim.State.Position,
                 sim.State.Orientation,
                 sim.State.VelocityEnu,
-                delta);
+                delta,
+                sim.Telemetry.SpeedMs,
+                sim.HitboxLayout);
+        }
+        else
+        {
+            UpdateEquipmentFailureFlags(null);
         }
         UpdateEngines(rpm0, rpm1, rpm2, rpm3, sim.FlapPosition, sim.GearPosition, delta);
         if (_useShowcaseExterior)
@@ -110,7 +117,8 @@ public sealed partial class AircraftVisual : Node3D
     /// </summary>
     private void UpdateNeedles(AircraftSimulator sim)
     {
-        if (_needles.Count == 0)
+        if (_needles.Count == 0 || _instrumentsFailed
+            || sim.AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.Instruments))
         {
             return;
         }
@@ -172,9 +180,11 @@ public sealed partial class AircraftVisual : Node3D
         Vec3 velocityEnu,
         double delta)
     {
-        if (damage is not null && (!damage.IsIntact || _syncedDetachedMask != 0u || _debrisModel.ActiveCount > 0))
+        if (damage is not null && (!damage.IsIntact || _hasUploadedDamage || _cachedDamageState is not null
+            || _syncedDetachedMask != 0u || _debrisModel.ActiveCount > 0))
         {
-            SyncAirframeDamage(damage, positionEnu, orientation, velocityEnu, delta);
+            SyncAirframeDamage(damage, positionEnu, orientation, velocityEnu, delta, velocityEnu.Length, null);
+            ApplyRemoteDetachedAndSurfaceOverrides(_lastExternalFlap, _lastExternalGear);
         }
     }
 
@@ -183,7 +193,9 @@ public sealed partial class AircraftVisual : Node3D
         Vec3 positionEnu,
         Quat orientation,
         Vec3 velocityEnu,
-        double delta)
+        double delta,
+        double speedMs = 0.0,
+        AirframeHitboxLayout? hitboxLayout = null)
     {
         if (!_partNodesCached)
         {
@@ -192,7 +204,8 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         uint newMask = damage.DetachedMask;
-        if (newMask != _syncedDetachedMask)
+        bool maskChanged = newMask != _syncedDetachedMask;
+        if (maskChanged)
         {
             for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
             {
@@ -215,6 +228,8 @@ public sealed partial class AircraftVisual : Node3D
                 velocityEnu);
             _syncedDetachedMask = newMask;
         }
+
+        SyncDamageVisuals(damage, delta, speedMs, hitboxLayout, maskChanged);
 
         _debrisModel.Step(delta);
         if (_debrisModel.ActiveCount <= 0)
@@ -241,11 +256,11 @@ public sealed partial class AircraftVisual : Node3D
                 Name = "AirframeDebrisPool",
                 TopLevel = true,
                 Multimesh = _debrisMultiMesh,
-                MaterialOverride = _airframeMaterial ?? new StandardMaterial3D
+                MaterialOverride = new StandardMaterial3D
                 {
-                    AlbedoColor = new Color(0.28f, 0.30f, 0.27f),
-                    Roughness = 0.65f,
-                    Metallic = 0.25f,
+                    AlbedoColor = new Color(0.24f, 0.26f, 0.23f),
+                    Roughness = 0.72f,
+                    Metallic = 0.30f,
                 },
             };
             AddChild(_debrisNode);
@@ -279,6 +294,8 @@ public sealed partial class AircraftVisual : Node3D
 
     public void UpdateExternal(double rpm, double flapPosition, double gearPosition, double delta)
     {
+        _lastExternalFlap = flapPosition;
+        _lastExternalGear = gearPosition;
         UpdateEngines(rpm, rpm, rpm, rpm, flapPosition, gearPosition, delta);
         if (_useShowcaseExterior)
         {
@@ -433,6 +450,16 @@ public sealed partial class AircraftVisual : Node3D
         float cockpitViewParam = _cockpitView ? 1.0f : 0.0f;
         for (int i = 0; i < _propellers.Count; i++)
         {
+            AirframePartId propPart = (AirframePartId)((int)AirframePartId.Propeller0 + Math.Min(i, 3));
+            if (IsDamagePartDetached(propPart))
+            {
+                _propellers[i].Visible = false;
+                if (i < _propDiscs.Count)
+                {
+                    _propDiscs[i].Visible = false;
+                }
+                continue;
+            }
             double rpm = i switch
             {
                 0 => rpm0,
@@ -496,23 +523,54 @@ public sealed partial class AircraftVisual : Node3D
             float flap = (float)flapPosition * 0.7f;
             if (_flapLeft is not null)
             {
-                _flapLeft.Basis = new Basis(Vector3.Right, flap);
+                if (IsSurfaceDamaged(AirframePartId.FlapL))
+                {
+                    var st = EvalSurfaceVisual(AirframePartId.FlapL, flapPosition, 40.1f, 6.0f);
+                    _flapLeft.Visible = st.Visible;
+                    if (st.Visible) _flapLeft.Basis = new Basis(Vector3.Right, Mathf.DegToRad(st.DeflectionDeg));
+                }
+                else
+                {
+                    _flapLeft.Visible = true;
+                    _flapLeft.Basis = new Basis(Vector3.Right, flap);
+                }
             }
             if (_flapRight is not null)
             {
-                _flapRight.Basis = new Basis(Vector3.Right, flap);
+                if (IsSurfaceDamaged(AirframePartId.FlapR))
+                {
+                    var st = EvalSurfaceVisual(AirframePartId.FlapR, flapPosition, 40.1f, 6.0f);
+                    _flapRight.Visible = st.Visible;
+                    if (st.Visible) _flapRight.Basis = new Basis(Vector3.Right, Mathf.DegToRad(st.DeflectionDeg));
+                }
+                else
+                {
+                    _flapRight.Visible = true;
+                    _flapRight.Basis = new Basis(Vector3.Right, flap);
+                }
             }
         }
 
         bool gearDown = gearPosition > 0.04;
+        bool gearLDet = IsDamagePartDetached(AirframePartId.GearMainL);
+        bool gearRDet = IsDamagePartDetached(AirframePartId.GearMainR);
+        bool gearTDet = IsDamagePartDetached(AirframePartId.GearTailOrNose);
         float gearScale = (float)Math.Max(0.05, gearPosition);
         if (_aircraftId == "b24j")
         {
             foreach (var (left, right, nose, ball, ballRestY) in _liberatorMechanisms)
             {
-                SetLiberatorMainGear(left, gearPosition, -1.0f);
-                SetLiberatorMainGear(right, gearPosition, 1.0f);
-                SetGearLeg(nose, gearDown, gearScale);
+                if (left is not null)
+                {
+                    left.Visible = !gearLDet;
+                    if (!gearLDet) SetLiberatorMainGear(left, gearPosition, -1.0f);
+                }
+                if (right is not null)
+                {
+                    right.Visible = !gearRDet;
+                    if (!gearRDet) SetLiberatorMainGear(right, gearPosition, 1.0f);
+                }
+                SetGearLeg(nose, gearDown && !gearTDet, gearScale);
                 if (ball is not null)
                 {
                     // Stow for landing; there is no separate player-operated turret lift.
@@ -525,34 +583,34 @@ public sealed partial class AircraftVisual : Node3D
         {
             foreach (var (left, right, nose) in _me262Gear)
             {
-                SetMe262MainGear(left, gearDown, gearPosition, 1.0f);
-                SetMe262MainGear(right, gearDown, gearPosition, -1.0f);
-                SetGearLeg(nose, gearDown, gearScale);
+                SetMe262MainGear(left, gearDown && !gearLDet, gearPosition, 1.0f);
+                SetMe262MainGear(right, gearDown && !gearRDet, gearPosition, -1.0f);
+                SetGearLeg(nose, gearDown && !gearTDet, gearScale);
             }
         }
         else if (_aftFoldingGear.Count > 0)
         {
             foreach (var (left, right, tail) in _aftFoldingGear)
             {
-                SetAftFoldingMainGear(left, gearDown, gearPosition);
-                SetAftFoldingMainGear(right, gearDown, gearPosition);
-                SetGearLeg(tail, gearDown, gearScale);
+                SetAftFoldingMainGear(left, gearDown && !gearLDet, gearPosition);
+                SetAftFoldingMainGear(right, gearDown && !gearRDet, gearPosition);
+                SetGearLeg(tail, gearDown && !gearTDet, gearScale);
             }
         }
         else if (_genericGearLods.Count > 0)
         {
             foreach (var (left, right, tail) in _genericGearLods)
             {
-                SetGearLeg(left, gearDown, gearScale);
-                SetGearLeg(right, gearDown, gearScale);
-                SetGearLeg(tail, gearDown, gearScale);
+                SetGearLeg(left, gearDown && !gearLDet, gearScale);
+                SetGearLeg(right, gearDown && !gearRDet, gearScale);
+                SetGearLeg(tail, gearDown && !gearTDet, gearScale);
             }
         }
         else
         {
-            SetGearLeg(_gearMainLeft, gearDown, gearScale);
-            SetGearLeg(_gearMainRight, gearDown, gearScale);
-            SetGearLeg(_gearTail, gearDown, gearScale);
+            SetGearLeg(_gearMainLeft, gearDown && !gearLDet, gearScale);
+            SetGearLeg(_gearMainRight, gearDown && !gearRDet, gearScale);
+            SetGearLeg(_gearTail, gearDown && !gearTDet, gearScale);
         }
     }
 

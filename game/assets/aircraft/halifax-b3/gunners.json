@@ -4,7 +4,7 @@
     {
       "name": "nose",
       "pivot": [7.71, 0, 0.31],
-      "gun": { "name": ".303 Vickers K", "muzzleVelocity": 744, "rpm": 950, "ammo": 300, "damage": 2, "dispersion": 0.008, "projectileMass": 0.0113 },
+      "gun": { "name": ".303 Vickers K", "muzzleVelocity": 744, "rpm": 950, "ammo": 300, "damage": 2, "dispersion": 0.008, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
       "count": 1,
       "azimuth": [-33, 33],
       "elevation": [-28, 22],
@@ -18,7 +18,7 @@
     {
       "name": "dorsal",
       "pivot": [-3.37, 0, -1.60],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 290, "damage": 2, "dispersion": 0.0045, "projectileMass": 0.0113 },
+      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 290, "damage": 2, "dispersion": 0.0045, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
       "count": 4,
       "azimuth": [-180, 180],
       "elevation": [7, 75],
@@ -35,7 +35,7 @@
     {
       "name": "tail",
       "pivot": [-13.03, 0, -0.47],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 425, "damage": 2, "dispersion": 0.0045, "projectileMass": 0.0113 },
+      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 425, "damage": 2, "dispersion": 0.0045, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
       "count": 4,
       "azimuth": [116, 244],
       "elevation": [-38, 48],

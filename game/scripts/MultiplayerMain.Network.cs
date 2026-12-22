@@ -508,16 +508,19 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _localSim.Health = server.Health;
-        _localSim.Damage.SetComponents(
-            server.EngineDamage / 255.0,
-            server.ControlDamage / 255.0,
-            server.FuelDamage / 255.0);
-        _localSim.Damage.SetFire(server.Fire / 255.0);
-        if (_globe && server.EngineDamagePerEngine.Length == _netEngineDamage.Length)
+        if (_localSim.AirframeDamage.IsIntact)
         {
-            for (int i = 0; i < _netEngineDamage.Length; i++)
-                _netEngineDamage[i] = server.EngineDamagePerEngine[i] / 255.0;
-            _localSim.Damage.SetEngineComponents(_netEngineDamage);
+            _localSim.Damage.SetComponents(
+                server.EngineDamage / 255.0,
+                server.ControlDamage / 255.0,
+                server.FuelDamage / 255.0);
+            _localSim.Damage.SetFire(server.Fire / 255.0);
+            if (_globe && server.EngineDamagePerEngine.Length == _netEngineDamage.Length)
+            {
+                for (int i = 0; i < _netEngineDamage.Length; i++)
+                    _netEngineDamage[i] = server.EngineDamagePerEngine[i] / 255.0;
+                _localSim.Damage.SetEngineComponents(_netEngineDamage);
+            }
         }
     }
 
@@ -683,10 +686,21 @@ public sealed partial class MultiplayerMain : Node3D
             visual.GlobalTransform = _renderOrigin.Globe?.EcefTransform(orientation, position)
                 ?? SimBridge.ToGodot(orientation, position, _renderOrigin);
             visual.UpdateExternal(rpm, flap, gear, delta);
-            if (_renderOrigin.Globe is null && remote.AirframeDamage is not null)
+            if (remote.AirframeDamage is not null)
             {
-                visual.UpdateRemoteAirframeDamage(
-                    remote.AirframeDamage, position, orientation, remote.Current.Velocity, delta);
+                if (_renderOrigin.Globe is { } dmgGlobe)
+                {
+                    Vec3 localPos = dmgGlobe.GridAt(GlobeGeodesy.FromEcef(position));
+                    Vec3 localVel = SimBridge.ToSim(dmgGlobe.EcefVector(remote.Current.Velocity));
+                    Quat localOri = EcefOrientationToEnuQuat(dmgGlobe, orientation);
+                    visual.UpdateRemoteAirframeDamage(
+                        remote.AirframeDamage, localPos, localOri, localVel, delta);
+                }
+                else
+                {
+                    visual.UpdateRemoteAirframeDamage(
+                        remote.AirframeDamage, position, orientation, remote.Current.Velocity, delta);
+                }
             }
             if (_fleetContrails is not null && _definitions.Length > 0)
             {
@@ -726,6 +740,34 @@ public sealed partial class MultiplayerMain : Node3D
                 System.Math.Max(System.Math.Max(engine * 1.1, structural * 0.8), fire),
                 fire);
         }
+    }
+
+    private static Quat EcefOrientationToEnuQuat(GlobeRender globe, Quat ecefOri)
+    {
+        Vec3 fwd = SimBridge.ToSim(globe.EcefVector(ecefOri.Rotate(Vec3.UnitX))).NormalizedOrZero();
+        Vec3 right = SimBridge.ToSim(globe.EcefVector(ecefOri.Rotate(Vec3.UnitY))).NormalizedOrZero();
+        Vec3 down = SimBridge.ToSim(globe.EcefVector(ecefOri.Rotate(Vec3.UnitZ))).NormalizedOrZero();
+        double m00 = fwd.X, m01 = right.X, m02 = down.X;
+        double m10 = fwd.Y, m11 = right.Y, m12 = down.Y;
+        double m20 = fwd.Z, m21 = right.Z, m22 = down.Z;
+        double trace = m00 + m11 + m22;
+        if (trace > 0.0)
+        {
+            double s = DeterministicMath.Sqrt(trace + 1.0) * 2.0;
+            return new Quat((m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, 0.25 * s).Normalized();
+        }
+        if (m00 > m11 && m00 > m22)
+        {
+            double s = DeterministicMath.Sqrt(1.0 + m00 - m11 - m22) * 2.0;
+            return new Quat(0.25 * s, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s).Normalized();
+        }
+        if (m11 > m22)
+        {
+            double s = DeterministicMath.Sqrt(1.0 + m11 - m00 - m22) * 2.0;
+            return new Quat((m01 + m10) / s, 0.25 * s, (m12 + m21) / s, (m02 - m20) / s).Normalized();
+        }
+        double sd = DeterministicMath.Sqrt(1.0 + m22 - m00 - m11) * 2.0;
+        return new Quat((m02 + m20) / sd, (m12 + m21) / sd, 0.25 * sd, (m10 - m01) / sd).Normalized();
     }
 
     private void TickNetTest(double delta)

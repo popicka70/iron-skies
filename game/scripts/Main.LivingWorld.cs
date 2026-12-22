@@ -82,6 +82,7 @@ public partial class Main : Node3D
         || _bridgeDamTest
         || _visibilityTest
         || _damageTest
+        || _damageShowcaseDir is not null
         || _gunnerTest
         || _bombingTest
         || _warmupTest
@@ -651,6 +652,15 @@ public partial class Main : Node3D
         _stratAircraftPosScratch[n] = pPos;
         n++;
 
+        for (int i = 0; i < _wingmen.Count && n < MaxLivingWorldTargets; i++)
+        {
+            if (_wingmen[i].Down || _wingmen[i].Sim.Destroyed) continue;
+            Vec3 wp = _wingmen[i].Sim.State.Position;
+            _aaaTargetsScratch[n] = new AaaAircraftTarget((uint)n, wp, _wingmen[i].Sim.State.VelocityEnu, AaaFaction.Allied);
+            _stratAircraftPosScratch[n] = wp;
+            n++;
+        }
+
         for (int i = 0; i < _bombers.Count && n < MaxLivingWorldTargets; i++)
         {
             if (_bombers[i].Down) continue;
@@ -700,6 +710,12 @@ public partial class Main : Node3D
         }
 
         int cursor = 1;
+        for (int i = 0; i < _wingmen.Count; i++)
+        {
+            if (_wingmen[i].Down || _wingmen[i].Sim.Destroyed) continue;
+            if (cursor == index) return _wingmen[i].Sim;
+            cursor++;
+        }
         for (int i = 0; i < _bombers.Count; i++)
         {
             if (_bombers[i].Down) continue;
@@ -760,8 +776,13 @@ public partial class Main : Node3D
             return;
         }
 
+        bool radioFailed = _sim.AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.Radio);
         while (_formationTactics.TryDequeueRadioEvent(out FormationRadioEvent evt))
         {
+            if (radioFailed)
+            {
+                continue;
+            }
             int argCount = RadioCommsCatalog.GetExpectedArgCount(evt.MessageId);
             string callsign = evt.MemberIndex == 0 ? "Lead" : $"Flight {evt.MemberIndex + 1}";
             if (argCount == 0)

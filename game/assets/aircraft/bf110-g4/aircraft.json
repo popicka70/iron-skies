@@ -337,7 +337,8 @@
         4.14,
         -0.11,
         -0.18
-      ]
+      ],
+      "beltId": "lw-mg151-night-glimmspur"
     },
     {
       "name": "MG 151/20 (R)",
@@ -352,7 +353,8 @@
         4.14,
         0.11,
         -0.18
-      ]
+      ],
+      "beltId": "lw-mg151-night-glimmspur"
     },
     {
       "name": "MK 108 (L)",
@@ -367,7 +369,8 @@
         4.14,
         -0.13,
         0.02
-      ]
+      ],
+      "beltId": "lw-mk108-bomber"
     },
     {
       "name": "MK 108 (R)",
@@ -382,7 +385,8 @@
         4.14,
         0.13,
         0.02
-      ]
+      ],
+      "beltId": "lw-mk108-bomber"
     }
   ],
   "structuralHealth": 2600.0,

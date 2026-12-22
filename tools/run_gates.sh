@@ -592,8 +592,8 @@ gate_gunner() {
   run_timed "$log" 1200 godot --headless --path game scenes/Main.tscn \
     -- --gunner-test || rc=$?
   key="$(last_match "$log" 'rounds=[0-9]+ hits=[0-9]+')"
-  # Golden updated from 1377/30 after airborne bombers began starting clean (gear=0.00).
-  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=1417 hits=27([^0-9]|$)' "$log" \
+  # Golden updated from 1417/27 for Spec 0071 (real OBB airframe hitboxes + bomber-box friendly-fire hold-fire + .50 M2 belt wiring).
+  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=1283 hits=4([^0-9]|$)' "$log" \
     && grep -q 'deterministic' "$log"; then
     finish PASS "${key:-ok} deterministic"
   else

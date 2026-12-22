@@ -328,8 +328,9 @@ public sealed partial class AircraftVisual : Node3D
         }
 
         float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
-        FleetExhaustAndPropModel.NavAndLandingLightState state =
-            FleetExhaustAndPropModel.EvaluateNavAndLandingLights(sunElev, gearPosition, _isPlayerAircraft);
+        FleetExhaustAndPropModel.NavAndLandingLightState state = _electricalFailed
+            ? default
+            : FleetExhaustAndPropModel.EvaluateNavAndLandingLights(sunElev, gearPosition, _isPlayerAircraft);
 
         if (!state.NavVisible && !state.LandingLightVisible)
         {

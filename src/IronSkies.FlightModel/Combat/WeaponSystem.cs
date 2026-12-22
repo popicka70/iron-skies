@@ -51,6 +51,12 @@ public sealed class WeaponSystem
     /// </summary>
     public RecoilImpulse Recoil => _recoil;
 
+    /// <summary>
+    /// Bitmask of disabled fixed-gun slots (bit <c>1UL &lt;&lt; slotIndex</c>). Disabled slots
+    /// cannot fire, though their cooldown timers still decrement cleanly.
+    /// </summary>
+    public ulong DisabledSlotMask { get; set; }
+
     public WeaponSystem(
         AircraftDefinition definition,
         ulong randomSeed,
@@ -264,7 +270,8 @@ public sealed class WeaponSystem
             WeaponFireMask slotBit = slot.Definition.Group == WeaponGroup.Secondary
                 ? WeaponFireMask.Secondary
                 : WeaponFireMask.Primary;
-            bool slotWantsFire = fire && (fireMask & slotBit) != 0 && slot.Ammo > 0;
+            bool slotDisabled = (uint)s < 64u && (DisabledSlotMask & (1UL << s)) != 0UL;
+            bool slotWantsFire = fire && !slotDisabled && (fireMask & slotBit) != 0 && slot.Ammo > 0;
             if (!slotWantsFire)
             {
                 if (slot.Cooldown > 0.0)
@@ -529,7 +536,7 @@ public sealed class WeaponSystem
         return a + d * t;
     }
 
-    private static void SyncTargetAggregatesFromAirframe(
+    internal static void SyncTargetAggregatesFromAirframe(
         DamageTarget target, AirframeDamageState airframe)
     {
         double maxEng = 0.0;
@@ -665,7 +672,7 @@ public sealed class WeaponSystem
         return new Vec3(current.X, current.Y, groundZ);
     }
 
-    private static double InferCaliberMm(WeaponDefinition weapon)
+    internal static double InferCaliberMm(WeaponDefinition weapon)
     {
         double massKg = weapon.ProjectileMassKg;
         if (massKg > 0.0)

@@ -12,6 +12,7 @@ namespace IronSkies.Game;
 public sealed partial class CockpitPanel : Control
 {
     private Color _panelColor = new(0.02f, 0.03f, 0.035f, 0.65f);
+    private Color _warnBarBgColor = new(0.04f, 0.05f, 0.06f, 0.92f);
     private Color _dialColor = new(0.04f, 0.05f, 0.055f, 0.92f);
     private Color _tickColor = new(0.75f, 0.80f, 0.72f);
     private Color _needleColor = new(0.98f, 0.85f, 0.35f);
@@ -24,6 +25,14 @@ public sealed partial class CockpitPanel : Control
 
     private AircraftSimulator? _sim;
     private Font _font = null!;
+    private bool _hasValidSnapshot;
+    private double _frozenSpeedMph;
+    private double _frozenAltitudeFt;
+    private double _frozenAltModFt;
+    private double _frozenPitchDeg;
+    private double _frozenRollDeg;
+    private int _cachedWarnMask = int.MinValue;
+    private string _cachedWarnText = "";
 
     public override void _Ready()
     {
@@ -33,7 +42,13 @@ public sealed partial class CockpitPanel : Control
         Size = GetViewportRect().Size;
     }
 
-    public void Bind(AircraftSimulator sim) => _sim = sim;
+    public void Bind(AircraftSimulator sim)
+    {
+        _sim = sim;
+        _hasValidSnapshot = false;
+        _cachedWarnMask = int.MinValue;
+        _cachedWarnText = "";
+    }
 
     public void ApplyAccessibility(ColorVisionMode mode, bool highContrast)
     {
@@ -48,6 +63,7 @@ public sealed partial class CockpitPanel : Control
         AccessibilityPalette p = AccessibilityModel.PaletteFor(mode);
         float bgAlpha = (float)AccessibilityModel.ComputeBackdropAlpha(0.65, highContrast);
         _panelColor = UiAccessibility.ToColor(p.PanelBackground, bgAlpha);
+        _warnBarBgColor = new Color(0.04f, 0.05f, 0.06f, highContrast ? 0.97f : 0.92f);
         _dialColor = new Color(0.03f, 0.04f, 0.05f, highContrast ? 0.98f : 0.92f);
         _tickColor = highContrast ? new Color(0.92f, 0.95f, 0.92f) : UiAccessibility.ToColor(p.TextMuted, 0.92f);
         _needleColor = UiAccessibility.ToColor(p.TargetReticle);
@@ -91,16 +107,46 @@ public sealed partial class CockpitPanel : Control
         double pitchDeg = Math.Asin(Math.Clamp(forward.Y, -1.0f, 1.0f)) * 57.2957795;
         double rollDeg = Math.Atan2(-right.Y, basis.Y.Y) * 57.2957795;
 
+        AirframeDamageState af = _sim.AirframeDamage;
+        bool instFailed = af.IsEquipmentFailed(EquipmentFailureFlags.Instruments);
         double speedMph = _sim.Telemetry.SpeedMs * 2.23693629;
         double altitudeFt = _sim.State.AltitudeMeters * 3.2808399;
+        double altModFt = (_sim.State.AltitudeMeters % 1000.0) * 3.2808399;
+
+        if (instFailed)
+        {
+            if (!_hasValidSnapshot)
+            {
+                _hasValidSnapshot = true;
+                _frozenSpeedMph = speedMph;
+                _frozenAltitudeFt = altitudeFt;
+                _frozenAltModFt = altModFt;
+                _frozenPitchDeg = pitchDeg;
+                _frozenRollDeg = rollDeg;
+            }
+            speedMph = _frozenSpeedMph;
+            altitudeFt = _frozenAltitudeFt;
+            altModFt = _frozenAltModFt;
+            pitchDeg = _frozenPitchDeg;
+            rollDeg = _frozenRollDeg;
+        }
+        else
+        {
+            _hasValidSnapshot = true;
+            _frozenSpeedMph = speedMph;
+            _frozenAltitudeFt = altitudeFt;
+            _frozenAltModFt = altModFt;
+            _frozenPitchDeg = pitchDeg;
+            _frozenRollDeg = rollDeg;
+        }
 
         DrawDial(origin + new Vector2(120, 96), 62, speedMph, 400, "MPH", 40, "AIRSPEED");
         DrawAttitude(origin + new Vector2(width * 0.5f, 96), 64, pitchDeg, rollDeg);
         DrawDial(origin + new Vector2(width - 92, 96), 62,
-            (_sim.State.AltitudeMeters % 1000.0) * 3.2808399, 1000, "FT", 100, "ALTITUDE");
+            altModFt, 1000, "FT", 100, "ALTITUDE");
 
         DrawString(_font, origin + new Vector2(220, 44),
-            $"{altitudeFt,7:0} ft", HorizontalAlignment.Left, -1, 16, _textColor);
+            $"{altitudeFt,7:0} ft", HorizontalAlignment.Left, -1, 16, instFailed ? _warnColor : _textColor);
         DrawString(_font, origin + new Vector2(220, 66),
             $"{_sim.EngineRpm,5:0} RPM", HorizontalAlignment.Left, -1, 14, _textColor);
         DrawString(_font, origin + new Vector2(220, 84),
@@ -142,6 +188,60 @@ public sealed partial class CockpitPanel : Control
 
         DrawString(_font, origin + new Vector2(18, height - 12),
             $"{rangeAlive}/{rangeTotal} targets", HorizontalAlignment.Left, -1, 13, _textColor);
+
+        int warnMask = BuildWarnMask(_sim, af);
+        if (warnMask != _cachedWarnMask)
+        {
+            _cachedWarnMask = warnMask;
+            _cachedWarnText = FormatWarnLine(warnMask);
+        }
+        if (_cachedWarnText.Length > 0)
+        {
+            DrawRect(new Rect2(origin.X, origin.Y - 22.0f, width, 20.0f), _warnBarBgColor);
+            DrawRect(new Rect2(origin.X + 0.5f, origin.Y - 21.5f, width - 1.0f, 19.0f), _warnColor, filled: false, width: 1.0f);
+            DrawString(_font, origin + new Vector2(10.0f, -8.0f), _cachedWarnText,
+                HorizontalAlignment.Center, width - 20.0f, 11, _warnColor);
+        }
+    }
+
+    private static int BuildWarnMask(AircraftSimulator sim, AirframeDamageState af)
+    {
+        int m = 0;
+        if (af.IsEquipmentFailed(EquipmentFailureFlags.Instruments)) m |= 1 << 0;
+        if (af.IsEquipmentFailed(EquipmentFailureFlags.Electrical)) m |= 1 << 1;
+        if (af.IsEquipmentFailed(EquipmentFailureFlags.Hydraulics)) m |= 1 << 2;
+        if (af.IsEquipmentFailed(EquipmentFailureFlags.Radio)) m |= 1 << 3;
+        if ((af.EquipmentFailures & (EquipmentFailureFlags.GunsLeft | EquipmentFailureFlags.GunsRight | EquipmentFailureFlags.GunsNose)) != 0) m |= 1 << 4;
+        if (af.IsEquipmentFailed(EquipmentFailureFlags.ControlCables)) m |= 1 << 5;
+        if (af.IsEquipmentFailed(EquipmentFailureFlags.EngineControls)) m |= 1 << 6;
+        if (af.IsEquipmentFailed(EquipmentFailureFlags.FuelTransfer)) m |= 1 << 7;
+        for (int e = 0; e < sim.EngineCount; e++)
+        {
+            if (af.EngineFireIntensity(e) > 0.05) m |= 1 << 8;
+        }
+        if (sim.Damage.Fire > 0.15 || af.ZoneFire(0) > 0.05 || af.ZoneFire(1) > 0.05 || af.ZoneFire(2) > 0.05) m |= 1 << 9;
+        double leak = af.IsIntact
+            ? (sim.State.FuelKg > 0.0 ? sim.Damage.FuelLeakKgPerSecond : 0.0)
+            : af.EffectiveFuelLeakKgPerSecond(sim.State.FuelKg);
+        if (leak > 0.0) m |= 1 << 10;
+        if (sim.State.FuelKg <= 0.001) m |= 1 << 11;
+        return m;
+    }
+
+    private static string FormatWarnLine(int mask)
+    {
+        if (mask == 0) return "";
+        var parts = new System.Text.StringBuilder(96);
+        void AddLabel(string label) { if (parts.Length > 0) parts.Append("   "); parts.Append(label); }
+        void Add(int bit, string label) { if ((mask & (1 << bit)) != 0) AddLabel(label); }
+        int fire = (mask >> 8) & 3;
+        if (fire == 3) AddLabel("ENG/FUEL FIRE");
+        else if (fire == 1) AddLabel("ENG FIRE");
+        else if (fire == 2) AddLabel("FIRE");
+        Add(10, "FUEL LEAK"); Add(11, "FUEL EMPTY");
+        Add(0, "INST FAIL"); Add(1, "ELEC FAIL"); Add(2, "HYD FAIL"); Add(3, "RADIO OUT");
+        Add(4, "GUNS JAM"); Add(5, "CABLE DMG"); Add(6, "ENG CONTROLS"); Add(7, "FUEL XFER");
+        return parts.ToString();
     }
 
     private void DrawDial(

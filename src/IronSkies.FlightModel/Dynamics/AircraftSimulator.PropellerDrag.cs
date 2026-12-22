@@ -15,8 +15,14 @@ public sealed partial class AircraftSimulator
     /// propeller windmills and feathering reduces that; a throttled engine brakes (spec 0070).
     /// </summary>
     private static double PropellerDragN(
-        IEngineModel engine, EngineDefinition config, double axialSpeed, in AtmosphereSample atm)
+        IEngineModel engine, EngineDefinition config, double axialSpeed, in AtmosphereSample atm,
+        bool propellerDetached = false)
     {
+        if (propellerDetached)
+        {
+            return 0.0;
+        }
+
         if (!engine.Seized && !engine.Feathered)
         {
             return engine.IdlingPropellerDragN(axialSpeed, atm);

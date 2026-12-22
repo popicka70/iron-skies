@@ -168,7 +168,7 @@ public partial class Main : Node3D
             }
             Transform3D wingmanXform = EvaluateAiTransform(in wingman.Pose, wingman.Sim);
             wingman.Visual.GlobalTransform = wingmanXform;
-            wingman.Visual.UpdateFrom(wingman.Sim, delta, relativeHumidity: relHumidity);
+            wingman.Visual.UpdateFrom(wingman.Sim, delta, damageTarget: wingman.Target, relativeHumidity: relHumidity);
             _fleetContrails?.UpdateAircraft(wingman.Sim, wingman.Visual, _renderOrigin, wingmanXform);
             wingman.Visual.Visible = !wingman.Sim.Destroyed
                 || wingman.Sim.State.Position.Z > _heightmap.HeightAt(
@@ -249,6 +249,10 @@ public partial class Main : Node3D
         if (_detonationShowcaseDir is not null || _detonationBench)
         {
             UpdateDetonationShowcase();
+        }
+        if (_damageShowcaseDir is not null)
+        {
+            UpdateDamageShowcase();
         }
 
         UpdateAudioFromScene(delta);
@@ -808,7 +812,7 @@ public partial class Main : Node3D
         if (_takeoffTest || _missionTest || _strikeTest || _formationTest || _gunnerTest
             || _destructionTest || _bridgeDamTest || _bridgeDamVisualProof || _warmupTest || _benchmarkMode || _perfBox
             || _replaying || _structuresTest || _forestsTest || _traversalTest
-            || _damageTest || _mapEditorMode)
+            || _damageTest || _damageShowcaseDir is not null || _mapEditorMode)
         {
             _flakFx.HideAll();
             return;

@@ -226,7 +226,8 @@
         3.05,
         -0.19,
         -0.58
-      ]
+      ],
+      "beltId": "lw-mg131-mix"
     },
     {
       "name": "MG 131 (right cowl, synchronised)",
@@ -241,7 +242,8 @@
         3.05,
         0.19,
         -0.58
-      ]
+      ],
+      "beltId": "lw-mg131-mix"
     },
     {
       "name": "MG 151/20 (inner left, synchronised)",
@@ -256,7 +258,8 @@
         2.05,
         -1.15,
         0.3
-      ]
+      ],
+      "beltId": "lw-mg151-mgeschoss"
     },
     {
       "name": "MG 151/20 (inner right, synchronised)",
@@ -271,7 +274,8 @@
         2.05,
         1.15,
         0.3
-      ]
+      ],
+      "beltId": "lw-mg151-mgeschoss"
     },
     {
       "name": "MG 151/20 (outer left)",
@@ -286,7 +290,8 @@
         1.93,
         -2.55,
         0.34
-      ]
+      ],
+      "beltId": "lw-mg151-mgeschoss"
     },
     {
       "name": "MG 151/20 (outer right)",
@@ -301,7 +306,8 @@
         1.93,
         2.55,
         0.34
-      ]
+      ],
+      "beltId": "lw-mg151-mgeschoss"
     }
   ],
   "structuralHealth": 1100.0,

@@ -142,25 +142,77 @@ public sealed partial class AircraftVisual : Node3D
         Basis blade2Basis = new(SpitfirePropBladeAxes[2], propPitchRad);
         Basis blade3Basis = new(SpitfirePropBladeAxes[3], propPitchRad);
 
+        bool anyDmg = _cachedDamageState is { IsIntact: false };
+        bool ailLVis = true, ailRVis = true, elevLVis = true, elevRVis = true, rudVis = true, flapLVis = true, flapRVis = true;
+        bool gearLVis = true, gearRVis = true, gearTVis = gear.TailWheelVisible;
+        if (anyDmg)
+        {
+            if (IsSurfaceDamaged(AirframePartId.AileronL))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.AileronL, aileron, SpitfireExteriorMotionModel.AileronUpMaxDeg, 5.0f);
+                ailLVis = st.Visible;
+                aileronLBasis = new(SpitfireAileronLeftAxis, Mathf.DegToRad(st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.AileronR))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.AileronR, aileron, SpitfireExteriorMotionModel.AileronUpMaxDeg, 5.0f);
+                ailRVis = st.Visible;
+                aileronRBasis = new(SpitfireAileronRightAxis, Mathf.DegToRad(-st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.ElevatorL))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.ElevatorL, elevator, SpitfireExteriorMotionModel.ElevatorUpMaxDeg, 10.0f);
+                elevLVis = st.Visible;
+                elevatorLBasis = new(SpitfireElevatorLeftAxis, Mathf.DegToRad(-st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.ElevatorR))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.ElevatorR, elevator, SpitfireExteriorMotionModel.ElevatorUpMaxDeg, 10.0f);
+                elevRVis = st.Visible;
+                elevatorRBasis = new(SpitfireElevatorRightAxis, Mathf.DegToRad(-st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.Rudder))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.Rudder, rudder, SpitfireExteriorMotionModel.RudderMaxDeg, 0.0f);
+                rudVis = st.Visible;
+                rudderBasis = new(SpitfireRudderAxis, Mathf.DegToRad(st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.FlapL))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.FlapL, flapPosition, SpitfireExteriorMotionModel.SplitFlapMaxDeg, 8.0f);
+                flapLVis = st.Visible;
+                flapLBasis = new(SpitfireFlapLeftAxis, Mathf.DegToRad(st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.FlapR))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.FlapR, flapPosition, SpitfireExteriorMotionModel.SplitFlapMaxDeg, 8.0f);
+                flapRVis = st.Visible;
+                flapRBasis = new(SpitfireFlapRightAxis, Mathf.DegToRad(st.DeflectionDeg));
+            }
+            gearLVis = !IsDamagePartDetached(AirframePartId.GearMainL);
+            gearRVis = !IsDamagePartDetached(AirframePartId.GearMainR);
+            gearTVis = gear.TailWheelVisible && !IsDamagePartDetached(AirframePartId.GearTailOrNose);
+        }
+
         for (int i = 0; i < _spitfireExteriorRigs.Count; i++)
         {
             SpitfireExteriorRig rig = _spitfireExteriorRigs[i];
-            if (rig.AileronL is not null) rig.AileronL.Basis = aileronLBasis;
-            if (rig.AileronR is not null) rig.AileronR.Basis = aileronRBasis;
-            if (rig.ElevatorL is not null) rig.ElevatorL.Basis = elevatorLBasis;
-            if (rig.ElevatorR is not null) rig.ElevatorR.Basis = elevatorRBasis;
-            if (rig.Rudder is not null) rig.Rudder.Basis = rudderBasis;
-            if (rig.FlapL is not null) rig.FlapL.Basis = flapLBasis;
-            if (rig.FlapR is not null) rig.FlapR.Basis = flapRBasis;
+            if (rig.AileronL is not null) { rig.AileronL.Visible = ailLVis; if (ailLVis) rig.AileronL.Basis = aileronLBasis; }
+            if (rig.AileronR is not null) { rig.AileronR.Visible = ailRVis; if (ailRVis) rig.AileronR.Basis = aileronRBasis; }
+            if (rig.ElevatorL is not null) { rig.ElevatorL.Visible = elevLVis; if (elevLVis) rig.ElevatorL.Basis = elevatorLBasis; }
+            if (rig.ElevatorR is not null) { rig.ElevatorR.Visible = elevRVis; if (elevRVis) rig.ElevatorR.Basis = elevatorRBasis; }
+            if (rig.Rudder is not null) { rig.Rudder.Visible = rudVis; if (rudVis) rig.Rudder.Basis = rudderBasis; }
+            if (rig.FlapL is not null) { rig.FlapL.Visible = flapLVis; if (flapLVis) rig.FlapL.Basis = flapLBasis; }
+            if (rig.FlapR is not null) { rig.FlapR.Visible = flapRVis; if (flapRVis) rig.FlapR.Basis = flapRBasis; }
             if (rig.GearMainL is not null)
             {
-                rig.GearMainL.Visible = true;
-                rig.GearMainL.Basis = gearLBasis;
+                rig.GearMainL.Visible = gearLVis;
+                if (gearLVis) rig.GearMainL.Basis = gearLBasis;
             }
             if (rig.GearMainR is not null)
             {
-                rig.GearMainR.Visible = true;
-                rig.GearMainR.Basis = gearRBasis;
+                rig.GearMainR.Visible = gearRVis;
+                if (gearRVis) rig.GearMainR.Basis = gearRBasis;
             }
             if (rig.GearOleoL is not null) rig.GearOleoL.Position = rig.GearOleoLRest + oleoLOffset;
             if (rig.GearOleoR is not null) rig.GearOleoR.Position = rig.GearOleoRRest + oleoROffset;
@@ -173,8 +225,8 @@ public sealed partial class AircraftVisual : Node3D
             if (rig.PropBlade3 is not null) rig.PropBlade3.Basis = blade3Basis;
             if (rig.GearTail is not null)
             {
-                rig.GearTail.Visible = gear.TailWheelVisible;
-                rig.GearTail.Scale = Vector3.One;
+                rig.GearTail.Visible = gearTVis;
+                if (gearTVis) rig.GearTail.Scale = Vector3.One;
             }
             if (rig.CanopyHood is not null)
             {
@@ -425,26 +477,80 @@ public sealed partial class AircraftVisual : Node3D
         Vector3 wheelThirdPivot = ToGodotVec(_fleetKinematics.ThirdWheel.LocalCenter);
         Vector3 canopyOffset = new(0.0f, 0.0f, canopyOffsetM);
 
+        bool anyFleetDmg = _cachedDamageState is { IsIntact: false };
+        bool fAilLVis = true, fAilRVis = true, fElevLVis = true, fElevRVis = true, fRudVis = true, fFlapLVis = true, fFlapRVis = true;
+        bool fDragLVis = true, fDragRVis = true;
+        if (anyFleetDmg)
+        {
+            if (IsSurfaceDamaged(AirframePartId.AileronL))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.AileronL, aileron, _fleetKinematics.AileronUpDeg, 5.0f);
+                fAilLVis = st.Visible;
+                aileronLRot = new(ToGodotVec(_fleetKinematics.AileronLeft.Axis), Mathf.DegToRad(st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.AileronR))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.AileronR, aileron, _fleetKinematics.AileronUpDeg, 5.0f);
+                fAilRVis = st.Visible;
+                aileronRRot = new(ToGodotVec(_fleetKinematics.AileronRight.Axis), Mathf.DegToRad(-st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.ElevatorL))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.ElevatorL, elevator, _fleetKinematics.ElevatorUpDeg, 10.0f);
+                fElevLVis = st.Visible;
+                elevatorLRot = new(ToGodotVec(_fleetKinematics.ElevatorLeft.Axis), Mathf.DegToRad(-st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.ElevatorR))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.ElevatorR, elevator, _fleetKinematics.ElevatorUpDeg, 10.0f);
+                fElevRVis = st.Visible;
+                elevatorRRot = new(ToGodotVec(_fleetKinematics.ElevatorRight.Axis), Mathf.DegToRad(-st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.Rudder))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.Rudder, rudder, _fleetKinematics.RudderMaxDeg, 0.0f);
+                fRudVis = st.Visible;
+                float dRudRad = Mathf.DegToRad(st.DeflectionDeg);
+                rudderLRot = new(ToGodotVec(_fleetKinematics.RudderLeftOrSingle.Axis), dRudRad);
+                if (_fleetKinematics.HasTwinRudder) rudderRRot = new(ToGodotVec(_fleetKinematics.RudderRight.Axis), dRudRad);
+            }
+            if (IsSurfaceDamaged(AirframePartId.FlapL))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.FlapL, flapPosition, _fleetKinematics.FlapMaxDeg, 8.0f);
+                fFlapLVis = st.Visible;
+                flapLRot = new(ToGodotVec(_fleetKinematics.FlapLeft.Axis), Mathf.DegToRad(st.DeflectionDeg));
+            }
+            if (IsSurfaceDamaged(AirframePartId.FlapR))
+            {
+                var st = EvalSurfaceVisual(AirframePartId.FlapR, flapPosition, _fleetKinematics.FlapMaxDeg, 8.0f);
+                fFlapRVis = st.Visible;
+                flapRRot = new(ToGodotVec(_fleetKinematics.FlapRight.Axis), Mathf.DegToRad(st.DeflectionDeg));
+            }
+            fDragLVis = !IsDamagePartDetached(AirframePartId.WingOuterL);
+            fDragRVis = !IsDamagePartDetached(AirframePartId.WingOuterR);
+        }
+
         for (int i = 0; i < _fleetControlRigs.Count; i++)
         {
             FleetControlRig rig = _fleetControlRigs[i];
-            ApplyPivotRotation(rig.AileronL, in aileronLRot, in aileronLPivot);
-            ApplyPivotRotation(rig.AileronR, in aileronRRot, in aileronRPivot);
-            ApplyPivotRotation(rig.ElevatorL, in elevatorLRot, in elevatorLPivot);
-            ApplyPivotRotation(rig.ElevatorR, in elevatorRRot, in elevatorRPivot);
-            ApplyPivotRotation(rig.RudderLeftOrSingle, in rudderLRot, in rudderLPivot);
-            if (_fleetKinematics.HasTwinRudder)
+            if (rig.AileronL.Node is not null) { rig.AileronL.Node.Visible = fAilLVis; if (fAilLVis) ApplyPivotRotation(rig.AileronL, in aileronLRot, in aileronLPivot); }
+            if (rig.AileronR.Node is not null) { rig.AileronR.Node.Visible = fAilRVis; if (fAilRVis) ApplyPivotRotation(rig.AileronR, in aileronRRot, in aileronRPivot); }
+            if (rig.ElevatorL.Node is not null) { rig.ElevatorL.Node.Visible = fElevLVis; if (fElevLVis) ApplyPivotRotation(rig.ElevatorL, in elevatorLRot, in elevatorLPivot); }
+            if (rig.ElevatorR.Node is not null) { rig.ElevatorR.Node.Visible = fElevRVis; if (fElevRVis) ApplyPivotRotation(rig.ElevatorR, in elevatorRRot, in elevatorRPivot); }
+            if (rig.RudderLeftOrSingle.Node is not null) { rig.RudderLeftOrSingle.Node.Visible = fRudVis; if (fRudVis) ApplyPivotRotation(rig.RudderLeftOrSingle, in rudderLRot, in rudderLPivot); }
+            if (_fleetKinematics.HasTwinRudder && rig.RudderRight.Node is not null)
             {
-                ApplyPivotRotation(rig.RudderRight, in rudderRRot, in rudderRPivot);
+                rig.RudderRight.Node.Visible = fRudVis;
+                if (fRudVis) ApplyPivotRotation(rig.RudderRight, in rudderRRot, in rudderRPivot);
             }
-            ApplyPivotRotation(rig.FlapL, in flapLRot, in flapLPivot);
-            ApplyPivotRotation(rig.FlapR, in flapRRot, in flapRPivot);
+            if (rig.FlapL.Node is not null) { rig.FlapL.Node.Visible = fFlapLVis; if (fFlapLVis) ApplyPivotRotation(rig.FlapL, in flapLRot, in flapLPivot); }
+            if (rig.FlapR.Node is not null) { rig.FlapR.Node.Visible = fFlapRVis; if (fFlapRVis) ApplyPivotRotation(rig.FlapR, in flapRRot, in flapRPivot); }
             if (_fleetKinematics.DragRudders.HasDragRudders)
             {
-                ApplyPivotRotation(rig.DragRudderUpperL, in dragUpperLRot, in dragUpperLPivot);
-                ApplyPivotRotation(rig.DragRudderLowerL, in dragLowerLRot, in dragLowerLPivot);
-                ApplyPivotRotation(rig.DragRudderUpperR, in dragUpperRRot, in dragUpperRPivot);
-                ApplyPivotRotation(rig.DragRudderLowerR, in dragLowerRRot, in dragLowerRPivot);
+                if (rig.DragRudderUpperL.Node is not null) { rig.DragRudderUpperL.Node.Visible = fDragLVis; if (fDragLVis) ApplyPivotRotation(rig.DragRudderUpperL, in dragUpperLRot, in dragUpperLPivot); }
+                if (rig.DragRudderLowerL.Node is not null) { rig.DragRudderLowerL.Node.Visible = fDragLVis; if (fDragLVis) ApplyPivotRotation(rig.DragRudderLowerL, in dragLowerLRot, in dragLowerLPivot); }
+                if (rig.DragRudderUpperR.Node is not null) { rig.DragRudderUpperR.Node.Visible = fDragRVis; if (fDragRVis) ApplyPivotRotation(rig.DragRudderUpperR, in dragUpperRRot, in dragUpperRPivot); }
+                if (rig.DragRudderLowerR.Node is not null) { rig.DragRudderLowerR.Node.Visible = fDragRVis; if (fDragRVis) ApplyPivotRotation(rig.DragRudderLowerR, in dragLowerRRot, in dragLowerRPivot); }
             }
             if (_fleetKinematics.Radiator.HasRadiator)
             {

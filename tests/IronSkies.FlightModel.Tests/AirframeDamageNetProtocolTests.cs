@@ -15,6 +15,9 @@ public sealed class AirframeDamageNetProtocolTests
         serverState.DamageEngineFluid(1, coolantLeakRate: 0.25, oilLeakRate: 0.15);
         serverState.PunctureTank(2, holeAreaCm2: 9.0, selfSealing: false, incendiary: true, ref rng);
         serverState.IgniteZone(2, 0.8);
+        serverState.IgniteEngine(1, 0.65);
+        serverState.FailEquipment(
+            EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Hydraulics | EquipmentFailureFlags.GunsLeft);
         serverState.JamPart(AirframePartId.AileronR, 0.4);
         serverState.DetachPart(AirframePartId.WingOuterL);
         serverState.SetOverstress(0.75);
@@ -22,7 +25,7 @@ public sealed class AirframeDamageNetProtocolTests
         NetProtocol.NetAirframeDamage tx = NetProtocol.NetAirframeDamage.PopulateFrom(7, serverState);
         byte[] packet = NetProtocol.EncodeAirframeDamage(tx);
 
-        Assert.Equal(42, packet.Length);
+        Assert.Equal(44, packet.Length);
         Assert.True(packet.Length <= 45);
         Assert.Equal(NetProtocol.TypeAirframeDamage, packet[0]);
 
@@ -33,6 +36,7 @@ public sealed class AirframeDamageNetProtocolTests
         Assert.Equal(serverState.JammedMask, rx.JammedMask);
         Assert.Equal(serverState.FreeFloatingMask, rx.FreeFloatingMask);
         Assert.Equal(serverState.BurningMask, rx.BurningMask);
+        Assert.Equal((ushort)serverState.EquipmentFailures, rx.EquipmentFailureMask);
 
         var clientState = new AirframeDamageState(engineCount: 4);
         rx.ApplyTo(clientState);
@@ -41,6 +45,13 @@ public sealed class AirframeDamageNetProtocolTests
         Assert.True(clientState.IsDetached(AirframePartId.AileronL));
         Assert.True(clientState.IsJammed(AirframePartId.AileronR));
         Assert.Equal(serverState.BurningMask, clientState.BurningMask);
+        Assert.True((clientState.BurningMask & (1u << (3 + 1))) != 0u);
+        Assert.True((clientState.BurningMask & (1u << (8 + 2))) != 0u);
+        Assert.True(clientState.EngineFireIntensity(1) >= 0.5);
+        Assert.Equal(serverState.EquipmentFailures, clientState.EquipmentFailures);
+        Assert.True(clientState.IsEquipmentFailed(EquipmentFailureFlags.Electrical));
+        Assert.True(clientState.IsEquipmentFailed(EquipmentFailureFlags.Hydraulics));
+        Assert.True(clientState.IsEquipmentFailed(EquipmentFailureFlags.GunsLeft));
         Assert.InRange(clientState.GetIntegrity(AirframePartId.Engine1), 0.48, 0.62);
         Assert.InRange(clientState.OverstressFraction, 0.70, 0.80);
     }

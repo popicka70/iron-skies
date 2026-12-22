@@ -4,7 +4,7 @@
     {
       "name": "nose",
       "pivot": [8.65, 0.0, -0.35],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 600, "damage": 2, "dispersion": 0.005, "projectileMass": 0.0113 },
+      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 600, "damage": 2, "dispersion": 0.005, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
       "count": 2,
       "azimuth": [-75, 75],
       "elevation": [-40, 45],
@@ -18,7 +18,7 @@
     {
       "name": "tail",
       "pivot": [-8.65, 0.0, -0.15],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 1000, "damage": 2, "dispersion": 0.0045, "projectileMass": 0.0113 },
+      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 1000, "damage": 2, "dispersion": 0.0045, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
       "count": 4,
       "azimuth": [105, 255],
       "elevation": [-40, 50],
@@ -32,7 +32,7 @@
     {
       "name": "beam_left",
       "pivot": [-2.10, -0.82, -0.45],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 500, "damage": 2, "dispersion": 0.007, "projectileMass": 0.0113 },
+      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 500, "damage": 2, "dispersion": 0.007, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
       "count": 1,
       "azimuth": [-135, -45],
       "elevation": [-25, 35],
@@ -46,7 +46,7 @@
     {
       "name": "beam_right",
       "pivot": [-2.10, 0.82, -0.45],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 500, "damage": 2, "dispersion": 0.007, "projectileMass": 0.0113 },
+      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 500, "damage": 2, "dispersion": 0.007, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
       "count": 1,
       "azimuth": [45, 135],
       "elevation": [-25, 35],

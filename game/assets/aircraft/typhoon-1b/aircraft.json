@@ -243,7 +243,8 @@
         2.71,
         -2.45,
         0.75
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     },
     {
       "muzzleVelocity": 840,
@@ -258,7 +259,8 @@
         2.71,
         2.45,
         0.75
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     },
     {
       "muzzleVelocity": 840,
@@ -273,7 +275,8 @@
         2.66,
         -3.05,
         0.69
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     },
     {
       "muzzleVelocity": 840,
@@ -288,7 +291,8 @@
         2.66,
         3.05,
         0.69
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     }
   ],
   "structuralHealth": 1200.0,

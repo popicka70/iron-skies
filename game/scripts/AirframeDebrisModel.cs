@@ -131,8 +131,7 @@ public sealed class AirframeDebrisModel
                 p.Velocity *= (speed - drop) / speed;
             }
 
-            // ENU gravity (-Z is down for flat theatre, altitude Z down; note Iron Skies flat Z is up +Z!).
-            // Wait: in Iron Skies flat terrain ENU, HeightAt is altitude and Z is UP, so gravity is -Z!
+            // Flat-screen Iron Skies ENU terrain uses +Z up, so gravity acts along -Z.
             p.Velocity = new Vec3(p.Velocity.X, p.Velocity.Y, p.Velocity.Z - 9.80665 * dt);
             p.Position += p.Velocity * dt;
             p.Orientation = Quat.Integrate(p.Orientation, p.AngularVelBody, dt);
@@ -168,20 +167,28 @@ public sealed class AirframeDebrisModel
 
     private static (Vec3 offset, Vec3 halfExtents, double sideBias) ApproxPartGeometry(AirframePartId part) => part switch
     {
-        AirframePartId.WingInnerL => (new Vec3(0.0, -2.0, 0.0), new Vec3(0.85, 1.40, 0.14), -1.0),
-        AirframePartId.WingInnerR => (new Vec3(0.0, 2.0, 0.0), new Vec3(0.85, 1.40, 0.14), 1.0),
-        AirframePartId.WingOuterL => (new Vec3(-0.1, -4.2, -0.05), new Vec3(0.65, 1.30, 0.11), -1.2),
-        AirframePartId.WingOuterR => (new Vec3(-0.1, 4.2, -0.05), new Vec3(0.65, 1.30, 0.11), 1.2),
-        AirframePartId.AileronL => (new Vec3(-0.7, -4.0, -0.05), new Vec3(0.24, 1.00, 0.06), -0.9),
-        AirframePartId.AileronR => (new Vec3(-0.7, 4.0, -0.05), new Vec3(0.24, 1.00, 0.06), 0.9),
-        AirframePartId.FlapL => (new Vec3(-0.7, -2.0, 0.05), new Vec3(0.25, 0.95, 0.06), -0.6),
-        AirframePartId.FlapR => (new Vec3(-0.7, 2.0, 0.05), new Vec3(0.25, 0.95, 0.06), 0.6),
-        AirframePartId.TailplaneL => (new Vec3(-4.2, -0.8, 0.2), new Vec3(0.45, 0.70, 0.07), -0.7),
-        AirframePartId.TailplaneR => (new Vec3(-4.2, 0.8, 0.2), new Vec3(0.45, 0.70, 0.07), 0.7),
-        AirframePartId.Fin => (new Vec3(-4.2, 0.0, 0.7), new Vec3(0.55, 0.08, 0.55), 0.2),
-        AirframePartId.Rudder => (new Vec3(-4.6, 0.0, 0.7), new Vec3(0.26, 0.07, 0.50), -0.2),
-        AirframePartId.GearMainL => (new Vec3(0.3, -1.1, -0.7), new Vec3(0.25, 0.22, 0.45), -0.5),
-        AirframePartId.GearMainR => (new Vec3(0.3, 1.1, -0.7), new Vec3(0.25, 0.22, 0.45), 0.5),
-        _ => (Vec3.Zero, new Vec3(0.45, 0.35, 0.14), 0.0),
+        AirframePartId.FuselageRear => (new Vec3(-3.1, 0.0, 0.10), new Vec3(1.55, 0.36, 0.42), 0.0),
+        AirframePartId.WingInnerL => (new Vec3(0.0, -1.75, 0.0), new Vec3(0.95, 1.35, 0.065), -1.0),
+        AirframePartId.WingInnerR => (new Vec3(0.0, 1.75, 0.0), new Vec3(0.95, 1.35, 0.065), 1.0),
+        AirframePartId.WingOuterL => (new Vec3(-0.1, -4.15, -0.05), new Vec3(0.68, 1.55, 0.05), -1.2),
+        AirframePartId.WingOuterR => (new Vec3(-0.1, 4.15, -0.05), new Vec3(0.68, 1.55, 0.05), 1.2),
+        AirframePartId.AileronL => (new Vec3(-0.75, -4.0, -0.05), new Vec3(0.22, 1.15, 0.03), -0.9),
+        AirframePartId.AileronR => (new Vec3(-0.75, 4.0, -0.05), new Vec3(0.22, 1.15, 0.03), 0.9),
+        AirframePartId.FlapL => (new Vec3(-0.75, -1.9, 0.05), new Vec3(0.26, 1.05, 0.032), -0.6),
+        AirframePartId.FlapR => (new Vec3(-0.75, 1.9, 0.05), new Vec3(0.26, 1.05, 0.032), 0.6),
+        AirframePartId.TailplaneL => (new Vec3(-4.2, -0.9, 0.2), new Vec3(0.48, 0.85, 0.038), -0.7),
+        AirframePartId.TailplaneR => (new Vec3(-4.2, 0.9, 0.2), new Vec3(0.48, 0.85, 0.038), 0.7),
+        AirframePartId.ElevatorL => (new Vec3(-4.65, -0.9, 0.2), new Vec3(0.20, 0.78, 0.03), -0.7),
+        AirframePartId.ElevatorR => (new Vec3(-4.65, 0.9, 0.2), new Vec3(0.20, 0.78, 0.03), 0.7),
+        AirframePartId.Fin => (new Vec3(-4.2, 0.0, 0.7), new Vec3(0.58, 0.038, 0.65), 0.2),
+        AirframePartId.Rudder => (new Vec3(-4.65, 0.0, 0.7), new Vec3(0.28, 0.032, 0.58), -0.2),
+        AirframePartId.GearMainL => (new Vec3(0.3, -1.1, -0.7), new Vec3(0.18, 0.16, 0.52), -0.5),
+        AirframePartId.GearMainR => (new Vec3(0.3, 1.1, -0.7), new Vec3(0.18, 0.16, 0.52), 0.5),
+        AirframePartId.GearTailOrNose => (new Vec3(-4.1, 0.0, -0.2), new Vec3(0.14, 0.10, 0.28), 0.0),
+        AirframePartId.Propeller0 => (new Vec3(2.9, 0.0, 0.0), new Vec3(0.09, 1.15, 0.12), -0.4),
+        AirframePartId.Propeller1 => (new Vec3(1.6, -2.5, 0.0), new Vec3(0.09, 1.15, 0.12), -0.8),
+        AirframePartId.Propeller2 => (new Vec3(1.6, 2.5, 0.0), new Vec3(0.09, 1.15, 0.12), 0.8),
+        AirframePartId.Propeller3 => (new Vec3(1.2, 4.8, 0.0), new Vec3(0.09, 1.15, 0.12), 1.0),
+        _ => (Vec3.Zero, new Vec3(0.45, 0.35, 0.05), 0.0),
     };
 }

@@ -74,6 +74,7 @@ ODbL 1.0 and carries the OSM attribution.
 | Cockpit instruments | in-house | Protected (ADR-0015) | no third-party trademarked logos |
 | Music | in-house / CC0 | Protected (ADR-0015) / CC0 | no "epic trailer" library music |
 | Learned AI pilot policies (`game/assets/ai/policies/fighter_v1.ispn`, `fighter_turn.ispn`, `fighter_bnz.ispn`, `fighter_survivor.ispn`) | trained in-house via `tools/ai_training/` (`ISPN` v1 weights) | MIT (`game/assets/ai/policies/LICENSE`) | code-derived behaviour weights per Spec 0036 owner decision (2026-12-13) and ADR-0027 |
+| Fleet battle-damage exterior shader (`game/assets/shaders/airframe_damaged.gdshader`) and fuel-leak mist extension (`game/assets/shaders/spitfire_condensation.gdshader`, `kind == 4`) | in-house original GLSL shader artwork (`spec 0071`, `ADR-0038`) | Protected (ADR-0015) — all rights reserved (`LICENSE-ASSETS.md`) | jagged metal-tear fracture seams, charred soot/ember rims, interior cavity tint, oil streaks, and atomized fuel-leak mist ribbons; paired engine-free pure-math `game/scripts/AirframeDamageVisualModel.cs` is MIT code (`LICENSE`) |
 
 ### Authored landmarks
 
@@ -355,7 +356,7 @@ the earlier CC BY 4.0 notice for original art never reached anyone outside the p
 
 | Artifact | Licence |
 | --- | --- |
-| Source code: `src/`, `game/scripts/`, `tests/`, shaders, scenes, project files, build/CI scripts, and the generic tools (`tools/**` except the generators below) | MIT (`LICENSE`) |
+| Source code: `src/`, `game/scripts/`, `tests/`, shaders (except ADR-0015 protected shaders `spitfire_*.gdshader` and `airframe_damaged.gdshader`), scenes, project files, build/CI scripts, and the generic tools (`tools/**` except the generators below) | MIT (`LICENSE`) |
 | Scripted mission definitions: `game/assets/missions/*.json` (`01-normandy-patrol.json` through `10-rhine-interception.json`, historical WW2 campaign data authored in-house using factual coordinates and existing game IDs) | MIT (`LICENSE`) |
 | Project-original assets: aircraft exteriors and cockpits, landmarks, textures and paint, decals, forest atlases and species data, sounds and engine-sound tables, music, UI art (splash, icon) | **Protected** — all rights reserved (`LICENSE-ASSETS.md`) |
 | Generators of one specific asset: `tools/blender/build_*.py` (except the generic `build_lods.py`), `tools/blender/landmarks/build_*.py`, `tools/textures/gen_*.py` | Like the asset they produce (protected, or CC BY-SA for the exceptions); see `tools/blender/LICENSE`, `tools/textures/LICENSE` |
