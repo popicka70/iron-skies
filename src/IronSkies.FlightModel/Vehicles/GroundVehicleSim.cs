@@ -29,6 +29,13 @@ public struct GroundVehicleInstance
     public double PitchRad;
     public double RollRad;
     public Vec3 WorldPosition;
+    public Vec3 PrevWorldPosition;
+    public double PrevYawRad;
+    public double PrevPitchRad;
+    public double PrevRollRad;
+    public int LastStepSubTick;
+    public int StepPeriodSubTicks;
+    public bool HasStepped;
     public VehicleAlertState AlertState;
     public double ActiveCombatTimerS;
     public VehicleDamageState Damage;
@@ -170,6 +177,10 @@ public sealed class GroundVehicleSim
         };
 
         UpdatePose(ref _vehicles[idx], FlatGround.Instance, null);
+        SnapshotPreviousPose(ref _vehicles[idx]);
+        _vehicles[idx].LastStepSubTick = _subTickCounter;
+        _vehicles[idx].StepPeriodSubTicks = 0;
+        _vehicles[idx].HasStepped = false;
         return idx;
     }
 
@@ -296,11 +307,15 @@ public sealed class GroundVehicleSim
             bool inCombat = v.ActiveCombatTimerS > 0.0;
             if (inCombat && runCombat)
             {
+                SnapshotPreviousPose(ref v);
                 StepVehicle(ref v, CombatSubTicks * SimStepDt, ground, water, segmentedDamage);
+                FinalizeStepPose(ref v, CombatSubTicks);
             }
             else if (!inCombat && runNominal)
             {
+                SnapshotPreviousPose(ref v);
                 StepVehicle(ref v, NominalSubTicks * SimStepDt, ground, water, segmentedDamage);
+                FinalizeStepPose(ref v, NominalSubTicks);
             }
         }
     }
@@ -312,10 +327,90 @@ public sealed class GroundVehicleSim
         {
             if (_vehicles[i].Active)
             {
+                SnapshotPreviousPose(ref _vehicles[i]);
                 StepVehicle(ref _vehicles[i], dtSeconds, ground, water, segmentedDamage);
+                _vehicles[i].StepPeriodSubTicks = 0;
+                _vehicles[i].HasStepped = true;
             }
         }
     }
+
+    /// <summary>
+    /// Zero-allocation render pose interpolation between the previous and latest
+    /// <see cref="StepFrom240Hz"/> simulation steps using the 240 Hz sub-tick counter
+    /// and current frame's <paramref name="subTickFraction"/> in <c>[0, 1)</c>.
+    /// </summary>
+    public void GetInterpolatedPose(
+        int vehicleIndex,
+        double subTickFraction,
+        out Vec3 worldPos,
+        out double yawRad,
+        out double pitchRad,
+        out double rollRad)
+    {
+        ref readonly GroundVehicleInstance v = ref _vehicles[vehicleIndex];
+        double alpha = v.StepPeriodSubTicks > 0
+            ? DeterministicMath.Clamp(
+                ((_subTickCounter - v.LastStepSubTick) + subTickFraction) / v.StepPeriodSubTicks,
+                0.0,
+                1.0)
+            : 1.0;
+
+        if (alpha >= 1.0)
+        {
+            worldPos = v.WorldPosition;
+            yawRad = v.YawRad;
+            pitchRad = v.PitchRad;
+            rollRad = v.RollRad;
+            return;
+        }
+
+        if (alpha <= 0.0)
+        {
+            worldPos = v.PrevWorldPosition;
+            yawRad = v.PrevYawRad;
+            pitchRad = v.PrevPitchRad;
+            rollRad = v.PrevRollRad;
+            return;
+        }
+
+        worldPos = new Vec3(
+            v.PrevWorldPosition.X + (v.WorldPosition.X - v.PrevWorldPosition.X) * alpha,
+            v.PrevWorldPosition.Y + (v.WorldPosition.Y - v.PrevWorldPosition.Y) * alpha,
+            v.PrevWorldPosition.Z + (v.WorldPosition.Z - v.PrevWorldPosition.Z) * alpha);
+        yawRad = LerpAngle(v.PrevYawRad, v.YawRad, alpha);
+        pitchRad = LerpAngle(v.PrevPitchRad, v.PitchRad, alpha);
+        rollRad = LerpAngle(v.PrevRollRad, v.RollRad, alpha);
+    }
+
+    private static void SnapshotPreviousPose(ref GroundVehicleInstance v)
+    {
+        v.PrevWorldPosition = v.WorldPosition;
+        v.PrevYawRad = v.YawRad;
+        v.PrevPitchRad = v.PitchRad;
+        v.PrevRollRad = v.RollRad;
+    }
+
+    private void FinalizeStepPose(ref GroundVehicleInstance v, int periodSubTicks)
+    {
+        if (!v.HasStepped)
+        {
+            v.HasStepped = true;
+            // Spawn initializes against FlatGround (Z = 0); snap initial vertical/attitude jump onto real terrain.
+            if (DeterministicMath.Abs(v.WorldPosition.Z - v.PrevWorldPosition.Z) > 1.0)
+            {
+                v.PrevWorldPosition = new Vec3(v.PrevWorldPosition.X, v.PrevWorldPosition.Y, v.WorldPosition.Z);
+                v.PrevPitchRad = v.PitchRad;
+                v.PrevRollRad = v.RollRad;
+            }
+        }
+
+        v.LastStepSubTick = _subTickCounter;
+        v.StepPeriodSubTicks = periodSubTicks;
+    }
+
+    private static double LerpAngle(double fromRad, double toRad, double alpha) =>
+        WrapAngle(fromRad + WrapAngle(toRad - fromRad) * alpha);
 
     public void DrainHazardEvents(Span<VehicleHazardEvent> destination, out int count)
     {

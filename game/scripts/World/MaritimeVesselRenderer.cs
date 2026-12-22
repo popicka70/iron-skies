@@ -142,7 +142,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
     /// Updates all per-archetype <see cref="MultiMesh"/> transforms relative to the current
     /// <see cref="RenderOrigin"/> cell. Zero heap allocations per frame.
     /// </summary>
-    public void SyncVessels(IReadOnlyList<MaritimeVesselSim> vessels)
+    public void SyncVessels(IReadOnlyList<MaritimeVesselSim> vessels, float interpAlpha = 1.0f)
     {
         if (!_initialized || _renderOrigin is null)
         {
@@ -177,29 +177,34 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             }
 
             MaritimeVesselSpec spec = vessel.Spec;
-            double renderElevM = vessel.ElevationM;
-            double renderPitchDeg = vessel.PitchDeg;
-            if (spec.IsSubmarine && vessel.State == SubmarineState.CrashDiving && vessel.PitchDeg < -0.5)
+            vessel.GetInterpolatedPose(
+                interpAlpha,
+                out double eastM, out double northM, out double elevM, out double depthM,
+                out double headingRad, out double rollDeg, out double pitchDeg);
+
+            double renderElevM = elevM;
+            double renderPitchDeg = pitchDeg;
+            if (spec.IsSubmarine && vessel.State == SubmarineState.CrashDiving && pitchDeg < -0.5)
             {
                 // Ramp visual dive angle smoothly with depth and lower the midships pivot so the stern
                 // and propellers stay in the sea instead of levering dry out of the water like a seesaw.
-                double diveRamp = Math.Clamp(vessel.DepthM / 4.2, 0.22, 1.0);
-                renderPitchDeg = vessel.PitchDeg * diveRamp;
+                double diveRamp = Math.Clamp(depthM / 4.2, 0.22, 1.0);
+                renderPitchDeg = pitchDeg * diveRamp;
                 double pitchSin = Math.Sin(Math.Abs(renderPitchDeg) * (Math.PI / 180.0));
-                double surfaceFactor = Math.Clamp(1.0 - vessel.DepthM / 14.0, 0.0, 1.0);
+                double surfaceFactor = Math.Clamp(1.0 - depthM / 14.0, 0.0, 1.0);
                 renderElevM -= spec.LengthM * 0.26 * pitchSin * surfaceFactor;
             }
 
             ComputeLocalFrame(
-                vessel.EastM, vessel.NorthM, renderElevM,
+                eastM, northM, renderElevM,
                 originEast, originNorth, globeAnchor,
                 out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
 
             // Local tangent frame matches Godot ENU (+X east, +Y up, -Z north) on both flat and --globe worlds.
             var tangentBasis = new Basis(eastAxis, upAxis, -northAxis);
             // Model forward is -Z in Godot; heading 0 is North (-Z), clockwise yaw is -Y.
-            float yawRad = (float)(-vessel.HeadingRad);
-            Basis basis = tangentBasis * ComputeVesselBasis(vessel.HeadingRad, renderPitchDeg, vessel.RollDeg);
+            float yawRad = (float)(-headingRad);
+            Basis basis = tangentBasis * ComputeVesselBasis(headingRad, renderPitchDeg, rollDeg);
             float fire = (float)vessel.Damage.FireIntensity01;
             float flood = (float)vessel.Damage.TotalFlood01;
             float factionTint = spec.Faction switch
@@ -242,7 +247,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
 
             // Embarked naval AAA turret placeholders when surfaced and intact (skip for authored GLB hulls).
             int aaaCount = Math.Min(spec.DeckAaaMountIds.Length, 3);
-            if (!usedAuthoredModel && aaaCount > 0 && vessel.State != SubmarineState.Submerged && vessel.DepthM < 2.0
+            if (!usedAuthoredModel && aaaCount > 0 && vessel.State != SubmarineState.Submerged && depthM < 2.0
                 && vessel.Damage.DeckArmamentIntegrity01 > 0.05 && _turretMesh is not null)
             {
                 for (int t = 0; t < aaaCount && turretCount < MaxActiveVessels * 3; t++)

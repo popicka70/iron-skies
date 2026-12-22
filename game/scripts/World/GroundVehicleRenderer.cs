@@ -107,7 +107,9 @@ public sealed partial class GroundVehicleRenderer : Node3D
         GroundVehicleCatalog catalog,
         RenderOrigin origin,
         double cameraEastM,
-        double cameraNorthM)
+        double cameraNorthM,
+        float dt = 0.05f,
+        double subTickFraction = 0.0)
     {
         if (!_initialized)
         {
@@ -129,7 +131,8 @@ public sealed partial class GroundVehicleRenderer : Node3D
         GlobeRender? globe = Globe ?? origin.Globe;
         GlobeGeodesy.Frame? globeAnchor = globe is { } g ? g.UnitAt(origin.East, origin.North).Basis : null;
 
-        _smokeEmitAccum += 0.05f;
+        float stepDt = Math.Clamp(dt, 0.001f, 0.1f);
+        _smokeEmitAccum += stepDt;
         bool emitSmoke = _smokeEmitAccum >= 0.24f;
         if (emitSmoke) _smokeEmitAccum = 0.0f;
 
@@ -149,16 +152,24 @@ public sealed partial class GroundVehicleRenderer : Node3D
                     _ => 0,
                 };
 
-            double de = v.WorldPosition.X - cameraEastM;
-            double dn = v.WorldPosition.Y - cameraNorthM;
+            sim.GetInterpolatedPose(
+                i,
+                subTickFraction,
+                out IronSkies.FlightModel.Math.Vec3 worldPos,
+                out double yawRad,
+                out double pitchRad,
+                out double rollRad);
+
+            double de = worldPos.X - cameraEastM;
+            double dn = worldPos.Y - cameraNorthM;
             double dist = Math.Sqrt(de * de + dn * dn);
 
             MaritimeVesselRenderer.ComputeLocalFrame(
-                globe, v.WorldPosition.X, v.WorldPosition.Y, v.WorldPosition.Z,
+                globe, worldPos.X, worldPos.Y, worldPos.Z,
                 origin.East, origin.North, globeAnchor,
                 out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
             Basis basis = RailDamageVisual.ComputeTangentBasis(
-                eastAxis, northAxis, upAxis, (float)v.YawRad, (float)v.PitchRad, (float)v.RollRad);
+                eastAxis, northAxis, upAxis, (float)yawRad, (float)pitchRad, (float)rollRad);
             var xf = new Transform3D(basis, pos);
 
             if (emitSmoke && v.Damage.Stage == VehicleDamageStage.Burning)
@@ -244,7 +255,7 @@ public sealed partial class GroundVehicleRenderer : Node3D
             batch.MeshBatch.VisibleInstanceCount = batch.Count;
         }
 
-        UpdateSmokePuffs(0.05f);
+        UpdateSmokePuffs(stepDt);
     }
 
     private void SpawnSmokePuff(Vector3 pos, Vector3 vel, float life, float startScale, float endScale, Color tint)

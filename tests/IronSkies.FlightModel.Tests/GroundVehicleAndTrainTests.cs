@@ -706,4 +706,144 @@ public sealed class GroundVehicleAndTrainTests
         Assert.True(frNamedYards >= 10, $"Expected >= 10 FR named stations, got {frNamedYards}");
         Assert.True(enNamedYards >= 10, $"Expected >= 10 EN named stations, got {enNamedYards}");
     }
+
+    [Fact]
+    public void TrainConsistSim_GetInterpolatedCarPose_IsMonotonicAt60FpsHandlesYawWrapAndCombatTransition()
+    {
+        GroundVehicleCatalog catalog = LoadFullCatalog();
+        RailNetworkGraph multi = BuildMultiEdgeMainlineGraph(edgeCount: 3, edgeLenM: 1000.0);
+        var sim = new TrainConsistSim(catalog, multi);
+
+        int idx = sim.SpawnConsist(
+            301,
+            new[] { 0, 1, 2 },
+            new[] { "br52_kriegslok", "tender_br52", "boxcar_g10" },
+            leadDistanceAlongRouteM: 400.0,
+            initialSpeedMs: 18.0,
+            ground: FlatGround.Instance,
+            seed: 301);
+
+        TrainConsist consist = sim.GetConsist(idx);
+        Vec3 spawnPos = consist.Cars[0].WorldPosition;
+
+        // Zero jump on spawn before any StepFrom240Hz tick.
+        sim.GetInterpolatedCarPose(idx, 0, 0.0, out Vec3 p0, out double y0, out double pt0, out double r0);
+        Assert.Equal(spawnPos.X, p0.X, 9);
+        Assert.Equal(spawnPos.Y, p0.Y, 9);
+        Assert.Equal(consist.Cars[0].YawRad, y0, 9);
+        Assert.Equal(0.0, pt0, 9);
+        Assert.Equal(0.0, r0, 9);
+
+        // Advance to the first nominal 10 Hz step (sub-tick 24), then verify monotonic motion across 12 60-fps frames (4 sub-ticks each).
+        for (int t = 0; t < TrainConsistSim.NominalSubTicks; t++)
+        {
+            sim.StepFrom240Hz(FlatGround.Instance);
+        }
+
+        sim.GetInterpolatedCarPose(idx, 0, 0.0, out Vec3 prevPos, out _, out _, out _);
+        Assert.Equal(spawnPos.X, prevPos.X, 6);
+
+        for (int frame = 1; frame <= 12; frame++)
+        {
+            for (int st = 0; st < 4; st++)
+            {
+                sim.StepFrom240Hz(FlatGround.Instance);
+            }
+
+            sim.GetInterpolatedCarPose(idx, 0, 0.0, out Vec3 curPos, out _, out _, out _);
+            double dx = curPos.X - prevPos.X;
+            Assert.InRange(dx, 0.20, 0.45); // ~18 m/s / 60 fps = 0.30 m/frame
+            prevPos = curPos;
+        }
+
+        // Transition smoothly into 30 Hz combat steps (8 sub-ticks) and check monotonic progress at 60 fps.
+        consist.ActiveCombatTimerS = 10.0;
+        for (int t = 0; t < TrainConsistSim.CombatSubTicks; t++)
+        {
+            sim.StepFrom240Hz(FlatGround.Instance);
+        }
+
+        Assert.Equal(TrainConsistSim.CombatSubTicks, consist.StepPeriodSubTicks);
+        sim.GetInterpolatedCarPose(idx, 0, 0.0, out Vec3 combatStart, out _, out _, out _);
+        for (int st = 0; st < 4; st++)
+        {
+            sim.StepFrom240Hz(FlatGround.Instance);
+        }
+
+        sim.GetInterpolatedCarPose(idx, 0, 0.0, out Vec3 combatMid, out _, out _, out _);
+        Assert.True(combatMid.X > combatStart.X + 0.15);
+
+        // Verify shortest-arc yaw wrap across +-pi (e.g. +3.10 -> -3.10 crosses +pi, not 0).
+        consist.Cars[0].PrevYawRad = DeterministicMath.Pi - 0.04;
+        consist.Cars[0].YawRad = -DeterministicMath.Pi + 0.04;
+        sim.GetInterpolatedCarPose(idx, 0, 0.0, out _, out double wrappedYaw, out _, out _);
+        // Midpoint across +-pi is ~pi (cos ~ -1, |sin| ~ 0), never near 0!
+        Assert.True(DeterministicMath.Cos(wrappedYaw) < -0.99, $"Expected wrapped yaw near +-pi, got {wrappedYaw}");
+
+        // Zero allocations during interpolation queries.
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int k = 0; k < 256; k++)
+            {
+                sim.GetInterpolatedCarPose(idx, 0, 0.5, out _, out _, out _, out _);
+            }
+        });
+        Assert.Equal(0, alloc);
+    }
+
+    [Fact]
+    public void GroundVehicleSim_GetInterpolatedPose_IsMonotonicAt60FpsHandlesYawWrapAndZeroAlloc()
+    {
+        GroundVehicleCatalog catalog = LoadFullCatalog();
+        var edges = new[] { new RoadEdgeSpan(1, 0.0, 0.0, 2000.0, 0.0, 20.0) };
+        var sim = new GroundVehicleSim(catalog, edges);
+        int idx = sim.Spawn(401, "opel_blitz_36", 0, 100.0, 12.0, seed: 401);
+
+        Vec3 spawnPos = sim.GetVehicleRef(idx).WorldPosition;
+        sim.GetInterpolatedPose(idx, 0.0, out Vec3 p0, out double y0, out _, out _);
+        Assert.Equal(spawnPos.X, p0.X, 9);
+        Assert.Equal(sim.GetVehicleRef(idx).YawRad, y0, 9);
+
+        // Advance past first nominal 10 Hz step so Prev -> Cur holds steady cruise motion.
+        for (int t = 0; t < GroundVehicleSim.NominalSubTicks * 2; t++)
+        {
+            sim.StepFrom240Hz(FlatGround.Instance);
+        }
+
+        sim.GetInterpolatedPose(idx, 0.0, out Vec3 prevPos, out _, out _, out _);
+        for (int frame = 1; frame <= 12; frame++)
+        {
+            for (int st = 0; st < 4; st++)
+            {
+                sim.StepFrom240Hz(FlatGround.Instance);
+            }
+
+            sim.GetInterpolatedPose(idx, 0.0, out Vec3 curPos, out _, out _, out _);
+            double dx = curPos.X - prevPos.X;
+            Assert.InRange(dx, 0.12, 0.30); // ~12 m/s / 60 fps = 0.20 m/frame
+            prevPos = curPos;
+        }
+
+        // Sub-tick fraction advances cleanly inside a single 240 Hz sub-tick.
+        sim.GetInterpolatedPose(idx, 0.0, out Vec3 frac0, out _, out _, out _);
+        sim.GetInterpolatedPose(idx, 0.5, out Vec3 fracHalf, out _, out _, out _);
+        Assert.True(fracHalf.X > frac0.X);
+
+        // Shortest-arc yaw wrap across +-pi.
+        ref GroundVehicleInstance v = ref sim.GetVehicleRef(idx);
+        v.PrevYawRad = DeterministicMath.Pi - 0.04;
+        v.YawRad = -DeterministicMath.Pi + 0.04;
+        sim.GetInterpolatedPose(idx, 0.5, out _, out double wrappedYaw, out _, out _);
+        Assert.True(DeterministicMath.Cos(wrappedYaw) < -0.99, $"Expected wrapped yaw near +-pi, got {wrappedYaw}");
+
+        // Zero heap allocations during interpolation queries.
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            for (int k = 0; k < 256; k++)
+            {
+                sim.GetInterpolatedPose(idx, 0.5, out _, out _, out _, out _);
+            }
+        });
+        Assert.Equal(0, alloc);
+    }
 }

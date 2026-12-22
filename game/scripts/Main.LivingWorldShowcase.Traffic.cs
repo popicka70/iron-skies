@@ -67,6 +67,16 @@ public partial class Main : Node3D
         }
 
         MaritimeVesselSim anchor = _vessels[slot];
+        float maritimeAlpha = GetLivingWorldMaritimeAlpha();
+        anchor.GetInterpolatedPose(
+            maritimeAlpha,
+            out double anchorE,
+            out double anchorN,
+            out double anchorElev,
+            out _,
+            out double anchorHdg,
+            out _,
+            out _);
         int anchorMeta = _vesselToMetaIndex[slot];
         int anchorLane = anchorMeta >= 0 ? _maritimeActors[anchorMeta].LaneIndex : -1;
         bool isConvoy = anchorMeta >= 0 && _maritimeActors[anchorMeta].IsConvoy;
@@ -90,21 +100,22 @@ public partial class Main : Node3D
                 continue;
             }
 
+            v.GetInterpolatedPose(maritimeAlpha, out double vE, out double vN, out _, out _, out double vHdg, out _, out _);
             bool sameGroup = isConvoy && anchorLane >= 0
                 ? _maritimeActors[mIdx].LaneIndex == anchorLane
-                : ((v.EastM - anchor.EastM) * (v.EastM - anchor.EastM)
-                   + (v.NorthM - anchor.NorthM) * (v.NorthM - anchor.NorthM) <= groupRadiusSq);
+                : ((vE - anchorE) * (vE - anchorE)
+                   + (vN - anchorN) * (vN - anchorN) <= groupRadiusSq);
             if (!sameGroup)
             {
                 continue;
             }
 
-            sinH += Math.Sin(v.HeadingRad);
-            cosH += Math.Cos(v.HeadingRad);
+            sinH += Math.Sin(vHdg);
+            cosH += Math.Cos(vHdg);
             groupCount++;
         }
 
-        double avgHeading = groupCount > 0 ? Math.Atan2(sinH, cosH) : anchor.HeadingRad;
+        double avgHeading = groupCount > 0 ? Math.Atan2(sinH, cosH) : anchorHdg;
         double fwdE = Math.Sin(avgHeading);
         double fwdN = Math.Cos(avgHeading);
         double rightE = Math.Cos(avgHeading);
@@ -129,17 +140,18 @@ public partial class Main : Node3D
                 continue;
             }
 
+            v.GetInterpolatedPose(maritimeAlpha, out double vE, out double vN, out _, out _, out _, out _, out _);
             bool sameGroup = isConvoy && anchorLane >= 0
                 ? _maritimeActors[mIdx].LaneIndex == anchorLane
-                : ((v.EastM - anchor.EastM) * (v.EastM - anchor.EastM)
-                   + (v.NorthM - anchor.NorthM) * (v.NorthM - anchor.NorthM) <= groupRadiusSq);
+                : ((vE - anchorE) * (vE - anchorE)
+                   + (vN - anchorN) * (vN - anchorN) <= groupRadiusSq);
             if (!sameGroup)
             {
                 continue;
             }
 
-            double de = v.EastM - anchor.EastM;
-            double dn = v.NorthM - anchor.NorthM;
+            double de = vE - anchorE;
+            double dn = vN - anchorN;
             double projLong = de * fwdE + dn * fwdN;
             double projLat = de * rightE + dn * rightN;
             double halfLen = 0.5 * v.Spec.LengthM;
@@ -150,15 +162,15 @@ public partial class Main : Node3D
             maxLat = Math.Max(maxLat, projLat + halfBeam);
         }
 
-        double centerE = anchor.EastM;
-        double centerN = anchor.NorthM;
+        double centerE = anchorE;
+        double centerN = anchorN;
         double halfSpan = 220.0;
         if (groupCount > 0 && maxLong >= minLong && maxLat >= minLat)
         {
             double midLong = 0.5 * (minLong + maxLong);
             double midLat = 0.5 * (minLat + maxLat);
-            centerE = anchor.EastM + fwdE * midLong + rightE * midLat;
-            centerN = anchor.NorthM + fwdN * midLong + rightN * midLat;
+            centerE = anchorE + fwdE * midLong + rightE * midLat;
+            centerN = anchorN + fwdN * midLong + rightN * midLat;
             halfSpan = 0.5 * Math.Max(maxLong - minLong, (maxLat - minLat) * 1.35);
         }
 
@@ -167,7 +179,7 @@ public partial class Main : Node3D
         double bearingRad = avgHeading + 0.72 + sweep * 0.60;
         double dist = Math.Clamp(halfSpan * 1.95, 960.0, 1850.0);
         double camAlt = Math.Clamp(halfSpan * 0.30, 155.0, 260.0);
-        double lookZ = anchor.ElevationM + 8.0;
+        double lookZ = anchorElev + 8.0;
 
         if (_lwShowcaseLoggedVesselId != anchor.Id)
         {
@@ -368,28 +380,29 @@ public partial class Main : Node3D
         }
 
         TrainConsist consist = _trains.GetConsist(consistIdx);
-        ref readonly RailCarInstance loco = ref consist.Cars[0];
+        double subTickFraction = GetLivingWorldSubTickFraction();
         int rearIdx = Math.Min(wantParked ? 1 : 2, consist.CarCount - 1);
-        ref readonly RailCarInstance rearCar = ref consist.Cars[rearIdx];
+        _trains.GetInterpolatedCarPose(consistIdx, 0, subTickFraction, out Vec3 locoPos, out double locoYaw, out _, out _);
+        _trains.GetInterpolatedCarPose(consistIdx, rearIdx, subTickFraction, out Vec3 rearPos, out _, out _, out _);
 
         // Guarantee OSM steel rails + sleepers + ballast are rendered directly beneath the tracked train.
-        double trackDx = loco.WorldPosition.X - _lwShowcaseLastTrackRebuildE;
-        double trackDy = loco.WorldPosition.Y - _lwShowcaseLastTrackRebuildN;
+        double trackDx = locoPos.X - _lwShowcaseLastTrackRebuildE;
+        double trackDy = locoPos.Y - _lwShowcaseLastTrackRebuildN;
         if (_railDamageVisual is not null && (!_lwShowcaseHasTrackRebuild || trackDx * trackDx + trackDy * trackDy > 2_000.0 * 2_000.0))
         {
-            _lwShowcaseLastTrackRebuildE = loco.WorldPosition.X;
-            _lwShowcaseLastTrackRebuildN = loco.WorldPosition.Y;
+            _lwShowcaseLastTrackRebuildE = locoPos.X;
+            _lwShowcaseLastTrackRebuildN = locoPos.Y;
             _lwShowcaseHasTrackRebuild = true;
-            _railDamageVisual.RebuildAroundFocus(loco.WorldPosition.X, loco.WorldPosition.Y, _railGraph, _heightmap, TrainTrackVisibleRadiusM);
+            _railDamageVisual.RebuildAroundFocus(locoPos.X, locoPos.Y, _railGraph, _heightmap, TrainTrackVisibleRadiusM);
         }
 
-        double lookE = 0.60 * loco.WorldPosition.X + 0.40 * rearCar.WorldPosition.X;
-        double lookN = 0.60 * loco.WorldPosition.Y + 0.40 * rearCar.WorldPosition.Y;
-        double lookZ = 0.60 * loco.WorldPosition.Z + 0.40 * rearCar.WorldPosition.Z
+        double lookE = 0.60 * locoPos.X + 0.40 * rearPos.X;
+        double lookN = 0.60 * locoPos.Y + 0.40 * rearPos.Y;
+        double lookZ = 0.60 * locoPos.Z + 0.40 * rearPos.Z
             + RailDamageVisual.RailheadHeightM + (wantParked ? 2.4 : 2.8);
         FocusTerrainOnShowcase(lookE, lookN);
 
-        double yaw = loco.YawRad;
+        double yaw = locoYaw;
         double fwdE = Math.Cos(yaw);
         double fwdN = Math.Sin(yaw);
         double rightE = Math.Sin(yaw);
@@ -408,7 +421,7 @@ public partial class Main : Node3D
         double camE = lookE + offE;
         double camN = lookN + offN;
         double camGround = _ground.HeightAt(camE, camN);
-        double camZ = Math.Max(camGround + 6.0, loco.WorldPosition.Z + RailDamageVisual.RailheadHeightM + heightAboveRail);
+        double camZ = Math.Max(camGround + 6.0, locoPos.Z + RailDamageVisual.RailheadHeightM + heightAboveRail);
 
         if (_lwShowcaseLoggedTrainId != consist.ConsistId)
         {
@@ -416,7 +429,7 @@ public partial class Main : Node3D
             _terrain?.SetFocus(new Vector3((float)lookE, 0.0f, (float)-lookN), immediatePatches: true);
             GD.Print($"[living-world-showcase] {_lwShowcaseScenario} tracking real train id={consist.ConsistId} " +
                      $"parked={consist.IsParked} cars={consist.CarCount} spd={consist.SpeedMs:F2}m/s " +
-                     $"E={loco.WorldPosition.X:F0} N={loco.WorldPosition.Y:F0} Z={loco.WorldPosition.Z:F1}m");
+                     $"E={locoPos.X:F0} N={locoPos.Y:F0} Z={locoPos.Z:F1}m");
         }
 
         double originE = _renderOrigin.East;

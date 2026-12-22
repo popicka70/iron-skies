@@ -494,13 +494,13 @@ public partial class Main : Node3D
         }
 
         _livingWorldAccumSec += dt;
-        if (_livingWorldAccumSec < LivingWorldSubStepSec)
+        if (_livingWorldAccumSec < LivingWorldSubStepSec - 1e-9)
         {
             return;
         }
 
         double stepDt = _livingWorldAccumSec;
-        _livingWorldAccumSec = 0.0;
+        _livingWorldAccumSec = Math.Max(0.0, _livingWorldAccumSec - LivingWorldSubStepSec);
 
         // 1. Traffic director (always theatre-local ENU even under --globe).
         if (_trafficDirector is not null)
@@ -798,6 +798,15 @@ public partial class Main : Node3D
         _ = dt;
     }
 
+    private double GetLivingWorldSubTickFraction() =>
+        Math.Clamp(Engine.GetPhysicsInterpolationFraction(), 0.0, 1.0);
+
+    private float GetLivingWorldMaritimeAlpha() =>
+        (float)Math.Clamp(
+            (_livingWorldAccumSec + GetLivingWorldSubTickFraction() * PhysicsDt) / LivingWorldSubStepSec,
+            0.0,
+            1.0);
+
     private void UpdateLivingWorldVisuals(double delta)
     {
         if (!_livingWorldEnabled || _camera is null)
@@ -805,6 +814,29 @@ public partial class Main : Node3D
             return;
         }
 
+        double camE = _renderOrigin.AbsoluteEast(_camera.GlobalPosition.X);
+        double camN = _renderOrigin.AbsoluteNorth(_camera.GlobalPosition.Z);
+        double subTickFraction = GetLivingWorldSubTickFraction();
+        float maritimeAlpha = GetLivingWorldMaritimeAlpha();
+        float visualDt = (float)Math.Clamp(delta, 0.001, 0.1);
+
+        // Per-frame interpolated sync for all moving road vehicles, trains, and maritime vessels (60+ FPS).
+        if (_groundVehicleRenderer is not null && _groundVehicles is not null && _lwCatalogs is not null)
+        {
+            _groundVehicleRenderer.Sync(_groundVehicles, _lwCatalogs.Vehicles, _renderOrigin, camE, camN, visualDt, subTickFraction);
+        }
+
+        if (_trainRenderer is not null && _trains is not null && _lwCatalogs is not null)
+        {
+            _trainRenderer.Sync(_trains, _lwCatalogs.Vehicles, _renderOrigin, camE, camN, visualDt, subTickFraction);
+        }
+
+        if (_maritimeVesselRenderer is not null && _vessels.Count > 0)
+        {
+            _maritimeVesselRenderer.SyncVessels(_vessels, maritimeAlpha);
+        }
+
+        // Keep bubble promotion, static rail cuts, AAA, and strategic facilities at 20 Hz.
         _livingWorldVisualAccumSec += delta;
         if (_livingWorldVisualAccumSec < 0.05)
         {
@@ -812,8 +844,6 @@ public partial class Main : Node3D
         }
 
         _livingWorldVisualAccumSec = 0.0;
-        double camE = _renderOrigin.AbsoluteEast(_camera.GlobalPosition.X);
-        double camN = _renderOrigin.AbsoluteNorth(_camera.GlobalPosition.Z);
 
         if (!IsStagedTrainShowcase())
         {
@@ -826,28 +856,10 @@ public partial class Main : Node3D
             _railDamageVisual.Sync(_railGraph, _railState, _heightmap, _renderOrigin);
         }
 
-        if (_groundVehicleRenderer is not null && _groundVehicles is not null && _lwCatalogs is not null)
+        if (_maritimeVesselRenderer is not null && !IsStagedMaritimeShowcase())
         {
-            _groundVehicleRenderer.Sync(_groundVehicles, _lwCatalogs.Vehicles, _renderOrigin, camE, camN);
-        }
-
-        if (_trainRenderer is not null && _trains is not null && _lwCatalogs is not null)
-        {
-            _trainRenderer.Sync(_trains, _lwCatalogs.Vehicles, _renderOrigin, camE, camN, 0.05f);
-        }
-
-        if (_maritimeVesselRenderer is not null)
-        {
-            if (!IsStagedMaritimeShowcase())
-            {
-                Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
-                SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: false);
-            }
-
-            if (_vessels.Count > 0)
-            {
-                _maritimeVesselRenderer.SyncVessels(_vessels);
-            }
+            Vec3 focus = ResolveLivingWorldPlayerFocusLocal();
+            SyncLivingWorldMaritimeBubble(focus.X, focus.Y, force: false);
         }
 
         if (_aaaSiteRenderer is not null && _aaaModel is not null && _lwCatalogs is not null)

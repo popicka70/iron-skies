@@ -451,6 +451,84 @@ public class MaritimeVesselTests
         Assert.Equal(0, allocated);
     }
 
+    [Fact]
+    public void GetInterpolatedPose_InterpolatesSmoothly_HandlesHeadingWraparound_AndZeroAlloc()
+    {
+        MaritimeVesselCatalog catalog = LoadCatalog();
+        MaritimeVesselSpec subSpec = catalog.GetRequired("type-viic-uboat");
+        var weather = new WeatherPreset("breezy", 6.5, 240.0, 0.14, 300.0, 0.2, 150.0, 0.02);
+
+        // 1. Before first Step, alpha=0/0.5/1 all return exact spawn pose (zero jump).
+        double spawnE = 120.0;
+        double spawnN = -45.0;
+        double spawnHdg = DeterministicMath.Pi - 0.01;
+        var sim = new MaritimeVesselSim(101, subSpec, spawnE, spawnN, spawnHdg, seed: 42UL);
+        sim.GetInterpolatedPose(0.0, out double e0, out double n0, out double z0, out double d0, out double h0, out double r0, out double p0);
+        Assert.Equal(spawnE, e0, 9);
+        Assert.Equal(spawnN, n0, 9);
+        Assert.Equal(0.0, z0, 9);
+        Assert.Equal(0.0, d0, 9);
+        Assert.Equal(spawnHdg, h0, 9);
+        Assert.Equal(0.0, r0, 9);
+        Assert.Equal(0.0, p0, 9);
+
+        // 2. Accelerate and steer starboard across the +pi / -pi heading wraparound boundary.
+        var turnRight = new MaritimeControlInput(Throttle: 0.9, Rudder: 1.0);
+        bool crossedBoundary = false;
+        for (int i = 0; i < 80; i++)
+        {
+            sim.Step(turnRight, ConstantWaterQuery.OpenOcean, weather, Dt);
+            if (sim.PrevHeadingRad > 2.5 && sim.HeadingRad < -2.5)
+            {
+                crossedBoundary = true;
+                sim.GetInterpolatedPose(0.5, out _, out _, out _, out _, out double midHdg, out _, out _);
+                // Shortest arc across ±pi must stay near ±pi, never jumping through 0.
+                Assert.True(DeterministicMath.Abs(midHdg) > 2.8, $"Expected shortest-arc wrap near ±pi, got {midHdg}");
+                break;
+            }
+        }
+        Assert.True(crossedBoundary, "Vessel should cross +pi -> -pi boundary when turning starboard");
+
+        // 3. Monotonic interpolation across 0.0 -> 0.25 -> 0.5 -> 0.75 -> 1.0 during crash dive.
+        var diveCmd = new MaritimeControlInput(Throttle: 0.85, Rudder: 0.0, HostileAircraftAlert: true, RequestDive: true);
+        for (int i = 0; i < 15; i++)
+        {
+            sim.Step(diveCmd, ConstantWaterQuery.OpenOcean, weather, Dt);
+        }
+        Assert.Equal(SubmarineState.CrashDiving, sim.State);
+        Assert.True(sim.DepthM > sim.PrevDepthM);
+
+        double prevD = -1.0;
+        double prevDist = -1.0;
+        double[] alphas = { 0.0, 0.25, 0.5, 0.75, 1.0 };
+        foreach (double a in alphas)
+        {
+            sim.GetInterpolatedPose(a, out double ie, out double inorth, out double iz, out double id, out _, out _, out _);
+            double distFromPrev = DeterministicMath.Sqrt(
+                (ie - sim.PrevEastM) * (ie - sim.PrevEastM) + (inorth - sim.PrevNorthM) * (inorth - sim.PrevNorthM));
+            Assert.True(id >= prevD);
+            Assert.True(distFromPrev >= prevDist - 1e-9);
+            Assert.True(iz <= 0.0);
+            prevD = id;
+            prevDist = distFromPrev;
+        }
+
+        // 4. Zero heap allocations on hot render path.
+        double sink = 0.0;
+        long allocated = AllocationProbe.MinAllocatedBytes(
+            beforeAttempt: () => sink = 0.0,
+            body: () =>
+            {
+                for (int i = 0; i < 10_000; i++)
+                {
+                    sim.GetInterpolatedPose(0.5, out double ae, out double an, out double az, out double ad, out double ah, out double ar, out double ap);
+                    sink += ae + an + az + ad + ah + ar + ap;
+                }
+            });
+        Assert.Equal(0, allocated);
+        Assert.True(double.IsFinite(sink));
+    }
+
     private static ulong RunScenario(MaritimeVesselSpec spec, WeatherPreset weather)
     {
         var sim = new MaritimeVesselSim(77, spec, 100.0, 200.0, 0.5, seed: 987654321UL);
