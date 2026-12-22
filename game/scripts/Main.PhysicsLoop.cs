@@ -107,6 +107,12 @@ public partial class Main : Node3D
             return;
         }
 
+        if (_railBedCheck && !_quitAfterInit && _tick >= 4)
+        {
+            RunRailBedCheck();
+            return;
+        }
+
         if (_visibilityTest && !_visibilityTestDone && _tick >= 4)
         {
             RunVisibilityTest();

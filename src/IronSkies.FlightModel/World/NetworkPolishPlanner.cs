@@ -134,7 +134,6 @@ public sealed class NetworkPolishWorkspace
 /// </summary>
 public static class NetworkPolishPlanner
 {
-    public const double DrapeStepMeters = 25.0;
     public const int MaxDensifySteps = 200;
 
     public const double EndpointSnapMeters = 0.75;
@@ -851,7 +850,7 @@ public static class NetworkPolishPlanner
 
                 double length = DeterministicMath.Sqrt(lenSq);
                 int steps = (int)DeterministicMath.Clamp(
-                    CeilingPositive(length / DrapeStepMeters),
+                    CeilingPositive(length / RailBed.SampleStepM),
                     1.0, MaxDensifySteps);
                 int startK = ws.TempNodes.Count == 0 ? 0 : 1;
                 for (int k = startK; k <= steps; k++)

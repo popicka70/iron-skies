@@ -199,7 +199,8 @@ public sealed partial class StructureStreamer : Node3D
                 if (!EmbankmentInClearZone(run, polish.EmbankmentNodes))
                 {
                     StructureNetwork.AddRailEmbankment(
-                        job.Roads, run, polish.EmbankmentNodes, frame, _map);
+                        job.Roads, run, polish.EmbankmentNodes, frame, _map,
+                        isBlock: request.Kind == Kind.Block);
                 }
 
                 job.PolishEmbankmentIndex++;

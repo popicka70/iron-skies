@@ -421,7 +421,7 @@ public partial class Main : Node3D
 
         _aaaModel?.ApplyBlastDamage(localPos, radiusM, explosiveKg);
         _groundVehicles?.ApplyBlast(localPos, radiusM, explosiveKg);
-        _trains?.ApplyBlast(localPos, radiusM, explosiveKg, _ground);
+        _trains?.ApplyBlast(localPos, radiusM, explosiveKg, _heightmap);
 
         for (int v = 0; v < _vessels.Count; v++)
         {
@@ -487,8 +487,9 @@ public partial class Main : Node3D
         _livingWorldSimTimeSec += dt;
         _groundVehicles?.StepFrom240Hz(_ground, _heightmap as IWaterSurfaceProvider, _sessionDestructionState);
         if (_trains is not null && _railState is not null)
+            // Trains ride the same height source the tracks are laid on, not the collision ground.
         {
-            _trains.StepFrom240Hz(_ground, _heightmap as IWaterSurfaceProvider, _railState, _sessionDestructionState);
+            _trains.StepFrom240Hz(_heightmap, _heightmap as IWaterSurfaceProvider, _railState, _sessionDestructionState);
         }
 
         _livingWorldAccumSec += dt;
@@ -801,7 +802,7 @@ public partial class Main : Node3D
 
         if (_railDamageVisual is not null && _railGraph is not null && _railState is not null)
         {
-            _railDamageVisual.Sync(_railGraph, _railState, _ground, _renderOrigin);
+            _railDamageVisual.Sync(_railGraph, _railState, _heightmap, _renderOrigin);
         }
 
         if (_groundVehicleRenderer is not null && _groundVehicles is not null && _lwCatalogs is not null)

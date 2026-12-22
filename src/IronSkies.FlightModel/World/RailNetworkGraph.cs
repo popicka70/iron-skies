@@ -12,6 +12,7 @@ public sealed class RailNetworkGraph
 {
     public const int GradeSmoothHalfWindow = 2;
     public const double GradeSampleStepM = 20.0;
+    public const double RailBedSmoothStepM = 2.0;
 
     private readonly RailNode[] _nodes;
     private readonly RailEdge[] _edges;
@@ -170,8 +171,9 @@ public sealed class RailNetworkGraph
     }
 
     /// <summary>
-    /// Moving-average longitudinal rail-bed elevation eliminating DEM quantization steps
-    /// (ADR-0032). Uses bridge water clearance when over water on a bridge edge.
+    /// Longitudinal rail-bed elevation, averaged over a short window so cars do not jolt at
+    /// grade breaks (ADR-0032). Open track follows <see cref="RailBed"/>, the level the visible
+    /// rails are laid at (spec 0069). Bridge edges keep the wide window plus water clearance.
     /// </summary>
     public double SampleSmoothedElevation(
         int edgeIndex,
@@ -180,6 +182,20 @@ public sealed class RailNetworkGraph
         IWaterSurfaceProvider? water = null)
     {
         ref readonly RailEdge e = ref _edges[edgeIndex];
+        if (!e.IsBridge)
+        {
+            var bed = new RailBed();
+            double total = 0.0;
+            for (int k = -GradeSmoothHalfWindow; k <= GradeSmoothHalfWindow; k++)
+            {
+                double sk = DeterministicMath.Clamp(distanceM + k * RailBedSmoothStepM, 0.0, e.LengthM);
+                SampleEdge(edgeIndex, sk, out RailEdgeSample pt);
+                total += bed.HeightAt(ground, pt.EastM, pt.NorthM);
+            }
+
+            return total / (2 * GradeSmoothHalfWindow + 1);
+        }
+
         double sum = 0.0;
         int samples = 0;
         for (int k = -GradeSmoothHalfWindow; k <= GradeSmoothHalfWindow; k++)
@@ -187,7 +203,7 @@ public sealed class RailNetworkGraph
             double sk = DeterministicMath.Clamp(distanceM + k * GradeSampleStepM, 0.0, e.LengthM);
             SampleEdge(edgeIndex, sk, out RailEdgeSample pt);
             double h = ground.HeightAt(pt.EastM, pt.NorthM);
-            if (e.IsBridge && water is not null && water.TryGetWaterSurface(pt.EastM, pt.NorthM, out double waterY))
+            if (water is not null && water.TryGetWaterSurface(pt.EastM, pt.NorthM, out double waterY))
             {
                 double minDeck = waterY + BridgeGeometry.MinWaterClearanceMeters(e.LengthM);
                 if (minDeck > h)

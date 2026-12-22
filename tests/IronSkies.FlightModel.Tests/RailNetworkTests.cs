@@ -220,9 +220,22 @@ public sealed class RailNetworkTests
         Assert.False(isBridge);
         Assert.InRange(ahead, 399.0, 401.0);
 
-        // Moving-average grade smoothing produces smooth transition across step at x = 500.
-        double hAtStep = graph.SampleSmoothedElevation(0, 500.0, new SteppedGround());
-        Assert.InRange(hAtStep, 12.0, 18.0);
+        // A 10 m terrain step at x = 500 becomes a continuous ramp over one terrain triangle
+        // (25 m), on the same level as the visible rails, never a jump.
+        var stepped = new SteppedGround();
+        var bed = new RailBed();
+        double previous = graph.SampleSmoothedElevation(0, 460.0, stepped);
+        Assert.InRange(previous, 9.99, 10.01);
+        for (double d = 461.0; d <= 520.0; d += 1.0)
+        {
+            double height = graph.SampleSmoothedElevation(0, d, stepped);
+            graph.SampleEdge(0, d, out RailEdgeSample s);
+            Assert.InRange(height - previous, -1e-9, 0.45);
+            Assert.InRange(height - bed.HeightAt(stepped, s.EastM, s.NorthM), -0.6, 0.6);
+            previous = height;
+        }
+
+        Assert.InRange(previous, 19.99, 20.01);
     }
 
     [Fact]

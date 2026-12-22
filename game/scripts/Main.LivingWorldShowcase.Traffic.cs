@@ -369,7 +369,7 @@ public partial class Main : Node3D
             _lwShowcaseLastTrackRebuildE = loco.WorldPosition.X;
             _lwShowcaseLastTrackRebuildN = loco.WorldPosition.Y;
             _lwShowcaseHasTrackRebuild = true;
-            _railDamageVisual.RebuildAroundFocus(loco.WorldPosition.X, loco.WorldPosition.Y, _railGraph, _ground, TrainTrackVisibleRadiusM);
+            _railDamageVisual.RebuildAroundFocus(loco.WorldPosition.X, loco.WorldPosition.Y, _railGraph, _heightmap, TrainTrackVisibleRadiusM);
         }
 
         double lookE = 0.60 * loco.WorldPosition.X + 0.40 * rearCar.WorldPosition.X;

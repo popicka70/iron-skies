@@ -321,6 +321,7 @@ public partial class Main : Node3D
 
         _gunnerGlobeGate = HasUserFlag("--gunner-globe-gate");
         _flightAssistTest = HasUserFlag("--flight-assist-test");
+        _railBedCheck = HasUserFlag("--rail-bed-check");
         _gunnerTest = HasUserFlag("--gunner-test")
             || _gunnerGlobeGate
             || _gunnerShotsDir is not null;

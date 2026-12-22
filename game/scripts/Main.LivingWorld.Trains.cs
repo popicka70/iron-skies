@@ -82,7 +82,7 @@ public partial class Main : Node3D
                 _trains,
                 _lwCatalogs.Vehicles,
                 _railGraph,
-                _ground,
+                _heightmap,
                 _heightmap as IWaterSurfaceProvider,
                 _railState,
                 _sessionDestructionState,
@@ -95,7 +95,7 @@ public partial class Main : Node3D
             _trainLastTrackE = focusE;
             _trainLastTrackN = focusN;
             _trainTrackCenterInitialized = true;
-            _railDamageVisual?.RebuildAroundFocus(focusE, focusN, _railGraph, _ground, TrainTrackVisibleRadiusM);
+            _railDamageVisual?.RebuildAroundFocus(focusE, focusN, _railGraph, _heightmap, TrainTrackVisibleRadiusM);
 
             GD.Print($"[living-world] train bubble synced focus=({focusE:F0},{focusN:F0}) " +
                      $"moving={movingSpawned} parked={parkedSpawned} total={_trains.Count}");
@@ -109,7 +109,7 @@ public partial class Main : Node3D
             _trainLastTrackE = focusE;
             _trainLastTrackN = focusN;
             _trainTrackCenterInitialized = true;
-            _railDamageVisual?.RebuildAroundFocus(focusE, focusN, _railGraph, _ground, TrainTrackVisibleRadiusM);
+            _railDamageVisual?.RebuildAroundFocus(focusE, focusN, _railGraph, _heightmap, TrainTrackVisibleRadiusM);
         }
     }
 

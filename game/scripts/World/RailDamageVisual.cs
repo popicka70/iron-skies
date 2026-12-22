@@ -16,6 +16,7 @@ public sealed partial class RailDamageVisual : Node3D
     public const int MaxCuts = 1024;
     public const int MaxTrackSegments = 8192;
     public const double RailheadHeightM = 0.60;
+    private const double CutDebrisLiftM = 0.46;
     private const float PortalHalfWidthM = 3.2f;
     private const float PortalHeightM = 6.2f;
     private const double TrackSegmentLengthM = 10.0;
@@ -106,6 +107,7 @@ public sealed partial class RailDamageVisual : Node3D
         };
         var trackMat = CreateMaterial(Colors.White, 0.90f, 0.0f);
         trackMat.CullMode = BaseMaterial3D.CullModeEnum.Back;
+        trackMat.VertexColorIsSrgb = true; // the mesh colours are display values
         _trackNode = CreateInstanceNode("RailTrackSegments", _trackMultiMesh, trackMat);
         AddChild(_trackNode);
     }
@@ -218,6 +220,7 @@ public sealed partial class RailDamageVisual : Node3D
                     continue;
                 }
 
+                var bed = new RailBed();
                 for (double d = halfSeg; d < edge.LengthM + halfSeg * 0.5 && written < MaxTrackSegments; d += TrackSegmentLengthM)
                 {
                     double clampedD = Math.Min(d, edge.LengthM);
@@ -230,9 +233,9 @@ public sealed partial class RailDamageVisual : Node3D
                         continue;
                     }
 
-                    double hBack = ground.HeightAt(sample.EastM - sample.TangentEast * halfSeg, sample.NorthM - sample.TangentNorth * halfSeg);
-                    double hMid = ground.HeightAt(sample.EastM, sample.NorthM);
-                    double hFwd = ground.HeightAt(sample.EastM + sample.TangentEast * halfSeg, sample.NorthM + sample.TangentNorth * halfSeg);
+                    double hBack = bed.HeightAt(ground, sample.EastM - sample.TangentEast * halfSeg, sample.NorthM - sample.TangentNorth * halfSeg);
+                    double hMid = bed.HeightAt(ground, sample.EastM, sample.NorthM);
+                    double hFwd = bed.HeightAt(ground, sample.EastM + sample.TangentEast * halfSeg, sample.NorthM + sample.TangentNorth * halfSeg);
                     double y = Math.Max(0.5 * (hBack + hFwd), hMid) + 0.06;
                     float yaw = ComputeTangentYaw(sample.TangentEast, sample.TangentNorth);
                     float pitch = MathF.Atan2((float)(hFwd - hBack), (float)TrackSegmentLengthM);
@@ -320,7 +323,8 @@ public sealed partial class RailDamageVisual : Node3D
             }
 
             graph.SampleEdge(edgeIdx, cut.DistanceM, out RailEdgeSample sample);
-            double y = ground.HeightAt(sample.EastM, sample.NorthM);
+            // Debris lies on the ballast crown; at raw ground height the drawn terrain hides it.
+            double y = new RailBed().HeightAt(ground, sample.EastM, sample.NorthM) + CutDebrisLiftM;
             MaritimeVesselRenderer.ComputeLocalFrame(
                 Globe, sample.EastM, sample.NorthM, y,
                 origin.East, origin.North, globeAnchor,
@@ -410,6 +414,8 @@ public sealed partial class RailDamageVisual : Node3D
     {
         var st = new SurfaceTool();
         st.Begin(Mesh.PrimitiveType.Triangles);
+
+        st.SetSmoothGroup(uint.MaxValue); // flat faces: smoothed end caps show every 10 m joint
 
         // Flared gravel ballast embankment (6.8 m base, 3.6 m crown, 0.42 m tall, -1.20 m skirt).
         // All faces use Godot 4 Vulkan CW front-face winding ((c - a) x (b - a) points outward).

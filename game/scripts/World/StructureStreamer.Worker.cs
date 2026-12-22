@@ -305,7 +305,8 @@ public sealed partial class StructureStreamer : Node3D
             bool bridge = (line.Flags & StructureCell.LineBridge) != 0
                 && line.Bridge != StructureCell.Bridge.None;
             int samples = NetworkSamples(
-                line, bridge ? StructureNetwork.DeckStep : StructureNetwork.DrapeStep);
+                line, bridge ? StructureNetwork.DeckStep
+                    : line.IsRail ? RailBed.SampleStepM : StructureNetwork.DrapeStep);
             if (samples < 2)
             {
                 continue;
