@@ -1,0 +1,341 @@
+using System;
+using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Math;
+
+namespace IronSkies.Game;
+
+/// <summary>
+/// Pure-math, engine-free, zero-allocation visual damage geometry and uniform helper
+/// bridging <see cref="AirframeHitboxLayout"/> / <see cref="AirframeDamageState"/> data
+/// into Godot-local shader bounds, exposed spar break-stub caps, control-surface
+/// jam/free/detach states, and fuel/engine plume anchors (ADR-0017, ADR-0020).
+/// </summary>
+public static class AirframeDamageVisualModel
+{
+    public const int MaxBreakStubs = 8;
+    public const float RemoteBurningFallbackIntensity = 0.65f;
+
+    public readonly record struct Vec3F(float X, float Y, float Z);
+    public readonly record struct Vec4F(float X, float Y, float Z, float W);
+
+    /// <summary>Godot-local fracture cut coordinates (+X right, +Y up, -Z forward, m) for <c>airframe_damaged.gdshader</c>.</summary>
+    public readonly record struct FractureBounds(
+        Vec4F WingCutX, Vec4F TailCutZY, float InnerWingSpanM, float OuterWingSpanM,
+        float TailplaneHalfSpanM, float FinHeightM, float FuselageRadiusM);
+
+    public enum StubNormalAxis : byte { NegX = 0, PosX = 1, PosY = 2, PosZ = 3 }
+
+    public readonly record struct BreakStubSpec(
+        AirframePartId PartId, Vec3F CenterGodot, Vec3F SizeGodot, bool IsExposed, StubNormalAxis NormalAxis);
+
+    public readonly record struct SurfaceVisualState(bool Visible, float DeflectionDeg);
+    public readonly record struct AnchorSpec(AirframePartId PartId, int Index, Vec3F PositionGodot);
+
+    public readonly record struct DamageShaderUniforms(
+        uint DetachedMask, Vec4F WingCutX, Vec4F TailCutZY, Vec4F DamageScorch, Vec4F PanelDamage);
+
+    private static readonly AirframePartId[] StubParts =
+    {
+        AirframePartId.FuselageRear, AirframePartId.WingInnerL, AirframePartId.WingOuterL,
+        AirframePartId.WingInnerR, AirframePartId.WingOuterR, AirframePartId.TailplaneL,
+        AirframePartId.TailplaneR, AirframePartId.Fin,
+    };
+
+    /// <summary>Sim body (+X fwd, +Y right, +Z down) to Godot local (+X right, +Y up, -Z fwd).</summary>
+    public static Vec3F BodyToGodot(Vec3 body) => new((float)body.Y, (float)-body.Z, (float)-body.X);
+
+    /// <summary>Matches <c>airframe_damaged.gdshader</c> horizontal tail-root fracture half-width.</summary>
+    public static float ComputeTailRootX(in FractureBounds bounds)
+    {
+        float innerAbs = MathF.Max(0.25f, MathF.Max(MathF.Abs(bounds.WingCutX.X), MathF.Abs(bounds.WingCutX.Z)));
+        return Math.Clamp(innerAbs * 0.55f, 0.22f, 0.85f);
+    }
+
+    public static FractureBounds ComputeFractureBounds(AircraftDefinition definition) =>
+        ComputeFractureBounds(AirframeHitboxLayout.FromDefinition(definition));
+
+    public static FractureBounds ComputeFractureBounds(AirframeHitboxLayout layout)
+    {
+        DamagePartVolume[] vols = layout.Volumes;
+        bool hasFuseCenter = TryFindVolume(vols, AirframePartId.FuselageCenter, out DamagePartVolume fuseCenter);
+        bool hasFuseRear = TryFindVolume(vols, AirframePartId.FuselageRear, out DamagePartVolume fuseRear);
+        bool hasInnerL = TryFindVolume(vols, AirframePartId.WingInnerL, out DamagePartVolume innerL);
+        bool hasInnerR = TryFindVolume(vols, AirframePartId.WingInnerR, out DamagePartVolume innerR);
+        bool hasOuterL = TryFindVolume(vols, AirframePartId.WingOuterL, out DamagePartVolume outerL);
+        bool hasOuterR = TryFindVolume(vols, AirframePartId.WingOuterR, out DamagePartVolume outerR);
+        bool hasTpL = TryFindVolume(vols, AirframePartId.TailplaneL, out DamagePartVolume tpL);
+        bool hasTpR = TryFindVolume(vols, AirframePartId.TailplaneR, out DamagePartVolume tpR);
+        bool hasFin = TryFindVolume(vols, AirframePartId.Fin, out DamagePartVolume fin);
+
+        float fuseRadius = hasFuseCenter ? MathF.Max(0.30f, (float)fuseCenter.HalfExtentsBody.Y) : 0.50f;
+        float innerMinAbs = fuseRadius, innerMaxAbs = fuseRadius + 1.8f;
+        if (hasInnerR || hasInnerL)
+        {
+            DamagePartVolume w = hasInnerR ? innerR : innerL;
+            innerMinAbs = MathF.Max(0.0f, (float)(DeterministicMath.Abs(w.CenterBody.Y) - w.HalfExtentsBody.Y));
+            innerMaxAbs = (float)(DeterministicMath.Abs(w.CenterBody.Y) + w.HalfExtentsBody.Y);
+        }
+        // Keep inner wing cut outside the fuselage wall so WingInnerL/R loss never opens the cabin.
+        float innerCutAbs = MathF.Max(0.25f, MathF.Max(fuseRadius * 0.96f, innerMinAbs));
+
+        float outerMinAbs = innerMaxAbs, outerMaxAbs = innerMaxAbs + 2.0f;
+        if (hasOuterR || hasOuterL)
+        {
+            DamagePartVolume w = hasOuterR ? outerR : outerL;
+            outerMinAbs = (float)(DeterministicMath.Abs(w.CenterBody.Y) - w.HalfExtentsBody.Y);
+            outerMaxAbs = (float)(DeterministicMath.Abs(w.CenterBody.Y) + w.HalfExtentsBody.Y);
+        }
+        float outerCutAbs = MathF.Max(innerCutAbs + 0.30f, 0.5f * (innerMaxAbs + outerMinAbs));
+
+        float wingZMin = -1.6f, wingZMax = 1.2f;
+        bool initializedZ = false;
+        for (int i = 0; i < vols.Length; i++)
+        {
+            ref readonly DamagePartVolume v = ref vols[i];
+            if (!AirframePartHierarchy.IsWingPanel(v.PartId) &&
+                !(IsEnginePart(v.PartId) && DeterministicMath.Abs(v.CenterBody.Y) > fuseRadius))
+            {
+                continue;
+            }
+            float minZ = (float)(-v.CenterBody.X - v.HalfExtentsBody.X);
+            float maxZ = (float)(-v.CenterBody.X + v.HalfExtentsBody.X);
+            if (!initializedZ) { wingZMin = minZ; wingZMax = maxZ; initializedZ = true; }
+            else { if (minZ < wingZMin) wingZMin = minZ; if (maxZ > wingZMax) wingZMax = maxZ; }
+        }
+        // Forward safety margin covers leading-edge fairings, cannon barrels, and wing nacelles.
+        wingZMin -= 0.35f;
+
+        float tailplaneZ = hasTpL && hasTpR
+            ? MathF.Min((float)(-tpL.CenterBody.X - tpL.HalfExtentsBody.X), (float)(-tpR.CenterBody.X - tpR.HalfExtentsBody.X))
+            : hasTpL ? (float)(-tpL.CenterBody.X - tpL.HalfExtentsBody.X)
+            : hasTpR ? (float)(-tpR.CenterBody.X - tpR.HalfExtentsBody.X) : wingZMax + 2.5f;
+
+        float rearFuseZ = wingZMax + 0.25f;
+        if (hasFuseRear)
+        {
+            float rearMinZ = (float)(-fuseRear.CenterBody.X - fuseRear.HalfExtentsBody.X);
+            rearFuseZ = MathF.Max(wingZMax + 0.12f, rearMinZ + (float)(fuseRear.HalfExtentsBody.X * 0.5));
+        }
+        if (rearFuseZ > tailplaneZ - 0.30f)
+        {
+            rearFuseZ = MathF.Max(wingZMax + 0.05f, tailplaneZ - 0.30f);
+        }
+
+        float tpTopY = 0.20f, tpHalfSpan = outerMaxAbs * 0.28f;
+        if (hasTpR || hasTpL)
+        {
+            DamagePartVolume tp = hasTpR ? tpR : tpL;
+            tpTopY = (float)(-tp.CenterBody.Z + tp.HalfExtentsBody.Z);
+            tpHalfSpan = (float)(DeterministicMath.Abs(tp.CenterBody.Y) + tp.HalfExtentsBody.Y);
+        }
+        float finY = tpTopY, finHeight = 1.2f;
+        if (hasFin)
+        {
+            float finBottomY = (float)(-fin.CenterBody.Z - fin.HalfExtentsBody.Z);
+            float finTopY = (float)(-fin.CenterBody.Z + fin.HalfExtentsBody.Z);
+            finY = MathF.Max(tpTopY, finBottomY + (float)(fin.HalfExtentsBody.Z * 0.15));
+            finHeight = MathF.Max(0.30f, finTopY - finBottomY);
+        }
+
+        return new FractureBounds(
+            new Vec4F(-innerCutAbs, -outerCutAbs, innerCutAbs, outerCutAbs),
+            new Vec4F(rearFuseZ, tailplaneZ, finY, wingZMin),
+            MathF.Max(0.30f, outerCutAbs - innerCutAbs),
+            MathF.Max(0.30f, outerMaxAbs - outerCutAbs),
+            MathF.Max(0.30f, tpHalfSpan), finHeight, fuseRadius);
+    }
+
+    /// <summary>
+    /// Writes up to <see cref="MaxBreakStubs"/> internal spar/rib cap specs seated on the shader
+    /// fracture planes. Child stubs stay hidden when a structural ancestor is already detached.
+    /// </summary>
+    public static int FillBreakStubs(
+        Span<BreakStubSpec> dest, uint detachedMask, in FractureBounds bounds, AirframeHitboxLayout layout)
+    {
+        DamagePartVolume[] vols = layout.Volumes;
+        int count = Math.Min(dest.Length, StubParts.Length);
+        float tailRootX = ComputeTailRootX(in bounds);
+
+        for (int i = 0; i < count; i++)
+        {
+            AirframePartId part = StubParts[i];
+            bool exposed = IsPartBitSet(detachedMask, part) && !IsParentStructureDetached(detachedMask, part);
+            TryFindVolume(vols, part, out DamagePartVolume vol);
+            Vec3F c = BodyToGodot(vol.CenterBody);
+            float chord = MathF.Max(0.40f, (float)(vol.HalfExtentsBody.X * 1.30));
+            float thick = MathF.Max(0.10f, (float)(vol.HalfExtentsBody.Z * 1.70));
+
+            dest[i] = part switch
+            {
+                AirframePartId.FuselageRear => new BreakStubSpec(part, new Vec3F(0.0f, c.Y, bounds.TailCutZY.X),
+                    new Vec3F(MathF.Max(0.45f, (float)(vol.HalfExtentsBody.Y * 1.85)), MathF.Max(0.45f, (float)(vol.HalfExtentsBody.Z * 1.85)), 0.18f), exposed, StubNormalAxis.PosZ),
+                AirframePartId.WingInnerL => new BreakStubSpec(part, new Vec3F(bounds.WingCutX.X, c.Y, c.Z), new Vec3F(0.14f, thick, chord), exposed, StubNormalAxis.NegX),
+                AirframePartId.WingOuterL => new BreakStubSpec(part, new Vec3F(bounds.WingCutX.Y, c.Y, c.Z), new Vec3F(0.12f, thick, chord), exposed, StubNormalAxis.NegX),
+                AirframePartId.WingInnerR => new BreakStubSpec(part, new Vec3F(bounds.WingCutX.Z, c.Y, c.Z), new Vec3F(0.14f, thick, chord), exposed, StubNormalAxis.PosX),
+                AirframePartId.WingOuterR => new BreakStubSpec(part, new Vec3F(bounds.WingCutX.W, c.Y, c.Z), new Vec3F(0.12f, thick, chord), exposed, StubNormalAxis.PosX),
+                AirframePartId.TailplaneL => new BreakStubSpec(part, new Vec3F(-tailRootX, c.Y, c.Z), new Vec3F(0.10f, MathF.Max(0.08f, thick), MathF.Max(0.35f, chord)), exposed, StubNormalAxis.NegX),
+                AirframePartId.TailplaneR => new BreakStubSpec(part, new Vec3F(tailRootX, c.Y, c.Z), new Vec3F(0.10f, MathF.Max(0.08f, thick), MathF.Max(0.35f, chord)), exposed, StubNormalAxis.PosX),
+                _ => new BreakStubSpec(AirframePartId.Fin, new Vec3F(0.0f, bounds.TailCutZY.Z, c.Z),
+                    new Vec3F(MathF.Max(0.08f, (float)(vol.HalfExtentsBody.Y * 1.60)), 0.10f, MathF.Max(0.40f, chord)), exposed, StubNormalAxis.PosY),
+            };
+        }
+        return count;
+    }
+
+    /// <summary>
+    /// Computes per-control-surface visibility and deflection (deg) across intact, jammed,
+    /// free-floating (deterministic droop + aerodynamic flutter), and detached states.
+    /// </summary>
+    public static SurfaceVisualState ComputeSurfaceState(
+        AirframePartId part, uint detachedMask, uint jammedMask, uint freeMask,
+        double commandedDeflection, double jammedDeflection, float maxDeflectionDeg,
+        double speedMs, double timeSec, float droopBiasDeg = 0.0f)
+    {
+        float maxDeg = float.IsFinite(maxDeflectionDeg) ? MathF.Max(0.0f, maxDeflectionDeg) : 0.0f;
+        if (IsPartBitSet(detachedMask, part) || IsParentStructureDetached(detachedMask, part))
+        {
+            return new SurfaceVisualState(Visible: false, DeflectionDeg: 0.0f);
+        }
+        if (IsPartBitSet(jammedMask, part))
+        {
+            double jammed = double.IsFinite(jammedDeflection) ? DeterministicMath.Clamp(jammedDeflection, -1.0, 1.0) : 0.0;
+            return new SurfaceVisualState(Visible: true, DeflectionDeg: (float)jammed * maxDeg);
+        }
+        if (IsPartBitSet(freeMask, part))
+        {
+            double speed = double.IsFinite(speedMs) ? DeterministicMath.Max(0.0, speedMs) : 0.0;
+            double t = double.IsFinite(timeSec) ? timeSec : 0.0;
+            double phase = (int)part * 1.73;
+            double aeroScale = DeterministicMath.Clamp(speed / 45.0, 0.0, 1.0);
+            double droop = (double.IsFinite(droopBiasDeg) ? droopBiasDeg : 0.0) * (1.0 - aeroScale);
+            double amp = maxDeg * DeterministicMath.Clamp((speed - 8.0) / 140.0, 0.0, 0.55);
+            double flutter = amp * (
+                0.65 * DeterministicMath.Sin(t * (6.2 + (int)part * 0.41 + aeroScale * 9.5) + phase) +
+                0.35 * DeterministicMath.Sin(t * (13.7 + (int)part * 0.67 + aeroScale * 14.0) - phase * 0.6));
+            return new SurfaceVisualState(Visible: true, DeflectionDeg: (float)DeterministicMath.Clamp(droop + flutter, -maxDeg, maxDeg));
+        }
+        double cmd = double.IsFinite(commandedDeflection) ? DeterministicMath.Clamp(commandedDeflection, -1.0, 1.0) : 0.0;
+        return new SurfaceVisualState(Visible: true, DeflectionDeg: (float)cmd * maxDeg);
+    }
+
+    /// <summary>Writes fuel-tank leak anchors (Main=0, WingL=1, WingR=2) in Godot local space.</summary>
+    public static int FillTankAnchors(Span<AnchorSpec> dest, AirframeHitboxLayout layout)
+    {
+        int written = 0;
+        for (int z = 0; z < AirframeDamageState.MaxFuelZones && written < dest.Length; z++)
+        {
+            AirframePartId part = ZoneToTankPart(z);
+            if (TryFindVolume(layout.Volumes, part, out DamagePartVolume vol))
+            {
+                dest[written++] = new AnchorSpec(part, z, BodyToGodot(vol.CenterBody));
+            }
+        }
+        return written;
+    }
+
+    /// <summary>Writes engine fire/smoke anchors (Engine0..EngineN-1) in Godot local space.</summary>
+    public static int FillEngineAnchors(Span<AnchorSpec> dest, AirframeHitboxLayout layout, int engineCount)
+    {
+        int clamped = Math.Clamp(engineCount, 1, AirframeDamageState.MaxEngines);
+        int written = 0;
+        for (int e = 0; e < clamped && written < dest.Length; e++)
+        {
+            var part = (AirframePartId)((int)AirframePartId.Engine0 + e);
+            if (TryFindVolume(layout.Volumes, part, out DamagePartVolume vol))
+            {
+                dest[written++] = new AnchorSpec(part, e, BodyToGodot(vol.CenterBody));
+            }
+        }
+        return written;
+    }
+
+    public static Vec3F GetZoneFireAnchorGodot(int zone, AirframeHitboxLayout layout) =>
+        TryFindVolume(layout.Volumes, ZoneToTankPart(zone), out DamagePartVolume vol)
+            ? BodyToGodot(vol.CenterBody)
+            : new Vec3F(zone == 1 ? -1.5f : (zone == 2 ? 1.5f : 0.0f), 0.0f, 0.0f);
+
+    public static float ComputeZoneFireIntensity(int zone, uint burningMask, double zoneFireLevel)
+    {
+        if ((uint)zone >= AirframeDamageState.MaxFuelZones) return 0.0f;
+        if (double.IsFinite(zoneFireLevel) && zoneFireLevel > 0.0)
+        {
+            return (float)DeterministicMath.Clamp(zoneFireLevel, 0.0, 1.0);
+        }
+        return (burningMask & (1u << zone)) != 0u ? RemoteBurningFallbackIntensity : 0.0f;
+    }
+
+    public static DamageShaderUniforms ComputeShaderUniforms(
+        uint detachedMask, uint burningMask, double zoneFire0, double zoneFire1, double zoneFire2,
+        ReadOnlySpan<double> partIntegrities, in FractureBounds bounds)
+    {
+        float wingLDmg = Math.Clamp(1.0f - MathF.Min(IntegrityAt(partIntegrities, AirframePartId.WingInnerL), IntegrityAt(partIntegrities, AirframePartId.WingOuterL)), 0.0f, 1.0f);
+        float wingRDmg = Math.Clamp(1.0f - MathF.Min(IntegrityAt(partIntegrities, AirframePartId.WingInnerR), IntegrityAt(partIntegrities, AirframePartId.WingOuterR)), 0.0f, 1.0f);
+        float tailDmg = Math.Clamp(1.0f - MathF.Min(
+            MathF.Min(IntegrityAt(partIntegrities, AirframePartId.FuselageRear), IntegrityAt(partIntegrities, AirframePartId.Fin)),
+            MathF.Min(IntegrityAt(partIntegrities, AirframePartId.TailplaneL), IntegrityAt(partIntegrities, AirframePartId.TailplaneR))), 0.0f, 1.0f);
+        float fuseDmg = Math.Clamp(1.0f - MathF.Min(IntegrityAt(partIntegrities, AirframePartId.FuselageCenter),
+            MathF.Min(IntegrityAt(partIntegrities, AirframePartId.FuselageFront), IntegrityAt(partIntegrities, AirframePartId.Cockpit))), 0.0f, 1.0f);
+
+        float f0 = ComputeZoneFireIntensity(0, burningMask, zoneFire0);
+        float f1 = ComputeZoneFireIntensity(1, burningMask, zoneFire1);
+        float f2 = ComputeZoneFireIntensity(2, burningMask, zoneFire2);
+        float overallScorch = Math.Clamp(MathF.Max(f0, MathF.Max(f1, f2)) * 0.85f + MathF.Max(MathF.Max(wingLDmg, wingRDmg), MathF.Max(tailDmg, fuseDmg)) * 0.65f, 0.0f, 1.0f);
+
+        return new DamageShaderUniforms(
+            detachedMask, bounds.WingCutX, bounds.TailCutZY,
+            new Vec4F(f0, f1, f2, overallScorch),
+            new Vec4F(wingLDmg, wingRDmg, tailDmg, fuseDmg));
+    }
+
+    public static DamageShaderUniforms ComputeShaderUniforms(AirframeDamageState state, in FractureBounds bounds)
+    {
+        Span<double> integrities = stackalloc double[AirframePartHierarchy.PartCount];
+        for (int i = 0; i < AirframePartHierarchy.PartCount; i++)
+        {
+            integrities[i] = state.GetIntegrity((AirframePartId)i);
+        }
+        return ComputeShaderUniforms(state.DetachedMask, state.BurningMask, state.ZoneFire(0), state.ZoneFire(1), state.ZoneFire(2), integrities, in bounds);
+    }
+
+    private static AirframePartId ZoneToTankPart(int zone) => zone switch
+    {
+        1 => AirframePartId.FuelTankWingL,
+        2 => AirframePartId.FuelTankWingR,
+        _ => AirframePartId.FuelTankMain,
+    };
+
+    private static float IntegrityAt(ReadOnlySpan<double> partIntegrities, AirframePartId part)
+    {
+        int idx = (int)part;
+        if ((uint)idx >= (uint)partIntegrities.Length) return 1.0f;
+        double v = partIntegrities[idx];
+        return double.IsFinite(v) ? (float)DeterministicMath.Clamp(v, 0.0, 1.0) : 1.0f;
+    }
+
+    private static bool TryFindVolume(DamagePartVolume[] volumes, AirframePartId part, out DamagePartVolume found)
+    {
+        for (int i = 0; i < volumes.Length; i++)
+        {
+            if (volumes[i].PartId == part) { found = volumes[i]; return true; }
+        }
+        found = default;
+        return false;
+    }
+
+    private static bool IsEnginePart(AirframePartId part) =>
+        part is AirframePartId.Engine0 or AirframePartId.Engine1 or AirframePartId.Engine2 or AirframePartId.Engine3;
+
+    private static bool IsPartBitSet(uint mask, AirframePartId part) =>
+        (mask & AirframePartHierarchy.Mask(part)) != 0u;
+
+    private static bool IsParentStructureDetached(uint detachedMask, AirframePartId part)
+    {
+        AirframePartId? parent = AirframePartHierarchy.ParentOf(part);
+        while (parent is { } p)
+        {
+            if (IsPartBitSet(detachedMask, p)) return true;
+            parent = AirframePartHierarchy.ParentOf(p);
+        }
+        return false;
+    }
+}
