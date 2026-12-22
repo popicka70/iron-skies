@@ -504,6 +504,7 @@ public sealed partial class AircraftSimulator
         _lastGearNormalLoadN = new double[definition.GearLegs.Length];
         _gearLegCollapsed = new bool[definition.GearLegs.Length];
         _gearLegPeakLoadN = new double[definition.GearLegs.Length];
+        (_tyreAnchorM, _tyreContactSerial) = (new double[definition.GearLegs.Length], new int[definition.GearLegs.Length]);
         _propStruck = new bool[_engineConfigs.Length];
         _contactModel = AirframeContactModel.FromDefinition(definition);
         bool hasRetractable = false;
@@ -1159,7 +1160,7 @@ public sealed partial class AircraftSimulator
             && (-q.Rotate(Vec3.UnitX)).Z < 0.30;
         bool gearOnGround = ApplyGearForces(
             ref forceBody, ref momentBody, brakeLeft, brakeRight, rudder, elevatorInput, c.TailwheelLock,
-            q, omega, center, airspeed, c.Throttle, isTakeoffRoll);
+            q, omega, center, airspeed, c.Throttle, isTakeoffRoll, dt);
         LastGearRollMoment = momentBody.X - momentBeforeGear;
         bool airframeOnGround = !Crashed && !isTakeoffRoll && ApplyAirframeContacts(
             ref forceBody, ref momentBody, q, omega, center, dt, gearOnGround);

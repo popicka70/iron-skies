@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Taikiklio kursas dešinėn",
     "input.action.bombsight_rate_down": "Taikiklio greitis / aukštis žemyn",
     "input.action.bombsight_rate_up": "Taikiklio greitis / aukštis aukštyn",
+    "input.action.autopilot_toggle": "Horizontalaus skrydžio autopilotas",
+    "input.action.rudder_assist_toggle": "Krypties vairo pagalba",
+    "hud.assist.autopilot": "AUTOPILOTAS",
+    "hud.assist.rudder": "KRYPTIES VAIRO PAGALBA",
+    "hud.assist.on": "ĮJUNGTA",
+    "hud.assist.off": "IŠJUNGTA",
+    "hud.assist.airborne_only": "AUTOPILOTAS: TIK SKRENDANT",
 
     "bombing.bay.closed": "SKYRIUS UŽDARYTAS",
     "bombing.bay.opening": "ATIDAROMA",

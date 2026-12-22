@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Curs vizor dreapta",
     "input.action.bombsight_rate_down": "Viteză / alt. vizor jos",
     "input.action.bombsight_rate_up": "Viteză / alt. vizor sus",
+    "input.action.autopilot_toggle": "Pilot automat în zbor orizontal",
+    "input.action.rudder_assist_toggle": "Asistență la direcție",
+    "hud.assist.autopilot": "PILOT AUTOMAT",
+    "hud.assist.rudder": "ASISTENȚĂ DIRECȚIE",
+    "hud.assist.on": "PORNIT",
+    "hud.assist.off": "OPRIT",
+    "hud.assist.airborne_only": "PILOT AUTOMAT: DOAR ÎN ZBOR",
 
     "bombing.bay.closed": "CALĂ ÎNCHISĂ",
     "bombing.bay.opening": "SE DESCHIDE",

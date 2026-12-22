@@ -700,6 +700,31 @@ public sealed partial class TerrainWorld : Node3D
         }
     }
 
+    /// <summary>
+    /// Height of the drawn near-terrain triangle (lattice <paramref name="step"/>, chunk lift
+    /// included) at a point. This is what covers or reveals anything laid on the ground.
+    /// </summary>
+    internal double RenderedHeightAt(double east, double north, int step)
+    {
+        double x = Math.Floor(east / step), y = Math.Floor(north / step);
+        double fx = east / step - x, fy = north / step - y;
+        double b = GridVertexHeight((x + 1) * step, y * step, step);
+        double c = GridVertexHeight(x * step, (y + 1) * step, step);
+        double height;
+        if (fx + fy <= 1.0)
+        {
+            double a = GridVertexHeight(x * step, y * step, step);
+            height = a + (b - a) * fx + (c - a) * fy;
+        }
+        else
+        {
+            double d = GridVertexHeight((x + 1) * step, (y + 1) * step, step);
+            height = d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fy);
+        }
+
+        return height + ChunkLiftMeters;
+    }
+
     private double GridVertexHeight(double east, double north, int step)
     {
         double height = ProfileHeight(east, north, step, out double raw);

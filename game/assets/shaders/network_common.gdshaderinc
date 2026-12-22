@@ -32,8 +32,22 @@ float net_value_noise(vec2 p) {
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
+// Beyond the first terrain LOD the ground is drawn from a 50-200 m lattice that can stand metres
+// above roads and rails laid on the real surface (spec 0069). Sliding the vertex along its own view
+// ray keeps it on the same pixel and only wins the depth test. Zero nearby, where the ribbon already
+// clears the ground, so nothing shows through close hills, buildings or trains.
+const float LOD_BIAS_START = 900.0;
+const float LOD_BIAS_SLOPE = 0.014;
+const float LOD_BIAS_MAX = 70.0;
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 to_camera = CAMERA_POSITION_WORLD - world_pos;
+	float camera_distance = length(to_camera);
+	float bias = clamp((camera_distance - LOD_BIAS_START) * LOD_BIAS_SLOPE, 0.0, LOD_BIAS_MAX);
+	if (bias > 0.0) {
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * (to_camera / camera_distance * bias);
+	}
 }
 
 void fragment() {

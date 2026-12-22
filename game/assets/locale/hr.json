@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Smjer nišana desno",
     "input.action.bombsight_rate_down": "Brzina / visina nišana dolje",
     "input.action.bombsight_rate_up": "Brzina / visina nišana gore",
+    "input.action.autopilot_toggle": "Autopilot za vodoravni let uklj./isklj.",
+    "input.action.rudder_assist_toggle": "Pomoć kormila pravca uklj./isklj.",
+    "hud.assist.autopilot": "AUTOPILOT",
+    "hud.assist.rudder": "POMOĆ KORMILA PRAVCA",
+    "hud.assist.on": "UKLJUČENO",
+    "hud.assist.off": "ISKLJUČENO",
+    "hud.assist.airborne_only": "AUTOPILOT: SAMO U LETU",
 
     "bombing.bay.closed": "SPREMNIK ZATVOR.",
     "bombing.bay.opening": "OTVARA SE",

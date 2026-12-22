@@ -157,6 +157,7 @@ public partial class Main : Node3D
     {
         long handoffStart = Stopwatch.GetTimestamp();
         _structureCrashLogged = false;
+        _flightAssist.Reset();
         _prevPlayerHitTotal = 0;
         _prevPlayerHealth = double.NaN;
         _captionDeltaAccum = 0.0;

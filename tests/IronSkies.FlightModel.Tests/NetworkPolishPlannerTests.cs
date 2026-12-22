@@ -170,14 +170,14 @@ public sealed class NetworkPolishPlannerTests
         Assert.Equal(1.9, run.HalfTop, 6);
         Assert.Equal(1.9 + NetworkPolishPlanner.EmbankmentShoulderMeters, run.HalfFoot, 6);
         Assert.Equal(NetworkPolishPlanner.LineLift(StructureCell.LineKind.Rail), run.Lift, 6);
-        // 100 m / 25 m = 4 steps + 50 m / 25 m = 2 steps => 7 nodes total.
-        Assert.Equal(7, run.NodeCount);
+        // 100 m / 6.25 m = 16 steps + 50 m / 6.25 m = 8 steps => 25 nodes (same points as the ribbon).
+        Assert.Equal(25, run.NodeCount);
         // First node points West->East so left normal is (0, +1).
         RailEmbankmentNode first = plan.EmbankmentNodes[run.StartNode];
         Assert.Equal(0.0, first.NormalEast, 6);
         Assert.Equal(1.0, first.NormalNorth, 6);
         // Bend at (100, 0) has mitred normal scaled by <= 2x.
-        RailEmbankmentNode bend = plan.EmbankmentNodes[run.StartNode + 4];
+        RailEmbankmentNode bend = plan.EmbankmentNodes[run.StartNode + 16];
         Assert.Equal(100.0, bend.East, 6);
         Assert.Equal(0.0, bend.North, 6);
         Assert.True(bend.NormalEast < -0.5);

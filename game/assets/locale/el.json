@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Πορεία σκοπευτικού δεξιά",
     "input.action.bombsight_rate_down": "Ρυθμός / ύψος σκοπευτικού κάτω",
     "input.action.bombsight_rate_up": "Ρυθμός / ύψος σκοπευτικού πάνω",
+    "input.action.autopilot_toggle": "Αυτόματος πιλότος οριζόντιας πτήσης",
+    "input.action.rudder_assist_toggle": "Υποβοήθηση πηδαλίου διεύθυνσης",
+    "hud.assist.autopilot": "ΑΥΤΟΜΑΤΟΣ ΠΙΛΟΤΟΣ",
+    "hud.assist.rudder": "ΥΠΟΒΟΗΘΗΣΗ ΠΗΔΑΛΙΟΥ",
+    "hud.assist.on": "ΕΝΕΡΓΟ",
+    "hud.assist.off": "ΑΝΕΝΕΡΓΟ",
+    "hud.assist.airborne_only": "ΑΥΤΟΜΑΤΟΣ ΠΙΛΟΤΟΣ: ΜΟΝΟ ΣΕ ΠΤΗΣΗ",
 
     "bombing.bay.closed": "ΧΩΡΟΣ ΚΛΕΙΣΤΟΣ",
     "bombing.bay.opening": "ΑΝΟΙΓΕΙ",

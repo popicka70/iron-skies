@@ -617,7 +617,7 @@ public partial class Main : Node3D
         };
         int[] route = { 0, 1, 2 };
         // Start locomotive ~85 m west of centre so at t = 5.5 s (18 m/s) the locomotive reaches the cut zone dead-centre.
-        _trains.SpawnConsist(801u, route, consistCars, 2115.0, 18.0, _ground, null, seed: 0x5449_0001UL);
+        _trains.SpawnConsist(801u, route, consistCars, 2115.0, 18.0, _heightmap, null, seed: 0x5449_0001UL);
         GD.Print($"[living-world-showcase] staged 'train-busting' 12-car consist at E={cx:F0} N={cy:F0}");
     }
 
@@ -888,8 +888,8 @@ public partial class Main : Node3D
                     Vec3 locoPos = consist.Cars[0].WorldPosition;
                     Vec3 tankPos = consist.CarCount > 3 ? consist.Cars[3].WorldPosition : locoPos;
                     _railState.ApplyBlast(_railGraph, locoPos.X + 18.0, locoPos.Y, 28.0, (uint)_tick);
-                    _trains.ApplyBlast(locoPos, 38.0, 400.0, _ground);
-                    _trains.ApplyBlast(tankPos, 32.0, 260.0, _ground);
+                    _trains.ApplyBlast(locoPos, 38.0, 400.0, _heightmap);
+                    _trains.ApplyBlast(tankPos, 32.0, 260.0, _heightmap);
                     _detonationFx?.EnqueueEvent(new DetonationEvent(
                         locoPos, 28.0, 260.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.SoilGrass), isEcef: false);
                     _detonationFx?.EnqueueEvent(new DetonationEvent(
@@ -901,7 +901,7 @@ public partial class Main : Node3D
                     _lwShowcaseSecondaryTriggered = true;
                     TrainConsist consist = _trains.GetConsist(0);
                     Vec3 ammoPos = consist.CarCount > 4 ? consist.Cars[4].WorldPosition : consist.Cars[0].WorldPosition;
-                    _trains.ApplyBlast(ammoPos, 30.0, 320.0, _ground);
+                    _trains.ApplyBlast(ammoPos, 30.0, 320.0, _heightmap);
                     _detonationFx?.EnqueueEvent(new DetonationEvent(
                         ammoPos, 36.0, 380.0, WarheadClass.MediumCapacity, ExplosiveFillerKind.RdxCompB, ImpactMediumKind.SoilGrass), isEcef: false);
                     GD.Print($"[living-world-showcase] train ammo wagon secondary blast at E={ammoPos.X:F0} N={ammoPos.Y:F0}");

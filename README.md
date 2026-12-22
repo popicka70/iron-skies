@@ -286,6 +286,7 @@ deadzone and inversion) can be rebound under **Settings** ([UI & navigation](doc
 | --- | --- |
 | `W` / `S` · `↑` `↓` `←` `→` · `A` / `D` | Throttle · Pitch & Roll · Rudder |
 | `B` · `F` · `G` · `K` / `L` | Brakes · Flaps · Gear · Radiator |
+| `F6` · `Shift+F6` | Autopilot (straight and level) · Rudder assistance |
 | `,` / `.` (`Shift` / `Ctrl`, `Z`) | Elevator (aileron / rudder) trim, reset trim |
 | `C` · `RMB` · `Wheel` · `[` `\` `]` | Cycle camera · Orbit / look · Zoom · Cockpit FOV presets |
 | `F8` · `Kp5` / `Home` | Toggle OpenTrack 6-DOF head tracking · Recenter view |

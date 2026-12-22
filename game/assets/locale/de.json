@@ -751,6 +751,13 @@
     "input.action.bombsight_course_right": "Zielgerätekurs rechts",
     "input.action.bombsight_rate_down": "Zielgeräterate / Höhe tiefer",
     "input.action.bombsight_rate_up": "Zielgeräterate / Höhe höher",
+    "input.action.autopilot_toggle": "Horizontalflug-Autopilot ein/aus",
+    "input.action.rudder_assist_toggle": "Seitenruderhilfe ein/aus",
+    "hud.assist.autopilot": "AUTOPILOT",
+    "hud.assist.rudder": "SEITENRUDERHILFE",
+    "hud.assist.on": "EIN",
+    "hud.assist.off": "AUS",
+    "hud.assist.airborne_only": "AUTOPILOT: NUR IM FLUG",
 
     "bombing.bay.closed": "SCHACHT ZU",
     "bombing.bay.opening": "ÖFFNET",

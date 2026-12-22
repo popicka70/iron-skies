@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Kursi i shënjuesit djathtas",
     "input.action.bombsight_rate_down": "Shpejtësia / lartësia poshtë",
     "input.action.bombsight_rate_up": "Shpejtësia / lartësia lart",
+    "input.action.autopilot_toggle": "Autopiloti i fluturimit horizontal",
+    "input.action.rudder_assist_toggle": "Ndihma e timonit të drejtimit",
+    "hud.assist.autopilot": "AUTOPILOTI",
+    "hud.assist.rudder": "NDIHMA E TIMONIT",
+    "hud.assist.on": "NDEZUR",
+    "hud.assist.off": "FIKUR",
+    "hud.assist.airborne_only": "AUTOPILOTI: VETËM NË FLUTURIM",
 
     "bombing.bay.closed": "NDARJA E MBYLLUR",
     "bombing.bay.opening": "DUKE HAPUR",

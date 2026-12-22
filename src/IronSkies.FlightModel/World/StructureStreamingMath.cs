@@ -176,13 +176,15 @@ public static class StructureStreamingMath
     /// <summary>
     /// Zero-allocation overload of <see cref="SimplifyDrapedSamples"/> that writes kept
     /// samples into <paramref name="dest"/> after clearing it.
+    /// <paramref name="maxCutM"/> separately limits how far a chord may drop below a sample.
     /// </summary>
     public static void SimplifyDrapedSamples(
         IReadOnlyList<DrapedSample> samples,
         List<DrapedSample> dest,
         double maxSpanM = CellRoadMaxSpanMeters,
         double maxHorizErrM = RoadMaxHorizErrorMeters,
-        double maxVertErrM = CellRoadMaxVertErrorMeters)
+        double maxVertErrM = CellRoadMaxVertErrorMeters,
+        double maxCutM = double.PositiveInfinity)
     {
         dest.Clear();
         int count = samples.Count;
@@ -259,7 +261,8 @@ public static class StructureStreamingMath
                         interpY = a.Y + dy * tc;
                     }
 
-                    if (horizSq > maxHorizSq || System.Math.Abs(p.Y - interpY) > maxVertErrM)
+                    if (horizSq > maxHorizSq || System.Math.Abs(p.Y - interpY) > maxVertErrM
+                        || p.Y - interpY > maxCutM)
                     {
                         valid = false;
                         break;

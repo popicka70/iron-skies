@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Tēmekļa kurss pa labi",
     "input.action.bombsight_rate_down": "Tēmekļa ātrums / augstums lejup",
     "input.action.bombsight_rate_up": "Tēmekļa ātrums / augstums augšup",
+    "input.action.autopilot_toggle": "Līmeņlidojuma autopilots",
+    "input.action.rudder_assist_toggle": "Virziena stūres palīgs",
+    "hud.assist.autopilot": "AUTOPILOTS",
+    "hud.assist.rudder": "VIRZIENA STŪRES PALĪGS",
+    "hud.assist.on": "IESLĒGTS",
+    "hud.assist.off": "IZSLĒGTS",
+    "hud.assist.airborne_only": "AUTOPILOTS: TIKAI LIDOJUMĀ",
 
     "bombing.bay.closed": "LŪKA CIET",
     "bombing.bay.opening": "ATVERAS",

@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Rumbo de mira derecha",
     "input.action.bombsight_rate_down": "Velocidad / altitud mira abajo",
     "input.action.bombsight_rate_up": "Velocidad / altitud mira arriba",
+    "input.action.autopilot_toggle": "Piloto automático nivelado",
+    "input.action.rudder_assist_toggle": "Asistencia de timón",
+    "hud.assist.autopilot": "PILOTO AUTOMÁTICO",
+    "hud.assist.rudder": "ASISTENCIA DE TIMÓN",
+    "hud.assist.on": "ACTIVADO",
+    "hud.assist.off": "DESACTIVADO",
+    "hud.assist.airborne_only": "PILOTO AUTOMÁTICO: SOLO EN VUELO",
 
     "bombing.bay.closed": "BODEGA CERRADA",
     "bombing.bay.opening": "ABRIENDO",

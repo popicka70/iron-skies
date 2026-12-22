@@ -398,6 +398,7 @@ public partial class Main : Node3D
             _aileron, targetRoll, PhysicsDt, StickResponse.DefaultAileronTauSeconds);
         _rudder = StickResponse.FilterAxis(
             _rudder, targetYaw, PhysicsDt, StickResponse.DefaultRudderTauSeconds);
+        ReadFlightAssistControls();
         // Store HUD remaining is applied in the fixed step loop (below), not here, so a
         // scripted release (strike test) and a keyboard release both update the per-kind
         // counts in lockstep with the StoreSystem release that happens inside _sim.Step.

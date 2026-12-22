@@ -82,6 +82,8 @@ public enum HotasButton
     BombsightCourseRight,
     BombsightRateDown,
     BombsightRateUp,
+    AutopilotToggle,
+    RudderAssistToggle,
 }
 
 public sealed class HotasAxisBinding
@@ -264,6 +266,8 @@ public static class HotasInput
         HotasButton.BombsightCourseRight => "input.action.bombsight_course_right",
         HotasButton.BombsightRateDown => "input.action.bombsight_rate_down",
         HotasButton.BombsightRateUp => "input.action.bombsight_rate_up",
+        HotasButton.AutopilotToggle => "input.action.autopilot_toggle",
+        HotasButton.RudderAssistToggle => "input.action.rudder_assist_toggle",
         _ => string.Empty,
     };
 
@@ -333,6 +337,8 @@ public static class HotasInput
             HotasButton.BombsightCourseRight => "Bombsight course right",
             HotasButton.BombsightRateDown => "Bombsight rate down",
             HotasButton.BombsightRateUp => "Bombsight rate up",
+            HotasButton.AutopilotToggle => "Toggle level autopilot",
+            HotasButton.RudderAssistToggle => "Toggle rudder assistance",
             _ => action.ToString(),
         };
     }
@@ -401,6 +407,8 @@ public static class HotasInput
             case FlightAction.BombsightCourseRight: button = HotasButton.BombsightCourseRight; return true;
             case FlightAction.BombsightRateDown: button = HotasButton.BombsightRateDown; return true;
             case FlightAction.BombsightRateUp: button = HotasButton.BombsightRateUp; return true;
+            case FlightAction.AutopilotToggle: button = HotasButton.AutopilotToggle; return true;
+            case FlightAction.RudderAssistToggle: button = HotasButton.RudderAssistToggle; return true;
             default:
                 button = default;
                 return false;

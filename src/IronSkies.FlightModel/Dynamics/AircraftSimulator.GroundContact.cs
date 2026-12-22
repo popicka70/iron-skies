@@ -21,6 +21,16 @@ public sealed partial class AircraftSimulator
     private const double FastTouchdownStallMultiplier = 1.52;
     private const double FastTouchdownReboundMultiplier = 0.68;
 
+    // Standstill tyre hold (spec 0069). The slip term alone is a viscous damper: any steady push
+    // (runway grade, headwind) makes a parked aircraft creep forever. The tyre anchor adds the
+    // missing spring, so the wheel grips a point until the push exceeds the friction limit.
+    private const double TyreSlipGainPerMs = 8.0;
+    private const double TyreAnchorGainPerM = 15.0;
+
+    private readonly double[] _tyreAnchorM;
+    private readonly int[] _tyreContactSerial;
+    private int _gearForceSerial;
+
     /// <summary>Hydraulics integrity governing retractable gear extension/downlock (0..1; 1 = intact).</summary>
     public double GearHydraulicsIntegrity { get; private set; } = 1.0;
 
@@ -79,8 +89,10 @@ public sealed partial class AircraftSimulator
         Vec3 center,
         double airspeed,
         double throttle,
-        bool isTakeoffRoll)
+        bool isTakeoffRoll,
+        double dt)
     {
+        _gearForceSerial++;
         LastGearVerticalRollMoment = 0.0;
         LastGearLateralRollMoment = 0.0;
         LastGearSteeringRollMoment = 0.0;
@@ -262,7 +274,7 @@ public sealed partial class AircraftSimulator
             Vec3 wheelRight = right * cosSteer - forward * sinSteer;
             double vForward = velocityPoint.Dot(wheelForward);
             double vLateral = velocityPoint.Dot(wheelRight);
-            double longitudinal = DeterministicMath.Clamp(-vForward * 1.5, -1.0, 1.0);
+            double longitudinal = StepTyreGrip(legIndex, vForward, dt);
             // Linear cornering stiffness in tan(slip angle), saturated near 7 degrees.
             // Regularisation at zero speed gives a continuous, passive force.
             double slipSpeed = DeterministicMath.Max(1.0 / 3.0,
@@ -424,6 +436,22 @@ public sealed partial class AircraftSimulator
         }
 
         return anyContact;
+    }
+
+    /// <summary>
+    /// Signed share [-1, 1] of the available longitudinal friction. Saturates at walking pace
+    /// (plain Coulomb friction); near standstill the integrated tyre anchor holds the wheel still.
+    /// </summary>
+    private double StepTyreGrip(int legIndex, double vForward, double dt)
+    {
+        bool continuous = _tyreContactSerial[legIndex] == _gearForceSerial - 1;
+        _tyreContactSerial[legIndex] = _gearForceSerial;
+        const double maxAnchorM = 1.0 / TyreAnchorGainPerM;
+        double anchor = DeterministicMath.Clamp(
+            (continuous ? _tyreAnchorM[legIndex] : 0.0) + vForward * dt, -maxAnchorM, maxAnchorM);
+        _tyreAnchorM[legIndex] = anchor;
+        return DeterministicMath.Clamp(
+            -vForward * TyreSlipGainPerMs - anchor * TyreAnchorGainPerM, -1.0, 1.0);
     }
 
     private static void ComputeWheelSteeringAndLateralFriction(

@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Курс прицілу праворуч",
     "input.action.bombsight_rate_down": "Швидкість / висота прицілу нижче",
     "input.action.bombsight_rate_up": "Швидкість / висота прицілу вище",
+    "input.action.autopilot_toggle": "Автопілот горизонтального польоту",
+    "input.action.rudder_assist_toggle": "Допомога керма напрямку",
+    "hud.assist.autopilot": "АВТОПІЛОТ",
+    "hud.assist.rudder": "ДОПОМОГА КЕРМА НАПРЯМКУ",
+    "hud.assist.on": "УВІМК",
+    "hud.assist.off": "ВИМК",
+    "hud.assist.airborne_only": "АВТОПІЛОТ: ЛИШЕ В ПОЛЬОТІ",
 
     "bombing.bay.closed": "ЛЮК ЗАКРИТО",
     "bombing.bay.opening": "ВІДКРИВ.",

@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Richtkoers rechts",
     "input.action.bombsight_rate_down": "Richtsnelheid / hoogte omlaag",
     "input.action.bombsight_rate_up": "Richtsnelheid / hoogte omhoog",
+    "input.action.autopilot_toggle": "Automatische piloot (horizontaal) aan/uit",
+    "input.action.rudder_assist_toggle": "Roerhulp aan/uit",
+    "hud.assist.autopilot": "AUTOMATISCHE PILOOT",
+    "hud.assist.rudder": "ROERHULP",
+    "hud.assist.on": "AAN",
+    "hud.assist.off": "UIT",
+    "hud.assist.airborne_only": "AUTOMATISCHE PILOOT: ALLEEN IN DE LUCHT",
 
     "bombing.bay.closed": "LUIK DICHT",
     "bombing.bay.opening": "OPENT",

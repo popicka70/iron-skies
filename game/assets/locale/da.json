@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Sigtekurs højre",
     "input.action.bombsight_rate_down": "Sigtefart / højde ned",
     "input.action.bombsight_rate_up": "Sigtefart / højde op",
+    "input.action.autopilot_toggle": "Autopilot til vandret flyvning til/fra",
+    "input.action.rudder_assist_toggle": "Siderorshjælp til/fra",
+    "hud.assist.autopilot": "AUTOPILOT",
+    "hud.assist.rudder": "SIDERORSHJÆLP",
+    "hud.assist.on": "TIL",
+    "hud.assist.off": "FRA",
+    "hud.assist.airborne_only": "AUTOPILOT: KUN UNDER FLYVNING",
 
     "bombing.bay.closed": "BOMBERUM LUKKET",
     "bombing.bay.opening": "ÅBNER",

@@ -1,5 +1,6 @@
 using System;
 using IronSkies.FlightModel.Aircraft;
+using GroundMaterial = IronSkies.FlightModel.Aircraft.GroundSurfaceKind;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
@@ -18,7 +19,7 @@ internal readonly record struct GlobeFlightDiagnostics(
 
 // Flight and contact own ECEF state. Terrain/visual callers see the mirrored
 // UTM state; navigation takes a separate WGS84/MSL position and true-local pose.
-internal sealed class GlobeFlight : ICurvedGroundSurface
+internal sealed class GlobeFlight : ICurvedGroundSurface, ISurfaceMaterialQuery
 {
     private readonly TerrainOrigin _origin;
     private readonly GlobeDatum _datum = GlobeRender.Datum;
@@ -240,6 +241,15 @@ internal sealed class GlobeFlight : ICurvedGroundSurface
             ? FlatContactAt(point)
             : _ground.AtEcef(_integrationFrame.ToEcef(point));
         return new(_integrationFrame.ToLocal(contact.Point), _integrationFrame.ToLocalVector(contact.Normal));
+    }
+
+    /// <summary>Surface material under an integration-frame point, looked up in the source grid.</summary>
+    public SurfaceSample SurfaceAt(double localEast, double localNorth)
+    {
+        if (_sourceGround is not ISurfaceMaterialQuery source)
+            return new SurfaceSample(GroundMaterial.Default);
+        (double east, double north) = IntegrationLocalToGrid(localEast, localNorth);
+        return source.SurfaceAt(east, north);
     }
 
     double IGroundSurface.HeightAt(double east, double north) => ContactAt(new Vec3(east, north, 0)).Point.Z;

@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Célzó irány jobbra",
     "input.action.bombsight_rate_down": "Célzó sebesség / magasság le",
     "input.action.bombsight_rate_up": "Célzó sebesség / magasság fel",
+    "input.action.autopilot_toggle": "Vízszintes repülés robotpilóta be/ki",
+    "input.action.rudder_assist_toggle": "Oldalkormány-segítség be/ki",
+    "hud.assist.autopilot": "ROBOTPILÓTA",
+    "hud.assist.rudder": "OLDALKORMÁNY-SEGÍTSÉG",
+    "hud.assist.on": "BE",
+    "hud.assist.off": "KI",
+    "hud.assist.airborne_only": "ROBOTPILÓTA: CSAK REPÜLÉS KÖZBEN",
 
     "bombing.bay.closed": "BOMBATÉR ZÁRVA",
     "bombing.bay.opening": "NYÍLIK",

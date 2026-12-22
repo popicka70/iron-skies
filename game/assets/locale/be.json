@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Курс прыцэла направа",
     "input.action.bombsight_rate_down": "Хуткасць / вышыня прыцэла ніжэй",
     "input.action.bombsight_rate_up": "Хуткасць / вышыня прыцэла вышэй",
+    "input.action.autopilot_toggle": "Аўтапілот гарызантальнага палёту",
+    "input.action.rudder_assist_toggle": "Дапамога руля напрамку",
+    "hud.assist.autopilot": "АЎТАПІЛОТ",
+    "hud.assist.rudder": "ДАПАМОГА РУЛЯ НАПРАМКУ",
+    "hud.assist.on": "УКЛ",
+    "hud.assist.off": "ВЫКЛ",
+    "hud.assist.airborne_only": "АЎТАПІЛОТ: ТОЛЬКІ Ў ПАЛЁЦЕ",
 
     "bombing.bay.closed": "ЛЮК ЗАЧЫНЕНЫ",
     "bombing.bay.opening": "ЛЮК АДЧЫНЯЕЦЦА",

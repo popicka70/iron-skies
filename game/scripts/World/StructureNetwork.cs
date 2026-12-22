@@ -304,24 +304,48 @@ public static partial class StructureNetwork
             return AddBridge(bridges, line, frame, map, cellX, cellY, segmentedDamage);
         }
 
-        List<Sample> samples = Densify(line, frame, DrapeStep);
+        List<Sample> samples = Densify(line, frame, line.IsRail ? RailBed.SampleStepM : DrapeStep);
         double lift = Lift(line.Kind);
+        if (line.IsRail)
+        {
+            SeatOnRailBed(samples, map, lift);
+        }
+        else
+        {
+            for (int i = 0; i < samples.Count; i++)
+            {
+                Sample s = samples[i];
+                samples[i] = s with { Y = map.HeightAt(s.East, s.North) + lift };
+            }
+        }
+
+        List<Sample> simplified = Simplify(samples, isBlock, line.IsRail);
+        AddStrip(roads, simplified, frame, line.Width * 0.5, KindColour(line.Kind));
+        return samples.Count;
+    }
+
+    private static void SeatOnRailBed(List<Sample> samples, ITerrainSource map, double lift)
+    {
+        var bed = new RailBed();
         for (int i = 0; i < samples.Count; i++)
         {
             Sample s = samples[i];
-            samples[i] = s with { Y = map.HeightAt(s.East, s.North) + lift };
+            samples[i] = s with { Y = bed.HeightAt(map, s.East, s.North) + lift };
         }
+    }
 
+    /// <summary>Shared by the rail ribbon and its embankment, so both keep the same points.</summary>
+    private static List<Sample> Simplify(List<Sample> samples, bool isBlock, bool isRail)
+    {
         List<Sample> simplified = t_simplifiedSamples ??= new List<Sample>(256);
         StructureStreamingMath.SimplifyDrapedSamples(
             samples,
             simplified,
             isBlock ? StructureStreamingMath.BlockRoadMaxSpanMeters : StructureStreamingMath.CellRoadMaxSpanMeters,
             StructureStreamingMath.RoadMaxHorizErrorMeters,
-            isBlock ? StructureStreamingMath.BlockRoadMaxVertErrorMeters : StructureStreamingMath.CellRoadMaxVertErrorMeters);
-
-        AddStrip(roads, simplified, frame, line.Width * 0.5, KindColour(line.Kind));
-        return samples.Count;
+            isBlock ? StructureStreamingMath.BlockRoadMaxVertErrorMeters : StructureStreamingMath.CellRoadMaxVertErrorMeters,
+            isRail ? RailBed.MaxChordCutM : double.PositiveInfinity);
+        return simplified;
     }
 
     // --------------------------------------------------------- network polish
@@ -388,10 +412,14 @@ public static partial class StructureNetwork
         double c2e = ce + sr * rdx + st * tdx, c2n = cn + sr * rdy + st * tdy;
         double c3e = ce - sr * rdx + st * tdx, c3n = cn - sr * rdy + st * tdy;
 
-        double g0 = map.HeightAt(c0e, c0n);
-        double g1 = map.HeightAt(c1e, c1n);
-        double g2 = map.HeightAt(c2e, c2n);
-        double g3 = map.HeightAt(c3e, c3n);
+        // The deck meets the rails, so it can never sit below the rail bed on either side.
+        var bed = new RailBed();
+        double railBack = bed.HeightAt(map, ce - st * tdx, cn - st * tdy);
+        double railFront = bed.HeightAt(map, ce + st * tdx, cn + st * tdy);
+        double g0 = Math.Max(map.HeightAt(c0e, c0n), railBack);
+        double g1 = Math.Max(map.HeightAt(c1e, c1n), railBack);
+        double g2 = Math.Max(map.HeightAt(c2e, c2n), railFront);
+        double g3 = Math.Max(map.HeightAt(c3e, c3n), railFront);
 
         Vector3 c0 = frame.Local(c0e, c0n, g0 + lc.DeckLift);
         Vector3 c1 = frame.Local(c1e, c1n, g1 + lc.DeckLift);
@@ -536,7 +564,7 @@ public static partial class StructureNetwork
     /// non-bridge railway run so track beds seat cleanly onto sloped terrain.
     /// </summary>
     public static void AddRailEmbankment(NetMesh roads, in RailEmbankmentRun run,
-        IReadOnlyList<RailEmbankmentNode> nodes, in Frame frame, ITerrainSource map)
+        IReadOnlyList<RailEmbankmentNode> nodes, in Frame frame, ITerrainSource map, bool isBlock = false)
     {
         if (run.NodeCount < 2)
         {
@@ -547,10 +575,21 @@ public static partial class StructureNetwork
         float prevAlong = 0.0f;
         double prevE = 0.0, prevN = 0.0;
 
+        // Along carries the node index here: it only selects the matching normal below.
+        List<Sample> samples = t_densifySamples ??= new List<Sample>(256);
+        samples.Clear();
         for (int i = 0; i < run.NodeCount; i++)
         {
             RailEmbankmentNode n = nodes[run.StartNode + i];
-            double centerY = map.HeightAt(n.East, n.North) + run.Lift;
+            samples.Add(new Sample(n.East, n.North, i, 0.0));
+        }
+
+        SeatOnRailBed(samples, map, run.Lift);
+        List<Sample> kept = Simplify(samples, isBlock, isRail: true);
+        for (int i = 0; i < kept.Count; i++)
+        {
+            RailEmbankmentNode n = nodes[run.StartNode + (int)kept[i].Along];
+            double centerY = kept[i].Y;
 
             Vector3 topL = frame.Local(
                 n.East + n.NormalEast * run.HalfTop,

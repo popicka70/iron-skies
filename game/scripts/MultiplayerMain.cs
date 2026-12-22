@@ -685,7 +685,10 @@ public sealed partial class MultiplayerMain : Node3D
             _lastControls = controls;
         }
         controls = TestControls(controls);
-        _lastAppliedControls = controls;
+        // Between fixed steps keep the last assisted stick, but always send fresh switches and trigger.
+        Controls appliedControls = _mpAssistedControls is { } assisted
+            ? controls with { Elevator = assisted.Elevator, Aileron = assisted.Aileron, Rudder = assisted.Rudder }
+            : controls;
         _accumulator += delta;
         int steps = 0;
         double targetEvalNow = _remoteTargets.Count > 0 ? Time.GetTicksMsec() / 1000.0 : 0.0;
@@ -704,13 +707,15 @@ public sealed partial class MultiplayerMain : Node3D
             }
 
             ApplyLocalWeather();
-            StepLocal(controls);
+            appliedControls = ApplyMpFlightAssist(controls);
+            StepLocal(appliedControls);
             _accumulator -= PhysicsDt;
             _tick++;
             steps++;
         }
 
-        _client?.SendControls(controls, delta, _lastSnapshotTick);
+        _client?.SendControls(appliedControls, delta, _lastSnapshotTick);
+        _lastAppliedControls = appliedControls;
         SendMpBombingInputIfChanged();
         TickClientDestruction(delta);
 

@@ -751,6 +751,13 @@
     "input.action.bombsight_course_right": "Kurs celownika w prawo",
     "input.action.bombsight_rate_down": "Prędkość / wys. celownika w dół",
     "input.action.bombsight_rate_up": "Prędkość / wys. celownika w górę",
+    "input.action.autopilot_toggle": "Autopilot lotu poziomego",
+    "input.action.rudder_assist_toggle": "Wspomaganie steru kierunku",
+    "hud.assist.autopilot": "AUTOPILOT",
+    "hud.assist.rudder": "WSPOMAGANIE STERU KIERUNKU",
+    "hud.assist.on": "WŁ.",
+    "hud.assist.off": "WYŁ.",
+    "hud.assist.airborne_only": "AUTOPILOT: TYLKO W LOCIE",
 
     "bombing.bay.closed": "LUK ZAMKNIĘTY",
     "bombing.bay.opening": "OTWIERANIE",

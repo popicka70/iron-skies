@@ -731,6 +731,13 @@
     "input.action.bombsight_course_right": "Курс прицела вправо",
     "input.action.bombsight_rate_down": "Скорость / высота прицела вниз",
     "input.action.bombsight_rate_up": "Скорость / высота прицела вверх",
+    "input.action.autopilot_toggle": "Автопилот горизонтального полёта",
+    "input.action.rudder_assist_toggle": "Помощь руля направления",
+    "hud.assist.autopilot": "АВТОПИЛОТ",
+    "hud.assist.rudder": "ПОМОЩЬ РУЛЯ НАПРАВЛЕНИЯ",
+    "hud.assist.on": "ВКЛ",
+    "hud.assist.off": "ВЫКЛ",
+    "hud.assist.airborne_only": "АВТОПИЛОТ: ТОЛЬКО В ПОЛЁТЕ",
 
     "bombing.bay.closed": "ЛЮК ЗАКРЫТ",
     "bombing.bay.opening": "ЛЮК ОТКРЫВ.",
