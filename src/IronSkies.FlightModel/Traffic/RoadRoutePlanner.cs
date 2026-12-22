@@ -11,11 +11,21 @@ namespace IronSkies.FlightModel.Traffic;
 /// </summary>
 public sealed class RoadRoutePlanner
 {
+    private const double SpatialCellSizeM = 4_000.0;
+    private const double InvSpatialCellSize = 1.0 / SpatialCellSizeM;
+    private const long EmptyCellKey = long.MinValue;
+
     private readonly RoadNetworkGraph _graph;
     private readonly int[] _adjOffsets;
     private readonly int[] _adjEdge;
     private readonly int[] _adjNeighbor;
     private readonly bool[] _adjForward;
+
+    private readonly long[] _gridCellKeys;
+    private readonly int[] _gridBucketStart;
+    private readonly int[] _gridBucketCount;
+    private readonly int[] _gridNodeIndices;
+    private readonly int _gridMask;
 
     private readonly double[] _gScore;
     private readonly double[] _distMeters;
@@ -94,6 +104,14 @@ public sealed class RoadRoutePlanner
         _heapNode = new int[n];
         _heapF = new double[n];
         _heapPos = new int[n];
+
+        BuildSpatialNodeGrid(
+            graph,
+            out _gridCellKeys,
+            out _gridBucketStart,
+            out _gridBucketCount,
+            out _gridNodeIndices,
+            out _gridMask);
     }
 
     public RoadNetworkGraph Graph => _graph;
@@ -115,9 +133,59 @@ public sealed class RoadRoutePlanner
     /// <summary>Zero-allocation nearest road node search within <paramref name="maxDistanceM"/>.</summary>
     public int FindNearestNode(double eastM, double northM, double maxDistanceM, bool requireConnected = true)
     {
+        int n = _graph.NodeCount;
+        if (n == 0 || maxDistanceM < 0.0 || !double.IsFinite(eastM) || !double.IsFinite(northM))
+        {
+            return -1;
+        }
+
         double bestD2 = maxDistanceM * maxDistanceM;
         int bestIdx = -1;
-        int n = _graph.NodeCount;
+
+        int minCx = (int)DeterministicMath.Floor((eastM - maxDistanceM) * InvSpatialCellSize);
+        int maxCx = (int)DeterministicMath.Floor((eastM + maxDistanceM) * InvSpatialCellSize);
+        int minCy = (int)DeterministicMath.Floor((northM - maxDistanceM) * InvSpatialCellSize);
+        int maxCy = (int)DeterministicMath.Floor((northM + maxDistanceM) * InvSpatialCellSize);
+        long cellSpan = (long)(maxCx - minCx + 1) * (long)(maxCy - minCy + 1);
+
+        if (_gridCellKeys.Length > 0 && cellSpan <= 121L)
+        {
+            for (int cy = minCy; cy <= maxCy; cy++)
+            {
+                for (int cx = minCx; cx <= maxCx; cx++)
+                {
+                    int slot = FindGridSlot(PackCellKey(cx, cy));
+                    if (slot < 0)
+                    {
+                        continue;
+                    }
+
+                    int start = _gridBucketStart[slot];
+                    int end = start + _gridBucketCount[slot];
+                    for (int k = start; k < end; k++)
+                    {
+                        int i = _gridNodeIndices[k];
+                        if (requireConnected && _adjOffsets[i + 1] == _adjOffsets[i])
+                        {
+                            continue;
+                        }
+
+                        ref readonly RoadNode node = ref _graph.GetNode(i);
+                        double de = node.EastMeters - eastM;
+                        double dn = node.NorthMeters - northM;
+                        double d2 = de * de + dn * dn;
+                        if (d2 < bestD2 || (d2 == bestD2 && (bestIdx < 0 || i < bestIdx)))
+                        {
+                            bestD2 = d2;
+                            bestIdx = i;
+                        }
+                    }
+                }
+            }
+
+            return bestIdx;
+        }
+
         for (int i = 0; i < n; i++)
         {
             if (requireConnected && _adjOffsets[i + 1] == _adjOffsets[i])
@@ -129,7 +197,7 @@ public sealed class RoadRoutePlanner
             double de = node.EastMeters - eastM;
             double dn = node.NorthMeters - northM;
             double d2 = de * de + dn * dn;
-            if (d2 <= bestD2)
+            if (d2 < bestD2 || (d2 == bestD2 && (bestIdx < 0 || i < bestIdx)))
             {
                 bestD2 = d2;
                 bestIdx = i;
@@ -137,6 +205,114 @@ public sealed class RoadRoutePlanner
         }
 
         return bestIdx;
+    }
+
+    private static long PackCellKey(int cx, int cy) => ((long)cx << 32) | (uint)cy;
+
+    private static int HashCellKey(long key)
+    {
+        ulong h = (ulong)key;
+        h ^= h >> 33;
+        h *= 0xFF51AFD7ED558CCDUL;
+        h ^= h >> 33;
+        return (int)h;
+    }
+
+    private int FindGridSlot(long key)
+    {
+        int slot = HashCellKey(key) & _gridMask;
+        while (true)
+        {
+            long k = _gridCellKeys[slot];
+            if (k == key) return slot;
+            if (k == EmptyCellKey) return -1;
+            slot = (slot + 1) & _gridMask;
+        }
+    }
+
+    private static void BuildSpatialNodeGrid(
+        RoadNetworkGraph graph,
+        out long[] keys,
+        out int[] bucketStart,
+        out int[] bucketCount,
+        out int[] nodeIndices,
+        out int mask)
+    {
+        int n = graph.NodeCount;
+        if (n == 0)
+        {
+            keys = Array.Empty<long>();
+            bucketStart = Array.Empty<int>();
+            bucketCount = Array.Empty<int>();
+            nodeIndices = Array.Empty<int>();
+            mask = 0;
+            return;
+        }
+
+        int tableSize = 64;
+        int minTable = System.Math.Max(64, n / 2);
+        while (tableSize < minTable && tableSize < (1 << 22))
+        {
+            tableSize <<= 1;
+        }
+
+        // First pass: count unique cells; grow if load > 0.6.
+        mask = tableSize - 1;
+        keys = new long[tableSize];
+        bucketCount = new int[tableSize];
+        Array.Fill(keys, EmptyCellKey);
+        int occupied = 0;
+        var nodeSlots = new int[n];
+
+        for (int i = 0; i < n; i++)
+        {
+            ref readonly RoadNode node = ref graph.GetNode(i);
+            int cx = (int)DeterministicMath.Floor(node.EastMeters * InvSpatialCellSize);
+            int cy = (int)DeterministicMath.Floor(node.NorthMeters * InvSpatialCellSize);
+            long key = PackCellKey(cx, cy);
+            int slot = HashCellKey(key) & mask;
+            while (keys[slot] != EmptyCellKey && keys[slot] != key)
+            {
+                slot = (slot + 1) & mask;
+            }
+
+            if (keys[slot] == EmptyCellKey)
+            {
+                keys[slot] = key;
+                occupied++;
+                if (occupied * 10 >= tableSize * 7)
+                {
+                    // Rehash to double size and restart cleanly.
+                    tableSize <<= 1;
+                    mask = tableSize - 1;
+                    keys = new long[tableSize];
+                    bucketCount = new int[tableSize];
+                    Array.Fill(keys, EmptyCellKey);
+                    occupied = 0;
+                    i = -1;
+                    continue;
+                }
+            }
+
+            bucketCount[slot]++;
+            nodeSlots[i] = slot;
+        }
+
+        bucketStart = new int[tableSize];
+        int running = 0;
+        for (int s = 0; s < tableSize; s++)
+        {
+            bucketStart[s] = running;
+            running += bucketCount[s];
+        }
+
+        var cursor = new int[tableSize];
+        Array.Copy(bucketStart, cursor, tableSize);
+        nodeIndices = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            nodeIndices[cursor[nodeSlots[i]]++] = i;
+        }
     }
 
     /// <summary>
