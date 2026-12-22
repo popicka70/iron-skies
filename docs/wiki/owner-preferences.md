@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-21
+updated: 2026-12-22
 covers:
   - "*"
 related_adrs:
@@ -80,6 +80,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **README images must always be `.jpg` (owner 2026-12-20):** Always use `.jpg` images in `README.md` (converting non-JPEG assets such as the top icon to `.jpg` variants under `docs/media/readme/`) because some external websites only support JPEG.
 - **Frequent modular releases & mandatory LLM feedback persistence (owner 2026-12-20):** Follow [`.opencode/skills/release-publish/SKILL.md`](../../.opencode/skills/release-publish/SKILL.md) for frequent app releases (reuse `world-pck-*` whenever `game/assets/terrain/` is unchanged; existing installers auto-discover new `v*` releases and `world-packs.json` dynamically). At the end of every task, proactively reflect on owner requests, corrections, and recurring workflow questions and persist durable updates into `AGENTS.md`, `docs/wiki/*.md`, or `.opencode/skills/` so instructions improve automatically across sessions.
 - **Forensic 3D model vetting & vertex-colour linearity (2026-12-21):** Inspect every user-supplied or downloaded 3D model before ingesting it: reject ripped game assets (World of Warships, War Thunder), SketchUp 3D Warehouse re-uploads (`"Not my model."`), and GPL/FlightGear sources even when mislabelled CC0/CC BY on Sketchfab, log exclusions in `art/reference-models/README.md`, and substitute a 100% original procedural ADR-0015 asset where needed (e.g. `destroyer-v-class.glb`). When rendering vertex-coloured GLB meshes in Godot (`MaritimeVesselRenderer.ModelLoader.cs`), convert sRGB vertex colours to linear (`SrgbToLinear()`) so hulls do not render washed out.
+- **Maximize Google AI Ultra Colab GPU offload (owner, 2026-12-22):** Actively use the owner's Google AI Ultra Colab allocation (`colab` CLI + `tools/colab/` + [`colab-gpu-offload`](../../.opencode/skills/colab-gpu-offload/SKILL.md) skill) for OptiX 4K Cycles texture baking, permissively licensed generative 3D base meshes (vehicles/ships/AAA/landmarks/props — **never** blueprint-lofted hero aircraft exteriors or cockpits), seamless PBR/ortho upscaling, 29-language WW2 VHF radio voice packs, and background RL training. Keep Godot Vulkan rendering, C# builds/tests, `bmesh` geometry scripts, and continental DEM/OSM `.pck` baking local.
 
 ## Key Entry Points
 

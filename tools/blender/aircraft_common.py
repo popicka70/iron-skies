@@ -555,6 +555,74 @@ def uv_unwrap_all(objects: Sequence[bpy.types.Object], margin: float = 0.015) ->
         obj.select_set(False)
 
 
+def configure_cycles_device(
+    scene: bpy.types.Scene,
+    device_override: str | None = None,
+) -> str:
+    """Configure Cycles compute backend from IRON_SKIES_CYCLES_DEVICE (default CPU).
+
+    Accepts ``CPU``, ``OPTIX``, or ``CUDA``. When ``OPTIX`` has no compatible GPU
+    devices, falls back to ``CUDA`` and then ``CPU`` so local AMD/headless hosts
+    keep working while remote NVIDIA Colab hosts use OptiX/CUDA automatically.
+    """
+    scene.render.engine = "CYCLES"
+    requested = (
+        device_override
+        if device_override is not None
+        else os.environ.get("IRON_SKIES_CYCLES_DEVICE", "CPU")
+    ).strip().upper()
+    if not requested or requested == "CPU":
+        scene.cycles.device = "CPU"
+        return "CPU"
+
+    if requested == "OPTIX":
+        candidates = ("OPTIX", "CUDA")
+    elif requested == "CUDA":
+        candidates = ("CUDA",)
+    else:
+        candidates = (requested,)
+
+    addon = bpy.context.preferences.addons.get("cycles") if getattr(bpy.context, "preferences", None) else None
+    prefs = getattr(addon, "preferences", None) if addon is not None else None
+    if prefs is not None:
+        for backend in candidates:
+            try:
+                prefs.compute_device_type = backend
+                if hasattr(prefs, "get_devices"):
+                    prefs.get_devices()
+                devices = list(getattr(prefs, "devices", ()))
+                gpu_found = False
+                for dev in devices:
+                    dev_type = str(getattr(dev, "type", "")).upper()
+                    is_gpu = bool(dev_type) and dev_type != "CPU"
+                    if is_gpu and dev_type == backend:
+                        dev.use = True
+                        gpu_found = True
+                    elif is_gpu and backend in ("OPTIX", "CUDA") and dev_type in ("OPTIX", "CUDA"):
+                        dev.use = False
+                    else:
+                        dev.use = False
+                if gpu_found:
+                    scene.cycles.device = "GPU"
+                    return backend
+            except Exception:
+                continue
+
+    scene.cycles.device = "CPU"
+    return "CPU"
+
+
+def _resolve_ao_samples(default_samples: int) -> int:
+    raw = os.environ.get("IRON_SKIES_AO_SAMPLES", "").strip()
+    if not raw:
+        return default_samples
+    try:
+        parsed = int(raw)
+    except ValueError:
+        return default_samples
+    return parsed if parsed > 0 else default_samples
+
+
 def bake_detail_normal(
     obj: bpy.types.Object | None,
     output_path: str,
@@ -665,8 +733,7 @@ def bake_detail_normal(
     bpy.context.view_layer.objects.active = low
 
     scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
+    configure_cycles_device(scene)
     scene.cycles.samples = 1
     # Blender's 16 px default exceeds the 0.003 (12 px at 4K) atlas island
     # margin, so the margin of one island bled strong normals into its
@@ -880,8 +947,8 @@ def bake_ao(
     work.select_set(True)
     bpy.context.view_layer.objects.active = work
     scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
+    configure_cycles_device(scene)
+    samples = _resolve_ao_samples(samples)
     scene.cycles.samples = samples
     scene.render.bake.margin = 8
     # The source must not render during the bake: its surface coincides with the

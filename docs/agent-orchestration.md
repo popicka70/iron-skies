@@ -61,6 +61,7 @@ the repo, briefs or logs you commit.
   bright apron slabs in Belarus round 2); keep Qwen4 for small text/code chores or when the other pools are busy.
 - **Antigravity** (tier G): `agy usage` shows the separate Gemini and Claude/GPT quotas. Gemini 4 Neon (High) has image input and
   plenty of quota (round 1 of a 2.6 h lane used ~2 % of the five-hour limit): first choice for visual and feature lanes. When Antigravity (`agy`) is the orchestrator, spawn new Gemini worker lanes via native subagent orchestration instead of shelling out to `agy` / `launch_agy.sh` (keep `opencode` for external models).
+- **Google Colab Ultra (`colab` CLI v0.8.1+, ~2,000+ monthly CU):** Offload CUDA/OptiX and long-running background GPU/high-RAM jobs via `tools/colab/` (see [`docs/wiki/colab-gpu-offload.md`](wiki/colab-gpu-offload.md) and `.opencode/skills/colab-gpu-offload/SKILL.md`): `L4` for Cycles OptiX 4K bakes, 29-locale radio TTS, and PBR/ortho upscaling; `A100` for permissively licensed 3D base meshes (vehicles/ships/AAA/landmarks/props); `CPU --high-mem` for background Spec 0036 RL sweeps. Always check `colab usage`, isolate parallel runs with global `--config <scratch>`, and confirm `colab sessions` returns `0` after teardown.
 
 ### Machine limits (repeat them in every brief)
 - At most **two `build_structures.py`** at once (count distinct `--theatre` values, not processes — each
@@ -84,6 +85,7 @@ the repo, briefs or logs you commit.
   inside an ssh command matches itself).
 - GPU work through `flock /tmp/iron-skies-gpu.lock`, one windowed Godot run at a time; Blender one at a
   time; check `free -g` first.
+- Remote Colab Ultra runs (`tools/colab/`) use separate per-job `--config` files under `~/.cache/iron-skies/colab/sessions/`, never upload `reference-photos/` or `game/assets/terrain/*-1944/`, and never leave active VMs behind (`colab sessions`).
 - **Never invoke `godot` bare**: through `tools/run_gates.sh`, or with `XDG_DATA_HOME=~/.cache/iron-skies/<lane>/xdg`.
 - Durable files live under `~/.cache/iron-skies/` (briefs, logs, backups, scripts); `/tmp` and the
   session scratchpad are lost on reboot — long-running scripts must be resumable from there (example:

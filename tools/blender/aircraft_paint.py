@@ -23,7 +23,15 @@ from typing import Sequence
 import bmesh
 import bpy
 
-from aircraft_common import bake_ao, bake_detail_normal
+try:
+    from aircraft_common import bake_ao, bake_detail_normal, configure_cycles_device
+except ImportError:
+    from aircraft_common import bake_ao, bake_detail_normal  # type: ignore
+
+    def configure_cycles_device(scene, device_override: str | None = None) -> str:  # type: ignore
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        return "CPU"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -373,8 +381,7 @@ def bake_paint(targets: Sequence[bpy.types.Object], aircraft: str, output_path: 
     proxy.select_set(True)
     bpy.context.view_layer.objects.active = proxy
     scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
+    configure_cycles_device(scene)
     scene.cycles.samples = 1
     scene.render.bake.margin = 8
     with _hidden([o for o in bpy.context.scene.objects if o is not proxy]):
