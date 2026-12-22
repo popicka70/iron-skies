@@ -485,9 +485,9 @@ public partial class Main : Node3D
         }
 
         _livingWorldSimTimeSec += dt;
-        _groundVehicles?.StepFrom240Hz(_ground, _heightmap as IWaterSurfaceProvider, _sessionDestructionState);
+        // Vehicles and trains ride the height source roads and tracks are laid on, not the collision ground.
+        _groundVehicles?.StepFrom240Hz(_heightmap, _heightmap as IWaterSurfaceProvider, _sessionDestructionState);
         if (_trains is not null && _railState is not null)
-            // Trains ride the same height source the tracks are laid on, not the collision ground.
         {
             _trains.StepFrom240Hz(_heightmap, _heightmap as IWaterSurfaceProvider, _railState, _sessionDestructionState);
         }

@@ -170,8 +170,16 @@ public readonly record struct RoadEdgeSpan(
     double EndEastM,
     double EndNorthM,
     double SpeedLimitMs,
-    ulong BridgeStructureId = 0)
+    ulong BridgeStructureId = 0,
+    double WidthM = 0.0,
+    double StartHeightM = 0.0,
+    double EndHeightM = 0.0,
+    double StartBankM = 0.0,
+    double EndBankM = 0.0)
 {
+    /// <summary>True when the span carries the drawn road surface; otherwise vehicles use the ground.</summary>
+    public bool HasSurface => WidthM > 0.0;
+
     public double LengthM
     {
         get

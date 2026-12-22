@@ -25,12 +25,42 @@ public struct RailBed
 
     private const double DiagonalM = HalfWidthM * 0.70710678118654752;
 
+    /// <summary>Lowest rail bed above a stream without a mapped bridge.</summary>
+    private const double WaterClearanceM = 0.4;
+
     private DrawnTerrain _terrain;
+    private bool _dry;
+
+    /// <summary>A bed for ground known to hold no water within <see cref="WaterReachM"/> of any sample.</summary>
+    public static RailBed OnDryGround => new() { _dry = true };
+
+    /// <summary>Farthest a sample looks for water: the ballast edge plus one lattice cell.</summary>
+    public const double WaterReachM = HalfWidthM + DrawnTerrain.LatticeM;
+
+    /// <summary>
+    /// A bed for several samples within <paramref name="reachM"/> of a point. Asks once whether
+    /// water is near instead of at every sample; trains sample thousands of points a second.
+    /// </summary>
+    public static RailBed Around(IGroundSurface ground, double east, double north, double reachM)
+    {
+        double reach = reachM + WaterReachM;
+        return new RailBed
+        {
+            _dry = ground is not IMappedWater water
+                || !water.MayHoldMappedWater(east - reach, north - reach, east + reach, north + reach),
+        };
+    }
 
     /// <summary>Highest drawn ground under the track at a point (without any mesh lift).</summary>
     public double HeightAt(IGroundSurface ground, double east, double north)
     {
+        _terrain.Water = _dry ? null : ground as IMappedWater;
         double h = _terrain.HeightAt(ground, east, north);
+        if (_terrain.Water is not null && _terrain.Water.TryGetMappedWater(east, north, out double water))
+        {
+            h = DeterministicMath.Max(h, water + WaterClearanceM);
+        }
+
         h = DeterministicMath.Max(h, _terrain.HeightAt(ground, east + HalfWidthM, north));
         h = DeterministicMath.Max(h, _terrain.HeightAt(ground, east - HalfWidthM, north));
         h = DeterministicMath.Max(h, _terrain.HeightAt(ground, east, north + HalfWidthM));

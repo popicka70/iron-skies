@@ -38,6 +38,9 @@ public partial class Main : Node3D
     private bool _lwShowcaseSubAlerted;
     private bool _lwShowcasePrimaryTriggered;
     private bool _lwShowcaseConvoyAlerted;
+    private double _lwShowcaseConvoyYawRad;
+    private const double ShowcaseConvoySearchM = 2_000.0;
+    private const double ShowcaseConvoyRouteM = 450.0;
     private bool _lwShowcaseSecondaryTriggered;
     private double _lwShowcaseTracerAccumSec;
     private double _lwShowcaseFlakBurstAccumSec;
@@ -152,6 +155,7 @@ public partial class Main : Node3D
                 }
 
                 desiredLook = SimBridge.ToGodot(carEnu, _renderOrigin) + Vector3.Up * 4.0f;
+                FocusTerrainOnShowcase(carEnu.X, carEnu.Y);
                 double pan = Math.Clamp(t / 16.0, 0.0, 1.0);
                 float eastOff = (float)(52.0 - pan * 92.0);
                 float southOff = 68.0f;
@@ -172,12 +176,15 @@ public partial class Main : Node3D
                 int midIdx = Math.Min(3, _groundVehicles.Count - 1);
                 Vec3 midEnu = _groundVehicles.GetVehicleRef(midIdx).WorldPosition;
                 desiredLook = SimBridge.ToGodot(midEnu, _renderOrigin) + Vector3.Up * 3.0f;
+                FocusTerrainOnShowcase(midEnu.X, midEnu.Y);
                 double pan = Math.Clamp(t / 16.0, 0.0, 1.0);
                 // High aerial gunship angle cleanly above Normandy poplar/bocage tree canopies.
-                float eastOff = (float)(56.0 - pan * 84.0);
-                float southOff = 98.0f;
-                double camE = midEnu.X + eastOff;
-                double camN = midEnu.Y - southOff;
+                double ahead = 56.0 - pan * 84.0;
+                const double toTheRight = 98.0;
+                double dirE = DeterministicMath.Cos(_lwShowcaseConvoyYawRad);
+                double dirN = DeterministicMath.Sin(_lwShowcaseConvoyYawRad);
+                double camE = midEnu.X + dirE * ahead + dirN * toTheRight;
+                double camN = midEnu.Y + dirN * ahead - dirE * toTheRight;
                 double g = _ground.HeightAt(camE, camN);
                 desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, g + 58.0), _renderOrigin);
                 fov = 42.0f;
@@ -623,11 +630,15 @@ public partial class Main : Node3D
 
     private void StageShowcaseConvoyStrike(LivingWorldCatalogs catalogs, double cx, double cy)
     {
-        var roadEdges = new[]
+        var route = new List<RoadEdgeSpan>();
+        if (!_structures.TryBuildRoadRoute(cx, cy, ShowcaseConvoySearchM, ShowcaseConvoyRouteM,
+                minWidthM: 4.0, openM: 45.0, speedLimitMs: 16.0, route))
         {
-            new RoadEdgeSpan(6001UL, cx - 1500.0, cy, cx + 1500.0, cy, SpeedLimitMs: 16.0),
-        };
-        _groundVehicles = new GroundVehicleSim(catalogs.Vehicles, roadEdges, maxVehicles: 32);
+            GD.PushWarning($"[living-world-showcase] no road for a convoy near E={cx:F0} N={cy:F0}");
+            return;
+        }
+
+        _groundVehicles = new GroundVehicleSim(catalogs.Vehicles, route.ToArray(), maxVehicles: 32);
 
         string[] column =
         {
@@ -644,13 +655,15 @@ public partial class Main : Node3D
         };
 
         int leaderIdx = -1;
+        // Tight 162 m column for clear framing, centred on the route.
+        double leaderM = _groundVehicles.RouteLengthM * 0.5 + 60.0;
         for (int i = 0; i < column.Length; i++)
         {
-            double startArc = 1480.0 - i * 18.0; // tight 162 m column for clear framing
+            _groundVehicles.LocateOnRoute(leaderM - i * 18.0, out int startEdge, out double startArc);
             int idx = _groundVehicles.Spawn(
                 entityId: (uint)(700 + i),
                 archetypeId: column[i],
-                startEdgeIndex: 0,
+                startEdgeIndex: startEdge,
                 startArcS: startArc,
                 cruiseSpeedMs: 12.0,
                 leaderIndex: leaderIdx,
@@ -661,7 +674,10 @@ public partial class Main : Node3D
                 leaderIdx = idx;
             }
         }
-        GD.Print($"[living-world-showcase] staged 'convoy-strike' 10-vehicle column at E={cx:F0} N={cy:F0}");
+        ref readonly GroundVehicleInstance middle = ref _groundVehicles.GetVehicleRef(3);
+        _lwShowcaseConvoyYawRad = middle.YawRad;
+        GD.Print($"[living-world-showcase] staged 'convoy-strike' 10-vehicle column on a mapped road at " +
+                 $"E={middle.EastM:F0} N={middle.NorthM:F0} (route {_groundVehicles.RouteLengthM:F0} m, {route.Count} spans)");
     }
 
     private void StageShowcaseMaritimeUboat(LivingWorldCatalogs catalogs, double cx, double cy)

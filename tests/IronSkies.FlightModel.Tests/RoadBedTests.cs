@@ -88,4 +88,64 @@ public sealed class RoadBedTests
         Assert.Equal(0, AllocationProbe.MinAllocatedBytes(
             () => RoadBed.Drape(ground, line, 0.0, 0.0, 3.0, Lift, samples)));
     }
+
+    /// <summary>A stream bed 2 m under the banks between east 97 and 105.</summary>
+    private sealed class Stream : IGroundSurface, IMappedWater
+    {
+        public double WaterM = 9.5;
+
+        public double HeightAt(double east, double north) => InWater(east) ? 8.0 : 10.0;
+
+        public bool TryGetMappedWater(double east, double north, out double surface)
+        {
+            surface = WaterM;
+            return InWater(east);
+        }
+
+        public bool MayHoldMappedWater(double minEast, double minNorth, double maxEast, double maxNorth) =>
+            minEast <= 105.0 && maxEast >= 97.0;
+
+        private static bool InWater(double east) => east is >= 97.0 and <= 105.0;
+    }
+
+    [Theory]
+    [InlineData(9.5)]
+    [InlineData(13.0)] // canal above the fields: the road needs ramps
+    public void RoadOverAStream_StaysAboveTheWater_WithGentleRamps(double water)
+    {
+        var ground = new Stream { WaterM = water };
+        var samples = new List<DrapedSample>();
+        var crossings = new List<RoadWaterCrossing>();
+        RoadBed.Drape(ground, [0f, 7f, 300f, 7f], 0.0, 0.0, 3.0, Lift, samples, crossings);
+
+        RoadWaterCrossing crossing = Assert.Single(crossings);
+        Assert.Equal(water, crossing.WaterM, 9);
+        Assert.InRange(crossing.StartAlong, 97.0, 101.0);
+        Assert.InRange(crossing.EndAlong, 101.0, 105.0);
+        for (int i = 0; i + 1 < samples.Count; i++)
+        {
+            DrapedSample a = samples[i], b = samples[i + 1];
+            double grade = DeterministicMath.Abs(b.Y - a.Y) / (b.Along - a.Along);
+            Assert.True(grade <= RoadBed.WaterRampGrade + 1e-9, $"grade {grade:F3} at {a.Along:F0} m");
+            if (a.Along is >= 97.0 and <= 105.0)
+            {
+                Assert.True(a.Y >= water + RoadBed.WaterClearanceM);
+            }
+        }
+
+        Assert.Equal(10.0 + Lift, samples[0].Y, 9);
+        Assert.Equal(10.0 + Lift, samples[^1].Y, 9);
+    }
+
+    [Fact]
+    public void RailBedOverAStream_StaysAboveTheWater()
+    {
+        var ground = new Stream();
+        for (double east = 60.0; east < 140.0; east += 0.5)
+        {
+            double height = new RailBed().HeightAt(ground, east, 7.0);
+            Assert.True(height >= 9.5);
+            Assert.Equal(height, RailBed.Around(ground, east + 4.0, 7.0, 4.0).HeightAt(ground, east, 7.0));
+        }
+    }
 }

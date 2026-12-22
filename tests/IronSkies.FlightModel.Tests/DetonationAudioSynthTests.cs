@@ -233,24 +233,26 @@ public sealed class DetonationAudioSynthTests
             $"Expected water splash/rain tail ({waterMidTail:E2}) > 4x soil ({soilMidTail:E2})");
 
         // 12-bomb stick stays strictly bounded and allocates zero bytes in the audio hot loop.
-        var synth = new DetonationAudioSynth();
-        DetonationFxProfile profile = DetonationFxModel.Compute(in soil, 0.65);
-        long allocBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (int k = 0; k < 12; k++)
+        DetonationAudioSynth synth = null!;
+        DetonationEvent stick = soil;
+        DetonationFxProfile profile = DetonationFxModel.Compute(in stick, 0.65);
+        long allocated = AllocationProbe.MinAllocatedBytes(() => synth = new DetonationAudioSynth(), () =>
         {
-            double pan = -0.8 + 1.6 * k / 11.0;
-            double dist = 280.0 + 15.0 * k;
-            var rel = new Vec3(dist * pan, 0.0, dist * System.Math.Sqrt(1.0 - pan * pan));
-            synth.Trigger(in soil, in profile, rel, Vec3.UnitX);
-        }
-        for (int i = 0; i < DetonationAudioSynth.Rate * 2; i++)
-        {
-            synth.Next(out float l, out float r);
-            Assert.True(float.IsFinite(l) && float.IsFinite(r));
-            Assert.True(System.Math.Abs(l) <= 1.0f && System.Math.Abs(r) <= 1.0f);
-        }
-        long allocAfter = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Equal(0L, allocAfter - allocBefore);
+            for (int k = 0; k < 12; k++)
+            {
+                double pan = -0.8 + 1.6 * k / 11.0;
+                double dist = 280.0 + 15.0 * k;
+                var rel = new Vec3(dist * pan, 0.0, dist * System.Math.Sqrt(1.0 - pan * pan));
+                synth.Trigger(in stick, in profile, rel, Vec3.UnitX);
+            }
+            for (int i = 0; i < DetonationAudioSynth.Rate * 2; i++)
+            {
+                synth.Next(out float l, out float r);
+                Assert.True(float.IsFinite(l) && float.IsFinite(r));
+                Assert.True(System.Math.Abs(l) <= 1.0f && System.Math.Abs(r) <= 1.0f);
+            }
+        });
+        Assert.Equal(0L, allocated);
     }
 
     private static DetonationEvent MakeGp500() =>

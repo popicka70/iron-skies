@@ -61,17 +61,39 @@ Two tests failed at random in the gate and were made stable without touching the
 `LearnedPilotTests` runs in a non-parallel collection, and the store detonation test uses
 `AllocationProbe`.
 
+## Stream crossings
+
+A terrain corner in a stream took the road down to the stream bed. Now `DrawnTerrain` counts corners in
+mapped water (`IMappedWater`: permanent water only, no floods) at the water surface, for roads and
+rails. A road over water without a mapped bridge stays 0.9 m clear of it, with ramps of at most 10 %,
+and is drawn as a slab. Beside water, side walls (`StructureNetwork.RoadWalls`) close the gap wherever
+the road stands more than 0.5 m above the drawn ground. In six places on the globe, road and rail
+samples below water fell from 3,272 to 1. Roads near water take longer to build, up to
+about twice, so road and rail geometry is now built on the streaming worker; only bridges, which show
+live damage, stay on the main thread. Trains remember which track sections are near water.
+
+Measured over London (45 s, High, 1080p, before -> after): main-thread work per cell 102 -> 72 ms
+(p50), worker 88 -> 123 ms, frame time p50 5.75 -> 5.78 ms, p95 8.2 -> 8.4-8.5 ms. The remaining
+0.2-0.3 ms at p95 is mostly the water check for trains beside rivers.
+
+## Road convoys
+
+Only the showcase has road convoys; normal play starts `GroundVehicleSim` with no roads. The convoy
+showcase drove along an invented straight line that crossed a real road at an angle. Now
+`StructureStreamer.TryBuildRoadRoute` picks the nearest mapped road in open country, and `RoadRoute`
+builds the route from the same draped and simplified points as the road mesh, so wheels meet the
+surface; vehicles on the verge stand on the drawn terrain. Spacing, steering and scatter now work along
+the whole route instead of one edge. Soft vehicles still leave the road under attack (spec 0063).
+The scene also keeps full terrain detail under its camera, which had hidden 18 m of road.
+
 ## Remaining work
 
 - [ ] A *dead* engine still uses the plain 0.12 coefficient without the friction limit, so at high
   speed it drags more than an idling one. Changing it moves the engine-out validation figures.
 - [ ] The displayed rpm follows the throttle only; a real governor would hold rpm in a dive.
-- [ ] Convoy vehicles stand at raw ground height (`GroundVehicleSim.SampleDeckOrGround`), not on the
-  road surface, so their wheels can be slightly sunk; in showcase clip 03 several stand off the road.
-- [ ] Where a road crosses a stream without a mapped bridge it still dips below the water (at most
-  0.1 % of the road surface in the places measured).
 - [ ] Some roads have short holes in the line data, for example 25 m near 4475, -4915.
 
 ## Changelog
 
 - 2026-12-22 — Implemented on `feature/0070-road-bed-prop-drag`.
+- 2026-12-22 — Stream crossings and road convoys on `feature/0070-convoys-and-stream-crossings`.

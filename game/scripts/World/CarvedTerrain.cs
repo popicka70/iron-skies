@@ -5,7 +5,7 @@ using IronSkies.FlightModel.World;
 namespace IronSkies.Game.World;
 
 /// <summary>Wraps a terrain source and subtracts river-channel depth from it.</summary>
-public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider
+public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMappedWater
 {
     public delegate bool DynamicWaterQuery(
         double eastMeters, double northMeters, out double waterSurfaceMeters);
@@ -73,6 +73,37 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider
         return found;
     }
 
+    public bool TryGetMappedWater(double eastMeters, double northMeters, out double surfaceMeters)
+    {
+        if (Waterways?.Covers(eastMeters, northMeters) == true)
+        {
+            // The old hand-drawn river ribbons are not drawn where mapped waterways exist.
+            surfaceMeters = Waterways.SurfaceAt(eastMeters, northMeters);
+            return double.IsFinite(surfaceMeters);
+        }
+
+        surfaceMeters = 0.0;
+        if (!_carver.IsInLegacyRiverChannel(eastMeters, northMeters))
+        {
+            return false;
+        }
+
+        surfaceMeters = Math.Max(0.0, HeightAt(eastMeters, northMeters) + 1.2);
+        return true;
+    }
+
+    public bool MayHoldMappedWater(double minEast, double minNorth, double maxEast, double maxNorth)
+    {
+        if (Waterways?.MayTouch(minEast, minNorth, maxEast, maxNorth) == true)
+        {
+            return true;
+        }
+
+        double width = maxEast - minEast, height = maxNorth - minNorth;
+        return _carver.IsNearRiver(0.5 * (minEast + maxEast), 0.5 * (minNorth + maxNorth),
+            0.5 * Math.Sqrt(width * width + height * height) + 1.0);
+    }
+
     public double HeightAt(double eastMeters, double northMeters) =>
         HeightAt(eastMeters, northMeters, 0, out _);
 
@@ -94,6 +125,16 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider
             return raw - Math.Clamp(raw - surface + 1.5, 0, 6) * fade;
         }
         return raw + _carver.Carve(eastMeters, northMeters);
+    }
+
+    /// <summary>Ground of the near terrain mesh, with the banks cut back beside water.</summary>
+    internal IGroundSurface MeshGround => _meshGround ??= new BankedGround(this);
+    private IGroundSurface? _meshGround;
+
+    private sealed class BankedGround(CarvedTerrain map) : IGroundSurface
+    {
+        public double HeightAt(double east, double north) =>
+            map.HeightAt(east, north, WaterwayData.MaxBankShoulder, out _);
     }
 
     internal static IGroundSurface GroundSurface(ITerrainSource terrain, WaterMask? mask)

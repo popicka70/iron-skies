@@ -244,6 +244,7 @@ public sealed partial class StructureStreamer : Node3D
             }
             roads = RentNetMesh(roadVerts);
             bridges = RentNetMesh(bridgeVerts);
+            BuildRoadsAndRails(roads, data, polish, originEast, originNorth, size, request.Kind == Kind.Block);
             return new Decoded
             {
                 Request = request,
@@ -282,6 +283,51 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
+    private static bool IsBridge(StructureCell.Line line) =>
+        (line.Flags & StructureCell.LineBridge) != 0 && line.Bridge != StructureCell.Bridge.None;
+
+    /// <summary>
+    /// Everything of the network that does not change in play. Laying it on the terrain takes
+    /// milliseconds per line near water, too long for the main thread (spec 0070).
+    /// </summary>
+    private void BuildRoadsAndRails(NetMesh roads, StructureCell.Data data, NetworkPolishPlan polish,
+        double originEast, double originNorth, double size, bool isBlock)
+    {
+        var frame = new StructureNetwork.Frame(
+            originEast, originNorth, originEast + size * 0.5, originNorth + size * 0.5);
+        foreach (StructureCell.Line line in data.Lines)
+        {
+            if (!IsBridge(line) && !LineInClearZone(line, originEast, originNorth))
+            {
+                StructureNetwork.AddLine(roads, roads, line, frame, _map, isBlock);
+            }
+        }
+
+        foreach (JunctionCapPlan cap in polish.JunctionCaps)
+        {
+            if (!Airfield.IsInClearZone(cap.East, cap.North))
+            {
+                StructureNetwork.AddJunctionCap(roads, cap, frame, _map);
+            }
+        }
+
+        foreach (LevelCrossingPlan crossing in polish.LevelCrossings)
+        {
+            if (!Airfield.IsInClearZone(crossing.CenterEast, crossing.CenterNorth))
+            {
+                StructureNetwork.AddLevelCrossing(roads, crossing, frame, _map);
+            }
+        }
+
+        foreach (RailEmbankmentRun run in polish.Embankments)
+        {
+            if (!EmbankmentInClearZone(run, polish.EmbankmentNodes))
+            {
+                StructureNetwork.AddRailEmbankment(roads, run, polish.EmbankmentNodes, frame, _map, isBlock);
+            }
+        }
+    }
+
     /// <summary>
     /// Upper-bound vertex counts for the road and bridge accumulators, from the
     /// same densify step and segment cap as <see cref="StructureNetwork"/>. Sizing
@@ -302,8 +348,7 @@ public sealed partial class StructureStreamer : Node3D
                 continue;
             }
 
-            bool bridge = (line.Flags & StructureCell.LineBridge) != 0
-                && line.Bridge != StructureCell.Bridge.None;
+            bool bridge = IsBridge(line);
             int samples = NetworkSamples(
                 line, bridge ? StructureNetwork.DeckStep
                     : line.IsRail ? RailBed.SampleStepM : StructureNetwork.RoadPointSpacing);
