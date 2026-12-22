@@ -1,0 +1,442 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IronSkies.FlightModel.Aircraft;
+
+namespace IronSkies.Game;
+
+public sealed partial class AircraftVisual : Node3D
+{
+    private static readonly StringName DmgAlbedoTex = "albedo_tex", DmgNormalTex = "normal_tex";
+    private static readonly StringName DmgRoughnessTex = "roughness_tex", DmgMetallicTex = "metallic_tex";
+    private static readonly StringName DmgAlbedoColor = "albedo_color", DmgRoughnessVal = "roughness_val";
+    private static readonly StringName DmgMetallicVal = "metallic_val", DmgNormalScale = "normal_scale";
+    private static readonly StringName DmgHasAlbedoTex = "has_albedo_tex", DmgHasNormalTex = "has_normal_tex";
+    private static readonly StringName DmgHasRoughnessTex = "has_roughness_tex", DmgHasMetallicTex = "has_metallic_tex";
+    private static readonly StringName DmgDetachedMask = "detached_mask", DmgWingCutX = "wing_cut_x";
+    private static readonly StringName DmgTailCutZY = "tail_cut_zy", DmgDamageScorch = "damage_scorch", DmgPanelDamage = "panel_damage";
+
+    private static readonly Dictionary<string, AirframeHitboxLayout> s_remoteHitboxCache = new(StringComparer.Ordinal);
+    private static readonly string[] ExcludedDamageMaterialTokens =
+    {
+        "glass", "lens", "interior", "cockpit", "gauge", "dial", "instrument",
+        "pilot_skin", "prop", "exhaust", "smoke", "flame", "flare", "light", "bulb",
+    };
+
+    private readonly record struct BoundContractPart(Node3D Node, AirframePartId Part);
+    private readonly record struct SavedSurfaceMaterial(MeshInstance3D Mesh, int SurfaceIndex, Material? Original);
+
+    private AirframeDamageState? _cachedDamageState;
+    private ushort _uploadedDamageRevision = ushort.MaxValue;
+    private bool _hasUploadedDamage;
+    private double _damageTimeSec, _damageSpeedMs;
+    private double _lastExternalFlap, _lastExternalGear = 1.0;
+    private bool _electricalFailed, _instrumentsFailed;
+
+    private bool _contractPartNodesBound;
+    private List<BoundContractPart>? _boundContractParts;
+    private bool _fractureMaterialsInstalled, _fractureShaderMissing;
+    private List<ShaderMaterial>? _damageMaterials;
+    private List<SavedSurfaceMaterial>? _savedSurfaceMaterials;
+
+    private AirframeHitboxLayout? _cachedHitboxLayout;
+    private AirframeDamageVisualModel.FractureBounds _fractureBounds;
+    private bool _fractureBoundsReady;
+
+    private readonly AirframeDamageVisualModel.BreakStubSpec[] _stubSpecs =
+        new AirframeDamageVisualModel.BreakStubSpec[AirframeDamageVisualModel.MaxBreakStubs];
+    private readonly MeshInstance3D?[] _breakStubMeshes =
+        new MeshInstance3D?[AirframeDamageVisualModel.MaxBreakStubs];
+    private Node3D? _breakStubRoot;
+    private StandardMaterial3D? _stubChromateMat, _stubMetalMat;
+
+    private bool IsDamagePartDetached(AirframePartId part) =>
+        (_syncedDetachedMask & AirframePartHierarchy.Mask(part)) != 0u;
+
+    private bool IsSurfaceDamaged(AirframePartId part) =>
+        _cachedDamageState is { IsIntact: false } dmg
+        && (dmg.IsDetached(part) || dmg.IsJammed(part) || dmg.IsFreeFloating(part) || IsDamagePartDetached(part));
+
+    private AirframeDamageVisualModel.SurfaceVisualState EvalSurfaceVisual(
+        AirframePartId part, double commandedNormalized, float maxDeflectionDeg, float droopBiasDeg)
+    {
+        AirframeDamageState dmg = _cachedDamageState!;
+        return AirframeDamageVisualModel.ComputeSurfaceState(
+            part, dmg.DetachedMask, dmg.JammedMask, dmg.FreeFloatingMask,
+            commandedNormalized, dmg.JammedDeflection(part), maxDeflectionDeg,
+            _damageSpeedMs, _damageTimeSec, droopBiasDeg);
+    }
+
+    private void UpdateEquipmentFailureFlags(AirframeDamageState? damage)
+    {
+        if (damage is null || damage.IsIntact) { _electricalFailed = false; _instrumentsFailed = false; return; }
+        _electricalFailed = damage.IsEquipmentFailed(EquipmentFailureFlags.Electrical);
+        _instrumentsFailed = damage.IsEquipmentFailed(EquipmentFailureFlags.Instruments);
+    }
+
+    private void ClearDamageVisualState()
+    {
+        _cachedDamageState = null;
+        _uploadedDamageRevision = ushort.MaxValue;
+        _hasUploadedDamage = false;
+        _electricalFailed = false;
+        _instrumentsFailed = false;
+        _damageTimeSec = 0.0;
+        _damageSpeedMs = 0.0;
+        RestoreOriginalMaterials();
+        if (_breakStubRoot is not null) _breakStubRoot.Visible = false;
+        if (_boundContractParts is not null)
+            for (int i = 0; i < _boundContractParts.Count; i++)
+            {
+                string nm = _boundContractParts[i].Node.Name.ToString();
+                if (!nm.StartsWith("PropDisc_", StringComparison.Ordinal) && !nm.StartsWith("Gear", StringComparison.Ordinal) && !nm.StartsWith("Propeller", StringComparison.Ordinal))
+                    _boundContractParts[i].Node.Visible = true;
+            }
+    }
+
+    private void SyncDamageVisuals(
+        AirframeDamageState damage, double delta, double speedMs, AirframeHitboxLayout? hitboxLayout, bool maskChanged)
+    {
+        if (damage.IsIntact)
+        {
+            if (_hasUploadedDamage || _cachedDamageState is not null) ClearDamageVisualState();
+            return;
+        }
+
+        _cachedDamageState = damage;
+        _damageTimeSec += delta > 0.0 && double.IsFinite(delta) ? Math.Min(delta, 0.1) : 0.0;
+        _damageSpeedMs = double.IsFinite(speedMs) ? Math.Max(0.0, speedMs) : 0.0;
+        UpdateEquipmentFailureFlags(damage);
+
+        if (!_contractPartNodesBound)
+        {
+            _contractPartNodesBound = true;
+            _boundContractParts = new List<BoundContractPart>(24);
+            if (_model is not null) CollectContractPartNodes(_model, _boundContractParts);
+            for (int i = 0; i < _lods.Count; i++) CollectContractPartNodes(_lods[i], _boundContractParts);
+        }
+
+        if (maskChanged && _boundContractParts is not null)
+        {
+            uint detached = damage.DetachedMask;
+            for (int i = 0; i < _boundContractParts.Count; i++)
+            {
+                BoundContractPart entry = _boundContractParts[i];
+                if ((detached & AirframePartHierarchy.Mask(entry.Part)) != 0u) entry.Node.Visible = false;
+            }
+        }
+
+        EnsureFractureBounds(hitboxLayout);
+        EnsureFractureMaterialsInstalled();
+
+        if (!_hasUploadedDamage || damage.Revision != _uploadedDamageRevision)
+        {
+            _uploadedDamageRevision = damage.Revision; _hasUploadedDamage = true;
+            UploadDamageShaderUniforms(damage); SyncBreakStubs(damage.DetachedMask);
+        }
+    }
+
+    private void ApplyRemoteDetachedAndSurfaceOverrides(double flapPosition, double gearPosition)
+    {
+        if (_cachedDamageState is null || _cachedDamageState.IsIntact) return;
+        if (_useShowcaseExterior)
+        {
+            UpdateShowcaseExterior(0.0, 0.0, 0.0, flapPosition, gearPosition, 70.0, false,
+                _damageSpeedMs, 0.0, 0.0, false, 0.5, 0.0,
+                SpitfireExteriorMotionModel.OleoStaticReferenceM, SpitfireExteriorMotionModel.OleoStaticReferenceLoadN,
+                SpitfireExteriorMotionModel.OleoStaticReferenceM, SpitfireExteriorMotionModel.OleoStaticReferenceLoadN, 0.0, 0.0);
+        }
+        else if (_useFleetLivingExterior)
+        {
+            UpdateFleetLivingExterior(0.0, 0.0, 0.0, flapPosition, gearPosition, 70.0, false,
+                _damageSpeedMs, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0);
+        }
+    }
+
+    private void EnsureFractureBounds(AirframeHitboxLayout? suppliedLayout)
+    {
+        if (suppliedLayout is not null && !ReferenceEquals(_cachedHitboxLayout, suppliedLayout))
+        {
+            _cachedHitboxLayout = suppliedLayout;
+            _fractureBounds = AirframeDamageVisualModel.ComputeFractureBounds(suppliedLayout);
+            _fractureBoundsReady = true;
+            return;
+        }
+        if (_fractureBoundsReady) return;
+
+        if (!s_remoteHitboxCache.TryGetValue(_aircraftId, out AirframeHitboxLayout? layout))
+        {
+            layout = TryLoadHitboxLayoutFromAssets(_aircraftId);
+            if (layout is not null) s_remoteHitboxCache[_aircraftId] = layout;
+        }
+        if (layout is not null)
+        {
+            _cachedHitboxLayout = layout;
+            _fractureBounds = AirframeDamageVisualModel.ComputeFractureBounds(layout);
+            _fractureBoundsReady = true;
+            return;
+        }
+
+        FleetCombatFxModel.AirframeFxBounds fx = ComputeOrGetFxBounds();
+        float halfSpan = MathF.Max(4.0f, fx.HalfSpan), len = MathF.Max(7.5f, fx.LengthM);
+        float inner = Math.Clamp(halfSpan * 0.14f, 0.45f, 1.4f);
+        float outer = Math.Clamp(halfSpan * 0.48f, inner + 0.5f, halfSpan * 0.85f);
+        _fractureBounds = new AirframeDamageVisualModel.FractureBounds(
+            new AirframeDamageVisualModel.Vec4F(-inner, -outer, inner, outer),
+            new AirframeDamageVisualModel.Vec4F(len * 0.24f, len * 0.40f, MathF.Max(0.45f, fx.MaxY * 0.30f), -len * 0.22f),
+            outer - inner, halfSpan - outer, halfSpan * 0.28f, MathF.Max(0.5f, fx.MaxY * 0.6f), inner * 0.9f);
+        _fractureBoundsReady = true;
+    }
+
+    private static AirframeHitboxLayout? TryLoadHitboxLayoutFromAssets(string aircraftId)
+    {
+        if (string.IsNullOrEmpty(aircraftId)) return null;
+        string dir = $"res://assets/aircraft/{aircraftId}";
+        string jsonPath = $"{dir}/aircraft.json";
+        if (!FileAccess.FileExists(jsonPath)) return null;
+        try
+        {
+            string csvPath = $"{dir}/aero.csv";
+            string? csv = FileAccess.FileExists(csvPath) ? FileAccess.GetFileAsString(csvPath) : null;
+            return AirframeHitboxLayout.FromDefinition(AircraftLoader.Parse(FileAccess.GetFileAsString(jsonPath), csv));
+        }
+        catch (Exception) { return null; }
+    }
+
+    private void EnsureFractureMaterialsInstalled()
+    {
+        if (_fractureMaterialsInstalled || _fractureShaderMissing) return;
+        Shader? shader = ResourceLoader.Load<Shader>("res://assets/shaders/airframe_damaged.gdshader");
+        if (shader is null) { _fractureShaderMissing = true; return; }
+        _fractureMaterialsInstalled = true;
+        _damageMaterials = new List<ShaderMaterial>(4);
+        _savedSurfaceMaterials = new List<SavedSurfaceMaterial>(16);
+        var clonedBySource = new Dictionary<StandardMaterial3D, ShaderMaterial>();
+        if (_model is not null) InstallFractureMaterialsRecursive(_model, shader, clonedBySource);
+        for (int i = 0; i < _lods.Count; i++) InstallFractureMaterialsRecursive(_lods[i], shader, clonedBySource);
+    }
+
+    private void InstallFractureMaterialsRecursive(
+        Node node, Shader shader, Dictionary<StandardMaterial3D, ShaderMaterial> clonedBySource)
+    {
+        if (IsExcludedDamageShaderSubtree(node.Name.ToString())) return;
+        if (node is MeshInstance3D mi && mi.Mesh is Mesh mesh && mi.Transform.Origin.LengthSquared() <= 0.25f)
+        {
+            if (mi.MaterialOverride is StandardMaterial3D ovStd && IsExteriorDamageableMaterial(ovStd))
+            {
+                _savedSurfaceMaterials!.Add(new SavedSurfaceMaterial(mi, -1, ovStd));
+                mi.MaterialOverride = GetOrCloneDamageMaterial(shader, ovStd, clonedBySource);
+            }
+            else if (mi.MaterialOverride is null)
+            {
+                int surfCount = mesh.GetSurfaceCount();
+                for (int s = 0; s < surfCount; s++)
+                {
+                    if (mi.GetActiveMaterial(s) is StandardMaterial3D surfStd && IsExteriorDamageableMaterial(surfStd))
+                    {
+                        _savedSurfaceMaterials!.Add(new SavedSurfaceMaterial(mi, s, mi.GetSurfaceOverrideMaterial(s)));
+                        mi.SetSurfaceOverrideMaterial(s, GetOrCloneDamageMaterial(shader, surfStd, clonedBySource));
+                    }
+                }
+            }
+        }
+        int childCount = node.GetChildCount();
+        for (int i = 0; i < childCount; i++) InstallFractureMaterialsRecursive(node.GetChild(i), shader, clonedBySource);
+    }
+
+    private ShaderMaterial GetOrCloneDamageMaterial(
+        Shader shader, StandardMaterial3D src, Dictionary<StandardMaterial3D, ShaderMaterial> cache)
+    {
+        if (cache.TryGetValue(src, out ShaderMaterial? existing)) return existing;
+        var mat = new ShaderMaterial
+        {
+            Shader = shader,
+            ResourceName = string.IsNullOrEmpty(src.ResourceName) ? "airframe_damaged" : src.ResourceName + "_damaged",
+        };
+        mat.SetShaderParameter(DmgAlbedoColor, src.AlbedoColor);
+        mat.SetShaderParameter(DmgRoughnessVal, src.Roughness);
+        mat.SetShaderParameter(DmgMetallicVal, src.Metallic);
+        mat.SetShaderParameter(DmgNormalScale, src.NormalEnabled ? src.NormalScale : 1.0f);
+
+        mat.SetShaderParameter(DmgHasAlbedoTex, src.AlbedoTexture is not null);
+        if (src.AlbedoTexture is not null) mat.SetShaderParameter(DmgAlbedoTex, src.AlbedoTexture);
+        Texture2D? normalTex = src.NormalEnabled ? src.NormalTexture : null;
+        mat.SetShaderParameter(DmgHasNormalTex, normalTex is not null);
+        if (normalTex is not null) mat.SetShaderParameter(DmgNormalTex, normalTex);
+        mat.SetShaderParameter(DmgHasRoughnessTex, src.RoughnessTexture is not null);
+        if (src.RoughnessTexture is not null) mat.SetShaderParameter(DmgRoughnessTex, src.RoughnessTexture);
+        mat.SetShaderParameter(DmgHasMetallicTex, src.MetallicTexture is not null);
+        if (src.MetallicTexture is not null) mat.SetShaderParameter(DmgMetallicTex, src.MetallicTexture);
+
+        cache[src] = mat;
+        _damageMaterials!.Add(mat);
+        return mat;
+    }
+
+    private void RestoreOriginalMaterials()
+    {
+        if (_savedSurfaceMaterials is null) return;
+        for (int i = 0; i < _savedSurfaceMaterials.Count; i++)
+        {
+            SavedSurfaceMaterial slot = _savedSurfaceMaterials[i];
+            if (!IsInstanceValid(slot.Mesh)) continue;
+            if (slot.SurfaceIndex < 0) slot.Mesh.MaterialOverride = slot.Original;
+            else slot.Mesh.SetSurfaceOverrideMaterial(slot.SurfaceIndex, slot.Original);
+        }
+        _savedSurfaceMaterials.Clear();
+        _damageMaterials?.Clear();
+        _fractureMaterialsInstalled = false;
+    }
+
+    private void UploadDamageShaderUniforms(AirframeDamageState damage)
+    {
+        if (_damageMaterials is null || _damageMaterials.Count == 0) return;
+        AirframeDamageVisualModel.DamageShaderUniforms u =
+            AirframeDamageVisualModel.ComputeShaderUniforms(damage, in _fractureBounds);
+        Vector4 wingCut = new(u.WingCutX.X, u.WingCutX.Y, u.WingCutX.Z, u.WingCutX.W);
+        Vector4 tailCut = new(u.TailCutZY.X, u.TailCutZY.Y, u.TailCutZY.Z, u.TailCutZY.W);
+        Vector4 scorch = new(u.DamageScorch.X, u.DamageScorch.Y, u.DamageScorch.Z, u.DamageScorch.W);
+        Vector4 panel = new(u.PanelDamage.X, u.PanelDamage.Y, u.PanelDamage.Z, u.PanelDamage.W);
+        for (int i = 0; i < _damageMaterials.Count; i++)
+        {
+            ShaderMaterial mat = _damageMaterials[i];
+            mat.SetShaderParameter(DmgDetachedMask, u.DetachedMask); mat.SetShaderParameter(DmgWingCutX, wingCut);
+            mat.SetShaderParameter(DmgTailCutZY, tailCut); mat.SetShaderParameter(DmgDamageScorch, scorch); mat.SetShaderParameter(DmgPanelDamage, panel);
+        }
+    }
+
+    private void SyncBreakStubs(uint detachedMask)
+    {
+        if (_cachedHitboxLayout is null || detachedMask == 0u)
+        {
+            if (_breakStubRoot is not null) _breakStubRoot.Visible = false;
+            return;
+        }
+        int count = AirframeDamageVisualModel.FillBreakStubs(_stubSpecs, detachedMask, in _fractureBounds, _cachedHitboxLayout);
+        bool anyVisible = false;
+        for (int i = 0; i < count; i++)
+        {
+            ref readonly AirframeDamageVisualModel.BreakStubSpec spec = ref _stubSpecs[i];
+            if (!spec.IsExposed) { if (_breakStubMeshes[i] is { } existing) existing.Visible = false; continue; }
+            anyVisible = true;
+            if (_breakStubRoot is null)
+            {
+                _breakStubRoot = new Node3D { Name = "BreakStubPool" };
+                _stubChromateMat = new StandardMaterial3D { AlbedoColor = new Color(0.28f, 0.34f, 0.16f), Roughness = 0.78f, Metallic = 0.25f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+                _stubMetalMat = new StandardMaterial3D { AlbedoColor = new Color(0.56f, 0.58f, 0.60f), Roughness = 0.38f, Metallic = 0.85f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+                AddChild(_breakStubRoot);
+            }
+            if (_breakStubMeshes[i] is null)
+            {
+                var stubNode = new MeshInstance3D
+                {
+                    Name = $"BreakStub_{spec.PartId}",
+                    Mesh = BuildBreakStubMesh(in spec, _stubChromateMat!, _stubMetalMat!),
+                    Position = new Vector3(spec.CenterGodot.X, spec.CenterGodot.Y, spec.CenterGodot.Z),
+                };
+                _breakStubRoot.AddChild(stubNode);
+                _breakStubMeshes[i] = stubNode;
+            }
+            _breakStubMeshes[i]!.Visible = true;
+        }
+        if (_breakStubRoot is not null) _breakStubRoot.Visible = anyVisible;
+    }
+
+    private static ArrayMesh BuildBreakStubMesh(in AirframeDamageVisualModel.BreakStubSpec spec, Material chromateMat, Material metalMat)
+    {
+        float sx = spec.SizeGodot.X, sy = spec.SizeGodot.Y, sz = spec.SizeGodot.Z;
+        var mesh = new ArrayMesh();
+        var web = new SurfaceTool(); web.Begin(Mesh.PrimitiveType.Triangles);
+        AddBox(web, Vector3.Zero, new Vector3(sx * 0.55f, sy * 0.58f, sz * 0.55f));
+        web.Commit(mesh); mesh.SurfaceSetMaterial(0, chromateMat);
+
+        var metal = new SurfaceTool(); metal.Begin(Mesh.PrimitiveType.Triangles);
+        if (spec.NormalAxis is AirframeDamageVisualModel.StubNormalAxis.NegX or AirframeDamageVisualModel.StubNormalAxis.PosX)
+        {
+            float ft = MathF.Max(0.025f, sy * 0.16f), rt = MathF.Max(0.02f, sz * 0.08f);
+            AddBox(metal, new Vector3(0.0f, sy * 0.34f, 0.0f), new Vector3(sx, ft, sz * 0.85f));
+            AddBox(metal, new Vector3(0.0f, -sy * 0.34f, 0.0f), new Vector3(sx, ft, sz * 0.85f));
+            AddBox(metal, new Vector3(0.0f, 0.0f, -sz * 0.28f), new Vector3(sx * 0.9f, sy * 0.72f, rt));
+            AddBox(metal, new Vector3(0.0f, 0.0f, sz * 0.28f), new Vector3(sx * 0.9f, sy * 0.72f, rt));
+        }
+        else if (spec.NormalAxis == AirframeDamageVisualModel.StubNormalAxis.PosY)
+        {
+            float rt = MathF.Max(0.025f, sz * 0.14f);
+            AddBox(metal, new Vector3(0.0f, 0.0f, -sz * 0.25f), new Vector3(sx * 0.85f, sy, rt));
+            AddBox(metal, new Vector3(0.0f, 0.0f, sz * 0.25f), new Vector3(sx * 0.85f, sy, rt));
+        }
+        else
+        {
+            float r = MathF.Max(0.03f, MathF.Min(sx, sy) * 0.14f);
+            AddBox(metal, new Vector3(0.0f, sy * 0.36f, 0.0f), new Vector3(sx * 0.78f, r, sz));
+            AddBox(metal, new Vector3(0.0f, -sy * 0.36f, 0.0f), new Vector3(sx * 0.78f, r, sz));
+            AddBox(metal, new Vector3(-sx * 0.36f, 0.0f, 0.0f), new Vector3(r, sy * 0.78f, sz));
+            AddBox(metal, new Vector3(sx * 0.36f, 0.0f, 0.0f), new Vector3(r, sy * 0.78f, sz));
+        }
+        metal.Commit(mesh); mesh.SurfaceSetMaterial(1, metalMat);
+        return mesh;
+    }
+
+    private static void AddBox(SurfaceTool st, Vector3 center, Vector3 size)
+    {
+        Vector3 h = size * 0.5f;
+        ReadOnlySpan<Vector3> normals = stackalloc Vector3[]
+            { Vector3.Right, Vector3.Left, Vector3.Up, Vector3.Down, Vector3.Back, Vector3.Forward };
+        for (int f = 0; f < 6; f++)
+        {
+            Vector3 n = normals[f], u = f < 2 ? Vector3.Forward : Vector3.Right, v = n.Cross(u);
+            Vector3 c = center + n * h, du = u * h, dv = v * h;
+            st.SetNormal(n); st.AddVertex(c - du - dv); st.SetNormal(n); st.AddVertex(c + du - dv); st.SetNormal(n); st.AddVertex(c + du + dv);
+            st.SetNormal(n); st.AddVertex(c - du - dv); st.SetNormal(n); st.AddVertex(c + du + dv); st.SetNormal(n); st.AddVertex(c - du + dv);
+        }
+    }
+
+    private static void CollectContractPartNodes(Node node, List<BoundContractPart> dest)
+    {
+        if (node is Node3D n3d && TryMapContractNodeToPart(n3d.Name.ToString(), out AirframePartId part))
+            dest.Add(new BoundContractPart(n3d, part));
+        int count = node.GetChildCount();
+        for (int i = 0; i < count; i++) CollectContractPartNodes(node.GetChild(i), dest);
+    }
+
+    private static bool TryMapContractNodeToPart(string name, out AirframePartId part)
+    {
+        AirframePartId? mapped = name switch
+        {
+            "AileronL" => AirframePartId.AileronL, "AileronR" => AirframePartId.AileronR,
+            "FlapL" => AirframePartId.FlapL, "FlapR" => AirframePartId.FlapR,
+            "ElevatorL" => AirframePartId.ElevatorL, "ElevatorR" => AirframePartId.ElevatorR,
+            "Rudder" or "RudderL" or "RudderR" => AirframePartId.Rudder,
+            "DragRudderUpperL" or "DragRudderLowerL" => AirframePartId.WingOuterL,
+            "DragRudderUpperR" or "DragRudderLowerR" => AirframePartId.WingOuterR,
+            "GearMainL" or "GearOleoL" or "GearOleoPistonL" or "GearWheelL" or "GearTyreMainL" or "GearTyreHubL" => AirframePartId.GearMainL,
+            "GearMainR" or "GearOleoR" or "GearOleoPistonR" or "GearWheelR" or "GearTyreMainR" or "GearTyreHubR" => AirframePartId.GearMainR,
+            "GearTail" or "GearWheelTail" or "GearTailWheel" or "GearNoseWheel" or "GearTyreTail" or "GearTyreHubTail" => AirframePartId.GearTailOrNose,
+            "Propeller" or "PropellerL" or "PropellerL1" or "PropDisc_Propeller" or "PropDisc_PropellerL" or "PropDisc_PropellerL1" => AirframePartId.Propeller0,
+            "PropellerR" or "PropellerL2" or "PropDisc_PropellerR" or "PropDisc_PropellerL2" => AirframePartId.Propeller1,
+            "PropellerR1" or "PropDisc_PropellerR1" => AirframePartId.Propeller2,
+            "PropellerR2" or "PropDisc_PropellerR2" => AirframePartId.Propeller3,
+            _ => null,
+        };
+        part = mapped.GetValueOrDefault();
+        return mapped.HasValue;
+    }
+
+    private static bool IsExcludedDamageShaderSubtree(string name) =>
+        name is "CockpitInterior" or "PilotLod0" or "PilotLod1" or "BreakStubPool" or "AirframeDebrisPool"
+            or "Canopy" or "CanopyHoodGlass" or "WindscreenGlass" or "RearCanopyGlass"
+            or "ExteriorGlass" or "ExteriorOpticalGlass"
+        || name.StartsWith("PropDisc_", StringComparison.Ordinal) || name.StartsWith("Needle", StringComparison.Ordinal);
+
+    private static bool IsExteriorDamageableMaterial(StandardMaterial3D mat)
+    {
+        if (mat.Transparency != BaseMaterial3D.TransparencyEnum.Disabled
+            || mat.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded
+            || mat.BlendMode != BaseMaterial3D.BlendModeEnum.Mix) return false;
+        string r = mat.ResourceName;
+        if (string.IsNullOrEmpty(r)) return true;
+        for (int i = 0; i < ExcludedDamageMaterialTokens.Length; i++)
+            if (r.Contains(ExcludedDamageMaterialTokens[i], StringComparison.OrdinalIgnoreCase)) return false;
+        return true;
+    }
+}

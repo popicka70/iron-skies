@@ -321,8 +321,8 @@ public sealed partial class SpitfireCombatFx : Node3D
         _maxRibbonSegments =
             (VortexSamplesPerTip - 1) * 2
             + (_contrailCapacity - 1) * _engineCount
-            + (DamageRibbonSamples - 1) * 3
-            + 6 + _engineCount;
+            + InitDamagePoolsAndRibbonBudget()
+            + 2 + _engineCount;
 
         _worldRoot = new Node3D
         {
@@ -393,15 +393,9 @@ public sealed partial class SpitfireCombatFx : Node3D
             _contrailSampleAccum[e] = 0.0f;
             _contrailDistU[e] = 0.0f;
         }
-        Array.Clear(_glycolStbd);
-        Array.Clear(_glycolPort);
-        Array.Clear(_oilSmoke);
         _vortexHead = -1;
         _vortexCount = 0;
-        _glycolHead = -1;
-        _glycolCount = 0;
-        _oilHead = -1;
-        _oilCount = 0;
+        ResetDamagePlumeState();
         _weaponTrackingInit = false;
         _hasPrevPose = false;
         _lastHitTotal = 0;
@@ -517,6 +511,7 @@ public sealed partial class SpitfireCombatFx : Node3D
         {
             _hasForwardWeapons = sim.Weapons.SlotCount > 0;
         }
+        InitDamageAnchors(sim);
     }
 
     // -----------------------------------------------------------------------
@@ -930,15 +925,7 @@ public sealed partial class SpitfireCombatFx : Node3D
         {
             if (_contrailCount[e] > 0) ShiftRing(_contrails[e], shift);
         }
-        if (_glycolCount > 0)
-        {
-            ShiftRing(_glycolStbd, shift);
-            ShiftRing(_glycolPort, shift);
-        }
-        if (_oilCount > 0)
-        {
-            ShiftRing(_oilSmoke, shift);
-        }
+        ShiftDamagePlumeRings(shift);
     }
 
     private static void ShiftRing(TrailSample[] ring, Vector3 shift)
@@ -1209,138 +1196,11 @@ public sealed partial class SpitfireCombatFx : Node3D
         _ = dt;
     }
 
-    private void UpdateDamagePlumes(
-        AircraftSimulator sim,
-        Transform3D aircraftXform,
-        Vector3 aircraftVelWorld,
-        float dt)
-    {
-        DamageModel d = sim.Damage;
-        _lastEngineFireIntensity = 0.0f;
-        if (_glycolCount == 0 && _oilCount == 0
-            && d.EngineDamage <= 0.01 && d.StructuralFraction >= 0.99
-            && d.Smoke <= 0.01 && d.Fire <= 0.01 && !d.EngineSeized
-            && sim.CoolantC < 130.0)
-        {
-            return;
-        }
-
-        var state = SpitfireCombatFxModel.ComputeDamagePlumes(
-            d.EngineDamage,
-            d.StructuralFraction,
-            d.FuelDamage,
-            d.Smoke,
-            d.Fire,
-            sim.CoolantC,
-            d.EngineSeized);
-        _lastEngineFireIntensity = state.EngineFireIntensity;
-
-        Basis airBasis = aircraftXform.Basis;
-
-        // 1. Continuous white pressurized coolant/vapour stream from radiator/nacelle exits.
-        const float glycolLifetime = 1.65f;
-        bool anyGlycolAlive = _glycolCount > 0 && AgeRing(_glycolStbd, _glycolCount, dt / glycolLifetime, dt, buoyancyY: 1.15f, swayAmp: 0.65f);
-        if (_glycolCount > 0)
-        {
-            AgeRing(_glycolPort, _glycolCount, dt / glycolLifetime, dt, buoyancyY: 0.95f, swayAmp: 0.55f);
-        }
-        if (!anyGlycolAlive && state.GlycolIntensity <= 0.02f)
-        {
-            _glycolCount = 0;
-            _glycolHead = -1;
-        }
-        else
-        {
-            _glycolSampleAccum += dt;
-            if (_glycolSampleAccum >= 0.022f)
-            {
-                _glycolSampleAccum = 0.0f;
-                Vector3 stbdWorld = aircraftXform * _stbdRadiatorExit;
-                Vector3 portWorld = aircraftXform * _portRadiatorExit;
-                _glycolDistU += (float)(Math.Max(sim.Telemetry.SpeedMs, 25.0) * 0.022);
-                _glycolHead = (_glycolHead + 1) % DamageRibbonSamples;
-                _glycolStbd[_glycolHead] = new TrailSample
-                {
-                    Pos = stbdWorld,
-                    Age = 0.0f,
-                    Intensity = state.GlycolIntensity,
-                    DistU = _glycolDistU,
-                    Valid = true,
-                };
-                _glycolPort[_glycolHead] = new TrailSample
-                {
-                    Pos = portWorld,
-                    Age = 0.0f,
-                    Intensity = state.GlycolIntensity > 0.35f ? state.GlycolIntensity * 0.45f : 0.0f,
-                    DistU = _glycolDistU + 7.3f,
-                    Valid = true,
-                };
-                if (_glycolCount < DamageRibbonSamples) _glycolCount++;
-            }
-        }
-
-        // 2. Continuous dark oil smoke stream from engine cowling / nacelle.
-        const float oilLifetime = 2.10f;
-        bool anyOilAlive = _oilCount > 0 && AgeRing(_oilSmoke, _oilCount, dt / oilLifetime, dt, buoyancyY: 1.55f, swayAmp: 0.80f);
-        if (!anyOilAlive && state.OilSmokeIntensity <= 0.02f)
-        {
-            _oilCount = 0;
-            _oilHead = -1;
-        }
-        else
-        {
-            _oilSampleAccum += dt;
-            if (_oilSampleAccum >= 0.028f)
-            {
-                _oilSampleAccum = 0.0f;
-                Vector3 oilWorld = aircraftXform * _engineCowlSmokeOrigin;
-                _oilDistU += (float)(Math.Max(sim.Telemetry.SpeedMs, 25.0) * 0.028);
-                _oilHead = (_oilHead + 1) % DamageRibbonSamples;
-                _oilSmoke[_oilHead] = new TrailSample
-                {
-                    Pos = oilWorld,
-                    Age = 0.0f,
-                    Intensity = state.OilSmokeIntensity,
-                    DistU = _oilDistU,
-                    Valid = true,
-                };
-                if (_oilCount < DamageRibbonSamples) _oilCount++;
-            }
-        }
-
-        // 3. Engine cowling / nacelle fire tongues.
-        if (state.EngineFireIntensity > 0.02f)
-        {
-            float rate = Mathf.Lerp(18.0f, 36.0f, state.EngineFireIntensity);
-            _fireAccum += dt * rate;
-            int count = Math.Min((int)_fireAccum, 3);
-            _fireAccum -= count;
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 originLocal = (i & 1) == 0 ? _engineFirePortOrigin : _engineFireStbdOrigin;
-                originLocal += new Vector3((NextFloat() - 0.5f) * 0.16f, (NextFloat() - 0.5f) * 0.12f, (NextFloat() - 0.5f) * 0.30f);
-                Vector3 worldPos = aircraftXform * originLocal;
-                Vector3 puffVel = aircraftVelWorld * 0.78f
-                    + airBasis * new Vector3((NextFloat() - 0.5f) * 1.2f, 0.35f + NextFloat() * 0.6f, 2.8f);
-                SpawnPlume(
-                    worldPos,
-                    puffVel,
-                    lifetime: 0.22f + NextFloat() * 0.12f,
-                    startScale: (0.38f + 0.26f * state.EngineFireIntensity) * _damageWidthScale,
-                    endScale: (1.05f + 0.65f * state.EngineFireIntensity) * _damageWidthScale,
-                    kind: 3.0f,
-                    opacity: 0.78f + 0.22f * state.EngineFireIntensity);
-            }
-        }
-    }
+    // Damage plume and fuel-leak ribbon logic lives in SpitfireCombatFx.DamagePlumes.cs.
 
     private void UpdateCombatLight()
     {
-        if (_combatLight is null)
-        {
-            return;
-        }
-
+        if (_combatLight is null) return;
         bool hasMuzzle = _lastMuzzleFlashIntensity > 0.01f;
         bool hasFire = _lastEngineFireIntensity > 0.01f;
         if (!hasMuzzle && !hasFire)
@@ -1356,50 +1216,31 @@ public sealed partial class SpitfireCombatFx : Node3D
 
         float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
         CombatLightingModel.CombatLightSample muzzleSample = hasMuzzle
-            ? CombatLightingModel.ComputeMuzzleFlashLight(
-                sunElev, _lastMuzzlePeakCalibreMm, _lastMuzzleFlashIntensity, _fxTimeSec)
+            ? CombatLightingModel.ComputeMuzzleFlashLight(sunElev, _lastMuzzlePeakCalibreMm, _lastMuzzleFlashIntensity, _fxTimeSec)
             : CombatLightingModel.CombatLightSample.Off;
         CombatLightingModel.CombatLightSample fireSample = hasFire
-            ? CombatLightingModel.ComputeAircraftFireLight(
-                sunElev, _lastEngineFireIntensity, _fxTimeSec)
+            ? CombatLightingModel.ComputeAircraftFireLight(sunElev, _lastEngineFireIntensity, _fxTimeSec)
             : CombatLightingModel.CombatLightSample.Off;
 
         CombatLightingModel.CombatLightSample chosen;
+        Vector3 firePos = _lastFireCentroidLocal + new Vector3(0.0f, 0.45f, 0.0f);
         Vector3 pos;
         if (muzzleSample.Active && fireSample.Active)
         {
             float sumE = muzzleSample.Energy + fireSample.Energy;
             float wM = muzzleSample.Energy / MathF.Max(1e-4f, sumE);
-            Vector3 firePos = 0.5f * (_engineFirePortOrigin + _engineFireStbdOrigin);
-            firePos.Y += 0.45f;
             pos = _lastMuzzleCentroidLocal * wM + firePos * (1.0f - wM);
             chosen = new CombatLightingModel.CombatLightSample(
-                Energy: MathF.Min(14.0f, sumE),
-                RangeM: MathF.Max(muzzleSample.RangeM, fireSample.RangeM),
-                R: muzzleSample.R * wM + fireSample.R * (1.0f - wM),
-                G: muzzleSample.G * wM + fireSample.G * (1.0f - wM),
-                B: muzzleSample.B * wM + fireSample.B * (1.0f - wM),
-                Active: true);
+                MathF.Min(14.0f, sumE), MathF.Max(muzzleSample.RangeM, fireSample.RangeM),
+                muzzleSample.R * wM + fireSample.R * (1.0f - wM),
+                muzzleSample.G * wM + fireSample.G * (1.0f - wM),
+                muzzleSample.B * wM + fireSample.B * (1.0f - wM), true);
         }
-        else if (muzzleSample.Active)
-        {
-            chosen = muzzleSample;
-            pos = _lastMuzzleCentroidLocal;
-        }
-        else if (fireSample.Active)
-        {
-            chosen = fireSample;
-            pos = 0.5f * (_engineFirePortOrigin + _engineFireStbdOrigin);
-            pos.Y += 0.45f;
-        }
+        else if (muzzleSample.Active) { chosen = muzzleSample; pos = _lastMuzzleCentroidLocal; }
+        else if (fireSample.Active) { chosen = fireSample; pos = firePos; }
         else
         {
-            if (_combatLightVisible)
-            {
-                _combatLight.Visible = false;
-                _combatLight.LightEnergy = 0.0f;
-                _combatLightVisible = false;
-            }
+            if (_combatLightVisible) { _combatLight.Visible = false; _combatLight.LightEnergy = 0.0f; _combatLightVisible = false; }
             return;
         }
 
@@ -1407,11 +1248,7 @@ public sealed partial class SpitfireCombatFx : Node3D
         _combatLight.LightColor = new Color(chosen.R, chosen.G, chosen.B);
         _combatLight.LightEnergy = chosen.Energy;
         _combatLight.OmniRange = chosen.RangeM;
-        if (!_combatLightVisible)
-        {
-            _combatLight.Visible = true;
-            _combatLightVisible = true;
-        }
+        if (!_combatLightVisible) { _combatLight.Visible = true; _combatLightVisible = true; }
     }
 
     // -----------------------------------------------------------------------
@@ -1684,25 +1521,7 @@ public sealed partial class SpitfireCombatFx : Node3D
             }
         }
 
-        if (_glycolCount >= 2 && _glycolHead >= 0)
-        {
-            AppendLiveTip(_glycolStbd, _glycolHead, aircraftXform * _stbdRadiatorExit,
-                kind: 2.0f, startWidth: 0.36f * _damageWidthScale, endWidth: 2.95f * _damageWidthScale, ref segCount);
-            AppendRibbon(_glycolStbd, _glycolHead, _glycolCount, DamageRibbonSamples,
-                kind: 2.0f, startWidth: 0.36f * _damageWidthScale, endWidth: 2.95f * _damageWidthScale, ref segCount);
-
-            AppendLiveTip(_glycolPort, _glycolHead, aircraftXform * _portRadiatorExit,
-                kind: 2.0f, startWidth: 0.22f * _damageWidthScale, endWidth: 1.85f * _damageWidthScale, ref segCount);
-            AppendRibbon(_glycolPort, _glycolHead, _glycolCount, DamageRibbonSamples,
-                kind: 2.0f, startWidth: 0.22f * _damageWidthScale, endWidth: 1.85f * _damageWidthScale, ref segCount);
-        }
-        if (_oilCount >= 2 && _oilHead >= 0)
-        {
-            AppendLiveTip(_oilSmoke, _oilHead, aircraftXform * _engineCowlSmokeOrigin,
-                kind: 3.0f, startWidth: 0.42f * _damageWidthScale, endWidth: 3.60f * _damageWidthScale, ref segCount);
-            AppendRibbon(_oilSmoke, _oilHead, _oilCount, DamageRibbonSamples,
-                kind: 3.0f, startWidth: 0.42f * _damageWidthScale, endWidth: 3.60f * _damageWidthScale, ref segCount);
-        }
+        UploadDamageRibbons(aircraftXform, ref segCount);
 
         ActiveRibbonSegments = segCount;
         if (segCount > 0 || _ribbonNode.Visible)

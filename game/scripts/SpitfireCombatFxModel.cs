@@ -295,6 +295,54 @@ public static class SpitfireCombatFxModel
             EngineSeized: engineSeized);
     }
 
+    /// <summary>
+    /// Finite-fuel overload of <see cref="ComputeDamagePlumes"/>: suppresses fuel-fed damage
+    /// intensity when <paramref name="remainingFuelKg"/> is depleted (&lt;= 0 or NaN).
+    /// </summary>
+    public static DamagePlumeState ComputeDamagePlumes(
+        double engineDamage,
+        double structuralFraction,
+        double fuelDamage,
+        double smoke,
+        double fire,
+        double coolantC,
+        bool engineSeized,
+        double remainingFuelKg)
+    {
+        double effectiveFuel = (double.IsNaN(remainingFuelKg) || remainingFuelKg <= 0.0)
+            ? 0.0
+            : fuelDamage;
+        return ComputeDamagePlumes(
+            engineDamage,
+            structuralFraction,
+            effectiveFuel,
+            smoke,
+            fire,
+            coolantC,
+            engineSeized);
+    }
+
+    /// <summary>
+    /// Maps a punctured fuel tank's hole area (cm²), remaining zone fuel fraction (0..1),
+    /// and total aircraft fuel (kg) to atomized fuel-leak mist ribbon intensity (0..1).
+    /// Strictly 0 when fuel reaches 0 kg, the tank empties, or the leak self-seals.
+    /// </summary>
+    public static float ComputeFuelLeakMistIntensity(
+        double leakAreaCm2,
+        double tankFuelFraction,
+        double remainingFuelKg)
+    {
+        if (!double.IsFinite(leakAreaCm2) || leakAreaCm2 <= 0.0
+            || !double.IsFinite(tankFuelFraction) || tankFuelFraction <= 0.0
+            || double.IsNaN(remainingFuelKg) || remainingFuelKg <= 0.0)
+        {
+            return 0.0f;
+        }
+
+        double t = Math.Clamp(leakAreaCm2 / 14.0, 0.0, 1.0);
+        return (float)(0.28 + 0.72 * t);
+    }
+
     // -----------------------------------------------------------------------
     // 3. Atmospheric condensation: wingtip vortices, contrails, and humid prop-tip vapour
     // -----------------------------------------------------------------------
