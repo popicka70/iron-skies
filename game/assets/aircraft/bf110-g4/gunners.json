@@ -11,7 +11,8 @@
         "ammo": 1700,
         "damage": 2.5,
         "dispersion": 0.006,
-        "projectileMass": 0.0115
+        "projectileMass": 0.0115,
+        "beltId": "lw-mg81-def"
       },
       "count": 2,
       "azimuth": [130, 230],

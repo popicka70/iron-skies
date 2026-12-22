@@ -148,18 +148,18 @@
     [11500, 290]
   ],
   "weapons": [
-    { "name": ".303 Browning (L1)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -1.80, -0.05] },
-    { "name": ".303 Browning (L2)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.02, -0.05] },
-    { "name": ".303 Browning (L3)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.24, -0.05] },
-    { "name": ".303 Browning (L4)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.46, -0.04] },
-    { "name": ".303 Browning (L5)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.85, -0.03] },
-    { "name": ".303 Browning (L6)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -3.10, -0.02] },
-    { "name": ".303 Browning (R1)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 1.80, -0.05] },
-    { "name": ".303 Browning (R2)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.02, -0.05] },
-    { "name": ".303 Browning (R3)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.24, -0.05] },
-    { "name": ".303 Browning (R4)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.46, -0.04] },
-    { "name": ".303 Browning (R5)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.85, -0.03] },
-    { "name": ".303 Browning (R6)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 3.10, -0.02] }
+    { "name": ".303 Browning (L1)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -1.80, -0.05], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (L2)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.02, -0.05], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (L3)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.24, -0.05], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (L4)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.46, -0.04], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (L5)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.85, -0.03], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (L6)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -3.10, -0.02], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (R1)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 1.80, -0.05], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (R2)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.02, -0.05], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (R3)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.24, -0.05], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (R4)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.46, -0.04], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (R5)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.85, -0.03], "beltId": "raf-303-4to1" },
+    { "name": ".303 Browning (R6)", "muzzleVelocity": 811, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.015, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 3.10, -0.02], "beltId": "raf-303-4to1" }
   ],
   "structuralHealth": 1150.0,
   "takeoff": {

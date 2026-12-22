@@ -216,7 +216,8 @@
         1.4,
         -2.4,
         -0.05
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     },
     {
       "name": "Hispano Mk II (R)",
@@ -231,7 +232,8 @@
         1.4,
         2.4,
         -0.05
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     },
     {
       "name": ".50 M2 (L)",
@@ -246,7 +248,8 @@
         1.4,
         -1.7,
         -0.05
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 (R)",
@@ -261,7 +264,8 @@
         1.4,
         1.7,
         -0.05
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     }
   ],
   "structuralHealth": 1000.0,

@@ -219,7 +219,8 @@
         1.232,
         -2.737,
         0.278
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 (mid left)",
@@ -234,7 +235,8 @@
         1.104,
         -2.911,
         0.261
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 (outer left)",
@@ -249,7 +251,8 @@
         0.967,
         -3.057,
         0.247
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 (far left)",
@@ -264,7 +267,8 @@
         0.8,
         -3.203,
         0.23
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 (inner right)",
@@ -279,7 +283,8 @@
         1.232,
         2.737,
         0.278
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 (mid right)",
@@ -294,7 +299,8 @@
         1.104,
         2.911,
         0.261
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 (outer right)",
@@ -309,7 +315,8 @@
         0.967,
         3.057,
         0.247
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 (far right)",
@@ -324,7 +331,8 @@
         0.8,
         3.203,
         0.23
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     }
   ],
   "structuralHealth": 1250.0,

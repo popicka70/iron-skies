@@ -280,4 +280,104 @@ public sealed class AaaBatteryTests
             Assert.Equal(fa[i], fb[i]);
         }
     }
+
+    [Fact]
+    public void BatteryModel_DoesNotAimAtFriendlies_ButFlakBurstDamagesFriendlyInRadius()
+    {
+        AaaCatalog catalog = AaaCatalog.LoadFromDirectory(CombatAssetDir());
+        AaaSiteSpec site = new()
+        {
+            Id = 502,
+            Slug = "friendly-fire-flak",
+            Name = "Friendly Fire Flak Test",
+            Theatre = "test",
+            Faction = AaaFaction.Axis,
+            SectorId = "test",
+            Units =
+            [
+                new AaaSiteUnitPlacement { EquipmentId = "wurzburg", OffsetEastM = 0, OffsetNorthM = 0, Revetment = false },
+                new AaaSiteUnitPlacement { EquipmentId = "flak-88-36", OffsetEastM = 20, OffsetNorthM = 0, Revetment = false },
+            ],
+        };
+
+        CloudLayerSpec clear = default;
+        Vec3 wind = Vec3.Zero;
+
+        // (a) Only friendly aircraft in range -> battery never alerts or fires.
+        var friendlyOnlyModel = new AaaBatteryModel([site], [Vec3.Zero], catalog, seed: 101UL);
+        ReadOnlySpan<AaaAircraftTarget> onlyFriendly =
+        [
+            new(1u, new Vec3(3500.0, 0.0, 4500.0), new Vec3(-100.0, 0.0, 0.0), AaaFaction.Axis),
+        ];
+        Span<AaaFireRecord> fires = stackalloc AaaFireRecord[AaaBatteryModel.MaxFireEvents];
+        Span<AaaAirframeDamageEvent> dmgs = stackalloc AaaAirframeDamageEvent[AaaBatteryModel.MaxDamageEvents];
+        for (int i = 0; i < 40; i++)
+        {
+            friendlyOnlyModel.Step(0.5, onlyFriendly, 30.0, in clear, in clear, in clear, false, wind);
+        }
+
+        Assert.False(friendlyOnlyModel.IsSiteAlerted(0));
+        Assert.Equal(0, friendlyOnlyModel.DrainFireEvents(fires));
+        Assert.Equal(0, friendlyOnlyModel.DrainDamageEvents(dmgs));
+
+        // (b) Battery fires at an enemy target; a friendly flying directly at the burst position
+        //     when the fuze detonates DOES take shrapnel damage.
+        var model = new AaaBatteryModel([site], [Vec3.Zero], catalog, seed: 202UL);
+        Vec3 enemyPos = new(4200.0, 0.0, 4800.0);
+        Vec3 enemyVel = new(-110.0, 0.0, 0.0);
+        ReadOnlySpan<AaaAircraftTarget> initialTargets =
+        [
+            new(10u, enemyPos, enemyVel, AaaFaction.Allied),
+        ];
+
+        Vec3 burstPos = Vec3.Zero;
+        bool fired = false;
+        for (int i = 0; i < 10; i++)
+        {
+            model.Step(0.5, initialTargets, 30.0, in clear, in clear, in clear, false, wind);
+            int nf = model.DrainFireEvents(fires);
+            for (int f = 0; f < nf; f++)
+            {
+                if (fires[f].Kind == AaaFireEventKind.HeavyAirburst)
+                {
+                    burstPos = fires[f].Position;
+                    fired = true;
+                    break;
+                }
+            }
+
+            if (fired)
+            {
+                break;
+            }
+        }
+
+        Assert.True(fired, "Heavy AAA battery should fire at the Allied aircraft.");
+
+        // Place a friendly Axis fighter right inside the pending burst radius (and keep the enemy far out of burst).
+        ReadOnlySpan<AaaAircraftTarget> targetsAtDetonation =
+        [
+            new(10u, enemyPos + new Vec3(-2500.0, 1200.0, 0.0), enemyVel, AaaFaction.Allied),
+            new(99u, burstPos + new Vec3(5.0, 0.0, 0.0), Vec3.Zero, AaaFaction.Axis),
+        ];
+
+        bool friendlyDamaged = false;
+        for (int i = 0; i < 40 && !friendlyDamaged; i++)
+        {
+            model.Step(0.5, targetsAtDetonation, 30.0, in clear, in clear, in clear, false, wind);
+            int nd = model.DrainDamageEvents(dmgs);
+            for (int d = 0; d < nd; d++)
+            {
+                if (dmgs[d].AircraftId == 99u)
+                {
+                    Assert.True(dmgs[d].NormalizedDamage > 0.0);
+                    Assert.False(dmgs[d].IsDirectHit);
+                    friendlyDamaged = true;
+                    break;
+                }
+            }
+        }
+
+        Assert.True(friendlyDamaged, "Friendly aircraft inside a detonating flak burst must take shrapnel damage.");
+    }
 }

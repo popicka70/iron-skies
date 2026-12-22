@@ -36,6 +36,8 @@ public static class BallisticHitResolver
             : 1.0;
         // (speedRatio)^1.4 approximated cleanly via sqrt(speedRatio) * speedRatio.
         double keFactor = speedRatio * DeterministicMath.Sqrt(speedRatio);
+        double caliberMm = ResolveCaliberMm(projectile);
+        double caliberKineticMult = CaliberKineticMultiplier(caliberMm);
         double penBudgetMm = projectile.PenetrationMmRha * keFactor;
 
         bool isExplosive = projectile.ExplosiveMassKg > 0.0 ||
@@ -86,16 +88,19 @@ public static class BallisticHitResolver
             }
 
             double effectiveArmor = vol.ArmorMmRha / DeterministicMath.Max(0.25, cosTheta);
-            if (penBudgetMm < effectiveArmor * 0.45)
+            if (penBudgetMm < effectiveArmor)
             {
-                // Stopped by armor plate.
+                // Stopped by armor plate (e.g. 7.62-7.92 mm rifle rounds vs >= 8-11 mm RHA).
                 penBudgetMm = 0.0;
                 break;
             }
 
             penBudgetMm = DeterministicMath.Max(0.0, penBudgetMm - effectiveArmor);
-            double kineticDamage = (projectile.Damage * 2.2 * keFactor) / DeterministicMath.Max(15.0, vol.StructuralHp);
-            ApplyDirectVolumeDamage(vol, kineticDamage, projectile.Incendiary, state, ref rng);
+            double kineticDamage = (projectile.Damage * caliberKineticMult * keFactor)
+                / DeterministicMath.Max(15.0, vol.StructuralHp);
+            ApplyDirectVolumeDamage(
+                vol, kineticDamage, caliberMm, isExplosiveHit: false,
+                effectScale: 1.0, projectile.Incendiary, state, ref rng);
             if (penBudgetMm <= 0.1)
             {
                 break;
@@ -110,10 +115,15 @@ public static class BallisticHitResolver
 
         if (isExplosive)
         {
-            double blastRadius = DeterministicMath.Max(0.65, projectile.BlastRadiusM);
+            double blastRadius = projectile.BlastRadiusM > 0.0
+                ? DeterministicMath.Max(0.25, projectile.BlastRadiusM)
+                : 0.65;
             double blastStrength = projectile.ExplosiveMassKg > 0.0
-                ? projectile.ExplosiveMassKg * 1450.0 + projectile.Damage * 0.25
-                : projectile.Damage * 2.5;
+                ? projectile.ExplosiveMassKg * 1450.0
+                    + projectile.Damage * (caliberMm >= 28.0 ? 0.50 : 0.35) * keFactor
+                : projectile.Damage * caliberKineticMult;
+            bool blastIncendiary = projectile.Incendiary
+                || projectile.Kind == AmmunitionKind.HighExplosiveIncendiary;
 
             for (int i = 0; i < layout.Volumes.Length; i++)
             {
@@ -131,13 +141,18 @@ public static class BallisticHitResolver
 
                 double falloff = 1.0 - dist / blastRadius;
                 double partLoss = (blastStrength * falloff) / DeterministicMath.Max(20.0, vol.StructuralHp);
-                ApplyDirectVolumeDamage(vol, partLoss, projectile.Incendiary || projectile.Kind == AmmunitionKind.HighExplosiveIncendiary, state, ref rng);
+                ApplyDirectVolumeDamage(
+                    vol, partLoss, caliberMm, isExplosiveHit: true,
+                    effectScale: DeterministicMath.Clamp(falloff, 0.25, 1.0),
+                    blastIncendiary, state, ref rng);
             }
 
             // SAPHE also leaves minor residual direct hit on entry volume.
             if (projectile.Kind == AmmunitionKind.SemiArmorPiercingIncendiary)
             {
-                ApplyDirectVolumeDamage(firstHitVol, 0.12, true, state, ref rng);
+                ApplyDirectVolumeDamage(
+                    firstHitVol, 0.12, caliberMm, isExplosiveHit: true,
+                    effectScale: 1.0, incendiary: true, state, ref rng);
             }
         }
 
@@ -145,9 +160,97 @@ public static class BallisticHitResolver
         return true;
     }
 
+    private static double ResolveCaliberMm(Projectile projectile)
+    {
+        if (projectile.CaliberMm > 0.0)
+        {
+            return projectile.CaliberMm;
+        }
+
+        if (projectile.ExplosiveMassKg >= 0.05)
+        {
+            return 30.0;
+        }
+
+        if (projectile.ExplosiveMassKg > 0.005 || projectile.Damage >= 8.0)
+        {
+            return 20.0;
+        }
+
+        if (projectile.PenetrationMmRha >= 14.0 || projectile.Damage >= 3.0)
+        {
+            return 12.7;
+        }
+
+        return 7.7;
+    }
+
+    private static double CaliberKineticMultiplier(double caliberMm)
+    {
+        if (caliberMm <= 8.5)
+        {
+            return 0.65; // 7.62-7.92 mm rifle-caliber
+        }
+
+        if (caliberMm <= 14.0)
+        {
+            return 2.30; // 12.7-13 mm heavy MG (~3.5x rifle-caliber)
+        }
+
+        if (caliberMm <= 22.0)
+        {
+            return 2.80; // 15-20 mm cannon AP/ball
+        }
+
+        return 3.40; // 30 mm heavy cannon AP/APCR
+    }
+
+    private static double TankPunctureAreaCm2(double caliberMm, bool isExplosiveHit)
+    {
+        if (caliberMm <= 8.5)
+        {
+            return isExplosiveHit ? 0.9 : 0.6;
+        }
+
+        if (caliberMm <= 14.0)
+        {
+            return isExplosiveHit ? 2.5 : 2.1;
+        }
+
+        if (caliberMm <= 22.0)
+        {
+            return isExplosiveHit ? 7.5 : 4.5; // HE tear defeats 6.0 cm^2 self-sealing limit
+        }
+
+        return isExplosiveHit ? 18.0 : 9.0; // 30 mm catastrophic tear
+    }
+
+    private static double EngineFluidLeakPerSecond(double caliberMm, bool isExplosiveHit)
+    {
+        if (caliberMm <= 8.5)
+        {
+            return isExplosiveHit ? 0.025 : 0.018; // ~40-56 s delayed failure
+        }
+
+        if (caliberMm <= 14.0)
+        {
+            return isExplosiveHit ? 0.06 : 0.045; // ~17-22 s failure
+        }
+
+        if (caliberMm <= 22.0)
+        {
+            return isExplosiveHit ? 0.13 : (caliberMm < 18.0 ? 0.085 : 0.105); // ~8-12 s failure
+        }
+
+        return isExplosiveHit ? 0.24 : 0.19; // ~4-5 s rapid failure
+    }
+
     private static void ApplyDirectVolumeDamage(
         in DamagePartVolume vol,
         double normalizedLoss,
+        double caliberMm,
+        bool isExplosiveHit,
+        double effectScale,
         bool incendiary,
         AirframeDamageState state,
         ref DeterministicRandom rng)
@@ -167,7 +270,7 @@ public static class BallisticHitResolver
             case AirframePartId.Engine3:
             {
                 int engIdx = (int)vol.PartId - (int)AirframePartId.Engine0;
-                double leak = normalizedLoss * 0.08;
+                double leak = EngineFluidLeakPerSecond(caliberMm, isExplosiveHit) * effectScale;
                 state.DamageEngineFluid(engIdx, leak, leak * 0.9);
                 if (incendiary && normalizedLoss > 0.18 && rng.NextDouble() < 0.25)
                 {
@@ -176,13 +279,19 @@ public static class BallisticHitResolver
                 break;
             }
             case AirframePartId.FuelTankMain:
-                state.PunctureTank(0, normalizedLoss * 10.0, vol.SelfSealing, incendiary, ref rng);
+                state.PunctureTank(
+                    0, TankPunctureAreaCm2(caliberMm, isExplosiveHit) * effectScale,
+                    vol.SelfSealing, incendiary, ref rng);
                 break;
             case AirframePartId.FuelTankWingL:
-                state.PunctureTank(1, normalizedLoss * 10.0, vol.SelfSealing, incendiary, ref rng);
+                state.PunctureTank(
+                    1, TankPunctureAreaCm2(caliberMm, isExplosiveHit) * effectScale,
+                    vol.SelfSealing, incendiary, ref rng);
                 break;
             case AirframePartId.FuelTankWingR:
-                state.PunctureTank(2, normalizedLoss * 10.0, vol.SelfSealing, incendiary, ref rng);
+                state.PunctureTank(
+                    2, TankPunctureAreaCm2(caliberMm, isExplosiveHit) * effectScale,
+                    vol.SelfSealing, incendiary, ref rng);
                 break;
             case AirframePartId.Cockpit:
                 if (normalizedLoss > 0.22)

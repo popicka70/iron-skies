@@ -72,6 +72,10 @@ public sealed class GunnerSystem
     private sealed class MountState
     {
         public required GunMountDefinition Def;
+        public BeltDefinition? Belt;
+        public double CaliberMm;
+        public bool Explosive;
+        public int FiredCount;
         public int Ammo;
         public double Cooldown;
         public double AzimuthDeg;
@@ -118,6 +122,13 @@ public sealed class GunnerSystem
         public Vec3 Velocity;
         public double Age;
         public double Damage;
+        public double MuzzleSpeedMs;
+        public double CaliberMm;
+        public AmmunitionKind Kind;
+        public double PenetrationMmRha;
+        public double ExplosiveMassKg;
+        public double BlastRadiusM;
+        public bool Incendiary;
 
         /// <summary>Burst id the round was fired in (for grouping a burst's rounds).</summary>
         public int BurstId;
@@ -126,7 +137,10 @@ public sealed class GunnerSystem
     private readonly MountState[] _mounts;
     private readonly ProjectileSlot[] _pool = new ProjectileSlot[MaxProjectiles];
     private readonly List<DamageTarget> _targets = new();
+    private readonly List<DamageTarget> _friendlyTargets = new();
     private readonly List<GunnerFriend> _friends = new();
+    private readonly Projectile _scratchProjectile = new();
+    private DeterministicRandom _hitRandom;
     private int _nextProjectileId;
     private int _activeCount;
     private readonly int[] _hitRoundIds = new int[MaxHitsPerTick];
@@ -139,19 +153,32 @@ public sealed class GunnerSystem
     /// </summary>
     public GunnerSkill Skill { get; set; } = GunnerSkill.Average;
 
-    public GunnerSystem(GunMountDefinition[] mounts, ulong randomSeed)
+    public GunnerSystem(
+        GunMountDefinition[] mounts,
+        ulong randomSeed,
+        AmmunitionCatalogue? ammoCatalogue = null)
     {
         ArgumentNullException.ThrowIfNull(mounts);
+        _hitRandom = new DeterministicRandom(randomSeed ^ 0xA5A5_5A5A_1944_0071UL);
         _mounts = new MountState[mounts.Length];
         for (int i = 0; i < mounts.Length; i++)
         {
             GunMountDefinition def = mounts[i];
             def.Validate("gunners", i);
+            double caliberMm = WeaponSystem.InferCaliberMm(def.Gun);
+            BeltDefinition? belt = null;
+            if (ammoCatalogue is not null && !string.IsNullOrWhiteSpace(def.Gun.BeltId))
+            {
+                ammoCatalogue.TryGetBelt(def.Gun.BeltId, out belt);
+            }
             // Start at the middle of the arc (the short way round for a wrap arc).
             double startAz = NormalizeDeg(0.5 * (def.AzimuthMinDeg + def.AzimuthMaxDeg));
             MountState m = new MountState
             {
                 Def = def,
+                Belt = belt,
+                CaliberMm = caliberMm,
+                Explosive = caliberMm >= 20.0,
                 Ammo = def.Gun.Ammo,
                 AzimuthDeg = startAz,
                 ElevationDeg = DeterministicMath.Clamp(0.0, def.ElevationMinDeg, def.ElevationMaxDeg),
@@ -308,6 +335,7 @@ public sealed class GunnerSystem
     }
 
     public void AddTarget(DamageTarget target) => _targets.Add(target);
+    public void AddFriendlyHitTarget(DamageTarget target) => _friendlyTargets.Add(target);
     public void AddFriend(GunnerFriend friend) => _friends.Add(friend);
 
     /// <summary>
@@ -599,21 +627,27 @@ public sealed class GunnerSystem
         int count = m.Def.GunCount;
         for (int g = 0; g < count; g++)
         {
+            int roundIndex = m.FiredCount++;
+            AmmunitionDefinition? round = m.Belt is { Rounds.Length: > 0 } belt
+                ? belt.Rounds[roundIndex % belt.Rounds.Length]
+                : null;
             double lateral = (g - (count - 1) * 0.5) * GunLateralSpacingM;
             Vec3 gunOffset = new Vec3(0.0, lateral, 0.0);
             Vec3 muzzle = position + orientation.Rotate(m.Def.PivotBody + gunOffset);
             Vec3 dir = OffsetDir(worldDir, offAz, offEl);
             dir = ApplyNoise(dir, dispersion, ref m.Random);
             Vec3 vel = velocity + dir * m.Def.Gun.MuzzleVelocityMs;
-            SpawnProjectile(mountIndex, frame?.ToWorldPoint(muzzle) ?? muzzle,
-                frame?.ToWorldVector(vel) ?? vel, m.Def.Gun.Damage, m.BurstId);
+            SpawnProjectile(mountIndex, m, round, frame?.ToWorldPoint(muzzle) ?? muzzle,
+                frame?.ToWorldVector(vel) ?? vel, m.BurstId);
         }
 
         m.Ammo--;
         m.Cooldown = 60.0 / m.Def.Gun.RoundsPerMinute;
     }
 
-    private void SpawnProjectile(int mountIndex, Vec3 position, Vec3 velocity, double damage, int burstId)
+    private void SpawnProjectile(
+        int mountIndex, MountState m, AmmunitionDefinition? round,
+        Vec3 position, Vec3 velocity, int burstId)
     {
         for (int i = 0; i < MaxProjectiles; i++)
         {
@@ -629,7 +663,27 @@ public sealed class GunnerSystem
             slot.Position = position;
             slot.Velocity = velocity;
             slot.Age = 0.0;
-            slot.Damage = damage;
+            slot.MuzzleSpeedMs = m.Def.Gun.MuzzleVelocityMs;
+            if (round is not null)
+            {
+                slot.Damage = m.Def.Gun.Damage * round.DamageScale;
+                slot.CaliberMm = round.CaliberMm;
+                slot.Kind = round.Kind;
+                slot.PenetrationMmRha = round.PenetrationMmRha;
+                slot.ExplosiveMassKg = round.ExplosiveMassKg;
+                slot.BlastRadiusM = round.BlastRadiusM;
+                slot.Incendiary = round.Incendiary;
+            }
+            else
+            {
+                slot.Damage = m.Def.Gun.Damage;
+                slot.CaliberMm = m.CaliberMm;
+                slot.Kind = m.Explosive ? AmmunitionKind.HighExplosive : AmmunitionKind.Ball;
+                slot.PenetrationMmRha = m.CaliberMm >= 20.0 ? 15.0 : (m.CaliberMm >= 12.7 ? 18.0 : 8.0);
+                slot.ExplosiveMassKg = m.Explosive ? (m.CaliberMm >= 30.0 ? 0.075 : 0.012) : 0.0;
+                slot.BlastRadiusM = m.Explosive ? (m.CaliberMm >= 30.0 ? 2.2 : 1.0) : 0.0;
+                slot.Incendiary = m.Explosive;
+            }
             slot.BurstId = burstId;
             _activeCount++;
             return;
@@ -668,45 +722,101 @@ public sealed class GunnerSystem
                 continue;
             }
 
-            bool hit = false;
-            for (int t = 0; t < _targets.Count; t++)
-            {
-                DamageTarget target = _targets[t];
-                if (!target.Alive)
-                {
-                    continue;
-                }
-
-                double distance = DistanceSquaredToSegment(
-                    previous, p.Position, target.Position, out Vec3 hitPoint);
-                double radius = target.Radius;
-                if (distance <= radius * radius)
-                {
-                    target.Health -= p.Damage;
-                    if (target.Health < 0.0)
-                    {
-                        target.Health = 0.0;
-                    }
-
-                    Vec3 impact = FirstSphereEntry(previous, p.Position, target.Position, radius);
-                    WeaponSystem.ApplyZoneDamage(target, impact, p.Damage);
-                    if (_hitCount < MaxHitsPerTick)
-                    {
-                        _hitRoundIds[_hitCount] = p.Id;
-                        _hitMounts[_hitCount] = p.MountIndex;
-                        _hitCount++;
-                    }
-
-                    hit = true;
-                    break;
-                }
-            }
+            // Projectiles once fired never discriminate friend or foe.
+            bool hit = TryHitTargetList(_targets, p, previous)
+                || TryHitTargetList(_friendlyTargets, p, previous);
 
             if (hit)
             {
                 p.Active = false;
                 _activeCount--;
             }
+        }
+    }
+
+    private bool TryHitTargetList(List<DamageTarget> targets, ProjectileSlot p, Vec3 previous)
+    {
+        for (int t = 0; t < targets.Count; t++)
+        {
+            DamageTarget target = targets[t];
+            if (!target.Alive)
+            {
+                continue;
+            }
+
+            if (target.AirframeDamage is { } airframe && target.HitboxLayout is { } layout)
+            {
+                double broadRadius = layout.BoundingRadiusM;
+                if (DistanceSquaredToSegment(previous, p.Position, target.Position, out _)
+                    > broadRadius * broadRadius)
+                {
+                    continue;
+                }
+
+                FillScratchProjectile(p);
+                if (!BallisticHitResolver.ResolveProjectileHit(
+                    previous, p.Position, _scratchProjectile,
+                    target.Position, target.Orientation, layout, airframe,
+                    ref _hitRandom, out Vec3 impactWorld))
+                {
+                    continue;
+                }
+
+                Vec3 localHit = target.Orientation.InverseRotate(impactWorld - target.Position);
+                target.RecordHitPointBody(localHit);
+                target.Health = airframe.IsDestroyed
+                    ? 0.0
+                    : target.MaxHealth * airframe.DerivedHealthFraction();
+                WeaponSystem.SyncTargetAggregatesFromAirframe(target, airframe);
+                RecordHit(p.Id, p.MountIndex);
+                return true;
+            }
+
+            double distance = DistanceSquaredToSegment(
+                previous, p.Position, target.Position, out _);
+            double radius = target.Radius;
+            if (distance <= radius * radius)
+            {
+                target.Health -= p.Damage;
+                if (target.Health < 0.0)
+                {
+                    target.Health = 0.0;
+                }
+
+                Vec3 impact = FirstSphereEntry(previous, p.Position, target.Position, radius);
+                WeaponSystem.ApplyZoneDamage(target, impact, p.Damage);
+                RecordHit(p.Id, p.MountIndex);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void FillScratchProjectile(ProjectileSlot p)
+    {
+        _scratchProjectile.Position = p.Position;
+        _scratchProjectile.Velocity = p.Velocity;
+        _scratchProjectile.Age = p.Age;
+        _scratchProjectile.Damage = p.Damage;
+        _scratchProjectile.SlotIndex = p.MountIndex;
+        _scratchProjectile.Alive = true;
+        _scratchProjectile.MuzzleSpeedMs = p.MuzzleSpeedMs;
+        _scratchProjectile.CaliberMm = p.CaliberMm;
+        _scratchProjectile.Kind = p.Kind;
+        _scratchProjectile.PenetrationMmRha = p.PenetrationMmRha;
+        _scratchProjectile.ExplosiveMassKg = p.ExplosiveMassKg;
+        _scratchProjectile.BlastRadiusM = p.BlastRadiusM;
+        _scratchProjectile.Incendiary = p.Incendiary;
+    }
+
+    private void RecordHit(int roundId, int mountIndex)
+    {
+        if (_hitCount < MaxHitsPerTick)
+        {
+            _hitRoundIds[_hitCount] = roundId;
+            _hitMounts[_hitCount] = mountIndex;
+            _hitCount++;
         }
     }
 

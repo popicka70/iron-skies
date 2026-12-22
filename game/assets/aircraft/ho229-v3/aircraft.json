@@ -163,7 +163,8 @@
       "dispersion": 0.008,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.35,
-      "muzzle": [2.98, -1.28, -0.40]
+      "muzzle": [2.98, -1.28, -0.40],
+      "beltId": "lw-mk103-heavy"
     },
     {
       "name": "MK 103 (R)",
@@ -174,7 +175,8 @@
       "dispersion": 0.008,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.35,
-      "muzzle": [2.98, 1.28, -0.40]
+      "muzzle": [2.98, 1.28, -0.40],
+      "beltId": "lw-mk103-heavy"
     }
   ],
   "structuralHealth": 2600.0,

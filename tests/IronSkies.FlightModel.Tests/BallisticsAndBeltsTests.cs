@@ -16,8 +16,8 @@ public sealed class BallisticsAndBeltsTests
     public void AmmunitionCatalogue_LoadsAllCartridgesAndBelts()
     {
         AmmunitionCatalogue catalogue = LoadCatalogue();
-        Assert.Equal(22, catalogue.AmmunitionCount);
-        Assert.Equal(9, catalogue.BeltCount);
+        Assert.Equal(28, catalogue.AmmunitionCount);
+        Assert.Equal(12, catalogue.BeltCount);
 
         Assert.True(catalogue.TryGetBelt("raf-hispano-1944", out BeltDefinition hispano));
         Assert.Equal(4, hispano.Rounds.Length);
@@ -29,13 +29,57 @@ public sealed class BallisticsAndBeltsTests
 
         Assert.True(catalogue.TryGetBelt("lw-mg151-night-glimmspur", out BeltDefinition glimm));
         Assert.Equal(TracerColorKind.DimGlimmspur, glimm.Rounds[2].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("lw-mg17-fighter", out BeltDefinition mg17));
+        Assert.Equal(4, mg17.Rounds.Length);
+
+        Assert.True(catalogue.TryGetBelt("lw-mg151-15", out BeltDefinition mg15115));
+        Assert.Equal(3, mg15115.Rounds.Length);
+        Assert.Equal(15.0, mg15115.Rounds[0].CaliberMm);
+
+        Assert.True(catalogue.TryGetBelt("lw-mk103-heavy", out BeltDefinition mk103));
+        Assert.Equal(3, mk103.Rounds.Length);
+        Assert.Equal(AmmunitionKind.Minengeschoss, mk103.Rounds[0].Kind);
+        Assert.Equal(70.0, mk103.Rounds[2].PenetrationMmRha);
+
+        Assert.True(catalogue.TryGetAmmunition("762-shkas-ball", out AmmunitionDefinition shkasBall));
+        Assert.Equal(7.62, shkasBall.CaliberMm);
+        Assert.True(catalogue.TryGetAmmunition("762-shkas-api", out AmmunitionDefinition shkasApi));
+        Assert.True(shkasApi.Incendiary);
     }
 
     [Fact]
     public void LegacyWeaponDefinition_WithoutBeltOrDrag_IsBitIdentical()
     {
-        AircraftDefinition def = AircraftLoader.LoadFromDirectory(
+        AircraftDefinition baseDef = AircraftLoader.LoadFromDirectory(
             Path.Combine(AppContext.BaseDirectory, "aircraft", "spitfire-mk9"));
+        // Strip belt/drag explicitly because spitfire-mk9/aircraft.json now wires historical beltId.
+        var strippedWeapons = baseDef.Weapons
+            .Select(w => new WeaponDefinition
+            {
+                Name = w.Name,
+                MuzzleVelocityMs = w.MuzzleVelocityMs,
+                RoundsPerMinute = w.RoundsPerMinute,
+                Ammo = w.Ammo,
+                Damage = w.Damage,
+                DispersionRad = w.DispersionRad,
+                ProjectileMassKg = w.ProjectileMassKg,
+                RecoilGasFactor = w.RecoilGasFactor,
+                MuzzleOffsetBody = w.MuzzleOffsetBody,
+                Group = w.Group,
+            })
+            .ToArray();
+        var def = new AircraftDefinition
+        {
+            Id = baseDef.Id,
+            DisplayName = baseDef.DisplayName,
+            EmptyMassKg = baseDef.EmptyMassKg,
+            FuelMassKg = baseDef.FuelMassKg,
+            WingAreaM2 = baseDef.WingAreaM2,
+            WingSpanM = baseDef.WingSpanM,
+            MeanChordM = baseDef.MeanChordM,
+            Weapons = strippedWeapons,
+        };
         var simA = new AircraftSimulator(def, AircraftState.CreateAirborne(def, 2000.0, 120.0));
         var simB = new AircraftSimulator(
             def,

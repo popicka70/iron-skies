@@ -194,7 +194,8 @@
         3.97,
         -0.17,
         -0.22
-      ]
+      ],
+      "beltId": "lw-mg131-mix"
     },
     {
       "name": "MG 131 (right cowl, synchronised)",
@@ -209,7 +210,8 @@
         3.97,
         0.17,
         -0.22
-      ]
+      ],
+      "beltId": "lw-mg131-mix"
     },
     {
       "name": "MG 151/20 (left wing root, synchronised)",
@@ -224,7 +226,8 @@
         1.9,
         -1.08,
         0.45
-      ]
+      ],
+      "beltId": "lw-mg151-mgeschoss"
     },
     {
       "name": "MG 151/20 (right wing root, synchronised)",
@@ -239,7 +242,8 @@
         1.9,
         1.08,
         0.45
-      ]
+      ],
+      "beltId": "lw-mg151-mgeschoss"
     }
   ],
   "propellerGearRatio": 0.417,

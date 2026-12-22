@@ -373,6 +373,108 @@
       "selfDestructS": 2.30,
       "damageScale": 1.05,
       "source": "Luftwaffe 30x90mmRB Brgr. L'spur Zerleger incendiary tracer."
+    },
+    {
+      "id": "15mm-mg151-15-ap",
+      "caliberMm": 15.0,
+      "massKg": 0.0720,
+      "dragFactorM2PerKg": 0.00125,
+      "kind": "ap",
+      "penetrationMmRha": 25.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": false,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.05,
+      "source": "Luftwaffe 15x96mm Pzgr. AP (MG 151/15, 72 g, ~25 mm RHA at 100 m)."
+    },
+    {
+      "id": "15mm-mg151-15-heit",
+      "caliberMm": 15.0,
+      "massKg": 0.0570,
+      "dragFactorM2PerKg": 0.00150,
+      "kind": "hei",
+      "penetrationMmRha": 9.0,
+      "explosiveMassKg": 0.0028,
+      "blastRadiusM": 0.55,
+      "incendiary": true,
+      "tracerColor": "orange",
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 1.80,
+      "selfDestructS": 0.0,
+      "damageScale": 1.20,
+      "source": "Luftwaffe 15x96mm Brsprgr. L'spur HEI-T (MG 151/15, 57 g, ~2.8 g HE)."
+    },
+    {
+      "id": "30mm-mk103-minengeschoss",
+      "caliberMm": 30.0,
+      "massKg": 0.3300,
+      "dragFactorM2PerKg": 0.00138,
+      "kind": "minengeschoss",
+      "penetrationMmRha": 5.0,
+      "explosiveMassKg": 0.0850,
+      "blastRadiusM": 2.35,
+      "incendiary": false,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.45,
+      "source": "Luftwaffe 30x184mmB M-Geschoss Ausf. A (MK 103, 330 g, ~85 g PETN/RDX)."
+    },
+    {
+      "id": "30mm-mk103-apcr",
+      "caliberMm": 30.0,
+      "massKg": 0.3550,
+      "dragFactorM2PerKg": 0.00110,
+      "kind": "ap",
+      "penetrationMmRha": 70.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": false,
+      "tracerColor": "orange",
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 1.80,
+      "selfDestructS": 0.0,
+      "damageScale": 1.15,
+      "source": "Luftwaffe 30x184mmB H-Pzgr. L'spur APCR (MK 103, tungsten core, ~355 g)."
+    },
+    {
+      "id": "762-shkas-ball",
+      "caliberMm": 7.62,
+      "massKg": 0.0096,
+      "dragFactorM2PerKg": 0.00165,
+      "kind": "ball",
+      "penetrationMmRha": 7.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": false,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.0,
+      "source": "Soviet 7.62x54mmR ShKAS L-type Ball (9.6 g, ~825 m/s)."
+    },
+    {
+      "id": "762-shkas-api",
+      "caliberMm": 7.62,
+      "massKg": 0.0104,
+      "dragFactorM2PerKg": 0.00162,
+      "kind": "api",
+      "penetrationMmRha": 10.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.15,
+      "source": "Soviet 7.62x54mmR ShKAS B-32 AP-Incendiary (10.4 g)."
     }
   ],
   "belts": [
@@ -420,6 +522,21 @@
       "id": "lw-mk108-bomber",
       "rounds": [ "30mm-mk108-minengeschoss", "30mm-mk108-it" ],
       "source": "Luftwaffe 30 mm MK 108 anti-bomber belt (M-Geschoss / I-T)."
+    },
+    {
+      "id": "lw-mg17-fighter",
+      "rounds": [ "792-smk", "792-smk", "792-b-patrone", "792-lspur" ],
+      "source": "Luftwaffe 7.92 mm MG 17 fighter belt (2x S.m.K., B-Patrone, L'spur)."
+    },
+    {
+      "id": "lw-mg151-15",
+      "rounds": [ "15mm-mg151-15-heit", "15mm-mg151-15-ap", "15mm-mg151-15-heit" ],
+      "source": "Luftwaffe 15 mm MG 151/15 fighter belt (2x HEI-T, AP)."
+    },
+    {
+      "id": "lw-mk103-heavy",
+      "rounds": [ "30mm-mk103-minengeschoss", "30mm-mk103-minengeschoss", "30mm-mk103-apcr" ],
+      "source": "Luftwaffe 30 mm MK 103 heavy-cannon belt (2x M-Geschoss, APCR-T)."
     }
   ]
 }

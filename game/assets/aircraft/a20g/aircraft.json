@@ -267,7 +267,8 @@
         5.09,
         -0.1,
         0.55
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 nose gun (left, 2)",
@@ -282,7 +283,8 @@
         5.09,
         -0.24,
         0.55
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 nose gun (left, 3)",
@@ -297,7 +299,8 @@
         5.09,
         -0.38,
         0.55
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 nose gun (right, 1)",
@@ -312,7 +315,8 @@
         5.09,
         0.1,
         0.55
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 nose gun (right, 2)",
@@ -327,7 +331,8 @@
         5.09,
         0.24,
         0.55
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 nose gun (right, 3)",
@@ -342,7 +347,8 @@
         5.09,
         0.38,
         0.55
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     }
   ],
   "structuralHealth": 2800.0,

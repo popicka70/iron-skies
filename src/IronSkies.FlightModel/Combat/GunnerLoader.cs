@@ -111,6 +111,7 @@ public static class GunnerLoader
             Damage = gun.Damage,
             DispersionRad = gun.Dispersion <= 0.0 ? 0.003 : gun.Dispersion,
             ProjectileMassKg = gun.ProjectileMass,
+            BeltId = string.IsNullOrWhiteSpace(gun.BeltId) ? null : gun.BeltId,
         };
     }
 
@@ -171,6 +172,7 @@ internal sealed class GunDto
     public double Damage { get; init; }
     public double Dispersion { get; init; }
     public double ProjectileMass { get; init; }
+    public string? BeltId { get; init; }
 }
 
 internal sealed class OcclusionDto

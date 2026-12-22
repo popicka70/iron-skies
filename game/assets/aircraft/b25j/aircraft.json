@@ -255,7 +255,8 @@
         2.16,
         -1.2,
         -0.6
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 package gun (left, lower)",
@@ -270,7 +271,8 @@
         2.16,
         -1.2,
         -0.22
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 package gun (right, upper)",
@@ -285,7 +287,8 @@
         2.16,
         1.2,
         -0.6
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 package gun (right, lower)",
@@ -300,7 +303,8 @@
         2.16,
         1.2,
         -0.22
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 fixed nose gun",
@@ -315,7 +319,8 @@
         5.65,
         0.0,
         -0.09
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     }
   ],
   "structuralHealth": 3200.0,

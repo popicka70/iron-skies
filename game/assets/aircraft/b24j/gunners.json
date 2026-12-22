@@ -4,7 +4,7 @@
     {
       "name": "nose",
       "pivot": [7.04, 0, -0.19],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
       "count": 2,
       "azimuth": [-65, 65],
       "elevation": [-35, 40],
@@ -18,7 +18,7 @@
     {
       "name": "top",
       "pivot": [1.91, 0, -1.60],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
       "count": 2,
       "azimuth": [-180, 180],
       "elevation": [5, 85],
@@ -32,7 +32,7 @@
     {
       "name": "ball",
       "pivot": [-4.50, 0, 1.81],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
       "count": 2,
       "azimuth": [-180, 180],
       "elevation": [-89, -5],
@@ -46,7 +46,7 @@
     {
       "name": "waist_l",
       "pivot": [-6.25, -1.08, 0.08],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
       "count": 1,
       "azimuth": [-128, -55],
       "elevation": [-30, 30],
@@ -60,7 +60,7 @@
     {
       "name": "waist_r",
       "pivot": [-6.25, 1.08, 0.08],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
       "count": 1,
       "azimuth": [55, 128],
       "elevation": [-30, 30],
@@ -74,7 +74,7 @@
     {
       "name": "tail",
       "pivot": [-11.90, 0, -0.29],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046 },
+      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
       "count": 2,
       "azimuth": [115, 245],
       "elevation": [-35, 45],

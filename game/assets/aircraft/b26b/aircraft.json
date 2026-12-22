@@ -258,7 +258,8 @@
         1.45,
         -1.02,
         -0.45
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 package gun (left, lower)",
@@ -273,7 +274,8 @@
         1.55,
         -1.07,
         -0.1
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 package gun (right, upper)",
@@ -288,7 +290,8 @@
         1.45,
         1.02,
         -0.45
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     },
     {
       "name": ".50 M2 package gun (right, lower)",
@@ -303,7 +306,8 @@
         1.55,
         1.07,
         -0.1
-      ]
+      ],
+      "beltId": "usaaf-50-late"
     }
   ],
   "structuralHealth": 3200.0,

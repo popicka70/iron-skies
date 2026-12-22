@@ -121,7 +121,6 @@ public sealed class AaaBatteryModel
         public bool Active;
         public ushort SiteId;
         public byte UnitIndex;
-        public AaaFaction ShooterFaction;
         public Vec3 BurstPosition;
         public double TimeRemainingSec;
         public double LethalRadiusM;
@@ -458,7 +457,6 @@ public sealed class AaaBatteryModel
                     EnqueuePendingBurst(
                         site.SiteId,
                         (byte)uIdx,
-                        site.Faction,
                         burstPos,
                         sol.FlightTimeSeconds,
                         u.Spec.BurstRadiusLethalM > 0.0 ? u.Spec.BurstRadiusLethalM : AaaBallisticsSolver.DefaultLethalRadiusM,
@@ -691,13 +689,9 @@ public sealed class AaaBatteryModel
             }
 
             b.Active = false;
+            // Flak shrapnel does not discriminate friend or foe once detonated.
             for (int t = 0; t < targets.Length; t++)
             {
-                if (targets[t].Faction == b.ShooterFaction)
-                {
-                    continue;
-                }
-
                 double dmg = AaaBallisticsSolver.EvaluateAirburstShrapnel(
                     b.BurstPosition,
                     targets[t].Position,
@@ -768,7 +762,6 @@ public sealed class AaaBatteryModel
     private void EnqueuePendingBurst(
         ushort siteId,
         byte unitIndex,
-        AaaFaction faction,
         Vec3 burstPos,
         double tofSec,
         double lethalRadiusM,
@@ -781,7 +774,6 @@ public sealed class AaaBatteryModel
             Active = true,
             SiteId = siteId,
             UnitIndex = unitIndex,
-            ShooterFaction = faction,
             BurstPosition = burstPos,
             TimeRemainingSec = tofSec,
             LethalRadiusM = lethalRadiusM,

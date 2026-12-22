@@ -199,7 +199,8 @@
         2.38,
         -0.26,
         0.56
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     },
     {
       "name": "Hispano II (port inner)",
@@ -214,7 +215,8 @@
         2.38,
         -0.12,
         0.615
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     },
     {
       "name": "Hispano II (starboard inner)",
@@ -229,7 +231,8 @@
         2.38,
         0.12,
         0.615
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     },
     {
       "name": "Hispano II (starboard outer)",
@@ -244,7 +247,8 @@
         2.38,
         0.26,
         0.56
-      ]
+      ],
+      "beltId": "raf-hispano-1944"
     },
     {
       "name": ".303 Browning (port outer)",
@@ -259,7 +263,8 @@
         3.275,
         -0.21,
         -0.035
-      ]
+      ],
+      "beltId": "raf-303-4to1"
     },
     {
       "name": ".303 Browning (port inner)",
@@ -274,7 +279,8 @@
         3.36,
         -0.09,
         -0.085
-      ]
+      ],
+      "beltId": "raf-303-4to1"
     },
     {
       "name": ".303 Browning (starboard inner)",
@@ -289,7 +295,8 @@
         3.36,
         0.09,
         -0.085
-      ]
+      ],
+      "beltId": "raf-303-4to1"
     },
     {
       "name": ".303 Browning (starboard outer)",
@@ -304,7 +311,8 @@
         3.275,
         0.21,
         -0.035
-      ]
+      ],
+      "beltId": "raf-303-4to1"
     }
   ],
   "propellerGearRatio": 0.477,

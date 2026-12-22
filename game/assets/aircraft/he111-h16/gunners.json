@@ -4,7 +4,7 @@
     {
       "name": "nose",
       "pivot": [3.8, 0.0, 0.0],
-      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 300, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115 },
+      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 300, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115, "beltId": "lw-mg81-def" },
       "count": 1,
       "azimuth": [-50, 50],
       "elevation": [-30, 30],
@@ -18,7 +18,7 @@
     {
       "name": "dorsal",
       "pivot": [-0.7, 0.0, -1.0],
-      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 300, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115 },
+      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 300, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115, "beltId": "lw-mg81-def" },
       "count": 1,
       "azimuth": [-180, 180],
       "elevation": [0, 89],
@@ -32,7 +32,7 @@
     {
       "name": "ventral",
       "pivot": [-2.2, 0.0, 1.3],
-      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 300, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115 },
+      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 300, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115, "beltId": "lw-mg81-def" },
       "count": 1,
       "azimuth": [-180, 180],
       "elevation": [-89, 0],
@@ -46,7 +46,7 @@
     {
       "name": "waist_l",
       "pivot": [-4.7, -1.1, 0.2],
-      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 200, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115 },
+      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 200, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115, "beltId": "lw-mg81-def" },
       "count": 1,
       "azimuth": [-120, -60],
       "elevation": [-30, 30],
@@ -60,7 +60,7 @@
     {
       "name": "waist_r",
       "pivot": [-4.7, 1.1, 0.2],
-      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 200, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115 },
+      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 200, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115, "beltId": "lw-mg81-def" },
       "count": 1,
       "azimuth": [60, 120],
       "elevation": [-30, 30],
