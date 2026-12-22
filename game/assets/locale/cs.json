@@ -422,7 +422,7 @@
     "pause.no": "Ne",
 
     "hud.key_legend_sp": "W/S plyn  B brzda  SPACE palba  C kam  [ \\\\ ] FOV  PTM rozhl  PgUp/Dn sed  F klap  G podv  K/L chl  I/O směs  U komp  E/A/R trim ,/.  Z rst  X ext  T/Y podv  ↑/↓ výšk  ←/→ křid  A/D směr  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S plyn  Space palba  C kam  [ \\\\ ] FOV  F klap  G podv  B brzda  I/O směs  E/A/R trim ,/.  Z rst  X ext  T/Y podv  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S plyn  Space palba  [ \\\\ ] FOV  F klap  G podv  B brzda  I/O směs  E/A/R trim ,/.  Z rst  X ext  T/Y podv  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISE SELHALA — R PRO OPAKOVÁNÍ",
     "hud.banner.mission_complete": "MISE SPLNĚNA  {0} — R PRO DALŠÍ LET",
     "hud.banner.takeoff_prompt": "DRŽTE W — PŘITÁHNĚTE PŘI 90–100 MPH",

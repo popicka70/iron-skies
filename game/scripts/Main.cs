@@ -299,7 +299,8 @@ public partial class Main : Node3D
     private int _telemetryGen1;
     private int _telemetryGen2;
     private double _telemetryTimer;
-    private double _throttle = 0.75;
+    private double _throttle;
+    private GroundThrottleLatch _groundThrottleLatch;
     private double _brake;
     private double _brakeLeft;
     private double _brakeRight;
@@ -578,8 +579,8 @@ public partial class Main : Node3D
         Bombardier,
     }
 
-    private CameraMode _cameraMode = CameraMode.Chase;
-    private CameraMode _lastCameraMode = CameraMode.Chase;
+    private CameraMode _cameraMode = CameraMode.Cockpit;
+    private CameraMode _lastCameraMode = CameraMode.Cockpit;
     private readonly CockpitViewStabilizer _cockpitViewStabilizer = new();
     private bool _prevCameraKey;
     private bool _prevCamF1Key;

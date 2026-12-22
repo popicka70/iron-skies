@@ -412,7 +412,7 @@
     "pause.yes": "Так",
     "pause.no": "Не",
     "hud.key_legend_sp": "W/S газ  B тормаз  SPACE агонь  C кам.  [ \\\\ ] FOV  RMB агляд  PgUp/Dn сядз.  F закр.  G шасі  K/L рад.  I/O сумесь  U нагн.  E/A/R трым. ,/.  Z скід  X вогнетуш.  T/Y падвесы  ↑/↓ тангаж  ←/→ крэн  A/D руль  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S газ  Space агонь  C кам.  [ \\\\ ] FOV  F закр.  G шасі  B тормаз  I/O сумесь  E/A/R трым. ,/.  Z скід  X вогнетуш.  T/Y падвесы  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S газ  Space агонь  [ \\\\ ] FOV  F закр.  G шасі  B тормаз  I/O сумесь  E/A/R трым. ,/.  Z скід  X вогнетуш.  T/Y падвесы  H HUD  F9/F10",
     "hud.banner.mission_failed": "МІСІЯ ПРАВАЛЕНА — R ДЛЯ ПАЎТОРУ",
     "hud.banner.mission_complete": "МІСІЯ ВЫКАНАНА  {0} — R ДЛЯ НОВАГА ВЫЛЕТУ",
     "hud.banner.takeoff_prompt": "ТРЫМАЙЦЕ W — ПЛАЎНА НА СЯБЕ НА 90–100 МІЛЬ/Г",

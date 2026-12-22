@@ -412,7 +412,7 @@
     "pause.yes": "Da",
     "pause.no": "Nu",
     "hud.key_legend_sp": "W/S gaze  B frână  SPACE foc  C cam  [ \\\\ ] FOV  RMB priv.  PgUp/Dn scaun  F flaps  G tren  K/L rad  I/O amest.  U compr.  E/A/R comp ,/.  Z rst  X sting.  T/Y încărc.  ↑/↓ tangaj  ←/→ ruliu  A/D dir  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gaze  Space foc  C cam  [ \\\\ ] FOV  F flaps  G tren  B frână  I/O amest.  E/A/R comp ,/.  Z rst  X sting.  T/Y încărc.  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gaze  Space foc  [ \\\\ ] FOV  F flaps  G tren  B frână  I/O amest.  E/A/R comp ,/.  Z rst  X sting.  T/Y încărc.  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISIUNE EȘUATĂ — R PENTRU REÎNCERCARE",
     "hud.banner.mission_complete": "MISIUNE ÎNDEPLINITĂ  {0} — R PENTRU A ZBURA DIN NOU",
     "hud.banner.takeoff_prompt": "ȚINE W — TRAGE UȘOR LA 90-100 MPH",

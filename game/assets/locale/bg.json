@@ -412,7 +412,7 @@
     "pause.yes": "Да",
     "pause.no": "Не",
     "hud.key_legend_sp": "W/S газ  B спир.  SPACE огън  C кам.  [ \\\\ ] FOV  RMB огл.  PgUp/Dn сед.  F закр.  G кол.  K/L рад.  I/O смес  U нагн.  E/A/R трим ,/.  Z нул.  X пож.  T/Y товар  ↑/↓ танг.  ←/→ крен  A/D кор.  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S газ  Space огън  C кам.  [ \\\\ ] FOV  F закр.  G кол.  B спир.  I/O смес  E/A/R трим ,/.  Z нул.  X пож.  T/Y товар  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S газ  Space огън  [ \\\\ ] FOV  F закр.  G кол.  B спир.  I/O смес  E/A/R трим ,/.  Z нул.  X пож.  T/Y товар  H HUD  F9/F10",
     "hud.banner.mission_failed": "МИСИЯТА Е ПРОВАЛЕНА — R ЗА ПОВТОРЕНИЕ",
     "hud.banner.mission_complete": "МИСИЯТА Е ИЗПЪЛНЕНА  {0} — R ЗА НОВ ПОЛЕТ",
     "hud.banner.takeoff_prompt": "ЗАДРЪЖТЕ W — ИЗТЕГЛЕТЕ ЛЕКО ПРИ 90-100 MPH",

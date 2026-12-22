@@ -412,7 +412,7 @@
     "pause.yes": "Да",
     "pause.no": "Не",
     "hud.key_legend_sp": "W/S гас  B кочн.  SPACE паљба  C кам.  [ \\\\ ] FOV  RMB погл.  PgUp/Dn сед.  F закр.  G трап  K/L хлад.  I/O смеша  U комп.  E/A/R трим ,/.  Z рес.  X пож.  T/Y терет  ↑/↓ проп.  ←/→ ваљ.  A/D кор.  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S гас  Space паљба  C кам.  [ \\\\ ] FOV  F закр.  G трап  B кочн.  I/O смеша  E/A/R трим ,/.  Z рес.  X пож.  T/Y терет  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S гас  Space паљба  [ \\\\ ] FOV  F закр.  G трап  B кочн.  I/O смеша  E/A/R трим ,/.  Z рес.  X пож.  T/Y терет  H HUD  F9/F10",
     "hud.banner.mission_failed": "МИСИЈА НЕУСПЕШНА — R ЗА ПОНОВНИ ПОКУШАЈ",
     "hud.banner.mission_complete": "МИСИЈА ЗАВРШЕНА  {0} — R ЗА НОВИ ЛЕТ",
     "hud.banner.takeoff_prompt": "ДРЖИТЕ W — ПОВУЦИТЕ БЛАГО НА 90-100 MPH",

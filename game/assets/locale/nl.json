@@ -412,7 +412,7 @@
     "pause.yes": "Ja",
     "pause.no": "Nee",
     "hud.key_legend_sp": "W/S gas  B rem  SPATIE vuur  C cam  [ \\\\ ] FOV  RMB kijk  PgUp/Dn stoel  F klep  G gestel  K/L rad  I/O mng  U compr  E/A/R trim ,/.  Z rst  X blus  T/Y last  ↑/↓ stamp  ←/→ rol  A/D roer  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gas  Spatie vuur  C cam  [ \\\\ ] FOV  F klep  G gestel  B rem  I/O mng  E/A/R trim ,/.  Z rst  X blus  T/Y last  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gas  Spatie vuur  [ \\\\ ] FOV  F klep  G gestel  B rem  I/O mng  E/A/R trim ,/.  Z rst  X blus  T/Y last  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISSIE MISLUKT — R VOOR OPNIEUW",
     "hud.banner.mission_complete": "MISSIE VOLTOOID  {0} — R OM OPNIEUW TE VLIEGEN",
     "hud.banner.takeoff_prompt": "HOUD W IN — TREK RUSTIG OP BIJ 90-100 MPH",

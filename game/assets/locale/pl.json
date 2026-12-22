@@ -422,7 +422,7 @@
     "pause.no": "Nie",
 
     "hud.key_legend_sp": "W/S przep  B ham  SPACE ogień  C kam  [ \\\\ ] FOV  PPM wzr  PgUp/Dn fot  F klap  G podw  K/L chł  I/O miesz  U spr  E/A/R trym ,/.  Z rst  X ext  T/Y uzbr  ↑/↓ poch  ←/→ przech  A/D kier  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S przep  Space ogień  C kam  [ \\\\ ] FOV  F klap  G podw  B ham  I/O miesz  E/A/R trym ,/.  Z rst  X ext  T/Y uzbr  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S przep  Space ogień  [ \\\\ ] FOV  F klap  G podw  B ham  I/O miesz  E/A/R trym ,/.  Z rst  X ext  T/Y uzbr  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISJA NIEUDANA — R ABY PONOWIĆ",
     "hud.banner.mission_complete": "MISJA UKOŃCZONA  {0} — R ABY LECIEĆ PONOWNIE",
     "hud.banner.takeoff_prompt": "TRZYMAJ W — POCIĄGNIJ DRĄŻEK PRZY 90–100 MPH",

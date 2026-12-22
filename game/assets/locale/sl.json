@@ -412,7 +412,7 @@
     "pause.yes": "Da",
     "pause.no": "Ne",
     "hud.key_legend_sp": "W/S plin  B zav  SPACE ogenj  C kam  [ \\\\ ] FOV  DT pogled  PgUp/Dn sed  F zakr  G podv  K/L hlad  I/O meš  U komp  E/A/R trim ,/.  Z rst  X gaš.  T/Y tovor  ↑/↓ viš  ←/→ nag  A/D smer  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S plin  Space ogenj  C kam  [ \\\\ ] FOV  F zakr  G podv  B zav  I/O meš  E/A/R trim ,/.  Z rst  X gaš.  T/Y tovor  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S plin  Space ogenj  [ \\\\ ] FOV  F zakr  G podv  B zav  I/O meš  E/A/R trim ,/.  Z rst  X gaš.  T/Y tovor  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISIJA NEUSPEŠNA — R ZA PONOVNI POSKUS",
     "hud.banner.mission_complete": "MISIJA USPEŠNA  {0} — R ZA NOV LET",
     "hud.banner.takeoff_prompt": "DRŽITE W — RAHLO POVLECITE PRI 90-100 MPH",

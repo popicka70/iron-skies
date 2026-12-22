@@ -247,14 +247,14 @@ public sealed partial class MultiplayerMain : Node3D
             - (FlightInput.Pressed(FlightAction.ThrottleDown) ? 1.0 : 0.0)
             + (HotasInput.Pressed(HotasButton.ThrottleUp) ? 1.0 : 0.0)
             - (HotasInput.Pressed(HotasButton.ThrottleDown) ? 1.0 : 0.0);
-        if (HotasInput.IsAxisAvailable(HotasAxis.Throttle))
-        {
-            _throttle = HotasInput.GetAxis(HotasAxis.Throttle);
-        }
-        else
-        {
-            _throttle = Mathf.Clamp(_throttle + throttleDelta * 0.4 * PhysicsDt, 0.0, 1.0);
-        }
+        bool hasThrottleAxis = HotasInput.IsAxisAvailable(HotasAxis.Throttle);
+        _throttle = _groundThrottleLatch.Resolve(
+            _throttle,
+            hasThrottleAxis,
+            hasThrottleAxis ? HotasInput.GetAxis(HotasAxis.Throttle) : 0.0,
+            throttleDelta,
+            0.4,
+            PhysicsDt);
 
         double brake = FlightInput.Pressed(FlightAction.Brake) ? 1.0 : 0.0;
         if (HotasInput.Pressed(HotasButton.Brake))
@@ -383,15 +383,12 @@ public sealed partial class MultiplayerMain : Node3D
         }
         _prevHeadTrackToggleKey = headTrackKey;
 
+        // Online missions disallow outside views: stay locked inside Cockpit.
         bool cameraKey = FlightInput.Pressed(FlightAction.Camera)
             || HotasInput.Pressed(HotasButton.Camera);
         if (cameraKey && !_prevCamera)
         {
-            _cameraMode = _cameraMode switch
-            {
-                CameraMode.Chase => CameraMode.Cockpit,
-                _ => CameraMode.Chase,
-            };
+            _cameraMode = CameraMode.Cockpit;
         }
 
         _prevCamera = cameraKey;
@@ -406,14 +403,14 @@ public sealed partial class MultiplayerMain : Node3D
         bool camF2Key = Input.IsPhysicalKeyPressed(Key.F2);
         if (camF2Key && !_prevCamF2Key)
         {
-            _cameraMode = CameraMode.Chase;
+            _cameraMode = CameraMode.Cockpit;
         }
         _prevCamF2Key = camF2Key;
 
         bool camF5Key = Input.IsPhysicalKeyPressed(Key.F5);
         if (camF5Key && !_prevCamF5Key)
         {
-            _cameraMode = CameraMode.Top;
+            _cameraMode = CameraMode.Cockpit;
         }
         _prevCamF5Key = camF5Key;
 
@@ -531,15 +528,18 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (@event is InputEventMouseButton button && button.Pressed)
         {
-            if (button.ButtonIndex == MouseButton.WheelUp)
+            if (_cameraMode == CameraMode.Chase)
             {
-                _chaseDistance = Mathf.Clamp(_chaseDistance - 2.0f, 8.0f, 90.0f);
-                GetViewport().SetInputAsHandled();
-            }
-            else if (button.ButtonIndex == MouseButton.WheelDown)
-            {
-                _chaseDistance = Mathf.Clamp(_chaseDistance + 2.0f, 8.0f, 90.0f);
-                GetViewport().SetInputAsHandled();
+                if (button.ButtonIndex == MouseButton.WheelUp)
+                {
+                    _chaseDistance = Mathf.Clamp(_chaseDistance - 2.0f, 8.0f, 90.0f);
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (button.ButtonIndex == MouseButton.WheelDown)
+                {
+                    _chaseDistance = Mathf.Clamp(_chaseDistance + 2.0f, 8.0f, 90.0f);
+                    GetViewport().SetInputAsHandled();
+                }
             }
 
             return;

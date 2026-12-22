@@ -222,6 +222,7 @@ public partial class Main : Node3D
         _missionTargets.Clear();
         _replayIndex = 0;
         _throttle = 0.0;
+        _groundThrottleLatch.Disarm();
         _brake = 0.0;
         _brakeLeft = 0.0;
         _brakeRight = 0.0;
@@ -776,6 +777,15 @@ public partial class Main : Node3D
         if (structuresStart)
         {
             _throttle = 1.0;
+        }
+        if (!airborne && !structuresStart)
+        {
+            _throttle = 0.0;
+            _groundThrottleLatch.Arm();
+        }
+        else
+        {
+            _groundThrottleLatch.Disarm();
         }
         _brake = 0.0;
         _brakeLeft = 0.0;

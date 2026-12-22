@@ -27,7 +27,7 @@ public partial class Main : Node3D
         _camera = new Camera3D
         {
             Fov = 72.0f,
-            Near = 1.0f,
+            Near = _cameraMode is CameraMode.Cockpit or CameraMode.Bombardier ? 0.05f : 1.0f,
             Far = MaxViewDistance,
         };
         AddChild(_camera);

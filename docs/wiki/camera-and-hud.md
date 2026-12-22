@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-20
+updated: 2026-12-22
 covers:
   - "game/scripts/CameraCinemaModel.cs"
   - "game/scripts/PromoCameraModel.cs"
@@ -35,7 +35,7 @@ Contracts for external cameras (`Chase`, `Fly-By`, `Target Track`, `Top`), cockp
 
 ## Non-Negotiable Invariants
 
-- **Camera hotkeys & cycling:** `C` toggles strictly `Cockpit <-> Chase`; direct keys are `F1` Cockpit, `F2` Chase, `F3` Fly-By, `F4` Track (SP), `F5` Top.
+- **Camera hotkeys, defaults & online lock:** Both single-player (`Main`) and multiplayer (`MultiplayerMain`) start in `Cockpit` by default (CLI captures opt into Chase with `--camera chase` or `--chase-*`). In single-player, `C` toggles strictly `Cockpit <-> Chase` and direct keys are `F1` Cockpit, `F2` Chase, `F3` Fly-By, `F4` Track (SP), `F5` Top. In online missions (`MultiplayerMain`), external views (`Chase`/`Top`) are disallowed — `C`, `F2`, and `F5` keep the camera inside `Cockpit`.
 - **Fallback crosshair rule:** `HudMessagePolicy.ShouldShowFallbackCrosshair(hudVisible, inCockpit, hasHeroCockpit)` shows the centre yellow `+` label **only** in fallback/legacy cockpit view without a hero 3D gunsight — never in `Chase`, `Fly-By`, `Track`, `Top`, or hero cockpits.
 - **Zero-allocation view math:** `CameraCinemaModel`, `CockpitViewStabilizer`, `CockpitCameraImpulseModel`, and `HeadTrackingModel` run every frame with strictly zero heap allocations.
 - **Cockpit camera shake default OFF:** When `GameSettings.CockpitCameraShakeEnabled == false`, `FleetCockpitLifeModel.StepPilotLife` returns `Zero`, `CockpitCameraImpulseModel.Step` returns `Zero`, **and** `CockpitViewStabilizer` damps high-frequency airframe turbulence/buffet/runway tremors (`MaxLagAngleRad = 2.5°`).

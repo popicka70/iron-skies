@@ -422,7 +422,7 @@
     "pause.no": "Non",
 
     "hud.key_legend_sp": "W/S gaz  B frein  SPACE tir  C cam  [ \\\\ ] FOV  RMB vue  PgUp/Dn siège  F vol  G train  K/L rad  I/O mél  U comp  E/A/R trim ,/.  Z rst  X ext  T/Y emp  ↑/↓ tang  ←/→ roul  A/D lac  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gaz  Space tir  C cam  [ \\\\ ] FOV  F vol  G train  B frein  I/O mél  E/A/R trim ,/.  Z rst  X ext  T/Y emp  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gaz  Space tir  [ \\\\ ] FOV  F vol  G train  B frein  I/O mél  E/A/R trim ,/.  Z rst  X ext  T/Y emp  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISSION ÉCHOUÉE — R POUR RÉESSAYER",
     "hud.banner.mission_complete": "MISSION ACCOMPLIE  {0} — R POUR REVOLER",
     "hud.banner.takeoff_prompt": "MAINTENEZ W — TIREZ DOUCEMENT À 90-100 MPH",

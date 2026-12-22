@@ -158,6 +158,7 @@ public sealed partial class MultiplayerMain : Node3D
     private long _droppedSnapshotCount;
 
     private double _throttle = 0.6;
+    private GroundThrottleLatch _groundThrottleLatch;
     private double _elevator;
     private double _aileron;
     private double _rudder;
@@ -188,8 +189,8 @@ public sealed partial class MultiplayerMain : Node3D
         Top,
     }
 
-    private CameraMode _cameraMode = CameraMode.Chase;
-    private CameraMode _lastCameraMode = CameraMode.Chase;
+    private CameraMode _cameraMode = CameraMode.Cockpit;
+    private CameraMode _lastCameraMode = CameraMode.Cockpit;
     private readonly CockpitViewStabilizer _cockpitViewStabilizer = new();
     private readonly CockpitLookModel _cockpitLook = new();
     private readonly ArmoredWindscreenView _armoredWindscreenView = new();

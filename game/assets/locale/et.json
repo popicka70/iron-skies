@@ -412,7 +412,7 @@
     "pause.yes": "Jah",
     "pause.no": "Ei",
     "hud.key_legend_sp": "W/S gaas  B pidur  SPACE tuli  C kaam.  [ \\\\ ] FOV  RMB vaade  PgUp/Dn iste  F tagat.  G telik  K/L rad.  I/O segu  U ülel.  E/A/R trim. ,/.  Z läht.  X kust.  T/Y relv.  ↑/↓ pikik.  ←/→ külgk.  A/D tüür  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gaas  Space tuli  C kaam.  [ \\\\ ] FOV  F tagat.  G telik  B pidur  I/O segu  E/A/R trim. ,/.  Z läht.  X kust.  T/Y relv.  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gaas  Space tuli  [ \\\\ ] FOV  F tagat.  G telik  B pidur  I/O segu  E/A/R trim. ,/.  Z läht.  X kust.  T/Y relv.  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISSIOON EBAÕNNESTUS — R KORDAMISEKS",
     "hud.banner.mission_complete": "MISSIOON TÄIDETUD  {0} — R UUEKS LENNUKS",
     "hud.banner.takeoff_prompt": "HOIDKE W — TÕMMAKE SUJUVALT 90–100 MPH JUURES",

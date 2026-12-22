@@ -412,7 +412,7 @@
     "pause.yes": "Ja",
     "pause.no": "Nej",
     "hud.key_legend_sp": "W/S gas  B broms  MELLANSLAG skjut  C kam  [ \\\\ ] FOV  RMB se  PgUp/Dn stol  F klaff  G ställ  K/L kyl  I/O blnd  U komp  E/A/R trim ,/.  Z rst  X släck  T/Y last  ↑/↓ tipp  ←/→ roll  A/D gir  H HUD  F9/F10",
-    "hud.key_legend_mp": "W/S gas  Mellanslag skjut  C kam  [ \\\\ ] FOV  F klaff  G ställ  B broms  I/O blnd  E/A/R trim ,/.  Z rst  X släck  T/Y last  H HUD  F9/F10",
+    "hud.key_legend_mp": "W/S gas  Mellanslag skjut  [ \\\\ ] FOV  F klaff  G ställ  B broms  I/O blnd  E/A/R trim ,/.  Z rst  X släck  T/Y last  H HUD  F9/F10",
     "hud.banner.mission_failed": "UPPDRAG MISSLYCKADES — R FÖR NYTT FÖRSÖK",
     "hud.banner.mission_complete": "UPPDRAG SLUTFÖRT  {0} — R FÖR ATT FLYGA IGEN",
     "hud.banner.takeoff_prompt": "HÅLL W — DRA FÖRSIKTIGT BAKÅT VID 90-100 MPH",
