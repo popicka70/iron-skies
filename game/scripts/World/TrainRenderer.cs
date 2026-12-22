@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Vehicles;
 
 namespace IronSkies.Game.World;
@@ -116,7 +117,8 @@ public sealed partial class TrainRenderer : Node3D
         RenderOrigin origin,
         double cameraEastM,
         double cameraNorthM,
-        float dt = 0.05f)
+        float dt = 0.05f,
+        double subTickFraction = 0.0)
     {
         if (!_initialized)
         {
@@ -162,7 +164,7 @@ public sealed partial class TrainRenderer : Node3D
         }
 
         const float EmitInterval = 0.05f;
-        float stepDt = MathF.Max(0.01f, dt);
+        float stepDt = Math.Clamp(dt, 0.001f, 0.1f);
         _smokeEmitAccum += stepDt;
         bool emitSmoke = _smokeEmitAccum >= EmitInterval;
         float emitDt = 0.0f;
@@ -199,22 +201,31 @@ public sealed partial class TrainRenderer : Node3D
                         _ => 1,
                     };
 
-                double de = car.WorldPosition.X - cameraEastM;
-                double dn = car.WorldPosition.Y - cameraNorthM;
+                sim.GetInterpolatedCarPose(
+                    c,
+                    i,
+                    subTickFraction,
+                    out Vec3 interpPos,
+                    out double interpYaw,
+                    out double interpPitch,
+                    out double interpRoll);
+
+                double de = interpPos.X - cameraEastM;
+                double dn = interpPos.Y - cameraNorthM;
                 double dist = Math.Sqrt(de * de + dn * dn);
 
                 MaritimeVesselRenderer.ComputeLocalFrame(
-                    Globe, car.WorldPosition.X, car.WorldPosition.Y,
-                    car.WorldPosition.Z + RailDamageVisual.RailheadHeightM,
+                    Globe, interpPos.X, interpPos.Y,
+                    interpPos.Z + RailDamageVisual.RailheadHeightM,
                     origin.East, origin.North, globeAnchor,
                     out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
                 if (car.Derailed)
                 {
-                    pos += upAxis * (MathF.Abs(MathF.Sin((float)car.RollRad)) * 0.35f);
+                    pos += upAxis * (MathF.Abs(MathF.Sin((float)interpRoll)) * 0.35f);
                 }
 
                 Basis basis = RailDamageVisual.ComputeTangentBasis(
-                    eastAxis, northAxis, upAxis, (float)car.YawRad, (float)car.PitchRad, (float)car.RollRad);
+                    eastAxis, northAxis, upAxis, (float)interpYaw, (float)interpPitch, (float)interpRoll);
                 var xf = new Transform3D(basis, pos);
 
                 if (arch.IsLocomotive && !car.Damage.BoilerRuptured && car.Damage.Stage != VehicleDamageStage.Wrecked

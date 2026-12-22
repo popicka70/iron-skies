@@ -18,6 +18,10 @@ public struct RailCarInstance
     public double YawRad;
     public double PitchRad;
     public double RollRad;
+    public Vec3 PrevWorldPosition;
+    public double PrevYawRad;
+    public double PrevPitchRad;
+    public double PrevRollRad;
     public bool InTunnel;
     public bool Detached;
     public bool Derailed;
@@ -49,6 +53,8 @@ public sealed class TrainConsist
     public bool LoopShuttle;
     public int SplitCarIndex = -1;
     public ulong Seed;
+    public int LastStepSubTick;
+    public int StepPeriodSubTicks;
     public readonly RailCarInstance[] Cars = new RailCarInstance[MaxCars];
 
     public int PackCarDamageMask2Bit(Span<byte> maskOut)
@@ -256,6 +262,9 @@ public sealed class TrainConsistSim
         }
 
         UpdateAllCarPoses(consist, ground, water);
+        SnapshotCarPoses(consist);
+        consist.LastStepSubTick = _subTickCounter;
+        consist.StepPeriodSubTicks = 0;
         int idx = _consistCount++;
         _consists[idx] = consist;
         return idx;
@@ -370,10 +379,14 @@ public sealed class TrainConsistSim
             if (inCombat && runCombat)
             {
                 StepConsist(consist, CombatSubTicks * SimStepDt, ground, water, railState, segmentedDamage);
+                consist.LastStepSubTick = _subTickCounter;
+                consist.StepPeriodSubTicks = CombatSubTicks;
             }
             else if (!inCombat && runNominal)
             {
                 StepConsist(consist, NominalSubTicks * SimStepDt, ground, water, railState, segmentedDamage);
+                consist.LastStepSubTick = _subTickCounter;
+                consist.StepPeriodSubTicks = NominalSubTicks;
             }
         }
     }
@@ -387,8 +400,58 @@ public sealed class TrainConsistSim
     {
         for (int i = 0; i < _consistCount; i++)
         {
-            StepConsist(_consists[i], dtSeconds, ground, water, railState, segmentedDamage);
+            TrainConsist consist = _consists[i];
+            StepConsist(consist, dtSeconds, ground, water, railState, segmentedDamage);
+            consist.LastStepSubTick = _subTickCounter;
+            consist.StepPeriodSubTicks = 0;
         }
+    }
+
+    public void GetInterpolatedCarPose(
+        int consistIndex,
+        int carIndex,
+        double subTickFraction,
+        out Vec3 worldPos,
+        out double yawRad,
+        out double pitchRad,
+        out double rollRad)
+    {
+        TrainConsist consist = _consists[consistIndex];
+        ref readonly RailCarInstance car = ref consist.Cars[carIndex];
+        double alpha = consist.StepPeriodSubTicks > 0
+            ? DeterministicMath.Clamp(
+                ((_subTickCounter - consist.LastStepSubTick) + subTickFraction) / consist.StepPeriodSubTicks,
+                0.0,
+                1.0)
+            : 1.0;
+
+        worldPos = new Vec3(
+            car.PrevWorldPosition.X + (car.WorldPosition.X - car.PrevWorldPosition.X) * alpha,
+            car.PrevWorldPosition.Y + (car.WorldPosition.Y - car.PrevWorldPosition.Y) * alpha,
+            car.PrevWorldPosition.Z + (car.WorldPosition.Z - car.PrevWorldPosition.Z) * alpha);
+        yawRad = LerpAngleRad(car.PrevYawRad, car.YawRad, alpha);
+        pitchRad = LerpAngleRad(car.PrevPitchRad, car.PitchRad, alpha);
+        rollRad = LerpAngleRad(car.PrevRollRad, car.RollRad, alpha);
+    }
+
+    private static void SnapshotCarPoses(TrainConsist consist)
+    {
+        for (int i = 0; i < consist.CarCount; i++)
+        {
+            ref RailCarInstance car = ref consist.Cars[i];
+            car.PrevWorldPosition = car.WorldPosition;
+            car.PrevYawRad = car.YawRad;
+            car.PrevPitchRad = car.PitchRad;
+            car.PrevRollRad = car.RollRad;
+        }
+    }
+
+    private static double LerpAngleRad(double fromRad, double toRad, double alpha)
+    {
+        double diff = toRad - fromRad;
+        while (diff > DeterministicMath.Pi) diff -= DeterministicMath.TwoPi;
+        while (diff < -DeterministicMath.Pi) diff += DeterministicMath.TwoPi;
+        return fromRad + diff * alpha;
     }
 
     public void DrainHazardEvents(Span<VehicleHazardEvent> destination, out int count)
@@ -415,6 +478,8 @@ public sealed class TrainConsistSim
         RailNetworkState? railState,
         ISegmentedDamageReader? segmentedDamage)
     {
+        SnapshotCarPoses(consist);
+
         if (consist.ActiveCombatTimerS > 0.0)
         {
             consist.ActiveCombatTimerS = DeterministicMath.Max(0.0, consist.ActiveCombatTimerS - dt);
@@ -517,6 +582,7 @@ public sealed class TrainConsistSim
             }
         }
 
+        bool wrappedRoute = false;
         if (intactCoupledCount > 0 && totalMass > 1.0)
         {
             double v = consist.SpeedMs;
@@ -553,6 +619,7 @@ public sealed class TrainConsistSim
                 {
                     ReverseRouteInPlace(consist);
                     consist.LeadDistanceAlongRouteM = resetLeadM;
+                    wrappedRoute = true;
                 }
             }
 
@@ -570,6 +637,10 @@ public sealed class TrainConsistSim
 
         // Update poses for coupled cars and step analytic derailment solver for derailed cars.
         UpdateAllCarPoses(consist, ground, water);
+        if (wrappedRoute)
+        {
+            SnapshotCarPoses(consist);
+        }
         for (int i = 0; i < consist.CarCount; i++)
         {
             ref RailCarInstance car = ref consist.Cars[i];

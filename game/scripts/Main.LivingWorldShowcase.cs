@@ -77,7 +77,9 @@ public partial class Main : Node3D
         _aircraft.SetCockpitView(false, _useHeroCockpit);
         _aircraft.SetCockpitPanelOffset(Vector3.Zero);
 
-        double t = _lwShowcaseElapsedSec;
+        double subTickFraction = GetLivingWorldSubTickFraction();
+        float maritimeAlpha = GetLivingWorldMaritimeAlpha();
+        double t = _lwShowcaseElapsedSec + _livingWorldAccumSec + subTickFraction * PhysicsDt;
         Vector3 desiredPos;
         Vector3 desiredLook;
         Vector3 lookUp = Vector3.Up;
@@ -143,9 +145,9 @@ public partial class Main : Node3D
                 }
 
                 TrainConsist consist = _trains.GetConsist(0);
-                Vec3 locoEnu = consist.Cars[0].WorldPosition;
+                _trains.GetInterpolatedCarPose(0, 0, subTickFraction, out Vec3 locoEnu, out _, out _, out _);
                 int midCar = Math.Min(3, consist.CarCount - 1);
-                Vec3 midEnu = consist.Cars[midCar].WorldPosition;
+                _trains.GetInterpolatedCarPose(0, midCar, subTickFraction, out Vec3 midEnu, out _, out _, out _);
                 double uPost = Math.Clamp((t - 6.4) / 4.2, 0.0, 1.0);
                 uPost = uPost * uPost * (3.0 - 2.0 * uPost); // smoothstep
 
@@ -181,8 +183,8 @@ public partial class Main : Node3D
 
                 int idxA = Math.Min(3, _groundVehicles.Count - 1);
                 int idxB = Math.Min(4, _groundVehicles.Count - 1);
-                Vec3 pA = _groundVehicles.GetVehicleRef(idxA).WorldPosition;
-                Vec3 pB = _groundVehicles.GetVehicleRef(idxB).WorldPosition;
+                _groundVehicles.GetInterpolatedPose(idxA, subTickFraction, out Vec3 pA, out _, out _, out _);
+                _groundVehicles.GetInterpolatedPose(idxB, subTickFraction, out Vec3 pB, out _, out _, out _);
                 Vec3 midEnu = new(0.5 * (pA.X + pB.X), 0.5 * (pA.Y + pB.Y), 0.5 * (pA.Z + pB.Z));
                 desiredLook = SimBridge.ToGodot(midEnu, _renderOrigin) + Vector3.Up * 1.8f;
                 FocusTerrainOnShowcase(midEnu.X, midEnu.Y);
@@ -210,10 +212,10 @@ public partial class Main : Node3D
                     return false;
                 }
 
+                _vessels[0].GetInterpolatedPose(maritimeAlpha, out double v0E, out double v0N, out _, out _, out _, out _, out _);
                 if (_lwShowcaseScenario == "destroyer-v-class")
                 {
-                    MaritimeVesselSim focus = _vessels[0];
-                    Vec3 focusEnu = new(focus.EastM, focus.NorthM, 0.0);
+                    Vec3 focusEnu = new(v0E, v0N, 0.0);
                     desiredLook = SimBridge.ToGodot(focusEnu, _renderOrigin) + Vector3.Up * 5.0f;
                     double drift = Math.Clamp(t / 18.0, 0.0, 1.0);
                     double camE = focusEnu.X + 76.0 - drift * 22.0;
@@ -223,7 +225,7 @@ public partial class Main : Node3D
                 }
                 else
                 {
-                    Vec3 focusEnu = new(_vessels[0].EastM + 6.0, _vessels[0].NorthM - 8.0, 0.0);
+                    Vec3 focusEnu = new(v0E + 6.0, v0N - 8.0, 0.0);
                     desiredLook = SimBridge.ToGodot(focusEnu, _renderOrigin) + Vector3.Up * 8.0f;
                     double drift = Math.Clamp(t / 18.0, 0.0, 1.0);
                     double camE = focusEnu.X + 145.0 - drift * 80.0;
@@ -386,9 +388,19 @@ public partial class Main : Node3D
         }
 
         MaritimeVesselSim primary = _vessels[slot];
-        double lookE = primary.EastM;
-        double lookN = primary.NorthM;
-        double lookZ = primary.ElevationM + Math.Max(8.0, primary.Spec.FreeboardM * 1.1);
+        float maritimeAlpha = GetLivingWorldMaritimeAlpha();
+        primary.GetInterpolatedPose(
+            maritimeAlpha,
+            out double primE,
+            out double primN,
+            out double primElev,
+            out _,
+            out double primHdg,
+            out _,
+            out _);
+        double lookE = primE;
+        double lookN = primN;
+        double lookZ = primElev + Math.Max(8.0, primary.Spec.FreeboardM * 1.1);
         double dist;
         double camAlt;
         double bearingRad;
@@ -396,8 +408,8 @@ public partial class Main : Node3D
         if (wantDocked)
         {
             // Blend toward the nearest neighbour berth within 6 km so harbour groups read together.
-            double sumE = primary.EastM;
-            double sumN = primary.NorthM;
+            double sumE = primE;
+            double sumN = primN;
             int groupCount = 1;
             for (int s = 0; s < _vessels.Count; s++)
             {
@@ -406,8 +418,8 @@ public partial class Main : Node3D
                 if (mIdx < 0 || !_maritimeActors[mIdx].IsDocked) continue;
                 MaritimeVesselSim other = _vessels[s];
                 if (other.State == SubmarineState.Sunk) continue;
-                double dx = other.EastM - primary.EastM;
-                double dy = other.NorthM - primary.NorthM;
+                double dx = other.EastM - primE;
+                double dy = other.NorthM - primN;
                 if (dx * dx + dy * dy <= 6_000.0 * 6_000.0)
                 {
                     sumE += other.EastM;
@@ -419,7 +431,7 @@ public partial class Main : Node3D
             lookE = sumE / groupCount;
             lookN = sumN / groupCount;
             double sweep = Math.Clamp(t / 18.0, 0.0, 1.0);
-            bearingRad = primary.HeadingRad + 0.72 + sweep * 0.65;
+            bearingRad = primHdg + 0.72 + sweep * 0.65;
             dist = Math.Max(primary.Spec.LengthM * 2.5, groupCount > 1 ? 680.0 : 420.0);
             camAlt = Math.Max(primary.Spec.LengthM * 0.42, 92.0);
             fov = 48.0f;
@@ -428,11 +440,11 @@ public partial class Main : Node3D
         {
             // Bow-to-stern 3/4 sweeping arc showing both hull superstructure and trailing Kelvin V-wake.
             double sweep = Math.Clamp(t / 18.0, 0.0, 1.0);
-            bearingRad = primary.HeadingRad + 0.85 + sweep * 1.35;
+            bearingRad = primHdg + 0.85 + sweep * 1.35;
             dist = Math.Max(primary.Spec.LengthM * 2.15, 340.0);
             camAlt = Math.Max(primary.Spec.LengthM * 0.30, 56.0);
-            lookE -= Math.Sin(primary.HeadingRad) * (primary.Spec.LengthM * 0.32);
-            lookN -= Math.Cos(primary.HeadingRad) * (primary.Spec.LengthM * 0.32);
+            lookE -= Math.Sin(primHdg) * (primary.Spec.LengthM * 0.32);
+            lookN -= Math.Cos(primHdg) * (primary.Spec.LengthM * 0.32);
             fov = 48.0f;
         }
 

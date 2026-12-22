@@ -88,6 +88,7 @@ public sealed class MaritimeVesselSim
         DeckAaaActive = spec.DeckAaaMountIds.Length > 0;
         var rng = new DeterministicRandom(seed ^ id);
         _phaseOffsetRad = rng.NextDouble() * DeterministicMath.TwoPi;
+        SnapshotPreviousPose();
     }
 
     public uint Id { get; }
@@ -113,6 +114,13 @@ public sealed class MaritimeVesselSim
     public double SwellRollDeg { get; private set; }
     public double PitchDeg { get; private set; }
     public double RollDeg { get; private set; }
+    public double PrevEastM { get; private set; }
+    public double PrevNorthM { get; private set; }
+    public double PrevElevationM { get; private set; }
+    public double PrevDepthM { get; private set; }
+    public double PrevHeadingRad { get; private set; }
+    public double PrevRollDeg { get; private set; }
+    public double PrevPitchDeg { get; private set; }
     public double KeelClearanceM { get; private set; }
     public bool IsGrounded { get; private set; }
     public bool CanDive { get; private set; }
@@ -186,6 +194,7 @@ public sealed class MaritimeVesselSim
             return;
         }
 
+        SnapshotPreviousPose();
         _simTimeSec += dt;
         waterQuery.SampleWater(EastM, NorthM, out WaterSample water);
         WaterSurfaceM = water.SurfaceElevationM;
@@ -246,6 +255,42 @@ public sealed class MaritimeVesselSim
         ElevationM = WaterSurfaceM - DepthM - _damage.ExtraDraftM;
 
         UpdateWake();
+    }
+
+    /// <summary>
+    /// Interpolates smoothly between the previous and current deterministic step poses for
+    /// high-refresh-rate rendering (60+ FPS over 10 Hz physics). Zero heap allocations.
+    /// </summary>
+    public void GetInterpolatedPose(
+        double alpha,
+        out double eastM,
+        out double northM,
+        out double elevM,
+        out double depthM,
+        out double headingRad,
+        out double rollDeg,
+        out double pitchDeg)
+    {
+        double t = DeterministicMath.Clamp(alpha, 0.0, 1.0);
+        eastM = PrevEastM + (EastM - PrevEastM) * t;
+        northM = PrevNorthM + (NorthM - PrevNorthM) * t;
+        elevM = PrevElevationM + (ElevationM - PrevElevationM) * t;
+        depthM = PrevDepthM + (DepthM - PrevDepthM) * t;
+        double deltaHdg = WrapAngle(HeadingRad - PrevHeadingRad);
+        headingRad = WrapAngle(PrevHeadingRad + deltaHdg * t);
+        rollDeg = PrevRollDeg + (RollDeg - PrevRollDeg) * t;
+        pitchDeg = PrevPitchDeg + (PitchDeg - PrevPitchDeg) * t;
+    }
+
+    private void SnapshotPreviousPose()
+    {
+        PrevEastM = EastM;
+        PrevNorthM = NorthM;
+        PrevElevationM = ElevationM;
+        PrevDepthM = DepthM;
+        PrevHeadingRad = HeadingRad;
+        PrevRollDeg = RollDeg;
+        PrevPitchDeg = PitchDeg;
     }
 
     public MaritimeVesselNetState GetNetState()
