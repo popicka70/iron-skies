@@ -149,8 +149,12 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Admin commands, kick/ban and whitelist
 - [x] Launcher (Single Player / Host & Play / Join) and executable CLI dispatch
 - [x] Docker image and dedicated-server deployment workflow
-- [ ] Globe join timeout: a `--globe` client connects before it loads the world, and a load over 5 s makes the
-      server drop it (ENet timeout). `tools/net_globe_smoke_test.sh` fails because of this and is not in the gate.
+- [x] Joining no longer freezes the client (6.6 s on `--globe`, 2.8 s flat) or gets it dropped: structures
+      stream in after the welcome, and the server allows 30 s of silence until the first control input.
+- [x] Control inputs are no longer lost in the first seconds after a join (Godot `CreateServer` `maxChannels` bug).
+- [ ] The server still pauses about 1.1 s for everyone when a `--globe` player joins (it loads their terrain).
+- [ ] `tools/net_globe_smoke_test.sh <port> idle` expects a render-cell crossing that 16 km cells (`a8ab9419`) made
+      impossible in 19 s; `combat` covers that check and passes.
 
 **Acceptance:** 16-player session at 60 ms RTT shows no rubber-banding; hits register
 within one tick; server CPU < 50% of one core per 16 players; 8-hour soak test clean.

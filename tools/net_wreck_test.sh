@@ -4,8 +4,6 @@
 # Requires Godot 4.7.2 .NET on PATH as `godot` and a built game assembly.
 #
 # Usage: ./tools/net_wreck_test.sh [port] [--globe]
-# --globe is unreliable until the globe join timeout in docs/ROADMAP.md is fixed: a client that loads
-# the world for more than 5 s is dropped by the server before it plays.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

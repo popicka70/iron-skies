@@ -240,7 +240,9 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         _accessControl = accessControl ?? new NetAccessControl();
 
         var peer = new ENetMultiplayerPeer();
-        Error error = peer.CreateServer(port, MaxPlayers, LivingWorldChannelCount);
+        // Never pass maxChannels: Godot 4.7.2 hands it to ENet as the incoming bandwidth (bytes/s), and
+        // joining clients then drop most of their inputs. Without it ENet allows every channel.
+        Error error = peer.CreateServer(port, MaxPlayers);
         if (error != Error.Ok)
         {
             GD.PushError($"Could not listen on port {port}: {error}");
@@ -427,6 +429,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
     private void OnPeerConnected(long peerId)
     {
+        SetPeerSilenceLimit(peerId, JoinSilenceLimitMs);
         string remoteIp = GetPeerIp(peerId);
         if (_accessControl.IsIpBanned(remoteIp))
         {
@@ -457,18 +460,6 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
 
         // Wait for the client's JoinRequest so the server knows which aircraft to use.
         _pending[peerId] = new PendingPeer { Authenticated = true, RemoteIp = remoteIp };
-    }
-    private string GetPeerIp(long peerId)
-    {
-        try
-        {
-            ENetPacketPeer? peer = _enetPeer?.GetPeer((int)peerId);
-            return peer?.GetRemoteAddress() ?? string.Empty;
-        }
-        catch
-        {
-            return string.Empty;
-        }
     }
 
     private void SendRejectNoticeAndScheduleDisconnect(
@@ -1075,6 +1066,11 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
 
         player.InputsThisSecond++;
+        if (player.LastSequence == 0)
+        {
+            SetPeerSilenceLimit(peerId, FlightSilenceLimitMs);
+        }
+
         player.LastSequence = frame.Sequence;
         player.Controls = frame.Controls;
         if (frame.AckTick != 0 && frame.AckTick <= _tick)
