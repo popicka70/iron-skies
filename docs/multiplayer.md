@@ -67,6 +67,7 @@ Smoke tests:
 ./tools/net_auth_test.sh         # correct + wrong password, runs in CI
 ./tools/net_admin_test.sh        # ban/whitelist reject + live kick/say/persistence
 ./tools/net_registry_test.sh     # HTTP/1.1 registry register, --scan-servers, DELETE & TTL
+./tools/net_wreck_test.sh        # kill + respawn: the wreck falls, the player flies again
 ./tools/net_destruction_test.sh  # live bomb sync + late-join + server caps + 64-client stress soak
 ./tools/net_load_test.sh 16      # 16 lightweight clients, manual
 ```

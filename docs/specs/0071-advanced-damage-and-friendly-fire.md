@@ -89,10 +89,16 @@ Owner report 2026-12-22: a Spitfire broken up by 20 mm hits hung motionless in t
 - [x] A wreck stopped by treetops or a wall drops to the ground (`SettleCrashedWreck`).
 - [x] Detached chunks fall until they hit the ground (were removed after 8 s), stay visible after the wreck is hidden, and no longer shear while tumbling.
 - [x] `WreckFallTests` (8 types x 4 kill modes, forest, wall, determinism, 0 B) and `--damage-showcase-dir` stage `04_wreck_falls` (globe flight, `1,500 m` to ground in `23 s`).
+- [x] Multiplayer: a wreck no longer vanishes when its player respawns after 5 s. The other clients keep the old visual and fly it down with a local simulator (`MultiplayerMain.Wrecks.cs`); wrecks are scenery, not replicated and not hittable (ADR-0020).
+- [x] The killed player's client builds a new local simulator on respawn; a crash is final, so the old one stayed halted.
+- [x] Remote velocity and body rates are estimated from snapshots (`RemoteMotionEstimator`), because the wire carries them only for the receiver's own aircraft. Debris of remote aircraft now inherits that speed.
+- [x] Joins and leaves no longer send a second snapshot for the same tick, which made `--globe` clients misread deltas until the next keyframe.
+- [x] `tools/net_wreck_test.sh`: tail shot off at `1,390 m`, wreck released at `113 m/s`, on the ground `15 s` after the respawn.
 
 ## Remaining work
 
 Optional future polish (non-blocking):
+- Keep the local player's own old wreck visible after their respawn (only other players' wrecks are kept).
 - Replace `BoxMesh` slab debris with sculpted per-aircraft break-piece meshes (`Part_*`/`Stub_*` per [ADR-0009](../adr/0009-aircraft-visual-review-loop.md)).
 - Clear `SpitfireCombatFx` smoke ribbons inside `ResetShowcasePose` between showcase stages so stage `03` starts without trailing soot from stage `02`.
 - Add timeouts on `TerrainWorld`, `BakedUrbanLodCache`, and `ForestStreamer` worker joins if the intermittent Vulkan exit futex ever recurs.
@@ -108,3 +114,4 @@ Optional future polish (non-blocking):
 - 2026-12-22 — `aba04680` — Wired universal SP/MP friendly fire, equipment-failure HUD/cockpit/radio UX, MP sync, and `--damage-showcase-dir` harness.
 - 2026-12-22 — `8decff7e`, `b5a2e681` — Stage 4 polish from GPU QA: cleaned damage shader, added Spitfire black oil smoke & tight flame tongues, matte debris slabs, `ReflectorPane` off on `ELEC FAIL`, wrapped opaque `HudEnginePanel` strip, fixed `CockpitPanel` freeze latch, re-pinned `gate_gunner` (`1417/27 → 1283/4 deterministic`); `14 / 14` gates PASS (`build/gates/20261222-131352`).
 - 2026-12-22 — Follow-up: aircraft destroyed in flight fall to the ground instead of freezing in mid-air; detached chunks fall all the way down.
+- 2026-12-22 — Follow-up: multiplayer wrecks keep falling after their player respawns; same-tick duplicate snapshots removed.

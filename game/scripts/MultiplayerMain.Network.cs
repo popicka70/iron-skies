@@ -263,6 +263,80 @@ public sealed partial class MultiplayerMain : Node3D
         }
         _storeHud.Build(_loadout);
 
+        AircraftState localState = CreateLocalSimulator(playerId, state);
+        if (_weatherReceived && _viewRange is not null)
+        {
+            // Weather arrived before the welcome: apply the range now that the local
+            // simulator exists (spec 0015). The headless client has no world.
+            _weatherVisual?.ResetCameraVelocity();
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
+            _viewRange.UpdateViewRange(force: true);
+            _weatherVisual?.Update(
+                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
+                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
+            if (_renderOrigin.Globe is { } welcomeGlobe)
+            {
+                _clouds?.UpdateGlobe(
+                    welcomeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
+            }
+        }
+        if (!_headlessClient)
+        {
+            _audio.Configure(_definition, HasFlag("--legacy-engine-audio"), HasFlag("--engine-roar-off"));
+            _enginePanel?.Bind(_definition);
+            _telemetryGraphPanel?.Reset();
+            _graphMaxFrameMs = 0.0;
+            _graphLastFrameMs = 0.0;
+            _graphPrevGcPause = GC.GetTotalPauseDuration();
+            _playerVisual.Visible = true;
+            _storeVisual = new StoreVisual();
+            _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
+            AddChild(_storeVisual);
+            UpdateRenderOrigin(force: true);
+            _playerVisual.GlobalTransform = LocalTransform();
+            if (!_globe)
+                _combat.Bind(_localSim!);
+            _terrain.Prewarm(SimBridge.ToGodot(localState.Position));
+            _osm.SetFocus(
+                localState.Position.X, localState.Position.Y, immediate: true);
+            _structures?.SetFocus(
+                localState.Position.X, localState.Position.Y, immediate: true);
+            _structureDamageFx?.SetFocus(
+                localState.Position.X, localState.Position.Y);
+            _camera.GlobalPosition = _playerVisual.GlobalPosition
+                + new Vector3(0, 12, 40);
+            _snapCamera = true;
+        }
+        if (_headlessClient && _globe)
+            UpdateRenderOrigin(force: true);
+        if (_globe)
+            _renderOrigin.Epoch = 0;
+        _initialOriginNorth = _renderOrigin.North;
+
+        GD.Print($"[mp] welcome: player {playerId} at {state.Position}");
+
+        _snapshotHistory.Clear();
+        _lastSnapshotTick = 0;
+
+        if (_pendingSnapshotPacket is not null)
+        {
+            byte[] pending = _pendingSnapshotPacket;
+            _pendingSnapshotPacket = null;
+            OnSnapshotPacket(pending);
+        }
+
+    }
+
+    /// <summary>
+    /// Builds the predicted local aircraft for a join or a respawn. A respawn needs a new simulator:
+    /// a crash is final, so the old one would stay halted with zero health.
+    /// </summary>
+    private AircraftState CreateLocalSimulator(byte playerId, NetPlayerState state)
+    {
         var localState = new AircraftState
         {
             Position = _renderOrigin.Globe?.GridAt(GlobeGeodesy.FromEcef(state.Position)) ?? state.Position,
@@ -307,77 +381,32 @@ public sealed partial class MultiplayerMain : Node3D
         _mpAssistedControls = null;
         if (_globe)
             _netEngineDamage = new double[_localSim.EngineCount];
+        _localServerHealth = state.Health;
         _localSim.Health = state.Health;
         _localSim.Damage.SetComponents(
             state.EngineDamage / 255.0,
             state.ControlDamage / 255.0,
             state.FuelDamage / 255.0);
         _localSim.Damage.SetFire(state.Fire / 255.0);
-        if (_weatherReceived && _viewRange is not null)
+        return localState;
+    }
+
+    private void RespawnLocal(NetPlayerState state)
+    {
+        CreateLocalSimulator(_localId, state);
+        foreach (DamageTarget target in _remoteTargets.Values)
         {
-            // Weather arrived before the welcome: apply the range now that the local
-            // simulator exists (spec 0015). The headless client has no world.
-            _weatherVisual?.ResetCameraVelocity();
-            _weatherVisual?.Update(
-                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
-                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
-                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
-            _viewRange.UpdateViewRange(force: true);
-            _weatherVisual?.Update(
-                _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
-                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
-                _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
-            if (_renderOrigin.Globe is { } welcomeGlobe)
-            {
-                _clouds?.UpdateGlobe(
-                    welcomeGlobe, _renderOrigin.East, _renderOrigin.North, _viewRange.OuterMeters);
-            }
+            _localSim!.AddTarget(target);
         }
         if (!_headlessClient)
         {
-            _audio.Configure(_definition, HasFlag("--legacy-engine-audio"), HasFlag("--engine-roar-off"));
-            _enginePanel?.Bind(_definition);
-            _telemetryGraphPanel?.Reset();
-            _graphMaxFrameMs = 0.0;
-            _graphLastFrameMs = 0.0;
-            _graphPrevGcPause = GC.GetTotalPauseDuration();
-            _playerVisual.Visible = true;
-            _storeVisual = new StoreVisual();
-            _storeVisual.Build(_loadout, StoreCatalog.Catalogue, _definition.Id);
-            AddChild(_storeVisual);
-            UpdateRenderOrigin(force: true);
-            _playerVisual.GlobalTransform = LocalTransform();
             if (!_globe)
-                _combat.Bind(_localSim);
-            _terrain.Prewarm(SimBridge.ToGodot(localState.Position));
-            _osm.SetFocus(
-                localState.Position.X, localState.Position.Y, immediate: true);
-            _structures?.SetFocus(
-                localState.Position.X, localState.Position.Y, immediate: true);
-            _structureDamageFx?.SetFocus(
-                localState.Position.X, localState.Position.Y);
-            _camera.GlobalPosition = _playerVisual.GlobalPosition
-                + new Vector3(0, 12, 40);
+            {
+                _combat.Bind(_localSim!);
+            }
             _snapCamera = true;
         }
-        if (_headlessClient && _globe)
-            UpdateRenderOrigin(force: true);
-        if (_globe)
-            _renderOrigin.Epoch = 0;
-        _initialOriginNorth = _renderOrigin.North;
-
-        GD.Print($"[mp] welcome: player {playerId} at {state.Position}");
-
-        _snapshotHistory.Clear();
-        _lastSnapshotTick = 0;
-
-        if (_pendingSnapshotPacket is not null)
-        {
-            byte[] pending = _pendingSnapshotPacket;
-            _pendingSnapshotPacket = null;
-            OnSnapshotPacket(pending);
-        }
-
+        GD.Print($"[mp] local respawn: player {_localId} at {state.Position}");
     }
 
     private void OnSnapshotPacket(byte[] packet)
@@ -494,6 +523,12 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
+        if (_localServerHealth <= 0.0 && server.Health > 0.0)
+        {
+            RespawnLocal(server);
+        }
+        _localServerHealth = server.Health;
+
         AircraftState state = _localSim.State;
         if (_localGlobe is { } globe)
         {
@@ -563,10 +598,25 @@ public sealed partial class MultiplayerMain : Node3D
                      $"(type {state.AircraftType})");
         }
 
+        if (state.Health > 0.0)
+        {
+            if (remote.HasState && remote.Current.Health <= 0.0 && !remote.AwaitingRespawnPose)
+            {
+                ReleaseRemoteWreck(remote);
+            }
+            if (remote.AwaitingRespawnPose)
+            {
+                remote.Interpolator.Reset();
+                remote.Motion.Reset();
+                remote.AwaitingRespawnPose = false;
+            }
+        }
+
         remote.LastSeen = now;
         remote.HasState = true;
         remote.Current = state;
         NetworkClient.PushRemotePoseSample(ref remote.Interpolator, serverTick, now, state);
+        remote.Motion.Push(serverTick, state.Position, state.Orientation);
 
         if (_localSim is not null && !_remoteTargets.ContainsKey(state.PlayerId))
         {
@@ -593,7 +643,7 @@ public sealed partial class MultiplayerMain : Node3D
     {
         foreach (RemotePlayer remote in _remotes.Values)
         {
-            if (remote.Visual is null
+            if (remote.Visual is null && !remote.AwaitingRespawnPose
                 && AircraftVisual.IsWarmed(RemoteTypeName(remote.AircraftType)))
             {
                 CreateRemoteVisual(remote, remote.AircraftType);
@@ -667,6 +717,12 @@ public sealed partial class MultiplayerMain : Node3D
 
         if (_remotes.TryGetValue(frame.PlayerId, out RemotePlayer? remote))
         {
+            // Revision 0 is a factory-new airframe: the server has just respawned this player.
+            if (frame.Revision == 0 && remote.HasState && remote.Current.Health <= 0.0
+                && !remote.AwaitingRespawnPose)
+            {
+                ReleaseRemoteWreck(remote);
+            }
             remote.AirframeDamage ??= new AirframeDamageState(
                 _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)].EngineCount);
             frame.ApplyTo(remote.AirframeDamage);
@@ -706,7 +762,7 @@ public sealed partial class MultiplayerMain : Node3D
                 if (_renderOrigin.Globe is { } dmgGlobe)
                 {
                     Vec3 localPos = dmgGlobe.GridAt(GlobeGeodesy.FromEcef(position));
-                    Vec3 localVel = SimBridge.ToSim(dmgGlobe.EcefVector(remote.Current.Velocity));
+                    Vec3 localVel = SimBridge.ToSim(dmgGlobe.EcefVector(remote.Motion.Velocity));
                     Quat localOri = EcefOrientationToEnuQuat(dmgGlobe, orientation);
                     visual.UpdateRemoteAirframeDamage(
                         remote.AirframeDamage, localPos, localOri, localVel, delta);
@@ -714,7 +770,7 @@ public sealed partial class MultiplayerMain : Node3D
                 else
                 {
                     visual.UpdateRemoteAirframeDamage(
-                        remote.AirframeDamage, position, orientation, remote.Current.Velocity, delta);
+                        remote.AirframeDamage, position, orientation, remote.Motion.Velocity, delta);
                 }
             }
             if (_fleetContrails is not null && _definitions.Length > 0)

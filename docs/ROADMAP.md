@@ -149,6 +149,8 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Admin commands, kick/ban and whitelist
 - [x] Launcher (Single Player / Host & Play / Join) and executable CLI dispatch
 - [x] Docker image and dedicated-server deployment workflow
+- [ ] Globe join timeout: a `--globe` client connects before it loads the world, and a load over 5 s makes the
+      server drop it (ENet timeout). `tools/net_globe_smoke_test.sh` fails because of this and is not in the gate.
 
 **Acceptance:** 16-player session at 60 ms RTT shows no rubber-banding; hits register
 within one tick; server CPU < 50% of one core per 16 players; 8-hour soak test clean.
