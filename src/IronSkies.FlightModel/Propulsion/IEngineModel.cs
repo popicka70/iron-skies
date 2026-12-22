@@ -102,4 +102,10 @@ public interface IEngineModel
     /// spool/altitude/Mach curve, or the windmill drag (negative) when flamed out or seized.
     /// </summary>
     double ThrustN(double airspeedMs, in AtmosphereSample atmosphere);
+
+    /// <summary>
+    /// Drag of a running engine's propeller when the throttle is closed, newtons (never
+    /// negative). Zero without a propeller, and zero once the engine drives it (spec 0070).
+    /// </summary>
+    double IdlingPropellerDragN(double axialSpeedMs, in AtmosphereSample atmosphere) => 0.0;
 }

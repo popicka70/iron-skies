@@ -61,7 +61,7 @@ public sealed partial class AircraftSimulator
 
     // Propeller drag coefficients referenced to disc area. Engineering estimates
     // (see ADR-0012 and game/assets/aircraft/ju88-a4/validation.md).
-    private const double WindmillDragCoefficient = 0.12;
+    private const double WindmillDragCoefficient = EngineModel.WindmillDragCoefficient;
     private const double FeatherDragCoefficient = 0.015;
 
     private readonly IGroundSurface _ground;
@@ -1005,6 +1005,16 @@ public sealed partial class AircraftSimulator
                     0.0,
                     0.0,
                     qFin * d.WingAreaM2 * d.WingSpanM * d.CnBetaPerRad * swirlAngle);
+            }
+
+            // A throttled engine is turned by its propeller, which brakes the aircraft.
+            double idlingDrag = engine.IdlingPropellerDragN(
+                airVelocityBody.Dot(config.ThrustAxisBody), atm);
+            if (idlingDrag > 0.0)
+            {
+                Vec3 idlingForce = config.ThrustAxisBody * -idlingDrag;
+                forceBody += idlingForce;
+                engineMomentBody += Vec3.Cross(engineArm, idlingForce);
             }
 
             // A failed engine's propeller windmills (high drag); feathering reduces it.
