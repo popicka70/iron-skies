@@ -95,8 +95,16 @@ public sealed class GroundVehicleAndTrainTests
         Assert.False(tiger.IsActiveOn(new MissionDate(1940, 6, 15)));
         Assert.True(tiger.IsActiveOn(new MissionDate(1944, 6, 6)));
 
-        // Road vehicles default to empty ModelPath; all 13 train archetypes wire GLBs.
-        Assert.Equal(string.Empty, tiger.ModelPath);
+        // All 16 road vehicle archetypes and all 13 train archetypes wire authored GLBs.
+        GroundVehicleCatalog roadVehicles = GroundVehicleCatalog.LoadFromFile(RepoPath("game", "assets", "vehicles", "ground_vehicles.json"));
+        Assert.Equal(16, roadVehicles.Count);
+        for (int i = 0; i < roadVehicles.Count; i++)
+        {
+            VehicleArchetype a = roadVehicles.GetAt(i);
+            Assert.StartsWith("res://assets/vehicles/ground/", a.ModelPath, StringComparison.Ordinal);
+            Assert.EndsWith(".glb", a.ModelPath, StringComparison.Ordinal);
+        }
+        Assert.Equal("res://assets/vehicles/ground/tiger-i.glb", tiger.ModelPath);
         GroundVehicleCatalog trains = GroundVehicleCatalog.LoadFromFile(RepoPath("game", "assets", "vehicles", "trains.json"));
         Assert.Equal(13, trains.Count);
         for (int i = 0; i < trains.Count; i++)

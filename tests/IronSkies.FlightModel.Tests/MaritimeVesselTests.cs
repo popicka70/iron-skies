@@ -90,6 +90,7 @@ public class MaritimeVesselTests
             ("merchant-coaster-ii", "res://assets/vehicles/vessels/merchant-coaster-ii.glb", 42.0),
             ("merchant-coaster-hh", "res://assets/vehicles/vessels/merchant-coaster-hh.glb", 48.0),
             ("merchant-boat-uuu", "res://assets/vehicles/vessels/merchant-boat-uuu.glb", 36.0),
+            ("type-viic-uboat", "res://assets/vehicles/vessels/type-viic-uboat.glb", 67.1),
         ];
         foreach (var boat in merchantAndCraft)
         {

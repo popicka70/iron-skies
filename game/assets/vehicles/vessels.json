@@ -536,6 +536,7 @@
     {
       "id": "type-viic-uboat",
       "displayName": "Type VIIC U-Boat",
+      "modelPath": "res://assets/vehicles/vessels/type-viic-uboat.glb",
       "vesselClass": "Submarine",
       "faction": "Axis",
       "nation": "DE",
