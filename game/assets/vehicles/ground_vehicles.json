@@ -4,6 +4,7 @@
     {
       "id": "civ_sedan_1939",
       "name": "Period Touring Sedan",
+      "modelPath": "res://assets/vehicles/ground/civ-sedan-1939.glb",
       "domain": "Road",
       "category": "CivilianCar",
       "faction": "Neutral",
@@ -30,6 +31,7 @@
     {
       "id": "kubelwagen_82",
       "name": "Kuebelwagen Typ 82",
+      "modelPath": "res://assets/vehicles/ground/kubelwagen-82.glb",
       "domain": "Road",
       "category": "StaffCar",
       "faction": "Axis",
@@ -56,6 +58,7 @@
     {
       "id": "willys_mb",
       "name": "Willys MB 1/4-ton",
+      "modelPath": "res://assets/vehicles/ground/willys-mb.glb",
       "domain": "Road",
       "category": "StaffCar",
       "faction": "Allies",
@@ -82,6 +85,7 @@
     {
       "id": "opel_blitz_36",
       "name": "Opel Blitz 3.6-36S Cargo Truck",
+      "modelPath": "res://assets/vehicles/ground/opel-blitz-canopy.glb",
       "domain": "Road",
       "category": "UtilityTruck",
       "faction": "Axis",
@@ -108,6 +112,7 @@
     {
       "id": "cckw_353",
       "name": "GMC CCKW-353 2.5-ton Truck",
+      "modelPath": "res://assets/vehicles/ground/allied-cargo-truck.glb",
       "domain": "Road",
       "category": "UtilityTruck",
       "faction": "Allies",
@@ -134,6 +139,7 @@
     {
       "id": "opel_blitz_tanker",
       "name": "Opel Blitz Kfz.385 Fuel Tanker",
+      "modelPath": "res://assets/vehicles/ground/opel-blitz-tanker.glb",
       "domain": "Road",
       "category": "FuelTanker",
       "faction": "Axis",
@@ -169,6 +175,7 @@
     {
       "id": "bedford_bowser",
       "name": "Bedford QL Refueller Bowser",
+      "modelPath": "res://assets/vehicles/ground/bedford-bowser.glb",
       "domain": "Road",
       "category": "FuelTanker",
       "faction": "Allies",
@@ -204,6 +211,7 @@
     {
       "id": "sdkfz_7",
       "name": "Sd.Kfz. 7 8-ton Prime Mover",
+      "modelPath": "res://assets/vehicles/ground/sdkfz-7.glb",
       "domain": "Road",
       "category": "PrimeMover",
       "faction": "Axis",
@@ -239,6 +247,7 @@
     {
       "id": "sdkfz_251",
       "name": "Sd.Kfz. 251 Half-Track",
+      "modelPath": "res://assets/vehicles/ground/sdkfz-251.glb",
       "domain": "Road",
       "category": "HalfTrack",
       "faction": "Axis",
@@ -265,6 +274,7 @@
     {
       "id": "m3_halftrack",
       "name": "M3 Half-Track",
+      "modelPath": "res://assets/vehicles/ground/m3-halftrack.glb",
       "domain": "Road",
       "category": "HalfTrack",
       "faction": "Allies",
@@ -291,6 +301,7 @@
     {
       "id": "sdkfz_234",
       "name": "Sd.Kfz. 234/2 Puma Armored Car",
+      "modelPath": "res://assets/vehicles/ground/sdkfz-armored-car.glb",
       "domain": "Road",
       "category": "ArmoredCar",
       "faction": "Axis",
@@ -327,6 +338,7 @@
     {
       "id": "panzer_iv_h",
       "name": "Panzerkampfwagen IV Ausf. H",
+      "modelPath": "res://assets/vehicles/ground/panzer-iv-h.glb",
       "domain": "Road",
       "category": "MediumTank",
       "faction": "Axis",
@@ -363,6 +375,7 @@
     {
       "id": "sherman_m4",
       "name": "M4A3 Sherman",
+      "modelPath": "res://assets/vehicles/ground/sherman-m4.glb",
       "domain": "Road",
       "category": "MediumTank",
       "faction": "Allies",
@@ -399,6 +412,7 @@
     {
       "id": "tiger_i",
       "name": "Panzerkampfwagen VI Tiger I",
+      "modelPath": "res://assets/vehicles/ground/tiger-i.glb",
       "domain": "Road",
       "category": "HeavyTank",
       "faction": "Axis",
@@ -435,6 +449,7 @@
     {
       "id": "wirbelwind",
       "name": "Flakpanzer IV Wirbelwind",
+      "modelPath": "res://assets/vehicles/ground/wirbelwind.glb",
       "domain": "Road",
       "category": "Spaa",
       "faction": "Axis",
@@ -463,6 +478,7 @@
     {
       "id": "m16_mgmc",
       "name": "M16 Multiple Gun Motor Carriage",
+      "modelPath": "res://assets/vehicles/ground/m16-halftrack.glb",
       "domain": "Road",
       "category": "Spaa",
       "faction": "Allies",

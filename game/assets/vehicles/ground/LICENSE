@@ -1,0 +1,43 @@
+Iron Skies WW2 ground-vehicle 3D models (ADR-0015 + CC BY 4.0 adapted meshes)
+=============================================================================
+
+Copyright © 2026 Pavel Opička (GitHub: popicka70). All rights reserved for
+original project assets and colour-only PBR ground-vehicle material palettes.
+
+1. 100% original procedural ADR-0015 ground vehicles (Protected — LICENSE-ASSETS.md):
+   Built by `tools/blender/vehicles/build_ww2_ground_vehicles.py`:
+   - `kubelwagen-82.glb` (3.78 m, 1,264 tris): VW Type 82 Kübelwagen staff car.
+   - `opel-blitz-tanker.glb` (6.43 m, 2,828 tris): Kfz.385 aviation fuel tanker.
+   - `sdkfz-251.glb` (5.85 m, 1,972 tris): Sd.Kfz. 251 Hanomag armored half-track.
+   - `sdkfz-7.glb` (6.79 m, 2,148 tris): Sd.Kfz. 7 8-ton artillery prime mover.
+   - `panzer-iv-h.glb` (7.16 m, 2,040 tris): Panzerkampfwagen IV Ausf. H w/ Schürzen.
+   - `wirbelwind.glb` (6.05 m, 2,035 tris): Flakpanzer IV Wirbelwind w/ quad 20 mm Flak.
+   - `civ-sedan-1939.glb` (4.37 m, 992 tris): 1939 European fastback touring sedan.
+   - `willys-mb.glb` (3.44 m, 1,072 tris): Willys MB 1/4-ton utility car (replaces
+     excluded download).
+   - `bedford-bowser.glb` (6.11 m, 1,872 tris): RAF Bedford QL refueller bowser.
+   - `m3-halftrack.glb` (6.02 m, 1,552 tris): US M3 armored personnel half-track.
+   - `sherman-m4.glb` (6.34 m, 1,508 tris): US M4A3 Sherman medium tank.
+   - `tiger-i.glb` (8.11 m, 2,032 tris): Panzerkampfwagen VI Tiger I heavy tank.
+   Zero third-party meshes, ripped game assets, or external textures are used.
+
+2. Adapted CC BY 4.0 base meshes + Protected ADR-0015 colour-only PBR palettes
+   (adapted via `tools/blender/vehicles/adapt_ccby_ground.py`; all embedded
+   third-party textures, UVs, color attributes, and empty nodes stripped;
+   normalized to +X forward / +Y up / +Z right / Y=0 tyre/track contact in glTF;
+   per-part decimated):
+   - `opel-blitz-canopy.glb`: mesh adapted from "FREE WW2 Canopy Truck (Based on
+     Opel)" by Libau Media (robinmikart, Sketchfab
+     64b864efd81b4ddd8840bc547726402a) under Creative Commons Attribution 4.0
+     (CC BY 4.0).
+   - `allied-cargo-truck.glb`: mesh adapted from "Truck" by Chenchanchong
+     (Sketchfab 7e8be2e042ec4fad98c05c6ec5fe0b7e) under Creative Commons
+     Attribution 4.0 (CC BY 4.0).
+   - `sdkfz-armored-car.glb`: mesh adapted from "Sd.Kfz.251 (6-Rad)" by RavskyyE
+     (brzozaaa, Sketchfab 03b013369977418b96cc04f9391e66b6) under Creative
+     Commons Attribution 4.0 (CC BY 4.0).
+   - `m16-halftrack.glb`: mesh adapted from "M16 half-truck" by amanpatel9725
+     (Sketchfab be03389b481b461b9d3c84519995abb2) under Creative Commons
+     Attribution 4.0 (CC BY 4.0).
+   Original WW2 European ground-vehicle colour-only PBR palettes assigned during
+   adaptation are **Protected** (ADR-0015).

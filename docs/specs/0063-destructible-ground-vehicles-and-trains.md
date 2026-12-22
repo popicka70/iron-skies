@@ -1,7 +1,7 @@
 # 0063 — Destructible ground vehicles and articulated trains
 
 **Status:** active
-**Updated:** 2026-12-21
+**Updated:** 2026-12-22
 **Area:** vehicles, combat, world, rendering, net, art
 
 ## Goal
@@ -161,6 +161,7 @@ allocations.
 
 ## Changelog
 
+- 2026-12-22 — Authored 16 ground-vehicle GLBs, GLB `GroundVehicleRenderer` & promo video polish — Added 16 colour-only PBR GLBs under `game/assets/vehicles/ground/` (3.2 MB total; 4 forensically vetted CC BY 4.0 adaptations via `adapt_ccby_ground.py` + 12 original ADR-0015 procedural vehicles via `build_ww2_ground_vehicles.py`, logging 7 excluded downloads in `art/reference-models/README.md`), wired `modelPath` for all 16 `ground_vehicles.json` archetypes, added `GroundVehicleRenderer.ModelLoader.cs` (`SrgbToLinear()` vertex colours, `--globe` tangent frames, 3D wrecks up to `1200 m`), smoothed `TrainRenderer` coal-steam plume & sculpted `RailDamageVisual` track-cut craters, and regenerated 1080p60 showcase clips `02-railway-train-busting` and `03-ground-convoy-interdiction` (plus rolling train traffic clips `04`/`05`).
 - 2026-12-21 — Authored train GLBs, `--globe` framing & FR/EN live rail traffic — Added 10 colour-only PBR GLBs under `game/assets/vehicles/trains/` (2.61 MB total; 5 clean CC BY 4.0 adaptations via `adapt_ccby_trains.py` + 5 original ADR-0015 procedural rolling stock via `build_ww2_rolling_stock.py` replacing 4 excluded train downloads), wired `VehicleArchetype.ModelPath` across all 13 `trains.json` archetypes (incl. `shunter_steam`), added `IsParked` (zero-drift destructible station idling) & zero-alloc `LoopShuttle` turnaround in `TrainConsistSim`, built `TrainRenderer.ModelLoader.cs` + `--globe` tangent frames + `elevM + 0.62` railhead seating + idling steam wisps vs moving coal smoke, and wired real-time FR/EN moving + parked station train traffic in `Main.LivingWorld.Trains.cs` and showcase modes (`france-trains`, `england-trains`, `station-idling`).
 - 2026-12-21 — Wave 2 runtime-wiring — Wired `GroundVehicleSim`/`TrainConsistSim` + renderers into `Main.LivingWorld.cs` (detonation blast forwarding, `--living-world-test`) and replaced hardcoded `CarCount=20` in `EntityInterestScheduler` with live `TrainConsist.CarCount` lookup. Continental `ISRD`/`ISRN` `.pck` baking and GPU showcase captures remain deferred.
 - 2026-12-21 — impl — Implemented catalogs (with canonical kebab-case AAA/hazard IDs), engine-free solvers/simulators, procedural 3-LOD renderers, and unit tests.

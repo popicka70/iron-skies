@@ -143,27 +143,33 @@ public partial class Main : Node3D
                 }
 
                 TrainConsist consist = _trains.GetConsist(0);
-                int focusCar = Math.Min(2, consist.CarCount - 1);
-                Vec3 carEnu = consist.Cars[focusCar].WorldPosition;
-                if (_lwShowcasePrimaryTriggered)
-                {
-                    Vec3 locoEnu = consist.Cars[0].WorldPosition;
-                    carEnu = new Vec3(
-                        0.55 * locoEnu.X + 0.45 * carEnu.X,
-                        0.55 * locoEnu.Y + 0.45 * carEnu.Y,
-                        0.55 * locoEnu.Z + 0.45 * carEnu.Z);
-                }
+                Vec3 locoEnu = consist.Cars[0].WorldPosition;
+                int midCar = Math.Min(3, consist.CarCount - 1);
+                Vec3 midEnu = consist.Cars[midCar].WorldPosition;
+                double uPost = Math.Clamp((t - 6.4) / 4.2, 0.0, 1.0);
+                uPost = uPost * uPost * (3.0 - 2.0 * uPost); // smoothstep
 
-                desiredLook = SimBridge.ToGodot(carEnu, _renderOrigin) + Vector3.Up * 4.0f;
-                FocusTerrainOnShowcase(carEnu.X, carEnu.Y);
-                double pan = Math.Clamp(t / 16.0, 0.0, 1.0);
-                float eastOff = (float)(52.0 - pan * 92.0);
-                float southOff = 68.0f;
-                double camE = carEnu.X + eastOff;
-                double camN = carEnu.Y - southOff;
+                // Pre-strike: close low 3/4 tracking sweep showing BR 01 loco, armored gun car, and rolling stock.
+                // Post-strike: smoothly pull back and elevate so the track cut, derailed loco, and burning cars
+                // remain crisp above the blast dust instead of getting buried in smoke.
+                double locoWeight = 0.58 - 0.24 * uPost;
+                Vec3 focusEnu = new(
+                    locoWeight * locoEnu.X + (1.0 - locoWeight) * midEnu.X,
+                    locoWeight * locoEnu.Y + (1.0 - locoWeight) * midEnu.Y,
+                    locoWeight * locoEnu.Z + (1.0 - locoWeight) * midEnu.Z);
+                desiredLook = SimBridge.ToGodot(focusEnu, _renderOrigin) + Vector3.Up * (float)(3.2 + 2.2 * uPost);
+                FocusTerrainOnShowcase(focusEnu.X, focusEnu.Y);
+
+                double panPre = Math.Clamp(t / 6.8, 0.0, 1.0);
+                double panPost = Math.Clamp((t - 6.8) / 9.2, 0.0, 1.0);
+                double eastOff = (42.0 - panPre * 28.0) * (1.0 - uPost) + (12.0 - panPost * 56.0) * uPost;
+                double southOff = 44.0 + panPre * 8.0 + uPost * 42.0;
+                double camAlt = 19.0 + panPre * 4.0 + uPost * 31.0;
+                double camE = focusEnu.X + eastOff;
+                double camN = focusEnu.Y - southOff;
                 double g = _ground.HeightAt(camE, camN);
-                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, g + 32.0), _renderOrigin);
-                fov = 46.0f;
+                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, g + camAlt), _renderOrigin);
+                fov = (float)(44.0 + 3.0 * uPost);
                 break;
             }
             case "convoy-strike":
@@ -173,21 +179,27 @@ public partial class Main : Node3D
                     return false;
                 }
 
-                int midIdx = Math.Min(3, _groundVehicles.Count - 1);
-                Vec3 midEnu = _groundVehicles.GetVehicleRef(midIdx).WorldPosition;
-                desiredLook = SimBridge.ToGodot(midEnu, _renderOrigin) + Vector3.Up * 3.0f;
+                int idxA = Math.Min(3, _groundVehicles.Count - 1);
+                int idxB = Math.Min(4, _groundVehicles.Count - 1);
+                Vec3 pA = _groundVehicles.GetVehicleRef(idxA).WorldPosition;
+                Vec3 pB = _groundVehicles.GetVehicleRef(idxB).WorldPosition;
+                Vec3 midEnu = new(0.5 * (pA.X + pB.X), 0.5 * (pA.Y + pB.Y), 0.5 * (pA.Z + pB.Z));
+                desiredLook = SimBridge.ToGodot(midEnu, _renderOrigin) + Vector3.Up * 1.8f;
                 FocusTerrainOnShowcase(midEnu.X, midEnu.Y);
-                double pan = Math.Clamp(t / 16.0, 0.0, 1.0);
-                // High aerial gunship angle cleanly above Normandy poplar/bocage tree canopies.
-                double ahead = 56.0 - pan * 84.0;
-                const double toTheRight = 98.0;
+                double uPost = Math.Clamp((t - 5.8) / 3.2, 0.0, 1.0);
+                uPost = uPost * uPost * (3.0 - 2.0 * uPost);
+                double panPre = Math.Clamp(t / 6.5, 0.0, 1.0);
+                double panPost = Math.Clamp((t - 6.5) / 9.5, 0.0, 1.0);
+                double ahead = (42.0 - panPre * 28.0) * (1.0 - uPost) + (14.0 - panPost * 42.0) * uPost;
+                double toTheRight = 38.0 + panPre * 8.0 + uPost * 24.0;
+                double camAlt = 17.0 + panPre * 4.0 + uPost * 16.0;
                 double dirE = DeterministicMath.Cos(_lwShowcaseConvoyYawRad);
                 double dirN = DeterministicMath.Sin(_lwShowcaseConvoyYawRad);
                 double camE = midEnu.X + dirE * ahead + dirN * toTheRight;
                 double camN = midEnu.Y + dirN * ahead - dirE * toTheRight;
                 double g = _ground.HeightAt(camE, camN);
-                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, g + 58.0), _renderOrigin);
-                fov = 42.0f;
+                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, g + camAlt), _renderOrigin);
+                fov = (float)(40.0 + 3.0 * uPost);
                 break;
             }
             case "maritime-uboat":
@@ -198,26 +210,28 @@ public partial class Main : Node3D
                     return false;
                 }
 
-                MaritimeVesselSim focus = _lwShowcaseScenario == "destroyer-v-class" || _vessels.Count < 4
-                    ? _vessels[0]
-                    : _vessels[3];
-                Vec3 focusEnu = _lwShowcaseScenario == "destroyer-v-class"
-                    ? new Vec3(focus.EastM, focus.NorthM, 0.0)
-                    : new Vec3(
-                        0.52 * _vessels[0].EastM + 0.48 * _vessels[3].EastM,
-                        0.52 * _vessels[0].NorthM + 0.48 * _vessels[3].NorthM,
-                        0.0);
-                desiredLook = SimBridge.ToGodot(focusEnu, _renderOrigin) + Vector3.Up * 5.0f;
-                double drift = Math.Clamp(t / 18.0, 0.0, 1.0);
-                double camE = _lwShowcaseScenario == "destroyer-v-class"
-                    ? focusEnu.X + 76.0 - drift * 22.0
-                    : focusEnu.X + 78.0 - drift * 34.0;
-                double camN = _lwShowcaseScenario == "destroyer-v-class"
-                    ? focusEnu.Y - 68.0 + drift * 12.0
-                    : focusEnu.Y - 112.0 + drift * 18.0;
-                double camAlt = _lwShowcaseScenario == "destroyer-v-class" ? 26.0 : 42.0;
-                desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, camAlt), _renderOrigin);
-                fov = 48.0f;
+                if (_lwShowcaseScenario == "destroyer-v-class")
+                {
+                    MaritimeVesselSim focus = _vessels[0];
+                    Vec3 focusEnu = new(focus.EastM, focus.NorthM, 0.0);
+                    desiredLook = SimBridge.ToGodot(focusEnu, _renderOrigin) + Vector3.Up * 5.0f;
+                    double drift = Math.Clamp(t / 18.0, 0.0, 1.0);
+                    double camE = focusEnu.X + 76.0 - drift * 22.0;
+                    double camN = focusEnu.Y - 68.0 + drift * 12.0;
+                    desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, 26.0), _renderOrigin);
+                    fov = 48.0f;
+                }
+                else
+                {
+                    Vec3 focusEnu = new(_vessels[0].EastM + 6.0, _vessels[0].NorthM - 8.0, 0.0);
+                    desiredLook = SimBridge.ToGodot(focusEnu, _renderOrigin) + Vector3.Up * 8.0f;
+                    double drift = Math.Clamp(t / 18.0, 0.0, 1.0);
+                    double camE = focusEnu.X + 145.0 - drift * 80.0;
+                    double camN = focusEnu.Y - 175.0 - drift * 20.0;
+                    double camAlt = 56.0 + drift * 12.0;
+                    desiredPos = SimBridge.ToGodot(new Vec3(camE, camN, camAlt), _renderOrigin);
+                    fov = 46.0f;
+                }
                 break;
             }
             case "channel-traffic":
@@ -611,20 +625,20 @@ public partial class Main : Node3D
         {
             "br52_kriegslok",
             "tender_br52",
+            "armoured_gun_car_bp42",
             "boxcar_g10",
             "tanker_zas",
             "ammo_wagon_de",
             "flak_flatcar_20mm",
             "tanker_zas",
-            "boxcar_g10",
             "coach_drg",
             "flatbed_ssys",
             "boxcar_g10",
             "flak_flatcar_20mm",
         };
         int[] route = { 0, 1, 2 };
-        // Start locomotive ~85 m west of centre so at t = 5.5 s (18 m/s) the locomotive reaches the cut zone dead-centre.
-        _trains.SpawnConsist(801u, route, consistCars, 2115.0, 18.0, _heightmap, null, seed: 0x5449_0001UL);
+        // Start locomotive ~110 m west of centre so at t = 6.8 s (18 m/s) the locomotive reaches the cut zone dead-centre.
+        _trains.SpawnConsist(801u, route, consistCars, 2090.0, 18.0, _heightmap, null, seed: 0x5449_0001UL);
         GD.Print($"[living-world-showcase] staged 'train-busting' 12-car consist at E={cx:F0} N={cy:F0}");
     }
 
@@ -687,10 +701,11 @@ public partial class Main : Node3D
 
         var placements = new (uint Id, string Archetype, double OffE, double OffN, double HeadingRad)[]
         {
-            (901u, "oil-tanker", 0.0, 0.0, DeterministicMath.Pi * 0.5),
-            (902u, "freighter", -95.0, -28.0, DeterministicMath.Pi * 0.5),
-            (903u, "vorpostenboot", 75.0, -35.0, DeterministicMath.Pi * 0.5),
-            (904u, "type-viic-uboat", 55.0, 36.0, DeterministicMath.Pi * 0.48),
+            (901u, "freighter", -12.0, 10.0, DeterministicMath.Pi * 0.5),
+            (902u, "coastal-steamer", -168.0, 62.0, DeterministicMath.Pi * 0.5),
+            (903u, "merchant-coaster-hh", 82.0, 58.0, DeterministicMath.Pi * 0.5),
+            (904u, "type-viic-uboat", 92.0, -34.0, DeterministicMath.Pi * 0.46),
+            (905u, "destroyer", -64.0, -56.0, DeterministicMath.Pi * 0.5),
         };
 
         foreach (var p in placements)
@@ -702,14 +717,17 @@ public partial class Main : Node3D
             }
         }
 
-        // Prime initial wakes and hydrostatics immediately over deep Channel water.
+        // Prime initial wakes and hydrostatics immediately over deep Channel water (12 s convoy warmup).
         var deepWater = new DeepChannelShowcaseWater(surfaceM: 0.0);
-        var cruise = new MaritimeControlInput(Throttle: 0.72, Rudder: 0.0);
+        var merchantCruise = new MaritimeControlInput(Throttle: 0.80, Rudder: 0.0);
+        var uboatCruise = new MaritimeControlInput(Throttle: 0.55, Rudder: 0.0);
+        var escortCruise = new MaritimeControlInput(Throttle: 0.34, Rudder: 0.0);
         for (int i = 0; i < _vessels.Count; i++)
         {
-            for (int k = 0; k < 4; k++)
+            MaritimeControlInput cmd = i == 3 ? uboatCruise : (i == 4 ? escortCruise : merchantCruise);
+            for (int k = 0; k < 24; k++)
             {
-                _vessels[i].Step(in cruise, deepWater, _weatherPreset, 0.25);
+                _vessels[i].Step(in cmd, deepWater, _weatherPreset, 0.5);
             }
         }
 
@@ -840,93 +858,100 @@ public partial class Main : Node3D
             case "maritime-uboat":
             {
                 var deepWater = new DeepChannelShowcaseWater(surfaceM: 0.0);
-                // Keep all vessels advancing across open Channel water in the showcase.
-                if (_vessels.Count >= 4)
+                // Keep all 5 GLB vessels advancing across open Channel water in the showcase.
+                if (_vessels.Count >= 5)
                 {
-                    if (!_lwShowcaseSubAlerted && _lwShowcaseElapsedSec >= 1.8)
+                    if (!_lwShowcaseSubAlerted && _lwShowcaseElapsedSec >= 3.2)
                     {
                         _lwShowcaseSubAlerted = true;
                         GD.Print("[living-world-showcase] Type VIIC U-boat spotted aircraft -> CRASH DIVE");
                     }
 
-                    var surfaceCmd = new MaritimeControlInput(Throttle: 0.72, Rudder: 0.0);
+                    var merchantCmd = new MaritimeControlInput(Throttle: 0.80, Rudder: 0.0);
+                    var escortCmd = new MaritimeControlInput(Throttle: 0.34, Rudder: 0.0);
                     var diveCmd = new MaritimeControlInput(
-                        Throttle: 0.85, Rudder: 0.08, HostileAircraftAlert: _lwShowcaseSubAlerted, RequestDive: _lwShowcaseSubAlerted);
+                        Throttle: 0.55, Rudder: _lwShowcaseSubAlerted ? 0.06 : 0.0, HostileAircraftAlert: _lwShowcaseSubAlerted, RequestDive: _lwShowcaseSubAlerted);
                     for (int i = 0; i < _vessels.Count; i++)
                     {
                         if (i == 3)
                         {
                             _vessels[i].Step(in diveCmd, deepWater, _weatherPreset, dt);
                         }
+                        else if (i == 4)
+                        {
+                            _vessels[i].Step(in escortCmd, deepWater, _weatherPreset, dt);
+                        }
                         else
                         {
-                            _vessels[i].Step(in surfaceCmd, deepWater, _weatherPreset, dt);
+                            _vessels[i].Step(in merchantCmd, deepWater, _weatherPreset, dt);
                         }
                     }
 
-                    // Trigger crisp anti-shipping hit + progressive listing/sinking at t = 6.2 s (synced to aircraft overflight).
+                    // Primary anti-shipping strike at t = 6.2 s: non-catastrophic hit so freighter lists & burns visibly.
                     if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 6.2)
                     {
                         _lwShowcasePrimaryTriggered = true;
-                        MaritimeVesselSim tanker = _vessels[0];
-                        var shock = new MaritimeBlastShock(
-                            new Vec3(tanker.EastM, tanker.NorthM, 0.0), 450.0, 90.0, ExplosiveFillerKind.RdxCompB, ImpactMediumKind.Water);
-                        tanker.ApplyUnderwaterShock(in shock);
-                        var bomb = new MaritimeProjectileHit(
-                            VesselHitZone.Midships, VesselWeaponKind.SkipBomb, 250.0, 12000.0, 800.0, 40.0, IsIncendiary: true, IsWaterline: true);
-                        tanker.ApplyProjectileHit(in bomb);
-                        tanker.ApplyProjectileHit(in bomb);
+                        MaritimeVesselSim freighter = _vessels[0];
+                        var rocket = new MaritimeProjectileHit(
+                            VesselHitZone.Midships, VesselWeaponKind.Rocket, 80.0, 110.0, 45.0, 26.0, IsIncendiary: true, IsWaterline: true, SideSign: 1.0);
+                        freighter.ApplyProjectileHit(in rocket);
+                        // Moderate near-miss water splash offset off starboard beam + compact deck incendiary burst on hull.
                         _detonationFx?.EnqueueEvent(new DetonationEvent(
-                            new Vec3(tanker.EastM, tanker.NorthM, 0.5),
-                            38.0, 450.0, WarheadClass.MediumCapacity, ExplosiveFillerKind.RdxCompB, ImpactMediumKind.Water), isEcef: false);
+                            new Vec3(freighter.EastM + 26.0, freighter.NorthM - 22.0, 0.5),
+                            14.0, 60.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Aluminized, ImpactMediumKind.Water), isEcef: false);
                         _detonationFx?.EnqueueEvent(new DetonationEvent(
-                            new Vec3(tanker.EastM + 18.0, tanker.NorthM + 6.0, 1.0),
-                            26.0, 220.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Aluminized, ImpactMediumKind.Water), isEcef: false);
+                            new Vec3(freighter.EastM, freighter.NorthM, 2.0),
+                            14.0, 55.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.ConcreteTarmac, FuelMassKg: 140.0), isEcef: false);
                     }
 
-                    if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 8.4)
+                    // Secondary bow strike at t = 12.0 s: progressive bow-down sinking across t = 12..18 s while staying visible.
+                    if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 12.0)
                     {
                         _lwShowcaseSecondaryTriggered = true;
-                        MaritimeVesselSim tanker = _vessels[0];
+                        MaritimeVesselSim freighter = _vessels[0];
+                        var bowHit = new MaritimeProjectileHit(
+                            VesselHitZone.Bow, VesselWeaponKind.DirectBomb, 120.0, 240.0, 160.0, 28.0, IsIncendiary: true, IsWaterline: true, SideSign: 1.0);
+                        freighter.ApplyProjectileHit(in bowHit);
                         _detonationFx?.EnqueueEvent(new DetonationEvent(
-                            new Vec3(tanker.EastM - 8.0, tanker.NorthM + 4.0, 2.0),
-                            32.0, 340.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.Water, FuelMassKg: 420.0), isEcef: false);
+                            new Vec3(freighter.EastM - 6.0, freighter.NorthM + 3.0, 2.5),
+                            16.0, 75.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.ConcreteTarmac, FuelMassKg: 180.0), isEcef: false);
                     }
                 }
                 break;
             }
             case "train-busting":
             {
-                if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 5.5 && _trains is not null && _trains.Count > 0 && _railGraph is not null && _railState is not null)
+                if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 6.8 && _trains is not null && _trains.Count > 0 && _railGraph is not null && _railState is not null)
                 {
                     _lwShowcasePrimaryTriggered = true;
                     TrainConsist consist = _trains.GetConsist(0);
                     Vec3 locoPos = consist.Cars[0].WorldPosition;
-                    Vec3 tankPos = consist.CarCount > 3 ? consist.Cars[3].WorldPosition : locoPos;
-                    _railState.ApplyBlast(_railGraph, locoPos.X + 18.0, locoPos.Y, 28.0, (uint)_tick);
-                    _trains.ApplyBlast(locoPos, 38.0, 400.0, _heightmap);
-                    _trains.ApplyBlast(tankPos, 32.0, 260.0, _heightmap);
+                    Vec3 tankPos = consist.CarCount > 4 ? consist.Cars[4].WorldPosition : locoPos;
+                    Vec3 cutPos = new(locoPos.X + 16.0, locoPos.Y, locoPos.Z);
+                    _railState.ApplyBlast(_railGraph, cutPos.X, cutPos.Y, 12.0, (uint)_tick);
+                    _trains.ApplyBlast(locoPos, 32.0, 400.0, _heightmap);
+                    _trains.ApplyBlast(tankPos, 24.0, 260.0, _heightmap);
                     _detonationFx?.EnqueueEvent(new DetonationEvent(
-                        locoPos, 28.0, 260.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.SoilGrass), isEcef: false);
+                        cutPos, 12.0, 50.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.SoilGrass), isEcef: false);
                     _detonationFx?.EnqueueEvent(new DetonationEvent(
-                        tankPos, 34.0, 320.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.SoilGrass, FuelMassKg: 420.0), isEcef: false);
+                        tankPos, 14.0, 65.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.SoilGrass, FuelMassKg: 90.0), isEcef: false);
                     GD.Print($"[living-world-showcase] train track cut & blast at E={locoPos.X:F0} N={locoPos.Y:F0}");
                 }
-                if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 7.2 && _trains is not null && _trains.Count > 0)
+                if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 8.6 && _trains is not null && _trains.Count > 0)
                 {
                     _lwShowcaseSecondaryTriggered = true;
                     TrainConsist consist = _trains.GetConsist(0);
-                    Vec3 ammoPos = consist.CarCount > 4 ? consist.Cars[4].WorldPosition : consist.Cars[0].WorldPosition;
-                    _trains.ApplyBlast(ammoPos, 30.0, 320.0, _heightmap);
+                    Vec3 ammoPos = consist.CarCount > 5 ? consist.Cars[5].WorldPosition : consist.Cars[0].WorldPosition;
+                    _trains.ApplyBlast(ammoPos, 24.0, 320.0, _heightmap);
                     _detonationFx?.EnqueueEvent(new DetonationEvent(
-                        ammoPos, 36.0, 380.0, WarheadClass.MediumCapacity, ExplosiveFillerKind.RdxCompB, ImpactMediumKind.SoilGrass), isEcef: false);
+                        ammoPos, 15.0, 75.0, WarheadClass.MediumCapacity, ExplosiveFillerKind.RdxCompB, ImpactMediumKind.SoilGrass), isEcef: false);
                     GD.Print($"[living-world-showcase] train ammo wagon secondary blast at E={ammoPos.X:F0} N={ammoPos.Y:F0}");
                 }
                 break;
             }
             case "convoy-strike":
             {
-                if (!_lwShowcaseConvoyAlerted && _lwShowcaseElapsedSec >= 2.0 && _groundVehicles is not null && _groundVehicles.Count > 0)
+                if (!_lwShowcaseConvoyAlerted && _lwShowcaseElapsedSec >= 3.2 && _groundVehicles is not null && _groundVehicles.Count > 0)
                 {
                     _lwShowcaseConvoyAlerted = true;
                     for (int i = 0; i < _groundVehicles.Count; i++)
@@ -935,22 +960,22 @@ public partial class Main : Node3D
                     }
                     GD.Print("[living-world-showcase] convoy alerted -> scattering onto verges");
                 }
-                if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 6.2 && _groundVehicles is not null && _groundVehicles.Count > 3)
+                if (!_lwShowcasePrimaryTriggered && _lwShowcaseElapsedSec >= 6.6 && _groundVehicles is not null && _groundVehicles.Count > 3)
                 {
                     _lwShowcasePrimaryTriggered = true;
                     Vec3 tankerPos = _groundVehicles.GetVehicleRef(3).WorldPosition;
                     _groundVehicles.ApplyBlast(tankerPos, 34.0, 280.0);
                     _detonationFx?.EnqueueEvent(new DetonationEvent(
-                        tankerPos, 30.0, 280.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.ConcreteTarmac, FuelMassKg: 360.0), isEcef: false);
+                        tankerPos, 18.0, 120.0, WarheadClass.IncendiaryOil, ExplosiveFillerKind.HydrocarbonFuel, ImpactMediumKind.ConcreteTarmac, FuelMassKg: 180.0), isEcef: false);
                     GD.Print($"[living-world-showcase] convoy tanker struck at E={tankerPos.X:F0} N={tankerPos.Y:F0}");
                 }
-                if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 7.4 && _groundVehicles is not null && _groundVehicles.Count > 6)
+                if (!_lwShowcaseSecondaryTriggered && _lwShowcaseElapsedSec >= 8.0 && _groundVehicles is not null && _groundVehicles.Count > 6)
                 {
                     _lwShowcaseSecondaryTriggered = true;
                     Vec3 truckPos = _groundVehicles.GetVehicleRef(6).WorldPosition;
                     _groundVehicles.ApplyBlast(truckPos, 28.0, 220.0);
                     _detonationFx?.EnqueueEvent(new DetonationEvent(
-                        truckPos, 24.0, 200.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.ConcreteTarmac), isEcef: false);
+                        truckPos, 15.0, 95.0, WarheadClass.GeneralPurpose, ExplosiveFillerKind.Tnt, ImpactMediumKind.ConcreteTarmac), isEcef: false);
                     GD.Print($"[living-world-showcase] convoy second vehicle struck at E={truckPos.X:F0} N={truckPos.Y:F0}");
                 }
                 break;

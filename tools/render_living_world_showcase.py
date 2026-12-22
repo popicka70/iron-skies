@@ -32,6 +32,7 @@ class ShowcaseClip:
     title: str
     seconds: int
     extra_args: tuple[str, ...]
+    thumb_at: float | None = None
 
 
 CLIPS: tuple[ShowcaseClip, ...] = (
@@ -65,10 +66,10 @@ CLIPS: tuple[ShowcaseClip, ...] = (
         slug="02-railway-train-busting",
         title="Articulated Steam Train Interdiction & Derailment (Specs 0062-0063 / ADRs 0032-0033)",
         seconds=16,
+        thumb_at=4.2,
         extra_args=(
             "--theatre", "europe-1944",
             "--aircraft", "mosquito-fb6",
-            "--loadout", "2x500lb+4x500lb-bay",
             "--weather", "clear-summer",
             "--bandits", "0",
             "--wingmen", "0",
@@ -78,7 +79,6 @@ CLIPS: tuple[ShowcaseClip, ...] = (
             "--heading", "0",
             "--sun-elevation", "21",
             "--camera", "chase",
-            "--release-at", "2.0",
             "--living-world-showcase", "train-busting",
         ),
     ),
@@ -87,6 +87,7 @@ CLIPS: tuple[ShowcaseClip, ...] = (
         slug="03-ground-convoy-interdiction",
         title="Mixed WW2 Road Convoy Attack & Scatter (Spec 0063 / ADR-0033)",
         seconds=16,
+        thumb_at=1.2,
         extra_args=(
             "--theatre", "europe-1944",
             "--aircraft", "p47d-25",
@@ -108,10 +109,10 @@ CLIPS: tuple[ShowcaseClip, ...] = (
         slug="04-maritime-convoy-and-uboat",
         title="Coastal Convoy Strike & Type VIIC U-Boat Crash Dive (Spec 0064 / ADR-0034)",
         seconds=18,
+        thumb_at=3.8,
         extra_args=(
             "--theatre", "europe-1944",
             "--aircraft", "mosquito-fb6",
-            "--loadout", "2x500lb+4x500lb-bay",
             "--weather", "breezy",
             "--bandits", "0",
             "--wingmen", "0",
@@ -121,7 +122,6 @@ CLIPS: tuple[ShowcaseClip, ...] = (
             "--heading", "0",
             "--sun-elevation", "20",
             "--camera", "chase",
-            "--release-at", "2.0",
             "--living-world-showcase", "maritime-uboat",
         ),
     ),
@@ -218,6 +218,23 @@ def probe_mp4(mp4: Path) -> dict:
     }
 
 
+def make_thumbnail(mp4: Path, out_jpg: Path, at_sec: float) -> None:
+    out_jpg.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-ss", f"{max(0.0, at_sec):.2f}",
+            "-i", str(mp4),
+            "-frames:v", "1",
+            "-update", "1",
+            "-vf", "scale=1280:720:flags=lanczos",
+            "-q:v", "2",
+            str(out_jpg),
+        ],
+        check=True,
+    )
+
+
 def make_contact_sheet(mp4: Path, out_jpg: Path, duration: float) -> None:
     out_jpg.parent.mkdir(parents=True, exist_ok=True)
     # 4x2 grid of 296x168 tiles => <= 1200 px wide JPEG (<= 1200 px inspection rule).
@@ -268,6 +285,9 @@ def render_clip(clip: ShowcaseClip, out_dir: Path, resolution: str, fps: int, ca
         return False
 
     info = probe_mp4(mp4)
+    if clip.thumb_at is not None:
+        hero_ts = min(clip.thumb_at, max(0.0, info["duration"] - 0.25))
+        make_thumbnail(mp4, thumb, hero_ts)
     make_contact_sheet(mp4, sheet, info["duration"])
     print(
         f"OK [{clip.index}] {mp4.name}: {info['width']}x{info['height']} {info['fps']} "

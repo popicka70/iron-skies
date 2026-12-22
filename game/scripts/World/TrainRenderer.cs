@@ -49,7 +49,7 @@ public sealed partial class TrainRenderer : Node3D
         public Color Tint;
     }
 
-    private const int MaxSmokePuffs = 768;
+    private const int MaxSmokePuffs = 1536;
     private readonly SmokePuff[] _smokePuffs = new SmokePuff[MaxSmokePuffs];
     private int _smokeCursor;
     private float _smokeEmitAccum;
@@ -81,6 +81,7 @@ public sealed partial class TrainRenderer : Node3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
             AlbedoTexture = BuildSoftSmokeTexture(),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
@@ -146,16 +147,16 @@ public sealed partial class TrainRenderer : Node3D
                 out Vector3 wp, out Vector3 evEast, out Vector3 evNorth, out Vector3 evUp);
             Vector3 fwd = (evEast * (float)ev.ForwardDir.X + evNorth * (float)ev.ForwardDir.Y).Normalized();
             Vector3 side = fwd.Cross(evUp).Normalized();
-            for (int k = 0; k < 16; k++)
+            for (int k = 0; k < 14; k++)
             {
-                Vector3 puffVel = fwd * ((k - 8) * 0.9f) + evUp * (6.5f + k * 0.85f) + side * ((k % 3 - 1) * 1.1f);
+                Vector3 puffVel = fwd * ((k - 7) * 0.7f) + evUp * (5.5f + k * 0.65f) + side * ((k % 3 - 1) * 0.9f);
                 SpawnSmokePuff(
-                    wp + fwd * (k * 0.55f),
+                    wp + fwd * (k * 0.45f),
                     puffVel,
-                    life: 5.0f,
-                    startScale: 5.0f,
-                    endScale: 22.0f,
-                    new Color(0.95f, 0.96f, 0.98f, 0.85f));
+                    life: 4.2f,
+                    startScale: 3.2f,
+                    endScale: 13.5f,
+                    new Color(0.92f, 0.93f, 0.96f, 0.58f));
             }
             OnSteamPlume?.Invoke(wp, fwd, (float)ev.SteamPressureRatio);
         }
@@ -229,27 +230,30 @@ public sealed partial class TrainRenderer : Node3D
                     {
                         if (emitSmoke)
                         {
+                            // Gentle chuff modulation blended continuously (no binary light/dark bead jumps).
                             float chuff = 0.5f + 0.5f * MathF.Sin((float)consist.ChuffPhaseRad);
                             float emitDist = (float)consist.SpeedMs * emitDt;
-                            // Emit 3 staggered overlapping puffs across the full emitDt displacement for a continuous plume.
-                            for (int sub = 0; sub < 3; sub++)
+                            const int SubSteps = 4;
+                            for (int sub = 0; sub < SubSteps; sub++)
                             {
-                                float frac = sub * 0.33f; // 0.0f, 0.33f, 0.66f
-                                float jx = ((_smokeCursor * 37) % 100) * 0.01f - 0.5f;
-                                float jz = ((_smokeCursor * 53) % 100) * 0.01f - 0.5f;
-                                Vector3 trailVel = -locoFwd * (2.6f + chuff * 1.8f)
-                                    + upAxis * (4.4f + chuff * 2.2f + MathF.Abs(jz) * 0.9f)
-                                    + locoRight * (jx * 1.1f);
-                                // Low-alpha coal-grey smoke alternating with translucent warm steam chuffs so overlaps blend seamlessly.
-                                Color plumeCol = chuff > 0.58f
-                                    ? new Color(0.62f, 0.60f, 0.57f, 0.20f)
-                                    : new Color(0.28f, 0.27f, 0.26f, 0.26f);
+                                float frac = sub / (float)SubSteps;
+                                float jx = (((_smokeCursor * 37 + sub * 17) % 100) * 0.01f) - 0.5f;
+                                float jz = (((_smokeCursor * 53 + sub * 23) % 100) * 0.01f) - 0.5f;
+                                // Exhaust exits with upward chimney blast + slight forward slipstream carry,
+                                // then bends smoothly into a low trailing ribbon via drag in UpdateSmokePuffs.
+                                Vector3 trailVel = locoFwd * (1.2f + jx * 0.5f)
+                                    + upAxis * (3.1f + chuff * 0.65f + MathF.Abs(jz) * 0.45f)
+                                    + locoRight * (0.45f + jz * 0.75f);
+                                float shade = Mathf.Lerp(0.36f, 0.54f, chuff * 0.75f + MathF.Abs(jx) * 0.25f);
+                                float alpha = Mathf.Lerp(0.15f, 0.11f, chuff);
+                                Color plumeCol = new(shade, shade * 0.99f, shade * 0.97f, alpha);
                                 SpawnSmokePuff(
-                                    stackPos - locoFwd * (emitDist * frac) + trailVel * (emitDt * frac) + locoRight * (jx * 0.45f) + upAxis * 0.25f,
+                                    stackPos - locoFwd * (emitDist * frac) + trailVel * (emitDt * frac)
+                                        + locoRight * (jz * 0.22f) + upAxis * (0.12f + MathF.Abs(jx) * 0.15f),
                                     trailVel,
-                                    life: 6.4f,
-                                    startScale: 2.6f + chuff * 0.7f,
-                                    endScale: 13.5f + chuff * 3.5f,
+                                    life: 4.8f + chuff * 0.6f,
+                                    startScale: 1.75f + chuff * 0.25f,
+                                    endScale: 8.8f + chuff * 1.4f,
                                     plumeCol);
                             }
                         }
@@ -260,16 +264,16 @@ public sealed partial class TrainRenderer : Node3D
                     {
                         float jx = ((_smokeCursor * 29) % 100) * 0.01f - 0.5f;
                         float jz = ((_smokeCursor * 43) % 100) * 0.01f - 0.5f;
-                        Vector3 wispVel = upAxis * (2.1f + MathF.Abs(jz) * 0.7f)
-                            + locoFwd * (jx * 0.4f)
-                            + locoRight * (jz * 0.4f);
+                        Vector3 wispVel = upAxis * (2.2f + MathF.Abs(jz) * 0.6f)
+                            + locoFwd * (jx * 0.35f)
+                            + locoRight * (jz * 0.35f);
                         SpawnSmokePuff(
                             stackPos + upAxis * 0.15f,
                             wispVel,
-                            life: 4.8f,
+                            life: 4.6f,
                             startScale: 0.85f,
-                            endScale: 4.4f,
-                            new Color(0.94f, 0.95f, 0.97f, 0.34f));
+                            endScale: 4.2f,
+                            new Color(0.88f, 0.90f, 0.93f, 0.30f));
 
                         if (emitValveHiss)
                         {
@@ -277,22 +281,24 @@ public sealed partial class TrainRenderer : Node3D
                             SpawnSmokePuff(
                                 domePos,
                                 upAxis * 1.7f + locoRight * (0.35f + jx * 0.3f),
-                                life: 2.8f,
+                                life: 2.6f,
                                 startScale: 0.55f,
-                                endScale: 2.6f,
-                                new Color(0.97f, 0.98f, 1.0f, 0.28f));
+                                endScale: 2.4f,
+                                new Color(0.92f, 0.94f, 0.97f, 0.26f));
                         }
                     }
                 }
-                else if (emitSmoke && car.Damage.Stage == VehicleDamageStage.Burning && dist <= SmokeEmissionMaxDistM)
+                else if (emitSmoke && (_smokePulseCount % 2 == 0) && car.Damage.Stage == VehicleDamageStage.Burning && dist <= SmokeEmissionMaxDistM)
                 {
+                    float jx = ((_smokeCursor * 41) % 100) * 0.01f - 0.5f;
+                    float jz = ((_smokeCursor * 59) % 100) * 0.01f - 0.5f;
                     SpawnSmokePuff(
-                        pos + upAxis * 3.2f,
-                        eastAxis * 1.8f + upAxis * 5.8f + northAxis * 0.8f,
-                        life: 6.5f,
-                        startScale: 4.4f,
-                        endScale: 20.0f,
-                        new Color(0.11f, 0.09f, 0.08f, 0.82f));
+                        pos + upAxis * 2.8f + eastAxis * (jx * 1.2f) + northAxis * (jz * 1.2f),
+                        eastAxis * (1.8f + jx * 0.8f) + upAxis * (5.2f + MathF.Abs(jz) * 1.2f) + northAxis * (1.1f + jz * 0.6f),
+                        life: 5.2f,
+                        startScale: 2.2f,
+                        endScale: 10.5f,
+                        new Color(0.14f, 0.12f, 0.11f, 0.36f));
                 }
 
                 bool usedModel = false;
@@ -369,7 +375,7 @@ public sealed partial class TrainRenderer : Node3D
 
     internal static ImageTexture BuildSoftSmokeTexture()
     {
-        const int Size = 32;
+        const int Size = 64;
         byte[] pixels = new byte[Size * Size * 4];
         float invHalf = 2.0f / (Size - 1);
         for (int y = 0; y < Size; y++)
@@ -379,7 +385,14 @@ public sealed partial class TrainRenderer : Node3D
             {
                 float dx = x * invHalf - 1.0f;
                 float r2 = dx * dx + dy * dy;
-                float a = MathF.Pow(MathF.Max(0.0f, 1.0f - r2), 1.55f);
+                float env = r2 >= 1.0f ? 0.0f : MathF.Exp(-2.9f * r2) * MathF.Pow(1.0f - r2, 1.35f);
+                // Soft organic wispy cloud density so overlapping billboards blend into a continuous plume.
+                float ang = MathF.Atan2(dy, dx);
+                float r = MathF.Sqrt(r2);
+                float wisp = 0.78f
+                    + 0.14f * MathF.Sin(dx * 5.2f + dy * 3.7f) * MathF.Cos(dy * 4.9f - dx * 2.8f)
+                    + 0.08f * MathF.Cos(ang * 3.0f + r * 4.5f);
+                float a = Math.Clamp(env * wisp, 0.0f, 1.0f);
                 int idx = (y * Size + x) * 4;
                 pixels[idx + 0] = 255;
                 pixels[idx + 1] = 255;
@@ -410,6 +423,7 @@ public sealed partial class TrainRenderer : Node3D
     private void UpdateSmokePuffs(float dt)
     {
         if (_smokeMm is null) return;
+        float drag = MathF.Exp(-0.42f * dt);
         int visible = 0;
         for (int i = 0; i < MaxSmokePuffs; i++)
         {
@@ -422,9 +436,12 @@ public sealed partial class TrainRenderer : Node3D
                 continue;
             }
             p.Pos += p.Vel * dt;
+            p.Vel *= drag;
             float u = p.Age / p.Life;
-            float s = Mathf.Lerp(p.StartScale, p.EndScale, u);
-            float alpha = p.Tint.A * (1.0f - u * u);
+            float s = Mathf.Lerp(p.StartScale, p.EndScale, MathF.Pow(u, 0.78f));
+            float fadeIn = Math.Clamp(u / 0.08f, 0.0f, 1.0f);
+            float fadeOut = MathF.Pow(MathF.Max(0.0f, 1.0f - u), 1.45f);
+            float alpha = p.Tint.A * fadeIn * fadeOut;
             _smokeMm.SetInstanceTransform(visible, new Transform3D(Basis.Identity.Scaled(new Vector3(s, s, s)), p.Pos));
             _smokeMm.SetInstanceColor(visible, new Color(p.Tint.R, p.Tint.G, p.Tint.B, alpha));
             visible++;
