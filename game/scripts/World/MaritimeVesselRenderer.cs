@@ -48,8 +48,8 @@ public sealed partial class MaritimeVesselRenderer : Node3D
         GlobalTransform = Transform3D.Identity;
 
         var sharedBounds = new Aabb(
-            new Vector3(-80000.0f, -4000.0f, -80000.0f),
-            new Vector3(160000.0f, 8000.0f, 160000.0f));
+            new Vector3(-96000.0f, -4000.0f, -96000.0f),
+            new Vector3(192000.0f, 8000.0f, 192000.0f));
         _sharedBounds = sharedBounds;
         var hullMaterial = CreateHullMaterial();
 
@@ -136,6 +136,34 @@ public sealed partial class MaritimeVesselRenderer : Node3D
         AddChild(_oilNode);
 
         _initialized = true;
+    }
+
+    /// <summary>
+    /// Prewarms authored GLB <see cref="MultiMeshInstance3D"/> batches before flight
+    /// (e.g. before <c>Main.CompactHeapForFlight()</c>) to eliminate mid-flight load hitches.
+    /// </summary>
+    public int PrewarmModelBatches(IEnumerable<string> modelPaths)
+    {
+        if (!_initialized || modelPaths is null)
+        {
+            return 0;
+        }
+
+        int warmed = 0;
+        foreach (string path in modelPaths)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                continue;
+            }
+
+            if (GetOrCreateModelBatch(path) is not null)
+            {
+                warmed++;
+            }
+        }
+
+        return warmed;
     }
 
     /// <summary>

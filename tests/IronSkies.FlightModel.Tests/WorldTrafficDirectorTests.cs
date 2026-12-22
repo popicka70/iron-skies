@@ -307,7 +307,7 @@ public sealed class WorldTrafficDirectorTests
         MaritimeBerthCatalog berths = MaritimeBerthCatalog.LoadJson(berthsPath);
         MaritimeVesselCatalog vessels = MaritimeVesselCatalog.LoadFromFile(vesselsPath);
         Assert.Equal(0, MaritimeBerthCatalog.Empty.Count);
-        Assert.InRange(berths.Count, 40, 50);
+        Assert.True(berths.Count >= 250, $"Expected >= 250 continental berths, got {berths.Count}");
 
         var dDay = new MissionDate(1944, 6, 6);
         var postVe = new MissionDate(1945, 6, 1);
