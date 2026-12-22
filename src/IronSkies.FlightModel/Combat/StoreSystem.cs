@@ -825,7 +825,9 @@ public sealed partial class StoreSystem
             frame.TryWorldToHorizontal(contact, out eastM, out northM);
         }
 
-        if (ground is ISurfaceMaterialQuery matQuery)
+        // With a combat frame the point above is a map coordinate, but the ground may expect the
+        // aircraft's local frame, so only an unframed ground can classify it.
+        if (frame is null && ground is ISurfaceMaterialQuery matQuery)
         {
             GroundSurfaceKind surface = matQuery.SurfaceAt(eastM, northM).Kind;
             switch (surface)

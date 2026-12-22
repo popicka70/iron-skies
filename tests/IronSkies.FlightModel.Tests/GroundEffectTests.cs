@@ -223,8 +223,9 @@ public class GroundEffectTests
     {
         // Zero strength keeps the corrected ground-contact trajectory followed by a low pass.
         // The airborne-only compatibility goldens are unchanged by the gear revision.
-        // Re-recorded for ADR-0018 (inertial translational integration).
-        const ulong Golden = 11368458901723825054;
+        // Re-recorded for ADR-0018 (inertial translational integration) and for the spec 0069
+        // standstill tyre hold, which changes only the first metres of the ground roll.
+        const ulong Golden = 14857729914524185705;
 
         static ulong Run()
         {

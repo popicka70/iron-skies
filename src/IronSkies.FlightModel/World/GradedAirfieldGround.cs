@@ -13,10 +13,14 @@ namespace IronSkies.FlightModel.World;
 /// </summary>
 public sealed class GradedAirfieldGround : IGroundSurface, ISurfaceMaterialQuery
 {
+    /// <summary>Mown landing-ground margin around every strip; open farmland starts beyond it.</summary>
+    public const double MownAirfieldMarginMeters = 180.0;
+
     private readonly IGroundSurface _terrain;
     private readonly AirfieldPlacementSpec[] _airfields;
     private readonly AirfieldSpatialIndex _spatialIndex;
     private readonly RunwayGradeProfile?[][] _grades;
+    private readonly GroundSurfaceKind[][] _surfaceKinds;
     private readonly double _groundOffset;
     private readonly double _shoulderMeters;
     private readonly bool _enableSurfaceMaterials;
@@ -43,9 +47,17 @@ public sealed class GradedAirfieldGround : IGroundSurface, ISurfaceMaterialQuery
         _wetness = surfaceWetness;
         _terrainSurface = terrainSurface ?? terrain as ISurfaceMaterialQuery;
         _grades = new RunwayGradeProfile?[airfields.Length][];
+        _surfaceKinds = new GroundSurfaceKind[airfields.Length][];
         for (int i = 0; i < airfields.Length; i++)
         {
             _grades[i] = new RunwayGradeProfile?[airfields[i].RunwayCount];
+            // Resolved once here: the lookup normalises strings, and SurfaceAt runs per wheel at 240 Hz.
+            var kinds = new GroundSurfaceKind[airfields[i].RunwayCount];
+            for (int r = 0; r < kinds.Length; r++)
+            {
+                kinds[r] = ResolveRunwaySurfaceKind(airfields[i].ProfileId, airfields[i].GetRunway(r).SurfaceOverride);
+            }
+            _surfaceKinds[i] = kinds;
         }
     }
 
@@ -61,19 +73,20 @@ public sealed class GradedAirfieldGround : IGroundSurface, ISurfaceMaterialQuery
             out int index, out int runwayIndex, out _);
         if (blend >= 0.35 && (uint)index < (uint)_airfields.Length)
         {
-            ref readonly AirfieldPlacementSpec af = ref _airfields[index];
-            string? overrideName = runwayIndex == 0
-                ? af.PrimaryRunway.SurfaceOverride
-                : af.GetRunway(runwayIndex).SurfaceOverride;
-            return new SurfaceSample(ResolveRunwaySurfaceKind(af.ProfileId, overrideName), _wetness);
+            return new SurfaceSample(_surfaceKinds[index][runwayIndex], _wetness);
         }
 
-        if (_terrainSurface is not null)
+        SurfaceSample terrain = _terrainSurface?.SurfaceAt(eastMeters, northMeters)
+            ?? new SurfaceSample(GroundSurfaceKind.Grass, _wetness);
+        if (terrain.Kind == GroundSurfaceKind.RoughField
+            && _spatialIndex.StripBlendAt(
+                eastMeters, northMeters, MownAirfieldMarginMeters, out _, out _, out _) > 0.0)
         {
-            return _terrainSurface.SurfaceAt(eastMeters, northMeters);
+            // The landing ground around the strips is kept mown and rolled.
+            return new SurfaceSample(GroundSurfaceKind.Grass, terrain.Wetness);
         }
 
-        return new SurfaceSample(GroundSurfaceKind.Grass, _wetness);
+        return terrain;
     }
 
     public static GroundSurfaceKind ResolveRunwaySurfaceKind(string profileId, string? surfaceOverride)

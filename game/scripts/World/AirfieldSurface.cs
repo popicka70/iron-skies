@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using IronSkies.FlightModel.Aircraft;
+using GroundMaterial = IronSkies.FlightModel.Aircraft.GroundSurfaceKind;
 using IronSkies.FlightModel.World;
 
 namespace IronSkies.Game.World;
@@ -12,7 +13,7 @@ namespace IronSkies.Game.World;
 /// outside active airfield strips it delegates to the terrain heightmap. Zero heap allocations
 /// per query so 240 Hz <c>AircraftSimulator.Step</c> stays pure.
 /// </summary>
-public sealed class AirfieldSurface : IGroundSurface
+public sealed class AirfieldSurface : IGroundSurface, ISurfaceMaterialQuery
 {
     private static readonly AirfieldPlacementSpec[] DefaultOnly =
     {
@@ -27,7 +28,25 @@ public sealed class AirfieldSurface : IGroundSurface
             terrain,
             airfields is { Length: > 0 } ? airfields : DefaultOnly,
             Airfield.GroundOffset,
-            AirfieldCatalog.ShoulderMeters);
+            AirfieldCatalog.ShoulderMeters,
+            enableSurfaceMaterials: true,
+            terrainSurface: new OpenCountrySurface(terrain as IWaterSurfaceProvider));
+    }
+
+    /// <summary>Runway deck, mown landing ground or open farmland under a wheel (spec 0069).</summary>
+    public SurfaceSample SurfaceAt(double eastMeters, double northMeters) =>
+        _graded.SurfaceAt(eastMeters, northMeters);
+
+    /// <summary>
+    /// Everything outside the airfields is rough farmland. Water keeps the neutral legacy
+    /// material: enabling the ditching model is a separate decision.
+    /// </summary>
+    private sealed class OpenCountrySurface(IWaterSurfaceProvider? water) : ISurfaceMaterialQuery
+    {
+        public SurfaceSample SurfaceAt(double eastMeters, double northMeters) =>
+            water?.TryGetWaterSurface(eastMeters, northMeters, out _) == true
+                ? new SurfaceSample(GroundMaterial.Default)
+                : new SurfaceSample(GroundMaterial.RoughField);
     }
 
     public IReadOnlyList<AirfieldPlacementSpec> Airfields => _graded.Airfields;
