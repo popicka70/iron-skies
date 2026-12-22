@@ -1209,6 +1209,7 @@ public sealed partial class AircraftSimulator
         }
         _lastStepPosition = State.Position;
         _lastStepOrientation = State.Orientation;
+        _weapons.DisabledSlotMask = AirframeDamage.IsIntact ? 0UL : ComputeDisabledWeaponSlotsMask();
         _weapons.Step(c.Fire && !Crashed, State.Orientation, State.Position, State.VelocityEnu,
             _ground, dt, combatFrame, WindVelocityEnu, WeaponFireMask.All);
         _stores.Step(c.Release && !Crashed, c.Jettison && !Crashed, State.Orientation, State.Position,

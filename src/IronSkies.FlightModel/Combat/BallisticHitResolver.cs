@@ -274,7 +274,11 @@ public static class BallisticHitResolver
                 state.DamageEngineFluid(engIdx, leak, leak * 0.9);
                 if (incendiary && normalizedLoss > 0.18 && rng.NextDouble() < 0.25)
                 {
-                    state.IgniteZone(0, 0.35);
+                    state.IgniteEngine(engIdx, isExplosiveHit ? 0.55 : 0.40);
+                }
+                if (normalizedLoss > 0.45 || (isExplosiveHit && normalizedLoss > 0.28))
+                {
+                    state.FailEquipment(EquipmentFailureFlags.EngineControls);
                 }
                 break;
             }
@@ -294,9 +298,33 @@ public static class BallisticHitResolver
                     vol.SelfSealing, incendiary, ref rng);
                 break;
             case AirframePartId.Cockpit:
+                if (normalizedLoss > 0.18)
+                {
+                    state.FailEquipment(EquipmentFailureFlags.Instruments);
+                }
+                if (normalizedLoss > 0.30)
+                {
+                    state.FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Radio);
+                }
                 if (normalizedLoss > 0.22)
                 {
                     state.DamagePilot(normalizedLoss > 0.65);
+                }
+                break;
+            case AirframePartId.FuselageCenter:
+                if (normalizedLoss > 0.38 || (isExplosiveHit && normalizedLoss > 0.22))
+                {
+                    state.FailEquipment(EquipmentFailureFlags.Electrical | EquipmentFailureFlags.Hydraulics);
+                }
+                if (normalizedLoss > 0.55)
+                {
+                    state.FailEquipment(EquipmentFailureFlags.ControlCables);
+                }
+                break;
+            case AirframePartId.FuselageFront:
+                if (normalizedLoss > 0.35 || (isExplosiveHit && normalizedLoss > 0.22))
+                {
+                    state.FailEquipment(EquipmentFailureFlags.GunsNose);
                 }
                 break;
             case AirframePartId.WingInnerL:
@@ -304,11 +332,19 @@ public static class BallisticHitResolver
                 {
                     state.DamagePart(AirframePartId.FlapL, normalizedLoss * 0.35);
                 }
+                if (normalizedLoss > 0.45)
+                {
+                    state.FailEquipment(EquipmentFailureFlags.GunsLeft);
+                }
                 break;
             case AirframePartId.WingInnerR:
                 if (normalizedLoss > 0.15)
                 {
                     state.DamagePart(AirframePartId.FlapR, normalizedLoss * 0.35);
+                }
+                if (normalizedLoss > 0.45)
+                {
+                    state.FailEquipment(EquipmentFailureFlags.GunsRight);
                 }
                 break;
             case AirframePartId.WingOuterL:
