@@ -18,7 +18,7 @@ public struct GroundVehicleInstance
     public double NorthM;
     public double LateralOffsetM;
     public double TargetLateralOffsetM;
-    public double TargetScatterArcS;
+    public double TargetScatterRouteM;
     public bool ScatterTargetSet;
     public double SteerAngleRad;
     public double YawRateRadS;
@@ -57,6 +57,7 @@ public sealed class GroundVehicleSim
     private readonly GroundVehicleCatalog _catalog;
     private readonly GroundVehicleInstance[] _vehicles;
     private readonly RoadEdgeSpan[] _edges;
+    private readonly double[] _routeStartM; // distance along the whole route where each edge begins
     private readonly VehicleHazardEvent[] _hazardEvents = new VehicleHazardEvent[MaxHazardEvents];
     private int _hazardEventCount;
     private int _vehicleCount;
@@ -68,6 +69,12 @@ public sealed class GroundVehicleSim
         ArgumentNullException.ThrowIfNull(roadEdges);
         _catalog = catalog;
         _edges = roadEdges;
+        _routeStartM = new double[roadEdges.Length + 1];
+        for (int i = 0; i < roadEdges.Length; i++)
+        {
+            _routeStartM[i + 1] = _routeStartM[i] + roadEdges[i].LengthM;
+        }
+
         _vehicles = new GroundVehicleInstance[maxVehicles];
     }
 
@@ -76,6 +83,31 @@ public sealed class GroundVehicleSim
     public ReadOnlySpan<GroundVehicleInstance> Vehicles => _vehicles.AsSpan(0, _vehicleCount);
 
     public ref GroundVehicleInstance GetVehicleRef(int index) => ref _vehicles[index];
+
+    /// <summary>Length of the route. The edges form one route: each starts where the last one ends.</summary>
+    public double RouteLengthM => _routeStartM[^1];
+
+    /// <summary>Edge and distance on that edge for a distance along the whole route.</summary>
+    public void LocateOnRoute(double routeM, out int edgeIndex, out double arcS)
+    {
+        double clamped = DeterministicMath.Clamp(routeM, 0.0, RouteLengthM);
+        int low = 0, high = _edges.Length - 1;
+        while (low < high)
+        {
+            int mid = (low + high + 1) / 2;
+            if (_routeStartM[mid] <= clamped)
+            {
+                low = mid;
+            }
+            else
+            {
+                high = mid - 1;
+            }
+        }
+
+        edgeIndex = low;
+        arcS = clamped - _routeStartM[low];
+    }
 
     public int Spawn(
         uint entityId,
@@ -123,7 +155,7 @@ public sealed class GroundVehicleSim
             NorthM = edge.StartNorthM + (edge.EndNorthM - edge.StartNorthM) * t,
             LateralOffsetM = 0.0,
             TargetLateralOffsetM = 0.0,
-            TargetScatterArcS = clampedArc,
+            TargetScatterRouteM = _routeStartM[startEdgeIndex] + clampedArc,
             ScatterTargetSet = false,
             SteerAngleRad = 0.0,
             YawRateRadS = 0.0,
@@ -170,10 +202,8 @@ public sealed class GroundVehicleSim
             double offset = 12.0 + rng.NextDouble() * 23.0; // +/- 12..35 m onto verges
             v.AlertState = VehicleAlertState.UnderAttackScattering;
             v.TargetLateralOffsetM = sign * offset;
-            double edgeLen = _edges[v.EdgeIndex].LengthM;
-            double maxArc = DeterministicMath.Max(0.0, edgeLen - 4.0);
             // Steer forward along a natural emergency curve off the road shoulder onto the verge.
-            v.TargetScatterArcS = DeterministicMath.Clamp(v.ArcS + 14.0 + offset * 0.55, 0.0, maxArc);
+            v.TargetScatterRouteM = ScatterRouteM(in v, offset);
             v.ScatterTargetSet = true;
         }
     }
@@ -366,13 +396,11 @@ public sealed class GroundVehicleSim
         {
             if (!v.ScatterTargetSet)
             {
-                double maxArc = DeterministicMath.Max(0.0, edgeLen - 4.0);
-                v.TargetScatterArcS = DeterministicMath.Clamp(
-                    v.ArcS + 14.0 + DeterministicMath.Abs(v.TargetLateralOffsetM) * 0.55, 0.0, maxArc);
+                v.TargetScatterRouteM = ScatterRouteM(in v, DeterministicMath.Abs(v.TargetLateralOffsetM));
                 v.ScatterTargetSet = true;
             }
 
-            ComputeRoadPoint(curEdge, v.TargetScatterArcS, v.TargetLateralOffsetM, out targetE, out targetN);
+            ComputeRoutePoint(v.TargetScatterRouteM, v.TargetLateralOffsetM, out targetE, out targetN);
             double remE = targetE - v.EastM;
             double remN = targetN - v.NorthM;
             double remDist = DeterministicMath.Sqrt(remE * remE + remN * remN);
@@ -394,14 +422,7 @@ public sealed class GroundVehicleSim
         else
         {
             double lookAhead = DeterministicMath.Clamp(6.0 + v.SpeedMs * 0.7, 6.0, 18.0);
-            if (v.ArcS + lookAhead > edgeLen && v.EdgeIndex + 1 < _edges.Length)
-            {
-                ComputeRoadPoint(_edges[v.EdgeIndex + 1], v.ArcS + lookAhead - edgeLen, 0.0, out targetE, out targetN);
-            }
-            else
-            {
-                ComputeRoadPoint(curEdge, DeterministicMath.Min(edgeLen, v.ArcS + lookAhead), 0.0, out targetE, out targetN);
-            }
+            ComputeRoutePoint(_routeStartM[v.EdgeIndex] + v.ArcS + lookAhead, 0.0, out targetE, out targetN);
         }
 
         // Check ADR-0023 collapsed bridge on current or next edge.
@@ -437,17 +458,14 @@ public sealed class GroundVehicleSim
         if (v.LeaderIndex >= 0 && v.LeaderIndex < _vehicleCount)
         {
             ref readonly GroundVehicleInstance leader = ref _vehicles[v.LeaderIndex];
-            if (leader.EdgeIndex == v.EdgeIndex)
+            double gap = _routeStartM[leader.EdgeIndex] + leader.ArcS - _routeStartM[v.EdgeIndex] - v.ArcS;
+            if (gap < v.DesiredSpacingM * 0.65)
             {
-                double gap = leader.ArcS - v.ArcS;
-                if (gap < v.DesiredSpacingM * 0.65)
-                {
-                    desiredSpeed = 0.0;
-                }
-                else if (gap < v.DesiredSpacingM)
-                {
-                    desiredSpeed = DeterministicMath.Min(desiredSpeed, leader.SpeedMs * 0.85);
-                }
+                desiredSpeed = 0.0;
+            }
+            else if (gap < v.DesiredSpacingM)
+            {
+                desiredSpeed = DeterministicMath.Min(desiredSpeed, leader.SpeedMs * 0.85);
             }
         }
 
@@ -598,17 +616,74 @@ public sealed class GroundVehicleSim
 
         double east = v.EastM;
         double north = v.NorthM;
-        double h = SampleDeckOrGround(east, north, e, len, ground, water);
-        double hF = SampleDeckOrGround(east + fwdE * 1.5, north + fwdN * 1.5, e, len, ground, water);
-        double hR = SampleDeckOrGround(east - fwdE * 1.5, north - fwdN * 1.5, e, len, ground, water);
-        double hLeft = SampleDeckOrGround(east - rightE * 1.0, north - rightN * 1.0, e, len, ground, water);
-        double hRight = SampleDeckOrGround(east + rightE * 1.0, north + rightN * 1.0, e, len, ground, water);
+        var terrain = new DrawnTerrain();
+        double h = SurfaceHeightAt(east, north, v.EdgeIndex, len, ground, water, ref terrain);
+        double hF = SurfaceHeightAt(east + fwdE * 1.5, north + fwdN * 1.5, v.EdgeIndex, len, ground, water, ref terrain);
+        double hR = SurfaceHeightAt(east - fwdE * 1.5, north - fwdN * 1.5, v.EdgeIndex, len, ground, water, ref terrain);
+        double hLeft = SurfaceHeightAt(east - rightE * 1.0, north - rightN * 1.0, v.EdgeIndex, len, ground, water, ref terrain);
+        double hRight = SurfaceHeightAt(east + rightE * 1.0, north + rightN * 1.0, v.EdgeIndex, len, ground, water, ref terrain);
 
         v.PitchRad = DeterministicMath.Atan2(hF - hR, 3.0);
         double terrainRoll = DeterministicMath.Atan2(hLeft - hRight, 2.0);
         double bodyRoll = DeterministicMath.Clamp(v.SpeedMs * v.YawRateRadS * 0.016, -0.10, 0.10);
         v.RollRad = terrainRoll + bodyRoll;
         v.WorldPosition = new Vec3(east, north, h);
+    }
+
+    private double ScatterRouteM(in GroundVehicleInstance v, double offset) =>
+        DeterministicMath.Clamp(_routeStartM[v.EdgeIndex] + v.ArcS + 14.0 + offset * 0.55,
+            0.0, DeterministicMath.Max(0.0, RouteLengthM - 4.0));
+
+    private void ComputeRoutePoint(double routeM, double lateralOffsetM, out double east, out double north)
+    {
+        LocateOnRoute(routeM, out int edge, out double arc);
+        ComputeRoadPoint(_edges[edge], arc, lateralOffsetM, out east, out north);
+    }
+
+    /// <summary>
+    /// Height under a wheel. On a span with a surface this is the road as it is drawn, or the drawn
+    /// terrain beside it (spec 0070); other spans use the plain ground.
+    /// </summary>
+    private double SurfaceHeightAt(double east, double north, int edgeIndex, double len,
+        IGroundSurface ground, IWaterSurfaceProvider? water, ref DrawnTerrain terrain)
+    {
+        if (!_edges[edgeIndex].HasSurface)
+        {
+            return SampleDeckOrGround(east, north, _edges[edgeIndex], len, ground, water);
+        }
+
+        ProjectOntoEdge(edgeIndex, east, north, out double t, out double left);
+        while (t > 1.0 && edgeIndex + 1 < _edges.Length && _edges[edgeIndex + 1].HasSurface)
+        {
+            ProjectOntoEdge(++edgeIndex, east, north, out t, out left);
+        }
+
+        while (t < 0.0 && edgeIndex > 0 && _edges[edgeIndex - 1].HasSurface)
+        {
+            ProjectOntoEdge(--edgeIndex, east, north, out t, out left);
+        }
+
+        RoadEdgeSpan e = _edges[edgeIndex];
+        double half = 0.5 * e.WidthM;
+        if (DeterministicMath.Abs(left) > half)
+        {
+            return terrain.HeightAt(ground, east, north) + DrawnTerrain.MeshLiftM;
+        }
+
+        t = DeterministicMath.Clamp(t, 0.0, 1.0);
+        return e.StartHeightM + (e.EndHeightM - e.StartHeightM) * t
+            + (e.StartBankM + (e.EndBankM - e.StartBankM) * t) * (left / half);
+    }
+
+    /// <summary>Position on an edge as a fraction of its length, and the distance left of it.</summary>
+    private void ProjectOntoEdge(int index, double east, double north, out double t, out double left)
+    {
+        ref readonly RoadEdgeSpan e = ref _edges[index];
+        double de = e.EndEastM - e.StartEastM, dn = e.EndNorthM - e.StartNorthM;
+        double lengthSq = DeterministicMath.Max(de * de + dn * dn, 1e-9);
+        double re = east - e.StartEastM, rn = north - e.StartNorthM;
+        t = (re * de + rn * dn) / lengthSq;
+        left = (rn * de - re * dn) / DeterministicMath.Sqrt(lengthSq);
     }
 
     private static void ComputeRoadPoint(in RoadEdgeSpan e, double arcS, double lateralOffsetM, out double east, out double north)

@@ -320,6 +320,17 @@ public partial class Main : Node3D
         return true;
     }
 
+    /// <summary>
+    /// Terrain detail follows the aircraft; a camera kilometres away would see the coarse mesh,
+    /// which covers roads and rails.
+    /// </summary>
+    private void FocusTerrainOnShowcase(double east, double north)
+    {
+        _lwShowcaseHasTerrainFocus = true;
+        _lwShowcaseTerrainFocusE = east;
+        _lwShowcaseTerrainFocusN = north;
+    }
+
     private bool TryComputeRealTrainShowcaseCamera(
         double t,
         bool wantParked,
@@ -376,9 +387,7 @@ public partial class Main : Node3D
         double lookN = 0.60 * loco.WorldPosition.Y + 0.40 * rearCar.WorldPosition.Y;
         double lookZ = 0.60 * loco.WorldPosition.Z + 0.40 * rearCar.WorldPosition.Z
             + RailDamageVisual.RailheadHeightM + (wantParked ? 2.4 : 2.8);
-        _lwShowcaseHasTerrainFocus = true;
-        _lwShowcaseTerrainFocusE = lookE;
-        _lwShowcaseTerrainFocusN = lookN;
+        FocusTerrainOnShowcase(lookE, lookN);
 
         double yaw = loco.YawRad;
         double fwdE = Math.Cos(yaw);
