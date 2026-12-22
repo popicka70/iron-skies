@@ -63,9 +63,10 @@ public partial class Main : Node3D
             case 1: RunShowcaseStageFireAndEquipment(); break;
             case 2: RunShowcaseStageCockpitFailures(); break;
             case 3: RunShowcaseStagePartialAndWingLoss(); break;
+            case 4: RunShowcaseStageWreckFalls(); break;
             default:
                 _dmgComplete = true;
-                GD.Print($"[damage-showcase] COMPLETE pass={_dmgAssertionsPassed} shots=4 dir={_damageShowcaseDir}");
+                GD.Print($"[damage-showcase] COMPLETE pass={_dmgAssertionsPassed} shots=5 dir={_damageShowcaseDir}");
                 _quitAfterInit = true;
                 GetTree().Quit(_dmgAssertionsPassed ? 0 : 1);
                 break;
@@ -227,6 +228,63 @@ public partial class Main : Node3D
         if (++_dmgSettleFrames < 4) return;
         SaveShowcaseShot("03_partial_surface_and_wing_loss.jpg");
         AdvanceStage();
+    }
+
+    /// <summary>Tail shot off in flight: the wreck must tumble down under free physics, never hang in the air.</summary>
+    private void RunShowcaseStageWreckFalls()
+    {
+        if (!_dmgStagePrepared)
+        {
+            _dmgStagePrepared = true;
+            _dmgSettleFrames = 0;
+            ResetShowcasePose(ShowcaseCruiseSpeedMs, 0.85);
+            _sim.AirframeDamage.DetachPart(AirframePartId.FuselageRear);
+            double startZ = _sim.State.Position.Z;
+            StepShowcaseWreck(2.0);
+            double midZ = _sim.State.Position.Z;
+            bool fallingFreely = !_sim.Crashed && midZ < startZ - 5.0 && _sim.State.VelocityEnu.Length > 20.0;
+            AimShowcaseCamera(fwdOffset: -14.0, rightOffset: -14.0, upOffset: 6.0, lookFwd: 0.0, lookRight: 0.0, fovDeg: 60.0f);
+            GD.Print(string.Create(
+                CultureInfo.InvariantCulture,
+                $"[damage-showcase] ASSERT wreck-falls pass={fallingFreely} globe={_globeFlight is not null} startZ={startZ:F0}m after2s={midZ:F0}m speed={_sim.State.VelocityEnu.Length:F0}m/s"));
+            _dmgAssertionsPassed &= fallingFreely;
+            return;
+        }
+
+        if (++_dmgSettleFrames < 4) return;
+        SaveShowcaseShot("04_wreck_falls.jpg");
+
+        double seconds = 2.0;
+        for (; seconds < 180.0 && !_sim.Crashed; seconds += 1.0) StepShowcaseWreck(1.0);
+        StepShowcaseWreck(5.0); // a treetop or wall strike still has to drop to the ground
+        double agl = _sim.State.Position.Z - _ground.HeightAt(_sim.State.Position.X, _sim.State.Position.Y);
+        bool grounded = _sim.Crashed && agl < _definition.WingSpanM;
+        _dmgAssertionsPassed &= grounded;
+        GD.Print(string.Create(
+            CultureInfo.InvariantCulture,
+            $"[damage-showcase] ASSERT wreck-grounded pass={grounded} cause={AircraftSimulator.CrashCauseLabel(_sim.CrashCause)} seconds={seconds:F0} agl={agl:F1}m"));
+        AdvanceStage();
+    }
+
+    private void StepShowcaseWreck(double seconds)
+    {
+        var controls = new Controls(GearDown: 0.0, Mixture: 0.9);
+        const int ticksPerFrame = 4;
+        int frames = (int)Math.Round(seconds / (ticksPerFrame * PhysicsDt));
+        for (int i = 0; i < frames; i++)
+        {
+            for (int t = 0; t < ticksPerFrame; t++)
+            {
+                if (_globeFlight is { } gf) gf.Step(_sim, controls, PhysicsDt);
+                else _sim.Step(controls, PhysicsDt);
+            }
+            _viewPosition = _sim.State.Position;
+            _viewVelocity = _sim.State.VelocityEnu;
+            _viewOrientation = _sim.State.Orientation;
+            _aircraft.GlobalTransform = SimBridge.ToGodot(_viewOrientation, _viewPosition, _renderOrigin);
+            _aircraft.UpdateFrom(_sim, ticksPerFrame * PhysicsDt, controls, damageTarget: _playerTarget, relativeHumidity: 0.72);
+        }
+        UpdateRenderOrigin(force: true);
     }
 
     private void AdvanceStage()

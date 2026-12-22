@@ -81,6 +81,15 @@ python3 tools/check_takeoffs.py                          # all 33 takeoff golden
 - **Intact fast path:** Legacy `Health`-only damage leaves `AirframeDamage.IsIntact == true`, keeping existing tests and takeoff goldens bit-identical while full 32-part hits use single-drain finite leaks and per-surface aero.
 - **Shader fallback:** `AircraftVisual.DamageFracture.cs` switches only damaged exterior opaque meshes onto `airframe_damaged.gdshader` and guards against missing shaders so intact aircraft keep zero extra draw/material overhead.
 
+## Follow-up fix: wrecks fall to the ground
+
+Owner report 2026-12-22: a Spitfire broken up by 20 mm hits hung motionless in the air. `AircraftSimulator.Step` called `MarkCrashed` (the ground-impact stop) as soon as `AirframeDamage.IsDestroyed` was true, for every type and every kill mode.
+
+- [x] A structural or pilot kill no longer counts as a crash; the wreck falls and crashes on impact.
+- [x] A wreck stopped by treetops or a wall drops to the ground (`SettleCrashedWreck`).
+- [x] Detached chunks fall until they hit the ground (were removed after 8 s), stay visible after the wreck is hidden, and no longer shear while tumbling.
+- [x] `WreckFallTests` (8 types x 4 kill modes, forest, wall, determinism, 0 B) and `--damage-showcase-dir` stage `04_wreck_falls` (globe flight, `1,500 m` to ground in `23 s`).
+
 ## Remaining work
 
 Optional future polish (non-blocking):
@@ -98,3 +107,4 @@ Optional future polish (non-blocking):
 - 2026-12-22 — `62571777` — Wired fracture shader, break stubs, detached/jammed/free surface rigs, `kind == 4` fuel-leak ribbons, and multi-engine fire/smoke (`SpitfireCombatFx.cs` `1950 → 1769`).
 - 2026-12-22 — `aba04680` — Wired universal SP/MP friendly fire, equipment-failure HUD/cockpit/radio UX, MP sync, and `--damage-showcase-dir` harness.
 - 2026-12-22 — `8decff7e`, `b5a2e681` — Stage 4 polish from GPU QA: cleaned damage shader, added Spitfire black oil smoke & tight flame tongues, matte debris slabs, `ReflectorPane` off on `ELEC FAIL`, wrapped opaque `HudEnginePanel` strip, fixed `CockpitPanel` freeze latch, re-pinned `gate_gunner` (`1417/27 → 1283/4 deterministic`); `14 / 14` gates PASS (`build/gates/20261222-131352`).
+- 2026-12-22 — Follow-up: aircraft destroyed in flight fall to the ground instead of freezing in mid-air; detached chunks fall all the way down.

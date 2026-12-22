@@ -359,9 +359,9 @@ public sealed partial class AircraftSimulator
     public bool Destroyed => Health <= 0.0;
 
     /// <summary>
-    /// True after a fatal crash (structure or forest canopy in phase 1).
-    /// The crash uses the same terminal state as a destroyed aircraft: health zero,
-    /// velocity and rotation stopped, so the game's down/respawn paths fire.
+    /// True after a fatal impact with terrain, water, a structure or forest canopy: health zero,
+    /// velocity and rotation stopped. Being destroyed in flight (<see cref="Destroyed"/>) is not a
+    /// crash: the wreck keeps flying ballistically until it hits something.
     /// </summary>
     public bool Crashed { get; private set; }
 
@@ -610,10 +610,6 @@ public sealed partial class AircraftSimulator
             {
                 Health = derivedHealth;
             }
-            if (AirframeDamage.IsDestroyed && !Crashed)
-            {
-                MarkCrashed(State.Position, CrashCause.Structure);
-            }
         }
         else
         {
@@ -641,10 +637,11 @@ public sealed partial class AircraftSimulator
 
         if (Crashed)
         {
-            // A fatally crashed aircraft remains halted at the impact site while active
-            // projectiles, stores, engines and fires continue to tick deterministically.
+            // A fatally crashed aircraft remains halted at the impact site (after dropping from a
+            // treetop or wall strike to the ground) while active projectiles, stores, engines and
+            // fires continue to tick deterministically.
             Health = 0.0;
-            State.VelocityEnu = Vec3.Zero;
+            SettleCrashedWreck(dt, environment?.GravityMagnitude ?? Isa.Gravity);
             State.AngularVelocityBody = Vec3.Zero;
             AtmosphereSample crashedAtm = Isa.Sample(environment?.GeopotentialAltitude ?? State.AltitudeMeters);
             for (int i = 0; i < _engineModels.Length; i++)

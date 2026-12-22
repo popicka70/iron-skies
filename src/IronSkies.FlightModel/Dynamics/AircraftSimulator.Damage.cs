@@ -8,6 +8,9 @@ public sealed partial class AircraftSimulator
     private double _latchedRadiator = 0.5;
     private double _latchedMixture = 0.8;
 
+    private const double MaxWreckSinkMs = 50.0;
+    private double _wreckSinkMs;
+
     private readonly struct DamageAeroState
     {
         public readonly double LeftWingLift;
@@ -147,6 +150,29 @@ public sealed partial class AircraftSimulator
                 AirframeDamage.SetFreeFloating(AirframePartId.Rudder);
             }
         }
+    }
+
+    /// <summary>
+    /// Drops a wreck that stopped against a wall or in the treetops straight down to the ground.
+    /// Terrain and water impacts already rest on the surface and stay where they are.
+    /// </summary>
+    private void SettleCrashedWreck(double dt, double gravity)
+    {
+        double height = CrashCause is CrashCause.Structure or CrashCause.ForestCanopy
+            ? HeightAboveSurface(State.Position)
+            : 0.0;
+        if (height <= 1e-3)
+        {
+            _wreckSinkMs = 0.0;
+            State.VelocityEnu = Vec3.Zero;
+            return;
+        }
+
+        _wreckSinkMs = DeterministicMath.Min(_wreckSinkMs + gravity * dt, MaxWreckSinkMs);
+        double drop = _wreckSinkMs * dt;
+        bool landed = drop >= height;
+        State.Position -= Vec3.UnitZ * (landed ? height : drop);
+        State.VelocityEnu = landed ? Vec3.Zero : Vec3.UnitZ * -_wreckSinkMs;
     }
 
     private double ComputeUsableFuelKgForEngine()

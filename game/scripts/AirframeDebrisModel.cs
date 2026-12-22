@@ -11,7 +11,11 @@ namespace IronSkies.Game;
 public sealed class AirframeDebrisModel
 {
     public const int MaxPieces = 96;
-    private const double DefaultLifetimeS = 8.0;
+    /// <summary>
+    /// Leak guard only: chunks normally live until they reach the ground. Terminal speed is about
+    /// 47 m/s, so this covers a fall from roughly 11 km.
+    /// </summary>
+    public const double MaxLifetimeS = 240.0;
 
     public struct Piece
     {
@@ -116,7 +120,7 @@ public sealed class AirframeDebrisModel
             }
 
             p.AgeSeconds += (float)dt;
-            if (p.AgeSeconds >= DefaultLifetimeS)
+            if (p.AgeSeconds >= MaxLifetimeS)
             {
                 p.Active = false;
                 continue;

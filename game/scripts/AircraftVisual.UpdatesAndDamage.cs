@@ -231,7 +231,7 @@ public sealed partial class AircraftVisual : Node3D
 
         SyncDamageVisuals(damage, delta, speedMs, hitboxLayout, maskChanged);
 
-        _debrisModel.Step(delta);
+        _debrisModel.Step(delta, _debrisGroundHeight);
         if (_debrisModel.ActiveCount <= 0)
         {
             if (_debrisNode is not null && _debrisNode.Visible)
@@ -263,7 +263,11 @@ public sealed partial class AircraftVisual : Node3D
                     Metallic = 0.30f,
                 },
             };
-            AddChild(_debrisNode);
+            // A plain Node breaks visibility inheritance: chunks still in the air must stay visible
+            // after the wreck itself is hidden on ground impact.
+            var debrisRoot = new Node { Name = "AirframeDebrisRoot" };
+            AddChild(debrisRoot);
+            debrisRoot.AddChild(_debrisNode);
         }
 
         Transform3D parentXform = GlobalTransform;
@@ -278,14 +282,22 @@ public sealed partial class AircraftVisual : Node3D
                 continue;
             }
 
-            Vec3 relEnu = piece.Position - simPos;
-            Vector3 relGodot = new((float)relEnu.X, (float)relEnu.Z, -(float)relEnu.Y);
-            Basis rot = SimBridge.ToGodot(piece.Orientation);
+            Transform3D pose;
+            if (_debrisOrigin is not null)
+            {
+                pose = SimBridge.ToGodot(piece.Orientation, piece.Position, _debrisOrigin);
+            }
+            else
+            {
+                Vec3 relEnu = piece.Position - simPos;
+                pose = new Transform3D(SimBridge.ToGodot(piece.Orientation),
+                    parentXform.Origin + new Vector3((float)relEnu.X, (float)relEnu.Z, -(float)relEnu.Y));
+            }
             Vector3 scale = new(
                 (float)piece.HalfExtents.Y * 2.0f,
                 (float)piece.HalfExtents.Z * 2.0f,
                 (float)piece.HalfExtents.X * 2.0f);
-            _debrisMultiMesh.SetInstanceTransform(vis++, new Transform3D(rot.Scaled(scale), parentXform.Origin + relGodot));
+            _debrisMultiMesh.SetInstanceTransform(vis++, new Transform3D(pose.Basis.ScaledLocal(scale), pose.Origin));
         }
 
         _debrisMultiMesh.VisibleInstanceCount = vis;
