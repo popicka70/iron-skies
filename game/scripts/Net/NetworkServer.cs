@@ -228,6 +228,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
             }
             _impactHandler = _damageResolver;
             _destructionScheduler.RegisterLandmarkPositions(_structureObstacles.LandmarkPositions);
+            InitServerHydrology();
         }
 
         _loadoutName = loadoutName ?? "";
