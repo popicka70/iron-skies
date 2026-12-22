@@ -91,7 +91,7 @@ internal sealed class FlightAssistController
     {
         _indicator = new Label
         {
-            Size = new Vector2(360.0f, 24.0f),
+            Size = new Vector2(360.0f, HudBottomStack.IndicatorHeightPx),
             HorizontalAlignment = HorizontalAlignment.Center,
             Visible = false,
             MouseFilter = Control.MouseFilterEnum.Ignore,
@@ -102,9 +102,9 @@ internal sealed class FlightAssistController
         layer.AddChild(_indicator);
     }
 
-    public void UpdateIndicator(bool hudVisible, bool aidsAvailable)
+    public void UpdateIndicator(bool hudVisible, bool aidsAvailable, HudVisualCaptionsPanel? captions)
     {
-        if (_indicator is null)
+        if (_indicator is null || captions is null)
         {
             return;
         }
@@ -124,7 +124,9 @@ internal sealed class FlightAssistController
         if (_indicator.Visible)
         {
             Vector2 viewport = _indicator.GetViewportRect().Size;
-            _indicator.Position = new Vector2(viewport.X * 0.5f - 180.0f, viewport.Y - 58.0f);
+            _indicator.Position = new Vector2(
+                viewport.X * 0.5f - 180.0f,
+                HudBottomStack.IndicatorTop(captions.TopEdge(viewport.Y)));
         }
     }
 
