@@ -10,18 +10,20 @@ public sealed partial class NetworkServer
 
     private readonly Dictionary<ulong, FloodChannel> _serverFloodChannels = new();
     private readonly List<ReservoirGrid> _serverReservoirs = new();
-    private bool _serverHydrologyInit;
 
     internal void RegisterDamFloodChannels(Func<ulong, FloodChannel?>? _unused) { }
 
-    private void EnsureServerHydrology()
+    /// <summary>
+    /// Traces every dam's reservoir and flood valley, about a second on --globe. Runs before the
+    /// server listens: on the first tick it froze the first player's join.
+    /// </summary>
+    private void InitServerHydrology()
     {
-        if (_serverHydrologyInit || _structureObstacles is null)
+        if (_structureObstacles is null)
         {
             return;
         }
 
-        _serverHydrologyInit = true;
         foreach (LandmarkDefinition lm in _structureObstacles.DamLandmarks)
         {
             if (!DamConfigCatalog.TryGet(lm.Id, out DamConfig cfg) || lm.Ring.Length < 6)
@@ -78,7 +80,6 @@ public sealed partial class NetworkServer
 
     private void StepServerSegmentedAndFire(uint simStep)
     {
-        EnsureServerHydrology();
         _destructionState.StepFire(simStep);
         _destructionState.StepSegmentedAndFloods(SimFixedStepSeconds, simStep);
 

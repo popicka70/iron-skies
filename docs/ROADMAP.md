@@ -152,7 +152,8 @@ popping in normal flight; an external art review calls it "convincing".
 - [x] Joining no longer freezes the client (6.6 s on `--globe`, 2.8 s flat) or gets it dropped: structures
       stream in after the welcome, and the server allows 30 s of silence until the first control input.
 - [x] Control inputs are no longer lost in the first seconds after a join (Godot `CreateServer` `maxChannels` bug).
-- [ ] The server still pauses about 1.1 s for everyone when a `--globe` player joins (it loads their terrain).
+- [x] The `--globe` server no longer pauses for a second when the first player joins: it traced all dam reservoirs
+      and flood valleys on its first tick, and now does so before it listens (first tick 1,007 -> 54 ms).
 - [ ] `tools/net_globe_smoke_test.sh <port> idle` expects a render-cell crossing that 16 km cells (`a8ab9419`) made
       impossible in 19 s; `combat` covers that check and passes.
 
