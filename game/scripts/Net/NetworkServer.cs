@@ -1455,16 +1455,9 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
 
         double ground;
-        if (GlobeCombatTest && playerId <= 2)
+        if (GlobeTest && playerId <= 2)
         {
-            // A short opposing pass straddles a render cell in paged DEM territory,
-            // outside the Normandy inlay and legacy continental coverage.
-            const double degrees = GlobeGeodesy.Degrees;
-            var city = GlobeGeodesy.Project(new GlobeGeodesy.Geodetic(44.43 * degrees, 26.10 * degrees, 0));
-            east = city.East - GlobeOrigin!.Easting;
-            double cell = RenderOrigin.CellSizeMeters;
-            double boundary = (System.Math.Floor((city.North - GlobeOrigin.Northing) / cell) + 0.5) * cell;
-            north = boundary + (playerId == 1 ? -100 : 100);
+            (east, north, double boundary) = GlobeTestSpawn(playerId, east, north);
             ground = terrain.HeightAt(east, boundary);
         }
         else
