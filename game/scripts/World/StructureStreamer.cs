@@ -125,7 +125,6 @@ public sealed partial class StructureStreamer : Node3D
 
     private CompactStructureCatalog _cellCatalog = CompactStructureCatalog.Empty;
     private CompactStructureCatalog _blockCatalog = CompactStructureCatalog.Empty;
-    private CompactStructureCatalog? _obstacleCellCatalog;
     private List<StructureObstacleField.PreloadedRegion>? _preloadedObstacleRegions;
     private Region[] _regions = Array.Empty<Region>();
     private readonly Dictionary<long, Node3D> _buildNodes = new();
@@ -407,9 +406,16 @@ public sealed partial class StructureStreamer : Node3D
 
         // Merge catalogs by key into reference-free flat arrays so ~1.17M cell/block entries
         // add zero GC reference graph pressure while preserving per-key region order (spec 0010 P7).
-        var cellBuilder = new CompactStructureCatalog.Builder(isBlock: false);
-        var blockBuilder = new CompactStructureCatalog.Builder(isBlock: true);
-        var obstacleCellBuilder = new CompactStructureCatalog.Builder(isBlock: false);
+        // Cell catalog uses StructureObstacleField.MakeKey(x, y) so it is shared directly with
+        // StructureObstacleField without a second 1.08M-entry sort (ADR-0044).
+        int estCells = 0, estBlocks = 0;
+        for (int i = 0; i < _regions.Length; i++)
+        {
+            estCells += _regions[i].Manifest.Cells.Count;
+            estBlocks += _regions[i].Manifest.Blocks.Count;
+        }
+        var cellBuilder = new CompactStructureCatalog.Builder(isBlock: false, capacity: estCells);
+        var blockBuilder = new CompactStructureCatalog.Builder(isBlock: true, capacity: estBlocks);
         var preloadedObstacleRegions = new List<StructureObstacleField.PreloadedRegion>(_regions.Length);
         for (int regionIndex = 0; regionIndex < _regions.Length; regionIndex++)
         {
@@ -426,8 +432,7 @@ public sealed partial class StructureStreamer : Node3D
             });
             foreach (Entry entry in region.Manifest.Cells)
             {
-                cellBuilder.Add(Key(Kind.Cell, entry.X, entry.Y), entry.X, entry.Y, (ushort)regionIndex, entry.File);
-                obstacleCellBuilder.Add(
+                cellBuilder.Add(
                     StructureObstacleField.MakeKey(entry.X, entry.Y),
                     entry.X,
                     entry.Y,
@@ -453,7 +458,6 @@ public sealed partial class StructureStreamer : Node3D
 
         _cellCatalog = cellBuilder.Build();
         _blockCatalog = blockBuilder.Build();
-        _obstacleCellCatalog = obstacleCellBuilder.Build();
         _preloadedObstacleRegions = preloadedObstacleRegions;
         _cellCatalog.ForEachSharedKey((_, entries) => WarnConflictingSharedKey(_regions, entries, "cell"));
         _blockCatalog.ForEachSharedKey((_, entries) => WarnConflictingSharedKey(_regions, entries, "block"));

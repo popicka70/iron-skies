@@ -137,7 +137,8 @@ public sealed partial class AirfieldStreamer : Node3D
         }
     }
 
-    public void SetFocus(double focusEast, double focusNorth, bool immediate = false)
+    public void SetFocus(double focusEast, double focusNorth, bool immediate = false,
+        double immediateRadius = double.PositiveInfinity)
     {
         if (_globe is not null)
         {
@@ -170,6 +171,9 @@ public sealed partial class AirfieldStreamer : Node3D
             _orthoPack?.Evict(_airfields[idx].Id);
         }
 
+        double immRadiusSq = double.IsPositiveInfinity(immediateRadius)
+            ? double.PositiveInfinity
+            : immediateRadius * immediateRadius;
         for (int i = 0; i < _toActivate.Count; i++)
         {
             int idx = _toActivate[i];
@@ -178,9 +182,14 @@ public sealed partial class AirfieldStreamer : Node3D
                 continue;
             }
 
+            AirfieldPlacementSpec spec = _airfields[idx];
+            double de = spec.CenterEast - focusEast;
+            double dn = spec.CenterNorth - focusNorth;
+            bool buildSync = immediate && (de * de + dn * dn <= immRadiusSq);
+
             if (IsBuilding(idx))
             {
-                if (!immediate)
+                if (!buildSync)
                 {
                     continue;
                 }
@@ -189,14 +198,13 @@ public sealed partial class AirfieldStreamer : Node3D
                 CancelBuild(idx);
             }
 
-            AirfieldPlacementSpec spec = _airfields[idx];
             _airfieldSurface?.WarmAirfield(idx);
             AirfieldSurfaceProfile profile = ResolveProfile(in spec);
             var airfield = new Airfield
             {
                 Name = $"Airfield_{spec.Id}",
             };
-            if (immediate)
+            if (buildSync)
             {
                 airfield.Build(_terrain, spec, profile, OrthoFor(in spec), _weatherProvider, _enableProps);
                 Activate(idx, airfield);

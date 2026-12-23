@@ -256,6 +256,7 @@ public partial class Main : Node3D
         _structureDamageFx?.SetFocus(focusE, focusN);
         if (_damHydrologyRenderer is not null)
         {
+            _damHydrologyRenderer.EnsureNear(focusE, focusN);
             Vector3 sunDir = _sun is not null ? _sun.GlobalTransform.Basis.Z.Normalized() : new Vector3(0.4f, 0.7f, -0.5f);
             Color sunCol = _sun is not null ? _sun.LightColor : Colors.White;
             _damHydrologyRenderer.Update(GetProcessDeltaTime(), sunDir, sunCol);
