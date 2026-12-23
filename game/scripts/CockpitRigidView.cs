@@ -17,8 +17,11 @@ internal sealed class CockpitRigidView
     /// <summary>A/B switch (<c>--no-cockpit-rigid</c>): the engine's own transform and the original materials.</summary>
     internal static bool DisabledForDiagnostics;
 
-    private static readonly StringName ToViewParam = "cockpit_to_view";
-    private static readonly StringName ToViewPreviousParam = "cockpit_to_view_prev";
+    // Rows, not a matrix: a Transform3D or Projection Variant allocates on every call (alloc gate).
+    private static readonly StringName[] ToViewRows =
+        ["cockpit_to_view_x", "cockpit_to_view_y", "cockpit_to_view_z"];
+    private static readonly StringName[] ToViewPreviousRows =
+        ["cockpit_to_view_prev_x", "cockpit_to_view_prev_y", "cockpit_to_view_prev_z"];
     private static readonly StringName OriginParam = "cockpit_origin";
     private static readonly StringName AlbedoParam = "albedo";
     private static readonly StringName EmissionParam = "emission";
@@ -28,7 +31,7 @@ internal sealed class CockpitRigidView
     private readonly Node3D _root;
     private readonly List<TrackedMesh> _meshes = new();
     private readonly List<MirroredMaterial> _mirrors = new();
-    private Projection _previous = Projection.Identity;
+    private Transform3D _previous = Transform3D.Identity;
 
     public CockpitRigidView(Node3D root)
     {
@@ -72,9 +75,9 @@ internal sealed class CockpitRigidView
     {
         Basis toView = look.Inverse();
         var aircraftToView = new Transform3D(toView * airframe, -(toView * seat));
-        var current = new Projection(aircraftToView * _root.Transform);
-        RenderingServer.GlobalShaderParameterSet(ToViewParam, current);
-        RenderingServer.GlobalShaderParameterSet(ToViewPreviousParam, _previous);
+        Transform3D current = aircraftToView * _root.Transform;
+        PublishRows(ToViewRows, current);
+        PublishRows(ToViewPreviousRows, _previous);
         _previous = current;
 
         // Needles turn about their own origin; levers, pedals and the slip ball also move it.
@@ -87,6 +90,14 @@ internal sealed class CockpitRigidView
         {
             mirror.Sync();
         }
+    }
+
+    private static void PublishRows(StringName[] names, in Transform3D t)
+    {
+        Basis b = t.Basis;
+        RenderingServer.GlobalShaderParameterSet(names[0], new Vector4(b.Row0.X, b.Row0.Y, b.Row0.Z, t.Origin.X));
+        RenderingServer.GlobalShaderParameterSet(names[1], new Vector4(b.Row1.X, b.Row1.Y, b.Row1.Z, t.Origin.Y));
+        RenderingServer.GlobalShaderParameterSet(names[2], new Vector4(b.Row2.X, b.Row2.Y, b.Row2.Z, t.Origin.Z));
     }
 
     /// <summary>Gives a mesh outside the cockpit scene (the hull liner) the same treatment.</summary>

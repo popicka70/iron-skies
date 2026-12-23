@@ -143,7 +143,7 @@ Full evidence and line-level builder root causes for each aircraft live in [docs
 - [ ] Exterior seen from the cockpit (engine cowl) keeps the engine transform and moves up to ~1.5 px at a cell edge; the damage system swaps those materials at runtime, so the cockpit fix does not carry over directly.
 - [ ] `ArmoredWindscreenOptics` reference rake is stale against the shipped pane (warning at load): `bf109-g6` 50.7° vs 46.4°, `mosquito-fb6` 57.3° vs 51.4°, `p38j` 62.8° vs 47.7°. Check each against its drawing before changing the table.
 
-None — all Waves 0–4 are complete and verified across all 26 flyable aircraft.
+Waves 0–4 are complete and verified across all 26 flyable aircraft.
 
 ## Changelog
 

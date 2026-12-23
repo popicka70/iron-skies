@@ -7,13 +7,19 @@
 //
 // Any other pass (sun shadows, mirror, exterior cameras) sees a translation that does not match and
 // keeps the engine's value. The previous frame's transform serves the motion-vector pass.
-global uniform mat4 cockpit_to_view;
-global uniform mat4 cockpit_to_view_prev;
+// Rows of cockpit-to-view: a matrix global would allocate on the C# side every frame.
+global uniform vec4 cockpit_to_view_x;
+global uniform vec4 cockpit_to_view_y;
+global uniform vec4 cockpit_to_view_z;
+global uniform vec4 cockpit_to_view_prev_x;
+global uniform vec4 cockpit_to_view_prev_y;
+global uniform vec4 cockpit_to_view_prev_z;
 instance uniform vec3 cockpit_origin = vec3(1.0e9);
 
 vec4 cockpit_rigid_origin(vec4 engine_origin) {
-	vec3 now = (cockpit_to_view * vec4(cockpit_origin, 1.0)).xyz;
-	vec3 before = (cockpit_to_view_prev * vec4(cockpit_origin, 1.0)).xyz;
+	vec4 origin = vec4(cockpit_origin, 1.0);
+	vec3 now = vec3(dot(cockpit_to_view_x, origin), dot(cockpit_to_view_y, origin), dot(cockpit_to_view_z, origin));
+	vec3 before = vec3(dot(cockpit_to_view_prev_x, origin), dot(cockpit_to_view_prev_y, origin), dot(cockpit_to_view_prev_z, origin));
 	float to_now = distance(now, engine_origin.xyz);
 	float to_before = distance(before, engine_origin.xyz);
 	if (min(to_now, to_before) > 0.01) {
