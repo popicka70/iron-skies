@@ -1,6 +1,6 @@
 # ADR-0042: photoreal bomb explosions, animated shockwaves and animated target destruction
 
-- **Status:** Proposed (extends [ADR-0040](0040-photoreal-rendering-architecture.md),
+- **Status:** Accepted (extends [ADR-0040](0040-photoreal-rendering-architecture.md),
   [ADR-0041](0041-living-weather-and-cloud-light.md),
   [ADR-0016](0016-destructible-buildings-sync.md),
   [ADR-0023](0023-segmented-bridge-dam-destruction-and-flooding.md),
@@ -285,17 +285,17 @@ geodesic dome fallback before Phase 2.
 Phases 0, 1 and 3 of [Spec 0088](../specs/0088-photoreal-explosions-shockwaves-and-animated-destruction.md)
 each start with a focused measurement prototype of these items.
 
-## Owner decisions (pending sign-off)
+## Owner decisions (2026-12-23)
 
-1. **Offline fluid flipbooks & 6-way lightmaps (Colab / ADR-0015 Protected):** Confirm baking 3
+1. **Offline fluid flipbooks & 6-way lightmaps (Colab / ADR-0015 Protected):** Approved — bake 3
    compact BC7 `8×8` atlases via Blender Mantaflow on Google AI Ultra Colab (target `<= 15 MiB`
-   compressed disk, hard cap `<= 25 MiB`, procedural fallback retained for clean MIT clones) rather
-   than staying 100 % procedural.
-2. **Shockwave optical refraction mechanism:** Confirm prototyping the `PostTransparent`
+   compressed disk, hard cap `<= 25 MiB`, procedural fallback retained for clean MIT clones).
+2. **Shockwave optical refraction mechanism:** Approved — prototype the `PostTransparent`
    `CompositorEffect` first (refracts opaque world + transparent plumes/water, zero idle cost,
    skipped on rear-view mirror and `Low`) with automatic fallback to a depth-gated spatial
    `hint_screen_texture` dome if the Phase 1 4K MSAA 4× prototype exceeds `0.35 ms`.
-3. **PC quality-tier budgets & camera-shake default:** Confirm the preset GPU/VRAM/concurrency
-   caps above (`<= 1.35 ms` 1080p High / `<= 1.85 ms` 4K High / `<= 2.40 ms` 4K Ultra on 12–40 bomb
-   sticks; `0.00 ms` idle) and keeping shockwave cockpit camera jolt strictly gated on the existing
-   `cockpit_camera_shake` setting (`GameSettings.CockpitCameraShakeEnabled`, default `false`).
+3. **PC quality-tier budgets & camera-shake default:** Approved — the preset GPU/VRAM/concurrency
+   caps above apply (`<= 1.35 ms` 1080p High / `<= 1.85 ms` 4K High / `<= 2.40 ms` 4K Ultra on
+   12–40 bomb sticks; `0.00 ms` idle), and shockwave cockpit camera jolt remains strictly gated on
+   the existing `cockpit_camera_shake` setting (`GameSettings.CockpitCameraShakeEnabled`, default
+   `false`).

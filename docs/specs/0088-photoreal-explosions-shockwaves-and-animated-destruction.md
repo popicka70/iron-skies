@@ -1,6 +1,6 @@
 # 0088 — Photoreal bomb explosions, animated shockwaves and animated target destruction
 
-**Status:** proposed
+**Status:** active
 **Updated:** 2026-12-23
 **Area:** rendering, combat, world, structures, vehicles, maritime, vegetation, net, assets, tools
 
@@ -306,7 +306,7 @@ godot --headless --path game -- --living-world-test
 
 ## Risks and decisions
 
-Architectural choices, alternatives and open owner sign-offs are recorded in
+Architectural choices, alternatives and owner decisions are recorded in
 [ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md). Key execution
 risks tracked by early phase prototypes:
 
@@ -322,9 +322,11 @@ risks tracked by early phase prototypes:
 
 ## Remaining work
 
-Pending owner sign-off on [ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md);
-then start Phase 0 (step 1) and Phase 1 bug fixes (step 3) in parallel.
+Owner sign-off on [ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md)
+is complete (2026-12-23); ready to start Phase 0 (offline fluid flipbooks & 6-way atlases, steps
+1–2) and Phase 1 (core model/bug fixes & shockwave refraction prototype, steps 3–6) in parallel.
 
 ## Changelog
 
 - 2026-12-23 — Proposed alongside [ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md).
+- 2026-12-23 — Accepted [ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md) (all 3 owner decisions approved) and activated Spec 0088.
