@@ -1,12 +1,18 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
+#include "res://assets/shaders/cockpit_rigid.gdshaderinc"
+
 // Live optical rear-view mirror shader for the Spitfire LF Mk IX cockpit.
 // Displays the aft-facing low-resolution SubViewport texture horizontally flipped
 // (true planar reflection: port on left, starboard on right) with authentic wartime
 // silvered-glass reflectance and subtle recessed bevel shading.
 
 uniform sampler2D mirror_tex : source_color, filter_linear, repeat_disable;
+
+void vertex() {
+	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
+}
 
 void fragment() {
 	// Horizontal reflection flip so port (-X) stays on the left of the mirror.

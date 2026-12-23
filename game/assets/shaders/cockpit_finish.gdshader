@@ -1,5 +1,7 @@
 shader_type spatial;
 
+#include "res://assets/shaders/cockpit_rigid.gdshaderinc"
+
 // Shared fleet cockpit finish shader (25 non-Spitfire-IX/P-51D aircraft).
 // Smooth continuous multi-octave vnoise patina, geometry-curvature bevel edge wear
 // weighted by UV2.x contact AO exposure, directional brushed metal grain, woven harness
@@ -45,6 +47,7 @@ float vnoise(vec3 p) {
 }
 
 void vertex() {
+	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
 	local_pos = VERTEX;
 }
 

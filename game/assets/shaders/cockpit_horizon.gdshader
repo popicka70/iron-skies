@@ -1,9 +1,15 @@
 shader_type spatial;
 
+#include "res://assets/shaders/cockpit_rigid.gdshaderinc"
+
 uniform float roll;
 uniform float pitch;
 uniform vec3 night_lume_color : source_color = vec3(0.0);
 uniform float night_lume_energy = 0.0;
+
+void vertex() {
+	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
+}
 
 void fragment() {
 	vec2 p = vec2(UV.x - 0.5, 0.5 - UV.y) * 2.0;

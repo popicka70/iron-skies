@@ -248,7 +248,7 @@ public sealed partial class AircraftVisual : Node3D
         return (start, end, sill);
     }
 
-    private static Transform3D TransformBelow(Node3D node, Node root)
+    internal static Transform3D TransformBelow(Node3D node, Node root)
     {
         Transform3D result = node.Transform;
         for (Node? parent = node.GetParent(); parent is not null && parent != root; parent = parent.GetParent())

@@ -271,7 +271,7 @@ public sealed partial class MultiplayerMain : Node3D
             // Same eye table as single player (Main.UpdateCamera).
             (float eyeX, float eyeY, float eyeZ) =
                 SpitfireCockpitMotionModel.GetPilotEyeDatum(_localSim.Definition.Id, heroCockpit);
-            Vector3 eye = position + basis * new Vector3(eyeX, eyeY, eyeZ);
+            Vector3 seat = basis * new Vector3(eyeX, eyeY, eyeZ);
             HeadTrackingPose headPose = default;
             if (GameSettings.HeadTrackingEnabled && !IsHeadTrackingBypassed())
             {
@@ -285,7 +285,7 @@ public sealed partial class MultiplayerMain : Node3D
 
             if (headPose.IsActive)
             {
-                eye += basis.X * (float)headPose.OffsetXM
+                seat += basis.X * (float)headPose.OffsetXM
                     + basis.Y * (float)headPose.OffsetYM
                     + basis.Z * (float)headPose.OffsetZM;
             }
@@ -311,10 +311,11 @@ public sealed partial class MultiplayerMain : Node3D
             // Armoured windscreen periscope lift (shared with single player; see ArmoredWindscreenView).
             Basis toLocal = basis.Transposed();
             Vector3 glassOffset = _armoredWindscreenView.Evaluate(
-                _playerVisual, _localSim.Definition.Id, toLocal * (eye - position), toLocal * -look.Z);
-            eye += basis * glassOffset;
+                _playerVisual, _localSim.Definition.Id, toLocal * seat, toLocal * -look.Z);
+            seat += basis * glassOffset;
             _playerVisual.SetCockpitPanelOffset(glassOffset);
-            _camera.GlobalTransform = new Transform3D(look, eye);
+            _camera.GlobalTransform = new Transform3D(look, position + seat);
+            _playerVisual.SetCockpitCamera(look, basis, seat);
             return;
         }
 
