@@ -1,0 +1,55 @@
+{
+  "version": 3,
+  "name": "review-valley-fog",
+  "displayName": "Review: valley fog",
+  "summary": "Fog in the valley, clear air above.",
+  "season": "autumn",
+  "surfaceWindSpeedMs": 1,
+  "surfaceWindDirectionDeg": 240,
+  "visibilityKm": 50,
+  "cloudLayers": [
+    {
+      "baseMslM": 500,
+      "topMslM": 900,
+      "coverage": 0.97,
+      "type": "fog"
+    }
+  ],
+  "profile": [
+    {
+      "heightMslM": 0,
+      "temperatureC": 5.0,
+      "humidityPercent": 99,
+      "windSpeedMs": 1,
+      "windDirectionDeg": 240
+    },
+    {
+      "heightMslM": 1100,
+      "temperatureC": -2.1,
+      "humidityPercent": 40,
+      "windSpeedMs": 3.5,
+      "windDirectionDeg": 247.5
+    },
+    {
+      "heightMslM": 5500,
+      "temperatureC": -30.8,
+      "humidityPercent": 32,
+      "windSpeedMs": 6,
+      "windDirectionDeg": 255
+    },
+    {
+      "heightMslM": 9000,
+      "temperatureC": -53.5,
+      "humidityPercent": 20,
+      "windSpeedMs": 14,
+      "windDirectionDeg": 270
+    },
+    {
+      "heightMslM": 12000,
+      "temperatureC": -56,
+      "humidityPercent": 20,
+      "windSpeedMs": 12.6,
+      "windDirectionDeg": 270
+    }
+  ]
+}

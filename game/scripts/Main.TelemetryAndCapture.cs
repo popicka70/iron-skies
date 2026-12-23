@@ -312,6 +312,10 @@ public partial class Main : Node3D
             + $"theatre={_heightmap.Meta.Id} globe={_globe} agl={_traversalAgl:F0} m speed={_traversalSpeed:F0} m/s");
     }
 
+    private const int FrameDumpGpuFrames = 120;
+    private const int FrameDumpGpuSettleFrames = 60;
+    private readonly List<double> _frameDumpGpuMs = new(FrameDumpGpuFrames);
+
     /// <summary>
     /// Spec 0037 diagnostic: saves <c>--frame-dump-count</c> consecutive frames as PNG after
     /// <c>--frame-dump-start</c> flight frames. The warm-up frames sleep so asynchronous
@@ -327,7 +331,22 @@ public partial class Main : Node3D
         _frameDumpIndex++;
         if (_frameDumpIndex <= _frameDumpStart)
         {
-            OS.DelayMsec(20);
+            Rid viewport = GetViewport().GetViewportRid();
+            if (_frameDumpIndex == 1)
+            {
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+                RenderingServer.ViewportSetMeasureRenderTime(viewport, true);
+            }
+            // The last frames run at full speed: a GPU that waits lowers its clock and reads too slow.
+            int left = _frameDumpStart - _frameDumpIndex;
+            if (left >= FrameDumpGpuFrames + FrameDumpGpuSettleFrames)
+            {
+                OS.DelayMsec(20);
+            }
+            else if (left < FrameDumpGpuFrames)
+            {
+                _frameDumpGpuMs.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport));
+            }
             return;
         }
 
@@ -356,6 +375,12 @@ public partial class Main : Node3D
         {
             GD.Print(FormattableString.Invariant(
                 $"[frame-dump] frames={n} size={image.GetWidth()}x{image.GetHeight()} firstTick={_frameDumpFirstTick} lastTick={_tick} dir={_frameDumpDir}"));
+            if (_frameDumpGpuMs.Count > 0)
+            {
+                _frameDumpGpuMs.Sort();
+                GD.Print(FormattableString.Invariant(
+                    $"[frame-dump] gpu_ms p50={_frameDumpGpuMs[_frameDumpGpuMs.Count / 2]:F2} p95={_frameDumpGpuMs[_frameDumpGpuMs.Count * 95 / 100]:F2} frames={_frameDumpGpuMs.Count}"));
+            }
             _quitAfterInit = true;
             GetTree().Quit(error == Error.Ok ? 0 : 1);
         }

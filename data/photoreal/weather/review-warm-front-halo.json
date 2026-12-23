@@ -1,0 +1,61 @@
+{
+  "version": 3,
+  "name": "review-warm-front-halo",
+  "displayName": "Review: warm front halo",
+  "summary": "Cirrostratus ahead of a warm front, sun seen through it.",
+  "season": "summer",
+  "surfaceWindSpeedMs": 5,
+  "surfaceWindDirectionDeg": 240,
+  "visibilityKm": 35,
+  "cloudLayers": [
+    {
+      "baseMslM": 7000,
+      "topMslM": 8600,
+      "coverage": 0.95,
+      "type": "cirrostratus"
+    },
+    {
+      "baseMslM": 8600,
+      "topMslM": 9600,
+      "coverage": 0.4,
+      "type": "cirrus"
+    }
+  ],
+  "profile": [
+    {
+      "heightMslM": 0,
+      "temperatureC": 15.0,
+      "humidityPercent": 65,
+      "windSpeedMs": 5,
+      "windDirectionDeg": 240
+    },
+    {
+      "heightMslM": 1500,
+      "temperatureC": 5.2,
+      "humidityPercent": 60,
+      "windSpeedMs": 9.5,
+      "windDirectionDeg": 247.5
+    },
+    {
+      "heightMslM": 5500,
+      "temperatureC": -20.8,
+      "humidityPercent": 48,
+      "windSpeedMs": 14,
+      "windDirectionDeg": 255
+    },
+    {
+      "heightMslM": 9000,
+      "temperatureC": -43.5,
+      "humidityPercent": 85,
+      "windSpeedMs": 30,
+      "windDirectionDeg": 270
+    },
+    {
+      "heightMslM": 12000,
+      "temperatureC": -56,
+      "humidityPercent": 20,
+      "windSpeedMs": 27.0,
+      "windDirectionDeg": 270
+    }
+  ]
+}

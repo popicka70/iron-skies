@@ -1,0 +1,674 @@
+{
+  "version": 1,
+  "resolution": [1920, 1080],
+  "views": [
+    {
+      "id": "caen-cockpit",
+      "set": "L",
+      "title": "Caen from the cockpit",
+      "start": {
+        "lat": 49.205,
+        "lon": -0.4
+      },
+      "airborne": true,
+      "altitudeAglM": 450,
+      "headingDeg": 150,
+      "camera": {
+        "mode": "cockpit",
+        "yawDeg": 0,
+        "pitchDeg": -8
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 9,
+      "frame": 600,
+      "regions": {
+        "sky": [0.2, 0, 0.8, 0.25],
+        "ground": [0, 0.3, 0.15, 0.45],
+        "aircraft": [0.2, 0.6, 0.8, 1]
+      }
+    },
+    {
+      "id": "london-chase-500",
+      "set": "L",
+      "title": "London, chase view at 500 m",
+      "start": {
+        "lat": 51.49,
+        "lon": -0.16
+      },
+      "airborne": true,
+      "altitudeAglM": 500,
+      "headingDeg": 45,
+      "camera": {
+        "mode": "chase",
+        "yawDeg": 20,
+        "pitchDeg": 12,
+        "distanceM": 16
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 9.5,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.4],
+        "ground": [0, 0.52, 1, 1],
+        "aircraft": [0.35, 0.35, 0.65, 0.65]
+      }
+    },
+    {
+      "id": "london-cockpit-side",
+      "set": "L",
+      "title": "London from the cockpit, looking left",
+      "start": {
+        "lat": 51.4975,
+        "lon": -0.16
+      },
+      "airborne": true,
+      "altitudeAglM": 500,
+      "headingDeg": 80,
+      "camera": {
+        "mode": "cockpit",
+        "yawDeg": -90,
+        "pitchDeg": -10
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 9.5,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.25],
+        "ground": [0, 0.4, 1, 0.7],
+        "aircraft": [0, 0.8, 1, 1]
+      }
+    },
+    {
+      "id": "london-4000",
+      "set": "L",
+      "title": "London from 4,000 m",
+      "start": {
+        "lat": 51.44,
+        "lon": -0.2
+      },
+      "airborne": true,
+      "altitudeAglM": 4000,
+      "headingDeg": 40,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 4000],
+        "fovDeg": 60,
+        "targetM": [2000, 9000, 0]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 10,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.12],
+        "ground": [0, 0.3, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "london-suburb-150",
+      "set": "L",
+      "title": "London suburb at 150 m",
+      "start": {
+        "lat": 51.445,
+        "lon": -0.2
+      },
+      "airborne": true,
+      "altitudeAglM": 150,
+      "headingDeg": 0,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 150],
+        "fovDeg": 65,
+        "targetM": [0, 1200, 20]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 9.5,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.3],
+        "ground": [0, 0.45, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "kent-fields-300",
+      "set": "L",
+      "title": "Kent, fields and hedges at 300 m",
+      "start": {
+        "lat": 51.2,
+        "lon": 0.75
+      },
+      "airborne": true,
+      "altitudeAglM": 300,
+      "headingDeg": 60,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 300],
+        "fovDeg": 60,
+        "targetM": [0, 1800, 0]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 8.5,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.3],
+        "ground": [0, 0.45, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "dover-cliffs",
+      "set": "L",
+      "title": "Dover, cliffs and sea",
+      "start": {
+        "lat": 51.117,
+        "lon": 1.335
+      },
+      "airborne": true,
+      "altitudeAglM": 140,
+      "headingDeg": 35,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 140],
+        "fovDeg": 55,
+        "targetM": [0, 2600, 60]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 9,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.35],
+        "ground": [0, 0.5, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "tyrol-valley",
+      "set": "L",
+      "title": "Inn valley in Tyrol",
+      "start": {
+        "lat": 47.262,
+        "lon": 11.32
+      },
+      "airborne": true,
+      "altitudeAglM": 700,
+      "headingDeg": 75,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 700],
+        "fovDeg": 65,
+        "targetM": [0, 6000, 500]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 8.5,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.2],
+        "ground": [0, 0.45, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "normandy-bocage-200",
+      "set": "L",
+      "title": "Normandy, bocage at 200 m",
+      "start": {
+        "lat": 49.08,
+        "lon": -0.95
+      },
+      "airborne": true,
+      "altitudeAglM": 200,
+      "headingDeg": 30,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 200],
+        "fovDeg": 60,
+        "targetM": [0, 1200, 0]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 9,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.3],
+        "ground": [0, 0.45, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "aircraft-closeup",
+      "set": "L",
+      "title": "Spitfire close-up in flight",
+      "start": {
+        "lat": 51.2,
+        "lon": 0.75
+      },
+      "airborne": true,
+      "altitudeAglM": 1500,
+      "headingDeg": 60,
+      "camera": {
+        "mode": "chase",
+        "yawDeg": 60,
+        "pitchDeg": 8,
+        "distanceM": 9
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 9,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.3],
+        "ground": [0, 0.75, 1, 1],
+        "aircraft": [0.25, 0.3, 0.75, 0.7]
+      }
+    },
+    {
+      "id": "aircraft-parked",
+      "set": "L",
+      "title": "Spitfire parked on grass",
+      "start": null,
+      "airborne": false,
+      "altitudeAglM": 0,
+      "headingDeg": 0,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [6, 9, 1.7],
+        "fovDeg": 50,
+        "targetM": [0, -0.5, 1.5]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 9,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.25],
+        "ground": [0, 0.75, 1, 1],
+        "aircraft": [0.15, 0.3, 0.85, 0.75]
+      },
+      "airfieldSurface": "grass"
+    },
+    {
+      "id": "normandy-evening",
+      "set": "L",
+      "title": "Normandy, last hour of the day",
+      "start": {
+        "lat": 49.2,
+        "lon": -0.6
+      },
+      "airborne": true,
+      "altitudeAglM": 400,
+      "headingDeg": 300,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 400],
+        "fovDeg": 60,
+        "targetM": [0, 4000, 300]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-clear",
+      "date": "1944-06-20",
+      "timeUtcHours": 19.1,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.4],
+        "ground": [0, 0.55, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "cumulus-below",
+      "set": "W",
+      "title": "Fair cumulus from below",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 500,
+      "headingDeg": 60,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 500],
+        "fovDeg": 65,
+        "targetM": [0, 5000, 1500]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-fair-cumulus",
+      "date": "1944-06-20",
+      "timeUtcHours": 11,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.6],
+        "ground": [0, 0.75, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "cumulus-above",
+      "set": "W",
+      "title": "Fair cumulus from above",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 2600,
+      "headingDeg": 60,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 2600],
+        "fovDeg": 65,
+        "targetM": [0, 6000, 1200]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-fair-cumulus",
+      "date": "1944-06-20",
+      "timeUtcHours": 11,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.25],
+        "ground": [0, 0.45, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "cloud-streets",
+      "set": "W",
+      "title": "Cloud streets",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 2400,
+      "headingDeg": 65,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 2400],
+        "fovDeg": 70,
+        "targetM": [0, 8000, 1200]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-cloud-streets",
+      "date": "1944-06-20",
+      "timeUtcHours": 11,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.3],
+        "ground": [0, 0.5, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "stratocumulus-broken",
+      "set": "W",
+      "title": "Broken stratocumulus",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 450,
+      "headingDeg": 60,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 450],
+        "fovDeg": 70,
+        "targetM": [0, 5000, 1100]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-broken-stratocumulus",
+      "date": "1944-06-20",
+      "timeUtcHours": 10,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.6],
+        "ground": [0, 0.7, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "stratus-below",
+      "set": "W",
+      "title": "Grey stratus from below",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 250,
+      "headingDeg": 60,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 250],
+        "fovDeg": 65,
+        "targetM": [0, 4000, 350]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-grey-stratus",
+      "date": "1944-06-20",
+      "timeUtcHours": 10,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.45],
+        "ground": [0, 0.6, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "stratus-above",
+      "set": "W",
+      "title": "Grey stratus from above",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 1500,
+      "headingDeg": 60,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 1500],
+        "fovDeg": 65,
+        "targetM": [0, 8000, 1000]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-grey-stratus",
+      "date": "1944-06-20",
+      "timeUtcHours": 10,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.35],
+        "ground": [0, 0.5, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "warm-front-halo",
+      "set": "W",
+      "title": "Warm front with halo, looking at the sun",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 600,
+      "headingDeg": 140,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 600],
+        "fovDeg": 85,
+        "targetM": [0, 3000, 3600]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-warm-front-halo",
+      "date": "1944-06-20",
+      "timeUtcHours": 9.5,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.75],
+        "ground": [0, 0.92, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "nimbostratus-rain",
+      "set": "W",
+      "title": "Rain under nimbostratus",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 300,
+      "headingDeg": 60,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 300],
+        "fovDeg": 65,
+        "targetM": [0, 3000, 300]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-nimbostratus-rain",
+      "date": "1944-06-20",
+      "timeUtcHours": 11,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.4],
+        "ground": [0, 0.6, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "shower-shaft",
+      "set": "W",
+      "title": "Shower with a visible rain shaft, 17 km away",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 500,
+      "headingDeg": 90,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 500],
+        "fovDeg": 45,
+        "targetM": [0, 17000, 2600]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-shower-shaft",
+      "date": "1944-06-20",
+      "timeUtcHours": 9,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.6],
+        "ground": [0, 0.75, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "storm-anvil",
+      "set": "W",
+      "title": "Thunderstorm with anvil, 30 km away",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 2500,
+      "headingDeg": 90,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 2500],
+        "fovDeg": 55,
+        "targetM": [0, 30000, 6000]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-storm-anvil",
+      "date": "1944-06-20",
+      "timeUtcHours": 16.5,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.7],
+        "ground": [0, 0.85, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "valley-fog-sunrise",
+      "set": "W",
+      "title": "Valley fog at sunrise",
+      "start": {
+        "lat": 47.262,
+        "lon": 11.32
+      },
+      "airborne": true,
+      "altitudeAglM": 900,
+      "headingDeg": 75,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 900],
+        "fovDeg": 60,
+        "targetM": [0, 9000, 500]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-valley-fog",
+      "date": "1944-10-10",
+      "timeUtcHours": 6.6,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.25],
+        "ground": [0, 0.5, 1, 1],
+        "aircraft": null
+      }
+    },
+    {
+      "id": "evening-broken-deck",
+      "set": "W",
+      "title": "Evening light under a broken deck",
+      "start": {
+        "lat": 51.3,
+        "lon": 0.5
+      },
+      "airborne": true,
+      "altitudeAglM": 500,
+      "headingDeg": 305,
+      "camera": {
+        "mode": "fixed",
+        "offsetM": [0, 0, 500],
+        "fovDeg": 70,
+        "targetM": [0, 5000, 1200]
+      },
+      "aircraft": "spitfire-mk9",
+      "weather": "review-evening-broken-deck",
+      "date": "1944-06-20",
+      "timeUtcHours": 19.2,
+      "frame": 600,
+      "regions": {
+        "sky": [0, 0, 1, 0.6],
+        "ground": [0, 0.75, 1, 1],
+        "aircraft": null
+      }
+    }
+  ]
+}

@@ -61,6 +61,7 @@ Documentation is organized into four layers (`L0 -> L3`) by abstraction depth an
 | Skill | Role |
 | --- | --- |
 | [`../.opencode/skills/aircraft-visual-review/SKILL.md`](../.opencode/skills/aircraft-visual-review/SKILL.md) | Capture and compare gallery snapshots against reference photos. |
+| [`../.opencode/skills/photoreal-review/SKILL.md`](../.opencode/skills/photoreal-review/SKILL.md) | Compare the whole picture with photographs: 24 fixed views, numbers, sheets, blind vote. |
 | [`../.opencode/skills/structures-region/SKILL.md`](../.opencode/skills/structures-region/SKILL.md) | Build, extend, or debug world structures for a region by the playbook. |
 | [`../.opencode/skills/aircraft-geometry-pass/SKILL.md`](../.opencode/skills/aircraft-geometry-pass/SKILL.md) | Edit Blender builders, validate/bake/LOD, reimport, and verify fixes. |
 | [`../.opencode/skills/release-publish/SKILL.md`](../.opencode/skills/release-publish/SKILL.md) | Bump version, verify release gates, export Minimal builds & installers, and publish a GitHub Release. |

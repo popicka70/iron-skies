@@ -16,6 +16,7 @@ Run from the repository root: python3 tools/check_licenses.py
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -162,6 +163,41 @@ def own_licence_violations(root: Path = ROOT) -> list[str]:
     return bad
 
 
+PHOTO_REFERENCES = ROOT / "data" / "photoreal" / "references.json"
+PHOTO_SHEETS = "docs/media/photoreal-review"
+PHOTO_FIELDS = ("id", "view", "title", "author", "licence", "sourceUrl", "imageUrl",
+                "estimatedHeightM", "estimatedSunElevationDeg")
+PHOTO_LICENCES = ("cc0", "public domain", "cc by ", "cc by-sa ")
+
+
+def reference_photo_violations(root: Path = ROOT, register_text: str | None = None) -> list[str]:
+    """Reference photographs without a full source, and committed review sheets that are not registered.
+
+    Share-alike photographs may be listed, but a sheet credits only what it shows: the register names
+    each sheet with the authors and licences of the photographs in it.
+    """
+    path = root / PHOTO_REFERENCES.relative_to(ROOT)
+    if register_text is None:
+        register = root / REGISTER.relative_to(ROOT)
+        register_text = register.read_text(encoding="utf-8") if register.exists() else ""
+    bad = []
+    if path.exists():
+        for ref in json.loads(path.read_text(encoding="utf-8"))["references"]:
+            name = ref.get("id", "?")
+            missing = [f for f in PHOTO_FIELDS if ref.get(f) in (None, "")]
+            if missing:
+                bad.append(f"reference photograph {name}: missing {', '.join(missing)}")
+            if not str(ref.get("licence", "")).lower().startswith(PHOTO_LICENCES):
+                bad.append(f"reference photograph {name}: licence '{ref.get('licence')}' is not open")
+    sheets = root / PHOTO_SHEETS
+    if sheets.exists():
+        for sheet in sorted(p for p in sheets.iterdir() if p.suffix.lower() in ASSET_EXTENSIONS):
+            rel = sheet.relative_to(root).as_posix()
+            if rel not in register_text:
+                bad.append(f"{rel}: not in docs/assets-and-licensing.md")
+    return bad
+
+
 def main() -> int:
     if not ASSETS.exists():
         print("No game/assets directory yet — nothing to check.")
@@ -208,6 +244,12 @@ def main() -> int:
     if violations:
         print("Project asset licence files declare CC BY 4.0 (ADR-0015: protected assets):")
         for item in violations:
+            print(f"  - {item}")
+        failed = True
+    photos = reference_photo_violations(register_text=register_text)
+    if photos:
+        print("Reference photographs (spec 0074):")
+        for item in photos:
             print(f"  - {item}")
         failed = True
     if failed:

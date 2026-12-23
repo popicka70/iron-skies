@@ -1,0 +1,55 @@
+{
+  "version": 3,
+  "name": "review-cloud-streets",
+  "displayName": "Review: cloud streets",
+  "summary": "Cumulus in rows along the wind.",
+  "season": "summer",
+  "surfaceWindSpeedMs": 8,
+  "surfaceWindDirectionDeg": 240,
+  "visibilityKm": 50,
+  "cloudLayers": [
+    {
+      "baseMslM": 1100,
+      "topMslM": 1700,
+      "coverage": 0.35,
+      "type": "cumulus-streets"
+    }
+  ],
+  "profile": [
+    {
+      "heightMslM": 0,
+      "temperatureC": 16.0,
+      "humidityPercent": 65,
+      "windSpeedMs": 8,
+      "windDirectionDeg": 240
+    },
+    {
+      "heightMslM": 1500,
+      "temperatureC": 6.2,
+      "humidityPercent": 55,
+      "windSpeedMs": 11.0,
+      "windDirectionDeg": 247.5
+    },
+    {
+      "heightMslM": 5500,
+      "temperatureC": -19.8,
+      "humidityPercent": 44,
+      "windSpeedMs": 14,
+      "windDirectionDeg": 255
+    },
+    {
+      "heightMslM": 9000,
+      "temperatureC": -42.5,
+      "humidityPercent": 30,
+      "windSpeedMs": 26,
+      "windDirectionDeg": 270
+    },
+    {
+      "heightMslM": 12000,
+      "temperatureC": -56,
+      "humidityPercent": 20,
+      "windSpeedMs": 23.4,
+      "windDirectionDeg": 270
+    }
+  ]
+}

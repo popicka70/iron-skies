@@ -182,7 +182,8 @@ public partial class Main : Node3D
             else
                 GD.PushError("--screenshot-look requires heading_deg,distance_m");
         }
-        if (_screenshotPath is not null && ReadUserOption("--screenshot-offset-cam") is { } offCam)
+        bool fixedCamera = _screenshotPath is not null || HasUserFlag("--frame-dump");
+        if (fixedCamera && ReadUserOption("--screenshot-offset-cam") is { } offCam)
         {
             string[] parts = offCam.Split(',');
             if ((parts.Length == 3 || parts.Length == 4)
@@ -197,7 +198,7 @@ public partial class Main : Node3D
                 _screenshotOffsetCam = (ce, cn, cu, fov);
             }
         }
-        if (_screenshotPath is not null && ReadUserOption("--screenshot-offset-target") is { } offTgt)
+        if (fixedCamera && ReadUserOption("--screenshot-offset-target") is { } offTgt)
         {
             string[] parts = offTgt.Split(',');
             if (parts.Length == 3
