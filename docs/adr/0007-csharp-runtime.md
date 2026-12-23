@@ -35,14 +35,18 @@ control. The actual determinism hazards in C# are:
 strings, no dictionaries, deterministic `DeterministicMath`, an embedded ISA table, and
 a 240 Hz fixed step. A unit test asserts zero managed allocations per step.
 
-**Measured cost** (development machine, .NET 10, Release, one aircraft, 2 M steps):
+**Measured cost** (Ryzen 7 5800X3D, .NET 10, Release, `tools/sim_bench`, six aircraft types in
+scripted manoeuvres, flat earth, one thread; corrected 2026-12-23):
 
 | Metric | Value |
 | --- | --- |
-| Time per step | 0.125 µs |
+| Time per step | 1.3–1.75 µs |
 | Managed allocations per step | 0 bytes |
-| 240 Hz aircraft per core (linear) | ≈ 33 000 |
-| 64 aircraft per tick | ≈ 0.008 ms (0.02% of a 33 ms server tick) |
+| 240 Hz aircraft per core (linear) | ≈ 2 400–3 200 |
+| 64 aircraft per 30 Hz server tick (8 steps) | ≈ 0.75 ms (2% of a 33 ms tick) |
+
+The original table said 0.125 µs per step and 33 000 aircraft per core. That does not reproduce and
+was about ten times too optimistic; the decision does not depend on it.
 
 The simulation is nowhere near the runtime's limits; rendering and terrain are.
 
