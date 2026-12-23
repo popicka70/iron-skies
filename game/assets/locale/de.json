@@ -35,7 +35,6 @@
     "menu.quit": "Beenden",
     "menu.dedicated_hint": "Dedizierter Server: iron-skies --headless --server --port 7777",
     "menu.back": "Zurück",
-
     "loading.heading": "WIRD GELADEN",
     "loading.building_world": "Gelände, Bauwerke und Flugzeuge werden erstellt",
     "loading.returning_menu": "Rückkehr zum Hauptmenü",
@@ -60,7 +59,6 @@
     "loading.tip.3": "Energie ist Leben: Tausche Höhe gegen Geschwindigkeit, verliere niemals beides zugleich.",
     "loading.tip.4": "Kurze Feuerstöße auf nahe Distanz sparen Munition und treffen härter.",
     "loading.tip.5": "Achte bei langen Steigflügen auf die Motortemperaturen.",
-
     "mp.hosting_title": "Spiel wird gehostet",
     "mp.hosting_starting": "Server wird auf Port {0} gestartet",
     "mp.hosting_joining": "Verbindung zu deinem Server auf Port {0}",
@@ -72,7 +70,6 @@
     "mp.waiting_for_spawn": "Verbunden; warte auf Einstieg...",
     "mp.password_prefix": "[PW] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",
-
     "single.title": "EINZELSPIELER",
     "single.aircraft": "Flugzeug",
     "single.loadout": "Bewaffnung",
@@ -148,7 +145,6 @@
     "single.fly_scenario_globe": "Fliegen: {0} (Globus)",
     "single.unavailable": "Nicht verfügbar",
     "single.summary": "{0}  ·  Bewaffnung: {1}  ·  Wetter: {2}  ·  Zeit: {3}  ·  Schauplatz: {4}",
-
     "weather.preset.calm": "Windstill",
     "weather.preset.breezy": "Brise",
     "weather.preset.gusty": "Böig",
@@ -198,11 +194,9 @@
     "weather.map.dry": "Trocken",
     "weather.map.clouds_short": "Wlk",
     "weather.map.thunder": "Gewitter",
-
     "theatre.europe-1944": "Europa — 4.000 km (grob)",
     "theatre.france-northwest-1944": "Nordwestfrankreich — 400 km",
     "theatre.normandy-1944": "Normandie — 40 km Detail",
-
     "missions.title": "EINSÄTZE",
     "missions.builder_title": "EINSÄTZE & EDITOR",
     "missions.campaign_summary": "Kampagne: {0} / {1} abgeschlossen  ·  Gesamtpunkte: {2}",
@@ -276,7 +270,6 @@
     "missions.title.hunt": "Freie Jagd",
     "missions.title.strike": "Bodenangriff",
     "missions.title.duel": "Luftkampf-Duell",
-
     "settings.title": "EINSTELLUNGEN",
     "settings.pause_title": "EINSTELLUNGEN & BARRIEREFREIHEIT",
     "settings.master_volume": "Gesamtlautstärke",
@@ -394,12 +387,10 @@
     "settings.hotas.calibrating_live": "Achse {0}: {1}   Bereich {2} … {3} — danach Stopp",
     "settings.reset_defaults": "Standard wiederherstellen",
     "settings.defaults_restored": "Standard wiederhergestellt",
-
     "accessibility.color_vision.default": "Standard",
     "accessibility.color_vision.deuteranopia": "Deuteranopie (Rot-Grün)",
     "accessibility.color_vision.protanopia": "Protanopie (Rotschwäche)",
     "accessibility.color_vision.tritanopia": "Tritanopie (Blau-Gelb)",
-
     "pause.title_single": "PAUSIERT",
     "pause.title_multiplayer": "SPIELMENÜ",
     "pause.subtitle_single": "Simulation angehalten",
@@ -420,7 +411,6 @@
     "pause.confirm_exit": "Spiel beenden?",
     "pause.yes": "Ja",
     "pause.no": "Nein",
-
     "hud.key_legend_sp": "W/S Schub  B Bremse  SPACE Feuer  C Kam  [ \\\\ ] FOV  RMB Sicht  PgUp/Dn Sitz  F Klapp  G Fahrw  K/L Kühl  I/O Gem  U Lad  E/A/R Trim ,/.  Z Rst  X Ext  T/Y Last  ↑/↓ Höhe  ←/→ Quer  A/D Seite  H HUD  F9/F10",
     "hud.key_legend_mp": "W/S Schub  Space Feuer  [ \\\\ ] FOV  F Klapp  G Fahrw  B Bremse  I/O Gem  E/A/R Trim ,/.  Z Rst  X Ext  T/Y Last  H HUD  F9/F10",
     "hud.banner.mission_failed": "EINSATZ GESCHEITERT — R FÜR NEUSTART",
@@ -443,7 +433,6 @@
     "hud.head_tracking_paused": "HEADTRACKING PAUSIERT",
     "hud.head_tracking_resumed": "HEADTRACKING AKTIV",
     "hud.head_tracking_recentered": "HEADTRACKING ZENTRIERT",
-
     "caption.fire": "FEUER",
     "caption.stall": "STRÖMUNGSABRISS",
     "caption.engine_overheat": "MOTOR ÜBERHITZT",
@@ -452,7 +441,6 @@
     "caption.gear_transit": "FAHRWERK FÄHRT",
     "caption.wep_boost": "NOTLEISTUNG WEP",
     "caption.flaps": "KLAPPEN",
-
     "debrief.header_stamp": "STAFFEL-EINSATZSTAB · 1944",
     "debrief.title": "EINSATZBERICHT-PROTOKOLL",
     "debrief.aircraft_line": "FLUGZEUG: {0}",
@@ -490,7 +478,6 @@
     "debrief.outcome.airframe_lost": "FLUGZEUGVERLUST",
     "debrief.close": "Schließen",
     "debrief.hint": "[TAB] oder [ESC] zum Schließen",
-
     "gallery.title": "FLUGZEUGGALERIE",
     "gallery.aircraft_section": "FLUGZEUGE ({0})",
     "gallery.views_section": "ANSICHTEN",
@@ -537,7 +524,6 @@
     "gallery.hint.cockpit": "Cockpit-FOV: {0}° — Rechte Maustaste umschauen, Mausrad Zoom, V außen, T Licht",
     "gallery.hint.exterior": "Abstand: {0} m — Rechte Maustaste drehen, Mausrad Zoom, V Cockpit, Leertaste Vorschau",
     "gallery.saved": "Gespeichert: {0}",
-
     "input.not_bound": "Nicht belegt",
     "input.disconnected": "(getrennt)",
     "input.device_fmt": "Gerät {0}",
@@ -598,7 +584,6 @@
     "input.action.look_down": "Nach unten blicken",
     "input.action.look_center": "Cockpitsicht zentrieren",
     "input.action.head_track_toggle": "Headtracking umschalten",
-
     "map_editor.title": "KARTENEDITOR",
     "map_editor.tool.place": "Platzieren [1]",
     "map_editor.tool.remove": "Entfernen [2]",
@@ -634,7 +619,6 @@
     "map_editor.brush.scorch": "Brandspur",
     "map_editor.brush.crater": "Krater",
     "map_editor.brush.grass": "Gras",
-
     "kneeboard.wind_calm": "WINDSTILL",
     "kneeboard.calm": "STILL",
     "kneeboard.footer_hint": "[M] KARTE  [-/+] ZOOM",
@@ -642,7 +626,6 @@
     "kneeboard.legend.bnd": "FND",
     "kneeboard.legend.bmb": "BMB",
     "kneeboard.legend.tgt": "ZIL",
-
     "country.albania": "Albanien",
     "country.algeria": "Algerien",
     "country.austria": "Österreich",
@@ -689,7 +672,6 @@
     "country.tunisia": "Tunesien",
     "country.ukraine": "Ukraine",
     "country.united_kingdom": "Vereinigtes Königreich",
-
     "radio.channel.tower": "Turm",
     "radio.channel.approach": "Anflug",
     "radio.channel.gci": "Jägerleit",
@@ -702,7 +684,6 @@
     "radio.speaker.wingman": "Rottenflieger",
     "radio.speaker.bomber_lead": "Bomberführer",
     "radio.speaker.pilot": "Pilot",
-
     "atc.tower.cleared_takeoff": "{0}, Start frei, Bahn {1}, Wind {2}.",
     "atc.tower.hold_short": "{0}, halten vor Bahn {1}.",
     "atc.tower.line_up_wait": "{0}, auf Bahn {1} aufrollen und warten.",
@@ -720,7 +701,6 @@
     "atc.pilot.going_around": "{0}, starte durch.",
     "atc.pilot.mayday": "Mayday, Mayday, Mayday! {0}, Position {1}, melde Luftnotlage!",
     "atc.pilot.bailing_out": "{0}, springe ab! Springe ab!",
-
     "radio.gci.bandits_bearing": "Feindjäger! {0} Maschinen, Peilung {1}°, Entfernung {2} km.",
     "radio.gci.bombers_inbound": "Feindbomber! {0} Maschinen, Peilung {1}°, Höhe {2} m.",
     "radio.flight.tally_ho": "Feind in Sicht! Kontakt auf {0}!",
@@ -735,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, Treibstoff-Minimum, drehe heimwärts ab.",
     "radio.flight.bombs_away": "{0}, Bomben ab!",
     "radio.flight.target_destroyed": "{0}, Ziel zerstört!",
-
     "input.action.bomb_bay_toggle": "Bombenschacht öffnen/schließen",
     "input.action.bomb_autopilot_toggle": "Bomben-Autopilot ein/aus",
     "input.action.bomb_auto_release_toggle": "Auto-Auslösung ein/aus",
@@ -758,43 +737,36 @@
     "hud.assist.on": "EIN",
     "hud.assist.off": "AUS",
     "hud.assist.airborne_only": "AUTOPILOT: NUR IM FLUG",
-
     "bombing.bay.closed": "SCHACHT ZU",
     "bombing.bay.opening": "ÖFFNET",
     "bombing.bay.open": "SCHACHT AUF",
     "bombing.bay.closing": "SCHLIESST",
     "bombing.bay.none": "KEIN SCHACHT",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "GESICHERT",
     "bombing.fuze.instant": "o.V.",
     "bombing.fuze.short_delay": "0.12s m.V.",
     "bombing.fuze.low_level": "TIEFFL. 4.5s",
     "bombing.fuze.skip": "WASSER 8.0s",
-
     "bombing.mode.single": "EINZEL",
     "bombing.mode.pairs": "PAAR",
     "bombing.mode.train": "REIHE",
     "bombing.mode.salvo": "NOT/SALVE",
-
     "bombing.group.all": "ALLE",
     "bombing.group.internal": "SCHACHT",
     "bombing.group.external": "AUSSEN",
-
     "bombing.ap.off": "AP AUS",
     "bombing.ap.level": "HORIZ.",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilot",
     "bombing.station.bombardier": "Bombenschütze",
     "bombing.station.eyepiece": "Okular Zielgerät",
     "bombing.station.bombbay": "Bombenschacht",
     "bombing.station.solid_nose_note": "Fester Bug — Pilotenvisier",
     "bombing.station.opaque_chin_note": "Optische Sicht (Bug-/Bodenluke folgt)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "SCHACHTSPERRE",
     "bombing.hud.pullout_warn": "ABFANGEN!",
@@ -807,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "HÖHE {0} m",
     "bombing.hud.wind_fmt": "WIND {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "KEINE LÖSUNG"
+    "bombing.hud.solution_invalid": "KEINE LÖSUNG",
+    "input.action.gunner_station": "Bordschützenstand umschalten",
+    "input.action.gunner_next_mount": "Nächster Schützenstand",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "SCHUSSSPERRE",
+    "gunner.hud.crew_wounded": "VERWUNDET",
+    "gunner.hud.crew_killed": "GEFALLEN",
+    "gunner.hud.controls_hint": "LMB Feuer · RMB Zoom · Rad Stand · F7 Zurück",
+    "gunner.hud.no_gunners": "KEINE BORDSCHÜTZEN",
+    "bombing.ui.drop": "ABWURF",
+    "bombing.ui.reset": "RESET",
+    "bombing.ui.exit": "BEENDEN",
+    "bombing.ui.target_locked": "ZIEL"
   }
 }

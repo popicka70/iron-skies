@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, gorivo pri koncu, vračam se domov.",
     "radio.flight.bombs_away": "{0}, bombe odvržene!",
     "radio.flight.target_destroyed": "{0}, cilj uničen!",
-
     "input.action.bomb_bay_toggle": "Odpri/zapri jašek za bombe",
     "input.action.bomb_autopilot_toggle": "Avtopilot bombardiranja",
     "input.action.bomb_auto_release_toggle": "Samodejni odmet",
@@ -738,43 +737,36 @@
     "hud.assist.on": "VKLOPLJENO",
     "hud.assist.off": "IZKLOPLJENO",
     "hud.assist.airborne_only": "AVTOPILOT: SAMO MED LETOM",
-
     "bombing.bay.closed": "JAŠEK ZAPRT",
     "bombing.bay.opening": "ODPIRA SE",
     "bombing.bay.open": "JAŠEK ODPRT",
     "bombing.bay.closing": "ZAPIRA SE",
     "bombing.bay.none": "BREZ JAŠKA",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "VARNO",
     "bombing.fuze.instant": "TAKOJŠ.",
     "bombing.fuze.short_delay": "0.12s ZAK.",
     "bombing.fuze.low_level": "NIZKO 4.5s",
     "bombing.fuze.skip": "ODBOJ 8.0s",
-
     "bombing.mode.single": "POSAM.",
     "bombing.mode.pairs": "PARA",
     "bombing.mode.train": "NIZ",
     "bombing.mode.salvo": "SALVA",
-
     "bombing.group.all": "VSE",
     "bombing.group.internal": "JAŠEK",
     "bombing.group.external": "ZUN.",
-
     "bombing.ap.off": "AP IZK",
     "bombing.ap.level": "RAVNINA",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilot",
     "bombing.station.bombardier": "Bombarder",
     "bombing.station.eyepiece": "Okular merila",
     "bombing.station.bombbay": "Jašek za bombe",
     "bombing.station.solid_nose_note": "Poln nos — meri pilot",
     "bombing.station.opaque_chin_note": "Optični pogled (izrez odprtine sledi)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "ZAPORA JAŠKA",
     "bombing.hud.pullout_warn": "IZVLECI!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "VIŠ {0} m",
     "bombing.hud.wind_fmt": "VETER {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "NI REŠITVE"
+    "bombing.hud.solution_invalid": "NI REŠITVE",
+    "input.action.gunner_station": "Preklopi položaj strelca",
+    "input.action.gunner_next_mount": "Naslednja kupola strelca",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "BLOKADA TRUPA",
+    "gunner.hud.crew_wounded": "RANJEN",
+    "gunner.hud.crew_killed": "PADEL",
+    "gunner.hud.controls_hint": "LMB Ogenj · RMB Zoom · Kolešček Kupola · F7 Izhod",
+    "gunner.hud.no_gunners": "NI OBRAMBNIH STRELCEV",
+    "bombing.ui.drop": "ODVRZI",
+    "bombing.ui.reset": "PONASTAVI",
+    "bombing.ui.exit": "IZHOD",
+    "bombing.ui.target_locked": "CILJ"
   }
 }

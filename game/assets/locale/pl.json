@@ -35,7 +35,6 @@
     "menu.quit": "Wyjdź",
     "menu.dedicated_hint": "Serwer dedykowany: iron-skies --headless --server --port 7777",
     "menu.back": "Wstecz",
-
     "loading.heading": "WCZYTYWANIE",
     "loading.building_world": "Budowanie terenu, zabudowy i samolotów",
     "loading.returning_menu": "Powrót do menu",
@@ -60,7 +59,6 @@
     "loading.tip.3": "Energia to życie: wymieniaj wysokość na prędkość, nigdy nie trać obu naraz.",
     "loading.tip.4": "Krótkie serie z bliska oszczędzają amunicję i trafiają mocniej.",
     "loading.tip.5": "Pilnuj temperatur silnika podczas długiego wznoszenia.",
-
     "mp.hosting_title": "Tworzenie gry",
     "mp.hosting_starting": "Uruchamianie serwera na porcie {0}",
     "mp.hosting_joining": "Łączenie z Twoim serwerem na porcie {0}",
@@ -72,7 +70,6 @@
     "mp.waiting_for_spawn": "Połączono; oczekiwanie na pojawienie się...",
     "mp.password_prefix": "[HASŁO] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",
-
     "single.title": "GRA POJEDYNCZA",
     "single.aircraft": "Samolot",
     "single.loadout": "Uzbrojenie",
@@ -148,7 +145,6 @@
     "single.fly_scenario_globe": "Leć: {0} (Glob)",
     "single.unavailable": "Niedostępne",
     "single.summary": "{0}  ·  Uzbrojenie: {1}  ·  Pogoda: {2}  ·  Czas: {3}  ·  Teatr: {4}",
-
     "weather.preset.calm": "Spokojna",
     "weather.preset.breezy": "Wietrzna",
     "weather.preset.gusty": "Porywista",
@@ -198,11 +194,9 @@
     "weather.map.dry": "Sucho",
     "weather.map.clouds_short": "Chm.",
     "weather.map.thunder": "Burza",
-
     "theatre.europe-1944": "Europa — 4 000 km (ogólny)",
     "theatre.france-northwest-1944": "Północno-zachodnia Francja — 400 km",
     "theatre.normandy-1944": "Normandia — 40 km szczegółowy",
-
     "missions.title": "MISJE",
     "missions.builder_title": "MISJE I EDYTOR",
     "missions.campaign_summary": "Kampania: {0} / {1} ukończonych  ·  Łączny wynik: {2}",
@@ -276,7 +270,6 @@
     "missions.title.hunt": "Wolne polowanie",
     "missions.title.strike": "Nalót",
     "missions.title.duel": "Pojedynek",
-
     "settings.title": "USTAWIENIA",
     "settings.pause_title": "USTAWIENIA I DOSTĘPNOŚĆ",
     "settings.master_volume": "Głośność główna",
@@ -394,12 +387,10 @@
     "settings.hotas.calibrating_live": "Oś {0}: {1}   zakres {2} … {3} — Zatrzymaj po zakończeniu",
     "settings.reset_defaults": "Przywróć domyślne",
     "settings.defaults_restored": "Przywrócono ustawienia domyślne",
-
     "accessibility.color_vision.default": "Domyślny",
     "accessibility.color_vision.deuteranopia": "Deuteranopia (czerwono-zielony)",
     "accessibility.color_vision.protanopia": "Protanopia (osłab. czerwieni)",
     "accessibility.color_vision.tritanopia": "Tritanopia (niebiesko-żółty)",
-
     "pause.title_single": "PAUZA",
     "pause.title_multiplayer": "MENU W GRZE",
     "pause.subtitle_single": "Symulacja wstrzymana",
@@ -420,7 +411,6 @@
     "pause.confirm_exit": "Wyjść z gry?",
     "pause.yes": "Tak",
     "pause.no": "Nie",
-
     "hud.key_legend_sp": "W/S przep  B ham  SPACE ogień  C kam  [ \\\\ ] FOV  PPM wzr  PgUp/Dn fot  F klap  G podw  K/L chł  I/O miesz  U spr  E/A/R trym ,/.  Z rst  X ext  T/Y uzbr  ↑/↓ poch  ←/→ przech  A/D kier  H HUD  F9/F10",
     "hud.key_legend_mp": "W/S przep  Space ogień  [ \\\\ ] FOV  F klap  G podw  B ham  I/O miesz  E/A/R trym ,/.  Z rst  X ext  T/Y uzbr  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISJA NIEUDANA — R ABY PONOWIĆ",
@@ -443,7 +433,6 @@
     "hud.head_tracking_paused": "ŚLEDZENIE GŁOWY WSTRZYMANE",
     "hud.head_tracking_resumed": "ŚLEDZENIE GŁOWY AKTYWNE",
     "hud.head_tracking_recentered": "ŚLEDZENIE GŁOWY WYŚRODKOWANE",
-
     "caption.fire": "POŻAR",
     "caption.stall": "PRZECIĄGNIĘCIE",
     "caption.engine_overheat": "PRZEGRZANIE SILNIKA",
@@ -452,7 +441,6 @@
     "caption.gear_transit": "RUCH PODWOZIA",
     "caption.wep_boost": "MOC BOJOWA WEP",
     "caption.flaps": "KLAPY",
-
     "debrief.header_stamp": "OPERACJE DYWIZJONU · 1944",
     "debrief.title": "RAPORT Z LOTU BOJOWEGO",
     "debrief.aircraft_line": "SAMOLOT: {0}",
@@ -490,7 +478,6 @@
     "debrief.outcome.airframe_lost": "UTRATA SAMOLOTU",
     "debrief.close": "Zamknij",
     "debrief.hint": "[TAB] lub [ESC], aby zamknąć",
-
     "gallery.title": "GALERIA SAMOLOTÓW",
     "gallery.aircraft_section": "SAMOLOTY ({0})",
     "gallery.views_section": "WIDOKI",
@@ -537,7 +524,6 @@
     "gallery.hint.cockpit": "FOV kokpitu: {0}° — PPM rozglądanie, kółko zoom, V zewnątrz, T światło",
     "gallery.hint.exterior": "Odległość: {0} m — PPM obrót, kółko zoom, V kokpit, Spacja demo",
     "gallery.saved": "Zapisano: {0}",
-
     "input.not_bound": "Nieprzypisane",
     "input.disconnected": "(odłączone)",
     "input.device_fmt": "Urządzenie {0}",
@@ -598,7 +584,6 @@
     "input.action.look_down": "Spójrz w dół",
     "input.action.look_center": "Wyśrodkuj widok kokpitu",
     "input.action.head_track_toggle": "Przełącz śledzenie głowy",
-
     "map_editor.title": "EDYTOR MAPY",
     "map_editor.tool.place": "Postaw [1]",
     "map_editor.tool.remove": "Usuń [2]",
@@ -634,7 +619,6 @@
     "map_editor.brush.scorch": "Spalenizna",
     "map_editor.brush.crater": "Lej",
     "map_editor.brush.grass": "Trawa",
-
     "kneeboard.wind_calm": "BEZWIETRZNIE",
     "kneeboard.calm": "CISZA",
     "kneeboard.footer_hint": "[M] MAPA  [-/+] ZOOM",
@@ -642,7 +626,6 @@
     "kneeboard.legend.bnd": "WRG",
     "kneeboard.legend.bmb": "BMB",
     "kneeboard.legend.tgt": "CEL",
-
     "country.albania": "Albania",
     "country.algeria": "Algieria",
     "country.austria": "Austria",
@@ -689,7 +672,6 @@
     "country.tunisia": "Tunezja",
     "country.ukraine": "Ukraina",
     "country.united_kingdom": "Wielka Brytania",
-
     "radio.channel.tower": "Wieża",
     "radio.channel.approach": "Zbliżanie",
     "radio.channel.gci": "Naprowadzanie",
@@ -702,7 +684,6 @@
     "radio.speaker.wingman": "Skrzydłowy",
     "radio.speaker.bomber_lead": "Dowódca bombowców",
     "radio.speaker.pilot": "Pilot",
-
     "atc.tower.cleared_takeoff": "{0}, zezwalam na start, pas {1}, wiatr {2}.",
     "atc.tower.hold_short": "{0}, oczekuj przed pasem {1}.",
     "atc.tower.line_up_wait": "{0}, zajmij pas {1} i czekaj.",
@@ -720,7 +701,6 @@
     "atc.pilot.going_around": "{0}, odchodzę na drugi krąg.",
     "atc.pilot.mayday": "Mayday, Mayday, Mayday! {0}, pozycja {1}, ogłaszam stan zagrożenia!",
     "atc.pilot.bailing_out": "{0}, skaczę! Skaczę!",
-
     "radio.gci.bandits_bearing": "Bandyci! {0} maszyn, namiar {1}°, odległość {2} km.",
     "radio.gci.bombers_inbound": "Wrogie bombowce! {0} maszyn, namiar {1}°, wysokość {2} m.",
     "radio.flight.tally_ho": "Widzę ich! Kontakt na {0}!",
@@ -735,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, rezerwa paliwa, wracam do domu.",
     "radio.flight.bombs_away": "{0}, bomby poszły!",
     "radio.flight.target_destroyed": "{0}, cel zniszczony!",
-
     "input.action.bomb_bay_toggle": "Otwórz/zamknij luk bombowy",
     "input.action.bomb_autopilot_toggle": "Autopilot bombardowania",
     "input.action.bomb_auto_release_toggle": "Automatyczny zrzut",
@@ -758,43 +737,36 @@
     "hud.assist.on": "WŁ.",
     "hud.assist.off": "WYŁ.",
     "hud.assist.airborne_only": "AUTOPILOT: TYLKO W LOCIE",
-
     "bombing.bay.closed": "LUK ZAMKNIĘTY",
     "bombing.bay.opening": "OTWIERANIE",
     "bombing.bay.open": "LUK OTWARTY",
     "bombing.bay.closing": "ZAMYKANIE",
     "bombing.bay.none": "BRAK LUKU",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "BEZPIECZ.",
     "bombing.fuze.instant": "NATYCHM.",
     "bombing.fuze.short_delay": "0.12s ZWŁ.",
     "bombing.fuze.low_level": "NISKI 4.5s",
     "bombing.fuze.skip": "RYKOSZ. 8.0s",
-
     "bombing.mode.single": "POJED.",
     "bombing.mode.pairs": "PARY",
     "bombing.mode.train": "SERIA",
     "bombing.mode.salvo": "SALWA",
-
     "bombing.group.all": "WSZYSTKIE",
     "bombing.group.internal": "LUK",
     "bombing.group.external": "ZEWN.",
-
     "bombing.ap.off": "AP WYŁ.",
     "bombing.ap.level": "POZIOM",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilot",
     "bombing.station.bombardier": "Bombardier",
     "bombing.station.eyepiece": "Okular celownika",
     "bombing.station.bombbay": "Komora bombowa",
     "bombing.station.solid_nose_note": "Pełny nos — celuje pilot",
     "bombing.station.opaque_chin_note": "Widok optyczny (wycięcie włazu później)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "BLOKADA LUKU",
     "bombing.hud.pullout_warn": "WYPROWADŹ!",
@@ -807,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "WYS {0} m",
     "bombing.hud.wind_fmt": "WIATR {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "BRAK ROZWIĄZANIA"
+    "bombing.hud.solution_invalid": "BRAK ROZWIĄZANIA",
+    "input.action.gunner_station": "Przełącz stanowisko strzelca",
+    "input.action.gunner_next_mount": "Następna wieżyczka",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "BLOKADA PŁATOWCA",
+    "gunner.hud.crew_wounded": "RANNY",
+    "gunner.hud.crew_killed": "ZABITY",
+    "gunner.hud.controls_hint": "LMB Ogień · RMB Zoom · Kółko Wieża · F7 Wyjście",
+    "gunner.hud.no_gunners": "BRAK STRZELCÓW POKŁADOWYCH",
+    "bombing.ui.drop": "ZRZUT",
+    "bombing.ui.reset": "RESET",
+    "bombing.ui.exit": "WYJŚCIE",
+    "bombing.ui.target_locked": "CEL"
   }
 }

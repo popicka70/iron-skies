@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, combustível mínimo, rumo a casa.",
     "radio.flight.bombs_away": "{0}, bombas lançadas!",
     "radio.flight.target_destroyed": "{0}, alvo destruído!",
-
     "input.action.bomb_bay_toggle": "Abrir/fechar compartimento de bombas",
     "input.action.bomb_autopilot_toggle": "Piloto automático de bombardeio",
     "input.action.bomb_auto_release_toggle": "Lançamento automático",
@@ -738,43 +737,36 @@
     "hud.assist.on": "LIGADO",
     "hud.assist.off": "DESLIGADO",
     "hud.assist.airborne_only": "PILOTO AUTOMÁTICO: SÓ EM VOO",
-
     "bombing.bay.closed": "COMPART. FECHADO",
     "bombing.bay.opening": "ABRINDO",
     "bombing.bay.open": "COMPART. ABERTO",
     "bombing.bay.closing": "FECHANDO",
     "bombing.bay.none": "SEM COMPART.",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "SEGURO",
     "bombing.fuze.instant": "INSTANT.",
     "bombing.fuze.short_delay": "0.12s ATR.",
     "bombing.fuze.low_level": "BAIXO 4.5s",
     "bombing.fuze.skip": "RICOCH. 8.0s",
-
     "bombing.mode.single": "ÚNICA",
     "bombing.mode.pairs": "PARES",
     "bombing.mode.train": "SÉRIE",
     "bombing.mode.salvo": "SALVA",
-
     "bombing.group.all": "TODAS",
     "bombing.group.internal": "INTERNA",
     "bombing.group.external": "EXTERNA",
-
     "bombing.ap.off": "PA OFF",
     "bombing.ap.level": "NÍVEL",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Piloto",
     "bombing.station.bombardier": "Bombardeador",
     "bombing.station.eyepiece": "Ocular da mira",
     "bombing.station.bombbay": "Compartimento de bombas",
     "bombing.station.solid_nose_note": "Nariz sólido — mira do piloto",
     "bombing.station.opaque_chin_note": "Vista óptica (recorte inferior pendente)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "TRAVA DO COMPART.",
     "bombing.hud.pullout_warn": "PUXE PARA CIMA!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "ALT {0} m",
     "bombing.hud.wind_fmt": "VENTO {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "SEM SOLUÇÃO"
+    "bombing.hud.solution_invalid": "SEM SOLUÇÃO",
+    "input.action.gunner_station": "Alternar posto de artilheiro",
+    "input.action.gunner_next_mount": "Próxima torre",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "BLOQUEIO FUSELAGEM",
+    "gunner.hud.crew_wounded": "FERIDO",
+    "gunner.hud.crew_killed": "MORTO",
+    "gunner.hud.controls_hint": "LMB Fogo · RMB Zoom · Roda Torre · F7 Sair",
+    "gunner.hud.no_gunners": "SEM ARTILHEIROS DEFENSIVOS",
+    "bombing.ui.drop": "LANÇAR",
+    "bombing.ui.reset": "REPOR",
+    "bombing.ui.exit": "SAIR",
+    "bombing.ui.target_locked": "ALVO"
   }
 }

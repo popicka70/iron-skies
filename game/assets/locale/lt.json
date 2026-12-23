@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, kuras baigiasi, grįžtu namo.",
     "radio.flight.bombs_away": "{0}, bombos paleistos!",
     "radio.flight.target_destroyed": "{0}, taikinys sunaikintas!",
-
     "input.action.bomb_bay_toggle": "Atidaryti/uždaryti bombų skyrių",
     "input.action.bomb_autopilot_toggle": "Bombardavimo autopilotas",
     "input.action.bomb_auto_release_toggle": "Automatinis numetimas",
@@ -738,43 +737,36 @@
     "hud.assist.on": "ĮJUNGTA",
     "hud.assist.off": "IŠJUNGTA",
     "hud.assist.airborne_only": "AUTOPILOTAS: TIK SKRENDANT",
-
     "bombing.bay.closed": "SKYRIUS UŽDARYTAS",
     "bombing.bay.opening": "ATIDAROMA",
     "bombing.bay.open": "SKYRIUS ATIDARYTAS",
     "bombing.bay.closing": "UŽDAROMA",
     "bombing.bay.none": "BE SKYRIAUS",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "SAUGU",
     "bombing.fuze.instant": "AKIMIRKS.",
     "bombing.fuze.short_delay": "0.12s UŽD.",
     "bombing.fuze.low_level": "ŽEMAS 4.5s",
     "bombing.fuze.skip": "ATŠOK. 8.0s",
-
     "bombing.mode.single": "VIENA",
     "bombing.mode.pairs": "POROMIS",
     "bombing.mode.train": "SERIJA",
     "bombing.mode.salvo": "SALVĖ",
-
     "bombing.group.all": "VISOS",
     "bombing.group.internal": "SKYRIUS",
     "bombing.group.external": "IŠOR.",
-
     "bombing.ap.off": "AP IŠJ.",
     "bombing.ap.level": "LYGIAI",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilotas",
     "bombing.station.bombardier": "Bombarduotojas",
     "bombing.station.eyepiece": "Taikiklio okuliaras",
     "bombing.station.bombbay": "Bombų skyrius",
     "bombing.station.solid_nose_note": "Uždara nosis — taiko pilotas",
     "bombing.station.opaque_chin_note": "Optinis vaizdas (liuko išpjova numatyta)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "DURŲ BLOKAVIMAS",
     "bombing.hud.pullout_warn": "IŠVESK!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "AUKŠT {0} m",
     "bombing.hud.wind_fmt": "VĖJAS {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "NĖRA SPRENDIMO"
+    "bombing.hud.solution_invalid": "NĖRA SPRENDIMO",
+    "input.action.gunner_station": "Perjungti šaulio vietą",
+    "input.action.gunner_next_mount": "Kitas šaulio bokštelis",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "KORPUSO BLOKADA",
+    "gunner.hud.crew_wounded": "SUŽEISTAS",
+    "gunner.hud.crew_killed": "ŽUVĘS",
+    "gunner.hud.controls_hint": "LMB Ugnis · RMB Zoom · Ratukas Bokštas · F7 Išeiti",
+    "gunner.hud.no_gunners": "NĖRA GYNYBINIŲ ŠAULIŲ",
+    "bombing.ui.drop": "MESTI",
+    "bombing.ui.reset": "ATSTATYTI",
+    "bombing.ui.exit": "IŠEITI",
+    "bombing.ui.target_locked": "TAIKINYS"
   }
 }

@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, polttoaine lopussa, lähden kotiin.",
     "radio.flight.bombs_away": "{0}, pommit irti!",
     "radio.flight.target_destroyed": "{0}, kohde tuhottu!",
-
     "input.action.bomb_bay_toggle": "Pommikuilun luukut auki/kiinni",
     "input.action.bomb_autopilot_toggle": "Pommitusautopilotti",
     "input.action.bomb_auto_release_toggle": "Automaattipudotus",
@@ -738,43 +737,36 @@
     "hud.assist.on": "PÄÄLLÄ",
     "hud.assist.off": "POIS",
     "hud.assist.airborne_only": "AUTOPILOTTI: VAIN LENNOSSA",
-
     "bombing.bay.closed": "KUILU KIINNI",
     "bombing.bay.opening": "AVAUTUU",
     "bombing.bay.open": "KUILU AUKI",
     "bombing.bay.closing": "SULKEUTUU",
     "bombing.bay.none": "EI KUILUA",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "VARMIST.",
     "bombing.fuze.instant": "VÄLITÖN",
     "bombing.fuze.short_delay": "0.12s VIIVE",
     "bombing.fuze.low_level": "MATALA 4.5s",
     "bombing.fuze.skip": "KIMMOK. 8.0s",
-
     "bombing.mode.single": "YKSI",
     "bombing.mode.pairs": "PARI",
     "bombing.mode.train": "SARJA",
     "bombing.mode.salvo": "RYÖPPY",
-
     "bombing.group.all": "KAIKKI",
     "bombing.group.internal": "KUILU",
     "bombing.group.external": "ULK.",
-
     "bombing.ap.off": "AP POIS",
     "bombing.ap.level": "VAAKA",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Lentäjä",
     "bombing.station.bombardier": "Pommittaja",
     "bombing.station.eyepiece": "Tähtäimen okulaari",
     "bombing.station.bombbay": "Pommikuilu",
     "bombing.station.solid_nose_note": "Umpikeula — lentäjä tähtää",
     "bombing.station.opaque_chin_note": "Optinen näkymä (aukko kesken)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "LUUKKULUKITUS",
     "bombing.hud.pullout_warn": "VEDÄ YLÖS!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "KORK {0} m",
     "bombing.hud.wind_fmt": "TUULI {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "EI RATKAISUA"
+    "bombing.hud.solution_invalid": "EI RATKAISUA",
+    "input.action.gunner_station": "Vaihda ampuja-asemaan",
+    "input.action.gunner_next_mount": "Seuraava ampumotorni",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "RUNKORAJOITIN",
+    "gunner.hud.crew_wounded": "HAAVOITTUNUT",
+    "gunner.hud.crew_killed": "KAATUNUT",
+    "gunner.hud.controls_hint": "LMB Tuli · RMB Zoom · Rulla Torni · F7 Poistu",
+    "gunner.hud.no_gunners": "EI PUOLUSTUSAMPUJIA",
+    "bombing.ui.drop": "PUDOTA",
+    "bombing.ui.reset": "NOLLAA",
+    "bombing.ui.exit": "POISTU",
+    "bombing.ui.target_locked": "MAALI"
   }
 }

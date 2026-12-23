@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, minimum paliva, letím domov.",
     "radio.flight.bombs_away": "{0}, bomby odhodené!",
     "radio.flight.target_destroyed": "{0}, cieľ zničený!",
-
     "input.action.bomb_bay_toggle": "Otvoriť/zavrieť pumovnicu",
     "input.action.bomb_autopilot_toggle": "Bombovací autopilot",
     "input.action.bomb_auto_release_toggle": "Automatické zhadzovanie",
@@ -738,43 +737,36 @@
     "hud.assist.on": "ZAPNUTÉ",
     "hud.assist.off": "VYPNUTÉ",
     "hud.assist.airborne_only": "AUTOPILOT: IBA POČAS LETU",
-
     "bombing.bay.closed": "PUMOVNICA ZAVR.",
     "bombing.bay.opening": "OTVÁRA SA",
     "bombing.bay.open": "PUMOVNICA OTVOR.",
     "bombing.bay.closing": "ZATVÁRA SA",
     "bombing.bay.none": "BEZ PUMOVN.",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "ZAIST.",
     "bombing.fuze.instant": "OKAMŽITÝ",
     "bombing.fuze.short_delay": "0.12s ONES.",
     "bombing.fuze.low_level": "NÍZKY 4.5s",
     "bombing.fuze.skip": "ODRAZ 8.0s",
-
     "bombing.mode.single": "JEDNOTL.",
     "bombing.mode.pairs": "DVOJICE",
     "bombing.mode.train": "SÉRIA",
     "bombing.mode.salvo": "SALVA",
-
     "bombing.group.all": "VŠETKY",
     "bombing.group.internal": "PUMOVN.",
     "bombing.group.external": "VONK.",
-
     "bombing.ap.off": "AP VYP",
     "bombing.ap.level": "ROVINA",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilot",
     "bombing.station.bombardier": "Bombometčík",
     "bombing.station.eyepiece": "Okulár zameriavača",
     "bombing.station.bombbay": "Pumovnica",
     "bombing.station.solid_nose_note": "Plná predná časť — mieri pilot",
     "bombing.station.opaque_chin_note": "Optický priehľad (výrez prielezu čaká)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "BLOKÁCIA PUMOVN.",
     "bombing.hud.pullout_warn": "VYBERAJ!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "VÝŠ {0} m",
     "bombing.hud.wind_fmt": "VIETOR {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "BEZ RIEŠENIA"
+    "bombing.hud.solution_invalid": "BEZ RIEŠENIA",
+    "input.action.gunner_station": "Prepnúť stanovište strelca",
+    "input.action.gunner_next_mount": "Ďalšia strelecká veža",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "BLOKÁCIA DRAKU",
+    "gunner.hud.crew_wounded": "ZRANENÝ",
+    "gunner.hud.crew_killed": "MŔTVY",
+    "gunner.hud.controls_hint": "LMB Paľba · RMB Zoom · Koliesko Veža · F7 Späť",
+    "gunner.hud.no_gunners": "ŽIADNI OBRANNÍ STRELCI",
+    "bombing.ui.drop": "ZHOD",
+    "bombing.ui.reset": "RESET",
+    "bombing.ui.exit": "ZAVRIEŤ",
+    "bombing.ui.target_locked": "CIEĽ"
   }
 }

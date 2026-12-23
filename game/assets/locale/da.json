@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, lav brændstofbeholdning, vender hjem.",
     "radio.flight.bombs_away": "{0}, bomber slip!",
     "radio.flight.target_destroyed": "{0}, mål ødelagt!",
-
     "input.action.bomb_bay_toggle": "Åbn/luk bomberum",
     "input.action.bomb_autopilot_toggle": "Bombeautopilot til/fra",
     "input.action.bomb_auto_release_toggle": "Automatisk udløsning",
@@ -738,43 +737,36 @@
     "hud.assist.on": "TIL",
     "hud.assist.off": "FRA",
     "hud.assist.airborne_only": "AUTOPILOT: KUN UNDER FLYVNING",
-
     "bombing.bay.closed": "BOMBERUM LUKKET",
     "bombing.bay.opening": "ÅBNER",
     "bombing.bay.open": "BOMBERUM ÅBENT",
     "bombing.bay.closing": "LUKKER",
     "bombing.bay.none": "INTET RUM",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "SIKRET",
     "bombing.fuze.instant": "ØJEBLIK",
     "bombing.fuze.short_delay": "0.12s FORS.",
     "bombing.fuze.low_level": "LAVHØJDE 4.5s",
     "bombing.fuze.skip": "RIKOCET 8.0s",
-
     "bombing.mode.single": "ENKELT",
     "bombing.mode.pairs": "PAR",
     "bombing.mode.train": "SERIE",
     "bombing.mode.salvo": "SALVE",
-
     "bombing.group.all": "ALLE",
     "bombing.group.internal": "RUM",
     "bombing.group.external": "UDV.",
-
     "bombing.ap.off": "AP FRA",
     "bombing.ap.level": "NIVEAU",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilot",
     "bombing.station.bombardier": "Bombeskytte",
     "bombing.station.eyepiece": "Sigteokular",
     "bombing.station.bombbay": "Bomberum",
     "bombing.station.solid_nose_note": "Massiv næse — pilotsigtet",
     "bombing.station.opaque_chin_note": "Optisk rude (udskæring afventer)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "LEM SPÆRRET",
     "bombing.hud.pullout_warn": "TRÆK OP!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "HØJDE {0} m",
     "bombing.hud.wind_fmt": "VIND {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "INGEN LØSNING"
+    "bombing.hud.solution_invalid": "INGEN LØSNING",
+    "input.action.gunner_station": "Skift skyttestation",
+    "input.action.gunner_next_mount": "Næste skyttetårn",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "SKROGSPÆRRE",
+    "gunner.hud.crew_wounded": "SÅRET",
+    "gunner.hud.crew_killed": "DRÆBT",
+    "gunner.hud.controls_hint": "LMB Ild · RMB Zoom · Hjul Skift · F7 Afslut",
+    "gunner.hud.no_gunners": "INGEN FORSVARSSKYTTER",
+    "bombing.ui.drop": "KAST",
+    "bombing.ui.reset": "NULSTIL",
+    "bombing.ui.exit": "AFSLUT",
+    "bombing.ui.target_locked": "MÅL LÅST"
   }
 }

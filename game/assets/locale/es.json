@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, combustible mínimo, rumbo a casa.",
     "radio.flight.bombs_away": "{0}, ¡bombas fuera!",
     "radio.flight.target_destroyed": "{0}, ¡objetivo destruido!",
-
     "input.action.bomb_bay_toggle": "Abrir/cerrar bodega de bombas",
     "input.action.bomb_autopilot_toggle": "Piloto automático de bombardeo",
     "input.action.bomb_auto_release_toggle": "Lanzamiento automático",
@@ -738,43 +737,36 @@
     "hud.assist.on": "ACTIVADO",
     "hud.assist.off": "DESACTIVADO",
     "hud.assist.airborne_only": "PILOTO AUTOMÁTICO: SOLO EN VUELO",
-
     "bombing.bay.closed": "BODEGA CERRADA",
     "bombing.bay.opening": "ABRIENDO",
     "bombing.bay.open": "BODEGA ABIERTA",
     "bombing.bay.closing": "CERRANDO",
     "bombing.bay.none": "SIN BODEGA",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "SEGURO",
     "bombing.fuze.instant": "INSTANT.",
     "bombing.fuze.short_delay": "0.12s RET.",
     "bombing.fuze.low_level": "RASANTE 4.5s",
     "bombing.fuze.skip": "REBOTE 8.0s",
-
     "bombing.mode.single": "SIMPLE",
     "bombing.mode.pairs": "PARES",
     "bombing.mode.train": "TREN",
     "bombing.mode.salvo": "SALVA",
-
     "bombing.group.all": "TODAS",
     "bombing.group.internal": "BODEGA",
     "bombing.group.external": "EXT.",
-
     "bombing.ap.off": "PA OFF",
     "bombing.ap.level": "NIVEL",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Piloto",
     "bombing.station.bombardier": "Bombardero",
     "bombing.station.eyepiece": "Ocular de mira",
     "bombing.station.bombbay": "Bodega de bombas",
     "bombing.station.solid_nose_note": "Morro sólido — puntería piloto",
     "bombing.station.opaque_chin_note": "Vista óptica (abertura pendiente)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "BLOQUEO BODEGA",
     "bombing.hud.pullout_warn": "¡TIRAR ARRIBA!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "ALT {0} m",
     "bombing.hud.wind_fmt": "VIENTO {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "SIN SOLUCIÓN"
+    "bombing.hud.solution_invalid": "SIN SOLUCIÓN",
+    "input.action.gunner_station": "Alternar puesto de artillero",
+    "input.action.gunner_next_mount": "Siguiente torreta",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "BLOQUEO FUSELAJE",
+    "gunner.hud.crew_wounded": "HERIDO",
+    "gunner.hud.crew_killed": "MUERTO",
+    "gunner.hud.controls_hint": "LMB Fuego · RMB Zoom · Rueda Torreta · F7 Salir",
+    "gunner.hud.no_gunners": "SIN ARTILLEROS DEFENSIVOS",
+    "bombing.ui.drop": "SOLTAR",
+    "bombing.ui.reset": "REINICIAR",
+    "bombing.ui.exit": "SALIR",
+    "bombing.ui.target_locked": "BLANCO"
   }
 }

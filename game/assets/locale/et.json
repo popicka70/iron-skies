@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, kütus kriitiline, pöördun koju.",
     "radio.flight.bombs_away": "{0}, pommid läksid!",
     "radio.flight.target_destroyed": "{0}, sihtmärk hävitatud!",
-
     "input.action.bomb_bay_toggle": "Pommiluugid kinni/lahti",
     "input.action.bomb_autopilot_toggle": "Pommitamise autopiloot",
     "input.action.bomb_auto_release_toggle": "Automaatne vabastus",
@@ -738,43 +737,36 @@
     "hud.assist.on": "SEES",
     "hud.assist.off": "VÄLJAS",
     "hud.assist.airborne_only": "AUTOPILOOT: AINULT LENNUS",
-
     "bombing.bay.closed": "LUUGID KINNI",
     "bombing.bay.opening": "AVANEB",
     "bombing.bay.open": "LUUGID LAHTI",
     "bombing.bay.closing": "SULGUB",
     "bombing.bay.none": "LUUK PUUDUB",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "OHUTU",
     "bombing.fuze.instant": "KOHE",
     "bombing.fuze.short_delay": "0.12s VIIV.",
     "bombing.fuze.low_level": "MADAL 4.5s",
     "bombing.fuze.skip": "PÕRGE 8.0s",
-
     "bombing.mode.single": "ÜKSIK",
     "bombing.mode.pairs": "PAARIS",
     "bombing.mode.train": "RIDA",
     "bombing.mode.salvo": "SALV",
-
     "bombing.group.all": "KÕIK",
     "bombing.group.internal": "POMMIRUUM",
     "bombing.group.external": "VÄLIS",
-
     "bombing.ap.off": "AP VÄLJAS",
     "bombing.ap.level": "TASANE",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Piloot",
     "bombing.station.bombardier": "Pommitaja",
     "bombing.station.eyepiece": "Sihiku okulaar",
     "bombing.station.bombbay": "Pommiruum",
     "bombing.station.solid_nose_note": "Kinnine nina — piloodi sihtimine",
     "bombing.station.opaque_chin_note": "Optiline vaade (luugi väljalõige puudub)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "LUUGILUKK",
     "bombing.hud.pullout_warn": "TÕMBA ÜLES!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "KÕRG {0} m",
     "bombing.hud.wind_fmt": "TUUL {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "LAHEND PUUDUB"
+    "bombing.hud.solution_invalid": "LAHEND PUUDUB",
+    "input.action.gunner_station": "Lülita laskuri koht",
+    "input.action.gunner_next_mount": "Järgmine laskuritorn",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "KERE PIIRAJA",
+    "gunner.hud.crew_wounded": "HAAVATUD",
+    "gunner.hud.crew_killed": "HUKKUNUD",
+    "gunner.hud.controls_hint": "LMB Tuli · RMB Suum · Ratas Torn · F7 Välju",
+    "gunner.hud.no_gunners": "KAITSELASKURID PUUDUVAD",
+    "bombing.ui.drop": "HEIDA",
+    "bombing.ui.reset": "LÄHTESTA",
+    "bombing.ui.exit": "VÄLJU",
+    "bombing.ui.target_locked": "SIHTMÄRK"
   }
 }

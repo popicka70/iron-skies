@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, κρίσιμα καύσιμα, επιστρέφω.",
     "radio.flight.bombs_away": "{0}, βόμβες έξω!",
     "radio.flight.target_destroyed": "{0}, ο στόχος καταστράφηκε!",
-
     "input.action.bomb_bay_toggle": "Άνοιγμα/κλείσιμο θυρών βομβών",
     "input.action.bomb_autopilot_toggle": "Αυτόματος πιλότος βομβαρδισμού",
     "input.action.bomb_auto_release_toggle": "Αυτόματη άφεση",
@@ -738,43 +737,36 @@
     "hud.assist.on": "ΕΝΕΡΓΟ",
     "hud.assist.off": "ΑΝΕΝΕΡΓΟ",
     "hud.assist.airborne_only": "ΑΥΤΟΜΑΤΟΣ ΠΙΛΟΤΟΣ: ΜΟΝΟ ΣΕ ΠΤΗΣΗ",
-
     "bombing.bay.closed": "ΧΩΡΟΣ ΚΛΕΙΣΤΟΣ",
     "bombing.bay.opening": "ΑΝΟΙΓΕΙ",
     "bombing.bay.open": "ΧΩΡΟΣ ΑΝΟΙΚΤΟΣ",
     "bombing.bay.closing": "ΚΛΕΙΝΕΙ",
     "bombing.bay.none": "ΧΩΡΙΣ ΧΩΡΟ",
-
     "bombing.fuze.auto": "ΑΥΤΟ",
     "bombing.fuze.safe": "ΑΣΦΑΛΗΣ",
     "bombing.fuze.instant": "ΑΜΕΣΟΣ",
     "bombing.fuze.short_delay": "0.12s ΚΑΘ.",
     "bombing.fuze.low_level": "ΧΑΜΗΛΟΣ 4.5s",
     "bombing.fuze.skip": "ΑΝΑΠΗΔ. 8.0s",
-
     "bombing.mode.single": "ΜΟΝΗ",
     "bombing.mode.pairs": "ΖΕΥΓΟΣ",
     "bombing.mode.train": "ΣΕΙΡΑ",
     "bombing.mode.salvo": "ΟΜΟΒΡ.",
-
     "bombing.group.all": "ΟΛΕΣ",
     "bombing.group.internal": "ΧΩΡΟΣ",
     "bombing.group.external": "ΕΞΩΤ.",
-
     "bombing.ap.off": "ΑΠ ΕΚΤΟΣ",
     "bombing.ap.level": "ΕΠΙΠ.",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Πιλότος",
     "bombing.station.bombardier": "Βομβαρδιστής",
     "bombing.station.eyepiece": "Προσοφθάλμιο σκοπευτικού",
     "bombing.station.bombbay": "Χώρος βομβών",
     "bombing.station.solid_nose_note": "Συμπαγές ρύγχος — σκόπευση πιλότου",
     "bombing.station.opaque_chin_note": "Οπτική προβολή (άνοιγμα εκκρεμεί)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "ΚΛΕΙΔΩΜΑ ΘΥΡΩΝ",
     "bombing.hud.pullout_warn": "ΑΝΑΒΑΣΗ!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "ΥΨΟΣ {0} m",
     "bombing.hud.wind_fmt": "ΑΝΕΜΟΣ {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "ΧΩΡΙΣ ΛΥΣΗ"
+    "bombing.hud.solution_invalid": "ΧΩΡΙΣ ΛΥΣΗ",
+    "input.action.gunner_station": "Εναλλαγή θέσης πολυβολητή",
+    "input.action.gunner_next_mount": "Επόμενος πυργίσκος",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "ΦΡΑΓΗ ΑΤΡΑΚΤΟΥ",
+    "gunner.hud.crew_wounded": "ΤΡΑΥΜΑΤΙΑΣ",
+    "gunner.hud.crew_killed": "ΝΕΚΡΟΣ",
+    "gunner.hud.controls_hint": "LMB Πυρ · RMB Ζουμ · Τροχός Θέση · F7 Έξοδος",
+    "gunner.hud.no_gunners": "ΧΩΡΙΣ ΑΜΥΝΤΙΚΟΥΣ ΠΟΛΥΒΟΛΗΤΕΣ",
+    "bombing.ui.drop": "ΡΙΨΗ",
+    "bombing.ui.reset": "ΕΠΑΝΑΦΟΡΑ",
+    "bombing.ui.exit": "ΕΞΟΔΟΣ",
+    "bombing.ui.target_locked": "ΣΤΟΧΟΣ"
   }
 }
