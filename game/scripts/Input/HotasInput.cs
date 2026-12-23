@@ -84,6 +84,8 @@ public enum HotasButton
     BombsightRateUp,
     AutopilotToggle,
     RudderAssistToggle,
+    GunnerStation,
+    GunnerNextMount,
 }
 
 public sealed class HotasAxisBinding
@@ -268,6 +270,8 @@ public static class HotasInput
         HotasButton.BombsightRateUp => "input.action.bombsight_rate_up",
         HotasButton.AutopilotToggle => "input.action.autopilot_toggle",
         HotasButton.RudderAssistToggle => "input.action.rudder_assist_toggle",
+        HotasButton.GunnerStation => "input.action.gunner_station",
+        HotasButton.GunnerNextMount => "input.action.gunner_next_mount",
         _ => string.Empty,
     };
 
@@ -339,6 +343,8 @@ public static class HotasInput
             HotasButton.BombsightRateUp => "Bombsight rate up",
             HotasButton.AutopilotToggle => "Toggle level autopilot",
             HotasButton.RudderAssistToggle => "Toggle rudder assistance",
+            HotasButton.GunnerStation => "Toggle gunner station",
+            HotasButton.GunnerNextMount => "Next gunner turret",
             _ => action.ToString(),
         };
     }
@@ -409,6 +415,8 @@ public static class HotasInput
             case FlightAction.BombsightRateUp: button = HotasButton.BombsightRateUp; return true;
             case FlightAction.AutopilotToggle: button = HotasButton.AutopilotToggle; return true;
             case FlightAction.RudderAssistToggle: button = HotasButton.RudderAssistToggle; return true;
+            case FlightAction.GunnerStation: button = HotasButton.GunnerStation; return true;
+            case FlightAction.GunnerNextMount: button = HotasButton.GunnerNextMount; return true;
             default:
                 button = default;
                 return false;

@@ -196,6 +196,7 @@ public partial class Main : Node3D
             listenerPosEnu,
             listenerVelEnu,
             listenerRightEnu);
+        SyncPlayerGunnerAudio();
 
         // Feed up to 4 nearest active AI aircraft into the exterior Doppler flyby pool (0 allocations).
         int count = 0;

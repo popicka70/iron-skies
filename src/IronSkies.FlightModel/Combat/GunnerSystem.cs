@@ -52,7 +52,7 @@ public sealed class GunnerFriend
 /// and the mount array are preallocated, so a step allocates nothing. In multiplayer the
 /// server owns this system; clients render its tracers/hits (spec 0011 S2 goal 4).</para>
 /// </summary>
-public sealed class GunnerSystem
+public sealed partial class GunnerSystem
 {
     private const int MaxProjectiles = 512;
     private const double ProjectileLifetimeSeconds = 4.0;
@@ -112,6 +112,13 @@ public sealed class GunnerSystem
         public double PhaseEl1;
         public double PhaseEl2;
         public double PhaseEl3;
+
+        /// <summary>Player manual turret control fields (zero-alloc, deterministic).</summary>
+        public bool ManualControl;
+        public double ManualTargetAzimuthDeg;
+        public double ManualTargetElevationDeg;
+        public bool ManualTrigger;
+        public bool ManualBlockedByOcclusion;
     }
 
     private sealed class ProjectileSlot
@@ -436,6 +443,12 @@ public sealed class GunnerSystem
         if (m.Cooldown > 0.0)
         {
             m.Cooldown = DeterministicMath.Max(0.0, m.Cooldown - dt);
+        }
+
+        if (m.ManualControl)
+        {
+            StepManualMount(mountIndex, m, orientation, position, velocity, dt, frame);
+            return;
         }
 
         // Per-skill gunnery parameters (rework 3): the aim-wobble amplitude, the

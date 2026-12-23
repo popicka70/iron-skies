@@ -640,6 +640,7 @@ public partial class Main : Node3D
             _cameraMode = CameraMode.BombBay;
         }
         ParseBombingCliOptions();
+        ParseGunnerCliOptions();
         _bombBayStartOpen = HasUserFlag("--bomb-bay-open");
         if (double.TryParse(
                 ReadUserOption("--bomb-bay-open-at"),

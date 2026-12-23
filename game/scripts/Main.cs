@@ -577,6 +577,7 @@ public partial class Main : Node3D
         Track,
         BombBay,
         Bombardier,
+        Gunner,
     }
 
     private CameraMode _cameraMode = CameraMode.Cockpit;

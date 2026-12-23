@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, гориво на минимуму, враћам се.",
     "radio.flight.bombs_away": "{0}, бомбе одбачене!",
     "radio.flight.target_destroyed": "{0}, циљ уништен!",
-
     "input.action.bomb_bay_toggle": "Отвори/затвори бомбалук",
     "input.action.bomb_autopilot_toggle": "Аутопилот бомбардовања",
     "input.action.bomb_auto_release_toggle": "Аутоматско бацање",
@@ -738,43 +737,36 @@
     "hud.assist.on": "УКЉУЧЕНО",
     "hud.assist.off": "ИСКЉУЧЕНО",
     "hud.assist.airborne_only": "АУТОПИЛОТ: САМО У ЛЕТУ",
-
     "bombing.bay.closed": "БОМБАЛУК ЗАТВОР.",
     "bombing.bay.opening": "ОТВАРА СЕ",
     "bombing.bay.open": "БОМБАЛУК ОТВОР.",
     "bombing.bay.closing": "ЗАТВАРА СЕ",
     "bombing.bay.none": "БЕЗ ЛУКА",
-
     "bombing.fuze.auto": "АУТО",
     "bombing.fuze.safe": "БЕЗБЕД.",
     "bombing.fuze.instant": "ТРЕНУТ.",
     "bombing.fuze.short_delay": "0.12с КАШЊ.",
     "bombing.fuze.low_level": "НИСКИ 4.5с",
     "bombing.fuze.skip": "ОДСКОК 8.0с",
-
     "bombing.mode.single": "ПОЈЕД.",
     "bombing.mode.pairs": "ПАРОВИ",
     "bombing.mode.train": "НИЗ",
     "bombing.mode.salvo": "ПЛОТУН",
-
     "bombing.group.all": "СВЕ",
     "bombing.group.internal": "УНУТР.",
     "bombing.group.external": "СПОЉ.",
-
     "bombing.ap.off": "АП ИСКЉ",
     "bombing.ap.level": "РАВНО",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Пилот",
     "bombing.station.bombardier": "Бомбардер",
     "bombing.station.eyepiece": "Окулар нишана",
     "bombing.station.bombbay": "Бомбалук",
     "bombing.station.solid_nose_note": "Пуни нос — нишани пилот",
     "bombing.station.opaque_chin_note": "Оптички поглед (изрез отвора касније)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "БЛОКАДА ВРАТА",
     "bombing.hud.pullout_warn": "ИЗВЛАЧИ!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} с",
     "bombing.hud.target_alt_fmt": "ВИС {0} м",
     "bombing.hud.wind_fmt": "ВЕТАР {0} м/с · {1}°",
-    "bombing.hud.solution_invalid": "НЕМА РЕШЕЊА"
+    "bombing.hud.solution_invalid": "НЕМА РЕШЕЊА",
+    "input.action.gunner_station": "Пребаци положај стрелца",
+    "input.action.gunner_next_mount": "Следећа купола стрелца",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "БЛОКАДА ТРУПА",
+    "gunner.hud.crew_wounded": "РАЊЕН",
+    "gunner.hud.crew_killed": "ПОГИНУО",
+    "gunner.hud.controls_hint": "LMB Ватра · RMB Зум · Точкић Купола · F7 Излаз",
+    "gunner.hud.no_gunners": "НЕМА ОДБРАМБЕНИХ СТРЕЛАЦА",
+    "bombing.ui.drop": "БАЦИ",
+    "bombing.ui.reset": "РЕСЕТ",
+    "bombing.ui.exit": "ИЗЛАЗ",
+    "bombing.ui.target_locked": "ЦИЉ"
   }
 }

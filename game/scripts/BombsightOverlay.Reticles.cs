@@ -11,6 +11,12 @@ public sealed partial class BombsightOverlay
     private static readonly Color BezelSteel = new(0.14f, 0.15f, 0.14f, 0.98f);
     private static readonly Color BezelRim = new(0.36f, 0.35f, 0.30f, 0.92f);
     private static readonly Color BezelBrass = new(0.62f, 0.52f, 0.30f, 0.92f);
+    private static readonly Color HoverBg = new(0.11f, 0.13f, 0.11f, 0.96f);
+    private static readonly Color ActiveBg = new(0.18f, 0.20f, 0.14f, 0.98f);
+    private static readonly Color HoverRim = new(0.95f, 0.80f, 0.34f, 0.98f);
+    private static readonly Color DropBtnBg = new(0.42f, 0.12f, 0.08f, 0.92f);
+    private static readonly Color DropBtnReadyBg = new(0.62f, 0.16f, 0.10f, 0.96f);
+    private static readonly Color ActivePillBg = new(0.12f, 0.28f, 0.16f, 0.92f);
     private static readonly Color DialBg = new(0.045f, 0.052f, 0.048f, 0.90f);
     private static readonly Color DialLabel = new(0.76f, 0.78f, 0.72f, 0.88f);
     private static readonly Color DialValue = new(0.95f, 0.94f, 0.84f, 0.96f);
@@ -35,9 +41,12 @@ public sealed partial class BombsightOverlay
     private void DrawNordenM9(Control c, Vector2 size, Vector2 center, float minDim)
     {
         float r = minDim * 0.41f;
+        _hitTable.Clear(fullScreenMask: true);
+        _hitTable.SetAperture(new BombsightApertureRegion(true, true, center.X, center.Y, r, r));
         DrawCircularMask(c, size, center, r, MaskBlack);
         c.DrawCircle(center, r, AmberGlass);
         DrawLensVignette(c, center, r, 6);
+        DrawTargetLockMarker(c, center, r, r, isCircular: true);
 
         // Gimbal-stabilized reticle bank tilt + course offset.
         float bankRad = Mathf.Clamp((float)-_state.BankRad, -(float)MaxGimbalRad, (float)MaxGimbalRad);
@@ -105,21 +114,28 @@ public sealed partial class BombsightOverlay
         float sideXLeft = Mathf.Max(22.0f, center.X - r - 178.0f);
         float sideXRight = Mathf.Min(size.X - 172.0f, center.X + r + 24.0f);
         float dialW = 152.0f;
-        DrawDialBox(c, new Rect2(sideXLeft, center.Y - 124.0f, dialW, 46.0f), DialBg, BezelRim, "TARGET ALT", _txtAltFt);
+        DrawStepperDialBox(c, new Rect2(sideXLeft, center.Y - 124.0f, dialW, 46.0f), DialBg, BezelRim, "TARGET ALT", _txtAltFt,
+            BombsightUiCommand.TargetAltDecrease, BombsightUiCommand.TargetAltIncrease, BombsightUiCommand.TargetAltReset);
         DrawDialBox(c, new Rect2(sideXLeft, center.Y - 68.0f, dialW, 46.0f), DialBg, BezelRim, "TRAIL", _txtTrail);
-        DrawDialBox(c, new Rect2(sideXLeft, center.Y - 12.0f, dialW, 46.0f), DialBg, BezelRim, "DRIFT", _txtDrift);
-        DrawDialBox(c, new Rect2(sideXLeft, center.Y + 44.0f, dialW, 46.0f), DialBg, BezelRim, "RATE", _txtRate);
+        DrawStepperDialBox(c, new Rect2(sideXLeft, center.Y - 12.0f, dialW, 46.0f), DialBg, BezelRim, "DRIFT", _txtDrift,
+            BombsightUiCommand.CourseDecrease, BombsightUiCommand.CourseIncrease, BombsightUiCommand.CourseReset);
+        DrawStepperDialBox(c, new Rect2(sideXLeft, center.Y + 44.0f, dialW, 46.0f), DialBg, BezelRim, "RATE", _txtRate,
+            BombsightUiCommand.RateBiasDecrease, BombsightUiCommand.RateBiasIncrease, BombsightUiCommand.RateBiasReset);
 
         DrawDialBox(c, new Rect2(sideXRight, center.Y - 124.0f, dialW, 46.0f), DialBg, BezelRim, "DROP / SIGHT", _txtDropSightPair);
-        DrawDialBox(c, new Rect2(sideXRight, center.Y - 68.0f, dialW, 46.0f), DialBg, BezelRim, "COURSE", _txtCourse);
-        DrawDialBox(c, new Rect2(sideXRight, center.Y - 12.0f, dialW, 46.0f), DialBg, BezelRim, "C-1", _txtApBadge);
+        DrawStepperDialBox(c, new Rect2(sideXRight, center.Y - 68.0f, dialW, 46.0f), DialBg, BezelRim, "COURSE", _txtCourse,
+            BombsightUiCommand.CourseDecrease, BombsightUiCommand.CourseIncrease, BombsightUiCommand.CourseReset);
+        DrawClickableDialBox(c, new Rect2(sideXRight, center.Y - 12.0f, dialW, 46.0f), _state.AutopilotEngaged ? ActivePillBg : DialBg, BezelRim, "C-1", _txtApBadge,
+            BombsightUiCommand.ToggleAutopilot);
         Color autoCol = _state.AutoReleaseArmed ? (_state.Solution.AutoReleaseReady ? LampGreen : LampAmber) : LampOff;
-        DrawLampBox(c, new Rect2(sideXRight, center.Y + 44.0f, dialW, 38.0f), autoCol, "AUTO REL", _state.AutoReleaseArmed ? _txtAutoRelOn : _txtAutoRelOff);
+        DrawClickableLampBox(c, new Rect2(sideXRight, center.Y + 44.0f, dialW, 38.0f), autoCol, "AUTO REL", _state.AutoReleaseArmed ? _txtAutoRelOn : _txtAutoRelOff,
+            BombsightUiCommand.ToggleAutoRelease);
 
         // Top eyepiece title plaque.
         DrawCenteredBadge(c, new Vector2(center.X, center.Y - r - 24.0f), _txtVariantLabel, DialValue, DialBg, BezelBrass);
 
         DrawStatusLampsAndNotes(c, center, r, inFrameY: center.Y + r - 38.0f);
+        DrawBottomControlBar(c, size, includeDiveBrakes: false);
     }
 
     // -------------------------------------------------------------------------
@@ -129,6 +145,8 @@ public sealed partial class BombsightOverlay
     {
         float halfW = isSabs ? minDim * 0.39f : minDim * 0.46f;
         float halfH = isSabs ? minDim * 0.39f : minDim * 0.37f;
+        _hitTable.Clear(fullScreenMask: true);
+        _hitTable.SetAperture(new BombsightApertureRegion(true, isSabs, center.X, center.Y, halfW, halfH));
 
         if (isSabs)
         {
@@ -146,6 +164,8 @@ public sealed partial class BombsightOverlay
             c.DrawRect(frame, BezelSteel, filled: false, width: 6.0f);
             c.DrawRect(frame.Grow(3.0f), BezelRim, filled: false, width: 1.6f);
         }
+
+        DrawTargetLockMarker(c, center, halfW, halfH, isCircular: isSabs);
 
         // Horizon-stabilized "Sword" graticule.
         float bankRad = Mathf.Clamp((float)-_state.BankRad, -(float)MaxGimbalRad, (float)MaxGimbalRad);
@@ -181,25 +201,32 @@ public sealed partial class BombsightOverlay
         float leftX = Mathf.Max(18.0f, center.X - halfW - dialW - 18.0f);
         float rightX = Mathf.Min(size.X - dialW - 18.0f, center.X + halfW + 18.0f);
         DrawDialBox(c, new Rect2(leftX, center.Y - 120.0f, dialW, 46.0f), RafBlueDial, BezelRim, "WIND", _txtWindPair);
-        DrawDialBox(c, new Rect2(leftX, center.Y - 64.0f, dialW, 46.0f), RafGreenDial, BezelRim, "HEIGHT", _txtAltFt);
+        DrawStepperDialBox(c, new Rect2(leftX, center.Y - 64.0f, dialW, 46.0f), RafGreenDial, BezelRim, "HEIGHT", _txtAltFt,
+            BombsightUiCommand.TargetAltDecrease, BombsightUiCommand.TargetAltIncrease, BombsightUiCommand.TargetAltReset);
         DrawDialBox(c, new Rect2(leftX, center.Y - 8.0f, dialW, 46.0f), DialBg, BezelRim, "A/S", _txtGspdKt);
         DrawDialBox(c, new Rect2(leftX, center.Y + 48.0f, dialW, 46.0f), RafGreenDial, BezelRim, "T.V.", _txtTvFts);
 
-        DrawDialBox(c, new Rect2(rightX, center.Y - 120.0f, dialW, 46.0f), DialBg, BezelRim, "BOMB SELECT", _txtModeBombsPair);
-        DrawDialBox(c, new Rect2(rightX, center.Y - 64.0f, dialW, 46.0f), DialBg, BezelRim, "STICK", _txtInterval);
-        DrawDialBox(c, new Rect2(rightX, center.Y - 8.0f, dialW, 46.0f), DialBg, BezelRim, "FUZE", _txtFuze);
+        DrawClickableDialBox(c, new Rect2(rightX, center.Y - 120.0f, dialW, 46.0f), DialBg, BezelRim, "BOMB SELECT", _txtModeBombsPair,
+            BombsightUiCommand.CycleReleaseMode);
+        DrawStepperDialBox(c, new Rect2(rightX, center.Y - 64.0f, dialW, 46.0f), DialBg, BezelRim, "STICK", _txtInterval,
+            BombsightUiCommand.TrainIntervalDecrease, BombsightUiCommand.TrainIntervalIncrease);
+        DrawClickableDialBox(c, new Rect2(rightX, center.Y - 8.0f, dialW, 46.0f), DialBg, BezelRim, "FUZE", _txtFuze,
+            BombsightUiCommand.CycleFuzeMode);
         if (isSabs)
         {
             Color autoCol = _state.AutoReleaseArmed ? (_state.Solution.AutoReleaseReady ? LampGreen : LampAmber) : LampOff;
-            DrawLampBox(c, new Rect2(rightX, center.Y + 48.0f, dialW, 38.0f), autoCol, "AUTO", _state.AutoReleaseArmed ? _txtAutoRelOn : _txtAutoRelOff);
+            DrawClickableLampBox(c, new Rect2(rightX, center.Y + 48.0f, dialW, 38.0f), autoCol, "AUTO", _state.AutoReleaseArmed ? _txtAutoRelOn : _txtAutoRelOff,
+                BombsightUiCommand.ToggleAutoRelease);
         }
         else
         {
-            DrawDialBox(c, new Rect2(rightX, center.Y + 48.0f, dialW, 46.0f), DialBg, BezelRim, "PDI", _txtApBadge);
+            DrawClickableDialBox(c, new Rect2(rightX, center.Y + 48.0f, dialW, 46.0f), _state.AutopilotEngaged ? ActivePillBg : DialBg, BezelRim, "PDI", _txtApBadge,
+                BombsightUiCommand.ToggleAutopilot);
         }
 
         DrawCenteredBadge(c, new Vector2(center.X, center.Y - halfH - 22.0f), _txtVariantLabel, DialValue, DialBg, BezelBrass);
         DrawStatusLampsAndNotes(c, center, halfH, inFrameY: center.Y + halfH - 64.0f);
+        DrawBottomControlBar(c, size, includeDiveBrakes: false);
     }
 
     // -------------------------------------------------------------------------
@@ -209,9 +236,12 @@ public sealed partial class BombsightOverlay
     {
         // Lotfe 7 has wide 35° Zeiss FOV; Lotfe 7K uses tighter hooded periscope vignette.
         float r = isPeriscope7K ? minDim * 0.34f : minDim * 0.44f;
+        _hitTable.Clear(fullScreenMask: true);
+        _hitTable.SetAperture(new BombsightApertureRegion(true, true, center.X, center.Y, r, r));
         DrawCircularMask(c, size, center, r, isPeriscope7K ? MaskDeep : MaskBlack);
         c.DrawCircle(center, r, ZeissGlass);
         DrawLensVignette(c, center, r, isPeriscope7K ? 8 : 5);
+        DrawTargetLockMarker(c, center, r, r, isCircular: true);
 
         float bankRad = Mathf.Clamp((float)-_state.BankRad, -(float)MaxGimbalRad, (float)MaxGimbalRad);
         Vector2 upAxis = new(Mathf.Sin(bankRad), -Mathf.Cos(bankRad));
@@ -268,19 +298,25 @@ public sealed partial class BombsightOverlay
         float leftX = Mathf.Max(18.0f, center.X - r - dialW - 22.0f);
         float rightX = Mathf.Min(size.X - dialW - 18.0f, center.X + r + 22.0f);
 
-        DrawDialBox(c, new Rect2(leftX, center.Y - 124.0f, dialW, 46.0f), DialBg, BezelRim, "HÖHE", _txtAlt);
+        DrawStepperDialBox(c, new Rect2(leftX, center.Y - 124.0f, dialW, 46.0f), DialBg, BezelRim, "HÖHE", _txtAlt,
+            BombsightUiCommand.TargetAltDecrease, BombsightUiCommand.TargetAltIncrease, BombsightUiCommand.TargetAltReset);
         DrawDialBox(c, new Rect2(leftX, center.Y - 68.0f, dialW, 46.0f), DialBg, BezelRim, "FAHRT", _txtGspdKmh);
-        DrawDialBox(c, new Rect2(leftX, center.Y - 12.0f, dialW, 46.0f), DialBg, BezelRim, "ABDRIFT", _txtDrift);
+        DrawStepperDialBox(c, new Rect2(leftX, center.Y - 12.0f, dialW, 46.0f), DialBg, BezelRim, "ABDRIFT", _txtDrift,
+            BombsightUiCommand.CourseDecrease, BombsightUiCommand.CourseIncrease, BombsightUiCommand.CourseReset);
         DrawDialBox(c, new Rect2(leftX, center.Y + 44.0f, dialW, 46.0f), DialBg, BezelRim, "NACHLAUF", _txtTrailPairDe);
 
         DrawDialBox(c, new Rect2(rightX, center.Y - 124.0f, dialW, 46.0f), DialBg, BezelRim, "VORHALT", _txtDropSightPair);
-        DrawDialBox(c, new Rect2(rightX, center.Y - 68.0f, dialW, 46.0f), DialBg, BezelRim, apLabel, _txtApBadge);
+        DrawClickableDialBox(c, new Rect2(rightX, center.Y - 68.0f, dialW, 46.0f), _state.AutopilotEngaged ? ActivePillBg : DialBg, BezelRim, apLabel, _txtApBadge,
+            BombsightUiCommand.ToggleAutopilot);
         Color autoCol = _state.AutoReleaseArmed ? (_state.Solution.AutoReleaseReady ? LampGreen : LampAmber) : LampOff;
-        DrawLampBox(c, new Rect2(rightX, center.Y - 12.0f, dialW, 38.0f), autoCol, "AUSLÖSUNG", _state.AutoReleaseArmed ? "AUTO" : "HAND");
-        DrawDialBox(c, new Rect2(rightX, center.Y + 36.0f, dialW, 46.0f), DialBg, BezelRim, "RAB", _txtModeBombsPair);
+        DrawClickableLampBox(c, new Rect2(rightX, center.Y - 12.0f, dialW, 38.0f), autoCol, "AUSLÖSUNG", _state.AutoReleaseArmed ? "AUTO" : "HAND",
+            BombsightUiCommand.ToggleAutoRelease);
+        DrawClickableDialBox(c, new Rect2(rightX, center.Y + 36.0f, dialW, 46.0f), DialBg, BezelRim, "RAB", _txtModeBombsPair,
+            BombsightUiCommand.CycleReleaseMode);
 
         DrawCenteredBadge(c, new Vector2(center.X, center.Y - r - 24.0f), _txtVariantLabel, DialValue, DialBg, BezelBrass);
         DrawStatusLampsAndNotes(c, center, r, inFrameY: center.Y + r - 38.0f);
+        DrawBottomControlBar(c, size, includeDiveBrakes: false);
     }
 
     // -------------------------------------------------------------------------
@@ -288,6 +324,7 @@ public sealed partial class BombsightOverlay
     // -------------------------------------------------------------------------
     private void DrawStuvi5B(Control c, Vector2 size, Vector2 center, float minDim)
     {
+        _hitTable.Clear(fullScreenMask: false);
         // Shift compactly upward so the 2D pane aligns cleanly with the Ju 88 3D combiner glass
         // instead of overlapping the armored brow pad and placard below.
         Vector2 glassCenter = new(center.X, center.Y - minDim * 0.07f);
@@ -341,10 +378,12 @@ public sealed partial class BombsightOverlay
         DrawDiveBrakeIcon(c, brakePos, _state.DiveBrakeFraction, _state.DiveBrakesDeployed);
         float dialW = 196.0f;
         float dialX = Mathf.Min(size.X - dialW - 18.0f, pane.End.X + 14.0f);
-        DrawDialBox(c, new Rect2(dialX, glassCenter.Y - 94.0f, dialW, 44.0f), DialBg, BezelRim, "ZIELHÖHE", _txtAlt);
+        DrawStepperDialBox(c, new Rect2(dialX, glassCenter.Y - 94.0f, dialW, 44.0f), DialBg, BezelRim, "ZIELHÖHE", _txtAlt,
+            BombsightUiCommand.TargetAltDecrease, BombsightUiCommand.TargetAltIncrease, BombsightUiCommand.TargetAltReset);
         DrawDialBox(c, new Rect2(dialX, glassCenter.Y - 42.0f, dialW, 44.0f), DialBg, BezelRim, "STURZWINKEL", _txtDiveDeg);
         DrawDialBox(c, new Rect2(dialX, glassCenter.Y + 10.0f, dialW, 44.0f), DialBg, BezelRim, "STRICH", _txtStrich);
-        DrawDialBox(c, new Rect2(dialX, glassCenter.Y + 62.0f, dialW, 40.0f), DialBg, BezelRim, "BREMSE", _state.DiveBrakesDeployed ? _txtDiveBrakeOn : _txtDiveBrakeOff);
+        DrawClickableDialBox(c, new Rect2(dialX, glassCenter.Y + 62.0f, dialW, 40.0f), _state.DiveBrakesDeployed ? ActivePillBg : DialBg, BezelRim, "BREMSE", _state.DiveBrakesDeployed ? _txtDiveBrakeOn : _txtDiveBrakeOff,
+            BombsightUiCommand.ToggleDiveBrakes);
 
         DrawCenteredBadge(c, new Vector2(glassCenter.X, pane.Position.Y - 18.0f), "STUVI 5B", DialValue, DialBg, BezelBrass);
 
@@ -355,8 +394,10 @@ public sealed partial class BombsightOverlay
 
         if (!_state.BayReady && _state.StationGroup != StationGroupFilter.ExternalRacks)
         {
-            DrawCenteredBadge(c, new Vector2(glassCenter.X, pane.End.Y + 58.0f), _txtBayInterlock, LampAmber, DialBg, LampAmber);
+            DrawClickableBadge(c, new Vector2(glassCenter.X, pane.End.Y + 58.0f), _txtBayInterlock, LampAmber, DialBg, LampAmber, BombsightUiCommand.ToggleBombBay);
         }
+
+        DrawBottomControlBar(c, size, includeDiveBrakes: true);
     }
 
     // -------------------------------------------------------------------------
@@ -366,11 +407,14 @@ public sealed partial class BombsightOverlay
     {
         float halfW = minDim * 0.36f;
         float halfH = minDim * 0.36f;
+        _hitTable.Clear(fullScreenMask: true);
+        _hitTable.SetAperture(new BombsightApertureRegion(true, false, center.X, center.Y, halfW, halfH));
         var frame = new Rect2(center.X - halfW, center.Y - halfH, halfW * 2.0f, halfH * 2.0f);
         DrawRectMask(c, size, frame, MaskBlack);
         c.DrawRect(frame, new Color(0.92f, 0.88f, 0.72f, 0.03f), filled: true);
         c.DrawRect(frame, BezelSteel, filled: false, width: 7.0f);
         c.DrawRect(frame.Grow(3.0f), BezelBrass, filled: false, width: 1.6f);
+        DrawTargetLockMarker(c, center, halfW, halfH, isCircular: false);
 
         // Converging drift-grid perspective wires (ABDRIFT).
         c.DrawLine(new Vector2(center.X, frame.Position.Y), new Vector2(center.X, frame.End.Y), ReticleLight, 1.5f, true);
@@ -410,16 +454,20 @@ public sealed partial class BombsightOverlay
         float dialW = 148.0f;
         float leftX = Mathf.Max(18.0f, frame.Position.X - dialW - 18.0f);
         float rightX = Mathf.Min(size.X - dialW - 18.0f, frame.End.X + 18.0f);
-        DrawDialBox(c, new Rect2(leftX, center.Y - 90.0f, dialW, 46.0f), DialBg, BezelBrass, "FLUGHÖHE", _txtAlt);
+        DrawStepperDialBox(c, new Rect2(leftX, center.Y - 90.0f, dialW, 46.0f), DialBg, BezelBrass, "FLUGHÖHE", _txtAlt,
+            BombsightUiCommand.TargetAltDecrease, BombsightUiCommand.TargetAltIncrease, BombsightUiCommand.TargetAltReset);
         DrawDialBox(c, new Rect2(leftX, center.Y - 34.0f, dialW, 46.0f), DialBg, BezelBrass, "FAHRT", _txtGspdKmh);
-        DrawDialBox(c, new Rect2(leftX, center.Y + 22.0f, dialW, 46.0f), DialBg, BezelBrass, "ABDRIFT", _txtDrift);
+        DrawStepperDialBox(c, new Rect2(leftX, center.Y + 22.0f, dialW, 46.0f), DialBg, BezelBrass, "ABDRIFT", _txtDrift,
+            BombsightUiCommand.CourseDecrease, BombsightUiCommand.CourseIncrease, BombsightUiCommand.CourseReset);
 
         DrawDialBox(c, new Rect2(rightX, center.Y - 90.0f, dialW, 46.0f), DialBg, BezelBrass, "VORHALT", _txtDropAng);
         DrawDialBox(c, new Rect2(rightX, center.Y - 34.0f, dialW, 46.0f), DialBg, BezelBrass, "LIBELLE", "OK");
-        DrawDialBox(c, new Rect2(rightX, center.Y + 22.0f, dialW, 46.0f), DialBg, BezelBrass, "RAB", _txtModeBombsPair);
+        DrawClickableDialBox(c, new Rect2(rightX, center.Y + 22.0f, dialW, 46.0f), DialBg, BezelBrass, "RAB", _txtModeBombsPair,
+            BombsightUiCommand.CycleReleaseMode);
 
         DrawCenteredBadge(c, new Vector2(center.X, frame.Position.Y - 22.0f), "GV 219d", DialValue, DialBg, BezelBrass);
         DrawStatusLampsAndNotes(c, center, halfH, inFrameY: frame.End.Y - 34.0f);
+        DrawBottomControlBar(c, size, includeDiveBrakes: false);
     }
 
     // -------------------------------------------------------------------------
@@ -427,6 +475,7 @@ public sealed partial class BombsightOverlay
     // -------------------------------------------------------------------------
     private void DrawReflectorDive(Control c, Vector2 size, Vector2 center, float minDim)
     {
+        _hitTable.Clear(fullScreenMask: false);
         float pxPerRad = (size.Y * 0.5f) / Mathf.Tan(Mathf.DegToRad(24.0f));
         bool isGerman = _qVariant is "revi-16b" or "ez42" or "bza-1";
         bool isUs = _qVariant is "k14a" or "n-3b";
@@ -493,8 +542,10 @@ public sealed partial class BombsightOverlay
 
         if (!_state.BayReady && _state.StationGroup != StationGroupFilter.ExternalRacks)
         {
-            DrawCenteredBadge(c, new Vector2(center.X, botY + 56.0f), _txtBayInterlock, LampAmber, DialBg, LampAmber);
+            DrawClickableBadge(c, new Vector2(center.X, botY + 56.0f), _txtBayInterlock, LampAmber, DialBg, LampAmber, BombsightUiCommand.ToggleBombBay);
         }
+
+        DrawBottomControlBar(c, size, includeDiveBrakes: false);
     }
 
     // -------------------------------------------------------------------------
@@ -561,8 +612,12 @@ public sealed partial class BombsightOverlay
     {
         float halfW = width * 0.5f;
         var bg = new Rect2(center.X - halfW, center.Y - 12.0f, width, 24.0f);
-        c.DrawRect(bg, DialBg, filled: true);
-        c.DrawRect(bg, BezelRim, filled: false, width: 1.2f);
+        int idx = _hitTable.AddStepper(bg.Position.X, bg.Position.Y, bg.Size.X, bg.Size.Y,
+            BombsightUiCommand.CourseDecrease, BombsightUiCommand.CourseIncrease, BombsightUiCommand.CourseReset);
+        bool hovered = idx >= 0 && idx == _hoveredControl;
+        bool pressed = idx >= 0 && idx == _pressedControl;
+        c.DrawRect(bg, pressed ? ActiveBg : (hovered ? HoverBg : DialBg), filled: true);
+        c.DrawRect(bg, hovered ? HoverRim : BezelRim, filled: false, width: hovered ? 1.8f : 1.2f);
         c.DrawLine(new Vector2(center.X, bg.Position.Y + 2.0f), new Vector2(center.X, bg.End.Y - 2.0f), ReticleLight, 1.4f, true);
 
         float clamped = Mathf.Clamp(pdiNorm, -1.0f, 1.0f);
@@ -589,6 +644,183 @@ public sealed partial class BombsightOverlay
         c.DrawRect(rect, border, filled: false, width: 1.3f);
         c.DrawString(_font, new Vector2(rect.Position.X + 8.0f, rect.Position.Y + 15.0f), title, HorizontalAlignment.Left, rect.Size.X - 16.0f, 10, DialLabel);
         c.DrawString(_font, new Vector2(rect.Position.X + 8.0f, rect.Position.Y + 36.0f), value, HorizontalAlignment.Left, rect.Size.X - 16.0f, 14, DialValue);
+    }
+
+    private void DrawClickableDialBox(Control c, Rect2 rect, Color bg, Color border, string title, string value, BombsightUiCommand command)
+    {
+        int idx = _hitTable.AddButton(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y, command);
+        bool hovered = idx >= 0 && idx == _hoveredControl;
+        bool pressed = idx >= 0 && idx == _pressedControl;
+        Color fill = pressed ? ActiveBg : (hovered ? HoverBg : bg);
+        Color rim = hovered ? HoverRim : border;
+        c.DrawRect(rect, fill, filled: true);
+        c.DrawRect(rect, rim, filled: false, width: hovered ? 2.0f : 1.3f);
+        c.DrawString(_font, new Vector2(rect.Position.X + 8.0f, rect.Position.Y + 15.0f), title, HorizontalAlignment.Left, rect.Size.X - 16.0f, 10, hovered ? HoverRim : DialLabel);
+        c.DrawString(_font, new Vector2(rect.Position.X + 8.0f, rect.Position.Y + 36.0f), value, HorizontalAlignment.Left, rect.Size.X - 16.0f, 14, DialValue);
+    }
+
+    private void DrawStepperDialBox(
+        Control c, Rect2 rect, Color bg, Color border, string title, string value,
+        BombsightUiCommand decCmd, BombsightUiCommand incCmd, BombsightUiCommand resetCmd = BombsightUiCommand.None)
+    {
+        int idx = _hitTable.AddStepper(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y, decCmd, incCmd, resetCmd);
+        bool hovered = idx >= 0 && idx == _hoveredControl;
+        bool pressed = idx >= 0 && idx == _pressedControl;
+        Color fill = pressed ? ActiveBg : (hovered ? HoverBg : bg);
+        Color rim = hovered ? HoverRim : border;
+        c.DrawRect(rect, fill, filled: true);
+        c.DrawRect(rect, rim, filled: false, width: hovered ? 2.0f : 1.3f);
+        c.DrawString(_font, new Vector2(rect.Position.X + 8.0f, rect.Position.Y + 15.0f), title, HorizontalAlignment.Left, rect.Size.X - 42.0f, 10, hovered ? HoverRim : DialLabel);
+        Color hintCol = hovered ? HoverRim : new Color(DialLabel.R, DialLabel.G, DialLabel.B, 0.55f);
+        c.DrawString(_font, new Vector2(rect.Position.X + 8.0f, rect.Position.Y + 15.0f), "- / +", HorizontalAlignment.Right, rect.Size.X - 14.0f, 10, hintCol);
+        c.DrawString(_font, new Vector2(rect.Position.X + 8.0f, rect.Position.Y + 36.0f), value, HorizontalAlignment.Left, rect.Size.X - 16.0f, 14, DialValue);
+    }
+
+    private void DrawClickableLampBox(Control c, Rect2 rect, Color lampColor, string title, string value, BombsightUiCommand command)
+    {
+        int idx = _hitTable.AddButton(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y, command);
+        bool hovered = idx >= 0 && idx == _hoveredControl;
+        bool pressed = idx >= 0 && idx == _pressedControl;
+        c.DrawRect(rect, pressed ? ActiveBg : (hovered ? HoverBg : DialBg), filled: true);
+        c.DrawRect(rect, hovered ? HoverRim : BezelRim, filled: false, width: hovered ? 2.0f : 1.3f);
+        Vector2 lampCenter = new(rect.Position.X + 16.0f, rect.Position.Y + rect.Size.Y * 0.5f);
+        c.DrawCircle(lampCenter, 6.5f, lampColor);
+        c.DrawArc(lampCenter, 7.0f, 0.0f, Mathf.Tau, 16, hovered ? HoverRim : BezelRim, 1.0f, true);
+        c.DrawString(_font, new Vector2(rect.Position.X + 30.0f, rect.Position.Y + 14.0f), title, HorizontalAlignment.Left, rect.Size.X - 36.0f, 10, hovered ? HoverRim : DialLabel);
+        c.DrawString(_font, new Vector2(rect.Position.X + 30.0f, rect.Position.Y + 30.0f), value, HorizontalAlignment.Left, rect.Size.X - 36.0f, 11, DialValue);
+    }
+
+    private void DrawClickableBadge(Control c, Vector2 center, string text, Color fg, Color bg, Color border, BombsightUiCommand command)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        Vector2 txtSize = _font.GetStringSize(text, HorizontalAlignment.Left, -1.0f, 12);
+        var rect = new Rect2(center.X - txtSize.X * 0.5f - 10.0f, center.Y - 11.0f, txtSize.X + 20.0f, 22.0f);
+        int idx = _hitTable.AddButton(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y, command);
+        bool hovered = idx >= 0 && idx == _hoveredControl;
+        bool pressed = idx >= 0 && idx == _pressedControl;
+        c.DrawRect(rect, pressed ? ActiveBg : (hovered ? HoverBg : bg), filled: true);
+        c.DrawRect(rect, hovered ? HoverRim : border, filled: false, width: hovered ? 1.8f : 1.2f);
+        c.DrawString(_font, new Vector2(rect.Position.X + 10.0f, rect.Position.Y + 15.0f), text, HorizontalAlignment.Left, -1.0f, 12, fg);
+    }
+
+    private void DrawTargetLockMarker(Control c, Vector2 center, float halfW, float halfH, bool isCircular)
+    {
+        if (!_state.HasTarget || !_state.TargetOnScreen)
+        {
+            return;
+        }
+
+        Vector2 pt = new(_state.TargetScreenX, _state.TargetScreenY);
+        bool inside = isCircular
+            ? pt.DistanceSquaredTo(center) <= halfW * halfW
+            : Mathf.Abs(pt.X - center.X) <= halfW && Mathf.Abs(pt.Y - center.Y) <= halfH;
+        if (!inside)
+        {
+            return;
+        }
+
+        Color col = _state.Solution.AutoReleaseReady ? LampGreen : ReticleAmber;
+        c.DrawArc(pt, 10.0f, 0.0f, Mathf.Tau, 24, col, 1.4f, true);
+        c.DrawLine(pt + new Vector2(-15.0f, 0.0f), pt + new Vector2(-6.0f, 0.0f), col, 1.4f, true);
+        c.DrawLine(pt + new Vector2(6.0f, 0.0f), pt + new Vector2(15.0f, 0.0f), col, 1.4f, true);
+        c.DrawLine(pt + new Vector2(0.0f, -15.0f), pt + new Vector2(0.0f, -6.0f), col, 1.4f, true);
+        c.DrawLine(pt + new Vector2(0.0f, 6.0f), pt + new Vector2(0.0f, 15.0f), col, 1.4f, true);
+        c.DrawString(_font, pt + new Vector2(14.0f, 4.0f), _txtTargetLocked, HorizontalAlignment.Left, -1.0f, 10, col);
+    }
+
+    private void DrawBottomControlBar(Control c, Vector2 size, bool includeDiveBrakes)
+    {
+        bool hasBay = _state.BayOpenFraction >= 0.0;
+        const float btnH = 26.0f;
+        const float gap = 6.0f;
+        float y = size.Y - btnH - 10.0f;
+
+        float wBay = hasBay ? 94.0f : 0.0f;
+        float wBrake = includeDiveBrakes ? 88.0f : 0.0f;
+        const float wMode = 84.0f;
+        const float wGroup = 64.0f;
+        const float wFuze = 92.0f;
+        const float wStick = 86.0f;
+        const float wAp = 72.0f;
+        const float wAuto = 82.0f;
+        const float wDrop = 74.0f;
+        const float wReset = 62.0f;
+        const float wExit = 56.0f;
+
+        float totalW = wMode + wGroup + wFuze + wStick + wAp + wAuto + wDrop + wReset + wExit + gap * 8.0f;
+        if (hasBay)
+        {
+            totalW += wBay + gap;
+        }
+        if (includeDiveBrakes)
+        {
+            totalW += wBrake + gap;
+        }
+
+        float x = (size.X - totalW) * 0.5f;
+        if (hasBay)
+        {
+            Color bayBg = _state.BayReady && _state.BayOpenFraction >= 0.90 ? ActivePillBg : DialBg;
+            Color bayRim = !_state.BayReady ? LampAmber : BezelRim;
+            DrawBarButton(c, new Rect2(x, y, wBay, btnH), bayBg, bayRim, _txtBayShort, DialValue, BombsightUiCommand.ToggleBombBay);
+            x += wBay + gap;
+        }
+        if (includeDiveBrakes)
+        {
+            DrawBarButton(c, new Rect2(x, y, wBrake, btnH), _state.DiveBrakesDeployed ? ActivePillBg : DialBg, BezelRim,
+                _state.DiveBrakesDeployed ? "BRAKE: ON" : "BRAKE: OFF", DialValue, BombsightUiCommand.ToggleDiveBrakes);
+            x += wBrake + gap;
+        }
+
+        DrawBarButton(c, new Rect2(x, y, wMode, btnH), DialBg, BezelRim, _txtMode, DialValue, BombsightUiCommand.CycleReleaseMode);
+        x += wMode + gap;
+        DrawBarButton(c, new Rect2(x, y, wGroup, btnH), DialBg, BezelRim, _txtGroup, DialValue, BombsightUiCommand.CycleStationGroup);
+        x += wGroup + gap;
+        DrawBarButton(c, new Rect2(x, y, wFuze, btnH), DialBg, BezelRim, _txtFuze, DialValue, BombsightUiCommand.CycleFuzeMode);
+        x += wFuze + gap;
+        DrawBarStepper(c, new Rect2(x, y, wStick, btnH), DialBg, BezelRim, _txtInterval,
+            BombsightUiCommand.TrainIntervalDecrease, BombsightUiCommand.TrainIntervalIncrease);
+        x += wStick + gap;
+        DrawBarButton(c, new Rect2(x, y, wAp, btnH), _state.AutopilotEngaged ? ActivePillBg : DialBg, BezelRim, _txtApBadge, DialValue, BombsightUiCommand.ToggleAutopilot);
+        x += wAp + gap;
+        Color autoBg = _state.AutoReleaseArmed ? ActivePillBg : DialBg;
+        Color autoRim = _state.AutoReleaseArmed ? (_state.Solution.AutoReleaseReady ? LampGreen : LampAmber) : BezelRim;
+        DrawBarButton(c, new Rect2(x, y, wAuto, btnH), autoBg, autoRim, _state.AutoReleaseArmed ? "AUTO: ON" : "AUTO: OFF", DialValue, BombsightUiCommand.ToggleAutoRelease);
+        x += wAuto + gap;
+        bool dropReady = _state.RemainingBombs > 0 && _state.BayReady;
+        DrawBarButton(c, new Rect2(x, y, wDrop, btnH), dropReady ? DropBtnReadyBg : DropBtnBg, dropReady ? LampAmber : BezelRim,
+            _txtBtnDrop, dropReady ? DialValue : DialLabel, BombsightUiCommand.ReleaseBomb);
+        x += wDrop + gap;
+        DrawBarButton(c, new Rect2(x, y, wReset, btnH), DialBg, BezelRim, _txtBtnReset, DialLabel, BombsightUiCommand.ResetSight);
+        x += wReset + gap;
+        DrawBarButton(c, new Rect2(x, y, wExit, btnH), DialBg, BezelBrass, _txtBtnExit, DialValue, BombsightUiCommand.CloseSight);
+    }
+
+    private void DrawBarButton(Control c, Rect2 rect, Color bg, Color border, string text, Color fg, BombsightUiCommand command)
+    {
+        int idx = _hitTable.AddButton(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y, command);
+        bool hovered = idx >= 0 && idx == _hoveredControl;
+        bool pressed = idx >= 0 && idx == _pressedControl;
+        c.DrawRect(rect, pressed ? ActiveBg : (hovered ? HoverBg : bg), filled: true);
+        c.DrawRect(rect, hovered ? HoverRim : border, filled: false, width: hovered ? 1.8f : 1.1f);
+        c.DrawString(_font, new Vector2(rect.Position.X + 4.0f, rect.Position.Y + 17.0f), text, HorizontalAlignment.Center, rect.Size.X - 8.0f, 11, fg);
+    }
+
+    private void DrawBarStepper(Control c, Rect2 rect, Color bg, Color border, string value, BombsightUiCommand decCmd, BombsightUiCommand incCmd)
+    {
+        int idx = _hitTable.AddStepper(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y, decCmd, incCmd);
+        bool hovered = idx >= 0 && idx == _hoveredControl;
+        bool pressed = idx >= 0 && idx == _pressedControl;
+        c.DrawRect(rect, pressed ? ActiveBg : (hovered ? HoverBg : bg), filled: true);
+        c.DrawRect(rect, hovered ? HoverRim : border, filled: false, width: hovered ? 1.8f : 1.1f);
+        Color hintCol = hovered ? HoverRim : DialLabel;
+        c.DrawString(_font, new Vector2(rect.Position.X + 5.0f, rect.Position.Y + 17.0f), "-", HorizontalAlignment.Left, 12.0f, 12, hintCol);
+        c.DrawString(_font, new Vector2(rect.Position.X + 14.0f, rect.Position.Y + 17.0f), value, HorizontalAlignment.Center, rect.Size.X - 28.0f, 11, DialValue);
+        c.DrawString(_font, new Vector2(rect.End.X - 16.0f, rect.Position.Y + 17.0f), "+", HorizontalAlignment.Right, 12.0f, 12, hintCol);
     }
 
     private void DrawLampBox(Control c, Rect2 rect, Color lampColor, string title, string value)
@@ -627,13 +859,13 @@ public sealed partial class BombsightOverlay
 
         if (!_state.BayReady && _state.StationGroup != StationGroupFilter.ExternalRacks)
         {
-            DrawCenteredBadge(c, new Vector2(center.X, y), _txtBayInterlock, LampAmber, DialBg, LampAmber);
+            DrawClickableBadge(c, new Vector2(center.X, y), _txtBayInterlock, LampAmber, DialBg, LampAmber, BombsightUiCommand.ToggleBombBay);
             y -= 26.0f;
         }
 
         if (!_state.HasInteriorCutout)
         {
-            DrawCenteredBadge(c, new Vector2(center.X, center.Y + radius + 24.0f), _txtOpaqueChinNote, DialLabel, DialBg, BezelRim);
+            DrawCenteredBadge(c, new Vector2(center.X, center.Y + radius - 12.0f), _txtOpaqueChinNote, DialLabel, DialBg, BezelRim);
         }
     }
 

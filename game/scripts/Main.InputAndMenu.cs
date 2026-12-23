@@ -291,9 +291,10 @@ public partial class Main : Node3D
         _brake = brake;
         _brakeLeft = brakeLeft;
         _brakeRight = brakeRight;
-        _fire = _autoFire || FlightInput.Pressed(FlightAction.Fire)
-            || HotasInput.Pressed(HotasButton.Fire)
-            || Input.IsMouseButtonPressed(MouseButton.Left);
+        bool suppressMouseFire = IsBombsightUiInteractive() || _cameraMode == CameraMode.Gunner;
+        _fire = _autoFire || (_cameraMode != CameraMode.Gunner && (FlightInput.Pressed(FlightAction.Fire)
+            || HotasInput.Pressed(HotasButton.Fire)))
+            || (!suppressMouseFire && Input.IsMouseButtonPressed(MouseButton.Left));
 
         // Store release/jettison (spec 0011 S5b). Held state; StoreSystem edge-triggers
         // so holding the key does not empty the aircraft in one tick.
@@ -302,6 +303,7 @@ public partial class Main : Node3D
         _jettison = FlightInput.Pressed(FlightAction.Jettison)
             || HotasInput.Pressed(HotasButton.Jettison);
         ReadBombingControls();
+        ReadGunnerStationControls();
 
         double radiatorDelta = (FlightInput.Pressed(FlightAction.RadiatorUp) ? 1.0 : 0.0)
             - (FlightInput.Pressed(FlightAction.RadiatorDown) ? 1.0 : 0.0)
@@ -542,6 +544,7 @@ public partial class Main : Node3D
             _sortieDebriefPanel.Close(notify: false);
         }
         HideBombingOverlays();
+        HideGunnerSightOverlay();
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
     }
@@ -557,7 +560,7 @@ public partial class Main : Node3D
         }
 
         UpdateEnginePanelVisibility();
-        Input.MouseMode = Input.MouseModeEnum.Captured;
+        SyncMouseModeForActiveView();
     }
 
     private void ResumeBeforeTransition()
@@ -707,6 +710,12 @@ public partial class Main : Node3D
 
         if (_mapEditor is { IsEditing: true })
         {
+            return;
+        }
+
+        if (HandleGunnerUnhandledInput(@event))
+        {
+            GetViewport().SetInputAsHandled();
             return;
         }
 

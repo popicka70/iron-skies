@@ -6,6 +6,9 @@ covers:
   - "game/scripts/BombBayVisual.cs"
   - "game/scripts/BombingHudStrip.cs"
   - "game/scripts/BombardierCameraRig.cs"
+  - "game/scripts/BombsightOverlay*.cs"
+  - "game/scripts/GunnerCameraRig.cs"
+  - "game/scripts/GunnerSightOverlay.cs"
   - "game/scripts/HudMessagePolicy.cs"
   - "game/scripts/FlightInput.cs"
   - "game/scripts/CockpitCameraImpulseModel.cs"
@@ -29,6 +32,7 @@ related_specs:
   - "0054"
   - "0061"
   - "0088"
+  - "0090"
 ---
 
 # Camera, Head Tracking & HUD Policy
@@ -51,7 +55,7 @@ Contracts for external cameras (`Chase`, `Fly-By`, `Target Track`, `Top`), cockp
 - **Cockpit head movement & OpenTrack:** Supports ±145° neck yaw (`CockpitLookModel`), HAT/key pan, and 48-byte IEEE-754 little-endian OpenTrack UDP bound to `0.0.0.0:4242` (`IPAddress.Any` so both local `127.0.0.1` and LAN senders such as OpenTrack on another PC or SmoothTrack work directly; already filtered by OpenTrack — never inject artificial in-game head shake when shake toggle is off).
 - **Head tracking is sampled at render time (spec 0038 L7):** `OpenTrackUdpReceiver` keeps every packet in a lock-free ring and `HeadTrackingModel` interpolates the packet timeline one measured packet interval behind the newest packet (default; `--head-tracking-sampling latest` restores the newest-packet read). Reading only the newest packet repeated the previous pose on up to 62 % of frames with a 60 Hz tracker and left a 32 % step error at 250 Hz; interpolation brings both to about 10 % for half a packet interval of latency (+2 ms at the owner's 250 Hz). Use a monotonic clock for packet timing, never accumulated frame deltas.
 - **Bottom-centre HUD is one stack (owner 2026-12-22):** caption strip, player-aid indicator and transient status message get their positions from `HudBottomStack`, each row from the one below it. Never place a bottom-centre label at a fixed pixel offset: it overlaps the captions, more so at larger HUD scales.
-- **Bombing controls, HUD strip & clean sight views (Spec 0061, ADR-0030):** Conflict-free defaults use `N`/`Shift+N`/`Ctrl+N` (bay, autopilot, auto-release), `V`/`Shift+V` (bombardier/bay station & stabilized sight view), `P` (dive brakes), `Shift+T`/`Ctrl+T`/`Shift+Y` (release mode, station group, fuze), `Shift+[/]` (train interval), and `Shift+W/A/S/D` (sight rate/course) `F6`/`Shift+F6` (level autopilot, rudder assistance; spec 0069), with exact `FlightAction`/`HotasButton` parity and zero clash with `M`/`H`/`F1–F5`/`F7–F12`. `BombingHudStrip.cs` auto-hides after `4.5 s` and omits the `BAY` token whenever `BayOpenFraction < 0.0` (bay-less aircraft); `StoreHudState.cs` carries short names for all `39` stores; optical reticles stay strictly inside sight views with zero 3D floating CCIP diamonds. All `+58` bombing/action strings are mirrored across `29` locales (`765` keys each, `0` missing glyphs).
+- **Bombing controls, HUD strip & clean sight views (Spec 0061, ADR-0030, Spec 0090):** Conflict-free defaults use `N`/`Shift+N`/`Ctrl+N` (bay, autopilot, auto-release), `V`/`Shift+V` (bombardier/bay station & stabilized sight view), `P` (dive brakes), `Shift+T`/`Ctrl+T`/`Shift+Y` (release mode, station group, fuze), `Shift+[/]` (train interval), `Shift+W/A/S/D` (sight rate/course), `F6`/`Shift+F6` (level autopilot, rudder assistance; spec 0069), and `F7`/`Shift+F7` (defensive gunner station / next turret; spec 0090), with exact `FlightAction`/`HotasButton` parity and zero clash with `M`/`H`/`F1–F5`/`F8–F12`. `BombsightOverlay` is fully clickable (dial steppers, toggle lamps, bottom switch bar, `BAY INTERLOCK` badge, plus aperture click-to-designate target, LMB-drag course/rate, RMB-drag optics pan, and wheel zoom) while suppressing pilot forward-gun LMB fire; `CameraMode.Gunner` captures mouse for direct turret aiming with LMB triggering, RMB zoom (`68° <-> 34°`), wheel/`1`–`9` station switching, and `GunnerSightOverlay` live bore projection while keeping other mounts under AI control. `BombingHudStrip.cs` auto-hides after `4.5 s` and omits the `BAY` token whenever `BayOpenFraction < 0.0` (bay-less aircraft); `StoreHudState.cs` carries short names for all `39` stores; optical reticles stay strictly inside sight views with zero 3D floating CCIP diamonds.
 - **Minimal HUD:** When HUD is visible (`H`), keep top compass visible and top-left debug text off by default (`F11` toggles telemetry text).
 - **Promotional cinema camera flags (`CameraCinemaModel.cs`, `PromoCameraModel.cs`, `Main.cs`):** Opt-in `--chase-sway <yawAmpDeg,pitchAmpDeg,periodSec>` and `--chase-orbit-rate <degPerSec>` drive deterministic sinusoidal/orbiting chase shots via `EvaluateChaseSway`, while `--cam-fixed-offset <rightM,fwdM,upFromAircraftM[,fovDeg]>` + `--cam-fixed-target <aircraft|bombs>` + `--cam-fixed-post-pan <rightM,fwdM,upM,delaySec,durSec>` + `--release-at <sec1[,sec2,...]>` anchor a stationary spectator camera (`StepFixedVantageCamera` + `ComputeSmoothPanAlpha`). Spec `0054` adds `--altitude-agl <m>`, `--cockpit-look-keyframes` (`t:yawDeg:pitchDeg`), `--cockpit-look-sway`, `--cockpit-fixate-offset`, `--cockpit-fixate-latlon`, and `--camera bombbay` + `--bomb-bay-open` / `--bomb-bay-open-at` / `--bombbay-cut-at` (`BombBayVisual.cs` + `AircraftVisual.BombBay.cs` belly cutaway) rendered in batch by `tools/render_promo_set.py`. All lock peripheral look overrides in `IsAutomatedCameraLocked()`.
 

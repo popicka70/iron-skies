@@ -36,7 +36,11 @@ public readonly record struct BombsightOverlayState(
     double HeadingRad,
     double BankRad,
     double PitchRad,
-    double SpeedMs);
+    double SpeedMs,
+    bool HasTarget = false,
+    bool TargetOnScreen = false,
+    float TargetScreenX = 0.0f,
+    float TargetScreenY = 0.0f);
 
 /// <summary>
 /// Period-authentic WW2 optical bombsight eyepiece and reflector sight overlay.
@@ -94,6 +98,8 @@ public sealed partial class BombsightOverlay : CanvasLayer
     private int _qBayPct;
     private int _qBrakePct;
     private int _qFlags;
+    private int _qTargetPxX;
+    private int _qTargetPxY;
     private BombFuzeMode _qFuze;
     private ReleaseMode _qMode;
     private StationGroupFilter _qGroup;
@@ -138,6 +144,12 @@ public sealed partial class BombsightOverlay : CanvasLayer
     private string _txtModeBombsPair = "SINGLE · 0";
     private string _txtTrailPairDe = "0 m · 0 Str";
     private string _txtVariantDep = string.Empty;
+    private string _txtGroup = "ALL";
+    private string _txtBayShort = "BAY";
+    private string _txtBtnDrop = "DROP";
+    private string _txtBtnReset = "RESET";
+    private string _txtBtnExit = "EXIT";
+    private string _txtTargetLocked = "TGT LOCK";
 
     private sealed partial class ReticleCanvas : Control
     {
@@ -147,8 +159,12 @@ public sealed partial class BombsightOverlay : CanvasLayer
         {
             _owner = owner;
             Name = "BombsightReticleCanvas";
-            MouseFilter = MouseFilterEnum.Ignore;
+            MouseFilter = MouseFilterEnum.Stop;
         }
+
+        public override bool _HasPoint(Vector2 point) => _owner.HitTableCapturesPoint(point);
+
+        public override void _GuiInput(InputEvent @event) => _owner.HandleCanvasGuiInput(this, @event);
 
         public override void _Draw() => _owner.DrawReticle(this);
     }
@@ -191,6 +207,7 @@ public sealed partial class BombsightOverlay : CanvasLayer
                     _canvas.Visible = false;
                 }
 
+                ResetInteractionState();
                 SetProcess(false);
             }
 
@@ -282,7 +299,14 @@ public sealed partial class BombsightOverlay : CanvasLayer
         _txtAutoRelOff = LocalizationService.Tr("bombing.hud.auto_release_off");
         _txtDiveBrakeOn = LocalizationService.Tr("bombing.hud.dive_brakes_on");
         _txtDiveBrakeOff = LocalizationService.Tr("bombing.hud.dive_brakes_off");
+        _txtBtnDrop = TrOrDefault("bombing.ui.drop", "DROP");
+        _txtBtnReset = TrOrDefault("bombing.ui.reset", "RESET");
+        _txtBtnExit = TrOrDefault("bombing.ui.exit", "EXIT");
+        _txtTargetLocked = TrOrDefault("bombing.ui.target_locked", "TGT LOCK");
     }
+
+    private static string TrOrDefault(string key, string fallback) =>
+        LocalizationService.Catalog.ContainsKey(key) ? LocalizationService.Tr(key) : fallback;
 
     private bool RefreshCacheIfDirty(in BombsightOverlayState s)
     {
@@ -325,7 +349,11 @@ public sealed partial class BombsightOverlay : CanvasLayer
             | (s.HasInteriorCutout ? 16 : 0)
             | (s.Solution.Valid ? 32 : 0)
             | (s.Solution.AutoReleaseReady ? 64 : 0)
-            | (s.Solution.PulloutWarning ? 128 : 0);
+            | (s.Solution.PulloutWarning ? 128 : 0)
+            | (s.HasTarget ? 256 : 0)
+            | (s.TargetOnScreen ? 512 : 0);
+        int qTargetPxX = s.TargetOnScreen ? RoundToInt(s.TargetScreenX * 0.5) : 0;
+        int qTargetPxY = s.TargetOnScreen ? RoundToInt(s.TargetScreenY * 0.5) : 0;
 
         string variant = s.VariantId ?? string.Empty;
         string lang = LocalizationService.CurrentLanguage;
@@ -358,6 +386,8 @@ public sealed partial class BombsightOverlay : CanvasLayer
             && _qBayPct == qBayPct
             && _qBrakePct == qBrakePct
             && _qFlags == qFlags
+            && _qTargetPxX == qTargetPxX
+            && _qTargetPxY == qTargetPxY
             && _qFuze == s.FuzeMode
             && _qMode == s.ReleaseMode
             && _qGroup == s.StationGroup
@@ -394,6 +424,8 @@ public sealed partial class BombsightOverlay : CanvasLayer
         _qBayPct = qBayPct;
         _qBrakePct = qBrakePct;
         _qFlags = qFlags;
+        _qTargetPxX = qTargetPxX;
+        _qTargetPxY = qTargetPxY;
         _qFuze = s.FuzeMode;
         _qMode = s.ReleaseMode;
         _qGroup = s.StationGroup;
@@ -424,6 +456,8 @@ public sealed partial class BombsightOverlay : CanvasLayer
         _txtInterval = LocalizationService.Tr("bombing.hud.interval_fmt", (qIntervalCs * 0.01).ToString("0.00", inv));
         _txtMode = FormatReleaseMode(s.ReleaseMode);
         _txtFuze = FormatFuzeMode(s.FuzeMode);
+        _txtGroup = FormatStationGroup(s.StationGroup);
+        _txtBayShort = FormatBayShort(s.BayReady, s.BayOpenFraction);
         _txtApBadge = s.AutopilotEngaged ? FormatApMode(s.AutopilotMode) : LocalizationService.Tr("bombing.ap.off");
         _txtVariantLabel = FormatVariantLabel(s.Sight, variant);
         _txtDropSightPair = $"{_txtDropAng} / {_txtSightAng}";
@@ -522,6 +556,30 @@ public sealed partial class BombsightOverlay : CanvasLayer
         BombingAutopilotMode.VirtualPilotPdi => LocalizationService.Tr("bombing.ap.pdi"),
         _ => LocalizationService.Tr("bombing.ap.off"),
     };
+
+    private static string FormatStationGroup(StationGroupFilter group) => group switch
+    {
+        StationGroupFilter.InternalBay => LocalizationService.Tr("bombing.group.internal"),
+        StationGroupFilter.ExternalRacks => LocalizationService.Tr("bombing.group.external"),
+        _ => LocalizationService.Tr("bombing.group.all"),
+    };
+
+    private static string FormatBayShort(bool bayReady, double bayOpenFraction)
+    {
+        if (bayOpenFraction < 0.0)
+        {
+            return string.Empty;
+        }
+
+        if (bayReady && bayOpenFraction >= 0.90)
+        {
+            return LocalizationService.Tr("bombing.bay.open");
+        }
+
+        return bayOpenFraction <= 0.02
+            ? LocalizationService.Tr("bombing.bay.closed")
+            : LocalizationService.Tr("bombing.bay.opening");
+    }
 
     private static string FormatVariantLabel(BombsightKind kind, string variantId)
     {
