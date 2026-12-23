@@ -1,4 +1,4 @@
-using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
@@ -124,25 +124,24 @@ public sealed class AaaBatteryTests
 
         var model = new AaaBatteryModel([site], [Vec3.Zero], catalog);
         Vec3 target = new(3500.0, 0.0, 5000.0);
-        CloudLayerSpec clear = default;
-        CloudLayerSpec overcast = new(1500.0, 3500.0, 0.95);
+        var overcast = new Overcast();
 
         // Day overcast: radar still tracks -> FireControlRadar.
-        AaaSensorState s1 = model.EvaluateSensors(0, target, 30.0, in overcast, in clear, in clear, false);
+        AaaSensorState s1 = model.EvaluateSensors(0, target, 30.0, overcast);
         Assert.Equal(AaaSensorTier.FireControlRadar, s1.EffectiveTier);
 
         // Kill radar -> day clear uses OpticalDirector, day overcast drops to DegradedBarrage.
         Assert.True(model.ApplyUnitDamage(500, 0, 500.0, 20.0, 15.0, isDirectHit: true, out AaaUnitState radState));
         Assert.Equal(AaaUnitState.Destroyed, radState);
 
-        AaaSensorState sClearDay = model.EvaluateSensors(0, target, 30.0, in clear, in clear, in clear, false);
+        AaaSensorState sClearDay = model.EvaluateSensors(0, target, 30.0, null);
         Assert.Equal(AaaSensorTier.OpticalDirector, sClearDay.EffectiveTier);
 
-        AaaSensorState sCloudDay = model.EvaluateSensors(0, target, 30.0, in overcast, in clear, in clear, false);
+        AaaSensorState sCloudDay = model.EvaluateSensors(0, target, 30.0, overcast);
         Assert.Equal(AaaSensorTier.DegradedBarrage, sCloudDay.EffectiveTier);
 
         // Clear night with searchlight intact tightens dispersion to FireControlRadar tier.
-        AaaSensorState sNightLit = model.EvaluateSensors(0, target, -15.0, in clear, in clear, in clear, false);
+        AaaSensorState sNightLit = model.EvaluateSensors(0, target, -15.0, null);
         Assert.True(sNightLit.HasSearchlightLock);
         Assert.Equal(AaaSensorTier.FireControlRadar, sNightLit.EffectiveTier);
 
@@ -150,7 +149,7 @@ public sealed class AaaBatteryTests
         Assert.True(model.ApplyUnitDamage(500, 2, 500.0, 12.7, 10.0, isDirectHit: true, out AaaUnitState lampState));
         Assert.Equal(AaaUnitState.Destroyed, lampState);
 
-        AaaSensorState sNightDark = model.EvaluateSensors(0, target, -15.0, in clear, in clear, in clear, false);
+        AaaSensorState sNightDark = model.EvaluateSensors(0, target, -15.0, null);
         Assert.False(sNightDark.HasSearchlightLock);
         Assert.Equal(AaaSensorTier.DegradedBarrage, sNightDark.EffectiveTier);
     }
@@ -249,24 +248,23 @@ public sealed class AaaBatteryTests
         var a = new AaaBatteryModel([site], [Vec3.Zero], catalog, seed: 42UL);
         var b = new AaaBatteryModel([site], [Vec3.Zero], catalog, seed: 42UL);
         ReadOnlySpan<AaaAircraftTarget> targets = [new(1u, new Vec3(3800.0, 400.0, 4500.0), new Vec3(-110.0, 0.0, 0.0), AaaFaction.Allied)];
-        CloudLayerSpec clear = default;
         Vec3 wind = new(5.0, 2.0, 0.0);
 
         // Warm up JIT.
-        a.Step(0.5, targets, 25.0, in clear, in clear, in clear, false, wind);
-        b.Step(0.5, targets, 25.0, in clear, in clear, in clear, false, wind);
+        a.Step(0.5, targets, 25.0, null, wind);
+        b.Step(0.5, targets, 25.0, null, wind);
 
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 40; i++)
         {
-            a.Step(0.5, targets, 25.0, in clear, in clear, in clear, false, wind);
+            a.Step(0.5, targets, 25.0, null, wind);
         }
         long after = GC.GetAllocatedBytesForCurrentThread();
         Assert.Equal(0L, after - before);
 
         for (int i = 0; i < 40; i++)
         {
-            b.Step(0.5, targets, 25.0, in clear, in clear, in clear, false, wind);
+            b.Step(0.5, targets, 25.0, null, wind);
         }
 
         Span<AaaFireRecord> fa = stackalloc AaaFireRecord[AaaBatteryModel.MaxFireEvents];
@@ -300,7 +298,6 @@ public sealed class AaaBatteryTests
             ],
         };
 
-        CloudLayerSpec clear = default;
         Vec3 wind = Vec3.Zero;
 
         // (a) Only friendly aircraft in range -> battery never alerts or fires.
@@ -313,7 +310,7 @@ public sealed class AaaBatteryTests
         Span<AaaAirframeDamageEvent> dmgs = stackalloc AaaAirframeDamageEvent[AaaBatteryModel.MaxDamageEvents];
         for (int i = 0; i < 40; i++)
         {
-            friendlyOnlyModel.Step(0.5, onlyFriendly, 30.0, in clear, in clear, in clear, false, wind);
+            friendlyOnlyModel.Step(0.5, onlyFriendly, 30.0, null, wind);
         }
 
         Assert.False(friendlyOnlyModel.IsSiteAlerted(0));
@@ -334,7 +331,7 @@ public sealed class AaaBatteryTests
         bool fired = false;
         for (int i = 0; i < 10; i++)
         {
-            model.Step(0.5, initialTargets, 30.0, in clear, in clear, in clear, false, wind);
+            model.Step(0.5, initialTargets, 30.0, null, wind);
             int nf = model.DrainFireEvents(fires);
             for (int f = 0; f < nf; f++)
             {
@@ -364,7 +361,7 @@ public sealed class AaaBatteryTests
         bool friendlyDamaged = false;
         for (int i = 0; i < 40 && !friendlyDamaged; i++)
         {
-            model.Step(0.5, targetsAtDetonation, 30.0, in clear, in clear, in clear, false, wind);
+            model.Step(0.5, targetsAtDetonation, 30.0, null, wind);
             int nd = model.DrainDamageEvents(dmgs);
             for (int d = 0; d < nd; d++)
             {
@@ -379,5 +376,10 @@ public sealed class AaaBatteryTests
         }
 
         Assert.True(friendlyDamaged, "Friendly aircraft inside a detonating flak burst must take shrapnel damage.");
+    }
+
+    private sealed class Overcast : ILineOfSightQuery
+    {
+        public bool IsClear(Vec3 observerPosition, Vec3 displacement) => false;
     }
 }

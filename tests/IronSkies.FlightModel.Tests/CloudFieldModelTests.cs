@@ -484,23 +484,23 @@ public sealed class CloudFieldModelTests(ITestOutputHelper output)
         hash = unchecked((hash ^ (ulong)BitConverter.DoubleToInt64Bits(value)) * 1_099_511_628_211UL);
 
     private const string ExpectedHashes = """
-        fog fa08d907c218b1a1
-        stratus f4b6d3c90f2e1bc6
-        stratus-fractus ff6d0dbc64a6db52
-        stratocumulus 9d762566618ccdff
-        stratocumulus-rolls 7b4b4d60ab2a32ba
-        cumulus-humilis b62174a1a7015269
-        cumulus-streets 42dd45cc50c04dc7
-        cumulus-mediocris 1520bc2f308ce433
-        cumulus-congestus ca81e5ca75c39dfa
-        cumulonimbus 0ed05fe215e4fcbb
-        cumulonimbus-incus dfc6e7654ebf7d8b
-        nimbostratus d1b39daded672bff
-        altostratus e589a0b55aaaedf3
-        altocumulus 9fd0a7cca7e21529
-        altocumulus-lenticularis d1b23a5f239be788
-        cirrus 65a81bd540edd146
-        cirrocumulus 7e51e043360bb53d
-        cirrostratus a4bfe30e88ff2ce8
+        fog 7dca057c0886679b
+        stratus 70ec1c24b3d3055e
+        stratus-fractus f24aa7dc71343c0e
+        stratocumulus bd91c59dda5a8a5b
+        stratocumulus-rolls b34d530d0621111c
+        cumulus-humilis 7e7336a0615279a7
+        cumulus-streets b2b6e6346c67a09c
+        cumulus-mediocris fdd23c2d216c6f95
+        cumulus-congestus 7dd6f2ebb70668ee
+        cumulonimbus 1d820e5e9c34809d
+        cumulonimbus-incus 74cda69bab965866
+        nimbostratus 99c8968988543fcb
+        altostratus 2a928d06c94925fa
+        altocumulus 718e06e22b5367c7
+        altocumulus-lenticularis f488b1d607aedf8d
+        cirrus 456c23d62107f570
+        cirrocumulus 17a57da4c569ecda
+        cirrostratus 3927702c19e5f2e4
         """;
 }

@@ -75,7 +75,7 @@ public readonly record struct AaaSensorState(
 /// <summary>
 /// Engine-free, deterministic, zero-allocation integrated air-defence battery simulation
 /// (Spec 0065 / ADR-0035). Ticks active acquisition and ballistic solvers at 2 Hz only within
-/// 25 km of live aircraft, enforcing sensor-tier dispersion, <see cref="CloudSlabLineOfSight"/>
+/// 25 km of live aircraft, enforcing sensor-tier dispersion, cloud sight
 /// optical occlusion, MG crew suppression (8–15 s), revetment blast shielding, timed-fuze
 /// flight times (8–18 s), ready-ammo cook-offs, and barrage balloon cable hazards.
 /// </summary>
@@ -141,7 +141,6 @@ public sealed class AaaBatteryModel
     private int _cookOffEventCount;
     private int _pendingBurstCursor;
     private DeterministicRandom _rng;
-    private readonly CloudSlabLineOfSight _uniformCloudSight = new();
 
     public AaaBatteryModel(
         ReadOnlySpan<AaaSiteSpec> sites,
@@ -261,21 +260,6 @@ public sealed class AaaBatteryModel
         return count;
     }
 
-    /// <summary>Evaluates surviving sensors on <paramref name="siteIndex"/> against one target.</summary>
-    public AaaSensorState EvaluateSensors(
-        int siteIndex,
-        Vec3 targetPosition,
-        double sunElevationDeg,
-        in CloudLayerSpec low,
-        in CloudLayerSpec mid,
-        in CloudLayerSpec high,
-        bool hasStormCell,
-        IAaaTerrainLosQuery? terrainLos = null)
-    {
-        _uniformCloudSight.UpdateLayers(in low, in mid, in high, hasStormCell);
-        return EvaluateSensors(siteIndex, targetPosition, sunElevationDeg, _uniformCloudSight, terrainLos);
-    }
-
     /// <summary>
     /// Evaluates surviving sensors against one target. <paramref name="cloudSight"/> limits the optical
     /// director and the searchlight; radar sees through cloud. Null means a clear sky.
@@ -350,26 +334,8 @@ public sealed class AaaBatteryModel
 
     /// <summary>
     /// Advances all batteries, suppression timers, and pending timed-fuze bursts with zero
-    /// managed heap allocations.
-    /// </summary>
-    public void Step(
-        double dt,
-        ReadOnlySpan<AaaAircraftTarget> targets,
-        double sunElevationDeg,
-        in CloudLayerSpec low,
-        in CloudLayerSpec mid,
-        in CloudLayerSpec high,
-        bool hasStormCell,
-        Vec3 windVelocity,
-        IAaaTerrainLosQuery? terrainLos = null)
-    {
-        _uniformCloudSight.UpdateLayers(in low, in mid, in high, hasStormCell);
-        Step(dt, targets, sunElevationDeg, _uniformCloudSight, windVelocity, terrainLos);
-    }
-
-    /// <summary>
-    /// Same step with a cloud query that knows the weather at each site, so batteries far apart can
-    /// have different skies. Null means a clear sky.
+    /// managed heap allocations. <paramref name="cloudSight"/> knows the weather at each site, so
+    /// batteries far apart can have different skies. Null means a clear sky.
     /// </summary>
     public void Step(
         double dt,

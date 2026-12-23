@@ -118,7 +118,7 @@ internal static class CloudPattern
             case CloudOrganisation.Sheet:
                 return clusters + 0.6 * Noise(u * 0.5, v * 0.5, seed) + 0.35 * Noise(u * 1.1, v * 1.1, seed + 3UL);
             case CloudOrganisation.Random:
-                return 0.45 * clusters + Cells(u, v, seed, closed: false) + 0.18 * Noise(u * 2.1, v * 2.1, seed + 3UL);
+                return 0.8 * clusters + Cells(u, v, seed, closed: false) + 0.18 * Noise(u * 2.1, v * 2.1, seed + 3UL);
             case CloudOrganisation.Rows:
                 return 0.35 * clusters + 0.5 * DeterministicMath.Cos(DeterministicMath.TwoPi * (v + 1.1 * Noise(u * 0.2, v * 0.35, seed)))
                     + 0.9 * Noise(u * 0.55, v * 1.3, seed + 3UL);

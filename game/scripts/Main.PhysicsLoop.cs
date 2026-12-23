@@ -1155,8 +1155,7 @@ public partial class Main : Node3D
     /// <summary>Cloud sight of every AI observer in solo flight, at the current simulation time.</summary>
     private WeatherCloudLineOfSight AiCloudSight()
     {
-        _aiCloudSight ??= new WeatherCloudLineOfSight((double east, double north, out double lat, out double lon) =>
-            WeatherPresetDiscovery.LocalToGeodetic(_heightmap.Meta.Origin, east, north, out lat, out lon));
+        _aiCloudSight ??= CloudFields.CreateSight(() => _weatherSessionSeed, _heightmap.Meta.Origin);
         _aiCloudSight.SetWeather(_weatherPreset, _tick * PhysicsDt);
         return _aiCloudSight;
     }

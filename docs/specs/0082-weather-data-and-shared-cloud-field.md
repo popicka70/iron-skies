@@ -1,6 +1,6 @@
 # 0082 — Weather data, cloud types and the shared cloud field
 
-**Status:** in progress (steps 1 to 9 and 11 done)
+**Status:** done (one Windows run is still open)
 **Updated:** 2026-12-23
 **Area:** atmosphere, weather, flight-model, net, tools
 
@@ -126,13 +126,37 @@ int    StormCellsNear(Vec3 gridPoint, double radiusM, double timeSec, Span<Storm
 8. [x] Storm cells with life cycle and rain area (`CloudFieldModel.Storms.cs`).
 9. [x] Query tests (`CloudFieldModelTests`): agreement between `ExtinctionAt`, `OpticalDepth` and `SampleColumn`; average cover
    within 0.05 of the requested cover over 200 km; no jumps in time.
-10. [ ] Client map cache: two sliding maps, partial refresh, cross-fade between two time steps.
-    Upload in strips (see step 4).
+10. [x] Client map cache (`CloudMapCache`, `CloudMapTextures`): two sliding maps, cross-fade between two
+    time steps, upload in strips. No partial refresh: every value changes with each time step.
 11. [x] Network version 2 in a new `WeatherNetProtocol.cs`, with layer detail and profile, which version 1
     drops; use the profile for wind and temperature from then on, on both sides at once; clear error for a version mismatch;
     session save and replay store the seed and version.
-12. [ ] Switch AI line of sight, canopy moisture and aircraft sun shading to the new queries; remove
+12. [x] Switch AI line of sight, canopy moisture and aircraft sun shading to the new queries; remove
     `CloudSlabLineOfSight` averages and the sine-based shading pattern.
+
+## Results of the drawn maps (steps 10 and 12, 2026-12-23)
+
+- **Maps:** 512 × 512 places each. Near 128 km at 250 m, a new time step every 10 s; far 512 km at 1 km,
+  every 30 s. A worker fills them; the picture fades from one step to the next. About 33 MB of video
+  memory (calculated).
+- **Content:** per deck the distance from the rim of the nearest cloud, base and full top, also in the
+  gaps. Plain "cloud or not" between places 250 m apart gave cones with straight sides.
+- **Shapes:** the cloud model got round tops and heaps as wide as they are tall, so the fixed hashes
+  changed and the network version is now 3. Noise in the shader frays the surface around the rim.
+- **Two faults of the ray march, both older than this spec:** it stepped back into the same frayed rim until
+  its last steps jumped deep into the cloud (flat grey patches, gaps below clouds), and light samples far
+  apart found either cloud or none (two flat greys). Both fixed.
+
+| 3608×2030, 49.3° N 0.4° W, 1,900 m | GPU median before | after |
+| --- | ---: | ---: |
+| `Ultra`, `stormy` | 16.0 ms | 15.6 to 15.7 ms |
+| `Ultra`, `breezy` | 16.6 ms | 15.2 ms |
+| `High`, `stormy` | 6.9 ms | 6.9 ms |
+| `High`, `calm` | 5.8 ms | 5.8 ms |
+
+- Main thread: process time at p99 3.4 ms before and after (`High`, `stormy`). One of five new runs had a frame of
+  108 ms while waiting for the processor; the repeated run did not (24 ms).
+- Worker: 0.12 to 0.41 s per fill, at most 5 % of one core.
 
 ## Results of the finished field (steps 7 to 9, 2026-12-23)
 
@@ -199,13 +223,16 @@ for the type values, and a run on Windows.
 ## Risks and decisions
 
 - The GPU adds detail below 250 m that the server does not know. An aircraft at a cloud edge can be
-  slightly visible although the model says hidden. Accepted; the edge band is about 100 m.
+  slightly visible although the model says hidden. Accepted. The noise moves the rim by up to half a unit
+  of the pattern, which can be a few hundred metres on large heaps (estimate, not measured).
 - GPU field with readback is rejected in ADR-0041.
 - Steps 1 to 3 change how existing flights look. They ship as separate commits with captures.
 
 ## Remaining work
 
-- W1, steps 10 and 12.
+- Of two clouds of one deck above the same place, only the thicker one is drawn.
+- Cirrus patches and the light on shaded sides are still plain; spec 0083 goes on with shapes.
+- One run on Windows.
 - Half of the catalogue values are estimates, mostly base and top variation and the vertical profile.
 - Server flak uses a fixed sun height of 35° and no wind.
 
@@ -222,3 +249,5 @@ for the type values, and a run on Windows.
   their wind no longer end at the edge of the regions.
 - 2026-12-23 — Step 11: network version 2, profile in wind and temperature, server time, replay with
   weather. The smoke test compares clouds, wind and temperature at 100 places on both sides.
+- 2026-12-23 — Steps 10 and 12: the drawn clouds come from the shared field, and AI sight, canopy
+  moisture and sun shading ask it directly. Rounder clouds, network version 3. Done.

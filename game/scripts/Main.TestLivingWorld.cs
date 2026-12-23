@@ -246,15 +246,14 @@ public partial class Main : Node3D
             }
 
             var aaaModel = new AaaBatteryModel(new[] { radarGunSite }, new[] { Vec3.Zero }, catalogs.Aaa);
-            var clear = new CloudLayerSpec(2000.0, 3000.0, 0.0);
-            AaaSensorState sensorBefore = aaaModel.EvaluateSensors(0, new Vec3(1500.0, 0.0, 2500.0), 30.0, in clear, in clear, in clear, false);
+            AaaSensorState sensorBefore = aaaModel.EvaluateSensors(0, new Vec3(1500.0, 0.0, 2500.0), 30.0, null);
             aaaModel.ApplyBlastDamage(Vec3.Zero, 400.0, 5000.0); // knock out co-located radar/units
             bool anyDestroyed = false;
             for (int u = 0; u < radarGunSite.Units.Length; u++)
             {
                 if (aaaModel.GetUnitState(0, u) == AaaUnitState.Destroyed) anyDestroyed = true;
             }
-            AaaSensorState sensorAfter = aaaModel.EvaluateSensors(0, new Vec3(1500.0, 0.0, 2500.0), 30.0, in clear, in clear, in clear, false);
+            AaaSensorState sensorAfter = aaaModel.EvaluateSensors(0, new Vec3(1500.0, 0.0, 2500.0), 30.0, null);
 
             var liveAaa = new AaaBatteryModel(new[] { radarGunSite }, new[] { Vec3.Zero }, catalogs.Aaa);
             AaaFaction hostile = radarGunSite.Faction == AaaFaction.Axis ? AaaFaction.Allied : AaaFaction.Axis;
@@ -263,7 +262,7 @@ public partial class Main : Node3D
             int totalFire = 0;
             for (int i = 0; i < 60; i++)
             {
-                liveAaa.Step(0.5, tgt, 35.0, in clear, in clear, in clear, false, Vec3.Zero);
+                liveAaa.Step(0.5, tgt, 35.0, null, Vec3.Zero);
                 totalFire += liveAaa.DrainFireEvents(fireBuf);
             }
             if (!anyDestroyed || totalFire == 0)

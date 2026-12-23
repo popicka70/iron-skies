@@ -280,9 +280,7 @@ public sealed partial class NetworkServer
     /// <summary>Cloud sight of gunners and flak, from the server's weather at the current step.</summary>
     private WeatherCloudLineOfSight AiCloudSight()
     {
-        _aiCloudSight ??= new WeatherCloudLineOfSight((double east, double north, out double lat, out double lon) =>
-            WeatherPresetDiscovery.LocalToGeodetic(
-                GlobeOrigin ?? DefaultWeatherOrigin, east, north, out lat, out lon));
+        _aiCloudSight ??= CloudFields.CreateSight(() => _weatherSeed, GlobeOrigin ?? DefaultWeatherOrigin);
         _aiCloudSight.SetWeather(_weather, _simStep / 240.0);
         return _aiCloudSight;
     }
