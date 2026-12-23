@@ -301,6 +301,7 @@ public sealed partial class StructureStreamer : Node3D
     public bool Build(ITerrainSource map)
     {
         _map = map;
+        _blockMap = CreateBlockHeightSource(map);
         _waterways = (map as CarvedTerrain)?.Waterways;
         StructureWorldBounds? bounds = map.HalfExtent < 1_000_000.0
             ? new StructureWorldBounds(
@@ -626,7 +627,8 @@ public sealed partial class StructureStreamer : Node3D
     /// <paramref name="immediate"/> everything in range is loaded and finished
     /// synchronously (spawn, snapshots); otherwise work streams across frames.
     /// </summary>
-    public void SetFocus(double east, double north, bool immediate = false)
+    public void SetFocus(double east, double north, bool immediate = false,
+        double immediateBlockRadius = double.PositiveInfinity)
     {
         if (!_enabled)
         {
@@ -639,10 +641,11 @@ public sealed partial class StructureStreamer : Node3D
             return;
         }
 
-        ApplyFocus(east, north, immediate);
+        ApplyFocus(east, north, immediate, immediateBlockRadius);
     }
 
-    private void ApplyFocus(double east, double north, bool immediate)
+    private void ApplyFocus(double east, double north, bool immediate,
+        double immediateBlockRadius = double.PositiveInfinity)
     {
         _focusEast = east;
         _focusNorth = north;
@@ -657,29 +660,25 @@ public sealed partial class StructureStreamer : Node3D
         Collect(Kind.Cell, _cellCatalog, _cellSize, EffectiveCellLoadRadius, _wantedScratch);
         Collect(Kind.Block, _blockCatalog, _blockSize, EffectiveBlockLoadRadius, _wantedScratch);
         _wantedScratch.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-        foreach ((_, Request request, long key) in _wantedScratch)
+        List<(Request Request, long Key)>? immediateBatch = immediate
+            ? new List<(Request Request, long Key)>(_wantedScratch.Count)
+            : null;
+        foreach ((double distance, Request request, long key) in _wantedScratch)
         {
-            if (immediate)
+            if (immediate && (request.Kind == Kind.Cell || distance <= immediateBlockRadius))
             {
-                Decoded decoded = Decode(request);
-                var job = StartJob(decoded, key);
-                if (job is not null)
-                {
-                    while (!StepJob(job, double.MaxValue))
-                    {
-                    }
-                }
-                else
-                {
-                    ReturnDecodedBuffers(decoded);
-                }
-
+                immediateBatch!.Add((request, key));
                 continue;
             }
 
             _requested.TryGetValue(key, out int pending);
             _requested[key] = pending + 1;
             _requests.Add(request);
+        }
+
+        if (immediateBatch is { Count: > 0 })
+        {
+            BuildImmediateParallel(immediateBatch);
         }
 
         UpdateShadows();
