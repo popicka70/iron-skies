@@ -2,6 +2,7 @@ using System;
 using Godot;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
+using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.World;
 
@@ -205,6 +206,7 @@ internal sealed class WeatherVisualController
                 CloudLightingModel.NightCloudLightingParams curNight = default;
                 _volumetricClouds.UpdateFrameState(
                     preset,
+                    sessionSeed,
                     origin,
                     _renderOrigin,
                     in sample,
@@ -226,6 +228,9 @@ internal sealed class WeatherVisualController
 
                 Vector3 fbSunDir = new(sx, sy, sz);
                 EvaluateAircraftCloudState(
+                    preset,
+                    sessionSeed,
+                    origin,
                     sim,
                     camera,
                     in sample,
@@ -466,6 +471,7 @@ internal sealed class WeatherVisualController
         {
             _volumetricClouds.UpdateFrameState(
                 preset,
+                sessionSeed,
                 origin,
                 _renderOrigin,
                 in sample,
@@ -490,6 +496,9 @@ internal sealed class WeatherVisualController
                 && sample.TotalCloudCoverage <= VolumetricCloudModel.MinActiveCoverage
                 && VolumetricCloudModel.TryGetFallbackUniformClouds(preset.Name, out _, out _, out _);
             EvaluateAircraftCloudState(
+                preset,
+                sessionSeed,
+                origin,
                 sim,
                 camera,
                 in sample,
@@ -595,7 +604,14 @@ internal sealed class WeatherVisualController
         _clutter?.SetVolumetricCloudShadowMap(in binding, force: force);
     }
 
+    /// <summary>
+    /// Cloud at the aircraft (mist on the canopy) and direct sun on the aircraft, both from the shared
+    /// cloud model: the same cloud that is drawn and that AI pilots cannot see through (spec 0082).
+    /// </summary>
     private void EvaluateAircraftCloudState(
+        WeatherPreset preset,
+        ulong sessionSeed,
+        TerrainOrigin origin,
         AircraftSimulator? sim,
         Camera3D camera,
         in WeatherSample sample,
@@ -615,54 +631,30 @@ internal sealed class WeatherVisualController
             return;
         }
 
-        Vector3 obsRender = camera.GlobalPosition;
-        double obsAbsEast = sim is not null ? sim.State.Position.X : _renderOrigin.AbsoluteEast(obsRender.X);
-        double obsAbsNorth = sim is not null ? sim.State.Position.Y : _renderOrigin.AbsoluteNorth(obsRender.Z);
-        double obsAltMsl = sim is not null ? sim.State.Position.Z : sample.AltitudeMslM;
+        if (!ReferenceEquals(preset, _cloudFieldPreset) || sessionSeed != _cloudFieldSeed)
+        {
+            (_cloudFieldPreset, _cloudFieldSeed) = (preset, sessionSeed);
+            _cloudField = CloudFields.Create(preset, sessionSeed);
+        }
 
-        if (!_volumetricClouds.SampleWeatherFieldAt(
-                obsAbsEast, obsAbsNorth,
-                out CloudLayerSpec low, out CloudLayerSpec mid, out CloudLayerSpec high, out double stormWeight))
+        if (_cloudField is not { HasClouds: true } field)
         {
             _smoothedLocalSunTrans = 1.0f;
             return;
         }
 
-        bool isStorm = sample.HasStormCell || stormWeight >= 0.45;
-        CloudDeckAltitudeState altState = VolumetricCloudModel.EvaluateAltitudeState(
-            obsAltMsl, in low, in mid, in high, isStorm);
-        cloudImmersion = (float)altState.InCloudFactor;
+        Vector3 obsRender = camera.GlobalPosition;
+        Vec3 observer = sim?.State.Position ?? new Vec3(
+            _renderOrigin.AbsoluteEast(obsRender.X), _renderOrigin.AbsoluteNorth(obsRender.Z), sample.AltitudeMslM);
+        observer += new Vec3(origin.Easting, origin.Northing, 0.0);
+        cloudImmersion = (float)(1.0 - Math.Exp(-ImmersionPathM * field.ExtinctionAt(observer, simTimeSec)));
 
-        // Project horizontally along sun_dir up to the cloud deck so flying across a
-        // storm-front boundary darkens the aircraft & cockpit accurately by sun angle.
         double targetSunTrans = 1.0;
-        if (atmo.SunElevationDegrees > VolumetricCloudModel.ShadowMapMinSunElevationDeg)
+        if (atmo.SunElevationDegrees > VolumetricCloudModel.ShadowMapMinSunElevationDeg && sunDir.Y > 0.02f)
         {
-            double midDeckAlt = 0.5 * (altState.EffectiveBaseMslM + altState.EffectiveTopMslM);
-            double altDelta = Math.Max(0.0, midDeckAlt - obsAltMsl);
-            VolumetricCloudModel.ComputeSunProjectionShift(
-                altDelta, atmo.SunElevationDegrees, sunDir.X, sunDir.Z,
-                out double shiftE, out double shiftN);
-
-            if (_volumetricClouds.SampleWeatherFieldAt(
-                    obsAbsEast + shiftE, obsAbsNorth + shiftN,
-                    out CloudLayerSpec sunLow, out CloudLayerSpec sunMid, out CloudLayerSpec sunHigh, out double sunStormW))
-            {
-                targetSunTrans = VolumetricCloudModel.EvaluateLocalSunTransmittance(
-                    obsAbsEast,
-                    obsAbsNorth,
-                    obsAltMsl,
-                    atmo.SunElevationDegrees,
-                    sunDir.X,
-                    sunDir.Z,
-                    in sunLow,
-                    in sunMid,
-                    in sunHigh,
-                    isStorm || sunStormW >= 0.45,
-                    sample.WindSpeedMs,
-                    sample.WindDirectionDeg,
-                    simTimeSec);
-            }
+            double path = Math.Clamp((SunPathTopM - observer.Z) / sunDir.Y, 0.0, SunPathMaxM);
+            Vec3 toSun = SimBridge.ToSim(sunDir) * path;
+            targetSunTrans = Math.Exp(-field.OpticalDepth(observer, observer + toSun, simTimeSec, SunPathStopAt));
         }
 
         float dt = (float)Math.Clamp(delta, 0.0, 0.1);
@@ -687,6 +679,15 @@ internal sealed class WeatherVisualController
             _sun.LightEnergy = targetEnergy;
         }
     }
+
+    private const double ImmersionPathM = 250.0;  // full mist from about 0.01 per metre
+    private const double SunPathTopM = 15_000.0;  // above every cloud
+    private const double SunPathMaxM = 40_000.0;
+    private const double SunPathStopAt = 4.0;     // 2 % of the sun is left
+
+    private CloudFieldModel? _cloudField;
+    private WeatherPreset? _cloudFieldPreset;
+    private ulong _cloudFieldSeed;
 
     private double ResolveObserverLatitudeDeg(
         AircraftSimulator? sim,

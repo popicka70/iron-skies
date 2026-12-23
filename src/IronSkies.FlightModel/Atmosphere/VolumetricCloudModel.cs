@@ -5,16 +5,6 @@ using IronSkies.FlightModel.Math;
 namespace IronSkies.FlightModel.Atmosphere;
 
 /// <summary>
-/// Observer altitude band relative to the active primary volumetric cloud deck.
-/// </summary>
-public enum CloudAltitudeBand
-{
-    BelowDeck = 0,
-    InCloud = 1,
-    AboveDeck = 2,
-}
-
-/// <summary>
 /// Volumetric cloud quality parameters mapped deterministically from
 /// <see cref="GraphicsQualityPreset"/> (Spec 0028).
 /// </summary>
@@ -24,39 +14,6 @@ public readonly record struct VolumetricCloudQualityConfig(
     int CheckerboardSize,
     int PrimarySteps,
     int LightSteps);
-
-/// <summary>
-/// Double-precision wrapped horizontal wind advection offsets (metres ENU) for the low,
-/// mid, and high cloud decks, plus floating-origin-relative offsets synchronized to
-/// <see cref="VolumetricCloudModel.WrapPeriodMeters"/> so 4 km origin rebases never snap
-/// or jitter volumetric cloud coordinates.
-/// </summary>
-public readonly record struct CloudAdvectionOffsets(
-    double LowOffsetEastM,
-    double LowOffsetNorthM,
-    double MidOffsetEastM,
-    double MidOffsetNorthM,
-    double HighOffsetEastM,
-    double HighOffsetNorthM,
-    double LowOriginRelativeEastM,
-    double LowOriginRelativeNorthM,
-    double MidOriginRelativeEastM,
-    double MidOriginRelativeNorthM,
-    double HighOriginRelativeEastM,
-    double HighOriginRelativeNorthM);
-
-/// <summary>
-/// Altitude-dependent cloud deck state and overhead optical transmittance at the
-/// observer's MSL altitude.
-/// </summary>
-public readonly record struct CloudDeckAltitudeState(
-    CloudAltitudeBand Band,
-    double DeckBlend,
-    double InCloudFactor,
-    double OverheadOpticalDepth,
-    double OverheadTransmittance,
-    double EffectiveBaseMslM,
-    double EffectiveTopMslM);
 
 /// <summary>
 /// Deterministic sliding 2D cloud shadow map window parameters (Spec 0028 Phase 3).
@@ -123,26 +80,11 @@ public static class VolumetricCloudModel
     /// <summary>Solar elevation (degrees) at or below which cloud shadows are strictly inactive.</summary>
     public const double ShadowMapMinSunElevationDeg = 2.0;
 
-    /// <summary>Minimum clamped solar elevation (degrees) for sun-angle horizontal shadow shift.</summary>
-    public const double ShadowMapMinProjectionElevationDeg = 8.0;
-
-    /// <summary>Maximum horizontal sun-projection shift (metres), matching CloudShadowModel.</summary>
-    public const double ShadowMapMaxProjectionShiftMeters = 12_000.0;
-
     /// <summary>Normalized radial distance [0..1] where the shadow map starts fading to clear.</summary>
     public const double ShadowMapFadeStartFraction = 0.80;
 
     /// <summary>Normalized radial distance [0..1] where the shadow map reaches clear (1.0).</summary>
     public const double ShadowMapFadeEndFraction = 0.97;
-
-    /// <summary>Ratio of low-deck cloud advection speed to surface wind speed (matches CloudShadowModel).</summary>
-    public const double LowDriftSpeedFactor = 1.25;
-
-    /// <summary>Ratio of mid-deck cloud advection speed to surface wind speed (altitude wind shear).</summary>
-    public const double MidDriftSpeedFactor = 1.65;
-
-    /// <summary>Ratio of high-deck cirrus advection speed to surface wind speed.</summary>
-    public const double HighDriftSpeedFactor = 2.15;
 
     /// <summary>Vertical transition margin (metres) for smooth in-cloud entry/exit blending.</summary>
     public const double EdgeTransitionMeters = 120.0;
@@ -256,58 +198,6 @@ public static class VolumetricCloudModel
     }
 
     /// <summary>
-    /// Computes double-precision wrapped horizontal wind advection offsets per cloud deck
-    /// (low, mid, high) and origin-relative offsets so 4 km floating-origin rebases remain
-    /// bit-invariant.
-    ///
-    /// <para>Wind direction follows the meteorological <i>from</i> convention (0° = from North,
-    /// 90° = from East), so air moves toward <c>(-sin θ, -cos θ)</c> in ENU metres.</para>
-    /// </summary>
-    public static CloudAdvectionOffsets ComputeAdvection(
-        double windSpeedMs,
-        double windDirectionDeg,
-        double simTimeSec,
-        double renderOriginEastM = 0.0,
-        double renderOriginNorthM = 0.0)
-    {
-        if (!double.IsFinite(windSpeedMs)
-            || !double.IsFinite(windDirectionDeg)
-            || !double.IsFinite(simTimeSec)
-            || !double.IsFinite(renderOriginEastM)
-            || !double.IsFinite(renderOriginNorthM))
-        {
-            return default;
-        }
-
-        double speed = DeterministicMath.Clamp(windSpeedMs, 0.0, 80.0);
-        double rad = windDirectionDeg * DeterministicMath.DegToRad;
-        double moveEast = -DeterministicMath.Sin(rad);
-        double moveNorth = -DeterministicMath.Cos(rad);
-
-        double baseDist = speed * simTimeSec;
-        double lowEast = moveEast * baseDist * LowDriftSpeedFactor;
-        double lowNorth = moveNorth * baseDist * LowDriftSpeedFactor;
-        double midEast = moveEast * baseDist * MidDriftSpeedFactor;
-        double midNorth = moveNorth * baseDist * MidDriftSpeedFactor;
-        double highEast = moveEast * baseDist * HighDriftSpeedFactor;
-        double highNorth = moveNorth * baseDist * HighDriftSpeedFactor;
-
-        return new CloudAdvectionOffsets(
-            LowOffsetEastM: WrapPeriod(lowEast, WrapPeriodMeters),
-            LowOffsetNorthM: WrapPeriod(lowNorth, WrapPeriodMeters),
-            MidOffsetEastM: WrapPeriod(midEast, WrapPeriodMeters),
-            MidOffsetNorthM: WrapPeriod(midNorth, WrapPeriodMeters),
-            HighOffsetEastM: WrapPeriod(highEast, WrapPeriodMeters),
-            HighOffsetNorthM: WrapPeriod(highNorth, WrapPeriodMeters),
-            LowOriginRelativeEastM: WrapPeriod(renderOriginEastM - lowEast, WrapPeriodMeters),
-            LowOriginRelativeNorthM: WrapPeriod(renderOriginNorthM - lowNorth, WrapPeriodMeters),
-            MidOriginRelativeEastM: WrapPeriod(renderOriginEastM - midEast, WrapPeriodMeters),
-            MidOriginRelativeNorthM: WrapPeriod(renderOriginNorthM - midNorth, WrapPeriodMeters),
-            HighOriginRelativeEastM: WrapPeriod(renderOriginEastM - highEast, WrapPeriodMeters),
-            HighOriginRelativeNorthM: WrapPeriod(renderOriginNorthM - highNorth, WrapPeriodMeters));
-    }
-
-    /// <summary>
     /// Wraps <paramref name="value"/> into <c>[0, period)</c> in double precision without
     /// introducing negative zero or returning <paramref name="period"/>.
     /// </summary>
@@ -326,145 +216,6 @@ public static class VolumetricCloudModel
         }
 
         return wrapped >= period || wrapped == 0.0 ? 0.0 : wrapped;
-    }
-
-    /// <summary>
-    /// Classifies observer altitude relative to the active cloud layers in
-    /// <paramref name="sample"/> and computes smooth deck blend, in-cloud immersion factor,
-    /// and overhead optical depth / transmittance above the observer.
-    /// </summary>
-    public static CloudDeckAltitudeState EvaluateAltitudeState(in WeatherSample sample)
-    {
-        CloudLayerSpec low = sample.LowCloud;
-        CloudLayerSpec mid = sample.MidCloud;
-        CloudLayerSpec high = sample.HighCloud;
-        return EvaluateAltitudeState(
-            sample.AltitudeMslM,
-            in low,
-            in mid,
-            in high,
-            sample.HasStormCell);
-    }
-
-    /// <summary>
-    /// Classifies <paramref name="altitudeMslM"/> relative to the low/mid/high cloud layers
-    /// and estimates overhead optical depth and Beer-Lambert solar transmittance above the
-    /// aircraft (<c>1.0</c> above the cloud tops, naturally attenuated below thick decks).
-    /// </summary>
-    public static CloudDeckAltitudeState EvaluateAltitudeState(
-        double altitudeMslM,
-        in CloudLayerSpec lowCloud,
-        in CloudLayerSpec midCloud,
-        in CloudLayerSpec highCloud,
-        bool hasStormCell = false)
-    {
-        if (!double.IsFinite(altitudeMslM))
-        {
-            return new CloudDeckAltitudeState(
-                Band: CloudAltitudeBand.BelowDeck,
-                DeckBlend: 0.0,
-                InCloudFactor: 0.0,
-                OverheadOpticalDepth: 0.0,
-                OverheadTransmittance: 1.0,
-                EffectiveBaseMslM: 0.0,
-                EffectiveTopMslM: 0.0);
-        }
-
-        bool hasLow = lowCloud.Coverage > MinActiveCoverage && lowCloud.TopMslM > lowCloud.BaseMslM;
-        bool hasMid = midCloud.Coverage > MinActiveCoverage && midCloud.TopMslM > midCloud.BaseMslM;
-        bool hasHigh = highCloud.Coverage > MinActiveCoverage && highCloud.TopMslM > highCloud.BaseMslM;
-
-        if (!hasLow && !hasMid && !hasHigh)
-        {
-            return new CloudDeckAltitudeState(
-                Band: CloudAltitudeBand.BelowDeck,
-                DeckBlend: 0.0,
-                InCloudFactor: 0.0,
-                OverheadOpticalDepth: 0.0,
-                OverheadTransmittance: 1.0,
-                EffectiveBaseMslM: 0.0,
-                EffectiveTopMslM: 0.0);
-        }
-
-        // Primary volumetric deck spans active low and mid clouds (or high if only cirrus exists).
-        double effectiveBase;
-        double effectiveTop;
-        if (hasLow || hasMid)
-        {
-            effectiveBase = hasLow && hasMid
-                ? DeterministicMath.Min(lowCloud.BaseMslM, midCloud.BaseMslM)
-                : (hasLow ? lowCloud.BaseMslM : midCloud.BaseMslM);
-            effectiveTop = hasLow && hasMid
-                ? DeterministicMath.Max(lowCloud.TopMslM, midCloud.TopMslM)
-                : (hasLow ? lowCloud.TopMslM : midCloud.TopMslM);
-        }
-        else
-        {
-            effectiveBase = highCloud.BaseMslM;
-            effectiveTop = highCloud.TopMslM;
-        }
-
-        CloudAltitudeBand band;
-        if (altitudeMslM < effectiveBase)
-        {
-            band = CloudAltitudeBand.BelowDeck;
-        }
-        else if (altitudeMslM <= effectiveTop)
-        {
-            band = CloudAltitudeBand.InCloud;
-        }
-        else
-        {
-            band = CloudAltitudeBand.AboveDeck;
-        }
-
-        double deckBlend = WeatherVisualParams.SmoothStep(effectiveBase, effectiveTop, altitudeMslM);
-
-        // Smooth in-cloud immersion factor peaks inside whichever active deck contains the aircraft.
-        double inLow = hasLow ? LayerImmersion(altitudeMslM, in lowCloud, 1.0) : 0.0;
-        double inMid = hasMid ? LayerImmersion(altitudeMslM, in midCloud, 0.85) : 0.0;
-        double inHigh = hasHigh ? LayerImmersion(altitudeMslM, in highCloud, 0.25) : 0.0;
-        double inCloudFactor = DeterministicMath.Clamp(
-            DeterministicMath.Max(inLow, DeterministicMath.Max(inMid, inHigh)),
-            0.0,
-            1.0);
-
-        // Integrate remaining overhead optical depth above altitudeMslM across all active decks.
-        double stormGain = hasStormCell ? 1.45 : 1.0;
-        double tau = 0.0;
-        if (hasLow)
-        {
-            double fracAbove = LayerFractionAbove(altitudeMslM, in lowCloud);
-            double thicknessKm = DeterministicMath.Max(0.25, (lowCloud.TopMslM - lowCloud.BaseMslM) * 0.001);
-            double layerStorm = lowCloud.IsStormCell ? 1.35 : 1.0;
-            tau += fracAbove * lowCloud.Coverage * lowCloud.Coverage * (0.68 + 0.22 * thicknessKm) * layerStorm * stormGain;
-        }
-
-        if (hasMid)
-        {
-            double fracAbove = LayerFractionAbove(altitudeMslM, in midCloud);
-            double thicknessKm = DeterministicMath.Max(0.25, (midCloud.TopMslM - midCloud.BaseMslM) * 0.001);
-            double layerStorm = midCloud.IsStormCell ? 1.25 : 1.0;
-            tau += fracAbove * midCloud.Coverage * midCloud.Coverage * (0.45 + 0.16 * thicknessKm) * layerStorm;
-        }
-
-        if (hasHigh)
-        {
-            double fracAbove = LayerFractionAbove(altitudeMslM, in highCloud);
-            tau += fracAbove * highCloud.Coverage * 0.14;
-        }
-
-        double transmittance = tau <= 1e-9 ? 1.0 : DeterministicMath.Exp(-tau);
-        transmittance = DeterministicMath.Clamp(transmittance, 0.0, 1.0);
-
-        return new CloudDeckAltitudeState(
-            Band: band,
-            DeckBlend: deckBlend,
-            InCloudFactor: inCloudFactor,
-            OverheadOpticalDepth: tau,
-            OverheadTransmittance: transmittance,
-            EffectiveBaseMslM: effectiveBase,
-            EffectiveTopMslM: effectiveTop);
     }
 
     /// <summary>
@@ -584,124 +335,6 @@ public static class VolumetricCloudModel
     }
 
     /// <summary>
-    /// Computes the horizontal ENU offset (+East, +North) from a ground/observer point toward
-    /// the sun up to <paramref name="altitudeDeltaM"/> above the observer, clamped by
-    /// <see cref="ShadowMapMinProjectionElevationDeg"/> and <see cref="ShadowMapMaxProjectionShiftMeters"/>.
-    /// </summary>
-    public static void ComputeSunProjectionShift(
-        double altitudeDeltaM,
-        double sunElevationDeg,
-        double sunDirX,
-        double sunDirZ,
-        out double shiftEastM,
-        out double shiftNorthM)
-    {
-        shiftEastM = 0.0;
-        shiftNorthM = 0.0;
-        if (!double.IsFinite(altitudeDeltaM)
-            || !double.IsFinite(sunElevationDeg)
-            || !double.IsFinite(sunDirX)
-            || !double.IsFinite(sunDirZ)
-            || altitudeDeltaM <= 0.0
-            || sunElevationDeg <= ShadowMapMinSunElevationDeg)
-        {
-            return;
-        }
-
-        double sunEast = sunDirX;
-        double sunNorth = -sunDirZ;
-        double horizLen = DeterministicMath.Sqrt(sunEast * sunEast + sunNorth * sunNorth);
-        if (horizLen <= 1e-6)
-        {
-            return;
-        }
-
-        double clampedElevRad = DeterministicMath.Clamp(
-            sunElevationDeg, ShadowMapMinProjectionElevationDeg, 89.5) * DeterministicMath.DegToRad;
-        double sinE = DeterministicMath.Sin(clampedElevRad);
-        double cosE = DeterministicMath.Cos(clampedElevRad);
-        double tanE = sinE / DeterministicMath.Max(cosE, 1e-6);
-        double dist = tanE > 1e-6
-            ? DeterministicMath.Clamp(altitudeDeltaM / tanE, 0.0, ShadowMapMaxProjectionShiftMeters)
-            : ShadowMapMaxProjectionShiftMeters;
-
-        double invHoriz = 1.0 / horizLen;
-        shiftEastM = sunEast * invHoriz * dist;
-        shiftNorthM = sunNorth * invHoriz * dist;
-    }
-
-    /// <summary>
-    /// Evaluates local sun-projected solar transmittance in <c>[0, 1]</c> at an aircraft's
-    /// 3D world position, smoothly darkening the airframe &amp; cockpit beneath cumulus/storm
-    /// clouds while brightening them inside sunlit blue-sky corridors and above cloud tops.
-    /// </summary>
-    public static double EvaluateLocalSunTransmittance(
-        double obsAbsEastM,
-        double obsAbsNorthM,
-        double obsAltMslM,
-        double sunElevationDeg,
-        double sunDirX,
-        double sunDirZ,
-        in CloudLayerSpec lowCloud,
-        in CloudLayerSpec midCloud,
-        in CloudLayerSpec highCloud,
-        bool hasStormCell,
-        double windSpeedMs,
-        double windDirDeg,
-        double simTimeSec)
-    {
-        if (!double.IsFinite(obsAbsEastM)
-            || !double.IsFinite(obsAbsNorthM)
-            || !double.IsFinite(obsAltMslM)
-            || !double.IsFinite(sunElevationDeg)
-            || sunElevationDeg <= ShadowMapMinSunElevationDeg)
-        {
-            return 1.0;
-        }
-
-        CloudDeckAltitudeState altState = EvaluateAltitudeState(
-            obsAltMslM, in lowCloud, in midCloud, in highCloud, hasStormCell);
-        if (altState.OverheadOpticalDepth <= 1e-6)
-        {
-            return 1.0;
-        }
-
-        double midAltM = 0.5 * (altState.EffectiveBaseMslM + altState.EffectiveTopMslM);
-        double altDelta = DeterministicMath.Max(0.0, midAltM - obsAltMslM);
-        ComputeSunProjectionShift(
-            altDelta, sunElevationDeg, sunDirX, sunDirZ,
-            out double shiftE, out double shiftN);
-
-        CloudAdvectionOffsets adv = ComputeAdvection(
-            windSpeedMs, windDirDeg, simTimeSec, 0.0, 0.0);
-
-        double projE = WrapPeriod(obsAbsEastM + shiftE - adv.LowOffsetEastM, WrapPeriodMeters);
-        double projN = WrapPeriod(obsAbsNorthM + shiftN - adv.LowOffsetNorthM, WrapPeriodMeters);
-
-        // Smooth deterministic multi-scale cumulus corridor modulation matching macro/meso
-        // cloud wavelengths (40.96 km / 16.384 km) so broken clouds produce natural sunlit
-        // corridors and shaded cloud bellies while solid overcast stays uniformly shaded.
-        double twoPi = 2.0 * DeterministicMath.Pi;
-        double e1 = projE * (twoPi / 40_960.0);
-        double n1 = projN * (twoPi / 40_960.0);
-        double e2 = (0.8 * projE - 0.6 * projN) * (twoPi / 16_384.0);
-        double n2 = (0.6 * projE + 0.8 * projN) * (twoPi / 16_384.0);
-        double macro = 0.5 + 0.5 * (DeterministicMath.Sin(e1) * DeterministicMath.Cos(n1));
-        double meso = 0.5 + 0.5 * (DeterministicMath.Cos(e2 + 0.7) * DeterministicMath.Sin(n2 - 0.4));
-        double cellField = 0.55 * macro + 0.45 * meso;
-
-        double maxCov = DeterministicMath.Max(lowCloud.Coverage, midCloud.Coverage);
-        double thresh = 0.72 - 0.58 * DeterministicMath.Clamp(maxCov, 0.0, 1.0);
-        double cellMask = WeatherVisualParams.SmoothStep(thresh - 0.16, thresh + 0.16, cellField);
-        double overcastFill = WeatherVisualParams.SmoothStep(0.72, 0.96, maxCov);
-        double localMod = overcastFill + (1.0 - overcastFill) * (0.18 + 1.15 * cellMask);
-
-        double effTau = altState.OverheadOpticalDepth * localMod;
-        double trans = effTau <= 1e-9 ? 1.0 : DeterministicMath.Exp(-effTau);
-        return DeterministicMath.Clamp(trans, 0.0, 1.0);
-    }
-
-    /// <summary>
     /// Deterministically classifies WMO low/mid/high cloud genera and shear/flow alignment
     /// from an atmospheric sample and resolved cloud layers (zero allocations, pure <c>double</c>).
     /// </summary>
@@ -813,35 +446,4 @@ public static class VolumetricCloudModel
             FlowAngleDeg: flowAngleDeg);
     }
 
-    private static double LayerFractionAbove(double altitudeMslM, in CloudLayerSpec layer)
-    {
-        if (altitudeMslM <= layer.BaseMslM)
-        {
-            return 1.0;
-        }
-
-        if (altitudeMslM >= layer.TopMslM)
-        {
-            return 0.0;
-        }
-
-        double thickness = layer.TopMslM - layer.BaseMslM;
-        return thickness > 1e-6
-            ? DeterministicMath.Clamp((layer.TopMslM - altitudeMslM) / thickness, 0.0, 1.0)
-            : 0.0;
-    }
-
-    private static double LayerImmersion(double altitudeMslM, in CloudLayerSpec layer, double densityScale)
-    {
-        double thickness = layer.TopMslM - layer.BaseMslM;
-        if (thickness <= 1e-6 || altitudeMslM <= layer.BaseMslM || altitudeMslM >= layer.TopMslM)
-        {
-            return 0.0;
-        }
-
-        double margin = DeterministicMath.Min(EdgeTransitionMeters, thickness * 0.35);
-        double enter = WeatherVisualParams.SmoothStep(layer.BaseMslM, layer.BaseMslM + margin, altitudeMslM);
-        double exit = 1.0 - WeatherVisualParams.SmoothStep(layer.TopMslM - margin, layer.TopMslM, altitudeMslM);
-        return enter * exit * layer.Coverage * densityScale;
-    }
 }

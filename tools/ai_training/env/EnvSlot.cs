@@ -43,7 +43,6 @@ public sealed class EnvSlot
     private readonly PolicyNetwork[]? _oppPolicies;
     private readonly AmmunitionCatalogue _ammo;
     private readonly TrainingConfig _config;
-    private readonly CloudSlabLineOfSight _cloudLos = new();
     private readonly RollingTerrainGround _terrain = new();
     private readonly double[] _obsDoubleScratch = new double[PolicyObservationBuilder.ObservationDim];
 
@@ -112,7 +111,6 @@ public sealed class EnvSlot
     public EpisodeStats LastStats { get; private set; }
     internal AircraftSimulator AgentSim => _agentSim;
     internal AircraftSimulator OppSim => _oppSim;
-    internal CloudSlabLineOfSight CloudLos => _cloudLos;
 
     public ulong Reset(ulong seed, TrainingScenario scenario, Span<float> obsOut)
     {
@@ -183,7 +181,7 @@ public sealed class EnvSlot
                 _oppSim.State.VelocityEnu,
                 TrainingConfig.PhysicsDt,
                 sunDirection: null,
-                lineOfSight: _cloudLos);
+                lineOfSight: null);
 
             double agentHealthBefore = _agentSim.Health;
             uint detachedBefore = _agentSim.AirframeDamage.DetachedMask;
@@ -225,7 +223,7 @@ public sealed class EnvSlot
                     TrainingConfig.PhysicsDt,
                     null,
                     sunDirection: null,
-                    lineOfSight: _cloudLos);
+                    lineOfSight: null);
             }
             else
             {
@@ -236,7 +234,7 @@ public sealed class EnvSlot
                     null,
                     _oppSim.Telemetry.LoadFactorG,
                     sunDirection: null,
-                    lineOfSight: _cloudLos);
+                    lineOfSight: null);
             }
 
             double oppHealthBefore = _oppSim.Health;
@@ -661,7 +659,6 @@ public sealed class EnvSlot
                 : new PursuitPilot();
         }
 
-        _cloudLos.UpdateLayers(default, default, default, false);
 
         Vec3 toOpp = _oppSim.State.Position - _agentSim.State.Position;
         _agentPerception.Update(
@@ -671,7 +668,7 @@ public sealed class EnvSlot
             _oppSim.State.VelocityEnu,
             TrainingConfig.PhysicsDt,
             sunDirection: null,
-            lineOfSight: _cloudLos);
+            lineOfSight: null);
 
         _initialAgentAmmo = _agentSim.Weapons.TotalAmmo;
         _lastThrottle = trim.Throttle;
@@ -934,7 +931,7 @@ public sealed class EnvSlot
             null,
             _agentSim.Telemetry.LoadFactorG,
             sunDirection: null,
-            lineOfSight: _cloudLos);
+            lineOfSight: null);
 
         WriteControlsAsAction(in c, actionOut);
     }

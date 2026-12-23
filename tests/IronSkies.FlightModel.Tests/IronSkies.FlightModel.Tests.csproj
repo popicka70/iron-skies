@@ -79,7 +79,7 @@
     <Compile Include="..\..\game\scripts\World\LegacyRibbonClip.cs" Link="LegacyRibbonClip.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeGeodesy.cs" Link="GlobeGeodesy.cs" />
     <Compile Include="..\..\game\scripts\World\TerrainOrigin.cs" Link="TerrainOrigin.cs" />
-    <Compile Include="..\..\game\scripts\World\VolumetricCloudWeatherField.cs" Link="VolumetricCloudWeatherField.cs" />
+    <Compile Include="..\..\game\scripts\World\CloudMapCache.cs" Link="CloudMapCache.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeGeodesic.cs" Link="GlobeGeodesic.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeDatum.cs" Link="GlobeDatum.cs" />
     <Compile Include="..\..\game\scripts\World\GlobeObstacleMapping.cs" Link="GlobeObstacleMapping.cs" />

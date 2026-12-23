@@ -157,9 +157,16 @@ public sealed class CloudTypeCatalog
             detail?.Density ?? 1.0,
             detail?.BaseVariationM ?? DeterministicMath.Min(spec.BaseVariationM, limit),
             detail?.TopVariationM ?? DeterministicMath.Min(spec.TopVariationM, limit),
-            detail?.CellSizeKm ?? spec.CellSizeKm.Typical,
+            detail?.CellSizeKm ?? DefaultCellSizeKm(spec, layer.TopMslM - layer.BaseMslM),
             WeatherRegion.NormalizeDirection(alignment));
     }
+
+    // A heap is about as wide as it is tall, so its cells grow with the thickness of the layer.
+    private static double DefaultCellSizeKm(CloudTypeSpec spec, double thicknessM) =>
+        spec.Family == CloudFamily.Heaps
+            ? DeterministicMath.Clamp(
+                spec.CellSizeKm.Typical * thicknessM / spec.ThicknessM.Typical, spec.CellSizeKm.Min, spec.CellSizeKm.Max)
+            : spec.CellSizeKm.Typical;
 
     public static CloudTypeCatalog Parse(string json)
     {

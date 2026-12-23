@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
@@ -21,6 +22,12 @@ internal static class CloudFields
     /// <summary>One instance per thread: a model keeps caches.</summary>
     public static CloudFieldModel Create(WeatherPreset preset, ulong sessionSeed) =>
         new(preset, Catalog, sessionSeed, ToGeodetic);
+
+    /// <summary>
+    /// Cloud sight for the AI of one process. <paramref name="sessionSeed"/> is read at every weather change.
+    /// </summary>
+    public static WeatherCloudLineOfSight CreateSight(Func<ulong> sessionSeed, TerrainOrigin origin) =>
+        new(preset => Create(preset, sessionSeed()), origin.Easting, origin.Northing);
 
     /// <summary>Log line of the server and of a client in a network test.</summary>
     public static string Describe(WeatherPreset preset, ulong sessionSeed, TerrainOrigin origin, double timeSec) =>

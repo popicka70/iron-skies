@@ -13,6 +13,18 @@ public readonly record struct CloudColumnLayer(
     int Slot, CloudType Type, CloudType SecondType, double SecondShare,
     double BaseM, double TopM, double ExtinctionPerM, double OpticalDepth);
 
+/// <summary>Average of one layer around a place, whether there is a cloud right there or not.</summary>
+public readonly record struct CloudSurroundings(
+    int Slot, CloudType Type, double Cover, double BaseM, double TopM, double WindEastMs, double WindNorthMs);
+
+/// <summary>
+/// Shape of one layer at a place, for the picture. <see cref="Inside"/> is the distance from the rim in
+/// units of the pattern: 0 at the rim, 1 where the cloud reaches its full height, negative in the gaps.
+/// <see cref="TopM"/> is that full height; at <see cref="Inside"/> x the top stands at
+/// <see cref="CloudFieldModel.Dome"/> of it.
+/// </summary>
+public readonly record struct CloudShape(int Slot, CloudType Type, double Inside, double BaseM, double TopM);
+
 /// <summary>
 /// The shared cloud field (spec 0082): which cloud is at a place, height and time. A pure function of
 /// the preset, the session seed and simulation time, so the picture, AI, flak, server and clients get
@@ -207,6 +219,83 @@ public sealed partial class CloudFieldModel
         return count;
     }
 
+    /// <summary>
+    /// Shapes of all layers with cloud somewhere near, also where the place itself is in a gap; at most
+    /// <see cref="MaxColumnLayers"/>. The clouds are the same as those of <see cref="SampleColumn"/>.
+    /// </summary>
+    public int SampleShapes(double eastM, double northM, double timeSec, Span<CloudShape> result)
+    {
+        if (!TryLocate(eastM, northM, timeSec, out Tile tile, out Place at))
+        {
+            return 0;
+        }
+
+        int count = 0;
+        for (int slot = 0; slot < Slots; slot++)
+        {
+            if (tile.HighestM[slot] > 0.0 && TryShape(
+                    tile, slot, in at, double.MinValue, double.MaxValue, -1.0, out LayerShape shape))
+            {
+                result[count++] = new CloudShape(slot, shape.Type, shape.Inside, shape.BaseM, shape.FullTopM);
+            }
+        }
+
+        return tile.StormCount > 0 ? AddStormShapes(tile, in at, result, count) : count;
+    }
+
+    /// <summary>
+    /// Height of the cloud top as a share of the full height, <paramref name="inside"/> the cloud.
+    /// Round like a dome; <paramref name="rim"/> is the share at the very rim.
+    /// </summary>
+    public static double Dome(double inside, double rim)
+    {
+        double x = DeterministicMath.Clamp(inside, 0.0, 1.0);
+        return rim + (1.0 - rim) * x * (2.0 - x);
+    }
+
+    /// <summary>
+    /// Average layers around a place without the cloud pattern and without storm cells; at most
+    /// <see cref="Slots"/>. For the picture, which needs heights and types also between clouds.
+    /// </summary>
+    public int SampleSurroundings(double eastM, double northM, double timeSec, Span<CloudSurroundings> result)
+    {
+        if (!TryLocate(eastM, northM, timeSec, out Tile tile, out Place at))
+        {
+            return 0;
+        }
+
+        int count = 0;
+        for (int slot = 0; slot < Slots; slot++)
+        {
+            double cover = 0.0, bas = 0.0, top = 0.0, windE = 0.0, windN = 0.0, most = 0.0;
+            int pattern = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                ref readonly SlotLayer c = ref tile.Corners[slot * 8 + i];
+                double w = ((i & 1) != 0 ? at.Fx : 1.0 - at.Fx) * ((i & 2) != 0 ? at.Fy : 1.0 - at.Fy)
+                    * ((i & 4) != 0 ? at.Ft : 1.0 - at.Ft) * c.Cover;
+                cover += w;
+                bas += w * c.BaseM;
+                top += w * c.TopM;
+                windE += w * c.WindE;
+                windN += w * c.WindN;
+                if (w > most)
+                {
+                    (most, pattern) = (w, c.Pattern);
+                }
+            }
+
+            if (cover > MinCover)
+            {
+                double inv = 1.0 / cover;
+                result[count++] = new CloudSurroundings(
+                    slot, _patterns[pattern].Spec.Type, cover, bas * inv, top * inv, windE * inv, windN * inv);
+            }
+        }
+
+        return count;
+    }
+
     /// <summary>Extinction (1/m) at a point.</summary>
     public double ExtinctionAt(Vec3 gridPoint, double timeSec) =>
         TryLocate(gridPoint.X, gridPoint.Y, timeSec, out Tile tile, out Place at)
@@ -324,10 +413,32 @@ public sealed partial class CloudFieldModel
             slot, type, second, secondShare, baseM, topM, extinction, extinction * mean * (topM - baseM));
     }
 
-    // False without cloud between the two heights; the costly pattern is only asked when it matters.
+    private readonly record struct LayerShape(
+        CloudType Type, CloudType SecondType, double SecondShare, double Inside, double Rim,
+        double BaseM, double FullTopM, double TopBumpM, double ExtinctionPerM);
+
+    // False without cloud between the two heights.
     private bool TryLayer(Tile tile, int slot, in Place at, double low, double high, out CloudColumnLayer layer)
     {
-        layer = default;
+        if (!TryShape(tile, slot, in at, low, high, 0.0, out LayerShape s))
+        {
+            layer = default;
+            return false;
+        }
+
+        double topM = s.BaseM + (s.FullTopM - s.TopBumpM - s.BaseM) * Dome(s.Inside, s.Rim) + s.TopBumpM;
+        layer = CreateLayer(
+            slot, s.Type, s.SecondType, s.SecondShare, s.BaseM, DeterministicMath.Max(topM, s.BaseM + 20.0),
+            s.ExtinctionPerM * DeterministicMath.Min(1.0, s.Inside * EdgeGain));
+        return true;
+    }
+
+    // False without the layer between the two heights, or when the place is not more than
+    // leastInside in a cloud. The costly pattern is only asked when it matters.
+    private bool TryShape(
+        Tile tile, int slot, in Place at, double low, double high, double leastInside, out LayerShape shape)
+    {
+        shape = default;
         ReadOnlySpan<SlotLayer> corners = tile.Corners.AsSpan(slot * 8, 8);
         double x0 = 1.0 - at.Fx, y0 = 1.0 - at.Fy, t0 = 1.0 - at.Ft;
         double cover = 0.0, bas = 0.0, top = 0.0, ext = 0.0, windE = 0.0, windN = 0.0, baseVar = 0.0, topVar = 0.0;
@@ -392,22 +503,20 @@ public sealed partial class CloudFieldModel
                 / DeterministicMath.Sqrt(firstShare * firstShare + secondShare * secondShare);
         }
 
-        double excess = value - CloudPattern.Threshold(cover);
-        if (excess <= 0.0)
+        double inside = value - CloudPattern.Threshold(cover);
+        if (inside <= leastInside)
         {
             return false;
         }
 
-        double minFill = DeterministicMath.Lerp(a.MinFill, b.MinFill, secondShare);
-        double fill = minFill + (1.0 - minFill) * DeterministicMath.Min(1.0, excess);
         double wavelength = 1.0 / (2.0 * DeterministicMath.Lerp(a.CellM, b.CellM, secondShare));
         double u = at.EastM * wavelength, v = at.NorthM * wavelength;
         ulong seed = _seed + (ulong)slot;
         double baseM = bas * inv + baseVar * inv * Unit(CloudPattern.Noise(u, v, seed + 501UL));
-        double topM = baseM + (top - bas) * inv * fill + topVar * inv * Unit(CloudPattern.Noise(u, v, seed + 601UL));
-        layer = CreateLayer(
-            slot, a.Spec.Type, b.Spec.Type, secondShare, baseM, DeterministicMath.Max(topM, baseM + 20.0),
-            ext * inv * DeterministicMath.Min(1.0, excess * EdgeGain));
+        double bumpM = topVar * inv * Unit(CloudPattern.Noise(u, v, seed + 601UL));
+        shape = new LayerShape(
+            a.Spec.Type, b.Spec.Type, secondShare, inside, DeterministicMath.Lerp(a.MinFill, b.MinFill, secondShare),
+            baseM, baseM + (top - bas) * inv + bumpM, bumpM, ext * inv);
         return true;
     }
 
@@ -745,6 +854,8 @@ public sealed partial class CloudFieldModel
         double cellM = layer.CellSizeKm * 1_000.0;
         cellM = cellM < MinPatternCellM ? cellM * PatchPerElement
             : spec.Organisation == CloudOrganisation.Sheet ? cellM / 3.5 // a sheet varies over a few units
+            : spec.Organisation == CloudOrganisation.Random && !CloudTypes.IsStorm(layer.Type)
+                ? cellM * 1.6 // a heap fills about 0.6 of its cell; storm cells stand close together
             : cellM;
         double angle = layer.AlignmentDeg * DeterministicMath.DegToRad;
         return new Pattern
@@ -760,7 +871,7 @@ public sealed partial class CloudFieldModel
                 CloudFamily.Fibres => 0.7,
                 CloudFamily.Cells => 0.6,
                 CloudFamily.Waves => 0.5,
-                _ => 0.35,
+                _ => 0.15,
             },
             Seed = unchecked(_seed + (ulong)(id + 1) * 7_919UL),
         };

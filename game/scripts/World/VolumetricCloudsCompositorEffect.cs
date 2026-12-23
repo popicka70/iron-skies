@@ -20,8 +20,8 @@ internal struct VolumetricCloudFrameState
     public CloudLightingModel.NightCloudLightingParams NightLighting;
     public Vector3 SunDirection;
     public double SimTimeSec;
-    public double WindSpeedMs;
-    public double WindDirectionDeg;
+    public CloudDrift Drift;
+    public float HighAltitudeM;
     public double SnowBias;
     public double OuterRangeMeters;
     public float FogBeginMeters;
@@ -38,11 +38,11 @@ internal struct VolumetricCloudFrameState
     public double CamAbsEastM;
     public double CamAbsNorthM;
 
-    public bool WeatherFieldDirty;
-    public bool HasActiveClouds;
-    public float MaxCloudCoverage;
-    public double WeatherFieldCenterEastM;
-    public double WeatherFieldCenterNorthM;
+    // Filled on the render thread from the cloud maps. Centres are relative to the render origin.
+    public double GridOriginEastM;
+    public double GridOriginNorthM;
+    public Vector2 NearCenterM;
+    public Vector2 FarCenterM;
     public float GlobalMinBaseMslM;
     public float GlobalMaxTopMslM;
     public bool ForceHistoryReset;
@@ -108,8 +108,8 @@ public readonly record struct VolumetricCloudShadowBinding(
 
 /// <summary>
 /// Godot 4.7 Forward+ <see cref="CompositorEffect"/> (<c>PreTransparent</c>) implementing
-/// Spec 0028 Option C: startup GPU procedural 3D/2D noise LUT baker, sliding 400×400 km
-/// regional weather field textures, concentric spherical-shell volumetric raymarching,
+/// Spec 0028 Option C: startup GPU procedural 3D/2D noise LUT baker, two sliding maps of the
+/// shared cloud model (<see cref="CloudMapCache"/>), concentric spherical-shell volumetric raymarching,
 /// 4 km rebase-safe temporal checkerboard reprojection with 3×3 YCoCg variance clamping,
 /// synchronized 512×512 R8 2D cloud shadow map projection, and MSAA-compatible depth-aware
 /// bilateral upsample compositing.
@@ -122,7 +122,6 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private const int DetailNoiseDim = 64;
     private const int CurlNoiseDim = 128;
     private const int BlueNoiseDim = 64;
-    private const float HighCirrusAltitudeM = 8_400.0f;
 
     private static readonly (int X, int Y)[] Bayer2x2 =
     {
@@ -133,7 +132,8 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     };
 
     private readonly object _stateLock = new();
-    private readonly VolumetricCloudWeatherField _weatherField = new(GD.PushError);
+    private readonly CloudMapCache _maps = new(CloudFields.Create, GD.PushError);
+    private CloudMapTextures? _mapTextures; // render thread only
     private readonly byte[] _uboBytes = new byte[UboSizeBytes];
     private readonly Dictionary<(long FbFormat, RenderingDevice.TextureSamples Samples), Rid> _compositePipelines = new();
     private const int RetiredTextureGraceFrames = 6;
@@ -152,12 +152,10 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private double _publishedShadowCenterAbsEastM;
     private double _publishedShadowCenterAbsNorthM;
     private float _publishedShadowExtentM = (float)VolumetricCloudModel.ShadowMapExtentMeters;
-    private float _publishedShadowMaxCoverage;
     private double _lastShadowSimTimeSec = double.NaN;
     private double _lastShadowCenterE;
     private double _lastShadowCenterN;
     private Vector3 _lastShadowSunDir;
-    private float _lastShadowMaxCov;
 
     internal Texture2Drd? CloudBufferTexture => _cloudBufferTexture;
     internal Texture2Drd? PublishedShadowTex => _shadowMapTexture;
@@ -213,6 +211,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private RDShaderFile? _reprojectFile;
     private RDShaderFile? _compositeFile;
     private RDShaderFile? _shadowFile;
+    private RDShaderFile? _mapFile;
 
     // RenderingDevice resources (owned strictly on render thread)
     private RenderingDevice? _rd;
@@ -235,9 +234,6 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     private Rid _detailNoiseTex;
     private Rid _curlNoiseTex;
     private Rid _blueNoiseTex;
-    private Rid _weatherTex0;
-    private Rid _weatherTex1;
-    private Rid _weatherTex2;
     private Rid _uboRid;
 
     // Resolution-dependent ping-pong render targets & persistent 2D shadow map
@@ -309,6 +305,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         _reprojectFile ??= GD.Load<RDShaderFile>("res://assets/shaders/volumetric_clouds_reproject.glsl");
         _compositeFile ??= GD.Load<RDShaderFile>("res://assets/shaders/volumetric_clouds_composite.glsl");
         _shadowFile ??= GD.Load<RDShaderFile>("res://assets/shaders/volumetric_clouds_shadow.glsl");
+        _mapFile ??= GD.Load<RDShaderFile>("res://assets/shaders/volumetric_clouds_map.glsl");
 
         bool ok = _bakeBaseFile is not null
             && _bakeDetailFile is not null
@@ -316,7 +313,8 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             && _raymarchFile is not null
             && _reprojectFile is not null
             && _compositeFile is not null
-            && _shadowFile is not null;
+            && _shadowFile is not null
+            && _mapFile is not null;
 
         if (!ok)
         {
@@ -328,10 +326,11 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     }
 
     /// <summary>
-    /// Updates the weather field and per-frame rendering parameters from the main thread.
+    /// Updates the cloud maps and per-frame rendering parameters from the main thread.
     /// </summary>
     internal void UpdateFrameState(
         WeatherPreset? preset,
+        ulong sessionSeed,
         TerrainOrigin terrainOrigin,
         RenderOrigin renderOrigin,
         in WeatherSample sample,
@@ -355,9 +354,10 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         double camAbsNorth = renderOrigin.AbsoluteNorth(camRenderPos.Z);
         double camAltMsl = ResolveCameraAltitudeMsl(camRenderPos, renderOrigin.Globe, sample.AltitudeMslM);
 
+        bool mapsReplaced = _maps.Update(
+            preset, sessionSeed, terrainOrigin.Easting + camAbsEast, terrainOrigin.Northing + camAbsNorth, simTimeSec);
         lock (_stateLock)
         {
-            bool fieldChanged = _weatherField.EnsureUpdated(preset, terrainOrigin, camAbsEast, camAbsNorth, simTimeSec);
             double snowBias = sample.SnowIntensity > sample.RainIntensity
                 ? DeterministicMath.Clamp(sample.SnowIntensity, 0.0, 1.0)
                 : 0.0;
@@ -370,8 +370,8 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 NightLighting = nightLighting,
                 SunDirection = sunDirection.LengthSquared() > 1e-6f ? sunDirection.Normalized() : new Vector3(-0.426f, 0.669f, 0.609f),
                 SimTimeSec = simTimeSec,
-                WindSpeedMs = sample.WindSpeedMs,
-                WindDirectionDeg = sample.WindDirectionDeg,
+                Drift = _maps.Drift,
+                HighAltitudeM = _maps.HighAltitudeM,
                 SnowBias = snowBias,
                 OuterRangeMeters = outerRangeMeters,
                 FogBeginMeters = environment.FogDepthBegin,
@@ -386,14 +386,9 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 CameraAltitudeMslM = camAltMsl,
                 CamAbsEastM = camAbsEast,
                 CamAbsNorthM = camAbsNorth,
-                WeatherFieldDirty = _pendingState.WeatherFieldDirty || fieldChanged || _weatherField.IsDirty,
-                HasActiveClouds = _weatherField.HasActiveClouds,
-                MaxCloudCoverage = _weatherField.MaxCoverage,
-                WeatherFieldCenterEastM = _weatherField.CenterEastM,
-                WeatherFieldCenterNorthM = _weatherField.CenterNorthM,
-                GlobalMinBaseMslM = _weatherField.GlobalMinBaseMslM,
-                GlobalMaxTopMslM = _weatherField.GlobalMaxTopMslM,
-                ForceHistoryReset = _pendingState.ForceHistoryReset || forceReset || fieldChanged,
+                GridOriginEastM = terrainOrigin.Easting + renderOrigin.East,
+                GridOriginNorthM = terrainOrigin.Northing + renderOrigin.North,
+                ForceHistoryReset = _pendingState.ForceHistoryReset || forceReset || mapsReplaced,
             };
             _hasPendingState = true;
         }
@@ -416,7 +411,6 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         double centerAbsE;
         double centerAbsN;
         float extentM;
-        float maxCov;
         lock (_stateLock)
         {
             if (!_shadowMapActive)
@@ -427,7 +421,6 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             centerAbsE = _publishedShadowCenterAbsEastM;
             centerAbsN = _publishedShadowCenterAbsNorthM;
             extentM = _publishedShadowExtentM;
-            maxCov = _publishedShadowMaxCoverage;
         }
 
         VolumetricCloudShadowParams p = VolumetricCloudModel.ComputeShadowMapParams(
@@ -435,7 +428,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             centerAbsN,
             renderOrigin.East,
             renderOrigin.North,
-            maxCov,
+            1.0,
             sunElevationDeg,
             GraphicsQualityPreset.High,
             overcastFactor);
@@ -452,26 +445,6 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 (float)(centerAbsN - renderOrigin.North)),
             ExtentMeters: extentM,
             Strength: (float)p.Strength);
-    }
-
-    /// <summary>
-    /// Zero-allocation CPU sample of the cached regional/uniform weather field for
-    /// aircraft/cockpit sun-projected lighting and in-cloud optical immersion.
-    /// </summary>
-    internal bool SampleWeatherFieldAt(
-        double absEastM,
-        double absNorthM,
-        out CloudLayerSpec lowCloud,
-        out CloudLayerSpec midCloud,
-        out CloudLayerSpec highCloud,
-        out double stormWeight)
-    {
-        lock (_stateLock)
-        {
-            return _weatherField.SampleAt(
-                absEastM, absNorthM,
-                out lowCloud, out midCloud, out highCloud, out stormWeight);
-        }
     }
 
     internal void RequestHistoryReset()
@@ -546,9 +519,8 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         FreeRid(rd, _detailNoiseTex);
         FreeRid(rd, _curlNoiseTex);
         FreeRid(rd, _blueNoiseTex);
-        FreeRid(rd, _weatherTex0);
-        FreeRid(rd, _weatherTex1);
-        FreeRid(rd, _weatherTex2);
+        _mapTextures?.Free();
+        _mapTextures = null;
         FreeRid(rd, _uboRid);
         FreeRid(rd, _samplerRepeatLinear);
         FreeRid(rd, _samplerClampLinear);
@@ -564,7 +536,6 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         }
 
         VolumetricCloudFrameState state;
-        bool uploadWeather = false;
         lock (_stateLock)
         {
             if (!_hasPendingState || !_pendingState.Enabled)
@@ -572,19 +543,14 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 return;
             }
 
-            // Clear-sky (calm) zero-cost early-out: <= 0.01 max cloud coverage -> 0 dispatches!
-            if (!_pendingState.HasActiveClouds)
+            // No cloud possible in this weather (calm): no upload and no dispatch at all.
+            if (_maps.Near is null)
             {
-                _hasPrevFrame = false;
-                _hasPrevAdv = false;
-                _activeCloudsRendered = false;
-                _shadowMapActive = false;
+                StopRendering();
                 return;
             }
 
             state = _pendingState;
-            uploadWeather = _pendingState.WeatherFieldDirty;
-            _pendingState.WeatherFieldDirty = false;
             _pendingState.ForceHistoryReset = false;
         }
 
@@ -616,22 +582,17 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 
         DrainRetiredTextures(rd, forceAll: false);
 
-        if (uploadWeather)
-        {
-            lock (_stateLock)
-            {
-                rd.TextureUpdate(_weatherTex0, 0, _weatherField.Tex0Bytes);
-                rd.TextureUpdate(_weatherTex1, 0, _weatherField.Tex1Bytes);
-                rd.TextureUpdate(_weatherTex2, 0, _weatherField.Tex2Bytes);
-                _weatherField.ClearDirty();
-            }
-        }
-
         Vector2I fullSize = sceneBuffers.GetInternalSize();
         // Skip tiny auxiliary SubViewports (e.g. 192x64 cockpit rear-view mirror) so they
         // never reallocate or reset the primary viewport's temporal history buffers.
         if (fullSize.X < 256 || fullSize.Y < 144)
         {
+            return;
+        }
+
+        if (!RefreshMaps(ref state, out bool mapsChanged))
+        {
+            StopRendering();
             return;
         }
 
@@ -725,7 +686,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             state.CamAbsNorthM,
             state.RenderOriginEastM,
             state.RenderOriginNorthM,
-            state.MaxCloudCoverage,
+            1.0,
             state.Atmosphere.SunElevationDegrees,
             state.Quality,
             state.Atmosphere.OvercastFactor);
@@ -766,12 +727,12 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 MakeSamplerTextureUniform(2, _samplerRepeatLinear, _detailNoiseTex),
                 MakeSamplerTextureUniform(3, _samplerRepeatLinear, _curlNoiseTex),
                 MakeSamplerTextureUniform(4, _samplerRepeatLinear, _blueNoiseTex),
-                MakeSamplerTextureUniform(5, _samplerClampLinear, _weatherTex0),
-                MakeSamplerTextureUniform(6, _samplerClampLinear, _weatherTex1),
+                MakeSamplerTextureUniform(5, _samplerClampLinear, _mapTextures!.Shown0),
+                MakeSamplerTextureUniform(6, _samplerClampLinear, _mapTextures.Shown1),
                 MakeSamplerTextureUniform(7, _samplerClampNearest, resolvedDepthLayer),
                 MakeUniform(RenderingDevice.UniformType.Image, 8, _rawCloudTex),
                 MakeUniform(RenderingDevice.UniformType.Image, 9, _rawMetaTex),
-                MakeSamplerTextureUniform(10, _samplerClampLinear, _weatherTex2),
+                MakeSamplerTextureUniform(10, _samplerClampLinear, _mapTextures.ShownRegional),
             ];
             _cachedRaySet = UniformSetCacheRD.GetCache(_raymarchShader, 0, rayUniforms);
         }
@@ -789,12 +750,11 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             runShadowPass = shadowResized
                 || resetHistory
                 || !_shadowMapActive
-                || uploadWeather
+                || mapsChanged
                 || double.IsNaN(_lastShadowSimTimeSec)
                 || Math.Abs(shadowParams.CenterAbsEastM - _lastShadowCenterE) > 1.0
                 || Math.Abs(shadowParams.CenterAbsNorthM - _lastShadowCenterN) > 1.0
                 || (state.SunDirection - _lastShadowSunDir).LengthSquared() > 1e-5f
-                || Math.Abs(state.MaxCloudCoverage - _lastShadowMaxCov) > 0.01f
                 || Math.Abs(state.SimTimeSec - _lastShadowSimTimeSec) >= 0.12;
         }
         else
@@ -845,10 +805,10 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                     MakeSamplerTextureUniform(1, _samplerRepeatLinear, _baseNoiseTex),
                     MakeSamplerTextureUniform(2, _samplerRepeatLinear, _detailNoiseTex),
                     MakeSamplerTextureUniform(3, _samplerRepeatLinear, _curlNoiseTex),
-                    MakeSamplerTextureUniform(4, _samplerClampLinear, _weatherTex0),
-                    MakeSamplerTextureUniform(5, _samplerClampLinear, _weatherTex1),
+                    MakeSamplerTextureUniform(4, _samplerClampLinear, _mapTextures!.Shown0),
+                    MakeSamplerTextureUniform(5, _samplerClampLinear, _mapTextures.Shown1),
                     MakeUniform(RenderingDevice.UniformType.Image, 6, _publishedShadowTex),
-                    MakeSamplerTextureUniform(7, _samplerClampLinear, _weatherTex2),
+                    MakeSamplerTextureUniform(7, _samplerClampLinear, _mapTextures.ShownRegional),
                 ];
                 _cachedShadowSet = UniformSetCacheRD.GetCache(_shadowShader, 0, shadowUniforms);
             }
@@ -862,7 +822,6 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 _publishedShadowCenterAbsEastM = shadowParams.CenterAbsEastM;
                 _publishedShadowCenterAbsNorthM = shadowParams.CenterAbsNorthM;
                 _publishedShadowExtentM = (float)shadowParams.ExtentMeters;
-                _publishedShadowMaxCoverage = state.MaxCloudCoverage;
                 _shadowMapActive = true;
             }
 
@@ -870,7 +829,6 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             _lastShadowCenterE = shadowParams.CenterAbsEastM;
             _lastShadowCenterN = shadowParams.CenterAbsNorthM;
             _lastShadowSunDir = state.SunDirection;
-            _lastShadowMaxCov = state.MaxCloudCoverage;
         }
 
         rd.ComputeListEnd();
@@ -984,7 +942,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         _rd = rd;
 
         if (_raymarchFile is null || _reprojectFile is null || _compositeFile is null
-            || _shadowFile is null
+            || _shadowFile is null || _mapFile is null
             || _bakeBaseFile is null || _bakeDetailFile is null || _bakeCurlBlueFile is null)
         {
             GD.PushError("[volclouds] Shaders were not preloaded before GPU init.");
@@ -995,12 +953,13 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         _reprojectShader = CompileShader(rd, _reprojectFile, "reproject");
         _compositeShader = CompileShader(rd, _compositeFile, "composite");
         _shadowShader = CompileShader(rd, _shadowFile, "shadow");
+        Rid mapShader = CompileShader(rd, _mapFile, "map");
         Rid bakeBaseShader = CompileShader(rd, _bakeBaseFile, "bake_base");
         Rid bakeDetailShader = CompileShader(rd, _bakeDetailFile, "bake_detail");
         Rid bakeCurlBlueShader = CompileShader(rd, _bakeCurlBlueFile, "bake_curl_blue");
 
         if (!_raymarchShader.IsValid || !_reprojectShader.IsValid || !_compositeShader.IsValid
-            || !_shadowShader.IsValid
+            || !_shadowShader.IsValid || !mapShader.IsValid
             || !bakeBaseShader.IsValid || !bakeDetailShader.IsValid || !bakeCurlBlueShader.IsValid)
         {
             FreeRid(rd, bakeBaseShader);
@@ -1025,17 +984,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         _blueNoiseTex = Create2DTexture(rd, BlueNoiseDim, BlueNoiseDim, RenderingDevice.DataFormat.R8Unorm,
             RenderingDevice.TextureUsageBits.SamplingBit | RenderingDevice.TextureUsageBits.StorageBit);
 
-        // Sliding 400x400 km weather field textures (256x256 RGBA16F x 2 = 1.0 MiB)
-        RenderingDevice.TextureUsageBits wfUsage =
-            RenderingDevice.TextureUsageBits.SamplingBit
-            | RenderingDevice.TextureUsageBits.CanUpdateBit;
-        _weatherTex0 = Create2DTexture(rd, VolumetricCloudWeatherField.TextureSize, VolumetricCloudWeatherField.TextureSize,
-            RenderingDevice.DataFormat.R16G16B16A16Sfloat, wfUsage);
-        _weatherTex1 = Create2DTexture(rd, VolumetricCloudWeatherField.TextureSize, VolumetricCloudWeatherField.TextureSize,
-            RenderingDevice.DataFormat.R16G16B16A16Sfloat, wfUsage);
-        _weatherTex2 = Create2DTexture(rd, VolumetricCloudWeatherField.TextureSize, VolumetricCloudWeatherField.TextureSize,
-            RenderingDevice.DataFormat.R8G8B8A8Unorm, wfUsage);
-
+        _mapTextures = new CloudMapTextures(rd, mapShader);
         _uboRid = rd.UniformBufferCreate((uint)UboSizeBytes, _uboBytes);
 
         // Bake procedural 3D/2D noise LUTs once on the GPU

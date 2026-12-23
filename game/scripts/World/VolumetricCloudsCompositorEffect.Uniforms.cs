@@ -137,32 +137,27 @@ public sealed partial class VolumetricCloudsCompositorEffect
         f[o++] = state.GlobalMaxTopMslM;
 
         // Wrapped double-precision origin-relative advection offsets (rebase-invariant!)
-        CloudAdvectionOffsets adv = VolumetricCloudModel.ComputeAdvection(
-            state.WindSpeedMs,
-            state.WindDirectionDeg,
-            state.SimTimeSec,
-            state.RenderOriginEastM,
-            state.RenderOriginNorthM);
-        curLowAdvEastM = adv.LowOffsetEastM;
-        curLowAdvNorthM = adv.LowOffsetNorthM;
+        CloudDrift adv = state.Drift.RelativeTo(state.RenderOriginEastM, state.RenderOriginNorthM);
+        curLowAdvEastM = state.Drift.LowEastM;
+        curLowAdvNorthM = state.Drift.LowNorthM;
 
         // adv_low_mid
-        f[o++] = (float)adv.LowOriginRelativeEastM;
-        f[o++] = (float)adv.LowOriginRelativeNorthM;
-        f[o++] = (float)adv.MidOriginRelativeEastM;
-        f[o++] = (float)adv.MidOriginRelativeNorthM;
+        f[o++] = (float)adv.LowEastM;
+        f[o++] = (float)adv.LowNorthM;
+        f[o++] = (float)adv.MidEastM;
+        f[o++] = (float)adv.MidNorthM;
 
-        // adv_high_and_wf_center
-        f[o++] = (float)adv.HighOriginRelativeEastM;
-        f[o++] = (float)adv.HighOriginRelativeNorthM;
-        f[o++] = (float)(state.WeatherFieldCenterEastM - state.RenderOriginEastM);
-        f[o++] = (float)(state.WeatherFieldCenterNorthM - state.RenderOriginNorthM);
+        // adv_high_and_wf_center (zw: centre of the far cloud map)
+        f[o++] = (float)adv.HighEastM;
+        f[o++] = (float)adv.HighNorthM;
+        f[o++] = state.FarCenterM.X;
+        f[o++] = state.FarCenterM.Y;
 
-        // shell_bounds
+        // shell_bounds (z: east centre of the near cloud map)
         f[o++] = state.GlobalMinBaseMslM;
         f[o++] = state.GlobalMaxTopMslM;
-        f[o++] = (float)VolumetricCloudWeatherField.FieldExtentMeters;
-        f[o++] = HighCirrusAltitudeM;
+        f[o++] = state.NearCenterM.X;
+        f[o++] = state.HighAltitudeM;
 
         // screen_and_fog
         f[o++] = fullSize.X;
@@ -198,28 +193,51 @@ public sealed partial class VolumetricCloudsCompositorEffect
             ? shadowParams.Resolution
             : VolumetricCloudModel.ShadowMapHighResolution;
 
-        // adv_delta_and_cone (vec4: dLowAdvEastM, dLowAdvNorthM, pixelConeAngleRad, reserved)
+        // adv_delta_and_cone (vec4: dLowAdvEastM, dLowAdvNorthM, pixelConeAngleRad, north centre of the near cloud map)
         float dAdvE = 0.0f;
         float dAdvN = 0.0f;
         if (!resetHistory && _hasPrevAdv)
         {
-            dAdvE = (float)ShortestWrappedDelta(curLowAdvEastM, _prevLowAdvEastM, VolumetricCloudModel.WrapPeriodMeters);
-            dAdvN = (float)ShortestWrappedDelta(curLowAdvNorthM, _prevLowAdvNorthM, VolumetricCloudModel.WrapPeriodMeters);
+            dAdvE = (float)(curLowAdvEastM - _prevLowAdvEastM);
+            dAdvN = (float)(curLowAdvNorthM - _prevLowAdvNorthM);
         }
         float pixelConeAngleRad = 2.0f / (MathF.Max(MathF.Abs(proj.Y.Y), 0.1f) * MathF.Max(lowSize.Y, 1));
         f[o++] = dAdvE;
         f[o++] = dAdvN;
         f[o++] = pixelConeAngleRad;
-        f[o++] = 0.0f;
+        f[o++] = state.NearCenterM.Y;
     }
 
-    private static double ShortestWrappedDelta(double current, double previous, double period)
+    /// <summary>
+    /// Loads and mixes the cloud maps and writes their place and height range into the frame state.
+    /// False when nothing within the maps has cloud.
+    /// </summary>
+    private bool RefreshMaps(ref VolumetricCloudFrameState state, out bool changed)
     {
-        double d = current - previous;
-        double half = period * 0.5;
-        if (d > half) d -= period;
-        else if (d < -half) d += period;
-        return d;
+        lock (_maps.Gate)
+        {
+            changed = _mapTextures!.Refresh(_maps, state.SimTimeSec);
+            if (!_maps.HasClouds)
+            {
+                return false;
+            }
+
+            state.NearCenterM = Relative(_maps.Near!.To, in state);
+            state.FarCenterM = Relative(_maps.Far!.To, in state);
+            (state.GlobalMinBaseMslM, state.GlobalMaxTopMslM) = _maps.Bounds();
+            return true;
+        }
+
+        static Vector2 Relative(in CloudMapSlice slice, in VolumetricCloudFrameState state) => new(
+            (float)(slice.CenterEastM - state.GridOriginEastM), (float)(slice.CenterNorthM - state.GridOriginNorthM));
+    }
+
+    private void StopRendering()
+    {
+        _hasPrevFrame = false;
+        _hasPrevAdv = false;
+        _activeCloudsRendered = false;
+        _shadowMapActive = false;
     }
 
     private static double ResolveCameraAltitudeMsl(

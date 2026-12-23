@@ -8,10 +8,10 @@ using IronSkies.Game.World;
 namespace IronSkies.FlightModel.Tests;
 
 /// <summary>
-/// Spec 0082 steps 1 and 2: the drawn clouds follow simulation time, and no AI observer (fighter,
-/// gunner, optically aimed flak) sees through cloud.
+/// Spec 0082 steps 2 and 12: no AI observer (fighter, gunner, optically aimed flak) sees through the
+/// clouds of the shared field.
 /// </summary>
-public sealed class CloudSightAndRefreshTests
+public sealed class CloudSightTests
 {
     private const double Dt = 1.0 / 240.0;
 
@@ -24,7 +24,7 @@ public sealed class CloudSightAndRefreshTests
         public bool IsClear(Vec3 observerPosition, Vec3 displacement) => Clear;
     }
 
-    private static string AssetDir(params string[] parts)
+    internal static string AssetDir(params string[] parts)
     {
         string? dir = AppContext.BaseDirectory;
         while (dir is not null && !Directory.Exists(Path.Combine(dir, "game", "assets")))
@@ -44,106 +44,35 @@ public sealed class CloudSightAndRefreshTests
         return result.Library.Resolve(name);
     }
 
-    private static void ToGeodetic(double east, double north, out double lat, out double lon)
-    {
-        GlobeGeodesy.Geodetic geo = GlobeGeodesy.Unproject(Origin.Easting + east, Origin.Northing + north);
-        lat = geo.Latitude / GlobeGeodesy.Degrees;
-        lon = geo.Longitude / GlobeGeodesy.Degrees;
-    }
+    private static WeatherCloudLineOfSight NewSight(ulong seed = 77UL) => new(
+        preset => new CloudFieldModel(preset, CloudFieldModelTests.Catalog, seed, CloudFieldModelTests.ToGeodetic),
+        Origin.Easting, Origin.Northing);
 
-    private static VolumetricCloudWeatherField NewField() =>
-        new(message => throw new InvalidOperationException(message));
+    private static WeatherPreset Overcast() => new(
+        "overcast-test", 8.0, 250.0, 0.143, 500.0, 0.2, 200.0, 0.02,
+        cloudLayers: [new CloudLayerSpec(1_500.0, 2_500.0, 1.0, detail: new CloudLayerDetail(CloudType.Stratocumulus))]);
 
     [Fact]
-    public void DrawnClouds_FollowSimulationTimeWithoutResettingTheImageHistory()
-    {
-        const double twoHours = 7_200.0;
-        WeatherPreset preset = LoadMonthly("06-normandy-overlord-front");
-        VolumetricCloudWeatherField field = NewField();
-        Assert.True(field.EnsureUpdated(preset, Origin, 0.0, 0.0, 0.0));
-        byte[] atStart = (byte[])field.Tex0Bytes.Clone();
-        field.ClearDirty();
-
-        // Below the refresh interval nothing happens.
-        Assert.False(field.EnsureUpdated(preset, Origin, 0.0, 0.0, 10.0));
-        Assert.False(field.IsDirty);
-
-        // Two hours later a worker rebuilds the map; "false" means the image history stays valid.
-        Assert.True(SpinWait.SpinUntil(
-            () =>
-            {
-                Assert.False(field.EnsureUpdated(preset, Origin, 0.0, 0.0, twoHours));
-                return field.IsDirty;
-            },
-            TimeSpan.FromSeconds(30)));
-
-        VolumetricCloudWeatherField fresh = NewField();
-        fresh.EnsureUpdated(preset, Origin, 0.0, 0.0, twoHours);
-        Assert.NotEqual(atStart, field.Tex0Bytes);
-        Assert.Equal(fresh.Tex0Bytes, field.Tex0Bytes);
-        Assert.Equal(fresh.Tex1Bytes, field.Tex1Bytes);
-        Assert.Equal(fresh.Tex2Bytes, field.Tex2Bytes);
-
-        // Clouds and rain come from the same weather again: compare with the map used for rain and wind.
-        double worst = 0.0;
-        for (double east = -60_000.0; east <= 60_000.0; east += 20_000.0)
-        {
-            for (double north = -60_000.0; north <= 60_000.0; north += 20_000.0)
-            {
-                Assert.True(field.SampleAt(east, north, out CloudLayerSpec low, out _, out _, out _));
-                ToGeodetic(east, north, out double lat, out double lon);
-                WeatherSample sample = preset.SampleAt(lat, lon, 1_500.0, twoHours);
-                worst = System.Math.Max(worst, System.Math.Abs(low.Coverage - sample.LowCloud.Coverage));
-            }
-        }
-
-        Assert.True(worst < 0.03, $"worst low cloud difference {worst:F3}");
-    }
-
-    [Fact]
-    public void DrawnClouds_WindowFollowsTheCameraFromAWorker()
-    {
-        WeatherPreset preset = LoadMonthly("06-normandy-overlord-front");
-        VolumetricCloudWeatherField field = NewField();
-        field.EnsureUpdated(preset, Origin, 0.0, 0.0, 0.0);
-        field.ClearDirty();
-
-        // The call that notices the move only starts the work: window and data stay as they were.
-        Assert.False(field.EnsureUpdated(preset, Origin, 60_000.0, 0.0, 1.0));
-        Assert.Equal(0.0, field.CenterEastM);
-        Assert.True(SpinWait.SpinUntil(
-            () => field.EnsureUpdated(preset, Origin, 60_000.0, 0.0, 1.0), TimeSpan.FromSeconds(30)));
-        Assert.Equal(60_000.0, field.CenterEastM);
-        Assert.True(field.IsDirty);
-
-        VolumetricCloudWeatherField fresh = NewField();
-        fresh.EnsureUpdated(preset, Origin, 60_000.0, 0.0, 1.0);
-        Assert.Equal(fresh.Tex0Bytes, field.Tex0Bytes);
-
-        // A jump out of the window cannot wait: the map is rebuilt at once.
-        Assert.True(field.EnsureUpdated(preset, Origin, 400_000.0, 0.0, 2.0));
-        Assert.Equal(400_000.0, field.CenterEastM);
-    }
-
-    [Fact]
-    public void WeatherCloudSight_MatchesTheWeatherMapAndDoesNotDependOnEarlierQuestions()
+    public void WeatherCloudSight_IsTheOpticalDepthOfTheSharedField()
     {
         WeatherPreset front = LoadMonthly("06-normandy-overlord-front");
-        var asked = new WeatherCloudLineOfSight(ToGeodetic);
-        asked.SetWeather(front, 600.0);
+        var field = new CloudFieldModel(
+            front, CloudFieldModelTests.Catalog, 77UL, CloudFieldModelTests.ToGeodetic);
+        WeatherCloudLineOfSight asked = NewSight();
+        asked.SetWeather(front, 600.2); // answered for the half second 600.0
         int hidden = 0;
         int clear = 0;
         for (int pass = 0; pass < 2; pass++)
         {
             for (int i = 0; i < 400; i++)
             {
-                var observer = new Vec3(-200_000.0 + i * 3_500.0, 30_000.0 - i * 170.0, 100.0);
+                // Whole 50 m steps, so rounding changes nothing.
+                var observer = new Vec3(-200_000.0 + i * 3_500.0, 30_000.0 - i * 150.0, 100.0);
                 var line = new Vec3(2_000.0, -1_000.0, 7_000.0);
-                var single = new WeatherCloudLineOfSight(ToGeodetic);
-                single.SetWeather(front, 600.0);
-                bool isClear = asked.IsClear(observer, line);
-                Assert.Equal(single.IsClear(observer, line), isClear);
-                _ = isClear ? clear++ : hidden++;
+                Vec3 from = observer + new Vec3(Origin.Easting, Origin.Northing, 0.0);
+                bool expected = field.OpticalDepth(from, from + line, 600.0) < WeatherCloudLineOfSight.HiddenOpticalDepth;
+                Assert.Equal(expected, asked.IsClear(observer, line));
+                _ = expected ? clear++ : hidden++;
             }
         }
 
@@ -154,16 +83,69 @@ public sealed class CloudSightAndRefreshTests
     }
 
     [Fact]
+    public void WeatherCloudSight_AnOvercastLayerHidesTheOtherSideAndLeavesNearTargetsVisible()
+    {
+        WeatherCloudLineOfSight sight = NewSight();
+        sight.SetWeather(Overcast(), 0.0);
+        var across = new Vec3(0.0, 2_000.0, 2_400.0);
+        int inside = 0;
+        for (int i = 0; i < 100; i++)
+        {
+            var place = new Vec3(i * 900.0, i * 400.0, 0.0);
+            Assert.False(sight.IsClear(place + new Vec3(0.0, 0.0, 800.0), across));
+            Assert.False(sight.IsClear(place + new Vec3(0.0, 0.0, 800.0) + across, -across));
+            Assert.True(sight.IsClear(place + new Vec3(0.0, 0.0, 800.0), new Vec3(0.0, 9_000.0, 0.0)));
+            Assert.True(sight.IsClear(place + new Vec3(0.0, 0.0, 3_200.0), new Vec3(0.0, 9_000.0, 0.0)));
+            Assert.True(sight.IsClear(place + new Vec3(0.0, 0.0, 2_000.0), new Vec3(0.0, 50.0, 0.0)));
+            inside += sight.IsClear(place + new Vec3(0.0, 0.0, 2_000.0), new Vec3(0.0, 1_000.0, 0.0)) ? 0 : 1;
+        }
+
+        Assert.True(inside > 95, $"hidden inside the layer at 1 km: {inside} of 100");
+    }
+
+    [Fact]
+    public void PilotPerception_DoesNotSpotThroughAnOvercastLayer()
+    {
+        WeatherCloudLineOfSight sight = NewSight();
+        sight.SetWeather(Overcast(), 0.0);
+        var self = new AircraftState
+        {
+            Position = new Vec3(0.0, 0.0, 1_100.0),
+            VelocityEnu = new Vec3(0.0, 120.0, 0.0),
+            Orientation = Quat.FromHeading(0.0),
+            MassKg = 3000.0,
+            FuelKg = 300.0,
+        };
+        bool Spots(ILineOfSightQuery? los)
+        {
+            var pilot = new PilotPerception(seed: 5);
+            for (int i = 0; i < 240 * 20; i++)
+            {
+                pilot.Update(self, 1.0, new Vec3(0.0, 1_500.0, 1_600.0), self.VelocityEnu, Dt, null, los);
+                if (pilot.Current.Visible)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        Assert.True(Spots(null));
+        Assert.False(Spots(sight));
+    }
+
+    [Fact]
     public void WeatherCloudSight_DoesNotAllocate()
     {
-        var sight = new WeatherCloudLineOfSight(ToGeodetic);
+        var sight = NewSight();
         WeatherPreset front = LoadMonthly("06-normandy-overlord-front");
         int clear = 0;
         void Ask()
         {
             for (int i = 0; i < 500; i++)
             {
-                sight.SetWeather(front, i);
+                sight.SetWeather(front, i * 0.1);
                 clear += sight.IsClear(new Vec3(i * 700.0, 0.0, 50.0), new Vec3(0.0, 900.0, 5_000.0)) ? 1 : 0;
             }
         }

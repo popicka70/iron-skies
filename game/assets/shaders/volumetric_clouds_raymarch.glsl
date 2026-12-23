@@ -45,13 +45,13 @@ layout(set = 0, binding = 1) uniform sampler3D tex_base_noise;
 layout(set = 0, binding = 2) uniform sampler3D tex_detail_noise;
 layout(set = 0, binding = 3) uniform sampler2D tex_curl_noise;
 layout(set = 0, binding = 4) uniform sampler2D tex_blue_noise;
-layout(set = 0, binding = 5) uniform sampler2D tex_weather0;
-layout(set = 0, binding = 6) uniform sampler2D tex_weather1;
+layout(set = 0, binding = 5) uniform sampler2DArray tex_weather0;
+layout(set = 0, binding = 6) uniform sampler2DArray tex_weather1;
 layout(set = 0, binding = 7) uniform sampler2D tex_scene_depth;
 
 layout(rgba16f, set = 0, binding = 8) uniform writeonly image2D out_raw_cloud;
 layout(rg32f, set = 0, binding = 9) uniform writeonly image2D out_raw_meta;
-layout(set = 0, binding = 10) uniform sampler2D tex_weather2;
+layout(set = 0, binding = 10) uniform sampler2DArray tex_weather2;
 
 const float PI = 3.14159265359;
 const float GOLDEN_RATIO = 0.61803398875;
@@ -124,7 +124,16 @@ float march_sun_optical_depth(
             vec2 pos_en = vec2(p.x, -p.z);
             CloudWeatherSample wf = vc_sample_weather_field(
                 tex_weather0, tex_weather1, tex_weather2, pos_en,
-                u.adv_high_and_wf_center.zw, u.shell_bounds.z);
+                CLOUD_MAP_CENTERS);
+            if (i >= 2) {
+                tau += vc_smooth_density(wf, alt) * step_len;
+                if (tau > 220.0) {
+                    break;
+                }
+                dist += step_len;
+                step_len *= (i >= 4) ? 2.15 : 1.88;
+                continue;
+            }
             float h_unused;
             float storm_unused;
             float sun_detail = (i == 0) ? 0.15 : 0.0;
@@ -179,8 +188,8 @@ void evaluate_high_cirrus(
     vec2 pos_en = vec2(p.x, -p.z);
     CloudWeatherSample wf = vc_sample_weather_field(
         tex_weather0, tex_weather1, tex_weather2, pos_en,
-        u.adv_high_and_wf_center.zw, u.shell_bounds.z);
-    if (wf.high_cov <= 0.02) {
+        CLOUD_MAP_CENTERS);
+    if (wf.high_rim <= -0.98) {
         return;
     }
 
@@ -204,14 +213,17 @@ void evaluate_high_cirrus(
     float ripple = mix(wisp, wisp * 0.45 + n_cc * 0.55, w_cc);
     float veil = mix(ripple, 0.55 + 0.45 * n1, w_cs * 0.72);
 
-    float thresh = mix(0.76, 0.24, wf.high_cov);
-    float d = vc_remap_clamped(veil, thresh, mix(0.96, 0.88, w_cs), 0.0, 1.0);
+    // The streaks fray the patch of the map, so its outline never shows.
+    float high_cover = smoothstep(-0.55, 1.05, wf.high_rim + (ripple - 0.52) * mix(3.2, 1.4, w_cs));
+    high_cover *= smoothstep(-0.98, -0.55, wf.high_rim);
+    float thresh = mix(0.80, 0.24, high_cover);
+    float d = vc_remap_clamped(veil, thresh, thresh + mix(0.62, 0.64, w_cs), 0.0, 1.0);
     if (d <= 0.002) {
         return;
     }
 
     float horizon_fade = smoothstep(max_dist, max_dist * 0.58, t);
-    float optical_depth = d * wf.high_cov * mix(0.38, 0.26, w_cs) * horizon_fade;
+    float optical_depth = d * high_cover * mix(0.38, 0.26, w_cs) * horizon_fade;
     float c_trans = exp(-optical_depth);
     float alpha = 1.0 - c_trans;
 
@@ -387,6 +399,10 @@ void main() {
         float t = t_start + jitter * (inside_deck ? 14.0 : init_coarse);
         bool in_cloud = inside_deck;
         int empty_steps_in_cloud = 0;
+        // Everything before t_done was searched with fine steps. Stepping back further would search the
+        // frayed rim of a cloud again and again, until the last few steps jump deep into it.
+        float t_done = t_start;
+        float t_hit = 0.0;
 
         for (int i = 0; i < 156; i++) {
             if (i >= max_iters || t >= t_stop || transmittance < 0.025) {
@@ -420,9 +436,9 @@ void main() {
             vec2 pos_en = vec2(p.x, -p.z);
             CloudWeatherSample wf = vc_sample_weather_field(
                 tex_weather0, tex_weather1, tex_weather2, pos_en,
-                u.adv_high_and_wf_center.zw, u.shell_bounds.z);
+                CLOUD_MAP_CENTERS);
 
-            if (wf.low_cov <= 0.01 && wf.mid_cov <= 0.01) {
+            if (!vc_has_low(wf) && !vc_has_mid(wf)) {
                 in_cloud = false;
                 t += dt_coarse;
                 continue;
@@ -442,7 +458,8 @@ void main() {
             if (density <= 0.002) {
                 if (in_cloud) {
                     empty_steps_in_cloud++;
-                    if (empty_steps_in_cloud >= 3 && (!inside_deck || t > 260.0)) {
+                    t_done = t + dt;
+                    if (empty_steps_in_cloud >= 3 && t > t_hit && (!inside_deck || t > 260.0)) {
                         in_cloud = false;
                     }
                 }
@@ -454,7 +471,8 @@ void main() {
             if (!in_cloud) {
                 in_cloud = true;
                 empty_steps_in_cloud = 0;
-                t = max(t_start, t - dt_coarse * 0.90);
+                t_hit = t;
+                t = max(t_done, t - dt_coarse * 0.90);
                 continue;
             }
 
@@ -473,16 +491,18 @@ void main() {
             float tau_sun = march_sun_optical_depth(
                 p, sun_dir, earth_center, shell_min_m, shell_max_m, light_steps, bn);
 
-            // 1 cheap zero-detail upward ambient-occlusion tap sculpts soft sky-blue pockets
-            // between cloud tops without harsh dark ink rims.
-            float sky_ao = 1.0;
+            // Sky light from above: deep inside it only depends on the depth below the top of this
+            // cloud, near the top one look upwards shows the pockets between the heads. The look alone
+            // would paint a thick cloud with two flat greys, because it finds either cloud or none.
+            float sky_ao = vc_sky_opening(wf, alt);
+            float look_w = smoothstep(0.30, 0.65, h_frac);
             vec3 p_up = p + vec3(0.0, 200.0, 0.0);
             float alt_up = length(p_up - earth_center) - VC_EARTH_RADIUS_M;
-            if (alt_up <= shell_max_m + 20.0) {
+            if (look_w > 0.01 && alt_up <= shell_max_m + 20.0) {
                 vec2 en_up = vec2(p_up.x, -p_up.z);
                 CloudWeatherSample wf_up = vc_sample_weather_field(
                     tex_weather0, tex_weather1, tex_weather2, en_up,
-                    u.adv_high_and_wf_center.zw, u.shell_bounds.z);
+                    CLOUD_MAP_CENTERS);
                 float h_up;
                 float st_up;
                 float d_up = vc_sample_cloud_density(
@@ -491,7 +511,7 @@ void main() {
                     u.aurora_and_lightning.z, 0.0, 500.0,
                     tex_base_noise, tex_detail_noise, tex_curl_noise,
                     h_up, st_up);
-                sky_ao = exp(-d_up * 1.35);
+                sky_ao = mix(sky_ao, exp(-d_up * 1.35), look_w);
             }
 
             // 4-octave Wrenninge/Oz multiple scattering.

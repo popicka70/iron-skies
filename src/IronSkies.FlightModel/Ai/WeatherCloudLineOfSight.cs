@@ -5,42 +5,49 @@ namespace IronSkies.FlightModel.Ai;
 
 /// <summary>
 /// Cloud line of sight for every AI observer: fighters, defensive gunners and optically aimed flak
-/// (spec 0082 step 2). It asks the weather map itself, so the answer does not depend on the graphics
-/// settings and is the same in single-player and on the server. Positions are theatre-local ENU
-/// metres. The layers come from a 1 km cell and a 5 s time step at the middle of the line, which
-/// makes a result depend only on place and time, never on what was asked before. No allocation.
+/// (spec 0082). It asks the shared <see cref="CloudFieldModel"/>, so the answer is the cloud that the
+/// player sees, does not depend on the graphics settings and is the same in single-player and on the
+/// server. Positions are theatre-local grid metres.
+/// <para>
+/// Observers ask 240 times a second. Both ends are therefore rounded to 50 m and time to half a second,
+/// and answers are kept; a result depends only on place and time, never on earlier questions. No
+/// allocation after a weather change. Not thread-safe.
+/// </para>
 /// </summary>
 public sealed class WeatherCloudLineOfSight : ILineOfSightQuery
 {
-    /// <summary>Converts theatre-local east/north metres to degrees.</summary>
-    public delegate void LocalToGeodetic(double eastM, double northM, out double latDeg, out double lonDeg);
+    /// <summary>Koschmieder limit: 5 % of the contrast is left, the target is hidden.</summary>
+    public const double HiddenOpticalDepth = 3.0;
 
-    private const double CellSizeM = 1_000.0;
-    private const double TimeStepSec = 5.0;
-    private const double SampleAltitudeM = 1_500.0; // same height as the drawn cloud field
-    private const int CacheSize = 64;               // power of two
+    private const double CellM = 50.0;
+    private const double TimeStepSec = 0.5;
+    private const int CacheSize = 1024; // power of two
+
+    private readonly record struct Question(long Ax, long Ay, long Az, long Bx, long By, long Bz, long Time);
 
     private struct Entry
     {
         public bool Valid;
-        public long East;
-        public long North;
-        public long Time;
-        public CloudLayerSpec Low;
-        public CloudLayerSpec Mid;
-        public CloudLayerSpec High;
-        public bool HasStormCell;
+        public bool Clear;
+        public Question Question;
     }
 
-    private readonly LocalToGeodetic _toGeodetic;
+    private readonly Func<WeatherPreset, CloudFieldModel> _createField;
+    private readonly Vec3 _origin;
     private readonly Entry[] _cache = new Entry[CacheSize];
     private WeatherPreset? _preset;
+    private CloudFieldModel? _field;
     private long _time;
 
-    public WeatherCloudLineOfSight(LocalToGeodetic toGeodetic)
+    /// <param name="createField">Creates the cloud model of a preset with the seed of the session.</param>
+    /// <param name="originEastM">Grid easting of the theatre origin.</param>
+    /// <param name="originNorthM">Grid northing of the theatre origin.</param>
+    public WeatherCloudLineOfSight(
+        Func<WeatherPreset, CloudFieldModel> createField, double originEastM, double originNorthM)
     {
-        ArgumentNullException.ThrowIfNull(toGeodetic);
-        _toGeodetic = toGeodetic;
+        ArgumentNullException.ThrowIfNull(createField);
+        _createField = createField;
+        _origin = new Vec3(originEastM, originNorthM, 0.0);
     }
 
     /// <summary>Sets the active weather and time. Without a preset every line is clear.</summary>
@@ -49,6 +56,7 @@ public sealed class WeatherCloudLineOfSight : ILineOfSightQuery
         if (!ReferenceEquals(preset, _preset))
         {
             _preset = preset;
+            _field = preset is null ? null : _createField(preset);
             Array.Clear(_cache);
         }
 
@@ -58,34 +66,29 @@ public sealed class WeatherCloudLineOfSight : ILineOfSightQuery
     /// <inheritdoc />
     public bool IsClear(Vec3 observerPosition, Vec3 displacement)
     {
-        double midEast = observerPosition.X + 0.5 * displacement.X;
-        double midNorth = observerPosition.Y + 0.5 * displacement.Y;
-        if (_preset is null || !double.IsFinite(midEast) || !double.IsFinite(midNorth))
+        Vec3 target = observerPosition + displacement;
+        if (_field is not { HasClouds: true } field || !double.IsFinite(target.X + target.Y + target.Z)
+            || !double.IsFinite(observerPosition.X + observerPosition.Y + observerPosition.Z))
         {
             return true;
         }
 
-        long east = (long)DeterministicMath.Floor(midEast / CellSizeM);
-        long north = (long)DeterministicMath.Floor(midNorth / CellSizeM);
-        ref Entry entry = ref _cache[(int)((east * 31 + north) & (CacheSize - 1))];
-        if (!entry.Valid || entry.East != east || entry.North != north || entry.Time != _time)
+        var q = new Question(
+            Cell(observerPosition.X), Cell(observerPosition.Y), Cell(observerPosition.Z),
+            Cell(target.X), Cell(target.Y), Cell(target.Z), _time);
+        long hash = q.Ax + q.Ay * 31 + q.Az * 1_013 + q.Bx * 7_919 + q.By * 104_729 + q.Bz * 15_485_863;
+        ref Entry entry = ref _cache[(int)((hash ^ (hash >> 17)) & (CacheSize - 1))];
+        if (!entry.Valid || entry.Question != q)
         {
-            _toGeodetic((east + 0.5) * CellSizeM, (north + 0.5) * CellSizeM, out double lat, out double lon);
-            WeatherSample sample = _preset.SampleAt(lat, lon, SampleAltitudeM, _time * TimeStepSec);
-            entry = new Entry
-            {
-                Valid = true,
-                East = east,
-                North = north,
-                Time = _time,
-                Low = sample.LowCloud,
-                Mid = sample.MidCloud,
-                High = sample.HighCloud,
-                HasStormCell = sample.HasStormCell,
-            };
+            Vec3 a = new Vec3(q.Ax, q.Ay, q.Az) * CellM + _origin;
+            Vec3 b = new Vec3(q.Bx, q.By, q.Bz) * CellM + _origin;
+            entry.Question = q;
+            entry.Clear = field.OpticalDepth(a, b, _time * TimeStepSec, HiddenOpticalDepth) < HiddenOpticalDepth;
+            entry.Valid = true;
         }
 
-        return CloudSlabLineOfSight.IsClearSegment(
-            observerPosition, displacement, in entry.Low, in entry.Mid, in entry.High, entry.HasStormCell);
+        return entry.Clear;
     }
+
+    private static long Cell(double metres) => (long)DeterministicMath.Floor(metres / CellM + 0.5);
 }

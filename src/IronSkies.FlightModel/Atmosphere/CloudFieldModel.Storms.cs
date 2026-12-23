@@ -315,6 +315,45 @@ public sealed partial class CloudFieldModel
         }
     }
 
+    // The storm cells around a place as shapes, also a little outside of them.
+    private int AddStormShapes(Tile tile, in Place at, Span<CloudShape> result, int count)
+    {
+        CloudShape tower = new(StormSlot, CloudType.Cumulonimbus, -1.0, 0.0, 0.0);
+        CloudShape anvil = new(AnvilSlot, CloudType.CumulonimbusIncus, -1.0, 0.0, 0.0);
+        for (int i = 0; i < tile.StormCount; i++)
+        {
+            StormCell s = At(in tile.Storms[i], at.TimeSec);
+            double inside = 2.0 * (1.0 - DistanceSquared(in at, s.EastM, s.NorthM) / (s.RadiusM * s.RadiusM));
+            inside = inside > 0.0 ? s.Strength * DeterministicMath.Min(inside, 1.0) : inside;
+            if (inside > tower.Inside && s.TopM > s.BaseM + 20.0)
+            {
+                tower = tower with { Inside = inside, BaseM = s.BaseM, TopM = s.TopM };
+            }
+
+            if (s.AnvilRadiusM > 1.0)
+            {
+                double under = 2.0 * (1.0 - DistanceSquared(in at, s.AnvilEastM, s.AnvilNorthM)
+                    / (s.AnvilRadiusM * s.AnvilRadiusM));
+                if (under > anvil.Inside)
+                {
+                    anvil = anvil with { Inside = under, BaseM = s.AnvilBaseM, TopM = s.TopM };
+                }
+            }
+        }
+
+        if (tower.Inside > -1.0)
+        {
+            result[count++] = tower;
+        }
+
+        if (anvil.Inside > -1.0)
+        {
+            result[count++] = anvil;
+        }
+
+        return count;
+    }
+
     private static double DistanceSquared(in Place at, double eastM, double northM)
     {
         double de = at.EastM - eastM, dn = at.NorthM - northM;

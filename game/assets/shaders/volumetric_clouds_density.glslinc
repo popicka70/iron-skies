@@ -1,5 +1,5 @@
 // Shared volumetric cloud density, WMO multi-genus morphology, Nyquist detail
-// band-limiting, and regional weather-field helper for Iron Skies (Specs 0028 & 0058).
+// band-limiting, and the lookup of the shared cloud maps for Iron Skies (Specs 0028, 0058 & 0082).
 // Reused by both the 3D raymarcher and the synchronized 2D CloudShadowMap compute pass.
 // Protected project-original shader (ADR-0015).
 
@@ -11,28 +11,36 @@ const float VC_TWO_PI = 6.28318530718;
 // Exact integer divisors of VolumetricCloudModel.WrapPeriodMeters (819,200 m):
 // 819200 / 40960 = 20, / 32768 = 25, / 20480 = 40, / 16384 = 50, / 10240 = 80,
 // / 8192 = 100, / 5120 = 160, / 2560 = 320, / 1280 = 640, / 512 = 1600.
-const float VC_MACRO_TILE_M = 40960.0;
 const float VC_MESO_TILE_M = 20480.0;
 const float VC_CURL_TILE_M = 20480.0;
 const float VC_CELL2D_TILE_M = 16384.0;
 const float VC_CELL2D_SMALL_M = 8192.0;
-const float VC_AC_TILE_M = 10240.0;
 const float VC_AC_SMALL_M = 5120.0;
 const float VC_BASE_TILE_M = 5120.0;
-const float VC_MID_TILE_M = 32768.0;
 const float VC_DETAIL_MED_M = 1280.0;
 const float VC_DETAIL_FINE_M = 512.0;
 const float VC_CIRRUS_TILE_M = 40960.0;
 
+// Windows of the two cloud maps; the same numbers stand in CloudMapCache.cs.
+const float VC_NEAR_EXTENT_M = 128000.0;
+const float VC_FAR_EXTENT_M = 512000.0;
+const float VC_NEAR_BLEND_M = 8000.0;
+
+// Map centres relative to the render origin: near xy, far zw. For shaders with the CloudParams block.
+#define CLOUD_MAP_CENTERS vec4(u.shell_bounds.z, u.adv_delta_and_cone.w, u.adv_high_and_wf_center.zw)
+
+// What the shared cloud model has at a place. The *_rim values are distances from the rim of the
+// nearest cloud in units of its pattern: 0 at the rim, 1 where it reaches its full height, negative in
+// the gaps. Heights are the base and the full top of this very cloud.
 struct CloudWeatherSample {
-    float low_cov;
+    float low_rim;
     float low_base_m;
     float low_top_m;
     float storm_weight;
-    float mid_cov;
+    float mid_rim;
     float mid_base_m;
     float mid_top_m;
-    float high_cov;
+    float high_rim;
     float low_type;
     float mid_type;
     float high_type;
@@ -57,41 +65,74 @@ vec2 vc_rot_neg(vec2 v) {
     return vec2(0.8 * v.x + 0.6 * v.y, -0.6 * v.x + 0.8 * v.y);
 }
 
-// Samples the 400x400 km sliding Regional Weather Field textures (tex0/tex1 coverage &
-// heights, tex2 WMO cloud genus morphology & circularly interpolated flow angle).
+// Reads the near map (250 m texels), the far map (1 km) or both where they meet. tex2 holds the types
+// and the wind direction over the window of the far map.
 CloudWeatherSample vc_sample_weather_field(
-    sampler2D wf_tex0,
-    sampler2D wf_tex1,
-    sampler2D wf_tex2,
+    sampler2DArray map_tex0,
+    sampler2DArray map_tex1,
+    sampler2DArray map_tex2,
     vec2 pos_en_m,
-    vec2 wf_center_en_m,
-    float wf_extent_m)
+    vec4 centers_en_m)
 {
-    vec2 wf_uv = (pos_en_m - wf_center_en_m) / max(wf_extent_m, 1.0) + 0.5;
-    wf_uv = clamp(wf_uv, vec2(0.002), vec2(0.998));
-    vec4 t0 = textureLod(wf_tex0, wf_uv, 0.0);
-    vec4 t1 = textureLod(wf_tex1, wf_uv, 0.0);
-    vec4 t2 = textureLod(wf_tex2, wf_uv, 0.0);
+    vec2 near_off = abs(pos_en_m - centers_en_m.xy);
+    float near_w = clamp((0.5 * VC_NEAR_EXTENT_M - max(near_off.x, near_off.y)) / VC_NEAR_BLEND_M, 0.0, 1.0);
+    vec2 far_uv = (pos_en_m - centers_en_m.zw) / VC_FAR_EXTENT_M + 0.5;
+    vec4 t0 = vec4(-1.0, 0.0, 0.0, 0.0);
+    vec4 t1 = vec4(-1.0, 0.0, 0.0, -1.0);
+    if (near_w < 1.0) {
+        t0 = textureLod(map_tex0, vec3(far_uv, 1.0), 0.0);
+        t1 = textureLod(map_tex1, vec3(far_uv, 1.0), 0.0);
+        // Nothing beyond the far map, instead of its last row pulled out to the horizon.
+        vec2 far_off = abs(far_uv - 0.5);
+        float beyond = 2.0 * smoothstep(0.47, 0.498, max(far_off.x, far_off.y));
+        t0.r -= beyond;
+        t1.ra -= vec2(beyond);
+    }
+    if (near_w > 0.0) {
+        vec2 near_uv = (pos_en_m - centers_en_m.xy) / VC_NEAR_EXTENT_M + 0.5;
+        t0 = mix(t0, textureLod(map_tex0, vec3(near_uv, 0.0), 0.0), near_w);
+        t1 = mix(t1, textureLod(map_tex1, vec3(near_uv, 0.0), 0.0), near_w);
+    }
+    vec4 t2 = textureLod(map_tex2, vec3(far_uv, 0.0), 0.0);
 
     CloudWeatherSample s;
-    s.low_cov = clamp(t0.r, 0.0, 1.0);
+    s.low_rim = t0.r;
     s.low_base_m = t0.g;
     s.low_top_m = t0.b;
     s.storm_weight = clamp(t0.a, 0.0, 1.0);
-    s.mid_cov = clamp(t1.r, 0.0, 1.0);
+    s.mid_rim = t1.r;
     s.mid_base_m = t1.g;
     s.mid_top_m = t1.b;
-    s.high_cov = clamp(t1.a, 0.0, 1.0);
+    s.high_rim = t1.a;
     s.low_type = clamp(t2.r, 0.0, 1.0);
     s.mid_type = clamp(t2.g, 0.0, 1.0);
     s.high_type = clamp(t2.b, 0.0, 1.0);
-    s.flow_angle_rad = t2.a * VC_TWO_PI;
+    s.flow_angle_rad = t2.a;
     return s;
 }
 
-// Evaluates combined low-deck (St / Ns / Sc / Cu / welded Cb with downwind sheared anvil)
-// and mid-deck (As / dappled Ac / anvil veil) volumetric cloud density with Nyquist
-// pixel-footprint band-limiting to eliminate mid/far spatial and temporal shimmering.
+// How far noise may move the rim of a cloud. Beyond that there is nothing to look at.
+const float VC_RIM_REACH = 0.55;
+
+bool vc_has_low(CloudWeatherSample wf) {
+    return wf.low_rim > -VC_RIM_REACH && wf.low_top_m > wf.low_base_m + 20.0;
+}
+
+bool vc_has_mid(CloudWeatherSample wf) {
+    return wf.mid_rim > -VC_RIM_REACH && wf.mid_top_m > wf.mid_base_m + 20.0;
+}
+
+// Distance from the rim that a cloud needs to reach a share h of its full height; the inverse of
+// CloudFieldModel.Dome.
+float vc_dome_inset(float h, float rim_share) {
+    float y = clamp((h - rim_share) / (1.0 - rim_share), 0.0, 1.0);
+    return 1.0 - sqrt(1.0 - y);
+}
+
+// Density of the low deck (St / Ns / Sc / Cu / Cb towers) and the middle deck (As / Ac / anvil). The
+// cloud map decides where a cloud stands and how high it is, so what is drawn is what hides an aircraft
+// from an AI pilot; noise only shapes the surface around that rim. Detail finer than the pixel
+// footprint is left out, against shimmer.
 float vc_sample_cloud_density(
     vec2 pos_en_m,
     float alt_msl_m,
@@ -111,287 +152,162 @@ float vc_sample_cloud_density(
     out_height_frac = 0.5;
     out_storm_local = wf.storm_weight;
 
-    bool has_low = (wf.low_cov > 0.01 && wf.low_top_m > wf.low_base_m + 50.0);
-    bool has_mid = (wf.mid_cov > 0.01 && wf.mid_top_m > wf.mid_base_m + 80.0);
+    bool has_low = vc_has_low(wf);
+    bool has_mid = vc_has_mid(wf);
 
-    // Smooth WMO low-genus blend weights from tex_weather2.r
+    // Shares of the low types at this place.
     float w_stratus = 1.0 - smoothstep(0.14, 0.30, wf.low_type);
     float w_sc = smoothstep(0.16, 0.32, wf.low_type) * (1.0 - smoothstep(0.44, 0.62, wf.low_type));
-    float w_cu = smoothstep(0.44, 0.62, wf.low_type) * (1.0 - smoothstep(0.76, 0.88, wf.low_type));
-    float w_cb = smoothstep(0.76, 0.90, wf.low_type);
-    float storm_weld = (has_low && has_mid)
-        ? smoothstep(0.22, 0.58, max(wf.storm_weight, w_cb * 0.88))
-        : 0.0;
-    float eff_low_top_m = mix(wf.low_top_m, max(wf.low_top_m, wf.mid_top_m), storm_weld);
+    // A storm tower uses both decks, one above the other.
+    float tower = (has_low && has_mid) ? smoothstep(0.22, 0.58, wf.storm_weight) : 0.0;
+    w_stratus *= 1.0 - tower;
+    w_sc *= 1.0 - tower;
+    float w_heap = max(1.0 - w_stratus - w_sc, 0.0);
+    float low_top_m = mix(wf.low_top_m, max(wf.low_top_m, wf.mid_top_m), tower);
 
-    // Meteorological FROM -> downwind direction vector in ENU (+East, +North).
+    // The wind direction is the one the wind comes from.
     vec2 flow_dir = vec2(-sin(wf.flow_angle_rad), -cos(wf.flow_angle_rad));
-    vec2 cross_flow = vec2(-flow_dir.y, flow_dir.x);
 
-    // Analytical Nyquist band-limiting weights driven by exact pixel cone footprint (m).
     float med_detail_w = detail_weight * (1.0 - smoothstep(110.0, 360.0, footprint_m));
-    float fine_dist_w = detail_weight * (1.0 - smoothstep(20.0, 62.0, footprint_m));
+    float fine_detail_w = detail_weight * (1.0 - smoothstep(20.0, 62.0, footprint_m));
 
-    // 1. Primary low cloud deck (St / Ns / Sc / Cu / welded Cb towers + sheared anvil)
-    if (has_low && alt_msl_m >= wf.low_base_m - 140.0 && alt_msl_m <= eff_low_top_m + 170.0) {
+    if (has_low && alt_msl_m >= wf.low_base_m - 60.0 && alt_msl_m <= low_top_m + 60.0) {
         vec2 adv_en = pos_en_m + low_adv_en_m;
-        // Strictly diffeomorphic curl warp (200..280 m) — eliminates Jacobian fold rings/donuts.
-        vec2 curl_macro = textureLod(curl_tex, adv_en / VC_CURL_TILE_M, 0.0).rg * 2.0 - 1.0;
+        vec2 curl = textureLod(curl_tex, adv_en / VC_CURL_TILE_M, 0.0).rg * 2.0 - 1.0;
 
-        // Multi-slice blended macro (40.96 km) & mesoscale (20.48 km) Perlin-Worley fields.
-        vec2 macro_uv = (adv_en + curl_macro * 200.0) / VC_MACRO_TILE_M;
-        float macro_2d = mix(
-            textureLod(base_noise_tex, vec3(macro_uv, 0.63), 0.0).r,
-            textureLod(base_noise_tex, vec3(vc_rot_pos(adv_en) / VC_MACRO_TILE_M, 0.21), 0.0).r,
-            0.38);
-        vec2 meso_coord = vc_rot_neg(adv_en + curl_macro * 240.0) / VC_MESO_TILE_M;
-        float meso_2d = mix(
-            textureLod(base_noise_tex, vec3(meso_coord, 0.31), 0.0).r,
-            textureLod(base_noise_tex, vec3(adv_en / VC_MESO_TILE_M, 0.77), 0.0).r,
-            0.35);
+        // Bases are flat, with a slow wave of a few dozen metres.
+        float wave = textureLod(base_noise_tex, vec3(vc_rot_neg(adv_en) / VC_MESO_TILE_M, 0.31), 0.0).r - 0.5;
+        float base_m = wf.low_base_m + wave * mix(70.0, 40.0, w_stratus);
+        float thickness = max(low_top_m - base_m, 60.0);
+        float above_base = alt_msl_m - base_m;
+        float h = clamp(above_base / thickness, 0.0, 1.0);
 
-        // Gentle base/top altitude undulation (quieter for flat Stratus/Nimbostratus).
-        float undul_scale = mix(1.0, 0.38, w_stratus);
-        float undul_amp = mix(58.0, 120.0, clamp(wf.storm_weight * 0.70 + max(wf.low_cov - 0.55, 0.0) * 0.65, 0.0, 1.0)) * undul_scale;
-        float base_undul_m = (macro_2d - 0.5) * 1.25 * undul_amp + (meso_2d - 0.5) * 0.60 * undul_amp;
-        float top_undul_m = (meso_2d - 0.5) * 1.60 * undul_amp;
-        float local_base_m = wf.low_base_m + base_undul_m;
-        float local_top_m = max(local_base_m + 280.0, eff_low_top_m + top_undul_m);
+        float rim_share = 0.85 * w_stratus + 0.60 * w_sc + mix(0.15, 0.50, tower) * w_heap;
+        float inside = wf.low_rim - vc_dome_inset(h, rim_share);
+        float base_ramp_m = min(thickness * 0.30, mix(70.0, 160.0, w_stratus));
+        float bottom = smoothstep(0.0, base_ramp_m, above_base);
 
-        if (alt_msl_m >= local_base_m && alt_msl_m <= local_top_m) {
-            float thickness = max(local_top_m - local_base_m, 280.0);
-            float alt_above_base = alt_msl_m - local_base_m;
-            float h = clamp(alt_above_base / thickness, 0.0, 1.0);
+        if (inside > -VC_RIM_REACH && above_base > 0.0 && alt_msl_m < low_top_m + 60.0) {
+            // Upper parts lean with the wind.
+            vec2 lean_en = adv_en - flow_dir * (h * 160.0 * w_heap);
 
-            // Crisp flat condensation base (LCL) for Cu/Sc (~135 m), softer ramp for St/Ns/Cb.
-            float base_ramp_m = min(thickness * 0.20, mix(135.0, 210.0, max(w_stratus, storm_weld)));
-            float bottom_grad = smoothstep(0.0, base_ramp_m, alt_above_base);
-            float upper_sculpt = smoothstep(min(thickness * 0.14, 150.0), min(thickness * 0.40, 520.0), alt_above_base);
+            // Lobes of 1 to 4 km, the same at all heights.
+            float lobes = textureLod(base_noise_tex, vec3(vc_rot_pos(lean_en + curl * 260.0) / VC_CELL2D_SMALL_M, 0.47), 0.0).r;
+            // Billows: round knobs of 300 to 1300 m.
+            vec3 billow_uvw = vec3(vc_rot_neg(lean_en + curl * 120.0) / VC_BASE_TILE_M, alt_msl_m / VC_BASE_TILE_M);
+            vec4 bn = textureLod(base_noise_tex, billow_uvw, 0.0);
+            float knobs = bn.g * 0.55 + bn.b * 0.30 + bn.a * 0.15;
 
-            if (bottom_grad > 0.001) {
-                // Downwind shear shifts Cb upper turrets & spreads an ice anvil (incus) along flow_dir.
-                float anvil_band = smoothstep(0.70, 0.94, h) * storm_weld;
-                vec2 anvil_shift = flow_dir * (anvil_band * 1150.0 + h * w_cu * 140.0);
-                vec2 warped_2d = adv_en + curl_macro * 260.0 - anvil_shift;
+            float upper = smoothstep(0.02, 0.30, h);
+            float lobe_amp = 0.22 * w_stratus + 0.42 * w_sc + 0.34 * w_heap;
+            float knob_amp = (0.10 * w_stratus + 0.34 * w_sc + 0.62 * w_heap) * mix(0.35, 1.0, upper);
+            float s = inside + (lobes - 0.52) * 2.0 * lobe_amp + (knobs - 0.50) * 2.0 * knob_amp;
 
-                // Multi-slice Perlin-Worley base eliminates hard circular donut holes from single-slice Worley.
-                vec4 c_big_a = textureLod(base_noise_tex, vec3(vc_rot_pos(warped_2d) / VC_CELL2D_TILE_M, 0.19), 0.0);
-                vec4 c_big_b = textureLod(base_noise_tex, vec3(warped_2d / VC_CELL2D_TILE_M, 0.67), 0.0);
-                float big_pw = mix(c_big_a.r, c_big_b.r, 0.42);
-                vec2 warped_90 = vec2(-warped_2d.y, warped_2d.x);
-                vec4 c_med_a = textureLod(base_noise_tex, vec3(warped_90 / VC_CELL2D_SMALL_M, 0.47), 0.0);
-                vec4 c_med_b = textureLod(base_noise_tex, vec3(vc_rot_neg(warped_2d) / VC_CELL2D_SMALL_M, 0.83), 0.0);
-                float med_pw = mix(c_med_a.r, c_med_b.r, 0.40);
+            // Sharp on top of heaps, soft in sheets.
+            float softness = 0.42 * w_stratus + 0.34 * w_sc + mix(0.34, 0.20, upper) * w_heap;
+            float d = clamp(s / softness, 0.0, 1.0) * bottom;
 
-                // Subtle flow-aligned street/roll modulation for Stratocumulus & fair-weather Cumulus streets.
-                float street_weight = (w_sc * 0.11 + w_cu * 0.07) * (1.0 - storm_weld);
-                float cross_pos = dot(warped_2d, cross_flow) / 6400.0;
-                float along_pos = dot(warped_2d, flow_dir) / 20480.0;
-                float street_wave = sin(cross_pos * VC_TWO_PI + (macro_2d - 0.5) * 2.2 + sin(along_pos * VC_TWO_PI) * 0.6);
-                float street_mod = street_wave * 0.5 * street_weight;
-
-                float sheet_2d = macro_2d * 0.56 + meso_2d * 0.44;
-                float local_2d = big_pw * 0.52 + med_pw * 0.38 + c_med_a.g * 0.10;
-
-                float base_sheet_bias = smoothstep(0.42, 0.86, wf.low_cov);
-                float sheet_bias = clamp(mix(base_sheet_bias, 0.88, w_stratus) + w_sc * 0.16 - w_cu * 0.14, 0.0, 0.95);
-                float raw_field = mix(local_2d * 0.64 + sheet_2d * 0.36, local_2d * 0.34 + sheet_2d * 0.66, sheet_bias);
-                float field_2d = clamp((raw_field - 0.22) / 0.56 + street_mod, 0.0, 1.0);
-
-                float cov_curve = clamp(wf.low_cov + smoothstep(0.58, 0.94, wf.low_cov) * 0.04, 0.0, 1.0);
-                float cov_thresh = mix(0.75, 0.08, pow(cov_curve, 0.90));
-                float edge_span = mix(0.28, 0.36, max(w_stratus, w_sc * 0.6));
-                float cloud_mask = vc_remap_clamped(field_2d, cov_thresh, min(cov_thresh + edge_span, 0.98), 0.0, 1.0);
-
-                if (cloud_mask > 0.002) {
-                    float turret_var = c_med_a.g * 0.42 + c_med_b.g * 0.28 + c_big_a.g * 0.30;
-                    float broad_base = pow(clamp(cloud_mask, 0.0, 1.0), 1.15);
-
-                    // Broad rounded tops for St/Sc (never pointed mountain cones!), buoyant multi-turret
-                    // domes for Cu, towering massifs + horizontally flared ice anvil for Cb.
-                    float st_max_h = mix(0.42, 0.72, smoothstep(0.10, 0.85, cloud_mask)) + (turret_var - 0.5) * 0.08;
-                    float sc_max_h = mix(0.28, 0.68, broad_base) + (turret_var - 0.48) * 0.16 * smoothstep(0.25, 0.85, cloud_mask);
-                    float cu_max_h = mix(0.22, 0.82, pow(cloud_mask, 1.25)) + (turret_var - 0.45) * 0.22 * smoothstep(0.35, 0.88, cloud_mask);
-                    float normal_max_h = clamp(
-                        (st_max_h * w_stratus + sc_max_h * w_sc + cu_max_h * (w_cu + w_cb))
-                        / max(w_stratus + w_sc + w_cu + w_cb, 0.001),
-                        0.18, 0.92);
-
-                    float max_local_h = normal_max_h;
-                    float dome_taper = mix(0.22, 0.34, w_cu) * smoothstep(0.20, 0.90, h) * (1.0 - w_stratus * 0.70);
-                    float anvil_boost = 0.0;
-
-                    if (storm_weld > 0.001) {
-                        float low_frac = clamp((wf.low_top_m - local_base_m) / thickness, 0.24, 0.60);
-                        float broad_massif = smoothstep(0.38, 0.76, sheet_2d * 0.52 + big_pw * 0.34 + med_pw * 0.14);
-                        float tower_drive = broad_massif * smoothstep(0.32, 0.74, cloud_mask) * clamp(wf.mid_cov * 1.08, 0.0, 1.0);
-                        float tower_top = clamp(low_frac + (1.0 - low_frac) * (0.44 + 0.52 * turret_var), low_frac, 0.97);
-                        float storm_max_h = mix(low_frac * (0.76 + 0.26 * turret_var), tower_top, tower_drive);
-                        max_local_h = mix(normal_max_h, storm_max_h, storm_weld);
-
-                        float above_deck = smoothstep(low_frac * 0.78, low_frac * 1.40, h);
-                        float storm_taper = above_deck * (1.0 - smoothstep(0.70, 0.92, h)) * 0.20 * (1.0 - 0.50 * tower_drive);
-                        // Broad flat horizontally flared anvil (incus) spreading downwind above h = 0.74.
-                        float anvil_flare = smoothstep(0.72, 0.88, h) * (1.0 - smoothstep(0.92, 0.99, h));
-                        float storm_anvil = anvil_flare * 0.28 * tower_drive;
-                        dome_taper = mix(dome_taper, storm_taper + 0.06 * smoothstep(0.20, 0.90, h), storm_weld);
-                        anvil_boost = storm_anvil * storm_weld;
-                    }
-
-                    // Broad rounded top transition prevents pinched alpine cones from above.
-                    float top_start = mix(max_local_h * 0.44, max_local_h * 0.64, max(w_cu * 0.5, storm_weld));
-                    float top_grad = 1.0 - smoothstep(top_start, max_local_h, h);
-                    float height_env = bottom_grad * top_grad;
-
-                    if (height_env > 0.001) {
-                        vec2 shear_en = adv_en + flow_dir * (h * mix(160.0, 920.0, anvil_band)) + curl_macro * (120.0 + h * 180.0);
-                        vec3 base_uvw = vec3(
-                            vc_rot_neg(shear_en) / VC_BASE_TILE_M,
-                            alt_msl_m / mix(3200.0, 3800.0, storm_weld)
-                        );
-                        vec4 bn = textureLod(base_noise_tex, base_uvw, 0.0);
-                        float worley_fbm = bn.g * 0.50 + bn.b * 0.32 + bn.a * 0.18;
-                        float billow_3d = smoothstep(0.14, 0.86, mix(bn.r, worley_fbm, mix(0.38, 0.68, upper_sculpt)));
-
-                        float core = clamp(cloud_mask + anvil_boost - dome_taper, 0.0, 1.0);
-                        float raw_shape = core * height_env;
-
-                        // Stratus/Ns stay soft & minimally carved; Cu/Cb carve bold cauliflower billows.
-                        float genus_carve = mix(1.0, 0.38, w_stratus) * mix(1.0, 0.86, w_sc);
-                        float base_edge = clamp(1.0 - raw_shape * 1.15, 0.0, 1.0);
-                        float height_carve = mix(0.16, 1.0, upper_sculpt);
-                        float carve_amp = mix(0.28, 0.50, upper_sculpt * clamp(0.55 + 0.45 * wf.storm_weight, 0.0, 1.0)) * genus_carve;
-                        float edge_sculpt = mix(base_edge * base_edge, 0.18 + 0.82 * base_edge, upper_sculpt);
-                        float carve = (1.0 - billow_3d) * carve_amp * edge_sculpt * height_carve;
-                        float d = vc_remap_clamped(raw_shape, carve, mix(0.76, 0.64, upper_sculpt), 0.0, 1.0);
-
-                        if (med_detail_w > 0.005 && d > 0.002) {
-                            float boil = time_sec * 0.0025;
-                            vec3 d_uvw_med = vec3(
-                                shear_en / VC_DETAIL_MED_M + curl_macro * (0.14 * (1.0 - 0.30 * h)),
-                                (alt_msl_m / VC_DETAIL_MED_M) - boil
-                            );
-                            vec4 dn_med = textureLod(detail_noise_tex, d_uvw_med, 0.0);
-                            float med_fbm = smoothstep(0.14, 0.86, dn_med.r * 0.50 + dn_med.g * 0.32 + dn_med.b * 0.18);
-
-                            float fine_w = fine_dist_w * smoothstep(0.18, 0.65, upper_sculpt) * genus_carve;
-                            float combined_detail = med_fbm;
-                            float wisp_noise = dn_med.a;
-                            if (fine_w > 0.01) {
-                                vec3 d_uvw_fine = vec3(
-                                    shear_en / VC_DETAIL_FINE_M - curl_macro * 0.12,
-                                    (alt_msl_m / VC_DETAIL_FINE_M) - boil * 1.6
-                                );
-                                vec4 dn_fine = textureLod(detail_noise_tex, d_uvw_fine, 0.0);
-                                float fine_fbm = smoothstep(0.16, 0.84, dn_fine.r * 0.50 + dn_fine.g * 0.32 + dn_fine.b * 0.18);
-                                combined_detail = mix(med_fbm, fine_fbm, 0.40 * fine_w);
-                                wisp_noise = mix(dn_med.a, dn_fine.a, 0.40 * fine_w);
-                            }
-
-                            float detail_mod = mix(
-                                wisp_noise * 0.48 + combined_detail * 0.52,
-                                1.0 - combined_detail,
-                                smoothstep(0.06, 0.55, upper_sculpt));
-
-                            float edge_mask = clamp(1.0 - d * 1.18, 0.0, 1.0);
-                            float edge_curve = mix(edge_mask * edge_mask, 0.18 + 0.82 * edge_mask, upper_sculpt);
-                            float crown_erode = mix(0.24, 0.50, upper_sculpt) * genus_carve;
-                            float erode = crown_erode * med_detail_w * edge_curve;
-                            d = vc_remap_clamped(d, detail_mod * erode, mix(0.88, 0.66, upper_sculpt), 0.0, 1.0);
-
-                            // Soft internal billow variation (keeps undersides cohesive & cloud crowns sculpted).
-                            float interior_w = smoothstep(0.10, 0.52, d) * med_detail_w;
-                            float internal_billow = mix(0.64, 1.32, combined_detail * 0.68 + wisp_noise * 0.32);
-                            d *= mix(1.0, internal_billow, interior_w * mix(0.28, 0.68, upper_sculpt) * genus_carve);
-                        }
-
-                        // Misty lower virga/rain density softening beneath Nimbostratus & Cb.
-                        float base_relief = mix(0.76 + 0.36 * worley_fbm, 1.0, smoothstep(0.0, 0.34, h));
-                        float genus_density = mix(1.0, 0.62, w_stratus) * mix(1.0, 1.28, wf.storm_weight);
-                        float density_scale = mix(0.84, 1.30, smoothstep(0.0, 0.38, h)) * base_relief * genus_density;
-                        float low_d = d * density_scale;
-                        if (low_d > total_density) {
-                            total_density = low_d;
-                            out_height_frac = clamp(h / max(max_local_h, 0.25), 0.0, 1.0);
-                            out_storm_local = wf.storm_weight;
-                        }
-                    }
+            if (d > 0.002 && med_detail_w > 0.005) {
+                float boil = time_sec * 0.0025;
+                vec4 dn = textureLod(detail_noise_tex, vec3(
+                    lean_en / VC_DETAIL_MED_M + curl * 0.14, alt_msl_m / VC_DETAIL_MED_M - boil), 0.0);
+                float detail = smoothstep(0.14, 0.86, dn.r * 0.50 + dn.g * 0.32 + dn.b * 0.18);
+                float wisps = dn.a;
+                float fine_w = fine_detail_w * upper * (1.0 - 0.6 * w_stratus);
+                if (fine_w > 0.01) {
+                    vec4 fn = textureLod(detail_noise_tex, vec3(
+                        lean_en / VC_DETAIL_FINE_M - curl * 0.12, alt_msl_m / VC_DETAIL_FINE_M - boil * 1.6), 0.0);
+                    float fine = smoothstep(0.16, 0.84, fn.r * 0.50 + fn.g * 0.32 + fn.b * 0.18);
+                    detail = mix(detail, fine, 0.40 * fine_w);
+                    wisps = mix(wisps, fn.a, 0.40 * fine_w);
                 }
+                // Wispy below, knobbly above; only the surface is eaten away.
+                float cut = mix(wisps * 0.5 + detail * 0.5, 1.0 - detail, upper);
+                float surface = 1.0 - smoothstep(0.25, 0.95, d);
+                d = vc_remap_clamped(d, cut * mix(0.55, 0.25, w_stratus) * med_detail_w * surface, 1.0, 0.0, 1.0);
+                d *= mix(1.0, mix(0.70, 1.25, detail), med_detail_w * smoothstep(0.1, 0.5, d) * 0.5 * upper);
+            }
+
+            if (d > 0.002) {
+                float dense = mix(0.85, 1.25, smoothstep(0.0, 0.40, h)) * mix(1.0, 0.70, w_stratus) * mix(1.0, 1.25, tower);
+                total_density = d * dense;
+                out_height_frac = h;
+                // Thick cloud is dark below, not only a thunderstorm.
+                out_storm_local = max(wf.storm_weight, 0.75 * smoothstep(1100.0, 3200.0, thickness));
             }
         }
     }
 
-    // 2. Detached mid cloud deck (Altostratus sheet vs dappled mackerel-sky Altocumulus).
-    float mid_deck_weight = 1.0 - storm_weld * 0.80;
-    if (has_mid && mid_deck_weight > 0.02
-        && alt_msl_m >= wf.mid_base_m - 135.0 && alt_msl_m <= wf.mid_top_m + 135.0)
-    {
+    // The upper part of a tower is drawn above; this deck is for separate layers and the anvil.
+    float mid_w = 1.0 - tower;
+    if (has_mid && mid_w > 0.02 && alt_msl_m >= wf.mid_base_m - 60.0 && alt_msl_m <= wf.mid_top_m + 60.0) {
         vec2 adv_en = pos_en_m + mid_adv_en_m;
-        vec2 curl_mid = textureLod(curl_tex, adv_en / VC_CURL_TILE_M, 0.0).rg * 2.0 - 1.0;
-        float macro_m = textureLod(base_noise_tex, vec3(adv_en / VC_MACRO_TILE_M, 0.43), 0.0).r;
+        vec2 curl = textureLod(curl_tex, adv_en / VC_CURL_TILE_M, 0.0).rg * 2.0 - 1.0;
+        float w_ac = smoothstep(0.24, 0.46, wf.mid_type) * (1.0 - smoothstep(0.12, 0.20, wf.storm_weight));
 
-        // Smooth fibrous Altostratus (mid_type < 0.35) vs dappled cellular Altocumulus (~0.50).
-        float w_ac = smoothstep(0.24, 0.46, wf.mid_type) * (1.0 - smoothstep(0.68, 0.86, wf.mid_type));
-        float mid_undul = (macro_m - 0.5) * mix(120.0, 180.0, w_ac);
-        float local_mid_base = wf.mid_base_m + mid_undul;
-        float local_mid_top = max(local_mid_base + 320.0, wf.mid_top_m + mid_undul * 0.85);
-
-        if (alt_msl_m >= local_mid_base && alt_msl_m <= local_mid_top) {
-            float thickness = max(local_mid_top - local_mid_base, 320.0);
-            float h = clamp((alt_msl_m - local_mid_base) / thickness, 0.0, 1.0);
-            float bottom_g = smoothstep(0.0, 0.18, h);
-            float top_g = 1.0 - smoothstep(0.54, 1.0, h);
-            float height_grad = bottom_g * top_g;
-
-            if (height_grad > 0.001) {
-                vec2 warped_en = adv_en + flow_dir * (h * 220.0) + curl_mid * (280.0 + 120.0 * h);
-                vec4 bn_sheet = textureLod(base_noise_tex, vec3(vc_rot_neg(warped_en) / VC_MID_TILE_M, alt_msl_m / 6400.0), 0.0);
-                vec4 bn_ac_big = textureLod(base_noise_tex, vec3(vc_rot_pos(warped_en) / VC_AC_TILE_M, 0.37), 0.0);
-                vec4 bn_ac_sml = textureLod(base_noise_tex, vec3(warped_en / VC_AC_SMALL_M, 0.71), 0.0);
-                float ac_cells = bn_ac_big.r * 0.56 + bn_ac_sml.r * 0.44;
-                float worley_3d = mix(
-                    bn_sheet.g * 0.58 + bn_sheet.b * 0.28 + bn_sheet.a * 0.14,
-                    bn_ac_sml.g * 0.62 + bn_ac_big.b * 0.38,
-                    w_ac);
-
-                float raw_mid = mix(mix(bn_sheet.r, macro_m, 0.55), ac_cells * 0.72 + macro_m * 0.28, w_ac);
-                float field_3d = clamp((raw_mid - 0.20) / 0.60, 0.0, 1.0);
-                float anvil_flare = wf.storm_weight * smoothstep(0.55, 0.88, h) * 0.22;
-                float mid_taper = smoothstep(0.22, 0.76, h) * (1.0 - smoothstep(0.76, 0.94, h)) * 0.12;
-                float eff_cov = clamp(wf.mid_cov + anvil_flare - mid_taper, 0.0, 1.0);
-
-                float thresh = mix(0.74, 0.18, pow(eff_cov, 0.88));
-                float mask_m = vc_remap_clamped(field_3d, thresh, min(thresh + mix(0.38, 0.26, w_ac), 0.96), 0.0, 1.0);
-
-                if (mask_m > 0.002) {
-                    float raw_m = mask_m * height_grad;
-                    float edge_m = clamp(1.0 - raw_m * 1.20, 0.0, 1.0);
-                    float height_c = mix(0.22, 1.0, smoothstep(0.15, 0.55, h));
-                    float carve = (1.0 - worley_3d) * mix(0.20, 0.34, w_ac) * (0.14 + 0.86 * edge_m * edge_m) * height_c;
-                    float d = vc_remap_clamped(raw_m, carve, 0.84, 0.0, 1.0);
-
-                    if (med_detail_w > 0.005 && d > 0.002) {
-                        vec4 dn = textureLod(detail_noise_tex, vec3(warped_en / VC_DETAIL_MED_M, alt_msl_m / VC_DETAIL_MED_M), 0.0);
-                        float detail_fbm = dn.r * 0.55 + dn.g * 0.30 + dn.b * 0.15;
-                        float d_mod = mix(dn.a * 0.5 + detail_fbm * 0.5, 1.0 - detail_fbm, smoothstep(0.12, 0.45, h));
-                        float d_edge = clamp(1.0 - d * 1.25, 0.0, 1.0);
-                        d = vc_remap_clamped(d, d_mod * mix(0.22, 0.34, w_ac) * med_detail_w * d_edge * d_edge, 1.0, 0.0, 1.0);
-                    }
-
-                    float mid_d = d * mix(0.58, 1.05, wf.storm_weight) * mid_deck_weight;
-                    if (mid_d > total_density) {
-                        total_density = mid_d;
-                        out_height_frac = h;
-                        out_storm_local = wf.storm_weight * 0.80;
-                    } else {
-                        total_density += mid_d * 0.38;
-                    }
-                }
+        float thickness = max(wf.mid_top_m - wf.mid_base_m, 60.0);
+        float h = clamp((alt_msl_m - wf.mid_base_m) / thickness, 0.0, 1.0);
+        float inside = wf.mid_rim - vc_dome_inset(h, mix(0.85, 0.60, w_ac));
+        if (inside > -VC_RIM_REACH) {
+            vec2 warped = adv_en + flow_dir * (h * 220.0) + curl * 280.0;
+            vec4 sheet = textureLod(base_noise_tex, vec3(vc_rot_neg(warped) / VC_CELL2D_TILE_M, alt_msl_m / 6400.0), 0.0);
+            float s = inside + (sheet.r - 0.52) * 0.9;
+            float d = clamp(s / 0.5, 0.0, 1.0);
+            // Altocumulus is a patch of small elements, finer than the map can hold.
+            if (w_ac > 0.01) {
+                vec4 cells = textureLod(base_noise_tex, vec3(vc_rot_pos(warped) / (VC_AC_SMALL_M * 0.5), alt_msl_m / VC_AC_SMALL_M), 0.0);
+                float element = smoothstep(0.30, 0.62, cells.g * 0.75 + sheet.g * 0.25 + 0.16 * clamp(inside, 0.0, 1.0));
+                d *= mix(1.0, element, w_ac * (1.0 - smoothstep(260.0, 900.0, footprint_m) * 0.6));
             }
+            if (d > 0.002 && med_detail_w > 0.005) {
+                vec4 dn = textureLod(detail_noise_tex, vec3(warped / VC_DETAIL_MED_M, alt_msl_m / VC_DETAIL_MED_M), 0.0);
+                float cut = 1.0 - (dn.r * 0.55 + dn.g * 0.30 + dn.b * 0.15);
+                float surface = 1.0 - smoothstep(0.25, 0.95, d);
+                d = vc_remap_clamped(d, cut * mix(0.30, 0.45, w_ac) * med_detail_w * surface, 1.0, 0.0, 1.0);
+            }
+            d *= smoothstep(0.0, 0.16, h) * (1.0 - smoothstep(0.80, 1.0, h));
+
+            float mid_d = d * 0.60 * mid_w;
+            if (mid_d > total_density) {
+                out_height_frac = h;
+                out_storm_local = max(wf.storm_weight, 0.45 * smoothstep(1100.0, 3200.0, thickness));
+            }
+            total_density = max(total_density, mid_d);
         }
     }
 
     return total_density;
+}
+
+// Cover of the high ice cloud, 0 in the gaps and 1 well inside.
+float vc_high_cover(CloudWeatherSample wf) {
+    return smoothstep(-0.8, 1.0, wf.high_rim);
+}
+
+// Density without any noise, with a soft rim. For looks so far apart that noise would only be sampled at
+// random: they would find either cloud or none and paint flat patches.
+float vc_smooth_density(CloudWeatherSample wf, float alt_msl_m) {
+    float d = 0.0;
+    if (vc_has_low(wf) && alt_msl_m > wf.low_base_m && alt_msl_m < wf.low_top_m) {
+        float h = (alt_msl_m - wf.low_base_m) / (wf.low_top_m - wf.low_base_m);
+        d = smoothstep(-0.30, 0.55, wf.low_rim - vc_dome_inset(h, 0.4)) * smoothstep(0.0, 0.1, h);
+    }
+    if (vc_has_mid(wf) && alt_msl_m > wf.mid_base_m && alt_msl_m < wf.mid_top_m) {
+        float h = (alt_msl_m - wf.mid_base_m) / (wf.mid_top_m - wf.mid_base_m);
+        float tower = smoothstep(0.22, 0.58, wf.storm_weight);
+        d = max(d, smoothstep(-0.30, 0.55, wf.mid_rim - vc_dome_inset(h, 0.6)) * mix(0.6, 1.0, tower));
+    }
+    return d;
+}
+
+// Share of the sky light that reaches a height inside a cloud from above.
+float vc_sky_opening(CloudWeatherSample wf, float alt_msl_m) {
+    bool in_low = vc_has_low(wf) && (alt_msl_m <= wf.low_top_m || !vc_has_mid(wf));
+    float inside = clamp(in_low ? wf.low_rim : wf.mid_rim, 0.0, 1.0);
+    float base_m = in_low ? wf.low_base_m : wf.mid_base_m;
+    float top_m = in_low ? wf.low_top_m : wf.mid_top_m;
+    float local_top_m = base_m + (top_m - base_m) * mix(0.3, 1.0, inside * (2.0 - inside));
+    return 0.20 + 0.80 * exp(-max(local_top_m - alt_msl_m, 0.0) / 420.0);
 }
 
 // Compatibility overload (footprint_m defaults to 0.0 -> full distance-controlled detail).

@@ -24,7 +24,7 @@ public sealed class NetWeatherMap
 /// Version 2 adds cloud detail, vertical profiles and the server's time. Cloud layers and profiles are
 /// packed in decimal steps, so ordinary values from a file survive exactly; the other fields are full
 /// doubles. The preset loader returns <see cref="Canonical"/> presets, so both sides calculate with the
-/// same numbers.
+/// same numbers. Version 3 has the same layout; the shape of the clouds changed.
 /// </para>
 /// </summary>
 public static class WeatherNetProtocol
@@ -33,7 +33,7 @@ public static class WeatherNetProtocol
     /// Raise this when the layout changes, and also when the same message would produce another sky or
     /// wind: a server and a client that disagree must not fly together.
     /// </summary>
-    public const byte Version = 2;
+    public const byte Version = 3;
 
     public const int MaxMessageBytes = 24 * 1024;
     public const int MaxCloudLayersPerScope = 64;
@@ -126,7 +126,7 @@ public static class WeatherNetProtocol
     }
 
     /// <summary>
-    /// Decodes version 2, and version 1 for sessions saved before spec 0082. A client must refuse other
+    /// Decodes versions 2 and 3, and version 1 for sessions saved before spec 0082. A client must refuse other
     /// versions first, see <see cref="IsOtherVersion"/>. Damaged data gives false and never throws.
     /// </summary>
     public static bool TryDecode(byte[]? data, out NetWeatherMap map)
