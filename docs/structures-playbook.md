@@ -243,9 +243,11 @@ state of every region; tick the boxes there.
   in `TexUV`), and add the height rule in `StructureKit.RoofHeight` (mirrored in
   `BuildingRoofFurniturePlanner.ComputeRoofHeight`). Roof vertices: rise > 0; eave/ground
   vertices: rise 0. Insets are in half-widths along x.
-- Regional palettes carry `"kit"` (selecting one of the 8 profiles in
-  `game/assets/structures/kits/*.json`) plus explicit `"wallMaterials"` and
-  `"roofMaterials"` slice tables (`0..11` into `struct_0..11`).
+- Regional kit and material-slice bindings live in
+  `game/assets/structures/kits/palette_bindings.json` (mapping each palette slug to one of
+  the 8 profiles in `game/assets/structures/kits/*.json` plus explicit `"wallMaterials"`
+  and `"roofMaterials"` slice tables `0..11` into `struct_0..11`), keeping regional
+  `palettes/*.json` files byte-identical for offline manifest hashes.
 - Shader colours are **sRGB in data and pre-linearized on CPU in `ColourTable`** — the
   `source_color` hint is not applied to uniform arrays.
 - Do not name shader locals `E`, `PI`, `TAU` (reserved constants).

@@ -28,7 +28,34 @@ public sealed partial class StructureStreamer : Node3D
     private static readonly StringName ParamKitFacadeParams = new("kit_facade_params");
     private static readonly StringName ParamKitFacadeParams2 = new("kit_facade_params2");
 
+    private sealed class PaletteBinding
+    {
+        public string? Kit { get; set; }
+        public int[]? WallMaterials { get; set; }
+        public int[]? RoofMaterials { get; set; }
+    }
+
     private readonly Dictionary<string, BuildingKitProfile> _kits = new(StringComparer.Ordinal);
+    private Dictionary<string, PaletteBinding>? _paletteBindings;
+
+    private PaletteBinding? GetPaletteBinding(string paletteName)
+    {
+        if (_paletteBindings is null)
+        {
+            const string path = "res://assets/structures/kits/palette_bindings.json";
+            if (FileAccess.FileExists(path))
+            {
+                _paletteBindings = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, PaletteBinding>>(
+                    FileAccess.GetFileAsString(path), Options) ?? new(StringComparer.OrdinalIgnoreCase);
+            }
+            else
+            {
+                _paletteBindings = new Dictionary<string, PaletteBinding>(StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        return _paletteBindings.TryGetValue(paletteName, out PaletteBinding? found) ? found : null;
+    }
     private ArrayMesh[] _nearKit = Array.Empty<ArrayMesh>();
     private int[] _nearKitTriangles = Array.Empty<int>();
     private ArrayMesh[] _furnitureKit = Array.Empty<ArrayMesh>();

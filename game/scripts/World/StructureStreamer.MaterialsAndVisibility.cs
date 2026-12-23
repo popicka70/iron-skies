@@ -33,9 +33,10 @@ public sealed partial class StructureStreamer : Node3D
         var palette = new PaletteSet { Name = name };
         palette.Data = JsonSerializer.Deserialize<Palette>(
             FileAccess.GetFileAsString(path), Options) ?? new Palette();
-        palette.Kit = LoadBuildingKit(palette.Data.Kit);
-        palette.WallMaterialTable = BuildMaterialIndexTable(palette.Data.WallMaterials, fallbackSlice: 0);
-        palette.RoofMaterialTable = BuildMaterialIndexTable(palette.Data.RoofMaterials, fallbackSlice: 5);
+        PaletteBinding? binding = GetPaletteBinding(name);
+        palette.Kit = LoadBuildingKit(palette.Data.Kit ?? binding?.Kit);
+        palette.WallMaterialTable = BuildMaterialIndexTable(palette.Data.WallMaterials ?? binding?.WallMaterials, fallbackSlice: 0);
+        palette.RoofMaterialTable = BuildMaterialIndexTable(palette.Data.RoofMaterials ?? binding?.RoofMaterials, fallbackSlice: 5);
         int archetypes = StructureCell.Archetypes.Length;
         palette.WallIndex = new int[archetypes][];
         palette.RoofIndex = new int[archetypes][];

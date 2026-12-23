@@ -69,6 +69,7 @@ COMMON_DATA_INCLUDE = (
     "assets/structures/dams.json",
     "assets/structures/destruction.json",
     "assets/structures/hazard_properties.json",
+    "assets/structures/kits/*.json",
     "assets/structures/palettes/*.json",
     "assets/structures/strategic_facilities.json",
     "assets/terrain/cliffs/coastal_cliffs.json",

@@ -16,10 +16,14 @@ public sealed class BuildingDetailTests
                 "game", "assets", "structures", "kits"));
         Assert.True(Directory.Exists(kitsDir), $"Expected kits dir at {kitsDir}");
         string[] files = Directory.GetFiles(kitsDir, "*.json");
-        Assert.Equal(8, files.Length);
-
+        int kitCount = 0;
         foreach (string file in files)
         {
+            if (string.Equals(Path.GetFileName(file), "palette_bindings.json", StringComparison.Ordinal))
+            {
+                continue;
+            }
+            kitCount++;
             BuildingKitProfile kit = BuildingKitProfile.ParseJson(File.ReadAllText(file));
             Assert.False(string.IsNullOrWhiteSpace(kit.Id));
             Assert.InRange(kit.EaveOverhangM, 0.05f, 0.70f);
@@ -28,6 +32,8 @@ public sealed class BuildingDetailTests
             Assert.InRange(kit.TerraceCoherence, 0.0f, 1.0f);
             Assert.InRange(kit.GlassReflectivity, 0.2f, 1.0f);
         }
+        Assert.Equal(8, kitCount);
+        Assert.True(File.Exists(Path.Combine(kitsDir, "palette_bindings.json")));
     }
 
     [Fact]
