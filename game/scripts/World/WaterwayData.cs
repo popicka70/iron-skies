@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Godot;
 using FileAccess = Godot.FileAccess;
 
@@ -164,6 +165,18 @@ internal sealed class WaterwayData
     private readonly Queue<Vector2I> _order = new();
     private readonly object _gate = new();
 
+    private sealed class ParsedWaterPack
+    {
+        public required string Id { get; init; }
+        public required string Directory { get; init; }
+        public required List<Vector2I> Tiles { get; init; }
+        public required HashSet<Vector2I> Inland { get; init; }
+        public required HashSet<Vector2I> Owned { get; init; }
+        public HashSet<string>? ExistingFiles { get; init; }
+        public int Outside { get; init; }
+        public string? Error { get; init; }
+    }
+
     internal static WaterwayData? Discover(ITerrainSource terrain)
     {
         TerrainMeta meta = terrain.Meta;
@@ -173,7 +186,8 @@ internal sealed class WaterwayData
         const string root = "res://assets/terrain";
         string[] directories = DirAccess.GetDirectoriesAt(root);
         Array.Sort(directories, StringComparer.Ordinal);
-        var priorities = new Dictionary<Vector2I, int>();
+
+        var candidates = new List<(string Id, string Directory, string ManifestPath, string? GlobalDir, string? GlobalManifest, string? PckJson)>();
         foreach (string id in directories)
         {
             if (!id.StartsWith("water-", StringComparison.Ordinal))
@@ -182,9 +196,32 @@ internal sealed class WaterwayData
             string path = $"{directory}/manifest.json";
             if (!FileAccess.FileExists(path))
                 continue;
+
+            string globalManifest = ProjectSettings.GlobalizePath(path);
+            if (!string.IsNullOrEmpty(globalManifest)
+                && !globalManifest.StartsWith("res://", StringComparison.Ordinal)
+                && File.Exists(globalManifest))
+            {
+                candidates.Add((id, directory, path, Path.GetDirectoryName(globalManifest), globalManifest, null));
+            }
+            else
+            {
+                candidates.Add((id, directory, path, null, null, FileAccess.GetFileAsString(path)));
+            }
+        }
+
+        if (candidates.Count == 0)
+            return null;
+
+        double limit = Math.Ceiling(terrain.HalfExtent / TileSize);
+        var parsed = new ParsedWaterPack?[candidates.Count];
+        Parallel.For(0, candidates.Count, idx =>
+        {
+            (string id, string directory, string manifestPath, string? globalDir, string? globalManifest, string? pckJson) = candidates[idx];
             try
             {
-                using var doc = JsonDocument.Parse(FileAccess.GetFileAsString(path));
+                string json = globalManifest is not null ? File.ReadAllText(globalManifest) : pckJson!;
+                using var doc = JsonDocument.Parse(json);
                 JsonElement manifest = doc.RootElement;
                 JsonElement origin = manifest.GetProperty("origin");
                 if (manifest.GetProperty("version").GetInt32() != 1
@@ -193,17 +230,20 @@ internal sealed class WaterwayData
                     || origin[0].GetDouble() != meta.Origin.Easting
                     || origin[1].GetDouble() != meta.Origin.Northing)
                 {
-                    GD.PushError($"Water: incompatible pack {path}");
-                    continue;
+                    parsed[idx] = new ParsedWaterPack
+                    {
+                        Id = id, Directory = directory,
+                        Tiles = new(), Inland = new(), Owned = new(),
+                        Error = $"Water: incompatible pack {manifestPath}",
+                    };
+                    return;
                 }
+
                 var tiles = new List<Vector2I>();
                 int outside = 0;
-                double limit = Math.Ceiling(terrain.HalfExtent / TileSize);
                 foreach (JsonElement tile in manifest.GetProperty("tiles").EnumerateArray())
                 {
                     Vector2I key = new(tile[0].GetInt32(), tile[1].GetInt32());
-                    // Packs for regions beyond the flat square (spec 0021: R17, R20a, R26)
-                    // are globe-only; the flat theatre skips their outside tiles quietly.
                     if (key.X < -limit || key.X >= limit || key.Y < -limit || key.Y >= limit)
                     {
                         outside++;
@@ -211,8 +251,7 @@ internal sealed class WaterwayData
                     }
                     tiles.Add(key);
                 }
-                if (outside > 0)
-                    GD.Print($"Water: {id} has {outside} tile(s) beyond this theatre's extent (globe only); skipped");
+
                 var inland = new HashSet<Vector2I>();
                 if (manifest.TryGetProperty("inlandTiles", out JsonElement noSea))
                     foreach (JsonElement tile in noSea.EnumerateArray())
@@ -221,30 +260,73 @@ internal sealed class WaterwayData
                 if (manifest.TryGetProperty("ownedTiles", out JsonElement ownedTiles))
                     foreach (JsonElement tile in ownedTiles.EnumerateArray())
                         owned.Add(new Vector2I(tile[0].GetInt32(), tile[1].GetInt32()));
-                foreach (Vector2I key in tiles)
+
+                HashSet<string>? existingFiles = null;
+                if (globalDir is not null && Directory.Exists(globalDir))
                 {
-                    string tilePath = $"{directory}/{key.X}_{key.Y}.water";
-                    if (!FileAccess.FileExists(tilePath))
+                    existingFiles = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (string fullFile in Directory.EnumerateFiles(globalDir, "*.water"))
                     {
-                        GD.PushError($"Water: missing tile {tilePath}");
-                        continue;
-                    }
-                    int priority = owned.Contains(key) ? 1 : 0;
-                    if (!priorities.TryGetValue(key, out int current) || priority > current)
-                    {
-                        priorities[key] = priority;
-                        result._paths[key] = tilePath;
-                        if (inland.Contains(key))
-                            result._inland.Add(key);
-                        else
-                            result._inland.Remove(key);
+                        existingFiles.Add(Path.GetFileName(fullFile));
                     }
                 }
+
+                parsed[idx] = new ParsedWaterPack
+                {
+                    Id = id,
+                    Directory = directory,
+                    Tiles = tiles,
+                    Inland = inland,
+                    Owned = owned,
+                    ExistingFiles = existingFiles,
+                    Outside = outside,
+                };
             }
             catch (Exception error) when (error is JsonException or InvalidOperationException
-                or KeyNotFoundException or FormatException or IndexOutOfRangeException)
+                or KeyNotFoundException or FormatException or IndexOutOfRangeException or IOException)
             {
-                GD.PushError($"Water: invalid manifest {path}: {error.Message}");
+                parsed[idx] = new ParsedWaterPack
+                {
+                    Id = id, Directory = directory,
+                    Tiles = new(), Inland = new(), Owned = new(),
+                    Error = $"Water: invalid manifest {manifestPath}: {error.Message}",
+                };
+            }
+        });
+
+        var priorities = new Dictionary<Vector2I, int>();
+        for (int i = 0; i < parsed.Length; i++)
+        {
+            ParsedWaterPack? pack = parsed[i];
+            if (pack is null)
+                continue;
+            if (pack.Error is not null)
+            {
+                GD.PushError(pack.Error);
+                continue;
+            }
+            if (pack.Outside > 0)
+                GD.Print($"Water: {pack.Id} has {pack.Outside} tile(s) beyond this theatre's extent (globe only); skipped");
+
+            foreach (Vector2I key in pack.Tiles)
+            {
+                string fileName = $"{key.X}_{key.Y}.water";
+                string tilePath = $"{pack.Directory}/{fileName}";
+                if (pack.ExistingFiles is not null && !pack.ExistingFiles.Contains(fileName))
+                {
+                    GD.PushError($"Water: missing tile {tilePath}");
+                    continue;
+                }
+                int priority = pack.Owned.Contains(key) ? 1 : 0;
+                if (!priorities.TryGetValue(key, out int current) || priority > current)
+                {
+                    priorities[key] = priority;
+                    result._paths[key] = tilePath;
+                    if (pack.Inland.Contains(key))
+                        result._inland.Add(key);
+                    else
+                        result._inland.Remove(key);
+                }
             }
         }
         if (result._paths.Count == 0)

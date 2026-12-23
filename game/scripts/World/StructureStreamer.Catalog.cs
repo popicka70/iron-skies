@@ -132,13 +132,21 @@ public sealed partial class StructureStreamer : Node3D
             return File.ReadAllBytes(global);
         }
 
-        if (!isVirtual || !FileAccess.FileExists(path))
+        if (!isVirtual)
         {
             return null;
         }
 
-        byte[] bytes = FileAccess.GetFileAsBytes(path);
-        return bytes.Length > 0 ? bytes : null;
+        lock (GodotFileReadLock)
+        {
+            if (!FileAccess.FileExists(path))
+            {
+                return null;
+            }
+
+            byte[] bytes = FileAccess.GetFileAsBytes(path);
+            return bytes.Length > 0 ? bytes : null;
+        }
     }
 
     internal StructureObstacleField? TryCreateObstacleField(
