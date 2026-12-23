@@ -150,7 +150,7 @@ public sealed partial class GunnerVisual : Node3D
                 if (binding.Timers[m] > 0.0)
                 {
                     Vec3 pivot = binding.Gunner.MountPivotBody(m);
-                    Vector3 local = new((float)pivot.Y, (float)-pivot.Z, (float)pivot.X);
+                    Vector3 local = new((float)pivot.Y, (float)-pivot.Z, (float)-pivot.X);
                     Vector3 world = shooter * local;
                     _flashes.SetInstanceTransform(index, new Transform3D(
                         Basis.FromScale(Vector3.One * FlashSize), world));

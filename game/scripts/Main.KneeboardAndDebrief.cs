@@ -170,7 +170,7 @@ public partial class Main : Node3D
     {
         if (!_inGameMenu.IsOpen && _mapEditor is not { IsEditing: true })
         {
-            Input.MouseMode = Input.MouseModeEnum.Captured;
+            SyncMouseModeForActiveView();
         }
     }
 

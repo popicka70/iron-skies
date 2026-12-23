@@ -487,8 +487,9 @@ public partial class Main : Node3D
             }
             ITerrainSource collision = geographicCollision ??
                 TheatreCatalog.LoadTerrainFull(theatreId, out _, out _);
-            RiverData collisionRivers = RiverData.Load(
-                "res://assets/water/europe-rivers.json", osmPath, collision);
+            RiverData collisionRivers = collision.HalfExtent == _heightmap.HalfExtent
+                ? riverData
+                : RiverData.Load("res://assets/water/europe-rivers.json", osmPath, collision);
             if (collisionRivers.Lines.Count > 0 || collisionRivers.Waterways is not null)
                 collision = new CarvedTerrain(collision, new RiverCarver(collisionRivers));
             _ground = new AirfieldSurface(CarvedTerrain.GroundSurface(collision, waterMask), resolvedAirfields);

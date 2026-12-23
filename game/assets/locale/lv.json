@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, degviela uz robežas, dodos mājās.",
     "radio.flight.bombs_away": "{0}, bumbas nomestas!",
     "radio.flight.target_destroyed": "{0}, mērķis iznīcināts!",
-
     "input.action.bomb_bay_toggle": "Atvērt/aizvērt bumbu lūku",
     "input.action.bomb_autopilot_toggle": "Bombardēšanas autopilots",
     "input.action.bomb_auto_release_toggle": "Automātiskā nomešana",
@@ -738,43 +737,36 @@
     "hud.assist.on": "IESLĒGTS",
     "hud.assist.off": "IZSLĒGTS",
     "hud.assist.airborne_only": "AUTOPILOTS: TIKAI LIDOJUMĀ",
-
     "bombing.bay.closed": "LŪKA CIET",
     "bombing.bay.opening": "ATVERAS",
     "bombing.bay.open": "LŪKA VAĻĀ",
     "bombing.bay.closing": "AIZVERAS",
     "bombing.bay.none": "NAV LŪKAS",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "DROŠĪBĀ",
     "bombing.fuze.instant": "TŪLĪT.",
     "bombing.fuze.short_delay": "0.12s AIZK.",
     "bombing.fuze.low_level": "ZEMS 4.5s",
     "bombing.fuze.skip": "ATLĒKŠ. 8.0s",
-
     "bombing.mode.single": "VIENA",
     "bombing.mode.pairs": "PĀROS",
     "bombing.mode.train": "SĒRIJA",
     "bombing.mode.salvo": "ZALVE",
-
     "bombing.group.all": "VISAS",
     "bombing.group.internal": "LŪKA",
     "bombing.group.external": "ĀRĒJ.",
-
     "bombing.ap.off": "AP IZSL.",
     "bombing.ap.level": "LĪMENĪ",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilots",
     "bombing.station.bombardier": "Bombardētājs",
     "bombing.station.eyepiece": "Tēmekļa okulārs",
     "bombing.station.bombbay": "Bumbu telpa",
     "bombing.station.solid_nose_note": "Slēgts deguns — tēmē pilots",
     "bombing.station.opaque_chin_note": "Optiskais skats (lūkas izgriezums būs)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "LŪKAS BLOĶĒŠ.",
     "bombing.hud.pullout_warn": "IZVELC!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "AUGST {0} m",
     "bombing.hud.wind_fmt": "VĒJŠ {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "NAV RISINĀJUMA"
+    "bombing.hud.solution_invalid": "NAV RISINĀJUMA",
+    "input.action.gunner_station": "Pārslēgt šāvēja posteni",
+    "input.action.gunner_next_mount": "Nākamais šāvēja tornis",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "KORPUSA BLOĶĒTĀJS",
+    "gunner.hud.crew_wounded": "IEVAINOTS",
+    "gunner.hud.crew_killed": "KRITIS",
+    "gunner.hud.controls_hint": "LMB Uguns · RMB Tālummaiņa · Ritenis Tornis · F7 Iziet",
+    "gunner.hud.no_gunners": "NAV AIZSARDZĪBAS ŠĀVĒJU",
+    "bombing.ui.drop": "NOMEST",
+    "bombing.ui.reset": "ATIESTATĪT",
+    "bombing.ui.exit": "IZIET",
+    "bombing.ui.target_locked": "MĒRĶIS"
   }
 }

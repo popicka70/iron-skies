@@ -25,6 +25,7 @@ related_adrs:
   - "0026"
   - "0040"
   - "0042"
+  - "0044"
 related_specs:
   - "0015"
   - "0029"
@@ -51,6 +52,7 @@ related_specs:
   - "0074"
   - "0075"
   - "0088"
+  - "0089"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -77,6 +79,7 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 - **Ground photorealism Milestone B2 (ADR-0025 / spec 0045):** `TerrainGroundMaskCache` maintains a zero-alloc `7×7` sliding `Texture2DArray` of `512×512` mipmapped `RGBA8` masks (`TerrainWorld` + `StructureStreamer` worker rasterization); `terrain_common.gdshaderinc` expands to 10 detail slices (`8_urban_residential`, `9_urban_industrial`), suppresses Sentinel-2 modern white-roof ghosts while guarding `local_weight` runways, grounds buildings with `gm.r` contact-AO cradles, softens road verges (`gm.b` + slice 7), applies permeability-aware rain wetness/puddles (matte open meadows with sparse flat-hollow storm puddles vs wet paved yards/roads), and applies `10,240 m` periodic `64×160 m` Voronoi parcel rational-rotated (`0°`, `90°`, `±36.87°`) arable furrows (`3608×2030` London `High` sideways `gpu50 = 6.69 ms`, `p99 = 7.88 ms`, `143.0 fps`, `gc0/1/2 = 1/0/0`).
 - **Ground photorealism Milestone C1 (ADR-0025 / spec 0046):** `Airfield.cs` reuses `TerrainWorld`'s cached 10-slice `ground_detail` arrays (`TerrainWorld.ApplyGroundDetailOverlay`) so `airfield.gdshader` matches outer shoulder turf micro-detail and keeps wet grass shoulders matte; `structure_common.gdshaderinc` adds patina, flat-roof skylight/seam ribs (`< 1.8 km`), and pitched ridge accents (`0` `discard`/Early-Z); `river.gdshader` adds Beer-Lambert depth absorption, patchy reed/silt banks, and dual-lobe glint; `precipitation.gdshader` softens sky-matched rain streaks; `ground_clutter.gdshader` adds meadow/straw patch variety and matte wet grass (`3608×2030` London `High` sideways `gpu50 = 6.72 ms`, `p99 = 7.89 ms`, `143.3 fps`, `gc0/1/2 = 1/0/0`).
 - **Ground photorealism Milestone C2 (ADR-0025 / spec 0047):** `terrain_common.gdshaderinc` treats coarse `30–120 m` Sentinel-2 farmland (`idx0 <= 2` or open un-forested `idx0 == 3`) as regional `macro_tint` beneath periodic `10,240 m` wavy staggered cadastral strip fields (`32×320 m` blocks with `80 m` lane warp, zero loops) with crisp `5.5 m` ditch seams (`<= 7.5 km`, skipped in cities); `AirfieldOrthoPackCatalog` + `AirfieldOrthoPack` + `tools/build_airfield_ortho.py` (`ign-bdortho`/`nrw-dop`/`s2gm`, `EPSG:32630` warp + radiometric tone calibration, strict non-NC/SA licence gate) drive both `AirfieldStreamer` and `TerrainWorld`'s 4 km `airfield_ortho_tex` overlay with Sentinel-2 tone matching (`gen_export_presets.py` includes `airfield-ortho-1944/` in full builds; `3608×2030` London `High` sideways `gpu50 = 6.72 ms`, `p99 = 7.91 ms`, `142.2 fps`, `gc0/1/2 = 1/0/0`).
+- **Startup load-time architecture ([ADR-0044](../adr/0044-startup-load-time-architecture.md) / [spec 0089](../specs/0089-startup-load-time-optimization.md)):** Continental startup (`europe-1944` London `65.5 → 12.32 s` `--globe`, `41.3 → 11.62 s` flat; `normandy-1944` `8.8 → 6.33 s`) must keep full-theatre scans off `CarvedTerrain` / `WaterwayData` (unwrap both `CarvedTerrain` and `MountainPatchManager` to uncarved `GeodeticTerrain.Mid`/`Coarse` with `includeInset30: false` for `WaterMaskLoader.CreateSeaDiscardTexture`, L2 structure blocks, `RiverNetwork`, and macro air seeding), run immediate spawn `StructureStreamer` decode + geometry + chunked `Globe.ProjectMesh` + surface byte encoding in `Parallel.For` with deterministic main-thread `MeshAddSurface` commits (and pre-allocated `_zeroBytes`/`_zeroVertexBytes`/`_zeroAttributeBytes` in `InitSurfaceLayout()`), defer interactive outer L2 blocks (`> 10.5 km`) and distant airfields (`> 10 km`) to async workers, warm only initial Tier-0 (`<= 25 km`, max `4`) air-traffic visuals synchronously while preloading `<= 65 km` via `ResourceLoader.LoadThreadedRequest`, share one `CompactStructureCatalog` and `RiverData`/`WaterwayData` across render and collision, and build continental obstacle landmarks (`StructureObstacleField.Landmarks.cs`) and distant dam hydrology (`> 80 km`) lazily.
 
 ## Owner Feedback & Lessons Learned
 

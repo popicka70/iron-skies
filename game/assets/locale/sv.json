@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, lågt bränsle, vänder hem.",
     "radio.flight.bombs_away": "{0}, bomber fällda!",
     "radio.flight.target_destroyed": "{0}, mål förstört!",
-
     "input.action.bomb_bay_toggle": "Öppna/stäng bombrum",
     "input.action.bomb_autopilot_toggle": "Bombautopilot till/från",
     "input.action.bomb_auto_release_toggle": "Automatisk fällning",
@@ -738,43 +737,36 @@
     "hud.assist.on": "PÅ",
     "hud.assist.off": "AV",
     "hud.assist.airborne_only": "AUTOPILOT: ENDAST I LUFTEN",
-
     "bombing.bay.closed": "BOMBRUM STÄNGT",
     "bombing.bay.opening": "ÖPPNAR",
     "bombing.bay.open": "BOMBRUM ÖPPET",
     "bombing.bay.closing": "STÄNGER",
     "bombing.bay.none": "INGET RUM",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "SÄKRAD",
     "bombing.fuze.instant": "ÖGONBL.",
     "bombing.fuze.short_delay": "0.12s FÖRDR.",
     "bombing.fuze.low_level": "LÅGHÖJD 4.5s",
     "bombing.fuze.skip": "STUDS 8.0s",
-
     "bombing.mode.single": "ENKEL",
     "bombing.mode.pairs": "PAR",
     "bombing.mode.train": "SERIE",
     "bombing.mode.salvo": "SALVA",
-
     "bombing.group.all": "ALLA",
     "bombing.group.internal": "RUM",
     "bombing.group.external": "YTTRE",
-
     "bombing.ap.off": "AP AV",
     "bombing.ap.level": "PLAN",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilot",
     "bombing.station.bombardier": "Bombfällare",
     "bombing.station.eyepiece": "Siktesokular",
     "bombing.station.bombbay": "Bombrum",
     "bombing.station.solid_nose_note": "Hel nos — pilotsiktad",
     "bombing.station.opaque_chin_note": "Optisk vy (utskärning återstår)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "LUCKLÅS",
     "bombing.hud.pullout_warn": "DRA UPP!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "HÖJD {0} m",
     "bombing.hud.wind_fmt": "VIND {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "INGEN LÖSNING"
+    "bombing.hud.solution_invalid": "INGEN LÖSNING",
+    "input.action.gunner_station": "Växla skyttestation",
+    "input.action.gunner_next_mount": "Nästa skyttetorn",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "SKROVSPÄRR",
+    "gunner.hud.crew_wounded": "SÅRAD",
+    "gunner.hud.crew_killed": "STUPAD",
+    "gunner.hud.controls_hint": "LMB Eld · RMB Zoom · Hjul Torn · F7 Avsluta",
+    "gunner.hud.no_gunners": "INGA FÖRSVARSSKYTTAR",
+    "bombing.ui.drop": "FÄLL",
+    "bombing.ui.reset": "NOLLSTÄLL",
+    "bombing.ui.exit": "AVSLUTA",
+    "bombing.ui.target_locked": "MÅL LÅST"
   }
 }

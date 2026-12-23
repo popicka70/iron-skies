@@ -125,7 +125,6 @@ public sealed partial class StructureStreamer : Node3D
 
     private CompactStructureCatalog _cellCatalog = CompactStructureCatalog.Empty;
     private CompactStructureCatalog _blockCatalog = CompactStructureCatalog.Empty;
-    private CompactStructureCatalog? _obstacleCellCatalog;
     private List<StructureObstacleField.PreloadedRegion>? _preloadedObstacleRegions;
     private Region[] _regions = Array.Empty<Region>();
     private readonly Dictionary<long, Node3D> _buildNodes = new();
@@ -301,6 +300,7 @@ public sealed partial class StructureStreamer : Node3D
     public bool Build(ITerrainSource map)
     {
         _map = map;
+        _blockMap = CreateBlockHeightSource(map);
         _waterways = (map as CarvedTerrain)?.Waterways;
         StructureWorldBounds? bounds = map.HalfExtent < 1_000_000.0
             ? new StructureWorldBounds(
@@ -423,9 +423,16 @@ public sealed partial class StructureStreamer : Node3D
 
         // Merge catalogs by key into reference-free flat arrays so ~1.17M cell/block entries
         // add zero GC reference graph pressure while preserving per-key region order (spec 0010 P7).
-        var cellBuilder = new CompactStructureCatalog.Builder(isBlock: false);
-        var blockBuilder = new CompactStructureCatalog.Builder(isBlock: true);
-        var obstacleCellBuilder = new CompactStructureCatalog.Builder(isBlock: false);
+        // Cell catalog uses StructureObstacleField.MakeKey(x, y) so it is shared directly with
+        // StructureObstacleField without a second 1.08M-entry sort (ADR-0044).
+        int estCells = 0, estBlocks = 0;
+        for (int i = 0; i < _regions.Length; i++)
+        {
+            estCells += _regions[i].Manifest.Cells.Count;
+            estBlocks += _regions[i].Manifest.Blocks.Count;
+        }
+        var cellBuilder = new CompactStructureCatalog.Builder(isBlock: false, capacity: estCells);
+        var blockBuilder = new CompactStructureCatalog.Builder(isBlock: true, capacity: estBlocks);
         var preloadedObstacleRegions = new List<StructureObstacleField.PreloadedRegion>(_regions.Length);
         for (int regionIndex = 0; regionIndex < _regions.Length; regionIndex++)
         {
@@ -442,8 +449,7 @@ public sealed partial class StructureStreamer : Node3D
             });
             foreach (Entry entry in region.Manifest.Cells)
             {
-                cellBuilder.Add(Key(Kind.Cell, entry.X, entry.Y), entry.X, entry.Y, (ushort)regionIndex, entry.File);
-                obstacleCellBuilder.Add(
+                cellBuilder.Add(
                     StructureObstacleField.MakeKey(entry.X, entry.Y),
                     entry.X,
                     entry.Y,
@@ -469,7 +475,6 @@ public sealed partial class StructureStreamer : Node3D
 
         _cellCatalog = cellBuilder.Build();
         _blockCatalog = blockBuilder.Build();
-        _obstacleCellCatalog = obstacleCellBuilder.Build();
         _preloadedObstacleRegions = preloadedObstacleRegions;
         _cellCatalog.ForEachSharedKey((_, entries) => WarnConflictingSharedKey(_regions, entries, "cell"));
         _blockCatalog.ForEachSharedKey((_, entries) => WarnConflictingSharedKey(_regions, entries, "block"));
@@ -641,7 +646,8 @@ public sealed partial class StructureStreamer : Node3D
     /// <paramref name="immediate"/> everything in range is loaded and finished
     /// synchronously (spawn, snapshots); otherwise work streams across frames.
     /// </summary>
-    public void SetFocus(double east, double north, bool immediate = false)
+    public void SetFocus(double east, double north, bool immediate = false,
+        double immediateBlockRadius = double.PositiveInfinity)
     {
         if (!_enabled)
         {
@@ -654,10 +660,11 @@ public sealed partial class StructureStreamer : Node3D
             return;
         }
 
-        ApplyFocus(east, north, immediate);
+        ApplyFocus(east, north, immediate, immediateBlockRadius);
     }
 
-    private void ApplyFocus(double east, double north, bool immediate)
+    private void ApplyFocus(double east, double north, bool immediate,
+        double immediateBlockRadius = double.PositiveInfinity)
     {
         _focusEast = east;
         _focusNorth = north;
@@ -672,29 +679,25 @@ public sealed partial class StructureStreamer : Node3D
         Collect(Kind.Cell, _cellCatalog, _cellSize, EffectiveCellLoadRadius, _wantedScratch);
         Collect(Kind.Block, _blockCatalog, _blockSize, EffectiveBlockLoadRadius, _wantedScratch);
         _wantedScratch.Sort((a, b) => a.Distance.CompareTo(b.Distance));
-        foreach ((_, Request request, long key) in _wantedScratch)
+        List<(Request Request, long Key)>? immediateBatch = immediate
+            ? new List<(Request Request, long Key)>(_wantedScratch.Count)
+            : null;
+        foreach ((double distance, Request request, long key) in _wantedScratch)
         {
-            if (immediate)
+            if (immediate && (request.Kind == Kind.Cell || distance <= immediateBlockRadius))
             {
-                Decoded decoded = Decode(request);
-                var job = StartJob(decoded, key);
-                if (job is not null)
-                {
-                    while (!StepJob(job, double.MaxValue))
-                    {
-                    }
-                }
-                else
-                {
-                    ReturnDecodedBuffers(decoded);
-                }
-
+                immediateBatch!.Add((request, key));
                 continue;
             }
 
             _requested.TryGetValue(key, out int pending);
             _requested[key] = pending + 1;
             _requests.Add(request);
+        }
+
+        if (immediateBatch is { Count: > 0 })
+        {
+            BuildImmediateParallel(immediateBatch);
         }
 
         UpdateShadows();

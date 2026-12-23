@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, karburant minimal, kthehem në shtëpi.",
     "radio.flight.bombs_away": "{0}, bombat u lëshuan!",
     "radio.flight.target_destroyed": "{0}, objektivi u shkatërrua!",
-
     "input.action.bomb_bay_toggle": "Hap/mbyll dyert e bombave",
     "input.action.bomb_autopilot_toggle": "Autopiloti i bombardimit",
     "input.action.bomb_auto_release_toggle": "Lëshimi automatik",
@@ -738,43 +737,36 @@
     "hud.assist.on": "NDEZUR",
     "hud.assist.off": "FIKUR",
     "hud.assist.airborne_only": "AUTOPILOTI: VETËM NË FLUTURIM",
-
     "bombing.bay.closed": "NDARJA E MBYLLUR",
     "bombing.bay.opening": "DUKE HAPUR",
     "bombing.bay.open": "NDARJA E HAPUR",
     "bombing.bay.closing": "DUKE MBYLLUR",
     "bombing.bay.none": "PA NDARJE",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "I SIGURT",
     "bombing.fuze.instant": "MENJËH.",
     "bombing.fuze.short_delay": "0.12s VON.",
     "bombing.fuze.low_level": "ULËT 4.5s",
     "bombing.fuze.skip": "KËRCIM 8.0s",
-
     "bombing.mode.single": "NJË NGA NJË",
     "bombing.mode.pairs": "ÇIFTE",
     "bombing.mode.train": "SERI",
     "bombing.mode.salvo": "BATARE",
-
     "bombing.group.all": "TË GJITHA",
     "bombing.group.internal": "BRENDA",
     "bombing.group.external": "JASHTË",
-
     "bombing.ap.off": "AP FIKUR",
     "bombing.ap.level": "NIVEL",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilot",
     "bombing.station.bombardier": "Bombardier",
     "bombing.station.eyepiece": "Okulari i shënjuesit",
     "bombing.station.bombbay": "Ndarja e bombave",
     "bombing.station.solid_nose_note": "Hundë e plotë — shënjestron piloti",
     "bombing.station.opaque_chin_note": "Pamje optike (prerja e kapakut mungon)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "BLLOKIM DYERSH",
     "bombing.hud.pullout_warn": "NGRIHU!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "LART {0} m",
     "bombing.hud.wind_fmt": "ERË {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "PA ZGJIDHJE"
+    "bombing.hud.solution_invalid": "PA ZGJIDHJE",
+    "input.action.gunner_station": "Ndrysho postin e mitralierit",
+    "input.action.gunner_next_mount": "Kulla tjetër e mitralierit",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "BLOKIM TRUPI",
+    "gunner.hud.crew_wounded": "I PLAGOSUR",
+    "gunner.hud.crew_killed": "I VRARË",
+    "gunner.hud.controls_hint": "LMB Zjarr · RMB Zmadhim · Rrota Kulla · F7 Dil",
+    "gunner.hud.no_gunners": "NUK KA MITRALIERË MBROJTËS",
+    "bombing.ui.drop": "LËSHO",
+    "bombing.ui.reset": "RIVENDOS",
+    "bombing.ui.exit": "DIL",
+    "bombing.ui.target_locked": "SHËNJESTËR"
   }
 }

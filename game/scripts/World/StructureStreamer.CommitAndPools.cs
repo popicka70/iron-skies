@@ -203,6 +203,82 @@ public sealed partial class StructureStreamer : Node3D
         double opaqueCenterEast, double opaqueCenterNorth, float opaqueHalfDiagMeters,
         PaletteSet? opaquePalette, OpaqueMaterialKind opaqueKind)
     {
+        if (job.PrebuiltSurfaces is { } prebuiltMap
+            && prebuiltMap.TryGetValue(vertices, out ImmediateSurfaceData[]? prebuilt))
+        {
+            List<Action> prebuiltSteps = job.CommitSteps!;
+            for (int s = 0; s < prebuilt.Length; s++)
+            {
+                ImmediateSurfaceData surf = prebuilt[s];
+                string surfaceName = s == 0 ? name : $"{name}_{s}";
+                int count = surf.VertexCount;
+                job.GeometryInstances++;
+                if (network)
+                {
+                    job.TrianglesNetwork += count / 3;
+                }
+                else
+                {
+                    job.TrianglesBaked += count / 3;
+                }
+
+                job.Bytes += count * 44L;
+                prebuiltSteps.Add(() =>
+                {
+                    var mesh = new ArrayMesh();
+                    var surface = new Godot.Collections.Dictionary
+                    {
+                        { "primitive", (long)RenderingServer.PrimitiveType.Triangles },
+                        { "format", (long)_surfaceFormat },
+                        { "vertex_data", surf.VertexBytes },
+                        { "attribute_data", surf.AttributeBytes },
+                        { "vertex_count", count },
+                        { "aabb", surf.Bounds },
+                    };
+                    RenderingServer.MeshAddSurface(mesh.GetRid(), surface);
+                    mesh.CustomAabb = surf.Bounds;
+                    bool startOpaque = opaqueKind != OpaqueMaterialKind.None
+                        && IsNodeStrictlyOpaque(visibilityGroup, opaqueCenterEast, opaqueCenterNorth,
+                            opaqueHalfDiagMeters, _currentAgl);
+                    Material effectiveMaterial = startOpaque
+                        ? (ResolveMaterial(opaquePalette, opaqueKind, opaque: true) ?? material)
+                        : material;
+                    var instance = new MeshInstance3D
+                    {
+                        Name = surfaceName,
+                        Layers = job.Decoded.Request.Kind == Kind.Block ? BlockLayer : VisualLayer,
+                        Mesh = mesh,
+                        MaterialOverride = effectiveMaterial,
+                        CastShadow = shadows
+                            ? GeometryInstance3D.ShadowCastingSetting.On
+                            : GeometryInstance3D.ShadowCastingSetting.Off,
+                        GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+                        VisibilityRangeBegin = rangeBegin,
+                        VisibilityRangeEnd = rangeEnd,
+                        VisibilityRangeEndMargin = 200.0f,
+                        Visible = true,
+                    };
+                    instance.SetInstanceShaderParameter("fade", fade);
+                    if (!network && job.Decoded.Request.Kind == Kind.Block)
+                    {
+                        instance.SetInstanceShaderParameter("merged_block", true);
+                        job.BlockMeshInstances?.Add(instance);
+                    }
+                    if (!network && job.Decoded.Request.Kind == Kind.Cell && job.ExtrudedInstances is not null)
+                    {
+                        job.ExtrudedInstances.Add(instance);
+                    }
+                    job.TrackedGeometries.Add(new TrackedGeometry(
+                        instance, visibilityGroup, rangeSizeMeters, beginHalfDiagMeters,
+                        opaqueCenterEast, opaqueCenterNorth, opaqueHalfDiagMeters,
+                        opaquePalette, opaqueKind, startOpaque));
+                    job.Node!.AddChild(instance);
+                });
+            }
+
+            return;
+        }
+
         int surfaceIndex = 0;
         for (int surfaceStart = 0; surfaceStart < vertices.Count;
              surfaceStart += MaxVerticesPerSurface)
@@ -354,6 +430,19 @@ public sealed partial class StructureStreamer : Node3D
             GD.PushError($"Structures: unexpected surface layout (vertex {_vertexStride}, "
                          + $"attribute {_attributeStride}, colour {_colourOffset}, "
                          + $"uv {_uvOffset}, uv2 {_uv2Offset}); geometry may be corrupted");
+        }
+
+        // Pre-allocate the shared zero-upload and slice staging buffers before
+        // CompactHeapForFlight() so the first async streamed cell never pays a
+        // 1.92 MiB LOH allocation in flight when immediate spawn uses PrebuiltSurfaces.
+        int maxStride = Math.Max(_vertexStride, _attributeStride);
+        if (maxStride > 0)
+        {
+            _zeroBytes ??= new byte[MaxVerticesPerSurface * maxStride];
+            _zeroVertexBytes ??= new byte[MaxVerticesPerSurface * _vertexStride];
+            _zeroAttributeBytes ??= new byte[MaxVerticesPerSurface * _attributeStride];
+            ReturnBuffer(new byte[MaxVerticesPerUpload * _vertexStride]);
+            ReturnBuffer(new byte[MaxVerticesPerUpload * _attributeStride]);
         }
     }
 
@@ -872,6 +961,7 @@ public sealed partial class StructureStreamer : Node3D
 
     private void ReturnJobBuffers(Job job, bool retainExtrudedAttrs)
     {
+        job.PrebuiltSurfaces = null;
         ReturnDecodedWaterArrays(job.Decoded);
         if (job.Decoded.GroundMaskMips is { } gmJobMips)
         {

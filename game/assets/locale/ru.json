@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, топливо на исходе, иду домой.",
     "radio.flight.bombs_away": "{0}, бомбы пошли!",
     "radio.flight.target_destroyed": "{0}, цель уничтожена!",
-
     "input.action.bomb_bay_toggle": "Открыть/закрыть бомболюк",
     "input.action.bomb_autopilot_toggle": "Автопилот бомбометания",
     "input.action.bomb_auto_release_toggle": "Автоматический сброс",
@@ -738,43 +737,36 @@
     "hud.assist.on": "ВКЛ",
     "hud.assist.off": "ВЫКЛ",
     "hud.assist.airborne_only": "АВТОПИЛОТ: ТОЛЬКО В ПОЛЁТЕ",
-
     "bombing.bay.closed": "ЛЮК ЗАКРЫТ",
     "bombing.bay.opening": "ЛЮК ОТКРЫВ.",
     "bombing.bay.open": "ЛЮК ОТКРЫТ",
     "bombing.bay.closing": "ЛЮК ЗАКРЫВ.",
     "bombing.bay.none": "БЕЗ ЛЮКА",
-
     "bombing.fuze.auto": "АВТО",
     "bombing.fuze.safe": "БЕЗОПАС.",
     "bombing.fuze.instant": "МГНОВ.",
     "bombing.fuze.short_delay": "0.12с ЗАД.",
     "bombing.fuze.low_level": "НИЗК. 4.5с",
     "bombing.fuze.skip": "РИКОШ. 8.0с",
-
     "bombing.mode.single": "ОДИН.",
     "bombing.mode.pairs": "ПАРАМИ",
     "bombing.mode.train": "СЕРИЯ",
     "bombing.mode.salvo": "ЗАЛП",
-
     "bombing.group.all": "ВСЕ",
     "bombing.group.internal": "ЛЮК",
     "bombing.group.external": "ВНЕШН.",
-
     "bombing.ap.off": "АП ВЫКЛ",
     "bombing.ap.level": "ГОРИЗ.",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Пилот",
     "bombing.station.bombardier": "Бомбардир",
     "bombing.station.eyepiece": "Окуляр прицела",
     "bombing.station.bombbay": "Бомболюк",
     "bombing.station.solid_nose_note": "Сплошной нос — прицел пилота",
     "bombing.station.opaque_chin_note": "Оптический вид (вырез люка позже)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "БЛОКИРОВКА ЛЮКА",
     "bombing.hud.pullout_warn": "ВЫВОДИ!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} с",
     "bombing.hud.target_alt_fmt": "ВЫС {0} м",
     "bombing.hud.wind_fmt": "ВЕТЕР {0} м/с · {1}°",
-    "bombing.hud.solution_invalid": "НЕТ РЕШЕНИЯ"
+    "bombing.hud.solution_invalid": "НЕТ РЕШЕНИЯ",
+    "input.action.gunner_station": "Переключить пост стрелка",
+    "input.action.gunner_next_mount": "Следующая турель стрелка",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "БЛОКИРОВКА ПЛАНЕРА",
+    "gunner.hud.crew_wounded": "РАНЕН",
+    "gunner.hud.crew_killed": "ПОГИБ",
+    "gunner.hud.controls_hint": "ЛКМ Огонь · ПКМ Зум · Колесо Пост · F7 Выход",
+    "gunner.hud.no_gunners": "НЕТ ОБОРОНИТЕЛЬНЫХ СТРЕЛКОВ",
+    "bombing.ui.drop": "СБРОС",
+    "bombing.ui.reset": "СБРОСИТЬ",
+    "bombing.ui.exit": "ВЫХОД",
+    "bombing.ui.target_locked": "ЦЕЛЬ"
   }
 }

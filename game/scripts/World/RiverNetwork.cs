@@ -21,6 +21,28 @@ public sealed partial class RiverNetwork : Node3D
             return;
         }
 
+        ITerrainSource uncarved = map;
+        while (true)
+        {
+            if (uncarved is CarvedTerrain carved)
+            {
+                uncarved = carved.UncarvedBase;
+                continue;
+            }
+
+            if (uncarved is MountainPatchManager patches)
+            {
+                uncarved = patches.BaseSource;
+                continue;
+            }
+
+            break;
+        }
+
+        Func<double, double, double> sampleHeight = uncarved is GeodeticTerrain geo
+            ? (e, n) => geo.HeightAt(e, n, GeodeticTerrain.Coarse, includeInset30: false)
+            : map.HeightAt;
+
         var vertices = new List<Vector3>();
         var normals = new List<Vector3>();
         var uvs = new List<Vector2>();
@@ -75,7 +97,7 @@ public sealed partial class RiverNetwork : Node3D
                 void AddSegment(double start, double end)
                 {
                     double t = (start + end) / 2;
-                    double height = map.HeightAt(p0.X + t * de, p0.Y + t * dn);
+                    double height = sampleHeight(p0.X + t * de, p0.Y + t * dn);
                     if (!double.IsFinite(height))
                         return;
                     float y = (float)height + 1.2f;

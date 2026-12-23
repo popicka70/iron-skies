@@ -399,6 +399,7 @@ public partial class Main : Node3D
                     CameraMode.Track => "Target Track",
                     CameraMode.BombBay => "Bomb Bay",
                     CameraMode.Bombardier => "Bombardier",
+                    CameraMode.Gunner => "Gunner",
                     _ => "Top",
                 })
                 .Append("   C cockpit/chase  F1-F4 cam  F5 top  RMB look  wheel zoom  Home reset  H HUD  F9 eng  F10 graphs  F11 debug")
@@ -659,6 +660,7 @@ public partial class Main : Node3D
         _cinemaCameraBadge.AddThemeStyleboxOverride("normal", cinemaBadgeStyle);
         layer.AddChild(_cinemaCameraBadge);
         BuildBombingHud(layer);
+        BuildGunnerHud();
     }
 
     private void ApplyHudAccessibilityStyle()

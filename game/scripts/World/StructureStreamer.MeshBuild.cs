@@ -303,6 +303,7 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
+        ITerrainSource heightMap = HeightSourceFor(job.Decoded.Request.Kind);
         float c = MathF.Cos(record.Yaw), s = MathF.Sin(record.Yaw);
         double hl = record.Length * 0.5, hw = record.Width * 0.5;
         double minGround = double.MaxValue, maxGround = double.MinValue;
@@ -310,7 +311,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             double dl = (k & 1) == 0 ? -hl : hl;
             double dw = (k & 2) == 0 ? -hw : hw;
-            double h = _map.HeightAt(east + dl * c - dw * s, north + dl * s + dw * c);
+            double h = heightMap.HeightAt(east + dl * c - dw * s, north + dl * s + dw * c);
             minGround = Math.Min(minGround, h);
             maxGround = Math.Max(maxGround, h);
         }
@@ -424,11 +425,12 @@ public sealed partial class StructureStreamer : Node3D
             return;
         }
 
+        ITerrainSource heightMap = HeightSourceFor(kind);
         int step = Math.Max(1, outer / 24);
         double minGround = double.MaxValue, maxGround = double.MinValue;
         for (int i = 0; i < outer; i += step)
         {
-            double h = _map.HeightAt(originEast + mesh.Points[i * 2],
+            double h = heightMap.HeightAt(originEast + mesh.Points[i * 2],
                 originNorth + mesh.Points[i * 2 + 1]);
             minGround = Math.Min(minGround, h);
             maxGround = Math.Max(maxGround, h);
@@ -443,13 +445,15 @@ public sealed partial class StructureStreamer : Node3D
         // palette lookup as instanced and extruded buildings rather than one flat block row.
         Color colour = PaletteColour(palette, mesh.Archetype, mesh.Variant, mesh.Id);
         ExtrudedRoofBuilder.BuildResult extrudedRoofResult = default;
+        List<ExtrudedRoofBuilder.RoofVertex>? extrudedRoofScratch = null;
         if (kind == Kind.Cell)
         {
-            _extrudedRoofScratch.Clear();
+            extrudedRoofScratch = GetExtrudedRoofScratch();
+            extrudedRoofScratch.Clear();
             BuildingKitProfile cellKit = palette.Kit;
             extrudedRoofResult = ExtrudedRoofBuilder.BuildRoof(
                 mesh, originEast, originNorth, centreEast, centreNorth,
-                topY, bodyTop, in cellKit, _extrudedRoofScratch);
+                topY, bodyTop, in cellKit, extrudedRoofScratch);
             if (!extrudedRoofResult.UsedPitchedRoof)
             {
                 // Flat industrial/commercial roofs use slate, dark slate or zinc/tar deck colours;
@@ -608,19 +612,19 @@ public sealed partial class StructureStreamer : Node3D
 
         // Roof: pitched inset-ridge or parapeted deck for 2 km cell meshes (ADR-0043);
         // flat triangulation for far 8 km L2 merged blocks.
-        if (kind == Kind.Cell && _extrudedRoofScratch.Count >= 3)
+        if (kind == Kind.Cell && extrudedRoofScratch is { Count: >= 3 })
         {
             WriteFurnitureForRecord(job, furnitureParentKey, skipRecord: false,
                 originEast, originNorth, centreEast, centreNorth, topY, colour, scorchF);
-            for (int i = 0; i < _extrudedRoofScratch.Count; i++)
+            for (int i = 0; i < extrudedRoofScratch.Count; i++)
             {
-                ExtrudedRoofBuilder.RoofVertex rv = _extrudedRoofScratch[i];
+                ExtrudedRoofBuilder.RoofVertex rv = extrudedRoofScratch[i];
                 float vCoord = rv.IsRoofSurface
                     ? MathF.Max(rv.V, bodyTop + 0.06f)
                     : MathF.Min(rv.V, bodyTop - 0.08f);
                 EmitVertex(new Vector3(rv.X, rv.Y, rv.Z), new Vector2(rv.U, vCoord));
             }
-            _extrudedRoofScratch.Clear();
+            extrudedRoofScratch.Clear();
         }
         else
         {

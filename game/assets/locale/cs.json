@@ -35,7 +35,6 @@
     "menu.quit": "Ukončit",
     "menu.dedicated_hint": "Dedikovaný server: iron-skies --headless --server --port 7777",
     "menu.back": "Zpět",
-
     "loading.heading": "NAČÍTÁNÍ",
     "loading.building_world": "Sestavování terénu, staveb a letadel",
     "loading.returning_menu": "Návrat do hlavního menu",
@@ -60,7 +59,6 @@
     "loading.tip.3": "Energie je život: měňte výšku za rychlost, nikdy neztrácejte obojí naráz.",
     "loading.tip.4": "Krátké dávky zblízka šetří střelivo a mají větší účinek.",
     "loading.tip.5": "Při dlouhém stoupání sledujte teplotu motoru.",
-
     "mp.hosting_title": "Zakládání hry",
     "mp.hosting_starting": "Spouštění serveru na portu {0}",
     "mp.hosting_joining": "Připojování k vašemu serveru na portu {0}",
@@ -72,7 +70,6 @@
     "mp.waiting_for_spawn": "Připojeno; čekání na nasazení...",
     "mp.password_prefix": "[HESLO] ",
     "mp.server_list_entry": "{0}{1}   {2}/{3}   {4}:{5}",
-
     "single.title": "HRA PRO JEDNOHO HRÁČE",
     "single.aircraft": "Letadlo",
     "single.loadout": "Výzbroj",
@@ -148,7 +145,6 @@
     "single.fly_scenario_globe": "Letět: {0} (Glóbus)",
     "single.unavailable": "Nedostupné",
     "single.summary": "{0}  ·  Výzbroj: {1}  ·  Počasí: {2}  ·  Čas: {3}  ·  Bojiště: {4}",
-
     "weather.preset.calm": "Klidné",
     "weather.preset.breezy": "Větrno",
     "weather.preset.gusty": "Nárazový vítr",
@@ -198,11 +194,9 @@
     "weather.map.dry": "Sucho",
     "weather.map.clouds_short": "Obl.",
     "weather.map.thunder": "Bouřka",
-
     "theatre.europe-1944": "Evropa — 4 000 km (základní)",
     "theatre.france-northwest-1944": "Severozápadní Francie — 400 km",
     "theatre.normandy-1944": "Normandie — 40 km detail",
-
     "missions.title": "MISE",
     "missions.builder_title": "MISE A EDITOR",
     "missions.campaign_summary": "Kampaň: {0} / {1} splněno  ·  Celkové skóre: {2}",
@@ -276,7 +270,6 @@
     "missions.title.hunt": "Volný lov",
     "missions.title.strike": "Úder",
     "missions.title.duel": "Souboj",
-
     "settings.title": "NASTAVENÍ",
     "settings.pause_title": "NASTAVENÍ A PŘÍSTUPNOST",
     "settings.master_volume": "Celková hlasitost",
@@ -394,12 +387,10 @@
     "settings.hotas.calibrating_live": "Osa {0}: {1}   rozsah {2} … {3} — po dokončení Zastavit",
     "settings.reset_defaults": "Obnovit výchozí",
     "settings.defaults_restored": "Výchozí hodnoty obnoveny",
-
     "accessibility.color_vision.default": "Výchozí",
     "accessibility.color_vision.deuteranopia": "Deuteranopie (červeno-zelená)",
     "accessibility.color_vision.protanopia": "Protanopie (oslabení červené)",
     "accessibility.color_vision.tritanopia": "Tritanopie (modro-žlutá)",
-
     "pause.title_single": "POZASTAVENO",
     "pause.title_multiplayer": "HERNÍ MENU",
     "pause.subtitle_single": "Simulace pozastavena",
@@ -420,7 +411,6 @@
     "pause.confirm_exit": "Ukončit hru?",
     "pause.yes": "Ano",
     "pause.no": "Ne",
-
     "hud.key_legend_sp": "W/S plyn  B brzda  SPACE palba  C kam  [ \\\\ ] FOV  PTM rozhl  PgUp/Dn sed  F klap  G podv  K/L chl  I/O směs  U komp  E/A/R trim ,/.  Z rst  X ext  T/Y podv  ↑/↓ výšk  ←/→ křid  A/D směr  H HUD  F9/F10",
     "hud.key_legend_mp": "W/S plyn  Space palba  [ \\\\ ] FOV  F klap  G podv  B brzda  I/O směs  E/A/R trim ,/.  Z rst  X ext  T/Y podv  H HUD  F9/F10",
     "hud.banner.mission_failed": "MISE SELHALA — R PRO OPAKOVÁNÍ",
@@ -443,7 +433,6 @@
     "hud.head_tracking_paused": "SLEDOVÁNÍ HLAVY POZASTAVENO",
     "hud.head_tracking_resumed": "SLEDOVÁNÍ HLAVY AKTIVNÍ",
     "hud.head_tracking_recentered": "SLEDOVÁNÍ HLAVY VYCENTROVÁNO",
-
     "caption.fire": "POŽÁR",
     "caption.stall": "PÁD",
     "caption.engine_overheat": "PŘEHŘÁTÍ MOTORU",
@@ -452,7 +441,6 @@
     "caption.gear_transit": "CHOD PODVOZKU",
     "caption.wep_boost": "NOUZOVÝ VÝKON WEP",
     "caption.flaps": "KLAPKY",
-
     "debrief.header_stamp": "OPERACE PERUTĚ · 1944",
     "debrief.title": "POLETOVÝ ROZBOR LETU",
     "debrief.aircraft_line": "LETADLO: {0}",
@@ -490,7 +478,6 @@
     "debrief.outcome.airframe_lost": "ZTRÁTA LETOUNU",
     "debrief.close": "Zavřít",
     "debrief.hint": "[TAB] nebo [ESC] pro zavření",
-
     "gallery.title": "GALERIE LETADEL",
     "gallery.aircraft_section": "LETADLA ({0})",
     "gallery.views_section": "POHLEDY",
@@ -537,7 +524,6 @@
     "gallery.hint.cockpit": "FOV kokpitu: {0}° — Pravé tlačítko rozhlížení, kolečko zoom, V exteriér, T světlo",
     "gallery.hint.exterior": "Vzdálenost: {0} m — Pravé tlačítko otáčení, kolečko zoom, V kokpit, Mezerník demo",
     "gallery.saved": "Uloženo: {0}",
-
     "input.not_bound": "Nepřiřazeno",
     "input.disconnected": "(odpojeno)",
     "input.device_fmt": "Zařízení {0}",
@@ -598,7 +584,6 @@
     "input.action.look_down": "Pohled dolů",
     "input.action.look_center": "Vycentrovat pohled v kokpitu",
     "input.action.head_track_toggle": "Přepnout sledování hlavy",
-
     "map_editor.title": "EDITOR MAPY",
     "map_editor.tool.place": "Umístit [1]",
     "map_editor.tool.remove": "Odstranit [2]",
@@ -634,7 +619,6 @@
     "map_editor.brush.scorch": "Spáleniště",
     "map_editor.brush.crater": "Kráter",
     "map_editor.brush.grass": "Tráva",
-
     "kneeboard.wind_calm": "BEZVĚTŘÍ",
     "kneeboard.calm": "KLID",
     "kneeboard.footer_hint": "[M] MAPA  [-/+] ZOOM",
@@ -642,7 +626,6 @@
     "kneeboard.legend.bnd": "NEP",
     "kneeboard.legend.bmb": "BMB",
     "kneeboard.legend.tgt": "CÍL",
-
     "country.albania": "Albánie",
     "country.algeria": "Alžírsko",
     "country.austria": "Rakousko",
@@ -689,7 +672,6 @@
     "country.tunisia": "Tunisko",
     "country.ukraine": "Ukrajina",
     "country.united_kingdom": "Spojené království",
-
     "radio.channel.tower": "Věž",
     "radio.channel.approach": "Přiblížení",
     "radio.channel.gci": "Řízení",
@@ -702,7 +684,6 @@
     "radio.speaker.wingman": "Číslo",
     "radio.speaker.bomber_lead": "Velitel bombardérů",
     "radio.speaker.pilot": "Pilot",
-
     "atc.tower.cleared_takeoff": "{0}, povoluji vzlet, dráha {1}, vítr {2}.",
     "atc.tower.hold_short": "{0}, vyčkejte před dráhou {1}.",
     "atc.tower.line_up_wait": "{0}, vstupte na dráhu {1} a vyčkejte.",
@@ -720,7 +701,6 @@
     "atc.pilot.going_around": "{0}, opakuji přiblížení.",
     "atc.pilot.mayday": "Mayday, Mayday, Mayday! {0}, poloha {1}, hlásím nouzovou situaci!",
     "atc.pilot.bailing_out": "{0}, vyskakuji! Vyskakuji!",
-
     "radio.gci.bandits_bearing": "Bandité! {0} letounů, azimut {1}°, vzdálenost {2} km.",
     "radio.gci.bombers_inbound": "Nepřátelské bombardéry! {0} letounů, azimut {1}°, výška {2} m.",
     "radio.flight.tally_ho": "Mám je! Kontakt na {0}!",
@@ -735,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, minimum paliva, letím domů.",
     "radio.flight.bombs_away": "{0}, bomby shozeny!",
     "radio.flight.target_destroyed": "{0}, cíl zničen!",
-
     "input.action.bomb_bay_toggle": "Otevřít/zavřít pumovnici",
     "input.action.bomb_autopilot_toggle": "Zapnout/vypnout bombovací autopilot",
     "input.action.bomb_auto_release_toggle": "Automatické shazování",
@@ -758,43 +737,36 @@
     "hud.assist.on": "ZAPNUTO",
     "hud.assist.off": "VYPNUTO",
     "hud.assist.airborne_only": "AUTOPILOT: POUZE ZA LETU",
-
     "bombing.bay.closed": "PUMOVNICE ZAVŘ.",
     "bombing.bay.opening": "OTEVÍRÁNÍ",
     "bombing.bay.open": "PUMOVNICE OTEVŘ.",
     "bombing.bay.closing": "ZAVÍRÁNÍ",
     "bombing.bay.none": "BEZ PUMOVN.",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "ZAJIŠT.",
     "bombing.fuze.instant": "OKAMŽITÝ",
     "bombing.fuze.short_delay": "0.12s ZPOŽD.",
     "bombing.fuze.low_level": "NÍZKÝ 4.5s",
     "bombing.fuze.skip": "ODRAZ 8.0s",
-
     "bombing.mode.single": "JEDNOTL.",
     "bombing.mode.pairs": "DVOJICE",
     "bombing.mode.train": "SÉRIE",
     "bombing.mode.salvo": "SALVA",
-
     "bombing.group.all": "VŠE",
     "bombing.group.internal": "PUMOVN.",
     "bombing.group.external": "VNĚJŠÍ",
-
     "bombing.ap.off": "AP VYP",
     "bombing.ap.level": "ROVINA",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilot",
     "bombing.station.bombardier": "Bombometčík",
     "bombing.station.eyepiece": "Okulár zaměřovače",
     "bombing.station.bombbay": "Pumovnice",
     "bombing.station.solid_nose_note": "Plná příď — míří pilot",
     "bombing.station.opaque_chin_note": "Optický průhled (výřez přídě/poklopu čeká)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "BLOKACE PUMOVN.",
     "bombing.hud.pullout_warn": "VYBÍREJ!",
@@ -807,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "VÝŠ {0} m",
     "bombing.hud.wind_fmt": "VÍTR {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "BEZ ŘEŠENÍ"
+    "bombing.hud.solution_invalid": "BEZ ŘEŠENÍ",
+    "input.action.gunner_station": "Přepnout stanoviště střelce",
+    "input.action.gunner_next_mount": "Další střelecká věž",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "BLOKACE DRAKU",
+    "gunner.hud.crew_wounded": "ZRANĚN",
+    "gunner.hud.crew_killed": "MRTVÝ",
+    "gunner.hud.controls_hint": "LMB Palba · RMB Zoom · Kolečko Věž · F7 Zpět",
+    "gunner.hud.no_gunners": "ŽÁDNÍ OBRANNÍ STŘELCI",
+    "bombing.ui.drop": "SHOZ",
+    "bombing.ui.reset": "RESET",
+    "bombing.ui.exit": "ZAVŘÍT",
+    "bombing.ui.target_locked": "CÍL"
   }
 }

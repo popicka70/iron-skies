@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, carburante al minimo, torno alla base.",
     "radio.flight.bombs_away": "{0}, bombe sganciate!",
     "radio.flight.target_destroyed": "{0}, bersaglio distrutto!",
-
     "input.action.bomb_bay_toggle": "Apri/chiudi stiva bombe",
     "input.action.bomb_autopilot_toggle": "Pilota automatico bombardamento",
     "input.action.bomb_auto_release_toggle": "Sgancio automatico",
@@ -738,43 +737,36 @@
     "hud.assist.on": "ATTIVO",
     "hud.assist.off": "DISATTIVO",
     "hud.assist.airborne_only": "AUTOPILOTA: SOLO IN VOLO",
-
     "bombing.bay.closed": "STIVA CHIUSA",
     "bombing.bay.opening": "APERTURA",
     "bombing.bay.open": "STIVA APERTA",
     "bombing.bay.closing": "CHIUSURA",
     "bombing.bay.none": "NO STIVA",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "SICURA",
     "bombing.fuze.instant": "ISTANT.",
     "bombing.fuze.short_delay": "0.12s RIT.",
     "bombing.fuze.low_level": "BASSA 4.5s",
     "bombing.fuze.skip": "RIMB. 8.0s",
-
     "bombing.mode.single": "SINGOLA",
     "bombing.mode.pairs": "COPPIE",
     "bombing.mode.train": "SERIE",
     "bombing.mode.salvo": "SALVA",
-
     "bombing.group.all": "TUTTE",
     "bombing.group.internal": "STIVA",
     "bombing.group.external": "EST.",
-
     "bombing.ap.off": "PA OFF",
     "bombing.ap.level": "LIVELLO",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Pilota",
     "bombing.station.bombardier": "Puntatore",
     "bombing.station.eyepiece": "Oculare traguardo",
     "bombing.station.bombbay": "Stiva bombe",
     "bombing.station.solid_nose_note": "Muso pieno — mira pilota",
     "bombing.station.opaque_chin_note": "Vista ottica (apertura inferiore prevista)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "BLOCCO STIVA",
     "bombing.hud.pullout_warn": "RICHIAMA!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "QUOTA {0} m",
     "bombing.hud.wind_fmt": "VENTO {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "NO SOLUZIONE"
+    "bombing.hud.solution_invalid": "NO SOLUZIONE",
+    "input.action.gunner_station": "Attiva postazione mitragliere",
+    "input.action.gunner_next_mount": "Torretta successiva",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "BLOCCO CELLULA",
+    "gunner.hud.crew_wounded": "FERITO",
+    "gunner.hud.crew_killed": "CADUTO",
+    "gunner.hud.controls_hint": "LMB Fuoco · RMB Zoom · Rotella Torretta · F7 Esci",
+    "gunner.hud.no_gunners": "NESSUN MITRAGLIERE DIFENSIVO",
+    "bombing.ui.drop": "SGANCIA",
+    "bombing.ui.reset": "RESET",
+    "bombing.ui.exit": "ESCI",
+    "bombing.ui.target_locked": "BERSAGLIO"
   }
 }

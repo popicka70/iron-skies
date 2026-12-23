@@ -65,6 +65,8 @@ public enum FlightAction
     BombsightRateUp,
     AutopilotToggle,
     RudderAssistToggle,
+    GunnerStation,
+    GunnerNextMount,
 }
 
 [Flags]
@@ -143,6 +145,9 @@ public static class FlightInput
         // Spec 0069 flight aids: one free key, plain and shifted.
         [FlightAction.AutopilotToggle] = Key.F6,
         [FlightAction.RudderAssistToggle] = Key.F6,
+        // Spec 0090 mouse-controlled defensive gunners: F7 / Shift+F7 (free function key).
+        [FlightAction.GunnerStation] = Key.F7,
+        [FlightAction.GunnerNextMount] = Key.F7,
     };
 
     private static readonly Dictionary<FlightAction, Key> Keys = new();
@@ -167,6 +172,7 @@ public static class FlightInput
         [FlightAction.BombsightRateDown] = FlightModifiers.Shift,
         [FlightAction.BombsightRateUp] = FlightModifiers.Shift,
         [FlightAction.RudderAssistToggle] = FlightModifiers.Shift,
+        [FlightAction.GunnerNextMount] = FlightModifiers.Shift,
     };
 
     static FlightInput()
@@ -424,6 +430,8 @@ public static class FlightInput
         FlightAction.BombsightRateUp => "input.action.bombsight_rate_up",
         FlightAction.AutopilotToggle => "input.action.autopilot_toggle",
         FlightAction.RudderAssistToggle => "input.action.rudder_assist_toggle",
+        FlightAction.GunnerStation => "input.action.gunner_station",
+        FlightAction.GunnerNextMount => "input.action.gunner_next_mount",
         _ => string.Empty,
     };
 
@@ -495,6 +503,8 @@ public static class FlightInput
             FlightAction.BombsightRateUp => "Bombsight rate up",
             FlightAction.AutopilotToggle => "Toggle level autopilot",
             FlightAction.RudderAssistToggle => "Toggle rudder assistance",
+            FlightAction.GunnerStation => "Toggle gunner station",
+            FlightAction.GunnerNextMount => "Next gunner turret",
             _ => action.ToString(),
         };
     }

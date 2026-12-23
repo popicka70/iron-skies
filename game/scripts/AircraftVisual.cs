@@ -623,12 +623,11 @@ public sealed partial class AircraftVisual : Node3D
     public void SetDebrisWorld(IGroundSurface ground, World.RenderOrigin origin)
     {
         _debrisOrigin = origin;
-        if (!ReferenceEquals(_debrisGround, ground))
-        {
-            _debrisGround = ground;
-            _debrisGroundHeight = p => ground.HeightAt(p.X, p.Y);
-        }
+        _debrisGround = ground;
+        _debrisGroundHeight ??= DebrisGroundHeight; // a lambda over "ground" would allocate on every call
     }
+
+    private double DebrisGroundHeight(IronSkies.FlightModel.Math.Vec3 p) => _debrisGround!.HeightAt(p.X, p.Y);
 
     /// <summary>Updates per-wheel ground contact shadows against the terrain/airfield surface.</summary>
     public void UpdateGroundContact(

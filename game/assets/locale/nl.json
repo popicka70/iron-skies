@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, brandstof op reserve, terug naar huis.",
     "radio.flight.bombs_away": "{0}, bommen los!",
     "radio.flight.target_destroyed": "{0}, doel vernietigd!",
-
     "input.action.bomb_bay_toggle": "Bommenluik openen/sluiten",
     "input.action.bomb_autopilot_toggle": "Bombardeer-autopiloot",
     "input.action.bomb_auto_release_toggle": "Automatische afworp",
@@ -738,43 +737,36 @@
     "hud.assist.on": "AAN",
     "hud.assist.off": "UIT",
     "hud.assist.airborne_only": "AUTOMATISCHE PILOOT: ALLEEN IN DE LUCHT",
-
     "bombing.bay.closed": "LUIK DICHT",
     "bombing.bay.opening": "OPENT",
     "bombing.bay.open": "LUIK OPEN",
     "bombing.bay.closing": "SLUIT",
     "bombing.bay.none": "GEEN LUIK",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "VEILIG",
     "bombing.fuze.instant": "DIRECT",
     "bombing.fuze.short_delay": "0.12s VERTR.",
     "bombing.fuze.low_level": "LAAG 4.5s",
     "bombing.fuze.skip": "STUIT 8.0s",
-
     "bombing.mode.single": "ENKEL",
     "bombing.mode.pairs": "PAAR",
     "bombing.mode.train": "REEKS",
     "bombing.mode.salvo": "SALVO",
-
     "bombing.group.all": "ALLES",
     "bombing.group.internal": "LUIK",
     "bombing.group.external": "BUITEN",
-
     "bombing.ap.off": "AP UIT",
     "bombing.ap.level": "HORIZ.",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Piloot",
     "bombing.station.bombardier": "Bommenrichter",
     "bombing.station.eyepiece": "Oculair bommenrichter",
     "bombing.station.bombbay": "Bommenruim",
     "bombing.station.solid_nose_note": "Dichte neus — piloot richt",
     "bombing.station.opaque_chin_note": "Optische blik (kin-/luikuitsparing volgt)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "LUIKBLOKKADE",
     "bombing.hud.pullout_warn": "OPTREKKEN!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "HOOGTE {0} m",
     "bombing.hud.wind_fmt": "WIND {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "GEEN OPLOSSING"
+    "bombing.hud.solution_invalid": "GEEN OPLOSSING",
+    "input.action.gunner_station": "Schutterpost wisselen",
+    "input.action.gunner_next_mount": "Volgende geschutskoepel",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "ROMPBEVEILIGING",
+    "gunner.hud.crew_wounded": "GEWOND",
+    "gunner.hud.crew_killed": "GESNEUVELD",
+    "gunner.hud.controls_hint": "LMB Vuur · RMB Zoom · Wiel Koepel · F7 Sluit",
+    "gunner.hud.no_gunners": "GEEN VERDEDIGINGSSCHUTTERS",
+    "bombing.ui.drop": "AFWORP",
+    "bombing.ui.reset": "RESET",
+    "bombing.ui.exit": "SLUIT",
+    "bombing.ui.target_locked": "DOEL"
   }
 }

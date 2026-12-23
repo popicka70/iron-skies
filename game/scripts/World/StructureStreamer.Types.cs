@@ -514,7 +514,16 @@ public sealed partial class StructureStreamer : Node3D
         public Vector4 CommitFade;
         public float CommitRangeEnd;
         public HashSet<ulong>? BridgeIds;
+        public Dictionary<List<Vector3>, ImmediateSurfaceData[]>? PrebuiltSurfaces;
         public readonly List<TrackedGeometry> TrackedGeometries = new();
+    }
+
+    private sealed class ImmediateSurfaceData
+    {
+        public required int VertexCount { get; init; }
+        public required Aabb Bounds { get; init; }
+        public required byte[] VertexBytes { get; init; }
+        public required byte[] AttributeBytes { get; init; }
     }
 
     private sealed class Resident

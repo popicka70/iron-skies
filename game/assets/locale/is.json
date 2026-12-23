@@ -715,7 +715,6 @@
     "radio.flight.bingo_fuel": "{0}, lítið eldsneyti, sný heim.",
     "radio.flight.bombs_away": "{0}, sprengjum sleppt!",
     "radio.flight.target_destroyed": "{0}, skotmarki eytt!",
-
     "input.action.bomb_bay_toggle": "Opna/loka sprengjurými",
     "input.action.bomb_autopilot_toggle": "Sjálfstýring sprengjuflugs",
     "input.action.bomb_auto_release_toggle": "Sjálfvirk slepping",
@@ -738,43 +737,36 @@
     "hud.assist.on": "Á",
     "hud.assist.off": "AF",
     "hud.assist.airborne_only": "SJÁLFSTÝRING: AÐEINS Á FLUGI",
-
     "bombing.bay.closed": "RÝMI LOKAÐ",
     "bombing.bay.opening": "OPNAST",
     "bombing.bay.open": "RÝMI OPIÐ",
     "bombing.bay.closing": "LOKAST",
     "bombing.bay.none": "ENGIN RÝMI",
-
     "bombing.fuze.auto": "AUTO",
     "bombing.fuze.safe": "ÖRYGGI",
     "bombing.fuze.instant": "SAMST.",
     "bombing.fuze.short_delay": "0.12s TÖF",
     "bombing.fuze.low_level": "LÁGFLUG 4.5s",
     "bombing.fuze.skip": "SKOPP 8.0s",
-
     "bombing.mode.single": "EIN",
     "bombing.mode.pairs": "PÖR",
     "bombing.mode.train": "RÖÐ",
     "bombing.mode.salvo": "SKOTHRIÐ",
-
     "bombing.group.all": "ALLAR",
     "bombing.group.internal": "RÝMI",
     "bombing.group.external": "YTRI",
-
     "bombing.ap.off": "AP AF",
     "bombing.ap.level": "LÁRÉTT",
     "bombing.ap.c1": "C-1",
     "bombing.ap.k4u": "K 4ü",
     "bombing.ap.patin": "PATIN",
     "bombing.ap.pdi": "PDI",
-
     "bombing.station.pilot": "Flugmaður",
     "bombing.station.bombardier": "Sprengjuvörpumaður",
     "bombing.station.eyepiece": "Augngler sprengjumiðs",
     "bombing.station.bombbay": "Sprengjurými",
     "bombing.station.solid_nose_note": "Heilt nef — flugmaður miðar",
     "bombing.station.opaque_chin_note": "Sjónræn sýn (lúguop væntanlegt)",
-
     "bombing.hud.status_fmt": "{0}  ·  {1}  ·  {2}  ·  {3}  ·  {4}  ·  {5}",
     "bombing.hud.bay_interlock": "RÝMISLÆSING",
     "bombing.hud.pullout_warn": "TOGA UPP!",
@@ -787,6 +779,19 @@
     "bombing.hud.interval_fmt": "{0} s",
     "bombing.hud.target_alt_fmt": "HÆÐ {0} m",
     "bombing.hud.wind_fmt": "VINDUR {0} m/s · {1}°",
-    "bombing.hud.solution_invalid": "ENGIN LAUSN"
+    "bombing.hud.solution_invalid": "ENGIN LAUSN",
+    "input.action.gunner_station": "Skipta um skyttustöð",
+    "input.action.gunner_next_mount": "Næsti byssuturn",
+    "gunner.hud.station_fmt": "{0} ({1}/{2})",
+    "gunner.hud.ammo_fmt": "{0}/{1}",
+    "gunner.hud.interrupter": "SKROKKVARN",
+    "gunner.hud.crew_wounded": "SÆRÐUR",
+    "gunner.hud.crew_killed": "FALLINN",
+    "gunner.hud.controls_hint": "LMB Skot · RMB Aðdráttur · Hjól Turn · F7 Hætta",
+    "gunner.hud.no_gunners": "ENGAR VARNARSKYTTUR",
+    "bombing.ui.drop": "SLEPPA",
+    "bombing.ui.reset": "ENDURSTILLA",
+    "bombing.ui.exit": "HÆTTA",
+    "bombing.ui.target_locked": "SKOTMARK"
   }
 }

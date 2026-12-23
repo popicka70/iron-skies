@@ -106,6 +106,21 @@ public sealed partial class EngineAudio : AudioStreamPlayer
     public bool IsRecording => _wavWriter is not null;
     public bool RecordingCompleted => _wavTargetFrames > 0 && _wavFramesWritten >= _wavTargetFrames;
 
+    /// <summary>Triggers a single defensive machine-gun shot through the showcase soundscape (zero-alloc).</summary>
+    public void TriggerPlayerGunnerShot(string gunName, double projectileMassKg, double stereoPan)
+    {
+        if (_soundscape is null || _headlessSilent)
+        {
+            return;
+        }
+
+        SpitfireAudioMath.GunCalibre calibre = SpitfireAudioMath.ClassifyGunCalibre(0, gunName, projectileMassKg);
+        lock (_synthLock)
+        {
+            _soundscape.TriggerGunShot(calibre, stereoPan);
+        }
+    }
+
     public void Configure(AircraftDefinition aircraft, bool legacy, bool roarOff, bool allowShowcaseSoundscape = true)
     {
         // The worker renders the current synth; stop it before replacing it (respawn in MP).
