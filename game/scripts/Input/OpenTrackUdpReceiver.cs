@@ -9,7 +9,8 @@ using IronSkies.FlightModel.Control;
 namespace IronSkies.Game;
 
 /// <summary>
-/// Lock-free, zero-allocation OpenTrack UDP receiver (<c>127.0.0.1:4242</c> by default).
+/// Lock-free, zero-allocation OpenTrack UDP receiver (<c>0.0.0.0:4242</c> by default,
+/// accepting both local loopback and LAN senders such as OpenTrack on another PC or SmoothTrack).
 /// Reads 48-byte little-endian IEEE-754 <c>double[6]</c> datagrams on a background thread
 /// and publishes every valid sample, stamped with its arrival time, into a lock-free ring
 /// (<see cref="HeadTrackingSampleRing"/>): the game thread drains the packets that arrived since
@@ -67,13 +68,13 @@ public sealed class OpenTrackUdpReceiver : IDisposable
             try
             {
                 sock.ReceiveTimeout = ReceiveTimeoutMs;
-                sock.Bind(new IPEndPoint(IPAddress.Loopback, clampedPort));
+                sock.Bind(new IPEndPoint(IPAddress.Any, clampedPort));
             }
             catch (SocketException ex)
             {
                 sock.Dispose();
                 LastError = ex.Message;
-                GD.PrintErr($"[head-tracking] OpenTrack UDP bind 127.0.0.1:{clampedPort} failed: {ex.Message}");
+                GD.PrintErr($"[head-tracking] OpenTrack UDP bind 0.0.0.0:{clampedPort} failed: {ex.Message}");
                 return;
             }
 
