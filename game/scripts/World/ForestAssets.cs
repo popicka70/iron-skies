@@ -362,10 +362,12 @@ public sealed partial class ForestAssets
             _shadowMaterial.SetShaderParameter(ParamShadowFadeEnd, ForestVisualParams.DefaultShadowCullDistanceMeters);
 
             _trunkMaterial = new ShaderMaterial { Shader = trunkShader };
+            WorldDrawOrder.Set(_trunkMaterial, WorldDrawOrder.Tree);
             _trunkMaterial.SetShaderParameter("fade_start", NearFadeStart);
             _trunkMaterial.SetShaderParameter("fade_end", NearFadeEnd);
 
             _leafMaterial = new ShaderMaterial { Shader = treeShader };
+            WorldDrawOrder.Set(_leafMaterial, WorldDrawOrder.Tree);
             _leafMaterial.SetShaderParameter("albedo_tex", _leafAtlas);
             _leafMaterial.SetShaderParameter("fade_start", NearFadeStart);
             _leafMaterial.SetShaderParameter("fade_end", NearFadeEnd);
@@ -373,6 +375,7 @@ public sealed partial class ForestAssets
             // Near impostor ring (380-2000 m): complements NearLod0 fade-out
             // and hands over smoothly into the Mid ring at 1800-2000 m.
             _nearImpostorMaterial = new ShaderMaterial { Shader = impostorShader };
+            WorldDrawOrder.Set(_nearImpostorMaterial, WorldDrawOrder.Tree);
             _nearImpostorMaterial.SetShaderParameter("albedo_tex", _impostorAtlas);
             _nearImpostorMaterial.SetShaderParameter("fade_in_start", NearFadeStart);
             _nearImpostorMaterial.SetShaderParameter("fade_in_end", NearFadeEnd);
@@ -386,6 +389,7 @@ public sealed partial class ForestAssets
             // Slightly lower alpha scissor + gain compensates for mipmap averaging
             // of dark trunks/edges and the absence of the horizontal top cap at >= 2 km.
             _midImpostorMaterial = new ShaderMaterial { Shader = impostorShader };
+            WorldDrawOrder.Set(_midImpostorMaterial, WorldDrawOrder.Tree);
             _midImpostorMaterial.SetShaderParameter("albedo_tex", _impostorAtlas);
             _midImpostorMaterial.SetShaderParameter("fade_in_start", MidHandoverStart);
             _midImpostorMaterial.SetShaderParameter("fade_in_end", MidHandoverEnd);

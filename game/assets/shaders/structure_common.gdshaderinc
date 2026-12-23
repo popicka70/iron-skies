@@ -73,6 +73,13 @@ const vec3 FACADE_WARM_HI_LIN = vec3(1.0000000, 0.4854355, 0.1056490);
 const vec3 CHAR_COL_LIN = vec3(0.0012553, 0.0010366, 0.0009357);
 const vec3 ASH_COL_LIN = vec3(0.0006666, 0.0005505, 0.0004797);
 
+// Mean roughness (alpha) of the 12 texture slices. Inside one slice it varies by only 0.02 to 0.07,
+// so distant buildings use the mean. NORMAL and ROUGHNESS are calculated twice per frame when SSAO or
+// SSIL is on (depth pre-pass); keep noise and texture samples out of them beyond close range.
+const float SLICE_ROUGHNESS[12] = {0.891, 0.862, 0.835, 0.886, 0.804, 0.727, 0.671, 0.885, 0.596, 0.897, 0.813, 0.884};
+const float ROUGHNESS_DETAIL_START_M = 450.0;
+const float ROUGHNESS_DETAIL_END_M = 700.0;
+
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -159,6 +166,12 @@ void vertex() {
 		scorch = clamp(INSTANCE_CUSTOM.y, 0.0, 1.0);
 		interior_char = clamp(-UV2.x, 0.0, 1.0);
 		block_mask_uv = vec2(0.0);
+#ifdef STRUCTURE_INSTANCE_FADE
+		float camera_m = distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD);
+		if (camera_m > mix(fade.z, fade.w, fract(palette.a * 17.31))) {
+			VERTEX = vec3(0.0);
+		}
+#endif
 	} else {
 		facade = UV;
 		body_top = UV2.x;
@@ -351,7 +364,10 @@ void fragment() {
 		vec2 r_p = mod(world_pos.xz, 1000.0);
 		float patina = value_noise(r_p * 0.025) * 0.55 + value_noise(r_p * 0.095) * 0.45;
 		colour *= mix(0.82, 1.14, patina);
-		roughness = clamp(roughness + (patina - 0.5) * 0.16, 0.30, 0.96);
+		float rough_detail = 1.0 - smoothstep(ROUGHNESS_DETAIL_START_M, ROUGHNESS_DETAIL_END_M, d);
+		if (rough_detail > 0.0) {
+			roughness = clamp(roughness + (patina - 0.5) * 0.16 * rough_detail, 0.30, 0.96);
+		}
 
 		// Explicit 12-slice PBR roof atlas (ADR-0043).
 		float tex_w = struct_textures_enabled > 0.5 ? (1.0 - smoothstep(2200.0, 3500.0, d)) : 0.0;
@@ -368,7 +384,12 @@ void fragment() {
 			vec4 tex_alb = texture(struct_albedo_arr, vec3(roof_uv, float(roof_slice)));
 			vec3 tex_mod = clamp(tex_alb.rgb / 0.80, vec3(0.42), vec3(1.48));
 			colour *= mix(vec3(1.0), tex_mod, tex_w);
-			roughness = mix(roughness, tex_alb.a, tex_w * 0.88);
+			float slice_rough = SLICE_ROUGHNESS[roof_slice];
+			if (rough_detail > 0.0) {
+				slice_rough = mix(slice_rough,
+					texture(struct_albedo_arr, vec3(roof_uv, float(roof_slice))).a, rough_detail);
+			}
+			roughness = mix(roughness, slice_rough, tex_w * 0.88);
 			float nrm_w = 1.0 - smoothstep(850.0, 1450.0, d);
 			if (nrm_w > 0.005) {
 				vec2 t_nrm = texture(struct_normal_arr, vec3(roof_uv, float(roof_slice))).rg * 2.0 - 1.0;
@@ -422,8 +443,10 @@ void fragment() {
 			float ridge_cap = smoothstep(0.86, 0.99, rise_t);
 			colour = mix(colour, colour * 1.16 + vec3(0.014), ridge_cap * 0.45);
 			// Down-slope rain & moss streak variation.
-			float streak = value_noise(vec2(facade.x * 0.42 + seed * 9.1, facade.y * 0.11));
-			colour *= mix(1.0, 0.82 + 0.28 * streak, (1.0 - smoothstep(900.0, 1800.0, d)) * 0.52);
+			if (d < 1800.0) {
+				float streak = value_noise(vec2(facade.x * 0.42 + seed * 9.1, facade.y * 0.11));
+				colour *= mix(1.0, 0.82 + 0.28 * streak, (1.0 - smoothstep(900.0, 1800.0, d)) * 0.52);
+			}
 		}
 	} else {
 		colour = wall_colors[wall_index];
@@ -443,7 +466,12 @@ void fragment() {
 			vec4 tex_alb = texture(struct_albedo_arr, vec3(wall_uv, float(wall_slice)));
 			vec3 tex_mod = clamp(tex_alb.rgb / 0.80, vec3(0.45), vec3(1.45));
 			colour *= mix(vec3(1.0), tex_mod, tex_w);
-			roughness = mix(roughness, tex_alb.a, tex_w * 0.88);
+			float slice_rough = SLICE_ROUGHNESS[wall_slice];
+			if (d < ROUGHNESS_DETAIL_END_M) {
+				slice_rough = mix(texture(struct_albedo_arr, vec3(wall_uv, float(wall_slice))).a, slice_rough,
+					smoothstep(ROUGHNESS_DETAIL_START_M, ROUGHNESS_DETAIL_END_M, d));
+			}
+			roughness = mix(roughness, slice_rough, tex_w * 0.88);
 			if (nrm_w > 0.005) {
 				vec2 t_nrm = texture(struct_normal_arr, vec3(wall_uv, float(wall_slice))).rg * 2.0 - 1.0;
 				vec3 n_pert = (t_w_wall * t_nrm.x + b_w_wall * t_nrm.y) * (0.48 * nrm_w);
@@ -658,8 +686,10 @@ void fragment() {
 			}
 		}
 		// Ground contact damp/dirt skirt (0..2.8 m) and crisp eave overhang shadow line under body_top.
-		float base_dirt = 0.82 + 0.36 * value_noise(vec2(facade.x * 0.35, seed * 19.0));
-		colour *= mix(0.62 * base_dirt, 1.0, smoothstep(0.0, 2.8, y));
+		if (y < 2.8) {
+			float base_dirt = 0.82 + 0.36 * value_noise(vec2(facade.x * 0.35, seed * 19.0));
+			colour *= mix(0.62 * base_dirt, 1.0, smoothstep(0.0, 2.8, y));
+		}
 		float eave_shadow_depth = mix(0.76, 0.62, clamp(kit_facade_params2.z * 2.0, 0.0, 1.0));
 		colour *= mix(1.0, eave_shadow_depth, smoothstep(body_top - 1.15, body_top, y) * step(y, body_top + 0.02));
 	}
