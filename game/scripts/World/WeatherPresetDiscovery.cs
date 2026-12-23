@@ -135,7 +135,8 @@ public static class WeatherPresetDiscovery
     {
         if (preset.Regions.Count == 0)
         {
-            if (preset.SurfaceWindSpeedMs <= 0.0
+            if (preset.Profile is null
+                && preset.SurfaceWindSpeedMs <= 0.0
                 && preset.SurfaceTurbulence <= 0.0
                 && preset.TurbulenceFloor <= 0.0)
             {
@@ -149,7 +150,7 @@ public static class WeatherPresetDiscovery
                 : WeatherPreset.WindAltitudeAgl(
                     sim.State.AltitudeMeters,
                     ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
-            Vec3 wind = preset.WindAt(agl);
+            Vec3 wind = preset.WindAt(agl, globe?.PositionMsl.Height ?? sim.State.AltitudeMeters);
             sim.WindVelocityEnu = globe is not null
                 ? globe.TrueEnuToLocal(wind)
                 : wind;

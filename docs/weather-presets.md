@@ -57,7 +57,7 @@ At startup (and whenever returning to the Launcher menu), `WeatherPresetDiscover
 
 A `.json` file can define either **a single preset** (with `"name"` at the JSON root, recommended for drop-in files) or **a multi-preset manifest** (`"version"` + `"presets": [ ... ]`). Property names are **case-insensitive**. Schema `version` may be `1`, `2` or `3` (optional on single-preset files; a file without it may use every field). Version 3 adds cloud types, layer shape and a vertical profile. A file that declares version 1 or 2 loads as before, and version 3 fields in it are ignored with a warning.
 
-> **Version 3 is data only for now.** The game reads and checks the new fields, but the picture, the wind and the network do not use them yet ([spec 0082](specs/0082-weather-data-and-shared-cloud-field.md), steps 7 to 12). One exception: a storm type sets `isStormCell`, which works today.
+> **What version 3 changes today.** The profile sets wind and temperature above the ground; near the ground the surface wind rules, and both meet at `gradientHeightM`. Cloud types act in the shared cloud model, but the picture does not show the types yet ([spec 0082](specs/0082-weather-data-and-shared-cloud-field.md), steps 7 to 12). One exception: a storm type sets `isStormCell`, which works today.
 
 ### Preset Root Fields
 

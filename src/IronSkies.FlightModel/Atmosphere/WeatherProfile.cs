@@ -99,6 +99,64 @@ public sealed class WeatherProfile
             _wind[upper - 1] + (_wind[upper] - _wind[upper - 1]) * t);
     }
 
+    /// <summary>
+    /// Wind of a place with a profile. The surface wind of the preset rules at the ground, the profile
+    /// above the gradient height, with a smooth change between them; so high terrain keeps its calm
+    /// air near the ground.
+    /// </summary>
+    internal Vec3 BlendWind(Vec3 surfaceWind, double altitudeAglM, double altitudeMslM, double gradientHeightM)
+    {
+        double t = gradientHeightM > 0.0 ? DeterministicMath.Clamp(altitudeAglM / gradientHeightM, 0.0, 1.0) : 1.0;
+        t = t * t * (3.0 - 2.0 * t);
+        return surfaceWind + (SampleAt(altitudeMslM).WindVelocityEnu - surfaceWind) * t;
+    }
+
+    /// <summary>
+    /// Lowest height where the temperature falls to 0 °C; 0 when it freezes at the first level. Above
+    /// the last level it is extended with the standard lapse rate.
+    /// </summary>
+    public double FreezingLevelMslM
+    {
+        get
+        {
+            if (_levels[0].TemperatureC <= 0.0)
+            {
+                return 0.0;
+            }
+
+            for (int i = 1; i < _levels.Length; i++)
+            {
+                WeatherProfileLevel a = _levels[i - 1], b = _levels[i];
+                if (b.TemperatureC <= 0.0)
+                {
+                    return a.HeightMslM
+                        + (b.HeightMslM - a.HeightMslM) * a.TemperatureC / (a.TemperatureC - b.TemperatureC);
+                }
+            }
+
+            return _levels[^1].HeightMslM + _levels[^1].TemperatureC / WeatherRegion.StandardLapseRateCPerM;
+        }
+    }
+
+    /// <summary>The same temperature and humidity with one wind at all heights given by a function.</summary>
+    public WeatherProfile WithWind(Func<double, Vec3> windAt)
+    {
+        var levels = new WeatherProfileLevel[_levels.Length];
+        for (int i = 0; i < levels.Length; i++)
+        {
+            Vec3 wind = windAt(_levels[i].HeightMslM);
+            levels[i] = _levels[i] with
+            {
+                WindSpeedMs = wind.Length,
+                WindDirectionDeg = wind.Length > 0.0
+                    ? WeatherRegion.NormalizeDirection(DeterministicMath.Atan2(-wind.X, -wind.Y) / DeterministicMath.DegToRad)
+                    : 0.0,
+            };
+        }
+
+        return new WeatherProfile(levels);
+    }
+
     private WeatherProfileSample At(int index) =>
         new(_levels[index].TemperatureC, _levels[index].HumidityPercent, _wind[index]);
 

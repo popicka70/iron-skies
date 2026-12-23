@@ -20,6 +20,7 @@ public sealed partial class NetworkClient : Node
 
     /// <summary>Raised when the server's full regional weather-map preset + session seed arrive (spec 0024 Phase 2).</summary>
     public event Action<NetWeatherMap>? WeatherMapReceived;
+    public event Action<byte>? WeatherVersionMismatch;
 
     /// <summary>Server-owned defensive-gun fire event (spec 0011 S2b goal 4), for the tracer/flash.</summary>
     public event Action<NetGunnerFire>? GunnerFireReceived;
@@ -101,6 +102,7 @@ public sealed partial class NetworkClient : Node
     {
         Connected = false;
         Joined = false;
+        _authFailed = true; // The caller shows the reason; do not report a wrong password over it.
         Multiplayer.MultiplayerPeer?.Close();
     }
 
@@ -294,7 +296,11 @@ public sealed partial class NetworkClient : Node
                 WeatherReceived?.Invoke(weather);
                 break;
 
-            case NetProtocol.TypeWeatherMap when NetProtocol.TryDecodeWeatherMap(
+            case NetProtocol.TypeWeatherMap when WeatherNetProtocol.IsOtherVersion(packet, out byte weatherVersion):
+                WeatherVersionMismatch?.Invoke(weatherVersion);
+                break;
+
+            case NetProtocol.TypeWeatherMap when WeatherNetProtocol.TryDecode(
                 packet, out NetWeatherMap weatherMap):
                 WeatherMapReceived?.Invoke(weatherMap);
                 break;

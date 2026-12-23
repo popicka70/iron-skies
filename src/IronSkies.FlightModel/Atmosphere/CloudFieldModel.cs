@@ -135,7 +135,7 @@ public sealed partial class CloudFieldModel
             ToUnit(r.LatDeg, r.LonDeg, out _unitX[i], out _unitY[i], out _unitZ[i]);
             _cosOuter[i] = DeterministicMath.Cos(r.OuterRadiusKm / RegionalWeatherMap.EarthRadiusKm);
             AddSource(i, [.. r.CloudLayers], r.PrecipitationIntensity, r.ThunderstormActivity,
-                h => r.Profile is { } p ? p.SampleAt(h).WindVelocityEnu : r.WindAt(h));
+                h => r.WindAt(h, h));
         }
 
         CloudLayerSpec[] baseline = [.. preset.CloudLayers];
@@ -147,7 +147,7 @@ public sealed partial class CloudFieldModel
         }
 
         AddSource(n, baseline, preset.PrecipitationIntensity, preset.ThunderstormActivity,
-            h => preset.Profile is { } p ? p.SampleAt(h).WindVelocityEnu : preset.WindAt(h));
+            h => preset.WindAt(h, h));
         foreach ((int slot, CloudType type, double baseM, double topM) in FrontLayers)
         {
             _patterns[_frontPattern + slot] = CreatePattern(

@@ -285,7 +285,7 @@ public sealed class WeatherRegion
     internal CloudLayerSpec HighCloud { get; }
 
     public double EffectiveFreezingLevelMslM =>
-        FreezingLevelMslM ?? DeriveFreezingLevelMslM(SurfaceTemperatureOffsetC);
+        FreezingLevelMslM ?? Profile?.FreezingLevelMslM ?? DeriveFreezingLevelMslM(SurfaceTemperatureOffsetC);
 
     public Vec3 WindAt(double altitudeAglMeters) =>
         EvaluateWindAt(
@@ -294,6 +294,12 @@ public sealed class WeatherRegion
             ShearExponent,
             GradientHeightM,
             altitudeAglMeters);
+
+    /// <summary>Wind at a height, from the profile where the region has one.</summary>
+    public Vec3 WindAt(double altitudeAglMeters, double altitudeMslMeters) =>
+        Profile is { } profile
+            ? profile.BlendWind(WindAt(altitudeAglMeters), altitudeAglMeters, altitudeMslMeters, GradientHeightM)
+            : WindAt(altitudeAglMeters);
 
     public double TurbulenceAt(double altitudeAglMeters) =>
         EvaluateTurbulenceAt(
@@ -334,7 +340,7 @@ public sealed class WeatherRegion
         return normalized < 0.0 ? normalized + 360.0 : normalized;
     }
 
-    internal static Vec3 EvaluateWindAt(
+    public static Vec3 EvaluateWindAt(
         double surfaceWindSpeedMs,
         double surfaceWindDirectionDeg,
         double shearExponent,

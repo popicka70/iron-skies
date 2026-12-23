@@ -150,7 +150,8 @@ public sealed class WeatherPreset
             ExplicitPrecipitationKind,
             PrecipitationIntensity,
             ThunderstormActivity,
-            regions);
+            regions,
+            profile: Profile);
     }
 
     public string Name { get; }
@@ -215,7 +216,8 @@ public sealed class WeatherPreset
     public double? FreezingLevelMslM { get; }
 
     public double EffectiveFreezingLevelMslM =>
-        FreezingLevelMslM ?? WeatherRegion.DeriveFreezingLevelMslM(SurfaceTemperatureOffsetC);
+        FreezingLevelMslM ?? Profile?.FreezingLevelMslM
+        ?? WeatherRegion.DeriveFreezingLevelMslM(SurfaceTemperatureOffsetC);
 
     public IReadOnlyList<CloudLayerSpec> CloudLayers => RegionalMap.BaselineCloudLayers;
 
@@ -262,6 +264,12 @@ public sealed class WeatherPreset
             ShearExponent,
             GradientHeightM,
             altitudeAglMeters);
+
+    /// <summary>Wind at a height, from <see cref="Profile"/> where the preset has one.</summary>
+    public Vec3 WindAt(double altitudeAglMeters, double altitudeMslMeters) =>
+        Profile is { } profile
+            ? profile.BlendWind(WindAt(altitudeAglMeters), altitudeAglMeters, altitudeMslMeters, GradientHeightM)
+            : WindAt(altitudeAglMeters);
 
     /// <summary>
     /// Turbulence intensity (0 … 1) at the given height above ground level: the surface

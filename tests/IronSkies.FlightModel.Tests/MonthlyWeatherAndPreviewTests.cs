@@ -162,8 +162,8 @@ public sealed class MonthlyWeatherAndPreviewTests
         WeatherPreset monthly = result.Library.Resolve("06-normandy-overlord-front");
         const ulong seed = 0x19440606AABBCCDDUL;
 
-        byte[] wire = NetProtocol.EncodeWeatherMap(monthly, seed);
-        Assert.True(NetProtocol.TryDecodeWeatherMap(wire, out NetWeatherMap decoded));
+        byte[] wire = WeatherNetProtocol.Encode(monthly, seed);
+        Assert.True(WeatherNetProtocol.TryDecode(wire, out NetWeatherMap decoded));
         WeatherPreset rebuilt = decoded.ToPreset();
 
         Assert.Equal(monthly.Name, rebuilt.Name);

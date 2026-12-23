@@ -49,6 +49,12 @@ public sealed class ReplayData
 
     public GlobeReplayFrame? Globe { get; init; }
     public GlobeReplayInput[]? GlobeInputs { get; init; }
+
+    /// <summary>
+    /// Weather message (<see cref="Net.WeatherNetProtocol"/>) with preset, seed and version. The flight
+    /// starts at weather time 0. Null in recordings from before version 7.
+    /// </summary>
+    public byte[]? Weather { get; init; }
 }
 
 /// <summary>Binary replay codec. Little-endian, one versioned stream.</summary>
@@ -61,6 +67,8 @@ public static class ReplayCodec
     private const byte Version4 = 4;
     private const byte Version5 = 5;
     private const byte Version6 = 6;
+    private const byte Version7 = 7;
+    private const int MaxWeatherBytes = 1024 * 1024;
     private const int GlobeControlsSize = 12 * sizeof(double) + 4 + 4 * sizeof(double);
 
     public static byte[] Encode(ReplayData replay)
@@ -86,8 +94,9 @@ public static class ReplayCodec
             }
         }
 
-        byte version = hasBrakes
-            ? Version6
+        byte version = replay.Weather is not null
+            ? Version7
+            : hasBrakes ? Version6
             : replay.Globe is not null ? Version5 : hasEngines ? Version4 : Version3;
 
         using var stream = new MemoryStream();
@@ -98,7 +107,12 @@ public static class ReplayCodec
         writer.Write(replay.Dt);
         writer.Write(replay.InitialHealth);
         WriteState(writer, replay.InitialState);
-        if (version == Version6)
+        if (version == Version7)
+        {
+            writer.Write(replay.Weather!.Length);
+            writer.Write(replay.Weather);
+        }
+        if (version >= Version6)
         {
             writer.Write(replay.Globe is not null);
             if (replay.Globe is { } globeFrame6)
@@ -130,7 +144,7 @@ public static class ReplayCodec
             writer.Write(c.Mixture);
             writer.Write(c.Fire);
             writer.Write(c.Extinguish);
-            if (version == Version6)
+            if (version >= Version6)
             {
                 writer.Write(c.BrakeLeft);
                 writer.Write(c.BrakeRight);
@@ -182,9 +196,7 @@ public static class ReplayCodec
             }
 
             byte version = reader.ReadByte();
-            if (version != Version1 && version != Version2
-                && version != Version3 && version != Version4
-                && version != Version5 && version != Version6)
+            if (version is < Version1 or > Version7)
             {
                 return false;
             }
@@ -194,8 +206,24 @@ public static class ReplayCodec
             double health = reader.ReadDouble();
             AircraftState state = ReadState(reader);
             GlobeReplayFrame? globe = null;
+            byte[]? weather = null;
+            if (version == Version7)
+            {
+                int weatherLength = reader.ReadInt32();
+                if (weatherLength is <= 0 or > MaxWeatherBytes)
+                {
+                    return false;
+                }
+
+                weather = reader.ReadBytes(weatherLength);
+                if (weather.Length != weatherLength)
+                {
+                    return false;
+                }
+            }
+
             bool engineData;
-            if (version == Version6)
+            if (version >= Version6)
             {
                 bool hasGlobe = reader.ReadBoolean();
                 globe = hasGlobe ? ReadGlobe(reader) : null;
@@ -239,8 +267,8 @@ public static class ReplayCodec
                 double mixture = reader.ReadDouble();
                 bool fire = reader.ReadBoolean();
                 bool extinguish = reader.ReadBoolean();
-                double brakeLeft = version == Version6 ? reader.ReadDouble() : 0.0;
-                double brakeRight = version == Version6 ? reader.ReadDouble() : 0.0;
+                double brakeLeft = version >= Version6 ? reader.ReadDouble() : 0.0;
+                double brakeRight = version >= Version6 ? reader.ReadDouble() : 0.0;
                 if (!double.IsFinite(brakeLeft) || !double.IsFinite(brakeRight))
                 {
                     return false;
@@ -306,8 +334,9 @@ public static class ReplayCodec
                 EngineFrames = engineFrames,
                 Globe = globe,
                 GlobeInputs = globeInputs,
+                Weather = weather,
             };
-            if ((globe is not null || version == Version6) && stream.Position != stream.Length)
+            if ((globe is not null || version >= Version6) && stream.Position != stream.Length)
             {
                 replay = null;
                 return false;

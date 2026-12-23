@@ -1,6 +1,6 @@
 # 0082 — Weather data, cloud types and the shared cloud field
 
-**Status:** in progress (steps 1 to 9 done)
+**Status:** in progress (steps 1 to 9 and 11 done)
 **Updated:** 2026-12-23
 **Area:** atmosphere, weather, flight-model, net, tools
 
@@ -87,6 +87,19 @@ int    StormCellsNear(Vec3 gridPoint, double radiusM, double timeSec, Span<Storm
     clock per square, life 80 minutes. They drift with the wind at 3,000 m, at most 20 m/s. Each has a
     tower, an anvil and a rain area. A layer marked as storm in an old file counts as activity 0.5.
 
+- **Network, saves and replays (step 11):**
+  - `WeatherNetProtocol` version 2 packs layers (8 bytes plus 2 per optional value) and profile levels
+    (10 bytes) in decimal steps, so ordinary file values stay exact. The preset loader refuses a map over
+    24 KiB and returns every preset in these numbers.
+  - The version covers the result too: raise it when the same message gives another sky or wind. The
+    client refuses another version by name. Version 1 is still read from saved sessions.
+  - The message carries the server's weather time; snapshots correct a drift over 0.5 s.
+  - Replay version 7 stores the message, and a replay flies in that weather unless `--weather` is given.
+  - Profile: at the ground the surface wind formula, above the gradient height the profile, smooth
+    between. Without a freezing level in the file, the profile gives it.
+  - `--wind` replaces the wind of the baseline at all heights, keeps its temperature, and leaves
+    regions alone.
+
 ## Plan
 
 **W0, small fixes on today's code**
@@ -115,7 +128,7 @@ int    StormCellsNear(Vec3 gridPoint, double radiusM, double timeSec, Span<Storm
    within 0.05 of the requested cover over 200 km; no jumps in time.
 10. [ ] Client map cache: two sliding maps, partial refresh, cross-fade between two time steps.
     Upload in strips (see step 4).
-11. [ ] Network version 2 in a new `WeatherNetProtocol.cs`, with layer detail and profile, which version 1
+11. [x] Network version 2 in a new `WeatherNetProtocol.cs`, with layer detail and profile, which version 1
     drops; use the profile for wind and temperature from then on, on both sides at once; clear error for a version mismatch;
     session save and replay store the seed and version.
 12. [ ] Switch AI line of sight, canopy moisture and aircraft sun shading to the new queries; remove
@@ -192,12 +205,8 @@ for the type values, and a run on Windows.
 
 ## Remaining work
 
-- W1, steps 10 to 12.
+- W1, steps 10 and 12.
 - Half of the catalogue values are estimates, mostly base and top variation and the vertical profile.
-- `--wind` changes only the surface wind. Decide in step 11 what it does to a preset with a profile.
-- The online client counts time from joining, the server from its start. A player who joins late sees
-  drawn clouds and fronts at an earlier time than the server uses. Send the server's time with the
-  weather message (step 11).
 - Server flak uses a fixed sun height of 35° and no wind.
 
 ## Changelog
@@ -211,3 +220,5 @@ for the type values, and a run on Windows.
   version 3. All 43 preset files and the manifest load with the layers they contain.
 - 2026-12-23 — Steps 7 to 9: `CloudFieldModel` with storm cells and tests; prototype removed. Fronts and
   their wind no longer end at the edge of the regions.
+- 2026-12-23 — Step 11: network version 2, profile in wind and temperature, server time, replay with
+  weather. The smoke test compares clouds, wind and temperature at 100 places on both sides.

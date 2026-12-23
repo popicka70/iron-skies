@@ -170,8 +170,8 @@ public sealed class SynopticFieldModelTests
             Assert.Equal(0L, bytes);
             Assert.True(sink > 0.0);
 
-            byte[] wire = NetProtocol.EncodeWeatherMap(preset, 0x20261220UL);
-            Assert.True(NetProtocol.TryDecodeWeatherMap(wire, out NetWeatherMap decoded));
+            byte[] wire = WeatherNetProtocol.Encode(preset, 0x20261220UL);
+            Assert.True(WeatherNetProtocol.TryDecode(wire, out NetWeatherMap decoded));
             WeatherPreset rebuilt = decoded.ToPreset();
 
             Assert.Equal(preset.SynopticSystems.Count, rebuilt.SynopticSystems.Count);

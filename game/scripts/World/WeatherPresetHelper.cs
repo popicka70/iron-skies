@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 
 namespace IronSkies.Game.World;
 
@@ -316,10 +317,19 @@ public static class WeatherPresetHelper
             ? null
             : CopyToArray(preset.Regions);
 
-        return new WeatherPreset(
+        // A wind given by the user holds at all heights: the profile keeps its temperature and humidity,
+        // and its wind follows the usual increase with height. Regions keep their own weather.
+        double windSpeed = windSpeedMs ?? preset.SurfaceWindSpeedMs;
+        double windDirection = windDirectionDeg ?? preset.SurfaceWindDirectionDeg;
+        WeatherProfile? profile = windSpeedMs is null && windDirectionDeg is null
+            ? preset.Profile
+            : preset.Profile?.WithWind(h => WeatherRegion.EvaluateWindAt(
+                windSpeed, windDirection, preset.ShearExponent, preset.GradientHeightM, h));
+
+        return WeatherNetProtocol.Canonical(new WeatherPreset(
             preset.Name,
-            windSpeedMs ?? preset.SurfaceWindSpeedMs,
-            windDirectionDeg ?? preset.SurfaceWindDirectionDeg,
+            windSpeed,
+            windDirection,
             preset.ShearExponent,
             preset.GradientHeightM,
             surfaceTurbulence,
@@ -339,7 +349,7 @@ public static class WeatherPresetHelper
             regions,
             preset.Month,
             preset.Scope,
-            preset.Profile);
+            profile));
     }
 
     public static void AppendExternalDirectories(
