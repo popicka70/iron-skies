@@ -13,6 +13,13 @@
 //                 3.0 = corrugated galvanized iron revetment wall
 //                 4.0 = coursed hessian sandbag parapet
 //   UV2.y     = pattern / weathering intensity [0..1]
+//
+// Spec 0088 Phase 4 opt-in AAA revetment & prop blast damage via INSTANCE_CUSTOM
+// (default 0.0 = 100% unchanged pristine look):
+//   INSTANCE_CUSTOM.r = damage / sandbag breach intensity [0..1]
+//   INSTANCE_CUSTOM.g = blast scorch / soot intensity [0..1]
+//   INSTANCE_CUSTOM.b = breach azimuth around local XZ ring [0..1 -> 0..2*pi]
+//   INSTANCE_CUSTOM.a = per-instance damage seed [0..1]
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
@@ -24,6 +31,10 @@ varying float v_rough;
 varying float v_metal;
 varying float v_mode;
 varying float v_detail;
+varying float v_dmg;
+varying float v_scorch;
+varying float v_breach_mask;
+varying float v_dmg_seed;
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -43,6 +54,29 @@ float value_noise(vec2 p) {
 }
 
 void vertex() {
+    vec3 p = VERTEX;
+    v_dmg = clamp(INSTANCE_CUSTOM.r, 0.0, 1.0);
+    v_scorch = clamp(INSTANCE_CUSTOM.g, 0.0, 1.0);
+    v_dmg_seed = INSTANCE_CUSTOM.a;
+    v_breach_mask = 0.0;
+
+    if (v_dmg > 0.001) {
+        float breach_ang = INSTANCE_CUSTOM.b * 6.2831853;
+        vec2 breach_dir = vec2(cos(breach_ang), sin(breach_ang));
+        float r_xz = length(p.xz);
+        vec2 p_dir = r_xz > 0.05 ? (p.xz / r_xz) : breach_dir;
+        float arc = smoothstep(0.15, 0.92, dot(p_dir, breach_dir));
+        float n_slump = value_noise(p.xz * 2.1 + vec2(v_dmg_seed * 19.3, -v_dmg_seed * 11.7));
+        float breach_w = clamp(v_dmg * (0.28 + 0.72 * arc) * (0.75 + 0.50 * n_slump), 0.0, 1.0);
+        v_breach_mask = breach_w;
+
+        // Crumble breached parapet courses downward & spill torn sandbags slightly outward.
+        float h_fac = smoothstep(0.05, 0.45, p.y);
+        p.y *= mix(1.0, 0.26, breach_w * h_fac);
+        p.xz += p_dir * (breach_w * 0.26 * h_fac);
+        VERTEX = p;
+    }
+
     v_local_pos = VERTEX;
     v_local_nrm = NORMAL;
     v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -166,9 +200,27 @@ void fragment() {
     // Subtle organic surface grain for all prop categories.
     col *= (0.94 + 0.12 * broad_n) * (1.0 + (fine_n - 0.5) * 0.08 * fine_aa * v_detail);
 
+    // Spec 0088 Phase 4: opt-in sandbag breach earth spill & blast soot charring.
+    float eff_scorch = max(v_scorch, v_dmg * 0.65);
+    if (v_dmg > 0.001 || eff_scorch > 0.001) {
+        float dmg_n = value_noise(v_local_pos.xz * 2.8 + vec2(v_dmg_seed * 31.7, v_local_pos.y * 3.2));
+        if (v_mode >= 3.5 && v_breach_mask > 0.01) {
+            // Torn hessian sandbags spill dark Normandy earth fill over the slumped parapet.
+            vec3 spill_earth = vec3(0.082, 0.064, 0.044) * (0.78 + 0.44 * dmg_n);
+            float spill_w = clamp(v_breach_mask * (0.55 + 0.45 * dmg_n), 0.0, 0.90);
+            col = mix(col, spill_earth, spill_w);
+            rough = max(rough, 0.96);
+        }
+        float soot = clamp(eff_scorch * (0.45 + 0.55 * dmg_n) + v_breach_mask * 0.35, 0.0, 0.90);
+        col = mix(col, vec3(0.018, 0.016, 0.015), soot);
+        rough = mix(rough, 0.97, soot);
+        metal *= (1.0 - soot * 0.85);
+        ao = mix(ao, min(ao, 0.48), v_breach_mask * 0.65);
+    }
+
     ALBEDO = clamp(col, vec3(0.01), vec3(0.95));
     ROUGHNESS = rough;
     METALLIC = metal;
-    SPECULAR = mix(0.16, 0.52, metal);
+    SPECULAR = mix(0.16, 0.52, metal) * (1.0 - clamp(eff_scorch, 0.0, 1.0) * 0.78);
     AO = ao;
 }

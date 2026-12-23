@@ -59,6 +59,10 @@ public sealed class MaritimeVesselSim
     public const double GravityMs2 = 9.80665;
     public const double NominalStepSeconds = 0.1;
     public const double KelvinHalfAngleRad = 0.3398369094541219; // asin(1/3) ~= 19.4712 deg
+    public const double MinCapsizeRollDeg = 110.0;
+    public const double MaxCapsizeRollDeg = 165.0;
+    public const double MaxPlungePitchDeg = 48.0;
+    public const double MaxBreakFoldRad = 0.85; // ~48.7 deg keel break-back fold per hull half
 
     private readonly MaritimeVesselSpec _spec;
     private readonly MaritimeDamageModel _damage;
@@ -69,6 +73,12 @@ public sealed class MaritimeVesselSim
     private double _crashDiveTargetDepthM;
     private double _simTimeSec;
     private double _sinkVerticalOffsetM;
+    private double _sinkingElapsedSec;
+    private double _sinkStartRollDeg;
+    private double _sinkStartPitchDeg;
+    private double _capsizeTargetRollDeg;
+    private double _plungeTargetPitchDeg;
+    private bool _sinkTargetsInitialized;
 
     public MaritimeVesselSim(
         uint id,
@@ -127,10 +137,28 @@ public sealed class MaritimeVesselSim
     public bool EmergencyBlowActive { get; private set; }
     public bool BallastVentActive { get; private set; }
     public bool DeckAaaActive { get; private set; }
+    /// <summary>True once a heavy midships hit, mining shock, or magazine/BLEVE breaks the vessel's keel.</summary>
+    public bool IsHullBroken => _damage.IsHullBroken;
+    /// <summary>Two-half keel break-back fold angle (rad) progressing smoothly while sinking (<c>0..0.85 rad</c>).</summary>
+    public double BreakFoldRad { get; private set; }
+    public double PrevBreakFoldRad { get; private set; }
+    /// <summary>Non-catastrophic oily fire smoke intensity <c>[0, 1]</c>, active when <c>Damage.FireIntensity01 &gt; 0.15</c>.</summary>
+    public double FireSmokeIntensity01 => _damage.FireSmokeIntensity01;
     public SubmarineState State { get; private set; }
     public WakeParams Wake { get; private set; }
 
     public Vec3 WorldPosition => new(EastM, NorthM, ElevationM);
+
+    /// <summary>Consumes the one-shot hull-break trigger latch for Channel 3 <c>EntityEventKind.HullBreak</c> replication.</summary>
+    public bool ConsumeHullBreakTriggered() => _damage.ConsumeHullBreakTriggered();
+
+    /// <summary>Applies a replicated <c>EntityEventKind.HullBreak</c> event on a multiplayer client.</summary>
+    public void ApplyNetHullBreak()
+    {
+        _damage.ForceHullBreak();
+        SyncSinkingState();
+        UpdateDeckAaaFlag();
+    }
 
     public bool CanSubmergeInDepth(double waterDepthM)
     {
@@ -291,6 +319,7 @@ public sealed class MaritimeVesselSim
         PrevHeadingRad = HeadingRad;
         PrevRollDeg = RollDeg;
         PrevPitchDeg = PitchDeg;
+        PrevBreakFoldRad = BreakFoldRad;
     }
 
     public MaritimeVesselNetState GetNetState()
@@ -339,6 +368,8 @@ public sealed class MaritimeVesselSim
         hash = MixDouble(hash, SwellRollDeg);
         hash = MixDouble(hash, _diveElapsedSec);
         hash = MixDouble(hash, _sinkVerticalOffsetM);
+        hash = MixDouble(hash, _sinkingElapsedSec);
+        hash = MixDouble(hash, BreakFoldRad);
         hash = MixByte(hash, (byte)State);
         hash = MixByte(hash, IsGrounded ? (byte)1 : (byte)0);
         hash = MixByte(hash, CanDive ? (byte)1 : (byte)0);
@@ -573,6 +604,11 @@ public sealed class MaritimeVesselSim
 
     private void StepSinking(double dt, in WaterSample water)
     {
+        if (!_sinkTargetsInitialized)
+        {
+            InitializeSinkingTargets();
+        }
+
         DeckAaaActive = false;
         BallastVentActive = false;
         EmergencyBlowActive = false;
@@ -582,12 +618,29 @@ public sealed class MaritimeVesselSim
         NorthM += SpeedMs * DeterministicMath.Cos(HeadingRad) * dt;
 
         _damage.Step(dt, WorldPosition);
-        double sinkRate = 1.2 + _damage.TotalFlood01 * 2.3;
+        _sinkingElapsedSec += dt;
+        double sinkRate = 1.2 + _damage.TotalFlood01 * 2.3 + (_damage.IsHullBroken ? 0.85 : 0.0);
         _sinkVerticalOffsetM += sinkRate * dt;
-        PitchDeg = DeterministicMath.Clamp(_damage.TrimPitchDeg * 1.25, -35.0, 35.0);
-        RollDeg = DeterministicMath.Clamp(_damage.ListRollDeg * 1.25, -45.0, 45.0);
+
+        // Drive capsize (±110°..±165°) and bow/stern plunge (±48°) across the visible surface submergence window.
+        double submergeSpan = DeterministicMath.Max(4.0, _spec.FreeboardM + _spec.DraftM + 6.0);
+        double capsizeFrac = DeterministicMath.Clamp(_sinkVerticalOffsetM / submergeSpan, 0.0, 1.0);
+        double ease = capsizeFrac * capsizeFrac * (3.0 - 2.0 * capsizeFrac);
+        PitchDeg = DeterministicMath.Clamp(
+            DeterministicMath.Lerp(_sinkStartPitchDeg, _plungeTargetPitchDeg, ease),
+            -MaxPlungePitchDeg,
+            MaxPlungePitchDeg);
+        RollDeg = DeterministicMath.Clamp(
+            DeterministicMath.Lerp(_sinkStartRollDeg, _capsizeTargetRollDeg, ease),
+            -MaxCapsizeRollDeg,
+            MaxCapsizeRollDeg);
         SwellPitchDeg = 0.0;
         SwellRollDeg = 0.0;
+
+        if (_damage.IsHullBroken)
+        {
+            BreakFoldRad = MoveTowards(BreakFoldRad, MaxBreakFoldRad, 0.14 * dt);
+        }
 
         ElevationM = water.SurfaceElevationM - DepthM - _damage.ExtraDraftM - _sinkVerticalOffsetM;
         double sunkLimit = DeterministicMath.Max(water.WaterDepthM, _spec.FreeboardM + _spec.DraftM + 6.0);
@@ -601,6 +654,33 @@ public sealed class MaritimeVesselSim
         }
 
         UpdateWake();
+    }
+
+    private void InitializeSinkingTargets()
+    {
+        _sinkTargetsInitialized = true;
+        _sinkStartRollDeg = RollDeg;
+        _sinkStartPitchDeg = PitchDeg;
+
+        double u = DeterministicMath.Clamp(_phaseOffsetRad / DeterministicMath.TwoPi, 0.0, 1.0);
+        double rollSign = DeterministicMath.Abs(_damage.ListRollDeg) >= 0.5
+            ? (_damage.ListRollDeg >= 0.0 ? 1.0 : -1.0)
+            : ((Id & 1u) == 0u ? 1.0 : -1.0);
+        double listBias = DeterministicMath.Clamp(DeterministicMath.Abs(_damage.ListRollDeg) / 45.0, 0.0, 1.0);
+        double capsizeMag = DeterministicMath.Clamp(
+            MinCapsizeRollDeg + (MaxCapsizeRollDeg - MinCapsizeRollDeg) * (0.25 + 0.45 * listBias + 0.30 * u),
+            MinCapsizeRollDeg,
+            MaxCapsizeRollDeg);
+        _capsizeTargetRollDeg = rollSign * capsizeMag;
+
+        double trimSign = DeterministicMath.Abs(_damage.TrimPitchDeg) >= 0.5
+            ? (_damage.TrimPitchDeg >= 0.0 ? 1.0 : -1.0)
+            : -1.0; // Default bow-first plunge
+        double trimBias = DeterministicMath.Clamp(DeterministicMath.Abs(_damage.TrimPitchDeg) / 24.0, 0.0, 1.0);
+        double plungeMag = _damage.IsHullBroken
+            ? DeterministicMath.Clamp(36.0 + 12.0 * u, 36.0, MaxPlungePitchDeg)
+            : DeterministicMath.Clamp(26.0 + 18.0 * trimBias + 4.0 * u, 24.0, MaxPlungePitchDeg);
+        _plungeTargetPitchDeg = trimSign * plungeMag;
     }
 
     private void StepSwell(double windSpeedMs, double windFromDeg, bool isInland)
@@ -666,6 +746,7 @@ public sealed class MaritimeVesselSim
         {
             State = SubmarineState.Sinking;
             DeckAaaActive = false;
+            InitializeSinkingTargets();
         }
     }
 

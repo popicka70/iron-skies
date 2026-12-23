@@ -13,6 +13,7 @@ public enum EntityEventKind : byte
     DiveVent = 3,
     Kill = 4,
     FireStart = 5,
+    HullBreak = 6,
 }
 
 public readonly record struct EntitySpawnEntry(

@@ -23,7 +23,27 @@ public sealed partial class TrainRenderer : Node3D
         new Vector3(-80000.0f, -4000.0f, -80000.0f),
         new Vector3(160000.0f, 8000.0f, 160000.0f));
 
+    private static readonly StringName ParamBaseColor = new("base_color");
+    private static readonly StringName ParamBaseRoughness = new("base_roughness");
+    private static readonly StringName ParamBaseMetallic = new("base_metallic");
+    private static readonly StringName ParamHasAlbedoTex = new("has_albedo_tex");
+    private static readonly StringName ParamHdrEmissionScale = new("hdr_emission_scale");
+    private static readonly StringName ParamReduceFlashes = new("reduce_flashes");
+    private static readonly StringName ParamWeatherWetness = new("weather_wetness");
+    private static readonly StringName ParamBlastPosRad = new("blast_light_pos_rad");
+    private static readonly StringName ParamBlastColEnergy = new("blast_light_col_energy");
+
     internal GlobeRender? Globe { get; set; }
+    public EntityDestructionFx? DestructionFx { get; set; }
+
+    private Shader? _vehicleDamageShader;
+    private readonly Vector4[] _blastPosRad = new Vector4[4];
+    private readonly Vector4[] _blastColEnergy = new Vector4[4];
+    private float _hdrEmissionScale = 1.0f;
+    private float _reduceFlashes;
+    private float _weatherWetness;
+    private VolumetricCloudShadowBinding _cloudShadow;
+    private readonly ShaderMaterial?[] _poolMaterials = new ShaderMaterial?[6];
 
     private struct PoolSlot
     {
@@ -71,12 +91,13 @@ public sealed partial class TrainRenderer : Node3D
         TopLevel = true;
         GlobalTransform = Transform3D.Identity;
 
-        _pools[0] = CreatePool("TrainLoco", BuildLocomotiveMesh(true), BuildLocomotiveMesh(false), BuildBoxMesh(new Vector3(13.5f, 4.2f, 3.0f)), new Color(0.16f, 0.16f, 0.17f), 0.62f, 0.45f);
-        _pools[1] = CreatePool("TrainBoxcar", BuildBoxMesh(new Vector3(10.0f, 3.7f, 2.8f)), BuildBoxMesh(new Vector3(10.0f, 3.6f, 2.8f)), BuildBoxMesh(new Vector3(10.0f, 3.5f, 2.8f)), new Color(0.38f, 0.25f, 0.19f), 0.88f, 0.0f);
-        _pools[2] = CreatePool("TrainTank", BuildTankCarMesh(true), BuildTankCarMesh(false), BuildBoxMesh(new Vector3(10.5f, 3.6f, 2.8f)), new Color(0.24f, 0.25f, 0.26f), 0.55f, 0.55f);
-        _pools[3] = CreatePool("TrainFlatbed", BuildFlatbedMesh(), BuildFlatbedMesh(), BuildBoxMesh(new Vector3(10.8f, 1.4f, 2.9f)), new Color(0.33f, 0.30f, 0.26f), 0.85f, 0.25f);
-        _pools[4] = CreatePool("TrainArmored", BuildArmoredCarMesh(), BuildBoxMesh(new Vector3(11.4f, 3.8f, 3.0f)), BuildBoxMesh(new Vector3(11.4f, 3.8f, 3.0f)), new Color(0.36f, 0.38f, 0.36f), 0.68f, 0.40f);
-        _pools[5] = CreatePool("TrainWreck", BuildBoxMesh(new Vector3(9.6f, 3.1f, 2.75f)), BuildBoxMesh(new Vector3(9.6f, 3.0f, 2.75f)), BuildBoxMesh(new Vector3(9.6f, 2.8f, 2.75f)), new Color(0.11f, 0.10f, 0.09f), 0.96f, 0.15f);
+        _vehicleDamageShader = GD.Load<Shader>("res://assets/shaders/vehicle_damage.gdshader");
+        _pools[0] = CreatePool(0, "TrainLoco", BuildLocomotiveMesh(true), BuildLocomotiveMesh(false), BuildBoxMesh(new Vector3(13.5f, 4.2f, 3.0f)), new Color(0.16f, 0.16f, 0.17f), 0.62f, 0.45f);
+        _pools[1] = CreatePool(1, "TrainBoxcar", BuildBoxMesh(new Vector3(10.0f, 3.7f, 2.8f)), BuildBoxMesh(new Vector3(10.0f, 3.6f, 2.8f)), BuildBoxMesh(new Vector3(10.0f, 3.5f, 2.8f)), new Color(0.38f, 0.25f, 0.19f), 0.88f, 0.0f);
+        _pools[2] = CreatePool(2, "TrainTank", BuildTankCarMesh(true), BuildTankCarMesh(false), BuildBoxMesh(new Vector3(10.5f, 3.6f, 2.8f)), new Color(0.24f, 0.25f, 0.26f), 0.55f, 0.55f);
+        _pools[3] = CreatePool(3, "TrainFlatbed", BuildFlatbedMesh(), BuildFlatbedMesh(), BuildBoxMesh(new Vector3(10.8f, 1.4f, 2.9f)), new Color(0.33f, 0.30f, 0.26f), 0.85f, 0.25f);
+        _pools[4] = CreatePool(4, "TrainArmored", BuildArmoredCarMesh(), BuildBoxMesh(new Vector3(11.4f, 3.8f, 3.0f)), BuildBoxMesh(new Vector3(11.4f, 3.8f, 3.0f)), new Color(0.36f, 0.38f, 0.36f), 0.68f, 0.40f);
+        _pools[5] = CreatePool(5, "TrainWreck", BuildBoxMesh(new Vector3(9.6f, 3.1f, 2.75f)), BuildBoxMesh(new Vector3(9.6f, 3.0f, 2.75f)), BuildBoxMesh(new Vector3(9.6f, 2.8f, 2.75f)), new Color(0.11f, 0.10f, 0.09f), 0.96f, 0.15f);
 
         var smokeMat = new StandardMaterial3D
         {
@@ -109,6 +130,33 @@ public sealed partial class TrainRenderer : Node3D
         };
         AddChild(smokeNode);
         _initialized = true;
+    }
+
+    public void SetBlastLights(Vector4[] posRad, Vector4[] colEnergy)
+    {
+        int n = Math.Min(4, Math.Min(posRad?.Length ?? 0, colEnergy?.Length ?? 0));
+        for (int i = 0; i < 4; i++)
+        {
+            _blastPosRad[i] = i < n ? posRad![i] : Vector4.Zero;
+            _blastColEnergy[i] = i < n ? colEnergy![i] : Vector4.Zero;
+        }
+
+        ApplySharedUniformsToAllMaterials();
+    }
+
+    public void SetAtmosphere(float hdrEmissionScale, float reduceFlashes = 0.0f, float weatherWetness = 0.0f)
+    {
+        _hdrEmissionScale = Math.Clamp(hdrEmissionScale, 0.25f, 6.0f);
+        _reduceFlashes = Math.Clamp(reduceFlashes, 0.0f, 1.0f);
+        _weatherWetness = Math.Clamp(weatherWetness, 0.0f, 1.0f);
+        ApplySharedUniformsToAllMaterials();
+    }
+
+    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding)
+    {
+        if (_cloudShadow.IsEffectivelyEqual(in binding)) return;
+        _cloudShadow = binding;
+        ApplySharedUniformsToAllMaterials();
     }
 
     public void Sync(
@@ -219,14 +267,18 @@ public sealed partial class TrainRenderer : Node3D
                     interpPos.Z + RailDamageVisual.RailheadHeightM,
                     origin.East, origin.North, globeAnchor,
                     out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
-                if (car.Derailed)
-                {
-                    pos += upAxis * (MathF.Abs(MathF.Sin((float)interpRoll)) * 0.35f);
-                }
-
                 Basis basis = RailDamageVisual.ComputeTangentBasis(
                     eastAxis, northAxis, upAxis, (float)interpYaw, (float)interpPitch, (float)interpRoll);
+                if (car.Derailed && Math.Abs(interpRoll) > 0.10)
+                {
+                    float halfH = Math.Clamp((float)(arch.HeightM * 0.5), 1.1f, 2.2f);
+                    float halfW = Math.Clamp((float)(arch.WidthM * 0.5), 1.2f, 1.6f);
+                    float contactH = halfH * MathF.Abs(MathF.Cos((float)interpRoll))
+                        + halfW * MathF.Abs(MathF.Sin((float)interpRoll));
+                    pos += upAxis * contactH - basis * new Vector3(0.0f, halfH, 0.0f);
+                }
                 var xf = new Transform3D(basis, pos);
+                Color damageCustom = ComputeCarDamageCustomData(in car, c * 17 + i);
 
                 if (arch.IsLocomotive && !car.Damage.BoilerRuptured && car.Damage.Stage != VehicleDamageStage.Wrecked
                     && dist <= SmokeEmissionMaxDistM)
@@ -318,15 +370,9 @@ public sealed partial class TrainRenderer : Node3D
                     ModelBatch? batch = GetOrCreateModelBatch(arch.ModelPath);
                     if (batch is not null && batch.Count < MaxModelCarsPerPool)
                     {
-                        Color modelTint = car.Damage.Stage switch
-                        {
-                            VehicleDamageStage.Burning => new Color(0.28f, 0.14f, 0.09f),
-                            VehicleDamageStage.Wrecked => new Color(0.11f, 0.10f, 0.09f),
-                            VehicleDamageStage.Immobilized => new Color(0.62f, 0.58f, 0.55f),
-                            _ => car.Derailed ? new Color(0.45f, 0.42f, 0.40f) : Colors.White,
-                        };
                         batch.MeshBatch.SetInstanceTransform(batch.Count, xf);
-                        batch.MeshBatch.SetInstanceColor(batch.Count, modelTint);
+                        batch.MeshBatch.SetInstanceColor(batch.Count, Colors.White);
+                        batch.MeshBatch.SetInstanceCustomData(batch.Count, damageCustom);
                         batch.Count++;
                         usedModel = true;
                     }
@@ -337,32 +383,30 @@ public sealed partial class TrainRenderer : Node3D
                     continue;
                 }
 
-                Color tint = car.Damage.Stage switch
-                {
-                    VehicleDamageStage.Burning => new Color(0.32f, 0.16f, 0.10f),
-                    VehicleDamageStage.Wrecked => new Color(0.12f, 0.11f, 0.10f),
-                    _ => arch.Category == VehicleCategory.PassengerCoach
-                        ? new Color(0.24f, 0.34f, 0.24f)
-                        : Colors.White,
-                };
+                Color tint = arch.Category == VehicleCategory.PassengerCoach
+                    ? new Color(0.24f, 0.34f, 0.24f)
+                    : Colors.White;
 
                 ref PoolSlot pool = ref _pools[poolIdx];
                 if (dist <= Lod0DistanceM && pool.Count0 < MaxCarsPerPool)
                 {
                     pool.Lod0.SetInstanceTransform(pool.Count0, xf);
                     pool.Lod0.SetInstanceColor(pool.Count0, tint);
+                    pool.Lod0.SetInstanceCustomData(pool.Count0, damageCustom);
                     pool.Count0++;
                 }
                 else if (dist <= Lod1DistanceM && pool.Count1 < MaxCarsPerPool)
                 {
                     pool.Lod1.SetInstanceTransform(pool.Count1, xf);
                     pool.Lod1.SetInstanceColor(pool.Count1, tint);
+                    pool.Lod1.SetInstanceCustomData(pool.Count1, damageCustom);
                     pool.Count1++;
                 }
                 else if (pool.Count2 < MaxCarsPerPool)
                 {
                     pool.Lod2.SetInstanceTransform(pool.Count2, xf);
                     pool.Lod2.SetInstanceColor(pool.Count2, tint);
+                    pool.Lod2.SetInstanceCustomData(pool.Count2, damageCustom);
                     pool.Count2++;
                 }
             }
@@ -460,15 +504,61 @@ public sealed partial class TrainRenderer : Node3D
         _smokeMm.VisibleInstanceCount = visible;
     }
 
-    private PoolSlot CreatePool(string name, Mesh lod0, Mesh lod1, Mesh lod2, Color baseColor, float roughness, float metallic)
+    private Color ComputeCarDamageCustomData(in RailCarInstance car, int index)
     {
-        var mat = new StandardMaterial3D
+        return car.Damage.Stage switch
         {
-            AlbedoColor = baseColor,
-            Roughness = roughness,
-            Metallic = metallic,
-            VertexColorUseAsAlbedo = true,
+            VehicleDamageStage.Burning => new Color(
+                0.86f,
+                0.92f,
+                0.70f + 0.22f * MathF.Sin(_smokePulseCount * 0.25f + index * 1.3f),
+                car.Derailed ? 0.68f : 0.48f),
+            VehicleDamageStage.Wrecked => new Color(1.0f, 0.96f, 0.16f, car.Derailed ? 0.85f : 0.68f),
+            VehicleDamageStage.Immobilized => new Color(0.45f, 0.38f, 0.0f, car.Derailed ? 0.36f : 0.20f),
+            _ => car.Derailed ? new Color(0.30f, 0.24f, 0.0f, 0.22f) : new Color(0.0f, 0.0f, 0.0f, 0.0f),
         };
+    }
+
+    private ShaderMaterial CreateTrainDamageMaterial(Color baseColor, float roughness, float metallic)
+    {
+        _vehicleDamageShader ??= GD.Load<Shader>("res://assets/shaders/vehicle_damage.gdshader");
+        var mat = new ShaderMaterial { Shader = _vehicleDamageShader };
+        mat.SetShaderParameter(ParamBaseColor, baseColor);
+        mat.SetShaderParameter(ParamBaseRoughness, Math.Clamp(roughness, 0.08f, 0.98f));
+        mat.SetShaderParameter(ParamBaseMetallic, Math.Clamp(metallic, 0.0f, 0.95f));
+        mat.SetShaderParameter(ParamHasAlbedoTex, false);
+        ApplySharedUniformsToMaterial(mat);
+        return mat;
+    }
+
+    private void ApplySharedUniformsToAllMaterials()
+    {
+        for (int i = 0; i < _poolMaterials.Length; i++)
+        {
+            ApplySharedUniformsToMaterial(_poolMaterials[i]);
+        }
+
+        for (int m = 0; m < _activeModelBatches.Count; m++)
+        {
+            ApplySharedUniformsToMaterial(_activeModelBatches[m].Material);
+        }
+    }
+
+    private void ApplySharedUniformsToMaterial(ShaderMaterial? mat)
+    {
+        if (mat is null) return;
+        mat.SetShaderParameter(ParamHdrEmissionScale, _hdrEmissionScale);
+        mat.SetShaderParameter(ParamReduceFlashes, _reduceFlashes);
+        mat.SetShaderParameter(ParamWeatherWetness, _weatherWetness);
+        mat.SetShaderParameter(ParamBlastPosRad, _blastPosRad);
+        mat.SetShaderParameter(ParamBlastColEnergy, _blastColEnergy);
+        _cloudShadow.ApplyTo(mat);
+    }
+
+    private PoolSlot CreatePool(int poolIndex, string name, Mesh lod0, Mesh lod1, Mesh lod2, Color baseColor, float roughness, float metallic)
+    {
+        ShaderMaterial mat = CreateTrainDamageMaterial(baseColor, roughness, metallic);
+        _poolMaterials[poolIndex] = mat;
         return new PoolSlot
         {
             Lod0 = AddMultiMesh(name + "_L0", lod0, mat, true),
@@ -483,6 +573,7 @@ public sealed partial class TrainRenderer : Node3D
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true,
+            UseCustomData = true,
             Mesh = mesh,
             InstanceCount = MaxCarsPerPool,
             VisibleInstanceCount = 0,

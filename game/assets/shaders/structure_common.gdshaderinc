@@ -26,6 +26,10 @@ instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
 instance uniform bool merged_block = false;
 uniform bool has_damage_mask = false;
 uniform sampler2D block_damage_mask : filter_linear, repeat_disable;
+// Spec 0088 Phase 3: optional smooth L2 block damage blending (prevents 1-frame snap).
+uniform bool has_prev_damage_mask = false;
+uniform sampler2D prev_block_damage_mask : filter_linear, repeat_disable;
+uniform float block_damage_blend = 1.0;
 uniform sampler2DArray struct_albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray struct_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float struct_textures_enabled = 0.0;
@@ -41,6 +45,7 @@ varying vec3 world_pos;
 varying flat float scorch;
 varying float interior_char;
 varying vec2 block_mask_uv;
+varying flat float collapse_dust;
 #endif
 
 // Pre-linearized sRGB colour constants (pow(c, 2.2)) to avoid runtime pow() ALU.
@@ -95,6 +100,36 @@ void vertex() {
 		if (UV2.y > 0.0) {
 			v.y = 1.0 + UV2.y * roof_h / max(size_y, 0.01);
 		}
+		// Spec 0088 Phase 3: opt-in smooth reveal / collapse transition via unused INSTANCE_CUSTOM.zw.
+		// Preserves 100% bit-identical rendering whenever INSTANCE_CUSTOM.z == 0 && INSTANCE_CUSTOM.w == 0.
+		float collapse_t = clamp(INSTANCE_CUSTOM.z, 0.0, 1.0);
+		float collapse_param = INSTANCE_CUSTOM.w;
+		collapse_dust = 0.0;
+		if (collapse_t > 0.0005) {
+			float h_above = max(v.y, 0.0);
+			if (collapse_param < -0.001) {
+				// Permanent ruin emergence reveal (z: 1 -> 0 as ruin rises smoothly under dust veil;
+				// abs(w) controls fresh masonry dust veil intensity [0..1]).
+				v.y *= mix(1.0, 0.14, collapse_t);
+				collapse_dust = collapse_t * clamp(-collapse_param, 0.0, 1.0);
+			} else if (collapse_param > 0.001) {
+				// Directional topple + fracture jitter (w in (0..1] encodes local horizontal push angle / 2*pi).
+				float ang = collapse_param * 6.2831853;
+				vec2 push_dir = vec2(cos(ang), sin(ang));
+				float lean = collapse_t * collapse_t * 0.58 * h_above;
+				float jitter = (hash12(vec2(v.x * 13.7 + v.z * 7.3, palette.a * 41.0)) - 0.5) * 0.08 * collapse_t;
+				v.x += push_dir.x * lean * (size_y / max(size_x, 0.5)) + jitter;
+				v.z += push_dir.y * lean * (size_y / max(size_z, 0.5)) - jitter;
+				v.y *= mix(1.0, 0.24, collapse_t * collapse_t);
+				collapse_dust = collapse_t * 0.72;
+			} else {
+				// Vertical pancake / implode collapse (w == 0, z: 0 -> 1).
+				float bow = sin(clamp(h_above, 0.0, 1.0) * 3.14159) * collapse_t * 0.10;
+				v.xz += normalize(v.xz + vec2(1e-4, 0.0)) * bow;
+				v.y *= mix(1.0, 0.18, collapse_t);
+				collapse_dust = collapse_t * 0.78;
+			}
+		}
 		VERTEX = v;
 		// Kit normals are axis-aligned on walls: pick the facade axis from them.
 		float along = abs(NORMAL.z) > abs(NORMAL.x) ? v.x * size_x : v.z * size_z;
@@ -108,13 +143,17 @@ void vertex() {
 		body_top = UV2.x;
 		scorch = clamp(UV2.y, 0.0, 1.0);
 		interior_char = 0.0;
+		collapse_dust = 0.0;
 		if (merged_block && has_damage_mask) {
 			vec2 mask_uv = clamp(vec2(VERTEX.x, -VERTEX.z) * (1.0 / 8000.0) + 0.5, vec2(0.0), vec2(1.0));
 			block_mask_uv = mask_uv;
-			float blk_dmg = textureLod(block_damage_mask, mask_uv, 0.0).r;
+			float blk_cur = textureLod(block_damage_mask, mask_uv, 0.0).r;
+			float blk_dmg = has_prev_damage_mask
+				? mix(textureLod(prev_block_damage_mask, mask_uv, 0.0).r, blk_cur, clamp(block_damage_blend, 0.0, 1.0))
+				: blk_cur;
 			if (blk_dmg > 0.02 && body_top > 0.1) {
 				float collapsed_h = min(body_top, max(3.8, body_top * 0.24));
-				float collapse_t = smoothstep(0.18, 0.90, blk_dmg);
+				float collapse_t = smoothstep(0.14, 0.92, blk_dmg);
 				float h_scale = mix(1.0, collapsed_h / body_top, collapse_t);
 				VERTEX.y -= max(facade.y * (1.0 - h_scale), 0.0);
 			}
@@ -221,7 +260,10 @@ void fragment() {
 		bool flat_top = n_world.y > 0.7;
 		vec3 roof_lin = roof_colors[roof_index];
 		vec3 wall_lin = wall_colors[wall_index];
-		float blk_dmg = has_damage_mask ? texture(block_damage_mask, block_mask_uv).r : 0.0;
+		float blk_cur = has_damage_mask ? texture(block_damage_mask, block_mask_uv).r : 0.0;
+		float blk_dmg = (has_damage_mask && has_prev_damage_mask)
+			? mix(texture(prev_block_damage_mask, block_mask_uv).r, blk_cur, clamp(block_damage_blend, 0.0, 1.0))
+			: blk_cur;
 		if (flat_top) {
 			float view_up = clamp(to_cam.y / max(d, 1.0), 0.0, 1.0);
 			float wall_peek = merged_roof_wall_mix * (1.0 - view_up * 0.5);
@@ -498,6 +540,12 @@ void fragment() {
 			colour = mix(colour, ash_col, clamp(interior_char, 0.0, 1.0));
 		}
 		roughness = mix(roughness, 0.97, clamp(max(scorch * 0.85, interior_char), 0.0, 1.0));
+	}
+	if (collapse_dust > 0.001) {
+		float d_mottle = value_noise(facade * 0.60 + vec2(seed * 19.3, seed * 43.1));
+		vec3 fresh_dust = vec3(0.22, 0.20, 0.175) * (0.78 + 0.44 * d_mottle);
+		colour = mix(colour, fresh_dust, clamp(collapse_dust * (0.45 + 0.45 * d_mottle), 0.0, 0.82));
+		roughness = mix(roughness, 0.97, collapse_dust);
 	}
 #endif
 

@@ -9,11 +9,239 @@ namespace IronSkies.Game.World;
 
 public static partial class StructureNetwork
 {
+    /// <summary>World-space geometry of one destructible span on a generic 2 km cell bridge.</summary>
+    public readonly struct CellBridgeSpanGeometry
+    {
+        public double StartEastM { get; init; }
+        public double StartNorthM { get; init; }
+        public double EndEastM { get; init; }
+        public double EndNorthM { get; init; }
+        public double DeckYM { get; init; }
+        public double SurfaceYM { get; init; }
+        public bool OverWater { get; init; }
+        public float WidthM { get; init; }
+        public float ThicknessM { get; init; }
+        public bool IsMasonry { get; init; }
+    }
+
+    private readonly struct CachedCellBridge
+    {
+        public readonly ulong BridgeId;
+        public readonly StructureCell.Line Line;
+        public readonly Frame Frame;
+
+        public CachedCellBridge(ulong bridgeId, StructureCell.Line line, Frame frame)
+        {
+            BridgeId = bridgeId;
+            Line = line;
+            Frame = frame;
+        }
+    }
+
+    private static readonly object s_cellBridgeCacheLock = new();
+    private static readonly Dictionary<long, List<CachedCellBridge>> s_cellBridgeCache = new();
+    private static readonly List<long> s_cellBridgePruneScratch = new();
+
+    private static void CacheCellBridgeLine(int cellX, int cellY, ulong bridgeId, StructureCell.Line line, in Frame frame)
+    {
+        long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
+        lock (s_cellBridgeCacheLock)
+        {
+            if (!s_cellBridgeCache.TryGetValue(cellKey, out List<CachedCellBridge>? list))
+            {
+                list = new List<CachedCellBridge>(4);
+                s_cellBridgeCache[cellKey] = list;
+            }
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].BridgeId == bridgeId)
+                {
+                    list[i] = new CachedCellBridge(bridgeId, line, frame);
+                    return;
+                }
+            }
+
+            list.Add(new CachedCellBridge(bridgeId, line, frame));
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds ONLY the bridges inside one 2 km cell into a dedicated <see cref="NetMesh"/> in
+    /// <c>&lt; 0.5 ms</c> without evicting or re-streaming the surrounding cell buildings/roads
+    /// (Spec 0088 Phase 3 Step 15).
+    /// </summary>
+    public static int BuildCellBridges(
+        NetMesh bridges,
+        int cellX,
+        int cellY,
+        ITerrainSource map,
+        ISegmentedDamageReader? segmentedDamage)
+    {
+        CachedCellBridge[]? snapshot = null;
+        long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
+        lock (s_cellBridgeCacheLock)
+        {
+            if (s_cellBridgeCache.TryGetValue(cellKey, out List<CachedCellBridge>? list) && list.Count > 0)
+            {
+                snapshot = list.ToArray();
+            }
+        }
+
+        if (snapshot is null)
+        {
+            return 0;
+        }
+
+        int totalSamples = 0;
+        for (int i = 0; i < snapshot.Length; i++)
+        {
+            totalSamples += AddBridge(
+                bridges, snapshot[i].Line, in snapshot[i].Frame, map, cellX, cellY, segmentedDamage,
+                cacheLine: false);
+        }
+
+        return totalSamples;
+    }
+
+    /// <summary>
+    /// Extracts world-space span endpoints, deck height, and ground/water surface for a cached
+    /// cell bridge so <see cref="TargetDestructionAnimator"/> can spawn hinged half-span collapse proxies.
+    /// </summary>
+    public static int CollectCellBridgeSpans(
+        int cellX,
+        int cellY,
+        ulong bridgeId,
+        ITerrainSource map,
+        Span<CellBridgeSpanGeometry> dest)
+    {
+        if (dest.Length == 0)
+        {
+            return 0;
+        }
+
+        CachedCellBridge found = default;
+        bool hasFound = false;
+        long cellKey = StructureIdentity.PackCellKey(cellX, cellY);
+        lock (s_cellBridgeCacheLock)
+        {
+            if (s_cellBridgeCache.TryGetValue(cellKey, out List<CachedCellBridge>? list))
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i].BridgeId == bridgeId)
+                    {
+                        found = list[i];
+                        hasFound = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!hasFound || found.Line is null)
+        {
+            return 0;
+        }
+
+        StructureCell.Line line = found.Line;
+        List<Sample> s = Densify(line, found.Frame, DeckStep);
+        if (s.Count < 2)
+        {
+            return 0;
+        }
+
+        double length = s[^1].Along;
+        if (length < 0.5)
+        {
+            return 0;
+        }
+
+        double lift = Lift(line.Kind);
+        double thickness = BridgeGeometry.RendererThicknessMeters(line.Bridge);
+        double[] ground = t_bridgeGround ??= new double[Math.Max(s.Count, 128)];
+        if (ground.Length < s.Count)
+        {
+            ground = t_bridgeGround = new double[Math.Max(s.Count, ground.Length * 2)];
+        }
+
+        IWaterSurfaceProvider? water = map as IWaterSurfaceProvider;
+        BridgeGeometry.ComputeDeckProfile(s, lift, thickness, map, water, ground.AsSpan(0, s.Count));
+        RaiseEndsToApproach(s, line, map, lift, length);
+
+        int sectionCount = BridgeGeometry.ComputeBridgeSectionCount(length, line.Bridge);
+        int written = Math.Min(sectionCount, dest.Length);
+        bool masonry = line.Bridge is StructureCell.Bridge.StoneArch or StructureCell.Bridge.Viaduct;
+        float totalWidth = (float)(line.Width + (line.IsRail ? 1.6 : 1.4));
+
+        for (int sec = 0; sec < written; sec++)
+        {
+            double a0 = length * sec / sectionCount;
+            double a1 = length * (sec + 1) / sectionCount;
+            Sample p0 = At(s, a0);
+            Sample pMid = At(s, (a0 + a1) * 0.5);
+            Sample p1 = At(s, a1);
+
+            double surfY = map.HeightAt(pMid.East, pMid.North);
+            bool overWater = false;
+            if (water is not null && water.TryGetWaterSurface(pMid.East, pMid.North, out double wz)
+                && double.IsFinite(wz) && wz >= surfY - 0.5)
+            {
+                surfY = wz;
+                overWater = true;
+            }
+
+            dest[sec] = new CellBridgeSpanGeometry
+            {
+                StartEastM = p0.East,
+                StartNorthM = p0.North,
+                EndEastM = p1.East,
+                EndNorthM = p1.North,
+                DeckYM = pMid.Y,
+                SurfaceYM = surfY,
+                OverWater = overWater,
+                WidthM = totalWidth,
+                ThicknessM = (float)thickness,
+                IsMasonry = masonry,
+            };
+        }
+
+        return written;
+    }
+
+    /// <summary>Prunes unloaded 2 km cells from the cell-bridge cache.</summary>
+    public static void PruneCellBridgeCache(Func<int, int, bool> isCellResident)
+    {
+        lock (s_cellBridgeCacheLock)
+        {
+            if (s_cellBridgeCache.Count == 0)
+            {
+                return;
+            }
+
+            s_cellBridgePruneScratch.Clear();
+            foreach (long packedKey in s_cellBridgeCache.Keys)
+            {
+                StructureIdentity.UnpackCellKey(packedKey, out int cx, out int cy);
+                if (!isCellResident(cx, cy))
+                {
+                    s_cellBridgePruneScratch.Add(packedKey);
+                }
+            }
+
+            for (int i = 0; i < s_cellBridgePruneScratch.Count; i++)
+            {
+                s_cellBridgeCache.Remove(s_cellBridgePruneScratch[i]);
+            }
+        }
+    }
+
     private static Color BridgeScorchTint(Color c) =>
         new(c.R * 0.42f, c.G * 0.39f, c.B * 0.36f, c.A);
 
     private static int AddBridge(NetMesh mesh, StructureCell.Line line, in Frame frame,
-        ITerrainSource map, int cellX = 0, int cellY = 0, ISegmentedDamageReader? segmentedDamage = null)
+        ITerrainSource map, int cellX = 0, int cellY = 0, ISegmentedDamageReader? segmentedDamage = null,
+        bool cacheLine = true)
     {
         List<Sample> s = Densify(line, frame, DeckStep);
         if (s.Count < 2)
@@ -38,11 +266,19 @@ public static partial class StructureNetwork
         int sectionCount = BridgeGeometry.ComputeBridgeSectionCount(length, type);
         bool hasSeg = false;
         SegmentedStructureSnapshot seg = default;
-        if (segmentedDamage is not null && length >= 0.1)
+        if (length >= 0.1)
         {
             ulong bridgeId = BridgeGeometry.ComputeCellBridgeId(cellX, cellY, line);
-            hasSeg = segmentedDamage.TryGetSegmentedState(bridgeId, out seg)
-                && (seg.StageBits != 0 || seg.PierCollapsedMask != 0);
+            if (cacheLine && Math.Abs(frame.CentreEast - frame.OriginEast) < 2500.0)
+            {
+                CacheCellBridgeLine(cellX, cellY, bridgeId, line, in frame);
+            }
+
+            if (segmentedDamage is not null)
+            {
+                hasSeg = segmentedDamage.TryGetSegmentedState(bridgeId, out seg)
+                    && (seg.StageBits != 0 || seg.PierCollapsedMask != 0);
+            }
         }
 
         // Compute per-sample section sag cleanly for Damaged spans.

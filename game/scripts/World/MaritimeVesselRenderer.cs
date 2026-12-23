@@ -22,6 +22,10 @@ public sealed partial class MaritimeVesselRenderer : Node3D
     private readonly MultiMesh[] _hullMeshes = new MultiMesh[ClassCount];
     private readonly int[] _hullCounts = new int[ClassCount];
 
+    private MultiMeshInstance3D? _brokenBowNode;
+    private MultiMesh? _brokenBowMesh;
+    private MultiMeshInstance3D? _brokenSternNode;
+    private MultiMesh? _brokenSternMesh;
     private MultiMeshInstance3D? _turretNode;
     private MultiMesh? _turretMesh;
     private MultiMeshInstance3D? _wakeNode;
@@ -29,10 +33,25 @@ public sealed partial class MaritimeVesselRenderer : Node3D
     private MultiMeshInstance3D? _oilNode;
     private MultiMesh? _oilMesh;
 
+    private struct VesselFxState
+    {
+        public uint VesselId;
+        public bool HullBrokenSeen;
+        public bool TurretsIntactSeen;
+        public bool TurretsLaunched;
+        public float SmokeAccumSec;
+        public float FrothAccumSec;
+        public uint EmitCounter;
+    }
+
+    private readonly VesselFxState[] _fxStates = new VesselFxState[MaxActiveVessels];
+    private int _fxStateCount;
+
     private RenderOrigin? _renderOrigin;
     private bool _initialized;
 
     internal GlobeRender? Globe { get; set; }
+    public EntityDestructionFx? DestructionFx { get; set; }
 
     public bool IsInitialized => _initialized;
 
@@ -77,6 +96,46 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             _hullNodes[c] = node;
             AddChild(node);
         }
+
+        _brokenBowMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = BuildBrokenHullHalfMesh(isBow: true),
+            InstanceCount = MaxActiveVessels,
+            VisibleInstanceCount = 0,
+        };
+        _brokenBowNode = new MultiMeshInstance3D
+        {
+            Name = "MaritimeBrokenBowHalves",
+            Multimesh = _brokenBowMesh,
+            MaterialOverride = hullMaterial,
+            CustomAabb = sharedBounds,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
+        };
+        AddChild(_brokenBowNode);
+
+        _brokenSternMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = BuildBrokenHullHalfMesh(isBow: false),
+            InstanceCount = MaxActiveVessels,
+            VisibleInstanceCount = 0,
+        };
+        _brokenSternNode = new MultiMeshInstance3D
+        {
+            Name = "MaritimeBrokenSternHalves",
+            Multimesh = _brokenSternMesh,
+            MaterialOverride = hullMaterial,
+            CustomAabb = sharedBounds,
+            GIMode = GeometryInstance3D.GIModeEnum.Disabled,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false,
+        };
+        AddChild(_brokenSternNode);
 
         _turretMesh = new MultiMesh
         {
@@ -170,7 +229,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
     /// Updates all per-archetype <see cref="MultiMesh"/> transforms relative to the current
     /// <see cref="RenderOrigin"/> cell. Zero heap allocations per frame.
     /// </summary>
-    public void SyncVessels(IReadOnlyList<MaritimeVesselSim> vessels, float interpAlpha = 1.0f)
+    public void SyncVessels(IReadOnlyList<MaritimeVesselSim> vessels, float interpAlpha = 1.0f, float dtSec = 1.0f / 60.0f)
     {
         if (!_initialized || _renderOrigin is null)
         {
@@ -180,6 +239,8 @@ public sealed partial class MaritimeVesselRenderer : Node3D
         double originEast = _renderOrigin.East;
         double originNorth = _renderOrigin.North;
         GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(originEast, originNorth).Basis : null;
+        float stepDt = Math.Clamp(dtSec, 0.001f, 0.1f);
+        double clampedAlpha = Math.Clamp(interpAlpha, 0.0, 1.0);
 
         for (int c = 0; c < ClassCount; c++)
         {
@@ -191,6 +252,7 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             _activeModelBatches[m].Count = 0;
         }
 
+        int brokenCount = 0;
         int turretCount = 0;
         int wakeCount = 0;
         int oilCount = 0;
@@ -199,11 +261,6 @@ public sealed partial class MaritimeVesselRenderer : Node3D
         for (int i = 0; i < total; i++)
         {
             MaritimeVesselSim vessel = vessels[i];
-            if (vessel.State == SubmarineState.Sunk)
-            {
-                continue;
-            }
-
             MaritimeVesselSpec spec = vessel.Spec;
             vessel.GetInterpolatedPose(
                 interpAlpha,
@@ -221,6 +278,12 @@ public sealed partial class MaritimeVesselRenderer : Node3D
                 double pitchSin = Math.Sin(Math.Abs(renderPitchDeg) * (Math.PI / 180.0));
                 double surfaceFactor = Math.Clamp(1.0 - depthM / 14.0, 0.0, 1.0);
                 renderElevM -= spec.LengthM * 0.26 * pitchSin * surfaceFactor;
+            }
+
+            // Shallow-water grounded Sunk wrecks stay visible until superstructure/upturned keel drops below WaterSurfaceM - 1.0 m.
+            if (vessel.State == SubmarineState.Sunk && IsFullySubmerged(spec, renderElevM, vessel.WaterSurfaceM, rollDeg, renderPitchDeg))
+            {
+                continue;
             }
 
             ComputeLocalFrame(
@@ -242,40 +305,127 @@ public sealed partial class MaritimeVesselRenderer : Node3D
                 _ => 0.90f,
             };
 
+            ref VesselFxState fx = ref GetOrCreateFxState(vessel.Id);
+            if (vessel.IsHullBroken && !fx.HullBrokenSeen)
+            {
+                fx.HullBrokenSeen = true;
+                if (vessel.BreakFoldRad < 0.22)
+                {
+                    bool isTanker = spec.VesselClass == VesselClass.Merchant && vessel.Damage.OilSlickIgnited;
+                    DestructionFx?.SpawnMaritimeHullBreak(
+                        eastM, northM, renderElevM, vessel.WaterSurfaceM,
+                        headingRad, spec.LengthM, spec.BeamM, isTanker, vessel.Id * 0x9E37_79B9UL,
+                        spawnHullHalves: false);
+                }
+            }
+
+            if (spec.DeckAaaMountIds.Length > 0)
+            {
+                if (vessel.Damage.DeckArmamentIntegrity01 > 0.05)
+                {
+                    fx.TurretsIntactSeen = true;
+                }
+                else if (fx.TurretsIntactSeen && !fx.TurretsLaunched)
+                {
+                    fx.TurretsLaunched = true;
+                    DestructionFx?.SpawnMaritimeDeckTurretLaunch(
+                        eastM, northM, Math.Max(renderElevM + spec.FreeboardM, vessel.WaterSurfaceM + 1.0),
+                        vessel.WaterSurfaceM, headingRad, vessel.Id * 0x517C_C1B7UL);
+                }
+            }
+
+            // Active oily fire smoke driven by FireSmokeIntensity01 even on non-catastrophic hits.
+            double fireSmoke = vessel.FireSmokeIntensity01;
+            if (fireSmoke > 0.05 && DestructionFx is not null)
+            {
+                fx.SmokeAccumSec += stepDt;
+                float interval = Mathf.Lerp(0.36f, 0.14f, (float)fireSmoke);
+                if (fx.SmokeAccumSec >= interval)
+                {
+                    fx.SmokeAccumSec = 0.0f;
+                    fx.EmitCounter++;
+                    double smokeAlt = Math.Max(renderElevM + spec.FreeboardM * 0.9, vessel.WaterSurfaceM + 0.6);
+                    DestructionFx.SpawnMaritimeFireSmoke(
+                        eastM, northM, smokeAlt, (float)fireSmoke, spec.BeamM,
+                        ((ulong)vessel.Id << 32) ^ fx.EmitCounter);
+                }
+            }
+
+            // Submerging deck waterline steam & froth collar during active sinking.
+            if (vessel.State == SubmarineState.Sinking
+                && renderElevM + spec.FreeboardM >= vessel.WaterSurfaceM - 2.5
+                && DestructionFx is not null)
+            {
+                fx.FrothAccumSec += stepDt;
+                if (fx.FrothAccumSec >= 0.34f)
+                {
+                    fx.FrothAccumSec = 0.0f;
+                    fx.EmitCounter++;
+                    DestructionFx.SpawnMaritimeWaterlineFroth(
+                        eastM, northM, vessel.WaterSurfaceM, spec.LengthM, spec.BeamM,
+                        ((ulong)vessel.Id << 32) ^ (fx.EmitCounter + 0xF00DU));
+                }
+            }
+
             bool usedAuthoredModel = false;
-            if (!string.IsNullOrEmpty(spec.ModelPath))
+            if (vessel.IsHullBroken && _brokenBowMesh is not null && _brokenSternMesh is not null && brokenCount < MaxActiveVessels)
             {
-                ModelBatch? batch = GetOrCreateModelBatch(spec.ModelPath);
-                if (batch is not null && batch.Count < MaxActiveVessels)
+                double breakFold = vessel.PrevBreakFoldRad + (vessel.BreakFoldRad - vessel.PrevBreakFoldRad) * clampedAlpha;
+                float foldRad = (float)Math.Clamp(breakFold, 0.0, 0.85);
+                Vector3 scaleVec = new((float)spec.BeamM, (float)(spec.FreeboardM + spec.DraftM), (float)spec.LengthM);
+                Vector3 hingeDroop = -upAxis * (float)(spec.LengthM * 0.10 * Math.Sin(foldRad));
+                Vector3 keelAxis = basis.Z.Normalized();
+                float splitGap = (float)(spec.LengthM * (0.018 + 0.042 * Math.Sin(foldRad)));
+                Vector3 bowPos = pos + hingeDroop - keelAxis * splitGap;
+                Vector3 sternPos = pos + hingeDroop + keelAxis * splitGap;
+
+                Basis bowBasis = (basis * Basis.FromEuler(new Vector3(foldRad, 0.0f, 0.0f))).ScaledLocal(scaleVec);
+                Basis sternBasis = (basis * Basis.FromEuler(new Vector3(-foldRad, 0.0f, 0.0f))).ScaledLocal(scaleVec);
+                Color breakData = new(factionTint, Math.Max(flood, 0.72f), Math.Max(fire, 0.45f), 1.0f);
+
+                _brokenBowMesh.SetInstanceTransform(brokenCount, new Transform3D(bowBasis, bowPos));
+                _brokenBowMesh.SetInstanceCustomData(brokenCount, breakData);
+                _brokenSternMesh.SetInstanceTransform(brokenCount, new Transform3D(sternBasis, sternPos));
+                _brokenSternMesh.SetInstanceCustomData(brokenCount, breakData);
+                brokenCount++;
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(spec.ModelPath))
                 {
-                    var modelTransform = new Transform3D(basis, pos);
-                    batch.MeshBatch.SetInstanceTransform(batch.Count, modelTransform);
-                    batch.MeshBatch.SetInstanceCustomData(batch.Count, new Color(factionTint, flood, fire, 1.0f));
-                    batch.Count++;
-                    usedAuthoredModel = true;
+                    ModelBatch? batch = GetOrCreateModelBatch(spec.ModelPath);
+                    if (batch is not null && batch.Count < MaxActiveVessels)
+                    {
+                        var modelTransform = new Transform3D(basis, pos);
+                        batch.MeshBatch.SetInstanceTransform(batch.Count, modelTransform);
+                        batch.MeshBatch.SetInstanceCustomData(batch.Count, new Color(factionTint, flood, fire, 1.0f));
+                        batch.Count++;
+                        usedAuthoredModel = true;
+                    }
+                }
+
+                if (!usedAuthoredModel)
+                {
+                    int classIdx = (int)spec.VesselClass;
+                    int slot = _hullCounts[classIdx];
+                    if (slot < MaxActiveVessels)
+                    {
+                        var scaledBasis = basis.ScaledLocal(new Vector3(
+                            (float)spec.BeamM,
+                            (float)(spec.FreeboardM + spec.DraftM),
+                            (float)spec.LengthM));
+                        var hullTransform = new Transform3D(scaledBasis, pos);
+                        _hullMeshes[classIdx].SetInstanceTransform(slot, hullTransform);
+                        _hullMeshes[classIdx].SetInstanceCustomData(slot, new Color(factionTint, flood, fire, 1.0f));
+                        _hullCounts[classIdx] = slot + 1;
+                    }
                 }
             }
 
-            if (!usedAuthoredModel)
-            {
-                int classIdx = (int)spec.VesselClass;
-                int slot = _hullCounts[classIdx];
-                if (slot < MaxActiveVessels)
-                {
-                    var scaledBasis = basis.ScaledLocal(new Vector3(
-                        (float)spec.BeamM,
-                        (float)(spec.FreeboardM + spec.DraftM),
-                        (float)spec.LengthM));
-                    var hullTransform = new Transform3D(scaledBasis, pos);
-                    _hullMeshes[classIdx].SetInstanceTransform(slot, hullTransform);
-                    _hullMeshes[classIdx].SetInstanceCustomData(slot, new Color(factionTint, flood, fire, 1.0f));
-                    _hullCounts[classIdx] = slot + 1;
-                }
-            }
-
-            // Embarked naval AAA turret placeholders when surfaced and intact (skip for authored GLB hulls).
+            // Embarked naval AAA turret placeholders when surfaced, intact, and not sunk/broken.
             int aaaCount = Math.Min(spec.DeckAaaMountIds.Length, 3);
-            if (!usedAuthoredModel && aaaCount > 0 && vessel.State != SubmarineState.Submerged && depthM < 2.0
+            if (!usedAuthoredModel && !vessel.IsHullBroken && vessel.State != SubmarineState.Sunk
+                && aaaCount > 0 && vessel.State != SubmarineState.Submerged && depthM < 2.0
                 && vessel.Damage.DeckArmamentIntegrity01 > 0.05 && _turretMesh is not null)
             {
                 for (int t = 0; t < aaaCount && turretCount < MaxActiveVessels * 3; t++)
@@ -289,10 +439,10 @@ public sealed partial class MaritimeVesselRenderer : Node3D
                 }
             }
 
-            // Analytical Kelvin V-wake quad rendered flush to curved water surface; suppressed when moored/stationary.
+            // Analytical Kelvin V-wake quad rendered flush to curved water surface; suppressed when moored/stationary/sunk.
             WakeParams wake = vessel.Wake;
-            bool movingWake = Math.Abs(vessel.SpeedMs) >= 0.25 && wake.Intensity01 > 0.01;
-            if ((movingWake || wake.BallastVentFoam || wake.RisingBubbles)
+            bool movingWake = vessel.State != SubmarineState.Sunk && Math.Abs(vessel.SpeedMs) >= 0.25 && wake.Intensity01 > 0.01;
+            if ((movingWake || (vessel.State != SubmarineState.Sunk && (wake.BallastVentFoam || wake.RisingBubbles)))
                 && _wakeMesh is not null && wakeCount < MaxActiveVessels)
             {
                 // Start UV.y=0 right behind the bow stem (-0.46 L) so the Kelvin V-wake stays crisp and lacy astern.
@@ -340,6 +490,18 @@ public sealed partial class MaritimeVesselRenderer : Node3D
             batch.MeshBatch.VisibleInstanceCount = batch.Count;
         }
 
+        if (_brokenBowMesh is not null && _brokenBowNode is not null)
+        {
+            _brokenBowMesh.VisibleInstanceCount = brokenCount;
+            _brokenBowNode.Visible = brokenCount > 0;
+        }
+
+        if (_brokenSternMesh is not null && _brokenSternNode is not null)
+        {
+            _brokenSternMesh.VisibleInstanceCount = brokenCount;
+            _brokenSternNode.Visible = brokenCount > 0;
+        }
+
         if (_turretMesh is not null)
         {
             _turretMesh.VisibleInstanceCount = turretCount;
@@ -354,6 +516,65 @@ public sealed partial class MaritimeVesselRenderer : Node3D
         {
             _oilMesh.VisibleInstanceCount = oilCount;
         }
+    }
+
+    /// <summary>
+    /// Returns true only once a <c>Sunk</c> vessel's superstructure and upturned keel have dropped
+    /// more than 1.0 m below <paramref name="waterSurfaceM"/>, keeping shallow-water grounded wrecks visible.
+    /// </summary>
+    internal static bool IsFullySubmerged(
+        MaritimeVesselSpec spec, double renderElevM, double waterSurfaceM, double rollDeg, double pitchDeg)
+    {
+        double rollAbs = Math.Abs(rollDeg) * (Math.PI / 180.0);
+        double pitchAbs = Math.Abs(pitchDeg) * (Math.PI / 180.0);
+        double uprightReach = spec.FreeboardM + Math.Max(2.0, (spec.FreeboardM + spec.DraftM) * 0.55);
+        double capsizedReach = spec.DraftM + spec.BeamM * 0.45;
+        double cosR = Math.Cos(rollAbs);
+        double sinR = Math.Sin(rollAbs);
+        double verticalReach = Math.Max(
+            uprightReach * Math.Max(0.0, cosR) + spec.BeamM * 0.5 * sinR,
+            capsizedReach * Math.Max(0.0, -cosR) + spec.BeamM * 0.5 * sinR)
+            + spec.LengthM * 0.35 * Math.Sin(pitchAbs);
+        return renderElevM + verticalReach < waterSurfaceM - 1.0;
+    }
+
+    private ref VesselFxState GetOrCreateFxState(uint vesselId)
+    {
+        for (int i = 0; i < _fxStateCount; i++)
+        {
+            if (_fxStates[i].VesselId == vesselId) return ref _fxStates[i];
+        }
+
+        int slot = _fxStateCount < _fxStates.Length ? _fxStateCount++ : (int)(vesselId % (uint)_fxStates.Length);
+        _fxStates[slot] = new VesselFxState { VesselId = vesselId };
+        return ref _fxStates[slot];
+    }
+
+    private static ArrayMesh BuildBrokenHullHalfMesh(bool isBow)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        const float topY = 0.45f;
+        const float botY = -0.45f;
+        const float hw = 0.50f;
+        if (isBow)
+        {
+            // Bow half spans z in [-0.50, 0.0] with jagged midships bulkhead fracture at z = 0.
+            AddBox(st, new Vector3(0.0f, (topY + botY) * 0.5f, -0.14f), new Vector3(hw * 2.0f, topY - botY, 0.28f));
+            AddBowWedge(st, hw, botY, topY, -0.28f, -0.50f);
+            AddBox(st, new Vector3(0.0f, topY + 0.26f, -0.11f), new Vector3(0.56f, 0.52f, 0.18f));
+            AddBox(st, new Vector3(-0.18f, topY + 0.06f, -0.02f), new Vector3(0.28f, 0.36f, 0.06f));
+        }
+        else
+        {
+            // Stern half spans z in [0.0, +0.50] with jagged midships bulkhead & aft deckhouse/funnel.
+            AddBox(st, new Vector3(0.0f, (topY + botY) * 0.5f, 0.25f), new Vector3(hw * 2.0f, topY - botY, 0.50f));
+            AddBox(st, new Vector3(0.0f, topY + 0.28f, 0.20f), new Vector3(0.62f, 0.56f, 0.22f));
+            AddBox(st, new Vector3(0.0f, topY + 0.48f, 0.10f), new Vector3(0.22f, 0.42f, 0.14f));
+            AddBox(st, new Vector3(0.16f, topY + 0.05f, 0.02f), new Vector3(0.30f, 0.34f, 0.06f));
+        }
+        st.GenerateNormals();
+        return st.Commit();
     }
 
     private static ArrayMesh BuildProceduralHullMesh(VesselClass vc)

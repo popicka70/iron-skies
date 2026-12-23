@@ -675,6 +675,7 @@ public sealed partial class StructureStreamer : Node3D
 
     private void ResetLandmarkVisual(Landmark landmark)
     {
+        ClearPendingLandmarkTransition(landmark.Key);
         ClearLandmarkAsyncState(landmark);
         landmark.Queued = false;
 

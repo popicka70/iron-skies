@@ -22,7 +22,28 @@ public sealed partial class GroundVehicleRenderer : Node3D
         new Vector3(-80000.0f, -4000.0f, -80000.0f),
         new Vector3(160000.0f, 8000.0f, 160000.0f));
 
+    private static readonly StringName ParamBaseColor = new("base_color");
+    private static readonly StringName ParamBaseRoughness = new("base_roughness");
+    private static readonly StringName ParamBaseMetallic = new("base_metallic");
+    private static readonly StringName ParamHasAlbedoTex = new("has_albedo_tex");
+    private static readonly StringName ParamHdrEmissionScale = new("hdr_emission_scale");
+    private static readonly StringName ParamReduceFlashes = new("reduce_flashes");
+    private static readonly StringName ParamWeatherWetness = new("weather_wetness");
+    private static readonly StringName ParamBlastPosRad = new("blast_light_pos_rad");
+    private static readonly StringName ParamBlastColEnergy = new("blast_light_col_energy");
+
     internal GlobeRender? Globe { get; set; }
+    public EntityDestructionFx? DestructionFx { get; set; }
+
+    private Shader? _vehicleDamageShader;
+    private readonly Vector4[] _blastPosRad = new Vector4[4];
+    private readonly Vector4[] _blastColEnergy = new Vector4[4];
+    private float _hdrEmissionScale = 1.0f;
+    private float _reduceFlashes;
+    private float _weatherWetness;
+    private VolumetricCloudShadowBinding _cloudShadow;
+    private readonly bool[] _prevTurretPopped = new bool[1024];
+    private readonly ShaderMaterial?[] _poolMaterials = new ShaderMaterial?[4];
 
     private struct PoolSlot
     {
@@ -71,11 +92,12 @@ public sealed partial class GroundVehicleRenderer : Node3D
         TopLevel = true;
         GlobalTransform = Transform3D.Identity;
 
-        // AlbedoColor stays white because VertexColorUseAsAlbedo multiplies AlbedoColor * InstanceColor.
-        _pools[0] = CreatePool("RoadSoft", BuildTruckMesh(detailed: true), BuildTruckMesh(detailed: false), BuildBoxMesh(new Vector3(6.2f, 2.5f, 2.5f)), Colors.White, 0.84f);
-        _pools[1] = CreatePool("RoadHalfTrack", BuildArmoredCarMesh(detailed: true), BuildArmoredCarMesh(detailed: false), BuildBoxMesh(new Vector3(6.4f, 2.2f, 2.4f)), Colors.White, 0.78f);
-        _pools[2] = CreatePool("RoadTank", BuildTankMesh(detailed: true), BuildTankMesh(detailed: false), BuildBoxMesh(new Vector3(6.8f, 2.8f, 3.1f)), Colors.White, 0.72f);
-        _pools[3] = CreatePool("RoadWreck", BuildTruckMesh(detailed: false), BuildBoxMesh(new Vector3(5.6f, 1.6f, 2.3f)), BuildBoxMesh(new Vector3(5.6f, 1.5f, 2.3f)), Colors.White, 0.96f);
+        _vehicleDamageShader = GD.Load<Shader>("res://assets/shaders/vehicle_damage.gdshader");
+        // AlbedoColor stays white because COLOR multiplies base_color * vertex_color * instance_color.
+        _pools[0] = CreatePool(0, "RoadSoft", BuildTruckMesh(detailed: true), BuildTruckMesh(detailed: false), BuildBoxMesh(new Vector3(6.2f, 2.5f, 2.5f)), Colors.White, 0.84f, 0.14f);
+        _pools[1] = CreatePool(1, "RoadHalfTrack", BuildArmoredCarMesh(detailed: true), BuildArmoredCarMesh(detailed: false), BuildBoxMesh(new Vector3(6.4f, 2.2f, 2.4f)), Colors.White, 0.78f, 0.28f);
+        _pools[2] = CreatePool(2, "RoadTank", BuildTankMesh(detailed: true), BuildTankMesh(detailed: false), BuildBoxMesh(new Vector3(6.8f, 2.8f, 3.1f)), Colors.White, 0.72f, 0.35f);
+        _pools[3] = CreatePool(3, "RoadWreck", BuildTruckMesh(detailed: false), BuildBoxMesh(new Vector3(5.6f, 1.6f, 2.3f)), BuildBoxMesh(new Vector3(5.6f, 1.5f, 2.3f)), Colors.White, 0.96f, 0.12f);
 
         var smokeMat = new StandardMaterial3D
         {
@@ -108,6 +130,33 @@ public sealed partial class GroundVehicleRenderer : Node3D
         };
         AddChild(smokeNode);
         _initialized = true;
+    }
+
+    public void SetBlastLights(Vector4[] posRad, Vector4[] colEnergy)
+    {
+        int n = Math.Min(4, Math.Min(posRad?.Length ?? 0, colEnergy?.Length ?? 0));
+        for (int i = 0; i < 4; i++)
+        {
+            _blastPosRad[i] = i < n ? posRad![i] : Vector4.Zero;
+            _blastColEnergy[i] = i < n ? colEnergy![i] : Vector4.Zero;
+        }
+
+        ApplySharedUniformsToAllMaterials();
+    }
+
+    public void SetAtmosphere(float hdrEmissionScale, float reduceFlashes = 0.0f, float weatherWetness = 0.0f)
+    {
+        _hdrEmissionScale = Math.Clamp(hdrEmissionScale, 0.25f, 6.0f);
+        _reduceFlashes = Math.Clamp(reduceFlashes, 0.0f, 1.0f);
+        _weatherWetness = Math.Clamp(weatherWetness, 0.0f, 1.0f);
+        ApplySharedUniformsToAllMaterials();
+    }
+
+    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding)
+    {
+        if (_cloudShadow.IsEffectivelyEqual(in binding)) return;
+        _cloudShadow = binding;
+        ApplySharedUniformsToAllMaterials();
     }
 
     public void Sync(
@@ -177,6 +226,35 @@ public sealed partial class GroundVehicleRenderer : Node3D
                 out double pitchRad,
                 out double rollRad);
 
+            // Ensure immediate single-frame tumble response before the next 30 Hz sub-step commits.
+            if (v.Tumble.Active && !v.HasStepped)
+            {
+                worldPos = new IronSkies.FlightModel.Math.Vec3(worldPos.X, worldPos.Y, worldPos.Z + v.Tumble.HeightOffsetM);
+                pitchRad += v.Tumble.PitchOffsetRad;
+                rollRad += v.Tumble.RollOffsetRad;
+            }
+
+            if ((uint)i < (uint)_prevTurretPopped.Length)
+            {
+                if (v.TurretPopped && !_prevTurretPopped[i])
+                {
+                    _prevTurretPopped[i] = true;
+                    if (!v.Tumble.TurretResting)
+                    {
+                        double groundAlt = worldPos.Z - v.Tumble.HeightOffsetM;
+                        DestructionFx?.SpawnTankTurretPop(
+                            worldPos.X, worldPos.Y, worldPos.Z + arch.HeightM * 0.65, groundAlt,
+                            yawRad, v.Tumble.TurretVelEastMs, v.Tumble.TurretVelNorthMs, v.Tumble.TurretVelUpMs,
+                            v.Tumble.TurretSpinRateRadS, v.Tumble.TurretPitchRateRadS,
+                            arch.Faction == VehicleFaction.Axis, v.Seed);
+                    }
+                }
+                else if (!v.TurretPopped)
+                {
+                    _prevTurretPopped[i] = false;
+                }
+            }
+
             double de = worldPos.X - cameraEastM;
             double dn = worldPos.Y - cameraNorthM;
             double dist = Math.Sqrt(de * de + dn * dn);
@@ -191,7 +269,20 @@ public sealed partial class GroundVehicleRenderer : Node3D
                 out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
             Basis basis = RailDamageVisual.ComputeTangentBasis(
                 eastAxis, northAxis, upAxis, (float)yawRad, (float)pitchRad, (float)rollRad);
+
+            // Pivot rolled/overturned hulls about their center so 90°/180° flips rest flush on the road.
+            if (Math.Abs(rollRad) > 0.06 || Math.Abs(pitchRad) > 0.14)
+            {
+                float halfH = Math.Clamp((float)(arch.HeightM * 0.5), 0.7f, 1.8f);
+                float halfW = Math.Clamp((float)(arch.WidthM * 0.5), 0.8f, 1.9f);
+                float absCos = MathF.Abs(MathF.Cos((float)rollRad));
+                float absSin = MathF.Abs(MathF.Sin((float)rollRad));
+                float contactH = halfH * absCos + halfW * absSin;
+                pos += upAxis * contactH - basis * new Vector3(0.0f, halfH, 0.0f);
+            }
+
             var xf = new Transform3D(basis, pos);
+            Color damageCustom = ComputeDamageCustomData(in v, i);
 
             if (emitSmoke && v.Damage.Stage == VehicleDamageStage.Burning)
             {
@@ -244,48 +335,40 @@ public sealed partial class GroundVehicleRenderer : Node3D
                 ModelBatch? batch = GetOrCreateModelBatch(arch.ModelPath);
                 if (batch is not null && batch.Count < MaxModelVehiclesPerPool)
                 {
-                    Color modelTint = v.Damage.Stage switch
-                    {
-                        VehicleDamageStage.Burning => new Color(0.32f, 0.18f, 0.12f),
-                        VehicleDamageStage.Wrecked => new Color(0.15f, 0.14f, 0.13f),
-                        VehicleDamageStage.Immobilized => new Color(0.68f, 0.64f, 0.60f),
-                        _ => Colors.White,
-                    };
                     batch.MeshBatch.SetInstanceTransform(batch.Count, xf);
-                    batch.MeshBatch.SetInstanceColor(batch.Count, modelTint);
+                    batch.MeshBatch.SetInstanceColor(batch.Count, Colors.White);
+                    batch.MeshBatch.SetInstanceCustomData(batch.Count, damageCustom);
                     batch.Count++;
                     continue;
                 }
             }
 
-            Color tint = v.Damage.Stage switch
-            {
-                VehicleDamageStage.Burning => new Color(0.32f, 0.18f, 0.12f),
-                VehicleDamageStage.Wrecked => new Color(0.16f, 0.15f, 0.14f),
-                _ => arch.Category == VehicleCategory.CivilianCar || arch.Faction == VehicleFaction.Neutral
-                    ? new Color(0.46f, 0.48f, 0.52f)
-                    : arch.Faction == VehicleFaction.Allies
-                        ? new Color(0.50f, 0.54f, 0.36f)
-                        : new Color(0.66f, 0.61f, 0.48f),
-            };
+            Color tint = arch.Category == VehicleCategory.CivilianCar || arch.Faction == VehicleFaction.Neutral
+                ? new Color(0.46f, 0.48f, 0.52f)
+                : arch.Faction == VehicleFaction.Allies
+                    ? new Color(0.50f, 0.54f, 0.36f)
+                    : new Color(0.66f, 0.61f, 0.48f);
 
             ref PoolSlot pool = ref _pools[poolIdx];
             if (dist <= Lod0DistanceM && pool.Count0 < MaxInstancesPerPool)
             {
                 pool.Lod0.SetInstanceTransform(pool.Count0, xf);
                 pool.Lod0.SetInstanceColor(pool.Count0, tint);
+                pool.Lod0.SetInstanceCustomData(pool.Count0, damageCustom);
                 pool.Count0++;
             }
             else if (dist <= Lod1DistanceM && pool.Count1 < MaxInstancesPerPool)
             {
                 pool.Lod1.SetInstanceTransform(pool.Count1, xf);
                 pool.Lod1.SetInstanceColor(pool.Count1, tint);
+                pool.Lod1.SetInstanceCustomData(pool.Count1, damageCustom);
                 pool.Count1++;
             }
             else if (pool.Count2 < MaxInstancesPerPool)
             {
                 pool.Lod2.SetInstanceTransform(pool.Count2, xf);
                 pool.Lod2.SetInstanceColor(pool.Count2, tint);
+                pool.Lod2.SetInstanceCustomData(pool.Count2, damageCustom);
                 pool.Count2++;
             }
         }
@@ -364,14 +447,65 @@ public sealed partial class GroundVehicleRenderer : Node3D
         _smokeMm.VisibleInstanceCount = visible;
     }
 
-    private PoolSlot CreatePool(string name, Mesh lod0, Mesh lod1, Mesh lod2, Color baseColor, float roughness)
+    private static Color ComputeDamageCustomData(in GroundVehicleInstance v, int index)
     {
-        var mat = new StandardMaterial3D
+        return v.Damage.Stage switch
         {
-            AlbedoColor = baseColor,
-            Roughness = roughness,
-            VertexColorUseAsAlbedo = true,
+            VehicleDamageStage.Burning => new Color(
+                0.88f,
+                0.92f,
+                0.70f + 0.22f * MathF.Sin((float)v.Tumble.AgeSeconds * 4.5f + index * 1.7f),
+                v.Tumble.Active ? 0.72f : 0.52f),
+            VehicleDamageStage.Wrecked => new Color(
+                1.0f,
+                0.96f,
+                Math.Clamp(0.28f - (float)(v.Tumble.AgeSeconds * 0.02), 0.0f, 0.28f),
+                v.Tumble.Active ? 0.88f : 0.70f),
+            VehicleDamageStage.Immobilized => new Color(0.42f, 0.36f, 0.0f, v.Tumble.Active ? 0.35f : 0.18f),
+            _ => v.Tumble.Active ? new Color(0.25f, 0.22f, 0.0f, 0.25f) : new Color(0.0f, 0.0f, 0.0f, 0.0f),
         };
+    }
+
+    private ShaderMaterial CreateVehicleDamageMaterial(Color baseColor, float roughness, float metallic)
+    {
+        _vehicleDamageShader ??= GD.Load<Shader>("res://assets/shaders/vehicle_damage.gdshader");
+        var mat = new ShaderMaterial { Shader = _vehicleDamageShader };
+        mat.SetShaderParameter(ParamBaseColor, baseColor);
+        mat.SetShaderParameter(ParamBaseRoughness, Math.Clamp(roughness, 0.08f, 0.98f));
+        mat.SetShaderParameter(ParamBaseMetallic, Math.Clamp(metallic, 0.0f, 0.95f));
+        mat.SetShaderParameter(ParamHasAlbedoTex, false);
+        ApplySharedUniformsToMaterial(mat);
+        return mat;
+    }
+
+    private void ApplySharedUniformsToAllMaterials()
+    {
+        for (int i = 0; i < _poolMaterials.Length; i++)
+        {
+            ApplySharedUniformsToMaterial(_poolMaterials[i]);
+        }
+
+        for (int m = 0; m < _activeModelBatches.Count; m++)
+        {
+            ApplySharedUniformsToMaterial(_activeModelBatches[m].Material);
+        }
+    }
+
+    private void ApplySharedUniformsToMaterial(ShaderMaterial? mat)
+    {
+        if (mat is null) return;
+        mat.SetShaderParameter(ParamHdrEmissionScale, _hdrEmissionScale);
+        mat.SetShaderParameter(ParamReduceFlashes, _reduceFlashes);
+        mat.SetShaderParameter(ParamWeatherWetness, _weatherWetness);
+        mat.SetShaderParameter(ParamBlastPosRad, _blastPosRad);
+        mat.SetShaderParameter(ParamBlastColEnergy, _blastColEnergy);
+        _cloudShadow.ApplyTo(mat);
+    }
+
+    private PoolSlot CreatePool(int poolIndex, string name, Mesh lod0, Mesh lod1, Mesh lod2, Color baseColor, float roughness, float metallic)
+    {
+        ShaderMaterial mat = CreateVehicleDamageMaterial(baseColor, roughness, metallic);
+        _poolMaterials[poolIndex] = mat;
         return new PoolSlot
         {
             Lod0 = AddMultiMesh(name + "_L0", lod0, mat, true),
@@ -386,6 +520,7 @@ public sealed partial class GroundVehicleRenderer : Node3D
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true,
+            UseCustomData = true,
             Mesh = mesh,
             InstanceCount = MaxInstancesPerPool,
             VisibleInstanceCount = 0,

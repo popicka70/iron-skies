@@ -25,7 +25,33 @@ public readonly record struct StrategicComponentRenderItem(
 public sealed partial class StrategicFacilityKit : Node3D
 {
     public const int MaxComponentsPerBatch = 128;
-    private const int FloatsPerInstance = 16;
+    private const int FloatsPerInstance = 20; // 3x4 transform + RGBA color + RGBA custom
+    private const int MaxTrackedComponents = 256;
+    private const int MaxBlastEpicenters = 8;
+
+    private struct ComponentAnimState
+    {
+        public ulong Key;
+        public StrategicComponentStage LastStage;
+        public bool BleveTriggered;
+        public float Azimuth01;
+        public float Seed01;
+    }
+
+    private struct BlastRecord
+    {
+        public double EastM;
+        public double NorthM;
+        public double EquivalentTntKg;
+        public bool IsBleve;
+        public bool Valid;
+    }
+
+    private readonly ComponentAnimState[] _componentStates = new ComponentAnimState[MaxTrackedComponents];
+    private int _componentStateCount;
+    private bool _hasSyncedComponents;
+    private readonly BlastRecord[] _recentBlasts = new BlastRecord[MaxBlastEpicenters];
+    private int _blastCursor;
 
     private readonly float[] _tankIntactBuf = new float[MaxComponentsPerBatch * FloatsPerInstance];
     private readonly float[] _tankRuinBuf = new float[MaxComponentsPerBatch * FloatsPerInstance];
@@ -48,8 +74,49 @@ public sealed partial class StrategicFacilityKit : Node3D
 
     private RenderOrigin? _origin;
     internal GlobeRender? Globe { get; set; }
+    public EntityDestructionFx? DestructionFx { get; set; }
 
     public int VisibleComponentCount { get; private set; }
+
+    /// <summary>Records a nearby bomb epicenter for directional facility collapse trajectories.</summary>
+    public void NotifyBlastEpicenter(double eastM, double northM, double equivalentTntKg = 250.0)
+    {
+        _recentBlasts[_blastCursor] = new BlastRecord
+        {
+            EastM = eastM,
+            NorthM = northM,
+            EquivalentTntKg = equivalentTntKg,
+            IsBleve = false,
+            Valid = true,
+        };
+        _blastCursor = (_blastCursor + 1) % MaxBlastEpicenters;
+    }
+
+    /// <summary>
+    /// Feeds a <see cref="StrategicCascadeKind"/> event (such as <c>BleveFireball</c> or
+    /// <c>StructuralCollapse</c>) to synchronize oil-tank lid launch and facility rupture.
+    /// </summary>
+    public void NotifyStrategicCascade(
+        StrategicCascadeKind kind, double eastM, double northM, double altM, double equivalentTntKg)
+    {
+        _recentBlasts[_blastCursor] = new BlastRecord
+        {
+            EastM = eastM,
+            NorthM = northM,
+            EquivalentTntKg = Math.Max(150.0, equivalentTntKg),
+            IsBleve = kind == StrategicCascadeKind.BleveFireball,
+            Valid = true,
+        };
+        _blastCursor = (_blastCursor + 1) % MaxBlastEpicenters;
+
+        if (kind == StrategicCascadeKind.BleveFireball)
+        {
+            DestructionFx?.SpawnStrategicFacilityCollapse(
+                "storage_tank", StrategicComponentStage.CatastrophicDestroyed,
+                eastM, northM, altM, 11.0, 12.0, 0.0, eastM, northM, equivalentTntKg,
+                (ulong)Math.Abs(Math.Round(eastM)) * 0x9E37UL ^ (ulong)Math.Abs(Math.Round(northM)));
+        }
+    }
 
     public override void _Ready()
     {
@@ -91,9 +158,33 @@ public sealed partial class StrategicFacilityKit : Node3D
                 originE, originN, globeAnchor,
                 out Vector3 pos, out Vector3 eastAxis, out Vector3 northAxis, out Vector3 upAxis);
 
-            bool ruined = item.Stage is StrategicComponentStage.BurningOrVenting
-                or StrategicComponentStage.CookOffPending
+            // Fix premature ruin swap bug: keep intact (progressively scorched) facility meshes through
+            // Breached and BurningOrVenting (20-90 s before BLEVE); only swap to ruptured meshes on
+            // CookOffPending, CatastrophicDestroyed, or an explicit BleveFireball cascade.
+            ulong compKey = ComputeComponentKey(in item);
+            ref ComponentAnimState cState = ref GetOrCreateComponentState(compKey, in item);
+            bool bleveMatch = HasMatchingBleve(item.EastM, item.NorthM, item.RadiusM);
+            if (bleveMatch)
+            {
+                cState.BleveTriggered = true;
+            }
+
+            bool ruined = item.Stage is StrategicComponentStage.CookOffPending
+                or StrategicComponentStage.CatastrophicDestroyed
+                || cState.BleveTriggered;
+
+            bool wasRuined = cState.LastStage is StrategicComponentStage.CookOffPending
                 or StrategicComponentStage.CatastrophicDestroyed;
+            if (_hasSyncedComponents && !wasRuined && ruined && !bleveMatch)
+            {
+                FindNearestBlast(item.EastM, item.NorthM, compKey, out double blastE, out double blastN, out double tntKg);
+                DestructionFx?.SpawnStrategicFacilityCollapse(
+                    item.ShapeKind, item.Stage,
+                    item.EastM, item.NorthM, item.AltitudeM, item.RadiusM, item.HeightM, item.HeadingRad,
+                    blastE, blastN, tntKg, compKey);
+            }
+            cState.LastStage = item.Stage;
+
             float r = (float)Math.Max(2.0, item.RadiusM);
             float h = (float)Math.Max(2.0, item.HeightM);
             float yaw = (float)item.HeadingRad;
@@ -103,32 +194,46 @@ public sealed partial class StrategicFacilityKit : Node3D
             var basis = new Basis(right * r, upAxis * h, -fwd * r);
 
             Color col = ruined
-                ? new Color(0.20f, 0.18f, 0.17f, 0.80f)
-                : (item.Stage == StrategicComponentStage.Breached
-                    ? new Color(0.42f, 0.40f, 0.37f, 0.90f)
-                    : new Color(0.56f, 0.56f, 0.54f, 1.0f));
+                ? new Color(0.22f, 0.20f, 0.19f, 0.80f)
+                : item.Stage switch
+                {
+                    StrategicComponentStage.BurningOrVenting => new Color(0.38f, 0.35f, 0.32f, 0.88f),
+                    StrategicComponentStage.Breached => new Color(0.46f, 0.44f, 0.41f, 0.92f),
+                    _ => new Color(0.56f, 0.56f, 0.54f, 1.0f),
+                };
+
+            Color custom = ruined
+                ? new Color(0.85f, 0.94f, cState.Azimuth01, cState.Seed01)
+                : item.Stage switch
+                {
+                    StrategicComponentStage.BurningOrVenting => new Color(0.24f, 0.72f, cState.Azimuth01, cState.Seed01),
+                    StrategicComponentStage.Breached => new Color(0.10f, 0.36f, cState.Azimuth01, cState.Seed01),
+                    _ => new Color(0.0f, 0.0f, 0.0f, 0.0f),
+                };
 
             switch (item.ShapeKind)
             {
                 case "storage_tank":
-                    if (ruined && tr < MaxComponentsPerBatch) WriteInstance(_tankRuinBuf, tr++, basis, pos, col);
-                    else if (!ruined && ti < MaxComponentsPerBatch) WriteInstance(_tankIntactBuf, ti++, basis, pos, col);
+                    if (ruined && tr < MaxComponentsPerBatch) WriteInstance(_tankRuinBuf, tr++, basis, pos, col, custom);
+                    else if (!ruined && ti < MaxComponentsPerBatch) WriteInstance(_tankIntactBuf, ti++, basis, pos, col, custom);
                     break;
                 case "cracking_tower":
-                    if (ruined && twr < MaxComponentsPerBatch) WriteInstance(_towerRuinBuf, twr++, basis, pos, col);
-                    else if (!ruined && twi < MaxComponentsPerBatch) WriteInstance(_towerIntactBuf, twi++, basis, pos, col);
+                    if (ruined && twr < MaxComponentsPerBatch) WriteInstance(_towerRuinBuf, twr++, basis, pos, col, custom);
+                    else if (!ruined && twi < MaxComponentsPerBatch) WriteInstance(_towerIntactBuf, twi++, basis, pos, col, custom);
                     break;
                 case "bunker":
                 case "magazine":
-                    if (ruined && br < MaxComponentsPerBatch) WriteInstance(_bunkerRuinBuf, br++, basis, pos, col);
-                    else if (!ruined && bi < MaxComponentsPerBatch) WriteInstance(_bunkerIntactBuf, bi++, basis, pos, col);
+                    if (ruined && br < MaxComponentsPerBatch) WriteInstance(_bunkerRuinBuf, br++, basis, pos, col, custom);
+                    else if (!ruined && bi < MaxComponentsPerBatch) WriteInstance(_bunkerIntactBuf, bi++, basis, pos, col, custom);
                     break;
                 default:
-                    if (ruined && hr < MaxComponentsPerBatch) WriteInstance(_hallRuinBuf, hr++, basis, pos, col);
-                    else if (!ruined && hi < MaxComponentsPerBatch) WriteInstance(_hallIntactBuf, hi++, basis, pos, col);
+                    if (ruined && hr < MaxComponentsPerBatch) WriteInstance(_hallRuinBuf, hr++, basis, pos, col, custom);
+                    else if (!ruined && hi < MaxComponentsPerBatch) WriteInstance(_hallIntactBuf, hi++, basis, pos, col, custom);
                     break;
             }
         }
+
+        _hasSyncedComponents = true;
 
         UploadBatch(_tankIntactNode, _tankIntactBuf, ti);
         UploadBatch(_tankRuinNode, _tankRuinBuf, tr);
@@ -182,6 +287,7 @@ public sealed partial class StrategicFacilityKit : Node3D
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true,
+            UseCustomData = true,
             InstanceCount = MaxComponentsPerBatch,
             VisibleInstanceCount = 0,
             Mesh = mesh,
@@ -215,13 +321,81 @@ public sealed partial class StrategicFacilityKit : Node3D
         }
     }
 
-    private static void WriteInstance(float[] buf, int idx, in Basis basis, in Vector3 pos, in Color col)
+    private static void WriteInstance(float[] buf, int idx, in Basis basis, in Vector3 pos, in Color col, in Color custom)
     {
         int o = idx * FloatsPerInstance;
         buf[o + 0] = basis.X.X; buf[o + 1] = basis.Y.X; buf[o + 2] = basis.Z.X; buf[o + 3] = pos.X;
         buf[o + 4] = basis.X.Y; buf[o + 5] = basis.Y.Y; buf[o + 6] = basis.Z.Y; buf[o + 7] = pos.Y;
         buf[o + 8] = basis.X.Z; buf[o + 9] = basis.Y.Z; buf[o + 10] = basis.Z.Z; buf[o + 11] = pos.Z;
         buf[o + 12] = col.R; buf[o + 13] = col.G; buf[o + 14] = col.B; buf[o + 15] = col.A;
+        buf[o + 16] = custom.R; buf[o + 17] = custom.G; buf[o + 18] = custom.B; buf[o + 19] = custom.A;
+    }
+
+    private static ulong ComputeComponentKey(in StrategicComponentRenderItem item)
+    {
+        long qe = (long)Math.Round(item.EastM * 0.5);
+        long qn = (long)Math.Round(item.NorthM * 0.5);
+        ulong sh = item.ShapeKind is { Length: > 0 } ? (ulong)item.ShapeKind[0] : 0UL;
+        ulong h = ((ulong)qe * 0x9E37_79B9_7F4A_7C15UL) ^ ((ulong)qn * 0xBF58_476D_1CE4_E5B9UL) ^ (sh * 0x94D0_49BB_1331_11EBUL);
+        return h == 0 ? 1UL : h;
+    }
+
+    private ref ComponentAnimState GetOrCreateComponentState(ulong key, in StrategicComponentRenderItem item)
+    {
+        for (int i = 0; i < _componentStateCount; i++)
+        {
+            if (_componentStates[i].Key == key) return ref _componentStates[i];
+        }
+
+        int slot = _componentStateCount < MaxTrackedComponents ? _componentStateCount++ : (int)(key % MaxTrackedComponents);
+        float seed01 = ((key ^ (key >> 29)) & 0xFFFFUL) * (1.0f / 65536.0f);
+        _componentStates[slot] = new ComponentAnimState
+        {
+            Key = key,
+            LastStage = item.Stage,
+            Azimuth01 = seed01,
+            Seed01 = seed01,
+        };
+        return ref _componentStates[slot];
+    }
+
+    private bool HasMatchingBleve(double eastM, double northM, double radiusM)
+    {
+        double thr = Math.Max(14.0, radiusM * 1.4);
+        double thrSq = thr * thr;
+        for (int i = 0; i < MaxBlastEpicenters; i++)
+        {
+            if (!_recentBlasts[i].Valid || !_recentBlasts[i].IsBleve) continue;
+            double de = _recentBlasts[i].EastM - eastM;
+            double dn = _recentBlasts[i].NorthM - northM;
+            if (de * de + dn * dn <= thrSq) return true;
+        }
+        return false;
+    }
+
+    private void FindNearestBlast(double eastM, double northM, ulong seed, out double blastE, out double blastN, out double tntKg)
+    {
+        double bestD2 = 300.0 * 300.0;
+        int bestIdx = -1;
+        for (int i = 0; i < MaxBlastEpicenters; i++)
+        {
+            if (!_recentBlasts[i].Valid) continue;
+            double de = _recentBlasts[i].EastM - eastM;
+            double dn = _recentBlasts[i].NorthM - northM;
+            double d2 = de * de + dn * dn;
+            if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+        }
+        if (bestIdx >= 0)
+        {
+            blastE = _recentBlasts[bestIdx].EastM;
+            blastN = _recentBlasts[bestIdx].NorthM;
+            tntKg = _recentBlasts[bestIdx].EquivalentTntKg;
+            return;
+        }
+        float ang = (seed & 0xFFFFUL) * (MathF.Tau / 65536.0f);
+        blastE = eastM - MathF.Cos(ang) * 18.0;
+        blastN = northM - MathF.Sin(ang) * 18.0;
+        tntKg = 250.0;
     }
 
     private void ComputeLocalFrame(

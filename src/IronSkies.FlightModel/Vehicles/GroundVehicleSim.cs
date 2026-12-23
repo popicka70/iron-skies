@@ -45,7 +45,15 @@ public struct GroundVehicleInstance
     public VehicleAlertState AlertState;
     public double ActiveCombatTimerS;
     public VehicleDamageState Damage;
+    public VehicleTumbleState Tumble;
     public ulong Seed;
+
+    /// <summary>Height offset above local ground/road surface during a blast hop (m).</summary>
+    public readonly double HeightOffsetM => Tumble.HeightOffsetM;
+    /// <summary>True while the vehicle is actively hopping, skidding, or rolling from blast impulse.</summary>
+    public readonly bool IsTumbling => Tumble.Active && !Tumble.Resting;
+    /// <summary>True once a tank's turret has popped off from lethal blast or ammo cook-off.</summary>
+    public readonly bool TurretPopped => Tumble.TurretPopped;
 }
 
 /// <summary>
@@ -279,6 +287,26 @@ public sealed partial class GroundVehicleSim
                 {
                     v.SpeedMs = 0.0;
                 }
+
+                if (v.Damage.LastBlastImpulse > 0.0)
+                {
+                    bool isTank = arch.Category is VehicleCategory.LightTank
+                        or VehicleCategory.MediumTank
+                        or VehicleCategory.HeavyTank;
+                    AnalyticTumbleSolver.ApplyBlastImpulse(
+                        ref v.Tumble,
+                        v.EastM,
+                        v.NorthM,
+                        v.YawRad,
+                        blastPos.X,
+                        blastPos.Y,
+                        v.Damage.LastBlastImpulse,
+                        arch.MassKg,
+                        arch.IsArmored,
+                        isTank,
+                        v.Damage.IsDestroyed,
+                        v.Seed ^ ((ulong)i * 0x9E37_79B9_7F4A_7C15UL));
+                }
             }
 
             v.Seed = rng.NextUInt64();
@@ -302,7 +330,7 @@ public sealed partial class GroundVehicleSim
         {
             ref GroundVehicleInstance v = ref _vehicles[i];
             if (!v.Active) continue;
-            bool inCombat = v.ActiveCombatTimerS > 0.0;
+            bool inCombat = v.ActiveCombatTimerS > 0.0 || v.Tumble.NeedsStep;
             if (inCombat && runCombat)
             {
                 SnapshotPreviousPose(ref v);
@@ -447,6 +475,58 @@ public sealed partial class GroundVehicleSim
                     arch.Hazard.EquivalentTntKg,
                     arch.Hazard.CookoffRadiusM,
                     v.Seed);
+            }
+
+            bool isTank = arch.Category is VehicleCategory.LightTank
+                or VehicleCategory.MediumTank
+                or VehicleCategory.HeavyTank;
+            if (isTank && hKind == VehicleHazardEventKind.AmmoCookoff && !v.Tumble.TurretPopped)
+            {
+                AnalyticTumbleSolver.LaunchTurret(
+                    ref v.Tumble,
+                    DeterministicMath.Cos(v.YawRad),
+                    DeterministicMath.Sin(v.YawRad),
+                    arch.Hazard.EquivalentTntKg > 0.0 ? arch.Hazard.EquivalentTntKg : 120.0,
+                    v.Seed ^ 0xA5A5_5A5A_1234_5678UL);
+            }
+
+            if (arch.Hazard.EquivalentTntKg > 0.0 && hKind is VehicleHazardEventKind.FuelBleve or VehicleHazardEventKind.AmmoCookoff)
+            {
+                AnalyticTumbleSolver.ApplyBlastImpulse(
+                    ref v.Tumble,
+                    v.EastM,
+                    v.NorthM,
+                    v.YawRad,
+                    v.EastM,
+                    v.NorthM,
+                    arch.Hazard.EquivalentTntKg * 0.45,
+                    arch.MassKg,
+                    arch.IsArmored,
+                    isTank,
+                    lethalOrCookoff: true,
+                    v.Seed ^ 0x517C_C1B7_2722_0A95UL);
+            }
+        }
+
+        if (v.Tumble.Active)
+        {
+            if (v.Tumble.NeedsStep)
+            {
+                StepVehicleTumble(ref v, dt, ground, water);
+                return;
+            }
+
+            // Permanently flipped vehicles cannot drive away on their roof/side.
+            if (DeterministicMath.Abs(v.Tumble.RollOffsetRad) >= 0.5 && v.Damage.Stage < VehicleDamageStage.Immobilized)
+            {
+                v.Damage.Stage = VehicleDamageStage.Immobilized;
+            }
+
+            if (v.IsParked || !v.Damage.CanMove || DeterministicMath.Abs(v.Tumble.RollOffsetRad) >= 0.5)
+            {
+                v.SpeedMs = 0.0;
+                v.YawRateRadS = 0.0;
+                return;
             }
         }
 
@@ -894,6 +974,57 @@ public sealed partial class GroundVehicleSim
             sampleAlong,
             ground,
             water);
+    }
+
+    private void StepVehicleTumble(ref GroundVehicleInstance v, double dt, IGroundSurface ground, IWaterSurfaceProvider? water)
+    {
+        const double delta = 1.5;
+        double hE = SampleTumbleSurfaceHeight(in v, v.EastM + delta, v.NorthM, ground, water);
+        double hW = SampleTumbleSurfaceHeight(in v, v.EastM - delta, v.NorthM, ground, water);
+        double hN = SampleTumbleSurfaceHeight(in v, v.EastM, v.NorthM + delta, ground, water);
+        double hS = SampleTumbleSurfaceHeight(in v, v.EastM, v.NorthM - delta, ground, water);
+        double slopeE = (hE - hW) / (2.0 * delta);
+        double slopeN = (hN - hS) / (2.0 * delta);
+
+        AnalyticTumbleSolver.Step(ref v.Tumble, dt, ref v.EastM, ref v.NorthM, ref v.YawRad, slopeE, slopeN);
+
+        double fwdE = DeterministicMath.Cos(v.YawRad);
+        double fwdN = DeterministicMath.Sin(v.YawRad);
+        double rightE = fwdN;
+        double rightN = -fwdE;
+        double h = SampleTumbleSurfaceHeight(in v, v.EastM, v.NorthM, ground, water);
+        double hF = SampleTumbleSurfaceHeight(in v, v.EastM + fwdE * 1.5, v.NorthM + fwdN * 1.5, ground, water);
+        double hR = SampleTumbleSurfaceHeight(in v, v.EastM - fwdE * 1.5, v.NorthM - fwdN * 1.5, ground, water);
+        double hL = SampleTumbleSurfaceHeight(in v, v.EastM - rightE * 1.0, v.NorthM - rightN * 1.0, ground, water);
+        double hRt = SampleTumbleSurfaceHeight(in v, v.EastM + rightE * 1.0, v.NorthM + rightN * 1.0, ground, water);
+
+        double terrainPitch = DeterministicMath.Atan2(hF - hR, 3.0);
+        double terrainRoll = DeterministicMath.Atan2(hL - hRt, 2.0);
+        v.PitchRad = terrainPitch + v.Tumble.PitchOffsetRad;
+        v.RollRad = terrainRoll + v.Tumble.RollOffsetRad;
+        v.WorldPosition = new Vec3(v.EastM, v.NorthM, h + v.Tumble.HeightOffsetM);
+        v.SpeedMs = DeterministicMath.Sqrt(v.Tumble.VelEastMs * v.Tumble.VelEastMs + v.Tumble.VelNorthMs * v.Tumble.VelNorthMs);
+        v.YawRateRadS = v.Tumble.YawRateRadS;
+    }
+
+    private double SampleTumbleSurfaceHeight(
+        in GroundVehicleInstance v,
+        double east,
+        double north,
+        IGroundSurface ground,
+        IWaterSurfaceProvider? water)
+    {
+        var terrain = new DrawnTerrain();
+        if (!v.IsParked && (uint)v.RouteIndex < (uint)_routeCount && (uint)v.EdgeIndex < (uint)_edgeCount)
+        {
+            RoadRouteHandle route = _routes[v.RouteIndex];
+            int routeFirst = route.FirstSpan;
+            int routeEnd = routeFirst + route.SpanCount;
+            double len = _edges[v.EdgeIndex].LengthM;
+            return SurfaceHeightAt(east, north, v.EdgeIndex, routeFirst, routeEnd, len, ground, water, ref terrain);
+        }
+
+        return terrain.HeightAt(ground, east, north) + DrawnTerrain.MeshLiftM;
     }
 
     public static Quat BuildOrientation(double yawRad, double pitchRad, double rollRad) =>

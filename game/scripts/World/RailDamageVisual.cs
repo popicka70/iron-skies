@@ -25,6 +25,7 @@ public sealed partial class RailDamageVisual : Node3D
     private const double PortalVisibleRadiusM = 75000.0;
 
     internal GlobeRender? Globe { get; set; }
+    public EntityDestructionFx? DestructionFx { get; set; }
     /// <summary>
     /// Procedural 10 m track MultiMesh segments are disabled by default because
     /// <see cref="StructureNetwork"/> already renders seamless PBR ballast, sleepers,
@@ -43,6 +44,9 @@ public sealed partial class RailDamageVisual : Node3D
     private MultiMesh? _trackMultiMesh;
 
     private readonly RailCutEntry[] _cutScratch = new RailCutEntry[MaxCuts];
+    private readonly ulong[] _seenCutKeys = new ulong[MaxCuts];
+    private int _seenCutCount;
+    private bool _cutsInitialized;
     private uint _lastRevision = uint.MaxValue;
     private long _lastOriginEpoch = -1;
     private RailNetworkGraph? _lastGraph;
@@ -316,6 +320,7 @@ public sealed partial class RailDamageVisual : Node3D
         state.CopyActiveCuts(_cutScratch, out int count);
         int written = 0;
         GlobeGeodesy.Frame? globeAnchor = Globe is { } g ? g.UnitAt(origin.East, origin.North).Basis : null;
+        bool emitNewCutBursts = _cutsInitialized;
         for (int i = 0; i < count && written < MaxCuts; i++)
         {
             RailCutEntry cut = _cutScratch[i];
@@ -327,6 +332,17 @@ public sealed partial class RailDamageVisual : Node3D
             graph.SampleEdge(edgeIdx, cut.DistanceM, out RailEdgeSample sample);
             // Debris lies on the ballast crown; at raw ground height the drawn terrain hides it.
             double y = new RailBed().HeightAt(ground, sample.EastM, sample.NorthM) + CutDebrisLiftM;
+            ulong cutKey = ((ulong)cut.EdgeId << 32) ^ (uint)Math.Round(cut.DistanceM * 2.0);
+            if (!IsCutSeen(cutKey))
+            {
+                RecordCutSeen(cutKey);
+                if (emitNewCutBursts)
+                {
+                    DestructionFx?.SpawnRailCutBurst(
+                        sample.EastM, sample.NorthM, y,
+                        sample.TangentEast, sample.TangentNorth, cut.RadiusM, cutKey);
+                }
+            }
             MaritimeVesselRenderer.ComputeLocalFrame(
                 Globe, sample.EastM, sample.NorthM, y,
                 origin.East, origin.North, globeAnchor,
@@ -348,6 +364,25 @@ public sealed partial class RailDamageVisual : Node3D
 
         _cutCraterMultiMesh!.VisibleInstanceCount = written;
         _cutRailMultiMesh!.VisibleInstanceCount = written;
+        _cutsInitialized = true;
+    }
+
+    private bool IsCutSeen(ulong key)
+    {
+        for (int i = 0; i < _seenCutCount; i++)
+        {
+            if (_seenCutKeys[i] == key) return true;
+        }
+
+        return false;
+    }
+
+    private void RecordCutSeen(ulong key)
+    {
+        if (_seenCutCount < _seenCutKeys.Length)
+        {
+            _seenCutKeys[_seenCutCount++] = key;
+        }
     }
 
     internal static Basis ComputeTangentBasis(

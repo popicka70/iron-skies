@@ -30,6 +30,7 @@ uniform float shadow_fade_end = 480.0;
 uniform float shadow_alpha_scissor = 0.44;
 uniform bool lod_debug = false;
 #include "cloud_shadow_map.gdshaderinc"
+#include "tree_blast_response.gdshaderinc"
 
 varying vec3 crown_normal_ws;
 varying vec3 v_world_pos;
@@ -38,6 +39,8 @@ varying float v_phase;
 varying float v_is_deciduous;
 varying float v_species_norm;
 varying float v_crown_height;
+varying float v_blast_defoliate;
+varying float v_blast_char;
 
 float bayer4(vec2 p) {
     ivec2 c = ivec2(mod(floor(p), 4.0));
@@ -87,6 +90,8 @@ void vertex() {
         cam_dist = cull_dist + 100.0;
         crown_normal_ws = vec3(0.0, 1.0, 0.0);
         v_world_pos = origin_ws;
+        v_blast_defoliate = 0.0;
+        v_blast_char = 0.0;
     } else {
         float phase = v_phase * 6.2831853;
         float height = clamp(VERTEX.y / 18.0, 0.0, 1.6);
@@ -113,10 +118,15 @@ void vertex() {
             VERTEX.x += gust * wind_strength * h2 * 2.0;
             VERTEX.z += cross_sway * wind_strength * h2 * 1.3;
         }
+        float b_defol = 0.0;
+        float b_char = 0.0;
+        bool blown_away = apply_tree_blast_response(VERTEX, NORMAL, MODEL_MATRIX, v_phase, false, b_defol, b_char);
+        v_blast_defoliate = b_defol;
+        v_blast_char = b_char;
         crown_normal_ws = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
         vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
         v_world_pos = world_pos;
-        cam_dist = length(world_pos - main_cam_pos);
+        cam_dist = blown_away ? (cull_dist + 100.0) : length(world_pos - main_cam_pos);
         if (cam_dist > cull_dist) {
             VERTEX = vec3(0.0);
         }
@@ -132,7 +142,9 @@ void fragment() {
     }
     vec4 texel = texture(albedo_tex, UV);
     ALPHA = texel.a;
-    ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
+    ALPHA_SCISSOR_THRESHOLD = v_blast_defoliate > 0.001
+        ? mix(alpha_scissor, 0.95, clamp(v_blast_defoliate * 0.92, 0.0, 0.96))
+        : alpha_scissor;
     ALPHA_ANTIALIASING_EDGE = 0.35;
     ALPHA_TEXTURE_COORDINATE = UV * vec2(1024.0, 1024.0);
     vec3 lit_normal_ws = crown_normal_ws;
@@ -199,6 +211,11 @@ void fragment() {
         col = mix(col, vec3(0.76, 0.80, 0.86), snow_w);
         rough = mix(rough, 0.65, snow_w);
         leaf_sss *= 1.0 - snow_w * 0.85;
+    }
+    if (v_blast_char > 0.001) {
+        col = mix(col, vec3(0.042, 0.034, 0.026), clamp(v_blast_char * 0.84, 0.0, 0.88));
+        rough = mix(rough, 0.95, v_blast_char);
+        leaf_sss *= (1.0 - clamp(v_blast_char, 0.0, 1.0));
     }
     ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : col;
     ROUGHNESS = rough;

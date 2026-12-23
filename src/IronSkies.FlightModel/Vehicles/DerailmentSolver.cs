@@ -62,6 +62,42 @@ public static class DerailmentSolver
         int carIndexFromSplit,
         bool bridgeCollapse,
         double blastImpulse,
+        ref DeterministicRandom rng) =>
+        BeginDerailment(
+            ref state,
+            worldEastM,
+            worldNorthM,
+            worldElevM,
+            headingYawRad,
+            pitchRad,
+            speedMs,
+            carIndexFromSplit,
+            bridgeCollapse,
+            blastImpulse,
+            hasBlastOrigin: false,
+            blastEastM: 0.0,
+            blastNorthM: 0.0,
+            ref rng);
+
+    /// <summary>
+    /// Initializes a derailed car's analytic trajectory with blast-aware directional push:
+    /// when <paramref name="hasBlastOrigin"/> is true, railcars (including parked yard cars)
+    /// jackknife, slide, and roll radially away from <c>(blastEastM, blastNorthM)</c>.
+    /// </summary>
+    public static void BeginDerailment(
+        ref DerailedCarState state,
+        double worldEastM,
+        double worldNorthM,
+        double worldElevM,
+        double headingYawRad,
+        double pitchRad,
+        double speedMs,
+        int carIndexFromSplit,
+        bool bridgeCollapse,
+        double blastImpulse,
+        bool hasBlastOrigin,
+        double blastEastM,
+        double blastNorthM,
         ref DeterministicRandom rng)
     {
         double fwdE = DeterministicMath.Cos(headingYawRad);
@@ -69,16 +105,62 @@ public static class DerailmentSolver
         double rightE = fwdN;
         double rightN = -fwdE;
 
-        // Alternating jackknife direction per car down the consist for realistic accordioning.
-        double sideSign = ((carIndexFromSplit & 1) == 0 ? 1.0 : -1.0);
-        if (rng.NextDouble() < 0.25) sideSign = -sideSign;
-
         double absSpeed = DeterministicMath.Abs(speedMs);
-        double blastLat = DeterministicMath.Clamp(blastImpulse * 0.016, 0.0, 4.2);
-        double baseLat = DeterministicMath.Clamp(1.35 + 0.14 * absSpeed + blastLat, 0.0, 6.8);
+        double sideSign;
+        double blastPushE = 0.0;
+        double blastPushN = 0.0;
+        double blastLat;
+
+        if (hasBlastOrigin && blastImpulse > 0.0)
+        {
+            double awayE = worldEastM - blastEastM;
+            double awayN = worldNorthM - blastNorthM;
+            double dist = DeterministicMath.Sqrt(awayE * awayE + awayN * awayN);
+            if (dist > 0.25)
+            {
+                double uE = awayE / dist;
+                double uN = awayN / dist;
+                double awayLat = uE * rightE + uN * rightN;
+                sideSign = DeterministicMath.Abs(awayLat) > 0.05
+                    ? (awayLat >= 0.0 ? 1.0 : -1.0)
+                    : ((carIndexFromSplit & 1) == 0 ? 1.0 : -1.0);
+
+                double radialPush = DeterministicMath.Clamp(blastImpulse * 0.020, 0.6, 6.2);
+                blastPushE = uE * radialPush;
+                blastPushN = uN * radialPush;
+                blastLat = DeterministicMath.Clamp(blastImpulse * 0.014, 0.5, 3.8);
+            }
+            else
+            {
+                sideSign = ((carIndexFromSplit & 1) == 0 ? 1.0 : -1.0);
+                blastLat = DeterministicMath.Clamp(blastImpulse * 0.018, 0.6, 4.4);
+            }
+        }
+        else
+        {
+            // Alternating jackknife direction per car down the consist for realistic accordioning.
+            sideSign = ((carIndexFromSplit & 1) == 0 ? 1.0 : -1.0);
+            if (rng.NextDouble() < 0.25) sideSign = -sideSign;
+            blastLat = DeterministicMath.Clamp(blastImpulse * 0.016, 0.0, 4.2);
+        }
+
+        double baseLat = DeterministicMath.Clamp(
+            (hasBlastOrigin ? 0.65 : 1.35) + 0.14 * absSpeed + blastLat,
+            0.0,
+            6.8);
         double forwardRetain = bridgeCollapse ? 0.48 : DeterministicMath.Clamp(0.52 - carIndexFromSplit * 0.05, 0.18, 0.52);
         double vF = absSpeed * forwardRetain;
         double vL = DeterministicMath.Clamp(baseLat * (0.75 + 0.5 * rng.NextDouble()), 0.0, 7.2) * sideSign;
+
+        double velE = fwdE * vF + rightE * vL + blastPushE;
+        double velN = fwdN * vF + rightN * vL + blastPushN;
+        double velMag = DeterministicMath.Sqrt(velE * velE + velN * velN);
+        if (velMag > 14.0)
+        {
+            double s = 14.0 / velMag;
+            velE *= s;
+            velN *= s;
+        }
 
         state = new DerailedCarState
         {
@@ -90,14 +172,14 @@ public static class DerailmentSolver
             OffsetEastM = 0.0,
             OffsetNorthM = 0.0,
             OffsetUpM = 0.0,
-            VelEastMs = fwdE * vF + rightE * vL,
-            VelNorthMs = fwdN * vF + rightN * vL,
-            VelUpMs = blastImpulse > 8.0 ? DeterministicMath.Min(2.0, blastImpulse * 0.012) : 0.0,
+            VelEastMs = velE,
+            VelNorthMs = velN,
+            VelUpMs = blastImpulse > 8.0 ? DeterministicMath.Min(2.4, blastImpulse * 0.014) : 0.0,
             YawRad = headingYawRad,
-            YawRateRadS = sideSign * (0.35 + 0.03 * absSpeed + rng.NextDouble() * 0.45),
+            YawRateRadS = sideSign * (0.35 + 0.03 * absSpeed + (hasBlastOrigin ? DeterministicMath.Min(0.85, blastImpulse * 0.005) : 0.0) + rng.NextDouble() * 0.45),
             RollRad = 0.0,
-            RollRateRadS = (bridgeCollapse || absSpeed > 10.0 || blastImpulse > 8.0)
-                ? sideSign * (1.25 + DeterministicMath.Min(2.2, blastImpulse * 0.012) + rng.NextDouble() * 1.1)
+            RollRateRadS = (bridgeCollapse || absSpeed > 10.0 || blastImpulse > 8.0 || (hasBlastOrigin && blastImpulse >= 3.0))
+                ? sideSign * (1.25 + DeterministicMath.Min(2.4, blastImpulse * 0.013) + rng.NextDouble() * 1.1)
                 : sideSign * (0.35 + rng.NextDouble() * 0.35),
             PitchRad = pitchRad,
             AgeSeconds = 0.0,
