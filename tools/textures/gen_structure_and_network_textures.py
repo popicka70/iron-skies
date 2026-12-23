@@ -5,9 +5,10 @@ Original project-authored procedural asset generator (ADR-0015 / ADR-0025 / Spec
 see tools/textures/LICENSE and game/assets/structures/textures/LICENSE).
 
 Outputs (512x512 toroidally seamless PNGs under game/assets/structures/textures/):
-  8 Structure slices (struct_0..7):
+  12 Structure slices (struct_0..11, ADR-0025 + ADR-0043):
     0: plaster, 1: brick, 2: stone, 3: timber,
-    4: clay_tile, 5: slate, 6: corrugated, 7: concrete
+    4: clay_tile, 5: slate, 6: corrugated, 7: concrete,
+    8: zinc, 9: tar_gravel, 10: beavertail, 11: stucco
   4 Network slices (net_0..3):
     0: tarmac, 1: gravel, 2: ballast, 3: masonry
 
@@ -44,6 +45,10 @@ STRUCT_NAMES = (
     "struct_5_slate",
     "struct_6_corrugated",
     "struct_7_concrete",
+    "struct_8_zinc",
+    "struct_9_tar_gravel",
+    "struct_10_beavertail",
+    "struct_11_stucco",
 )
 
 NET_NAMES = (
@@ -241,7 +246,7 @@ def gen_timber(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
 
 def gen_clay_tile(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     rng = np.random.default_rng(194404)
-    cols, rows = 20, 14
+    cols, rows = 24, 18
     u = (np.linspace(0.0, cols, size, endpoint=False, dtype=np.float32)[None, :] + 0.5) % cols
     v = (np.linspace(0.0, rows, size, endpoint=False, dtype=np.float32)[:, None] + 0.5) % rows
     col_idx = np.floor(u).astype(np.int64) % cols
@@ -250,27 +255,27 @@ def gen_clay_tile(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]
     fv = v - np.floor(v)
 
     scallop = 0.5 + 0.5 * np.cos(2.0 * math.pi * fu)
-    lap = fv * 0.78 + smoothstep(0.0, 0.16, fv) * 0.22
+    lap = fv * 0.72 + smoothstep(0.0, 0.18, fv) * 0.28
     tile_var = hash_2d(col_idx, row_idx, 194404)
     moss = periodic_fbm(size, 5.0, 5.0, 4, 2.0, 0.55, rng)
     grit = periodic_fbm(size, 26.0, 26.0, 3, 2.0, 0.5, rng)
 
-    height = 0.50 * scallop + 0.36 * lap + 0.14 * grit
-    shadow_lip = 0.74 + 0.26 * smoothstep(0.0, 0.20, fv)
-    lum = (0.78 + (tile_var - 0.5) * 0.16 + (scallop - 0.5) * 0.12 + (grit - 0.5) * 0.06) * shadow_lip
-    moss_w = smoothstep(0.62, 0.88, moss) * 0.18
+    height = 0.52 * scallop + 0.36 * lap + 0.12 * grit
+    shadow_lip = 0.66 + 0.34 * smoothstep(0.0, 0.22, fv)
+    lum = (0.78 + (tile_var - 0.5) * 0.22 + (scallop - 0.5) * 0.16 + (grit - 0.5) * 0.06) * shadow_lip
+    moss_w = smoothstep(0.60, 0.88, moss) * 0.22
     rgb = np.stack([
-        lum * (1.03 - 0.10 * moss_w),
+        lum * (1.03 - 0.11 * moss_w),
         lum * (1.00 + 0.06 * moss_w),
-        lum * (0.95 - 0.08 * moss_w),
+        lum * (0.94 - 0.09 * moss_w),
     ], axis=-1)
-    rough = np.clip(0.81 + (grit - 0.5) * 0.08 + moss_w * 0.15, 0.68, 0.95)
-    return calibrate_albedo(rgb, 0.79), rough, height, 4.8
+    rough = np.clip(0.80 + (grit - 0.5) * 0.09 + moss_w * 0.15, 0.66, 0.95)
+    return calibrate_albedo(rgb, 0.79), rough, height, 5.4
 
 
 def gen_slate(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     rng = np.random.default_rng(194405)
-    cols, rows = 14, 22
+    cols, rows = 16, 26
     v = (np.linspace(0.0, rows, size, endpoint=False, dtype=np.float32)[:, None] + 0.5) % rows
     row_idx = np.floor(v).astype(np.int64) % rows
     stagger = (row_idx % 2) * 0.5
@@ -280,17 +285,17 @@ def gen_slate(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     fv = v - np.floor(v)
     du = np.minimum(fu, 1.0 - fu)
 
-    gap_u = smoothstep(0.02, 0.07, du)
-    lap = 0.65 * fv + 0.35 * smoothstep(0.0, 0.14, fv)
+    gap_u = smoothstep(0.025, 0.08, du)
+    lap = 0.62 * fv + 0.38 * smoothstep(0.0, 0.16, fv)
     shingle_var = hash_2d(col_idx, row_idx, 194405)
     cleave = periodic_fbm(size, 24.0, 12.0, 4, 2.0, 0.52, rng)
 
     height = gap_u * (0.55 * lap + 0.25 * shingle_var + 0.20 * cleave)
-    lip = 0.72 + 0.28 * smoothstep(0.0, 0.16, fv)
-    lum = (0.78 + (shingle_var - 0.5) * 0.18 + (cleave - 0.5) * 0.10) * lip * (0.76 + 0.24 * gap_u)
-    rgb = np.stack([lum * 0.97, lum * 0.99, lum * 1.04], axis=-1)
-    rough = np.clip(0.74 + (cleave - 0.5) * 0.10 + (1.0 - gap_u) * 0.14, 0.60, 0.92)
-    return calibrate_albedo(rgb, 0.80), rough, height, 4.6
+    lip = 0.66 + 0.34 * smoothstep(0.0, 0.18, fv)
+    lum = (0.78 + (shingle_var - 0.5) * 0.22 + (cleave - 0.5) * 0.11) * lip * (0.72 + 0.28 * gap_u)
+    rgb = np.stack([lum * 0.96, lum * 0.99, lum * 1.05], axis=-1)
+    rough = np.clip(0.71 + (cleave - 0.5) * 0.12 + (1.0 - gap_u) * 0.15, 0.54, 0.92)
+    return calibrate_albedo(rgb, 0.80), rough, height, 5.0
 
 
 def gen_corrugated(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
@@ -335,6 +340,111 @@ def gen_concrete(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     rgb = np.stack([lum * 1.00, lum * 1.00, lum * 0.99], axis=-1)
     rough = np.clip(0.88 + (agg - 0.5) * 0.08 + (1.0 - seam) * 0.06, 0.76, 0.97)
     return calibrate_albedo(rgb, 0.81), rough, height, 3.6
+
+
+def gen_zinc(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """Parisian/European standing-seam zinc roof sheets with oxidized patina."""
+    rng = np.random.default_rng(194408)
+    cols, rows = 14, 4
+    u = (np.linspace(0.0, cols, size, endpoint=False, dtype=np.float32)[None, :] + 0.5) % cols
+    v = (np.linspace(0.0, rows, size, endpoint=False, dtype=np.float32)[:, None] + 0.5) % rows
+    col_idx = np.floor(u).astype(np.int64) % cols
+    row_idx = np.floor(v).astype(np.int64) % rows
+    fu = u - np.floor(u)
+    fv = v - np.floor(v)
+    du = np.minimum(fu, 1.0 - fu)
+    dv = np.minimum(fv, 1.0 - fv)
+
+    batten = 1.0 - smoothstep(0.025, 0.085, du)
+    lock_seam = 1.0 - smoothstep(0.012, 0.045, dv)
+    sheet_var = hash_2d(col_idx, row_idx, 194408)
+    patina = periodic_fbm(size, 6.0, 4.0, 4, 2.0, 0.55, rng)
+    brush = periodic_fbm(size, 18.0, 4.0, 3, 2.0, 0.52, rng)
+
+    height = 0.22 + 0.56 * batten + 0.14 * lock_seam + 0.08 * patina
+    lum = (0.80 + (sheet_var - 0.5) * 0.14 + (patina - 0.5) * 0.14 + (brush - 0.5) * 0.06)
+    lum *= 1.0 - 0.22 * batten - 0.12 * lock_seam
+    rgb = np.stack([lum * 0.96, lum * 0.99, lum * 1.05], axis=-1)
+    rough = np.clip(0.58 + (patina - 0.5) * 0.14 + 0.12 * batten, 0.46, 0.84)
+    return calibrate_albedo(rgb, 0.81), rough, height, 5.2
+
+
+def gen_tar_gravel(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """Built-up industrial/commercial flat roof: felt strips, tar seams, ballast gravel."""
+    rng = np.random.default_rng(194409)
+    rows = 6
+    v = (np.linspace(0.0, rows, size, endpoint=False, dtype=np.float32)[:, None] + 0.5) % rows
+    row_idx = np.floor(v).astype(np.int64) % rows
+    fv = v - np.floor(v)
+    dv = np.minimum(fv, 1.0 - fv)
+
+    tar_seam = 1.0 - smoothstep(0.015, 0.055, dv)
+    strip_var = hash_2d(np.zeros_like(row_idx), row_idx, 194409)
+    stains = periodic_fbm(size, 4.0, 4.0, 4, 2.0, 0.58, rng)
+    gravel = periodic_fbm(size, 38.0, 38.0, 3, 2.1, 0.56, rng)
+
+    height = 0.28 * stains + 0.56 * gravel + 0.16 * tar_seam
+    lum = 0.78 + (strip_var - 0.5) * 0.10 + (stains - 0.5) * 0.20 + (gravel - 0.5) * 0.16
+    lum *= 1.0 - 0.26 * tar_seam
+    rgb = np.stack([lum * 1.00, lum * 1.00, lum * 0.99], axis=-1)
+    rough = np.clip(0.91 - 0.18 * tar_seam + (gravel - 0.5) * 0.07, 0.66, 0.98)
+    return calibrate_albedo(rgb, 0.78), rough, height, 4.4
+
+
+def gen_beavertail(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """Central European Biberschwanz (beaver-tail) rounded overlapping clay tiles."""
+    rng = np.random.default_rng(194414)
+    cols, rows = 22, 22
+    v = (np.linspace(0.0, rows, size, endpoint=False, dtype=np.float32)[:, None] + 0.5) % rows
+    row_idx = np.floor(v).astype(np.int64) % rows
+    stagger = (row_idx % 2) * 0.5
+    u = (np.linspace(0.0, cols, size, endpoint=False, dtype=np.float32)[None, :] + 0.5 + stagger) % cols
+    col_idx = np.floor(u).astype(np.int64) % cols
+    fu = u - np.floor(u)
+    fv = v - np.floor(v)
+
+    arch = np.sqrt(np.clip(1.0 - (2.0 * fu - 1.0) ** 2, 0.0, 1.0))
+    lip_edge = fv - 0.28 * arch
+    lip_mask = smoothstep(-0.04, 0.14, lip_edge)
+    du = np.minimum(fu, 1.0 - fu)
+    side_gap = smoothstep(0.02, 0.08, du)
+    tile_var = hash_2d(col_idx, row_idx, 194414)
+    hue_var = hash_2d(col_idx + 13, row_idx + 29, 194415)
+    moss = periodic_fbm(size, 5.0, 5.0, 4, 2.0, 0.56, rng)
+    grit = periodic_fbm(size, 28.0, 28.0, 2, 2.0, 0.5, rng)
+
+    height = side_gap * (0.48 * lip_mask + 0.22 * arch + 0.18 * tile_var + 0.12 * grit)
+    shadow = (0.64 + 0.36 * lip_mask) * (0.76 + 0.24 * side_gap)
+    lum = (0.79 + (tile_var - 0.5) * 0.24 + (grit - 0.5) * 0.07) * shadow
+    moss_w = smoothstep(0.62, 0.88, moss) * 0.20
+    warm = 1.0 + (hue_var - 0.5) * 0.09
+    rgb = np.stack([
+        lum * (1.03 * warm - 0.10 * moss_w),
+        lum * (1.00 + 0.05 * moss_w),
+        lum * (0.94 / warm - 0.08 * moss_w),
+    ], axis=-1)
+    rough = np.clip(0.81 + (grit - 0.5) * 0.09 + moss_w * 0.14, 0.67, 0.96)
+    return calibrate_albedo(rgb, 0.79), rough, height, 5.2
+
+
+def gen_stucco(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """Urban coursed/rusticated render & baroque stucco with subtle horizontal bands."""
+    rng = np.random.default_rng(194416)
+    rows = 8
+    v = (np.linspace(0.0, rows, size, endpoint=False, dtype=np.float32)[:, None] + 0.5) % rows
+    dv = np.minimum(v - np.floor(v), 1.0 - (v - np.floor(v)))
+    score = smoothstep(0.015, 0.055, dv)
+
+    broad = periodic_fbm(size, 4.0, 4.0, 4, 2.0, 0.55, rng)
+    grain = periodic_fbm(size, 24.0, 24.0, 3, 2.0, 0.52, rng)
+    rain = periodic_fbm(size, 14.0, 2.2, 3, 2.0, 0.55, rng)
+
+    height = (0.35 + 0.35 * broad + 0.30 * grain) * (0.78 + 0.22 * score)
+    lum = (0.81 + (broad - 0.5) * 0.14 + (grain - 0.5) * 0.08) * (0.90 + 0.10 * score)
+    lum *= 1.0 - 0.09 * smoothstep(0.58, 0.90, rain)
+    rgb = np.stack([lum * 1.01, lum * 1.00, lum * 0.98], axis=-1)
+    rough = np.clip(0.88 + (grain - 0.5) * 0.07 + (1.0 - score) * 0.05, 0.76, 0.96)
+    return calibrate_albedo(rgb, 0.82), rough, height, 3.6
 
 
 def gen_tarmac(size: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
@@ -390,16 +500,20 @@ def generate_all(out_dir: Path) -> None:
     recipes = (
         ("struct_0_plaster", gen_plaster(TILE_SIZE)),
         ("struct_1_brick", gen_masonry_grid(
-            TILE_SIZE, cols=10, rows=20, mortar_u=0.055, mortar_v=0.11, seed=194401,
-            var_amp=0.18, tint_warm=(1.03, 0.99, 0.94), rough_lo=0.84, rough_hi=0.94, normal_str=4.4)),
+            TILE_SIZE, cols=20, rows=40, mortar_u=0.06, mortar_v=0.12, seed=194401,
+            var_amp=0.24, tint_warm=(1.04, 0.99, 0.93), rough_lo=0.83, rough_hi=0.95, normal_str=4.8)),
         ("struct_2_stone", gen_masonry_grid(
-            TILE_SIZE, cols=6, rows=10, mortar_u=0.04, mortar_v=0.07, seed=194402,
-            var_amp=0.20, tint_warm=(1.01, 1.00, 0.98), rough_lo=0.82, rough_hi=0.93, normal_str=4.8)),
+            TILE_SIZE, cols=8, rows=14, mortar_u=0.045, mortar_v=0.08, seed=194402,
+            var_amp=0.22, tint_warm=(1.01, 1.00, 0.98), rough_lo=0.81, rough_hi=0.94, normal_str=5.0)),
         ("struct_3_timber", gen_timber(TILE_SIZE)),
         ("struct_4_clay_tile", gen_clay_tile(TILE_SIZE)),
         ("struct_5_slate", gen_slate(TILE_SIZE)),
         ("struct_6_corrugated", gen_corrugated(TILE_SIZE)),
         ("struct_7_concrete", gen_concrete(TILE_SIZE)),
+        ("struct_8_zinc", gen_zinc(TILE_SIZE)),
+        ("struct_9_tar_gravel", gen_tar_gravel(TILE_SIZE)),
+        ("struct_10_beavertail", gen_beavertail(TILE_SIZE)),
+        ("struct_11_stucco", gen_stucco(TILE_SIZE)),
         ("net_0_tarmac", gen_tarmac(TILE_SIZE)),
         ("net_1_gravel", gen_gravel(TILE_SIZE)),
         ("net_2_ballast", gen_ballast(TILE_SIZE)),

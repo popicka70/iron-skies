@@ -1,0 +1,22 @@
+{
+  "id": "north_africa",
+  "eaveOverhangM": 0.16,
+  "parapetHeightM": 0.78,
+  "chimneyChance": 0.08,
+  "chimneySpacingM": 16.0,
+  "chimneyHeightM": 1.1,
+  "chimneyWidthM": 0.7,
+  "dormerChance": 0.0,
+  "dormerSpacingM": 8.0,
+  "partyWallChance": 0.3,
+  "partyWallHeightM": 0.55,
+  "monitorChance": 0.45,
+  "terraceCoherence": 0.82,
+  "groundFloorHeightM": 3.4,
+  "shopfrontChance": 0.3,
+  "corniceStrength": 0.42,
+  "shutterChance": 0.45,
+  "atticWindowChance": 0.1,
+  "extrudedPitchedChance": 0.08,
+  "glassReflectivity": 0.76
+}

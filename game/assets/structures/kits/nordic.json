@@ -1,0 +1,22 @@
+{
+  "id": "nordic",
+  "eaveOverhangM": 0.45,
+  "parapetHeightM": 0.45,
+  "chimneyChance": 0.74,
+  "chimneySpacingM": 11.0,
+  "chimneyHeightM": 1.55,
+  "chimneyWidthM": 0.82,
+  "dormerChance": 0.28,
+  "dormerSpacingM": 5.0,
+  "partyWallChance": 0.25,
+  "partyWallHeightM": 0.35,
+  "monitorChance": 0.68,
+  "terraceCoherence": 0.68,
+  "groundFloorHeightM": 3.1,
+  "shopfrontChance": 0.32,
+  "corniceStrength": 0.48,
+  "shutterChance": 0.15,
+  "atticWindowChance": 0.62,
+  "extrudedPitchedChance": 0.85,
+  "glassReflectivity": 0.88
+}
