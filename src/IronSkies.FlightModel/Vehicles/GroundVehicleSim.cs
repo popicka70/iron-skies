@@ -319,17 +319,14 @@ public sealed partial class GroundVehicleSim
     public void StepFrom240Hz(IGroundSurface ground, IWaterSurfaceProvider? water = null, ISegmentedDamageReader? segmentedDamage = null)
     {
         _subTickCounter++;
-        bool runCombat = (_subTickCounter % CombatSubTicks) == 0;
-        bool runNominal = (_subTickCounter % NominalSubTicks) == 0;
-        if (!runCombat && !runNominal)
-        {
-            return;
-        }
-
         for (int i = 0; i < _vehicleCount; i++)
         {
             ref GroundVehicleInstance v = ref _vehicles[i];
             if (!v.Active) continue;
+
+            // Every vehicle has its own turn: hundreds of them in one tick took 5 to 6 ms.
+            bool runCombat = (_subTickCounter + i) % CombatSubTicks == 0;
+            bool runNominal = (_subTickCounter + i) % NominalSubTicks == 0;
             bool inCombat = v.ActiveCombatTimerS > 0.0 || v.Tumble.NeedsStep;
             if (inCombat && runCombat)
             {

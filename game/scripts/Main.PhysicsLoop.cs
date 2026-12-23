@@ -403,8 +403,6 @@ public partial class Main : Node3D
         if (_obstacles is StructureObstacleField obstacleField)
         {
             obstacleField.DrainPrewarmed();
-            QueueAircraftObstaclePrewarm(obstacleField, _sim, _globeFlight, 3000.0, leadSeconds: 2.5,
-                firingLead: _fire || _lastPlayerControls.Fire);
             foreach (Enemy enemy in _enemies)
             {
                 if (!enemy.Down && !enemy.Sim.Destroyed)
@@ -431,6 +429,9 @@ public partial class Main : Node3D
             }
             QueueFallingStoresObstaclePrewarm(obstacleField, _sim, _globeFlight);
             QueueLivingWorldAirObstaclePrewarm(obstacleField);
+            // The player comes last: a full cache drops the cells that were asked for first.
+            QueueAircraftObstaclePrewarm(obstacleField, _sim, _globeFlight, 3000.0, leadSeconds: 2.5,
+                firingLead: _fire || _lastPlayerControls.Fire);
         }
         else if (_obstacles is FrameProjectedObstacleField projectedField)
         {
@@ -449,6 +450,9 @@ public partial class Main : Node3D
         }
     }
 
+    // An aircraft this far above the roofs reaches them in two seconds or more, even in a dive.
+    private const double PrewarmDescentM = 500.0;
+
     private static void QueueAircraftObstaclePrewarm(
         StructureObstacleField obstacleField,
         AircraftSimulator sim,
@@ -464,14 +468,14 @@ public partial class Main : Node3D
                 return;
             }
             double baseRadius = scale > 1.0 ? Math.Min(radiusMeters * scale, 5000.0) : radiusMeters;
-            obstacleField.QueuePrewarm(obsPos.X, obsPos.Y, baseRadius);
+            obstacleField.QueuePrewarm(obsPos.X, obsPos.Y, baseRadius, obsPos.Z - PrewarmDescentM);
             if (leadSeconds > 0.0
                 && sim.State.VelocityEnu.LengthSquared > 1.0
                 && globeFlight.TryIntegrationLocalToObstacleSpace(
                     sim.State.VelocityEnu * leadSeconds, out Vec3 leadObs, out double leadScale))
             {
                 double leadRadius = leadScale > 1.0 ? Math.Min(radiusMeters * leadScale, 5000.0) : radiusMeters;
-                obstacleField.QueuePrewarm(leadObs.X, leadObs.Y, leadRadius);
+                obstacleField.QueuePrewarm(leadObs.X, leadObs.Y, leadRadius, leadObs.Z - PrewarmDescentM);
             }
             if (firingLead)
             {
@@ -485,11 +489,11 @@ public partial class Main : Node3D
             return;
         }
 
-        obstacleField.QueuePrewarm(sim.State.Position.X, sim.State.Position.Y, radiusMeters);
+        obstacleField.QueuePrewarm(sim.State.Position.X, sim.State.Position.Y, radiusMeters, sim.State.Position.Z - PrewarmDescentM);
         if (leadSeconds > 0.0 && sim.State.VelocityEnu.LengthSquared > 1.0)
         {
             Vec3 leadPos = sim.State.Position + sim.State.VelocityEnu * leadSeconds;
-            obstacleField.QueuePrewarm(leadPos.X, leadPos.Y, radiusMeters);
+            obstacleField.QueuePrewarm(leadPos.X, leadPos.Y, radiusMeters, leadPos.Z - PrewarmDescentM);
         }
         if (firingLead)
         {
