@@ -96,6 +96,89 @@ public class StructureObstacleTelemetryTests
     }
 
     [Fact]
+    public void AircraftAboveTheRoofsNeitherDecodeNorPushOutCells()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"iron-skies-obs-high-{Guid.NewGuid():N}");
+        string bundleDir = Path.Combine(tempRoot, "test-region", "structures");
+        Directory.CreateDirectory(bundleDir);
+        try
+        {
+            string fixtureBin = Path.Combine(AppContext.BaseDirectory, "structures", "obstacle-fixture.bin");
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_0_0.bin"));
+            File.Copy(fixtureBin, Path.Combine(bundleDir, "c_1_0.bin"));
+            File.WriteAllText(Path.Combine(bundleDir, "manifest.json"), """
+                {
+                  "version": 2,
+                  "cellSizeMeters": 2000.0,
+                  "registry": ["test-region"],
+                  "cells": [
+                    { "x": 0, "y": 0, "file": "c_0_0.bin" },
+                    { "x": 1, "y": 0, "file": "c_1_0.bin" }
+                  ]
+                }
+                """);
+
+            using StructureObstacleField field = StructureObstacleField.Discover(
+                tempRoot, FlatGround.Instance, null, null, null, maxLoadedCells: 1)!;
+            var highFrom = new Vec3(100.0, 200.0, 5_000.0);
+            var highTo = new Vec3(3_900.0, 200.0, 5_000.0);
+
+            // Each roof height is learned once, although the cache holds one cell only.
+            for (int i = 0; i < 10; i++)
+            {
+                Assert.False(field.SegmentHits(highFrom, highTo, out _));
+                Assert.False(field.SegmentHitsBox(highFrom, highTo, out _, out _));
+                Assert.False(field.Intersects(highFrom));
+            }
+
+            Assert.Equal(2L, field.SyncCellLoadCount);
+
+            // A low aircraft keeps its cell while a high one asks for the other.
+            _ = field.Intersects(new Vec3(100.0, 200.0, 0.5));
+            long loads = field.SyncCellLoadCount;
+            for (int i = 0; i < 20; i++)
+            {
+                field.QueuePrewarm(2_900.0, 200.0, 800.0, lowestZ: 4_500.0);
+                Thread.Sleep(2);
+                field.DrainPrewarmed();
+                _ = field.Intersects(new Vec3(100.0, 200.0, 0.5));
+            }
+
+            Assert.Equal(loads, field.SyncCellLoadCount);
+
+            // Down low, the answers are those of a cache that holds everything.
+            using StructureObstacleField all = StructureObstacleField.Discover(tempRoot, FlatGround.Instance)!;
+            int hits = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                double east = i * 10.0;
+                for (double north = 0.0; north < 400.0; north += 40.0)
+                {
+                    var from = new Vec3(east, north, 60.0);
+                    var to = new Vec3(east + 60.0, north + 40.0, 0.0);
+                    bool hit = field.SegmentHits(from, to, out double t);
+                    Assert.Equal(all.SegmentHits(from, to, out double expected), hit);
+                    Assert.Equal(expected, t);
+                    hits += hit ? 1 : 0;
+                }
+            }
+
+            Assert.True(hits > 0);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+            catch
+            {
+                // Best-effort cleanup of temp fixture directory.
+            }
+        }
+    }
+
+    [Fact]
     public void QueuePrewarm_MultiAircraftLookAhead_CoversDistantCellsWithZeroSyncLoadsAndMatchesHits()
     {
         string tempRoot = Path.Combine(

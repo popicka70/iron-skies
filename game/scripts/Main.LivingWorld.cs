@@ -23,6 +23,7 @@ public partial class Main : Node3D
     private const int MaxLivingWorldStratEvents = 32;
 
     private bool _noAaaFlag;
+    private const int LivingWorldObstacleCells = 160;
     private bool _livingWorldEnabled;
     private bool _livingWorldBuilt;
     private double _livingWorldAccumSec;
@@ -177,6 +178,12 @@ public partial class Main : Node3D
         }
         BuildLivingWorldTrains();
         _livingWorldEnabled = true;
+        // Up to 24 traffic aircraft in 300 km ask for building cells as well as the player.
+        if (_obstacles is StructureObstacleField obstacleField)
+        {
+            obstacleField.SetMaxLoadedCells(LivingWorldObstacleCells);
+        }
+
 
         GD.Print($"[living-world] active density={GameSettings.ToConfigString(density)} aaa={!_noAaaFlag} " +
                  $"aaaSites={_aaaActiveSites.Length} strategic={_stratActiveFacilities.Length} " +

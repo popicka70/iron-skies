@@ -1,0 +1,48 @@
+{
+  "version": 3,
+  "name": "review-clear",
+  "displayName": "Review: clear",
+  "summary": "No clouds, clean summer air. For views that judge the ground and the light.",
+  "season": "summer",
+  "surfaceWindSpeedMs": 4,
+  "surfaceWindDirectionDeg": 240,
+  "visibilityKm": 45,
+  "cloudLayers": [],
+  "profile": [
+    {
+      "heightMslM": 0,
+      "temperatureC": 18.0,
+      "humidityPercent": 65,
+      "windSpeedMs": 4,
+      "windDirectionDeg": 240
+    },
+    {
+      "heightMslM": 1500,
+      "temperatureC": 8.2,
+      "humidityPercent": 55,
+      "windSpeedMs": 7.0,
+      "windDirectionDeg": 247.5
+    },
+    {
+      "heightMslM": 5500,
+      "temperatureC": -17.8,
+      "humidityPercent": 44,
+      "windSpeedMs": 10,
+      "windDirectionDeg": 255
+    },
+    {
+      "heightMslM": 9000,
+      "temperatureC": -40.5,
+      "humidityPercent": 35,
+      "windSpeedMs": 22,
+      "windDirectionDeg": 270
+    },
+    {
+      "heightMslM": 12000,
+      "temperatureC": -56,
+      "humidityPercent": 20,
+      "windSpeedMs": 19.8,
+      "windDirectionDeg": 270
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "version": 3,
+  "name": "review-grey-stratus",
+  "displayName": "Review: grey stratus",
+  "summary": "Closed low stratus, flat light.",
+  "season": "summer",
+  "surfaceWindSpeedMs": 3,
+  "surfaceWindDirectionDeg": 240,
+  "visibilityKm": 9,
+  "cloudLayers": [
+    {
+      "baseMslM": 420,
+      "topMslM": 850,
+      "coverage": 1.0,
+      "type": "stratus"
+    }
+  ],
+  "profile": [
+    {
+      "heightMslM": 0,
+      "temperatureC": 12.0,
+      "humidityPercent": 90,
+      "windSpeedMs": 3,
+      "windDirectionDeg": 240
+    },
+    {
+      "heightMslM": 1500,
+      "temperatureC": 2.2,
+      "humidityPercent": 60,
+      "windSpeedMs": 5.5,
+      "windDirectionDeg": 247.5
+    },
+    {
+      "heightMslM": 5500,
+      "temperatureC": -23.8,
+      "humidityPercent": 48,
+      "windSpeedMs": 8,
+      "windDirectionDeg": 255
+    },
+    {
+      "heightMslM": 9000,
+      "temperatureC": -46.5,
+      "humidityPercent": 30,
+      "windSpeedMs": 18,
+      "windDirectionDeg": 270
+    },
+    {
+      "heightMslM": 12000,
+      "temperatureC": -56,
+      "humidityPercent": 20,
+      "windSpeedMs": 16.2,
+      "windDirectionDeg": 270
+    }
+  ]
+}

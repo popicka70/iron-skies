@@ -49,7 +49,14 @@ def api_get(params: dict) -> dict:
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
-                return json.load(resp)
+                data = json.load(resp)
+            if "error" not in data:
+                return data
+            # A busy search service answers 200 with an error: without this it looks like "no results".
+            if attempt == 5:
+                raise RuntimeError(f"Commons: {data['error'].get('info', data['error'])}")
+            time.sleep(5 * (attempt + 1))
+            continue
         except urllib.error.HTTPError as exc:
             if exc.code == 429 and attempt < 5:
                 time.sleep(5 * (attempt + 1))

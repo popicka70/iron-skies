@@ -1,0 +1,63 @@
+{
+  "version": 3,
+  "name": "review-nimbostratus-rain",
+  "displayName": "Review: nimbostratus rain",
+  "summary": "Steady rain under a deep grey layer.",
+  "season": "summer",
+  "surfaceWindSpeedMs": 7,
+  "surfaceWindDirectionDeg": 240,
+  "visibilityKm": 5,
+  "cloudLayers": [
+    {
+      "baseMslM": 700,
+      "topMslM": 5000,
+      "coverage": 1.0,
+      "type": "nimbostratus"
+    },
+    {
+      "baseMslM": 350,
+      "topMslM": 550,
+      "coverage": 0.35,
+      "type": "stratus-fractus"
+    }
+  ],
+  "precipitationKind": "rain",
+  "precipitationIntensity": 0.55,
+  "profile": [
+    {
+      "heightMslM": 0,
+      "temperatureC": 11.0,
+      "humidityPercent": 95,
+      "windSpeedMs": 7,
+      "windDirectionDeg": 240
+    },
+    {
+      "heightMslM": 1500,
+      "temperatureC": 1.2,
+      "humidityPercent": 95,
+      "windSpeedMs": 11.5,
+      "windDirectionDeg": 247.5
+    },
+    {
+      "heightMslM": 5500,
+      "temperatureC": -24.8,
+      "humidityPercent": 76,
+      "windSpeedMs": 16,
+      "windDirectionDeg": 255
+    },
+    {
+      "heightMslM": 9000,
+      "temperatureC": -47.5,
+      "humidityPercent": 80,
+      "windSpeedMs": 28,
+      "windDirectionDeg": 270
+    },
+    {
+      "heightMslM": 12000,
+      "temperatureC": -56,
+      "humidityPercent": 20,
+      "windSpeedMs": 25.2,
+      "windDirectionDeg": 270
+    }
+  ]
+}

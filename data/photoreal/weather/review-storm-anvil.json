@@ -1,0 +1,76 @@
+{
+  "version": 3,
+  "name": "review-storm-anvil",
+  "displayName": "Review: storm anvil",
+  "summary": "Isolated thunderstorm with an anvil, seen from 30 km.",
+  "season": "summer",
+  "surfaceWindSpeedMs": 4,
+  "surfaceWindDirectionDeg": 240,
+  "visibilityKm": 60,
+  "cloudLayers": [
+    {
+      "baseMslM": 1200,
+      "topMslM": 1600,
+      "coverage": 0.12,
+      "type": "cumulus-humilis"
+    }
+  ],
+  "regions": [
+    {
+      "name": "storm",
+      "latDeg": 51.3,
+      "lonDeg": 0.93,
+      "innerRadiusKm": 7,
+      "outerRadiusKm": 13,
+      "visibilityKm": 8,
+      "precipitationKind": "rain",
+      "precipitationIntensity": 0.9,
+      "thunderstormActivity": 0.8,
+      "cloudLayers": [
+        {
+          "baseMslM": 1000,
+          "topMslM": 10800,
+          "coverage": 0.95,
+          "type": "cumulonimbus-incus"
+        }
+      ]
+    }
+  ],
+  "profile": [
+    {
+      "heightMslM": 0,
+      "temperatureC": 24.0,
+      "humidityPercent": 70,
+      "windSpeedMs": 4,
+      "windDirectionDeg": 240
+    },
+    {
+      "heightMslM": 1500,
+      "temperatureC": 14.2,
+      "humidityPercent": 60,
+      "windSpeedMs": 8.0,
+      "windDirectionDeg": 247.5
+    },
+    {
+      "heightMslM": 5500,
+      "temperatureC": -11.8,
+      "humidityPercent": 48,
+      "windSpeedMs": 12,
+      "windDirectionDeg": 255
+    },
+    {
+      "heightMslM": 9000,
+      "temperatureC": -34.5,
+      "humidityPercent": 40,
+      "windSpeedMs": 20,
+      "windDirectionDeg": 270
+    },
+    {
+      "heightMslM": 12000,
+      "temperatureC": -54.0,
+      "humidityPercent": 20,
+      "windSpeedMs": 18.0,
+      "windDirectionDeg": 270
+    }
+  ]
+}

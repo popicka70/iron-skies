@@ -1,0 +1,75 @@
+{
+  "version": 3,
+  "name": "review-shower-shaft",
+  "displayName": "Review: shower shaft",
+  "summary": "Separate shower with a rain shaft seen from the side.",
+  "season": "summer",
+  "surfaceWindSpeedMs": 4,
+  "surfaceWindDirectionDeg": 240,
+  "visibilityKm": 45,
+  "cloudLayers": [
+    {
+      "baseMslM": 1100,
+      "topMslM": 1600,
+      "coverage": 0.2,
+      "type": "cumulus-humilis"
+    }
+  ],
+  "regions": [
+    {
+      "name": "shower",
+      "latDeg": 51.3,
+      "lonDeg": 0.744,
+      "innerRadiusKm": 1.5,
+      "outerRadiusKm": 3.5,
+      "visibilityKm": 12,
+      "precipitationKind": "rain",
+      "precipitationIntensity": 0.8,
+      "cloudLayers": [
+        {
+          "baseMslM": 900,
+          "topMslM": 5200,
+          "coverage": 0.95,
+          "type": "cumulus-congestus"
+        }
+      ]
+    }
+  ],
+  "profile": [
+    {
+      "heightMslM": 0,
+      "temperatureC": 18.0,
+      "humidityPercent": 65,
+      "windSpeedMs": 4,
+      "windDirectionDeg": 240
+    },
+    {
+      "heightMslM": 1500,
+      "temperatureC": 8.2,
+      "humidityPercent": 55,
+      "windSpeedMs": 7.0,
+      "windDirectionDeg": 247.5
+    },
+    {
+      "heightMslM": 5500,
+      "temperatureC": -17.8,
+      "humidityPercent": 44,
+      "windSpeedMs": 10,
+      "windDirectionDeg": 255
+    },
+    {
+      "heightMslM": 9000,
+      "temperatureC": -40.5,
+      "humidityPercent": 35,
+      "windSpeedMs": 22,
+      "windDirectionDeg": 270
+    },
+    {
+      "heightMslM": 12000,
+      "temperatureC": -56,
+      "humidityPercent": 20,
+      "windSpeedMs": 19.8,
+      "windDirectionDeg": 270
+    }
+  ]
+}

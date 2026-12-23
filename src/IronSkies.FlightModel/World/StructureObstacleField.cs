@@ -729,9 +729,9 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
     /// Enqueues uncached catalog cells within <paramref name="radius"/> metres for
     /// background decode on a single worker thread so the simulation tick never stalls
     /// on cell I/O. Call <see cref="DrainPrewarmed"/> on the simulation thread to adopt
-    /// finished cells into the LRU.
+    /// finished cells into the LRU. Cells known to end below <paramref name="lowestZ"/> are left out.
     /// </summary>
-    public void QueuePrewarm(double east, double north, double radius)
+    public void QueuePrewarm(double east, double north, double radius, double lowestZ = double.MinValue)
     {
         if (_disposed || !double.IsFinite(east) || !double.IsFinite(north)
             || !double.IsFinite(radius) || radius < 0.0)
@@ -754,7 +754,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
             for (int x = minX; x <= maxX; x++)
             {
                 long key = Key(x, y);
-                if (!_catalog.ContainsKey(key))
+                if (!CanReachRoofs(key, lowestZ))
                 {
                     continue;
                 }
@@ -847,7 +847,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
 
             int x = CellX(point.X), y = CellY(point.Y);
             long key = Key(x, y);
-            if (!_catalog.ContainsKey(key))
+            if (!CanReachRoofs(key, point.Z))
             {
                 return false;
             }
@@ -862,7 +862,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
 
         int cx = CellX(point.X), cy = CellY(point.Y);
         long cellKey = Key(cx, cy);
-        if (!_catalog.ContainsKey(cellKey))
+        if (!CanReachRoofs(cellKey, point.Z))
         {
             return false;
         }
@@ -886,7 +886,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
             for (int x = minX; x <= maxX; x++)
             {
                 long key = Key(x, y);
-                if (!_catalog.ContainsKey(key))
+                if (!CanReachRoofs(key, DeterministicMath.Min(from.Z, to.Z)))
                 {
                     continue;
                 }
@@ -920,7 +920,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
             for (int x = minX; x <= maxX; x++)
             {
                 long key = Key(x, y);
-                if (!_catalog.ContainsKey(key))
+                if (!CanReachRoofs(key, DeterministicMath.Min(from.Z, to.Z)))
                 {
                     continue;
                 }
@@ -1112,6 +1112,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
     private void Remember(long key, ObstacleIndex index)
     {
         _loaded[key] = index;
+        _roofZ[key] = index.MaxTopZ;
         LinkedListNode<long> node = _lru.AddLast(key);
         _lruNodes[key] = node;
         TrimLru();
@@ -1122,11 +1123,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
         while (_lru.Count > _maxLoadedCells)
         {
             LinkedListNode<long>? first = _lru.First;
-            if (first is null)
-            {
-                break;
-            }
-
+            if (first is null) break;
             _lru.RemoveFirst();
             _lruNodes.Remove(first.Value);
             _loaded.Remove(first.Value);

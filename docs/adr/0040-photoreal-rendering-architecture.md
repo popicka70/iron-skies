@@ -121,10 +121,11 @@ Clouds and weather have their own decision and steps in
 [0081](../specs/0081-sea-and-inland-water.md) (P5).
 
 **Budget.** Limits on the owner's Radeon RX 9060 XT at 3608×2030, London sideways, clear weather: `High`
-at most 8.5 ms, `Ultra` at most 16 ms. Today's build already exceeds both: 9.9 to 10.4 ms and 16.3 ms
-median GPU time on 2026-12-23, against 7.05 ms and 16.76 ms in spec 0038. P0 must find the 3 ms that
-`High` gained before P1 adds anything. Existing frame-pacing and zero-allocation
-rules stay. `Low` keeps today's simpler ground and light paths where needed.
+at most 8.5 ms, `Ultra` at most 16 ms median GPU time. After P0 the build measures 7.0 ms and 15.9 ms.
+(On 2026-12-23 `High` had measured 9.9 to 10.4 ms: ambient aircraft made the game reload building
+collision data inside the simulation, [spec 0074](../specs/0074-photoreal-reference-review.md) step 6.)
+P1 can therefore add 1.5 ms on `High` and must save as much as it adds on `Ultra`. Existing frame-pacing
+and zero-allocation rules stay. `Low` keeps today's simpler ground and light paths where needed.
 
 **Exit rule.** If P1 and P2 together do not win the review in the pilot area, stop before P3 and write a
 new ADR on a separate Vulkan renderer for terrain and atmosphere.

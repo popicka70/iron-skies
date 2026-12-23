@@ -13,6 +13,8 @@ covers:
   - "game/scripts/World/WaterwayStreamer.cs"
   - "game/scripts/GraphicsQuality*.cs"
   - "game/scripts/Main*.cs"
+  - "tools/photoreal_review*"
+  - "data/photoreal/**"
 related_adrs:
   - "0006"
   - "0007"
@@ -46,6 +48,7 @@ related_specs:
   - "0052"
   - "0053"
   - "0057"
+  - "0074"
   - "0088"
 ---
 
@@ -75,6 +78,9 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 ## Owner Feedback & Lessons Learned
 
 - **Photorealism is not a tuning problem ([ADR-0040](../adr/0040-photoreal-rendering-architecture.md), accepted 2026-12-23):** raising sun energy `1.4 → 3.0` with warmer light and earlier haze only brightened the picture, and moving the first shadow cascade from `900 m` to `36 m` added striped shadow errors on the wing. Do not repeat these experiments; the causes are fixed exposure, hand-picked sky colours, cloud shadows applied to `ALBEDO`, and empty ground between buildings. SDFGI is off on every preset, including `Ultra`, despite its profile flag.
+- **Visual steps are decided by a blind vote ([spec 0074](../specs/0074-photoreal-reference-review.md)):** capture the 24 fixed views before and after with `tools/photoreal_review.sh`, compare the numbers with `tools/photoreal_review.py stats`, then the owner votes with `vote`. A step needs 9 of 12 wins and no clearly worse view. Routine and rules: skill [`photoreal-review`](../../.opencode/skills/photoreal-review/SKILL.md).
+- **Everything that asks `StructureObstacleField` shares one cell cache (spec 0074):** 24 ambient aircraft in 300 km overflowed 48 cells and pushed out the player's, which the simulation then decoded again (`22 ms` each, 12 per second: `High` fell from `133` to `73 fps`). Pass the lowest height of the query (`QueuePrewarm(..., lowestZ)`), queue the player last, and size the cache with `SetMaxLoadedCells` when a feature adds aircraft. Sign of this fault: slow `phys_sim_ms`, much allocation per frame, and a GPU median that is too high although the GPU has nothing more to draw.
+- **Spread periodic simulation work over ticks (spec 0074):** road vehicles all moved in one of 24 ticks (`5–6 ms`, ten times a second). Give each entity its own turn by index (`GroundVehicleSim.StepFrom240Hz`).
 - **London/Prague sideways-look stutter diagnosis (specs 0029–0033):** Flying low over Prague/London looking 90° sideways initially produced severe periodic frame stalls and >14 ms GPU times caused by synchronous GLB landmark instantiation, main-thread `StructureObstacleField` prewarm at 2 km cells, LOH `61 MB` `ForestStreamer` gzip/raster allocations, un-culled building draw counts, and `High` SDFGI / oversize 5 km shadow cascades.
 - **Carpathians 4K landscape stutter fixes:** Heavily forested Carpathian tiles contain single polygons with up to 60.5k vertices, and 4K storm flights hit volumetric cloud scaling + per-frame `RDUniform`/`RDFramebufferPass` GC pressure plus 122 MB synchronous mountain patch reads, ~8–10M Gen2 structure-catalog heap objects (`28–38 ms` Gen1 pauses), daytime sky cubemap re-bakes, and `4.01 ms` 4K SSAO+MSAA 2× overhead. Fixed across Rounds 1–3 via lazy `short` `PolygonEdgeIndex`, background `ForestStreamer` Near/Mid workers + paced `MultiMesh.Buffer` uploads + `DecodePool` + reused canopy `Image`, `CompactStructureCatalog`, `TiledDetailTerrain` sample pooling + zero-copy stream reads, weather/sky dirty-checking, cloud composite clear discard + shadow dispatch throttle, ground-detail/rock shader pruning, post-spawn `Main.CompactHeapForFlight()` + `SustainedLowLatency`, and 4K UHD `High` resolution-aware FXAA/SSAO/`SoftMedium` (`carpathians-west` 30 s 4K `High` sideways `08-rhine-elba-thunderstorms`: `12.19 ms / 82.0 fps` -> **`6.29 ms / 159.0 fps`**, `p50=6.30 ms`, `p99=7.13 ms`, `max_ms=11.61 ms`, **`0` GCs / `0.00 ms` GC pause**).
 - **Sideways-look benchmark discipline:** Always benchmark London and high-relief theatres on `High` (`1600x900` and `3840x2160`) in BOTH Chase Forward AND **Cockpit Sideways `90°` looking at the landscape** (`--look-yaw -1.5708 --look-pitch -0.18` radians, NOT degrees and never angled up at empty sky!) over 15–60 s runs, measuring `render-gpu p50`, `frame p99`, draw calls, stalls, and GC pauses. `--benchmark` automatically locks camera look against live HOTAS/OpenTrack/mouse input; capture and inspect a verification screenshot whenever setting up new benchmark routes to confirm landscape framing.
@@ -111,4 +117,5 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 
 - `./tools/run_gates.sh --jobs 2` (`--forests-test` requires bounded duration/route)
 - London `High` (`--perf-trace` / telemetry) confirms zero stalls/hitches and `render-gpu p50 <= 4–5 ms`.
+- `tools/photoreal_review.sh capture <dir>` before and after any visible change (24 views, ~35 min on `Ultra`; `--set`, `--only`).
 - `tools/pacing_bench.sh <out-dir>` (default matrix, `Ultra` and `High`, ~30 min) for anything that can change frame pacing; compare with `tools/pacing_report.py --table`.
