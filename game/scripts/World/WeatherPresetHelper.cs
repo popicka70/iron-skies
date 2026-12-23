@@ -36,11 +36,9 @@ public static class WeatherPresetHelper
     }
 
     /// <summary>
-    /// Filters discovered weather presets for the selected theatre and optional month
-    /// (<see langword="null"/> or <c>0</c> = All Months, <c>1..12</c> = Jan..Dec).
-    /// On <c>europe-1944</c>, exposes continental synoptic weather maps (filtered by month when set).
-    /// On smaller local theatres (<c>normandy-1944</c>, <c>france-northwest-1944</c>), exposes
-    /// only uniform/local presets so the UI stays simple and uncluttered.
+    /// Weather presets offered for a theatre and optional month (<see langword="null"/> or <c>0</c> =
+    /// All Months, <c>1..12</c> = Jan..Dec). Every theatre gets the regional weather maps, ordered by
+    /// month and name. Theatres smaller than <c>europe-1944</c> get the uniform presets first.
     /// </summary>
     public static WeatherPreset[] FilterForTheatre(
         IReadOnlyList<WeatherPreset> presets,
@@ -53,74 +51,51 @@ public static class WeatherPresetHelper
             return Array.Empty<WeatherPreset>();
         }
 
+        var offered = new List<WeatherPreset>(presets.Count);
         if (!IsContinentalTheatre(theatreId))
         {
-            var local = new List<WeatherPreset>(presets.Count);
             for (int i = 0; i < presets.Count; i++)
             {
                 if (IsLocalPreset(presets[i]))
                 {
-                    local.Add(presets[i]);
+                    offered.Add(presets[i]);
                 }
             }
-
-            if (local.Count == 0)
-            {
-                local.Add(presets[0]);
-            }
-
-            return local.ToArray();
         }
 
-        int? normalizedMonth = month is int m && m >= 1 && m <= 12 ? m : null;
-        var continental = new List<WeatherPreset>(presets.Count);
+        offered.AddRange(RegionalPresets(presets, month));
+        if (offered.Count == 0)
+        {
+            offered.Add(presets[0]);
+        }
+
+        return offered.ToArray();
+    }
+
+    private static List<WeatherPreset> RegionalPresets(IReadOnlyList<WeatherPreset> presets, int? month)
+    {
+        int? targetMonth = month is int m && m >= 1 && m <= 12 ? m : null;
+        var regional = new List<WeatherPreset>(presets.Count);
         for (int i = 0; i < presets.Count; i++)
         {
             WeatherPreset p = presets[i];
-            if (!IsContinentalPreset(p))
+            if (IsContinentalPreset(p) && (targetMonth is null || p.Month == targetMonth))
             {
-                continue;
-            }
-
-            if (normalizedMonth is int targetMonth)
-            {
-                if (p.Month == targetMonth)
-                {
-                    continental.Add(p);
-                }
-            }
-            else
-            {
-                continental.Add(p);
+                regional.Add(p);
             }
         }
 
-        if (continental.Count == 0 && normalizedMonth is not null)
+        if (regional.Count == 0 && targetMonth is not null)
         {
-            // Fallback to all continental presets if a specific month has none loaded.
-            for (int i = 0; i < presets.Count; i++)
-            {
-                if (IsContinentalPreset(presets[i]))
-                {
-                    continental.Add(presets[i]);
-                }
-            }
+            return RegionalPresets(presets, month: null); // no map for this month: offer all
         }
 
-        if (continental.Count == 0)
+        regional.Sort(static (a, b) =>
         {
-            continental.Add(presets[0]);
-        }
-
-        continental.Sort(static (a, b) =>
-        {
-            int ma = a.Month ?? 99;
-            int mb = b.Month ?? 99;
-            int cmp = ma.CompareTo(mb);
+            int cmp = (a.Month ?? 99).CompareTo(b.Month ?? 99);
             return cmp != 0 ? cmp : StringComparer.Ordinal.Compare(a.Name, b.Name);
         });
-
-        return continental.ToArray();
+        return regional;
     }
 
     public static WeatherPreset ResolveValidForTheatre(

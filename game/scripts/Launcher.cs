@@ -38,14 +38,12 @@ public sealed partial class Launcher : Control
     private OptionButton _singleLoadoutOption = null!;
     private Label _singleTheatreLabel = null!;
     private OptionButton _singleTheatreOption = null!;
-    private Control _singleMonthBox = null!;
     private Label _singleMonthLabel = null!;
     private OptionButton _singleMonthOption = null!;
     private OptionButton _singleWeatherOption = null!;
     private OptionButton _singleTimeOption = null!;
     private SpinBox _singleTimeSpin = null!;
     private Label _singleWeatherSummary = null!;
-    private Control _singleWeatherMapPane = null!;
     private Label _singleWeatherMapHeader = null!;
     private WeatherMapPreview _singleWeatherMapPreview = null!;
     private Label _singleScenarioLabel = null!;
@@ -633,7 +631,7 @@ public sealed partial class Launcher : Control
         {
             if (_hostWeatherMapPanel is not null)
             {
-                _hostWeatherMapPanel.Visible = pressed && WeatherPresetHelper.IsContinentalTheatre(GameSettings.Theatre);
+                _hostWeatherMapPanel.Visible = pressed;
                 if (_hostWeatherMapPanel.Visible)
                 {
                     RefreshHostWeatherMapPreview();

@@ -192,7 +192,7 @@ public sealed class MonthlyWeatherAndPreviewTests
     }
 
     [Fact]
-    public void TheatreAwareFiltering_ExposesMonthlyOnEuropeAndLocalOnlyOnSmallerTheatres()
+    public void TheatreAwareFiltering_OffersRegionalMapsEverywhereWithUniformPresetsFirstOnSmallerTheatres()
     {
         WeatherLoadResult result = LoadFullShippedLibrary();
         IReadOnlyList<WeatherPreset> all = result.Library.Presets;
@@ -201,22 +201,21 @@ public sealed class MonthlyWeatherAndPreviewTests
         Assert.False(WeatherPresetHelper.IsContinentalTheatre("normandy-1944"));
         Assert.False(WeatherPresetHelper.IsContinentalTheatre("france-northwest-1944"));
 
-        // Smaller theatres keep ONLY simplified uniform/local presets (calm, breezy, gusty, stormy).
+        // Smaller theatres: the four uniform presets first, then the same regional maps as Europe.
         foreach (string smallTheatre in new[] { "normandy-1944", "france-northwest-1944" })
         {
-            WeatherPreset[] local = WeatherPresetHelper.FilterForTheatre(all, smallTheatre, month: 6);
-            Assert.Equal(4, local.Length);
-            Assert.All(local, p =>
+            foreach (int? month in new int?[] { null, 6, 12 })
             {
-                Assert.True(WeatherPresetHelper.IsLocalPreset(p));
-                Assert.Empty(p.Regions);
-                Assert.Null(p.Month);
-            });
+                WeatherPreset[] offered = WeatherPresetHelper.FilterForTheatre(all, smallTheatre, month);
+                Assert.All(offered[..4], p => Assert.True(WeatherPresetHelper.IsLocalPreset(p)));
+                Assert.Equal(WeatherPresetHelper.FilterForTheatre(all, "europe-1944", month), offered[4..]);
+            }
 
-            // Switching from a continental Europe preset to Normandy resets cleanly to 'calm'.
-            WeatherPreset resolved = WeatherPresetHelper.ResolveValidForTheatre(
-                all, smallTheatre, month: 6, preferredPresetName: "06-normandy-overlord-front");
-            Assert.Equal("calm", resolved.Name);
+            // A regional map stays selected on a smaller theatre; an unknown name falls back to 'calm'.
+            Assert.Equal("06-normandy-overlord-front", WeatherPresetHelper.ResolveValidForTheatre(
+                all, smallTheatre, month: 6, preferredPresetName: "06-normandy-overlord-front").Name);
+            Assert.Equal("calm", WeatherPresetHelper.ResolveValidForTheatre(
+                all, smallTheatre, month: 6, preferredPresetName: "no-such-preset").Name);
         }
 
         // Europe 4,000 km with a specific month (1..12) returns that month's 3 continental presets.
