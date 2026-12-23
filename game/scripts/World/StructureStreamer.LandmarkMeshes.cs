@@ -962,7 +962,8 @@ public sealed partial class StructureStreamer : Node3D
                 // category may now span several surfaces ("Network_1", …).
                 string name = child.Name.ToString();
                 if (!name.StartsWith("Network", StringComparison.Ordinal)
-                    && !name.StartsWith("Bridges", StringComparison.Ordinal))
+                    && !name.StartsWith("Bridges", StringComparison.Ordinal)
+                    && !name.StartsWith("Near", StringComparison.Ordinal))
                 {
                     geometry.CastShadow = shadows
                         ? GeometryInstance3D.ShadowCastingSetting.On

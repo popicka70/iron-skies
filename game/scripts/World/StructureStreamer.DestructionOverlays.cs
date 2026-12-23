@@ -247,6 +247,7 @@ public sealed partial class StructureStreamer : Node3D
             {
                 roofMM.SetInstanceTransform(rec.Slot, ZeroTransform);
             }
+            HideFurnitureForDestroyedRecord(batch, recordIndex);
 
             Transform3D overlayTransform = BuildDamagedTransform(
                 xAxis, yAxis, zAxis, origin, targetKind, flags.BreachVariant,

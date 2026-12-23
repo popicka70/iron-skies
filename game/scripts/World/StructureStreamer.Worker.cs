@@ -51,6 +51,10 @@ public sealed partial class StructureStreamer : Node3D
         NetMesh? bridges = null;
         bool[]? recordInWater = null;
         bool[]? meshInWater = null;
+        RecordClusterInfo[]? clusterInfo = null;
+        List<RoofFurniturePlacement>? furniture = null;
+        float[]?[]? furnitureBuffers = null;
+        int[]?[]? furnitureParentRecords = null;
         byte[]? groundMaskMips = null;
         try
         {
@@ -99,7 +103,8 @@ public sealed partial class StructureStreamer : Node3D
                 {
                     foreach (int ring in mesh.RingSizes)
                     {
-                        baked += ring * 6;
+                        // Walls (6) + pitched skirt/soffit or parapet walls (18).
+                        baked += ring * 24;
                     }
 
                     baked += mesh.Triangles.Length;
@@ -218,6 +223,28 @@ public sealed partial class StructureStreamer : Node3D
                 }
             }
 
+            if (request.Kind == Kind.Cell && data.Records.Length > 0)
+            {
+                PaletteSet cellPalette = PaletteOf(request);
+                PlanCellNearDetailOnWorker(
+                    data, cellPalette, recordInWater,
+                    out clusterInfo, out furniture, out int[]? furnCounts);
+                if (furnCounts is not null)
+                {
+                    furnitureBuffers = new float[]?[BuildingRoofFurniturePlanner.KindCount];
+                    furnitureParentRecords = new int[]?[BuildingRoofFurniturePlanner.KindCount];
+                    for (int k = 0; k < BuildingRoofFurniturePlanner.KindCount; k++)
+                    {
+                        int fc = furnCounts[k];
+                        if (fc > 0)
+                        {
+                            furnitureBuffers[k] = new float[fc * FloatsPerInstance];
+                            furnitureParentRecords[k] = new int[fc];
+                        }
+                    }
+                }
+            }
+
             var polish = new NetworkPolishPlan();
             t_polishWorkspace ??= new NetworkPolishWorkspace();
             NetworkPolishPlanner.Plan(data, originEast, originNorth, polish, t_polishWorkspace);
@@ -261,6 +288,10 @@ public sealed partial class StructureStreamer : Node3D
                 BlockQuadCapacities = blockQuadCapacities,
                 RecordInWater = recordInWater,
                 MeshInWater = meshInWater,
+                ClusterInfo = clusterInfo,
+                Furniture = furniture,
+                FurnitureBuffers = furnitureBuffers,
+                FurnitureParentRecords = furnitureParentRecords,
                 RoadsideBlock = roadsideBlock,
                 RoadsideCell = roadsideCell,
                 Polish = polish,
@@ -278,6 +309,7 @@ public sealed partial class StructureStreamer : Node3D
             if (bridges is not null) ReturnNetMesh(bridges);
             if (recordInWater is not null) ArrayPool<bool>.Shared.Return(recordInWater);
             if (meshInWater is not null) ArrayPool<bool>.Shared.Return(meshInWater);
+            if (clusterInfo is not null) ArrayPool<RecordClusterInfo>.Shared.Return(clusterInfo);
             if (groundMaskMips is not null) _groundMaskCache?.ReturnMipBuffer(groundMaskMips);
             return new Decoded { Request = request, Error = error.Message };
         }

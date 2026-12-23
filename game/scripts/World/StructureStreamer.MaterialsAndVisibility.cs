@@ -33,6 +33,9 @@ public sealed partial class StructureStreamer : Node3D
         var palette = new PaletteSet { Name = name };
         palette.Data = JsonSerializer.Deserialize<Palette>(
             FileAccess.GetFileAsString(path), Options) ?? new Palette();
+        palette.Kit = LoadBuildingKit(palette.Data.Kit);
+        palette.WallMaterialTable = BuildMaterialIndexTable(palette.Data.WallMaterials, fallbackSlice: 0);
+        palette.RoofMaterialTable = BuildMaterialIndexTable(palette.Data.RoofMaterials, fallbackSlice: 5);
         int archetypes = StructureCell.Archetypes.Length;
         palette.WallIndex = new int[archetypes][];
         palette.RoofIndex = new int[archetypes][];
@@ -233,6 +236,7 @@ public sealed partial class StructureStreamer : Node3D
     {
         "struct_0_plaster", "struct_1_brick", "struct_2_stone", "struct_3_timber",
         "struct_4_clay_tile", "struct_5_slate", "struct_6_corrugated", "struct_7_concrete",
+        "struct_8_zinc", "struct_9_tar_gravel", "struct_10_beavertail", "struct_11_stucco",
     };
 
     private static readonly string[] NetTextureNames =
@@ -383,6 +387,7 @@ public sealed partial class StructureStreamer : Node3D
         if (applyTextures)
         {
             ApplyStructureTextures(material);
+            ApplyKitAndMaterialUniforms(material, palette);
         }
         return material;
     }
@@ -413,9 +418,9 @@ public sealed partial class StructureStreamer : Node3D
                 b += (luma - b) * pull;
             }
 
-            if (luma > 0.70f)
+            if (luma > 0.66f)
             {
-                float targetLuma = 0.70f + (luma - 0.70f) * 0.45f;
+                float targetLuma = 0.66f + (luma - 0.66f) * 0.40f;
                 float scale = targetLuma / MathF.Max(luma, 0.001f);
                 r *= scale;
                 g *= scale;
