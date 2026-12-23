@@ -338,7 +338,8 @@ public static class WeatherPresetHelper
             preset.ThunderstormActivity,
             regions,
             preset.Month,
-            preset.Scope);
+            preset.Scope,
+            preset.Profile);
     }
 
     public static void AppendExternalDirectories(

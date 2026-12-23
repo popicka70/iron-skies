@@ -89,6 +89,7 @@ COMMON_DATA_INCLUDE = (
     "assets/water/LICENSE",
     "assets/weapons/ammunition.json",
     "assets/weather/*.json",
+    "assets/weather/catalog/*.json",
     "assets/weather/presets/*.json",
     "assets/weather/presets/monthly/*.json",
     "assets/aircraft/*/aircraft.json",

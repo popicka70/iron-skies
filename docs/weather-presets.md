@@ -55,13 +55,15 @@ At startup (and whenever returning to the Launcher menu), `WeatherPresetDiscover
 
 ## JSON Schema Reference
 
-A `.json` file can define either **a single preset** (with `"name"` at the JSON root, recommended for drop-in files) or **a multi-preset manifest** (`"version"` + `"presets": [ ... ]`). Property names are **case-insensitive**. Schema `version` may be `1` or `2` (optional on single-preset files).
+A `.json` file can define either **a single preset** (with `"name"` at the JSON root, recommended for drop-in files) or **a multi-preset manifest** (`"version"` + `"presets": [ ... ]`). Property names are **case-insensitive**. Schema `version` may be `1`, `2` or `3` (optional on single-preset files; a file without it may use every field). Version 3 adds cloud types, layer shape and a vertical profile. A file that declares version 1 or 2 loads as before, and version 3 fields in it are ignored with a warning.
+
+> **Version 3 is data only for now.** The game reads and checks the new fields, but the picture, the wind and the network do not use them yet ([spec 0082](specs/0082-weather-data-and-shared-cloud-field.md), steps 7 to 12). One exception: a storm type sets `isStormCell`, which works today.
 
 ### Preset Root Fields
 
 | Field | Type | Default / Constraint | Description |
 | --- | --- | --- | --- |
-| `version` | `int` | `1` or `2` (optional) | Schema version. |
+| `version` | `int` | `1`, `2` or `3` (optional) | Schema version. |
 | `name` | `string` | **required**, non-empty | Unique preset ID used by `--weather <name>` and internal lookup (kebab-case recommended). |
 | `displayName` | `string` | `name` | Human-readable label shown in the Launcher dropdown. |
 | `summary` | `string` | `null` | Short description shown in the Launcher tooltip. |
@@ -79,7 +81,8 @@ A `.json` file can define either **a single preset** (with `"name"` at the JSON 
 | `hazeTopM` | `double` | `null` (`> 0`) | Haze/fog top (m AGL) above which extinction thins exponentially. (`fogTopMslM` is accepted as an alias on the root preset if `hazeTopM` is omitted.) |
 | `surfaceTemperatureOffsetC` | `double` | `0.0` (`[-80, 60]`) | Surface temperature offset (°C) relative to ISA sea level (`15 °C`). |
 | `freezingLevelMslM` | `double` | derived (`>= 0`) | Explicit `0 °C` isotherm altitude (m MSL). If omitted, derived from ISA + `surfaceTemperatureOffsetC`. |
-| `cloudLayers` | `CloudLayer[]` | `[]` (max `64`) | Baseline cloud decks outside/between regional cells. |
+| `cloudLayers` | `CloudLayer[]` | `[]` (max `64`; `6` in version 3) | Baseline cloud decks outside/between regional cells. |
+| `profile` | `ProfileLevel[]` | `null` (`2`–`8` levels) | Version 3: temperature, humidity and wind over height, see below. |
 | `precipitationKind` | `string` | `"auto"` | `"none"`, `"rain"`, `"snow"`, or `"auto"` (resolves to snow at/above freezing level and rain below it when `precipitationIntensity > 0`). |
 | `precipitationIntensity` | `double` | `0.0` (`[0, 1]`) | Baseline precipitation intensity (cannot be `> 0` if `precipitationKind` is `"none"`). |
 | `thunderstormActivity` | `double` | `0.0` (`[0, 1]`) | Baseline thunderstorm/lightning activity. |
@@ -101,7 +104,7 @@ Each entry in `regions` defines a circular meteorological zone centred at `(latD
 | `innerRadiusKm` | `double` | `0.0` (`>= 0`) | Full-strength core radius in km. |
 | `outerRadiusKm` | `double` | **required** (`> 0`, `>= innerRadiusKm`) | Outer zero-influence radius in km. |
 | `weight` | `double` | `1.0` (`> 0`) | Relative blend weight when multiple regions overlap (higher weight lets embedded storm cells dominate a broader front). |
-| *Atmospheric overrides* | — | inherits from root preset | Optional `surfaceWindSpeedMs`, `surfaceWindDirectionDeg`, `shearExponent`, `gradientHeightM`, `surfaceTurbulence`, `turbulenceScaleHeightM`, `turbulenceFloor`, `visibilityKm`, `fogTopMslM` (m MSL), `surfaceTemperatureOffsetC`, `freezingLevelMslM`, `cloudLayers`, `precipitationKind`, `precipitationIntensity`, `thunderstormActivity`. |
+| *Atmospheric overrides* | — | inherits from root preset | Optional `surfaceWindSpeedMs`, `surfaceWindDirectionDeg`, `shearExponent`, `gradientHeightM`, `surfaceTurbulence`, `turbulenceScaleHeightM`, `turbulenceFloor`, `visibilityKm`, `fogTopMslM` (m MSL), `surfaceTemperatureOffsetC`, `freezingLevelMslM`, `cloudLayers`, `profile`, `precipitationKind`, `precipitationIntensity`, `thunderstormActivity`. |
 
 ### `cloudLayers[]` Fields
 
@@ -110,9 +113,56 @@ Each entry in `regions` defines a circular meteorological zone centred at `(latD
 | `baseMslM` | `double` | **required**, `>= 0` | Cloud base altitude in metres MSL. |
 | `topMslM` | `double` | **required**, `>= baseMslM` | Cloud top altitude in metres MSL. |
 | `coverage` | `double` | **required**, `[0, 1]` | Fractional sky cover (`0` clear … `1` overcast). |
-| `isStormCell` | `bool` | `false` | Darkens cloud undersides and increases convective storm overcast/turbulence appearance. |
+| `isStormCell` | `bool` | `false` | Darkens cloud undersides and increases convective storm overcast/turbulence appearance. With a `type`, leave it out: it follows from the type. |
+| `type` | `string` | version 3, optional | One of the 18 cloud types below. Without it the type follows from height, thickness, cover and rain, as today. |
+| `density` | `double` | version 3, above `0` to `3`, default `1` | Factor on the water content of the type: `0.5` is thinner, `2` is thicker. |
+| `baseVariationM` | `double` | version 3, `[0, 5000]` | How far the cloud base rises and falls. |
+| `topVariationM` | `double` | version 3, `[0, 5000]` | How far the cloud tops rise and fall. |
+| `cellSizeKm` | `double` | version 3, `[0.02, 100]` | Size of one cloud, cell or wave. |
+| `alignmentDeg` | `double` | version 3, `[0, 360]` | Compass direction in which rows or wave crests run. Default: rows along the wind, crests across it. |
+
+Missing version 3 values come from the cloud type catalogue
+([`cloud-types.json`](../game/assets/weather/catalog/cloud-types.json), sources in
+[cloud type properties](research/cloud-type-properties.md)).
+
+| Level | `type` |
+| --- | --- |
+| Low | `fog`, `stratus`, `stratus-fractus` (scud), `stratocumulus`, `stratocumulus-rolls`, `cumulus-humilis` (fair weather), `cumulus-streets`, `cumulus-mediocris` (broken) |
+| Deep | `cumulus-congestus` (towering), `cumulonimbus`, `cumulonimbus-incus` (with anvil), `nimbostratus` |
+| Middle | `altostratus`, `altocumulus`, `altocumulus-lenticularis` |
+| High | `cirrus`, `cirrocumulus`, `cirrostratus` |
 
 At runtime, layers are grouped into canonical **low** (`baseMslM < 2,500 m`), **mid** (`2,500–5,999 m`), and **high** (`>= 6,000 m`) bands so spatial interpolation stays allocation-free.
+
+### `profile[]` Fields (version 3)
+
+Levels from low to high, as a weather balloon measures them. All fields are required. Values between
+two levels are linear; below the first and above the last level the nearest level applies. A region
+without `profile` uses the one of the preset.
+
+| Field | Type | Constraint | Description |
+| --- | --- | --- | --- |
+| `heightMslM` | `double` | `[0, 20000]`, rising | Height in metres MSL. |
+| `temperatureC` | `double` | `[-100, 60]` | Air temperature. |
+| `humidityPercent` | `double` | `[0, 100]` | Relative humidity. |
+| `windSpeedMs` | `double` | `[0, 150]` | Wind speed. |
+| `windDirectionDeg` | `double` | `[0, 360]` | Direction the wind blows **from**. |
+
+```json
+{
+  "version": 3,
+  "name": "channel-streets",
+  "cloudLayers": [
+    { "baseMslM": 1100, "topMslM": 1800, "coverage": 0.35, "type": "cumulus-streets", "cellSizeKm": 6 },
+    { "baseMslM": 8200, "topMslM": 9400, "coverage": 0.25, "type": "cirrus" }
+  ],
+  "profile": [
+    { "heightMslM": 0, "temperatureC": 16, "humidityPercent": 70, "windSpeedMs": 6, "windDirectionDeg": 240 },
+    { "heightMslM": 1800, "temperatureC": 3, "humidityPercent": 85, "windSpeedMs": 11, "windDirectionDeg": 255 },
+    { "heightMslM": 9000, "temperatureC": -44, "humidityPercent": 45, "windSpeedMs": 32, "windDirectionDeg": 270 }
+  ]
+}
+```
 
 ---
 

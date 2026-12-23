@@ -81,7 +81,8 @@ public sealed class WeatherPreset
         double thunderstormActivity = 0.0,
         WeatherRegion[]? regions = null,
         int? month = null,
-        WeatherPresetScope scope = WeatherPresetScope.Any)
+        WeatherPresetScope scope = WeatherPresetScope.Any,
+        WeatherProfile? profile = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -126,6 +127,7 @@ public sealed class WeatherPreset
         Season = string.IsNullOrWhiteSpace(season) ? null : season.Trim();
         Month = month;
         Scope = scope;
+        Profile = profile;
         SurfaceTemperatureOffsetC = surfaceTemperatureOffsetC;
         FreezingLevelMslM = freezingLevelMslM;
         ExplicitPrecipitationKind = precipitationKind;
@@ -154,6 +156,13 @@ public sealed class WeatherPreset
     public string Name { get; }
     public string DisplayName { get; }
     public string? Summary { get; }
+
+    /// <summary>
+    /// Optional temperature, humidity and wind over height (schema version 3), or
+    /// <see langword="null"/>. The simulation does not use it yet: that starts together with
+    /// network version 2, so that server and client keep calculating the same wind (spec 0082).
+    /// </summary>
+    public WeatherProfile? Profile { get; }
 
     /// <summary>Mean wind speed at <see cref="ReferenceHeightM"/> AGL (m/s).</summary>
     public double SurfaceWindSpeedMs { get; }
@@ -416,6 +425,7 @@ internal sealed class WeatherPresetDto
     public double? SurfaceTemperatureOffsetC { get; init; }
     public double? FreezingLevelMslM { get; init; }
     public CloudLayerDto[]? CloudLayers { get; init; }
+    public WeatherProfileLevelDto[]? Profile { get; init; }
     public string? PrecipitationKind { get; init; }
     public double? PrecipitationIntensity { get; init; }
     public double? ThunderstormActivity { get; init; }
@@ -442,6 +452,7 @@ internal sealed class WeatherRegionDto
     public double? SurfaceTemperatureOffsetC { get; init; }
     public double? FreezingLevelMslM { get; init; }
     public CloudLayerDto[]? CloudLayers { get; init; }
+    public WeatherProfileLevelDto[]? Profile { get; init; }
     public string? PrecipitationKind { get; init; }
     public double? PrecipitationIntensity { get; init; }
     public double? ThunderstormActivity { get; init; }
@@ -453,6 +464,24 @@ internal sealed class CloudLayerDto
     public double? TopMslM { get; init; }
     public double? Coverage { get; init; }
     public bool? IsStormCell { get; init; }
+
+    // Schema version 3.
+    public string? Type { get; init; }
+    public double? Density { get; init; }
+    public double? BaseVariationM { get; init; }
+    public double? TopVariationM { get; init; }
+    public double? CellSizeKm { get; init; }
+    public double? AlignmentDeg { get; init; }
+}
+
+/// <summary>One profile level of schema version 3; every field is required.</summary>
+internal sealed class WeatherProfileLevelDto
+{
+    public double? HeightMslM { get; init; }
+    public double? TemperatureC { get; init; }
+    public double? HumidityPercent { get; init; }
+    public double? WindSpeedMs { get; init; }
+    public double? WindDirectionDeg { get; init; }
 }
 
 [JsonSerializable(typeof(WeatherFileDto))]
