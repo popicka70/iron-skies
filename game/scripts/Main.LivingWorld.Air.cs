@@ -15,7 +15,6 @@ public partial class Main : Node3D
 {
     private const double AirBubblePromoteRadiusM = WorldTrafficDirector.Tier0AirRadiusMeters;
     private const double AirBubbleDemoteRadiusM = WorldTrafficDirector.Tier0AirRadiusMeters + WorldTrafficDirector.HysteresisMeters;
-    private const double AirBubbleWarmSpawnRadiusM = 45_000.0;
     private const double AirBubbleAsyncPrewarmRadiusM = 65_000.0;
     private const double AirBubbleCombatHoldSec = WorldTrafficDirector.MinDemotionCombatFreeSeconds;
     private const double AirBubbleSyncIntervalSec = 0.5;
@@ -158,24 +157,64 @@ public partial class Main : Node3D
 
         if (_airTrafficPlanner.PlanCount > 0)
         {
-            double warmRadiusSq = AirBubbleWarmSpawnRadiusM * AirBubbleWarmSpawnRadiusM;
-            var warmed = new HashSet<string>(StringComparer.Ordinal);
+            double promoteRadiusSq = AirBubblePromoteRadiusM * AirBubblePromoteRadiusM;
+            double asyncRadiusSq = AirBubbleAsyncPrewarmRadiusM * AirBubbleAsyncPrewarmRadiusM;
+            var immediateCandidates = new List<(double DistSq, string AircraftId)>(8);
+            var asyncIds = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < _airTrafficPlanner.PlanCount; i++)
             {
                 ref readonly AirTrafficPlanRecord plan = ref _airTrafficPlanner.GetPlanReadOnly(i);
                 double dx = plan.EastM - _airSeedFocusE;
                 double dy = plan.NorthM - _airSeedFocusN;
-                if (dx * dx + dy * dy > warmRadiusSq)
+                double distSq = dx * dx + dy * dy;
+                if (distSq > asyncRadiusSq)
                 {
                     continue;
                 }
 
-                if (AirTrafficPlanner.TryGetArchetype(plan.ArchetypeId, out AirTrafficArchetype arch)
-                    && warmed.Add(arch.AircraftId))
+                if (!AirTrafficPlanner.TryGetArchetype(plan.ArchetypeId, out AirTrafficArchetype arch))
                 {
-                    _ = GetOrLoadAirTrafficDef(arch.AircraftId);
-                    AircraftVisual.Warm(arch.AircraftId);
+                    continue;
                 }
+
+                if (distSq <= promoteRadiusSq)
+                {
+                    immediateCandidates.Add((distSq, arch.AircraftId));
+                }
+                else
+                {
+                    asyncIds.Add(arch.AircraftId);
+                }
+            }
+
+            immediateCandidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+            var warmed = new HashSet<string>(StringComparer.Ordinal);
+            int immediateLimit = Math.Min(4, immediateCandidates.Count);
+            for (int i = 0; i < immediateLimit; i++)
+            {
+                string id = immediateCandidates[i].AircraftId;
+                if (warmed.Add(id))
+                {
+                    _ = GetOrLoadAirTrafficDef(id);
+                    AircraftVisual.Warm(id);
+                }
+            }
+
+            for (int i = immediateLimit; i < immediateCandidates.Count; i++)
+            {
+                asyncIds.Add(immediateCandidates[i].AircraftId);
+            }
+
+            foreach (string id in asyncIds)
+            {
+                if (AircraftVisual.IsWarmed(id) || _airAsyncPreloadPending.Contains(id))
+                {
+                    continue;
+                }
+
+                _ = GetOrLoadAirTrafficDef(id);
+                AircraftVisual.RequestAsyncPreload(id);
+                _airAsyncPreloadPending.Add(id);
             }
             return;
         }
@@ -196,7 +235,24 @@ public partial class Main : Node3D
 
     private IGroundSurface ResolveAirTrafficSeedGround()
     {
-        ITerrainSource src = _heightmap is CarvedTerrain carved ? carved.UncarvedBase : _heightmap;
+        ITerrainSource src = _heightmap;
+        while (true)
+        {
+            if (src is CarvedTerrain carved)
+            {
+                src = carved.UncarvedBase;
+                continue;
+            }
+
+            if (src is MountainPatchManager patches)
+            {
+                src = patches.BaseSource;
+                continue;
+            }
+
+            break;
+        }
+
         return src is GeodeticTerrain geo ? new CoarseGeodeticGroundSurface(geo) : _ground;
     }
 

@@ -41,8 +41,8 @@ public sealed partial class StructureObstacleField
             double[] ring = lm.Ring;
             for (int p = 0; p + 1 < ring.Length; p += 2)
             {
-                double e = lm.CentreEast + ring[p];
-                double n = lm.CentreNorth + ring[p + 1];
+                double e = ring[p];
+                double n = ring[p + 1];
                 if (e < minE) minE = e;
                 if (e > maxE) maxE = e;
                 if (n < minN) minN = n;

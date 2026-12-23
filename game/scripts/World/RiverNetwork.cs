@@ -21,7 +21,24 @@ public sealed partial class RiverNetwork : Node3D
             return;
         }
 
-        ITerrainSource uncarved = map is CarvedTerrain carved ? carved.UncarvedBase : map;
+        ITerrainSource uncarved = map;
+        while (true)
+        {
+            if (uncarved is CarvedTerrain carved)
+            {
+                uncarved = carved.UncarvedBase;
+                continue;
+            }
+
+            if (uncarved is MountainPatchManager patches)
+            {
+                uncarved = patches.BaseSource;
+                continue;
+            }
+
+            break;
+        }
+
         Func<double, double, double> sampleHeight = uncarved is GeodeticTerrain geo
             ? (e, n) => geo.HeightAt(e, n, GeodeticTerrain.Coarse, includeInset30: false)
             : map.HeightAt;
