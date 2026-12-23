@@ -20,6 +20,7 @@ internal sealed class VolumetricCloudWeatherField
     public const double FieldExtentMeters = 400_000.0;
     private const int CoarseGridSize = 128;
     private const double RecenterThresholdMeters = 45_000.0;
+    private const double SynchronousThresholdMeters = 120_000.0; // a jump, such as a restart elsewhere
 
     // Regional maps turn slowly (SynopticFieldModel.AngularDriftRadPerSec: about 0.5 km per minute
     // 500 km from a low), so one rebuild per interval stays far below one 3 km coarse cell.
@@ -32,6 +33,7 @@ internal sealed class VolumetricCloudWeatherField
     private readonly System.Threading.WaitCallback _refreshWork;
     private BuildRequest _request;
     private int _refreshState; // RefreshIdle, RefreshRunning, RefreshReady or RefreshFailed
+    private bool _lastRefreshFailed;
     private int _generation;
     private double _sampledSimTimeSec;
 
@@ -189,7 +191,7 @@ internal sealed class VolumetricCloudWeatherField
     /// <summary>
     /// Ensures the sliding weather field covers the current camera position and active
     /// <paramref name="preset"/>. Uniform presets fill once; regional continental presets
-    /// re-center automatically whenever the camera moves more than 45 km from the window center.
+    /// re-center on a worker whenever the camera moves more than 45 km from the window center.
     /// </summary>
     public bool EnsureUpdated(
         WeatherPreset? preset,
@@ -216,17 +218,19 @@ internal sealed class VolumetricCloudWeatherField
             || Math.Abs(origin.Northing - _originNorthing) > 1.0;
 
         bool movedFar = false;
+        bool leftWindow = false;
         if (_hasSampled && preset.HasRegions)
         {
             double de = camAbsEastM - _centerEastM;
             double dn = camAbsNorthM - _centerNorthM;
-            movedFar = (de * de + dn * dn) >= RecenterThresholdMeters * RecenterThresholdMeters;
+            double distanceSq = de * de + dn * dn;
+            movedFar = distanceSq >= RecenterThresholdMeters * RecenterThresholdMeters;
+            leftWindow = distanceSq >= SynchronousThresholdMeters * SynchronousThresholdMeters;
         }
 
-        if (_hasSampled && !presetChanged && !movedFar)
+        if (_hasSampled && !presetChanged && !leftWindow)
         {
-            RefreshForTime(preset, origin, simTimeSec);
-            return false;
+            return RefreshInBackground(preset, origin, camAbsEastM, camAbsNorthM, movedFar, simTimeSec);
         }
 
         _generation++; // drop a refresh that is still running for the old map or window
@@ -234,8 +238,8 @@ internal sealed class VolumetricCloudWeatherField
         _preset = preset;
         _originEasting = origin.Easting;
         _originNorthing = origin.Northing;
-        _centerEastM = Math.Round(camAbsEastM / 4_000.0) * 4_000.0;
-        _centerNorthM = Math.Round(camAbsNorthM / 4_000.0) * 4_000.0;
+        _centerEastM = SnapCenter(camAbsEastM);
+        _centerNorthM = SnapCenter(camAbsNorthM);
         _hasSampled = true;
 
         if (!preset.HasRegions)
@@ -254,42 +258,57 @@ internal sealed class VolumetricCloudWeatherField
     }
 
     /// <summary>
-    /// Publishes a finished background rebuild and starts the next one when the drawn clouds are
-    /// older than <see cref="RefreshIntervalSeconds"/>, so clouds keep up with the wind, rain and
-    /// fronts that are sampled at simulation time. The window does not move, so the image history
-    /// stays valid.
+    /// Publishes a finished background rebuild and starts the next one when the camera has left the
+    /// middle of the window or the drawn clouds are older than <see cref="RefreshIntervalSeconds"/>, so
+    /// clouds keep up with the wind, rain and fronts that are sampled at simulation time. Returns true
+    /// when the window moved; a refresh in place keeps the image history valid.
     /// </summary>
-    private void RefreshForTime(WeatherPreset preset, TerrainOrigin origin, double simTimeSec)
+    private bool RefreshInBackground(
+        WeatherPreset preset, TerrainOrigin origin, double camAbsEastM, double camAbsNorthM,
+        bool movedFar, double simTimeSec)
     {
         int state = System.Threading.Volatile.Read(ref _refreshState);
         if (state == RefreshRunning)
         {
-            return;
+            return false;
         }
 
         if (state != RefreshIdle)
         {
+            _refreshState = RefreshIdle;
             if (state == RefreshReady && _request.Generation == _generation)
             {
+                bool moved = _request.CenterEastM != _centerEastM || _request.CenterNorthM != _centerNorthM;
                 (_front, _back) = (_back, _front);
+                _centerEastM = _request.CenterEastM;
+                _centerNorthM = _request.CenterNorthM;
                 _dirty = true;
+                return moved;
             }
-
-            _refreshState = RefreshIdle;
         }
 
-        if (preset.SynopticSystems.Count == 0
-            || Math.Abs(simTimeSec - _sampledSimTimeSec) < RefreshIntervalSeconds)
+        _lastRefreshFailed |= state == RefreshFailed;
+        bool intervalPassed = Math.Abs(simTimeSec - _sampledSimTimeSec) >= RefreshIntervalSeconds;
+        bool due = movedFar || preset.SynopticSystems.Count > 0;
+        bool mayStartNow = intervalPassed || (movedFar && !_lastRefreshFailed); // no retry in every frame
+        if (!due || !mayStartNow)
         {
-            return;
+            return false;
         }
 
+        _lastRefreshFailed = false;
         _sampledSimTimeSec = simTimeSec;
         _request = new BuildRequest(
-            preset, origin, _centerEastM, _centerNorthM, simTimeSec, _generation);
+            preset, origin,
+            movedFar ? SnapCenter(camAbsEastM) : _centerEastM,
+            movedFar ? SnapCenter(camAbsNorthM) : _centerNorthM,
+            simTimeSec, _generation);
         _refreshState = RefreshRunning;
         System.Threading.ThreadPool.UnsafeQueueUserWorkItem(_refreshWork, null);
+        return false;
     }
+
+    private static double SnapCenter(double absM) => Math.Round(absM / 4_000.0) * 4_000.0;
 
     private void RunRefresh(object? _)
     {

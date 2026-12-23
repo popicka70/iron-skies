@@ -177,8 +177,8 @@ public sealed class NorthAfricaTheatreTests
             Assert.False(string.IsNullOrWhiteSpace(preset.Summary));
             Assert.True(preset.Regions.Count >= 4);
 
-            byte[] wire = NetProtocol.EncodeWeatherMap(preset, 0x19421104ABCDEF01UL);
-            Assert.True(NetProtocol.TryDecodeWeatherMap(wire, out NetWeatherMap netMap));
+            byte[] wire = WeatherNetProtocol.Encode(preset, 0x19421104ABCDEF01UL);
+            Assert.True(WeatherNetProtocol.TryDecode(wire, out NetWeatherMap netMap));
             WeatherPreset decoded = netMap.ToPreset();
 
             foreach (StartLocationEntry site in LoadMainStarts().Where(e => e.Country is "Morocco" or "Algeria" or "Tunisia" or "Libya" or "Egypt"))

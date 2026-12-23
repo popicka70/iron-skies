@@ -20,7 +20,8 @@ namespace IronSkies.Game.Net;
 /// </summary>
 public sealed partial class NetworkServer : Node, IServerAdminHost
 {
-    private const double NetworkTick = 1.0 / 30.0;
+    internal const double TicksPerSecond = 30.0;
+    private const double NetworkTick = 1.0 / TicksPerSecond;
     private const int SimStepsPerTick = 8; // 240 Hz / 30 Hz
     private const int ServerObstacleLruCells = 256;
     private const int DestructionTickInterval = 3; // 30 Hz / 3 = 10 Hz
@@ -767,7 +768,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         byte[]? weather = System.Text.Encoding.UTF8.GetByteCount(_weather.Name) <= 255
             ? NetProtocol.EncodeWeather(_weather, _weatherSeed)
             : null;
-        byte[] weatherMap = NetProtocol.EncodeWeatherMap(_weather, _weatherSeed);
+        byte[] weatherMap = WeatherNetProtocol.Encode(_weather, _weatherSeed, _simStep / 240.0);
         byte[] welcome = IsGlobe ? GlobeNetProtocol.EncodeWelcome(playerId, state, loadout?.Name ?? "")
             : NetProtocol.EncodeWelcome(playerId, state);
         if (IsGlobe)

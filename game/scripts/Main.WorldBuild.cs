@@ -13,6 +13,7 @@ using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Input;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Replay;
 using IronSkies.FlightModel.World;
@@ -798,7 +799,13 @@ public partial class Main : Node3D
             return;
         }
 
-        if (_sessionPersistence is not null)
+        if (ReadUserOption("--weather") is null && _replayData?.Weather is { } recorded
+            && WeatherNetProtocol.TryDecode(recorded, out NetWeatherMap recordedWeather))
+        {
+            _weatherPreset = recordedWeather.Preset;
+            _weatherSessionSeed = recordedWeather.SessionSeed;
+        }
+        else if (_sessionPersistence is not null)
         {
             _sessionPersistence.ResolveWeather(_weatherLibrary, ReadUserOption, out _weatherPreset, out _weatherSessionSeed);
         }

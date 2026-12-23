@@ -922,8 +922,8 @@ public class RegionalWeatherTests
             WeatherPreset preset = library.Resolve(presetName);
 
             // Round-trip over NetProtocol TypeWeatherMap must preserve bit-identical sampling.
-            byte[] wire = NetProtocol.EncodeWeatherMap(preset, 0x19440606CAFEBABEUL);
-            Assert.True(NetProtocol.TryDecodeWeatherMap(wire, out NetWeatherMap netMap));
+            byte[] wire = WeatherNetProtocol.Encode(preset, 0x19440606CAFEBABEUL);
+            Assert.True(WeatherNetProtocol.TryDecode(wire, out NetWeatherMap netMap));
             WeatherPreset decoded = netMap.ToPreset();
 
             foreach ((string label, double lat, double lon) in cities)

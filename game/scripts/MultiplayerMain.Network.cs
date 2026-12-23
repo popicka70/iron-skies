@@ -165,7 +165,37 @@ public sealed partial class MultiplayerMain : Node3D
     private void OnWeatherMap(NetWeatherMap weatherMap)
     {
         _weatherMapReceived = true;
+        _weatherTimeOffsetSec = weatherMap.ServerTimeSec - _tick * PhysicsDt;
         ApplyReceivedWeather(weatherMap.ToPreset(), weatherMap.SessionSeed, isRegionalMap: true);
+        if (_netTestRemaining > 0.0)
+        {
+            GD.Print(CloudFields.Describe(
+                weatherMap.Preset, weatherMap.SessionSeed, _map.Meta.Origin, weatherMap.ServerTimeSec));
+        }
+    }
+
+    private void OnWeatherVersionMismatch(byte serverVersion)
+    {
+        string reason = $"Incompatible weather version (server={serverVersion}, client={WeatherNetProtocol.Version}). "
+            + "Server and client need the same version of the game.";
+        GD.PushError($"[mp] {reason}");
+        _client?.Disconnect();
+        OnAuthenticationFailed(reason);
+    }
+
+    /// <summary>
+    /// Time of the weather on the server. Clouds and fronts move, so a client that joins later or loses
+    /// steps in a hitch must not use its own count.
+    /// </summary>
+    private double WeatherTimeSec => _tick * PhysicsDt + _weatherTimeOffsetSec;
+
+    private void CorrectWeatherTime(uint snapshotTick)
+    {
+        double drift = snapshotTick / NetworkServer.TicksPerSecond - WeatherTimeSec;
+        if (System.Math.Abs(drift) > 0.5)
+        {
+            _weatherTimeOffsetSec += drift;
+        }
     }
 
     private void OnSessionTime(NetProtocol.NetSessionTime sessionTime)
@@ -233,12 +263,12 @@ public sealed partial class MultiplayerMain : Node3D
         {
             _weatherVisual?.Update(
                 _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
-                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _weatherSessionSeed, WeatherTimeSec, 0.0, _camera,
                 _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
             _viewRange.UpdateViewRange(force: true);
             _weatherVisual?.Update(
                 _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
-                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _weatherSessionSeed, WeatherTimeSec, 0.0, _camera,
                 _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
         }
         if (_clouds is not null && _renderOrigin.Globe is { } weatherGlobe)
@@ -273,12 +303,12 @@ public sealed partial class MultiplayerMain : Node3D
             _weatherVisual?.ResetCameraVelocity();
             _weatherVisual?.Update(
                 _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
-                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _weatherSessionSeed, WeatherTimeSec, 0.0, _camera,
                 _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
             _viewRange.UpdateViewRange(force: true);
             _weatherVisual?.Update(
                 _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
-                _weatherSessionSeed, _tick * PhysicsDt, 0.0, _camera,
+                _weatherSessionSeed, WeatherTimeSec, 0.0, _camera,
                 _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction, force: true);
             if (_renderOrigin.Globe is { } welcomeGlobe)
             {
@@ -481,6 +511,7 @@ public sealed partial class MultiplayerMain : Node3D
     {
         _snapshotCount++;
         _lastSnapshotTick = snapshot.Tick;
+        CorrectWeatherTime(snapshot.Tick);
         _snapshotHistory[snapshot.Tick] = snapshot;
         if (_snapshotHistory.Count > 90)
         {

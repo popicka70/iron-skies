@@ -101,6 +101,31 @@ public sealed class CloudSightAndRefreshTests
     }
 
     [Fact]
+    public void DrawnClouds_WindowFollowsTheCameraFromAWorker()
+    {
+        WeatherPreset preset = LoadMonthly("06-normandy-overlord-front");
+        VolumetricCloudWeatherField field = NewField();
+        field.EnsureUpdated(preset, Origin, 0.0, 0.0, 0.0);
+        field.ClearDirty();
+
+        // The call that notices the move only starts the work: window and data stay as they were.
+        Assert.False(field.EnsureUpdated(preset, Origin, 60_000.0, 0.0, 1.0));
+        Assert.Equal(0.0, field.CenterEastM);
+        Assert.True(SpinWait.SpinUntil(
+            () => field.EnsureUpdated(preset, Origin, 60_000.0, 0.0, 1.0), TimeSpan.FromSeconds(30)));
+        Assert.Equal(60_000.0, field.CenterEastM);
+        Assert.True(field.IsDirty);
+
+        VolumetricCloudWeatherField fresh = NewField();
+        fresh.EnsureUpdated(preset, Origin, 60_000.0, 0.0, 1.0);
+        Assert.Equal(fresh.Tex0Bytes, field.Tex0Bytes);
+
+        // A jump out of the window cannot wait: the map is rebuilt at once.
+        Assert.True(field.EnsureUpdated(preset, Origin, 400_000.0, 0.0, 2.0));
+        Assert.Equal(400_000.0, field.CenterEastM);
+    }
+
+    [Fact]
     public void WeatherCloudSight_MatchesTheWeatherMapAndDoesNotDependOnEarlierQuestions()
     {
         WeatherPreset front = LoadMonthly("06-normandy-overlord-front");

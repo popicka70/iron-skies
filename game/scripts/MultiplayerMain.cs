@@ -141,6 +141,7 @@ public sealed partial class MultiplayerMain : Node3D
     // per-aircraft gust seed so prediction does not drift. Null until the message lands.
     private WeatherPreset? _weatherPreset;
     private ulong _weatherSessionSeed;
+    private double _weatherTimeOffsetSec;
     private bool _weatherReceived;
     private bool _weatherMapReceived;
     private byte[]? _pendingSnapshotPacket;
@@ -489,6 +490,7 @@ public sealed partial class MultiplayerMain : Node3D
                 TrafficDensity = GameSettings.TrafficDensity,
             };
             AddChild(_server);
+            GD.Print(CloudFields.Describe(weather, weatherSeed, _map.Meta.Origin, 0.0));
             NetAccessControl? accessControl = LoadServerAccessControl();
             if (accessControl is null)
             {
@@ -552,6 +554,7 @@ public sealed partial class MultiplayerMain : Node3D
         _client.ServerNoticeReceived += OnServerNotice;
         _client.WeatherReceived += OnWeather;
         _client.WeatherMapReceived += OnWeatherMap;
+        _client.WeatherVersionMismatch += OnWeatherVersionMismatch;
         _client.SessionTimeReceived += OnSessionTime;
         _client.AirframeDamageReceived += OnAirframeDamage;
         _client.GunnerFireReceived += OnGunnerFire;
@@ -860,7 +863,7 @@ public sealed partial class MultiplayerMain : Node3D
             {
                 _weatherVisual?.Update(
                     _weatherPreset, _localSim, _ground, _map.Meta.Origin, _localGlobe,
-                    _weatherSessionSeed, _tick * PhysicsDt, visualDelta, _camera,
+                    _weatherSessionSeed, WeatherTimeSec, visualDelta, _camera,
                     _cameraMode == CameraMode.Cockpit, _playerVisual.CanopyOpenFraction);
             }
         }

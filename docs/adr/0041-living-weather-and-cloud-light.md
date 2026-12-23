@@ -164,9 +164,9 @@ cloud volume near the camera (see alternatives).
 
 - Two to six layers and storm cells inside the `High` budget.
 - Refreshing the 128 km map in small parts without visible steps.
-- Six layers and cells within a reasonable network message size.
 
-W1 and W2 start with a prototype of these points.
+W1 and W2 start with a prototype of these points. The W1 prototype is done: queries are fast enough and
+the largest message fits in 24 KiB (numbers in spec 0082).
 
 ## Owner decisions (2026-12-23)
 

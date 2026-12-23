@@ -514,7 +514,7 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        double simTimeSec = _tick * PhysicsDt;
+        double simTimeSec = WeatherTimeSec;
         WeatherPresetDiscovery.ApplyWeatherToSim(
             _localSim,
             _weatherPreset,

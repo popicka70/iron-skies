@@ -2,7 +2,7 @@
 # Headless multiplayer smoke test: one dedicated server, two clients.
 # Requires Godot 4.7.2 .NET on PATH as `godot`.
 #
-# Usage: ./tools/net_smoke_test.sh [port]
+# Usage: [NET_SMOKE_WEATHER=preset] ./tools/net_smoke_test.sh [port]
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,6 +32,7 @@ cleanup() {
 trap cleanup EXIT
 
 godot --headless --path game scenes/Multiplayer.tscn -- --server --port "$port" \
+  ${NET_SMOKE_WEATHER:+--weather "$NET_SMOKE_WEATHER"} \
   >"$server_log" 2>&1 &
 server_pid=$!
 
@@ -51,6 +52,15 @@ fi
 godot --headless --path game scenes/Multiplayer.tscn -- \
   --connect 127.0.0.1 --port "$port" --net-test 12 --menu-test >"$client1_log" 2>&1 &
 client1_pid=$!
+
+# The second client joins two seconds later, so that the server's weather time is not zero (spec 0082).
+for _ in $(seq 1 60); do
+  if grep -q "weather-net" "$client1_log" || ! kill -0 "$client1_pid" 2>/dev/null; then
+    break
+  fi
+  sleep 0.5
+done
+sleep 2
 
 godot --headless --path game scenes/Multiplayer.tscn -- \
   --connect 127.0.0.1 --port "$port" --net-test 12 \
@@ -119,6 +129,21 @@ if ! grep -q "multiplayer opened paused=False controlsHeld=True" "$client1_log" 
   fail=1
 fi
 
+# Spec 0082: the same clouds, wind and temperature at 100 places on both sides.
+server_field="$(grep -Eo "\[weather-net\].*field=[0-9A-F]+" "$server_log" | tail -1 | sed 's/.*field=//')"
+for log in "$client1_log" "$client2_log"; do
+  client_field="$(grep -Eo "\[weather-net\].*field=[0-9A-F]+" "$log" | tail -1 | sed 's/.*field=//')"
+  if [ -z "$server_field" ] || [ "$client_field" != "$server_field" ]; then
+    echo "client weather differs from the server (server=${server_field:-none} client=${client_field:-none})" >&2
+    fail=1
+  fi
+done
+
+if ! grep -Eq "\[weather-net\].*time=[1-9]" "$client2_log"; then
+  echo "the later client did not receive the server's weather time" >&2
+  fail=1
+fi
+
 if ! grep -q "Player 1 joined" "$server_log" || ! grep -q "Player 2 joined" "$server_log"; then
   echo "server did not accept both players:" >&2
   cat "$server_log" >&2
@@ -136,4 +161,4 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 
-echo "multiplayer smoke test passed (2 clients, live in-game menu, 30 Hz snapshots, OSM streaming)"
+echo "multiplayer smoke test passed (2 clients, live in-game menu, 30 Hz snapshots, OSM streaming, same weather field $server_field)"
