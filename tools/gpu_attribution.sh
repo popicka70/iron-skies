@@ -89,6 +89,10 @@ variant_flags() {
     no-rock-shader) echo "--no-rock-shader" ;;
     no-airfield-props) echo "--no-airfield-props" ;;
     no-precip) echo "--no-precipitation" ;;
+    # buildings near the camera (spec 0078)
+    no-draw-order) echo "--no-draw-order" ;;
+    no-near-detail) echo "--no-near-detail" ;;
+    hide-roof-furniture) echo "--hide-nodes =NearChimneys,=NearDormers,=NearPartyWalls,=NearRoofMonitors" ;;
     # cockpit
     no-glass-refraction) echo "--no-glass-refraction" ;;
     no-mirror) echo "--no-cockpit-mirror" ;;
@@ -121,6 +125,7 @@ ALL_VARIANTS=(base aa-msaa2 aa-fxaa aa-smaa aa-none no-ssao ssao-half ssao-full 
   cloud-scale-025 cloud-high no-shadows shadow-filter-medium shadow-filter-low shadow-atlas-2048
   shadow-atlas-8192 shadow-dist-3500 shadow-no-blend shadow-high no-structures no-forests
   no-forest-shadows no-canopy no-roadside-trees no-ground-detail no-rock-shader no-airfield-props
+  no-draw-order no-near-detail hide-roof-furniture
   no-precip no-glass-refraction no-mirror no-cockpit-life hide-glass hide-cockpit-glass hide-cockpit rule-ao-off rule-ao-off-msaa2 rule-fxaa
   rule-fxaa-no-ssil rule-fxaa-ssao-half rule-smaa-no-ssil rule-msaa2-no-ssil rule-ao-off-shadow rule-ao-off-cloud
   rule-ao-off-all rule-msaa2-all rule-fxaa-all uhd-ultra-budget uhd-ultra-budget-keep-ao)

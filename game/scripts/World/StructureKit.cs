@@ -138,17 +138,7 @@ public static partial class StructureKit
                 v.Level == Level.Roof ? Math.Max(v.Rise, 1e-4f) : 0.0f));
         }
 
-        public ArrayMesh Commit()
-        {
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = _vertices.ToArray();
-            arrays[(int)Mesh.ArrayType.Normal] = _normals.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV2] = _uv2.ToArray();
-            var mesh = new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-            return mesh;
-        }
+        public ArrayMesh Commit() => CommitIndexed(_vertices, _normals, null, _uv2);
 
         public int VertexCount => _vertices.Count;
     }

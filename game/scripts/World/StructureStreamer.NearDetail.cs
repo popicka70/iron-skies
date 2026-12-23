@@ -67,7 +67,7 @@ public sealed partial class StructureStreamer : Node3D
     private readonly List<ExtrudedRoofBuilder.RoofVertex> _extrudedRoofScratch = new(512);
 
     private double EffectiveNearDetailRadius =>
-        _qualityDetailScale <= 0.55 ? 0.0
+        _qualityDetailScale <= 0.55 || GpuBudgetDiagnostics.NoNearDetail ? 0.0
         : _qualityDetailScale <= 0.80 ? 1000.0
         : NearDetailBaseRadius;
 
@@ -84,16 +84,14 @@ public sealed partial class StructureStreamer : Node3D
         _nearKitTriangles = new int[_nearKit.Length];
         for (int i = 0; i < _nearKit.Length; i++)
         {
-            Godot.Collections.Array arrays = _nearKit[i].SurfaceGetArrays(0);
-            _nearKitTriangles[i] = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
+            _nearKitTriangles[i] = StructureKit.TriangleCount(_nearKit[i]);
         }
 
         _furnitureKit = StructureKit.BuildFurnitureAll();
         _furnitureKitTriangles = new int[_furnitureKit.Length];
         for (int i = 0; i < _furnitureKit.Length; i++)
         {
-            Godot.Collections.Array arrays = _furnitureKit[i].SurfaceGetArrays(0);
-            _furnitureKitTriangles[i] = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
+            _furnitureKitTriangles[i] = StructureKit.TriangleCount(_furnitureKit[i]);
         }
     }
 
@@ -353,7 +351,7 @@ public sealed partial class StructureStreamer : Node3D
                     Name = FurnitureNodeNames[kind],
                     Layers = VisualLayer,
                     Multimesh = multiMesh,
-                    MaterialOverride = palette.InstancedMaterial,
+                    MaterialOverride = palette.FurnitureMaterial,
                     CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                     GIMode = GeometryInstance3D.GIModeEnum.Disabled,
                     VisibilityRangeEnd = furnRangeEnd,

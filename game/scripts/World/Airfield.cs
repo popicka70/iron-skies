@@ -920,10 +920,8 @@ public sealed partial class Airfield : Node3D
         double runwayHalfWidthMeters,
         (Texture2D? Texture, Vector4 Rect)? terrainOrtho)
     {
-        var material = new ShaderMaterial
-        {
-            Shader = GD.Load<Shader>("res://assets/shaders/airfield.gdshader"),
-        };
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/airfield.gdshader") };
+        WorldDrawOrder.Set(material, WorldDrawOrder.Airfield);
         material.SetShaderParameter("surface_type", (int)surfaceType);
         material.SetShaderParameter("runway_length", (float)runwayLengthMeters);
         material.SetShaderParameter("runway_half_width", (float)runwayHalfWidthMeters);

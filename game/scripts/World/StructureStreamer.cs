@@ -339,6 +339,7 @@ public sealed partial class StructureStreamer : Node3D
         var shader = GD.Load<Shader>("res://assets/shaders/structure.gdshader");
         var instancedShader = GD.Load<Shader>("res://assets/shaders/structure_cull_back.gdshader");
         var cullBackOpaqueShader = GD.Load<Shader>("res://assets/shaders/structure_cull_back_opaque.gdshader");
+        var furnitureShader = GD.Load<Shader>("res://assets/shaders/structure_furniture.gdshader");
         var blockOpaqueShader = GD.Load<Shader>("res://assets/shaders/structure_block_opaque.gdshader");
         _structureOpaqueShader = GD.Load<Shader>("res://assets/shaders/structure_opaque.gdshader");
         bool lodDebug = Array.IndexOf(OS.GetCmdlineUserArgs(), "--lod-debug-structures") >= 0;
@@ -358,6 +359,12 @@ public sealed partial class StructureStreamer : Node3D
         {
             Shader = GD.Load<Shader>("res://assets/shaders/network_cull_back_opaque.gdshader"),
         };
+        foreach (ShaderMaterial network in new[]
+                 { _networkMaterial, _networkBridgeOpaqueMaterial, _networkRoadMaterial, _networkRoadOpaqueMaterial })
+        {
+            WorldDrawOrder.Set(network, WorldDrawOrder.Network);
+        }
+
         ApplyNetworkTextures(_networkMaterial);
         ApplyNetworkTextures(_networkBridgeOpaqueMaterial);
         ApplyNetworkTextures(_networkRoadMaterial);
@@ -375,15 +382,25 @@ public sealed partial class StructureStreamer : Node3D
                 palette.InstancedMaterial = NewMaterial(instancedShader, palette, instanced: true);
                 palette.InstancedMaterialOpaque = NewMaterial(cullBackOpaqueShader, palette, instanced: true);
                 palette.DamagedInstancedMaterial = NewMaterial(shader, palette, instanced: true);
+                palette.FurnitureMaterial = NewMaterial(furnitureShader, palette, instanced: true);
                 palette.BakedMaterial = NewMaterial(instancedShader, palette, instanced: false);
                 palette.BakedMaterialOpaque = NewMaterial(cullBackOpaqueShader, palette, instanced: false);
                 palette.BlockMaterialOpaque = NewMaterial(blockOpaqueShader, palette, instanced: false, applyTextures: false);
                 palette.BakedDoubleSidedMaterial = NewMaterial(shader, palette, instanced: false);
+                WorldDrawOrder.Set(palette.InstancedMaterialOpaque, WorldDrawOrder.Building);
+                WorldDrawOrder.Set(palette.BakedMaterialOpaque, WorldDrawOrder.Building);
+                WorldDrawOrder.Set(palette.InstancedMaterial, WorldDrawOrder.BuildingFading);
+                WorldDrawOrder.Set(palette.DamagedInstancedMaterial, WorldDrawOrder.BuildingFading);
+                WorldDrawOrder.Set(palette.FurnitureMaterial, WorldDrawOrder.Building);
+                WorldDrawOrder.Set(palette.BakedMaterial, WorldDrawOrder.BuildingFading);
+                WorldDrawOrder.Set(palette.BakedDoubleSidedMaterial, WorldDrawOrder.BuildingFading);
+                WorldDrawOrder.Set(palette.BlockMaterialOpaque, WorldDrawOrder.BuildingBlock);
                 if (lodDebug)
                 {
                     palette.InstancedMaterial.SetShaderParameter("lod_debug", true);
                     palette.InstancedMaterialOpaque.SetShaderParameter("lod_debug", true);
                     palette.DamagedInstancedMaterial.SetShaderParameter("lod_debug", true);
+                    palette.FurnitureMaterial.SetShaderParameter("lod_debug", true);
                     palette.BakedMaterial.SetShaderParameter("lod_debug", true);
                     palette.BakedMaterialOpaque.SetShaderParameter("lod_debug", true);
                     palette.BlockMaterialOpaque.SetShaderParameter("lod_debug", true);
@@ -472,8 +489,7 @@ public sealed partial class StructureStreamer : Node3D
         _kitTriangles = new int[_kit.Length];
         for (int i = 0; i < _kit.Length; i++)
         {
-            Godot.Collections.Array arrays = _kit[i].SurfaceGetArrays(0);
-            _kitTriangles[i] = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
+            _kitTriangles[i] = StructureKit.TriangleCount(_kit[i]);
         }
 
         InitNearDetailKits();
@@ -482,8 +498,7 @@ public sealed partial class StructureStreamer : Node3D
         _damagedKitTriangles = new int[_damagedKit.Length];
         for (int i = 1; i < _damagedKit.Length; i++)
         {
-            Godot.Collections.Array arrays = _damagedKit[i].SurfaceGetArrays(0);
-            _damagedKitTriangles[i] = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
+            _damagedKitTriangles[i] = StructureKit.TriangleCount(_damagedKit[i]);
         }
 
         if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--destruction-visual-proof") >= 0)

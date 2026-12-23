@@ -69,6 +69,7 @@ public sealed partial class StructureStreamer : Node3D
             palette.InstancedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
             palette.InstancedMaterialOpaque?.SetShaderParameter(ParamNightBlackout, blackout);
             palette.DamagedInstancedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
+            palette.FurnitureMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
             palette.BakedMaterial?.SetShaderParameter(ParamNightBlackout, blackout);
             palette.BakedMaterialOpaque?.SetShaderParameter(ParamNightBlackout, blackout);
             palette.BlockMaterialOpaque?.SetShaderParameter(ParamNightBlackout, blackout);
@@ -103,6 +104,7 @@ public sealed partial class StructureStreamer : Node3D
             binding.ApplyTo(palette.InstancedMaterial);
             binding.ApplyTo(palette.InstancedMaterialOpaque);
             binding.ApplyTo(palette.DamagedInstancedMaterial);
+            binding.ApplyTo(palette.FurnitureMaterial);
             binding.ApplyTo(palette.BakedMaterial);
             binding.ApplyTo(palette.BakedMaterialOpaque);
             binding.ApplyTo(palette.BlockMaterialOpaque);
@@ -183,6 +185,7 @@ public sealed partial class StructureStreamer : Node3D
             SetStructureMatWeather(palette.InstancedMaterial, wetness, snow);
             SetStructureMatWeather(palette.InstancedMaterialOpaque, wetness, snow);
             SetStructureMatWeather(palette.DamagedInstancedMaterial, wetness, snow);
+            SetStructureMatWeather(palette.FurnitureMaterial, wetness, snow);
             SetStructureMatWeather(palette.BakedMaterial, wetness, snow);
             SetStructureMatWeather(palette.BakedMaterialOpaque, wetness, snow);
             SetStructureMatWeather(palette.BlockMaterialOpaque, wetness, snow);

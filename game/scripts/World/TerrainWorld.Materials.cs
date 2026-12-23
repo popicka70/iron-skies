@@ -22,6 +22,8 @@ public sealed partial class TerrainWorld : Node3D
         var lowlandShader = GD.Load<Shader>("res://assets/shaders/terrain_lowland.gdshader");
         var rockMaterial = new ShaderMaterial { Shader = rockShader };
         var lowlandMaterial = new ShaderMaterial { Shader = lowlandShader };
+        WorldDrawOrder.Set(rockMaterial, WorldDrawOrder.Terrain);
+        WorldDrawOrder.Set(lowlandMaterial, WorldDrawOrder.Terrain);
         void SetBoth(StringName name, Variant value)
         {
             rockMaterial.SetShaderParameter(name, value);

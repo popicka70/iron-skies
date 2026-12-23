@@ -557,6 +557,10 @@ public sealed partial class StructureStreamer : Node3D
         {
             Shader = GD.Load<Shader>("res://assets/shaders/landmark_packed_far_double.gdshader"),
         };
+        WorldDrawOrder.Set(s_landmarkPackedSingle, WorldDrawOrder.Building);
+        WorldDrawOrder.Set(s_landmarkPackedDouble, WorldDrawOrder.Building);
+        WorldDrawOrder.Set(s_landmarkPackedFarSingle, WorldDrawOrder.BuildingFading);
+        WorldDrawOrder.Set(s_landmarkPackedFarDouble, WorldDrawOrder.BuildingFading);
     }
 
     private static ShaderMaterial? ResolvePackedLandmarkMaterial(string? resourceName, bool farContrast) =>
@@ -643,6 +647,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             AddInstancedPrewarmChild(_landmarkPrewarmMesh, _kit[0], _defaultPalette.InstancedMaterial, "InstancedPrewarm");
             AddInstancedPrewarmChild(_landmarkPrewarmMesh, _kit[0], _defaultPalette.InstancedMaterialOpaque, "InstancedOpaquePrewarm");
+            AddInstancedPrewarmChild(_landmarkPrewarmMesh, _kit[0], _defaultPalette.FurnitureMaterial, "FurniturePrewarm");
             if (_damagedKit.Length > 1)
             {
                 AddInstancedPrewarmChild(_landmarkPrewarmMesh, _damagedKit[1], _defaultPalette.DamagedInstancedMaterial, "DamagedInstancedPrewarm");

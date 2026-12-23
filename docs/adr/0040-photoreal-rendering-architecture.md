@@ -122,10 +122,11 @@ Clouds and weather have their own decision and steps in
 
 **Budget.** Limits on the owner's Radeon RX 9060 XT at 3608×2030, London sideways, clear weather: `High`
 at most 8.5 ms, `Ultra` at most 16 ms median GPU time. After P0 the build measures 7.0 ms and 15.9 ms;
-with the building detail of [ADR-0043](0043-aerial-building-detail-and-regional-architecture.md) 7.7 ms and 17.1 ms, so `Ultra` is over the limit.
+with the building detail of [ADR-0043](0043-aerial-building-detail-and-regional-architecture.md) 7.7 ms and 17.1 ms,
+and with explicit draw priorities (2026-12-23) 7.2 ms and 14.8 ms.
 (On 2026-12-23 `High` had measured 9.9 to 10.4 ms: ambient aircraft made the game reload building
 collision data inside the simulation, [spec 0074](../specs/0074-photoreal-reference-review.md) step 6.)
-P1 can therefore add 1.5 ms on `High` and must save as much as it adds on `Ultra`. Existing frame-pacing
+P1 can therefore add about 1.2 ms on either preset. Existing frame-pacing
 and zero-allocation rules stay. `Low` keeps today's simpler ground and light paths where needed.
 
 **Exit rule.** If P1 and P2 together do not win the review in the pilot area, stop before P3 and write a

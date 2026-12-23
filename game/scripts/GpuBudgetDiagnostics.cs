@@ -19,6 +19,8 @@ namespace IronSkies.Game;
 /// <item><c>--shadow-atlas N</c>, <c>--shadow-distance M</c>, <c>--shadow-filter hard|very-low|low|medium|high|ultra</c></item>
 /// <item><c>--volfog-size N</c> (volume width and depth), <c>--no-volfog-temporal</c></item>
 /// <item><c>--cloud-steps N</c>, <c>--cloud-light-steps N</c>, <c>--cloud-checker N</c>, <c>--cloud-scale F</c>, <c>--cloud-max-extent N</c></item>
+/// <item><c>--no-draw-order</c> (Godot's own order of opaque objects)</item>
+/// <item><c>--no-near-detail</c> (buildings without the near kit and roof furniture, spec 0078)</item>
 /// <item><c>--hide-nodes a,b</c> / <c>--hide-material a,b</c> (substring match on node / material resource name, re-applied every second)</item>
 /// <item><c>--gpu-sweep "name=flag:value:flag,name2=..."</c>: after the spawn hand-off, apply each step's
 /// flags in turn inside one process with the flight paused (<c>--gpu-sweep-after</c> 14 s after the hand-off,
@@ -50,6 +52,13 @@ internal static class GpuBudgetDiagnostics
     internal static int CloudChecker { get; private set; }
     internal static double CloudScale { get; private set; }
     internal static int CloudMaxExtent { get; private set; }
+
+    /// <summary><c>--no-draw-order</c>: opaque world materials without <see cref="World.WorldDrawOrder"/>.</summary>
+    internal static bool NoDrawOrder { get; private set; }
+
+    /// <summary><c>--no-near-detail</c>: buildings without the near kit and roof furniture of spec 0078.</summary>
+    internal static bool NoNearDetail { get; private set; }
+
     internal static string[] HideNodes { get; private set; } = Array.Empty<string>();
     internal static string[] HideMaterials { get; private set; } = Array.Empty<string>();
 
@@ -95,6 +104,8 @@ internal static class GpuBudgetDiagnostics
         CloudChecker = ParseInt(readOption("--cloud-checker"), 0);
         CloudScale = ParseDouble(readOption("--cloud-scale"));
         CloudMaxExtent = ParseInt(readOption("--cloud-max-extent"), 0);
+        NoDrawOrder = hasFlag("--no-draw-order");
+        NoNearDetail = hasFlag("--no-near-detail");
         HideNodes = SplitList(readOption("--hide-nodes"));
         HideMaterials = SplitList(readOption("--hide-material"));
         UhdUltraBudget = hasFlag("--uhd-ultra-budget");

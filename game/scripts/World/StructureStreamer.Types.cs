@@ -183,6 +183,7 @@ public sealed partial class StructureStreamer : Node3D
             palette.InstancedMaterial?.SetShaderParameter("lod_debug", enabled);
             palette.InstancedMaterialOpaque?.SetShaderParameter("lod_debug", enabled);
             palette.DamagedInstancedMaterial?.SetShaderParameter("lod_debug", enabled);
+            palette.FurnitureMaterial?.SetShaderParameter("lod_debug", enabled);
             palette.BakedMaterial?.SetShaderParameter("lod_debug", enabled);
             palette.BakedMaterialOpaque?.SetShaderParameter("lod_debug", enabled);
             palette.BlockMaterialOpaque?.SetShaderParameter("lod_debug", enabled);
@@ -203,6 +204,7 @@ public sealed partial class StructureStreamer : Node3D
         public ShaderMaterial InstancedMaterial { get; set; } = null!;
         public ShaderMaterial InstancedMaterialOpaque { get; set; } = null!;
         public ShaderMaterial DamagedInstancedMaterial { get; set; } = null!;
+        public ShaderMaterial FurnitureMaterial { get; set; } = null!;
         public ShaderMaterial BakedMaterial { get; set; } = null!;
         public ShaderMaterial BakedMaterialOpaque { get; set; } = null!;
         public ShaderMaterial BlockMaterialOpaque { get; set; } = null!;

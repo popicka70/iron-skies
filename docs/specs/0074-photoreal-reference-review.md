@@ -118,6 +118,13 @@ The stalls stay away. The detail costs about 0.7 ms on `High` (ADR-0043 allows 0
 `Ultra`, which is now above the 16 ms limit of ADR-0040. The pictures and numbers below were captured
 before spec 0078, on `9b1d2eab`.
 
+**`Ultra` back below 16 ms.** The depth pre-pass was the most expensive pass (5.8 ms): opaque objects within
+7.5 km were drawn in no useful order, so hidden surfaces were shaded in full. Explicit draw priorities
+(`WorldDrawOrder`) save 1.75 ms without changing a pixel (92.9 dB, noise floor 98.5 dB). Constant roughness
+for distant buildings, shared vertices and roof furniture without `discard` save another 0.3 ms (57 dB, 0.02 %
+of pixels differ). GPU p50 is now 14.81 ms (`Ultra`) and 7.16 ms (`High`) in clear weather, 16.81 and 8.24 ms
+in the thunderstorm.
+
 **Starting point.** Numbers for both qualities:
 [`baseline-2026-12-23.json`](../../data/photoreal/baseline-2026-12-23.json). Sheets, photograph left and
 game on `Ultra` right: [land](../media/photoreal-review/baseline-2026-12-23-L.jpg),
@@ -140,12 +147,12 @@ game on `Ultra` right: [land](../media/photoreal-review/baseline-2026-12-23-L.jp
 
 - The blind vote has only been tested with small images. Its first real use is spec 0075, with these
   captures as the old side. The owner votes.
-- Bring `Ultra` back below 16 ms before spec 0075 adds cost (see the table with spec 0078).
 - Capture again before spec 0075 starts: the buildings changed after this baseline.
 - Height and sun height of the photographs are estimated by eye.
 - Captures at the owner's 4K `Ultra` setting are left to `--res`; the baseline is 1920×1080.
 
 ## Changelog
 
+- 2026-12-23 — `Ultra` GPU time 17.1 → 14.8 ms with draw priorities.
 - 2026-12-23 — Done: tool, views, photographs, frame time fix, baseline.
 - 2026-12-23 — Proposed.
