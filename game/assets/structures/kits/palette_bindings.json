@@ -1,0 +1,1222 @@
+{
+  "alsace": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      8,
+      10,
+      9
+    ],
+    "wallMaterials": [
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      1,
+      3,
+      0,
+      2,
+      1,
+      7,
+      7,
+      0,
+      0,
+      5
+    ]
+  },
+  "aquitain": {
+    "kit": "french_atlantic",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      8,
+      4
+    ],
+    "wallMaterials": [
+      2,
+      2,
+      1,
+      1,
+      2,
+      2,
+      0,
+      3,
+      3,
+      2,
+      0,
+      0,
+      0,
+      2,
+      7,
+      3
+    ]
+  },
+  "ardennes": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      5,
+      5,
+      10,
+      10,
+      5,
+      8,
+      9,
+      10
+    ],
+    "wallMaterials": [
+      2,
+      2,
+      2,
+      0,
+      2,
+      1,
+      0,
+      0,
+      0,
+      3,
+      5,
+      7,
+      7,
+      0,
+      1,
+      2
+    ]
+  },
+  "balkanski": {
+    "kit": "eastern_europe",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      8,
+      9
+    ],
+    "wallMaterials": [
+      0,
+      11,
+      11,
+      11,
+      11,
+      0,
+      1,
+      1,
+      0,
+      0,
+      2,
+      2,
+      3,
+      7,
+      7,
+      7
+    ]
+  },
+  "baltic": {
+    "kit": "nordic",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      5,
+      5,
+      8,
+      9,
+      5
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      1,
+      11,
+      11,
+      11,
+      0,
+      3,
+      3,
+      3,
+      3,
+      2,
+      1,
+      2,
+      7,
+      0
+    ]
+  },
+  "bretagne": {
+    "kit": "french_atlantic",
+    "roofMaterials": [
+      5,
+      5,
+      5,
+      5,
+      4,
+      9,
+      3,
+      4
+    ],
+    "wallMaterials": [
+      2,
+      0,
+      2,
+      2,
+      2,
+      0,
+      3,
+      2,
+      2,
+      7,
+      7,
+      0
+    ]
+  },
+  "centralrussian": {
+    "kit": "eastern_europe",
+    "roofMaterials": [
+      4,
+      4,
+      6,
+      6,
+      3,
+      5,
+      9,
+      5
+    ],
+    "wallMaterials": [
+      1,
+      11,
+      11,
+      11,
+      3,
+      3,
+      3,
+      3,
+      3,
+      0,
+      0,
+      2,
+      2,
+      1,
+      7,
+      0
+    ]
+  },
+  "czech": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      8,
+      9,
+      5
+    ],
+    "wallMaterials": [
+      0,
+      11,
+      11,
+      11,
+      2,
+      2,
+      3,
+      3,
+      5,
+      11,
+      11,
+      1,
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  "elliniko": {
+    "kit": "mediterranean",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      5,
+      4,
+      9,
+      8,
+      9
+    ],
+    "wallMaterials": [
+      0,
+      11,
+      11,
+      2,
+      1,
+      2,
+      2,
+      2,
+      11,
+      0,
+      2,
+      7,
+      2,
+      3,
+      7,
+      0
+    ]
+  },
+  "england": {
+    "kit": "british_victorian",
+    "roofMaterials": [
+      5,
+      5,
+      4,
+      4,
+      3,
+      8,
+      9,
+      4
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      0,
+      2,
+      2,
+      2,
+      0,
+      1,
+      3,
+      7,
+      7,
+      2
+    ]
+  },
+  "englisch": {
+    "kit": "british_victorian",
+    "roofMaterials": [
+      5,
+      5,
+      4,
+      4,
+      3,
+      8,
+      9,
+      4,
+      5,
+      5,
+      4,
+      6
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      0,
+      2,
+      2,
+      2,
+      0,
+      1,
+      3,
+      7,
+      7,
+      2,
+      2,
+      2,
+      2,
+      0
+    ]
+  },
+  "helvetisch": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      5,
+      9,
+      8
+    ],
+    "wallMaterials": [
+      0,
+      11,
+      11,
+      2,
+      2,
+      2,
+      0,
+      3,
+      2,
+      11,
+      0,
+      1,
+      0,
+      2,
+      3,
+      7
+    ]
+  },
+  "ilirski": {
+    "kit": "mediterranean",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      8
+    ],
+    "wallMaterials": [
+      2,
+      2,
+      11,
+      11,
+      11,
+      11,
+      0,
+      2,
+      0,
+      3,
+      3,
+      1,
+      1,
+      2,
+      7,
+      0
+    ]
+  },
+  "ingrian": {
+    "kit": "nordic",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      5,
+      6,
+      6,
+      9,
+      5
+    ],
+    "wallMaterials": [
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      1,
+      0
+    ]
+  },
+  "insulare": {
+    "kit": "mediterranean",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      8,
+      9
+    ],
+    "wallMaterials": [
+      2,
+      11,
+      11,
+      0,
+      2,
+      2,
+      2,
+      2,
+      11,
+      0,
+      2,
+      7,
+      2,
+      3,
+      7,
+      2
+    ]
+  },
+  "loire": {
+    "kit": "french_atlantic",
+    "roofMaterials": [
+      5,
+      5,
+      5,
+      5,
+      4,
+      4,
+      5,
+      4
+    ],
+    "wallMaterials": [
+      0,
+      0,
+      3,
+      2,
+      0,
+      0,
+      1,
+      0,
+      2,
+      7,
+      7,
+      0
+    ]
+  },
+  "lorraine": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      8,
+      10,
+      9
+    ],
+    "wallMaterials": [
+      0,
+      0,
+      2,
+      0,
+      1,
+      0,
+      0,
+      1,
+      3,
+      2,
+      5,
+      7,
+      7,
+      0,
+      2,
+      2
+    ]
+  },
+  "lowcountries": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      5,
+      5,
+      10,
+      10,
+      10,
+      9
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      2,
+      3,
+      1,
+      7,
+      7,
+      0
+    ]
+  },
+  "mitteldeutsch": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      8,
+      9,
+      5
+    ],
+    "wallMaterials": [
+      0,
+      11,
+      11,
+      11,
+      2,
+      2,
+      3,
+      3,
+      5,
+      5,
+      11,
+      1,
+      1,
+      0,
+      2,
+      3
+    ]
+  },
+  "nord": {
+    "kit": "french_atlantic",
+    "roofMaterials": [
+      4,
+      5,
+      5,
+      4,
+      8,
+      9,
+      4,
+      4
+    ],
+    "wallMaterials": [
+      1,
+      0,
+      2,
+      1,
+      0,
+      1,
+      3,
+      1,
+      0,
+      7,
+      7,
+      0
+    ]
+  },
+  "norddeutsch": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      8,
+      9,
+      3
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      1,
+      11,
+      11,
+      11,
+      0,
+      3,
+      1,
+      2,
+      7,
+      7,
+      0,
+      2,
+      5,
+      2
+    ]
+  },
+  "nordisk": {
+    "kit": "nordic",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      5,
+      3,
+      3,
+      8,
+      8
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      1,
+      0,
+      3,
+      3,
+      3,
+      3,
+      2,
+      2,
+      7,
+      1,
+      0,
+      2,
+      11,
+      2
+    ]
+  },
+  "normandy": {
+    "kit": "french_atlantic",
+    "roofMaterials": [
+      5,
+      5,
+      4,
+      4,
+      3,
+      8,
+      9,
+      4
+    ],
+    "wallMaterials": [
+      2,
+      0,
+      3,
+      1,
+      0,
+      0,
+      2,
+      3,
+      2,
+      1,
+      7,
+      7
+    ]
+  },
+  "northafrica": {
+    "kit": "north_africa",
+    "roofMaterials": [
+      9,
+      9,
+      9,
+      4,
+      4,
+      4,
+      8,
+      9
+    ],
+    "wallMaterials": [
+      0,
+      2,
+      11,
+      0,
+      1,
+      2,
+      0,
+      2,
+      11,
+      2,
+      2,
+      7,
+      2,
+      3,
+      7,
+      0
+    ]
+  },
+  "padano": {
+    "kit": "mediterranean",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      8,
+      9
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      11,
+      11,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      7,
+      0,
+      2,
+      3,
+      7,
+      0
+    ]
+  },
+  "pannonian": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      8,
+      9,
+      3,
+      5
+    ],
+    "wallMaterials": [
+      0,
+      11,
+      11,
+      11,
+      11,
+      11,
+      0,
+      2,
+      3,
+      3,
+      5,
+      1,
+      1,
+      0,
+      2,
+      0
+    ]
+  },
+  "paris": {
+    "kit": "paris_haussmann",
+    "roofMaterials": [
+      8,
+      5,
+      5,
+      4,
+      4,
+      8,
+      9,
+      4
+    ],
+    "wallMaterials": [
+      2,
+      0,
+      11,
+      1,
+      0,
+      0,
+      2,
+      3,
+      2,
+      1,
+      7
+    ]
+  },
+  "pfalz": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      5,
+      5,
+      10,
+      10,
+      10,
+      8,
+      9,
+      5
+    ],
+    "wallMaterials": [
+      2,
+      2,
+      0,
+      0,
+      0,
+      1,
+      5,
+      3,
+      0,
+      2,
+      1,
+      7,
+      7,
+      0,
+      5,
+      2
+    ]
+  },
+  "polisheast": {
+    "kit": "eastern_europe",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      5,
+      5,
+      8,
+      9,
+      5
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      1,
+      11,
+      11,
+      11,
+      0,
+      3,
+      3,
+      3,
+      2,
+      1,
+      2,
+      7,
+      0,
+      3
+    ]
+  },
+  "polishwest": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      8,
+      9,
+      3
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      1,
+      11,
+      11,
+      11,
+      0,
+      3,
+      1,
+      2,
+      7,
+      1,
+      0,
+      2,
+      5,
+      2
+    ]
+  },
+  "pontic": {
+    "kit": "eastern_europe",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      5,
+      8,
+      9,
+      5,
+      8
+    ],
+    "wallMaterials": [
+      2,
+      2,
+      2,
+      11,
+      11,
+      11,
+      0,
+      0,
+      3,
+      3,
+      3,
+      2,
+      1,
+      2,
+      7,
+      0
+    ]
+  },
+  "provencal": {
+    "kit": "mediterranean",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      4,
+      8,
+      9,
+      5,
+      4
+    ],
+    "wallMaterials": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      1,
+      7,
+      3,
+      7,
+      2,
+      0,
+      0,
+      2
+    ]
+  },
+  "rheinland": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      8,
+      9,
+      10
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      3,
+      2,
+      7,
+      7,
+      0,
+      2,
+      5
+    ]
+  },
+  "rhodanien": {
+    "kit": "mediterranean",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      4,
+      5,
+      8,
+      5,
+      9
+    ],
+    "wallMaterials": [
+      2,
+      2,
+      0,
+      0,
+      0,
+      0,
+      2,
+      2,
+      2,
+      1,
+      7,
+      3,
+      7,
+      2,
+      0,
+      2
+    ]
+  },
+  "romano": {
+    "kit": "mediterranean",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      8,
+      9
+    ],
+    "wallMaterials": [
+      2,
+      11,
+      11,
+      0,
+      0,
+      2,
+      0,
+      2,
+      0,
+      2,
+      7,
+      2,
+      2,
+      3,
+      7,
+      0
+    ]
+  },
+  "ruthenian": {
+    "kit": "eastern_europe",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      5,
+      8,
+      9,
+      5,
+      8
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      1,
+      11,
+      11,
+      11,
+      0,
+      3,
+      3,
+      3,
+      3,
+      2,
+      1,
+      2,
+      7,
+      0
+    ]
+  },
+  "schottisch": {
+    "kit": "british_victorian",
+    "roofMaterials": [
+      5,
+      5,
+      4,
+      4,
+      3,
+      8,
+      9,
+      4,
+      5,
+      5,
+      4,
+      6
+    ],
+    "wallMaterials": [
+      1,
+      1,
+      11,
+      2,
+      2,
+      2,
+      0,
+      1,
+      3,
+      7,
+      7,
+      2,
+      2,
+      2,
+      2,
+      0
+    ]
+  },
+  "sueddeutsch": {
+    "kit": "central_europe",
+    "roofMaterials": [
+      10,
+      10,
+      10,
+      5,
+      5,
+      8,
+      9,
+      5
+    ],
+    "wallMaterials": [
+      0,
+      11,
+      11,
+      11,
+      2,
+      2,
+      3,
+      3,
+      0,
+      11,
+      11,
+      1,
+      0,
+      2,
+      3,
+      7
+    ]
+  },
+  "suomi": {
+    "kit": "nordic",
+    "roofMaterials": [
+      4,
+      4,
+      8,
+      5,
+      8,
+      3,
+      8,
+      9
+    ],
+    "wallMaterials": [
+      3,
+      3,
+      3,
+      3,
+      11,
+      11,
+      11,
+      2,
+      2,
+      1,
+      3,
+      3,
+      7,
+      1,
+      2,
+      0
+    ]
+  },
+  "valah": {
+    "kit": "eastern_europe",
+    "roofMaterials": [
+      4,
+      4,
+      4,
+      4,
+      5,
+      5,
+      8,
+      9
+    ],
+    "wallMaterials": [
+      0,
+      11,
+      11,
+      11,
+      11,
+      0,
+      1,
+      1,
+      0,
+      0,
+      0,
+      2,
+      3,
+      7,
+      7,
+      7
+    ]
+  }
+}

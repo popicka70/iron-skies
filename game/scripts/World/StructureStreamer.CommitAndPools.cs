@@ -548,6 +548,30 @@ public sealed partial class StructureStreamer : Node3D
 
         if (!block)
         {
+            if (job.CellRoofInstances is { } cellRoofs)
+            {
+                resident.CellRoofInstances ??= new List<MultiMeshInstance3D>?[StructureCell.RoofCount];
+                for (int r = 0; r < StructureCell.RoofCount; r++)
+                {
+                    if (cellRoofs[r] is { } inst)
+                    {
+                        (resident.CellRoofInstances[r] ??= new List<MultiMeshInstance3D>(1)).Add(inst);
+                    }
+                }
+            }
+            if (job.FurnitureInstances is { } cellFurn)
+            {
+                resident.FurnitureInstances ??= new List<MultiMeshInstance3D>?[BuildingRoofFurniturePlanner.KindCount];
+                for (int k = 0; k < BuildingRoofFurniturePlanner.KindCount; k++)
+                {
+                    if (cellFurn[k] is { } inst)
+                    {
+                        (resident.FurnitureInstances[k] ??= new List<MultiMeshInstance3D>(1)).Add(inst);
+                    }
+                }
+            }
+            resident.NearDetailActive = IsCellInNearDetailRange(request.X, request.Y);
+
             if (job.Decoded.GroundMaskMips is { } gmMips)
             {
                 _groundMaskCache?.CommitCellMask(request.X, request.Y, gmMips);
@@ -566,6 +590,9 @@ public sealed partial class StructureStreamer : Node3D
                     RoofInstances = job.RoofInstances!,
                     RoofBuffers = job.Buffers,
                     RoofCounts = job.Filled,
+                    FurnitureInstances = job.FurnitureInstances,
+                    FurnitureBuffers = job.FurnitureBuffers,
+                    FurnitureParentRecords = job.FurnitureParentRecords,
                     RawRecords = job.RawRecords,
                     ExtrudedInstances = job.ExtrudedInstances is { Count: > 0 }
                         ? job.ExtrudedInstances.ToArray()
@@ -632,6 +659,7 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             UpdateShadows();
+            UpdateNearDetail();
         }
         else if (job.BlockMeshInstances is not null && job.BlockTowers is not null)
         {
@@ -816,6 +844,14 @@ public sealed partial class StructureStreamer : Node3D
             decoded.MeshInWater = null;
             ArrayPool<bool>.Shared.Return(mw);
         }
+
+        if (decoded.ClusterInfo is { } ci)
+        {
+            decoded.ClusterInfo = null;
+            ArrayPool<RecordClusterInfo>.Shared.Return(ci);
+        }
+
+        decoded.Furniture = null;
     }
 
     private void ReturnDecodedBuffers(Decoded decoded)

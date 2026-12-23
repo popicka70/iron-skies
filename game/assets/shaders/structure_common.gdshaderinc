@@ -2,7 +2,14 @@ uniform bool instanced = true;
 // Palette colours are pre-linearized on CPU in StructureStreamer.ColourTable.
 uniform vec3 wall_colors[16];
 uniform vec3 roof_colors[16];
-uniform float window_fade_distance = 1600.0;
+// Explicit PBR Texture2DArray slice index per palette colour entry (ADR-0043 / Spec 0078).
+uniform int wall_materials[16];
+uniform int roof_materials[16];
+// Kit facade grammar (x: ground_floor_h m, y: shopfront_chance, z: cornice_strength, w: shutter_chance).
+uniform vec4 kit_facade_params = vec4(3.3, 0.42, 0.60, 0.25);
+// Kit facade grammar 2 (x: attic_window_chance, y: glass_reflectivity, z: eave_overhang_m, w: reserved).
+uniform vec4 kit_facade_params2 = vec4(0.50, 0.85, 0.34, 0.0);
+uniform float window_fade_distance = 1650.0;
 uniform bool lod_debug = false;
 uniform float night_blackout = 0.0;
 // Merged L2 block prisms (flat-topped) stand in for a block of real buildings, whose
@@ -46,6 +53,8 @@ varying flat float scorch;
 varying float interior_char;
 varying vec2 block_mask_uv;
 varying flat float collapse_dust;
+varying flat float wall_span;
+varying float roof_rise_norm;
 #endif
 
 // Pre-linearized sRGB colour constants (pow(c, 2.2)) to avoid runtime pow() ALU.
@@ -54,8 +63,10 @@ const vec3 BLACKOUT_WARM_LO_LIN = vec3(1.0000000, 0.3016766, 0.0289912);
 const vec3 BLACKOUT_WARM_HI_LIN = vec3(1.0000000, 0.4854355, 0.0931652);
 const vec3 COLOMBAGE_BEAM_LIN = vec3(0.0432977, 0.0202762, 0.0094232);
 const vec3 PILASTER_BAND_LIN = vec3(0.0707403, 0.0289912, 0.0177445);
-const vec3 GLASS_DARK_LIN = vec3(0.0020508, 0.0028788, 0.0038619);
-const vec3 GLASS_LIGHT_LIN = vec3(0.0289912, 0.0357544, 0.0432977);
+const vec3 GLASS_DARK_LIN = vec3(0.0032, 0.0048, 0.0072);
+const vec3 GLASS_LIGHT_LIN = vec3(0.0220, 0.0275, 0.0345);
+const vec3 GLASS_SKY_REFLECT_LIN = vec3(0.095, 0.145, 0.215);
+const vec3 SHOPFRONT_FASCIA_LIN = vec3(0.038, 0.034, 0.030);
 const vec3 SHUTTER_LIN = vec3(0.0707403, 0.1189937, 0.0872430);
 const vec3 BROKEN_GLASS_LIN = vec3(0.0002989, 0.0002732, 0.0003258);
 const vec3 FACADE_WARM_HI_LIN = vec3(1.0000000, 0.4854355, 0.1056490);
@@ -97,8 +108,19 @@ void vertex() {
 			float inset = UV2.x * (size_z * 0.5) / max(size_x, 0.01);
 			v.x = sign(v.x) * max(abs(v.x) - inset, 0.0);
 		}
-		if (UV2.y > 0.0) {
+		if (UV2.y > 0.0 && roof_h > 0.0001) {
 			v.y = 1.0 + UV2.y * roof_h / max(size_y, 0.01);
+		}
+		// ADR-0043 metric-offset L0a near kit: UV = (radial_out_m, vertical_m).
+		// Simple L0b/L1 meshes have UV = (0, 0) -> bit-identical.
+		if (abs(UV.x) > 0.0001) {
+			float dx = abs(v.x) > 0.01 ? sign(v.x) * UV.x / max(size_x, 1.5) : 0.0;
+			float dz = abs(v.z) > 0.01 ? sign(v.z) * UV.x / max(size_z, 1.5) : 0.0;
+			v.x += clamp(dx, -0.18, 0.14);
+			v.z += clamp(dz, -0.18, 0.14);
+		}
+		if (abs(UV.y) > 0.0001) {
+			v.y += clamp(UV.y / max(size_y, 2.0), -0.12, 0.22);
 		}
 		// Spec 0088 Phase 3: opt-in smooth reveal / collapse transition via unused INSTANCE_CUSTOM.zw.
 		// Preserves 100% bit-identical rendering whenever INSTANCE_CUSTOM.z == 0 && INSTANCE_CUSTOM.w == 0.
@@ -108,12 +130,9 @@ void vertex() {
 		if (collapse_t > 0.0005) {
 			float h_above = max(v.y, 0.0);
 			if (collapse_param < -0.001) {
-				// Permanent ruin emergence reveal (z: 1 -> 0 as ruin rises smoothly under dust veil;
-				// abs(w) controls fresh masonry dust veil intensity [0..1]).
 				v.y *= mix(1.0, 0.14, collapse_t);
 				collapse_dust = collapse_t * clamp(-collapse_param, 0.0, 1.0);
 			} else if (collapse_param > 0.001) {
-				// Directional topple + fracture jitter (w in (0..1] encodes local horizontal push angle / 2*pi).
 				float ang = collapse_param * 6.2831853;
 				vec2 push_dir = vec2(cos(ang), sin(ang));
 				float lean = collapse_t * collapse_t * 0.58 * h_above;
@@ -123,7 +142,6 @@ void vertex() {
 				v.y *= mix(1.0, 0.24, collapse_t * collapse_t);
 				collapse_dust = collapse_t * 0.72;
 			} else {
-				// Vertical pancake / implode collapse (w == 0, z: 0 -> 1).
 				float bow = sin(clamp(h_above, 0.0, 1.0) * 3.14159) * collapse_t * 0.10;
 				v.xz += normalize(v.xz + vec2(1e-4, 0.0)) * bow;
 				v.y *= mix(1.0, 0.18, collapse_t);
@@ -131,8 +149,11 @@ void vertex() {
 			}
 		}
 		VERTEX = v;
-		// Kit normals are axis-aligned on walls: pick the facade axis from them.
-		float along = abs(NORMAL.z) > abs(NORMAL.x) ? v.x * size_x : v.z * size_z;
+		// Kit normals are axis-aligned on walls: pick the facade axis and span from them.
+		bool along_x = abs(NORMAL.z) > abs(NORMAL.x);
+		float along = along_x ? v.x * size_x : v.z * size_z;
+		wall_span = along_x ? size_x : size_z;
+		roof_rise_norm = UV2.y;
 		facade = vec2(along, v.y * size_y);
 		body_top = size_y;
 		scorch = clamp(INSTANCE_CUSTOM.y, 0.0, 1.0);
@@ -144,6 +165,8 @@ void vertex() {
 		scorch = clamp(UV2.y, 0.0, 1.0);
 		interior_char = 0.0;
 		collapse_dust = 0.0;
+		wall_span = 0.0;
+		roof_rise_norm = max(0.0, (facade.y - body_top) * 0.30);
 		if (merged_block && has_damage_mask) {
 			vec2 mask_uv = clamp(vec2(VERTEX.x, -VERTEX.z) * (1.0 / 8000.0) + 0.5, vec2(0.0), vec2(1.0));
 			block_mask_uv = mask_uv;
@@ -168,6 +191,7 @@ void vertex() {
 void fragment() {
 	vec3 to_cam = CAMERA_POSITION_WORLD - world_pos;
 	float d = length(to_cam);
+	vec3 view_dir = to_cam / max(d, 0.001);
 #ifndef STRUCTURE_NO_DITHER
 	// Compress vertical distance in the LOD fade so altitude does not pull the 4-6 km
 	// handover ring directly underneath the aircraft, while very high flight still
@@ -196,10 +220,17 @@ void fragment() {
 #ifndef STRUCTURE_MERGED_BLOCK_INTACT
 	int style = int(palette.b * 15.0 + 0.5);
 	float broken_window_spec = 1.0;
+	float glass_spec_override = -1.0;
 	float win_soot = 0.0;
-#endif
-	// Roof = above the wall top and not vertical (gable ends stay wall).
+	bool is_parapet_coping = instanced && roof_rise_norm < 0.0001
+		&& facade.y > body_top + 0.15 && n_world.y > 0.7;
+	bool is_roof = n_world.y > 0.05 && (
+		(instanced && roof_rise_norm > 0.0002)
+		|| (facade.y > body_top - 0.05 && !is_parapet_coping)
+	);
+#else
 	bool is_roof = facade.y > body_top - 0.05 && n_world.y > 0.05;
+#endif
 	vec3 colour;
 	float roughness = 0.92;
 	vec3 blackout_emission = vec3(0.0);
@@ -237,8 +268,6 @@ void fragment() {
 	}
 	if (night_blackout > 0.001 && !flat_top
 			&& facade.y > 0.8 && facade.y < body_top - 0.8) {
-		// Far L2 merged blocks: keep roofs dark moonlit silhouettes; ultra-sparse,
-		// faint warm amber curtain-slit pinpricks on intact walls fading smoothly with distance.
 		float blk_dist_fade = 1.0 - smoothstep(6500.0, 14500.0, d);
 		if (blk_dist_fade > 0.001) {
 			vec2 bcell = vec2(facade.x / 6.2, (facade.y - 0.5) / 3.4);
@@ -255,8 +284,6 @@ void fragment() {
 	}
 #else
 	if (merged_block) {
-		// True wall and roof colours of the dominant member building (the builder
-		// stores its archetype/variant), shaded like the instanced buildings they replace.
 		bool flat_top = n_world.y > 0.7;
 		vec3 roof_lin = roof_colors[roof_index];
 		vec3 wall_lin = wall_colors[wall_index];
@@ -300,8 +327,6 @@ void fragment() {
 		}
 		if (night_blackout > 0.001 && !flat_top && blk_dmg <= 0.25 && scorch <= 0.25
 				&& facade.y > 0.8 && facade.y < body_top - 0.8) {
-			// Far L2 merged blocks: keep roofs dark moonlit silhouettes; ultra-sparse,
-			// faint warm amber curtain-slit pinpricks on intact walls fading smoothly with distance.
 			float blk_dist_fade = 1.0 - smoothstep(6500.0, 14500.0, d);
 			if (blk_dist_fade > 0.001) {
 				vec2 bcell = vec2(facade.x / 6.2, (facade.y - 0.5) / 3.4);
@@ -319,39 +344,39 @@ void fragment() {
 		}
 	} else if (is_roof) {
 		colour = roof_colors[roof_index];
-		colour *= 0.90 + 0.20 * seed;
-		roughness = 0.86;
+		// Subtle per-house age/soot variation (preserves coherent terrace rows without clone look).
+		colour *= 0.88 + 0.22 * seed;
+		roughness = 0.85;
 		bool flat_roof = abs(n_world.y) > 0.92;
 		vec2 r_p = mod(world_pos.xz, 1000.0);
-		float patina = value_noise(r_p * 0.02) * 0.55 + value_noise(r_p * 0.08) * 0.45;
-		colour *= mix(0.84, 1.12, patina);
-		roughness = clamp(roughness + (patina - 0.5) * 0.14, 0.30, 0.96);
-		// PBR roof tile / slate / corrugated sheet atlas (ADR-0025 / Spec 0043).
-		float tex_w = struct_textures_enabled > 0.5 ? (1.0 - smoothstep(2200.0, 3400.0, d)) : 0.0;
+		float patina = value_noise(r_p * 0.025) * 0.55 + value_noise(r_p * 0.095) * 0.45;
+		colour *= mix(0.82, 1.14, patina);
+		roughness = clamp(roughness + (patina - 0.5) * 0.16, 0.30, 0.96);
+
+		// Explicit 12-slice PBR roof atlas (ADR-0043).
+		float tex_w = struct_textures_enabled > 0.5 ? (1.0 - smoothstep(2200.0, 3500.0, d)) : 0.0;
 		if (tex_w > 0.005) {
-			// Select clay_tile (4), corrugated (6), or slate (5) from colour + style.
-			int roof_slice = 5;
-			if (colour.r > colour.b * 1.35) {
-				roof_slice = 4;
-			} else if ((style == 4 || style == 7) || (colour.r > 0.16 && abs(colour.r - colour.b) < 0.04)) {
-				roof_slice = 6;
+			int roof_slice = clamp(roof_materials[roof_index], 0, 11);
+			if (flat_roof && (roof_slice == 4 || roof_slice == 10)) {
+				// Never paint curved clay roof tiles onto a dead-flat horizontal deck.
+				roof_slice = 9;
 			}
 			vec2 roof_uv = flat_roof
-				? world_pos.xz * 0.22
-				: vec2(facade.x, facade.y - body_top) * 0.28;
+				? world_pos.xz * 0.18
+				: vec2(facade.x, facade.y - body_top) * 0.25;
 			roof_uv += vec2(seed * 3.7, seed * 1.9);
 			vec4 tex_alb = texture(struct_albedo_arr, vec3(roof_uv, float(roof_slice)));
-			vec3 tex_mod = clamp(tex_alb.rgb / 0.80, vec3(0.45), vec3(1.45));
+			vec3 tex_mod = clamp(tex_alb.rgb / 0.80, vec3(0.42), vec3(1.48));
 			colour *= mix(vec3(1.0), tex_mod, tex_w);
-			roughness = mix(roughness, tex_alb.a, tex_w * 0.85);
-			float nrm_w = 1.0 - smoothstep(800.0, 1350.0, d);
+			roughness = mix(roughness, tex_alb.a, tex_w * 0.88);
+			float nrm_w = 1.0 - smoothstep(850.0, 1450.0, d);
 			if (nrm_w > 0.005) {
 				vec2 t_nrm = texture(struct_normal_arr, vec3(roof_uv, float(roof_slice))).rg * 2.0 - 1.0;
 				vec3 t_w = abs(n_world.y) < 0.92
 					? normalize(cross(vec3(0.0, 1.0, 0.0), n_world))
 					: vec3(1.0, 0.0, 0.0);
 				vec3 b_w = normalize(cross(n_world, t_w));
-				vec3 n_pert = (t_w * t_nrm.x + b_w * t_nrm.y) * (0.48 * nrm_w);
+				vec3 n_pert = (t_w * t_nrm.x + b_w * t_nrm.y) * (0.52 * nrm_w);
 				vec3 n_ws = normalize(n_world + n_pert);
 				NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
 			}
@@ -359,125 +384,244 @@ void fragment() {
 			float course = step(0.55, fract(facade.y * 2.6));
 			colour *= 0.92 + 0.08 * course;
 		}
-		if (flat_roof && d < 1800.0) {
-			// Procedural industrial skylight bays, felt/tar seams, and edge grime (Spec 0046).
-			float roof_det_w = 1.0 - smoothstep(900.0, 1800.0, d);
+
+		if (flat_roof && d < 1900.0) {
+			// Industrial skylight bays, tar/gravel seam strips, and parapet edge grime.
+			float roof_det_w = 1.0 - smoothstep(950.0, 1900.0, d);
 			vec2 bay_pos = seed < 0.5 ? r_p : r_p.yx;
-			vec2 bay_uv = vec2(bay_pos.x / 9.0, bay_pos.y / 5.4);
+			vec2 bay_uv = vec2(bay_pos.x / 9.5, bay_pos.y / 5.6);
 			vec2 bay_f = fract(bay_uv);
 			float bay_h = hash12(floor(bay_uv) + seed * 31.7);
-			colour *= mix(1.0, 0.88 + 0.24 * bay_h, roof_det_w * 0.65);
+			colour *= mix(1.0, 0.86 + 0.24 * bay_h, roof_det_w * 0.70);
 			float seam_x = 1.0 - smoothstep(0.0, 0.055, min(bay_f.x, 1.0 - bay_f.x));
 			float seam_y = 1.0 - smoothstep(0.0, 0.070, min(bay_f.y, 1.0 - bay_f.y));
 			float bay_seam = max(seam_x, seam_y) * roof_det_w;
-			colour *= mix(1.0, 0.72, bay_seam * 0.55);
-			bool has_skylights = style == 4 || style == 7 || (style == 2 && seed > 0.52);
+			colour *= mix(1.0, 0.70, bay_seam * 0.58);
+			bool has_skylights = style == 4 || style == 7 || (style == 2 && seed > 0.58);
 			if (has_skylights) {
 				float sky_x = smoothstep(0.18, 0.24, bay_f.x) * (1.0 - smoothstep(0.76, 0.82, bay_f.x));
 				float sky_y = smoothstep(0.30, 0.36, bay_f.y) * (1.0 - smoothstep(0.64, 0.70, bay_f.y));
-				float sky_strip = sky_x * sky_y * step(0.32, bay_h) * roof_det_w;
-				colour = mix(colour, vec3(0.048, 0.062, 0.075), sky_strip * 0.78);
-				roughness = mix(roughness, 0.38, sky_strip * 0.80);
+				float sky_strip = sky_x * sky_y * step(0.38, bay_h) * roof_det_w;
+				colour = mix(colour, vec3(0.042, 0.058, 0.075), sky_strip * 0.80);
+				roughness = mix(roughness, 0.30, sky_strip * 0.85);
 			}
-			if (d < 1100.0) {
-				float rib_w = 1.0 - smoothstep(650.0, 1100.0, d);
-				float rib_g = (bay_f.x < 0.5 ? -1.0 : 1.0) * seam_x * 0.18 * rib_w;
+			if (d < 1150.0) {
+				float rib_w = 1.0 - smoothstep(650.0, 1150.0, d);
+				float rib_g = (bay_f.x < 0.5 ? -1.0 : 1.0) * seam_x * 0.20 * rib_w;
 				vec3 rib_n = normalize(n_world + vec3(seed < 0.5 ? rib_g : 0.0, 0.0, seed < 0.5 ? 0.0 : rib_g));
 				NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(rib_n, 0.0)).xyz, 0.45));
 			}
 		} else {
-			// Subtle roof eave grime, moss streak, and weathered ridge-cap accent.
-			float eave_dist = clamp((facade.y - body_top) * 0.35, 0.0, 1.0);
-			colour *= mix(0.86, 1.03, eave_dist);
-			float ridge_cap = smoothstep(0.76, 1.0, eave_dist);
-			colour = mix(colour, colour * 1.12 + vec3(0.012), ridge_cap * 0.35);
-			float streak = value_noise(vec2(facade.x * 0.45 + seed * 9.1, facade.y * 0.12));
-			colour *= mix(1.0, 0.85 + 0.25 * streak, (1.0 - smoothstep(800.0, 1600.0, d)) * 0.45);
+			// Pitched roof articulation: eave gutter grime, mansard knee line, and weathered ridge cap.
+			float rise_t = instanced
+				? clamp(roof_rise_norm, 0.0, 1.0)
+				: clamp((facade.y - body_top) * 0.34, 0.0, 1.0);
+			// Gutter / eave drip darkening at bottom of slope.
+			colour *= mix(0.80, 1.03, smoothstep(0.0, 0.22, rise_t));
+			// Crisp ridge-cap stone/tile highlight along top spine.
+			float ridge_cap = smoothstep(0.86, 0.99, rise_t);
+			colour = mix(colour, colour * 1.16 + vec3(0.014), ridge_cap * 0.45);
+			// Down-slope rain & moss streak variation.
+			float streak = value_noise(vec2(facade.x * 0.42 + seed * 9.1, facade.y * 0.11));
+			colour *= mix(1.0, 0.82 + 0.28 * streak, (1.0 - smoothstep(900.0, 1800.0, d)) * 0.52);
 		}
 	} else {
 		colour = wall_colors[wall_index];
-		colour *= 0.94 + 0.12 * seed;
-		float tex_w = struct_textures_enabled > 0.5 ? (1.0 - smoothstep(2200.0, 3400.0, d)) : 0.0;
-		float nrm_w = struct_textures_enabled > 0.5 ? (1.0 - smoothstep(800.0, 1350.0, d)) : 0.0;
+		// Coherent terraces share wall_index while retaining subtle per-house soot/age drift.
+		colour *= 0.91 + 0.16 * seed;
+		float tex_w = struct_textures_enabled > 0.5 ? (1.0 - smoothstep(2200.0, 3500.0, d)) : 0.0;
+		float nrm_w = struct_textures_enabled > 0.5 ? (1.0 - smoothstep(850.0, 1450.0, d)) : 0.0;
 		vec3 wall_perturbed_normal = NORMAL;
+		vec3 t_w_wall = abs(n_world.y) < 0.92
+			? normalize(cross(vec3(0.0, 1.0, 0.0), n_world))
+			: vec3(1.0, 0.0, 0.0);
+		vec3 b_w_wall = normalize(cross(n_world, t_w_wall));
+
 		if (tex_w > 0.005) {
-			// Select timber (3), brick (1), concrete (7), stone (2), or plaster (0).
-			int wall_slice = 0;
-			if (style == 6 && colour.r < 0.18) {
-				wall_slice = 3;
-			} else if (colour.r > colour.b * 1.45 && colour.r > colour.g * 1.15) {
-				wall_slice = 1;
-			} else if (style == 4 || style == 7) {
-				wall_slice = 7;
-			} else if (style == 3 || (colour.r < 0.32 && abs(colour.r - colour.b) < 0.05)) {
-				wall_slice = 2;
-			}
-			vec2 wall_uv = facade * 0.24 + vec2(seed * 5.3, 0.0);
+			int wall_slice = clamp(wall_materials[wall_index], 0, 11);
+			vec2 wall_uv = facade * 0.22 + vec2(seed * 5.3, 0.0);
 			vec4 tex_alb = texture(struct_albedo_arr, vec3(wall_uv, float(wall_slice)));
 			vec3 tex_mod = clamp(tex_alb.rgb / 0.80, vec3(0.45), vec3(1.45));
 			colour *= mix(vec3(1.0), tex_mod, tex_w);
-			roughness = mix(roughness, tex_alb.a, tex_w * 0.85);
+			roughness = mix(roughness, tex_alb.a, tex_w * 0.88);
 			if (nrm_w > 0.005) {
 				vec2 t_nrm = texture(struct_normal_arr, vec3(wall_uv, float(wall_slice))).rg * 2.0 - 1.0;
-				vec3 t_w = abs(n_world.y) < 0.92
-					? normalize(cross(vec3(0.0, 1.0, 0.0), n_world))
-					: vec3(1.0, 0.0, 0.0);
-				vec3 b_w = normalize(cross(n_world, t_w));
-				vec3 n_pert = (t_w * t_nrm.x + b_w * t_nrm.y) * (0.45 * nrm_w);
+				vec3 n_pert = (t_w_wall * t_nrm.x + b_w_wall * t_nrm.y) * (0.48 * nrm_w);
 				wall_perturbed_normal = normalize((VIEW_MATRIX * vec4(normalize(n_world + n_pert), 0.0)).xyz);
 				NORMAL = wall_perturbed_normal;
 			}
 		}
+
+		// Under-eave soffit darkening and parapet coping highlight.
+		if (n_world.y < -0.45) {
+			colour *= 0.48;
+		} else if (is_parapet_coping) {
+			colour = colour * 1.12 + vec3(0.015);
+		}
+
 		float near = 1.0 - smoothstep(window_fade_distance * 0.55, window_fade_distance, d);
 		float y = facade.y;
-		float win_top_limit = scorch > 0.74 ? body_top * 0.56 : body_top - 0.6;
-		bool below_eave = y < win_top_limit;
+		float gf_h = kit_facade_params.x;
+		float shop_chance = kit_facade_params.y;
+		float cornice_str = kit_facade_params.z;
+		float kit_shutter = kit_facade_params.w;
+		float attic_chance = kit_facade_params2.x;
+		float glass_refl = kit_facade_params2.y;
+
+		float win_top_limit = scorch > 0.74 ? body_top * 0.56 : body_top - 0.55;
+		bool below_eave = y < win_top_limit && abs(n_world.y) < 0.35;
+
+		// Corner margins / quoins on instanced walls so windows never clip at corners.
+		bool in_corner_margin = false;
+		float corner_quoin = 0.0;
+		float snapped_x = facade.x;
+		float eff_bay = style == 4 ? 4.4 : style == 3 ? 3.8 : style == 2 ? 2.95 : 3.05;
+		if (instanced && wall_span > 2.4) {
+			float u_wall = facade.x + wall_span * 0.5;
+			float margin = clamp(wall_span * 0.08, 0.42, 0.85);
+			if (u_wall < margin || u_wall > wall_span - margin) {
+				in_corner_margin = true;
+				float q_band = step(0.45, fract(y * 1.65));
+				corner_quoin = (style == 2 || style == 1) ? cornice_str * (0.14 + 0.10 * q_band) : 0.0;
+			} else {
+				float inner_span = max(wall_span - 2.0 * margin, 1.0);
+				float n_bays = max(1.0, floor(inner_span / eff_bay + 0.5));
+				float actual_bay = inner_span / n_bays;
+				snapped_x = (u_wall - margin) / actual_bay;
+				eff_bay = 1.0;
+			}
+		}
+
+		if (near > 0.0 && abs(n_world.y) < 0.35) {
+			// Corner quoin / vertical stone pilaster trim.
+			if (corner_quoin > 0.01 && y < body_top) {
+				colour *= mix(1.0, 1.12, corner_quoin * near);
+			}
+			// Ground-floor stone plinth & horizontal storey string-courses / belt bands.
+			if (y < 0.85) {
+				colour *= mix(0.76, 1.0, smoothstep(0.60, 0.85, y));
+			}
+			if (cornice_str > 0.05 && style >= 1 && style <= 3 && y > 1.8 && y < body_top - 0.3) {
+				float floor_h_c = style == 2 ? 3.35 : 2.95;
+				float belt_gf = 1.0 - smoothstep(0.0, 0.24, abs(y - gf_h));
+				float belt_mid = 1.0 - smoothstep(0.0, 0.14, abs(fract((y - gf_h) / floor_h_c) - 0.02) * floor_h_c);
+				float belt = max(belt_gf * 0.85, belt_mid * 0.42) * cornice_str * near;
+				colour = mix(colour, colour * 1.14 + vec3(0.010), belt * 0.65);
+			}
+		}
+
 		if (style == 5 && near > 0.0 && below_eave && y > 0.4) {
-			// Normandy half-timbering (colombage): close studs and floor rails.
+			// Half-timbering (colombage / Fachwerk): studs, floor rails, and subtle infill darkening.
 			float stud = smoothstep(0.79, 0.85, fract(facade.x / 0.75));
 			float rail = smoothstep(0.87, 0.93, fract((y - 0.4) / 2.8));
 			float beam = max(stud, rail);
 			colour = mix(colour, COLOMBAGE_BEAM_LIN, beam * near);
 		}
 		if (style == 7 && near > 0.0 && below_eave) {
-			// Industrial pilaster rhythm on long works walls: a darker 0.8 m band
-			// every 8 m, encoded in the facade UV instead of extra geometry.
+			// Industrial pilaster rhythm on long works walls.
 			float band = smoothstep(0.87, 0.93, fract(facade.x / 8.0));
 			colour = mix(colour, PILASTER_BAND_LIN, band * near);
 		}
+
+		// Ground-floor shopfront fascia band on urban townhouses/apartments (style == 2).
+		bool is_shopfront_bldg = style == 2 && body_top >= 6.5
+			&& hash12(vec2(seed * 71.3, 19.7)) < shop_chance;
+		if (is_shopfront_bldg && near > 0.0 && abs(n_world.y) < 0.35 && y > 0.3 && y < gf_h) {
+			// Dark timber / painted shopfront surround & fascia signboard band.
+			float fascia_band = smoothstep(gf_h - 0.65, gf_h - 0.52, y) * (1.0 - smoothstep(gf_h - 0.12, gf_h, y));
+			colour = mix(colour, SHOPFRONT_FASCIA_LIN, fascia_band * near * 0.82);
+			if (!in_corner_margin && y > 0.65 && y < gf_h - 0.68) {
+				float shop_f = fract(eff_bay == 1.0 ? snapped_x * 0.5 : facade.x / 5.2);
+				float shop_pane = smoothstep(0.10, 0.15, shop_f) * (1.0 - smoothstep(0.85, 0.90, shop_f));
+				if (shop_pane > 0.01) {
+					float fres = pow(1.0 - clamp(abs(dot(n_world, view_dir)), 0.0, 1.0), 3.0);
+					vec3 shop_glass = mix(GLASS_DARK_LIN * 0.85, GLASS_SKY_REFLECT_LIN, clamp(fres * 0.75 * glass_refl, 0.0, 0.72));
+					colour = mix(colour, shop_glass, shop_pane * near);
+					roughness = mix(roughness, 0.16, shop_pane * near);
+					glass_spec_override = mix(0.12, 0.58 * glass_refl, shop_pane * near);
+					NORMAL = normalize(mix(wall_perturbed_normal, n, shop_pane * near));
+				}
+			}
+		}
+
 		float night_win_fade = night_blackout > 0.001
 			? (1.0 - smoothstep(2200.0, 5200.0, d)) : 0.0;
+		bool standard_window_zone = below_eave
+			&& y > (is_shopfront_bldg ? gf_h + 0.15 : 0.75)
+			&& !in_corner_margin;
+		// Gable-end attic window zone: one clean loft storey breaking up blank gable triangles (ADR-0043).
+		bool attic_window_zone = instanced && abs(n_world.y) < 0.25
+			&& y > body_top + 0.35 && y < body_top + 2.55
+			&& wall_span > 4.6 && abs(facade.x) < wall_span * 0.22
+			&& hash12(vec2(seed * 47.1, 83.3)) < attic_chance;
+
 		if (style > 0 && style != 5 && style != 7 && (near > 0.0 || night_win_fade > 0.0)
-				&& below_eave && y > 0.7 && interior_char <= 0.1
+				&& (standard_window_zone || attic_window_zone) && interior_char <= 0.1
 				&& !(scorch > 0.65 && body_top < 3.2)) {
-			float floor_h = style == 2 ? 3.4 : 3.0;
-			float bay = style == 4 ? 4.5 : style == 3 ? 4.0 : 3.1;
-			vec2 cell = vec2(facade.x / bay, (y - 0.5) / floor_h);
+			float floor_h = style == 2 ? 3.35 : 2.95;
+			vec2 cell;
+			vec2 size;
+			if (attic_window_zone) {
+				float attic_span = max(wall_span * 0.26, 2.2);
+				cell = vec2((facade.x + attic_span * 0.5) / attic_span, (y - body_top - 0.35) / 2.2);
+				size = vec2(0.34, 0.52);
+			} else {
+				float cell_x = eff_bay == 1.0 ? snapped_x : (facade.x / eff_bay);
+				cell = vec2(cell_x, (y - (is_shopfront_bldg ? gf_h : 0.55)) / floor_h);
+				size = style == 3 ? vec2(0.20, 0.72)
+					: style == 4 ? vec2(0.70, 0.56)
+					: style == 6 ? vec2(0.24, 0.34)
+					: style == 2 ? vec2(0.38, 0.56)
+					: vec2(0.36, 0.48);
+			}
 			vec2 f = fract(cell);
-			vec2 size = style == 3 ? vec2(0.18, 0.75)
-				: style == 4 ? vec2(0.72, 0.55)
-				: style == 6 ? vec2(0.22, 0.32)
-				: vec2(0.36, 0.5);
 			vec2 lo = vec2(0.5) - size * 0.5;
 			vec2 hi = vec2(0.5) + size * 0.5;
-			// Soft anti-aliased reveal + recessed frame & stone sill/lintel accent.
-			float frame = smoothstep(lo.x - 0.06, lo.x - 0.02, f.x) * (1.0 - smoothstep(hi.x + 0.02, hi.x + 0.06, f.x))
-				* smoothstep(lo.y + 0.03, lo.y + 0.07, f.y) * (1.0 - smoothstep(hi.y + 0.09, hi.y + 0.13, f.y));
+
+			// Recessed surround frame + bright stone sill (bottom) and dark lintel shadow (top).
+			float frame = smoothstep(lo.x - 0.07, lo.x - 0.02, f.x) * (1.0 - smoothstep(hi.x + 0.02, hi.x + 0.07, f.x))
+				* smoothstep(lo.y + 0.01, lo.y + 0.05, f.y) * (1.0 - smoothstep(hi.y + 0.08, hi.y + 0.14, f.y));
+			float sill = smoothstep(lo.x - 0.07, lo.x - 0.02, f.x) * (1.0 - smoothstep(hi.x + 0.02, hi.x + 0.07, f.x))
+				* smoothstep(lo.y - 0.02, lo.y + 0.02, f.y) * (1.0 - smoothstep(lo.y + 0.04, lo.y + 0.07, f.y));
 			float inside = smoothstep(lo.x - 0.015, lo.x + 0.015, f.x) * (1.0 - smoothstep(hi.x - 0.015, hi.x + 0.015, f.x))
-				* smoothstep(lo.y + 0.065, lo.y + 0.095, f.y) * (1.0 - smoothstep(hi.y + 0.065, hi.y + 0.095, f.y));
+				* smoothstep(lo.y + 0.055, lo.y + 0.085, f.y) * (1.0 - smoothstep(hi.y + 0.055, hi.y + 0.085, f.y));
+
 			float h = hash12(floor(cell) + seed * 113.0);
 			if (near > 0.0) {
-				vec3 glass = mix(GLASS_DARK_LIN, GLASS_LIGHT_LIN, h);
-				float is_shutter = (style == 1 && h > 0.72) ? 1.0 : 0.0;
-				if (is_shutter > 0.5) {
-					glass = SHUTTER_LIN;   // closed shutters
+				// 1-step view-ray interior parallax for subtle depth from oblique flight angles.
+				vec2 wuv = clamp((f - vec2(lo.x, lo.y + 0.07)) / max(size, vec2(0.05)), vec2(0.0), vec2(1.0));
+				vec2 par_uv = wuv + vec2(dot(view_dir, t_w_wall), dot(view_dir, b_w_wall)) * 0.18;
+				float room_depth = smoothstep(0.0, 0.85, par_uv.y) * (0.70 + 0.30 * hash12(floor(cell) + 37.3));
+				float curtain = (h > 0.35 && h < 0.72) ? smoothstep(0.45, 0.92, par_uv.y) * 0.35 : 0.0;
+				vec3 room_col = mix(GLASS_DARK_LIN, GLASS_LIGHT_LIN * (0.75 + 0.65 * h), clamp(room_depth * 0.55 + curtain, 0.0, 1.0));
+
+				// Fresnel sky reflection on intact glass panes (crisp photographic glint from the air).
+				float fres = pow(1.0 - clamp(abs(dot(n_world, view_dir)), 0.0, 1.0), 2.8);
+				float sky_mix = clamp((0.16 + 0.62 * fres) * glass_refl, 0.0, 0.74);
+				vec3 glass = mix(room_col, GLASS_SKY_REFLECT_LIN, sky_mix);
+
+				// Subtle interior sash/mullion crossbars visible within 750 m.
+				if (d < 750.0 && (style == 1 || style == 2 || style == 4)) {
+					float mul_w = (1.0 - smoothstep(420.0, 750.0, d)) * 0.55;
+					float vbar = 1.0 - smoothstep(0.0, 0.07, abs(wuv.x - 0.5));
+					float hbar = 1.0 - smoothstep(0.0, 0.07, abs(wuv.y - 0.52));
+					float mullion = max(vbar, hbar) * mul_w;
+					glass = mix(glass, colour * 0.55 + vec3(0.025), mullion);
 				}
-				float win_roughness = mix(0.22, 0.85, is_shutter);
+
+				// Regional shutters driven by kit.shutterChance instead of hardcoded style == 1.
+				float is_shutter = ((style == 1 || style == 2) && h > (1.0 - kit_shutter * 0.55)) ? 1.0 : 0.0;
+				if (is_shutter > 0.5) {
+					glass = SHUTTER_LIN * (0.85 + 0.30 * seed);
+				}
+				float win_roughness = mix(0.15, 0.86, is_shutter);
+				float win_spec = mix(0.62 * glass_refl, 0.10, is_shutter);
 				if (scorch > 0.001) {
 					float brk = hash12(floor(cell) + seed * 73.1 + 19.3);
 					if (brk < mix(0.25, 0.88, scorch)) {
 						glass = BROKEN_GLASS_LIN;
 						win_roughness = 0.96;
+						win_spec = 0.04;
 						broken_window_spec = mix(broken_window_spec, 0.15, inside * near);
 						float plume_x = smoothstep(lo.x - 0.08, lo.x + 0.06, f.x)
 							* (1.0 - smoothstep(hi.x - 0.06, hi.x + 0.08, f.x));
@@ -486,19 +630,22 @@ void fragment() {
 						win_soot = max(win_soot, plume_x * plume_y * near * scorch);
 					}
 				}
-				// Subtle dark recessed surround before glass pane.
-				colour = mix(colour, colour * 0.68, frame * (1.0 - inside) * near * 0.75);
+				// Recessed reveal shadow + subtle lighter stone sill under pane.
+				colour = mix(colour, colour * 0.60, frame * (1.0 - inside) * near * 0.82);
+				colour = mix(colour, colour * 1.18 + vec3(0.012), sill * (1.0 - inside) * near * 0.60);
 				colour = mix(colour, glass, inside * near);
 				roughness = mix(roughness, win_roughness, inside * near);
-				// Flatten masonry/plaster normal inside smooth glass panes.
+				if (inside * near > 0.1) {
+					glass_spec_override = mix(glass_spec_override < 0.0 ? 0.12 : glass_spec_override, win_spec, inside * near);
+				}
 				NORMAL = normalize(mix(wall_perturbed_normal, n, inside * near * (1.0 - is_shutter)));
 			}
 			if (night_blackout > 0.001 && inside > 0.5 && scorch <= 0.25
-					&& !(style == 1 && h > 0.72) && night_win_fade > 0.0) {
+					&& !(style == 1 && h > (1.0 - kit_shutter * 0.55)) && night_win_fade > 0.0) {
 				float lit_h = hash12(floor(cell) + vec2(seed * 97.3, seed * 41.7));
 				float threshold = (style == 3 || style == 6) ? 0.985 : 0.955;
 				if (lit_h > threshold) {
-					vec2 wuv = clamp((f - vec2(lo.x, lo.y + 0.08)) / max(size, vec2(0.05)), vec2(0.0), vec2(1.0));
+					vec2 wuv = clamp((f - vec2(lo.x, lo.y + 0.07)) / max(size, vec2(0.05)), vec2(0.0), vec2(1.0));
 					float slit_var = hash12(floor(cell) + vec2(seed * 53.7, 11.3));
 					float seam = exp(-pow((wuv.x - (0.35 + 0.30 * slit_var)) * 3.2, 2.0));
 					float hem = smoothstep(0.65, 0.0, wuv.y);
@@ -510,10 +657,11 @@ void fragment() {
 				}
 			}
 		}
-		// Ground contact damp/dirt skirt (0..3.0 m) and soft eave shadow line.
+		// Ground contact damp/dirt skirt (0..2.8 m) and crisp eave overhang shadow line under body_top.
 		float base_dirt = 0.82 + 0.36 * value_noise(vec2(facade.x * 0.35, seed * 19.0));
-		colour *= mix(0.62 * base_dirt, 1.0, smoothstep(0.0, 3.0, y));
-		colour *= mix(1.0, 0.78, smoothstep(body_top - 1.1, body_top, y) * step(y, body_top + 0.01));
+		colour *= mix(0.62 * base_dirt, 1.0, smoothstep(0.0, 2.8, y));
+		float eave_shadow_depth = mix(0.76, 0.62, clamp(kit_facade_params2.z * 2.0, 0.0, 1.0));
+		colour *= mix(1.0, eave_shadow_depth, smoothstep(body_top - 1.15, body_top, y) * step(y, body_top + 0.02));
 	}
 
 	if (scorch > 0.001 || interior_char > 0.001) {
@@ -586,6 +734,9 @@ void fragment() {
 #ifdef STRUCTURE_MERGED_BLOCK_INTACT
 	float spec_out = base_spec;
 #else
+	if (glass_spec_override >= 0.0) {
+		base_spec = max(base_spec, glass_spec_override);
+	}
 	float spec_out = (scorch > 0.001 || interior_char > 0.001)
 		? mix(base_spec * broken_window_spec, 0.03, clamp(max(scorch * 0.75, interior_char), 0.0, 1.0))
 		: base_spec * broken_window_spec;

@@ -1,0 +1,22 @@
+{
+  "id": "paris_haussmann",
+  "eaveOverhangM": 0.24,
+  "parapetHeightM": 0.55,
+  "chimneyChance": 0.9,
+  "chimneySpacingM": 8.5,
+  "chimneyHeightM": 1.95,
+  "chimneyWidthM": 0.95,
+  "dormerChance": 0.82,
+  "dormerSpacingM": 3.6,
+  "partyWallChance": 0.72,
+  "partyWallHeightM": 0.42,
+  "monitorChance": 0.65,
+  "terraceCoherence": 0.88,
+  "groundFloorHeightM": 3.8,
+  "shopfrontChance": 0.65,
+  "corniceStrength": 0.82,
+  "shutterChance": 0.38,
+  "atticWindowChance": 0.5,
+  "extrudedPitchedChance": 0.88,
+  "glassReflectivity": 0.9
+}

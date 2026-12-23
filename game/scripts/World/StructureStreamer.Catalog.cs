@@ -512,7 +512,7 @@ public sealed partial class StructureStreamer : Node3D
             Archetype = 0,
             Variant = 0,
         };
-        AddInstance(job, record, 0.0, 0.0, 0.0, 0.0);
+        AddInstance(job, 0, record, 0.0, 0.0, 0.0, 0.0);
 
         var roads = new NetMesh();
         var bridges = new NetMesh();

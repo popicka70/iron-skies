@@ -1,0 +1,22 @@
+{
+  "id": "central_europe",
+  "eaveOverhangM": 0.42,
+  "parapetHeightM": 0.5,
+  "chimneyChance": 0.76,
+  "chimneySpacingM": 10.5,
+  "chimneyHeightM": 1.65,
+  "chimneyWidthM": 0.85,
+  "dormerChance": 0.58,
+  "dormerSpacingM": 4.4,
+  "partyWallChance": 0.35,
+  "partyWallHeightM": 0.4,
+  "monitorChance": 0.72,
+  "terraceCoherence": 0.72,
+  "groundFloorHeightM": 3.5,
+  "shopfrontChance": 0.45,
+  "corniceStrength": 0.74,
+  "shutterChance": 0.3,
+  "atticWindowChance": 0.72,
+  "extrudedPitchedChance": 0.9,
+  "glassReflectivity": 0.85
+}
