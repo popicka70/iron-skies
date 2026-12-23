@@ -84,6 +84,7 @@ COMMON_DATA_INCLUDE = (
     "assets/vehicles/trains/LICENSE",
     "assets/vehicles/vessels/*.glb",
     "assets/vehicles/vessels/LICENSE",
+    "assets/vfx/explosions/LICENSE",
     "assets/water/europe-rivers.json",
     "assets/water/polder-mask.json",
     "assets/water/LICENSE",
@@ -248,6 +249,7 @@ SERVER_EXCLUDE = ",".join((
     "assets/landmarks/*",
     "assets/airfields/models/*",
     "assets/audio/*",
+    "assets/vfx/*",
 ))
 
 
