@@ -204,6 +204,8 @@ public sealed partial class MultiplayerMain : Node3D
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         _detonationFx?.SetWind(
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        _targetDestructionAnimator?.SetWind(
+            _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
         _detonationFx?.SurfaceClassifier.UpdateDesertFlag(_weatherPreset.Name);
 
         // If the predicted simulator already exists (weather arrived just after the

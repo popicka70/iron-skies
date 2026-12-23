@@ -73,34 +73,7 @@ public partial class Main : Node3D
         _storeVisual.Update(
             _sim, _aircraft.GlobalTransform, _renderOrigin, delta,
             _storeHud.StationRemaining);
-        if (_detonationFx is not null)
-        {
-            if (_weatherVisual is not null)
-            {
-                WorldSurfaceWeatherState wxState = _weatherVisual.LatestSurfaceWeather;
-                _detonationFx.SetWeatherState(in wxState, relHumidity, _weatherPreset?.Name);
-                WeatherSample? wxObs = _weatherVisual.LatestSample;
-                if (wxObs.HasValue)
-                {
-                    _detonationFx.SetWind(wxObs.Value.WindSpeedMs, wxObs.Value.WindDirectionDeg);
-                }
-                if (_sessionDamageResolver is not null)
-                {
-                    double rain01 = _weatherVisual.LatestVisual.RainIntensity;
-                    _sessionDamageResolver.SurfaceWetness01 = wxState.Wetness;
-                    _sessionDamageResolver.RainIntensity01 = rain01;
-                    _sessionDamageResolver.SnowCover01 = wxState.SnowCover;
-                }
-            }
-            if (_sessionDestructionState is not null && _structureDamageFx is not null)
-            {
-                _structureDamageFx.SetKindleDelaySeconds(_sessionDestructionState.ActiveKindleDelaySeconds);
-            }
-            if (_detonationShowcaseDir is null)
-            {
-                _detonationFx.UpdateFx(delta, _renderOrigin, _camera.GlobalPosition);
-            }
-        }
+        UpdateExplosionsAndDestructionVisuals(delta, relHumidity);
         if (_allocProbeRecording)
         {
             _allocProbeFrameVisualCombatBytes += GC.GetAllocatedBytesForCurrentThread() - storeAllocStart;
@@ -268,15 +241,19 @@ public partial class Main : Node3D
         }
 
         _lastFocusUpdateTick = _tick;
-        _terrain.SetFocus(_lwShowcaseHasTerrainFocus
-            ? new Vector3((float)_lwShowcaseTerrainFocusE, 0.0f, (float)-_lwShowcaseTerrainFocusN)
-            : SimBridge.ToGodot(_sim.State.Position));
+        double focusE = _detonationShowcaseFocusOverride?.X ?? _sim.State.Position.X;
+        double focusN = _detonationShowcaseFocusOverride?.Y ?? _sim.State.Position.Y;
+        double focusAlt = _detonationShowcaseFocusOverride?.Z ?? _sim.State.Position.Z;
+        _terrain.SetFocus(_detonationShowcaseFocusOverride is { } detFocus
+            ? SimBridge.ToGodot(detFocus)
+            : (_lwShowcaseHasTerrainFocus
+                ? new Vector3((float)_lwShowcaseTerrainFocusE, 0.0f, (float)-_lwShowcaseTerrainFocusN)
+                : SimBridge.ToGodot(_sim.State.Position)));
         long osmStart = Stopwatch.GetTimestamp();
-        _osm.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-        _forests.SetFocus(_sim.State.Position.X, _sim.State.Position.Y,
-            _sim.State.Position.Z);
-        _structures.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
-        _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _osm.SetFocus(focusE, focusN);
+        _forests.SetFocus(focusE, focusN, focusAlt);
+        _structures.SetFocus(focusE, focusN);
+        _structureDamageFx?.SetFocus(focusE, focusN);
         if (_damHydrologyRenderer is not null)
         {
             Vector3 sunDir = _sun is not null ? _sun.GlobalTransform.Basis.Z.Normalized() : new Vector3(0.4f, 0.7f, -0.5f);

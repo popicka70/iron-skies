@@ -142,19 +142,35 @@ public partial class Main : Node3D
             GroundSurface: groundSurface);
 
         CockpitCameraImpulseSample sample = _cockpitImpulseModel.Step(in input);
-        if (inCockpit && !lockedOrSuppressed && _detonationFx is { LastBlastImpulseAgeSec: < 0.45 } blastFx)
+        if (inCockpit && !lockedOrSuppressed && GameSettings.CockpitCameraShakeEnabled)
         {
-            double fade = 1.0 - blastFx.LastBlastImpulseAgeSec / 0.45;
-            double osc = Math.Sin(blastFx.LastBlastImpulseAgeSec * 52.0);
-            float amp = (float)(0.016 * fade * fade * osc);
-            Vector3 imp = blastFx.LastBlastImpulseLocal;
-            sample = sample with
+            if (_detonationFx is { LastBlastImpulseAgeSec: < 0.45 } blastFx)
             {
-                EyeOffsetRightM = Math.Clamp(sample.EyeOffsetRightM + imp.X * amp, -0.018f, 0.018f),
-                EyeOffsetUpM = Math.Clamp(sample.EyeOffsetUpM + imp.Y * amp, -0.018f, 0.018f),
-                RollOffsetDeg = Math.Clamp(sample.RollOffsetDeg + imp.X * amp * 55.0f, -1.4f, 1.4f),
-                Active = true,
-            };
+                double fade = 1.0 - blastFx.LastBlastImpulseAgeSec / 0.45;
+                double osc = Math.Sin(blastFx.LastBlastImpulseAgeSec * 52.0);
+                float amp = (float)(0.016 * fade * fade * osc);
+                Vector3 imp = blastFx.LastBlastImpulseLocal;
+                sample = sample with
+                {
+                    EyeOffsetRightM = Math.Clamp(sample.EyeOffsetRightM + imp.X * amp, -0.018f, 0.018f),
+                    EyeOffsetUpM = Math.Clamp(sample.EyeOffsetUpM + imp.Y * amp, -0.018f, 0.018f),
+                    RollOffsetDeg = Math.Clamp(sample.RollOffsetDeg + imp.X * amp * 55.0f, -1.4f, 1.4f),
+                    Active = true,
+                };
+            }
+            if (_shockBuffetAgeSec < 0.45 && _shockBuffetStrength01 > 0.01f)
+            {
+                double fade = 1.0 - _shockBuffetAgeSec / 0.45;
+                double osc = Math.Sin(_shockBuffetAgeSec * 58.0);
+                float amp = (float)(0.015 * _shockBuffetStrength01 * fade * fade * osc);
+                sample = sample with
+                {
+                    EyeOffsetRightM = Math.Clamp(sample.EyeOffsetRightM + _shockBuffetImpulseLocal.X * amp, -0.018f, 0.018f),
+                    EyeOffsetUpM = Math.Clamp(sample.EyeOffsetUpM + _shockBuffetImpulseLocal.Y * amp, -0.018f, 0.018f),
+                    RollOffsetDeg = Math.Clamp(sample.RollOffsetDeg + _shockBuffetImpulseLocal.X * amp * 52.0f, -1.4f, 1.4f),
+                    Active = true,
+                };
+            }
         }
         return sample;
     }

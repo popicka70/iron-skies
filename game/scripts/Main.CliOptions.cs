@@ -260,6 +260,7 @@ public partial class Main : Node3D
         _destructionTest = HasUserFlag("--destruction-test");
         _detonationShowcaseDir = ReadUserOption("--detonation-showcase");
         _detonationBench = HasUserFlag("--detonation-bench");
+        _shockwaveSpatialFallback = HasUserFlag("--shockwave-spatial-fallback");
         _bridgeDamTest = HasUserFlag("--bridge-dam-test");
         _visibilityTest = HasUserFlag("--visibility-test");
         _bridgeDamVisualProof = HasUserFlag("--bridge-dam-visual-proof");

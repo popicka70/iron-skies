@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-15
+updated: 2026-12-23
 covers:
   - "tools/mapgen/**"
   - "theatres/**"
@@ -8,6 +8,9 @@ covers:
   - "game/assets/landmarks/**"
   - "game/assets/structures/dams.json"
   - "game/assets/structures/textures/**"
+  - "game/scripts/World/TargetDestructionAnimator*.cs"
+  - "game/scripts/World/StructureStreamer.CollapseHooks.cs"
+  - "game/scripts/World/ForestStreamer.BlastResponse.cs"
   - "docs/structures-playbook.md"
 related_adrs:
   - "0011"
@@ -16,6 +19,7 @@ related_adrs:
   - "0016"
   - "0023"
   - "0025"
+  - "0042"
 related_specs:
   - "0009"
   - "0010"
@@ -26,6 +30,7 @@ related_specs:
   - "0045"
   - "0062"
   - "0066"
+  - "0088"
 ---
 
 # World Structures & Historical Landmarks
@@ -54,6 +59,7 @@ Compact L2 operational guide for continental OSM structures (`0009`/`0010`) and 
 - **Roads sit on `RoadBed` (spec 0070, owner 2026-12-22):** each edge follows the drawn triangles (`DrawnTerrain`), so roads lean with the slope; do not give them the flat `RailBed` section, it would float. `--rail-bed-check` covers roads too: at most 0.1 % may be below the ground. Large `above:` values beside waterways are the mesh's bank cut (`MaxBankShoulder`), not floating roads.
 - **Roads and rails never dip into mapped water (spec 0070):** `DrawnTerrain.Water` lifts lattice corners in water to its surface; unbridged crossings become slabs, and `StructureNetwork.RoadWalls` closes the sides where the bank cut leaves a road standing. `--rail-bed-check` prints `underWater=`. Roads and rails are built on the streaming worker (`BuildRoadsAndRails`), so anything they call must be thread-safe; only bridges are built on the main thread.
 - **Vehicle routes come from the road mesh points (`RoadRoute`, spec 0070):** never invent a line or sample `HeightAt`; edges must join end to end because spacing and scatter use the distance along the whole route.
+- **Zero-rebuild animated target destruction ([ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md), [Spec 0088](../specs/0088-photoreal-explosions-shockwaves-and-animated-destruction.md)):** `TargetDestructionAnimator` (+ `.Buildings.cs`, `.BridgesAndDams.cs`, backed by engine-free `TargetCollapseModel.cs`) and `StructureStreamer.CollapseHooks.cs` replace single-frame ruin pops with pooled GPU collapse proxies, shearing roof slabs, hinged buckling bridge trusses, calving dam monoliths, and material-matched dust curtains (`0` `RigidBody3D`, `0` `.pck` rebuilds). L0/L1 ruin meshes emerge smoothly via `INSTANCE_CUSTOM.zw` (`structure_common.gdshaderinc`); landmarks stay alive until ruin/`*_ruin.glb` finishes loading and swap atomically after animating `collapse_progress` + `blast_origin_local` (`landmark_packed_common.gdshaderinc`); generic cell bridges render in a dedicated per-cell child `BridgeMesh` rebuilt in `< 0.5 ms` without evicting 2 km town cells (`StructureNetwork.Bridges.cs`, `StructureStreamer.SegmentedDestruction.cs`); `ForestStreamer.BlastResponse.cs` drives zero-rebuild GPU `blast_waves[8]` (radial crown whip) and `blast_scars[32]` (crater snapping/defoliation/char) across all tree LODs (`tree_blast_response.gdshaderinc`).
 
 ## Key Entry Points
 

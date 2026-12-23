@@ -387,6 +387,8 @@ public partial class Main : Node3D
             double windToN = -DeterministicMath.Cos(dirRad) * _weatherPreset.SurfaceWindSpeedMs;
             _strategicPlumeRenderer.SetWind(windToE, windToN);
         }
+
+        WireLivingWorldExplosionsAndDestruction();
     }
 
     private void ForwardLivingWorldDetonations()
@@ -560,7 +562,7 @@ public partial class Main : Node3D
                             8.0,
                             WarheadClass.GeneralPurpose,
                             ExplosiveFillerKind.Tnt,
-                            ImpactMediumKind.SoilGrass,
+                            ImpactMediumKind.Air,
                             EventKind: DetonationEventKind.Explosive),
                             isEcef: false);
                     }
@@ -617,6 +619,14 @@ public partial class Main : Node3D
             for (int i = 0; i < detCount; i++)
             {
                 _detonationFx?.EnqueueEvent(in _stratDetScratch[i], isEcef: false);
+            }
+
+            int cascadeCount = _strategicResolver.DrainCascadeRecords(_stratCascadeScratch);
+            for (int i = 0; i < cascadeCount; i++)
+            {
+                ref readonly StrategicCascadeRecord cr = ref _stratCascadeScratch[i];
+                _strategicFacilityKit?.NotifyStrategicCascade(
+                    cr.Kind, cr.Position.X, cr.Position.Y, cr.Position.Z, cr.EquivalentTntKg);
             }
 
             int impCount = _strategicResolver.DrainBlastImpulses(_stratImpulseScratch);
@@ -832,7 +842,7 @@ public partial class Main : Node3D
 
         if (_maritimeVesselRenderer is not null && _vessels.Count > 0)
         {
-            _maritimeVesselRenderer.SyncVessels(_vessels, maritimeAlpha);
+            _maritimeVesselRenderer.SyncVessels(_vessels, maritimeAlpha, visualDt);
         }
 
         // Keep bubble promotion, static rail cuts, AAA, and strategic facilities at 20 Hz.

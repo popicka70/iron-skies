@@ -21,12 +21,14 @@ related_adrs:
   - "0006"
   - "0007"
   - "0030"
+  - "0042"
 related_specs:
   - "0007"
   - "0018"
   - "0026"
   - "0054"
   - "0061"
+  - "0088"
 ---
 
 # Camera, Head Tracking & HUD Policy
@@ -38,7 +40,7 @@ Contracts for external cameras (`Chase`, `Fly-By`, `Target Track`, `Top`), cockp
 - **Camera hotkeys, defaults & online lock:** Both single-player (`Main`) and multiplayer (`MultiplayerMain`) start in `Cockpit` by default (CLI captures opt into Chase with `--camera chase` or `--chase-*`). In single-player, `C` toggles strictly `Cockpit <-> Chase` and direct keys are `F1` Cockpit, `F2` Chase, `F3` Fly-By, `F4` Track (SP), `F5` Top. In online missions (`MultiplayerMain`), external views (`Chase`/`Top`) are disallowed — `C`, `F2`, and `F5` keep the camera inside `Cockpit`.
 - **Fallback crosshair rule:** `HudMessagePolicy.ShouldShowFallbackCrosshair(hudVisible, inCockpit, hasHeroCockpit)` shows the centre yellow `+` label **only** in fallback/legacy cockpit view without a hero 3D gunsight — never in `Chase`, `Fly-By`, `Track`, `Top`, or hero cockpits.
 - **Zero-allocation view math:** `CameraCinemaModel`, `CockpitViewStabilizer`, `CockpitCameraImpulseModel`, and `HeadTrackingModel` run every frame with strictly zero heap allocations.
-- **Cockpit camera shake default OFF:** When `GameSettings.CockpitCameraShakeEnabled == false`, `FleetCockpitLifeModel.StepPilotLife` returns `Zero`, `CockpitCameraImpulseModel.Step` returns `Zero`, and the camera is locked to the airframe (`stabilizeView = false`; no angular lag against the canopy bars).
+- **Cockpit camera shake default OFF:** When `GameSettings.CockpitCameraShakeEnabled == false`, `FleetCockpitLifeModel.StepPilotLife` returns `Zero`, `CockpitCameraImpulseModel.Step` returns `Zero`, and the camera is locked to the airframe (`stabilizeView = false`; no angular lag against the canopy bars). Spec 0088 shock-arrival cockpit jolt polled via `DetonationFxSystem.EvaluateAircraftShockBuffet` in `Main.ExplosionsAndDestruction.cs` and `MultiplayerMain.ExplosionsAndDestruction.cs` is likewise strictly gated on `GameSettings.CockpitCameraShakeEnabled` (`cockpit_camera_shake`, default `false`).
 - **Cockpit tremble with shake OFF is float32, not a shake model (owner report 2026-12-23):** Render coordinates reach 8 km (16 km origin cell) plus the altitude, and the engine's `view * model` leaves 1–2 mm of noise at arm's length: 3–4 px at 4K. `CockpitRigidView.cs` gives every cockpit mesh its own origin and the shaders `cockpit_to_view`; `cockpit_rigid.gdshaderinc` replaces only the translation column. Rules: keep the pilot's `seat` offset relative to the aircraft and never add the aircraft position before `SetCockpitCamera`; both `Main.Camera.cs` and `MultiplayerMain.CameraAndHud.cs` must call it; a new cockpit shader must include the file and set `MODELVIEW_MATRIX[3]` first in `vertex()`. Plain GLB materials are mirrored automatically; an unsupported feature logs a warning. Publish per-frame shader globals as `vec4` rows: a `Projection`/`Transform3D` Variant allocates 112 bytes per call and fails the alloc gate. Measure with `--write-movie` at `--spawn-east 7000 --spawn-north 7000`, A/B with `--no-cockpit-rigid`. The exterior (engine cowl) keeps the engine transform and still moves up to ~1.5 px at the edge of a cell.
 
 ## Owner Feedback & Lessons Learned

@@ -127,6 +127,7 @@ public sealed partial class MultiplayerMain : Node3D
                 _volumetricClouds = volClouds;
             }
         }
+        AttachShockwaveRefractionCompositor(worldEnv);
         AddChild(worldEnv);
 
         var sun = new DirectionalLight3D
@@ -221,6 +222,7 @@ public sealed partial class MultiplayerMain : Node3D
         AddChild(_detonationAudio);
         _detonationAudio.Build();
         _detonationFx.Audio = _detonationAudio;
+        BuildExplosionsAndDestructionSystems();
         _structureDamageFx = new StructureDamageFx
         {
             Name = "StructureDamageFx",

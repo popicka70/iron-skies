@@ -526,6 +526,7 @@ public sealed partial class MultiplayerMain : Node3D
         _structures?.SetDestructionState(_clientDestructionState);
 
         _clientDestructionSync = new DestructionClientSync(_clientDestructionState);
+        BindClientDestructionSyncExplosions(_clientDestructionSync);
         _structures?.SetDestructionSync(_clientDestructionSync);
         _structureDamageFx?.Bind(
             _structures, _clientDestructionState, _clientDestructionSync, _map, _renderOrigin);
@@ -846,15 +847,7 @@ public sealed partial class MultiplayerMain : Node3D
             _storeVisual?.Update(
                 _localSim, _playerVisual.GlobalTransform, _renderOrigin, visualDelta,
                 _storeHud.StationRemaining);
-            if (_detonationFx is not null)
-            {
-                if (_weatherVisual is not null)
-                {
-                    WorldSurfaceWeatherState wxState = _weatherVisual.LatestSurfaceWeather;
-                    _detonationFx.SetWeatherState(in wxState, relHumidity, _weatherPreset?.Name);
-                }
-                _detonationFx.UpdateFx(visualDelta, _renderOrigin, _camera.GlobalPosition);
-            }
+            UpdateExplosionsAndDestructionVisuals(visualDelta, relHumidity);
             _playerSmoke.Update(_localSim.Damage.Smoke, _localSim.Damage.Fire);
             _audio.UpdateFrom(_localSim, _throttle, _cameraMode == CameraMode.Cockpit);
             _detonationAudio?.UpdateListener(
@@ -958,7 +951,7 @@ public sealed partial class MultiplayerMain : Node3D
         _terrain?.SetVolumetricCloudBuffer(null, false);
         _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);
         _aircraftVisibility?.SetVolumetricCloudBuffer(null, false);
-        _detonationFx?.SetVolumetricCloudBuffer(null, false);
+        DisposeExplosionsAndDestructionOnExit();
         _terrain?.SetVolumetricCloudShadowMap(default, force: true);
         _volumetricClouds?.DisposeGpuResources();
         ServerProcessManager.Instance?.Stop();
