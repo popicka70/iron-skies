@@ -1,6 +1,6 @@
 # 0082 — Weather data, cloud types and the shared cloud field
 
-**Status:** in progress (W0 done)
+**Status:** in progress (W0 and the prototype done)
 **Updated:** 2026-12-23
 **Area:** atmosphere, weather, flight-model, net, tools
 
@@ -28,8 +28,11 @@ shadow, rain, AI, flak, physics, client and server all use it.
 
 - `double` and `DeterministicMath` only; no allocation per query; same bits on Linux and Windows.
 - Old JSON files (`version` 1 and 2) load unchanged. `calm` stays bit-identical in physics.
-- Point query at most 1 µs, one line-of-sight test at most 20 µs, measured in Release.
-- Map refresh runs on a worker; main thread at most 0.1 ms per frame.
+- Measured in Release with 64 regions and six layers (limits set by the prototype, step 4): point query
+  at most 1 µs, column at most 3 µs, line of sight up to 15 km at most 15 µs, first question at a new
+  place at most 0.5 ms.
+- Map refresh runs on a worker and uses at most 10 % of one core on average; main thread at most 0.1 ms
+  per frame.
 - The complete weather message stays below 24 KiB and is sent only on joining or on change.
 
 ## Design
@@ -42,14 +45,28 @@ shadow, rain, AI, flak, physics, client and server all use it.
 - **Profile:** optional list of height, temperature, humidity and wind per preset or region. Without it,
   today's formulas apply.
 - **Cloud pattern:** seeded cell noise at about 500 m to 40 km, moved by the wind at the layer's height.
+- **Decisions from the prototype:**
+  - Positions are game grid metres, not latitude and longitude. Only the coarse nodes need degrees; they
+    are rounded to 1e-7°, because `GlobeGeodesy` uses `System.Math`, whose last digit may differ between
+    Windows and Linux.
+  - A node every 8 km and 120 s holds the blended regions. A node depends only on its index, so caching
+    never changes an answer. Each thread has its own cache.
+  - Wind differs between places, so one pattern moved by the wind would be torn apart. Two generations
+    with different seeds, each living 40 minutes, fade into each other. Clouds therefore also form and
+    dissolve.
+  - Pattern values are converted to a normal distribution, so the wanted cover gives the threshold and
+    the fade does not change the cover.
+  - Where regions with different types meet, the two strongest patterns blend. Choosing the nearest one
+    leaves straight seams.
+  - The server uses the values it has packed for the network, so both sides calculate with the same bits.
 - **Storm cells:** position, radius, birth time and life cycle derive from seed, activity and a coarse
   grid square, so nothing has to be sent per cell.
 
 ```csharp
-CloudColumn  CloudFieldModel.SampleColumn(in CloudFieldState s, double lat, double lon, double time);
-double       CloudFieldModel.ExtinctionAt(in CloudFieldState s, Vec3Geo point, double time);
-double       CloudFieldModel.OpticalDepth(in CloudFieldState s, Vec3Geo a, Vec3Geo b, double time);
-int          CloudFieldModel.StormCellsNear(in CloudFieldState s, Vec3Geo p, double radiusKm, Span<StormCell> o);
+int    SampleColumn(double eastM, double northM, double time, Span<CloudColumnLayer> result);
+double ExtinctionAt(Vec3 gridPoint, double time);
+double OpticalDepth(Vec3 a, Vec3 b, double time, double stopAt);
+int    StormCellsNear(Vec3 gridPoint, double radiusM, double time, Span<StormCell> result);
 ```
 
 The names are a proposal; the four questions are the contract.
@@ -68,19 +85,56 @@ The names are a proposal; the four questions are the contract.
 
 **W1, new model**
 
-4. [ ] **Prototype:** cost of the query and of filling 128 km at 250 m on a worker; message size with
+4. [x] **Prototype** (`tools/cloud_field_bench`, results below)**:** cost of the query and of filling 128 km at 250 m on a worker; message size with
    64 regions and six layers. Record the numbers here and adjust the limits before going on.
 5. [ ] Cloud catalogue, loader, validation and mapping from old layers to types.
 6. [ ] Version 3 layers and profile in `WeatherPresetLoader`; update `docs/weather-presets.md`.
-7. [ ] `CloudFieldModel` pattern part with seed and wind at height.
+7. [ ] `CloudFieldModel` pattern part with seed and wind at height, including the rotating pressure
+   systems. Decide how layers of different regions merge when more than six meet; the prototype merges
+   by position in the list. The benchmark then measures this class and the prototype is deleted.
 8. [ ] Storm cells with life cycle and rain area.
 9. [ ] Query tests: agreement between `ExtinctionAt`, `OpticalDepth` and `SampleColumn`; average cover
    within 0.05 of the requested cover over 200 km; no jumps in time.
 10. [ ] Client map cache: two sliding maps, partial refresh, cross-fade between two time steps.
+    Upload in strips (see step 4).
 11. [ ] Network version 2 in a new `WeatherNetProtocol.cs`; clear error for a version mismatch;
     session save and replay store the seed and version.
 12. [ ] Switch AI line of sight, canopy moisture and aircraft sun shading to the new queries; remove
     `CloudSlabLineOfSight` averages and the sine-based shading pattern.
+
+## Prototype results (step 4, 2026-12-23)
+
+Ryzen 7 5800X3D, .NET 10, Release, one thread, worst case: 64 regions with six active layers each.
+Repeat with `dotnet run -c Release --project tools/cloud_field_bench -- --images <dir>`.
+
+| Question | Result |
+| --- | --- |
+| Point query | 0.21 µs |
+| Column, all six layers | 2.5 µs (first limit was 1 µs) |
+| Line of sight, stop at optical depth 3: 5 km / 11 km / 15 km | 2.5 / 2.3 / 4.5 µs |
+| Full line: 5 km / 11 km / 15 km | 4.9 / 10.2 / 13.5 µs |
+| First question at a new place | median 62 µs, worst 0.31 ms |
+| Fill 128 km at 250 m / 512 km at 1 km | 0.63 / 0.69 s on one worker |
+| Memory allocated by queries | 0 |
+| Worst error of the average cover over 200 km | 0.048 (waves), 0.044 (sheet), at most 0.032 for the others |
+| Same after two hours with uneven wind, cover 0.5 | at most 0.035 |
+| Line of sight in 250 m steps against 25 m steps | 0.8 % of answers differ |
+| Message, 64 regions, six layers, 8-level profiles | 56.7 KB as doubles, **22.5 KB** with packed layers (limit 24 KiB) |
+| Message today, shipped map with 14 regions | 3.5 KB |
+
+Meaning:
+
+- The design is fast enough. Filling the near map every 10 s and the far map every 30 s uses about 9 %
+  of one core in this worst case.
+- Heights and new fields must be packed (17 bytes per layer, 10 per profile level). Only about 2 KB stay
+  free, so the encoder must refuse a map that is too large.
+- Uploading today's cloud map (1.3 MB) takes 0.13 ms (median of 41, worst 0.5 ms). Six layers for 512²
+  points are about ten times larger, so they have to be uploaded in strips.
+- Today's cloud map takes 67 ms to fill (200 ms with 64 regions). It did so on the main thread whenever
+  the aircraft had moved 45 km. This now runs on the worker.
+
+Not covered: the rotating pressure systems (all of today's `SampleAt` takes 3.8 µs with them), sources
+for the type values, and a run on Windows.
 
 ## Acceptance and verification
 
@@ -99,15 +153,16 @@ The names are a proposal; the four questions are the contract.
 
 ## Remaining work
 
-- W1, steps 4 to 12.
+- W1, steps 5 to 12.
 - The online client counts time from joining, the server from its start. A player who joins late sees
   drawn clouds and fronts at an earlier time than the server uses. Send the server's time with the
   weather message (step 11).
 - Server flak uses a fixed sun height of 35° and no wind.
-- The cost of the 30 s refresh is not measured yet (worker time and texture upload); do it in step 4.
 
 ## Changelog
 
 - 2026-12-23 — Proposed.
 - 2026-12-23 — W0 done. Bomber gunners also ignored cloud, and enemy pilots' sight depended on the
   graphics setting; both fixed with step 2.
+- 2026-12-23 — Step 4: prototype measured, limits and design adjusted. Moving the drawn cloud map no
+  longer blocks the main thread.

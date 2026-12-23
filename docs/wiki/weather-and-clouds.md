@@ -49,7 +49,8 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 - **More cloud types and living weather (owner, 2026-12-23):** current presets feel few and cloudy weather looks poor; weather must create varied light, shadows and skies, not only raindrops in cloud. Direction: [ADR-0041](../adr/0041-living-weather-and-cloud-light.md) (accepted), specs 0082–0087. Do not add presets or tune cloud colours in the old format as an answer to this feedback.
 - **Known defect (spec 0083):** tall clouds are extruded 2D outlines and look like torn columns.
 - **AI never sees through cloud (owner, 2026-12-23):** every AI observer asks `WeatherCloudLineOfSight` (fighters, gunners, light flak, optical directors, searchlights). Never answer sight from the drawn cloud texture: it depends on the graphics setting. Radar is not affected.
-- **Drawn clouds follow simulation time:** `VolumetricCloudWeatherField` rebuilds on a worker every 30 s. A time refresh must not reset the image history; only a new preset or a moved window does.
+- **Drawn clouds follow simulation time:** `VolumetricCloudWeatherField` rebuilds on a worker every 30 s. A time refresh must not reset the image history; only a new preset or a moved window does. Filling the map takes 67 ms or more, so never fill it on the main thread in flight.
+- **Do not move one cloud pattern with local wind for long:** wind differs between places and tears it apart. Fade between short-lived generations (spec 0082, step 4).
 
 ## Key Entry Points
 
