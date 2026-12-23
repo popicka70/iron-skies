@@ -141,6 +141,7 @@ public sealed class AaaBatteryModel
     private int _cookOffEventCount;
     private int _pendingBurstCursor;
     private DeterministicRandom _rng;
+    private readonly CloudSlabLineOfSight _uniformCloudSight = new();
 
     public AaaBatteryModel(
         ReadOnlySpan<AaaSiteSpec> sites,
@@ -271,6 +272,21 @@ public sealed class AaaBatteryModel
         bool hasStormCell,
         IAaaTerrainLosQuery? terrainLos = null)
     {
+        _uniformCloudSight.UpdateLayers(in low, in mid, in high, hasStormCell);
+        return EvaluateSensors(siteIndex, targetPosition, sunElevationDeg, _uniformCloudSight, terrainLos);
+    }
+
+    /// <summary>
+    /// Evaluates surviving sensors against one target. <paramref name="cloudSight"/> limits the optical
+    /// director and the searchlight; radar sees through cloud. Null means a clear sky.
+    /// </summary>
+    public AaaSensorState EvaluateSensors(
+        int siteIndex,
+        Vec3 targetPosition,
+        double sunElevationDeg,
+        ILineOfSightQuery? cloudSight,
+        IAaaTerrainLosQuery? terrainLos = null)
+    {
         ref readonly RuntimeSite site = ref _sites[siteIndex];
         bool isNight = !double.IsFinite(sunElevationDeg) || sunElevationDeg < DuskSunThresholdDeg;
         bool hasEw = false;
@@ -310,7 +326,7 @@ public sealed class AaaBatteryModel
                 case AaaEquipmentCategory.OpticalDirector:
                     if (!isNight
                         && (terrainLos is null || terrainLos.IsLineClear(u.Position, targetPosition))
-                        && CloudSlabLineOfSight.IsClearSegment(u.Position, disp, in low, in mid, in high, hasStormCell))
+                        && (cloudSight is null || cloudSight.IsClear(u.Position, disp)))
                     {
                         hasOptical = true;
                     }
@@ -318,7 +334,7 @@ public sealed class AaaBatteryModel
                 case AaaEquipmentCategory.Searchlight:
                     if (isNight
                         && (terrainLos is null || terrainLos.IsLineClear(u.Position, targetPosition))
-                        && CloudSlabLineOfSight.IsClearSegment(u.Position, disp, in low, in mid, in high, hasStormCell))
+                        && (cloudSight is null || cloudSight.IsClear(u.Position, disp)))
                     {
                         hasSearchlight = true;
                     }
@@ -344,6 +360,22 @@ public sealed class AaaBatteryModel
         in CloudLayerSpec mid,
         in CloudLayerSpec high,
         bool hasStormCell,
+        Vec3 windVelocity,
+        IAaaTerrainLosQuery? terrainLos = null)
+    {
+        _uniformCloudSight.UpdateLayers(in low, in mid, in high, hasStormCell);
+        Step(dt, targets, sunElevationDeg, _uniformCloudSight, windVelocity, terrainLos);
+    }
+
+    /// <summary>
+    /// Same step with a cloud query that knows the weather at each site, so batteries far apart can
+    /// have different skies. Null means a clear sky.
+    /// </summary>
+    public void Step(
+        double dt,
+        ReadOnlySpan<AaaAircraftTarget> targets,
+        double sunElevationDeg,
+        ILineOfSightQuery? cloudSight,
         Vec3 windVelocity,
         IAaaTerrainLosQuery? terrainLos = null)
     {
@@ -399,7 +431,7 @@ public sealed class AaaBatteryModel
 
             AaaAircraftTarget target = targets[closestTargetIdx];
             AaaSensorState sensor = EvaluateSensors(
-                s, target.Position, sunElevationDeg, in low, in mid, in high, hasStormCell, terrainLos);
+                s, target.Position, sunElevationDeg, cloudSight, terrainLos);
             ewDetected = sensor.HasEarlyWarning;
             site.SectorAlert = ewDetected || sensor.HasFireControlRadar || sensor.HasSearchlightLock;
 
@@ -427,6 +459,13 @@ public sealed class AaaBatteryModel
                 }
 
                 bool isHeavy = u.Spec.Category == AaaEquipmentCategory.HeavyGun;
+                // Light guns are aimed by eye, with or without a radar on the site.
+                if (!isHeavy && cloudSight is not null
+                    && !cloudSight.IsClear(u.Position, target.Position - u.Position))
+                {
+                    continue;
+                }
+
                 AaaInterceptSolution sol = AaaBallisticsSolver.SolveIntercept(
                     u.Position,
                     target.Position,

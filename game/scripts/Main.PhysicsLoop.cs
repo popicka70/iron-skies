@@ -898,11 +898,10 @@ public partial class Main : Node3D
                 if (enemy.LearnedPilot.Perception is not null)
                 {
                     Vec3? sunDir = ResolveEnemySunDirection();
-                    UpdateEnemyCloudLineOfSight(enemy.Sim.State.Position, _sim.State.Position);
                     aiControls = enemy.LearnedPilot.Compute(enemy.Sim, _sim.State, PhysicsDt,
                         enemy.Globe?.GridDirectionTo(_playerTarget.Position),
                         sunDir,
-                        _aiCloudLos);
+                        AiCloudSight());
                 }
                 else
                 {
@@ -913,12 +912,11 @@ public partial class Main : Node3D
             else if (enemy.Pilot.Perception is not null)
             {
                 Vec3? sunDir = ResolveEnemySunDirection();
-                UpdateEnemyCloudLineOfSight(enemy.Sim.State.Position, _sim.State.Position);
                 aiControls = enemy.Pilot.Compute(enemy.Sim.State, _sim.State, PhysicsDt,
                     enemy.Globe?.GridDirectionTo(_playerTarget.Position),
                     enemy.Sim.Telemetry.LoadFactorG,
                     sunDir,
-                    _aiCloudLos);
+                    AiCloudSight());
             }
             else
             {
@@ -1002,6 +1000,10 @@ public partial class Main : Node3D
                 var (target, targetEcef) = NearestEnemyState(wingman);
                 wingControls = wingman.Pilot.Compute(wingman.Sim.State, target, PhysicsDt,
                     wingman.Globe?.GridDirectionTo(targetEcef));
+                // Pursuit without sight is spec 0087 step 7; until then a wingman at least holds fire.
+                if (wingControls.Fire && !AiCloudSight().IsClear(wingman.Sim.State.Position,
+                        wingman.Globe?.GridDirectionTo(targetEcef) ?? target.Position - wingman.Sim.State.Position))
+                    wingControls = wingControls with { Fire = false };
             }
             if (wingControls.Fire && HasFriendlyInLineOfFire(wingman))
                 wingControls = wingControls with { Fire = false };
@@ -1150,27 +1152,12 @@ public partial class Main : Node3D
         return sunEnu.Z > 0.0 ? sunEnu : null;
     }
 
-    private void UpdateEnemyCloudLineOfSight(Vec3 observerPos, Vec3 targetPos)
+    /// <summary>Cloud sight of every AI observer in solo flight, at the current simulation time.</summary>
+    private WeatherCloudLineOfSight AiCloudSight()
     {
-        double midEast = 0.5 * (observerPos.X + targetPos.X);
-        double midNorth = 0.5 * (observerPos.Y + targetPos.Y);
-        if (_volumetricClouds is { Enabled: true }
-            && _volumetricClouds.SampleWeatherFieldAt(
-                midEast, midNorth,
-                out CloudLayerSpec low, out CloudLayerSpec mid, out CloudLayerSpec high, out double stormWeight))
-        {
-            bool hasStorm = stormWeight >= 0.45 || (_weatherVisual?.LatestSample?.HasStormCell ?? false);
-            _aiCloudLos.UpdateLayers(in low, in mid, in high, hasStorm);
-            return;
-        }
-
-        if (_weatherVisual?.LatestSample is { } wxSample)
-        {
-            _aiCloudLos.UpdateLayers(wxSample.LowCloud, wxSample.MidCloud, wxSample.HighCloud, wxSample.HasStormCell);
-            return;
-        }
-
-        _aiCloudLos.UpdateLayers(default, default, default, false);
+        _aiCloudSight ??= new WeatherCloudLineOfSight((double east, double north, out double lat, out double lon) =>
+            WeatherPresetDiscovery.LocalToGeodetic(_heightmap.Meta.Origin, east, north, out lat, out lon));
+        _aiCloudSight.SetWeather(_weatherPreset, _tick * PhysicsDt);
+        return _aiCloudSight;
     }
-
 }

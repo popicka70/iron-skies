@@ -533,7 +533,6 @@ public partial class Main : Node3D
             double sunElevDeg = _sun is not null
                 ? DeterministicMath.Asin(DeterministicMath.Clamp(_sun.GlobalTransform.Basis.Z.Y, -1.0, 1.0)) * (180.0 / System.Math.PI)
                 : 35.0;
-            var clearLayer = new CloudLayerSpec(1500.0, 2200.0, 0.0);
             double windMs = _weatherPreset?.SurfaceWindSpeedMs ?? 0.0;
             double windDirRad = (_weatherPreset?.SurfaceWindDirectionDeg ?? 0.0) * DeterministicMath.DegToRad;
             var windVec = new Vec3(-DeterministicMath.Sin(windDirRad) * windMs, -DeterministicMath.Cos(windDirRad) * windMs, 0.0);
@@ -542,10 +541,7 @@ public partial class Main : Node3D
                 stepDt,
                 _aaaTargetsScratch.AsSpan(0, targetCount),
                 sunElevDeg,
-                in clearLayer,
-                in clearLayer,
-                in clearLayer,
-                hasStormCell: false,
+                AiCloudSight(),
                 windVec);
 
             int fireCount = _aaaModel.DrainFireEvents(_aaaFireScratch);
