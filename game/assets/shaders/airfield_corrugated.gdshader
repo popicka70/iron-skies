@@ -2,6 +2,7 @@
 // Protected project-original shader (ADR-0015). Zero external textures.
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 uniform vec3 base_tint = vec3(0.115, 0.130, 0.102);
 uniform float base_roughness = 0.74;
@@ -82,4 +83,5 @@ void fragment() {
     ROUGHNESS = clamp(base_roughness + rust_n * 0.14 - flute * 0.04 * flute_aa, 0.35, 0.96);
     METALLIC = clamp(base_metallic * (1.0 - rust_n * 0.45), 0.0, 0.70);
     SPECULAR = mix(0.24, 0.50, METALLIC);
+    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

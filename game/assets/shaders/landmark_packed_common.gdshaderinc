@@ -1,3 +1,4 @@
+#include "atmosphere.gdshaderinc"
 // Packed authored landmark shader body (Spec 0029 Step 3 + Spec 0088 Phase 3 collapse).
 // Protected project-original shader include (ADR-0015).
 //
@@ -150,4 +151,5 @@ void fragment() {
 	if (dot(blast_emiss, blast_emiss) > 1e-7) {
 		EMISSION = blast_emiss;
 	}
+	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

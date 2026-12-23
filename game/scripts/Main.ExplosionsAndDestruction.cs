@@ -316,7 +316,7 @@ public partial class Main : Node3D
     private void SyncExplosionsAndDestructionEnvironment()
     {
         SkyAtmosphereState atmo = SkyAtmosphereModel.Current;
-        DirectionalLight3D? activeLight = atmo.SunElevationDegrees < 0.0f && _moon is { Visible: true }
+        DirectionalLight3D? activeLight = !SkyAtmosphereApplier.SunIsMainLight(in atmo) && _moon is { Visible: true }
             ? _moon
             : _sun;
         Vector3 sunDir = activeLight is not null

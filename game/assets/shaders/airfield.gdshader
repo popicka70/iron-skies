@@ -19,6 +19,7 @@
 //   COLOR.b = shoulder blend (1.0 runway + inner verge, 0.0 at outer terrain skirt)
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 uniform int surface_type = 3;
 uniform float runway_length = 1200.0;
@@ -997,4 +998,5 @@ void fragment() {
     if (dot(wx_emission, wx_emission) > 1e-8) {
         EMISSION = wx_emission;
     }
+    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

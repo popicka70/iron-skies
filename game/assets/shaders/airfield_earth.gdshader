@@ -6,6 +6,7 @@
 // authentic grassed earthworks rather than flat dark blocks.
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 uniform float sod_coverage = 1.0;
 
@@ -80,4 +81,5 @@ void fragment() {
     ROUGHNESS = clamp(0.95 - sod_mask * 0.03 + (fine - 0.5) * 0.06 * fine_lod, 0.86, 0.99);
     METALLIC = 0.0;
     SPECULAR = 0.08;
+    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

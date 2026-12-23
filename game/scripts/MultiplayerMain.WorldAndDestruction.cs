@@ -84,6 +84,9 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _sunElevationDeg = sunElevation;
+        PhysicalAtmosphere.Start(legacy: HasFlag("--legacy-light"));
+        atmosphere = PhysicalAtmosphere.Begin(
+            in atmosphere, SkyAtmosphereApplier.SunDirectionOr(sunDir, lightPitch), moonDir);
         Color skyTop = SkyAtmosphereApplier.ToColor(atmosphere.SkyTopColor);
         Color skyHorizon = SkyAtmosphereApplier.ToColor(atmosphere.SkyHorizonColor);
         Material skyMaterial = SkyAtmosphereApplier.CreateSkyMaterial(atmosphere, _globe);

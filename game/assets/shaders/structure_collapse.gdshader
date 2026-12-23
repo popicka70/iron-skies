@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 // Spec 0088 Phase 3: GPU-instanced animated collapse proxy shader for breaking buildings,
 // landmarks, shearing roof slabs, hinged bridge spans, dam monolith blocks, and strategic
@@ -254,4 +255,5 @@ void fragment() {
 	if (dot(emiss, emiss) > 1e-7) {
 		EMISSION = emiss;
 	}
+	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

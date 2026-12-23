@@ -18,8 +18,8 @@ public readonly record struct Rgb(float R, float G, float B)
 
 /// <summary>
 /// Elevation-coupled sky, sun, fog, ground-bounce and cloud lighting parameters.
-/// For solar elevations &gt;= 24 deg (including default 42 deg midday), every value matches
-/// the pre-existing baseline bit-for-bit so midday captures remain unchanged.
+/// Colours and energies come from <see cref="PhysicalAtmosphere"/> when <see cref="Physical"/> is set
+/// (spec 0075). The hand-picked values below serve <c>--legacy-light</c>, the gallery and tests.
 /// </summary>
 public readonly record struct SkyAtmosphereState(
     float SunElevationDegrees,
@@ -43,7 +43,8 @@ public readonly record struct SkyAtmosphereState(
     float LightningFlash = 0.0f,
     float MoonElevationDegrees = -24.0f,
     float MoonIllumination = 0.0f,
-    float MoonGlowStrength = 0.0f);
+    float MoonGlowStrength = 0.0f,
+    bool Physical = false);
 
 /// <summary>
 /// Pure, deterministic atmospheric scattering curve coupling solar elevation to sky
@@ -579,6 +580,11 @@ public static class SkyAtmosphereModel
     /// </summary>
     public static float ComputeAmbientLightEnergy(in SkyAtmosphereState state)
     {
+        if (state.Physical)
+        {
+            return 1.0f; // the sky's own light, neither strengthened nor tinted
+        }
+
         float dayFill = 1.36f - 0.24f * Math.Clamp(state.OvercastFactor, 0.0f, 1.0f);
         float night = Math.Clamp(state.NightFactor, 0.0f, 1.0f);
         return dayFill + (1.00f - dayFill) * night;

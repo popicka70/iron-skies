@@ -438,7 +438,7 @@ public sealed partial class Airfield : Node3D
         {
             _lastWeatherAtmoRevision = atmoRev;
             nightFactor = AirfieldNightLightingModel.ComputeNightFactor(atm.SunElevationDegrees);
-            (float lx, float ly, float lz) = atm.SunElevationDegrees < 0.0f && atm.MoonElevationDegrees > 0.0f
+            (float lx, float ly, float lz) = !SkyAtmosphereApplier.SunIsMainLight(in atm) && atm.MoonElevationDegrees > 0.0f
                 ? SkyAtmosphereModel.CurrentMoonDirection
                 : SkyAtmosphereModel.CurrentSunDirection;
             lightDir = new Vector3(lx, ly, lz);

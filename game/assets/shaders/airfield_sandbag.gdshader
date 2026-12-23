@@ -7,6 +7,7 @@
 // (no harsh masonry mortar lines), per-bag burlap colour variation, and coarse jute weave.
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 float hash11(float p) {
     p = fract(p * 0.1031);
@@ -123,4 +124,5 @@ void fragment() {
     METALLIC = 0.0;
     SPECULAR = 0.09;
     AO = mix(0.65, 1.0, crevice_ao);
+    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

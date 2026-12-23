@@ -68,6 +68,16 @@ public sealed partial class VolumetricCloudsCompositorEffect
         // The sun shining onto cloud crowns is never attenuated by the clouds themselves;
         // internal cloud self-shadowing (tau_sun) dims the undersides physically.
         SkyAtmosphereState clearSolar = SkyAtmosphereModel.Evaluate(state.Atmosphere.SunElevationDegrees);
+        if (state.Atmosphere.Physical)
+        {
+            LinearRgb sun = state.SunAtClouds;
+            clearSolar = clearSolar with
+            {
+                DirectionalLightEnergy = (float)sun.Max,
+                DirectionalLightColor = PhysicalAtmosphere.ToSrgb(sun * (1.0 / Math.Max(sun.Max, 1.0e-9))),
+            };
+        }
+
         f[o++] = state.SunDirection.X;
         f[o++] = state.SunDirection.Y;
         f[o++] = state.SunDirection.Z;
@@ -165,11 +175,11 @@ public sealed partial class VolumetricCloudsCompositorEffect
         f[o++] = lowSize.X;
         f[o++] = lowSize.Y;
 
-        // fog_params
-        f[o++] = state.FogBeginMeters;
-        f[o++] = state.FogEndMeters;
-        f[o++] = state.FogDensity;
-        f[o++] = state.FogAerialPerspective;
+        // fog_params (x: distance of the last haze column, y: share of gas light with a phase)
+        f[o++] = (float)AtmosphereFrame.AirMaxM;
+        f[o++] = PhysicalAtmosphere.GasPhaseShare;
+        f[o++] = 0.0f;
+        f[o++] = 0.0f;
 
         // frame_and_quality (ivec4)
         iv[o++] = _frameIndex;

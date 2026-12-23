@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-24
 covers:
   - "game/assets/shaders/**"
   - "game/scripts/World/Structure*.cs"
@@ -50,6 +50,7 @@ related_specs:
   - "0053"
   - "0057"
   - "0074"
+  - "0075"
   - "0088"
   - "0089"
 ---
@@ -62,6 +63,8 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
 
 - **Zero per-frame LOH or scene-graph hitches:** Streamed structures, forests, landmarks, waterways, terrain chunks, and obstacle prewarm work run asynchronously off the main thread; pool scratch lists and decompression/sample buffers (`ArrayPool<byte>` / `ConcurrentBag<short[]>` / value structs), compact multi-million-entry structure catalogs into reference-free flat arrays (`CompactStructureCatalog`), build large polygon `PolygonEdgeIndex` lazily with `8 B` `short` edges, run `GC.Collect(2, ...)` in `Main.CompactHeapForFlight()` *after* all spawn streamers finish, and hold `GCLatencyMode.SustainedLowLatency` during flight.
 - **Zero idle uniform/cubemap churn:** Dirty-check `WeatherVisualController`, `SkyAtmosphereApplier`, `ProceduralSkyMaterial`, and `TerrainWorld` cached `StringName` uniforms; only update daytime `time_sec` on `sky_atmosphere.gdshader` at night/aurora so Godot Forward+ never re-bakes sky cubemaps per frame.
+- **One atmosphere for sun, sky, haze and exposure ([spec 0075](../specs/0075-physical-atmosphere-and-exposure.md)):** `AtmosphereModel` calculates, `PhysicalAtmosphere` uploads, `atmosphere.gdshaderinc` applies. Never pick a light, fog or ambient colour by hand; change air, clouds or the model. New world shaders include the file and end with `FOG = atmo_fog(...)`; a shader that writes `FOG` ignores environment and volumetric fog. Glowing objects keep constant strength: exposure is already in the natural light. `--legacy-light` shows the old picture for one release.
+- **Which light casts shadows:** ask `SkyAtmosphereApplier.SunIsMainLight`, not the sun's height. High up the sun shines after it has set on the ground.
 - **4K UHD `High` GPU budget:** `GraphicsQualityApplier.IsUhdHighViewport` (`>= 4.5M` px on `High`) switches `Automatic` AA from MSAA to FXAA (`-1.71 ms` measured against MSAA 2×), disables SSAO (`-2.30 ms`), and caps directional soft shadow filtering to `SoftMedium` (`-0.11 ms`) while preserving full 4K shadow maps (`4096 px`), clouds, forests, structures, and alpine rock shading. Volumetric clouds discard clear pixels in composite (`volumetric_clouds_composite.glsl`) and throttle Pass 2b `512×512` shadow dispatches to `>= 0.12 s`/change; `terrain_common.gdshaderinc` culls ground-detail normal taps past `1.8 km` and raises triplanar rock axis cutoffs to `0.08`.
 - **Early-Z opaque rendering:** Opaque buildings/L2 blocks must use opaque shaders (`structure_block_opaque.gdshader` — zero `ALPHA_SCISSOR` / `discard` on opaque geometry) with canonical clockwise `cull_back` winding and `GIMode.Disabled` across world meshes. Never enable SDFGI on the `High` quality preset.
 - **Bounded material count:** Consolidated landmark/building packs prewarm a small shared `ShaderMaterial` set cleanly at startup instead of compiling pipeline variants mid-flight.

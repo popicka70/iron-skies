@@ -1,3 +1,4 @@
+#include "atmosphere.gdshaderinc"
 uniform float detail_distance = 450.0;
 instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
 uniform sampler2DArray net_albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -207,4 +208,5 @@ void fragment() {
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
 	SPECULAR = net_spec * (1.0 - cs_w * 0.65);
+	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

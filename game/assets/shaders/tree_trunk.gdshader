@@ -3,6 +3,7 @@
 // trunks sway and fade cleanly with crowns.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
+#include "atmosphere.gdshaderinc"
 
 uniform vec2 wind_dir = vec2(0.0, 0.0);
 uniform float wind_strength = 0.085;
@@ -118,4 +119,5 @@ void fragment() {
     }
     ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : col;
     ROUGHNESS = 0.96;
+    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

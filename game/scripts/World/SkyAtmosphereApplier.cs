@@ -1,4 +1,5 @@
 using Godot;
+using IronSkies.FlightModel.Atmosphere;
 
 namespace IronSkies.Game.World;
 
@@ -81,8 +82,73 @@ public static class SkyAtmosphereApplier
         && state.OvercastFactor <= 0.001f
         && state.LightningFlash <= 0.001f;
 
+    private static readonly StringName ParamSunDiscLight = new("sun_disc_light");
+    private static readonly StringName ParamRefresh = new("refresh");
+    private static Shader? _physicalSkyShader;
+    private static ShaderMaterial? _physicalSky;
+    private static LinearRgb _skyLitGround;
+    private static LinearRgb _skyLitZenith;
+    private static Vector4 _skyLitCeiling;
+    private static float _skyLitFlash;
+    private static float _refresh;
+
+    /// <summary>
+    /// Material of the calculated sky. The renderer builds the sky's light on the scene again whenever a
+    /// parameter changes, so parameters are written only after a visible change (1.5 %).
+    /// </summary>
+    private static ShaderMaterial ApplyPhysicalSky(Material? existing, in SkyAtmosphereState state)
+    {
+        _physicalSkyShader ??= GD.Load<Shader>("res://assets/shaders/sky_physical.gdshader");
+        bool created = existing is not ShaderMaterial old || old.Shader != _physicalSkyShader;
+        ShaderMaterial mat = created ? new ShaderMaterial { Shader = _physicalSkyShader } : (ShaderMaterial)existing!;
+        RenderingServer.GlobalShaderParameterSet(ParamAtmoTime, SkyAtmosphereModel.CurrentSimTimeSec);
+
+        AtmosphereFrame f = PhysicalAtmosphere.Shown;
+        Vector4 ceiling = PhysicalAtmosphere.Ceiling;
+        if (!created && ReferenceEquals(_physicalSky, mat)
+            && Near(_skyLitGround, f.SkyLight + f.Ground) && Near(_skyLitZenith, f.Zenith)
+            && Mathf.Abs(ceiling.W - _skyLitCeiling.W) < 0.01f
+            && Mathf.Abs(ceiling.Y - _skyLitCeiling.Y) < 0.015f * Mathf.Max(ceiling.Y, 0.001f)
+            && Mathf.Abs(state.LightningFlash - _skyLitFlash) < 0.01f)
+        {
+            return mat;
+        }
+
+        _physicalSky = mat;
+        _skyLitGround = f.SkyLight + f.Ground;
+        _skyLitZenith = f.Zenith;
+        _skyLitCeiling = ceiling;
+        _skyLitFlash = state.LightningFlash;
+        (float mx, float my, float mz) = SkyAtmosphereModel.CurrentMoonDirection;
+        (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+        mat.SetShaderParameter(ParamSunDir, new Vector3(sx, sy, sz));
+        mat.SetShaderParameter(ParamMoonDir, new Vector3(mx, my, mz));
+        mat.SetShaderParameter(ParamMoonIllumination, SkyAtmosphereModel.CurrentMoonIllumination);
+        mat.SetShaderParameter(ParamNightWeight, state.NightFactor);
+        mat.SetShaderParameter(ParamLightningFlash, state.LightningFlash);
+        mat.SetShaderParameter(ParamSunDiscLight, new Vector3((float)f.Sun.R, (float)f.Sun.G, (float)f.Sun.B));
+        _refresh = _refresh > 1000.0f ? 0.0f : _refresh + 1.0f;
+        mat.SetShaderParameter(ParamRefresh, _refresh);
+        if (created)
+        {
+            ApplyAuroraParameters(mat, AuroraSkyModel.Current, force: true);
+        }
+
+        return mat;
+    }
+
+    private static readonly StringName ParamAtmoTime = new("atmo_time");
+
+    private static bool Near(LinearRgb a, LinearRgb b) =>
+        System.Math.Abs(a.Luminance - b.Luminance) <= 0.015 * System.Math.Max(b.Luminance, 1.0e-6);
+
     public static Material CreateSkyMaterial(SkyAtmosphereState state, bool globe)
     {
+        if (state.Physical)
+        {
+            return ApplyPhysicalSky(null, in state);
+        }
+
         if (UsesProceduralMiddaySky(state))
         {
             Color skyTop = ToColor(state.SkyTopColor);
@@ -119,6 +185,11 @@ public static class SkyAtmosphereApplier
         SkyAtmosphereState state,
         bool globe)
     {
+        if (state.Physical)
+        {
+            return ApplyPhysicalSky(existing, in state);
+        }
+
         if (UsesProceduralMiddaySky(state))
         {
             if (existing is ProceduralSkyMaterial proc)
@@ -394,6 +465,18 @@ public static class SkyAtmosphereApplier
         return new Basis(xAxis, yAxis, zAxis);
     }
 
+    /// <summary><paramref name="direction"/>, or without one the compass angle of a scene with only a sun height.</summary>
+    public static Vector3 SunDirectionOr(Vector3 direction, float elevationDeg) =>
+        direction.LengthSquared() > 1e-8f
+            ? direction
+            : Basis.FromEuler(new Vector3(Mathf.DegToRad(-elevationDeg), Mathf.DegToRad(-35.0f), 0.0f)).Z;
+
+    /// <summary>
+    /// True while the sun lights the scene. High up it does so after it has set on the ground.
+    /// </summary>
+    public static bool SunIsMainLight(in SkyAtmosphereState state) =>
+        state.Physical ? PhysicalAtmosphere.SunIsMainLight : state.SunElevationDegrees >= 0.0f;
+
     /// <summary>
     /// Updates the primary solar <see cref="DirectionalLight3D"/> and companion lunar
     /// <see cref="DirectionalLight3D"/> so daytime scenes strictly keep one directional
@@ -408,7 +491,7 @@ public static class SkyAtmosphereApplier
         bool useExactSunDirection,
         bool useExactMoonDirection)
     {
-        bool nightMode = state.SunElevationDegrees < 0.0f;
+        bool nightMode = !SunIsMainLight(in state);
         if (!nightMode)
         {
             if (sun is not null)
@@ -455,6 +538,11 @@ public static class SkyAtmosphereApplier
                     moon.Basis = BasisToward(moonDir);
                     float horizonFade = System.Math.Clamp((state.MoonElevationDegrees - 0.5f) / 6.0f, 0.0f, 1.0f);
                     float phaseScale = 0.22f + 0.78f * System.Math.Clamp(state.MoonIllumination, 0.0f, 1.0f);
+                    if (state.Physical)
+                    {
+                        horizonFade = phaseScale = 1.0f; // already in the calculated moonlight
+                    }
+
                     moon.Visible = true;
                     moon.ShadowEnabled = state.MoonElevationDegrees >= 3.0f;
                     moon.LightColor = ToColor(state.DirectionalLightColor);

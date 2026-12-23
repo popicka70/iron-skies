@@ -563,29 +563,11 @@ public sealed partial class TerrainWorld : Node3D
         && MathF.Abs(a.B - b.B) < 1e-4f
         && MathF.Abs(a.A - b.A) < 1e-4f;
 
-    /// <summary>Synchronizes live depth-fog uniforms on the curved sea shader with <see cref="ViewRangeController"/>.</summary>
-    public void SetSeaFogParameters(
-        double fogBeginMeters,
-        double fogEndMeters,
-        float fogCurve,
-        double fogDensity,
-        float fogSkyAffect,
-        float fogAerialPerspective)
+    /// <summary>Share of fog colour in the far sea's horizon; used by the older light only.</summary>
+    public void SetFogSkyAffect(float fogSkyAffect)
     {
-        _fogBegin = (float)fogBeginMeters;
-        _fogEnd = (float)fogEndMeters;
-        _fogCurve = fogCurve;
-        _fogDensity = (float)fogDensity;
         _fogSkyAffect = Globe?.ShowHorizon == true ? 0.0f : fogSkyAffect;
-        _fogAerialPerspective = fogAerialPerspective;
-        if (_seaMaterial is not null)
-        {
-            ApplySeaFogUniforms(_seaMaterial);
-        }
-        if (_riverMaterial is not null)
-        {
-            ApplySeaFogUniforms(_riverMaterial);
-        }
+        _seaMaterial?.SetShaderParameter(ParamFogSkyAffect, _fogSkyAffect);
     }
 
     /// <summary>
@@ -642,16 +624,6 @@ public sealed partial class TerrainWorld : Node3D
         }
     }
 
-    private void ApplySeaFogUniforms(ShaderMaterial material)
-    {
-        material.SetShaderParameter(ParamFogBegin, _fogBegin);
-        material.SetShaderParameter(ParamFogEnd, _fogEnd);
-        material.SetShaderParameter(ParamFogCurve, _fogCurve);
-        material.SetShaderParameter(ParamFogDensity, _fogDensity);
-        material.SetShaderParameter(ParamFogSkyAffect, _fogSkyAffect);
-        material.SetShaderParameter(ParamFogAerialPerspective, _fogAerialPerspective);
-    }
-
     private void ApplyWaterLighting(ShaderMaterial material)
     {
         material.SetShaderParameter(ParamSunDirection, _sunDirection);
@@ -659,18 +631,15 @@ public sealed partial class TerrainWorld : Node3D
         material.SetShaderParameter(ParamSunEnergy, _sunEnergy);
         material.SetShaderParameter(ParamSkyTop, _skyTop);
         material.SetShaderParameter(ParamSkyHorizon, _skyHorizon);
-        if (material == _seaMaterial || material == _riverMaterial)
+        if (material == _seaMaterial)
         {
             material.SetShaderParameter(ParamSkySolarHorizon, _skySolarHorizon);
             material.SetShaderParameter(ParamSkyAntiSolarHorizon, _skyAntiSolarHorizon);
             material.SetShaderParameter(ParamFogLightColor, _fogLightColor);
             material.SetShaderParameter(ParamLowSunWeight, _lowSunWeight);
             material.SetShaderParameter(ParamOvercastWeight, _overcastWeight);
-            if (material == _seaMaterial)
-            {
-                material.SetShaderParameter(ParamGlobeOuterM, (float)_outerViewMeters);
-            }
-            ApplySeaFogUniforms(material);
+            material.SetShaderParameter(ParamFogSkyAffect, _fogSkyAffect);
+            material.SetShaderParameter(ParamGlobeOuterM, (float)_outerViewMeters);
         }
     }
 
