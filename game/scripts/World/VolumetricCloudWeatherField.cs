@@ -21,19 +21,62 @@ internal sealed class VolumetricCloudWeatherField
     private const int CoarseGridSize = 128;
     private const double RecenterThresholdMeters = 45_000.0;
 
-    private readonly Half[] _tex0Half = new Half[TextureSize * TextureSize * 4];
-    private readonly Half[] _tex1Half = new Half[TextureSize * TextureSize * 4];
-    private readonly byte[] _tex0Bytes = new byte[TextureSize * TextureSize * 4 * 2];
-    private readonly byte[] _tex1Bytes = new byte[TextureSize * TextureSize * 4 * 2];
-    private readonly byte[] _tex2Bytes = new byte[TextureSize * TextureSize * 4];
+    // Regional maps turn slowly (SynopticFieldModel.AngularDriftRadPerSec: about 0.5 km per minute
+    // 500 km from a low), so one rebuild per interval stays far below one 3 km coarse cell.
+    internal const double RefreshIntervalSeconds = 30.0;
 
-    // Coarse 128x128 scratch buffers (zero steady-state allocations).
-    // _coarse2 stores (lowType, midType, highType, cosFlow) and _coarse2Sin stores sinFlow
-    // so bilinear upsampling interpolates wind/shear flow angle circularly with zero wrap seam.
-    private readonly float[] _coarse0 = new float[CoarseGridSize * CoarseGridSize * 4];
-    private readonly float[] _coarse1 = new float[CoarseGridSize * CoarseGridSize * 4];
-    private readonly float[] _coarse2 = new float[CoarseGridSize * CoarseGridSize * 4];
-    private readonly float[] _coarse2Sin = new float[CoarseGridSize * CoarseGridSize];
+    // The published buffers are read by the renderer and by SampleAt; the other set is filled by a
+    // worker. All members except the worker's own back buffer are guarded by the caller's lock.
+    private Buffers _front = new();
+    private Buffers _back = new();
+    private readonly System.Threading.WaitCallback _refreshWork;
+    private BuildRequest _request;
+    private int _refreshState; // RefreshIdle, RefreshRunning, RefreshReady or RefreshFailed
+    private int _generation;
+    private double _sampledSimTimeSec;
+
+    private const int RefreshIdle = 0;
+    private const int RefreshRunning = 1;
+    private const int RefreshReady = 2;
+    private const int RefreshFailed = 3;
+
+    private readonly record struct BuildRequest(
+        WeatherPreset Preset, TerrainOrigin Origin, double CenterEastM, double CenterNorthM,
+        double SimTimeSec, int Generation);
+
+    private sealed class Buffers
+    {
+        public readonly Half[] Tex0Half = new Half[TextureSize * TextureSize * 4];
+        public readonly Half[] Tex1Half = new Half[TextureSize * TextureSize * 4];
+        public readonly byte[] Tex0Bytes = new byte[TextureSize * TextureSize * 4 * 2];
+        public readonly byte[] Tex1Bytes = new byte[TextureSize * TextureSize * 4 * 2];
+        public readonly byte[] Tex2Bytes = new byte[TextureSize * TextureSize * 4];
+
+        // Coarse 128x128 scratch buffers (zero steady-state allocations).
+        // Coarse2 stores (lowType, midType, highType, cosFlow) and Coarse2Sin stores sinFlow
+        // so bilinear upsampling interpolates wind/shear flow angle circularly with zero wrap seam.
+        public readonly float[] Coarse0 = new float[CoarseGridSize * CoarseGridSize * 4];
+        public readonly float[] Coarse1 = new float[CoarseGridSize * CoarseGridSize * 4];
+        public readonly float[] Coarse2 = new float[CoarseGridSize * CoarseGridSize * 4];
+        public readonly float[] Coarse2Sin = new float[CoarseGridSize * CoarseGridSize];
+        public float MaxCoverage;
+        public float GlobalMinBaseMslM = 1_000.0f;
+        public float GlobalMaxTopMslM = 4_000.0f;
+
+        public void CopyHalfsToBytes()
+        {
+            MemoryMarshal.AsBytes(Tex0Half.AsSpan()).CopyTo(Tex0Bytes.AsSpan());
+            MemoryMarshal.AsBytes(Tex1Half.AsSpan()).CopyTo(Tex1Bytes.AsSpan());
+        }
+    }
+
+    private readonly Action<string> _reportError;
+
+    public VolumetricCloudWeatherField(Action<string> reportError)
+    {
+        _reportError = reportError;
+        _refreshWork = RunRefresh;
+    }
 
     private WeatherPreset? _preset;
     private double _originEasting;
@@ -50,15 +93,15 @@ internal sealed class VolumetricCloudWeatherField
 
     public double CenterEastM => _centerEastM;
     public double CenterNorthM => _centerNorthM;
-    public float MaxCoverage { get; private set; }
-    public float GlobalMinBaseMslM { get; private set; } = 1_000.0f;
-    public float GlobalMaxTopMslM { get; private set; } = 4_000.0f;
+    public float MaxCoverage => _front.MaxCoverage;
+    public float GlobalMinBaseMslM => _front.GlobalMinBaseMslM;
+    public float GlobalMaxTopMslM => _front.GlobalMaxTopMslM;
     public bool HasActiveClouds => MaxCoverage > (float)VolumetricCloudModel.MinActiveCoverage;
     public bool IsDirty => _dirty;
 
-    public byte[] Tex0Bytes => _tex0Bytes;
-    public byte[] Tex1Bytes => _tex1Bytes;
-    public byte[] Tex2Bytes => _tex2Bytes;
+    public byte[] Tex0Bytes => _front.Tex0Bytes;
+    public byte[] Tex1Bytes => _front.Tex1Bytes;
+    public byte[] Tex2Bytes => _front.Tex2Bytes;
 
     public void ClearDirty() => _dirty = false;
 
@@ -112,15 +155,15 @@ internal sealed class VolumetricCloudWeatherField
         int i01 = (y1 * CoarseGridSize + x0) * 4;
         int i11 = (y1 * CoarseGridSize + x1) * 4;
 
-        float lowCov = Bilerp(_coarse0, i00, i10, i01, i11, 0, tx, ty);
-        float lowBase = Bilerp(_coarse0, i00, i10, i01, i11, 1, tx, ty);
-        float lowTop = Bilerp(_coarse0, i00, i10, i01, i11, 2, tx, ty);
-        float stormW = Bilerp(_coarse0, i00, i10, i01, i11, 3, tx, ty);
+        float lowCov = Bilerp(_front.Coarse0, i00, i10, i01, i11, 0, tx, ty);
+        float lowBase = Bilerp(_front.Coarse0, i00, i10, i01, i11, 1, tx, ty);
+        float lowTop = Bilerp(_front.Coarse0, i00, i10, i01, i11, 2, tx, ty);
+        float stormW = Bilerp(_front.Coarse0, i00, i10, i01, i11, 3, tx, ty);
 
-        float midCov = Bilerp(_coarse1, i00, i10, i01, i11, 0, tx, ty);
-        float midBase = Bilerp(_coarse1, i00, i10, i01, i11, 1, tx, ty);
-        float midTop = Bilerp(_coarse1, i00, i10, i01, i11, 2, tx, ty);
-        float highCov = Bilerp(_coarse1, i00, i10, i01, i11, 3, tx, ty);
+        float midCov = Bilerp(_front.Coarse1, i00, i10, i01, i11, 0, tx, ty);
+        float midBase = Bilerp(_front.Coarse1, i00, i10, i01, i11, 1, tx, ty);
+        float midTop = Bilerp(_front.Coarse1, i00, i10, i01, i11, 2, tx, ty);
+        float highCov = Bilerp(_front.Coarse1, i00, i10, i01, i11, 3, tx, ty);
 
         bool isStorm = stormW >= 0.45f;
         lowCloud = lowCov > VolumetricCloudModel.MinActiveCoverage
@@ -152,7 +195,8 @@ internal sealed class VolumetricCloudWeatherField
         WeatherPreset? preset,
         TerrainOrigin origin,
         double camAbsEastM,
-        double camAbsNorthM)
+        double camAbsNorthM,
+        double simTimeSec)
     {
         if (preset is null)
         {
@@ -181,9 +225,12 @@ internal sealed class VolumetricCloudWeatherField
 
         if (_hasSampled && !presetChanged && !movedFar)
         {
+            RefreshForTime(preset, origin, simTimeSec);
             return false;
         }
 
+        _generation++; // drop a refresh that is still running for the old map or window
+        _sampledSimTimeSec = simTimeSec;
         _preset = preset;
         _originEasting = origin.Easting;
         _originNorthing = origin.Northing;
@@ -197,26 +244,86 @@ internal sealed class VolumetricCloudWeatherField
         }
         else
         {
-            FillRegional(preset, origin);
+            _isUniform = false;
+            FillRegional(_front, new BuildRequest(
+                preset, origin, _centerEastM, _centerNorthM, simTimeSec, _generation));
+            _dirty = true;
         }
 
         return true;
     }
 
+    /// <summary>
+    /// Publishes a finished background rebuild and starts the next one when the drawn clouds are
+    /// older than <see cref="RefreshIntervalSeconds"/>, so clouds keep up with the wind, rain and
+    /// fronts that are sampled at simulation time. The window does not move, so the image history
+    /// stays valid.
+    /// </summary>
+    private void RefreshForTime(WeatherPreset preset, TerrainOrigin origin, double simTimeSec)
+    {
+        int state = System.Threading.Volatile.Read(ref _refreshState);
+        if (state == RefreshRunning)
+        {
+            return;
+        }
+
+        if (state != RefreshIdle)
+        {
+            if (state == RefreshReady && _request.Generation == _generation)
+            {
+                (_front, _back) = (_back, _front);
+                _dirty = true;
+            }
+
+            _refreshState = RefreshIdle;
+        }
+
+        if (preset.SynopticSystems.Count == 0
+            || Math.Abs(simTimeSec - _sampledSimTimeSec) < RefreshIntervalSeconds)
+        {
+            return;
+        }
+
+        _sampledSimTimeSec = simTimeSec;
+        _request = new BuildRequest(
+            preset, origin, _centerEastM, _centerNorthM, simTimeSec, _generation);
+        _refreshState = RefreshRunning;
+        System.Threading.ThreadPool.UnsafeQueueUserWorkItem(_refreshWork, null);
+    }
+
+    private void RunRefresh(object? _)
+    {
+        int result = RefreshFailed;
+        try
+        {
+            FillRegional(_back, in _request);
+            result = RefreshReady;
+        }
+        catch (Exception ex)
+        {
+            // An unhandled exception on a pool thread would end the game; keep the last clouds.
+            _reportError($"[weather] cloud field refresh failed: {ex.Message}");
+        }
+        finally
+        {
+            System.Threading.Volatile.Write(ref _refreshState, result);
+        }
+    }
+
     private void FillClear()
     {
-        Array.Clear(_tex0Half);
-        Array.Clear(_tex1Half);
-        Array.Clear(_tex2Bytes);
+        Array.Clear(_front.Tex0Half);
+        Array.Clear(_front.Tex1Half);
+        Array.Clear(_front.Tex2Bytes);
         _isUniform = true;
         _uniformLow = default;
         _uniformMid = default;
         _uniformHigh = default;
         _uniformStormWeight = 0.0;
-        MaxCoverage = 0.0f;
-        GlobalMinBaseMslM = 1_000.0f;
-        GlobalMaxTopMslM = 3_000.0f;
-        CopyHalfsToBytes();
+        _front.MaxCoverage = 0.0f;
+        _front.GlobalMinBaseMslM = 1_000.0f;
+        _front.GlobalMaxTopMslM = 3_000.0f;
+        _front.CopyHalfsToBytes();
         _dirty = true;
     }
 
@@ -256,10 +363,10 @@ internal sealed class VolumetricCloudWeatherField
         _uniformHigh = high;
         _uniformStormWeight = stormW;
 
-        MaxCoverage = MathF.Max(lowCov, MathF.Max(midCov, highCov));
+        _front.MaxCoverage = MathF.Max(lowCov, MathF.Max(midCov, highCov));
         ComputeBounds(lowCov, lowBase, lowTop, midCov, midBase, midTop, out float minB, out float maxT);
-        GlobalMinBaseMslM = minB;
-        GlobalMaxTopMslM = maxT;
+        _front.GlobalMinBaseMslM = minB;
+        _front.GlobalMaxTopMslM = maxT;
 
         Half h0r = (Half)lowCov;
         Half h0g = (Half)lowBase;
@@ -280,27 +387,28 @@ internal sealed class VolumetricCloudWeatherField
         for (int i = 0; i < TextureSize * TextureSize; i++)
         {
             int idx = i * 4;
-            _tex0Half[idx] = h0r;
-            _tex0Half[idx + 1] = h0g;
-            _tex0Half[idx + 2] = h0b;
-            _tex0Half[idx + 3] = h0a;
-            _tex1Half[idx] = h1r;
-            _tex1Half[idx + 1] = h1g;
-            _tex1Half[idx + 2] = h1b;
-            _tex1Half[idx + 3] = h1a;
-            _tex2Bytes[idx] = m0;
-            _tex2Bytes[idx + 1] = m1;
-            _tex2Bytes[idx + 2] = m2;
-            _tex2Bytes[idx + 3] = m3;
+            _front.Tex0Half[idx] = h0r;
+            _front.Tex0Half[idx + 1] = h0g;
+            _front.Tex0Half[idx + 2] = h0b;
+            _front.Tex0Half[idx + 3] = h0a;
+            _front.Tex1Half[idx] = h1r;
+            _front.Tex1Half[idx + 1] = h1g;
+            _front.Tex1Half[idx + 2] = h1b;
+            _front.Tex1Half[idx + 3] = h1a;
+            _front.Tex2Bytes[idx] = m0;
+            _front.Tex2Bytes[idx + 1] = m1;
+            _front.Tex2Bytes[idx + 2] = m2;
+            _front.Tex2Bytes[idx + 3] = m3;
         }
 
-        CopyHalfsToBytes();
+        _front.CopyHalfsToBytes();
         _dirty = true;
     }
 
-    private void FillRegional(WeatherPreset preset, TerrainOrigin origin)
+    private static void FillRegional(Buffers target, in BuildRequest request)
     {
-        _isUniform = false;
+        WeatherPreset preset = request.Preset;
+        TerrainOrigin origin = request.Origin;
         float maxCov = 0.0f;
         float minBase = float.PositiveInfinity;
         float maxTop = 0.0f;
@@ -311,18 +419,18 @@ internal sealed class VolumetricCloudWeatherField
         for (int y = 0; y < CoarseGridSize; y++)
         {
             double relNorth = -halfExtent + y * step;
-            double absNorth = origin.Northing + _centerNorthM + relNorth;
+            double absNorth = origin.Northing + request.CenterNorthM + relNorth;
 
             for (int x = 0; x < CoarseGridSize; x++)
             {
                 double relEast = -halfExtent + x * step;
-                double absEast = origin.Easting + _centerEastM + relEast;
+                double absEast = origin.Easting + request.CenterEastM + relEast;
 
                 GlobeGeodesy.Geodetic geo = GlobeGeodesy.Unproject(absEast, absNorth);
                 double latDeg = geo.Latitude / GlobeGeodesy.Degrees;
                 double lonDeg = geo.Longitude / GlobeGeodesy.Degrees;
 
-                WeatherSample sample = preset.SampleAt(latDeg, lonDeg, 1_500.0, 0.0, 0.0);
+                WeatherSample sample = preset.SampleAt(latDeg, lonDeg, 1_500.0, request.SimTimeSec, 0.0);
                 CloudLayerSpec low = sample.LowCloud;
                 CloudLayerSpec mid = sample.MidCloud;
                 CloudLayerSpec high = sample.HighCloud;
@@ -338,24 +446,24 @@ internal sealed class VolumetricCloudWeatherField
                 float highCov = (float)high.Coverage;
 
                 int cIdx = (y * CoarseGridSize + x) * 4;
-                _coarse0[cIdx] = lowCov;
-                _coarse0[cIdx + 1] = lowBase;
-                _coarse0[cIdx + 2] = lowTop;
-                _coarse0[cIdx + 3] = stormW;
+                target.Coarse0[cIdx] = lowCov;
+                target.Coarse0[cIdx + 1] = lowBase;
+                target.Coarse0[cIdx + 2] = lowTop;
+                target.Coarse0[cIdx + 3] = stormW;
 
-                _coarse1[cIdx] = midCov;
-                _coarse1[cIdx + 1] = midBase;
-                _coarse1[cIdx + 2] = midTop;
-                _coarse1[cIdx + 3] = highCov;
+                target.Coarse1[cIdx] = midCov;
+                target.Coarse1[cIdx + 1] = midBase;
+                target.Coarse1[cIdx + 2] = midTop;
+                target.Coarse1[cIdx + 3] = highCov;
 
                 CloudMorphologyParams morph = VolumetricCloudModel.ClassifyMorphology(
                     in sample, in low, in mid, in high, stormW);
                 double flowRad = morph.FlowAngleDeg * DeterministicMath.DegToRad;
-                _coarse2[cIdx] = (float)morph.LowType;
-                _coarse2[cIdx + 1] = (float)morph.MidType;
-                _coarse2[cIdx + 2] = (float)morph.HighType;
-                _coarse2[cIdx + 3] = (float)DeterministicMath.Cos(flowRad);
-                _coarse2Sin[y * CoarseGridSize + x] = (float)DeterministicMath.Sin(flowRad);
+                target.Coarse2[cIdx] = (float)morph.LowType;
+                target.Coarse2[cIdx + 1] = (float)morph.MidType;
+                target.Coarse2[cIdx + 2] = (float)morph.HighType;
+                target.Coarse2[cIdx + 3] = (float)DeterministicMath.Cos(flowRad);
+                target.Coarse2Sin[y * CoarseGridSize + x] = (float)DeterministicMath.Sin(flowRad);
 
                 float cellMax = MathF.Max(lowCov, MathF.Max(midCov, highCov));
                 if (cellMax > maxCov)
@@ -383,9 +491,9 @@ internal sealed class VolumetricCloudWeatherField
             maxTop = 3_500.0f;
         }
 
-        MaxCoverage = maxCov;
-        GlobalMinBaseMslM = Math.Clamp(minBase, 200.0f, 8_000.0f);
-        GlobalMaxTopMslM = Math.Clamp(maxTop, GlobalMinBaseMslM + 400.0f, 12_000.0f);
+        target.MaxCoverage = maxCov;
+        target.GlobalMinBaseMslM = Math.Clamp(minBase, 200.0f, 8_000.0f);
+        target.GlobalMaxTopMslM = Math.Clamp(maxTop, target.GlobalMinBaseMslM + 400.0f, 12_000.0f);
 
         // Bilinearly upsample 64x64 synoptic grid into 256x256 RGBA16F textures
         float scale = (float)(CoarseGridSize - 1) / (TextureSize - 1);
@@ -411,40 +519,39 @@ internal sealed class VolumetricCloudWeatherField
                 int dst = (y * TextureSize + x) * 4;
                 for (int c = 0; c < 4; c++)
                 {
-                    float a0 = _coarse0[i00 + c] + (_coarse0[i10 + c] - _coarse0[i00 + c]) * tx;
-                    float b0 = _coarse0[i01 + c] + (_coarse0[i11 + c] - _coarse0[i01 + c]) * tx;
-                    _tex0Half[dst + c] = (Half)(a0 + (b0 - a0) * ty);
+                    float a0 = target.Coarse0[i00 + c] + (target.Coarse0[i10 + c] - target.Coarse0[i00 + c]) * tx;
+                    float b0 = target.Coarse0[i01 + c] + (target.Coarse0[i11 + c] - target.Coarse0[i01 + c]) * tx;
+                    target.Tex0Half[dst + c] = (Half)(a0 + (b0 - a0) * ty);
 
-                    float a1 = _coarse1[i00 + c] + (_coarse1[i10 + c] - _coarse1[i00 + c]) * tx;
-                    float b1 = _coarse1[i01 + c] + (_coarse1[i11 + c] - _coarse1[i01 + c]) * tx;
-                    _tex1Half[dst + c] = (Half)(a1 + (b1 - a1) * ty);
+                    float a1 = target.Coarse1[i00 + c] + (target.Coarse1[i10 + c] - target.Coarse1[i00 + c]) * tx;
+                    float b1 = target.Coarse1[i01 + c] + (target.Coarse1[i11 + c] - target.Coarse1[i01 + c]) * tx;
+                    target.Tex1Half[dst + c] = (Half)(a1 + (b1 - a1) * ty);
                 }
 
                 for (int c = 0; c < 3; c++)
                 {
-                    float a2 = _coarse2[i00 + c] + (_coarse2[i10 + c] - _coarse2[i00 + c]) * tx;
-                    float b2 = _coarse2[i01 + c] + (_coarse2[i11 + c] - _coarse2[i01 + c]) * tx;
-                    _tex2Bytes[dst + c] = ToByte01(a2 + (b2 - a2) * ty);
+                    float a2 = target.Coarse2[i00 + c] + (target.Coarse2[i10 + c] - target.Coarse2[i00 + c]) * tx;
+                    float b2 = target.Coarse2[i01 + c] + (target.Coarse2[i11 + c] - target.Coarse2[i01 + c]) * tx;
+                    target.Tex2Bytes[dst + c] = ToByte01(a2 + (b2 - a2) * ty);
                 }
 
-                float ca0 = _coarse2[i00 + 3] + (_coarse2[i10 + 3] - _coarse2[i00 + 3]) * tx;
-                float cb0 = _coarse2[i01 + 3] + (_coarse2[i11 + 3] - _coarse2[i01 + 3]) * tx;
+                float ca0 = target.Coarse2[i00 + 3] + (target.Coarse2[i10 + 3] - target.Coarse2[i00 + 3]) * tx;
+                float cb0 = target.Coarse2[i01 + 3] + (target.Coarse2[i11 + 3] - target.Coarse2[i01 + 3]) * tx;
                 float cosFlow = ca0 + (cb0 - ca0) * ty;
 
                 int s00 = y0 * CoarseGridSize + x0;
                 int s10 = y0 * CoarseGridSize + x1;
                 int s01 = y1 * CoarseGridSize + x0;
                 int s11 = y1 * CoarseGridSize + x1;
-                float sa0 = _coarse2Sin[s00] + (_coarse2Sin[s10] - _coarse2Sin[s00]) * tx;
-                float sb0 = _coarse2Sin[s01] + (_coarse2Sin[s11] - _coarse2Sin[s01]) * tx;
+                float sa0 = target.Coarse2Sin[s00] + (target.Coarse2Sin[s10] - target.Coarse2Sin[s00]) * tx;
+                float sb0 = target.Coarse2Sin[s01] + (target.Coarse2Sin[s11] - target.Coarse2Sin[s01]) * tx;
                 float sinFlow = sa0 + (sb0 - sa0) * ty;
                 float angleDeg = (MathF.Atan2(sinFlow, cosFlow) * (180.0f / MathF.PI) + 360.0f) % 360.0f;
-                _tex2Bytes[dst + 3] = ToByte01(angleDeg / 360.0f);
+                target.Tex2Bytes[dst + 3] = ToByte01(angleDeg / 360.0f);
             }
         }
 
-        CopyHalfsToBytes();
-        _dirty = true;
+        target.CopyHalfsToBytes();
     }
 
     private static byte ToByte01(float value)
@@ -504,11 +611,5 @@ internal sealed class VolumetricCloudWeatherField
             minBase = 1_000.0f;
             maxTop = 3_500.0f;
         }
-    }
-
-    private void CopyHalfsToBytes()
-    {
-        MemoryMarshal.AsBytes(_tex0Half.AsSpan()).CopyTo(_tex0Bytes.AsSpan());
-        MemoryMarshal.AsBytes(_tex1Half.AsSpan()).CopyTo(_tex1Bytes.AsSpan());
     }
 }
