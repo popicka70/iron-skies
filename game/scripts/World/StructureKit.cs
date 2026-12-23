@@ -16,7 +16,7 @@ namespace IronSkies.Game.World;
 /// <c>structure_cull_back.gdshader</c> (<c>cull_back</c>); damaged open-shell meshes
 /// stay on <c>structure.gdshader</c> (<c>cull_disabled</c>).
 /// </summary>
-public static class StructureKit
+public static partial class StructureKit
 {
     private enum Level
     {
