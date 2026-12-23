@@ -112,10 +112,6 @@ public sealed partial class AircraftVisual : Node3D
             return;
         }
 
-        if (_fuselageCentre is not null)
-        {
-            _fuselageCentre.Visible = !active;
-        }
         if (_canopy is not null)
         {
             _canopy.Visible = !active || _aircraftId == "mosquito-fb6";
@@ -261,6 +257,14 @@ public sealed partial class AircraftVisual : Node3D
         {
             _exteriorCanopyNodes[i].Visible = !hideExteriorCanopy;
         }
+        if (_fuselageCentre is not null)
+        {
+            // The hero interiors sit inside this section, so it stays: without it the pilot looks
+            // past the sill into an open fuselage. The legacy dark box still needs it gone.
+            _fuselageCentre.Visible = !active || (HasActiveHeroCockpit && !HullLinerDisabledForDiagnostics);
+        }
+        SetCentreSectionTrim(HasActiveHeroCockpit);
+        SetHullLiner(HasActiveHeroCockpit);
         if (_cockpitInterior is not null)
         {
             _cockpitInterior.Visible = active && !HasActiveHeroCockpit;
@@ -340,7 +344,12 @@ public sealed partial class AircraftVisual : Node3D
                             bool roofCut = mid.Z >= -1.96f && mid.Z <= -0.42f && mid.Y > 0.65f && span < 0.408f;
                             bool wingCut = mid.Z >= -1.85f && mid.Z <= -0.42f
                                 && mid.Y > -0.05f && mid.Y < 0.58f && span < 0.485f;
-                            dropBf110 = roofCut || wingCut;
+                            // The wing upper skin rises to y 0.655 across the bay; the hull sides at that
+                            // height are steep and stay.
+                            Vector3 faceNormal = (c - a).Cross(b - a).Normalized();
+                            bool wingTopCut = mid.Z >= -1.85f && mid.Z <= -0.32f
+                                && mid.Y >= 0.45f && mid.Y < 0.68f && span < 0.485f && Mathf.Abs(faceNormal.Y) > 0.95f;
+                            dropBf110 = roofCut || wingCut || wingTopCut;
                         }
                         if (dropBf110)
                         {

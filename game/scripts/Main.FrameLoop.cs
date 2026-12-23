@@ -791,6 +791,12 @@ public partial class Main : Node3D
 
         UpdateHud();
 
+        if (_cockpitAuditDir is not null && !_cockpitAuditStarted && _tick >= _cockpitAuditStart)
+        {
+            _cockpitAuditStarted = true;
+            RunCockpitAudit(_cockpitAuditDir);
+        }
+
         if (_screenshotPath is not null && !_screenshotStarted && _tick >= _screenshotTicks)
         {
             _screenshotStarted = true;

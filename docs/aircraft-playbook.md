@@ -1381,9 +1381,15 @@ is **31 MB**.
     axis 0..r mm behind the leading edge (`axis_le_mm`) with `axis_z_mm` near 0;
     for a type whose geometry is fine it prints the fitted `suggest_H` to copy into
     `FleetExteriorKinematicsModel.cs`.
-73. **Hiding `FuselageCenter` opens both cuts: close them in the hero cockpit.**
-    Cockpit view hides the exterior `FuselageCenter`, and `AircraftVisual` culls
-    back faces on the airframe skin. On a razorback (Spitfire LF IX: crown
+73. **The exterior skin is single-sided: seen from the seat its inside is a hole.**
+    Since 2026-12-23 cockpit view keeps `FuselageCenter` visible and draws the back
+    faces of every hull mesh as dark primer (`AircraftVisual.HullLiner.cs`), and
+    `SetCentreSectionTrim` drops exterior parts that point into the cockpit (tub,
+    seat bulkheads, welded windscreen frames). The liner closes slits; it does not
+    replace the interior, so still build the closures below, and never leave an
+    exterior sill higher than the glazing's bottom edge (it walls in the lower
+    canopy). Check with `--cockpit-audit <dir>` (21 views to ±145° with lean; the
+    `-gaps` images paint hull back faces magenta). On a razorback (Spitfire LF IX: crown
     z ≈ 0.91 m, eye 0.72 m) the eye is inside the turtle-deck section, so looking
     aft it sees only the inside of the open `FuselageRear` cut: the whole rear
     fuselage vanished and fin, tailplane and tailwheel floated over the terrain.
