@@ -25,6 +25,9 @@ Visual inspection of in-engine captures across Normandy, London, Cologne, Edinbu
 
 Adopt a **two-milestone, open-geodata-compatible ground photorealism architecture** built on Godot 4.7 Forward+ while preserving the `~10 GB` offline package budget, `0 B/frame` steady-state allocations, Early-Z opaque city rendering, and 4K `High`/`Ultra` GPU budgets:
 
+> **2026-12-24:** the aerial perspective and sky fill of Milestone A are replaced by the calculated atmosphere
+> of [spec 0075](../specs/0075-physical-atmosphere-and-exposure.md) (ADR-0040). The old values serve `--legacy-light`.
+
 1. **Milestone A — Lighting, PBR Atlases, Extended Ground Detail & Organic Shorelines ([Spec 0043](../specs/0043-ground-photorealism-milestone-a.md)):**
    - **Continuous aerial perspective (`AtmosphericFogModel`):** Start atmospheric depth haze cleanly from `<= 1,200 m` (`Curve = 1.35`, `AerialPerspective = 0.78`, `SkyAffect = 0.32`) across clear/calm regimes while preserving storm/fog-bank visibility scaling below `8.5 km`.
    - **Sky-filled shadow lift & AgX tonemapping:** Drive `AmbientLightColor` and `AmbientLightEnergy` from `SkyAtmosphereModel` (`Cool` sky-horizon/top blend, `~1.36` clear daylight fill tapering for overcast/night) and standardize `AgX` tonemapping across `Medium`, `High`, and `Ultra`.

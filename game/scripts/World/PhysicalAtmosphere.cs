@@ -11,8 +11,8 @@ namespace IronSkies.Game.World;
 /// <summary>
 /// Connects <see cref="AtmosphereFrame"/> to the renderer (spec 0075): a worker calculates light, sky and
 /// haze, the main thread uploads four small textures that all world shaders read as global uniforms
-/// (<c>atmosphere.gdshaderinc</c>). A result is taken over a fixed number of updates after its start,
-/// whether or not it was ready earlier, so that repeated runs show the same frames.
+/// (<c>atmosphere.gdshaderinc</c>). The main thread never waits for a result in flight. Frame dumps are
+/// the exception: they take it over a fixed number of updates after its start, so that they repeat exactly.
 /// </summary>
 internal static class PhysicalAtmosphere
 {
@@ -36,6 +36,7 @@ internal static class PhysicalAtmosphere
     private static AtmosphereFrame s_next = new();
     private static bool s_ready;
     private static bool s_running;
+    private static bool s_repeatable;
     private static int s_sinceStart;
     private static float s_outerM = 100_000.0f;
     private static Vector4 s_range;
@@ -72,7 +73,15 @@ internal static class PhysicalAtmosphere
         double eyeHeightM, Vector3 sun, Vector3 moon, double moonIllumination, in AtmosphereMedium medium)
     {
         Vector3 s = sun.Normalized(), m = moon.Normalized();
-        return new AtmosphereInputs(eyeHeightM, s.X, s.Y, s.Z, m.X, m.Y, m.Z, moonIllumination, medium);
+        // New air costs far more to calculate than a new eye height, so the air changes in steps of 1.5 %
+        // in visibility and 50 m in height, too small to see.
+        double step = Math.Round(Math.Log(Math.Max(medium.SurfaceVisibilityKm, 0.05)) / 0.015) * 0.015;
+        AtmosphereMedium stepped = medium with
+        {
+            SurfaceVisibilityKm = Math.Exp(step),
+            HazeTopM = Math.Round(medium.HazeTopM / 50.0) * 50.0,
+        };
+        return new AtmosphereInputs(eyeHeightM, s.X, s.Y, s.Z, m.X, m.Y, m.Z, moonIllumination, stepped);
     }
 
     /// <summary>Call once when a world is built, before its materials are drawn.</summary>
@@ -80,6 +89,7 @@ internal static class PhysicalAtmosphere
     {
         WaitForWorker();
         Enabled = !legacy;
+        s_repeatable = Array.IndexOf(OS.GetCmdlineUserArgs(), "--frame-dump") >= 0;
         s_ready = false;
         s_running = false;
         s_stops = 0.0;
@@ -136,7 +146,7 @@ internal static class PhysicalAtmosphere
         }
 
         s_sinceStart++;
-        if (s_running && (force || s_sinceStart >= UpdatesUntilUse))
+        if (s_running && (force || (s_sinceStart >= UpdatesUntilUse && (s_repeatable || Worker.IsDone))))
         {
             WaitForWorker();
             Show();
@@ -431,6 +441,8 @@ internal static class PhysicalAtmosphere
                 _done.Set();
             }
         }
+
+        public bool IsDone => _done.IsSet;
 
         public void Wait()
         {

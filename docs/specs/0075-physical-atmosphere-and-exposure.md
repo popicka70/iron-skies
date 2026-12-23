@@ -1,7 +1,7 @@
 # 0075 — Physical atmosphere, haze and exposure
 
-**Status:** proposed
-**Updated:** 2026-12-23
+**Status:** implemented, owner vote open
+**Updated:** 2026-12-24
 **Area:** rendering, atmosphere, flight-model (engine-free code)
 
 > **Related:** [ADR-0040](../adr/0040-photoreal-rendering-architecture.md) step P1,
@@ -46,22 +46,27 @@ height and visibility gives a believable picture without hand-picked colours.
 
 ## Plan
 
-1. [ ] **Prototype haze.** Compare (a) one compositor pass for opaque pixels plus a shader include for
-   transparent ones and (b) the include everywhere. Measure edge errors with MSAA 4× and GPU time.
-   Record the choice here.
-2. [ ] `AtmosphereModel` and tests: transmittance against sun height, bluer zenith than horizon, redder
-   sun at low height, energy never above input, zero allocation.
-3. [ ] GPU tables in a new `AtmosphereLutEffect.cs` with an automatic comparison against step 2.
-4. [ ] Sky shader reads the sky table: sun disc, horizon at any height, stars, moon and aurora on top.
-5. [ ] Aerial perspective replaces depth fog on terrain, structures, trees, networks, water, aircraft,
-   effects and far terrain. Remove the duplicated haze constants.
-6. [ ] Sun, moon and ambient light values come from the model through `SkyAtmosphereState`.
-7. [ ] `ExposureModel`, brightness measurement with delayed readback, debug overlay on `F11`.
-8. [ ] Set `AgX` contrast and white level from the reference photographs, once, for all scenes.
-9. [ ] Retune what was adjusted by eye: night lights, tracers, fire, smoke, glint, glass, HUD and map.
-10. [ ] Check aircraft spotting distances of ADR-0024 against its tests and correct silhouettes.
-11. [ ] Replace "midday unchanged" tests with physical checks. Keep `--legacy-light` for one release,
-    then remove it.
+1. [x] **Haze method.** Chosen: the shader include everywhere. A full-screen pass sees one depth per
+   pixel after MSAA, so roof edges against the sky would get the haze of only one side. The include has
+   no such error and also serves transparent materials. This was decided by reasoning; the full-screen
+   pass was not built or measured.
+2. [x] `AtmosphereModel`, `AtmosphereFrame` and 25 tests.
+3. [x] Tables. **Different from the design:** they are calculated on a CPU worker, not on the GPU, and
+   uploaded as four small textures (sky 64×48, air 48×32, half floats). Cost: no GPU time, no readback,
+   no second implementation to compare. A new sky takes about 10 ms of a worker, new air 40 to 200 ms.
+   The main thread never waits, except in frame dumps, which must repeat exactly.
+4. [x] `sky_physical.gdshader`; stars, moon and aurora moved to `sky_celestial.gdshaderinc`.
+5. [x] `atmosphere.gdshaderinc` in 18 opaque shaders, both water shaders and the cloud march. Effects,
+   vehicles and aircraft keep Godot's exponential fog, set from the same values.
+6. [x] Sun, moon, sky light and cloud light come from the model through `SkyAtmosphereState`.
+7. [x] `ExposureModel`. Brightness of the view comes from the calculated sky in nine directions instead
+   of a GPU readback. Values on `F11`.
+8. [x] `AgX` white 10 and contrast 1.70 on all presets (before: 2 and 1.18), compared with photographs
+   in three views and five settings.
+9. [x] Effects checked, not retuned one by one: their own light keeps its strength because exposure is
+   applied to natural light, not to the picture. Smoke, dust and rain read the new sun values.
+10. [x] Spotting: the ADR-0024 model and its tests are unchanged; silhouettes take the new haze colour.
+11. [x] Tests. `--legacy-light` gives the old picture; remove it after one release.
 
 ## Acceptance and verification
 
@@ -71,6 +76,28 @@ height and visibility gives a believable picture without hand-picked colours.
 - No brightness jump above 5 % per frame when looking from cockpit to sky or crossing a cloud edge.
 - `dotnet test tests/IronSkies.FlightModel.Tests -c Release`; full `tools/run_gates.sh` before merge.
 - Captures at 05:00, 08:00, 12:00, 19:30 and 23:00 UTC, at 100 m, 4,000 m and 10,000 m.
+
+## Results (2026-12-24)
+
+GPU time over London at 3608×2030, cockpit sideways, median:
+
+| Scene | Before | After |
+| --- | --- | --- |
+| Clear, `High` | 7.16 ms | 6.95 ms |
+| Clear, `Ultra` | 14.81 ms | 14.47 ms |
+| Storm, `High` | 8.24 ms | 7.95 ms |
+| Storm, `Ultra` | 16.81 ms | 16.31 ms |
+
+The new light is slightly faster, because volumetric fog is off: world shaders calculate haze
+themselves and bypass it. 99th percentile of frame time: 11.1 ms and 19.2 ms in clear weather (before
+11.1 and 19.7). Two frame dumps agree to 97.9 dB, the same as before.
+
+- **Visibility:** a dark object at the reported visibility now keeps 5 % contrast. The old constant
+  3.912 stands for 2 %, although its comment said 5 %. Game logic (AI sight) keeps the old constant.
+- **Haze layer:** full strength up to the haze top, or the cloud base when there are clouds, then
+  thinning by e per 1,000 m.
+- **Night:** starlight shows the ground at 17 % and a full moon at 23 % of midday brightness. Colour
+  fades to blue-grey in the dark.
 
 ## Risks and decisions
 
@@ -82,8 +109,11 @@ height and visibility gives a believable picture without hand-picked colours.
 
 ## Remaining work
 
-Everything; not started.
+- Owner's blind vote, together with spec 0076. Pictures: `tools/photoreal_review.sh capture`.
+- Top side of cloud sheets looks grey, shaded storm sides look too transparent (spec 0084).
+- Bare soil is too red in evening light (ground colours, spec 0077).
 
 ## Changelog
 
+- 2026-12-24 — Implemented.
 - 2026-12-23 — Proposed.
