@@ -19,6 +19,7 @@ public struct GroundVehicleInstance
     public double EastM;
     public double NorthM;
     public double LateralOffsetM;
+    public double LaneOffsetM;
     public double TargetLateralOffsetM;
     public double TargetScatterRouteM;
     public bool ScatterTargetSet;
@@ -535,7 +536,8 @@ public sealed partial class GroundVehicleSim
         else
         {
             double lookAhead = DeterministicMath.Clamp(6.0 + v.SpeedMs * 0.7, 6.0, 18.0);
-            ComputeRoutePoint(v.RouteIndex, _routeStartM[v.EdgeIndex] + v.ArcS + lookAhead, 0.0, out targetE, out targetN);
+            double laneOff = ResolveLaneOffsetM(in v, in curEdge);
+            ComputeRoutePoint(v.RouteIndex, _routeStartM[v.EdgeIndex] + v.ArcS + lookAhead, laneOff, out targetE, out targetN);
         }
 
         // Check ADR-0023 collapsed bridge on current or next edge.
@@ -809,6 +811,22 @@ public sealed partial class GroundVehicleSim
         double re = east - e.StartEastM, rn = north - e.StartNorthM;
         t = (re * de + rn * dn) / lengthSq;
         left = (rn * de - re * dn) / DeterministicMath.Sqrt(lengthSq);
+    }
+
+    private static double ResolveLaneOffsetM(in GroundVehicleInstance v, in RoadEdgeSpan edge)
+    {
+        if (v.LaneOffsetM == 0.0)
+        {
+            return 0.0;
+        }
+
+        if (!edge.HasSurface)
+        {
+            return v.LaneOffsetM;
+        }
+
+        double maxLane = DeterministicMath.Max(0.0, 0.5 * edge.WidthM - 0.85);
+        return DeterministicMath.Clamp(v.LaneOffsetM, -maxLane, maxLane);
     }
 
     private static void ComputeRoadPoint(in RoadEdgeSpan e, double arcS, double lateralOffsetM, out double east, out double north)

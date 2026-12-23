@@ -42,6 +42,7 @@ public sealed class WorldTrafficDirector
 
     private int _activeAir;
     private int _activeRoad;
+    private int _activeParkedRoad;
     private int _activeRail;
     private int _activeSea;
 
@@ -102,8 +103,15 @@ public sealed class WorldTrafficDirector
     public int MaxActors => _actors.Length;
     public int ActiveTier0Air => _activeAir;
     public int ActiveTier0Road => _activeRoad;
+    public int ActiveTier0ParkedRoad => _activeParkedRoad;
+    public int ActiveTier0MovingRoad => _activeRoad - _activeParkedRoad;
     public int ActiveTier0Rail => _activeRail;
     public int ActiveTier0Sea => _activeSea;
+
+    private int ParkedRoadCap => (_budget.RoadCap * 2) / 5;
+
+    private static bool IsParkedRoadActor(in TrafficActorRecord record) =>
+        record.Domain == TrafficDomain.Road && record.RouteId == uint.MaxValue;
 
     public int RegisterActor(
         in TrafficActorRecord record,
@@ -266,6 +274,64 @@ public sealed class WorldTrafficDirector
         return true;
     }
 
+    /// <summary>
+    /// Reassigns a live, non-promoted, non-combat actor onto a fresh route/pose without growing the
+    /// director pool (used by rolling local-bubble top-up and 150 km zone rescope). Zero allocations.
+    /// </summary>
+    public bool TryReassignActor(
+        int actorIndex,
+        uint routeId,
+        double routeLengthMeters,
+        double progressM,
+        bool reverse,
+        double eastM,
+        double northM,
+        int altitudeM,
+        double headingRad,
+        int speedCmS,
+        TrafficFaction faction)
+    {
+        if ((uint)actorIndex >= (uint)_actorCount
+            || _actors[actorIndex].IsDead
+            || _actors[actorIndex].IsPromoted
+            || _actors[actorIndex].IsInCombat
+            || !double.IsFinite(progressM)
+            || !double.IsFinite(eastM)
+            || !double.IsFinite(northM)
+            || !double.IsFinite(headingRad))
+        {
+            return false;
+        }
+
+        _actors[actorIndex].RouteId = routeId;
+        _actors[actorIndex].ProgressMeters = progressM;
+        _actors[actorIndex].EastMeters = eastM;
+        _actors[actorIndex].NorthMeters = northM;
+        _actors[actorIndex].AltitudeMeters = altitudeM;
+        _actors[actorIndex].SpeedCmS = speedCmS;
+        _actors[actorIndex].Faction = faction;
+        _actors[actorIndex].Tier = TrafficTier.Tier2;
+        _routeLengths[actorIndex] = routeLengthMeters > 0.0 ? routeLengthMeters : 100_000.0;
+        _actorReverse[actorIndex] = reverse;
+        _actorHeadingRad[actorIndex] = headingRad;
+        _nearestPlayerDist[actorIndex] = double.PositiveInfinity;
+        return true;
+    }
+
+    /// <summary>Forces immediate demotion of a promoted actor before zone rescope. Zero allocations.</summary>
+    public bool ForceDemoteActor(int actorIndex)
+    {
+        if ((uint)actorIndex >= (uint)_actorCount || _actors[actorIndex].IsDead || !_actors[actorIndex].IsPromoted)
+        {
+            return false;
+        }
+
+        DecrementActivePool(in _actors[actorIndex]);
+        _actors[actorIndex].SetFlag(TrafficActorFlags.Promoted, false);
+        _actors[actorIndex].Tier = TrafficTier.Tier2;
+        return true;
+    }
+
     /// <summary>Persists surviving masks/damage on a live actor by index and stamps combat tick if in combat.</summary>
     public bool TrySyncActorDamage(
         int actorIndex,
@@ -310,7 +376,7 @@ public sealed class WorldTrafficDirector
 
         if (_actors[idx].IsPromoted)
         {
-            DecrementActivePool(_actors[idx].Domain);
+            DecrementActivePool(in _actors[idx]);
             _actors[idx].SetFlag(TrafficActorFlags.Promoted, false);
         }
 
@@ -320,6 +386,26 @@ public sealed class WorldTrafficDirector
         _actors[idx].SetFlag(TrafficActorFlags.Dead, true);
         _actors[idx].SetFlag(TrafficActorFlags.InCombat, false);
         return true;
+    }
+
+    /// <summary>
+    /// Evaluates player distances and promotes/demotes Tier-0 actors immediately without advancing
+    /// motion (used during initial spawn handoff so nearby traffic is ready on frame 1). Zero alloc.
+    /// </summary>
+    public void EvaluateTiersNow(uint simTick, ReadOnlySpan<TrafficPlayerFocus> players)
+    {
+        for (int i = 0; i < _actorCount; i++)
+        {
+            if (_actors[i].IsDead)
+            {
+                _nearestPlayerDist[i] = double.PositiveInfinity;
+                continue;
+            }
+
+            _nearestPlayerDist[i] = ComputeNearestPlayerDistance(_actors[i].EastMeters, _actors[i].NorthMeters, players);
+        }
+
+        EvaluatePromotionAndDemotion(simTick);
     }
 
     /// <summary>
@@ -351,21 +437,7 @@ public sealed class WorldTrafficDirector
                 continue;
             }
 
-            double nearest = double.PositiveInfinity;
-            double ax = _actors[i].EastMeters;
-            double ay = _actors[i].NorthMeters;
-            for (int p = 0; p < players.Length; p++)
-            {
-                double dx = ax - players[p].EastMeters;
-                double dy = ay - players[p].NorthMeters;
-                double dist = DeterministicMath.Sqrt(dx * dx + dy * dy);
-                if (dist < nearest)
-                {
-                    nearest = dist;
-                }
-            }
-
-            _nearestPlayerDist[i] = nearest;
+            _nearestPlayerDist[i] = ComputeNearestPlayerDistance(_actors[i].EastMeters, _actors[i].NorthMeters, players);
 
             if (_actors[i].IsExternalMacro)
             {
@@ -386,6 +458,28 @@ public sealed class WorldTrafficDirector
             }
         }
 
+        EvaluatePromotionAndDemotion(simTick);
+    }
+
+    private static double ComputeNearestPlayerDistance(double ax, double ay, ReadOnlySpan<TrafficPlayerFocus> players)
+    {
+        double nearest = double.PositiveInfinity;
+        for (int p = 0; p < players.Length; p++)
+        {
+            double dx = ax - players[p].EastMeters;
+            double dy = ay - players[p].NorthMeters;
+            double dist = DeterministicMath.Sqrt(dx * dx + dy * dy);
+            if (dist < nearest)
+            {
+                nearest = dist;
+            }
+        }
+
+        return nearest;
+    }
+
+    private void EvaluatePromotionAndDemotion(uint simTick)
+    {
         // 2. Demote actors that left bubble+hysteresis and stayed combat-free >= 30 s.
         for (int i = 0; i < _actorCount; i++)
         {
@@ -402,13 +496,14 @@ public sealed class WorldTrafficDirector
 
             if (outsideBubble && combatFreeLongEnough && !_actors[i].IsInCombat)
             {
-                DecrementActivePool(_actors[i].Domain);
+                DecrementActivePool(in _actors[i]);
                 _actors[i].SetFlag(TrafficActorFlags.Promoted, false);
                 _actors[i].Tier = dist <= Tier1OuterRadiusMeters ? TrafficTier.Tier1 : TrafficTier.Tier2;
             }
         }
 
         // 3. Assign Tier 1 / Tier 2 for non-promoted live actors and promote Tier 0 candidates.
+        int parkedRoadCap = ParkedRoadCap;
         for (int i = 0; i < _actorCount; i++)
         {
             if (_actors[i].IsDead || _actors[i].IsPromoted)
@@ -417,15 +512,46 @@ public sealed class WorldTrafficDirector
             }
 
             double dist = _nearestPlayerDist[i];
-            double promoteRadius = Tier0RadiusFor(_actors[i].Domain);
-            if (dist <= promoteRadius && PoolCapacityFor(_actors[i].Domain) > 0)
+            TrafficDomain domain = _actors[i].Domain;
+            double promoteRadius = Tier0RadiusFor(domain);
+            int domainCap = PoolCapacityFor(domain);
+            if (dist <= promoteRadius && domainCap > 0)
             {
-                if (ActiveCountFor(_actors[i].Domain) >= PoolCapacityFor(_actors[i].Domain))
+                bool parkedRoad = IsParkedRoadActor(in _actors[i]);
+                if (parkedRoad)
                 {
-                    int victim = FindEvictionVictim(_actors[i].Domain, dist, simTick);
+                    if (parkedRoadCap <= 0)
+                    {
+                        _actors[i].Tier = dist <= Tier1OuterRadiusMeters ? TrafficTier.Tier1 : TrafficTier.Tier2;
+                        continue;
+                    }
+
+                    if (_activeParkedRoad >= parkedRoadCap)
+                    {
+                        int parkedVictim = FindEvictionVictim(TrafficDomain.Road, dist, simTick, parkedRoadOnly: true);
+                        if (parkedVictim >= 0)
+                        {
+                            DecrementActivePool(in _actors[parkedVictim]);
+                            _actors[parkedVictim].SetFlag(TrafficActorFlags.Promoted, false);
+                            _actors[parkedVictim].Tier = _nearestPlayerDist[parkedVictim] <= Tier1OuterRadiusMeters
+                                ? TrafficTier.Tier1
+                                : TrafficTier.Tier2;
+                        }
+                    }
+
+                    if (_activeParkedRoad >= parkedRoadCap)
+                    {
+                        _actors[i].Tier = dist <= Tier1OuterRadiusMeters ? TrafficTier.Tier1 : TrafficTier.Tier2;
+                        continue;
+                    }
+                }
+
+                if (ActiveCountFor(domain) >= domainCap)
+                {
+                    int victim = FindEvictionVictim(domain, dist, simTick, parkedRoadOnly: false);
                     if (victim >= 0)
                     {
-                        DecrementActivePool(_actors[victim].Domain);
+                        DecrementActivePool(in _actors[victim]);
                         _actors[victim].SetFlag(TrafficActorFlags.Promoted, false);
                         _actors[victim].Tier = _nearestPlayerDist[victim] <= Tier1OuterRadiusMeters
                             ? TrafficTier.Tier1
@@ -433,9 +559,9 @@ public sealed class WorldTrafficDirector
                     }
                 }
 
-                if (ActiveCountFor(_actors[i].Domain) < PoolCapacityFor(_actors[i].Domain))
+                if (ActiveCountFor(domain) < domainCap && (!parkedRoad || _activeParkedRoad < parkedRoadCap))
                 {
-                    IncrementActivePool(_actors[i].Domain);
+                    IncrementActivePool(in _actors[i]);
                     _actors[i].SetFlag(TrafficActorFlags.Promoted, true);
                     _actors[i].Tier = TrafficTier.Tier0;
                     continue;
@@ -587,7 +713,7 @@ public sealed class WorldTrafficDirector
         _actors[index] = a;
     }
 
-    private int FindEvictionVictim(TrafficDomain domain, double challengerDistance, uint simTick)
+    private int FindEvictionVictim(TrafficDomain domain, double challengerDistance, uint simTick, bool parkedRoadOnly = false)
     {
         int bestVictim = -1;
         double bestDist = challengerDistance;
@@ -597,6 +723,11 @@ public sealed class WorldTrafficDirector
         {
             TrafficActorRecord candidate = _actors[i];
             if (candidate.IsDead || !candidate.IsPromoted || candidate.Domain != domain || candidate.IsInCombat)
+            {
+                continue;
+            }
+
+            if (parkedRoadOnly && !IsParkedRoadActor(in candidate))
             {
                 continue;
             }
@@ -639,12 +770,15 @@ public sealed class WorldTrafficDirector
         _ => 0,
     };
 
-    private void IncrementActivePool(TrafficDomain domain)
+    private void IncrementActivePool(in TrafficActorRecord record)
     {
-        switch (domain)
+        switch (record.Domain)
         {
             case TrafficDomain.Air: _activeAir++; break;
-            case TrafficDomain.Road: _activeRoad++; break;
+            case TrafficDomain.Road:
+                _activeRoad++;
+                if (IsParkedRoadActor(in record)) _activeParkedRoad++;
+                break;
             case TrafficDomain.Rail: _activeRail++; break;
             case TrafficDomain.Sea: _activeSea++; break;
         }
@@ -690,12 +824,15 @@ public sealed class WorldTrafficDirector
         return (int)(h ^ (h >> 33));
     }
 
-    private void DecrementActivePool(TrafficDomain domain)
+    private void DecrementActivePool(in TrafficActorRecord record)
     {
-        switch (domain)
+        switch (record.Domain)
         {
             case TrafficDomain.Air: if (_activeAir > 0) _activeAir--; break;
-            case TrafficDomain.Road: if (_activeRoad > 0) _activeRoad--; break;
+            case TrafficDomain.Road:
+                if (_activeRoad > 0) _activeRoad--;
+                if (IsParkedRoadActor(in record) && _activeParkedRoad > 0) _activeParkedRoad--;
+                break;
             case TrafficDomain.Rail: if (_activeRail > 0) _activeRail--; break;
             case TrafficDomain.Sea: if (_activeSea > 0) _activeSea--; break;
         }

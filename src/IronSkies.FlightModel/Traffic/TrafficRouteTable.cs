@@ -169,6 +169,117 @@ public sealed class TrafficRouteTable
         return routeIdx;
     }
 
+    /// <summary>
+    /// Registers a new road route, or reuses the edge slice of an unreferenced existing road route
+    /// when the route/edge pool is full (prevents unbounded growth during rolling bubble top-ups).
+    /// </summary>
+    public int RegisterOrReuseRoadRoute(
+        RoadNetworkGraph graph,
+        ReadOnlySpan<int> edgeIndices,
+        ReadOnlySpan<bool> edgeForward,
+        int originHubIndex,
+        int destHubIndex,
+        bool loopShuttle = true)
+    {
+        int direct = RegisterRoadRoute(graph, edgeIndices, edgeForward, originHubIndex, destHubIndex, loopShuttle);
+        if (direct >= 0)
+        {
+            return direct;
+        }
+
+        ArgumentNullException.ThrowIfNull(graph);
+        int count = edgeIndices.Length;
+        if (count < 1 || edgeForward.Length < count)
+        {
+            return -1;
+        }
+
+        // Find an unreferenced road route whose allocated edge slice is >= count.
+        for (int r = 0; r < _routeCount; r++)
+        {
+            ref readonly TrafficRouteHeader h = ref _routes[r];
+            if (h.Domain != TrafficDomain.Road || h.EdgeCount < count)
+            {
+                continue;
+            }
+
+            bool inUse = false;
+            for (int a = 0; a < _actorCount; a++)
+            {
+                if (_actors[a].Active && _actors[a].RouteIndex == r)
+                {
+                    inUse = true;
+                    break;
+                }
+            }
+
+            if (inUse)
+            {
+                continue;
+            }
+
+            int firstOffset = h.FirstEdgeOffset;
+            double cum = 0.0;
+            for (int i = 0; i < count; i++)
+            {
+                int eIdx = edgeIndices[i];
+                if ((uint)eIdx >= (uint)graph.EdgeCount)
+                {
+                    return -1;
+                }
+
+                _edgeIndices[firstOffset + i] = eIdx;
+                _edgeForward[firstOffset + i] = edgeForward[i];
+                _edgeCumStartM[firstOffset + i] = cum;
+                cum += graph.GetEdge(eIdx).LengthMeters;
+            }
+
+            if (cum <= 1.0)
+            {
+                return -1;
+            }
+
+            _routes[r] = new TrafficRouteHeader(
+                TrafficDomain.Road, firstOffset, count, cum, originHubIndex, destHubIndex, loopShuttle);
+            return r;
+        }
+
+        return -1;
+    }
+
+    /// <summary>Clears only the hub index so road zone rescoping preserves active rail routes.</summary>
+    public void ClearHubs() => _hubCount = 0;
+
+    /// <summary>
+    /// Reassigns an existing macro actor slot to a new route/progress/speed without growing the
+    /// macro actor pool (used by rolling local-bubble top-up and 150 km zone rescope). Zero alloc.
+    /// </summary>
+    public bool TryReassignActor(
+        int actorSlot,
+        int routeIndex,
+        double initialProgressM,
+        double cruiseSpeedMs,
+        double dwellDurationSec,
+        bool reverse = false)
+    {
+        if ((uint)actorSlot >= (uint)_actorCount || (uint)routeIndex >= (uint)_routeCount)
+        {
+            return false;
+        }
+
+        ref MacroRouteActorState a = ref _actors[actorSlot];
+        a.Active = true;
+        a.RouteIndex = routeIndex;
+        a.ProgressM = DeterministicMath.Clamp(initialProgressM, 0.0, _routes[routeIndex].TotalLengthM);
+        a.CruiseSpeedMs = DeterministicMath.Max(0.0, cruiseSpeedMs);
+        a.DwellRemainingSec = 0.0;
+        a.DwellDurationSec = DeterministicMath.Max(0.0, dwellDurationSec);
+        a.Reverse = reverse;
+        a.IsParked = false;
+        a.HaltedOnBlockage = false;
+        return true;
+    }
+
     public int RegisterRailRoute(
         RailNetworkGraph graph,
         ReadOnlySpan<int> edgeIndices,

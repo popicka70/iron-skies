@@ -182,7 +182,8 @@ public sealed partial class GroundVehicleSim
         double dwellDurationSec = 0.0,
         ulong seed = 1,
         IGroundSurface? ground = null,
-        IWaterSurfaceProvider? water = null)
+        IWaterSurfaceProvider? water = null,
+        double laneOffsetM = 0.0)
     {
         if ((uint)routeIndex >= (uint)_routeCount)
         {
@@ -202,6 +203,15 @@ public sealed partial class GroundVehicleSim
         _vehicles[idx].ActorId = actorId;
         _vehicles[idx].RouteIndex = routeIndex;
         _vehicles[idx].DwellDurationSec = DeterministicMath.Max(0.0, dwellDurationSec);
+        _vehicles[idx].LaneOffsetM = laneOffsetM;
+        if (laneOffsetM != 0.0)
+        {
+            double laneOff = ResolveLaneOffsetM(in _vehicles[idx], in _edges[startEdge]);
+            ComputeRoadPoint(_edges[startEdge], startArc, laneOff, out double le, out double ln);
+            _vehicles[idx].EastM = le;
+            _vehicles[idx].NorthM = ln;
+            _vehicles[idx].LateralOffsetM = laneOff;
+        }
         if (ground is not null)
         {
             UpdatePose(ref _vehicles[idx], ground, water);
@@ -329,11 +339,13 @@ public sealed partial class GroundVehicleSim
         double len = first.LengthM;
         double dx = len > 1e-6 ? (first.EndEastM - first.StartEastM) / len : 1.0;
         double dy = len > 1e-6 ? (first.EndNorthM - first.StartNorthM) / len : 0.0;
+        double laneOff = ResolveLaneOffsetM(in v, in first);
+        ComputeRoadPoint(in first, 0.0, laneOff, out double se, out double sn);
         v.EdgeIndex = r.FirstSpan;
         v.ArcS = 0.0;
-        v.EastM = first.StartEastM;
-        v.NorthM = first.StartNorthM;
-        v.LateralOffsetM = 0.0;
+        v.EastM = se;
+        v.NorthM = sn;
+        v.LateralOffsetM = laneOff;
         v.YawRad = DeterministicMath.Atan2(dy, dx);
         v.SpeedMs = DeterministicMath.Min(v.TargetSpeedMs, first.SpeedLimitMs) * 0.5;
         UpdatePose(ref v, ground, water);

@@ -1026,7 +1026,7 @@ public partial class Main : Node3D
         if (_trafficDirector is not null)
         {
             _trafficFocusScratch[0] = new TrafficPlayerFocus(focusE, focusN, focus.Z);
-            _trafficDirector.Tick((uint)_tick, 0.0, _trafficFocusScratch);
+            _trafficDirector.EvaluateTiersNow((uint)_tick, _trafficFocusScratch);
         }
 
         SyncLivingWorldRoadBubble(focusE, focusN, force: true);
@@ -1039,6 +1039,13 @@ public partial class Main : Node3D
             SyncLivingWorldMaritimeBubble(focusE, focusN, force: true);
         }
         WireLivingWorldAirDamageTargets();
+
+        if (_trafficDirector is not null && _groundVehicles is not null)
+        {
+            GD.Print($"[living-world] initial Tier-0 bubble roadMoving={_trafficDirector.ActiveTier0MovingRoad} " +
+                     $"roadParked={_trafficDirector.ActiveTier0ParkedRoad} groundVehicles={_groundVehicles.Count} " +
+                     $"trains={_trains?.Count ?? 0} vessels={_vessels.Count}");
+        }
     }
 
     private void ForwardLivingWorldGunProjectiles()

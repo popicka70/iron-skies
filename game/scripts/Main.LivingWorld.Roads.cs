@@ -16,6 +16,10 @@ public partial class Main : Node3D
     private const double GroundTrafficZoneRadiusM = 300_000.0;
     private const double GroundTrafficRescopeDistM = 150_000.0;
     private const double RoadBubbleSyncIntervalSec = 1.0;
+    private const double RoadTopUpMoveDistM = 12_000.0;
+    private const double RoadTopUpEmergencyMoveDistM = 6_000.0;
+    private const double RoadTopUpRecycleMinDistM = 35_000.0;
+    private const int RoadTopUpMaxConvoysPerSync = 4;
     private const string DefaultRoadNetworkPath = "res://assets/traffic/road_france_england.isrd";
     private const int MaxRoadMeta = 1024;
     private const int MaxAStarRoadEdges = 4096;
@@ -50,10 +54,16 @@ public partial class Main : Node3D
     private bool _roadZoneSeeded;
     private double _roadZoneCenterE;
     private double _roadZoneCenterN;
+    private double _roadTopUpCenterE;
+    private double _roadTopUpCenterN;
+    private bool _roadTopUpInitialized;
+    private int _roadTopUpSerial;
     private double _roadBubbleSyncAccumSec;
     private readonly int[] _roadAStarEdgesScratch = new int[MaxAStarRoadEdges];
     private readonly bool[] _roadAStarFwdScratch = new bool[MaxAStarRoadEdges];
     private readonly List<RoadEdgeSpan> _roadDrapeScratch = new(512);
+    private readonly List<(ulong ActorId, int DirectorIndex, int MacroSlot)> _recyclableMovingRoadSlots = new(256);
+    private readonly List<(ulong ActorId, int DirectorIndex)> _recyclableParkedRoadSlots = new(256);
 
     private bool IsStagedRoadShowcase() =>
         _lwShowcaseScenario is "convoy-strike" or "convoy-interdiction";
@@ -63,7 +73,11 @@ public partial class Main : Node3D
     {
         _roadActorCount = 0;
         _roadZoneSeeded = false;
+        _roadTopUpInitialized = false;
+        _roadTopUpSerial = 0;
         _roadBubbleSyncAccumSec = 0.0;
+        _recyclableMovingRoadSlots.Clear();
+        _recyclableParkedRoadSlots.Clear();
         _groundRailRouteTable?.Clear();
         if (!IsStagedRoadShowcase())
         {
@@ -107,14 +121,48 @@ public partial class Main : Node3D
             {
                 return;
             }
+
+            // Rescope cleanly without leaking actor slots in WorldTrafficDirector or TrafficRouteTable.
+            for (int i = 0; i < _roadActorCount; i++)
+            {
+                ref RoadActorMeta m = ref _roadActors[i];
+                if ((uint)m.DirectorIndex >= (uint)_trafficDirector.ActorCount)
+                {
+                    continue;
+                }
+
+                ref readonly TrafficActorRecord rec = ref _trafficDirector.GetActor(m.DirectorIndex);
+                if (rec.IsDead)
+                {
+                    continue;
+                }
+
+                if (rec.IsPromoted)
+                {
+                    _trafficDirector.ForceDemoteActor(m.DirectorIndex);
+                }
+
+                if (m.IsParked)
+                {
+                    _recyclableParkedRoadSlots.Add((m.ActorId, m.DirectorIndex));
+                }
+                else if (m.MacroSlot >= 0)
+                {
+                    _recyclableMovingRoadSlots.Add((m.ActorId, m.DirectorIndex, m.MacroSlot));
+                }
+            }
         }
 
         _roadZoneSeeded = true;
         _roadZoneCenterE = focusEastM;
         _roadZoneCenterN = focusNorthM;
+        _roadTopUpCenterE = focusEastM;
+        _roadTopUpCenterN = focusNorthM;
+        _roadTopUpInitialized = true;
         _roadActorCount = 0;
         _groundVehicles.ClearRoutes();
-        _groundRailRouteTable ??= new TrafficRouteTable(maxHubs: 1024, maxRoutes: 512, maxRouteEdges: 65_536, maxActors: 1536);
+        _groundRailRouteTable ??= new TrafficRouteTable(maxHubs: 1024, maxRoutes: 1024, maxRouteEdges: 131_072, maxActors: 2048);
+        _groundRailRouteTable.ClearHubs();
 
         _roadGraph = LoadOrExtractRoadGraph(focusEastM, focusNorthM);
         _roadPlanner = _roadGraph is not null && _roadGraph.EdgeCount > 0
@@ -174,6 +222,7 @@ public partial class Main : Node3D
             _roadBubbleSyncAccumSec = 0.0;
         }
 
+        int activeMovingTier0 = 0;
         for (int i = 0; i < _roadActorCount; i++)
         {
             ref RoadActorMeta m = ref _roadActors[i];
@@ -205,8 +254,39 @@ public partial class Main : Node3D
             {
                 SyncPromotedRoadActorToDirector(ref m);
             }
+
+            if (m.Promoted && !m.IsParked)
+            {
+                activeMovingTier0++;
+            }
+        }
+
+        if (!force && _roadTopUpInitialized && _roadGraph is not null && _roadPlanner is not null)
+        {
+            int targetMoving = TargetMovingTier0Road(GameSettings.TrafficDensity);
+            if (targetMoving > 0 && activeMovingTier0 < targetMoving)
+            {
+                double tde = focusEastM - _roadTopUpCenterE;
+                double tdn = focusNorthM - _roadTopUpCenterN;
+                double moveDistSq = tde * tde + tdn * tdn;
+                bool normalShift = moveDistSq >= RoadTopUpMoveDistM * RoadTopUpMoveDistM;
+                bool lowShift = activeMovingTier0 < targetMoving / 2
+                    && moveDistSq >= RoadTopUpEmergencyMoveDistM * RoadTopUpEmergencyMoveDistM;
+                if (normalShift || lowShift)
+                {
+                    TopUpLocalRoadTraffic(focusEastM, focusNorthM, targetMoving - activeMovingTier0);
+                }
+            }
         }
     }
+
+    private static int TargetMovingTier0Road(TrafficDensityPreset density) => density switch
+    {
+        TrafficDensityPreset.Off => 0,
+        TrafficDensityPreset.Low => 18,
+        TrafficDensityPreset.High => 54,
+        _ => 36,
+    };
 
     /// <summary>
     /// Wave 3 hook: forwards gun/cannon projectile segment hits to promoted Tier-0 road vehicles
@@ -372,7 +452,8 @@ public partial class Main : Node3D
         bool reverse,
         ulong seed)
     {
-        if (_trafficDirector is null || _groundRailRouteTable is null || _roadGraph is null || string.IsNullOrEmpty(archetypeId))
+        if (_trafficDirector is null || _groundRailRouteTable is null || _roadGraph is null
+            || _roadActorCount >= MaxRoadMeta || string.IsNullOrEmpty(archetypeId))
         {
             return false;
         }
@@ -381,33 +462,57 @@ public partial class Main : Node3D
             routeIdx, progressM, reverse, _roadGraph, null,
             out double eastM, out double northM, out double headingRad, out _);
         double routeLen = _groundRailRouteTable.GetRoute(routeIdx).TotalLengthM;
+        int speedCmS = (int)DeterministicMath.Floor(speedMs * 100.0 + 0.5);
 
-        var rec = new TrafficActorRecord
+        ulong assignedId = actorId;
+        int dirIdx;
+        int macroSlot;
+        if (_recyclableMovingRoadSlots.Count > 0)
         {
-            ActorId = actorId,
-            RouteId = (uint)routeIdx,
-            ArchetypeId = 1u,
-            ProgressMeters = progressM,
-            EastMeters = eastM,
-            NorthMeters = northM,
-            AltitudeMeters = 0,
-            SpeedCmS = (int)DeterministicMath.Floor(speedMs * 100.0 + 0.5),
-            Domain = TrafficDomain.Road,
-            Faction = faction,
-            AliveMask = 1,
-            Flags = TrafficActorFlags.ExternalMacro,
-        };
-        int dirIdx = _trafficDirector.RegisterActor(in rec, routeLen, headingRad, externalMacro: true);
-        int macroSlot = _groundRailRouteTable.RegisterActor(
-            actorId, dirIdx, routeIdx, TrafficDomain.Road, progressM, speedMs, dwellSec, reverse, isParked: false);
-        if (macroSlot < 0)
+            int last = _recyclableMovingRoadSlots.Count - 1;
+            (assignedId, dirIdx, macroSlot) = _recyclableMovingRoadSlots[last];
+            _recyclableMovingRoadSlots.RemoveAt(last);
+            if (!_trafficDirector.TryReassignActor(
+                    dirIdx, (uint)routeIdx, routeLen, progressM, reverse, eastM, northM, 0, headingRad, speedCmS, faction)
+                || !_groundRailRouteTable.TryReassignActor(macroSlot, routeIdx, progressM, speedMs, dwellSec, reverse))
+            {
+                return false;
+            }
+        }
+        else
         {
-            return false;
+            if (_trafficDirector.ActorCount >= _trafficDirector.MaxActors)
+            {
+                return false;
+            }
+
+            var rec = new TrafficActorRecord
+            {
+                ActorId = assignedId,
+                RouteId = (uint)routeIdx,
+                ArchetypeId = 1u,
+                ProgressMeters = progressM,
+                EastMeters = eastM,
+                NorthMeters = northM,
+                AltitudeMeters = 0,
+                SpeedCmS = speedCmS,
+                Domain = TrafficDomain.Road,
+                Faction = faction,
+                AliveMask = 1,
+                Flags = TrafficActorFlags.ExternalMacro,
+            };
+            dirIdx = _trafficDirector.RegisterActor(in rec, routeLen, headingRad, externalMacro: true);
+            macroSlot = _groundRailRouteTable.RegisterActor(
+                assignedId, dirIdx, routeIdx, TrafficDomain.Road, progressM, speedMs, dwellSec, reverse, isParked: false);
+            if (macroSlot < 0)
+            {
+                return false;
+            }
         }
 
         _roadActors[_roadActorCount++] = new RoadActorMeta
         {
-            ActorId = actorId,
+            ActorId = assignedId,
             DirectorIndex = dirIdx,
             MacroSlot = macroSlot,
             RouteIndex = routeIdx,
@@ -455,13 +560,30 @@ public partial class Main : Node3D
         ulong nextActorId = 300_000UL;
         double rSq = GroundTrafficZoneRadiusM * GroundTrafficZoneRadiusM;
 
-        // 1. Airfield aprons/dispersals (strictly outside runway clear zones, dry, obstacle-free).
+        // 1. Airfield aprons/dispersals sorted nearest-first so local airfields always populate first.
         AirfieldPlacementSpec[] airfields = Airfield.RegisteredAirfields;
-        for (int a = 0; a < airfields.Length && parkedCount < maxParked / 2; a++)
+        var sortedAirfields = new List<(int Index, double DistSq)>(128);
+        for (int a = 0; a < airfields.Length; a++)
         {
-            AirfieldPlacementSpec af = airfields[a];
-            double dSq = (af.CenterEast - focusE) * (af.CenterEast - focusE) + (af.CenterNorth - focusN) * (af.CenterNorth - focusN);
-            if (dSq > rSq) continue;
+            double de = airfields[a].CenterEast - focusE;
+            double dn = airfields[a].CenterNorth - focusN;
+            double dSq = de * de + dn * dn;
+            if (dSq <= rSq)
+            {
+                sortedAirfields.Add((a, dSq));
+            }
+        }
+        sortedAirfields.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+
+        int localParkedCap = Math.Max(8, (int)Math.Round(40 * densityScale));
+        int localParkedCount = 0;
+        const double localBubbleRSq = 15_000.0 * 15_000.0;
+
+        for (int a = 0; a < sortedAirfields.Count && parkedCount < maxParked / 2; a++)
+        {
+            AirfieldPlacementSpec af = airfields[sortedAirfields[a].Index];
+            bool isLocal = sortedAirfields[a].DistSq <= localBubbleRSq;
+            if (isLocal && localParkedCount >= localParkedCap) continue;
 
             GlobeGeodesy.Geodetic geo = nav.FromGrid(new Vec3(af.CenterEast, af.CenterNorth, 0.0));
             TrafficFaction fac = _lwCatalogs.Frontlines.ResolveFaction(
@@ -470,6 +592,7 @@ public partial class Main : Node3D
 
             for (int slot = 0; slot < 4 && parkedCount < maxParked / 2; slot++)
             {
+                if (isLocal && localParkedCount >= localParkedCap) break;
                 double side = (slot & 1) == 0 ? 1.0 : -1.0;
                 double lateral = af.HalfWidthMeters + 85.0 + (slot / 2) * 28.0;
                 double along = (slot - 1.5) * 45.0;
@@ -481,20 +604,39 @@ public partial class Main : Node3D
                 if (RegisterParkedRoadActor(nextActorId++, archId, fac, pe, pn, apronYaw, rng.NextUInt64()))
                 {
                     parkedCount++;
+                    if (isLocal) localParkedCount++;
                 }
             }
         }
 
-        // 2. Railway stations, ports, depots, and town road pull-offs.
-        for (int h = 0; h < _groundRailRouteTable.HubCount && parkedCount < maxParked; h++)
+        // 2. Railway stations, ports, depots, and town road pull-offs sorted nearest-first.
+        var sortedHubs = new List<(int HubIdx, double DistSq)>(_groundRailRouteTable.HubCount);
+        for (int h = 0; h < _groundRailRouteTable.HubCount; h++)
         {
             ref readonly TrafficHub hub = ref _groundRailRouteTable.GetHub(h);
             if (hub.Kind == TrafficHubKind.Airfield) continue;
+            double de = hub.EastM - focusE;
+            double dn = hub.NorthM - focusN;
+            sortedHubs.Add((h, de * de + dn * dn));
+        }
+        sortedHubs.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
 
+        for (int idx = 0; idx < sortedHubs.Count && parkedCount < maxParked; idx++)
+        {
+            int h = sortedHubs[idx].HubIdx;
+            bool isLocal = sortedHubs[idx].DistSq <= localBubbleRSq;
+            if (isLocal && localParkedCount >= localParkedCap) continue;
+
+            ref readonly TrafficHub hub = ref _groundRailRouteTable.GetHub(h);
             int perHub = hub.Kind is TrafficHubKind.Station or TrafficHubKind.Port ? 3 : 2;
             for (int k = 0; k < perHub && parkedCount < maxParked; k++)
             {
-                if (_roadActorCount >= MaxRoadMeta || _trafficDirector.ActorCount >= _trafficDirector.MaxActors) return;
+                if (isLocal && localParkedCount >= localParkedCap) break;
+                if (_roadActorCount >= MaxRoadMeta
+                    || (_recyclableParkedRoadSlots.Count == 0 && _trafficDirector.ActorCount >= _trafficDirector.MaxActors))
+                {
+                    return;
+                }
                 double ang = (k * 2.09439510239) + (h * 0.37);
                 double dist = hub.Kind == TrafficHubKind.Port ? 90.0 + k * 24.0 : 45.0 + k * 22.0;
                 double pe = hub.EastM + DeterministicMath.Cos(ang) * dist;
@@ -521,6 +663,7 @@ public partial class Main : Node3D
                 if (RegisterParkedRoadActor(nextActorId++, archId, hub.Faction, pe, pn, yaw, rng.NextUInt64()))
                 {
                     parkedCount++;
+                    if (isLocal) localParkedCount++;
                 }
             }
         }
@@ -565,31 +708,52 @@ public partial class Main : Node3D
         double enuYawRad,
         ulong seed)
     {
-        if (_trafficDirector is null || _roadActorCount >= MaxRoadMeta
-            || _trafficDirector.ActorCount >= _trafficDirector.MaxActors || string.IsNullOrEmpty(archetypeId))
+        if (_trafficDirector is null || _roadActorCount >= MaxRoadMeta || string.IsNullOrEmpty(archetypeId))
         {
             return false;
         }
 
         double compassHdg = EnuYawToCompass(enuYawRad);
-        var rec = new TrafficActorRecord
+        ulong assignedId = actorId;
+        int dirIdx;
+        if (_recyclableParkedRoadSlots.Count > 0)
         {
-            ActorId = actorId,
-            RouteId = uint.MaxValue,
-            ArchetypeId = 2u,
-            EastMeters = eastM,
-            NorthMeters = northM,
-            AltitudeMeters = 0,
-            SpeedCmS = 0,
-            Domain = TrafficDomain.Road,
-            Faction = faction,
-            AliveMask = 1,
-            Flags = TrafficActorFlags.ExternalMacro,
-        };
-        int dirIdx = _trafficDirector.RegisterActor(in rec, routeLengthMeters: 0.0, headingRad: compassHdg, externalMacro: true);
+            int last = _recyclableParkedRoadSlots.Count - 1;
+            (assignedId, dirIdx) = _recyclableParkedRoadSlots[last];
+            _recyclableParkedRoadSlots.RemoveAt(last);
+            if (!_trafficDirector.TryReassignActor(
+                    dirIdx, uint.MaxValue, 0.0, 0.0, false, eastM, northM, 0, compassHdg, 0, faction))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            if (_trafficDirector.ActorCount >= _trafficDirector.MaxActors)
+            {
+                return false;
+            }
+
+            var rec = new TrafficActorRecord
+            {
+                ActorId = assignedId,
+                RouteId = uint.MaxValue,
+                ArchetypeId = 2u,
+                EastMeters = eastM,
+                NorthMeters = northM,
+                AltitudeMeters = 0,
+                SpeedCmS = 0,
+                Domain = TrafficDomain.Road,
+                Faction = faction,
+                AliveMask = 1,
+                Flags = TrafficActorFlags.ExternalMacro,
+            };
+            dirIdx = _trafficDirector.RegisterActor(in rec, routeLengthMeters: 0.0, headingRad: compassHdg, externalMacro: true);
+        }
+
         _roadActors[_roadActorCount++] = new RoadActorMeta
         {
-            ActorId = actorId,
+            ActorId = assignedId,
             DirectorIndex = dirIdx,
             MacroSlot = -1,
             RouteIndex = -1,
@@ -635,16 +799,48 @@ public partial class Main : Node3D
             || rec.ProgressMeters > m.SimRouteWindowEndM;
         if (needBuild)
         {
-            m.SimRouteIndex = BuildDrapedSimRoute(
-                m.RouteIndex,
-                rec.ProgressMeters,
-                actorReverse,
-                out m.SimRouteWindowStartM,
-                out m.SimRouteWindowEndM);
-            m.SimRouteReversed = actorReverse;
-            if (m.SimRouteIndex < 0)
+            // Reuse an already-draped Tier-0 route window from a convoy sibling on the same macro route.
+            int sharedSimRoute = -1;
+            double sharedStart = 0.0;
+            double sharedEnd = 0.0;
+            for (int k = 0; k < _roadActorCount; k++)
             {
-                return;
+                ref readonly RoadActorMeta other = ref _roadActors[k];
+                if (other.IsParked || other.RouteIndex != m.RouteIndex || other.SimRouteIndex < 0
+                    || other.SimRouteReversed != actorReverse)
+                {
+                    continue;
+                }
+
+                if (rec.ProgressMeters >= other.SimRouteWindowStartM && rec.ProgressMeters <= other.SimRouteWindowEndM)
+                {
+                    sharedSimRoute = other.SimRouteIndex;
+                    sharedStart = other.SimRouteWindowStartM;
+                    sharedEnd = other.SimRouteWindowEndM;
+                    break;
+                }
+            }
+
+            if (sharedSimRoute >= 0)
+            {
+                m.SimRouteIndex = sharedSimRoute;
+                m.SimRouteWindowStartM = sharedStart;
+                m.SimRouteWindowEndM = sharedEnd;
+                m.SimRouteReversed = actorReverse;
+            }
+            else
+            {
+                m.SimRouteIndex = BuildDrapedSimRoute(
+                    m.RouteIndex,
+                    rec.ProgressMeters,
+                    actorReverse,
+                    out m.SimRouteWindowStartM,
+                    out m.SimRouteWindowEndM);
+                m.SimRouteReversed = actorReverse;
+                if (m.SimRouteIndex < 0)
+                {
+                    return;
+                }
             }
         }
 
@@ -656,8 +852,9 @@ public partial class Main : Node3D
         double localProg = DeterministicMath.Clamp(frac, 0.0, 1.0) * simLen;
         int vIdx = _groundVehicles.SpawnOnRoute(
             m.ActorId, m.ArchetypeId, m.SimRouteIndex, localProg, m.CruiseSpeedMs,
-            leaderIndex: -1, desiredSpacingM: 28.0, dwellDurationSec: m.DwellDurationSec,
-            seed: m.Seed, ground: _heightmap, water: _heightmap as IWaterSurfaceProvider);
+            leaderIndex: -1, desiredSpacingM: 32.0, dwellDurationSec: m.DwellDurationSec,
+            seed: m.Seed, ground: _heightmap, water: _heightmap as IWaterSurfaceProvider,
+            laneOffsetM: 1.65);
         ApplyPersistedRoadDamage(vIdx, in rec);
         m.Promoted = true;
     }
@@ -756,10 +953,15 @@ public partial class Main : Node3D
                 (0, 0) => PickActiveVehicle(catalog, date, "kubelwagen_82", "opel_blitz_36"),
                 (0, 1) => PickActiveVehicle(catalog, date, "sdkfz_251", "opel_blitz_36"),
                 (0, 2) => PickActiveVehicle(catalog, date, "panzer_iv_h", "sdkfz_234", "opel_blitz_36"),
+                (0, _) => PickActiveVehicle(catalog, date, "sdkfz_234", "kubelwagen_82", "opel_blitz_36"),
                 (1, 0) => PickActiveVehicle(catalog, date, "opel_blitz_36"),
                 (1, 1) => PickActiveVehicle(catalog, date, "opel_blitz_tanker", "opel_blitz_36"),
                 (1, 2) => PickActiveVehicle(catalog, date, "sdkfz_7", "opel_blitz_36"),
-                (2, _) => PickActiveVehicle(catalog, date, "wirbelwind", "opel_blitz_tanker", "opel_blitz_36"),
+                (2, _) => PickActiveVehicle(catalog, date, "opel_blitz_36", "opel_blitz_tanker"),
+                (3, 0 or 2) => PickActiveVehicle(catalog, date, "opel_blitz_tanker", "opel_blitz_36"),
+                (3, _) => PickActiveVehicle(catalog, date, "sdkfz_251", "opel_blitz_36"),
+                (4, _) => PickActiveVehicle(catalog, date, "opel_blitz_36", "sdkfz_7"),
+                (5, _) => PickActiveVehicle(catalog, date, "wirbelwind", "sdkfz_251", "opel_blitz_36"),
                 _ => PickActiveVehicle(catalog, date, "opel_blitz_36", "civ_sedan_1939"),
             };
         }
@@ -774,9 +976,15 @@ public partial class Main : Node3D
             (0, 0) => PickActiveVehicle(catalog, date, "willys_mb", "cckw_353"),
             (0, 1) => PickActiveVehicle(catalog, date, "m3_halftrack", "cckw_353"),
             (0, 2) => PickActiveVehicle(catalog, date, "sherman_m4", "m3_halftrack", "cckw_353"),
+            (0, _) => PickActiveVehicle(catalog, date, "willys_mb", "m3_halftrack", "cckw_353"),
             (1, 0) => PickActiveVehicle(catalog, date, "cckw_353"),
             (1, 1) => PickActiveVehicle(catalog, date, "bedford_bowser", "cckw_353"),
-            (2, _) => PickActiveVehicle(catalog, date, "m16_mgmc", "bedford_bowser", "cckw_353"),
+            (1, 2) => PickActiveVehicle(catalog, date, "m3_halftrack", "cckw_353"),
+            (2, _) => PickActiveVehicle(catalog, date, "cckw_353", "bedford_bowser"),
+            (3, 0 or 2) => PickActiveVehicle(catalog, date, "bedford_bowser", "cckw_353"),
+            (3, _) => PickActiveVehicle(catalog, date, "m3_halftrack", "cckw_353"),
+            (4, _) => PickActiveVehicle(catalog, date, "cckw_353", "willys_mb"),
+            (5, _) => PickActiveVehicle(catalog, date, "m16_mgmc", "m3_halftrack", "cckw_353"),
             _ => PickActiveVehicle(catalog, date, "cckw_353", "civ_sedan_1939"),
         };
     }
