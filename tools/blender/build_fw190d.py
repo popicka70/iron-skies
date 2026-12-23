@@ -61,6 +61,7 @@ from pathlib import Path
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -508,7 +509,12 @@ def build_and_slice_d9_fuselage(
             se = list({e for f in geom_y for e in f.edges})
             bmesh.ops.bisect_plane(bm, geom=sv + se + geom_y, plane_co=(0.0, y_p, 0.0), plane_no=(0.0, 1.0, 0.0))
     bm.faces.ensure_lookup_table()
-    z_geom = [f for f in bm.faces if -0.76 <= f.calc_center_median().y <= 0.66 and f.calc_center_median().z > 0.30]
+    # Select by extent, not by centre: a long flank triangle centred low would stay uncut and
+    # stand above the rim as a tooth in the pilot's side window.
+    z_geom = [
+        f for f in bm.faces
+        if max(v.co.z for v in f.verts) > 0.45 and max(v.co.y for v in f.verts) > -0.76 and min(v.co.y for v in f.verts) < 0.66
+    ]
     if z_geom:
         sv = list({v for f in z_geom for v in f.verts})
         se = list({e for f in z_geom for e in f.edges})
@@ -617,40 +623,55 @@ def build_and_slice_d9_fuselage(
     bvh_fus = make_bvh([raw])
 
     def flank_xz(side_s: float, y_q: float) -> tuple[float, float]:
-        for z_probe in (0.446, 0.435, 0.420, 0.405, 0.390, 0.370):
+        for z_probe in (0.4495, 0.446, 0.435, 0.420, 0.405, 0.390, 0.370):
             hit, _, _, _ = bvh_fus.ray_cast(Vector((side_s * 0.72, y_q, z_probe)), Vector((-side_s, 0.0, 0.0)), 0.50)
             if hit is not None and hit.x * side_s > 0.28:
                 return hit.x, z_probe
         return side_s * 0.46, 0.425
 
+    def glass_foot_x(y_q: float) -> float:
+        # Half-width of the Canopy / CanopyHoodGlass lower edge (measured on the LOD0 glazing).
+        ys, xs = (0.18, 0.30, 0.45, 0.55, 0.62), (0.305, 0.300, 0.288, 0.279, 0.271)
+        return float(np.interp(y_q, ys, xs))
+
     skirt_parts: list[bpy.types.Object] = []
     for side in (-1.0, 1.0):
-        pts_in, pts_mid, pts_out = [], [], []
+        rows: list[list[tuple[float, float, float]]] = [[] for _ in range(10)]
         # SillSkirt stays strictly outside CockpitStructure (|X| <= 0.320 at mid-cockpit, tapering forward)
-        for k in range(17):
-            yk = -0.72 + (0.62 - (-0.72)) * k / 16.0
+        for k in range(45):
+            yk = -0.72 + (0.62 - (-0.72)) * k / 44.0
             wk, _ = canopy_profile(min(max(yk, -0.57), 0.62))
             x_fl, z_fl = flank_xz(side, min(max(yk, -0.70), 0.60))
             x_outer = abs(x_fl)
             x_sill = max(0.308, min(wk + 0.015, 0.332)) if yk < 0.35 else max(0.240, wk + 0.012)
-            x_sh = max(x_sill + 0.018, min(x_outer - 0.01, 0.365))
             # The sill follows the bottom edge of the glazing (same curve as canopy_sill_z in
             # build_fw190d9_cockpit.py); any higher and it walls in the lower canopy.
             if yk <= 0.18:
                 z_sill = 0.490 - 0.038 * (yk + 1.11) / 1.29
             else:
                 z_sill = 0.452 + 0.223 * min(1.0, (yk - 0.18) / 0.45) ** 1.25
-            pts_in.append((side * x_sill, yk, z_sill))
-            pts_mid.append((side * x_sh, yk, z_sill - 0.008))
-            pts_out.append((side * x_outer, yk, z_fl - 0.002))
-        sv = pts_in + pts_mid + pts_out
-        nk = len(pts_in)
+            # The skin leaves the glass right at its lower edge and drops straight to the fuselage
+            # shoulder. A level ledge outside the glass stands beside the panel as a green plate.
+            x_lip = max(x_sill + 0.004, glass_foot_x(yk) + 0.008)
+            # Join at the rim of the cutout (z = 0.45): a rim standing proud shows its dark inside.
+            z_lip, z_out = z_sill - 0.004, z_fl
+            rows[0].append((side * x_sill, yk, z_sill))
+            w_cowl = smoothstep_scalar(0.50, 0.62, yk)
+            for r in range(1, len(rows)):
+                t = (r - 1) / (len(rows) - 2)
+                x, z = x_lip + (x_outer - x_lip) * t, z_lip + (z_out - z_lip) * t
+                # Bulge forward to meet the convex cowl, or its open rim shows behind the slope.
+                hit, _, _, _ = bvh_fus.ray_cast(Vector((side * x, 0.625, 1.2)), Vector((0.0, 0.0, -1.0)), 1.0)
+                if hit is not None and 0.0 < t < 1.0:
+                    z += w_cowl * max(0.0, min(hit.z + 0.001, z_lip) - z)
+                rows[r].append((side * x, yk, z))
+        sv = [p for row in rows for p in row]
+        nk = len(rows[0])
         sf = []
-        for k in range(nk - 1):
-            q1 = (k, nk + k, nk + k + 1, k + 1)
-            q2 = (nk + k, 2 * nk + k, 2 * nk + k + 1, nk + k + 1)
-            sf.append(q1 if side > 0 else q1[::-1])
-            sf.append(q2 if side > 0 else q2[::-1])
+        for r in range(len(rows) - 1):
+            for k in range(nk - 1):
+                q = (r * nk + k, (r + 1) * nk + k, (r + 1) * nk + k + 1, r * nk + k + 1)
+                sf.append(q if side > 0 else q[::-1])
         sk_obj = mesh_object(f"SillSkirt_{side:+.0f}", sv, sf, exterior, mats["airframe"], smooth=True, split_angle_deg=32.0)
         bpy.context.view_layer.objects.active = sk_obj
         bpy.ops.object.modifier_apply(modifier="EdgeSplit")
