@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled;
 
+#include "res://assets/shaders/cockpit_rigid.gdshaderinc"
+
 // Dedicated showcase optical glass & Mk II reflector-sight combiner shader for
 // Spitfire LF Mk IX (both interior cockpit glazing and exterior Canopy hood).
 // Uses dark optical absorption (zero milky diffuse alpha box) paired with true
@@ -70,6 +72,7 @@ float vnoise(vec3 p) {
 }
 
 void vertex() {
+	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
 	vertex_local = VERTEX;
 	eye_local = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 }

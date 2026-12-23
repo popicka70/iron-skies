@@ -1,5 +1,7 @@
 shader_type spatial;
 
+#include "res://assets/shaders/cockpit_rigid.gdshaderinc"
+
 // Dedicated showcase cockpit finish shader for Spitfire LF Mk IX.
 // Smooth continuous multi-octave wrinkle enamel, per-zone operational grime
 // (footwell/pedal mud & boot-scuffing, side-console oily patina, hand-rubbed
@@ -45,6 +47,7 @@ float vnoise(vec3 p) {
 }
 
 void vertex() {
+	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
 	local_pos = VERTEX;
 }
 

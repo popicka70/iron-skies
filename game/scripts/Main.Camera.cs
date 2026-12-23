@@ -622,9 +622,11 @@ public partial class Main : Node3D
             // and the cockpit rigs.
             (float eyeX, float eyeHeight, float aft) =
                 SpitfireCockpitMotionModel.GetPilotEyeDatum(_definition.Id, heroCockpit);
-            Vector3 eye = aircraft + cockpitBasis.Y * (eyeHeight + (_seatHeight - 0.72f))
-                + cockpitBasis.Z * aft;
-            eye += cockpitBasis.X * eyeX;
+            // Kept relative to the aircraft: adding the kilometre-long position first would round the
+            // seat to float32 and shake the cockpit (CockpitRigidView).
+            Vector3 seat = cockpitBasis.Y * (eyeHeight + (_seatHeight - 0.72f))
+                + cockpitBasis.Z * aft
+                + cockpitBasis.X * eyeX;
 
             bool cockpitLifeActive = GameSettings.CockpitCameraShakeEnabled
                 && heroCockpit
@@ -663,7 +665,7 @@ public partial class Main : Node3D
             Vector3 panelOffset = Vector3.Zero;
             if (cockpitLifeActive)
             {
-                eye += cockpitBasis.X * life.EyeOffsetX
+                seat += cockpitBasis.X * life.EyeOffsetX
                     + cockpitBasis.Y * life.EyeOffsetY
                     + cockpitBasis.Z * life.EyeOffsetZ;
                 panelOffset = new Vector3(life.PanelOffsetX, life.PanelOffsetY, life.PanelOffsetZ);
@@ -682,13 +684,13 @@ public partial class Main : Node3D
 
             if (headPose.IsActive)
             {
-                eye += cockpitBasis.X * (float)headPose.OffsetXM
+                seat += cockpitBasis.X * (float)headPose.OffsetXM
                     + cockpitBasis.Y * (float)headPose.OffsetYM
                     + cockpitBasis.Z * (float)headPose.OffsetZM;
             }
             if (_cockpitAuditDir is not null)
             {
-                eye += cockpitBasis * _cockpitAuditEyeOffset;
+                seat += cockpitBasis * _cockpitAuditEyeOffset;
             }
 
             // When Cockpit Camera Shake is disabled, lock camera orientation strictly to the
@@ -739,7 +741,7 @@ public partial class Main : Node3D
                 double blendIn = _cockpitFixateLatLon?.BlendInSec ?? _cockpitFixateOffset!.Value.BlendInSec;
                 double returnAt = _cockpitFixateLatLon?.ReturnAtSec ?? _cockpitFixateOffset!.Value.ReturnAtSec;
                 PromoCameraModel.ComputeCockpitFixationAngles(
-                    new Vec3(eye.X, eye.Y, eye.Z),
+                    new Vec3(aircraft.X + seat.X, aircraft.Y + seat.Y, aircraft.Z + seat.Z),
                     new Vec3(targetGodot.X, targetGodot.Y, targetGodot.Z),
                     new Vec3(-cockpitBasis.Z.X, -cockpitBasis.Z.Y, -cockpitBasis.Z.Z),
                     new Vec3(cockpitBasis.X.X, cockpitBasis.X.Y, cockpitBasis.X.Z),
@@ -784,14 +786,14 @@ public partial class Main : Node3D
             // and carry the cockpit interior along, so only what lies beyond the glass shifts.
             Basis toLocal = cockpitBasis.Transposed();
             Vector3 glassOffset = _armoredWindscreenView.Evaluate(
-                _aircraft, _definition.Id, toLocal * (eye - aircraft), toLocal * -look.Z);
-            eye += cockpitBasis * glassOffset;
+                _aircraft, _definition.Id, toLocal * seat, toLocal * -look.Z);
+            seat += cockpitBasis * glassOffset;
             _aircraft.SetCockpitPanelOffset(panelOffset + glassOffset);
 
             CockpitCameraImpulseSample impulse = StepCockpitCameraImpulse(delta, inCockpit: true);
             if (impulse.Active)
             {
-                eye += cockpitBasis.X * impulse.EyeOffsetRightM
+                seat += cockpitBasis.X * impulse.EyeOffsetRightM
                     + cockpitBasis.Y * impulse.EyeOffsetUpM
                     - cockpitBasis.Z * impulse.EyeOffsetFwdM;
                 if (impulse.YawOffsetDeg != 0.0f)
@@ -807,7 +809,8 @@ public partial class Main : Node3D
                     look = look.Rotated(look.Z, Mathf.DegToRad(impulse.RollOffsetDeg));
                 }
             }
-            _camera.GlobalTransform = new Transform3D(look, eye);
+            _camera.GlobalTransform = new Transform3D(look, aircraft + seat);
+            _aircraft.SetCockpitCamera(look, cockpitBasis, seat);
     }
 
     private void UpdateChaseCamera(double delta)

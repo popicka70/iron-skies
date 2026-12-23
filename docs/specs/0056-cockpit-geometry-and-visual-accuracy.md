@@ -140,10 +140,14 @@ Full evidence and line-level builder root causes for each aircraft live in [docs
 
 ## Remaining Work
 
-None — all Waves 0–4 are complete and verified across all 26 flyable aircraft.
+- [ ] Exterior seen from the cockpit (engine cowl) keeps the engine transform and moves up to ~1.5 px at a cell edge; the damage system swaps those materials at runtime, so the cockpit fix does not carry over directly.
+- [ ] `ArmoredWindscreenOptics` reference rake is stale against the shipped pane (warning at load): `bf109-g6` 50.7° vs 46.4°, `mosquito-fb6` 57.3° vs 51.4°, `p38j` 62.8° vs 47.7°. Check each against its drawing before changing the table.
+
+Waves 0–4 are complete and verified across all 26 flyable aircraft.
 
 ## Changelog
 
+- **2026-12-23 (`bf109-k4` canopy and cockpit tremble, owner report):** Rebuilt the K-4 windscreen on drawing and photo evidence in both builders (bow `y = 0.330`, rake `50.3° -> 39.9°`, glazed roof panel, one quarter-light with a single lower rail per side; the second bar and the solid header plate had no source). Closed every see-through area: quarter fairing, hood sill cap, firewall edge, hood rear fairing outside and inside; removed the donor tub, sill lip and deck that covered the authored walls. Geometry gate `8/8 PASS`, `0` defects; card audit `70` cards, `0` problems; `--cockpit-audit` hull share forward views `2.7–15.5 % -> 0 %`, all views `<= 0.61 %` (was up to `29.7 %`). `ArmoredWindscreenOptics` reference `36.0 -> 39.9°`; `WindscreenFrame` added to `hull_objects` (it carries the fairings). Cockpit tremble with camera shake off: float32 cancellation far from the render origin, fixed by `CockpitRigidView` for all hero cockpits, single and multiplayer (panel movement at 4K scale, 7 km offset: `3.4 x 2.1 px -> 0.04 x 0.06 px`; at 9 km altitude `4.3 -> 0.05 px`). Fleet check at 7 km offset: all 33 cockpits move `<= 0.09 px`; the eight also measured without the fix moved `1.5–2.7 px`.
 - **2026-12-23 (owner report: D-9 side plates):** `fw190-d9` `SillSkirt` had a level ledge up to 12 cm wide outside the quarter glass that stood beside the panel as two green plates. The skin now drops from the glass edge straight to the fuselage shoulder, joins the cutout rim, and curves into the cowl over the last 12 cm (LOD0-2, skin and cockpit rebuilt; geometry gate 0 defects, optics unchanged). The forward views of the other 32 aircraft show no such ledge.
 - **2026-12-23 (owner report: D-9 plate, hollow fuselages; fleet review of 33 aircraft):** Added `--cockpit-audit <dir>` (21 views to ±145° with lean, plus back-face paint). Cockpit view now keeps `FuselageCenter` and lines the hull with a dark back-face pass (`AircraftVisual.HullLiner.cs`); exterior parts pointing into the cockpit are dropped in that view. `fw190-d9`: removed the 118 mm header plate (pane top `y 0.200 / z 0.928`, rake 58.0° → 56.1°, front bow on the windscreen arch) and lowered the exterior `SillSkirt` to the glazing edge (LOD0-2 and skin rebuilt). `bf110-g4`: removed the wing upper skin that crossed the pilot's bay. Bomber gunner flashes no longer draw as permanent orange squares.
 

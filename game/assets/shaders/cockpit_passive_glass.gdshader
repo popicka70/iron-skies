@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
+#include "res://assets/shaders/cockpit_rigid.gdshaderinc"
+
 uniform vec3 tint : source_color = vec3(0.65, 0.78, 0.71);
 uniform float opacity = 0.018;
 // Cockpit canopy weather FX uniforms (driven by CanopyWeatherFxModel on exterior-facing
@@ -50,6 +52,7 @@ vec3 wx_hash32(vec2 p) {
 }
 
 void vertex() {
+	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
 	vertex_local = VERTEX;
 	eye_local = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 }

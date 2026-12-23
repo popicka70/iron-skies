@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled;
 
+#include "res://assets/shaders/cockpit_rigid.gdshaderinc"
+
 // Shared optical combiner & cockpit glass shader across the 25 non-Spitfire-IX aircraft.
 // Models physical dielectric Schlick Fresnel sky/horizon reflection, thin chamfered
 // green-cyan optical border edge, and translucent warm-amber tungsten collimated reticle
@@ -28,6 +30,7 @@ varying vec3 vertex_local;
 varying vec3 eye_local;
 
 void vertex() {
+	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
 	vertex_local = VERTEX;
 	eye_local = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 }

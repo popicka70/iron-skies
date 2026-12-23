@@ -47,6 +47,7 @@ public partial class Main : Node3D
     private void ParseCockpitAuditOptions()
     {
         AircraftVisual.HullLinerDisabledForDiagnostics = HasUserFlag("--no-hull-liner");
+        CockpitRigidView.DisabledForDiagnostics = HasUserFlag("--no-cockpit-rigid");
         _cockpitAuditDir = ReadUserOption("--cockpit-audit");
         if (_cockpitAuditDir is null)
         {

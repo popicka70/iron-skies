@@ -2,6 +2,8 @@ shader_type spatial;
 // Inner face of the single-sided exterior skin, drawn only in cockpit view (AircraftVisual.HullLiner.cs).
 render_mode cull_front, diffuse_burley, specular_disabled, shadows_disabled;
 
+#include "res://assets/shaders/cockpit_rigid.gdshaderinc"
+
 uniform vec3 primer : source_color = vec3(0.17, 0.18, 0.175);
 
 // Bottom edge of the cockpit glazing, sampled along the aircraft (Godot aircraft frame, metres).
@@ -13,6 +15,7 @@ uniform float sill_y[48];
 varying vec3 aircraft_position;
 
 void vertex() {
+	MODELVIEW_MATRIX[3] = cockpit_rigid_origin(MODELVIEW_MATRIX[3]);
 	aircraft_position = (hull_to_aircraft * vec4(VERTEX, 1.0)).xyz;
 }
 
