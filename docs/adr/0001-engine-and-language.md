@@ -32,7 +32,7 @@ glue where it is clearly cheaper.
 - We own the gaps: no Nanite/Lumen equivalent, limited virtual texturing, weaker
   out-of-the-box cloud tooling. Mitigations and an escape hatch are documented in
   `docs/architecture/rendering.md`.
-- C# is fast enough for the FDM (a few hundred microseconds per step) and far more
+- C# is fast enough for the FDM (1.3–1.75 µs per 240 Hz step, see ADR-0007) and far more
   productive than C++ for gameplay; determinism is handled by policy, not by language.
 - Godot's float32 world space forces a floating-origin design (see ADR-0006).
 - The engine is a dependency, not a platform: the simulation core stays engine-agnostic.
