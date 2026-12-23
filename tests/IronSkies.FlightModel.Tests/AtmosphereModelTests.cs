@@ -49,7 +49,7 @@ public sealed class AtmosphereModelTests
         var model = new AtmosphereModel();
         model.SetMedium(new AtmosphereMedium(km, 2_500.0));
         model.Integrate(10.0, 0.0, 0.6, 0.0, km * 1000.0, 96, out _, out _, out LinearRgb through);
-        Assert.InRange(through.G, 0.015, 0.030); // exp(-3.912) = 0.02
+        Assert.InRange(through.G, 0.045, 0.055); // 5 % contrast at the reported visibility
     }
 
     [Theory]
@@ -135,9 +135,13 @@ public sealed class AtmosphereModelTests
         AtmosphereFrame moon = Frame(Inputs(-25.0, moonDeg: 40.0, moon: 1.0));
         AtmosphereFrame stars = Frame(Inputs(-25.0));
         double day = noon.Ground.Luminance;
-        Assert.InRange(moon.Ground.Luminance / day, 0.04, 0.16);
-        Assert.InRange(stars.Ground.Luminance / day, 0.001, 0.05);
+        Assert.InRange(moon.Ground.Luminance / day, 0.15, 0.25);
+        Assert.InRange(stars.Ground.Luminance / day, 0.08, 0.20);
+        Assert.True(moon.Ground.Luminance > 1.2 * stars.Ground.Luminance);
         Assert.True(stars.Zenith.Luminance > 0.0);
+        // Late twilight has little colour left.
+        AtmosphereFrame dusk = Frame(Inputs(-14.0));
+        Assert.InRange(dusk.SolarHorizon.R / dusk.SolarHorizon.B, 0.3, 6.0);
     }
 
     [Fact]

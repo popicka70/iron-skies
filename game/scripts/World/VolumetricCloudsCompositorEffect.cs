@@ -24,10 +24,7 @@ internal struct VolumetricCloudFrameState
     public float HighAltitudeM;
     public double SnowBias;
     public double OuterRangeMeters;
-    public float FogBeginMeters;
-    public float FogEndMeters;
-    public float FogDensity;
-    public float FogAerialPerspective;
+    public LinearRgb SunAtClouds;
 
     public double RenderOriginEastM;
     public double RenderOriginNorthM;
@@ -374,10 +371,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 HighAltitudeM = _maps.HighAltitudeM,
                 SnowBias = snowBias,
                 OuterRangeMeters = outerRangeMeters,
-                FogBeginMeters = environment.FogDepthBegin,
-                FogEndMeters = environment.FogDepthEnd,
-                FogDensity = environment.FogDensity,
-                FogAerialPerspective = environment.FogAerialPerspective,
+                SunAtClouds = PhysicalAtmosphere.Shown.SunAtClouds,
                 RenderOriginEastM = renderOrigin.East,
                 RenderOriginNorthM = renderOrigin.North,
                 RenderOriginEpoch = renderOrigin.Epoch,
@@ -733,6 +727,8 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 MakeUniform(RenderingDevice.UniformType.Image, 8, _rawCloudTex),
                 MakeUniform(RenderingDevice.UniformType.Image, 9, _rawMetaTex),
                 MakeSamplerTextureUniform(10, _samplerClampLinear, _mapTextures.ShownRegional),
+                MakeSamplerTextureUniform(11, _samplerClampLinear, PhysicalAtmosphere.AirGasRd()),
+                MakeSamplerTextureUniform(12, _samplerClampLinear, PhysicalAtmosphere.AirHazeRd()),
             ];
             _cachedRaySet = UniformSetCacheRD.GetCache(_raymarchShader, 0, rayUniforms);
         }

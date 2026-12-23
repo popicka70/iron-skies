@@ -2,6 +2,7 @@
 // Early-Z opaque (zero discard): shrinks cleanly into ground past fade_end.
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 uniform float agl_fade = 1.0;
 uniform float fade_start = 175.0;
@@ -66,4 +67,5 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = spec * (1.0 - cs_w * 0.65);
+	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

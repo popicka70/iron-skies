@@ -41,12 +41,20 @@ public sealed class AtmosphereModel
     public const double EarthRadiusM = 6_371_000.0;
     public const double TopM = 80_000.0;
     public const double GroundAlbedo = 0.14;
-    public const double HazeScaleHeightM = WeatherVisibility.DefaultHazeScaleHeightM;
-    public const double MieAnisotropy = 0.76;
+
+    /// <summary>Haze thins by e in this height above its top, a soft inversion.</summary>
+    public const double HazeScaleHeightM = 1_000.0;
+
+    /// <summary>-ln(0.05): at the reported visibility a dark object keeps 5 % contrast.</summary>
+    public const double ContrastConstant = 2.995732273553991;
+
+    public const double MieAnisotropy = 0.62;
+
+    /// <summary>Share of the light on top of a cloud layer that leaves its underside.</summary>
+    public const double CloudDiffuseTransmission = 0.42;
 
     private const double RayleighScaleM = 8_000.0;
     private const double AerosolAlbedo = 0.93;
-    private const double CloudDiffuseTransmission = 0.42;
     private const double InverseFourPi = 0.079577471545947673;
 
     private const int TransMu = 64;
@@ -83,9 +91,9 @@ public sealed class AtmosphereModel
 
         double visibilityKm = DeterministicMath.Clamp(medium.SurfaceVisibilityKm, 0.05, 280.0);
         double green = DeterministicMath.Max(
-            WeatherVisibility.ExtinctionPerMeter(visibilityKm) - Rayleigh.G, 1.0e-6);
+            ContrastConstant / (visibilityKm * 1_000.0) - Rayleigh.G, 1.0e-6);
         // Fine haze scatters blue more; fog droplets are too large for that.
-        double fine = WeatherVisualParams.SmoothStep(2.0, 12.0, visibilityKm);
+        double fine = WeatherVisualParams.SmoothStep(4.0, 25.0, visibilityKm);
         _haze = new LinearRgb(green * (1.0 - 0.21 * fine), green, green * (1.0 + 0.30 * fine));
         BuildTransmittance();
         BuildMultipleScattering();
@@ -359,7 +367,11 @@ public sealed class AtmosphereModel
         }
 
         double hidden = 1.0 - _medium.CloudSunTransmission;
-        diffuse = sun * (hidden * CloudDiffuseTransmission * DeterministicMath.Max(muSun, 0.0));
+        // Haze scatters this light mostly onwards, so it loses little and no colour on the way down.
+        double depth = _haze.G * DeterministicMath.Max(
+            DeterministicMath.Min(_medium.CloudBaseM, _medium.HazeTopM) - heightM, 0.0);
+        diffuse = Transmittance(_medium.CloudBaseM, muSun)
+            * (hidden * CloudDiffuseTransmission * DeterministicMath.Max(muSun, 0.0) / (1.0 + 0.35 * depth));
         return sun * _medium.CloudSunTransmission;
     }
 
@@ -398,7 +410,8 @@ public sealed class AtmosphereModel
     /// Fills a table of the air between the eye and a point: rows are the ray's elevation
     /// (<see cref="RowSine"/>), columns the distance (<see cref="ColumnDistance"/>). The direction to the
     /// side of the light is used; the phase of the gases is averaged and applied by the reader.
-    /// <paramref name="gas"/> gets RGB and the green transmittance, <paramref name="haze"/> RGB.
+    /// <paramref name="gas"/> gets RGB and the green transmittance, <paramref name="haze"/> RGB and the
+    /// blue transmittance relative to green.
     /// </summary>
     public void BuildAerial(
         double heightM, double muSun, LinearRgb light, double maxM, int width, int height,
@@ -419,8 +432,9 @@ public sealed class AtmosphereModel
                     Step(ref ray, start + (end - start) * i / parts);
                 }
 
-                Store(gas, haze, (y * width + x) * 4, ray.Smooth * light, ray.Haze * light,
-                    ray.Transmittance.G, add);
+                LinearRgb through = ray.Transmittance;
+                Store(gas, haze, (y * width + x) * 4, ray.Smooth * light, ray.Haze * light, through.G, add);
+                haze[(y * width + x) * 4 + 3] = through.B / DeterministicMath.Max(through.G, 1.0e-9);
             }
         }
     }

@@ -32,18 +32,18 @@ public sealed class AtmosphereFrame
     public static readonly LinearRgb MoonAtTop = new LinearRgb(1.85, 1.92, 1.96) * 2.3e-6;
 
     /// <summary>Airglow and starlight, as sky radiance in scene units before exposure.</summary>
-    public static readonly LinearRgb NightGlow = new LinearRgb(0.75, 0.95, 1.30) * 1.6e-9;
+    public static readonly LinearRgb NightGlow = new LinearRgb(0.75, 0.95, 1.30) * 8.0e-9;
 
     /// <summary>
     /// <see cref="RelativeLight"/> before scaling, for the 42 degree sun in clear air: the reference.
     /// </summary>
-    public const double ReferenceLight = 1.655;
+    public const double ReferenceLight = 1.684;
 
     /// <summary>Weight of a surface that faces the light, next to level ground, when judging brightness.</summary>
     private const double FacingWeight = 0.35;
 
     /// <summary>Weight of the brightest part of the horizon. It limits the glow of late twilight.</summary>
-    private const double GlowWeight = 0.10;
+    private const double GlowWeight = 0.06;
 
     private const double HorizonSine = 0.035;
 
@@ -131,17 +131,20 @@ public sealed class AtmosphereFrame
             + SideOfSun().Luminance * GlowWeight) / ReferenceLight;
         double exposure = ExposureModel.BaseExposure(RelativeLight);
         Exposure = exposure;
-        Scale(SkyGas, exposure);
-        Scale(SkyHaze, exposure);
-        Scale(AirGas, exposure);
-        Scale(AirHaze, exposure);
+        double night = ExposureModel.NightVision(RelativeLight);
+        Scale(SkyGas, exposure, night);
+        Scale(SkyHaze, exposure, night);
+        Scale(AirGas, exposure, night);
+        Scale(AirHaze, exposure, night);
 
-        Sun = sunDirect * exposure;
-        Moon = moonDirect * exposure;
-        SkyLight = skyLight * exposure;
-        Ground = level * (exposure * AtmosphereModel.GroundAlbedo);
-        CloudCeiling = (diffuse + skyLight * 0.35) * exposure;
-        SunAtClouds = _model.Transmittance(3_000.0, inputs.SunY) * SunAtTop * exposure;
+        Sun = Seen(sunDirect * exposure, night);
+        Moon = Seen(moonDirect * exposure, night);
+        SkyLight = Seen(skyLight * exposure, night);
+        Ground = Seen(level * (exposure * AtmosphereModel.GroundAlbedo), night);
+        LinearRgb above = _model.Transmittance(0.0, inputs.SunY) * SunAtTop * DeterministicMath.Max(inputs.SunY, 0.0)
+            + _model.Transmittance(0.0, inputs.MoonY) * moonTop * DeterministicMath.Max(inputs.MoonY, 0.0);
+        CloudCeiling = Seen((above + skyLight) * (AtmosphereModel.CloudDiffuseTransmission * exposure), night);
+        SunAtClouds = Seen(_model.Transmittance(3_000.0, inputs.SunY) * SunAtTop * exposure, night);
         ReadColours();
     }
 
@@ -163,15 +166,20 @@ public sealed class AtmosphereFrame
         }
     }
 
-    private static void Scale(double[] table, double factor)
+    private static void Scale(double[] table, double factor, double night)
     {
         for (int i = 0; i < table.Length; i += 4)
         {
-            table[i] *= factor;
-            table[i + 1] *= factor;
-            table[i + 2] *= factor;
+            LinearRgb c = Seen(new LinearRgb(table[i], table[i + 1], table[i + 2]) * factor, night);
+            table[i] = c.R;
+            table[i + 1] = c.G;
+            table[i + 2] = c.B;
         }
     }
+
+    /// <summary>The eye loses colour in the dark; grey-blue remains.</summary>
+    private static LinearRgb Seen(LinearRgb c, double night) =>
+        night <= 0.0 ? c : LinearRgb.Lerp(c, new LinearRgb(0.80, 1.0, 1.59) * c.Luminance, night);
 
     private LinearRgb IntegrateSky()
     {

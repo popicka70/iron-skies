@@ -12,6 +12,8 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled,
     diffuse_burley, specular_disabled, fog_disabled;
 
+#include "atmosphere.gdshaderinc"
+
 uniform sampler2D mask_tex : filter_linear, repeat_disable;
 uniform vec4 mask_rect = vec4(-100000.0, -600000.0, 1.0, 1.0);
 uniform float mask_enabled = 0.0;
@@ -43,11 +45,6 @@ uniform vec3 sky_solar_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 sky_antisolar_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 fog_light_color : source_color = vec3(0.65, 0.72, 0.80);
 uniform float fog_sky_affect = 0.30;
-uniform float fog_aerial_perspective = 0.65;
-uniform float fog_begin = 55000.0;
-uniform float fog_end = 100000.0;
-uniform float fog_curve = 2.0;
-uniform float fog_density = 1.0;
 uniform float low_sun_weight = 0.0;
 uniform float overcast_weight = 0.0;
 
@@ -234,6 +231,9 @@ vec3 azimuthal_horizon(vec3 ray_dir) {
 }
 
 vec3 sky_reflection(vec3 reflected) {
+    if (atmo_range.w > 0.75) {
+        return atmo_mirrored(reflected);
+    }
     float h = clamp(reflected.y, 0.0, 1.0);
     vec3 hor = azimuthal_horizon(reflected);
     vec3 colour = mix(hor, sky_top, pow(h, 0.45));
@@ -552,11 +552,10 @@ void fragment() {
         smoothstep(8000.0, 9500.0, camera_distance));
     alpha = mix(alpha, 1.0, deep_opaque);
 
-    vec3 view_ray_fog = normalize(world_pos - CAMERA_POSITION_WORLD);
-    vec3 sky_h_fog = azimuthal_horizon(view_ray_fog);
-    vec3 horizon_sky = mix(sky_h_fog, fog_light_color, fog_sky_affect);
-
-    if (globe_grid.z > 0.5 || curvature > 0.5) {
+    // The calculated haze reaches the colour of the sky by itself, and its far edge melts into it.
+    if (atmo_range.w < 0.75 && (globe_grid.z > 0.5 || curvature > 0.5)) {
+        vec3 sky_h_fog = azimuthal_horizon(normalize(world_pos - CAMERA_POSITION_WORLD));
+        vec3 horizon_sky = mix(sky_h_fog, fog_light_color, fog_sky_affect);
         float height = max(CAMERA_POSITION_WORLD.y - 0.3, 1.0);
         float tangent = sqrt(height * (2.0 * EARTH_RADIUS + height));
         float haze = smoothstep(0.55 * tangent, 0.96 * tangent, camera_distance);
@@ -565,15 +564,8 @@ void fragment() {
         alpha = mix(alpha, 1.0, haze);
     }
 
-    // Apply matching distance depth fog BEFORE volumetric clouds so thick clouds over the
-    // sea never get re-tinted by distant water fog, eliminating horizon seams in-cloud.
-    if (fog_density > 0.0001 && fog_end > fog_begin + 1.0) {
-        float fog_t = clamp((camera_distance - fog_begin) / max(fog_end - fog_begin, 1.0), 0.0, 1.0);
-        float env_fog = clamp(pow(fog_t, max(fog_curve, 0.01)) * fog_density, 0.0, 1.0);
-        vec3 env_fog_col = mix(fog_light_color, horizon_sky, clamp(fog_aerial_perspective * 0.65, 0.0, 1.0));
-        ALBEDO *= 1.0 - env_fog;
-        EMISSION = mix(EMISSION, env_fog_col, env_fog);
-    }
+    // Haze comes before the clouds, so that clouds over the sea are not tinted by the haze behind them.
+    atmo_apply(world_pos - CAMERA_POSITION_WORLD, ALBEDO, EMISSION);
 
     apply_volumetric_cloud_overlay(SCREEN_UV, ALBEDO, EMISSION);
 

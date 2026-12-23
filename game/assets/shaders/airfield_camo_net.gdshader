@@ -11,6 +11,7 @@
 // collapses into a solid slab at 20-60 m, while casting dappled sunlight onto the aircraft below.
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -147,4 +148,5 @@ void fragment() {
     SPECULAR = 0.08;
     // Soft translucent sunlit bounce through thin dyed hessian when viewed from beneath inside the pen.
     BACKLIGHT = albedo * 0.32;
+    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

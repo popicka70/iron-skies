@@ -11,10 +11,22 @@ namespace IronSkies.FlightModel.Atmosphere;
 public static class ExposureModel
 {
     /// <summary>
-    /// Picture brightness follows light to this power: a tenth of the light looks 63 % as bright. It
-    /// keeps evenings darker than noon and moonlight dark, but readable.
+    /// Picture brightness follows light to this power: a tenth of the light looks 69 % as bright, so
+    /// evenings are darker than noon.
     /// </summary>
-    public const double BrightnessPower = 0.20;
+    public const double BrightnessPower = 0.16;
+
+    /// <summary>
+    /// The same below <see cref="NightLight"/>, where the eye adapts to the dark: a full moon shows the
+    /// ground at 23 % and starlight at 17 % of midday brightness, dark but readable.
+    /// </summary>
+    public const double NightBrightnessPower = 0.06;
+
+    /// <summary>Light relative to midday at which night vision takes over, late in twilight.</summary>
+    public const double NightLight = 1.0e-3;
+
+    /// <summary>Share of colour lost when only starlight is left.</summary>
+    public const double MaxNightVision = 0.75;
 
     /// <summary>Light below this share of midday light is not brightened further: a moonless night.</summary>
     public const double MinRelativeLight = 6.0e-9;
@@ -22,13 +34,31 @@ public static class ExposureModel
     public const double MaxCorrectionStops = 1.0;
     public const double AdaptationSeconds = 2.0;
 
-    /// <summary>Share of the difference in brightness that the correction removes.</summary>
+    /// <summary>Share of the difference in brightness that the correction removes in a dark view.</summary>
     public const double CorrectionStrength = 0.45;
 
+    /// <summary>The same in a bright view: against the sun the eye narrows more readily.</summary>
+    public const double GlareStrength = 0.75;
+
     /// <summary>Factor for all natural light, given the light on the scene relative to midday.</summary>
-    public static double BaseExposure(double relativeLight) => DeterministicMath.Exp(
-        (BrightnessPower - 1.0)
-        * DeterministicMath.Log(DeterministicMath.Clamp(relativeLight, MinRelativeLight, 4.0)));
+    public static double BaseExposure(double relativeLight)
+    {
+        double light = DeterministicMath.Clamp(relativeLight, MinRelativeLight, 4.0);
+        double dark = DeterministicMath.Min(light / NightLight, 1.0);
+        return DeterministicMath.Exp(
+            BrightnessPower * DeterministicMath.Log(DeterministicMath.Max(light, NightLight))
+            + NightBrightnessPower * DeterministicMath.Log(dark)
+            - DeterministicMath.Log(light));
+    }
+
+    /// <summary>Share of colour that the eye loses in the dark, 0 by day.</summary>
+    public static double NightVision(double relativeLight)
+    {
+        double decades = DeterministicMath.Log(
+            NightLight / DeterministicMath.Max(relativeLight, 1.0e-12)) / DeterministicMath.Log(10.0);
+        double t = DeterministicMath.Clamp(decades / 2.5, 0.0, 1.0);
+        return MaxNightVision * t * t * (3.0 - 2.0 * t);
+    }
 
     /// <summary>Correction in stops for a view of mean brightness, given the wanted brightness.</summary>
     public static double TargetStops(double viewBrightness, double wantedBrightness)
@@ -39,7 +69,8 @@ public static class ExposureModel
         }
 
         double stops = DeterministicMath.Log(wantedBrightness / viewBrightness) / DeterministicMath.Log(2.0);
-        return DeterministicMath.Clamp(stops * CorrectionStrength, -MaxCorrectionStops, MaxCorrectionStops);
+        return DeterministicMath.Clamp(
+            stops * (stops < 0.0 ? GlareStrength : CorrectionStrength), -MaxCorrectionStops, MaxCorrectionStops);
     }
 
     /// <summary>Moves the correction towards its target; most of the way in two seconds.</summary>

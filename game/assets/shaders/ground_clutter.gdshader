@@ -2,6 +2,7 @@
 // INSTANCE_CUSTOM: x = random phase [0..1], y = normalized atlas cell (0..3)/4, z = hue shift, w = unused.
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 wind_dir = vec2(1.0, 0.0);
@@ -132,4 +133,5 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 	BACKLIGHT = col * vec3(1.28, 1.42, 0.48) * sss;
+	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

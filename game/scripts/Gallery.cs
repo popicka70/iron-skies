@@ -404,6 +404,7 @@ public sealed partial class Gallery : Node3D
     private void BuildEnvironment()
     {
         SkyAtmosphereApplier.ResetToMidday();
+        PhysicalAtmosphere.Start(legacy: true); // studio light, no haze
         var skyMaterial = new ProceduralSkyMaterial
         {
             SkyTopColor = new Color(0.15f, 0.32f, 0.62f),

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 #include "volumetric_cloud_overlay.gdshaderinc"
 
@@ -86,4 +87,5 @@ void fragment() {
 	float cloud_t = apply_volumetric_cloud_overlay(SCREEN_UV, ALBEDO, cloud_em);
 	SPECULAR *= cloud_t;
 	EMISSION = cloud_em;
+	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

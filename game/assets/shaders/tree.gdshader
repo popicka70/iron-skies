@@ -5,6 +5,7 @@
 // MultiMesh INSTANCE_CUSTOM: x = phase [0..1], y = is_deciduous (0/1), z = species / 6.0.
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D normal_tex : filter_linear_mipmap, repeat_disable;
@@ -221,4 +222,5 @@ void fragment() {
     ROUGHNESS = rough;
     SPECULAR = spec;
     BACKLIGHT = lod_debug ? vec3(0.0) : col * vec3(1.32, 1.48, 0.52) * leaf_sss;
+    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

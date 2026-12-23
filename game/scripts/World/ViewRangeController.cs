@@ -257,14 +257,22 @@ public sealed class ViewRangeController
             _fogBegin = fogBegin;
             _fogEnd = fogEnd;
             _fogDensity = fogDensity;
-            _environment.FogDepthBegin = (float)fogBegin;
-            _environment.FogDepthEnd = (float)fogEnd;
-            _environment.FogDepthCurve = fogCurve;
-            _environment.FogDensity = (float)fogDensity;
-            _environment.FogSkyAffect = fogSkyAffect;
-            _environment.FogAerialPerspective = fogAerialPerspective;
-            _terrain.SetSeaFogParameters(
-                fogBegin, fogEnd, fogCurve, fogDensity, fogSkyAffect, fogAerialPerspective);
+            PhysicalAtmosphere.SetOuterRange(outer);
+            if (!PhysicalAtmosphere.Enabled)
+            {
+                _environment.FogDepthBegin = (float)fogBegin;
+                _environment.FogDepthEnd = (float)fogEnd;
+                _environment.FogDepthCurve = fogCurve;
+                _environment.FogDensity = (float)fogDensity;
+                _environment.FogSkyAffect = fogSkyAffect;
+                _environment.FogAerialPerspective = fogAerialPerspective;
+                PhysicalAtmosphere.SetLegacyFog(
+                    new FogBandParams(fogBegin, fogEnd, fogCurve, fogDensity, fogSkyAffect, fogAerialPerspective),
+                    _environment.FogLightColor,
+                    SkyAtmosphereApplier.ToColor(SkyAtmosphereModel.Current.SkyHorizonColor));
+            }
+
+            _terrain.SetFogSkyAffect(fogSkyAffect);
         }
 
         if (rangeChanged)

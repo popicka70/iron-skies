@@ -760,7 +760,7 @@ public sealed partial class WheelGroundFx : Node3D
         _lastAtmosphereRevision = rev;
 
         SkyAtmosphereState state = SkyAtmosphereModel.Current;
-        (float sx, float sy, float sz) = state.SunElevationDegrees < 0.0f
+        (float sx, float sy, float sz) = !SkyAtmosphereApplier.SunIsMainLight(in state)
             ? SkyAtmosphereModel.CurrentMoonDirection
             : SkyAtmosphereModel.CurrentSunDirection;
 

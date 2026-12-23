@@ -1,0 +1,84 @@
+// Haze and sky from the calculated atmosphere (spec 0075). The tables are filled by PhysicalAtmosphere.cs
+// and shared by all shaders as global uniforms, so a world shader needs only this include and
+//     FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+// Sizes must match AtmosphereFrame.cs. Protected project-original shader (ADR-0015).
+
+global uniform sampler2D atmo_sky_gas : filter_linear, repeat_enable;
+global uniform sampler2D atmo_sky_haze : filter_linear, repeat_enable;
+global uniform sampler2D atmo_air_gas : filter_linear, repeat_disable;
+global uniform sampler2D atmo_air_haze : filter_linear, repeat_disable;
+global uniform vec4 atmo_sun;     // direction to the sun, w = share of gas light with a phase
+global uniform vec4 atmo_range;   // x = table distance, y..z = far edge that melts into the sky, w = 0 no tables yet
+global uniform vec4 atmo_ceiling; // radiance of the underside of the clouds, w = share of sky they cover
+
+const vec2 ATMO_SKY_SIZE = vec2(64.0, 48.0);
+const vec2 ATMO_AIR_SIZE = vec2(48.0, 32.0);
+
+float atmo_row(float sine) {
+	return 0.5 + 0.5 * sign(sine) * sqrt(abs(sine));
+}
+
+// Forward glow of haze droplets (g = 0.62, AtmosphereModel.MieAnisotropy), relative to equal scattering in all directions.
+float atmo_haze_phase(float c) {
+	float b = 1.3844 - 1.24 * c;
+	return 0.387267 * (1.0 + c * c) / (b * sqrt(b));
+}
+
+// Sky above the horizon, ground and haze below it, without sun, moon and stars.
+vec3 atmo_sky(vec3 dir) {
+	vec2 uv = vec2(
+		atan(dir.z, dir.x) * 0.15915494,
+		(atmo_row(dir.y) * (ATMO_SKY_SIZE.y - 1.0) + 0.5) / ATMO_SKY_SIZE.y);
+	// Level 0: the compass angle jumps from 1 to 0, which would pick a wrong mipmap or seam.
+	return textureLod(atmo_sky_gas, uv, 0.0).rgb
+		+ textureLod(atmo_sky_haze, uv, 0.0).rgb * atmo_haze_phase(dot(dir, atmo_sun.xyz));
+}
+
+// What a smooth surface mirrors: the sky with its cloud cover as one even layer.
+vec3 atmo_mirrored(vec3 dir) {
+	vec3 up = normalize(vec3(dir.x, max(dir.y, 0.004), dir.z));
+	return mix(atmo_sky(up), atmo_ceiling.rgb, atmo_ceiling.a);
+}
+
+// Light added by the air up to a point (rgb) and the share of green light that is lost (a). Red passes
+// better and blue worse than green; "tint" is what that does to the colour of the point.
+vec4 atmo_air(vec3 to_point, out vec3 tint) {
+	tint = vec3(1.0);
+	if (atmo_range.w <= 0.0) {
+		return vec4(0.0);
+	}
+	float d = max(length(to_point), 0.01);
+	vec3 dir = to_point / d;
+	vec2 grid = vec2(sqrt(min(d / atmo_range.x, 1.0)), atmo_row(dir.y));
+	vec2 uv = (grid * (ATMO_AIR_SIZE - 1.0) + 0.5) / ATMO_AIR_SIZE;
+	vec4 gas = textureLod(atmo_air_gas, uv, 0.0);
+	float c = dot(dir, atmo_sun.xyz);
+	// The table holds the gas light for the direction to the side of the sun.
+	float side = dir.y * atmo_sun.y;
+	float gas_phase = mix(1.0, (1.0 + c * c) / (1.0 + side * side), atmo_sun.w);
+	vec4 haze = textureLod(atmo_air_haze, uv, 0.0);
+	tint = vec3(1.0 + 0.55 * (1.0 - haze.a), 1.0, haze.a);
+	vec4 air = vec4(
+		gas.rgb * gas_phase + haze.rgb * atmo_haze_phase(c),
+		1.0 - gas.a);
+	if (d > atmo_range.y) {
+		air = mix(air, vec4(atmo_sky(dir), 1.0), smoothstep(atmo_range.y, atmo_range.z, d));
+	}
+	return air;
+}
+
+// Value for FOG: the renderer mixes the lit colour towards rgb by a.
+vec4 atmo_fog(vec3 to_point, inout vec3 albedo) {
+	vec3 tint;
+	vec4 air = atmo_air(to_point, tint);
+	albedo *= tint;
+	return vec4(air.rgb / max(air.a, 1e-4), air.a);
+}
+
+// The same for shaders that write their own light.
+void atmo_apply(vec3 to_point, inout vec3 albedo, inout vec3 emission) {
+	vec3 tint;
+	vec4 air = atmo_air(to_point, tint);
+	albedo *= tint * (1.0 - air.a);
+	emission = emission * tint * (1.0 - air.a) + air.rgb;
+}

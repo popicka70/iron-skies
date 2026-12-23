@@ -173,9 +173,12 @@ internal static class GraphicsQualityApplier
         // Post-processing only: never modify BackgroundMode, Sky, AmbientLight*, or depth Fog*.
         environment.TonemapMode = MapTonemap(profile.Tonemap);
         environment.TonemapExposure = (float)profile.TonemapExposure;
-        environment.TonemapWhite = (float)profile.TonemapWhite;
-        environment.TonemapAgxWhite = (float)profile.TonemapWhite;
-        environment.TonemapAgxContrast = (float)profile.TonemapAgxContrast;
+        // Hand-picked light (gallery, --legacy-light) has no values above 2 and was tuned with a softer curve.
+        bool calculated = World.PhysicalAtmosphere.Enabled;
+        float white = calculated ? (float)profile.TonemapWhite : 2.0f;
+        environment.TonemapWhite = white;
+        environment.TonemapAgxWhite = white;
+        environment.TonemapAgxContrast = calculated ? (float)profile.TonemapAgxContrast : 1.18f;
 
         environment.GlowEnabled = profile.GlowEnabled;
         environment.GlowIntensity = (float)profile.GlowIntensity;

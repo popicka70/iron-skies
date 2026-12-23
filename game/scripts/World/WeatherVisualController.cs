@@ -61,6 +61,9 @@ internal sealed class WeatherVisualController
     private float _lastAppliedSunModEnergy = float.NaN;
     private double _lastAtmoUpdateSimTimeSec = double.NaN;
     private float _lastAppliedLightning;
+    private int _lastPhysicalRevision = -1;
+    private float _profileExposure = 1.0f;
+    private float _appliedExposure = float.NaN;
     private bool _hasLastAppliedVol;
     private VolumetricAtmosphereState _lastAppliedVol;
     private GraphicsQualityPreset _lastVolQuality;
@@ -120,6 +123,57 @@ internal sealed class WeatherVisualController
     public WeatherSample? LatestSample => _latestSample;
     public WeatherVisualParams LatestVisual => _latestVisual;
     public WorldSurfaceWeatherState LatestSurfaceWeather => _latestSurfaceWeather;
+
+    /// <summary>The air at the observer, for the calculated atmosphere.</summary>
+    private static AtmosphereInputs AtmosphereAt(
+        in WeatherSample sample, in WeatherVisualParams visual, WeatherPreset preset, double eyeHeightM,
+        Vector3 sunDir, Vector3 moonDir, double moonIllumination, out double cloudCover)
+    {
+        double groundM = sample.AltitudeMslM - sample.AltitudeAglM;
+        double hazeTopM = PhysicalAtmosphere.DefaultHazeTopM;
+        if (sample.VisibilityKm.HasValue)
+        {
+            // Haze and rain fill the air below the clouds; the clouds themselves are drawn separately.
+            hazeTopM = sample.FogTopMslM
+                ?? (sample.LowestCloudBaseMslM > 0.0
+                    ? Math.Clamp(sample.LowestCloudBaseMslM, groundM + 200.0, groundM + 2_000.0)
+                    : groundM + (preset.HazeTopM ?? PhysicalAtmosphere.DefaultHazeTopM));
+        }
+
+        double above = sample.HighestCloudTopMslM > 0.0
+            ? WeatherVisualParams.SmoothStep(50.0, 650.0, sample.AltitudeMslM - sample.HighestCloudTopMslM)
+            : 1.0;
+        cloudCover = sample.TotalCloudCoverage * (1.0 - above);
+        var medium = new AtmosphereMedium(
+            sample.VisibilityKm ?? RegionalWeatherMap.DefaultClearVisibilityKm,
+            Math.Clamp(hazeTopM, 50.0, 9_000.0),
+            sample.LowestCloudBaseMslM > 0.0 ? sample.LowestCloudBaseMslM : 0.0,
+            visual.SunDimmingFactor);
+        return PhysicalAtmosphere.InputsFor(
+            Math.Max(eyeHeightM, 0.0), sunDir, moonDir, moonIllumination, in medium);
+    }
+
+    /// <summary>The quality profile sets the exposure; the view may move it by up to one stop.</summary>
+    private void ApplyExposure(Camera3D camera, double delta, bool force)
+    {
+        if (!PhysicalAtmosphere.Enabled)
+        {
+            return;
+        }
+
+        if (float.IsNaN(_appliedExposure) || MathF.Abs(_environment.TonemapExposure - _appliedExposure) > 1e-5f)
+        {
+            _profileExposure = _environment.TonemapExposure; // a quality change has written it again
+        }
+
+        float next = _profileExposure
+            * PhysicalAtmosphere.ViewExposure(camera.GlobalBasis, camera.Fov, delta, force);
+        if (next != _appliedExposure)
+        {
+            _appliedExposure = next;
+            _environment.TonemapExposure = next;
+        }
+    }
 
     public void ResetCameraVelocity()
     {
@@ -193,7 +247,8 @@ internal sealed class WeatherVisualController
             && !_wasAuroraActive
             && nightCloudCandidate == _wasNightCloudActive
             && !celestialTickDue
-            && !qualityChanged)
+            && !qualityChanged
+            && !PhysicalAtmosphere.Enabled)
         {
             // Keep volumetric clouds live on uniform legacy presets (breezy/gusty/stormy)
             // while keeping calm strictly zero-overhead once initialized.
@@ -311,6 +366,12 @@ internal sealed class WeatherVisualController
             moonIllum = atmo.MoonIllumination;
         }
 
+        atmo = PhysicalAtmosphere.Update(
+            in atmo, AtmosphereAt(in sample, in visual, preset, sim is null ? camera.GlobalPosition.Y : sample.AltitudeMslM,
+                sunDir, moonDir, moonIllum, out double cloudCover),
+            visual.SunDimmingFactor, cloudCover, force);
+        ApplyExposure(camera, delta, force);
+
         AuroraSkyModel.AuroraSkyParams aurora = AuroraSkyModel.Compute(
             observerLatDeg,
             atmo.SunElevationDegrees,
@@ -337,11 +398,14 @@ internal sealed class WeatherVisualController
             || celestialTickDue
             || qualityChanged
             || lightningActive
-            || (!visual.IsClearCalmBaseline && spatialTickDue);
+            || (!visual.IsClearCalmBaseline && spatialTickDue)
+            || PhysicalAtmosphere.Revision != _lastPhysicalRevision;
 
         if (atmoNeedsUpdate)
         {
             _lastAtmoUpdateSimTimeSec = simTimeSec;
+            _lastPhysicalRevision = PhysicalAtmosphere.Revision;
+            PhysicalAtmosphere.ApplyFog(_environment);
             _lastAppliedLightning = atmo.LightningFlash;
             _lastQualityPreset = currentPreset;
             SkyAtmosphereApplier.PublishCurrent(
@@ -411,7 +475,7 @@ internal sealed class WeatherVisualController
                 hazeTopM,
                 atmo.OvercastFactor,
                 visual.PrecipitationIntensity,
-                qualityProfile.VolumetricFogEnabled && !ForceDisableVolumetricFog,
+                qualityProfile.VolumetricFogEnabled && !ForceDisableVolumetricFog && !atmo.Physical,
                 qualityProfile.SdfgiEnabled);
             if (force || !_hasLastAppliedVol || _lastVolQuality != currentPreset || _lastAppliedVol != vol)
             {
@@ -422,7 +486,8 @@ internal sealed class WeatherVisualController
                     _environment, in qualityProfile, in vol);
             }
 
-            Vector3 activeLightDir = atmo.SunElevationDegrees < 0.0f && _moon is { Visible: true }
+            bool sunIsMainLight = SkyAtmosphereApplier.SunIsMainLight(in atmo);
+            Vector3 activeLightDir = !sunIsMainLight && _moon is { Visible: true }
                 ? _moon.GlobalTransform.Basis.Z.Normalized()
                 : sunDir;
 
@@ -439,7 +504,7 @@ internal sealed class WeatherVisualController
                 _environment.FogSkyAffect,
                 atmo.OvercastFactor);
 
-            float activeDirectionalEnergy = atmo.SunElevationDegrees < 0.0f && _moon is not null
+            float activeDirectionalEnergy = !sunIsMainLight && _moon is not null
                 ? _moon.LightEnergy
                 : atmo.DirectionalLightEnergy;
             _forests?.SetLighting(atmo.SunElevationDegrees, activeDirectionalEnergy);

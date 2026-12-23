@@ -52,9 +52,26 @@ layout(set = 0, binding = 7) uniform sampler2D tex_scene_depth;
 layout(rgba16f, set = 0, binding = 8) uniform writeonly image2D out_raw_cloud;
 layout(rg32f, set = 0, binding = 9) uniform writeonly image2D out_raw_meta;
 layout(set = 0, binding = 10) uniform sampler2DArray tex_weather2;
+layout(set = 0, binding = 11) uniform sampler2D tex_air_gas;
+layout(set = 0, binding = 12) uniform sampler2D tex_air_haze;
 
 const float PI = 3.14159265359;
 const float GOLDEN_RATIO = 0.61803398875;
+
+// Haze up to a distance, as atmo_air() in atmosphere.gdshaderinc: added light (rgb), lost share (a).
+vec4 haze_to(vec3 dir, float distance_m, float cos_theta) {
+    vec2 size = vec2(textureSize(tex_air_gas, 0));
+    vec2 grid = vec2(
+        sqrt(min(distance_m / u.fog_params.x, 1.0)),
+        0.5 + 0.5 * sign(dir.y) * sqrt(abs(dir.y)));
+    vec2 uv = (grid * (size - 1.0) + 0.5) / size;
+    vec4 gas = textureLod(tex_air_gas, uv, 0.0);
+    float side = dir.y * u.sun_dir_and_energy.y;
+    float gas_phase = mix(1.0, (1.0 + cos_theta * cos_theta) / (1.0 + side * side), u.fog_params.y);
+    float b = 1.3844 - 1.24 * cos_theta;
+    float haze_phase = 0.387267 * (1.0 + cos_theta * cos_theta) / (b * sqrt(b));
+    return vec4(gas.rgb * gas_phase + textureLod(tex_air_haze, uv, 0.0).rgb * haze_phase, 1.0 - gas.a);
+}
 
 float hg_phase(float cos_theta, float g) {
     float g2 = g * g;
@@ -233,9 +250,6 @@ void evaluate_high_cirrus(
     vec3 direct = sun_col * (u.sun_dir_and_energy.w * 0.58 * day_vis * phase);
     vec3 amb = mix(sky_top, sky_hor, 0.55) * 0.56;
     vec3 cirrus_col = direct + amb;
-
-    float aerial = 1.0 - exp(-t / max(u.fog_color_and_outer.w * 1.15, 45000.0));
-    cirrus_col = mix(cirrus_col, sky_hor, aerial * 0.55);
 
     accum_col += transmittance * cirrus_col * alpha;
     transmittance *= c_trans;
@@ -574,12 +588,6 @@ void main() {
 
             vec3 sample_radiance = direct_sun + ambient + night_contrib;
 
-            float aerial_range = max(u.fog_color_and_outer.w * 0.88, 36000.0);
-            float aerial = 1.0 - exp(-max(t - 16000.0, 0.0) / aerial_range);
-            aerial = clamp(aerial * 0.82, 0.0, 0.88);
-            vec3 haze_col = mix(az_horizon, fog_col, clamp(0.35 + u.sky_solar_and_overcast.w * 0.58, 0.0, 0.92));
-            sample_radiance = mix(sample_radiance, haze_col, aerial);
-
             float outer_fade = smoothstep(max_march_dist, max_march_dist * 0.65, t);
             float step_trans = exp(-step_tau * outer_fade);
             float step_alpha = 1.0 - step_trans;
@@ -602,6 +610,8 @@ void main() {
     }
 
     float mean_cloud_dist = dist_weight > 1e-4 ? (weighted_dist / dist_weight) : min(scene_dist, max_march_dist);
+    vec4 air = haze_to(rd, mean_cloud_dist, cos_theta);
+    accum_col = accum_col * (1.0 - air.a) + air.rgb * (1.0 - transmittance);
     imageStore(out_raw_cloud, px, vec4(accum_col, clamp(transmittance, 0.0, 1.0)));
     imageStore(out_raw_meta, px, vec4(mean_cloud_dist, raw_depth, 0.0, 0.0));
 }

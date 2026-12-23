@@ -1,3 +1,4 @@
+#include "atmosphere.gdshaderinc"
 uniform bool instanced = true;
 // Palette colours are pre-linearized on CPU in StructureStreamer.ColourTable.
 uniform vec3 wall_colors[16];
@@ -784,4 +785,5 @@ void fragment() {
 			: (fade.x > 0.0 ? vec3(0.5, 0.22, 0.03) : vec3(0.05, 0.66, 0.8));
 #endif
 	}
+	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

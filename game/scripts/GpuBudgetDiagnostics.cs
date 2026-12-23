@@ -21,6 +21,7 @@ namespace IronSkies.Game;
 /// <item><c>--cloud-steps N</c>, <c>--cloud-light-steps N</c>, <c>--cloud-checker N</c>, <c>--cloud-scale F</c>, <c>--cloud-max-extent N</c></item>
 /// <item><c>--no-draw-order</c> (Godot's own order of opaque objects)</item>
 /// <item><c>--no-near-detail</c> (buildings without the near kit and roof furniture, spec 0078)</item>
+/// <item><c>--agx WxCxE</c>: AgX white level, contrast and exposure, to compare tone curves (spec 0075)</item>
 /// <item><c>--hide-nodes a,b</c> / <c>--hide-material a,b</c> (substring match on node / material resource name, re-applied every second)</item>
 /// <item><c>--gpu-sweep "name=flag:value:flag,name2=..."</c>: after the spawn hand-off, apply each step's
 /// flags in turn inside one process with the flight paused (<c>--gpu-sweep-after</c> 14 s after the hand-off,
@@ -58,6 +59,9 @@ internal static class GpuBudgetDiagnostics
 
     /// <summary><c>--no-near-detail</c>: buildings without the near kit and roof furniture of spec 0078.</summary>
     internal static bool NoNearDetail { get; private set; }
+
+    /// <summary><c>--agx</c>: white level, contrast, exposure; zero when not given.</summary>
+    internal static Vector3 Agx { get; private set; }
 
     internal static string[] HideNodes { get; private set; } = Array.Empty<string>();
     internal static string[] HideMaterials { get; private set; } = Array.Empty<string>();
@@ -106,6 +110,10 @@ internal static class GpuBudgetDiagnostics
         CloudMaxExtent = ParseInt(readOption("--cloud-max-extent"), 0);
         NoDrawOrder = hasFlag("--no-draw-order");
         NoNearDetail = hasFlag("--no-near-detail");
+        string[] agx = (readOption("--agx") ?? "").Split('x');
+        Agx = agx.Length == 3
+            ? new Vector3((float)ParseDouble(agx[0]), (float)ParseDouble(agx[1]), (float)ParseDouble(agx[2]))
+            : Vector3.Zero;
         HideNodes = SplitList(readOption("--hide-nodes"));
         HideMaterials = SplitList(readOption("--hide-material"));
         UhdUltraBudget = hasFlag("--uhd-ultra-budget");
@@ -127,6 +135,13 @@ internal static class GpuBudgetDiagnostics
             if (NoGlow)
             {
                 environment.GlowEnabled = false;
+            }
+
+            if (Agx.X > 0.0f)
+            {
+                environment.TonemapAgxWhite = Agx.X;
+                environment.TonemapAgxContrast = Agx.Y;
+                environment.TonemapExposure = Agx.Z;
             }
 
             if (NoVolFogTemporal)

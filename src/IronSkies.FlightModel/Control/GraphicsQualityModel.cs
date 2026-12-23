@@ -155,6 +155,13 @@ public static class GraphicsQualityModel
     public const GraphicsQualityPreset DefaultPreset = GraphicsQualityPreset.High;
     public const GraphicsAntiAliasingSetting DefaultAntiAliasingSetting = GraphicsAntiAliasingSetting.Auto;
 
+    /// <summary>
+    /// Tone curve for calculated light (spec 0075), chosen once for all scenes against the reference
+    /// photographs: bright sky keeps its shades up to ten times a sunlit white, shadows become dark.
+    /// </summary>
+    public const double PhotographicWhite = 10.0;
+    public const double PhotographicContrast = 1.70;
+
     /// <summary>Every anti-aliasing setting in menu order (allocation-free enumeration).</summary>
     public static ReadOnlySpan<GraphicsAntiAliasingSetting> AntiAliasingSettings =>
     [
@@ -176,10 +183,10 @@ public static class GraphicsQualityModel
 
     private static readonly GraphicsQualityProfile LowProfile = new(
         Preset: GraphicsQualityPreset.Low,
-        Tonemap: GraphicsTonemapMode.Filmic,
+        Tonemap: GraphicsTonemapMode.Agx,
         TonemapExposure: 1.00,
-        TonemapWhite: 1.00,
-        TonemapAgxContrast: 1.25,
+        TonemapWhite: PhotographicWhite,
+        TonemapAgxContrast: PhotographicContrast,
         GlowEnabled: false,
         GlowIntensity: 0.00,
         GlowBloom: 0.00,
@@ -214,8 +221,8 @@ public static class GraphicsQualityModel
         Preset: GraphicsQualityPreset.Medium,
         Tonemap: GraphicsTonemapMode.Agx,
         TonemapExposure: 1.00,
-        TonemapWhite: 2.00,
-        TonemapAgxContrast: 1.16,
+        TonemapWhite: PhotographicWhite,
+        TonemapAgxContrast: PhotographicContrast,
         GlowEnabled: true,
         GlowIntensity: 0.24,
         GlowBloom: 0.04,
@@ -250,8 +257,8 @@ public static class GraphicsQualityModel
         Preset: GraphicsQualityPreset.High,
         Tonemap: GraphicsTonemapMode.Agx,
         TonemapExposure: 1.00,
-        TonemapWhite: 2.00,
-        TonemapAgxContrast: 1.16,
+        TonemapWhite: PhotographicWhite,
+        TonemapAgxContrast: PhotographicContrast,
         GlowEnabled: true,
         GlowIntensity: 0.35,
         GlowBloom: 0.07,
@@ -286,8 +293,8 @@ public static class GraphicsQualityModel
         Preset: GraphicsQualityPreset.Ultra,
         Tonemap: GraphicsTonemapMode.Agx,
         TonemapExposure: 1.02,
-        TonemapWhite: 2.00,
-        TonemapAgxContrast: 1.18,
+        TonemapWhite: PhotographicWhite,
+        TonemapAgxContrast: PhotographicContrast,
         GlowEnabled: true,
         GlowIntensity: 0.42,
         GlowBloom: 0.10,

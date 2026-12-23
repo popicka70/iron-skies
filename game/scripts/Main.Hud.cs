@@ -405,6 +405,7 @@ public partial class Main : Node3D
                 .Append("   Stick ").Append(HotasInput.Summary()).Append('\n');
             _hudText.Append("Chunks    ").Append(_terrain.ResidentChunks).Append("   FPS ")
                 .Append(Engine.GetFramesPerSecond()).Append('\n');
+            PhysicalAtmosphere.AppendDebugText(_hudText);
             _hudText.Append("Tick      ").Append(_tick);
             _hud.Text = _hudText.ToString();
         }

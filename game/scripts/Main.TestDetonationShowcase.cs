@@ -475,7 +475,6 @@ public partial class Main : Node3D
     {
         SkyAtmosphereState atmo = SkyAtmosphereModel.Evaluate(sunElevationDeg);
         float lightPitch = SkyAtmosphereModel.DirectionalLightElevationDegrees(sunElevationDeg);
-        _atmosphere = atmo;
         _sunElevationDeg = sunElevationDeg;
 
         Vector3 sunDir;
@@ -492,6 +491,7 @@ public partial class Main : Node3D
                 sunDir = new Vector3(-0.426f, 0.669f, 0.609f);
             }
             moonDir = new Vector3(0.350f, 0.410f, -0.842f);
+            atmo = PhysicalAtmosphere.Begin(in atmo, sunDir, moonDir);
             SkyAtmosphereApplier.PublishCurrent(atmo, sunDir);
         }
         else
@@ -500,9 +500,11 @@ public partial class Main : Node3D
             sunDir = new Vector3((float)sx, (float)sy, (float)sz);
             (double mx, double my, double mz) = CelestialEphemeris.DirectionFromAzimuthElevation(215.0, lightPitch);
             moonDir = new Vector3((float)mx, (float)my, (float)mz);
+            atmo = PhysicalAtmosphere.Begin(in atmo, sunDir, moonDir);
             SkyAtmosphereApplier.PublishCurrent(atmo, sunDir, moonDir, atmo.MoonIllumination, 0.0f);
         }
 
+        _atmosphere = atmo;
         if (_environment is not null)
         {
             _environment.AmbientLightColor = SkyAtmosphereApplier.ToColor(SkyAtmosphereModel.ComputeAmbientLightColor(in atmo));

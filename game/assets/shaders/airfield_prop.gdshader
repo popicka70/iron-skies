@@ -22,6 +22,7 @@
 //   INSTANCE_CUSTOM.a = per-instance damage seed [0..1]
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "atmosphere.gdshaderinc"
 
 varying vec3 v_world_pos;
 varying vec3 v_local_pos;
@@ -223,4 +224,5 @@ void fragment() {
     METALLIC = metal;
     SPECULAR = mix(0.16, 0.52, metal) * (1.0 - clamp(eff_scorch, 0.0, 1.0) * 0.78);
     AO = ao;
+    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

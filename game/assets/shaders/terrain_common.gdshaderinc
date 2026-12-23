@@ -1,3 +1,4 @@
+#include "atmosphere.gdshaderinc"
 uniform sampler2D ortho_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D landcover_tex : filter_linear_mipmap, repeat_disable;
 uniform bool geo_photo = false;
@@ -1762,4 +1763,5 @@ void fragment() {
         EMISSION = debug_color;
         SPECULAR = 0.0;
     }
+    FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
 }

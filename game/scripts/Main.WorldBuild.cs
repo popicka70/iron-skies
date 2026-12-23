@@ -118,6 +118,9 @@ public partial class Main : Node3D
         }
 
         _sunElevationDeg = sunElevation;
+        PhysicalAtmosphere.Start(legacy: HasUserFlag("--legacy-light"));
+        _atmosphere = PhysicalAtmosphere.Begin(
+            in _atmosphere, SkyAtmosphereApplier.SunDirectionOr(sunDir, lightPitch), moonDir);
         _skyTop = SkyAtmosphereApplier.ToColor(_atmosphere.SkyTopColor);
         _skyHorizon = SkyAtmosphereApplier.ToColor(_atmosphere.SkyHorizonColor);
 

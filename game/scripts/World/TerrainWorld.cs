@@ -132,12 +132,7 @@ public sealed partial class TerrainWorld : Node3D
     private static readonly StringName ParamLowSunWeight = new("low_sun_weight");
     private static readonly StringName ParamOvercastWeight = new("overcast_weight");
     private static readonly StringName ParamGlobeOuterM = new("globe_outer_m");
-    private static readonly StringName ParamFogBegin = new("fog_begin");
-    private static readonly StringName ParamFogEnd = new("fog_end");
-    private static readonly StringName ParamFogCurve = new("fog_curve");
-    private static readonly StringName ParamFogDensity = new("fog_density");
     private static readonly StringName ParamFogSkyAffect = new("fog_sky_affect");
-    private static readonly StringName ParamFogAerialPerspective = new("fog_aerial_perspective");
     private static readonly StringName ParamCloudVolEnabled = new("cloud_vol_enabled");
     private static readonly StringName ParamCloudVolTex = new("cloud_vol_tex");
     private static readonly StringName ParamLodDebug = new("lod_debug");
@@ -193,11 +188,6 @@ public sealed partial class TerrainWorld : Node3D
     private Color _skyAntiSolarHorizon = new(0.68f, 0.76f, 0.84f);
     private Color _fogLightColor = new(0.65f, 0.72f, 0.80f);
     private float _fogSkyAffect = (float)AtmosphericFogModel.ClearSkyAffect;
-    private float _fogAerialPerspective = (float)AtmosphericFogModel.ClearAerialPerspective;
-    private float _fogBegin = (float)AtmosphericFogModel.ClearBeginMaxMeters;
-    private float _fogEnd = (float)DefaultViewRangeMeters;
-    private float _fogCurve = (float)AtmosphericFogModel.ClearCurve;
-    private float _fogDensity = 1.0f;
     private float _lowSunWeight;
     private float _overcastWeight;
     private double _windSpeedMs = 2.5;
