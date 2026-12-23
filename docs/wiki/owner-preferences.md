@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-22
+updated: 2026-12-23
 covers:
   - "*"
 related_adrs:
@@ -13,6 +13,7 @@ related_adrs:
   - "0026"
   - "0029"
   - "0038"
+  - "0040"
 related_specs:
   - "0016"
   - "0024"
@@ -56,6 +57,7 @@ Standing owner decisions collected from direct feedback. Update or replace bulle
 - **Model routing by strength (explicit owner preference):**
   - Use **Claude** for 3D cockpit geometry, spatial alignment (`cockpits`, `gunsights`, `refraction`), complex landmarks (e.g. Slovakian landmarks), and high-reasoning physics audits (landing physics / ADR-0018).
   - Use capable agents over small local models when visual quality matters; only inspect downscaled screenshots (`<= 1200 px`).
+- **Photorealism bar (owner, 2026-12-23):** the game still looks far from photorealistic after ADR-0025; do not call visual work photorealistic because a milestone shipped. For large visual changes, propose the direction as an ADR before building ([ADR-0040](../adr/0040-photoreal-rendering-architecture.md), proposed).
 - **Camera defaults & controls feel:**
   - Both single-player and online missions start in **Cockpit** (`F1`). Single-player keeps `C` toggling `Cockpit <-> Chase` (`Top` stays on `F5`; CLI captures opt into Chase via `--camera chase` or `--chase-*`), while **online missions disallow all outside views** (`MultiplayerMain` remains locked to `Cockpit` — owner 2026-12-22).
   - **Fly-By (`F3`)** must behave as a true fly-by pass when automatic and stay cleanly where placed when positioned with the mouse — never drift overhead or snap away.
