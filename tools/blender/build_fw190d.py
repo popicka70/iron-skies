@@ -634,8 +634,12 @@ def build_and_slice_d9_fuselage(
             x_outer = abs(x_fl)
             x_sill = max(0.308, min(wk + 0.015, 0.332)) if yk < 0.35 else max(0.240, wk + 0.012)
             x_sh = max(x_sill + 0.018, min(x_outer - 0.01, 0.365))
-            # Slope sill down gently from forward windscreen (0.68) to mid-cockpit (0.66)
-            z_sill = 0.675 if yk > 0.15 else (0.660 + 0.015 * (yk + 0.72) / 0.87)
+            # The sill follows the bottom edge of the glazing (same curve as canopy_sill_z in
+            # build_fw190d9_cockpit.py); any higher and it walls in the lower canopy.
+            if yk <= 0.18:
+                z_sill = 0.490 - 0.038 * (yk + 1.11) / 1.29
+            else:
+                z_sill = 0.452 + 0.223 * min(1.0, (yk - 0.18) / 0.45) ** 1.25
             pts_in.append((side * x_sill, yk, z_sill))
             pts_mid.append((side * x_sh, yk, z_sill - 0.008))
             pts_out.append((side * x_outer, yk, z_fl - 0.002))
