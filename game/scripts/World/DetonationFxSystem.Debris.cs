@@ -7,17 +7,16 @@ namespace IronSkies.Game.World;
 
 public sealed partial class DetonationFxSystem
 {
-    public const int MaxDebris = 768;
+    public const int MaxDebris = 1536;
 
     private struct DebrisParticle
     {
-        public bool Active;
         public int SlotIndex;
-        public Vector3 LocalPos; // tangent frame (X=East, Y=Up, Z=North)
-        public Vector3 LocalVel;
-        public Vector3 TailLocalPos;
+        public float Lx, Ly, Lz;
+        public float Vx, Vy, Vz;
+        public float Tx, Ty, Tz;
         public float Age;
-        public float Lifetime;
+        public float InvLifetime;
         public float Width;
         public float Drag;
         public float MaxWhipLen;
@@ -25,18 +24,19 @@ public sealed partial class DetonationFxSystem
         public float Kind; // 0 = dust/clod whip, 1 = hot metal spark, 2 = thermite/incendiary flare
         public float Seed;
         public float Opacity;
-        public float ColorR;
-        public float ColorG;
-        public float ColorB;
+        public float ColorR, ColorG, ColorB;
+        public bool IsAirburst;
         public bool Landed;
     }
 
     private readonly DebrisParticle[] _debris = new DebrisParticle[MaxDebris];
-    private int _debrisCursor;
-    private int _maxDebrisBudget = MaxDebris;
+    private int _activeDebrisCount;
+    private int _debrisEvictCursor;
+    private int _maxDebrisBudget = 1024; // ADR-0042 High cap
 
     private ShaderMaterial? _debrisMaterial;
     private MultiMesh? _debrisMm;
+    private Rid _debrisMmRid;
     private MultiMeshInstance3D? _debrisNode;
     private float[] _debrisBuffer = Array.Empty<float>();
 
@@ -49,11 +49,10 @@ public sealed partial class DetonationFxSystem
             Shader = GD.Load<Shader>("res://assets/shaders/detonation_debris.gdshader"),
             RenderPriority = 3,
         };
-        _debrisBuffer = new float[MaxDebris * FloatsPerInstance];
-        _debrisMm = CreateMultiMesh(
-            MaxDebris,
-            new QuadMesh { Size = Vector2.One, Material = _debrisMaterial },
-            bounds);
+        int cap = Math.Clamp(_maxDebrisBudget, 1, MaxDebris);
+        _debrisBuffer = new float[cap * FloatsPerInstance];
+        _debrisMm = CreateMultiMesh(cap, new QuadMesh { Size = Vector2.One, Material = _debrisMaterial }, bounds);
+        _debrisMmRid = _debrisMm.GetRid();
         _debrisNode = CreateMultiMeshNode("DetonationDebris", _debrisMm, bounds);
         AddChild(_debrisNode);
     }
@@ -62,38 +61,40 @@ public sealed partial class DetonationFxSystem
     {
         _maxDebrisBudget = preset switch
         {
-            GraphicsQualityPreset.Low => 224,
-            GraphicsQualityPreset.Medium => 448,
-            _ => MaxDebris,
+            GraphicsQualityPreset.Low => 256,
+            GraphicsQualityPreset.Medium => 512,
+            GraphicsQualityPreset.High => 1024,
+            GraphicsQualityPreset.Ultra => MaxDebris,
+            _ => 1024,
         };
+        ResizePoolCapacity(_debrisMm, ref _debrisBuffer, _maxDebrisBudget);
+        if (_activeDebrisCount > _maxDebrisBudget) _activeDebrisCount = _maxDebrisBudget;
+        SetQualityPresetChunks(preset);
     }
 
     partial void ResetDebris()
     {
-        Array.Clear(_debris);
-        _debrisCursor = 0;
+        _activeDebrisCount = 0;
+        _debrisEvictCursor = 0;
         VisibleDebrisCount = 0;
-        if (_debrisMm is not null) _debrisMm.VisibleInstanceCount = 0;
-        if (_debrisNode is not null) _debrisNode.Visible = false;
+        HidePool(_debrisMm, _debrisNode);
     }
 
     partial void SpawnDebrisBurst(int slotIdx, in DetonationSlot s, float distM)
     {
         ref readonly DetonationFxProfile p = ref s.Profile;
-        if (p.IsWater || p.DebrisCountBase <= 0)
-        {
-            return;
-        }
+        if (p.IsWater || p.DebrisCountBase <= 0) return;
 
-        float lodScale = distM > 3500.0f ? 0.35f : (distM > 1500.0f ? 0.65f : 1.0f);
-        int count = Math.Max(4, (int)MathF.Round(p.DebrisCountBase * lodScale));
-        if (_maxDebrisBudget <= 224) count = Math.Max(4, count / 2);
+        SpawnChunksBurst(slotIdx, in s, distM);
+
+        float lodScale = ComputeStickDensityScale(distM);
+        float presetScale = _maxDebrisBudget / 1024.0f;
+        int count = Math.Max(4, (int)MathF.Round(p.DebrisCountBase * lodScale * Math.Clamp(presetScale, 0.35f, 1.35f)));
 
         float coneMin = (float)(p.EjectaConeMinDeg * Math.PI / 180.0);
         float coneMax = (float)(p.EjectaConeMaxDeg * Math.PI / 180.0);
         float yieldPow = MathF.Pow((float)Math.Max(p.CubeRootYield, 0.7), 0.48f);
 
-        // Optional grazing forward bias for HE rockets.
         float biasE = 0.0f;
         float biasN = 0.0f;
         if (s.Event.Warhead == WarheadClass.RocketHe)
@@ -101,146 +102,114 @@ public sealed partial class DetonationFxSystem
             float vx = (float)s.Event.ImpactVelocity.X;
             float vy = (float)s.Event.ImpactVelocity.Y;
             float hLen = MathF.Sqrt(vx * vx + vy * vy);
-            if (hLen > 5.0f)
-            {
-                biasE = (vx / hLen) * 14.0f;
-                biasN = (vy / hLen) * 14.0f;
-            }
+            if (hLen > 5.0f) { biasE = (vx / hLen) * 14.0f; biasN = (vy / hLen) * 14.0f; }
         }
 
-        // Primary ballistic clod / masonry / timber / snow debris with soft feathery dust whips.
-        int clodCount = p.IsThermite ? count / 4 : count;
-        float spreadR = Math.Max(1.8f, (float)p.PlumeCapRadiusM * 0.24f);
-        float clodYieldScale = Math.Clamp(yieldPow * 0.85f, 0.72f, 1.50f);
+        int clodCount = p.IsAirburst ? count / 4 : (p.IsThermite ? count / 4 : count);
+        float spreadR = p.IsAirburst ? 1.0f : Math.Max(1.8f, (float)p.PlumeCapRadiusM * 0.24f);
+        float clodYieldScale = Math.Clamp(yieldPow * 0.85f, 0.72f, 1.55f);
         for (int i = 0; i < clodCount; i++)
         {
-            float az = NextFloat() * Mathf.Tau;
-            float elev = Mathf.Lerp(coneMin, coneMax, NextFloat());
-            float cosE = MathF.Cos(elev);
-            // Skew speeds so dense lower lobes billow outward while only a few fast clods spear higher.
+            (float sinA, float cosA) = FastSinCos(NextFloat() * Mathf.Tau);
+            (float sinE, float cosE) = FastSinCos(Mathf.Lerp(coneMin, coneMax, NextFloat()));
             float speedSample = MathF.Pow(NextFloat(), 1.35f);
             float spd = (11.0f + speedSample * 30.0f) * clodYieldScale;
-            if (s.Event.IsBuriedOrInterior) spd *= 1.22f;
-            var vel = new Vector3(
-                MathF.Cos(az) * cosE * spd + biasE,
-                MathF.Sin(elev) * spd,
-                MathF.Sin(az) * cosE * spd + biasN);
+            if (p.IsSubterraneanHeave) spd *= 1.34f;
+            else if (s.Event.IsBuriedOrInterior) spd *= 1.22f;
             float rOff = spreadR * (0.35f + NextFloat() * 0.95f);
-            var startPos = new Vector3(MathF.Cos(az) * rOff, 0.5f + NextFloat() * 2.6f, MathF.Sin(az) * rOff);
-            float shade = 0.76f + NextFloat() * 0.38f;
+            float shade = 0.72f + NextFloat() * 0.34f;
             PushDebris(
-                slotIdx, startPos, vel,
+                slotIdx,
+                cosA * rOff, p.IsAirburst ? ((NextFloat() - 0.5f) * 1.4f) : (0.5f + NextFloat() * 2.6f), sinA * rOff,
+                cosA * cosE * spd + biasE, sinE * spd, sinA * cosE * spd + biasN,
                 lifetime: 1.6f + NextFloat() * 2.4f + yieldPow * 0.35f,
-                width: (0.95f + NextFloat() * 1.40f) * Math.Clamp(yieldPow, 0.68f, 1.65f),
+                width: (0.90f + NextFloat() * 1.30f) * Math.Clamp(yieldPow, 0.68f, 1.60f),
                 drag: 0.48f + NextFloat() * 0.42f,
                 maxWhipLen: (4.5f + NextFloat() * 8.5f) * Math.Clamp(yieldPow, 0.65f, 1.45f),
                 trailLagSec: 0.18f + NextFloat() * 0.16f,
-                kind: 0.0f,
-                opacity: 0.40f + NextFloat() * 0.24f,
-                (float)p.DustLit.R * shade,
-                (float)p.DustLit.G * shade,
-                (float)p.DustLit.B * shade);
+                kind: 0.0f, opacity: 0.42f + NextFloat() * 0.24f,
+                (float)p.DustLit.R * shade, (float)p.DustLit.G * shade, (float)p.DustLit.B * shade,
+                p.IsAirburst);
         }
 
-        // Secondary hot metal sparks / aluminized streamers / thermite incendiary shower.
-        bool wantSparks = p.HasIncendiarySparks || p.HasAluminizedStreaks
-            || s.Event.Medium == ImpactMediumKind.ConcreteTarmac
-            || s.Event.Warhead == WarheadClass.IncendiaryOil;
-        if (!wantSparks)
-        {
-            return;
-        }
+        bool wantSparks = p.HasIncendiarySparks || p.HasAluminizedStreaks || p.IsAirburst
+            || s.Event.Medium == ImpactMediumKind.ConcreteTarmac || s.Event.Warhead == WarheadClass.IncendiaryOil;
+        if (!wantSparks) return;
 
-        int sparkCount = p.IsThermite
-            ? count
-            : Math.Max(4, count / (p.HasAluminizedStreaks ? 2 : 3));
+        int sparkCount = p.IsThermite || p.IsAirburst ? count : Math.Max(4, count / (p.HasAluminizedStreaks ? 2 : 3));
         for (int i = 0; i < sparkCount; i++)
         {
-            float az = NextFloat() * Mathf.Tau;
-            float elev = p.IsThermite
-                ? (0.28f + NextFloat() * 1.05f)
-                : Mathf.Lerp(coneMin * 0.7f, coneMax, NextFloat());
-            float cosE = MathF.Cos(elev);
+            (float sinA, float cosA) = FastSinCos(NextFloat() * Mathf.Tau);
+            float elev = p.IsAirburst ? (-1.15f + NextFloat() * 2.30f)
+                : (p.IsThermite ? (0.28f + NextFloat() * 1.05f) : Mathf.Lerp(coneMin * 0.7f, coneMax, NextFloat()));
+            (float sinE, float cosE) = FastSinCos(elev);
             float spd = (p.IsThermite ? 18.0f + NextFloat() * 34.0f : 38.0f + NextFloat() * 75.0f) * yieldPow;
-            var vel = new Vector3(
-                MathF.Cos(az) * cosE * spd + biasE,
-                MathF.Sin(elev) * spd,
-                MathF.Sin(az) * cosE * spd + biasN);
-            var startPos = new Vector3(MathF.Cos(az) * 0.7f, 0.8f + NextFloat() * 1.2f, MathF.Sin(az) * 0.7f);
             bool whiteHot = p.IsThermite || p.HasAluminizedStreaks;
             PushDebris(
-                slotIdx, startPos, vel,
+                slotIdx,
+                cosA * 0.7f, p.IsAirburst ? ((NextFloat() - 0.5f) * 1.0f) : (0.8f + NextFloat() * 1.2f), sinA * 0.7f,
+                cosA * cosE * spd + biasE, sinE * spd, sinA * cosE * spd + biasN,
                 lifetime: p.IsThermite ? (2.2f + NextFloat() * 2.4f) : (0.55f + NextFloat() * 1.15f),
                 width: p.IsThermite ? 0.36f : 0.24f,
                 drag: p.IsThermite ? 0.65f : 0.48f,
                 maxWhipLen: p.IsThermite ? 5.5f : 9.5f,
                 trailLagSec: 0.12f + NextFloat() * 0.08f,
-                kind: p.IsThermite ? 2.0f : 1.0f,
-                opacity: 0.95f,
-                whiteHot ? 1.0f : 1.0f,
-                whiteHot ? 0.95f : 0.68f,
-                whiteHot ? 0.82f : 0.26f);
+                kind: p.IsThermite ? 2.0f : 1.0f, opacity: 0.95f,
+                1.0f, whiteHot ? 0.95f : 0.68f, whiteHot ? 0.82f : 0.26f,
+                p.IsAirburst);
         }
     }
 
     private void PushDebris(
-        int slotIdx,
-        Vector3 localPos,
-        Vector3 localVel,
-        float lifetime,
-        float width,
-        float drag,
-        float maxWhipLen,
-        float trailLagSec,
-        float kind,
-        float opacity,
-        float r,
-        float g,
-        float b)
+        int slotIdx, float lx, float ly, float lz, float vx, float vy, float vz,
+        float lifetime, float width, float drag, float maxWhipLen, float trailLagSec,
+        float kind, float opacity, float r, float g, float b, bool isAirburst)
     {
-        int idx = _debrisCursor;
-        _debrisCursor = (_debrisCursor + 1) % _maxDebrisBudget;
+        int cap = Math.Clamp(_maxDebrisBudget, 1, MaxDebris);
+        int idx;
+        if (_activeDebrisCount < cap) idx = _activeDebrisCount++;
+        else { idx = _debrisEvictCursor % cap; _debrisEvictCursor = (idx + 1) % cap; }
+
         _debris[idx] = new DebrisParticle
         {
-            Active = true,
             SlotIndex = slotIdx,
-            LocalPos = localPos,
-            LocalVel = localVel,
-            TailLocalPos = localPos,
-            Age = 0.0f,
-            Lifetime = lifetime,
-            Width = width,
-            Drag = drag,
-            MaxWhipLen = maxWhipLen,
-            TrailLagSec = trailLagSec,
-            Kind = kind,
-            Seed = NextFloat(),
-            Opacity = opacity,
-            ColorR = r,
-            ColorG = g,
-            ColorB = b,
-            Landed = false,
+            Lx = lx, Ly = ly, Lz = lz,
+            Vx = vx, Vy = vy, Vz = vz,
+            Tx = lx, Ty = ly, Tz = lz,
+            Age = 0.0f, InvLifetime = 1.0f / (lifetime > 0.1f ? lifetime : 0.1f),
+            Width = width, Drag = drag, MaxWhipLen = maxWhipLen, TrailLagSec = trailLagSec,
+            Kind = kind, Seed = NextFloat(), Opacity = opacity,
+            ColorR = r, ColorG = g, ColorB = b,
+            IsAirburst = isAirburst, Landed = false,
         };
     }
 
     partial void UpdateDebris(float dt, float sunElev)
     {
-        if (_debrisMm is null || _debrisNode is null)
+        if (_debrisMm is null || _debrisNode is null) return;
+        if (_activeDebrisCount <= 0)
         {
+            VisibleDebrisCount = 0;
+            HidePool(_debrisMm, _debrisNode);
             return;
         }
 
+        bool flatWorld = Globe is null;
+        float[] buf = _debrisBuffer;
         int visible = 0;
-        for (int i = 0; i < _debris.Length; i++)
+        int cap = Math.Clamp(_maxDebrisBudget, 1, MaxDebris);
+        float tLerpAir = dt * 9.0f; if (tLerpAir > 1.0f) tLerpAir = 1.0f;
+        float tLerpLand = dt * 5.0f; if (tLerpLand > 1.0f) tLerpLand = 1.0f;
+
+        for (int i = _activeDebrisCount - 1; i >= 0; i--)
         {
             ref DebrisParticle d = ref _debris[i];
-            if (!d.Active) continue;
-
             d.Age += dt;
+            float normAge = d.Age * d.InvLifetime;
             int slotIdx = d.SlotIndex;
-            if (d.Age >= d.Lifetime || (uint)slotIdx >= (uint)_maxSlotsBudget || !_slots[slotIdx].Active)
+            if (normAge >= 1.0f || (uint)slotIdx >= (uint)_maxSlotsBudget || !_slots[slotIdx].Active)
             {
-                d.Active = false;
+                _debris[i] = _debris[--_activeDebrisCount];
                 continue;
             }
 
@@ -248,68 +217,86 @@ public sealed partial class DetonationFxSystem
             {
                 if (!d.Landed)
                 {
-                    float damp = MathF.Exp(-d.Drag * dt);
-                    d.LocalVel *= damp;
-                    d.LocalVel.Y -= 9.81f * dt;
-                    d.LocalPos += d.LocalVel * dt;
-                    if (d.LocalPos.Y <= 0.1f)
+                    float damp = 1.0f / (1.0f + d.Drag * dt);
+                    d.Vx *= damp;
+                    d.Vy = d.Vy * damp - 9.81f * dt;
+                    d.Vz *= damp;
+                    d.Lx += d.Vx * dt;
+                    d.Ly += d.Vy * dt;
+                    d.Lz += d.Vz * dt;
+                    if (!d.IsAirburst && d.Ly <= 0.1f)
                     {
-                        d.LocalPos.Y = 0.1f;
-                        d.LocalVel = Vector3.Zero;
+                        d.Ly = 0.1f;
+                        d.Vx = 0.0f; d.Vy = 0.0f; d.Vz = 0.0f;
                         d.Landed = true;
-                        d.Age = Math.Max(d.Age, d.Lifetime - 0.45f);
+                        float endAge = (1.0f / d.InvLifetime) - 0.45f;
+                        if (d.Age < endAge) d.Age = endAge;
                     }
                 }
 
-                // Trailing dust whip smoothly lags behind the chunk head.
-                Vector3 desiredTail = d.Landed
-                    ? d.LocalPos - new Vector3(0.0f, 0.0f, 0.0f)
-                    : d.LocalPos - d.LocalVel * d.TrailLagSec;
-                Vector3 deltaTail = d.LocalPos - desiredTail;
-                float whipLen = deltaTail.Length();
-                if (whipLen > d.MaxWhipLen && whipLen > 1e-4f)
+                float desX = d.Landed ? d.Lx : (d.Lx - d.Vx * d.TrailLagSec);
+                float desY = d.Landed ? d.Ly : (d.Ly - d.Vy * d.TrailLagSec);
+                float desZ = d.Landed ? d.Lz : (d.Lz - d.Vz * d.TrailLagSec);
+                float dx = d.Lx - desX;
+                float dy = d.Ly - desY;
+                float dz = d.Lz - desZ;
+                float lenSq = dx * dx + dy * dy + dz * dz;
+                if (lenSq > d.MaxWhipLen * d.MaxWhipLen)
                 {
-                    desiredTail = d.LocalPos - deltaTail * (d.MaxWhipLen / whipLen);
+                    float sc = d.MaxWhipLen / MathF.Sqrt(lenSq);
+                    desX = d.Lx - dx * sc; desY = d.Ly - dy * sc; desZ = d.Lz - dz * sc;
                 }
-                float tailLerp = Math.Clamp(dt * (d.Landed ? 5.0f : 9.0f), 0.0f, 1.0f);
-                d.TailLocalPos = d.TailLocalPos.Lerp(desiredTail, tailLerp);
-                if (d.TailLocalPos.Y < 0.05f) d.TailLocalPos.Y = 0.05f;
+                float tl = d.Landed ? tLerpLand : tLerpAir;
+                d.Tx += (desX - d.Tx) * tl;
+                d.Ty += (desY - d.Ty) * tl;
+                d.Tz += (desZ - d.Tz) * tl;
+                if (!d.IsAirburst && d.Ty < 0.05f) d.Ty = 0.05f;
             }
 
-            ref readonly DetonationSlot s = ref _slots[slotIdx];
-            Vector3 headW = s.BasePos + s.EastAxis * d.LocalPos.X + s.UpAxis * d.LocalPos.Y + s.NorthAxis * d.LocalPos.Z;
-            Vector3 tailW = s.BasePos + s.EastAxis * d.TailLocalPos.X + s.UpAxis * d.TailLocalPos.Y + s.NorthAxis * d.TailLocalPos.Z;
-            Vector3 whipVec = headW - tailW;
-            if (whipVec.LengthSquared() < 0.04f)
+            if (visible < cap)
             {
-                whipVec = s.UpAxis * 0.25f;
-            }
+                ref readonly DetonationSlot s = ref _slots[slotIdx];
+                float hx, hy, hz, tx, ty, tz;
+                if (flatWorld)
+                {
+                    hx = s.BasePos.X + d.Lx; hy = s.BasePos.Y + d.Ly; hz = s.BasePos.Z - d.Lz;
+                    tx = s.BasePos.X + d.Tx; ty = s.BasePos.Y + d.Ty; tz = s.BasePos.Z - d.Tz;
+                }
+                else
+                {
+                    hx = s.BasePos.X + s.EastAxis.X * d.Lx + s.UpAxis.X * d.Ly + s.NorthAxis.X * d.Lz;
+                    hy = s.BasePos.Y + s.EastAxis.Y * d.Lx + s.UpAxis.Y * d.Ly + s.NorthAxis.Y * d.Lz;
+                    hz = s.BasePos.Z + s.EastAxis.Z * d.Lx + s.UpAxis.Z * d.Ly + s.NorthAxis.Z * d.Lz;
+                    tx = s.BasePos.X + s.EastAxis.X * d.Tx + s.UpAxis.X * d.Ty + s.NorthAxis.X * d.Tz;
+                    ty = s.BasePos.Y + s.EastAxis.Y * d.Tx + s.UpAxis.Y * d.Ty + s.NorthAxis.Y * d.Tz;
+                    tz = s.BasePos.Z + s.EastAxis.Z * d.Tx + s.UpAxis.Z * d.Ty + s.NorthAxis.Z * d.Tz;
+                }
 
-            Vector3 midW = (headW + tailW) * 0.5f;
-            float normAge = Math.Clamp(d.Age / d.Lifetime, 0.0f, 1.0f);
-            if (visible < MaxDebris)
-            {
-                WriteInstance(
-                    _debrisBuffer, ref visible, midW,
-                    new Vector3(d.Width, 0.0f, 0.0f),
-                    whipVec,
-                    new Vector3(0.0f, 0.0f, 1.0f),
-                    d.ColorR, d.ColorG, d.ColorB, 1.0f,
-                    normAge, d.Kind, d.Seed, d.Opacity);
+                float wx = hx - tx, wy = hy - ty, wz = hz - tz;
+                if (wx * wx + wy * wy + wz * wz < 0.04f)
+                {
+                    wx = s.UpAxis.X * 0.25f; wy = s.UpAxis.Y * 0.25f; wz = s.UpAxis.Z * 0.25f;
+                }
+
+                int o = visible * FloatsPerInstance;
+                buf[o + 0] = d.Width; buf[o + 1] = wx; buf[o + 2] = 0.0f; buf[o + 3] = (hx + tx) * 0.5f;
+                buf[o + 4] = 0.0f;    buf[o + 5] = wy; buf[o + 6] = 0.0f; buf[o + 7] = (hy + ty) * 0.5f;
+                buf[o + 8] = 0.0f;    buf[o + 9] = wz; buf[o + 10] = 1.0f; buf[o + 11] = (hz + tz) * 0.5f;
+                buf[o + 12] = d.ColorR; buf[o + 13] = d.ColorG; buf[o + 14] = d.ColorB; buf[o + 15] = 1.0f;
+                buf[o + 16] = normAge;  buf[o + 17] = d.Kind;   buf[o + 18] = d.Seed;   buf[o + 19] = d.Opacity;
+                visible++;
             }
         }
 
         VisibleDebrisCount = visible;
-        CommitPool(_debrisMm, _debrisNode, _debrisBuffer, visible);
+        CommitPoolFast(_debrisMm, _debrisMmRid, _debrisNode, _debrisBuffer, visible);
     }
 
-    partial void UpdateDebrisSunUniforms(Vector3 sunDir, Color sunCol, float sunEn, Color skyHor, Color skyTop)
+    private void UpdateDebrisAtmosphereUniforms(
+        Vector3 sunDir, Color sunCol, float sunEn, float sunEnRef, float ambEn,
+        float hdrScale, float reduceFlashes, Color skyHor, Color skyTop)
     {
-        if (_debrisMaterial is null) return;
-        _debrisMaterial.SetShaderParameter(SunDirParam, sunDir);
-        _debrisMaterial.SetShaderParameter(SunColorParam, sunCol);
-        _debrisMaterial.SetShaderParameter(SunEnergyParam, sunEn);
-        _debrisMaterial.SetShaderParameter(SkyHorizonParam, skyHor);
-        _debrisMaterial.SetShaderParameter(SkyTopParam, skyTop);
+        ApplyAtmosphereContractUniforms(_debrisMaterial, sunDir, sunCol, sunEn, sunEnRef, ambEn, hdrScale, reduceFlashes, skyHor, skyTop, hasEmissiveControls: true);
+        ApplyAtmosphereContractUniforms(_chunkMaterial, sunDir, sunCol, sunEn, sunEnRef, ambEn, hdrScale, reduceFlashes, skyHor, skyTop, hasEmissiveControls: true);
     }
 }

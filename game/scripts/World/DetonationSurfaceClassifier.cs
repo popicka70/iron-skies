@@ -8,11 +8,14 @@ namespace IronSkies.Game.World;
 
 /// <summary>
 /// Presentation-layer surface classifier refining <see cref="ImpactMediumKind"/> for
-/// detonation VFX without altering physics wheel-friction tables (spec 0057).
+/// detonation VFX without altering physics wheel-friction tables (spec 0057 / spec 0088).
 /// Zero managed allocations per query.
 /// </summary>
 public sealed class DetonationSurfaceClassifier
 {
+    /// <summary>Minimum height above terrain/water (m) classified as <see cref="ImpactMediumKind.Air"/>.</summary>
+    public const double AirburstMinAglMeters = 8.0;
+
     private ITerrainSource? _heightmap;
     private WaterMask? _waterMask;
     private ForestStreamer? _forests;
@@ -82,6 +85,12 @@ public sealed class DetonationSurfaceClassifier
             || _waterMask.IsWater(eastM, northM - probeM, surfaceHeightM);
     }
 
+    /// <summary>Returns true if the surface at <c>(eastM, northM)</c> is open water (sea, river, lake, reservoir).</summary>
+    public bool IsWaterAt(double eastM, double northM, double referenceAltM)
+    {
+        return ProbeWaterSurface(eastM, northM, referenceAltM, out _);
+    }
+
     public ImpactMediumKind Classify(
         ImpactMediumKind existing,
         double eastM,
@@ -89,53 +98,29 @@ public sealed class DetonationSurfaceClassifier
         double impactAltM,
         in WorldSurfaceWeatherState weather)
     {
+        if (existing == ImpactMediumKind.Air)
+        {
+            return ImpactMediumKind.Air;
+        }
+
+        // 0. Airburst AGL check (Spec 0088 Phase 1): detonations >= 8 m above both terrain and
+        //    water (e.g. heavy AA flak at 4,000 m) classify cleanly as Air so they never spawn
+        //    midair water spires, craters, or ground dust skirts.
+        double terrainH = _heightmap is not null ? _heightmap.HeightAt(eastM, northM) : impactAltM;
+        bool overWater = ProbeWaterSurface(eastM, northM, impactAltM, out double waterH);
+        double surfaceH = overWater ? Math.Max(terrainH, waterH) : terrainH;
+        if (double.IsFinite(impactAltM) && double.IsFinite(surfaceH) && (impactAltM - surfaceH) >= AirburstMinAglMeters)
+        {
+            return ImpactMediumKind.Air;
+        }
+
         if (existing == ImpactMediumKind.UrbanStructure)
         {
             return existing;
         }
 
         // 1. Water check (sea, lake, river, dynamic reservoir flood).
-        if (_heightmap is CarvedTerrain carved)
-        {
-            if (carved.DynamicWaterSampler is { } dyn && dyn(eastM, northM, out _))
-            {
-                return ImpactMediumKind.Water;
-            }
-
-            if (carved.Waterways is { } waterways && waterways.Covers(eastM, northM))
-            {
-                double riverSurface = waterways.SurfaceAt(eastM, northM);
-                if (double.IsFinite(riverSurface))
-                {
-                    return ImpactMediumKind.Water;
-                }
-
-                if (waterways.IsInland(eastM, northM))
-                {
-                    if (_waterMask?.ClassAt(eastM, northM) == WaterClass.Water)
-                    {
-                        return ImpactMediumKind.Water;
-                    }
-                }
-                else if (_waterMask?.IsWater(eastM, northM, carved.UncarvedHeightAt(eastM, northM)) ?? impactAltM <= 0.5)
-                {
-                    return ImpactMediumKind.Water;
-                }
-            }
-
-            if (carved.IsNearRiver(eastM, northM, 0.0))
-            {
-                return ImpactMediumKind.Water;
-            }
-        }
-
-        double surfaceH = _heightmap is not null ? _heightmap.HeightAt(eastM, northM) : impactAltM;
-        if (_waterMask?.IsWater(eastM, northM, surfaceH) ?? false)
-        {
-            return ImpactMediumKind.Water;
-        }
-
-        if (existing == ImpactMediumKind.Water)
+        if (overWater || existing == ImpactMediumKind.Water)
         {
             return ImpactMediumKind.Water;
         }
@@ -199,5 +184,57 @@ public sealed class DetonationSurfaceClassifier
         }
 
         return ImpactMediumKind.SoilGrass;
+    }
+
+    private bool ProbeWaterSurface(double eastM, double northM, double impactAltM, out double waterHeightM)
+    {
+        waterHeightM = 0.0;
+        if (_heightmap is CarvedTerrain carved)
+        {
+            if (carved.DynamicWaterSampler is { } dyn && dyn(eastM, northM, out double dynH))
+            {
+                waterHeightM = double.IsFinite(dynH) ? dynH : 0.0;
+                return true;
+            }
+
+            if (carved.Waterways is { } waterways && waterways.Covers(eastM, northM))
+            {
+                double riverSurface = waterways.SurfaceAt(eastM, northM);
+                if (double.IsFinite(riverSurface))
+                {
+                    waterHeightM = riverSurface;
+                    return true;
+                }
+
+                if (waterways.IsInland(eastM, northM))
+                {
+                    if (_waterMask?.ClassAt(eastM, northM) == WaterClass.Water)
+                    {
+                        waterHeightM = Math.Max(0.0, carved.HeightAt(eastM, northM));
+                        return true;
+                    }
+                }
+                else if (_waterMask?.IsWater(eastM, northM, carved.UncarvedHeightAt(eastM, northM)) ?? impactAltM <= 0.5)
+                {
+                    waterHeightM = 0.0;
+                    return true;
+                }
+            }
+
+            if (carved.IsNearRiver(eastM, northM, 0.0))
+            {
+                waterHeightM = Math.Max(0.0, carved.HeightAt(eastM, northM));
+                return true;
+            }
+        }
+
+        double surfaceH = _heightmap is not null ? _heightmap.HeightAt(eastM, northM) : impactAltM;
+        if (_waterMask?.IsWater(eastM, northM, surfaceH) ?? false)
+        {
+            waterHeightM = Math.Max(0.0, surfaceH);
+            return true;
+        }
+
+        return false;
     }
 }

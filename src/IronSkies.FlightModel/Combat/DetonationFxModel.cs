@@ -64,9 +64,15 @@ public readonly struct DetonationFxProfile
     public DetonationColorRgb FireOuterRgb { get; init; }
     public DetonationColorRgb FlashRgb { get; init; }
 
+    public ImpactMediumKind Medium { get; init; }
+    public bool HasGroundScour { get; init; }
+    public double GroundDustScale { get; init; }
+    public bool IsSubterraneanHeave { get; init; }
+    public bool IsThermite { get; init; }
+    public bool IsFuelFire { get; init; }
+
     public bool IsWater => WaterColumnHeightM > 0.0;
-    public bool IsThermite => HasIncendiarySparks && ShockwaveScourRadiusM <= 0.0 && FireballDurationSec < 3.0;
-    public bool IsFuelFire => ShockwaveScourRadiusM <= 0.0 && FireballDurationSec >= 2.0;
+    public bool IsAirburst => Medium == ImpactMediumKind.Air;
 }
 
 /// <summary>
@@ -79,6 +85,11 @@ public static class DetonationFxModel
 {
     public const double WilsonHumidityThreshold = 0.58;
     public const double SpeedOfSoundMs = 343.0;
+    public const double AmbientPressureKpa = 101.325;
+    /// <summary>Threshold explosive filler mass (kg) triggering Tallboy/earthquake subterranean heave when buried.</summary>
+    public const double SubterraneanHeaveMinExplosiveKg = 1500.0;
+    /// <summary>Sedov–Taylor strong-blast front constant <c>k</c> in <c>R(t) = k · W^(1/5) · t^(2/5)</c>.</summary>
+    private const double SedovTaylorCoeff = 23.0;
 
     /// <summary>TNT relative effectiveness (RE) per explosive chemistry.</summary>
     public static double RelativeEffectiveness(ExplosiveFillerKind filler) => filler switch
@@ -141,7 +152,93 @@ public static class DetonationFxModel
         return ComputeHighExplosive(in evt, rh, dustShadow, dustLit);
     }
 
-    /// <summary>Strong-blast shockwave scour front radius <c>R(t) = R_max · (t / T)^0.42</c>.</summary>
+    /// <summary>
+    /// Computes the unconstrained physical blast front radius (m) at <paramref name="elapsedSec"/>
+    /// following a C¹-smooth Sedov–Taylor (<c>t^0.4</c>) supersonic strong-blast expansion
+    /// transitioning to acoustic propagation at <see cref="SpeedOfSoundMs"/> (<c>343 m/s</c>).
+    /// </summary>
+    public static double ComputeFreeAirShockRadiusAt(double elapsedSec, double tntEquivalentKg)
+    {
+        if (!double.IsFinite(elapsedSec) || elapsedSec <= 0.0)
+        {
+            return 0.0;
+        }
+
+        if (!double.IsFinite(tntEquivalentKg) || tntEquivalentKg <= 0.0)
+        {
+            return SpeedOfSoundMs * elapsedSec;
+        }
+
+        ComputeSedovTransition(tntEquivalentKg, out double kW, out double tc, out double rc);
+        if (elapsedSec <= tc)
+        {
+            return kW * DeterministicMath.Pow(elapsedSec, 0.4);
+        }
+
+        return rc + SpeedOfSoundMs * (elapsedSec - tc);
+    }
+
+    /// <summary>
+    /// Exact inverse of <see cref="ComputeFreeAirShockRadiusAt"/>: returns shockwave arrival time (s)
+    /// at <paramref name="distanceM"/> for <paramref name="tntEquivalentKg"/> TNT equivalent,
+    /// matching supersonic Sedov–Taylor near-field and <c>343 m/s</c> acoustic far-field.
+    /// </summary>
+    public static double ComputeShockArrivalSec(double distanceM, double tntEquivalentKg)
+    {
+        if (!double.IsFinite(distanceM) || distanceM <= 0.0)
+        {
+            return 0.0;
+        }
+
+        if (!double.IsFinite(tntEquivalentKg) || tntEquivalentKg <= 0.0)
+        {
+            return distanceM / SpeedOfSoundMs;
+        }
+
+        ComputeSedovTransition(tntEquivalentKg, out double kW, out double tc, out double rc);
+        if (distanceM <= rc)
+        {
+            double ratio = distanceM / kW;
+            return DeterministicMath.Pow(ratio, 2.5);
+        }
+
+        return tc + (distanceM - rc) / SpeedOfSoundMs;
+    }
+
+    /// <summary>
+    /// Deterministic Kinney–Graham / Friedlander peak incident blast overpressure (kPa) at
+    /// <paramref name="distanceM"/> for <paramref name="tntEquivalentKg"/> TNT equivalent.
+    /// Used to drive optical shockwave refraction strength, tree whip, and airframe buffet.
+    /// </summary>
+    public static double ComputeOverpressureKpa(double distanceM, double tntEquivalentKg)
+    {
+        if (!double.IsFinite(distanceM) || !double.IsFinite(tntEquivalentKg) || tntEquivalentKg <= 0.0)
+        {
+            return 0.0;
+        }
+
+        double cbrtW = DeterministicMath.Pow(tntEquivalentKg, 1.0 / 3.0);
+        double d = distanceM < 0.0 ? 0.0 : distanceM;
+        double z = DeterministicMath.Max(0.25, d / cbrtW);
+
+        double z45 = z / 4.5;
+        double z048 = z / 0.048;
+        double z032 = z / 0.32;
+        double z135 = z / 1.35;
+
+        double num = 808.0 * (1.0 + z45 * z45);
+        double den = DeterministicMath.Sqrt(1.0 + z048 * z048)
+            * DeterministicMath.Sqrt(1.0 + z032 * z032)
+            * DeterministicMath.Sqrt(1.0 + z135 * z135);
+        return AmbientPressureKpa * (num / den);
+    }
+
+    /// <summary>
+    /// Expanding shockwave scour/dome front radius at <paramref name="elapsedSec"/>, following
+    /// Sedov–Taylor (<c>t^0.4</c>) transitioning smoothly to acoustic <c>343 m/s</c> expansion
+    /// and reaching <see cref="DetonationFxProfile.ShockwaveScourRadiusM"/> at
+    /// <see cref="DetonationFxProfile.ShockwaveDurationSec"/>.
+    /// </summary>
     public static double ComputeShockwaveRadiusAt(in DetonationFxProfile profile, double elapsedSec)
     {
         if (profile.ShockwaveScourRadiusM <= 0.0 || profile.ShockwaveDurationSec <= 0.0 || elapsedSec <= 0.0)
@@ -149,8 +246,31 @@ public static class DetonationFxModel
             return 0.0;
         }
 
+        if (elapsedSec >= profile.ShockwaveDurationSec)
+        {
+            return profile.ShockwaveScourRadiusM;
+        }
+
+        if (profile.EquivalentTntKg > 0.0)
+        {
+            double rNow = ComputeFreeAirShockRadiusAt(elapsedSec, profile.EquivalentTntKg);
+            double rEnd = ComputeFreeAirShockRadiusAt(profile.ShockwaveDurationSec, profile.EquivalentTntKg);
+            if (rEnd > 1e-9)
+            {
+                return profile.ShockwaveScourRadiusM * DeterministicMath.Clamp(rNow / rEnd, 0.0, 1.0);
+            }
+        }
+
         double u = DeterministicMath.Clamp(elapsedSec / profile.ShockwaveDurationSec, 0.0, 1.0);
         return profile.ShockwaveScourRadiusM * DeterministicMath.Pow(u, 0.42);
+    }
+
+    private static void ComputeSedovTransition(double tntEquivalentKg, out double kW, out double tc, out double rc)
+    {
+        kW = SedovTaylorCoeff * DeterministicMath.Pow(tntEquivalentKg, 0.2);
+        double speedRatio = (0.4 * kW) / SpeedOfSoundMs;
+        tc = DeterministicMath.Pow(speedRatio, 5.0 / 3.0);
+        rc = kW * DeterministicMath.Pow(tc, 0.4);
     }
 
     private static DetonationFxProfile ComputeHighExplosive(
@@ -170,8 +290,10 @@ public static class DetonationFxModel
         bool isHc = evt.Warhead == WarheadClass.HighCapacity;
         bool isMc = evt.Warhead == WarheadClass.MediumCapacity;
         bool isAlum = evt.Filler == ExplosiveFillerKind.Aluminized;
-        bool isBuried = evt.IsBuriedOrInterior && evt.Medium != ImpactMediumKind.Water;
         bool isWater = evt.Medium == ImpactMediumKind.Water;
+        bool isAir = evt.Medium == ImpactMediumKind.Air;
+        bool isBuried = evt.IsBuriedOrInterior && !isWater && !isAir;
+        bool isEarthquakeHeave = isBuried && explosiveKg >= SubterraneanHeaveMinExplosiveKg;
 
         // Fireball scaling (short-lived cased HE core; MC/HC/Aluminized expand further).
         double fireballDia = isHc
@@ -218,6 +340,7 @@ public static class DetonationFxModel
         switch (evt.Medium)
         {
             case ImpactMediumKind.Water:
+            case ImpactMediumKind.Air:
                 craterStyle = CraterStyleKind.None;
                 craterDia = 0.0;
                 break;
@@ -245,8 +368,31 @@ public static class DetonationFxModel
         double plumeCapR = DeterministicMath.Clamp(plumeH * 0.28, 4.0, 82.0);
         double plumeEmit = DeterministicMath.Clamp(plumeLife * 0.14, 1.8, 12.0);
 
-        // Buried / delayed AP-SAP suppression & vertical geysering.
-        if (isBuried)
+        double groundDustScale = (isWater || isAir) ? 0.0 : 1.0;
+
+        // Buried / delayed AP-SAP suppression vs Tallboy/earthquake subterranean heave.
+        if (isEarthquakeHeave)
+        {
+            // Deep subterranean seismic heave (e.g. Tallboy 12,000 lb): suppress initial prompt actinic
+            // flash while driving a massive dark earth column, steep rock geyser and strong seismic wave.
+            flashEnergy *= 0.28;
+            flashDur *= 0.65;
+            fireballDia *= 0.42;
+            fireballDur *= 0.65;
+            shockR *= 1.18;
+            shockDur = DeterministicMath.Clamp(shockDur * 1.25, 0.35, 2.40);
+            wilsonOpacity *= 0.55;
+            coneMin = 68.0;
+            coneMax = 88.0;
+            ejectaH *= 1.55;
+            craterDia *= 1.48;
+            plumeH *= 1.28;
+            plumeCapR *= 1.15;
+            plumeLife = DeterministicMath.Clamp(plumeLife * 1.25, 10.0, 210.0);
+            debrisCount = (int)DeterministicMath.Clamp(debrisCount * 1.35, 24.0, 96.0);
+            groundDustScale = 1.45;
+        }
+        else if (isBuried)
         {
             fireballDia *= 0.28;
             fireballDur *= 0.45;
@@ -259,6 +405,25 @@ public static class DetonationFxModel
             craterDia *= 1.35;
             plumeH *= 0.72;
             plumeCapR *= 0.68;
+        }
+
+        // Airburst / flak puff: spherical air shockwave, sharp actinic flash, black/grey cordite cloud,
+        // spherical steel fragmentation sparks, zero ground dust skirt, zero crater.
+        if (isAir)
+        {
+            fireballDia *= 0.65;
+            fireballDur *= 0.55;
+            shockR *= 0.75;
+            shockDur = DeterministicMath.Clamp(shockDur * 0.75, 0.16, 1.35);
+            coneMin = -90.0;
+            coneMax = 90.0;
+            ejectaH = DeterministicMath.Clamp(5.5 * c, 4.0, 48.0);
+            debrisCount = (int)DeterministicMath.Clamp(12.0 + 4.0 * c, 12.0, 40.0);
+            plumeH = DeterministicMath.Clamp(4.5 * c, 4.0, 38.0);
+            plumeCapR = DeterministicMath.Clamp(2.4 * c, 2.5, 22.0);
+            plumeLife = DeterministicMath.Clamp(7.0 + 2.8 * c, 7.0, 26.0);
+            plumeEmit = DeterministicMath.Clamp(0.35 + 0.15 * c, 0.35, 1.8);
+            groundDustScale = 0.0;
         }
 
         // Water medium: Cole/Glasstone hollow aerated water column, zero fire/soot/crater.
@@ -287,8 +452,32 @@ public static class DetonationFxModel
             out DetonationColorRgb fireOuter,
             out DetonationColorRgb flashRgb);
 
+        if (isAir)
+        {
+            smokeShadow = new DetonationColorRgb(0.018, 0.018, 0.020);
+            smokeLit = new DetonationColorRgb(0.12, 0.12, 0.13);
+        }
+        else if (isEarthquakeHeave)
+        {
+            // Dark excavated earth & soot column.
+            smokeShadow = new DetonationColorRgb(
+                smokeShadow.R * 0.5 + dustShadow.R * 0.5,
+                smokeShadow.G * 0.5 + dustShadow.G * 0.5,
+                smokeShadow.B * 0.5 + dustShadow.B * 0.5);
+            smokeLit = new DetonationColorRgb(
+                smokeLit.R * 0.45 + dustLit.R * 0.55,
+                smokeLit.G * 0.45 + dustLit.G * 0.55,
+                smokeLit.B * 0.45 + dustLit.B * 0.55);
+        }
+
         return new DetonationFxProfile
         {
+            Medium = evt.Medium,
+            HasGroundScour = !isWater && !isAir && shockR > 0.0,
+            GroundDustScale = groundDustScale,
+            IsSubterraneanHeave = isEarthquakeHeave,
+            IsThermite = false,
+            IsFuelFire = false,
             CubeRootYield = c,
             EquivalentTntKg = wEq,
             FlashDurationSec = flashDur,
@@ -305,7 +494,7 @@ public static class DetonationFxModel
             EjectaConeMinDeg = coneMin,
             EjectaConeMaxDeg = coneMax,
             DebrisCountBase = isWater ? 0 : debrisCount,
-            HasIncendiarySparks = evt.Filler == ExplosiveFillerKind.RdxCompB,
+            HasIncendiarySparks = evt.Filler == ExplosiveFillerKind.RdxCompB || isAir,
             HasAluminizedStreaks = isAlum && !isWater,
             WaterColumnHeightM = waterColH,
             WaterFoamRadiusM = waterFoamR,
@@ -332,32 +521,44 @@ public static class DetonationFxModel
         DetonationColorRgb dustLit)
     {
         bool isWater = evt.Medium == ImpactMediumKind.Water;
+        bool isAir = evt.Medium == ImpactMediumKind.Air;
         double fuelKg = evt.FuelMassKg > 0.0 ? evt.FuelMassKg : 120.0;
-        double f = DeterministicMath.Pow(DeterministicMath.Clamp(fuelKg, 10.0, 600.0), 1.0 / 3.0);
+        double f = DeterministicMath.Pow(DeterministicMath.Clamp(fuelKg, 10.0, 25_000.0), 1.0 / 3.0);
+        double bleveTnt = evt.ExplosiveKg > 0.0 && double.IsFinite(evt.ExplosiveKg) ? evt.ExplosiveKg : 0.0;
+        double bleveC = bleveTnt > 0.0 ? DeterministicMath.Pow(bleveTnt, 1.0 / 3.0) : 0.0;
+        double bleveShockR = (!isWater && bleveC > 0.0) ? DeterministicMath.Clamp(4.6 * bleveC, 8.0, 95.0) : 0.0;
+        double bleveShockDur = bleveShockR > 0.0 ? DeterministicMath.Clamp(0.28 + 0.10 * bleveC, 0.30, 1.60) : 0.0;
+
         return new DetonationFxProfile
         {
+            Medium = evt.Medium,
+            HasGroundScour = !isWater && !isAir && bleveShockR > 0.0,
+            GroundDustScale = (isWater || isAir) ? 0.0 : (bleveShockR > 0.0 ? 0.65 : 0.25),
+            IsSubterraneanHeave = false,
+            IsThermite = false,
+            IsFuelFire = !isWater,
             CubeRootYield = f * 0.55,
-            EquivalentTntKg = 0.0,
-            FlashDurationSec = isWater ? 0.0 : 0.14,
-            FlashPeakEnergy = isWater ? 0.0 : 9.5,
-            FlashRadiusM = isWater ? 0.0 : 65.0,
-            FireballDiameterM = isWater ? 0.0 : DeterministicMath.Clamp(2.85 * f, 10.0, 25.0),
-            FireballDurationSec = isWater ? 0.0 : DeterministicMath.Clamp(1.8 + 0.36 * f, 2.8, 4.9),
-            ShockwaveScourRadiusM = 0.0,
-            ShockwaveDurationSec = 0.0,
-            EjectaHeightM = isWater ? 0.0 : 8.0,
+            EquivalentTntKg = bleveTnt,
+            FlashDurationSec = isWater ? 0.0 : DeterministicMath.Clamp(0.10 + 0.014 * f, 0.14, 0.42),
+            FlashPeakEnergy = isWater ? 0.0 : DeterministicMath.Clamp(7.5 + 1.2 * f, 9.5, 34.0),
+            FlashRadiusM = isWater ? 0.0 : DeterministicMath.Clamp(35.0 + 8.0 * f, 65.0, 240.0),
+            FireballDiameterM = isWater ? 0.0 : DeterministicMath.Clamp(2.85 * f, 10.0, 72.0),
+            FireballDurationSec = isWater ? 0.0 : DeterministicMath.Clamp(1.8 + 0.36 * f, 2.8, 9.5),
+            ShockwaveScourRadiusM = bleveShockR,
+            ShockwaveDurationSec = bleveShockDur,
+            EjectaHeightM = isWater ? 0.0 : DeterministicMath.Clamp(1.6 * f, 8.0, 38.0),
             EjectaConeMinDeg = 25.0,
             EjectaConeMaxDeg = 55.0,
-            DebrisCountBase = isWater ? 0 : 12,
+            DebrisCountBase = isWater ? 0 : (int)DeterministicMath.Clamp(6.0 + 1.8 * f, 12.0, 48.0),
             WaterColumnHeightM = isWater ? 8.5 * f * 0.45 : 0.0,
             WaterFoamRadiusM = isWater ? 4.5 * f : 0.0,
             WaterFoamLifeSec = isWater ? 14.0 : 0.0,
             CraterDiameterM = 0.0,
             CraterStyle = CraterStyleKind.None,
-            PlumeHeightM = isWater ? 0.0 : DeterministicMath.Clamp(9.5 * f, 36.0, 82.0),
-            PlumeLifetimeSec = isWater ? 0.0 : DeterministicMath.Clamp(24.0 + 4.5 * f, 30.0, 65.0),
-            PlumeCapRadiusM = isWater ? 0.0 : DeterministicMath.Clamp(3.1 * f, 12.0, 28.0),
-            PlumeEmitSeconds = isWater ? 0.0 : 8.5,
+            PlumeHeightM = isWater ? 0.0 : DeterministicMath.Clamp(9.5 * f, 36.0, 260.0),
+            PlumeLifetimeSec = isWater ? 0.0 : DeterministicMath.Clamp(24.0 + 4.5 * f, 30.0, 140.0),
+            PlumeCapRadiusM = isWater ? 0.0 : DeterministicMath.Clamp(3.1 * f, 12.0, 72.0),
+            PlumeEmitSeconds = isWater ? 0.0 : DeterministicMath.Clamp(6.5 + 0.45 * f, 8.5, 18.0),
             SmokeShadow = new DetonationColorRgb(0.012, 0.012, 0.014),
             SmokeLit = new DetonationColorRgb(0.075, 0.072, 0.070),
             DustShadow = dustShadow,
@@ -374,10 +575,17 @@ public static class DetonationFxModel
         DetonationColorRgb dustLit)
     {
         bool isWater = evt.Medium == ImpactMediumKind.Water;
+        bool isAir = evt.Medium == ImpactMediumKind.Air;
         double fillKg = evt.ExplosiveKg > 0.0 ? evt.ExplosiveKg : 82.0;
         double f = DeterministicMath.Pow(fillKg, 1.0 / 3.0);
         return new DetonationFxProfile
         {
+            Medium = evt.Medium,
+            HasGroundScour = !isWater && !isAir,
+            GroundDustScale = (isWater || isAir) ? 0.0 : 0.5,
+            IsSubterraneanHeave = false,
+            IsThermite = false,
+            IsFuelFire = !isWater,
             CubeRootYield = f,
             EquivalentTntKg = 0.0,
             FlashDurationSec = isWater ? 0.03 : 0.12,
@@ -395,8 +603,8 @@ public static class DetonationFxModel
             WaterColumnHeightM = isWater ? 18.0 : 0.0,
             WaterFoamRadiusM = isWater ? 12.0 : 0.0,
             WaterFoamLifeSec = isWater ? 16.0 : 0.0,
-            CraterDiameterM = isWater ? 0.0 : 1.3,
-            CraterStyle = isWater ? CraterStyleKind.None : CraterStyleKind.SoilPit,
+            CraterDiameterM = (isWater || isAir) ? 0.0 : 1.3,
+            CraterStyle = (isWater || isAir) ? CraterStyleKind.None : CraterStyleKind.SoilPit,
             PlumeHeightM = isWater ? 0.0 : 62.0,
             PlumeLifetimeSec = isWater ? 0.0 : 78.0,
             PlumeCapRadiusM = isWater ? 0.0 : 22.0,
@@ -417,8 +625,15 @@ public static class DetonationFxModel
         DetonationColorRgb dustLit)
     {
         bool isWater = evt.Medium == ImpactMediumKind.Water;
+        bool isAir = evt.Medium == ImpactMediumKind.Air;
         return new DetonationFxProfile
         {
+            Medium = evt.Medium,
+            HasGroundScour = false,
+            GroundDustScale = 0.0,
+            IsSubterraneanHeave = false,
+            IsThermite = !isWater && !isAir,
+            IsFuelFire = false,
             CubeRootYield = 2.0,
             EquivalentTntKg = 0.0,
             FlashDurationSec = isWater ? 0.0 : 0.35,
@@ -459,8 +674,15 @@ public static class DetonationFxModel
         DetonationColorRgb dustLit)
     {
         bool isWater = evt.Medium == ImpactMediumKind.Water;
+        bool isAir = evt.Medium == ImpactMediumKind.Air;
         return new DetonationFxProfile
         {
+            Medium = evt.Medium,
+            HasGroundScour = false,
+            GroundDustScale = (isWater || isAir) ? 0.0 : 0.4,
+            IsSubterraneanHeave = false,
+            IsThermite = false,
+            IsFuelFire = false,
             CubeRootYield = 0.7,
             EquivalentTntKg = 0.0,
             FlashDurationSec = 0.0,
@@ -470,19 +692,19 @@ public static class DetonationFxModel
             FireballDurationSec = 0.0,
             ShockwaveScourRadiusM = 0.0,
             ShockwaveDurationSec = 0.0,
-            EjectaHeightM = isWater ? 0.0 : 6.0,
+            EjectaHeightM = (isWater || isAir) ? 0.0 : 6.0,
             EjectaConeMinDeg = 50.0,
             EjectaConeMaxDeg = 82.0,
-            DebrisCountBase = isWater ? 0 : 6,
+            DebrisCountBase = (isWater || isAir) ? 0 : 6,
             WaterColumnHeightM = isWater ? 11.0 : 0.0,
             WaterFoamRadiusM = isWater ? 4.5 : 0.0,
             WaterFoamLifeSec = isWater ? 8.0 : 0.0,
             CraterDiameterM = 0.0,
             CraterStyle = CraterStyleKind.None,
-            PlumeHeightM = isWater ? 0.0 : 7.5,
-            PlumeLifetimeSec = isWater ? 0.0 : 3.2,
-            PlumeCapRadiusM = isWater ? 0.0 : 3.2,
-            PlumeEmitSeconds = isWater ? 0.0 : 0.5,
+            PlumeHeightM = (isWater || isAir) ? 0.0 : 7.5,
+            PlumeLifetimeSec = (isWater || isAir) ? 0.0 : 3.2,
+            PlumeCapRadiusM = (isWater || isAir) ? 0.0 : 3.2,
+            PlumeEmitSeconds = (isWater || isAir) ? 0.0 : 0.5,
             SmokeShadow = dustShadow,
             SmokeLit = dustLit,
             DustShadow = dustShadow,
@@ -569,6 +791,10 @@ public static class DetonationFxModel
             case ImpactMediumKind.Water:
                 shadow = new DetonationColorRgb(0.34, 0.42, 0.46);
                 lit = new DetonationColorRgb(0.86, 0.92, 0.96);
+                break;
+            case ImpactMediumKind.Air:
+                shadow = new DetonationColorRgb(0.018, 0.018, 0.020);
+                lit = new DetonationColorRgb(0.12, 0.12, 0.13);
                 break;
             case ImpactMediumKind.SoilGrass:
             default:

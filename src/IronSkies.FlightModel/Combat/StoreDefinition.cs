@@ -57,6 +57,7 @@ public enum ImpactMediumKind : byte
     UrbanStructure = 5,
     ForestWoodland = 6,
     Water = 7,
+    Air = 8,
 }
 
 /// <summary>

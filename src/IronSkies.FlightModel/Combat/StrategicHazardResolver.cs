@@ -697,14 +697,20 @@ public sealed class StrategicHazardResolver
 
         if (evt.EquivalentTntKg > 0.0)
         {
+            bool isBleve = evt.Kind == StrategicCascadeKind.BleveFireball;
+            double fuelMassKg = isBleve
+                ? DeterministicMath.Clamp(evt.EquivalentTntKg * 2.5, 450.0, 6500.0)
+                : 0.0;
+
             EmitDetonation(new DetonationEvent(
                 comp.Position,
                 blastRadius,
                 evt.EquivalentTntKg,
-                evt.Kind == StrategicCascadeKind.BleveFireball ? WarheadClass.IncendiaryOil : WarheadClass.HighCapacity,
-                evt.Kind == StrategicCascadeKind.BleveFireball ? ExplosiveFillerKind.HydrocarbonFuel : ExplosiveFillerKind.Tnt,
+                isBleve ? WarheadClass.IncendiaryOil : WarheadClass.HighCapacity,
+                isBleve ? ExplosiveFillerKind.HydrocarbonFuel : ExplosiveFillerKind.Tnt,
                 ImpactMediumKind.UrbanStructure,
-                EventKind: evt.Kind == StrategicCascadeKind.BleveFireball
+                FuelMassKg: fuelMassKg,
+                EventKind: isBleve
                     ? DetonationEventKind.FuelDeflagration
                     : DetonationEventKind.Explosive));
 
