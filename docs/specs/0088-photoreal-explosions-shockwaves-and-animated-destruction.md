@@ -90,8 +90,8 @@ frame-time, memory and determinism budgets.
   `DestructionInterestScheduler.cs` (`1,344`). Keep `DetonationFxSystem.cs` (`1,164`) `<= 1,200`.
 - **Zero `.pck` rebuilds & protocol compatibility:** Zero changes to continental terrain/structure/
   forest/water `.pck` packs (ADR-0028), Channel 1–3 packet types, or `42 B` `TypeStructDetonation`
-  size (`ImpactMediumKind.Air = 8` fits existing 4-bit field; `HullBroken` uses an existing
-  `MaritimeVesselNetState.StatusFlags` bit).
+  size (`ImpactMediumKind.Air = 8` fits existing 4-bit field; `EntityEventKind.HullBreak = 6`
+  fits the existing `byte` kind in `21 B` Channel 3 `TypeEntityEvent = 37`).
 - **ADR-0015 licensing:** Offline-baked flipbooks, 6-way lightmaps, crater/debris assets, generator
   script (`tools/textures/gen_explosion_atlases.py`), and project-original VFX shaders are
   **Protected (`LICENSE-ASSETS.md`)**, never CC BY, built strictly from original/CC0/PD/MIT/Apache/BSD
@@ -102,7 +102,8 @@ frame-time, memory and determinism budgets.
   `volumetric_cloud_overlay.gdshaderinc` in all transparent explosion/water/crater shaders; hook
   `SkyAtmosphereState`, `WorldSurfaceWeatherModel` (upgradeable to Spec 0082 `CloudFieldModel`),
   Spec 0076 `direct_sun.gdshaderinc`, Spec 0075 aerial perspective, and Spec 0086 "reduce flashes"
-  clamp. Camera blast jolt strictly respects `camera_shake` (default OFF). Nothing hangs or vanishes
+  clamp. Camera blast jolt strictly respects `cockpit_camera_shake`
+  (`GameSettings.CockpitCameraShakeEnabled`, default `false`). Nothing hangs or vanishes
   in mid-air.
 
 ## Design (module plan)
@@ -119,14 +120,14 @@ ratcheted file grows:
   - Additive updates in non-ratcheted files: `StoreDefinition.cs` (`ImpactMediumKind.Air = 8`),
     `DetonationFxModel.cs` (`Air`, Sedov–Taylor front, Tallboy subterranean heave),
     `StrategicHazardResolver.cs` (BLEVE `FuelMassKg`), `GroundVehicleSim.cs`, `DerailmentSolver.cs`,
-    `MaritimeVesselSim.cs`.
+    `MaritimeVesselSim.cs` (`IsHullBroken` + `EntityEventKind.HullBreak = 6` in `EntityNetProtocol.cs`).
 - **Explosion & shockwave renderer (`game/scripts/World/`):**
   - `ShockwaveRefractionCompositorEffect.cs` *(new)* — `PostTransparent` compute pass over
     `GetColorLayer(0, useMsaa)` + resolved reverse-Z depth (`0` idle cost, skips `< 256×144`
     auxiliary `SubViewport`s, 6-frame deferred RID retirement) with spatial `hint_screen_texture`
     dome fallback switch.
   - `DetonationFxSystem.ShockBus.cs` *(new partial)* — `ActiveShockwaves` + `16`-slot detonation
-    epicenter ring buffer synchronizing buffet, Spec 0059 audio and wave-triggered destruction.
+    epicenter ring buffer synchronizing buffet (`cockpit_camera_shake` / `GameSettings.CockpitCameraShakeEnabled` gated), Spec 0059 audio and wave-triggered destruction.
   - `DetonationFxSystem.BlastLights.cs` *(new partial)* — Kelvin blackbody HDR ratios against
     `SkyAtmosphereState` + top-4 analytic blast bounce light uniform array.
   - `DetonationFxSystem.Chunks.cs` *(new partial)* — pooled tumbling 3D solid shards (`MultiMesh`)
@@ -183,8 +184,8 @@ ratcheted file grows:
    shared weather humidity; upgrade ground scour to slope/globe-conforming decal + `16–32` rolling
    perimeter dust/spray puffs; include `volumetric_cloud_overlay.gdshaderinc`.
 6. [ ] **Shared shock-arrival bus (`DetonationFxSystem.ShockBus.cs`):** Wire `ActiveShockwaves` and
-   `16`-slot epicenter ring buffer to synchronize optional airframe buffet / `camera_shake`-gated
-   cockpit jolt with Spec 0059 audio arrival and wave-triggered target destruction.
+   `16`-slot epicenter ring buffer to synchronize optional airframe buffet /
+   `cockpit_camera_shake`-gated (`GameSettings.CockpitCameraShakeEnabled`) cockpit jolt with Spec 0059 audio arrival and wave-triggered target destruction.
 
 ### Phase 2 — Photoreal Fireball, 6-Way Plumes, 3D Chunks, Water Spire & POM Craters
 7. [ ] **Kelvin blackbody HDR & analytic blast bounce (`DetonationFxSystem.BlastLights.cs`):**
@@ -234,8 +235,8 @@ ratcheted file grows:
     train GLBs to shared `vehicle_damage.gdshader` (soot, ember cracks, sag); emit rail-cut
     sleeper/gravel/steel bursts.
 19. [ ] **Maritime capsize, hull break-back & shallow-water fix (`MaritimeVesselSim.cs`, `MaritimeVesselRenderer.cs`):**
-    Extend sinking roll (`±110°–165°`) & pitch (`±48°`), add `HullBroken` bit in `StatusFlags` for
-    two hinged breaking-keel halves + magazine flash + deck turret launch + active fire smoke +
+    Extend sinking roll (`±110°–165°`) & pitch (`±48°`), track `IsHullBroken` and replicate via
+    `EntityEventKind.HullBreak = 6` (`TypeEntityEvent = 37`, `21 B`) for two hinged breaking-keel halves + magazine flash + deck turret launch + active fire smoke +
     submerging waterline froth; fix shallow-water grounded `Sunk` vanish bug.
 20. [ ] **AAA, radar, searchlight & barrage balloon destruction (`AaaSiteRenderer.cs`, `.AaaAndStrategic.cs`):**
     Remove `BarrageBalloon` from `_wreckBuf` (hydrogen fireball + crumpling flaming envelope fall);
@@ -263,7 +264,8 @@ ratcheted file grows:
     reference footage/photos in `reference-photos/`.
 25. [ ] **Full 14-check gate, MP verification & wiki delta:** Run full `tools/run_gates.sh`,
     `--bombing-test`, `--living-world-test`, and `net_smoke_test.sh`; update L2 wiki pages
-    (`rendering-and-performance.md`, `structures-and-landmarks.md`, `living-world.md`).
+    (`rendering-and-performance.md`, `structures-and-landmarks.md`, `camera-and-hud.md`,
+    `multiplayer-and-globe.md`).
 
 ## Acceptance and verification
 
