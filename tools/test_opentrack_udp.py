@@ -82,6 +82,27 @@ class OpenTrackUdpTests(unittest.TestCase):
         finally:
             rx.close()
 
+    def test_wildcard_bind_receives_loopback_udp(self) -> None:
+        rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        rx.settimeout(1.0)
+        rx.bind(("0.0.0.0", 0))
+        port = rx.getsockname()[1]
+        try:
+            pose = (-6.0, 3.0, -8.0, 22.5, -4.5, 1.5)
+            payload = pack_opentrack_packet(*pose)
+            tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                sent = tx.sendto(payload, (DEFAULT_HOST, port))
+                self.assertEqual(sent, PACKET_BYTES)
+            finally:
+                tx.close()
+
+            data, _addr = rx.recvfrom(128)
+            self.assertEqual(len(data), PACKET_BYTES)
+            self.assertEqual(unpack_opentrack_packet(data), pose)
+        finally:
+            rx.close()
+
 
 def stream_pose(
     host: str,

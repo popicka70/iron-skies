@@ -1,7 +1,7 @@
 # 0026 — OpenTrack 6-DOF Head Tracking
 
 **Status:** done
-**Updated:** 2026-12-09
+**Updated:** 2026-12-23
 **Area:** flight-model, input, rendering, ui, tools, docs
 
 ## Goal
@@ -9,7 +9,7 @@
 Provide clean-room, zero-allocation, deterministic **OpenTrack UDP 6-DOF head tracking** for
 cockpit view in single-player and multiplayer on Linux and Windows, enabling hands-free head
 movement with any standard webcam (via OpenTrack's built-in NeuralNet tracker), IR clip,
-SmoothTrack, or TrackIR relayed through OpenTrack (`127.0.0.1:4242`).
+SmoothTrack, or TrackIR relayed through OpenTrack (`0.0.0.0:4242`, accepting local loopback and LAN senders).
 
 ## Current state
 
@@ -25,7 +25,7 @@ SmoothTrack, or TrackIR relayed through OpenTrack (`127.0.0.1:4242`).
 
 ### Wire Protocol (OpenTrack UDP)
 
-- **Transport:** IPv4 UDP datagram bound to `127.0.0.1:4242` (configurable port `1024..65535`).
+- **Transport:** IPv4 UDP datagram bound to `0.0.0.0:4242` (all IPv4 interfaces; configurable port `1024..65535`), receiving both local (`127.0.0.1`) and LAN OpenTrack / SmoothTrack senders.
 - **Payload:** Exactly **48 bytes**, six IEEE-754 little-endian `double` values:
   - Bytes `0..7`: `X` (cm, `+X` right / `-X` left)
   - Bytes `8..15`: `Y` (cm, `+Y` up / `-Y` down)
@@ -66,8 +66,7 @@ offsetting the eye along `cockpitBasis`:
 1. Install **OpenTrack** (no IR clip or headset required if using a webcam).
 2. In OpenTrack **Input**, select **`neuralnet tracker`** (standard RGB webcam) — or PointTracker /
    SmoothTrack / LinuxTrack if using an IR clip, phone, or TrackIR.
-3. In OpenTrack **Output**, select **`UDP over network`**, set Remote IP **`127.0.0.1`** and Port
-   **`4242`**, then click **Start**.
+3. In OpenTrack **Output**, select **`UDP over network`**, set Remote IP to **`127.0.0.1`** (same PC) or this machine's LAN IPv4 address (another PC or phone running OpenTrack / SmoothTrack) and Port **`4242`**, then click **Start**.
 4. In Iron Skies **Settings** (main menu or in-game Esc menu), enable **`Head tracking (OpenTrack UDP)`**,
    verify port **`4242`**, and toggle **`6-DOF head translation`** as desired.
 5. In the cockpit (`C`), press **`F8`** (`FlightAction.HeadTrackToggle` / `HotasButton.HeadTrackToggle`)
@@ -95,7 +94,7 @@ offsetting the eye along `cockpitBasis`:
 
 ## Risks / decisions
 
-- **Loopback bind default (`127.0.0.1`):** Avoids exposing a listening socket on LAN interfaces by default; OpenTrack runs locally on the same host (or forwards locally).
+- **All-interface IPv4 bind (`0.0.0.0`):** Enables both same-machine OpenTrack (`127.0.0.1`) and remote LAN senders (OpenTrack on a second PC, SmoothTrack on a phone) with zero extra configuration. The socket only opens while head tracking is explicitly enabled, reads into a fixed 64-byte buffer, drops any datagram whose length is not 48 bytes or contains non-finite values, clamps output inside `CockpitHeadBox`, and never transmits a reply.
 - **Phase-2 Windows FreeTrack (`FT_SharedMem`) deferred:** Kept out of Spec 0026 to keep Phase 1 cross-platform and focused; OpenTrack's UDP output works identically on Linux and Windows.
 
 ## Remaining work
@@ -109,3 +108,4 @@ offsetting the eye along `cockpitBasis`:
 - 2026-12-09 — `8e015245` — Single-player (`Main`) and multiplayer (`MultiplayerMain`) 6-DOF cockpit camera integration.
 - 2026-12-09 — final — Added `tools/test_opentrack_udp.py`, 3 verified `1280x720` visual proof JPEGs (`docs/media/cockpits/opentrack/`), and passed all gates.
 - 2026-12-14 — `feature/0038-l7-head-tracking` — Spec 0038 L7: the receiver keeps every packet in a lock-free ring (`HeadTrackingSampleRing`) and `HeadTrackingModel` samples the packet timeline at render time (`--head-tracking-sampling latest|interpolate`, default `interpolate`).
+- 2026-12-23 — `feature/0026-opentrack-lan-bind` — Bound `OpenTrackUdpReceiver` to `IPAddress.Any` (`0.0.0.0:<port>`) so remote OpenTrack / SmoothTrack senders on the LAN work alongside local `127.0.0.1`.
