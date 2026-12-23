@@ -62,6 +62,10 @@ public sealed partial class GunnerVisual : Node3D
             // Without this the billboard ignores the instance scale: hidden (zero-scale) flashes
             // were drawn all the time as 1 m squares at the bomber's origin.
             BillboardKeepScale = true,
+            // A turret pivot next to the pilot must not flood the cabin with its flash.
+            DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelAlpha,
+            DistanceFadeMinDistance = 2.5f,
+            DistanceFadeMaxDistance = 6.0f,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
         };
         _flashes = new MultiMesh

@@ -75,7 +75,12 @@ public sealed partial class AircraftVisual : Node3D
                 }
 
                 culled ??= new ArrayMesh();
-                culled.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, mesh.SurfaceGetArrays(s));
+                var arrays = new Godot.Collections.Array();
+                arrays.Resize((int)Mesh.ArrayType.Max);
+                var all = mesh.SurfaceGetArrays(s);
+                arrays[(int)Mesh.ArrayType.Vertex] = all[(int)Mesh.ArrayType.Vertex];
+                arrays[(int)Mesh.ArrayType.Index] = all[(int)Mesh.ArrayType.Index];
+                culled.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
             }
 
             if (culled is null)
@@ -84,14 +89,7 @@ public sealed partial class AircraftVisual : Node3D
             }
 
             // Child of the visual, not of the source: a hidden hull section must still count.
-            Transform3D xform = Transform3D.Identity;
-            for (Node? n = source; n is not null && n != this; n = n.GetParent())
-            {
-                if (n is Node3D n3)
-                {
-                    xform = n3.Transform * xform;
-                }
-            }
+            Transform3D xform = TransformBelow(source, this);
             var proxy = new MeshInstance3D
             {
                 Name = CockpitAuditProxyName,

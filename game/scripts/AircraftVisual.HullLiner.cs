@@ -11,7 +11,11 @@ public sealed partial class AircraftVisual : Node3D
     /// <summary>A/B switch (<c>--no-hull-liner</c>): the old cockpit view without centre section and liner.</summary>
     internal static bool HullLinerDisabledForDiagnostics;
 
-    private static ShaderMaterial? s_hullLinerMaterial;
+    /// <summary>Must match the array size in the shader.</summary>
+    private const int GlazingSillSamples = 48;
+
+    private static Shader? s_hullLinerShader;
+    private (float Start, float End, float[] Sill)? _glazingSill;
     private List<(MeshInstance3D Hull, MeshInstance3D Liner)>? _hullLiners;
 
     /// <summary>
@@ -35,7 +39,7 @@ public sealed partial class AircraftVisual : Node3D
                         var liner = new MeshInstance3D
                         {
                             Name = "CockpitHullLiner",
-                            MaterialOverride = HullLinerMaterial(),
+                            MaterialOverride = HullLinerMaterial(TransformBelow(hull, this)),
                             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                         };
                         hull.AddChild(liner);
@@ -77,7 +81,7 @@ public sealed partial class AircraftVisual : Node3D
             _centreCockpitMesh = WithoutTriangles(centre.Mesh, (a, b, c) =>
                 FacesIntoCockpit(a, b, c, eye)
                 || (id == "p51d-25" && InMustangWindscreenBay(a) && InMustangWindscreenBay(b) && InMustangWindscreenBay(c))
-                || (id == "me163-b1a" && InKometCockpitWell(a) && InKometCockpitWell(b) && InKometCockpitWell(c)));
+                || (id == "me163-b1a" && (InKometCockpitWell(a) || InKometCockpitWell(b) || InKometCockpitWell(c))));
         }
         if (_centreCockpitMesh is not null)
         {
@@ -102,7 +106,7 @@ public sealed partial class AircraftVisual : Node3D
         // Anything the pilot looks onto inside the open bay: decks and sloping seat bulkheads. The
         // hull shoulders outside the sill lean outwards and stay.
         if (Mathf.Abs(mid.Z - eye.Z) < 0.56f && mid.Y < eye.Y
-            && Mathf.Abs(mid.X) < 0.34f && normal.X * Mathf.Sign(mid.X) < 0.3f)
+            && Mathf.Max(Mathf.Abs(a.X), Mathf.Max(Mathf.Abs(b.X), Mathf.Abs(c.X))) < 0.309f && normal.X * Mathf.Sign(mid.X) < 0.3f)
         {
             return true;
         }
@@ -169,6 +173,91 @@ public sealed partial class AircraftVisual : Node3D
             && (name is "FuselageFront" or "FuselageCenter" or "FuselageRear" or "ExteriorSkin" or "ExteriorStatic");
     }
 
-    private static ShaderMaterial HullLinerMaterial() =>
-        s_hullLinerMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>(HullLinerShaderPath) };
+    private ShaderMaterial HullLinerMaterial(Transform3D hullToAircraft)
+    {
+        (float start, float end, float[] sill) = _glazingSill ??= MeasureGlazingSill();
+        s_hullLinerShader ??= GD.Load<Shader>(HullLinerShaderPath);
+        var material = new ShaderMaterial { Shader = s_hullLinerShader };
+        material.SetShaderParameter("hull_to_aircraft", hullToAircraft);
+        material.SetShaderParameter("sill_start_z", start);
+        material.SetShaderParameter("sill_end_z", end);
+        material.SetShaderParameter("sill_y", sill);
+        return material;
+    }
+
+    /// <summary>
+    /// Bottom edge of the cockpit glazing along the aircraft. Above it the pilot looks out through
+    /// glass, so the liner must not show there: the exterior skin often stands a little proud of the
+    /// interior sill and would appear as dark teeth along the window.
+    /// </summary>
+    private (float Start, float End, float[] Sill) MeasureGlazingSill()
+    {
+        var sill = new float[GlazingSillSamples];
+        Array.Fill(sill, float.PositiveInfinity);
+        var triangles = new List<Vector3>();
+        Node3D? cockpit = _heroCockpit?.Root ?? _fighterCockpit?.Root;
+        if (cockpit is not null)
+        {
+            foreach (string name in new[] { "HoodPane", "QuarterPanes", "ArmourPane" })
+            {
+                if (cockpit.FindChild(name, true, false) is MeshInstance3D { Mesh: not null } pane)
+                {
+                    Transform3D toAircraft = TransformBelow(pane, cockpit);
+                    foreach (Vector3 vertex in pane.Mesh.GetFaces())
+                    {
+                        triangles.Add(toAircraft * vertex);
+                    }
+                }
+            }
+        }
+        if (triangles.Count == 0)
+        {
+            GD.PushWarning($"[cockpit] {_aircraftId}: no glazing found, hull liner is not clipped at the sill");
+            return (0.0f, 0.0f, sill);
+        }
+
+        float start = float.PositiveInfinity;
+        float end = float.NegativeInfinity;
+        foreach (Vector3 vertex in triangles)
+        {
+            start = Mathf.Min(start, vertex.Z);
+            end = Mathf.Max(end, vertex.Z);
+        }
+        float step = (end - start) / (GlazingSillSamples - 1);
+        for (int i = 0; i < triangles.Count; i++)
+        {
+            Vector3 a = triangles[i];
+            Vector3 b = triangles[i % 3 == 2 ? i - 2 : i + 1];
+            // Walk each edge finely enough to touch every sample it crosses.
+            int steps = 1 + Mathf.CeilToInt(2.0f * Mathf.Abs(b.Z - a.Z) / step);
+            for (int k = 0; k <= steps; k++)
+            {
+                Vector3 p = a.Lerp(b, k / (float)steps);
+                int sample = Mathf.Clamp(Mathf.RoundToInt((p.Z - start) / step), 0, GlazingSillSamples - 1);
+                sill[sample] = Mathf.Min(sill[sample], p.Y);
+            }
+        }
+        // A frame bar between two panes leaves no glass at a sample: continue the previous value.
+        for (int i = 1; i < sill.Length; i++)
+        {
+            if (float.IsPositiveInfinity(sill[i]))
+            {
+                sill[i] = sill[i - 1];
+            }
+        }
+        return (start, end, sill);
+    }
+
+    private static Transform3D TransformBelow(Node3D node, Node root)
+    {
+        Transform3D result = node.Transform;
+        for (Node? parent = node.GetParent(); parent is not null && parent != root; parent = parent.GetParent())
+        {
+            if (parent is Node3D spatial)
+            {
+                result = spatial.Transform * result;
+            }
+        }
+        return result;
+    }
 }
