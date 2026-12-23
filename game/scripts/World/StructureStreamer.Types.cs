@@ -194,6 +194,9 @@ public sealed partial class StructureStreamer : Node3D
     {
         public required string Name { get; init; }
         public Palette Data { get; set; } = new();
+        public BuildingKitProfile Kit { get; set; } = BuildingKitProfile.Default;
+        public int[] WallMaterialTable { get; set; } = new int[16];
+        public int[] RoofMaterialTable { get; set; } = new int[16];
         public int[][] WallIndex { get; set; } = Array.Empty<int[]>();
         public int[][] RoofIndex { get; set; } = Array.Empty<int[]>();
         public int[] Style { get; set; } = Array.Empty<int>();
@@ -390,8 +393,11 @@ public sealed partial class StructureStreamer : Node3D
 
     private sealed class Palette
     {
+        public string? Kit { get; set; }
         public float[][] Walls { get; set; } = Array.Empty<float[]>();
         public float[][] Roofs { get; set; } = Array.Empty<float[]>();
+        public int[]? WallMaterials { get; set; }
+        public int[]? RoofMaterials { get; set; }
         public Dictionary<string, ArchetypePalette> Archetypes { get; set; } = new();
         public BlockPalette Blocks { get; set; } = new();
     }
@@ -429,6 +435,10 @@ public sealed partial class StructureStreamer : Node3D
         public int[]? BlockQuadCapacities { get; init; }
         public bool[]? RecordInWater { get; set; }
         public bool[]? MeshInWater { get; set; }
+        public RecordClusterInfo[]? ClusterInfo { get; set; }
+        public List<RoofFurniturePlacement>? Furniture { get; set; }
+        public float[]?[]? FurnitureBuffers { get; init; }
+        public int[]?[]? FurnitureParentRecords { get; init; }
         public RoadsideBlockData? RoadsideBlock { get; init; }
         public RoadsideExclusionIndex? RoadsideCell { get; init; }
         public NetworkPolishPlan? Polish { get; init; }
@@ -469,6 +479,12 @@ public sealed partial class StructureStreamer : Node3D
         public int RawRecordWrite;
         public List<ResidentExtrudedSlice>? ExtrudedSlices;
         public MultiMeshInstance3D?[]? RoofInstances;
+        public MultiMeshInstance3D?[]? CellRoofInstances;
+        public float[]?[]? FurnitureBuffers;
+        public int[]? FurnitureFilled;
+        public int[]?[]? FurnitureParentRecords;
+        public MultiMeshInstance3D?[]? FurnitureInstances;
+        public int FurnitureCursor;
         public List<MeshInstance3D>? ExtrudedInstances;
         public List<InitialOverlayItem>[]? InitialOverlays;
         public List<(bool IsExtruded, int ItemIndex, DamageStage Stage, byte Scorch, DamagedMeshKind Kind, int OverlaySlot)>? InitialStates;
@@ -511,6 +527,9 @@ public sealed partial class StructureStreamer : Node3D
         public long TrianglesNetwork;
         public long Bytes;
         public bool Shadows;
+        public bool NearDetailActive;
+        public List<MultiMeshInstance3D>?[]? CellRoofInstances;
+        public List<MultiMeshInstance3D>?[]? FurnitureInstances;
         public List<CellGeometryBatch>? Batches;
         public List<BlockGeometryBatch>? BlockBatches;
         public HashSet<ulong>? BridgeIds;
@@ -566,6 +585,9 @@ public sealed partial class StructureStreamer : Node3D
         public required MultiMeshInstance3D?[] RoofInstances { get; init; }
         public required float[][] RoofBuffers { get; init; }
         public required int[] RoofCounts { get; init; }
+        public MultiMeshInstance3D?[]? FurnitureInstances { get; init; }
+        public float[]?[]? FurnitureBuffers { get; init; }
+        public int[]?[]? FurnitureParentRecords { get; init; }
         public required ResidentRecordRef[] RawRecords { get; init; }
         public required MeshInstance3D[] ExtrudedInstances { get; init; }
         public required List<Vector2>? ExtrudedUv { get; set; }

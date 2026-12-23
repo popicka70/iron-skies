@@ -476,6 +476,8 @@ public sealed partial class StructureStreamer : Node3D
             _kitTriangles[i] = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array().Length / 3;
         }
 
+        InitNearDetailKits();
+
         _damagedKit = StructureKit.BuildDamagedAll();
         _damagedKitTriangles = new int[_damagedKit.Length];
         for (int i = 1; i < _damagedKit.Length; i++)
@@ -611,6 +613,7 @@ public sealed partial class StructureStreamer : Node3D
         if (scaleChanged)
         {
             RefreshVisibilityRanges(updateFadeAndBegin: true);
+            UpdateNearDetail();
             if (!double.IsNaN(_focusEast) && !double.IsNaN(_focusNorth))
             {
                 ApplyFocus(_focusEast, _focusNorth, immediate: false);
@@ -680,6 +683,7 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         UpdateShadows();
+        UpdateNearDetail();
         UpdateOpaqueMaterials();
         RefreshLandmarks(immediate);
         if (immediate)

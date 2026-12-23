@@ -1,0 +1,22 @@
+{
+  "id": "mediterranean",
+  "eaveOverhangM": 0.48,
+  "parapetHeightM": 0.52,
+  "chimneyChance": 0.38,
+  "chimneySpacingM": 13.0,
+  "chimneyHeightM": 1.25,
+  "chimneyWidthM": 0.72,
+  "dormerChance": 0.08,
+  "dormerSpacingM": 6.0,
+  "partyWallChance": 0.2,
+  "partyWallHeightM": 0.35,
+  "monitorChance": 0.6,
+  "terraceCoherence": 0.76,
+  "groundFloorHeightM": 3.6,
+  "shopfrontChance": 0.46,
+  "corniceStrength": 0.66,
+  "shutterChance": 0.72,
+  "atticWindowChance": 0.38,
+  "extrudedPitchedChance": 0.88,
+  "glassReflectivity": 0.82
+}

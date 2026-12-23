@@ -1,0 +1,22 @@
+{
+  "id": "british_victorian",
+  "eaveOverhangM": 0.26,
+  "parapetHeightM": 0.58,
+  "chimneyChance": 0.88,
+  "chimneySpacingM": 9.0,
+  "chimneyHeightM": 1.75,
+  "chimneyWidthM": 0.88,
+  "dormerChance": 0.12,
+  "dormerSpacingM": 5.0,
+  "partyWallChance": 0.82,
+  "partyWallHeightM": 0.45,
+  "monitorChance": 0.75,
+  "terraceCoherence": 0.92,
+  "groundFloorHeightM": 3.2,
+  "shopfrontChance": 0.48,
+  "corniceStrength": 0.58,
+  "shutterChance": 0.04,
+  "atticWindowChance": 0.42,
+  "extrudedPitchedChance": 0.72,
+  "glassReflectivity": 0.86
+}

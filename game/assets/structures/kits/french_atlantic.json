@@ -1,0 +1,22 @@
+{
+  "id": "french_atlantic",
+  "eaveOverhangM": 0.34,
+  "parapetHeightM": 0.48,
+  "chimneyChance": 0.78,
+  "chimneySpacingM": 10.0,
+  "chimneyHeightM": 1.85,
+  "chimneyWidthM": 0.92,
+  "dormerChance": 0.48,
+  "dormerSpacingM": 4.2,
+  "partyWallChance": 0.42,
+  "partyWallHeightM": 0.38,
+  "monitorChance": 0.68,
+  "terraceCoherence": 0.78,
+  "groundFloorHeightM": 3.3,
+  "shopfrontChance": 0.42,
+  "corniceStrength": 0.62,
+  "shutterChance": 0.55,
+  "atticWindowChance": 0.55,
+  "extrudedPitchedChance": 0.82,
+  "glassReflectivity": 0.85
+}
