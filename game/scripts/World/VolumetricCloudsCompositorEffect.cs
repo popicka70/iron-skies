@@ -133,7 +133,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     };
 
     private readonly object _stateLock = new();
-    private readonly VolumetricCloudWeatherField _weatherField = new();
+    private readonly VolumetricCloudWeatherField _weatherField = new(GD.PushError);
     private readonly byte[] _uboBytes = new byte[UboSizeBytes];
     private readonly Dictionary<(long FbFormat, RenderingDevice.TextureSamples Samples), Rid> _compositePipelines = new();
     private const int RetiredTextureGraceFrames = 6;
@@ -357,7 +357,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 
         lock (_stateLock)
         {
-            bool fieldChanged = _weatherField.EnsureUpdated(preset, terrainOrigin, camAbsEast, camAbsNorth);
+            bool fieldChanged = _weatherField.EnsureUpdated(preset, terrainOrigin, camAbsEast, camAbsNorth, simTimeSec);
             double snowBias = sample.SnowIntensity > sample.RainIntensity
                 ? DeterministicMath.Clamp(sample.SnowIntensity, 0.0, 1.0)
                 : 0.0;

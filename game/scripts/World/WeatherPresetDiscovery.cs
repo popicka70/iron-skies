@@ -214,6 +214,14 @@ public static class WeatherPresetDiscovery
         return preset.SampleAt(latDeg, lonDeg, altMslM, simTimeSec, groundHeightM);
     }
 
+    internal static void LocalToGeodetic(
+        TerrainOrigin origin, double eastM, double northM, out double latDeg, out double lonDeg)
+    {
+        GlobeGeodesy.Geodetic geo = GlobeGeodesy.Unproject(origin.Easting + eastM, origin.Northing + northM);
+        latDeg = geo.Latitude / GlobeGeodesy.Degrees;
+        lonDeg = geo.Longitude / GlobeGeodesy.Degrees;
+    }
+
     private static (double LatDeg, double LonDeg, double AltMslM, double GroundHeightM) ResolveSampleCoords(
         AircraftSimulator sim,
         IGroundSurface ground,
@@ -229,12 +237,11 @@ public static class WeatherPresetDiscovery
             return (latDeg, lonDeg, altMslM, groundHeightM);
         }
 
-        GlobeGeodesy.Geodetic geo = GlobeGeodesy.Unproject(
-            origin.Easting + sim.State.Position.X,
-            origin.Northing + sim.State.Position.Y);
+        LocalToGeodetic(
+            origin, sim.State.Position.X, sim.State.Position.Y, out double localLatDeg, out double localLonDeg);
         return (
-            geo.Latitude / GlobeGeodesy.Degrees,
-            geo.Longitude / GlobeGeodesy.Degrees,
+            localLatDeg,
+            localLonDeg,
             sim.State.AltitudeMeters,
             ground.HeightAt(sim.State.Position.X, sim.State.Position.Y));
     }

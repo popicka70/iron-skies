@@ -22,8 +22,8 @@ public sealed partial class Launcher : Control
     {
         _singleOverlay = BuildOverlay();
         _singlePanel = (PanelContainer)_singleOverlay.GetChild(1);
-        _singlePanel.OffsetLeft = -470.0f;
-        _singlePanel.OffsetRight = 470.0f;
+        _singlePanel.OffsetLeft = -610.0f;
+        _singlePanel.OffsetRight = 610.0f;
         _singlePanel.OffsetTop = -345.0f;
         _singlePanel.OffsetBottom = 345.0f;
         var content = (VBoxContainer)_singlePanel.GetChild(0);
@@ -40,7 +40,7 @@ public sealed partial class Launcher : Control
         // Aircraft + loadout pickers (same source & persistence path as Settings).
         BuildSinglePlayerAircraftAndTheatreRow(content);
 
-        // Month (Europe only) + Weather preset + Time-of-Day picker + condition summary.
+        // Month + Weather preset + Time-of-Day picker + condition summary.
         BuildSinglePlayerWeatherAndTimeRow(content);
 
         // Main body split: left = Scenario + Locations, right = Continental Weather Map (europe-1944 only).
@@ -146,7 +146,7 @@ public sealed partial class Launcher : Control
     private void BuildSinglePlayerWeatherAndTimeRow(VBoxContainer content)
     {
 
-        // Month (Europe only) + Weather preset + Time-of-Day picker + condition summary.
+        // Month + Weather preset + Time-of-Day picker + condition summary.
         var weatherRow = new HBoxContainer();
         weatherRow.AddThemeConstantOverride("separation", 10);
         content.AddChild(weatherRow);
@@ -154,7 +154,6 @@ public sealed partial class Launcher : Control
         var monthBox = new VBoxContainer { CustomMinimumSize = new Vector2(132.0f, 0.0f) };
         monthBox.AddThemeConstantOverride("separation", 2);
         weatherRow.AddChild(monthBox);
-        _singleMonthBox = monthBox;
         _singleMonthLabel = new Label { Text = LocalizationService.Tr("single.weather_month") };
         _singleMonthLabel.AddThemeFontSizeOverride("font_size", 12);
         _singleMonthLabel.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.72f));
@@ -469,16 +468,14 @@ public sealed partial class Launcher : Control
         _locationDetail.AddThemeColorOverride("font_color", new Color(0.75f, 0.84f, 0.76f));
         leftColumn.AddChild(_locationDetail);
 
-        // Right column: Windy-style interactive continental weather map (europe-1944 only).
+        // Right column: Windy-style interactive continental weather map.
         var weatherMapPane = new VBoxContainer
         {
             CustomMinimumSize = new Vector2(490.0f, 0.0f),
             SizeFlagsVertical = SizeFlags.ExpandFill,
-            Visible = false,
         };
         weatherMapPane.AddThemeConstantOverride("separation", 4);
         bodySplit.AddChild(weatherMapPane);
-        _singleWeatherMapPane = weatherMapPane;
 
         _singleWeatherMapHeader = new Label
         {

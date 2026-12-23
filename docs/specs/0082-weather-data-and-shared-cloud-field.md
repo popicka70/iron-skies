@@ -1,6 +1,6 @@
 # 0082 — Weather data, cloud types and the shared cloud field
 
-**Status:** proposed
+**Status:** in progress (W0 done)
 **Updated:** 2026-12-23
 **Area:** atmosphere, weather, flight-model, net, tools
 
@@ -19,8 +19,8 @@ shadow, rain, AI, flak, physics, client and server all use it.
   one high layer. Real layers are averaged between regions.
 - `ClassifyMorphology` guesses the cloud type. The drawn cloud pattern exists only in GPU noise, has no
   seed and cannot be asked by the server.
-- `VolumetricCloudWeatherField` samples the weather at time 0, while wind and rain use the real time.
-- Flak in `Main.LivingWorld.cs` and `NetworkServer.LivingWorld.cs` gets empty cloud layers.
+- Since W0, the drawn cloud field follows simulation time, and fighters, gunners and flak ask one query,
+  `WeatherCloudLineOfSight`. It still uses average layers, so it does not know single clouds.
 - `TypeWeatherMap` (25) has `WireVersion` 1. `NetProtocol.cs` is above the file-size cap, so new network
   code needs its own file.
 
@@ -58,11 +58,13 @@ The names are a proposal; the four questions are the contract.
 
 **W0, small fixes on today's code**
 
-1. [ ] Sample the drawn cloud field at simulation time and refresh it when it has moved by one texel,
-   without resetting the image history each time. Test that clouds and rain area stay together after
+1. [x] Sample the drawn cloud field at simulation time. A worker rebuilds it every 30 s and the main
+   thread swaps the buffers; the image history stays valid. Test: clouds and rain area agree after
    two hours.
-2. [ ] Pass the real layers to the AAA model in single-player and on the server, with a test.
-3. [ ] Offer all regional maps in every theatre. The four uniform presets stay first in the list.
+2. [x] One cloud query for enemy fighters, bomber gunners and flak, in single-player and on the server
+   (`WeatherCloudLineOfSight`). Light flak is aimed by eye and stops behind cloud; heavy flak follows
+   radar or fires a blind barrage. Wingmen hold fire at a target behind cloud.
+3. [x] Offer all regional maps in every theatre. The four uniform presets stay first in the list.
 
 **W1, new model**
 
@@ -97,8 +99,15 @@ The names are a proposal; the four questions are the contract.
 
 ## Remaining work
 
-Everything; not started.
+- W1, steps 4 to 12.
+- The online client counts time from joining, the server from its start. A player who joins late sees
+  drawn clouds and fronts at an earlier time than the server uses. Send the server's time with the
+  weather message (step 11).
+- Server flak uses a fixed sun height of 35° and no wind.
+- The cost of the 30 s refresh is not measured yet (worker time and texture upload); do it in step 4.
 
 ## Changelog
 
 - 2026-12-23 — Proposed.
+- 2026-12-23 — W0 done. Bomber gunners also ignored cloud, and enemy pilots' sight depended on the
+  graphics setting; both fixed with step 2.

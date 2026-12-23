@@ -1,3 +1,4 @@
+using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
@@ -141,6 +142,8 @@ public sealed class GunnerSystem
     private readonly List<GunnerFriend> _friends = new();
     private readonly Projectile _scratchProjectile = new();
     private DeterministicRandom _hitRandom;
+    private ILineOfSightQuery? _cloudSight;
+    private Vec3 _sightOrigin;
     private int _nextProjectileId;
     private int _activeCount;
     private readonly int[] _hitRoundIds = new int[MaxHitsPerTick];
@@ -386,6 +389,28 @@ public sealed class GunnerSystem
         }
     }
 
+    /// <summary>
+    /// Cloud sight for the next <see cref="Step"/>. <paramref name="observerPosition"/> is the aircraft
+    /// in theatre-local metres above sea level: in globe mode <see cref="Step"/> itself works around
+    /// the aircraft's own origin and has no altitude. Null means a clear sky.
+    /// </summary>
+    public void SetCloudSight(ILineOfSightQuery? cloudSight, Vec3 observerPosition)
+    {
+        _cloudSight = cloudSight;
+        _sightOrigin = observerPosition;
+    }
+
+    private bool CanSee(DamageTarget target, Vec3 shooterPos, ICombatFrame? frame)
+    {
+        if (_cloudSight is null)
+        {
+            return true;
+        }
+
+        Vec3 toTarget = target.Position - shooterPos;
+        return _cloudSight.IsClear(_sightOrigin, frame?.ToLocalVector(toTarget) ?? toTarget);
+    }
+
     public void Step(
         Quat orientation, Vec3 position, Vec3 velocity,
         IGroundSurface ground, double dt, ICombatFrame? frame = null)
@@ -431,7 +456,7 @@ public sealed class GunnerSystem
         m.WobbleAz = wobbleAmp * Wobble(m.Time, m.PhaseAz1, m.PhaseAz2, m.PhaseAz3);
         m.WobbleEl = wobbleAmp * Wobble(m.Time, m.PhaseEl1, m.PhaseEl2, m.PhaseEl3);
 
-        SelectTarget(m, frame?.ToWorldPoint(position) ?? position, frame?.ToWorldVector(velocity) ?? velocity);
+        SelectTarget(m, frame?.ToWorldPoint(position) ?? position, frame?.ToWorldVector(velocity) ?? velocity, frame);
         if (m.TargetIndex < 0)
         {
             return;
@@ -487,7 +512,7 @@ public sealed class GunnerSystem
         Fire(mountIndex, m, orientation, position, velocity, curDir, frame);
     }
 
-    private void SelectTarget(MountState m, Vec3 shooterPos, Vec3 shooterVel)
+    private void SelectTarget(MountState m, Vec3 shooterPos, Vec3 shooterVel, ICombatFrame? frame)
     {
         int best = -1;
         double bestThreat = -1.0;  // -1 so a zero-threat (stationary) target is still the best
@@ -502,6 +527,11 @@ public sealed class GunnerSystem
             if ((t.Position - shooterPos).Length > MaxEngagementRangeM)
             {
                 continue;  // out of range: not a threat yet
+            }
+
+            if (!CanSee(t, shooterPos, frame))
+            {
+                continue;  // hidden by cloud
             }
 
             double threat = Threat(t, shooterPos, shooterVel);
@@ -522,7 +552,7 @@ public sealed class GunnerSystem
         if (m.TargetIndex >= 0 && m.TargetIndex < _targets.Count)
         {
             DamageTarget current = _targets[m.TargetIndex];
-            if (current.Alive)
+            if (current.Alive && CanSee(current, shooterPos, frame))
             {
                 double currentThreat = Threat(current, shooterPos, shooterVel);
                 if (currentThreat * SwitchThreatFactor >= bestThreat)

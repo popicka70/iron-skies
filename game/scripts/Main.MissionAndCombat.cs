@@ -884,8 +884,7 @@ public partial class Main : Node3D
         if (_playerLearnedPilot.Perception is not null)
         {
             Vec3? sunDir = ResolveEnemySunDirection();
-            UpdateEnemyCloudLineOfSight(_sim.State.Position, nearest.State.Position);
-            return _playerLearnedPilot.Compute(_sim, nearest.State, PhysicsDt, localDisp, sunDir, _aiCloudLos);
+            return _playerLearnedPilot.Compute(_sim, nearest.State, PhysicsDt, localDisp, sunDir, AiCloudSight());
         }
 
         return _playerLearnedPilot.Compute(_sim, nearest.State, PhysicsDt, localDisp);

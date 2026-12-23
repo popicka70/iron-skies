@@ -61,8 +61,7 @@ public sealed partial class Launcher : Control
         _weatherLoadResult = WeatherPresetDiscovery.Load();
         WeatherLibrary library = _weatherLoadResult.Library;
         string activeTheatre = GameSettings.Theatre;
-        bool isContinental = WeatherPresetHelper.IsContinentalTheatre(activeTheatre);
-        int? activeMonth = isContinental && _selectedWeatherMonth >= 1 && _selectedWeatherMonth <= 12
+        int? activeMonth = _selectedWeatherMonth >= 1 && _selectedWeatherMonth <= 12
             ? _selectedWeatherMonth
             : null;
 
@@ -99,49 +98,9 @@ public sealed partial class Launcher : Control
             _syncingWeatherPickers = false;
         }
 
-        UpdateContinentalWeatherModeUi(isContinental);
         RefreshSingleWeatherSummary();
         UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);
         RefreshHostWeatherMapPreview();
-    }
-
-    private void UpdateContinentalWeatherModeUi(bool isContinental)
-    {
-        if (_singleMonthBox is not null)
-        {
-            _singleMonthBox.Visible = isContinental;
-        }
-
-        if (_singleWeatherMapPane is not null)
-        {
-            _singleWeatherMapPane.Visible = isContinental;
-        }
-
-        if (_singlePanel is not null)
-        {
-            float halfW = isContinental ? 610.0f : 470.0f;
-            _singlePanel.OffsetLeft = -halfW;
-            _singlePanel.OffsetRight = halfW;
-        }
-
-        if (_hostMonthOption is not null)
-        {
-            _hostMonthOption.Visible = isContinental;
-        }
-
-        if (_hostWeatherMapButton is not null)
-        {
-            _hostWeatherMapButton.Visible = isContinental;
-            if (!isContinental)
-            {
-                _hostWeatherMapButton.SetPressedNoSignal(false);
-            }
-        }
-
-        if (_hostWeatherMapPanel is not null && !isContinental)
-        {
-            _hostWeatherMapPanel.Visible = false;
-        }
     }
 
     private static void PopulateMonthOption(OptionButton? option, int selectedMonth)
@@ -223,7 +182,7 @@ public sealed partial class Launcher : Control
 
         _singleWeatherSummary.Text = FormatLocalizedWeatherSummary(preset);
         UpdateWeatherOptionTooltip(_singleWeatherOption, preset.Name);
-        if (_singleWeatherMapPreview is not null && WeatherPresetHelper.IsContinentalTheatre(GameSettings.Theatre))
+        if (_singleWeatherMapPreview is not null)
         {
             _singleWeatherMapPreview.SetPreset(preset);
         }
@@ -232,11 +191,6 @@ public sealed partial class Launcher : Control
     private void RefreshHostWeatherMapPreview()
     {
         if (_hostWeatherMapPreview is null || _weatherLoadResult is null)
-        {
-            return;
-        }
-
-        if (!WeatherPresetHelper.IsContinentalTheatre(GameSettings.Theatre))
         {
             return;
         }

@@ -452,7 +452,7 @@ public partial class Main : Node3D
     private PolicyNetwork? _learnedAiPolicy;
     private LearnedPilot? _playerLearnedPilot;
     private readonly Dictionary<AiPilotPersonality, PolicyNetwork> _learnedAiPolicies = new();
-    private readonly CloudSlabLineOfSight _aiCloudLos = new();
+    private WeatherCloudLineOfSight? _aiCloudSight;
     private bool _takeoffTest;
     private bool _takeoffTrace;
     private int _takeoffTraceEvery = 1;

@@ -590,6 +590,7 @@ public partial class Main : Node3D
             _wingmanFriends[i].ClearanceRadius = (_wingmen[i].Down || _wingmen[i].Sim.Destroyed) ? 0.0 : 6.0;
         }
 
+        WeatherCloudLineOfSight cloudSight = AiCloudSight();
         int hitsOnPlayer = 0;
         for (int i = 0; i < _bombers.Count; i++)
         {
@@ -599,6 +600,7 @@ public partial class Main : Node3D
                 continue;
             }
 
+            gunner.SetCloudSight(cloudSight, bomber.Sim.State.Position);
             if (bomber.Globe is { } flight)
                 flight.StepGunner(gunner, bomber.Sim.State, dt);
             else
@@ -618,6 +620,7 @@ public partial class Main : Node3D
 
         if (_playerGunner is { } playerGunner && !_sim.Destroyed)
         {
+            playerGunner.SetCloudSight(cloudSight, _sim.State.Position);
             if (_globeFlight is { } flight)
                 flight.StepGunner(playerGunner, _sim.State, dt);
             else
