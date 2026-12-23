@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b2drkhcrkugmo"
+path="res://.godot/imported/shockwave_refract.glsl-86b9b8ce473a0d453a95bbc8ec1e5733.res"
+
+[deps]
+
+source_file="res://assets/shaders/shockwave_refract.glsl"
+dest_files=["res://.godot/imported/shockwave_refract.glsl-86b9b8ce473a0d453a95bbc8ec1e5733.res"]
+
+[params]
+

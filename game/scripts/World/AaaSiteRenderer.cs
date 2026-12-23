@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.World;
 
@@ -25,7 +26,34 @@ public readonly record struct AaaSiteUnitRenderItem(
 public sealed partial class AaaSiteRenderer : Node3D
 {
     public const int MaxUnitsPerBatch = 256;
-    private const int FloatsPerInstance = 16; // 3x4 row-major transform + RGBA color
+    private const int FloatsPerInstance = 20; // 3x4 row-major transform + RGBA color + RGBA custom
+    private const int MaxTrackedUnits = 512;
+    private const int MaxBlastEpicenters = 8;
+
+    private struct UnitAnimState
+    {
+        public ulong Key;
+        public AaaUnitState LastState;
+        public double DestroyedAtSimTimeSec;
+        public double BlastEastM;
+        public double BlastNorthM;
+        public float BreachAzimuth01;
+        public float Seed01;
+    }
+
+    private struct BlastRecord
+    {
+        public double EastM;
+        public double NorthM;
+        public double TntKg;
+        public bool Valid;
+    }
+
+    private readonly UnitAnimState[] _unitStates = new UnitAnimState[MaxTrackedUnits];
+    private int _unitStateCount;
+    private bool _hasSyncedUnits;
+    private readonly BlastRecord[] _recentBlasts = new BlastRecord[MaxBlastEpicenters];
+    private int _blastCursor;
 
     private readonly float[] _revetmentBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
     private readonly float[] _heavyGunBuf = new float[MaxUnitsPerBatch * FloatsPerInstance];
@@ -63,8 +91,23 @@ public sealed partial class AaaSiteRenderer : Node3D
 
     private RenderOrigin? _origin;
     internal GlobeRender? Globe { get; set; }
+    public EntityDestructionFx? DestructionFx { get; set; }
+    public IGroundSurface? GroundSurface { get; set; }
 
     public int VisibleUnitCount { get; private set; }
+
+    /// <summary>Records a nearby detonation epicenter for directional revetment breach and topple azimuth.</summary>
+    public void NotifyBlastEpicenter(double eastM, double northM, double equivalentTntKg = 250.0)
+    {
+        _recentBlasts[_blastCursor] = new BlastRecord
+        {
+            EastM = eastM,
+            NorthM = northM,
+            TntKg = equivalentTntKg,
+            Valid = true,
+        };
+        _blastCursor = (_blastCursor + 1) % MaxBlastEpicenters;
+    }
 
     public override void _Ready()
     {
@@ -112,6 +155,16 @@ public sealed partial class AaaSiteRenderer : Node3D
         int revN = 0, heavyN = 0, lightN = 0, radN = 0, dirN = 0, projN = 0, balN = 0, wreckN = 0;
         float radarSpin = (float)(simTimeSec * 0.45 % (Math.PI * 2.0));
 
+        double fallbackGroundAlt = double.NaN;
+        for (int i = 0; i < units.Length; i++)
+        {
+            if (units[i].Category != AaaEquipmentCategory.BarrageBalloon)
+            {
+                fallbackGroundAlt = units[i].AltitudeM;
+                break;
+            }
+        }
+
         for (int i = 0; i < units.Length; i++)
         {
             ref readonly AaaSiteUnitRenderItem item = ref units[i];
@@ -128,6 +181,32 @@ public sealed partial class AaaSiteRenderer : Node3D
                 yaw += radarSpin;
             }
 
+            ulong unitKey = ComputeUnitKey(in item);
+            ref UnitAnimState uState = ref GetOrCreateUnitState(unitKey, in item, simTimeSec);
+            if (_hasSyncedUnits && uState.LastState != AaaUnitState.Destroyed && item.State == AaaUnitState.Destroyed)
+            {
+                uState.DestroyedAtSimTimeSec = simTimeSec;
+                FindNearestBlast(item.EastM, item.NorthM, unitKey, out double blastE, out double blastN);
+                uState.BlastEastM = blastE;
+                uState.BlastNorthM = blastN;
+                uState.BreachAzimuth01 = ComputeBreachAzimuth01(item.EastM, item.NorthM, blastE, blastN, yaw);
+
+                double groundAlt = item.Category == AaaEquipmentCategory.BarrageBalloon
+                    ? (GroundSurface is not null
+                        ? GroundSurface.HeightAt(item.EastM, item.NorthM)
+                        : (!double.IsNaN(fallbackGroundAlt) ? fallbackGroundAlt : Math.Max(0.0, item.AltitudeM - 280.0)))
+                    : item.AltitudeM;
+                DestructionFx?.SpawnAaaUnitDestruction(
+                    item.Category, item.EastM, item.NorthM, item.AltitudeM, groundAlt,
+                    item.HeadingRad, scale, blastE, blastN, unitKey);
+            }
+            else if (uState.LastState != AaaUnitState.Damaged && item.State == AaaUnitState.Damaged)
+            {
+                FindNearestBlast(item.EastM, item.NorthM, unitKey, out double blastE, out double blastN);
+                uState.BreachAzimuth01 = ComputeBreachAzimuth01(item.EastM, item.NorthM, blastE, blastN, yaw);
+            }
+            uState.LastState = item.State;
+
             Vector3 fwd = (eastAxis * MathF.Sin(yaw) + northAxis * MathF.Cos(yaw)).Normalized();
             Vector3 right = fwd.Cross(upAxis).Normalized();
             var basis = new Basis(right * scale, upAxis * scale, -fwd * scale);
@@ -136,17 +215,58 @@ public sealed partial class AaaSiteRenderer : Node3D
             {
                 float revScale = item.Category == AaaEquipmentCategory.HeavyGun ? 1.35f : 0.95f;
                 var revBasis = new Basis(right * (scale * revScale), upAxis * scale, -fwd * (scale * revScale));
-                WriteInstance(_revetmentBuf, revN++, revBasis, pos, new Color(0.68f, 0.62f, 0.50f, 1.0f));
+                Color revCustom = item.State switch
+                {
+                    AaaUnitState.Destroyed => new Color(0.96f, 0.92f, uState.BreachAzimuth01, uState.Seed01),
+                    AaaUnitState.Damaged => new Color(0.48f, 0.56f, uState.BreachAzimuth01, uState.Seed01),
+                    _ => new Color(0.0f, 0.0f, 0.0f, 0.0f),
+                };
+                WriteInstance(_revetmentBuf, revN++, revBasis, pos, new Color(0.68f, 0.62f, 0.50f, 1.0f), revCustom);
             }
 
             if (item.State == AaaUnitState.Destroyed)
             {
+                // Fix floating BarrageBalloon wreck bug: never write BarrageBalloon into static _wreckBuf.
+                if (item.Category == AaaEquipmentCategory.BarrageBalloon)
+                {
+                    continue;
+                }
+
+                float elapsed = uState.DestroyedAtSimTimeSec >= 0.0
+                    ? Math.Clamp((float)(simTimeSec - uState.DestroyedAtSimTimeSec), 0.0f, 4.0f)
+                    : 4.0f;
+                Color wreckCustom = new(0.92f, 0.95f, uState.BreachAzimuth01, uState.Seed01);
+
+                // Radars halt spin and topple 80° into a collapsed-dish wreck.
+                if (item.Category is AaaEquipmentCategory.EarlyWarningRadar or AaaEquipmentCategory.FireControlRadar)
+                {
+                    if (radN < MaxUnitsPerBatch)
+                    {
+                        float u = Math.Clamp(elapsed / 1.85f, 0.0f, 1.0f);
+                        float tiltRad = (80.0f * MathF.PI / 180.0f) * (u * u);
+                        float toppleYaw = uState.BreachAzimuth01 * MathF.Tau;
+                        Basis toppled = basis * Basis.FromEuler(new Vector3(tiltRad, toppleYaw, 0.0f));
+                        WriteInstance(_radarBuf, radN++, toppled, pos, new Color(0.20f, 0.19f, 0.18f, 1.0f), wreckCustom);
+                    }
+                    continue;
+                }
+
                 if (wreckN < MaxUnitsPerBatch)
                 {
-                    WriteInstance(_wreckBuf, wreckN++, basis, pos, new Color(0.18f, 0.17f, 0.16f, 1.0f));
+                    // Guns, directors, and searchlights kick/tumble on hit and rest canted & charred.
+                    float u = Math.Clamp(elapsed / 0.85f, 0.0f, 1.0f);
+                    float hop = u < 1.0f ? MathF.Sin(u * MathF.PI) * 1.10f * scale : 0.0f;
+                    float tilt = (0.42f + 0.52f * uState.Seed01) * u;
+                    float roll = (uState.Seed01 < 0.5f ? 1.0f : -1.0f) * (0.35f + 0.45f * uState.Seed01) * u;
+                    Basis tumbled = basis * Basis.FromEuler(new Vector3(tilt, uState.Seed01 * 1.4f * u, roll));
+                    WriteInstance(_wreckBuf, wreckN++, tumbled, pos + upAxis * hop, new Color(0.18f, 0.17f, 0.16f, 1.0f), wreckCustom);
                 }
                 continue;
             }
+
+            Color unitCustom = item.State == AaaUnitState.Damaged
+                ? new Color(0.32f, 0.45f, uState.BreachAzimuth01, uState.Seed01)
+                : new Color(0.0f, 0.0f, 0.0f, 0.0f);
 
             Color tint = item.State switch
             {
@@ -158,26 +278,28 @@ public sealed partial class AaaSiteRenderer : Node3D
             switch (item.Category)
             {
                 case AaaEquipmentCategory.HeavyGun:
-                    if (heavyN < MaxUnitsPerBatch) WriteInstance(_heavyGunBuf, heavyN++, basis, pos, tint);
+                    if (heavyN < MaxUnitsPerBatch) WriteInstance(_heavyGunBuf, heavyN++, basis, pos, tint, unitCustom);
                     break;
                 case AaaEquipmentCategory.LightGun:
-                    if (lightN < MaxUnitsPerBatch) WriteInstance(_lightGunBuf, lightN++, basis, pos, tint);
+                    if (lightN < MaxUnitsPerBatch) WriteInstance(_lightGunBuf, lightN++, basis, pos, tint, unitCustom);
                     break;
                 case AaaEquipmentCategory.EarlyWarningRadar:
                 case AaaEquipmentCategory.FireControlRadar:
-                    if (radN < MaxUnitsPerBatch) WriteInstance(_radarBuf, radN++, basis, pos, new Color(0.56f, 0.58f, 0.54f, 1.0f));
+                    if (radN < MaxUnitsPerBatch) WriteInstance(_radarBuf, radN++, basis, pos, new Color(0.56f, 0.58f, 0.54f, 1.0f), unitCustom);
                     break;
                 case AaaEquipmentCategory.OpticalDirector:
-                    if (dirN < MaxUnitsPerBatch) WriteInstance(_directorBuf, dirN++, basis, pos, tint);
+                    if (dirN < MaxUnitsPerBatch) WriteInstance(_directorBuf, dirN++, basis, pos, tint, unitCustom);
                     break;
                 case AaaEquipmentCategory.Searchlight:
-                    if (projN < MaxUnitsPerBatch) WriteInstance(_projectorBuf, projN++, basis, pos, new Color(0.62f, 0.64f, 0.66f, 1.0f));
+                    if (projN < MaxUnitsPerBatch) WriteInstance(_projectorBuf, projN++, basis, pos, new Color(0.62f, 0.64f, 0.66f, 1.0f), unitCustom);
                     break;
                 case AaaEquipmentCategory.BarrageBalloon:
-                    if (balN < MaxUnitsPerBatch) WriteInstance(_balloonBuf, balN++, basis, pos, new Color(0.58f, 0.60f, 0.62f, 1.0f));
+                    if (balN < MaxUnitsPerBatch) WriteInstance(_balloonBuf, balN++, basis, pos, new Color(0.58f, 0.60f, 0.62f, 1.0f), unitCustom);
                     break;
             }
         }
+
+        _hasSyncedUnits = true;
 
         UploadBatch(_revetmentNode, _revetmentBuf, revN);
         UploadBatch(_heavyGunNode, _heavyGunBuf, heavyN);
@@ -307,6 +429,7 @@ public sealed partial class AaaSiteRenderer : Node3D
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true,
+            UseCustomData = true,
             InstanceCount = MaxUnitsPerBatch,
             VisibleInstanceCount = 0,
             Mesh = mesh,
@@ -353,13 +476,75 @@ public sealed partial class AaaSiteRenderer : Node3D
         }
     }
 
-    private static void WriteInstance(float[] buf, int idx, in Basis basis, in Vector3 pos, in Color color)
+    private static void WriteInstance(float[] buf, int idx, in Basis basis, in Vector3 pos, in Color color, in Color custom)
     {
         int o = idx * FloatsPerInstance;
         buf[o + 0] = basis.X.X; buf[o + 1] = basis.Y.X; buf[o + 2] = basis.Z.X; buf[o + 3] = pos.X;
         buf[o + 4] = basis.X.Y; buf[o + 5] = basis.Y.Y; buf[o + 6] = basis.Z.Y; buf[o + 7] = pos.Y;
         buf[o + 8] = basis.X.Z; buf[o + 9] = basis.Y.Z; buf[o + 10] = basis.Z.Z; buf[o + 11] = pos.Z;
         buf[o + 12] = color.R; buf[o + 13] = color.G; buf[o + 14] = color.B; buf[o + 15] = color.A;
+        buf[o + 16] = custom.R; buf[o + 17] = custom.G; buf[o + 18] = custom.B; buf[o + 19] = custom.A;
+    }
+
+    private static ulong ComputeUnitKey(in AaaSiteUnitRenderItem item)
+    {
+        long qe = (long)Math.Round(item.EastM * 0.5);
+        long qn = (long)Math.Round(item.NorthM * 0.5);
+        ulong h = ((ulong)qe * 0x9E37_79B9_7F4A_7C15UL) ^ ((ulong)qn * 0xBF58_476D_1CE4_E5B9UL) ^ ((ulong)item.Category * 0x94D0_49BB_1331_11EBUL);
+        return h == 0 ? 1UL : h;
+    }
+
+    private ref UnitAnimState GetOrCreateUnitState(ulong key, in AaaSiteUnitRenderItem item, double simTimeSec)
+    {
+        for (int i = 0; i < _unitStateCount; i++)
+        {
+            if (_unitStates[i].Key == key) return ref _unitStates[i];
+        }
+
+        int slot = _unitStateCount < MaxTrackedUnits ? _unitStateCount++ : (int)(key % MaxTrackedUnits);
+        float seed01 = ((key ^ (key >> 29)) & 0xFFFFUL) * (1.0f / 65536.0f);
+        _unitStates[slot] = new UnitAnimState
+        {
+            Key = key,
+            LastState = item.State,
+            DestroyedAtSimTimeSec = item.State == AaaUnitState.Destroyed ? -100.0 : -1.0,
+            BreachAzimuth01 = seed01,
+            Seed01 = seed01,
+        };
+        return ref _unitStates[slot];
+    }
+
+    private void FindNearestBlast(double eastM, double northM, ulong seed, out double blastE, out double blastN)
+    {
+        double bestD2 = 250.0 * 250.0;
+        int bestIdx = -1;
+        for (int i = 0; i < MaxBlastEpicenters; i++)
+        {
+            if (!_recentBlasts[i].Valid) continue;
+            double de = _recentBlasts[i].EastM - eastM;
+            double dn = _recentBlasts[i].NorthM - northM;
+            double d2 = de * de + dn * dn;
+            if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+        }
+
+        if (bestIdx >= 0)
+        {
+            blastE = _recentBlasts[bestIdx].EastM;
+            blastN = _recentBlasts[bestIdx].NorthM;
+            return;
+        }
+
+        float ang = (seed & 0xFFFFUL) * (MathF.Tau / 65536.0f);
+        blastE = eastM - MathF.Cos(ang) * 15.0;
+        blastN = northM - MathF.Sin(ang) * 15.0;
+    }
+
+    private static float ComputeBreachAzimuth01(double unitE, double unitN, double blastE, double blastN, float unitYawRad)
+    {
+        float worldAng = MathF.Atan2((float)(blastN - unitN), (float)(blastE - unitE));
+        float rel = (worldAng - unitYawRad) % MathF.Tau;
+        if (rel < 0.0f) rel += MathF.Tau;
+        return rel / MathF.Tau;
     }
 
     private void ComputeLocalFrame(

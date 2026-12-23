@@ -19,10 +19,12 @@ uniform float shadow_fade_start = 380.0;
 uniform float shadow_fade_end = 480.0;
 uniform bool lod_debug = false;
 #include "cloud_shadow_map.gdshaderinc"
+#include "tree_blast_response.gdshaderinc"
 
 varying float cam_dist;
 varying float v_is_deciduous;
 varying vec3 v_world_pos;
+varying float v_blast_char;
 
 float bayer4(vec2 p) {
     ivec2 c = ivec2(mod(floor(p), 4.0));
@@ -46,6 +48,7 @@ void vertex() {
         VERTEX = vec3(0.0);
         cam_dist = cull_dist + 100.0;
         v_world_pos = origin_ws;
+        v_blast_char = 0.0;
     } else {
         float phase = INSTANCE_CUSTOM.x * 6.2831853;
         float height = clamp(VERTEX.y / 18.0, 0.0, 1.6);
@@ -72,6 +75,10 @@ void vertex() {
             VERTEX.x += gust * wind_strength * h2 * 2.0;
             VERTEX.z += cross_sway * wind_strength * h2 * 1.3;
         }
+        float b_defol = 0.0;
+        float b_char = 0.0;
+        apply_tree_blast_response(VERTEX, NORMAL, MODEL_MATRIX, INSTANCE_CUSTOM.x, true, b_defol, b_char);
+        v_blast_char = b_char;
         vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
         v_world_pos = world_pos;
         cam_dist = length(world_pos - main_cam_pos);
@@ -105,6 +112,9 @@ void fragment() {
         if (cs_w > 0.001) {
             col *= mix(vec3(1.0), vec3(0.45, 0.52, 0.62), cs_w);
         }
+    }
+    if (v_blast_char > 0.001) {
+        col = mix(col, vec3(0.026, 0.021, 0.017), clamp(v_blast_char * 0.86, 0.0, 0.90));
     }
     ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : col;
     ROUGHNESS = 0.96;

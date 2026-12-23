@@ -89,6 +89,7 @@ public sealed class MaritimeDamageModel
     private double _listTorqueAccum;
     private bool _catastrophicEmitted;
     private bool _oilIgnitedEmitted;
+    private bool _hullBreakPendingEvent;
 
     public MaritimeDamageModel(MaritimeVesselSpec spec, uint vesselId)
     {
@@ -122,8 +123,44 @@ public sealed class MaritimeDamageModel
     public bool RisingOilAndBubblesActive { get; private set; }
     public bool CannotDive { get; private set; }
     public bool IsSinking { get; private set; }
+    /// <summary>True once a heavy midships bomb, torpedo/mining shock, or magazine/BLEVE hit breaks the vessel's keel.</summary>
+    public bool IsHullBroken { get; private set; }
+    /// <summary>
+    /// Non-catastrophic oily smoke emission intensity <c>[0, 1]</c>, active whenever
+    /// <see cref="FireIntensity01"/> exceeds <c>0.15</c> (Spec 0088 Phase 4 Step 19).
+    /// </summary>
+    public double FireSmokeIntensity01 =>
+        FireIntensity01 > 0.15 ? DeterministicMath.Clamp((FireIntensity01 - 0.15) / 0.85, 0.0, 1.0) : 0.0;
     public bool DeckArmamentSilenced =>
         _spec.DeckAaaMountIds.Length == 0 || DeckArmamentIntegrity01 <= 0.05 || AaaSuppressedTimerSec > 0.0;
+
+    /// <summary>Returns true once when <see cref="IsHullBroken"/> transitions to true (for Channel 3 <c>EntityEventKind.HullBreak</c> replication).</summary>
+    public bool ConsumeHullBreakTriggered()
+    {
+        if (!_hullBreakPendingEvent)
+        {
+            return false;
+        }
+
+        _hullBreakPendingEvent = false;
+        return true;
+    }
+
+    /// <summary>Forces hull break-back on a replicated client receiving <c>EntityEventKind.HullBreak</c>.</summary>
+    public void ForceHullBreak()
+    {
+        if (IsHullBroken)
+        {
+            return;
+        }
+
+        IsHullBroken = true;
+        IsSinking = true;
+        int mid = CompartmentCount / 2;
+        AddCompartmentBreach(mid, 0.50, 0.14, 0.0);
+        SpillAdjacentFlood(mid, 0.30, 0.09);
+        RecomputeHydrostatics();
+    }
 
     public int PendingHazardEventCount => _hazardCount;
 
@@ -348,6 +385,15 @@ public sealed class MaritimeDamageModel
         }
 
         EvaluateCatastrophicHazard(hit.Zone, hit.ExplosiveKg, hit.IsIncendiary, compartment, vesselWorldPos);
+        if (!IsHullBroken
+            && hit.Zone == VesselHitZone.Midships
+            && hit.Weapon is VesselWeaponKind.DirectBomb or VesselWeaponKind.SkipBomb or VesselWeaponKind.DepthCharge
+            && (hit.ExplosiveKg >= 150.0 || HullIntegrity01 <= 0.25)
+            && HullIntegrity01 <= 0.45)
+        {
+            TriggerHullBreak(compartment);
+        }
+
         RecomputeHydrostatics();
         return true;
     }
@@ -446,6 +492,12 @@ public sealed class MaritimeDamageModel
             EmitCatastrophicHazard(MaritimeHazardEventKind.MagazineDetonation, compartment, vesselWorldPos);
         }
 
+        bool isMidshipsComp = CompartmentCount <= 2 || (compartment > 0 && compartment < CompartmentCount - 1);
+        if (!IsHullBroken && isMidshipsComp && effectiveKg >= 140.0 && (HullIntegrity01 <= 0.40 || IsSinking))
+        {
+            TriggerHullBreak(compartment);
+        }
+
         RecomputeHydrostatics();
         if (_spec.IsSubmarine && currentDepthM > 1.0 && (IsSinking || HullIntegrity01 <= 0.0))
         {
@@ -538,6 +590,7 @@ public sealed class MaritimeDamageModel
         hash = MixDouble(hash, OilSlickRadiusM);
         hash = MixByte(hash, CannotDive ? (byte)1 : (byte)0);
         hash = MixByte(hash, IsSinking ? (byte)1 : (byte)0);
+        hash = MixByte(hash, IsHullBroken ? (byte)1 : (byte)0);
         hash = MixByte(hash, OilSlickIgnited ? (byte)1 : (byte)0);
         hash = MixByte(hash, RisingOilAndBubblesActive ? (byte)1 : (byte)0);
         for (int i = 0; i < CompartmentCount; i++)
@@ -677,6 +730,24 @@ public sealed class MaritimeDamageModel
         IsSinking = true;
         AddCompartmentBreach(compartment, 0.55, 0.14, 0.0);
         SpillAdjacentFlood(compartment, 0.35, 0.10);
+        if (kind is MaritimeHazardEventKind.MagazineDetonation or MaritimeHazardEventKind.TankerBleve)
+        {
+            TriggerHullBreak(compartment);
+        }
+    }
+
+    private void TriggerHullBreak(int compartment)
+    {
+        if (IsHullBroken)
+        {
+            return;
+        }
+
+        IsHullBroken = true;
+        _hullBreakPendingEvent = true;
+        IsSinking = true;
+        AddCompartmentBreach(compartment, 0.45, 0.12, 0.0);
+        SpillAdjacentFlood(compartment, 0.25, 0.08);
     }
 
     private void IgniteOilSlick(Vec3 vesselWorldPos)

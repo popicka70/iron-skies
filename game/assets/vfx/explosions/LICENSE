@@ -1,0 +1,12 @@
+Explosion VFX texture atlases (spec 0088 / ADR-0042)
+====================================================
+
+The offline-baked explosion flipbooks, 6-way directional lightmaps, water spire
+atlas, and bomb crater POM textures in this directory (fireball_billow_8x8.png,
+fireball_flow_8x8.png, plume_6way_pos_8x8.png, plume_6way_neg_8x8.png,
+water_spire_8x8.png, crater_pom_albedo.png, crater_pom_height_normal.png) were
+generated from 100% original procedural and Blender Mantaflow/Cycles simulations
+by tools/textures/gen_explosion_atlases.py.
+
+Copyright (c) 2026 Pavel Opicka (GitHub: popicka70). All rights reserved.
+Licence: LICENSE-ASSETS.md in the repository root (ADR-0015).

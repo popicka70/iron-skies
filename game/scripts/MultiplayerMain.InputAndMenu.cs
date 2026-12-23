@@ -108,7 +108,7 @@ public sealed partial class MultiplayerMain : Node3D
             clouds: _clouds,
             moon: _moon,
             structures: _structures);
-        _detonationFx?.SetQualityPreset(GameSettings.GraphicsQuality);
+        ApplyExplosionsAndDestructionQuality(GameSettings.GraphicsQuality);
     }
 
     private void OnInGameSettingsChanged()

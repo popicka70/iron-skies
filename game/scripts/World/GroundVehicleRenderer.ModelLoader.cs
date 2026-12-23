@@ -12,6 +12,7 @@ public sealed partial class GroundVehicleRenderer
     {
         public required MultiMeshInstance3D Node;
         public required MultiMesh MeshBatch;
+        public required ShaderMaterial Material;
         public int Count;
     }
 
@@ -59,18 +60,15 @@ public sealed partial class GroundVehicleRenderer
             return null;
         }
 
-        var mat = new StandardMaterial3D
-        {
-            AlbedoColor = Colors.White,
-            VertexColorUseAsAlbedo = true,
-            Roughness = Math.Clamp(avgRoughness, 0.25f, 0.96f),
-            Metallic = Math.Clamp(avgMetallic, 0.0f, 0.90f),
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        };
+        ShaderMaterial mat = CreateVehicleDamageMaterial(
+            Colors.White,
+            Math.Clamp(avgRoughness, 0.25f, 0.96f),
+            Math.Clamp(avgMetallic, 0.0f, 0.90f));
         var mm = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
             UseColors = true,
+            UseCustomData = true,
             Mesh = flattened,
             InstanceCount = MaxModelVehiclesPerPool,
             VisibleInstanceCount = 0,
@@ -85,7 +83,7 @@ public sealed partial class GroundVehicleRenderer
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
         };
         AddChild(node);
-        return new ModelBatch { Node = node, MeshBatch = mm };
+        return new ModelBatch { Node = node, MeshBatch = mm, Material = mat };
     }
 
     private static ArrayMesh? FlattenSceneToVertexColorMesh(Node root, out float avgRoughness, out float avgMetallic)

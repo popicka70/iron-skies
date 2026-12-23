@@ -313,6 +313,7 @@ public sealed partial class MultiplayerMain : Node3D
             Vector3 glassOffset = _armoredWindscreenView.Evaluate(
                 _playerVisual, _localSim.Definition.Id, toLocal * seat, toLocal * -look.Z);
             seat += basis * glassOffset;
+            ApplyClientCockpitShockJolt(ref look, ref seat, basis);
             _playerVisual.SetCockpitPanelOffset(glassOffset);
             _camera.GlobalTransform = new Transform3D(look, position + seat);
             _playerVisual.SetCockpitCamera(look, basis, seat);

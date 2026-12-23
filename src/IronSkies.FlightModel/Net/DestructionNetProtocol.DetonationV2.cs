@@ -155,7 +155,7 @@ public static partial class DestructionNetProtocol
             int mVal = data[36];
             if (wVal > (int)WarheadClass.FuelTank
                 || fVal > (int)ExplosiveFillerKind.HydrocarbonFuel
-                || mVal > (int)ImpactMediumKind.Water)
+                || mVal > (int)ImpactMediumKind.Air)
             {
                 return false;
             }

@@ -35,8 +35,8 @@ public static class SurfaceFlammabilityModel
         double snowCover01,
         double fuelMassKg = 0.0)
     {
-        // Water strictly extinguishes every ordnance type including oil/avgas/thermite.
-        if (medium == ImpactMediumKind.Water)
+        // Water and mid-air bursts strictly extinguish/preclude ground fires for every ordnance type.
+        if (medium == ImpactMediumKind.Water || medium == ImpactMediumKind.Air)
         {
             return NoFire;
         }

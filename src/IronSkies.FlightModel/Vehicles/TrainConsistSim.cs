@@ -432,7 +432,15 @@ public sealed class TrainConsistSim
                     if (car.Damage.DerailImpulsePending && !car.Derailed)
                     {
                         car.Damage.DerailImpulsePending = false;
-                        TriggerSplitAndDerail(consist, i, bridgeCollapse: false, car.Damage.LastBlastImpulse, ref rng);
+                        TriggerSplitAndDerail(
+                            consist,
+                            i,
+                            bridgeCollapse: false,
+                            car.Damage.LastBlastImpulse,
+                            hasBlastOrigin: true,
+                            blastEastM: blastPos.X,
+                            blastNorthM: blastPos.Y,
+                            ref rng);
                     }
                 }
             }
@@ -591,9 +599,17 @@ public sealed class TrainConsistSim
                 }
 
                 PropagateSympatheticHazard(consist, i, arch.Hazard.CookoffRadiusM, arch.Hazard.EquivalentTntKg, ref rng);
-                if (DeterministicMath.Abs(consist.SpeedMs) > 6.0 && !car.Derailed)
+                if ((DeterministicMath.Abs(consist.SpeedMs) > 6.0 || arch.Hazard.EquivalentTntKg >= 100.0) && !car.Derailed)
                 {
-                    TriggerSplitAndDerail(consist, i, bridgeCollapse: false, arch.Hazard.EquivalentTntKg * 0.2, ref rng);
+                    TriggerSplitAndDerail(
+                        consist,
+                        i,
+                        bridgeCollapse: false,
+                        arch.Hazard.EquivalentTntKg * 0.2,
+                        hasBlastOrigin: true,
+                        blastEastM: car.WorldPosition.X,
+                        blastNorthM: car.WorldPosition.Y,
+                        ref rng);
                 }
             }
         }
@@ -686,7 +702,7 @@ public sealed class TrainConsistSim
             }
             else if (blockageDist <= DeterministicMath.Max(6.0, consist.SpeedMs * dt + 2.0) && !consist.HasDerailed)
             {
-                TriggerSplitAndDerail(consist, 0, isBridgeCollapse, consist.SpeedMs * 1.5, ref rng);
+                TriggerSplitAndDerail(consist, 0, isBridgeCollapse, consist.SpeedMs * 1.5, hasBlastOrigin: false, 0.0, 0.0, ref rng);
             }
             else
             {
@@ -820,6 +836,9 @@ public sealed class TrainConsistSim
         int splitIndex,
         bool bridgeCollapse,
         double blastImpulse,
+        bool hasBlastOrigin,
+        double blastEastM,
+        double blastNorthM,
         ref DeterministicRandom rng)
     {
         consist.HasDerailed = true;
@@ -851,6 +870,9 @@ public sealed class TrainConsistSim
                     i - splitIndex,
                     bridgeCollapse,
                     blastImpulse,
+                    hasBlastOrigin,
+                    blastEastM,
+                    blastNorthM,
                     ref rng);
             }
             else if (i > derailEnd)

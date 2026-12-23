@@ -255,6 +255,9 @@ public sealed partial class StructureStreamer : Node3D
                 resident, batch, targetKind, overlayTransform, colour, scorchF,
                 isExtruded: false, itemIndex: recordIndex);
             index.SetRecordState(recordIndex, targetStage, targetScorch, targetKind, newSlot);
+            TryTriggerInstancedBuildingCollapse(
+                resident, batch, in rec, recordIndex, xAxis, yAxis, zAxis, origin, colour,
+                targetKind, newSlot, scorchF);
             return;
         }
 
@@ -381,6 +384,8 @@ public sealed partial class StructureStreamer : Node3D
                 resident, batch, targetKind, overlayTransform, colour, scorchF,
                 isExtruded: true, itemIndex: extrudedIndex);
             index.SetExtrudedState(extrudedIndex, targetStage, targetScorch, targetKind, newSlot);
+            TryTriggerExtrudedBuildingCollapse(
+                resident, batch, in slice, extrudedIndex, colour, targetKind, newSlot, scorchF);
             return;
         }
 
@@ -517,7 +522,8 @@ public sealed partial class StructureStreamer : Node3D
             var t = new Transform3D(new Basis(xAxis, yAxis, zAxis), origin);
             layer.MultiMesh.SetInstanceTransform(slot, t);
             layer.MultiMesh.SetInstanceColor(slot, colour);
-            layer.MultiMesh.SetInstanceCustomData(slot, new Color(0.0f, layer.Buffer[dstOff + 17], 0.0f, 0.0f));
+            layer.MultiMesh.SetInstanceCustomData(slot,
+                new Color(0.0f, layer.Buffer[dstOff + 17], layer.Buffer[dstOff + 18], layer.Buffer[dstOff + 19]));
         }
 
         layer.Count = last;

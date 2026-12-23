@@ -174,6 +174,7 @@ public partial class Main : Node3D
                 _volumetricClouds = volClouds;
             }
         }
+        AttachShockwaveRefractionCompositor(worldEnv);
         AddChild(worldEnv);
 
         var sun = new DirectionalLight3D
@@ -240,7 +241,7 @@ public partial class Main : Node3D
             _environment, GetViewport(), _sun, GameSettings.GraphicsQuality, moon: _moon);
         _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
-        _detonationFx?.SetQualityPreset(GameSettings.GraphicsQuality);
+        ApplyExplosionsAndDestructionQuality(GameSettings.GraphicsQuality);
         ApplyDiagnosticQualityOverrides();
     }
 
@@ -432,7 +433,7 @@ public partial class Main : Node3D
             structures: _structures);
         _lastUhdHighActive = GraphicsQualityApplier.IsUhdBudgetViewport(
             GameSettings.GraphicsQuality, GetViewport());
-        _detonationFx?.SetQualityPreset(GameSettings.GraphicsQuality);
+        ApplyExplosionsAndDestructionQuality(GameSettings.GraphicsQuality);
         ApplyDiagnosticQualityOverrides();
     }
 
@@ -562,6 +563,7 @@ public partial class Main : Node3D
         _detonationFx.SetQualityPreset(GameSettings.GraphicsQuality);
         _detonationFx.SetWind(
             _weatherPreset.SurfaceWindSpeedMs, _weatherPreset.SurfaceWindDirectionDeg);
+        BuildExplosionsAndDestructionSystems();
         _structureDamageFx = new StructureDamageFx
         {
             Name = "StructureDamageFx",
@@ -615,6 +617,7 @@ public partial class Main : Node3D
             roadsideEnabled: !HasUserFlag("--no-roadside-trees"), waterMask: waterMask,
             shadowsEnabled: !HasUserFlag("--no-forest-shadows"));
         _worldRoot.AddChild(_forests);
+        WireForestExplosionsAndDestruction();
         if (_forests.Enabled)
         {
             _osm.SkipWoods = true;

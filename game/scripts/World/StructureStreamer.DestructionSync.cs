@@ -232,12 +232,7 @@ public sealed partial class StructureStreamer : Node3D
                     continue;
                 }
 
-                ResetLandmarkVisual(landmark);
-                double distance = DistanceToFocus(landmark.Centre);
-                if (distance <= landmark.BuildRadius + 4000.0)
-                {
-                    QueueOrPrefetchLandmark(landmark, distance);
-                }
+                BeginNonVanishingLandmarkTransition(landmark, flags, scorch);
             }
             else if (landmark.LoadInProgress || landmark.LoadReady)
             {
@@ -597,6 +592,7 @@ public sealed partial class StructureStreamer : Node3D
 
         if (hasMask)
         {
+            PrepareBlockMaskSmoothBlend(batch, blockX, blockY);
             batch.MaskBytes ??= new byte[StructureBlockDamageMask.MaskByteCount];
             Buffer.BlockCopy(_blockMaskScratch!, 0, batch.MaskBytes, 0, StructureBlockDamageMask.MaskByteCount);
             if (batch.MaskImage is null)
@@ -627,6 +623,7 @@ public sealed partial class StructureStreamer : Node3D
                 batch.MaskTexture!.Update(batch.MaskImage);
             }
 
+            ApplyBlockMaskSmoothBlendUniforms(batch);
             batch.HasMaskApplied = true;
         }
 
@@ -644,6 +641,7 @@ public sealed partial class StructureStreamer : Node3D
                     tower.EastInBlockM, tower.NorthInBlockM,
                     _destructionState, in summary, hasSummary))
             {
+                TryTriggerL2TowerCollapse(batch, blockX, blockY, tower);
                 int o = tower.Slot * FloatsPerInstance;
                 Array.Clear(batch.RoofBuffers[tower.Roof], o, 12);
                 batch.RoofInstances[tower.Roof]?.Multimesh?.SetInstanceTransform(tower.Slot, ZeroTransform);

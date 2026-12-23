@@ -1,12 +1,36 @@
-// Packed authored landmark shader body (Spec 0029 Step 3).
+// Packed authored landmark shader body (Spec 0029 Step 3 + Spec 0088 Phase 3 collapse).
 // Protected project-original shader include (ADR-0015).
 //
 // Vertex attributes baked by tools/optimize_landmark_glbs.py:
 //   COLOR.rgb : linear RGB base color (from glTF pbrMetallicRoughness.baseColorFactor)
 //   UV.x      : roughnessFactor [0..1]
 //   UV.y      : metallicFactor  [0..1]
+//
+// Spec 0088 Phase 3 opt-in animated landmark collapse (default collapse_progress == 0.0
+// stays 100% unchanged for all intact and settled ruin landmarks):
+//   collapse_progress  : [0..1] transition progress during 0.8-2.5 s collapse before ruin swap.
+//   blast_origin_local : blast epicenter in landmark local space (m).
+//   collapse_mode      : 0 = hybrid tilt + sink away from blast, 1 = vertical pancake/implode,
+//                        2 = strong directional topple (spires/towers).
 
 instance uniform float scorch_factor = 0.0;
+instance uniform float collapse_progress = 0.0;
+instance uniform vec3 blast_origin_local = vec3(0.0);
+instance uniform float collapse_mode = 0.0;
+
+// Optional top-4 active analytic blast core bounce lights (world/RenderOrigin space).
+uniform vec4 blast_light_pos_rad[4];
+uniform vec4 blast_light_col_energy[4];
+
+varying vec3 v_lm_world_pos;
+varying vec3 v_lm_world_nrm;
+varying float v_lm_collapse_dust;
+
+float landmark_hash31(vec3 p) {
+	p = fract(p * vec3(127.1, 311.7, 74.7));
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
 
 vec3 landmark_linear_to_srgb(vec3 c) {
 	vec3 clamped = max(c, vec3(0.0));
@@ -20,6 +44,43 @@ vec3 landmark_srgb_to_linear(vec3 c) {
 	vec3 lo = clamped / 12.92;
 	vec3 hi = pow((clamped + vec3(0.055)) / 1.055, vec3(2.4));
 	return mix(lo, hi, step(vec3(0.04045), clamped));
+}
+
+void vertex() {
+	float cp = clamp(collapse_progress, 0.0, 1.0);
+	v_lm_collapse_dust = 0.0;
+
+	if (cp > 0.0005) {
+		vec3 v = VERTEX;
+		float h = max(v.y, 0.0);
+		vec2 away = v.xz - blast_origin_local.xz;
+		float away_len = length(away);
+		vec2 dir_xz = away_len > 0.05 ? (away / away_len) : vec2(1.0, 0.0);
+
+		// Deterministic structural fracture tremor & masonry sag.
+		vec3 cell = floor(v * 0.35);
+		vec3 jitter = vec3(
+			landmark_hash31(cell + vec3(1.3, 4.1, 2.7)) - 0.5,
+			landmark_hash31(cell + vec3(6.7, 1.9, 5.3)) - 0.5,
+			landmark_hash31(cell + vec3(3.1, 8.3, 9.1)) - 0.5);
+
+		float ease = cp * cp;
+		float tilt_amp = collapse_mode > 1.5 ? 0.62 : (collapse_mode > 0.5 ? 0.08 : 0.34);
+		float sink_amp = collapse_mode > 1.5 ? 0.42 : (collapse_mode > 0.5 ? 0.78 : 0.64);
+
+		// Upper sections tilt away from blast_origin_local while base pancakes smoothly into rubble.
+		float lateral = h * tilt_amp * ease;
+		v.x += dir_xz.x * lateral + jitter.x * (0.45 * cp);
+		v.z += dir_xz.y * lateral + jitter.z * (0.45 * cp);
+		v.y -= h * sink_amp * ease + abs(jitter.y) * (0.30 * cp);
+		v.y = max(v.y, -2.5);
+
+		VERTEX = v;
+		v_lm_collapse_dust = cp;
+	}
+
+	v_lm_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_lm_world_nrm = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 
 void fragment() {
@@ -44,19 +105,49 @@ void fragment() {
 	rough = max(rough, 0.90);
 #endif
 
-	if (scorch_factor > 0.001) {
-		float s = clamp(scorch_factor, 0.0, 1.0);
+	float eff_scorch = max(clamp(scorch_factor, 0.0, 1.0), v_lm_collapse_dust * 0.72);
+	if (eff_scorch > 0.001) {
 		vec3 srgb = landmark_linear_to_srgb(col);
 		float luma = srgb.r * 0.299 + srgb.g * 0.587 + srgb.b * 0.114;
 		vec3 soot_target = vec3(luma * 0.34 + 0.04, luma * 0.32 + 0.036, luma * 0.30 + 0.034);
-		srgb = mix(srgb, soot_target, clamp(s * 0.85, 0.25, 0.88));
+		srgb = mix(srgb, soot_target, clamp(eff_scorch * 0.85, 0.25, 0.88));
 		col = landmark_srgb_to_linear(srgb);
 		rough = max(rough, 0.95);
 		spec = 0.05;
+	}
+
+	if (v_lm_collapse_dust > 0.001) {
+		// Masonry dust coating builds smoothly right before atomic handover to ruin mesh.
+		vec3 dust = vec3(0.20, 0.185, 0.165);
+		col = mix(col, dust, clamp(v_lm_collapse_dust * 0.52, 0.0, 0.60));
+		rough = max(rough, 0.96);
+	}
+
+	// Optional analytic blast-core bounce light (skipped at ~zero cost when all radii <= 0).
+	vec3 blast_emiss = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		float rad = blast_light_pos_rad[i].w;
+		float energy = blast_light_col_energy[i].w;
+		if (rad <= 0.001 || energy <= 0.001) {
+			continue;
+		}
+		vec3 to_l = blast_light_pos_rad[i].xyz - v_lm_world_pos;
+		float d = length(to_l);
+		if (d >= rad) {
+			continue;
+		}
+		float att = 1.0 - d / rad;
+		att = att * att;
+		vec3 ldir = d > 1e-4 ? (to_l / d) : vec3(0.0, 1.0, 0.0);
+		float ndl = clamp(dot(normalize(v_lm_world_nrm), ldir) * 0.72 + 0.28, 0.0, 1.0);
+		blast_emiss += col * blast_light_col_energy[i].rgb * (energy * att * ndl * 0.75);
 	}
 
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = spec;
+	if (dot(blast_emiss, blast_emiss) > 1e-7) {
+		EMISSION = blast_emiss;
+	}
 }

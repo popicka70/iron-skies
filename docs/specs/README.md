@@ -173,11 +173,11 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0085 — Weather situations and evolution](0085-weather-situations-and-evolution.md) | **proposed** | weather, UI, net, tools | ADR-0041 W4: 24 generated situations by month and place, weather that changes, choice in every theatre. |
 | [0086 — Rain, snow, fog and storms](0086-precipitation-fog-and-storms.md) | **proposed** | rendering, weather, audio | ADR-0041 W5: distant rain shafts, valley fog, located lightning, ground memory, rainbow and halo. |
 | [0087 — Weather effects on flight and combat](0087-weather-effects-on-flight-and-combat.md) | **proposed** | flight-model, AI, combat, net | ADR-0041 W6: cloud turbulence, vertical air, icing, and AI and flak that lose sight in cloud. |
-| [0088 — Photoreal bomb explosions, animated shockwaves and animated target destruction](0088-photoreal-explosions-shockwaves-and-animated-destruction.md) | **active** | rendering, combat, world, structures, vehicles, maritime, vegetation, net, assets, tools | ADR-0042: 3-component animated shockwaves (`PostTransparent` refraction + 3D Mach-stem/Wilson dome + perimeter dust/spray), offline 6-way/motion-vector fluid flipbooks with Kelvin blackbody HDR, 3D debris/water spires, POM craters, and zero-rebuild animated destruction across all 7 target classes within PC carpet-stick budgets. |
+| [0088 — Photoreal bomb explosions, animated shockwaves and animated target destruction](0088-photoreal-explosions-shockwaves-and-animated-destruction.md) | **done** | rendering, combat, world, structures, vehicles, maritime, vegetation, net, assets, tools | ADR-0042: `9.296 MiB` BC7 Mantaflow/Cycles 6-way/flow/water/POM atlases, locked `PostTransparent` compute shockwave refraction (`0.130/0.498 ms` 1080p High, `0.497/0.554 ms` 4K High, `0.528/1.508 ms` 4K Ultra, `0` GCs), 3D Mach-stem/Wilson dome + rolling scour, Kelvin blackbody HDR + 3D chunks/water spires/POM craters, and zero-rebuild animated destruction across all 7 target classes (`20/20` GPU QA, `3,642` tests, `0.0 B/f` combat alloc, `14/14` gates). |
 
 Order for the photorealism and weather work: 0074 and 0082 first (they do not depend on each other), then
 0075 → 0076 → 0083 → 0084 → 0077. 0085 and 0087 follow 0082 at any time. 0086 needs 0084; 0078 to 0081
-wait for the exit rule in 0077. 0088 is active and can run in parallel on its prepared `SkyAtmosphereState` and
+wait for the exit rule in 0077. 0088 is done and wired to the prepared `SkyAtmosphereState` and
 weather hooks.
 
 Next number: `0089`.

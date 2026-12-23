@@ -107,7 +107,7 @@ public sealed partial class MultiplayerMain : Node3D
                 8.0,
                 WarheadClass.GeneralPurpose,
                 ExplosiveFillerKind.Tnt,
-                ImpactMediumKind.SoilGrass,
+                ImpactMediumKind.Air,
                 EventKind: DetonationEventKind.Explosive),
                 isEcef: evt.IsEcef);
         }
@@ -127,17 +127,29 @@ public sealed partial class MultiplayerMain : Node3D
         switch (packet[0])
         {
             case EntityNetProtocol.TypeEntitySpawnBatch:
-                ackable = EntityNetProtocol.TryDecodeSpawnBatch(packet, _mpSpawnScratch, out seq, out _);
+                ackable = EntityNetProtocol.TryDecodeSpawnBatch(packet, _mpSpawnScratch, out seq, out int spawnCount);
+                if (ackable && spawnCount > 0)
+                {
+                    OnClientEntitySpawnBatch(_mpSpawnScratch.AsSpan(0, spawnCount));
+                }
                 break;
             case EntityNetProtocol.TypeEntityStateDelta:
                 ackable = EntityNetProtocol.TryReadBatchHeader(packet, EntityNetProtocol.TypeEntityStateDelta, out seq, out _);
                 break;
             case EntityNetProtocol.TypeEntityDespawnBatch:
-                ackable = EntityNetProtocol.TryDecodeDespawnBatch(packet, _mpDespawnScratch, out seq, out _);
+                ackable = EntityNetProtocol.TryDecodeDespawnBatch(packet, _mpDespawnScratch, out seq, out int despawnCount);
+                if (ackable && despawnCount > 0)
+                {
+                    OnClientEntityDespawnBatch(_mpDespawnScratch.AsSpan(0, despawnCount));
+                }
                 break;
             case EntityNetProtocol.TypeEntityEvent:
                 ackable = EntityNetProtocol.TryDecodeEvent(packet, out EntityEventMessage evt);
                 seq = evt.Sequence;
+                if (ackable)
+                {
+                    HandleClientEntityEvent(in evt);
+                }
                 break;
         }
 
@@ -183,6 +195,9 @@ public sealed partial class MultiplayerMain : Node3D
                  && HazardNetProtocol.TryDecodeCascadeEvent(packet, out StrategicCascadeNetEvent evt)
                  && _detonationFx is not null)
         {
+            double fuelKg = evt.TriggersBleve
+                ? System.Math.Clamp(evt.EquivalentTntKg * 2.5, 450.0, 6500.0)
+                : 0.0;
             _detonationFx.EnqueueEvent(new DetonationEvent(
                 evt.Position,
                 System.Math.Max(18.0, System.Math.Cbrt(System.Math.Max(1.0, evt.EquivalentTntKg)) * 6.0),
@@ -190,8 +205,22 @@ public sealed partial class MultiplayerMain : Node3D
                 WarheadClass.GeneralPurpose,
                 ExplosiveFillerKind.Tnt,
                 ImpactMediumKind.UrbanStructure,
+                FuelMassKg: fuelKg,
                 EventKind: evt.TriggersBleve ? DetonationEventKind.FuelDeflagration : DetonationEventKind.Explosive),
                 isEcef: evt.IsEcef);
+            if (!evt.IsEcef)
+            {
+                _structures?.NotifyBlastEpicenterAbs(evt.Position.X, evt.Position.Y, evt.EquivalentTntKg);
+                if (evt.TriggersBleve)
+                {
+                    _entityDestructionFx?.SpawnStrategicFacilityCollapse(
+                        "storage_tank",
+                        StrategicComponentStage.CatastrophicDestroyed,
+                        evt.Position.X, evt.Position.Y, evt.Position.Z,
+                        11.0, 12.0, 0.0,
+                        evt.Position.X, evt.Position.Y, evt.EquivalentTntKg, evt.Seed);
+                }
+            }
         }
     }
 }

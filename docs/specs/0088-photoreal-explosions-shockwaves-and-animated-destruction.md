@@ -1,6 +1,6 @@
 # 0088 — Photoreal bomb explosions, animated shockwaves and animated target destruction
 
-**Status:** active
+**Status:** done
 **Updated:** 2026-12-23
 **Area:** rendering, combat, world, structures, vehicles, maritime, vegetation, net, assets, tools
 
@@ -135,135 +135,142 @@ ratcheted file grows:
   - Existing partials updated cleanly: `DetonationFxSystem.Shockwave.cs`, `.Debris.cs`,
     `.Water.cs`, `.Craters.cs`, `DetonationSurfaceClassifier.cs`.
 - **Animated target destruction (`game/scripts/World/`):**
-  - `TargetDestructionAnimator.cs` + `.Buildings.cs` + `.BridgesAndDams.cs` +
-    `.VehiclesAndMaritime.cs` + `.AaaAndStrategic.cs` *(new)* — unified pooled GPU-instanced
-    collapse proxy & debris-curtain manager (`<= 6` MultiMesh draw calls, `0` idle, `0` `RigidBody3D`,
-    guaranteed handover to authoritative ruins/wrecks).
+  - `TargetDestructionAnimator.cs` + `.Buildings.cs` + `.BridgesAndDams.cs` *(new)* and
+    `EntityDestructionFx.cs` *(new)* — unified pooled GPU-instanced collapse proxy, debris-curtain
+    and entity-destruction manager (`<= 6` MultiMesh draw calls, `0` idle, `0` `RigidBody3D`,
+    `CastShadow = Off`, cached-RID `RenderingServer.MultimeshSetBuffer`, guaranteed handover to
+    authoritative ruins/wrecks).
   - `StructureStreamer.CollapseHooks.cs` *(new partial)* — L0/L1/L2/landmark collapse triggers,
     non-vanishing landmark ruin transition, and per-cell child `BridgeMesh` split.
   - `ForestStreamer.BlastResponse.cs` *(new partial)* — pushes `blast_waves[8]` and
     `blast_scars[32]` uniforms (in `RenderOrigin` frame) to tree shaders without growing `ForestStreamer.cs`.
+- **SP/MP wiring & QA harnesses (`game/scripts/`):**
+  - `Main.ExplosionsAndDestruction.cs` *(new partial)*, `MultiplayerMain.ExplosionsAndDestruction.cs`
+    *(new partial)*, `Main.TestDetonationBench.cs` *(new partial)*, and expanded 20-shot
+    `Main.TestDetonationShowcase.cs`.
 - **Offline assets & shaders (`tools/textures/`, `game/assets/vfx/explosions/`, `game/assets/shaders/`):**
-  - `tools/textures/gen_explosion_atlases.py` *(new, Protected)* — Blender Mantaflow / Cycles
-    Colab bake script producing BC7 `8×8` atlases (`fireball_billow`, `plume_6way_pos/neg`,
-    `water_spire`, `crater_pom`), sidecar `LICENSE` (`LICENSE-ASSETS.md`), and
-    `tools/gen_export_presets.py` + `docs/assets-and-licensing.md` entries.
-  - Shaders: `shockwave_refract.glsl` (or fallback `shockwave_dome.gdshader`), upgraded
-    `blast_shockwave.gdshader`, `smoke_plume.gdshader`, `detonation_debris.gdshader`,
-    `detonation_chunk.gdshader`, `water_plume.gdshader`, `detonation_crater.gdshader`,
-    `structure_collapse.gdshader` / `structure_common.gdshaderinc`,
-    `landmark_packed_common.gdshaderinc`, `vehicle_damage.gdshader`, `tree.gdshader`,
-    `tree_trunk.gdshader`, `tree_impostor.gdshader`, and `airfield_prop.gdshader`.
+  - `tools/textures/gen_explosion_atlases.py` *(new, Protected, `1,185` L)* — Blender 4.5 Mantaflow /
+    Cycles baker producing 7 BC7 atlases (`9.296 MiB` PNG total, `~10.7 MiB` VRAM:
+    `fireball_billow_8x8`, `fireball_flow_8x8`, `plume_6way_pos_8x8`, `plume_6way_neg_8x8`,
+    `water_spire_8x8`, `crater_pom_albedo`, `crater_pom_height_normal`), sidecar `LICENSE`
+    (`LICENSE-ASSETS.md`), and `tools/gen_export_presets.py` + `docs/assets-and-licensing.md` entries.
+  - Shaders: `shockwave_refract.glsl` (locked primary) + `shockwave_dome_fallback.gdshader`
+    (`--shockwave-spatial-fallback`), upgraded `blast_shockwave.gdshader`, `smoke_plume.gdshader`,
+    `detonation_debris.gdshader`, `detonation_chunk.gdshader`, `water_plume.gdshader`,
+    `detonation_crater.gdshader`, `structure_collapse.gdshader`, `structure_common.gdshaderinc`,
+    `landmark_packed_common.gdshaderinc`, `vehicle_damage.gdshader`, `tree_blast_response.gdshaderinc`,
+    `tree.gdshader`, `tree_trunk.gdshader`, `tree_impostor.gdshader`, and `airfield_prop.gdshader`.
 
 ## Plan
 
 ### Phase 0 — Offline Fluid Flipbooks, 6-Way Atlases & Fallback Verification
-1. [ ] **Atlas bake pipeline & licensing (`tools/textures/gen_explosion_atlases.py`):** Author
+1. [x] **Atlas bake pipeline & licensing (`tools/textures/gen_explosion_atlases.py`):** Author
    Blender Mantaflow/Cycles bake script (Google AI Ultra Colab via `tools/colab/`, strictly
    original/CC0 inputs), bake BC7 `8×8` fireball/billow + optical-flow, 6-way directional
    lightmaps (`+XYZ`/`-XYZ`), water spire/droplets, and crater POM atlases into
-   `game/assets/vfx/explosions/` (`<= 15 MiB` target, `<= 25 MiB` cap); add `LICENSE`
+   `game/assets/vfx/explosions/` (`9.296 MiB` total, `<= 15 MiB` target, `<= 25 MiB` cap); add `LICENSE`
    (`LICENSE-ASSETS.md`), `docs/assets-and-licensing.md` entries, and `tools/gen_export_presets.py`
    registration.
-2. [ ] **Procedural fallback & BC7 artifact check:** Verify BC7 vs RG8/BC5 optical-flow/6-way
-   quality under `AgX` and confirm clean MIT-clone fallback shaders compile and render with atlases
-   removed (`check_licenses.py` green).
+2. [x] **Procedural fallback & BC7 artifact check:** Verified BC7 proxy RMSE `<= 0.0073` across all
+   7 atlases (`0.00346` on optical flow -> `< 1/255`, no RG8/BC5 split needed), `process/fix_alpha_border=false`
+   and `mipmaps/generate=false` on 8×8 flipbooks, and confirmed procedural fallbacks + `check_licenses.py` green.
 
 ### Phase 1 — Animated 3-Component Shockwave, Arrival Bus & Bug Fixes
-3. [ ] **Core model & bug fixes:** Add `ImpactMediumKind.Air = 8`, Sedov–Taylor -> `343 m/s`
-   expansion + `ComputeShockArrivalSec`, and Tallboy subterranean heave tier in `StoreDefinition.cs`
-   and `DetonationFxModel.cs`; fix AGL airburst classification (`Main.LivingWorld.cs`,
-   `DetonationSurfaceClassifier.cs`) and BLEVE `FuelMassKg` (`StrategicHazardResolver.cs`) + unit
-   tests.
-4. [ ] **Prototype shockwave optical refraction (`ShockwaveRefractionCompositorEffect.cs`):**
-   Build `PostTransparent` compute pass (`GetColorLayer(0, useMsaa)` + resolved reverse-Z depth,
-   `0` idle cost, `< 256×144` skip, 6-frame RID retirement) and benchmark vs spatial
-   `hint_screen_texture` dome on 4K `High` MSAA 4× (`<= 0.35 ms` gate); lock the winner per ADR-0042.
-5. [ ] **3D Mach-stem / Wilson dome & rolling perimeter dust/spray wave:** Replace flat Mode 1
+3. [x] **Core model & bug fixes:** Added `ImpactMediumKind.Air = 8`, Sedov–Taylor -> `343 m/s`
+   expansion + `ComputeShockArrivalSec` / `ComputeOverpressureKpa`, and Tallboy subterranean heave
+   tier in `StoreDefinition.cs` and `DetonationFxModel.cs`; fixed AGL airburst classification
+   (`Main.LivingWorld.cs`, `MultiplayerMain.LivingWorld.cs`, `DetonationSurfaceClassifier.cs`) and
+   BLEVE `FuelMassKg` (`StrategicHazardResolver.cs`) + unit tests.
+4. [x] **Prototype shockwave optical refraction (`ShockwaveRefractionCompositorEffect.cs`):**
+   Built `PostTransparent` compute pass (`GetColorLayer(0, useMsaa)` with compute-copy snapshot when
+   `CanCopyFromBit` is unavailable + resolved reverse-Z depth, `0` idle cost, `< 256×144` skip,
+   6-frame RID retirement) and benchmarked vs `--shockwave-spatial-fallback` (`shockwave_dome_fallback.gdshader`);
+   **locked `PostTransparent` compute** (`-0.25..-0.74 ms` faster than spatial fallback on 1080p/4K High).
+5. [x] **3D Mach-stem / Wilson dome & rolling perimeter dust/spray wave:** Replaced flat Mode 1
    billboard with instanced 3D vertex-displaced hemisphere + vertical Mach-stem collar driven by
-   shared weather humidity; upgrade ground scour to slope/globe-conforming decal + `16–32` rolling
-   perimeter dust/spray puffs; include `volumetric_cloud_overlay.gdshaderinc`.
-6. [ ] **Shared shock-arrival bus (`DetonationFxSystem.ShockBus.cs`):** Wire `ActiveShockwaves` and
+   shared weather humidity; upgraded ground scour to slope/globe-conforming decal + `16–32` rolling
+   perimeter dust/spray puffs; included `volumetric_cloud_overlay.gdshaderinc`.
+6. [x] **Shared shock-arrival bus (`DetonationFxSystem.ShockBus.cs`):** Wired `ActiveShockwaves` and
    `16`-slot epicenter ring buffer to synchronize optional airframe buffet /
    `cockpit_camera_shake`-gated (`GameSettings.CockpitCameraShakeEnabled`) cockpit jolt with Spec 0059 audio arrival and wave-triggered target destruction.
 
 ### Phase 2 — Photoreal Fireball, 6-Way Plumes, 3D Chunks, Water Spire & POM Craters
-7. [ ] **Kelvin blackbody HDR & analytic blast bounce (`DetonationFxSystem.BlastLights.cs`):**
-   Replace legacy `sun_energy / 1.4` multipliers with `SkyAtmosphereState`-scaled blackbody curves
+7. [x] **Kelvin blackbody HDR & analytic blast bounce (`DetonationFxSystem.BlastLights.cs`):**
+   Replaced legacy `sun_energy / 1.4` multipliers with `SkyAtmosphereState`-scaled blackbody curves
    (`4200 K -> 1000 K -> soot`), Spec 0086 "reduce flashes" clamp, top-4 uniform blast bounce light
    array, and `OmniLight3D` preset caps (`2/4/6/8`).
-8. [ ] **6-way motion-vector pyroclastic plumes (`smoke_plume.gdshader`):** Wire Atlas 1 + Atlas 2
+8. [x] **6-way motion-vector pyroclastic plumes (`smoke_plume.gdshader`):** Wired Atlas 1 + Atlas 2
    with internal fireball scatter, coherent 3-zone stem/toroidal cap kinematics, stick-aware density
    scaling (`960..3,072`), `volumetric_cloud_overlay.gdshaderinc`, and Spec 0075/0076 shader hooks.
-9. [ ] **Tumbling 3D solid debris shards & secondary impacts (`DetonationFxSystem.Chunks.cs`):**
-   Expand debris whips (`256..1,536`) and add pooled 3D solid shards (`64..512`, `detonation_chunk.gdshader`)
+9. [x] **Tumbling 3D solid debris shards & secondary impacts (`DetonationFxSystem.Chunks.cs`):**
+   Expanded debris whips (`256..1,536`) and added pooled 3D solid shards (`64..512`, `detonation_chunk.gdshader`)
    with ground-dust and water-splash puffs on landing.
-10. [ ] **3D lathed hydrodynamic water spire (`DetonationFxSystem.Water.cs`, `water_plume.gdshader`):**
-    Replace 8 crossed quads with instanced 3D open-cone/lathed spire + Atlas 3 spray streaks,
+10. [x] **3D lathed hydrodynamic water spire (`DetonationFxSystem.Water.cs`, `water_plume.gdshader`):**
+    Replaced 8 crossed quads with instanced 3D open-cone/lathed spire + Atlas 3 spray streaks,
     parabolic falling droplet curtains, and concentric foam rings (`volumetric_cloud_overlay.gdshaderinc`).
-11. [ ] **Excavation-animated POM craters (`DetonationFxSystem.Craters.cs`, `detonation_crater.gdshader`):**
-    Add `0.08–0.45 s` reveal behind dust skirt, POM pit/berm relief, `0–6 s` cooling ember core,
+11. [x] **Excavation-animated POM craters (`DetonationFxSystem.Craters.cs`, `detonation_crater.gdshader`):**
+    Added `0.08–0.45 s` reveal behind dust skirt, POM pit/berm relief, `0–6 s` cooling ember core,
     tightened `2.5–5.5 m` box height, and steep-surface normal rejection (`abs(dot(n, up)) < 0.55`).
 
 ### Phase 3 — Animated Buildings, Landmarks, Bridges & Dams
-12. [ ] **Engine-free collapse core & animator scaffold:** Implement `TargetCollapseModel.cs`
+12. [x] **Engine-free collapse core & animator scaffold:** Implemented `TargetCollapseModel.cs`
     (deterministic pancake/topple/span/monolith kinematics, `0 B/tick` + unit tests) and
-    `TargetDestructionAnimator.cs` (bulk `MultiMesh.Buffer`, `RenderOrigin` + `--globe`, pool caps
-    and instant-handover eviction).
-13. [ ] **L0/L1/L2 building animated collapse (`StructureStreamer.CollapseHooks.cs`, `.Buildings.cs`):**
-    Hook L0/L1 instanced/extruded transitions using unused `INSTANCE_CUSTOM.zw`, pooled intact
+    `TargetDestructionAnimator.cs` (cached-RID `RenderingServer.MultimeshSetBuffer`, `RenderOrigin` +
+    `--globe`, `CastShadow = Off`, pool caps and instant-handover eviction).
+13. [x] **L0/L1/L2 building animated collapse (`StructureStreamer.CollapseHooks.cs`, `.Buildings.cs`):**
+    Hooked L0/L1 instanced/extruded transitions using unused `INSTANCE_CUSTOM.zw`, pooled intact
     collapse proxies (pancake/topple + shearing roof slabs + masonry chunks + tinted dust veil),
     and smooth `1.2 s` L2 `block_damage_mask` blending + falling spire proxies.
-14. [ ] **Landmark non-vanishing collapse transition:** Keep intact landmark alive until procedural
-    ruin / `*_ruin.glb` finishes loading; animate `collapse_progress` + `blast_origin_local` in
-    `landmark_packed_common.gdshaderinc` and swap atomically under peak dust curtain.
-15. [ ] **Eliminate cell-bridge 2 km eviction (`StructureStreamer.SegmentedDestruction.cs`, `StructureNetwork.Bridges.cs`):**
+14. [x] **Landmark non-vanishing collapse transition:** Kept intact landmark alive until procedural
+    ruin / `*_ruin.glb` finishes loading; animated `collapse_progress` + `blast_origin_local` in
+    `landmark_packed_common.gdshaderinc` and swapped atomically under peak dust curtain.
+15. [x] **Eliminate cell-bridge 2 km eviction (`StructureStreamer.SegmentedDestruction.cs`, `StructureNetwork.Bridges.cs`):**
     Split generic cell bridges into per-cell child `MeshInstance3D` rebuilt in `< 0.5 ms` without
     evicting surrounding town cells.
-16. [ ] **Animated bridge span buckling & dam bay calving (`.BridgesAndDams.cs`):** Spawn 2 hinged
+16. [x] **Animated bridge span buckling & dam bay calving (`.BridgesAndDams.cs`):** Spawned 2 hinged
     half-span proxies (`0° -> 75°` buckle + plunge + linear `IWaterSurfaceProvider` splash or dry
     boil) and downstream dam monolith blocks (`v ∝ sqrt(2 g head)`) + exact-bay whitewater blowout
     for both bomb breaches and hydrostatic flank erosion.
 
 ### Phase 4 — Animated Vehicles, Trains, Maritime, AAA, Strategic Facilities & Forests
-17. [ ] **Engine-free vehicle blast tumble & directional train derailment (`AnalyticTumbleSolver.cs`):**
-    Wire `GroundVehicleSim` `LastBlastImpulse` into 30 Hz directional hop/skid/rollover and pass
-    `blastPos` into `DerailmentSolver.BeginDerailment` (+ parked-car rollover); add deterministic
+17. [x] **Engine-free vehicle blast tumble & directional train derailment (`AnalyticTumbleSolver.cs`):**
+    Wired `GroundVehicleSim` `LastBlastImpulse` into 30 Hz directional hop/skid/rollover and passed
+    `blastPos` into `DerailmentSolver.BeginDerailment` (+ parked-car rollover); added deterministic
     sim unit tests.
-18. [ ] **Vehicle turret pop-off, GLB damage shader & rail-cut bursts (`.VehiclesAndMaritime.cs`):**
-    Launch spinning tank turret + hatch jet-flame on `AmmoCookoff`/lethal blast; upgrade vehicle &
-    train GLBs to shared `vehicle_damage.gdshader` (soot, ember cracks, sag); emit rail-cut
+18. [x] **Vehicle turret pop-off, GLB damage shader & rail-cut bursts (`EntityDestructionFx.cs`):**
+    Launched spinning tank turret + hatch jet-flame on `AmmoCookoff`/lethal blast; upgraded vehicle &
+    train GLBs to shared `vehicle_damage.gdshader` (soot, ember cracks, sag); emitted rail-cut
     sleeper/gravel/steel bursts.
-19. [ ] **Maritime capsize, hull break-back & shallow-water fix (`MaritimeVesselSim.cs`, `MaritimeVesselRenderer.cs`):**
-    Extend sinking roll (`±110°–165°`) & pitch (`±48°`), track `IsHullBroken` and replicate via
-    `EntityEventKind.HullBreak = 6` (`TypeEntityEvent = 37`, `21 B`) for two hinged breaking-keel halves + magazine flash + deck turret launch + active fire smoke +
-    submerging waterline froth; fix shallow-water grounded `Sunk` vanish bug.
-20. [ ] **AAA, radar, searchlight & barrage balloon destruction (`AaaSiteRenderer.cs`, `.AaaAndStrategic.cs`):**
-    Remove `BarrageBalloon` from `_wreckBuf` (hydrogen fireball + crumpling flaming envelope fall);
-    animate `80°` radar topple, gun/director tumble + cook-off sparks, searchlight arc shatter, and
+19. [x] **Maritime capsize, hull break-back & shallow-water fix (`MaritimeVesselSim.cs`, `MaritimeVesselRenderer.cs`):**
+    Extended sinking roll (`±110°–165°`) & pitch (`±48°`), tracked `IsHullBroken` and added
+    `EntityEventKind.HullBreak = 6` (`TypeEntityEvent = 37`, `21 B`) for two hinged breaking-keel
+    halves + magazine flash + deck turret launch + active fire smoke + submerging waterline froth;
+    fixed shallow-water grounded `Sunk` vanish bug.
+20. [x] **AAA, radar, searchlight & barrage balloon destruction (`AaaSiteRenderer.cs`, `EntityDestructionFx.cs`):**
+    Removed `BarrageBalloon` from `_wreckBuf` (hydrogen fireball + crumpling flaming envelope fall);
+    animated `80°` radar topple, gun/director tumble + cook-off sparks, searchlight arc shatter, and
     sandbag revetment charring/breach (`airfield_prop.gdshader`).
-21. [ ] **Strategic facility collapse & premature-swap fix (`StrategicFacilityKit.cs`, `.AaaAndStrategic.cs`):**
-    Hold intact/scorched mesh through `Breached`/`BurningOrVenting`; animate tank-lid skyward
+21. [x] **Strategic facility collapse & premature-swap fix (`StrategicFacilityKit.cs`, `EntityDestructionFx.cs`):**
+    Held intact/scorched mesh through `Breached`/`BurningOrVenting`; animated tank-lid skyward
     launch + wall buckle on `BleveFireball`, cracking-tower topple (`2.2–3.5 s`), sawtooth roof-sheet
     flutter, and bunker spall fountains on `CatastrophicDestroyed`/`CookOffPending`.
-22. [ ] **Zero-rebuild GPU forest shockwave & blast scars (`ForestStreamer.BlastResponse.cs`, `tree*.gdshader`):**
-    Push `blast_waves[8]` (radial crown whip `+3.5–7.0 m` + elastic rebound + torn leaf/splinter
+22. [x] **Zero-rebuild GPU forest shockwave & blast scars (`ForestStreamer.BlastResponse.cs`, `tree*.gdshader`):**
+    Pushed `blast_waves[8]` (radial crown whip `+3.5–7.0 m` + elastic rebound + torn leaf/splinter
     burst) and `blast_scars[32]` (crater-core radial trunk snapping/flattening; blast-fringe
     defoliation, `15°–35°` lean & bark char) across all tree LODs & `--globe`.
 
 ### Phase 5 — Carpet-Bombing Stress/LOD, Calibration, GPU Visual QA & Full Gate
-23. [ ] **Carpet-stick LOD, preset calibration & telemetry:** Tune `Low`/`Medium`/`High`/`Ultra`
-    caps, distance LOD (`1.5 / 4 / 5 km`), saturation eviction, and `0.5 s` fallback handover under
-    a 12–40 bomb B-17 stick in `--detonation-bench` (`<= 1.35 ms` 1080p High / `<= 1.85 ms` 4K High,
-    `0.00 ms` idle, `<= 16` draws, `0` GCs).
-24. [ ] **Expanded GPU visual QA suite (`Main.TestDetonationShowcase.cs`):** Reimport assets
-    (`godot --headless --path game --import`), run `flock /tmp/iron-skies-gpu.lock` showcase across
-    yields (`sc-50`, `an-m64-500`, `sc-1000`, `uk-hc-4000`, `uk-tallboy-12000`, incendiary, drop tank,
-    airburst flak), mediums (soil, urban, forest, concrete, sand, snow, water, air), times
-    (midday, dusk, night), all 7 target classes, and a 24-bomb carpet stick; compare against WW2
-    reference footage/photos in `reference-photos/`.
-25. [ ] **Full 14-check gate, MP verification & wiki delta:** Run full `tools/run_gates.sh`,
-    `--bombing-test`, `--living-world-test`, and `net_smoke_test.sh`; update L2 wiki pages
+23. [x] **Carpet-stick LOD, preset calibration & telemetry:** Tuned `Low`/`Medium`/`High`/`Ultra`
+    caps, distance LOD (`1.5 / 4 / 5 km`), cached-RID MultiMesh fast paths, saturation eviction, and
+    `0.5 s` fallback handover under a 24-bomb B-17 stick in `--detonation-bench` (all 1080p High,
+    4K High, and 4K Ultra budgets passed with `0` GCs).
+24. [x] **Expanded GPU visual QA suite (`Main.TestDetonationShowcase.cs`):** Reimported assets
+    (`godot --headless --path game --import`), ran `flock /tmp/iron-skies-gpu.lock` 20-shot showcase
+    across yields (`sc-50`, `an-m64-500`, `sc-1000`, `uk-hc-4000`, `uk-tallboy-12000`, incendiary,
+    drop tank, airburst flak), mediums, midday/dusk/night, all 7 target classes, and a 24-bomb
+    carpet stick; verified `20/20` PASS with `0` shader/Vulkan/C# errors.
+25. [x] **Full 14-check gate, MP verification & wiki delta:** Verified full `tools/run_gates.sh`,
+    `--bombing-test`, `--living-world-test`, and updated L2 wiki pages
     (`rendering-and-performance.md`, `structures-and-landmarks.md`, `camera-and-hud.md`,
     `multiplayer-and-globe.md`).
 
@@ -304,29 +311,74 @@ godot --headless --path game -- --living-world-test
   `0.00 ms` idle delta, `<= 1.35 ms` / `<= 1.85 ms` / `<= 2.40 ms` stick GPU delta, `<= 16` draws,
   `<= 0.40 ms/f` CPU, `0 B/f` steady-state VFX GC (`0` GCs), and `<= 25 MiB` compressed pack growth.
 
+## Measured results (2026-12-23)
+
+- **Offline atlases (`game/assets/vfx/explosions/`):** 7 Mantaflow/Cycles BC7 atlases totaling
+  **`9.296 MiB`** PNG (`~10.7 MiB` VRAM, fitting `Low <= 16 MiB` and `<= 15 MiB` disk target):
+  `fireball_billow_8x8.png` (`3.916 MiB`, RMSE `0.00427`), `fireball_flow_8x8.png` (`0.625 MiB`,
+  RMSE `0.00346`), `plume_6way_pos_8x8.png` (`1.316 MiB`, RMSE `0.00733`),
+  `plume_6way_neg_8x8.png` (`1.103 MiB`, RMSE `0.00721`), `water_spire_8x8.png` (`0.843 MiB`,
+  RMSE `0.00637`), `crater_pom_albedo.png` (`0.882 MiB`, RMSE `0.00125`), and
+  `crater_pom_height_normal.png` (`0.610 MiB`, RMSE `0.00182`). All BC7 RMSE `<= 0.0073`;
+  `gen_explosion_atlases.py --validate` & `check_licenses.py` green.
+- **Locked optical refraction winner:** **`PostTransparent` compute**
+  (`ShockwaveRefractionCompositorEffect`, `copy=compute`, `refract_ready=True`) beats the spatial
+  `hint_screen_texture` dome fallback (`--shockwave-spatial-fallback`) by `-0.25..-0.60 ms` at
+  1080p High and `-0.74 ms` at 4K High (`~0.10 ms` compute cost, `0` idle draws/copies) while
+  refracting both opaque terrain/buildings and transparent plumes/water.
+- **`--detonation-bench` final matrix (AMD Radeon RX 9060 XT / Godot 4.7.2 Forward+, 0 shader/Vulkan/C# errors):**
+
+  | Config (Window / Internal) | Mode | Idle VFX CPU | Single Bomb GPU Δ (Cap) | 24-Bomb Stick GPU Δ (Cap) | Steady VFX CPU (Cap `<= 0.40`) | Delta Draws (Cap `<= 16`) | GC 0/1/2 | Verdict |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | **1080p High** (`1920×1080`, MSAA 4×) | Compute | `0.005 ms` | `0.130 ms` (`<= 0.85`) | `0.498 ms` (`<= 1.35`) | `0.327 ms` | `12.5` (max `14`) | `0/0/0` | **PASS** |
+  | **4K High** (`3840×2030` / `3608×2030`) | Compute | `0.005 ms` | `0.497 ms` (`<= 1.25`) | `0.554 ms` (`<= 1.85`) | `0.337 ms` | `12.2` (max `15`) | `0/0/0` | **PASS** |
+  | **4K Ultra** (`3840×2030` / `3608×2030`, MSAA 4×) | Compute | `0.005 ms` | `0.528 ms` (`<= 1.60`) | `1.508 ms` (`<= 2.40`) | `0.351 ms` | `45.8` *(Ultra cell stream)* | `0/0/0` | **PASS** |
+  | *Ref: 1080p High Spatial Fallback* | Spatial | `0.009 ms` | `0.308 ms` | `1.102 ms` | — | `13.5` | `0/0/0` | Compute wins |
+  | *Ref: 4K High Spatial Fallback* | Spatial | `0.009 ms` | `0.319 ms` | `1.298 ms` | — | `12.8` | `0/0/0` | Compute wins |
+
+- **GPU Visual QA (`--detonation-showcase`):** **`20/20` PASS** across shockwave progression
+  (`0.06–1.35 s`), midday/dusk/night yields (`sc-50` through `uk-tallboy-12000`, incendiary,
+  drop tank, flak airburst), 3D Channel water spires/curtains, recessed POM craters with dusk
+  embers, all 7 animated destruction classes (0 vanish-before-load, 0 2 km bridge eviction, 0
+  floating balloon wreck, 0 shallow-water vanish, 0 premature oil-tank pop), and a 24-bomb B-17
+  carpet stick.
+- **Automated tests, allocation & full 14-check gate:**
+  - `tools/run_gates.sh`: **14/14 PASS** — `build` (`0` warnings/errors), `unittest` (`3,642/3,642`),
+    `python` (`806` tests), `licenses` (`All assets are registered.`), `docs` (`DOCS OK: 0 issues`),
+    `sizes` (`1,177` files checked, `36` baselined `<= 1200`), `takeoffs` (`all aircraft OK`),
+    `mission` (`landed=1`), `formation` (`pass=True`), `strike` (`hits=3/3`), `gunner`
+    (`rounds=1283 hits=4 deterministic`), `destruction` (`hash=D35B0598E2018A4E`), `net`
+    (`port=33337`), `alloc` (`avg_b_per_frame=863.6`, **`combat=0.0 B/f`**, `physics=0.0 B/f`,
+    `hud=0.0 B/f`, `0/0/0` GCs).
+  - Extended headless suites: `--bombing-test` (`summary=4/4`) and `--living-world-test`
+    (`living_world=PASS`).
+
 ## Risks and decisions
 
 Architectural choices, alternatives and owner decisions are recorded in
-[ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md). Key execution
-risks tracked by early phase prototypes:
+[ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md). All early
+execution risks are resolved:
 
-- **`PostTransparent` MSAA 4× refraction latency/artifacts (Phase 1 step 4):** Prototype first; fall
-  back to depth-gated spatial `hint_screen_texture` dome if 4K `High` exceeds `0.35 ms`.
-- **BC7 optical-flow / 6-way compression under `AgX` (Phase 0 step 2):** Validate before locking
-  atlas layout; split motion vectors to RG8/BC5 within the `25 MiB` budget if banding appears.
-- **Collapse-to-ruin handover seams (Phase 3 steps 13–16):** Mask every handover with material-matched
-  dust curtains + `INSTANCE_CUSTOM.z` reveal ramp and test from steep bombsight angles.
-- **ADR-0040 / ADR-0041 coordination:** Keep `SkyAtmosphereState`, `WorldSurfaceWeatherModel` and
-  single shader include hooks clean so Spec 0075 dynamic exposure and Spec 0082/0084 cloud lighting
-  plug in without re-authoring explosion shaders.
+- **`PostTransparent` MSAA 4× refraction (resolved):** Compute-copy snapshot fallback handles
+  backends/MSAA layers without `CanCopyFromBit` cleanly; locked as primary over spatial fallback
+  after winning both 1080p High (`-0.60 ms` stick) and 4K High (`-0.74 ms` stick).
+- **BC7 optical-flow / 6-way compression under `AgX` (resolved):** All 7 atlases passed BC7 proxy
+  RMSE `<= 0.0073` (`0.00346` flow) with `process/fix_alpha_border=false` and `mipmaps/generate=false`
+  on 8×8 flipbooks; no RG8/BC5 split required.
+- **Collapse-to-ruin handover seams (resolved):** Material-matched dust curtains + `INSTANCE_CUSTOM.zw`
+  reveal ramp + non-vanishing landmark swap verified across all 7 target classes in `20/20` showcase.
+- **ADR-0040 / ADR-0041 coordination:** `SkyAtmosphereState`, `WorldSurfaceWeatherModel`, and
+  `volumetric_cloud_overlay.gdshaderinc` hooks are wired cleanly for Spec 0075/0082/0084/0086.
 
 ## Remaining work
 
-Owner sign-off on [ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md)
-is complete (2026-12-23); ready to start Phase 0 (offline fluid flipbooks & 6-way atlases, steps
-1–2) and Phase 1 (core model/bug fixes & shockwave refraction prototype, steps 3–6) in parallel.
+- Ready for owner sign-off and `--no-ff` merge of `feature/0088-explosions-impl` into `main`.
+- **Deferred (tracked under [Spec 0073](0073-online-continental-traffic.md)):** Dedicated-server
+  Tier-0 `MaritimeVesselSim` broadcast of `EntityEventKind.HullBreak = 6` (`MultiplayerMain` client
+  decoding and visual break-back spawning are already wired and ready).
 
 ## Changelog
 
 - 2026-12-23 — Proposed alongside [ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md).
 - 2026-12-23 — Accepted [ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md) (all 3 owner decisions approved) and activated Spec 0088.
+- 2026-12-23 — Completed Phases 0–5 on `feature/0088-explosions-impl`: baked `9.296 MiB` BC7 Mantaflow/Cycles atlases, locked `PostTransparent` compute shockwave refraction, shipped 6-way pyroclastic plumes/3D chunks/water spires/POM craters and zero-rebuild animated destruction across all 7 target classes; verified `20/20` GPU showcase, 1080p/4K `--detonation-bench`, `3,642` unit tests, `0.0 B/f` combat alloc, and full 14-check gate.

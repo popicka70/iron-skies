@@ -30,6 +30,7 @@ uniform float night_gain = 1.0;
 uniform bool lod_debug = false;
 uniform vec3 lod_debug_color = vec3(1.0, 0.0, 0.85);
 #include "cloud_shadow_map.gdshaderinc"
+#include "tree_blast_response.gdshaderinc"
 
 varying vec3 crown_normal_ws;
 varying vec3 v_world_pos;
@@ -38,6 +39,8 @@ varying float v_phase;
 varying float v_is_deciduous;
 varying float v_species_norm;
 varying float v_crown_height;
+varying float v_blast_defoliate;
+varying float v_blast_char;
 
 float bayer4(vec2 p) {
     ivec2 c = ivec2(mod(floor(p), 4.0));
@@ -103,10 +106,16 @@ void vertex() {
         VERTEX.x += gust * wind_strength * h2 * 1.8;
         VERTEX.z += cross_sway * wind_strength * h2 * 1.1;
     }
+    float b_defol = 0.0;
+    float b_char = 0.0;
+    bool blown_away = apply_tree_blast_response(VERTEX, NORMAL, MODEL_MATRIX, v_phase, false, b_defol, b_char);
+    v_blast_defoliate = b_defol;
+    v_blast_char = b_char;
     vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     v_world_pos = world_pos;
     cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
-    if ((fade_in_end > fade_in_start && cam_dist < fade_in_start - 35.0)
+    if (blown_away
+        || (fade_in_end > fade_in_start && cam_dist < fade_in_start - 35.0)
         || (fade_out_end > fade_out_start && cam_dist > fade_out_end + 35.0)) {
         VERTEX = vec3(0.0);
     }
@@ -128,7 +137,9 @@ void fragment() {
     }
     vec4 texel = texture(albedo_tex, UV);
     ALPHA = texel.a;
-    ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
+    ALPHA_SCISSOR_THRESHOLD = v_blast_defoliate > 0.001
+        ? mix(alpha_scissor, 0.95, clamp(v_blast_defoliate * 0.92, 0.0, 0.96))
+        : alpha_scissor;
     vec3 lit_normal_ws = crown_normal_ws;
     float leaf_thickness = 0.55;
     if (normal_tex_enabled > 0.5 && cam_dist < 1600.0) {
@@ -192,6 +203,11 @@ void fragment() {
         col = mix(col, vec3(0.76, 0.80, 0.86), snow_w);
         rough = mix(rough, 0.65, snow_w);
         leaf_sss *= 1.0 - snow_w * 0.85;
+    }
+    if (v_blast_char > 0.001) {
+        col = mix(col, vec3(0.042, 0.034, 0.026), clamp(v_blast_char * 0.84, 0.0, 0.88));
+        rough = mix(rough, 0.95, v_blast_char);
+        leaf_sss *= (1.0 - clamp(v_blast_char, 0.0, 1.0));
     }
     ALBEDO = lod_debug ? lod_debug_color : col;
     ROUGHNESS = rough;
