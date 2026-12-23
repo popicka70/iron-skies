@@ -62,6 +62,7 @@ public sealed class WaterMask
     public int Width { get; }
     public int Height { get; }
     public IReadOnlyList<byte> Cells => _cells;
+    public ReadOnlySpan<byte> CellsSpan => _cells;
     public int OverrideCount => _overrides.Length;
 
     public static WaterMask FromJson(string json)

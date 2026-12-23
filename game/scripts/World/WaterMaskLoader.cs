@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Godot;
 using IronSkies.FlightModel.World;
 
@@ -45,30 +46,77 @@ public static class WaterMaskLoader
     /// </summary>
     public static ImageTexture? CreateTexture(WaterMask mask)
     {
-        var data = new byte[mask.Width * mask.Height * 3];
-        int index = 0;
-        foreach (byte cell in mask.Cells)
+        int w = mask.Width;
+        int h = mask.Height;
+        var data = new byte[w * h * 3];
+        Parallel.For(0, h, row =>
         {
-            switch ((WaterClass)cell)
+            ReadOnlySpan<byte> cells = mask.CellsSpan;
+            int rowBase = row * w;
+            int outIdx = rowBase * 3;
+            for (int col = 0; col < w; col++)
             {
-                case WaterClass.Land:
-                    data[index] = 255;
-                    break;
-                case WaterClass.Water:
-                    data[index + 1] = 255;
-                    break;
-            }
+                byte cell = cells[rowBase + col];
+                if (cell == (byte)WaterClass.Land)
+                {
+                    data[outIdx] = 255;
+                }
+                else if (cell == (byte)WaterClass.Water)
+                {
+                    data[outIdx + 1] = 255;
+                }
 
-            index += 3;
-        }
+                outIdx += 3;
+            }
+        });
 
         Image image = Image.CreateFromData(
-            mask.Width, mask.Height, false, Image.Format.Rgb8, data);
+            w, h, false, Image.Format.Rgb8, data);
         return ImageTexture.CreateFromImage(image);
     }
 
     /// <summary>
-    /// Mip-free smoothed sea-plane discard texture (ADR-0026 / Spec 0048):
+    /// Resolves an uncarved, non-paging DEM sampler for polder-basin classification
+    /// (ADR-0044): skips <see cref="CarvedTerrain"/> / <see cref="WaterwayData"/>
+    /// (avoiding 64-tile LRU thrash across the 645 km mask) and 30 m detail insets.
+    /// </summary>
+    private static Func<double, double, double>? ResolveUncarvedDemSampler(ITerrainSource? terrain)
+    {
+        while (terrain is not null)
+        {
+            if (terrain is CarvedTerrain carved)
+            {
+                terrain = carved.UncarvedBase;
+                continue;
+            }
+
+            if (terrain is MountainPatchManager patchManager)
+            {
+                terrain = patchManager.BaseSource;
+                continue;
+            }
+
+            break;
+        }
+
+        if (terrain is null)
+        {
+            return null;
+        }
+
+        if (terrain is GeodeticTerrain geo)
+        {
+            // Mid density (~250-370 m, 300x300 per 1 deg tile, cache capacity 64 >= ~36 mask tiles)
+            // matches flat Europe's 250 m DEM accuracy while skipping Fine pages and 30 m insets.
+            return (east, north) => geo.HeightAt(east, north, GeodeticTerrain.Mid, includeInset30: false);
+        }
+
+        ITerrainSource source = terrain;
+        return source.HeightAt;
+    }
+
+    /// <summary>
+    /// Mip-free smoothed sea-plane discard texture (ADR-0026 / Spec 0048 / ADR-0044):
     /// R carries 1-cell-eroded, 3x3-smoothed interior low-lying polder basins (&lt; 2 m MSL)
     /// so the sea plane never discards coastal harbours in blocky 125–500 m squares;
     /// G carries exact 1944 water overrides (e.g. Flevoland / Markerwaard).
@@ -77,45 +125,49 @@ public static class WaterMaskLoader
     {
         int w = mask.Width;
         int h = mask.Height;
-        var cells = mask.Cells;
         var interiorLowLand = new byte[w * h];
         double cellSize = mask.CellSize;
+        Func<double, double, double>? heightAt = ResolveUncarvedDemSampler(terrain);
+        const byte land = (byte)WaterClass.Land;
 
-        for (int row = 1; row < h - 1; row++)
+        Parallel.For(1, h - 1, row =>
         {
+            ReadOnlySpan<byte> cells = mask.CellsSpan;
             double north = mask.North - (row + 0.5) * cellSize;
             int rowBase = row * w;
             for (int col = 1; col < w - 1; col++)
             {
                 int idx = rowBase + col;
-                if (cells[idx] != (byte)WaterClass.Land)
-                    continue;
-                if (cells[idx - 1] != (byte)WaterClass.Land
-                    || cells[idx + 1] != (byte)WaterClass.Land
-                    || cells[idx - w] != (byte)WaterClass.Land
-                    || cells[idx + w] != (byte)WaterClass.Land
-                    || cells[idx - w - 1] != (byte)WaterClass.Land
-                    || cells[idx - w + 1] != (byte)WaterClass.Land
-                    || cells[idx + w - 1] != (byte)WaterClass.Land
-                    || cells[idx + w + 1] != (byte)WaterClass.Land)
+                if (cells[idx] != land
+                    || cells[idx - 1] != land
+                    || cells[idx + 1] != land
+                    || cells[idx - w] != land
+                    || cells[idx + w] != land
+                    || cells[idx - w - 1] != land
+                    || cells[idx - w + 1] != land
+                    || cells[idx + w - 1] != land
+                    || cells[idx + w + 1] != land)
                 {
                     continue;
                 }
 
-                if (terrain is not null)
+                if (heightAt is not null)
                 {
                     double east = mask.West + (col + 0.5) * cellSize;
-                    if (terrain.HeightAt(east, north) >= 2.0)
+                    if (heightAt(east, north) >= 2.0)
+                    {
                         continue;
+                    }
                 }
 
                 interiorLowLand[idx] = 255;
             }
-        }
+        });
 
         var data = new byte[w * h * 3];
-        for (int row = 0; row < h; row++)
+        Parallel.For(0, h, row =>
         {
+            ReadOnlySpan<byte> cells = mask.CellsSpan;
             int r0 = Math.Max(0, row - 1);
             int r1 = Math.Min(h - 1, row + 1);
             int rowBase = row * w;
@@ -138,9 +190,11 @@ public static class WaterMaskLoader
 
                 data[idx * 3] = (byte)((sum + count / 2) / count);
                 if (cells[idx] == (byte)WaterClass.Water)
+                {
                     data[idx * 3 + 1] = 255;
+                }
             }
-        }
+        });
 
         Image image = Image.CreateFromData(w, h, false, Image.Format.Rgb8, data);
         return ImageTexture.CreateFromImage(image);
