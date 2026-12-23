@@ -14,7 +14,7 @@ namespace IronSkies.Game;
 /// </summary>
 internal sealed class CockpitRigidView
 {
-    /// <summary>A/B switch (<c>--no-cockpit-rigid</c>): the engine's own transform.</summary>
+    /// <summary>A/B switch (<c>--no-cockpit-rigid</c>): the engine's own transform and the original materials.</summary>
     internal static bool DisabledForDiagnostics;
 
     private static readonly StringName ToViewParam = "cockpit_to_view";
@@ -70,11 +70,6 @@ internal sealed class CockpitRigidView
     /// </summary>
     public void Update(Basis look, Basis airframe, Vector3 seat)
     {
-        if (DisabledForDiagnostics)
-        {
-            return;
-        }
-
         Basis toView = look.Inverse();
         var aircraftToView = new Transform3D(toView * airframe, -(toView * seat));
         var current = new Projection(aircraftToView * _root.Transform);
@@ -95,13 +90,8 @@ internal sealed class CockpitRigidView
     }
 
     /// <summary>Gives a mesh outside the cockpit scene (the hull liner) the same treatment.</summary>
-    public void PublishAircraftMesh(MeshInstance3D mesh, Vector3 aircraftOrigin)
-    {
-        if (!DisabledForDiagnostics)
-        {
-            mesh.SetInstanceShaderParameter(OriginParam, _root.Transform.AffineInverse() * aircraftOrigin);
-        }
-    }
+    public void PublishAircraftMesh(MeshInstance3D mesh, Vector3 aircraftOrigin) =>
+        mesh.SetInstanceShaderParameter(OriginParam, _root.Transform.AffineInverse() * aircraftOrigin);
 
     private ShaderMaterial? Mirror(StandardMaterial3D source, Dictionary<StandardMaterial3D, ShaderMaterial?> known)
     {
@@ -126,6 +116,7 @@ internal sealed class CockpitRigidView
 
     private static bool IsPlainPbr(StandardMaterial3D m) =>
         m.Transparency is BaseMaterial3D.TransparencyEnum.Disabled or BaseMaterial3D.TransparencyEnum.Alpha
+            or BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass
         && m.ShadingMode == BaseMaterial3D.ShadingModeEnum.PerPixel
         && m.BlendMode == BaseMaterial3D.BlendModeEnum.Mix
         && m.CullMode != BaseMaterial3D.CullModeEnum.Front
@@ -142,7 +133,7 @@ internal sealed class CockpitRigidView
         {
             Shader = ShaderFor(
                 source.CullMode == BaseMaterial3D.CullModeEnum.Disabled, normalMapped, source.VertexColorUseAsAlbedo,
-                source.Transparency == BaseMaterial3D.TransparencyEnum.Alpha),
+                source.Transparency),
             RenderPriority = source.RenderPriority,
             ResourceName = source.ResourceName,
         };
@@ -174,13 +165,16 @@ internal sealed class CockpitRigidView
         return material;
     }
 
-    private static Shader ShaderFor(bool doubleSided, bool normalMapped, bool vertexTint, bool transparent)
+    private static Shader ShaderFor(bool doubleSided, bool normalMapped, bool vertexTint,
+        BaseMaterial3D.TransparencyEnum transparency)
     {
+        // GLB blend materials import as AlphaDepthPrePass.
+        string prepass = transparency == BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass ? "depth_prepass_alpha, " : string.Empty;
         string code = "shader_type spatial;\n"
-            + $"render_mode blend_mix, depth_draw_opaque, {(doubleSided ? "cull_disabled" : "cull_back")}, diffuse_burley, specular_schlick_ggx;\n"
+            + $"render_mode blend_mix, depth_draw_opaque, {prepass}{(doubleSided ? "cull_disabled" : "cull_back")}, diffuse_burley, specular_schlick_ggx;\n"
             + (normalMapped ? "#define NORMAL_MAPPED\n" : string.Empty)
             + (vertexTint ? "#define VERTEX_TINT\n" : string.Empty)
-            + (transparent ? "#define TRANSPARENT\n" : string.Empty)
+            + (transparency != BaseMaterial3D.TransparencyEnum.Disabled ? "#define TRANSPARENT\n" : string.Empty)
             + "#include \"res://assets/shaders/cockpit_rigid_pbr.gdshaderinc\"\n";
         if (!s_shaders.TryGetValue(code, out Shader? shader))
         {

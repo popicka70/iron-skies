@@ -13,7 +13,7 @@ public sealed partial class AircraftVisual : Node3D
     /// </summary>
     public void SetCockpitCamera(Basis look, Basis airframe, Vector3 seat)
     {
-        if (!HasActiveHeroCockpit || (_heroCockpit?.Root ?? _fighterCockpit?.Root) is not { } root)
+        if (CockpitRigidView.DisabledForDiagnostics || !HasActiveHeroCockpit || (_heroCockpit?.Root ?? _fighterCockpit?.Root) is not { } root)
         {
             return;
         }
