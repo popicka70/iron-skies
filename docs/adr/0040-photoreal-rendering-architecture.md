@@ -121,7 +121,8 @@ Clouds and weather have their own decision and steps in
 [0081](../specs/0081-sea-and-inland-water.md) (P5).
 
 **Budget.** Limits on the owner's Radeon RX 9060 XT at 3608×2030, London sideways, clear weather: `High`
-at most 8.5 ms, `Ultra` at most 16 ms median GPU time. After P0 the build measures 7.0 ms and 15.9 ms.
+at most 8.5 ms, `Ultra` at most 16 ms median GPU time. After P0 the build measures 7.0 ms and 15.9 ms;
+with the building detail of [ADR-0043](0043-aerial-building-detail-and-regional-architecture.md) 7.7 ms and 17.1 ms, so `Ultra` is over the limit.
 (On 2026-12-23 `High` had measured 9.9 to 10.4 ms: ambient aircraft made the game reload building
 collision data inside the simulation, [spec 0074](../specs/0074-photoreal-reference-review.md) step 6.)
 P1 can therefore add 1.5 ms on `High` and must save as much as it adds on `Ultra`. Existing frame-pacing

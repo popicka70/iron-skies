@@ -107,6 +107,17 @@ A full `Ultra` run took 33 minutes.
 The GPU median fell with the stalls. The likely reason is a lower GPU clock while the frame waited; that
 was not measured.
 
+**With spec 0078 (building detail), merged the same day.** One run each on the merged tree `f5ba634d`:
+
+| London sideways, 3608×2030 | High p50 / p95 / p99 | High GPU p50 | Ultra p50 / p95 / p99 | Ultra GPU p50 |
+| --- | --- | --- | --- | --- |
+| clear | 8.04 / 9.80 / 11.68 | 7.70 | 17.38 / 20.89 / 22.60 | 17.10 |
+| thunderstorm | 9.15 / 12.00 / 13.71 | 8.87 | 19.59 / 23.27 / 24.53 | 19.16 |
+
+The stalls stay away. The detail costs about 0.7 ms on `High` (ADR-0043 allows 0.6) and 1.2 ms on
+`Ultra`, which is now above the 16 ms limit of ADR-0040. The pictures and numbers below were captured
+before spec 0078, on `9b1d2eab`.
+
 **Starting point.** Numbers for both qualities:
 [`baseline-2026-12-23.json`](../../data/photoreal/baseline-2026-12-23.json). Sheets, photograph left and
 game on `Ultra` right: [land](../media/photoreal-review/baseline-2026-12-23-L.jpg),
@@ -129,6 +140,8 @@ game on `Ultra` right: [land](../media/photoreal-review/baseline-2026-12-23-L.jp
 
 - The blind vote has only been tested with small images. Its first real use is spec 0075, with these
   captures as the old side. The owner votes.
+- Bring `Ultra` back below 16 ms before spec 0075 adds cost (see the table with spec 0078).
+- Capture again before spec 0075 starts: the buildings changed after this baseline.
 - Height and sun height of the photographs are estimated by eye.
 - Captures at the owner's 4K `Ultra` setting are left to `--res`; the baseline is 1920×1080.
 
