@@ -37,7 +37,7 @@ uniform float weather_wetness = 0.0;
 uniform vec4 blast_light_pos_rad[4];    // xyz = pos (m), w = effective radius (m, <= 0 inactive)
 uniform vec4 blast_light_col_energy[4]; // rgb = linear blackbody color, w = HDR bounce energy
 
-#include "cloud_shadow_map.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
@@ -185,13 +185,6 @@ void fragment() {
 		rough = mix(rough, 0.34, weather_wetness * (1.0 - eff_scorch * 0.55) * 0.55);
 	}
 
-	float cs_w = 0.0;
-	if (cloud_shadow_map_enabled > 0.5) {
-		cs_w = sample_volumetric_cloud_shadow(v_world_pos);
-		if (cs_w > 0.001) {
-			col *= mix(vec3(1.0), vec3(0.45, 0.52, 0.62), cs_w);
-		}
-	}
 
 	// Top-4 analytic blast-core bounce light + decaying internal incandescent ember cracks.
 	vec3 emiss = col * eval_blast_bounce(v_world_pos, n_world) * 0.85;
@@ -209,7 +202,8 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	SPECULAR = mix(0.45, 0.06, eff_scorch) * (1.0 - cs_w * 0.65);
+	SPECULAR = mix(0.45, 0.06, eff_scorch);
+	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 	if (dot(emiss, emiss) > 1e-7) {
 		EMISSION = emiss;
 	}

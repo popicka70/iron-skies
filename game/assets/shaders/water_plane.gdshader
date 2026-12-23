@@ -67,7 +67,7 @@ uniform float storm_darkening = 0.0;
 uniform float lightning_water_flash = 0.0;
 uniform float rain_ripple_time = 0.0;
 
-#include "cloud_shadow_map.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 #include "volumetric_cloud_overlay.gdshaderinc"
 // Dynamic sun-projected cumulus cloud shadows (legacy fallback when
 // cloud_shadow_map_enabled < 0.5; 0.0 = strictly off / zero ALU).
@@ -520,19 +520,10 @@ void fragment() {
             * (1.0 - foam * 0.72);
     }
 
-    float cs_w = 0.0;
-    if (cloud_shadow_map_enabled > 0.5) {
-        cs_w = sample_volumetric_cloud_shadow(world_pos);
-    } else if (cloud_shadow_strength > 0.001) {
-        cs_w = sample_cloud_shadow(source_pos, camera_distance) * cloud_shadow_strength;
-    }
-    if (cs_w > 0.001) {
-        body *= mix(vec3(1.0), vec3(0.44, 0.52, 0.64), cs_w);
-        float refl_shadow = cs_w * (1.0 - fresnel * 0.55);
-        reflection *= mix(vec3(1.0), vec3(0.72, 0.78, 0.85), refl_shadow);
-        glint_colour *= 1.0 - cs_w * 0.88;
-        foam_scatter *= 1.0 - cs_w * 0.52;
-    }
+    // Glint and foam get the average sun below the clouds from the weather code; use the sun here.
+    float here = cloud_sun_share(world_pos) / max(cloud_sun_light.y, 0.01);
+    glint_colour *= here;
+    foam_scatter *= mix(1.0, here, 0.6);
 
     // Wind chop breaks up the horizon a little; a flat plane at range reads
     // like painted paper, so keep some normal variation at distance too.
@@ -540,6 +531,7 @@ void fragment() {
     ROUGHNESS = mix(0.9, 0.98, foam);
     METALLIC = 0.0;
     SPECULAR = 0.0;
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
     EMISSION = reflection + glint_colour + moon_glint_colour + foam_scatter + storm_fx_emission;
 
     float shore = smoothstep(0.02, shore_fade_depth, water_depth);

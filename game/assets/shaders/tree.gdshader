@@ -6,6 +6,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D normal_tex : filter_linear_mipmap, repeat_disable;
@@ -30,7 +31,6 @@ uniform float shadow_fade_start = 380.0;
 uniform float shadow_fade_end = 480.0;
 uniform float shadow_alpha_scissor = 0.44;
 uniform bool lod_debug = false;
-#include "cloud_shadow_map.gdshaderinc"
 #include "tree_blast_response.gdshaderinc"
 
 varying vec3 crown_normal_ws;
@@ -180,26 +180,18 @@ void fragment() {
         float lum = dot(col, vec3(0.24, 0.66, 0.10));
         col = mix(col, vec3(lum), foliage_desaturate) * foliage_tint * night_gain;
     }
-    float cs_w = 0.0;
-    if (cloud_shadow_map_enabled > 0.5) {
-        cs_w = sample_volumetric_cloud_shadow(v_world_pos);
-        if (cs_w > 0.001) {
-            col *= mix(vec3(1.0), vec3(0.45, 0.52, 0.62), cs_w);
-        }
-    }
     float is_leaf = smoothstep(0.0, 0.03, texel.g - texel.r * 0.95);
     float thinness = normal_tex_enabled > 0.5 ? (1.0 - leaf_thickness * 0.58) : 0.65;
     float leaf_sss = sun_sss_strength * is_leaf * thinness
         * (1.0 - winter_amount * v_is_deciduous * 0.85)
         * night_gain
-        * (1.0 - cs_w * 0.85)
         * (1.0 - foliage_desaturate * 0.65);
     float rough = mix(0.68, 0.86, 1.0 - is_leaf);
-    float spec = 0.20 * (1.0 - cs_w * 0.70);
+    float spec = 0.20;
     if (weather_wetness > 0.001) {
         col *= mix(1.0, 0.84, weather_wetness);
         rough = mix(rough, 0.38, weather_wetness * 0.65);
-        spec = mix(spec, 0.32 * (1.0 - cs_w * 0.70), weather_wetness * 0.55);
+        spec = mix(spec, 0.32, weather_wetness * 0.55);
     }
     if (weather_snow > 0.001) {
         float leaf_mottle = 0.52 + 0.48 * clamp(texel.g * 2.2 - texel.r * 0.8, 0.0, 1.0);
@@ -223,4 +215,5 @@ void fragment() {
     SPECULAR = spec;
     BACKLIGHT = lod_debug ? vec3(0.0) : col * vec3(1.32, 1.48, 0.52) * leaf_sss;
     FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

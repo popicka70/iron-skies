@@ -23,7 +23,7 @@ uniform float ortho_fade_start = 4500.0;
 uniform float ortho_fade_end = 22000.0;
 
 #include "river_light.gdshaderinc"
-#include "cloud_shadow_map.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 #include "volumetric_cloud_overlay.gdshaderinc"
 
 
@@ -395,21 +395,16 @@ void fragment() {
             * (1.0 - river_foam * 0.72);
     }
 
-    if (cloud_shadow_map_enabled > 0.5) {
-        float cs_w = sample_volumetric_cloud_shadow(world_pos);
-        if (cs_w > 0.001) {
-            body *= mix(vec3(1.0), vec3(0.44, 0.52, 0.64), cs_w);
-            float refl_shadow = cs_w * (1.0 - fresnel * 0.55);
-            reflection *= mix(vec3(1.0), vec3(0.74, 0.80, 0.86), refl_shadow);
-            glint_colour *= 1.0 - cs_w * 0.88;
-            river_foam_scatter *= 1.0 - cs_w * 0.52;
-        }
-    }
+    // Glint and foam get the average sun below the clouds from the weather code; use the sun here.
+    float here = cloud_sun_share(world_pos) / max(cloud_sun_light.y, 0.01);
+    glint_colour *= here;
+    river_foam_scatter *= mix(1.0, here, 0.6);
 
     ALBEDO = body;
     ROUGHNESS = mix(0.92, 0.98, river_foam);
     METALLIC = 0.0;
     SPECULAR = 0.0;
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
     EMISSION = reflection + glint_colour + moon_glint_colour + river_foam_scatter + storm_fx_emission;
 
     // Haze comes before the clouds, so that clouds over rivers are not tinted by the haze behind them.

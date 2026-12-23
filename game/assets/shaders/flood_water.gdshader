@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 
 #include "volumetric_cloud_overlay.gdshaderinc"
 
@@ -88,4 +89,5 @@ void fragment() {
 	SPECULAR *= cloud_t;
 	EMISSION = cloud_em;
 	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

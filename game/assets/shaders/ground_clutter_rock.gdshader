@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 
 uniform float agl_fade = 1.0;
 uniform float fade_start = 175.0;
@@ -10,7 +11,6 @@ uniform float fade_end = 245.0;
 uniform float night_gain = 1.0;
 uniform float weather_wetness = 0.0;
 uniform float weather_snow = 0.0;
-#include "cloud_shadow_map.gdshaderinc"
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
@@ -56,16 +56,10 @@ void fragment() {
 		rough = mix(rough, 0.68, sn);
 	}
 
-	float cs_w = 0.0;
-	if (cloud_shadow_map_enabled > 0.5) {
-		cs_w = sample_volumetric_cloud_shadow(v_world_pos);
-		if (cs_w > 0.001) {
-			col *= mix(vec3(1.0), vec3(0.45, 0.52, 0.62), cs_w);
-		}
-	}
 
 	ALBEDO = col;
 	ROUGHNESS = rough;
-	SPECULAR = spec * (1.0 - cs_w * 0.65);
+	SPECULAR = spec;
 	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

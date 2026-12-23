@@ -1,4 +1,5 @@
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 uniform sampler2D ortho_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D landcover_tex : filter_linear_mipmap, repeat_disable;
 uniform bool geo_photo = false;
@@ -78,7 +79,6 @@ uniform sampler2D airfield_ortho_tex : source_color, filter_linear_mipmap_anisot
 uniform vec4 airfield_ortho_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float airfield_ortho_enabled = 0.0;
 uniform float water_wave_strength = 0.14;
-#include "cloud_shadow_map.gdshaderinc"
 // Dynamic sun-projected cumulus cloud shadows (legacy procedural fallback when
 // cloud_shadow_map_enabled < 0.5; 0.0 = strictly off / zero ALU).
 uniform float cloud_shadow_strength = 0.0;
@@ -1667,13 +1667,6 @@ void fragment() {
     }
 
 #endif
-    float cs_w = 0.0;
-    if (cloud_shadow_map_enabled > 0.5) {
-        cs_w = sample_volumetric_cloud_shadow(world_pos);
-    } else if (cloud_shadow_strength > 0.001) {
-        float cs_cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
-        cs_w = sample_cloud_shadow(source_pos, cs_cam_dist) * cloud_shadow_strength;
-    }
     ROUGHNESS = mix(ROUGHNESS, gd_roughness, gd_rough_w);
 #ifdef TERRAIN_ROCK_SURFACE
     ROUGHNESS = mix(ROUGHNESS, rock_roughness, rock_rough_w);
@@ -1723,11 +1716,6 @@ void fragment() {
             ROUGHNESS = mix(ROUGHNESS, 0.68, snow_w);
         }
     }
-    if (cs_w > 0.001) {
-        // Attenuate sunlit direct illumination with a subtle cool sky-lit shadow tint.
-        albedo *= mix(vec3(1.0), vec3(0.42, 0.49, 0.60), cs_w);
-        EMISSION *= 1.0 - cs_w * 0.55;
-    }
     ALBEDO = albedo;
     ROUGHNESS = mix(ROUGHNESS, 0.25, water);
     ROUGHNESS = mix(ROUGHNESS, 0.96, canopy_edge);
@@ -1764,4 +1752,5 @@ void fragment() {
         SPECULAR = 0.0;
     }
     FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

@@ -1,4 +1,5 @@
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 uniform float detail_distance = 450.0;
 instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
 uniform sampler2DArray net_albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -8,7 +9,6 @@ uniform float weather_wetness = 0.0;
 uniform float weather_puddles = 0.0;
 uniform float weather_snow = 0.0;
 uniform float weather_flow_time = 0.0;
-#include "cloud_shadow_map.gdshaderinc"
 
 varying vec3 world_pos;
 
@@ -196,17 +196,11 @@ void fragment() {
 		}
 	}
 
-	float cs_w = 0.0;
-	if (cloud_shadow_map_enabled > 0.5) {
-		cs_w = sample_volumetric_cloud_shadow(world_pos);
-		if (cs_w > 0.001) {
-			colour *= mix(vec3(1.0), vec3(0.44, 0.51, 0.61), cs_w);
-		}
-	}
 
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
-	SPECULAR = net_spec * (1.0 - cs_w * 0.65);
+	SPECULAR = net_spec;
 	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }
