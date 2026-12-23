@@ -23,11 +23,18 @@ public sealed record CloudValueSource(string Id, string Title, string? Url);
 public sealed class CloudTypeSpec
 {
     private readonly double[] _verticalProfile;
+    private readonly double[] _densityBelow;
 
     internal CloudTypeSpec(double[] verticalProfile, IReadOnlyDictionary<string, string> valueSources)
     {
         _verticalProfile = verticalProfile;
         ValueSources = valueSources;
+        _densityBelow = new double[verticalProfile.Length];
+        for (int i = 1; i < _densityBelow.Length; i++)
+        {
+            _densityBelow[i] = _densityBelow[i - 1]
+                + 0.5 * (verticalProfile[i - 1] + verticalProfile[i]) / (verticalProfile.Length - 1);
+        }
     }
 
     public required CloudType Type { get; init; }
@@ -77,6 +84,25 @@ public sealed class CloudTypeSpec
 
         double lower = _verticalProfile[index];
         return lower + (_verticalProfile[index + 1] - lower) * (position - index);
+    }
+
+    /// <summary>
+    /// Integral of <see cref="RelativeDensityAt"/> from the base up to a height; at 1 it is the mean
+    /// density of the whole cloud.
+    /// </summary>
+    public double DensityBelow(double heightFraction)
+    {
+        double position = DeterministicMath.Clamp(heightFraction, 0.0, 1.0) * (_verticalProfile.Length - 1);
+        int index = (int)position;
+        if (index >= _verticalProfile.Length - 1)
+        {
+            return _densityBelow[^1];
+        }
+
+        double t = position - index;
+        double lower = _verticalProfile[index];
+        return _densityBelow[index]
+            + t * (lower + 0.5 * t * (_verticalProfile[index + 1] - lower)) / (_verticalProfile.Length - 1);
     }
 }
 

@@ -24,6 +24,7 @@ public sealed class RegionalWeatherMap
     private readonly double? _baseHazeTopAglM;
     private readonly double _baseTempOffsetC;
     private readonly double? _baseFreezingLevelMslM;
+    private readonly WeatherProfile? _baseProfile;
     private readonly CloudLayerSpec[] _baseCloudLayers;
     private readonly CloudLayerSpec _baseLowCloud;
     private readonly CloudLayerSpec _baseMidCloud;
@@ -51,7 +52,8 @@ public sealed class RegionalWeatherMap
         double precipitationIntensity = 0.0,
         double thunderstormActivity = 0.0,
         WeatherRegion[]? regions = null,
-        SynopticSystem[]? synopticSystems = null)
+        SynopticSystem[]? synopticSystems = null,
+        WeatherProfile? profile = null)
     {
         WeatherRegion.ValidateAtmosphericParameters(
             surfaceWindSpeedMs,
@@ -86,7 +88,8 @@ public sealed class RegionalWeatherMap
         _baseVisibilityKm = visibilityKm;
         _baseHazeTopAglM = hazeTopM;
         _baseTempOffsetC = surfaceTemperatureOffsetC;
-        _baseFreezingLevelMslM = freezingLevelMslM;
+        _baseFreezingLevelMslM = freezingLevelMslM ?? profile?.FreezingLevelMslM;
+        _baseProfile = profile;
         _baseCloudLayers = WeatherRegion.CopyAndValidateCloudLayers(cloudLayers);
         CloudLayerSpec.BakeCanonicalBands(
             _baseCloudLayers,
@@ -225,12 +228,13 @@ public sealed class RegionalWeatherMap
             totalInfluence += falloff * region.Weight;
         }
 
-        if (activeCount == 0 || totalInfluence <= 0.0)
+        // Fronts and vortex wind reach past the regions, or they would end at an invisible wall.
+        if (_synopticSystems.Length == 0 && (activeCount == 0 || totalInfluence <= 0.0))
         {
             return SampleBaselineOnly(lat, lon, altMslM, agl, simTimeSec, groundHeightM);
         }
 
-        double regionalShare = DeterministicMath.Clamp(1.0 - outsideProduct, 0.0, 1.0);
+        double regionalShare = totalInfluence > 0.0 ? DeterministicMath.Clamp(1.0 - outsideProduct, 0.0, 1.0) : 0.0;
         double baselineAlpha = 1.0 - regionalShare;
 
         // Pass 2: blend baseline + active regions with partition-of-unity weights.
@@ -238,6 +242,7 @@ public sealed class RegionalWeatherMap
         double windNorth = 0.0;
         double turbulence = 0.0;
         double tempOffset = 0.0;
+        double airOffset = 0.0;
         double freezingLevel = 0.0;
         double thunderstorm = 0.0;
 
@@ -274,12 +279,7 @@ public sealed class RegionalWeatherMap
 
         if (baselineAlpha > 0.0)
         {
-            Vec3 baseWind = WeatherRegion.EvaluateWindAt(
-                _baseWindSpeedMs,
-                _baseWindDirectionDeg,
-                _baseShearExponent,
-                _baseGradientHeightM,
-                agl);
+            Vec3 baseWind = BaselineWindAt(agl, altMslM);
             windEast += baselineAlpha * baseWind.X;
             windNorth += baselineAlpha * baseWind.Y;
 
@@ -290,6 +290,7 @@ public sealed class RegionalWeatherMap
                 agl);
             turbulence += baselineAlpha * baseTurb;
             tempOffset += baselineAlpha * _baseTempOffsetC;
+            airOffset += baselineAlpha * AirOffsetC(_baseProfile, _baseTempOffsetC, altMslM);
 
             double baseFreeze = _baseFreezingLevelMslM
                 ?? WeatherRegion.DeriveFreezingLevelMslM(_baseTempOffsetC);
@@ -339,11 +340,12 @@ public sealed class RegionalWeatherMap
                 continue;
             }
 
-            Vec3 regWind = region.WindAt(agl);
+            Vec3 regWind = region.WindAt(agl, altMslM);
             windEast += alpha * regWind.X;
             windNorth += alpha * regWind.Y;
             turbulence += alpha * region.TurbulenceAt(agl);
             tempOffset += alpha * region.SurfaceTemperatureOffsetC;
+            airOffset += alpha * AirOffsetC(region.Profile, region.SurfaceTemperatureOffsetC, altMslM);
 
             double regFreeze = region.EffectiveFreezingLevelMslM;
             freezingLevel += alpha * regFreeze;
@@ -406,8 +408,7 @@ public sealed class RegionalWeatherMap
         Vec3 windEnu = new(windEast, windNorth, 0.0);
         double windSpeed = windEnu.Length;
         double windDir = windSpeed > 1e-9
-            ? WeatherRegion.NormalizeDirection(
-                DeterministicMath.Atan2(-windEast, -windNorth) / DeterministicMath.DegToRad)
+            ? DirectionOf(windEnu)
             : 0.0;
 
         return BuildSample(
@@ -425,6 +426,7 @@ public sealed class RegionalWeatherMap
                 : null,
             fogTopDen > 0.0 ? fogTopNum / fogTopDen : null,
             tempOffset,
+            airOffset,
             freezingLevel,
             lowCloud,
             midCloud,
@@ -550,14 +552,11 @@ public sealed class RegionalWeatherMap
         double simTimeSec,
         double groundHeightM)
     {
-        Vec3 windEnu = WeatherRegion.EvaluateWindAt(
-            _baseWindSpeedMs,
-            _baseWindDirectionDeg,
-            _baseShearExponent,
-            _baseGradientHeightM,
-            agl);
+        Vec3 windEnu = BaselineWindAt(agl, altMslM);
         double windSpeed = windEnu.Length;
-        double windDir = windSpeed > 1e-9 ? _baseWindDirectionDeg : 0.0;
+        double windDir = windSpeed <= 1e-9 ? 0.0
+            : _baseProfile is null ? _baseWindDirectionDeg
+            : DirectionOf(windEnu);
 
         double turbulence = WeatherRegion.EvaluateTurbulenceAt(
             _baseSurfaceTurbulence,
@@ -596,6 +595,7 @@ public sealed class RegionalWeatherMap
             _baseVisibilityKm,
             fogTopMslM,
             _baseTempOffsetC,
+            AirOffsetC(_baseProfile, _baseTempOffsetC, altMslM),
             freezingLevel,
             _baseLowCloud,
             _baseMidCloud,
@@ -605,6 +605,20 @@ public sealed class RegionalWeatherMap
             _baseThunderstormActivity,
             activeRegionCount: 0);
     }
+
+    private Vec3 BaselineWindAt(double agl, double altMslM)
+    {
+        Vec3 surface = WeatherRegion.EvaluateWindAt(
+            _baseWindSpeedMs, _baseWindDirectionDeg, _baseShearExponent, _baseGradientHeightM, agl);
+        return _baseProfile?.BlendWind(surface, agl, altMslM, _baseGradientHeightM) ?? surface;
+    }
+
+    private static double DirectionOf(Vec3 wind) =>
+        WeatherRegion.NormalizeDirection(DeterministicMath.Atan2(-wind.X, -wind.Y) / DeterministicMath.DegToRad);
+
+    // Difference between the air at a height and the standard atmosphere.
+    private static double AirOffsetC(WeatherProfile? profile, double surfaceOffsetC, double altMslM) =>
+        profile is null ? surfaceOffsetC : profile.SampleAt(altMslM).TemperatureC + 273.15 - Isa.Temperature(altMslM);
 
     private static WeatherSample BuildSample(
         double lat,
@@ -619,6 +633,7 @@ public sealed class RegionalWeatherMap
         double? visibilityKm,
         double? fogTopMslM,
         double tempOffsetC,
+        double airOffsetC,
         double freezingLevelMslM,
         CloudLayerSpec lowCloud,
         CloudLayerSpec midCloud,
@@ -628,7 +643,7 @@ public sealed class RegionalWeatherMap
         double thunderstormActivity,
         int activeRegionCount)
     {
-        double tempK = DeterministicMath.Max(100.0, Isa.Temperature(altMslM) + tempOffsetC);
+        double tempK = DeterministicMath.Max(100.0, Isa.Temperature(altMslM) + airOffsetC);
 
         double totalCloudCoverage = 1.0
             - (1.0 - lowCloud.Coverage)

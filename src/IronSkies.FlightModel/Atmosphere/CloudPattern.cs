@@ -1,7 +1,6 @@
 using IronSkies.FlightModel.Math;
 
-/// <summary>How the clouds of one type are arranged (prototype, spec 0082 step 4).</summary>
-enum CloudOrganisation { Sheet, RandomCells, Rows, ClosedCells, Waves }
+namespace IronSkies.FlightModel.Atmosphere;
 
 /// <summary>
 /// Seeded horizontal cloud pattern as a standard normal value: cloud exists where the value is above
@@ -9,7 +8,7 @@ enum CloudOrganisation { Sheet, RandomCells, Rows, ClosedCells, Waves }
 /// pattern never moves with the wind for longer than one life span and cannot be torn apart by wind
 /// that differs between places.
 /// </summary>
-static class CloudPattern
+internal static class CloudPattern
 {
     public const double LifeSec = 2_400.0;
     private const int TableSize = 512;
@@ -64,7 +63,10 @@ static class CloudPattern
         return i >= 1024 ? QuantileTable[1024] : QuantileTable[i] + (QuantileTable[i + 1] - QuantileTable[i]) * (t - i);
     }
 
-    /// <summary>Pattern value (about N(0,1)) at a place, moved by the wind there.</summary>
+    /// <summary>
+    /// Pattern value (about N(0,1)) at a place, moved by the wind there. <paramref name="cosA"/> and
+    /// <paramref name="sinA"/> belong to the compass direction in which rows and wave crests run.
+    /// </summary>
     public static double Value(
         CloudOrganisation kind, double eastM, double northM, double windE, double windN,
         double cellM, double cosA, double sinA, ulong seed, double time)
@@ -107,7 +109,7 @@ static class CloudPattern
         return table[i] + (table[i + 1] - table[i]) * (t - i);
     }
 
-    // u runs along the alignment (wind), v across; one unit is one cell.
+    // u runs along the alignment, v across; one unit is one cell.
     private static double Raw(CloudOrganisation kind, double u, double v, ulong seed)
     {
         double clusters = Noise(u * 0.23, v * 0.23, seed + 7UL);
@@ -115,16 +117,16 @@ static class CloudPattern
         {
             case CloudOrganisation.Sheet:
                 return clusters + 0.6 * Noise(u * 0.5, v * 0.5, seed) + 0.35 * Noise(u * 1.1, v * 1.1, seed + 3UL);
-            case CloudOrganisation.RandomCells:
+            case CloudOrganisation.Random:
                 return 0.45 * clusters + Cells(u, v, seed, closed: false) + 0.18 * Noise(u * 2.1, v * 2.1, seed + 3UL);
             case CloudOrganisation.Rows:
-                return 0.35 * clusters + 0.5 * DeterministicMath.Cos(DeterministicMath.TwoPi * (v + 0.6 * Noise(u * 0.12, v * 0.3, seed)))
-                    + 0.55 * Noise(u * 0.8, v * 1.6, seed + 3UL);
+                return 0.35 * clusters + 0.5 * DeterministicMath.Cos(DeterministicMath.TwoPi * (v + 1.1 * Noise(u * 0.2, v * 0.35, seed)))
+                    + 0.9 * Noise(u * 0.55, v * 1.3, seed + 3UL);
             case CloudOrganisation.ClosedCells:
                 return 0.3 * clusters + Cells(u, v, seed, closed: true) + 0.12 * Noise(u * 2.1, v * 2.1, seed + 3UL);
             default:
-                return 0.7 * clusters + 0.5 * DeterministicMath.Cos(DeterministicMath.TwoPi * (u + 0.35 * Noise(u * 0.2, v * 0.1, seed)))
-                    + 0.2 * Noise(u * 0.9, v * 0.4, seed + 3UL);
+                return 0.7 * clusters + 0.5 * DeterministicMath.Cos(DeterministicMath.TwoPi * (v + 0.35 * Noise(u * 0.1, v * 0.2, seed)))
+                    + 0.2 * Noise(u * 0.4, v * 0.9, seed + 3UL);
         }
     }
 

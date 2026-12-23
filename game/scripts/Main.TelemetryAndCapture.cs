@@ -13,6 +13,7 @@ using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Input;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.Mission;
 using IronSkies.FlightModel.Replay;
 using IronSkies.FlightModel.World;
@@ -712,6 +713,7 @@ public partial class Main : Node3D
                 Dt = PhysicsDt,
                 Frames = _recordFrames.ToArray(),
                 Globe = _recordGlobe,
+                Weather = WeatherNetProtocol.Encode(_weatherPreset, _weatherSessionSeed),
                 GlobeInputs = _recordGlobe is null ? null : _recordGlobeInputs.ToArray(),
                 EngineFrames = _recordEngineFrames.Count == _recordFrames.Count
                     ? _recordEngineFrames.ToArray()

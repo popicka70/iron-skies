@@ -1953,7 +1953,7 @@ public sealed class SessionWorldStore : IDisposable
                 throw new InvalidDataException(error ?? "Failed loading weather snapshot chunk.");
             }
 
-            if (NetProtocol.TryDecodeWeatherMap(wxBlob, out NetWeatherMap wxMap))
+            if (WeatherNetProtocol.TryDecode(wxBlob, out NetWeatherMap wxMap))
             {
                 snapshot.RestoredWeatherPreset = wxMap.ToPreset();
                 meta.WeatherPresetId = wxMap.PresetName;
@@ -1988,7 +1988,7 @@ public sealed class SessionWorldStore : IDisposable
     public string StoreWeatherPreset(WeatherPreset weather, ulong weatherSeed)
     {
         ArgumentNullException.ThrowIfNull(weather);
-        byte[] bytes = NetProtocol.EncodeWeatherMap(weather, weatherSeed);
+        byte[] bytes = WeatherNetProtocol.Encode(weather, weatherSeed);
         CasPutResult put = _cas.Put(bytes, kind: "weather_map");
         return put.Sha256;
     }
@@ -2371,7 +2371,7 @@ public sealed class SessionWorldStore : IDisposable
                     snapshot.Metadata.WeatherBlobSha256 = wxSha;
                     if (!string.IsNullOrEmpty(wxSha)
                         && _cas.TryGet(wxSha, out byte[] wxBlob, out _)
-                        && NetProtocol.TryDecodeWeatherMap(wxBlob, out NetWeatherMap wxMap))
+                        && WeatherNetProtocol.TryDecode(wxBlob, out NetWeatherMap wxMap))
                     {
                         snapshot.RestoredWeatherPreset = wxMap.ToPreset();
                     }

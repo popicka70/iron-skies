@@ -159,7 +159,7 @@ public class WeatherSchemaVersion3Tests
             ]
             """));
         Assert.NotNull(preset.Profile);
-        Assert.Same(preset.Profile, preset.Regions[0].Profile);
+        Assert.Equal(preset.Profile.Levels, preset.Regions[0].Profile!.Levels);
         Assert.Equal(4_000.0, preset.Regions[1].Profile!.Levels[1].HeightMslM);
 
         WeatherProfileSample middle = preset.Profile!.SampleAt(1_000.0);
@@ -186,15 +186,16 @@ public class WeatherSchemaVersion3Tests
 
     /// <summary>Until network version 2, both sides must calculate the same wind without the profile.</summary>
     [Fact]
-    public void New_fields_do_not_change_the_simulated_weather_yet()
+    public void A_cloud_type_does_not_change_wind_or_temperature()
     {
         const string old = "\"surfaceWindSpeedMs\": 8, \"surfaceWindDirectionDeg\": 200, \"surfaceTurbulence\": 0.3, ";
         WeatherPreset before = LoadOne(Preset(2, old + $"\"cloudLayers\": [{{ {Layer} }}]"));
         WeatherPreset after = LoadOne(Preset(3,
-            old + $"\"cloudLayers\": [{{ {Layer}, \"type\": \"cumulus-streets\" }}], \"profile\": [{Level0}, {Level1}]"));
+            old + $"\"cloudLayers\": [{{ {Layer}, \"type\": \"cumulus-streets\" }}]"));
         for (double height = 0.0; height < 9_000.0; height += 333.0)
         {
             Assert.Equal(before.WindAt(height), after.WindAt(height));
+            Assert.Equal(before.SampleAt(46, 8, height, 0.0).TemperatureK, after.SampleAt(46, 8, height, 0.0).TemperatureK);
             Assert.Equal(before.TurbulenceAt(height), after.TurbulenceAt(height));
         }
     }

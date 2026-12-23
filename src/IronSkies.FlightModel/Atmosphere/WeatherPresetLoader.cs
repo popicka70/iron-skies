@@ -1,5 +1,6 @@
 using System.Text.Json;
 using IronSkies.FlightModel.Math;
+using IronSkies.FlightModel.Net;
 
 namespace IronSkies.FlightModel.Atmosphere;
 
@@ -653,7 +654,7 @@ public static partial class WeatherPresetLoader
 
         try
         {
-            preset = new WeatherPreset(
+            preset = WeatherNetProtocol.Canonical(new WeatherPreset(
                 dto.Name,
                 windSpeed,
                 windDir,
@@ -676,7 +677,7 @@ public static partial class WeatherPresetLoader
                 regions,
                 dto.Month,
                 scope,
-                profile);
+                profile));
             return true;
         }
         catch (ArgumentException ex)
