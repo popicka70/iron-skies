@@ -431,4 +431,41 @@ public sealed class GroundRailTrafficTests
         Assert.True(table.GetActor(slot0).Reverse);
         Assert.Equal(1, table.ActorCount);
     }
+
+    [Fact]
+    public void GroundVehicleSim_RightHandLaneOffset_SeparatesOpposingTrafficWithoutClipping()
+    {
+        GroundVehicleCatalog catalog = LoadCatalog();
+        var sim = new GroundVehicleSim(catalog, Array.Empty<RoadEdgeSpan>(), maxVehicles: 8);
+        var ground = new SlopedGround();
+
+        // Forward (Eastbound) and opposing (Westbound) 7 m wide road routes on the same centerline.
+        int fwdRoute = sim.RegisterRoute(new[]
+        {
+            new RoadEdgeSpan(1, 0.0, 0.0, 1000.0, 0.0, 14.0, 0UL, 7.0, 50.0, 70.0, 0.0, 0.0),
+        }, loopShuttle: true);
+        int revRoute = sim.RegisterRoute(new[]
+        {
+            new RoadEdgeSpan(2, 1000.0, 0.0, 0.0, 0.0, 14.0, 0UL, 7.0, 70.0, 50.0, 0.0, 0.0),
+        }, loopShuttle: true);
+
+        int eastbound = sim.SpawnOnRoute(90_001UL, "opel_blitz_36", fwdRoute, 400.0, 10.0, ground: ground, laneOffsetM: 1.65);
+        int westbound = sim.SpawnOnRoute(90_002UL, "opel_blitz_36", revRoute, 400.0, 10.0, ground: ground, laneOffsetM: 1.65);
+
+        // Step past the meeting point (500 m) and assert lateral separation stays >= 3.0 m throughout.
+        double minSeparationM = double.PositiveInfinity;
+        for (int s = 0; s < 150; s++)
+        {
+            sim.StepFixed(0.1, ground);
+            Vec3 a = sim.GetVehicleRef(eastbound).WorldPosition;
+            Vec3 b = sim.GetVehicleRef(westbound).WorldPosition;
+            double d = DeterministicMath.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+            if (d < minSeparationM) minSeparationM = d;
+        }
+
+        // Eastbound runs at North = -1.65 m, Westbound runs at North = +1.65 m -> >= 3.0 m lateral clearance.
+        Assert.True(minSeparationM >= 3.0, $"Expected >= 3.0 m passing clearance, got {minSeparationM:F2} m");
+        Assert.True(sim.GetVehicleRef(eastbound).NorthM < -1.3);
+        Assert.True(sim.GetVehicleRef(westbound).NorthM > 1.3);
+    }
 }

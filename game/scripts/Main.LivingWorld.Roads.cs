@@ -852,8 +852,9 @@ public partial class Main : Node3D
         double localProg = DeterministicMath.Clamp(frac, 0.0, 1.0) * simLen;
         int vIdx = _groundVehicles.SpawnOnRoute(
             m.ActorId, m.ArchetypeId, m.SimRouteIndex, localProg, m.CruiseSpeedMs,
-            leaderIndex: -1, desiredSpacingM: 28.0, dwellDurationSec: m.DwellDurationSec,
-            seed: m.Seed, ground: _heightmap, water: _heightmap as IWaterSurfaceProvider);
+            leaderIndex: -1, desiredSpacingM: 32.0, dwellDurationSec: m.DwellDurationSec,
+            seed: m.Seed, ground: _heightmap, water: _heightmap as IWaterSurfaceProvider,
+            laneOffsetM: 1.65);
         ApplyPersistedRoadDamage(vIdx, in rec);
         m.Promoted = true;
     }

@@ -19,6 +19,7 @@ public partial class Main : Node3D
     private const int RoadCorridorMaxEdges = 128;
     private readonly List<int> _roadDestCandScratch = new(128);
     private readonly List<(int MetaIdx, double DistSq)> _topUpRecycleScratch = new(64);
+    private readonly List<(double EastM, double NorthM)> _convoyAnchorScratch = new(64);
 
     private void BuildDestinationHubIndex(double focusE, double focusN, MissionDate date, GlobeNavigation nav)
     {
@@ -208,6 +209,8 @@ public partial class Main : Node3D
 
         ulong nextActorId = 200_000UL;
         int routesCreated = 0;
+        var claimedNearEdges = new HashSet<int>(512);
+        _convoyAnchorScratch.Clear();
 
         // Ring 1 (<= 18 km): dense local convoys around player spawn (hub-to-hub first, then guaranteed multi-edge corridors).
         int nearVehicles = 0;
@@ -215,14 +218,14 @@ public partial class Main : Node3D
             nearHubs, allRoadHubs, focusE, focusN, date, ref rng, ref nextActorId, ref routesCreated,
             minPairDistM: 3_000.0, maxPairDistM: 48_000.0, anchorNearFocus: true,
             targetVehicles: Math.Max(12, nearTargetVehicles / 2), maxAttempts: 24,
-            ref nearVehicles, ref spawnedCount);
+            claimedNearEdges, ref nearVehicles, ref spawnedCount);
         if (nearVehicles < nearTargetVehicles && _roadGraph.EdgeCount > 0)
         {
             SeedRoadCorridorsInRing(
-                focusE, focusN, 900.0, NearRoadSpawnRadiusM, probeCount: 28,
+                focusE, focusN, 900.0, NearRoadSpawnRadiusM, probeCount: 36,
                 minCorridorM: 2_200.0, targetCorridorM: 8_500.0,
                 date, nav, ref rng, ref nextActorId, ref routesCreated,
-                targetVehicles: nearTargetVehicles, ref nearVehicles, ref spawnedCount);
+                targetVehicles: nearTargetVehicles, claimedNearEdges, ref nearVehicles, ref spawnedCount);
         }
 
         // Ring 2 (18..80 km): regional mid-ring convoys along flight corridors out from spawn.
@@ -231,14 +234,14 @@ public partial class Main : Node3D
             midHubs.Count > 0 ? midHubs : allRoadHubs, allRoadHubs, focusE, focusN, date, ref rng, ref nextActorId, ref routesCreated,
             minPairDistM: 5_000.0, maxPairDistM: 85_000.0, anchorNearFocus: false,
             targetVehicles: midTargetVehicles, maxAttempts: 44,
-            ref midVehicles, ref spawnedCount);
+            claimedEdges: null, ref midVehicles, ref spawnedCount);
         if (midVehicles < midTargetVehicles && _roadGraph.EdgeCount > 0)
         {
             SeedRoadCorridorsInRing(
                 focusE, focusN, 17_500.0, 78_000.0, probeCount: 36,
                 minCorridorM: 2_800.0, targetCorridorM: 10_500.0,
                 date, nav, ref rng, ref nextActorId, ref routesCreated,
-                targetVehicles: midTargetVehicles, ref midVehicles, ref spawnedCount);
+                targetVehicles: midTargetVehicles, claimedEdges: null, ref midVehicles, ref spawnedCount);
         }
 
         // Ring 3 (80..300 km): continental background convoys across the full 300 km zone.
@@ -247,7 +250,7 @@ public partial class Main : Node3D
             farHubs.Count > 0 ? farHubs : allRoadHubs, allRoadHubs, focusE, focusN, date, ref rng, ref nextActorId, ref routesCreated,
             minPairDistM: 8_000.0, maxPairDistM: 160_000.0, anchorNearFocus: false,
             targetVehicles: farTargetVehicles, maxAttempts: 44,
-            ref farVehicles, ref spawnedCount);
+            claimedEdges: null, ref farVehicles, ref spawnedCount);
         if (farVehicles < farTargetVehicles && _roadGraph.EdgeCount > 0)
         {
             SeedGraphStridedCorridors(
@@ -271,6 +274,7 @@ public partial class Main : Node3D
         bool anchorNearFocus,
         int targetVehicles,
         int maxAttempts,
+        HashSet<int>? claimedEdges,
         ref int ringVehicles,
         ref int spawnedCount)
     {
@@ -341,6 +345,12 @@ public partial class Main : Node3D
                 routesCreated, ref rng, ref nextActorId);
             if (added > 0)
             {
+                if (claimedEdges is not null)
+                {
+                    for (int e = 0; e < edgeCnt; e++) claimedEdges.Add(_roadAStarEdgesScratch[e]);
+                    _groundRailRouteTable.SampleRoutePose(routeIdx, baseProg, false, _roadGraph, null, out double ae, out double an, out _, out _);
+                    _convoyAnchorScratch.Add((ae, an));
+                }
                 ringVehicles += added;
                 spawnedCount += added;
                 routesCreated++;
@@ -429,6 +439,7 @@ public partial class Main : Node3D
         ref ulong nextActorId,
         ref int routesCreated,
         int targetVehicles,
+        HashSet<int>? claimedEdges,
         ref int ringVehicles,
         ref int spawnedCount)
     {
@@ -487,6 +498,32 @@ public partial class Main : Node3D
                 continue;
             }
 
+            if (claimedEdges is not null)
+            {
+                int overlap = 0;
+                for (int e = 0; e < edgeCnt; e++)
+                {
+                    if (claimedEdges.Contains(_roadAStarEdgesScratch[e])) overlap++;
+                }
+                if (overlap * 5 > edgeCnt * 2) // > 40% overlap with an already-seeded local corridor
+                {
+                    continue;
+                }
+            }
+
+            double baseProg;
+            if (maxRadiusM <= NearRoadSpawnRadiusM + 500.0)
+            {
+                double closestProg = FindClosestRoadRouteProgress(_roadGraph, _roadAStarEdgesScratch, edgeCnt, focusE, focusN, out _);
+                double jitterSpan = Math.Min(3_400.0, totalLen * 0.48);
+                double jitter = (rng.NextDouble() - 0.5) * jitterSpan;
+                baseProg = DeterministicMath.Clamp(closestProg + jitter, 220.0, Math.Max(220.0, totalLen - 220.0));
+            }
+            else
+            {
+                baseProg = totalLen * (0.20 + 0.60 * rng.NextDouble());
+            }
+
             int routeIdx = _groundRailRouteTable.RegisterOrReuseRoadRoute(
                 _roadGraph,
                 _roadAStarEdgesScratch.AsSpan(0, edgeCnt),
@@ -499,12 +536,22 @@ public partial class Main : Node3D
                 break;
             }
 
-            double baseProg = maxRadiusM <= NearRoadSpawnRadiusM + 500.0
-                ? DeterministicMath.Clamp(
-                    FindClosestRoadRouteProgress(_roadGraph, _roadAStarEdgesScratch, edgeCnt, focusE, focusN, out _),
-                    180.0,
-                    Math.Max(180.0, totalLen - 180.0))
-                : totalLen * (0.20 + 0.60 * rng.NextDouble());
+            if (claimedEdges is not null)
+            {
+                _groundRailRouteTable.SampleRoutePose(routeIdx, baseProg, false, _roadGraph, null, out double candE, out double candN, out _, out _);
+                if (IsTooCloseToExistingAnchor(candE, candN, minSeparationM: 450.0))
+                {
+                    // Shift along the corridor to keep convoys cleanly separated at spawn.
+                    baseProg = totalLen * (0.20 + 0.60 * rng.NextDouble());
+                    _groundRailRouteTable.SampleRoutePose(routeIdx, baseProg, false, _roadGraph, null, out candE, out candN, out _, out _);
+                    if (IsTooCloseToExistingAnchor(candE, candN, minSeparationM: 450.0))
+                    {
+                        continue;
+                    }
+                }
+                _convoyAnchorScratch.Add((candE, candN));
+                for (int e = 0; e < edgeCnt; e++) claimedEdges.Add(_roadAStarEdgesScratch[e]);
+            }
 
             GlobeGeodesy.Geodetic geo = nav.FromGrid(new Vec3(sn.EastMeters, sn.NorthMeters, 0.0));
             TrafficFaction fac = _lwCatalogs.Frontlines.ResolveFaction(
@@ -515,6 +562,12 @@ public partial class Main : Node3D
                 routesCreated, ref rng, ref nextActorId);
             if (added > 0)
             {
+                if (claimedEdges is not null)
+                {
+                    for (int e = 0; e < edgeCnt; e++) claimedEdges.Add(_roadAStarEdgesScratch[e]);
+                    _groundRailRouteTable.SampleRoutePose(routeIdx, baseProg, false, _roadGraph, null, out double ae, out double an, out _, out _);
+                    _convoyAnchorScratch.Add((ae, an));
+                }
                 ringVehicles += added;
                 spawnedCount += added;
                 routesCreated++;
@@ -653,6 +706,22 @@ public partial class Main : Node3D
         }
 
         return added;
+    }
+
+    private bool IsTooCloseToExistingAnchor(double eastM, double northM, double minSeparationM)
+    {
+        double minSq = minSeparationM * minSeparationM;
+        for (int i = 0; i < _convoyAnchorScratch.Count; i++)
+        {
+            double de = _convoyAnchorScratch[i].EastM - eastM;
+            double dn = _convoyAnchorScratch[i].NorthM - northM;
+            if (de * de + dn * dn < minSq)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static int PickConvoySize(int routeOrdinal) => (routeOrdinal % 6) switch
