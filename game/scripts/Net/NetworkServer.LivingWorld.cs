@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using IronSkies.FlightModel.Ai;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Combat;
@@ -274,6 +275,18 @@ public sealed partial class NetworkServer
         }
     }
 
+    private WeatherCloudLineOfSight? _aiCloudSight;
+
+    /// <summary>Cloud sight of gunners and flak, from the server's weather at the current step.</summary>
+    private WeatherCloudLineOfSight AiCloudSight()
+    {
+        _aiCloudSight ??= new WeatherCloudLineOfSight((double east, double north, out double lat, out double lon) =>
+            WeatherPresetDiscovery.LocalToGeodetic(
+                GlobeOrigin ?? DefaultWeatherOrigin, east, north, out lat, out lon));
+        _aiCloudSight.SetWeather(_weather, _simStep / 240.0);
+        return _aiCloudSight;
+    }
+
     private void TickLivingWorldSync()
     {
         if (!_lwInitialized || _players.Count == 0 || _multiplayer is null)
@@ -345,8 +358,7 @@ public sealed partial class NetworkServer
         // Step authoritative AAA and replicate dirty Channel 2 states + Channel 3 fire events.
         if (_lwAaa is not null && playerCount > 0)
         {
-            var clear = new CloudLayerSpec(1500.0, 2200.0, 0.0);
-            _lwAaa.Step(dt, _lwAaaTargetScratch.AsSpan(0, playerCount), 35.0, in clear, in clear, in clear, false, Vec3.Zero);
+            _lwAaa.Step(dt, _lwAaaTargetScratch.AsSpan(0, playerCount), 35.0, AiCloudSight(), Vec3.Zero);
 
             int dmgCount = _lwAaa.DrainDamageEvents(_lwAaaDmgScratch);
             for (int i = 0; i < dmgCount; i++)

@@ -29,7 +29,7 @@ Iron Skies simulates deterministic, spatially varying European weather across th
 
 Built deterministically by `tools/build_monthly_weather_presets.py` from the committed 5-year Open-Meteo Copernicus ERA5 monthly climatology snapshot (`data/weather/era5_europe_monthly_climatology.json`, 16 European & North African stations, CC BY 4.0): **36 continental presets** (`3` synoptic patterns × `12` months, `12–16` blended regional cells each) tagged with `"scope": "continental"` and `"month": 1..12`.
 
-- **Theatre-aware Launcher filtering:** Selecting the 4,000 × 4,000 km **`europe-1944`** theatre in Single Player or Host Lobby enables the **Month** picker (`All Months` or `January`–`December`), the continental preset list, and the interactive Windy-style **Continental Weather Map** preview (`Radar / Rain`, `Clouds`, `Wind`, `Temp / 0°C` layers with live hover/click `RegionalWeatherMap.SampleAt` inspection). Smaller theatres (`normandy-1944`, `france-northwest-1944`) keep only the simplified uniform presets (`calm`, `breezy`, `gusty`, `stormy`) and hide the monthly picker and continental map.
+- **Launcher:** every theatre offers the **Month** picker (`All Months` or `January`–`December`), the regional weather maps and the interactive **Continental Weather Map** preview (`Radar / Rain`, `Clouds`, `Wind`, `Temp / 0°C` layers with live hover/click `RegionalWeatherMap.SampleAt` inspection). Theatres smaller than `europe-1944` list the uniform presets (`calm`, `breezy`, `gusty`, `stormy`) first; on **`europe-1944`** only the regional maps are listed.
 
 ---
 
@@ -67,7 +67,7 @@ A `.json` file can define either **a single preset** (with `"name"` at the JSON 
 | `summary` | `string` | `null` | Short description shown in the Launcher tooltip. |
 | `season` | `string` | `null` (`"summer"`) | Optional forest/foliage season: `"summer"`, `"autumn"`, or `"winter"`. Can be overridden on CLI via `--season`. |
 | `month` | `int` | `null` (`1..12`) | Optional calendar month (`1` = January … `12` = December) for monthly filtering on `europe-1944`. |
-| `scope` | `string` | `"local"` (v1) / `"any"` (v2) | Optional theatre scope: `"local"` (uniform small theatres), `"continental"` (`europe-1944` continental map), or `"any"`. |
+| `scope` | `string` | `"local"` (v1) / `"any"` (v2) | Optional scope: `"local"` (uniform preset, not listed on `europe-1944`), `"continental"` (regional map, listed in every theatre), or `"any"` (decided by whether the preset has regions). |
 | `surfaceWindSpeedMs` | `double` | `0.0` (`>= 0`) | Baseline wind speed at `10 m` AGL (m/s; `1 m/s = 3.6 km/h`). |
 | `surfaceWindDirectionDeg` | `double` | `0.0` | Meteorological **from** direction in degrees clockwise from true north (`0` = from N, `270` = from W). |
 | `shearExponent` | `double` | `0.142857` (`[0, 1]`) | Hellmann boundary-layer wind-shear exponent (`1/7` open terrain default). |

@@ -1216,6 +1216,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 // fire events are broadcast so clients draw the tracers. No gunner = no-op.
                 if (player.Gunner is { } gunner)
                 {
+                    gunner.SetCloudSight(AiCloudSight(), player.Sim.State.Position);
                     if (player.Globe is { } globe)
                         globe.StepGunner(gunner, player.Sim.State, 1.0 / 240.0);
                     else

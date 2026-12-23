@@ -19,8 +19,8 @@ in a thunderstorm and ice above the freezing level. Player, AI and flak follow t
 
 - `DrydenTurbulence` uses one strength value from height above ground. It ignores cloud.
 - Vertical air motion does not exist. There is no icing in the code.
-- AI sight in single-player uses average cloud layers (`CloudSlabLineOfSight`); the learned AI uses the
-  same perception. Flak code supports layers but gets empty ones (fixed in spec 0082 step 2).
+- Fighters, gunners and flak use average cloud layers through `WeatherCloudLineOfSight` (spec 0082
+  step 2). Wingmen have no perception model: they hold fire at a target behind cloud but still follow it.
 - The replay format is at version 6. `calm` must stay bit-identical.
 
 ## Requirements and constraints
@@ -59,7 +59,7 @@ in a thunderstorm and ice above the freezing level. Player, AI and flak follow t
    B-17G.
 5. [ ] De-icing data for the whole fleet with sources; cockpit controls and AI use of them.
 6. [ ] Frozen airspeed probe, windscreen ice (visual part with spec 0086), carburettor ice.
-7. [ ] AI sight, search after losing sight, and flak from the shared field; server and single-player
+7. [ ] AI sight including wingmen, search after losing sight, and flak from the shared field; server and single-player
    the same.
 8. [ ] Bomber and fighter AI avoid storm cells and use cloud cover when damaged; formations open up in
    cloud.
