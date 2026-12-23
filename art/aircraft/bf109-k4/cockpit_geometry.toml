@@ -3,14 +3,15 @@ aircraft = "bf109-k4"
 [exterior]
 # Rebuilt LOD0 splits the windscreen (Canopy) from the Erla sliding hood glass/frame.
 canopy_objects = ["Canopy", "CanopyHoodGlass"]
-hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame"]
+hull_objects = ["FuselageFront", "FuselageCenter", "FuselageRear", "Canopy", "CanopyHoodGlass", "CanopyHoodFrame", "WindscreenFrame"]
 
 [glazing]
 objects = ["HoodPane", "QuarterPanes", "ArmourPane"]
-mount_pairs = [["HoodPane", "ArmourPane"], ["QuarterPanes", "ArmourPane"], ["HoodPane", "QuarterPanes"]]
+# QuarterPanes carries both quarter-lights and the roof panel, which joins the armour glass to the hood.
+mount_pairs = [["QuarterPanes", "ArmourPane"], ["HoodPane", "QuarterPanes"]]
 
 [frames]
-objects = ["Straight Erla bow*", "Erla sill rail*", "Windscreen armour channel*", "Windscreen quarter base*", "Roof seam*", "Bow seal*", "Starboard hinge bearing*"]
+objects = ["Straight Erla bow*", "Erla sill rail*", "Windscreen armour channel*", "Windscreen quarter base*", "Windscreen roof rail*", "Erla roof rail*", "Bow seal*", "Starboard hinge bearing*"]
 materials = ["*Frame*"]
 excluded_objects = ["CabinShadow*"]
 

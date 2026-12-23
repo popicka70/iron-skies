@@ -120,6 +120,42 @@ EXTERIOR_THRUST_Z = 0.060
 FUSELAGE_CUT_FRONT_Y = 0.690
 FUSELAGE_CUT_REAR_Y = -0.660
 
+# Fixed windscreen, measured on docs/art/reference/bf109-k4 (side view, 405 px/m): glass foot on
+# the cowl edge, glass top 0.15 m and foot 0.34 m ahead of the bow, rake 40 deg from vertical.
+# A glazed roof panel joins the glass top to the bow; the quarter-light has ONE straight lower
+# rail from the pillar foot to the bow foot, with sheet metal below it. (y, z) and half-widths.
+WINDSCREEN_BOW_Y = 0.330
+WINDSCREEN_FOOT = (0.195, 0.648, 0.625)
+WINDSCREEN_TOP = (0.168, 0.485, 0.820)
+WINDSCREEN_ROOF_RAIL_X = 0.180
+# Starboard edge of the fuselage opening behind the hood, foot to crown (measured on FuselageCenter).
+# The rear fairing closes the hood's rear bow onto this edge, outside and inside.
+REAR_FAIRING_EDGE = (
+    (0.322, -0.452, 0.440), (0.299, -0.459, 0.516), (0.278, -0.499, 0.568), (0.258, -0.539, 0.620),
+    (0.236, -0.574, 0.666), (0.212, -0.604, 0.705), (0.185, -0.633, 0.745), (0.157, -0.654, 0.777),
+    (0.146, -0.660, 0.787), (0.128, -0.668, 0.803), (0.097, -0.668, 0.824), (0.065, -0.668, 0.839),
+    (0.033, -0.668, 0.848), (0.0, -0.668, 0.854),
+)
+
+
+def rear_fairing_ring(count: int, inset: float, tuck: float) -> list[tuple[float, float, float]]:
+    """Opening edge as `count` points, starboard foot over the crown to port, set `inset` inside the skin."""
+    half = [Vector(p) for p in REAR_FAIRING_EDGE]
+    pts = half + [Vector((-p.x, p.y, p.z)) for p in reversed(half[:-1])]
+    cum = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        cum.append(cum[-1] + (b - a).length)
+    ring, i = [], 0
+    for k in range(count):
+        d = cum[-1] * k / (count - 1)
+        while i < len(pts) - 2 and cum[i + 1] < d:
+            i += 1
+        q = pts[i].lerp(pts[i + 1], min(1.0, (d - cum[i]) / (cum[i + 1] - cum[i])))
+        out = Vector((q.x, 0.0, q.z - 0.44))
+        q -= out.normalized() * inset
+        ring.append((q.x, q.y - tuck, q.z))
+    return ring
+
 # Static runway wheel contacts matching game/assets/aircraft/bf109-k4/aircraft.json:
 #   main: (1.00 fwd, +-1.20, -1.500 bottom) with R=0.330 m -> center Z=-1.170 m
 #   tail: (-4.00 aft, 0.0, -0.350 bottom) with R=0.130 m -> center Z=-0.220 m
@@ -234,7 +270,7 @@ def canopy_profile(y):
     _ensure_legacy_bp()
     s = _LEGACY_BP.s(y)
     # Authentic tight Bf 109 K-4 Erla-Haube crown height (~130 mm above eye Z=0.72), flush with rear spine 0.854 m.
-    t_c = max(0.0, min(1.0, (y - (-0.470)) / (0.415 - (-0.470))))
+    t_c = max(0.0, min(1.0, (y - (-0.470)) / (WINDSCREEN_BOW_Y - (-0.470))))
     top = max(0.854 * (1.0 - t_c) + 0.834 * t_c + 0.028 * t_c * (1.0 - t_c), FUSELAGE_TOP(y) + 0.02)
     f = max(0.0, min(1.0, (s - WINDSCREEN_S) / 0.35))
     width = 0.24 + 0.12 * math.sin(0.5 * math.pi * f)
@@ -510,6 +546,25 @@ def prepare_k4_fuselage(
     """Clip the shorter F-2 dorsal fin and carve the K-4 retractable tailwheel bay."""
     bm = bmesh.new()
     bm.from_mesh(fuse_raw.data)
+    bm.faces.ensure_lookup_table()
+
+    # 0. Drop the donor's cockpit tub, bulkheads and sill lip. They sit 3-6 cm inside the skin,
+    # wound inside out, and would cover the authored cockpit walls (AircraftVisual.HullLiner.cs
+    # draws hull back faces). A face is internal when the skin lies outboard of it.
+    skin = BVHTree.FromBMesh(bm)
+    inner = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if not -0.66 < c.y < 0.668 or c.z < -0.12:
+            continue
+        side = Vector((1.0 if c.x >= 0.0 else -1.0, 0.0, 0.0))
+        hit, _, _, _ = skin.ray_cast(c + side * 0.004, side, 0.5)
+        lip = 0.40 < c.z < 0.45 and abs(c.x) < 0.325 and -0.45 < c.y < 0.655
+        # Donor deck sloping up behind the seat: the skin only starts aft of it, so the ray misses.
+        deck = -0.66 < c.y < -0.36 and c.z > 0.38 and abs(f.normal.y) > 0.35
+        if hit is not None or lip or deck:
+            inner.append(f)
+    bmesh.ops.delete(bm, geom=inner, context="FACES")
     bm.faces.ensure_lookup_table()
 
     # 1. Clip F-2 dorsal fin above the tailcone spine behind Y = -3.72
@@ -1077,6 +1132,14 @@ def build_propeller_and_spinner(
 # ---------------------------------------------------------------------------
 
 
+def _sheet(name, upper, lower, exterior, mat):
+    """Open sheet-metal strip between two polylines of equal length."""
+    n = len(upper)
+    verts = [*upper, *lower]
+    faces = [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]
+    return mesh_object(name, verts, faces, exterior, mat, smooth=True, split_angle_deg=40.0)
+
+
 def build_erla_canopy(
     fuse_front: bpy.types.Object,
     mats: dict[str, bpy.types.Material],
@@ -1085,7 +1148,7 @@ def build_erla_canopy(
     """Build split clear Erla-Haube canopy aligned strictly to bf109-k4_cockpit.glb."""
     count = 49
     # Steeper, compact K-4 Erla-Haube aligned cleanly to eye (0, -0.05, 0.72) & rear spine (0.854 m)
-    fore_y = 0.415
+    fore_y = WINDSCREEN_BOW_Y
     rear_y = _y(CANOPY_REAR_S)
     ys_hood = [fore_y + (rear_y - fore_y) * i / 8.0 for i in range(9)]
 
@@ -1094,32 +1157,34 @@ def build_erla_canopy(
         base = min(FUSELAGE_TOP(y), 0.485) - 0.03
         return canopy_ring(y, width, top, base=base, count=count)
 
-    # 1. Fixed Windscreen (`Canopy`): wide raked armoured pane (~50 deg) + raised quarter-lights + deck seal
+    # 1. Fixed windscreen (`Canopy`): flat armoured pane, glazed roof panel, one quarter-light per side
     fore_ring = _section(fore_y)
-    w_foot = min(fore_ring, key=lambda p: abs(p[0] - (-0.168)))
-    e_foot = min(fore_ring, key=lambda p: abs(p[0] - (+0.168)))
-
-    # Lower foot seated onto FuselageFront cowl arch (Z = 0.625 at Y = 0.645 -> ~50 deg rake to Z = 0.820)
-    cowl_z_foot = 0.625
-    c_bl = (-0.195, 0.645, cowl_z_foot)
-    c_br = (0.195, 0.645, cowl_z_foot)
-    c_tr = e_foot
-    c_tl = w_foot
+    half = count // 2
+    rail_i = min(range(half), key=lambda i: abs(fore_ring[i][0] - WINDSCREEN_ROOF_RAIL_X))
+    fx, fy, fz = WINDSCREEN_FOOT
+    tx, ty, tz = WINDSCREEN_TOP
+    c_bl, c_br = (-fx, fy, fz), (fx, fy, fz)
+    c_tl, c_tr = (-tx, ty, tz), (tx, ty, tz)
 
     wind_verts = [c_bl, c_br, c_tr, c_tl]
     wind_faces = [(0, 1, 2, 3)]
+    roof_arc = fore_ring[rail_i:count - rail_i]
+    n_arc = len(roof_arc)
+    base_idx = len(wind_verts)
+    wind_verts.extend((tx * (1.0 - 2.0 * i / (n_arc - 1)), ty, tz) for i in range(n_arc))
+    wind_verts.extend(roof_arc)
+    wind_faces.extend(
+        (base_idx + i, base_idx + n_arc + i, base_idx + n_arc + i + 1, base_idx + i + 1) for i in range(n_arc - 1)
+    )
     for side in (-1, 1):
         foot = c_br if side > 0 else c_bl
         shoulder = c_tr if side > 0 else c_tl
-        sill = fore_ring[0] if side > 0 else fore_ring[-1]
-        sill_fwd = (side * 0.348, 0.645, 0.485)
-        outer = fore_ring[2] if side > 0 else fore_ring[-3]
+        bow_side = [fore_ring[i if side > 0 else count - 1 - i] for i in range(rail_i + 1)]
         base_idx = len(wind_verts)
-        wind_verts.extend([sill_fwd, sill, outer, shoulder, foot])
-        if side > 0:
-            wind_faces.extend([(base_idx, base_idx + 1, base_idx + 2, base_idx + 3), (base_idx, base_idx + 3, base_idx + 4)])
-        else:
-            wind_faces.extend([(base_idx, base_idx + 3, base_idx + 2, base_idx + 1), (base_idx, base_idx + 4, base_idx + 3)])
+        wind_verts.extend([foot, shoulder, *bow_side])
+        fan = [(base_idx, base_idx + 2 + i, base_idx + 3 + i) for i in range(rail_i)]
+        fan.append((base_idx, base_idx + 2 + rail_i, base_idx + 1))
+        wind_faces.extend(fan)
 
     canopy_obj = mesh_object("Canopy", wind_verts, wind_faces, exterior, mats["glass"], smooth=False)
 
@@ -1128,35 +1193,46 @@ def build_erla_canopy(
     wf_corners = [c_bl, c_br, c_tr, c_tl]
     for i in range(4):
         wf_parts.append(cylinder_between(f"WindFrame_{i}", wf_corners[i], wf_corners[(i + 1) % 4], 0.014, exterior, mats["airframe"], vertices=10))
+    bvh_cowl = make_bvh([fuse_front, bpy.data.objects["FuselageCenter"]])
+
+    def _cowl_z(x: float) -> float:
+        hit, _, _, _ = bvh_cowl.ray_cast(Vector((x, 0.690, 1.2)), Vector((0.0, 0.0, -1.0)), 1.2)
+        return hit.z if hit is not None else 0.42
+
+    wf_parts.append(clean_tube("WindRearBow", [(x, y + 0.016, z) for x, y, z in fore_ring], 0.013, exterior, mats["airframe"], resolution=1))
+    # Pane foot to cowl skirt, then sheet metal under each quarter-light rail down to the cowl edge and sill
+    skirt_x = [fx * (1.0 - 2.0 * i / 12.0) for i in range(13)]
+    wf_parts.append(_sheet(
+        "WindCowlSkirt",
+        [(x, fy, fz - 0.004) for x in skirt_x],
+        [(x, 0.690, min(_cowl_z(x) - 0.004, fz)) for x in skirt_x],
+        exterior, mats["airframe"],
+    ))
     for side in (-1, 1):
         sill = fore_ring[0] if side > 0 else fore_ring[-1]
-        sill_fwd = (side * 0.348, 0.645, 0.485)
         foot = c_br if side > 0 else c_bl
         shoulder = c_tr if side > 0 else c_tl
-        wf_parts.append(cylinder_between(f"WindQuarterFoot_{side:+.0f}", foot, sill_fwd, 0.014, exterior, mats["airframe"], vertices=10))
-        wf_parts.append(cylinder_between(f"WindQuarterSill_{side:+.0f}", sill_fwd, sill, 0.015, exterior, mats["airframe"], vertices=10))
-        wf_parts.append(cylinder_between(f"WindQuarterPost_{side:+.0f}", sill, shoulder, 0.013, exterior, mats["airframe"], vertices=10))
-        # Cowl shoulder & sill sealing skirts tucked into FuselageFront/FuselageCenter
-        rear_sill = _section(rear_y)[0 if side > 0 else -1]
-        wf_parts.append(loft(
-            f"WindCowlSkirt_{side:+.0f}",
-            [
-                [(0.0, 0.645, 0.640), foot, sill_fwd],
-                [(0.0, 0.692, 0.630), (foot[0] * 0.96, 0.692, 0.575), (sill_fwd[0] * 0.98, 0.692, 0.432)],
-            ],
-            exterior, mats["airframe"], cap_start=True, cap_end=True,
-        ))
-        wf_parts.append(cylinder_between(f"WindSillSkirt_{side:+.0f}", (side * 0.352, 0.645, 0.436), (sill[0], sill[1], 0.438), 0.014, exterior, mats["airframe"], vertices=10))
-        wf_parts.append(cylinder_between(f"HoodSillSkirt_{side:+.0f}", (sill[0], sill[1], 0.438), (rear_sill[0], rear_sill[1], 0.455), 0.016, exterior, mats["airframe"], vertices=10))
+        rail_end = fore_ring[rail_i if side > 0 else count - 1 - rail_i]
+        wf_parts.append(cylinder_between(f"WindQuarterRail_{side:+.0f}", foot, sill, 0.014, exterior, mats["airframe"], vertices=10))
+        wf_parts.append(cylinder_between(f"WindRoofRail_{side:+.0f}", shoulder, rail_end, 0.012, exterior, mats["airframe"], vertices=10))
+        upper, lower = [], []
+        for i in range(13):
+            t = i / 12.0
+            upper.append(tuple(Vector(foot).lerp(Vector(sill), t)))
+            if i <= 6:
+                x = fx + (0.330 - fx) * i / 6.0
+                lower.append((side * x, 0.690, _cowl_z(x) - 0.004))
+            else:
+                lower.append((side * 0.334, 0.690 + (sill[1] - 0.690) * (i - 6) / 6.0, 0.424))
+        wf_parts.append(_sheet(f"WindQuarterFairing_{side:+.0f}", upper, lower, exterior, mats["airframe"]))
+        skirt = [(ring[0 if side > 0 else -1][0], yy, 0.440 + 0.015 * k / 8.0)
+                 for k, (yy, ring) in enumerate(zip(ys_hood, map(_section, ys_hood)))]
+        wf_parts.append(clean_tube(f"HoodSillSkirt_{side:+.0f}", skirt, 0.016, exterior, mats["airframe"], resolution=1))
 
-    # Metal rear fairing behind Erla hood (Y in [-0.675, -0.470]) flush onto FuselageRear spine (Z=0.854)
+    # Metal rear fairing: hood rear bow to the edge of the fuselage opening, lapped 12 mm under the skin
     rear_ring = _section(rear_y)
     wf_parts.append(clean_tube("CanopyRearArch", rear_ring, 0.014, exterior, mats["airframe"], resolution=1))
-    rear_deck_start = [(x, -0.470, z if z > 0.48 else 0.445) for x, _, z in rear_ring]
-    rear_deck_mid = [(x * 0.96, -0.572, min(z, 0.854) if z > 0.50 else 0.485) for x, _, z in rear_ring]
-    rear_deck_end = [(x * 0.90, -0.675, min(z, 0.854) if z > 0.54 else 0.535) for x, _, z in rear_ring]
-    deck_loft = loft("CanopyRearDeck", [rear_deck_start, rear_deck_mid, rear_deck_end], exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=36.0)
-    wf_parts.append(deck_loft)
+    wf_parts.append(_sheet("CanopyRearDeck", rear_ring, rear_fairing_ring(count, 0.002, 0.012), exterior, mats["airframe"]))
 
     wind_frame_mesh = join_meshes("WindscreenFrame", wf_parts, exterior)
     stamp_skin_tag(wind_frame_mesh, 4)
@@ -1189,6 +1265,8 @@ def build_erla_canopy(
         idx = 0 if side > 0 else -1
         pts = [r[idx] for r in hood_rings]
         hf_parts.append(clean_tube(f"ErlaSill_{side:+.0f}", pts, 0.014, exterior, mats["airframe"], resolution=1))
+        roof_idx = rail_i if side > 0 else count - 1 - rail_i
+        hf_parts.append(clean_tube(f"ErlaRoofRail_{side:+.0f}", [r[roof_idx] for r in hood_rings], 0.010, exterior, mats["airframe"], resolution=1))
     for hy in (-0.40, -0.15, 0.12):
         hx, _, hz = _section(hy)[0]
         hf_parts.append(cylinder_between(f"HoodHinge_{hy:+.2f}", (hx + 0.006, hy - 0.025, hz), (hx + 0.006, hy + 0.025, hz), 0.012, exterior, mats["airframe"], vertices=10))
@@ -1205,14 +1283,14 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
     """Exterior cockpit tub, seat, Revi 16B & panel visible through clear glazing (hidden in hero cockpit view)."""
     parts = [
         box("ExtCockpitFloor", (0.0, 0.0, -0.06), (0.58, 1.24, 0.04), exterior, mats["interior"]),
-        box("ExtCockpitWallL", (-0.31, 0.0, 0.19), (0.04, 1.24, 0.48), exterior, mats["interior"]),
-        box("ExtCockpitWallR", (0.31, 0.0, 0.19), (0.04, 1.24, 0.48), exterior, mats["interior"]),
+        box("ExtCockpitWallL", (-0.295, 0.08, 0.19), (0.03, 1.06, 0.48), exterior, mats["interior"]),
+        box("ExtCockpitWallR", (0.295, 0.08, 0.19), (0.03, 1.06, 0.48), exterior, mats["interior"]),
         box("ExtCockpitRear", (0.0, -0.58, 0.22), (0.58, 0.05, 0.52), exterior, mats["interior"]),
-        box("ExtCockpitFront", (0.0, 0.60, 0.24), (0.58, 0.05, 0.54), exterior, mats["interior"]),
-        box("ExtCoamingFront", (0.0, 0.58, 0.58), (0.52, 0.14, 0.06), exterior, mats["cockpit_dark"], rotation=(math.radians(-10.0), 0.0, 0.0)),
-        box("ExtCoamingL", (-0.295, 0.0, 0.43), (0.045, 1.20, 0.04), exterior, mats["leather"]),
-        box("ExtCoamingR", (0.295, 0.0, 0.43), (0.045, 1.20, 0.04), exterior, mats["leather"]),
-        box("ExtPanel", (0.0, 0.55, 0.41), (0.48, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
+        box("ExtCockpitFront", (0.0, 0.60, 0.19), (0.58, 0.05, 0.44), exterior, mats["interior"]),
+        box("ExtCoamingFront", (0.0, 0.58, 0.58), (0.38, 0.14, 0.06), exterior, mats["cockpit_dark"], rotation=(math.radians(-10.0), 0.0, 0.0)),
+        box("ExtCoamingL", (-0.290, 0.08, 0.42), (0.045, 1.04, 0.04), exterior, mats["leather"]),
+        box("ExtCoamingR", (0.290, 0.08, 0.42), (0.045, 1.04, 0.04), exterior, mats["leather"]),
+        box("ExtPanel", (0.0, 0.55, 0.41), (0.44, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
         box("ExtSeatPan", (0.0, -0.24, 0.09), (0.38, 0.34, 0.07), exterior, mats["interior"]),
         box("ExtSeatBack", (0.0, -0.40, 0.28), (0.38, 0.05, 0.36), exterior, mats["interior"], rotation=(math.radians(11.0), 0.0, 0.0)),
         box("ExtHeadrest", (0.0, -0.45, 0.60), (0.15, 0.05, 0.08), exterior, mats["leather"]),
@@ -1222,6 +1300,9 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
     ]
     for side in (-1.0, 1.0):
         parts.append(box(f"ExtHarness_{side:+.0f}", (side * 0.11, -0.29, 0.34), (0.042, 0.022, 0.34), exterior, mats["harness"], rotation=(math.radians(24.0), 0.0, 0.0)))
+    # Closes the view through the hood into the hollow rear fuselage
+    arch = [(x * 0.95, y - 0.012, 0.44 + (z - 0.44) * 0.97) for x, y, z in canopy_ring(-0.470, *canopy_profile(-0.470), 0.44)]
+    parts.append(mesh_object("ExtRearBulkhead", arch, [tuple(range(len(arch)))], exterior, mats["interior"], smooth=False))
     return join_meshes("CanopyFrameLegacy", parts, exterior)
 
 
@@ -1230,7 +1311,7 @@ def build_fallback_cockpit(cockpit: bpy.types.Collection, mats: dict[str, bpy.ty
     root = empty("CockpitInterior", (0.0, 0.0, 0.0), cockpit)
     parts = [
         box("FallbackFloor", (0.0, 0.0, -0.05), (0.58, 1.20, 0.04), cockpit, mats["interior"]),
-        box("FallbackPanel", (0.0, 0.58, 0.42), (0.50, 0.04, 0.36), cockpit, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
+        box("FallbackPanel", (0.0, 0.58, 0.40), (0.38, 0.04, 0.36), cockpit, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
         box("FallbackSeat", (0.0, -0.35, 0.22), (0.38, 0.34, 0.36), cockpit, mats["interior"]),
     ]
     static_mesh = join_meshes("CockpitStatic", parts, cockpit)

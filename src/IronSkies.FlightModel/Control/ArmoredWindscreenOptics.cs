@@ -199,7 +199,7 @@ public static class ArmoredWindscreenOptics
             // 2½ in armour glass behind a ¼ in Plexiglas plate (Tactical & Technical Trends No. 23, 1943).
             "bf109-f2" => new("bf109-f2", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 46.4, Integral, Medium),
             "bf109-g6" => new("bf109-g6", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 50.7, Integral, Medium),
-            "bf109-k4" => new("bf109-k4", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 36.0, Integral, Low),
+            "bf109-k4" => new("bf109-k4", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 39.9, Integral, Low),
             // 1½ in is the RAF/USAAF fighter standard; Spitfire figure unsourced (internal panel from Mk Vc).
             "hurricane-mk2b" => new("hurricane-mk2b", 1.5 * Inch, Glass, 0.0, 1.0, 43.6, Integral, Low),
             "spitfire-mk2a" => new("spitfire-mk2a", 1.5 * Inch, Glass, 0.0, 1.0, 61.2, Integral, Low),
