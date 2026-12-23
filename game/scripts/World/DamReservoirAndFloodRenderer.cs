@@ -27,9 +27,11 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
     {
         public required StructureStreamer.DamLandmarkInfo Info;
         public required DamConfig Config;
-        public required DamGeometry.Plan Plan;
-        public required ReservoirGrid Reservoir;
-        public required FloodChannel Channel;
+        public bool IsBuilt;
+        public bool BuildFailed;
+        public DamGeometry.Plan? Plan;
+        public ReservoirGrid? Reservoir;
+        public FloodChannel? Channel;
         public double WallEast;
         public double WallNorth;
         public double UpstreamEast;
@@ -87,6 +89,10 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
 
     internal int ActiveDamCount => _dams.Length;
 
+    private const double DamWaterQueryRadiusSqM = 25_000.0 * 25_000.0;
+    private double _lastEnsureEast = double.NaN;
+    private double _lastEnsureNorth = double.NaN;
+
     internal void Initialize(
         IReadOnlyList<StructureStreamer.DamLandmarkInfo> dams,
         ITerrainSource map,
@@ -96,6 +102,8 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
         _map = map;
         _destructionState = state;
         _elapsedSec = 0.0;
+        _lastEnsureEast = double.NaN;
+        _lastEnsureNorth = double.NaN;
 
         if (dams.Count == 0)
         {
@@ -120,57 +128,108 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
                 continue;
             }
 
-            var ringEN = new double[info.Ring.Length * 2];
-            for (int r = 0; r < info.Ring.Length; r++)
+            entries.Add(new DamEntry
             {
-                ringEN[r * 2] = info.Centre.X + info.Ring[r].X;
-                ringEN[r * 2 + 1] = info.Centre.Y + info.Ring[r].Y;
-            }
+                Info = info,
+                Config = cfg,
+                TimeSinceFloodRebuild = BreachRebuildIntervalSec,
+            });
+        }
 
-            DamGeometry.Plan plan = DamGeometry.Compute(
-                ringEN, map.HeightAt, info.Height, info.Style == "arch",
-                info.UpstreamDegrees, cfg.ReservoirWaterLevelM, cfg.CrestAltitudeM);
-            if (plan.Segments.Count == 0)
+        _dams = entries.ToArray();
+        GD.Print($"DamHydrologyRenderer: registered {_dams.Length} dam hydrology volume(s) (lazy).");
+    }
+
+    internal void EnsureNear(double eastM, double northM, double radiusM = 80_000.0)
+    {
+        if (_dams.Length == 0)
+        {
+            return;
+        }
+
+        if (!double.IsNaN(_lastEnsureEast))
+        {
+            double moveE = eastM - _lastEnsureEast;
+            double moveN = northM - _lastEnsureNorth;
+            if (moveE * moveE + moveN * moveN < 10_000.0 * 10_000.0)
+            {
+                return;
+            }
+        }
+
+        _lastEnsureEast = eastM;
+        _lastEnsureNorth = northM;
+        double rSq = radiusM * radiusM;
+        for (int i = 0; i < _dams.Length; i++)
+        {
+            DamEntry d = _dams[i];
+            if (d.IsBuilt || d.BuildFailed)
             {
                 continue;
             }
 
-            DamGeometry.Segment first = plan.Segments[0];
-            DamGeometry.Segment last = plan.Segments[^1];
-            double wallE = (first.StartEast + last.EndEast) * 0.5;
-            double wallN = (first.StartNorth + last.EndNorth) * 0.5;
-            double upE = plan.UpstreamEast;
-            double upN = plan.UpstreamNorth;
-            double dE = last.EndEast - first.StartEast;
-            double dN = last.EndNorth - first.StartNorth;
-            double wallLen = System.Math.Max(20.0, DeterministicMath.Sqrt(dE * dE + dN * dN));
-
-            var reservoir = ReservoirGrid.BuildContour(
-                cfg, map.HeightAt, wallE, wallN, upE, upN);
-            var channel = FloodChannel.TraceValley(
-                cfg, map.HeightAt, wallE, wallN, -upE, -upN);
-
-            var entry = new DamEntry
+            double de = d.Info.Centre.X - eastM;
+            double dn = d.Info.Centre.Y - northM;
+            if (de * de + dn * dn <= rSq)
             {
-                Info = info,
-                Config = cfg,
-                Plan = plan,
-                Reservoir = reservoir,
-                Channel = channel,
-                WallEast = wallE,
-                WallNorth = wallN,
-                UpstreamEast = upE,
-                UpstreamNorth = upN,
-                WallLengthM = wallLen,
-                TimeSinceFloodRebuild = BreachRebuildIntervalSec,
-            };
+                EnsureDamBuilt(d);
+            }
+        }
+    }
 
-            entry.ReservoirNode = BuildReservoirNode(entry);
-            entries.Add(entry);
+    private bool EnsureDamBuilt(DamEntry entry)
+    {
+        if (entry.IsBuilt)
+        {
+            return true;
         }
 
-        _dams = entries.ToArray();
-        GD.Print($"DamHydrologyRenderer: initialized {_dams.Length} dam hydrology volume(s).");
+        if (entry.BuildFailed || _map is null)
+        {
+            return false;
+        }
+
+        StructureStreamer.DamLandmarkInfo info = entry.Info;
+        DamConfig cfg = entry.Config;
+        var ringEN = new double[info.Ring.Length * 2];
+        for (int r = 0; r < info.Ring.Length; r++)
+        {
+            ringEN[r * 2] = info.Centre.X + info.Ring[r].X;
+            ringEN[r * 2 + 1] = info.Centre.Y + info.Ring[r].Y;
+        }
+
+        DamGeometry.Plan plan = DamGeometry.Compute(
+            ringEN, _map.HeightAt, info.Height, info.Style == "arch",
+            info.UpstreamDegrees, cfg.ReservoirWaterLevelM, cfg.CrestAltitudeM);
+        if (plan.Segments.Count == 0)
+        {
+            entry.BuildFailed = true;
+            return false;
+        }
+
+        DamGeometry.Segment first = plan.Segments[0];
+        DamGeometry.Segment last = plan.Segments[^1];
+        double wallE = (first.StartEast + last.EndEast) * 0.5;
+        double wallN = (first.StartNorth + last.EndNorth) * 0.5;
+        double upE = plan.UpstreamEast;
+        double upN = plan.UpstreamNorth;
+        double dE = last.EndEast - first.StartEast;
+        double dN = last.EndNorth - first.StartNorth;
+        double wallLen = System.Math.Max(20.0, DeterministicMath.Sqrt(dE * dE + dN * dN));
+
+        entry.Plan = plan;
+        entry.Reservoir = ReservoirGrid.BuildContour(
+            cfg, _map.HeightAt, wallE, wallN, upE, upN);
+        entry.Channel = FloodChannel.TraceValley(
+            cfg, _map.HeightAt, wallE, wallN, -upE, -upN);
+        entry.WallEast = wallE;
+        entry.WallNorth = wallN;
+        entry.UpstreamEast = upE;
+        entry.UpstreamNorth = upN;
+        entry.WallLengthM = wallLen;
+        entry.ReservoirNode = BuildReservoirNode(entry);
+        entry.IsBuilt = true;
+        return true;
     }
 
     internal FloodChannel? LookupFloodChannel(ulong damKey)
@@ -179,7 +238,7 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
         {
             if (_dams[i].Info.Key == damKey)
             {
-                return _dams[i].Channel;
+                return EnsureDamBuilt(_dams[i]) ? _dams[i].Channel : null;
             }
         }
 
@@ -194,6 +253,21 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
         for (int i = 0; i < _dams.Length; i++)
         {
             DamEntry d = _dams[i];
+            if (!d.IsBuilt)
+            {
+                if (d.BuildFailed)
+                {
+                    continue;
+                }
+
+                double de = d.Info.Centre.X - eastM;
+                double dn = d.Info.Centre.Y - northM;
+                if (de * de + dn * dn > DamWaterQueryRadiusSqM || !EnsureDamBuilt(d))
+                {
+                    continue;
+                }
+            }
+
             double drawdown = 0.0;
             double breach = 0.0;
             double age = 0.0;
@@ -203,7 +277,7 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
                 drawdown = dd;
             }
 
-            if (d.Reservoir.TryGetWaterLevel(eastM, northM, drawdown, out double resZ))
+            if (d.Reservoir!.TryGetWaterLevel(eastM, northM, drawdown, out double resZ))
             {
                 if (!found || resZ > best)
                 {
@@ -212,7 +286,7 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
                 found = true;
             }
 
-            if (breach > 0.01 && d.Channel.TryEvaluateAt(
+            if (breach > 0.01 && d.Channel!.TryEvaluateAt(
                 eastM, northM, breach, age, out double floodZ, out _, out _))
             {
                 if (!found || floodZ > best)
@@ -266,10 +340,15 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
                 continue;
             }
 
+            if (!EnsureDamBuilt(d))
+            {
+                continue;
+            }
+
             float breach = (float)breachD;
             float age = (float)ageD;
             float drawdown = (float)drawdownD;
-            float maxVisualDrop = (float)Math.Max(0.25, d.Reservoir.WaterLevelM - d.Reservoir.ValleyFloorM - 0.35);
+            float maxVisualDrop = (float)Math.Max(0.25, d.Reservoir!.WaterLevelM - d.Reservoir.ValleyFloorM - 0.35);
             float visualDrawdown = Math.Min(drawdown, maxVisualDrop);
             if (Mathf.Abs(visualDrawdown - d.LastDrawdownM) > 0.02f && d.ReservoirNode is not null)
             {
@@ -291,7 +370,7 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
 
     private MeshInstance3D BuildReservoirNode(DamEntry d)
     {
-        ReservoirGrid grid = d.Reservoir;
+        ReservoirGrid grid = d.Reservoir!;
         var verts = new List<Vector3>(grid.WetCellCount * 4);
         var normals = new List<Vector3>(grid.WetCellCount * 4);
         var uvs = new List<Vector2>(grid.WetCellCount * 4);
@@ -427,8 +506,8 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
         var uvs = new List<Vector2>(128);
         var indices = new List<int>(192);
 
-        double waterTop = d.Reservoir.WaterLevelM - drawdown;
-        int segCount = d.Plan.Segments.Count;
+        double waterTop = d.Reservoir!.WaterLevelM - drawdown;
+        int segCount = d.Plan!.Segments.Count;
         int bayCount = seg.SectionCount;
         const int arcSteps = 3;
         for (int i = 0; i < segCount; i++)
@@ -541,7 +620,7 @@ internal sealed partial class DamReservoirAndFloodRenderer : Node3D
             Globe?.Place(d.FloodNode, d.WallEast, d.WallNorth, exactMesh: true);
         }
 
-        IReadOnlyList<FloodCrossSection> secs = d.Channel.Sections;
+        IReadOnlyList<FloodCrossSection> secs = d.Channel!.Sections;
         if (secs.Count < 2 || age <= 0.01f || breach <= 0.01f)
         {
             return;

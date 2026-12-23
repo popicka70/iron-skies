@@ -1034,7 +1034,6 @@ public partial class Main : Node3D
         EnsureLivingWorldRoadAndRailSeeded(focusE, focusN);
         EnsureLivingWorldMaritimeSeeded(focusE, focusN);
         SeedLivingWorldAirTrafficAfterSpawn(focusE, focusN, playerStartedOnGround, playerAirfieldIndex);
-        WarmLivingWorldAirTrafficVisuals();
 
         if (_trafficDirector is not null)
         {

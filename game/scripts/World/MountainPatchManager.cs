@@ -60,6 +60,7 @@ public sealed class MountainPatchManager : ITerrainSource
     }
 
     private readonly ITerrainSource _base;
+    internal ITerrainSource BaseSource => _base;
     private readonly TiledDetailTerrain? _detail;
     private readonly MountainPatch[] _catalog;
     private readonly Dictionary<string, MountainPatch> _byId = new();

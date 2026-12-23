@@ -325,13 +325,14 @@ public sealed partial class StructureStreamer : Node3D
     private void BuildRoadsAndRails(NetMesh roads, StructureCell.Data data, NetworkPolishPlan polish,
         double originEast, double originNorth, double size, bool isBlock)
     {
+        ITerrainSource heightMap = HeightSourceFor(isBlock ? Kind.Block : Kind.Cell);
         var frame = new StructureNetwork.Frame(
             originEast, originNorth, originEast + size * 0.5, originNorth + size * 0.5);
         foreach (StructureCell.Line line in data.Lines)
         {
             if (!IsBridge(line) && !LineInClearZone(line, originEast, originNorth))
             {
-                StructureNetwork.AddLine(roads, roads, line, frame, _map, isBlock);
+                StructureNetwork.AddLine(roads, roads, line, frame, heightMap, isBlock);
             }
         }
 
@@ -339,7 +340,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             if (!Airfield.IsInClearZone(cap.East, cap.North))
             {
-                StructureNetwork.AddJunctionCap(roads, cap, frame, _map);
+                StructureNetwork.AddJunctionCap(roads, cap, frame, heightMap);
             }
         }
 
@@ -347,7 +348,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             if (!Airfield.IsInClearZone(crossing.CenterEast, crossing.CenterNorth))
             {
-                StructureNetwork.AddLevelCrossing(roads, crossing, frame, _map);
+                StructureNetwork.AddLevelCrossing(roads, crossing, frame, heightMap);
             }
         }
 
@@ -355,7 +356,7 @@ public sealed partial class StructureStreamer : Node3D
         {
             if (!EmbankmentInClearZone(run, polish.EmbankmentNodes))
             {
-                StructureNetwork.AddRailEmbankment(roads, run, polish.EmbankmentNodes, frame, _map, isBlock);
+                StructureNetwork.AddRailEmbankment(roads, run, polish.EmbankmentNodes, frame, heightMap, isBlock);
             }
         }
     }
@@ -433,6 +434,8 @@ public sealed partial class StructureStreamer : Node3D
         return samples;
     }
 
+    private static readonly object GodotFileReadLock = new();
+
     private static (byte[] Buffer, int Length, bool Pooled) ReadFileBytesPooled(string path)
     {
         string global = ProjectSettings.GlobalizePath(path);
@@ -465,8 +468,11 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        byte[] bytes = FileAccess.GetFileAsBytes(path);
-        return (bytes, bytes.Length, false);
+        lock (GodotFileReadLock)
+        {
+            byte[] bytes = FileAccess.GetFileAsBytes(path);
+            return (bytes, bytes.Length, false);
+        }
     }
 
 }

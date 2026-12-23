@@ -120,7 +120,7 @@ public sealed partial class StructureStreamer
         for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++)
         {
-            if (!_cellCatalog.TryGetEntries(Key(Kind.Cell, x, y),
+            if (!_cellCatalog.TryGetEntries(StructureObstacleField.MakeKey(x, y),
                     out ReadOnlySpan<CompactStructureCatalog.EntryRef> entries))
             {
                 continue;

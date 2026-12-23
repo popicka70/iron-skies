@@ -14,6 +14,7 @@ public sealed class CarvedTerrain : ITerrainSource, IWaterSurfaceProvider, IMapp
 
     private readonly ITerrainSource _base;
     private readonly RiverCarver _carver;
+    internal ITerrainSource UncarvedBase => _base;
     internal WaterwayData? Waterways => _carver.Waterways;
 
     public CarvedTerrain(ITerrainSource baseTerrain, RiverCarver carver)

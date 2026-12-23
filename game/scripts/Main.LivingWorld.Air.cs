@@ -15,6 +15,7 @@ public partial class Main : Node3D
 {
     private const double AirBubblePromoteRadiusM = WorldTrafficDirector.Tier0AirRadiusMeters;
     private const double AirBubbleDemoteRadiusM = WorldTrafficDirector.Tier0AirRadiusMeters + WorldTrafficDirector.HysteresisMeters;
+    private const double AirBubbleAsyncPrewarmRadiusM = 65_000.0;
     private const double AirBubbleCombatHoldSec = WorldTrafficDirector.MinDemotionCombatFreeSeconds;
     private const double AirBubbleSyncIntervalSec = 0.5;
     private const double AirReseedJumpMeters = 150_000.0;
@@ -57,6 +58,7 @@ public partial class Main : Node3D
     private readonly AirTrafficSlot[] _airTrafficSlots = new AirTrafficSlot[24];
     private readonly int[] _airCandPlanIndices = new int[AirTrafficPlanner.MaxPlans];
     private readonly double[] _airCandDistSq = new double[AirTrafficPlanner.MaxPlans];
+    private readonly List<string> _airAsyncPreloadPending = new(16);
     private bool _airSlotsInitialized;
     private bool _airTrafficSeeded;
     private double _airSeedFocusE;
@@ -140,9 +142,10 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// Prewarms regional air-traffic <see cref="AircraftVisual"/> meshes/materials and loads
-    /// their <see cref="AircraftDefinition"/>s before <c>CompactHeapForFlight()</c> so mid-flight
-    /// promotions pay zero GLB/merge stalls.
+    /// Prewarms nearby air-traffic <see cref="AircraftVisual"/> meshes/materials and loads
+    /// their <see cref="AircraftDefinition"/>s before <c>CompactHeapForFlight()</c> so initial
+    /// Tier-0 promotions pay zero GLB/merge stalls while distant regional archetypes defer to
+    /// async approach prewarming (ADR-0044 / Spec 0089 P1-1).
     /// </summary>
     internal void WarmLivingWorldAirTrafficVisuals()
     {
@@ -154,16 +157,64 @@ public partial class Main : Node3D
 
         if (_airTrafficPlanner.PlanCount > 0)
         {
-            var warmed = new HashSet<string>(StringComparer.Ordinal);
+            double promoteRadiusSq = AirBubblePromoteRadiusM * AirBubblePromoteRadiusM;
+            double asyncRadiusSq = AirBubbleAsyncPrewarmRadiusM * AirBubbleAsyncPrewarmRadiusM;
+            var immediateCandidates = new List<(double DistSq, string AircraftId)>(8);
+            var asyncIds = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < _airTrafficPlanner.PlanCount; i++)
             {
                 ref readonly AirTrafficPlanRecord plan = ref _airTrafficPlanner.GetPlanReadOnly(i);
-                if (AirTrafficPlanner.TryGetArchetype(plan.ArchetypeId, out AirTrafficArchetype arch)
-                    && warmed.Add(arch.AircraftId))
+                double dx = plan.EastM - _airSeedFocusE;
+                double dy = plan.NorthM - _airSeedFocusN;
+                double distSq = dx * dx + dy * dy;
+                if (distSq > asyncRadiusSq)
                 {
-                    _ = GetOrLoadAirTrafficDef(arch.AircraftId);
-                    AircraftVisual.Warm(arch.AircraftId);
+                    continue;
                 }
+
+                if (!AirTrafficPlanner.TryGetArchetype(plan.ArchetypeId, out AirTrafficArchetype arch))
+                {
+                    continue;
+                }
+
+                if (distSq <= promoteRadiusSq)
+                {
+                    immediateCandidates.Add((distSq, arch.AircraftId));
+                }
+                else
+                {
+                    asyncIds.Add(arch.AircraftId);
+                }
+            }
+
+            immediateCandidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+            var warmed = new HashSet<string>(StringComparer.Ordinal);
+            int immediateLimit = Math.Min(4, immediateCandidates.Count);
+            for (int i = 0; i < immediateLimit; i++)
+            {
+                string id = immediateCandidates[i].AircraftId;
+                if (warmed.Add(id))
+                {
+                    _ = GetOrLoadAirTrafficDef(id);
+                    AircraftVisual.Warm(id);
+                }
+            }
+
+            for (int i = immediateLimit; i < immediateCandidates.Count; i++)
+            {
+                asyncIds.Add(immediateCandidates[i].AircraftId);
+            }
+
+            foreach (string id in asyncIds)
+            {
+                if (AircraftVisual.IsWarmed(id) || _airAsyncPreloadPending.Contains(id))
+                {
+                    continue;
+                }
+
+                _ = GetOrLoadAirTrafficDef(id);
+                AircraftVisual.RequestAsyncPreload(id);
+                _airAsyncPreloadPending.Add(id);
             }
             return;
         }
@@ -173,6 +224,87 @@ public partial class Main : Node3D
             string id = CoreAirTrafficWarmupIds[i];
             _ = GetOrLoadAirTrafficDef(id);
             AircraftVisual.Warm(id);
+        }
+    }
+
+    private sealed class CoarseGeodeticGroundSurface(GeodeticTerrain geo) : IGroundSurface
+    {
+        public double HeightAt(double eastMeters, double northMeters) =>
+            geo.HeightAt(eastMeters, northMeters, GeodeticTerrain.Mid, includeInset30: false);
+    }
+
+    private IGroundSurface ResolveAirTrafficSeedGround()
+    {
+        ITerrainSource src = _heightmap;
+        while (true)
+        {
+            if (src is CarvedTerrain carved)
+            {
+                src = carved.UncarvedBase;
+                continue;
+            }
+
+            if (src is MountainPatchManager patches)
+            {
+                src = patches.BaseSource;
+                continue;
+            }
+
+            break;
+        }
+
+        return src is GeodeticTerrain geo ? new CoarseGeodeticGroundSurface(geo) : _ground;
+    }
+
+    private void StepLivingWorldAirAsyncPrewarm(double focusE, double focusN)
+    {
+        if (_noWarmup)
+        {
+            return;
+        }
+
+        // Complete at most one ready async preload per sync interval so warm-up never stacks in one frame.
+        for (int i = 0; i < _airAsyncPreloadPending.Count; i++)
+        {
+            string id = _airAsyncPreloadPending[i];
+            if (AircraftVisual.PollAsyncPreload(id))
+            {
+                _airAsyncPreloadPending.RemoveAt(i);
+                break;
+            }
+        }
+
+        double prewarmRSq = AirBubbleAsyncPrewarmRadiusM * AirBubbleAsyncPrewarmRadiusM;
+        int planCount = _airTrafficPlanner.PlanCount;
+        for (int i = 0; i < planCount; i++)
+        {
+            ref readonly AirTrafficPlanRecord plan = ref _airTrafficPlanner.GetPlanReadOnly(i);
+            if (plan.IsTier0Controlled)
+            {
+                continue;
+            }
+
+            double dx = plan.EastM - focusE;
+            double dy = plan.NorthM - focusN;
+            if (dx * dx + dy * dy > prewarmRSq)
+            {
+                continue;
+            }
+
+            if (!AirTrafficPlanner.TryGetArchetype(plan.ArchetypeId, out AirTrafficArchetype arch))
+            {
+                continue;
+            }
+
+            string id = arch.AircraftId;
+            if (AircraftVisual.IsWarmed(id) || _airAsyncPreloadPending.Contains(id))
+            {
+                continue;
+            }
+
+            _ = GetOrLoadAirTrafficDef(id);
+            AircraftVisual.RequestAsyncPreload(id);
+            _airAsyncPreloadPending.Add(id);
         }
     }
 
@@ -250,7 +382,7 @@ public partial class Main : Node3D
             airfields,
             spatialIndex,
             _lwCatalogs.Frontlines,
-            _ground,
+            ResolveAirTrafficSeedGround(),
             date,
             GameSettings.TrafficDensity,
             seed,
@@ -315,6 +447,7 @@ public partial class Main : Node3D
         if (_airBubbleSyncAccumSec >= AirBubbleSyncIntervalSec)
         {
             _airBubbleSyncAccumSec = 0.0;
+            StepLivingWorldAirAsyncPrewarm(focusEastM, focusNorthM);
             SyncLivingWorldAirBubble(focusEastM, focusNorthM, maxPromotionsPerCall: 1);
         }
     }

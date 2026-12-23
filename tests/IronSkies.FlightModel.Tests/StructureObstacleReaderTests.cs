@@ -133,4 +133,82 @@ public sealed class StructureObstacleReaderTests
         Assert.True(field.Intersects(new Vec3(500.0, 500.0, 30.0)));
         Assert.False(field.Intersects(new Vec3(500.0, 500.0, 75.0)));
     }
+
+    private sealed class CountingGround : IGroundSurface
+    {
+        public int Calls { get; private set; }
+        public double HeightAt(double east, double north)
+        {
+            Calls++;
+            return 0.0;
+        }
+        public Vec3 NormalAt(double east, double north) => new(0.0, 0.0, 1.0);
+        public double RollingResistanceAt(double east, double north) => 0.02;
+    }
+
+    [Fact]
+    public void FromPreloaded_FarFromOriginLandmark_IsLazyAndUsesAbsoluteRingBounds()
+    {
+        const string landmarksJson = """
+            {
+              "version": 1,
+              "landmarks": [
+                {
+                  "id": "far-east-tower",
+                  "kind": "tower",
+                  "style": "masonry",
+                  "height_m": 80.0,
+                  "centre": [1500000.0, -800000.0],
+                  "ring": [
+                    [1499990.0, -800010.0],
+                    [1500010.0, -800010.0],
+                    [1500010.0, -799990.0],
+                    [1499990.0, -799990.0]
+                  ]
+                }
+              ]
+            }
+            """;
+
+        var virtualFiles = new Dictionary<string, byte[]>(StringComparer.Ordinal)
+        {
+            ["res://assets/terrain/far-region/structures/landmarks.json"] =
+                Encoding.UTF8.GetBytes(landmarksJson),
+        };
+        var regions = new[]
+        {
+            new StructureObstacleField.PreloadedRegion
+            {
+                Id = "far-region",
+                Directory = "res://assets/terrain/far-region/structures",
+                CellSizeMeters = 2000.0,
+                Registry = new List<string> { "far-region" },
+            },
+        };
+
+        var ground = new CountingGround();
+        using StructureObstacleField? field = StructureObstacleField.FromPreloaded(
+            regions,
+            CompactStructureCatalog.Empty,
+            ground,
+            fileReader: path => virtualFiles.TryGetValue(path, out byte[]? bytes) ? bytes : null);
+
+        Assert.NotNull(field);
+        Assert.Equal(1, field!.LandmarkCount);
+        Assert.Equal(0, ground.Calls);
+
+        // Unrelated query near the origin must neither hit nor trigger ground sampling.
+        Assert.False(field.Intersects(new Vec3(0.0, 0.0, 30.0)));
+        Assert.Equal(0, ground.Calls);
+
+        // Query at the far landmark's absolute coordinates materializes and hits.
+        Assert.True(field.Intersects(new Vec3(1500000.0, -800000.0, 40.0)));
+        Assert.True(ground.Calls > 0);
+        Assert.False(field.Intersects(new Vec3(1500000.0, -800000.0, 95.0)));
+        Assert.True(field.SegmentHits(
+            new Vec3(1499950.0, -800000.0, 40.0),
+            new Vec3(1500050.0, -800000.0, 40.0),
+            out double hitT));
+        Assert.InRange(hitT, 0.2, 0.8);
+    }
 }

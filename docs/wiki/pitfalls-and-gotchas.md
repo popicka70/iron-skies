@@ -10,6 +10,7 @@ related_adrs:
   - "0009"
   - "0029"
   - "0030"
+  - "0044"
 related_specs:
   - "0004"
   - "0026"
@@ -17,6 +18,7 @@ related_specs:
   - "0060"
   - "0061"
   - "0072"
+  - "0089"
 ---
 
 # Operational Pitfalls & Gotchas
@@ -83,6 +85,8 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Ground-vehicle GLB loading & `--globe` frames (`GroundVehicleRenderer.ModelLoader.cs`, `GroundVehicleRenderer.cs`, `game/assets/vehicles/ground/`):** Mirrors `TrainRenderer` (`+X` forward, `+Y` up, `+Z` right, `Y = 0` tyre/track contact, `AlbedoColor.SrgbToLinear()` vertex colours, and `--globe` tangent frames via `Globe ?? origin.Globe`) across all 16 `ground_vehicles.json` archetypes, keeping 3D GLB silhouettes across all damage stages up to `Lod1DistanceM` (`2400 m`).
 - **Living-world per-frame pose interpolation (`Main.LivingWorld.cs`, `Main.LivingWorldShowcase*.cs`, `TrainConsistSim.cs`, `GroundVehicleSim.cs`, `MaritimeVesselSim.cs`):** Never throttle `TrainRenderer`, `GroundVehicleRenderer`, or `MaritimeVesselRenderer` transform sync behind the `20 Hz` bookkeeping accumulator or read raw `10 Hz` poses in showcase/tracking cameras — always interpolate every render frame via zero-alloc `GetInterpolatedCarPose`/`GetInterpolatedPose` using the fixed-step sub-tick/accum fraction (`Engine.GetPhysicsInterpolationFraction()` + `_livingWorldAccumSec`) so `10 Hz`/`30 Hz` sim steps render smoothly at native FPS with zero allocation.
 - **Load-time Tier-0 promotion & `MultiMesh` double-darkening (`WorldTrafficDirector.cs`, `Main.LivingWorld.cs`, `GroundVehicleRenderer.cs`):** `WorldTrafficDirector.Tick(tick, dt, players)` returns early when `dt <= 0.0`, so calling `Tick(..., 0.0, ...)` during spawn handoff promotes `0` Tier-0 actors and defers initial promotion into live play; always call `EvaluateTiersNow(tick, players)` before initial `SyncLivingWorld*Bubble(..., force: true)`. On instanced vehicle `MultiMesh` materials with `VertexColorUseAsAlbedo = true` and `MultiMesh.UseColors = true`, keep `StandardMaterial3D.AlbedoColor = Colors.White` so Godot does not multiply a dark base albedo by a dark `InstanceColor` into near-black specks from altitude.
+- **Continental `CarvedTerrain` / `WaterwayData` LRU thrash & `MountainPatchManager` unwrapping (`WaterMaskLoader.cs`, `StructureStreamer.ImmediatePrewarm.cs`, `RiverNetwork.cs`, `Main.LivingWorld.Air.cs`):** Sampling `CarvedTerrain.HeightAt` across millions of continental cells/vertices evicts the 64-tile `WaterwayData` LRU on every row (`20–26 s` startup stall); always unwrap **both** `CarvedTerrain` and `MountainPatchManager` in a loop to reach `GeodeticTerrain` (`Mid`/`Coarse`, `includeInset30: false`) for sea-discard masks, L2 blocks, rivers, and macro air seeding.
+- **`LandmarkDefinition.Ring` is absolute theatre-local metres & `StructureStreamer` `_zeroBytes` pre-alloc (`StructureObstacleField.Landmarks.cs`, `StructureStreamer.CommitAndPools.cs`):** `LandmarkDefinition.Ring` coordinates are already absolute (adding `CentreEast/CentreNorth` doubles far-from-origin coordinates and explodes spatial grids into `100M+` entries / `15 s`), and any immediate-spawn mesh upload fast path bypassing `QueueMeshUploads` must pre-allocate `_zeroBytes`/`_zeroVertexBytes`/`_zeroAttributeBytes` + slice pool buffers in `InitSurfaceLayout()` before `CompactHeapForFlight()`, or the first streamed cell in flight triggers a `1.92 MiB` LOH allocation failing `--only alloc`.
 
 ## Key Entry Points
 
