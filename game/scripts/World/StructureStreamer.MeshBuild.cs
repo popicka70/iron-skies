@@ -132,7 +132,7 @@ public sealed partial class StructureStreamer : Node3D
         while (job.MeshIndex < data.Meshes.Length)
         {
             bool meshInWater = job.Decoded.MeshInWater is { } mw && mw[job.MeshIndex];
-            AddBakedMesh(job, data.Meshes[job.MeshIndex], request.Kind, originEast,
+            AddBakedMesh(job, data.Records.Length + job.MeshIndex, data.Meshes[job.MeshIndex], request.Kind, originEast,
                 originNorth, centreEast, centreNorth, meshInWater);
             job.MeshIndex++;
             if (Elapsed(start) >= budgetMilliseconds)
@@ -379,16 +379,22 @@ public sealed partial class StructureStreamer : Node3D
             originEast, originNorth, centreEast, centreNorth, eaveTopY, colour, scorchF);
     }
 
-    private void AddBakedMesh(Job job, StructureCell.Mesh mesh, Kind kind, double originEast,
+    private void AddBakedMesh(Job job, int furnitureParentKey, StructureCell.Mesh mesh, Kind kind, double originEast,
         double originNorth, double centreEast, double centreNorth, bool inWater = false)
     {
         if (inWater)
         {
+            if (kind == Kind.Cell)
+                WriteFurnitureForRecord(job, furnitureParentKey, skipRecord: true,
+                    originEast, originNorth, centreEast, centreNorth, 0.0f, Colors.Black, 0.0f);
             return;
         }
         int points = mesh.Points.Length / 2;
         if (points < 3 || mesh.Triangles.Length < 3)
         {
+            if (kind == Kind.Cell)
+                WriteFurnitureForRecord(job, furnitureParentKey, skipRecord: true,
+                    originEast, originNorth, centreEast, centreNorth, 0.0f, Colors.Black, 0.0f);
             return;
         }
 
@@ -402,6 +408,9 @@ public sealed partial class StructureStreamer : Node3D
         if (Airfield.IsInClearZone(originEast + sumE / points, originNorth + sumN / points,
                 AirfieldMargin))
         {
+            if (kind == Kind.Cell)
+                WriteFurnitureForRecord(job, furnitureParentKey, skipRecord: true,
+                    originEast, originNorth, centreEast, centreNorth, 0.0f, Colors.Black, 0.0f);
             return;
         }
 
@@ -409,6 +418,9 @@ public sealed partial class StructureStreamer : Node3D
         int outer = mesh.RingSizes.Length > 0 ? mesh.RingSizes[0] : points;
         if (outer >= 3 && Precincts.ContainsFootprintCentre(mesh.Points, outer, originEast, originNorth))
         {
+            if (kind == Kind.Cell)
+                WriteFurnitureForRecord(job, furnitureParentKey, skipRecord: true,
+                    originEast, originNorth, centreEast, centreNorth, 0.0f, Colors.Black, 0.0f);
             return;
         }
 
@@ -469,6 +481,9 @@ public sealed partial class StructureStreamer : Node3D
                 scorchF = StructureDestructionMapping.ScorchFactor(initFlags);
                 if (initFlags.Stage >= DamageStage.Gutted)
                 {
+                    if (kind == Kind.Cell)
+                        WriteFurnitureForRecord(job, furnitureParentKey, skipRecord: true,
+                            originEast, originNorth, centreEast, centreNorth, topY, colour, 0.0f);
                     int extIdx = job.ExtrudedSlices!.Count;
                     job.ExtrudedSlices.Add(new ResidentExtrudedSlice(
                         canonicalId, 0, 0, 0, subSector, mesh.Archetype,
@@ -595,6 +610,8 @@ public sealed partial class StructureStreamer : Node3D
         // flat triangulation for far 8 km L2 merged blocks.
         if (kind == Kind.Cell && _extrudedRoofScratch.Count >= 3)
         {
+            WriteFurnitureForRecord(job, furnitureParentKey, skipRecord: false,
+                originEast, originNorth, centreEast, centreNorth, topY, colour, scorchF);
             for (int i = 0; i < _extrudedRoofScratch.Count; i++)
             {
                 ExtrudedRoofBuilder.RoofVertex rv = _extrudedRoofScratch[i];

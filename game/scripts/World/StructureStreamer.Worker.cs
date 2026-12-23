@@ -223,11 +223,11 @@ public sealed partial class StructureStreamer : Node3D
                 }
             }
 
-            if (request.Kind == Kind.Cell && data.Records.Length > 0)
+            if (request.Kind == Kind.Cell && (data.Records.Length > 0 || data.Meshes.Length > 0))
             {
                 PaletteSet cellPalette = PaletteOf(request);
                 PlanCellNearDetailOnWorker(
-                    data, cellPalette, recordInWater,
+                    data, cellPalette, recordInWater, meshInWater,
                     out clusterInfo, out furniture, out int[]? furnCounts);
                 if (furnCounts is not null)
                 {

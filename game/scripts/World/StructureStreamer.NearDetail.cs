@@ -129,12 +129,14 @@ public sealed partial class StructureStreamer : Node3D
         StructureCell.Data data,
         PaletteSet palette,
         bool[]? recordInWater,
+        bool[]? meshInWater,
         out RecordClusterInfo[]? clusterInfo,
         out List<RoofFurniturePlacement>? furniture,
         out int[]? furnitureCounts)
     {
         int n = data.Records.Length;
-        if (n == 0)
+        int m = data.Meshes.Length;
+        if (n == 0 && m == 0)
         {
             clusterInfo = null;
             furniture = null;
@@ -142,12 +144,19 @@ public sealed partial class StructureStreamer : Node3D
             return;
         }
 
-        clusterInfo = ArrayPool<RecordClusterInfo>.Shared.Rent(n);
-        t_clusterWorkspace ??= new TerraceClusterWorkspace();
         BuildingKitProfile kit = palette.Kit;
-        TerraceClusterer.Analyze(data.Records, in kit, t_clusterWorkspace, clusterInfo.AsSpan(0, n));
+        if (n > 0)
+        {
+            clusterInfo = ArrayPool<RecordClusterInfo>.Shared.Rent(n);
+            t_clusterWorkspace ??= new TerraceClusterWorkspace();
+            TerraceClusterer.Analyze(data.Records, in kit, t_clusterWorkspace, clusterInfo.AsSpan(0, n));
+        }
+        else
+        {
+            clusterInfo = null;
+        }
 
-        furniture = new List<RoofFurniturePlacement>(Math.Min(n * 2, 16_384));
+        furniture = new List<RoofFurniturePlacement>(Math.Min(n * 2 + m, 16_384));
         furnitureCounts = new int[BuildingRoofFurniturePlanner.KindCount];
         for (int i = 0; i < n; i++)
         {
@@ -157,7 +166,22 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             int before = furniture.Count;
-            BuildingRoofFurniturePlanner.PlanForRecord(i, in data.Records[i], in clusterInfo[i], in kit, furniture);
+            BuildingRoofFurniturePlanner.PlanForRecord(i, in data.Records[i], in clusterInfo![i], in kit, furniture);
+            for (int f = before; f < furniture.Count; f++)
+            {
+                furnitureCounts[(int)furniture[f].Kind]++;
+            }
+        }
+
+        for (int mi = 0; mi < m; mi++)
+        {
+            if (meshInWater is not null && meshInWater[mi])
+            {
+                continue;
+            }
+
+            int before = furniture.Count;
+            BuildingRoofFurniturePlanner.PlanForExtrudedMesh(n + mi, data.Meshes[mi], in kit, furniture);
             for (int f = before; f < furniture.Count; f++)
             {
                 furnitureCounts[(int)furniture[f].Kind]++;

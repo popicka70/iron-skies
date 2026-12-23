@@ -185,5 +185,13 @@ public sealed class BuildingDetailTests
         Assert.True(flat.TriangleCount >= 10);
         Assert.Contains(tris, v => !v.IsRoofSurface && v.Y > 9.3f); // parapet coping above eave
         Assert.Contains(tris, v => v.IsRoofSurface && v.Y <= 9.2f); // recessed flat deck
+
+        // Flat extruded industrial mesh should get OBB-aligned skylight monitors; courtyard hole mesh should not.
+        var monitors = new List<RoofFurniturePlacement>();
+        BuildingRoofFurniturePlanner.PlanForExtrudedMesh(10, industrial, in kit, monitors);
+        Assert.Contains(monitors, m => m.Kind == RoofFurnitureKind.RoofMonitor && m.IsExtruded);
+        monitors.Clear();
+        BuildingRoofFurniturePlanner.PlanForExtrudedMesh(11, courtyard, in kit, monitors);
+        Assert.Empty(monitors);
     }
 }

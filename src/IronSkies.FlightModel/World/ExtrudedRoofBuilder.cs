@@ -131,10 +131,10 @@ public static class ExtrudedRoofBuilder
         if (wantPitched)
         {
             // Hydraulic half-width = Area / Perimeter (for a 12 m thick courtyard ring, Area/Perim ~= 6 m).
-            float wingHalfWidth = (float)System.Math.Clamp(totalArea / System.Math.Max(totalPerim, 1.0), 1.6, 5.2);
-            float insetDist = System.Math.Clamp(wingHalfWidth * 0.78f, 1.35f, 4.4f);
-            float pitchTan = mesh.Roof == StructureCell.Roof.Mansard ? 0.68f : 0.58f;
-            float roofH = System.Math.Clamp(insetDist * pitchTan, 1.15f, 4.6f);
+            float wingHalfWidth = (float)System.Math.Clamp(totalArea / System.Math.Max(totalPerim, 1.0), 1.6, 5.8);
+            float insetDist = System.Math.Clamp(wingHalfWidth * 0.84f, 1.35f, 5.0f);
+            float pitchTan = mesh.Roof == StructureCell.Roof.Mansard ? 0.68f : 0.60f;
+            float roofH = System.Math.Clamp(insetDist * pitchTan, 1.15f, 4.8f);
 
             if (TryBuildInsetPitchedRoof(
                     mesh, originEast, originNorth, centreEast, centreNorth,

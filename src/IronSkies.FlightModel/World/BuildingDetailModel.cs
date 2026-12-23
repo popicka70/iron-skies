@@ -413,6 +413,114 @@ public static class BuildingRoofFurniturePlanner
         }
     }
 
+    public static void PlanForExtrudedMesh(
+        int meshIndex,
+        StructureCell.Mesh mesh,
+        in BuildingKitProfile kit,
+        List<RoofFurniturePlacement> output)
+    {
+        if (mesh.Points.Length < 6 || mesh.RingSizes.Length == 0 || mesh.Eave < 3.0f)
+        {
+            return;
+        }
+
+        // Only add skylight monitors onto large flat/industrial extruded roofs.
+        if (ExtrudedRoofBuilder.ShouldUsePitchedRoof(mesh, in kit))
+        {
+            return;
+        }
+
+        int outer = System.Math.Min(mesh.RingSizes[0], mesh.Points.Length / 2);
+        if (outer < 3)
+        {
+            return;
+        }
+
+        // Compute principal axis via covariance of outer ring vertices (fast O(outer)).
+        double meanE = 0.0, meanN = 0.0;
+        for (int i = 0; i < outer; i++)
+        {
+            meanE += mesh.Points[i * 2];
+            meanN += mesh.Points[i * 2 + 1];
+        }
+        meanE /= outer;
+        meanN /= outer;
+
+        double sxx = 0.0, syy = 0.0, sxy = 0.0;
+        for (int i = 0; i < outer; i++)
+        {
+            double dx = mesh.Points[i * 2] - meanE;
+            double dy = mesh.Points[i * 2 + 1] - meanN;
+            sxx += dx * dx;
+            syy += dy * dy;
+            sxy += dx * dy;
+        }
+        float yaw = 0.5f * MathF.Atan2((float)(2.0 * sxy), (float)(sxx - syy));
+        float cos = MathF.Cos(yaw);
+        float sin = MathF.Sin(yaw);
+
+        float minU = float.MaxValue, maxU = float.MinValue;
+        float minV = float.MaxValue, maxV = float.MinValue;
+        for (int i = 0; i < outer; i++)
+        {
+            float dx = (float)(mesh.Points[i * 2] - meanE);
+            float dy = (float)(mesh.Points[i * 2 + 1] - meanN);
+            float u = dx * cos + dy * sin;
+            float v = -dx * sin + dy * cos;
+            if (u < minU) minU = u;
+            if (u > maxU) maxU = u;
+            if (v < minV) minV = v;
+            if (v > maxV) maxV = v;
+        }
+
+        float obbLen = maxU - minU;
+        float obbWid = maxV - minV;
+        if (obbLen < 16.0f || obbWid < 10.0f)
+        {
+            return;
+        }
+
+        if (Hash01(mesh.Id, 173) >= System.Math.Max(kit.MonitorChance, 0.72f))
+        {
+            return;
+        }
+
+        // Skip placing on courtyard rings where the centroid sits inside a hole.
+        if (mesh.RingSizes.Length > 1)
+        {
+            return;
+        }
+
+        int count = System.Math.Clamp((int)MathF.Floor(obbLen / 18.0f), 1, 3);
+        float monLen = System.Math.Clamp(obbLen * 0.56f / count, 5.0f, 16.0f);
+        float monWid = System.Math.Clamp(obbWid * 0.28f, 2.8f, 6.0f);
+        float cU = 0.5f * (minU + maxU);
+        float cV = 0.5f * (minV + maxV);
+
+        for (int i = 0; i < count; i++)
+        {
+            float t = count == 1 ? 0.0f : (-0.28f + 0.56f * (i / (float)(count - 1)));
+            float u = cU + t * obbLen;
+            float v = cV;
+            output.Add(new RoofFurniturePlacement
+            {
+                Kind = RoofFurnitureKind.RoofMonitor,
+                ParentIndex = meshIndex,
+                IsExtruded = true,
+                EastM = (float)meanE + u * cos - v * sin,
+                NorthM = (float)meanN + u * sin + v * cos,
+                BaseAboveEaveM = 0.08f,
+                YawRad = yaw,
+                LengthM = monLen,
+                WidthM = monWid,
+                HeightM = 1.65f,
+                Archetype = mesh.Archetype,
+                Variant = mesh.Variant,
+                SeedId = mesh.Id ^ ((ulong)(i + 71) * 0x517CC1B7UL),
+            });
+        }
+    }
+
     public static float Hash01(ulong id, int salt)
     {
         ulong h = id ^ ((ulong)(uint)salt * 0x9E3779B97F4A7C15UL);
