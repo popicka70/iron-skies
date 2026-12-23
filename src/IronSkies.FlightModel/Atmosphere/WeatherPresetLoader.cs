@@ -107,10 +107,10 @@ public sealed class WeatherLoadResult
 /// (<c>presets/*.json</c>, external creator directories) with deterministic merge order
 /// and non-crashing error diagnostics.
 /// </summary>
-public static class WeatherPresetLoader
+public static partial class WeatherPresetLoader
 {
     public const int MinSupportedVersion = 1;
-    public const int MaxSupportedVersion = 2;
+    public const int MaxSupportedVersion = 3;
 
     private const double DefaultShearExponent = 1.0 / 7.0;
     private const double DefaultGradientHeightM = 300.0;
@@ -581,14 +581,16 @@ public static class WeatherPresetLoader
             return false;
         }
 
-        bool isV1Uniform = (dto.Version ?? documentVersion) == 1
+        int? version = dto.Version ?? documentVersion;
+        bool isV1Uniform = version == 1
             && (dto.Regions is null || dto.Regions.Length == 0);
         if (!TryParseScope(dto.Scope, isV1Uniform, sourceName, label, out WeatherPresetScope scope, diagnostics))
         {
             return false;
         }
 
-        if (!TryBuildCloudLayers(dto.CloudLayers, sourceName, label, out CloudLayerSpec[] cloudLayers, diagnostics))
+        if (!TryBuildCloudLayers(dto.CloudLayers, version, sourceName, label, out CloudLayerSpec[] cloudLayers, diagnostics)
+            || !TryBuildProfile(dto.Profile, version, sourceName, label, out WeatherProfile? profile, diagnostics))
         {
             return false;
         }
@@ -621,6 +623,8 @@ public static class WeatherPresetLoader
                 if (!TryBuildRegion(
                         rDto,
                         r,
+                        version,
+                        profile,
                         sourceName,
                         label,
                         windSpeed,
@@ -671,7 +675,8 @@ public static class WeatherPresetLoader
                 thunderstorm,
                 regions,
                 dto.Month,
-                scope);
+                scope,
+                profile);
             return true;
         }
         catch (ArgumentException ex)
@@ -687,6 +692,8 @@ public static class WeatherPresetLoader
     private static bool TryBuildRegion(
         WeatherRegionDto dto,
         int index,
+        int? version,
+        WeatherProfile? baseProfile,
         string sourceName,
         string presetLabel,
         double baseWindSpeed,
@@ -783,7 +790,14 @@ public static class WeatherPresetLoader
 
         CloudLayerSpec[] cloudLayers = baseCloudLayers;
         if (dto.CloudLayers is not null
-            && !TryBuildCloudLayers(dto.CloudLayers, sourceName, regionLabel, out cloudLayers, diagnostics))
+            && !TryBuildCloudLayers(dto.CloudLayers, version, sourceName, regionLabel, out cloudLayers, diagnostics))
+        {
+            return false;
+        }
+
+        WeatherProfile? profile = baseProfile;
+        if (dto.Profile is not null
+            && !TryBuildProfile(dto.Profile, version, sourceName, regionLabel, out profile, diagnostics))
         {
             return false;
         }
@@ -811,7 +825,8 @@ public static class WeatherPresetLoader
                 precipKind,
                 precipIntensity,
                 thunderstorm,
-                weight);
+                weight,
+                profile);
             return true;
         }
         catch (ArgumentException ex)
@@ -822,62 +837,6 @@ public static class WeatherPresetLoader
                 $"{regionLabel}: {ex.Message}"));
             return false;
         }
-    }
-
-    private static bool TryBuildCloudLayers(
-        CloudLayerDto[]? dtos,
-        string sourceName,
-        string ownerLabel,
-        out CloudLayerSpec[] layers,
-        IList<WeatherLoadDiagnostic> diagnostics)
-    {
-        if (dtos is null || dtos.Length == 0)
-        {
-            layers = Array.Empty<CloudLayerSpec>();
-            return true;
-        }
-
-        layers = new CloudLayerSpec[dtos.Length];
-        for (int i = 0; i < dtos.Length; i++)
-        {
-            CloudLayerDto? dto = dtos[i];
-            if (dto is null)
-            {
-                diagnostics.Add(new WeatherLoadDiagnostic(
-                    WeatherDiagnosticSeverity.Error,
-                    sourceName,
-                    $"{ownerLabel} cloudLayer #{i} is null."));
-                return false;
-            }
-
-            if (dto.BaseMslM is null || dto.TopMslM is null || dto.Coverage is null)
-            {
-                diagnostics.Add(new WeatherLoadDiagnostic(
-                    WeatherDiagnosticSeverity.Error,
-                    sourceName,
-                    $"{ownerLabel} cloudLayer #{i} must specify 'baseMslM', 'topMslM', and 'coverage'."));
-                return false;
-            }
-
-            try
-            {
-                layers[i] = new CloudLayerSpec(
-                    dto.BaseMslM.Value,
-                    dto.TopMslM.Value,
-                    dto.Coverage.Value,
-                    dto.IsStormCell ?? false);
-            }
-            catch (ArgumentException ex)
-            {
-                diagnostics.Add(new WeatherLoadDiagnostic(
-                    WeatherDiagnosticSeverity.Error,
-                    sourceName,
-                    $"{ownerLabel} cloudLayer #{i}: {ex.Message}"));
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static bool TryParsePrecipitationKind(

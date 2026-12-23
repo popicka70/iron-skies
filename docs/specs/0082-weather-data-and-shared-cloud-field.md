@@ -1,6 +1,6 @@
 # 0082 — Weather data, cloud types and the shared cloud field
 
-**Status:** in progress (W0 and the prototype done)
+**Status:** in progress (W0, prototype, cloud catalogue and file format done)
 **Updated:** 2026-12-23
 **Area:** atmosphere, weather, flight-model, net, tools
 
@@ -37,9 +37,11 @@ shadow, rain, AI, flak, physics, client and server all use it.
 
 ## Design
 
-- **Catalogue** `game/assets/weather/cloud-types.json`: the 18 types of ADR-0041 with vertical profile,
+- **Catalogue** `game/assets/weather/catalog/cloud-types.json` (not directly in `weather/`, where every
+  JSON file is read as a preset): the 18 types of ADR-0041 with vertical profile,
   cell size range, organisation (random, rows, closed cells, waves, sheet), extinction, water or ice,
-  rain rate, updraught and turbulence. Values cite their source.
+  rain rate, updraught and turbulence. Every value names its source or says `estimate`
+  ([research note](../research/cloud-type-properties.md)). Extinction follows from water content and drop size.
 - **Layer, version 3:** `type`, `density`, `baseVariationM`, `topVariationM`, `cellSizeKm`,
   `alignmentDeg` besides today's fields; all optional. Up to six layers per place.
 - **Profile:** optional list of height, temperature, humidity and wind per preset or region. Without it,
@@ -87,17 +89,22 @@ The names are a proposal; the four questions are the contract.
 
 4. [x] **Prototype** (`tools/cloud_field_bench`, results below)**:** cost of the query and of filling 128 km at 250 m on a worker; message size with
    64 regions and six layers. Record the numbers here and adjust the limits before going on.
-5. [ ] Cloud catalogue, loader, validation and mapping from old layers to types.
-6. [ ] Version 3 layers and profile in `WeatherPresetLoader`; update `docs/weather-presets.md`.
+5. [x] Cloud catalogue, loader, validation and mapping from old layers to types (`CloudTypeCatalog`,
+   `CloudTypeClassifier`). A test compares the types of all shipped layers with today's classification.
+6. [x] Version 3 layers and profile in `WeatherPresetLoader` (`.Layers.cs`); `docs/weather-presets.md`
+   updated. The new fields are read and checked but not used yet, except that a storm type sets
+   `isStormCell`.
 7. [ ] `CloudFieldModel` pattern part with seed and wind at height, including the rotating pressure
    systems. Decide how layers of different regions merge when more than six meet; the prototype merges
-   by position in the list. The benchmark then measures this class and the prototype is deleted.
+   by position in the list. Use `CloudTypeCatalog.Resolve`; elements of altocumulus and cirrocumulus
+   are smaller than the pattern can hold, so describe their patches. The benchmark then measures this class and the prototype is deleted.
 8. [ ] Storm cells with life cycle and rain area.
 9. [ ] Query tests: agreement between `ExtinctionAt`, `OpticalDepth` and `SampleColumn`; average cover
    within 0.05 of the requested cover over 200 km; no jumps in time.
 10. [ ] Client map cache: two sliding maps, partial refresh, cross-fade between two time steps.
     Upload in strips (see step 4).
-11. [ ] Network version 2 in a new `WeatherNetProtocol.cs`; clear error for a version mismatch;
+11. [ ] Network version 2 in a new `WeatherNetProtocol.cs`, with layer detail and profile, which version 1
+    drops; use the profile for wind and temperature from then on, on both sides at once; clear error for a version mismatch;
     session save and replay store the seed and version.
 12. [ ] Switch AI line of sight, canopy moisture and aircraft sun shading to the new queries; remove
     `CloudSlabLineOfSight` averages and the sine-based shading pattern.
@@ -153,7 +160,9 @@ for the type values, and a run on Windows.
 
 ## Remaining work
 
-- W1, steps 5 to 12.
+- W1, steps 7 to 12.
+- Half of the catalogue values are estimates, mostly base and top variation and the vertical profile.
+- `--wind` changes only the surface wind. Decide in step 11 what it does to a preset with a profile.
 - The online client counts time from joining, the server from its start. A player who joins late sees
   drawn clouds and fronts at an earlier time than the server uses. Send the server's time with the
   weather message (step 11).
@@ -166,3 +175,5 @@ for the type values, and a run on Windows.
   graphics setting; both fixed with step 2.
 - 2026-12-23 — Step 4: prototype measured, limits and design adjusted. Moving the drawn cloud map no
   longer blocks the main thread.
+- 2026-12-23 — Steps 5 and 6: catalogue of 18 types with sources, mapping of old layers, file format
+  version 3. All 43 preset files and the manifest load with the layers they contain.

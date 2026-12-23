@@ -32,7 +32,8 @@ public readonly record struct CloudLayerSpec
         double baseMslM,
         double topMslM,
         double coverage,
-        bool isStormCell = false)
+        bool isStormCell = false,
+        CloudLayerDetail? detail = null)
     {
         if (!double.IsFinite(baseMslM) || baseMslM < 0.0)
         {
@@ -56,12 +57,19 @@ public readonly record struct CloudLayerSpec
         TopMslM = topMslM;
         Coverage = coverage;
         IsStormCell = isStormCell;
+        Detail = detail;
     }
 
     public double BaseMslM { get; }
     public double TopMslM { get; }
     public double Coverage { get; }
     public bool IsStormCell { get; }
+
+    /// <summary>
+    /// Cloud type and shape from schema version 3, or <see langword="null"/>. Averaged layers
+    /// (<see cref="WeatherSample"/>) and layers received over network version 1 have none.
+    /// </summary>
+    public CloudLayerDetail? Detail { get; }
     public bool IsActive => Coverage > 0.0;
 
     internal static void BakeCanonicalBands(
@@ -148,7 +156,8 @@ public sealed class WeatherRegion
         PrecipitationKind? precipitationKind = null,
         double precipitationIntensity = 0.0,
         double thunderstormActivity = 0.0,
-        double weight = 1.0)
+        double weight = 1.0,
+        WeatherProfile? profile = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -221,6 +230,7 @@ public sealed class WeatherRegion
         ExplicitPrecipitationKind = precipitationKind;
         PrecipitationIntensity = precipitationIntensity;
         ThunderstormActivity = thunderstormActivity;
+        Profile = profile;
 
         _cloudLayers = CopyAndValidateCloudLayers(cloudLayers);
         CloudLayerSpec.BakeCanonicalBands(_cloudLayers, out CloudLayerSpec low, out CloudLayerSpec mid, out CloudLayerSpec high);
@@ -247,6 +257,9 @@ public sealed class WeatherRegion
     public double SurfaceTemperatureOffsetC { get; }
     public double? FreezingLevelMslM { get; }
     public IReadOnlyList<CloudLayerSpec> CloudLayers => _cloudLayers;
+
+    /// <summary>Optional measured profile (schema version 3); see <see cref="WeatherPreset.Profile"/>.</summary>
+    public WeatherProfile? Profile { get; }
 
     /// <summary>
     /// Explicit precipitation phase override, or <see langword="null"/> when auto-resolved

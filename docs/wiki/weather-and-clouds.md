@@ -52,9 +52,14 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 - **Drawn clouds follow simulation time:** `VolumetricCloudWeatherField` rebuilds on a worker every 30 s. A time refresh must not reset the image history; only a new preset or a moved window does. Filling the map takes 67 ms or more, so never fill it on the main thread in flight.
 - **Do not move one cloud pattern with local wind for long:** wind differs between places and tears it apart. Fade between short-lived generations (spec 0082, step 4).
 
+- **Files directly in `game/assets/weather/` are read as presets.** Other weather data goes into a subfolder such as `catalog/`, which must also be listed in `tools/gen_export_presets.py`.
+- **Weather file version 3 is data only until network version 2 (spec 0082, step 11).** Network version 1 drops cloud detail and profile, so using them in physics earlier would make client and server disagree. Keep the numbers of `CloudType` fixed.
+- **Catalogue values name their source.** Use `estimate` when there is none; never attach a source that does not contain the number.
+
 ## Key Entry Points
 
 - Weather data, synoptic model & sampler: `src/IronSkies.FlightModel/Atmosphere/RegionalWeatherMap.cs`, `SynopticFieldModel.cs`, `game/assets/weather/presets/`, `data/weather/` (`era5_synoptic_patterns.json`, `europe_coastlines_ne110m.json`)
+- Cloud types: `game/assets/weather/catalog/cloud-types.json`, `CloudTypes.cs` (ids, mapping of old layers), `CloudTypeCatalog.cs`, `CloudLayerDetail.cs`, `WeatherProfile.cs`, `WeatherPresetLoader.Layers.cs`, [`cloud-type-properties.md`](../research/cloud-type-properties.md)
 - AI cloud sight: `src/IronSkies.FlightModel/Ai/WeatherCloudLineOfSight.cs`, `CloudLineOfSightQuery.cs`
 - Volumetric clouds & shadows: `src/IronSkies.FlightModel/Atmosphere/VolumetricCloudModel.cs`, `game/scripts/World/VolumetricCloudWeatherField.cs`, `VolumetricCloudsCompositorEffect.cs` (`.Uniforms.cs`), `game/assets/shaders/volumetric_cloud_overlay.gdshaderinc`, `volumetric_clouds_*.glsl*`
 - Weather forecast map UI: `src/IronSkies.FlightModel/Atmosphere/WeatherMapPreviewModel.cs`, `WeatherMapForecastGeometry.cs`, `EuropeanCoastlinesData.cs`, `game/scripts/UI/WeatherMapPreview.cs` (`.ForecastOverlays.cs`), [`docs/weather-presets.md`](../weather-presets.md)
