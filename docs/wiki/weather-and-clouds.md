@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-20
+updated: 2026-12-23
 covers:
   - "src/IronSkies.FlightModel/Atmosphere/**"
   - "game/scripts/World/VolumetricCloud*.cs"
@@ -12,10 +12,18 @@ related_adrs:
   - "0004"
   - "0005"
   - "0014"
+  - "0040"
+  - "0041"
 related_specs:
   - "0024"
   - "0028"
   - "0058"
+  - "0082"
+  - "0083"
+  - "0084"
+  - "0085"
+  - "0086"
+  - "0087"
 ---
 
 # Weather, Monthly Continental Maps & Volumetric Clouds
@@ -37,6 +45,9 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 - **Real 3D translucent clouds instead of flat grey fog (spec 0028, 0058):** Owner rejected uniform grey haze and shimmering/poorly-occluded clouds. Clouds must be true semi-transparent 3D objects with distinct genus shapes (St/Ns, Sc, Cu, welded Cb + downwind-sheared anvil, As/Ac, flow-aligned Ci/Cc/Cs), move with wind, cast shadows on terrain below, fully occlude ground/rivers, and yield unobstructed blue-sky views once climbing above tops.
 - **Visibility & aerial perspective:** Weather presets drive atmospheric fog (`sigma = 3.912 / V`) and the polar `FarTerrainLod` outer band (30 km in storms up to 200 km in clear high-altitude air).
 - **Anti-shimmering & morphology (`volumetric_clouds_*.glsl`):** Use Nyquist pixel-footprint band-limiting (`VC_DETAIL_MED_M = 1280`, `VC_DETAIL_FINE_M = 512`), conservative 2×2 reverse-Z depth fetch, shimmer-free sun march (no `dn_fine`), softened 1-tap `sky_ao`, gentle Beer-Powder (`>= 0.62`, eliminating dark ink contour rims), wind-advected 5-tap clamped Catmull-Rom history lookup, Salvi YCoCg variance clipping, and sky-disocclusion clearing (`sky_disocc`). `volumetric_clouds_raymarch.glsl` bounds `dt_coarse` / `dt_fine` by vertical `rd.y` and shell `march_span`, and treats reverse-Z `raw_depth <= 1e-8` (with `2e-6` distant horizon tolerance) as sky.
+
+- **More cloud types and living weather (owner, 2026-12-23):** current presets feel few and cloudy weather looks poor; weather must create varied light, shadows and skies, not only raindrops in cloud. Direction: [ADR-0041](../adr/0041-living-weather-and-cloud-light.md) (proposed), specs 0082–0087. Do not add presets or tune cloud colours in the old format as an answer to this feedback.
+- **Known defects (found 2026-12-23, fixed by spec 0082 steps 1–3 and spec 0083):** drawn clouds are sampled at time 0 while wind and rain follow simulation time; both AAA callers pass empty cloud layers; smaller theatres hide all regional maps; tall clouds are extruded 2D outlines and look like torn columns.
 
 ## Key Entry Points
 

@@ -110,10 +110,20 @@ Spotting distance is gameplay. ADR-0024 silhouettes and glint are retuned and ch
 | P2 | Composed ground: Southern England, then Normandy against the IGN photographs | The largest single fault; Southern England is the standing pilot area |
 | P3 | Building kits, London and Caen first | Needs P2 ground around it |
 | P4 | Vegetation | Needs P1 light to judge leaves |
-| P5 | Aircraft and cockpit materials, then clouds and water | Uses the P1 probe and shadow map |
+| P5 | Aircraft and cockpit materials, then water | Uses the P1 probe and shadow map |
 
-**Budget.** On the owner's Radeon RX 9060 XT at 3608×2030, London sideways: `High` may grow from 6.7 ms
-to at most 8.5 ms and `Ultra` from 15.1 ms to at most 16 ms. Existing frame-pacing and zero-allocation
+Clouds and weather have their own decision and steps in
+[ADR-0041](0041-living-weather-and-cloud-light.md). Detailed plans: [spec 0074](../specs/0074-photoreal-reference-review.md)
+(P0), [0075](../specs/0075-physical-atmosphere-and-exposure.md) and
+[0076](../specs/0076-direct-shadows-and-aircraft-light.md) (P1), [0077](../specs/0077-composed-ground.md)
+(P2), [0078](../specs/0078-regional-building-kits.md) (P3), [0079](../specs/0079-vegetation-and-canopy.md)
+(P4), [0080](../specs/0080-aircraft-and-cockpit-materials.md) and
+[0081](../specs/0081-sea-and-inland-water.md) (P5).
+
+**Budget.** Limits on the owner's Radeon RX 9060 XT at 3608×2030, London sideways, clear weather: `High`
+at most 8.5 ms, `Ultra` at most 16 ms. Today's build already exceeds both: 9.9 to 10.4 ms and 16.3 ms
+median GPU time on 2026-12-23, against 7.05 ms and 16.76 ms in spec 0038. P0 must find the 3 ms that
+`High` gained before P1 adds anything. Existing frame-pacing and zero-allocation
 rules stay. `Low` keeps today's simpler ground and light paths where needed.
 
 **Exit rule.** If P1 and P2 together do not win the review in the pilot area, stop before P3 and write a
