@@ -1302,9 +1302,9 @@ def build_tub(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
         for i in range(9):
             c.box("Tread serration", (side * .136, .065 + i * .046, .014), (.114, .010, .0035), "rubber", .0008)
 
-    # Forward cowl deck bridge sealing top between upper instrument brow (y=+0.456) and firewall (y=+0.710)
+    # Forward cowl deck bridge sealing top between upper instrument brow (y=+0.456) and firewall (y=+0.688)
     # Tapered cleanly inside BROW_XZ & Canopy windscreen -> zero stray corner tabs, zero leaks!
-    cowl_ys = [0.456, 0.505, 0.562, 0.618, 0.665, 0.710]
+    cowl_ys = [0.456, 0.505, 0.562, 0.618, 0.655, 0.688]
     cowl_rings = []
     for cy in cowl_ys:
         z_sill = canopy_sill_z(min(0.628, cy))
@@ -1538,7 +1538,9 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     rear_bow_prof = [(u * 0.78, v * 0.80) for u, v in bow_prof]
     seal_prof = [(-0.0024, 0.0000), (0.0024, 0.0000), (0.0024, 0.0035), (-0.0024, 0.0035)]
 
-    fore_bow = sample_canopy_ring(0.180, hood_bvh, count=37)
+    # The front bow is the windscreen's rear arch (crown z=0.969), not the front edge of the blown
+    # hood 45 mm above it: the armour glass meets this bow directly, with no plate between them.
+    fore_bow = list(ws_rings[0])
     rear_bow = sample_canopy_ring(-1.080, hood_bvh, count=37)
     shadows = []
 
@@ -1600,8 +1602,8 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
     # and >16 vertices so floating check samples edge contact directly on the rebate channel!).
     c_bl = Vector((-0.124, 0.545, 0.696))
     c_br = Vector((+0.124, 0.545, 0.696))
-    c_tr = Vector((+0.104, 0.225, 0.896))
-    c_tl = Vector((-0.104, 0.225, 0.896))
+    c_tr = Vector((+0.100, 0.200, 0.928))
+    c_tl = Vector((-0.100, 0.200, 0.928))
     corners = [tuple(c_bl), tuple(c_br), tuple(c_tr), tuple(c_tl)]
     arm_cols = 8
     arm_verts = [tuple(c_bl.lerp(c_br, i / arm_cols)) for i in range(arm_cols + 1)] + [
@@ -1664,8 +1666,7 @@ def build_canopy(c: Fw190D9ShowcaseCockpit, ext: dict) -> None:
             bp = a.lerp(b, t) + pane_n * 0.022
             c.disk("Windscreen hex bolt", bp, .0034, .0040, "alloy", 6, tuple(pane_n))
 
-    # Solid painted upper windscreen header transom closing the upper canopy arch cap cleanly
-    # from the armoured windscreen top bar up into the y=+0.180 front bow (zero sky gap or stilts).
+    # Narrow windscreen header: only the ~20 mm sliver between the top rebate and the front bow.
     fore_ctr = Vector((0.0, 0.180, 0.46))
     bow_cap = [Vector(p) for p in reversed(fore_bow) if p[2] >= c_tl.z]
     n_cap = len(bow_cap)

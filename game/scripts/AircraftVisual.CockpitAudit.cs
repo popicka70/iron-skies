@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace IronSkies.Game;
+
+public sealed partial class AircraftVisual : Node3D
+{
+    private const string CockpitAuditProxyName = "CockpitAuditBackfaces";
+    private List<MeshInstance3D>? _cockpitAuditProxies;
+
+    /// <summary>
+    /// Diagnostic for <c>--cockpit-audit</c>: paints every culled back face of the exterior
+    /// airframe magenta and of the cockpit interior cyan. Such a face is only visible when the
+    /// pilot looks at the inside of a skin that nothing covers, that is, into an empty fuselage.
+    /// Uses the full exterior meshes, so parts hidden or cut away in cockpit view count too.
+    /// </summary>
+    internal void SetCockpitAuditBackfaces(bool active)
+    {
+        SetHullLiner(!active && HasActiveHeroCockpit);
+        if (active && _cockpitAuditProxies is null)
+        {
+            _cockpitAuditProxies = new List<MeshInstance3D>();
+            if (_model is not null)
+            {
+                AddCockpitAuditProxies(_model, new Color(1.0f, 0.0f, 1.0f), exterior: true);
+            }
+            if (ActiveCockpitRoot is { } cockpit)
+            {
+                AddCockpitAuditProxies(cockpit, new Color(0.0f, 1.0f, 1.0f), exterior: false);
+            }
+        }
+        if (_cockpitAuditProxies is not null)
+        {
+            foreach (MeshInstance3D proxy in _cockpitAuditProxies)
+            {
+                proxy.Visible = active;
+            }
+        }
+    }
+
+    private void AddCockpitAuditProxies(Node3D root, Color color, bool exterior)
+    {
+        var shader = new Shader
+        {
+            Code = "shader_type spatial;\n"
+                + "render_mode unshaded, cull_front, shadows_disabled, fog_disabled;\n"
+                + "uniform vec3 tint;\n"
+                + "void fragment() { ALBEDO = tint; }\n",
+        };
+        var paint = new ShaderMaterial { Shader = shader };
+        paint.SetShaderParameter("tint", new Vector3(color.R, color.G, color.B));
+
+        foreach (Node node in root.FindChildren("*", "MeshInstance3D", true, false))
+        {
+            if (node is not MeshInstance3D source || source.Mesh is null || source.MaterialOverride is not null
+                || source.CastShadow == GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
+                || (exterior && !IsHullSkin(source)))
+            {
+                continue;
+            }
+
+            Mesh mesh = exterior ? FullExteriorMesh(source) : source.Mesh;
+            ArrayMesh? culled = null;
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                if ((source.GetSurfaceOverrideMaterialCount() > s ? source.GetSurfaceOverrideMaterial(s) : null)
+                        is ShaderMaterial
+                    || mesh.SurfaceGetMaterial(s) is not BaseMaterial3D material
+                    || material.CullMode != BaseMaterial3D.CullModeEnum.Back
+                    || material.Transparency != BaseMaterial3D.TransparencyEnum.Disabled
+                    || (exterior && !material.ResourceName.Contains("airframe", StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                culled ??= new ArrayMesh();
+                var arrays = new Godot.Collections.Array();
+                arrays.Resize((int)Mesh.ArrayType.Max);
+                var all = mesh.SurfaceGetArrays(s);
+                arrays[(int)Mesh.ArrayType.Vertex] = all[(int)Mesh.ArrayType.Vertex];
+                arrays[(int)Mesh.ArrayType.Index] = all[(int)Mesh.ArrayType.Index];
+                culled.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            }
+
+            if (culled is null)
+            {
+                continue;
+            }
+
+            // Child of the visual, not of the source: a hidden hull section must still count.
+            Transform3D xform = TransformBelow(source, this);
+            var proxy = new MeshInstance3D
+            {
+                Name = CockpitAuditProxyName,
+                Mesh = culled,
+                MaterialOverride = paint,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Transform = xform,
+            };
+            AddChild(proxy);
+            _cockpitAuditProxies!.Add(proxy);
+        }
+    }
+
+    /// <summary>The uncut exterior mesh of a node whose mesh is swapped in cockpit view.</summary>
+    private Mesh FullExteriorMesh(MeshInstance3D node)
+    {
+        if (node == _twinSkin && _twinExteriorSkin is not null)
+        {
+            return _twinExteriorSkin;
+        }
+        foreach (var cutaways in new[]
+                 {
+                     _he111Cutaways, _c47Cutaways, _b17gCutaways, _b24jCutaways,
+                     _lancasterCutaways, _halifaxCutaways, _ju52Cutaways,
+                 })
+        {
+            foreach (var entry in cutaways)
+            {
+                if (entry.Node == node)
+                {
+                    return entry.Exterior;
+                }
+            }
+        }
+        return node.Mesh;
+    }
+}

@@ -340,7 +340,7 @@ public sealed class ArmoredWindscreenOpticsTests
             "fw190-a8" => (new Vec3(-0.130, 0.692, -0.728), new Vec3(0.130, 0.692, -0.728),
                 new Vec3(0.112, 0.912, -0.408), new Vec3(-0.112, 0.912, -0.408)),
             "fw190-d9" => (new Vec3(-0.124, 0.696, -0.545), new Vec3(0.124, 0.696, -0.545),
-                new Vec3(0.104, 0.896, -0.225), new Vec3(-0.104, 0.896, -0.225)),
+                new Vec3(0.100, 0.928, -0.200), new Vec3(-0.100, 0.928, -0.200)),
             _ => throw new ArgumentOutOfRangeException(nameof(id), id, "not an Fw 190"),
         };
         Vec3[] tris = [bl, br, tr, bl, tr, tl];

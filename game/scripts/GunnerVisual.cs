@@ -57,7 +57,15 @@ public sealed partial class GunnerVisual : Node3D
             Emission = new Color(1.0f, 0.62f, 0.18f),
             EmissionEnergyMultiplier = 3.0f,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            AlbedoTexture = SoftDisc(),
             BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+            // Without this the billboard ignores the instance scale: hidden (zero-scale) flashes
+            // were drawn all the time as 1 m squares at the bomber's origin.
+            BillboardKeepScale = true,
+            // A turret pivot next to the pilot must not flood the cabin with its flash.
+            DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelAlpha,
+            DistanceFadeMinDistance = 2.5f,
+            DistanceFadeMaxDistance = 6.0f,
             BlendMode = BaseMaterial3D.BlendModeEnum.Add,
         };
         _flashes = new MultiMesh
@@ -157,6 +165,20 @@ public sealed partial class GunnerVisual : Node3D
             }
         }
     }
+
+    private static GradientTexture2D SoftDisc() => new()
+    {
+        Width = 64,
+        Height = 64,
+        Fill = GradientTexture2D.FillEnum.Radial,
+        FillFrom = new Vector2(0.5f, 0.5f),
+        FillTo = new Vector2(1.0f, 0.5f),
+        Gradient = new Gradient
+        {
+            Offsets = new[] { 0.0f, 0.35f, 1.0f },
+            Colors = new[] { Colors.White, new Color(0.45f, 0.45f, 0.45f), Colors.Black },
+        },
+    };
 
     private void HideAllFlashes()
     {

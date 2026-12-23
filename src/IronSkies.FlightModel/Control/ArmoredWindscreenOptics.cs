@@ -195,7 +195,7 @@ public static class ArmoredWindscreenOptics
         {
             // 50 mm measured on the IWM Fw 190 A-8/R6 (IPMS Stockholm); D-9 inherits the screen.
             "fw190-a8" => new("fw190-a8", 0.050, Glass, 0.0, 1.0, 55.5, Integral, Medium),
-            "fw190-d9" => new("fw190-d9", 0.050, Glass, 0.0, 1.0, 58.0, Integral, Low),
+            "fw190-d9" => new("fw190-d9", 0.050, Glass, 0.0, 1.0, 56.1, Integral, Low),
             // 2½ in armour glass behind a ¼ in Plexiglas plate (Tactical & Technical Trends No. 23, 1943).
             "bf109-f2" => new("bf109-f2", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 46.4, Integral, Medium),
             "bf109-g6" => new("bf109-g6", 2.5 * Inch, Glass, 0.25 * Inch, AcrylicIndex, 50.7, Integral, Medium),

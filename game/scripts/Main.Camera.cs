@@ -686,6 +686,10 @@ public partial class Main : Node3D
                     + cockpitBasis.Y * (float)headPose.OffsetYM
                     + cockpitBasis.Z * (float)headPose.OffsetZM;
             }
+            if (_cockpitAuditDir is not null)
+            {
+                eye += cockpitBasis * _cockpitAuditEyeOffset;
+            }
 
             // When Cockpit Camera Shake is disabled, lock camera orientation strictly to the
             // airframe so cockpit canopy bars remain rock-steady with zero relative lag wobble.

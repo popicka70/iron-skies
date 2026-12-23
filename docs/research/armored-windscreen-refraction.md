@@ -204,7 +204,7 @@ Measured 2026-12-12, after the eye-datum fixes in §3.1:
 | Type | Eye y | Glass | Rake | Level `d` | Pane dist. | Over-nose (bare) | Edge dist. | Shift there | Over-nose (through glass) | **Gain** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | fw190-a8 | **0.762 m** | 50.0 mm | 55.5° | 23.0 mm | 0.63 m | −0.17° | 1.44 m | 23.1 mm | **−1.09°** | 0.92° |
-| fw190-d9 | **0.780** | 50.0 | 58.0 | 24.6 | 0.44 | −0.11 | 1.22 | 24.7 | **−1.26** | 1.15 |
+| fw190-d9 (2026-12-23) | **0.783** | 50.0 | 56.1 | 23.3 | 0.573 | −0.22 | 1.37 | 23.5 | **−1.20** | 0.98 |
 | bf109-g6 | 0.720 | 63.5+6.4 | 50.7 | 27.8 | 0.54 | −4.00 | 1.37 | 31.2 | −5.30 | **1.30** |
 | bf109-k4 | 0.720 | 63.5+6.4 | 36.0 | 17.3 | 0.59 | −4.57 | 1.54 | 20.2 | −5.31 | 0.74 |
 | spitfire-mk9 | **0.731** | 38.1 | 60.3 | 19.9 | 0.51 | −0.92 | 1.25 | 20.4 | −1.85 | 0.93 |
@@ -305,7 +305,7 @@ warnings.
 - No opaque part on any crosshair.
 
 The runtime log confirms it per cockpit, for example: `[cockpit] armoured windscreen
-fw190-d9: rake 58.0 deg …, level-sight shift 24.6 mm, boreline weight 0 deg 1.000 / -2 deg
+fw190-d9: rake 56.1 deg …, level-sight shift 23.3 mm, boreline weight 0 deg 1.000 / -2 deg
 1.000`. A weight below 1 now raises a warning.
 
 **Remaining ring notes (cosmetic, the crosshair is clear):**
