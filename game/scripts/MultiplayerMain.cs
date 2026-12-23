@@ -373,7 +373,10 @@ public sealed partial class MultiplayerMain : Node3D
 
         _waterMask = WaterMaskLoader.Load(_map.Meta.WaterMaskFile);
         RiverData? collisionRivers = _geographicCollision is { } collision
-            ? RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, collision) : null;
+            ? (collision.HalfExtent == _map.HalfExtent
+                ? _riverData
+                : RiverData.Load("res://assets/water/europe-rivers.json", _terrainOsmPath, collision))
+            : null;
         _ground = _geographicCollision is { } pages
             ? GlobeNetworkGround.Create(pages, collisionRivers!, _waterMask, resolvedAirfields).Surface
             : new AirfieldSurface(CarvedTerrain.GroundSurface(_map, _waterMask), resolvedAirfields);

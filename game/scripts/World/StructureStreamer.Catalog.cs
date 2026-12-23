@@ -132,13 +132,21 @@ public sealed partial class StructureStreamer : Node3D
             return File.ReadAllBytes(global);
         }
 
-        if (!isVirtual || !FileAccess.FileExists(path))
+        if (!isVirtual)
         {
             return null;
         }
 
-        byte[] bytes = FileAccess.GetFileAsBytes(path);
-        return bytes.Length > 0 ? bytes : null;
+        lock (GodotFileReadLock)
+        {
+            if (!FileAccess.FileExists(path))
+            {
+                return null;
+            }
+
+            byte[] bytes = FileAccess.GetFileAsBytes(path);
+            return bytes.Length > 0 ? bytes : null;
+        }
     }
 
     internal StructureObstacleField? TryCreateObstacleField(
@@ -148,17 +156,15 @@ public sealed partial class StructureStreamer : Node3D
         IBuildingDamageReader? damageReader = null,
         int maxLoadedCells = StructureObstacleField.DefaultMaxCells)
     {
-        if (!_enabled || _obstacleCellCatalog is null || _preloadedObstacleRegions is null)
+        if (!_enabled || _preloadedObstacleRegions is null)
         {
             return null;
         }
 
-        CompactStructureCatalog catalog = _obstacleCellCatalog;
         List<StructureObstacleField.PreloadedRegion> regions = _preloadedObstacleRegions;
-        _obstacleCellCatalog = null;
         _preloadedObstacleRegions = null;
         return StructureObstacleField.FromPreloaded(
-            regions, catalog, ground, excluded, buildingFilter, damageReader, maxLoadedCells,
+            regions, _cellCatalog, ground, excluded, buildingFilter, damageReader, maxLoadedCells,
             ReadStructureFileBytes);
     }
 
@@ -329,29 +335,56 @@ public sealed partial class StructureStreamer : Node3D
             }
         }
 
-        foreach ((string id, string directory, string manifestPath) in godotCandidates)
+        if (godotCandidates.Count > 0)
         {
-            LoadingScreen.Step(LocalizationService.Tr("loading.step.structures_region", id));
-            Manifest? manifest;
-            try
+            var rawJson = new string[godotCandidates.Count];
+            for (int i = 0; i < godotCandidates.Count; i++)
             {
-                manifest = JsonSerializer.Deserialize<Manifest>(
-                    FileAccess.GetFileAsString(manifestPath), Options);
-            }
-            catch (JsonException error)
-            {
-                GD.PushError($"Structures manifest unreadable: {manifestPath}: {error.Message}");
-                continue;
+                if ((i & 15) == 0)
+                {
+                    LoadingScreen.Step(LocalizationService.Tr("loading.step.structures_region", godotCandidates[i].Id));
+                }
+
+                rawJson[i] = FileAccess.GetFileAsString(godotCandidates[i].ManifestPath);
             }
 
-            if (manifest is null || manifest.Version != StructureCell.FormatVersion
-                || manifest.CellSizeMeters <= 0.0)
+            var parsed = new Bundle?[godotCandidates.Count];
+            var errors = new string?[godotCandidates.Count];
+            System.Threading.Tasks.Parallel.For(0, godotCandidates.Count, i =>
             {
-                GD.PushError($"Structures manifest invalid or wrong version: {manifestPath}");
-                continue;
-            }
+                (string id, string directory, string manifestPath) = godotCandidates[i];
+                Manifest? manifest;
+                try
+                {
+                    manifest = JsonSerializer.Deserialize<Manifest>(rawJson[i], Options);
+                }
+                catch (JsonException error)
+                {
+                    errors[i] = $"Structures manifest unreadable: {manifestPath}: {error.Message}";
+                    return;
+                }
 
-            bundles.Add(new Bundle(id, directory, manifest));
+                if (manifest is null || manifest.Version != StructureCell.FormatVersion
+                    || manifest.CellSizeMeters <= 0.0)
+                {
+                    errors[i] = $"Structures manifest invalid or wrong version: {manifestPath}";
+                    return;
+                }
+
+                parsed[i] = new Bundle(id, directory, manifest);
+            });
+
+            for (int i = 0; i < parsed.Length; i++)
+            {
+                if (errors[i] is { } err)
+                {
+                    GD.PushError(err);
+                }
+                else if (parsed[i] is { } bundle)
+                {
+                    bundles.Add(bundle);
+                }
+            }
         }
 
         return bundles;
@@ -632,7 +665,8 @@ public sealed partial class StructureStreamer : Node3D
             for (int x = x0; x <= x1; x++)
             {
                 long key = Key(kind, x, y);
-                if (!catalog.TryGetEntries(key, out ReadOnlySpan<CompactStructureCatalog.EntryRef> entries)
+                long catalogKey = isBlock ? key : StructureObstacleField.MakeKey(x, y);
+                if (!catalog.TryGetEntries(catalogKey, out ReadOnlySpan<CompactStructureCatalog.EntryRef> entries)
                     || _resident.ContainsKey(key) || _requested.ContainsKey(key)
                     || JobPending(key))
                 {

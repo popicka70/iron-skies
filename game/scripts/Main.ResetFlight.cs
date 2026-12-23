@@ -238,8 +238,15 @@ public partial class Main : Node3D
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
             _sim.State.Position.Z);
+        bool interactiveSpawn = !IsAutomatedOrHeadlessRun()
+            && _screenshotPath is null
+            && _pacing is null
+            && _frameDumpDir is null
+            && ReadUserOption("--terrain-lod-capture") is null
+            && ReadUserOption("--ortho-capture") is null;
         _structures.SetFocus(
-            _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+            _sim.State.Position.X, _sim.State.Position.Y, immediate: true,
+            immediateBlockRadius: interactiveSpawn ? 10_500.0 : double.PositiveInfinity);
         PrewarmObstaclesAtSpawn();
         _airfields.SetFocus(
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
@@ -853,12 +860,21 @@ public partial class Main : Node3D
             _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
         _forests.Prewarm(_sim.State.Position.X, _sim.State.Position.Y,
             _sim.State.Position.Z);
+        bool interactiveSpawn = !IsAutomatedOrHeadlessRun()
+            && _screenshotPath is null
+            && _pacing is null
+            && _frameDumpDir is null
+            && ReadUserOption("--terrain-lod-capture") is null
+            && ReadUserOption("--ortho-capture") is null;
         _structures.SetFocus(
-            _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+            _sim.State.Position.X, _sim.State.Position.Y, immediate: true,
+            immediateBlockRadius: interactiveSpawn ? 10_500.0 : double.PositiveInfinity);
         PrewarmObstaclesAtSpawn();
         _structureDamageFx?.SetFocus(_sim.State.Position.X, _sim.State.Position.Y);
+        _damHydrologyRenderer?.EnsureNear(_sim.State.Position.X, _sim.State.Position.Y);
         _airfields.SetFocus(
-            _sim.State.Position.X, _sim.State.Position.Y, immediate: true);
+            _sim.State.Position.X, _sim.State.Position.Y, immediate: true,
+            immediateRadius: interactiveSpawn ? 10_000.0 : double.PositiveInfinity);
         _terrain.CollectCompletedDetail();
         double streamersMs = (Stopwatch.GetTimestamp() - streamersStart) * 1000.0 / Stopwatch.Frequency;
         var fighters = new AircraftSimulator[

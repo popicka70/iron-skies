@@ -59,7 +59,6 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
     private readonly IGroundSurface _ground;
     private readonly Func<double, double, bool>? _excluded;
     private readonly IStructureBuildingFilter? _buildingFilter;
-    private readonly ObstacleIndex _landmarks;
     private readonly List<string> _regionOrder;
     private readonly Dictionary<ulong, (double East, double North)> _landmarkPositions = new();
     private readonly ulong _sourcePinFingerprint;
@@ -272,21 +271,26 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
             CellSize = regions[order[0]].Manifest.CellSizeMeters;
         }
 
-        var landmarkBoxes = new List<ObstacleBox>();
+        var perRegionLandmarks = new List<LandmarkDefinition>[order.Count];
+        Parallel.For(0, order.Count, i => perRegionLandmarks[i] = LoadLandmarks(regions[order[i]]));
+        var uniqueLandmarks = new List<LandmarkDefinition>();
         var seen = new HashSet<ulong>();
         var regionLandmarkKeys = new Dictionary<string, List<ulong>>(StringComparer.Ordinal);
-        foreach (string id in order)
+        for (int i = 0; i < order.Count; i++)
         {
-            var keys = new List<ulong>();
-            foreach (LandmarkDefinition landmark in LoadLandmarks(regions[id]))
+            string id = order[i];
+            List<LandmarkDefinition> regionLms = perRegionLandmarks[i];
+            var keys = new List<ulong>(regionLms.Count);
+            for (int j = 0; j < regionLms.Count; j++)
             {
+                LandmarkDefinition landmark = regionLms[j];
                 keys.Add(landmark.Key);
                 if (!seen.Add(landmark.Key))
                 {
                     continue;
                 }
 
-                landmarkBoxes.AddRange(LandmarkObstacles.Build(landmark, ground));
+                uniqueLandmarks.Add(landmark);
                 RecordDamLandmark(landmark);
                 _landmarkPositions[landmark.Key] = (landmark.CentreEast, landmark.CentreNorth);
                 _landmarkCount++;
@@ -295,7 +299,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
             regionLandmarkKeys[id] = keys;
         }
 
-        _landmarks = new ObstacleIndex(landmarkBoxes, 256.0);
+        InitializeLazyLandmarks(uniqueLandmarks, out _lazyLandmarks);
         _sourcePinFingerprint = ComputeSourcePinFingerprint(regions, regionLandmarkKeys);
     }
 
@@ -324,7 +328,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
     public IReadOnlyDictionary<ulong, (double East, double North)> LandmarkPositions => _landmarkPositions;
 
     /// <summary>Highest intact landmark obstacle top elevation (<see cref="double.NegativeInfinity"/> when none).</summary>
-    public double LandmarkMaxTopZ => _landmarks.MaxTopZ;
+    public double LandmarkMaxTopZ => ComputeLandmarkMaxTopZ();
 
     /// <summary>
     /// Optional read-only building/landmark damage view (spec 0022 D2.1).
@@ -710,6 +714,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
             return;
         }
 
+        PrewarmLandmarksSync(east, north, radius);
         int minX = CellX(east - radius), maxX = CellX(east + radius);
         int minY = CellY(north - radius), maxY = CellY(north + radius);
         for (int y = minY; y <= maxY; y++)
@@ -741,12 +746,14 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
 
         DrainPrewarmed();
         EnsurePrewarmWorker();
+        QueueLandmarkPrewarm(east, north, radius);
         BlockingCollection<long>? queue = _prewarmQueue;
         if (queue is null)
         {
             return;
         }
 
+        PrewarmLandmarksSync(east, north, radius);
         int minX = CellX(east - radius), maxX = CellX(east + radius);
         int minY = CellY(north - radius), maxY = CellY(north + radius);
         for (int y = minY; y <= maxY; y++)
@@ -838,44 +845,27 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
     public bool Intersects(Vec3 point)
     {
         IBuildingDamageReader? reader = DamageReader;
-        if (reader is null)
-        {
-            if (_landmarks.Intersects(point))
-            {
-                return true;
-            }
-
-            int x = CellX(point.X), y = CellY(point.Y);
-            long key = Key(x, y);
-            if (!CanReachRoofs(key, point.Z))
-            {
-                return false;
-            }
-
-            return Cell(key).Intersects(point);
-        }
-
-        if (_landmarks.Intersects(point.X, point.Y, point.Z, reader))
+        if (LandmarksIntersect(point, reader))
         {
             return true;
         }
 
-        int cx = CellX(point.X), cy = CellY(point.Y);
-        long cellKey = Key(cx, cy);
-        if (!CanReachRoofs(cellKey, point.Z))
+        int x = CellX(point.X), y = CellY(point.Y);
+        long key = Key(x, y);
+        if (!CanReachRoofs(key, point.Z))
         {
             return false;
         }
 
-        return Cell(cellKey).Intersects(point.X, point.Y, point.Z, reader);
+        return reader is null
+            ? Cell(key).Intersects(point)
+            : Cell(key).Intersects(point.X, point.Y, point.Z, reader);
     }
 
     public bool SegmentHits(Vec3 from, Vec3 to, out double t)
     {
         IBuildingDamageReader? reader = DamageReader;
-        bool hit = reader is null
-            ? _landmarks.SegmentHits(from, to, out double best)
-            : _landmarks.SegmentHits(from, to, reader, out best);
+        bool hit = LandmarksSegmentHits(from, to, reader, out double best);
 
         int minX = CellX(DeterministicMath.Min(from.X, to.X));
         int maxX = CellX(DeterministicMath.Max(from.X, to.X));
@@ -909,7 +899,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
     public bool SegmentHitsBox(Vec3 from, Vec3 to, out double t, out ObstacleBox hitBox)
     {
         IBuildingDamageReader? reader = DamageReader;
-        bool hit = _landmarks.SegmentHitsBox(from, to, reader, out double best, out ObstacleBox bestBox);
+        bool hit = LandmarksSegmentHitsBox(from, to, reader, out double best, out ObstacleBox bestBox);
 
         int minX = CellX(DeterministicMath.Min(from.X, to.X));
         int maxX = CellX(DeterministicMath.Max(from.X, to.X));
@@ -961,7 +951,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
         }
 
         IBuildingDamageReader? reader = DamageReader;
-        int written = _landmarks.QueryRadius(centre, maxRadius, horizontalScale, results, reader);
+        int written = LandmarksQueryRadius(centre, maxRadius, horizontalScale, results, reader);
         if (written >= results.Length)
         {
             return written;
@@ -1084,6 +1074,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
                     break;
                 }
 
+                DrainLandmarkPrewarmOnWorker();
                 try
                 {
                     ObstacleIndex built = BuildCell(key);
@@ -1145,8 +1136,7 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
             string? json = ReadRegionText(region.Directory, "landmarks.json");
             if (string.IsNullOrEmpty(json))
                 return list;
-            file = JsonSerializer.Deserialize<LandmarkFile>(json,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            file = JsonSerializer.Deserialize<LandmarkFile>(json, ManifestJsonOptions);
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
         {

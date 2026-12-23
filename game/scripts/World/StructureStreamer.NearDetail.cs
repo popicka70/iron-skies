@@ -64,7 +64,11 @@ public sealed partial class StructureStreamer : Node3D
     [ThreadStatic]
     private static TerraceClusterWorkspace? t_clusterWorkspace;
 
-    private readonly List<ExtrudedRoofBuilder.RoofVertex> _extrudedRoofScratch = new(512);
+    [ThreadStatic]
+    private static List<ExtrudedRoofBuilder.RoofVertex>? t_extrudedRoofScratch;
+
+    private static List<ExtrudedRoofBuilder.RoofVertex> GetExtrudedRoofScratch() =>
+        t_extrudedRoofScratch ??= new List<ExtrudedRoofBuilder.RoofVertex>(512);
 
     private double EffectiveNearDetailRadius =>
         _qualityDetailScale <= 0.55 || GpuBudgetDiagnostics.NoNearDetail ? 0.0
