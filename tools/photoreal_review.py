@@ -190,6 +190,12 @@ def is_public(ref: dict) -> bool:
     return ref["licence"].lower().startswith(PUBLIC_LICENCES)
 
 
+def caption(ref: dict, width: int = 58) -> str:
+    """Author and licence in one line. A long author is cut, the licence never."""
+    author, room = ref["author"], width - len(ref["licence"]) - 2
+    return f"{author if len(author) <= room else author[:room - 3] + '...'}, {ref['licence']}"
+
+
 def fitted(path: Path | None, size: tuple[int, int], missing: str) -> Image.Image:
     """The picture cut to the cell, or a grey cell with the reason."""
     if path is None or not path.exists():
@@ -215,7 +221,7 @@ def make_sheet(views: list[dict], references: list[dict], new: Path, old: Path |
         refs = [r for r in references if r["view"] == view["id"] and (is_public(r) or not public)]
         refs.sort(key=lambda r: not photo_path(r).exists())
         ref = refs[0] if refs else None
-        credit = f"{ref['author']}, {ref['licence']}" if ref else "no photograph"
+        credit = caption(ref) if ref else "no photograph"
         cells = [(photo_path(ref) if ref else None, credit)]
         if old is not None:
             cells.append((old / f"{view['id']}.png", f"old: {view['id']}"))

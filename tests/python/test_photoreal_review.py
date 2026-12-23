@@ -115,6 +115,12 @@ class SheetTests(unittest.TestCase):
         self.assertTrue(review.is_public({"licence": "Public domain"}))
         self.assertFalse(review.is_public({"licence": "CC BY-SA 4.0"}))
 
+    def test_caption_cuts_a_long_author_but_never_the_licence(self) -> None:
+        text = review.caption({"author": "A" * 90, "licence": "CC BY 2.0"})
+        self.assertTrue(text.endswith("..., CC BY 2.0"))
+        self.assertLessEqual(len(text), 58)
+        self.assertEqual(review.caption({"author": "Tswgb", "licence": "Public domain"}), "Tswgb, Public domain")
+
     def test_sheet_has_a_row_per_view_and_stays_small(self) -> None:
         views = review.load_views("W")
         with tempfile.TemporaryDirectory() as tmp:

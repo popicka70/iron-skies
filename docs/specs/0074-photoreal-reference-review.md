@@ -1,6 +1,6 @@
 # 0074 — Reference photographs and blind review
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-23
 **Area:** tools, rendering, docs
 
@@ -46,24 +46,24 @@ A view that the current game cannot show yet is still captured. It documents the
 
 ## Plan
 
-1. [ ] `data/photoreal/views.json`: id, set, start, height, camera, angles, aircraft, weather, date, UTC
+1. [x] `data/photoreal/views.json`: id, set, start, height, camera, angles, aircraft, weather, date, UTC
    time, frame number, sky/ground/aircraft regions. Add a schema test in `tests/python`.
-2. [ ] `tools/photoreal_review.sh capture <dir> [--set L|W] [--only id] [--quality high|ultra]`, using
+2. [x] `tools/photoreal_review.sh capture <dir> [--set L|W] [--only id] [--quality high|ultra]`, using
    fixed frame time and frame dumps. Add a repeatability self-check that runs one view twice.
-3. [ ] `tools/photoreal_review.py stats`: per region 5th, 50th and 95th percentile luminance, share of
+3. [x] `tools/photoreal_review.py stats`: per region 5th, 50th and 95th percentile luminance, share of
    crushed and clipped pixels, saturation, zenith-to-horizon gradient, contrast against distance, and
    GPU p50/p95 from the log. Output JSON and a table.
-4. [ ] Collect 2 to 4 photographs per view with source, author, licence, estimated height and sun
+4. [x] Collect 2 to 4 photographs per view with source, author, licence, estimated height and sun
    height in `data/photoreal/references.json`. `check_licenses.py` must cover any committed photo.
-5. [ ] `photoreal_review.py sheet` (reference, old, new) and `vote`: random left/right order, hidden key
+5. [x] `photoreal_review.py sheet` (reference, old, new) and `vote`: random left/right order, hidden key
    file, one answer per view (left, right, same) plus "clearly worse" flag, result as JSON.
-6. [ ] **Recover the lost GPU time.** London sideways, clear, 3608×2030 measured 9.9 to 10.4 ms on `High`
+6. [x] **Recover the lost GPU time.** London sideways, clear, 3608×2030 measured 9.9 to 10.4 ms on `High`
    on 2026-12-23, against 7.05 ms in spec 0038. In the same runs the 95th percentile frame time on
    `Ultra` was about 39 ms, against 21 ms. Repeat with a Release build on an idle machine, then find the
    causing commits with `gpu_attribution.sh` and `git bisect`. Later specs start from the result.
-7. [ ] Capture and score the current build on `High` and `Ultra`. Commit the numbers and one sheet per
+7. [x] Capture and score the current build on `High` and `Ultra`. Commit the numbers and one sheet per
    set as JPEG (at most 400 KB each).
-8. [ ] Document the routine in `docs/wiki/rendering-and-performance.md` and add a skill
+8. [x] Document the routine in `docs/wiki/rendering-and-performance.md` and add a skill
    `.opencode/skills/photoreal-review/SKILL.md`.
 
 ## Acceptance and verification
@@ -80,10 +80,59 @@ A view that the current game cannot show yet is still captured. It documents the
   period photographs only for content such as streets, fields and paint.
 - Statistics warn about regressions. They never approve a step.
 
+## Results (2026-12-23)
+
+**Tool.** `tools/photoreal_review.sh` and `tools/photoreal_review.py`, 24 views in
+`data/photoreal/views.json`, 62 photographs (CC0, public domain or CC BY; 2 or 3 per view) in
+`data/photoreal/references.json`. Routine: `.opencode/skills/photoreal-review/SKILL.md`.
+
+**Repeatability.** Four views captured twice: Dover 0.0002, London cockpit sideways 0.0000, thunderstorm
+0.0000, evening deck 0.0002 of 255 (limit 0.1). The other 20 were not repeated.
+A full `Ultra` run took 33 minutes.
+
+**Lost frame time (step 6).** London sideways, clear, 3608×2030, VSync off. All values in ms.
+
+| Build | High p50 / p95 / p99 | High GPU p50 | Ultra p50 / p95 / p99 | Ultra GPU p50 |
+| --- | --- | --- | --- | --- |
+| `97cece78`, before | 10.32 / 35.12 / 51.17 | 10.17 | 17.29 / 51.53 / 60.01 | 16.58 |
+| `d038a0dc`, after | 7.31 / 9.24 / 11.21 | 7.00 | 16.17 / 19.67 / 21.12 | 15.93 |
+| after, thunderstorm | 8.87 / 12.52 / 16.14 | 8.07 | 18.33 / 22.16 / 23.68 | 17.93 |
+
+1. Ambient air traffic (spec 0072, `1fe655c9`) asks for obstacles around up to 24 aircraft in 300 km. That
+   overflowed the 48-cell cache, and the player's cells were decoded again inside the simulation step
+   (22 ms each, about 12 a second). Aircraft that cannot reach a roof no longer ask, the player has
+   priority, and the cache holds 160 cells while ambient traffic is on.
+2. All road vehicles moved in the same tick, ten times a second (5 to 6 ms). Each now has its own turn.
+
+The GPU median fell with the stalls. The likely reason is a lower GPU clock while the frame waited; that
+was not measured.
+
+**Starting point.** Numbers for both qualities:
+[`baseline-2026-12-23.json`](../../data/photoreal/baseline-2026-12-23.json). Sheets, photograph left and
+game on `Ultra` right: [land](../media/photoreal-review/baseline-2026-12-23-L.jpg),
+[weather](../media/photoreal-review/baseline-2026-12-23-W.jpg). GPU p50 at 1920×1080 is 4.1 to 8.5 ms on
+`Ultra` and 3.3 to 7.8 ms on `High`; London at 4,000 m is the most expensive view.
+
+| Seen in the comparison | Belongs to |
+| --- | --- |
+| Flat tone: median span between the 5th and 95th luma percentile is 116, photographs 155 (both reduced to 960×540). No game view has more than 0.1 % clipped pixels, 22 of 62 photographs do | 0075 |
+| Clear sky is an even grey-blue; the ground keeps its colour to a hard horizon with little haze | 0075 |
+| Airfield grass is a flat grey plane; Normandy lacks its dense hedge pattern; field colours are blotchy | 0077 |
+| Trees are one bright green and stand apart from the ground | 0079 |
+| The sea repeats a visible wave pattern | 0081 |
+| Stratus and nimbostratus have no structure below; cumulus are small separate lumps | 0083 |
+| Thunderstorm is a speckled block without an anvil; the warm front layer has holes | 0083, 0084 |
+| No rain shaft below the shower and no halo in the warm front; the rain view has a bright line at the horizon | 0086 |
+| Evening deck stays grey instead of taking the colour of the low sun | 0084 |
+
 ## Remaining work
 
-Everything; not started.
+- The blind vote has only been tested with small images. Its first real use is spec 0075, with these
+  captures as the old side. The owner votes.
+- Height and sun height of the photographs are estimated by eye.
+- Captures at the owner's 4K `Ultra` setting are left to `--res`; the baseline is 1920×1080.
 
 ## Changelog
 
+- 2026-12-23 — Done: tool, views, photographs, frame time fix, baseline.
 - 2026-12-23 — Proposed.
