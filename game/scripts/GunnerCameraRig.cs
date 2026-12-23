@@ -78,14 +78,11 @@ public static class GunnerCameraRig
         Basis localLook = Basis.LookingAt(aimLocal, refUpLocal);
         Vector3 eyeUp = localLook.Y;
 
-        // Position the gunner's eye right above the breech with clean clearance outside the hull skin.
-        float verticalClearance = def.ElevationMaxDeg <= 5.0
-            ? -0.32f
-            : (def.ElevationMinDeg >= -5.0 ? 0.34f : 0.22f);
-        Vector3 eyeLocal = pivotLocal
-            + Vector3.Up * verticalClearance
-            + eyeUp * 0.08f
-            + aimLocal * 0.16f;
+        // Compute outward hull clearance so the gunner's eye sits cleanly outside solid
+        // exterior turret fairings, tail cones, nose turrets, dorsal domes, and waist skins.
+        GunnerSystem.GetAzimuthArcBounds(def, out double azCenterDeg, out _, out _);
+        Vector3 clearanceOffset = ComputeExteriorHullClearance(def, azCenterDeg, aimLocal, eyeUp);
+        Vector3 eyeLocal = pivotLocal + clearanceOffset;
 
         camPos = aircraftPos + aircraftBasis * eyeLocal;
         camBasis = (aircraftBasis * localLook).Orthonormalized();
@@ -96,5 +93,46 @@ public static class GunnerCameraRig
         boreWorldPoint = muzzleWorld + (aircraftBasis * boreLocalDir) * 600.0f;
         _ = currentFovDeg;
         return true;
+    }
+
+    private static Vector3 ComputeExteriorHullClearance(
+        GunMountDefinition def, double azCenterDeg, Vector3 aimLocal, Vector3 eyeUp)
+    {
+        double absCenter = System.Math.Abs(azCenterDeg);
+
+        // Rear tail turrets (B-17G, B-24J, Lancaster, Wellington, Halifax) sit inside the
+        // solid exterior tail cone 1.5-2.0 m ahead of the extreme tail stinger tip.
+        if (def.PivotBody.X < -6.0 && absCenter >= 135.0)
+        {
+            return Vector3.Back * 1.95f + Vector3.Up * 0.25f + aimLocal * 0.35f;
+        }
+
+        // Nose and chin turrets sit behind exterior glazing/chin fairings.
+        if (def.PivotBody.X > 3.0 && absCenter <= 45.0)
+        {
+            return Vector3.Forward * 1.55f + eyeUp * 0.15f + aimLocal * 0.30f;
+        }
+
+        // Waist / beam / cheek lateral mounts step cleanly outboard past the fuselage skin.
+        if (System.Math.Abs(def.PivotBody.Y) >= 0.7)
+        {
+            float sideSign = def.PivotBody.Y >= 0.0 ? 1.0f : -1.0f;
+            return new Vector3(sideSign * 0.58f, 0.22f, 0.0f) + aimLocal * 0.40f;
+        }
+
+        // Dorsal / top turrets step cleanly above the turret dome.
+        if (def.ElevationMinDeg >= -5.0)
+        {
+            return Vector3.Up * 0.75f + aimLocal * 0.45f;
+        }
+
+        // Ventral / ball turrets step cleanly below the ball dome.
+        if (def.ElevationMaxDeg <= 5.0)
+        {
+            return Vector3.Down * 0.75f + aimLocal * 0.45f;
+        }
+
+        // Rear-cockpit / radio flexible guns (e.g. Bf 110 G-4 rear, B-17G radio).
+        return Vector3.Up * 0.58f + aimLocal * 0.45f;
     }
 }
