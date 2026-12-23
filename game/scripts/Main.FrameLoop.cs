@@ -170,6 +170,7 @@ public partial class Main : Node3D
                 _cinemaCameraBadge.Visible = false;
             }
             HideBombingOverlays();
+            HideGunnerSightOverlay();
         }
         _viewRange.Tick(delta);
         if (_renderOrigin.Globe is { } rangeGlobe)

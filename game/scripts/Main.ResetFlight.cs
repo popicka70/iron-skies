@@ -660,6 +660,7 @@ public partial class Main : Node3D
         _camTargetOverride = null;
         _cockpitFixateTargetInitialized = false;
         ResetBombingState();
+        ResetPlayerGunnerState();
         ResetExplosionsAndDestruction();
         _detonationAudio?.ResetAll();
 

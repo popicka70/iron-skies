@@ -27,7 +27,7 @@ public partial class Main : Node3D
         _camera = new Camera3D
         {
             Fov = 72.0f,
-            Near = _cameraMode is CameraMode.Cockpit or CameraMode.Bombardier ? 0.05f : 1.0f,
+            Near = _cameraMode is CameraMode.Cockpit or CameraMode.Bombardier or CameraMode.Gunner ? 0.05f : 1.0f,
             Far = MaxViewDistance,
         };
         AddChild(_camera);
@@ -181,6 +181,10 @@ public partial class Main : Node3D
         {
             ApplyBombardierLook(yaw, pitch);
         }
+        else if (_cameraMode == CameraMode.Gunner)
+        {
+            ApplyGunnerKeyLook(yaw, pitch);
+        }
     }
 
     /// <summary>
@@ -220,11 +224,16 @@ public partial class Main : Node3D
         bool inBombBayView = _cameraMode == CameraMode.BombBay
             && !(_camFixedOffset.HasValue
                 && PromoCameraModel.ShouldCutBombBayToImpact(_tick * PhysicsDt + _viewTimeOffset, _bombBayCutAtSec));
-        _camera.Near = _cameraMode is CameraMode.Cockpit or CameraMode.Bombardier ? 0.05f : inBombBayView ? 0.08f : 1.0f;
+        _camera.Near = _cameraMode is CameraMode.Cockpit or CameraMode.Bombardier or CameraMode.Gunner ? 0.05f : inBombBayView ? 0.08f : 1.0f;
         if (_cameraMode != _lastCameraMode)
         {
             _cockpitViewStabilizer.Reset();
+            if (_lastCameraMode == CameraMode.Gunner)
+            {
+                HideGunnerSightOverlay();
+            }
             _lastCameraMode = _cameraMode;
+            SyncMouseModeForActiveView();
         }
         bool cockpit = _cameraMode == CameraMode.Cockpit;
         bool cinemaCamera = _cameraMode is CameraMode.Flyby or CameraMode.Track;
@@ -291,6 +300,12 @@ public partial class Main : Node3D
         if (_cameraMode == CameraMode.Bombardier)
         {
             UpdateBombardierCamera(delta);
+            return;
+        }
+
+        if (_cameraMode == CameraMode.Gunner)
+        {
+            UpdateGunnerCamera(delta);
             return;
         }
 
