@@ -1,6 +1,6 @@
 # ADR-0040: photoreal rendering — physical light, composed ground and reference-matched acceptance
 
-- **Status:** Proposed (would extend [ADR-0025](0025-ground-photorealism-pipeline.md) and [ADR-0009](0009-aircraft-visual-review-loop.md); confirms [ADR-0001](0001-engine-and-language.md))
+- **Status:** Accepted (extends [ADR-0025](0025-ground-photorealism-pipeline.md) and [ADR-0009](0009-aircraft-visual-review-loop.md); confirms [ADR-0001](0001-engine-and-language.md))
 - **Date:** 2026-12-23
 - **Area:** rendering, terrain, structures, vegetation, aircraft, assets, tools
 - **Related:** [ADR-0008](0008-ortho-imagery-source.md), [ADR-0011](0011-world-structures.md),
@@ -161,8 +161,8 @@ new ADR on a separate Vulkan renderer for terrain and atmosphere.
 
 P1 and P2 each start with a small prototype of these points.
 
-## Decisions needed from the owner
+## Owner decisions (2026-12-23)
 
-1. Accept that midday colours and all weather looks will change.
-2. Accept the `High` and `Ultra` GPU limits above, or set others.
-3. Accept the exit rule after P2.
+1. Midday colours and all weather looks may change.
+2. The `High` and `Ultra` GPU limits above apply.
+3. The exit rule after P2 applies.

@@ -49,7 +49,8 @@ weather develops while flying. The pilot can still choose exactly what they want
   inside its ranges and writes a normal version 3 weather. Extreme mixtures are refused by rules, for
   example snow with a freezing level at 3,000 m.
 - **Change:** key times with smooth transitions. Sun height drives cumulus growth and fog clearing.
-  Fronts move with the wind. A switch keeps the weather constant.
+  Fronts move with the wind. Change is the default (owner, 2026-12-23); a switch keeps the weather
+  constant.
 - **Launcher:** three choices, "Typical for the month" (random), "Choose situation", "Classic preset",
   plus reroll, seed, time of day and constant or changing weather. A preview shows cloud layers by
   height and a short text: base, tops, visibility, wind, icing level, trend.

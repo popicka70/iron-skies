@@ -1,6 +1,6 @@
 # ADR-0041: living weather — cloud types, one shared cloud field and light that follows from it
 
-- **Status:** Proposed (would extend [ADR-0040](0040-photoreal-rendering-architecture.md); replaces the
+- **Status:** Accepted (extends [ADR-0040](0040-photoreal-rendering-architecture.md); replaces the
   cloud part of its step P5)
 - **Date:** 2026-12-23
 - **Area:** atmosphere, weather, rendering, flight model, AI, multiplayer, UI
@@ -168,9 +168,10 @@ cloud volume near the camera (see alternatives).
 
 W1 and W2 start with a prototype of these points.
 
-## Decisions needed from the owner
+## Owner decisions (2026-12-23)
 
-1. Should icing and strong storm air be on by default, or a realism option? Proposal: turbulence always
-   on, icing as an option that is on by default in single-player and set by the server online.
-2. May weather change during a mission by default? Proposal: yes, with a "keep weather constant" switch.
-3. May AI and flak lose sight of targets in cloud? Proposal: yes. It makes both easier to escape.
+1. Icing is on by default. It stays a realism setting; online, the server's setting applies.
+2. Weather that changes during a mission is a goal of this work, so it is the default. A "keep weather
+   constant" switch remains for training and tests.
+3. AI must not see through clouds. This covers fighters, gunners and optically aimed flak. Radar is not
+   blocked by cloud.

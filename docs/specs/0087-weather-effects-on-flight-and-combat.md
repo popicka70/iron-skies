@@ -28,7 +28,8 @@ in a thunderstorm and ice above the freezing level. Player, AI and flak follow t
 - Deterministic, no allocation, at most 5 µs per aircraft and step for all weather effects.
 - Published sources for every number; validation table as in earlier flight-model work.
 - Server decides which effects are active; clients see the setting before joining.
-- Owner decisions 1 and 3 of ADR-0041 are needed before steps 4 and 7.
+- Icing is on by default; the server's setting applies online (owner, 2026-12-23).
+- AI fighters, gunners and optical flak never see through cloud (owner, 2026-12-23).
 
 ## Design
 
@@ -77,7 +78,8 @@ in a thunderstorm and ice above the freezing level. Player, AI and flak follow t
 
 ## Risks and decisions
 
-- Icing can frustrate new players. It is a clear switch with a cockpit message in easy mode.
+- Icing can frustrate new players. It is on by default, so a cockpit message must warn early, and the
+  realism page has a clear switch.
 - Vertical air changes AI energy fights. Compare win rates before and after on 200 seeded duels.
 - Better cover in cloud lowers flak and AI hits. Tune by detection rules, not by hidden bonuses.
 
