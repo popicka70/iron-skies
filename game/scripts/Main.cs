@@ -817,7 +817,6 @@ public partial class Main : Node3D
         _damHydrologyRenderer?.SetVolumetricCloudBuffer(null, false);
         _aircraftVisibility?.SetVolumetricCloudBuffer(null, false);
         DisposeExplosionsAndDestructionOnExit();
-        _terrain?.SetVolumetricCloudShadowMap(default, force: true);
         _volumetricClouds?.DisposeGpuResources();
         if (!_mapEditorShowcase)
         {

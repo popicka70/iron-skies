@@ -190,8 +190,6 @@ public sealed partial class StructureStreamer : Node3D
         new(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), Vector3.Zero);
     private static readonly StringName ParamNightBlackout = new("night_blackout");
     private float _appliedNightBlackout = -1.0f;
-    private VolumetricCloudShadowBinding _volumetricCloudShadow;
-    private bool _hasAppliedVolumetricCloudShadow;
     private ShaderMaterial _networkMaterial = null!;
     private ShaderMaterial _networkBridgeOpaqueMaterial = null!;
     private ShaderMaterial _networkRoadMaterial = null!;

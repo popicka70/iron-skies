@@ -111,8 +111,7 @@ void main() {
     float horiz_len = length(sun_en);
     vec2 sun_en_dir = horiz_len > 1e-4 ? (sun_en / horiz_len) : vec2(0.0);
 
-    // Clamped sun slope matches CloudShadowModel.MinProjectionElevationDeg (8 deg)
-    // and MaxProjectionShiftMeters (12,000 m) so low dawn/dusk sun casts long, bounded shadows.
+    // Sun slope of at least 8 degrees and at most 12 km of shift, so a low sun casts long but bounded shadows.
     float clamped_elev_rad = radians(clamp(sun_elev, 8.0, 89.5));
     float sin_elev = max(sin(clamped_elev_rad), 0.139);
     float cot_elev = cos(clamped_elev_rad) / sin_elev;
@@ -176,10 +175,7 @@ void main() {
         }
     }
 
-    // Diffuse multi-scattered ground transmittance (1.0 = sunlit, ~0.04 = deep storm umbra).
-    float raw_trans = 0.04 + 0.96 * exp(-tau);
-    float edge_fade = smoothstep(0.80, 0.97, rad);
-    float final_trans = mix(raw_trans, 1.0, edge_fade);
-
-    imageStore(out_shadow_map, px, vec4(clamp(final_trans, 0.0, 1.0), 0.0, 0.0, 0.0));
+    // Only the direct sun; the light that clouds scatter down is part of the sky light (spec 0075).
+    // The reader fades to the mean share at the edge of the map.
+    imageStore(out_shadow_map, px, vec4(exp(-tau), 0.0, 0.0, 0.0));
 }

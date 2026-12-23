@@ -55,8 +55,6 @@ public sealed partial class GroundClutterRing : Node3D
     private float _lastNightGain = float.NaN;
     private Vector2 _lastWindDir;
     private float _lastWindStrength = float.NaN;
-    private VolumetricCloudShadowBinding _cloudShadow;
-    private bool _hasCloudShadow;
 
     public bool Enabled => _enabled;
 
@@ -223,24 +221,6 @@ public sealed partial class GroundClutterRing : Node3D
         _grassMaterial?.SetShaderParameter(ParamSunSss, 0.30f * sssScale);
         _rockMaterial?.SetShaderParameter(ParamWeatherWetness, wetness);
         _rockMaterial?.SetShaderParameter(ParamWeatherSnow, snow);
-    }
-
-    internal void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
-    {
-        if (!_enabled)
-        {
-            return;
-        }
-
-        if (!force && _hasCloudShadow && _cloudShadow.IsEffectivelyEqual(in binding))
-        {
-            return;
-        }
-
-        _cloudShadow = binding;
-        _hasCloudShadow = true;
-        binding.ApplyTo(_grassMaterial);
-        binding.ApplyTo(_rockMaterial);
     }
 
     public void UpdateFocus(double east, double north, double altitudeMslM)

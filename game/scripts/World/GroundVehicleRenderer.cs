@@ -41,7 +41,6 @@ public sealed partial class GroundVehicleRenderer : Node3D
     private float _hdrEmissionScale = 1.0f;
     private float _reduceFlashes;
     private float _weatherWetness;
-    private VolumetricCloudShadowBinding _cloudShadow;
     private readonly bool[] _prevTurretPopped = new bool[1024];
     private readonly ShaderMaterial?[] _poolMaterials = new ShaderMaterial?[4];
 
@@ -149,13 +148,6 @@ public sealed partial class GroundVehicleRenderer : Node3D
         _hdrEmissionScale = Math.Clamp(hdrEmissionScale, 0.25f, 6.0f);
         _reduceFlashes = Math.Clamp(reduceFlashes, 0.0f, 1.0f);
         _weatherWetness = Math.Clamp(weatherWetness, 0.0f, 1.0f);
-        ApplySharedUniformsToAllMaterials();
-    }
-
-    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding)
-    {
-        if (_cloudShadow.IsEffectivelyEqual(in binding)) return;
-        _cloudShadow = binding;
         ApplySharedUniformsToAllMaterials();
     }
 
@@ -499,7 +491,6 @@ public sealed partial class GroundVehicleRenderer : Node3D
         mat.SetShaderParameter(ParamWeatherWetness, _weatherWetness);
         mat.SetShaderParameter(ParamBlastPosRad, _blastPosRad);
         mat.SetShaderParameter(ParamBlastColEnergy, _blastColEnergy);
-        _cloudShadow.ApplyTo(mat);
     }
 
     private PoolSlot CreatePool(int poolIndex, string name, Mesh lod0, Mesh lod1, Mesh lod2, Color baseColor, float roughness, float metallic)

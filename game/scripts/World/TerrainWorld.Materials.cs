@@ -415,10 +415,6 @@ public sealed partial class TerrainWorld : Node3D
         ApplySeaVolumetricCloudUniforms(material);
         ApplyWaterOrtho(material);
         ApplyRiverOrigin(material);
-        if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
-        {
-            _volumetricCloudShadow.ApplyTo(material);
-        }
         return material;
     }
 
@@ -596,25 +592,6 @@ public sealed partial class TerrainWorld : Node3D
         }
     }
 
-    /// <summary>
-    /// Binds the synchronized 2D GPU cloud shadow map (<c>512×512</c> R8) across terrain
-    /// (rock + lowland), open sea, and river materials with dirty-checking and zero heap allocations.
-    /// </summary>
-    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
-    {
-        if (!force && _hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.IsEffectivelyEqual(in binding))
-        {
-            return;
-        }
-
-        _volumetricCloudShadow = binding;
-        _hasAppliedVolumetricCloudShadow = true;
-        binding.ApplyTo(_material);
-        binding.ApplyTo(_lowlandMaterial);
-        binding.ApplyTo(_seaMaterial);
-        binding.ApplyTo(_riverMaterial);
-    }
-
     private void ApplySeaVolumetricCloudUniforms(ShaderMaterial material)
     {
         material.SetShaderParameter(ParamCloudVolEnabled, _volumetricCloudActive ? 1.0f : 0.0f);
@@ -653,112 +630,6 @@ public sealed partial class TerrainWorld : Node3D
         if (_seaMaterial is not null)
             ApplyWaterEnvironment(_seaMaterial);
         UpdateWaterNightAndWeather();
-    }
-
-    /// <summary>
-    /// Updates sun-projected, wind-drifted cumulus cloud shadow uniforms across terrain
-    /// (rock + lowland) and sea materials using cached <see cref="StringName"/> bindings
-    /// with dirty-checking and zero managed heap allocations.
-    /// </summary>
-    public void SetCloudShadows(
-        float cloudCoverage,
-        float sunElevationDeg,
-        Vector3 sunDirection,
-        float windSpeedMs,
-        float windDirDeg,
-        float cloudBaseM,
-        double elapsedTimeSec,
-        bool force = false)
-    {
-        _cloudShadowCoverage = cloudCoverage;
-        _cloudShadowSunElevDeg = sunElevationDeg;
-        _cloudShadowSunDir = sunDirection;
-        _cloudShadowWindSpeedMs = windSpeedMs;
-        _cloudShadowWindDirDeg = windDirDeg;
-        _cloudShadowBaseM = cloudBaseM;
-        _cloudShadowElapsedSec = elapsedTimeSec;
-        _hasCloudShadowInput = true;
-        ApplyCloudShadows(force);
-    }
-
-    private void ApplyCloudShadows(bool force = false)
-    {
-        if (!_hasCloudShadowInput
-            || (_material is null && _lowlandMaterial is null && _seaMaterial is null))
-        {
-            return;
-        }
-
-        double originEast = _renderOrigin?.East ?? 0.0;
-        double originNorth = _renderOrigin?.North ?? 0.0;
-
-        CloudShadowModel.CloudShadowParams next = CloudShadowModel.Compute(
-            _cloudShadowCoverage,
-            _cloudShadowSunElevDeg,
-            _cloudShadowSunDir.X,
-            _cloudShadowSunDir.Y,
-            _cloudShadowSunDir.Z,
-            _cloudShadowWindSpeedMs,
-            _cloudShadowWindDirDeg,
-            _cloudShadowBaseM,
-            _cloudShadowElapsedSec,
-            originEast,
-            originNorth);
-
-        if (!next.Active)
-        {
-            if (!force && _cloudShadowsWereInactive)
-            {
-                return;
-            }
-
-            _cloudShadowsWereInactive = true;
-            _lastCloudShadowParams = default;
-            ResetCloudShadowsOnMaterials();
-            return;
-        }
-
-        if (!force
-            && !_cloudShadowsWereInactive
-            && MathF.Abs(next.Strength - _lastCloudShadowParams.Strength) < 1e-4f
-            && MathF.Abs(next.Coverage - _lastCloudShadowParams.Coverage) < 1e-4f
-            && MathF.Abs(next.Softness - _lastCloudShadowParams.Softness) < 1e-4f
-            && MathF.Abs(next.OffsetX - _lastCloudShadowParams.OffsetX) < 0.25f
-            && MathF.Abs(next.OffsetZ - _lastCloudShadowParams.OffsetZ) < 0.25f)
-        {
-            return;
-        }
-
-        _cloudShadowsWereInactive = false;
-        _lastCloudShadowParams = next;
-        Vector2 offset = new(next.OffsetX, next.OffsetZ);
-        if (_material is not null)
-            ApplyCloudShadowsToMaterial(_material, in next, offset);
-        if (_lowlandMaterial is not null)
-            ApplyCloudShadowsToMaterial(_lowlandMaterial, in next, offset);
-        if (_seaMaterial is not null)
-            ApplyCloudShadowsToMaterial(_seaMaterial, in next, offset);
-    }
-
-    private static void ApplyCloudShadowsToMaterial(
-        ShaderMaterial material,
-        in CloudShadowModel.CloudShadowParams p,
-        Vector2 offset)
-    {
-        material.SetShaderParameter(ParamCloudShadowStrength, p.Strength);
-        material.SetShaderParameter(ParamCloudShadowCoverage, p.Coverage);
-        material.SetShaderParameter(ParamCloudShadowSoftness, p.Softness);
-        material.SetShaderParameter(ParamCloudShadowOffset, offset);
-    }
-
-    private void ResetCloudShadowsOnMaterials()
-    {
-        if (_material is not null)
-            _material.SetShaderParameter(ParamCloudShadowStrength, 0.0f);
-        if (_lowlandMaterial is not null)
-            _lowlandMaterial.SetShaderParameter(ParamCloudShadowStrength, 0.0f);
-        if (_seaMaterial is not null)
-            _seaMaterial.SetShaderParameter(ParamCloudShadowStrength, 0.0f);
     }
 
     private void UpdateWaterNightAndWeather(bool force = false)
@@ -931,8 +802,6 @@ public sealed partial class TerrainWorld : Node3D
         GroundMaskCache.SetRenderOrigin(origin);
         BakedLodCache.SetRenderOrigin(origin);
         ApplyTerrainFocus();
-        if (_hasCloudShadowInput && !_cloudShadowsWereInactive)
-            ApplyCloudShadows(force: true);
         ApplyCanopyEastRect(_material);
         ApplyCanopyEastRect(_lowlandMaterial);
         SetTerrainParameter("forest_page_origin",
@@ -986,17 +855,8 @@ public sealed partial class TerrainWorld : Node3D
         ApplyWaterMask(shaderMaterial, isSea: true);
         ApplyWaterEnvironment(shaderMaterial);
         ApplySeaVolumetricCloudUniforms(shaderMaterial);
-        if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
-        {
-            _volumetricCloudShadow.ApplyTo(shaderMaterial);
-        }
         ApplyWaterOrtho(shaderMaterial);
         UpdateWaterNightAndWeather(force: true);
-        if (_hasCloudShadowInput && !_cloudShadowsWereInactive)
-            ApplyCloudShadowsToMaterial(
-                shaderMaterial,
-                in _lastCloudShadowParams,
-                new Vector2(_lastCloudShadowParams.OffsetX, _lastCloudShadowParams.OffsetZ));
         // Curvature matches the far terrain in the default mode. The legacy
         // diagnostic keeps the old flat sea so before/after captures differ
         // only by this workstream.

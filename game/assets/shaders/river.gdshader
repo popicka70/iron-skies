@@ -396,7 +396,7 @@ void fragment() {
     }
 
     // Glint and foam get the average sun below the clouds from the weather code; use the sun here.
-    float here = cloud_sun_share(world_pos) / max(cloud_sun_light.y, 0.01);
+    float here = cloud_sun_share(world_pos) * cloud_sun_light.z;
     glint_colour *= here;
     river_foam_scatter *= mix(1.0, here, 0.6);
 

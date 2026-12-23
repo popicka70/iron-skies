@@ -14,9 +14,9 @@ namespace IronSkies.FlightModel.Tests;
 public sealed class VolumetricCloudModelTests
 {
     [Fact]
-    public void WrapPeriod_MatchesCloudShadowModelAndWrapsCleanlyAcrossBoundaries()
+    public void WrapPeriod_WrapsCleanlyAcrossBoundaries()
     {
-        Assert.Equal(CloudShadowModel.WrapPeriodMeters, VolumetricCloudModel.WrapPeriodMeters);
+        Assert.Equal(819_200.0, VolumetricCloudModel.WrapPeriodMeters);
 
         const double p = VolumetricCloudModel.WrapPeriodMeters;
         Assert.Equal(0.0, VolumetricCloudModel.WrapPeriod(0.0, p));
@@ -148,7 +148,7 @@ public sealed class VolumetricCloudModelTests
     public void ComputeShadowMapParams_EnforcesCalmAndTwilightCutoffsAndRebaseInvariance()
     {
         Assert.Equal(
-            (double)CloudShadowModel.MinSunElevationDeg,
+            2.0,
             VolumetricCloudModel.ShadowMapMinSunElevationDeg);
 
         // Calm / clear sky and twilight / night strictly inactive (0.00 ms early-out).

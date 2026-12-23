@@ -54,8 +54,7 @@ public readonly record struct CloudMorphologyParams(
 public static class VolumetricCloudModel
 {
     /// <summary>
-    /// Exact world-space tiling period (metres) synchronized with
-    /// <c>CloudShadowModel.WrapPeriodMeters</c> (<c>128 * 6,400 m = 819.2 km</c>).
+    /// Exact world-space tiling period (metres) of the cloud noise (<c>128 * 6,400 m = 819.2 km</c>).
     /// </summary>
     public const double WrapPeriodMeters = 819_200.0;
 
@@ -284,16 +283,14 @@ public static class VolumetricCloudModel
         double renderOriginNorthM,
         double maxCloudCoverage,
         double sunElevationDeg,
-        GraphicsQualityPreset quality,
-        double overcastFactor = 0.0)
+        GraphicsQualityPreset quality)
     {
         if (!double.IsFinite(camAbsEastM)
             || !double.IsFinite(camAbsNorthM)
             || !double.IsFinite(renderOriginEastM)
             || !double.IsFinite(renderOriginNorthM)
             || !double.IsFinite(maxCloudCoverage)
-            || !double.IsFinite(sunElevationDeg)
-            || !double.IsFinite(overcastFactor))
+            || !double.IsFinite(sunElevationDeg))
         {
             return default;
         }
@@ -303,12 +300,7 @@ public static class VolumetricCloudModel
             return default;
         }
 
-        double sunFade = WeatherVisualParams.SmoothStep(ShadowMapMinSunElevationDeg, 12.0, sunElevationDeg);
-        double safeOvercast = DeterministicMath.Clamp(overcastFactor, 0.0, 1.0);
-        // Prevent double-darkening when global overcast already dims DirectionalLightEnergy,
-        // while keeping broken cumulus streets and storm-front walls crisp and deep.
-        double overcastBalance = 1.0 - 0.30 * WeatherVisualParams.SmoothStep(0.75, 0.98, safeOvercast);
-        double strength = DeterministicMath.Clamp(sunFade * overcastBalance, 0.0, 1.0);
+        double strength = WeatherVisualParams.SmoothStep(ShadowMapMinSunElevationDeg, 12.0, sunElevationDeg);
         if (strength <= 1e-4)
         {
             return default;

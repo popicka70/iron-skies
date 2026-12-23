@@ -43,7 +43,6 @@ internal sealed class WeatherVisualController
     private WorldSurfaceWeatherState _latestSurfaceWeather;
     private bool _hasAppliedOnce;
     private bool _wasClearBaseline = true;
-    private bool _wasCloudShadowActive;
     private bool _wasAuroraActive;
     private bool _wasNightCloudActive;
     private bool _hasLastCelestial;
@@ -58,7 +57,6 @@ internal sealed class WeatherVisualController
     private float _lastCloudFogEnd = float.NaN;
     private float _lastCloudFogDensity = float.NaN;
     private float _smoothedLocalSunTrans = 1.0f;
-    private float _lastAppliedSunModEnergy = float.NaN;
     private double _lastAtmoUpdateSimTimeSec = double.NaN;
     private float _lastAppliedLightning;
     private int _lastPhysicalRevision = -1;
@@ -148,7 +146,7 @@ internal sealed class WeatherVisualController
             sample.VisibilityKm ?? RegionalWeatherMap.DefaultClearVisibilityKm,
             Math.Clamp(hazeTopM, 50.0, 9_000.0),
             sample.LowestCloudBaseMslM > 0.0 ? sample.LowestCloudBaseMslM : 0.0,
-            visual.SunDimmingFactor);
+            WeatherVisualParams.DirectSunShare(in sample));
         return PhysicalAtmosphere.InputsFor(
             Math.Max(eyeHeightM, 0.0), sunDir, moonDir, moonIllumination, in medium);
     }
@@ -227,7 +225,6 @@ internal sealed class WeatherVisualController
         bool qualityChanged = _lastQualityPreset != currentPreset;
 
         double observerLatDeg = ResolveObserverLatitudeDeg(sim, origin, globe);
-        bool cloudShadowCandidate = sample.TotalCloudCoverage > CloudShadowModel.MinCloudCoverage;
         bool auroraCandidate = observerLatDeg >= AuroraSkyModel.MinLatitudeDeg
             && (hasTimeOfDay
                 ? (!_hasLastCelestial || _lastCelestial.SolarElevationDeg < AuroraSkyModel.MaxSunElevationDeg)
@@ -241,8 +238,7 @@ internal sealed class WeatherVisualController
             && !preset.HasRegions
             && visual.IsClearCalmBaseline
             && _wasClearBaseline
-            && !cloudShadowCandidate
-            && !_wasCloudShadowActive
+            && sample.TotalCloudCoverage <= MinShadowCoverage
             && !auroraCandidate
             && !_wasAuroraActive
             && nightCloudCandidate == _wasNightCloudActive
@@ -277,9 +273,6 @@ internal sealed class WeatherVisualController
                 ApplyVolumetricCloudBuffer(
                     _volumetricClouds.CloudBufferTexture,
                     _volumetricClouds.IsRenderingActiveClouds);
-                VolumetricCloudShadowBinding shadowBinding = _volumetricClouds.GetPublishedShadowBinding(
-                    _renderOrigin, curAtmo.SunElevationDegrees, curAtmo.OvercastFactor);
-                ApplyVolumetricShadowBindings(in shadowBinding);
 
                 Vector3 fbSunDir = new(sx, sy, sz);
                 EvaluateAircraftCloudState(
@@ -289,14 +282,11 @@ internal sealed class WeatherVisualController
                     sim,
                     camera,
                     in sample,
-                    in curAtmo,
                     fbSunDir,
                     simTimeSec,
                     delta,
-                    uniformFallback: true,
-                    out float fbCloudImmersion,
-                    out float fbSunMod);
-                ApplyLocalSunShadowModulation(in curAtmo, fbSunMod);
+                    out float fbCloudImmersion);
+                ApplySunlight(in curAtmo, in visual, in sample);
                 if (fbCloudImmersion > CanopyWeatherFxModel.CloudMistActiveThreshold
                     || PrecipitationController.Current.CloudMistIntensity > 0.0f)
                 {
@@ -307,7 +297,7 @@ internal sealed class WeatherVisualController
             else if (_volumetricClouds is not null)
             {
                 ApplyVolumetricCloudBuffer(null, false);
-                ApplyVolumetricShadowBindings(default);
+                CloudSunlight.Reset();
             }
 
             return;
@@ -462,7 +452,6 @@ internal sealed class WeatherVisualController
                 _sun, _moon, atmo, sunDir, moonDir,
                 useExactSunDirection: hasTimeOfDay,
                 useExactMoonDirection: hasTimeOfDay);
-            _lastAppliedSunModEnergy = float.NaN;
 
             GraphicsQualityProfile qualityProfile =
                 GraphicsQualityApplier.ResolveProfile(currentPreset, camera.GetViewport());
@@ -553,13 +542,6 @@ internal sealed class WeatherVisualController
             ApplyVolumetricCloudBuffer(
                 _volumetricClouds.CloudBufferTexture,
                 _volumetricClouds.IsRenderingActiveClouds);
-            VolumetricCloudShadowBinding shadowBinding = _volumetricClouds.GetPublishedShadowBinding(
-                _renderOrigin, atmo.SunElevationDegrees, atmo.OvercastFactor);
-            ApplyVolumetricShadowBindings(in shadowBinding, force: force);
-
-            bool isUniformFallback = !preset.HasRegions
-                && sample.TotalCloudCoverage <= VolumetricCloudModel.MinActiveCoverage
-                && VolumetricCloudModel.TryGetFallbackUniformClouds(preset.Name, out _, out _, out _);
             EvaluateAircraftCloudState(
                 preset,
                 sessionSeed,
@@ -567,36 +549,18 @@ internal sealed class WeatherVisualController
                 sim,
                 camera,
                 in sample,
-                in atmo,
-                sunDir,
+                SkyAtmosphereApplier.SunIsMainLight(in atmo) ? sunDir : moonDir,
                 simTimeSec,
                 delta,
-                isUniformFallback,
-                out aircraftCloudImmersion,
-                out float localSunMod);
-            ApplyLocalSunShadowModulation(in atmo, localSunMod);
+                out aircraftCloudImmersion);
         }
         else
         {
             ApplyVolumetricCloudBuffer(null, false);
-            ApplyVolumetricShadowBindings(default, force: force);
             _smoothedLocalSunTrans = 1.0f;
         }
 
-        float cloudBaseM = sample.LowestCloudBaseMslM > 0.0
-            ? (float)sample.LowestCloudBaseMslM
-            : CloudShadowModel.DefaultCloudBaseMeters;
-        _terrain.SetCloudShadows(
-            (float)sample.TotalCloudCoverage,
-            atmo.SunElevationDegrees,
-            sunDir,
-            (float)sample.WindSpeedMs,
-            (float)sample.WindDirectionDeg,
-            cloudBaseM,
-            simTimeSec,
-            force: force);
-        _wasCloudShadowActive = cloudShadowCandidate
-            && atmo.SunElevationDegrees > CloudShadowModel.MinSunElevationDeg;
+        ApplySunlight(in atmo, in visual, in sample);
 
         WorldSurfaceWeatherState surfaceWx = WorldSurfaceWeatherModel.Compute(
             visual.RainIntensity,
@@ -660,17 +624,8 @@ internal sealed class WeatherVisualController
         DetonationFx?.SetVolumetricCloudBuffer(cloudTex, active);
     }
 
-    private void ApplyVolumetricShadowBindings(in VolumetricCloudShadowBinding binding, bool force = false)
-    {
-        _terrain.SetVolumetricCloudShadowMap(in binding, force: force);
-        _forests?.SetVolumetricCloudShadowMap(in binding, force: force);
-        _structures?.SetVolumetricCloudShadowMap(in binding, force: force);
-        _airfields?.SetVolumetricCloudShadowMap(in binding, force: force);
-        _clutter?.SetVolumetricCloudShadowMap(in binding, force: force);
-    }
-
     /// <summary>
-    /// Cloud at the aircraft (mist on the canopy) and direct sun on the aircraft, both from the shared
+    /// Cloud at the aircraft (mist on the canopy) and direct light on the aircraft, both from the shared
     /// cloud model: the same cloud that is drawn and that AI pilots cannot see through (spec 0082).
     /// </summary>
     private void EvaluateAircraftCloudState(
@@ -680,17 +635,13 @@ internal sealed class WeatherVisualController
         AircraftSimulator? sim,
         Camera3D camera,
         in WeatherSample sample,
-        in SkyAtmosphereState atmo,
-        Vector3 sunDir,
+        Vector3 lightDir,
         double simTimeSec,
         double delta,
-        bool uniformFallback,
-        out float cloudImmersion,
-        out float localSunMod)
+        out float cloudImmersion)
     {
         cloudImmersion = 0.0f;
-        localSunMod = 1.0f;
-        if (_volumetricClouds is null || _renderOrigin is null || !_volumetricClouds.Enabled)
+        if (_renderOrigin is null)
         {
             _smoothedLocalSunTrans = 1.0f;
             return;
@@ -714,37 +665,49 @@ internal sealed class WeatherVisualController
         observer += new Vec3(origin.Easting, origin.Northing, 0.0);
         cloudImmersion = (float)(1.0 - Math.Exp(-ImmersionPathM * field.ExtinctionAt(observer, simTimeSec)));
 
-        double targetSunTrans = 1.0;
-        if (atmo.SunElevationDegrees > VolumetricCloudModel.ShadowMapMinSunElevationDeg && sunDir.Y > 0.02f)
-        {
-            double path = Math.Clamp((SunPathTopM - observer.Z) / sunDir.Y, 0.0, SunPathMaxM);
-            Vec3 toSun = SimBridge.ToSim(sunDir) * path;
-            targetSunTrans = Math.Exp(-field.OpticalDepth(observer, observer + toSun, simTimeSec, SunPathStopAt));
-        }
+        double path = Math.Clamp((SunPathTopM - observer.Z) / Math.Max(lightDir.Y, 0.02f), 0.0, SunPathMaxM);
+        Vec3 toLight = SimBridge.ToSim(lightDir) * path;
+        double target = Math.Exp(-field.OpticalDepth(observer, observer + toLight, simTimeSec, SunPathStopAt));
 
         float dt = (float)Math.Clamp(delta, 0.0, 0.1);
         float blend = dt > 0.0f ? 1.0f - MathF.Exp(-dt * 2.2f) : 1.0f;
-        _smoothedLocalSunTrans += ((float)targetSunTrans - _smoothedLocalSunTrans) * blend;
-
-        float minFloor = uniformFallback ? 0.58f : 0.78f;
-        localSunMod = minFloor + (1.0f - minFloor) * Math.Clamp(_smoothedLocalSunTrans, 0.0f, 1.0f);
+        _smoothedLocalSunTrans += ((float)target - _smoothedLocalSunTrans) * blend;
     }
 
-    private void ApplyLocalSunShadowModulation(in SkyAtmosphereState atmo, float localSunMod)
+    /// <summary>
+    /// Gives the main light the energy that reaches the camera through the clouds, and publishes the map
+    /// from which world shaders take the share at their own position.
+    /// </summary>
+    private void ApplySunlight(in SkyAtmosphereState atmo, in WeatherVisualParams visual, in WeatherSample sample)
     {
-        if (_sun is null || atmo.SunElevationDegrees <= VolumetricCloudModel.ShadowMapMinSunElevationDeg)
+        float effectShare = (float)visual.SunDimmingFactor;
+        float belowClouds = (float)WeatherVisualParams.DirectSunShare(in sample);
+        float cameraShare = MathF.Max(_smoothedLocalSunTrans, CloudSunlight.MinShare);
+        VolumetricCloudShadowBinding map = _volumetricClouds is { Enabled: true } clouds && _renderOrigin is not null
+            ? clouds.GetPublishedShadowBinding(_renderOrigin, atmo.SunElevationDegrees)
+            : default;
+        DirectionalLight3D? main = SkyAtmosphereApplier.SunIsMainLight(in atmo) ? _sun : _moon;
+        if (atmo.Physical || ReferenceEquals(main, _sun))
         {
-            return;
+            float flash = atmo.LightningFlash * SkyAtmosphereModel.FlashEnergy;
+            float clear = atmo.Physical
+                ? PhysicalAtmosphere.MainLightEnergy
+                : MathF.Max(atmo.DirectionalLightEnergy - flash, 0.0f) / effectShare;
+            float energy = clear * cameraShare + flash;
+            if (main is not null && MathF.Abs(main.LightEnergy - energy) > 0.001f * energy)
+            {
+                main.LightEnergy = energy;
+            }
+        }
+        else
+        {
+            cameraShare = effectShare; // the hand-picked moonlight keeps its average
         }
 
-        float targetEnergy = MathF.Max(0.05f, atmo.DirectionalLightEnergy * localSunMod);
-        if (float.IsNaN(_lastAppliedSunModEnergy) || MathF.Abs(targetEnergy - _lastAppliedSunModEnergy) > 0.004f)
-        {
-            _lastAppliedSunModEnergy = targetEnergy;
-            _sun.LightEnergy = targetEnergy;
-        }
+        CloudSunlight.Publish(in map, cameraShare, belowClouds, effectShare);
     }
 
+    private const double MinShadowCoverage = 0.05;
     private const double ImmersionPathM = 250.0;  // full mist from about 0.01 per metre
     private const double SunPathTopM = 15_000.0;  // above every cloud
     private const double SunPathMaxM = 40_000.0;

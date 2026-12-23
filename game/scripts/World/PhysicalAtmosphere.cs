@@ -60,6 +60,9 @@ internal static class PhysicalAtmosphere
 
     public static double CorrectionStops => s_stops;
 
+    /// <summary>Energy of the main light above all clouds.</summary>
+    public static float MainLightEnergy => (float)(SunIsMainLight ? s_shown.Sun : s_shown.Moon).Max;
+
     /// <summary>
     /// Light of a world that has no weather yet: clear air, eye near the ground. Waits for the result.
     /// </summary>
@@ -101,6 +104,7 @@ internal static class PhysicalAtmosphere
         }
 
         SetRange();
+        CloudSunlight.Reset();
     }
 
     /// <summary>Distance at which the far terrain ends; its last part melts into the sky.</summary>
@@ -234,7 +238,7 @@ internal static class PhysicalAtmosphere
         float flash = state.LightningFlash;
         if (flash > 1.0e-4f)
         {
-            energy += flash * 0.60f;
+            energy += flash * SkyAtmosphereModel.FlashEnergy;
             hue = Rgb.Lerp(hue, new Rgb(0.82f, 0.90f, 1.00f), flash * 0.65f);
         }
 

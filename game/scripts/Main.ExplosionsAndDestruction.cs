@@ -181,13 +181,8 @@ public partial class Main : Node3D
         }
 
         _detonationFx?.SetVolumetricCloudBuffer(null, false);
-        _detonationFx?.SetVolumetricCloudShadowMap(default, force: true);
         _targetDestructionAnimator?.SetVolumetricCloudBuffer(null, false);
-        _targetDestructionAnimator?.SetVolumetricCloudShadowMap(default, force: true);
         _entityDestructionFx?.SetVolumetricCloudBuffer(null, false);
-        _entityDestructionFx?.SetVolumetricCloudShadowMap(default);
-        _groundVehicleRenderer?.SetVolumetricCloudShadowMap(default);
-        _trainRenderer?.SetVolumetricCloudShadowMap(default);
         _shockwaveRefraction?.DisposeGpuResources();
     }
 
@@ -355,24 +350,12 @@ public partial class Main : Node3D
             _targetDestructionAnimator?.SetVolumetricCloudBuffer(cloudTex, cloudActive);
             _entityDestructionFx?.SetVolumetricCloudBuffer(cloudTex, cloudActive);
 
-            VolumetricCloudShadowBinding shadowBinding = _volumetricClouds.GetPublishedShadowBinding(
-                _renderOrigin, atmo.SunElevationDegrees, atmo.OvercastFactor);
-            _detonationFx?.SetVolumetricCloudShadowMap(in shadowBinding);
-            _targetDestructionAnimator?.SetVolumetricCloudShadowMap(in shadowBinding);
-            _entityDestructionFx?.SetVolumetricCloudShadowMap(in shadowBinding);
-            _groundVehicleRenderer?.SetVolumetricCloudShadowMap(in shadowBinding);
-            _trainRenderer?.SetVolumetricCloudShadowMap(in shadowBinding);
             _hadVolumetricCloudBindingsLastFrame = true;
         }
         else if (_hadVolumetricCloudBindingsLastFrame)
         {
             _targetDestructionAnimator?.SetVolumetricCloudBuffer(null, false);
             _entityDestructionFx?.SetVolumetricCloudBuffer(null, false);
-            _detonationFx?.SetVolumetricCloudShadowMap(default);
-            _targetDestructionAnimator?.SetVolumetricCloudShadowMap(default);
-            _entityDestructionFx?.SetVolumetricCloudShadowMap(default);
-            _groundVehicleRenderer?.SetVolumetricCloudShadowMap(default);
-            _trainRenderer?.SetVolumetricCloudShadowMap(default);
             _hadVolumetricCloudBindingsLastFrame = false;
         }
     }

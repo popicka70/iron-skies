@@ -85,7 +85,6 @@ public sealed partial class EntityDestructionFx : Node3D
     private MultiMeshInstance3D? _proxyNode, _cylNode, _chunkNode, _puffNode;
     private Texture2D? _cloudTex;
     private bool _cloudActive, _resourcesBuilt;
-    private VolumetricCloudShadowBinding _cloudShadow;
     private RenderOrigin? _origin;
 
     internal GlobeRender? Globe { get; set; }
@@ -161,14 +160,6 @@ public sealed partial class EntityDestructionFx : Node3D
         _cloudTex = cloudTex; _cloudActive = enable;
         if (!_resourcesBuilt) return;
         ApplyCloudOverlay(_chunkMat); ApplyCloudOverlay(_puffMat);
-    }
-
-    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding)
-    {
-        if (_cloudShadow.IsEffectivelyEqual(in binding)) return;
-        _cloudShadow = binding;
-        if (!_resourcesBuilt) return;
-        _cloudShadow.ApplyTo(_proxyMat); _cloudShadow.ApplyTo(_chunkMat); _cloudShadow.ApplyTo(_puffMat);
     }
 
     public void Clear()
@@ -694,7 +685,6 @@ public sealed partial class EntityDestructionFx : Node3D
 
         ApplyBlastLights(_proxyMat); ApplyBlastLights(_chunkMat); ApplyBlastLights(_puffMat);
         ApplyCloudOverlay(_chunkMat); ApplyCloudOverlay(_puffMat);
-        _cloudShadow.ApplyTo(_proxyMat); _cloudShadow.ApplyTo(_chunkMat); _cloudShadow.ApplyTo(_puffMat);
         _resourcesBuilt = true;
     }
 

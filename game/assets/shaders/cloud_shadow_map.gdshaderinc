@@ -7,7 +7,8 @@
 global uniform sampler2D cloud_sun_map : filter_linear, repeat_disable;
 // Centre (east, north) in render space, width in metres, and strength; strength 0 means no map.
 global uniform vec4 cloud_sun_area;
-// x: 1 / share of the sun in the light node, y: mean share of the sun below the clouds.
+// x: 1 / share of the sun in the light node, y: mean share of the sun below the clouds,
+// z: 1 / share of the sun in the energy that effects get from the weather code.
 global uniform vec4 cloud_sun_light;
 
 // Share of the sun, 0 to 1, that passes the clouds above a point (X = east, -Z = north).
@@ -21,9 +22,8 @@ float cloud_sun_share(vec3 world_pos) {
 	return mix(cloud_sun_light.y, share, inside);
 }
 
-// 0 = as sunny as the average below these clouds or more, 1 = full shadow. For effects that get the
-// average sun from the weather code.
+// 0 = at least as sunny as the average that effects get from the weather code, 1 = full shadow.
 float sample_volumetric_cloud_shadow(vec3 world_pos) {
-	return clamp(1.0 - cloud_sun_share(world_pos) / max(cloud_sun_light.y, 0.01), 0.0, 1.0);
+	return clamp(1.0 - cloud_sun_share(world_pos) * cloud_sun_light.z, 0.0, 1.0);
 }
 #endif
