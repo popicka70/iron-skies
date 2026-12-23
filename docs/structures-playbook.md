@@ -52,11 +52,12 @@ the same change, with the reason.
 | Bundle validator | `tools/check_structures.py` |
 | Unit tests | `tests/python/test_structures.py` (`python3 -m unittest discover -s tests/python`) |
 | Decoder (C#) | `game/scripts/World/StructureCell.cs` |
-| Roof kit (C#) | `game/scripts/World/StructureKit.cs` |
-| Streaming/commit (C#) | `game/scripts/World/StructureStreamer.cs` |
+| Roof kit & near detail (C#) | `game/scripts/World/StructureKit.cs`, `StructureKit.NearDetail.cs` |
+| Worker detail models (C#) | `src/IronSkies.FlightModel/World/BuildingDetailModel.cs`, `TerraceClusterer.cs`, `ExtrudedRoofBuilder.cs` |
+| Streaming/commit (C#) | `game/scripts/World/StructureStreamer.cs`, `StructureStreamer.NearDetail.cs` |
 | Roads/bridges geometry (C#) | `game/scripts/World/StructureNetwork.cs` |
-| Shaders | `game/assets/shaders/structure.gdshader`, `network.gdshader` |
-| Palettes | `game/assets/structures/palettes/<palette>.json` |
+| Shaders | `game/assets/shaders/structure.gdshader`, `structure_common.gdshaderinc`, `network.gdshader` |
+| Palettes & regional kits | `game/assets/structures/palettes/<palette>.json`, `game/assets/structures/kits/<kit>.json` |
 | Review snapshots | `docs/media/structures/` |
 
 ## 3. Invariants — never break these
@@ -238,10 +239,15 @@ state of every region; tick the boxes there.
 
 - New roof shape: append to `ROOFS` (Python) and `StructureCell.Roof` (C#), add the
   mesh case in `StructureKit.Build` using `V.Roof(x, z, rise, inset)` vertices, add the
-  height rule in `StructureKit.RoofHeight`. Roof vertices: rise > 0; eave/ground
+  matching metric-offset case in `StructureKit.BuildNear` (encoding radial/vertical metres
+  in `TexUV`), and add the height rule in `StructureKit.RoofHeight` (mirrored in
+  `BuildingRoofFurniturePlanner.ComputeRoofHeight`). Roof vertices: rise > 0; eave/ground
   vertices: rise 0. Insets are in half-widths along x.
-- Shader colours are **sRGB in data and converted with `srgb_to_linear()` in the
-  shader** — the `source_color` hint is not applied to uniform arrays.
+- Regional palettes carry `"kit"` (selecting one of the 8 profiles in
+  `game/assets/structures/kits/*.json`) plus explicit `"wallMaterials"` and
+  `"roofMaterials"` slice tables (`0..11` into `struct_0..11`).
+- Shader colours are **sRGB in data and pre-linearized on CPU in `ColourTable`** — the
+  `source_color` hint is not applied to uniform arrays.
 - Do not name shader locals `E`, `PI`, `TAU` (reserved constants).
 
 ### 4.5 Change the network (roads/rail/bridges)
