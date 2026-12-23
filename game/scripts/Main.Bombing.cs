@@ -36,12 +36,14 @@ public partial class Main : Node3D
 
     private double _bombardierLookYawRad;
     private double _bombardierLookPitchRad;
+    private float _bombsightFovOffsetDeg;
     private double _bombingCourseOffsetDeg;
     private double _bombingRateBiasMs;
     private double _bombingAltBiasM;
     private Vec3 _bombingTargetEnu;
     private bool _bombingHasTarget;
     private Vec3? _cliBombingTargetEnu;
+    private int _bombsightMouseReleaseTicks;
 
     private bool _prevBombBayKey;
     private bool _prevBombApKey;
@@ -196,6 +198,11 @@ public partial class Main : Node3D
             _bombsightOverlay = new BombsightOverlay { Name = "BombsightOverlay" };
             AddChild(_bombsightOverlay);
             _bombsightOverlay.SetVisibleMode(false);
+            _bombsightOverlay.CommandTriggered += OnBombsightUiCommand;
+            _bombsightOverlay.ApertureTargetClicked += OnBombsightApertureTargetClicked;
+            _bombsightOverlay.ApertureCourseRateDragged += OnBombsightApertureCourseRateDragged;
+            _bombsightOverlay.ApertureOpticsPanned += OnBombsightApertureOpticsPanned;
+            _bombsightOverlay.ApertureZoomStepped += OnBombsightApertureZoomStepped;
         }
 
         if (_bombingHudStrip is null)
@@ -242,11 +249,13 @@ public partial class Main : Node3D
         _bombsightEyepieceActive = _bombsightStartEyepiece;
         _bombardierLookYawRad = 0.0;
         _bombardierLookPitchRad = 0.0;
+        _bombsightFovOffsetDeg = 0.0f;
         _bombingCourseOffsetDeg = 0.0;
         _bombingRateBiasMs = 0.0;
         _bombingAltBiasM = 0.0;
         _bombingHasTarget = _cliBombingTargetEnu.HasValue;
         _bombingTargetEnu = _cliBombingTargetEnu ?? Vec3.Zero;
+        _bombsightMouseReleaseTicks = 0;
         _lastBombsightSolution = default;
 
         _prevBombBayKey = false;
@@ -396,6 +405,226 @@ public partial class Main : Node3D
         {
             _sim.BombingAutopilotState.Disengage();
         }
+
+        if (_bombsightMouseReleaseTicks > 0)
+        {
+            _release = true;
+            _bombsightMouseReleaseTicks--;
+        }
+    }
+
+    private bool IsBombsightUiInteractive() =>
+        _bombsightOverlay is { IsInteractiveActive: true };
+
+    private void OnBombsightUiCommand(BombsightUiCommand command)
+    {
+        if (_sim is null)
+        {
+            return;
+        }
+
+        switch (command)
+        {
+            case BombsightUiCommand.TargetAltDecrease:
+                _bombingAltBiasM = System.Math.Clamp(_bombingAltBiasM - 50.0, -BombingAltBiasMaxM, BombingAltBiasMaxM);
+                break;
+            case BombsightUiCommand.TargetAltIncrease:
+                _bombingAltBiasM = System.Math.Clamp(_bombingAltBiasM + 50.0, -BombingAltBiasMaxM, BombingAltBiasMaxM);
+                break;
+            case BombsightUiCommand.TargetAltReset:
+                _bombingAltBiasM = 0.0;
+                break;
+            case BombsightUiCommand.RateBiasDecrease:
+                _bombingRateBiasMs = System.Math.Clamp(_bombingRateBiasMs - 2.0, -BombingRateBiasMaxMs, BombingRateBiasMaxMs);
+                break;
+            case BombsightUiCommand.RateBiasIncrease:
+                _bombingRateBiasMs = System.Math.Clamp(_bombingRateBiasMs + 2.0, -BombingRateBiasMaxMs, BombingRateBiasMaxMs);
+                break;
+            case BombsightUiCommand.RateBiasReset:
+                _bombingRateBiasMs = 0.0;
+                break;
+            case BombsightUiCommand.CourseDecrease:
+                AdjustBombsightCourseDeg(-1.0);
+                break;
+            case BombsightUiCommand.CourseIncrease:
+                AdjustBombsightCourseDeg(1.0);
+                break;
+            case BombsightUiCommand.CourseReset:
+                AdjustBombsightCourseDeg(-_bombingCourseOffsetDeg);
+                break;
+            case BombsightUiCommand.ToggleAutopilot:
+                ToggleBombingAutopilot();
+                break;
+            case BombsightUiCommand.ToggleAutoRelease:
+                _sim.AutoReleaseEnabled = !_sim.AutoReleaseEnabled;
+                break;
+            case BombsightUiCommand.ToggleBombBay:
+                if (_sim.BombBay.HasBay)
+                {
+                    _sim.BombBay.Toggle();
+                }
+                break;
+            case BombsightUiCommand.ToggleDiveBrakes:
+                if (_sim.DiveBrakes.HasDiveBrakes)
+                {
+                    _sim.DiveBrakes.Toggle();
+                }
+                break;
+            case BombsightUiCommand.CycleReleaseMode:
+                _sim.Stores.CycleReleaseMode();
+                break;
+            case BombsightUiCommand.CycleStationGroup:
+                _sim.Stores.CycleStationGroup();
+                break;
+            case BombsightUiCommand.CycleFuzeMode:
+                _sim.Stores.CycleFuzeMode();
+                break;
+            case BombsightUiCommand.TrainIntervalDecrease:
+                _sim.Stores.AdjustTrainInterval(-BombingTrainIntervalStepSec);
+                break;
+            case BombsightUiCommand.TrainIntervalIncrease:
+                _sim.Stores.AdjustTrainInterval(BombingTrainIntervalStepSec);
+                break;
+            case BombsightUiCommand.ReleaseBomb:
+                _bombsightMouseReleaseTicks = 2;
+                break;
+            case BombsightUiCommand.ResetSight:
+                AdjustBombsightCourseDeg(-_bombingCourseOffsetDeg);
+                _bombingRateBiasMs = 0.0;
+                _bombingAltBiasM = 0.0;
+                _bombardierLookYawRad = 0.0;
+                _bombardierLookPitchRad = 0.0;
+                _bombsightFovOffsetDeg = 0.0f;
+                _bombingHasTarget = false;
+                _bombingTargetEnu = Vec3.Zero;
+                break;
+            case BombsightUiCommand.CloseSight:
+                _bombsightEyepieceActive = false;
+                if (_cameraMode == CameraMode.Bombardier)
+                {
+                    _cameraMode = CameraMode.Cockpit;
+                }
+                SyncMouseModeForActiveView();
+                break;
+        }
+    }
+
+    private void AdjustBombsightCourseDeg(double deltaDeg)
+    {
+        double prev = _bombingCourseOffsetDeg;
+        _bombingCourseOffsetDeg = System.Math.Clamp(
+            _bombingCourseOffsetDeg + deltaDeg,
+            -BombingCourseMaxOffsetDeg,
+            BombingCourseMaxOffsetDeg);
+        double applied = _bombingCourseOffsetDeg - prev;
+        if (applied != 0.0 && _sim.BombingAutopilotState.Engaged)
+        {
+            _sim.BombingAutopilotState.AdjustCourse(applied * DeterministicMath.DegToRad);
+        }
+    }
+
+    private void OnBombsightApertureTargetClicked(Vector2 screenPos)
+    {
+        if (_camera is null || _ground is null)
+        {
+            return;
+        }
+
+        Vector3 rayOrigin = _camera.ProjectRayOrigin(screenPos);
+        Vector3 rayDir = _camera.ProjectRayNormal(screenPos);
+        if (TryIntersectBombsightRayWithGround(rayOrigin, rayDir, out Vec3 hitEnu))
+        {
+            _bombingTargetEnu = hitEnu;
+            _bombingHasTarget = true;
+        }
+    }
+
+    private void OnBombsightApertureCourseRateDragged(Vector2 relative)
+    {
+        if (IsAutomatedCameraLocked())
+        {
+            return;
+        }
+
+        // Left-drag inside the optical lens slews course/autopilot horizontally and rate/optics vertically.
+        AdjustBombsightCourseDeg(relative.X * 0.06);
+        _bombingRateBiasMs = System.Math.Clamp(
+            _bombingRateBiasMs - relative.Y * 0.08,
+            -BombingRateBiasMaxMs,
+            BombingRateBiasMaxMs);
+        _bombardierLookYawRad = System.Math.Clamp(
+            _bombardierLookYawRad - relative.X * 0.0018,
+            -0.45,
+            0.45);
+        _bombardierLookPitchRad = System.Math.Clamp(
+            _bombardierLookPitchRad - relative.Y * 0.0018,
+            -0.45,
+            0.45);
+    }
+
+    private void OnBombsightApertureOpticsPanned(Vector2 relative)
+    {
+        if (IsAutomatedCameraLocked())
+        {
+            return;
+        }
+
+        _bombardierLookYawRad = System.Math.Clamp(
+            _bombardierLookYawRad - relative.X * 0.0022,
+            -0.45,
+            0.45);
+        _bombardierLookPitchRad = System.Math.Clamp(
+            _bombardierLookPitchRad - relative.Y * 0.0022,
+            -0.45,
+            0.45);
+    }
+
+    private void OnBombsightApertureZoomStepped(float deltaFovDeg)
+    {
+        _bombsightFovOffsetDeg = Mathf.Clamp(_bombsightFovOffsetDeg + deltaFovDeg, -12.0f, 24.0f);
+    }
+
+    private bool TryIntersectBombsightRayWithGround(Vector3 rayOrigin, Vector3 rayDir, out Vec3 hitEnu)
+    {
+        const double maxRangeM = 40_000.0;
+        const double stepM = 120.0;
+        double prevT = 0.0;
+        Vec3 prevEnu = SimBridge.ToSim(rayOrigin, _renderOrigin);
+        double prevClearance = prevEnu.Z - _ground.HeightAt(prevEnu.X, prevEnu.Y);
+
+        for (double t = stepM; t <= maxRangeM; t += stepM)
+        {
+            Vec3 pEnu = SimBridge.ToSim(rayOrigin + rayDir * (float)t, _renderOrigin);
+            double clearance = pEnu.Z - _ground.HeightAt(pEnu.X, pEnu.Y);
+            if (clearance <= 0.0 && prevClearance > 0.0)
+            {
+                double lo = prevT;
+                double hi = t;
+                for (int iter = 0; iter < 10; iter++)
+                {
+                    double mid = 0.5 * (lo + hi);
+                    Vec3 mEnu = SimBridge.ToSim(rayOrigin + rayDir * (float)mid, _renderOrigin);
+                    if (mEnu.Z - _ground.HeightAt(mEnu.X, mEnu.Y) <= 0.0)
+                    {
+                        hi = mid;
+                    }
+                    else
+                    {
+                        lo = mid;
+                    }
+                }
+
+                Vec3 finalEnu = SimBridge.ToSim(rayOrigin + rayDir * (float)hi, _renderOrigin);
+                hitEnu = new Vec3(finalEnu.X, finalEnu.Y, _ground.HeightAt(finalEnu.X, finalEnu.Y));
+                return true;
+            }
+
+            prevT = t;
+            prevClearance = clearance;
+        }
+
+        hitEnu = Vec3.Zero;
+        return false;
     }
 
     private void ToggleBombingAutopilot()
@@ -631,6 +860,20 @@ public partial class Main : Node3D
             : (_bombingSpec?.Station?.HasExteriorCutout ?? false);
         bool hasBombBay = HasActiveBombBay();
         bool bayReady = IsBombBayReadyForActiveLoadout();
+        bool targetOnScreen = false;
+        float targetScreenX = 0.0f;
+        float targetScreenY = 0.0f;
+        if (_bombingHasTarget && overlayVisible && _camera is not null)
+        {
+            Vector3 targetWorld = SimBridge.ToGodot(_bombingTargetEnu, _renderOrigin);
+            if (!_camera.IsPositionBehind(targetWorld))
+            {
+                Vector2 proj = _camera.UnprojectPosition(targetWorld);
+                targetOnScreen = true;
+                targetScreenX = proj.X;
+                targetScreenY = proj.Y;
+            }
+        }
 
         var state = new BombsightOverlayState(
             Active: overlayVisible,
@@ -658,15 +901,24 @@ public partial class Main : Node3D
             HeadingRad: headingRad,
             BankRad: bankRad,
             PitchRad: pitchRad,
-            SpeedMs: _sim.Telemetry.SpeedMs);
+            SpeedMs: _sim.Telemetry.SpeedMs,
+            HasTarget: _bombingHasTarget,
+            TargetOnScreen: targetOnScreen,
+            TargetScreenX: targetScreenX,
+            TargetScreenY: targetScreenY);
 
         if (_bombsightOverlay is not null)
         {
+            bool wasInteractive = _bombsightOverlay.IsInteractiveActive;
             if (overlayVisible)
             {
                 _bombsightOverlay.SetState(in state);
             }
             _bombsightOverlay.SetVisibleMode(overlayVisible);
+            if (wasInteractive != _bombsightOverlay.IsInteractiveActive)
+            {
+                SyncMouseModeForActiveView();
+            }
         }
 
         if (_bombingHudStrip is not null)
@@ -784,6 +1036,7 @@ public partial class Main : Node3D
     {
         if (_bombsightEyepieceActive)
         {
+            OnBombsightApertureOpticsPanned(new Vector2(dx, dy));
             return;
         }
 
@@ -817,7 +1070,8 @@ public partial class Main : Node3D
                 _bombsightEyepieceActive,
                 out Vector3 camPos,
                 out Basis camBasis,
-                out float fovDeg))
+                out float fovDeg,
+                _bombsightFovOffsetDeg))
         {
             _camera.Fov = fovDeg;
             _camera.GlobalTransform = new Transform3D(camBasis, camPos);

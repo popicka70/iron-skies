@@ -36,7 +36,8 @@ public static class BombardierCameraRig
         bool eyepieceMode,
         out Vector3 camPos,
         out Basis camBasis,
-        out float fovDeg)
+        out float fovDeg,
+        float eyepieceFovOffsetDeg = 0.0f)
     {
         if (spec?.Station is not { } station)
         {
@@ -85,7 +86,7 @@ public static class BombardierCameraRig
                 : (spec.Sight is BombsightKind.NordenM9 or BombsightKind.Lotfe7 or BombsightKind.Lotfe7K
                     ? 20.0f
                     : (float)station.FreeLookFovDeg);
-            fovDeg = Mathf.Clamp(rawFov, 14.0f, 68.0f);
+            fovDeg = Mathf.Clamp(rawFov + eyepieceFovOffsetDeg, 10.0f, 68.0f);
 
             // Permit fine clamped optical panning around the stabilized sight axis.
             float clampedYaw = Mathf.Clamp((float)lookYawRad, -0.45f, 0.45f);
