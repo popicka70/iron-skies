@@ -18,7 +18,8 @@ are separate, with clear air between them.
 
 Views in ADR-0041 show:
 
-- Tall clouds are torn vertical columns, because one flat 2D outline is extruded through the layer.
+- Fixed in spec 0082: tall clouds were torn vertical columns. They now have round tops from the shared
+  cloud maps. Cauliflower detail, cirrus streaks and light on shaded sides are still plain.
 - White specks at cloud edges seen from 2,500 m over Caen. Cause unknown: the 2×2 checkerboard, the
   history filter and the detail noise are candidates.
 - Fog and stratus tops are blank white; the thunderstorm base is a flat grey plate with a bright slit

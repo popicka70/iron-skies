@@ -31,7 +31,7 @@ Twelve views of `f57d1026` at `Ultra` confirm it:
 | 4 | At most three layers exist, one per height band. High cloud is one flat sheet. | `WeatherSample` has exactly one low, one mid and one high layer. |
 | 5 | Nothing local happens: no single shower, storm line or clearing behind it. | The 519 regions in the shipped maps all have an outer radius of 180 km or more. Inside a region the sky is statistically the same everywhere. |
 | 6 | The sky repeats. The same preset puts the same clouds over the same town in every flight. | The cloud noise has no seed. |
-| 7 | Clouds and weather come apart during a flight. | Wind and rain follow simulation time. `VolumetricCloudWeatherField` always samples the drawn clouds at time zero. |
+| 7 | Clouds and weather come apart during a flight. | Wind and rain follow simulation time. The drawn clouds are always sampled at time zero (fixed in spec 0082). |
 | 8 | Drops and mist appear in clear gaps, and AI sight ignores individual clouds. | Both use the average layer at that place, not the cloud that is drawn. |
 | 9 | Flak shoots through solid cloud. | `Main.LivingWorld.cs` and `NetworkServer.LivingWorld.cs` pass empty cloud layers to the AAA model. |
 | 10 | Rain exists only around the camera. No distant rain shafts; lightning is a flash with no place in the sky. | `PrecipitationController` is a camera box and `ComputeLightningFlash` has no position. |
