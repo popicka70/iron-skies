@@ -343,7 +343,6 @@ public sealed partial class AirTrafficPlanner
         var nearby = new List<int>(candidateIndices.Count);
         var nearbyDistSq = new List<double>(candidateIndices.Count);
         var nearbyFactions = new List<TrafficFaction>(candidateIndices.Count);
-        var nearbyGroundZ = new List<double>(candidateIndices.Count);
 
         for (int i = 0; i < candidateIndices.Count; i++)
         {
@@ -365,12 +364,26 @@ public sealed partial class AirTrafficPlanner
             nearby.Add(afIdx);
             nearbyDistSq.Add(dSq);
             nearbyFactions.Add(ResolveAirfieldFaction(in af, frontlines, date));
-            nearbyGroundZ.Add(ground.HeightAt(af.CenterEast, af.CenterNorth));
         }
 
         if (nearby.Count == 0)
         {
             return 0;
+        }
+
+        // Lazy per-airfield elevation cache so unselected airfields pay zero HeightAt/tile-paging cost (ADR-0044).
+        double[] nearbyGroundZ = new double[nearby.Count];
+        Array.Fill(nearbyGroundZ, double.NaN);
+        double SampleGroundZ(int slot)
+        {
+            double z = nearbyGroundZ[slot];
+            if (double.IsNaN(z))
+            {
+                ref readonly AirfieldPlacementSpec spec = ref airfields[nearby[slot]];
+                z = ground.HeightAt(spec.CenterEast, spec.CenterNorth);
+                nearbyGroundZ[slot] = z;
+            }
+            return z;
         }
 
         // Deterministic sort by ascending distance from spawn (tie-break by airfield index).
@@ -423,7 +436,7 @@ public sealed partial class AirTrafficPlanner
                 chosenTrainingAf[slot] = true;
                 near45KmTraining++;
                 spawnedTraining += SpawnTrainingFlightsForAirfield(
-                    director, afIdx, nearbyFactions[slot], nearbyGroundZ[slot],
+                    director, afIdx, nearbyFactions[slot], SampleGroundZ(slot),
                     playerStartedOnGround && afIdx == playerAirfieldIndex,
                     trainingBudget - spawnedTraining, ref rng);
             }
@@ -499,8 +512,8 @@ public sealed partial class AirTrafficPlanner
                     director,
                     depAfIdx,
                     arrAfIdx,
-                    nearbyGroundZ[depSlot],
-                    nearbyGroundZ[arrSlot],
+                    SampleGroundZ(depSlot),
+                    SampleGroundZ(arrSlot),
                     in arch,
                     depIsPlayerGround,
                     arrIsPlayerGround,

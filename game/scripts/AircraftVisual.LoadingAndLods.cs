@@ -98,8 +98,94 @@ public sealed partial class AircraftVisual : Node3D
     /// </summary>
     private static readonly HashSet<string> _warmedTypes = new(StringComparer.Ordinal);
 
+    private static readonly Dictionary<string, List<string>> _asyncPreloadPaths = new(StringComparer.Ordinal);
+
     /// <summary>True when <see cref="Warm"/> has already built this type this process.</summary>
     public static bool IsWarmed(string aircraftId) => _warmedTypes.Contains(aircraftId);
+
+    /// <summary>
+    /// Starts asynchronous Godot background loading of the GLB assets for
+    /// <paramref name="aircraftId"/> so subsequent <see cref="PollAsyncPreload"/> can
+    /// finish <see cref="Warm"/> without blocking the main thread on disk I/O (ADR-0044).
+    /// </summary>
+    public static void RequestAsyncPreload(string aircraftId)
+    {
+        if (string.IsNullOrEmpty(aircraftId)
+            || _warmedTypes.Contains(aircraftId)
+            || _asyncPreloadPaths.ContainsKey(aircraftId))
+        {
+            return;
+        }
+
+        string[] candidates =
+        {
+            $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod0.glb",
+            $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod1.glb",
+            $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_lod2.glb",
+            $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_pilot_lod0.glb",
+            $"res://assets/aircraft/{aircraftId}/model/{aircraftId}_pilot_lod1.glb",
+        };
+        var requested = new List<string>(candidates.Length);
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            string path = candidates[i];
+            if (!ResourceLoader.Exists(path))
+            {
+                continue;
+            }
+
+            if (ResourceLoader.LoadThreadedRequest(path) == Error.Ok)
+            {
+                requested.Add(path);
+            }
+        }
+
+        _asyncPreloadPaths[aircraftId] = requested;
+    }
+
+    /// <summary>
+    /// Polls an in-flight <see cref="RequestAsyncPreload"/>. Returns <c>true</c> once the
+    /// type is warmed (or already warmed); returns <c>false</c> while background GLB reads
+    /// are still running.
+    /// </summary>
+    public static bool PollAsyncPreload(string aircraftId)
+    {
+        if (_warmedTypes.Contains(aircraftId))
+        {
+            _asyncPreloadPaths.Remove(aircraftId);
+            return true;
+        }
+
+        if (!_asyncPreloadPaths.TryGetValue(aircraftId, out List<string>? paths))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < paths.Count; i++)
+        {
+            ResourceLoader.ThreadLoadStatus status = ResourceLoader.LoadThreadedGetStatus(paths[i]);
+            if (status == ResourceLoader.ThreadLoadStatus.InProgress)
+            {
+                return false;
+            }
+        }
+
+        // Keep loaded scenes alive across Warm(aircraftId) so ResourceLoader.Load hits cache cleanly.
+        var scenes = new List<PackedScene>(paths.Count);
+        for (int i = 0; i < paths.Count; i++)
+        {
+            if (ResourceLoader.LoadThreadedGetStatus(paths[i]) == ResourceLoader.ThreadLoadStatus.Loaded
+                && ResourceLoader.LoadThreadedGet(paths[i]) is PackedScene scene)
+            {
+                scenes.Add(scene);
+            }
+        }
+
+        _asyncPreloadPaths.Remove(aircraftId);
+        Warm(aircraftId);
+        scenes.Clear();
+        return true;
+    }
 
     /// <summary>
     /// Pre-builds one hidden instance of <paramref name="aircraftId"/> so the GLB load,
