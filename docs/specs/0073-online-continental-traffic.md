@@ -1,6 +1,6 @@
 # 0073 — Online Continental Traffic
 
-**Status:** proposed
+**Status:** active
 **Updated:** 2026-12-23
 **Area:** world, ai, vehicles, net, performance, server, tools
 
@@ -79,8 +79,9 @@ dotnet run -c Release --project tools/traffic_bench
 
 ## Remaining work
 
-All steps. Work starts after the owner accepts ADR-0039.
+All steps; step 1 is next.
 
 ## Changelog
 
+- 2026-12-23 — ADR-0039 accepted by the owner; spec active.
 - 2026-12-23 — initial draft — written from the C# architecture review and its measurements.

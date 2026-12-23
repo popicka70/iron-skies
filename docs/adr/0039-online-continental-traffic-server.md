@@ -1,6 +1,6 @@
 # ADR-0039: online continental traffic — shared C# simulation, spatial grid and regional budgets
 
-- **Status:** Proposed (extends [ADR-0036](0036-realtime-multi-domain-ai-traffic.md); confirms [ADR-0001](0001-engine-and-language.md) and [ADR-0007](0007-csharp-runtime.md))
+- **Status:** Accepted (extends [ADR-0036](0036-realtime-multi-domain-ai-traffic.md); confirms [ADR-0001](0001-engine-and-language.md) and [ADR-0007](0007-csharp-runtime.md))
 - **Date:** 2026-12-23
 - **Area:** world, ai, vehicles, net, performance, server
 - **Related:** [ADR-0002](0002-flight-model.md), [ADR-0004](0004-networking.md),
