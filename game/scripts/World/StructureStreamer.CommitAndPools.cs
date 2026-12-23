@@ -431,6 +431,19 @@ public sealed partial class StructureStreamer : Node3D
                          + $"attribute {_attributeStride}, colour {_colourOffset}, "
                          + $"uv {_uvOffset}, uv2 {_uv2Offset}); geometry may be corrupted");
         }
+
+        // Pre-allocate the shared zero-upload and slice staging buffers before
+        // CompactHeapForFlight() so the first async streamed cell never pays a
+        // 1.92 MiB LOH allocation in flight when immediate spawn uses PrebuiltSurfaces.
+        int maxStride = Math.Max(_vertexStride, _attributeStride);
+        if (maxStride > 0)
+        {
+            _zeroBytes ??= new byte[MaxVerticesPerSurface * maxStride];
+            _zeroVertexBytes ??= new byte[MaxVerticesPerSurface * _vertexStride];
+            _zeroAttributeBytes ??= new byte[MaxVerticesPerSurface * _attributeStride];
+            ReturnBuffer(new byte[MaxVerticesPerUpload * _vertexStride]);
+            ReturnBuffer(new byte[MaxVerticesPerUpload * _attributeStride]);
+        }
     }
 
     private static Aabb SurfaceBounds(List<Vector3> vertices, int from, int count)
