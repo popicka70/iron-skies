@@ -832,4 +832,84 @@ public sealed class WorldTrafficDirectorTests
         });
         Assert.Equal(0, alloc);
     }
+
+    [Fact]
+    public void Director_EvaluateTiersNow_ParkedRoadReserveCap_AndTryReassignActor_ZeroAlloc()
+    {
+        var director = new WorldTrafficDirector(99UL, new MissionDate(1944, 6, 20), TrafficDensityPreset.Medium, maxActors: 512);
+
+        // Register 150 parked road actors (RouteId == uint.MaxValue) and 150 moving road actors all inside 15 km.
+        for (int i = 0; i < 150; i++)
+        {
+            director.RegisterActor(new TrafficActorRecord
+            {
+                ActorId = 300_000UL + (ulong)i,
+                RouteId = uint.MaxValue,
+                EastMeters = 100.0 + i * 5.0,
+                NorthMeters = 0.0,
+                SpeedCmS = 0,
+                Domain = TrafficDomain.Road,
+                Faction = TrafficFaction.Axis,
+                AliveMask = 1,
+            }, routeLengthMeters: 0.0, externalMacro: true);
+        }
+
+        for (int i = 0; i < 150; i++)
+        {
+            director.RegisterActor(new TrafficActorRecord
+            {
+                ActorId = 200_000UL + (ulong)i,
+                RouteId = (uint)i,
+                EastMeters = 1000.0 + i * 5.0,
+                NorthMeters = 0.0,
+                SpeedCmS = 1100,
+                Domain = TrafficDomain.Road,
+                Faction = TrafficFaction.Axis,
+                AliveMask = 1,
+            }, routeLengthMeters: 5000.0, externalMacro: true);
+        }
+
+        // EvaluateTiersNow promotes immediately on load handoff without stepping motion.
+        TrafficPlayerFocus[] player = [new(0.0, 0.0, 100.0)];
+        director.EvaluateTiersNow(0u, player);
+
+        // Medium RoadCap=192: parked capped at 40% (76), leaving >= 60% (116) for moving convoys.
+        Assert.Equal(192, director.ActiveTier0Road);
+        Assert.Equal(76, director.ActiveTier0ParkedRoad);
+        Assert.Equal(116, director.ActiveTier0MovingRoad);
+
+        // Verify TryReassignActor recycles a distant Tier-2 actor without growing ActorCount,
+        // and rejects promoted / dead actors.
+        int farIdx = director.RegisterActor(new TrafficActorRecord
+        {
+            ActorId = 250_000UL,
+            RouteId = 7u,
+            EastMeters = 80_000.0,
+            NorthMeters = 0.0,
+            SpeedCmS = 1000,
+            Domain = TrafficDomain.Road,
+            Faction = TrafficFaction.Axis,
+            AliveMask = 1,
+        }, routeLengthMeters: 5000.0, externalMacro: true);
+        int countBefore = director.ActorCount;
+
+        Assert.False(director.TryReassignActor(0, 1u, 3000.0, 100.0, false, 500.0, 500.0, 0, 0.5, 1000, TrafficFaction.Soviet));
+        Assert.True(director.TryReassignActor(farIdx, 12u, 6000.0, 250.0, true, 1200.0, -400.0, 0, 1.2, 1080, TrafficFaction.Soviet));
+        Assert.Equal(countBefore, director.ActorCount);
+        Assert.Equal(TrafficFaction.Soviet, director.GetActor(farIdx).Faction);
+        Assert.Equal(12u, director.GetActor(farIdx).RouteId);
+        Assert.Equal(1200.0, director.GetActor(farIdx).EastMeters, 1e-9);
+
+        // ForceDemoteActor cleanly releases Tier-0 pool count before zone rescope.
+        Assert.True(director.ForceDemoteActor(0));
+        Assert.Equal(191, director.ActiveTier0Road);
+        Assert.Equal(75, director.ActiveTier0ParkedRoad);
+
+        long alloc = AllocationProbe.MinAllocatedBytes(() =>
+        {
+            director.EvaluateTiersNow(1u, player);
+            director.TryReassignActor(farIdx, 13u, 6000.0, 300.0, false, 90_000.0, 0.0, 0, 0.2, 1080, TrafficFaction.Axis);
+        });
+        Assert.Equal(0L, alloc);
+    }
 }

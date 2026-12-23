@@ -388,4 +388,47 @@ public sealed class GroundRailTrafficTests
         Assert.True(director.GetActor(dirIdx).IsDead);
         Assert.False(director.GetActor(dirIdx).IsPromoted);
     }
+
+    [Fact]
+    public void RoadRoutePlanner_TryWalkCorridor_AndRouteTableRecycle_ZeroAlloc()
+    {
+        const ulong bridgeId = 0xB000_0000_0000_1234UL;
+        RoadNetworkGraph roadGraph = BuildDiamondRoadGraph(bridgeId);
+        var planner = new RoadRoutePlanner(roadGraph);
+        var damage = new StubBridgeDamage();
+
+        int[] edges = new int[16];
+        bool[] fwd = new bool[16];
+
+        Assert.True(planner.TryWalkCorridor(0, 1.0, 0.0, 2000.0, 4500.0, damage, false, edges, fwd, out int count, out double len));
+        Assert.Equal(2, count);
+        Assert.Equal(4000.0, len, 1);
+
+        // Collapsed primary bridge causes corridor walk to take intact secondary corridor instead.
+        damage.CollapsedBridgeId = bridgeId;
+        Assert.True(planner.TryWalkCorridor(0, 1.0, 0.0, 2000.0, 5500.0, damage, false, edges, fwd, out int detourCount, out double detourLen));
+        Assert.Equal(2, detourCount);
+        Assert.Equal(5000.0, detourLen, 1);
+
+        long walkAlloc = AllocationProbe.MinAllocatedBytes(() =>
+            planner.TryWalkCorridor(0, 1.0, 0.0, 2000.0, 5500.0, damage, false, edges, fwd, out _, out _));
+        Assert.Equal(0L, walkAlloc);
+
+        // Verify TrafficRouteTable reuses unreferenced route slices and actor slots without growing pools.
+        var table = new TrafficRouteTable(maxHubs: 4, maxRoutes: 2, maxRouteEdges: 4, maxActors: 2);
+        int r0 = table.RegisterOrReuseRoadRoute(roadGraph, new[] { 0, 1 }, new[] { true, true }, -1, -1, true);
+        int r1 = table.RegisterOrReuseRoadRoute(roadGraph, new[] { 2, 3 }, new[] { true, true }, -1, -1, true);
+        Assert.Equal(0, r0);
+        Assert.Equal(1, r1);
+        int slot0 = table.RegisterActor(1001UL, 0, r0, TrafficDomain.Road, 100.0, 10.0, 20.0);
+        Assert.Equal(0, slot0);
+
+        // Route r1 is unreferenced -> RegisterOrReuseRoadRoute reuses r1 even though maxRoutes=2 is full.
+        int reused = table.RegisterOrReuseRoadRoute(roadGraph, new[] { 0, 1 }, new[] { true, true }, -1, -1, true);
+        Assert.Equal(1, reused);
+        Assert.True(table.TryReassignActor(slot0, reused, 500.0, 12.0, 15.0, reverse: true));
+        Assert.Equal(reused, table.GetActor(slot0).RouteIndex);
+        Assert.True(table.GetActor(slot0).Reverse);
+        Assert.Equal(1, table.ActorCount);
+    }
 }

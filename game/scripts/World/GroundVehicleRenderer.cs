@@ -14,7 +14,9 @@ public sealed partial class GroundVehicleRenderer : Node3D
 {
     public const int MaxInstancesPerPool = 512;
     public const double Lod0DistanceM = 350.0;
-    public const double Lod1DistanceM = 1200.0;
+    public const double Lod1DistanceM = 2400.0;
+    public const double Lod2MaxDistanceM = 6500.0;
+    public const double DustMaxDistanceM = 4500.0;
 
     private static readonly Aabb SharedBounds = new(
         new Vector3(-80000.0f, -4000.0f, -80000.0f),
@@ -44,10 +46,15 @@ public sealed partial class GroundVehicleRenderer : Node3D
         public Color Tint;
     }
 
-    private const int MaxSmokePuffs = 128;
+    private const int BurningSmokeSlots = 128;
+    private const int DustSmokeSlots = 256;
+    private const int MaxSmokePuffs = BurningSmokeSlots + DustSmokeSlots;
     private readonly SmokePuff[] _smokePuffs = new SmokePuff[MaxSmokePuffs];
     private int _smokeCursor;
+    private int _dustCursor;
     private float _smokeEmitAccum;
+    private float _dustEmitAccum;
+    private int _dustEmissionPhase;
     private MultiMesh? _smokeMm;
 
     // 0 = SoftTruck/Car, 1 = HalfTrack/ArmoredCar, 2 = Tank/SPAA, 3 = BurntWreck
@@ -64,10 +71,11 @@ public sealed partial class GroundVehicleRenderer : Node3D
         TopLevel = true;
         GlobalTransform = Transform3D.Identity;
 
-        _pools[0] = CreatePool("RoadSoft", BuildTruckMesh(detailed: true), BuildTruckMesh(detailed: false), BuildBoxMesh(new Vector3(5.6f, 2.2f, 2.2f)), new Color(0.36f, 0.38f, 0.30f), 0.85f);
-        _pools[1] = CreatePool("RoadHalfTrack", BuildArmoredCarMesh(detailed: true), BuildArmoredCarMesh(detailed: false), BuildBoxMesh(new Vector3(6.0f, 1.9f, 2.1f)), new Color(0.42f, 0.40f, 0.33f), 0.78f);
-        _pools[2] = CreatePool("RoadTank", BuildTankMesh(detailed: true), BuildTankMesh(detailed: false), BuildBoxMesh(new Vector3(6.2f, 2.6f, 2.9f)), new Color(0.34f, 0.35f, 0.29f), 0.72f);
-        _pools[3] = CreatePool("RoadWreck", BuildTruckMesh(detailed: false), BuildBoxMesh(new Vector3(5.4f, 1.5f, 2.2f)), BuildBoxMesh(new Vector3(5.4f, 1.4f, 2.2f)), new Color(0.11f, 0.10f, 0.09f), 0.96f);
+        // AlbedoColor stays white because VertexColorUseAsAlbedo multiplies AlbedoColor * InstanceColor.
+        _pools[0] = CreatePool("RoadSoft", BuildTruckMesh(detailed: true), BuildTruckMesh(detailed: false), BuildBoxMesh(new Vector3(6.2f, 2.5f, 2.5f)), Colors.White, 0.84f);
+        _pools[1] = CreatePool("RoadHalfTrack", BuildArmoredCarMesh(detailed: true), BuildArmoredCarMesh(detailed: false), BuildBoxMesh(new Vector3(6.4f, 2.2f, 2.4f)), Colors.White, 0.78f);
+        _pools[2] = CreatePool("RoadTank", BuildTankMesh(detailed: true), BuildTankMesh(detailed: false), BuildBoxMesh(new Vector3(6.8f, 2.8f, 3.1f)), Colors.White, 0.72f);
+        _pools[3] = CreatePool("RoadWreck", BuildTruckMesh(detailed: false), BuildBoxMesh(new Vector3(5.6f, 1.6f, 2.3f)), BuildBoxMesh(new Vector3(5.6f, 1.5f, 2.3f)), Colors.White, 0.96f);
 
         var smokeMat = new StandardMaterial3D
         {
@@ -136,7 +144,16 @@ public sealed partial class GroundVehicleRenderer : Node3D
         bool emitSmoke = _smokeEmitAccum >= 0.24f;
         if (emitSmoke) _smokeEmitAccum = 0.0f;
 
+        _dustEmitAccum += stepDt;
+        bool emitDust = _dustEmitAccum >= 0.28f;
+        if (emitDust)
+        {
+            _dustEmitAccum = 0.0f;
+            _dustEmissionPhase++;
+        }
+
         ReadOnlySpan<GroundVehicleInstance> vehicles = sim.Vehicles;
+        int dustEmittedThisTick = 0;
         for (int i = 0; i < vehicles.Length; i++)
         {
             ref readonly GroundVehicleInstance v = ref vehicles[i];
@@ -163,6 +180,10 @@ public sealed partial class GroundVehicleRenderer : Node3D
             double de = worldPos.X - cameraEastM;
             double dn = worldPos.Y - cameraNorthM;
             double dist = Math.Sqrt(de * de + dn * dn);
+            if (dist > Lod2MaxDistanceM && v.Damage.Stage != VehicleDamageStage.Burning)
+            {
+                continue;
+            }
 
             MaritimeVesselRenderer.ComputeLocalFrame(
                 globe, worldPos.X, worldPos.Y, worldPos.Z,
@@ -192,6 +213,31 @@ public sealed partial class GroundVehicleRenderer : Node3D
                         new Color(1.0f, 0.48f, 0.12f, 0.62f));
                 }
             }
+            else if (emitDust
+                && !v.IsParked
+                && v.SpeedMs > 4.0
+                && v.Damage.Stage < VehicleDamageStage.Burning
+                && dist <= DustMaxDistanceM
+                && dustEmittedThisTick < 24
+                && ((i + _dustEmissionPhase) & 1) == 0)
+            {
+                float speedNorm = Math.Clamp((float)((v.SpeedMs - 4.0) / 10.0), 0.15f, 1.0f);
+                Vector3 fwdAxis = basis.X;
+                float rearOffset = (float)(arch.LengthM * 0.52);
+                SpawnDustPuff(
+                    pos - fwdAxis * rearOffset + upAxis * 0.65f,
+                    upAxis * (0.85f + speedNorm * 0.65f) - fwdAxis * 0.55f,
+                    life: 2.4f + speedNorm * 1.2f,
+                    startScale: 1.7f + speedNorm * 0.5f,
+                    endScale: 5.8f + speedNorm * 3.8f,
+                    new Color(0.68f, 0.64f, 0.54f, 0.20f + speedNorm * 0.08f));
+                dustEmittedThisTick++;
+            }
+
+            if (dist > Lod2MaxDistanceM)
+            {
+                continue;
+            }
 
             if (dist <= Lod1DistanceM && !string.IsNullOrEmpty(arch.ModelPath))
             {
@@ -214,11 +260,13 @@ public sealed partial class GroundVehicleRenderer : Node3D
 
             Color tint = v.Damage.Stage switch
             {
-                VehicleDamageStage.Burning => new Color(0.28f, 0.16f, 0.10f),
-                VehicleDamageStage.Wrecked => new Color(0.12f, 0.11f, 0.10f),
-                _ => arch.Faction == VehicleFaction.Allies
-                    ? new Color(0.42f, 0.48f, 0.32f)
-                    : new Color(0.62f, 0.56f, 0.42f),
+                VehicleDamageStage.Burning => new Color(0.32f, 0.18f, 0.12f),
+                VehicleDamageStage.Wrecked => new Color(0.16f, 0.15f, 0.14f),
+                _ => arch.Category == VehicleCategory.CivilianCar || arch.Faction == VehicleFaction.Neutral
+                    ? new Color(0.46f, 0.48f, 0.52f)
+                    : arch.Faction == VehicleFaction.Allies
+                        ? new Color(0.50f, 0.54f, 0.36f)
+                        : new Color(0.66f, 0.61f, 0.48f),
             };
 
             ref PoolSlot pool = ref _pools[poolIdx];
@@ -271,7 +319,23 @@ public sealed partial class GroundVehicleRenderer : Node3D
             EndScale = endScale,
             Tint = tint,
         };
-        _smokeCursor = (_smokeCursor + 1) % MaxSmokePuffs;
+        _smokeCursor = (_smokeCursor + 1) % BurningSmokeSlots;
+    }
+
+    private void SpawnDustPuff(Vector3 pos, Vector3 vel, float life, float startScale, float endScale, Color tint)
+    {
+        _smokePuffs[BurningSmokeSlots + _dustCursor] = new SmokePuff
+        {
+            Active = true,
+            Pos = pos,
+            Vel = vel,
+            Age = 0.0f,
+            Life = life,
+            StartScale = startScale,
+            EndScale = endScale,
+            Tint = tint,
+        };
+        _dustCursor = (_dustCursor + 1) % DustSmokeSlots;
     }
 
     private void UpdateSmokePuffs(float dt)

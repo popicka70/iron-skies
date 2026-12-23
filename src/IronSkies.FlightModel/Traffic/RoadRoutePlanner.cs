@@ -435,6 +435,141 @@ public sealed class RoadRoutePlanner
         return false;
     }
 
+    /// <summary>
+    /// Walks a deterministic, zero-allocation connected multi-edge road corridor from
+    /// <paramref name="startNodeIndex"/> preferring primary/secondary highways and smooth forward
+    /// continuation (Spec 0072). Runs in microseconds with zero heap allocations.
+    /// </summary>
+    public bool TryWalkCorridor(
+        int startNodeIndex,
+        double preferredDirE,
+        double preferredDirN,
+        double minLengthM,
+        double targetLengthM,
+        ISegmentedDamageReader? segmentedDamage,
+        bool allowDisused,
+        Span<int> edgeIndicesOut,
+        Span<bool> edgeForwardOut,
+        out int edgeCount,
+        out double totalLengthM)
+    {
+        edgeCount = 0;
+        totalLengthM = 0.0;
+        int n = _graph.NodeCount;
+        int maxEdges = edgeIndicesOut.Length < edgeForwardOut.Length ? edgeIndicesOut.Length : edgeForwardOut.Length;
+        if ((uint)startNodeIndex >= (uint)n || maxEdges < 1 || targetLengthM <= 0.0)
+        {
+            return false;
+        }
+
+        _generation++;
+        if (_generation == int.MaxValue)
+        {
+            Array.Clear(_seenGen);
+            Array.Clear(_closedGen);
+            _generation = 1;
+        }
+
+        double dirLen = DeterministicMath.Sqrt(preferredDirE * preferredDirE + preferredDirN * preferredDirN);
+        double dirE = dirLen > 1e-6 ? preferredDirE / dirLen : 1.0;
+        double dirN = dirLen > 1e-6 ? preferredDirN / dirLen : 0.0;
+
+        int cur = startNodeIndex;
+        _seenGen[cur] = _generation;
+
+        while (edgeCount < maxEdges && totalLengthM < targetLengthM)
+        {
+            ref readonly RoadNode curNode = ref _graph.GetNode(cur);
+            int adjStart = _adjOffsets[cur];
+            int adjEnd = _adjOffsets[cur + 1];
+
+            int bestAdj = -1;
+            double bestScore = double.NegativeInfinity;
+            double bestDirE = dirE;
+            double bestDirN = dirN;
+
+            for (int a = adjStart; a < adjEnd; a++)
+            {
+                int neighbor = _adjNeighbor[a];
+                if (_seenGen[neighbor] == _generation)
+                {
+                    continue;
+                }
+
+                int edgeIdx = _adjEdge[a];
+                if (!_graph.IsEdgePassable(edgeIdx))
+                {
+                    continue;
+                }
+
+                ref readonly RoadEdge edge = ref _graph.GetEdge(edgeIdx);
+                if (!allowDisused && (edge.Flags & RoadEdgeFlags.Disused) != 0)
+                {
+                    continue;
+                }
+
+                if (segmentedDamage is not null
+                    && edge.BridgeStructureId != 0UL
+                    && segmentedDamage.TryGetSegmentedState(edge.BridgeStructureId, out SegmentedStructureSnapshot snap)
+                    && snap.HasAnyCollapsedSection)
+                {
+                    continue;
+                }
+
+                ref readonly RoadNode nextNode = ref _graph.GetNode(neighbor);
+                double de = nextNode.EastMeters - curNode.EastMeters;
+                double dn = nextNode.NorthMeters - curNode.NorthMeters;
+                double d = DeterministicMath.Sqrt(de * de + dn * dn);
+                if (d < 1.0)
+                {
+                    continue;
+                }
+
+                double te = de / d;
+                double tn = dn / d;
+                double dot = te * dirE + tn * dirN;
+                if (edgeCount > 0 && dot < 0.15)
+                {
+                    continue;
+                }
+
+                double classBonus = edge.RoadClass switch
+                {
+                    RoadClass.Primary => 0.35,
+                    RoadClass.Secondary => 0.20,
+                    _ => 0.0,
+                };
+                double score = dot + classBonus;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestAdj = a;
+                    bestDirE = te;
+                    bestDirN = tn;
+                }
+            }
+
+            if (bestAdj < 0)
+            {
+                break;
+            }
+
+            int chosenEdge = _adjEdge[bestAdj];
+            bool chosenFwd = _adjForward[bestAdj];
+            int chosenNext = _adjNeighbor[bestAdj];
+            edgeIndicesOut[edgeCount] = chosenEdge;
+            edgeForwardOut[edgeCount] = chosenFwd;
+            edgeCount++;
+            totalLengthM += _graph.GetEdge(chosenEdge).LengthMeters;
+            cur = chosenNext;
+            _seenGen[cur] = _generation;
+            dirE = bestDirE;
+            dirN = bestDirN;
+        }
+
+        return edgeCount >= 1 && totalLengthM >= minLengthM;
+    }
+
     private bool Reconstruct(
         int goalNode,
         Span<int> edgeIndicesOut,

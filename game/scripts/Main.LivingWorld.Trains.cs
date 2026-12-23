@@ -110,7 +110,7 @@ public partial class Main : Node3D
         _trainZoneCenterN = focusN;
         _trainActorCount = 0;
         _trains.Clear();
-        _groundRailRouteTable ??= new TrafficRouteTable(maxHubs: 1024, maxRoutes: 512, maxRouteEdges: 65_536, maxActors: 1536);
+        _groundRailRouteTable ??= new TrafficRouteTable(maxHubs: 1024, maxRoutes: 1024, maxRouteEdges: 131_072, maxActors: 2048);
 
         RailNetworkGraph? loaded = LoadOrExtractRailGraph(focusE, focusN);
         if (loaded is not null && loaded.EdgeCount > 0)
@@ -278,30 +278,43 @@ public partial class Main : Node3D
         int nearTargetMoving = Math.Max(5, targetMoving / 4);
         const double nearTrainBubbleRSq = 10_800.0 * 10_800.0;
 
-        // 1. Plan station/yard-to-station/yard A* routes (biasing ~25% near spawn so Tier-0 moving trains appear immediately).
-        for (int attempt = 0; attempt < targetMoving * 6 && movingCount < targetMoving && zoneYards.Count >= 2; attempt++)
+        // 1. Plan station/yard-to-station/yard A* routes with pre-filtered destination candidates
+        //    and separate near/regional passes so coastal/frontline areas never starve Loop 1.
+        var yardFactions = new TrafficFaction[zoneYards.Count];
+        for (int i = 0; i < zoneYards.Count; i++)
         {
-            if (_trainActorCount >= MaxTrainMeta - 1 || _trafficDirector.ActorCount >= _trafficDirector.MaxActors - 1)
-            {
-                break;
-            }
+            RailYardRecord y = _railGraph.Yards[zoneYards[i].YardIndex];
+            yardFactions[i] = ResolveRailFaction(y.EastM, y.NorthM, date, nav);
+        }
+        var destCands = new List<int>(64);
+        int nearBudget = nearTargetMoving * 4;
+        int totalAttempts = nearBudget + targetMoving * 4;
+        for (int attempt = 0; attempt < totalAttempts && movingCount < targetMoving && zoneYards.Count >= 2; attempt++)
+        {
+            if (_trainActorCount >= MaxTrainMeta - 1 || _trafficDirector.ActorCount >= _trafficDirector.MaxActors - 1) break;
 
-            bool wantNear = nearMovingCount < nearTargetMoving && nearYardCount >= 1;
+            bool wantNear = attempt < nearBudget && nearMovingCount < nearTargetMoving && nearYardCount >= 1;
             int idxA = wantNear
                 ? (int)(rng.NextUInt64() % (ulong)Math.Min(nearYardCount, 24))
                 : (int)(rng.NextUInt64() % (ulong)zoneYards.Count);
-            int idxB = (int)(rng.NextUInt64() % (ulong)zoneYards.Count);
             RailYardRecord yA = _railGraph.Yards[zoneYards[idxA].YardIndex];
+            TrafficFaction facA = yardFactions[idxA];
+            double maxPairDistSq = (wantNear ? 95_000.0 : 220_000.0);
+            maxPairDistSq *= maxPairDistSq;
+            destCands.Clear();
+            for (int b = 0; b < zoneYards.Count; b++)
+            {
+                if (b == idxA) continue;
+                RailYardRecord cand = _railGraph.Yards[zoneYards[b].YardIndex];
+                if (cand.AnchorNodeIndex == yA.AnchorNodeIndex) continue;
+                TrafficFaction facB = yardFactions[b];
+                if (facA != facB && facA != TrafficFaction.Neutral && facB != TrafficFaction.Neutral) continue;
+                double dSq = (yA.EastM - cand.EastM) * (yA.EastM - cand.EastM) + (yA.NorthM - cand.NorthM) * (yA.NorthM - cand.NorthM);
+                if (dSq >= 5_000.0 * 5_000.0 && dSq <= maxPairDistSq) destCands.Add(b);
+            }
+            if (destCands.Count == 0) continue;
+            int idxB = destCands[(int)(rng.NextUInt64() % (ulong)destCands.Count)];
             RailYardRecord yB = _railGraph.Yards[zoneYards[idxB].YardIndex];
-            if (yA.AnchorNodeIndex == yB.AnchorNodeIndex) continue;
-
-            double dSq = (yA.EastM - yB.EastM) * (yA.EastM - yB.EastM) + (yA.NorthM - yB.NorthM) * (yA.NorthM - yB.NorthM);
-            double maxPairDist = wantNear ? 95_000.0 : 220_000.0;
-            if (dSq < 5_000.0 * 5_000.0 || dSq > maxPairDist * maxPairDist) continue;
-
-            TrafficFaction facA = ResolveRailFaction(yA.EastM, yA.NorthM, date, nav);
-            TrafficFaction facB = ResolveRailFaction(yB.EastM, yB.NorthM, date, nav);
-            if (facA != facB && facA != TrafficFaction.Neutral && facB != TrafficFaction.Neutral) continue;
 
             if (!_railPlanner.TryFindRoute(
                     (int)yA.AnchorNodeIndex, (int)yB.AnchorNodeIndex, 1435, _railState, _sessionDestructionState,
@@ -390,7 +403,7 @@ public partial class Main : Node3D
         {
             bool nearPass = pass == 0;
             if (nearPass && nearMovingCount >= 3) continue;
-            if (!nearPass && movingCount >= targetMoving / 3) continue;
+            if (!nearPass && movingCount >= (targetMoving * 3) / 4) continue;
 
             var cands = CollectCandidateEdges(
                 _railGraph,
@@ -398,8 +411,8 @@ public partial class Main : Node3D
                 focusN,
                 nearPass ? 11_000.0 : GroundTrafficZoneRadiusM,
                 minEdgeLenM: 80.0);
-            int stride = nearPass ? 1 : Math.Max(1, cands.Count / 64);
-            int maxTarget = nearPass ? Math.Min(targetMoving, movingCount + (3 - nearMovingCount)) : targetMoving / 2;
+            int stride = nearPass ? 1 : Math.Max(1, cands.Count / 96);
+            int maxTarget = nearPass ? Math.Min(targetMoving, movingCount + (3 - nearMovingCount)) : targetMoving;
             for (int i = 0; i < cands.Count && movingCount < maxTarget; i += stride)
             {
                 if (_trainActorCount >= MaxTrainMeta || _trafficDirector.ActorCount >= _trafficDirector.MaxActors) break;
