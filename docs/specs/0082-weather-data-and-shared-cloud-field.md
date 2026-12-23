@@ -1,6 +1,6 @@
 # 0082 — Weather data, cloud types and the shared cloud field
 
-**Status:** in progress (W0, prototype, cloud catalogue and file format done)
+**Status:** in progress (steps 1 to 9 done)
 **Updated:** 2026-12-23
 **Area:** atmosphere, weather, flight-model, net, tools
 
@@ -65,13 +65,27 @@ shadow, rain, AI, flak, physics, client and server all use it.
   grid square, so nothing has to be sent per cell.
 
 ```csharp
-int    SampleColumn(double eastM, double northM, double time, Span<CloudColumnLayer> result);
-double ExtinctionAt(Vec3 gridPoint, double time);
-double OpticalDepth(Vec3 a, Vec3 b, double time, double stopAt);
-int    StormCellsNear(Vec3 gridPoint, double radiusM, double time, Span<StormCell> result);
+int    SampleColumn(double eastM, double northM, double timeSec, Span<CloudColumnLayer> result);
+double ExtinctionAt(Vec3 gridPoint, double timeSec);
+double OpticalDepth(Vec3 a, Vec3 b, double timeSec, double stopAt);
+int    StormCellsNear(Vec3 gridPoint, double radiusM, double timeSec, Span<StormCell> result);
 ```
 
-The names are a proposal; the four questions are the contract.
+- **`CloudFieldModel` (steps 7 and 8):**
+  - Six slots by height: fog, low, low heaps, middle, upper middle, high. Every layer of a region gets
+    its slot when the preset is loaded, in the height band of today's weather (limits 2,500 and
+    6,000 m). So layers of different regions meet by height, never by list position, and more than six
+    cannot occur at one place. A region with more than six layers keeps the six with the most cloud.
+  - Heights and wind are averages weighted by cover, as in `RegionalWeatherMap`. Fronts raise the cover
+    of a band by the same rule and bring nimbostratus, altostratus or cirrostratus.
+  - The low and middle storm layer of old files share pattern and wind, so they form one tower.
+  - Altocumulus and cirrocumulus elements are smaller than 250 m. The field holds their patches, 20
+    elements wide (estimate); spec 0083 draws the elements.
+  - A line of sight is integrated column by column with the vertical profile of each type, so a vertical
+    line gives exactly the sum of the column. Steps are 250 m, and 500 m for lines over 10 km.
+  - Storm cells: one possible birth per 32 km square and generation, two overlapping generations, own
+    clock per square, life 80 minutes. They drift with the wind at 3,000 m, at most 20 m/s. Each has a
+    tower, an anvil and a rain area. A layer marked as storm in an old file counts as activity 0.5.
 
 ## Plan
 
@@ -94,12 +108,10 @@ The names are a proposal; the four questions are the contract.
 6. [x] Version 3 layers and profile in `WeatherPresetLoader` (`.Layers.cs`); `docs/weather-presets.md`
    updated. The new fields are read and checked but not used yet, except that a storm type sets
    `isStormCell`.
-7. [ ] `CloudFieldModel` pattern part with seed and wind at height, including the rotating pressure
-   systems. Decide how layers of different regions merge when more than six meet; the prototype merges
-   by position in the list. Use `CloudTypeCatalog.Resolve`; elements of altocumulus and cirrocumulus
-   are smaller than the pattern can hold, so describe their patches. The benchmark then measures this class and the prototype is deleted.
-8. [ ] Storm cells with life cycle and rain area.
-9. [ ] Query tests: agreement between `ExtinctionAt`, `OpticalDepth` and `SampleColumn`; average cover
+7. [x] `CloudFieldModel` pattern part with seed and wind at height, including the rotating pressure
+   systems. The benchmark measures this class; the prototype is deleted.
+8. [x] Storm cells with life cycle and rain area (`CloudFieldModel.Storms.cs`).
+9. [x] Query tests (`CloudFieldModelTests`): agreement between `ExtinctionAt`, `OpticalDepth` and `SampleColumn`; average cover
    within 0.05 of the requested cover over 200 km; no jumps in time.
 10. [ ] Client map cache: two sliding maps, partial refresh, cross-fade between two time steps.
     Upload in strips (see step 4).
@@ -108,6 +120,26 @@ The names are a proposal; the four questions are the contract.
     session save and replay store the seed and version.
 12. [ ] Switch AI line of sight, canopy moisture and aircraft sun shading to the new queries; remove
     `CloudSlabLineOfSight` averages and the sine-based shading pattern.
+
+## Results of the finished field (steps 7 to 9, 2026-12-23)
+
+Same machine, with other work running. Worst case: 64 regions, six layers each, rotating pressure systems.
+
+| Question | Worst case | Shipped alpine map | Limit |
+| --- | ---: | ---: | ---: |
+| Point | 0.38 µs | 0.28 µs | 1 µs |
+| Column | 2.9 µs | 1.3 µs | 3 µs |
+| Line of sight 15 km, full line | 14 to 16 µs | 11 to 13 µs | 15 µs |
+| First question at a new place, worst | 0.29 ms | 0.21 ms | 0.5 ms |
+| Fill 128 km at 250 m / 512 km at 1 km | 0.7 / 0.8 s | 0.34 / 0.33 s | – |
+| `RegionalWeatherMap.SampleAt`, for comparison | 15 µs | 4.2 µs | – |
+
+- Worst cover error over 200 km, five covers and three seeds per type: 0.048 (lenticularis), 0.034
+  (cirrostratus), at most 0.028 for the others.
+- 0.2 % (6 km) and 0.5 % (14 km) of line-of-sight answers differ from steps of 150 to 175 m.
+- Average cover of the alpine map: low 0.484 against 0.495 in today's weather, middle 0.393 against 0.396.
+- The comparison found a fault in today's weather: outside all regions `SampleAt` ignored the pressure
+  systems, so a front with 80 % cloud and its wind ended at an invisible wall. Fixed.
 
 ## Prototype results (step 4, 2026-12-23)
 
@@ -160,7 +192,7 @@ for the type values, and a run on Windows.
 
 ## Remaining work
 
-- W1, steps 7 to 12.
+- W1, steps 10 to 12.
 - Half of the catalogue values are estimates, mostly base and top variation and the vertical profile.
 - `--wind` changes only the surface wind. Decide in step 11 what it does to a preset with a profile.
 - The online client counts time from joining, the server from its start. A player who joins late sees
@@ -177,3 +209,5 @@ for the type values, and a run on Windows.
   longer blocks the main thread.
 - 2026-12-23 — Steps 5 and 6: catalogue of 18 types with sources, mapping of old layers, file format
   version 3. All 43 preset files and the manifest load with the layers they contain.
+- 2026-12-23 — Steps 7 to 9: `CloudFieldModel` with storm cells and tests; prototype removed. Fronts and
+  their wind no longer end at the edge of the regions.

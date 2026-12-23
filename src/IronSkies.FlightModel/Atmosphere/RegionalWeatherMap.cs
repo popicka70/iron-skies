@@ -225,12 +225,13 @@ public sealed class RegionalWeatherMap
             totalInfluence += falloff * region.Weight;
         }
 
-        if (activeCount == 0 || totalInfluence <= 0.0)
+        // Fronts and vortex wind reach past the regions, or they would end at an invisible wall.
+        if (_synopticSystems.Length == 0 && (activeCount == 0 || totalInfluence <= 0.0))
         {
             return SampleBaselineOnly(lat, lon, altMslM, agl, simTimeSec, groundHeightM);
         }
 
-        double regionalShare = DeterministicMath.Clamp(1.0 - outsideProduct, 0.0, 1.0);
+        double regionalShare = totalInfluence > 0.0 ? DeterministicMath.Clamp(1.0 - outsideProduct, 0.0, 1.0) : 0.0;
         double baselineAlpha = 1.0 - regionalShare;
 
         // Pass 2: blend baseline + active regions with partition-of-unity weights.
