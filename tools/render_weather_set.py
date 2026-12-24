@@ -133,13 +133,17 @@ def reel(clips: list[Clip], out: Path) -> Path:
     """All clips one after the other, with cross fades of picture and sound and a caption."""
     inputs: list[str] = []
     graph: list[str] = []
+    height = int(subprocess.check_output(
+        ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=height", "-of", "csv=p=0",
+         str(out / f"{clips[0].slug}.mp4")], text=True))
+    shadow = max(1, height // 540)  # drawtext takes no expression here
     for i, clip in enumerate(clips):
         inputs += ["-i", str(out / f"{clip.slug}.mp4")]
         text = clip.caption.replace(":", r"\:").replace("'", "’")
         shown = "if(lt(t,0.9),0,if(lt(t,1.7),(t-0.9)/0.8,if(lt(t,5.0),1,if(lt(t,5.8),(5.8-t)/0.8,0))))"
         graph.append(
             f"[{i}:v]settb=AVTB,drawtext=fontfile={FONT}:text='{text}':fontsize=h/26:fontcolor=white:"
-            f"shadowcolor=black@0.55:shadowx=h/540:shadowy=h/540:x=h/18:y=h-h/8:alpha='{shown}'[v{i}]")
+            f"shadowcolor=black@0.55:shadowx={shadow}:shadowy={shadow}:x=h/18:y=h-h/8:alpha='{shown}'[v{i}]")
     video, audio, at = "v0", "0:a", 0.0
     for i in range(1, len(clips)):
         at += clips[i - 1].seconds - FADE_SEC
