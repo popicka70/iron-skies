@@ -30,7 +30,7 @@ Check `git worktree list` first. If the primary checkout is occupied by another 
 On a feature branch (`feature/release-<VER>`), bump `<prev>` -> `<VER>` in:
 - `src/IronSkies.FlightModel/Control/DiagnosticsAndUpdateModel.cs` (`CurrentAppVersion`)
 - `game/export_presets.cfg` (`[preset.1.options]` and `[preset.4.options]`: `application/file_version="<VER>.0"`, `application/product_version="<VER>"`)
-- `tools/diagnostics_smoke_test.sh` (`appVersion`, `/up-to-date.json` `version`/`tag`/`notesUrl`/`publishedUtc`, and `UpToDate`/`UpdateAvailable` grep assertions — leave the newer synthetic `1.2.0` update test version higher than `<VER>`)
+- `tools/diagnostics_smoke_test.sh` (`appVersion`, `/up-to-date.json` `version`/`tag`/`notesUrl`/`publishedUtc`, and `UpToDate`/`UpdateAvailable` grep assertions — bump the synthetic `/update-available.json` target version strictly higher than `<VER>`, e.g. `1.4.0` when releasing `1.3.0`)
 - Installer defaults (leave synthetic `v1.0.2`/`v1.0.3` upgrade test fixtures untouched):
   - `tools/installer/IronSkies.Installer.Core/InstallerModels.cs` (`DefaultFallbackTag`)
   - `tools/installer/IronSkies.Installer.Core/InstallEngine.cs` (fallback version string)
@@ -59,12 +59,12 @@ Still rebuild and attach both installers via `./tools/build_installers.sh` (~10 
    dotnet test tools/installer/IronSkies.Installer.Tests -c Release
    python3 -m unittest tests/python/test_linux_installer.py
    ```
-2. Commit, push the branch and merge it into `main` through a pull request (`gh pr create`, `gh pr merge <n> --merge`); direct pushes to `main` are rejected.
-3. Run the full release gate and diagnostics soak on merged `main`:
+2. Run the full release gate and diagnostics soak on the release branch (after merging any latest `origin/main` changes):
    ```bash
    ./tools/run_gates.sh
    ./tools/diagnostics_smoke_test.sh
    ```
+3. Commit, push the branch, open a PR (`gh pr create` with what/why/gate results/wiki delta), and merge into `main` once green (`gh pr merge <n> --merge --match-head-commit <sha>`); direct pushes to `main` are rejected. If `main` moved since the gate ran, merge `origin/main` in and re-run the gate before merging.
 
 ## Step 5 — Clean, reimport, export `--minimal`, and clean untracked `.uid`s
 
