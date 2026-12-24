@@ -132,25 +132,26 @@ public static class TracerVisualModel
         float minPixels = pxMinDay + (pxMinNight - pxMinDay) * nightFactor;
 
         // Authentic national pyrotechnic linear RGB palettes (ADR-0045 Pillar D / research §3.2).
+        // Ceilings keep 30 mm / RedHeadlight vivid and chromatic under AgX without clipping to white blobs.
         (float r, float g, float b, float nightHdrGain, float hdrCeiling) = color switch
         {
             // Strontium crimson-red (USAAF .50 M20 / AN/M2, RAF .303, Soviet VVS).
-            TracerColorKind.Red => (1.00f, 0.22f, 0.10f, 1.55f, 5.20f),
+            TracerColorKind.Red => (1.00f, 0.19f, 0.08f, 1.32f, 4.90f),
             // USAAF M21 "Headlight" high-brilliance strontium-magnesium crimson.
-            TracerColorKind.RedHeadlight => (1.00f, 0.32f, 0.14f, 1.38f, 4.80f),
+            TracerColorKind.RedHeadlight => (1.00f, 0.26f, 0.11f, 1.24f, 4.20f),
             // RAF G Mk Vz muted dark-ignition night red.
-            TracerColorKind.DimRed => (0.82f, 0.16f, 0.08f, 1.18f, 1.85f),
+            TracerColorKind.DimRed => (0.82f, 0.15f, 0.07f, 1.16f, 1.80f),
             // RAF Hispano / Luftwaffe MG 17/81 warm yellow-white.
-            TracerColorKind.YellowWhite => (1.00f, 0.88f, 0.44f, 1.48f, 5.00f),
+            TracerColorKind.YellowWhite => (1.00f, 0.86f, 0.40f, 1.30f, 4.90f),
             // Magnesium-barium white.
-            TracerColorKind.White => (1.00f, 0.94f, 0.74f, 1.42f, 4.80f),
+            TracerColorKind.White => (1.00f, 0.93f, 0.72f, 1.28f, 4.80f),
             // Luftwaffe sodium amber-orange (MG 131, MG 151/15, MK 108, MK 103).
-            TracerColorKind.Orange => (1.00f, 0.56f, 0.14f, 1.50f, 5.20f),
+            TracerColorKind.Orange => (1.00f, 0.46f, 0.08f, 1.32f, 4.90f),
             // Luftwaffe barium green L'spur (MG 151/20).
-            TracerColorKind.Green => (0.44f, 1.00f, 0.28f, 1.48f, 5.00f),
+            TracerColorKind.Green => (0.36f, 1.00f, 0.22f, 1.30f, 4.90f),
             // Luftwaffe Glimmspur subdued deep ember.
-            TracerColorKind.DimGlimmspur => (0.76f, 0.28f, 0.08f, 1.15f, 0.55f),
-            _ => (1.00f, 0.56f, 0.14f, 1.45f, 4.80f),
+            TracerColorKind.DimGlimmspur => (0.76f, 0.26f, 0.07f, 1.14f, 0.50f),
+            _ => (1.00f, 0.48f, 0.10f, 1.30f, 4.80f),
         };
 
         // Single-applied night boost: smooth ramp into night with AgX glare ceiling while preserving

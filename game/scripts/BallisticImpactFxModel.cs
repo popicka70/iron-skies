@@ -873,12 +873,12 @@ public static class BallisticImpactFxModel
             int n = Math.Min(destination.Length, 6);
             ReadOnlySpan<DemoStrafeImpactSpec> pattern =
             [
-                new(65f,  -8.0f, 6.0f, 0.018f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.14f),
-                new(82f,   4.5f, 9.0f, 0.140f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.47f),
-                new(98f,  -3.2f, 4.0f, 0.320f, 30.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.72f),
-                new(115f,  7.0f, 11.0f, 0.560f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.29f),
-                new(132f, -6.5f, 8.0f, 0.850f, 30.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.84f),
-                new(150f,  1.5f, 5.0f, 1.150f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.58f),
+                new(22f,  -4.2f, 2.0f, 0.014f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.14f),
+                new(30f,   2.8f, 3.6f, 0.140f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.47f),
+                new(38f,  -2.1f, 1.4f, 0.320f, 30.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.72f),
+                new(46f,   4.8f, 4.5f, 0.560f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.29f),
+                new(54f,  -5.0f, 2.8f, 0.850f, 30.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.84f),
+                new(64f,   1.2f, 2.2f, 1.150f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.58f),
             ];
             pattern.Slice(0, n).CopyTo(destination);
             return n;

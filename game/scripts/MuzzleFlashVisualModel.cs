@@ -438,16 +438,16 @@ public static class MuzzleFlashVisualModel
         float night = ComputePhotopicNightFactor(sunElevationDeg);
         float s = ComputeSlipstreamFactor(tasMs);
 
-        // Faster slipstream dissipates puffs slightly faster and stretches them aft.
-        float lifetime = Lerp(0.18f, 0.30f, calT) * Lerp(1.20f, 0.86f, Math.Clamp(s, 0.0f, 1.0f));
-        float startScale = Lerp(0.11f, 0.32f, calT);
-        float endScale = Lerp(0.38f, 1.08f, calT);
+        // Faster slipstream dissipates puffs slightly faster and streams them cleanly aft from ports.
+        float lifetime = Lerp(0.24f, 0.36f, calT) * Lerp(1.18f, 0.88f, Math.Clamp(s, 0.0f, 1.0f));
+        float startScale = Lerp(0.20f, 0.42f, calT);
+        float endScale = Lerp(0.68f, 1.42f, calT);
         float opacity = Math.Clamp(
-            profile.CorditeSmokeScale * Lerp(0.42f, 0.72f, calT) * Lerp(1.0f, 0.18f, night),
-            0.05f,
+            profile.CorditeSmokeScale * Lerp(0.66f, 0.86f, calT) * Lerp(1.0f, 0.16f, night),
+            0.06f,
             0.88f);
-        // Retained fraction of aircraft velocity (0.72..0.85 -> puff trails aft at 0.15..0.28 * V_TAS).
-        float aftAdvection = Lerp(0.84f, 0.74f, Math.Clamp(s, 0.0f, 1.0f));
+        // Retained fraction of aircraft velocity (0.82..0.88 -> tight visible aft cordite stream past wing).
+        float aftAdvection = Lerp(0.88f, 0.82f, Math.Clamp(s, 0.0f, 1.0f));
 
         return new CorditePuffSample(lifetime, startScale, endScale, opacity, aftAdvection);
     }
