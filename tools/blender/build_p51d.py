@@ -1461,8 +1461,19 @@ def main() -> None:
 
         oleo_empty = empty(f"GearOleo{sfx}", wheel_center, exterior)
         parent_keep(oleo_empty, gear_empty)
-        pst_shifted = [Vector((v.x, v.y, v.z + squat)) for v in pst_v]
-        sb_shifted = [Vector((v.x, v.y, v.z + squat)) for v in sb_v]
+        # Telescope upper chrome piston rod smoothly inside GearDmp above the lower gland
+        # (Z = -1.02 m -> max Z = -0.809 m, >= 37 cm below upper wing skin Z = -0.434 m
+        # so the piston never pokes through the wing even under full landing compression).
+        pst_shifted = [
+            Vector((v.x, v.y,
+                    -1.02 + (v.z + squat - (-1.02)) * 0.28 if (v.z + squat) > -1.02 else v.z + squat))
+            for v in pst_v
+        ]
+        sb_shifted = [
+            Vector((v.x, v.y,
+                    -0.72 + (v.z + squat - (-0.72)) * 0.45 if (v.z + squat) > -0.72 else v.z + squat))
+            for v in sb_v
+        ]
         oleo_lower = [
             build_mesh_obj(f"GearPist_{sfx}", pst_shifted, pst_f, exterior, mats["chrome"], decimate_ratio=0.14, split_angle_deg=42.0),
             build_mesh_obj(f"GearScB_{sfx}", sb_shifted, sb_f, exterior, mats["metal_strut"], decimate_ratio=0.12, split_angle_deg=42.0),
