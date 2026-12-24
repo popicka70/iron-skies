@@ -23,10 +23,6 @@ layout(set = 0, binding = 5) uniform sampler2DArray tex_weather1;
 layout(rgba16f, set = 0, binding = 6) uniform writeonly image2D out_shadow_map;
 layout(set = 0, binding = 7) uniform sampler2DArray tex_weather2;
 
-// The same numbers stand in VolumetricCloudModel.cs and cloud_shadow_map.gdshaderinc.
-const float NEAR_EXTENT_M = 24576.0;
-const float FAR_EXTENT_M = 163840.0;
-
 CloudWeatherSample map_at(vec2 pos_en) {
     return vc_sample_weather_field(tex_weather0, tex_weather1, tex_weather2, pos_en, CLOUD_MAP_CENTERS);
 }
@@ -58,7 +54,7 @@ void main() {
     }
 
     bool far = px.x >= dim;
-    float extent_m = far ? FAR_EXTENT_M : NEAR_EXTENT_M;
+    float extent_m = far ? VC_SHADOW_FAR_M : VC_SHADOW_NEAR_M;
     float texel_m = extent_m / float(dim);
     vec2 center = far ? u.shadow_centers.zw : u.shadow_centers.xy;
     vec2 foot_en = center + ((vec2(px.x - (far ? dim : 0), px.y) + 0.5) / float(dim) - 0.5) * extent_m;

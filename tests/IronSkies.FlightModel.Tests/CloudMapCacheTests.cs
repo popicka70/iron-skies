@@ -212,14 +212,39 @@ public sealed class CloudMapCacheTests
     }
 
     [Fact]
-    public void Shader_uses_the_same_windows()
+    public void Coarse_map_carries_extinction_depth_and_cell_size()
     {
-        string shader = File.ReadAllText(
-            Path.Combine(CloudSightTests.AssetDir("shaders"), "volumetric_clouds_density.glslinc"));
-        double Constant(string name) => double.Parse(
-            Regex.Match(shader, $@"const float {name} = ([0-9.]+);").Groups[1].Value, CultureInfo.InvariantCulture);
+        WeatherPreset preset = Shipped("06-normandy-overlord-front");
+        CloudMapCache cache = NewCache();
+        Assert.True(cache.Update(preset, Seed, East0, North0, 0.0));
+        CloudMap far = cache.Far!;
+        ReadOnlySpan<Half> texels = MemoryMarshal.Cast<byte, Half>(far.RegionalMatter.AsSpan());
+        for (int i = 0; i < texels.Length; i += 4)
+        {
+            // Catalogue values: haze-thin to dense cloud per metre, optical depth, cells of 0.2 to 60 km.
+            Assert.InRange((float)texels[i], 0.001f, 0.2f);
+            Assert.InRange((float)texels[i + 1], 0.001f, 0.2f);
+            Assert.InRange((float)texels[i + 2], 0.0f, 10.0f);
+            Assert.InRange((float)texels[i + 3], 200.0f, 60_000.0f);
+        }
+    }
 
-        Assert.Equal(CloudMapCache.NearExtentM, Constant("VC_NEAR_EXTENT_M"));
-        Assert.Equal(CloudMapCache.FarExtentM, Constant("VC_FAR_EXTENT_M"));
+    [Fact]
+    public void Shaders_use_the_same_numbers()
+    {
+        static double Constant(string file, string name) => double.Parse(
+            Regex.Match(
+                File.ReadAllText(Path.Combine(CloudSightTests.AssetDir("shaders"), file)),
+                $@"const float {name} = ([0-9.]+);").Groups[1].Value,
+            CultureInfo.InvariantCulture);
+
+        const string Density = "volumetric_clouds_density.glslinc";
+        Assert.Equal(CloudMapCache.NearExtentM, Constant(Density, "VC_NEAR_EXTENT_M"));
+        Assert.Equal(CloudMapCache.FarExtentM, Constant(Density, "VC_FAR_EXTENT_M"));
+        Assert.Equal(CloudFieldModel.HeapReach, Constant(Density, "VC_HEAP_REACH"));
+        Assert.Equal(VolumetricCloudModel.ShadowNearExtentM, Constant(Density, "VC_SHADOW_NEAR_M"));
+        Assert.Equal(VolumetricCloudModel.ShadowFarExtentM, Constant(Density, "VC_SHADOW_FAR_M"));
+        Assert.Equal(VolumetricCloudModel.ShadowNearExtentM, Constant("cloud_shadow_map.gdshaderinc", "CLOUD_SHADOW_NEAR_M"));
+        Assert.Equal(VolumetricCloudModel.ShadowFarExtentM, Constant("cloud_shadow_map.gdshaderinc", "CLOUD_SHADOW_FAR_M"));
     }
 }

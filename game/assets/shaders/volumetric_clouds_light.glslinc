@@ -1,7 +1,7 @@
 // Light inside clouds (spec 0084). Water droplets absorb almost nothing, so a cloud only passes light on:
 // what does not come from the sun comes from the sky or from the ground. The numbers were fitted to a
 // Monte Carlo calculation of round clouds and flat layers of optical depth 3 to 160 with the sun between
-// 5 and 60 degrees (tools/clouds/light_reference). Protected project-original shader (ADR-0015).
+// 5 and 60 degrees (tools/cloud_light_reference). Protected project-original shader (ADR-0015).
 
 const float VC_PI = 3.14159265359;
 // Share of the light that a droplet does not simply throw forward (1 - 0.85).

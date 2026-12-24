@@ -138,6 +138,10 @@ bool vc_has_mid(CloudWeatherSample wf) {
 // number stands in CloudFieldModel.cs.
 const float VC_HEAP_REACH = 1.8;
 
+// Width of the two shadow maps, as in VolumetricCloudModel.cs and cloud_shadow_map.gdshaderinc.
+const float VC_SHADOW_NEAR_M = 24576.0;
+const float VC_SHADOW_FAR_M = 163840.0;
+
 // Distance from the rim that a cloud needs to reach a share h of its full height; the inverse of
 // CloudFieldModel.Dome.
 float vc_dome_inset(float h, float rim_share, float reach) {

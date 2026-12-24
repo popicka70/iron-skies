@@ -14,7 +14,8 @@ public static class CloudSunlight
     /// <summary>Darkest share in the light node; world shaders divide by it.</summary>
     public const float MinShare = 0.01f;
 
-    private static readonly StringName ParamMap = new("cloud_sun_map");
+    private static readonly StringName ParamMapA = new("cloud_sun_map_a");
+    private static readonly StringName ParamMapB = new("cloud_sun_map_b");
     private static readonly StringName ParamArea = new("cloud_sun_area");
     private static readonly StringName ParamSlope = new("cloud_sun_slope");
     private static readonly StringName ParamLight = new("cloud_sun_light");
@@ -40,16 +41,17 @@ public static class CloudSunlight
     public static void Publish(
         in CloudShadowBinding map, float cameraShare, float belowClouds, float effectShare, bool roundWorld)
     {
-        Vector4 slope = map.Texture is null
+        Vector4 slope = map.First is null
             ? default
-            : new Vector4(map.Slope.X, map.Slope.Y, map.TopM, map.Strength);
-        if (map.Texture is not null && !ReferenceEquals(map.Texture, s_map))
+            : new Vector4(map.Slope.X, map.Slope.Y, map.TopM, map.ShowSecond ? -map.Strength : map.Strength);
+        if (map.First is not null && !ReferenceEquals(map.First, s_map))
         {
-            s_map = map.Texture;
-            RenderingServer.GlobalShaderParameterSet(ParamMap, s_map);
+            s_map = map.First;
+            RenderingServer.GlobalShaderParameterSet(ParamMapA, map.First);
+            RenderingServer.GlobalShaderParameterSet(ParamMapB, map.Second!);
         }
 
-        if (map.Texture is not null && map.Centers != s_area)
+        if (map.First is not null && map.Centers != s_area)
         {
             s_area = map.Centers;
             RenderingServer.GlobalShaderParameterSet(ParamArea, s_area);

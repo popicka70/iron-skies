@@ -8,13 +8,15 @@ namespace IronSkies.Game.World;
 /// <param name="Centers">Near map in x (east) and y (north), far map in z and w.</param>
 /// <param name="Slope">Metres the ray to the sun goes east and north per metre up.</param>
 /// <param name="TopM">Height above which there is no cloud.</param>
+/// <param name="ShowSecond">Which of the two pictures is finished.</param>
 public readonly record struct CloudShadowBinding(
-    Texture2D? Texture, Vector4 Centers, Vector2 Slope, float TopM, float Strength);
+    Texture2D? First, Texture2D? Second, bool ShowSecond, Vector4 Centers, Vector2 Slope, float TopM, float Strength);
 
 /// <summary>
 /// Draws the cloud shadow maps: one picture with the near map on the left and the far map on the right.
 /// Drawing is spread over several frames into a second picture, which then takes the place of the first,
-/// so the cost per frame stays small and no shader ever sees half of an update.
+/// so the cost per frame stays small and no shader ever sees half of an update. Both pictures stay bound:
+/// a new global texture makes Godot rebuild every material that uses it (1 ms on the main thread).
 /// </summary>
 public sealed partial class VolumetricCloudsCompositorEffect
 {
@@ -44,7 +46,9 @@ public sealed partial class VolumetricCloudsCompositorEffect
     private int _shadowReadyFrame;
 
     // Shared with the main thread, under _stateLock.
-    private Rid _shownShadowRid;
+    private Rid _shadowRidA;
+    private Rid _shadowRidB;
+    private int _shownShadowSlot = -1; // -1: no finished picture
     private CloudShadowWindow _shownShadow;
     private float _shownShadowTopM;
     private CloudDrift _shownShadowDrift;
@@ -55,38 +59,33 @@ public sealed partial class VolumetricCloudsCompositorEffect
     internal bool TryGetShadowBinding(RenderOrigin origin, out CloudShadowBinding binding)
     {
         binding = default;
-        Rid rid;
+        int slot;
         CloudShadowWindow w;
         float topM;
         CloudDrift drawn;
+        Rid first, second;
         lock (_stateLock)
         {
-            (rid, w, topM, drawn) = (_shownShadowRid, _shownShadow, _shownShadowTopM, _shownShadowDrift);
+            (slot, w, topM, drawn) = (_shownShadowSlot, _shownShadow, _shownShadowTopM, _shownShadowDrift);
+            (first, second) = (_shadowRidA, _shadowRidB);
         }
 
-        if (!Enabled || _disposed || !rid.IsValid || !w.Active)
+        if (!Enabled || _disposed || slot < 0 || !first.IsValid || !second.IsValid)
         {
             return false;
         }
 
-        int slot = _shadowTextures[0]?.TextureRdRid == rid ? 0 : _shadowTextures[1]?.TextureRdRid == rid ? 1 : -1;
-        if (slot < 0)
+        if (_shadowTextures[0]?.TextureRdRid != first || _shadowTextures[1]?.TextureRdRid != second)
         {
-            slot = _shadowTextures[0] is null ? 0 : 1;
-            if (_shadowTextures[slot] is not null)
-            {
-                // New pictures of another size: keep the wrapper that a material may still use for a moment.
-                (_shadowTextures[0], slot) = (_shadowTextures[1], 1);
-            }
-
-            _shadowTextures[slot] = new Texture2Drd { TextureRdRid = rid };
+            _shadowTextures[0] = new Texture2Drd { TextureRdRid = first };
+            _shadowTextures[1] = new Texture2Drd { TextureRdRid = second };
         }
 
         // The picture is up to a second old; it moves on with the clouds.
         double east = _maps.Drift.LowEastM - drawn.LowEastM - origin.East;
         double north = _maps.Drift.LowNorthM - drawn.LowNorthM - origin.North;
         binding = new CloudShadowBinding(
-            _shadowTextures[slot],
+            _shadowTextures[0], _shadowTextures[1], slot == 1,
             new Vector4(
                 (float)(w.NearEastM + east), (float)(w.NearNorthM + north),
                 (float)(w.FarEastM + east), (float)(w.FarNorthM + north)),
@@ -206,7 +205,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
         (picture.Window, picture.TopM, picture.Drift) = (_shadowJob, _shadowJobTopM, _shadowJobDrift);
         lock (_stateLock)
         {
-            (_shownShadowRid, _shownShadow) = (picture.Texture, picture.Window);
+            (_shownShadowSlot, _shownShadow) = (_shadowBack, picture.Window);
             (_shownShadowTopM, _shownShadowDrift) = (picture.TopM, picture.Drift);
         }
 
@@ -235,6 +234,10 @@ public sealed partial class VolumetricCloudsCompositorEffect
         _shadowDim = dim;
         _cachedRaySet = default;
         StopShadowMaps();
+        lock (_stateLock)
+        {
+            (_shadowRidA, _shadowRidB) = (_shadows[0].Texture, _shadows[1].Texture);
+        }
     }
 
     // Without a map, shaders use the mean share of the sun.
@@ -244,7 +247,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
         _shadowFirstSlice = _shadowNextSlice = ShadowSlices;
         lock (_stateLock)
         {
-            (_shownShadowRid, _shownShadow) = (default, default);
+            (_shownShadowSlot, _shownShadow) = (-1, default);
         }
     }
 
@@ -252,7 +255,8 @@ public sealed partial class VolumetricCloudsCompositorEffect
     {
         lock (_stateLock)
         {
-            (_shownShadowRid, _shownShadow) = (default, default);
+            (_shownShadowSlot, _shownShadow) = (-1, default);
+            (_shadowRidA, _shadowRidB) = (default, default);
         }
 
         for (int i = 0; i < 2; i++)

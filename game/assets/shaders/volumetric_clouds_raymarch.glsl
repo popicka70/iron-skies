@@ -154,8 +154,8 @@ vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, Cloud
 // Share of the sun at a place in the air; cloud_sun_share() of cloud_shadow_map.gdshaderinc.
 float sun_share(vec2 en, float height) {
     vec2 foot = en - u.beam_slope.xy * height;
-    vec2 near_uv = (foot - u.beam_centers.xy) / 24576.0;
-    vec2 far_uv = clamp((foot - u.beam_centers.zw) / 163840.0 + 0.5, vec2(0.002), vec2(0.998));
+    vec2 near_uv = (foot - u.beam_centers.xy) / VC_SHADOW_NEAR_M;
+    vec2 far_uv = clamp((foot - u.beam_centers.zw) / VC_SHADOW_FAR_M + 0.5, vec2(0.002), vec2(0.998));
     bool near = max(abs(near_uv.x), abs(near_uv.y)) < 0.49;
     vec4 deck = textureLod(tex_shadow_map, near
         ? vec2(0.5 * (near_uv.x + 0.5), near_uv.y + 0.5) : vec2(0.5 + 0.5 * far_uv.x, far_uv.y), 0.0);
