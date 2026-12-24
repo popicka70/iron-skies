@@ -677,56 +677,122 @@ def main() -> None:
     # Carve recessed Interior Grey-Green Spitfire Mk IIa circular main wheel bays + rims into lower wing
     well_hw_parts = carve_and_build_mk2a_wheel_wells(wing_main, mats, col_ext)
 
-    # 3. Cleanly bisected Elevators (straight spar hinge at y=-4.101, z=0.522, NOT horn tip!)
-    elev_all = join_objects([o for o in elev_srcs if o], "ElevTmp", col_ext)
-    # Weld disconnected source seams (Plane.005/006/009), close open TE gaps, and fix outward normals
-    # (eliminates 366 open boundary edges & jagged trailing-edge notches per elevator!).
-    bm_el = bmesh.new()
-    bm_el.from_mesh(elev_all.data)
-    bmesh.ops.remove_doubles(bm_el, verts=bm_el.verts, dist=0.003)
-    open_el_edges = [e for e in bm_el.edges if e.is_boundary]
-    if open_el_edges:
-        bmesh.ops.holes_fill(bm_el, edges=open_el_edges, sides=0)
-    bmesh.ops.recalc_face_normals(bm_el, faces=bm_el.faces)
-    bm_el.to_mesh(elev_all.data)
-    bm_el.free()
-    elev_all.data.update()
-    elev_l = bisect_slice(elev_all, "ElevatorL", [((0.0, 0.0, 0.0), (1.0, 0.0, 0.0))], lambda c: c.x < 0.0, col_ext, keep_normals_from=elev_all, fill_cut=True)
-    elev_r = bisect_slice(elev_all, "ElevatorR", [((0.0, 0.0, 0.0), (1.0, 0.0, 0.0))], lambda c: c.x >= 0.0, col_ext, keep_normals_from=elev_all, fill_cut=True)
-    bpy.data.objects.remove(elev_all, do_unlink=True)
+    # 3. Clean parametric watertight semi-elliptical Elevators replacing the ragged barking_dogo
+    # source meshes (Plane.005/006/009) while matching the exact Tailplane TE & horn-balance cutout
+    # at straight spar hinge y=-4.1011, z=0.5215 (preserves zero-pivot FleetExteriorKinematics alignment).
+    for o in elev_srcs:
+        if o is not None and o.name in bpy.data.objects:
+            bpy.data.objects.remove(o, do_unlink=True)
 
-    # Measure exact straight spar hinge line from inboard LE (|x| in [0.20, 1.20])
-    for sfx, side, el_obj in (("L", -1.0, elev_l), ("R", 1.0, elev_r)):
-        inb_vs = [v.co for v in el_obj.data.vertices if 0.20 <= abs(v.co.x) <= 1.20]
-        y_hinge = max(v.y for v in inb_vs)
-        le_vs = [v for v in inb_vs if v.y >= y_hinge - 0.025]
-        z_hinge = sum(v.z for v in le_vs) / max(1, len(le_vs))
-        r_nose = max(0.024, 0.45 * (max(v.z for v in le_vs) - min(v.z for v in le_vs)))
-        # Add circular spar hinge nose fairing along the straight spar span (|x| = 0.14..1.24)
-        nose = add_hinge_nose_fairing(
-            f"ElevNose{sfx}",
-            Vector((side * 0.14, y_hinge, z_hinge)),
-            Vector((side * 1.24, y_hinge, z_hinge)),
-            r_nose * 0.94,
-            r_nose * 0.84,
+    y_hinge = -4.1011
+    z_hinge = 0.5215
+
+    # Spanwise planform stations: (|x|, y_fwd, y_aft, half_t_le)
+    # - |x| in [0.085, 1.245]: straight spar hinge with rounded nose wrapping forward past y_hinge
+    # - |x| in [1.245, 1.505]: diagonal aerodynamic horn balance (8 mm clearance aft of Tailplane TE)
+    # - |x| in [1.505, 1.596]: smooth semi-elliptical Spitfire horn tip
+    # - |x| in [0.085, 0.320]: inboard rudder-deflection V-cutout matching Tailplane root
+    elev_stations = [
+        (0.085, -4.101, -4.155, 0.024),
+        (0.145, -4.101, -4.245, 0.044),
+        (0.215, -4.101, -4.395, 0.054),
+        (0.285, -4.101, -4.535, 0.057),
+        (0.340, -4.101, -4.550, 0.058),
+        (0.460, -4.101, -4.549, 0.058),
+        (0.600, -4.101, -4.542, 0.058),
+        (0.750, -4.101, -4.531, 0.057),
+        (0.900, -4.101, -4.518, 0.055),
+        (1.050, -4.101, -4.504, 0.054),
+        (1.180, -4.101, -4.487, 0.053),
+        (1.245, -4.101, -4.474, 0.052),
+        (1.300, -4.055, -4.462, 0.051),
+        (1.355, -3.998, -4.446, 0.050),
+        (1.410, -3.962, -4.425, 0.048),
+        (1.460, -3.924, -4.398, 0.043),
+        (1.505, -3.896, -4.365, 0.036),
+        (1.538, -3.908, -4.326, 0.029),
+        (1.566, -3.936, -4.274, 0.021),
+        (1.585, -3.980, -4.212, 0.014),
+        (1.594, -4.028, -4.148, 0.008),
+        (1.596, -4.065, -4.105, 0.004),
+    ]
+
+    def _build_mk2a_elevator(sfx: str, side: float) -> bpy.types.Object:
+        rings = []
+        n_nose = 6
+        n_aft = 8
+        for ax, yf, ya, ht_raw in elev_stations:
+            chord_aft = max(0.020, yf - ya)
+            ht = min(ht_raw, 0.48 * chord_aft)
+            # Rounded hinge-nose protrusion ahead of spar hinge line (along straight spar & smoothly tapered into horn)
+            r_le = min(ht * 0.78, 0.028 if ax <= 1.245 else 0.016)
+            ht_te = min(0.0018, 0.25 * ht)
+            ring = []
+            # Upper surface from nose tip (y = yf + r_le) aft to trailing edge (y = ya)
+            for k in range(n_nose):
+                ang = math.pi * 0.5 * k / n_nose  # 0 (nose tip) -> pi/2 (hinge crest)
+                yk = yf + r_le * math.cos(ang)
+                zk = z_hinge + ht * math.sin(ang)
+                ring.append((side * ax, yk, zk))
+            for k in range(n_aft + 1):
+                u = k / n_aft  # 0 (yf) -> 1 (ya)
+                yk = yf + (ya - yf) * u
+                # Smooth convex airfoil thickness taper from ht at spar to crisp ht_te at TE
+                prof = (1.0 - u) ** 0.82
+                zk = z_hinge + ht_te + (ht - ht_te) * prof
+                ring.append((side * ax, yk, zk))
+            # Lower surface from trailing edge (y = ya) forward back to nose tip
+            for k in range(n_aft, -1, -1):
+                u = k / n_aft
+                yk = yf + (ya - yf) * u
+                prof = (1.0 - u) ** 0.82
+                zk = z_hinge - (ht_te + (ht - ht_te) * prof)
+                ring.append((side * ax, yk, zk))
+            for k in range(n_nose - 1, 0, -1):
+                ang = math.pi * 0.5 * k / n_nose
+                yk = yf + r_le * math.cos(ang)
+                zk = z_hinge - ht * math.sin(ang)
+                ring.append((side * ax, yk, zk))
+            rings.append(ring if side > 0 else list(reversed(ring)))
+        el_obj = loft(
+            f"Elevator{sfx}",
+            rings,
             col_ext,
+            mats["airframe"],
+            cap_start=True,
+            cap_end=True,
+            smooth=True,
+            split_angle_deg=40.0,
         )
-        el_joined = join_objects([el_obj, nose], f"Elevator{sfx}", col_ext)
-        # Final weld + normal sanity on each joined elevator
-        bm_ej = bmesh.new()
-        bm_ej.from_mesh(el_joined.data)
-        bmesh.ops.remove_doubles(bm_ej, verts=bm_ej.verts, dist=0.002)
-        bmesh.ops.recalc_face_normals(bm_ej, faces=bm_ej.faces)
-        bm_ej.to_mesh(el_joined.data)
-        bm_ej.free()
-        el_joined.data.update()
-        if sfx == "L":
-            elev_l = el_joined
-        else:
-            elev_r = el_joined
-        mn_e, mx_e = obj_bbox(el_joined)
+        # Ensure clean outward winding + positive signed volume
+        bm_e = bmesh.new()
+        bm_e.from_mesh(el_obj.data)
+        bmesh.ops.recalc_face_normals(bm_e, faces=bm_e.faces)
+        ctr_e = sum((v.co for v in bm_e.verts), Vector((0.0, 0.0, 0.0))) / max(1, len(bm_e.verts))
+        vol_e = 0.0
+        for cf in bm_e.faces:
+            vs = [v.co - ctr_e for v in cf.verts]
+            for k in range(1, len(vs) - 1):
+                vol_e += vs[0].dot(vs[k].cross(vs[k + 1])) / 6.0
+        if vol_e < 0.0:
+            bmesh.ops.reverse_faces(bm_e, faces=bm_e.faces)
+        bm_e.to_mesh(el_obj.data)
+        bm_e.free()
+        el_obj.data.update()
+        # Apply EdgeSplit modifier cleanly now so pack_shared_uv_atlas & triangulation operate on final mesh
+        bpy.ops.object.select_all(action="DESELECT")
+        el_obj.select_set(True)
+        bpy.context.view_layer.objects.active = el_obj
+        for mod in list(el_obj.modifiers):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        return el_obj
+
+    elev_l = _build_mk2a_elevator("L", -1.0)
+    elev_r = _build_mk2a_elevator("R", 1.0)
+    for sfx, side, el_obj in (("L", -1.0, elev_l), ("R", 1.0, elev_r)):
+        mn_e, mx_e = obj_bbox(el_obj)
         piv_e = Vector((0.5 * (mn_e.x + mx_e.x), y_hinge, z_hinge))
-        set_origin_at(el_joined, piv_e)
+        set_origin_at(el_obj, piv_e)
         kin_report[f"Elevator{sfx}"] = {
             "godot_axis": (1.0, 0.0, 0.0),
             "pivot_blender": [round(v, 4) for v in piv_e],
