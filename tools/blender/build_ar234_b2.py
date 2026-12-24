@@ -216,6 +216,36 @@ def _parent(child, parent):
     child.matrix_parent_inverse = parent.matrix_world.inverted()
 
 
+def ensure_closed_outward(obj: bpy.types.Object, weld_dist: float = 1e-4) -> None:
+    """Weld seam loop, recalc normals, and enforce positive signed volume on a closed shell."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    if weld_dist > 0.0:
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=weld_dist)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    if bm.calc_volume(signed=True) < 0.0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bm.normal_update()
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def orient_inward_well(obj: bpy.types.Object, inside_pt: Sequence[float]) -> None:
+    """Ensure every face of an open recessed wheel-well liner faces INWARD toward *inside_pt*."""
+    ref = Vector(inside_pt)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.dot(ref - f.calc_center_median()) < 0.0:
+            f.normal_flip()
+    bm.normal_update()
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
 def section_orig(s: float, angle: float, offset: float = 0.0):
     """Exact smooth fuselage nose/glazing section — spike-free belly and upper dome."""
     half = FUSELAGE_HALF_WIDTH(y(s))
@@ -348,12 +378,101 @@ def build_nose_glazing(exterior, mats):
     for obj in tub:
         _parent(obj, cockpit)
 
+    # 5. Exterior-view RLM 66 cockpit tub, Lotfe 7K bombsight, control column & seated pilot
+    #    in `CanopyFrameLegacy` (automatically hidden by AircraftVisual in hero cockpit view!).
+    build_exterior_pilot_cockpit(exterior, mats)
+
+
+def build_exterior_pilot_cockpit(exterior, mats):
+    """Build exterior-visible pressurized cockpit interior & seated Luftwaffe bomber pilot
+    under `CanopyFrameLegacy`, filling the blown Perspex nose bowl cleanly while vanishing
+    100% in hero cockpit view (`AircraftVisual.CockpitView.cs` hides `CanopyFrameLegacy`).
+    """
+    mat_tub = mats["cockpit"]
+    mat_panel = mats["dark"]
+    mat_metal = mats["gun_metal"]
+    mat_jacket = material("ar234_pilot_jacket", (0.080, 0.092, 0.112), roughness=0.78, metallic=0.04)
+    mat_helmet = material("ar234_pilot_helmet", (0.115, 0.078, 0.050), roughness=0.62, metallic=0.06)
+    mat_skin = material("ar234_pilot_skin", (0.56, 0.40, 0.30), roughness=0.66, metallic=0.0)
+    mat_leather = material("ar234_headrest_leather", (0.14, 0.08, 0.045), roughness=0.58, metallic=0.05)
+
+    # Pressurized cabin spans s = 0.25..2.42 (Y = 4.80..2.63); nose well ceiling is Z = -0.715,
+    # pilot eye is (0.0, 3.50, +0.22), canopy roof crown is ~+0.44 m.
+    parts = [
+        # RLM 66 cockpit floor deck (safely above nose wheel well ceiling Z = -0.715 m)
+        box("ExtArFloorAft", (0.0, 3.30, -0.58), (0.98, 1.36, 0.045), exterior, mat_tub),
+        box("ExtArFloorFwd", (0.0, 4.26, -0.54), (0.76, 0.62, 0.04), exterior, mat_tub, rotation=(math.radians(-8.0), 0.0, 0.0)),
+        # Side instrument & switch consoles (port throttle quadrant, starboard circuit breakers)
+        box("ExtArConsoleL", (-0.46, 3.32, -0.34), (0.16, 1.32, 0.44), exterior, mat_tub),
+        box("ExtArConsoleR", (0.46, 3.32, -0.34), (0.16, 1.32, 0.44), exterior, mat_tub),
+        box("ExtArConsoleFwdL", (-0.42, 4.18, -0.38), (0.14, 0.44, 0.28), exterior, mat_tub),
+        box("ExtArConsoleFwdR", (0.42, 4.18, -0.38), (0.14, 0.44, 0.28), exterior, mat_tub),
+        # Aft pressure bulkhead liner (at Y = 2.66, directly ahead of Fuselage bulkhead at Y = 2.63)
+        box("ExtArRearBulkhead", (0.0, 2.66, -0.14), (1.06, 0.05, 0.90), exterior, mat_tub),
+        # Lower forward instrument pedestal + twin Jumo 004B throttle levers
+        box("ExtArPedestal", (0.0, 4.16, -0.26), (0.34, 0.22, 0.36), exterior, mat_panel),
+        box("ExtArSidePanelL", (-0.34, 4.02, -0.14), (0.20, 0.16, 0.22), exterior, mat_panel),
+        box("ExtArSidePanelR", (0.34, 4.02, -0.14), (0.20, 0.16, 0.22), exterior, mat_panel),
+        box("ExtArThrottleBox", (-0.42, 3.74, -0.06), (0.09, 0.18, 0.12), exterior, mat_panel),
+        cylinder_between("ExtArThrottleL", (-0.42, 3.74, -0.02), (-0.40, 3.80, 0.08), 0.009, exterior, mat_metal, vertices=8),
+        cylinder_between("ExtArThrottleR", (-0.39, 3.74, -0.02), (-0.37, 3.80, 0.08), 0.009, exterior, mat_metal, vertices=8),
+        # Iconic Lotfe 7K Tachometric Bombsight pedestal & optics head in glazed nose bowl!
+        cylinder_between("ExtArLotfeColumn", (0.0, 4.38, -0.52), (0.0, 4.34, -0.06), 0.042, exterior, mat_metal, vertices=12),
+        box("ExtArLotfeHead", (0.0, 4.30, -0.02), (0.16, 0.18, 0.14), exterior, mat_panel),
+        cylinder("ExtArLotfeOptic", (0.0, 4.40, -0.03), 0.038, 0.08, exterior, mat_metal, axis=(0.0, 1.0, 0.0), vertices=12),
+        # Rudder pedals & twin-horn Ar 234 control column/yoke
+        box("ExtArPedalL", (-0.18, 4.22, -0.44), (0.09, 0.04, 0.14), exterior, mat_metal),
+        box("ExtArPedalR", (0.18, 4.22, -0.44), (0.09, 0.04, 0.14), exterior, mat_metal),
+        cylinder_between("ExtArStickShaft", (0.0, 3.86, -0.56), (0.0, 3.82, -0.08), 0.018, exterior, mat_metal, vertices=10),
+        cylinder_between("ExtArYokeBar", (-0.13, 3.82, -0.08), (0.13, 3.82, -0.08), 0.014, exterior, mat_panel, vertices=10),
+        cylinder_between("ExtArYokeGripL", (-0.13, 3.82, -0.10), (-0.14, 3.82, -0.01), 0.013, exterior, mat_panel, vertices=8),
+        cylinder_between("ExtArYokeGripR", (0.13, 3.82, -0.10), (0.14, 3.82, -0.01), 0.013, exterior, mat_panel, vertices=8),
+        # Ar 234 pilot ejection seat pan, armoured backrest & padded headrest
+        box("ExtArSeatPan", (0.0, 3.46, -0.42), (0.46, 0.42, 0.06), exterior, mat_tub),
+        box("ExtArSeatBack", (0.0, 3.22, -0.12), (0.44, 0.05, 0.56), exterior, mat_tub, rotation=(math.radians(12.0), 0.0, 0.0)),
+        box("ExtArHeadrest", (0.0, 3.18, 0.18), (0.20, 0.07, 0.15), exterior, mat_leather),
+        # Seated Luftwaffe bomber pilot (torso, thighs, shoulders, arms, helmet, goggles, oxygen mask)
+        box("ExtArPilotThighL", (-0.11, 3.74, -0.36), (0.15, 0.36, 0.12), exterior, mat_jacket),
+        box("ExtArPilotThighR", (0.11, 3.74, -0.36), (0.15, 0.36, 0.12), exterior, mat_jacket),
+        box("ExtArPilotTorso", (0.0, 3.38, -0.10), (0.36, 0.22, 0.42), exterior, mat_jacket, rotation=(math.radians(10.0), 0.0, 0.0)),
+        cylinder("ExtArPilotShoulders", (0.0, 3.40, 0.08), 0.088, 0.40, exterior, mat_jacket, axis=(1.0, 0.0, 0.0), vertices=12),
+        cylinder_between("ExtArPilotArmL", (-0.19, 3.40, 0.05), (-0.36, 3.76, 0.02), 0.048, exterior, mat_jacket, vertices=10),
+        cylinder_between("ExtArPilotArmR", (0.19, 3.40, 0.05), (0.13, 3.80, -0.04), 0.048, exterior, mat_jacket, vertices=10),
+        cylinder("ExtArPilotNeck", (0.0, 3.44, 0.14), 0.048, 0.08, exterior, mat_skin, axis=(0.0, 0.0, 1.0), vertices=12),
+        cylinder("ExtArPilotHead", (0.0, 3.46, 0.225), 0.090, 0.155, exterior, mat_helmet, axis=(0.0, 0.0, 1.0), vertices=16),
+        box("ExtArPilotHelmetCrown", (0.0, 3.46, 0.295), (0.145, 0.155, 0.045), exterior, mat_helmet),
+        box("ExtArPilotGoggles", (0.0, 3.540, 0.245), (0.135, 0.032, 0.044), exterior, mat_panel),
+        box("ExtArPilotMask", (0.0, 3.545, 0.185), (0.075, 0.055, 0.068), exterior, mat_panel),
+    ]
+    join_meshes("CanopyFrameLegacy", parts, exterior)
+
 
 def build_fuselage(exterior, mats):
-    stations = sorted({s for s in ({0.02 + i * (FUSELAGE_END_S - 0.02) / 118 for i in range(119)}
-                                   | {1.45, 2.42, 2.55, 10.15, 10.2, 12.0}) if s >= 1.45})
-    fuse = loft("Fuselage", [ring(s) for s in stations], exterior, mats["skin"],
-                cap_start=False, cap_end=True, split_angle_deg=32.0)
+    # 1. Aft fuselage (s = 2.42..12.63): capped at s = 2.42 (Y = 2.63 m, 5 cm aft of hero cockpit
+    #    intrusion_box min_y = 2.68 m) to seal the forward hull tunnel with a real pressure bulkhead!
+    aft_stations = sorted({s for s in ({0.02 + i * (FUSELAGE_END_S - 0.02) / 118 for i in range(119)}
+                                       | {2.42, 2.55, 10.15, 10.2, 12.0}) if s >= 2.42})
+    fuse_aft = loft("FuselageAft", [ring(s) for s in aft_stations], exterior, mats["skin"],
+                    cap_start=True, cap_end=True, split_angle_deg=32.0)
+
+    # 2. Forward lower cabin canoe (s = 1.45..2.42): genuinely OPEN across angle 18..162 deg where
+    #    CabinSideR/L & CabinRoofGlass sit so aft cabin windows look cleanly into the cockpit!
+    #    Built as a closed thick-walled U-shell (outer skin + inner cabin wall + sill flanges)
+    #    so it is 100% solid watertight with outward normals everywhere!
+    fwd_stations = [1.45 + (2.42 - 1.45) * i / 10.0 for i in range(11)]
+    n_arc = 28
+    u_rings = []
+    for s in fwd_stations:
+        # Outer arc from 162 deg around bottom (270 deg) to 378 deg (18 deg)
+        outer = [section(s, math.radians(162.0 + 216.0 * k / (n_arc - 1)), 0.0) for k in range(n_arc)]
+        # Inner wall return from 378 deg back around bottom to 162 deg (thickness 22 mm)
+        inner = [section(s, math.radians(378.0 - 216.0 * k / (n_arc - 1)), -0.022) for k in range(n_arc)]
+        u_rings.append(outer + inner)
+    fuse_fwd = loft("FuselageCabinLower", u_rings, exterior, mats["skin"],
+                    cap_start=True, cap_end=True, split_angle_deg=36.0)
+    ensure_closed_outward(fuse_fwd, weld_dist=1e-4)
+
+    fuse = join_meshes("Fuselage", [fuse_aft, fuse_fwd], exterior)
     set_part_tag(fuse, 0)
     build_nose_glazing(exterior, mats)
     return fuse
@@ -730,7 +849,7 @@ def build_nacelles(exterior, mats):
                      cap_start=True, cap_end=True, split_angle_deg=38.0)
         set_part_tag(pylon, 3)
 
-        # 3. Thick rolled annular intake lip + sealed inner intake duct wall
+        # 3. Thick rolled annular intake lip + sealed inner intake duct wall (closed watertight ring!)
         lip_profile = [
             (NACELLE_FRONT_S + 0.04, 0.366),   # outer skirt blending cleanly into Nacelle
             (NACELLE_FRONT_S + 0.005, 0.352),  # outer shoulder
@@ -739,10 +858,13 @@ def build_nacelles(exterior, mats):
             (NACELLE_FRONT_S + 0.05, 0.278),   # inner intake throat entry
             (NACELLE_FRONT_S + 0.22, 0.274),   # inner intake duct mid
             (COMPRESSOR_S + 0.14, 0.272),      # inner duct past compressor face
+            (COMPRESSOR_S + 0.14, 0.360),      # concealed rear return inside nacelle cowling
+            (NACELLE_FRONT_S + 0.04, 0.366),   # closes loop watertight -> positive signed volume!
         ]
         lip_rings = [nacelle_ring(x, s, r, zc, count=36) for s, r in lip_profile]
-        loft("NacelleLip" + side, lip_rings, exterior, mats["gun_metal"],
-             cap_start=False, cap_end=False, split_angle_deg=44.0)
+        lip_obj = loft("NacelleLip" + side, lip_rings, exterior, mats["gun_metal"],
+                       cap_start=False, cap_end=False, split_angle_deg=44.0)
+        ensure_closed_outward(lip_obj, weld_dist=1e-4)
 
         # Dark sealed throat backing disc right behind the compressor rotor
         cylinder(f"IntakeThroat{side}", (x, y(COMPRESSOR_S + 0.12), zc),
@@ -915,12 +1037,10 @@ def carve_wheel_wells(fuse: bpy.types.Object, exterior, mats) -> None:
     for _ in range(2):
         sub_edges = set()
         for f in bm.faces:
-            if f.normal.z >= -0.55:
-                continue
             ctr = f.calc_center_median()
-            if (ctr.z < -0.74 and _in_nose_well(ctr.x, ctr.y, pad=0.08)) or (
-                ctr.z < -0.48 and _in_main_well(ctr.x, ctr.y, pad=0.08)
-            ):
+            in_nose = abs(f.normal.z) > 0.55 and ctr.z < -0.74 and _in_nose_well(ctr.x, ctr.y, pad=0.08)
+            in_main = f.normal.z < -0.55 and ctr.z < -0.48 and _in_main_well(ctr.x, ctr.y, pad=0.08)
+            if in_nose or in_main:
                 for e in f.edges:
                     sub_edges.add(e)
         if sub_edges:
@@ -929,11 +1049,18 @@ def carve_wheel_wells(fuse: bpy.types.Object, exterior, mats) -> None:
         bm.faces.ensure_lookup_table()
     # Delete ONLY faces whose ALL vertices lie strictly inside the well liner footprint,
     # guaranteeing 100% hermetic overlap between fuselage skin and well liner walls!
+    # Include both outer (-Z) and inner (+Z) bottom faces of FuselageCabinLower inside the
+    # nose wheel bay (all z < -0.76, safely below cockpit floor z = -0.58) so the inner wall
+    # never stretches across the open nose bay mouth as a visible upward-facing backface.
     del_faces = [
         f for f in bm.faces
-        if f.normal.z < -0.55 and (
-            all(v.co.z < -0.76 and _in_nose_well(v.co.x, v.co.y, pad=-0.005) for v in f.verts)
-            or all(v.co.z < -0.48 and _in_main_well(v.co.x, v.co.y, pad=-0.005) for v in f.verts)
+        if (
+            abs(f.normal.z) > 0.55
+            and all(v.co.z < -0.76 and _in_nose_well(v.co.x, v.co.y, pad=-0.005) for v in f.verts)
+        )
+        or (
+            f.normal.z < -0.55
+            and all(v.co.z < -0.48 and _in_main_well(v.co.x, v.co.y, pad=-0.005) for v in f.verts)
         )
     ]
     if del_faces:
@@ -955,6 +1082,7 @@ def carve_wheel_wells(fuse: bpy.types.Object, exterior, mats) -> None:
     nw_faces = [(7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
     nw_liner = mesh_object("NoseWheelWellLiner", nw_verts, nw_faces, exterior,
                            mats["skin"], smooth=False)
+    orient_inward_well(nw_liner, (0.0, 3.06, -0.96))
     set_part_tag(nw_liner, 7)
     for ry in (2.82, 3.06, 3.30):
         box(f"NoseWellRib_{ry:.2f}", (0.0, ry, -0.730), (0.31, 0.016, 0.028),
@@ -981,6 +1109,7 @@ def carve_wheel_wells(fuse: bpy.types.Object, exterior, mats) -> None:
         m_faces = [(7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
         mw_liner = mesh_object(f"MainWheelWellLiner_{sfx}", m_verts, m_faces, exterior,
                                mats["skin"], smooth=False)
+        orient_inward_well(mw_liner, (sign * 0.41, -0.95, -0.66))
         set_part_tag(mw_liner, 7)
         for ry in (-1.24, -0.95, -0.66):
             box(f"MainWellRib_{sfx}_{ry:.2f}", (sign * 0.41, ry, -0.38),
@@ -1190,18 +1319,33 @@ def build_gear(exterior, mats):
         wheel_mesh = join_meshes(f"GearWheel{side}", wheel_parts, exterior)
         leg_mesh = join_meshes(f"GearLeg{side}", parts, exterior)
 
-        # Open fuselage main-gear bay door (hinged flush at fuselage lower well edge)
-        door_outer = box(f"GearMainDoor{side}",
-                         (sign * 0.625, wy, -0.76),
-                         (0.014, 0.88, 0.34),
-                         exterior, mats["skin"],
-                         rotation=(0.0, sign * math.radians(14.0), 0.0))
+        # Curved fuselage-conforming open main-gear bay door (replaces flat rectangular slab!)
+        md_rings = []
+        for yy, dz_top, dz_bot, x_bulge in (
+            (wy - 0.44, -0.58, -0.90, 0.000),
+            (wy - 0.16, -0.56, -0.94, 0.022),
+            (wy + 0.16, -0.56, -0.94, 0.022),
+            (wy + 0.44, -0.58, -0.89, 0.000),
+        ):
+            th = 0.012
+            z_mid = 0.5 * (dz_top + dz_bot)
+            x_hi = sign * (0.595 + x_bulge * 0.5)
+            x_md = sign * (0.635 + x_bulge)
+            x_lo = sign * (0.660 + x_bulge * 0.8)
+            ring = [
+                (x_hi, yy, dz_top), (x_md, yy, z_mid), (x_lo, yy, dz_bot),
+                (x_lo - sign * th, yy, dz_bot), (x_md - sign * th, yy, z_mid), (x_hi - sign * th, yy, dz_top),
+            ]
+            md_rings.append(ring if sign > 0 else list(reversed(ring)))
+        door_outer = loft(f"GearMainDoor{side}", md_rings, exterior, mats["skin"],
+                          cap_start=True, cap_end=True, split_angle_deg=35.0)
+        ensure_closed_outward(door_outer)
         set_part_tag(door_outer, 6)
         door_rib = box(f"GearMainDoorRib{side}",
-                       (sign * 0.612, wy, -0.76),
-                       (0.010, 0.76, 0.24),
+                       (sign * 0.618, wy, -0.76),
+                       (0.010, 0.72, 0.22),
                        exterior, mats["wheel_well_rib"],
-                       rotation=(0.0, sign * math.radians(14.0), 0.0))
+                       rotation=(0.0, sign * math.radians(12.0), 0.0))
         door_link = cylinder_between(f"GearDoorLink{side}",
                                      (sign * 0.59, wy + 0.14, -0.74), along(0.32),
                                      0.010, exterior, mats["metal_strut"], vertices=8)
@@ -1268,18 +1412,30 @@ def build_gear(exterior, mats):
                                    0.0, exterior, mats, is_nose=True)
     nw_mesh = join_meshes("GearNoseWheel", nw_parts, exterior)
 
-    # Twin open nose-wheel bay doors hinged flush along |x| = 0.172 under GearTail
+    # Twin curved fuselage-conforming nose-wheel bay doors hinged flush along |x| = 0.172 under GearTail
     nose_doors = []
     for sx, sfx in ((-1.0, "L"), (1.0, "R")):
-        nd = box(f"GearNoseDoor{sfx}",
-                 (sx * 0.172, 3.06, -0.995),
-                 (0.014, 0.74, 0.16),
-                 exterior, mats["skin"],
-                 rotation=(0.0, sx * math.radians(8.0), 0.0))
+        nd_rings = []
+        for yy, z_hi, z_lo, x_hi, x_lo in (
+            (2.70, -0.920, -1.075, 0.168, 0.192),
+            (3.06, -0.915, -1.075, 0.172, 0.198),
+            (3.42, -0.905, -1.045, 0.160, 0.180),
+        ):
+            th = 0.011
+            z_md = 0.5 * (z_hi + z_lo)
+            x_md = 0.5 * (x_hi + x_lo) + 0.008
+            ring = [
+                (sx * x_hi, yy, z_hi), (sx * x_md, yy, z_md), (sx * x_lo, yy, z_lo),
+                (sx * (x_lo - th), yy, z_lo), (sx * (x_md - th), yy, z_md), (sx * (x_hi - th), yy, z_hi),
+            ]
+            nd_rings.append(ring if sx > 0 else list(reversed(ring)))
+        nd = loft(f"GearNoseDoor{sfx}", nd_rings, exterior, mats["skin"],
+                  cap_start=True, cap_end=True, split_angle_deg=35.0)
+        ensure_closed_outward(nd)
         set_part_tag(nd, 6)
         nd_rib = box(f"GearNoseDoorRib{sfx}",
-                     (sx * 0.162, 3.06, -0.995),
-                     (0.010, 0.66, 0.11),
+                     (sx * 0.168, 3.06, -0.995),
+                     (0.010, 0.64, 0.10),
                      exterior, mats["wheel_well_rib"],
                      rotation=(0.0, sx * math.radians(8.0), 0.0))
         nose_doors.append(nd)
@@ -1574,7 +1730,7 @@ def consolidate(exterior, mats):
     protected = {
         part for obj in objects if obj.name.startswith(
             ("Propeller", "Gear", "FlapL", "FlapR", "Aileron", "Rudder", "Elevator",
-             "Compressor", "CockpitInterior")
+             "Compressor", "CockpitInterior", "CanopyFrameLegacy")
         )
         for part in descendants(obj)
     }
