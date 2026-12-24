@@ -44,28 +44,35 @@ public sealed class SpitfireCombatFxTests
     }
 
     [Fact]
-    public void VisualMuzzlesAndChutes_AreMirrorSymmetricAndBlendToBallistics()
+    public void SpitfireMk9DataMuzzlesAndChutes_AreMirrorSymmetricAndMatchCWingPorts()
     {
-        var lCan = SpitfireCombatFxModel.GetVisualMuzzleGodot(0, 0);
-        var rCan = SpitfireCombatFxModel.GetVisualMuzzleGodot(1, 0);
-        Assert.Equal(-lCan.X, rCan.X, precision: 4);
-        Assert.Equal(lCan.Y, rCan.Y, precision: 4);
+        AircraftDefinition def = AircraftLoader.LoadFromDirectory("aircraft/spitfire-mk9");
+        Assert.Equal(4, def.Weapons.Length);
+
+        Vec3 lCan = def.Weapons[0].MuzzleOffsetBody;
+        Vec3 rCan = def.Weapons[1].MuzzleOffsetBody;
+        Assert.Equal(-lCan.Y, rCan.Y, precision: 4);
+        Assert.Equal(lCan.X, rCan.X, precision: 4);
         Assert.Equal(lCan.Z, rCan.Z, precision: 4);
+        Assert.Equal(1.830, rCan.Y, precision: 3);
 
-        // Outboard Browning slot alternates between the two C-wing leading-edge ports.
-        var mgInner = SpitfireCombatFxModel.GetVisualMuzzleGodot(2, 0);
-        var mgOuter = SpitfireCombatFxModel.GetVisualMuzzleGodot(2, 1);
-        Assert.NotEqual(mgInner.X, mgOuter.X);
-        Assert.True(mgOuter.X < mgInner.X);
+        // Outboard Browning slot declares both C-wing leading-edge visual ports in data.
+        Vec3[]? lPorts = def.Weapons[2].VisualMuzzlesBody;
+        Vec3[]? rPorts = def.Weapons[3].VisualMuzzlesBody;
+        Assert.NotNull(lPorts);
+        Assert.NotNull(rPorts);
+        Assert.Equal(2, lPorts!.Length);
+        Assert.Equal(2, rPorts!.Length);
+        Assert.True(lPorts[1].Y < lPorts[0].Y);
+        Assert.Equal(-lPorts[0].Y, rPorts[0].Y, precision: 4);
+        Assert.Equal(-lPorts[1].Y, rPorts[1].Y, precision: 4);
 
-        var lChute = SpitfireCombatFxModel.GetEjectionChuteGodot(0);
-        var rChute = SpitfireCombatFxModel.GetEjectionChuteGodot(1);
-        Assert.Equal(-lChute.X, rChute.X, precision: 4);
-        Assert.True(lChute.Y < lCan.Y); // Ejection chute is under the wing.
-
-        Assert.Equal(1.0f, SpitfireCombatFxModel.ComputeMuzzleBlendWeight(0.0), precision: 4);
-        Assert.InRange(SpitfireCombatFxModel.ComputeMuzzleBlendWeight(0.032), 0.35f, 0.65f);
-        Assert.Equal(0.0f, SpitfireCombatFxModel.ComputeMuzzleBlendWeight(0.08), precision: 4);
+        Assert.NotNull(def.Weapons[0].ChuteOffsetBody);
+        Assert.NotNull(def.Weapons[1].ChuteOffsetBody);
+        Vec3 lChute = def.Weapons[0].ChuteOffsetBody!.Value;
+        Vec3 rChute = def.Weapons[1].ChuteOffsetBody!.Value;
+        Assert.Equal(-lChute.Y, rChute.Y, precision: 4);
+        Assert.True(lChute.Z > lCan.Z); // Body +Z is down: ejection chute is under the wing.
     }
 
     [Fact]

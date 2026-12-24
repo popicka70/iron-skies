@@ -333,11 +333,7 @@
       "dispersion": 0.012,
       "projectileMassKg": 0.092,
       "recoilGasFactor": 1.41,
-      "muzzle": [
-        4.14,
-        -0.11,
-        -0.18
-      ],
+      "muzzle": [4.14, -0.13, 0.02],
       "beltId": "lw-mg151-night-glimmspur"
     },
     {
@@ -349,11 +345,7 @@
       "dispersion": 0.012,
       "projectileMassKg": 0.092,
       "recoilGasFactor": 1.41,
-      "muzzle": [
-        4.14,
-        0.11,
-        -0.18
-      ],
+      "muzzle": [4.14, 0.13, 0.02],
       "beltId": "lw-mg151-night-glimmspur"
     },
     {
@@ -365,11 +357,7 @@
       "dispersion": 0.014,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.9,
-      "muzzle": [
-        4.14,
-        -0.13,
-        0.02
-      ],
+      "muzzle": [4.04, -0.11, -0.18],
       "beltId": "lw-mk108-bomber"
     },
     {
@@ -381,11 +369,7 @@
       "dispersion": 0.014,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.9,
-      "muzzle": [
-        4.14,
-        0.13,
-        0.02
-      ],
+      "muzzle": [4.04, 0.11, -0.18],
       "beltId": "lw-mk108-bomber"
     }
   ],

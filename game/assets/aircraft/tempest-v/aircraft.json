@@ -248,11 +248,7 @@
       "name": "Hispano Mk V (inner left)",
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.45,
-        -2.6,
-        0.18
-      ],
+      "muzzle": [2.59, -2.55, 0.695],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -264,11 +260,7 @@
       "name": "Hispano Mk V (inner right)",
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.45,
-        2.6,
-        0.18
-      ],
+      "muzzle": [2.59, 2.55, 0.695],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -280,11 +272,7 @@
       "name": "Hispano Mk V (outer left)",
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.71,
-        -2.9,
-        0.2
-      ],
+      "muzzle": [2.57, -2.78, 0.695],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -296,11 +284,7 @@
       "name": "Hispano Mk V (outer right)",
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.71,
-        2.9,
-        0.2
-      ],
+      "muzzle": [2.57, 2.78, 0.695],
       "beltId": "raf-hispano-1944"
     }
   ],

@@ -196,11 +196,8 @@
       "dispersion": 0.012,
       "projectileMassKg": 0.092,
       "recoilGasFactor": 1.41,
-      "muzzle": [
-        2.2,
-        0.0,
-        -0.1
-      ],
+      "muzzle": [3.591, 0, -0.06],
+      "synchronized": true,
       "beltId": "lw-mg151-mgeschoss"
     },
     {
@@ -212,11 +209,8 @@
       "dispersion": 0.016,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.0,
-        -0.65,
-        -0.15
-      ],
+      "muzzle": [2.222, -0.098, -0.52],
+      "synchronized": true,
       "beltId": "lw-mg131-mix"
     },
     {
@@ -228,11 +222,8 @@
       "dispersion": 0.016,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.0,
-        0.65,
-        -0.15
-      ],
+      "muzzle": [2.222, 0.098, -0.52],
+      "synchronized": true,
       "beltId": "lw-mg131-mix"
     }
   ],

@@ -136,7 +136,7 @@
       "dispersion": 0.014,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.35,
-      "muzzle": [0.95, -0.65, -0.05],
+      "muzzle": [1.5, -0.64, -0.04],
       "beltId": "lw-mk108-bomber"
     },
     {
@@ -148,7 +148,7 @@
       "dispersion": 0.014,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.35,
-      "muzzle": [0.95, 0.65, -0.05],
+      "muzzle": [1.5, 0.64, -0.04],
       "beltId": "lw-mk108-bomber"
     }
   ],

@@ -312,11 +312,8 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        3.45,
-        -0.16,
-        0.1
-      ],
+      "muzzle": [3.564, -0.22, 0.14],
+      "chute": [2.7, -0.24, 0.765],
       "beltId": "usaaf-50-late"
     },
     {
@@ -328,11 +325,8 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        3.45,
-        0.16,
-        0.1
-      ],
+      "muzzle": [3.484, 0.22, 0.14],
+      "chute": [2.7, 0.24, 0.765],
       "beltId": "usaaf-50-late"
     },
     {
@@ -344,11 +338,8 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        3.45,
-        -0.3,
-        0.04
-      ],
+      "muzzle": [3.444, -0.22, 0.34],
+      "chute": [2.7, -0.24, 0.765],
       "beltId": "usaaf-50-late"
     },
     {
@@ -360,11 +351,8 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        3.45,
-        0.3,
-        0.04
-      ],
+      "muzzle": [3.524, 0.22, 0.34],
+      "chute": [2.7, 0.24, 0.765],
       "beltId": "usaaf-50-late"
     },
     {
@@ -376,11 +364,8 @@
       "dispersion": 0.004,
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        3.47,
-        0.0,
-        0.18
-      ],
+      "muzzle": [3.755, 0, 0.245],
+      "chute": [2.7, 0, 0.765],
       "beltId": "raf-hispano-1944"
     }
   ],

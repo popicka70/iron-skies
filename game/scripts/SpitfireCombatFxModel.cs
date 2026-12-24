@@ -14,25 +14,11 @@ public static class SpitfireCombatFxModel
     public readonly record struct Vec3F(float X, float Y, float Z);
 
     // -----------------------------------------------------------------------
-    // 1. MK392 (May 1944) C-wing gun positions, ejection chutes, and 1944 RAF belting
+    // 1. MK392 (May 1944) non-gun anchors and 1944 RAF belting
     // Measured directly on spitfire-mk9_lod0.glb (Godot: +X right, +Y up, -Z forward).
-    // Note: aircraft.json defines 4 weapon slots (0/1 = 20 mm Hispano Mk II L/R,
-    // 2/3 = .50 M2 L/R) which remain untouched; slots 2/3 alternate across the C-wing's
-    // outboard wing leading-edge gun ports for visual accuracy with the physical C-wing.
+    // Fixed-gun muzzles, visual ports, and ejection chutes are authored directly in
+    // game/assets/aircraft/spitfire-mk9/aircraft.json (ADR-0045 Pillar A / Spec 0091).
     // -----------------------------------------------------------------------
-
-    public static readonly Vec3F CannonMuzzleLeft = new(-1.830f, -0.120f, -2.735f);
-    public static readonly Vec3F CannonMuzzleRight = new(1.830f, -0.120f, -2.735f);
-    public static readonly Vec3F MgInnerPortLeft = new(-2.580f, -0.047f, -2.110f);
-    public static readonly Vec3F MgOuterPortLeft = new(-2.900f, -0.015f, -2.085f);
-    public static readonly Vec3F MgInnerPortRight = new(2.580f, -0.047f, -2.110f);
-    public static readonly Vec3F MgOuterPortRight = new(2.900f, -0.015f, -2.085f);
-
-    // Under-wing spent cartridge case & disintegrating belt link ejection slots.
-    public static readonly Vec3F CannonChuteLeft = new(-1.830f, -0.220f, -1.550f);
-    public static readonly Vec3F CannonChuteRight = new(1.830f, -0.220f, -1.550f);
-    public static readonly Vec3F MgChuteLeft = new(-2.680f, -0.145f, -1.350f);
-    public static readonly Vec3F MgChuteRight = new(2.680f, -0.145f, -1.350f);
 
     // Exact wingtip and radiator/engine anchors measured on spitfire-mk9_lod0.glb.
     public static readonly Vec3F WingtipLeft = new(-5.615f, 0.258f, -1.340f);
@@ -50,7 +36,6 @@ public static class SpitfireCombatFxModel
     // - .303 / .50 Browning: standard RAF 4:1 ratio (1 tracer every 5th round: G-type Mk VIz / M20 API-T).
     public const int HispanoTracerEveryN = 4;
     public const int BrowningTracerEveryN = 5;
-    public const double MuzzleBlendDurationSec = 0.065;
 
     public enum TracerKind
     {
@@ -103,55 +88,6 @@ public static class SpitfireCombatFxModel
             CoreR: 1.00f,
             CoreG: 0.44f,
             CoreB: 0.14f);
-    }
-
-    /// <summary>
-    /// Returns the visual barrel muzzle position in Godot local coordinates for weapon
-    /// slot <paramref name="slotIndex"/> and shot number <paramref name="roundIndex"/>.
-    /// </summary>
-    public static Vec3F GetVisualMuzzleGodot(int slotIndex, int roundIndex)
-    {
-        return slotIndex switch
-        {
-            0 => CannonMuzzleLeft,
-            1 => CannonMuzzleRight,
-            2 => (roundIndex & 1) == 0 ? MgInnerPortLeft : MgOuterPortLeft,
-            3 => (roundIndex & 1) == 0 ? MgInnerPortRight : MgOuterPortRight,
-            _ => CannonMuzzleLeft,
-        };
-    }
-
-    /// <summary>
-    /// Returns the under-wing spent case/link ejection chute in Godot local coordinates.
-    /// </summary>
-    public static Vec3F GetEjectionChuteGodot(int slotIndex)
-    {
-        return slotIndex switch
-        {
-            0 => CannonChuteLeft,
-            1 => CannonChuteRight,
-            2 => MgChuteLeft,
-            3 => MgChuteRight,
-            _ => CannonChuteLeft,
-        };
-    }
-
-    /// <summary>
-    /// Smoothly blends a newly-fired visual tracer from the physical C-wing barrel muzzle
-    /// onto the authoritative ballistic trajectory over the first 65 ms (~55 m).
-    /// </summary>
-    public static float ComputeMuzzleBlendWeight(double projectileAgeSec)
-    {
-        if (!double.IsFinite(projectileAgeSec) || projectileAgeSec <= 0.0)
-        {
-            return 1.0f;
-        }
-        if (projectileAgeSec >= MuzzleBlendDurationSec)
-        {
-            return 0.0f;
-        }
-        double t = 1.0 - projectileAgeSec / MuzzleBlendDurationSec;
-        return (float)(t * t * (3.0 - 2.0 * t));
     }
 
     // -----------------------------------------------------------------------

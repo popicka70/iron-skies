@@ -180,11 +180,8 @@
       "dispersion": 0.018,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.35,
-      "muzzle": [
-        3.4,
-        0.0,
-        -0.22
-      ],
+      "muzzle": [3.592, 0, -0.06],
+      "synchronized": true,
       "beltId": "lw-mk108-bomber"
     },
     {
@@ -196,11 +193,8 @@
       "dispersion": 0.016,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.75,
-        -0.11,
-        -0.45
-      ],
+      "muzzle": [2.262, -0.098, -0.516],
+      "synchronized": true,
       "beltId": "lw-mg131-mix"
     },
     {
@@ -212,11 +206,8 @@
       "dispersion": 0.016,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
-      "muzzle": [
-        2.75,
-        0.11,
-        -0.45
-      ],
+      "muzzle": [2.262, 0.098, -0.516],
+      "synchronized": true,
       "beltId": "lw-mg131-mix"
     }
   ],

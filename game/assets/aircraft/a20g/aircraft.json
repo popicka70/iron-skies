@@ -263,11 +263,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.09,
-        -0.1,
-        0.55
-      ],
+      "muzzle": [5.26, -0.374, 0.172],
       "beltId": "usaaf-50-late"
     },
     {
@@ -279,11 +275,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.09,
-        -0.24,
-        0.55
-      ],
+      "muzzle": [5.22, -0.436, -0.028],
       "beltId": "usaaf-50-late"
     },
     {
@@ -295,11 +287,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.09,
-        -0.38,
-        0.55
-      ],
+      "muzzle": [5.08, -0.452, -0.228],
       "beltId": "usaaf-50-late"
     },
     {
@@ -311,11 +299,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.09,
-        0.1,
-        0.55
-      ],
+      "muzzle": [5.26, 0.374, 0.172],
       "beltId": "usaaf-50-late"
     },
     {
@@ -327,11 +311,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.09,
-        0.24,
-        0.55
-      ],
+      "muzzle": [5.22, 0.436, -0.028],
       "beltId": "usaaf-50-late"
     },
     {
@@ -343,11 +323,7 @@
       "ammo": 350,
       "damage": 4,
       "dispersion": 0.0035,
-      "muzzle": [
-        5.09,
-        0.38,
-        0.55
-      ],
+      "muzzle": [5.08, 0.452, -0.228],
       "beltId": "usaaf-50-late"
     }
   ],
