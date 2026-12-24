@@ -102,6 +102,7 @@ public static class SkyAtmosphereApplier
         bool created = existing is not ShaderMaterial old || old.Shader != _physicalSkyShader;
         ShaderMaterial mat = created ? new ShaderMaterial { Shader = _physicalSkyShader } : (ShaderMaterial)existing!;
         RenderingServer.GlobalShaderParameterSet(ParamAtmoTime, SkyAtmosphereModel.CurrentSimTimeSec);
+        RenderingServer.GlobalShaderParameterSet(ParamAtmoIceHaze, PhysicalAtmosphere.IceHaze);
 
         AtmosphereFrame f = PhysicalAtmosphere.Shown;
         Vector4 ceiling = PhysicalAtmosphere.Ceiling;
@@ -138,6 +139,7 @@ public static class SkyAtmosphereApplier
     }
 
     private static readonly StringName ParamAtmoTime = new("atmo_time");
+    private static readonly StringName ParamAtmoIceHaze = new("atmo_ice_haze");
 
     private static bool Near(LinearRgb a, LinearRgb b) =>
         System.Math.Abs(a.Luminance - b.Luminance) <= 0.015 * System.Math.Max(b.Luminance, 1.0e-6);

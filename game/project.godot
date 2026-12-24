@@ -91,6 +91,10 @@ atmo_time={
 "type": "float",
 "value": 0.0
 }
+atmo_ice_haze={
+"type": "float",
+"value": 0.0
+}
 cloud_sun_map_a={
 "type": "sampler2D",
 "value": ""

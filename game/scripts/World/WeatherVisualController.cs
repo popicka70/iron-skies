@@ -151,6 +151,12 @@ internal sealed partial class WeatherVisualController
             ? WeatherVisualParams.SmoothStep(50.0, 650.0, sample.AltitudeMslM - sample.HighestCloudTopMslM)
             : 1.0;
         cloudCover = sample.TotalCloudCoverage * (1.0 - above);
+
+        // Haze freezes to crystals in hard frost. Estimate: from -4 °C at the ground, all of it at -7 °C,
+        // which is near the coldest weather that the generator makes.
+        double groundC = 15.0 + sample.SurfaceTemperatureOffsetC;
+        PhysicalAtmosphere.IceHaze = (float)(WeatherVisualParams.SmoothStep(4.0, 7.0, -groundC)
+            * (1.0 - WeatherVisualParams.SmoothStep(20.0, 45.0, sample.VisibilityKm ?? RegionalWeatherMap.DefaultClearVisibilityKm)));
         var medium = new AtmosphereMedium(
             sample.VisibilityKm ?? RegionalWeatherMap.DefaultClearVisibilityKm,
             Math.Clamp(hazeTopM, 50.0, 9_000.0),

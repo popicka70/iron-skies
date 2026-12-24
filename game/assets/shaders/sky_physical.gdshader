@@ -8,6 +8,7 @@ shader_type sky;
 #include "sky_celestial.gdshaderinc"
 
 global uniform float atmo_time;
+global uniform float atmo_ice_haze;         // 1 in haze of ice crystals in hard frost
 
 uniform vec3 sun_disc_light = vec3(1.4);   // linear, direct light of the sun
 uniform float lightning_flash : hint_range(0.0, 1.0) = 0.0;
@@ -15,6 +16,20 @@ uniform float refresh = 0.0;
 
 const float SUN_RADIUS = 0.0055;           // 0.0047 is exact; the rest is glare that a lens always adds
 const float SUN_DISC_GAIN = 36.0;          // far below the true 46,000; enough to clip and to bloom
+
+// Flat ice crystals float level and mirror a low sun into a pillar as wide as the sun, above and below it
+// (spec 0086). Length and strength are estimates from photographs; the same formula stands in
+// volumetric_clouds_raymarch.glsl for ice cloud.
+float sun_pillar(vec3 dir, vec3 sun) {
+    float low = smoothstep(0.14, 0.05, sun.y);
+    vec2 side = vec2(length(dir.xz), length(sun.xz));
+    if (low <= 0.0 || dot(dir.xz, sun.xz) <= 0.0) {
+        return 0.0;
+    }
+    float across = (dir.x * sun.z - dir.z * sun.x) / (side.x * side.y) * 57.3 / 0.55;
+    float along = abs(asin(dir.y) - asin(sun.y)) * 57.3;
+    return low * exp(-across * across - along / 3.5);
+}
 
 void sky() {
     vec3 sky = atmo_sky(EYEDIR);
@@ -47,6 +62,10 @@ void sky() {
             float limb = pow(max(1.0 - rim * rim, 1e-4), 0.25);
             float edge = 1.0 - smoothstep(0.92, 1.12, sun_angle / SUN_RADIUS);
             sky += sun_disc_light * (SUN_DISC_GAIN * limb * edge * above);
+        }
+
+        if (atmo_ice_haze > 0.0) {
+            sky += sun_disc_light * (7.0 * atmo_ice_haze * above * sun_pillar(EYEDIR, s_dir));
         }
 
         float moon_angle = acos(moon_dot);

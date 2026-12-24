@@ -51,6 +51,9 @@ internal static class PhysicalAtmosphere
     /// <summary>Increases with every new frame on screen.</summary>
     public static int Revision { get; private set; }
 
+    /// <summary>1 when the haze at the ground is ice crystals, which mirror a low sun into a pillar (spec 0086).</summary>
+    public static float IceHaze { get; set; }
+
     /// <summary>True while the sun, not the moon, is the light that casts shadows.</summary>
     public static bool SunIsMainLight => s_shown.Sun.Luminance >= s_shown.Moon.Luminance
         && s_shown.Sun.Luminance > 0.002;
