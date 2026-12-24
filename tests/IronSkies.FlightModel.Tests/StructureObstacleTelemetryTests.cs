@@ -81,6 +81,16 @@ public class StructureObstacleTelemetryTests
             Assert.Equal(0L, asyncField.SyncCellLoadCount);
             _ = asyncField.Intersects(new Vec3(2100.0, 200.0, 10.0));
             Assert.Equal(0L, asyncField.SyncCellLoadCount);
+
+            // Asked for every aircraft on every tick: once the cells are there it costs nothing.
+            long allocated = AllocationProbe.MinAllocatedBytes(() =>
+            {
+                for (int i = 0; i < 1_000; i++)
+                {
+                    asyncField.QueuePrewarm(1000.0, 200.0, 2500.0);
+                }
+            });
+            Assert.Equal(0L, allocated);
         }
         finally
         {

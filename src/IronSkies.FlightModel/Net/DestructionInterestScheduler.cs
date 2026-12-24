@@ -1337,7 +1337,7 @@ public sealed partial class DestructionInterestScheduler
     {
         int cmp = b.Priority.CompareTo(a.Priority);
         if (cmp != 0) return cmp;
-        cmp = a.Kind.CompareTo(b.Kind);
+        cmp = ((byte)a.Kind).CompareTo((byte)b.Kind); // Enum.CompareTo boxes both sides
         if (cmp != 0) return cmp;
         return a.Key.CompareTo(b.Key);
     }

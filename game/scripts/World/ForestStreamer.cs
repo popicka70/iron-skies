@@ -1210,7 +1210,7 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             ForestCanopyScratch scratch = _canopyScratch ??= new ForestCanopyScratch();
             Image uploadImg = _canopyUploadImage ??= Image.CreateEmpty(
                 CanopyPixels, CanopyPixels, false, Image.Format.Rg8);
-            _canopyWorker = Task.Run(() => BuildCanopyPage(tile, scratch, uploadImg));
+            _canopyWorker = StartCanopyWorker(tile, scratch, uploadImg);
             return true;
         }
         return false;
@@ -1221,22 +1221,6 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         int slot = CanopySlot(tile);
         _canopyPages!.UpdateLayer(page, slot);
         _canopyResidents[slot] = new Vector2I(tile.X, tile.Y);
-    }
-
-    private static Image? BuildCanopyPage(
-        ForestTile tile,
-        ForestCanopyScratch scratch,
-        Image uploadImg)
-    {
-        byte[] data = ForestTileCodec.RasterizeCanopy(tile, scratch);
-        uploadImg.SetData(CanopyPixels, CanopyPixels, false, Image.Format.Rg8, data);
-        Error error = uploadImg.GenerateMipmaps();
-        if (error != Error.Ok)
-        {
-            GD.PushWarning($"Forests: cannot mipmap canopy tile {tile.X},{tile.Y}: {error}");
-            return null;
-        }
-        return uploadImg;
     }
 
     private void StartLoads()

@@ -1007,6 +1007,10 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
         return built;
     }
 
+    // Cells are decoded on the prewarm worker and, on a cache miss, on the simulation thread.
+    [ThreadStatic]
+    private static List<ObstacleBox>? t_cellBoxes;
+
     private ObstacleIndex BuildCell(long key)
     {
         if (!_catalog.TryGetEntries(key, out ReadOnlySpan<CompactStructureCatalog.EntryRef> entries))
@@ -1018,7 +1022,8 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
         int cellY = entries[0].Y;
         double originEast = cellX * CellSize;
         double originNorth = cellY * CellSize;
-        var boxes = new List<ObstacleBox>();
+        List<ObstacleBox> boxes = t_cellBoxes ??= new List<ObstacleBox>();
+        boxes.Clear();
         for (int i = 0; i < entries.Length; i++)
         {
             ref readonly CompactStructureCatalog.EntryRef entry = ref entries[i];
@@ -1038,57 +1043,11 @@ public sealed partial class StructureObstacleField : IScaledDestructibleObstacle
                 continue;
             }
 
-            boxes.AddRange(StructureObstacles.FromCell(data, originEast, originNorth,
-                _ground, _excluded, _buildingFilter));
+            StructureObstacles.AppendCell(boxes, data, originEast, originNorth,
+                _ground, _excluded, _buildingFilter);
         }
 
-        return new ObstacleIndex(boxes.ToArray(), 32.0, cellX, cellY, originEast, originNorth, CellSize);
-    }
-
-    private void EnsurePrewarmWorker()
-    {
-        if (_prewarmQueue is not null || _disposed)
-        {
-            return;
-        }
-
-        var queue = new BlockingCollection<long>(MaxQueuedPrewarmCells);
-        var worker = new Thread(() => PrewarmWorkerLoop(queue))
-        {
-            IsBackground = true,
-            Name = "ObstaclePrewarm",
-        };
-        _prewarmQueue = queue;
-        _prewarmWorker = worker;
-        worker.Start();
-    }
-
-    private void PrewarmWorkerLoop(BlockingCollection<long> queue)
-    {
-        try
-        {
-            foreach (long key in queue.GetConsumingEnumerable())
-            {
-                if (_disposed)
-                {
-                    break;
-                }
-
-                DrainLandmarkPrewarmOnWorker();
-                try
-                {
-                    ObstacleIndex built = BuildCell(key);
-                    _completedPrewarm.Enqueue((key, built));
-                }
-                catch
-                {
-                    _completedPrewarm.Enqueue((key, null));
-                }
-            }
-        }
-        catch (ObjectDisposedException)
-        {
-        }
+        return new ObstacleIndex(boxes, 32.0, cellX, cellY, originEast, originNorth, CellSize);
     }
 
     private void TouchLru(long key)
