@@ -704,6 +704,7 @@ public partial class Main : Node3D
         _globeReplayRolling = 1469598103934665603UL;
         _recordInitial = _sim.State.Clone();
         _recordInitialHealth = _sim.Health;
+        _recordStart = new ReplayStart(_sim.GearPosition, _sim.FlapPosition, _loadout?.Name ?? "");
         _recordFrames.Clear();
         _recordEngineFrames.Clear();
     }
@@ -738,7 +739,9 @@ public partial class Main : Node3D
                 Dt = PhysicsDt,
                 Frames = _recordFrames.ToArray(),
                 Globe = _recordGlobe,
-                Weather = WeatherNetProtocol.Encode(_weatherPreset, _weatherSessionSeed),
+                Start = _recordGlobe is null ? _recordStart : null,
+                Weather = WeatherNetProtocol.Encode(
+                    _weatherPreset, _weatherSessionSeed, effects: AirWeather.Effects),
                 GlobeInputs = _recordGlobe is null ? null : _recordGlobeInputs.ToArray(),
                 EngineFrames = _recordEngineFrames.Count == _recordFrames.Count
                     ? _recordEngineFrames.ToArray()
@@ -753,6 +756,7 @@ public partial class Main : Node3D
 
             System.IO.File.WriteAllBytes(path, ReplayCodec.Encode(replay));
             GD.Print($"[replay] wrote {_recordFrames.Count} frames to {path}");
+            GD.Print(ReplayEndLine());
             _recordPath = null;
         }
         catch (Exception error)

@@ -87,8 +87,6 @@ public sealed partial class AircraftSimulator
     private double _flapPosition;
     private double _gearPosition = 1.0;
 
-    private DrydenTurbulence _turbulence;
-
     // Total propeller thrust from the previous step, used for the propwash dynamic
     // pressure (step 5, spec 0012). One step of lag at 240 Hz is negligible.
     private double _lastThrust;
@@ -129,28 +127,6 @@ public sealed partial class AircraftSimulator
 
     /// <summary>Actual gear position, 0 (up) … 1 (down).</summary>
     public double GearPosition => _gearPosition;
-
-    /// <summary>
-    /// Mean wind velocity in the ENU frame (m/s). The default is calm; the runtime sets
-    /// this from the weather. The gust from <see cref="TurbulenceIntensity"/> is added to
-    /// it before the air-relative airflow is computed (spec 0012 step 1).
-    /// </summary>
-    public Vec3 WindVelocityEnu { get; set; }
-
-    /// <summary>
-    /// Turbulence intensity, 0 (smooth) … 1 (severe). Default 0 leaves the simulation
-    /// byte-identical to the pre-spec behaviour. A three-axis Dryden gust is
-    /// added to <see cref="WindVelocityEnu"/>; the noise is seeded, so it is deterministic.
-    /// </summary>
-    public double TurbulenceIntensity { get; set; }
-
-    /// <summary>
-    /// Resets the seeded gust stream (spec 0012 step 7). The multiplayer client calls
-    /// this when the server's weather message arrives after the predicted simulator was
-    /// created, so its gust stream matches the server's copy from the next step on.
-    /// </summary>
-    public void SetTurbulenceSeed(ulong seed) =>
-        _turbulence = new DrydenTurbulence(seed);
 
     /// <summary>Seeds the gear/flap positions for airborne starts or replay setup.</summary>
     public void SetGearAndFlaps(double gearDown, double flapDown)
@@ -705,6 +681,7 @@ public sealed partial class AircraftSimulator
         Vec3 gustEnu = TurbulenceIntensity > 0.0 ? SampleGust(dt) : Vec3.Zero;
         Vec3 airVelocityBody = vBody - q.InverseRotate(WindVelocityEnu + gustEnu);
         double airspeed = airVelocityBody.Length;
+        StepIcing(airspeed, dt);
         AtmosphereSample atm = Isa.Sample(environment?.GeopotentialAltitude ?? State.AltitudeMeters);
         double usableFuelKg = ComputeUsableFuelKgForEngine();
         for (int i = 0; i < _engineModels.Length; i++)
@@ -821,7 +798,7 @@ public sealed partial class AircraftSimulator
 
         // Post-stall outer-wing / tailplane control washout (spec 0023 phase 4).
         // Factors equal 1.0 below stall or when washout == 0.0 (legacy bit-identical).
-        double stallBlend = AeroModel.StallBlend(d, alpha);
+        double stallBlend = Ice.None ? AeroModel.StallBlend(d, alpha) : IceStallBlend(alpha);
         double elevatorAero = d.StallElevatorWashout > 0.0 && stallBlend > 0.0
             ? elevator * AeroModel.StallControlWashoutFactor(d.StallElevatorWashout, stallBlend)
             : elevator;
@@ -853,6 +830,11 @@ public sealed partial class AircraftSimulator
         double cl = AeroModel.LiftCoefficient(d, alpha, elevatorAero, effectiveFlapPos, heightOverSpan, mach);
         double cd = AeroModel.DragCoefficient(
             d, alpha, elevatorAero, effectiveFlapPos, _gearPosition, c.Radiator, heightOverSpan, mach);
+        if (!Ice.None)
+        {
+            ApplyIceAero(alpha, elevatorAero, effectiveFlapPos, heightOverSpan, mach, ref cl, ref cd);
+        }
+
         double cy = d.CyRudderPerRad == 0.0 && d.CyR == 0.0 && d.CyP == 0.0
             ? AeroModel.SideCoefficient(d, beta)
             : AeroModel.SideCoefficient(d, beta, rudder, rhat, phat);
@@ -898,6 +880,7 @@ public sealed partial class AircraftSimulator
             EngineDefinition config = _engineConfigs[i];
             bool propDetached = IsPropellerDetached(i);
             double engineThrust = propDetached ? 0.0 : engine.ThrustN(airspeed, atm);
+            engineThrust = Ice.None ? engineThrust : engineThrust * (1.0 - _iceEffect.ThrustLoss);
             Vec3 engineForce = config.ThrustAxisBody * engineThrust;
             forceBody += engineForce;
             thrust += engineThrust;
@@ -1439,19 +1422,6 @@ public sealed partial class AircraftSimulator
         double fromMain = burn - fromStores;
         State.FuelKg = DeterministicMath.Clamp(State.FuelKg - fromMain, 0.0, Definition.FuelMassKg);
         State.MassKg = Definition.ZeroFuelMassKg + State.FuelKg + _stores.AttachedMassKg;
-    }
-
-    private Vec3 SampleGust(double dt)
-    {
-        double agl = HeightAboveSurface(State.Position);
-        Vec3 relative = State.VelocityEnu - WindVelocityEnu;
-        Vec3 axis = new Vec3(WindVelocityEnu.X, WindVelocityEnu.Y, 0.0).NormalizedOrZero();
-        if (axis == Vec3.Zero)
-            axis = new Vec3(relative.X, relative.Y, 0.0).NormalizedOrZero();
-        if (axis == Vec3.Zero)
-            axis = Vec3.UnitX;
-        Vec3 gust = _turbulence.Step(relative.Length, agl, TurbulenceIntensity, dt);
-        return axis * gust.X + Vec3.Cross(Vec3.UnitZ, axis) * gust.Y + Vec3.UnitZ * gust.Z;
     }
 
     /// <summary>

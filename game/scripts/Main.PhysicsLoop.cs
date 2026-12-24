@@ -378,7 +378,6 @@ public partial class Main : Node3D
         // loop in each aircraft's local-level tangent frame (GlobeFlight.Axes).
         if (!_globe)
         {
-            ApplyWeather(_sim);
             foreach (Enemy enemy in _enemies)
             {
                 ApplyWeather(enemy.Sim);
@@ -595,16 +594,15 @@ public partial class Main : Node3D
                 playerControls = ApplyFlightAssist(pilotControls);
             }
 
-            if (_globe)
-            {
-                ApplyWeather(_sim, _globeFlight);
-            }
+            // Every step also in flat flights, so that a recording meets the same air again.
+            ApplyWeather(_sim, _globeFlight);
 
             if (_recordPath is not null && _recordInitial is not null)
             {
                 _recordFrames.Add(playerControls);
                 if (_recordGlobe is not null)
-                    _recordGlobeInputs.Add(new(_sim.WindVelocityEnu, _sim.TurbulenceIntensity));
+                    _recordGlobeInputs.Add(new(
+                        _sim.WindVelocityEnu, _sim.TurbulenceIntensity, _sim.Icing, _sim.Runway));
                 else if (_sim.EngineCount > 1)
                 {
                     var engineFrame = new EngineControlFrame[_sim.EngineCount];
@@ -824,6 +822,8 @@ public partial class Main : Node3D
                 return false;
             _sim.WindVelocityEnu = inputs[frameIndex].Wind;
             _sim.TurbulenceIntensity = inputs[frameIndex].Turbulence;
+            _sim.Icing = inputs[frameIndex].Icing;
+            _sim.Runway = inputs[frameIndex].Runway ?? RunwayCondition.Dry;
             replayFlight.Step(_sim, frame, PhysicsDt);
             _detonationFx?.CaptureStores(_sim.Stores, isEcef: true);
             if (_verifyGlobeReplay)
@@ -831,8 +831,11 @@ public partial class Main : Node3D
         }
         else
         {
+            ApplyWeather(_sim);
             _sim.Step(frame, PhysicsDt);
             _detonationFx?.CaptureStores(_sim.Stores, isEcef: false);
+            if (frameIndex + 1 == _replayData.Frames.Length)
+                GD.Print(ReplayEndLine());
         }
         return true;
     }
@@ -1001,12 +1004,10 @@ public partial class Main : Node3D
             }
             else
             {
-                var (target, targetEcef) = NearestEnemyState(wingman);
+                (AircraftState target, Vec3 targetEcef) = WingmanTarget(wingman, out bool visible);
                 wingControls = wingman.Pilot.Compute(wingman.Sim.State, target, PhysicsDt,
                     wingman.Globe?.GridDirectionTo(targetEcef));
-                // Pursuit without sight is spec 0087 step 7; until then a wingman at least holds fire.
-                if (wingControls.Fire && !AiCloudSight().IsClear(wingman.Sim.State.Position,
-                        wingman.Globe?.GridDirectionTo(targetEcef) ?? target.Position - wingman.Sim.State.Position))
+                if (!visible)
                     wingControls = wingControls with { Fire = false };
             }
             if (wingControls.Fire && HasFriendlyInLineOfFire(wingman))
@@ -1154,13 +1155,5 @@ public partial class Main : Node3D
         (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
         Vec3 sunEnu = SimBridge.ToSim(new Vector3(sx, sy, sz)).NormalizedOrZero();
         return sunEnu.Z > 0.0 ? sunEnu : null;
-    }
-
-    /// <summary>Cloud sight of every AI observer in solo flight, at the current simulation time.</summary>
-    private WeatherCloudLineOfSight AiCloudSight()
-    {
-        _aiCloudSight ??= CloudFields.CreateSight(() => _weatherSessionSeed, _heightmap.Meta.Origin);
-        _aiCloudSight.SetWeather(_weatherPreset, _tick * PhysicsDt);
-        return _aiCloudSight;
     }
 }

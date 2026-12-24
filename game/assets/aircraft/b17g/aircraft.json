@@ -5,6 +5,10 @@
   "aeroTable": "aero.csv",
   "emptyMassKg": 16400.0,
   "fuelMassKg": 8600.0,
+  "iceProtection": {
+    "wingBoots": true,
+    "propellerFluid": true
+  },
   "wingAreaM2": 131.9,
   "wingSpanM": 31.62,
   "meanChordM": 4.17,

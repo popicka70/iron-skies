@@ -318,6 +318,9 @@ public sealed partial class AircraftSimulator
                 }
             }
 
+            brakeCoeff *= Runway.Braking;
+            legLateralFriction *= Runway.Braking;
+            rollingFriction += Runway.AddedRolling;
             double braking = leg.Braked ? longitudinal * legBrake : 0.0;
             // Rolling resistance is not a brake demand on the friction ellipse.
             double demandSquared = braking * braking + cornering * cornering;

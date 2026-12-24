@@ -22,7 +22,7 @@ public sealed class AirborneSpawnTrimmerTests
     private static string AircraftRootDir =>
         Path.Combine(AppContext.BaseDirectory, "aircraft");
 
-    private static AircraftDefinition[] LoadAll26Aircraft()
+    internal static AircraftDefinition[] LoadAll26Aircraft()
     {
         string[] files = Directory.GetFiles(AircraftRootDir, "aircraft.json", SearchOption.AllDirectories)
             .OrderBy(p => p, StringComparer.Ordinal)
@@ -42,7 +42,7 @@ public sealed class AirborneSpawnTrimmerTests
     /// Picks a representative level-cruise speed inside each aircraft's envelope
     /// (slower transports/bombers around 75–95 m/s, fighters/jets around 120 m/s).
     /// </summary>
-    private static double CruiseSpeedFor(AircraftDefinition def)
+    internal static double CruiseSpeedFor(AircraftDefinition def)
     {
         double approachMs = SingleMissionScenarioModel.ComputeApproachSpeedMs(def);
         // Estimate clean level speed from wing loading & power; clamp to realistic WW2 cruise band.

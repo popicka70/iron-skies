@@ -217,6 +217,7 @@ public static class AircraftLoader
             PropellerEfficiency = dto.PropellerEfficiency,
             PropwashLiftFactor = dto.PropwashLiftFactor,
             GroundEffectStrength = dto.GroundEffectStrength,
+            IceProtection = dto.IceProtection,
             PropwashTailFactor = dto.PropwashTailFactor,
             PropellerDiameterM = dto.PropellerDiameterM,
             PropellerInertiaKgM2 = dto.PropellerInertiaKgM2,
@@ -673,6 +674,7 @@ internal sealed class AircraftDto
 
     public double PropwashLiftFactor { get; init; }
     public double GroundEffectStrength { get; init; }
+    public IceProtection IceProtection { get; init; }
     public double PropwashTailFactor { get; init; }
     public double PropellerDiameterM { get; init; }
     public double PropellerInertiaKgM2 { get; init; }

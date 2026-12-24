@@ -167,6 +167,8 @@ public sealed partial class MultiplayerMain : Node3D
         _weatherMapReceived = true;
         _weatherTimeOffsetSec = weatherMap.ServerTimeSec - _tick * PhysicsDt;
         ApplyReceivedWeather(weatherMap.ToPreset(), weatherMap.SessionSeed, isRegionalMap: true);
+        _aircraftWeather ??= new AircraftWeather(() => _weatherSessionSeed, _map.Meta.Origin);
+        _aircraftWeather.Effects = weatherMap.Effects;
         if (_netTestRemaining > 0.0)
         {
             GD.Print(CloudFields.Describe(

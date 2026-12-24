@@ -206,7 +206,13 @@ public partial class Main : Node3D
         _sim = new AircraftSimulator(
             _definition, initial, _globeFlight ?? _ground,
             obstacles: SimBridge.ObstaclesFor(_obstacles, _globeFlight),
-            loadout: _globeFlight is null ? null : _loadout, storeCatalogue: StoreCatalog.Catalogue);
+            loadout: _globeFlight is null && _replayData.Start is null ? null : _loadout,
+            storeCatalogue: StoreCatalog.Catalogue);
+        if (_replayData.Start is { } start)
+        {
+            _sim.State.MassKg = _replayData.InitialState.MassKg;
+            _sim.SetGearAndFlaps(start.Gear, start.Flap);
+        }
         if (_replayData.Globe is { } globeFrame)
         {
             _sim.State.MassKg = _replayData.InitialState.MassKg;
@@ -529,20 +535,27 @@ public partial class Main : Node3D
         }
 
         _autopilotTrueHeading = _globeFlight?.TrueHeading ?? 0;
-        _sim = new AircraftSimulator(
-            _definition, state, _globeFlight ?? _ground,
-            obstacles: playerObstacles,
-            loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue,
-            forestCanopy: _traversalTest ? null : SimBridge.ForestCanopyFor(_forests, _globeFlight),
-            ammoCatalogue: AmmoCatalog.Catalogue);
-        if (_sessionDamageResolver is not null)
+        AircraftSimulator NewPlayerSim(AircraftState start)
         {
-            _sim.Stores.StructureImpactHandler = _sessionDamageResolver;
+            var sim = new AircraftSimulator(
+                _definition, start, _globeFlight ?? _ground,
+                obstacles: playerObstacles,
+                loadout: _loadout, storeCatalogue: StoreCatalog.Catalogue,
+                forestCanopy: _traversalTest ? null : SimBridge.ForestCanopyFor(_forests, _globeFlight),
+                ammoCatalogue: AmmoCatalog.Catalogue);
+            if (_sessionDamageResolver is not null)
+            {
+                sim.Stores.StructureImpactHandler = _sessionDamageResolver;
+            }
+            if (_releaseModeOverride.HasValue || _releaseIntervalOverride.HasValue)
+            {
+                sim.Stores.ConfigureReleaseOverride(_releaseModeOverride, _releaseIntervalOverride);
+            }
+
+            return sim;
         }
-        if (_releaseModeOverride.HasValue || _releaseIntervalOverride.HasValue)
-        {
-            _sim.Stores.ConfigureReleaseOverride(_releaseModeOverride, _releaseIntervalOverride);
-        }
+
+        _sim = NewPlayerSim(state);
         _takeoffPilot = _takeoffTest ? new TakeoffPilot(_definition) : null;
         if (_seedGearFlaps && _demoControls is { } seeded)
         {
@@ -603,6 +616,12 @@ public partial class Main : Node3D
             if (_globeFlight is not null)
             {
                 _sim.State.Position = savedGlobeGridPos;
+            }
+            if (_recordPath is not null)
+            {
+                // A replay starts with a new simulator, so the recording must not keep the settled engine.
+                _sim = NewPlayerSim(_sim.State);
+                _sim.SetGearAndFlaps(initGearTarget, initFlapTarget);
             }
             autoTrimResult = settled;
             _globeFlight?.ResetPoseFromGrid(_sim.State);

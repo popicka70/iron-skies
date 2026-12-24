@@ -813,6 +813,7 @@ public partial class Main : Node3D
         {
             _weatherPreset = recordedWeather.Preset;
             _weatherSessionSeed = recordedWeather.SessionSeed;
+            _recordedWeatherEffects = recordedWeather.Effects;
         }
         else if (_sessionPersistence is not null)
         {
@@ -858,21 +859,6 @@ public partial class Main : Node3D
 
         return ForestVisualParams.ResolveSeason(seasonOpt, presetSeason);
     }
-
-    /// <summary>
-    /// Samples the selected preset at the aircraft's geodetic position and altitude above
-    /// terrain (spec 0012 step 7 + spec 0024 regional weather). Calm leaves both at zero.
-    /// In <c>--globe</c> mode, transforms the true-north meteorological wind into
-    /// <see cref="GlobeFlight.Axes"/> using the aircraft's geodetic position and curved AGL.
-    /// </summary>
-    private void ApplyWeather(AircraftSimulator sim, GlobeFlight? globe = null) =>
-        WeatherPresetDiscovery.ApplyWeatherToSim(
-            sim,
-            _weatherPreset,
-            _ground,
-            _heightmap.Meta.Origin,
-            _tick * PhysicsDt,
-            globe);
 
     private void BuildAircraft()
     {

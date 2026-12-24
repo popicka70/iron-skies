@@ -538,7 +538,8 @@ public sealed partial class MultiplayerMain : Node3D
             _ground,
             _map.Meta.Origin,
             simTimeSec,
-            _localGlobe);
+            _localGlobe,
+            _aircraftWeather);
         // Water ripples follow the same local surface wind (visual only).
         (double windSpeedMs, double windDirectionDeg) = WeatherPresetDiscovery.SampleSurfaceWind(
             _weatherPreset,

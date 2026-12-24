@@ -50,4 +50,10 @@ if ! grep -q "^Weather:" "$record_log" || [ "$(grep -m1 '^Weather:' "$record_log
   exit 1
 fi
 
+if ! grep -q "^\[replay\] end" "$record_log" || [ "$(grep -m1 '^\[replay\] end' "$record_log")" != "$(grep -m1 '^\[replay\] end' "$play_log")" ]; then
+  echo "the replay ends at another place:" >&2
+  grep -h '^\[replay\] end' "$record_log" "$play_log" >&2
+  exit 1
+fi
+
 echo "replay smoke test passed (record + replay)"
