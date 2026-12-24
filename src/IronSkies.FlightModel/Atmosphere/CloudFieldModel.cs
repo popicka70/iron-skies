@@ -877,8 +877,22 @@ public sealed partial class CloudFieldModel
         CloudTypeClassifier.Classify(layers, precipitation, thunder, types);
         _stormSources[source] = CreateStormSource(layers, types, thunder, windAt(SteeringHeightM));
 
-        Span<int> slots = stackalloc int[Slots];
-        AssignSlots(layers, slots);
+        // In a timeline a kind of cloud keeps its slot, so that it rises and grows instead of a second
+        // cloud appearing above it. Families start at 1; 0 is a slot without cloud.
+        Span<int> slots = stackalloc int[Slots], kinds = stackalloc int[Slots], before = stackalloc int[Slots];
+        before.Clear();
+        for (int i = 0; i < layers.Length; i++)
+        {
+            kinds[i] = 1 + (int)_catalog[types[i]].Family;
+        }
+
+        for (int slot = 0; slot < Slots && _timeline is not null && source > 0; slot++)
+        {
+            int last = (source - 1) * Slots + slot;
+            before[slot] = _sources[last].Cover > 0.0 ? 1 + (int)_patterns[last].Spec.Family : 0;
+        }
+
+        AssignSlots(layers, slots, kinds, before);
         int stormPattern = -1;
         for (int i = 0; i < layers.Length; i++)
         {
@@ -973,7 +987,8 @@ public sealed partial class CloudFieldModel
     /// Gives each layer of one region a slot by height, keeping their order. Because the slot does not
     /// depend on the place, layers of different regions meet by height and never by list position.
     /// </summary>
-    private static void AssignSlots(ReadOnlySpan<CloudLayerSpec> layers, Span<int> slots)
+    private static void AssignSlots(
+        ReadOnlySpan<CloudLayerSpec> layers, Span<int> slots, ReadOnlySpan<int> kinds, ReadOnlySpan<int> before)
     {
         Span<int> trial = stackalloc int[Slots];
         double best = double.MaxValue;
@@ -990,6 +1005,7 @@ public sealed partial class CloudFieldModel
                 if ((mask >> slot & 1) != 0)
                 {
                     trial[i] = slot;
+                    cost -= kinds[i] == before[slot] ? 4.0 : 0.0;
                     double baseM = layers[i++].BaseMslM;
                     cost += DeterministicMath.Abs(baseM - SlotBaseM[slot]) / (baseM + 500.0);
                     cost += Band(baseM) == Band(SlotBaseM[slot]) ? 0.0 : 10.0;

@@ -67,6 +67,12 @@ internal static class WeatherSituations
         }
 
         cloudSeed = WeatherGenerator.CloudSeed(code);
+        if (preset.Timeline is { } timeline && Number(option("--weather-elapsed")) is { } elapsedSec)
+        {
+            // For pictures and tests: the weather as it is after so many seconds, without further change.
+            preset = timeline.StateAt(timeline.LocalTimeSec(latDeg, lonDeg, elapsedSec), preset.Name, preset.DisplayName, preset.Summary);
+        }
+
         GD.Print(FormattableString.Invariant(
             $"[weather] {preset.Name} at {latDeg:F2},{lonDeg:F2} start={request.StartUtcHours:F1}h keys={preset.Timeline?.Keys.Count ?? 1}"));
         return true;

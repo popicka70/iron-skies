@@ -69,8 +69,9 @@ public sealed partial class WeatherLayerDiagram : Control
         {
             float high = Y(top), low = Math.Max(Y(bottom), high + 2.0f);
             float grey = 0.95f - 0.35f * (float)cover;
+            float left = Mathf.Round(area.Position.X + column * width);  // whole pixels: no seams
             DrawRect(
-                new Rect2(area.Position.X + column * width, high, width + 0.5f, low - high),
+                new Rect2(left, high, Mathf.Round(area.Position.X + (column + 1) * width) - left, low - high),
                 new Color(grey, grey, grey, 0.25f + 0.7f * (float)cover));
         }
 

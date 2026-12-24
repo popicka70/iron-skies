@@ -261,6 +261,9 @@ internal sealed class CloudMap
                     lowTop = midBase = lowBase + StormLowShare * (midTop - lowBase);
                 }
 
+                bool isTower = storm > 0.0f && tower.TopM > 0.0;
+                _lowSlots[y * Size + x] = isTower ? TowerCell : (sbyte)low.Slot;
+                _midSlots[y * Size + x] = isTower ? TowerCell : (sbyte)mid.Slot;
                 int o = (y * Size + x) * 4;
                 (t0[o], t0[o + 1], t0[o + 2], t0[o + 3]) =
                     (Rim(lowInside), (Half)lowBase, (Half)lowTop, (Half)storm);
@@ -269,6 +272,8 @@ internal sealed class CloudMap
             }
         }
 
+        Separate(t0, _lowSlots);
+        Separate(t1, _midSlots);
         bool decks = lowest < double.MaxValue;
         slice = slice with
         {
@@ -276,6 +281,54 @@ internal sealed class CloudMap
             LowestBaseM = decks ? (float)lowest : 0.0f,
             HighestTopM = decks ? (float)highest : 0.0f,
         };
+    }
+
+    private const sbyte TowerCell = sbyte.MaxValue;
+    private readonly sbyte[] _lowSlots = new sbyte[Size * Size], _midSlots = new sbyte[Size * Size];
+    private readonly float[] _insides = new float[Size * Size];
+
+    // The graphics card interpolates heights between texels. Where one layer ends and another begins, that
+    // would draw a cone from one height to the other. So an empty texel takes the heights of the cloud
+    // beside it, and two clouds of different layers get a small gap between them.
+    private void Separate(Span<Half> texels, sbyte[] slots)
+    {
+        for (int i = 0; i < _insides.Length; i++)
+        {
+            _insides[i] = (float)texels[i * 4];
+        }
+
+        for (int y = 0; y < Size; y++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                int at = y * Size + x, taken = -1;
+                float own = _insides[at];
+                bool touches = false;
+                for (int side = 0; side < 8 && slots[at] != TowerCell; side++)
+                {
+                    int step = side < 4 ? side : side + 1; // the eight texels around, without the middle
+                    int nx = x + step % 3 - 1, ny = y + step / 3 - 1, next = ny * Size + nx;
+                    if (nx < 0 || ny < 0 || nx >= Size || ny >= Size || slots[next] == slots[at]
+                        || slots[next] == TowerCell || _insides[next] <= 0.0f)
+                    {
+                        continue;
+                    }
+
+                    touches = true;
+                    taken = taken < 0 || _insides[next] > _insides[taken] ? next : taken;
+                }
+
+                if (touches && own > 0.0f)
+                {
+                    texels[at * 4] = (Half)(-Math.Min(own, 0.3f));
+                }
+                else if (touches)
+                {
+                    // Only texels that hold a cloud lend their heights; those are not changed here.
+                    (texels[at * 4 + 1], texels[at * 4 + 2]) = (texels[taken * 4 + 1], texels[taken * 4 + 2]);
+                }
+            }
+        }
     }
 
     private const int FirstMidSlot = 3;
