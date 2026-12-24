@@ -600,6 +600,18 @@ public class FleetExteriorKinematicsTests
         Assert.Equal(p47d.AileronLeft.Pivot.Y, p47d.AileronRight.Pivot.Y, precision: 5);
         Assert.Equal(p47d.AileronLeft.Pivot.Z, p47d.AileronRight.Pivot.Z, precision: 5);
         Assert.Equal(0.50f, p47d.SlidingCanopyTravelM, precision: 3);
+
+        // P-38J rebuilt ElevatorL/R & FlapL/R hinge axes (zero pivot, mirrored L->R).
+        var p38j = FleetExteriorKinematicsModel.ResolveProfile("p38j");
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.UnitX, p38j.ElevatorLeft.Axis);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p38j.ElevatorLeft.Pivot);
+        Assert.InRange(p38j.FlapLeft.Axis.X, 0.985f, 0.990f);
+        Assert.InRange(p38j.FlapLeft.Axis.Y, -0.097f, -0.090f);
+        Assert.InRange(p38j.FlapLeft.Axis.Z, 0.120f, 0.128f);
+        Assert.Equal(p38j.FlapLeft.Axis.X, p38j.FlapRight.Axis.X, precision: 5);
+        Assert.Equal(-p38j.FlapLeft.Axis.Y, p38j.FlapRight.Axis.Y, precision: 5);
+        Assert.Equal(-p38j.FlapLeft.Axis.Z, p38j.FlapRight.Axis.Z, precision: 5);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p38j.FlapLeft.Pivot);
     }
 
     [Fact]

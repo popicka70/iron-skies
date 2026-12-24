@@ -570,7 +570,8 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: W(0.485f),
         thirdWheel: W(0.214f));
 
-    // Lockheed P-38J Lightning (twin-boom fighter, twin rudders pivoted at local z = +0.480 m)
+    // Lockheed P-38J Lightning (twin-boom fighter, twin rudders pivoted at local z = +0.480 m;
+    // ElevatorL/R & FlapL/R rebuilt via hinged_surface.rebuild_trailing_surface with zero pivots)
     private static readonly KinematicsProfile ProfileP38j = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
@@ -578,11 +579,12 @@ public static class FleetExteriorKinematicsModel
         hasTwinRudder: true,
         slidingCanopyTravelM: 0.0f,
         aileronLeft: H(0.9891f, -0.0942f, 0.1136f),
-        elevatorLeft: H(0.9999f, 0.0f, 0.0132f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
         rudderLeftOrSingle: H(0.0f, 0.9816f, -0.1909f, 0.0f, -0.100f, 0.480f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.457f, -2.430f, -1.844f, 0.950f),
-        thirdWheel: W(0.343f, 0.0f, -1.958f, -1.750f));
+        thirdWheel: W(0.343f, 0.0f, -1.958f, -1.750f),
+        flapLeft: H(0.9878f, -0.0938f, 0.1240f));
 
     // Republic P-47B Thunderbolt (razorback, CoG-origin datum, hinged/fixed early canopy -> travel = 0;
     // GearWheelL/R/Tail meshes are repivoted at local [0, 0, 0] under wheel-center empties).
