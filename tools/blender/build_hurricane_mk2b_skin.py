@@ -108,16 +108,19 @@ def main() -> None:
     upper = np.where(is_green[..., None], COL_DARK_GREEN, COL_OCEAN_GREY)
     base = np.where((nz > -0.18)[..., None], upper, COL_MED_SEA_GREY)
 
-    # Rear fuselage fabric stringer modulation (authentic Hawker Hurricane!)
+    # Rear fuselage fabric stringer modulation (authentic Hawker Hurricane, softly toned)
     rear_fab = tag == 5
     theta = np.arctan2(z - 0.15, np.abs(x) + 1e-4)
     stringer = 0.5 + 0.5 * np.cos(theta * 22.0)
     rib_fade = np.clip((-0.65 - y) / 0.5, 0.0, 1.0)
     base = np.where(
         (rear_fab & (rib_fade > 0.1))[..., None],
-        base * (0.94 + 0.09 * stringer[..., None]),
+        base * (0.97 + 0.045 * stringer[..., None]),
         base,
     )
+
+    # Main landing gear doors (tag == 6): underside Medium Sea Grey camo
+    base = np.where((tag == 6)[..., None], COL_MED_SEA_GREY, base)
 
     # Fabric control-surface rib-tape modulation (tag == 2: Frise ailerons, elevators, rudder)
     ctrl_fab = tag == 2
@@ -239,8 +242,8 @@ def main() -> None:
     # Height-derived tangent-space normal map (rear stringer ridges + fabric control-surface rib tapes + metal panel grooves)
     height = np.zeros((h, w), dtype=np.float32)
     height = np.where(seam, -0.35, height)
-    height = np.where(rear_fab, 0.55 * stringer * rib_fade, height)
-    height = np.where(ctrl_fab, 0.30 * ctrl_rib, height)
+    height = np.where(rear_fab, 0.28 * stringer * rib_fade, height)
+    height = np.where(ctrl_fab, 0.25 * ctrl_rib, height)
     dx_h = np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)
     dy_h = np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)
     strength = 1.6

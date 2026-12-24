@@ -5,7 +5,7 @@
     "min": [
       -6.094,
       -6.062,
-      -1.8877
+      -1.88
     ],
     "max": [
       6.094,
@@ -15,23 +15,33 @@
     "size": [
       12.188,
       9.9197,
-      3.7706
+      3.7629
     ]
   },
   "expected_span_m": 12.19,
   "expected_length_m": 9.86,
-  "triangles": 23796,
-  "objects": 57,
-  "meshes": 35,
+  "triangles": 26588,
+  "objects": 59,
+  "meshes": 38,
   "materials": [
     "airframe",
+    "chrome",
     "cockpit_dark",
+    "dark",
     "glass",
+    "harness",
     "hot_steel",
+    "interior",
+    "leather",
     "metal_hub",
     "metal_strut",
     "needle",
+    "pilot_mae_west",
+    "pilot_scarf",
+    "pilot_skin",
+    "pilot_suit",
     "prop_blade",
+    "tip_yellow",
     "tyre"
   ],
   "images": [
@@ -64,6 +74,8 @@
     "GearAssemblyL",
     "GearAssemblyR",
     "GearAssemblyTail",
+    "GearDoorsL",
+    "GearDoorsR",
     "GearHubMeshL",
     "GearHubMeshR",
     "GearMainL",
