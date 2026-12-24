@@ -150,7 +150,10 @@ public partial class Main : Node3D
     internal void WarmLivingWorldAirTrafficVisuals()
     {
         EnsureAirTrafficSlotsInitialized();
-        if (!_livingWorldEnabled || GameSettings.TrafficDensity == TrafficDensityPreset.Off || _noWarmup)
+        if (!_livingWorldEnabled
+            || GameSettings.TrafficDensity == TrafficDensityPreset.Off
+            || _noWarmup
+            || _isHeadlessDisplay)
         {
             return;
         }
@@ -258,7 +261,7 @@ public partial class Main : Node3D
 
     private void StepLivingWorldAirAsyncPrewarm(double focusE, double focusN)
     {
-        if (_noWarmup)
+        if (_noWarmup || _isHeadlessDisplay)
         {
             return;
         }

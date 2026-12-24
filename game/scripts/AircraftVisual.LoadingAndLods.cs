@@ -111,6 +111,7 @@ public sealed partial class AircraftVisual : Node3D
     public static void RequestAsyncPreload(string aircraftId)
     {
         if (string.IsNullOrEmpty(aircraftId)
+            || DisplayServer.GetName() == "headless"
             || _warmedTypes.Contains(aircraftId)
             || _asyncPreloadPaths.ContainsKey(aircraftId))
         {

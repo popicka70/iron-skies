@@ -109,6 +109,7 @@ public sealed class AirTrafficTests
     [InlineData("Berlin", 52.52, 13.40, 1944, 6, 20, 30)]
     [InlineData("Prague", 50.08, 14.44, 1944, 6, 20, 35)]
     [InlineData("Sicily", 37.50, 14.00, 1943, 8, 15, 8)]
+    [InlineData("Athens", 37.95, 23.72, 1944, 6, 20, 8)]
     public void Planner_SeedsMeaningful300kmTrafficWithFactionsAndTrainingCircuits(
         string regionName,
         double latDeg,
@@ -160,6 +161,17 @@ public sealed class AirTrafficTests
             ref readonly AirTrafficPlanRecord p = ref planner.GetPlanReadOnly(i);
             Assert.True(AirTrafficPlanner.TryGetArchetype(p.ArchetypeId, out AirTrafficArchetype arch));
             Assert.Equal(p.Faction, arch.Faction);
+
+            // Every seeded plan (including Pass-2 distant training airfields) must have finite elevations and pose.
+            Assert.True(double.IsFinite(p.GroundElevationDepM), $"{regionName} plan {i}: GroundElevationDepM={p.GroundElevationDepM}");
+            Assert.True(double.IsFinite(p.GroundElevationArrM), $"{regionName} plan {i}: GroundElevationArrM={p.GroundElevationArrM}");
+            Assert.True(double.IsFinite(p.CruiseAltitudeMsl), $"{regionName} plan {i}: CruiseAltitudeMsl={p.CruiseAltitudeMsl}");
+            Assert.True(double.IsFinite(p.PatternAltitudeMsl), $"{regionName} plan {i}: PatternAltitudeMsl={p.PatternAltitudeMsl}");
+            Assert.True(double.IsFinite(p.EastM), $"{regionName} plan {i}: EastM={p.EastM}");
+            Assert.True(double.IsFinite(p.NorthM), $"{regionName} plan {i}: NorthM={p.NorthM}");
+            Assert.True(double.IsFinite(p.AltitudeM), $"{regionName} plan {i}: AltitudeM={p.AltitudeM}");
+            Assert.True(double.IsFinite(p.HeadingRad), $"{regionName} plan {i}: HeadingRad={p.HeadingRad}");
+            Assert.True(double.IsFinite(p.SpeedMs), $"{regionName} plan {i}: SpeedMs={p.SpeedMs}");
 
             // Runway length compatibility enforced on both departure and arrival.
             Assert.True(resolved[p.Departure.AirfieldIndex].LengthMeters >= arch.MinRunwayLengthM);
@@ -220,7 +232,67 @@ public sealed class AirTrafficTests
 
         var a = RunOnce();
         var b = RunOnce();
+        Assert.True(double.IsFinite(a.SumE), $"SumE was non-finite: {a.SumE}");
+        Assert.True(double.IsFinite(a.SumN), $"SumN was non-finite: {a.SumN}");
+        Assert.True(double.IsFinite(a.SumAlt), $"SumAlt was non-finite: {a.SumAlt}");
         Assert.Equal(a, b);
+    }
+
+    [Fact]
+    public void Planner_AllSeededTrainingPlans_ProduceFinitePilotControls()
+    {
+        string root = RepoRoot();
+        var date = new MissionDate(1944, 6, 20);
+        AirfieldCatalog catalog = AirfieldCatalog.Load(
+            File.ReadAllText(Path.Combine(root, "game", "assets", "airfields", "airfields.json")))
+            .FilterForDate(date);
+        FrontlineCatalog frontlines = FrontlineCatalog.Load(
+            Path.Combine(root, "game", "assets", "traffic", "frontlines.json"));
+        AirfieldPlacementSpec[] resolved = catalog.ResolveAll();
+        var spatial = new AirfieldSpatialIndex(resolved);
+
+        // Athens spawn reproduces multi-airfield Pass-2 training circuit seeding.
+        AirfieldPlacementSpec probeAf = AirfieldCatalog.Resolve(new AirfieldSpec(
+            Id: "probe-athens", Name: "Athens", Country: "Greece", ProfileId: "regia-aeronautica-med",
+            Latitude: 37.949, Longitude: 23.725, HeadingDeg: 0.0));
+        var director = new WorldTrafficDirector(0x5EED_0072UL, date, TrafficDensityPreset.Medium, maxActors: 1024);
+        var planner = new AirTrafficPlanner();
+        int count = planner.SeedAroundSpawn(
+            director, resolved, spatial, frontlines, new GentleRollingTerrain(80.0),
+            date, TrafficDensityPreset.Medium, 0x5EED_0072UL,
+            probeAf.CenterEast, probeAf.CenterNorth,
+            playerStartedOnGround: false, playerAirfieldIndex: -1);
+
+        Assert.True(count > 10);
+        AircraftDefinition def = LoadAircraft("ju88-a4");
+        int checkedTraining = 0;
+        for (int i = 0; i < count; i++)
+        {
+            AirTrafficPlanRecord plan = planner.GetPlanReadOnly(i);
+            if (plan.MissionKind != AirTrafficMissionKind.TrainingCircuit)
+            {
+                continue;
+            }
+
+            checkedTraining++;
+            AirfieldRunwayPlacement depRwy = resolved[plan.Departure.AirfieldIndex].GetRunway(plan.Departure.RunwayIndex);
+            AirfieldRunwayPlacement arrRwy = resolved[plan.Arrival.AirfieldIndex].GetRunway(plan.Arrival.RunwayIndex);
+            AircraftState state = AircraftState.CreateAirborne(
+                def, DeterministicMath.Max(plan.AltitudeM, 250.0), 75.0, plan.HeadingRad, plan.EastM, plan.NorthM);
+            var sim = new AircraftSimulator(def, state, FlatGround.Instance, 0x100UL + (ulong)i);
+            var pilot = new AirTrafficPilot(def);
+            Controls ctrl = pilot.Compute(sim.State, sim.Telemetry, in depRwy, in arrRwy, ref plan, FlatGround.Instance, Dt);
+            Assert.True(double.IsFinite(ctrl.Elevator), $"plan {i} ({plan.Phase}): Elevator={ctrl.Elevator}");
+            Assert.True(double.IsFinite(ctrl.Aileron), $"plan {i} ({plan.Phase}): Aileron={ctrl.Aileron}");
+            Assert.True(double.IsFinite(ctrl.Rudder), $"plan {i} ({plan.Phase}): Rudder={ctrl.Rudder}");
+            Assert.True(double.IsFinite(ctrl.Throttle), $"plan {i} ({plan.Phase}): Throttle={ctrl.Throttle}");
+            sim.Step(ctrl, Dt);
+            Assert.True(double.IsFinite(sim.State.Position.X)
+                && double.IsFinite(sim.State.Position.Y)
+                && double.IsFinite(sim.State.Position.Z), $"plan {i}: non-finite position {sim.State.Position}");
+        }
+
+        Assert.True(checkedTraining >= 4, $"Expected Pass-2 training circuits to be exercised, got {checkedTraining}.");
     }
 
     // ---------------------------------------------------------------------------------------
