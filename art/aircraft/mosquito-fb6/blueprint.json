@@ -16,8 +16,8 @@
       {"rect": [285, 2197, 344, 2225], "why": "Remove side nose-gun hairlines before the skin tip."},
       {"polygon": [[396, 887], [463, 887], [463, 951], [396, 955]], "why": "Remove the port drop-tank tip above the adjacent drawn wing leading edge."},
       {"polygon": [[1374, 887], [1434, 887], [1434, 952], [1374, 949]], "why": "Remove the starboard drop-tank tip above the adjacent drawn wing leading edge."},
-      {"line": [[396, 956], [463, 952]], "width": 3, "value": 0, "why": "Close the short leading-edge interruption at the removed tank silhouette."},
-      {"line": [[1374, 950], [1434, 953]], "width": 3, "value": 0, "why": "Close the short leading-edge interruption at the removed tank silhouette."},
+      {"line": [396, 956, 463, 952], "width": 3, "value": 0, "why": "Close the short leading-edge interruption at the removed tank silhouette."},
+      {"line": [1374, 950, 1434, 953], "width": 3, "value": 0, "why": "Close the short leading-edge interruption at the removed tank silhouette."},
       {"rect": [408, 393, 471, 431], "why": "Remove the detached front-view fuel tank."},
       {"rect": [1367, 391, 1426, 431], "why": "Remove the detached front-view fuel tank."}
     ]
