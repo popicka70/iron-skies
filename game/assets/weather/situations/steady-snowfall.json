@@ -23,14 +23,14 @@
     {
       "at": 0, "visibilityKm": [1.5, 4], "rain": [0.35, 0.65], "turbulence": [0.08, 0.16],
       "layers": [
-        {"type": "nimbostratus", "cover": [0.95, 1], "baseM": [500, 800], "depthM": [3000, 4200]},
+        {"type": "nimbostratus", "cover": [1, 1], "baseM": [500, 800], "depthM": [3000, 4200]},
         {"type": "stratus-fractus", "cover": [0.15, 0.35], "baseM": [200, 350], "depthM": [100, 200]}
       ]
     },
     {
       "at": 170, "visibilityKm": [1.2, 3.5], "rain": [0.4, 0.7], "turbulence": [0.08, 0.18],
       "layers": [
-        {"type": "nimbostratus", "cover": [0.95, 1], "baseM": [400, 700], "depthM": [3200, 4400]}
+        {"type": "nimbostratus", "cover": [1, 1], "baseM": [400, 700], "depthM": [3200, 4400]}
       ]
     },
     {

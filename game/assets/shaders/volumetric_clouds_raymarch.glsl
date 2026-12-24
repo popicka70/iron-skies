@@ -89,6 +89,19 @@ CloudWeatherSample map_at(vec2 pos_en) {
     return vc_sample_weather_field(tex_weather0, tex_weather1, tex_weather2, pos_en, CLOUD_MAP_CENTERS);
 }
 
+// Cloud around the eye is never even: it is mixed with drier air in lumps of 60 to 250 m, and the cloud
+// above is thicker here than there. Without that a pilot in cloud would see one grey that never moves.
+// The mean stays what the shared model says.
+const float STIR_FAR_M = 900.0;
+
+void stir(inout CloudMatter m, vec3 at, float t) {
+    float near = 1.0 - smoothstep(0.4 * STIR_FAR_M, STIR_FAR_M, t);
+    float lumps = textureLod(tex_detail_noise, at / VC_DETAIL_FINE_M, 0.0).a - 0.5;
+    float patches = textureLod(tex_detail_noise, at.yzx / (2.0 * VC_DETAIL_MED_M), 0.0).a - 0.5;
+    m.ext *= clamp(1.0 + near * (2.6 * lumps + 1.2 * patches), 0.2, 2.0);
+    m.above_m *= clamp(1.0 + near * 1.6 * patches, 0.5, 1.6);
+}
+
 CloudMatter matter_at(vec2 pos_en, float alt, CloudWeatherSample wf, float detail, float footprint_m) {
     return vc_sample_matter(
         pos_en, alt, wf, u.adv_low_mid.xy, u.adv_low_mid.zw, u.glow_time_and_air.z, detail, footprint_m,
@@ -489,6 +502,9 @@ void main() {
             float footprint_m = t * cone_angle;
             float detail_w = in_cloud ? (1.0 - smoothstep(28000.0, 95000.0, t) * 0.72) : -1.0;
             CloudMatter m = matter_at(pos_en, alt, wf, detail_w, footprint_m);
+            if (inside_deck && t < STIR_FAR_M && m.ext > 1.0e-6) {
+                stir(m, vec3(pos_en + u.adv_low_mid.xy, alt), t);
+            }
             float ext = m.ext;
 
             if (ext <= 1.0e-6) {

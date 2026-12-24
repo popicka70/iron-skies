@@ -760,9 +760,16 @@ public sealed partial class CloudFieldModel
         strongest.Clear();
         Vec3 steering = Vec3.Zero;
         _timeline!.Locate(lat, lon, timeSec, out int first, out int second, out double share);
-        AddToNode(first, 1.0 - share, layers, strongest, ref storm, ref steering);
-        AddToNode(second, share, layers, strongest, ref storm, ref steering);
+        AddToNode(first, 1.0 - share, layers, strongest, ref storm, ref steering, fade: true);
+        AddToNode(second, share, layers, strongest, ref storm, ref steering, fade: true);
         FinishNode(layers);
+        for (int slot = 0; slot < Slots; slot++)
+        {
+            double most = DeterministicMath.Max(
+                _sources[first * Slots + slot].Cover, _sources[second * Slots + slot].Cover);
+            layers[slot].Cover = DeterministicMath.Min(layers[slot].Cover, most);
+        }
+
         storm.Finish();
         storm.SetWind(steering);
     }
@@ -790,7 +797,8 @@ public sealed partial class CloudFieldModel
     }
 
     private void AddToNode(
-        int source, double share, Span<SlotLayer> layers, Span<double> strongest, ref StormNode storm, ref Vec3 steering)
+        int source, double share, Span<SlotLayer> layers, Span<double> strongest, ref StormNode storm, ref Vec3 steering,
+        bool fade = false)
     {
         if (share <= 0.0)
         {
@@ -803,7 +811,7 @@ public sealed partial class CloudFieldModel
         for (int slot = 0; slot < Slots; slot++)
         {
             ref readonly SlotLayer from = ref _sources[source * Slots + slot];
-            double w = share * from.Cover;
+            double w = from.Cover * (fade ? WeatherTimeline.FadeShare(from.Cover, share) : share);
             if (w <= 0.0)
             {
                 continue;

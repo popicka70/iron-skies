@@ -1,5 +1,6 @@
 using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Math;
+using IronSkies.Game.World;
 using IronSkies.FlightModel.Net;
 
 namespace IronSkies.FlightModel.Tests;
@@ -394,4 +395,39 @@ public sealed class WeatherGeneratorTests
 
     private static void FlatMap(double eastM, double northM, out double latDeg, out double lonDeg) =>
         (latDeg, lonDeg) = (49.27 + northM / 111_195.0, -0.36 + eastM / 72_500.0);
+
+    /// <summary>Altostratus that lowers into rain cloud must not open the sky in between.</summary>
+    [Theory]
+    [InlineData("steady-rain", 10)]
+    [InlineData("steady-snowfall", 1)]
+    public void ClosedLayersStayClosedWhileTheyChange(string id, int month)
+    {
+        Span<CloudShape> shapes = stackalloc CloudShape[CloudFieldModel.MaxColumnLayers];
+        GlobeGeodesy.Utm middle = GlobeGeodesy.Project(
+            new GlobeGeodesy.Geodetic(51.2 * GlobeGeodesy.Degrees, 0.4 * GlobeGeodesy.Degrees, 0.0));
+        foreach (bool constant in new[] { true, false })
+        {
+            for (ulong seed = 1; seed <= 6; seed++)
+            {
+                WeatherPreset preset = Generator.Generate(
+                    new WeatherCode(id, seed, constant), new WeatherRequest(51.2, 0.4, WeatherRequest.MiddleOf(month), 12.0));
+                var field = new CloudFieldModel(preset, CloudFieldModelTests.Catalog, seed, CloudFieldModelTests.ToGeodetic);
+                int open = 0;
+                for (int i = 0; i < 900; i++)
+                {
+                    int count = field.SampleShapes(
+                        middle.East + (i % 30 - 15) * 700.0, middle.North + (i / 30 - 15) * 700.0, 60.0, shapes);
+                    bool covered = false;
+                    foreach (CloudShape shape in shapes[..count])
+                    {
+                        covered |= shape.Inside > 0.0;
+                    }
+
+                    open += covered ? 0 : 1;
+                }
+
+                Assert.True(open < 45, $"{id} seed {seed} constant {constant}: {open} of 900 places open");
+            }
+        }
+    }
 }
