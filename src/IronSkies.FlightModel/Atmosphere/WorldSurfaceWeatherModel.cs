@@ -1,3 +1,5 @@
+using IronSkies.FlightModel.Math;
+
 namespace IronSkies.FlightModel.Atmosphere;
 
 /// <summary>
@@ -21,6 +23,13 @@ public static class WorldSurfaceWeatherModel
 {
     public const double PrecipitationActiveThreshold = 0.001;
     public const double FlowTimePeriodSec = 4096.0;
+
+    /// <summary>
+    /// Height above which old snow lies on the ground. Estimate: 800 m below the freezing level of the free
+    /// air, but never in the lowlands, where only falling snow makes the ground white.
+    /// </summary>
+    public static double SnowLineMslM(double freezingLevelMslM) =>
+        double.IsFinite(freezingLevelMslM) ? DeterministicMath.Max(freezingLevelMslM - 800.0, 600.0) : 1e6;
 
     public static WorldSurfaceWeatherState Compute(
         double rainIntensity,

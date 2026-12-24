@@ -171,6 +171,7 @@
     "weather.tooltip.season": "letni čas: {0}",
     "weather.tooltip.source": "Vir: {0}",
     "settings.icing": "Zaledenitev",
+    "settings.reduce_flashes": "Omiljeni bliski strel",
     "hud.icing.forming": "Led na letalu. Zapusti oblak ali poleti v toplejši zrak.",
     "hud.icing.heavy": "Močna zaledenitev! Manj vzgona, zgodnejši zlom vzgona. Ohranjaj hitrost.",
     "hud.icing.gone": "Led je izginil",

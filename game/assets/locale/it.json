@@ -171,6 +171,7 @@
     "weather.tooltip.season": "stagione: {0}",
     "weather.tooltip.source": "Fonte: {0}",
     "settings.icing": "Ghiaccio",
+    "settings.reduce_flashes": "Lampi attenuati",
     "hud.icing.forming": "Ghiaccio sul velivolo. Lascia la nube o cerca aria più calda.",
     "hud.icing.heavy": "Ghiaccio forte! Meno portanza, stallo anticipato. Mantieni la velocità.",
     "hud.icing.gone": "Il ghiaccio è sparito",

@@ -274,6 +274,32 @@ public sealed class WeatherVisualParamsTests
     }
 
     [Fact]
+    public void RainIsLouderAtHighSpeed()
+    {
+        WeatherVisualParams rain = default;
+        rain = rain with { RainIntensity = 0.6 };
+        double Loudness(double airspeedMs)
+        {
+            var synth = new WeatherAudioSynth();
+            for (int i = 0; i < 60; i++)
+            {
+                synth.SetState(in rain, cockpitView: true, canopyOpenFraction: 0.0, 0.05, airspeedMs);
+            }
+
+            double sum = 0.0;
+            for (int i = 0; i < WeatherAudioSynth.Rate; i++)
+            {
+                synth.Next(out float left, out _);
+                sum += left * left;
+            }
+
+            return System.Math.Sqrt(sum / WeatherAudioSynth.Rate);
+        }
+
+        Assert.InRange(Loudness(140.0) / Loudness(0.0), 1.8, 4.5);
+    }
+
+    [Fact]
     public void WeatherAudioSynth_IsSilentInCalmAndProducesDistinctRainSnowThunder()
     {
         WeatherLibrary library = LoadPresets();
@@ -297,18 +323,14 @@ public sealed class WeatherVisualParamsTests
         Assert.True(cockpitHighDiff < exteriorHighDiff * 0.65,
             $"Closed cockpit should muffle rain hiss ({cockpitHighDiff} vs {exteriorHighDiff}).");
 
-        // Thunder trigger via rising flash edge
-        var thunderVis = rainVis with { LightningFlash = 0.85, ThunderstormActivity = 0.9 };
+        // Thunder of a flash 1.5 km away.
         var thunderSynth = new WeatherAudioSynth();
-        thunderSynth.SetState(in thunderVis, cockpitView: false, canopyOpenFraction: 1.0, deltaSeconds: 0.05);
-        WeatherVisualParams clearedThunder = thunderVis with { LightningFlash = 0.0 };
-        for (int step = 0; step < 15; step++)
-        {
-            thunderSynth.SetState(in clearedThunder, false, 1.0, 0.05);
-        }
+        thunderSynth.SetState(in calmVis, cockpitView: false, canopyOpenFraction: 1.0, deltaSeconds: 0.05);
+        Assert.False(thunderSynth.IsActive);
+        thunderSynth.Thunder(1_500.0);
         Assert.True(thunderSynth.IsActive);
         double sumSq = 0.0;
-        for (int i = 0; i < 4410; i++)
+        for (int i = 0; i < 22_050; i++)
         {
             thunderSynth.Next(out float l, out float r);
             sumSq += l * l + r * r;

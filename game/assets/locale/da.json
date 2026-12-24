@@ -171,6 +171,7 @@
     "weather.tooltip.season": "årstid: {0}",
     "weather.tooltip.source": "Kilde: {0}",
     "settings.icing": "Isdannelse",
+    "settings.reduce_flashes": "Dæmpede lynglimt",
     "hud.icing.forming": "Is på flyet. Forlad skyen eller flyv til varmere luft.",
     "hud.icing.heavy": "Kraftig is! Mindre opdrift, tidligere stall. Hold farten oppe.",
     "hud.icing.gone": "Isen er væk",

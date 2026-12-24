@@ -171,6 +171,7 @@
     "weather.tooltip.season": "estación: {0}",
     "weather.tooltip.source": "Fuente: {0}",
     "settings.icing": "Engelamiento",
+    "settings.reduce_flashes": "Relámpagos atenuados",
     "hud.icing.forming": "Hielo en el avión. Salga de la nube o busque aire más cálido.",
     "hud.icing.heavy": "¡Hielo intenso! Menos sustentación, pérdida más temprana. Mantenga la velocidad.",
     "hud.icing.gone": "El hielo ha desaparecido",

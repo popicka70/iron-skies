@@ -171,6 +171,7 @@
     "weather.tooltip.season": "sezonas: {0}",
     "weather.tooltip.source": "Šaltinis: {0}",
     "settings.icing": "Apledėjimas",
+    "settings.reduce_flashes": "Švelnesni žaibo blyksniai",
     "hud.icing.forming": "Ant lėktuvo ledas. Palik debesį arba skrisk į šiltesnį orą.",
     "hud.icing.heavy": "Stiprus apledėjimas! Mažesnė keliamoji jėga, ankstesnis smukimas. Laikyk greitį.",
     "hud.icing.gone": "Ledo nebėra",

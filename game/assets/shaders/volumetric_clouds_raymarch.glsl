@@ -67,17 +67,22 @@ float reconstruct_scene_distance(vec2 uv, float raw_depth) {
     return length(vp);
 }
 
+// Sea level at the render origin. The camera is up to some kilometres away from there, where the sea is
+// lower; without that share the camera was thought to be inside the clouds a little below them, and all
+// of them vanished.
+float sea_y() {
+    vec2 side = u.cam_pos_and_alt.xz;
+    return u.cam_pos_and_alt.y - u.cam_pos_and_alt.w + dot(side, side) / (2.0 * VC_EARTH_RADIUS_M);
+}
+
 vec3 get_earth_center() {
-    float cam_y = u.cam_pos_and_alt.y;
-    float cam_alt = u.cam_pos_and_alt.w;
-    float geoid_y = cam_y - cam_alt;
-    return vec3(0.0, geoid_y - VC_EARTH_RADIUS_M, 0.0);
+    return vec3(0.0, sea_y() - VC_EARTH_RADIUS_M, 0.0);
 }
 
 // Height above the sea. The distance to the centre of the earth has steps of half a metre in a float.
 float height_of(vec3 p, vec3 earth_center) {
     vec2 side = p.xz - earth_center.xz;
-    return p.y - (u.cam_pos_and_alt.y - u.cam_pos_and_alt.w) + dot(side, side) / (2.0 * VC_EARTH_RADIUS_M);
+    return p.y - sea_y() + dot(side, side) / (2.0 * VC_EARTH_RADIUS_M);
 }
 
 CloudWeatherSample map_at(vec2 pos_en) {
@@ -115,6 +120,23 @@ float depth_to_light(vec3 start, vec3 light_dir, vec3 earth_center, float min_m,
     return depth;
 }
 
+// Rings around the point opposite the sun, where the shadow of the aircraft falls on a cloud: a glory in
+// small drops, and the wide white bow at 40 degrees. Strengths are estimates from photographs.
+vec3 cloud_bows = vec3(0.0);
+
+vec3 bows_of_drops(float cos_theta) {
+    float angle = degrees(acos(clamp(-cos_theta, -1.0, 1.0)));
+    if (angle > 48.0) {
+        return vec3(0.0);
+    }
+    vec3 size = vec3(1.0, 0.86, 0.74); // red rings are wider than blue ones
+    vec3 first = (angle - 2.4 * size) / 0.45;
+    vec3 second = (angle - 4.4 * size) / 0.65;
+    float bow = (angle - 39.0) / 2.6;
+    return 0.26 * exp(-first * first) + 0.10 * exp(-second * second) + 0.05 * exp(-angle * angle / 1.2)
+        + vec3(0.035 * exp(-bow * bow));
+}
+
 // Light that a point in a cloud sends to the eye (per unit of extinction).
 vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, CloudMatter m,
     vec3 light_dir, vec3 phases, float min_m, float max_m, int steps, float jitter)
@@ -148,7 +170,7 @@ vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, Cloud
     float depth = depth_to_light(p, light_dir, earth_center, min_m, max_m, steps, jitter)
         + above_deck / max(light_sin, 0.15);
     float away = min(around.y / max(light_sin, 0.15), m.ext * mix(0.5, 4.0, m.sheet) * wf.low_cell_m);
-    return result + light * vc_sun_light(phases, depth, away, light_sin, m.sheet);
+    return result + light * (vc_sun_light(phases, depth, away, light_sin, m.sheet) + cloud_bows * exp(-depth));
 }
 
 // Share of the sun at a place in the air; cloud_sun_share() of cloud_shadow_map.gdshaderinc.
@@ -212,6 +234,25 @@ vec3 sunbeams(
     return (haze.rgb * (phase * change) + around) * strength;
 }
 
+// Light of a flash inside a cloud (spec 0086). Drops absorb nothing, so the light wanders outwards until
+// it leaves the cloud, and the whole tower glows. Reach and strength are estimates from photographs.
+vec3 flash_light(vec3 pos, float height) {
+    float light = 0.0;
+    if (u.flash_a.w > 0.0) {
+        vec3 off = vec3(pos.x - u.flash_a.x, -pos.z - u.flash_a.y, (height - u.flash_a.z) * 0.6);
+        float r = length(off);
+        light += u.flash_a.w * exp(-r / 9000.0) / (1.0 + r * r / 2250000.0);
+        if (u.flash_b.w > 0.0) {
+            off = vec3(pos.x - u.flash_b.x, -pos.z - u.flash_b.y, (height - u.flash_b.z) * 0.6);
+            r = length(off);
+            light += u.flash_b.w * exp(-r / 9000.0) / (1.0 + r * r / 2250000.0);
+        }
+    }
+    return vec3(0.76, 0.86, 1.05) * (light * 14.0);
+}
+
+#include "volumetric_clouds_rain.glslinc"
+
 // High ice cloud, drawn as one thin layer.
 void evaluate_high_cirrus(
     vec3 ro,
@@ -259,14 +300,22 @@ void evaluate_high_cirrus(
     // passes it hardly loses its direction.
     float phase = VC_PI * (0.75 * min(vc_hg(cos_theta, 0.80), 3.0) + 0.25 * vc_hg(cos_theta, 0.20));
     float sun_depth = 0.5 * wf.high_depth * cover / max(light_dir.y, 0.1);
-    vec3 light = u.light_and_flash.rgb * (phase * exp(-0.3 * sun_depth) * smoothstep(-0.02, 0.02, light_dir.y + 0.05))
+    // The veil of cirrostratus has the crystals for a halo: dark inside, a red inner edge at 21.7 degrees.
+    float angle = degrees(acos(clamp(cos_theta, -1.0, 1.0)));
+    vec3 past = angle - vec3(21.7, 22.0, 22.4);
+    vec3 halo = 0.80 * smoothstep(vec3(-0.35), vec3(0.25), past) * exp(-max(past, vec3(0.0)) / 1.3);
+    halo *= smoothstep(0.55, 0.85, wf.high_type) * exp(-0.5 * depth);
+    vec3 light = u.light_and_flash.rgb * ((phase + halo) * exp(-0.3 * sun_depth) * smoothstep(-0.02, 0.02, light_dir.y + 0.05))
         + 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb);
 
     accum_col += transmittance * light * alpha;
+    weighted_dist += t * (transmittance * alpha);
+    dist_weight += transmittance * alpha;
     transmittance *= c_trans;
-    weighted_dist += t * alpha;
-    dist_weight += alpha;
 }
+
+// A cloud that lets less light through counts as closed.
+const float CLOSED = 0.025;
 
 void main() {
     ivec2 low_size = ivec2(u.screen.zw);
@@ -326,11 +375,10 @@ void main() {
 
     if (hit_outer.y > 0.0) {
         if (cam_alt < shell_min_m) {
-            if (inner_hit) {
-                t_start = max(hit_inner.y, 0.5);
-                t_end = min(hit_outer.y, ray_limit);
-                has_shell_interval = (t_end > t_start + 5.0);
-            }
+            // Without a hit the camera is within the rounding of the sphere, half a metre below it.
+            t_start = inner_hit ? max(hit_inner.y, 0.5) : 0.5;
+            t_end = min(hit_outer.y, ray_limit);
+            has_shell_interval = (t_end > t_start + 5.0);
         } else if (cam_alt > shell_max_m) {
             if (hit_outer.x > 0.0) {
                 t_start = max(hit_outer.x, 0.5);
@@ -349,6 +397,7 @@ void main() {
     vec3 light_dir = u.light_dir_and_elev.xyz;
     float cos_theta = dot(rd, light_dir);
     vec3 phases = vc_sun_phases(cos_theta);
+    cloud_bows = bows_of_drops(cos_theta);
 
     vec3 accum_col = vec3(0.0);
     float transmittance = 1.0;
@@ -398,7 +447,7 @@ void main() {
         vec3 last_radiance = vec3(0.0);
 
         for (int i = 0; i < 156; i++) {
-            if (i >= max_iters || t >= t_stop || transmittance < 0.025) {
+            if (i >= max_iters || t >= t_stop || transmittance < CLOSED) {
                 break;
             }
 
@@ -429,8 +478,9 @@ void main() {
             vec2 pos_en = vec2(p.x, -p.z);
             CloudWeatherSample wf = map_at(pos_en);
 
-            if (!vc_has_low(wf) && !vc_has_mid(wf)) {
-                in_cloud = false;
+            // A ray that searches with fine steps goes on with them: with a coarse one it would find the
+            // same cloud again and step back here, until all of its steps are used up.
+            if (!in_cloud && !vc_has_low(wf) && !vc_has_mid(wf)) {
                 last_ext = 0.0;
                 t += dt_coarse;
                 continue;
@@ -481,8 +531,7 @@ void main() {
                 p_lit, alt - rd.y * back_m, earth_center, wf, m, light_dir, phases,
                 shell_min_m, shell_max_m, light_steps, jitters.y);
             radiance += vec3(0.10, 0.62, 0.40) * (u.glow_time_and_air.x * 0.12);
-            float flash = max(u.light_and_flash.w, u.glow_time_and_air.y) * wf.storm_weight;
-            radiance += vec3(0.76, 0.86, 1.05) * (flash * 1.2);
+            radiance += flash_light(p_lit, alt - rd.y * back_m);
 
             float step_trans = exp(-step_depth);
             float step_alpha = 1.0 - step_trans;
@@ -501,6 +550,13 @@ void main() {
             accum_col += last_radiance * (transmittance * rest_alpha);
             transmittance *= 1.0 - rest_alpha;
         }
+
+        // The march ends when almost nothing comes through. What is left would let the sky behind show in
+        // spots, so the scale runs down to zero at that point.
+        float open = max((transmittance - CLOSED) / (1.0 - CLOSED), 0.0);
+        float fill = (1.0 - open) / max(1.0 - transmittance, 1e-4);
+        accum_col *= fill;
+        transmittance = open;
     }
 
     if (!cirrus_before_main && transmittance > 0.01) {
@@ -518,6 +574,23 @@ void main() {
     accum_col += sunbeams(
         ro, rd, earth_center, mean_cloud_dist, min(scene_dist, max_march_dist), transmittance,
         dot(rd, u.haze_dir_and_phase.xyz), beam_jitter);
+
+    // Rain stands below the clouds: in front of them for an eye below, behind them for one above.
+    float rain_scene_m = min(scene_dist, max_march_dist);
+    if (u.rain.x > 0.0 && (cam_alt < u.rain.x || transmittance > 0.02)) {
+        RainShaft rain = rain_shafts(
+            ro, rd, earth_center, rain_scene_m, cos_theta, phases, u.frame_and_quality.z >= 64 ? 40 : 26, beam_jitter);
+        if (rain.transmittance < 0.999) {
+            vec4 rain_air = haze_to(rd, rain.distance_m, dot(rd, u.haze_dir_and_phase.xyz));
+            vec3 light = rain.light * (1.0 - rain_air.a) + rain_air.rgb * (1.0 - rain.transmittance);
+            accum_col = rain.distance_m < mean_cloud_dist || transmittance > 0.98
+                ? light + accum_col * rain.transmittance
+                : accum_col + light * transmittance;
+            mean_cloud_dist = mix(rain.distance_m, mean_cloud_dist, clamp(
+                (1.0 - transmittance) / max(2.0 - transmittance - rain.transmittance, 1e-3), 0.0, 1.0));
+            transmittance *= rain.transmittance;
+        }
+    }
     imageStore(out_raw_cloud, px, vec4(accum_col, clamp(transmittance, 0.0, 1.0)));
     imageStore(out_raw_meta, px, vec4(mean_cloud_dist, raw_depth, 0.0, 0.0));
 }

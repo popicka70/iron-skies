@@ -171,6 +171,7 @@
     "weather.tooltip.season": "stina: {0}",
     "weather.tooltip.source": "Burimi: {0}",
     "settings.icing": "Ngrirja",
+    "settings.reduce_flashes": "Shkreptima më të zbutura",
     "hud.icing.forming": "Akull në avion. Dil nga reja ose fluturo në ajër më të ngrohtë.",
     "hud.icing.heavy": "Ngrirje e fortë! Më pak ngritje, humbje më e hershme e saj. Mbaj shpejtësinë.",
     "hud.icing.gone": "Akulli u zhduk",

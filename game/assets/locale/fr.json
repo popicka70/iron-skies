@@ -171,6 +171,7 @@
     "weather.tooltip.season": "saison : {0}",
     "weather.tooltip.source": "Source : {0}",
     "settings.icing": "Givrage",
+    "settings.reduce_flashes": "Éclairs atténués",
     "hud.icing.forming": "Givre sur la cellule. Quittez le nuage ou cherchez un air plus chaud.",
     "hud.icing.heavy": "Givrage sévère ! Moins de portance, décrochage plus précoce. Gardez de la vitesse.",
     "hud.icing.gone": "Le givre a disparu",

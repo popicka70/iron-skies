@@ -171,6 +171,7 @@
     "weather.tooltip.season": "období: {0}",
     "weather.tooltip.source": "Zdroj: {0}",
     "settings.icing": "Námraza",
+    "settings.reduce_flashes": "Tlumené záblesky blesků",
     "hud.icing.forming": "Na letounu se tvoří námraza. Opusť oblak nebo leť do teplejšího vzduchu.",
     "hud.icing.heavy": "Silná námraza! Menší vztlak, dřívější přetažení. Udržuj rychlost.",
     "hud.icing.gone": "Námraza zmizela",

@@ -409,6 +409,21 @@ public sealed partial class Launcher : Control
         };
         headTrackOptionsRow.AddChild(_icingCheck);
 
+        _reduceFlashesCheck = new CheckBox
+        {
+            Text = LocalizationService.Tr("settings.reduce_flashes"),
+            ButtonPressed = GameSettings.ReduceFlashes,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        RegisterFontScale(_reduceFlashesCheck, 14);
+        _reduceFlashesCheck.Toggled += pressed =>
+        {
+            if (_syncingSettings) return;
+            GameSettings.ReduceFlashes = pressed;
+            GameSettings.Save();
+        };
+        headTrackOptionsRow.AddChild(_reduceFlashesCheck);
+
         _armoredGlassRefractionCheck = new CheckBox
         {
             Text = LocalizationService.Tr("settings.armored_glass_refraction"),
@@ -882,6 +897,7 @@ public sealed partial class Launcher : Control
             _headTracking6DofCheck.ButtonPressed = GameSettings.HeadTrackingTranslationEnabled;
             _cockpitCameraShakeCheck.ButtonPressed = GameSettings.CockpitCameraShakeEnabled;
             _icingCheck.ButtonPressed = GameSettings.IcingEnabled;
+            _reduceFlashesCheck.ButtonPressed = GameSettings.ReduceFlashes;
             _armoredGlassRefractionCheck.ButtonPressed = GameSettings.ArmoredGlassRefractionEnabled;
             for (int i = 0; i < _theatreOption.ItemCount; i++)
             {

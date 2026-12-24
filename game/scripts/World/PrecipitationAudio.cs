@@ -48,14 +48,21 @@ public sealed partial class PrecipitationAudio : AudioStreamPlayer
         in IronSkies.FlightModel.Atmosphere.WeatherVisualParams visual,
         bool cockpitView,
         double canopyOpenFraction,
-        double delta)
+        double delta,
+        double thunderDistanceM,
+        double airspeedMs)
     {
         if (!_built || _headlessSilent)
         {
             return;
         }
 
-        _synth.SetState(in visual, cockpitView, canopyOpenFraction, delta);
+        if (thunderDistanceM > 0.0)
+        {
+            _synth.Thunder(thunderDistanceM);
+        }
+
+        _synth.SetState(in visual, cockpitView, canopyOpenFraction, delta, airspeedMs);
         if (!_synth.IsActive)
         {
             if (Playing)

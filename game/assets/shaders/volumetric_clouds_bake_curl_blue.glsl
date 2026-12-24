@@ -41,6 +41,15 @@ float scalar_potential(vec2 uv) {
     return v;
 }
 
+float normal_noise(ivec2 p) {
+    uvec2 h = uvec2(p) * uvec2(1597334677u, 3812015801u);
+    uint n = (h.x ^ h.y) * 1597334677u;
+    n = (n ^ (n >> 15)) * 2246822519u;
+    uint m = (n ^ (n >> 13)) * 3266489917u;
+    vec2 u01 = vec2((n ^ (n >> 16)) >> 8, (m ^ (m >> 16)) >> 8) / 16777216.0;
+    return sqrt(-2.0 * log(max(u01.x, 1e-7))) * cos(6.2831853 * u01.y);
+}
+
 void main() {
     ivec2 gid = ivec2(gl_GlobalInvocationID.xy);
     ivec2 curl_dim = imageSize(out_curl);
@@ -56,10 +65,27 @@ void main() {
 
     ivec2 bn_dim = imageSize(out_blue_noise);
     if (gid.x < bn_dim.x && gid.y < bn_dim.y) {
-        // Pure high-frequency Interleaved Gradient Noise (Jimenez 2014) gives clean
-        // isotropic blue-spectrum spatial dispersion without any 4x4 block tiling.
-        vec2 p = vec2(gid);
-        float ign = fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
-        imageStore(out_blue_noise, gid, vec4(ign, 0.0, 0.0, 1.0));
+        // White noise without its low frequencies. Interleaved gradient noise lies in straight rows, which
+        // showed as stripes where neighbouring rays differ much. All sums are of normally distributed
+        // numbers, so the error function makes every value equally frequent.
+        float high = 0.0;
+        float variance = 0.0;
+        float total = 0.0;
+        for (int y = -3; y <= 3; y++) {
+            for (int x = -3; x <= 3; x++) {
+                total += exp(-float(x * x + y * y) / 3.6);
+            }
+        }
+        for (int y = -3; y <= 3; y++) {
+            for (int x = -3; x <= 3; x++) {
+                float w = (x == 0 && y == 0 ? 1.0 : 0.0) - exp(-float(x * x + y * y) / 3.6) / total;
+                high += w * normal_noise(ivec2(gid.x + x, gid.y + y) & (bn_dim - 1));
+                variance += w * w;
+            }
+        }
+        float z = high / sqrt(2.0 * variance);
+        float erf = sign(z) * sqrt(1.0 - exp(-z * z * (1.27324 + 0.147 * z * z) / (1.0 + 0.147 * z * z)));
+        float even = clamp(0.5 + 0.5 * erf, 0.0, 0.998);
+        imageStore(out_blue_noise, gid, vec4(even, 0.0, 0.0, 1.0));
     }
 }

@@ -118,6 +118,10 @@ Only facts were taken, no text or pictures.
 | `wiki-cb-aviation` | [Wikipedia, Cumulonimbus and aviation: updraught speeds](https://en.wikipedia.org/wiki/Cumulonimbus_and_aviation) |
 | `wiki-rain` | [Wikipedia, Rain: light below 2.5 mm/h, moderate 2.5-7.6 mm/h, heavy above that up to 50 mm/h](https://en.wikipedia.org/wiki/Rain) |
 
+Rain and snow (spec 0086): extinction after ITU-R P.1814 (rain 1.076 R^0.67 dB/km, wet snow 3.79 R^0.72, dry snow
+5.50 R^1.38). Evaporation below the cloud (0.2 mm/h per km), the 300 m melting layer, 0.25 flashes per minute and
+mm/h, 25 % ground flashes and the snow line 800 m below the freezing level are estimates.
+
 Not readable during the search: Atkinson and Zhang 1996 (cell sizes; Wood 2012 cites them) and the
 SKYbrary pages. The FAA text was read in a copy of the public-domain guide because the FAA address
 did not return the document.

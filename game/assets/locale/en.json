@@ -171,6 +171,7 @@
     "weather.tooltip.season": "season: {0}",
     "weather.tooltip.source": "Source: {0}",
     "settings.icing": "Icing",
+    "settings.reduce_flashes": "Softer lightning flashes",
     "hud.icing.forming": "Ice on the airframe. Leave the cloud or fly to warmer air.",
     "hud.icing.heavy": "Heavy ice! Less lift, earlier stall. Keep up your speed.",
     "hud.icing.gone": "The ice is gone",

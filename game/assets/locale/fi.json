@@ -171,6 +171,7 @@
     "weather.tooltip.season": "vuodenaika: {0}",
     "weather.tooltip.source": "Lähde: {0}",
     "settings.icing": "Jäätäminen",
+    "settings.reduce_flashes": "Pehmeämmät salamanvälähdykset",
     "hud.icing.forming": "Koneeseen kertyy jäätä. Poistu pilvestä tai lennä lämpimämpään ilmaan.",
     "hud.icing.heavy": "Paljon jäätä! Vähemmän nostovoimaa, aikaisempi sakkaus. Pidä nopeus yllä.",
     "hud.icing.gone": "Jää on poissa",

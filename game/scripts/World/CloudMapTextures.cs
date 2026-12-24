@@ -7,7 +7,7 @@ namespace IronSkies.Game.World;
 /// <summary>
 /// Cloud maps on the graphics card (spec 0082 step 10). Each map has three layers in a ring; one strip
 /// per frame is copied into the layer that is not shown. A small compute pass mixes the two shown time
-/// steps into the textures that the cloud shaders read. Render thread only. About 33 MB.
+/// steps into the textures that the cloud shaders read. Render thread only. About 37 MB.
 /// </summary>
 internal sealed class CloudMapTextures
 {
@@ -31,9 +31,9 @@ internal sealed class CloudMapTextures
 
     private readonly RenderingDevice _rd;
     private readonly Rid _shader, _pipeline, _sampler;
-    private readonly Rid _strip, _regionalStrip;
-    private readonly Rid _steps0, _steps1, _stepsRegional;
-    private readonly Rid _set0, _set1, _setRegional;
+    private readonly Rid _strip, _regionalStrip, _rainStrip;
+    private readonly Rid _steps0, _steps1, _stepsRegional, _stepsRain;
+    private readonly Rid _set0, _set1, _setRegional, _setRain;
     private readonly float[] _shownBlend = [-1.0f, -1.0f];
     private int _generation;
 
@@ -55,15 +55,19 @@ internal sealed class CloudMapTextures
             RenderingDevice.TextureUsageBits.SamplingBit | RenderingDevice.TextureUsageBits.StorageBit;
         _strip = Create(CloudMap.Size, CloudMap.StripRows, 1, Strip);
         _regionalStrip = Create(CloudMap.RegionalSize, CloudMap.RegionalSize, 1, Strip);
+        _rainStrip = Create(CloudMap.RainSize, CloudMap.RainSize, 1, Strip);
         _steps0 = Create(CloudMap.Size, CloudMap.Size, Maps * LayersPerMap, Steps);
         _steps1 = Create(CloudMap.Size, CloudMap.Size, Maps * LayersPerMap, Steps);
         _stepsRegional = Create(CloudMap.RegionalSize, CloudMap.RegionalSize, RegionalLayers * LayersPerMap, Steps);
+        _stepsRain = Create(CloudMap.RainSize, CloudMap.RainSize, Maps * LayersPerMap, Steps);
         Shown0 = Create(CloudMap.Size, CloudMap.Size, Maps, Shown);
         Shown1 = Create(CloudMap.Size, CloudMap.Size, Maps, Shown);
         ShownRegional = Create(CloudMap.RegionalSize, CloudMap.RegionalSize, RegionalLayers, Shown);
+        ShownRain = Create(CloudMap.RainSize, CloudMap.RainSize, Maps, Shown);
         _set0 = CreateSet(_steps0, Shown0);
         _set1 = CreateSet(_steps1, Shown1);
         _setRegional = CreateSet(_stepsRegional, ShownRegional);
+        _setRain = CreateSet(_stepsRain, ShownRain);
     }
 
     /// <summary>Rim distance, base and top of the low deck, storm weight. Layer 0 is the near map, layer 1 the far one.</summary>
@@ -74,6 +78,9 @@ internal sealed class CloudMapTextures
 
     /// <summary>Over the window of the far map: types and wind direction, then extinction and cell size.</summary>
     public Rid ShownRegional { get; }
+
+    /// <summary>Rain in mm per hour and the height of its cloud base, near and far map.</summary>
+    public Rid ShownRain { get; }
 
     /// <summary>
     /// Loads the next strip, moves on in time and mixes again when that is visible. The caller holds the
@@ -103,8 +110,8 @@ internal sealed class CloudMapTextures
     public void Free()
     {
         foreach (Rid rid in (ReadOnlySpan<Rid>)[
-            _set0, _set1, _setRegional, _pipeline, _shader, _sampler, _strip, _regionalStrip,
-            _steps0, _steps1, _stepsRegional, Shown0, Shown1, ShownRegional])
+            _set0, _set1, _setRegional, _setRain, _pipeline, _shader, _sampler, _strip, _regionalStrip, _rainStrip,
+            _steps0, _steps1, _stepsRegional, _stepsRain, Shown0, Shown1, ShownRegional, ShownRain])
         {
             if (rid.IsValid)
             {
@@ -129,6 +136,14 @@ internal sealed class CloudMapTextures
         _rd.TextureCopy(_strip, _steps0, Vector3.Zero, to, size, 0, 0, 0, layer);
         _rd.TextureUpdate(_strip, 0, map.Texels1.AsSpan(offset, Bytes));
         _rd.TextureCopy(_strip, _steps1, Vector3.Zero, to, size, 0, 0, 0, layer);
+        if (map.UploadRow == 0)
+        {
+            _rd.TextureUpdate(_rainStrip, 0, map.Rain);
+            _rd.TextureCopy(
+                _rainStrip, _stepsRain, Vector3.Zero, Vector3.Zero,
+                new Vector3(CloudMap.RainSize, CloudMap.RainSize, 1.0f), 0, 0, 0, layer);
+        }
+
         if (index == 1 && map.UploadRow == 0)
         {
             for (int i = 0; i < RegionalLayers; i++)
@@ -175,6 +190,8 @@ internal sealed class CloudMapTextures
         _rd.ComputeListBindComputePipeline(list, _pipeline);
         Dispatch(list, _set0, in p);
         Dispatch(list, _set1, in p);
+        p.Size = CloudMap.RainSize;
+        Dispatch(list, _setRain, in p);
         if (index == 1)
         {
             for (int i = 0; i < RegionalLayers; i++)

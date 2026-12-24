@@ -171,6 +171,7 @@
     "weather.tooltip.season": "árstíð: {0}",
     "weather.tooltip.source": "Heimild: {0}",
     "settings.icing": "Ísing",
+    "settings.reduce_flashes": "Mýkri eldingaleiftur",
     "hud.icing.forming": "Ís á vélinni. Farðu úr skýinu eða í hlýrra loft.",
     "hud.icing.heavy": "Mikil ísing! Minna lyft, vélin ofrís fyrr. Haltu hraðanum.",
     "hud.icing.gone": "Ísinn er farinn",

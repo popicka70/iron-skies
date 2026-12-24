@@ -89,12 +89,12 @@ public sealed partial class VolumetricCloudsCompositorEffect
 
         CloudLightingModel.NightCloudLightingParams night = state.NightLighting;
         Write([light.X, light.Y, light.Z, Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(light.Y, -1.0f, 1.0f)))], f, ref o);
-        Write([(float)facing.R, (float)facing.G, (float)facing.B, state.Atmosphere.LightningFlash], f, ref o);
+        Write([(float)facing.R, (float)facing.G, (float)facing.B, 0.0f], f, ref o);
         Write([(float)sky.R, (float)sky.G, (float)sky.B, state.Atmosphere.NightFactor], f, ref o);
         Write([(float)ground.R, (float)ground.G, (float)ground.B, (float)state.OuterRangeMeters], f, ref o);
         Write([haze.X, haze.Y, haze.Z, PhysicalAtmosphere.GasPhaseShare], f, ref o);
         Write([
-            night.Active ? night.AuroraCloudGlow : 0.0f, night.Active ? night.LightningCoreGlow : 0.0f,
+            night.Active ? night.AuroraCloudGlow : 0.0f, 0.0f,
             (float)(state.SimTimeSec % 86_400.0), (float)AtmosphereFrame.AirMaxM], f, ref o);
 
         // Wrapped double-precision origin-relative advection offsets (rebase-invariant!)
@@ -153,6 +153,9 @@ public sealed partial class VolumetricCloudsCompositorEffect
         f[o++] = dAdvN;
         f[o++] = pixelConeAngleRad;
         f[o++] = state.NearCenterM.Y;
+        Write([state.RainTopM, state.MeltingLevelM, state.RainLean.X, state.RainLean.Y], f, ref o);
+        Write([state.FlashA.X, state.FlashA.Y, state.FlashA.Z, state.FlashA.W], f, ref o);
+        Write([state.FlashB.X, state.FlashB.Y, state.FlashB.Z, state.FlashB.W], f, ref o);
     }
 
     /// <summary>
@@ -172,6 +175,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
             state.NearCenterM = Relative(_maps.Near!.To, in state);
             state.FarCenterM = Relative(_maps.Far!.To, in state);
             (state.GlobalMinBaseMslM, state.GlobalMaxTopMslM) = _maps.Bounds();
+            state.RainTopM = _maps.RainTopM;
             return true;
         }
 

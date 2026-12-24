@@ -336,6 +336,21 @@ public sealed partial class TerrainWorld : Node3D
     private float _lastTerrainPuddles;
     private float _lastTerrainSnow;
     private float _lastTerrainFlowTime;
+    private static readonly StringName ParamWeatherSnowLine = new("weather_snow_line_m");
+    private float _snowLineM = float.NaN;
+
+    /// <summary>Old snow lies above this height; it follows the freezing level (spec 0086).</summary>
+    public void SetSnowLine(float heightM)
+    {
+        if (MathF.Abs(heightM - _snowLineM) < 5.0f || (_material is null && _lowlandMaterial is null))
+        {
+            return;
+        }
+
+        _snowLineM = heightM;
+        _material?.SetShaderParameter(ParamWeatherSnowLine, heightM);
+        _lowlandMaterial?.SetShaderParameter(ParamWeatherSnowLine, heightM);
+    }
 
     public void SetSurfaceWeather(
         float wetness, float puddles, float snow, float flowTimeSec, bool force = false)

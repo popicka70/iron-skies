@@ -62,4 +62,12 @@ public sealed class WorldSurfaceWeatherTests
         Assert.True(double.IsFinite(state.FlowTimeSec));
         Assert.True(double.IsFinite(state.FoliageSssScale));
     }
+
+    [Theory]
+    [InlineData(4_000.0, 3_200.0)]  // summer: only the highest peaks
+    [InlineData(1_800.0, 1_000.0)]
+    [InlineData(-500.0, 600.0)]     // frost alone does not make the lowlands white
+    [InlineData(double.NaN, 1e6)]
+    public void SnowLineFollowsTheFreezingLevel(double freezingLevelM, double expectedM) =>
+        Assert.Equal(expectedM, WorldSurfaceWeatherModel.SnowLineMslM(freezingLevelM), 6);
 }

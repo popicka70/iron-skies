@@ -171,6 +171,7 @@
     "weather.tooltip.season": "obdobie: {0}",
     "weather.tooltip.source": "Zdroj: {0}",
     "settings.icing": "Námraza",
+    "settings.reduce_flashes": "Tlmené záblesky bleskov",
     "hud.icing.forming": "Na lietadle sa tvorí námraza. Opusti oblak alebo leť do teplejšieho vzduchu.",
     "hud.icing.heavy": "Silná námraza! Menší vztlak, skoršie pretiahnutie. Udržuj rýchlosť.",
     "hud.icing.gone": "Námraza zmizla",

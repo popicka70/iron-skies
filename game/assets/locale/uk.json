@@ -171,6 +171,7 @@
     "weather.tooltip.season": "сезон: {0}",
     "weather.tooltip.source": "Джерело: {0}",
     "settings.icing": "Обледеніння",
+    "settings.reduce_flashes": "Пом’якшені спалахи блискавок",
     "hud.icing.forming": "На літаку лід. Вийдіть із хмари або летіть у тепліше повітря.",
     "hud.icing.heavy": "Сильне обледеніння! Менша підіймальна сила, раніший зрив. Тримайте швидкість.",
     "hud.icing.gone": "Лід зник",

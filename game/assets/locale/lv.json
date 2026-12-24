@@ -171,6 +171,7 @@
     "weather.tooltip.season": "sezona: {0}",
     "weather.tooltip.source": "Avots: {0}",
     "settings.icing": "Apledojums",
+    "settings.reduce_flashes": "Maigāki zibens uzplaiksnījumi",
     "hud.icing.forming": "Uz lidmašīnas ir ledus. Pamet mākoni vai lido siltākā gaisā.",
     "hud.icing.heavy": "Stiprs apledojums! Mazāks cēlējspēks, agrāka plūsmas noraušanās. Turi ātrumu.",
     "hud.icing.gone": "Ledus ir pazudis",

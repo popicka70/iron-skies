@@ -29,7 +29,7 @@ internal readonly record struct CloudDrift(
 /// </summary>
 internal readonly record struct CloudMapSlice(
     double CenterEastM, double CenterNorthM, double TimeSec, int Layer,
-    bool HasClouds, float LowestBaseM, float HighestTopM);
+    bool HasClouds, float LowestBaseM, float HighestTopM, float RainTopM = 0.0f);
 
 /// <summary>
 /// A square window of the shared cloud model as texels for the graphics card (spec 0082 step 10).
@@ -44,6 +44,7 @@ internal readonly record struct CloudMapSlice(
 /// direction in radians without a jump at north.</description></item>
 /// <item><description>RegionalMatter: greatest extinction (1/m) of the low and middle deck, optical depth
 /// of the high deck, cell size of the low deck in metres.</description></item>
+/// <item><description>Rain (<see cref="RainSize"/>²): mm per hour at the cloud base, height of that base.</description></item>
 /// </list>
 /// Free of engine types. The caller must hold one lock for all members except the fill itself.
 /// </summary>
@@ -51,6 +52,7 @@ internal sealed class CloudMap
 {
     public const int Size = 512;
     public const int RegionalSize = 64;
+    public const int RainSize = 256;
     public const int StripRows = 64;
     public const int BytesPerTexel = 8;
 
@@ -90,6 +92,7 @@ internal sealed class CloudMap
     public byte[] Texels0 { get; } = new byte[Size * Size * BytesPerTexel];
     public byte[] Texels1 { get; } = new byte[Size * Size * BytesPerTexel];
     public byte[] Regional { get; } = new byte[RegionalSize * RegionalSize * BytesPerTexel];
+    public byte[] Rain { get; } = new byte[RainSize * RainSize * BytesPerTexel];
     public byte[] RegionalMatter { get; } = new byte[RegionalSize * RegionalSize * BytesPerTexel];
 
     public CloudMapSlice From { get; private set; }
@@ -280,7 +283,38 @@ internal sealed class CloudMap
             HasClouds = any,
             LowestBaseM = decks ? (float)lowest : 0.0f,
             HighestTopM = decks ? (float)highest : 0.0f,
+            RainTopM = any ? FillRain(in slice) : 0.0f,
         };
+    }
+
+    // Returns the highest cloud base with rain, 0 without rain.
+    private float FillRain(in CloudMapSlice slice)
+    {
+        Span<Half> texels = MemoryMarshal.Cast<byte, Half>(Rain.AsSpan());
+        Span<float> around = stackalloc float[4];
+        double texel = ExtentM / RainSize;
+        double west = slice.CenterEastM - 0.5 * ExtentM, south = slice.CenterNorthM - 0.5 * ExtentM;
+        double top = 0.0;
+        for (int y = 0; y < RainSize; y++)
+        {
+            for (int x = 0; x < RainSize; x++)
+            {
+                bool wet = _field.TryRain(
+                    west + (x + 0.5) * texel, south + (y + 0.5) * texel, slice.TimeSec, out double rate, out double baseM);
+                if (!wet)
+                {
+                    // The height counts also beside the rain, because the graphics card mixes texels.
+                    RegionHeights(x * Size / RainSize, y * Size / RainSize, around);
+                    baseM = around[0];
+                }
+
+                int o = (y * RainSize + x) * 4;
+                (texels[o], texels[o + 1]) = ((Half)rate, (Half)baseM);
+                top = rate > 0.02 ? Math.Max(top, baseM) : top;
+            }
+        }
+
+        return (float)top;
     }
 
     // Storm towers fill both decks and stay as they are; only the clouds around them give way.
@@ -547,6 +581,17 @@ internal sealed class CloudMapCache(
     /// <summary>Changes when both maps were replaced; the graphics card then needs them whole.</summary>
     public int Generation { get; private set; }
 
+    /// <summary>Highest cloud base with rain within the maps, 0 without rain.</summary>
+    public float RainTopM => Math.Max(
+        Math.Max(Near?.From.RainTopM ?? 0.0f, Near?.To.RainTopM ?? 0.0f),
+        Math.Max(Far?.From.RainTopM ?? 0.0f, Far?.To.RainTopM ?? 0.0f));
+
+    /// <summary>
+    /// How far a shaft stays behind its cloud per metre of fall: the air below is on average a fifth slower
+    /// than the cloud (estimate) and drops fall 8 m/s.
+    /// </summary>
+    public (float East, float North) RainLean { get; private set; }
+
     public CloudDrift Drift => new(_lowE, _lowN, _midE, _midN, _highE, _highN);
     public float HighAltitudeM { get; private set; } = DefaultHighAltitudeM;
 
@@ -643,6 +688,7 @@ internal sealed class CloudMapCache(
             }
         }
 
+        RainLean = ((float)(le * 0.2 / 8.0), (float)(ln * 0.2 / 8.0));
         _lowE += le * dt;
         _lowN += ln * dt;
         _midE += me * dt;

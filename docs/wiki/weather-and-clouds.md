@@ -49,7 +49,7 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 - **Visibility & aerial perspective:** Weather presets drive atmospheric fog (`sigma = 3.912 / V`) and the polar `FarTerrainLod` outer band (30 km in storms up to 200 km in clear high-altitude air).
 - **Anti-shimmering & morphology (`volumetric_clouds_*.glsl`):** leave out noise finer than the pixel footprint, conservative 2×2 reverse-Z depth fetch, no fine noise in the light march, wind-advected Catmull-Rom history with YCoCg variance clipping, sky-disocclusion clearing (`sky_disocc`), `raw_depth <= 1e-8` (`2e-6` at the horizon) is sky. The history may hold light below zero (shadowed haze): do not clamp it.
 - **Contour lines, terraces or white specks on clouds:** the coarse search must find everything the knobs can reach (`detail_weight < 0` in `vc_sample_matter`); raise its margins with the knobs. Not a light or noise-resolution fault.
-- **Noise hashes on the GPU are integer hashes.** `fract(sin(x) * 43758)` loses digits and draws rows.
+- **Noise hashes on the GPU are integer hashes.** `fract(sin(x) * 43758)` loses digits and draws rows. Dots or stripes in storms: use real blue noise for the first step, weight distances by transmittance, and let no ray stop in the coarse search.
 
 - **More cloud types and living weather (owner, 2026-12-23):** current presets feel few and cloudy weather looks poor; weather must create varied light, shadows and skies, not only raindrops in cloud. Direction: [ADR-0041](../adr/0041-living-weather-and-cloud-light.md) (accepted), specs 0082–0087. Do not add presets or tune cloud colours in the old format as an answer to this feedback.
 - **AI never sees through cloud (owner, 2026-12-23):** every AI observer asks `WeatherCloudLineOfSight` (fighters, gunners, light flak, optical directors, searchlights). Never answer sight from the drawn cloud texture: it depends on the graphics setting. Radar is not affected.
@@ -63,6 +63,9 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 - **Generated weather is a text (spec 0085):** `situation:<id|typical>:seed=N[:month=M][:constant]` is input and preset name; same text, place and start time give the same weather. A change in the generator or in a shipped situation changes old codes, so it needs a higher `WeatherNetProtocol.Version`. The weather **changes** by default (owner): ask `preset.SampleAt(…, timeSec)`, never keep values of the start. The launcher starts with "typical", the command line with `calm`.
 - **Spikes, stalks or fins at clouds:** two layers of one deck in neighbouring texels, whose heights the GPU mixes. `CloudMap.Separate` puts a gap there; it must reach as far as the noise (`RimReach` = `VC_RIM_REACH`). In a timeline a cloud family must keep its slot.
 - **Weather moves and ices aircraft (spec 0087):** every aircraft gets wind, rough air, icing and runway grip through `WeatherPresetDiscovery.ApplyWeatherToSim` with an `AircraftWeather`, once per physics step. The server decides (`WeatherEffects`) and sends it; icing is on by default (owner), `--no-icing` or the settings switch it off. Unit tests, take-off goldens and `calm` have none of it. Numbers and sources: [`weather-flight-effects.md`](../research/weather-flight-effects.md).
+- **Rain, snow and lightning have a place (spec 0086):** `CloudFieldModel.PrecipitationAt` and `LightningIn` rule picture, canopy, sound and thunder; `WeatherVisualController.AtObserver` puts them into the visual parameters. Never take them from the regional average again (only wet ground does so until a ground memory exists). The local query needs the same lean (`RainLean`) as the drawn shaft.
+- **Flashes are a health risk:** new flashing light must obey `GameSettings.ReduceFlashes`.
+- **Clouds that vanish at one height:** the sea level under the camera is lower than at the render origin (`sea_y()` in the ray march). Compare camera and shell heights only with it.
 - **Profile:** above `gradientHeightM` it rules wind and temperature; at the ground the surface wind does. `--wind` replaces the wind of the baseline profile and keeps its temperature; regions keep their own weather.
 - **Catalogue values name their source.** Use `estimate` when there is none; never attach a source that does not contain the number.
 
@@ -71,7 +74,7 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 - Weather data, synoptic model & sampler: `src/IronSkies.FlightModel/Atmosphere/RegionalWeatherMap.cs`, `SynopticFieldModel.cs`, `game/assets/weather/presets/`, `data/weather/` (`era5_synoptic_patterns.json`, `europe_coastlines_ne110m.json`)
 - Cloud types: `game/assets/weather/catalog/cloud-types.json`, `CloudTypes.cs` (ids, mapping of old layers), `CloudTypeCatalog.cs`, `CloudLayerDetail.cs`, `WeatherProfile.cs`, `WeatherPresetLoader.Layers.cs`, [`cloud-type-properties.md`](../research/cloud-type-properties.md)
 - Situations: `Atmosphere/WeatherSituation.cs`, `WeatherGenerator.cs`, `WeatherTimeline.cs`, `WeatherClimate.cs`, `WeatherOutlook.cs`; `game/scripts/World/WeatherSituations.cs`, `game/assets/weather/situations/`, `climate/stations.json` (`tools/build_weather_climate.py`)
-- AI cloud sight: `src/IronSkies.FlightModel/Ai/WeatherCloudLineOfSight.cs`; shared cloud model: `Atmosphere/CloudFieldModel.cs` (`.Storms.cs`), `CloudPattern.cs`
+- AI cloud sight: `src/IronSkies.FlightModel/Ai/WeatherCloudLineOfSight.cs`; shared cloud model: `Atmosphere/CloudFieldModel.cs` (`.Storms.cs`, `.Rain.cs`, `.Lightning.cs`), `LightningWatch.cs`, `CloudPattern.cs`
 - Effects on aircraft: `Atmosphere/CloudFieldModel.LocalAir.cs`, `LocalAirSampler.cs`, `Dynamics/IcingModel.cs`, `AircraftSimulator.Weather.cs`, `Aircraft/RunwayCondition.cs`; `game/scripts/World/AircraftWeather.cs`, `Main.AircraftWeather.cs`, `Net/NetworkServer.Weather.cs`
 - Volumetric clouds & shadows: `src/IronSkies.FlightModel/Atmosphere/VolumetricCloudModel.cs`, `game/scripts/World/CloudFields.cs`, `CloudMapCache.cs`, `CloudMapTextures.cs`, `VolumetricCloudsCompositorEffect.cs` (`.Uniforms.cs`, `.Shadows.cs`), `game/assets/shaders/volumetric_cloud_overlay.gdshaderinc`, `volumetric_clouds_*.glsl*`
 - Weather forecast map UI: `src/IronSkies.FlightModel/Atmosphere/WeatherMapPreviewModel.cs`, `WeatherMapForecastGeometry.cs`, `EuropeanCoastlinesData.cs`, `game/scripts/UI/WeatherMapPreview.cs` (`.ForecastOverlays.cs`), [`docs/weather-presets.md`](../weather-presets.md)
@@ -80,6 +83,7 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 ## Verification
 
 - A situation as a picture: `--weather situation:squall-line:seed=3:month=7 --weather-elapsed 3600`.
+- Lightning: `--log-lightning` prints place and time; light, bolt and thunder follow. `--reduce-flashes` softens it. For fixed views use `--heading 0`, because the camera offsets turn with the start heading.
 - One type in the whole sky: `--cloud-type <id>[:cover]` (`CloudTypeScene.cs`).
 - `dotnet test --filter "FullyQualifiedName~Weather|FullyQualifiedName~Cloud|FullyQualifiedName~Synoptic"`
 - `python3 tools/fetch_weather_patterns.py --self-test`
