@@ -45,10 +45,14 @@ internal sealed class TerrainGroundMaskCache
 
     public bool Enabled => _enabled;
 
+    /// <summary>Gardens, yards and pavements in the same cells (spec 0077).</summary>
+    public TerrainGroundPlanCache Plans { get; } = new();
+
     public void Bind(ShaderMaterial rockMaterial, ShaderMaterial? lowlandMaterial, bool enabled)
     {
         _rockMaterial = rockMaterial;
         _lowlandMaterial = lowlandMaterial;
+        Plans.Bind(rockMaterial, lowlandMaterial);
         _enabled = enabled && DisplayServer.GetName() != "headless";
         if (!_enabled)
         {
@@ -82,6 +86,7 @@ internal sealed class TerrainGroundMaskCache
         }
 
         _cellSizeMeters = cellSizeMeters;
+        Plans.SetCellSize(cellSizeMeters);
         if (_enabled)
         {
             SetParam(ParamCellSize, (float)_cellSizeMeters);
@@ -114,6 +119,7 @@ internal sealed class TerrainGroundMaskCache
             return;
         }
 
+        Plans.SetFocus(east, north);
         var cell = new Vector2I(
             (int)Math.Floor(east / _cellSizeMeters),
             (int)Math.Floor(north / _cellSizeMeters));

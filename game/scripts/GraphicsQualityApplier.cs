@@ -124,6 +124,7 @@ internal static class GraphicsQualityApplier
         structures?.SetQualityDetailScale(
             profile.StructureDetailScale,
             allowShadows: profile.Preset >= GraphicsQualityPreset.Medium);
+        structures?.SetGroundPlanQuality(profile.Preset);
 
         return profile;
     }

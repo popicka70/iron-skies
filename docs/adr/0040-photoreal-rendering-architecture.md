@@ -91,6 +91,11 @@ Spotting distance is gameplay. ADR-0024 silhouettes and glint are retuned and ch
 - **Period evidence:** use the IGN 1950–1965 orthophotos of France (Licence Ouverte 2.0) and the 1953
   set of Mecklenburg-Vorpommern (0.8 m, CC BY 4.0) to measure plot sizes, field shapes, hedges and
   street trees. Ship the derived rules or outlines, not the photographs.
+- **Changed on 2026-12-24 (spec 0077):** the ground is not filled by compute shaders into a clipmap. A worker
+  draws one plan of 2048² for each 2 km structure cell from its buildings and roads (BC1, 7×7 cells, 154 MiB),
+  and fields are calculated in the terrain shader. Reasons: the outlines already are on the worker, a drawn
+  cell never has to be drawn again while the view moves, compression makes 1 m per pixel affordable over
+  14 km, and the frame time stayed the same. The cost: nothing finer than 1 m except the detail textures.
 
 ### 4. Better content for what the camera sees most
 

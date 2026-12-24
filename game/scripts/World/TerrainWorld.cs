@@ -362,6 +362,7 @@ public sealed partial class TerrainWorld : Node3D
 
     public override void _ExitTree()
     {
+        GroundMaskCache.Plans.Shutdown();
         _insetPrefetchStop.Cancel();
         _chunkStopping = true;
         _chunkWork.CompleteAdding();

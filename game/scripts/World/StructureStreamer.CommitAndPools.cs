@@ -661,6 +661,7 @@ public sealed partial class StructureStreamer : Node3D
             }
             resident.NearDetailActive = IsCellInNearDetailRange(request.X, request.Y);
 
+            _groundMaskCache?.Plans.AddCell(request.X, request.Y, job.Decoded.Data);
             if (job.Decoded.GroundMaskMips is { } gmMips)
             {
                 _groundMaskCache?.CommitCellMask(request.X, request.Y, gmMips);

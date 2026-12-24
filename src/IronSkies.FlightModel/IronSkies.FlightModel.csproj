@@ -10,6 +10,8 @@
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
     <AssemblyName>IronSkies.FlightModel</AssemblyName>
     <RootNamespace>IronSkies.FlightModel</RootNamespace>
+    <!-- Godot runs the Debug build of the game. Physics, streaming and ground plans need optimised code there too. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
 
 </Project>

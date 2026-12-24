@@ -117,6 +117,12 @@ uniform float ground_mask_enabled = 0.0;
 uniform float ground_mask_cell_size = 2000.0;
 uniform vec2 ground_mask_origin = vec2(0.0);
 uniform vec2 ground_mask_first_cell = vec2(0.0);
+// Ground plans of the same cells (spec 0077): colour of gardens, yards and pavements, and where it counts.
+uniform sampler2DArray ground_plan_pages : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2DArray ground_plan_cover : filter_linear_mipmap, repeat_disable;
+uniform sampler2D ground_plan_lookup : filter_nearest, repeat_disable;
+uniform vec2 ground_plan_first_cell = vec2(0.0);
+uniform int ground_plan_side = 0;
 // Sliding 5x5 baked distant-LOD urban imagery (Spec 0050 / ADR-0026).
 uniform sampler2DArray baked_lod_pages : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D baked_lod_lookup : filter_nearest, repeat_disable;
@@ -277,54 +283,7 @@ vec4 sample_canopy_grad(vec2 pos, vec2 dpx, vec2 dpy) {
     return vec4(0.0);
 }
 
-float parcel_noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    vec2 i0 = mod(i, 128.0);
-    vec2 i1 = mod(i + vec2(1.0, 0.0), 128.0);
-    vec2 i2 = mod(i + vec2(0.0, 1.0), 128.0);
-    vec2 i3 = mod(i + vec2(1.0, 1.0), 128.0);
-    return mix(
-        mix(hash12(i0), hash12(i1), u.x),
-        mix(hash12(i2), hash12(i3), u.x),
-        u.y);
-}
-
-// Periodic 10,240 m staggered cadastral field strips (32 x 320 m blocks with wavy
-// 80 m lane warp) + 4 rational orthogonal rotations so plough furrows wrap on rebases.
-void sample_parcel_voronoi(vec2 det_xz, out vec2 parcel_id, out float edge_fac) {
-    vec2 warp = (vec2(
-        parcel_noise(det_xz * (1.0 / 80.0)),
-        parcel_noise(det_xz * (1.0 / 80.0) + vec2(31.7, 17.3))) - 0.5) * 18.0;
-    vec2 bp = (det_xz + warp) * (1.0 / 320.0);
-    vec2 bid = mod(floor(bp), 32.0);
-    vec2 bf = fract(bp);
-    float edge_block = min(min(bf.x, 1.0 - bf.x), min(bf.y, 1.0 - bf.y));
-
-    bool swap_axes = hash12(bid + vec2(5.1, 11.3)) > 0.5;
-    vec2 lf = swap_axes ? bf.yx : bf;
-
-    float sx0 = 0.28 + 0.16 * hash12(bid + vec2(13.7, 2.9));
-    float sx1 = sx0 + 0.28 + 0.16 * hash12(bid + vec2(23.1, 19.7));
-    float sub_x = lf.x < sx0 ? 0.0 : (lf.x < sx1 ? 1.0 : 2.0);
-    float d_x = min(abs(lf.x - sx0), abs(lf.x - sx1));
-
-    float sy = 0.34 + 0.32 * hash12(bid + vec2(sub_x * 17.3 + 4.1, 9.7));
-    float sub_y = lf.y < sy ? 0.0 : 1.0;
-    float d_y = abs(lf.y - sy);
-
-    float edge_m = min(edge_block, min(d_x, d_y)) * 320.0;
-    edge_fac = 1.0 - smoothstep(0.0, 5.5, edge_m);
-    parcel_id = bid * 8.0 + (swap_axes ? vec2(sub_y + 4.0, sub_x) : vec2(sub_x, sub_y));
-}
-
-mat2 parcel_furrow_rot(int q) {
-    if (q == 1) return mat2(vec2(0.0, 1.0), vec2(-1.0, 0.0));
-    if (q == 2) return mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
-    if (q == 3) return mat2(vec2(0.8, -0.6), vec2(0.6, 0.8));
-    return mat2(vec2(1.0, 0.0), vec2(0.0, 1.0));
-}
+#include "terrain_fields.gdshaderinc"
 
 // Dual-octave world-locked sampling for one ground micro-detail biome slice.
 // Mid octave is rotated by the exact 3-4-5 Pythagorean angle (36.87 deg) so both
@@ -490,8 +449,41 @@ void fragment() {
 
     vec2 dx = dFdx(source_pos);
     vec2 dy = dFdy(source_pos);
+
+    // The ground plan (spec 0077) comes first: where it covers the ground, no photograph is read.
+    vec3 plan = vec3(0.0);
+    float plan_w = 0.0;
+    if (ground_plan_side > 0) {
+        vec2 plan_pos = (source_pos + ground_mask_origin) * vec2(1.0, -1.0) / ground_mask_cell_size;
+        vec2 plan_page = floor(plan_pos);
+        vec2 plan_off = plan_page - ground_plan_first_cell;
+        vec3 plan_eye = world_pos - CAMERA_POSITION_WORLD;
+        // The window reaches at least side/2 cells from the camera.
+        float reach = float(ground_plan_side / 2) * ground_mask_cell_size;
+        float plan_dist2 = dot(plan_eye, plan_eye);
+        if (plan_dist2 < reach * reach && all(greaterThanEqual(plan_off, vec2(0.0)))
+                && all(lessThan(plan_off, vec2(float(ground_plan_side))))) {
+            ivec2 slot = ivec2(mod(plan_page, vec2(float(ground_plan_side))));
+            float ready = texelFetch(ground_plan_lookup, slot, 0).r;
+            if (ready > 0.0) {
+                vec3 at = vec3(fract(plan_pos), float(slot.x + slot.y * ground_plan_side));
+                vec2 plan_dx = dx * vec2(1.0, -1.0) / ground_mask_cell_size;
+                vec2 plan_dy = dy * vec2(1.0, -1.0) / ground_mask_cell_size;
+                plan_w = textureGrad(ground_plan_cover, at, plan_dx, plan_dy).r * ready
+                    * (1.0 - smoothstep(reach * 0.78, reach, sqrt(plan_dist2)));
+                if (plan_w > 0.004)
+                    plan = textureGrad(ground_plan_pages, at, plan_dx, plan_dy).rgb * 0.62;
+            }
+        }
+    }
+
     vec3 albedo = vec3(0.0);
-    if (geo_photo) {
+    if (plan_w > 0.996) {
+        albedo = plan;
+        mid_weight = 0.0;
+        detail_weight = 0.0;
+        local_weight = 0.0;
+    } else if (geo_photo) {
         vec2 gdx = dFdx(geographic_pos);
         vec2 gdy = dFdy(geographic_pos);
         vec2 wide_uv = (geographic_pos - geo_wide_rect.xy) / geo_wide_rect.zw;
@@ -553,6 +545,8 @@ void fragment() {
             }
         }
     }
+    // The photographs show bare modern soil redder than it is. Bring it back to brown.
+    albedo.g += 0.45 * max(0.0, albedo.r * 0.80 - albedo.g);
     vec3 photo = albedo;
 
     vec4 landcover = geo_photo ? vec4(0.0) : texture(landcover_tex, uv);
@@ -796,6 +790,8 @@ void fragment() {
     // B = road/rail verge, A = industrial/railyard subtype.
     vec4 gm = vec4(0.0);
     float gm_fade = 0.0;
+    plan_w *= 1.0 - smoothstep(0.05, 0.60, water);
+    float town = 0.0; // share of built-up ground in about 120 m around this place
     if (ground_mask_enabled > 0.5) {
         vec2 gm_pos = (source_pos + ground_mask_origin) * vec2(1.0, -1.0) / max(ground_mask_cell_size, 1.0);
         vec2 gm_dx = dFdx(gm_pos);
@@ -811,6 +807,8 @@ void fragment() {
                     vec2 gm_uv = clamp(fract(gm_pos), vec2(0.5 / 512.0), vec2(511.5 / 512.0));
                     gm = textureGrad(ground_mask_pages, vec3(gm_uv, float(gm_slot.x + gm_slot.y * 7)),
                         gm_dx, gm_dy);
+                    if (plan_w < 0.5)
+                        town = textureLod(ground_mask_pages, vec3(gm_uv, float(gm_slot.x + gm_slot.y * 7)), 5.0).g;
                     float gm_dist = sqrt(gm_dist2);
                     gm_fade = (1.0 - smoothstep(4200.0, 7200.0, gm_dist))
                         * (1.0 - smoothstep(0.05, 0.85, water))
@@ -825,7 +823,7 @@ void fragment() {
     float road_verge = gm.b * gm_fade;
     float urban_ind = gm.a;
 
-    if (urban_lot > 0.03) {
+    if (urban_lot > 0.03 && plan_w < 0.99) {
         // Suppress bright neutral Sentinel-2 modern roofs/concrete aprons under 1940s towns,
         // while guarding airfield runways inside local_weight.
         vec3 u_srgb = sqrt(max(albedo, vec3(0.0)));
@@ -846,6 +844,9 @@ void fragment() {
         }
     }
 
+    albedo = mix(albedo, plan, plan_w);
+    float plan_green = smoothstep(0.0, 0.03, plan.g - max(plan.r, plan.b) * 0.96) * plan_w;
+
     // European summer biome micro-detail atlas (ADR-0025 / Spec 0043 + 0045):
     // 3-octave world-locked sampling (6.4 m close, 32 m near, 136.5 m mid) out to 5.5 km
     // (normals to 3.2 km), plus a 1-tap 682.7 m rotated midground macro breakup (1.2-14 km)
@@ -863,9 +864,10 @@ void fragment() {
             float near_w = (1.0 - smoothstep(0.18, 3.6, gd_fp2))
                 * (1.0 - smoothstep(900.0, 2200.0, gd_cam_dist));
             float mid_w = (1.0 - smoothstep(6.0, 64.0, gd_fp2))
-                * (1.0 - smoothstep(2600.0, 5500.0, gd_cam_dist));
+                * (plan_w > 0.5 ? 1.0 - smoothstep(900.0, 1800.0, gd_cam_dist)
+                    : 1.0 - smoothstep(2600.0, 5500.0, gd_cam_dist));
             float oct_fade = max(near_w, mid_w);
-            float macro_w = smoothstep(450.0, 1400.0, gd_cam_dist)
+            float macro_w = plan_w > 0.5 ? 0.0 : smoothstep(450.0, 1400.0, gd_cam_dist)
                 * (1.0 - smoothstep(8500.0, 14000.0, gd_cam_dist))
                 * (1.0 - smoothstep(25.0, 480.0, gd_fp2));
             if (max(oct_fade, macro_w) > 0.005) {
@@ -967,42 +969,82 @@ void fragment() {
                     * mix(1.0, 0.65, canopy_night_desat)
                     * local_scale;
 
-                // Edge-sharpened lowland rural agricultural parcels (Spec 0047 C2-W1):
-                // Treats Sentinel-2 on 30-120 m regions as macro regional tint beneath crisp
-                // 10,240 m periodic rotated fields & ditch margins; skipped in cities/mountains.
-                vec2 parcel_id = vec2(0.0);
-                float parcel_edge = 0.0;
-                float parcel_dist_w = 1.0 - smoothstep(4500.0, 7500.0, gd_cam_dist);
-                bool rural_parcel_active = (idx0 <= 2 || (idx0 == 3 && canopy_edge < 0.18))
-                    && urban_lot < 0.18 && water < 0.15 && road_verge < 0.35
-                    && canopy_edge < 0.22 && gd_sin_slope < 0.24 && gd_elev_m < 620.0
-                    && parcel_dist_w > 0.005;
-                float coarse_rural = 0.0;
-                vec3 parcel_tint = vec3(1.0);
-                float border_w = 0.0;
-                mat2 p_rot = mat2(vec2(1.0, 0.0), vec2(0.0, 1.0));
-                bool parcel_rot_active = false;
-                if (rural_parcel_active) {
-                    sample_parcel_voronoi(det_xz, parcel_id, parcel_edge);
-                    coarse_rural = (geo_photo ? 1.0 : (1.0 - smoothstep(0.15, 0.45, local_weight)))
-                        * parcel_dist_w;
-                    float p_kind = hash12(parcel_id + vec2(17.3, 43.1));
-                    vec3 crop_tint = p_kind < 0.25 ? vec3(0.88, 1.05, 0.85)
-                        : (p_kind < 0.50 ? vec3(1.11, 1.05, 0.83)
-                        : (p_kind < 0.75 ? vec3(0.82, 0.92, 0.80)
-                        : vec3(1.16, 1.00, 0.78)));
-                    float local_tone = mix(0.95, 1.05, hash12(parcel_id + vec2(41.7, 5.2)));
-                    parcel_tint = mix(vec3(local_tone), crop_tint, coarse_rural * 0.56);
-                    if (coarse_rural > 0.25 && idx0 != 1 && p_kind > 0.62) {
-                        idx0 = 1;
-                    } else if (coarse_rural > 0.25 && idx0 == 3) {
-                        idx0 = 0;
+                // Farmland (terrain_fields.gdshaderinc): not in towns and their parks, woods, on slopes or shores.
+                if (plan_w > 0.5) {
+                    // The plan has the pattern; the detail layer only adds grain.
+                    idx0 = plan_green > 0.5 ? 0 : 8;
+                    blend1 = 0.0;
+                }
+                env_scale *= 1.0 - 0.62 * plan_w * (1.0 - 0.5 * plan_green);
+                float field_far = 1.0 - smoothstep(6500.0, 11000.0, gd_cam_dist);
+                float field_w = field_far * (1.0 - plan_w)
+                    * (1.0 - smoothstep(0.07, 0.22, town))
+                    * (1.0 - smoothstep(0.10, 0.22, canopy_edge))
+                    * (1.0 - smoothstep(0.02, 0.12, water))
+                    * (1.0 - smoothstep(0.17, 0.26, gd_sin_slope))
+                    * (1.0 - smoothstep(520.0, 720.0, gd_elev_m))
+                    * (1.0 - clamp(w6 * 1.4, 0.0, 1.0))
+                    * (1.0 - runway_guard);
+                if (field_w > 0.02)
+                    field_w *= 1.0 - field_gap();
+                bool on_field = field_w > 0.02;
+                vec2 det_xz_use = det_xz;
+                bool field_turned = false;
+                float field_edge = 0.0;
+                float field_rough = 0.0;
+                if (on_field) {
+                    // Bocage: small fields and a hedge on every line.
+                    float small = geo_photo
+                        ? smoothstep(-2.6, -2.0, geographic_pos.x) * (1.0 - smoothstep(-0.55, -0.25, geographic_pos.x))
+                            * smoothstep(48.0, 48.4, gd_lat) * (1.0 - smoothstep(49.7, 50.0, gd_lat))
+                        : 0.75;
+                    float hedge_h = mix(2.2, 4.5, small);
+                    vec2 flat_sun = atmo_sun.xz / max(length(atmo_sun.xz), 0.001);
+                    float shadow_m = atmo_sun.y > 0.02
+                        ? min(hedge_h * length(atmo_sun.xz) / atmo_sun.y, 30.0) : 0.0;
+                    Field fd = field_at(det_xz, small, flat_sun, shadow_m);
+                    vec3 seen = field_photo(fd.centre);
+                    float worked;
+                    vec3 crop = field_crop(fd.id, seen, worked);
+                    float pixel = sqrt(max(min(gd_fp2, 40000.0), 0.0001));
+
+                    // Work leaves stripes along the field and across the headland.
+                    if (worked > 0.5 && pixel < 9.0) {
+                        float across = fd.edge_m < 9.0 ? fd.edge_m : fd.along.y;
+                        float beds = 0.5 + 0.5 * cos(across * (6.2831853 / 10.0));
+                        crop *= 1.0 + (beds - 0.5) * (worked > 1.5 ? 0.16 : 0.09) * (1.0 - smoothstep(2.5, 9.0, pixel));
                     }
-                    int pq = int(floor(hash12(parcel_id + vec2(7.3, 13.9)) * 4.0)) & 3;
-                    p_rot = parcel_furrow_rot(pq);
-                    parcel_rot_active = (idx0 == 1 || coarse_rural > 0.15);
-                    border_w = parcel_edge * (1.0 - smoothstep(4200.0, 7200.0, gd_cam_dist))
-                        * (0.28 + 0.52 * coarse_rural) * env_scale;
+                    // Uneven growth: what the photograph shows inside the field, and patches of 45 m.
+                    vec3 inside = clamp(photo / max(seen, vec3(0.01)), vec3(0.6), vec3(1.6));
+                    crop *= mix(vec3(1.0), inside, 0.30)
+                        * (1.0 + 0.16 * (field_noise(det_xz / 40.0, 256.0, 5.0) - 0.5));
+
+                    // Hedge or grass bank. Narrower than a pixel it keeps its share of the colour.
+                    float ragged = field_noise(det_xz / 5.0, 2048.0, 9.0);
+                    float half_w = fd.hedge > 0.5 ? mix(1.5, 3.2, small) * (0.55 + 0.9 * ragged) : 0.8;
+                    float line = (1.0 - smoothstep(half_w - 0.4 * pixel, half_w + 0.6 * pixel + 0.3, fd.edge_m))
+                        * clamp(2.0 * half_w / pixel, 0.0, 1.0);
+                    vec3 leaf = fd.hedge > 0.5
+                        ? mix(vec3(0.030, 0.050, 0.016), vec3(0.060, 0.085, 0.028), ragged)
+                        : vec3(0.095, 0.110, 0.045);
+                    float shade = fd.shade * clamp(shadow_m / pixel, 0.0, 1.0);
+                    crop *= 1.0 - 0.62 * shade * (1.0 - line);
+                    crop = mix(crop, leaf, line);
+                    // From further away hedgerow trees are painted; near ones would look flat.
+                    float tree = (1.0 - smoothstep(-0.7, 0.4 * pixel + 0.5, fd.tree)) * smoothstep(250.0, 700.0, gd_cam_dist);
+                    crop = mix(crop, mix(vec3(0.022, 0.038, 0.012), vec3(0.050, 0.075, 0.024),
+                        smoothstep(-1.0, -4.0, fd.tree) * (0.4 + 0.6 * ragged)), tree);
+
+                    crop = mix(crop, vec3(0.082, 0.102, 0.040), smoothstep(0.10, 0.55, road_verge)); // grass along roads
+                    albedo = mix(albedo, crop, field_w * env_scale);
+                    idx0 = worked > 0.5 ? 1 : 0;
+                    if (line > 0.5)
+                        idx0 = 2;
+                    blend1 *= 1.0 - field_w;
+                    det_xz_use = fd.along;
+                    field_turned = !fd.turned;
+                    field_edge = line;
+                    field_rough = field_w;
                 }
 
                 if (oct_fade > 0.005) {
@@ -1011,9 +1053,8 @@ void fragment() {
                     const float GD_S_MID = 75.0 / 10240.0; // 136.533 m exact wrap period
                     const mat2 GD_ROT_MID = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)); // exact 36.87 deg
 
-                    vec2 det_xz_use = parcel_rot_active ? (p_rot * det_xz) : det_xz;
-                    vec2 dx_use = parcel_rot_active ? (p_rot * dx) : dx;
-                    vec2 dy_use = parcel_rot_active ? (p_rot * dy) : dy;
+                    vec2 dx_use = field_turned ? dx.yx : dx;
+                    vec2 dy_use = field_turned ? dy.yx : dy;
 
                     vec2 uv_n0 = det_xz_use * GD_S_NEAR;
                     vec2 dx_n0 = dx_use * GD_S_NEAR;
@@ -1022,7 +1063,7 @@ void fragment() {
                     vec2 dx_m0 = (GD_ROT_MID * dx_use) * GD_S_MID;
                     vec2 dy_m0 = (GD_ROT_MID * dy_use) * GD_S_MID;
 
-                    bool gd_normals = gd_cam_dist < 3200.0;
+                    bool gd_normals = gd_cam_dist < (plan_w > 0.5 ? 600.0 : 3200.0);
                     vec4 det_val;
                     vec2 pert_xz;
                     sample_ground_detail_slice(idx0, uv_n0, dx_n0, dy_n0, uv_m0, dx_m0, dy_m0,
@@ -1039,12 +1080,8 @@ void fragment() {
                             pert_xz += tc * (0.58 * close_w);
                         }
                     }
-                    if (parcel_rot_active) {
-                        pert_xz = vec2(
-                            p_rot[0].x * pert_xz.x + p_rot[0].y * pert_xz.y,
-                            p_rot[1].x * pert_xz.x + p_rot[1].y * pert_xz.y);
-                        pert_xz *= (1.0 - parcel_edge * 0.75);
-                    }
+                    if (field_turned)
+                        pert_xz = pert_xz.yx;
                     if (blend1 > 0.08 && gd_cam_dist < 2200.0) {
                         vec2 uv_n = det_xz * GD_S_NEAR;
                         vec2 dx_n = dx * GD_S_NEAR;
@@ -1088,14 +1125,7 @@ void fragment() {
                     gd_rough_w = max(gd_rough_w, mac_str * 0.55);
                 }
 
-                if (rural_parcel_active) {
-                    albedo *= mix(vec3(1.0), parcel_tint, env_scale);
-                    if (border_w > 0.005) {
-                        albedo = mix(albedo, albedo * vec3(0.70, 0.74, 0.62), border_w * 0.62);
-                        gd_roughness = max(gd_roughness, mix(gd_roughness, 0.94, border_w));
-                        gd_rough_w = max(gd_rough_w, border_w * 0.55);
-                    }
-                }
+                gd_roughness = mix(gd_roughness, 0.94, field_edge * field_rough);
             }
         }
     }

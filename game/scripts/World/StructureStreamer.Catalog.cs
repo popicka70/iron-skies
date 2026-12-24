@@ -11,6 +11,7 @@ using System.Threading;
 using Godot;
 using FileAccess = Godot.FileAccess;
 using IronSkies.FlightModel.Aircraft;
+using IronSkies.FlightModel.Control;
 using IronSkies.FlightModel.Math;
 using IronSkies.FlightModel.Net;
 using IronSkies.FlightModel.World;
@@ -27,6 +28,8 @@ public sealed partial class StructureStreamer : Node3D
             cache.SetCellSize(_cellSize);
         }
     }
+
+    internal void SetGroundPlanQuality(GraphicsQualityPreset preset) => _groundMaskCache?.Plans.SetQuality(preset);
 
     internal void CopyRoadsideBlocks(List<RoadsideBlockData> dest)
     {
