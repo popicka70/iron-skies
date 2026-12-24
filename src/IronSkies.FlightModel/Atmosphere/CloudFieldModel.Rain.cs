@@ -143,6 +143,47 @@ public sealed partial class CloudFieldModel
                 rain.Hail * (1.0 - SmoothStep(HailMeltsFromM, HailMeltedM, freezingLevelM - gridPoint.Z)));
     }
 
+    /// <summary>
+    /// Optical depth of the rain and snow below the clouds between two points, for eyes that must not see
+    /// more than the player. The lean of a shaft in the wind, some hundred metres, is left out. Stops at
+    /// <paramref name="stopAt"/> like <see cref="OpticalDepth"/>.
+    /// </summary>
+    public double RainOpticalDepth(Vec3 a, Vec3 b, WeatherPreset preset, double timeSec, double stopAt)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        Vec3 d = b - a;
+        double length = d.Length;
+        if (!HasClouds || !(length > 0.0) || !double.IsFinite(length) || DeterministicMath.Min(a.Z, b.Z) > RainCloudBaseM)
+        {
+            return 0.0;
+        }
+
+        int steps = 1 + (int)DeterministicMath.Min(length / RainLineStepM, RainLineSteps - 1.0);
+        double depth = 0.0;
+        double freezingLevelM = double.NaN;
+        for (int i = 0; i < steps && depth < stopAt; i++)
+        {
+            Vec3 at = a + d * ((i + 0.5) / steps);
+            if (!TryRain(at.X, at.Y, timeSec, out RainFall rain) || at.Z >= rain.BaseM)
+            {
+                continue; // inside the cloud its drops hide much more than its rain
+            }
+
+            if (double.IsNaN(freezingLevelM))
+            {
+                _toGeodetic(at.X, at.Y, out double lat, out double lon);
+                freezingLevelM = preset.SampleAt(lat, lon, at.Z, timeSec).FreezingLevelMslM;
+            }
+
+            depth += PrecipitationAt(at, freezingLevelM, timeSec).ExtinctionPerM * length / steps;
+        }
+
+        return depth;
+    }
+
+    private const double RainLineStepM = 500.0;
+    private const int RainLineSteps = 48;
+
     // Height of the lowest cloud that can rain near a place without rain.
     private bool TrySurroundingBase(Vec3 gridPoint, double timeSec, out double baseM)
     {
