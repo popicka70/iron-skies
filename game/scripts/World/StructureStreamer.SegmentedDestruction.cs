@@ -274,6 +274,7 @@ public sealed partial class StructureStreamer
                     }
                     else
                     {
+                        MeshRelease.ReleaseOwnedGeometry(mi);
                         mi.QueueFree();
                         resident.TrackedGeometries.RemoveAt(i);
                         resident.GeometryInstances = Math.Max(0, resident.GeometryInstances - 1);
@@ -290,6 +291,7 @@ public sealed partial class StructureStreamer
             {
                 if (dedicated is not null)
                 {
+                    MeshRelease.ReleaseOwnedGeometry(dedicated);
                     dedicated.Mesh = null;
                     dedicated.Visible = false;
                 }
@@ -329,6 +331,7 @@ public sealed partial class StructureStreamer
             }
             else
             {
+                MeshRelease.ReleaseOwnedGeometry(dedicated);
                 dedicated.Mesh = newMesh;
                 dedicated.Visible = true;
             }

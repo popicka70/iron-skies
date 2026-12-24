@@ -186,12 +186,12 @@ public sealed class NetMesh
             return null;
         }
 
-        var arrays = new Godot.Collections.Array();
+        using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = Vertices.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = Uv.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV2] = Uv2.ToArray();
-        arrays[(int)Mesh.ArrayType.Color] = Colors.ToArray();
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, Vertices.ToArray());
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV, Uv.ToArray());
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV2, Uv2.ToArray());
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Color, Colors.ToArray());
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;

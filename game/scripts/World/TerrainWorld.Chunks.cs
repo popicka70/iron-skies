@@ -514,7 +514,7 @@ public sealed partial class TerrainWorld : Node3D
         int lod = data.Lod;
         double east = -_mapHalfMeters + key.X * ChunkSizeMeters;
         double north = -_mapHalfMeters + key.Y * ChunkSizeMeters;
-        ArrayMesh mesh = CreateChunkMesh(data);
+        using ArrayMesh mesh = CreateChunkMesh(data); // the node keeps it; a replaced mesh goes at once
         bool hasRockPotential = data.HasRockPotential;
         ReturnChunkBuffers(data);
 
@@ -623,12 +623,25 @@ public sealed partial class TerrainWorld : Node3D
         SetTerrainParameter(ParamTerrainFocus, new Vector2(fx, fz));
     }
 
+    // SampleNearLevel runs for every vertex, so its samplers are made once. Two worker threads may
+    // both make one; either is good. 200 m is the only chunk step (25 << lod) that uses the second.
+    private Func<double, double, double>? _farMeshSampler;
+    private Func<double, double, double>? _grid200Sampler;
+
+    private Func<double, double, double> GridSampler(int stepMeters) =>
+        stepMeters == 200
+            ? _grid200Sampler ??= NewGridSampler(200)
+            : NewGridSampler(stepMeters);
+
+    private Func<double, double, double> NewGridSampler(int stepMeters) =>
+        (e, n) => GridVertexHeight(e, n, stepMeters);
+
     private double SampleNearLevel(double east, double north, int stepMeters, out Vector3 normalGodot)
     {
         if (stepMeters >= 400)
         {
             double h = TerrainLodMath.SampleCrestAndNormal(
-                FarMeshHeightAt, east, north, stepMeters, out Vec3 nEnu);
+                _farMeshSampler ??= FarMeshHeightAt, east, north, stepMeters, out Vec3 nEnu);
             normalGodot = new Vector3((float)nEnu.X, (float)nEnu.Z, (float)-nEnu.Y).Normalized();
             return h;
         }
@@ -636,7 +649,7 @@ public sealed partial class TerrainWorld : Node3D
         if (stepMeters >= 200)
         {
             double h = TerrainLodMath.SampleCrestAndNormal(
-                (e, n) => GridVertexHeight(e, n, stepMeters), east, north, stepMeters, out Vec3 nEnu);
+                GridSampler(stepMeters), east, north, stepMeters, out Vec3 nEnu);
             normalGodot = new Vector3((float)nEnu.X, (float)nEnu.Z, (float)-nEnu.Y).Normalized();
             return h;
         }

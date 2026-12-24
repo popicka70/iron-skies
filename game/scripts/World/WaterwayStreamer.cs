@@ -462,20 +462,20 @@ internal sealed partial class WaterwayStreamer : Node3D
 
     private MeshInstance3D CreateWaterNode(Vector2I key, TileMesh data)
     {
-        var arrays = new Godot.Collections.Array();
+        using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = data.Vertices;
-        arrays[(int)Mesh.ArrayType.Normal] = data.Normals;
-        arrays[(int)Mesh.ArrayType.TexUV] = data.Uv;
-        arrays[(int)Mesh.ArrayType.TexUV2] = data.Uv2;
-        arrays[(int)Mesh.ArrayType.Custom0] = data.BankDistances;
-        arrays[(int)Mesh.ArrayType.Index] = data.Indices;
-        var mesh = new ArrayMesh();
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, data.Vertices);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, data.Normals);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV, data.Uv);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV2, data.Uv2);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Custom0, data.BankDistances);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Index, data.Indices);
+        using var mesh = new ArrayMesh(); // the node keeps it; it goes with the node
         var bankFormat = (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.RgbFloat
             << (int)Mesh.ArrayFormat.FormatCustom0Shift);
         if (data.Grid is { } grid)
         {
-            arrays[(int)Mesh.ArrayType.Custom1] = grid;
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Custom1, grid);
             bankFormat |= (Mesh.ArrayFormat)((ulong)Mesh.ArrayCustomFormat.RgbFloat
                 << (int)Mesh.ArrayFormat.FormatCustom1Shift);
         }
@@ -507,12 +507,12 @@ internal sealed partial class WaterwayStreamer : Node3D
             CullMode = BaseMaterial3D.CullModeEnum.Disabled,
             Roughness = 0.89f,
         };
-        var wallArrays = new Godot.Collections.Array();
+        using var wallArrays = new Godot.Collections.Array();
         wallArrays.Resize((int)Mesh.ArrayType.Max);
-        wallArrays[(int)Mesh.ArrayType.Vertex] = quay.Vertices;
-        wallArrays[(int)Mesh.ArrayType.Normal] = quay.Normals;
-        wallArrays[(int)Mesh.ArrayType.Color] = quay.Colours;
-        var walls = new ArrayMesh();
+        MeshRelease.SetArray(wallArrays, Mesh.ArrayType.Vertex, quay.Vertices);
+        MeshRelease.SetArray(wallArrays, Mesh.ArrayType.Normal, quay.Normals);
+        MeshRelease.SetArray(wallArrays, Mesh.ArrayType.Color, quay.Colours);
+        using var walls = new ArrayMesh();
         walls.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, wallArrays);
         parent.AddChild(new MeshInstance3D
         {
