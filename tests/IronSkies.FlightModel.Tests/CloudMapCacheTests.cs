@@ -113,7 +113,8 @@ public sealed class CloudMapCacheTests
                 int o = (y * CloudMap.Size + x) * 4;
                 double inside = (double)t0[o], left = (double)t0[o - 4];
                 clouds += inside > 0.0 ? 1 : 0;
-                if (inside > 0.0 && left > 0.0)
+                // Noise in the shader may still draw cloud a little outside of the rim.
+                if (inside > -CloudMap.RimReach && left > -CloudMap.RimReach)
                 {
                     Assert.True(System.Math.Abs((double)t0[o + 1] - (double)t0[o - 3]) < 400.0, $"jump at {x},{y}");
                 }
@@ -275,6 +276,7 @@ public sealed class CloudMapCacheTests
         Assert.Equal(CloudMapCache.NearExtentM, Constant(Density, "VC_NEAR_EXTENT_M"));
         Assert.Equal(CloudMapCache.FarExtentM, Constant(Density, "VC_FAR_EXTENT_M"));
         Assert.Equal(CloudFieldModel.HeapReach, Constant(Density, "VC_HEAP_REACH"));
+        Assert.Equal(CloudMap.RimReach, Constant(Density, "VC_RIM_REACH"));
         Assert.Equal(VolumetricCloudModel.ShadowNearExtentM, Constant(Density, "VC_SHADOW_NEAR_M"));
         Assert.Equal(VolumetricCloudModel.ShadowFarExtentM, Constant(Density, "VC_SHADOW_FAR_M"));
         Assert.Equal(VolumetricCloudModel.ShadowNearExtentM, Constant("cloud_shadow_map.gdshaderinc", "CLOUD_SHADOW_NEAR_M"));

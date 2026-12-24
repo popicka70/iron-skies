@@ -166,6 +166,78 @@ without `profile` uses the one of the preset.
 
 ---
 
+## Generated Weather: Situations (spec 0085)
+
+A **situation** is a kind of weather with ranges and a course over the day or around a front. From a
+situation, a place, a month, a start time and a **seed** the game makes one definite weather. The same
+five values always give the same weather. It **changes during the flight**: fog clears, cumulus grows,
+fronts travel over the map.
+
+- **Launcher:** in the **Weather** list, "Typical for the month" draws a situation by the climate of the
+  place; below it are the situations that are possible there in that month, then the fixed presets.
+  **Other weather** takes a new seed, **Weather changes** off keeps the weather of the start. The text
+  and the diagram show clouds, rain and the freezing level for the next four hours.
+- **Command line** (flight and server):
+
+  ```bash
+  # Squall line in July, always the same one
+  godot --path game scenes/Main.tscn -- --weather situation:squall-line:seed=42:month=7
+
+  # Server with the typical weather of a day in October; the log shows the seed that was used
+  godot --headless --path game scenes/Multiplayer.tscn -- --server --weather-situation typical --month-day 288
+  ```
+
+  | Option | Meaning |
+  | --- | --- |
+  | `--weather-situation <id>` | Situation, or `typical`. |
+  | `--weather-seed <number>` | Seed; without it every start is different. |
+  | `--weather-constant` | Keep the weather of the start. |
+  | `--weather situation:<id>:seed=<n>[:month=<1-12>][:constant]` | All in one text, as in the log and in missions. |
+  | `--weather-elapsed <seconds>` | For pictures: the weather as it is after this time, frozen. |
+
+- **Missions and sessions:** a scripted mission may use such a text as its weather. Otherwise its preset
+  stays fixed. A saved session keeps its weather.
+- **Radio:** when wind, visibility, low cloud, rain or storms change clearly, the controller sends a
+  weather report (at most one in ten minutes; not with a broken radio).
+
+### Own situations
+
+Put a JSON file into `user://weather/situations/` or `<exe_dir>/weather/situations/`. A file with the
+`id` of a shipped situation ([`game/assets/weather/situations/`](../game/assets/weather/situations/))
+replaces it. A wrong file is skipped with a `[weather]` warning that names the field. Unknown fields are
+errors, so that a typing mistake does not go unnoticed.
+
+```json
+{
+  "version": 1,
+  "id": "my-morning-haze",
+  "displayName": "Morning haze, then small clouds",
+  "clock": "day",
+  "months": [0, 0, 0, 1, 2, 3, 3, 3, 2, 1, 0, 0],
+  "windFactor": [0.3, 0.7],
+  "steps": [
+    { "at": 0.0, "visibilityKm": [3, 6], "layers": [] },
+    { "at": 0.5, "visibilityKm": [15, 30], "turbulence": [0.1, 0.2],
+      "layers": [{ "type": "cumulus-humilis", "cover": [0.1, 0.25], "baseM": [900, 1300], "depthM": [200, 400] }] }
+  ]
+}
+```
+
+A value is a range `[lowest, highest]`; the seed chooses inside it.
+
+| Field | Meaning |
+| --- | --- |
+| `clock` | `day`: `at` counts from sunrise (`0`) to sunset (`1`) to the next sunrise (`2`). `front`: `at` is minutes before or after the front passes. |
+| `months` | Twelve numbers, how common it is from January to December; `0` = never. |
+| `zones` | Optional: climate zones where it occurs with a factor, for example `{ "alpine": 1, "*": 0.2 }`. The zones are in [`stations.json`](../game/assets/weather/climate/stations.json). |
+| `passageMin`, `frontSpeedKmh` | Only for fronts: minutes until it arrives, and its speed. |
+| `windFactor`, `windFromDeg`, `jetMs` | Surface wind as a factor on the average of place and month, its direction, wind at 9 km. |
+| `temperatureC`, `inversionM`, `inversionC`, `hazeTopM`, `freezingLevelM` | Difference to the average temperature, height and strength of an inversion, top of the haze, allowed freezing level. |
+| `steps` | Two to eight states with `at`, `visibilityKm`, `rain`, `storm`, `turbulence`, `windFactor`, `veerDeg`, `temperatureC` and `layers`. |
+| `layers` | `type` from the cloud types above, `cover`, `baseM` and `depthM` above the ground, optional `density`. |
+
+---
+
 ## Launcher, CLI & Multiplayer Sync
 
 - **Single Player:** Open **Single Player** in the Launcher and pick any discovered preset from the **Weather** dropdown. The **Conditions** readout summarises wind range, visibility range, precipitation, storms, and region count; hovering shows the full description, season, and source path.

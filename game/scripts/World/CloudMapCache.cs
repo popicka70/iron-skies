@@ -259,11 +259,11 @@ internal sealed class CloudMap
                     storm = anvil ? 1.0f : YoungStormWeight;
                     (lowBase, midTop) = ((float)tower.BaseM, (float)tower.TopM);
                     lowTop = midBase = lowBase + StormLowShare * (midTop - lowBase);
+                    low = mid = Tower;
                 }
 
-                bool isTower = storm > 0.0f && tower.TopM > 0.0;
-                _lowSlots[y * Size + x] = isTower ? TowerCell : (sbyte)low.Slot;
-                _midSlots[y * Size + x] = isTower ? TowerCell : (sbyte)mid.Slot;
+                _lowSlots[y * Size + x] = (sbyte)low.Slot;
+                _midSlots[y * Size + x] = (sbyte)mid.Slot;
                 int o = (y * Size + x) * 4;
                 (t0[o], t0[o + 1], t0[o + 2], t0[o + 3]) =
                     (Rim(lowInside), (Half)lowBase, (Half)lowTop, (Half)storm);
@@ -283,9 +283,16 @@ internal sealed class CloudMap
         };
     }
 
+    // Storm towers fill both decks and stay as they are; only the clouds around them give way.
     private const sbyte TowerCell = sbyte.MaxValue;
+    private static readonly CloudShape Tower = new(TowerCell, CloudType.Cumulonimbus, 0.0, 0.0, 0.0);
     private readonly sbyte[] _lowSlots = new sbyte[Size * Size], _midSlots = new sbyte[Size * Size];
     private readonly float[] _insides = new float[Size * Size];
+    private readonly Half[] _heights = new Half[Size * Size * 2];
+
+    // Noise in the shader moves a rim by this much, so a texel just outside may still show cloud. The same
+    // value as VC_RIM_REACH in volumetric_clouds_density.glslinc.
+    public const double RimReach = 0.55;
 
     // The graphics card interpolates heights between texels. Where one layer ends and another begins, that
     // would draw a cone from one height to the other. So an empty texel takes the heights of the cloud
@@ -295,6 +302,7 @@ internal sealed class CloudMap
         for (int i = 0; i < _insides.Length; i++)
         {
             _insides[i] = (float)texels[i * 4];
+            (_heights[i * 2], _heights[i * 2 + 1]) = (texels[i * 4 + 1], texels[i * 4 + 2]);
         }
 
         for (int y = 0; y < Size; y++)
@@ -302,30 +310,42 @@ internal sealed class CloudMap
             for (int x = 0; x < Size; x++)
             {
                 int at = y * Size + x, taken = -1;
-                float own = _insides[at];
-                bool touches = false;
-                for (int side = 0; side < 8 && slots[at] != TowerCell; side++)
+                float own = _insides[at]; // strongest cloud of the same layer here or beside
+                bool filled = own > 0.0f;
+                for (int side = 0; side < 8 && !(filled && slots[at] == TowerCell); side++)
                 {
                     int step = side < 4 ? side : side + 1; // the eight texels around, without the middle
                     int nx = x + step % 3 - 1, ny = y + step / 3 - 1, next = ny * Size + nx;
-                    if (nx < 0 || ny < 0 || nx >= Size || ny >= Size || slots[next] == slots[at]
-                        || slots[next] == TowerCell || _insides[next] <= 0.0f)
+                    if (nx < 0 || ny < 0 || nx >= Size || ny >= Size || _insides[next] <= -RimReach
+                        || (filled && _insides[next] <= 0.0f))
                     {
                         continue;
                     }
 
-                    touches = true;
-                    taken = taken < 0 || _insides[next] > _insides[taken] ? next : taken;
+                    if (slots[next] == slots[at])
+                    {
+                        own = Math.Max(own, _insides[next]);
+                    }
+                    else if (taken < 0 || _insides[next] > _insides[taken])
+                    {
+                        taken = next;
+                    }
                 }
 
-                if (touches && own > 0.0f)
+                if (taken < 0)
                 {
-                    texels[at * 4] = (Half)(-Math.Min(own, 0.3f));
+                    continue;
                 }
-                else if (touches)
+
+                if (own > -RimReach)
                 {
-                    // Only texels that hold a cloud lend their heights; those are not changed here.
-                    (texels[at * 4 + 1], texels[at * 4 + 2]) = (texels[taken * 4 + 1], texels[taken * 4 + 2]);
+                    // As far outside as possible: then the cloud on either side ends close to its own texel.
+                    texels[at * 4] = (Half)(-1.0f);
+                }
+
+                if (!filled && _insides[taken] > own)
+                {
+                    (texels[at * 4 + 1], texels[at * 4 + 2]) = (_heights[taken * 2], _heights[taken * 2 + 1]);
                 }
             }
         }

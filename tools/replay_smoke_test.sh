@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Record a short headless flight and replay it. Requires Godot 4.7.2 .NET on PATH.
+# Usage: [REPLAY_SMOKE_WEATHER=preset] ./tools/replay_smoke_test.sh
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,7 +22,7 @@ cleanup() {
 trap cleanup EXIT
 
 if ! godot --headless --path game scenes/Main.tscn --quit-after 300 -- \
-  --air-start --record "$replay_file" >"$record_log" 2>&1; then
+  --air-start --record "$replay_file" ${REPLAY_SMOKE_WEATHER:+--weather "$REPLAY_SMOKE_WEATHER"} >"$record_log" 2>&1; then
   echo "recording run failed:" >&2
   cat "$record_log" >&2
   exit 1
@@ -41,6 +42,11 @@ fi
 if ! grep -q "\[replay\]" "$play_log"; then
   echo "replay did not load:" >&2
   cat "$play_log" >&2
+  exit 1
+fi
+if ! grep -q "^Weather:" "$record_log" || [ "$(grep -m1 '^Weather:' "$record_log")" != "$(grep -m1 '^Weather:' "$play_log")" ]; then
+  echo "the replay has another weather:" >&2
+  grep -h '^Weather:' "$record_log" "$play_log" >&2
   exit 1
 fi
 

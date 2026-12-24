@@ -303,6 +303,17 @@ public sealed class WeatherGeneratorTests
     }
 
     [Fact]
+    public void TheExampleInTheGuideWorks()
+    {
+        string guide = File.ReadAllText(Path.Combine(CloudSightTests.AssetDir("weather"), "..", "..", "..", "docs", "weather-presets.md"));
+        int start = guide.LastIndexOf("```json", guide.IndexOf("\"my-morning-haze\"", StringComparison.Ordinal), StringComparison.Ordinal) + 7;
+        WeatherSituation own = WeatherSituation.Parse(guide[start..guide.IndexOf("```", start, StringComparison.Ordinal)], "guide");
+        var generator = new WeatherGenerator([own], Generator.Climate);
+        WeatherPreset preset = generator.Generate(new WeatherCode(own.Id, 1, false, 7), Normandy);
+        Assert.NotNull(preset.Timeline);
+    }
+
+    [Fact]
     public void ATimelineSampleDoesNotAllocate()
     {
         WeatherPreset p = Generator.Generate(new WeatherCode("showers", 1, false), Normandy);

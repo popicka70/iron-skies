@@ -1,7 +1,7 @@
 # 0085 — Weather situations, variety and change over time
 
-**Status:** proposed
-**Updated:** 2026-12-23
+**Status:** implemented; local cells in the monthly maps and the owner's look open
+**Updated:** 2026-12-24
 **Area:** weather, UI, net, tools, localization
 
 > **Related:** [ADR-0041](../adr/0041-living-weather-and-cloud-light.md) step W4,
@@ -57,27 +57,40 @@ weather develops while flying. The pilot can still choose exactly what they want
 
 ## Plan
 
-1. [ ] Situation format, loader, rule checks and tests; three situations as proof.
-2. [ ] Generator with seed; test 1,000 seeds per situation for valid values and real spread.
-3. [ ] Month and place weights from the climatology; compare 1,000 draws per month with the station
+1. [x] Situation format, loader, rule checks and tests; three situations as proof.
+2. [x] Generator with seed; test 1,000 seeds per situation for valid values and real spread.
+3. [x] Month and place weights from the climatology; compare draws per month with the station
    cloud cover, rain and storm days.
-4. [ ] Timeline and sun-driven change in `CloudFieldState`; no visible jump at key times.
-5. [ ] Remaining 21 situations, each with one checked capture.
-6. [ ] Launcher and host lobby for all theatres; server options `--weather-situation`,
+4. [x] Timeline and sun-driven change in `CloudFieldModel`; no visible jump at key times.
+5. [x] Remaining 21 situations, each with one checked capture
+   ([contact sheet](../media/weather/situations-all.jpg)).
+6. [x] Launcher and host lobby for all theatres; server options `--weather-situation`,
    `--weather-seed`, `--weather-constant`.
-7. [ ] Briefing text and layer drawing, translated.
-8. [ ] In-game report by radio when weather changes clearly (uses the existing message system).
-9. [ ] Rebuild the 36 monthly maps with cloud types and local cells through
-   `tools/build_monthly_weather_presets.py`; keep the names.
-10. [ ] Update `docs/weather-presets.md` with a guide for own situations.
+7. [x] Briefing text and layer drawing, translated.
+8. [x] In-game report by radio when weather changes clearly (uses the existing message system).
+9. [ ] Local cells in the 36 monthly maps. Cloud types are **not** written into them on purpose:
+   `CloudTypeClassifier` already derives them from height, cover and rain, so the picture would be the same.
+10. [x] Update `docs/weather-presets.md` with a guide for own situations.
 
 ## Acceptance and verification
 
-- Ten random June flights over Normandy show at least five clearly different skies (contact sheet for
-  the owner).
-- Monthly averages of generated cloud cover within 0.10 of the climatology at all 16 stations.
-- Two-hour time-lapse per group without jumps; server, client and replay agree at the end.
-- Preset and launcher tests, `net_smoke_test.sh`, `replay_smoke_test.sh`, localization tests.
+- [x] Ten random June flights over Normandy show at least five clearly different skies
+  ([contact sheet](../media/weather/situations-june-normandy.jpg)). The owner's look is open.
+- [x] Monthly averages of generated cloud cover within 0.10 of the climatology at all 16 stations
+  (`AverageCoverOfDrawnWeatherFitsTheClimate`).
+- [x] No jumps: `NothingJumpsWhileTheWeatherChanges` runs every situation instead of a time-lapse per
+  group. Server, both clients and the replay have the same weather (`net_smoke_test.sh`,
+  `REPLAY_SMOKE_WEATHER=<code> replay_smoke_test.sh`).
+- [x] Preset, launcher and localization tests.
+
+## Results
+
+- A weather is a short text, `situation:<id>:seed=<n>[:month=<m>][:constant]`. It is also the name of the
+  preset, so sessions, missions, replays and logs can make it again.
+- The launcher starts with "Typical for the month". Without options the command line stays `calm`, so
+  tests and benchmarks do not change.
+- One place has one low and one middle cloud in the picture map. Where two layers of one deck meet,
+  `CloudMap.Separate` puts a gap of one texel (250 m) between them; without it, spikes hang from the clouds.
 
 ## Risks and decisions
 
@@ -87,8 +100,12 @@ weather develops while flying. The pilot can still choose exactly what they want
 
 ## Remaining work
 
-Everything; not started.
+- Step 9: local cells in the monthly maps.
+- The sprite clouds of the Low quality level are built for the start time and do not follow the change.
+- Two low layers above the same place are drawn as one; density and type follow the more common one.
+- The mission editor has no choice of situations; a mission file may name a code.
 
 ## Changelog
 
 - 2026-12-23 — Proposed.
+- 2026-12-24 — Implemented: 24 situations, generator, timeline, launcher, server, radio, guide.

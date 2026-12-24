@@ -108,7 +108,8 @@ public sealed partial class Launcher
         var possible = new List<WeatherSituation>();
         foreach (WeatherSituation situation in WeatherSituations.Generator.Situations)
         {
-            bool here = situation.Zones.Count == 0 || situation.Zones.ContainsKey(normal.Zone) || situation.Zones.ContainsKey("*");
+            bool here = situation.Zones.Count == 0
+                || (situation.Zones.TryGetValue(normal.Zone, out double share) ? share : situation.Zones.GetValueOrDefault("*")) > 0.0;
             if (here && situation.Months[SituationMonth - 1] > 0.0 && WeatherSituations.Generator.IsPossible(situation, in normal))
             {
                 possible.Add(situation);
