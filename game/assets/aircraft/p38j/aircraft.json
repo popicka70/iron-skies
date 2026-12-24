@@ -385,6 +385,7 @@
     }
   ],
   "structuralHealth": 2800.0,
+  "convergenceDistanceM": 350.0,
   "propellerGearRatio": 0.5,
   "pFactorStrength": 0.45,
   "fixedElevatorTabBias": 0.00075,
