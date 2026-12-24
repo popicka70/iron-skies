@@ -672,9 +672,41 @@ def build_and_slice_d9_fuselage(
             for k in range(nk - 1):
                 q = (r * nk + k, (r + 1) * nk + k, (r + 1) * nk + k + 1, r * nk + k + 1)
                 sf.append(q if side > 0 else q[::-1])
-        sk_obj = mesh_object(f"SillSkirt_{side:+.0f}", sv, sf, exterior, mats["airframe"], smooth=True, split_angle_deg=32.0)
+        sk_obj = mesh_object(f"SillSkirt_{side:+.0f}", sv, sf, exterior, mats["airframe"], smooth=True, split_angle_deg=180.0)
+        sk_obj.modifiers.clear()
+        # Ensure SillSkirt exterior faces strictly point OUTWARD (+side X / +Z) and solidify
+        # by 4 mm downward/inward into the fuselage shell so it forms a closed positive-volume
+        # sheet-metal coaming lip (zero open inward-shell artifacts, zero cockpit intrusion!).
+        bm_sk = bmesh.new()
+        bm_sk.from_mesh(sk_obj.data)
+        bmesh.ops.recalc_face_normals(bm_sk, faces=bm_sk.faces)
+        out_score = sum(f.normal.x * side + f.normal.z * 0.5 for f in bm_sk.faces)
+        if out_score < 0.0:
+            bmesh.ops.reverse_faces(bm_sk, faces=bm_sk.faces)
+        bm_sk.to_mesh(sk_obj.data)
+        bm_sk.free()
+        sk_obj.data.update()
+
+        bpy.ops.object.select_all(action="DESELECT")
+        sk_obj.select_set(True)
         bpy.context.view_layer.objects.active = sk_obj
-        bpy.ops.object.modifier_apply(modifier="EdgeSplit")
+        sol = sk_obj.modifiers.new("SillThickness", "SOLIDIFY")
+        sol.thickness = 0.004
+        sol.offset = -1.0  # extrudes inward/downward along -normal, leaving outer skin bit-identical!
+        bpy.ops.object.modifier_apply(modifier=sol.name)
+
+        bm_sk2 = bmesh.new()
+        bm_sk2.from_mesh(sk_obj.data)
+        _ensure_outward_solid(bm_sk2)
+        bm_sk2.to_mesh(sk_obj.data)
+        bm_sk2.free()
+        sk_obj.data.update()
+
+        es_sk = sk_obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es_sk.use_edge_angle = True
+        es_sk.split_angle = math.radians(32.0)
+        es_sk.use_edge_sharp = False
+        bpy.ops.object.modifier_apply(modifier=es_sk.name)
         skirt_parts.append(sk_obj)
 
     # Rear spine turtledeck bridge behind CockpitStructure (Y in [-0.82, -0.70])
@@ -1117,157 +1149,220 @@ def build_d9_propeller_and_spinner(
 # ---------------------------------------------------------------------------
 
 
+def _build_d9_keyhole_loop_2d(sign: float) -> list[tuple[float, float]]:
+    """Return a clean CCW 2D polygon for the Fw 190 D-9 inward-retracting main wheel bay
+    (circular bay at (sign*0.98, 1.32) r=0.335 + leg trough to trunnion (sign*1.985, 1.48)),
+    strictly inside the D-9 wing leading/trailing edges."""
+    cx, cy, rad = sign * 0.98, 1.32, 0.335
+    tx, ty = sign * 1.985, 1.48
+    hw = 0.090
+    dux, duy = tx - cx, ty - cy
+    dist = math.hypot(dux, duy)
+    ux, uy = dux / dist, duy / dist
+    base_ang = math.atan2(uy, ux)
+    d_ang = math.asin(hw / rad)
+
+    pts: list[tuple[float, float]] = []
+    n_arc = 28
+    a_start = base_ang + d_ang
+    a_end = base_ang + math.tau - d_ang
+    for i in range(n_arc + 1):
+        a = a_start + (a_end - a_start) * (i / n_arc)
+        pts.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
+    n_cap = 8
+    for i in range(n_cap + 1):
+        a = base_ang - math.pi * 0.5 + math.pi * (i / n_cap)
+        pts.append((tx + hw * math.cos(a), ty + hw * math.sin(a)))
+    return pts
+
+
+def _ensure_outward_solid(bm: bmesh.types.BMesh) -> None:
+    if not bm.faces:
+        return
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    ctr = sum((v.co for v in bm.verts), Vector((0.0, 0.0, 0.0))) / max(1, len(bm.verts))
+    svol = 0.0
+    for f in bm.faces:
+        vs = [v.co - ctr for v in f.verts]
+        for k in range(1, len(vs) - 1):
+            svol += vs[0].dot(vs[k].cross(vs[k + 1])) / 6.0
+    if svol < 0.0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+
+
 def carve_and_build_d9_wheel_wells(
     wing_obj: bpy.types.Object, mats: dict[str, bpy.types.Material], exterior: bpy.types.Collection
 ) -> list[bpy.types.Object]:
-    """Carve recessed RLM 02 circular wheel bays + leg troughs into the shifted D-9 lower wing."""
+    """Carve smooth recessed RLM 02 keyhole main wheel bays into the shifted D-9 lower wing
+    via exact boolean cutting and construct flush liners, rims, ribs, jacks, and hydraulic lines."""
     wing_obj.data.calc_loop_triangles()
     w_verts = [wing_obj.matrix_world @ v.co for v in wing_obj.data.vertices]
     w_tris = [tuple(t.vertices) for t in wing_obj.data.loop_triangles]
     bvh = BVHTree.FromPolygons(w_verts, w_tris, all_triangles=True)
 
     well_parts: list[bpy.types.Object] = []
-    bm = bmesh.new()
-    bm.from_mesh(wing_obj.data)
-    bm.faces.ensure_lookup_table()
+    cut_marker_mat = bpy.data.materials.new("__D9WellCutMarker")
+    wing_obj.data.materials.append(cut_marker_mat)
+    cut_mat_idx = list(wing_obj.data.materials).index(cut_marker_mat)
 
-    cy_bay = 1.44  # strictly aft of wing leading edge (~1.85 m at |X|=0.98)
-
-    def _in_well_footprint(x: float, y: float, pad: float = 0.0) -> bool:
-        ax = abs(x)
-        if math.hypot(ax - 0.98, y - cy_bay) < (0.345 + pad):
-            return True
-        if (1.22 - pad) < ax < (2.02 + pad):
-            y_mid = cy_bay - 0.04 - 0.07 * (ax - 1.22)
-            if abs(y - y_mid) < (0.100 + pad):
-                return True
-        return False
-
-    sub_edges = set()
-    for f in bm.faces:
-        if f.normal.z >= -0.35:
-            continue
-        ctr = f.calc_center_median()
-        if _in_well_footprint(ctr.x, ctr.y, pad=0.14):
-            for e in f.edges:
-                sub_edges.add(e)
-    if sub_edges:
-        bmesh.ops.subdivide_edges(bm, edges=list(sub_edges), cuts=1, use_grid_fill=True)
-        bmesh.ops.triangulate(bm, faces=bm.faces)
-    bm.faces.ensure_lookup_table()
-
-    del_faces = [
-        f for f in bm.faces
-        if f.normal.z < -0.35 and _in_well_footprint(f.calc_center_median().x, f.calc_center_median().y, pad=-0.005)
-    ]
-    if del_faces:
-        bmesh.ops.delete(bm, geom=del_faces, context="FACES")
-    bm.to_mesh(wing_obj.data)
-    bm.free()
-    wing_obj.data.update()
+    cy_bay = 1.32  # strictly >= 13 cm aft of shifted wing leading edge (~1.795 m at |X|=0.98)
 
     for sign, sfx in ((-1.0, "L"), (1.0, "R")):
-        cx, cy, rad = sign * 0.98, cy_bay, 0.350
-        z_lo_c, z_hi_c = _wing_surface_z(bvh, cx, cy)
-        bay_roof_z = min(z_hi_c - 0.065, z_lo_c + 0.160)
+        loop_2d = _build_d9_keyhole_loop_2d(sign)
+        n_pts = len(loop_2d)
 
-        n_seg = 24
-        liner_verts, liner_faces, roof_verts, lip_verts, lip_faces = [], [], [], [], []
-        for i in range(n_seg):
-            ang = math.tau * i / n_seg
-            px = cx + rad * math.cos(ang)
-            py = cy + rad * math.sin(ang)
+        # 1. Exact closed keyhole boolean cutter cutting ONLY the lower wing skin.
+        cut_bot = [(px, py, -1.25) for px, py in loop_2d]
+        cut_top = []
+        for px, py in loop_2d:
             zlo, zhi = _wing_surface_z(bvh, px, py)
-            z_bot = zlo - 0.002
-            z_top = min(zhi - 0.065, zlo + 0.160)
+            cut_top.append((px, py, 0.5 * (zlo + zhi) - 0.015))
+        c_verts = cut_bot + cut_top
+        c_faces = [
+            (i, (i + 1) % n_pts, n_pts + ((i + 1) % n_pts), n_pts + i)
+            for i in range(n_pts)
+        ] + [tuple(reversed(range(n_pts))), tuple(range(n_pts, 2 * n_pts))]
+        cutter = mesh_object(f"WheelWellCutter_{sfx}", c_verts, c_faces, exterior, cut_marker_mat, smooth=False)
+        bm_c = bmesh.new()
+        bm_c.from_mesh(cutter.data)
+        _ensure_outward_solid(bm_c)
+        bm_c.to_mesh(cutter.data)
+        bm_c.free()
+
+        bpy.ops.object.select_all(action="DESELECT")
+        wing_obj.select_set(True)
+        bpy.context.view_layer.objects.active = wing_obj
+        b_mod = wing_obj.modifiers.new(f"CutD9Well_{sfx}", "BOOLEAN")
+        b_mod.operation = "DIFFERENCE"
+        b_mod.solver = "EXACT"
+        b_mod.object = cutter
+        bpy.ops.object.modifier_apply(modifier=b_mod.name)
+        bpy.data.objects.remove(cutter, do_unlink=True)
+
+        # 2. Recessed RLM 02 wheel well liner + flush rim lip following exact wing contour.
+        cx, cy, rad = sign * 0.98, cy_bay, 0.335
+        liner_verts, liner_faces, rim_verts, rim_faces, roof_ring = [], [], [], [], []
+        rim_w = 0.024
+        for i, (px, py) in enumerate(loop_2d):
+            zlo, zhi = _wing_surface_z(bvh, px, py)
+            z_bot = zlo + 0.001
+            z_top = min(zhi - 0.055, zlo + 0.145)
             liner_verts.append((px, py, z_bot))
             liner_verts.append((px, py, z_top))
-            roof_verts.append((px, py, z_top))
-            px_o = cx + (rad + 0.036) * math.cos(ang)
-            py_o = cy + (rad + 0.036) * math.sin(ang)
+            roof_ring.append((px, py, z_top))
+
+            p_prev = loop_2d[(i - 1) % n_pts]
+            p_next = loop_2d[(i + 1) % n_pts]
+            tx_e, ty_e = p_next[0] - p_prev[0], p_next[1] - p_prev[1]
+            tlen = max(1e-6, math.hypot(tx_e, ty_e))
+            nx_e, ny_e = ty_e / tlen, -tx_e / tlen
+            px_o, py_o = px + nx_e * rim_w, py + ny_e * rim_w
             zlo_o, _ = _wing_surface_z(bvh, px_o, py_o)
-            lip_verts.append((px, py, z_bot - 0.003))
-            lip_verts.append((px_o, py_o, zlo_o - 0.003))
+            rim_verts.append((px, py, zlo - 0.001))
+            rim_verts.append((px_o, py_o, zlo_o - 0.001))
 
-        for i in range(n_seg):
-            ni = (i + 1) % n_seg
-            ang_mid = math.tau * (i + 0.5) / n_seg
-            px_m = cx + rad * math.cos(ang_mid)
-            py_m = cy + rad * math.sin(ang_mid)
-            in_trough_gap = (
-                (sign > 0 and px_m > cx + 0.18 and (cy - 0.16) < py_m < (cy + 0.10))
-                or (sign < 0 and px_m < cx - 0.18 and (cy - 0.16) < py_m < (cy + 0.10))
-            )
-            a0, a1 = 2 * i, 2 * i + 1
-            b0, b1 = 2 * ni, 2 * ni + 1
-            if not in_trough_gap:
-                liner_faces.append((a0, a1, b1, b0))
-                lip_faces.append((a0, b0, b1, a1))
+        for i in range(n_pts):
+            ni = (i + 1) % n_pts
+            liner_faces.append((2 * i, 2 * i + 1, 2 * ni + 1, 2 * ni))
+            rim_faces.append((2 * i, 2 * ni, 2 * ni + 1, 2 * i + 1))
 
-        roof_idx = len(liner_verts)
-        liner_verts.append((cx, cy, bay_roof_z + 0.012))
-        liner_verts.extend(roof_verts)
-        for i in range(n_seg):
-            ni = (i + 1) % n_seg
-            liner_faces.append((roof_idx, roof_idx + 1 + ni, roof_idx + 1 + i))
+        roof_bm = bmesh.new()
+        r_bvs = [roof_bm.verts.new(co) for co in roof_ring]
+        try:
+            rf = roof_bm.faces.new(list(reversed(r_bvs)))
+            bmesh.ops.triangulate(roof_bm, faces=[rf])
+            bmesh.ops.recalc_face_normals(roof_bm, faces=roof_bm.faces)
+            for f in roof_bm.faces:
+                if f.normal.z > 0.0:
+                    f.normal_flip()
+            roof_base = len(liner_verts)
+            for v in roof_bm.verts:
+                liner_verts.append((v.co.x, v.co.y, v.co.z))
+            for f in roof_bm.faces:
+                liner_faces.append(tuple(roof_base + v.index for v in f.verts))
+        finally:
+            roof_bm.free()
 
-        well_parts.append(mesh_object(f"WheelWellLiner_{sfx}", liner_verts, liner_faces, exterior, mats["wheel_well"], smooth=True))
-        well_parts.append(mesh_object(f"WheelWellRim_{sfx}", lip_verts, lip_faces, exterior, mats["wheel_well_rib"], smooth=False))
+        well_parts.append(mesh_object(f"WheelWellLiner_{sfx}", liner_verts, liner_faces, exterior, mats["wheel_well"], smooth=False))
+        well_parts.append(mesh_object(f"WheelWellRim_{sfx}", rim_verts, rim_faces, exterior, mats["wheel_well_rib"], smooth=False))
 
-        t_x0, t_x1 = sign * 1.24, sign * 2.02
-        t_y0_a, t_y0_b = cy_bay - 0.14, cy_bay + 0.07
-        t_y1_a, t_y1_b = cy_bay - 0.20, cy_bay + 0.01
-        corners_2d = [(t_x0, t_y0_a), (t_x1, t_y1_a), (t_x1, t_y1_b), (t_x0, t_y0_b)]
-        if sign < 0:
-            corners_2d = list(reversed(corners_2d))
-        tb_v, tt_v = [], []
-        for px, py in corners_2d:
-            zlo, zhi = _wing_surface_z(bvh, px, py)
-            tb_v.append((px, py, zlo - 0.002))
-            tt_v.append((px, py, min(zhi - 0.068, zlo + 0.130)))
-        t_verts = tb_v + tt_v
-        t_faces = [(7, 6, 5, 4), (0, 4, 5, 1), (2, 6, 7, 3)]
-        t_faces.append((1, 5, 6, 2) if sign > 0 else (3, 7, 4, 0))
-        well_parts.append(mesh_object(f"WheelWellTrough_{sfx}", t_verts, t_faces, exterior, mats["wheel_well"], smooth=False))
-
-        tl_v, tl_f = [], []
-        pad_y, pad_x = 0.038, 0.030
-        t_inner = [(t_x0, t_y0_a), (t_x1, t_y1_a), (t_x1, t_y1_b), (t_x0, t_y0_b)]
-        t_outer = [
-            (t_x0, t_y0_a - pad_y),
-            (t_x1 + sign * pad_x, t_y1_a - pad_y),
-            (t_x1 + sign * pad_x, t_y1_b + pad_y),
-            (t_x0, t_y0_b + pad_y),
-        ]
-        for (ix, iy), (ox, oy) in zip(t_inner, t_outer):
-            zi, _ = _wing_surface_z(bvh, ix, iy)
-            zo, _ = _wing_surface_z(bvh, ox, oy)
-            tl_v.append((ix, iy, zi - 0.004))
-            tl_v.append((ox, oy, zo - 0.004))
-        for ea, eb in ((0, 1), (1, 2), (2, 3)):
-            tl_f.append((2 * ea, 2 * eb, 2 * eb + 1, 2 * ea + 1))
-        well_parts.append(mesh_object(f"WheelWellTroughRim_{sfx}", tl_v, tl_f, exterior, mats["wheel_well_rib"], smooth=False))
-
-        for rx_off in (-0.15, 0.0, 0.15):
+        for rx_off in (-0.14, 0.0, 0.14):
             rx = cx + sign * rx_off
-            half_chord_rib = math.sqrt(max(0.01, (rad - 0.035) ** 2 - rx_off * rx_off))
+            half_chord_rib = math.sqrt(max(0.01, (rad - 0.04) ** 2 - rx_off * rx_off))
             zlo_r, zhi_r = _wing_surface_z(bvh, rx, cy)
-            z_roof = min(zhi_r - 0.070, zlo_r + 0.155)
-            well_parts.append(box(f"WellRib_{sfx}_{rx_off:+.2f}", (rx, cy, z_roof - 0.016),
-                                  (0.012, half_chord_rib * 1.80, 0.028), exterior, mats["wheel_well_rib"]))
+            z_roof = min(zhi_r - 0.060, zlo_r + 0.140)
+            well_parts.append(box(f"WellRib_{sfx}_{rx_off:+.2f}", (rx, cy, z_roof - 0.014),
+                                  (0.012, half_chord_rib * 1.70, 0.024), exterior, mats["wheel_well_rib"]))
 
-        j_a = (sign * 1.32, cy_bay - 0.02, _wing_surface_z(bvh, sign * 1.32, cy_bay - 0.02)[0] + 0.090)
-        j_mid = (sign * 1.66, cy_bay - 0.05, _wing_surface_z(bvh, sign * 1.66, cy_bay - 0.05)[0] + 0.082)
-        j_b = (sign * 1.96, cy_bay - 0.09, _wing_surface_z(bvh, sign * 1.96, cy_bay - 0.09)[0] + 0.068)
-        well_parts.append(cylinder_between(f"RetractJackBody_{sfx}", j_a, j_mid, 0.019, exterior, mats["wheel_well_rib"], vertices=10))
+        j_a = (sign * 1.32, cy_bay + 0.05, _wing_surface_z(bvh, sign * 1.32, cy_bay + 0.05)[0] + 0.085)
+        j_mid = (sign * 1.66, cy_bay + 0.11, _wing_surface_z(bvh, sign * 1.66, cy_bay + 0.11)[0] + 0.078)
+        j_b = (sign * 1.96, cy_bay + 0.16, _wing_surface_z(bvh, sign * 1.96, cy_bay + 0.16)[0] + 0.065)
+        well_parts.append(cylinder_between(f"RetractJackBody_{sfx}", j_a, j_mid, 0.018, exterior, mats["wheel_well_rib"], vertices=10))
         well_parts.append(cylinder_between(f"RetractJackRod_{sfx}", j_mid, j_b, 0.010, exterior, mats["chrome"], vertices=10))
         hyd_pts = [
-            (sign * 0.85, cy_bay - 0.18, _wing_surface_z(bvh, sign * 0.85, cy_bay - 0.18)[0] + 0.090),
-            (sign * 1.25, cy_bay - 0.13, _wing_surface_z(bvh, sign * 1.25, cy_bay - 0.13)[0] + 0.088),
-            (sign * 1.65, cy_bay - 0.16, _wing_surface_z(bvh, sign * 1.65, cy_bay - 0.16)[0] + 0.082),
-            (sign * 1.94, cy_bay - 0.14, _wing_surface_z(bvh, sign * 1.94, cy_bay - 0.14)[0] + 0.075),
+            (sign * 0.85, cy_bay - 0.10, _wing_surface_z(bvh, sign * 0.85, cy_bay - 0.10)[0] + 0.085),
+            (sign * 1.25, cy_bay + 0.00, _wing_surface_z(bvh, sign * 1.25, cy_bay + 0.00)[0] + 0.082),
+            (sign * 1.65, cy_bay + 0.08, _wing_surface_z(bvh, sign * 1.65, cy_bay + 0.08)[0] + 0.078),
+            (sign * 1.94, cy_bay + 0.14, _wing_surface_z(bvh, sign * 1.94, cy_bay + 0.14)[0] + 0.070),
         ]
         well_parts.append(tube_from_points(f"WellHydLine_{sfx}", hyd_pts, 0.005, exterior, mats["hydraulic_brass"], resolution=1))
+
+    # Delete temporary boolean cutter faces, normalize outward winding PER CONNECTED COMPONENT
+    # (so disconnected port/starboard wingtips NEVER flip inside-out!), and apply EdgeSplit.
+    bm = bmesh.new()
+    bm.from_mesh(wing_obj.data)
+    drop = [f for f in bm.faces if f.material_index == cut_mat_idx]
+    if drop:
+        bmesh.ops.delete(bm, geom=drop, context="FACES")
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0002)
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+
+    visited_f = set()
+    for start_f in bm.faces:
+        if start_f.index in visited_f:
+            continue
+        comp_f = []
+        stack = [start_f]
+        visited_f.add(start_f.index)
+        while stack:
+            cur = stack.pop()
+            comp_f.append(cur)
+            for e in cur.edges:
+                for nf in e.link_faces:
+                    if nf.index not in visited_f:
+                        visited_f.add(nf.index)
+                        stack.append(nf)
+        bmesh.ops.recalc_face_normals(bm, faces=comp_f)
+        # Verify outward winding per component using signed volume (for closed wingtips) or +Z upper skin
+        comp_v = list({v for f in comp_f for v in f.verts})
+        ctr = sum((v.co for v in comp_v), Vector((0.0, 0.0, 0.0))) / max(1, len(comp_v))
+        svol = 0.0
+        for f in comp_f:
+            vs = [v.co - ctr for v in f.verts]
+            for k in range(1, len(vs) - 1):
+                svol += vs[0].dot(vs[k].cross(vs[k + 1])) / 6.0
+        top_faces = [f for f in comp_f if f.calc_center_median().z > ctr.z + 0.01]
+        top_nz = sum(f.normal.z for f in top_faces)
+        if (top_faces and top_nz < 0.0) or (not top_faces and svol < 0.0):
+            bmesh.ops.reverse_faces(bm, faces=comp_f)
+    bm.to_mesh(wing_obj.data)
+    bm.free()
+    wing_obj.data.materials.pop(index=cut_mat_idx)
+    bpy.data.materials.remove(cut_marker_mat)
+    wing_obj.data.update()
+
+    bpy.ops.object.select_all(action="DESELECT")
+    wing_obj.select_set(True)
+    bpy.context.view_layer.objects.active = wing_obj
+    es_w = wing_obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+    es_w.use_edge_angle = True
+    es_w.split_angle = math.radians(28.0)
+    es_w.use_edge_sharp = False
+    bpy.ops.object.modifier_apply(modifier=es_w.name)
+    set_part_tag(wing_obj, 1)
 
     return well_parts
 
@@ -1391,28 +1486,121 @@ def build_d9_gear(
         upper_parts.append(tube_from_points(f"BrakeHose_{suffix}", brake_pts, 0.007, exterior, mats["dark"], resolution=1))
         lower_parts.append(cylinder_between(f"BrakeUnion_{suffix}", brake_pts[-2], brake_pts[-1], 0.010, exterior, mats["hydraulic_brass"], vertices=8))
 
-        # Sculpted upper strut fairing door aligned along strut axis + lower wheel cover plate (part_tag=6)
-        d0 = along(0.06) + out_dir * 0.056
-        d1 = along(0.68) + out_dir * 0.056
-        door_verts = [
-            tuple(d0 + aft * 0.14 + out_dir * 0.010), tuple(d0 - aft * 0.16 + out_dir * 0.010),
-            tuple(d1 - aft * 0.11 + out_dir * 0.010), tuple(d1 + aft * 0.10 + out_dir * 0.010),
-            tuple(d0 + aft * 0.14 - out_dir * 0.010), tuple(d0 - aft * 0.16 - out_dir * 0.010),
-            tuple(d1 - aft * 0.11 - out_dir * 0.010), tuple(d1 + aft * 0.10 - out_dir * 0.010),
+        # Sculpted two-piece Fw 190 D-9 articulated main gear doors (part_tag=6, JV 44 Red):
+        # Upper tapered cambered leg fairing + lower curved teardrop wheel cover meeting cleanly
+        # at the oleo gland seal (ZERO bare detached gap and ZERO oleo/scissor clipping!).
+        fwd_dir = (Vector((0.0, 1.0, 0.0)) - axis * Vector((0.0, 1.0, 0.0)).dot(axis)).normalized()
+        up_stations = [
+            (-0.01, 0.140, 0.068),
+            (0.16, 0.132, 0.067),
+            (0.35, 0.120, 0.066),
+            (0.54, 0.106, 0.066),
+            (0.68, 0.096, 0.066),
         ]
-        door_faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
-        door_up = mesh_object(f"GearDoor_{suffix}", door_verts, door_faces, exterior, mats["airframe"], smooth=False)
+        n_u = 6
+        ring_sz = 2 * n_u
+        u_thick = 0.012
+        u_verts = []
+        for t_s, hw_c, off_out in up_stations:
+            c_pt = along(t_s) + out_dir * off_out + fwd_dir * (-0.010)
+            for j in range(n_u):
+                s = -1.0 + 2.0 * j / (n_u - 1)
+                camber = 0.005 * (1.0 - s * s)
+                u_verts.append(tuple(c_pt + fwd_dir * (s * hw_c) + out_dir * (u_thick * 0.5 + camber)))
+            for j in range(n_u - 1, -1, -1):
+                s = -1.0 + 2.0 * j / (n_u - 1)
+                u_verts.append(tuple(c_pt + fwd_dir * (s * hw_c) - out_dir * (u_thick * 0.5)))
+        u_faces = []
+        for k in range(len(up_stations) - 1):
+            b0, b1 = k * ring_sz, (k + 1) * ring_sz
+            for j in range(ring_sz):
+                nj = (j + 1) % ring_sz
+                u_faces.append((b0 + j, b0 + nj, b1 + nj, b1 + j))
+        u_faces.append(tuple(reversed(range(ring_sz))))
+        last_b = (len(up_stations) - 1) * ring_sz
+        u_faces.append(tuple(range(last_b, last_b + ring_sz)))
+        door_up = mesh_object(f"GearDoor_{suffix}", u_verts, u_faces, exterior, mats["airframe"], smooth=True, split_angle_deg=180.0)
+        door_up.modifiers.clear()
+        bm_du = bmesh.new()
+        bm_du.from_mesh(door_up.data)
+        bmesh.ops.triangulate(bm_du, faces=[f for f in bm_du.faces if len(f.verts) > 4])
+        _ensure_outward_solid(bm_du)
+        bm_du.to_mesh(door_up.data)
+        bm_du.free()
+        bpy.ops.object.select_all(action="DESELECT")
+        door_up.select_set(True)
+        bpy.context.view_layer.objects.active = door_up
+        es_du = door_up.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es_du.use_edge_angle = True
+        es_du.split_angle = math.radians(42.0)
+        bpy.ops.object.modifier_apply(modifier=es_du.name)
         set_part_tag(door_up, 6)
         upper_parts.append(door_up)
-        for td in (0.20, 0.48):
+        for td in (0.20, 0.50):
             pa = along(td)
-            pb = pa + out_dir * 0.055
+            pb = pa + out_dir * 0.066 + fwd_dir * (-0.010)
             upper_parts.append(cylinder_between(f"DoorBracket_{suffix}_{td:.2f}", pa, pb, 0.009, exterior, mats["metal_strut"], vertices=8))
 
-        door_lo = box(f"GearDoorLower_{suffix}", (wheel_center.x + sign * 0.15, wheel_center.y - 0.02, wheel_center.z + 0.04),
-                      (0.016, 0.24, 0.28), exterior, mats["airframe"])
+        # Articulated lower wheel-hub cover extending up to overlap upper door bottom cleanly at t=0.64!
+        # Positioned outboard along the leg line (clear of chrome piston and aft torque scissors).
+        lo_stations = [
+            (0.64, 0.088, 0.072),
+            (0.76, 0.115, 0.072),
+            (0.88, 0.175, 0.072),
+            (0.98, 0.230, 0.072),
+        ]
+        neck_pt = along(0.64) + out_dir * 0.074
+        p_hub_out = p_bot + out_dir * 0.074
+        # Build smooth closed D-shaped/teardrop lower door in plane parallel to leg outboard face
+        x_lo_mid = 0.5 * (neck_pt.x + p_hub_out.x)
+        # Follow leg cant in X from neck_pt.x down to p_hub_out.x as a function of Z
+        def _lo_x(pz: float) -> float:
+            frac = max(0.0, min(1.25, (neck_pt.z - pz) / max(0.05, neck_pt.z - p_hub_out.z)))
+            return neck_pt.x + (p_hub_out.x - neck_pt.x) * frac
+
+        z_top_lo = neck_pt.z + 0.020
+        y_top_aft = neck_pt.y - 0.095
+        y_top_fwd = neck_pt.y + 0.085
+        yc_lo, zc_lo = wheel_center.y, wheel_center.z
+        r_cov = 0.255  # bottom at -1.83 - 0.255 = -2.085 m (8.5 cm above -2.170 m runway!)
+        prof_yz: list[tuple[float, float]] = [(y_top_fwd, z_top_lo), (y_top_aft, z_top_lo)]
+        n_arc_lo = 18
+        a_start = math.atan2((z_top_lo - 0.24) - zc_lo, (y_top_aft - 0.06) - yc_lo)
+        a_end = math.atan2((z_top_lo - 0.24) - zc_lo, (y_top_fwd + 0.06) - yc_lo)
+        if a_end > a_start:
+            a_end -= math.tau
+        for i in range(n_arc_lo + 1):
+            a = a_start + (a_end - a_start) * (i / n_arc_lo)
+            prof_yz.append((yc_lo + r_cov * math.cos(a), zc_lo + r_cov * math.sin(a)))
+        n_pl = len(prof_yz)
+        half_tl = 0.006
+        lo_verts = [(_lo_x(pz) - sign * half_tl, py, pz) for py, pz in prof_yz] + [
+            (_lo_x(pz) + sign * half_tl, py, pz) for py, pz in prof_yz
+        ]
+        lo_faces = [
+            (i, (i + 1) % n_pl, n_pl + ((i + 1) % n_pl), n_pl + i)
+            for i in range(n_pl)
+        ] + [tuple(reversed(range(n_pl))), tuple(range(n_pl, 2 * n_pl))]
+        door_lo = mesh_object(f"GearDoorLower_{suffix}", lo_verts, lo_faces, exterior, mats["airframe"], smooth=True, split_angle_deg=180.0)
+        door_lo.modifiers.clear()
+        bm_dl = bmesh.new()
+        bm_dl.from_mesh(door_lo.data)
+        bmesh.ops.triangulate(bm_dl, faces=[f for f in bm_dl.faces if len(f.verts) > 4])
+        _ensure_outward_solid(bm_dl)
+        bm_dl.to_mesh(door_lo.data)
+        bm_dl.free()
+        bpy.ops.object.select_all(action="DESELECT")
+        door_lo.select_set(True)
+        bpy.context.view_layer.objects.active = door_lo
+        es_dl = door_lo.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es_dl.use_edge_angle = True
+        es_dl.split_angle = math.radians(42.0)
+        bpy.ops.object.modifier_apply(modifier=es_dl.name)
         set_part_tag(door_lo, 6)
         lower_parts.append(door_lo)
+        lower_parts.append(cylinder_between(
+            f"DoorLowerBracket_{suffix}", p_bot, p_hub_out, 0.010, exterior, mats["metal_strut"], vertices=8
+        ))
 
         assembly = join_meshes(f"GearAssembly{suffix}", upper_parts, exterior)
         repivot_and_parent(assembly, pivot, gear_empty)
@@ -1774,7 +1962,7 @@ def main() -> None:
     # --- Wing, Fillets, & Carved RLM 02 Wheel Wells ---
     wing_obj = fw8.make_mesh_from_islands(
         "Wing", shift_islands(air_grp["wings"], dy=BASE_DY, sx=wing_sx),
-        exterior, mats["airframe"], decimate_ratio=0.145, split_angle_deg=28.0,
+        exterior, mats["airframe"], decimate_ratio=0.145, split_angle_deg=180.0,
     )
     # Trim any center-wing faces inside cockpit_geometry.toml intrusion box [-0.36,-0.67,-0.02]..[0.36,0.70,0.90]
     bm_w = bmesh.new()
