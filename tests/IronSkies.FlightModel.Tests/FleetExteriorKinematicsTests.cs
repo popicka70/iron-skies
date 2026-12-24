@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using IronSkies.FlightModel.Aircraft;
 using IronSkies.Game;
 
 namespace IronSkies.FlightModel.Tests;
@@ -293,7 +294,7 @@ public class FleetExteriorKinematicsTests
             "bf109-f2", "bf109-g6", "bf109-k4", "me262-a1a", "fw190-a8", "fw190-d9", "mosquito-fb6",
             "b17g", "b24j", "b25j", "b26b", "a20g", "ar234-b2", "bf110-g4",
             "c47", "halifax-b3", "he111-h16", "ju52-3m", "ju88-a4", "lancaster-b1",
-            "p38j", "p47b", "p47d-25", "wellington-bx", "ho229-v3", "me163-b1a",
+            "p38j", "p47b", "wellington-bx", "ho229-v3", "me163-b1a",
         ];
 
         foreach (string id in neverSlide)
@@ -309,7 +310,7 @@ public class FleetExteriorKinematicsTests
             Assert.Equal(0.0f, state.OpenFraction);
         }
 
-        string[] verifiedSliding = ["hurricane-mk2b", "p51d-25", "spitfire-mk2a", "spitfire-mk14", "tempest-v", "typhoon-1b"];
+        string[] verifiedSliding = ["hurricane-mk2b", "p47d-25", "p51d-25", "spitfire-mk2a", "spitfire-mk14", "tempest-v", "typhoon-1b"];
         foreach (string id in verifiedSliding)
         {
             var profile = FleetExteriorKinematicsModel.ResolveProfile(id);
@@ -561,5 +562,121 @@ public class FleetExteriorKinematicsTests
         long allocated = AllocationProbe.MinAllocatedBytes(RunPass);
         Assert.Equal(0L, allocated);
         Assert.True(float.IsFinite(sink));
+    }
+
+    [Fact]
+    public void P47bWheelSpinCentersAreZeroLocalAndP47dAileronHingeIsCalibratedAndSymmetric()
+    {
+        // P-47B GearWheelL/R/Tail meshes are repivoted at local [0, 0, 0] under wheel-center
+        // empties; world-coordinate LocalCenter offsets would make wheels orbit metres off-axle.
+        var p47b = FleetExteriorKinematicsModel.ResolveProfile("p47b");
+        Assert.True(p47b.MainWheelLeft.Enabled);
+        Assert.True(p47b.MainWheelRight.Enabled);
+        Assert.True(p47b.ThirdWheel.Enabled);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p47b.MainWheelLeft.LocalCenter);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p47b.MainWheelRight.LocalCenter);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, p47b.ThirdWheel.LocalCenter);
+        Assert.Equal(0.425f, p47b.MainWheelLeft.RadiusM, precision: 3);
+        Assert.Equal(0.425f, p47b.MainWheelRight.RadiusM, precision: 3);
+        Assert.Equal(0.172f, p47b.ThirdWheel.RadiusM, precision: 3);
+
+        // Zero local pivot means zero translation compensation when rolling.
+        var compMain = FleetExteriorKinematicsModel.ComputePivotCompensationLocal(
+            p47b.MainWheelLeft.LocalCenter, p47b.MainWheelLeft.AxleAxis, -1.25f);
+        var compTail = FleetExteriorKinematicsModel.ComputePivotCompensationLocal(
+            p47b.ThirdWheel.LocalCenter, p47b.ThirdWheel.AxleAxis, -2.50f);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, compMain);
+        Assert.Equal(FleetExteriorKinematicsModel.Vec3F.Zero, compTail);
+
+        // P-47D-25 aileron hinge matches calibrated swept axis (no 2.41 deg skew) and mirrors L->R cleanly.
+        var p47d = FleetExteriorKinematicsModel.ResolveProfile("p47d-25");
+        Assert.InRange(p47d.AileronLeft.Axis.X, 0.945f, 0.955f);
+        Assert.InRange(p47d.AileronLeft.Axis.Y, -0.105f, -0.092f);
+        Assert.InRange(p47d.AileronLeft.Axis.Z, 0.290f, 0.305f);
+        Assert.Equal(p47d.AileronLeft.Axis.X, p47d.AileronRight.Axis.X, precision: 5);
+        Assert.Equal(-p47d.AileronLeft.Axis.Y, p47d.AileronRight.Axis.Y, precision: 5);
+        Assert.Equal(-p47d.AileronLeft.Axis.Z, p47d.AileronRight.Axis.Z, precision: 5);
+        Assert.Equal(-p47d.AileronLeft.Pivot.X, p47d.AileronRight.Pivot.X, precision: 5);
+        Assert.Equal(p47d.AileronLeft.Pivot.Y, p47d.AileronRight.Pivot.Y, precision: 5);
+        Assert.Equal(p47d.AileronLeft.Pivot.Z, p47d.AileronRight.Pivot.Z, precision: 5);
+        Assert.Equal(0.50f, p47d.SlidingCanopyTravelM, precision: 3);
+    }
+
+    [Fact]
+    public void FixedGearLegsNeverHideOnGearUpAndDetachedLegsAlwaysHide()
+    {
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        AircraftDefinition ju52 = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, "ju52-3m"));
+        AircraftDefinition c47 = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, "c47"));
+        AircraftDefinition p51 = AircraftLoader.LoadFromDirectory(Path.Combine(aircraftRoot, "p51d-25"));
+
+        var ju52Mask = GalleryShowcaseModel.ResolveGearRetractableMask(ju52);
+        Assert.False(ju52Mask.MainLeft);
+        Assert.False(ju52Mask.MainRight);
+        Assert.False(ju52Mask.Third);
+        Assert.False(ju52Mask.AnyRetractable);
+
+        // Even when Gallery Gear-Up (G) commands gearPosition = 0.0, all 3 Ju 52 legs stay extended & visible.
+        foreach (bool ret in new[] { ju52Mask.MainLeft, ju52Mask.MainRight, ju52Mask.Third })
+        {
+            var gearUp = FleetExteriorKinematicsModel.ResolveGearLegVisualState(0.0, detached: false, retractable: ret);
+            Assert.True(gearUp.Visible);
+            Assert.Equal(1.0f, gearUp.Extension, precision: 5);
+            Assert.Equal(1.0f, gearUp.ScaleY, precision: 5);
+
+            // Battle-damage detachment still hides a fixed leg.
+            var detached = FleetExteriorKinematicsModel.ResolveGearLegVisualState(1.0, detached: true, retractable: ret);
+            Assert.False(detached.Visible);
+        }
+
+        // C-47 main gear retracts while its fixed castoring tailwheel stays extended.
+        var c47Mask = GalleryShowcaseModel.ResolveGearRetractableMask(c47);
+        Assert.True(c47Mask.MainLeft);
+        Assert.True(c47Mask.MainRight);
+        Assert.False(c47Mask.Third);
+        Assert.False(FleetExteriorKinematicsModel.ResolveGearLegVisualState(0.0, false, c47Mask.MainLeft).Visible);
+        var c47TailUp = FleetExteriorKinematicsModel.ResolveGearLegVisualState(0.0, false, c47Mask.Third);
+        Assert.True(c47TailUp.Visible);
+        Assert.Equal(1.0f, c47TailUp.ScaleY, precision: 5);
+
+        // Retractable fighter (P-51D-25) retracts all 3 legs cleanly.
+        var p51Mask = GalleryShowcaseModel.ResolveGearRetractableMask(p51);
+        Assert.True(p51Mask.MainLeft && p51Mask.MainRight && p51Mask.Third);
+        Assert.False(FleetExteriorKinematicsModel.ResolveGearLegVisualState(0.0, false, p51Mask.MainLeft).Visible);
+        Assert.True(FleetExteriorKinematicsModel.ResolveGearLegVisualState(1.0, false, p51Mask.MainLeft).Visible);
+    }
+
+    [Fact]
+    public void DamageDecalsCoversAll33AircraftWithDedicatedP51dAnchorsAndWellingtonBombBayUsesSplitFuselage()
+    {
+        string aircraftRoot = Path.Combine(AppContext.BaseDirectory, "aircraft");
+        AircraftCatalogEntry[] catalog = AircraftCatalog.LoadFromDirectory(aircraftRoot);
+        Assert.Equal(33, catalog.Length);
+
+        string decalsPath = Path.Combine(RepoRoot(), "game", "scripts", "DamageDecals.cs");
+        string decalsSrc = File.ReadAllText(decalsPath);
+        Assert.Contains("\"p51d-25\" => P51dAnchors()", decalsSrc);
+        Assert.Contains("private static Anchor[] P51dAnchors()", decalsSrc);
+
+        foreach (AircraftCatalogEntry entry in catalog)
+        {
+            if (string.Equals(entry.Id, "spitfire-mk9", StringComparison.Ordinal))
+            {
+                continue; // Uses default SpitfireAnchors()
+            }
+
+            Assert.Contains($"\"{entry.Id}\" =>", decalsSrc);
+        }
+
+        // Verify Wellington bomb-bay runtime wiring scans and cuts FuselageCenter/FuselageRear.
+        string bombBayPath = Path.Combine(RepoRoot(), "game", "scripts", "AircraftVisual.BombBay.cs");
+        string bombBaySrc = File.ReadAllText(bombBayPath);
+        Assert.Contains("\"FuselageCenter\"", bombBaySrc);
+        Assert.Contains("\"FuselageRear\"", bombBaySrc);
+
+        string bombBayVisualPath = Path.Combine(RepoRoot(), "game", "scripts", "BombBayVisual.cs");
+        string bombBayVisualSrc = File.ReadAllText(bombBayVisualPath);
+        Assert.Contains("[\"wellington-bx\"] = new(", bombBayVisualSrc);
+        Assert.Contains("BottomY: -1.76f", bombBayVisualSrc);
     }
 }

@@ -128,6 +128,7 @@ public sealed class GalleryShowcaseTests
         _ = GalleryShowcaseModel.EvaluateDemoState(1.25, false);
         _ = GalleryShowcaseModel.EvaluateDemoState(1.25, true);
         _ = GalleryShowcaseModel.ComputeGearRetractLiftMeters(0.5);
+        _ = GalleryShowcaseModel.ComputeGroundedBaseY(-2.0f);
         _ = GalleryShowcaseModel.ClampCockpitLookDegrees(30.0f, 15.0f);
         _ = GalleryShowcaseModel.ClampCockpitFovDegrees(68.0f);
 
@@ -140,9 +141,10 @@ public sealed class GalleryShowcaseTests
                 GalleryDemoState piston = GalleryShowcaseModel.EvaluateDemoState(t, isJet: false);
                 GalleryDemoState jet = GalleryShowcaseModel.EvaluateDemoState(t, isJet: true);
                 float lift = GalleryShowcaseModel.ComputeGearRetractLiftMeters(i / 200.0);
+                float baseY = GalleryShowcaseModel.ComputeGroundedBaseY(-1.5f - i * 0.005f);
                 (float y, float p) = GalleryShowcaseModel.ClampCockpitLookDegrees(i - 100.0f, i * 0.25f);
                 float fov = GalleryShowcaseModel.ClampCockpitFovDegrees(50.0f + i * 0.1f);
-                sink += piston.Rpm + jet.Rpm + lift + y + p + fov;
+                sink += piston.Rpm + jet.Rpm + lift + baseY + y + p + fov;
             }
         });
 
@@ -169,6 +171,12 @@ public sealed class GalleryShowcaseTests
         Assert.Equal(35.0f, GalleryShowcaseModel.ClampCockpitFovDegrees(10.0f));
         Assert.Equal(95.0f, GalleryShowcaseModel.ClampCockpitFovDegrees(150.0f));
         Assert.Equal(72.0f, GalleryShowcaseModel.ClampCockpitFovDegrees(float.NaN));
+
+        // Pad-top grounding seats the lowest visible LOD0 vertex flush on the +0.12 m concrete pad.
+        Assert.Equal(0.12f, GalleryShowcaseModel.PadTopElevationMeters, 5);
+        Assert.Equal(3.02f, GalleryShowcaseModel.ComputeGroundedBaseY(-2.90f), 4);
+        Assert.Equal(1.958f, GalleryShowcaseModel.ComputeGroundedBaseY(-1.838f), 4);
+        Assert.Equal(0.12f, GalleryShowcaseModel.ComputeGroundedBaseY(float.NaN), 5);
     }
 
     [Fact]
