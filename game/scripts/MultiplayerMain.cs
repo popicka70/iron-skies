@@ -462,14 +462,15 @@ public sealed partial class MultiplayerMain : Node3D
                     library = new WeatherLibrary(new[] { WeatherPresetLoader.CreateFallbackCalmPreset() });
                 }
 
-                persistence.ResolveWeather(library, ReadOption, out weather, out weatherSeed);
+                persistence.ResolveWeather(library, ReadOption, ServerPlace(), out weather, out weatherSeed);
                 persistence.ResolveTimeOfDay(cliTimeOfDay, cliDayOfYear, out serverTimeOfDay, out serverDayOfYear);
             }
             else
             {
-                weather = LoadWeatherPreset();
+                weather = LoadWeatherPreset(out weatherSeed);
             }
 
+            serverDayOfYear = cliDayOfYear ?? WeatherSituations.DayFor(weather) ?? serverDayOfYear;
             _server = new NetworkServer
             {
                 GlobeGroundFactory = groundFactory,

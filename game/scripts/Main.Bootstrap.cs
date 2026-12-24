@@ -392,7 +392,8 @@ public partial class Main : Node3D
             _hasScenarioOverride = false;
         }
 
-        if (_scriptedMission is not null && ReadUserOption("--weather") is null)
+        if (_scriptedMission is not null && ReadUserOption("--weather") is null
+            && ReadUserOption("--weather-situation") is null)
         {
             LaunchConfig.Weather = _scriptedMission.Weather;
         }
@@ -754,6 +755,13 @@ public partial class Main : Node3D
             ForceDisableVolumetricFog = _diagNoVolFog,
             DamHydrology = _damHydrologyRenderer,
             DetonationFx = _detonationFx,
+            WeatherReported = near =>
+            {
+                if (!_sim.AirframeDamage.IsEquipmentFailed(EquipmentFailureFlags.Radio))
+                {
+                    ShowHeadTrackStatus(RadioCommsService.EmitWeather(_tick * PhysicsDt, in near), 8.0);
+                }
+            },
         };
         _viewRange = new ViewRangeController(
             _environment, _camera, _terrain,

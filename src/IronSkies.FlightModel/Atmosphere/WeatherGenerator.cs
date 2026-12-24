@@ -28,10 +28,14 @@ public readonly record struct WeatherRequest(double LatDeg, double LonDeg, int D
 }
 
 /// <summary>
-/// The choice of a generated weather as text, for example <c>situation:squall-line:seed=42:constant</c>.
-/// It stands wherever the name of a preset may stand.
+/// The choice of a generated weather as text, for example
+/// <c>situation:squall-line:seed=42:month=6:constant</c>. It stands wherever the name of a preset may stand.
 /// </summary>
-public readonly record struct WeatherCode(string Situation, ulong Seed, bool Constant)
+/// <param name="Situation">Id of a situation, or <see cref="Typical"/>.</param>
+/// <param name="Seed">Another seed gives another weather of the same kind.</param>
+/// <param name="Constant">True for weather that stays as it is at the start.</param>
+/// <param name="Month">1 to 12, or 0 for the month of the flight.</param>
+public readonly record struct WeatherCode(string Situation, ulong Seed, bool Constant = false, int Month = 0)
 {
     public const string Prefix = "situation:";
 
@@ -51,11 +55,19 @@ public readonly record struct WeatherCode(string Situation, ulong Seed, bool Con
         string[] parts = text!.Split(':');
         ulong seed = 1;
         bool constant = false;
+        int month = 0;
         for (int i = 2; i < parts.Length; i++)
         {
             if (parts[i] == "constant")
             {
                 constant = true;
+            }
+            else if (parts[i].StartsWith("month=", StringComparison.Ordinal))
+            {
+                if (!int.TryParse(parts[i].AsSpan(6), NumberStyles.None, CultureInfo.InvariantCulture, out month) || month > 12)
+                {
+                    return false;
+                }
             }
             else if (!parts[i].StartsWith("seed=", StringComparison.Ordinal)
                 || !ulong.TryParse(parts[i].AsSpan(5), NumberStyles.None, CultureInfo.InvariantCulture, out seed))
@@ -64,12 +76,13 @@ public readonly record struct WeatherCode(string Situation, ulong Seed, bool Con
             }
         }
 
-        code = new WeatherCode(parts[1].Length == 0 ? Typical : parts[1], seed, constant);
+        code = new WeatherCode(parts[1].Length == 0 ? Typical : parts[1], seed, constant, month);
         return true;
     }
 
     public override string ToString() =>
-        FormattableString.Invariant($"{Prefix}{Situation}:seed={Seed}") + (Constant ? ":constant" : "");
+        FormattableString.Invariant($"{Prefix}{Situation}:seed={Seed}")
+        + (Month > 0 ? FormattableString.Invariant($":month={Month}") : "") + (Constant ? ":constant" : "");
 }
 
 /// <summary>
@@ -197,8 +210,13 @@ public sealed class WeatherGenerator
     /// Makes the weather, ready to use on both sides of the network. Throws <see cref="ArgumentException"/>
     /// with a readable reason for an unknown situation or one that is impossible at the place and month.
     /// </summary>
-    public WeatherPreset Generate(WeatherCode code, in WeatherRequest request)
+    public WeatherPreset Generate(WeatherCode code, WeatherRequest request)
     {
+        if (code.Month > 0 && code.Month != request.Month)
+        {
+            request = request with { DayOfYear = WeatherRequest.MiddleOf(code.Month) };
+        }
+
         int month = request.Month;
         ClimateNormal normal = _climate.At(request.LatDeg, request.LonDeg, month);
         WeatherSituation situation = Choose(code, in normal, month);
@@ -209,7 +227,7 @@ public sealed class WeatherGenerator
                 $"The situation '{situation.Id}' needs a freezing level between {situation.FreezingLevelM.Min:F0} and {situation.FreezingLevelM.Max:F0} m, which this place does not have in month {month}."));
         }
 
-        var name = new WeatherCode(situation.Id, code.Seed, code.Constant).ToString();
+        var name = (code with { Situation = situation.Id, Month = month }).ToString();
         double warmerC = warmer.At(draw["temperature"]);
         var states = new WeatherPreset[situation.Steps.Length];
         for (int i = 0; i < states.Length; i++)

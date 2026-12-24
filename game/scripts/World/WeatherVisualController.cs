@@ -114,11 +114,16 @@ internal sealed class WeatherVisualController
         _longitudeDeg = longitudeDeg;
     }
 
+    private readonly WeatherWatch _watch = new();
+
     public bool ForceDisableVolumetricFog { get; set; }
     internal DamReservoirAndFloodRenderer? DamHydrology { get; set; }
     public AircraftVisibilityFx? AircraftVisibility { get; set; }
     public DetonationFxSystem? DetonationFx { get; set; }
     public WeatherSample? LatestSample => _latestSample;
+
+    /// <summary>The weather around the pilot has changed clearly since the start or the last report.</summary>
+    public Action<WeatherSample>? WeatherReported { get; set; }
 
     /// <summary>Air near the ground at the observer for weather that varies; for windsocks.</summary>
     internal static WeatherSample? NearSurface { get; private set; }
@@ -221,6 +226,11 @@ internal sealed class WeatherVisualController
             ? preset.SampleAt(
                 sample.LatitudeDeg, sample.LongitudeDeg, groundM + WeatherPreset.ReferenceHeightM, simTimeSec, groundM)
             : null;
+        if (!force && NearSurface is { } near && _watch.Check(in near, simTimeSec))
+        {
+            WeatherReported?.Invoke(near);
+        }
+
 
         WeatherVisualParams visual = WeatherVisualParams.Compute(
             in sample, sessionSeed, simTimeSec);

@@ -316,6 +316,71 @@ public sealed class WeatherGeneratorTests
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    [Fact]
+    public void TheMonthInACodeDecides()
+    {
+        Assert.True(WeatherCode.TryParse("situation:steady-snowfall:seed=5:month=1", out WeatherCode code));
+        Assert.Equal(new WeatherCode("steady-snowfall", 5, false, 1), code);
+        WeatherPreset p = Generator.Generate(code, new WeatherRequest(52.5, 13.4, 200, 9.0));
+        Assert.Equal(1, p.Month);
+        Assert.EndsWith("seed=5:month=1", p.Name);
+        Assert.False(WeatherCode.TryParse("situation:steady-snowfall:month=13", out _));
+    }
+
+    [Fact]
+    public void TheNameOfAWeatherMakesItAgain()
+    {
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            WeatherPreset first = Generator.Generate(new WeatherCode(WeatherCode.Typical, seed), Normandy);
+            Assert.True(WeatherCode.TryParse(first.Name, out WeatherCode code));
+            WeatherPreset again = Generator.Generate(code, Normandy);
+            Assert.Equal(first.Name, again.Name);
+            Assert.Equal(first.SampleAt(49.0, 0.0, 300.0, 4_000.0), again.SampleAt(49.0, 0.0, 300.0, 4_000.0));
+        }
+    }
+
+    [Theory]
+    [InlineData("squall-line", 6, WeatherTrend.StormsComing)]
+    [InlineData("clear-dry", 6, WeatherTrend.Steady)]
+    [InlineData("valley-fog", 9, WeatherTrend.FogClearing)]
+    public void TheOutlookNamesWhatComesNext(string id, int month, WeatherTrend expected)
+    {
+        int hits = 0;
+        for (ulong seed = 1; seed <= 10; seed++)
+        {
+            var at = new WeatherRequest(48.1, 11.6, WeatherRequest.MiddleOf(month), id == "valley-fog" ? 7.0 : 10.0);
+            WeatherPreset p = Generator.Generate(new WeatherCode(id, seed), at);
+            WeatherOutlook outlook = WeatherOutlook.Of(p, at.LatDeg, at.LonDeg);
+            Assert.True(outlook.CloudTopM is null || outlook.CloudTopM > outlook.CloudBaseM);
+            hits += outlook.Trend == expected ? 1 : 0;
+        }
+
+        Assert.True(hits >= 7, $"{id}: {expected} in {hits} of 10");
+    }
+
+    [Fact]
+    public void TheRadioReportsAFrontButNotSteadyWeather()
+    {
+        Assert.Equal(0, Reports("clear-dry", constant: false));
+        Assert.Equal(0, Reports("squall-line", constant: true));
+        Assert.InRange(Reports("squall-line", constant: false), 1, 8);
+    }
+
+    private static int Reports(string id, bool constant)
+    {
+        WeatherPreset p = Generator.Generate(new WeatherCode(id, 4, constant), Normandy);
+        var watch = new WeatherWatch();
+        int reports = 0;
+        for (double t = 0.0; t < 3.0 * 3_600.0; t += 5.0)
+        {
+            WeatherSample near = p.SampleAt(Normandy.LatDeg, Normandy.LonDeg, WeatherPreset.ReferenceHeightM, t);
+            reports += watch.Check(in near, t) ? 1 : 0;
+        }
+
+        return reports;
+    }
+
     private static void FlatMap(double eastM, double northM, out double latDeg, out double lonDeg) =>
         (latDeg, lonDeg) = (49.27 + northM / 111_195.0, -0.36 + eastM / 72_500.0);
 }

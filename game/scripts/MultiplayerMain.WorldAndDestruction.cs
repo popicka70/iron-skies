@@ -356,6 +356,7 @@ public sealed partial class MultiplayerMain : Node3D
             DamHydrology = _damHydrologyRenderer,
             AircraftVisibility = _aircraftVisibility,
             DetonationFx = _detonationFx,
+            WeatherReported = near => ShowHeadTrackStatus(RadioCommsService.EmitWeather(WeatherTimeSec, in near), 8.0),
         };
 
         _viewRange = new ViewRangeController(
@@ -474,8 +475,14 @@ public sealed partial class MultiplayerMain : Node3D
     /// override the surface wind/turbulence. The client never calls this — it takes the
     /// preset from the server's <see cref="NetProtocol.TypeWeather"/> message.
     /// </summary>
-    private WeatherPreset LoadWeatherPreset()
+    private WeatherPreset LoadWeatherPreset(out ulong weatherSeed)
     {
+        if (WeatherSituations.TryMake(ReadOption, ServerPlace(), out WeatherPreset made, out weatherSeed))
+        {
+            return WeatherPresetDiscovery.ApplyCliOverrides(made, ReadOption);
+        }
+
+        weatherSeed = WeatherSeed.DefaultSessionSeed;
         WeatherLibrary library;
         try
         {
@@ -503,6 +510,13 @@ public sealed partial class MultiplayerMain : Node3D
             + $"visibility={visibility}"
             + (resolved.Regions.Count > 0 ? $" regions={resolved.Regions.Count}" : ""));
         return resolved;
+    }
+
+    /// <summary>Middle of the map that this server plays on.</summary>
+    private (double LatDeg, double LonDeg) ServerPlace()
+    {
+        WeatherPresetDiscovery.LocalToGeodetic(_map.Meta.Origin, 0.0, 0.0, out double latDeg, out double lonDeg);
+        return (latDeg, lonDeg);
     }
 
     /// <summary>

@@ -142,7 +142,7 @@ public sealed partial class MultiplayerMain : Node3D
             Port = _port,
             PublicHost = string.IsNullOrWhiteSpace(publicHost) ? null : publicHost.Trim(),
             Theatre = theatreId,
-            WeatherPreset = weather.Name,
+            WeatherPreset = WeatherSituations.ShortName(weather.Name),
             MaxPlayers = NetworkServer.MaxPlayers,
             HasPassword = !string.IsNullOrEmpty(password),
             InitialWhitelist = accessControl.WhitelistEnabled,

@@ -353,7 +353,8 @@ public sealed partial class Launcher : Control
         }
 
         _selectedWeatherMonth = WeatherPresetHelper.ClampMonthSetting(GameSettings.WeatherMonth);
-        string initialWeather = ReadOption("--weather") ?? LaunchConfig.Weather;
+        string initialWeather = ReadOption("--weather")
+            ?? (LaunchConfig.WeatherChosen ? LaunchConfig.Weather : WithSeed(WeatherCode.Prefix + WeatherCode.Typical));
         if (!string.IsNullOrWhiteSpace(initialWeather))
         {
             _selectedWeather = initialWeather;
@@ -614,7 +615,7 @@ public sealed partial class Launcher : Control
                 return;
             }
 
-            _selectedHostWeather = _hostWeatherOption.GetItemMetadata((int)index).AsString();
+            _selectedHostWeather = WithSeed(_hostWeatherOption.GetItemMetadata((int)index).AsString());
             UpdateWeatherOptionTooltip(_hostWeatherOption, _selectedHostWeather);
             RefreshHostWeatherMapPreview();
         };

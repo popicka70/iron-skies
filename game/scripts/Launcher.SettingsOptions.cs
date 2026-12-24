@@ -507,6 +507,7 @@ public sealed partial class Launcher : Control
             if (_singleTheatreLabel is not null) _singleTheatreLabel.Text = LocalizationService.Tr("settings.theatre");
             if (_singleMonthLabel is not null) _singleMonthLabel.Text = LocalizationService.Tr("single.weather_month");
             if (_singleWeatherLabel is not null) _singleWeatherLabel.Text = LocalizationService.Tr("single.weather");
+            LocalizeSituationControls();
             if (_singleWeatherMapHeader is not null) _singleWeatherMapHeader.Text = LocalizationService.Tr("weather.map.header");
             if (_hostWeatherMapHeader is not null) _hostWeatherMapHeader.Text = LocalizationService.Tr("weather.map.host_header");
             if (_hostWeatherMapButton is not null) _hostWeatherMapButton.Text = LocalizationService.Tr("weather.map.toggle_button");

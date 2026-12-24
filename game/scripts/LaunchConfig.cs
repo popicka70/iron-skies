@@ -20,6 +20,12 @@ public static class LaunchConfig
     public static string CurrentLoadout =>
         Loadout.Length == 0 ? GameSettings.PlayerLoadout ?? "" : Loadout;
     public static string Weather { get; set; } = "calm";
+
+    /// <summary>
+    /// True after the player started a flight from the launcher. Until then the launcher offers the
+    /// typical weather of the month and not the calm air that is the default without a launcher.
+    /// </summary>
+    public static bool WeatherChosen { get; set; }
     public static string Theatre { get; set; } = "";
     public static string CurrentTheatre =>
         string.IsNullOrEmpty(Theatre) ? GameSettings.Theatre : Theatre;
