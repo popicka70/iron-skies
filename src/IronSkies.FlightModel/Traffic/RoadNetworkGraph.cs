@@ -331,18 +331,25 @@ public sealed class RoadNetworkGraph
             + edgeCount * EdgeRecordSize
             + vertexCount * VertexRecordSize);
 
-        byte[] payload;
+        ReadOnlySpan<byte> payload;
         if ((flags & FlagZlibCompressed) != 0)
         {
             using var input = new MemoryStream(data.Slice(HeaderSize).ToArray());
             using var z = new ZLibStream(input, CompressionMode.Decompress);
-            using var ms = new MemoryStream(expectedPayloadSize);
-            z.CopyTo(ms);
-            payload = ms.ToArray();
+            // Straight into one buffer of the final size: a theatre has dozens of these files.
+            var unpacked = new byte[expectedPayloadSize];
+            int read = z.ReadAtLeast(unpacked, unpacked.Length, throwOnEndOfStream: false);
+            if (read == unpacked.Length && z.ReadByte() >= 0)
+            {
+                throw new InvalidDataException(
+                    $"ISRD payload length mismatch: expected {expectedPayloadSize}, got more.");
+            }
+
+            payload = unpacked.AsSpan(0, read);
         }
         else
         {
-            payload = data.Slice(HeaderSize).ToArray();
+            payload = data.Slice(HeaderSize);
         }
 
         if (payload.Length != expectedPayloadSize)
