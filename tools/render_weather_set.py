@@ -23,8 +23,8 @@ CAPTURE = ROOT / "tools" / "capture_showcase_clip.sh"
 FONT = ROOT / "game" / "assets" / "fonts" / "BlackOpsOne-Regular.ttf"
 OVERRIDE = ROOT / "game" / "override.cfg"
 FADE_SEC = 0.8
-ENCODE = ["-c:v", "libsvtav1", "-preset", "6", "-crf", "22", "-pix_fmt", "yuv420p",
-          "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart"]
+VIDEO = ["-c:v", "libsvtav1", "-preset", "6", "-crf", "22", "-pix_fmt", "yuv420p"]
+AUDIO = ["-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart"]
 
 
 @dataclass(frozen=True)
@@ -122,7 +122,7 @@ def record(clip: Clip, out: Path, resolution: str, fps: int) -> Path:
     if clip.speed > 1:
         slow = target.rename(target.with_suffix(".slow.mp4"))
         run(["ffmpeg", "-y", "-v", "error", "-i", str(slow), "-t", str(clip.seconds),
-             "-vf", f"setpts=PTS/{clip.speed},fps={fps}", *ENCODE, str(target)])
+             "-vf", f"setpts=PTS/{clip.speed},fps={fps}", *VIDEO, *AUDIO, str(target)])
         slow.unlink()
     run(["ffmpeg", "-y", "-v", "error", "-i", str(target), "-vf", f"fps=6/{clip.seconds},scale=400:-1,tile=3x2",
          "-frames:v", "1", "-update", "1", str(out / f"{clip.slug}.sheet.jpg")])
@@ -130,30 +130,46 @@ def record(clip: Clip, out: Path, resolution: str, fps: int) -> Path:
 
 
 def reel(clips: list[Clip], out: Path) -> Path:
-    """All clips one after the other, with cross fades of picture and sound and a caption."""
-    inputs: list[str] = []
-    graph: list[str] = []
+    """
+    All clips one after the other, with cross fades of picture and sound and a caption. The picture is made
+    in pieces of one clip and the fade into the next: all 4K clips in one filter graph need over 40 GB.
+    """
+    files = [str(out / f"{clip.slug}.mp4") for clip in clips]
     height = int(subprocess.check_output(
         ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=height", "-of", "csv=p=0",
-         str(out / f"{clips[0].slug}.mp4")], text=True))
+         files[0]], text=True))
     shadow = max(1, height // 540)  # drawtext takes no expression here
+    parts: list[Path] = []
     for i, clip in enumerate(clips):
-        inputs += ["-i", str(out / f"{clip.slug}.mp4")]
         text = clip.caption.replace(":", r"\:").replace("'", "’")
         shown = "if(lt(t,0.9),0,if(lt(t,1.7),(t-0.9)/0.8,if(lt(t,5.0),1,if(lt(t,5.8),(5.8-t)/0.8,0))))"
-        graph.append(
-            f"[{i}:v]settb=AVTB,drawtext=fontfile={FONT}:text='{text}':fontsize=h/26:fontcolor=white:"
-            f"shadowcolor=black@0.55:shadowx={shadow}:shadowy={shadow}:x=h/18:y=h-h/8:alpha='{shown}'[v{i}]")
-    video, audio, at = "v0", "0:a", 0.0
+        graph = (
+            f"[0:v]settb=AVTB,drawtext=fontfile={FONT}:text='{text}':fontsize=h/26:fontcolor=white:"
+            f"shadowcolor=black@0.55:shadowx={shadow}:shadowy={shadow}:x=h/18:y=h-h/8:alpha='{shown}'[a]")
+        inputs, video = ["-i", files[i]], "a"
+        if i + 1 < len(clips):
+            inputs += ["-t", str(FADE_SEC), "-i", files[i + 1]]
+            graph += (f";[1:v]settb=AVTB[b];"
+                      f"[a][b]xfade=transition=fade:duration={FADE_SEC}:offset={clip.seconds - FADE_SEC:.2f}[x]")
+            video = "x"
+        # The start of this clip is already in the piece before.
+        graph += f";[{video}]trim=start={FADE_SEC if i else 0},setpts=PTS-STARTPTS[v]"
+        parts.append(out / f"reel-part-{i:02}.mp4")
+        run(["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", graph, "-map", "[v]",
+             *VIDEO, str(parts[-1])])
+
+    listing = out / "reel-parts.txt"
+    listing.write_text("".join(f"file '{part}'\n" for part in parts))
+    sound, audio = [], "0:a"
     for i in range(1, len(clips)):
-        at += clips[i - 1].seconds - FADE_SEC
-        graph.append(f"[{video}][v{i}]xfade=transition=fade:duration={FADE_SEC}:offset={at:.2f}[x{i}]")
-        graph.append(f"[{audio}][{i}:a]acrossfade=d={FADE_SEC}[y{i}]")
-        video, audio = f"x{i}", f"y{i}"
+        sound.append(f"[{audio}][{i}:a]acrossfade=d={FADE_SEC}[y{i}]")
+        audio = f"y{i}"
     target = out / "weather-reel.mp4"
-    run(["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(graph),
-         "-map", f"[{video}]", "-map", f"[{audio}]" if ":" not in audio else audio,
-         *ENCODE, str(target)])
+    run(["ffmpeg", "-y", "-v", "error", *(x for file in files for x in ("-vn", "-i", file)),
+         "-f", "concat", "-safe", "0", "-i", str(listing), "-filter_complex", ";".join(sound),
+         "-map", f"{len(files)}:v", "-map", f"[{audio}]", "-c:v", "copy", *AUDIO, str(target)])
+    for part in [*parts, listing]:
+        part.unlink()
     return target
 
 
