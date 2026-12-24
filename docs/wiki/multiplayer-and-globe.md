@@ -16,6 +16,7 @@ related_adrs:
   - "0030"
   - "0039"
   - "0042"
+  - "0045"
 related_specs:
   - "0018"
   - "0021"
@@ -32,6 +33,7 @@ related_specs:
   - "0068"
   - "0073"
   - "0088"
+  - "0093"
 ---
 
 # Multiplayer & Round-Earth (`--globe`) Boundary
@@ -62,6 +64,7 @@ Rules for authoritative client/server simulation, WGS84 ECEF tangent transforms,
 - **Living World Channel 2/3 networking (ADRs [0032](../adr/0032-continental-railway-network.md)/[0035](../adr/0035-destructible-integrated-aaa-and-radars.md)/[0036](../adr/0036-realtime-multi-domain-ai-traffic.md)/[0037](../adr/0037-strategic-property-buildings-and-hazard-destruction.md), Specs 0062–0068):** The client opens 4 ENet channels (`0` control, `1` flight, `2` destruction + `RailNetProtocol` `31` + `AaaNetProtocol` `32` + `HazardNetProtocol` `39`/`40`, `3` `AaaNetProtocol` `33` + `EntityNetProtocol` `34`..`38`). `NetworkServer.LivingWorld.cs`, `NetworkClient.LivingWorld.cs`, and `MultiplayerMain.LivingWorld.cs` keep `NetworkServer.cs` within its baseline cap while enforcing `EntityInterestScheduler` (`<= 6 KB/s` nominal, `10 KB/s` burst) and live `TrainConsist.CarCount` lookup. `GameSettings.TrafficDensity` persists `[general] traffic_density` (`medium` default; `--traffic-density off|low|medium|high`, `--no-aaa`), and legacy automated `--*-test` harnesses disable ambient traffic/lethal AAA automatically.
 - **Online ambient traffic is not populated yet (2026-12-23):** the server's `WorldTrafficDirector` has no registered actors, nothing sends `TypeEntitySpawnBatch`, and clients acknowledge Channel 3 state deltas without drawing them. All traffic seeding is single-player (`Main.LivingWorld*.cs`). Do not copy that seeding into the server; follow [ADR-0039](../adr/0039-online-continental-traffic-server.md) and [spec 0073](../specs/0073-online-continental-traffic.md).
 - **Spec 0088 wire compatibility & `--globe` tangent parity ([ADR-0042](../adr/0042-photoreal-explosions-shockwaves-and-animated-destruction.md), [Spec 0088](../specs/0088-photoreal-explosions-shockwaves-and-animated-destruction.md)):** Zero new packet types or size changes: `ImpactMediumKind.Air = 8` fits the existing 4-bit medium field in `42 B` `TypeStructDetonation = 23` (`DestructionNetProtocol.DetonationV2.cs`), and `EntityEventKind.HullBreak = 6` fits the existing `byte` kind in `21 B` Channel 3 `TypeEntityEvent = 37` (`EntityNetProtocol.cs`, client-decoded in `MultiplayerMain.ExplosionsAndDestruction.cs` ready for Spec 0073 server-side maritime sim). `DetonationFxSystem*`, `TargetDestructionAnimator*`, `EntityDestructionFx`, and `ForestStreamer.BlastResponse.cs` transform blast waves, collapse proxies, and scars into `RenderOrigin` / `--globe` local tangent frames consistently across SP and MP.
+- **Flat + `--globe` weapon FX parity at `0 B/s` extra bullet traffic ([ADR-0045](../adr/0045-realistic-weapon-fire-visualization-and-ballistics.md), [Spec 0093](../specs/0093-daylight-muzzle-flash-and-caliber-tracers.md)):** `NetProtocol.CombatSync.cs` packs `NetPlayerState.WeaponsFiring` into bit 7 (`0x80`) of the existing `playerId` byte (`1..127`) across full snapshots, deltas, and `--globe` wrappers (`0` extra wire bytes, bit-identical when idle), retiring `NetworkServer.GlobeEntities` arbitrary `i -= 5` round sampling. Remote clients drive `AircraftVisual.UpdateRemoteCombatFx` (`SpitfireCombatFx.UpdateRemoteWeapons`) and belt-calibrated `_calibratedTracers` deterministically (`0 B/frame`). `NetworkServer.CombatSync.cs` emits `TypeGunnerFire` from real turret barrel tips (flat ENU or `--globe` ECEF) with optional 3-byte caliber/`TracerColorKind` tail (`51 B` legacy / `54 B` extended), and `MultiplayerMain` forward-projects tracers (`muzzle + dir * speed`), triggers `GunnerVisual.TriggerRemoteTurretFlash`, and wires `_combat.SetSurfaceQueries(...)` for MP water plumes.
 
 ## Key Entry Points
 

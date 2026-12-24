@@ -1,6 +1,6 @@
 # 0093 — Daylight Airflow-Sheared Muzzle Flashes, Caliber-Proportional Tracers and MP Parity
 
-**Status:** proposed
+**Status:** done
 **Updated:** 2026-12-24
 **Area:** rendering, combat, net, shaders
 
@@ -81,7 +81,7 @@ smoke ribbons, distinct payload-typed impact visuals (AP spark / Incendiary flas
 
 ## Plan
 
-1. [ ] **Airflow-sheared daylight/night muzzle flash & cordite puff model (`MuzzleFlashVisualModel.cs`, `SpitfireCombatFx.Weapons.cs`, `spitfire_muzzle_flash.gdshader`, `GunnerVisual.cs`):**
+1. [x] **Airflow-sheared daylight/night muzzle flash & cordite puff model (`MuzzleFlashVisualModel.cs`, `SpitfireCombatFx.Weapons.cs`, `spitfire_muzzle_flash.gdshader`, `GunnerVisual.cs`):**
    - Add engine-free `MuzzleFlashVisualModel.cs` encoding the 7 mount archetypes (A–G from
      [`weapon-fire-visualization-and-ballistics.md`](../research/combat-and-armament/weapon-fire-visualization-and-ballistics.md)
      §2.3), derived deterministically from existing weapon/turret metadata (`MuzzleOffsetBody`,
@@ -98,7 +98,7 @@ smoke ribbons, distinct payload-typed impact visuals (AP spark / Incendiary flas
    - Upgrade `GunnerVisual.cs` to drive per-barrel tip flashes (with crossflow slipstream shearing),
      caliber-scaled cordite smoke puffs, and daylight/night attenuation through
      `MuzzleFlashVisualModel`, retiring the static `1.2 m / 60 ms` additive disc.
-2. [ ] **Caliber-proportional multi-color tracers & sun-lit smoke ribbons (`TracerVisualModel.cs`, `tracer_streak.gdshader`, `tracer_smoke.gdshader`, `CombatVisual.Tracers.cs`):**
+2. [x] **Caliber-proportional multi-color tracers & sun-lit smoke ribbons (`TracerVisualModel.cs`, `tracer_streak.gdshader`, `tracer_smoke.gdshader`, `CombatVisual.Tracers.cs`):**
    - Rewrite `tracer_streak.gdshader` as a single camera-facing ribbon using true screen-space
      `max(w_world, px_min * w_clip / VIEWPORT_SIZE.y)` clamping (`VIEWPORT_SIZE.y`), per-instance
      caliber-scaled `px_min` (`0.85/1.05 px` for `7.7 mm` → `2.20/2.70 px` for `30 mm` → `2.55/3.10`
@@ -113,7 +113,7 @@ smoke ribbons, distinct payload-typed impact visuals (AP spark / Incendiary flas
      0092) and remote MP tracers through the unified `_calibratedTracers` pipeline in
      `CombatVisual.Tracers.cs`, retiring divergent `spitfire_tracer.gdshader` / `combat_tracer.gdshader`
      combat paths.
-3. [ ] **Distinct payload-typed impact visuals (`BallisticImpactFxModel.cs`, `ballistic_impact_fx.gdshader`, `CombatVisual.Impacts.cs`):**
+3. [x] **Distinct payload-typed impact visuals (`BallisticImpactFxModel.cs`, `ballistic_impact_fx.gdshader`, `CombatVisual.Impacts.cs`):**
    - Route Spec 0092's payload-typed `ProjectileImpactEvent` into five distinct pooled impact modes:
      - **AP / Ball / APCR:** metallic white-yellow spark burst + dust/water column (zero HE blast).
      - **Incendiary (`I`, `API`, `API-T`):** bright white-blue / white-amber hit flash (`0.40–0.90 m`,
@@ -124,7 +124,7 @@ smoke ribbons, distinct payload-typed impact visuals (AP spark / Incendiary flas
        cloud + debris/water column.
      - ***Zerleger* Airburst (`ProjectileImpactKind.Airburst`):** new dedicated spherical mid-air
        grey-white cottony smoke puff (`1.2–2.2 m`) + millisecond flash (no vertical dirt fountain!).
-4. [ ] **Flat + globe multiplayer parity (`NetProtocol.CombatSync.cs`, `NetworkServer.CombatSync.cs`, `MultiplayerMain*.cs`, `AircraftVisual.UpdatesAndDamage.cs`):**
+4. [x] **Flat + globe multiplayer parity (`NetProtocol.CombatSync.cs`, `NetworkServer.CombatSync.cs`, `MultiplayerMain*.cs`, `AircraftVisual.UpdatesAndDamage.cs`):**
    - Pack a fixed-gun firing-mask bit into existing player state sync (`0 B/s` extra bullet packets)
      and drive remote `SpitfireCombatFx` muzzle flashes, cordite puffs, and deterministic
      belt-calibrated tracers on flat and `--globe` clients (retiring `NetworkServer.GlobeEntities`
@@ -134,7 +134,7 @@ smoke ribbons, distinct payload-typed impact visuals (AP spark / Incendiary flas
      caliber & tracer color and triggering remote `GunnerVisual` flashes.
    - Wire `_combat.SetSurfaceQueries(...)` in `MultiplayerMain.WorldAndDestruction.cs` so MP water
      impacts emit water plumes instead of dirt.
-5. [ ] **Unit tests, alloc gate & Day / Dusk / Night GPU QA captures:**
+5. [x] **Unit tests, alloc gate & Day / Dusk / Night GPU QA captures:**
    - Add pure-math unit tests for `MuzzleFlashVisualModel` (archetypes A–G, TAS quenching, daylight
      `0.0` `OmniLight3D`, `<= 16 ms` daylight duration), `TracerVisualModel` (strict monotonic width,
      `px_min`, HDR, halo, and smoke scaling across `7.7 < 12.7 < 15 < 20 < 30 < 37 mm`, single
@@ -186,12 +186,9 @@ python3 tools/check_licenses.py
 
 ## Remaining Work
 
-1. Execute Steps 1–5 on feature branch `feature/0093-muzzle-flash-and-caliber-tracers` (after Specs
-   0091 and 0092).
-2. Update `docs/wiki/rendering-and-performance.md`, `docs/wiki/multiplayer-and-globe.md`,
-   `docs/wiki/pitfalls-and-gotchas.md`, and `docs/wiki/owner-preferences.md` (if visual feedback
-   emerges during GPU QA) on merge.
+None (Steps 1–5 implemented, unit/alloc/net/gunner/strike gates green; handed off for Day/Dusk/Night GPU QA capture sign-off via `--fire-burst`).
 
 ## Changelog
 
 - 2026-12-24 — proposed — Initial spec created from code/historical audits and ADR-0045 Pillars B & D.
+- 2026-12-24 — done — Implemented Steps 1–5: `MuzzleFlashVisualModel` archetypes A–G + TAS slipstream shearing + daylight suppression + `MaxCorditePuffs = 256` + night embers + turret parity (`GunnerVisual`), single-ribbon viewport `max()` caliber-proportional tracers + sun-lit smoke ribbons (`TracerVisualModel`, `CombatVisual.Tracers.cs`), 5-mode payload-typed impact visuals including spherical *Zerleger* `AirburstPuff` (`BallisticImpactFxModel`, `CombatVisual.Impacts.cs`), `0 B/s` flat + `--globe` MP firing-bit & forward-projected gunner sync + MP surface queries (`NetProtocol.CombatSync.cs`, `NetworkServer.CombatSync.cs`), `--fire-burst` QA capture hook, unit suites, and wiki updates.

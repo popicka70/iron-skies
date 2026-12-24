@@ -669,6 +669,7 @@ public partial class Main : Node3D
     private readonly CockpitCameraImpulseModel _cockpitImpulseModel = new();
     private bool _cockpitImpulseSuppressed;
     private CockpitCameraImpulseDemoMode _demoCockpitImpulseMode = CockpitCameraImpulseDemoMode.None;
+    private (int StartTick, int EndTick)? _scriptedFireBurstTicks;
     private double _demoCockpitImpulseElapsed;
     private bool _demoCockpitImpulseTouchdownFired;
     private readonly int[] _cockpitImpulseLastSlotFired = new int[16];

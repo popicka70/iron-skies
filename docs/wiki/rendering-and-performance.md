@@ -26,6 +26,7 @@ related_adrs:
   - "0040"
   - "0042"
   - "0044"
+  - "0045"
 related_specs:
   - "0015"
   - "0029"
@@ -54,6 +55,7 @@ related_specs:
   - "0076"
   - "0088"
   - "0089"
+  - "0093"
 ---
 
 # Rendering, Frame Pacing & London High Budgets
@@ -118,6 +120,10 @@ Streaming, GPU Early-Z, shader material consolidation, and GC-elimination rules 
   - Bulk-updated MultiMeshes (`DetonationFxSystem*`, `TargetDestructionAnimator*`, `EntityDestructionFx`) must upload via cached-RID `RenderingServer.MultimeshSetBuffer` + `RenderingServer.MultimeshSetVisibleInstances` (plus a sparse direct RS setter fast path for `count <= 16`) instead of `mm.Buffer = buf` / `mm.VisibleInstanceCount = n`, eliminating per-frame `Resource::emit_changed()` CPU spikes (`24`-bomb stick VFX CPU `0.327–0.351 ms`, `0.0 B/f` combat alloc, `0` GCs).
   - Keep `CastShadow = Off` on transient collapse/debris/plume MultiMesh pools so total delta batched draws stay `<= 16` (`12.2–12.5` avg on 1080p/4K High).
   - Packed 8×8 BC7 VFX flipbooks (`game/assets/vfx/explosions/`, `9.296 MiB`, RMSE `<= 0.0073`) require `process/fix_alpha_border=false` (prevents corrupting packed ember/core-scatter alpha channels) and `mipmaps/generate=false` (prevents cross-tile mip bleed); crater POM maps keep `mipmaps/generate=true`.
+- **Daylight-suppressed muzzle flashes, caliber-scaled single-ribbon tracers & 5-mode ballistic impacts ([ADR-0045](../adr/0045-realistic-weapon-fire-visualization-and-ballistics.md), [Spec 0093](../specs/0093-daylight-muzzle-flash-and-caliber-tracers.md)):**
+  - `MuzzleFlashVisualModel` derives mount archetypes A–G deterministically from `WeaponDefinition` metadata (zero fleet JSON edits), quenches forward flash reach by `1 - 0.55 * clamp(V_TAS/150, 0, 1.4)`, holds daylight flashes to `<= 16 ms` (`<= 12 %` opacity on recessed wing ports, `0.0` daylight `OmniLight3D` energy in `CombatLightingModel`) with a dedicated `MaxCorditePuffs = 256` aft-swept cordite smoke ring (`SpitfireCombatFx.Weapons.cs`, separate from engine fire's `MaxPlumes = 96`), and ramps into compact `20–32 ms` sheared flashes + warm bounce light + `3–8` powder embers/shot at night (`GunnerVisual.cs` shares the same archetype-F shader + crossflow shearing + turret cordite ring).
+  - `TracerVisualModel` + single-quad `tracer_streak.gdshader` / `tracer_smoke.gdshader` (`CombatVisual.Tracers.cs`) replace legacy additive `px_expand` with true viewport `max(w_world, px_min * 2 * w_clip / (proj_y * VIEWPORT_SIZE.y))`, monotonically scaling world width, `px_min`, single-applied `HdrMultiplier` (never double-multiplied in shader), halo radius, and sun-lit smoke width/duration across `7.7 < 12.7 < 15 < 20 < 23 < 30 < 37 mm` with `tau = 0.015 s` shutter (clamped behind muzzle). Fixed guns, defensive gunners (`TryGetProjectileBallistics`), and remote MP tracers all share `_calibratedTracers`.
+  - `BallisticImpactFxModel` + `ballistic_impact_fx.gdshader` (`CombatVisual.Impacts.cs`) route Spec 0092's `ProjectileImpactEvent` into 5 distinct pooled modes (AP sparks, Incendiary white-blue/amber flash + white tuft, 13/15/20 mm HE dark burst + flash core, 30 mm *Minengeschoss* 2.8–4.0 m dark blast cloud, and spherical *Zerleger* `AirburstPuff` — never vertical ground dirt in mid-air). `CombatVisual.cs` dropped to `<= 500` lines and was pruned from `file_size_baseline.json`.
 
 ## Key Entry Points
 

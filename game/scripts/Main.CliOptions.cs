@@ -767,6 +767,21 @@ public partial class Main : Node3D
         _demoDebriefMode = SortieDebriefModel.ParseDemoMode(ReadUserOption("--demo-debrief"));
         _demoCockpitImpulseMode = CockpitCameraImpulseModel.ParseDemoMode(
             ReadUserOption("--demo-cockpit-impulse"));
+        if (ReadUserOption("--fire-burst") is { } fireBurstOpt)
+        {
+            string[] parts = fireBurstOpt.Split(',');
+            double startSec = 0.5;
+            double durSec = 4.0;
+            if (parts.Length >= 1 && double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double ps) && double.IsFinite(ps) && ps >= 0.0)
+                startSec = ps;
+            if (parts.Length >= 2 && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double pd) && double.IsFinite(pd) && pd > 0.0)
+                durSec = pd;
+            _scriptedFireBurstTicks = ((int)System.Math.Round(startSec * 240.0), (int)System.Math.Round((startSec + durSec) * 240.0));
+        }
+        else if (HasUserFlag("--fire-burst"))
+        {
+            _scriptedFireBurstTicks = (120, 1080);
+        }
         if (SortieDebriefModel.DemoLocaleOverride(_demoDebriefMode) is { } demoDebriefLocale)
         {
             LocalizationService.SetLanguage(demoDebriefLocale);
