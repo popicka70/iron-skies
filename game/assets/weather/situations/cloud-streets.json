@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "cloud-streets",
+  "displayName": "Cloud streets",
+  "group": "high",
+  "clock": "day",
+  "months": [1, 1, 2, 3, 3, 3, 3, 3, 2, 1, 1, 0.5],
+  "windFactor": [1.4, 2.2],
+  "inversionM": [1800, 2300],
+  "inversionC": [1, 4],
+  "steps": [
+    {
+      "at": 0.0, "visibilityKm": [25, 45],
+      "layers": [
+        {"type": "stratocumulus", "cover": [0.1, 0.3], "baseM": [900, 1200], "depthM": [200, 350]}
+      ]
+    },
+    {
+      "at": 0.25, "visibilityKm": [30, 60], "turbulence": [0.12, 0.22],
+      "layers": [
+        {"type": "cumulus-streets", "cover": [0.3, 0.45], "baseM": [800, 1100], "depthM": [300, 500]}
+      ]
+    },
+    {
+      "at": 0.6, "visibilityKm": [30, 60], "turbulence": [0.18, 0.3],
+      "layers": [
+        {"type": "cumulus-streets", "cover": [0.35, 0.55], "baseM": [1000, 1400], "depthM": [500, 900]},
+        {"type": "cirrus", "cover": [0, 0.2], "baseM": [8000, 9500], "depthM": [500, 1500]}
+      ]
+    },
+    {
+      "at": 1.0, "visibilityKm": [30, 60],
+      "layers": [
+        {"type": "cumulus-streets", "cover": [0.1, 0.25], "baseM": [1100, 1500], "depthM": [200, 400]}
+      ]
+    }
+  ]
+}

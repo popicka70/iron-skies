@@ -119,6 +119,10 @@ internal sealed class WeatherVisualController
     public AircraftVisibilityFx? AircraftVisibility { get; set; }
     public DetonationFxSystem? DetonationFx { get; set; }
     public WeatherSample? LatestSample => _latestSample;
+
+    /// <summary>Air near the ground at the observer for weather that varies; for windsocks.</summary>
+    internal static WeatherSample? NearSurface { get; private set; }
+
     public WeatherVisualParams LatestVisual => _latestVisual;
     public WorldSurfaceWeatherState LatestSurfaceWeather => _latestSurfaceWeather;
 
@@ -212,6 +216,11 @@ internal sealed class WeatherVisualController
         WeatherSample sample = WeatherPresetDiscovery.SampleAtObserver(
             preset, sim, ground, origin, simTimeSec, globe);
         _latestSample = sample;
+        double groundM = sample.AltitudeMslM - sample.AltitudeAglM;
+        NearSurface = preset.Varies
+            ? preset.SampleAt(
+                sample.LatitudeDeg, sample.LongitudeDeg, groundM + WeatherPreset.ReferenceHeightM, simTimeSec, groundM)
+            : null;
 
         WeatherVisualParams visual = WeatherVisualParams.Compute(
             in sample, sessionSeed, simTimeSec);
@@ -235,7 +244,7 @@ internal sealed class WeatherVisualController
 
         if (!force
             && _hasAppliedOnce
-            && !preset.HasRegions
+            && !preset.Varies
             && visual.IsClearCalmBaseline
             && _wasClearBaseline
             && sample.TotalCloudCoverage <= MinShadowCoverage

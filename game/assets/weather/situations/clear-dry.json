@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "clear-dry",
+  "displayName": "Clear and dry",
+  "group": "high",
+  "clock": "day",
+  "months": [2, 2, 3, 3, 3, 4, 5, 5, 4, 3, 2, 2],
+  "windFactor": [0.4, 1.1],
+  "temperatureC": [-1, 4],
+  "steps": [
+    {
+      "at": -0.5, "visibilityKm": [35, 60],
+      "layers": [
+        {"type": "cirrus", "cover": [0, 0.06], "baseM": [8000, 9500], "depthM": [500, 1200]}
+      ]
+    },
+    {
+      "at": 0.5, "visibilityKm": [45, 80], "turbulence": [0.04, 0.12],
+      "layers": [
+        {"type": "cirrus", "cover": [0, 0.1], "baseM": [8000, 9500], "depthM": [500, 1200]},
+        {"type": "cumulus-humilis", "cover": [0, 0.05], "baseM": [1200, 1700], "depthM": [100, 250]}
+      ]
+    }
+  ]
+}

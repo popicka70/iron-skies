@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "halo-veil",
+  "displayName": "Halo veil and thickening cloud",
+  "group": "warm",
+  "clock": "front",
+  "months": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  "windFromDeg": [160, 230],
+  "jetMs": [22, 42],
+  "passageMin": [20, 90],
+  "frontSpeedKmh": [30, 45],
+  "steps": [
+    {
+      "at": -100, "visibilityKm": [25, 45],
+      "layers": [
+        {"type": "cirrostratus", "cover": [0.6, 0.85], "baseM": [7500, 8300], "depthM": [900, 1700]}
+      ]
+    },
+    {
+      "at": 0, "visibilityKm": [20, 40],
+      "layers": [
+        {"type": "cirrostratus", "cover": [0.9, 1], "baseM": [7200, 8000], "depthM": [1200, 2200]},
+        {"type": "altostratus", "cover": [0.1, 0.3], "baseM": [4500, 5200], "depthM": [1000, 1500]}
+      ]
+    },
+    {
+      "at": 80, "visibilityKm": [12, 30],
+      "layers": [
+        {"type": "cirrostratus", "cover": [0.95, 1], "baseM": [7000, 7700], "depthM": [1500, 2500]},
+        {"type": "altostratus", "cover": [0.6, 0.85], "baseM": [3800, 4500], "depthM": [1300, 2200]}
+      ]
+    },
+    {
+      "at": 200, "visibilityKm": [8, 20], "rain": [0.02, 0.1],
+      "layers": [
+        {"type": "altostratus", "cover": [0.95, 1], "baseM": [2900, 3500], "depthM": [2200, 3500]},
+        {"type": "stratocumulus", "cover": [0.2, 0.45], "baseM": [900, 1300], "depthM": [250, 450]}
+      ]
+    }
+  ]
+}

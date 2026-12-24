@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "showers",
+  "displayName": "Showers and bright spells",
+  "group": "cold",
+  "clock": "day",
+  "months": [2, 2, 2.5, 3, 2.5, 2, 2, 2, 2.5, 2.5, 2, 2],
+  "windFromDeg": [260, 340],
+  "windFactor": [1.1, 1.9],
+  "temperatureC": [-4, -1],
+  "jetMs": [15, 32],
+  "freezingLevelM": [700, 9000],
+  "steps": [
+    {
+      "at": -0.3, "visibilityKm": [20, 40], "storm": [0.05, 0.12], "rain": [0, 0.05], "turbulence": [0.1, 0.2],
+      "layers": [
+        {"type": "stratocumulus", "cover": [0.2, 0.4], "baseM": [800, 1100], "depthM": [300, 450]},
+        {"type": "cumulus-mediocris", "cover": [0.1, 0.25], "baseM": [800, 1100], "depthM": [600, 1100]}
+      ]
+    },
+    {
+      "at": 0.25, "visibilityKm": [25, 50], "storm": [0.1, 0.2], "rain": [0.02, 0.1], "turbulence": [0.15, 0.25],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.25, 0.4], "baseM": [750, 1050], "depthM": [900, 1600]}
+      ]
+    },
+    {
+      "at": 0.6, "visibilityKm": [20, 45], "storm": [0.18, 0.35], "rain": [0.05, 0.2], "turbulence": [0.22, 0.35],
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.3, 0.5], "baseM": [750, 1050], "depthM": [2200, 3600]},
+        {"type": "altocumulus", "cover": [0.05, 0.2], "baseM": [3600, 4200], "depthM": [200, 400]}
+      ]
+    },
+    {
+      "at": 1.0, "visibilityKm": [25, 50], "storm": [0.08, 0.2], "rain": [0, 0.08], "turbulence": [0.12, 0.2],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.2, 0.35], "baseM": [850, 1150], "depthM": [800, 1400]}
+      ]
+    }
+  ]
+}

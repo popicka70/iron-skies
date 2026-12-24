@@ -24,7 +24,8 @@ public sealed class NetWeatherMap
 /// Version 2 adds cloud detail, vertical profiles and the server's time. Cloud layers and profiles are
 /// packed in decimal steps, so ordinary values from a file survive exactly; the other fields are full
 /// doubles. The preset loader returns <see cref="Canonical"/> presets, so both sides calculate with the
-/// same numbers. Version 3 has the same layout; the shape of the clouds changed.
+/// same numbers. Version 3 has the same layout; the shape of the clouds changed. Version 4 adds the
+/// timeline of changing weather (spec 0085).
 /// </para>
 /// </summary>
 public static class WeatherNetProtocol
@@ -33,7 +34,7 @@ public static class WeatherNetProtocol
     /// Raise this when the layout changes, and also when the same message would produce another sky or
     /// wind: a server and a client that disagree must not fly together.
     /// </summary>
-    public const byte Version = 3;
+    public const byte Version = 4;
 
     public const int MaxMessageBytes = 24 * 1024;
     public const int MaxCloudLayersPerScope = 64;
@@ -66,23 +67,7 @@ public static class WeatherNetProtocol
         w.Write(Version);
         w.Write(sessionSeed);
         w.Write(double.IsFinite(serverTimeSec) ? serverTimeSec : 0.0);
-        WriteText(w, preset.Name);
-        WriteText(w, preset.DisplayName);
-        WriteText(w, preset.Summary);
-        WriteText(w, preset.Season);
-        w.Write((byte)(preset.Month ?? 0));
-        w.Write((byte)preset.Scope);
-        WriteDoubles(w,
-        [
-            preset.SurfaceWindSpeedMs, preset.SurfaceWindDirectionDeg, preset.ShearExponent, preset.GradientHeightM,
-            preset.SurfaceTurbulence, preset.TurbulenceScaleHeightM, preset.TurbulenceFloor,
-            preset.VisibilityKm ?? double.NaN, preset.HazeTopM ?? double.NaN,
-            preset.SurfaceTemperatureOffsetC, preset.FreezingLevelMslM ?? double.NaN,
-            preset.PrecipitationIntensity, preset.ThunderstormActivity,
-        ]);
-        w.Write(preset.ExplicitPrecipitationKind is { } kind ? (byte)kind : NoPrecipitationKind);
-        WriteLayers(w, preset.CloudLayers, preset.Name);
-        WriteProfile(w, preset.Profile);
+        WriteState(w, preset);
         w.Write((byte)preset.Regions.Count);
         foreach (WeatherRegion r in preset.Regions)
         {
@@ -101,6 +86,17 @@ public static class WeatherNetProtocol
             WriteProfile(w, r.Profile);
         }
 
+        w.Write((byte)(preset.Timeline?.Keys.Count ?? 0));
+        if (preset.Timeline is { } timeline)
+        {
+            WriteDoubles(w, [timeline.FrontSpeedMs, timeline.FrontTowardDeg, timeline.RefLatDeg, timeline.RefLonDeg]);
+            foreach (WeatherKey key in timeline.Keys)
+            {
+                w.Write(key.TimeSec);
+                WriteState(w, key.State);
+            }
+        }
+
         w.Flush();
         if (stream.Length > MaxMessageBytes)
         {
@@ -110,6 +106,28 @@ public static class WeatherNetProtocol
         }
 
         return stream.ToArray();
+    }
+
+    // Everything but the regions and the timeline.
+    private static void WriteState(BinaryWriter w, WeatherPreset preset)
+    {
+        WriteText(w, preset.Name);
+        WriteText(w, preset.DisplayName);
+        WriteText(w, preset.Summary);
+        WriteText(w, preset.Season);
+        w.Write((byte)(preset.Month ?? 0));
+        w.Write((byte)preset.Scope);
+        WriteDoubles(w,
+        [
+            preset.SurfaceWindSpeedMs, preset.SurfaceWindDirectionDeg, preset.ShearExponent, preset.GradientHeightM,
+            preset.SurfaceTurbulence, preset.TurbulenceScaleHeightM, preset.TurbulenceFloor,
+            preset.VisibilityKm ?? double.NaN, preset.HazeTopM ?? double.NaN,
+            preset.SurfaceTemperatureOffsetC, preset.FreezingLevelMslM ?? double.NaN,
+            preset.PrecipitationIntensity, preset.ThunderstormActivity,
+        ]);
+        w.Write(preset.ExplicitPrecipitationKind is { } kind ? (byte)kind : NoPrecipitationKind);
+        WriteLayers(w, preset.CloudLayers, preset.Name);
+        WriteProfile(w, preset.Profile);
     }
 
     /// <summary>The preset with exactly the numbers that a client receives.</summary>
@@ -126,7 +144,7 @@ public static class WeatherNetProtocol
     }
 
     /// <summary>
-    /// Decodes versions 2 and 3, and version 1 for sessions saved before spec 0082. A client must refuse other
+    /// Decodes versions 2 to 4, and version 1 for sessions saved before spec 0082. A client must refuse other
     /// versions first, see <see cref="IsOtherVersion"/>. Damaged data gives false and never throws.
     /// </summary>
     public static bool TryDecode(byte[]? data, out NetWeatherMap map)
@@ -145,7 +163,7 @@ public static class WeatherNetProtocol
             bool packed = data[1] >= 2;
             ulong seed = r.ReadUInt64();
             double serverTime = packed ? r.ReadDouble() : 0.0;
-            WeatherPreset preset = ReadPreset(r, packed);
+            WeatherPreset preset = ReadPreset(r, packed, hasTimeline: data[1] >= 4);
             if (stream.Position != stream.Length || !double.IsFinite(serverTime))
             {
                 return false;
@@ -160,16 +178,9 @@ public static class WeatherNetProtocol
         }
     }
 
-    private static WeatherPreset ReadPreset(BinaryReader r, bool packed)
+    private static WeatherPreset ReadPreset(BinaryReader r, bool packed, bool hasTimeline)
     {
-        string name = ReadText(r) ?? throw new InvalidDataException("No preset name.");
-        string? displayName = ReadText(r), summary = ReadText(r), season = ReadText(r);
-        int month = packed ? r.ReadByte() : 0;
-        WeatherPresetScope scope = packed ? ReadScope(r) : WeatherPresetScope.Any;
-        double[] v = ReadDoubles(r, 13);
-        PrecipitationKind? kind = ReadKind(r);
-        CloudLayerSpec[] layers = ReadLayers(r, packed);
-        WeatherProfile? profile = packed ? ReadProfile(r) : null;
+        StateFields state = ReadState(r, packed);
         int count = r.ReadByte();
         if (count > RegionalWeatherMap.MaxRegions)
         {
@@ -190,10 +201,54 @@ public static class WeatherNetProtocol
                 regionLayers, regionKind, f[16], f[17], f[4], regionProfile);
         }
 
-        return new WeatherPreset(
-            name, v[0], v[1], v[2], v[3], v[4], v[5], v[6], Nullable(v[7]), Nullable(v[8]),
-            season, displayName, summary, v[9], Nullable(v[10]), layers, kind, v[11], v[12], regions,
-            month == 0 ? null : month, scope, profile);
+        return state.Create(regions, hasTimeline ? ReadTimeline(r) : null);
+    }
+
+    private static WeatherTimeline? ReadTimeline(BinaryReader r)
+    {
+        int count = r.ReadByte();
+        if (count == 0)
+        {
+            return null;
+        }
+
+        if (count > WeatherTimeline.MaxKeys)
+        {
+            throw new InvalidDataException("Too many timeline keys.");
+        }
+
+        double[] front = ReadDoubles(r, 4);
+        var keys = new WeatherKey[count];
+        for (int i = 0; i < count; i++)
+        {
+            double timeSec = r.ReadDouble();
+            keys[i] = new WeatherKey(timeSec, ReadState(r, packed: true).Create(regions: null, timeline: null));
+        }
+
+        return new WeatherTimeline(keys, front[0], front[1], front[2], front[3]);
+    }
+
+    private sealed record StateFields(
+        string Name, string? DisplayName, string? Summary, string? Season, int Month, WeatherPresetScope Scope,
+        double[] V, PrecipitationKind? Kind, CloudLayerSpec[] Layers, WeatherProfile? Profile)
+    {
+        public WeatherPreset Create(WeatherRegion[]? regions, WeatherTimeline? timeline) => new(
+            Name, V[0], V[1], V[2], V[3], V[4], V[5], V[6], Nullable(V[7]), Nullable(V[8]),
+            Season, DisplayName, Summary, V[9], Nullable(V[10]), Layers, Kind, V[11], V[12], regions,
+            Month == 0 ? null : Month, Scope, Profile, timeline);
+    }
+
+    private static StateFields ReadState(BinaryReader r, bool packed)
+    {
+        string name = ReadText(r) ?? throw new InvalidDataException("No preset name.");
+        string? displayName = ReadText(r), summary = ReadText(r), season = ReadText(r);
+        int month = packed ? r.ReadByte() : 0;
+        WeatherPresetScope scope = packed ? ReadScope(r) : WeatherPresetScope.Any;
+        double[] v = ReadDoubles(r, 13);
+        PrecipitationKind? kind = ReadKind(r);
+        CloudLayerSpec[] layers = ReadLayers(r, packed);
+        return new StateFields(
+            name, displayName, summary, season, month, scope, v, kind, layers, packed ? ReadProfile(r) : null);
     }
 
     private static WeatherPresetScope ReadScope(BinaryReader r)

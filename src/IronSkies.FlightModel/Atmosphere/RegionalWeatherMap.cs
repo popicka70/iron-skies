@@ -606,6 +606,45 @@ public sealed class RegionalWeatherMap
             activeRegionCount: 0);
     }
 
+    /// <summary>Two states of a <see cref="WeatherTimeline"/> at the same place, blended like two regions.</summary>
+    internal static WeatherSample Mix(in WeatherSample a, in WeatherSample b, double share)
+    {
+        double rest = 1.0 - share;
+        Vec3 wind = a.WindVelocityEnu * rest + b.WindVelocityEnu * share;
+        double speed = wind.Length;
+        double? visibilityKm = null;
+        if (a.VisibilityKm is not null || b.VisibilityKm is not null)
+        {
+            double extinction = rest * WeatherVisibility.ExtinctionPerMeter(a.VisibilityKm ?? DefaultClearVisibilityKm)
+                + share * WeatherVisibility.ExtinctionPerMeter(b.VisibilityKm ?? DefaultClearVisibilityKm);
+            visibilityKm = extinction > 0.0 ? WeatherVisibility.KoschmiederConstant / extinction / 1_000.0 : null;
+        }
+
+        double? fogTop = a.FogTopMslM is { } fa && b.FogTopMslM is { } fb ? rest * fa + share * fb : a.FogTopMslM ?? b.FogTopMslM;
+        var low = default(CloudBandAccumulator);
+        var mid = default(CloudBandAccumulator);
+        var high = default(CloudBandAccumulator);
+        low.Add(rest, a.LowCloud);
+        low.Add(share, b.LowCloud);
+        mid.Add(rest, a.MidCloud);
+        mid.Add(share, b.MidCloud);
+        high.Add(rest, a.HighCloud);
+        high.Add(share, b.HighCloud);
+        return BuildSample(
+            a.LatitudeDeg, a.LongitudeDeg, a.AltitudeMslM, a.AltitudeAglM, simTimeSec: 0.0,
+            wind, speed, speed > 1e-9 ? DirectionOf(wind) : 0.0,
+            rest * a.TurbulenceIntensity + share * b.TurbulenceIntensity, visibilityKm, fogTop,
+            rest * a.SurfaceTemperatureOffsetC + share * b.SurfaceTemperatureOffsetC,
+            rest * a.TemperatureK + share * b.TemperatureK - Isa.Temperature(a.AltitudeMslM),
+            rest * a.FreezingLevelMslM + share * b.FreezingLevelMslM,
+            low.Resolve(), mid.Resolve(), high.Resolve(),
+            rest * a.RainIntensity + share * b.RainIntensity, rest * a.SnowIntensity + share * b.SnowIntensity,
+            rest * a.ThunderstormActivity + share * b.ThunderstormActivity, activeRegionCount: 0) with
+        {
+            LightningIntensity = rest * a.LightningIntensity + share * b.LightningIntensity,
+        };
+    }
+
     private Vec3 BaselineWindAt(double agl, double altMslM)
     {
         Vec3 surface = WeatherRegion.EvaluateWindAt(

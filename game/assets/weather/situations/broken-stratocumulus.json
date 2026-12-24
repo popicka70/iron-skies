@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "broken-stratocumulus",
+  "displayName": "Bright broken cloud",
+  "group": "cold",
+  "clock": "day",
+  "months": [4, 4, 4, 3, 3, 2.5, 2.5, 2.5, 3, 4, 4, 4],
+  "windFactor": [0.7, 1.5],
+  "inversionM": [1700, 2300],
+  "inversionC": [2, 5],
+  "steps": [
+    {
+      "at": -0.2, "visibilityKm": [18, 35], "turbulence": [0.05, 0.12],
+      "layers": [
+        {"type": "stratocumulus", "cover": [0.65, 0.9], "baseM": [700, 1100], "depthM": [250, 450]}
+      ]
+    },
+    {
+      "at": 0.5, "visibilityKm": [25, 50], "turbulence": [0.08, 0.18],
+      "layers": [
+        {"type": "stratocumulus", "cover": [0.45, 0.75], "baseM": [900, 1400], "depthM": [250, 480]},
+        {"type": "cirrus", "cover": [0, 0.2], "baseM": [8000, 9000], "depthM": [400, 1200]}
+      ]
+    },
+    {
+      "at": 1.0, "visibilityKm": [20, 40], "turbulence": [0.05, 0.12],
+      "layers": [
+        {"type": "stratocumulus", "cover": [0.55, 0.85], "baseM": [850, 1300], "depthM": [250, 450]}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "warm-sector-drizzle",
+  "displayName": "Low cloud and drizzle",
+  "group": "warm",
+  "clock": "front",
+  "months": [3, 3, 2, 1.5, 1.5, 1.5, 1.5, 1.5, 2, 3, 3, 3],
+  "windFromDeg": [210, 260],
+  "windFactor": [1, 1.7],
+  "temperatureC": [1, 4],
+  "inversionM": [1000, 1500],
+  "inversionC": [1, 4],
+  "frontSpeedKmh": [20, 35],
+  "freezingLevelM": [500, 9000],
+  "steps": [
+    {
+      "at": -60, "visibilityKm": [4, 9], "rain": [0.06, 0.2],
+      "layers": [
+        {"type": "stratus", "cover": [0.9, 1], "baseM": [200, 400], "depthM": [350, 600]},
+        {"type": "altostratus", "cover": [0.2, 0.5], "baseM": [3200, 4000], "depthM": [900, 1500]}
+      ]
+    },
+    {
+      "at": 90, "visibilityKm": [3, 7], "rain": [0.08, 0.25],
+      "layers": [
+        {"type": "stratus", "cover": [0.92, 1], "baseM": [150, 300], "depthM": [400, 650]}
+      ]
+    },
+    {
+      "at": 240, "visibilityKm": [6, 14], "rain": [0, 0.05],
+      "layers": [
+        {"type": "stratus", "cover": [0.7, 0.9], "baseM": [300, 500], "depthM": [300, 500]},
+        {"type": "stratocumulus", "cover": [0.2, 0.4], "baseM": [1100, 1400], "depthM": [250, 400]}
+      ]
+    }
+  ]
+}

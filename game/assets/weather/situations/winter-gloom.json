@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "winter-gloom",
+  "displayName": "Low grey cloud under an inversion",
+  "group": "high",
+  "clock": "day",
+  "months": [5, 4, 2, 0.5, 0, 0, 0, 0, 0.5, 2, 5, 6],
+  "windFactor": [0.4, 0.9],
+  "temperatureC": [-3, 1],
+  "hazeTopM": [900, 1300],
+  "inversionM": [800, 1200],
+  "inversionC": [4, 9],
+  "steps": [
+    {
+      "at": -0.3, "visibilityKm": [4, 8], "rain": [0, 0.04],
+      "layers": [
+        {"type": "stratus", "cover": [0.9, 1], "baseM": [250, 500], "depthM": [300, 550]}
+      ]
+    },
+    {
+      "at": 0.5, "visibilityKm": [5, 10], "rain": [0, 0.02],
+      "layers": [
+        {"type": "stratus", "cover": [0.85, 1], "baseM": [350, 650], "depthM": [300, 600]}
+      ]
+    },
+    {
+      "at": 1.0, "visibilityKm": [4, 9], "rain": [0, 0.03],
+      "layers": [
+        {"type": "stratus", "cover": [0.9, 1], "baseM": [300, 550], "depthM": [300, 550]}
+      ]
+    }
+  ]
+}

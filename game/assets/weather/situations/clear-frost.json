@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "clear-frost",
+  "displayName": "Clear frost",
+  "group": "high",
+  "clock": "day",
+  "months": [3, 3, 1.5, 0, 0, 0, 0, 0, 0, 0, 1.5, 3],
+  "windFactor": [0.3, 0.9],
+  "temperatureC": [-8, -4],
+  "inversionM": [200, 400],
+  "inversionC": [3, 8],
+  "hazeTopM": [500, 1200],
+  "freezingLevelM": [0, 500],
+  "steps": [
+    {
+      "at": -0.4, "visibilityKm": [15, 30],
+      "layers": [
+        {"type": "cirrus", "cover": [0, 0.1], "baseM": [7500, 9000], "depthM": [400, 1200]}
+      ]
+    },
+    {
+      "at": 0.1, "visibilityKm": [8, 18],
+      "layers": [
+        {"type": "cirrus", "cover": [0, 0.1], "baseM": [7500, 9000], "depthM": [400, 1200]}
+      ]
+    },
+    {
+      "at": 0.5, "visibilityKm": [25, 50],
+      "layers": [
+        {"type": "cirrus", "cover": [0, 0.12], "baseM": [7500, 9000], "depthM": [400, 1200]},
+        {"type": "cumulus-humilis", "cover": [0, 0.06], "baseM": [600, 900], "depthM": [80, 200]}
+      ]
+    }
+  ]
+}

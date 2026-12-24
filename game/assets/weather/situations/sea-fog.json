@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "sea-fog",
+  "displayName": "Sea fog",
+  "group": "high",
+  "clock": "day",
+  "months": [1, 1, 2, 3, 3, 3, 2, 2, 1, 1, 1, 1],
+  "zones": {"atlantic_nw": 1, "nordic_west": 1, "nordic_east": 0.4, "iberia": 0.2, "med_west": 0.6, "med_central": 0.3},
+  "windFactor": [0.3, 0.8],
+  "temperatureC": [-1, 2],
+  "hazeTopM": [300, 600],
+  "inversionM": [300, 600],
+  "inversionC": [3, 8],
+  "jetMs": [5, 15],
+  "steps": [
+    {
+      "at": 0.0, "visibilityKm": [1.5, 5],
+      "layers": [
+        {"type": "fog", "cover": [0.7, 0.95], "baseM": [0, 0], "depthM": [120, 250]},
+        {"type": "stratus", "cover": [0.3, 0.6], "baseM": [150, 250], "depthM": [150, 250]}
+      ]
+    },
+    {
+      "at": 0.45, "visibilityKm": [3, 8],
+      "layers": [
+        {"type": "fog", "cover": [0.35, 0.65], "baseM": [0, 0], "depthM": [100, 220]},
+        {"type": "stratus-fractus", "cover": [0.1, 0.3], "baseM": [200, 300], "depthM": [80, 150]}
+      ]
+    },
+    {
+      "at": 0.7, "visibilityKm": [4, 10],
+      "layers": [
+        {"type": "fog", "cover": [0.3, 0.55], "baseM": [0, 0], "depthM": [100, 200]}
+      ]
+    },
+    {
+      "at": 1.1, "visibilityKm": [2, 6],
+      "layers": [
+        {"type": "fog", "cover": [0.65, 0.9], "baseM": [0, 0], "depthM": [120, 250]},
+        {"type": "stratus", "cover": [0.2, 0.5], "baseM": [150, 250], "depthM": [150, 250]}
+      ]
+    }
+  ]
+}

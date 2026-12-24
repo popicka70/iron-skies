@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "foehn-waves",
+  "displayName": "Mountain waves and föhn",
+  "group": "winter",
+  "clock": "day",
+  "months": [1.5, 1.5, 2, 2, 1.5, 0.5, 0.5, 0.5, 1, 2, 1.5, 1.5],
+  "zones": {"alpine": 4, "nordic_west": 1.5, "nordic_east": 0.7, "central_inland": 0.6, "med_central": 0.4, "iberia": 0.3},
+  "windFromDeg": [150, 220],
+  "windFactor": [1.5, 3],
+  "temperatureC": [3, 7],
+  "jetMs": [28, 45],
+  "steps": [
+    {
+      "at": -0.3, "visibilityKm": [40, 80], "turbulence": [0.15, 0.28],
+      "layers": [
+        {"type": "altocumulus-lenticularis", "cover": [0.15, 0.3], "baseM": [3600, 4400], "depthM": [350, 700]},
+        {"type": "cirrus", "cover": [0.05, 0.25], "baseM": [8000, 9000], "depthM": [500, 1300]}
+      ]
+    },
+    {
+      "at": 0.5, "visibilityKm": [50, 100], "turbulence": [0.2, 0.35],
+      "layers": [
+        {"type": "altocumulus-lenticularis", "cover": [0.25, 0.45], "baseM": [3700, 4600], "depthM": [400, 900]},
+        {"type": "cirrus", "cover": [0.1, 0.3], "baseM": [8000, 9000], "depthM": [600, 1500]},
+        {"type": "cumulus-humilis", "cover": [0, 0.08], "baseM": [1500, 1900], "depthM": [150, 350]}
+      ]
+    },
+    {
+      "at": 1.0, "visibilityKm": [40, 80], "turbulence": [0.15, 0.3],
+      "layers": [
+        {"type": "altocumulus-lenticularis", "cover": [0.2, 0.4], "baseM": [3600, 4400], "depthM": [400, 800]},
+        {"type": "altocumulus", "cover": [0.05, 0.25], "baseM": [3300, 3500], "depthM": [150, 300]},
+        {"type": "cirrus", "cover": [0.1, 0.35], "baseM": [8000, 9000], "depthM": [600, 1500]}
+      ]
+    }
+  ]
+}

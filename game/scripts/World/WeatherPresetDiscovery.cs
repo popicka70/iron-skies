@@ -133,7 +133,7 @@ public static class WeatherPresetDiscovery
         double simTimeSec,
         GlobeFlight? globe = null)
     {
-        if (preset.Regions.Count == 0)
+        if (!preset.Varies)
         {
             if (preset.Profile is null
                 && preset.SurfaceWindSpeedMs <= 0.0
@@ -175,7 +175,7 @@ public static class WeatherPresetDiscovery
         double simTimeSec,
         GlobeFlight? globe = null)
     {
-        if (preset.Regions.Count == 0 || sim is null)
+        if (!preset.Varies || sim is null)
         {
             return (preset.SurfaceWindSpeedMs, preset.SurfaceWindDirectionDeg);
         }

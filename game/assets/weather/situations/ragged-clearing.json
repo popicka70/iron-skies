@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "ragged-clearing",
+  "displayName": "Ragged clearing after the front",
+  "group": "cold",
+  "clock": "front",
+  "months": [2, 2, 2, 2, 1.5, 1.5, 1.5, 1.5, 2, 2, 2, 2],
+  "windFromDeg": [190, 240],
+  "windFactor": [1.1, 1.8],
+  "jetMs": [20, 40],
+  "passageMin": [20, 70],
+  "frontSpeedKmh": [35, 55],
+  "freezingLevelM": [700, 9000],
+  "steps": [
+    {
+      "at": -50, "visibilityKm": [6, 14], "rain": [0.25, 0.5], "turbulence": [0.15, 0.25],
+      "layers": [
+        {"type": "nimbostratus", "cover": [0.9, 1], "baseM": [800, 1200], "depthM": [3000, 4200]},
+        {"type": "stratus-fractus", "cover": [0.3, 0.5], "baseM": [300, 500], "depthM": [120, 250]}
+      ]
+    },
+    {
+      "at": 10, "visibilityKm": [12, 25], "rain": [0.02, 0.1], "turbulence": [0.2, 0.3], "veerDeg": 45,
+      "layers": [
+        {"type": "stratocumulus", "cover": [0.6, 0.85], "baseM": [700, 1000], "depthM": [350, 500]},
+        {"type": "altostratus", "cover": [0.4, 0.7], "baseM": [3200, 3900], "depthM": [1000, 1700]},
+        {"type": "stratus-fractus", "cover": [0.15, 0.35], "baseM": [350, 500], "depthM": [100, 220]}
+      ]
+    },
+    {
+      "at": 60, "visibilityKm": [25, 50], "turbulence": [0.18, 0.28], "veerDeg": 65, "temperatureC": -2,
+      "layers": [
+        {"type": "stratocumulus", "cover": [0.3, 0.5], "baseM": [800, 1100], "depthM": [300, 450]},
+        {"type": "altocumulus", "cover": [0.15, 0.35], "baseM": [3400, 4100], "depthM": [200, 450]}
+      ]
+    },
+    {
+      "at": 150, "visibilityKm": [35, 70], "turbulence": [0.15, 0.25], "veerDeg": 75, "temperatureC": -3,
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.2, 0.4], "baseM": [900, 1200], "depthM": [600, 1100]},
+        {"type": "cirrus", "cover": [0.05, 0.2], "baseM": [8000, 9000], "depthM": [500, 1200]}
+      ]
+    }
+  ]
+}

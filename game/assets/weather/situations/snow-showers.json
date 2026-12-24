@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "snow-showers",
+  "displayName": "Snow showers",
+  "group": "winter",
+  "clock": "day",
+  "months": [3, 3, 2, 1, 0.2, 0, 0, 0, 0, 0.5, 2, 3],
+  "windFromDeg": [290, 380],
+  "windFactor": [1.1, 1.9],
+  "temperatureC": [-9, -1],
+  "jetMs": [15, 30],
+  "freezingLevelM": [0, 700],
+  "steps": [
+    {
+      "at": -0.3, "visibilityKm": [15, 35], "storm": [0.05, 0.15], "rain": [0, 0.08], "turbulence": [0.12, 0.2],
+      "layers": [
+        {"type": "stratocumulus", "cover": [0.25, 0.45], "baseM": [600, 900], "depthM": [300, 450]},
+        {"type": "cumulus-mediocris", "cover": [0.1, 0.25], "baseM": [500, 800], "depthM": [700, 1300]}
+      ]
+    },
+    {
+      "at": 0.5, "visibilityKm": [12, 30], "storm": [0.2, 0.35], "rain": [0.08, 0.25], "turbulence": [0.2, 0.32],
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.3, 0.5], "baseM": [500, 800], "depthM": [2000, 3000]}
+      ]
+    },
+    {
+      "at": 1.0, "visibilityKm": [15, 35], "storm": [0.1, 0.2], "rain": [0.02, 0.12], "turbulence": [0.12, 0.2],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.2, 0.4], "baseM": [550, 850], "depthM": [900, 1600]}
+      ]
+    }
+  ]
+}

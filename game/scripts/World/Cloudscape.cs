@@ -212,7 +212,7 @@ public sealed partial class Cloudscape : Node3D
 
     internal static bool HasSpatialOrLayeredClouds(WeatherPreset? weather) =>
         weather is not null
-        && (weather.HasRegions
+        && (weather.Varies
             || weather.CloudLayers.Count > 0
             || weather.PrecipitationIntensity > 1e-6
             || weather.ThunderstormActivity > 1e-6);

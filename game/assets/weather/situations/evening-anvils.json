@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "evening-anvils",
+  "displayName": "Evening storms and anvils",
+  "group": "convection",
+  "clock": "day",
+  "months": [0, 0, 0, 0.5, 1, 1.5, 1.5, 1.5, 1, 0.5, 0, 0],
+  "windFactor": [0.4, 1],
+  "temperatureC": [2, 6],
+  "freezingLevelM": [2200, 9000],
+  "steps": [
+    {
+      "at": 0.3, "visibilityKm": [18, 35], "turbulence": [0.1, 0.18],
+      "layers": [
+        {"type": "cumulus-humilis", "cover": [0.08, 0.2], "baseM": [1000, 1400], "depthM": [250, 600]}
+      ]
+    },
+    {
+      "at": 0.6, "visibilityKm": [18, 40], "storm": [0.05, 0.12], "turbulence": [0.2, 0.3],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.15, 0.3], "baseM": [1200, 1600], "depthM": [1200, 2200]}
+      ]
+    },
+    {
+      "at": 0.85, "visibilityKm": [15, 35], "storm": [0.3, 0.5], "rain": [0, 0.1], "turbulence": [0.2, 0.32],
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.12, 0.25], "baseM": [1200, 1600], "depthM": [3000, 4800]},
+        {"type": "cirrostratus", "cover": [0.2, 0.4], "baseM": [9300, 10200], "depthM": [800, 1600]}
+      ]
+    },
+    {
+      "at": 1.05, "visibilityKm": [18, 40], "storm": [0.2, 0.35], "turbulence": [0.1, 0.18],
+      "layers": [
+        {"type": "cirrostratus", "cover": [0.4, 0.65], "baseM": [9200, 10000], "depthM": [900, 1800]},
+        {"type": "altocumulus", "cover": [0.1, 0.3], "baseM": [3800, 4500], "depthM": [200, 450]}
+      ]
+    },
+    {
+      "at": 1.4, "visibilityKm": [18, 35], "storm": [0.02, 0.06],
+      "layers": [
+        {"type": "cirrus", "cover": [0.2, 0.4], "baseM": [9200, 10200], "depthM": [500, 1400]}
+      ]
+    }
+  ]
+}
