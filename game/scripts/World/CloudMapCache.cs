@@ -279,7 +279,7 @@ internal sealed class CloudMap
     private const int HighSlot = 5;
     private static readonly CloudShape Nothing = new(-1, CloudType.Stratus, -1.0, 0.0, 0.0);
 
-    private static Half Rim(double inside) => (Half)Math.Clamp(inside, -1.0, 1.0);
+    private static Half Rim(double inside) => (Half)Math.Clamp(inside, -1.0, 2.0);
 
     // Two layers of one deck above the same place: the one with more cloud is drawn. In a gap of both,
     // the one with the nearer rim.
@@ -419,20 +419,21 @@ internal sealed class CloudMap
 
     /// <summary>
     /// Place of a type on the scale of its deck in the shader: low 0 flat stratus, 0.38 rolls and
-    /// patches, 0.69 heaps, 0.95 thunderstorm; middle 0.15 sheet, 0.5 patches; high 0.12 fibres,
+    /// patches, 0.69 heaps, 0.95 thunderstorm; middle 0.15 sheet, 0.5 patches, 0.85 lenses; high 0.12 fibres,
     /// 0.45 ripples, 0.85 veil.
     /// </summary>
     internal static float Genus(CloudType type) => type switch
     {
         CloudType.Fog or CloudType.Stratus => 0.08f,
-        CloudType.StratusFractus => 0.14f,
+        CloudType.StratusFractus => 0.69f,
         CloudType.Nimbostratus => 0.18f,
         CloudType.Stratocumulus or CloudType.StratocumulusRolls => 0.38f,
         CloudType.CumulusHumilis or CloudType.CumulusStreets or CloudType.CumulusMediocris => 0.69f,
         CloudType.CumulusCongestus => 0.74f,
         CloudType.Cumulonimbus or CloudType.CumulonimbusIncus => 0.95f,
         CloudType.Altostratus => 0.15f,
-        CloudType.Altocumulus or CloudType.AltocumulusLenticularis => 0.5f,
+        CloudType.Altocumulus => 0.5f,
+        CloudType.AltocumulusLenticularis => 0.85f,
         CloudType.Cirrus => 0.12f,
         CloudType.Cirrocumulus => 0.45f,
         CloudType.Cirrostratus => 0.85f,

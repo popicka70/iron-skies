@@ -41,12 +41,11 @@ float deck_depth(vec2 ground_en, vec2 sun_en_dir, float cot_elev, vec2 range_m) 
         float alt_m = mix(z_min, z_max, STEP_FRACS[i]);
         vec2 sample_en = ground_en + sun_en_dir * min(alt_m * cot_elev, 12000.0);
         CloudWeatherSample wf = map_towards_sun(ground_en, sun_en_dir, cot_elev, alt_m);
-        float unused;
-        mean_ext += STEP_WEIGHTS[i] * vc_sample_cloud_density(
+        mean_ext += STEP_WEIGHTS[i] * vc_sample_matter(
             sample_en, alt_m, wf,
             u.adv_low_mid.xy, u.adv_low_mid.zw,
             u.glow_time_and_air.z, 0.0, 500.0,
-            tex_base_noise, tex_detail_noise, tex_curl_noise, unused);
+            tex_base_noise, tex_detail_noise, tex_curl_noise).ext;
     }
     return mean_ext * (z_max - z_min);
 }

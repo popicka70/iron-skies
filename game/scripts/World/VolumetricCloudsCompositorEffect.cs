@@ -69,7 +69,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 {
     private const int UboSizeBytes = 512;
     private const int BaseNoiseDim = 128;
-    private const int DetailNoiseDim = 64;
+    private const int DetailNoiseDim = 128;
     private const int CurlNoiseDim = 128;
     private const int BlueNoiseDim = 64;
 

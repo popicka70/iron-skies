@@ -10,14 +10,19 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 4) in;
 
 layout(rgba8, set = 0, binding = 0) uniform writeonly image3D out_base_noise;
 
+// Integer hash (pcg3d, Jarzynski and Olano 2020). A hash from sin() loses its last digits on the graphics
+// card and drew rows of equal knobs.
 vec3 hash33_tile(vec3 p, float period) {
-    p = mod(p, period);
-    vec3 q = vec3(
-        dot(p, vec3(127.1, 311.7, 74.7)),
-        dot(p, vec3(269.5, 183.3, 246.1)),
-        dot(p, vec3(113.5, 271.9, 124.6))
-    );
-    return fract(sin(q) * 43758.5453123);
+    uvec3 v = uvec3(ivec3(mod(p, period))) + uvec3(11u, 137u, 1009u);
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    return vec3(v >> 8u) / 16777216.0;
 }
 
 float gradient_noise_tile(vec3 uvw, float freq) {
@@ -75,14 +80,14 @@ float worley_tile(vec3 uvw, float freq) {
             }
         }
     }
-    return clamp(1.0 - sqrt(min_d2) * 1.12, 0.0, 1.0);
+    // Round heads with sharp seams between them, not cones.
+    return clamp(1.0 - min_d2 * 1.45, 0.0, 1.0);
 }
 
+// Two octaves only: a cell needs 16 texels, or the straight lines between texels show as flat bands when
+// the sun stands high.
 float worley_fbm(vec3 uvw, float freq) {
-    float w0 = worley_tile(uvw, freq);
-    float w1 = worley_tile(uvw, freq * 2.0);
-    float w2 = worley_tile(uvw, freq * 4.0);
-    return clamp(w0 * 0.625 + w1 * 0.250 + w2 * 0.125, 0.0, 1.0);
+    return worley_tile(uvw, freq) * 0.70 + worley_tile(uvw, freq * 2.0) * 0.30;
 }
 
 void main() {

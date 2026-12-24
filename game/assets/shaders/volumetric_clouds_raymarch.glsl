@@ -41,8 +41,6 @@ vec4 haze_to(vec3 dir, float distance_m, float cos_theta) {
     return vec4(gas.rgb * gas_phase + textureLod(tex_air_haze, uv, 0.0).rgb * haze_phase, 1.0 - gas.a);
 }
 
-const float GOLDEN_RATIO = 0.61803398875;
-
 vec2 intersect_sphere(vec3 ro, vec3 rd, vec3 center, float radius) {
     vec3 oc = ro - center;
     float b = dot(oc, rd);
@@ -75,14 +73,20 @@ vec3 get_earth_center() {
     return vec3(0.0, geoid_y - VC_EARTH_RADIUS_M, 0.0);
 }
 
+// Height above the sea. The distance to the centre of the earth has steps of half a metre in a float.
+float height_of(vec3 p, vec3 earth_center) {
+    vec2 side = p.xz - earth_center.xz;
+    return p.y - (u.cam_pos_and_alt.y - u.cam_pos_and_alt.w) + dot(side, side) / (2.0 * VC_EARTH_RADIUS_M);
+}
+
 CloudWeatherSample map_at(vec2 pos_en) {
     return vc_sample_weather_field(tex_weather0, tex_weather1, tex_weather2, pos_en, CLOUD_MAP_CENTERS);
 }
 
-float extinction_at(vec2 pos_en, float alt, CloudWeatherSample wf, float detail, float footprint_m, out float sheet) {
-    return vc_sample_cloud_density(
+CloudMatter matter_at(vec2 pos_en, float alt, CloudWeatherSample wf, float detail, float footprint_m) {
+    return vc_sample_matter(
         pos_en, alt, wf, u.adv_low_mid.xy, u.adv_low_mid.zw, u.glow_time_and_air.z, detail, footprint_m,
-        tex_base_noise, tex_detail_noise, tex_curl_noise, sheet);
+        tex_base_noise, tex_detail_noise, tex_curl_noise);
 }
 
 // Optical depth towards the light: near looks see the real surface, far ones a smooth cloud. No fine
@@ -93,16 +97,15 @@ float depth_to_light(vec3 start, vec3 light_dir, vec3 earth_center, float min_m,
     float dist = 0.0;
     for (int i = 0; i < steps && depth < 80.0; i++) {
         vec3 p = start + light_dir * (dist + step_len * (0.25 + 0.5 * jitter));
-        float alt = length(p - earth_center) - VC_EARTH_RADIUS_M;
+        float alt = height_of(p, earth_center);
         if (alt > max_m + 30.0) {
             break;
         }
         if (alt >= min_m - 30.0) {
             vec2 pos_en = vec2(p.x, -p.z);
             CloudWeatherSample wf = map_at(pos_en);
-            float unused;
             depth += step_len * (i < 3
-                ? extinction_at(pos_en, alt, wf, i == 0 ? 0.5 : 0.0, i == 0 ? 90.0 : 500.0, unused)
+                ? matter_at(pos_en, alt, wf, i == 0 ? 0.6 : 0.0, i == 0 ? 90.0 : 500.0).ext
                 : vc_smooth_density(wf, alt));
         }
         dist += step_len;
@@ -112,39 +115,39 @@ float depth_to_light(vec3 start, vec3 light_dir, vec3 earth_center, float min_m,
 }
 
 // Light that a point in a cloud sends to the eye (per unit of extinction).
-vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, float ext, float sheet,
+vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, CloudMatter m,
     vec3 light_dir, vec3 phases, float min_m, float max_m, int steps, float jitter)
 {
     vec3 light = u.light_and_flash.rgb;
     vec3 sky = u.sky_light_and_night.rgb;
     float light_sin = max(light_dir.y, 0.0);
-
-    vec2 low = vc_has_low(wf)
-        ? vc_deck_depths(wf.low_rim, wf.low_base_m, wf.low_top_m, wf.low_ext, alt) : vec2(0.0);
-    vec2 mid = vc_has_mid(wf)
-        ? vc_deck_depths(wf.mid_rim, wf.mid_base_m, wf.mid_top_m, wf.mid_ext, alt) : vec2(0.0);
-    float high = wf.high_depth * vc_high_cover(wf);
     bool tower = wf.storm_weight > 0.4;
-    bool in_low = tower || alt <= wf.low_top_m || mid.y <= 0.0;
+    bool in_low = tower || !vc_has_mid(wf) || alt < wf.mid_base_m;
 
-    // Sky and ground, through what lies above and below.
-    vec2 around = low + mid + vec2(high, 0.0);
+    // Through how much cloud the light from above and from below comes: this deck and the others.
+    vec2 around = vec2(m.above_m, m.below_m) * (in_low ? wf.low_ext : wf.mid_ext) * 0.75;
+    float above_deck = wf.high_depth * vc_high_cover(wf);
+    if (in_low && !tower && vc_has_mid(wf)) {
+        above_deck += vc_deck_depths(wf.mid_rim, wf.mid_base_m, wf.mid_top_m, wf.mid_ext, alt).x;
+    }
+    float below_deck = !in_low && vc_has_low(wf)
+        ? vc_deck_depths(wf.low_rim, wf.low_base_m, wf.low_top_m, wf.low_ext, alt).y : 0.0;
     // One look upwards finds the hollows between the heads.
-    float unused;
-    vec3 p_up = p + vec3(0.0, 70.0, 0.0);
-    around.x = max(around.x, 160.0 * extinction_at(vec2(p_up.x, -p_up.z), alt + 70.0, wf, 0.0, 300.0, unused));
-    float from_sky = vc_sky_share(around.x, around.y, sheet);
+    vec3 p_up = p + vec3(0.0, 90.0, 0.0);
+    around.x = max(around.x * mix(0.6, 1.0, m.sheet),
+        (1.0 - m.sheet) * 220.0 * matter_at(vec2(p_up.x, -p_up.z), alt + 90.0, wf, 0.0, 300.0).ext);
+
+    float from_sky = vc_sky_share(around.x + above_deck, around.y + below_deck, m.sheet);
     // Above a lower deck the light from below comes from its top, not from the ground.
-    float deck = in_low ? 0.0 : VC_TURN * low.y / (VC_TURN * low.y + 1.5);
+    float deck = VC_TURN * below_deck / (VC_TURN * below_deck + 1.5);
     vec3 below = mix(u.ground_light_and_outer.rgb, sky + light * light_sin, deck);
     vec3 result = mix(below, sky, from_sky);
 
-    float depth = depth_to_light(p, light_dir, earth_center, min_m, max_m, steps, jitter);
     // Decks far above are not reached by the few steps.
-    depth += (high + (in_low && !tower ? mid.x : 0.0)) / max(light_sin, 0.15);
-    float away = min((in_low ? low.y + (tower ? mid.y : 0.0) : mid.y) / max(light_sin, 0.15),
-        ext * mix(0.5, 4.0, sheet) * wf.low_cell_m);
-    return result + light * vc_sun_light(phases, depth, away, light_sin, sheet);
+    float depth = depth_to_light(p, light_dir, earth_center, min_m, max_m, steps, jitter)
+        + above_deck / max(light_sin, 0.15);
+    float away = min(around.y / max(light_sin, 0.15), m.ext * mix(0.5, 4.0, m.sheet) * wf.low_cell_m);
+    return result + light * vc_sun_light(phases, depth, away, light_sin, m.sheet);
 }
 
 // High ice cloud as one thin layer: fibres along the wind (high_type near 0), ripples (0.5) or a veil (1).
@@ -328,7 +331,10 @@ void main() {
 
         ivec2 bn_coord = px & 63;
         float bn = texelFetch(tex_blue_noise, bn_coord, 0).r;
-        float jitter = fract(bn + float(u.frame_and_quality.x & 255) * GOLDEN_RATIO);
+        // A pixel is new only every checkerboard-squared frames, so count those.
+        int turn = (u.frame_and_quality.x & 1023) / max(u.frame_and_quality.y * u.frame_and_quality.y, 1);
+        vec3 jitters = fract(bn + vec3(0.0, 0.37, 0.71) + float(turn) * vec3(0.6180340, 0.7548777, 0.5698403));
+        float jitter = jitters.x;
 
         float span = t_end - t_start;
         float march_span = min(span, 115000.0);
@@ -376,7 +382,7 @@ void main() {
             }
 
             vec3 p = ro + rd * t;
-            float alt = length(p - earth_center) - VC_EARTH_RADIUS_M;
+            float alt = height_of(p, earth_center);
             if (alt < shell_min_m - 40.0 || alt > shell_max_m + 40.0) {
                 t += dt;
                 continue;
@@ -393,9 +399,9 @@ void main() {
             }
 
             float footprint_m = t * cone_angle;
-            float detail_w = in_cloud ? (1.0 - smoothstep(28000.0, 95000.0, t) * 0.72) : 0.0;
-            float sheet;
-            float ext = extinction_at(pos_en, alt, wf, detail_w, footprint_m, sheet);
+            float detail_w = in_cloud ? (1.0 - smoothstep(28000.0, 95000.0, t) * 0.72) : -1.0;
+            CloudMatter m = matter_at(pos_en, alt, wf, detail_w, footprint_m);
+            float ext = m.ext;
 
             if (ext <= 1.0e-6) {
                 last_ext = 0.0;
@@ -410,12 +416,13 @@ void main() {
                 continue;
             }
 
-            // Deterministic fractional step-back on entering cloud (no second random multiplier).
+            // Search the last coarse step again with fine ones, from a new random place: the coarse steps
+            // are much the same for all neighbours and would draw contour lines on the cloud.
             if (!in_cloud) {
                 in_cloud = true;
                 empty_steps_in_cloud = 0;
                 t_hit = t;
-                t = max(t_done, t - dt_coarse * 0.90);
+                t = max(t_done, t - dt_coarse) + dt_fine * jitters.z;
                 continue;
             }
 
@@ -433,8 +440,8 @@ void main() {
             float back_m = clamp(step_dist - seen_m, 0.0, step_dist * 0.9);
             vec3 p_lit = p - rd * back_m;
             vec3 radiance = light_at(
-                p_lit, alt - rd.y * back_m, earth_center, wf, ext, sheet, light_dir, phases,
-                shell_min_m, shell_max_m, light_steps, bn);
+                p_lit, alt - rd.y * back_m, earth_center, wf, m, light_dir, phases,
+                shell_min_m, shell_max_m, light_steps, jitters.y);
             radiance += vec3(0.10, 0.62, 0.40) * (u.glow_time_and_air.x * 0.12);
             float flash = max(u.light_and_flash.w, u.glow_time_and_air.y) * wf.storm_weight;
             radiance += vec3(0.76, 0.86, 1.05) * (flash * 1.2);
