@@ -70,6 +70,11 @@ vec2 vc_rot_neg(vec2 v) {
     return vec2(0.8 * v.x + 0.6 * v.y, -0.6 * v.x + 0.8 * v.y);
 }
 
+// 1 in a storm that has no anvil yet.
+float vc_young_storm(CloudWeatherSample wf) {
+    return smoothstep(0.85, 0.97, wf.storm_weight);
+}
+
 // Reads the near map (250 m texels), the far map (1 km) or both where they meet. tex2 holds the types
 // and the wind direction over the window of the far map.
 CloudWeatherSample vc_sample_weather_field(
@@ -114,10 +119,11 @@ CloudWeatherSample vc_sample_weather_field(
     s.high_type = clamp(t2.b, 0.0, 1.0);
     s.flow_angle_rad = t2.a;
     vec4 t3 = textureLod(map_tex2, vec3(far_uv, 1.0), 0.0);
-    // Storm cells are not in the coarse map: a tower has the weight 1, its anvil about 0.2.
+    // Storm cells are not in the coarse map: a young tower has the weight 1, one below an anvil 0.8, and
+    // the anvil alone 0.2.
     float storm = smoothstep(0.4, 0.8, s.storm_weight);
     s.low_ext = mix(t3.r, VC_STORM_EXTINCTION, storm);
-    s.mid_ext = mix(mix(t3.g, VC_ANVIL_EXTINCTION, smoothstep(0.05, 0.15, s.storm_weight)), VC_STORM_EXTINCTION, storm);
+    s.mid_ext = mix(mix(t3.g, VC_ANVIL_EXTINCTION, smoothstep(0.05, 0.15, s.storm_weight)), VC_STORM_EXTINCTION, vc_young_storm(s));
     s.high_depth = t3.b;
     s.low_cell_m = max(t3.a, 200.0);
     return s;
@@ -152,6 +158,7 @@ float vc_dome_inset(float h, float rim_share, float reach) {
 // A storm tower leans inwards all the way up. The numbers stand in CloudFieldModel.Storms.cs.
 const float VC_TOWER_RIM = 0.15;
 const float VC_TOWER_REACH = 1.6;
+const float VC_TOWER_UNIT_M = 1400.0;
 float vc_tower_inset(float h) {
     return VC_TOWER_REACH * clamp((h - VC_TOWER_RIM) / (1.0 - VC_TOWER_RIM), 0.0, 1.0);
 }
@@ -232,7 +239,7 @@ CloudMatter vc_sample_matter(
         float flat_w = family.x + family.y;
         float cell_m = mix(wf.low_cell_m, 5000.0, tower);
         // In the pattern of the map, one unit is about a fifth of a cell.
-        float unit_m = mix(clamp(0.22 * cell_m, 250.0, 1600.0), 2000.0, tower);
+        float unit_m = mix(clamp(0.22 * cell_m, 250.0, 1600.0), VC_TOWER_UNIT_M, tower);
         float rim_share = vc_low_rim_share(family);
         float boil = time_sec * 0.0025;
 
@@ -248,7 +255,7 @@ CloudMatter vc_sample_matter(
             // A storm is a cell of its own, or a whole layer of cumulonimbus in the weather.
             float layer_storm = family.z * smoothstep(0.80, 0.93, wf.low_type) * smoothstep(5000.0, 7000.0, full_m);
             float storm = max(tower, layer_storm);
-            float anvil_top = max(tower * smoothstep(0.85, 0.97, wf.storm_weight), layer_storm);
+            float anvil_top = max(tower * (1.0 - vc_young_storm(wf)), layer_storm);
             float above_base = alt_msl_m - base_m;
             float h = clamp(above_base / full_m, 0.0, 1.0);
             float inset = mix(mix(vc_dome_inset(h, rim_share, reach), vc_tower_inset(h), tower), vc_anvil_inset(h), anvil_top);
@@ -337,8 +344,9 @@ CloudMatter vc_sample_matter(
         }
     }
 
-    // The upper part of a tower is drawn above; this deck is for separate layers and the anvil.
-    float mid_w = 1.0 - tower;
+    // The upper part of a tower is drawn above; this deck is for separate layers and the anvil, which also
+    // covers the sloping sides of its tower.
+    float mid_w = 1.0 - tower * vc_young_storm(wf);
     if (has_mid && mid_w > 0.02 && alt_msl_m >= wf.mid_base_m - 60.0 && alt_msl_m <= wf.mid_top_m + 60.0) {
         vec2 adv_en = pos_en_m + mid_adv_en_m;
         vec2 curl = textureLod(curl_tex, adv_en / VC_CURL_TILE_M, 0.0).rg * 2.0 - 1.0;
@@ -426,9 +434,10 @@ float vc_cirrus(vec2 pos_en_m, CloudWeatherSample wf, vec2 high_adv_en_m, sample
 // at random: they would find either cloud or none and paint flat patches.
 float vc_smooth_density(CloudWeatherSample wf, float alt_msl_m) {
     float e = 0.0;
-    if (vc_has_low(wf) && alt_msl_m > wf.low_base_m && alt_msl_m < wf.low_top_m) {
-        float h = (alt_msl_m - wf.low_base_m) / (wf.low_top_m - wf.low_base_m);
-        vec4 family = vc_low_families(wf);
+    vec4 family = vc_low_families(wf);
+    float low_top_m = mix(wf.low_top_m, max(wf.low_top_m, wf.mid_top_m), family.w);
+    if (vc_has_low(wf) && alt_msl_m > wf.low_base_m && alt_msl_m < low_top_m) {
+        float h = (alt_msl_m - wf.low_base_m) / (low_top_m - wf.low_base_m);
         float inset = mix(vc_dome_inset(h, vc_low_rim_share(family), vc_low_reach(family)), vc_tower_inset(h), family.w);
         e = wf.low_ext * smoothstep(-0.25, 0.35, wf.low_rim - inset) * smoothstep(0.0, 0.1, h);
     }

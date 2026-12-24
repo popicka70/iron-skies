@@ -36,7 +36,8 @@ public sealed partial class CloudFieldModel
     private const double MaxStormRadiusM = 8_000.0;
     private const double WidestTower = 1.35;       // in radii; it stays below the reach of the anvil
     public const double TowerRim = 0.15;          // height at the rim, as a share of the full height
-    public const double TowerReach = 1.6;         // full height here; both also in the density shader
+    public const double TowerReach = 1.6;         // full height here, in units of TowerUnitM
+    public const double TowerUnitM = 1_400.0;     // way inwards for one unit; all three also in the density shader
     private const double AnvilRadius = 1.5;        // in tower radii
     private const double AnvilShift = 0.5;
     private const double AnvilDepth = 0.2;         // part of the storm height
@@ -277,26 +278,38 @@ public sealed partial class CloudFieldModel
             s.WindE, s.WindN);
     }
 
-    // 1 in the middle of a tower, 0 at its rim, negative outside. A tower is not round: several turrets stand
-    // side by side and only the middle ones reach the top, until the anvil spreads over all of them.
+    // Way from the rim of a tower inwards in 2 * TowerUnitM, negative outside. A tower is not round: several
+    // turrets stand side by side and only the middle ones reach the top, until the anvil spreads over all of
+    // them. It has to be a true distance: where it rises faster, the picture leaves no room for the slope and
+    // the heads of the cloud, and draws a plain wall.
     private static double InsideTower(in StormCell s, in Place at, out double height)
     {
         height = 1.0;
-        double squared = DistanceSquared(in at, s.EastM, s.NorthM) / (s.RadiusM * s.RadiusM);
-        if (squared > WidestTower * WidestTower)
+        double x = (at.EastM - s.EastM) / s.RadiusM, y = (at.NorthM - s.NorthM) / s.RadiusM;
+        double limit = WidestTower + TowerUnitM / s.RadiusM;
+        if (x * x + y * y > limit * limit)
         {
-            return 1.0 - squared;
+            return -1.0;
         }
 
-        double x = (at.EastM - s.EastM) / s.RadiusM, y = (at.NorthM - s.NorthM) / s.RadiusM;
-        double width = DeterministicMath.Clamp(
-            1.0 + 0.65 * CloudPattern.Noise(1.3 * x, 1.3 * y, s.Id + 11UL) + 0.12 * CloudPattern.Noise(2.9 * x, 2.9 * y, s.Id + 12UL),
-            0.6, WidestTower);
-        double inside = 1.0 - squared / (width * width);
+        // A value divided by its slope is about the distance to where it is zero.
+        const double Step = 0.05;
+        double left = LeftToRim(x, y, s.Id);
+        double slopeX = (LeftToRim(x + Step, y, s.Id) - left) / Step, slopeY = (LeftToRim(x, y + Step, s.Id) - left) / Step;
+        double slope = DeterministicMath.Sqrt(slopeX * slopeX + slopeY * slopeY);
+        double inside = left * s.RadiusM / (DeterministicMath.Max(1.0, slope) * 2.0 * TowerUnitM);
         double anvil = DeterministicMath.Min(1.0, 4.0 * s.AnvilRadiusM / (AnvilRadius * s.RadiusM));
         double turret = 0.70 + 0.30 * Unit(CloudPattern.Noise(2.2 * x, 2.2 * y, s.Id + 13UL));
         height = DeterministicMath.Lerp(turret, 1.0, DeterministicMath.Max(anvil, SmoothStep(0.35, 0.80, inside)));
         return inside;
+    }
+
+    // How much wider the tower is in this direction than the place is away from its middle, in radii.
+    private static double LeftToRim(double x, double y, ulong id)
+    {
+        double width = 1.0 + 0.65 * CloudPattern.Noise(1.3 * x, 1.3 * y, id + 11UL)
+            + 0.12 * CloudPattern.Noise(2.9 * x, 2.9 * y, id + 12UL);
+        return DeterministicMath.Clamp(width, 0.6, WidestTower) - DeterministicMath.Sqrt(x * x + y * y);
     }
 
     // The densest tower and the densest anvil above a place.

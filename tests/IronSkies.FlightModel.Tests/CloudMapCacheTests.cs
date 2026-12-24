@@ -7,7 +7,7 @@ using IronSkies.Game.World;
 namespace IronSkies.FlightModel.Tests;
 
 /// <summary>Spec 0082 step 10: the drawn clouds are texels of the shared cloud field.</summary>
-public sealed class CloudMapCacheTests
+public sealed class CloudMapCacheTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private const double East0 = 700_000.0, North0 = 5_450_000.0; // near Caen in the game grid
     private const ulong Seed = 77UL;
@@ -122,6 +122,40 @@ public sealed class CloudMapCacheTests
         }
 
         Assert.InRange(clouds, 20_000, CloudMap.Size * CloudMap.Size - 20_000);
+    }
+
+    [Fact]
+    public void Small_clouds_do_not_cut_off_the_heads_of_a_storm()
+    {
+        var preset = new WeatherPreset(
+            "storm", 6.0, 250.0, 1.0 / 7.0, 300.0, 0.0, 150.0, 0.0, 40.0, null,
+            cloudLayers: [new CloudLayerSpec(3_800.0, 4_400.0, 0.5)], thunderstormActivity: 1.0);
+        CloudMapCache cache = NewCache();
+        Assert.True(cache.Update(preset, Seed, East0, North0, 3_000.0));
+        CloudMap map = cache.Near!;
+        CloudFieldModel field = Field(preset, Seed);
+        ReadOnlySpan<Half> t0 = MemoryMarshal.Cast<byte, Half>(map.Texels0);
+        Span<CloudShape> shapes = stackalloc CloudShape[CloudFieldModel.MaxColumnLayers];
+        int beside = 0, cut = 0;
+        for (int i = 0; i < CloudMap.Size * CloudMap.Size; i++)
+        {
+            int count = field.SampleShapes(
+                map.To.CenterEastM + ((i % CloudMap.Size + 0.5) / CloudMap.Size - 0.5) * map.ExtentM,
+                map.To.CenterNorthM + ((i / CloudMap.Size + 0.5) / CloudMap.Size - 0.5) * map.ExtentM, map.To.TimeSec, shapes);
+            foreach (CloudShape shape in shapes[..count])
+            {
+                // Just outside of the rim, where the noise of the shader still draws heads.
+                if (shape.Slot == CloudFieldModel.StormSlot && shape.Inside is > -0.3 and < 0.0)
+                {
+                    beside++;
+                    cut += (double)t0[i * 4] < shape.Inside - 0.05 ? 1 : 0;
+                }
+            }
+        }
+
+        output.WriteLine($"{cut} of {beside} places cut off");
+        Assert.True(beside > 500);
+        Assert.InRange(cut, 0, beside / 50);
     }
 
     [Fact]
@@ -278,6 +312,7 @@ public sealed class CloudMapCacheTests
         Assert.Equal(CloudFieldModel.HeapReach, Constant(Density, "VC_HEAP_REACH"));
         Assert.Equal(CloudFieldModel.TowerRim, Constant(Density, "VC_TOWER_RIM"));
         Assert.Equal(CloudFieldModel.TowerReach, Constant(Density, "VC_TOWER_REACH"));
+        Assert.Equal(CloudFieldModel.TowerUnitM, Constant(Density, "VC_TOWER_UNIT_M"));
         Assert.Equal(CloudMap.RimReach, Constant(Density, "VC_RIM_REACH"));
         Assert.Equal(VolumetricCloudModel.ShadowNearExtentM, Constant(Density, "VC_SHADOW_NEAR_M"));
         Assert.Equal(VolumetricCloudModel.ShadowFarExtentM, Constant(Density, "VC_SHADOW_FAR_M"));
