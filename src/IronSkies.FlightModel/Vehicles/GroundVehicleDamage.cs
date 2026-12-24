@@ -147,7 +147,8 @@ public static class GroundVehicleDamage
         }
 
         // Fuel/ammo ignition via incendiary/HE or deep penetration.
-        bool canIgnite = incendiary || isExplosive || caliberMm >= 12.7;
+        bool isIncendiaryRound = incendiary || ammoKind == AmmunitionKind.Incendiary;
+        bool canIgnite = isIncendiaryRound || isExplosive || caliberMm >= 12.7;
         if (archetype.CargoHazard == CargoHazardClass.Fuel && canIgnite && (archetype.Hazard.AllowCannonIncendiary || explosiveMassKg > 0.0))
         {
             if (state.Stage < VehicleDamageStage.Burning)
@@ -159,7 +160,7 @@ public static class GroundVehicleDamage
                 state.HazardCountdownS = minD + (maxD - minD) * rng.NextDouble();
             }
         }
-        else if (archetype.CargoHazard == CargoHazardClass.Ammunition && (isExplosive || (incendiary && caliberMm >= 12.7)))
+        else if (archetype.CargoHazard == CargoHazardClass.Ammunition && (isExplosive || (isIncendiaryRound && caliberMm >= 12.7)))
         {
             if (state.Stage < VehicleDamageStage.Burning)
             {

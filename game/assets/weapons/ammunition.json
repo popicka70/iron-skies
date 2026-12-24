@@ -35,6 +35,23 @@
       "source": "RAF .303 W Mk I / B Mk VI AP-Incendiary."
     },
     {
+      "id": "303-de-wilde",
+      "caliberMm": 7.7,
+      "massKg": 0.0108,
+      "dragFactorM2PerKg": 0.00164,
+      "kind": "i",
+      "penetrationMmRha": 5.5,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.20,
+      "source": "RAF .303 B Mk VI/VII 'De Wilde' incendiary (bright white-blue flash on skin impact)."
+    },
+    {
       "id": "303-tracer-red",
       "caliberMm": 7.7,
       "massKg": 0.0106,
@@ -46,10 +63,10 @@
       "incendiary": true,
       "tracerColor": "red",
       "tracerIgnitionDelayS": 0.025,
-      "tracerBurnS": 1.05,
+      "tracerBurnS": 0.90,
       "selfDestructS": 0.0,
       "damageScale": 0.95,
-      "source": "RAF .303 G-type Mk VIz red tracer (600-800 yd burnout)."
+      "source": "RAF .303 G-type Mk VIz red tracer (~0.90 s burnout)."
     },
     {
       "id": "792-smk",
@@ -95,12 +112,46 @@
       "explosiveMassKg": 0.0,
       "blastRadiusM": 0.0,
       "incendiary": true,
-      "tracerColor": "orange",
+      "tracerColor": "yellow_white",
       "tracerIgnitionDelayS": 0.025,
-      "tracerBurnS": 1.40,
+      "tracerBurnS": 1.35,
       "selfDestructS": 0.0,
       "damageScale": 1.0,
-      "source": "Luftwaffe 7.92x57mm S.m.K.-L'spur Leuchtspur tracer."
+      "source": "Luftwaffe 7.92x57mm S.m.K.-L'spur yellow-white Leuchtspur tracer."
+    },
+    {
+      "id": "13mm-hei",
+      "caliberMm": 13.0,
+      "massKg": 0.0340,
+      "dragFactorM2PerKg": 0.00165,
+      "kind": "hei",
+      "penetrationMmRha": 6.0,
+      "explosiveMassKg": 0.0014,
+      "blastRadiusM": 0.45,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.25,
+      "source": "Luftwaffe 13x64mmB Brsprgr. o. L'spur non-tracer HEI (MG 131, 1.4 g PETN)."
+    },
+    {
+      "id": "13mm-api",
+      "caliberMm": 13.0,
+      "massKg": 0.0385,
+      "dragFactorM2PerKg": 0.00150,
+      "kind": "api",
+      "penetrationMmRha": 12.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.05,
+      "source": "Luftwaffe 13x64mmB Pzbrgr. non-tracer AP-I (MG 131, ~38.5 g)."
     },
     {
       "id": "13mm-apt",
@@ -129,12 +180,12 @@
       "explosiveMassKg": 0.0014,
       "blastRadiusM": 0.45,
       "incendiary": true,
-      "tracerColor": "red",
+      "tracerColor": "orange",
       "tracerIgnitionDelayS": 0.025,
       "tracerBurnS": 1.50,
       "selfDestructS": 0.0,
       "damageScale": 1.25,
-      "source": "Luftwaffe 13x64mmB Brsprgr. L'spur HEI-T (MG 131, 1.4 g PETN)."
+      "source": "Luftwaffe 13x64mmB Brsprgr. L'spur amber-orange HEI-T (MG 131, 1.4 g PETN)."
     },
     {
       "id": "50-m2-ball",
@@ -181,18 +232,18 @@
       "blastRadiusM": 0.0,
       "incendiary": true,
       "tracerColor": "red",
-      "tracerIgnitionDelayS": 0.025,
-      "tracerBurnS": 0.85,
+      "tracerIgnitionDelayS": 0.060,
+      "tracerBurnS": 2.15,
       "selfDestructS": 0.0,
       "damageScale": 1.10,
-      "source": "US .50 BMG M20 API-T (~500-600 yd crimson-red tracer burnout)."
+      "source": "US .50 BMG M20 API-T (~0.060 s dim ignition, ~2.15 s / ~1,350 m crimson-red tracer burnout)."
     },
     {
       "id": "50-m23-i",
       "caliberMm": 12.7,
       "massKg": 0.0332,
       "dragFactorM2PerKg": 0.00112,
-      "kind": "api",
+      "kind": "i",
       "penetrationMmRha": 10.0,
       "explosiveMassKg": 0.0020,
       "blastRadiusM": 0.35,
@@ -202,7 +253,7 @@
       "tracerBurnS": 0.0,
       "selfDestructS": 0.0,
       "damageScale": 1.25,
-      "source": "US .50 BMG M23 Incendiary (high-energy incendiary tip)."
+      "source": "US .50 BMG M23 Incendiary (IM-28 high-energy incendiary tip)."
     },
     {
       "id": "50-m21-headlight",
@@ -214,12 +265,12 @@
       "explosiveMassKg": 0.0,
       "blastRadiusM": 0.0,
       "incendiary": true,
-      "tracerColor": "orange",
+      "tracerColor": "red_headlight",
       "tracerIgnitionDelayS": 0.020,
-      "tracerBurnS": 1.25,
+      "tracerBurnS": 1.50,
       "selfDestructS": 0.0,
       "damageScale": 1.0,
-      "source": "USAAF late-1944 M21 'Headlight' high-intensity bomber-turret tracer."
+      "source": "USAAF late-1944 M21 'Headlight' high-brilliance crimson-red bomber-turret tracer."
     },
     {
       "id": "20mm-hispano-hei",
@@ -267,10 +318,44 @@
       "incendiary": false,
       "tracerColor": "yellow_white",
       "tracerIgnitionDelayS": 0.025,
-      "tracerBurnS": 1.25,
+      "tracerBurnS": 1.35,
       "selfDestructS": 0.0,
       "damageScale": 0.90,
-      "source": "British 20x110mm Hispano AP-T (600-800 yd yellow-white tracer burnout)."
+      "source": "British 20x110mm Hispano AP-T (~1.35 s yellow-white tracer burnout)."
+    },
+    {
+      "id": "20mm-us-m97-hei",
+      "caliberMm": 20.0,
+      "massKg": 0.1300,
+      "dragFactorM2PerKg": 0.00129,
+      "kind": "hei",
+      "penetrationMmRha": 10.0,
+      "explosiveMassKg": 0.0110,
+      "blastRadiusM": 0.92,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.15,
+      "source": "USAAF 20x110mm M97 HEI (AN/M2 cannon, ~130 g, ~11 g HE/incendiary)."
+    },
+    {
+      "id": "20mm-us-m95-apt",
+      "caliberMm": 20.0,
+      "massKg": 0.1300,
+      "dragFactorM2PerKg": 0.00129,
+      "kind": "ap",
+      "penetrationMmRha": 20.0,
+      "explosiveMassKg": 0.0,
+      "blastRadiusM": 0.0,
+      "incendiary": false,
+      "tracerColor": "red",
+      "tracerIgnitionDelayS": 0.030,
+      "tracerBurnS": 1.65,
+      "selfDestructS": 0.0,
+      "damageScale": 0.95,
+      "source": "USAAF 20x110mm M95 AP-T (AN/M2 cannon, ~1.65 s red tracer burnout)."
     },
     {
       "id": "20mm-mg151-minengeschoss",
@@ -299,12 +384,12 @@
       "explosiveMassKg": 0.0065,
       "blastRadiusM": 0.85,
       "incendiary": true,
-      "tracerColor": "orange",
-      "tracerIgnitionDelayS": 0.020,
+      "tracerColor": "green",
+      "tracerIgnitionDelayS": 0.025,
       "tracerBurnS": 2.40,
       "selfDestructS": 2.60,
       "damageScale": 1.0,
-      "source": "Luftwaffe 20x82mm Brsprgr. L'spur Zerleger (self-destruct ~1,100 m / ~2.6 s)."
+      "source": "Luftwaffe 20x82mm Brsprgr. L'spur Zerleger (green L'spur, self-destruct ~1,100 m / ~2.6 s)."
     },
     {
       "id": "20mm-mg151-api",
@@ -334,17 +419,17 @@
       "blastRadiusM": 0.85,
       "incendiary": true,
       "tracerColor": "dim_glimmspur",
-      "tracerIgnitionDelayS": 0.025,
+      "tracerIgnitionDelayS": 0.120,
       "tracerBurnS": 2.20,
       "selfDestructS": 2.60,
       "damageScale": 1.0,
-      "source": "Luftwaffe 20x82mm Glimmspur low-glare night-fighter tracer with Zerleger."
+      "source": "Luftwaffe 20x82mm Glimmspur low-glare night-fighter tracer (~95 m dark ignition, Zerleger)."
     },
     {
       "id": "30mm-mk108-minengeschoss",
       "caliberMm": 30.0,
       "massKg": 0.3300,
-      "dragFactorM2PerKg": 0.00140,
+      "dragFactorM2PerKg": 0.00150,
       "kind": "minengeschoss",
       "penetrationMmRha": 4.0,
       "explosiveMassKg": 0.0850,
@@ -355,24 +440,58 @@
       "tracerBurnS": 0.0,
       "selfDestructS": 0.0,
       "damageScale": 1.40,
-      "source": "Luftwaffe 30x90mmRB M-Geschoss Ausf. C (330 g, ~85 g PETN/RDX)."
+      "source": "Luftwaffe 30x90mmRB M-Geschoss Ausf. C (330 g, ~85 g PETN/RDX, Schusstafel k_d=0.00150)."
     },
     {
       "id": "30mm-mk108-it",
       "caliberMm": 30.0,
       "massKg": 0.3300,
-      "dragFactorM2PerKg": 0.00145,
+      "dragFactorM2PerKg": 0.00150,
       "kind": "hei",
       "penetrationMmRha": 6.0,
       "explosiveMassKg": 0.0320,
       "blastRadiusM": 1.60,
       "incendiary": true,
       "tracerColor": "orange",
-      "tracerIgnitionDelayS": 0.020,
+      "tracerIgnitionDelayS": 0.025,
+      "tracerBurnS": 2.00,
+      "selfDestructS": 2.30,
+      "damageScale": 1.05,
+      "source": "Luftwaffe 30x90mmRB Brgr. L'spur Zerleger incendiary tracer (k_d=0.00150)."
+    },
+    {
+      "id": "30mm-mk108-glimmspur",
+      "caliberMm": 30.0,
+      "massKg": 0.3300,
+      "dragFactorM2PerKg": 0.00150,
+      "kind": "hei",
+      "penetrationMmRha": 6.0,
+      "explosiveMassKg": 0.0320,
+      "blastRadiusM": 1.60,
+      "incendiary": true,
+      "tracerColor": "dim_glimmspur",
+      "tracerIgnitionDelayS": 0.160,
       "tracerBurnS": 1.90,
       "selfDestructS": 2.30,
       "damageScale": 1.05,
-      "source": "Luftwaffe 30x90mmRB Brgr. L'spur Zerleger incendiary tracer."
+      "source": "Luftwaffe 30x90mmRB Brgr. Gl'spur Zerleger night-fighter dim tracer (~85 m dark ignition)."
+    },
+    {
+      "id": "15mm-hei",
+      "caliberMm": 15.0,
+      "massKg": 0.0570,
+      "dragFactorM2PerKg": 0.00150,
+      "kind": "hei",
+      "penetrationMmRha": 9.0,
+      "explosiveMassKg": 0.0028,
+      "blastRadiusM": 0.55,
+      "incendiary": true,
+      "tracerColor": "none",
+      "tracerIgnitionDelayS": 0.0,
+      "tracerBurnS": 0.0,
+      "selfDestructS": 0.0,
+      "damageScale": 1.20,
+      "source": "Luftwaffe 15x96mm Brsprgr. o. L'spur non-tracer HEI (MG 151/15, 57 g, ~2.8 g HE)."
     },
     {
       "id": "15mm-mg151-15-ap",
@@ -404,9 +523,9 @@
       "tracerColor": "orange",
       "tracerIgnitionDelayS": 0.025,
       "tracerBurnS": 1.80,
-      "selfDestructS": 0.0,
+      "selfDestructS": 2.10,
       "damageScale": 1.20,
-      "source": "Luftwaffe 15x96mm Brsprgr. L'spur HEI-T (MG 151/15, 57 g, ~2.8 g HE)."
+      "source": "Luftwaffe 15x96mm Brsprgr. L'spur HEI-T Zerleger (MG 151/15, 57 g, ~2.8 g HE)."
     },
     {
       "id": "30mm-mk103-minengeschoss",
@@ -480,13 +599,18 @@
   "belts": [
     {
       "id": "raf-303-4to1",
-      "rounds": [ "303-ball", "303-api", "303-ball", "303-api", "303-tracer-red" ],
-      "source": "1944 RAF .303 4:1 tactical fighter belt (Ball / API / Tracer)."
+      "rounds": [ "303-ball", "303-de-wilde", "303-ball", "303-api", "303-tracer-red" ],
+      "source": "1944 RAF .303 4:1 tactical fighter belt (Ball / De Wilde I / Ball / API / Tracer)."
     },
     {
       "id": "raf-hispano-1944",
       "rounds": [ "20mm-hispano-hei", "20mm-hispano-sapi", "20mm-hispano-hei", "20mm-hispano-apt" ],
       "source": "1944 2nd TAF 20 mm Hispano belt (2x HEI, 1x SAPI, 1x AP-T)."
+    },
+    {
+      "id": "usaaf-20mm-anm2",
+      "rounds": [ "20mm-us-m97-hei", "20mm-us-m97-hei", "20mm-us-m97-hei", "20mm-us-m95-apt" ],
+      "source": "1944 USAAF 20 mm AN/M2 belt (3x M97 HEI, 1x M95 AP-T red tracer)."
     },
     {
       "id": "usaaf-50-late",
@@ -505,8 +629,8 @@
     },
     {
       "id": "lw-mg131-mix",
-      "rounds": [ "13mm-hei-t", "13mm-apt", "13mm-hei-t" ],
-      "source": "Luftwaffe 13 mm MG 131 HEI-T / AP-T belt."
+      "rounds": [ "13mm-hei", "13mm-api", "13mm-hei-t" ],
+      "source": "Luftwaffe 13 mm MG 131 belt (1/3 tracer: HEI, AP-I, HEI-T)."
     },
     {
       "id": "lw-mg151-mgeschoss",
@@ -524,14 +648,19 @@
       "source": "Luftwaffe 30 mm MK 108 anti-bomber belt (M-Geschoss / I-T)."
     },
     {
+      "id": "lw-mk108-night-glimmspur",
+      "rounds": [ "30mm-mk108-minengeschoss", "30mm-mk108-minengeschoss", "30mm-mk108-glimmspur" ],
+      "source": "Luftwaffe Bf 110 G-4 night-fighter 30 mm MK 108 Glimmspur belt (2x M-Geschoss, Gl'spur SD)."
+    },
+    {
       "id": "lw-mg17-fighter",
       "rounds": [ "792-smk", "792-smk", "792-b-patrone", "792-lspur" ],
       "source": "Luftwaffe 7.92 mm MG 17 fighter belt (2x S.m.K., B-Patrone, L'spur)."
     },
     {
       "id": "lw-mg151-15",
-      "rounds": [ "15mm-mg151-15-heit", "15mm-mg151-15-ap", "15mm-mg151-15-heit" ],
-      "source": "Luftwaffe 15 mm MG 151/15 fighter belt (2x HEI-T, AP)."
+      "rounds": [ "15mm-hei", "15mm-mg151-15-ap", "15mm-mg151-15-heit" ],
+      "source": "Luftwaffe 15 mm MG 151/15 fighter belt (1/3 tracer: HEI, AP, HEI-T)."
     },
     {
       "id": "lw-mk103-heavy",

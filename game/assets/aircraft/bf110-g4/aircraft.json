@@ -370,7 +370,7 @@
         -0.13,
         0.02
       ],
-      "beltId": "lw-mk108-bomber"
+      "beltId": "lw-mk108-night-glimmspur"
     },
     {
       "name": "MK 108 (R)",
@@ -386,7 +386,7 @@
         0.13,
         0.02
       ],
-      "beltId": "lw-mk108-bomber"
+      "beltId": "lw-mk108-night-glimmspur"
     }
   ],
   "structuralHealth": 2600.0,
