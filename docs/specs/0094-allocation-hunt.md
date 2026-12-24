@@ -1,6 +1,6 @@
 # 0094 — Unwanted allocations in flight
 
-**Status:** done, follow-ups open
+**Status:** done
 **Updated:** 2026-12-24
 **Area:** performance, streaming, structures, rendering, tools
 
@@ -53,15 +53,30 @@ One run each; same flags, same machine.
 The flat traces were attached at slightly different moments, so their rows are less exact than the
 globe rows. Single GC pauses are not shorter, only fewer. The frame rate did not change measurably.
 
+## Follow-up
+
+- Record tables of cells, and quadrant meshes of blocks (prisms, roads, bridges), are made on the
+  worker. Block roads are also split into quadrants there: they never change after that point.
+- One background Gen2 after the hand-off (`Main.PostLoadCollection.cs`): at the earliest after 5 s, and
+  not before the last aircraft preload. Its own pauses are 0.6 and 1.1-1.4 ms, the same on 16 threads,
+  4 cores and 2 cores. Releasing about 2,000 native resources then costs one frame of about 24 ms. That
+  frame used to come at a random time minutes later; now it is among the 33-43 ms frames that end the
+  preload. Collecting at the hand-off itself is too early: most of the resources are still in use.
+- Main thread, flat, 60 s: 0.340 to 0.241 MB/s (0.513 before this spec). Workers 3.5 to 4.0 MB/s: the
+  work moved there.
+- Fixed-camera pictures of London are pixel-identical before and after, near and far.
+
 ## Remaining work
 
-- [ ] `StartJob` allocates `ResidentRecordRef[]` on the main thread (10–37 KB/s); could move to the worker.
-- [ ] Baked block quadrants still grow pooled lists on the main thread in the first minute (about 95 KB/s, flat).
-- [ ] About 2,000 native resources and 0.6 GB of dead heap from loading stay until the first Gen2 in
-      flight. One non-blocking Gen2 about 20 s after the hand-off frees them (call 0.7 ms); not done,
-      because the pause on slower machines is unmeasured.
-- Inherent, left alone: Godot's marshalling in `VolumetricCloudsCompositorEffect` (about 30 KB/s).
+None planned. Left alone on purpose:
+
+- Godot's marshalling in `VolumetricCloudsCompositorEffect` (about 30 KB/s).
+- Real events: a new traffic aircraft, a road route, a water tile (each under 25 KB/s).
+
+Seen on the way, not an allocation problem: in the first 5 s of flight every preloaded aircraft type is
+built on the main thread (`AircraftVisual.Warm`), one frame of 40-150 ms each.
 
 ## Changelog
 
 - 2026-12-24 — profiled, fixed, gate tightened.
+- 2026-12-24 — follow-up: worker-side buffers, collection after the preload.

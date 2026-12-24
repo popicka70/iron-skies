@@ -882,6 +882,7 @@ public partial class Main : Node3D
         }
 
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
+        SchedulePostLoadCollection();
         ResetTelemetryCounters();
     }
 

@@ -49,6 +49,9 @@ public sealed partial class StructureStreamer : Node3D
         List<Color>? colors = null;
         NetMesh? roads = null;
         NetMesh? bridges = null;
+        NetMesh?[]? blockQuadrants = null;
+        NetMesh?[]? roadQuadrants = null;
+        NetMesh?[]? bridgeQuadrants = null;
         bool[]? recordInWater = null;
         bool[]? meshInWater = null;
         RecordClusterInfo[]? clusterInfo = null;
@@ -249,7 +252,8 @@ public sealed partial class StructureStreamer : Node3D
             var polish = new NetworkPolishPlan();
             t_polishWorkspace ??= new NetworkPolishWorkspace();
             NetworkPolishPlanner.Plan(data, originEast, originNorth, polish, t_polishWorkspace);
-            (int roadVerts, int bridgeVerts) = NetworkCapacity(data, polish, request.Kind == Kind.Block);
+            int[]? bridgeQuadCapacities = request.Kind == Kind.Block ? new int[4] : null;
+            (int roadVerts, int bridgeVerts) = NetworkCapacity(data, polish, bridgeQuadCapacities, size * 0.5);
             RoadsideBlockData? roadsideBlock = request.Kind == Kind.Block
                 ? RoadsideAvenuePlanner.PlanBlock(
                     request.X, request.Y, _blockSize, data,
@@ -273,6 +277,17 @@ public sealed partial class StructureStreamer : Node3D
             roads = RentNetMesh(roadVerts);
             bridges = RentNetMesh(bridgeVerts);
             BuildRoadsAndRails(roads, data, polish, originEast, originNorth, size, request.Kind == Kind.Block);
+            float[]? roadMinX = null, roadMaxX = null, roadMinZ = null, roadMaxZ = null;
+            if (request.Kind == Kind.Block)
+            {
+                // Roads never change after this point; bridges depend on live damage and stay on the main thread.
+                int cursor = 0;
+                StepPartitionNetworkQuadrants(ref roads, ref roadQuadrants,
+                    ref roadMinX, ref roadMaxX, ref roadMinZ, ref roadMaxZ, ref cursor, 0, double.MaxValue);
+                blockQuadrants = RentQuadrants(blockQuadCapacities, MinBlockQuadrantVertices);
+                bridgeQuadrants = RentQuadrants(bridgeQuadCapacities, 1);
+            }
+
             return new Decoded
             {
                 Request = request,
@@ -286,7 +301,16 @@ public sealed partial class StructureStreamer : Node3D
                 Colors = colors,
                 Roads = roads,
                 Bridges = bridges,
-                BlockQuadCapacities = blockQuadCapacities,
+                BlockQuadrants = blockQuadrants,
+                BridgeQuadrants = bridgeQuadrants,
+                RoadQuadrants = roadQuadrants,
+                RoadQuadMinX = roadMinX,
+                RoadQuadMaxX = roadMaxX,
+                RoadQuadMinZ = roadMinZ,
+                RoadQuadMaxZ = roadMaxZ,
+                RawRecords = request.Kind == Kind.Cell && _destructionState is not null
+                    ? new ResidentRecordRef[data.Records.Length]
+                    : null,
                 RecordInWater = recordInWater,
                 MeshInWater = meshInWater,
                 ClusterInfo = clusterInfo,
@@ -308,12 +332,34 @@ public sealed partial class StructureStreamer : Node3D
             if (colors is not null) ReturnColor(colors);
             if (roads is not null) ReturnNetMesh(roads);
             if (bridges is not null) ReturnNetMesh(bridges);
+            ReturnQuadrantMeshes(blockQuadrants);
+            ReturnQuadrantMeshes(roadQuadrants);
+            ReturnQuadrantMeshes(bridgeQuadrants);
             if (recordInWater is not null) ArrayPool<bool>.Shared.Return(recordInWater);
             if (meshInWater is not null) ArrayPool<bool>.Shared.Return(meshInWater);
             if (clusterInfo is not null) ArrayPool<RecordClusterInfo>.Shared.Return(clusterInfo);
             if (groundMaskMips is not null) _groundMaskCache?.ReturnMipBuffer(groundMaskMips);
             return new Decoded { Request = request, Error = error.Message };
         }
+    }
+
+    private NetMesh?[]? RentQuadrants(int[]? capacities, int minimum)
+    {
+        if (capacities is null)
+        {
+            return null;
+        }
+
+        var quadrants = new NetMesh?[4];
+        for (int q = 0; q < 4; q++)
+        {
+            if (capacities[q] > 0)
+            {
+                quadrants[q] = RentNetMesh(Math.Max(minimum, capacities[q]));
+            }
+        }
+
+        return quadrants;
     }
 
     private static bool IsBridge(StructureCell.Line line) =>
@@ -372,8 +418,9 @@ public sealed partial class StructureStreamer : Node3D
     private static NetworkPolishWorkspace? t_polishWorkspace;
 
     private static (int Roads, int Bridges) NetworkCapacity(
-        StructureCell.Data data, NetworkPolishPlan polish, bool isBlock)
+        StructureCell.Data data, NetworkPolishPlan polish, int[]? bridgeQuadrants, double halfBlock)
     {
+        bool isBlock = bridgeQuadrants is not null;
         int roads = 0, bridges = 0;
         foreach (StructureCell.Line line in data.Lines)
         {
@@ -393,7 +440,12 @@ public sealed partial class StructureStreamer : Node3D
 
             if (bridge)
             {
-                bridges += StructureNetwork.BridgeVertexCapacity(line.Bridge, samples, LineLength(line));
+                int vertices = StructureNetwork.BridgeVertexCapacity(line.Bridge, samples, LineLength(line));
+                bridges += vertices;
+                if (bridgeQuadrants is not null)
+                {
+                    AddToTouchedQuadrants(bridgeQuadrants, line, halfBlock, vertices);
+                }
             }
             else
             {
@@ -412,6 +464,27 @@ public sealed partial class StructureStreamer : Node3D
         // Blocks simplify their roads: over London they keep between a seventh and 30 % of the samples.
         // A block that keeps more grows its lists once.
         return (isBlock ? roads / 3 : roads, bridges);
+    }
+
+    // A bridge over a quadrant border counts in full on both sides: where it is cut is not known yet.
+    private static void AddToTouchedQuadrants(
+        int[] quadrants, StructureCell.Line line, double halfBlock, int vertices)
+    {
+        int touched = 0;
+        for (int i = 0; i + 1 < line.Points.Length; i += 2)
+        {
+            // Same numbering as StepPartitionNetworkQuadrants: x is east, z is south.
+            int q = (line.Points[i] >= halfBlock ? 1 : 0) | (line.Points[i + 1] <= halfBlock ? 2 : 0);
+            touched |= 1 << q;
+        }
+
+        for (int q = 0; q < 4; q++)
+        {
+            if ((touched & (1 << q)) != 0)
+            {
+                quadrants[q] += vertices;
+            }
+        }
     }
 
     private static double LineLength(StructureCell.Line line)

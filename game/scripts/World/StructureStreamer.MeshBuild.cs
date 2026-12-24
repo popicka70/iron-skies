@@ -59,7 +59,17 @@ public sealed partial class StructureStreamer : Node3D
             InitialRevision = initRev,
             InitialRazedMask = initRazed,
             InitialHasDamage = initHasDamage,
-            RawRecords = trackDestruction ? new ResidentRecordRef[decoded.Data.Records.Length] : null,
+            BlockQuadrants = decoded.BlockQuadrants,
+            BridgeQuadrants = decoded.BridgeQuadrants,
+            RoadQuadrants = decoded.RoadQuadrants,
+            RoadQuadMinX = decoded.RoadQuadMinX,
+            RoadQuadMaxX = decoded.RoadQuadMaxX,
+            RoadQuadMinZ = decoded.RoadQuadMinZ,
+            RoadQuadMaxZ = decoded.RoadQuadMaxZ,
+            // Null only for a cell decoded before the destruction state arrived.
+            RawRecords = trackDestruction
+                ? decoded.RawRecords ?? new ResidentRecordRef[decoded.Data.Records.Length]
+                : null,
             ExtrudedSlices = trackDestruction && decoded.Data.Meshes.Length > 0
                 ? new List<ResidentExtrudedSlice>(decoded.Data.Meshes.Length)
                 : null,
@@ -170,14 +180,6 @@ public sealed partial class StructureStreamer : Node3D
             }
 
             job.LineIndex++;
-        }
-
-        if (request.Kind == Kind.Block && !StepPartitionNetworkQuadrants(
-                ref job.Roads, ref job.RoadQuadrants, ref job.RoadQuadMinX, ref job.RoadQuadMaxX,
-                ref job.RoadQuadMinZ, ref job.RoadQuadMaxZ, ref job.RoadQuadVertexCursor,
-                start, budgetMilliseconds))
-        {
-            return false;
         }
 
         if (request.Kind == Kind.Block && !StepPartitionNetworkQuadrants(
@@ -513,9 +515,9 @@ public sealed partial class StructureStreamer : Node3D
         float qMinX = 0.0f, qMaxX = 0.0f, qMinZ = 0.0f, qMaxZ = 0.0f;
         if (kind == Kind.Block)
         {
-            if (job.BlockQuadrants is null)
+            job.BlockQuadrants ??= new NetMesh?[4];
+            if (job.BlockQuadMinX is null)
             {
-                job.BlockQuadrants = new NetMesh?[4];
                 job.BlockQuadMinX = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
                 job.BlockQuadMaxX = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
                 job.BlockQuadMinZ = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
@@ -525,10 +527,7 @@ public sealed partial class StructureStreamer : Node3D
             float localX = (float)(originEast + sumE / points - centreEast);
             float localZ = (float)-(originNorth + sumN / points - centreNorth);
             blockQuad = (localX >= 0.0f ? 1 : 0) | (localZ >= 0.0f ? 2 : 0);
-            int cap = job.Decoded.BlockQuadCapacities is { } quadCaps
-                ? Math.Max(16_384, quadCaps[blockQuad])
-                : 16_384;
-            blockDst = job.BlockQuadrants[blockQuad] ??= RentNetMesh(cap);
+            blockDst = job.BlockQuadrants[blockQuad] ??= RentNetMesh(MinBlockQuadrantVertices);
             qMinX = job.BlockQuadMinX![blockQuad];
             qMaxX = job.BlockQuadMaxX![blockQuad];
             qMinZ = job.BlockQuadMinZ![blockQuad];
