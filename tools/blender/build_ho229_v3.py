@@ -30,10 +30,11 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from aircraft_common import tube_from_points  # noqa: E402
+from aircraft_common import box, cylinder, cylinder_between, loft, mesh_object, tube_from_points  # noqa: E402
 from hinged_surface import Envelope, godot_axis, rebuild_trailing_surface  # noqa: E402
 from wave3_builder_lib import (  # noqa: E402
     add_fallback_floor,
@@ -513,6 +514,462 @@ def build_single_sheet_canopy_dome(
     return canopy_glass, canopy_hood
 
 
+def ensure_box_uv(obj: bpy.types.Object) -> None:
+    """Assign a clean box-projected UVMap so every mesh satisfies validate_aircraft.py."""
+    if obj is None or obj.type != "MESH" or len(obj.data.polygons) == 0:
+        return
+    mesh = obj.data
+    while len(mesh.uv_layers) > 1:
+        mesh.uv_layers.remove(mesh.uv_layers[-1])
+    if not mesh.uv_layers:
+        mesh.uv_layers.new(name="UVMap")
+    else:
+        mesh.uv_layers[0].name = "UVMap"
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    uv_layer = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for loop in f.loops:
+            co = loop.vert.co
+            if az >= ax and az >= ay:
+                loop[uv_layer].uv = (co.x, co.y)
+            elif ax >= ay:
+                loop[uv_layer].uv = (co.y, co.z)
+            else:
+                loop[uv_layer].uv = (co.x, co.z)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+
+def set_tag_preserve_special(obj: bpy.types.Object, default_tag: int, preserve: tuple[int, ...] = (3, 4, 5, 6)) -> None:
+    """Set part_tag to *default_tag* on vertices not already tagged with a special interior/door tag."""
+    mesh = obj.data
+    n = len(mesh.vertices)
+    if n == 0:
+        return
+    attr = mesh.attributes.get("part_tag")
+    if attr is None:
+        set_tag_attribute(obj, default_tag)
+        return
+    vals = np.empty(n, dtype=np.float32)
+    attr.data.foreach_get("value", vals)
+    tags = np.rint(vals).astype(np.int32)
+    keep = np.isin(tags, preserve)
+    out = np.where(keep, tags.astype(np.float32), float(default_tag))
+    attr.data.foreach_set("value", out)
+
+
+def ensure_closed_outward(obj: bpy.types.Object, weld_dist: float = 1e-4) -> None:
+    """Weld seam loop, recalc normals, and enforce positive signed volume on a closed shell."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    if weld_dist > 0.0:
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=weld_dist)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    if bm.calc_volume(signed=True) < 0.0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    bm.normal_update()
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
+def build_jumo004_engines_and_cannons(
+    col_ext: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
+) -> tuple[bpy.types.Object, list[bpy.types.Object]]:
+    """Build sealed twin Jumo 004B intakes, Riedel starter bullets, axial compressors (`PropellerL/R`),
+    sealed exhaust bores + Zwiebel bullet cones, and twin wing-root 30 mm MK 103 barrels.
+    """
+    hw_parts: list[bpy.types.Object] = []
+    prop_nodes: list[bpy.types.Object] = []
+
+    for side, sx in (("L", -1.0), ("R", 1.0)):
+        # --- 1. Intake duct throat seal, Riedel starter bullet & 24-blade compressor rotor ---
+        in_x = sx * 0.636
+        in_z = 0.455
+        comp_y = 2.46
+
+        # Sealed opaque dark intake throat backing disc (100% eliminates front-to-back see-through!)
+        hw_parts.append(cylinder(
+            f"IntakeThroatSeal{side}", (in_x, 2.24, in_z), 0.258, 0.08,
+            col_ext, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=28,
+        ))
+
+        # Closed double-walled dark gunmetal intake inner sleeve (watertight ring, signed_vol > 0!)
+        sleeve_prof = [
+            (2.86, 0.242), (2.87, 0.222), (2.82, 0.214),
+            (2.42, 0.212), (2.22, 0.214), (2.22, 0.242), (2.86, 0.242),
+        ]
+        s_rings = [
+            [(in_x + r * math.cos(math.tau * k / 28), yy, in_z + r * math.sin(math.tau * k / 28)) for k in range(28)]
+            for yy, r in sleeve_prof
+        ]
+        sleeve = loft(f"IntakeSleeve{side}", s_rings, col_ext, mats["gun_metal"], cap_start=False, cap_end=False)
+        ensure_closed_outward(sleeve)
+        hw_parts.append(sleeve)
+
+        # Parabolic Jumo 004B Riedel 2-stroke starter bullet + pull-cord bore + 4 radial struts
+        bul_prof = [
+            (2.85, 0.022), (2.81, 0.046), (2.74, 0.072), (2.64, 0.090), (2.52, 0.098), (2.34, 0.100),
+        ]
+        b_rings = [
+            [(in_x + r * math.cos(math.tau * k / 20), yy, in_z + r * math.sin(math.tau * k / 20)) for k in range(20)]
+            for yy, r in bul_prof
+        ]
+        bul = loft(f"RiedelBullet{side}", b_rings, col_ext, mats["gun_metal"], cap_start=True, cap_end=True)
+        ensure_closed_outward(bul)
+        hw_parts.append(bul)
+        hw_parts.append(cylinder(
+            f"RiedelStarterPort{side}", (in_x, 2.855, in_z), 0.018, 0.018,
+            col_ext, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=14,
+        ))
+        for k in range(4):
+            ang = math.radians(45.0 + 90.0 * k)
+            ca, sa = math.cos(ang), math.sin(ang)
+            hw_parts.append(cylinder_between(
+                f"IntakeStrut{side}_{k}",
+                (in_x + 0.088 * ca, 2.58, in_z + 0.088 * sa),
+                (in_x + 0.216 * ca, 2.58, in_z + 0.216 * sa),
+                0.010, col_ext, mats["gun_metal"], vertices=8,
+            ))
+
+        # Non-empty PropellerL/R containing 24-blade axial compressor rotor + hub disc
+        comp_ctr = Vector((in_x, comp_y, in_z))
+        prop_emp = empty_node(f"Propeller{side}", comp_ctr, col_ext)
+        comp_parts: list[bpy.types.Object] = [
+            cylinder(f"CompHub{side}", comp_ctr, 0.102, 0.036, col_ext, mats["gun_metal"], axis=(0.0, 1.0, 0.0), vertices=24),
+        ]
+        n_blades = 24
+        r_in, r_out = 0.095, 0.210
+        for k in range(n_blades):
+            ang = math.tau * k / n_blades
+            ca, sa = math.cos(ang), math.sin(ang)
+            tx, tz = -sa, ca
+            # Closed manifold 3D pitched compressor blade (8 verts, 6 outward quads)
+            thick = 0.0028
+            # Blade normal perpendicular to chord (tangential + axial pitch)
+            bn_t, bn_y = 0.80, 0.60
+            base_quad = [
+                (in_x + r_in * ca - 0.005 * tx, comp_y + 0.012, in_z + r_in * sa - 0.005 * tz),
+                (in_x + r_in * ca + 0.005 * tx, comp_y - 0.012, in_z + r_in * sa + 0.005 * tz),
+                (in_x + r_out * ca + 0.008 * tx, comp_y - 0.010, in_z + r_out * sa + 0.008 * tz),
+                (in_x + r_out * ca - 0.008 * tx, comp_y + 0.010, in_z + r_out * sa - 0.008 * tz),
+            ]
+            front_v = [(p[0] + thick * bn_t * tx, p[1] + thick * bn_y, p[2] + thick * bn_t * tz) for p in base_quad]
+            back_v = [(p[0] - thick * bn_t * tx, p[1] - thick * bn_y, p[2] - thick * bn_t * tz) for p in base_quad]
+            b_obj = mesh_object(
+                f"CompBlade{side}_{k}",
+                front_v + back_v,
+                [
+                    (0, 1, 2, 3), (7, 6, 5, 4),
+                    (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0),
+                ],
+                col_ext, mats["metal_hub"], smooth=False,
+            )
+            ensure_closed_outward(b_obj, weld_dist=0.0)
+            comp_parts.append(b_obj)
+        comp_mesh = join_objects(comp_parts, f"Compressor{side}", col_ext)
+        ensure_box_uv(comp_mesh)
+        repivot_and_parent(comp_mesh, comp_ctr, prop_emp)
+        prop_nodes.append(prop_emp)
+
+        # --- 2. Sealed Jumo 004B Exhaust Tailpipe, Outer Nozzle Shroud & Zwiebel Thrust Cone ---
+        ex_x = sx * 0.692
+        ex_z = -0.020
+        # Sealed dark forward bulkhead inside exhaust duct (eliminates all rear see-through!)
+        hw_parts.append(cylinder(
+            f"ExhaustSeal{side}", (ex_x, -0.45, ex_z), 0.228, 0.08,
+            col_ext, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=24,
+        ))
+        # Closed double-walled hot_steel nozzle shroud (watertight ring, signed_vol > 0!)
+        shroud_prof = [
+            (-0.46, 0.236), (-0.70, 0.232), (-0.86, 0.214), (-0.90, 0.202),
+            (-0.88, 0.190), (-0.70, 0.196), (-0.46, 0.200), (-0.46, 0.236),
+        ]
+        sh_rings = [
+            [(ex_x + r * math.cos(math.tau * k / 28), yy, ex_z + r * math.sin(math.tau * k / 28)) for k in range(28)]
+            for yy, r in shroud_prof
+        ]
+        shroud = loft(f"ExhaustShroud{side}", sh_rings, col_ext, mats["hot_steel"], cap_start=False, cap_end=False)
+        ensure_closed_outward(shroud)
+        hw_parts.append(shroud)
+
+        # Jumo 004B Zwiebel (onion) exhaust bullet cone + 3 radial struts
+        zw_prof = [
+            (-0.47, 0.125), (-0.60, 0.122), (-0.74, 0.104), (-0.84, 0.068), (-0.91, 0.024), (-0.94, 0.005),
+        ]
+        z_rings = [
+            [(ex_x + r * math.cos(math.tau * k / 20), yy, ex_z + r * math.sin(math.tau * k / 20)) for k in range(20)]
+            for yy, r in zw_prof
+        ]
+        zw = loft(f"ExhaustCone{side}", z_rings, col_ext, mats["hot_steel"], cap_start=True, cap_end=True)
+        ensure_closed_outward(zw)
+        hw_parts.append(zw)
+        for k in range(3):
+            ang = math.radians(30.0 + 120.0 * k)
+            ca, sa = math.cos(ang), math.sin(ang)
+            hw_parts.append(cylinder_between(
+                f"ExhaustStrut{side}_{k}",
+                (ex_x + 0.100 * ca, -0.66, ex_z + 0.100 * sa),
+                (ex_x + 0.200 * ca, -0.66, ex_z + 0.200 * sa),
+                0.011, col_ext, mats["hot_steel"], vertices=8,
+            ))
+
+        # --- 3. Wing-root 30 mm MK 103 cannon barrel (matches aircraft.json [2.98, ±1.28, -0.40]) ---
+        gx = sx * 1.280
+        gz = 0.400
+        hw_parts.append(cylinder_between(
+            f"MK103Barrel{side}", (gx, 2.52, gz), (gx, 2.98, gz),
+            0.026, col_ext, mats["hot_steel"], vertices=14,
+        ))
+        hw_parts.append(cylinder_between(
+            f"MK103Collar{side}", (gx, 2.84, gz), (gx, 2.95, gz),
+            0.036, col_ext, mats["gun_metal"], vertices=14,
+        ))
+        hw_parts.append(cylinder(
+            f"MK103Bore{side}", (gx, 2.978, gz), 0.018, 0.014,
+            col_ext, mats["exhaust_bore"], axis=(0.0, 1.0, 0.0), vertices=12,
+        ))
+
+    # Put hot_steel first so LOD1/LOD2 single-material fallback stays weathered dark steel
+    for p in hw_parts:
+        ensure_box_uv(p)
+    hot_first = [p for p in hw_parts if p.data.materials and p.data.materials[0] == mats["hot_steel"]]
+    rest = [p for p in hw_parts if p not in hot_first]
+    hw_mesh = join_objects(hot_first + rest, "ExteriorHardware", col_ext)
+    ensure_box_uv(hw_mesh)
+    return hw_mesh, prop_nodes
+
+
+def build_treaded_wheel_mesh(
+    name: str,
+    center: Vector,
+    r_outer: float,
+    width: float,
+    side_sign: float,
+    col_ext: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
+    is_nose: bool = False,
+) -> bpy.types.Object:
+    """Build a clean, watertight outward-normal contoured tyre + metallic wheel rim & hubcap."""
+    half_w = 0.5 * width
+    r_rim = r_outer * 0.50
+    tread_g = 0.0055 if not is_nose else 0.0065
+    prof = [
+        (-half_w * 0.72, r_rim),
+        (-half_w * 0.88, r_rim + 0.014),
+        (-half_w * 0.99, r_rim + 0.052),
+        (-half_w * 0.95, r_outer - 0.036),
+        (-half_w * 0.76, r_outer - 0.010),
+        (-half_w * 0.48, r_outer - tread_g),
+        (-half_w * 0.22, r_outer),
+        (0.0, r_outer - tread_g),
+        (half_w * 0.22, r_outer),
+        (half_w * 0.48, r_outer - tread_g),
+        (half_w * 0.76, r_outer - 0.010),
+        (half_w * 0.95, r_outer - 0.036),
+        (half_w * 0.99, r_rim + 0.052),
+        (half_w * 0.88, r_rim + 0.014),
+        (half_w * 0.72, r_rim),
+        (-half_w * 0.72, r_rim),
+    ]
+    n_rad = 32
+    n_p = len(prof)
+    verts = []
+    for i in range(n_rad):
+        ang = math.tau * i / n_rad
+        ca, sa = math.cos(ang), math.sin(ang)
+        for xo, r in prof:
+            verts.append((center.x + xo, center.y + r * ca, center.z + r * sa))
+    faces = []
+    for i in range(n_rad):
+        ni = (i + 1) % n_rad
+        for j in range(n_p - 1):
+            faces.append((i * n_p + j, i * n_p + j + 1, ni * n_p + j + 1, ni * n_p + j))
+    tyre = mesh_object(f"{name}_Tyre", verts, faces, col_ext, mats["tyre"], smooth=True)
+    ensure_closed_outward(tyre)
+
+    parts = [
+        tyre,
+        cylinder(f"{name}_Rim", center, r_rim + 0.006, half_w * 1.46, col_ext, mats["metal_hub"], axis=(1.0, 0.0, 0.0), vertices=24),
+    ]
+    for sx in (-1.0, 1.0):
+        hx = center.x + sx * (half_w * 0.70)
+        parts.append(cylinder(
+            f"{name}_Recess_{sx:+.0f}", (hx - sx * 0.008, center.y, center.z),
+            r_rim * 0.78, 0.018, col_ext, mats["dark"], axis=(1.0, 0.0, 0.0), vertices=18,
+        ))
+        parts.append(cylinder(
+            f"{name}_HubCap_{sx:+.0f}", (hx + sx * 0.008, center.y, center.z),
+            r_rim * 0.28, 0.036, col_ext, mats["metal_strut"], axis=(1.0, 0.0, 0.0), vertices=14,
+        ))
+    for p in parts:
+        ensure_box_uv(p)
+    out = join_objects(parts, name, col_ext)
+    ensure_box_uv(out)
+    return out
+
+
+def build_parametric_gear_doors(
+    col_ext: bpy.types.Collection,
+    mat: bpy.types.Material,
+) -> tuple[bpy.types.Object, bpy.types.Object, list[bpy.types.Object]]:
+    """Build cleanly contoured main-leg outer doors and hinged nose-bay side doors (baked in airframe atlas)."""
+    main_doors: list[bpy.types.Object] = []
+    for side, sx in (("L", -1.0), ("R", 1.0)):
+        # Sculpted main gear outer door mounted outboard of leg (|x|=1.785, well clear of tyre outer face 1.735!)
+        rings = []
+        for yy, dz_top, dz_bot, x_bulge in (
+            (-0.98, -0.44, -0.96, 0.0),
+            (-0.84, -0.42, -1.04, 0.018),
+            (-0.66, -0.42, -1.04, 0.018),
+            (-0.52, -0.44, -0.94, 0.0),
+        ):
+            xo = sx * (1.785 + x_bulge)
+            xi = sx * (1.768 + x_bulge)
+            ring = [(xo, yy, dz_top), (xo, yy, dz_bot), (xi, yy, dz_bot), (xi, yy, dz_top)]
+            rings.append(ring if sx > 0 else list(reversed(ring)))
+        door = loft(f"GearMainDoor{side}", rings, col_ext, mat, cap_start=True, cap_end=True, split_angle_deg=35.0)
+        set_tag_attribute(door, 6)
+        main_doors.append(door)
+
+    # Twin hinged nose-wheel bay side doors cleanly attached along the nose-bay rim (|x|=0.37, y=1.18..2.84)
+    nose_doors: list[bpy.types.Object] = []
+    for side, sx in (("L", -1.0), ("R", 1.0)):
+        rings = []
+        for yy, z_hinge, z_bot in (
+            (1.18, -0.34, -0.64),
+            (1.75, -0.26, -0.58),
+            (2.35, -0.14, -0.48),
+            (2.84, -0.02, -0.36),
+        ):
+            xo = sx * 0.378
+            xi = sx * 0.360
+            # Slight outward hang (10 deg) from bay hinge rim
+            xbo = sx * 0.415
+            xbi = sx * 0.397
+            ring = [(xo, yy, z_hinge), (xbo, yy, z_bot), (xbi, yy, z_bot), (xi, yy, z_hinge)]
+            rings.append(ring if sx > 0 else list(reversed(ring)))
+        nd = loft(f"GearNoseDoor{side}", rings, col_ext, mat, cap_start=True, cap_end=True, split_angle_deg=35.0)
+        set_tag_attribute(nd, 6)
+        nose_doors.append(nd)
+
+    return main_doors[0], main_doors[1], nose_doors
+
+
+def build_parametric_gear_struts(
+    col_ext: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
+) -> tuple[bpy.types.Object, bpy.types.Object, bpy.types.Object]:
+    """Build clean parametric tricycle landing gear struts with zero tyre clipping."""
+    main_struts: list[bpy.types.Object] = []
+    for side, sx in (("L", -1.0), ("R", 1.0)):
+        # Main wheel contact: x = ±1.630, y = -0.750, z_bot = -1.590, R = 0.377 -> axle z = -1.213
+        # Tyre half-width = 0.105 (spans x in ±[1.525, 1.735]); leg sits INBOARD at x = ±1.455 (7 cm clear!)
+        wh = Vector((sx * 1.630, -0.750, -1.213))
+        p_top = Vector((sx * 1.440, -0.750, -0.360))
+        p_bot = Vector((sx * 1.455, -0.750, -1.213))
+        parts = [
+            cylinder_between(f"MainUpperStrut{side}", p_top, p_top.lerp(p_bot, 0.64), 0.044, col_ext, mats["metal_strut"], vertices=16),
+            cylinder_between(f"MainOleoGland{side}", p_top.lerp(p_bot, 0.60), p_top.lerp(p_bot, 0.67), 0.050, col_ext, mats["dark"], vertices=16),
+            cylinder_between(f"MainChromeOleo{side}", p_top.lerp(p_bot, 0.56), p_bot, 0.033, col_ext, mats["chrome"], vertices=16),
+            # Stub axle cleanly entering wheel hub from inboard side
+            cylinder_between(f"MainAxleStub{side}", p_bot, wh, 0.032, col_ext, mats["metal_strut"], vertices=12),
+            # Diagonal inboard retract stay & forward drag brace anchoring into main bay
+            cylinder_between(f"MainSideStay{side}", (sx * 0.72, -0.75, -0.40), p_top.lerp(p_bot, 0.50), 0.022, col_ext, mats["metal_strut"], vertices=10),
+            cylinder_between(f"MainDragBrace{side}", (sx * 1.38, -0.44, -0.36), p_top.lerp(p_bot, 0.38), 0.019, col_ext, mats["metal_strut"], vertices=10),
+            # Aft torque scissor links
+            cylinder_between(f"MainScissorHi{side}", p_top.lerp(p_bot, 0.56) + Vector((0, -0.045, 0)), p_top.lerp(p_bot, 0.76) + Vector((0, -0.135, 0)), 0.011, col_ext, mats["metal_strut"], vertices=8),
+            cylinder_between(f"MainScissorLo{side}", p_top.lerp(p_bot, 0.76) + Vector((0, -0.135, 0)), p_top.lerp(p_bot, 0.95) + Vector((0, -0.042, 0)), 0.011, col_ext, mats["metal_strut"], vertices=8),
+            # Door tie-rod bridging upper leg to outboard gear door (strictly ABOVE tyre top z = -0.836!)
+            cylinder_between(f"MainDoorLink{side}", p_top.lerp(p_bot, 0.36), Vector((sx * 1.77, -0.75, -0.66)), 0.012, col_ext, mats["metal_strut"], vertices=8),
+        ]
+        for p in parts:
+            ensure_box_uv(p)
+        st = join_objects(parts, f"StrutMesh{side}", col_ext)
+        ensure_box_uv(st)
+        main_struts.append(st)
+
+    # Nose gear (GearTail): He 177 oversized nose wheel at (0.0, 2.540, -1.112), R = 0.488 (z_bot = -1.600)
+    # Tyre half-width = 0.175 (spans x in [-0.175, +0.175]); wide cast twin-arm fork at |x| = 0.228 (5.3 cm clear!)
+    nw = Vector((0.0, 2.540, -1.112))
+    p_ntop = Vector((0.0, 2.660, -0.060))
+    p_nyoke = Vector((0.0, 2.540, -0.555))  # 6.9 cm strictly ABOVE tyre crown (z = -0.624)!
+    n_parts = [
+        cylinder_between("NoseUpperStrut", p_ntop, p_ntop.lerp(p_nyoke, 0.62), 0.048, col_ext, mats["metal_strut"], vertices=16),
+        cylinder_between("NoseOleoGland", p_ntop.lerp(p_nyoke, 0.58), p_ntop.lerp(p_nyoke, 0.66), 0.055, col_ext, mats["dark"], vertices=16),
+        cylinder_between("NoseChromeOleo", p_ntop.lerp(p_nyoke, 0.54), p_nyoke, 0.036, col_ext, mats["chrome"], vertices=16),
+        # Aft retraction drag strut up into sealed nose bay
+        cylinder_between("NoseDragBrace", (0.0, 1.88, -0.14), p_ntop.lerp(p_nyoke, 0.48), 0.025, col_ext, mats["metal_strut"], vertices=10),
+        # Wide fork crown bridge + twin fork arms straddling COMPLETELY OUTSIDE the nose tyre!
+        cylinder_between("NoseForkBridge", (-0.232, p_nyoke.y, p_nyoke.z), (0.232, p_nyoke.y, p_nyoke.z), 0.032, col_ext, mats["metal_strut"], vertices=12),
+        cylinder_between("NoseForkArmL", (-0.228, p_nyoke.y, p_nyoke.z), (-0.228, nw.y, nw.z), 0.026, col_ext, mats["metal_strut"], vertices=12),
+        cylinder_between("NoseForkArmR", (0.228, p_nyoke.y, p_nyoke.z), (0.228, nw.y, nw.z), 0.026, col_ext, mats["metal_strut"], vertices=12),
+        # Through-axle spanning between the twin fork tips
+        cylinder_between("NoseAxleBar", (-0.240, nw.y, nw.z), (0.240, nw.y, nw.z), 0.026, col_ext, mats["metal_strut"], vertices=12),
+        # Aft steering torque scissors
+        cylinder_between("NoseScissorHi", p_ntop.lerp(p_nyoke, 0.48) + Vector((0, -0.05, 0)), p_ntop.lerp(p_nyoke, 0.72) + Vector((0, -0.15, 0)), 0.011, col_ext, mats["metal_strut"], vertices=8),
+        cylinder_between("NoseScissorLo", p_ntop.lerp(p_nyoke, 0.72) + Vector((0, -0.15, 0)), p_nyoke + Vector((0, -0.04, 0.02)), 0.011, col_ext, mats["metal_strut"], vertices=8),
+    ]
+    for p in n_parts:
+        ensure_box_uv(p)
+    nose_strut = join_objects(n_parts, "StrutMeshTail", col_ext)
+    ensure_box_uv(nose_strut)
+    return main_struts[0], main_struts[1], nose_strut
+
+
+def build_exterior_pilot_cockpit(
+    col_ext: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
+) -> bpy.types.Object:
+    """Build lightweight exterior cockpit tub, ejection seat, Revi 16B & seated Luftwaffe pilot
+    in `CanopyFrameLegacy` (automatically hidden by AircraftVisual in hero cockpit view).
+    """
+    mat_tub = mats["cockpit_dark"]
+    mat_jacket = make_material("pilot_jacket_lw", (0.085, 0.095, 0.115), metallic=0.05, roughness=0.78)
+    mat_helmet = make_material("pilot_helmet_lw", (0.110, 0.075, 0.048), metallic=0.08, roughness=0.62)
+    mat_skin = make_material("pilot_skin", (0.58, 0.41, 0.31), metallic=0.0, roughness=0.65)
+    mat_mask = make_material("pilot_mask", (0.045, 0.050, 0.055), metallic=0.10, roughness=0.72)
+    mat_leather = make_material("headrest_leather", (0.14, 0.08, 0.045), metallic=0.05, roughness=0.58)
+
+    parts: list[bpy.types.Object] = [
+        # RLM 66 cockpit tub floor, side consoles & rear bulkhead (strictly inside canopy sill)
+        box("ExtTubFloor", (0.0, 2.24, 0.48), (0.64, 1.56, 0.04), col_ext, mat_tub),
+        box("ExtTubWallL", (-0.33, 2.24, 0.66), (0.03, 1.54, 0.36), col_ext, mat_tub),
+        box("ExtTubWallR", (0.33, 2.24, 0.66), (0.03, 1.54, 0.36), col_ext, mat_tub),
+        box("ExtTubRearBulkhead", (0.0, 1.48, 0.68), (0.64, 0.04, 0.40), col_ext, mat_tub),
+        # Instrument panel, glare shield coaming & Revi 16B reflector gunsight
+        box("ExtInstPanel", (0.0, 2.84, 0.72), (0.58, 0.06, 0.28), col_ext, mat_tub),
+        box("ExtGlareShield", (0.0, 2.90, 0.855), (0.54, 0.24, 0.03), col_ext, mat_tub),
+        box("ExtReviBody", (0.0, 2.86, 0.905), (0.065, 0.11, 0.055), col_ext, mat_mask),
+        # Ho 229 ejection seat pan, armoured backrest, padded leather headrest & stick
+        box("ExtSeatPan", (0.0, 2.28, 0.53), (0.42, 0.38, 0.05), col_ext, mat_tub),
+        box("ExtSeatBack", (0.0, 2.04, 0.75), (0.40, 0.045, 0.44), col_ext, mat_tub, rotation=(math.radians(15.0), 0.0, 0.0)),
+        box("ExtHeadrest", (0.0, 2.00, 0.93), (0.20, 0.07, 0.14), col_ext, mat_leather),
+        cylinder_between("ExtControlStick", (0.0, 2.52, 0.50), (0.0, 2.48, 0.76), 0.015, col_ext, mat_mask, vertices=8),
+        # Seated Luftwaffe pilot (torso, shoulders, arms, flying helmet, goggles, oxygen mask)
+        # Crown sits at z = 1.035 m (11.5 cm safely below canopy crown z = 1.15 m!)
+        box("ExtPilotTorso", (0.0, 2.20, 0.72), (0.34, 0.20, 0.32), col_ext, mat_jacket, rotation=(math.radians(14.0), 0.0, 0.0)),
+        cylinder("ExtPilotShoulders", (0.0, 2.22, 0.84), 0.085, 0.38, col_ext, mat_jacket, axis=(1.0, 0.0, 0.0), vertices=12),
+        cylinder_between("ExtPilotArmL", (-0.18, 2.22, 0.81), (-0.16, 2.46, 0.72), 0.048, col_ext, mat_jacket, vertices=10),
+        cylinder_between("ExtPilotArmR", (0.18, 2.22, 0.81), (0.04, 2.48, 0.73), 0.048, col_ext, mat_jacket, vertices=10),
+        cylinder("ExtPilotNeck", (0.0, 2.26, 0.88), 0.048, 0.08, col_ext, mat_skin, axis=(0.0, 0.0, 1.0), vertices=12),
+        cylinder("ExtPilotHead", (0.0, 2.28, 0.955), 0.088, 0.145, col_ext, mat_helmet, axis=(0.0, 0.0, 1.0), vertices=16),
+        box("ExtPilotHelmetTop", (0.0, 2.28, 1.015), (0.14, 0.15, 0.045), col_ext, mat_helmet),
+        box("ExtPilotGoggles", (0.0, 2.355, 0.975), (0.135, 0.032, 0.042), col_ext, mat_mask),
+        box("ExtPilotMask", (0.0, 2.360, 0.920), (0.075, 0.055, 0.065), col_ext, mat_mask),
+    ]
+    for p in parts:
+        ensure_box_uv(p)
+    legacy = join_objects(parts, "CanopyFrameLegacy", col_ext)
+    ensure_box_uv(legacy)
+    return legacy
+
+
 def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=SRC_GLB)
@@ -539,7 +996,7 @@ def main() -> None:
     bpy.context.scene.collection.children.link(col_ext)
     bpy.context.scene.collection.children.link(col_cock)
 
-    # Separate Object_2 (main aircraft) & Object_3 (twin 30 mm MK 103 barrels) into loose islands
+    # Separate donor GLB into individual topological shells
     for o in list(bpy.data.objects):
         if o.type == "MESH":
             bpy.ops.object.select_all(action="DESELECT")
@@ -547,45 +1004,58 @@ def main() -> None:
             bpy.context.view_layer.objects.active = o
             bpy.ops.mesh.separate(type="LOOSE")
 
-    all_parts = [o for o in bpy.data.objects if o.type == "MESH"]
-    canopy_zone, nose_wh_parts, main_l_parts, main_r_parts = [], [], [], []
-    gun_parts, strut_l_parts, strut_r_parts, nose_strut_parts = [], [], [], []
-    wing_fuse_parts, nacelle_parts = [], []
+    # horten_ho_229.glb is a double-walled Solidify export:
+    # - Object_2.000..285: broken donor gear/forks/doors/floating flaps -> DISCARD (rebuilt parametrically!)
+    # - Object_2.286..318 & 352..421 & 492..497 & 503..507: inward-facing backface twins -> DISCARD!
+    # - Object_2.319..351: clean outward-facing exterior airframe skin (wings, belly, nose, nacelles, troughs)
+    # - Object_2.422..491: clean inward-into-cavity wheel-well liners, nose cheeks, intake & exhaust ducts
+    # - Object_2.498..511: clean outward-facing outer elevon skins (resampled & cut cleanly by hinged_surface.py)
+    canopy_ids = {330, 332, 334, 348}
+    drop_ids = (
+        canopy_ids
+        | {331, 346, 335, 337, 349, 351}  # donor elevon internal cove walls & tiny intake specks
+        | {422, 431, 435, 446, 448, 449, 450, 454, 455, 460, 461, 468, 481, 483, 486, 487, 491}  # canopy frames/specks/ribs
+    )
+    well_ids = {336, 350, 424, 433, 434, 436, 453, 456, 458, 459, 470, 471, 488, 489, 490}
+    duct_ids = {
+        333, 347, 426, 427, 428, 429, 430, 438, 439, 440, 441, 442, 443, 444, 445, 447,
+        451, 452, 463, 464, 465, 466, 467, 473, 474, 475, 476, 477, 478, 479, 480, 482, 484, 485,
+    }
+    wing_ids = {320, 327, 339, 344, 437, 472, 498, 499, 500, 508, 510, 511}
+    keep_airframe_ids = (
+        {i for i in range(319, 352) if i not in drop_ids}
+        | {i for i in range(422, 492) if i not in drop_ids}
+        | {498, 499, 500, 508, 510, 511}
+    )
 
-    for o in all_parts:
+    canopy_kept: list[bpy.types.Object] = []
+    canopy_zone: list[bpy.types.Object] = []
+    af_kept: list[bpy.types.Object] = []
+    for o in list(bpy.data.objects):
+        if o.type != "MESH":
+            continue
         mn, mx = obj_bbox(o)
         c = (mn + mx) * 0.5
-        dx, dy, dz = mx.x - mn.x, mx.y - mn.y, mx.z - mn.z
-        if o.name.startswith("Object_3"):
-            gun_parts.append(o)
-        elif mx.z > 0.85 and abs(c.x) < 0.55 and 1.20 < c.y < 3.40 and mn.z > 0.70:
+        if mx.z > 0.85 and abs(c.x) < 0.55 and 1.20 < c.y < 3.40 and mn.z > 0.70 and not o.name.startswith("Object_3"):
             canopy_zone.append(o)
-        elif mn.z < -1.10 and abs(c.x) < 0.35 and 1.90 < c.y < 3.20:
-            # Strictly separate true circular nose tyre (dy~dz~0.98, ctr~2.54,-1.11) from nose fork/door
-            is_circular_tyre = abs(dy - dz) < 0.03 and dy > 0.85 and mn.z < -1.55
-            if is_circular_tyre:
-                nose_wh_parts.append(o)
-            else:
-                nose_strut_parts.append(o)
-        elif mn.z < -1.10 and 1.15 < abs(c.x) < 2.10 and -1.40 < c.y < -0.10:
-            # Strictly separate circular main tyre + concentric hubcaps (ctr y~-0.751, z~-1.215) from gear doors!
-            is_circular_tyre = abs(dy - dz) < 0.025 and abs(c.y - (-0.751)) < 0.02 and abs(c.z - (-1.215)) < 0.02
-            if is_circular_tyre:
-                (main_l_parts if c.x < 0 else main_r_parts).append(o)
-            else:
-                (strut_l_parts if c.x < 0 else strut_r_parts).append(o)
-        elif mn.z < -0.85 and mx.z < -0.25 and abs(c.x) < 1.85 and dy < 1.8 and dx < 1.8:
-            if c.y > 1.0:
-                nose_strut_parts.append(o)
-            else:
-                (strut_l_parts if c.x < 0 else strut_r_parts).append(o)
-        elif 0.30 < abs(c.x) < 1.25 and mx.z > 0.72 and -1.0 < c.y < 3.1:
-            nacelle_parts.append(o)
-        else:
-            wing_fuse_parts.append(o)
+            continue
+        if o.name.startswith("Object_2."):
+            idx = int(o.name.split(".")[1])
+            if idx in keep_airframe_ids:
+                if idx in well_ids:
+                    set_tag_attribute(o, 4)
+                elif idx in duct_ids:
+                    set_tag_attribute(o, 5)
+                elif idx in wing_ids:
+                    set_tag_attribute(o, 1)
+                else:
+                    set_tag_attribute(o, 0)
+                af_kept.append(o)
+                continue
+        bpy.data.objects.remove(o, do_unlink=True)
 
-    # Filter canopy_zone: keep only the large outer glazing/dome shells (area > 0.25, outer of double-wall pairs)
-    # and discard thin rim strips + inner duplicate walls so Canopy + CanopyHoodGlass form a clean single-layer dome.
+    # Pick the exact OUTER donor canopy dome shells (higher max Z of double-wall pairs) so
+    # Canopy + CanopyHoodGlass match the hero cockpit glazing_fit envelope to the millimetre!
     canopy_major = []
     for o in canopy_zone:
         area = sum(p.area for p in o.data.polygons)
@@ -593,93 +1063,42 @@ def main() -> None:
             canopy_major.append((o, area, *obj_bbox(o)))
         else:
             bpy.data.objects.remove(o, do_unlink=True)
-
-    # Pair double-walled duplicates by similar bbox center (<3 cm) and keep the outer shell (higher max Z)
-    canopy_kept = []
-    used = set()
+    used_c: set[int] = set()
     for i, (o, area, mn, mx) in enumerate(canopy_major):
-        if i in used:
+        if i in used_c:
             continue
         ci = (mn + mx) * 0.5
         best_idx = i
         best_z = mx.z
         for j, (o2, area2, mn2, mx2) in enumerate(canopy_major):
-            if j == i or j in used:
+            if j == i or j in used_c:
                 continue
             cj = (mn2 + mx2) * 0.5
             if (ci - cj).length < 0.04 and len(o.data.polygons) == len(o2.data.polygons):
-                used.add(j)
+                used_c.add(j)
                 if mx2.z > best_z:
                     best_z = mx2.z
                     best_idx = j
-        used.add(i)
+        used_c.add(i)
         canopy_kept.append(canopy_major[best_idx][0])
-    for idx, (o, _, _, _) in enumerate(canopy_major):
+    for o, _, _, _ in canopy_major:
         if o not in canopy_kept:
             bpy.data.objects.remove(o, do_unlink=True)
 
-    print(
-        f"[ho229-v3] canopy_outer={len(canopy_kept)} noseWh={len(nose_wh_parts)} "
-        f"mainL={len(main_l_parts)} mainR={len(main_r_parts)} guns={len(gun_parts)} "
-        f"nacelles={len(nacelle_parts)} wf={len(wing_fuse_parts)}"
-    )
+    print(f"[ho229-v3] kept clean outward shells: airframe+bays+ducts={len(af_kept)} canopy={len(canopy_kept)}")
 
-    # Deduplicate hidden inner solidified duplicate shells in wing_fuse_parts + nacelle_parts
-    # (horten_ho_229.glb is double-walled; for every twin pair with identical poly count and
-    # coincident bbox center, pick the shell whose face normals point OUTWARD — away from its
-    # own interior/bbox center and away from the airframe centerline + paired inner shell).
-    def outward_shell_score(obj: bpy.types.Object, mn: Vector, mx: Vector, other_ctr: Vector | None = None) -> float:
-        c_box = (mn + mx) * 0.5
-        mw = obj.matrix_world
-        nmat = mw.to_3x3().inverted().transposed()
-        # Signed volume / outwardness from bbox center + aircraft midplane (z=-0.10)
-        ref_air = Vector((c_box.x * 0.5, c_box.y * 0.5, -0.10))
-        score = 0.0
-        for p in obj.data.polygons:
-            wc = mw @ p.center
-            wn = (nmat @ p.normal).normalized()
-            score += p.area * wn.dot(wc - c_box)
-            score += 0.35 * p.area * wn.dot((wc - ref_air).normalized())
-            if other_ctr is not None:
-                score += 2.0 * p.area * wn.dot(c_box - other_ctr)
-        return score
-
-    airframe_raw = wing_fuse_parts + nacelle_parts
-    af_info = [(o, len(o.data.polygons), *obj_bbox(o)) for o in airframe_raw]
-    af_used = set()
-    af_kept = []
-    for i, (o, npoly, mn, mx) in enumerate(af_info):
-        if i in af_used:
-            continue
-        ci = (mn + mx) * 0.5
-        group = [i]
-        for j, (o2, npoly2, mn2, mx2) in enumerate(af_info):
-            if j == i or j in af_used or npoly2 != npoly or npoly < 8:
-                continue
-            cj = (mn2 + mx2) * 0.5
-            if (ci - cj).length < 0.04:
-                af_used.add(j)
-                group.append(j)
-        af_used.add(i)
-        if len(group) == 1:
-            af_kept.append(o)
-        else:
-            # Pick the shell with highest outward-facing normal score
-            mean_c = sum(((af_info[k][2] + af_info[k][3]) * 0.5 for k in group), Vector()) / len(group)
-            best_k = max(
-                group,
-                key=lambda k: outward_shell_score(af_info[k][0], af_info[k][2], af_info[k][3], mean_c),
-            )
-            af_kept.append(af_info[best_k][0])
-    for o in airframe_raw:
-        if o not in af_kept:
-            bpy.data.objects.remove(o, do_unlink=True)
-    print(f"[ho229-v3] airframe outer shells kept={len(af_kept)}/{len(airframe_raw)}")
-
-    # Join main airframe + nacelles before cutting hinged control surfaces
-    # NOTE: Do NOT call bmesh.ops.recalc_face_normals() here — open single-sheet outer wing shells
-    # already have clean outward normals from the source GLB, and blind recalc flips open upper wings!
+    # Join & weld coincident seams (8 mm) so wing LE, wheel wells, exhaust troughs, nose cheeks & ducts
+    # become one continuous watertight manifold before subdivision & plane bisection!
     wf_all = join_objects(af_kept, "AirframeAll", col_ext)
+    bm_w = bmesh.new()
+    bm_w.from_mesh(wf_all.data)
+    bmesh.ops.remove_doubles(bm_w, verts=bm_w.verts[:], dist=0.008)
+    bmesh.ops.dissolve_degenerate(bm_w, dist=1e-4, edges=bm_w.edges[:])
+    bm_w.to_mesh(wf_all.data)
+    bm_w.free()
+    wf_all.data.update()
+    set_smooth_shading(wf_all)
+
     tri_est = sum(max(len(p.vertices) - 2, 1) for p in wf_all.data.polygons)
     if tri_est < 22000:
         mod = wf_all.modifiers.new("Sub", "SUBSURF")
@@ -769,10 +1188,6 @@ def main() -> None:
     empty_node("Fin", (0.0, -3.20, 0.05), col_ext)
 
     # Exact geometric plane bisection of static airframe into FuselageFront / FuselageCenter / FuselageRear / ExteriorStatic
-    # FuselageCenter = exact cockpit bay cutout (|x|<0.46, y in [1.20, 3.12]) -> hidden in cockpit view!
-    # FuselageFront  = nose cone (y>=3.12) + flanking twin Jumo 004B nacelles (0.46<=|x|<1.65, y>=1.20)
-    # FuselageRear   = rear center wing + COMPLETE STATIC BEAVER TAIL (|x|<1.65, y<1.20)
-    # ExteriorStatic = outer swept wings (|x|>=1.65)
     bisect_mesh_by_planes(
         wf_all,
         [
@@ -805,6 +1220,15 @@ def main() -> None:
         col_ext, keep_normals_from=env_src,
     )
 
+    # Clean any zero-area slivers left by plane bisection
+    for o in (f_front, f_center, f_rear, ext_static):
+        bm_d = bmesh.new()
+        bm_d.from_mesh(o.data)
+        bmesh.ops.dissolve_degenerate(bm_d, dist=1e-4, edges=bm_d.edges[:])
+        bm_d.to_mesh(o.data)
+        bm_d.free()
+        o.data.update()
+
     # Merge sealed wing coves & spoiler wells cleanly into ExteriorStatic / FuselageRear
     outer_coves = []
     inner_coves = []
@@ -820,10 +1244,11 @@ def main() -> None:
                 bpy.data.objects.remove(sub, do_unlink=True)
         bpy.data.objects.remove(co, do_unlink=True)
 
-    set_tag_attribute(f_front, 0)
-    set_tag_attribute(f_center, 0)
-    set_tag_attribute(f_rear, 0)
-    set_tag_attribute(ext_static, 1)
+    # Preserve special interior tags (3=cove, 4=wheel well, 5=jet duct) while defaulting outer skin tags
+    set_tag_preserve_special(f_front, 0)
+    set_tag_preserve_special(f_center, 0)
+    set_tag_preserve_special(f_rear, 0)
+    set_tag_preserve_special(ext_static, 1)
     for o in (ail_l, ail_r, flp_l, flp_r):
         set_tag_attribute(o, 1)
     for o in (elev_l, elev_r):
@@ -844,22 +1269,34 @@ def main() -> None:
         canopy_glass = empty_node("Canopy", (0.0, 2.95, 1.00), col_ext)
         canopy_hood = empty_node("CanopyHoodGlass", (0.0, 2.15, 1.02), col_ext)
 
-    hw_mesh = join_objects(gun_parts, "ExteriorHardware", col_ext) if gun_parts else None
-    tyre_l_mesh = join_objects(main_l_parts, "TyreMeshL", col_ext) if main_l_parts else None
-    tyre_r_mesh = join_objects(main_r_parts, "TyreMeshR", col_ext) if main_r_parts else None
-    nose_wh_mesh = join_objects(nose_wh_parts, "TailWheelMesh", col_ext) if nose_wh_parts else None
-    strut_l_mesh = join_objects(strut_l_parts, "StrutMeshL", col_ext) if strut_l_parts else None
-    strut_r_mesh = join_objects(strut_r_parts, "StrutMeshR", col_ext) if strut_r_parts else None
-    nose_strut_mesh = join_objects(nose_strut_parts, "StrutMeshTail", col_ext) if nose_strut_parts else None
+    # Build painted parametric gear bay doors BEFORE UV atlas packing so they bake with RLM 76/02 + AO!
+    door_l, door_r, nose_doors = build_parametric_gear_doors(col_ext, tmp_mat)
 
     # Bake UV buffers + AO and synthesize RLM 81/82 splinter / plywood / weathered heat-shield PBR maps
     painted = [
         f_front, f_center, f_rear, ext_static,
         ail_l, ail_r, elev_l, elev_r, flp_l, flp_r,
-        *drag_rudders,
+        *drag_rudders, door_l, door_r, *nose_doors,
     ]
     painted = [o for o in painted if len(o.data.vertices) > 0]
-    pack_shared_uv_atlas(painted, margin=0.0025)
+    # Unwrap with angle_limit=34 deg (<45 deg) so rounded wing leading edges NEVER fold
+    # upper faces onto lower faces in UV space (eliminating underside Balkenkreuz/camo bleed!).
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in painted:
+        o.select_set(True)
+        while len(o.data.uv_layers) > 1:
+            o.data.uv_layers.remove(o.data.uv_layers[-1])
+        if o.data.uv_layers:
+            o.data.uv_layers[0].name = "UVMap"
+        else:
+            o.data.uv_layers.new(name="UVMap")
+        o.data.uv_layers.active_index = 0
+    bpy.context.view_layer.objects.active = painted[0]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(34.0), island_margin=0.003, area_weight=0.0, scale_to_bounds=False)
+    bpy.ops.uv.pack_islands(margin=0.003, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
     bake_buffers_and_ao(painted, CACHE_DIR, TEX_DIR, "ho229_v3", size=2048, ao_size=1024, ao_samples=24)
     subprocess.check_call(["python3", SKIN_SCRIPT, CACHE_DIR, TEX_DIR])
     mats = create_common_materials(TEX_DIR, "ho229_v3", load_airframe=True)
@@ -871,17 +1308,14 @@ def main() -> None:
         apply_material(canopy_glass, mats["glass"])
     if hasattr(canopy_hood, "data") and canopy_hood.data:
         apply_material(canopy_hood, mats["glass"])
-    if hw_mesh:
-        apply_material(hw_mesh, mats["hot_steel"])
-    for o in (tyre_l_mesh, tyre_r_mesh, nose_wh_mesh):
-        if o:
-            apply_material(o, mats["tyre"])
-    for o in (strut_l_mesh, strut_r_mesh, nose_strut_mesh):
-        if o:
-            apply_material(o, mats["metal_strut"])
 
-    # Populate WindscreenFrame and CanopyHoodFrame with real raked steel-tube canopy framing!
+    # Build Jumo 004B sealed intakes, Riedel starter bullets, PropellerL/R compressors,
+    # sealed exhaust bores/Zwiebel cones, and wing-root MK 103 barrels
+    hw_mesh, _ = build_jumo004_engines_and_cannons(col_ext, mats)
+
+    # Populate WindscreenFrame, CanopyHoodFrame & CanopyFrameLegacy (seated pilot + RLM 66 cockpit tub)
     ws_frame, hd_frame = build_exterior_canopy_frames(canopy_glass, canopy_hood, col_ext, frame_mat)
+    build_exterior_pilot_cockpit(col_ext, mats)
 
     # Canopy hood hierarchy
     hood_piv = (
@@ -894,46 +1328,40 @@ def main() -> None:
     if hasattr(canopy_hood, "data") and canopy_hood.data:
         repivot_and_parent(canopy_hood, hood_piv, ch)
 
-    # Twin Jumo 004B compressor anchors (jet — no spinning blades)
-    for side, sx in (("L", -0.74), ("R", 0.74)):
-        empty_node(f"Propeller{side}", (sx, 1.80, 0.42), col_ext)
+    # Build clean parametric tricycle landing gear aligned strictly to aircraft.json contacts
+    # Main: contact [-0.75, ±1.63, 1.59] -> Blender (±1.63, -0.75, z_bot=-1.590, R=0.377, axle=-1.213)
+    # Nose: contact [2.54, 0.0, 1.60]    -> Blender (0.0, +2.54, z_bot=-1.600, R=0.488, axle=-1.112)
+    tyre_l_mesh = build_treaded_wheel_mesh("TyreMeshL", Vector((-1.630, -0.750, -1.213)), 0.377, 0.210, -1.0, col_ext, mats)
+    tyre_r_mesh = build_treaded_wheel_mesh("TyreMeshR", Vector((+1.630, -0.750, -1.213)), 0.377, 0.210, +1.0, col_ext, mats)
+    nose_wh_mesh = build_treaded_wheel_mesh("TailWheelMesh", Vector((0.0, 2.540, -1.112)), 0.488, 0.350, 0.0, col_ext, mats, is_nose=True)
+    strut_l_mesh, strut_r_mesh, nose_strut_mesh = build_parametric_gear_struts(col_ext, mats)
 
-    # Tricycle landing gear hierarchy (GearTail carries the nose gear per repo convention)
-    for side, tyre, strut, sx in (("L", tyre_l_mesh, strut_l_mesh, -1.632), ("R", tyre_r_mesh, strut_r_mesh, 1.632)):
-        wh_piv = obj_center(tyre) if tyre else Vector((sx, -0.751, -1.215))
-        if tyre:
-            tmn, tmx = obj_bbox(tyre)
-            print(
-                f"[ho229-wheel] Main{side} center={[round(c, 4) for c in wh_piv]} "
-                f"rx={round((tmx.x-tmn.x)*0.5, 4)} ry={round((tmx.y-tmn.y)*0.5, 4)} rz={round((tmx.z-tmn.z)*0.5, 4)}"
-            )
-        top_piv = Vector((wh_piv.x, wh_piv.y, -0.45))
+    for side, tyre, strut, door, sx in (
+        ("L", tyre_l_mesh, strut_l_mesh, door_l, -1.630),
+        ("R", tyre_r_mesh, strut_r_mesh, door_r, +1.630),
+    ):
+        wh_piv = Vector((sx, -0.750, -1.213))
+        top_piv = Vector((sx * (1.440 / 1.630), -0.750, -0.360))
         asm = empty_node(f"GearAssembly{side}", top_piv, col_ext)
         mg = empty_node(f"GearMain{side}", top_piv, col_ext, parent=asm)
         ol = empty_node(f"GearOleo{side}", top_piv, col_ext, parent=mg)
         pi = empty_node(f"GearOleoPiston{side}", wh_piv, col_ext, parent=ol)
         wh = empty_node(f"GearWheel{side}", wh_piv, col_ext, parent=pi)
         th = empty_node(f"GearTyreHub{side}", wh_piv, col_ext, parent=wh)
-        if strut:
-            repivot_and_parent(strut, top_piv, mg)
-        if tyre:
-            repivot_and_parent(tyre, wh_piv, th)
+        repivot_and_parent(strut, top_piv, mg)
+        repivot_and_parent(door, top_piv, mg)
+        repivot_and_parent(tyre, wh_piv, th)
 
-    nw_piv = obj_center(nose_wh_mesh) if nose_wh_mesh else Vector((0.0, 2.540, -1.112))
-    if nose_wh_mesh:
-        nmn, nmx = obj_bbox(nose_wh_mesh)
-        print(
-            f"[ho229-wheel] Nose center={[round(c, 4) for c in nw_piv]} "
-            f"rx={round((nmx.x-nmn.x)*0.5, 4)} ry={round((nmx.y-nmn.y)*0.5, 4)} rz={round((nmx.z-nmn.z)*0.5, 4)}"
-        )
-    nwa = empty_node("GearAssemblyTail", nw_piv, col_ext)
-    nwm = empty_node("GearTail", nw_piv, col_ext, parent=nwa)
+    nw_piv = Vector((0.0, 2.540, -1.112))
+    nw_top = Vector((0.0, 2.660, -0.060))
+    nwa = empty_node("GearAssemblyTail", nw_top, col_ext)
+    nwm = empty_node("GearTail", nw_top, col_ext, parent=nwa)
     nww = empty_node("GearWheelTail", nw_piv, col_ext, parent=nwm)
     nwh = empty_node("GearTyreHubTail", nw_piv, col_ext, parent=nww)
-    if nose_strut_mesh:
-        repivot_and_parent(nose_strut_mesh, nw_piv, nwm)
-    if nose_wh_mesh:
-        repivot_and_parent(nose_wh_mesh, nw_piv, nwh)
+    repivot_and_parent(nose_strut_mesh, nw_top, nwm)
+    for nd in nose_doors:
+        repivot_and_parent(nd, nw_top, nwm)
+    repivot_and_parent(nose_wh_mesh, nw_piv, nwh)
 
     # Cockpit & contract stubs
     empty_node("CockpitInterior", (0.0, 2.35, 0.72), col_cock)
@@ -942,17 +1370,20 @@ def main() -> None:
     add_fallback_floor(col_cock, mats)
     add_needle_stubs(col_cock, mats)
 
-    # Triangulate n-gons left by bisect_plane so glTF exports clean MikkTSpace tangents everywhere
+    # Ensure every mesh has a valid UVMap and triangulate n-gons left by bisect_plane
     for o in bpy.data.objects:
-        if o.type == "MESH" and any(len(p.vertices) > 4 for p in o.data.polygons):
-            bm_tri = bmesh.new()
-            bm_tri.from_mesh(o.data)
-            ngons = [f for f in bm_tri.faces if len(f.verts) > 4]
-            if ngons:
-                bmesh.ops.triangulate(bm_tri, faces=ngons)
-                bm_tri.to_mesh(o.data)
-                o.data.update()
-            bm_tri.free()
+        if o.type == "MESH" and len(o.data.polygons) > 0:
+            if not o.data.uv_layers:
+                ensure_box_uv(o)
+            if any(len(p.vertices) > 4 for p in o.data.polygons):
+                bm_tri = bmesh.new()
+                bm_tri.from_mesh(o.data)
+                ngons = [f for f in bm_tri.faces if len(f.verts) > 4]
+                if ngons:
+                    bmesh.ops.triangulate(bm_tri, faces=ngons)
+                    bm_tri.to_mesh(o.data)
+                    o.data.update()
+                bm_tri.free()
 
     os.makedirs(os.path.dirname(OUT_BLEND), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)

@@ -3,7 +3,7 @@
   "source": "me262-a1a_lod0.glb",
   "bounds": {
     "min": [
-      -6.3308,
+      -6.3309,
       -6.6475,
       -1.9252
     ],
@@ -13,14 +13,14 @@
       1.7264
     ],
     "size": [
-      12.6616,
+      12.6617,
       10.5976,
       3.6517
     ]
   },
   "expected_span_m": 12.6,
   "expected_length_m": 10.6,
-  "triangles": 55954,
+  "triangles": 56914,
   "objects": 47,
   "meshes": 34,
   "materials": [

@@ -23,12 +23,23 @@ import math
 import os
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from aircraft_common import (  # noqa: E402
+    box,
+    cylinder,
+    cylinder_between,
+    loft,
+    material,
+    mesh_object,
+    tube_from_points,
+    uv_unwrap_all,
+)
 from hinged_surface import godot_axis, rebuild_trailing_surface  # noqa: E402
 from wave3_builder_lib import (  # noqa: E402
     add_fallback_floor,
@@ -41,6 +52,7 @@ from wave3_builder_lib import (  # noqa: E402
     export_aircraft_glb,
     join_objects,
     pack_shared_uv_atlas,
+    parent_keep,
     repivot_and_parent,
     set_smooth_shading,
     set_tag_attribute,
@@ -262,6 +274,159 @@ def circularize_wheel_pair(
     return Vector((cx, cy, cz))
 
 
+def build_dunlop_wheel(
+    suffix: str,
+    sign: float,
+    center: Vector,
+    r_outer: float,
+    half_w: float,
+    mats: dict[str, bpy.types.Material],
+    collection: bpy.types.Collection,
+) -> tuple[bpy.types.Object, bpy.types.Object]:
+    """Build procedural 5-groove Dunlop rubber tyre and recessed 5-spoke metallic hub."""
+    r_rim = r_outer * 0.515  # ~0.175 m rim on 0.340 m Hurricane tyre
+    tread_g = 0.0065
+    prof = [
+        (-half_w * 0.72, r_rim),
+        (-half_w * 0.88, r_rim + 0.015),
+        (-half_w * 0.99, r_rim + 0.062),
+        (-half_w * 0.96, r_outer - 0.044),
+        (-half_w * 0.78, r_outer - 0.012),
+        (-half_w * 0.62, r_outer - 0.003),
+        (-half_w * 0.56, r_outer - tread_g),
+        (-half_w * 0.50, r_outer - 0.002),
+        (-half_w * 0.34, r_outer - 0.001),
+        (-half_w * 0.28, r_outer - tread_g),
+        (-half_w * 0.22, r_outer),
+        (-half_w * 0.06, r_outer),
+        (0.0, r_outer - tread_g),
+        (half_w * 0.06, r_outer),
+        (half_w * 0.22, r_outer),
+        (half_w * 0.28, r_outer - tread_g),
+        (half_w * 0.34, r_outer - 0.001),
+        (half_w * 0.50, r_outer - 0.002),
+        (half_w * 0.56, r_outer - tread_g),
+        (half_w * 0.62, r_outer - 0.003),
+        (half_w * 0.78, r_outer - 0.012),
+        (half_w * 0.96, r_outer - 0.044),
+        (half_w * 0.99, r_rim + 0.062),
+        (half_w * 0.88, r_rim + 0.015),
+        (half_w * 0.72, r_rim),
+    ]
+    n_rad = 32
+    n_p = len(prof)
+    verts = []
+    for i in range(n_rad):
+        ang = math.tau * i / n_rad
+        ca, sa = math.cos(ang), math.sin(ang)
+        for xo, r in prof:
+            verts.append((center.x + xo, center.y + r * ca, center.z + r * sa))
+    faces = []
+    for i in range(n_rad):
+        ni = (i + 1) % n_rad
+        for j in range(n_p - 1):
+            faces.append((i * n_p + j, i * n_p + j + 1, ni * n_p + j + 1, ni * n_p + j))
+    tyre_obj = mesh_object(f"GearTyreMesh{suffix}", verts, faces, collection, mats["tyre"], smooth=True, split_angle_deg=55.0)
+    bpy.context.view_layer.objects.active = tyre_obj
+    bpy.ops.object.modifier_apply(modifier="EdgeSplit")
+
+    # Recessed metallic Dunlop hub + dark inner recess + 5 cast spokes + central axle cap
+    hub_parts: list[bpy.types.Object] = []
+    out_x = center.x + sign * (half_w * 0.58)
+    hub_parts.append(
+        cylinder(f"GearRim_{suffix}", center, r_rim + 0.005, half_w * 1.32,
+                 collection, mats["metal_hub"], axis=(1.0, 0.0, 0.0), vertices=24)
+    )
+    hub_parts.append(
+        cylinder(f"GearHubRecess_{suffix}", (out_x - sign * 0.012, center.y, center.z),
+                 r_rim * 0.82, 0.018, collection, mats["dark"], axis=(1.0, 0.0, 0.0), vertices=20)
+    )
+    hub_parts.append(
+        cylinder(f"GearAxleCap_{suffix}", (out_x + sign * 0.006, center.y, center.z),
+                 r_rim * 0.28, 0.036, collection, mats["metal_hub"], axis=(1.0, 0.0, 0.0), vertices=16)
+    )
+    for k in range(5):
+        a = math.tau * k / 5.0
+        p0 = center + Vector((sign * (half_w * 0.56), 0.03 * math.cos(a), 0.03 * math.sin(a)))
+        p1 = center + Vector((sign * (half_w * 0.56), (r_rim * 0.86) * math.cos(a), (r_rim * 0.86) * math.sin(a)))
+        hub_parts.append(cylinder_between(f"GearSpoke_{suffix}_{k}", p0, p1, 0.014, collection, mats["metal_hub"], vertices=8))
+    hub_obj = join_objects(hub_parts, f"GearHubMesh{suffix}", collection)
+    return tyre_obj, hub_obj
+
+
+def build_exterior_cockpit_legacy(
+    mats: dict[str, bpy.types.Material],
+    collection: bpy.types.Collection,
+) -> bpy.types.Object:
+    """Exterior Hurricane Mk IIb cockpit tub, seat, armour, panel, reflector sight & seated 1941 RAF pilot."""
+    parts = [
+        # Interior tub tucked strictly inside FuselageCenter & greenhouse sill (|X| <= 0.24, Z <= 0.77)
+        box("ExtCockpitFloor", (0.0, 0.08, 0.24), (0.44, 0.96, 0.04), collection, mats["interior"]),
+        box("ExtCockpitWallL", (-0.23, 0.08, 0.50), (0.03, 0.96, 0.50), collection, mats["interior"]),
+        box("ExtCockpitWallR", (0.23, 0.08, 0.50), (0.03, 0.96, 0.50), collection, mats["interior"]),
+        box("ExtCockpitRear", (0.0, -0.38, 0.54), (0.44, 0.04, 0.58), collection, mats["interior"]),
+        box("ExtCockpitFront", (0.0, 0.54, 0.50), (0.44, 0.04, 0.50), collection, mats["interior"]),
+        box("ExtCoamingFront", (0.0, 0.52, 0.79), (0.42, 0.14, 0.05), collection, mats["cockpit_dark"],
+            rotation=(math.radians(-10.0), 0.0, 0.0)),
+        box("ExtPanel", (0.0, 0.48, 0.64), (0.40, 0.04, 0.30), collection, mats["cockpit_dark"],
+            rotation=(math.radians(-8.0), 0.0, 0.0)),
+        box("ExtSeatPan", (0.0, -0.14, 0.32), (0.34, 0.30, 0.05), collection, mats["interior"]),
+        box("ExtSeatBack", (0.0, -0.29, 0.54), (0.34, 0.04, 0.40), collection, mats["interior"],
+            rotation=(math.radians(8.0), 0.0, 0.0)),
+        box("ExtSeatArmour", (0.0, -0.34, 0.63), (0.34, 0.025, 0.48), collection, mats["cockpit_dark"]),
+        box("ExtSightBase", (0.0, 0.44, 0.85), (0.08, 0.10, 0.06), collection, mats["cockpit_dark"]),
+        box("ExtSightGlass", (0.0, 0.40, 0.92), (0.085, 0.008, 0.075), collection, mats["glass"],
+            rotation=(math.radians(32.0), 0.0, 0.0)),
+        cylinder_between("ExtStick", (0.0, 0.24, 0.26), (0.0, 0.20, 0.58), 0.018, collection, mats["cockpit_dark"], vertices=10),
+    ]
+    # Seated 1941 RAF Hurricane Mk IIb Pilot Figure (crown Z=1.045 safely below greenhouse roof 1.115)
+    parts.append(tube_from_points("PilotTorso", [
+        (0.0, -0.16, 0.38),
+        (0.0, -0.17, 0.58),
+        (0.0, -0.18, 0.76),
+    ], 0.125, collection, mats["pilot_suit"], resolution=1))
+    parts.append(box("PilotShoulders", (0.0, -0.18, 0.74), (0.32, 0.14, 0.10), collection, mats["pilot_suit"]))
+    parts.append(box("PilotMaeWestCollar", (0.0, -0.16, 0.80), (0.20, 0.14, 0.05), collection, mats["pilot_mae_west"]))
+    for s in (-1.0, 1.0):
+        parts.append(box(f"PilotMaeWestLobe_{s:+.0f}", (s * 0.072, -0.09, 0.63),
+                         (0.090, 0.072, 0.20), collection, mats["pilot_mae_west"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+        parts.append(box(f"PilotHarness_{s:+.0f}", (s * 0.078, -0.07, 0.63),
+                         (0.030, 0.020, 0.28), collection, mats["harness"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+        parts.append(cylinder_between(f"PilotThigh_{s:+.0f}", (s * 0.088, -0.12, 0.38),
+                                      (s * 0.095, 0.14, 0.36), 0.055, collection, mats["pilot_suit"], vertices=10))
+        parts.append(cylinder_between(f"PilotShin_{s:+.0f}", (s * 0.095, 0.14, 0.36),
+                                      (s * 0.095, 0.38, 0.28), 0.044, collection, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmR_Upper", (0.15, -0.16, 0.73), (0.13, 0.02, 0.58), 0.040, collection, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmR_Fore", (0.13, 0.02, 0.58), (0.02, 0.20, 0.58), 0.034, collection, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder("PilotGloveR", (0.01, 0.20, 0.58), 0.032, 0.060, collection, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
+    parts.append(cylinder_between("PilotArmL_Upper", (-0.15, -0.16, 0.73), (-0.19, 0.02, 0.59), 0.040, collection, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmL_Fore", (-0.19, 0.02, 0.59), (-0.19, 0.26, 0.62), 0.034, collection, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder("PilotGloveL", (-0.19, 0.26, 0.62), 0.031, 0.060, collection, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
+    parts.append(cylinder("PilotScarf", (0.0, -0.17, 0.82), 0.072, 0.048, collection, mats["pilot_scarf"], axis=(0.0, 0.0, 1.0), vertices=14))
+    parts.append(cylinder("PilotNeck", (0.0, -0.16, 0.86), 0.048, 0.052, collection, mats["pilot_skin"], axis=(0.0, 0.0, 1.0), vertices=12))
+    head_rings = []
+    for hz, rx, ry in (
+        (0.870, 0.066, 0.078), (0.912, 0.088, 0.100), (0.960, 0.092, 0.106),
+        (1.004, 0.082, 0.096), (1.036, 0.052, 0.062), (1.048, 0.018, 0.022),
+    ):
+        head_rings.append([(rx * math.cos(a), -0.11 + ry * math.sin(a), hz)
+                           for a in (math.tau * i / 16 for i in range(16))])
+    parts.append(loft("PilotHelmet", head_rings, collection, mats["leather"], cap_start=True, cap_end=True, split_angle_deg=45.0))
+    for s in (-1.0, 1.0):
+        parts.append(cylinder(f"PilotGoggleLens_{s:+.0f}", (s * 0.028, -0.012, 0.975),
+                              0.019, 0.020, collection, mats["cockpit_dark"], axis=(0.0, 1.0, 0.0), vertices=12))
+    parts.append(loft("PilotOxygenMask", [
+        [(0.038 * math.cos(a), -0.015, 0.910 + 0.036 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
+        [(0.024 * math.cos(a), 0.025, 0.898 + 0.022 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
+    ], collection, mats["cockpit_dark"], cap_start=True, cap_end=True, split_angle_deg=45.0))
+    parts.append(tube_from_points("PilotOxyHose", [
+        (0.0, 0.022, 0.892), (0.035, 0.015, 0.79), (0.055, -0.03, 0.69),
+    ], 0.010, collection, mats["cockpit_dark"], resolution=1))
+    out = join_objects(parts, "CanopyFrameLegacy", collection)
+    uv_unwrap_all([out])
+    return out
+
+
 def repivot_world(obj: bpy.types.Object, pivot: Vector) -> None:
     bpy.context.view_layer.update()
     obj.data.transform(obj.matrix_world)
@@ -271,10 +436,107 @@ def repivot_world(obj: bpy.types.Object, pivot: Vector) -> None:
     obj.matrix_world = Matrix.Translation(pivot)
 
 
+def import_collada_meshes(filepath: str) -> None:
+    """Import COLLADA (.dae) meshes, falling back to pure-Python XML parsing when Blender lacks OpenCOLLADA."""
+    if hasattr(bpy.ops.wm, "collada_import"):
+        try:
+            bpy.ops.wm.collada_import(filepath=filepath)
+            return
+        except AttributeError:
+            pass
+    ns = {"c": "http://www.collada.org/2005/11/COLLADASchema"}
+    tree = ET.parse(filepath)
+    root = tree.getroot()
+    up_el = root.find(".//c:asset/c:up_axis", ns)
+    y_up = (up_el is not None and (up_el.text or "").strip().upper() == "Y_UP")
+
+    geom_map = {g.attrib["id"]: g for g in root.findall(".//c:library_geometries/c:geometry", ns)}
+    scene_col = bpy.context.scene.collection
+
+    def walk_node(node_el, parent_mat: Matrix) -> None:
+        local = Matrix.Identity(4)
+        mat_el = node_el.find("c:matrix", ns)
+        if mat_el is not None and mat_el.text:
+            vals = [float(x) for x in mat_el.text.split()]
+            if len(vals) == 16:
+                local = Matrix((vals[0:4], vals[4:8], vals[8:12], vals[12:16]))
+        world = parent_mat @ local
+        for ig in node_el.findall("c:instance_geometry", ns):
+            gid = ig.attrib.get("url", "").lstrip("#")
+            g = geom_map.get(gid)
+            if g is None:
+                continue
+            mat_sym = {}
+            for im in ig.findall(".//c:instance_material", ns):
+                mat_sym[im.attrib.get("symbol", "")] = im.attrib.get("target", "").lstrip("#")
+            mesh_el = g.find("c:mesh", ns)
+            if mesh_el is None:
+                continue
+            sources = {}
+            for src in mesh_el.findall("c:source", ns):
+                fa = src.find("c:float_array", ns)
+                if fa is not None and fa.text:
+                    sources[src.attrib["id"]] = [float(x) for x in fa.text.split()]
+            verts_el = mesh_el.find("c:vertices", ns)
+            pos_id = None
+            if verts_el is not None:
+                for inp in verts_el.findall("c:input", ns):
+                    if inp.attrib.get("semantic") == "POSITION":
+                        pos_id = inp.attrib.get("source", "").lstrip("#")
+            raw_pos = sources.get(pos_id, [])
+            coords = []
+            for i in range(0, len(raw_pos), 3):
+                p = world @ Vector((raw_pos[i], raw_pos[i + 1], raw_pos[i + 2]))
+                coords.append((p.x, -p.z, p.y) if y_up else (p.x, p.y, p.z))
+            faces = []
+            mat_names = set()
+            for prim_tag in ("c:polylist", "c:triangles", "c:polygons"):
+                for pl in mesh_el.findall(prim_tag, ns):
+                    sym = pl.attrib.get("material", "")
+                    if sym in mat_sym:
+                        mat_names.add(mat_sym[sym])
+                    inps = pl.findall("c:input", ns)
+                    offsets = [int(i.attrib.get("offset", "0")) for i in inps]
+                    stride = (max(offsets) + 1) if offsets else 1
+                    v_off = 0
+                    for i in inps:
+                        if i.attrib.get("semantic") == "VERTEX":
+                            v_off = int(i.attrib.get("offset", "0"))
+                    p_el = pl.find("c:p", ns)
+                    if p_el is None or not p_el.text:
+                        continue
+                    p_idx = [int(x) for x in p_el.text.split()]
+                    vc_el = pl.find("c:vcount", ns)
+                    if vc_el is not None and vc_el.text:
+                        vcounts = [int(x) for x in vc_el.text.split()]
+                    else:
+                        vcounts = [3] * (len(p_idx) // (3 * stride))
+                    cursor = 0
+                    for vc in vcounts:
+                        face = [p_idx[cursor + k * stride + v_off] for k in range(vc)]
+                        cursor += vc * stride
+                        if len(set(face)) >= 3:
+                            faces.append(tuple(face))
+            mdata = bpy.data.meshes.new(gid)
+            mdata.from_pydata(coords, [], faces)
+            mdata.update()
+            for mname in sorted(mat_names):
+                m = bpy.data.materials.get(mname) or bpy.data.materials.new(mname)
+                mdata.materials.append(m)
+            obj = bpy.data.objects.new(gid, mdata)
+            scene_col.objects.link(obj)
+        for ch in node_el.findall("c:node", ns):
+            walk_node(ch, world)
+
+    for sc in root.findall(".//c:library_visual_scenes/c:visual_scene", ns):
+        for ch in sc.findall("c:node", ns):
+            walk_node(ch, Matrix.Identity(4))
+
+
 def main() -> None:
     fast = os.environ.get("AIRCRAFT_FAST") == "1"
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.wm.collada_import(filepath=SRC_DAE)
+    import_collada_meshes(SRC_DAE)
 
     meshes = [o for o in list(bpy.data.objects) if o.type == "MESH"]
     for o in list(bpy.data.objects):
@@ -321,14 +583,22 @@ def main() -> None:
     scene.collection.children.link(col_cock)
 
     mats = create_common_materials(TEX_DIR, "hurricane_mk2b", load_airframe=False)
+    mats["tip_yellow"] = material("tip_yellow", (0.64, 0.36, 0.032), roughness=0.44, metallic=0.02)
+    mats["interior"] = material("interior", (0.085, 0.11, 0.072), roughness=0.74, metallic=0.06)
+    mats["leather"] = material("leather", (0.075, 0.032, 0.018), roughness=0.66, metallic=0.02)
+    mats["harness"] = material("harness", (0.22, 0.19, 0.11), roughness=0.90, metallic=0.0)
+    mats["pilot_suit"] = material("pilot_suit", (0.082, 0.095, 0.115), roughness=0.86, metallic=0.0)
+    mats["pilot_mae_west"] = material("pilot_mae_west", (0.58, 0.44, 0.12), roughness=0.76, metallic=0.0)
+    mats["pilot_skin"] = material("pilot_skin", (0.42, 0.27, 0.20), roughness=0.62, metallic=0.0)
+    mats["pilot_scarf"] = material("pilot_scarf", (0.68, 0.66, 0.58), roughness=0.72, metallic=0.0)
 
     fuselage_parts: list[bpy.types.Object] = []
     wing_parts: list[bpy.types.Object] = []
     dae_aileron_parts: list[bpy.types.Object] = []
     spinner_parts: list[bpy.types.Object] = []
     blade_parts: list[bpy.types.Object] = []
-    wheel_l, hub_l, strut_l = [], [], []
-    wheel_r, hub_r, strut_r = [], [], []
+    wheel_l, hub_l, strut_l, door_l = [], [], [], []
+    wheel_r, hub_r, strut_r, door_r = [], [], [], []
     tailwheel_tyre_parts: list[bpy.types.Object] = []
     tailwheel_fork_parts: list[bpy.types.Object] = []
     rudder_parts: list[bpy.types.Object] = []
@@ -366,7 +636,7 @@ def main() -> None:
             bpy.data.objects.remove(o, do_unlink=True)
             dropped_cannons += 1
 
-        # 3. Main landing gear: ONLY circular tyres/rims spin; struts, oleos, gear doors, axle caps stay on GearMainL/R!
+        # 3. Main landing gear: separate wheel clusters, painted outer gear fairing doors, and metal struts/braces!
         elif 0.60 < abs(c.x) < 1.50 and 0.40 < c.y < 1.75 and mx.z < -0.40 and dx < 0.85:
             is_tyre = (
                 1.04 < abs(c.x) < 1.28
@@ -374,11 +644,11 @@ def main() -> None:
                 and -1.90 < mn.z and mx.z < -1.18
                 and dy > 0.60 and dz > 0.60
             )
+            is_door = (dx < 0.045 and dy > 0.35 and abs(c.x) > 1.30)
             if is_tyre:
-                if dx > 0.08:
-                    (wheel_l if c.x < 0 else wheel_r).append(o)
-                else:
-                    (hub_l if c.x < 0 else hub_r).append(o)
+                (wheel_l if c.x < 0 else wheel_r).append(o)
+            elif is_door:
+                (door_l if c.x < 0 else door_r).append(o)
             else:
                 (strut_l if c.x < 0 else strut_r).append(o)
 
@@ -617,14 +887,19 @@ def main() -> None:
     bpy.data.objects.remove(cframe_all, do_unlink=True)
     windscreen_frame = join_objects([ws_frame_cut, *mirror_parts], "WindscreenFrame", col_ext)
 
+    # Join painted outer main gear fairing doors BEFORE atlas packing so they receive Medium Sea Grey underside camo!
+    door_l_obj = join_objects(door_l, "GearDoorsL", col_ext)
+    door_r_obj = join_objects(door_r, "GearDoorsR", col_ext)
+
     # Set part tags for 4K PBR synthesis (matching build_hurricane_mk2b_skin.py)
     # tag 0 = forward metal fuselage, 1 = metal wing/flaps/coves, 2 = fabric control surfaces (ailerons/elevators/rudder),
-    # 3 = spinner, 4 = canopy frames, 5 = rear fabric-stringer fuselage, 7 = fin
+    # 3 = spinner, 4 = canopy frames, 5 = rear fabric-stringer fuselage, 6 = underside gear doors, 7 = fin
     for o, t in (
         (f_front, 0), (f_center, 0), (f_rear, 5),
         (ext_static, 1), (flp_l, 1), (flp_r, 1),
         (ail_l, 2), (ail_r, 2), (elev_l, 2), (elev_r, 2), (rudder, 2),
-        (spinner, 3), (windscreen_frame, 4), (canopy_hood_frame, 4), (fin_obj, 7),
+        (spinner, 3), (windscreen_frame, 4), (canopy_hood_frame, 4),
+        (door_l_obj, 6), (door_r_obj, 6), (fin_obj, 7),
     ):
         set_tag_attribute(o, t)
 
@@ -632,13 +907,15 @@ def main() -> None:
         f_front, f_center, f_rear, ext_static, fin_obj,
         ail_l, ail_r, flp_l, flp_r, elev_l, elev_r, rudder,
         spinner, windscreen_frame, canopy_hood_frame,
+        door_l_obj, door_r_obj,
     ]
     pack_shared_uv_atlas(painted, margin=0.0025)
 
     if not fast:
         bake_buffers_and_ao(painted, CACHE_DIR, TEX_DIR, "hurricane_mk2b", size=2048, ao_size=1024, ao_samples=32)
         subprocess.check_call(["python3", SKIN_SCRIPT, CACHE_DIR, TEX_DIR])
-        mats = create_common_materials(TEX_DIR, "hurricane_mk2b", load_airframe=True)
+        mats_new = create_common_materials(TEX_DIR, "hurricane_mk2b", load_airframe=True)
+        mats["airframe"] = mats_new["airframe"]
 
     for o in painted:
         apply_material(o, mats["airframe"])
@@ -648,36 +925,60 @@ def main() -> None:
     if ext_hw is not None:
         apply_material(ext_hw, mats["hot_steel"])
 
-    # Join gear clusters (circular tyres & hubs strictly separated from non-spinning struts/doors!)
-    tyre_l_obj = join_objects(wheel_l, "GearTyreMeshL", col_ext)
-    hub_l_obj = join_objects(hub_l, "GearHubMeshL", col_ext)
+    # Measure DAE main wheel centers (exact X/Y) then replace crude DAE wheel discs with
+    # procedural 5-groove Dunlop rubber tyres + recessed 5-spoke metallic hubs (Z_min = -1.880 m exact!).
+    raw_tyre_l = join_objects(wheel_l + hub_l, "RawTyreL", col_ext)
+    raw_tyre_r = join_objects(wheel_r + hub_r, "RawTyreR", col_ext)
+    c_wl = obj_center(raw_tyre_l)
+    c_wr = obj_center(raw_tyre_r)
+    bpy.data.objects.remove(raw_tyre_l, do_unlink=True)
+    bpy.data.objects.remove(raw_tyre_r, do_unlink=True)
+
+    wh_piv_l = Vector((c_wl.x, c_wl.y, -1.880 + 0.340))
+    wh_piv_r = Vector((c_wr.x, c_wr.y, -1.880 + 0.340))
+    tyre_l_obj, hub_l_obj = build_dunlop_wheel("L", -1.0, wh_piv_l, r_outer=0.340, half_w=0.095, mats=mats, collection=col_ext)
+    tyre_r_obj, hub_r_obj = build_dunlop_wheel("R", +1.0, wh_piv_r, r_outer=0.340, half_w=0.095, mats=mats, collection=col_ext)
+
+    # Enhance main gear struts with chrome lower oleo piston, dark gland collar, and aft torque scissors
+    for sign, sfx, s_list, wh_piv in ((-1.0, "L", strut_l, wh_piv_l), (1.0, "R", strut_r, wh_piv_r)):
+        sx = sign * 1.312
+        sy = wh_piv.y
+        s_list.append(cylinder_between(f"OleoGland_{sfx}", (sx, sy, -1.02), (sx, sy, -1.10), 0.048, col_ext, mats["dark"], vertices=14))
+        s_list.append(cylinder_between(f"OleoChrome_{sfx}", (sx, sy, -1.10), (sx, sy, wh_piv.z), 0.034, col_ext, mats["chrome"], vertices=14))
+        s_list.append(cylinder_between(f"ScissorHi_{sfx}", (sx, sy - 0.042, -1.08), (sx, sy - 0.135, -1.28), 0.011, col_ext, mats["metal_strut"], vertices=8))
+        s_list.append(cylinder_between(f"ScissorLo_{sfx}", (sx, sy - 0.135, -1.28), (sx, sy - 0.042, -1.46), 0.011, col_ext, mats["metal_strut"], vertices=8))
+        s_list.append(cylinder_between(f"GearAxle_{sfx}", (sx, sy, wh_piv.z), (wh_piv.x, sy, wh_piv.z), 0.032, col_ext, mats["metal_strut"], vertices=12))
+
+    # Apply metal_strut ONLY to original DAE strut islands before joining so chrome/dark hardware keeps its material!
+    for o in strut_l + strut_r:
+        if not o.data.materials:
+            apply_material(o, mats["metal_strut"])
     strut_l_obj = join_objects(strut_l, "GearStrutMeshL", col_ext)
-    tyre_r_obj = join_objects(wheel_r, "GearTyreMeshR", col_ext)
-    hub_r_obj = join_objects(hub_r, "GearHubMeshR", col_ext)
     strut_r_obj = join_objects(strut_r, "GearStrutMeshR", col_ext)
-    tailwheel_obj = join_objects(tailwheel_tyre_parts, "GearTailMesh", col_ext)
+    tailwheel_tyre = join_objects(tailwheel_tyre_parts, "GearTailTyreOnly", col_ext)
     tailfork_obj = join_objects(tailwheel_fork_parts, "GearTailForkMesh", col_ext)
 
-    for o in (tyre_l_obj, tyre_r_obj, tailwheel_obj):
-        crease_and_subsurf(o, levels=1, angle_deg=45.0)
-        apply_material(o, mats["tyre"])
-    for o in (hub_l_obj, hub_r_obj):
-        crease_and_subsurf(o, levels=1, angle_deg=45.0)
-        apply_material(o, mats["metal_hub"])
-    for o in (strut_l_obj, strut_r_obj, tailfork_obj):
-        apply_material(o, mats["metal_strut"])
+    crease_and_subsurf(tailwheel_tyre, levels=1, angle_deg=45.0)
+    apply_material(tailwheel_tyre, mats["tyre"])
+    apply_material(tailfork_obj, mats["metal_strut"])
+    tw_piv_raw = obj_center(tailwheel_tyre)
+    tw_hub_cyl = cylinder("GearTailHubCyl", tw_piv_raw, 0.068, 0.115, col_ext, mats["metal_hub"], axis=(1.0, 0.0, 0.0), vertices=18)
+    tailwheel_obj = join_objects([tailwheel_tyre, tw_hub_cyl], "GearTailMesh", col_ext)
 
-    # Circularize main wheels to exact 0.340 m radius (0.0 mm Z eccentricity!)
-    wh_piv_l = circularize_wheel_pair(tyre_l_obj, hub_l_obj, target_radius=0.340)
-    wh_piv_r = circularize_wheel_pair(tyre_r_obj, hub_r_obj, target_radius=0.340)
+    uv_unwrap_all([o for o in (canopy_glass, canopy_hood_glass, prop_blades, ext_hw, tyre_l_obj, hub_l_obj, strut_l_obj, tyre_r_obj, hub_r_obj, strut_r_obj, tailwheel_obj, tailfork_obj) if o is not None])
 
-    # Propeller hierarchy
+    # Propeller hierarchy + RAF yellow warning tips on outer 10.5 cm of each blade
     sp_mn, sp_mx = obj_bbox(spinner)
     prop_pivot = Vector((0.0, (sp_mn.y + sp_mx.y) * 0.5, (sp_mn.z + sp_mx.z) * 0.5))
     prop_empty = empty_node("Propeller", prop_pivot, col_ext)
     spinner.name = "PropellerRoot"
     repivot_and_parent(spinner, prop_pivot, prop_empty)
     repivot_and_parent(prop_blades, prop_pivot, prop_empty)
+    r_max_prop = max(math.hypot(v.co.x, v.co.z) for v in prop_blades.data.vertices)
+    prop_blades.data.materials.append(mats["tip_yellow"])
+    for poly in prop_blades.data.polygons:
+        if math.hypot(poly.center.x, poly.center.z) > r_max_prop - 0.105:
+            poly.material_index = 1
 
     # Control surfaces:
     # - AileronL/R and FlapL/R ALREADY have their origins directly on their exact fitted hinge axes!
@@ -689,18 +990,20 @@ def main() -> None:
     repivot_world(elev_r, Vector((0.5 * (er_mn.x + er_mx.x), TAIL_HINGE_Y, ELEV_HINGE_Z)))
     repivot_world(rudder, Vector((0.0, TAIL_HINGE_Y, 0.5 * (rud_mn.z + rud_mx.z))))
 
-    # Canopy hood contract: BOTH CanopyHoodGlass and CanopyHoodFrame slide together under CanopyHood!
+    # Canopy hierarchy: parent WindscreenFrame and CanopyHood under Canopy so cockpit view hides all exterior glazing/frames
+    repivot_and_parent(windscreen_frame, Vector((0.0, 0.0, 0.0)), canopy_glass)
     hood_piv = obj_center(canopy_hood_glass)
-    canopy_hood = empty_node("CanopyHood", hood_piv, col_ext)
+    canopy_hood = empty_node("CanopyHood", hood_piv, col_ext, parent=canopy_glass)
     repivot_and_parent(canopy_hood_frame, hood_piv, canopy_hood)
     repivot_and_parent(canopy_hood_glass, hood_piv, canopy_hood)
-    # Keep empty CanopyFrameLegacy stub for backward compatibility with legacy exterior references
-    empty_node("CanopyFrameLegacy", (0.0, 0.0, 0.90), col_ext)
 
-    # Landing gear hierarchy
-    for side, tyre, hub, strut, wh_piv in (
-        ("L", tyre_l_obj, hub_l_obj, strut_l_obj, wh_piv_l),
-        ("R", tyre_r_obj, hub_r_obj, strut_r_obj, wh_piv_r),
+    # Exterior cockpit tub, seat, armour, panel, reflector sight & seated 1941 RAF pilot (`CanopyFrameLegacy`)
+    build_exterior_cockpit_legacy(mats, col_ext)
+
+    # Landing gear hierarchy (with painted GearDoorsL/R parented under GearMainL/R!)
+    for side, tyre, hub, strut, door, wh_piv in (
+        ("L", tyre_l_obj, hub_l_obj, strut_l_obj, door_l_obj, wh_piv_l),
+        ("R", tyre_r_obj, hub_r_obj, strut_r_obj, door_r_obj, wh_piv_r),
     ):
         smn, smx = obj_bbox(strut)
         top_piv = Vector(((smn.x + smx.x) * 0.5, (smn.y + smx.y) * 0.5, smx.z))
@@ -711,6 +1014,7 @@ def main() -> None:
         wheel = empty_node(f"GearWheel{side}", wh_piv, col_ext, parent=piston)
         tyre_hub = empty_node(f"GearTyreHub{side}", wh_piv, col_ext, parent=wheel)
         repivot_and_parent(strut, top_piv, main_g)
+        repivot_and_parent(door, top_piv, main_g)
         repivot_and_parent(tyre, wh_piv, tyre_hub)
         repivot_and_parent(hub, wh_piv, tyre_hub)
 
@@ -724,12 +1028,16 @@ def main() -> None:
     repivot_and_parent(tailfork_obj, tw_top, tw_main)
     repivot_and_parent(tailwheel_obj, tw_piv, tw_hub)
 
-    # Cockpit & contract stubs
-    empty_node("CockpitInterior", (0.0, 0.0, 0.0), col_cock)
-    empty_node("CockpitStatic", (0.0, 0.0, 0.0), col_cock)
+    # Cockpit & contract stubs — parent CockpitStatic, FallbackFloor & Needle* cleanly under CockpitInterior!
+    cock_root = empty_node("CockpitInterior", (0.0, 0.0, 0.0), col_cock)
+    empty_node("CockpitStatic", (0.0, 0.0, 0.0), col_cock, parent=cock_root)
     empty_node("DamageSmokeAnchor", (0.0, 2.05, 0.15), col_ext)
-    add_fallback_floor(col_cock, mats)
+    fb_floor = add_fallback_floor(col_cock, mats)
+    parent_keep(fb_floor, cock_root)
     add_needle_stubs(col_cock, mats)
+    for o in list(col_cock.objects):
+        if o.name.startswith("Needle"):
+            parent_keep(o, cock_root)
 
     os.makedirs(os.path.dirname(OUT_BLEND), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)

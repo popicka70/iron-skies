@@ -20,9 +20,9 @@
   },
   "expected_span_m": 26.26,
   "expected_length_m": 18.54,
-  "triangles": 47512,
-  "objects": 59,
-  "meshes": 37,
+  "triangles": 44536,
+  "objects": 60,
+  "meshes": 38,
   "materials": [
     "airframe",
     "cockpit_dark",
@@ -32,6 +32,7 @@
     "metal_strut",
     "needle",
     "prop_blade",
+    "turret_bay",
     "tyre"
   ],
   "images": [
@@ -95,6 +96,7 @@
     "TailGearForkMesh",
     "TailWheelHubMesh",
     "TailWheelMesh",
+    "TurretBulkheads",
     "TurretGlass",
     "TyreMeshL",
     "TyreMeshR",

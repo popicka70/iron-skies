@@ -1457,6 +1457,30 @@ def main() -> None:
     fuse_intact = build_mesh_obj("FuselageIntact", fuselage_isl["verts"], fuselage_isl["faces"], exterior, mats["airframe"], split_angle_deg=42.0)
     fuse_front, fuse_center, fuse_rear = slice_fuselage(fuse_intact, FUSELAGE_CUT_FRONT_Y, FUSELAGE_CUT_REAR_Y, exterior, mats["airframe"])
 
+    # Strip the hidden internal inverted donor firewall shell completely enclosed inside
+    # the solid forward engine cowling (Blender |X|<0.32, Y in [0.69, 1.24], Z in [-0.02, 0.35]),
+    # leaving the exterior cowling skin 100% untouched (matches bf109-k4 hygiene!).
+    bm_ff = bmesh.new()
+    bm_ff.from_mesh(fuse_front.data)
+    bm_ff.faces.ensure_lookup_table()
+    bvh_ff = BVHTree.FromBMesh(bm_ff)
+    inner_fw = []
+    for f in bm_ff.faces:
+        c = f.calc_center_median()
+        if not (0.68 <= c.y <= 1.25 and -0.04 <= c.z <= 0.36 and abs(c.x) <= 0.33):
+            continue
+        side_v = Vector((1.0 if c.x >= 0.0 else -1.0, 0.0, 0.0))
+        hit_s, _, _, _ = bvh_ff.ray_cast(c + side_v * 0.004, side_v, 0.45)
+        hit_u, _, _, _ = bvh_ff.ray_cast(c + Vector((0.0, 0.0, 0.004)), Vector((0.0, 0.0, 1.0)), 0.55)
+        if hit_s is not None and hit_u is not None:
+            inner_fw.append(f)
+    if inner_fw:
+        bmesh.ops.delete(bm_ff, geom=inner_fw, context="FACES")
+        bm_ff.to_mesh(fuse_front.data)
+        fuse_front.data.update()
+        print(f"[bf109-g6] stripped {len(inner_fw)} internal enclosed donor firewall faces from FuselageFront")
+    bm_ff.free()
+
     # --- Wing + Recessed RLM 02 Wheel Wells + Upper-Wing Wheel Bulges ---
     wing_obj = build_mesh_obj("Wing", wing_isl["verts"], wing_isl["faces"], exterior, mats["airframe"], split_angle_deg=36.0)
     well_hw_parts, bulge_af_parts = carve_and_build_wheel_wells(wing_obj, mats, exterior)

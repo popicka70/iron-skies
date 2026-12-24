@@ -702,6 +702,17 @@ def build_body(exterior, mats):
     bm_sd = bmesh.new()
     bm_sd.from_mesh(sill_deck.data)
     bmesh.ops.recalc_face_normals(bm_sd, faces=bm_sd.faces)
+    bm_sd.normal_update()
+    cockpit_ctr = Vector((0.0, y(4.35), 0.55))
+    outward_score = sum(
+        f.calc_area() * f.normal.dot((f.calc_center_median() - cockpit_ctr).normalized())
+        for f in bm_sd.faces
+        if (f.calc_center_median() - cockpit_ctr).length > 1e-4
+    )
+    if outward_score < 0.0:
+        for f in bm_sd.faces:
+            f.normal_flip()
+        bm_sd.normal_update()
     bm_sd.to_mesh(sill_deck.data)
     bm_sd.free()
     set_part_tag(sill_deck, 0)
@@ -957,13 +968,14 @@ def build_engines(exterior, mats):
                 ca, sa = math.cos(ang), math.sin(ang)
                 fx = x + 0.79 * ca
                 fz = zz + 0.025 + 0.70 * sa
+                norm_ang = math.atan2(0.79 * sa, 0.70 * ca)
                 box(
                     f"CowlFlap{label}_{cf_i}",
                     (fx + 0.015 * ca, yy - 1.56, fz + 0.015 * sa),
                     (0.018, 0.22, 0.24),
                     exterior,
                     mats["metal_strut"],
-                    rotation=(0.0, 0.0, ang),
+                    rotation=(0.0, -norm_ang, 0.0),
                 )
 
             # Streamlined upper carburetor air intake scoop flush on top of oval cowling
@@ -1766,8 +1778,15 @@ def consolidate(exterior, mats):
         ]
         if len(parts) == 1:
             parts[0].name = group_name
+            joined = parts[0]
         elif len(parts) > 1:
-            join_meshes(group_name, parts, exterior)
+            joined = join_meshes(group_name, parts, exterior)
+        else:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        joined.select_set(True)
+        bpy.context.view_layer.objects.active = joined
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
 def assign_fast_uvs(objects) -> None:

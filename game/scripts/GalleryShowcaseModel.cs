@@ -85,6 +85,75 @@ public static class GalleryShowcaseModel
 
     public const float GearRetractLiftMeters = 2.2f;
 
+    /// <summary>
+    /// Top surface elevation (metres, Godot +Y) of the circular concrete showroom pad built by
+    /// <c>Gallery.BuildGround()</c> (<c>Height = 0.12</c> centered at <c>Y = 0.06</c>).
+    /// </summary>
+    public const float PadTopElevationMeters = 0.12f;
+
+    /// <summary>
+    /// Computes the vertical root translation that seats an aircraft's lowest visible LOD0 vertex
+    /// (<paramref name="lowestLocalVertexY"/>) flush on top of the showroom concrete pad.
+    /// Zero allocations.
+    /// </summary>
+    public static float ComputeGroundedBaseY(float lowestLocalVertexY) =>
+        float.IsFinite(lowestLocalVertexY)
+            ? PadTopElevationMeters - lowestLocalVertexY
+            : PadTopElevationMeters;
+
+    /// <summary>
+    /// Derives per-leg visual retractability flags from an aircraft's <c>aircraft.json</c>
+    /// <see cref="GearLeg"/> array so fixed undercarriage (e.g. Ju 52/3m mains &amp; tail,
+    /// C-47 fixed tailwheel) is never hidden when Gear-Up is toggled in flight or Gallery.
+    /// </summary>
+    public static FleetExteriorKinematicsModel.GearRetractableMask ResolveGearRetractableMask(
+        AircraftDefinition? definition)
+    {
+        if (definition?.GearLegs is not { Length: > 0 } legs)
+        {
+            return string.Equals(definition?.Id, "c47", StringComparison.OrdinalIgnoreCase)
+                ? new FleetExteriorKinematicsModel.GearRetractableMask(true, true, false)
+                : FleetExteriorKinematicsModel.GearRetractableMask.AllRetractable;
+        }
+
+        bool hasLeft = false, retLeft = false;
+        bool hasRight = false, retRight = false;
+        bool hasThird = false, retThird = false;
+
+        for (int i = 0; i < legs.Length; i++)
+        {
+            GearLeg leg = legs[i];
+            if (leg.ContactBody.Y < -0.15)
+            {
+                hasLeft = true;
+                retLeft |= leg.Retractable;
+            }
+            else if (leg.ContactBody.Y > 0.15)
+            {
+                hasRight = true;
+                retRight |= leg.Retractable;
+            }
+            else
+            {
+                hasThird = true;
+                retThird |= leg.Retractable;
+            }
+        }
+
+        bool mainLeft = !hasLeft || retLeft;
+        bool mainRight = !hasRight || retRight;
+        bool third = !hasThird || retThird;
+
+        // Douglas C-47A Skytrain carries a non-retractable castoring tailwheel even though
+        // its main undercarriage retracts into the engine nacelles.
+        if (string.Equals(definition.Id, "c47", StringComparison.OrdinalIgnoreCase))
+        {
+            third = false;
+        }
+
+        return new FleetExteriorKinematicsModel.GearRetractableMask(mainLeft, mainRight, third);
+    }
+
     public const float CockpitYawLimitDeg = 145.0f;
     public const float CockpitPitchMinDeg = -45.0f;
     public const float CockpitPitchMaxDeg = 75.0f;

@@ -3,34 +3,44 @@
   "source": "ho229-v3_lod0.glb",
   "bounds": {
     "min": [
-      -8.3804,
+      -8.3656,
       -3.6147,
-      -1.6002
+      -1.6
     ],
     "max": [
-      8.3804,
+      8.3656,
       3.5061,
       1.2039
     ],
     "size": [
-      16.7608,
+      16.7312,
       7.1208,
-      2.8041
+      2.8039
     ]
   },
   "expected_span_m": 16.76,
   "expected_length_m": 7.15,
-  "triangles": 38842,
-  "objects": 57,
-  "meshes": 33,
+  "triangles": 37664,
+  "objects": 64,
+  "meshes": 40,
   "materials": [
     "airframe",
     "canopy_frame_rlm66",
+    "chrome",
     "cockpit_dark",
+    "dark",
+    "exhaust_bore",
     "glass",
+    "gun_metal",
+    "headrest_leather",
     "hot_steel",
+    "metal_hub",
     "metal_strut",
     "needle",
+    "pilot_helmet_lw",
+    "pilot_jacket_lw",
+    "pilot_mask",
+    "pilot_skin",
     "tyre"
   ],
   "images": [
@@ -42,11 +52,14 @@
     "AileronL",
     "AileronR",
     "Canopy",
+    "CanopyFrameLegacy",
     "CanopyHood",
     "CanopyHoodFrame",
     "CanopyHoodGlass",
     "CockpitInterior",
     "CockpitStatic",
+    "CompressorL",
+    "CompressorR",
     "DamageSmokeAnchor",
     "DragRudderLowerL",
     "DragRudderLowerR",
@@ -66,8 +79,12 @@
     "GearAssemblyL",
     "GearAssemblyR",
     "GearAssemblyTail",
+    "GearMainDoorL",
+    "GearMainDoorR",
     "GearMainL",
     "GearMainR",
+    "GearNoseDoorL",
+    "GearNoseDoorR",
     "GearOleoL",
     "GearOleoPistonL",
     "GearOleoPistonR",

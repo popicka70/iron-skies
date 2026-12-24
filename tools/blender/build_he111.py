@@ -652,8 +652,13 @@ def build_fuselage_and_glazing(exterior, mats):
 
     # Guarantee every fuselage face normal points strictly OUTWARD
     bm.normal_update()
+    y_tail_cap = _y(FUSELAGE_END_S)
     for f in bm.faces:
         c = f.calc_center_median()
+        if abs(f.normal.y) > 0.90 and c.y <= y_tail_cap + 0.02:
+            if f.normal.y > 0.0:
+                f.normal_flip()
+            continue
         s_c = max(NOSE_GLASS_END_S, min(FUSELAGE_END_S, NOSE_Y - c.y))
         _, z_top, z_bot, _ = fuselage_station_at(_y(s_c))
         radial = Vector((c.x, 0.0, c.z - 0.5 * (z_top + z_bot)))
@@ -799,7 +804,7 @@ def build_fuselage_and_glazing(exterior, mats):
 
     can_rings = [canopy_arch_pts(s, n_pts=16, offset=0.004) for s in can_sts]
     loft("CanopyGlass", can_rings, exterior, mats["glass"],
-         cap_start=False, cap_end=False, split_angle_deg=36.0)
+         cap_start=False, cap_end=False, split_angle_deg=36.0, closed=False)
 
     # Watertight CanopySillDeckL/R closing fuselage cutout lip (z ~ -0.10..0.22) to canopy glass sills
     for side_s, edge_idx in ((1.0, 0), (-1.0, 16)):
@@ -851,6 +856,26 @@ def build_fuselage_and_glazing(exterior, mats):
     for idx in (0, 16):
         pts = [canopy_arch_pts(s, n_pts=16, offset=0.010)[idx] for s in can_sts]
         clean_tube(f"CanopyLong_{idx:02d}", pts, 0.018, exterior, mats["frame"], sides=8)
+    # Inward structural canopy sill longeron flanges (42 mm inward return along side sills s=2.04..4.10)
+    # supporting sidewall ring formers cleanly without any open-arch glass sheet across the nose.
+    for side_s, edge_idx in ((1.0, 0), (-1.0, 16)):
+        outer = [can_rings[i][edge_idx] for i in range(len(can_sts))]
+        inner = [(p[0] - side_s * 0.045, p[1], p[2]) for p in outer]
+        n_c = len(can_sts)
+        fl_verts = outer + inner
+        fl_faces = [
+            (i, i + 1, n_c + i + 1, n_c + i) if side_s > 0 else (i + 1, i, n_c + i, n_c + i + 1)
+            for i in range(n_c - 1)
+        ]
+        fl = mesh_object(f"CanopySillLongeron{'R' if side_s > 0 else 'L'}",
+                         fl_verts, fl_faces, exterior, mats["frame"], smooth=False)
+        bm_fl = bmesh.new()
+        bm_fl.from_mesh(fl.data)
+        for f in bm_fl.faces:
+            if f.normal.z < 0.0:
+                f.normal_flip()
+        bm_fl.to_mesh(fl.data)
+        bm_fl.free()
     for idx in (6, 8, 11):
         pts = [canopy_arch_pts(s, n_pts=16, offset=0.010)[idx] for s in can_sts[1:]]
         clean_tube(f"CanopyLong_{idx:02d}", pts, 0.013, exterior, mats["frame"], sides=8)
@@ -883,7 +908,7 @@ def build_fuselage_and_glazing(exterior, mats):
             ring.append((hw_d * math.cos(ang), y_d, z_base + (z_hi - z_base) * (math.sin(ang) ** 0.78)))
         hood_rings.append(ring)
     loft("DorsalDL131Glass", hood_rings, exterior, mats["glass"],
-         cap_start=True, cap_end=False, split_angle_deg=50.0)
+         cap_start=True, cap_end=False, split_angle_deg=50.0, closed=False)
 
     # Aft armored fairing coaming & fairing behind dorsal turret (s = 5.55..6.42)
     aft_rings = []
@@ -898,7 +923,23 @@ def build_fuselage_and_glazing(exterior, mats):
             ring.append((hw_d * math.cos(ang), y_d, z_base + (z_hi - z_base) * (math.sin(ang) ** 0.85)))
         aft_rings.append(ring)
     dorsal_aft = loft("DorsalDL131Fairing", aft_rings, exterior, mats["airframe"],
-                      cap_start=False, cap_end=True, split_angle_deg=45.0)
+                      cap_start=False, cap_end=True, split_angle_deg=45.0, closed=False)
+    bm_da = bmesh.new()
+    bm_da.from_mesh(dorsal_aft.data)
+    bm_da.normal_update()
+    for f in bm_da.faces:
+        c = f.calc_center_median()
+        if abs(f.normal.y) > 0.90:
+            if f.normal.y > 0.0:
+                f.normal_flip()
+            continue
+        _, z_top_d, _, _ = fuselage_station_at(c.y)
+        radial = Vector((c.x, 0.0, c.z - (z_top_d - 0.10)))
+        if radial.length > 1e-4 and f.normal.dot(radial) < 0.0:
+            f.normal_flip()
+    bm_da.normal_update()
+    bm_da.to_mesh(dorsal_aft.data)
+    bm_da.free()
     set_part_tag(dorsal_aft, 0)
 
     # Dorsal hood framing bows, gun ring cradle & detailed MG 131 13 mm barrel aiming aft
@@ -972,7 +1013,7 @@ def build_fuselage_and_glazing(exterior, mats):
             ring.append(((hw_b + 0.012) * math.cos(ang), y_b, zc_b + (rz_b + 0.012) * math.sin(ang)))
         a_rings.append(ring)
     loft("BolaAftGlass", a_rings, exterior, mats["glass"],
-         cap_start=False, cap_end=True, split_angle_deg=50.0)
+         cap_start=False, cap_end=True, split_angle_deg=50.0, closed=False)
     for idx_a, r_a in enumerate(a_rings):
         clean_tube(f"BolaAftBow_{idx_a}", r_a, 0.013, exterior, mats["frame"], sides=6)
     for k in (0, 3, 5, 7, 10):
@@ -1920,8 +1961,15 @@ def consolidate(exterior, mats):
         ]
         if len(parts) == 1:
             parts[0].name = group_name
+            joined = parts[0]
         elif len(parts) > 1:
-            join_meshes(group_name, parts, exterior)
+            joined = join_meshes(group_name, parts, exterior)
+        else:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        joined.select_set(True)
+        bpy.context.view_layer.objects.active = joined
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
 def assign_fast_uvs(objects) -> None:

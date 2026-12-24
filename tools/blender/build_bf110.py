@@ -1099,9 +1099,9 @@ def build_nacelles_and_props(exterior, mats):
     for side, suffix in ((-1.0, "L"), (1.0, "R")):
         x = side * NACELLE_X
 
-        # 1. Sculpted DB 605B-1 inverted-V12 cowling & wing-blended nacelle tail
+        # 1. Sculpted DB 605B-1 inverted-V12 cowling & streamlined tapered nacelle tailcone
         # Closed streamlined front nose cone cleanly mating the spinner backplate at st = 1.30..1.42!
-        sts = [1.30, 1.36, 1.44] + stations(1.54, 5.50, 0.14)
+        sts = [1.30, 1.36, 1.44] + stations(1.54, 5.44, 0.14) + [5.50, 5.54]
         rings = [
             ellipse_y(x, _y(1.29), NACELLE_Z, 0.242, 0.242, 40),
         ]
@@ -1115,12 +1115,151 @@ def build_nacelles_and_props(exterior, mats):
             fw = min(1.0, max(0.0, (st - 1.30) / 0.36))
             fw = fw * fw * (3.0 - 2.0 * fw)
             width = 0.29 + (0.47 - 0.29) * fw
-            g = min(1.0, max(0.0, (st - 4.60) / 0.90))
-            width *= 1.0 - 0.82 * g * g
-            rings.append(nacelle_ring(x, st, width, top_blend, bot_blend, count=40))
+            # Taper BOTH width and vertical height smoothly into a streamlined aft cone (no blunt flat endcap!)
+            g = min(1.0, max(0.0, (st - 4.55) / 0.99))
+            g_smooth = g * g * (3.0 - 2.0 * g)
+            width *= 1.0 - 0.94 * (g ** 1.55)
+            if g > 0.0:
+                z_cone = top_blend - 0.10
+                bot_blend = bot_blend + (z_cone - 0.024 - bot_blend) * (g_smooth ** 1.15)
+                top_blend = top_blend + (z_cone + 0.024 - top_blend) * (g_smooth ** 1.15)
+            rings.append(nacelle_ring(x, st, max(0.016, width), top_blend, min(bot_blend, top_blend - 0.032), count=40))
         nac = loft(f"Nacelle{suffix}", rings, exterior, mats["airframe"],
-                   cap_start=True, cap_end=True, split_angle_deg=36.0)
+                   cap_start=True, cap_end=True, split_angle_deg=180.0)
+        nac.modifiers.clear()
+
+        # Capture exact curved nacelle lower surface BVH BEFORE boolean cutting so wheel-well
+        # liner, rim collar, and hinged doors sit flush along the curved belly (0.00 m^2 culled!)
+        from mathutils.bvhtree import BVHTree
+        nac.data.calc_loop_triangles()
+        _nv = [nac.matrix_world @ v.co for v in nac.data.vertices]
+        _nt = [tuple(t.vertices) for t in nac.data.loop_triangles]
+        bvh_nac = BVHTree.FromPolygons(_nv, _nt, all_triangles=True)
+
+        def _nac_belly_z(qx: float, qy: float) -> float:
+            hit, _, _, _ = bvh_nac.ray_cast(Vector((qx, qy, -2.0)), Vector((0.0, 0.0, 1.0)), 3.0)
+            return hit.z if hit is not None else nacelle_bottom(NOSE_Y - qy)
+
+        # Carve recessed ventral main-wheel bay cutout directly out of Nacelle bottom
+        wy_bay = _y(MAIN_WHEEL_S)
+        y_bay_fwd = wy_bay + 0.24   # +0.89 m (st = 3.11, well aft of chin exit)
+        y_bay_aft = wy_bay - 0.96   # -0.31 m (st = 4.31, cleanly ahead of aft taper)
+        bay_hw = 0.255
+        bay_r = 0.055
+        # Smooth rounded-rectangle 2D perimeter (CCW) for crisp ventral bay opening
+        bay_loop: list[tuple[float, float]] = []
+        corners_bay = [
+            (x + bay_hw - bay_r, y_bay_aft + bay_r, -math.pi * 0.5, 0.0),
+            (x + bay_hw - bay_r, y_bay_fwd - bay_r, 0.0, math.pi * 0.5),
+            (x - bay_hw + bay_r, y_bay_fwd - bay_r, math.pi * 0.5, math.pi),
+            (x - bay_hw + bay_r, y_bay_aft + bay_r, math.pi, math.pi * 1.5),
+        ]
+        for ccx, ccy, a0, a1 in corners_bay:
+            for ki in range(4):
+                ak = a0 + (a1 - a0) * (ki / 3.0)
+                bay_loop.append((ccx + bay_r * math.cos(ak), ccy + bay_r * math.sin(ak)))
+        n_bl = len(bay_loop)
+        c_verts = [(px, py, -1.20) for px, py in bay_loop] + [(px, py, -0.48) for px, py in bay_loop]
+        c_faces = [
+            (i, (i + 1) % n_bl, n_bl + ((i + 1) % n_bl), n_bl + i)
+            for i in range(n_bl)
+        ] + [tuple(reversed(range(n_bl))), tuple(range(n_bl, 2 * n_bl))]
+        cut_mat = bpy.data.materials.new(f"__NacBayCut_{suffix}")
+        nac.data.materials.append(cut_mat)
+        cut_idx = list(nac.data.materials).index(cut_mat)
+        cutter = mesh_object(f"NacBayCutter_{suffix}", c_verts, c_faces, exterior, cut_mat, smooth=False)
+        bpy.ops.object.select_all(action="DESELECT")
+        nac.select_set(True)
+        bpy.context.view_layer.objects.active = nac
+        bm_mod = nac.modifiers.new("CutWheelBay", "BOOLEAN")
+        bm_mod.operation = "DIFFERENCE"
+        bm_mod.solver = "EXACT"
+        bm_mod.object = cutter
+        bpy.ops.object.modifier_apply(modifier=bm_mod.name)
+        bpy.data.objects.remove(cutter, do_unlink=True)
+
+        bm_n = bmesh.new()
+        bm_n.from_mesh(nac.data)
+        drop_f = [f for f in bm_n.faces if f.material_index == cut_idx]
+        if drop_f:
+            bmesh.ops.delete(bm_n, geom=drop_f, context="FACES")
+        bmesh.ops.remove_doubles(bm_n, verts=bm_n.verts, dist=0.0002)
+        bmesh.ops.recalc_face_normals(bm_n, faces=bm_n.faces)
+        # Verify upper nacelle skin points +Z outward
+        top_nz = [f.normal.z for f in bm_n.faces if f.calc_center_median().z > 0.25]
+        if top_nz and sum(top_nz) < 0.0:
+            bmesh.ops.reverse_faces(bm_n, faces=bm_n.faces)
+        bm_n.to_mesh(nac.data)
+        bm_n.free()
+        nac.data.materials.pop(index=cut_idx)
+        bpy.data.materials.remove(cut_mat)
+        nac.data.update()
+        es_n = nac.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es_n.use_edge_angle = True
+        es_n.split_angle = math.radians(36.0)
+        es_n.use_edge_sharp = False
+        bpy.ops.object.modifier_apply(modifier=es_n.name)
         set_part_tag(nac, 2)
+
+        # Build recessed inward-facing dark wheel-well liner & flush rim collar following exact
+        # curved nacelle lower skin _nac_belly_z(px, py) (zero protruding wall or backface cull!)
+        l_verts, l_faces = [], []
+        rim_v, rim_f = [], []
+        z_roof = -0.44
+        for i, (px, py) in enumerate(bay_loop):
+            z_skin_p = _nac_belly_z(px, py)
+            z_bot_p = z_skin_p + 0.004
+            l_verts.append((px, py, z_bot_p))
+            l_verts.append((px, py, z_roof))
+            p_prev = bay_loop[(i - 1) % n_bl]
+            p_next = bay_loop[(i + 1) % n_bl]
+            tx_e, ty_e = p_next[0] - p_prev[0], p_next[1] - p_prev[1]
+            tlen = max(1e-6, math.hypot(tx_e, ty_e))
+            nx_e, ny_e = ty_e / tlen, -tx_e / tlen
+            px_o, py_o = px + nx_e * 0.020, py + ny_e * 0.020
+            z_skin_o = _nac_belly_z(px_o, py_o)
+            rim_v.append((px, py, z_skin_p - 0.001))
+            rim_v.append((px_o, py_o, z_skin_o - 0.001))
+        for i in range(n_bl):
+            ni = (i + 1) % n_bl
+            l_faces.append((2 * i, 2 * i + 1, 2 * ni + 1, 2 * ni))
+            rim_f.append((2 * i, 2 * ni, 2 * ni + 1, 2 * i + 1))
+        # Closed bay roof (downward-facing into wheel well)
+        roof_base = len(l_verts)
+        l_verts.append((x, 0.5 * (y_bay_fwd + y_bay_aft), z_roof))
+        for i in range(n_bl):
+            ni = (i + 1) % n_bl
+            l_faces.append((roof_base, 2 * ni + 1, 2 * i + 1))
+        well_obj = mesh_object(f"NacelleWheelWell{suffix}", l_verts, l_faces, exterior, mats["exhaust_bore"], smooth=False)
+        bm_wl = bmesh.new()
+        bm_wl.from_mesh(well_obj.data)
+        # Ensure concave wheel-bay roof faces DOWNWARD (-Z) and walls face INWARD toward bay center!
+        bay_mid = Vector((x, 0.5 * (y_bay_fwd + y_bay_aft), -0.65))
+        for f in bm_wl.faces:
+            fc = f.calc_center_median()
+            if abs(f.normal.z) > 0.5:
+                if f.normal.z > 0.0:
+                    f.normal_flip()
+            else:
+                to_in = Vector((bay_mid.x - fc.x, bay_mid.y - fc.y, 0.0))
+                if f.normal.dot(to_in) < 0.0:
+                    f.normal_flip()
+        bm_wl.to_mesh(well_obj.data)
+        bm_wl.free()
+        well_obj.data.update()
+
+        rim_obj = mesh_object(f"NacelleWheelWellRim{suffix}", rim_v, rim_f, exterior, mats["metal_strut"], smooth=False)
+        bm_rm = bmesh.new()
+        bm_rm.from_mesh(rim_obj.data)
+        for f in bm_rm.faces:
+            if f.normal.z > 0.0:
+                f.normal_flip()
+        bm_rm.to_mesh(rim_obj.data)
+        bm_rm.free()
+        rim_obj.data.update()
+        for ry_r in (wy_bay + 0.04, wy_bay - 0.34, wy_bay - 0.72):
+            box(f"NacelleBayRib{suffix}_{ry_r:+.2f}", (x, ry_r, z_roof - 0.018),
+                (bay_hw * 1.88, 0.018, 0.032), exterior, mats["metal_strut"])
 
         # Subtle dark spinner-cowl clearance gap collar directly behind the brushed backplate
         cylinder(f"CowlSpinnerGap{suffix}", (x, _y(1.298), NACELLE_Z),
@@ -1386,10 +1525,7 @@ def build_gear(exterior, mats):
         width = 0.23
         pivot = empty(f"GearMain{suffix}", (x, _y(3.60), top_z), exterior)
 
-        # Dark recessed wheel-well cavity liner tucked inside the nacelle belly (static)
-        box(f"NacelleWheelWell{suffix}", (x, wy - 0.50, top_z + 0.06), (0.58, 1.35, 0.12),
-            exterior, mats["exhaust_bore"])
-
+        # Wheel-well liner is built flush into the carved ventral nacelle bay in build_nacelles_and_props
         leg_parts = []
         chrome_parts = []
         axle_parts = []
@@ -1483,19 +1619,64 @@ def build_gear(exterior, mats):
         wheel = contoured_tyre(f"GearWheel{suffix}", (x, wy, wz), MAIN_WHEEL_R, width,
                                exterior, mats["tyre"], radial_seg=36, diamond_tread=True)
 
-        # Twin hinged open nacelle main-gear bay doors (RLM 76 outside, RLM 02 inside!)
+        # Twin curved nacelle-contoured clamshell main-gear bay doors hinged FLUSH along
+        # the carved ventral nacelle cutout edges (hanging visibly open flanking the struts!)
         door_meshes = []
+        y_d_fwd = wy + 0.23
+        y_d_aft = wy - 0.95
+        door_st = [
+            (0.00, 0.18, 0.010),
+            (0.08, 0.25, 0.013),
+            (0.24, 0.28, 0.014),
+            (0.76, 0.27, 0.014),
+            (0.92, 0.22, 0.012),
+            (1.00, 0.15, 0.009),
+        ]
+        n_arc_d = 6
         for ds, dlbl in ((-1.0, "In"), (1.0, "Out")):
-            door = box(
+            d_rings = []
+            for frac, depth, thick in door_st:
+                yd = y_d_fwd + (y_d_aft - y_d_fwd) * frac
+                st_d = NOSE_Y - yd
+                hx = x + ds * 0.258
+                # Account for superellipse belly upward curvature (~0.06 m higher at |dx|=0.258 than keel)
+                hz = nacelle_bottom(st_d) + 0.062
+                ring = []
+                # Outer convex belly-contoured face (hinge top -> lower lip)
+                for j in range(n_arc_d):
+                    u = j / (n_arc_d - 1)
+                    camber = 0.022 * math.sin(math.pi * u)
+                    px = hx + ds * (0.042 * u + camber + thick * 0.5)
+                    pz = hz - depth * u
+                    ring.append((px, yd, pz))
+                # Inner concave face (lower lip -> hinge top)
+                for j in range(n_arc_d - 1, -1, -1):
+                    u = j / (n_arc_d - 1)
+                    camber = 0.022 * math.sin(math.pi * u)
+                    px = hx + ds * (0.042 * u + camber - thick * 0.5)
+                    pz = hz - depth * u
+                    ring.append((px, yd, pz))
+                d_rings.append(ring)
+            door = loft(
                 f"GearBayDoor{suffix}{dlbl}",
-                (x + ds * 0.30, wy - 0.38, top_z - 0.14),
-                (0.020, 1.24, 0.28),
+                d_rings,
                 exterior,
                 mats["airframe"],
-                rotation=(0.0, ds * math.radians(-10.0), 0.0),
+                cap_start=True,
+                cap_end=True,
+                split_angle_deg=42.0,
             )
             set_part_tag(door, 6)
             door_meshes.append(door)
+            # Subtle hinge brackets anchoring door top edge to nacelle bay rim
+            for hf in (0.18, 0.52, 0.84):
+                yd_h = y_d_fwd + (y_d_aft - y_d_fwd) * hf
+                hz_h = nacelle_bottom(NOSE_Y - yd_h) + 0.012
+                detail_parts.append(cylinder(
+                    f"GearDoorHinge{suffix}{dlbl}_{hf:.2f}",
+                    (x + ds * 0.268, yd_h, hz_h),
+                    0.012, 0.055, exterior, mats["metal_hub"], axis=(0, 1, 0), vertices=8,
+                ))
 
         parent_keep(maybe_join(f"GearLeg{suffix}", leg_parts, exterior), pivot)
         parent_keep(maybe_join(f"GearAxle{suffix}", axle_parts, exterior), pivot)

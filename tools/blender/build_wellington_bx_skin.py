@@ -77,11 +77,12 @@ def main() -> None:
     # Strict material classification:
     # tag == 5 -> Smooth aluminum sheet-metal Bristol Hercules cowlings & nacelles (NO geodetic fabric!)
     # tag in {0, 1, 2, 7} -> Barnes Wallis geodetic duralumin lattice covered with doped linen fabric
-    # (excluding forward nose metal panels around nose turret / cockpit nose cap y > 6.55)
+    # Smoothstep nose metal-to-fabric blend across y in [6.20, 6.85] (no hard diagonal jump at y=6.55!)
     is_metal_nacelle = (tag == 5)
-    is_metal_nose = (tag == 0) & (y > 6.55)
-    is_sheet_metal = is_metal_nacelle | is_metal_nose
-    is_fabric = valid & (~is_sheet_metal)
+    t_nose = np.clip((y - 6.20) / (6.85 - 6.20), 0.0, 1.0)
+    nose_metal_w = np.where(tag == 0, t_nose * t_nose * (3.0 - 2.0 * t_nose), 0.0).astype(np.float32)
+    sheet_metal_w = np.where(is_metal_nacelle, 1.0, nose_metal_w).astype(np.float32)
+    fabric_w = np.where(valid, 1.0 - sheet_metal_w, 0.0).astype(np.float32)
 
     # Subtle doped-linen geodetic diamond-weave relief (smooth raised ridge profile, NOT a harsh waffle iron!)
     # Smooth peak where |sin(...)| -> 0: exp(-(sin / 0.22)^2) gives realistic taut linen over lattice bars
@@ -92,7 +93,7 @@ def main() -> None:
     ridge_fuse = np.maximum(np.exp(-((s_f1 / 0.16) ** 2)), np.exp(-((s_f2 / 0.16) ** 2)))
     ridge_wing = np.maximum(np.exp(-((s_w1 / 0.16) ** 2)), np.exp(-((s_w2 / 0.16) ** 2)))
     geodetic = np.where(np.abs(nx) > 0.45, ridge_fuse, ridge_wing).astype(np.float32)
-    geodetic = np.where(is_fabric, geodetic, 0.0).astype(np.float32)
+    geodetic = (geodetic * fabric_w).astype(np.float32)
 
     # Smooth sheet-metal panel seams on Bristol Hercules engine cowlings & nacelles (tag == 5)
     cowl_seam_y = np.exp(-((np.sin(y * math.pi / 0.65) / 0.035) ** 2))
@@ -107,7 +108,7 @@ def main() -> None:
         | ((tag == 0) & (nz > 0.35))
         | (tag == 7)
         | ((tag == 2) & (nz > 0.15))
-        | (is_metal_nacelle & (nz > 0.25) & (y < 5.25))
+        | (is_metal_nacelle & (nz > 0.25) & (y < 5.25) & (z > -0.45))
     )
     base = np.where(is_upper[..., None], upper, COL_NIGHT)
 
@@ -139,11 +140,11 @@ def main() -> None:
     base = np.where((on_fside & (rf < 0.38))[..., None], COL_RAF_WHITE, base)
     base = np.where((on_fside & (rf < 0.18))[..., None], COL_RAF_RED, base)
 
-    # Fin flash (strictly on fixed Fin, forward of raked rudder hinge)
-    on_fin = (tag == 7) & (np.abs(nx) > 0.45) & (z > 1.2) & (z < 2.6)
-    base = np.where((on_fin & (y > -6.45) & (y <= -6.10))[..., None], COL_RAF_RED, base)
-    base = np.where((on_fin & (y > -6.75) & (y <= -6.45))[..., None], COL_RAF_WHITE, base)
-    base = np.where((on_fin & (y > -7.08) & (y <= -6.75))[..., None], COL_RAF_BLUE, base)
+    # Fin flash (strictly on fixed Fin, unclipped aft of sloped LE and forward of raked rudder hinge)
+    on_fin = (tag == 7) & (np.abs(nx) > 0.45) & (z > 1.20) & (z < 2.20)
+    base = np.where((on_fin & (y > -6.90) & (y <= -6.68))[..., None], COL_RAF_RED, base)
+    base = np.where((on_fin & (y > -7.12) & (y <= -6.90))[..., None], COL_RAF_WHITE, base)
+    base = np.where((on_fin & (y > -7.34) & (y <= -7.12))[..., None], COL_RAF_BLUE, base)
 
     # Squadron codes "NA" / "Y" (Bomber Command dull red)
     m_na = draw_text_mask("NA", 256, 160, 22)
@@ -178,12 +179,11 @@ def main() -> None:
         np.array([0.5, 0.5, 1.0], np.float32),
     )
 
-    # Roughness & Metallic: matte doped fabric vs satin-painted sheet-metal cowlings & metallic collector rings
-    rough = np.where(is_upper, 0.78, 0.88).astype(np.float32)
-    rough = np.where(is_sheet_metal, 0.54, rough)
+    # Roughness & Metallic: matte doped fabric smoothly blended into satin sheet-metal nose/cowlings
+    rough_fabric = np.where(is_upper, 0.78, 0.88).astype(np.float32)
+    rough = rough_fabric * (1.0 - sheet_metal_w) + 0.54 * sheet_metal_w
     rough = np.where(is_collector, 0.40, rough)
-    metal = np.full((h, w), 0.03, dtype=np.float32)
-    metal = np.where(is_sheet_metal, 0.20, metal)
+    metal = (0.03 * (1.0 - sheet_metal_w) + 0.20 * sheet_metal_w).astype(np.float32)
     metal = np.where(is_collector, 0.58, metal)
     orm = np.stack([ao, rough, metal], -1)
 
@@ -195,7 +195,7 @@ def main() -> None:
     Image.fromarray(np.clip(ao * 255.0, 0, 255).astype(np.uint8), "L").resize((w // 2, h // 2), Image.BILINEAR).save(
         tex_dir / "wellington_bx_camo_ao.png"
     )
-    print(f"[wellington-bx-skin] wrote {w}x{h} PBR maps to {tex_dir} (sheet-metal cowlings={int(is_sheet_metal.sum())} px)")
+    print(f"[wellington-bx-skin] wrote {w}x{h} PBR maps to {tex_dir} (sheet-metal cowlings={int((sheet_metal_w > 0.5).sum())} px)")
 
 
 if __name__ == "__main__":

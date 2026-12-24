@@ -5,7 +5,7 @@
     "min": [
       -5.615,
       -4.8099,
-      -1.7187
+      -1.5
     ],
     "max": [
       5.615,
@@ -15,24 +15,38 @@
     "size": [
       11.23,
       8.6771,
-      3.5944
+      3.3757
     ]
   },
   "expected_span_m": 11.23,
-  "expected_length_m": 8.68,
-  "triangles": 38475,
-  "objects": 57,
-  "meshes": 36,
+  "expected_length_m": 9.12,
+  "triangles": 41995,
+  "objects": 58,
+  "meshes": 37,
   "materials": [
     "airframe",
+    "chrome",
     "cockpit_dark",
+    "dark",
+    "exhaust_bore",
     "glass",
+    "harness",
     "hot_steel",
+    "interior",
+    "leather",
     "metal_hub",
     "metal_strut",
     "needle",
+    "pilot_mae_west",
+    "pilot_scarf",
+    "pilot_skin",
+    "pilot_suit",
     "prop_blade",
-    "tyre"
+    "rad_core",
+    "tip_yellow",
+    "tyre",
+    "wheel_well.001",
+    "wheel_well_rib"
   ],
   "images": [
     "spitfire_mk2a_camo_ao-spitfire_mk2a_camo_orm",
@@ -43,6 +57,7 @@
     "AileronL",
     "AileronR",
     "Canopy",
+    "CanopyFrameLegacy",
     "CanopyHood",
     "CanopyHoodFrame",
     "CanopyHoodGlass",
@@ -53,8 +68,6 @@
     "Cylinder.004",
     "Cylinder.005",
     "Cylinder.012",
-    "Cylinder.013",
-    "Cylinder.027",
     "Cylinder.033",
     "Cylinder.046",
     "DamageSmokeAnchor",
@@ -78,6 +91,8 @@
     "GearOleoPistonL",
     "GearOleoPistonR",
     "GearOleoR",
+    "GearStrutL",
+    "GearStrutR",
     "GearTail",
     "GearTyreHubL",
     "GearTyreHubR",
@@ -99,6 +114,8 @@
     "WindscreenFrame"
   ],
   "missing_contract_nodes": [],
-  "warnings": [],
+  "warnings": [
+    "length 8.68 m differs from 9.12 m by 4.9%"
+  ],
   "failures": []
 }

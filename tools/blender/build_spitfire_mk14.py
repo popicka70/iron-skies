@@ -129,8 +129,7 @@ FAIRING_END_S = 5.80
 SILL_Z = THRUST_Z + 0.315  # 0.465 (matches lowered Mk XIVe sill: ~215 mm below eye)
 
 CANOPY_TOP = BP.top_curve(
-    windows=[(_y(WINDSCREEN_S + 0.10), _y(HOOD_REAR_S - 0.15)),
-             (_y(FAIRING_END_S), _y(9.9))],
+    windows=[(_y(WINDSCREEN_S - 0.02), _y(9.9))],
     anchors=[(_y(WINDSCREEN_S), 0.645),
              (_y(HOOD_FRONT_S), 0.870),
              (_y(4.55), 0.916),
@@ -374,6 +373,10 @@ def create_materials(texture_dir: str) -> dict[str, bpy.types.Material]:
         "cockpit_dark": material("cockpit_dark", (0.018, 0.019, 0.018), roughness=0.78, metallic=0.08),
         "leather": material("leather", (0.075, 0.032, 0.018), roughness=0.66, metallic=0.02),
         "harness": material("harness", (0.22, 0.19, 0.11), roughness=0.90, metallic=0.0),
+        "pilot_suit": material("pilot_suit", (0.082, 0.095, 0.115), roughness=0.86, metallic=0.0),
+        "pilot_mae_west": material("pilot_mae_west", (0.58, 0.44, 0.12), roughness=0.76, metallic=0.0),
+        "pilot_skin": material("pilot_skin", (0.42, 0.27, 0.20), roughness=0.62, metallic=0.0),
+        "pilot_scarf": material("pilot_scarf", (0.68, 0.66, 0.58), roughness=0.72, metallic=0.0),
         "gauge_face": material("gauge_face", (0.45, 0.44, 0.40), roughness=0.55, metallic=0.05),
         "needle": material("needle", (0.82, 0.82, 0.76), roughness=0.45, metallic=0.10),
     }
@@ -481,9 +484,16 @@ def build_and_slice_mk14_fuselage(
                 p.x = sx * (abs(p.x) + (min_w - abs(p.x)) * wy * wz)
 
         # (d) Extend aft tailcone slightly to Y = -4.50 to meet enlarged fin/rudder hinge
+        #     and softly lift the extreme lower sternpost belly so it blends cleanly into Fin/Rudder
+        #     instead of forming an abrupt squared step below the tailplane.
         if p.y < -3.00:
             t_aft = smoothstep_scalar(-3.00, -4.34, p.y)
             p.y -= 0.160 * t_aft
+        if p.y < -4.05 and p.z < 0.04:
+            t_st = smoothstep_scalar(-4.05, -4.48, p.y)
+            z_floor = -0.145 + 0.085 * t_st  # -0.145 -> -0.060 smoothly
+            if p.z < z_floor:
+                p.z = p.z * (1.0 - 0.85 * t_st) + z_floor * (0.85 * t_st)
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(raw.data)
@@ -655,15 +665,19 @@ def build_and_slice_mk14_fuselage(
                       cap_start=True, cap_end=True, split_angle_deg=45.0)
         skirt_parts.append(bl_obj)
 
-    # 5. Lower Griffon chin carburettor/oil-cooler intake bulge (Y in [2.35, 3.62])
+    # 5. Lower Griffon chin carburettor/oil-cooler intake bulge (Y in [2.35, 3.60])
+    #    Built as a watertight shell with a rolled front lip curving aft into a recessed throat.
     chin_rings = []
     chin_front, chin_back = 3.60, 2.35
     for t, rx, rz, z_off in (
-        (0.00, 0.06, 0.04, 0.03),
-        (0.22, 0.14, 0.09, 0.01),
-        (0.55, 0.19, 0.15, -0.02),
-        (0.84, 0.20, 0.17, -0.04),
-        (1.00, 0.19, 0.16, -0.04),
+        (0.00, 0.060, 0.040, 0.030),
+        (0.22, 0.140, 0.105, 0.018),
+        (0.55, 0.190, 0.172, 0.008),
+        (0.84, 0.195, 0.185, 0.005),
+        (0.97, 0.186, 0.176, 0.005),
+        (1.00, 0.174, 0.162, 0.005),  # rolled nose lip
+        (0.98, 0.156, 0.144, 0.005),  # inner lip return
+        (0.88, 0.148, 0.136, 0.005),  # recessed throat backplate (Y ~ 3.45)
     ):
         yc = chin_back + (chin_front - chin_back) * t
         hit, _, _, _ = bvh_cowl.ray_cast(Vector((0.0, yc, -1.5)), Vector((0.0, 0.0, 1.0)), 2.0)
@@ -675,7 +689,7 @@ def build_and_slice_mk14_fuselage(
             ring.append((rx * math.cos(a), yc, cz + rz * math.sin(a)))
         chin_rings.append(ring)
     skirt_parts.append(loft("GriffonChinIntake", chin_rings, exterior, mats["airframe"],
-                            cap_start=True, cap_end=False, split_angle_deg=36.0))
+                            cap_start=True, cap_end=True, split_angle_deg=36.0))
 
     # Clear stale MH434 custom split normals before joining crisp EdgeSplit parts
     bpy.context.view_layer.objects.active = raw
@@ -767,11 +781,12 @@ def build_griffon_fin_and_rudder(
     top_z = 1.72  # gives ~2.43 m level silhouette height over lower radiator (-0.71)
 
     # Profile stations: (z, leading_edge_y, trailing_edge_y)
-    # Broad dorsal entry from Y = -3.15 rising into tall broad XIV apex at Z=1.72,
-    # with curved Griffon rudder sweeping back to Y = -5.10 (9.96 m overall length!).
+    # Smoothly blended lower sternpost fairing + broad dorsal entry from Y = -3.15 rising
+    # into tall broad XIV apex at Z=1.72, with curved Griffon rudder sweeping back to Y = -5.10.
     profile = [
-        (-0.02, -4.18, -4.78),
-        (0.20, -4.05, -4.94),
+        (-0.07, -4.36, -4.64),
+        (0.02, -4.24, -4.82),
+        (0.20, -4.05, -4.96),
         (0.42, -3.72, -5.06),
         (0.56, -3.18, -5.10),  # dorsal fin fillet entry on cut-down spine
         (0.72, -3.45, -5.10),
@@ -838,6 +853,7 @@ def build_griffon_fin_and_rudder(
 
 def build_mk14_radiators_and_details(
     wing_obj: bpy.types.Object,
+    f_front: bpy.types.Object,
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
 ) -> tuple[list[bpy.types.Object], list[bpy.types.Object]]:
@@ -845,26 +861,33 @@ def build_mk14_radiators_and_details(
     af_parts: list[bpy.types.Object] = []
     hw_parts: list[bpy.types.Object] = []
     bvh_w = make_bvh([wing_obj])
+    bvh_ff = make_bvh([f_front])
 
     # 1. Symmetrical Twin Deep Underwing Radiator & Intercooler Baths (|X| = 1.15 m, Y in [-0.15, +1.36])
+    #    Rolled aerodynamic front intake lip curving inward into a 14 cm recessed throat (watertight).
     bath_x = 1.15
     intake_y = 1.36
     outlet_y = -0.15
     rad_profile = [
-        # (fraction aft from intake, depth below wing skin, half width, corner radius)
-        (0.00, 0.160, 0.250, 0.045),
+        # (y_offset_frac, depth below wing skin, half width, corner radius)
+        # Inner front recessed throat -> rolled intake lip -> outer aerodynamic fairing -> rolled exit
+        (0.10, 0.130, 0.212, 0.032),   # recessed throat backplate (inner front)
+        (0.02, 0.138, 0.222, 0.036),   # inner intake lip wall
+        (-0.012, 0.150, 0.236, 0.042), # rounded leading intake lip
+        (0.00, 0.162, 0.250, 0.046),   # outer intake mouth
         (0.12, 0.255, 0.295, 0.065),
         (0.38, 0.285, 0.305, 0.070),
         (0.68, 0.265, 0.295, 0.065),
         (0.90, 0.215, 0.265, 0.050),
-        (1.00, 0.165, 0.240, 0.040),
+        (1.00, 0.165, 0.240, 0.040),   # outer trailing exit lip
+        (0.95, 0.135, 0.210, 0.032),   # recessed exit duct wall
     ]
     for side, sfx in ((-1.0, "L"), (1.0, "R")):
         cx = side * bath_x
         rings = []
         for f, depth, hw, corner in rad_profile:
             y = intake_y + (outlet_y - intake_y) * f
-            zlo, _ = _wing_surface_z(bvh_w, cx, y)
+            zlo, _ = _wing_surface_z(bvh_w, cx, min(intake_y, max(outlet_y, y)))
             skin = zlo + 0.025
             rings.append(rounded_rect_ring(y, cx, skin - 0.5 * depth, hw, 0.5 * depth + 0.015, corner))
         rad_housing = loft(f"RadiatorBath_{sfx}", rings, exterior, mats["airframe"],
@@ -872,15 +895,15 @@ def build_mk14_radiators_and_details(
         set_part_tag(rad_housing, 1)
         af_parts.append(rad_housing)
 
-        # Dark recessed intake throat & honeycomb radiator core + exit core baffle
-        zlo_in, _ = _wing_surface_z(bvh_w, cx, intake_y)
-        hw_parts.append(box(f"RadIntakeMask_{sfx}", (cx, intake_y - 0.02, zlo_in - 0.085),
-                            (0.42, 0.04, 0.15), exterior, mats["exhaust_bore"]))
-        hw_parts.append(box(f"RadCore_{sfx}", (cx, intake_y - 0.09, zlo_in - 0.12),
-                            (0.44, 0.04, 0.19), exterior, mats["rad_core"]))
-        zlo_out, _ = _wing_surface_z(bvh_w, cx, outlet_y)
-        hw_parts.append(box(f"RadExitBaffle_{sfx}", (cx, outlet_y + 0.04, zlo_out - 0.09),
-                            (0.40, 0.03, 0.15), exterior, mats["rad_core"]))
+        # Dark recessed intake throat & honeycomb radiator core tucked deep inside the rolled lip
+        zlo_in, _ = _wing_surface_z(bvh_w, cx, intake_y - 0.08)
+        hw_parts.append(box(f"RadIntakeMask_{sfx}", (cx, intake_y - 0.11, zlo_in - 0.078),
+                            (0.415, 0.03, 0.132), exterior, mats["exhaust_bore"]))
+        hw_parts.append(box(f"RadCore_{sfx}", (cx, intake_y - 0.085, zlo_in - 0.078),
+                            (0.405, 0.025, 0.125), exterior, mats["rad_core"]))
+        zlo_out, _ = _wing_surface_z(bvh_w, cx, outlet_y + 0.04)
+        hw_parts.append(box(f"RadExitBaffle_{sfx}", (cx, outlet_y + 0.055, zlo_out - 0.078),
+                            (0.40, 0.03, 0.132), exterior, mats["rad_core"]))
 
         # Articulated thermostatic radiator exit flap (contract node RadiatorFlapL/R)
         flap_pivot = Vector((cx, outlet_y + 0.08, zlo_out - 0.16))
@@ -892,25 +915,64 @@ def build_mk14_radiators_and_details(
         rad_flap.data.transform(Matrix.Translation(-flap_pivot) @ rad_flap.matrix_world)
         rad_flap.matrix_world = Matrix.Translation(flap_pivot)
 
-    # 2. Chin intake dark mouth & internal honeycomb core
-    hw_parts.append(cylinder("ChinIntakeMouth", (0.0, 3.58, -0.52), 0.165, 0.04, exterior, mats["exhaust_bore"],
-                             axis=(0.0, 1.0, 0.0), vertices=18))
-    hw_parts.append(cylinder("ChinIntakeCore", (0.0, 3.48, -0.52), 0.155, 0.04, exterior, mats["rad_core"],
-                             axis=(0.0, 1.0, 0.0), vertices=18))
+    # 2. Chin intake dark mouth & internal honeycomb core — recessed 6 cm inside rolled chin scoop throat
+    chin_y_mouth = 3.515
+    chin_y_core = 3.485
+    hit_ch, _, _, _ = bvh_ff.ray_cast(Vector((0.0, chin_y_mouth, -1.50)), Vector((0.0, 0.0, 1.0)), 1.5)
+    z_chin_bot = hit_ch.z if hit_ch is not None else -0.65
+    z_chin_mid = z_chin_bot + 0.092
+    hw_parts.append(loft("ChinIntakeMouth", [
+        [(0.132 * math.cos(a), chin_y_mouth - 0.012, z_chin_mid + 0.054 * math.sin(a))
+         for a in (math.tau * i / 18 for i in range(18))],
+        [(0.132 * math.cos(a), chin_y_mouth + 0.010, z_chin_mid + 0.054 * math.sin(a))
+         for a in (math.tau * i / 18 for i in range(18))],
+    ], exterior, mats["exhaust_bore"], cap_start=True, cap_end=True, split_angle_deg=45.0))
+    hw_parts.append(loft("ChinIntakeCore", [
+        [(0.128 * math.cos(a), chin_y_core - 0.012, z_chin_mid + 0.050 * math.sin(a))
+         for a in (math.tau * i / 18 for i in range(18))],
+        [(0.128 * math.cos(a), chin_y_core + 0.012, z_chin_mid + 0.050 * math.sin(a))
+         for a in (math.tau * i / 18 for i in range(18))],
+    ], exterior, mats["rad_core"], cap_start=True, cap_end=True, split_angle_deg=45.0))
 
-    # 3. Recessed 6-stub Griffon exhaust manifold slots per side (12x stubs total)
+    # 3. BVH-flush curved 6-stub Griffon exhaust manifold slots & 12x stubs hugging tapered cowl flanks
+    def cowl_flank_x(side_s: float, yq: float, zq: float) -> float:
+        hit, _, _, _ = bvh_ff.ray_cast(Vector((side_s * 0.90, yq, zq)), Vector((-side_s, 0.0, 0.0)), 0.85)
+        if hit is not None and hit.x * side_s > 0.15:
+            return hit.x
+        return side_s * (0.362 - 0.020 * max(0.0, min(1.0, (yq - 2.65) / 1.20)))
+
     for side, sfx in ((-1.0, "L"), (1.0, "R")):
-        # Dark recessed longitudinal manifold slot along cowl flank
-        hw_parts.append(box(f"ExhaustSlot_{sfx}", (side * 0.390, 3.26, 0.265),
-                            (0.045, 1.24, 0.095), exterior, mats["exhaust_bore"]))
+        # Curved dark manifold backing plate contoured to local cowl skin (flush +3 mm out / -22 mm in)
+        slot_rings = []
+        n_slot = 14
+        y_s0, y_s1 = 2.64, 3.86
+        z_lo_s, z_hi_s = 0.224, 0.304
+        for k in range(n_slot):
+            ys = y_s0 + (y_s1 - y_s0) * k / (n_slot - 1)
+            x_lo = cowl_flank_x(side, ys, z_lo_s)
+            x_hi = cowl_flank_x(side, ys, z_hi_s)
+            x_in_lo = x_lo - side * 0.022
+            x_in_hi = x_hi - side * 0.022
+            x_out_lo = x_lo + side * 0.004
+            x_out_hi = x_hi + side * 0.004
+            ring = [
+                (x_in_lo, ys, z_lo_s),
+                (x_out_lo, ys, z_lo_s),
+                (x_out_hi, ys, z_hi_s),
+                (x_in_hi, ys, z_hi_s),
+            ]
+            slot_rings.append(ring if side > 0 else list(reversed(ring)))
+        hw_parts.append(loft(f"ExhaustSlot_{sfx}", slot_rings, exterior, mats["exhaust_bore"],
+                             cap_start=True, cap_end=True, split_angle_deg=35.0))
         for i in range(6):
             sy = 3.78 - i * 0.21
             sz = 0.265
-            base = (side * 0.388, sy, sz)
-            tip = (side * 0.455, sy - 0.140, sz - 0.015)
-            hw_parts.append(tapered_tube(f"ExhaustStub_{sfx}_{i}", base, tip, 0.025, 0.038,
+            x_sk = cowl_flank_x(side, sy, sz)
+            base = (x_sk - side * 0.018, sy, sz)
+            tip = (x_sk + side * 0.072, sy - 0.135, sz - 0.015)
+            hw_parts.append(tapered_tube(f"ExhaustStub_{sfx}_{i}", base, tip, 0.025, 0.036,
                                          exterior, mats["hot_steel"], segments=12))
-            hw_parts.append(cylinder(f"ExhaustBore_{sfx}_{i}", tip, 0.024, 0.020, exterior, mats["exhaust_bore"],
+            hw_parts.append(cylinder(f"ExhaustBore_{sfx}_{i}", tip, 0.023, 0.020, exterior, mats["exhaust_bore"],
                                      axis=(side * 0.42, -0.88, -0.10), vertices=10))
 
     # 4. E-Wing Armament:
@@ -1226,7 +1288,7 @@ def build_mk14_canopy(
 
 
 def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior: bpy.types.Collection) -> bpy.types.Object:
-    """Exterior cockpit tub, seat, Gyro Mk II sight & panel visible through bubble hood."""
+    """Exterior cockpit tub, seat, Gyro Mk II sight, panel & seated 1944 RAF pilot visible through bubble hood."""
     dy, dz = 0.255, -0.075
     parts = [
         box("ExtCockpitFloor", (0.0, -0.02 + dy, -0.08 + dz), (0.62, 1.18, 0.04), exterior, mats["interior"]),
@@ -1244,7 +1306,7 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
         box("ExtSeatBack", (0.0, -0.49 + dy, 0.25 + dz), (0.36, 0.05, 0.36), exterior, mats["interior"],
             rotation=(math.radians(9.0), 0.0, 0.0)),
         box("ExtSeatArmour", (0.0, -0.55 + dy, 0.33 + dz), (0.38, 0.032, 0.44), exterior, mats["cockpit_dark"]),
-        box("ExtHeadPad", (0.0, -0.51 + dy, 0.54 + dz), (0.16, 0.07, 0.10), exterior, mats["leather"]),
+        box("ExtHeadPad", (0.0, -0.51 + dy, 0.61 + dz), (0.16, 0.07, 0.10), exterior, mats["leather"]),
         box("ExtGyroBase", (0.0, 0.48 + dy, 0.61 + dz), (0.12, 0.13, 0.09), exterior, mats["cockpit_dark"]),
         box("ExtGyroGlass", (0.0, 0.43 + dy, 0.69 + dz), (0.11, 0.008, 0.09), exterior, mats["glass"],
             rotation=(math.radians(32.0), 0.0, 0.0)),
@@ -1253,6 +1315,58 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
     for side in (-1.0, 1.0):
         parts.append(box(f"ExtHarness_{side:+.0f}", (side * 0.10, -0.43 + dy, 0.31 + dz), (0.040, 0.022, 0.34),
                          exterior, mats["harness"], rotation=(math.radians(10.0), 0.0, 0.0)))
+
+    # Seated 1944 RAF Spitfire Mk XIVe Pilot Figure (helmet top Z=0.790 well inside bubble hood Z~0.885)
+    py_off = 0.135
+    pz_off = -0.028
+    parts.append(tube_from_points("PilotTorso", [
+        (0.0, -0.22 + py_off, 0.08 + pz_off),
+        (0.0, -0.24 + py_off, 0.29 + pz_off),
+        (0.0, -0.25 + py_off, 0.49 + pz_off),
+    ], 0.140, exterior, mats["pilot_suit"], resolution=1))
+    parts.append(box("PilotShoulders", (0.0, -0.25 + py_off, 0.47 + pz_off), (0.34, 0.15, 0.105), exterior, mats["pilot_suit"]))
+    parts.append(box("PilotMaeWestCollar", (0.0, -0.23 + py_off, 0.53 + pz_off), (0.21, 0.15, 0.055), exterior, mats["pilot_mae_west"]))
+    for s in (-1.0, 1.0):
+        parts.append(box(f"PilotMaeWestLobe_{s:+.0f}", (s * 0.078, -0.15 + py_off, 0.35 + pz_off),
+                         (0.098, 0.080, 0.22), exterior, mats["pilot_mae_west"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+        parts.append(box(f"PilotHarness_{s:+.0f}", (s * 0.084, -0.13 + py_off, 0.35 + pz_off),
+                         (0.032, 0.022, 0.30), exterior, mats["harness"], rotation=(math.radians(-6.0), 0.0, 0.0)))
+        parts.append(cylinder_between(f"PilotThigh_{s:+.0f}", (s * 0.095, -0.18 + py_off, 0.09 + pz_off),
+                                      (s * 0.105, 0.12 + py_off, 0.07 + pz_off), 0.060, exterior, mats["pilot_suit"], vertices=10))
+        parts.append(cylinder_between(f"PilotShin_{s:+.0f}", (s * 0.105, 0.12 + py_off, 0.07 + pz_off),
+                                      (s * 0.105, 0.36 + py_off, -0.02 + pz_off), 0.046, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmR_Upper", (0.16, -0.23 + py_off, 0.46 + pz_off),
+                                  (0.14, -0.01 + py_off, 0.29 + pz_off), 0.042, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmR_Fore", (0.14, -0.01 + py_off, 0.29 + pz_off),
+                                  (0.02, 0.21 + dy, 0.26 + dz), 0.035, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder("PilotGloveR", (0.01, 0.21 + dy, 0.26 + dz), 0.034, 0.065, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
+    parts.append(cylinder_between("PilotArmL_Upper", (-0.16, -0.23 + py_off, 0.46 + pz_off),
+                                  (-0.22, -0.02 + py_off, 0.30 + pz_off), 0.042, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder_between("PilotArmL_Fore", (-0.22, -0.02 + py_off, 0.30 + pz_off),
+                                  (-0.26, 0.24 + py_off, 0.33 + pz_off), 0.035, exterior, mats["pilot_suit"], vertices=10))
+    parts.append(cylinder("PilotGloveL", (-0.26, 0.24 + py_off, 0.33 + pz_off), 0.033, 0.065, exterior, mats["leather"], axis=(0.0, 1.0, 0.0), vertices=10))
+    parts.append(cylinder("PilotScarf", (0.0, -0.24 + py_off, 0.55 + pz_off), 0.075, 0.052, exterior, mats["pilot_scarf"], axis=(0.0, 0.0, 1.0), vertices=14))
+    parts.append(cylinder("PilotNeck", (0.0, -0.23 + py_off, 0.59 + pz_off), 0.050, 0.056, exterior, mats["pilot_skin"], axis=(0.0, 0.0, 1.0), vertices=12))
+    head_rings = []
+    for hz, rx, ry in (
+        (0.600, 0.068, 0.080), (0.645, 0.090, 0.102), (0.695, 0.094, 0.108),
+        (0.742, 0.084, 0.098), (0.776, 0.054, 0.065), (0.790, 0.020, 0.024),
+    ):
+        head_rings.append([(rx * math.cos(a), -0.18 + py_off + ry * math.sin(a), hz + pz_off)
+                           for a in (math.tau * i / 16 for i in range(16))])
+    parts.append(loft("PilotHelmet", head_rings, exterior, mats["leather"], cap_start=True, cap_end=True, split_angle_deg=45.0))
+    for s in (-1.0, 1.0):
+        parts.append(cylinder(f"PilotGoggleLens_{s:+.0f}", (s * 0.029, -0.078 + py_off, 0.710 + pz_off),
+                              0.020, 0.020, exterior, mats["cockpit_dark"], axis=(0.0, 1.0, 0.0), vertices=12))
+    parts.append(loft("PilotOxygenMask", [
+        [(0.040 * math.cos(a), -0.080 + py_off, 0.642 + pz_off + 0.038 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
+        [(0.025 * math.cos(a), -0.038 + py_off, 0.630 + pz_off + 0.023 * math.sin(a)) for a in (math.tau * i / 12 for i in range(12))],
+    ], exterior, mats["cockpit_dark"], cap_start=True, cap_end=True, split_angle_deg=45.0))
+    parts.append(tube_from_points("PilotOxyHose", [
+        (0.0, -0.042 + py_off, 0.625 + pz_off),
+        (0.04, -0.045 + py_off, 0.52 + pz_off),
+        (0.06, -0.09 + py_off, 0.42 + pz_off),
+    ], 0.010, exterior, mats["cockpit_dark"], resolution=1))
     return join_meshes("CanopyFrameLegacy", parts, exterior)
 
 
@@ -1314,12 +1428,35 @@ def carve_and_build_mk14_wheel_wells(
             for e in f.edges:
                 sub_edges.add(e)
     if sub_edges:
-        bmesh.ops.subdivide_edges(bm, edges=list(sub_edges), cuts=1, use_grid_fill=True)
+        bmesh.ops.subdivide_edges(bm, edges=list(sub_edges), cuts=2, use_grid_fill=True)
         bmesh.ops.triangulate(bm, faces=bm.faces)
     bm.faces.ensure_lookup_table()
-    del_faces = [f for f in bm.faces if f.normal.z < -0.35 and _in_well(f.calc_center_median().x, f.calc_center_median().y, pad=-0.005)]
+    del_faces = [f for f in bm.faces if f.normal.z < -0.35 and _in_well(f.calc_center_median().x, f.calc_center_median().y, pad=-0.012)]
     if del_faces:
         bmesh.ops.delete(bm, geom=del_faces, context="FACES")
+    # Snap boundary vertices of the carved circular cutout smoothly onto the exact wheel-well circle
+    # so zero polygonal sawtooth edges peek past WheelWellRim.
+    bm.edges.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    for v in bm.verts:
+        if not any(e.is_boundary for e in v.link_edges):
+            continue
+        if v.co.z > -0.10:
+            continue
+        ax = abs(v.co.x)
+        sign_v = -1.0 if v.co.x < 0.0 else 1.0
+        dx_c = ax - 1.54
+        dy_c = v.co.y - wy_c
+        r_c = math.hypot(dx_c, dy_c)
+        if 0.20 < r_c < 0.35:
+            in_trough_mouth = (dx_c < -0.14 and abs(dy_c + 0.02) < 0.11)
+            if not in_trough_mouth:
+                nx = sign_v * (1.54 + dx_c / r_c * 0.298)
+                ny = wy_c + dy_c / r_c * 0.298
+                zlo_s, _ = _wing_surface_z(bvh, nx, ny)
+                v.co.x = nx
+                v.co.y = ny
+                v.co.z = zlo_s
     bm.to_mesh(wing_obj.data)
     bm.free()
     wing_obj.data.update()
@@ -1329,7 +1466,7 @@ def carve_and_build_mk14_wheel_wells(
         z_lo_c, z_hi_c = _wing_surface_z(bvh, cx, cy)
         bay_roof_z = min(z_hi_c - 0.075, z_lo_c + 0.155)
 
-        n_seg = 24
+        n_seg = 32
         liner_verts, liner_faces, roof_verts, lip_verts, lip_faces = [], [], [], [], []
         for i in range(n_seg):
             ang = math.tau * i / n_seg
@@ -1341,11 +1478,13 @@ def carve_and_build_mk14_wheel_wells(
             liner_verts.append((px, py, z_bot))
             liner_verts.append((px, py, z_top))
             roof_verts.append((px, py, z_top))
-            px_o = cx + (rad + 0.036) * math.cos(ang)
-            py_o = cy + (rad + 0.036) * math.sin(ang)
+            px_i = cx + (rad - 0.006) * math.cos(ang)
+            py_i = cy + (rad - 0.006) * math.sin(ang)
+            px_o = cx + (rad + 0.048) * math.cos(ang)
+            py_o = cy + (rad + 0.048) * math.sin(ang)
             zlo_o, _ = _wing_surface_z(bvh, px_o, py_o)
-            lip_verts.append((px, py, z_bot - 0.003))
-            lip_verts.append((px_o, py_o, zlo_o - 0.003))
+            lip_verts.append((px_i, py_i, z_bot - 0.004))
+            lip_verts.append((px_o, py_o, zlo_o - 0.004))
 
         for i in range(n_seg):
             ni = (i + 1) % n_seg
@@ -1535,8 +1674,8 @@ def build_mk14_gear(
         cylinder_between("GearTailAxle", (-0.062, -4.86, -0.275), (0.062, -4.86, -0.275), 0.016, exterior, mats["metal_strut"], vertices=8),
     ]
     for side in (-1.0, 1.0):
-        door = box(f"GearTailDoor_{side:+.0f}", (side * 0.048, -4.68, -0.10), (0.010, 0.26, 0.08),
-                   exterior, mats["airframe"], rotation=(0.0, side * math.radians(28.0), 0.0))
+        door = box(f"GearTailDoor_{side:+.0f}", (side * 0.052, -4.56, -0.095), (0.010, 0.24, 0.075),
+                   exterior, mats["airframe"], rotation=(math.radians(-6.0), side * math.radians(16.0), 0.0))
         set_part_tag(door, 6)
         tail_parts.append(door)
     tail_assembly = join_meshes("GearAssemblyTail", tail_parts, exterior)
@@ -1740,7 +1879,7 @@ def main() -> None:
 
     # --- Fuselage (`FuselageFront`, `FuselageCenter`, `FuselageRear`) ---
     # Omit sunken MH434 cockpit_door island so the port cockpit flank is a single clean skin.
-    build_and_slice_mk14_fuselage(
+    f_front, _f_center, _f_rear = build_and_slice_mk14_fuselage(
         shift_islands(am_grp["fuselage"]),
         [],
         mats,
@@ -1923,7 +2062,7 @@ def main() -> None:
     set_part_tag(fillets_obj, 1)
 
     # Symmetrical Twin Deep Radiators, E-Wing 20 mm Hispanos + Teardrop Blisters, .50 M2 Ports, 12x Exhausts
-    rad_af_parts, mk14_hw_parts = build_mk14_radiators_and_details(wing_obj, mats, exterior)
+    rad_af_parts, mk14_hw_parts = build_mk14_radiators_and_details(wing_obj, f_front, mats, exterior)
 
     # Pointed Griffon Spinner & 5-Blade 3.18 m Rotol Propeller
     spinner_obj, _, sp_hw_parts = build_griffon_propeller_and_spinner(prop_blade_isls, mats, exterior)

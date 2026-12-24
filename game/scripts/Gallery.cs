@@ -612,10 +612,10 @@ public sealed partial class Gallery : Node3D
             {
                 TopRadius = 16.0f,
                 BottomRadius = 16.0f,
-                Height = 0.12f,
+                Height = GalleryShowcaseModel.PadTopElevationMeters,
                 RadialSegments = 48,
             },
-            Position = new Vector3(0.0f, 0.06f, 0.0f),
+            Position = new Vector3(0.0f, GalleryShowcaseModel.PadTopElevationMeters * 0.5f, 0.0f),
             MaterialOverride = new StandardMaterial3D
             {
                 AlbedoColor = new Color(0.23f, 0.24f, 0.23f),
@@ -1099,7 +1099,9 @@ public sealed partial class Gallery : Node3D
             visual.SetIsPlayerAircraft(true);
         }
 
-        visual.UpdateExternal(0.0, _flapPosition, _gearPosition, 0.0);
+        // Ground from the neutral gear-down pose so switching aircraft while Gear-Up is
+        // toggled still calibrates tyre-to-pad contact accurately.
+        visual.UpdateExternal(0.0, 0.0, 1.0, 0.0);
         _visual = visual;
 
         if (HasFlag("--gallery-dump"))
@@ -1108,20 +1110,25 @@ public sealed partial class Gallery : Node3D
             GetTree().CallDeferred(SceneTree.MethodName.Quit);
         }
 
-        // Ground the model: shift so the lowest mesh vertex sits on y = 0.
+        // Ground the model: shift so the lowest visible LOD0 vertex sits flush on the pad top (+0.12 m).
         Aabb bounds = ComputeLocalAabb(root);
         if (bounds.Size.LengthSquared() > 1e-6f)
         {
-            _baseGroundY = -bounds.Position.Y;
-            _baseTargetHeight = bounds.Size.Y * 0.5f + 0.3f;
+            _baseGroundY = GalleryShowcaseModel.ComputeGroundedBaseY(bounds.Position.Y);
+            _baseTargetHeight = GalleryShowcaseModel.PadTopElevationMeters + bounds.Size.Y * 0.5f + 0.3f;
             float horizontal = Mathf.Max(bounds.Size.X, bounds.Size.Z);
             _fitDistance = Mathf.Clamp(horizontal * 1.15f, 8.0f, 60.0f);
         }
         else
         {
-            _baseGroundY = 0.0f;
+            _baseGroundY = GalleryShowcaseModel.PadTopElevationMeters;
             _baseTargetHeight = 1.5f;
             _fitDistance = 16.0f;
+        }
+
+        if (_flapPosition != 0.0 || _gearPosition != 1.0)
+        {
+            visual.UpdateExternal(0.0, _flapPosition, _gearPosition, 0.0);
         }
 
         ApplyGearLiftAndShadow();
@@ -1302,7 +1309,7 @@ public sealed partial class Gallery : Node3D
         }
 
         _targetHeight = _baseTargetHeight + liftY;
-        _visual?.UpdateGroundContactFlat(0.12, _gearPosition);
+        _visual?.UpdateGroundContactFlat(GalleryShowcaseModel.PadTopElevationMeters, _gearPosition);
     }
 
     private void RefreshVisualImmediate()
@@ -1429,41 +1436,6 @@ public sealed partial class Gallery : Node3D
         {
             DumpTree(child, depth + 1);
         }
-    }
-
-    private static Aabb ComputeLocalAabb(Node3D root)
-    {
-        var bounds = new Aabb();
-        bool any = false;
-        foreach (Node node in root.FindChildren("*", "MeshInstance3D", recursive: true, owned: false))
-        {
-            var mesh = (MeshInstance3D)node;
-            Aabb local = mesh.GetAabb();
-            Transform3D xform = root.GlobalTransform.AffineInverse() * mesh.GlobalTransform;
-            Vector3[] corners = new Vector3[8];
-            for (int i = 0; i < 8; i++)
-            {
-                corners[i] = xform * new Vector3(
-                    (i & 1) == 0 ? local.Position.X : local.End.X,
-                    (i & 2) == 0 ? local.Position.Y : local.End.Y,
-                    (i & 4) == 0 ? local.Position.Z : local.End.Z);
-            }
-
-            foreach (Vector3 corner in corners)
-            {
-                if (!any)
-                {
-                    bounds = new Aabb(corner, Vector3.Zero);
-                    any = true;
-                }
-                else
-                {
-                    bounds = bounds.Expand(corner);
-                }
-            }
-        }
-
-        return bounds;
     }
 
     private void ApplyView(ViewDefinition view)

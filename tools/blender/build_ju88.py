@@ -722,58 +722,98 @@ def build_fuselage_and_kanzel(exterior, mats):
 def build_gondola(exterior, mats):
     bottom = Curve(smooth([(y, z) for y, z in BP.side_bottom_samples()
                            if GONDOLA_S[0] <= BP.s(y) <= GONDOLA_S[1]], 3))
-    g_rings = []
-    for st in stations(GONDOLA_S[0], GONDOLA_S[1], 0.22):
+
+    def _bola_section(st: float) -> tuple[float, float, float, float]:
         y = _y(st)
         f = (st - GONDOLA_S[0]) / (GONDOLA_S[1] - GONDOLA_S[0])
         width = 0.46 * math.sin(math.pi * min(1.0, 0.15 + 0.85 * f)) ** 0.5 + 0.04
         top = float(FUSELAGE_BOTTOM(y)) + 0.25
         low = min(float(bottom(y)), float(FUSELAGE_BOTTOM(y)) - 0.04)
+        return y, width, top, low
+
+    # 1. Opaque painted Bola gondola hull starts AFT of the forward glazed nose (s = 1.18)
+    #    with cap_start=False so no solid opaque semicircle cap buries BolaGlassFwd!
+    s_glass_end = GONDOLA_S[0] + 0.38  # s = 1.18
+    g_rings = []
+    for st in stations(s_glass_end, GONDOLA_S[1], 0.22):
+        y, width, top, low = _bola_section(st)
         g_rings.append(superellipse(y, width, top, low, count=24, exponent=2.4))
-    bola = loft("BolaGondola", g_rings, exterior, mats["airframe"], cap_start=True, cap_end=True,
+    bola = loft("BolaGondola", g_rings, exterior, mats["airframe"], cap_start=False, cap_end=True,
                 split_angle_deg=36.0)
     set_part_tag(bola, 0)
 
-    # Forward sloped glazed bomb-aimer / nose cannon window with crisp framing
-    gy = _y(GONDOLA_S[0] + 0.30)
-    gz = float(bottom(gy)) + 0.17
-    glass_fwd = box("BolaGlassFwd", (0.0, gy + 0.04, gz), (0.42, 0.024, 0.28), exterior, mats["glass"])
-    glass_fwd.rotation_euler = (math.radians(34.0), 0.0, 0.0)
-    # Framing bars around forward Bola pane
-    for bx in (-0.21, 0.0, 0.21):
-        bar = box(f"BolaFwdMullion{bx:+.2f}", (bx, gy + 0.048, gz), (0.022, 0.026, 0.29),
-                  exterior, mats["metal_strut"])
-        bar.rotation_euler = (math.radians(34.0), 0.0, 0.0)
-    for dz in (-0.135, 0.135):
-        bar = box(f"BolaFwdRail{dz:+.2f}", (0.0, gy + 0.048 + dz * 0.56, gz + dz * 0.83),
-                  (0.44, 0.026, 0.024), exterior, mats["metal_strut"])
-        bar.rotation_euler = (math.radians(34.0), 0.0, 0.0)
+    # 2. Recessed dark interior bulkhead & floor behind forward Bola glazing (solid closed
+    #    boxes so front-facing +Y bulkhead and floor are 100% visible through BolaGlassFwd
+    #    under CullMode.Back with zero hollow see-through and zero inward shells!)
+    y_bulk, w_bulk, top_bulk, low_bulk = _bola_section(s_glass_end + 0.24)
+    y_rim, w_rim, top_rim, low_rim = _bola_section(s_glass_end)
+    bh_h = max(0.20, (top_bulk - low_bulk) * 0.90)
+    box("BolaFwdBulkhead", (0.0, y_bulk, low_bulk + bh_h * 0.5 + 0.02),
+        (w_bulk * 1.72, 0.045, bh_h), exterior, mats["exhaust_bore"])
+    box("BolaFwdFloor", (0.0, 0.5 * (y_rim + y_bulk) + 0.06, low_rim + 0.055),
+        (w_rim * 1.48, 0.44, 0.032), exterior, mats["dark_ext"])
+    for side_b in (-1.0, 1.0):
+        box(f"BolaFwdInnerWall{side_b:+.0f}",
+            (side_b * (w_rim * 0.86), 0.5 * (y_rim + y_bulk), low_rim + bh_h * 0.5 + 0.02),
+            (0.025, 0.34, bh_h * 0.88), exterior, mats["exhaust_bore"])
+
+    # 3. Flush contoured multi-pane forward Bola glazing cone (s = 0.80..1.18, mats["glass"] -> ExteriorAftGlass)
+    glass_sts = [GONDOLA_S[0], GONDOLA_S[0] + 0.08, GONDOLA_S[0] + 0.20, s_glass_end]
+    fg_rings = []
+    for idx_g, st_g in enumerate(glass_sts):
+        y_g, w_g, top_g, low_g = _bola_section(st_g)
+        if idx_g == 0:
+            # Smoothly tapered glazed nose face meeting Kanzel lower chin cleanly
+            w_g *= 0.48
+            mid_z = 0.5 * (top_g + low_g) + 0.04
+            top_g = mid_z + 0.09
+            low_g = mid_z - 0.09
+        elif idx_g == 1:
+            w_g *= 0.78
+            low_g += 0.035
+        fg_rings.append(superellipse(y_g, w_g, top_g, low_g, count=24, exponent=2.4))
+    loft("BolaGlassFwd", fg_rings, exterior, mats["glass"], cap_start=True, cap_end=False,
+         split_angle_deg=26.0)
+
+    # Crisp framing collar at opaque-to-glass junction, nose bevel ring & 5 radial mullions
+    clean_tube("BolaFwdRimFrame", fg_rings[-1] + fg_rings[-1][:1], 0.014, exterior, mats["metal_strut"], sides=8)
+    clean_tube("BolaFwdNoseFrame", fg_rings[1] + fg_rings[1][:1], 0.011, exterior, mats["metal_strut"], sides=8)
+    clean_tube("BolaFwdTipFrame", fg_rings[0] + fg_rings[0][:1], 0.010, exterior, mats["metal_strut"], sides=8)
+    for k_rib in (0, 3, 6, 9, 12, 15, 18, 21):
+        rib_pts = [ring[k_rib] for ring in fg_rings]
+        clean_tube(f"BolaFwdRib_{k_rib}", rib_pts, 0.010, exterior, mats["metal_strut"], sides=6)
 
     # Forward lower-nose MG FF / MG 81 fixed fairing tube along starboard Bola front
+    gy = _y(GONDOLA_S[0] + 0.30)
+    gz = float(bottom(gy)) + 0.16
     cylinder_between(
-        "BolaFwdGunJacket", (0.16, gy - 0.12, gz - 0.05), (0.16, gy + 0.26, gz - 0.04),
+        "BolaFwdGunJacket", (0.16, gy - 0.12, gz - 0.04), (0.16, gy + 0.24, gz - 0.03),
         0.020, exterior, mats["gun_metal"], vertices=10,
     )
     cylinder_between(
-        "BolaFwdGunBarrel", (0.16, gy + 0.26, gz - 0.04), (0.16, gy + 0.44, gz - 0.04),
+        "BolaFwdGunBarrel", (0.16, gy + 0.24, gz - 0.03), (0.16, gy + 0.42, gz - 0.03),
         0.012, exterior, mats["gun_metal"], vertices=8,
     )
 
-    # Lateral Bola observation side windows (port & starboard)
+    # 4. Flush lateral Bola observation side windows contoured cleanly to actual Bola width
+    st_side = 2.55
+    wy_b, w_side, _, low_side = _bola_section(st_side)
+    wz_b = low_side + 0.19
     for side in (-1.0, 1.0):
-        wy_b = _y(2.55)
-        wz_b = float(bottom(wy_b)) + 0.18
-        box(f"BolaSidePane{side:+.0f}", (side * 0.475, wy_b, wz_b), (0.018, 0.62, 0.15),
+        # Dark recessed interior backing + flush slim glass pane + slender frame strips
+        box(f"BolaSideBack{side:+.0f}", (side * (w_side - 0.008), wy_b, wz_b), (0.012, 0.56, 0.135),
+            exterior, mats["exhaust_bore"])
+        box(f"BolaSidePane{side:+.0f}", (side * (w_side + 0.001), wy_b, wz_b), (0.008, 0.56, 0.135),
             exterior, mats["glass"])
-        box(f"BolaSideFrameTop{side:+.0f}", (side * 0.482, wy_b, wz_b + 0.08), (0.022, 0.66, 0.020),
+        box(f"BolaSideFrameTop{side:+.0f}", (side * (w_side + 0.004), wy_b, wz_b + 0.070), (0.010, 0.59, 0.014),
             exterior, mats["metal_strut"])
-        box(f"BolaSideFrameBot{side:+.0f}", (side * 0.482, wy_b, wz_b - 0.08), (0.022, 0.66, 0.020),
+        box(f"BolaSideFrameBot{side:+.0f}", (side * (w_side + 0.004), wy_b, wz_b - 0.070), (0.010, 0.59, 0.014),
             exterior, mats["metal_strut"])
-        for oy in (-0.31, 0.0, 0.31):
-            box(f"BolaSidePost{side:+.0f}_{oy:+.2f}", (side * 0.482, wy_b + oy, wz_b),
-                (0.022, 0.022, 0.17), exterior, mats["metal_strut"])
+        for oy in (-0.285, 0.0, 0.285):
+            box(f"BolaSidePost{side:+.0f}_{oy:+.2f}", (side * (w_side + 0.004), wy_b + oy, wz_b),
+                (0.010, 0.014, 0.152), exterior, mats["metal_strut"])
 
-    # Rear ventral Bola glazed gunner station & twin MG 81Z defensive barrels
+    # 5. Rear ventral Bola glazed gunner station & twin MG 81Z defensive barrels
     ry = _y(GONDOLA_S[1] - 0.26)
     rz = float(bottom(ry)) + 0.09
     box("BolaGunTrough", (0.0, ry + 0.24, rz - 0.02), (0.28, 0.56, 0.12), exterior, mats["exhaust_bore"])
@@ -1533,13 +1573,15 @@ def build_nacelles_and_props(exterior, mats):
 
 
 def build_gear(exterior, mats):
-    """Articulated Ju 88 A-4 main undercarriage (`GearMainL/R`, exact contact Z = -1.5628 m)
-    and tailwheel (`GearTail`, exact contact Z = -0.1044 m), preserving ALL exact
-    contract nodes (`GearLegL+1/-1`, `GearLegR+1/-1`, `GearAxleL/R`, `GearWheelL/R`,
-    `GearHubL/R`, `GearTailLeg`, `GearTailWheel`).
+    """Articulated Ju 88 A-4 main undercarriage (`GearMainL/R`, exact contact Z = -1.650 m)
+    and tailwheel (`GearTail`, exact contact Z = -0.495 m matching aircraft.json without
+    changing aircraft.json or FleetExteriorKinematicsModel wheel local spin centers!),
+    preserving ALL exact contract nodes (`GearLegL+1/-1`, `GearLegR+1/-1`, `GearAxleL/R`,
+    `GearWheelL/R`, `GearHubL/R`, `GearTailLeg`, `GearTailWheel`).
     """
     wy = _y(MAIN_WHEEL_S)
-    wz = ground_z(wy) + MAIN_WHEEL_R  # -1.5628 + 0.55 = -1.0128 m
+    wz_legacy = ground_z(wy) + MAIN_WHEEL_R  # -1.0128 m (ProfileJu88.mainWheelLeft local Y)
+    wz = -1.650 + MAIN_WHEEL_R               # -1.1000 m -> exact unloaded bottom Z = -1.650 m
     top_z = NACELLE_Z - 0.55
     width = 0.30
 
@@ -1560,7 +1602,7 @@ def build_gear(exterior, mats):
         for k in (-1.0, 1.0):
             leg_parts = []
             p_top = (x + k * 0.24, _y(3.75), top_z)
-            p_mid = (x + k * 0.24, wy + 0.14, -0.45)
+            p_mid = (x + k * 0.24, wy + 0.14, -0.48)
             p_bot = (x + k * 0.24, wy, wz)
             # Upper cast oleo barrel cylinder
             leg_parts.append(cylinder_between(
@@ -1576,7 +1618,7 @@ def build_gear(exterior, mats):
             leg_parts.append(cylinder_between(
                 f"GearDragBrace{suffix}{k:+.0f}",
                 (x + k * 0.22, wy - 0.85, top_z + 0.04),
-                (x + k * 0.24, wy + 0.12, -0.36),
+                (x + k * 0.24, wy + 0.12, -0.38),
                 0.032, exterior, mats["metal_strut"], vertices=10,
             ))
             if k < 0:
@@ -1586,18 +1628,18 @@ def build_gear(exterior, mats):
                     exterior, mats["metal_strut"], axis=(1, 0, 0), vertices=12,
                 ))
                 leg_parts.append(cylinder_between(
-                    f"GearCrossA{suffix}", (x - 0.23, _y(3.64), -0.05), (x + 0.23, wy + 0.14, -0.40),
+                    f"GearCrossA{suffix}", (x - 0.23, _y(3.64), -0.05), (x + 0.23, wy + 0.14, -0.42),
                     0.022, exterior, mats["metal_strut"], vertices=8,
                 ))
                 leg_parts.append(cylinder_between(
-                    f"GearCrossB{suffix}", (x + 0.23, _y(3.64), -0.05), (x - 0.23, wy + 0.14, -0.40),
+                    f"GearCrossB{suffix}", (x + 0.23, _y(3.64), -0.05), (x - 0.23, wy + 0.14, -0.42),
                     0.022, exterior, mats["metal_strut"], vertices=8,
                 ))
             else:
                 # Articulated torque scissor links + curved sheet-metal mudguard joined onto +1 leg
-                knee = (x + 0.24, wy - 0.22, -0.74)
+                knee = (x + 0.24, wy - 0.22, -0.79)
                 leg_parts.append(cylinder_between(
-                    f"GearScissorUp{suffix}", (x + 0.24, wy + 0.10, -0.48), knee,
+                    f"GearScissorUp{suffix}", (x + 0.24, wy + 0.10, -0.50), knee,
                     0.018, exterior, mats["metal_strut"], vertices=8,
                 ))
                 leg_parts.append(cylinder_between(
@@ -1641,8 +1683,8 @@ def build_gear(exterior, mats):
             f"GearBrakeLine{suffix}",
             [
                 (x - side * 0.26, _y(3.68), -0.02),
-                (x - side * 0.27, wy + 0.16, -0.44),
-                (x - side * 0.26, wy + 0.08, -0.74),
+                (x - side * 0.27, wy + 0.16, -0.46),
+                (x - side * 0.26, wy + 0.08, -0.79),
                 (x - side * 0.21, wy, wz),
             ],
             0.011, exterior, mats["dark_ext"], sides=6,
@@ -1665,22 +1707,75 @@ def build_gear(exterior, mats):
                 ))
 
         # Contoured diamond-tread Luftwaffe main tyre (`GearWheelL/R`, EXACT radius 0.55 m!)
-        wheel = contoured_tyre(f"GearWheel{suffix}", (x, wy, wz), MAIN_WHEEL_R, width,
+        # Keep local mesh center at wz_legacy for ProfileJu88.mainWheelLeft spin parity while
+        # shifting node location in world Z so tyre bottom touches exact -1.650 m!
+        wheel = contoured_tyre(f"GearWheel{suffix}", (x, wy, wz_legacy), MAIN_WHEEL_R, width,
                                exterior, mats["tyre"], radial_seg=48, diamond_tread=True)
+        wheel.location = Vector((0.0, 0.0, wz - wz_legacy))
 
-        # Twin hinged open nacelle main-gear bay doors (RLM 65 outside, RLM 02 inside!)
+        # Twin curved, nacelle-contoured tapered main-gear bay doors (no sharp boxy corners!)
         door_meshes = []
+        y_d_fwd = wy + 0.12
+        y_d_aft = wy - 1.24
+        door_st = [
+            (0.00, 0.16, 0.010),
+            (0.08, 0.25, 0.014),
+            (0.22, 0.30, 0.016),
+            (0.55, 0.30, 0.016),
+            (0.82, 0.27, 0.015),
+            (0.94, 0.20, 0.013),
+            (1.00, 0.13, 0.009),
+        ]
+        n_arc_d = 6
         for ds, dlbl in ((-1.0, "In"), (1.0, "Out")):
-            door = box(
+            hinge_x = x + ds * 0.32
+            hinge_z = top_z + 0.02
+            d_rings = []
+            for frac, depth, thick in door_st:
+                yd = y_d_fwd + (y_d_aft - y_d_fwd) * frac
+                # Nacelle narrows slightly aft -> hinge curves subtly inward toward rear
+                hx = hinge_x - ds * 0.045 * (frac ** 1.6)
+                hz = hinge_z + 0.055 * (frac ** 1.4)
+                ring = []
+                # Curved clamshell arc hanging open ~12 deg outboard/inboard with subtle belly camber
+                # Outer face (top hinge -> lower lip)
+                for j in range(n_arc_d):
+                    u = j / (n_arc_d - 1)
+                    camber = 0.028 * math.sin(math.pi * u)
+                    px = hx + ds * (0.055 * u + camber + thick * 0.5)
+                    pz = hz - depth * u
+                    ring.append((px, yd, pz))
+                # Inner face (lower lip -> top hinge)
+                for j in range(n_arc_d - 1, -1, -1):
+                    u = j / (n_arc_d - 1)
+                    camber = 0.028 * math.sin(math.pi * u)
+                    px = hx + ds * (0.055 * u + camber - thick * 0.5)
+                    pz = hz - depth * u
+                    ring.append((px, yd, pz))
+                d_rings.append(ring)
+            door = loft(
                 f"GearBayDoor{suffix}{dlbl}",
-                (x + ds * 0.36, wy - 0.58, top_z - 0.18),
-                (0.022, 1.48, 0.34),
+                d_rings,
                 exterior,
                 mats["airframe"],
-                rotation=(0.0, ds * math.radians(-10.0), 0.0),
+                cap_start=True,
+                cap_end=True,
+                split_angle_deg=42.0,
             )
             set_part_tag(door, 6)
             door_meshes.append(door)
+
+            # Subtle inner structural stiffener ribs tucked on inside face of each curved door
+            for r_frac in (0.28, 0.54, 0.78):
+                ry_d = y_d_fwd + (y_d_aft - y_d_fwd) * r_frac
+                hx = hinge_x - ds * 0.045 * (r_frac ** 1.6)
+                hz = hinge_z + 0.055 * (r_frac ** 1.4)
+                detail_parts.append(cylinder_between(
+                    f"GearDoorRib{suffix}{dlbl}_{r_frac:.2f}",
+                    (hx + ds * 0.008, ry_d, hz - 0.03),
+                    (hx + ds * 0.052, ry_d, hz - 0.25),
+                    0.008, exterior, mats["metal_strut"], vertices=6,
+                ))
 
         parent_keep(axle, pivot)
         parent_keep(maybe_join(f"GearHub{suffix}", hub_parts, exterior), pivot)
@@ -1690,16 +1785,17 @@ def build_gear(exterior, mats):
         parent_keep(wheel, pivot)
         parent_keep(maybe_join(f"GearDoors{suffix}", door_meshes, exterior), pivot)
 
-    # --- Articulated Tailwheel (`GearTail`, `GearTailLeg`, `GearTailWheel`, EXACT bottom -0.1044 m!) ---
+    # --- Articulated Tailwheel (`GearTail`, `GearTailLeg`, `GearTailWheel`, EXACT bottom -0.495 m!) ---
     ty = _y(TAIL_WHEEL_S)
-    tz = ground_z(ty) + TAIL_WHEEL_R  # -0.1044 + 0.22 = +0.1156 m
+    tz_legacy = ground_z(ty) + TAIL_WHEEL_R  # +0.1156 m (ProfileJu88.thirdWheel local Y)
+    tz = -0.495 + TAIL_WHEEL_R               # -0.2750 m -> exact unloaded bottom Z = -0.495 m
     tail_top = float(FUSELAGE_BOTTOM(ty + 0.25)) + 0.08
     tail_pivot = empty("GearTail", (0.0, ty + 0.25, tail_top), exterior)
 
     t_leg = []
     t_chrome = []
     t_hub = []
-    z_mid = 0.5 * (tail_top + tz) + 0.05
+    z_mid = tail_top - 0.30
     t_leg.append(cylinder_between("GearTailOleo", (0.0, ty + 0.25, tail_top), (0.0, ty + 0.08, z_mid),
                                   0.044, exterior, mats["metal_strut"], vertices=12))
     t_hub.append(cylinder("GearTailCollar", (0.0, ty + 0.08, z_mid), 0.054, 0.048,
@@ -1711,14 +1807,17 @@ def build_gear(exterior, mats):
     for fx in (-0.09, 0.09):
         t_leg.append(cylinder_between(f"GearTailFork_{fx:+.2f}", (fx, ty + 0.02, tz + 0.16),
                                       (fx, ty, tz), 0.018, exterior, mats["metal_strut"], vertices=8))
-    t_leg.append(cylinder_between("GearTailBrace", (0.0, ty + 0.52, tail_top + 0.04),
-                                  (0.0, ty + 0.10, z_mid + 0.02), 0.022, exterior, mats["metal_strut"], vertices=8))
+    t_leg.append(cylinder_between("GearTailBrace", (0.0, ty + 0.56, tail_top + 0.05),
+                                  (0.0, ty + 0.10, z_mid + 0.03), 0.022, exterior, mats["metal_strut"], vertices=8))
     t_hub.append(cylinder("GearTailAxle", (0.0, ty, tz), 0.024, 0.21,
                           exterior, mats["metal_hub"], axis=(1, 0, 0), vertices=10))
     t_hub.append(cylinder("GearTailHubCore", (0.0, ty, tz), TAIL_WHEEL_R * 0.48, 0.138,
                           exterior, mats["metal_hub"], axis=(1, 0, 0), vertices=18))
-    t_wheel = contoured_tyre("GearTailWheel", (0.0, ty, tz), TAIL_WHEEL_R, 0.13,
+    # Keep local mesh center at tz_legacy for ProfileJu88.thirdWheel spin parity while shifting
+    # node location in world Z so unloaded tailwheel bottom touches exact -0.495 m!
+    t_wheel = contoured_tyre("GearTailWheel", (0.0, ty, tz_legacy), TAIL_WHEEL_R, 0.13,
                              exterior, mats["tyre"], radial_seg=36, diamond_tread=False)
+    t_wheel.location = Vector((0.0, 0.0, tz - tz_legacy))
 
     parent_keep(maybe_join("GearTailLeg", t_leg, exterior), tail_pivot)
     parent_keep(maybe_join("GearTailChrome", t_chrome, exterior), tail_pivot)

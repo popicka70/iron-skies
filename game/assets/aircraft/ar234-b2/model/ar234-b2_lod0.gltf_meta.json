@@ -9,22 +9,26 @@
     ],
     "max": [
       7.205,
-      5.03,
+      5.045,
       2.43
     ],
     "size": [
       14.41,
-      12.61,
+      12.625,
       4.29
     ]
   },
   "expected_span_m": 14.41,
   "expected_length_m": 12.64,
-  "triangles": 39052,
-  "objects": 38,
-  "meshes": 30,
+  "triangles": 41160,
+  "objects": 39,
+  "meshes": 31,
   "materials": [
     "airframe",
+    "ar234_headrest_leather",
+    "ar234_pilot_helmet",
+    "ar234_pilot_jacket",
+    "ar234_pilot_skin",
     "chrome",
     "cockpit",
     "compressor_blade",
@@ -53,6 +57,7 @@
   "nodes": [
     "AileronL",
     "AileronR",
+    "CanopyFrameLegacy",
     "CockpitBulkhead",
     "CockpitFloor",
     "CockpitInterior",

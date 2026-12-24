@@ -265,6 +265,78 @@ def extract_islands(obj: bpy.types.Object, weld_dist: float = 0.0002, palette_na
     return islands
 
 
+def _fix_winding_bm(bm: bmesh.types.BMesh, flip_open_radial: bool = False) -> None:
+    """Enforce consistent shared-edge winding and outward signed volume per connected island."""
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
+    bm.verts.ensure_lookup_table()
+    bm.edges.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+
+    # Connected components via manifold (2-face) shared edges
+    visited: set[int] = set()
+    for seed in bm.faces:
+        if seed.index in visited:
+            continue
+        comp: list[bmesh.types.BMFace] = []
+        queue = [seed]
+        visited.add(seed.index)
+        while queue:
+            f = queue.pop(0)
+            comp.append(f)
+            for e in f.edges:
+                if len(e.link_faces) != 2:
+                    continue
+                other = e.link_faces[0] if e.link_faces[1] is f else e.link_faces[1]
+                if other.index in visited:
+                    continue
+                # Check if f and other traverse e in the SAME direction (inconsistent winding)
+                l0, l1 = e.link_loops[0], e.link_loops[1]
+                if l0.vert == l1.vert:
+                    other.normal_flip()
+                visited.add(other.index)
+                queue.append(other)
+
+        if not comp:
+            continue
+        bm.normal_update()
+        comp_verts = {v for f in comp for v in f.verts}
+        comp_edges = {e for f in comp for e in f.edges}
+        n_bedg = sum(1 for e in comp_edges if len(e.link_faces) == 1)
+        ctr = sum((v.co for v in comp_verts), Vector()) / max(len(comp_verts), 1)
+
+        # Signed volume relative to island centroid (exact for closed shells, robust for near-closed shells)
+        sv = 0.0
+        for f in comp:
+            vs = [v.co - ctr for v in f.verts]
+            for k in range(1, len(vs) - 1):
+                sv += vs[0].dot(vs[k].cross(vs[k + 1])) / 6.0
+
+        is_near_closed = n_bedg <= max(16, int(0.15 * len(comp_edges)))
+        if is_near_closed and sv < -1e-7:
+            for f in comp:
+                f.normal_flip()
+        elif not is_near_closed and flip_open_radial:
+            rad = sum(f.calc_area() * f.normal.dot(f.calc_center_median() - ctr) for f in comp)
+            if rad < -1e-5:
+                for f in comp:
+                    f.normal_flip()
+    bm.normal_update()
+
+
+def fix_winding_per_island(obj: bpy.types.Object, flip_open_radial: bool = False) -> None:
+    """Fix shared-edge winding flips and inside-out closed/near-closed islands on *obj*."""
+    if obj is None or obj.type != "MESH" or len(obj.data.polygons) == 0:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    _fix_winding_bm(bm, flip_open_radial=flip_open_radial)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.update()
+
+
 def make_mesh_from_islands(
     name: str,
     island_list: list[dict],
@@ -276,7 +348,7 @@ def make_mesh_from_islands(
     split_angle_deg: float = 42.0,
     z_shift: float = 0.0,
 ) -> bpy.types.Object:
-    """Create a Blender mesh object from a list of island dicts."""
+    """Create a Blender mesh object from a list of island dicts with outward normals per island."""
     pivot = Vector(pivot) if pivot is not None else Vector((0.0, 0.0, 0.0))
     verts = []
     faces = []
@@ -294,7 +366,7 @@ def make_mesh_from_islands(
 
     bm = bmesh.new()
     bm.from_mesh(mesh)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _fix_winding_bm(bm, flip_open_radial=False)
     bm.to_mesh(mesh)
     bm.free()
 
@@ -317,6 +389,8 @@ def make_mesh_from_islands(
         mod.ratio = decimate_ratio
         mod.use_collapse_triangulate = False
         bpy.ops.object.modifier_apply(modifier=mod.name)
+        # Re-verify winding & outward signed volume after Decimate collapse!
+        fix_winding_per_island(obj, flip_open_radial=False)
 
     if split_angle_deg is not None and split_angle_deg < 179.0:
         bpy.ops.object.select_all(action="DESELECT")
@@ -360,7 +434,7 @@ def _bisect_segment(
         boundary = [e for e in bm.edges if e.is_boundary]
         if boundary:
             bmesh.ops.holes_fill(bm, edges=boundary, sides=0)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _fix_winding_bm(bm, flip_open_radial=False)
     for v in bm.verts:
         v.co -= pivot
     mesh = bpy.data.meshes.new(seg_name)
@@ -767,7 +841,7 @@ def carve_and_build_wheel_wells(
             bm.faces.ensure_lookup_table()
         del_faces = [
             f for f in bm.faces
-            if f.normal.z < -0.35 and _in_main_well(f.calc_center_median().x, f.calc_center_median().y, pad=0.01)
+            if f.normal.z < -0.35 and all(_in_main_well(v.co.x, v.co.y, pad=-0.006) for v in f.verts)
         ]
         if del_faces:
             bmesh.ops.delete(bm, geom=del_faces, context="FACES")
@@ -776,9 +850,11 @@ def carve_and_build_wheel_wells(
         target.data.update()
 
     for sign, sfx in ((-1.0, "L"), (1.0, "R")):
-        cx, cy, rad = sign * 0.44, -0.34, 0.395
-        zlo_c, _ = _surface_z(bvh_main, cx, cy)
-        bay_roof_z = zlo_c + 0.24
+        cx, cy, rad = sign * 0.44, -0.34, 0.410
+        zlo_c, zhi_c = _surface_z(bvh_main, cx, cy)
+        # Keep wheel-bay roof strictly BELOW upper wing/fuselage skin so looking from BOTTOM
+        # hits the opaque downward-facing bay ceiling before any upper airframe face!
+        bay_roof_z = min(zhi_c - 0.055, zlo_c + 0.175)
 
         n_seg = 24
         liner_verts, liner_faces, roof_verts, lip_verts, lip_faces = [], [], [], [], []
@@ -786,16 +862,16 @@ def carve_and_build_wheel_wells(
             ang = math.tau * i / n_seg
             px = cx + rad * math.cos(ang)
             py = cy + rad * math.sin(ang)
-            zlo, _ = _surface_z(bvh_main, px, py)
+            zlo, zhi = _surface_z(bvh_main, px, py)
             z_bot = zlo - 0.003
-            z_top = zlo + 0.24
+            z_top = min(zhi - 0.045, zlo + 0.175)
             liner_verts.append((px, py, z_bot))
             liner_verts.append((px, py, z_top))
             roof_verts.append((px, py, z_top))
-            px_i = cx + (rad - 0.008) * math.cos(ang)
-            py_i = cy + (rad - 0.008) * math.sin(ang)
-            px_o = cx + (rad + 0.048) * math.cos(ang)
-            py_o = cy + (rad + 0.048) * math.sin(ang)
+            px_i = cx + (rad - 0.014) * math.cos(ang)
+            py_i = cy + (rad - 0.014) * math.sin(ang)
+            px_o = cx + (rad + 0.052) * math.cos(ang)
+            py_o = cy + (rad + 0.052) * math.sin(ang)
             zlo_o, _ = _surface_z(bvh_main, px_o, py_o)
             lip_verts.append((px_i, py_i, z_bot - 0.003))
             lip_verts.append((px_o, py_o, zlo_o - 0.003))
@@ -812,22 +888,24 @@ def carve_and_build_wheel_wells(
             a0, a1 = 2 * i, 2 * i + 1
             b0, b1 = 2 * ni, 2 * ni + 1
             if not in_trough_gap:
-                liner_faces.append((a0, a1, b1, b0))
+                # Inward-into-well winding
+                liner_faces.append((a0, b0, b1, a1))
                 lip_faces.append((a0, b0, b1, a1))
 
         roof_idx = len(liner_verts)
-        liner_verts.append((cx, cy, bay_roof_z + 0.015))
+        liner_verts.append((cx, cy, bay_roof_z))
         liner_verts.extend(roof_verts)
         for i in range(n_seg):
             ni = (i + 1) % n_seg
+            # Downward (-Z) normal into bay
             liner_faces.append((roof_idx, roof_idx + 1 + ni, roof_idx + 1 + i))
 
         well_parts.append(mesh_object(f"WheelWellLiner_{sfx}", liner_verts, liner_faces, exterior, mats["wheel_well"], smooth=True))
         well_parts.append(mesh_object(f"WheelWellRim_{sfx}", lip_verts, lip_faces, exterior, mats["wheel_well_rib"], smooth=False))
 
-        # Outboard leg retract trough
-        t_x0, t_x1 = sign * 0.78, sign * 1.46
-        t_y0_a, t_y0_b = -0.455, -0.225
+        # Outboard leg retract trough (inward-into-trough normals, strictly below upper wing skin!)
+        t_x0, t_x1 = sign * 0.76, sign * 1.48
+        t_y0_a, t_y0_b = -0.460, -0.220
         corners_2d = [(t_x0, t_y0_a), (t_x1, t_y0_a), (t_x1, t_y0_b), (t_x0, t_y0_b)]
         if sign < 0:
             corners_2d = list(reversed(corners_2d))
@@ -835,18 +913,18 @@ def carve_and_build_wheel_wells(
         for px, py in corners_2d:
             zlo, zhi = _surface_z(bvh_main, px, py)
             tb_v.append((px, py, zlo - 0.002))
-            tt_v.append((px, py, min(zhi - 0.04, zlo + 0.16)))
+            tt_v.append((px, py, min(zhi - 0.045, zlo + 0.145)))
         t_verts = tb_v + tt_v
-        t_faces = [(7, 6, 5, 4), (0, 4, 5, 1), (2, 6, 7, 3)]
-        t_faces.append((1, 5, 6, 2) if sign > 0 else (3, 7, 4, 0))
+        t_faces = [(4, 7, 6, 5), (0, 1, 5, 4), (2, 3, 7, 6)]
+        t_faces.append((1, 2, 6, 5) if sign > 0 else (3, 0, 4, 7))
         well_parts.append(mesh_object(f"WheelWellTrough_{sfx}", t_verts, t_faces, exterior, mats["wheel_well"], smooth=False))
 
         # Structural ribs, hydraulic retract jack & brake line in main well
         for rx_off in (-0.14, 0.0, 0.14):
             rx = cx + sign * rx_off
-            half_chord_rib = math.sqrt(max(0.01, (rad - 0.03) ** 2 - rx_off * rx_off))
-            zlo_r, _ = _surface_z(bvh_main, rx, cy)
-            well_parts.append(box(f"WellRib_{sfx}_{rx_off:+.2f}", (rx, cy, zlo_r + 0.22), (0.012, half_chord_rib * 1.80, 0.028), exterior, mats["wheel_well_rib"]))
+            half_chord_rib = math.sqrt(max(0.01, (rad - 0.04) ** 2 - rx_off * rx_off))
+            zlo_r, zhi_r = _surface_z(bvh_main, rx, cy)
+            well_parts.append(box(f"WellRib_{sfx}_{rx_off:+.2f}", (rx, cy, min(zhi_r - 0.06, zlo_r + 0.16)), (0.012, half_chord_rib * 1.75, 0.024), exterior, mats["wheel_well_rib"]))
 
         j_a = (sign * 0.84, -0.32, _surface_z(bvh_main, sign * 0.84, -0.32)[0] + 0.11)
         j_mid = (sign * 1.14, -0.34, _surface_z(bvh_main, sign * 1.14, -0.34)[0] + 0.10)
@@ -886,7 +964,7 @@ def carve_and_build_wheel_wells(
     bm.faces.ensure_lookup_table()
     del_faces = [
         f for f in bm.faces
-        if f.normal.z < -0.35 and _in_nose_well(f.calc_center_median().x, f.calc_center_median().y, pad=-0.005)
+        if f.normal.z < -0.35 and all(_in_nose_well(v.co.x, v.co.y, pad=-0.008) for v in f.verts)
     ]
     if del_faces:
         bmesh.ops.delete(bm, geom=del_faces, context="FACES")
@@ -894,14 +972,15 @@ def carve_and_build_wheel_wells(
     bm.free()
     fuselage_front.data.update()
 
-    nw_corners = [(-0.155, 2.42), (0.155, 2.42), (0.155, 3.30), (-0.155, 3.30)]
+    nw_corners = [(-0.168, 2.40), (0.168, 2.40), (0.168, 3.32), (-0.168, 3.32)]
     nb_v, nt_v = [], []
     for px, py in nw_corners:
         zlo, _ = _surface_z(bvh_nose, px, py, z_lo_fb=-0.65)
         nb_v.append((px, py, zlo - 0.002))
-        nt_v.append((px, py, zlo + 0.28))
+        nt_v.append((px, py, zlo + 0.26))
     nw_verts = nb_v + nt_v
-    nw_faces = [(7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+    # Inward-into-well normals (ceiling faces -Z, walls face into nose bay)
+    nw_faces = [(4, 7, 6, 5), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
     well_parts.append(mesh_object("NoseWheelWellLiner", nw_verts, nw_faces, exterior, mats["wheel_well"], smooth=False))
     # Nose bay ribs + retract actuator
     for ry in (2.60, 2.86, 3.12):
@@ -1134,17 +1213,48 @@ def build_nose_gear_hardware(
         cylinder_between("NoseScissorHi", (0.0, p_top.lerp(p_fork, 0.55).y - 0.04, p_top.lerp(p_fork, 0.55).z), (0.0, p_fork.y - 0.14, p_fork.z + 0.10), 0.009, exterior, mats["metal_strut"], vertices=8),
         cylinder_between("NoseScissorLo", (0.0, p_fork.y - 0.14, p_fork.z + 0.10), (0.0, p_fork.y - 0.03, p_fork.z + 0.02), 0.009, exterior, mats["metal_strut"], vertices=8),
     ]
-    # Twin open nose-wheel bay doors hinged at |x| = 0.160, y in [2.44, 3.26]
+    # Twin contoured, tapered nose-wheel bay doors following the Me 262 lower nose chine
     for sx, sfx in ((-1.0, "L"), (1.0, "R")):
-        door = box(
-            f"NoseGearDoor_{sfx}",
-            (sx * 0.172, 2.85, -0.71),
-            (0.014, 0.78, 0.18),
-            exterior,
-            mats["airframe"],
-            rotation=(0.0, sx * 0.14, 0.0),
-        )
+        d_rings = []
+        for yy, z_hi, z_lo, x_hi, x_mid, x_lo in (
+            (2.44, -0.625, -0.805, 0.165, 0.184, 0.194),
+            (2.70, -0.600, -0.780, 0.165, 0.184, 0.194),
+            (3.00, -0.560, -0.735, 0.160, 0.178, 0.186),
+            (3.26, -0.510, -0.655, 0.145, 0.158, 0.162),
+        ):
+            th = 0.011
+            z_mid = 0.5 * (z_hi + z_lo)
+            ring = [
+                (sx * x_hi, yy, z_hi),
+                (sx * x_mid, yy, z_mid),
+                (sx * x_lo, yy, z_lo),
+                (sx * (x_lo - th), yy, z_lo),
+                (sx * (x_mid - th), yy, z_mid),
+                (sx * (x_hi - th), yy, z_hi),
+            ]
+            d_rings.append(ring if sx > 0 else list(reversed(ring)))
+        # Build closed contoured loft for NoseGearDoor
+        n_r = len(d_rings)
+        n_c = len(d_rings[0])
+        dv = [p for r in d_rings for p in r]
+        df = [
+            (i * n_c + j, i * n_c + (j + 1) % n_c, (i + 1) * n_c + (j + 1) % n_c, (i + 1) * n_c + j)
+            for i in range(n_r - 1) for j in range(n_c)
+        ]
+        df.append(tuple(range(n_c - 1, -1, -1)))
+        df.append(tuple((n_r - 1) * n_c + j for j in range(n_c)))
+        door = mesh_object(f"NoseGearDoor_{sfx}", dv, df, exterior, mats["airframe"], smooth=True)
+        fix_winding_per_island(door)
         parts.append(door)
+        # Inner RLM 02 door stiffener rib & hinge link
+        parts.append(box(
+            f"NoseGearDoorRib_{sfx}",
+            (sx * 0.168, 2.84, -0.69),
+            (0.008, 0.64, 0.11),
+            exterior,
+            mats["wheel_well_rib"],
+            rotation=(0.0, sx * 0.12, 0.0),
+        ))
     return p_top, parts
 
 
@@ -1318,8 +1428,40 @@ def main() -> None:
 
     if hw_grp["nose_louvers"]:
         hardware_parts.append(make_mesh_from_islands("NoseLouvers", hw_grp["nose_louvers"], exterior, mats["dark"], split_angle_deg=42.0))
-    if hw_grp["exhaust_shroud"]:
-        hardware_parts.append(make_mesh_from_islands("ExhaustShroud", hw_grp["exhaust_shroud"], exterior, mats["hot_steel"], split_angle_deg=42.0))
+    # Replace self-intersecting negative-volume donor ExhaustShroud with clean closed thick-walled
+    # annular Jumo 004B exhaust shrouds (outer wall outward, rolled exit lip, inner bore inward,
+    # closed watertight positive-volume torus topology -> 0 inverted shells & 0 REAR backfaces!).
+    for sfx, sign in (("L", -1.0), ("R", 1.0)):
+        cx_s, cz_s = sign * 2.220, -0.896
+        # Closed annular profile (y, r) looped back to start: outer wall aft -> rolled lip -> inner bore fwd -> concealed front bridge
+        shroud_prof = [
+            (-1.62, 0.275),
+            (-1.82, 0.270),
+            (-1.92, 0.256),
+            (-1.98, 0.244),
+            (-2.012, 0.236),
+            (-2.018, 0.228),
+            (-2.008, 0.220),
+            (-1.92, 0.224),
+            (-1.76, 0.230),
+            (-1.62, 0.234),
+        ]
+        n_seg = 32
+        n_p = len(shroud_prof)
+        s_verts = []
+        for y_s, r_s in shroud_prof:
+            for j in range(n_seg):
+                th = math.tau * j / n_seg
+                s_verts.append((cx_s + r_s * math.cos(th), y_s, cz_s + r_s * math.sin(th)))
+        s_faces = []
+        for i in range(n_p):
+            ni = (i + 1) % n_p
+            for j in range(n_seg):
+                nj = (j + 1) % n_seg
+                s_faces.append((i * n_seg + j, ni * n_seg + j, ni * n_seg + nj, i * n_seg + nj))
+        shroud_obj = mesh_object(f"ExhaustShroud{sfx}", s_verts, s_faces, exterior, mats["hot_steel"], smooth=True, split_angle_deg=42.0)
+        fix_winding_per_island(shroud_obj, flip_open_radial=False)
+        hardware_parts.append(shroud_obj)
     if hw_grp["exhaust_bullet"]:
         hardware_parts.append(make_mesh_from_islands("NozzleBullet", hw_grp["exhaust_bullet"], exterior, mats["hot_steel"], split_angle_deg=42.0))
     if hw_grp["riedel_bullet"]:
@@ -1367,47 +1509,53 @@ def main() -> None:
     parent_keep(canopy_hood_empty, canopy_fixed)
     parent_keep(hood_glass_obj, canopy_hood_empty)
 
-    # Split canopy side rails cleanly at hood split planes
+    # Split canopy side rails cleanly at hood split planes (do NOT EdgeSplit before bisecting!)
     hood_frame_parts = []
     fixed_frame_parts = []
     if hw_grp["canopy_rails"]:
-        rails_raw = make_mesh_from_islands("CanopyRailsIntact", hw_grp["canopy_rails"], exterior, mats["airframe"], split_angle_deg=42.0)
+        rails_raw = make_mesh_from_islands("CanopyRailsIntact", hw_grp["canopy_rails"], exterior, mats["airframe"], split_angle_deg=180.0)
         fixed_frame_parts.append(_bisect_segment(rails_raw, None, "RailWind", CANOPY_WIND_SPLIT_Y, None, exterior, mats["airframe"]))
         fixed_frame_parts.append(_bisect_segment(rails_raw, None, "RailRear", None, CANOPY_REAR_SPLIT_Y, exterior, mats["airframe"]))
         hood_frame_parts.append(_bisect_segment(rails_raw, None, "RailHood", CANOPY_REAR_SPLIT_Y, CANOPY_WIND_SPLIT_Y, exterior, mats["airframe"]))
         bpy.data.objects.remove(rails_raw, do_unlink=True)
 
     if hw_grp["canopy_hood_bow"]:
-        hood_frame_parts.append(make_mesh_from_islands("HoodRearBow", hw_grp["canopy_hood_bow"], exterior, mats["airframe"], split_angle_deg=42.0))
+        hood_frame_parts.append(make_mesh_from_islands("HoodRearBow", hw_grp["canopy_hood_bow"], exterior, mats["airframe"], split_angle_deg=180.0))
     if hood_frame_parts:
         hood_frame_obj = join_meshes("CanopyHoodFrame", hood_frame_parts, exterior)
+        fix_winding_per_island(hood_frame_obj, flip_open_radial=True)
         parent_keep(hood_frame_obj, canopy_hood_empty)
 
     if hw_grp["canopy_wind_bow"]:
-        fixed_frame_parts.append(make_mesh_from_islands("WindscreenBow", hw_grp["canopy_wind_bow"], exterior, mats["airframe"], split_angle_deg=42.0))
+        fixed_frame_parts.append(make_mesh_from_islands("WindscreenBow", hw_grp["canopy_wind_bow"], exterior, mats["airframe"], split_angle_deg=180.0))
     if hw_grp["canopy_fixed_frames"]:
-        fixed_frame_parts.append(make_mesh_from_islands("CanopyFixedFrames", hw_grp["canopy_fixed_frames"], exterior, mats["airframe"], split_angle_deg=42.0))
+        fixed_frame_parts.append(make_mesh_from_islands("CanopyFixedFrames", hw_grp["canopy_fixed_frames"], exterior, mats["airframe"], split_angle_deg=180.0))
     if inner_sight_glass:
-        fixed_frame_parts.append(make_mesh_from_islands("ExtSightGlass", inner_sight_glass, exterior, mats["glass"], split_angle_deg=45.0))
+        fixed_frame_parts.append(make_mesh_from_islands("ExtSightGlass", inner_sight_glass, exterior, mats["glass"], split_angle_deg=180.0))
     if hw_grp["cockpit_liner"]:
-        liner_obj = make_mesh_from_islands("ExtCockpitLiner", hw_grp["cockpit_liner"], exterior, mats["interior"], decimate_ratio=0.65, split_angle_deg=45.0)
+        liner_obj = make_mesh_from_islands("ExtCockpitLiner", hw_grp["cockpit_liner"], exterior, mats["interior"], decimate_ratio=0.65, split_angle_deg=180.0)
         # Strip boxy wheel-well portion below z=-0.25 so carved wheel bays stay unobstructed
         bm_l = bmesh.new()
         bm_l.from_mesh(liner_obj.data)
         drop_l = [f for f in bm_l.faces if f.calc_center_median().z < -0.25]
         if drop_l:
             bmesh.ops.delete(bm_l, geom=drop_l, context="FACES")
+        _fix_winding_bm(bm_l)
         bm_l.to_mesh(liner_obj.data)
         bm_l.free()
         fixed_frame_parts.append(liner_obj)
     if hw_grp["cockpit_interior_ext"]:
-        fixed_frame_parts.append(make_mesh_from_islands("ExtCockpitTub", hw_grp["cockpit_interior_ext"], exterior, mats["interior"], decimate_ratio=0.75, split_angle_deg=45.0))
+        fixed_frame_parts.append(make_mesh_from_islands("ExtCockpitTub", hw_grp["cockpit_interior_ext"], exterior, mats["interior"], decimate_ratio=0.75, split_angle_deg=180.0))
     if hw_grp["cockpit_dark"]:
-        fixed_frame_parts.append(make_mesh_from_islands("ExtCockpitDark", hw_grp["cockpit_dark"], exterior, mats["cockpit_dark"], split_angle_deg=45.0))
+        fixed_frame_parts.append(make_mesh_from_islands("ExtCockpitDark", hw_grp["cockpit_dark"], exterior, mats["cockpit_dark"], split_angle_deg=180.0))
     if hw_grp["cockpit_dials"]:
-        fixed_frame_parts.append(make_mesh_from_islands("ExtCockpitDials", hw_grp["cockpit_dials"], exterior, mats["gauge_face"], split_angle_deg=45.0))
+        fixed_frame_parts.append(make_mesh_from_islands("ExtCockpitDials", hw_grp["cockpit_dials"], exterior, mats["gauge_face"], split_angle_deg=180.0))
+    # Opaque light-blocker floor beneath exterior cockpit tub (z = -0.34, strictly below hero cockpit
+    # floor z=-0.20 and above main wheel bay ceiling z~-0.58) so zero sunlight leaks onto ground shadow!
+    fixed_frame_parts.append(box("ExtCockpitBellySeal", (0.0, -0.30, -0.34), (0.86, 1.62, 0.04), exterior, mats["cockpit_dark"]))
     if fixed_frame_parts:
-        join_meshes("CanopyFrameLegacy", fixed_frame_parts, exterior)
+        legacy_obj = join_meshes("CanopyFrameLegacy", fixed_frame_parts, exterior)
+        fix_winding_per_island(legacy_obj, flip_open_radial=False)
 
     # --- Tricycle Landing Gear: GearMainL/R (inward retract + oleo + wheel) & GearTail (nose gear) ---
     for side, suffix, sign in (("l", "L", -1.0), ("r", "R", 1.0)):

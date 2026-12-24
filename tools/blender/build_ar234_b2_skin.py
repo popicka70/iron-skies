@@ -367,6 +367,7 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     Z = pos[:, :, 2]
     absX = np.abs(X)
     Nx = nrm[:, :, 0]
+    Ny = nrm[:, :, 1]
     Nz = nrm[:, :, 2]
     tag = np.rint(tag_raw[:, :, 0] * 10.0).astype(np.uint8)
     valid = tag_raw[:, :, 1] > 0.5
@@ -480,46 +481,39 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     albedo = albedo * (1.0 - upper_w[:, :, None]) + upper_col * upper_w[:, :, None]
 
     # Wheel well liners (tag == 7) & inner face of gear doors (tag == 6): RLM 02 Grau primer
-    door_inner = is_door & ((X * Nx) < -0.25)
+    door_inner = is_door & ((X * Nx) < -0.15)
+    door_outer = is_door & ~door_inner
     is_primer_area = is_well | door_inner
-    albedo = np.where(is_primer_area[:, :, None], COL_RLM02[None, None, :] * (0.86 + 0.18 * n_mid[:, :, None]), albedo)
+    # Outer face of main/nose gear doors: weathered RLM 76 + subtle mottle matching lower fuselage!
+    door_mottle = smoothstep(0.55, 0.76, m_81_a * 0.6 + m_82_a * 0.4) * 0.28
+    door_outer_col = COL_RLM76 * (0.91 - door_mottle[:, :, None] * 0.45) + COL_RLM81 * (door_mottle[:, :, None] * 0.45)
+    albedo = np.where(door_outer[:, :, None], door_outer_col, albedo)
+    albedo = np.where(is_primer_area[:, :, None], COL_RLM02[None, None, :] * (0.84 + 0.16 * n_mid[:, :, None]), albedo)
 
-    # Unified dark glossy smoked-Perspex glazed-nose finish on ExteriorSkin behind
-    # ExteriorGlass (Y in [2.57, 5.04], Z > Ar234NoseSillY - 0.018). Cut away in
-    # hero cockpit view by AircraftVisual.cs so hero cockpit stays 100% unaffected!
+    # Rear pressure bulkhead at s = 2.42 (Y ~ 2.63, forward-facing) + inner lower cabin walls:
+    # dark RLM 66 Schwarzgrau interior finish (never bright external camo inside the glazed cabin!)
+    in_rear_bulkhead = is_fuse & (Y >= 2.58) & (Y <= 2.68) & (Ny > 0.65)
+    in_cabin_inner_wall = is_fuse & (Y > 2.60) & (Y < 3.63) & ((X * Nx < -0.15) | (Nz > 0.35))
+    is_cabin_interior = in_rear_bulkhead | in_cabin_inner_wall
+    albedo = np.where(is_cabin_interior[:, :, None], COL_RLM66[None, None, :] * (0.92 + 0.12 * n_mid[:, :, None]), albedo)
+    glass_w = np.zeros((H, W), dtype=np.float32)
+    mull_w = np.zeros((H, W), dtype=np.float32)
     sill_z = ar234_nose_sill_z(Y)
-    # Extend sill smoothly around the rounded optical bomb-aiming nose tip (Y > 4.93)
-    sill_tip = np.where(Y > 4.93, -0.348 - 0.16 * np.clip((Y - 4.93) / 0.10, 0.0, 1.0), sill_z)
-    in_nose_glass = (
-        is_fuse
-        & (Y >= 2.57) & (Y <= 5.04)
-        & (Z > sill_tip - 0.018)
-    )
-    glass_w = np.where(
-        in_nose_glass,
-        smoothstep(2.57, 2.61, Y) * smoothstep(sill_tip - 0.018, sill_tip + 0.004, Z),
-        0.0,
-    )
-    # Smoked cockpit-glass slate-blue tint with subtle vertical interior depth gradient
-    COL_GLASS_TINT = np.array([48, 60, 68], dtype=np.float32) / 255.0
-    cockpit_shade = (
-        COL_RLM66[None, None, :] * 0.45
-        + COL_GLASS_TINT[None, None, :] * (0.55 + 0.35 * smoothstep(-0.20, 0.42, Z)[:, :, None])
-    )
-    # Crisp painted Ar 234 greenhouse mullion bars across the forward nose dome
-    mull_d = np.minimum.reduce([
-        np.abs(Y - 4.43), np.abs(Y - 3.77), np.abs(Y - 3.13),
-        np.abs(absX - 0.28 * np.clip((5.05 - Y) / 1.0, 0.25, 1.0)),
-    ])
-    mull_w = np.where(glass_w > 0.45, 1.0 - smoothstep(0.010, 0.016, mull_d), 0.0)
-    COL_MULLION = np.array([56, 62, 54], dtype=np.float32) / 255.0
-    nose_glazed_col = cockpit_shade * (1.0 - mull_w[:, :, None]) + COL_MULLION[None, None, :] * mull_w[:, :, None]
-    albedo = albedo * (1.0 - glass_w[:, :, None]) + nose_glazed_col * glass_w[:, :, None]
 
     # Wing chord helpers
     le_y, te_y = wing_le_te_ar234(absX)
     chord = np.maximum(0.18, le_y - te_y)
     c_frac = np.clip((le_y - Y) / chord, 0.0, 1.0)
+
+    # Darken recessed wing/tailplane control-surface hinge coves & fin/rudder base cove
+    # so there is NEVER a bright pale RLM 76 line along the flap/aileron gap or rudder wedge!
+    wing_cove = is_wing_all & (c_frac > 0.66) & (c_frac < 0.78) & (np.abs(Nz) < 0.45)
+    tail_cove = is_tailplane & (Y < -6.45) & (Y > -6.85) & (np.abs(Nz) < 0.45)
+    fin_cove = is_fin & (Y < -6.65) & (np.abs(Ny) > 0.42)
+    tailcone_cap = is_fuse & (Y < -7.25) & (Z > -0.15) & (Ny < -0.45)
+    is_cove_shadow = wing_cove | tail_cove | fin_cove
+    albedo = np.where(is_cove_shadow[:, :, None], COL_RLM02[None, None, :] * 0.48, albedo)
+    albedo = np.where(tailcone_cap[:, :, None], COL_RLM81 * 0.72 + COL_RLM76 * 0.28, albedo)
 
     # =========================================================================
     # 2. NATIONAL INSIGNIA, 8./KG 76 `F1+GS` CODES, W.NR. 140312 & STENCILS

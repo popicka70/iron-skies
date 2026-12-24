@@ -127,6 +127,8 @@ public sealed partial class AircraftVisual : Node3D
         new(StringComparer.Ordinal);
     private static readonly Dictionary<string, FleetExhaustAndPropModel.NavLightAnchors> s_navAnchorsCache =
         new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, FleetExteriorKinematicsModel.GearRetractableMask> s_gearRetractableCache =
+        new(StringComparer.Ordinal);
     private static ArrayMesh? s_navHaloQuadMesh;
     private static StandardMaterial3D? s_navBulbMaterial;
 
@@ -248,6 +250,8 @@ public sealed partial class AircraftVisual : Node3D
     private SpitfireCombatFx? _spitfireCombatFx;
     private readonly List<SpitfireExteriorRig> _spitfireExteriorRigs = new();
     private FleetExteriorKinematicsModel.KinematicsProfile _fleetKinematics;
+    private FleetExteriorKinematicsModel.GearRetractableMask _gearRetractable =
+        FleetExteriorKinematicsModel.GearRetractableMask.AllRetractable;
     private readonly List<FleetControlRig> _fleetControlRigs = new();
     private SpitfireExteriorMotionModel.CanopyState _canopyState;
     private SpitfireExteriorMotionModel.WheelSpinState _wheelLeftSpin;
@@ -339,6 +343,7 @@ public sealed partial class AircraftVisual : Node3D
         _fleetKinematics = _useFleetLivingExterior
             ? FleetExteriorKinematicsModel.ResolveProfile(aircraftId)
             : default;
+        _gearRetractable = ResolveOrCacheGearRetractableMask(aircraftId);
         _useShowcaseCombatFx = UsesShowcaseCombatFx(aircraftId);
         _propBlurProfile = FleetExhaustAndPropModel.ResolvePropBlurProfile(aircraftId);
         _exhaustProfile = FleetExhaustAndPropModel.ResolveExhaustProfile(aircraftId);
@@ -671,5 +676,41 @@ public sealed partial class AircraftVisual : Node3D
 
     public void SetExternalTransform(FlightModel.Math.Vec3 position, FlightModel.Math.Quat orientation) =>
         GlobalTransform = SimBridge.ToGodot(orientation, position);
+
+    private static FleetExteriorKinematicsModel.GearRetractableMask ResolveOrCacheGearRetractableMask(
+        string aircraftId)
+    {
+        if (string.IsNullOrEmpty(aircraftId))
+        {
+            return FleetExteriorKinematicsModel.GearRetractableMask.AllRetractable;
+        }
+
+        if (s_gearRetractableCache.TryGetValue(aircraftId, out FleetExteriorKinematicsModel.GearRetractableMask cached))
+        {
+            return cached;
+        }
+
+        FleetExteriorKinematicsModel.GearRetractableMask mask =
+            string.Equals(aircraftId, "c47", StringComparison.OrdinalIgnoreCase)
+                ? new FleetExteriorKinematicsModel.GearRetractableMask(true, true, false)
+                : FleetExteriorKinematicsModel.GearRetractableMask.AllRetractable;
+
+        string jsonPath = $"res://assets/aircraft/{aircraftId}/aircraft.json";
+        if (FileAccess.FileExists(jsonPath))
+        {
+            try
+            {
+                AircraftDefinition def = AircraftLoader.Parse(FileAccess.GetFileAsString(jsonPath));
+                mask = GalleryShowcaseModel.ResolveGearRetractableMask(def);
+            }
+            catch (Exception)
+            {
+                // Keep fallback mask when aircraft.json cannot be parsed.
+            }
+        }
+
+        s_gearRetractableCache[aircraftId] = mask;
+        return mask;
+    }
 
 }

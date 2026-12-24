@@ -1014,7 +1014,7 @@ def build_engines(exterior, mats):
                     (0.014, 0.17, 0.155),
                     exterior,
                     mats["hot_steel"],
-                    rotation=(0.0, 0.0, ang),
+                    rotation=(0.0, -ang, 0.0),
                 )
 
             # 5. Under-Cowling Oil Cooler & Carburetor Air Intake Scoop + Honeycomb Core
@@ -1724,8 +1724,15 @@ def consolidate(exterior, mats):
         ]
         if len(parts) == 1:
             parts[0].name = group_name
+            joined = parts[0]
         elif len(parts) > 1:
-            join_meshes(group_name, parts, exterior)
+            joined = join_meshes(group_name, parts, exterior)
+        else:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        joined.select_set(True)
+        bpy.context.view_layer.objects.active = joined
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
 def assign_fast_uvs(objects) -> None:

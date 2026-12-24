@@ -216,8 +216,9 @@ def loft(
     cap_end: bool = True,
     smooth: bool = True,
     split_angle_deg: float = 40.0,
+    closed: bool = True,
 ) -> bpy.types.Object:
-    """Loft equal-length rings into a closed tube (quads + optional end caps)."""
+    """Loft equal-length rings into a closed tube or open arch (quads + optional end caps)."""
     if not rings:
         raise ValueError(f"{name}: no rings")
     count = len(rings[0])
@@ -229,8 +230,9 @@ def loft(
         verts.extend(ring)
 
     faces: list[Sequence[int]] = []
+    seg_count = count if closed else count - 1
     for i in range(len(rings) - 1):
-        for j in range(count):
+        for j in range(seg_count):
             a = i * count + j
             b = i * count + (j + 1) % count
             c = (i + 1) * count + (j + 1) % count

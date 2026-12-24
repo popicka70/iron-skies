@@ -427,7 +427,7 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: W(0.328f, -2.420f, -1.420f, -0.650f),
         thirdWheel: W(0.170f, 0.0f, -0.330f, 7.200f));
 
-    // Douglas C-47 Skytrain (twin-engine transport; tailwheel is static ExteriorTyre)
+    // Douglas C-47 Skytrain (twin-engine transport; fixed castoring GearTailWheel at local origin)
     private static readonly KinematicsProfile ProfileC47 = BuildProfile(
         aileronUpDeg: 20.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -439,7 +439,7 @@ public static class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.518f, -2.820f, -2.380f, -2.000f),
-        thirdWheel: WheelSpec.Disabled);
+        thirdWheel: W(0.298f));
 
     // Focke-Wulf Fw 190 A-8 (fast-rolling fighter; CanopyHoodFrame includes the fixed
     // windscreen arch z=[-0.84,-0.42] in the authored GLB, so SlidingCanopyTravelM = 0
@@ -570,7 +570,8 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: W(0.485f),
         thirdWheel: W(0.214f));
 
-    // Lockheed P-38J Lightning (twin-boom fighter, twin rudders pivoted at local z = +0.480 m)
+    // Lockheed P-38J Lightning (twin-boom fighter, twin rudders pivoted at local z = +0.480 m;
+    // ElevatorL/R & FlapL/R rebuilt via hinged_surface.rebuild_trailing_surface with zero pivots)
     private static readonly KinematicsProfile ProfileP38j = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
@@ -578,13 +579,15 @@ public static class FleetExteriorKinematicsModel
         hasTwinRudder: true,
         slidingCanopyTravelM: 0.0f,
         aileronLeft: H(0.9891f, -0.0942f, 0.1136f),
-        elevatorLeft: H(0.9999f, 0.0f, 0.0132f),
+        elevatorLeft: H(1.0f, 0.0f, 0.0f),
         rudderLeftOrSingle: H(0.0f, 0.9816f, -0.1909f, 0.0f, -0.100f, 0.480f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.457f, -2.430f, -1.844f, 0.950f),
-        thirdWheel: W(0.343f, 0.0f, -1.958f, -1.750f));
+        thirdWheel: W(0.343f, 0.0f, -1.958f, -1.750f),
+        flapLeft: H(0.9878f, -0.0938f, 0.1240f));
 
-    // Republic P-47B Thunderbolt (razorback, CoG-origin datum, hinged/fixed early canopy -> travel = 0)
+    // Republic P-47B Thunderbolt (razorback, CoG-origin datum, hinged/fixed early canopy -> travel = 0;
+    // GearWheelL/R/Tail meshes are repivoted at local [0, 0, 0] under wheel-center empties).
     private static readonly KinematicsProfile ProfileP47b = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
@@ -595,17 +598,18 @@ public static class FleetExteriorKinematicsModel
         elevatorLeft: H(0.9998f, -0.0064f, 0.0168f, 0.0f, -0.002f, 0.029f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
-        mainWheelLeft: W(0.425f, -2.350f, -1.597f, -0.640f),
-        thirdWheel: W(0.172f, 0.0f, -0.589f, 5.619f));
+        mainWheelLeft: W(0.425f),
+        thirdWheel: W(0.172f));
 
-    // Republic P-47D-25 Thunderbolt (single canopy mesh, no separate CanopyHood -> travel = 0)
+    // Republic P-47D-25 Thunderbolt (verified rear-sliding bubble hood +0.50 m clearing cut-down
+    // aft turtledeck by +5.1 cm across LOD0/1/2; calibrated aileron hinge line from p47d-25_lod0.glb).
     private static readonly KinematicsProfile ProfileP47d = BuildProfile(
         aileronUpDeg: 24.0f, aileronDownDeg: 18.0f,
         elevatorUpDeg: 26.0f, elevatorDownDeg: 20.0f,
         rudderMaxDeg: 28.0f,
         hasTwinRudder: false,
-        slidingCanopyTravelM: 0.0f,
-        aileronLeft: H(0.9639f, -0.098f, 0.2476f, 0.0f, 0.049f, 0.029f),
+        slidingCanopyTravelM: 0.50f,
+        aileronLeft: H(0.9496f, -0.0986f, 0.2975f, 0.0f, 0.050f, 0.050f),
         elevatorLeft: H(0.9981f, 0.0105f, -0.0607f, 0.0f, 0.040f, -0.001f),
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
@@ -1074,6 +1078,44 @@ public static class FleetExteriorKinematicsModel
 
         Vec3F rotated = RotateVector(pivot, axis, angleRad);
         return new Vec3F(pivot.X - rotated.X, pivot.Y - rotated.Y, pivot.Z - rotated.Z);
+    }
+
+    /// <summary>Per-leg retractability mask derived from <c>aircraft.json</c> <c>gear[].retractable</c>.</summary>
+    public readonly record struct GearRetractableMask(bool MainLeft, bool MainRight, bool Third)
+    {
+        public static readonly GearRetractableMask AllRetractable = new(true, true, true);
+        public bool AnyRetractable => MainLeft || MainRight || Third;
+    }
+
+    /// <summary>Resolved visual extension state for a single landing-gear leg.</summary>
+    public readonly record struct GearLegVisualState(bool Visible, float Extension, float ScaleY);
+
+    /// <summary>
+    /// Resolves visual visibility, folding extension (<c>0..1</c>), and vertical scale for a single
+    /// landing-gear leg. Non-retractable legs (<paramref name="retractable"/> == <see langword="false"/>)
+    /// stay fully extended and visible (unless detached by battle damage) even when Gear-Up is
+    /// commanded in flight or the Gallery showroom. Zero heap allocations.
+    /// </summary>
+    public static GearLegVisualState ResolveGearLegVisualState(
+        double gearPosition,
+        bool detached,
+        bool retractable)
+    {
+        if (detached)
+        {
+            return new GearLegVisualState(Visible: false, Extension: 0.0f, ScaleY: 0.05f);
+        }
+
+        if (!retractable)
+        {
+            return new GearLegVisualState(Visible: true, Extension: 1.0f, ScaleY: 1.0f);
+        }
+
+        double g = SanitizeClamp(gearPosition, 0.0, 1.0);
+        return new GearLegVisualState(
+            Visible: g > 0.04,
+            Extension: (float)g,
+            ScaleY: (float)Math.Max(0.05, g));
     }
 
     private static double SanitizeClamp(double value, double min, double max) =>

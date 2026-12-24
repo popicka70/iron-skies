@@ -5,7 +5,7 @@
     "min": [
       -4.6491,
       -3.0142,
-      -1.22
+      -1.2211
     ],
     "max": [
       4.6491,
@@ -15,16 +15,21 @@
     "size": [
       9.2982,
       6.027,
-      2.8722
+      2.8733
     ]
   },
   "expected_span_m": 9.33,
   "expected_length_m": 6.03,
-  "triangles": 35838,
-  "objects": 53,
-  "meshes": 32,
+  "triangles": 43544,
+  "objects": 54,
+  "meshes": 33,
   "materials": [
+    "ArmourWindscreenTint",
     "CanopyFrameRLM66",
+    "PilotFlightSuit",
+    "PilotHarness",
+    "PilotLeather",
+    "PilotSkin",
     "airframe",
     "cockpit_dark",
     "glass",
@@ -43,6 +48,7 @@
     "AileronL",
     "AileronR",
     "Canopy",
+    "CanopyFrameLegacy",
     "CanopyHood",
     "CanopyHoodFrame",
     "CanopyHoodGlass",
