@@ -31,6 +31,17 @@ internal sealed partial class WeatherVisualController
         }
     }
 
+    private double ValleyFloorM(AircraftSimulator? sim, TerrainOrigin origin, Camera3D camera, double groundM)
+    {
+        if (sim is null && _renderOrigin is null)
+        {
+            return groundM;
+        }
+
+        Vec3 at = ObserverOnGrid(sim, origin, camera, 0.0);
+        return Math.Min(CloudFields.Floors.At(at.X, at.Y, out _), groundM);
+    }
+
     private Vec3 ObserverOnGrid(AircraftSimulator? sim, TerrainOrigin origin, Camera3D camera, double altitudeMslM)
     {
         Vector3 at = camera.GlobalPosition;

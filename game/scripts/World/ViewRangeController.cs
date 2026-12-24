@@ -172,7 +172,7 @@ public sealed class ViewRangeController
 
             if (capMsl is double effectiveCapMsl)
             {
-                hazeTopAglM = Math.Max(0.0, effectiveCapMsl - groundM);
+                hazeTopAglM = effectiveCapMsl - groundM; // below zero over a ridge above the haze
             }
 
             // Spec 0028: When climbing above the sub-cloud deck, restore clear free-air

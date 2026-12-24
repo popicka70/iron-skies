@@ -113,6 +113,7 @@ public sealed partial class CloudFieldModel
 
     private readonly CloudTypeCatalog _catalog;
     private readonly GridToGeodetic _toGeodetic;
+    private readonly ValleyFloorMap? _floors;
     private readonly ulong _seed;
     private readonly WeatherRegion[] _regions;
     private readonly SynopticSystem[] _systems;
@@ -133,13 +134,17 @@ public sealed partial class CloudFieldModel
     private readonly Tile[] _tiles = new Tile[TileCache];
     private Tile _lastTile;
 
-    public CloudFieldModel(WeatherPreset preset, CloudTypeCatalog catalog, ulong sessionSeed, GridToGeodetic toGeodetic)
+    /// <param name="floors">Ground on which fog lies; without it fog lies at the height of the sea.</param>
+    public CloudFieldModel(
+        WeatherPreset preset, CloudTypeCatalog catalog, ulong sessionSeed, GridToGeodetic toGeodetic,
+        ValleyFloorMap? floors = null)
     {
         ArgumentNullException.ThrowIfNull(preset);
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(toGeodetic);
         _catalog = catalog;
         _toGeodetic = toGeodetic;
+        _floors = floors;
         _seed = sessionSeed;
         _shearExponent = preset.ShearExponent;
         _gradientHeightM = preset.GradientHeightM;
@@ -315,6 +320,8 @@ public sealed partial class CloudFieldModel
             if (cover > MinCover)
             {
                 double inv = 1.0 / cover;
+                double lift = cover * FogLift(slot, in at, out _);
+                (bas, top) = (bas + lift, top + lift);
                 result[count++] = new CloudSurroundings(
                     slot, _patterns[pattern].Spec.Type, cover, bas * inv, top * inv, windE * inv, windN * inv,
                     ext * inv, _patterns[pattern].CellM);
@@ -513,7 +520,8 @@ public sealed partial class CloudFieldModel
         }
 
         double inv = 1.0 / cover;
-        if (high < (bas - baseVar) * inv || low > (top + baseVar + topVar) * inv + 20.0)
+        double lift = FogLift(slot, in at, out double drained);
+        if (high - lift < (bas - baseVar) * inv || low - lift > (top + baseVar + topVar) * inv + 20.0)
         {
             return false;
         }
@@ -533,7 +541,7 @@ public sealed partial class CloudFieldModel
                 / DeterministicMath.Sqrt(firstShare * firstShare + secondShare * secondShare);
         }
 
-        double inside = value - CloudPattern.Threshold(cover);
+        double inside = value - CloudPattern.Threshold(cover) - drained;
         if (inside <= leastInside)
         {
             return false;
@@ -548,13 +556,31 @@ public sealed partial class CloudFieldModel
             topNoise = DeterministicMath.Lerp(topNoise, VariationNoise(in b, in at, seed + 601UL), secondShare);
         }
 
-        double baseM = bas * inv + baseVar * inv * Unit(baseNoise);
+        double baseM = bas * inv + lift + baseVar * inv * Unit(baseNoise);
         double bumpM = topVar * inv * Unit(topNoise);
         shape = new LayerShape(
             a.Spec.Type, b.Spec.Type, secondShare, inside, DeterministicMath.Lerp(a.MinFill, b.MinFill, secondShare),
             DeterministicMath.Lerp(a.Reach, b.Reach, secondShare),
             baseM, baseM + (top - bas) * inv + bumpM, bumpM, ext * inv, rain * inv);
         return true;
+    }
+
+    /// <summary>Fog and the lowest scud: their heights count from the valley floor, all others from the sea.</summary>
+    public const int FogSlot = 0;
+
+    private const double DrainedSlope = 0.05; // from here on fog runs down to the valley (estimate)
+
+    private double FogLift(int slot, in Place at, out double drained)
+    {
+        drained = 0.0;
+        if (slot != FogSlot || _floors is null)
+        {
+            return 0.0;
+        }
+
+        double floorM = _floors.At(at.EastM, at.NorthM, out double slope);
+        drained = DeterministicMath.Max(0.0, slope / DrainedSlope - 1.0);
+        return floorM;
     }
 
     private static double VariationNoise(in Pattern p, in Place at, ulong seed)
@@ -636,6 +662,13 @@ public sealed partial class CloudFieldModel
                     tile.RainMmH[slot] = DeterministicMath.Max(tile.RainMmH[slot], layer.RainMmH);
                 }
             }
+        }
+
+        if (_floors is not null && tile.HighestM[FogSlot] > 0.0)
+        {
+            _floors.Range(ix * NodeM, iy * NodeM, NodeM, out double lowestM, out double highestM);
+            tile.LowestM[FogSlot] += lowestM;
+            tile.HighestM[FogSlot] += highestM;
         }
 
         CollectStorms(tile);

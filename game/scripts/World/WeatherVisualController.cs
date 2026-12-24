@@ -220,8 +220,14 @@ internal sealed partial class WeatherVisualController
 
         WeatherSample sample = WeatherPresetDiscovery.SampleAtObserver(
             preset, sim, ground, origin, simTimeSec, globe);
-        _latestSample = sample;
         double groundM = sample.AltitudeMslM - sample.AltitudeAglM;
+        if (preset.Regions.Count == 0 && sample.FogTopMslM is { } fogTopM)
+        {
+            // Haze fills the valley; it does not climb over the ridge below the aircraft (spec 0086).
+            sample = sample with { FogTopMslM = fogTopM - groundM + ValleyFloorM(sim, origin, camera, groundM) };
+        }
+
+        _latestSample = sample;
         NearSurface = preset.Varies
             ? preset.SampleAt(
                 sample.LatitudeDeg, sample.LongitudeDeg, groundM + WeatherPreset.ReferenceHeightM, simTimeSec, groundM)

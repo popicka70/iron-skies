@@ -42,7 +42,9 @@ public sealed class AtmosphereModel
     public const double TopM = 80_000.0;
     public const double GroundAlbedo = 0.14;
 
-    /// <summary>Haze thins by e in this height above its top, a soft inversion.</summary>
+    /// <summary>
+    /// Haze thins by e in this height above its top, a soft inversion; see also <see cref="WeatherVisibility.ShareAboveHaze"/>.
+    /// </summary>
     public const double HazeScaleHeightM = 1_000.0;
 
     /// <summary>-ln(0.05): at the reported visibility a dark object keeps 5 % contrast.</summary>
@@ -105,9 +107,7 @@ public sealed class AtmosphereModel
     {
         double h = DeterministicMath.Max(heightM, 0.0);
         rayleigh = DeterministicMath.Exp(-h / RayleighScaleM);
-        haze = h <= _medium.HazeTopM
-            ? 1.0
-            : DeterministicMath.Exp(-(h - _medium.HazeTopM) / HazeScaleHeightM);
+        haze = WeatherVisibility.ShareAboveHaze(_medium.SurfaceVisibilityKm, h - _medium.HazeTopM, HazeScaleHeightM);
         ozone = DeterministicMath.Max(0.0, 1.0 - DeterministicMath.Abs(h - 25_000.0) / 15_000.0);
     }
 

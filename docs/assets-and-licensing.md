@@ -25,6 +25,7 @@ it ships.
 | Copernicus DEM GLO-30 | free, Copernicus terms | "© DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021" (per product) | yes |
 | Copernicus DEM GLO-90 | free, Copernicus terms | "© DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021" (per product) | optional geodetic terrain and legacy generated height layers |
 | Copernicus DEM Water Body Mask (GLO-30/GLO-90) | free, Copernicus terms | "© DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021" | yes (`game/assets/water/polder-mask.json`) |
+| Copernicus DEM GLO-90 (`game/assets/weather/catalog/valley-floors.gz`, built by `tools/build_valley_floors.py`) | free, Copernicus terms | "© DLR e.V. 2010-2014 and © Airbus DS GmbH 2017-2021 provided under COPERNICUS by the European Union and ESA; all rights reserved" | yes: valley floors on a 2 km grid for fog (1.1 MB) |
 | Sentinel-2 L2A (Earth Search COGs) | free, Copernicus terms | "Contains modified Copernicus Sentinel data 2025" | yes |
 | Sentinel-2 Global Mosaic `S2MSI_L3__MCQ` (Source Cooperative mirror) | free, Copernicus terms | "Contains modified Copernicus Sentinel data 2017-2025" | yes |
 | SRTM 1″ | public domain (NASA/USGS) | none required | optional |
