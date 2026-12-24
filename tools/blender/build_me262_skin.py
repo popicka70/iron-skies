@@ -453,6 +453,16 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     canopy_frame_col = COL_RLM81 * 0.65 + COL_RLM82 * 0.35
     albedo = np.where((tag == 4)[:, :, None], canopy_frame_col, albedo)
 
+    # Landing gear bay doors (tag == 6): inner face RLM 02 Grau primer, outer face weathered belly RLM 76
+    # with subtle flank mottle so NoseGearDoor & main doors blend naturally into the mottled underside!
+    is_door = (tag == 6)
+    door_inner = is_door & ((X * Nx) < -0.15)
+    door_outer = is_door & ~door_inner
+    door_mottle = smoothstep(0.55, 0.75, m_81_a * 0.6 + m_82_a * 0.4) * 0.32
+    door_outer_col = COL_RLM76 * (0.90 - door_mottle[:, :, None] * 0.45) + COL_RLM81 * (door_mottle[:, :, None] * 0.45)
+    albedo = np.where(door_outer[:, :, None], door_outer_col, albedo)
+    albedo = np.where(door_inner[:, :, None], COL_RLM02 * (0.82 + 0.16 * n_mid[:, :, None]), albedo)
+
     # Wing chord helpers
     le_y, te_y = wing_le_te(absX)
     chord = np.maximum(0.15, le_y - te_y)
