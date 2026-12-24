@@ -778,7 +778,7 @@ public static partial class StructureNetwork
             : dir.Cross(Vector3.Up).Normalized();
         Vector3 up = side.Cross(dir).Normalized();
         Vector3 w = side * halfWidth, h = up * halfHeight;
-        Vector3[] corners = { w + h, -w + h, -w - h, w - h };
+        ReadOnlySpan<Vector3> corners = stackalloc Vector3[] { w + h, -w + h, -w - h, w - h };
         for (int k = 0; k < 4; k++)
         {
             Vector3 c0 = corners[k], c1 = corners[(k + 1) % 4];
