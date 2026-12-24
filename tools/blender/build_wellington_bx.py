@@ -87,6 +87,109 @@ def decimate(o: bpy.types.Object, ratio: float) -> None:
     set_smooth_shading(o)
 
 
+def weld_and_orient(o: bpy.types.Object, dist: float = 0.0025, remove_internal_x_ribs: bool = False) -> None:
+    """Weld split source vertices and orient face normals consistently outward before decimation."""
+    if o is None or o.type != "MESH" or len(o.data.polygons) == 0:
+        return
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    if remove_internal_x_ribs:
+        # Source wing/tailplane shells contain internal span-station bulkhead ribs at fixed |x|
+        # (|x| in {0.92, 2.15, 3.72, 7.70}) that create non-manifold T-junctions and culled patches.
+        rib_xs = (0.92, 2.15, 3.72, 7.701)
+        bm.normal_update()
+        drop_ribs = [
+            f for f in bm.faces
+            if abs(f.normal.x) > 0.94
+            and min(abs(abs(f.calc_center_median().x) - rx) for rx in rib_xs) < 0.04
+        ]
+        if drop_ribs:
+            bmesh.ops.delete(bm, geom=drop_ribs, context="FACES")
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=dist)
+    orphan = [v for v in bm.verts if not v.link_faces]
+    if orphan:
+        bmesh.ops.delete(bm, geom=orphan, context="VERTS")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+    set_smooth_shading(o)
+
+
+def build_closed_belly_panel(
+    fuse_env: bpy.types.Object,
+    col: bpy.types.Collection,
+    mat: bpy.types.Material,
+) -> bpy.types.Object:
+    """Build a closed, flush geodetic-textured bomb-bay belly skin sealing the 1.20 m x 8.74 m
+    open belly cutout (`y in [-2.42, +6.38]`) directly against the measured fuselage keel edges.
+
+    Subdivided cleanly (~0.25 m pitch, exact stations at y = -2.40, 1.50, 2.40, 5.10, 6.36)
+    so `AircraftVisual.BombBay.cs` cuts a crisp rectangular aperture when the doors open.
+    """
+    mw = fuse_env.matrix_world
+    pts = [mw @ v.co for v in fuse_env.data.vertices]
+
+    y_stations = sorted({
+        round(-2.44 + i * (6.40 - (-2.44)) / 36.0, 3) for i in range(37)
+    } | {-2.44, -2.40, -1.50, 0.00, 1.50, 2.40, 5.10, 6.36, 6.40})
+
+    def sample_keel_edge(y_s: float) -> tuple[float, float]:
+        band = [
+            p for p in pts
+            if abs(p.y - y_s) <= 0.30 and 0.45 <= abs(p.x) <= 0.78 and p.z < -1.48
+        ]
+        if not band:
+            return 0.60, -1.74
+        band.sort(key=lambda p: abs(p.x))
+        inner = band[:max(4, len(band) // 5)]
+        x_e = sum(abs(p.x) for p in inner) / len(inner)
+        z_e = min(p.z for p in inner)
+        return max(0.575, min(0.645, x_e + 0.012)), z_e + 0.003
+
+    u_cols = [-1.0, -0.75, -0.50, -0.25, 0.0, 0.25, 0.50, 0.75, 1.0]
+    n_u = len(u_cols)
+    verts: list[tuple[float, float, float]] = []
+    for y_s in y_stations:
+        x_e, z_e = sample_keel_edge(y_s)
+        # Taper crown gently to 0 at fore/aft splice stations so seam blends flush into fuselage
+        end_fade = min(1.0, max(0.0, (y_s - (-2.44)) / 0.45), max(0.0, (6.40 - y_s) / 0.45))
+        crown = 0.022 * end_fade
+        for u in u_cols:
+            verts.append((u * x_e, y_s, z_e - crown * (1.0 - u * u)))
+
+    faces: list[tuple[int, int, int, int]] = []
+    for iy in range(len(y_stations) - 1):
+        for iu in range(n_u - 1):
+            a = iy * n_u + iu
+            b = iy * n_u + iu + 1
+            c = (iy + 1) * n_u + iu + 1
+            d = (iy + 1) * n_u + iu
+            # Winding oriented strictly downward (-Z outward normal)
+            faces.append((a, d, c, b))
+
+    me = bpy.data.meshes.new("BellyBombBaySkin")
+    me.from_pydata(verts, [], faces)
+    me.update()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z > 0.0:
+            f.normal_flip()
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+    obj = bpy.data.objects.new("BellyBombBaySkin", me)
+    col.objects.link(obj)
+    obj.data.materials.append(mat)
+    set_smooth_shading(obj)
+    return obj
+
+
 def bisect_split(
     src: bpy.types.Object,
     name_pos: str,
@@ -118,6 +221,12 @@ def bisect_split(
         orphan_verts = [v for v in bm.verts if not v.link_faces]
         if orphan_verts:
             bmesh.ops.delete(bm, geom=orphan_verts, context="VERTS")
+        degen_faces = [f for f in bm.faces if f.calc_area() < 1e-6]
+        if degen_faces:
+            bmesh.ops.delete(bm, geom=degen_faces, context="FACES")
+            orphan_verts = [v for v in bm.verts if not v.link_faces]
+            if orphan_verts:
+                bmesh.ops.delete(bm, geom=orphan_verts, context="VERTS")
         bm.transform(mwi)
         bm.to_mesh(dup.data)
         bm.free()
@@ -341,9 +450,10 @@ def rebuild_vertical_rudder(
             a, b = i * k + j, i * k + j + 1
             c_, d = (i + 1) * k + j + 1, (i + 1) * k + j
             c_faces.append((a, b, c_, d))
-    # Cap bottom of sternpost cove at z_bot
+    # Cap bottom of sternpost cove at z_bot strictly FORWARD of the raked rudder hinge
+    # so Fin never overlaps Rudder aft of axis_y(z_bot) + gap!
     y_s0 = axis_y(z_bot) + max_r + gap
-    y_t0 = trailing_y(z_bot + 0.01, axis_y(z_bot))
+    y_t0 = axis_y(z_bot) + gap
     stbd_b, port_b = [], []
     for u in cosine_u(n_chord):
         y = y_s0 + u * (y_t0 - y_s0)
@@ -450,20 +560,50 @@ def main() -> None:
         "FuseEnv", col_env,
     )
 
-    # Decimate heavy source meshes to hit crisp ~44k tris total LOD0
-    decimate(by_name["Object_17"], 0.17)  # wing top
-    decimate(by_name["Object_18"], 0.17)  # wing bottom
-    decimate(f9_body, 0.17)               # fuse side + fin
-    decimate(f8_body, 0.25)               # fuse top
-    decimate(f10_body, 0.25)              # fuse bottom
-    decimate(by_name["Object_13"], 0.24)  # nac top
-    decimate(by_name["Object_14"], 0.18)  # nac side
-    decimate(by_name["Object_15"], 0.24)  # nac bottom
-    decimate(by_name["Object_24"], 0.26)  # cowl rings
-    decimate(by_name["Object_6"], 0.28)   # glazing
-
-    # 1. Fuselage + Fin + Raked Rudder (exact plane bisection — ZERO centroid sawtooth!)
+    # 1. Fuselage: join & weld split top/side/bottom shells BEFORE decimating so chines stay watertight,
+    #    then splice the closed flush bomb-bay belly skin before bisecting Front/Center/Rear/Fin!
     fuse_all = join_objects([f8_body, f9_body, f10_body], "FuseAll", col_ext)
+    weld_and_orient(fuse_all, dist=0.0025)
+    decimate(fuse_all, 0.20)
+    belly_skin = build_closed_belly_panel(fuse_env, col_ext, mats["airframe"])
+    fuse_all = join_objects([fuse_all, belly_skin], "FuseAll", col_ext)
+    # Strip internal horizontal fin-base floor sheet (z ~ 0.72..0.78 inside fin root) and
+    # orient every fuselage/fin face strictly outward (fixes fin top cap & turret rim flips).
+    bm_fo = bmesh.new()
+    bm_fo.from_mesh(fuse_all.data)
+    bm_fo.normal_update()
+    fin_floor = [
+        f for f in bm_fo.faces
+        if abs(f.calc_center_median().x) < 0.17
+        and f.calc_center_median().y < -5.80
+        and 0.70 < f.calc_center_median().z < 0.80
+        and abs(f.normal.z) > 0.88
+    ]
+    if fin_floor:
+        bmesh.ops.delete(bm_fo, geom=fin_floor, context="FACES")
+        orphan_fo = [v for v in bm_fo.verts if not v.link_faces]
+        if orphan_fo:
+            bmesh.ops.delete(bm_fo, geom=orphan_fo, context="VERTS")
+    bm_fo.normal_update()
+    for f in bm_fo.faces:
+        c = f.calc_center_median()
+        if c.z > 3.70 and c.y < -5.20 and abs(f.normal.z) > 0.5:
+            # Flat top cap of vertical fin must point strictly upward (+Z)
+            if f.normal.z < 0.0:
+                f.normal_flip()
+        elif c.z > 0.70 and c.y < -5.20:
+            # Tall vertical fin walls: outward is +/-X
+            if abs(c.x) > 0.01 and f.normal.x * c.x < 0.0:
+                f.normal_flip()
+        else:
+            radial = Vector((c.x, 0.0, c.z + 0.45))
+            if radial.length > 0.05 and f.normal.dot(radial) < -0.15:
+                f.normal_flip()
+    bm_fo.normal_update()
+    bm_fo.to_mesh(fuse_all.data)
+    bm_fo.free()
+    fuse_all.data.update()
+
     f_front, fuse_mid_aft = bisect_split(
         fuse_all, "FuselageFront", "FuseMidAft", (0.0, 5.10, 0.0), (0.0, 1.0, 0.0), col_ext, keep_normals_from=fuse_env
     )
@@ -491,8 +631,10 @@ def main() -> None:
     )
     fin_obj = join_objects([fin_obj, fin_cove], "Fin", col_ext)
 
-    # 2. Wing + Tailplane split with exact plane bisection & `hinged_surface.rebuild_trailing_surface`!
+    # 2. Wing + Tailplane: join & weld upper/lower skins (stripping internal rib sheets) BEFORE decimation!
     wt_all = join_objects([by_name["Object_17"], by_name["Object_18"]], "WingTailAll", col_ext)
+    weld_and_orient(wt_all, dist=0.0025, remove_internal_x_ribs=True)
+    decimate(wt_all, 0.19)
     wing_main, stab = bisect_split(
         wt_all, "WingMain", "Tailplane", (0.0, -3.50, 0.0), (0.0, 1.0, 0.0), col_ext
     )
@@ -552,16 +694,54 @@ def main() -> None:
         bpy.data.objects.remove(o, do_unlink=True)
     bpy.data.collections.remove(col_env)
 
+    # Tuck control-surface coves (built from undecimated envelopes) cleanly inside the
+    # decimated host wing/tailplane skins so downward-facing cove ceilings never poke above upper skin.
+    def tuck_cove_inside_skin(cove: bpy.types.Object, host: bpy.types.Object, inset: float = 0.010) -> None:
+        if cove is None or host is None or len(cove.data.vertices) == 0:
+            return
+        hv = [host.matrix_world @ v.co for v in host.data.vertices]
+        hp = [list(p.vertices) for p in host.data.polygons]
+        hbvh = BVHTree.FromPolygons(hv, hp)
+        mw_c = cove.matrix_world
+        mwi_c = mw_c.inverted()
+        for v in cove.data.vertices:
+            wp = mw_c @ v.co
+            hi = lo = None
+            for dy_probe in (0.0, 0.035, 0.08):
+                hi = hbvh.ray_cast(Vector((wp.x, wp.y + dy_probe, wp.z + 2.0)), Vector((0.0, 0.0, -1.0)), 4.0)[0]
+                lo = hbvh.ray_cast(Vector((wp.x, wp.y + dy_probe, wp.z - 2.0)), Vector((0.0, 0.0, 1.0)), 4.0)[0]
+                if hi is not None and lo is not None:
+                    break
+            if hi is not None and lo is not None and hi.z > lo.z + 2.0 * inset:
+                new_z = max(lo.z + inset, min(hi.z - inset, wp.z))
+                if new_z != wp.z:
+                    wp.z = new_z
+                    v.co = mwi_c @ wp
+        cove.data.update()
+
+    tuck_cove_inside_skin(surf_ail_l.cove, wing_l, inset=0.014)
+    tuck_cove_inside_skin(surf_ail_r.cove, wing_r, inset=0.014)
+    for fc in flp_coves_l:
+        tuck_cove_inside_skin(fc, wing_l, inset=0.010)
+    for fc in flp_coves_r:
+        tuck_cove_inside_skin(fc, wing_r, inset=0.010)
+    tuck_cove_inside_skin(surf_el_l.cove, stab_l, inset=0.008)
+    tuck_cove_inside_skin(surf_el_r.cove, stab_r, inset=0.008)
+
     # Merge coves into their static hosts BEFORE tagging/joining
     wing_main = join_objects([wing_l, wing_r, surf_ail_l.cove, surf_ail_r.cove, *flp_coves_l, *flp_coves_r], "WingMain", col_ext)
     stab = join_objects([stab_l, stab_r, surf_el_l.cove, surf_el_r.cove], "Tailplane", col_ext)
 
-    # 3. Nacelles & Bristol Hercules Cowlings — tagged `part_tag = 5` (SMOOTH SHEET METAL, NO geodetic weave!)
+    # 3. Nacelles & Bristol Hercules Cowlings — weld top/side/bottom BEFORE decimation,
+    #    tagged `part_tag = 5` (SMOOTH SHEET METAL, NO geodetic weave!)
     nacelles = join_objects(
         [by_name["Object_13"], by_name["Object_14"], by_name["Object_15"],
          by_name["Object_12"], by_name["Object_24"], f8_nac, f9_nac, f10_nac],
         "Nacelles", col_ext,
     )
+    weld_and_orient(nacelles, dist=0.0025)
+    decimate(nacelles, 0.24)
+    decimate(by_name["Object_6"], 0.28)   # glazing
 
     # Tag part_tag BEFORE joining nacelles into ExteriorStatic so vertex attributes survive join!
     set_tag_attribute(wing_main, 1)
@@ -637,8 +817,19 @@ def main() -> None:
             (prop_l_parts if c.x < 0 else prop_r_parts).append(o)
             continue
 
-        # Skip static open bomb bay doors baked into reference display mesh
-        if abs(c.x) < 0.90 and -1.45 < c.y < 4.50 and mn.z < -1.50:
+        # Skip ALL static open bomb bay doors & bay sidewalls baked into reference display mesh
+        # across the full 8.74 m bomb bay (y in [-2.50, +6.45], eliminating hanging fore/aft doors!).
+        if abs(c.x) < 0.90 and -2.50 < c.y < 6.45 and mn.z < -1.38:
+            bpy.data.objects.remove(o, do_unlink=True)
+            continue
+
+        # Skip source museum cutaway/inspection patch plastered across the fin/rudder root seam
+        if abs(c.x) < 0.22 and -7.80 < c.y < -7.00 and 0.85 < c.z < 1.65:
+            bpy.data.objects.remove(o, do_unlink=True)
+            continue
+
+        # Skip source museum circular ribbed waist cutaway hatch smudging rear 'Y' squadron code
+        if 0.65 < abs(c.x) < 0.90 and -3.95 < c.y < -2.90 and -0.65 < c.z < 0.35:
             bpy.data.objects.remove(o, do_unlink=True)
             continue
 
@@ -824,7 +1015,32 @@ def main() -> None:
     if tw_hub_mesh:
         repivot_and_parent(tw_hub_mesh, tw_piv, twh)
 
-    # 10. Cockpit & contract stubs (placed cleanly inside cockpit well)
+    # 10. Opaque interior turret drums & aft flight-deck bulkhead (strictly outside cockpit intrusion_box)
+    #     so transparent turret/canopy glazing never shows hollow interior skin backfaces.
+    tb_bm = bmesh.new()
+    for center, scale in (
+        ((0.0, 5.05, 0.05), (1.12, 0.06, 0.90)),     # Aft cockpit bulkhead (15 cm aft of intrusion_box y=5.20)
+        ((0.0, 7.45, -0.32), (0.82, 0.06, 0.80)),    # Frazer-Nash FN.5 nose turret aft bulkhead
+        ((0.0, -8.48, -0.15), (0.68, 0.42, 0.92)),   # Frazer-Nash FN.20 tail turret interior drum
+    ):
+        ret = bmesh.ops.create_cube(tb_bm, size=1.0)
+        bmesh.ops.scale(tb_bm, vec=scale, verts=ret["verts"])
+        bmesh.ops.translate(tb_bm, vec=center, verts=ret["verts"])
+    bmesh.ops.recalc_face_normals(tb_bm, faces=tb_bm.faces)
+    tb_me = bpy.data.meshes.new("TurretBulkheads")
+    tb_bm.to_mesh(tb_me)
+    tb_bm.free()
+    uv_layer = tb_me.uv_layers.new(name="UVMap")
+    for poly in tb_me.polygons:
+        for li in poly.loop_indices:
+            co = tb_me.vertices[tb_me.loops[li].vertex_index].co
+            uv_layer.data[li].uv = (co.x * 0.5 + 0.5, co.z * 0.5 + 0.5)
+    tb_me.update()
+    tb_obj = bpy.data.objects.new("TurretBulkheads", tb_me)
+    col_ext.objects.link(tb_obj)
+    apply_material(tb_obj, mats["cockpit_dark"])
+
+    # 11. Cockpit & contract stubs (placed cleanly inside cockpit well)
     empty_node("CockpitInterior", (0.0, 5.92, 0.45), col_cock)
     empty_node("CockpitStatic", (0.0, 5.92, 0.45), col_cock)
     empty_node("DamageSmokeAnchor", (0.0, 2.0, 0.1), col_ext)
