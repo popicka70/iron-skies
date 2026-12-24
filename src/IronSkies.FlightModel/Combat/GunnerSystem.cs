@@ -70,7 +70,7 @@ public sealed partial class GunnerSystem
     /// </summary>
     private const double ComputingSightLeadFactor = 0.25;
 
-    private sealed class MountState
+    private sealed partial class MountState
     {
         public required GunMountDefinition Def;
         public BeltDefinition? Belt;
@@ -121,7 +121,7 @@ public sealed partial class GunnerSystem
         public bool ManualBlockedByOcclusion;
     }
 
-    private sealed class ProjectileSlot
+    private sealed partial class ProjectileSlot
     {
         public bool Active;
         public int Id;
@@ -204,6 +204,7 @@ public sealed partial class GunnerSystem
             m.PhaseEl1 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
             m.PhaseEl2 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
             m.PhaseEl3 = m.Random.NextDouble() * 2.0 * DeterministicMath.Pi;
+            InitMountBallistics(m);
             _mounts[i] = m;
         }
 
@@ -420,20 +421,12 @@ public sealed partial class GunnerSystem
 
     public void Step(
         Quat orientation, Vec3 position, Vec3 velocity,
-        IGroundSurface ground, double dt, ICombatFrame? frame = null)
-    {
-        _hitCount = 0;
-        for (int i = 0; i < _mounts.Length; i++)
-        {
-            StepMount(i, _mounts[i], orientation, position, velocity, dt, frame);
-        }
-
-        StepProjectiles(ground, dt, frame);
-    }
+        IGroundSurface ground, double dt, ICombatFrame? frame = null) =>
+        Step(orientation, position, velocity, ground, dt, frame, Vec3.Zero);
 
     private void StepMount(
         int mountIndex, MountState m, Quat orientation, Vec3 position, Vec3 velocity, double dt,
-        ICombatFrame? frame)
+        ICombatFrame? frame, Vec3 windVelocityEnu)
     {
         if (m.Crew == GunnerState.Killed)
         {
@@ -484,10 +477,15 @@ public sealed partial class GunnerSystem
 
         // Muzzle (pivot) world position; the small lateral gun offset is applied per shot.
         Vec3 pivotWorld = position + orientation.Rotate(m.Def.PivotBody);
+        double leadAltitudeM = frame is null ? pivotWorld.Z : _sightOrigin.Z;
         Vec3 leadWorld = ComputeLead(
             pivotWorld, velocity, frame?.ToLocalPoint(target.Position) ?? target.Position,
             frame?.ToLocalVector(target.Velocity) ?? target.Velocity,
-            m.Def.Gun.MuzzleVelocityMs, out _);
+            m.Def.Gun.MuzzleVelocityMs,
+            m.MeanDragFactor,
+            leadAltitudeM,
+            windVelocityEnu,
+            out _);
         Vec3 bodyDir = orientation.InverseRotate(leadWorld);
         double desiredAz = RadiansToDeg(DeterministicMath.Atan2(bodyDir.Y, bodyDir.X));
         double desiredEl = RadiansToDeg(DeterministicMath.Atan2(
@@ -726,53 +724,10 @@ public sealed partial class GunnerSystem
                 slot.BlastRadiusM = m.Explosive ? (m.CaliberMm >= 30.0 ? 2.2 : 1.0) : 0.0;
                 slot.Incendiary = m.Explosive;
             }
+            AssignSlotBallistics(slot, m, round);
             slot.BurstId = burstId;
             _activeCount++;
             return;
-        }
-    }
-
-    private void StepProjectiles(IGroundSurface ground, double dt, ICombatFrame? frame)
-    {
-        for (int i = 0; i < MaxProjectiles; i++)
-        {
-            ProjectileSlot p = _pool[i];
-            if (!p.Active)
-            {
-                continue;
-            }
-
-            p.Age += dt;
-            if (p.Age > ProjectileLifetimeSeconds)
-            {
-                p.Active = false;
-                _activeCount--;
-                continue;
-            }
-
-            Vec3 previous = p.Position;
-            p.Velocity = frame is null
-                ? new Vec3(p.Velocity.X, p.Velocity.Y, p.Velocity.Z - Isa.Gravity * dt)
-                : p.Velocity + frame.Acceleration(previous, p.Velocity, out _) * dt;
-            p.Position += p.Velocity * dt;
-
-            if (frame is null ? p.Position.Z <= ground.HeightAt(p.Position.X, p.Position.Y)
-                : frame.TryGroundContact(p.Position, out _))
-            {
-                p.Active = false;
-                _activeCount--;
-                continue;
-            }
-
-            // Projectiles once fired never discriminate friend or foe.
-            bool hit = TryHitTargetList(_targets, p, previous)
-                || TryHitTargetList(_friendlyTargets, p, previous);
-
-            if (hit)
-            {
-                p.Active = false;
-                _activeCount--;
-            }
         }
     }
 
@@ -810,6 +765,7 @@ public sealed partial class GunnerSystem
                     ? 0.0
                     : target.MaxHealth * airframe.DerivedHealthFraction();
                 WeaponSystem.SyncTargetAggregatesFromAirframe(target, airframe);
+                RecordImpact(impactWorld, p.Velocity, p, ProjectileImpactKind.Target);
                 RecordHit(p.Id, p.MountIndex);
                 return true;
             }
@@ -827,6 +783,7 @@ public sealed partial class GunnerSystem
 
                 Vec3 impact = FirstSphereEntry(previous, p.Position, target.Position, radius);
                 WeaponSystem.ApplyZoneDamage(target, impact, p.Damage);
+                RecordImpact(impact, p.Velocity, p, ProjectileImpactKind.Target);
                 RecordHit(p.Id, p.MountIndex);
                 return true;
             }

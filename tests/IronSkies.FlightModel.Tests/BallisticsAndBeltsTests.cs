@@ -16,31 +16,55 @@ public sealed class BallisticsAndBeltsTests
     public void AmmunitionCatalogue_LoadsAllCartridgesAndBelts()
     {
         AmmunitionCatalogue catalogue = LoadCatalogue();
-        Assert.Equal(28, catalogue.AmmunitionCount);
-        Assert.Equal(12, catalogue.BeltCount);
+        Assert.Equal(35, catalogue.AmmunitionCount);
+        Assert.Equal(14, catalogue.BeltCount);
 
         Assert.True(catalogue.TryGetBelt("raf-hispano-1944", out BeltDefinition hispano));
         Assert.Equal(4, hispano.Rounds.Length);
         Assert.Equal(TracerColorKind.YellowWhite, hispano.Rounds[3].TracerColor);
 
+        Assert.True(catalogue.TryGetBelt("usaaf-20mm-anm2", out BeltDefinition anm2));
+        Assert.Equal(4, anm2.Rounds.Length);
+        Assert.Equal(TracerColorKind.Red, anm2.Rounds[3].TracerColor);
+
         Assert.True(catalogue.TryGetBelt("lw-mg151-mgeschoss", out BeltDefinition mg151));
         Assert.Equal(AmmunitionKind.Minengeschoss, mg151.Rounds[0].Kind);
+        Assert.Equal(TracerColorKind.Green, mg151.Rounds[2].TracerColor);
         Assert.True(mg151.Rounds[2].SelfDestructSeconds > 2.0);
 
         Assert.True(catalogue.TryGetBelt("lw-mg151-night-glimmspur", out BeltDefinition glimm));
         Assert.Equal(TracerColorKind.DimGlimmspur, glimm.Rounds[2].TracerColor);
+        Assert.Equal(0.120, glimm.Rounds[2].TracerIgnitionDelaySeconds, 6);
+
+        Assert.True(catalogue.TryGetBelt("lw-mk108-night-glimmspur", out BeltDefinition mk108Night));
+        Assert.Equal(3, mk108Night.Rounds.Length);
+        Assert.Equal(TracerColorKind.DimGlimmspur, mk108Night.Rounds[2].TracerColor);
+        Assert.Equal(0.160, mk108Night.Rounds[2].TracerIgnitionDelaySeconds, 6);
 
         Assert.True(catalogue.TryGetBelt("lw-mg17-fighter", out BeltDefinition mg17));
         Assert.Equal(4, mg17.Rounds.Length);
+        Assert.Equal(TracerColorKind.YellowWhite, mg17.Rounds[3].TracerColor);
+
+        Assert.True(catalogue.TryGetBelt("lw-mg131-mix", out BeltDefinition mg131));
+        Assert.Equal(3, mg131.Rounds.Length);
+        Assert.Equal(1, mg131.Rounds.Count(r => r.TracerColor != TracerColorKind.None));
 
         Assert.True(catalogue.TryGetBelt("lw-mg151-15", out BeltDefinition mg15115));
         Assert.Equal(3, mg15115.Rounds.Length);
         Assert.Equal(15.0, mg15115.Rounds[0].CaliberMm);
+        Assert.Equal(1, mg15115.Rounds.Count(r => r.TracerColor != TracerColorKind.None));
 
         Assert.True(catalogue.TryGetBelt("lw-mk103-heavy", out BeltDefinition mk103));
         Assert.Equal(3, mk103.Rounds.Length);
         Assert.Equal(AmmunitionKind.Minengeschoss, mk103.Rounds[0].Kind);
         Assert.Equal(70.0, mk103.Rounds[2].PenetrationMmRha);
+
+        Assert.True(catalogue.TryGetAmmunition("50-m23-i", out AmmunitionDefinition m23));
+        Assert.Equal(AmmunitionKind.Incendiary, m23.Kind);
+        Assert.True(catalogue.TryGetAmmunition("303-de-wilde", out AmmunitionDefinition deWilde));
+        Assert.Equal(AmmunitionKind.Incendiary, deWilde.Kind);
+        Assert.True(catalogue.TryGetAmmunition("50-m21-headlight", out AmmunitionDefinition m21));
+        Assert.Equal(TracerColorKind.RedHeadlight, m21.TracerColor);
 
         Assert.True(catalogue.TryGetAmmunition("762-shkas-ball", out AmmunitionDefinition shkasBall));
         Assert.Equal(7.62, shkasBall.CaliberMm);

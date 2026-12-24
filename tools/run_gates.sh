@@ -592,9 +592,9 @@ gate_gunner() {
   run_timed "$log" 1200 godot --headless --path game scenes/Main.tscn \
     -- --gunner-test || rc=$?
   key="$(last_match "$log" 'rounds=[0-9]+ hits=[0-9]+')"
-  # Golden updated from 1283/4 for Spec 0091 (aligned B-17G turret pivots, barrel-tip spawns,
-  # and fixed radio mount aft-only arc [120, 240] instead of firing forward through the cockpit).
-  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=1230 hits=1([^0-9]|$)' "$log" \
+  # Golden updated for combined Spec 0091 + Spec 0092 (aligned B-17G turret pivots, barrel-tip spawns,
+  # aft-only radio arc [120, 240], and GunnerSystem ISA quadratic drag + drag-aware ComputeLead).
+  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=1248 hits=2([^0-9]|$)' "$log" \
     && grep -q 'deterministic' "$log"; then
     finish PASS "${key:-ok} deterministic"
   else

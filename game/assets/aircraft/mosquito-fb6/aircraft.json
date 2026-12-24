@@ -180,6 +180,7 @@
   "groundEffectStrength": 0.23,
   "propwashLiftFactor": 0.12,
   "structuralHealth": 4150,
+  "convergenceDistanceM": 300.0,
   "takeoff": {
     "rotateSpeedMs": 51,
     "takeoffPitchDeg": 10,

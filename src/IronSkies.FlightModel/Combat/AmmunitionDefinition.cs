@@ -13,9 +13,10 @@ public enum AmmunitionKind : byte
     HighExplosiveIncendiary = 4,
     Minengeschoss = 5,
     SemiArmorPiercingIncendiary = 6,
+    Incendiary = 7,
 }
 
-/// <summary>Historical pyrotechnic tracer appearance (ADR-0021).</summary>
+/// <summary>Historical pyrotechnic tracer appearance (ADR-0021 / ADR-0045).</summary>
 public enum TracerColorKind : byte
 {
     None = 0,
@@ -25,6 +26,8 @@ public enum TracerColorKind : byte
     Green = 4,
     White = 5,
     DimGlimmspur = 6,
+    RedHeadlight = 7,
+    DimRed = 8,
 }
 
 /// <summary>Trigger grouping for primary vs secondary fixed aircraft armament (ADR-0019).</summary>
@@ -200,6 +203,7 @@ public static class AmmunitionLoader
             "hei" => AmmunitionKind.HighExplosiveIncendiary,
             "minengeschoss" => AmmunitionKind.Minengeschoss,
             "sapi" => AmmunitionKind.SemiArmorPiercingIncendiary,
+            "i" or "incendiary" => AmmunitionKind.Incendiary,
             _ => throw new InvalidDataException($"Unknown ammunition kind '{kind}'."),
         };
 
@@ -213,6 +217,8 @@ public static class AmmunitionLoader
             "green" => TracerColorKind.Green,
             "white" => TracerColorKind.White,
             "dim_glimmspur" => TracerColorKind.DimGlimmspur,
+            "red_headlight" => TracerColorKind.RedHeadlight,
+            "dim_red" => TracerColorKind.DimRed,
             _ => throw new InvalidDataException($"Unknown tracer color '{color}'."),
         };
 }

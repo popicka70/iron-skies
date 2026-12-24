@@ -207,7 +207,8 @@ public partial class Main : Node3D
             _definition, initial, _globeFlight ?? _ground,
             obstacles: SimBridge.ObstaclesFor(_obstacles, _globeFlight),
             loadout: _globeFlight is null && _replayData.Start is null ? null : _loadout,
-            storeCatalogue: StoreCatalog.Catalogue);
+            storeCatalogue: StoreCatalog.Catalogue,
+            ammoCatalogue: AmmoCatalog.Catalogue);
         if (_replayData.Start is { } start)
         {
             _sim.State.MassKg = _replayData.InitialState.MassKg;

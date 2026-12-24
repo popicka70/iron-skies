@@ -98,9 +98,10 @@ public static class BallisticHitResolver
             penBudgetMm = DeterministicMath.Max(0.0, penBudgetMm - effectiveArmor);
             double kineticDamage = (projectile.Damage * caliberKineticMult * keFactor)
                 / DeterministicMath.Max(15.0, vol.StructuralHp);
+            bool directIncendiary = projectile.Incendiary || projectile.Kind == AmmunitionKind.Incendiary;
             ApplyDirectVolumeDamage(
                 vol, kineticDamage, caliberMm, isExplosiveHit: false,
-                effectScale: 1.0, projectile.Incendiary, state, ref rng);
+                effectScale: 1.0, directIncendiary, state, ref rng);
             if (penBudgetMm <= 0.1)
             {
                 break;
@@ -123,7 +124,7 @@ public static class BallisticHitResolver
                     + projectile.Damage * (caliberMm >= 28.0 ? 0.50 : 0.35) * keFactor
                 : projectile.Damage * caliberKineticMult;
             bool blastIncendiary = projectile.Incendiary
-                || projectile.Kind == AmmunitionKind.HighExplosiveIncendiary;
+                || projectile.Kind is AmmunitionKind.HighExplosiveIncendiary or AmmunitionKind.Incendiary;
 
             for (int i = 0; i < layout.Volumes.Length; i++)
             {

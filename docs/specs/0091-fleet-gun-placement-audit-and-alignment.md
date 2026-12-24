@@ -1,6 +1,6 @@
 # 0091 — Fleet Gun & Turret Placement Audit, Kinematics Alignment and CI Gate
 
-**Status:** done (pending merge)
+**Status:** done
 **Updated:** 2026-12-24
 **Area:** aircraft data, combat, rendering, tools
 

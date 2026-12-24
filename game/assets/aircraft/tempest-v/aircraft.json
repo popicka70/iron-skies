@@ -289,6 +289,7 @@
     }
   ],
   "structuralHealth": 1200.0,
+  "convergenceDistanceM": 300.0,
   "rotation": "ccw",
   "propellerDiameterM": 4.27,
   "propellerInertiaKgM2": 53.0,

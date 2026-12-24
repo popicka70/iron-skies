@@ -140,7 +140,7 @@
       "rpm": 750,
       "ammo": 200,
       "damage": 7.0,
-      "dispersion": 0.010,
+      "dispersion": 0.003,
       "projectileMassKg": 0.057,
       "recoilGasFactor": 1.38,
       "muzzle": [3.586, 0, -0.06],
@@ -153,7 +153,7 @@
       "rpm": 1200,
       "ammo": 500,
       "damage": 2.5,
-      "dispersion": 0.014,
+      "dispersion": 0.0035,
       "projectileMassKg": 0.0115,
       "recoilGasFactor": 1.35,
       "muzzle": [2.22, -0.1, -0.52],
@@ -166,7 +166,7 @@
       "rpm": 1200,
       "ammo": 500,
       "damage": 2.5,
-      "dispersion": 0.014,
+      "dispersion": 0.0035,
       "projectileMassKg": 0.0115,
       "recoilGasFactor": 1.35,
       "muzzle": [2.22, 0.1, -0.52],
@@ -175,6 +175,7 @@
     }
   ],
   "structuralHealth": 950.0,
+  "convergenceDistanceM": 300.0,
   "takeoff": {
     "rotateSpeedMs": 48.0,
     "takeoffPitchDeg": 10.0

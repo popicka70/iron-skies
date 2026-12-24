@@ -312,9 +312,17 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [3.564, -0.22, 0.14],
-      "chute": [2.7, -0.24, 0.765],
-      "beltId": "usaaf-50-late"
+      "muzzle": [
+        3.564,
+        -0.22,
+        0.14
+      ],
+      "beltId": "usaaf-50-late",
+      "chute": [
+        2.7,
+        -0.24,
+        0.765
+      ]
     },
     {
       "name": "M2 .50 (R upper)",
@@ -325,9 +333,17 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [3.484, 0.22, 0.14],
-      "chute": [2.7, 0.24, 0.765],
-      "beltId": "usaaf-50-late"
+      "muzzle": [
+        3.484,
+        0.22,
+        0.14
+      ],
+      "beltId": "usaaf-50-late",
+      "chute": [
+        2.7,
+        0.24,
+        0.765
+      ]
     },
     {
       "name": "M2 .50 (L lower)",
@@ -338,9 +354,17 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [3.444, -0.22, 0.34],
-      "chute": [2.7, -0.24, 0.765],
-      "beltId": "usaaf-50-late"
+      "muzzle": [
+        3.444,
+        -0.22,
+        0.34
+      ],
+      "beltId": "usaaf-50-late",
+      "chute": [
+        2.7,
+        -0.24,
+        0.765
+      ]
     },
     {
       "name": "M2 .50 (R lower)",
@@ -351,9 +375,17 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [3.524, 0.22, 0.34],
-      "chute": [2.7, 0.24, 0.765],
-      "beltId": "usaaf-50-late"
+      "muzzle": [
+        3.524,
+        0.22,
+        0.34
+      ],
+      "beltId": "usaaf-50-late",
+      "chute": [
+        2.7,
+        0.24,
+        0.765
+      ]
     },
     {
       "name": "Hispano M2 20 mm",
@@ -364,12 +396,21 @@
       "dispersion": 0.004,
       "projectileMassKg": 0.13,
       "recoilGasFactor": 1.37,
-      "muzzle": [3.755, 0, 0.245],
-      "chute": [2.7, 0, 0.765],
-      "beltId": "raf-hispano-1944"
+      "muzzle": [
+        3.755,
+        0,
+        0.245
+      ],
+      "beltId": "usaaf-20mm-anm2",
+      "chute": [
+        2.7,
+        0,
+        0.765
+      ]
     }
   ],
   "structuralHealth": 2800.0,
+  "convergenceDistanceM": 350.0,
   "propellerGearRatio": 0.5,
   "pFactorStrength": 0.45,
   "fixedElevatorTabBias": 0.00075,

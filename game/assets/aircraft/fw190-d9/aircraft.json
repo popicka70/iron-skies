@@ -180,6 +180,7 @@
     ]
   ],
   "structuralHealth": 1100.0,
+  "convergenceDistanceM": 300.0,
   "weapons": [
     {
       "name": "MG 131 (left cowl, synchronised)",
@@ -187,7 +188,7 @@
       "rpm": 850,
       "ammo": 475,
       "damage": 3,
-      "dispersion": 0.015,
+      "dispersion": 0.004,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
       "muzzle": [3.972, -0.17, -0.22],
@@ -200,7 +201,7 @@
       "rpm": 850,
       "ammo": 475,
       "damage": 3,
-      "dispersion": 0.015,
+      "dispersion": 0.004,
       "projectileMassKg": 0.036,
       "recoilGasFactor": 1.37,
       "muzzle": [3.972, 0.17, -0.22],
@@ -213,7 +214,7 @@
       "rpm": 600,
       "ammo": 250,
       "damage": 10,
-      "dispersion": 0.01,
+      "dispersion": 0.0035,
       "projectileMassKg": 0.092,
       "recoilGasFactor": 1.41,
       "muzzle": [1.962, -1.08, 0.261],
@@ -226,7 +227,7 @@
       "rpm": 600,
       "ammo": 250,
       "damage": 10,
-      "dispersion": 0.01,
+      "dispersion": 0.0035,
       "projectileMassKg": 0.092,
       "recoilGasFactor": 1.41,
       "muzzle": [1.962, 1.08, 0.261],
