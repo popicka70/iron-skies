@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -22,6 +23,8 @@ CAPTURE = ROOT / "tools" / "capture_showcase_clip.sh"
 FONT = ROOT / "game" / "assets" / "fonts" / "BlackOpsOne-Regular.ttf"
 OVERRIDE = ROOT / "game" / "override.cfg"
 FADE_SEC = 0.8
+ENCODE = ["-c:v", "libsvtav1", "-preset", "6", "-crf", "22", "-pix_fmt", "yuv420p",
+          "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart"]
 
 
 @dataclass(frozen=True)
@@ -40,17 +43,19 @@ class Clip:
     camera: str        # flags of the camera
     seconds: int = 14
     extra: str = ""
+    speed: int = 1     # recorded this many times longer and then played faster
+    on_ground: bool = False
 
 
 CLIPS = [
     Clip("rainbow", "Rainbow in a passing shower", "showers", 5, "04-15", 12.0, 51.2, 0.25, 280, 0,
          "spitfire-mk9", "--camera chase --chase-yaw 0 --chase-pitch 6 --chase-distance 14 --chase-sway 10,2,14"),
-    Clip("canopy-rain", "Through the shower: rain runs back over the glass", "showers", 5, "04-15", 12.0,
-         51.213, 0.25, 300, 0, "spitfire-mk9", "--camera cockpit --cockpit-fov 70 --cockpit-look-keyframes "
-         "0:0:0,6:0:0,8.5:-38:0,11:-38:0,14:20:0,16:0:0", 16),
+    Clip("canopy-rain", "Rain on the canopy, waiting for take-off", "steady-rain", 5, "10-15", 12.0,
+         49.17, -0.41, 0, 0, "spitfire-mk9", "--camera cockpit --cockpit-fov 62 --cockpit-look-keyframes "
+         "0:0:0,4:0:0,6.5:-42:4,9:-42:4,12:25:4,14:0:2", 14, on_ground=True),
     Clip("time-lapse", "Sixteen minutes of growing cumulus", "fair-cumulus", 5, "06-15", 13.0,
          51.2, 0.4, 900, 180, "p51d-25", "--screenshot-offset-cam 0,0,420,62 --screenshot-offset-target 3000,14000,2900",
-         16, "--weather-show-rate 60"),
+         16, "--weather-show-rate 15", 4),
     Clip("cloud-canyon", "Between building cumulus", "building-cumulus", 5, "06-15", 15.5, 51.2, 0.4, 1900, 0,
          "p51d-25", "--camera chase --chase-yaw 15 --chase-pitch 5 --chase-distance 14 --chase-sway 16,3,14"),
     Clip("cloud-break", "Out of the cloud", "building-cumulus", 5, "06-15", 15.5, 51.208, 0.4,
@@ -89,27 +94,36 @@ def flags(clip: Clip) -> list[str]:
     month, day = (int(x) for x in clip.date.split("-"))
     day_of_year = datetime.date(1943, month, day).timetuple().tm_yday
     weather = f"situation:{clip.situation}:seed={clip.seed}:month={month}"
+    place = [] if clip.on_ground else [  # on the ground the airfield of the theatre gives the place
+        "--spawn-lat", f"{clip.lat:g}", "--spawn-lon", f"{clip.lon:g}", "--altitude-agl", f"{clip.agl:g}",
+        "--heading", f"{clip.heading:g}"]
     return [
         "--quality", "ultra", "--theatre", "europe-1944", "--bandits", "0", "--wingmen", "0",
         "--aircraft", clip.aircraft, "--weather", weather,
         "--mission-date", f"1944-{clip.date}", "--month-day", str(day_of_year), "--time-of-day", f"{clip.hour:g}",
-        "--spawn-lat", f"{clip.lat:g}", "--spawn-lon", f"{clip.lon:g}", "--altitude-agl", f"{clip.agl:g}",
-        "--heading", f"{clip.heading:g}", *clip.camera.split(), *clip.extra.split(),
+        *place, *clip.camera.split(), *clip.extra.split(),
     ]
 
 
-def run(command: list[str], log: Path | None = None) -> None:
+def run(command: list[str], log: Path | None = None, **env: str) -> None:
     if log is None:
         subprocess.run(command, check=True, cwd=ROOT)
         return
     with log.open("w") as out:
-        subprocess.run(command, check=True, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT)
+        subprocess.run(command, check=True, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT,
+                       env=os.environ | env)
 
 
 def record(clip: Clip, out: Path, resolution: str, fps: int) -> Path:
     target = out / f"{clip.slug}.mp4"
     run([str(CAPTURE), "--preset", "custom", "--resolution", resolution, "--fps", str(fps),
-         "--seconds", str(clip.seconds), "--out", str(target), "--", *flags(clip)], out / f"{clip.slug}.log")
+         "--seconds", str(clip.seconds * clip.speed), "--out", str(target), "--", *flags(clip)], out / f"{clip.slug}.log",
+        SHOWCASE_GROUND="1" if clip.on_ground else "0")
+    if clip.speed > 1:
+        slow = target.rename(target.with_suffix(".slow.mp4"))
+        run(["ffmpeg", "-y", "-v", "error", "-i", str(slow), "-t", str(clip.seconds),
+             "-vf", f"setpts=PTS/{clip.speed},fps={fps}", *ENCODE, str(target)])
+        slow.unlink()
     run(["ffmpeg", "-y", "-v", "error", "-i", str(target), "-vf", f"fps=6/{clip.seconds},scale=400:-1,tile=3x2",
          "-frames:v", "1", "-update", "1", str(out / f"{clip.slug}.sheet.jpg")])
     return target
@@ -135,8 +149,7 @@ def reel(clips: list[Clip], out: Path) -> Path:
     target = out / "weather-reel.mp4"
     run(["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(graph),
          "-map", f"[{video}]", "-map", f"[{audio}]" if ":" not in audio else audio,
-         "-c:v", "libsvtav1", "-preset", "6", "-crf", "24", "-pix_fmt", "yuv420p",
-         "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(target)])
+         *ENCODE, str(target)])
     return target
 
 
