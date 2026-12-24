@@ -1,6 +1,6 @@
 # 0086 — Rain, snow, fog, storms and optical effects
 
-**Status:** partly implemented (2026-12-24)
+**Status:** implemented (2026-12-24), blind votes open
 **Updated:** 2026-12-24
 **Area:** rendering, weather, audio, terrain, aircraft
 
@@ -53,14 +53,14 @@ left. Fog lies in valleys, lightning belongs to a cloud, and the ground remember
 
 1. [x] Find the extra 6 ms in the storm with `gpu_attribution.sh profile` and reduce it first.
 2. [x] Rain and snow shafts, virga and melting level, visible from 60 km.
-3. [ ] Particles from the local rain rate (done), correct streaks, sleet and hail.
-4. [ ] In-cloud view with uneven density; remove the average-layer mist.
-5. [ ] Canopy drops and run-back for both cockpit glass shaders.
-6. [ ] Terrain-following fog and its interaction with airfield lights and smoke.
+3. [x] Particles from the local rain rate, correct streaks, sleet and hail.
+4. [x] In-cloud view with uneven density; remove the average-layer mist.
+5. [x] Canopy drops and run-back for both cockpit glass shaders.
+6. [x] Terrain-following fog and its interaction with airfield lights and smoke.
 7. [x] Lightning with position, cloud light and thunder delay; flash limit option.
-8. [ ] Snow line on mountains from the freezing level (done); ground memory map of rain and snowfall.
-9. [ ] Rainbow, halo and glory (done); sun pillar.
-10. [ ] Rain sound by rate, speed and canopy position (done); hail.
+8. [x] Snow line on mountains from the freezing level; ground memory map of rain and snowfall.
+9. [x] Rainbow, halo, glory and sun pillar.
+10. [x] Rain sound by rate, speed and canopy position; hail.
 
 ## Acceptance and verification
 
@@ -80,22 +80,35 @@ left. Fog lies in valleys, lightning belongs to a cloud, and the ground remember
 
 ## Remaining work
 
-- **Step 6, valley fog:** fog is still a flat layer at one height above the sea. In the Alps it lies inside the
-  mountains (Innsbruck, `valley-fog`). `CloudFieldModel` needs a coarse ground height that server, AI and
-  picture share; without it the AI would see through fog that the player sees.
-- **Step 8, memory:** wet ground is one value for the region, so the ground is also wet beside the path of a
-  shower. The snow line is an estimate (800 m below the freezing level, not below 600 m); roofs, trees and
-  airfields above it stay without old snow.
-- **Step 4:** the view inside a thick layer is an even grey without anything that shows the speed.
-- **Step 5:** both glass shaders have drops and streaks that now start with the local rain; the run-back with
-  the air flow was not changed.
-- Sleet and hail as own looks and sounds, sun pillar.
-- AI sight ignores rain and snow outside clouds.
-- Holes in the layers of `steady-snowfall` and `steady-rain` look too bright and too sharp.
 - Blind votes of the owner on the review views.
+- Fog lies on the valley floor, but smoke and airfield lights react to it only through the visibility of the air.
+- AI sight leaves out the lean of a shaft in the wind (some hundred metres).
+- Ice haze needs -4 °C or less at the ground. The generator has no weather below about -8 °C, because its climate
+  knows only the latitude; colder winters in the east belong to spec 0085.
+- `Ultra` in the London storm is at 16.05 ms, at the limit of spec 0084 (16 ms).
 
 ## Changelog
 
+- 2026-12-24 — Steps 3 to 6 and 8 to 10 finished.
+  - **Fog** counts from the valley floor (`ValleyFloorMap`, `tools/build_valley_floors.py`, 1/60° grid); server, AI and
+    picture share it. Murk ends above the inversion.
+  - **Ground memory** (`CloudFieldModel.Ground.cs`, `GroundWeather.cs`): 128 × 128 km around the observer, rain and snow of
+    about the last three hours, drying in 25 minutes. All ground, road, roof, tree and airfield shaders and the runway grip
+    read it; the uniforms per material are gone. Snow lights the clouds and the flakes from below.
+  - **Closed layers stay closed** while the weather changes (`WeatherTimeline.FadeShare`); holes in steady rain gone.
+  - **Sleet and hail** with own looks and sounds; hail falls in the core of strong storms. Streaks are as long as the
+    drop moves in 1/50 s.
+  - **Inside cloud** lumps of 85 m and patches of 400 m change light and sight; only for an eye in cloud, because the
+    same light looked like dirt from outside.
+  - **Canopy** (`canopy_rain.gdshaderinc`, one copy for both glasses): water outlasts the rain, is blown off in about 5 s
+    in flight and dries in minutes at a stand; sideslip and angle of attack move the streamlines. The pattern no longer
+    races when the speed changes.
+  - **Sun pillar** in ice veils and in ice haze.
+  - **AI** no longer sees through rain and snow: 2 mm/h hides a target at about 8 km, snow of the same rate at 2 km.
+  - Two older faults repaired: haze closer than 200 m was dark below a closed deck, and near **tree crowns were drawn in
+    front of rain and cloud** (alpha antialiasing had moved them to the transparent pass).
+  - 3608×2030 over London, GPU median, `main` → branch: clear `High` 6.88 → 6.90 ms, clear `Ultra` 14.33 → 14.40, storm
+    `High` 7.78 → 7.82, storm `Ultra` 16.00 → 16.05.
 - 2026-12-24 — Steps 1, 2 and 7 done, 3, 8, 9 and 10 in part.
   - `CloudFieldModel.Rain.cs`: rain rate per cloud, evaporation, melting level and extinction (ITU-R P.1814).
     Visibility in 2 mm/h rain 9.9 km, 15 mm/h 2.6 km, in 1 mm/h snow 4.5 km. The local rain uses the same lean

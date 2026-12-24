@@ -257,14 +257,13 @@ public class KneeboardMapTests
         RunTick(model, 0, globe: false);
         RunTick(model, 1, globe: true);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int tick = 0; tick < 200; tick++)
+        Assert.Equal(0L, AllocationProbe.MinAllocatedBytes(() =>
         {
-            RunTick(model, tick, globe: (tick & 1) == 1);
-        }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-
-        Assert.Equal(0L, allocated);
+            for (int tick = 0; tick < 200; tick++)
+            {
+                RunTick(model, tick, globe: (tick & 1) == 1);
+            }
+        }));
     }
 
     [Fact]

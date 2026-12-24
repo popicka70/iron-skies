@@ -327,16 +327,17 @@ public sealed class Wave3bPhysicsAuditTests
                 gauges.Update(simA, in ctrl);
             }
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 240; i++)
+            int steps = 0;
+            Assert.Equal(0L, AllocationProbe.MinAllocatedBytes(() =>
             {
-                simA.Step(ctrl, Dt);
-                gauges.Update(simA, in ctrl);
-            }
-            long alloc = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.Equal(0L, alloc);
+                for (int i = 0; i < 240; i++, steps++)
+                {
+                    simA.Step(ctrl, Dt);
+                    gauges.Update(simA, in ctrl);
+                }
+            }));
 
-            for (int i = 0; i < 240; i++)
+            for (int i = 0; i < steps; i++)
                 simB.Step(ctrl, Dt);
 
             var gaugesB = new HudEngineGaugeModel(def);

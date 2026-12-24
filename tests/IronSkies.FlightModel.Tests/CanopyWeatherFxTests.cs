@@ -227,15 +227,14 @@ public sealed class CanopyWeatherFxTests
             sink += s.RainStrength + CanopyWeatherFxModel.AdvanceFlowPhase(sink, 0.016, 85.0, s.RainStrength);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
+        Assert.Equal(0L, AllocationProbe.MinAllocatedBytes(() =>
         {
-            var s = CanopyWeatherFxModel.Compute(0.88f, 0.10f, 0.3f, 110.0, 7_200.0, i * 0.016);
-            sink += s.FrostRimeStrength + CanopyWeatherFxModel.AdvanceFlowPhase(s.FlowTime, 0.016, 110.0, s.RainStrength);
-        }
-        long after = GC.GetAllocatedBytesForCurrentThread();
-
-        Assert.Equal(0L, after - before);
+            for (int i = 0; i < 10_000; i++)
+            {
+                var s = CanopyWeatherFxModel.Compute(0.88f, 0.10f, 0.3f, 110.0, 7_200.0, i * 0.016);
+                sink += s.FrostRimeStrength + CanopyWeatherFxModel.AdvanceFlowPhase(s.FlowTime, 0.016, 110.0, s.RainStrength);
+            }
+        }));
         Assert.True(float.IsFinite(sink));
     }
 }

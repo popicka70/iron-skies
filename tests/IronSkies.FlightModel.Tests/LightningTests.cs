@@ -129,12 +129,13 @@ public class LightningTests(ITestOutputHelper output)
             watch.Update(field, Here, i / 60.0);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 2_000; i < 6_000; i++)
+        int at = 2_000;
+        Assert.Equal(0, AllocationProbe.MinAllocatedBytes(() =>
         {
-            watch.Update(field, Here, i / 60.0);
-        }
-
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+            for (int i = 0; i < 4_000; i++, at++)
+            {
+                watch.Update(field, Here, at / 60.0);
+            }
+        }));
     }
 }

@@ -121,6 +121,10 @@ Only facts were taken, no text or pictures.
 Rain and snow (spec 0086): extinction after ITU-R P.1814 (rain 1.076 R^0.67 dB/km, wet snow 3.79 R^0.72, dry snow
 5.50 R^1.38). Evaporation below the cloud (0.2 mm/h per km), the 300 m melting layer, 0.25 flashes per minute and
 mm/h, 25 % ground flashes and the snow line 800 m below the freezing level are estimates.
+Also estimates: drying of the ground in 25 minutes, of a parked canopy in 2 minutes and in flight in 5 s; hail
+from 8 mm/h (full at 13) in the core of a storm, melted after 3 to 4.5 km of warm air; fall speeds of 7.5 m/s for
+rain, 1.2 to 4 for snow and sleet, 16 for hail; albedo of snowy country 0.6; length and strength of the sun
+pillar; ice haze from -4 °C at the ground.
 
 Not readable during the search: Atkinson and Zhang 1996 (cell sizes; Wood 2012 cites them) and the
 SKYbrary pages. The FAA text was read in a copy of the public-domain guide because the FAA address

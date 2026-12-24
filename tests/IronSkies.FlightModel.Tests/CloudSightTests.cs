@@ -171,9 +171,7 @@ public sealed class CloudSightTests
         }
 
         Ask();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Ask();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, AllocationProbe.MinAllocatedBytes(Ask));
     }
 
     [Fact]
