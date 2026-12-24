@@ -171,6 +171,7 @@
     "weather.tooltip.season": "seizoen: {0}",
     "weather.tooltip.source": "Bron: {0}",
     "settings.icing": "IJsafzetting",
+    "settings.reduce_flashes": "Zachtere bliksemflitsen",
     "hud.icing.forming": "IJs op het vliegtuig. Verlaat de wolk of zoek warmere lucht.",
     "hud.icing.heavy": "Zware ijsafzetting! Minder draagkracht, eerdere overtrek. Houd snelheid.",
     "hud.icing.gone": "Het ijs is weg",

@@ -44,6 +44,10 @@ internal struct VolumetricCloudFrameState
     public float GlobalMaxTopMslM;
     public bool ForceHistoryReset;
     public float SunBelowClouds;
+    public float RainTopM; // 0 without rain
+    public float MeltingLevelM;
+    public Vector2 RainLean;
+    public Vector4 FlashA, FlashB; // east and north of the render origin, height, light
 }
 
 /// <summary>
@@ -57,7 +61,7 @@ internal struct VolumetricCloudFrameState
 [GlobalClass]
 public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 {
-    private const int UboSizeBytes = 512;
+    private const int UboSizeBytes = 576;
     private const int BaseNoiseDim = 128;
     private const int DetailNoiseDim = 128;
     private const int CurlNoiseDim = 128;
@@ -253,6 +257,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
         Godot.Environment environment,
         Camera3D camera,
         GraphicsQualityPreset quality,
+        LightningWatch lightning,
         bool forceReset = false)
     {
         if (!Enabled)
@@ -285,6 +290,10 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 HighAltitudeM = _maps.HighAltitudeM,
                 SnowBias = snowBias,
                 SunBelowClouds = CloudSunlight.MeanShare,
+                MeltingLevelM = (float)sample.FreezingLevelMslM,
+                FlashA = Flash(lightning.First, lightning.FirstLight),
+                FlashB = Flash(lightning.Second, lightning.SecondLight),
+                RainLean = new Vector2(_maps.RainLean.East, _maps.RainLean.North),
                 OuterRangeMeters = outerRangeMeters,
                 SunAtClouds = PhysicalAtmosphere.Shown.SunAtClouds,
                 RenderOriginEastM = renderOrigin.East,
@@ -301,6 +310,10 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             };
             _hasPendingState = true;
         }
+
+        Vector4 Flash(in LightningStrike strike, double light) => new(
+            (float)(strike.EastM - terrainOrigin.Easting - renderOrigin.East),
+            (float)(strike.NorthM - terrainOrigin.Northing - renderOrigin.North), (float)strike.HeightM, (float)light);
     }
 
     internal void RequestHistoryReset()
@@ -572,6 +585,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 MakeSamplerTextureUniform(11, _samplerClampLinear, PhysicalAtmosphere.AirGasRd()),
                 MakeSamplerTextureUniform(12, _samplerClampLinear, PhysicalAtmosphere.AirHazeRd()),
                 MakeSamplerTextureUniform(13, _samplerClampLinear, _shadows[1 - _shadowBack].Texture),
+                MakeSamplerTextureUniform(14, _samplerClampLinear, _mapTextures.ShownRain),
             ];
             _cachedRaySet = UniformSetCacheRD.GetCache(_raymarchShader, 0, rayUniforms);
         }

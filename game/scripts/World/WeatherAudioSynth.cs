@@ -6,7 +6,7 @@ namespace IronSkies.Game.World;
 /// <summary>
 /// Pure, engine-free, deterministic 44.1 kHz stereo weather ambience synthesiser
 /// (rain patter inside/outside cockpit, muffled winter snowstorm wind, and distant
-/// rolling thunder triggered by lightning flashes). Allocation-free in
+/// rolling thunder from the distance of its flash). Allocation-free in
 /// <see cref="SetState"/> and <see cref="Next"/>.
 /// </summary>
 public sealed class WeatherAudioSynth
@@ -35,11 +35,12 @@ public sealed class WeatherAudioSynth
     private double _snowGustPhase;
 
     // Distant thunder rumble state.
-    private double _prevFlash;
-    private double _thunderDelaySec;
-    private double _thunderPendingAmp;
+    private double _thunderTarget;
+    private double _thunderAttack;
+    private double _thunderTone = 0.016;
+    private double _thunderCrack;
     private double _thunderEnv;
-    private double _thunderCooldownSec;
+    private double _thunderRoll = 1.0;
     private double _thunderLpL, _thunderLpR;
     private double _thunderSubPhase;
 
@@ -47,7 +48,7 @@ public sealed class WeatherAudioSynth
         _rainLevel > 1e-4
         || _snowLevel > 1e-4
         || _thunderEnv > 1e-4
-        || _thunderPendingAmp > 1e-4;
+        || _thunderTarget > 1e-4;
 
     public void SetState(
         in WeatherVisualParams visual,
@@ -71,29 +72,24 @@ public sealed class WeatherAudioSynth
 
         _dropRatePerSample = _rainLevel * 0.0045;
 
-        if (_thunderCooldownSec > 0.0)
+    }
+
+    /// <summary>
+    /// Thunder that arrives now from a flash at a distance. Near thunder starts with a crack; the air takes
+    /// the high notes out of distant thunder, and echoes make it longer and softer at the start.
+    /// </summary>
+    public void Thunder(double distanceM)
+    {
+        double loud = 1.0 / (1.0 + Math.Max(distanceM, 0.0) / 2_500.0);
+        if (loud < 0.5 * _thunderEnv)
         {
-            _thunderCooldownSec = Math.Max(0.0, _thunderCooldownSec - dt);
+            return; // drowned by a nearer one
         }
 
-        double flash = Math.Clamp(visual.LightningFlash, 0.0, 1.0);
-        if (flash > 0.25 && _prevFlash <= 0.25 && _thunderCooldownSec <= 0.0)
-        {
-            _thunderPendingAmp = Math.Clamp(0.45 + 0.55 * visual.ThunderstormActivity, 0.25, 1.0);
-            _thunderDelaySec = 0.28 + 0.35 * (1.0 - visual.ThunderstormActivity);
-            _thunderCooldownSec = 1.4;
-        }
-        _prevFlash = flash;
-
-        if (_thunderPendingAmp > 0.0)
-        {
-            _thunderDelaySec -= dt;
-            if (_thunderDelaySec <= 0.0)
-            {
-                _thunderEnv = Math.Max(_thunderEnv, _thunderPendingAmp);
-                _thunderPendingAmp = 0.0;
-            }
-        }
+        _thunderTarget = loud;
+        _thunderAttack = 1.0 / (Rate * (0.004 + distanceM / 12_000.0));
+        _thunderTone = 0.010 + 0.10 * Math.Exp(-distanceM / 1_800.0);
+        _thunderCrack = distanceM < 3_000.0 ? 1.0 - distanceM / 3_000.0 : 0.0;
     }
 
     public void Next(out float left, out float right)
@@ -162,17 +158,31 @@ public sealed class WeatherAudioSynth
         }
 
         // 3. Distant thunder rumble
-        if (_thunderEnv > 1e-4)
+        if (_thunderEnv > 1e-4 || _thunderTarget > 1e-4)
         {
-            _thunderEnv *= 0.999972; // ~2.5s exponential tail at 44.1 kHz
+            if (_thunderTarget > _thunderEnv)
+            {
+                _thunderEnv = Math.Min(_thunderTarget, _thunderEnv + _thunderTarget * _thunderAttack);
+            }
+            else
+            {
+                _thunderTarget = 0.0;
+                _thunderEnv *= 0.999991; // 2.5 s to a third
+            }
+
+            // Sound from different parts of the channel arrives one after the other: it rolls.
+            _thunderRoll += 0.00006 * ((nL > 0.0 ? 1.45 : 0.35) - _thunderRoll) * 4.0;
+            _thunderCrack *= 0.99985;
             _thunderSubPhase += 52.0 * InvRate;
             if (_thunderSubPhase >= 1.0) _thunderSubPhase -= 1.0;
             double sub = Math.Sin(Math.Tau * _thunderSubPhase);
 
-            _thunderLpL += 0.016 * (nL - _thunderLpL);
-            _thunderLpR += 0.016 * (nR - _thunderLpR);
-            double rumble = (0.82 * _thunderLpL + 0.18 * sub * 0.35) * _thunderEnv;
-            double rumbleR = (0.82 * _thunderLpR + 0.18 * sub * 0.35) * _thunderEnv;
+            _thunderLpL += _thunderTone * (nL - _thunderLpL);
+            _thunderLpR += _thunderTone * (nR - _thunderLpR);
+            // A narrower filter passes less sound; that is made up for.
+            double even = Math.Sqrt(0.016 / _thunderTone) * _thunderRoll;
+            double rumble = ((0.82 * _thunderLpL * even + 0.18 * sub * 0.35) + 0.5 * _thunderCrack * nL) * _thunderEnv;
+            double rumbleR = ((0.82 * _thunderLpR * even + 0.18 * sub * 0.35) + 0.5 * _thunderCrack * nR) * _thunderEnv;
             double thunderGain = 0.32 * (1.0 - 0.35 * _cockpitMix);
             outL += rumble * thunderGain;
             outR += rumbleR * thunderGain;

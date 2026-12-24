@@ -297,18 +297,14 @@ public sealed class WeatherVisualParamsTests
         Assert.True(cockpitHighDiff < exteriorHighDiff * 0.65,
             $"Closed cockpit should muffle rain hiss ({cockpitHighDiff} vs {exteriorHighDiff}).");
 
-        // Thunder trigger via rising flash edge
-        var thunderVis = rainVis with { LightningFlash = 0.85, ThunderstormActivity = 0.9 };
+        // Thunder of a flash 1.5 km away.
         var thunderSynth = new WeatherAudioSynth();
-        thunderSynth.SetState(in thunderVis, cockpitView: false, canopyOpenFraction: 1.0, deltaSeconds: 0.05);
-        WeatherVisualParams clearedThunder = thunderVis with { LightningFlash = 0.0 };
-        for (int step = 0; step < 15; step++)
-        {
-            thunderSynth.SetState(in clearedThunder, false, 1.0, 0.05);
-        }
+        thunderSynth.SetState(in calmVis, cockpitView: false, canopyOpenFraction: 1.0, deltaSeconds: 0.05);
+        Assert.False(thunderSynth.IsActive);
+        thunderSynth.Thunder(1_500.0);
         Assert.True(thunderSynth.IsActive);
         double sumSq = 0.0;
-        for (int i = 0; i < 4410; i++)
+        for (int i = 0; i < 22_050; i++)
         {
             thunderSynth.Next(out float l, out float r);
             sumSq += l * l + r * r;

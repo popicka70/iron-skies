@@ -171,6 +171,7 @@
     "weather.tooltip.season": "pora roku: {0}",
     "weather.tooltip.source": "Źródło: {0}",
     "settings.icing": "Oblodzenie",
+    "settings.reduce_flashes": "Łagodniejsze błyskawice",
     "hud.icing.forming": "Lód na samolocie. Opuść chmurę lub leć w cieplejsze powietrze.",
     "hud.icing.heavy": "Silne oblodzenie! Mniejsza siła nośna, wcześniejsze przeciągnięcie. Utrzymuj prędkość.",
     "hud.icing.gone": "Lód zniknął",

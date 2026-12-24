@@ -95,6 +95,7 @@ public sealed partial class CloudFieldModel
     private struct SlotLayer
     {
         public double Cover, BaseM, TopM, Extinction, WindE, WindN, BaseVariationM, TopVariationM;
+        public double RainMmH; // below the middle of a cloud
         public int Pattern;
     }
 
@@ -104,6 +105,7 @@ public sealed partial class CloudFieldModel
         public readonly SlotLayer[] Corners = new SlotLayer[8 * Slots];
         public readonly double[] LowestM = new double[Slots];
         public readonly double[] HighestM = new double[Slots];
+        public readonly double[] RainMmH = new double[Slots]; // most at any corner
         public readonly StormSeed[] Storms = new StormSeed[MaxStormsPerTile];
         public int StormCount;
         public double StormLowestM, StormHighestM;
@@ -441,7 +443,7 @@ public sealed partial class CloudFieldModel
 
     private readonly record struct LayerShape(
         CloudType Type, CloudType SecondType, double SecondShare, double Inside, double Rim, double Reach,
-        double BaseM, double FullTopM, double TopBumpM, double ExtinctionPerM);
+        double BaseM, double FullTopM, double TopBumpM, double ExtinctionPerM, double RainMmH);
 
     // False without cloud between the two heights.
     private bool TryLayer(Tile tile, int slot, in Place at, double low, double high, out CloudColumnLayer layer)
@@ -468,6 +470,7 @@ public sealed partial class CloudFieldModel
         ReadOnlySpan<SlotLayer> corners = tile.Corners.AsSpan(slot * 8, 8);
         double x0 = 1.0 - at.Fx, y0 = 1.0 - at.Fy, t0 = 1.0 - at.Ft;
         double cover = 0.0, bas = 0.0, top = 0.0, ext = 0.0, windE = 0.0, windN = 0.0, baseVar = 0.0, topVar = 0.0;
+        double rain = 0.0;
         Span<int> ids = stackalloc int[8];
         Span<double> weights = stackalloc double[8];
         int found = 0;
@@ -488,6 +491,7 @@ public sealed partial class CloudFieldModel
             windN += w * c.WindN;
             baseVar += w * c.BaseVariationM;
             topVar += w * c.TopVariationM;
+            rain += w * c.RainMmH;
             int p = 0;
             while (p < found && ids[p] != c.Pattern)
             {
@@ -549,7 +553,7 @@ public sealed partial class CloudFieldModel
         shape = new LayerShape(
             a.Spec.Type, b.Spec.Type, secondShare, inside, DeterministicMath.Lerp(a.MinFill, b.MinFill, secondShare),
             DeterministicMath.Lerp(a.Reach, b.Reach, secondShare),
-            baseM, baseM + (top - bas) * inv + bumpM, bumpM, ext * inv);
+            baseM, baseM + (top - bas) * inv + bumpM, bumpM, ext * inv, rain * inv);
         return true;
     }
 
@@ -616,6 +620,7 @@ public sealed partial class CloudFieldModel
         (tile.X, tile.Y, tile.T) = (ix, iy, it);
         Array.Fill(tile.LowestM, double.MaxValue);
         Array.Clear(tile.HighestM);
+        Array.Clear(tile.RainMmH);
         for (int c = 0; c < 8; c++)
         {
             int node = GetNode(ix + (c & 1), iy + ((c >> 1) & 1), it + (c >> 2));
@@ -628,6 +633,7 @@ public sealed partial class CloudFieldModel
                     tile.LowestM[slot] = DeterministicMath.Min(tile.LowestM[slot], layer.BaseM - layer.BaseVariationM);
                     tile.HighestM[slot] = DeterministicMath.Max(
                         tile.HighestM[slot], layer.TopM + layer.BaseVariationM + layer.TopVariationM + 20.0);
+                    tile.RainMmH[slot] = DeterministicMath.Max(tile.RainMmH[slot], layer.RainMmH);
                 }
             }
         }
@@ -746,6 +752,7 @@ public sealed partial class CloudFieldModel
             layer.WindN *= inv;
             layer.BaseVariationM *= inv;
             layer.TopVariationM *= inv;
+            layer.RainMmH *= inv;
         }
     }
 
@@ -778,6 +785,7 @@ public sealed partial class CloudFieldModel
             to.WindN += w * from.WindN;
             to.BaseVariationM += w * from.BaseVariationM;
             to.TopVariationM += w * from.TopVariationM;
+            to.RainMmH += w * from.RainMmH;
             if (w > strongest[slot])
             {
                 strongest[slot] = w;
@@ -858,11 +866,13 @@ public sealed partial class CloudFieldModel
             layer.WindN = wind.Y;
             layer.BaseVariationM = spec.BaseVariationM;
             layer.TopVariationM = spec.TopVariationM;
+            layer.RainMmH = spec.RainRateMmH.Typical;
         }
 
         if (added > strongest[slot])
         {
             layer.Extinction = spec.ExtinctionPerM;
+            layer.RainMmH = spec.RainRateMmH.Typical;
             layer.Pattern = _frontPattern + slot;
         }
 
@@ -921,6 +931,7 @@ public sealed partial class CloudFieldModel
                 WindN = wind.Y,
                 BaseVariationM = r.BaseVariationM,
                 TopVariationM = r.TopVariationM,
+                RainMmH = RainOfLayer(layers, types, i, precipitation),
                 Pattern = isStorm ? stormPattern : pattern,
             };
         }

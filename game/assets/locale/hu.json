@@ -171,6 +171,7 @@
     "weather.tooltip.season": "évszak: {0}",
     "weather.tooltip.source": "Forrás: {0}",
     "settings.icing": "Jegesedés",
+    "settings.reduce_flashes": "Tompított villámfények",
     "hud.icing.forming": "Jég a gépen. Hagyd el a felhőt, vagy repülj melegebb levegőbe.",
     "hud.icing.heavy": "Erős jegesedés! Kisebb felhajtóerő, korábbi átesés. Tartsd a sebességet.",
     "hud.icing.gone": "A jég eltűnt",

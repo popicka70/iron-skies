@@ -171,6 +171,7 @@
     "weather.tooltip.season": "доба године: {0}",
     "weather.tooltip.source": "Извор: {0}",
     "settings.icing": "Залеђивање",
+    "settings.reduce_flashes": "Ублажени бљескови муња",
     "hud.icing.forming": "Лед на авиону. Напусти облак или лети у топлији ваздух.",
     "hud.icing.heavy": "Јако залеђивање! Мањи узгон, ранији слом узгона. Одржавај брзину.",
     "hud.icing.gone": "Лед је нестао",

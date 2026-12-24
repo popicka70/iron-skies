@@ -1,0 +1,116 @@
+// Rain and snow below the clouds, seen from afar and from inside (spec 0086). The rate comes from the
+// shared cloud model (CloudFieldModel.TryRain), extinction from ITU-R P.1814 as in Precipitation.cs.
+// Needs the uniforms, sun_share() and height_of() of the ray march.
+// Protected project-original shader (ADR-0015).
+
+layout(set = 0, binding = 14) uniform sampler2DArray tex_rain;
+
+// As CloudFieldModel.EvaporationPerM and MeltingDepthM.
+const float RAIN_EVAPORATION = 0.0002;
+const float RAIN_MELTING_M = 300.0;
+const float RAIN_REACH_M = 70000.0;
+
+// Rate in mm/h and height of the cloud base.
+vec2 rain_at(vec2 pos_en) {
+    vec2 near_off = abs(pos_en - CLOUD_MAP_CENTERS.xy);
+    float near_w = clamp((0.5 * VC_NEAR_EXTENT_M - max(near_off.x, near_off.y)) / VC_NEAR_BLEND_M, 0.0, 1.0);
+    vec2 rain = vec2(0.0);
+    if (near_w < 1.0) {
+        vec2 uv = (pos_en - CLOUD_MAP_CENTERS.zw) / VC_FAR_EXTENT_M + 0.5;
+        rain = textureLod(tex_rain, vec3(uv, 1.0), 0.0).rg;
+    }
+    if (near_w > 0.0) {
+        vec2 uv = (pos_en - CLOUD_MAP_CENTERS.xy) / VC_NEAR_EXTENT_M + 0.5;
+        rain = mix(rain, textureLod(tex_rain, vec3(uv, 0.0), 0.0).rg, near_w);
+    }
+    return rain;
+}
+
+// Primary bow at 41 to 42.5 degrees around the point opposite the sun, and the weak second one with its
+// colours turned round.
+vec3 rainbow(float cos_theta) {
+    float angle = degrees(acos(clamp(-cos_theta, -1.0, 1.0)));
+    vec3 first = (angle - vec3(42.3, 41.5, 40.7)) / 0.55;
+    vec3 second = (angle - vec3(50.6, 51.9, 53.2)) / 1.0;
+    float inside = 0.12 * smoothstep(42.0, 38.0, angle); // the sky inside of the bow is a little brighter
+    return exp(-first * first) + 0.22 * exp(-second * second) + vec3(inside);
+}
+
+struct RainShaft {
+    vec3 light;
+    float transmittance;
+    float distance_m;
+};
+
+RainShaft rain_shafts(
+    vec3 ro, vec3 rd, vec3 earth_center, float scene_m, float cos_theta, vec3 phases, int steps, float jitter)
+{
+    RainShaft result = RainShaft(vec3(0.0), 1.0, 0.0);
+    float top = u.rain.x;
+    if (top <= 0.0) {
+        return result;
+    }
+
+    // The part of the ray between the ground and the highest base of a cloud that rains.
+    vec2 hit = intersect_sphere(ro, rd, earth_center, VC_EARTH_RADIUS_M + top);
+    bool below = u.cam_pos_and_alt.w < top;
+    if (hit.y <= 0.0 || (!below && hit.x <= 0.0)) {
+        return result;
+    }
+    float start = below ? 0.0 : hit.x;
+    float end = min(min(scene_m, hit.y), start + RAIN_REACH_M);
+    if (end - start < 30.0) {
+        return result;
+    }
+
+    float grow = below ? 1.6 : 1.15;
+    float cone = max(u.adv_delta_and_cone.z, 1e-4);
+    vec3 ambient = 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb);
+    // Drops throw light forward, but not as strongly as the much smaller drops of a cloud.
+    float phase = VC_PI * (0.65 * min(vc_hg(cos_theta, 0.70), 1.2) + 0.35 * vc_hg(cos_theta, 0.0));
+    vec3 bow = u.light_dir_and_elev.y > 0.0 ? 1.6 * rainbow(cos_theta) : vec3(0.0);
+    float from = start;
+    float seen = 0.0;
+    for (int i = 1; i <= steps && result.transmittance > 0.03; i++) {
+        float to = start + (end - start) * pow(float(i) / float(steps), grow);
+        float t = mix(from, to, jitter);
+        float len = to - from;
+        from = to;
+        vec3 p = ro + rd * t;
+        float height = height_of(p, earth_center);
+        // The wind is weaker near the ground, so the lower end of a shaft stays behind its cloud.
+        vec2 en = vec2(p.x, -p.z);
+        vec2 rain = rain_at(en);
+        float fall = rain.y - height;
+        if (rain.x <= 0.01 || fall <= -200.0) {
+            continue;
+        }
+        vec2 behind = u.rain.zw * max(fall, 0.0);
+        rain = rain_at(en + behind);
+        // Curtains: heavier and lighter streaks that hang down from the cloud.
+        vec2 q = en + behind + u.adv_low_mid.xy;
+        float footprint = t * cone;
+        float streaks = textureLod(tex_detail_noise, vec3(q / 2600.0, 0.31), 0.0).r;
+        float fine = mix(0.5, textureLod(tex_detail_noise, vec3(q / 700.0, 0.77), 0.0).r,
+            1.0 - smoothstep(60.0, 350.0, footprint));
+        float curtain = clamp(1.0 + 3.4 * (streaks - 0.5) + 1.8 * (fine - 0.5), 0.1, 2.8);
+        float rate = max(rain.x * curtain - RAIN_EVAPORATION * max(fall, 0.0), 0.0);
+        if (rate <= 0.0) {
+            continue;
+        }
+        float snow = clamp((height - u.rain.y + RAIN_MELTING_M) / RAIN_MELTING_M, 0.0, 1.0);
+        float decibel = mix(1.076 * pow(rate, 0.6667), min(3.79 * pow(rate, 0.72), 5.50 * pow(rate, 1.38)), snow);
+        float ext = decibel * 2.3026e-4 * smoothstep(-200.0, 0.0, fall);
+
+        float sun = sun_share(en, height);
+        vec3 light = u.light_and_flash.rgb * (sun * (phase + bow * (1.0 - snow))) + ambient * mix(mix(0.38, 0.75, snow), 1.0, sun)
+            + flash_light(p, max(height, rain.y)) * 0.3;
+        float alpha = 1.0 - exp(-ext * len);
+        result.light += light * (result.transmittance * alpha);
+        result.distance_m += t * result.transmittance * alpha;
+        seen += result.transmittance * alpha;
+        result.transmittance *= 1.0 - alpha;
+    }
+    result.distance_m = seen > 1e-4 ? result.distance_m / seen : end;
+    return result;
+}

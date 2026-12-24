@@ -171,6 +171,7 @@
     "weather.tooltip.season": "Jahreszeit: {0}",
     "weather.tooltip.source": "Quelle: {0}",
     "settings.icing": "Vereisung",
+    "settings.reduce_flashes": "Sanftere Blitze",
     "hud.icing.forming": "Eis am Flugzeug. Wolke verlassen oder wärmere Luft suchen.",
     "hud.icing.heavy": "Starke Vereisung! Weniger Auftrieb, früherer Strömungsabriss. Fahrt halten.",
     "hud.icing.gone": "Das Eis ist weg",

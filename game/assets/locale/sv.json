@@ -171,6 +171,7 @@
     "weather.tooltip.season": "årstid: {0}",
     "weather.tooltip.source": "Källa: {0}",
     "settings.icing": "Isbildning",
+    "settings.reduce_flashes": "Dämpade blixtar",
     "hud.icing.forming": "Is på flygplanet. Lämna molnet eller flyg till varmare luft.",
     "hud.icing.heavy": "Kraftig is! Mindre lyftkraft, tidigare överstegring. Håll farten.",
     "hud.icing.gone": "Isen är borta",

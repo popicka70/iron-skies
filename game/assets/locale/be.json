@@ -171,6 +171,7 @@
     "weather.tooltip.season": "сезон: {0}",
     "weather.tooltip.source": "Крыніца: {0}",
     "settings.icing": "Абледзяненне",
+    "settings.reduce_flashes": "Змякчаныя ўспышкі маланак",
     "hud.icing.forming": "На самалёце лёд. Выйдзіце з воблака або ляціце ў цяплейшае паветра.",
     "hud.icing.heavy": "Моцнае абледзяненне! Менш пад’ёмнай сілы, раней зрыў. Трымайце хуткасць.",
     "hud.icing.gone": "Лёд знік",

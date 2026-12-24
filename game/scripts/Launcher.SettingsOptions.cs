@@ -581,6 +581,7 @@ public sealed partial class Launcher : Control
             if (_headTracking6DofCheck is not null) _headTracking6DofCheck.Text = LocalizationService.Tr("settings.head_tracking_6dof");
             if (_cockpitCameraShakeCheck is not null) _cockpitCameraShakeCheck.Text = LocalizationService.Tr("settings.cockpit_camera_shake");
             if (_icingCheck is not null) _icingCheck.Text = LocalizationService.Tr("settings.icing");
+            if (_reduceFlashesCheck is not null) _reduceFlashesCheck.Text = LocalizationService.Tr("settings.reduce_flashes");
             if (_armoredGlassRefractionCheck is not null) _armoredGlassRefractionCheck.Text = LocalizationService.Tr("settings.armored_glass_refraction");
             if (_settingsAircraftLabel is not null) _settingsAircraftLabel.Text = LocalizationService.Tr("settings.player_aircraft");
             if (_settingsLoadoutLabel is not null) _settingsLoadoutLabel.Text = LocalizationService.Tr("settings.loadout");

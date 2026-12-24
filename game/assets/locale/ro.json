@@ -171,6 +171,7 @@
     "weather.tooltip.season": "anotimp: {0}",
     "weather.tooltip.source": "Sursă: {0}",
     "settings.icing": "Givraj",
+    "settings.reduce_flashes": "Fulgere atenuate",
     "hud.icing.forming": "Gheață pe avion. Ieși din nor sau caută aer mai cald.",
     "hud.icing.heavy": "Givraj puternic! Portanță mai mică, angajare mai timpurie. Menține viteza.",
     "hud.icing.gone": "Gheața a dispărut",

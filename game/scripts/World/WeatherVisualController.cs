@@ -15,7 +15,7 @@ namespace IronSkies.Game.World;
 /// precipitation, and precipitation/thunder audio. Shared by <c>Main</c> and
 /// <c>MultiplayerMain</c>.
 /// </summary>
-internal sealed class WeatherVisualController
+internal sealed partial class WeatherVisualController
 {
     private readonly Godot.Environment _environment;
     private readonly DirectionalLight3D? _sun;
@@ -235,6 +235,8 @@ internal sealed class WeatherVisualController
         WeatherVisualParams visual = WeatherVisualParams.Compute(
             in sample, sessionSeed, simTimeSec);
         _latestVisual = visual;
+        UpdateCloudField(preset, sessionSeed);
+        visual = AtObserver(in visual, in sample, sim, ground, origin, camera, simTimeSec);
 
         bool hasTimeOfDay = _timeOfDayUtcHours.HasValue;
         bool celestialTickDue = hasTimeOfDay && (force
@@ -287,7 +289,8 @@ internal sealed class WeatherVisualController
                     _outerRangeProvider?.Invoke() ?? TerrainWorld.DefaultViewRangeMeters,
                     _environment,
                     camera,
-                    GraphicsQualityApplier.CloudQuality(currentPreset, camera.GetViewport()));
+                    GraphicsQualityApplier.CloudQuality(currentPreset, camera.GetViewport()),
+                    _lightning);
                 _volumetricClouds.SyncPublishedTexturesOnMainThread();
                 ApplyVolumetricCloudBuffer(
                     _volumetricClouds.CloudBufferTexture,
@@ -295,8 +298,6 @@ internal sealed class WeatherVisualController
 
                 Vector3 fbSunDir = new(sx, sy, sz);
                 EvaluateAircraftCloudState(
-                    preset,
-                    sessionSeed,
                     origin,
                     sim,
                     camera,
@@ -556,14 +557,13 @@ internal sealed class WeatherVisualController
                 _environment,
                 camera,
                 GraphicsQualityApplier.CloudQuality(currentPreset, camera.GetViewport()),
+                _lightning,
                 forceReset: force);
             _volumetricClouds.SyncPublishedTexturesOnMainThread();
             ApplyVolumetricCloudBuffer(
                 _volumetricClouds.CloudBufferTexture,
                 _volumetricClouds.IsRenderingActiveClouds);
             EvaluateAircraftCloudState(
-                preset,
-                sessionSeed,
                 origin,
                 sim,
                 camera,
@@ -582,8 +582,8 @@ internal sealed class WeatherVisualController
         ApplySunlight(in atmo, in visual, in sample);
 
         WorldSurfaceWeatherState surfaceWx = WorldSurfaceWeatherModel.Compute(
-            visual.RainIntensity,
-            visual.SnowIntensity,
+            _latestVisual.RainIntensity, // the ground is wet or white in the whole region
+            _latestVisual.SnowIntensity,
             atmo.OvercastFactor,
             atmo.SunElevationDegrees,
             simTimeSec);
@@ -612,7 +612,7 @@ internal sealed class WeatherVisualController
         _hasPrevCamPos = true;
 
         _precipitation?.UpdateFrom(in visual, in atmo, camPos, camVel, delta, cockpitView, aircraftCloudImmersion);
-        _precipAudio?.UpdateFrom(in visual, cockpitView, canopyOpenFraction, delta);
+        _precipAudio?.UpdateFrom(in visual, cockpitView, canopyOpenFraction, delta, _lightning.ThunderDistanceM);
 
         _hasAppliedOnce = true;
         _wasClearBaseline = visual.IsClearCalmBaseline;
@@ -648,8 +648,6 @@ internal sealed class WeatherVisualController
     /// cloud model: the same cloud that is drawn and that AI pilots cannot see through (spec 0082).
     /// </summary>
     private void EvaluateAircraftCloudState(
-        WeatherPreset preset,
-        ulong sessionSeed,
         TerrainOrigin origin,
         AircraftSimulator? sim,
         Camera3D camera,
@@ -666,22 +664,13 @@ internal sealed class WeatherVisualController
             return;
         }
 
-        if (!ReferenceEquals(preset, _cloudFieldPreset) || sessionSeed != _cloudFieldSeed)
-        {
-            (_cloudFieldPreset, _cloudFieldSeed) = (preset, sessionSeed);
-            _cloudField = CloudFields.Create(preset, sessionSeed);
-        }
-
         if (_cloudField is not { HasClouds: true } field)
         {
             _smoothedLocalSunTrans = 1.0f;
             return;
         }
 
-        Vector3 obsRender = camera.GlobalPosition;
-        Vec3 observer = sim?.State.Position ?? new Vec3(
-            _renderOrigin.AbsoluteEast(obsRender.X), _renderOrigin.AbsoluteNorth(obsRender.Z), sample.AltitudeMslM);
-        observer += new Vec3(origin.Easting, origin.Northing, 0.0);
+        Vec3 observer = ObserverOnGrid(sim, origin, camera, sample.AltitudeMslM);
         cloudImmersion = (float)(1.0 - Math.Exp(-ImmersionPathM * field.ExtinctionAt(observer, simTimeSec)));
 
         double path = Math.Clamp((SunPathTopM - observer.Z) / Math.Max(lightDir.Y, 0.02f), 0.0, SunPathMaxM);
@@ -734,10 +723,6 @@ internal sealed class WeatherVisualController
     private const double SunPathTopM = 15_000.0;  // above every cloud
     private const double SunPathMaxM = 40_000.0;
     private const double SunPathStopAt = 4.0;     // 2 % of the sun is left
-
-    private CloudFieldModel? _cloudField;
-    private WeatherPreset? _cloudFieldPreset;
-    private ulong _cloudFieldSeed;
 
     private double ResolveObserverLatitudeDeg(
         AircraftSimulator? sim,
