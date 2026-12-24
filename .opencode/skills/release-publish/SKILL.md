@@ -59,7 +59,7 @@ Still rebuild and attach both installers via `./tools/build_installers.sh` (~10 
    dotnet test tools/installer/IronSkies.Installer.Tests -c Release
    python3 -m unittest tests/python/test_linux_installer.py
    ```
-2. Commit and merge `--no-ff` into `main` (use a temporary `main` merge worktree if `main` is not checked out).
+2. Commit, push the branch and merge it into `main` through a pull request (`gh pr create`, `gh pr merge <n> --merge`); direct pushes to `main` are rejected.
 3. Run the full release gate and diagnostics soak on merged `main`:
    ```bash
    ./tools/run_gates.sh
@@ -125,10 +125,11 @@ Always use an isolated absolute `XDG_DATA_HOME` when running exported binaries s
    (cd build/release-<VER> && sha256sum iron-skies-<VER>-*.tar.gz iron-skies-<VER>-*.zip world-packs.json IronSkies-Setup-win-x64.exe iron-skies-setup-linux.sh > SHA256SUMS && sha256sum -c SHA256SUMS)
    ```
    Confirm exactly 7 files, single wrapper folders in all 3 archives, and every file strictly `< 2 GiB` (`2,147,483,648` B).
-2. Create an annotated tag on `main` and push branch, `main`, and tag:
+2. Create an annotated tag on the merged, pulled `main` and push only the tag. Later changes to `main` need their own pull request:
    ```bash
+   git switch main && git pull --ff-only
    git tag -a v<VER> -m "Iron Skies <VER> — <short summary>"
-   git push origin <branch> main v<VER>
+   git push origin v<VER>
    ```
 3. Publish with sequential uploads (`UPLOAD_JOBS=1` default; built-in retries handle transient `HTTP 408` upload timeouts):
    ```bash

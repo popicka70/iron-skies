@@ -39,10 +39,10 @@ Every final task report and feature merge must include an explicit **Persistence
 
 1. **Sync:** inspect `git status` first (never overwrite dirty work), `git fetch origin`, `git switch main`, `git pull --ff-only`.
 2. **Read context:** check the active spec, matching `docs/wiki/*.md` via `wiki_for_paths.py`, and relevant ADRs. Start or update a numbered spec (`docs/specs/README.md`) if needed.
-3. **Branch:** work in a feature branch/worktree (`feature/<spec-or-topic>`), never commit directly to `main`, never rewrite published history.
+3. **Branch:** work in a feature branch/worktree (`feature/<spec-or-topic>`), never commit or push directly to `main`, never rewrite published history.
 4. **Implement & test:** one logical change per commit. Run only targeted subsystem checks per intermediate commit (never full `run_gates.sh` on every commit). Never weaken tests, physics, or determinism to make a check pass.
 5. **Update docs/specs/wiki:** update the spec checkboxes/changelog, impacted architecture/ADRs, and L2 wiki page(s).
-6. **Commit & push branch**, then **merge when green** with `git merge --no-ff`, run `tools/run_gates.sh --changed main` (or full `tools/run_gates.sh` for flight-model, aircraft data, `Main.cs`, multiplayer, or releases) on the merged tree, push `main`, and report branch, commit(s), test numbers, changed files, and wiki delta.
+6. **Always open a pull request** (owner rule 2026-12-24; GitHub rejects direct pushes to `main`): merge `origin/main` into the branch, run `tools/run_gates.sh --changed origin/main` (or full `tools/run_gates.sh` for flight-model, aircraft data, `Main.cs`, multiplayer, or releases) on that merged tree, push the branch, and open the PR with `gh pr create` (what, why, gate result, wiki delta). **Merge when green** with `gh pr merge <n> --merge --match-head-commit <sha>`; if `main` moved since the gate, merge it in and run the gate again. Never bypass the rule. Report PR, branch, commit(s), test numbers, changed files, and wiki delta.
 
 ## Required checks
 

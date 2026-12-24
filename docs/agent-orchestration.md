@@ -119,9 +119,8 @@ grey podium or plaza slab, wrong materials (white render on a red-brick building
    anything replaced to `~/.cache/iron-skies/backup/<timestamp>/`.
 5. One registry cross-check (`check_structures.py <manifest> --registry theatres/structures-regions.toml`):
    0 duplicate object ids, else rebuild the later side with the earlier owner installed.
-6. Merge `--no-ff` from the `iron-skies-wt/merge-main` worktree (main stays checked out there while the
-   main checkout may be detached for rebuilds), update the lanes table and the merged-lanes paragraph,
-   push, watch CI.
+6. Update the lanes table and the merged-lanes paragraph on the branch, push it and open a pull request
+   (`gh pr create`); nobody pushes to `main` directly. Merge it with `gh pr merge <n> --merge`, watch CI.
 
 ### After every push
 **CI is manual-only since 2026-12-06** (owner: GitHub Actions minutes nearly used up this month; `ci.yml` has only
@@ -314,7 +313,7 @@ The orchestrator never merges on the report alone. Per branch:
 5. **Verdict**:
    - **accept** → tick the spec row, changelog line, apply any **Wiki delta** (update the matching
      `docs/wiki/*.md` page(s) in place if owner feedback or a new lesson/pitfall emerged, or confirm
-     none needed), merge `--no-ff`, push, **then in the main checkout `dotnet build game` and
+     none needed), push the branch, open and merge its pull request, **then in the main checkout `dotnet build game` and
      `godot --headless --import`** (headless runs and the owner's local game use the compiled assembly in `game/.godot/mono` — on
      2026-12-04 it went stale for a day of merges and `--aircraft ar234-b2` silently fell back to another type), watch CI
      (`gh run list --commit <sha>` → `gh run watch <id> --exit-status`), clean the worktree;
