@@ -74,7 +74,7 @@ void fragment() {
 
 	float edge = mix(0.68, 0.96, n);
 	float body = smoothstep(edge, 0.14, r);
-	float life_env = smoothstep(0.0, 0.08, age) * smoothstep(1.0, 0.22, age);
+	float life_env = smoothstep(0.0, 0.04, age) * smoothstep(1.0, 0.20, age);
 
 	vec3 col;
 	float alpha;
@@ -92,11 +92,12 @@ void fragment() {
 		col = mix(shadow, lit, v_sun_shade * 0.65 + n * 0.25);
 		alpha = body * life_env * op_scale * 0.78;
 	} else if (kind < 2.5) {
-		// 2: Pale grey-blue cordite gun-bay / muzzle smoke.
-		vec3 lit = vec3(0.76, 0.78, 0.80);
-		vec3 shadow = vec3(0.45, 0.47, 0.52);
-		col = mix(shadow, lit, v_sun_shade * 0.7 + n * 0.25);
-		alpha = body * life_env * op_scale * 0.34;
+		// 2: Sunlit pale grey-white cordite gun-bay / muzzle smoke (op_scale already calibrated
+		// per archetype & day/night by MuzzleFlashVisualModel.EvaluateCorditePuff — no double attenuation).
+		vec3 lit = vec3(0.86, 0.88, 0.90);
+		vec3 shadow = vec3(0.54, 0.56, 0.60);
+		col = mix(shadow, lit, v_sun_shade * 0.72 + n * 0.25);
+		alpha = body * life_env * op_scale * 0.84;
 	} else {
 		// 3: Flickering engine cowling fire tongue (hot white-yellow -> fiery orange -> crimson).
 		float hot = smoothstep(0.72, 0.08, r + (0.5 - n) * 0.35) * (1.0 - age * 0.65);

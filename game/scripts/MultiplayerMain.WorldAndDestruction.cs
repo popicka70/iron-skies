@@ -320,9 +320,14 @@ public sealed partial class MultiplayerMain : Node3D
 
         _combat = new CombatVisual { Globe = _renderOrigin.Globe, RenderOrigin = _renderOrigin };
         _combat.Build();
+        _combat.SetSurfaceQueries(IsImpactOverWater, ImpactGroundHeightAt);
         _worldRoot.AddChild(_combat);
         _combat.TopLevel = true;
         _combat.GlobalTransform = Transform3D.Identity;
+
+        _gunnerVisual = new GunnerVisual();
+        _gunnerVisual.Build();
+        AddChild(_gunnerVisual);
 
         _camera = new Camera3D
         {

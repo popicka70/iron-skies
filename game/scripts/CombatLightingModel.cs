@@ -85,39 +85,53 @@ public static class CombatLightingModel
     }
 
     /// <summary>
-    /// Evaluates calibre-scaled (<c>7.7 / 12.7 / 20 / 30 mm</c>), sun-elevation coupled warm
-    /// amber-orange muzzle-flash <c>OmniLight3D</c> energy, range, and colour.
-    /// Returns strictly <see cref="CombatLightSample.Off"/> when <paramref name="flashIntensity"/>
-    /// is <c>&lt;= 0</c> or non-finite.
+    /// Evaluates calibre-scaled (<c>7.7 / 12.7 / 15 / 20 / 30 mm</c>), sun-elevation coupled
+    /// warm 2,400–2,800 K muzzle-flash <c>OmniLight3D</c> energy, range, and colour.
+    /// Strictly <see cref="CombatLightSample.Off"/> (<c>0.0f</c> energy) in bright daylight
+    /// (<paramref name="sunElevationDeg"/> <c>&gt;= +5°</c> or non-finite) and whenever
+    /// <paramref name="flashIntensity"/> or <paramref name="bounceScale"/> is <c>&lt;= 0</c>
+    /// (ADR-0045 Pillar B, Spec 0093).
     /// </summary>
     public static CombatLightSample ComputeMuzzleFlashLight(
         float sunElevationDeg,
         float calibreMm,
         float flashIntensity,
-        double timeSec)
+        double timeSec,
+        float bounceScale = 1.0f)
     {
         if (!float.IsFinite(flashIntensity) || flashIntensity <= 0.0f)
         {
             return CombatLightSample.Off;
         }
 
+        if (!float.IsFinite(bounceScale) || bounceScale <= 0.0f)
+        {
+            return CombatLightSample.Off;
+        }
+
+        float night = ComputeNightFactor(sunElevationDeg);
+        if (night <= 0.0f)
+        {
+            return CombatLightSample.Off;
+        }
+
         float flash = Math.Clamp(flashIntensity, 0.0f, 1.0f);
+        float bounce = Math.Clamp(bounceScale, 0.0f, 1.5f);
         float calibre = float.IsFinite(calibreMm) && calibreMm > 0.0f
             ? Math.Clamp(calibreMm, 5.0f, 50.0f)
             : 7.7f;
         float calibreScale = MathF.Pow(calibre / 20.0f, 0.55f);
-        float night = ComputeNightFactor(sunElevationDeg);
 
         float t = WrapTimeSec(timeSec);
         float flicker = 0.90f + 0.10f * MathF.Sin(t * 73.0f + calibre * 0.7f);
 
-        // Subtle warm glint on cowling/wings by day; vivid amber-orange illumination at dusk/night.
-        float envEnergy = 0.65f + (6.80f - 0.65f) * night;
-        float envRange = 6.5f + (18.5f - 6.5f) * night;
+        // Zero OmniLight3D bounce in daylight; warm 2,400-2,800 K cowling/cockpit bounce at dusk/night.
+        float envEnergy = 6.80f * night;
+        float envRange = 6.0f + 12.5f * night;
 
-        float energy = Math.Clamp(envEnergy * calibreScale * flash * flicker, 0.0f, 14.0f);
+        float energy = Math.Clamp(envEnergy * calibreScale * flash * bounce * flicker, 0.0f, 14.0f);
         float range = Math.Clamp(
-            envRange * (0.78f + 0.22f * calibreScale) * (0.75f + 0.25f * flash),
+            envRange * (0.78f + 0.22f * calibreScale) * (0.75f + 0.25f * flash) * MathF.Sqrt(bounce),
             2.0f,
             26.0f);
 

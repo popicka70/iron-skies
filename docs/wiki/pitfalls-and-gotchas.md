@@ -11,6 +11,7 @@ related_adrs:
   - "0029"
   - "0030"
   - "0044"
+  - "0045"
 related_specs:
   - "0004"
   - "0026"
@@ -19,6 +20,7 @@ related_specs:
   - "0061"
   - "0072"
   - "0089"
+  - "0093"
 ---
 
 # Operational Pitfalls & Gotchas
@@ -90,6 +92,8 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Continental `CarvedTerrain` / `WaterwayData` LRU thrash & `MountainPatchManager` unwrapping (`WaterMaskLoader.cs`, `StructureStreamer.ImmediatePrewarm.cs`, `RiverNetwork.cs`, `Main.LivingWorld.Air.cs`):** Sampling `CarvedTerrain.HeightAt` across millions of continental cells/vertices evicts the 64-tile `WaterwayData` LRU on every row (`20–26 s` startup stall); always unwrap **both** `CarvedTerrain` and `MountainPatchManager` in a loop to reach `GeodeticTerrain` (`Mid`/`Coarse`, `includeInset30: false`) for sea-discard masks, L2 blocks, rivers, and macro air seeding.
 - **`LandmarkDefinition.Ring` is absolute theatre-local metres & `StructureStreamer` `_zeroBytes` pre-alloc (`StructureObstacleField.Landmarks.cs`, `StructureStreamer.CommitAndPools.cs`):** `LandmarkDefinition.Ring` coordinates are already absolute (adding `CentreEast/CentreNorth` doubles far-from-origin coordinates and explodes spatial grids into `100M+` entries / `15 s`), and any immediate-spawn mesh upload fast path bypassing `QueueMeshUploads` must pre-allocate `_zeroBytes`/`_zeroVertexBytes`/`_zeroAttributeBytes` + slice pool buffers in `InitSurfaceLayout()` before `CompactHeapForFlight()`, or the first streamed cell in flight triggers a `1.92 MiB` LOH allocation failing `--only alloc`.
 - **Fixed-gun muzzle capacity & turret-local barrel axes (`SpitfireCombatFx.Muzzles.cs`, `GunnerSystem.Muzzles.cs`, `GunnerVisual.cs`, Spec 0091):** Keep `SpitfireCombatFx.MaxMuzzleNodes >= 16` (12-gun `hurricane-mk2b` silently drops slots `>= 8` at cap `8`), compute multi-barrel turret offsets perpendicular to `curDirBody` (`ComputeBarrelMuzzleBody`) with `barrelLengthM` tip projection rather than fixed Body `+Y`, and track `retractNode` (`BallTurretLift`) vertical offset in `GunnerVisual` via `retractNode.Position.Y - (float)(-pivot.Z)`.
+- **Rebuild `TrainingEnv.csproj` after `IronSkies.FlightModel` schema changes (`tools/ai_training/env/TrainingEnv.csproj`):** Whenever `IronSkies.FlightModel` data schemas change (e.g., `ammunition.json` adding new `TracerColorKind` or `AmmunitionKind` values in Specs 0092–0093), rebuild `dotnet build tools/ai_training/env/TrainingEnv.csproj -c Release` before running `test_ai_training_env.py` or `test_ai_policy_training.py`, otherwise the stale Release binary fails parsing updated JSON assets.
+- **Never apply `night_boost` twice on tracers or add caliber-blind `px_expand` (`TracerVisualModel.cs`, `tracer_streak.gdshader`, Spec 0093):** Apply `nightBoost` strictly once in `TracerVisualModel.Evaluate` (never multiply `ALBEDO * night_boost` again in the fragment shader) and always use a true viewport-normalized `max(world_width, px_min * 2 * w_clip / (proj_y * VIEWPORT_SIZE.y))` floor with per-instance caliber `px_min` rather than additive `px_expand` so small-caliber `7.7 mm` rounds stay visibly finer than `20/30 mm` shells.
 
 ## Key Entry Points
 

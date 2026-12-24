@@ -105,6 +105,7 @@
     <Compile Include="..\..\game\scripts\SpitfireExteriorMotionModel.cs" Link="SpitfireExteriorMotionModel.cs" />
     <Compile Include="..\..\game\scripts\SpitfireCombatFxModel.cs" Link="SpitfireCombatFxModel.cs" />
     <Compile Include="..\..\game\scripts\FleetCombatFxModel.cs" Link="FleetCombatFxModel.cs" />
+    <Compile Include="..\..\game\scripts\MuzzleFlashVisualModel.cs" Link="MuzzleFlashVisualModel.cs" />
     <Compile Include="..\..\game\scripts\TracerVisualModel.cs" Link="TracerVisualModel.cs" />
     <Compile Include="..\..\game\scripts\AirframeDebrisModel.cs" Link="AirframeDebrisModel.cs" />
     <Compile Include="..\..\game\scripts\AirframeDamageVisualModel.cs" Link="AirframeDamageVisualModel.cs" />

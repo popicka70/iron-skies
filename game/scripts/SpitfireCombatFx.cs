@@ -299,6 +299,7 @@ public sealed partial class SpitfireCombatFx : Node3D
         AddChild(_worldRoot);
 
         BuildMuzzleFlashes();
+        BuildWeaponCorditeAndEmbers();
         BuildCombatLight();
         BuildSpentCases();
         BuildPlumes();
@@ -345,7 +346,7 @@ public sealed partial class SpitfireCombatFx : Node3D
 
     public void ResetState()
     {
-        Array.Clear(_muzzleTimer);
+        ResetWeaponPools();
         Array.Clear(_cases);
         Array.Clear(_plumes);
         Array.Clear(_sparks);
@@ -434,6 +435,8 @@ public sealed partial class SpitfireCombatFx : Node3D
         UploadRibbons(aircraftGlobalTransform);
         UploadCases(dt);
         UploadPlumes(dt);
+        UploadCorditePuffs(dt);
+        UploadWeaponEmbers(dt);
         UploadSparks(dt);
     }
 
@@ -815,6 +818,7 @@ public sealed partial class SpitfireCombatFx : Node3D
         {
             if (_contrailCount[e] > 0) ShiftRing(_contrails[e], shift);
         }
+        ShiftWeaponPools(shift);
         ShiftDamagePlumeRings(shift);
     }
 
@@ -853,6 +857,7 @@ public sealed partial class SpitfireCombatFx : Node3D
                 _lastSunDir = sunDir;
                 _plumesMat.SetShaderParameter(SunDirParam, sunDir);
                 _ribbonMat.SetShaderParameter(SunDirParam, sunDir);
+                SyncWeaponSunDir(sunDir);
             }
         }
     }
@@ -924,7 +929,8 @@ public sealed partial class SpitfireCombatFx : Node3D
 
         float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
         CombatLightingModel.CombatLightSample muzzleSample = hasMuzzle
-            ? CombatLightingModel.ComputeMuzzleFlashLight(sunElev, _lastMuzzlePeakCalibreMm, _lastMuzzleFlashIntensity, _fxTimeSec)
+            ? CombatLightingModel.ComputeMuzzleFlashLight(
+                sunElev, _lastMuzzlePeakCalibreMm, _lastMuzzleFlashIntensity, _fxTimeSec, _lastMuzzleBounceScale)
             : CombatLightingModel.CombatLightSample.Off;
         CombatLightingModel.CombatLightSample fireSample = hasFire
             ? CombatLightingModel.ComputeAircraftFireLight(sunElev, _lastEngineFireIntensity, _fxTimeSec)

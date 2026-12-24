@@ -1,12 +1,11 @@
 {
   "max_lines": 1200,
   "files": {
-    "game/scripts/CombatVisual.cs": 1561,
     "game/scripts/FleetExhaustAndPropModel.cs": 1350,
     "game/scripts/Gallery.cs": 1763,
     "game/scripts/Net/NetworkServer.cs": 1692,
     "game/scripts/SpitfireCockpit.cs": 1451,
-    "game/scripts/SpitfireCombatFx.cs": 1769,
+    "game/scripts/SpitfireCombatFx.cs": 1483,
     "game/scripts/SpitfireSoundscapeSynth.cs": 1720,
     "game/scripts/World/Airfield.cs": 2534,
     "game/scripts/World/AirfieldStructureLayout.cs": 1603,

@@ -58,11 +58,12 @@ public sealed class NightCombatDynamicFxTests
             prevTracer = tracer;
         }
 
-        // Strict increase from midday (+5 deg) to full night (-6 deg).
+        // Strict increase from midday (+5 deg) to full night (-6 deg); daylight muzzle light is strictly 0.
         Assert.Equal(0.0f, CombatLightingModel.ComputeNightFactor(5.0f));
         Assert.Equal(1.0f, CombatLightingModel.ComputeNightFactor(-6.0f));
-        Assert.True(CombatLightingModel.ComputeMuzzleFlashLight(-6.0f, 20.0f, 1.0f, 1.0).Energy
-            > CombatLightingModel.ComputeMuzzleFlashLight(5.0f, 20.0f, 1.0f, 1.0).Energy * 4.0f);
+        Assert.False(CombatLightingModel.ComputeMuzzleFlashLight(5.0f, 20.0f, 1.0f, 1.0).Active);
+        Assert.Equal(0.0f, CombatLightingModel.ComputeMuzzleFlashLight(5.0f, 20.0f, 1.0f, 1.0).Energy);
+        Assert.True(CombatLightingModel.ComputeMuzzleFlashLight(-6.0f, 20.0f, 1.0f, 1.0).Energy > 5.0f);
         Assert.True(CombatLightingModel.ComputeAircraftFireLight(-6.0f, 1.0f, 1.0).Energy
             > CombatLightingModel.ComputeAircraftFireLight(5.0f, 1.0f, 1.0).Energy * 4.0f);
         Assert.True(CombatLightingModel.ComputeBuildingFireLight(-6.0f, 0.9f, 120.0f, 1.0).Energy > 5.0f);
@@ -70,7 +71,7 @@ public sealed class NightCombatDynamicFxTests
     }
 
     [Fact]
-    public void MuzzleFlashLight_CalibreScalingAndZeroWhenIdle()
+    public void MuzzleFlashLight_CalibreScalingAndZeroWhenIdleOrDaylight()
     {
         // Zero / negative / NaN flashIntensity strictly turns the light off.
         foreach (float idle in new[] { 0.0f, -0.5f, float.NaN })
@@ -81,8 +82,16 @@ public sealed class NightCombatDynamicFxTests
             Assert.Equal(0.0f, off.RangeM);
         }
 
-        // Strictly ordered calibre scaling: 30 mm > 20 mm > 12.7 mm > 7.7 mm (both night and day).
-        foreach (float elev in new[] { -8.0f, 0.0f, 42.0f })
+        // Bright daylight (>= +5 deg) strictly yields 0.0 OmniLight3D energy (Spec 0093).
+        foreach (float dayElev in new[] { 5.0f, 15.0f, 42.0f })
+        {
+            var dayLight = CombatLightingModel.ComputeMuzzleFlashLight(dayElev, 30.0f, 1.0f, 0.0);
+            Assert.False(dayLight.Active);
+            Assert.Equal(0.0f, dayLight.Energy);
+        }
+
+        // Strictly ordered calibre scaling at dusk & night: 30 mm > 20 mm > 12.7 mm > 7.7 mm.
+        foreach (float elev in new[] { -8.0f, 0.0f })
         {
             var c77 = CombatLightingModel.ComputeMuzzleFlashLight(elev, 7.7f, 0.9f, 0.0);
             var c127 = CombatLightingModel.ComputeMuzzleFlashLight(elev, 12.7f, 0.9f, 0.0);

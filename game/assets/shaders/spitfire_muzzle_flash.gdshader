@@ -1,16 +1,39 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
 
-// Spitfire LF Mk IX wing-gun muzzle flash shader (Protected, ADR-0015).
-// Single batched MultiMesh draw call for all 6 C-wing gun muzzles (2x 20 mm Hispano + 4x Browning ports).
-// Vertex COLOR.r: 0.0 = longitudinal gas cone (UV.x: 0 muzzle -> 1 tip, UV.y: 0..1 width),
-//                 1.0 = transverse front muzzle star (UV: 0..1 centered at 0.5, 0.5).
-// INSTANCE_CUSTOM: r = flash intensity (0..1), g = kind (0 = 20mm cannon, 1 = MG), b = shot phase (0..1).
+// Airflow-sheared daylight/night aircraft muzzle flash shader (Protected, ADR-0015 / ADR-0045 / Spec 0093).
+// Shared across fixed wing/nose/cowl/hub/flash-hider batteries (archetypes A-E, G) and bomber turrets (F).
+// Vertex COLOR.r: 0.0 = longitudinal gas plume (UV.x: 0 muzzle -> 1 tip, UV.y: 0..1 across),
+//                 1.0 = transverse muzzle-crown star (UV: 0..1 centered at 0.5, 0.5).
+// INSTANCE_CUSTOM: r = flash intensity (0..1, already photopic/scotopic & convex-decay scaled),
+//                  g = normalized caliber (0 = 7.7 mm -> 1 = 30 mm),
+//                  b = shot phase (0..1),
+//                  a = archetype mode (0.0..0.5 = normal mount A-F, > 0.5 = Archetype G night flash hider).
+
+uniform float night_factor = 0.0;
+uniform float slipstream_shear = 0.0;
 
 varying vec4 v_custom;
+varying float v_shear;
 
 void vertex() {
 	v_custom = INSTANCE_CUSTOM;
+	float shear = clamp(slipstream_shear, 0.0, 1.4);
+	v_shear = shear;
+
+	// Airflow slipstream shearing: in flight, expanding outer gas skirts are swept aft (+Z in
+	// barrel-local space where -Z is forward along the bore) instead of hanging ahead of the lip.
+	if (COLOR.r < 0.5) {
+		float along = UV.x;
+		float radial = abs(UV.y - 0.5) * 2.0;
+		float aft_pull = shear * (0.28 * along + 0.42 * radial * along);
+		VERTEX.z += aft_pull;
+		// Slight radial compression of the supersonic Mach core under high dynamic pressure.
+		VERTEX.xy *= mix(1.0, 0.82, clamp(shear * 0.65, 0.0, 1.0) * along);
+	} else {
+		// Pull the muzzle-crown star slightly tighter to the port lip under slipstream.
+		VERTEX.z += shear * 0.04;
+	}
 }
 
 void fragment() {
@@ -18,8 +41,10 @@ void fragment() {
 	if (intensity <= 0.002) {
 		discard;
 	}
-	float is_mg = v_custom.g;
-	float phase = v_custom.b * 6.28318;
+	float cal_norm = clamp(v_custom.g, 0.0, 1.0);
+	float phase = v_custom.b * 6.2831853;
+	float is_flash_hider = step(0.5, v_custom.a);
+	float night = clamp(night_factor, 0.0, 1.0);
 	float is_star = COLOR.r;
 
 	float mask = 0.0;
@@ -28,33 +53,52 @@ void fragment() {
 	if (is_star < 0.5) {
 		float along = UV.x;
 		float across = abs(UV.y - 0.5) * 2.0;
-		float width_profile = mix(0.30, 1.0, smoothstep(0.0, 0.22, along)) * smoothstep(1.0, 0.06, along);
-		float radial = smoothstep(max(0.05, width_profile), 0.0, across);
-		float axial = smoothstep(0.0, 0.04, along) * smoothstep(1.0, 0.10, along);
-		float flicker = 0.82 + 0.18 * sin(along * 18.0 + phase * 3.0 + UV.y * 9.0);
+		// Quenched compact Mach bottle: narrows sharply toward the tip when slipstream is high.
+		float tip_cut = mix(0.95, 0.72, clamp(v_shear * 0.65, 0.0, 1.0));
+		float width_profile = mix(0.28, 0.96, smoothstep(0.0, 0.20, along))
+			* smoothstep(tip_cut, 0.04, along);
+		float radial = smoothstep(max(0.04, width_profile), 0.0, across);
+		float axial = smoothstep(0.0, 0.035, along) * smoothstep(tip_cut, 0.08, along);
+		float flicker = 0.80 + 0.20 * sin(along * 22.0 + phase * 3.0 + UV.y * 11.0);
 		mask = radial * axial * flicker;
-		core = smoothstep(0.42, 0.0, across) * smoothstep(0.58, 0.02, along);
+		core = smoothstep(0.36, 0.0, across) * smoothstep(0.46, 0.02, along);
 	} else {
 		vec2 p = (UV - vec2(0.5)) * 2.0;
 		float r = length(p);
 		float ang = atan(p.y, p.x) + phase;
-		float petals = mix(5.0, 4.0, is_mg);
-		float lobe = 0.52 + 0.48 * pow(max(0.0, cos(ang * petals)), 2.0);
-		float rad = smoothstep(lobe, 0.04, r);
-		mask = rad * 0.95;
-		core = smoothstep(0.38, 0.0, r);
+		float petals = mix(4.0, 6.0, cal_norm);
+		float lobe = 0.44 + 0.56 * pow(max(0.0, cos(ang * petals)), 2.4);
+		float rad = smoothstep(lobe, 0.03, r);
+		mask = rad * 0.90;
+		core = smoothstep(0.32, 0.0, r);
 	}
 
-	// Vivid daylight-legible propellant combustion: deep amber-orange rim -> fiery gold -> white-hot core.
-	vec3 outer_col = mix(vec3(1.15, 0.36, 0.04), vec3(1.10, 0.28, 0.03), is_mg);
-	vec3 mid_col = mix(vec3(1.65, 0.92, 0.18), vec3(1.55, 0.72, 0.14), is_mg);
-	vec3 core_col = vec3(2.35, 2.15, 1.45);
+	// Daylight: brief pale translucent yellow-white lip glint (never an opaque orange fireball).
+	// Night: crisp compact white-yellow core with warm amber-orange sheared skirt (or muted deep
+	// amber on Archetype G Mündungsfeuerdämpfer flash hiders with zero blinding white glare).
+	vec3 day_outer = vec3(1.05, 0.78, 0.42);
+	vec3 day_core = vec3(1.55, 1.42, 1.10);
 
-	vec3 col = mix(outer_col, mid_col, smoothstep(0.12, 0.60, mask));
-	col = mix(col, core_col, core);
+	vec3 night_outer = mix(vec3(1.18, 0.34, 0.04), vec3(1.35, 0.46, 0.07), cal_norm);
+	vec3 night_mid = mix(vec3(1.75, 0.86, 0.18), vec3(2.05, 1.08, 0.26), cal_norm);
+	vec3 night_core = mix(vec3(2.35, 2.05, 1.35), vec3(2.85, 2.55, 1.75), cal_norm);
 
-	float alpha = clamp(pow(mask, 0.72) * intensity, 0.0, 0.96);
-	if (alpha <= 0.005) {
+	// Archetype G flash hider: deep suppressed amber-orange, no white-hot glare.
+	vec3 hider_outer = vec3(0.75, 0.20, 0.03);
+	vec3 hider_core = vec3(1.15, 0.44, 0.08);
+
+	vec3 normal_day = mix(day_outer, day_core, core);
+	vec3 normal_night = mix(night_outer, night_mid, smoothstep(0.15, 0.62, mask));
+	normal_night = mix(normal_night, night_core, core);
+
+	vec3 active_col = mix(normal_day, normal_night, smoothstep(0.10, 0.80, night));
+	vec3 hider_col = mix(hider_outer, hider_core, core);
+	vec3 col = mix(active_col, hider_col, is_flash_hider);
+
+	// Crisp feathered silhouette (no fattened pow(mask, 0.72) blob edges).
+	float shape = pow(clamp(mask, 0.0, 1.0), mix(1.35, 1.05, night));
+	float alpha = clamp(shape * intensity, 0.0, mix(0.65, 0.94, night));
+	if (alpha <= 0.004) {
 		discard;
 	}
 	ALBEDO = col;

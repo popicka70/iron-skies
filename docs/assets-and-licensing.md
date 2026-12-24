@@ -362,7 +362,7 @@ the earlier CC BY 4.0 notice for original art never reached anyone outside the p
 
 | Artifact | Licence |
 | --- | --- |
-| Source code: `src/`, `game/scripts/`, `tests/`, shaders (except ADR-0015 protected shaders `spitfire_*.gdshader` and `airframe_damaged.gdshader`), scenes, project files, build/CI scripts, and the generic tools (`tools/**` except the generators below) | MIT (`LICENSE`) |
+| Source code: `src/`, `game/scripts/`, `tests/`, shaders (except ADR-0015 protected shaders `spitfire_*.gdshader`, `airframe_damaged.gdshader`, `tracer_streak.gdshader`, `tracer_smoke.gdshader`, and `ballistic_impact_fx.gdshader`), scenes, project files, build/CI scripts, and the generic tools (`tools/**` except the generators below) | MIT (`LICENSE`) |
 | Scripted mission definitions: `game/assets/missions/*.json` (`01-normandy-patrol.json` through `10-rhine-interception.json`, historical WW2 campaign data authored in-house using factual coordinates and existing game IDs) | MIT (`LICENSE`) |
 | Project-original assets: aircraft exteriors and cockpits, landmarks, textures and paint, decals, forest atlases and species data, sounds and engine-sound tables, music, UI art (splash, icon) | **Protected** — all rights reserved (`LICENSE-ASSETS.md`) |
 | Generators of one specific asset: `tools/blender/build_*.py` (except the generic `build_lods.py`), `tools/blender/landmarks/build_*.py`, `tools/textures/gen_*.py` | Like the asset they produce (protected, or CC BY-SA for the exceptions); see `tools/blender/LICENSE`, `tools/textures/LICENSE` |

@@ -81,11 +81,14 @@ public partial class Main : Node3D
             return;
         }
 
-        if (string.Equals(_demoStrafeImpactsMode, "armor", StringComparison.OrdinalIgnoreCase))
+        bool airborneMode = string.Equals(_demoStrafeImpactsMode, "armor", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(_demoStrafeImpactsMode, "airburst", StringComparison.OrdinalIgnoreCase);
+        if (airborneMode)
         {
             Vec3 anchorGridPos = _sim.State.Position;
             Quat anchorOri = _sim.State.Orientation;
-            if (_enemies.Count > 0
+            if (string.Equals(_demoStrafeImpactsMode, "armor", StringComparison.OrdinalIgnoreCase)
+                && _enemies.Count > 0
                 && (_enemies[0].Sim.State.Position - _sim.State.Position).Length <= 250.0)
             {
                 Enemy e = _enemies[0];

@@ -100,6 +100,7 @@ public sealed partial class MultiplayerMain : Node3D
     private EngineAudio _audio = null!;
     private DetonationAudio? _detonationAudio;
     private CombatVisual _combat = null!;
+    private GunnerVisual? _gunnerVisual;
     private StoreVisual _storeVisual = null!;
     private Camera3D _camera = null!;
     private Godot.Environment _environment = null!;
@@ -573,8 +574,9 @@ public sealed partial class MultiplayerMain : Node3D
     }
 
     /// <summary>
-    /// A server-owned defensive-gun fire event (spec 0011 S2b goal 4): draw a tracer streak
-    /// at the round's muzzle. The client never runs the gunner AI; it only renders the event.
+    /// A server-owned defensive-gun fire event (Spec 0093 Step 4): forward-projects a
+    /// belt-calibrated tracer from the barrel tip along aim direction and triggers a remote
+    /// archetype-F turret flash + cordite smoke puff.
     /// </summary>
     private void OnGunnerFire(NetGunnerFire fire)
     {
@@ -583,12 +585,94 @@ public sealed partial class MultiplayerMain : Node3D
             return;
         }
 
-        Vector3 head = _renderOrigin.Globe?.EcefPosition(fire.MuzzlePosition)
+        Vector3 muzzle = _renderOrigin.Globe?.EcefPosition(fire.MuzzlePosition)
             ?? SimBridge.ToGodot(fire.MuzzlePosition, _renderOrigin);
-        Vector3 tail = _renderOrigin.Globe?.EcefPosition(fire.MuzzlePosition - fire.Direction * 25.0)
-            ?? SimBridge.ToGodot(fire.MuzzlePosition - fire.Direction * 25.0, _renderOrigin);
-        _combat.SpawnGunnerTracer(head, tail);
+        Vector3 dir = _renderOrigin.Globe is { } globe
+            ? globe.EcefVector(fire.Direction).Normalized()
+            : SimBridge.ToGodot(fire.Direction).Normalized();
+        if (dir.LengthSquared() < 1e-4f)
+        {
+            dir = Vector3.Forward;
+        }
+
+        Vector3 remoteVelWorld = Vector3.Zero;
+        if (_remotes.TryGetValue(fire.ShooterId, out RemotePlayer? remote))
+        {
+            remoteVelWorld = _renderOrigin.Globe is { } velGlobe
+                ? velGlobe.EcefVector(remote.Motion.Velocity)
+                : SimBridge.ToGodot(remote.Motion.Velocity);
+        }
+
+        float calMm = fire.CaliberMm > 1.0f ? fire.CaliberMm : 12.7f;
+        _gunnerVisual?.TriggerRemoteTurretFlash(muzzle, dir, calMm, remoteVelWorld);
+
+        TracerColorKind color = fire.CaliberMm > 0.0f
+            ? fire.TracerColor
+            : TracerColorKind.RedHeadlight;
+        if (color != TracerColorKind.None)
+        {
+            float muzzleSpeed = calMm >= 19.0f ? 840.0f : (calMm >= 12.0f ? 870.0f : 750.0f);
+            Vector3 velocityWorld = remoteVelWorld + dir * muzzleSpeed;
+            _combat.SpawnRemoteCalibratedTracer(
+                muzzle,
+                velocityWorld,
+                calMm,
+                color,
+                ignitionDelaySeconds: 0.020,
+                burnSeconds: 1.45,
+                phaseSeed: ((fire.ShooterId * 17 + fire.MountIndex * 31) % 100) * 0.01f);
+        }
     }
+
+    private bool IsImpactOverWater(Vec3 combatPosition)
+    {
+        double east, north, impactHeight;
+        if (_renderOrigin.Globe is { } globe)
+        {
+            Vec3 grid = globe.GridAt(GlobeGeodesy.FromEcef(combatPosition));
+            east = grid.X;
+            north = grid.Y;
+            impactHeight = grid.Z;
+        }
+        else
+        {
+            east = combatPosition.X;
+            north = combatPosition.Y;
+            impactHeight = combatPosition.Z;
+        }
+
+        if (_map is CarvedTerrain carved)
+        {
+            if (carved.DynamicWaterSampler is { } dyn && dyn(east, north, out _))
+            {
+                return true;
+            }
+
+            if (carved.Waterways is { } waterways && waterways.Covers(east, north))
+            {
+                double riverSurface = waterways.SurfaceAt(east, north);
+                if (double.IsFinite(riverSurface))
+                {
+                    return true;
+                }
+
+                return waterways.IsInland(east, north)
+                    ? _waterMask?.ClassAt(east, north) == WaterClass.Water
+                    : _waterMask?.IsWater(east, north, carved.UncarvedHeightAt(east, north)) ?? impactHeight <= 0.5;
+            }
+
+            if (carved.IsNearRiver(east, north, 0.0))
+            {
+                return true;
+            }
+        }
+
+        double surfaceH = _map is not null ? _map.HeightAt(east, north) : impactHeight;
+        return _waterMask?.IsWater(east, north, surfaceH) ?? surfaceH <= 0.5;
+    }
+
+    private double ImpactGroundHeightAt(Vec3 combatPosition) =>
+        _ground is not null ? _ground.HeightAt(combatPosition.X, combatPosition.Y) : 0.0;
 
     public override void _PhysicsProcess(double delta)
     {

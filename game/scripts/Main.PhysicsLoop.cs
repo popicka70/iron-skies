@@ -363,6 +363,12 @@ public partial class Main : Node3D
             playerControls = playerControls with { Fire = true };
         }
 
+        if (_scriptedFireBurstTicks is { } burst
+            && _tick >= burst.StartTick && _tick <= burst.EndTick)
+        {
+            playerControls = playerControls with { Fire = true };
+        }
+
         return playerControls;
     }
 

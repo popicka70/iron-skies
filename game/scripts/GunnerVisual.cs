@@ -1,101 +1,165 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using IronSkies.FlightModel.Combat;
 using IronSkies.FlightModel.Math;
+using IronSkies.Game.World;
 
 namespace IronSkies.Game;
 
 /// <summary>
-/// Defensive-gun muzzle flashes (spec 0011 S2b goal 3). One small emissive flash per
-/// mount, shown for a few frames at the mount pivot (body frame from
-/// <c>gunners.json</c>) whenever the mount fires (its ammunition drops). The shooter
-/// node supplies the current pose, so the flash rides the bomber; nothing here affects
-/// the simulation. The tracer streaks themselves are drawn by <see cref="CombatVisual"/>.
-///
-/// <para>No bomber model has named turret nodes (checked: only the gear-tail nodes match
-/// a turret name), so the mount is not slewed — the flash sits at the pivot and the
-/// tracer shows the aim. Slew is a model change (out of scope for S2b).</para>
-///
-/// <para>Rework (spec 0011 S2b goal 1): the flashes are a single pooled
-/// <see cref="MultiMesh"/> of camera-facing quads (one draw call, additive so overlapping
-/// flashes brighten) — no per-mount <see cref="MeshInstance3D"/> nodes and no per-frame
-/// allocation. An inactive mount is an instance scaled to zero (degenerate, draws
-/// nothing); <see cref="MultiMesh.VisibleInstanceCount"/> keeps the whole pool resident.</para>
+/// Defensive-gun muzzle flashes and aft-swept cordite smoke puffs (ADR-0045 Pillar B, Spec 0093).
+/// Drives per-barrel tip flashes (with crossflow slipstream shearing), caliber-scaled cordite
+/// smoke puffs, and daylight/night attenuation through <see cref="MuzzleFlashVisualModel"/>
+/// (Archetype F), retiring the static 1.2 m / 60 ms additive disc. Zero per-frame allocations
+/// and 0 draw calls (<c>Visible = false</c>) when idle.
 /// </summary>
 public sealed partial class GunnerVisual : Node3D
 {
+    private static readonly StringName NightFactorParam = "night_factor";
+    private static readonly StringName SlipstreamShearParam = "slipstream_shear";
+    private static readonly StringName SunDirParam = "sun_dir";
+    private static readonly Aabb WorldFxBounds = new(
+        new Vector3(-50_000.0f, -50_000.0f, -50_000.0f),
+        new Vector3(100_000.0f, 100_000.0f, 100_000.0f));
+
+    private const int MaxTurretCorditePuffs = 128;
+    private const int MaxRemoteTurretFlashes = 32;
+
     private sealed class Binding
     {
         public required GunnerSystem Gunner { get; init; }
         public required Node3D Shooter { get; init; }
-        public int[] LastAmmo = System.Array.Empty<int>();
-        public double[] Timers = System.Array.Empty<double>();
-        public int[] BarrelStart = System.Array.Empty<int>();
-        public int[] BarrelCount = System.Array.Empty<int>();
-        public Node3D?[] RetractNodes = System.Array.Empty<Node3D?>();
-        public int BaseIndex;
+        public int[] LastAmmo = Array.Empty<int>();
+        public float[] Age = Array.Empty<float>();
+        public float[] Duration = Array.Empty<float>();
+        public float[] Phase = Array.Empty<float>();
+        public bool[] Active = Array.Empty<bool>();
+        public float[] CaliberMm = Array.Empty<float>();
+        public MuzzleMountArchetype[] Archetypes = Array.Empty<MuzzleMountArchetype>();
+        public int[] BarrelCount = Array.Empty<int>();
+        public Node3D?[] RetractNodes = Array.Empty<Node3D?>();
+        public Vector3 PrevShooterOrigin;
+        public bool HasPrevOrigin;
+    }
+
+    private struct TurretCorditePuff
+    {
+        public bool Active;
+        public Vector3 Pos;
+        public Vector3 Vel;
+        public float Age;
+        public float Lifetime;
+        public float StartScale;
+        public float EndScale;
+        public float Seed;
+        public float Opacity;
+    }
+
+    private struct RemoteTurretFlash
+    {
+        public bool Active;
+        public Vector3 MuzzleWorld;
+        public Vector3 AimDirWorld;
+        public Vector3 AircraftVelWorld;
+        public float CaliberMm;
+        public float Age;
+        public float Duration;
+        public float Phase;
     }
 
     private readonly List<Binding> _bindings = new();
     private MultiMesh _flashes = null!;
-    private int _flashCount;
+    private MultiMeshInstance3D _flashesNode = null!;
+    private ShaderMaterial _flashMat = null!;
+    private int _flashPoolCapacity;
     private int _activeFlashes;
+    private float _lastShaderNight = -1.0f;
+    private float _lastShaderShear = -1.0f;
+
+    private MultiMesh _corditeMm = null!;
+    private MultiMeshInstance3D _corditeNode = null!;
+    private ShaderMaterial _corditeMat = null!;
+    private readonly TurretCorditePuff[] _cordite = new TurretCorditePuff[MaxTurretCorditePuffs];
+    private int _corditeCursor;
+    private bool _anyCorditeActive;
+    private int _lastAtmoRevision = -1;
+
+    private readonly RemoteTurretFlash[] _remoteFlashes = new RemoteTurretFlash[MaxRemoteTurretFlashes];
+    private int _remoteFlashCursor;
+    private bool _anyRemoteFlashes;
+
+    private uint _rng = 0x6A09E667u;
 
     /// <summary>Flashes lit on the last frame (the <c>[perf]</c> log).</summary>
     public int ActiveFlashCount => _activeFlashes;
 
-    /// <summary>Flash billboard size (m) — small, a few frames at the barrel tip.</summary>
-    private const float FlashSize = 1.2f;
-
-    /// <summary>Flash lifetime (s) — a few frames at 60 Hz.</summary>
-    private const double FlashSeconds = 0.06;
+    /// <summary>Turret cordite smoke puffs active on the last frame.</summary>
+    public int ActiveCorditeCount { get; private set; }
 
     public void Build()
     {
-        var mesh = new QuadMesh { Size = new Vector2(1.0f, 1.0f) };
-        var material = new StandardMaterial3D
+        Shader? flashShader = ResourceLoader.Load<Shader>("res://assets/shaders/spitfire_muzzle_flash.gdshader");
+        _flashMat = new ShaderMaterial
         {
-            AlbedoColor = new Color(1.0f, 0.72f, 0.28f),
-            EmissionEnabled = true,
-            Emission = new Color(1.0f, 0.62f, 0.18f),
-            EmissionEnergyMultiplier = 3.0f,
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            AlbedoTexture = SoftDisc(),
-            BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
-            // Without this the billboard ignores the instance scale: hidden (zero-scale) flashes
-            // were drawn all the time as 1 m squares at the bomber's origin.
-            BillboardKeepScale = true,
-            // A turret pivot next to the pilot must not flood the cabin with its flash.
-            DistanceFadeMode = BaseMaterial3D.DistanceFadeModeEnum.PixelAlpha,
-            DistanceFadeMinDistance = 2.5f,
-            DistanceFadeMaxDistance = 6.0f,
-            BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+            Shader = flashShader,
+            RenderPriority = 3,
         };
+        _flashPoolCapacity = MaxRemoteTurretFlashes;
         _flashes = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            InstanceCount = 0,
-            Mesh = mesh,
+            UseCustomData = true,
+            InstanceCount = _flashPoolCapacity,
+            VisibleInstanceCount = 0,
+            Mesh = SpitfireCombatFx.BuildMuzzleFlashUnitMesh(),
         };
-        AddChild(new MultiMeshInstance3D
+        _flashesNode = new MultiMeshInstance3D
         {
             Name = "Flashes",
             Multimesh = _flashes,
-            MaterialOverride = material,
+            MaterialOverride = _flashMat,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
+            CustomAabb = WorldFxBounds,
+            Visible = false,
+        };
+        AddChild(_flashesNode);
+
+        Shader? plumeShader = ResourceLoader.Load<Shader>("res://assets/shaders/spitfire_fx_plume.gdshader");
+        _corditeMat = new ShaderMaterial
+        {
+            Shader = plumeShader,
+            RenderPriority = 1,
+        };
+        _corditeMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            InstanceCount = MaxTurretCorditePuffs,
+            VisibleInstanceCount = 0,
+            Mesh = new QuadMesh { Size = Vector2.One },
+        };
+        _corditeNode = new MultiMeshInstance3D
+        {
+            Name = "TurretCorditePuffs",
+            Multimesh = _corditeMm,
+            MaterialOverride = _corditeMat,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            CustomAabb = WorldFxBounds,
+            Visible = false,
+        };
+        AddChild(_corditeNode);
         SetProcess(false);
     }
 
     /// <summary>
     /// Binds the gunner systems to their shooter nodes (the AI bombers and, when the
-    /// player flies a bomber, the player's own aircraft). Rebuilds the per-barrel flash
-    /// pool. An empty list is the pre-S2b behaviour (no flashes).
+    /// player flies a bomber, the player's own aircraft). Rebuilds the per-barrel flash pool.
     /// </summary>
     public void Bind(IReadOnlyList<(GunnerSystem Gunner, Node3D Shooter)> shooters)
     {
         _bindings.Clear();
-        _flashCount = 0;
+        int totalBarrels = 0;
         for (int s = 0; s < shooters.Count; s++)
         {
             (GunnerSystem gunner, Node3D shooter) = shooters[s];
@@ -105,20 +169,24 @@ public sealed partial class GunnerVisual : Node3D
                 Gunner = gunner,
                 Shooter = shooter,
                 LastAmmo = new int[mountCount],
-                Timers = new double[mountCount],
-                BarrelStart = new int[mountCount],
+                Age = new float[mountCount],
+                Duration = new float[mountCount],
+                Phase = new float[mountCount],
+                Active = new bool[mountCount],
+                CaliberMm = new float[mountCount],
+                Archetypes = new MuzzleMountArchetype[mountCount],
                 BarrelCount = new int[mountCount],
                 RetractNodes = new Node3D?[mountCount],
-                BaseIndex = _flashCount,
             };
-            int mountOffset = 0;
             for (int m = 0; m < mountCount; m++)
             {
                 binding.LastAmmo[m] = gunner.MountAmmo(m);
                 int barrels = System.Math.Max(1, gunner.MountGunCount(m));
-                binding.BarrelStart[m] = mountOffset;
                 binding.BarrelCount[m] = barrels;
-                mountOffset += barrels;
+                GunMountDefinition mountDef = gunner.MountDefinition(m);
+                binding.CaliberMm[m] = MuzzleFlashVisualModel.InferCaliberMm(mountDef.Gun);
+                binding.Archetypes[m] = MuzzleFlashVisualModel.DeriveTurretArchetype(mountDef.Gun.MuzzleArchetype);
+                totalBarrels += barrels;
 
                 string? retractName = gunner.MountRetractNode(m);
                 if (!string.IsNullOrWhiteSpace(retractName) && IsInstanceValid(shooter))
@@ -127,19 +195,77 @@ public sealed partial class GunnerVisual : Node3D
                 }
             }
 
-            _flashCount += mountOffset;
             _bindings.Add(binding);
         }
 
-        _flashes.InstanceCount = _flashCount;
-        _flashes.VisibleInstanceCount = _flashCount;
-        HideAllFlashes();
-        SetProcess(_bindings.Count > 0);
+        _flashPoolCapacity = System.Math.Max(MaxRemoteTurretFlashes, totalBarrels + MaxRemoteTurretFlashes);
+        _flashes.InstanceCount = _flashPoolCapacity;
+        _flashes.VisibleInstanceCount = 0;
+        _flashesNode.Visible = false;
+        SetProcess(_bindings.Count > 0 || _anyRemoteFlashes || _anyCorditeActive);
+    }
+
+    /// <summary>
+    /// Triggers one archetype-F turret flash and aft-swept cordite smoke puff for a remote
+    /// multiplayer <c>TypeGunnerFire</c> event (Spec 0093 Step 4, zero heap allocations).
+    /// </summary>
+    public void TriggerRemoteTurretFlash(
+        Vector3 muzzleWorld,
+        Vector3 aimDirWorld,
+        float caliberMm,
+        Vector3 aircraftVelWorld)
+    {
+        float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
+        float cal = caliberMm > 1.0f ? caliberMm : 12.7f;
+        double tasMs = aircraftVelWorld.Length();
+        Vector3 dir = aimDirWorld.LengthSquared() > 1e-6f ? aimDirWorld.Normalized() : Vector3.Forward;
+
+        int slot = _remoteFlashCursor;
+        _remoteFlashCursor = (_remoteFlashCursor + 1) % MaxRemoteTurretFlashes;
+        _remoteFlashes[slot] = new RemoteTurretFlash
+        {
+            Active = true,
+            MuzzleWorld = muzzleWorld,
+            AimDirWorld = dir,
+            AircraftVelWorld = aircraftVelWorld,
+            CaliberMm = cal,
+            Age = 0.0f,
+            Duration = MuzzleFlashVisualModel.ComputeDurationSeconds(cal, sunElev),
+            Phase = NextFloat(),
+        };
+        _anyRemoteFlashes = true;
+
+        CorditePuffSample puff = MuzzleFlashVisualModel.EvaluateCorditePuff(
+            MuzzleMountArchetype.BomberTurret, cal, tasMs, sunElev);
+        Vector3 jitter = new((NextFloat() - 0.5f) * 1.0f, (NextFloat() - 0.5f) * 0.8f, (NextFloat() - 0.5f) * 1.0f);
+        SpawnTurretCordite(
+            muzzleWorld,
+            aircraftVelWorld * puff.AftAdvectionFactor + dir * 2.4f + jitter,
+            puff.LifetimeSeconds,
+            puff.StartScaleMeters,
+            puff.EndScaleMeters,
+            puff.Opacity);
+
+        SetProcess(true);
     }
 
     public override void _Process(double delta)
     {
-        _activeFlashes = 0;
+        float dt = (float)System.Math.Clamp(delta, 0.0, 0.1);
+        float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
+        float night = MuzzleFlashVisualModel.ComputePhotopicNightFactor(sunElev);
+
+        int atmoRev = SkyAtmosphereModel.CurrentRevision;
+        if (atmoRev != _lastAtmoRevision)
+        {
+            _lastAtmoRevision = atmoRev;
+            (float sx, float sy, float sz) = SkyAtmosphereModel.CurrentSunDirection;
+            _corditeMat.SetShaderParameter(SunDirParam, new Vector3(sx, sy, sz));
+        }
+
+        int activeFlashes = 0;
+        float maxShear = 0.0f;
+
         for (int b = 0; b < _bindings.Count; b++)
         {
             Binding binding = _bindings[b];
@@ -149,79 +275,297 @@ public sealed partial class GunnerVisual : Node3D
             }
 
             Transform3D shooter = binding.Shooter.GlobalTransform;
-            for (int m = 0; m < binding.Timers.Length; m++)
+            Vector3 shooterVelWorld = Vector3.Zero;
+            if (binding.HasPrevOrigin && dt > 1e-4f)
+            {
+                Vector3 rawVel = (shooter.Origin - binding.PrevShooterOrigin) / dt;
+                float speed = rawVel.Length();
+                // Ignore floating-origin rebase jumps (> 350 m/s single-frame step).
+                shooterVelWorld = speed < 350.0f ? rawVel : (-shooter.Basis.Z) * 95.0f;
+            }
+            binding.PrevShooterOrigin = shooter.Origin;
+            binding.HasPrevOrigin = true;
+
+            double tasMs = shooterVelWorld.Length();
+            float shear = MuzzleFlashVisualModel.ComputeSlipstreamFactor(tasMs);
+            if (shear > maxShear) maxShear = shear;
+
+            for (int m = 0; m < binding.Active.Length; m++)
             {
                 int ammo = binding.Gunner.MountAmmo(m);
-                if (ammo < binding.LastAmmo[m])
-                {
-                    // The mount fired this frame: light the flashes at every barrel tip.
-                    binding.Timers[m] = FlashSeconds;
-                }
-                else if (binding.Timers[m] > 0.0)
-                {
-                    binding.Timers[m] -= delta;
-                }
-
+                bool fired = ammo < binding.LastAmmo[m];
                 binding.LastAmmo[m] = ammo;
 
-                int barrelStart = binding.BaseIndex + binding.BarrelStart[m];
-                int barrelCount = binding.BarrelCount[m];
-                if (binding.Timers[m] > 0.0)
+                float calMm = binding.CaliberMm[m];
+                MuzzleMountArchetype archetype = binding.Archetypes[m];
+
+                if (fired)
                 {
-                    float retractDeltaY = 0.0f;
-                    Node3D? retractNode = binding.RetractNodes[m];
-                    if (retractNode is not null && IsInstanceValid(retractNode))
+                    binding.Active[m] = true;
+                    binding.Age[m] = 0.0f;
+                    binding.Duration[m] = MuzzleFlashVisualModel.ComputeDurationSeconds(calMm, sunElev);
+                    binding.Phase[m] = NextFloat();
+                }
+
+                if (!binding.Active[m])
+                {
+                    continue;
+                }
+
+                float age = binding.Age[m];
+                MuzzleFlashSample sample = MuzzleFlashVisualModel.EvaluateFlash(
+                    archetype, calMm, tasMs, sunElev, age);
+                binding.Age[m] = age + dt;
+                if (!sample.Visible)
+                {
+                    binding.Active[m] = false;
+                    continue;
+                }
+                if (binding.Age[m] >= sample.DurationSeconds)
+                {
+                    binding.Active[m] = false;
+                }
+
+                float retractDeltaY = 0.0f;
+                Node3D? retractNode = binding.RetractNodes[m];
+                if (retractNode is not null && IsInstanceValid(retractNode))
+                {
+                    Vec3 pivot = binding.Gunner.MountPivotBody(m);
+                    retractDeltaY = retractNode.Position.Y - (float)(-pivot.Z);
+                }
+
+                Vec3 aimBody = binding.Gunner.MountAimDirBody(m);
+                Vector3 aimLocal = new Vector3((float)aimBody.Y, (float)-aimBody.Z, (float)-aimBody.X);
+                Vector3 aimWorld = (shooter.Basis * aimLocal).Normalized();
+                if (aimWorld.LengthSquared() < 0.01f)
+                {
+                    aimWorld = -shooter.Basis.Z;
+                }
+
+                // Crossflow slipstream shearing: bend the turret flash axis slightly into the
+                // oncoming relative airflow (-shooterVelWorld) when firing abeam or aft.
+                Vector3 shearedDir = ComputeCrossflowShearedDirection(aimWorld, shooterVelWorld, shear);
+                float calNorm = System.Math.Clamp((calMm - 7.7f) / (30.0f - 7.7f), 0.0f, 1.0f);
+                CorditePuffSample puff = fired
+                    ? MuzzleFlashVisualModel.EvaluateCorditePuff(archetype, calMm, tasMs, sunElev)
+                    : default;
+
+                int barrelCount = binding.BarrelCount[m];
+                for (int g = 0; g < barrelCount; g++)
+                {
+                    Vec3 muzzle = binding.Gunner.MountBarrelMuzzleBody(m, g);
+                    Vector3 local = new(
+                        (float)muzzle.Y,
+                        (float)-muzzle.Z + retractDeltaY,
+                        (float)-muzzle.X);
+                    Vector3 world = shooter * local;
+
+                    if (activeFlashes < _flashPoolCapacity)
                     {
-                        Vec3 pivot = binding.Gunner.MountPivotBody(m);
-                        retractDeltaY = retractNode.Position.Y - (float)(-pivot.Z);
+                        float phase = (binding.Phase[m] + g * 0.29f) % 1.0f;
+                        Basis basis = BuildAimedFlashBasis(
+                            shearedDir, phase, sample.TransverseRadiusMeters, sample.ForwardLengthMeters);
+                        _flashes.SetInstanceTransform(activeFlashes, new Transform3D(basis, world));
+                        _flashes.SetInstanceCustomData(
+                            activeFlashes,
+                            new Color(sample.Intensity, calNorm, phase, 0.0f));
+                        activeFlashes++;
                     }
 
-                    for (int g = 0; g < barrelCount; g++)
+                    if (fired)
                     {
-                        Vec3 muzzle = binding.Gunner.MountBarrelMuzzleBody(m, g);
-                        Vector3 local = new(
-                            (float)muzzle.Y,
-                            (float)-muzzle.Z + retractDeltaY,
-                            (float)-muzzle.X);
-                        Vector3 world = shooter * local;
-                        _flashes.SetInstanceTransform(barrelStart + g, new Transform3D(
-                            Basis.FromScale(Vector3.One * FlashSize), world));
-                        _activeFlashes++;
-                    }
-                }
-                else
-                {
-                    // Hidden: a zero-scale instance draws nothing (no per-frame node).
-                    var hidden = new Transform3D(Basis.FromScale(Vector3.Zero), shooter.Origin);
-                    for (int g = 0; g < barrelCount; g++)
-                    {
-                        _flashes.SetInstanceTransform(barrelStart + g, hidden);
+                        Vector3 jitter = new(
+                            (NextFloat() - 0.5f) * 0.9f,
+                            (NextFloat() - 0.5f) * 0.7f,
+                            (NextFloat() - 0.5f) * 0.9f);
+                        // Crossflow-sheared cordite puff: retains puff.AftAdvectionFactor of bomber velocity
+                        // so relative to the bomber it streams straight aft along the slipstream.
+                        SpawnTurretCordite(
+                            world,
+                            shooterVelWorld * puff.AftAdvectionFactor + aimWorld * 2.2f + jitter,
+                            puff.LifetimeSeconds,
+                            puff.StartScaleMeters,
+                            puff.EndScaleMeters,
+                            puff.Opacity);
                     }
                 }
             }
         }
+
+        if (_anyRemoteFlashes)
+        {
+            bool anyRemoteLeft = false;
+            for (int r = 0; r < MaxRemoteTurretFlashes; r++)
+            {
+                if (!_remoteFlashes[r].Active)
+                {
+                    continue;
+                }
+
+                float age = _remoteFlashes[r].Age;
+                double tasMs = _remoteFlashes[r].AircraftVelWorld.Length();
+                float shear = MuzzleFlashVisualModel.ComputeSlipstreamFactor(tasMs);
+                if (shear > maxShear) maxShear = shear;
+
+                MuzzleFlashSample sample = MuzzleFlashVisualModel.EvaluateFlash(
+                    MuzzleMountArchetype.BomberTurret, _remoteFlashes[r].CaliberMm, tasMs, sunElev, age);
+                _remoteFlashes[r].Age = age + dt;
+
+                if (!sample.Visible)
+                {
+                    _remoteFlashes[r].Active = false;
+                    continue;
+                }
+                if (_remoteFlashes[r].Age >= sample.DurationSeconds)
+                {
+                    _remoteFlashes[r].Active = false;
+                }
+                else
+                {
+                    anyRemoteLeft = true;
+                }
+
+                if (activeFlashes < _flashPoolCapacity)
+                {
+                    Vector3 shearedDir = ComputeCrossflowShearedDirection(
+                        _remoteFlashes[r].AimDirWorld, _remoteFlashes[r].AircraftVelWorld, shear);
+                    float calNorm = System.Math.Clamp((_remoteFlashes[r].CaliberMm - 7.7f) / (30.0f - 7.7f), 0.0f, 1.0f);
+                    Basis basis = BuildAimedFlashBasis(
+                        shearedDir, _remoteFlashes[r].Phase, sample.TransverseRadiusMeters, sample.ForwardLengthMeters);
+                    _flashes.SetInstanceTransform(activeFlashes, new Transform3D(basis, _remoteFlashes[r].MuzzleWorld));
+                    _flashes.SetInstanceCustomData(
+                        activeFlashes,
+                        new Color(sample.Intensity, calNorm, _remoteFlashes[r].Phase, 0.0f));
+                    activeFlashes++;
+                }
+            }
+            _anyRemoteFlashes = anyRemoteLeft;
+        }
+
+        if (MathF.Abs(night - _lastShaderNight) > 1e-3f)
+        {
+            _lastShaderNight = night;
+            _flashMat.SetShaderParameter(NightFactorParam, night);
+        }
+        if (MathF.Abs(maxShear - _lastShaderShear) > 5e-3f)
+        {
+            _lastShaderShear = maxShear;
+            _flashMat.SetShaderParameter(SlipstreamShearParam, maxShear);
+        }
+
+        _activeFlashes = activeFlashes;
+        if (activeFlashes > 0 || _flashesNode.Visible)
+        {
+            _flashes.VisibleInstanceCount = activeFlashes;
+            _flashesNode.Visible = activeFlashes > 0;
+        }
+
+        UploadTurretCordite(dt);
+
+        if (_bindings.Count == 0 && !_anyRemoteFlashes && !_anyCorditeActive && activeFlashes == 0)
+        {
+            SetProcess(false);
+        }
     }
 
-    private static GradientTexture2D SoftDisc() => new()
+    private static Vector3 ComputeCrossflowShearedDirection(
+        Vector3 aimWorld, Vector3 aircraftVelWorld, float shear)
     {
-        Width = 64,
-        Height = 64,
-        Fill = GradientTexture2D.FillEnum.Radial,
-        FillFrom = new Vector2(0.5f, 0.5f),
-        FillTo = new Vector2(1.0f, 0.5f),
-        Gradient = new Gradient
+        if (shear <= 0.01f || aircraftVelWorld.LengthSquared() < 1.0f)
         {
-            Offsets = new[] { 0.0f, 0.35f, 1.0f },
-            Colors = new[] { Colors.White, new Color(0.45f, 0.45f, 0.45f), Colors.Black },
-        },
-    };
-
-    private void HideAllFlashes()
-    {
-        var hidden = new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero);
-        for (int i = 0; i < _flashCount; i++)
-        {
-            _flashes.SetInstanceTransform(i, hidden);
+            return aimWorld;
         }
+
+        Vector3 airflowDir = (-aircraftVelWorld).Normalized();
+        // Crossflow perpendicular to the barrel bends the expanding gas plume downstream.
+        Vector3 crossflow = airflowDir - aimWorld * airflowDir.Dot(aimWorld);
+        float bend = System.Math.Clamp(shear * 0.38f, 0.0f, 0.45f);
+        return (aimWorld + crossflow * bend).Normalized();
+    }
+
+    private static Basis BuildAimedFlashBasis(Vector3 forwardDir, float phase, float radius, float length)
+    {
+        // Unit muzzle flash mesh extends along -Z (forward along barrel).
+        Vector3 zAxis = -forwardDir;
+        Vector3 helper = Mathf.Abs(zAxis.Y) < 0.9f ? Vector3.Up : Vector3.Right;
+        Vector3 xAxis = helper.Cross(zAxis).Normalized();
+        Vector3 yAxis = zAxis.Cross(xAxis);
+
+        float ang = phase * Mathf.Tau;
+        float ca = MathF.Cos(ang);
+        float sa = MathF.Sin(ang);
+        Vector3 rx = xAxis * ca + yAxis * sa;
+        Vector3 ry = -xAxis * sa + yAxis * ca;
+        return new Basis(rx * radius, ry * radius, zAxis * length);
+    }
+
+    private void SpawnTurretCordite(
+        Vector3 pos, Vector3 vel, float lifetime, float startScale, float endScale, float opacity)
+    {
+        int idx = _corditeCursor;
+        _corditeCursor = (_corditeCursor + 1) % MaxTurretCorditePuffs;
+        _cordite[idx] = new TurretCorditePuff
+        {
+            Active = true,
+            Pos = pos,
+            Vel = vel,
+            Age = 0.0f,
+            Lifetime = lifetime,
+            StartScale = startScale,
+            EndScale = endScale,
+            Seed = NextFloat(),
+            Opacity = opacity,
+        };
+        _anyCorditeActive = true;
+    }
+
+    private void UploadTurretCordite(float dt)
+    {
+        if (!_anyCorditeActive)
+        {
+            ActiveCorditeCount = 0;
+            return;
+        }
+
+        int visible = 0;
+        float drag = MathF.Exp(-2.6f * dt);
+        for (int i = 0; i < MaxTurretCorditePuffs; i++)
+        {
+            if (!_cordite[i].Active)
+            {
+                continue;
+            }
+
+            _cordite[i].Age += dt;
+            if (_cordite[i].Age >= _cordite[i].Lifetime)
+            {
+                _cordite[i].Active = false;
+                continue;
+            }
+
+            _cordite[i].Vel *= drag;
+            _cordite[i].Pos += _cordite[i].Vel * dt;
+            float normAge = _cordite[i].Age / _cordite[i].Lifetime;
+            float scale = Mathf.Lerp(_cordite[i].StartScale, _cordite[i].EndScale, MathF.Sqrt(normAge));
+
+            _corditeMm.SetInstanceTransform(visible, new Transform3D(Basis.FromScale(Vector3.One * scale), _cordite[i].Pos));
+            _corditeMm.SetInstanceCustomData(visible, new Color(normAge, 2.0f, _cordite[i].Seed, _cordite[i].Opacity));
+            visible++;
+        }
+
+        _anyCorditeActive = visible > 0;
+        ActiveCorditeCount = visible;
+        _corditeMm.VisibleInstanceCount = visible;
+        _corditeNode.Visible = visible > 0;
+    }
+
+    private float NextFloat()
+    {
+        uint x = _rng;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        _rng = x;
+        return (x & 0x00FFFFFFu) * (1.0f / 16777216.0f);
     }
 }

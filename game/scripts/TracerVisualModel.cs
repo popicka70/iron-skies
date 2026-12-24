@@ -3,27 +3,51 @@ using IronSkies.FlightModel.Combat;
 
 namespace IronSkies.Game;
 
-/// <summary>Evaluated visual sample for one tracer streak at age <c>ageS</c> (value type, 0 B alloc).</summary>
+/// <summary>
+/// Evaluated visual sample for one tracer streak and its trailing smoke ribbon at age
+/// <c>ageS</c> (value type, 0 B heap allocations, ADR-0045 Pillar D / Spec 0093).
+/// </summary>
 public readonly record struct TracerVisualSample(
     bool Visible,
     float TailLengthMeters,
     float ThicknessMeters,
+    float MinPixels,
+    float HdrMultiplier,
+    float HaloRadiusMultiplier,
     float Intensity,
     float R,
     float G,
     float B,
-    float SmokeOpacity);
+    float SmokeOpacity,
+    float SmokeWidthMeters,
+    float SmokeLengthSeconds);
 
 /// <summary>
-/// Pure, engine-free, deterministic pyrotechnic tracer & smoke envelope model (ADR-0021).
-/// Computes dark-flight ignition delay, velocity-proportional shutter streak length,
-/// nation-accurate spectral colors (including dim night-fighter Glimmspur), and burnout fade.
+/// Pure, engine-free, deterministic pyrotechnic tracer &amp; smoke envelope model
+/// (ADR-0021 / ADR-0045 Pillar D / Spec 0093).
+///
+/// <para>Scales all six visual channels monotonically across bore diameter
+/// (<c>7.7 &lt; 12.7 &lt; 15 &lt; 20 &lt; 23 &lt; 30 &lt; 37 mm</c>): world core width,
+/// screen-space <c>px_min</c> floor (day &amp; night), HDR emissive multiplier, halo
+/// radius multiplier, smoke ribbon width, and smoke ribbon trail duration. Applies
+/// <c>nightBoost</c> strictly once on CPU (never double-multiplied in shaders).</para>
 /// </summary>
 public static class TracerVisualModel
 {
-    public const float ShutterExposureSeconds = 0.022f;
-    public const float MinStreakMeters = 2.5f;
-    public const float MaxStreakMeters = 24.0f;
+    /// <summary>Virtual shutter exposure (s): 1/67 s so slow 30 mm MK 108 reads as short fat comets.</summary>
+    public const float ShutterExposureSeconds = 0.015f;
+    public const float MinStreakMeters = 1.6f;
+    public const float MaxStreakMeters = 18.0f;
+
+    // Monotonic caliber breakpoints grounded in tracer pellet cavity area (~ d_bore^2).
+    private static readonly float[] CaliberAnchorsMm = [7.7f, 12.7f, 15.0f, 20.0f, 23.0f, 30.0f, 37.0f];
+    private static readonly float[] WorldWidthAnchorsM = [0.028f, 0.052f, 0.062f, 0.088f, 0.105f, 0.135f, 0.165f];
+    private static readonly float[] PxMinDayAnchors = [0.85f, 1.20f, 1.35f, 1.65f, 1.80f, 2.20f, 2.55f];
+    private static readonly float[] PxMinNightAnchors = [1.05f, 1.50f, 1.65f, 2.05f, 2.25f, 2.70f, 3.10f];
+    private static readonly float[] HdrMultAnchors = [1.00f, 1.65f, 1.85f, 2.35f, 2.65f, 3.20f, 3.60f];
+    private static readonly float[] HaloMultAnchors = [1.00f, 1.35f, 1.48f, 1.75f, 1.90f, 2.25f, 2.55f];
+    private static readonly float[] SmokeWidthAnchorsM = [0.045f, 0.085f, 0.100f, 0.140f, 0.165f, 0.220f, 0.260f];
+    private static readonly float[] SmokeDurationAnchorsS = [0.085f, 0.115f, 0.130f, 0.155f, 0.175f, 0.210f, 0.235f];
 
     public static TracerVisualSample Evaluate(
         TracerColorKind color,
@@ -34,12 +58,12 @@ public static class TracerVisualModel
         float nightBoost = 1.0f,
         double caliberMm = 12.7)
     {
-        if (color == TracerColorKind.None || ageS < ignitionDelayS || !double.IsFinite(ageS))
+        if (color == TracerColorKind.None || !double.IsFinite(ageS) || ageS < ignitionDelayS)
         {
             return default;
         }
 
-        double effectiveBurn = burnDurationS > 0.05 ? burnDurationS : 1.4;
+        double effectiveBurn = double.IsFinite(burnDurationS) && burnDurationS > 0.05 ? burnDurationS : 1.4;
         if (ageS >= ignitionDelayS + effectiveBurn)
         {
             return default;
@@ -54,43 +78,117 @@ public static class TracerVisualModel
             burnEnvelope = MathF.Max(0.0f, 1.0f - t * t);
         }
 
+        // Smooth pyrotechnic ignition ramp (18 ms).
         float igniteRamp = burnAge < 0.018
             ? (float)(burnAge / 0.018)
             : 1.0f;
 
-        float speed = float.IsFinite((float)speedMs) ? MathF.Max(50.0f, (float)speedMs) : 750.0f;
-        float length = Math.Clamp(speed * ShutterExposureSeconds, MinStreakMeters, MaxStreakMeters);
-        float calNorm = Math.Clamp((float)(caliberMm / 20.0), 0.35f, 1.6f);
-        float thickness = Math.Clamp(0.14f + 0.10f * calNorm, 0.14f, 0.28f);
+        float cal = double.IsFinite(caliberMm) && caliberMm > 0.0
+            ? Math.Clamp((float)caliberMm, 5.0f, 50.0f)
+            : 12.7f;
 
-        (float r, float g, float b, float boostCap) = color switch
+        // Derive normalized night factor [0..1] from single-entry nightBoost [1.0..1.65+].
+        float safeBoost = float.IsFinite(nightBoost) ? MathF.Max(1.0f, nightBoost) : 1.0f;
+        float nightFactor = Math.Clamp((safeBoost - 1.0f) / 0.65f, 0.0f, 1.0f);
+
+        float worldWidth = SampleCaliberCurve(cal, WorldWidthAnchorsM);
+        float pxMinDay = SampleCaliberCurve(cal, PxMinDayAnchors);
+        float pxMinNight = SampleCaliberCurve(cal, PxMinNightAnchors);
+        float hdrMult = SampleCaliberCurve(cal, HdrMultAnchors);
+        float haloMult = SampleCaliberCurve(cal, HaloMultAnchors);
+        float smokeWidth = SampleCaliberCurve(cal, SmokeWidthAnchorsM);
+        float smokeLenSec = SampleCaliberCurve(cal, SmokeDurationAnchorsS);
+
+        // Special pyrotechnic chemistry overrides (USAAF M21 Headlight, LW Glimmspur, RAF Dim-Red).
+        if (color == TracerColorKind.RedHeadlight)
         {
-            TracerColorKind.Red => (2.20f, 0.35f, 0.08f, 2.4f),
-            TracerColorKind.Orange => (2.30f, 0.95f, 0.18f, 2.4f),
-            TracerColorKind.YellowWhite => (2.20f, 1.95f, 1.15f, 2.2f),
-            TracerColorKind.White => (2.10f, 2.05f, 1.85f, 2.1f),
-            TracerColorKind.Green => (0.45f, 2.15f, 0.62f, 2.2f),
-            // Night-fighter Glimmspur: subdued ember glow that preserves dark adaptation.
-            TracerColorKind.DimGlimmspur => (0.55f, 0.25f, 0.08f, 1.15f),
-            _ => (2.10f, 0.85f, 0.16f, 2.0f),
+            worldWidth = MathF.Max(worldWidth, 0.072f);
+            pxMinDay = MathF.Max(pxMinDay, 1.55f);
+            pxMinNight = MathF.Max(pxMinNight, 1.90f);
+            hdrMult = MathF.Max(hdrMult, 2.40f);
+            haloMult = MathF.Max(haloMult, 1.75f);
+            smokeWidth = MathF.Max(smokeWidth, 0.110f);
+        }
+        else if (color == TracerColorKind.DimGlimmspur)
+        {
+            // Deliberately muted smoldering night-fighter glow tracer (0.35x HDR, zero cockpit glare).
+            float calRatio = Math.Clamp(cal / 20.0f, 0.7f, 1.35f);
+            worldWidth = 0.055f * calRatio;
+            pxMinDay = 0.95f * MathF.Sqrt(calRatio);
+            pxMinNight = 1.15f * MathF.Sqrt(calRatio);
+            hdrMult = 0.35f * MathF.Sqrt(calRatio);
+            haloMult = 0.75f;
+            smokeWidth = 0.060f * calRatio;
+            smokeLenSec = 0.070f;
+        }
+        else if (color == TracerColorKind.DimRed)
+        {
+            // RAF Bomber Command G Mk Vz dark-ignition night tracer.
+            hdrMult *= 0.62f;
+            haloMult *= 0.85f;
+            smokeWidth *= 0.78f;
+        }
+
+        float minPixels = pxMinDay + (pxMinNight - pxMinDay) * nightFactor;
+
+        // Authentic national pyrotechnic linear RGB palettes (ADR-0045 Pillar D / research §3.2).
+        // Ceilings keep 30 mm / RedHeadlight vivid and chromatic under AgX without clipping to white blobs.
+        (float r, float g, float b, float nightHdrGain, float hdrCeiling) = color switch
+        {
+            // Strontium crimson-red (USAAF .50 M20 / AN/M2, RAF .303, Soviet VVS).
+            TracerColorKind.Red => (1.00f, 0.19f, 0.08f, 1.32f, 4.90f),
+            // USAAF M21 "Headlight" high-brilliance strontium-magnesium crimson.
+            TracerColorKind.RedHeadlight => (1.00f, 0.26f, 0.11f, 1.24f, 4.20f),
+            // RAF G Mk Vz muted dark-ignition night red.
+            TracerColorKind.DimRed => (0.82f, 0.15f, 0.07f, 1.16f, 1.80f),
+            // RAF Hispano / Luftwaffe MG 17/81 warm yellow-white.
+            TracerColorKind.YellowWhite => (1.00f, 0.86f, 0.40f, 1.30f, 4.90f),
+            // Magnesium-barium white.
+            TracerColorKind.White => (1.00f, 0.93f, 0.72f, 1.28f, 4.80f),
+            // Luftwaffe sodium amber-orange (MG 131, MG 151/15, MK 108, MK 103).
+            TracerColorKind.Orange => (1.00f, 0.46f, 0.08f, 1.32f, 4.90f),
+            // Luftwaffe barium green L'spur (MG 151/20).
+            TracerColorKind.Green => (0.36f, 1.00f, 0.22f, 1.30f, 4.90f),
+            // Luftwaffe Glimmspur subdued deep ember.
+            TracerColorKind.DimGlimmspur => (0.76f, 0.26f, 0.07f, 1.14f, 0.50f),
+            _ => (1.00f, 0.48f, 0.10f, 1.30f, 4.80f),
         };
 
-        float clampedBoost = MathF.Min(MathF.Max(1.0f, nightBoost), boostCap);
-        float baseIntensity = color == TracerColorKind.DimGlimmspur ? 0.34f : 1.0f;
-        float intensity = baseIntensity * igniteRamp * burnEnvelope * clampedBoost;
-        float smokeOpacity = color == TracerColorKind.DimGlimmspur
-            ? 0.08f * burnEnvelope
-            : Math.Clamp(0.36f * igniteRamp * burnEnvelope * calNorm, 0.0f, 0.52f);
+        // Single-applied night boost: smooth ramp into night with AgX glare ceiling while preserving
+        // strict monotonic caliber ordering across 7.7 < 12.7 < 15 < 20 < 30 < 37 mm.
+        float singleNightMult = 1.0f + (nightHdrGain - 1.0f) * nightFactor;
+        float effectiveHdr = MathF.Min(hdrMult * singleNightMult, hdrCeiling);
+
+        float speed = double.IsFinite(speedMs) ? MathF.Max(50.0f, (float)speedMs) : 750.0f;
+        float length = Math.Clamp(speed * ShutterExposureSeconds, MinStreakMeters, MaxStreakMeters);
+
+        float baseAlpha = color == TracerColorKind.DimGlimmspur
+            ? 0.58f
+            : color == TracerColorKind.DimRed ? 0.78f : 1.0f;
+        float intensity = Math.Clamp(baseAlpha * igniteRamp * burnEnvelope, 0.0f, 1.0f);
+
+        // Daylight smoke wisps scale monotonically with caliber; dimmed cleanly at night.
+        float calSmokeNorm = Math.Clamp((smokeWidth - 0.045f) / (0.260f - 0.045f), 0.0f, 1.0f);
+        float daySmokeBase = color == TracerColorKind.DimGlimmspur
+            ? 0.07f
+            : 0.22f + 0.30f * calSmokeNorm;
+        float smokeNightAtten = 1.0f - 0.84f * nightFactor;
+        float smokeOpacity = Math.Clamp(daySmokeBase * igniteRamp * burnEnvelope * smokeNightAtten, 0.0f, 0.54f);
 
         return new TracerVisualSample(
             Visible: intensity > 0.005f,
             TailLengthMeters: length,
-            ThicknessMeters: thickness,
+            ThicknessMeters: worldWidth,
+            MinPixels: minPixels,
+            HdrMultiplier: effectiveHdr,
+            HaloRadiusMultiplier: haloMult * (1.0f + 0.22f * nightFactor),
             Intensity: intensity,
             R: r,
             G: g,
             B: b,
-            SmokeOpacity: smokeOpacity);
+            SmokeOpacity: smokeOpacity,
+            SmokeWidthMeters: smokeWidth,
+            SmokeLengthSeconds: smokeLenSec);
     }
 
     public static float ComputeNightMuzzleFlashEnergy(float sunElevationDeg)
@@ -101,5 +199,32 @@ public static class TracerVisualModel
         }
         float twilight = Math.Clamp((6.0f - sunElevationDeg) / 14.0f, 0.0f, 1.0f);
         return twilight * 4.5f;
+    }
+
+    private static float SampleCaliberCurve(float calMm, float[] values)
+    {
+        if (calMm <= CaliberAnchorsMm[0])
+        {
+            return values[0];
+        }
+
+        int last = CaliberAnchorsMm.Length - 1;
+        if (calMm >= CaliberAnchorsMm[last])
+        {
+            return values[last];
+        }
+
+        for (int i = 0; i < last; i++)
+        {
+            float c0 = CaliberAnchorsMm[i];
+            float c1 = CaliberAnchorsMm[i + 1];
+            if (calMm <= c1)
+            {
+                float t = (calMm - c0) / MathF.Max(1e-4f, c1 - c0);
+                return values[i] + (values[i + 1] - values[i]) * t;
+            }
+        }
+
+        return values[last];
     }
 }

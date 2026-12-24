@@ -471,7 +471,8 @@ public sealed partial class MultiplayerMain : Node3D
                 if (snapshot.SelfId != _localId || _snapshotCount > 0 && snapshot.Tick <= _lastSnapshotTick)
                     return;
                 NetGlobeEntity[] entities = GlobeNetProtocol.ReadEntities(wire, packet.Length, snapshot.Anchor);
-                if (Array.Exists(entities, e => e.Owner != _localId && e.Kind == NetGlobeEntityKind.Round))
+                if (Array.Exists(entities, e => e.Owner != _localId && e.Kind == NetGlobeEntityKind.Round)
+                    || Array.Exists(snapshot.Players, p => p.PlayerId != _localId && p.WeaponsFiring))
                     _combatSnapshots++;
                 if (Array.Exists(entities, e => e.Kind == NetGlobeEntityKind.Store))
                     _storeSnapshots++;
@@ -792,6 +793,21 @@ public sealed partial class MultiplayerMain : Node3D
             visual.GlobalTransform = _renderOrigin.Globe?.EcefTransform(orientation, position)
                 ?? SimBridge.ToGodot(orientation, position, _renderOrigin);
             visual.UpdateExternal(rpm, flap, gear, delta);
+            if (_definitions.Length > 0)
+            {
+                AircraftDefinition fireDef = _definitions[Math.Clamp((int)remote.AircraftType, 0, _definitions.Length - 1)];
+                Vector3 remoteVelWorld = _renderOrigin.Globe is { } velGlobe
+                    ? velGlobe.EcefVector(remote.Motion.Velocity)
+                    : SimBridge.ToGodot(remote.Motion.Velocity);
+                _remoteCallbackDef = fireDef;
+                _remoteCallbackVelWorld = remoteVelWorld;
+                visual.UpdateRemoteCombatFx(
+                    fireDef,
+                    remote.Current.WeaponsFiring && remote.Current.Health > 0.0,
+                    remoteVelWorld,
+                    delta,
+                    _remoteRoundCallback ??= OnRemoteFixedGunRoundFired);
+            }
             if (remote.AirframeDamage is not null)
             {
                 visual.SetDebrisWorld(_ground, _renderOrigin);
@@ -847,6 +863,62 @@ public sealed partial class MultiplayerMain : Node3D
                 System.Math.Max(System.Math.Max(engine * 1.1, structural * 0.8), fire),
                 fire);
         }
+    }
+
+    private AircraftDefinition? _remoteCallbackDef;
+    private Vector3 _remoteCallbackVelWorld;
+    private Action<int, int, Vector3, Vector3>? _remoteRoundCallback;
+
+    private void OnRemoteFixedGunRoundFired(
+        int slotIndex, int roundIndex, Vector3 muzzleWorld, Vector3 forwardWorld)
+    {
+        if (_combat is null || _remoteCallbackDef is null)
+        {
+            return;
+        }
+
+        WeaponDefinition[] weapons = _remoteCallbackDef.Weapons;
+        if ((uint)slotIndex >= (uint)weapons.Length)
+        {
+            return;
+        }
+
+        WeaponDefinition w = weapons[slotIndex];
+        TracerColorKind color = TracerColorKind.None;
+        double caliberMm = MuzzleFlashVisualModel.InferCaliberMm(w);
+        double ignitionDelay = 0.025;
+        double burnSeconds = 1.4;
+
+        if (!string.IsNullOrWhiteSpace(w.BeltId)
+            && AmmoCatalog.Catalogue is { } catalogue
+            && catalogue.TryGetBelt(w.BeltId, out BeltDefinition belt)
+            && belt.Rounds.Length > 0)
+        {
+            AmmunitionDefinition round = belt.Rounds[roundIndex % belt.Rounds.Length];
+            color = round.TracerColor;
+            caliberMm = round.CaliberMm;
+            ignitionDelay = round.TracerIgnitionDelaySeconds;
+            burnSeconds = round.TracerBurnSeconds;
+        }
+        else if ((roundIndex % 5) == 0)
+        {
+            color = caliberMm >= 19.0 ? TracerColorKind.YellowWhite : TracerColorKind.Red;
+        }
+
+        if (color == TracerColorKind.None)
+        {
+            return;
+        }
+
+        Vector3 velWorld = _remoteCallbackVelWorld + forwardWorld * (float)w.MuzzleVelocityMs;
+        _combat.SpawnRemoteCalibratedTracer(
+            muzzleWorld,
+            velWorld,
+            caliberMm,
+            color,
+            ignitionDelay,
+            burnSeconds,
+            (roundIndex * 0.37f) % 1.0f);
     }
 
     private static Quat EcefOrientationToEnuQuat(GlobeRender globe, Quat ecefOri)
