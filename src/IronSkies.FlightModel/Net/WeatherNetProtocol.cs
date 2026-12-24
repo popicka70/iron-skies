@@ -37,7 +37,7 @@ public static class WeatherNetProtocol
     /// Raise this when the layout changes, and also when the same message would produce another sky or
     /// wind: a server and a client that disagree must not fly together.
     /// </summary>
-    public const byte Version = 6;
+    public const byte Version = 7;
 
     public const int MaxMessageBytes = 24 * 1024;
     public const int MaxCloudLayersPerScope = 64;

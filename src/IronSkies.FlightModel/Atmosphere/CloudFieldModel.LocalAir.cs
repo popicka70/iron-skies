@@ -270,7 +270,7 @@ public sealed partial class CloudFieldModel
         }
 
         wind += new Vec3(outE, outN, vertical);
-        double inside = 1.0 - DistanceSquared(in at, s.EastM, s.NorthM) / (s.RadiusM * s.RadiusM);
+        double inside = InsideTower(in s, in at, out _);
         double body = DeterministicMath.Clamp(3.0 * inside, 0.0, 1.0) * s.Strength;
         double roughHere = height is >= 0.0 and <= 1.05 ? spec.Turbulence * body : 0.0;
         double draughts = DeterministicMath.Max(rising * up, sinking * down);

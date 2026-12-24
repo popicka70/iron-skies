@@ -276,6 +276,8 @@ public sealed class CloudMapCacheTests
         Assert.Equal(CloudMapCache.NearExtentM, Constant(Density, "VC_NEAR_EXTENT_M"));
         Assert.Equal(CloudMapCache.FarExtentM, Constant(Density, "VC_FAR_EXTENT_M"));
         Assert.Equal(CloudFieldModel.HeapReach, Constant(Density, "VC_HEAP_REACH"));
+        Assert.Equal(CloudFieldModel.TowerRim, Constant(Density, "VC_TOWER_RIM"));
+        Assert.Equal(CloudFieldModel.TowerReach, Constant(Density, "VC_TOWER_REACH"));
         Assert.Equal(CloudMap.RimReach, Constant(Density, "VC_RIM_REACH"));
         Assert.Equal(VolumetricCloudModel.ShadowNearExtentM, Constant(Density, "VC_SHADOW_NEAR_M"));
         Assert.Equal(VolumetricCloudModel.ShadowFarExtentM, Constant(Density, "VC_SHADOW_FAR_M"));
