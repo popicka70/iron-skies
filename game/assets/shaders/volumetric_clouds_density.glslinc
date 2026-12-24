@@ -276,7 +276,7 @@ CloudMatter vc_sample_matter(
             float rim = wf.low_rim + 0.9 * family.y * (lump - 0.55) * (1.0 - smoothstep(0.3, 1.2, wf.low_rim));
             float lobes = textureLod(base_noise_tex, vec3(vc_rot_pos(adv_en + curl * 260.0) / VC_CELL2D_SMALL_M, 0.47), 0.0).r;
             float dist_m = rim * unit_m + (lobes - 0.52) * 700.0;
-            float thick_m = full_m * mix(1.0, mix(0.72, 0.42, family.y), 1.0 - lump);
+            float thick_m = full_m * mix(1.0, mix(0.72, 0.30, family.y), 1.0 - lump);
             float left = 1.0 - clamp(dist_m / unit_m, 0.0, 1.0);
             thick_m *= rim_share + (1.0 - rim_share) * (1.0 - left * left * left);
             float sheet_base_m = base_m + full_m * 0.22 * family.y * (1.0 - lump);

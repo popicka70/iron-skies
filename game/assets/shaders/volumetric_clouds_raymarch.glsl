@@ -186,27 +186,28 @@ void evaluate_high_cirrus(
     vec2 perp = vec2(-flow.y, flow.x);
     vec2 aligned = vec2(dot(adv_en, flow), dot(adv_en, perp));
 
-    vec2 curl = textureLod(tex_curl_noise, aligned / (VC_CURL_TILE_M * 1.5), 0.0).rg * 2.0 - 1.0;
+    vec2 curl = textureLod(tex_curl_noise, aligned / (VC_CURL_TILE_M * 5.0), 0.0).rg * 2.0 - 1.0;
     float w_cc = smoothstep(0.22, 0.44, wf.high_type) * (1.0 - smoothstep(0.58, 0.78, wf.high_type));
     float w_cs = smoothstep(0.60, 0.86, wf.high_type);
 
-    vec2 c_uv_fib = (aligned * vec2(0.48, 1.85)) / VC_CIRRUS_TILE_M + curl * 0.14;
-    vec2 c_uv_fil = (aligned * vec2(0.95, 2.65)) / (VC_CIRRUS_TILE_M * 0.5) - curl * 0.08;
-    vec2 c_uv_cc = (aligned * vec2(1.45, 1.65)) / (VC_CIRRUS_TILE_M * 0.35) + curl * 0.05;
-
-    float n1 = textureLod(tex_base_noise, vec3(c_uv_fib, 0.22), 0.0).r;
-    float n2 = textureLod(tex_base_noise, vec3(c_uv_fil, 0.68), 0.0).g;
-    float n_cc = textureLod(tex_base_noise, vec3(c_uv_cc, 0.44), 0.0).r;
-    float wisp = n1 * 0.64 + n2 * 0.36;
-    float ripple = mix(wisp, wisp * 0.45 + n_cc * 0.55, w_cc);
-    float veil = mix(ripple, 0.55 + 0.45 * n1, w_cs * 0.72);
+    // Fibres: ice that falls out of small heads and is drawn out by the wind, so noise stretched about ten
+    // times along the wind and bent by slow eddies.
+    vec2 bent = aligned + curl * vec2(1500.0, 3200.0);
+    float strands = textureLod(tex_detail_noise, vec3(bent * vec2(1.0 / 46000.0, 1.0 / 6200.0), 0.22), 0.0).a;
+    float hairs = textureLod(tex_detail_noise, vec3(bent * vec2(1.0 / 17000.0, 1.0 / 1500.0) + strands * 0.05, 0.68), 0.0).a;
+    float threads = textureLod(tex_detail_noise, vec3(bent.yx * vec2(1.0 / 640.0, 1.0 / 8200.0), 0.41), 0.0).a;
+    float fibres = strands * 0.50 + hairs * 0.32 + threads * 0.18;
+    // Ripples: grains of a few hundred metres.
+    float grains = textureLod(tex_detail_noise, vec3((aligned + curl * 900.0) * vec2(1.0 / 2100.0, 1.0 / 2600.0), 0.44), 0.0).g;
 
     // The streaks fray the patch of the map, so its outline never shows.
-    float high_cover = smoothstep(-0.55, 1.05, wf.high_rim + (ripple - 0.52) * mix(3.2, 1.4, w_cs));
-    high_cover *= smoothstep(-0.98, -0.55, wf.high_rim);
-    float thresh = mix(0.80, 0.24, high_cover);
-    float d = vc_remap_clamped(veil, thresh, thresh + mix(0.62, 0.64, w_cs), 0.0, 1.0);
-    if (d <= 0.002) {
+    float patch_en = wf.high_rim + (fibres - 0.5) * mix(3.6, 1.2, w_cs);
+    float high_cover = smoothstep(-0.7, 1.3, patch_en) * smoothstep(-0.98, -0.55, wf.high_rim);
+    float body = smoothstep(0.30, 0.78, fibres);
+    body = mix(body, body * 0.3 + 0.9 * smoothstep(0.35, 0.80, grains), w_cc);
+    body = mix(body, 0.75 + 0.5 * (fibres - 0.5), w_cs);
+    float d = clamp(body, 0.0, 1.0);
+    if (d * high_cover <= 0.002) {
         return;
     }
 
