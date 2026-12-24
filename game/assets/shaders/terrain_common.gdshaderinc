@@ -1,5 +1,6 @@
 #include "atmosphere.gdshaderinc"
 #include "direct_sun.gdshaderinc"
+#include "ground_weather.gdshaderinc"
 uniform sampler2D ortho_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D landcover_tex : filter_linear_mipmap, repeat_disable;
 uniform bool geo_photo = false;
@@ -106,11 +107,6 @@ uniform sampler2DArray ground_detail_albedo_arr : filter_linear_mipmap_anisotrop
 uniform sampler2DArray ground_detail_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float ground_detail_enabled = 0.0;
 uniform vec2 ground_detail_origin_wrap = vec2(0.0);
-uniform float weather_wetness = 0.0;
-uniform float weather_puddles = 0.0;
-uniform float weather_snow = 0.0;
-uniform float weather_snow_line_m = 1000000.0;
-uniform float weather_flow_time = 0.0;
 // Sliding 7x7 structure/road/urban ground surface mask (Spec 0045 Milestone B2).
 uniform sampler2DArray ground_mask_pages : filter_linear_mipmap, repeat_disable;
 uniform sampler2D ground_mask_lookup : filter_nearest, repeat_disable;
@@ -1661,14 +1657,9 @@ void fragment() {
 #ifdef TERRAIN_ROCK_SURFACE
     ROUGHNESS = mix(ROUGHNESS, rock_roughness, rock_rough_w);
 #endif
-    float ground_snow = weather_snow;
-#ifdef TERRAIN_ROCK_SURFACE
-    // Old snow above the snow line; its lower edge is ragged.
-    if (elev_m > weather_snow_line_m - 250.0) {
-        float edge = (value_noise(source_pos * 0.0016) - 0.5) * 420.0;
-        ground_snow = max(ground_snow, 0.95 * smoothstep(-100.0, 400.0, elev_m + edge - weather_snow_line_m));
-    }
-#endif
+    // The lower edge of the old snow is ragged.
+    vec4 on_ground = ground_weather(world_pos, (value_noise(source_pos * 0.0016) - 0.5) * 420.0);
+    float weather_wetness = on_ground.x, weather_puddles = on_ground.y, ground_snow = on_ground.z;
     if (weather_wetness > 0.001 || ground_snow > 0.001) {
         vec3 wx_nw = normalize(world_normal);
         float wx_dist = length(world_pos - CAMERA_POSITION_WORLD);

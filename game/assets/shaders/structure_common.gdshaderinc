@@ -1,5 +1,6 @@
 #include "atmosphere.gdshaderinc"
 #include "direct_sun.gdshaderinc"
+#include "ground_weather.gdshaderinc"
 uniform bool instanced = true;
 // Palette colours are pre-linearized on CPU in StructureStreamer.ColourTable.
 uniform vec3 wall_colors[16];
@@ -42,8 +43,6 @@ uniform float block_damage_blend = 1.0;
 uniform sampler2DArray struct_albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray struct_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float struct_textures_enabled = 0.0;
-uniform float weather_wetness = 0.0;
-uniform float weather_snow = 0.0;
 
 varying vec2 facade;          // metres along the wall, metres above base
 varying flat float body_top;  // eave height above base, metres
@@ -729,6 +728,8 @@ void fragment() {
 #endif
 
 	float wet_spec_boost = 0.0;
+	vec4 on_ground = ground_weather(world_pos, 0.0);
+	float weather_wetness = on_ground.x, weather_snow = on_ground.z;
 	if (weather_wetness > 0.001) {
 		if (is_roof) {
 			colour *= mix(1.0, 0.68, weather_wetness);

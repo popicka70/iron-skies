@@ -9,13 +9,9 @@ public sealed partial class ForestAssets
     private static readonly StringName ParamNormalTex = "normal_tex";
     private static readonly StringName ParamNormalTexEnabled = "normal_tex_enabled";
     private static readonly StringName ParamSunSssStrength = "sun_sss_strength";
-    private static readonly StringName ParamWeatherWetness = "weather_wetness";
-    private static readonly StringName ParamWeatherSnow = "weather_snow";
 
     private Texture2D? _leafNormalAtlas;
     private Texture2D? _impostorNormalAtlas;
-    private float _lastSurfaceWetness = float.NaN;
-    private float _lastSurfaceSnow = float.NaN;
     private float _lastSurfaceSssScale = float.NaN;
 
     private ArrayMesh? _hedgeNearLod0;
@@ -57,42 +53,18 @@ public sealed partial class ForestAssets
         _hedgeMid = BuildHedgerowMid(_midImpostorMaterial, topCap: false);
     }
 
-    public void SetSurfaceWeather(float wetness, float snow, float sssScale, bool force = false)
+    /// <summary>Share of the light through leaves that the clouds leave.</summary>
+    public void SetSssScale(float sssScale, bool force = false)
     {
-        if (!force
-            && MathF.Abs(wetness - _lastSurfaceWetness) < 1e-4f
-            && MathF.Abs(snow - _lastSurfaceSnow) < 1e-4f
-            && MathF.Abs(sssScale - _lastSurfaceSssScale) < 1e-4f)
+        if (!force && MathF.Abs(sssScale - _lastSurfaceSssScale) < 1e-4f)
         {
             return;
         }
 
-        _lastSurfaceWetness = wetness;
-        _lastSurfaceSnow = snow;
         _lastSurfaceSssScale = sssScale;
-
-        float nearSss = 0.28f * sssScale;
-        float midSss = 0.26f * sssScale;
-        if (_leafMaterial is not null)
-        {
-            _leafMaterial.SetShaderParameter(ParamWeatherWetness, wetness);
-            _leafMaterial.SetShaderParameter(ParamWeatherSnow, snow);
-            _leafMaterial.SetShaderParameter(ParamSunSssStrength, nearSss);
-        }
-
-        if (_nearImpostorMaterial is not null)
-        {
-            _nearImpostorMaterial.SetShaderParameter(ParamWeatherWetness, wetness);
-            _nearImpostorMaterial.SetShaderParameter(ParamWeatherSnow, snow);
-            _nearImpostorMaterial.SetShaderParameter(ParamSunSssStrength, midSss);
-        }
-
-        if (_midImpostorMaterial is not null)
-        {
-            _midImpostorMaterial.SetShaderParameter(ParamWeatherWetness, wetness);
-            _midImpostorMaterial.SetShaderParameter(ParamWeatherSnow, snow);
-            _midImpostorMaterial.SetShaderParameter(ParamSunSssStrength, midSss);
-        }
+        _leafMaterial?.SetShaderParameter(ParamSunSssStrength, 0.28f * sssScale);
+        _nearImpostorMaterial?.SetShaderParameter(ParamSunSssStrength, 0.26f * sssScale);
+        _midImpostorMaterial?.SetShaderParameter(ParamSunSssStrength, 0.26f * sssScale);
     }
 
     private static Texture2D? LoadNormalPng(string path)

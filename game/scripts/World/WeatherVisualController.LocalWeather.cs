@@ -14,6 +14,7 @@ namespace IronSkies.Game.World;
 internal sealed partial class WeatherVisualController
 {
     private readonly LightningWatch _lightning = new();
+    private readonly GroundWeather _ground = new(CloudFields.Create);
     private LightningBolt? _bolt;
     private CloudFieldModel? _cloudField;
     private WeatherPreset? _cloudFieldPreset;
@@ -48,6 +49,24 @@ internal sealed partial class WeatherVisualController
         Vec3 local = sim?.State.Position ?? new Vec3(
             _renderOrigin!.AbsoluteEast(at.X), _renderOrigin.AbsoluteNorth(at.Z), altitudeMslM);
         return local + new Vec3(origin.Easting, origin.Northing, 0.0);
+    }
+
+    /// <summary>Keeps the map of wet and white ground up to date and returns the ground under the observer.</summary>
+    private WorldSurfaceWeatherState UpdateGround(
+        WeatherPreset preset, ulong sessionSeed, in WorldSurfaceWeatherState region, in WeatherSample sample,
+        AircraftSimulator? sim, TerrainOrigin origin, Camera3D camera, double timeSec)
+    {
+        if (_renderOrigin is null)
+        {
+            _ground.Reset();
+            return region;
+        }
+
+        Vec3 observer = ObserverOnGrid(sim, origin, camera, sample.AltitudeMslM);
+        _ground.Update(
+            preset, sessionSeed, observer, origin.Easting + _renderOrigin.East, origin.Northing + _renderOrigin.North,
+            sample.FreezingLevelMslM, in region, timeSec);
+        return _ground.At(observer, sample.AltitudeMslM - sample.AltitudeAglM, in region);
     }
 
     /// <summary>The visual parameters with the rain, snow and flashes at the observer.</summary>

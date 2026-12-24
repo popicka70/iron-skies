@@ -1,14 +1,11 @@
 #include "atmosphere.gdshaderinc"
 #include "direct_sun.gdshaderinc"
+#include "ground_weather.gdshaderinc"
 uniform float detail_distance = 450.0;
 instance uniform vec4 fade = vec4(-2.0, -1.0, 1.0e9, 2.0e9);
 uniform sampler2DArray net_albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray net_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float net_textures_enabled = 0.0;
-uniform float weather_wetness = 0.0;
-uniform float weather_puddles = 0.0;
-uniform float weather_snow = 0.0;
-uniform float weather_flow_time = 0.0;
 
 varying vec3 world_pos;
 
@@ -170,6 +167,9 @@ void fragment() {
 	}
 
 	float net_spec = 0.20;
+	vec4 on_ground = ground_weather(world_pos, 0.0);
+	float weather_wetness = on_ground.x, weather_puddles = on_ground.y, weather_snow = on_ground.z;
+	float weather_flow_time = on_ground.w > 0.02 ? ground_weather_levels.z : 0.0; // rings only while it rains
 	if ((weather_wetness > 0.001 || weather_snow > 0.001) && material < 0.87) {
 		if (weather_wetness > 0.001) {
 			colour *= mix(1.0, 0.58, weather_wetness * 0.88);

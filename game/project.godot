@@ -111,6 +111,18 @@ cloud_sun_light={
 "type": "vec4",
 "value": Vector4(1, 1, 1, 0)
 }
+ground_weather_map={
+"type": "sampler2D",
+"value": ""
+}
+ground_weather_area={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ground_weather_levels={
+"type": "vec4",
+"value": Vector4(1e+06, 1e+06, 0, 0)
+}
 cockpit_to_view_x={
 "type": "vec4",
 "value": Vector4(1, 0, 0, 0)

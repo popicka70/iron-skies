@@ -7,13 +7,12 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
 #include "direct_sun.gdshaderinc"
+#include "ground_weather.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D normal_tex : filter_linear_mipmap, repeat_disable;
 uniform float normal_tex_enabled = 0.0;
 uniform float sun_sss_strength = 0.28;
-uniform float weather_wetness = 0.0;
-uniform float weather_snow = 0.0;
 uniform vec2 wind_dir = vec2(0.0, 0.0);
 uniform float wind_strength = 0.085;
 uniform float wind_lean = 0.0;
@@ -188,6 +187,8 @@ void fragment() {
         * (1.0 - foliage_desaturate * 0.65);
     float rough = mix(0.68, 0.86, 1.0 - is_leaf);
     float spec = 0.20;
+    vec4 on_ground = ground_weather(v_world_pos, 0.0);
+    float weather_wetness = on_ground.x, weather_snow = on_ground.z;
     if (weather_wetness > 0.001) {
         col *= mix(1.0, 0.84, weather_wetness);
         rough = mix(rough, 0.38, weather_wetness * 0.65);

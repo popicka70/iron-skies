@@ -588,22 +588,16 @@ internal sealed partial class WeatherVisualController
         ApplySunlight(in atmo, in visual, in sample);
 
         WorldSurfaceWeatherState surfaceWx = WorldSurfaceWeatherModel.Compute(
-            _latestVisual.RainIntensity, // the ground is wet or white in the whole region
+            _latestVisual.RainIntensity,
             _latestVisual.SnowIntensity,
             atmo.OvercastFactor,
             atmo.SunElevationDegrees,
             simTimeSec);
+        surfaceWx = UpdateGround(preset, sessionSeed, in surfaceWx, in sample, sim, origin, camera, simTimeSec);
         _latestSurfaceWeather = surfaceWx;
-        float wxWet = (float)surfaceWx.Wetness;
-        float wxPud = (float)surfaceWx.PuddleFill;
-        float wxSnow = (float)surfaceWx.SnowCover;
-        float wxTime = (float)surfaceWx.FlowTimeSec;
         float wxSss = (float)surfaceWx.FoliageSssScale;
-        _terrain.SetSurfaceWeather(wxWet, wxPud, wxSnow, wxTime, force: force);
-        _terrain.SetSnowLine((float)WorldSurfaceWeatherModel.SnowLineMslM(sample.FreezingLevelMslM));
-        _structures?.SetSurfaceWeather(wxWet, wxPud, wxSnow, wxTime, force: force);
-        _forests?.SetSurfaceWeather(wxWet, wxSnow, wxSss, force: force);
-        _clutter?.SetSurfaceWeather(wxWet, wxSnow, wxSss, force: force);
+        _forests?.SetSssScale(wxSss, force);
+        _clutter?.SetSssScale(wxSss, force);
 
         Vector3 camPos = camera.GlobalPosition;
         Vector3 camVel = Vector3.Zero;
