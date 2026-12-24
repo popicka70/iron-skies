@@ -495,6 +495,7 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
         private static readonly StringName ParamWeatherCloudMist = new("weather_cloud_mist");
         private static readonly StringName ParamWeatherFlash = new("weather_flash");
         private static readonly StringName ParamWeatherTime = new("weather_time");
+        private static readonly StringName ParamWeatherFlow = new("weather_flow");
         private static readonly StringName ParamWeatherEyeRef = new("weather_eye_ref");
         private static readonly StringName ParamWeatherLightColor = new("weather_light_color");
 
@@ -502,8 +503,7 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
         private readonly bool _updatePassiveLightColor;
         private bool _wasDry = true;
         private float _flowPhase;
-        private double _lastPrecipElapsedSec;
-        private bool _hasLastPrecipElapsed;
+        private float _water = -1.0f;
         private int _lastAtmoRevision = -1;
 
         public CanopyWeatherRig(ShaderMaterial[] materials, Vector3 eyeRef, bool updatePassiveLightColor)
@@ -534,28 +534,24 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
                 precip.ElapsedTimeSec,
                 precip.CloudMistIntensity);
 
-            if (!sample.AnyActive)
+            // Water outlasts the rain: the air flow drives it back, or it dries at a stand.
+            double dt = Engine.GetMainLoop() is SceneTree { Paused: false } tree ? tree.Root.GetProcessDeltaTime() : 0.0;
+            _water = _water < 0.0f
+                ? sample.RainStrength
+                : CanopyWeatherFxModel.AdvanceWater(_water, dt, sample.RainStrength, iasMs);
+            if (!sample.AnyActive && _water <= 0.0f)
             {
-                _hasLastPrecipElapsed = false;
                 if (_wasDry)
                 {
                     return;
                 }
 
                 _wasDry = true;
-                ApplyUniforms(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+                ApplyUniforms(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, Vector2.Zero);
                 return;
             }
 
-            double dt = 0.0;
-            if (_hasLastPrecipElapsed && precip.ElapsedTimeSec >= _lastPrecipElapsedSec)
-            {
-                dt = Math.Clamp(precip.ElapsedTimeSec - _lastPrecipElapsedSec, 0.0, 0.1);
-            }
-
-            _lastPrecipElapsedSec = precip.ElapsedTimeSec;
-            _hasLastPrecipElapsed = true;
-            _flowPhase = CanopyWeatherFxModel.AdvanceFlowPhase(_flowPhase, dt, iasMs, sample.RainStrength);
+            _flowPhase = CanopyWeatherFxModel.AdvanceFlowPhase(_flowPhase, dt, iasMs, _water);
 
             if (_updatePassiveLightColor)
             {
@@ -578,15 +574,18 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
 
             _wasDry = false;
             ApplyUniforms(
-                sample.RainStrength,
-                sample.SlipstreamStretch,
+                _water,
+                CanopyWeatherFxModel.ComputeSlipstreamStretch(iasMs),
                 sample.FrostRimeStrength,
                 sample.CloudMistStrength,
                 sample.LightningGlint,
-                _flowPhase);
+                _flowPhase,
+                new Vector2(
+                    (float)Math.Clamp(sim.Telemetry.BetaRad, -0.5, 0.5),
+                    (float)Math.Clamp(sim.Telemetry.AlphaRad, -0.3, 0.5)));
         }
 
-        private void ApplyUniforms(float rain, float stretch, float frost, float cloudMist, float flash, float time)
+        private void ApplyUniforms(float rain, float stretch, float frost, float cloudMist, float flash, float time, Vector2 flow)
         {
             for (int i = 0; i < _materials.Length; i++)
             {
@@ -597,6 +596,7 @@ internal sealed class SpitfireCockpit : IShowcaseHeroCockpit, IMirrorHostCockpit
                 mat.SetShaderParameter(ParamWeatherCloudMist, cloudMist);
                 mat.SetShaderParameter(ParamWeatherFlash, flash);
                 mat.SetShaderParameter(ParamWeatherTime, time);
+                mat.SetShaderParameter(ParamWeatherFlow, flow);
             }
         }
     }
