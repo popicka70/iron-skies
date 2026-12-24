@@ -1015,17 +1015,45 @@ def main() -> None:
     if tw_hub_mesh:
         repivot_and_parent(tw_hub_mesh, tw_piv, twh)
 
-    # 10. Opaque interior turret drums & aft flight-deck bulkhead (strictly outside cockpit intrusion_box)
-    #     so transparent turret/canopy glazing never shows hollow interior skin backfaces.
+    # 10. Dark matte hull-conforming elliptical interior bulkheads recessed strictly inside the
+    #     fuselage envelope (zero protrusion past FuselageFront/FuselageRear, >=15 cm outside
+    #     cockpit intrusion_box) so open sternpost / transparent glazing never show hollow backfaces.
+    hull_verts: list[Vector] = []
+    hull_polys: list[list[int]] = []
+    for fo in (f_front, f_center, f_rear):
+        base_i = len(hull_verts)
+        mw_f = fo.matrix_world
+        hull_verts.extend(mw_f @ v.co for v in fo.data.vertices)
+        hull_polys.extend([vi + base_i for vi in p.vertices] for p in fo.data.polygons)
+    hull_bvh = BVHTree.FromPolygons(hull_verts, hull_polys)
+
     tb_bm = bmesh.new()
-    for center, scale in (
-        ((0.0, 5.05, 0.05), (1.12, 0.06, 0.90)),     # Aft cockpit bulkhead (15 cm aft of intrusion_box y=5.20)
-        ((0.0, 7.45, -0.32), (0.82, 0.06, 0.80)),    # Frazer-Nash FN.5 nose turret aft bulkhead
-        ((0.0, -8.48, -0.15), (0.68, 0.42, 0.92)),   # Frazer-Nash FN.20 tail turret interior drum
+    n_seg = 24
+    for y_ctr, z_ctr, inset_scale, half_thick, z_lo_cap, z_hi_cap in (
+        (5.05, -0.35, 0.90, 0.025, -1.60, 0.56),   # Aft cockpit bulkhead (15 cm aft of intrusion_box y=5.20)
+        (7.45, -0.55, 0.88, 0.025, -1.35, 0.06),   # Frazer-Nash FN.5 nose turret aft bulkhead
+        (-8.54, 0.00, 0.96, 0.025, -0.69, 0.68),   # Recessed elliptical tail-turret bay bulkhead (8 cm fwd of y=-8.62 lip)
     ):
-        ret = bmesh.ops.create_cube(tb_bm, size=1.0)
-        bmesh.ops.scale(tb_bm, vec=scale, verts=ret["verts"])
-        bmesh.ops.translate(tb_bm, vec=center, verts=ret["verts"])
+        ring_pts: list[tuple[float, float]] = []
+        origin = Vector((0.0, y_ctr, z_ctr))
+        for k in range(n_seg):
+            ang = math.tau * k / n_seg
+            d = Vector((math.cos(ang), 0.0, math.sin(ang)))
+            hit = hull_bvh.ray_cast(origin, d, 2.5)[0]
+            if hit is None:
+                # Fallback radial probe inward from outside
+                hit = hull_bvh.ray_cast(origin + d * 2.5, -d, 2.5)[0]
+            r = min((hit - origin).length if hit is not None else 0.40, 1.25) * inset_scale
+            px = d.x * r
+            pz = max(z_lo_cap, min(z_hi_cap, z_ctr + d.z * r))
+            ring_pts.append((px, pz))
+        fwd_v = [tb_bm.verts.new((px, y_ctr + half_thick, pz)) for px, pz in ring_pts]
+        aft_v = [tb_bm.verts.new((px, y_ctr - half_thick, pz)) for px, pz in ring_pts]
+        tb_bm.faces.new(fwd_v)
+        tb_bm.faces.new(list(reversed(aft_v)))
+        for k in range(n_seg):
+            kn = (k + 1) % n_seg
+            tb_bm.faces.new((fwd_v[k], fwd_v[kn], aft_v[kn], aft_v[k]))
     bmesh.ops.recalc_face_normals(tb_bm, faces=tb_bm.faces)
     tb_me = bpy.data.meshes.new("TurretBulkheads")
     tb_bm.to_mesh(tb_me)
@@ -1036,9 +1064,16 @@ def main() -> None:
             co = tb_me.vertices[tb_me.loops[li].vertex_index].co
             uv_layer.data[li].uv = (co.x * 0.5 + 0.5, co.z * 0.5 + 0.5)
     tb_me.update()
+    tb_mat = bpy.data.materials.new("turret_bay")
+    tb_mat.use_nodes = True
+    bsdf = tb_mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf is not None:
+        bsdf.inputs["Base Color"].default_value = (0.012, 0.012, 0.014, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.96
+        bsdf.inputs["Metallic"].default_value = 0.0
     tb_obj = bpy.data.objects.new("TurretBulkheads", tb_me)
     col_ext.objects.link(tb_obj)
-    apply_material(tb_obj, mats["cockpit_dark"])
+    apply_material(tb_obj, tb_mat)
 
     # 11. Cockpit & contract stubs (placed cleanly inside cockpit well)
     empty_node("CockpitInterior", (0.0, 5.92, 0.45), col_cock)

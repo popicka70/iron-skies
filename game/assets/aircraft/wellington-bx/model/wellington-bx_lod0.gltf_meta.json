@@ -20,7 +20,7 @@
   },
   "expected_span_m": 26.26,
   "expected_length_m": 18.54,
-  "triangles": 44296,
+  "triangles": 44536,
   "objects": 60,
   "meshes": 38,
   "materials": [
@@ -32,6 +32,7 @@
     "metal_strut",
     "needle",
     "prop_blade",
+    "turret_bay",
     "tyre"
   ],
   "images": [
