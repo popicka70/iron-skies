@@ -28,7 +28,7 @@ Reproducible pipeline:
        with recessed intake cores and articulated `RadiatorFlapL/R` exit shutters.
      - E-wing armament: 2x outboard 20 mm Hispano Mk II cannon barrels (`|X| = 2.30 m`)
        + 2x upper-wing teardrop cannon breech blisters + 2x inboard .50 cal M2
-       flush leading-edge ports (`|X| = 1.15 m`).
+       flush leading-edge ports (`|X| = 1.83 m`, clearing `R_prop = 1.59 m`).
      - Carved RAF Interior Grey-Green recessed circular wheel wells + leg troughs
        with ribs, retract jacks, and brass hydraulic lines; articulated
        `GearMainL/R`/`GearOleoL/R`/`GearWheelL/R`/`GearDoorsL/R` (`Z_min = -1.500 m`)
@@ -916,7 +916,7 @@ def build_mk14_radiators_and_details(
     # 4. E-Wing Armament:
     #    - 2x outboard 20 mm Hispano Mk II cannon barrels at |X| = 2.30 m (muzzle Y ~ 2.66 m)
     #    - 2x upper-wing teardrop cannon breech blisters at |X| = 2.30 m
-    #    - 2x inboard .50 cal Browning M2 flush ports at |X| = 1.15 m
+    #    - 2x inboard .50 cal Browning M2 flush ports at |X| = 1.83 m (clearing R_prop = 1.59 m)
     for side, sfx in ((-1.0, "L"), (1.0, "R")):
         # Outboard 20 mm Hispano
         cx = side * 2.30
@@ -952,11 +952,21 @@ def build_mk14_radiators_and_details(
         set_part_tag(bl_obj, 1)
         af_parts.append(bl_obj)
 
-        # Inboard .50 cal M2 flush wing leading-edge port at |X| = 1.15 m
-        ix = side * 1.15
-        ile_y = 2.413
-        zlo_i, zhi_i = _wing_surface_z(bvh_w, ix, ile_y - 0.08)
-        izc = 0.5 * (zlo_i + zhi_i)
+        # Inboard .50 cal M2 flush wing leading-edge port at |X| = 1.83 m (outboard of R_prop = 1.59 m)
+        ix = side * 1.83
+        hits_i = []
+        for z_i in range(-40, 10, 2):
+            h, _, _, _ = bvh_w.ray_cast(Vector((ix, 3.5, z_i / 100.0)), Vector((0.0, -1.0, 0.0)), 3.0)
+            if h is not None:
+                hits_i.append(h)
+        if hits_i:
+            le_i = max(hits_i, key=lambda p: p.y)
+            ile_y = le_i.y
+            izc = le_i.z
+        else:
+            ile_y = 2.384
+            zlo_i, zhi_i = _wing_surface_z(bvh_w, ix, ile_y - 0.08)
+            izc = 0.5 * (zlo_i + zhi_i)
         hw_parts.append(cylinder(f"MgPortRing_{sfx}", (ix, ile_y + 0.004, izc), 0.028, 0.016,
                                  exterior, mats["gun_metal"], axis=(0.0, 1.0, 0.0), vertices=12))
         hw_parts.append(cylinder(f"MgPortBore_{sfx}", (ix, ile_y + 0.008, izc), 0.016, 0.014,
@@ -2009,5 +2019,86 @@ def main() -> None:
     print(f"Wrote {blend_path}")
 
 
+def shift_gun_ports_from_blend() -> None:
+    """Shift the 2 inboard .50 M2 flush ports in `ExteriorHardware` from |X|=1.15 to |X|=1.83 m."""
+    root = Path(__file__).resolve().parents[2]
+    blend_path = str(root / "art" / "aircraft" / ID / f"{ID}.blend")
+    glb_path = str(root / "game" / "assets" / "aircraft" / ID / "model" / f"{ID}_lod0.glb")
+    bpy.ops.wm.open_mainfile(filepath=blend_path)
+
+    es = bpy.data.objects["ExteriorStatic"]
+    es.data.calc_loop_triangles()
+    verts = [es.matrix_world @ v.co for v in es.data.vertices]
+    tris = [tuple(t.vertices) for t in es.data.loop_triangles]
+    bvh_w = BVHTree.FromPolygons(verts, tris, all_triangles=True)
+
+    hw = bpy.data.objects["ExteriorHardware"]
+    bm = bmesh.new()
+    bm.from_mesh(hw.data)
+    bm.verts.ensure_lookup_table()
+    seen: set[bmesh.types.BMVert] = set()
+    moved = 0
+    for v in bm.verts:
+        if v in seen:
+            continue
+        stack = [v]
+        seen.add(v)
+        comp: list[bmesh.types.BMVert] = []
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            for e in cur.link_edges:
+                other = e.other_vert(cur)
+                if other not in seen:
+                    seen.add(other)
+                    stack.append(other)
+        if len(comp) not in (20, 24):
+            continue
+        xs = [p.co.x for p in comp]
+        ys = [p.co.y for p in comp]
+        zs = [p.co.z for p in comp]
+        cx = 0.5 * (min(xs) + max(xs))
+        cy_max = max(ys)
+        cz = 0.5 * (min(zs) + max(zs))
+        if not (abs(abs(cx) - 1.15) < 0.05 and 2.35 < cy_max < 2.50):
+            continue
+        sign = -1.0 if cx < 0.0 else 1.0
+        ix = sign * 1.83
+        hits = []
+        for z_i in range(-40, 10, 2):
+            h, _, _, _ = bvh_w.ray_cast(Vector((ix, 3.5, z_i / 100.0)), Vector((0.0, -1.0, 0.0)), 3.0)
+            if h is not None:
+                hits.append(h)
+        le_pt = max(hits, key=lambda p: p.y)
+        is_bore = len(comp) == 20
+        target_y_max = le_pt.y + (0.015 if is_bore else 0.012)
+        delta = Vector((ix - cx, target_y_max - cy_max, le_pt.z - cz))
+        for p in comp:
+            p.co += delta
+        moved += 1
+        if is_bore:
+            print(
+                f"[spitfire-mk14] .50 M2 port {('L' if sign < 0 else 'R')} |X|=1.83 -> "
+                f"tip Body=({target_y_max:.3f}, {ix:.3f}, {-le_pt.z:.3f})"
+            )
+
+    assert moved == 4, f"Expected 4 MgPortRing/MgPortBore islands, moved {moved}"
+    bm.to_mesh(hw.data)
+    bm.free()
+    hw.data.update()
+
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    objects = (collection_objects(bpy.data.collections["EXTERIOR"])
+               + collection_objects(bpy.data.collections["COCKPIT"]))
+    export_glb(glb_path, objects)
+    print(f"Wrote {glb_path}")
+    print(f"Wrote {blend_path}")
+
+
 if __name__ == "__main__":
-    main()
+    cli_args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--shift-gun-ports-from-blend" in cli_args:
+        shift_gun_ports_from_blend()
+    else:
+        main()
