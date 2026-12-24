@@ -28,7 +28,7 @@ vec3 rgb_to_ycocg(vec3 c) {
 
 vec3 ycocg_to_rgb(vec3 ycc) {
     float tmp = ycc.x - ycc.z;
-    return max(vec3(tmp + ycc.y, ycc.x + ycc.z, tmp - ycc.y), vec3(0.0));
+    return vec3(tmp + ycc.y, ycc.x + ycc.z, tmp - ycc.y); // below zero where haze lies in shadow
 }
 
 // 5-tap Jimenez/Filmic Catmull-Rom bicubic history lookup clamped to local 2x2 bilinear
@@ -162,7 +162,7 @@ void main() {
 
     if (reset_history) {
         vec4 init_val = mix(fresh_val, fallback_val, mix(0.35, 0.80, low_alpha));
-        imageStore(out_history, px, vec4(max(init_val.rgb, vec3(0.0)), clamp(init_val.a, 0.0, 1.0)));
+        imageStore(out_history, px, vec4(init_val.rgb, clamp(init_val.a, 0.0, 1.0)));
         imageStore(out_meta, px, vec4(fresh_meta.x, cur_scene_depth, 0.0, 0.0));
         return;
     }
@@ -246,6 +246,6 @@ void main() {
         }
     }
 
-    imageStore(out_history, px, vec4(max(result.rgb, vec3(0.0)), clamp(result.a, 0.0, 1.0)));
+    imageStore(out_history, px, vec4(result.rgb, clamp(result.a, 0.0, 1.0)));
     imageStore(out_meta, px, vec4(out_dist, cur_scene_depth, 0.0, 0.0));
 }

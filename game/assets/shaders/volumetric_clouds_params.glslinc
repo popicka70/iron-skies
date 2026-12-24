@@ -20,7 +20,11 @@ layout(std140, set = 0, binding = 0) uniform CloudParams {
     vec4 screen;                  // full size, size of the cloud picture
     ivec4 frame_and_quality;      // frame, checkerboard, steps along the view, steps to the light
     ivec4 flags_and_bayer;
-    vec4 shadow_params;
+    vec4 shadow_centers;          // of the near (xy) and the far (zw) shadow map, relative to the render origin
+    vec4 shadow_job;              // texels per side, first row, metres the ray to the sun goes east and north per metre up
+    vec4 beam_centers;            // of the finished shadow maps, near xy and far zw
+    vec4 beam_slope;              // slope of the rays in them, height without cloud above, strength (0: no map)
+    vec4 beam_share;              // x: mean share of the sun below the clouds, which the haze table contains
     vec4 adv_delta_and_cone;      // drift since the last frame, pixel angle, north centre of the near map
 } u;
 

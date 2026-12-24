@@ -134,8 +134,8 @@ public sealed class VolumetricCloudModelTests
 
         long shadowBytes = AllocationProbe.MinAllocatedBytes(() =>
         {
-            VolumetricCloudShadowParams sp = VolumetricCloudModel.ComputeShadowMapParams(
-                18_742.5, -31_295.25, 16_000.0, -32_000.0, 0.72, 34.0, GraphicsQualityPreset.High);
+            CloudShadowWindow sp = VolumetricCloudModel.ShadowWindow(
+                18_742.5, -31_295.25, 0.4, -0.3, 0.6, GraphicsQualityPreset.High);
             sink += sp.Strength;
         });
 
@@ -145,56 +145,49 @@ public sealed class VolumetricCloudModelTests
     }
 
     [Fact]
-    public void ComputeShadowMapParams_EnforcesCalmAndTwilightCutoffsAndRebaseInvariance()
+    public void ShadowWindow_FollowsTheSunDownToTheHorizon()
     {
-        Assert.Equal(
-            2.0,
-            VolumetricCloudModel.ShadowMapMinSunElevationDeg);
+        CloudShadowWindow At(double elevationDeg)
+        {
+            double a = elevationDeg * System.Math.PI / 180.0;
+            return VolumetricCloudModel.ShadowWindow(
+                0.0, 0.0, System.Math.Cos(a) * 0.6, System.Math.Cos(a) * 0.8, System.Math.Sin(a), GraphicsQualityPreset.High);
+        }
 
-        // Calm / clear sky and twilight / night strictly inactive (0.00 ms early-out).
-        Assert.False(VolumetricCloudModel.ComputeShadowMapParams(
-            0.0, 0.0, 0.0, 0.0, 0.0, 42.0, GraphicsQualityPreset.High).Active);
-        Assert.False(VolumetricCloudModel.ComputeShadowMapParams(
-            0.0, 0.0, 0.0, 0.0, 0.01, 42.0, GraphicsQualityPreset.High).Active);
-        Assert.False(VolumetricCloudModel.ComputeShadowMapParams(
-            0.0, 0.0, 0.0, 0.0, 0.75, 2.0, GraphicsQualityPreset.High).Active);
-        Assert.False(VolumetricCloudModel.ComputeShadowMapParams(
-            0.0, 0.0, 0.0, 0.0, 0.75, -5.0, GraphicsQualityPreset.High).Active);
-        Assert.False(VolumetricCloudModel.ComputeShadowMapParams(
-            double.NaN, 0.0, 0.0, 0.0, 0.75, 42.0, GraphicsQualityPreset.High).Active);
+        CloudShadowWindow high = At(45.0);
+        Assert.True(high.Active);
+        Assert.Equal(0.6, high.SlopeEast, 9);
+        Assert.Equal(0.8, high.SlopeNorth, 9);
+        Assert.Equal(1.0, high.Strength, 9);
 
-        // Quality mapping: Low = 256 every 2 frames; Med/High/Ultra = 512 every frame.
-        VolumetricCloudShadowParams lowQ = VolumetricCloudModel.ComputeShadowMapParams(
-            12_345.0, -6_789.0, 12_000.0, -8_000.0, 0.55, 38.0, GraphicsQualityPreset.Low);
-        VolumetricCloudShadowParams highQ = VolumetricCloudModel.ComputeShadowMapParams(
-            12_345.0, -6_789.0, 12_000.0, -8_000.0, 0.55, 38.0, GraphicsQualityPreset.High);
+        // No 12 km limit: a cloud at 1,500 m throws its shadow 21 km far when the sun stands at 4 degrees.
+        CloudShadowWindow low = At(4.0);
+        Assert.Equal(1.0 / System.Math.Tan(4.0 * System.Math.PI / 180.0), System.Math.Sqrt(low.SlopeEast * low.SlopeEast + low.SlopeNorth * low.SlopeNorth), 6);
+        Assert.Equal(1.0, low.Strength, 9);
 
-        Assert.True(lowQ.Active);
-        Assert.Equal(256, lowQ.Resolution);
-        Assert.Equal(2, lowQ.UpdateIntervalFrames);
-        Assert.Equal(140_000.0, lowQ.ExtentMeters);
+        CloudShadowWindow setting = At(0.7);
+        Assert.InRange(setting.Strength, 0.1, 0.9);
+        Assert.Equal(At(1.0).SlopeEast, setting.SlopeEast, 9);
+        Assert.False(At(-0.1).Active);
+        Assert.False(VolumetricCloudModel.ShadowWindow(double.NaN, 0.0, 0.0, 0.0, 1.0, GraphicsQualityPreset.High).Active);
 
-        Assert.True(highQ.Active);
-        Assert.Equal(512, highQ.Resolution);
-        Assert.Equal(1, highQ.UpdateIntervalFrames);
-        Assert.Equal(1.0, highQ.Strength, 6);
+        CloudShadowWindow noon = VolumetricCloudModel.ShadowWindow(0.0, 0.0, 0.0, 0.0, 2.0, GraphicsQualityPreset.High);
+        Assert.Equal((0.0, 0.0), (noon.SlopeEast, noon.SlopeNorth));
+    }
 
-        // Snapped absolute center is world-locked and invariant across a 4 km origin rebase.
-        VolumetricCloudShadowParams rebased = VolumetricCloudModel.ComputeShadowMapParams(
-            12_345.0, -6_789.0, 16_000.0, -4_000.0, 0.55, 38.0, GraphicsQualityPreset.High);
-        Assert.Equal(highQ.CenterAbsEastM, rebased.CenterAbsEastM, 9);
-        Assert.Equal(highQ.CenterAbsNorthM, rebased.CenterAbsNorthM, 9);
-        Assert.Equal(highQ.CenterAbsEastM - 16_000.0, rebased.CenterRelEastM, 9);
-        Assert.Equal(highQ.CenterAbsNorthM - (-4_000.0), rebased.CenterRelNorthM, 9);
-
-        // Low golden-hour sun (> 2 deg) stays softly active; twilight fades monotonically.
-        VolumetricCloudShadowParams dawn5 = VolumetricCloudModel.ComputeShadowMapParams(
-            0.0, 0.0, 0.0, 0.0, 0.60, 5.0, GraphicsQualityPreset.High);
-        VolumetricCloudShadowParams dawn9 = VolumetricCloudModel.ComputeShadowMapParams(
-            0.0, 0.0, 0.0, 0.0, 0.60, 9.0, GraphicsQualityPreset.High);
-        Assert.True(dawn5.Active);
-        Assert.True(dawn5.Strength > 0.05 && dawn5.Strength < dawn9.Strength);
-        Assert.True(dawn9.Strength < highQ.Strength);
+    [Theory]
+    [InlineData(GraphicsQualityPreset.Low)]
+    [InlineData(GraphicsQualityPreset.High)]
+    public void ShadowWindow_MovesByWholeTexels(GraphicsQualityPreset quality)
+    {
+        for (double east = -5_000.0; east < 5_000.0; east += 137.0)
+        {
+            CloudShadowWindow w = VolumetricCloudModel.ShadowWindow(east, -east * 3.0, 1.0, 0.0, 1.0, quality);
+            Assert.Equal(0.0, w.NearEastM % (VolumetricCloudModel.ShadowNearExtentM / w.Resolution), 9);
+            Assert.Equal(0.0, w.FarNorthM % (VolumetricCloudModel.ShadowFarExtentM / w.Resolution), 9);
+            Assert.True(System.Math.Abs(w.NearEastM - east) < 0.02 * VolumetricCloudModel.ShadowNearExtentM);
+            Assert.True(System.Math.Abs(w.FarNorthM + east * 3.0) < 0.01 * VolumetricCloudModel.ShadowFarExtentM);
+        }
     }
 
     [Fact]
@@ -380,7 +373,7 @@ public sealed class VolumetricCloudModelTests
         {
             typeof(VolumetricCloudModel),
             typeof(VolumetricCloudQualityConfig),
-            typeof(VolumetricCloudShadowParams),
+            typeof(CloudShadowWindow),
             typeof(CloudMorphologyParams),
         };
 

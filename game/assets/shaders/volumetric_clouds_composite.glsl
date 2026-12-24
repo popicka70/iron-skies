@@ -52,7 +52,7 @@ void main() {
 
     // Fast clear-pixel early-out: skips meta/depth fetches and MSAA HDR blending.
     if (c0.a >= 0.9995 && c1.a >= 0.9995 && c2.a >= 0.9995 && c3.a >= 0.9995) {
-        vec3 max_rad = max(max(c0.rgb, c1.rgb), max(c2.rgb, c3.rgb));
+        vec3 max_rad = max(max(abs(c0.rgb), abs(c1.rgb)), max(abs(c2.rgb), abs(c3.rgb)));
         if (max(max(max_rad.r, max_rad.g), max_rad.b) < 1e-4) {
             discard;
         }
@@ -110,5 +110,6 @@ void main() {
     //   SrcColor = ONE, DstColor = SRC_ALPHA
     //   => color_out = cloud.rgb * 1.0 + scene_color * cloud.a
     // Where cloud.rgb = inscattered radiance and cloud.a = Beer-Lambert transmittance T.
-    frag_color = vec4(max(cloud.rgb, vec3(0.0)), clamp(cloud.a, 0.0, 1.0));
+    // The light is below zero where a cloud shadows the haze: it takes back what the haze table added.
+    frag_color = vec4(cloud.rgb, clamp(cloud.a, 0.0, 1.0));
 }

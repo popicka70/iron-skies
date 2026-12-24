@@ -37,7 +37,6 @@ public sealed partial class VolumetricCloudsCompositorEffect
     private void PackUniformBuffer(
         in VolumetricCloudFrameState state,
         in VolumetricCloudQualityConfig qualityCfg,
-        in VolumetricCloudShadowParams shadowParams,
         in Projection proj,
         in Projection invProj,
         in Transform3D camTransform,
@@ -139,15 +138,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
         iv[o++] = bayerY;
         iv[o++] = 0;
 
-        // shadow_params (vec4: center_rel_east, center_rel_north, extent_m, dim)
-        f[o++] = (float)shadowParams.CenterRelEastM;
-        f[o++] = (float)shadowParams.CenterRelNorthM;
-        f[o++] = (float)(shadowParams.ExtentMeters > 0.0
-            ? shadowParams.ExtentMeters
-            : VolumetricCloudModel.ShadowMapExtentMeters);
-        f[o++] = shadowParams.Resolution > 0
-            ? shadowParams.Resolution
-            : VolumetricCloudModel.ShadowMapHighResolution;
+        WriteShadowJob(in state, f, ref o);
 
         // adv_delta_and_cone (vec4: dLowAdvEastM, dLowAdvNorthM, pixelConeAngleRad, north centre of the near cloud map)
         float dAdvE = 0.0f;
@@ -193,7 +184,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
         _hasPrevFrame = false;
         _hasPrevAdv = false;
         _activeCloudsRendered = false;
-        _shadowMapActive = false;
+        StopShadowMaps();
     }
 
     private static double ResolveCameraAltitudeMsl(

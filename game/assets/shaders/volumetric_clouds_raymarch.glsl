@@ -25,6 +25,7 @@ layout(rg32f, set = 0, binding = 9) uniform writeonly image2D out_raw_meta;
 layout(set = 0, binding = 10) uniform sampler2DArray tex_weather2;
 layout(set = 0, binding = 11) uniform sampler2D tex_air_gas;
 layout(set = 0, binding = 12) uniform sampler2D tex_air_haze;
+layout(set = 0, binding = 13) uniform sampler2D tex_shadow_map;
 
 // Haze up to a distance, as atmo_air() in atmosphere.gdshaderinc: added light (rgb), lost share (a).
 vec4 haze_to(vec3 dir, float distance_m, float cos_theta) {
@@ -150,7 +151,68 @@ vec3 light_at(vec3 p, float alt, vec3 earth_center, CloudWeatherSample wf, Cloud
     return result + light * vc_sun_light(phases, depth, away, light_sin, m.sheet);
 }
 
-// High ice cloud as one thin layer: fibres along the wind (high_type near 0), ripples (0.5) or a veil (1).
+// Share of the sun at a place in the air; cloud_sun_share() of cloud_shadow_map.gdshaderinc.
+float sun_share(vec2 en, float height) {
+    vec2 foot = en - u.beam_slope.xy * height;
+    vec2 near_uv = (foot - u.beam_centers.xy) / 24576.0;
+    vec2 far_uv = clamp((foot - u.beam_centers.zw) / 163840.0 + 0.5, vec2(0.002), vec2(0.998));
+    bool near = max(abs(near_uv.x), abs(near_uv.y)) < 0.49;
+    vec4 deck = textureLod(tex_shadow_map, near
+        ? vec2(0.5 * (near_uv.x + 0.5), near_uv.y + 0.5) : vec2(0.5 + 0.5 * far_uv.x, far_uv.y), 0.0);
+    float low = clamp((deck.b - height) / max(deck.b - deck.a, 20.0), 0.0, 1.0);
+    float high = clamp((u.beam_slope.z - height) / max(u.beam_slope.z - deck.b, 20.0), 0.0, 1.0);
+    return pow(max(deck.r, 1e-4), low) * pow(max(deck.g, 1e-4), high);
+}
+
+// Haze table up to a distance: light of the haze droplets before their phase, and in a the lost share.
+vec4 haze_light(vec3 rd, float distance_m) {
+    vec2 size = vec2(textureSize(tex_air_haze, 0));
+    vec2 grid = vec2(sqrt(min(distance_m / u.glow_time_and_air.w, 1.0)), 0.5 + 0.5 * sign(rd.y) * sqrt(abs(rd.y)));
+    vec2 uv = (grid * (size - 1.0) + 0.5) / size;
+    return vec4(textureLod(tex_air_haze, uv, 0.0).rgb, 1.0 - textureLod(tex_air_gas, uv, 0.0).a);
+}
+
+// Sunbeams: the haze table knows only the mean share of the sun below the clouds. Returns the light to
+// add, below zero where most of the haze on the way lies in shadow. Haze reaches to the cloud, or
+// through a gap to the scene behind it.
+const int BEAM_STEPS = 12;
+const float BEAM_REACH_M = 30000.0;
+
+vec3 sunbeams(
+    vec3 ro, vec3 rd, vec3 earth_center, float cloud_m, float scene_m, float transmittance, float cos_theta, float jitter)
+{
+    float mean = u.beam_share.x;
+    // Under a closed deck there are no beams, and the light of the haze comes from everywhere.
+    float strength = u.beam_slope.w * smoothstep(0.02, 0.20, mean);
+    float reach = min(transmittance > 0.3 ? scene_m : cloud_m, BEAM_REACH_M);
+    if (strength <= 0.0 || reach < 200.0) {
+        return vec3(0.0);
+    }
+    float lit = 0.0;
+    float sum = 0.0;
+    float from = 0.0;
+    for (int i = 1; i <= BEAM_STEPS; i++) {
+        float x = float(i) / float(BEAM_STEPS);
+        float to = reach * x * sqrt(x);
+        vec3 p = ro + rd * mix(from, to, jitter);
+        float height = height_of(p, earth_center);
+        // Most haze is near the ground, and what is far away is hidden by what is near.
+        float w = (to - from) * exp(-max(height, 0.0) / 1500.0 - to / 25000.0);
+        lit += w * sun_share(vec2(p.x, -p.z), height);
+        sum += w;
+        from = to;
+    }
+    float change = clamp(lit / max(sum, 1.0) / max(mean, 0.05), 0.15, 3.0) - 1.0;
+
+    vec4 haze = mix(haze_light(rd, min(cloud_m, BEAM_REACH_M)), haze_light(rd, min(scene_m, BEAM_REACH_M)), transmittance);
+    float b = 1.3844 - 1.24 * cos_theta;
+    float phase = 0.387267 * (1.0 + cos_theta * cos_theta) / (b * sqrt(b));
+    // Haze in shadow is not black: sky, ground and cloud light it from all sides.
+    vec3 around = 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb) * (haze.a * max(-change, 0.0));
+    return (haze.rgb * (phase * change) + around) * strength;
+}
+
+// High ice cloud, drawn as one thin layer.
 void evaluate_high_cirrus(
     vec3 ro,
     vec3 rd,
@@ -181,39 +243,14 @@ void evaluate_high_cirrus(
         return;
     }
 
-    vec2 adv_en = pos_en + u.adv_high_and_far_center.xy;
-    vec2 flow = vec2(-sin(wf.flow_angle_rad), -cos(wf.flow_angle_rad));
-    vec2 perp = vec2(-flow.y, flow.x);
-    vec2 aligned = vec2(dot(adv_en, flow), dot(adv_en, perp));
-
-    vec2 curl = textureLod(tex_curl_noise, aligned / (VC_CURL_TILE_M * 5.0), 0.0).rg * 2.0 - 1.0;
-    float w_cc = smoothstep(0.22, 0.44, wf.high_type) * (1.0 - smoothstep(0.58, 0.78, wf.high_type));
-    float w_cs = smoothstep(0.60, 0.86, wf.high_type);
-
-    // Fibres: ice that falls out of small heads and is drawn out by the wind, so noise stretched about ten
-    // times along the wind and bent by slow eddies.
-    vec2 bent = aligned + curl * vec2(1500.0, 3200.0);
-    float strands = textureLod(tex_detail_noise, vec3(bent * vec2(1.0 / 46000.0, 1.0 / 6200.0), 0.22), 0.0).a;
-    float hairs = textureLod(tex_detail_noise, vec3(bent * vec2(1.0 / 17000.0, 1.0 / 1500.0) + strands * 0.05, 0.68), 0.0).a;
-    float threads = textureLod(tex_detail_noise, vec3(bent.yx * vec2(1.0 / 640.0, 1.0 / 8200.0), 0.41), 0.0).a;
-    float fibres = strands * 0.50 + hairs * 0.32 + threads * 0.18;
-    // Ripples: grains of a few hundred metres.
-    float grains = textureLod(tex_detail_noise, vec3((aligned + curl * 900.0) * vec2(1.0 / 2100.0, 1.0 / 2600.0), 0.44), 0.0).g;
-
-    // The streaks fray the patch of the map, so its outline never shows.
-    float patch_en = wf.high_rim + (fibres - 0.5) * mix(3.6, 1.2, w_cs);
-    float high_cover = smoothstep(-0.7, 1.3, patch_en) * smoothstep(-0.98, -0.55, wf.high_rim);
-    float body = smoothstep(0.30, 0.78, fibres);
-    body = mix(body, body * 0.3 + 0.9 * smoothstep(0.35, 0.80, grains), w_cc);
-    body = mix(body, 0.75 + 0.5 * (fibres - 0.5), w_cs);
-    float d = clamp(body, 0.0, 1.0);
-    if (d * high_cover <= 0.002) {
+    float cover = vc_cirrus(pos_en, wf, u.adv_high_and_far_center.xy, tex_detail_noise, tex_curl_noise);
+    if (cover <= 0.002) {
         return;
     }
 
     // Straight down through the layer; a flat view goes through more of it.
     vec3 up = normalize(p - earth_center);
-    float depth = d * high_cover * 2.0 * wf.high_depth / max(abs(dot(rd, up)), 0.12);
+    float depth = cover * 2.0 * wf.high_depth / max(abs(dot(rd, up)), 0.12);
     depth *= smoothstep(max_dist, max_dist * 0.58, t);
     float c_trans = exp(-depth);
     float alpha = 1.0 - c_trans;
@@ -221,7 +258,7 @@ void evaluate_high_cirrus(
     // Ice crystals throw light forward even more than droplets; the layer is thin, so the light that
     // passes it hardly loses its direction.
     float phase = VC_PI * (0.75 * min(vc_hg(cos_theta, 0.80), 3.0) + 0.25 * vc_hg(cos_theta, 0.20));
-    float sun_depth = 0.5 * wf.high_depth * high_cover / max(light_dir.y, 0.1);
+    float sun_depth = 0.5 * wf.high_depth * cover / max(light_dir.y, 0.1);
     vec3 light = u.light_and_flash.rgb * (phase * exp(-0.3 * sun_depth) * smoothstep(-0.02, 0.02, light_dir.y + 0.05))
         + 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb);
 
@@ -476,6 +513,11 @@ void main() {
     float mean_cloud_dist = dist_weight > 1e-4 ? (weighted_dist / dist_weight) : min(scene_dist, max_march_dist);
     vec4 air = haze_to(rd, mean_cloud_dist, dot(rd, u.haze_dir_and_phase.xyz));
     accum_col = accum_col * (1.0 - air.a) + air.rgb * (1.0 - transmittance);
+    int beam_turn = (u.frame_and_quality.x & 1023) / max(u.frame_and_quality.y * u.frame_and_quality.y, 1);
+    float beam_jitter = fract(texelFetch(tex_blue_noise, px & 63, 0).r + float(beam_turn) * 0.6180340);
+    accum_col += sunbeams(
+        ro, rd, earth_center, mean_cloud_dist, min(scene_dist, max_march_dist), transmittance,
+        dot(rd, u.haze_dir_and_phase.xyz), beam_jitter);
     imageStore(out_raw_cloud, px, vec4(accum_col, clamp(transmittance, 0.0, 1.0)));
     imageStore(out_raw_meta, px, vec4(mean_cloud_dist, raw_depth, 0.0, 0.0));
 }
