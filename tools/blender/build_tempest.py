@@ -1035,6 +1035,78 @@ def _bisect_split(
 # ---------------------------------------------------------------------------
 
 
+def _heal_vrml_wing_cavity(
+    verts: list[Vector],
+    faces: list[tuple[int, ...]],
+) -> tuple[list[Vector], list[tuple[int, ...]]]:
+    """Flatten Manilov's raw VRML stepped wheel-well cavity (|X| in [0.58, 2.36], Y in [0.98, 2.04])
+    flush onto the intact smooth lower-wing airfoil surface BEFORE Subsurf and our clean wheel-well cut.
+    Eliminates the protruding 15-22 cm rectangular lower-wing step and FRONT ExteriorStatic backface walls."""
+    bm = bmesh.new()
+    bm_verts = [bm.verts.new(v) for v in verts]
+    bm.verts.ensure_lookup_table()
+    seen_f: set[tuple[int, ...]] = set()
+    for f in faces:
+        if len(f) < 3 or len(set(f)) < 3:
+            continue
+        key = tuple(sorted(f))
+        if key in seen_f:
+            continue
+        seen_f.add(key)
+        try:
+            bm.faces.new([bm_verts[i] for i in f])
+        except ValueError:
+            pass
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+
+    # Smooth quadratic fit to the intact lower-wing airfoil skin (MAE 7.8 mm across 1,030 intact faces)
+    def _z_wing_lo(ax: float, y: float) -> float:
+        return (
+            -0.760996
+            + 0.020358 * ax
+            - 0.295013 * y
+            + 0.007102 * ax * ax
+            - 0.014780 * ax * y
+            + 0.116105 * y * y
+        )
+
+    cavity_verts = []
+    for v in bm.verts:
+        ax = abs(v.co.x)
+        if 0.48 < ax < 2.42 and 0.85 < v.co.y < 2.08 and -0.920 < v.co.z < -0.610:
+            z_target = _z_wing_lo(ax, v.co.y)
+            if v.co.z > z_target:
+                v.co.z = z_target
+            cavity_verts.append(v)
+        elif 0.46 < ax < 2.46 and 0.82 < v.co.y < 2.12 and v.co.z < -0.590:
+            cavity_verts.append(v)
+
+    if cavity_verts:
+        bmesh.ops.remove_doubles(bm, verts=cavity_verts, dist=0.015)
+        bmesh.ops.dissolve_degenerate(bm, dist=0.006, edges=bm.edges[:])
+    bm.faces.ensure_lookup_table()
+    bm.normal_update()
+    # Strip any collapsed/residual vertical cliff slivers left inside the flattened cavity zone
+    bad_faces = [
+        f for f in bm.faces
+        if f.calc_area() < 1e-6 or (
+            0.48 < abs(f.calc_center_median().x) < 2.42
+            and 0.85 < f.calc_center_median().y < 2.08
+            and f.calc_center_median().z < -0.62
+            and abs(f.normal.z) < 0.35
+        )
+    ]
+    if bad_faces:
+        bmesh.ops.delete(bm, geom=bad_faces, context="FACES")
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.verts.index_update()
+    out_verts = [v.co.copy() for v in bm.verts]
+    out_faces = [tuple(v.index for v in f.verts) for f in bm.faces if len(f.verts) >= 3]
+    bm.free()
+    return out_verts, out_faces
+
+
 def carve_and_build_wheel_wells(
     wings: list[bpy.types.Object],
     mats: dict[str, bpy.types.Material],
@@ -1072,10 +1144,31 @@ def carve_and_build_wheel_wells(
             bm.faces.ensure_lookup_table()
         del_faces = [
             f for f in bm.faces
-            if f.normal.z < -0.30 and _in_well(f.calc_center_median().x, f.calc_center_median().y, pad=0.012)
+            if f.normal.z < -0.30 and _in_well(f.calc_center_median().x, f.calc_center_median().y, pad=-0.008)
         ]
         if del_faces:
             bmesh.ops.delete(bm, geom=del_faces, context="FACES")
+        # Snap boundary vertices onto exact circle (r=0.405) & trough lips (y=1.98/2.22) so cutout has zero sawtooth jags
+        bm.edges.ensure_lookup_table()
+        bm.verts.ensure_lookup_table()
+        for v in bm.verts:
+            if not any(e.is_boundary for e in v.link_edges) or v.co.z > -0.68:
+                continue
+            ax = abs(v.co.x)
+            sign_v = -1.0 if v.co.x < 0.0 else 1.0
+            dx_c = ax - 1.15
+            dy_c = v.co.y - 2.08
+            r_c = math.hypot(dx_c, dy_c)
+            if 0.30 < r_c < 0.50 and not (dx_c > 0.22 and 1.96 < v.co.y < 2.24):
+                nx = sign_v * (1.15 + dx_c / r_c * 0.405)
+                ny = 2.08 + dy_c / r_c * 0.405
+                zlo_s, _ = _surface_z(bvh_w, nx, ny, z_lo_fb=-0.87, z_hi_fb=-0.52)
+                v.co.x, v.co.y, v.co.z = nx, ny, zlo_s
+            elif 1.44 < ax < 2.08 and 1.90 < v.co.y < 2.30:
+                ny = 1.98 if v.co.y < 2.10 else 2.22
+                nx = min(2.03, max(1.46, ax)) * sign_v
+                zlo_s, _ = _surface_z(bvh_w, nx, ny, z_lo_fb=-0.87, z_hi_fb=-0.52)
+                v.co.x, v.co.y, v.co.z = nx, ny, zlo_s
         bm.to_mesh(w_obj.data)
         bm.free()
         w_obj.data.update()
@@ -1098,13 +1191,13 @@ def carve_and_build_wheel_wells(
             liner_verts.append((px, py, z_top))
             roof_verts.append((px, py, z_top))
 
-            px_i = cx + (rad - 0.008) * math.cos(ang)
-            py_i = cy + (rad - 0.008) * math.sin(ang)
-            px_o = cx + (rad + 0.028) * math.cos(ang)
-            py_o = cy + (rad + 0.028) * math.sin(ang)
+            px_i = cx + (rad - 0.014) * math.cos(ang)
+            py_i = cy + (rad - 0.014) * math.sin(ang)
+            px_o = cx + (rad + 0.042) * math.cos(ang)
+            py_o = cy + (rad + 0.042) * math.sin(ang)
             zlo_o, _ = _surface_z(bvh_w, px_o, py_o)
-            lip_verts.append((px_i, py_i, z_bot - 0.001))
-            lip_verts.append((px_o, py_o, zlo_o + 0.001))
+            lip_verts.append((px_i, py_i, z_bot - 0.004))
+            lip_verts.append((px_o, py_o, zlo_o - 0.004))
 
         for i in range(n_seg):
             ni = (i + 1) % n_seg
@@ -1129,6 +1222,7 @@ def carve_and_build_wheel_wells(
             liner_faces.append((roof_idx, roof_idx + 1 + ni, roof_idx + 1 + i))
 
         well_hw.append(mesh_object(f"WheelWellLiner_{sfx}", liner_verts, liner_faces, exterior, mats["wheel_well"], smooth=True))
+        well_hw.append(mesh_object(f"WheelWellFlange_{sfx}", lip_verts, lip_faces, exterior, mats["wheel_well_rib"], smooth=False))
         # Smooth circular rim collar around the wheel bay opening
         rim_pts = []
         for i in range(n_seg):
@@ -1137,27 +1231,27 @@ def carve_and_build_wheel_wells(
             py = cy + rad * math.sin(ang)
             zlo, _ = _surface_z(bvh_w, px, py)
             if not ((sign > 0 and px > cx + 0.20 and 1.96 < py < 2.24) or (sign < 0 and px < cx - 0.20 and 1.96 < py < 2.24)):
-                rim_pts.append((px, py, zlo + 0.004))
+                rim_pts.append((px, py, zlo + 0.002))
         if len(rim_pts) >= 4:
-            well_hw.append(clean_tube(f"WheelWellRim_{sfx}", rim_pts, 0.011, exterior, mats["wheel_well_rib"], resolution=1))
+            well_hw.append(clean_tube(f"WheelWellRim_{sfx}", rim_pts, 0.012, exterior, mats["wheel_well_rib"], resolution=1))
 
-        # Outboard leg trough: tucked strictly INSIDE the recessed wing envelope along dihedral
-        # (never dropping below the higher recessed lower-wing contour at y=1.96..2.16!).
+        # Outboard leg trough: aligned cleanly to _in_well (|X| in [1.45, 2.02], Y in [1.98, 2.22])
+        # with inward/downward-facing Interior Grey-Green ceiling & walls tucked strictly inside wing!
         tx0, tx1 = sign * 1.45, sign * 2.02
-        ty0, ty1 = 1.96, 2.16
+        ty0, ty1 = 1.98, 2.22
         n_tx = 6
         t_bot_f, t_bot_a, t_top_f, t_top_a = [], [], [], []
         for k in range(n_tx):
             f_x = k / (n_tx - 1)
             px = tx0 + (tx1 - tx0) * f_x
-            zlo_a, zhi_a = _surface_z(bvh_w, px, ty0, z_lo_fb=-0.73, z_hi_fb=-0.52)
-            zlo_f, zhi_f = _surface_z(bvh_w, px, ty1, z_lo_fb=-0.73, z_hi_fb=-0.52)
-            # Clamp trough lip strictly flush/inside the higher recessed wing surface (no hanging grey box!)
-            z_lip = max(zlo_a, zlo_f, -0.735) + 0.012
-            z_ceil = min(zhi_a, zhi_f) - 0.028
-            z_ceil = max(z_lip + 0.035, min(z_ceil, z_lip + 0.135))
-            t_bot_a.append((px, ty0, z_lip))
-            t_bot_f.append((px, ty1, z_lip))
+            zlo_a, zhi_a = _surface_z(bvh_w, px, ty0, z_lo_fb=-0.87, z_hi_fb=-0.52)
+            zlo_f, zhi_f = _surface_z(bvh_w, px, ty1, z_lo_fb=-0.87, z_hi_fb=-0.52)
+            z_lip_a = zlo_a + 0.003
+            z_lip_f = zlo_f + 0.003
+            z_ceil = min(zhi_a, zhi_f) - 0.030
+            z_ceil = max(max(z_lip_a, z_lip_f) + 0.045, min(z_ceil, min(z_lip_a, z_lip_f) + 0.165))
+            t_bot_a.append((px, ty0, z_lip_a))
+            t_bot_f.append((px, ty1, z_lip_f))
             t_top_a.append((px, ty0, z_ceil))
             t_top_f.append((px, ty1, z_ceil))
         t_verts = t_bot_a + t_bot_f + t_top_a + t_top_f
@@ -1167,16 +1261,27 @@ def carve_and_build_wheel_wells(
             bf0, bf1 = n_tx + k, n_tx + k + 1
             ta0, ta1 = 2 * n_tx + k, 2 * n_tx + k + 1
             tf0, tf1 = 3 * n_tx + k, 3 * n_tx + k + 1
-            q_ceil = (ta0, tf0, tf1, ta1)
-            q_aft = (ba0, ta0, ta1, ba1)
-            q_fwd = (bf0, bf1, tf1, tf0)
+            # Winding faces INWARD/DOWNWARD into the open trough so Interior Grey-Green lights cleanly
+            q_ceil = (ta0, ta1, tf1, tf0)
+            q_aft = (ba0, ba1, ta1, ta0)
+            q_fwd = (bf0, tf0, tf1, bf1)
             if sign < 0:
                 q_ceil, q_aft, q_fwd = q_ceil[::-1], q_aft[::-1], q_fwd[::-1]
             t_faces.extend([q_ceil, q_aft, q_fwd])
         end_k = n_tx - 1
-        q_out = (end_k, 2 * n_tx + end_k, 3 * n_tx + end_k, n_tx + end_k)
+        q_out = (end_k, n_tx + end_k, 3 * n_tx + end_k, 2 * n_tx + end_k)
         t_faces.append(q_out if sign > 0 else q_out[::-1])
-        well_hw.append(mesh_object(f"WheelWellTrough_{sfx}", t_verts, t_faces, exterior, mats["wheel_well"], smooth=False))
+        t_mesh = bpy.data.meshes.new(f"WheelWellTrough_{sfx}")
+        t_mesh.from_pydata(t_verts, [], t_faces)
+        t_mesh.update()
+        t_obj = bpy.data.objects.new(f"WheelWellTrough_{sfx}", t_mesh)
+        exterior.objects.link(t_obj)
+        t_mesh.materials.append(mats["wheel_well"])
+        well_hw.append(t_obj)
+        # Flush rim strips framing the forward & aft trough edges cleanly
+        for y_edge in (ty0, ty1):
+            r_pts = [(tx0 + (tx1 - tx0) * k / (n_tx - 1), y_edge, _surface_z(bvh_w, tx0 + (tx1 - tx0) * k / (n_tx - 1), y_edge, z_lo_fb=-0.87)[0] - 0.002) for k in range(n_tx)]
+            well_hw.append(clean_tube(f"TroughRim_{sfx}_{y_edge:.2f}", r_pts, 0.011, exterior, mats["wheel_well_rib"], resolution=1))
 
         # Structural ribs, hydraulic retract jack & brass lines tucked strictly inside recessed bay
         for rx_off in (-0.16, 0.0, 0.16):
@@ -1186,18 +1291,18 @@ def carve_and_build_wheel_wells(
             well_hw.append(box(f"WellRib_{sfx}_{rx_off:+.2f}", (rx, cy, zhi_r - 0.056), (0.012, half_rib * 1.15, 0.022), exterior, mats["wheel_well_rib"]))
 
         def _trough_z(xq: float, yq: float) -> float:
-            zlo_q, zhi_q = _surface_z(bvh_w, xq, yq, z_lo_fb=-0.73, z_hi_fb=-0.52)
-            return min(zhi_q - 0.045, max(zlo_q, -0.73) + 0.075)
+            zlo_q, zhi_q = _surface_z(bvh_w, xq, yq, z_lo_fb=-0.87, z_hi_fb=-0.52)
+            return min(zhi_q - 0.045, zlo_q + 0.095)
 
-        j_a = (sign * 1.94, 2.08, _trough_z(sign * 1.94, 2.08))
-        j_m = (sign * 1.65, 2.06, _trough_z(sign * 1.65, 2.06))
-        j_b = (sign * 1.38, 2.06, _trough_z(sign * 1.38, 2.06))
+        j_a = (sign * 1.94, 2.12, _trough_z(sign * 1.94, 2.12))
+        j_m = (sign * 1.65, 2.10, _trough_z(sign * 1.65, 2.10))
+        j_b = (sign * 1.38, 2.08, _trough_z(sign * 1.38, 2.08))
         well_hw.append(cylinder_between(f"RetractJackBody_{sfx}", j_a, j_m, 0.016, exterior, mats["wheel_well_rib"], vertices=10))
         well_hw.append(cylinder_between(f"RetractJackRod_{sfx}", j_m, j_b, 0.009, exterior, mats["chrome"], vertices=10))
         hyd_pts = [
-            (sign * 1.92, 2.00, _trough_z(sign * 1.92, 2.00) + 0.015),
-            (sign * 1.56, 2.00, _trough_z(sign * 1.56, 2.00) + 0.015),
-            (sign * 1.18, 1.98, _trough_z(sign * 1.18, 1.98) + 0.010),
+            (sign * 1.92, 2.04, _trough_z(sign * 1.92, 2.04) + 0.015),
+            (sign * 1.56, 2.04, _trough_z(sign * 1.56, 2.04) + 0.015),
+            (sign * 1.18, 2.02, _trough_z(sign * 1.18, 2.02) + 0.010),
         ]
         well_hw.append(clean_tube(f"WellHydLine_{sfx}", hyd_pts, 0.005, exterior, mats["hydraulic_brass"], resolution=1))
 
@@ -1949,12 +2054,14 @@ def main() -> None:
     _f_front, _f_center, f_rear = build_and_slice_fuselage(shapes["fuz_L_L02"][0], mats, exterior)
 
     # --- Wings + Split Hinged Flaps & Ailerons + Recessed Wheel Wells ---
+    wl_v, wl_f = _heal_vrml_wing_cavity(shapes["Line_TT10"][0]["verts"], shapes["Line_TT10"][0]["faces"])
+    wr_v, wr_f = _heal_vrml_wing_cavity(shapes["Line_TT11"][0]["verts"], shapes["Line_TT11"][0]["faces"])
     wing_l = build_mesh_obj(
-        "WingL", shapes["Line_TT10"][0]["verts"], shapes["Line_TT10"][0]["faces"],
+        "WingL", wl_v, wl_f,
         exterior, mats["airframe"], subsurf_levels=1, crease_angle_deg=34.0, decimate_ratio=0.48, split_angle_deg=180.0,
     )
     wing_r = build_mesh_obj(
-        "WingR", shapes["Line_TT11"][0]["verts"], shapes["Line_TT11"][0]["faces"],
+        "WingR", wr_v, wr_f,
         exterior, mats["airframe"], subsurf_levels=1, crease_angle_deg=34.0, decimate_ratio=0.48, split_angle_deg=180.0,
     )
 

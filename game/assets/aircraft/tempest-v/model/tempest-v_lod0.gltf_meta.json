@@ -8,7 +8,7 @@
       -2.55
     ],
     "max": [
-      6.2501,
+      6.25,
       4.5936,
       1.8406
     ],
@@ -20,7 +20,7 @@
   },
   "expected_span_m": 12.5,
   "expected_length_m": 10.26,
-  "triangles": 47724,
+  "triangles": 46612,
   "objects": 58,
   "meshes": 39,
   "materials": [
