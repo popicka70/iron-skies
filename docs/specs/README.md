@@ -179,10 +179,11 @@ Ordered next steps for the next session. Keep this honest; it is the resume poin
 | [0091 — Fleet gun & turret placement audit, kinematics alignment and CI gate](0091-fleet-gun-placement-audit-and-alignment.md) | **done** | aircraft data, combat, rendering, tools | ADR-0045 Pillar A: align all 27 defective aircraft (`33` audited, `190` barrels) to measured `*_lod0.glb` geometry, fix `b17g` forward-firing radio arc, raise `MaxMuzzleNodes` `8 → 16` (`hurricane-mk2b`), add turret-local multi-barrel & `BallTurretLift` kinematics, retire hardcoded Spitfire override, clear `p51d-25`/`spitfire-mk14` prop arcs, and add `tools/check_gun_placement.py` CI gate. |
 | [0092 — Ballistics, historical ammunition belts, convergence and payload-typed impacts](0092-ballistics-ammunition-belts-and-impact-fidelity.md) | **done** | flight-model, combat, aircraft data, tools | ADR-0045 Pillar C: calibrate `ammunition.json` & historical belts (`.303` `745 m/s`, `MK 108` `k_d=0.00150`, `1/3` `MG 131`/`MG 151/15`, `usaaf-20mm-anm2`, `lw-mk108-night-glimmspur`, `M20` `2.15 s` burn, `M21` crimson-red), enable drag-compensated wing-gun convergence, bring `GunnerSystem` & replays to quadratic-drag/wind/belt parity, normalize dispersion, and add payload-typed `ProjectileImpactEvent` + divergence tests. |
 | [0093 — Daylight airflow-sheared muzzle flashes, caliber-proportional tracers and MP parity](0093-daylight-muzzle-flash-and-caliber-tracers.md) | **done** | rendering, combat, net, shaders | ADR-0045 Pillars B & D: airflow-sheared daylight-suppressed muzzle flashes & cordite puffs across fixed/turret mounts (archetypes A–G, night `OmniLight3D` bounce + embers), true `max()` screen-space caliber-proportional multi-color tracers & smoke ribbons, distinct AP/Incendiary/HE/*Minengeschoss*/*Zerleger* impact FX, `0 B/s` flat + globe MP parity, and `--fire-burst` QA capture hook. |
+| [0094 — Unwanted allocations in flight](0094-allocation-hunt.md) | **done**, follow-ups open | performance, streaming, structures, rendering, tools | Per-tick closures, boxing, oversized buffers and mesh memory kept after unload; allocation gate at 300 B per frame, also with traffic. |
 
 Order for the photorealism and weather work: 0074 and 0082 first (they do not depend on each other), then
 0075 → 0076 → 0083 → 0084 → 0077. 0085 and 0087 follow 0082 at any time. 0086 needs 0084; 0078 to 0081
 wait for the exit rule in 0077. 0088 is done and wired to the prepared `SkyAtmosphereState` and
 weather hooks.
 
-Next number: `0094`.
+Next number: `0095`.
