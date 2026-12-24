@@ -28,6 +28,7 @@ import math
 import os
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 import bmesh
 import bpy
@@ -168,18 +169,88 @@ def bisect_remove_region(
     return len(drop)
 
 
-def make_wheel(name: str, center: Vector, radius: float, width: float, col: bpy.types.Collection) -> bpy.types.Object:
-    bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=32, radius1=radius, radius2=radius, depth=width)
-    bmesh.ops.transform(bm, matrix=Matrix.Rotation(math.pi * 0.5, 4, "Y"), verts=bm.verts)
-    bmesh.ops.transform(bm, matrix=Matrix.Translation(center), verts=bm.verts)
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new(name, me)
-    col.objects.link(o)
-    set_smooth_shading(o)
-    return o
+def make_detailed_wheel(
+    name: str,
+    center: Vector,
+    radius: float,
+    width: float,
+    col: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
+    hub_ratio: float = 0.48,
+) -> bpy.types.Object:
+    """Build contoured rounded-sidewall rubber tyre + recessed alloy hub/rim/bolts/axle cap.
+
+    Material slot 0 is ALWAYS `mats['tyre']` so LOD1/2 single-material fallback stays dark rubber.
+    """
+    n_seg = 32
+    r_hub = radius * hub_ratio
+    hw = width * 0.5
+    # Contoured tyre cross-section revolved around X axle: (x_offset, r_radial)
+    tyre_prof = [
+        (-hw * 0.80, r_hub * 0.96),
+        (-hw * 0.96, r_hub + (radius - r_hub) * 0.30),
+        (-hw * 1.00, r_hub + (radius - r_hub) * 0.62),
+        (-hw * 0.88, radius * 0.965),
+        (-hw * 0.55, radius),
+        (0.0, radius * 1.004),
+        (hw * 0.55, radius),
+        (hw * 0.88, radius * 0.965),
+        (hw * 1.00, r_hub + (radius - r_hub) * 0.62),
+        (hw * 0.96, r_hub + (radius - r_hub) * 0.30),
+        (hw * 0.80, r_hub * 0.96),
+    ]
+    rings = []
+    for xo, rr in tyre_prof:
+        rings.append([
+            (center.x + xo, center.y + rr * math.cos(math.tau * j / n_seg), center.z + rr * math.sin(math.tau * j / n_seg))
+            for j in range(n_seg)
+        ])
+    tyre_obj = loft(f"{name}_Tyre", rings, col, mats["tyre"], cap_start=True, cap_end=True, split_angle_deg=45.0)
+
+    # Recessed metallic alloy rim dish + brake drum + central hubcap
+    hub_prof = [
+        (-hw * 0.84, r_hub * 0.98),
+        (-hw * 0.66, r_hub * 0.86),
+        (-hw * 0.58, r_hub * 0.56),
+        (-hw * 0.72, r_hub * 0.30),
+        (-hw * 0.74, 0.002),
+    ]
+    hub_parts: list[bpy.types.Object] = []
+    for side in (-1.0, 1.0):
+        h_rings = []
+        for xo, rr in hub_prof:
+            h_rings.append([
+                (center.x + side * abs(xo), center.y + rr * math.cos(math.tau * j / 24), center.z + rr * math.sin(math.tau * j / 24))
+                for j in range(24)
+            ])
+        if side < 0:
+            h_rings = list(reversed(h_rings))
+        hub_parts.append(loft(f"{name}_Hub{'R' if side > 0 else 'L'}", h_rings, col, mats["metal_strut"], cap_start=True, cap_end=True, split_angle_deg=35.0))
+        # 6 recessed wheel lug bolts around the hub circle
+        r_bolt = r_hub * 0.68
+        for k in range(6):
+            ang = math.tau * k / 6.0
+            by = center.y + r_bolt * math.cos(ang)
+            bz = center.z + r_bolt * math.sin(ang)
+            hub_parts.append(make_strut(
+                f"{name}_Bolt{'R' if side > 0 else 'L'}_{k}",
+                Vector((center.x + side * hw * 0.54, by, bz)),
+                Vector((center.x + side * hw * 0.68, by, bz)),
+                max(0.006, radius * 0.036), col, segments=8,
+            ))
+    # Central axle dust cap
+    hub_parts.append(make_strut(
+        f"{name}_AxleCap",
+        Vector((center.x - hw * 0.84, center.y, center.z)),
+        Vector((center.x + hw * 0.84, center.y, center.z)),
+        max(0.014, r_hub * 0.28), col, segments=16,
+    ))
+    hub_joined = join_objects(hub_parts, f"{name}_HubAll", col)
+    apply_material(hub_joined, mats["metal_strut"])
+    ensure_box_uv(tyre_obj)
+    ensure_box_uv(hub_joined)
+    # Join with tyre_obj FIRST so material slot 0 is mats["tyre"]
+    return join_objects([tyre_obj, hub_joined], name, col)
 
 
 def make_strut(name: str, p0: Vector, p1: Vector, radius: float, col: bpy.types.Collection,
@@ -259,31 +330,57 @@ def build_swept_frame_tube(
 
 
 def fair_nose_and_cockpit_hull(fuse_obj: bpy.types.Object) -> None:
-    """Smoothly fair out the redundant solid canopy bump in me163b.dae forward of the windscreen.
+    """Smoothly fair out the bulbous forehead hump ahead of the windscreen in me163b.dae.
 
-    In the raw DAE, the solid fuselage top stayed at z=0.814 at y=1.50 (only 6 mm below pilot
-    eye z=0.820). Lowering the crown smoothly to z=0.752 at y=1.54 and blending C1 into the
-    untouched nose by y=1.96 gives a sleek historical Me 163 B-1a sloping nose (-4.5 deg
-    over-nose sightline) and seats the teardrop canopy cleanly.
+    In the raw DAE, the upper fuselage jumps abruptly up to z=0.645..0.751 over y=1.65..2.25,
+    creating a bulbous dome ahead of the windscreen foot (y=1.535). We sample the raw spine
+    profile and proportionally lower vertices above z_mid=0.30 onto a sleek monotonic slope
+    from (y=2.55, z=0.425) to (y=1.54, z=0.750) while preserving the rounded cross-section
+    and exact canopy seating at y <= 1.535.
     """
     me = fuse_obj.data
+    # Sample raw spine crown z_max along y in [1.45, 2.65]
+    n_bins = 48
+    y0, y1 = 1.45, 2.65
+    spine = [0.0] * (n_bins + 1)
+    for i in range(n_bins + 1):
+        yi = y0 + (y1 - y0) * i / n_bins
+        zs = [v.co.z for v in me.vertices if abs(v.co.x) < 0.09 and abs(v.co.y - yi) < 0.08]
+        spine[i] = max(zs) if zs else 0.75
+
+    def raw_spine(y: float) -> float:
+        f = max(0.0, min(float(n_bins), (y - y0) / (y1 - y0) * n_bins))
+        i0 = int(f)
+        i1 = min(n_bins, i0 + 1)
+        t = f - i0
+        return spine[i0] * (1.0 - t) + spine[i1] * t
+
+    z_mid = 0.30
     for v in me.vertices:
         y, z = v.co.y, v.co.z
-        if z <= 0.62:
+        if z <= z_mid:
             continue
-        if 1.48 <= y <= 1.96:
-            # Smoothstep fade from 1 at y<=1.54 to 0 at y>=1.96
-            t = max(0.0, min(1.0, (y - 1.54) / (1.96 - 1.54)))
-            s = 1.0 - t * t * (3.0 - 2.0 * t)
-            # Target crown drop: ~58 mm at y=1.54, scaled smoothly by height above z=0.62
-            h_frac = max(0.0, min(1.0, (z - 0.62) / 0.22))
-            v.co.z -= 0.060 * s * (h_frac ** 1.15)
-        elif 0.12 <= y < 1.48:
-            # Recess the solid fuselage crown inside the cockpit bay below the canopy sill
+        if 1.50 <= y <= 2.55:
+            # Sleek monotonic nose-to-windscreen curve: z(2.55)=0.425 -> z(1.54)=0.750
+            u = max(0.0, min(1.0, (2.55 - y) / (2.55 - 1.54)))
+            z_tgt = 0.425 + 0.325 * (u ** 0.90)
+            z_raw = max(raw_spine(y), z_tgt)
+            if z_raw > z_tgt + 1e-4 and z_raw > z_mid + 0.05:
+                # Blend drop smoothly across y near 1.50..1.58 so cockpit region stays C1 continuous
+                edge_fade = 1.0
+                if y < 1.58:
+                    tf = max(0.0, min(1.0, (y - 1.50) / 0.08))
+                    edge_fade = tf * tf * (3.0 - 2.0 * tf)
+                h_frac = max(0.0, min(1.0, (z - z_mid) / (z_raw - z_mid)))
+                drop = (z_raw - z_tgt) * edge_fade * (h_frac ** 1.35)
+                v.co.z -= drop
+        elif 0.12 <= y < 1.50:
+            # Keep original gentle windscreen/cockpit crown transition
             t_aft = max(0.0, min(1.0, (y - 0.12) / 0.22))
             s_aft = t_aft * t_aft * (3.0 - 2.0 * t_aft)
-            h_frac = max(0.0, min(1.0, (z - 0.62) / 0.23))
-            v.co.z -= 0.060 * s_aft * (h_frac ** 1.15)
+            if z > 0.62:
+                h_frac = max(0.0, min(1.0, (z - 0.62) / 0.23))
+                v.co.z -= 0.060 * s_aft * (h_frac ** 1.15)
     me.update()
 
 
@@ -626,11 +723,61 @@ def build_ventral_split_flap(
 def make_historical_hardware(
     fuse_bvh: BVHTree,
     wing_env: Envelope,
-    skid_raw: list[bpy.types.Object],
     col: bpy.types.Collection,
 ) -> bpy.types.Object:
-    """Build historical-scale Me 163 B-1a dorsal aerial mast, port wing pitot, rocket nozzle, and skid."""
-    parts: list[bpy.types.Object] = list(skid_raw)
+    """Build historical-scale Me 163 B-1a dorsal mast, pitot, rocket nozzle, guns, and ventral skid."""
+    parts: list[bpy.types.Object] = []
+
+    # 0. Armored ventral steel landing skid (Landekufe) + suspension struts & belly bay fairing
+    #    Runs cleanly beneath the belly (y = 0.00..1.90, flat sole at z = -0.865) so the jettisonable
+    #    takeoff dolly clamps directly onto the skid at y = 0.45 with zero belly-piercing struts!
+    skid_stations = [
+        # (y, z_bot, half_w, thick)
+        (1.90, -0.580, 0.042, 0.022),
+        (1.76, -0.715, 0.068, 0.028),
+        (1.58, -0.835, 0.082, 0.034),
+        (1.36, -0.865, 0.088, 0.036),
+        (0.95, -0.868, 0.090, 0.038),
+        (0.45, -0.866, 0.092, 0.040),
+        (0.14, -0.858, 0.086, 0.036),
+        (-0.02, -0.790, 0.056, 0.026),
+    ]
+    skid_rings = []
+    for sy, zb, hw, th in skid_stations:
+        zt = zb + th
+        skid_rings.append([
+            (-hw * 0.82, sy, zb),
+            (hw * 0.82, sy, zb),
+            (hw, sy, zb + th * 0.35),
+            (hw * 0.90, sy, zt),
+            (-hw * 0.90, sy, zt),
+            (-hw, sy, zb + th * 0.35),
+        ])
+    parts.append(loft("VentralLandingSkid", skid_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=35.0))
+
+    # Streamlined ventral skid bay shroud / fairing bridging skid linkages into belly hull
+    bay_stations = [
+        (1.56, -0.785, -0.680, 0.072),
+        (1.22, -0.815, -0.700, 0.088),
+        (0.76, -0.820, -0.700, 0.092),
+        (0.32, -0.812, -0.690, 0.088),
+        (0.06, -0.770, -0.670, 0.068),
+    ]
+    bay_rings = []
+    for by, zb, zt, hw in bay_stations:
+        bay_rings.append([
+            (-hw * 0.86, by, zb),
+            (hw * 0.86, by, zb),
+            (hw, by, zt),
+            (-hw, by, zt),
+        ])
+    parts.append(loft("SkidBayShroud", bay_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=35.0))
+
+    # Skid hydraulic shock strut + forward/aft hinged link arms inside skid bay
+    parts.append(make_strut("SkidMainOleo", Vector((0.0, 0.78, -0.69)), Vector((0.0, 0.78, -0.84)), 0.032, col, r2=0.026, segments=14))
+    parts.append(make_strut("SkidFwdLink", Vector((0.0, 1.38, -0.70)), Vector((0.0, 1.48, -0.84)), 0.020, col, segments=12))
+    parts.append(make_strut("SkidAftLink", Vector((0.0, 0.28, -0.70)), Vector((0.0, 0.16, -0.83)), 0.020, col, segments=12))
+    parts.append(make_strut("SkidDragBrace", Vector((0.0, 0.96, -0.71)), Vector((0.0, 0.56, -0.84)), 0.016, col, segments=12))
 
     # 1. Dorsal radio aerial mast — cleanly AFT of the teardrop canopy (y = -0.34, canopy ends at y = +0.08!)
     ht, _, _, _ = fuse_bvh.ray_cast(Vector((0.0, -0.34, 1.5)), Vector((0.0, 0.0, -1.0)), 2.0)
@@ -662,7 +809,6 @@ def make_historical_hardware(
     yle = wing_env.leading_edge(px, 0.10)
     z_pair = wing_env.z(px, yle - 0.04)
     pz = 0.5 * (z_pair[0] + z_pair[1]) if z_pair is not None else 0.09
-    # Short angled wing-LE mount fairing + slim tapered steel pitot boom (0.38 m forward of LE)
     parts.append(make_strut(
         "PitotMount", Vector((px, yle - 0.05, pz)), Vector((px, yle + 0.08, pz + 0.005)),
         0.013, col, r2=0.0085, segments=12,
@@ -676,14 +822,22 @@ def make_historical_hardware(
         0.0048, col, r2=0.0032, segments=12,
     ))
 
-    # 3. Walter HWK 109-509A rocket exhaust nozzle bell at aft tailcone
+    # 3. Walter HWK 109-509A rocket exhaust nozzle bell + recessed dark combustion throat & igniter cone
     noz_rings = []
-    for y_n, r_n in ((-2.76, 0.125), (-2.88, 0.145), (-2.99, 0.160), (-3.005, 0.148), (-2.86, 0.120)):
+    for y_n, r_n in (
+        (-2.72, 0.165), (-2.84, 0.158), (-2.97, 0.156), (-3.005, 0.148),
+        (-2.995, 0.130), (-2.86, 0.102), (-2.64, 0.088),
+    ):
         noz_rings.append([
             (r_n * math.cos(math.tau * j / 24), y_n, -0.055 + r_n * math.sin(math.tau * j / 24))
             for j in range(24)
         ])
-    parts.append(loft("RocketNozzleBell", noz_rings, col, None, cap_start=False, cap_end=False, split_angle_deg=35.0))
+    parts.append(loft("RocketNozzleBell", noz_rings, col, None, cap_start=True, cap_end=True, split_angle_deg=35.0))
+    # Internal combustion-chamber backplate & flameholder cone inside throat
+    parts.append(make_strut(
+        "RocketChamberPlug", Vector((0.0, -2.62, -0.055)), Vector((0.0, -2.78, -0.055)),
+        0.086, col, r2=0.032, segments=18,
+    ))
 
     # 4. Wing-root MK 108 30 mm gun barrels recessed slightly inside port/stbd wing roots
     for sx in (-0.64, 0.64):
@@ -694,6 +848,135 @@ def make_historical_hardware(
         ))
 
     return join_objects(parts, "ExteriorHardware", col)
+
+
+def build_exterior_cockpit_and_pilot(
+    col: bpy.types.Collection,
+    mats: dict[str, bpy.types.Material],
+) -> bpy.types.Object:
+    """Build exterior-visible Komet cockpit interior + seated pilot inside CanopyFrameLegacy.
+
+    Automatically hidden by AircraftVisual.CockpitView.cs when the hero cockpit is active,
+    and excluded from cockpit_geometry.toml intrusion checks.
+    """
+    def _mat(name: str, rgb: tuple[float, float, float], rough: float = 0.72, metal: float = 0.04) -> bpy.types.Material:
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True
+        b = m.node_tree.nodes.get("Principled BSDF")
+        b.inputs["Base Color"].default_value = (*rgb, 1.0)
+        b.inputs["Roughness"].default_value = rough
+        b.inputs["Metallic"].default_value = metal
+        return m
+
+    mat_rlm66 = mats["cockpit_dark"]
+    mat_suit = _mat("PilotFlightSuit", (0.068, 0.078, 0.060), 0.85, 0.02)
+    mat_leather = _mat("PilotLeather", (0.095, 0.055, 0.032), 0.58, 0.04)
+    mat_skin = _mat("PilotSkin", (0.42, 0.25, 0.17), 0.65, 0.0)
+    mat_harness = _mat("PilotHarness", (0.19, 0.16, 0.11), 0.80, 0.05)
+    mat_armour_glass = _mat("ArmourWindscreenTint", (0.08, 0.18, 0.15), 0.12, 0.05)
+    mat_armour_glass.node_tree.nodes.get("Principled BSDF").inputs["Alpha"].default_value = 0.42
+    mat_armour_glass.blend_method = "BLEND"
+
+    def _box(name: str, center: tuple[float, float, float], size: tuple[float, float, float], mat: bpy.types.Material) -> bpy.types.Object:
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        sx, sy, sz = size
+        bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts)
+        bmesh.ops.translate(bm, vec=center, verts=bm.verts)
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        o = bpy.data.objects.new(name, me)
+        col.objects.link(o)
+        apply_material(o, mat)
+        ensure_box_uv(o)
+        return o
+
+    def _sphere(name: str, center: tuple[float, float, float], scale: tuple[float, float, float], mat: bpy.types.Material, segs: int = 16) -> bpy.types.Object:
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=10, radius=1.0)
+        bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
+        bmesh.ops.translate(bm, vec=center, verts=bm.verts)
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        bm.free()
+        o = bpy.data.objects.new(name, me)
+        col.objects.link(o)
+        set_smooth_shading(o)
+        apply_material(o, mat)
+        ensure_box_uv(o)
+        return o
+
+    def _cyl(name: str, p0: Vector, p1: Vector, r1: float, r2: float, mat: bpy.types.Material, segs: int = 12) -> bpy.types.Object:
+        o = make_strut(name, p0, p1, r1, col, r2=r2, segments=segs)
+        apply_material(o, mat)
+        ensure_box_uv(o)
+        return o
+
+    # Put RLM 66 cockpit tub FIRST so material slot 0 on CanopyFrameLegacy is dark cockpit RLM 66
+    parts: list[bpy.types.Object] = []
+    # 1. Cockpit tub floor, side consoles, instrument panel & glare shield
+    parts.append(_box("ExtTubFloor", (0.0, 0.86, 0.48), (0.48, 0.96, 0.04), mat_rlm66))
+    for sx in (-0.23, 0.23):
+        parts.append(_box(f"ExtConsole{'R' if sx > 0 else 'L'}", (sx, 0.90, 0.56), (0.08, 0.78, 0.14), mat_rlm66))
+    parts.append(_box("ExtInstPanel", (0.0, 1.32, 0.63), (0.42, 0.08, 0.22), mat_rlm66))
+    parts.append(_box("ExtGlareShield", (0.0, 1.35, 0.73), (0.44, 0.20, 0.025), mat_rlm66))
+
+    # 2. Iconic Me 163 B-1a internal sloped 90 mm armoured windscreen plate + bolted rebate frame
+    bm_ag = bmesh.new()
+    # Sloped from (y=1.42, z=0.72) back-up to (y=1.22, z=0.92), width 0.28 m
+    ag_verts = [
+        (-0.14, 1.42, 0.72), (0.14, 1.42, 0.72), (0.12, 1.22, 0.92), (-0.12, 1.22, 0.92),
+        (-0.14, 1.39, 0.70), (0.14, 1.39, 0.70), (0.12, 1.19, 0.90), (-0.12, 1.19, 0.90),
+    ]
+    bvs = [bm_ag.verts.new(v) for v in ag_verts]
+    for f_idx in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)):
+        bm_ag.faces.new([bvs[i] for i in f_idx])
+    bmesh.ops.recalc_face_normals(bm_ag, faces=bm_ag.faces[:])
+    me_ag = bpy.data.meshes.new("ExtArmourGlass")
+    bm_ag.to_mesh(me_ag)
+    bm_ag.free()
+    ag_obj = bpy.data.objects.new("ExtArmourGlass", me_ag)
+    col.objects.link(ag_obj)
+    apply_material(ag_obj, mat_armour_glass)
+    ensure_box_uv(ag_obj)
+    parts.append(ag_obj)
+    # Armour rebate side/top bars
+    for sx in (-0.135, 0.135):
+        parts.append(_cyl(f"ExtArmourBar{'R' if sx > 0 else 'L'}", Vector((sx, 1.42, 0.72)), Vector((sx * 0.88, 1.22, 0.92)), 0.012, 0.012, mat_rlm66, segs=8))
+    parts.append(_cyl("ExtArmourTopBar", Vector((-0.125, 1.22, 0.92)), Vector((0.125, 1.22, 0.92)), 0.012, 0.012, mat_rlm66, segs=8))
+
+    # 3. Revi 16B reflector gunsight + control column
+    parts.append(_box("ExtReviBody", (0.0, 1.25, 0.77), (0.055, 0.10, 0.06), mat_rlm66))
+    parts.append(_cyl("ExtStick", Vector((0.0, 1.12, 0.49)), Vector((0.0, 1.07, 0.70)), 0.014, 0.012, mat_rlm66, segs=10))
+
+    # 4. Bucket seat + sloped 13 mm rear head armour plate + leather headrest pad
+    parts.append(_box("ExtSeatPan", (0.0, 0.85, 0.51), (0.36, 0.34, 0.04), mat_rlm66))
+    parts.append(_cyl("ExtBackArmour", Vector((0.0, 0.65, 0.52)), Vector((0.0, 0.59, 0.92)), 0.17, 0.11, mat_rlm66, segs=10))
+    parts.append(_box("ExtHeadArmourSlab", (0.0, 0.63, 0.74), (0.32, 0.028, 0.36), mat_rlm66))
+    parts.append(_sphere("ExtHeadrestPad", (0.0, 0.67, 0.84), (0.085, 0.038, 0.068), mat_leather, segs=12))
+
+    # 5. Seated Luftwaffe Komet pilot (eye ~ (0, 0.88, 0.82), crown z = 0.935 < 1.048 canopy crown!)
+    parts.append(_sphere("ExtPilotTorso", (0.0, 0.82, 0.64), (0.175, 0.115, 0.145), mat_suit, segs=14))
+    parts.append(_sphere("ExtPilotShoulders", (0.0, 0.83, 0.72), (0.205, 0.095, 0.068), mat_suit, segs=14))
+    for sx in (-1.0, 1.0):
+        # Upper arms & forearms reaching to stick (R) and rocket throttle (L)
+        sh = Vector((sx * 0.185, 0.83, 0.71))
+        el = Vector((sx * 0.195, 0.96, 0.60))
+        hd = Vector((0.02, 1.06, 0.67)) if sx > 0 else Vector((-0.19, 1.08, 0.61))
+        parts.append(_cyl(f"ExtArmU{'R' if sx > 0 else 'L'}", sh, el, 0.044, 0.038, mat_suit, segs=10))
+        parts.append(_cyl(f"ExtArmF{'R' if sx > 0 else 'L'}", el, hd, 0.036, 0.028, mat_suit, segs=10))
+        parts.append(_sphere(f"ExtGlove{'R' if sx > 0 else 'L'}", tuple(hd), (0.032, 0.036, 0.028), mat_leather, segs=10))
+        # Shoulder harness straps
+        parts.append(_cyl(f"ExtHarness{'R' if sx > 0 else 'L'}", Vector((sx * 0.085, 0.74, 0.77)), Vector((sx * 0.065, 0.92, 0.58)), 0.018, 0.018, mat_harness, segs=8))
+    # Neck, face, LKpW 101 leather flying helmet, goggles, oxygen mask
+    parts.append(_cyl("ExtPilotNeck", Vector((0.0, 0.83, 0.74)), Vector((0.0, 0.84, 0.80)), 0.048, 0.044, mat_skin, segs=10))
+    parts.append(_sphere("ExtPilotFace", (0.0, 0.865, 0.832), (0.072, 0.078, 0.086), mat_skin, segs=14))
+    parts.append(_sphere("ExtPilotHelmet", (0.0, 0.845, 0.852), (0.086, 0.094, 0.086), mat_leather, segs=16))
+    parts.append(_box("ExtPilotGoggles", (0.0, 0.928, 0.862), (0.105, 0.036, 0.036), mat_rlm66))
+    parts.append(_sphere("ExtPilotMask", (0.0, 0.935, 0.802), (0.038, 0.042, 0.036), mat_rlm66, segs=10))
+
+    return join_objects(parts, "CanopyFrameLegacy", col)
 
 
 def ensure_box_uv(obj: bpy.types.Object) -> None:
@@ -719,9 +1002,117 @@ def ensure_box_uv(obj: bpy.types.Object) -> None:
     mesh.update()
 
 
+def import_collada_mesh(filepath: str) -> None:
+    """Import COLLADA (.dae) meshes cleanly even on Blender builds compiled without OpenCOLLADA."""
+    if hasattr(bpy.ops.wm, "collada_import"):
+        try:
+            bpy.ops.wm.collada_import(filepath=filepath)
+            return
+        except (AttributeError, RuntimeError):
+            pass
+
+    tree = ET.parse(filepath)
+    root = tree.getroot()
+    ns_uri = root.tag.split("}")[0].strip("{") if "}" in root.tag else ""
+    ns = {"c": ns_uri} if ns_uri else {}
+    p = "c:" if ns_uri else ""
+
+    unit_el = root.find(f"{p}asset/{p}unit", ns)
+    unit_scale = float(unit_el.attrib.get("meter", "1.0")) if unit_el is not None else 1.0
+    up_el = root.find(f"{p}asset/{p}up_axis", ns)
+    up_axis = (up_el.text or "Z_UP").strip() if up_el is not None else "Z_UP"
+
+    for geom in root.findall(f".//{p}geometry", ns):
+        mesh_el = geom.find(f"{p}mesh", ns)
+        if mesh_el is None:
+            continue
+        sources: dict[str, tuple[list[float], int]] = {}
+        for src in mesh_el.findall(f"{p}source", ns):
+            fa = src.find(f"{p}float_array", ns)
+            acc = src.find(f".//{p}accessor", ns)
+            if fa is not None and fa.text:
+                stride = int(acc.attrib.get("stride", "3")) if acc is not None else 3
+                sources[src.attrib["id"]] = ([float(v) for v in fa.text.split()], stride)
+
+        vert_map: dict[str, str] = {}
+        for vel in mesh_el.findall(f"{p}vertices", ns):
+            for inp in vel.findall(f"{p}input", ns):
+                if inp.attrib.get("semantic") == "POSITION":
+                    vert_map[vel.attrib["id"]] = inp.attrib["source"].lstrip("#")
+
+        pos_id = next(iter(vert_map.values()), None)
+        if not pos_id or pos_id not in sources:
+            continue
+        pos_data, pos_stride = sources[pos_id]
+        raw_verts = []
+        for i in range(0, len(pos_data), pos_stride):
+            vx, vy, vz = pos_data[i] * unit_scale, pos_data[i + 1] * unit_scale, pos_data[i + 2] * unit_scale
+            if up_axis == "Y_UP":
+                raw_verts.append((vx, -vz, vy))
+            elif up_axis == "X_UP":
+                raw_verts.append((-vy, vz, vx))
+            else:
+                raw_verts.append((vx, vy, vz))
+
+        faces: list[tuple[int, ...]] = []
+        uv_per_face: list[list[tuple[float, float]]] = []
+        uv_data: list[float] | None = None
+        uv_stride = 2
+
+        for prim_tag in ("polylist", "triangles"):
+            for prim in mesh_el.findall(f"{p}{prim_tag}", ns):
+                inputs = prim.findall(f"{p}input", ns)
+                n_inputs = max((int(inp.attrib.get("offset", "0")) for inp in inputs), default=0) + 1
+                v_off = 0
+                uv_off = None
+                for inp in inputs:
+                    sem = inp.attrib.get("semantic")
+                    if sem == "VERTEX":
+                        v_off = int(inp.attrib.get("offset", "0"))
+                    elif sem == "TEXCOORD" and uv_off is None:
+                        uv_off = int(inp.attrib.get("offset", "0"))
+                        uv_src = inp.attrib["source"].lstrip("#")
+                        if uv_src in sources:
+                            uv_data, uv_stride = sources[uv_src]
+                p_el = prim.find(f"{p}p", ns)
+                if p_el is None or not p_el.text:
+                    continue
+                p_vals = [int(x) for x in p_el.text.split()]
+                if prim_tag == "triangles":
+                    vcounts = [3] * (len(p_vals) // (3 * n_inputs))
+                else:
+                    vc_el = prim.find(f"{p}vcount", ns)
+                    vcounts = [int(x) for x in vc_el.text.split()] if (vc_el is not None and vc_el.text) else []
+                cursor = 0
+                for vc in vcounts:
+                    f_vi = []
+                    f_uv = []
+                    for _ in range(vc):
+                        f_vi.append(p_vals[cursor + v_off])
+                        if uv_off is not None and uv_data is not None:
+                            ui = p_vals[cursor + uv_off] * uv_stride
+                            f_uv.append((uv_data[ui], uv_data[ui + 1]))
+                        cursor += n_inputs
+                    if len(set(f_vi)) >= 3:
+                        faces.append(tuple(f_vi))
+                        if f_uv:
+                            uv_per_face.append(f_uv)
+
+        me = bpy.data.meshes.new(geom.attrib.get("name", "ColladaMesh"))
+        me.from_pydata(raw_verts, [], faces)
+        if uv_per_face and len(uv_per_face) == len(me.polygons):
+            uv_layer = me.uv_layers.new(name="UVMap")
+            for poly, f_uv in zip(me.polygons, uv_per_face):
+                for li, uv in zip(poly.loop_indices, f_uv):
+                    uv_layer.data[li].uv = uv
+        me.update()
+        obj = bpy.data.objects.new(geom.attrib.get("name", "Me163b"), me)
+        bpy.context.scene.collection.objects.link(obj)
+
+
 def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.wm.collada_import(filepath=SRC_DAE)
+    import_collada_mesh(SRC_DAE)
 
     sc = 9.33 / 7.892
     xf = Matrix.Translation((0.0, 0.0, -0.75)) @ Matrix.Scale(sc, 4) @ Matrix.Rotation(math.pi, 4, "Z")
@@ -749,7 +1140,7 @@ def main() -> None:
     bpy.context.scene.collection.children.link(col_cock)
 
     parts = sorted([o for o in bpy.data.objects if o.type == "MESH"], key=lambda o: -len(o.data.polygons))
-    fuse_raw, wings_raw, prop_raw, skid_raw = [], [], [], []
+    fuse_raw, wings_raw, prop_raw = [], [], []
     for o in parts:
         mn, mx = obj_bbox(o)
         c = (mn + mx) * 0.5
@@ -760,12 +1151,9 @@ def main() -> None:
             prop_raw.append(o)
         elif len(o.data.polygons) >= 120 and abs(c.x) < 0.70:
             fuse_raw.append(o)
-        elif abs(c.x) < 0.15 and c.y > 0.30 and c.z < -0.50:
-            # Ventral landing skid (Me163b.002)
-            skid_raw.append(o)
         else:
-            # Discard broken canopy-piercing antenna (Me163b.006), oversized 1.3 m pitot spike
-            # (Me163b.004), and redundant tailwheel bit (Me163b.003) — rebuilt accurately below.
+            # Discard broken canopy-piercing antenna, oversized pitot, crude donor skid lump,
+            # and redundant tailwheel bit — all rebuilt cleanly & connected to the takeoff dolly.
             bpy.data.objects.remove(o, do_unlink=True)
 
     # Smooth Catmull-Clark subdivision on fuselage & wings for silky organic Komet egg silhouette
@@ -831,7 +1219,7 @@ def main() -> None:
                     (v.co.y - (CANOPY_TAIL_Y + 0.08)) / 0.14,
                     ((CANOPY_FOOT_Y - 0.03) - v.co.y) / 0.14,
                 )
-                v.co.z -= 0.12 * edge_t * max(0.0, y_t)
+                v.co.z -= 0.19 * edge_t * max(0.0, y_t)
     f_center.data.update()
     bpy.data.objects.remove(fuse_all, do_unlink=True)
 
@@ -891,22 +1279,45 @@ def main() -> None:
     bpy.data.objects.remove(wing_r_env, do_unlink=True)
 
     # Build hardware before removing tmp materials
-    hw_mesh = make_historical_hardware(fuse_bvh, wing_env, skid_raw, col_ext)
+    hw_mesh = make_historical_hardware(fuse_bvh, wing_env, col_ext)
     prop_mesh = join_objects(prop_raw, "PropBlades", col_ext) if prop_raw else None
 
-    # Jettisonable 2-wheel takeoff dolly + rubber tailwheel
-    tyre_l_mesh = make_wheel("TyreMeshL", Vector((-0.78, 0.45, -0.94)), 0.28, 0.16, col_ext)
-    tyre_r_mesh = make_wheel("TyreMeshR", Vector((0.78, 0.45, -0.94)), 0.28, 0.16, col_ext)
-    strut_l_mesh = join_objects([
-        make_strut("DollyAxleL", Vector((0.0, 0.45, -0.94)), Vector((-0.78, 0.45, -0.94)), 0.04, col_ext),
-        make_strut("DollyLegL", Vector((-0.20, 0.45, -0.58)), Vector((-0.62, 0.45, -0.94)), 0.035, col_ext),
-    ], "StrutMeshL", col_ext)
-    strut_r_mesh = join_objects([
-        make_strut("DollyAxleR", Vector((0.0, 0.45, -0.94)), Vector((0.78, 0.45, -0.94)), 0.04, col_ext),
-        make_strut("DollyLegR", Vector((0.20, 0.45, -0.58)), Vector((0.62, 0.45, -0.94)), 0.035, col_ext),
-    ], "StrutMeshR", col_ext)
-    tw_mesh = make_wheel("TailWheelMesh", Vector((0.0, -2.50, -0.76)), 0.14, 0.10, col_ext)
-    tw_strut = make_strut("StrutMeshTail", Vector((0.0, -2.42, -0.35)), Vector((0.0, -2.50, -0.76)), 0.028, col_ext)
+    # Jettisonable 2-wheel takeoff dolly clamping directly onto the ventral landing skid at y = 0.45
+    # (zero belly-piercing struts!) + proper twin-arm tailwheel fork.
+    def _dolly_side(side_tag: str, sx_sign: float) -> bpy.types.Object:
+        ax_x = sx_sign * 0.78
+        p_parts = [
+            # Main tubular axle half from center saddle hub out to wheel center
+            make_strut(f"DollyAxle{side_tag}", Vector((0.0, 0.45, -0.94)), Vector((ax_x, 0.45, -0.94)), 0.036, col_ext, r2=0.030, segments=16),
+            # Skid clamp saddle bracket gripping the ventral steel skid at z = -0.84..-0.87
+            make_strut(f"DollyClampCollar{side_tag}", Vector((sx_sign * 0.048, 0.36, -0.848)), Vector((sx_sign * 0.048, 0.54, -0.848)), 0.056, col_ext, segments=12),
+            # Vertical saddle-to-axle drop yoke
+            make_strut(f"DollyDropYoke{side_tag}", Vector((sx_sign * 0.055, 0.45, -0.84)), Vector((sx_sign * 0.055, 0.45, -0.94)), 0.030, col_ext, segments=12),
+            # Primary angled A-frame strut from outer axle collar UP-AND-INWARD to skid clamp lug (z = -0.83)
+            make_strut(f"DollyMainBrace{side_tag}", Vector((sx_sign * 0.095, 0.45, -0.835)), Vector((sx_sign * 0.54, 0.45, -0.94)), 0.026, col_ext, r2=0.024, segments=14),
+            # Forward diagonal drag brace from axle collar forward-inward to skid beam at y = 0.74
+            make_strut(f"DollyDragBrace{side_tag}", Vector((sx_sign * 0.088, 0.74, -0.845)), Vector((sx_sign * 0.50, 0.45, -0.94)), 0.020, col_ext, segments=12),
+            # Inner brake backing plate collar beside tyre inboard face
+            make_strut(f"DollyBrakeHub{side_tag}", Vector((sx_sign * 0.65, 0.45, -0.94)), Vector((sx_sign * 0.71, 0.45, -0.94)), 0.115, col_ext, segments=20),
+        ]
+        return join_objects(p_parts, f"StrutMesh{side_tag}", col_ext)
+
+    strut_l_mesh = _dolly_side("L", -1.0)
+    strut_r_mesh = _dolly_side("R", +1.0)
+
+    # Proper castoring twin-arm tailwheel fork & fairing collar under ventral sternpost
+    tw_parts = [
+        # Streamlined ventral mounting collar tucked into rear belly (z = -0.58)
+        make_strut("TailGearCollar", Vector((0.0, -2.44, -0.54)), Vector((0.0, -2.47, -0.62)), 0.036, col_ext, r2=0.028, segments=14),
+        # Fork yoke bridge above tailwheel tyre
+        make_strut("TailForkCrown", Vector((-0.064, -2.48, -0.625)), Vector((0.064, -2.48, -0.625)), 0.018, col_ext, segments=12),
+        # Twin fork arms straddling the 9.5 cm wide tailwheel cleanly (x = +/-0.064 m)
+        make_strut("TailForkArmL", Vector((-0.064, -2.48, -0.625)), Vector((-0.064, -2.50, -0.76)), 0.016, col_ext, r2=0.013, segments=12),
+        make_strut("TailForkArmR", Vector((0.064, -2.48, -0.625)), Vector((0.064, -2.50, -0.76)), 0.016, col_ext, r2=0.013, segments=12),
+        # Tailwheel cross axle bolt
+        make_strut("TailForkAxle", Vector((-0.072, -2.50, -0.76)), Vector((0.072, -2.50, -0.76)), 0.014, col_ext, segments=12),
+    ]
+    tw_strut = join_objects(tw_parts, "StrutMeshTail", col_ext)
 
     # Clear material slots before shared UV atlas bake
     for o in (f_front, f_center, f_rear, ext_static, fin_obj, ail_l, ail_r, elev_l, elev_r, flp_l, flp_r, rudder):
@@ -952,7 +1363,17 @@ def main() -> None:
             o.data.uv_layers.new(name="UVMap")
         o.data.uv_layers.active_index = 0
 
-    pack_shared_uv_atlas(painted, margin=0.0025)
+    # Unwrap with angle_limit=34 deg (<45 deg) so rounded swept wing leading edges NEVER fold
+    # upper faces onto lower faces in UV space (eliminating green camo & Balkenkreuz LE bleed!).
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in painted:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = painted[0]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(34.0), island_margin=0.003, area_weight=0.0, scale_to_bounds=False)
+    bpy.ops.uv.pack_islands(margin=0.003, rotate=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
     bake_buffers_and_ao(painted, CACHE_DIR, TEX_DIR, "me163_b1a", size=2048, ao_size=1024, ao_samples=24)
     subprocess.check_call(["python3", SKIN_SCRIPT, CACHE_DIR, TEX_DIR])
     mats = create_common_materials(TEX_DIR, "me163_b1a", load_airframe=True)
@@ -976,7 +1397,15 @@ def main() -> None:
         fuse_bvh, col_ext, mats["glass"], canopy_frame_mat,
     )
 
-    for o in (canopy_glass, canopy_hood, ws_frame, hood_frame, hw_mesh, tyre_l_mesh, tyre_r_mesh, strut_l_mesh, strut_r_mesh, tw_mesh, tw_strut):
+    # Detailed contoured rubber tyres + metallic wheel hubs/rims/bolts (tyre mat slot 0!)
+    tyre_l_mesh = make_detailed_wheel("TyreMeshL", Vector((-0.78, 0.45, -0.94)), 0.28, 0.16, col_ext, mats, hub_ratio=0.48)
+    tyre_r_mesh = make_detailed_wheel("TyreMeshR", Vector((0.78, 0.45, -0.94)), 0.28, 0.16, col_ext, mats, hub_ratio=0.48)
+    tw_mesh = make_detailed_wheel("TailWheelMesh", Vector((0.0, -2.50, -0.76)), 0.14, 0.095, col_ext, mats, hub_ratio=0.44)
+
+    # Exterior-visible cockpit interior + seated pilot inside CanopyFrameLegacy (auto-hidden in hero cockpit)
+    build_exterior_cockpit_and_pilot(col_ext, mats)
+
+    for o in (canopy_glass, canopy_hood, ws_frame, hood_frame, hw_mesh, strut_l_mesh, strut_r_mesh, tw_strut):
         ensure_box_uv(o)
     for o in painted:
         apply_material(o, mats["airframe"])
@@ -984,9 +1413,9 @@ def main() -> None:
     f_center.data.materials.append(mats["cockpit_dark"])
     for poly in f_center.data.polygons:
         c_p = poly.center
-        if CANOPY_TAIL_Y + 0.10 < c_p.y < CANOPY_FOOT_Y - 0.05 and c_p.z > 0.56 and poly.normal.z > 0.35:
+        if CANOPY_TAIL_Y + 0.08 < c_p.y < CANOPY_FOOT_Y - 0.04 and c_p.z > 0.45 and poly.normal.z > 0.28:
             hw_c, _, _ = canopy_sill_and_crown(c_p.y, fuse_bvh)
-            if abs(c_p.x) < max(0.02, hw_c - 0.028):
+            if abs(c_p.x) < max(0.02, hw_c - 0.024):
                 poly.material_index = 1
     apply_material(canopy_glass, mats["glass"])
     apply_material(canopy_hood, mats["glass"])
@@ -995,8 +1424,6 @@ def main() -> None:
     apply_material(hw_mesh, mats["hot_steel"])
     if prop_mesh:
         apply_material(prop_mesh, mats["prop_blade"])
-    for o in (tyre_l_mesh, tyre_r_mesh, tw_mesh):
-        apply_material(o, mats["tyre"])
     for o in (strut_l_mesh, strut_r_mesh, tw_strut):
         apply_material(o, mats["metal_strut"])
 
@@ -1013,10 +1440,10 @@ def main() -> None:
     repivot_and_parent(hood_frame, hood_piv, ch)
     repivot_and_parent(canopy_hood, hood_piv, ch)
 
-    # Main takeoff dolly gear hierarchy
+    # Main takeoff dolly gear hierarchy (pivoted cleanly at the ventral skid saddle clamp)
     for side, tyre, strut, sx in (("L", tyre_l_mesh, strut_l_mesh, -0.78), ("R", tyre_r_mesh, strut_r_mesh, 0.78)):
         wh_piv = Vector((sx, 0.45, -0.94))
-        top_piv = Vector((sx * 0.25, 0.45, -0.58))
+        top_piv = Vector((sx * 0.12, 0.45, -0.84))
         asm = empty_node(f"GearAssembly{side}", top_piv, col_ext)
         mg = empty_node(f"GearMain{side}", top_piv, col_ext, parent=asm)
         ol = empty_node(f"GearOleo{side}", top_piv, col_ext, parent=mg)
