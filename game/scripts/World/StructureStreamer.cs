@@ -100,6 +100,7 @@ public sealed partial class StructureStreamer : Node3D
     // in dense cities while keeping MaxVerticesPerUpload at 9,600 for smooth uploads.
     private const int MaxVerticesPerSurface = 96_000;   // multiple of 6 (whole quads)
     private const int SmallScratchPoolThreshold = 65_536;
+    private const int MinBlockQuadrantVertices = 16_384;
     private const int MaxPooledScratchLists = 16;
     private const int MaxPooledNetMeshes = 16;
     // Reused encode/zero-fill buffers. The surface and region API takes byte[]

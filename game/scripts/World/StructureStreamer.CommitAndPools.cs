@@ -37,9 +37,9 @@ public sealed partial class StructureStreamer : Node3D
 
         const int PartitionVerticesPerStep = 8_192 * 3;
         int count = source.Count;
-        if (quadrants is null)
+        if (quadrants is null || minX is null)
         {
-            quadrants = new NetMesh?[4];
+            quadrants ??= new NetMesh?[4];
             minX = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
             maxX = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue };
             minZ = new[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MaxValue };
@@ -59,7 +59,14 @@ public sealed partial class StructureStreamer : Node3D
             {
                 if (quadVerts[q] > 0)
                 {
-                    quadrants[q] = RentNetMesh(quadVerts[q]);
+                    if (quadrants[q] is { } rented)
+                    {
+                        rented.EnsureCapacity(quadVerts[q]);
+                    }
+                    else
+                    {
+                        quadrants[q] = RentNetMesh(quadVerts[q]);
+                    }
                 }
             }
         }
@@ -946,6 +953,9 @@ public sealed partial class StructureStreamer : Node3D
         ReturnColor(decoded.Colors);
         ReturnNetMesh(decoded.Roads);
         ReturnNetMesh(decoded.Bridges);
+        ReturnQuadrantMeshes(decoded.BlockQuadrants);
+        ReturnQuadrantMeshes(decoded.BridgeQuadrants);
+        ReturnQuadrantMeshes(decoded.RoadQuadrants);
         ReturnDecodedWaterArrays(decoded);
         if (decoded.GroundMaskMips is { } gmMips)
         {

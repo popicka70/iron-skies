@@ -434,7 +434,15 @@ public sealed partial class StructureStreamer : Node3D
         public List<Color> Colors { get; init; } = new();
         public NetMesh Roads { get; init; } = new();
         public NetMesh Bridges { get; init; } = new();
-        public int[]? BlockQuadCapacities { get; init; }
+        // Blocks: sized but empty quadrant meshes for prisms and bridges, and the finished roads.
+        public NetMesh?[]? BlockQuadrants { get; init; }
+        public NetMesh?[]? BridgeQuadrants { get; init; }
+        public NetMesh?[]? RoadQuadrants { get; init; }
+        public float[]? RoadQuadMinX { get; init; }
+        public float[]? RoadQuadMaxX { get; init; }
+        public float[]? RoadQuadMinZ { get; init; }
+        public float[]? RoadQuadMaxZ { get; init; }
+        public ResidentRecordRef[]? RawRecords { get; init; }
         public bool[]? RecordInWater { get; set; }
         public bool[]? MeshInWater { get; set; }
         public RecordClusterInfo[]? ClusterInfo { get; set; }
@@ -503,7 +511,6 @@ public sealed partial class StructureStreamer : Node3D
         public float[]? RoadQuadMaxX;
         public float[]? RoadQuadMinZ;
         public float[]? RoadQuadMaxZ;
-        public int RoadQuadVertexCursor;
         public NetMesh?[]? BridgeQuadrants;
         public float[]? BridgeQuadMinX;
         public float[]? BridgeQuadMaxX;

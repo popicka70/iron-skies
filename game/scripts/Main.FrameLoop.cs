@@ -309,6 +309,7 @@ public partial class Main : Node3D
             return;
         }
 
+        TickPostLoadCollection(delta);
         if (_injectStallMs > 0.0 && !_injectStallFired)
         {
             if (_injectStallStartTs == 0L)

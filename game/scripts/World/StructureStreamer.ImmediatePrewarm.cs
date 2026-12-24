@@ -178,13 +178,6 @@ public sealed partial class StructureStreamer
         if (request.Kind == Kind.Block)
         {
             while (!StepPartitionNetworkQuadrants(
-                ref job.Roads, ref job.RoadQuadrants, ref job.RoadQuadMinX, ref job.RoadQuadMaxX,
-                ref job.RoadQuadMinZ, ref job.RoadQuadMaxZ, ref job.RoadQuadVertexCursor,
-                0, double.MaxValue))
-            {
-            }
-
-            while (!StepPartitionNetworkQuadrants(
                 ref job.Bridges, ref job.BridgeQuadrants, ref job.BridgeQuadMinX, ref job.BridgeQuadMaxX,
                 ref job.BridgeQuadMinZ, ref job.BridgeQuadMaxZ, ref job.BridgeQuadVertexCursor,
                 0, double.MaxValue))
