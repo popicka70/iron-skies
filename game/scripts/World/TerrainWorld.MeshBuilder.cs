@@ -329,18 +329,18 @@ public sealed partial class TerrainWorld : Node3D
     {
         using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = data.Vertices;
-        arrays[(int)Mesh.ArrayType.Normal] = data.Normals;
-        arrays[(int)Mesh.ArrayType.Index] = data.Indices;
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, data.Vertices);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, data.Normals);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Index, data.Indices);
         if (data.Custom0 is not null && data.Custom1 is not null)
         {
-            arrays[(int)Mesh.ArrayType.Custom0] = data.Custom0;
-            arrays[(int)Mesh.ArrayType.Custom1] = data.Custom1;
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Custom0, data.Custom0);
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Custom1, data.Custom1);
         }
         if (data.Uv is not null)
-            arrays[(int)Mesh.ArrayType.TexUV] = data.Uv;
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV, data.Uv);
         if (data.GeographicUv is not null)
-            arrays[(int)Mesh.ArrayType.TexUV2] = data.GeographicUv;
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV2, data.GeographicUv);
 
         var mesh = new ArrayMesh();
         if (data.IsMorph)

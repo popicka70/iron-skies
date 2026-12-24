@@ -1038,15 +1038,15 @@ public sealed partial class FarTerrainLod : Node3D
         using (var arrays = new Godot.Collections.Array())
         {
             arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = ringRes.Land.Vertices;
-            arrays[(int)Mesh.ArrayType.Normal] = ringRes.Land.Normals;
-            arrays[(int)Mesh.ArrayType.Custom0] = ringRes.Land.Custom0;
-            arrays[(int)Mesh.ArrayType.Custom1] = ringRes.Land.Custom1;
-            arrays[(int)Mesh.ArrayType.Index] = ringRes.Land.Indices;
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, ringRes.Land.Vertices);
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, ringRes.Land.Normals);
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Custom0, ringRes.Land.Custom0);
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Custom1, ringRes.Land.Custom1);
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Index, ringRes.Land.Indices);
             if (ringRes.Land.GridUv is not null)
-                arrays[(int)Mesh.ArrayType.TexUV] = ringRes.Land.GridUv;
+                MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV, ringRes.Land.GridUv);
             if (ringRes.Land.GeographicUv is not null)
-                arrays[(int)Mesh.ArrayType.TexUV2] = ringRes.Land.GeographicUv;
+                MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV2, ringRes.Land.GeographicUv);
 
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: MorphVertexFormat);
         }
@@ -1081,9 +1081,9 @@ public sealed partial class FarTerrainLod : Node3D
                 using (var seaArrays = new Godot.Collections.Array())
                 {
                     seaArrays.Resize((int)Mesh.ArrayType.Max);
-                    seaArrays[(int)Mesh.ArrayType.Vertex] = seaVertices;
-                    seaArrays[(int)Mesh.ArrayType.TexUV] = seaUv;
-                    seaArrays[(int)Mesh.ArrayType.Index] = seaIndices;
+                    MeshRelease.SetArray(seaArrays, Mesh.ArrayType.Vertex, seaVertices);
+                    MeshRelease.SetArray(seaArrays, Mesh.ArrayType.TexUV, seaUv);
+                    MeshRelease.SetArray(seaArrays, Mesh.ArrayType.Index, seaIndices);
                     seaMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, seaArrays);
                 }
 

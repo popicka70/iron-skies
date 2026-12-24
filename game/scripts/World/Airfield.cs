@@ -507,14 +507,15 @@ public sealed partial class Airfield : Node3D
                 continue;
             }
 
-            var arrays = instance.Mesh.SurfaceGetArrays(0);
+            using var arrays = instance.Mesh.SurfaceGetArrays(0);
             var positions = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
             globe.ProjectMesh(_placement.CenterEast, _placement.CenterNorth, anchor, positions, normals);
-            arrays[(int)Mesh.ArrayType.Vertex] = positions;
-            arrays[(int)Mesh.ArrayType.Normal] = normals;
-            var mesh = new ArrayMesh();
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, positions);
+            MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, normals);
+            using var mesh = new ArrayMesh();
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+            MeshRelease.ReleaseOwnedGeometry(instance);
             instance.Mesh = mesh;
             globe.Place(instance, _placement.CenterEast, _placement.CenterNorth, exactMesh: true);
         }

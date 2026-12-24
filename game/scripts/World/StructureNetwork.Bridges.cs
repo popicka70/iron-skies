@@ -239,6 +239,34 @@ public static partial class StructureNetwork
     private static Color BridgeScorchTint(Color c) =>
         new(c.R * 0.42f, c.G * 0.39f, c.B * 0.36f, c.A);
 
+    /// <summary>
+    /// Vertices <see cref="AddBridge"/> can write for an undamaged bridge. A flat reserve per bridge
+    /// is no substitute: a city block has over a thousand, and most are a few metres long.
+    /// </summary>
+    internal static int BridgeVertexCapacity(StructureCell.Bridge type, int samples, double length)
+    {
+        const int prism = 36, quad = 6;
+        const int deckPerSegment = 5 * quad + 2 * prism; // road, walkway, two sides, underside, two parapets
+        int spans = BridgeGeometry.ComputeVisualSpanCount(length, type);
+        int perSpan = 0, perBridge = 0;
+        switch (type)
+        {
+            case StructureCell.Bridge.StoneArch or StructureCell.Bridge.Viaduct:
+                perSpan = 10 * 3 * quad;
+                break;
+            case StructureCell.Bridge.Truss:
+                // Per side: 4 chords, panels - 1 posts, panels - 2 diagonals. Above: panels - 1 braces.
+                int panels = Math.Max(3, (int)Math.Round((length / spans - 2.0) / 7.0) + 1);
+                perSpan = (2 * (4 + panels - 1 + panels - 2) + panels - 1) * prism;
+                break;
+            case StructureCell.Bridge.Bascule:
+                perBridge = 14 * prism;
+                break;
+        }
+
+        return (samples - 1) * deckPerSegment + (spans + 1) * prism + spans * perSpan + perBridge;
+    }
+
     private static int AddBridge(NetMesh mesh, StructureCell.Line line, in Frame frame,
         ITerrainSource map, int cellX = 0, int cellY = 0, ISegmentedDamageReader? segmentedDamage = null,
         bool cacheLine = true)

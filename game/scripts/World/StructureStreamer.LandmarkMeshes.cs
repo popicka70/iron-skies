@@ -470,11 +470,11 @@ public sealed partial class StructureStreamer : Node3D
             indices.AddRange(new[] { b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3 });
         }
 
-        var arrays = new Godot.Collections.Array();
+        using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
-        arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Mesh.ArrayType.Index] = indices.ToArray();
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, vertices.ToArray());
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, normals.ToArray());
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Index, indices.ToArray());
         var arrayMesh = new ArrayMesh();
         arrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         var instance = new MeshInstance3D
@@ -596,14 +596,14 @@ public sealed partial class StructureStreamer : Node3D
         var uv2s = new[] { Vector2.Zero, Vector2.Zero, Vector2.Zero };
         var indices = new[] { 0, 1, 2 };
 
-        var arrays = new Godot.Collections.Array();
+        using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = verts;
-        arrays[(int)Mesh.ArrayType.Normal] = norms;
-        arrays[(int)Mesh.ArrayType.Color] = cols;
-        arrays[(int)Mesh.ArrayType.TexUV] = uvs;
-        arrays[(int)Mesh.ArrayType.TexUV2] = uv2s;
-        arrays[(int)Mesh.ArrayType.Index] = indices;
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, verts);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Normal, norms);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Color, cols);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV, uvs);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV2, uv2s);
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Index, indices);
 
         var prewarmMats = new List<Material>(16)
         {
@@ -797,12 +797,12 @@ public sealed partial class StructureStreamer : Node3D
             return null;
         }
 
-        var arrays = new Godot.Collections.Array();
+        using var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = mesh.Vertices.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV] = mesh.Uv.ToArray();
-        arrays[(int)Mesh.ArrayType.TexUV2] = mesh.Uv2.ToArray();
-        arrays[(int)Mesh.ArrayType.Color] = mesh.Colors.ToArray();
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Vertex, mesh.Vertices.ToArray());
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV, mesh.Uv.ToArray());
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.TexUV2, mesh.Uv2.ToArray());
+        MeshRelease.SetArray(arrays, Mesh.ArrayType.Color, mesh.Colors.ToArray());
         var arrayMesh = new ArrayMesh();
         arrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         var instance = new MeshInstance3D

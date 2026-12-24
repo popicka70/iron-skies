@@ -267,7 +267,13 @@ internal sealed class GeodeticTerrain : ITerrainSource
         if (Interlocked.CompareExchange(ref _insetPrefetchBusy, 1, 0) != 0)
             return;
 
-        TiledDetailTerrain inset = _inset30;
+        StartInsetPrefetch(_inset30, east, north, maxTiles, stop);
+    }
+
+    // Keeps the closure out of QueueInset30Prefetch, which runs on every focus update.
+    private void StartInsetPrefetch(
+        TiledDetailTerrain inset, double east, double north, int maxTiles, CancellationToken stop)
+    {
         _ = Task.Run(() =>
         {
             try

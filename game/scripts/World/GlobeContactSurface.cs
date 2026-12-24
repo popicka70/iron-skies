@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using IronSkies.FlightModel.Aircraft;
 using IronSkies.FlightModel.Math;
 using static IronSkies.Game.World.GlobeGeodesy;
@@ -8,7 +7,19 @@ namespace IronSkies.Game.World;
 /// <summary>One-metre source patches with shared ECEF corners, independent of mesh LOD.</summary>
 internal sealed class GlobeContactSurface(double easting, double northing, IGroundSurface ground, GlobeDatum datum)
 {
-    private readonly Dictionary<(int East, int North), Patch> _patches = new(256);
+    // The last patch of every cell of a 16 m x 16 m square: all wheels and hull points of an aircraft
+    // on the ground. A patch depends only on its cell, so dropping one never changes a result. Every
+    // aircraft has a surface of its own and reads new cells for as long as it flies: a growing cache
+    // cost half a megabyte for each.
+    private const int CacheSide = 16;
+    private readonly Slot[] _slots = new Slot[CacheSide * CacheSide];
+
+    private struct Slot
+    {
+        internal int East, North;
+        internal bool Filled;
+        internal Patch Patch;
+    }
 
     private readonly record struct Patch(Vec3 SouthWest, Vec3 SouthEast, Vec3 NorthWest, Vec3 NorthEast)
     {
@@ -25,14 +36,13 @@ internal sealed class GlobeContactSurface(double easting, double northing, IGrou
     internal GroundContact AtGrid(double east, double north)
     {
         int x = (int)DeterministicMath.Floor(east), y = (int)DeterministicMath.Floor(north);
-        if (!_patches.TryGetValue((x, y), out Patch patch))
+        ref Slot slot = ref _slots[(y & (CacheSide - 1)) * CacheSide + (x & (CacheSide - 1))];
+        if (!slot.Filled || slot.East != x || slot.North != y)
         {
-            if (_patches.Count >= 4096)
-                _patches.Clear();
-            patch = new Patch(Node(x, y), Node(x + 1, y), Node(x, y + 1), Node(x + 1, y + 1));
-            _patches.Add((x, y), patch);
+            slot.Patch = new Patch(Node(x, y), Node(x + 1, y), Node(x, y + 1), Node(x + 1, y + 1));
+            (slot.East, slot.North, slot.Filled) = (x, y, true);
         }
-        return patch.At(east - x, north - y);
+        return slot.Patch.At(east - x, north - y);
     }
 
     internal GroundContact AtEcef(Vec3 wheel)

@@ -226,16 +226,8 @@ public sealed partial class StructureStreamer : Node3D
                 prebuiltSteps.Add(() =>
                 {
                     var mesh = new ArrayMesh();
-                    var surface = new Godot.Collections.Dictionary
-                    {
-                        { "primitive", (long)RenderingServer.PrimitiveType.Triangles },
-                        { "format", (long)_surfaceFormat },
-                        { "vertex_data", surf.VertexBytes },
-                        { "attribute_data", surf.AttributeBytes },
-                        { "vertex_count", count },
-                        { "aabb", surf.Bounds },
-                    };
-                    RenderingServer.MeshAddSurface(mesh.GetRid(), surface);
+                    MeshRelease.AddRawSurface(
+                        mesh, _surfaceFormat, surf.VertexBytes, surf.AttributeBytes, count, surf.Bounds);
                     mesh.CustomAabb = surf.Bounds;
                     bool startOpaque = opaqueKind != OpaqueMaterialKind.None
                         && IsNodeStrictlyOpaque(visibilityGroup, opaqueCenterEast, opaqueCenterNorth,
@@ -325,20 +317,15 @@ public sealed partial class StructureStreamer : Node3D
             steps.Add(() =>
             {
                 mesh = new ArrayMesh();
-                var surface = new Godot.Collections.Dictionary
-                {
-                    { "primitive", (long)RenderingServer.PrimitiveType.Triangles },
-                    { "format", (long)_surfaceFormat },
-                    { "vertex_data", count == MaxVerticesPerSurface
+                MeshRelease.AddRawSurface(
+                    mesh, _surfaceFormat,
+                    count == MaxVerticesPerSurface
                         ? (Variant)(_zeroVertexBytes ??= new byte[MaxVerticesPerSurface * _vertexStride])
-                        : (Variant)ZeroBytes(count * _vertexStride) },
-                    { "attribute_data", count == MaxVerticesPerSurface
+                        : (Variant)ZeroBytes(count * _vertexStride),
+                    count == MaxVerticesPerSurface
                         ? (Variant)(_zeroAttributeBytes ??= new byte[MaxVerticesPerSurface * _attributeStride])
-                        : (Variant)ZeroBytes(count * _attributeStride) },
-                    { "vertex_count", count },
-                    { "aabb", aabb },
-                };
-                RenderingServer.MeshAddSurface(mesh.GetRid(), surface);
+                        : (Variant)ZeroBytes(count * _attributeStride),
+                    count, aabb);
                 mesh.CustomAabb = aabb;
                 bool startOpaque = opaqueKind != OpaqueMaterialKind.None
                     && IsNodeStrictlyOpaque(visibilityGroup, opaqueCenterEast, opaqueCenterNorth,
@@ -895,6 +882,13 @@ public sealed partial class StructureStreamer : Node3D
         }
 
         BoundedPool<NetMesh> pool = capacity <= SmallScratchPoolThreshold ? _smallNetMeshPool : _largeNetMeshPool;
+        if (capacity <= SmallScratchPoolThreshold)
+        {
+            // Block quadrants rent on the main thread. A few round sizes let a returned mesh fit the
+            // next request; exact ones made nearly every rent grow its lists again.
+            capacity = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)capacity);
+        }
+
         if (pool.TryRent(out NetMesh? mesh) && mesh is not null)
         {
             mesh.EnsureCapacity(capacity);

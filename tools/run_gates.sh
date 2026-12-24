@@ -614,16 +614,23 @@ gate_destruction() {
   fi
 }
 
-gate_alloc() {  # headless combat main-thread allocation gate (spec 0042 S4)
-  local log="$1" rc=0 key
-  run_timed "$log" 300 godot --headless --path game scenes/Main.tscn \
-    -- --air-start --autopilot --bandits 2 --no-hud \
-    --alloc-probe --alloc-probe-seconds 5 --alloc-probe-max-sim-bytes 0 --alloc-probe-max-bytes 900 || rc=$?
-  key="$(last_match "$log" 'avg_b_per_frame=[0-9.]+')"
-  if [ "$rc" -eq 0 ] && grep -q '\[alloc-probe\]' "$log"; then
-    finish PASS "${key:-ok}"
+gate_alloc() {  # headless combat main-thread allocation gate (specs 0042 S4, 0094)
+  # Twice: combat alone, then with traffic and AAA. The budget stays close to the measured value
+  # (188 B, mostly one-off): at 900 B it hid a closure allocated on every physics tick.
+  local log="$1" rc=0 plain="" living="" budget=300
+  local -a probe=(godot --headless --path game scenes/Main.tscn
+    -- --air-start --autopilot --bandits 2 --no-hud
+    --alloc-probe --alloc-probe-seconds 5 --alloc-probe-max-sim-bytes 0 --alloc-probe-max-bytes "$budget")
+  run_timed "$log" 300 "${probe[@]}" || rc=$?
+  plain="$(last_match "$log" 'avg_b_per_frame=[0-9.]+')"
+  if [ "$rc" -eq 0 ]; then
+    run_timed "$log.living-world" 300 "${probe[@]}" --alloc-probe-living-world || rc=$?
+    living="$(last_match "$log.living-world" 'avg_b_per_frame=[0-9.]+')"
+  fi
+  if [ "$rc" -eq 0 ] && [ -n "$plain" ] && [ -n "$living" ]; then
+    finish PASS "$plain living=${living#*=}"
   else
-    finish FAIL "exit=$rc ${key:-no alloc-probe line}"
+    finish FAIL "exit=$rc ${plain:-no alloc-probe line} living=${living#*=}"
   fi
 }
 

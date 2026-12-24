@@ -72,7 +72,8 @@ public sealed partial class StructureStreamer : Node3D
                 }
             }
             // Group records by roof so each roof type fills one contiguous buffer.
-            Array.Sort(data.Records, (a, b) => a.Roof.CompareTo(b.Roof));
+            // Compared as bytes: Enum.CompareTo boxes on every comparison.
+            Array.Sort(data.Records, static (a, b) => ((byte)a.Roof).CompareTo((byte)b.Roof));
             var start = new int[StructureCell.RoofCount];
             var count = new int[StructureCell.RoofCount];
             for (int i = 0; i < data.Records.Length; i++)
@@ -248,7 +249,7 @@ public sealed partial class StructureStreamer : Node3D
             var polish = new NetworkPolishPlan();
             t_polishWorkspace ??= new NetworkPolishWorkspace();
             NetworkPolishPlanner.Plan(data, originEast, originNorth, polish, t_polishWorkspace);
-            (int roadVerts, int bridgeVerts) = NetworkCapacity(data, polish);
+            (int roadVerts, int bridgeVerts) = NetworkCapacity(data, polish, request.Kind == Kind.Block);
             RoadsideBlockData? roadsideBlock = request.Kind == Kind.Block
                 ? RoadsideAvenuePlanner.PlanBlock(
                     request.X, request.Y, _blockSize, data,
@@ -371,7 +372,7 @@ public sealed partial class StructureStreamer : Node3D
     private static NetworkPolishWorkspace? t_polishWorkspace;
 
     private static (int Roads, int Bridges) NetworkCapacity(
-        StructureCell.Data data, NetworkPolishPlan polish)
+        StructureCell.Data data, NetworkPolishPlan polish, bool isBlock)
     {
         int roads = 0, bridges = 0;
         foreach (StructureCell.Line line in data.Lines)
@@ -392,9 +393,7 @@ public sealed partial class StructureStreamer : Node3D
 
             if (bridge)
             {
-                // Deck, walkway, sides and parapets are ~102 vertices per segment;
-                // piers, arches and trusses add a bounded extra per bridge.
-                bridges += (samples - 1) * 120 + 4_000;
+                bridges += StructureNetwork.BridgeVertexCapacity(line.Bridge, samples, LineLength(line));
             }
             else
             {
@@ -410,7 +409,21 @@ public sealed partial class StructureStreamer : Node3D
                 * StructureNetwork.EmbankmentVerticesPerSegment;
         }
 
-        return (roads, bridges);
+        // Blocks simplify their roads: over London they keep between a seventh and 30 % of the samples.
+        // A block that keeps more grows its lists once.
+        return (isBlock ? roads / 3 : roads, bridges);
+    }
+
+    private static double LineLength(StructureCell.Line line)
+    {
+        double length = 0.0;
+        for (int i = 0; i + 3 < line.Points.Length; i += 2)
+        {
+            double de = line.Points[i + 2] - line.Points[i], dn = line.Points[i + 3] - line.Points[i + 1];
+            length += Math.Sqrt(de * de + dn * dn);
+        }
+
+        return length;
     }
 
     private static int NetworkSamples(StructureCell.Line line, double step)

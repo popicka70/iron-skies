@@ -131,6 +131,12 @@ internal sealed class CloudMap
         int layer = From.Layer == To.Layer ? (To.Layer + 1) % 3 : 3 - From.Layer - To.Layer;
         CloudMapSlice next = Prepare(eastM, northM, Math.Max(To.TimeSec + StepSec, StepAfter(timeSec)), layer);
         _loading = Loading.Filling;
+        StartFill(next, gate);
+    }
+
+    // Keeps the closure out of Continue, which runs every frame.
+    private void StartFill(CloudMapSlice next, object gate)
+    {
         _ = Task.Run(() =>
         {
             bool filled = false;
@@ -644,9 +650,7 @@ internal sealed class CloudMapCache(
             {
                 var near = new CloudMap(NearExtentM, NearStepSec, createField(preset, seed), reportError);
                 var far = new CloudMap(FarExtentM, FarStepSec, createField(preset, seed), reportError);
-                Parallel.Invoke(
-                    () => near.Start(eastM, northM, timeSec),
-                    () => far.Start(eastM, northM, timeSec));
+                StartBoth(near, far, eastM, northM, timeSec);
                 (Near, Far) = (near, far);
                 Generation++;
                 return true;
@@ -657,6 +661,12 @@ internal sealed class CloudMapCache(
             return changed;
         }
     }
+
+    // Keeps the closure out of Update, which runs every frame.
+    private static void StartBoth(CloudMap near, CloudMap far, double eastM, double northM, double timeSec) =>
+        Parallel.Invoke(
+            () => near.Start(eastM, northM, timeSec),
+            () => far.Start(eastM, northM, timeSec));
 
     /// <summary>Lowest base and highest top of everything that is shown or fading in.</summary>
     public (float BaseM, float TopM) Bounds()

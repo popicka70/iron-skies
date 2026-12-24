@@ -453,14 +453,27 @@ public sealed partial class StructureStreamer
 
     internal static RoadNetworkGraph? TryLoadAndMergeRoadGraphs(List<string> paths)
     {
-        var nodes = new List<RoadNode>(16384);
-        var edges = new List<RoadEdge>(32768);
-        var verts = new List<RoadVertex>(131072);
-        var nodeRemap = new Dictionary<ulong, uint>(16384);
+        // All graphs first, then lists of the final size: a merged continent has millions of vertices,
+        // and lists that grow leave several times that behind as garbage.
+        var graphs = new List<RoadNetworkGraph>(paths.Count);
+        int nodeTotal = 0, edgeTotal = 0, vertTotal = 0;
         for (int p = 0; p < paths.Count; p++)
         {
-            RoadNetworkGraph? g = TryLoadRoadGraphFile(paths[p]);
-            if (g is null || g.EdgeCount == 0) continue;
+            RoadNetworkGraph? loaded = TryLoadRoadGraphFile(paths[p]);
+            if (loaded is null || loaded.EdgeCount == 0) continue;
+            graphs.Add(loaded);
+            nodeTotal += loaded.NodeCount;
+            edgeTotal += loaded.EdgeCount;
+            for (int e = 0; e < loaded.EdgeCount; e++) vertTotal += loaded.GetEdge(e).VertexCount;
+        }
+        if (graphs.Count == 0) return null;
+        var nodes = new List<RoadNode>(nodeTotal);
+        var edges = new RoadEdge[edgeTotal];
+        var verts = new RoadVertex[vertTotal];
+        int edgeCount = 0, vertCount = 0;
+        var nodeRemap = new Dictionary<ulong, uint>(nodeTotal);
+        foreach (RoadNetworkGraph g in graphs)
+        {
             var localToGlobal = new uint[g.NodeCount];
             for (int n = 0; n < g.NodeCount; n++)
             {
@@ -476,12 +489,12 @@ public sealed partial class StructureStreamer
             for (int e = 0; e < g.EdgeCount; e++)
             {
                 ref readonly RoadEdge re = ref g.GetEdge(e);
-                uint vStart = (uint)verts.Count;
-                for (int k = 0; k < re.VertexCount; k++) verts.Add(g.GetVertex((int)re.VertexStart + k));
-                edges.Add(re with { StartNode = localToGlobal[re.StartNode], EndNode = localToGlobal[re.EndNode], VertexStart = vStart });
+                uint vStart = (uint)vertCount;
+                for (int k = 0; k < re.VertexCount; k++) verts[vertCount++] = g.GetVertex((int)re.VertexStart + k);
+                edges[edgeCount++] = re with { StartNode = localToGlobal[re.StartNode], EndNode = localToGlobal[re.EndNode], VertexStart = vStart };
             }
         }
-        return edges.Count > 0 ? new RoadNetworkGraph(nodes.ToArray(), edges.ToArray(), verts.ToArray()) : null;
+        return new RoadNetworkGraph(nodes.ToArray(), edges, verts);
     }
 
     internal static bool HasRoadNodeWithin(RoadNetworkGraph graph, double focusE, double focusN, double radiusM)

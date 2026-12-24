@@ -169,17 +169,24 @@ internal sealed class GeodeticImagery(GeodeticTerrain terrain, ShaderMaterial ma
                 _requested = focus;
                 GeodeticDetailGrid.Corner? detail = _detailFocus;
                 _detailRequested = detail;
-                _pending = Task.Run(() => Load(focus, detail, prefetch: true));
+                _pending = StartLoad(focus, detail);
             }
             else if (_pending is null && _detailPending is null
                      && _detailFocus is { } detailCorner
                      && detailCorner != _detailApplied && detailCorner != _detailRequested)
             {
                 _detailRequested = detailCorner;
-                _detailPending = Task.Run(() => LoadDetail(detailCorner));
+                _detailPending = StartDetailLoad(detailCorner);
             }
         }
     }
+
+    // Keep the closures out of Update, which runs every frame.
+    private Task<Atlas?> StartLoad(Key center, GeodeticDetailGrid.Corner? detailCorner) =>
+        Task.Run(() => Load(center, detailCorner, prefetch: true));
+
+    private Task<DetailAtlas?> StartDetailLoad(GeodeticDetailGrid.Corner corner) =>
+        Task.Run(() => LoadDetail(corner));
 
     private Atlas? Load(Key center, GeodeticDetailGrid.Corner? detailCorner, bool prefetch)
     {

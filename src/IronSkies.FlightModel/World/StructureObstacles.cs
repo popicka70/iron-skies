@@ -522,7 +522,20 @@ public sealed class ObstacleIndex : IScaledDestructibleObstacleField
             ? structureCellSizeMeters
             : WorldDestructionState.CellSizeMeters;
 
-        var list = new List<ObstacleBox>(boxes.Count);
+        int solid = 0;
+        for (int i = 0; i < boxes.Count; i++)
+        {
+            ObstacleBox box = boxes[i];
+            if (box.TopZ > box.BaseZ)
+            {
+                solid++;
+            }
+        }
+
+        // One exact array per cell: a dense city cell is a megabyte of boxes, and the index is
+        // built for every cell on the flight path.
+        _boxes = solid == 0 ? Array.Empty<ObstacleBox>() : new ObstacleBox[solid];
+        int kept = 0;
         double minEast = double.MaxValue, minNorth = double.MaxValue;
         double maxEast = double.MinValue, maxNorth = double.MinValue;
         double maxTopZ = double.NegativeInfinity;
@@ -534,7 +547,7 @@ public sealed class ObstacleIndex : IScaledDestructibleObstacleField
                 continue;
             }
 
-            list.Add(box);
+            _boxes[kept++] = box;
             box.Bounds(out double bMinE, out double bMinN, out double bMaxE, out double bMaxN);
             minEast = DeterministicMath.Min(minEast, bMinE);
             minNorth = DeterministicMath.Min(minNorth, bMinN);
@@ -543,11 +556,9 @@ public sealed class ObstacleIndex : IScaledDestructibleObstacleField
             maxTopZ = DeterministicMath.Max(maxTopZ, box.TopZ);
         }
 
-        _boxes = list.ToArray();
         MaxTopZ = maxTopZ;
         if (_boxes.Length == 0)
         {
-            _boxes = Array.Empty<ObstacleBox>();
             _start = new[] { 0 };
             _items = Array.Empty<int>();
             _stamp = Array.Empty<int>();
@@ -974,7 +985,7 @@ public interface IStructureBuildingFilter
 /// Builds obstacle boxes from decoded cell data and landmark recipes, using the
 /// renderer's numbers (spec 0009 step 15, architecture "Gameplay hooks").
 /// </summary>
-public static class StructureObstacles
+public static partial class StructureObstacles
 {
     /// <summary>Roof apex above the eave, matching StructureKit.RoofHeight.</summary>
     public static double RoofApex(StructureCell.Roof roof, double length, double width,
@@ -1002,38 +1013,6 @@ public static class StructureObstacles
             StructureCell.Roof.Barrel => DeterministicMath.Min(width * 0.32, 14.0),
             _ => 0.0,
         };
-    }
-
-    /// <summary>
-    /// All solids for one decoded cell in world coordinates. Ground is sampled from
-    /// the same surface the renderer drapes with; <paramref name="excluded"/> mirrors
-    /// the streamer's airfield clear-zone filter.
-    /// </summary>
-    public static ObstacleBox[] FromCell(StructureCell.Data data, double originEast,
-        double originNorth, IGroundSurface ground, Func<double, double, bool>? excluded = null) =>
-        FromCell(data, originEast, originNorth, ground, excluded, null);
-
-    internal static ObstacleBox[] FromCell(StructureCell.Data data, double originEast,
-        double originNorth, IGroundSurface ground, Func<double, double, bool>? excluded,
-        IStructureBuildingFilter? buildingFilter)
-    {
-        var boxes = new List<ObstacleBox>(data.Records.Length + data.Meshes.Length + 64);
-        foreach (StructureCell.Record record in data.Records)
-        {
-            AddRecord(boxes, record, originEast, originNorth, ground, excluded, buildingFilter);
-        }
-
-        foreach (StructureCell.Mesh mesh in data.Meshes)
-        {
-            AddMesh(boxes, mesh, originEast, originNorth, ground, excluded, buildingFilter);
-        }
-
-        foreach (StructureCell.Line line in data.Lines)
-        {
-            BridgeObstacles.AddCellBridge(boxes, data.X, data.Y, line, originEast, originNorth, ground, excluded);
-        }
-
-        return boxes.ToArray();
     }
 
     private static void AddRecord(List<ObstacleBox> boxes, in StructureCell.Record record,

@@ -709,6 +709,33 @@ public sealed partial class StructureStreamer : Node3D
         return false;
     }
 
+    // Every mesh and multimesh below a cell or block node was made for that node.
+    private static void ReleaseResidentGeometry(Resident resident)
+    {
+        foreach (TrackedGeometry geometry in resident.TrackedGeometries)
+        {
+            MeshRelease.ReleaseOwnedGeometry(geometry.Instance);
+        }
+
+        if (resident.FurnitureInstances is not { } furniture)
+        {
+            return;
+        }
+
+        foreach (List<MultiMeshInstance3D>? instances in furniture)
+        {
+            if (instances is null)
+            {
+                continue;
+            }
+
+            foreach (MultiMeshInstance3D instance in instances)
+            {
+                MeshRelease.ReleaseOwnedGeometry(instance);
+            }
+        }
+    }
+
     private void UnloadOutside()
     {
         _dropScratch.Clear();
@@ -727,6 +754,7 @@ public sealed partial class StructureStreamer : Node3D
         foreach (long key in _dropScratch)
         {
             Resident resident = _resident[key];
+            ReleaseResidentGeometry(resident);
             resident.TrackedGeometries.Clear();
             if (resident.Batches is not null)
             {

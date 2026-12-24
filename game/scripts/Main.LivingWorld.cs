@@ -92,7 +92,7 @@ public partial class Main : Node3D
         || _detonationShowcaseDir is not null
         || _bridgeDamVisualProof
         || _perfBox
-        || _allocProbe
+        || (_allocProbe && !HasUserFlag("--alloc-probe-living-world"))
         || _benchmarkMode
         || _globeReplayCheckTicks > 0;
 
