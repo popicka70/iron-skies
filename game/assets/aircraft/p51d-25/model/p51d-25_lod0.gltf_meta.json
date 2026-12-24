@@ -5,7 +5,7 @@
     "min": [
       -5.641,
       -5.1161,
-      -1.838
+      -1.55
     ],
     "max": [
       5.641,
@@ -15,22 +15,24 @@
     "size": [
       11.282,
       9.8279,
-      3.683
+      3.395
     ]
   },
   "expected_span_m": 11.28,
   "expected_length_m": 9.83,
-  "triangles": 54783,
-  "objects": 46,
-  "meshes": 34,
+  "triangles": 52057,
+  "objects": 47,
+  "meshes": 35,
   "materials": [
     "airframe",
     "chrome",
     "cockpit_dark",
     "dark",
     "exhaust_bore",
+    "frame",
     "glass",
     "gun_metal",
+    "harness",
     "hot_steel",
     "hydraulic_brass",
     "interior",
@@ -38,6 +40,10 @@
     "metal_hub",
     "metal_strut",
     "needle",
+    "pilot_jacket",
+    "pilot_mae_west",
+    "pilot_scarf",
+    "pilot_skin",
     "port_lens",
     "prop_blade",
     "prop_tip",
@@ -98,7 +104,8 @@
     "Propeller",
     "PropellerBlades",
     "PropellerRoot",
-    "Rudder"
+    "Rudder",
+    "WindscreenFrame"
   ],
   "missing_contract_nodes": [],
   "warnings": [],
