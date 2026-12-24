@@ -427,7 +427,7 @@ public static class FleetExteriorKinematicsModel
         mainWheelLeft: W(0.328f, -2.420f, -1.420f, -0.650f),
         thirdWheel: W(0.170f, 0.0f, -0.330f, 7.200f));
 
-    // Douglas C-47 Skytrain (twin-engine transport; tailwheel is static ExteriorTyre)
+    // Douglas C-47 Skytrain (twin-engine transport; fixed castoring GearTailWheel at local origin)
     private static readonly KinematicsProfile ProfileC47 = BuildProfile(
         aileronUpDeg: 20.0f, aileronDownDeg: 16.0f,
         elevatorUpDeg: 24.0f, elevatorDownDeg: 18.0f,
@@ -439,7 +439,7 @@ public static class FleetExteriorKinematicsModel
         rudderLeftOrSingle: H(0.0f, 1.0f, 0.0f),
         radiator: RadiatorSpec.None,
         mainWheelLeft: W(0.518f, -2.820f, -2.380f, -2.000f),
-        thirdWheel: WheelSpec.Disabled);
+        thirdWheel: W(0.298f));
 
     // Focke-Wulf Fw 190 A-8 (fast-rolling fighter; CanopyHoodFrame includes the fixed
     // windscreen arch z=[-0.84,-0.42] in the authored GLB, so SlidingCanopyTravelM = 0
