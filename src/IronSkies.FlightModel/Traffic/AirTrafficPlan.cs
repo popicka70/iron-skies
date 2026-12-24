@@ -381,6 +381,10 @@ public sealed partial class AirTrafficPlanner
             {
                 ref readonly AirfieldPlacementSpec spec = ref airfields[nearby[slot]];
                 z = ground.HeightAt(spec.CenterEast, spec.CenterNorth);
+                if (!double.IsFinite(z))
+                {
+                    z = 0.0;
+                }
                 nearbyGroundZ[slot] = z;
             }
             return z;
@@ -464,7 +468,7 @@ public sealed partial class AirTrafficPlanner
             chosenTrainingAf[slot] = true;
             trainingAfCount++;
             spawnedTraining += SpawnTrainingFlightsForAirfield(
-                director, afIdx, nearbyFactions[slot], nearbyGroundZ[slot],
+                director, afIdx, nearbyFactions[slot], SampleGroundZ(slot),
                 playerStartedOnGround && afIdx == playerAirfieldIndex,
                 trainingBudget - spawnedTraining, ref rng);
         }
