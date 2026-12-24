@@ -263,10 +263,13 @@ void evaluate_high_cirrus(
         + 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb);
 
     accum_col += transmittance * light * alpha;
+    weighted_dist += t * (transmittance * alpha);
+    dist_weight += transmittance * alpha;
     transmittance *= c_trans;
-    weighted_dist += t * alpha;
-    dist_weight += alpha;
 }
+
+// A cloud that lets less light through counts as closed.
+const float CLOSED = 0.025;
 
 void main() {
     ivec2 low_size = ivec2(u.screen.zw);
@@ -398,7 +401,7 @@ void main() {
         vec3 last_radiance = vec3(0.0);
 
         for (int i = 0; i < 156; i++) {
-            if (i >= max_iters || t >= t_stop || transmittance < 0.025) {
+            if (i >= max_iters || t >= t_stop || transmittance < CLOSED) {
                 break;
             }
 
@@ -429,8 +432,9 @@ void main() {
             vec2 pos_en = vec2(p.x, -p.z);
             CloudWeatherSample wf = map_at(pos_en);
 
-            if (!vc_has_low(wf) && !vc_has_mid(wf)) {
-                in_cloud = false;
+            // A ray that searches with fine steps goes on with them: with a coarse one it would find the
+            // same cloud again and step back here, until all of its steps are used up.
+            if (!in_cloud && !vc_has_low(wf) && !vc_has_mid(wf)) {
                 last_ext = 0.0;
                 t += dt_coarse;
                 continue;
@@ -501,6 +505,13 @@ void main() {
             accum_col += last_radiance * (transmittance * rest_alpha);
             transmittance *= 1.0 - rest_alpha;
         }
+
+        // The march ends when almost nothing comes through. What is left would let the sky behind show in
+        // spots, so the scale runs down to zero at that point.
+        float open = max((transmittance - CLOSED) / (1.0 - CLOSED), 0.0);
+        float fill = (1.0 - open) / max(1.0 - transmittance, 1e-4);
+        accum_col *= fill;
+        transmittance = open;
     }
 
     if (!cirrus_before_main && transmittance > 0.01) {
