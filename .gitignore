@@ -129,3 +129,9 @@ game/assets/terrain/water-*/
 
 # Optional generated 2-4 m/px airfield ortho packs (spec 0047)
 game/assets/terrain/airfield-ortho-1944/
+
+# Generated satellite-fused forest canopy packs (built locally, specs 0049-0051)
+game/assets/terrain/*/forests
+
+# Generated world-baked Tier 2 urban LOD ortho packs (built locally, specs 0050-0053)
+game/assets/terrain/baked-lod-1944
