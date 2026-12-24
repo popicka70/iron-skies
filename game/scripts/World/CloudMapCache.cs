@@ -57,6 +57,7 @@ internal sealed class CloudMap
     private const double MinBlendSec = 1.0;
     private const float StormLowShare = 0.35f;     // part of a tower that belongs to the low deck
     private const float AnvilStormWeight = 0.2f;   // below the value where the shader joins the decks
+    private const float YoungStormWeight = 0.8f;   // a tower without an anvil; with one it has the weight 1
 
     private enum Loading
     {
@@ -209,6 +210,7 @@ internal sealed class CloudMap
                     west + (x + 0.5) * TexelM, south + (y + 0.5) * TexelM, slice.TimeSec, shapes);
                 CloudShape low = Nothing, mid = Nothing, tower = Nothing;
                 double high = -1.0;
+                bool anvil = false;
                 foreach (CloudShape shape in shapes[..count])
                 {
                     if (shape.Slot == HighSlot)
@@ -225,6 +227,7 @@ internal sealed class CloudMap
                         highest = Math.Max(highest, shape.TopM);
                     }
 
+                    anvil |= shape.Slot == CloudFieldModel.AnvilSlot && shape.Inside > 0.0;
                     if (shape.Slot == CloudFieldModel.StormSlot)
                     {
                         tower = shape;
@@ -253,7 +256,7 @@ internal sealed class CloudMap
                 if (tower.Inside > 0.0 || (tower.TopM > 0.0 && tower.Inside > Math.Max(lowInside, midInside)))
                 {
                     lowInside = midInside = tower.Inside;
-                    storm = 1.0f;
+                    storm = anvil ? 1.0f : YoungStormWeight;
                     (lowBase, midTop) = ((float)tower.BaseM, (float)tower.TopM);
                     lowTop = midBase = lowBase + StormLowShare * (midTop - lowBase);
                 }
