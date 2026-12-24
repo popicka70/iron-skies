@@ -616,6 +616,8 @@ public partial class Main : Node3D
     private float _chaseSwayPitchAmpDeg;
     private float _chaseSwayPeriodSec = 12.0f;
     private float _chaseOrbitRateDegPerSec;
+    /// <summary>The sky passes this many times faster, for time lapses; the flight keeps the true weather time.</summary>
+    private double _weatherShowRate = 1.0;
     private (double RightM, double FwdM, double UpOffsetM, float FovDeg)? _camFixedOffset;
     private (double RightM, double FwdM, double UpM, double DelaySec, double DurSec)? _camFixedPostPan;
     private bool _camFixedTrackBombs;

@@ -258,8 +258,12 @@ GODOT_CMD=(
   --quit-after "$FRAMES"
   scenes/Main.tscn
   --
-  --no-fullscreen --air-start --autopilot --no-hud --lock-cockpit-look
+  --no-fullscreen --no-hud --lock-cockpit-look
 )
+# SHOWCASE_GROUND=1 leaves the aircraft on its airfield with nobody at the controls.
+if [ "${SHOWCASE_GROUND:-0}" -ne 1 ]; then
+  GODOT_CMD+=(--air-start --autopilot)
+fi
 if [ "${#PRESET_ARGS[@]}" -gt 0 ]; then
   GODOT_CMD+=("${PRESET_ARGS[@]}")
 fi

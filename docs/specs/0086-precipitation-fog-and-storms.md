@@ -89,6 +89,16 @@ left. Fog lies in valleys, lightning belongs to a cloud, and the ground remember
 
 ## Changelog
 
+- 2026-12-24 — Showcase clips (`tools/render_weather_set.py`: 17 clips of 13 to 18 s and a reel) and what they showed.
+  - **Storm towers were cylinders** with flat walls. The shared field now gives them an uneven outline, turrets of
+    different height and a taper that fits their size; the anvil goes on over the tower in the cloud map, or a curtain
+    hangs from it. Sight, rough air and picture use the same outline. `WeatherNetProtocol.Version` is 7.
+  - The **halo** was drowned by the glow of the sun: ice cloud now throws its light into a narrower peak. The
+    **glory** is 1.6 times brighter.
+  - 3608×2030 over London, median frame time of two runs each, `main` → branch: `severe-storms` `Ultra` 17.3 / 16.8 →
+    16.3 / 17.0 ms, `evening-anvils` `Ultra` 17.8 / 17.7 → 17.7 / 15.0. Runs of the same build differ by up to 2.7 ms, so
+    this shows no slowdown, but it does not prove the 16 ms target either.
+  - `--weather-show-rate N` lets the sky (not the flight) pass N times faster, for time lapses.
 - 2026-12-24 — Steps 3 to 6 and 8 to 10 finished.
   - **Fog** counts from the valley floor (`ValleyFloorMap`, `tools/build_valley_floors.py`, 1/60° grid); server, AI and
     picture share it. Murk ends above the inversion.

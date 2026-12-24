@@ -34,6 +34,9 @@ public sealed partial class CloudFieldModel
     private const double StormLayerActivity = 0.5;
     private const double MinStormRadiusM = 3_000.0;
     private const double MaxStormRadiusM = 8_000.0;
+    private const double WidestTower = 1.35;       // in radii; it stays below the reach of the anvil
+    public const double TowerRim = 0.15;          // height at the rim, as a share of the full height
+    public const double TowerReach = 1.6;         // full height here; both also in the density shader
     private const double AnvilRadius = 1.5;        // in tower radii
     private const double AnvilShift = 0.5;
     private const double AnvilDepth = 0.2;         // part of the storm height
@@ -274,6 +277,28 @@ public sealed partial class CloudFieldModel
             s.WindE, s.WindN);
     }
 
+    // 1 in the middle of a tower, 0 at its rim, negative outside. A tower is not round: several turrets stand
+    // side by side and only the middle ones reach the top, until the anvil spreads over all of them.
+    private static double InsideTower(in StormCell s, in Place at, out double height)
+    {
+        height = 1.0;
+        double squared = DistanceSquared(in at, s.EastM, s.NorthM) / (s.RadiusM * s.RadiusM);
+        if (squared > WidestTower * WidestTower)
+        {
+            return 1.0 - squared;
+        }
+
+        double x = (at.EastM - s.EastM) / s.RadiusM, y = (at.NorthM - s.NorthM) / s.RadiusM;
+        double width = DeterministicMath.Clamp(
+            1.0 + 0.65 * CloudPattern.Noise(1.3 * x, 1.3 * y, s.Id + 11UL) + 0.12 * CloudPattern.Noise(2.9 * x, 2.9 * y, s.Id + 12UL),
+            0.6, WidestTower);
+        double inside = 1.0 - squared / (width * width);
+        double anvil = DeterministicMath.Min(1.0, 4.0 * s.AnvilRadiusM / (AnvilRadius * s.RadiusM));
+        double turret = 0.70 + 0.30 * Unit(CloudPattern.Noise(2.2 * x, 2.2 * y, s.Id + 13UL));
+        height = DeterministicMath.Lerp(turret, 1.0, DeterministicMath.Max(anvil, SmoothStep(0.35, 0.80, inside)));
+        return inside;
+    }
+
     // The densest tower and the densest anvil above a place.
     private void SampleStorms(Tile tile, in Place at, out CloudColumnLayer tower, out CloudColumnLayer anvil)
     {
@@ -289,12 +314,12 @@ public sealed partial class CloudFieldModel
             }
 
             StormCell s = At(in seed, at.TimeSec);
-            double inside = 1.0 - DistanceSquared(in at, s.EastM, s.NorthM) / (s.RadiusM * s.RadiusM);
+            double inside = InsideTower(in s, in at, out double height);
             if (inside > 0.0 && s.Strength > 0.0 && s.TopM > s.BaseM + 20.0)
             {
                 CloudColumnLayer layer = CreateLayer(
                     StormSlot, CloudType.Cumulonimbus, CloudType.Cumulonimbus, 0.0, s.BaseM,
-                    s.BaseM + (s.TopM - s.BaseM) * (0.5 + 0.5 * DeterministicMath.Min(1.0, 2.0 * inside)),
+                    s.BaseM + (s.TopM - s.BaseM) * height * (TowerRim + (1.0 - TowerRim) * DeterministicMath.Min(1.0, 2.0 * inside / TowerReach)),
                     _catalog[CloudType.Cumulonimbus].ExtinctionPerM * s.Strength * DeterministicMath.Min(1.0, 3.0 * inside));
                 tower = layer.OpticalDepth > tower.OpticalDepth ? layer : tower;
             }
@@ -323,11 +348,11 @@ public sealed partial class CloudFieldModel
         for (int i = 0; i < tile.StormCount; i++)
         {
             StormCell s = At(in tile.Storms[i], at.TimeSec);
-            double inside = 2.0 * (1.0 - DistanceSquared(in at, s.EastM, s.NorthM) / (s.RadiusM * s.RadiusM));
-            inside = inside > 0.0 ? s.Strength * DeterministicMath.Min(inside, 1.0) : inside;
+            double inside = 2.0 * InsideTower(in s, in at, out double height);
+            inside = inside > 0.0 ? s.Strength * DeterministicMath.Min(inside, HeapReach) : inside;
             if (inside > tower.Inside && s.TopM > s.BaseM + 20.0)
             {
-                tower = tower with { Inside = inside, BaseM = s.BaseM, TopM = s.TopM };
+                tower = tower with { Inside = inside, BaseM = s.BaseM, TopM = s.BaseM + (s.TopM - s.BaseM) * height };
             }
 
             if (s.AnvilRadiusM > 1.0)

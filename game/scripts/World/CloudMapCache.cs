@@ -212,9 +212,8 @@ internal sealed class CloudMap
             {
                 int count = _field.SampleShapes(
                     west + (x + 0.5) * TexelM, south + (y + 0.5) * TexelM, slice.TimeSec, shapes);
-                CloudShape low = Nothing, mid = Nothing, tower = Nothing;
+                CloudShape low = Nothing, mid = Nothing, tower = Nothing, anvil = Nothing;
                 double high = -1.0;
-                bool anvil = false;
                 foreach (CloudShape shape in shapes[..count])
                 {
                     if (shape.Slot == HighSlot)
@@ -231,7 +230,11 @@ internal sealed class CloudMap
                         highest = Math.Max(highest, shape.TopM);
                     }
 
-                    anvil |= shape.Slot == CloudFieldModel.AnvilSlot && shape.Inside > 0.0;
+                    if (shape.Slot == CloudFieldModel.AnvilSlot && shape.Inside > 0.0)
+                    {
+                        anvil = shape;
+                    }
+
                     if (shape.Slot == CloudFieldModel.StormSlot)
                     {
                         tower = shape;
@@ -260,10 +263,19 @@ internal sealed class CloudMap
                 if (tower.Inside > 0.0 || (tower.TopM > 0.0 && tower.Inside > Math.Max(lowInside, midInside)))
                 {
                     lowInside = midInside = tower.Inside;
-                    storm = anvil ? 1.0f : YoungStormWeight;
+                    storm = anvil.TopM > 0.0 ? 1.0f : YoungStormWeight;
                     (lowBase, midTop) = ((float)tower.BaseM, (float)tower.TopM);
                     lowTop = midBase = lowBase + StormLowShare * (midTop - lowBase);
                     low = mid = Tower;
+                    if (anvil.TopM > 0.0)
+                    {
+                        // The anvil goes on over the tower. Another height there would hang a curtain
+                        // from it all around the tower.
+                        midInside = Math.Max(anvil.Inside, tower.Inside);
+                        lowTop = midBase = (float)anvil.BaseM;
+                        midTop = (float)anvil.TopM; // a turret at the side may still be lower
+                        mid = anvil;
+                    }
                 }
 
                 _lowSlots[y * Size + x] = (sbyte)low.Slot;

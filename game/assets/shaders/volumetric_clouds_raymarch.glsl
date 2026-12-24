@@ -150,7 +150,7 @@ vec3 bows_of_drops(float cos_theta) {
     vec3 first = (angle - 2.4 * size) / 0.45;
     vec3 second = (angle - 4.4 * size) / 0.65;
     float bow = (angle - 39.0) / 2.6;
-    return 0.26 * exp(-first * first) + 0.10 * exp(-second * second) + 0.05 * exp(-angle * angle / 1.2)
+    return 0.42 * exp(-first * first) + 0.17 * exp(-second * second) + 0.05 * exp(-angle * angle / 1.2)
         + vec3(0.035 * exp(-bow * bow));
 }
 
@@ -327,7 +327,8 @@ void evaluate_high_cirrus(
 
     // Ice crystals throw light forward even more than droplets; the layer is thin, so the light that
     // passes it hardly loses its direction.
-    float phase = VC_PI * (0.75 * min(vc_hg(cos_theta, 0.80), 3.0) + 0.25 * vc_hg(cos_theta, 0.20));
+    // Most of it goes into a narrow peak; at 20 degrees little is left, which is why a halo stands out.
+    float phase = VC_PI * (0.6 * min(vc_hg(cos_theta, 0.93), 2.5) + 0.4 * vc_hg(cos_theta, 0.35));
     float sun_depth = 0.5 * wf.high_depth * cover / max(light_dir.y, 0.1);
     // The veil of cirrostratus has the crystals for a halo: dark inside, a red inner edge at 21.7 degrees.
     float angle = degrees(acos(clamp(cos_theta, -1.0, 1.0)));

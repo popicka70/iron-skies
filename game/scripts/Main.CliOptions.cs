@@ -182,7 +182,11 @@ public partial class Main : Node3D
             else
                 GD.PushError("--screenshot-look requires heading_deg,distance_m");
         }
-        bool fixedCamera = _screenshotPath is not null || HasUserFlag("--frame-dump");
+        bool fixedCamera = _screenshotPath is not null || HasUserFlag("--frame-dump") || OS.HasFeature("movie");
+        if (double.TryParse(ReadUserOption("--weather-show-rate"), NumberStyles.Float, CultureInfo.InvariantCulture, out double showRate))
+        {
+            _weatherShowRate = Math.Clamp(showRate, 1.0, 600.0);
+        }
         if (fixedCamera && ReadUserOption("--screenshot-offset-cam") is { } offCam)
         {
             string[] parts = offCam.Split(',');
