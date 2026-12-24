@@ -764,7 +764,7 @@ def create_materials(texture_dir: str) -> dict[str, bpy.types.Material]:
         "wheel_well_rib": material("wheel_well_rib", (0.145, 0.175, 0.125), roughness=0.56, metallic=0.30, double_sided=True),
         "hydraulic_brass": material("hydraulic_brass", (0.36, 0.21, 0.075), roughness=0.38, metallic=0.78),
         "dark": material("dark", (0.032, 0.034, 0.036), roughness=0.68, metallic=0.20),
-        "rad_core": material("rad_core", (0.042, 0.040, 0.036), roughness=0.72, metallic=0.45),
+        "rad_core": material("rad_core", (0.042, 0.040, 0.036), roughness=0.72, metallic=0.45, double_sided=True),
         "glass": material(
             "glass",
             (0.62, 0.74, 0.74),
@@ -1642,8 +1642,44 @@ def main() -> None:
             mats["prop_blade"],
             pivot=prop_pivot,
             decimate_ratio=0.20,
-            split_angle_deg=38.0,
+            split_angle_deg=180.0,
         )
+        # Strip internal r~=1.53 m cross-section bulkhead cap faces between blade body & yellow tip
+        # (eliminates 3-face non-manifold T-junctions & 31-34 inconsistent-winding tip edges per blade!),
+        # then re-normalize outward winding AFTER decimation.
+        bm_pb = bmesh.new()
+        bm_pb.from_mesh(blade_obj.data)
+        bmesh.ops.remove_doubles(bm_pb, verts=bm_pb.verts, dist=0.0005)
+        bmesh.ops.dissolve_degenerate(bm_pb, dist=0.0002, edges=bm_pb.edges[:])
+        bulk_faces = []
+        for cf in bm_pb.faces:
+            rs = [math.hypot(v.co.x, v.co.z) for v in cf.verts]
+            r_avg = sum(rs) / len(rs)
+            if 1.49 < r_avg < 1.56 and (max(rs) - min(rs)) < 0.012:
+                bulk_faces.append(cf)
+        if bulk_faces:
+            bmesh.ops.delete(bm_pb, geom=bulk_faces, context="FACES")
+        bmesh.ops.recalc_face_normals(bm_pb, faces=bm_pb.faces)
+        # Verify outward signed volume relative to blade centroid
+        ctr_pb = sum((v.co for v in bm_pb.verts), Vector((0.0, 0.0, 0.0))) / max(1, len(bm_pb.verts))
+        vol_pb = 0.0
+        for cf in bm_pb.faces:
+            vs = [v.co - ctr_pb for v in cf.verts]
+            for k in range(1, len(vs) - 1):
+                vol_pb += vs[0].dot(vs[k].cross(vs[k + 1])) / 6.0
+        if vol_pb < 0.0:
+            bmesh.ops.reverse_faces(bm_pb, faces=bm_pb.faces)
+        bm_pb.to_mesh(blade_obj.data)
+        bm_pb.free()
+        blade_obj.data.update()
+        bpy.ops.object.select_all(action="DESELECT")
+        blade_obj.select_set(True)
+        bpy.context.view_layer.objects.active = blade_obj
+        es_pb = blade_obj.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+        es_pb.use_edge_angle = True
+        es_pb.split_angle = math.radians(38.0)
+        es_pb.use_edge_sharp = False
+        bpy.ops.object.modifier_apply(modifier=es_pb.name)
         # Assign yellow warning tips to outer ~11 cm of each Rotol blade (r > 1.525 m).
         blade_obj.data.materials.append(mats["tip_yellow"])
         for poly in blade_obj.data.polygons:
