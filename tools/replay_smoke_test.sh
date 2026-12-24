@@ -50,11 +50,7 @@ if ! grep -q "^Weather:" "$record_log" || [ "$(grep -m1 '^Weather:' "$record_log
   exit 1
 fi
 
-# A flat recording holds the start pose but not the state of the engine, so the replay may end a little off.
-end_of() { grep -m1 '^\[replay\] end position=' "$1" | sed 's/.*position=//; s/ ice=.*//'; }
-if ! paste -d' ' <(end_of "$record_log") <(end_of "$play_log") | awk '
-  NF != 6 { exit 1 }
-  { d = sqrt(($1-$4)^2 + ($2-$5)^2 + ($3-$6)^2); printf "end of the replay is %.1f m from the recording\n", d; exit d > 5 }'; then
+if ! grep -q "^\[replay\] end" "$record_log" || [ "$(grep -m1 '^\[replay\] end' "$record_log")" != "$(grep -m1 '^\[replay\] end' "$play_log")" ]; then
   echo "the replay ends at another place:" >&2
   grep -h '^\[replay\] end' "$record_log" "$play_log" >&2
   exit 1

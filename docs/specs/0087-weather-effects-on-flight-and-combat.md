@@ -76,7 +76,8 @@ in a thunderstorm and ice above the freezing level. Player, AI and flak follow t
   the server, not its own setting. Without cloud and rain nothing is asked, so `calm` stays bit-identical.
 - `IcingModel` holds three thicknesses: clear ice, rime and ice on the propeller. Stall angle, lift, drag and
   thrust follow from them. Skin heating by speed counts.
-- A replay without recorded effects flies without them.
+- A replay without recorded effects flies without them. A new recording and its replay end at the same bits,
+  flat (`replay_smoke_test.sh`) and on the globe (`globe_replay_roundtrip.sh`, broken since the automatic trim).
 
 ## Acceptance and verification
 
@@ -112,8 +113,6 @@ in a thunderstorm and ice above the freezing level. Player, AI and flak follow t
 - The weight of ice is left out (1–2 % of the aircraft). Updraughts below a blue sky do not exist.
 - A client sees the server's icing choice when it joins, not in the server list.
 - The predicted aircraft of a client grows its ice itself; the snapshot does not carry it.
-- A flat replay does not store the state of the engine. It ends about 1 m from the recording after 8 s;
-  a globe replay is exact.
 - The session file stores no aircraft, so there is no ice to save.
 
 ## Changelog
