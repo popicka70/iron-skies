@@ -3,7 +3,7 @@
 - **Date:** 2026-12-13 (extended 2026-12-24)
 - **Status:** Complete (pre-ADR research archive)
 - **Related ADRs:** [ADR-0017](../../adr/0017-airframe-damage-and-ground-contact.md), [ADR-0019](../../adr/0019-weapons-ballistics-and-payloads.md), [ADR-0020](../../adr/0020-inflight-structural-failure-and-damage-model.md), [ADR-0021](../../adr/0021-combat-visuals-tracers-and-audio-sync.md), [ADR-0045](../../adr/0045-realistic-weapon-fire-visualization-and-ballistics.md)
-- **Rollout Spec:** [Spec 0034](../../specs/0034-combat-simulation-and-structural-damage.md) (extended by ADR-0045 specs `0091–0093`)
+- **Rollout Spec:** [Spec 0034](../../specs/0034-combat-simulation-and-structural-damage.md), [Spec 0091](../../specs/0091-fleet-gun-placement-audit-and-alignment.md), [Spec 0092](../../specs/0092-ballistics-ammunition-belts-and-impact-fidelity.md), [Spec 0093](../../specs/0093-daylight-muzzle-flash-and-caliber-tracers.md)
 
 ## Archive Index
 

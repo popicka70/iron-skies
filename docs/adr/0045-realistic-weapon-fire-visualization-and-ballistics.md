@@ -7,7 +7,9 @@
   [ADR-0021](0021-combat-visuals-tracers-and-audio-sync.md),
   [ADR-0038](0038-realistic-friendly-fire-and-advanced-damage.md),
   [weapon fire & ballistics research](../research/combat-and-armament/weapon-fire-visualization-and-ballistics.md),
-  Specs `0091`, `0092`, `0093`
+  [spec 0091](../specs/0091-fleet-gun-placement-audit-and-alignment.md),
+  [spec 0092](../specs/0092-ballistics-ammunition-belts-and-impact-fidelity.md),
+  [spec 0093](../specs/0093-daylight-muzzle-flash-and-caliber-tracers.md)
 
 ## Context
 
