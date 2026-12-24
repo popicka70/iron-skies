@@ -862,6 +862,9 @@ public sealed partial class MultiplayerMain : Node3D
                 _cameraMode == CameraMode.Cockpit,
                 _playerVisual.CanopyOpenFraction);
             UpdateCamera(visualDelta);
+            GraphicsQualityApplier.FitFirstShadowCascade(
+                _sun, _moon, _cameraMode == CameraMode.Cockpit,
+                _camera.GlobalPosition.DistanceTo(_playerVisual.GlobalPosition), _definition.WingSpanM);
             if (_weatherReceived)
             {
                 _weatherVisual?.Update(

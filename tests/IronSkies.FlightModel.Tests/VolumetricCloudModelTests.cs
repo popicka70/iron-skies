@@ -135,7 +135,7 @@ public sealed class VolumetricCloudModelTests
         long shadowBytes = AllocationProbe.MinAllocatedBytes(() =>
         {
             VolumetricCloudShadowParams sp = VolumetricCloudModel.ComputeShadowMapParams(
-                18_742.5, -31_295.25, 16_000.0, -32_000.0, 0.72, 34.0, GraphicsQualityPreset.High, 0.45);
+                18_742.5, -31_295.25, 16_000.0, -32_000.0, 0.72, 34.0, GraphicsQualityPreset.High);
             sink += sp.Strength;
         });
 

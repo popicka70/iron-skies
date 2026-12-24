@@ -63,6 +63,12 @@ internal static class GpuBudgetDiagnostics
     /// <summary><c>--agx</c>: white level, contrast, exposure; zero when not given.</summary>
     internal static Vector3 Agx { get; private set; }
 
+    /// <summary><c>--shadow-splits a:b:c[:bias:normalBias]</c>: ends of the first three cascades in metres.</summary>
+    internal static float[] ShadowSplits { get; private set; } = Array.Empty<float>();
+
+    /// <summary><c>--shadow-bits 16|32</c>.</summary>
+    internal static int ShadowBits { get; private set; }
+
     internal static string[] HideNodes { get; private set; } = Array.Empty<string>();
     internal static string[] HideMaterials { get; private set; } = Array.Empty<string>();
 
@@ -101,6 +107,10 @@ internal static class GpuBudgetDiagnostics
         SsaoQuality = ParseInt(readOption("--ssao-quality"), -1);
         ShadowAtlas = ParseInt(readOption("--shadow-atlas"), 0);
         ShadowDistance = ParseDouble(readOption("--shadow-distance"));
+        ShadowBits = ParseInt(readOption("--shadow-bits"), 0);
+        ShadowSplits = Array.ConvertAll(
+            (readOption("--shadow-splits") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries),
+            s => (float)ParseDouble(s));
         ShadowFilter = ParseShadowFilter(readOption("--shadow-filter"));
         VolFogSize = ParseInt(readOption("--volfog-size"), 0);
         CloudSteps = ParseInt(readOption("--cloud-steps"), 0);
@@ -161,9 +171,10 @@ internal static class GpuBudgetDiagnostics
             return;
         }
 
-        if (ShadowAtlas > 0)
+        if (ShadowAtlas > 0 || ShadowBits > 0)
         {
-            RenderingServer.DirectionalShadowAtlasSetSize(ShadowAtlas, is16Bits: true);
+            RenderingServer.DirectionalShadowAtlasSetSize(
+                ShadowAtlas > 0 ? ShadowAtlas : 4096, is16Bits: ShadowBits != 32);
         }
 
         if (ShadowFilter is { } filter)
@@ -247,6 +258,19 @@ internal static class GpuBudgetDiagnostics
         if (ShadowDistance > 0.0)
         {
             light.DirectionalShadowMaxDistance = (float)ShadowDistance;
+        }
+
+        if (ShadowSplits.Length >= 3)
+        {
+            float far = light.DirectionalShadowMaxDistance;
+            light.DirectionalShadowSplit1 = ShadowSplits[0] / far;
+            light.DirectionalShadowSplit2 = ShadowSplits[1] / far;
+            light.DirectionalShadowSplit3 = ShadowSplits[2] / far;
+            if (ShadowSplits.Length >= 5)
+            {
+                light.ShadowBias = ShadowSplits[3];
+                light.ShadowNormalBias = ShadowSplits[4];
+            }
         }
     }
 

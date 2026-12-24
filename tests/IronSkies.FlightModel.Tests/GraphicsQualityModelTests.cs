@@ -394,4 +394,26 @@ public sealed class GraphicsQualityModelTests
         });
         Assert.Equal(0L, spanAlloc);
     }
+
+    [Theory]
+    [InlineData(true, 1.0, 11.2)]    // Spitfire cockpit
+    [InlineData(false, 9.0, 11.2)]   // chase view
+    [InlineData(true, 3.0, 31.6)]    // B-17 cockpit
+    [InlineData(false, 45.0, 31.6)]  // bomber from behind
+    [InlineData(false, 700.0, 11.2)] // map view
+    public void FirstShadowCascade_HoldsTheAircraftAndStaysInFrontOfTheSecond(bool cockpit, double distanceM, double spanM)
+    {
+        double first = GraphicsQualityModel.FirstShadowCascade(cockpit, distanceM, spanM);
+        if (distanceM < 100.0)
+        {
+            Assert.True(first >= (cockpit ? 0.5 * spanM : distanceM + 0.5 * spanM));
+        }
+
+        foreach (GraphicsQualityPreset preset in Enum.GetValues<GraphicsQualityPreset>())
+        {
+            double far = GraphicsQualityModel.ProfileFor(preset).DirectionalShadowMaxDistance;
+            (double second, double third) = GraphicsQualityModel.ShadowCascades(far);
+            Assert.True(first < second && second < third && third < far, $"{preset}: {first} {second} {third} {far}");
+        }
+    }
 }

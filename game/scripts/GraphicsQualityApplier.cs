@@ -241,9 +241,44 @@ internal static class GraphicsQualityApplier
     {
         sun.ShadowBias = (float)profile.DirectionalShadowSplitBias;
         sun.DirectionalShadowBlendSplits = profile.DirectionalShadowBlendSplits;
-        if (applyShadowDistance)
+        if (!applyShadowDistance)
         {
-            sun.DirectionalShadowMaxDistance = (float)profile.DirectionalShadowMaxDistance;
+            return;
+        }
+
+        sun.DirectionalShadowMaxDistance = (float)profile.DirectionalShadowMaxDistance;
+        double far = profile.DirectionalShadowMaxDistance;
+        (double second, double third) = GraphicsQualityModel.ShadowCascades(far);
+        sun.DirectionalShadowSplit1 = (float)(GraphicsQualityModel.DefaultFirstShadowCascadeM / far);
+        sun.DirectionalShadowSplit2 = (float)(second / far);
+        sun.DirectionalShadowSplit3 = (float)(third / far);
+    }
+
+    /// <summary>Fits the sharpest shadow cascade to the aircraft in view. Call after the camera moved.</summary>
+    internal static void FitFirstShadowCascade(
+        DirectionalLight3D? sun, DirectionalLight3D? moon, bool inCockpit, float cameraDistanceM, double wingSpanM)
+    {
+        double end = GraphicsQualityModel.FirstShadowCascade(inCockpit, cameraDistanceM, wingSpanM);
+        if (GpuBudgetDiagnostics.ShadowSplits.Length > 0)
+        {
+            return;
+        }
+
+        Fit(sun, end);
+        Fit(moon, end);
+
+        static void Fit(DirectionalLight3D? light, double end)
+        {
+            if (light is not { Visible: true })
+            {
+                return;
+            }
+
+            float split = (float)(end / light.DirectionalShadowMaxDistance);
+            if (MathF.Abs(light.DirectionalShadowSplit1 - split) > 1e-6f)
+            {
+                light.DirectionalShadowSplit1 = split;
+            }
         }
     }
 
