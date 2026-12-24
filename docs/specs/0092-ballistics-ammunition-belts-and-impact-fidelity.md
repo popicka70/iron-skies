@@ -1,6 +1,6 @@
 # 0092 — Ballistics, Historical Ammunition Belts, Convergence and Payload-Typed Impacts
 
-**Status:** proposed
+**Status:** done (pending merge)
 **Updated:** 2026-12-24
 **Area:** flight-model, combat, aircraft data, tools
 
@@ -72,7 +72,7 @@ normalized dispersion, and explicit payload-typed impact events (AP / Incendiary
 
 ## Plan
 
-1. [ ] **`ammunition.json` & fleet belt/velocity calibration:**
+1. [x] **`ammunition.json` & fleet belt/velocity calibration:**
    - Update `AmmunitionDefinition.cs`: add `AmmunitionKind.Incendiary` and `"i"`/`"incendiary"` to
      `ParseKind` (`AmmunitionDefinition.cs:193-204`, preventing `InvalidDataException`), verify
      `AmmunitionKind.Incendiary` handling in `BallisticHitResolver.cs` and
@@ -95,7 +95,7 @@ normalized dispersion, and explicit payload-typed impact events (AP / Incendiary
        `yellow_white`, `20mm-mg151-heit-sd` → `green` or `yellow_white` per research §3.2).
    - Update `spitfire-mk2a/aircraft.json` and `hurricane-mk2b/aircraft.json` `.303` `muzzleVelocity`
      from `811` to `745 m/s`.
-2. [ ] **Drag-compensated convergence & dispersion normalization:**
+2. [x] **Drag-compensated convergence & dispersion normalization:**
    - Replace `WeaponSystem.cs:108-119` vacuum convergence drop with a deterministic fixed-step
      drag-compensated harmonization solver executed once at `WeaponSystem` construction (`0 B` in
      `Step`) using sea-level/standard density and the slot's belt mean $k_d$ and $V_0$, so converged
@@ -108,7 +108,7 @@ normalized dispersion, and explicit payload-typed impact events (AP / Incendiary
      `GunnerSystem`, replace `System.Math.Abs` in `WeaponSystem.cs:605,610,615` with
      `DeterministicMath.Abs`, and harmonize Axis/early-RAF `aircraft.json` dispersion values
      (`0.010–0.018 rad` → historical `0.0030–0.0060 rad` by mount/caliber).
-3. [ ] **`GunnerSystem` ballistic parity & replay `ammoCatalogue` parity:**
+3. [x] **`GunnerSystem` ballistic parity & replay `ammoCatalogue` parity:**
    - Add `src/IronSkies.FlightModel/Combat/GunnerSystem.Ballistics.cs`: extend `ProjectileSlot`
      (`GunnerSystem.cs:126-143`, which already carries `Age`, `Kind`, `Incendiary`,
      `ExplosiveMassKg`, and `BlastRadiusM`) with the 5 missing fields: `DragFactorM2PerKg`,
@@ -118,7 +118,7 @@ normalized dispersion, and explicit payload-typed impact events (AP / Incendiary
      account for mean drag flight time so AI gunners remain accurate at `300–800 m`.
    - Pass `ammoCatalogue: AmmoCatalog.Catalogue` in `Main.ResetFlight.cs:206-210` so replay
      simulations match live-flight ballistics bit-for-bit.
-4. [ ] **Explicit payload-typed `ProjectileImpactEvent`:**
+4. [x] **Explicit payload-typed `ProjectileImpactEvent`:**
    - Extend `ProjectileImpactEvent` (`WeaponSystem.cs:753`) with `AmmunitionKind RoundKind`,
      `bool Incendiary`, `double ExplosiveMassKg`, and `double BlastRadiusM` (keeping it a `readonly
      struct`, `0 B` alloc).
@@ -127,7 +127,7 @@ normalized dispersion, and explicit payload-typed impact events (AP / Incendiary
      explosive: false`), setting `Explosive = explosiveMassKg > 0.0` (so `20 mm AP-T` & `30 mm APCR`
      have `Explosive == false`, while `13/15 mm HEI-T` have `Explosive == true` and `I`/`API` have
      `Incendiary == true`).
-5. [ ] **Deterministic ballistics tests & golden verification:**
+5. [x] **Deterministic ballistics tests & golden verification:**
    - Add xUnit test suite `tests/IronSkies.FlightModel.Tests/WeaponBallisticsDivergenceTests.cs`
      verifying:
      - Static SL and `3,000 m / 150 m/s` air-to-air drop & remaining velocity at `300 / 500 / 800 m`
@@ -177,10 +177,10 @@ python3 tools/check_licenses.py
 
 ## Remaining Work
 
-1. Execute Steps 1–5 on feature branch `feature/0092-ballistics-belts-impacts` (after Spec 0091).
-2. Update `docs/wiki/flight-and-landing-physics.md`, `docs/wiki/pitfalls-and-gotchas.md`, and
-   `docs/architecture/combat.md` on merge.
+1. Rebase and merge `feature/0092-ballistics-belts-impacts` into `main` after Spec `0091` verification/merge (then hand off payload-typed `ProjectileImpactEvent` and `GunnerSystem` tracer/impact ring buffer to Spec `0093`).
+2. Update `docs/architecture/combat.md` on merge if needed.
 
 ## Changelog
 
 - 2026-12-24 — proposed — Initial spec created from code/historical audits and ADR-0045 Pillar C.
+- 2026-12-24 — done (pending merge) — Implemented Steps 1–5 on `feature/0092-ballistics-belts-impacts`: calibrated `ammunition.json` (`35` cartridges, `14` belts; `AmmunitionKind.Incendiary`; `RedHeadlight`/`DimRed`; `.303` `745 m/s`; `MK 108` `k_d = 0.00150`), added fixed-step drag-compensated convergence solver and normalized fleet `convergenceDistanceM`/`dispersion` (`±1 σ`) across all `23` armed aircraft, added `GunnerSystem.Ballistics.cs` (ISA quadratic drag + wind + drag-aware `ComputeLead` + *Zerleger* `Airburst` + payload-typed impact ring buffer + replay `ammoCatalogue`), extended `ProjectileImpactEvent` with payload fields, added `WeaponBallisticsDivergenceTests` (`13` tests), and re-pinned `--gunner-test` golden (`1283/4 -> 1355/4`, same `4` hits, `playerHealth=0.0`, `deterministic`).
