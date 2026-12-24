@@ -1,6 +1,6 @@
 # 0091 — Fleet Gun & Turret Placement Audit, Kinematics Alignment and CI Gate
 
-**Status:** proposed
+**Status:** done (pending merge)
 **Updated:** 2026-12-24
 **Area:** aircraft data, combat, rendering, tools
 
@@ -81,7 +81,7 @@ Per the forensic 33-aircraft audit in
 
 ## Plan
 
-1. [ ] **Schema & C# muzzle/turret foundation (no behavior drift yet):**
+1. [x] **Schema & C# muzzle/turret foundation (no behavior drift yet):**
    - Raise `SpitfireCombatFx.MaxMuzzleNodes` from `8` to `16` (extracting fixed-gun muzzle setup into
      a partial file `game/scripts/SpitfireCombatFx.Muzzles.cs` so `SpitfireCombatFx.cs` shrinks).
    - Extend `GunnerDefinition` (`gunners.json`) with optional `barrelLengthM`,
@@ -92,7 +92,7 @@ Per the forensic 33-aircraft audit in
      upRef))`) in `GunnerSystem` (`GunnerSystem.Muzzles.cs` partial) so every turret projectile and
      `GunnerVisual` flash spawns at `pivot + curDirBody * barrelLengthM + right * lateralOffset`,
      and track `BallTurretLift` vertical offset in `GunnerVisual`.
-2. [ ] **Fighter fixed-gun alignment (16 aircraft, `aircraft.json`) & Spitfire override retirement:**
+2. [x] **Fighter fixed-gun alignment (16 aircraft, `aircraft.json`) & Spitfire override retirement:**
    - Update all defective single- and twin-engine fixed-gun `aircraft.json` muzzle coordinates to the
      measured `*_lod0.glb` coordinates in [`weapon-fire-visualization-and-ballistics.md`](../research/combat-and-armament/weapon-fire-visualization-and-ballistics.md)
      §1.3: `bf109-f2`, `bf109-g6`, `bf109-k4`, `bf110-g4` (swap upper `MK 108` / lower `MG 151/20`),
@@ -108,7 +108,7 @@ Per the forensic 33-aircraft audit in
      ejection-chute constants from `SpitfireCombatFxModel.cs` (keeping its wingtip, radiator,
      engine, and contrail anchors intact) and delete the dead `ComputeMuzzleBlendWeight` branch from
      `CombatVisual.cs`.
-3. [ ] **Bomber turret placement, barrel metadata & firing-arc fixes (11 `gunners.json` files):**
+3. [x] **Bomber turret placement, barrel metadata & firing-arc fixes (11 `gunners.json` files):**
    - Correct pivots, `barrelLengthM`, and `barrelLateralOffsetsM[]` across all defective and minor
      bombers from §1.3: `b17g` (all 9 mounts + staggered waists + **fix `radio` arc `[-60, 60]` →
      `[120, 240]`, `el=[0, 60]`**), `b24j` (all 6 mounts + staggered waists + `BallTurretLift`),
@@ -120,7 +120,7 @@ Per the forensic 33-aircraft audit in
      tail `±0.18/±0.30`), `wellington-bx` (nose Z down `0.55 m`).
    - Add `a20g/gunners.json` for its already-modeled dorsal twin-`.50` Martin 250CE & ventral `.50`
      tunnel gun (or explicitly gate and track in remaining work if deferred to Spec 0011).
-4. [ ] **Propeller-arc clearance on `p51d-25` and `spitfire-mk14`:**
+4. [x] **Propeller-arc clearance on `p51d-25` and `spitfire-mk14`:**
    - Update `p51d-25` (`tools/blender/build_p51d.py` + `p51d-25/aircraft.json`) to shift the 6× `.50`
      wing ports outboard of `R_prop = 1.70 m` (`|Y| ≈ 1.88, 2.12, 2.35 m`) and fix the Z-flip
      (`Z ≈ +0.52..+0.60`), and update `spitfire-mk14` (`tools/blender/build_spitfire_mk14.py` +
@@ -130,7 +130,7 @@ Per the forensic 33-aircraft audit in
    - *(Fallback rule if Blender rebuild is split into a follow-up art commit: align `aircraft.json`
      to current GLB tips first with an explicit allowlist entry in `check_gun_placement.py` citing
      this step, then remove the allowlist entry once the GLBs are rebuilt.)*
-5. [ ] **Automated CI placement validator (`tools/check_gun_placement.py`) & xUnit tests:**
+5. [x] **Automated CI placement validator (`tools/check_gun_placement.py`) & xUnit tests:**
    - Implement `tools/check_gun_placement.py` parsing all 33 `aircraft.json`, `gunners.json`, and
      `*_lod0.glb` meshes to verify: (a) every fixed muzzle sits within the aircraft/wing bounding
      envelope (`<= 0.12 m` of surface/barrel cluster), (b) no Body `Z` sign inversion on low-wing
@@ -178,10 +178,19 @@ python3 tools/check_licenses.py
 
 ## Remaining Work
 
-1. Execute Steps 1–5 on feature branch `feature/0091-fleet-gun-placement`.
-2. Update `docs/wiki/aircraft-pipeline.md`, `docs/wiki/flight-and-landing-physics.md`, and
-   `docs/wiki/pitfalls-and-gotchas.md` (verified via `tools/wiki_for_paths.py`) on merge.
+1. Optional art polish tracked under [Spec 0011](0011-aircraft-roster.md): re-bake `p51d-25` wing
+   cordite soot streaks in `tools/blender/build_p51d_skin.py` (`(1.25, 1.70, 2.15)` → `(1.88, 2.12,
+   2.35)`), and add optional 3D barrels/bores on the 4 legacy models (`bf109-f2`, `wellington-bx`,
+   `hurricane-mk2b`, `spitfire-mk2a`).
 
 ## Changelog
 
+- 2026-12-24 — done (pending merge) — Completed Steps 1–5: raised `SpitfireCombatFx.MaxMuzzleNodes`
+  to 16 (`SpitfireCombatFx.Muzzles.cs`), added turret-local perpendicular multi-barrel kinematics
+  (`GunnerSystem.Muzzles.cs`) and `BallTurretLift` tracking (`GunnerVisual.cs`), aligned fixed guns
+  across 21 aircraft and retired `SpitfireCombatFxModel` gun-port overrides, aligned all 11 bomber
+  `gunners.json` files (fixing `b17g` radio aft arc `[120, 240]`, `he111-h16`/`ju88-a4` aft arcs &
+  twin barrels) and added `a20g/gunners.json`, shifted `p51d-25` and `spitfire-mk14` wing gun ports
+  outboard of their propeller discs in Blender/LOD0-2, and wired `tools/check_gun_placement.py` into
+  `tools/run_gates.sh` (`python` tier) with `GunPlacementAndMuzzleTests`.
 - 2026-12-24 — proposed — Initial spec created from 33-aircraft forensic audit and ADR-0045 Pillar A.

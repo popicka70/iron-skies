@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-21
+updated: 2026-12-24
 covers:
   - "art/aircraft/**"
   - "tools/blueprint_score.py"
@@ -49,6 +49,7 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
   - **Tracked vs untracked `.uid` cleanup after `godot --import`:** Revert `game/default_bus_layout.tres` and remove **only** untracked `*.uid` files (`git status --porcelain | awk '/^\?\? .*\.uid$/{print $2}' | xargs -r rm -f`); some `.uid` files under `game/scripts/` and `game/assets/shaders/` are tracked.
   - **Equilibrium & static-part checks:** Include `cdRadiator` when matching drag polar equilibrium tests, and inspect gallery snapshots to confirm static radial engine cylinders are not swept into spinning `PropBlades*` and static bomb-bay door panels are stripped where `BombBayVisual` animates doors.
   - **New `aero.csv.import` must use `importer="keep"`:** Fresh `godot --import` defaults `aero.csv` to `importer="csv_translation"`, which breaks raw reads in exported builds and fails `test_export_presets.py`. Copy the 7-line `importer="keep"` stub from `p47b/aero.csv.import`.
+- **Single-source fleet gun & turret placement (`tools/check_gun_placement.py`, ADR-0045 / Spec 0091):** Author all fixed muzzles (`muzzle`, optional `visualMuzzles`, `chute`, `synchronized`) in `aircraft.json` and defensive mounts (`pivot`, `barrelLengthM`, `barrelLateralOffsetsM`, `retractNode`) in `gunners.json` directly from measured `*_lod0.glb` geometry (`body = (-g.Z, g.X, -g.Y)`, `+Z` DOWN); never add hardcoded C# muzzle tables, keep unsynchronized wing guns outboard of `R_prop + 0.05 m`, and run `python3 tools/check_gun_placement.py` (wired into `run_gates.sh` `python` tier). When shifting `ExteriorHardware` gun ports on already-baked aircraft (`p51d-25`, `spitfire-mk14`), use `--shift-gun-ports-from-blend` to preserve shipped 4K UV atlases before rebuilding LOD1/LOD2.
 
 ## Key Entry Points
 

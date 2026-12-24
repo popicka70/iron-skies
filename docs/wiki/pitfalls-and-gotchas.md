@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-24
 covers:
   - "tools/**"
   - "game/scripts/**"
@@ -89,6 +89,7 @@ Hard-won debugging lessons so agents never repeat the same mistakes. Delete a bu
 - **Load-time Tier-0 promotion & `MultiMesh` double-darkening (`WorldTrafficDirector.cs`, `Main.LivingWorld.cs`, `GroundVehicleRenderer.cs`):** `WorldTrafficDirector.Tick(tick, dt, players)` returns early when `dt <= 0.0`, so calling `Tick(..., 0.0, ...)` during spawn handoff promotes `0` Tier-0 actors and defers initial promotion into live play; always call `EvaluateTiersNow(tick, players)` before initial `SyncLivingWorld*Bubble(..., force: true)`. On instanced vehicle `MultiMesh` materials with `VertexColorUseAsAlbedo = true` and `MultiMesh.UseColors = true`, keep `StandardMaterial3D.AlbedoColor = Colors.White` so Godot does not multiply a dark base albedo by a dark `InstanceColor` into near-black specks from altitude.
 - **Continental `CarvedTerrain` / `WaterwayData` LRU thrash & `MountainPatchManager` unwrapping (`WaterMaskLoader.cs`, `StructureStreamer.ImmediatePrewarm.cs`, `RiverNetwork.cs`, `Main.LivingWorld.Air.cs`):** Sampling `CarvedTerrain.HeightAt` across millions of continental cells/vertices evicts the 64-tile `WaterwayData` LRU on every row (`20–26 s` startup stall); always unwrap **both** `CarvedTerrain` and `MountainPatchManager` in a loop to reach `GeodeticTerrain` (`Mid`/`Coarse`, `includeInset30: false`) for sea-discard masks, L2 blocks, rivers, and macro air seeding.
 - **`LandmarkDefinition.Ring` is absolute theatre-local metres & `StructureStreamer` `_zeroBytes` pre-alloc (`StructureObstacleField.Landmarks.cs`, `StructureStreamer.CommitAndPools.cs`):** `LandmarkDefinition.Ring` coordinates are already absolute (adding `CentreEast/CentreNorth` doubles far-from-origin coordinates and explodes spatial grids into `100M+` entries / `15 s`), and any immediate-spawn mesh upload fast path bypassing `QueueMeshUploads` must pre-allocate `_zeroBytes`/`_zeroVertexBytes`/`_zeroAttributeBytes` + slice pool buffers in `InitSurfaceLayout()` before `CompactHeapForFlight()`, or the first streamed cell in flight triggers a `1.92 MiB` LOH allocation failing `--only alloc`.
+- **Fixed-gun muzzle capacity & turret-local barrel axes (`SpitfireCombatFx.Muzzles.cs`, `GunnerSystem.Muzzles.cs`, `GunnerVisual.cs`, Spec 0091):** Keep `SpitfireCombatFx.MaxMuzzleNodes >= 16` (12-gun `hurricane-mk2b` silently drops slots `>= 8` at cap `8`), compute multi-barrel turret offsets perpendicular to `curDirBody` (`ComputeBarrelMuzzleBody`) with `barrelLengthM` tip projection rather than fixed Body `+Y`, and track `retractNode` (`BallTurretLift`) vertical offset in `GunnerVisual` via `retractNode.Position.Y - (float)(-pivot.Z)`.
 
 ## Key Entry Points
 

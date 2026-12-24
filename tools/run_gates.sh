@@ -494,9 +494,9 @@ gate_unittest() {  # dotnet test (C# unit tests, Release)
   fi
 }
 
-gate_python() {  # parallel python unit tests
+gate_python() {  # parallel python unit tests + fleet gun placement gate (Spec 0091)
   local log="$1" rc=0 key
-  run_timed "$log" 600 python3 tools/run_python_tests.py || rc=$?
+  run_timed "$log" 600 bash -c 'python3 tools/run_python_tests.py && python3 tools/check_gun_placement.py' || rc=$?
   key="$(last_match "$log" 'Ran [0-9]+ tests')"
   if [ "$rc" -eq 0 ]; then
     finish PASS "${key:-ok}"
@@ -592,8 +592,9 @@ gate_gunner() {
   run_timed "$log" 1200 godot --headless --path game scenes/Main.tscn \
     -- --gunner-test || rc=$?
   key="$(last_match "$log" 'rounds=[0-9]+ hits=[0-9]+')"
-  # Golden updated from 1417/27 for Spec 0071 (real OBB airframe hitboxes + bomber-box friendly-fire hold-fire + .50 M2 belt wiring).
-  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=1283 hits=4([^0-9]|$)' "$log" \
+  # Golden updated from 1283/4 for Spec 0091 (aligned B-17G turret pivots, barrel-tip spawns,
+  # and fixed radio mount aft-only arc [120, 240] instead of firing forward through the cockpit).
+  if [ "$rc" -eq 0 ] && grep -Eq 'rounds=1230 hits=1([^0-9]|$)' "$log" \
     && grep -q 'deterministic' "$log"; then
     finish PASS "${key:-ok} deterministic"
   else
