@@ -797,6 +797,7 @@ public sealed partial class TerrainWorld : Node3D
         SetTerrainParameter("map_rect", MapRect());
         ApplyRockOriginWrap(_material);
         ApplyCoastalCliffUniforms(force: true);
+        ApplyFieldGaps();
         ApplyGroundDetailOriginWrap(_material);
         ApplyGroundDetailOriginWrap(_lowlandMaterial);
         GroundMaskCache.SetRenderOrigin(origin);

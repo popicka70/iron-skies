@@ -19,6 +19,7 @@ public sealed partial class TerrainWorld : Node3D
         _focus = focus;
         ApplyTerrainFocus();
         ApplyCoastalCliffUniforms();
+        ApplyFieldGaps();
         _geodeticImagery?.SetFocus(focus.X, -focus.Z, immediatePatches);
         if (!immediatePatches)
         {
@@ -290,6 +291,7 @@ public sealed partial class TerrainWorld : Node3D
             return;
         }
 
+        GroundMaskCache.Plans.Tick();
         if (delta > HitchThresholdSeconds)
         {
             _hitchCount++;
