@@ -90,46 +90,6 @@ public sealed partial class StructureStreamer : Node3D
         }
     }
 
-    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
-    {
-        if (!force && _hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.IsEffectivelyEqual(in binding))
-        {
-            return;
-        }
-
-        _volumetricCloudShadow = binding;
-        _hasAppliedVolumetricCloudShadow = true;
-        foreach (PaletteSet palette in _palettes.Values)
-        {
-            binding.ApplyTo(palette.InstancedMaterial);
-            binding.ApplyTo(palette.InstancedMaterialOpaque);
-            binding.ApplyTo(palette.DamagedInstancedMaterial);
-            binding.ApplyTo(palette.FurnitureMaterial);
-            binding.ApplyTo(palette.BakedMaterial);
-            binding.ApplyTo(palette.BakedMaterialOpaque);
-            binding.ApplyTo(palette.BlockMaterialOpaque);
-            binding.ApplyTo(palette.BakedDoubleSidedMaterial);
-        }
-
-        binding.ApplyTo(_networkMaterial);
-        binding.ApplyTo(_networkBridgeOpaqueMaterial);
-        binding.ApplyTo(_networkRoadMaterial);
-        binding.ApplyTo(_networkRoadOpaqueMaterial);
-
-        foreach (Resident resident in _resident.Values)
-        {
-            if (resident.BlockBatches is not { } blockBatches)
-            {
-                continue;
-            }
-
-            for (int i = 0; i < blockBatches.Count; i++)
-            {
-                binding.ApplyTo(blockBatches[i].DamagedMaterial);
-            }
-        }
-    }
-
     private static readonly StringName ParamStructWetness = new("weather_wetness");
     private static readonly StringName ParamStructPuddles = new("weather_puddles");
     private static readonly StringName ParamStructSnow = new("weather_snow");

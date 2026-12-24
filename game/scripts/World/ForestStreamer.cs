@@ -419,20 +419,6 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
         UpdateShadowCasting();
     }
 
-    private VolumetricCloudShadowBinding _volumetricCloudShadow;
-    private bool _hasAppliedVolumetricCloudShadow;
-
-    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
-    {
-        if (!force && _hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.IsEffectivelyEqual(in binding))
-        {
-            return;
-        }
-
-        _volumetricCloudShadow = binding;
-        _hasAppliedVolumetricCloudShadow = true;
-        _assets?.SetVolumetricCloudShadowMap(in binding);
-    }
 
     public void SetShadowsEnabled(bool enabled)
     {
@@ -770,10 +756,6 @@ public sealed partial class ForestStreamer : Node3D, IForestCanopyQuery
             _assets.SetLodRanges(
                 (float)_lodRanges.NearFadeStart, (float)_lodRanges.NearFadeEnd,
                 (float)_lodRanges.MidHandoverStart, (float)_lodRanges.MidHandoverEnd);
-            if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
-            {
-                _assets.SetVolumetricCloudShadowMap(in _volumetricCloudShadow);
-            }
             _assets.UpdateWindTime((float)_windTime);
             ApplySeasonToCanopy();
             ApplyLightingToCanopy();

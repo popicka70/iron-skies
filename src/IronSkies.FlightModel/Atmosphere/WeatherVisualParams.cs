@@ -259,6 +259,16 @@ public readonly record struct WeatherVisualParams(
         sizeScale = 1.0 + 1.10 * stormDark;
     }
 
+    /// <summary>
+    /// Mean share of the direct sun that reaches the ground through all cloud layers. Low cloud blocks
+    /// nearly everything, ice cloud lets most of it pass. <see cref="SunDimmingFactor"/> is larger,
+    /// because effects that use it have no light of their own from the sky.
+    /// </summary>
+    public static double DirectSunShare(in WeatherSample sample) =>
+        (1.0 - 0.97 * sample.LowCloud.Coverage)
+        * (1.0 - 0.88 * sample.MidCloud.Coverage)
+        * (1.0 - 0.30 * sample.HighCloud.Coverage);
+
     public static double SmoothStep(double edge0, double edge1, double x)
     {
         if (edge1 <= edge0)

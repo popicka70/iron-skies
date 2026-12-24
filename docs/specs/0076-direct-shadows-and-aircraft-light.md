@@ -1,7 +1,7 @@
 # 0076 — Shadows that block only sunlight, and light on the aircraft
 
-**Status:** proposed
-**Updated:** 2026-12-23
+**Status:** implemented, owner vote open
+**Updated:** 2026-12-24
 **Area:** rendering, aircraft
 
 > **Related:** [ADR-0040](../adr/0040-photoreal-rendering-architecture.md) step P1,
@@ -13,7 +13,7 @@
 A cloud shadow looks like missing sun, not like a dark stain. The aircraft and cockpit get sharp own
 shadows and reflect the sky and ground around them.
 
-## Current state
+## Current state before this spec
 
 - World shaders multiply `ALBEDO` by a fixed blue-grey tint inside a cloud shadow (terrain, airfield,
   river, structures, trees, networks, clutter). Skylight is darkened too.
@@ -31,29 +31,33 @@ shadows and reflect the sky and ground around them.
 
 ## Design
 
-- **Shader include `direct_sun.gdshaderinc`:** one function returns how much sunlight reaches a point.
-  Two candidates: a custom `light()` function, or correcting `ALBEDO` by
-  `(sun × (1 − shadow) + sky) / (sun + sky)` with the real light values. The second is cheap and exact
-  for matt surfaces, but too dark where a building already blocks the sun.
-- **Aircraft shadow map:** a tight box around the player's aircraft with its own depth map, about 1 to
-  2 cm per pixel, used by exterior and cockpit. Distant aircraft keep the normal cascades.
-- **Reflection cube:** 128² per face, one face per frame. Upper half from the sky table and clouds,
-  lower half from average ground colour below. It does not render the scene again.
+- **Clouds block only the sun.** `CloudSunlight` publishes one cloud shadow map and two numbers as global
+  shader uniforms. The light node carries the sun **at the camera**, behind the clouds above it. That is
+  right for aircraft, cockpit, vehicles and everything with an ordinary material. World shaders replace
+  that share by the one of their own position.
+- **`direct_sun.gdshaderinc`** contains `light()`: Godot's own shading (Burley or Lambert, Schlick-GGX)
+  with this one factor. A clear day looks the same as with the built-in shading (mean difference 0.1 to
+  0.2 of 255). Chosen over a correction of `ALBEDO`, because the correction is too dark where a building
+  already blocks the sun, and because `light()` costs nothing measurable.
+- **Aircraft shadow without a second light:** the first shadow cascade ends just behind the aircraft in
+  view (`GraphicsQualityModel.FirstShadowCascade`, 12 to 120 m), so a texel is 2 to 5 cm. The stripes
+  of the ADR-0040 experiment came from a bias that was four times too small, not from the cascade.
+- **Reflections:** the sky cube map of spec 0075 already has the calculated sky above and the average
+  ground below, so a second cube is not needed. Clouds are in it only as an average; single clouds
+  come with spec 0084.
 
 ## Plan
 
-1. [ ] **Prototype** both sunlight candidates on terrain and structures. Measure GPU time and compare
-   with a reference where the sun is really switched off. Record the choice here.
-2. [ ] Add the include to every shader that reads `cloud_shadow_map.gdshaderinc`; remove the tints and
-   the separate specular factors.
-3. [ ] **Prototype** the aircraft shadow map: a second directional light limited to aircraft layers, or
-   an own depth pass. Check that terrain and buildings still shade the aircraft.
-4. [ ] Ship the chosen aircraft shadow map with bias tests on wing, canopy frame and cockpit panel.
-5. [ ] Aircraft and cockpit read the cloud shadow at their own height. The global sun no longer changes
-   with the aircraft position.
-6. [ ] Reflection cube and its use in exterior, canopy glass, gunsight glass and cockpit metal.
-7. [ ] Contact shadow under parked aircraft; remove the old blob where the new shadow covers it.
-8. [ ] Set the world cascade splits again, now without the aircraft as a constraint.
+1. [x] Prototype of both sunlight candidates; `light()` chosen.
+2. [x] The include is in every world shader; tints, own specular factors and the old procedural cloud
+   shadow are gone, and so are 350 lines that copied the map to each material.
+3. [x] Prototype of the aircraft shadow: no second light, no own depth pass.
+4. [x] Bias checked on wing, canopy frame and panel of nine aircraft.
+5. [x] Aircraft and cockpit get the clouds at their own height. The ground no longer changes with the
+   position of the aircraft.
+6. [x] Reflections: existing cube map, see Design.
+7. [x] The spots under parked aircraft now stand only for blocked sky light (60 % of their strength).
+8. [x] World cascades: 400 m, 2,000 m and the distance of the preset.
 
 ## Acceptance and verification
 
@@ -65,17 +69,39 @@ shadows and reflect the sky and ground around them.
 - 360° slow roll at low sun: no crawling or striped shadow in the frame dump.
 - `tools/pacing_bench.sh` within the limits of spec 0038; full `tools/run_gates.sh`.
 
+## Results (2026-12-24)
+
+GPU time over London at 3608×2030, cockpit sideways, median:
+
+| Scene | Before | After |
+| --- | --- | --- |
+| Clear, `High` | 6.95 ms | 6.87 ms |
+| Clear, `Ultra` | 14.47 ms | 14.26 ms |
+| Storm, `High` | 7.95 ms | 7.83 ms |
+| Storm, `Ultra` | 16.31 ms | 16.06 ms |
+
+99th percentile of frame time: 11.5 ms (`High`) and 19.5 ms (`Ultra`) in clear weather.
+
+
+- **Contrast:** real shadows next to sunlit ground showed that contrast 1.70 (spec 0075) makes them
+  almost black. It is now 1.55. Calculated light in the shadow of the clear 42° sun is 1 to 7.4.
+- **Overcast:** the mean direct sun now follows cloud cover (`WeatherVisualParams.DirectSunShare`) and
+  reaches zero under a closed sheet. Before, 28 % always remained.
+- Not done: the test scene with two planes and the 5 % limit, and the 360° roll dump. The cockpit
+  geometry check was not needed, because no model changed.
+
 ## Risks and decisions
 
-- A custom `light()` function replaces Godot's built-in shading and may be slower. That is why step 1
-  decides by measurement.
-- A second directional light may take shadow atlas space from the world. Step 3 must measure this.
+- Panels in the shade of the canopy are darker than before. If the owner finds them hard to read, raise
+  the cockpit's own light, not the exposure.
 - SDFGI and screen-space reflections stay off (reasons in ADR-0040).
 
 ## Remaining work
 
-Everything; not started.
+- Owner's blind vote, together with spec 0075.
+- Roll at low sun and the two-plane test (above).
 
 ## Changelog
 
+- 2026-12-24 — Implemented.
 - 2026-12-23 — Proposed.

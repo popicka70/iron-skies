@@ -12,6 +12,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 
 uniform float wind_fill = 0.0;        // 0.0 = calm limp hang, 1.0 = taut horizontal (>= 10-12 m/s)
 uniform float wind_speed_ms = 0.0;    // live wind speed at mast height (6.55 m AGL)
@@ -114,4 +115,5 @@ void fragment() {
         BACKLIGHT = col * 0.36;
     }
     FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

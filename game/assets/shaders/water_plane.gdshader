@@ -67,14 +67,8 @@ uniform float storm_darkening = 0.0;
 uniform float lightning_water_flash = 0.0;
 uniform float rain_ripple_time = 0.0;
 
-#include "cloud_shadow_map.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 #include "volumetric_cloud_overlay.gdshaderinc"
-// Dynamic sun-projected cumulus cloud shadows (legacy fallback when
-// cloud_shadow_map_enabled < 0.5; 0.0 = strictly off / zero ALU).
-uniform float cloud_shadow_strength = 0.0;
-uniform float cloud_shadow_coverage = 0.0;
-uniform float cloud_shadow_softness = 0.14;
-uniform vec2 cloud_shadow_offset = vec2(0.0);
 
 varying vec3 world_pos;
 varying vec2 source_pos;
@@ -83,42 +77,6 @@ float sea_hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
     return fract((p3.x + p3.y) * p3.z);
-}
-
-float cloud_shadow_noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec2 i0 = mod(i, 128.0);
-    vec2 i1 = mod(i + vec2(1.0, 0.0), 128.0);
-    vec2 i2 = mod(i + vec2(0.0, 1.0), 128.0);
-    vec2 i3 = mod(i + vec2(1.0, 1.0), 128.0);
-    return mix(
-        mix(sea_hash12(i0), sea_hash12(i1), u.x),
-        mix(sea_hash12(i2), sea_hash12(i3), u.x),
-        u.y);
-}
-
-float sample_cloud_shadow(vec2 p_source, float cam_dist) {
-    float dist_fade = 1.0 - smoothstep(28000.0, 74000.0, cam_dist);
-    if (dist_fade <= 0.001) {
-        return 0.0;
-    }
-    // Matches terrain_common.gdshaderinc and CloudShadowModel.WrapPeriodMeters exactly so
-    // cloud shadows align seamlessly across coastlines on land and open sea.
-    vec2 u = (p_source + cloud_shadow_offset) * (1.0 / 6400.0);
-    vec2 warp = vec2(
-        cloud_shadow_noise(u + vec2(13.7, 29.3)),
-        cloud_shadow_noise(u + vec2(57.1, 11.9))
-    ) - vec2(0.5);
-    vec2 p1 = vec2(u.x - 2.0 * u.y, 2.0 * u.x + u.y) + warp * 0.85;
-    vec2 p2 = vec2(3.0 * u.x + 4.0 * u.y, -4.0 * u.x + 3.0 * u.y) + warp * 1.45;
-    float n1 = cloud_shadow_noise(p1);
-    float n2 = cloud_shadow_noise(p2 + vec2(31.4, 17.8));
-    float fbm = n1 * 0.68 + n2 * 0.32;
-    float thresh = mix(0.70, 0.28, clamp(cloud_shadow_coverage, 0.0, 1.0));
-    float half_w = max(cloud_shadow_softness, 0.08);
-    return smoothstep(thresh - half_w, thresh + half_w, fbm) * dist_fade;
 }
 
 float sea_noise(vec2 p) {
@@ -520,19 +478,10 @@ void fragment() {
             * (1.0 - foam * 0.72);
     }
 
-    float cs_w = 0.0;
-    if (cloud_shadow_map_enabled > 0.5) {
-        cs_w = sample_volumetric_cloud_shadow(world_pos);
-    } else if (cloud_shadow_strength > 0.001) {
-        cs_w = sample_cloud_shadow(source_pos, camera_distance) * cloud_shadow_strength;
-    }
-    if (cs_w > 0.001) {
-        body *= mix(vec3(1.0), vec3(0.44, 0.52, 0.64), cs_w);
-        float refl_shadow = cs_w * (1.0 - fresnel * 0.55);
-        reflection *= mix(vec3(1.0), vec3(0.72, 0.78, 0.85), refl_shadow);
-        glint_colour *= 1.0 - cs_w * 0.88;
-        foam_scatter *= 1.0 - cs_w * 0.52;
-    }
+    // Glint and foam get the average sun below the clouds from the weather code; use the sun here.
+    float here = cloud_sun_share(world_pos) * cloud_sun_light.z;
+    glint_colour *= here;
+    foam_scatter *= mix(1.0, here, 0.6);
 
     // Wind chop breaks up the horizon a little; a flat plane at range reads
     // like painted paper, so keep some normal variation at distance too.
@@ -540,6 +489,7 @@ void fragment() {
     ROUGHNESS = mix(0.9, 0.98, foam);
     METALLIC = 0.0;
     SPECULAR = 0.0;
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
     EMISSION = reflection + glint_colour + moon_glint_colour + foam_scatter + storm_fx_emission;
 
     float shore = smoothstep(0.02, shore_fade_depth, water_depth);

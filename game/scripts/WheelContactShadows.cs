@@ -87,6 +87,12 @@ public sealed partial class WheelContactShadows : Node3D
         HideAll();
     }
 
+    /// <summary>
+    /// The sun's shadow is real since spec 0076; these spots only stand for sky light that the tyres and the
+    /// fuselage block, so they are weaker than when they replaced the shadow.
+    /// </summary>
+    private const float SkyShare = 0.60f;
+
     /// <summary>Updates decals against a flat ground plane (e.g. Gallery apron).</summary>
     public void UpdateFlatGround(Transform3D aircraftGlobal, double groundElevationY, double gearPosition)
     {
@@ -121,7 +127,7 @@ public sealed partial class WheelContactShadows : Node3D
             slot.Decal.GlobalTransform = new Transform3D(
                 groundBasis, new Vector3(wheelWorld.X, (float)groundElevationY, wheelWorld.Z));
             slot.Decal.Size = new Vector3(sample.WidthMeters, slot.Footprint.BoxHeightMeters, sample.LengthMeters);
-            slot.Decal.Modulate = new Color(1.0f, 1.0f, 1.0f, sample.Opacity);
+            slot.Decal.Modulate = new Color(1.0f, 1.0f, 1.0f, sample.Opacity * SkyShare);
             slot.Decal.Visible = true;
             anyVisible = true;
         }
@@ -137,7 +143,7 @@ public sealed partial class WheelContactShadows : Node3D
                 _bellyDecal.GlobalTransform = new Transform3D(
                     groundBasis, new Vector3(bellyWorld.X, (float)groundElevationY, bellyWorld.Z));
                 _bellyDecal.Size = new Vector3(belly.WidthMeters, 0.34f, belly.LengthMeters);
-                _bellyDecal.Modulate = new Color(1.0f, 1.0f, 1.0f, belly.Opacity);
+                _bellyDecal.Modulate = new Color(1.0f, 1.0f, 1.0f, belly.Opacity * SkyShare);
                 _bellyDecal.Visible = true;
                 anyVisible = true;
             }
@@ -201,7 +207,7 @@ public sealed partial class WheelContactShadows : Node3D
             Vector3 groundPos = SimBridge.ToGodot(new Vec3(wheelEnu.X, wheelEnu.Y, groundH), origin);
             slot.Decal.GlobalTransform = new Transform3D(groundBasis, groundPos);
             slot.Decal.Size = new Vector3(sample.WidthMeters, slot.Footprint.BoxHeightMeters, sample.LengthMeters);
-            slot.Decal.Modulate = new Color(1.0f, 1.0f, 1.0f, sample.Opacity);
+            slot.Decal.Modulate = new Color(1.0f, 1.0f, 1.0f, sample.Opacity * SkyShare);
             slot.Decal.Visible = true;
             anyVisible = true;
         }
@@ -219,7 +225,7 @@ public sealed partial class WheelContactShadows : Node3D
                 Vector3 groundPos = SimBridge.ToGodot(new Vec3(bellyEnu.X, bellyEnu.Y, bellyGroundH), origin);
                 _bellyDecal.GlobalTransform = new Transform3D(groundBasis, groundPos);
                 _bellyDecal.Size = new Vector3(belly.WidthMeters, 0.34f, belly.LengthMeters);
-                _bellyDecal.Modulate = new Color(1.0f, 1.0f, 1.0f, belly.Opacity);
+                _bellyDecal.Modulate = new Color(1.0f, 1.0f, 1.0f, belly.Opacity * SkyShare);
                 _bellyDecal.Visible = true;
                 anyVisible = true;
             }

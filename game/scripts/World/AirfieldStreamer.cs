@@ -34,8 +34,6 @@ public sealed partial class AirfieldStreamer : Node3D
     private readonly bool _enableProps;
     private readonly AirfieldOrthoPack? _orthoPack;
     private Func<WeatherPreset?>? _weatherProvider;
-    private VolumetricCloudShadowBinding _volumetricCloudShadow;
-    private bool _hasAppliedVolumetricCloudShadow;
 
     /// <summary>An airfield node whose construction is spread over frames (spec 0038 L6).</summary>
     private sealed class PendingBuild
@@ -118,22 +116,6 @@ public sealed partial class AirfieldStreamer : Node3D
         foreach (Airfield airfield in _active.Values)
         {
             airfield.SyncWeatherSurfaces();
-        }
-    }
-
-    /// <summary>Binds the synchronized 2D GPU cloud shadow map onto all active and newly streamed airfields.</summary>
-    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
-    {
-        if (!force && _hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.IsEffectivelyEqual(in binding))
-        {
-            return;
-        }
-
-        _volumetricCloudShadow = binding;
-        _hasAppliedVolumetricCloudShadow = true;
-        foreach (Airfield airfield in _active.Values)
-        {
-            airfield.SetVolumetricCloudShadowMap(in binding, force: force);
         }
     }
 
@@ -312,10 +294,6 @@ public sealed partial class AirfieldStreamer : Node3D
             airfield.SyncWeatherSurfaces();
         }
 
-        if (_hasAppliedVolumetricCloudShadow && _volumetricCloudShadow.Enabled)
-        {
-            airfield.SetVolumetricCloudShadowMap(in _volumetricCloudShadow, force: true);
-        }
 
         _active[idx] = airfield;
     }

@@ -20,6 +20,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 
 uniform int surface_type = 3;
 uniform float runway_length = 1200.0;
@@ -48,7 +49,6 @@ uniform vec3 weather_sun_dir = vec3(-0.426, 0.669, 0.609);
 uniform vec3 weather_sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
 uniform vec3 weather_sky_top : source_color = vec3(0.15, 0.32, 0.62);
 uniform vec3 weather_sun_color : source_color = vec3(1.0, 1.0, 1.0);
-#include "cloud_shadow_map.gdshaderinc"
 
 varying vec2 metric_uv;
 varying vec2 enu_pos;
@@ -982,14 +982,6 @@ void fragment() {
         NORMAL = normalize(NORMAL + slope_v);
     }
 
-    if (cloud_shadow_map_enabled > 0.5) {
-        float cs_w = sample_volumetric_cloud_shadow(world_pos);
-        if (cs_w > 0.001) {
-            final_col *= mix(vec3(1.0), vec3(0.44, 0.51, 0.61), cs_w);
-            final_spec *= 1.0 - cs_w * 0.65;
-            wx_emission *= mix(1.0 - cs_w * 0.45, 1.0, weather_night);
-        }
-    }
 
     ALBEDO = final_col;
     ROUGHNESS = final_rough;
@@ -999,4 +991,5 @@ void fragment() {
         EMISSION = wx_emission;
     }
     FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

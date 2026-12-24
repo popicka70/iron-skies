@@ -42,7 +42,6 @@ public sealed partial class DetonationFxSystem
     private double _lastBlastUniformPushSec = -10.0;
     private Texture2D? _volumetricCloudTex;
     private bool _volumetricCloudActive;
-    private VolumetricCloudShadowBinding _cloudShadowBinding;
     private Texture2D? _texFireballBillow, _texFireballFlow, _texPlume6WayPos, _texPlume6WayNeg;
     private Texture2D? _texWaterSpire, _texCraterAlbedo, _texCraterHeightNormal;
     private float _reduceFlashes, _lastAppliedReduceFlashes = -1.0f;
@@ -118,14 +117,6 @@ public sealed partial class DetonationFxSystem
         ApplyVolumetricCloudBufferToAllMaterials();
     }
 
-    /// <summary>Propagates the live 2D GPU cloud shadow map onto all world-lit explosion materials.</summary>
-    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
-    {
-        if (!force && _cloudShadowBinding.IsEffectivelyEqual(in binding)) return;
-        _cloudShadowBinding = binding;
-        ApplyCloudShadowBindingToAllMaterials();
-    }
-
     private void EnsureBlastLightResources()
     {
         for (int i = 0; i < MaxFlashLights; i++)
@@ -144,7 +135,6 @@ public sealed partial class DetonationFxSystem
         LoadOptionalBakedAtlases();
         BindBakedAtlasesToAllMaterials();
         ApplyVolumetricCloudBufferToAllMaterials();
-        ApplyCloudShadowBindingToAllMaterials();
         PushZeroBlastLightsToAllMaterials();
     }
 
@@ -223,15 +213,6 @@ public sealed partial class DetonationFxSystem
         material.SetShaderParameter(CloudVolEnabledParam, _volumetricCloudActive ? 1.0f : 0.0f);
         if (_volumetricCloudActive && _volumetricCloudTex is not null)
             material.SetShaderParameter(CloudVolTexParam, _volumetricCloudTex);
-    }
-
-    private void ApplyCloudShadowBindingToAllMaterials()
-    {
-        _cloudShadowBinding.ApplyTo(_plumeMaterial); _cloudShadowBinding.ApplyTo(_shockFlashMaterial);
-        _cloudShadowBinding.ApplyTo(_shockScourMaterial); _cloudShadowBinding.ApplyTo(_shockDomeMaterial);
-        _cloudShadowBinding.ApplyTo(_debrisMaterial); _cloudShadowBinding.ApplyTo(_chunkMaterial);
-        _cloudShadowBinding.ApplyTo(_water3dMaterial); _cloudShadowBinding.ApplyTo(_waterFlatMaterial);
-        _cloudShadowBinding.ApplyTo(_craterMaterial);
     }
 
     private void UpdateBlastLightsAndBounce(int activeSlots, in SkyAtmosphereState atmo)

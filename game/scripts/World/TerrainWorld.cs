@@ -117,10 +117,6 @@ public sealed partial class TerrainWorld : Node3D
     private static readonly StringName ParamStormDarkening = new("storm_darkening");
     private static readonly StringName ParamLightningWaterFlash = new("lightning_water_flash");
     private static readonly StringName ParamRainRippleTime = new("rain_ripple_time");
-    private static readonly StringName ParamCloudShadowStrength = new("cloud_shadow_strength");
-    private static readonly StringName ParamCloudShadowCoverage = new("cloud_shadow_coverage");
-    private static readonly StringName ParamCloudShadowSoftness = new("cloud_shadow_softness");
-    private static readonly StringName ParamCloudShadowOffset = new("cloud_shadow_offset");
     private static readonly StringName ParamSunDirection = new("sun_direction");
     private static readonly StringName ParamSunColor = new("sun_color");
     private static readonly StringName ParamSunEnergy = new("sun_energy");
@@ -157,23 +153,11 @@ public sealed partial class TerrainWorld : Node3D
     private double _lastWaterWindSpeed = double.NaN;
     private WaterWeatherAndNightModel.WaterWeatherNightSample _lastWaterSample;
 
-    private bool _cloudShadowsWereInactive = true;
-    private CloudShadowModel.CloudShadowParams _lastCloudShadowParams;
-    private float _cloudShadowCoverage;
-    private float _cloudShadowSunElevDeg;
-    private Vector3 _cloudShadowSunDir;
-    private float _cloudShadowWindSpeedMs;
-    private float _cloudShadowWindDirDeg;
-    private float _cloudShadowBaseM;
-    private double _cloudShadowElapsedSec;
-    private bool _hasCloudShadowInput;
 
     private MeshInstance3D? _seaNode;
     private ShaderMaterial? _seaMaterial;
     private Texture2D? _volumetricCloudTex;
     private bool _volumetricCloudActive;
-    private VolumetricCloudShadowBinding _volumetricCloudShadow;
-    private bool _hasAppliedVolumetricCloudShadow;
     private ShaderMaterial? _riverMaterial;
     private CarvedTerrain? _profiledTerrain;
     private WaterwayData? _waterwayData;

@@ -109,8 +109,7 @@ public sealed partial class TargetDestructionAnimator : Node3D
     private RenderOrigin? _origin;
     private ITerrainSource? _map;
     private Texture2D? _volumetricCloudTex;
-    private bool _volumetricCloudActive, _hasCloudShadowBinding, _hasCameraPos, _resourcesBuilt, _atmospherePushedExplicitly;
-    private VolumetricCloudShadowBinding _cloudShadowBinding;
+    private bool _volumetricCloudActive, _hasCameraPos, _resourcesBuilt, _atmospherePushedExplicitly;
 
     private Vector3 _lastCameraRenderPos;
     private float _windEastMs = 2.0f, _windNorthMs = 0.8f;
@@ -229,15 +228,6 @@ public sealed partial class TargetDestructionAnimator : Node3D
         _volumetricCloudTex = cloudTex;
         _volumetricCloudActive = enable;
         ApplyVolumetricCloudToDust();
-    }
-
-    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding, bool force = false)
-    {
-        if (!force && _hasCloudShadowBinding && _cloudShadowBinding.IsEffectivelyEqual(in binding)) return;
-        _cloudShadowBinding = binding;
-        _hasCloudShadowBinding = true;
-        binding.ApplyTo(_proxyMaterial);
-        binding.ApplyTo(_dustMaterial);
     }
 
     /// <summary>Advances all queued waves, active collapses, ballistic pieces, and dust curtains (0 B/frame).</summary>
@@ -633,7 +623,6 @@ public sealed partial class TargetDestructionAnimator : Node3D
         _dustNode = CreateMultiMeshNode("TargetCollapseDust", _dustMm, bounds, shadows: false);
         AddChild(_dustNode);
 
-        if (_hasCloudShadowBinding) { _cloudShadowBinding.ApplyTo(_proxyMaterial); _cloudShadowBinding.ApplyTo(_dustMaterial); }
         ApplyVolumetricCloudToDust();
         RefreshDefaultAtmosphere();
     }

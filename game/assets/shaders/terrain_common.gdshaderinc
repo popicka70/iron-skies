@@ -1,4 +1,5 @@
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 uniform sampler2D ortho_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D landcover_tex : filter_linear_mipmap, repeat_disable;
 uniform bool geo_photo = false;
@@ -78,13 +79,6 @@ uniform sampler2D airfield_ortho_tex : source_color, filter_linear_mipmap_anisot
 uniform vec4 airfield_ortho_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float airfield_ortho_enabled = 0.0;
 uniform float water_wave_strength = 0.14;
-#include "cloud_shadow_map.gdshaderinc"
-// Dynamic sun-projected cumulus cloud shadows (legacy procedural fallback when
-// cloud_shadow_map_enabled < 0.5; 0.0 = strictly off / zero ALU).
-uniform float cloud_shadow_strength = 0.0;
-uniform float cloud_shadow_coverage = 0.0;
-uniform float cloud_shadow_softness = 0.14;
-uniform vec2 cloud_shadow_offset = vec2(0.0);
 
 // Coarse far-field base mesh only: discard within this horizontal radius of the
 // camera, where the 1 km near chunks always exist. On the continental map the base
@@ -173,41 +167,6 @@ float value_noise(vec2 p) {
     float c = hash12(i + vec2(0.0, 1.0));
     float d = hash12(i + vec2(1.0, 1.0));
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-float cloud_shadow_noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    vec2 i0 = mod(i, 128.0);
-    vec2 i1 = mod(i + vec2(1.0, 0.0), 128.0);
-    vec2 i2 = mod(i + vec2(0.0, 1.0), 128.0);
-    vec2 i3 = mod(i + vec2(1.0, 1.0), 128.0);
-    return mix(
-        mix(hash12(i0), hash12(i1), u.x),
-        mix(hash12(i2), hash12(i3), u.x),
-        u.y);
-}
-
-float sample_cloud_shadow(vec2 p_source, float cam_dist) {
-    float dist_fade = 1.0 - smoothstep(28000.0, 74000.0, cam_dist);
-    if (dist_fade <= 0.001) {
-        return 0.0;
-    }
-    // 128 * 6,400 m = 819,200 m exact period matching CloudShadowModel.WrapPeriodMeters.
-    vec2 u = (p_source + cloud_shadow_offset) * (1.0 / 6400.0);
-    vec2 warp = vec2(
-        cloud_shadow_noise(u + vec2(13.7, 29.3)),
-        cloud_shadow_noise(u + vec2(57.1, 11.9))
-    ) - vec2(0.5);
-    vec2 p1 = vec2(u.x - 2.0 * u.y, 2.0 * u.x + u.y) + warp * 0.85;
-    vec2 p2 = vec2(3.0 * u.x + 4.0 * u.y, -4.0 * u.x + 3.0 * u.y) + warp * 1.45;
-    float n1 = cloud_shadow_noise(p1);
-    float n2 = cloud_shadow_noise(p2 + vec2(31.4, 17.8));
-    float fbm = n1 * 0.68 + n2 * 0.32;
-    float thresh = mix(0.70, 0.28, clamp(cloud_shadow_coverage, 0.0, 1.0));
-    float half_w = max(cloud_shadow_softness, 0.08);
-    return smoothstep(thresh - half_w, thresh + half_w, fbm) * dist_fade;
 }
 
 // Value and analytic slope of the same crown-height field.
@@ -1667,13 +1626,6 @@ void fragment() {
     }
 
 #endif
-    float cs_w = 0.0;
-    if (cloud_shadow_map_enabled > 0.5) {
-        cs_w = sample_volumetric_cloud_shadow(world_pos);
-    } else if (cloud_shadow_strength > 0.001) {
-        float cs_cam_dist = length(world_pos - CAMERA_POSITION_WORLD);
-        cs_w = sample_cloud_shadow(source_pos, cs_cam_dist) * cloud_shadow_strength;
-    }
     ROUGHNESS = mix(ROUGHNESS, gd_roughness, gd_rough_w);
 #ifdef TERRAIN_ROCK_SURFACE
     ROUGHNESS = mix(ROUGHNESS, rock_roughness, rock_rough_w);
@@ -1723,11 +1675,6 @@ void fragment() {
             ROUGHNESS = mix(ROUGHNESS, 0.68, snow_w);
         }
     }
-    if (cs_w > 0.001) {
-        // Attenuate sunlit direct illumination with a subtle cool sky-lit shadow tint.
-        albedo *= mix(vec3(1.0), vec3(0.42, 0.49, 0.60), cs_w);
-        EMISSION *= 1.0 - cs_w * 0.55;
-    }
     ALBEDO = albedo;
     ROUGHNESS = mix(ROUGHNESS, 0.25, water);
     ROUGHNESS = mix(ROUGHNESS, 0.96, canopy_edge);
@@ -1764,4 +1711,5 @@ void fragment() {
         SPECULAR = 0.0;
     }
     FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

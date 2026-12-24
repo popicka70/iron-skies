@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 wind_dir = vec2(1.0, 0.0);
@@ -16,7 +17,6 @@ uniform float night_gain = 1.0;
 uniform float sun_sss_strength = 0.30;
 uniform float weather_wetness = 0.0;
 uniform float weather_snow = 0.0;
-#include "cloud_shadow_map.gdshaderinc"
 
 varying vec3 v_world_pos;
 varying float v_cam_dist;
@@ -105,22 +105,15 @@ void fragment() {
 	col *= mix(0.62, 1.08, smoothstep(0.0, 0.85, v_tip));
 	col *= night_gain;
 
-	float cs_w = 0.0;
-	if (cloud_shadow_map_enabled > 0.5) {
-		cs_w = sample_volumetric_cloud_shadow(v_world_pos);
-		if (cs_w > 0.001) {
-			col *= mix(vec3(1.0), vec3(0.45, 0.52, 0.62), cs_w);
-		}
-	}
 
 	float rough = 0.78;
-	float spec = 0.16 * (1.0 - cs_w * 0.65);
-	float sss = sun_sss_strength * v_tip * night_gain * (1.0 - cs_w * 0.85);
+	float spec = 0.16;
+	float sss = sun_sss_strength * v_tip * night_gain;
 
 	if (weather_wetness > 0.001) {
 		col *= mix(1.0, 0.80, weather_wetness);
 		rough = mix(rough, 0.68, weather_wetness * 0.55);
-		spec = mix(spec, 0.20 * (1.0 - cs_w * 0.65), weather_wetness * 0.40);
+		spec = mix(spec, 0.20, weather_wetness * 0.40);
 	}
 	if (weather_snow > 0.001) {
 		float sn = clamp(weather_snow * smoothstep(0.20, 0.85, v_tip), 0.0, 0.92);
@@ -134,4 +127,5 @@ void fragment() {
 	SPECULAR = spec;
 	BACKLIGHT = col * vec3(1.28, 1.42, 0.48) * sss;
 	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

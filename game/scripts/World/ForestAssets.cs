@@ -306,14 +306,6 @@ public sealed partial class ForestAssets
         }
     }
 
-    public void SetVolumetricCloudShadowMap(in VolumetricCloudShadowBinding binding)
-    {
-        binding.ApplyTo(_trunkMaterial);
-        binding.ApplyTo(_leafMaterial);
-        binding.ApplyTo(_nearImpostorMaterial);
-        binding.ApplyTo(_midImpostorMaterial);
-    }
-
     public void SetShadowParams(in ForestShadowParams shadows)
     {
         _shadowMaterial?.SetShaderParameter(ParamShadowFadeEnd, shadows.ShadowCullDistanceMeters);

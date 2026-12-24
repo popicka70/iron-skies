@@ -1,4 +1,5 @@
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 // Packed authored landmark shader body (Spec 0029 Step 3 + Spec 0088 Phase 3 collapse).
 // Protected project-original shader include (ADR-0015).
 //
@@ -152,4 +153,5 @@ void fragment() {
 		EMISSION = blast_emiss;
 	}
 	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

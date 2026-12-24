@@ -8,6 +8,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 
 float hash11(float p) {
     p = fract(p * 0.1031);
@@ -125,4 +126,5 @@ void fragment() {
     SPECULAR = 0.09;
     AO = mix(0.65, 1.0, crevice_ao);
     FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

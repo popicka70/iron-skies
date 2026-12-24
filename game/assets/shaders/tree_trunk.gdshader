@@ -4,6 +4,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 
 uniform vec2 wind_dir = vec2(0.0, 0.0);
 uniform float wind_strength = 0.085;
@@ -19,7 +20,6 @@ uniform float night_gain = 1.0;
 uniform float shadow_fade_start = 380.0;
 uniform float shadow_fade_end = 480.0;
 uniform bool lod_debug = false;
-#include "cloud_shadow_map.gdshaderinc"
 #include "tree_blast_response.gdshaderinc"
 
 varying float cam_dist;
@@ -108,16 +108,11 @@ void fragment() {
         float lum = dot(col, vec3(0.24, 0.66, 0.10));
         col = mix(col, vec3(lum), foliage_desaturate) * foliage_tint * night_gain;
     }
-    if (cloud_shadow_map_enabled > 0.5) {
-        float cs_w = sample_volumetric_cloud_shadow(v_world_pos);
-        if (cs_w > 0.001) {
-            col *= mix(vec3(1.0), vec3(0.45, 0.52, 0.62), cs_w);
-        }
-    }
     if (v_blast_char > 0.001) {
         col = mix(col, vec3(0.026, 0.021, 0.017), clamp(v_blast_char * 0.86, 0.0, 0.90));
     }
     ALBEDO = lod_debug ? vec3(0.0, 0.92, 1.0) : col;
     ROUGHNESS = 0.96;
     FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+    direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

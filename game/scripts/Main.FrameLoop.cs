@@ -188,6 +188,9 @@ public partial class Main : Node3D
 
         poseStart = PerfTrace.GlobeStages ? Stopwatch.GetTimestamp() : 0;
         UpdateCamera(delta);
+        GraphicsQualityApplier.FitFirstShadowCascade(
+            _sun, _moon, _cameraMode is CameraMode.Cockpit or CameraMode.Bombardier or CameraMode.Gunner,
+            _camera.GlobalPosition.DistanceTo(_aircraft.GlobalPosition), _definition.WingSpanM);
         UpdateBombingOverlays();
         if (PerfTrace.GlobeStages)
             PerfTrace.AddPose(Stopwatch.GetElapsedTime(poseStart).TotalMilliseconds);

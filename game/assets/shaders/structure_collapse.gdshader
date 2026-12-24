@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 
 // Spec 0088 Phase 3: GPU-instanced animated collapse proxy shader for breaking buildings,
 // landmarks, shearing roof slabs, hinged bridge spans, dam monolith blocks, and strategic
@@ -26,7 +27,6 @@ uniform float weather_wetness = 0.0;
 uniform vec4 blast_light_pos_rad[4];    // xyz = pos (m), w = effective radius (m, <= 0 inactive)
 uniform vec4 blast_light_col_energy[4]; // rgb = linear blackbody color, w = HDR bounce energy
 
-#include "cloud_shadow_map.gdshaderinc"
 
 varying vec4 v_custom;
 varying vec4 v_color;
@@ -237,13 +237,6 @@ void fragment() {
 	}
 
 	// Volumetric cloud shadow darkening.
-	float cs_w = 0.0;
-	if (cloud_shadow_map_enabled > 0.5) {
-		cs_w = sample_volumetric_cloud_shadow(v_world_pos);
-		if (cs_w > 0.001) {
-			col *= mix(vec3(1.0), vec3(0.44, 0.51, 0.61), cs_w);
-		}
-	}
 
 	// Dynamic top-4 analytic blast-core bounce light (catches fireball glow cleanly without fake lava stripes).
 	vec3 emiss = col * eval_blast_bounce(v_world_pos, n_world) * 0.95;
@@ -251,9 +244,10 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	METALLIC = (mode > 1.5 && mode < 3.5) ? 0.16 * (1.0 - soot) : 0.0;
-	SPECULAR = mix(0.14, 0.03, soot) * (1.0 - cs_w * 0.65);
+	SPECULAR = mix(0.14, 0.03, soot);
 	if (dot(emiss, emiss) > 1e-7) {
 		EMISSION = emiss;
 	}
 	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }

@@ -54,54 +54,7 @@ public readonly record struct VolumetricCloudShadowBinding(
     Texture2D? Texture,
     Vector2 CenterRelEn,
     float ExtentMeters,
-    float Strength)
-{
-    private static readonly StringName ParamTex = new("cloud_shadow_tex");
-    private static readonly StringName ParamEnabled = new("cloud_shadow_map_enabled");
-    private static readonly StringName ParamCenter = new("cloud_shadow_map_center");
-    private static readonly StringName ParamExtent = new("cloud_shadow_map_extent_m");
-    private static readonly StringName ParamStrength = new("cloud_shadow_map_strength");
-
-    public bool IsEffectivelyEqual(in VolumetricCloudShadowBinding other)
-    {
-        if (Enabled != other.Enabled)
-        {
-            return false;
-        }
-
-        if (!Enabled)
-        {
-            return true;
-        }
-
-        return ReferenceEquals(Texture, other.Texture)
-            && MathF.Abs(CenterRelEn.X - other.CenterRelEn.X) < 0.25f
-            && MathF.Abs(CenterRelEn.Y - other.CenterRelEn.Y) < 0.25f
-            && MathF.Abs(ExtentMeters - other.ExtentMeters) < 1.0f
-            && MathF.Abs(Strength - other.Strength) < 1e-4f;
-    }
-
-    public void ApplyTo(ShaderMaterial? material)
-    {
-        if (material is null)
-        {
-            return;
-        }
-
-        if (!Enabled || Texture is null)
-        {
-            material.SetShaderParameter(ParamEnabled, 0.0f);
-            material.SetShaderParameter(ParamStrength, 0.0f);
-            return;
-        }
-
-        material.SetShaderParameter(ParamTex, Texture);
-        material.SetShaderParameter(ParamEnabled, 1.0f);
-        material.SetShaderParameter(ParamCenter, CenterRelEn);
-        material.SetShaderParameter(ParamExtent, ExtentMeters);
-        material.SetShaderParameter(ParamStrength, Strength);
-    }
-}
+    float Strength);
 
 /// <summary>
 /// Godot 4.7 Forward+ <see cref="CompositorEffect"/> (<c>PreTransparent</c>) implementing
@@ -394,8 +347,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
     /// </summary>
     internal VolumetricCloudShadowBinding GetPublishedShadowBinding(
         RenderOrigin renderOrigin,
-        float sunElevationDeg,
-        float overcastFactor)
+        float sunElevationDeg)
     {
         if (!Enabled || _disposed || !_shadowMapActive)
         {
@@ -424,8 +376,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             renderOrigin.North,
             1.0,
             sunElevationDeg,
-            GraphicsQualityPreset.High,
-            overcastFactor);
+            GraphicsQualityPreset.High);
         if (!p.Active || _shadowMapTexture is not { TextureRdRid.IsValid: true })
         {
             return default;
@@ -682,8 +633,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             state.RenderOriginNorthM,
             1.0,
             state.Atmosphere.SunElevationDegrees,
-            state.Quality,
-            state.Atmosphere.OvercastFactor);
+            state.Quality);
 
         // Update UBO (std140, 512 bytes)
         int cbSize = qualityCfg.CheckerboardSize;

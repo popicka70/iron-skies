@@ -99,6 +99,9 @@ public static class SkyAtmosphereModel
         return (float)(t * t * (3.0 - 2.0 * t));
     }
 
+    /// <summary>Energy that a full lightning flash adds to the main light.</summary>
+    public const float FlashEnergy = 0.60f;
+
     // Exact baseline midday (42 deg) palette — preserved verbatim for elevation >= 24 deg.
     public static readonly Rgb MiddayLightColor = new(1.00f, 1.00f, 1.00f);
     public const float MiddayLightEnergy = 1.40f;
@@ -474,7 +477,7 @@ public static class SkyAtmosphereModel
         lightColor = Rgb.Lerp(lightColor, lightningTint, flash * 0.65f);
         float lightEnergy = Math.Max(
             0.05f,
-            baseState.DirectionalLightEnergy * (float)weather.SunDimmingFactor + flash * 0.60f);
+            baseState.DirectionalLightEnergy * (float)weather.SunDimmingFactor + flash * FlashEnergy);
 
         Rgb sunDisc = Rgb.Lerp(baseState.SunDiscColor, overcastLightTint, overcast * 0.55f);
         float ambient = Math.Clamp(

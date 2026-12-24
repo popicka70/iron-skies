@@ -160,7 +160,7 @@ public static class GraphicsQualityModel
     /// photographs: bright sky keeps its shades up to ten times a sunlit white, shadows become dark.
     /// </summary>
     public const double PhotographicWhite = 10.0;
-    public const double PhotographicContrast = 1.70;
+    public const double PhotographicContrast = 1.55;
 
     /// <summary>Every anti-aliasing setting in menu order (allocation-free enumeration).</summary>
     public static ReadOnlySpan<GraphicsAntiAliasingSetting> AntiAliasingSettings =>
@@ -199,7 +199,7 @@ public static class GraphicsQualityModel
         SsilIntensity: 0.00,
         DirectionalShadowResolution: 1024,
         DirectionalShadowFilterQuality: 1,
-        DirectionalShadowSplitBias: 0.035,
+        DirectionalShadowSplitBias: 0.08,
         DirectionalShadowMaxDistance: 2500.0,
         AntiAliasing: GraphicsAntiAliasingMode.Off,
         MsaaSamples: 0,
@@ -235,7 +235,7 @@ public static class GraphicsQualityModel
         SsilIntensity: 0.00,
         DirectionalShadowResolution: 2048,
         DirectionalShadowFilterQuality: 2,
-        DirectionalShadowSplitBias: 0.025,
+        DirectionalShadowSplitBias: 0.065,
         DirectionalShadowMaxDistance: 4000.0,
         AntiAliasing: GraphicsAntiAliasingMode.Fxaa,
         MsaaSamples: 0,
@@ -271,7 +271,7 @@ public static class GraphicsQualityModel
         SsilIntensity: 0.00,
         DirectionalShadowResolution: 4096,
         DirectionalShadowFilterQuality: 3,
-        DirectionalShadowSplitBias: 0.018,
+        DirectionalShadowSplitBias: 0.055,
         DirectionalShadowMaxDistance: 3500.0,
         AntiAliasing: GraphicsAntiAliasingMode.Msaa4x,
         MsaaSamples: 4,
@@ -307,7 +307,7 @@ public static class GraphicsQualityModel
         SsilIntensity: 0.45,
         DirectionalShadowResolution: 8192,
         DirectionalShadowFilterQuality: 4,
-        DirectionalShadowSplitBias: 0.012,
+        DirectionalShadowSplitBias: 0.05,
         DirectionalShadowMaxDistance: 9000.0,
         AntiAliasing: GraphicsAntiAliasingMode.Msaa4x,
         MsaaSamples: 4,
@@ -508,6 +508,23 @@ public static class GraphicsQualityModel
 
     public static double ClampDetailScale(double scale) =>
         ClampFinite(scale, MinDetailScale, MaxDetailScale, DefaultDetailScale);
+
+    /// <summary>End of the first shadow cascade until the camera fits it to the aircraft.</summary>
+    public const double DefaultFirstShadowCascadeM = 36.0;
+
+    /// <summary>Ends of the second and third shadow cascade: the near streets, then the near landscape.</summary>
+    public static (double SecondM, double ThirdM) ShadowCascades(double maxDistanceM) =>
+        (DeterministicMath.Min(400.0, 0.12 * maxDistanceM), DeterministicMath.Min(2_000.0, 0.40 * maxDistanceM));
+
+    /// <summary>
+    /// End of the first shadow cascade, just behind the aircraft in view, so that it shades itself with a
+    /// few centimetres per texel. Steps of 4 m keep the cascade still while the camera moves.
+    /// </summary>
+    public static double FirstShadowCascade(bool inCockpit, double cameraDistanceM, double wingSpanM)
+    {
+        double wanted = inCockpit ? 0.75 * wingSpanM + 2.0 : cameraDistanceM + 0.70 * wingSpanM;
+        return DeterministicMath.Clamp(DeterministicMath.Floor(wanted / 4.0 + 1.0) * 4.0, 12.0, 120.0);
+    }
 
     public static double ComputeMeshLodThreshold(double terrainLodScale)
     {

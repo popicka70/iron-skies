@@ -1,4 +1,5 @@
 #include "atmosphere.gdshaderinc"
+#include "direct_sun.gdshaderinc"
 uniform bool instanced = true;
 // Palette colours are pre-linearized on CPU in StructureStreamer.ColourTable.
 uniform vec3 wall_colors[16];
@@ -43,7 +44,6 @@ uniform sampler2DArray struct_normal_arr : filter_linear_mipmap_anisotropic, rep
 uniform float struct_textures_enabled = 0.0;
 uniform float weather_wetness = 0.0;
 uniform float weather_snow = 0.0;
-#include "cloud_shadow_map.gdshaderinc"
 
 varying vec2 facade;          // metres along the wall, metres above base
 varying flat float body_top;  // eave height above base, metres
@@ -751,13 +751,6 @@ void fragment() {
 		roughness = mix(roughness, 0.68, roof_snow);
 	}
 
-	float cs_w = 0.0;
-	if (cloud_shadow_map_enabled > 0.5) {
-		cs_w = sample_volumetric_cloud_shadow(world_pos);
-		if (cs_w > 0.001) {
-			colour *= mix(vec3(1.0), vec3(0.44, 0.51, 0.61), cs_w);
-		}
-	}
 
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
@@ -772,7 +765,7 @@ void fragment() {
 		? mix(base_spec * broken_window_spec, 0.03, clamp(max(scorch * 0.75, interior_char), 0.0, 1.0))
 		: base_spec * broken_window_spec;
 #endif
-	SPECULAR = spec_out * (1.0 - cs_w * 0.65);
+	SPECULAR = spec_out;
 	if (night_blackout > 0.001) {
 		EMISSION = blackout_emission;
 	}
@@ -786,4 +779,5 @@ void fragment() {
 #endif
 	}
 	FOG = atmo_fog(mat3(INV_VIEW_MATRIX) * VERTEX, ALBEDO);
+	direct_sun = vec2(sun_factor(CAMERA_POSITION_WORLD + mat3(INV_VIEW_MATRIX) * VERTEX), SPECULAR);
 }
