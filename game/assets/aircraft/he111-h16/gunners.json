@@ -3,71 +3,213 @@
   "mounts": [
     {
       "name": "nose",
-      "pivot": [3.8, 0.0, 0.0],
-      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 300, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115, "beltId": "lw-mg81-def" },
+      "pivot": [
+        4.04,
+        -0.22,
+        0.36
+      ],
+      "gun": {
+        "name": "MG 15",
+        "muzzleVelocity": 760,
+        "rpm": 1000,
+        "ammo": 300,
+        "damage": 2.5,
+        "dispersion": 0.004,
+        "projectileMass": 0.0115,
+        "beltId": "lw-mg81-def"
+      },
       "count": 1,
-      "azimuth": [-50, 50],
-      "elevation": [-30, 30],
+      "barrelLengthM": 0.76,
+      "azimuth": [
+        -50,
+        50
+      ],
+      "elevation": [
+        -30,
+        30
+      ],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [3.8, 0.0, 0.0],
+      "crew": [
+        3.8,
+        -0.1,
+        0.36
+      ],
       "occlusion": [],
       "source": "hand-held nose MG 15 (1 x 7.92 mm) in the nose glazing; forward arc estimated."
     },
     {
       "name": "dorsal",
-      "pivot": [-0.7, 0.0, -1.0],
-      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 300, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115, "beltId": "lw-mg81-def" },
+      "pivot": [
+        -0.68,
+        0.0,
+        -1.05
+      ],
+      "gun": {
+        "name": "MG 15",
+        "muzzleVelocity": 760,
+        "rpm": 1000,
+        "ammo": 300,
+        "damage": 2.5,
+        "dispersion": 0.004,
+        "projectileMass": 0.0115,
+        "beltId": "lw-mg81-def"
+      },
       "count": 1,
-      "azimuth": [-180, 180],
-      "elevation": [0, 89],
+      "barrelLengthM": 1.03,
+      "azimuth": [
+        110,
+        250
+      ],
+      "elevation": [
+        0,
+        75
+      ],
       "traverse": 60,
       "elevationRate": 60,
       "powered": false,
-      "crew": [-0.7, 0.0, -1.0],
-      "occlusion": [{ "direction": [0, 0, 1], "halfAngle": 55 }],
+      "crew": [
+        -0.68,
+        0.0,
+        -0.7
+      ],
+      "occlusion": [
+        {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "halfAngle": 55
+        }
+      ],
       "source": "dorsal B-stand MG 15 (1 x 7.92 mm, hand-held); 360 deg azimuth, cannot fire down through the fuselage (down cone); arc estimated."
     },
     {
       "name": "ventral",
-      "pivot": [-2.2, 0.0, 1.3],
-      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 300, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115, "beltId": "lw-mg81-def" },
-      "count": 1,
-      "azimuth": [-180, 180],
-      "elevation": [-89, 0],
+      "pivot": [
+        -3.99,
+        0.0,
+        1.19
+      ],
+      "gun": {
+        "name": "MG 15",
+        "muzzleVelocity": 760,
+        "rpm": 1000,
+        "ammo": 300,
+        "damage": 2.5,
+        "dispersion": 0.004,
+        "projectileMass": 0.0115,
+        "beltId": "lw-mg81-def"
+      },
+      "count": 2,
+      "barrelLengthM": 0.95,
+      "barrelLateralOffsetsM": [
+        -0.055,
+        0.055
+      ],
+      "azimuth": [
+        125,
+        235
+      ],
+      "elevation": [
+        -60,
+        0
+      ],
       "traverse": 60,
       "elevationRate": 60,
       "powered": false,
-      "crew": [-2.2, 0.0, 1.3],
-      "occlusion": [{ "direction": [0, 0, -1], "halfAngle": 55 }],
+      "crew": [
+        -3.99,
+        0.0,
+        0.9
+      ],
+      "occlusion": [
+        {
+          "direction": [
+            0,
+            0,
+            -1
+          ],
+          "halfAngle": 55
+        }
+      ],
       "source": "ventral Bola-gondola MG 15 (1 x 7.92 mm, hand-held); 360 deg azimuth, cannot fire up through the fuselage (up cone); arc estimated."
     },
     {
       "name": "waist_l",
-      "pivot": [-4.7, -1.1, 0.2],
-      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 200, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115, "beltId": "lw-mg81-def" },
+      "pivot": [
+        -3.02,
+        -1.2,
+        0.03
+      ],
+      "gun": {
+        "name": "MG 15",
+        "muzzleVelocity": 760,
+        "rpm": 1000,
+        "ammo": 200,
+        "damage": 2.5,
+        "dispersion": 0.004,
+        "projectileMass": 0.0115,
+        "beltId": "lw-mg81-def"
+      },
       "count": 1,
-      "azimuth": [-120, -60],
-      "elevation": [-30, 30],
+      "barrelLengthM": 0.47,
+      "azimuth": [
+        -120,
+        -60
+      ],
+      "elevation": [
+        -30,
+        30
+      ],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [-4.7, -1.1, 0.2],
+      "crew": [
+        -3.02,
+        -0.75,
+        0.03
+      ],
       "occlusion": [],
       "source": "port waist window (1 x 7.92 mm, hand-held); left hemisphere arc estimated."
     },
     {
       "name": "waist_r",
-      "pivot": [-4.7, 1.1, 0.2],
-      "gun": { "name": "MG 15", "muzzleVelocity": 760, "rpm": 1000, "ammo": 200, "damage": 2.5, "dispersion": 0.004, "projectileMass": 0.0115, "beltId": "lw-mg81-def" },
+      "pivot": [
+        -3.02,
+        1.2,
+        0.03
+      ],
+      "gun": {
+        "name": "MG 15",
+        "muzzleVelocity": 760,
+        "rpm": 1000,
+        "ammo": 200,
+        "damage": 2.5,
+        "dispersion": 0.004,
+        "projectileMass": 0.0115,
+        "beltId": "lw-mg81-def"
+      },
       "count": 1,
-      "azimuth": [60, 120],
-      "elevation": [-30, 30],
+      "barrelLengthM": 0.47,
+      "azimuth": [
+        60,
+        120
+      ],
+      "elevation": [
+        -30,
+        30
+      ],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [-4.7, 1.1, 0.2],
+      "crew": [
+        -3.02,
+        0.75,
+        0.03
+      ],
       "occlusion": [],
       "source": "starboard waist window (1 x 7.92 mm, hand-held); right hemisphere arc estimated."
     }

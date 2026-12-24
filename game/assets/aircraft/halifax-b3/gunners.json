@@ -3,46 +3,144 @@
   "mounts": [
     {
       "name": "nose",
-      "pivot": [7.71, 0, 0.31],
-      "gun": { "name": ".303 Vickers K", "muzzleVelocity": 744, "rpm": 950, "ammo": 300, "damage": 2, "dispersion": 0.008, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
+      "pivot": [
+        7.64,
+        0.0,
+        0.25
+      ],
+      "gun": {
+        "name": ".303 Vickers K",
+        "muzzleVelocity": 744,
+        "rpm": 950,
+        "ammo": 300,
+        "damage": 2,
+        "dispersion": 0.008,
+        "projectileMass": 0.0113,
+        "beltId": "raf-303-4to1"
+      },
       "count": 1,
-      "azimuth": [-33, 33],
-      "elevation": [-28, 22],
+      "barrelLengthM": 0.55,
+      "azimuth": [
+        -33,
+        33
+      ],
+      "elevation": [
+        -28,
+        22
+      ],
       "traverse": 60,
       "elevationRate": 55,
       "powered": false,
-      "crew": [7.24, 0, 0.48],
+      "crew": [
+        7.24,
+        0,
+        0.48
+      ],
       "occlusion": [],
       "source": "AP 1480A side/front Perspex aperture, no nose turret; short forward game sector for the flexible Vickers K."
     },
     {
       "name": "dorsal",
-      "pivot": [-3.37, 0, -1.60],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 290, "damage": 2, "dispersion": 0.0045, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
+      "pivot": [
+        -3.25,
+        0.0,
+        -1.48
+      ],
+      "gun": {
+        "name": ".303 Browning",
+        "muzzleVelocity": 744,
+        "rpm": 1150,
+        "ammo": 290,
+        "damage": 2,
+        "dispersion": 0.0045,
+        "projectileMass": 0.0113,
+        "beltId": "raf-303-4to1"
+      },
       "count": 4,
-      "azimuth": [-180, 180],
-      "elevation": [7, 75],
+      "barrelLengthM": 0.81,
+      "barrelLateralOffsetsM": [
+        -0.39,
+        -0.31,
+        0.31,
+        0.39
+      ],
+      "azimuth": [
+        -180,
+        180
+      ],
+      "elevation": [
+        7,
+        75
+      ],
       "traverse": 48,
       "elevationRate": 40,
       "powered": true,
-      "crew": [-3.37, 0, -0.99],
+      "crew": [
+        -3.37,
+        0,
+        -0.99
+      ],
       "occlusion": [
-        { "direction": [-0.852, -0.501, -0.15], "halfAngle": 9 },
-        { "direction": [-0.852, 0.501, -0.15], "halfAngle": 9 }
+        {
+          "direction": [
+            -0.852,
+            -0.501,
+            -0.15
+          ],
+          "halfAngle": 9
+        },
+        {
+          "direction": [
+            -0.852,
+            0.501,
+            -0.15
+          ],
+          "halfAngle": 9
+        }
       ],
       "source": "AP 1480A side/front A-type low dorsal turret; upper game hemisphere with twin-fin keep-out cones."
     },
     {
       "name": "tail",
-      "pivot": [-13.03, 0, -0.47],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 425, "damage": 2, "dispersion": 0.0045, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
+      "pivot": [
+        -12.92,
+        0.0,
+        -0.45
+      ],
+      "gun": {
+        "name": ".303 Browning",
+        "muzzleVelocity": 744,
+        "rpm": 1150,
+        "ammo": 425,
+        "damage": 2,
+        "dispersion": 0.0045,
+        "projectileMass": 0.0113,
+        "beltId": "raf-303-4to1"
+      },
       "count": 4,
-      "azimuth": [116, 244],
-      "elevation": [-38, 48],
+      "barrelLengthM": 0.7,
+      "barrelLateralOffsetsM": [
+        -0.37,
+        -0.3,
+        0.3,
+        0.37
+      ],
+      "azimuth": [
+        116,
+        244
+      ],
+      "elevation": [
+        -38,
+        48
+      ],
       "traverse": 48,
       "elevationRate": 43,
       "powered": true,
-      "crew": [-12.71, 0, -0.31],
+      "crew": [
+        -12.71,
+        0,
+        -0.31
+      ],
       "occlusion": [],
       "source": "AP 1480A side view and Halifax III data card 6; Boulton Paul Type E four-gun position aft of the fins, with an aft-only game sector."
     }

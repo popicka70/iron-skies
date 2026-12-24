@@ -1,89 +1,259 @@
 {
-  "notes": "Six simulated defensive stations, 10 flexible .50s total; no pilot-fired guns. Mount types follow A&AEE Report 769(c), fourth part, EW.126, §2, and the AN 01-5E-3 general arrangement, p. ix. Pivots are drawing-based estimates in the simulator's forward/right/down frame relative to the 7.85 m datum. Arcs, rates, ammunition and occlusion are gameplay approximations, not measured turret limits.",
+  "notes": "Six simulated defensive stations, 10 flexible .50s total; no pilot-fired guns. Mount types follow A&AEE Report 769(c), fourth part, EW.126, \u00a72, and the AN 01-5E-3 general arrangement, p. ix. Pivots are drawing-based estimates in the simulator's forward/right/down frame relative to the 7.85 m datum. Arcs, rates, ammunition and occlusion are gameplay approximations, not measured turret limits.",
   "mounts": [
     {
       "name": "nose",
-      "pivot": [7.04, 0, -0.19],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        7.18,
+        0.0,
+        0.14
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 200,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 2,
-      "azimuth": [-65, 65],
-      "elevation": [-35, 40],
+      "barrelLengthM": 0.68,
+      "barrelLateralOffsetsM": [
+        -0.278,
+        0.278
+      ],
+      "azimuth": [
+        -65,
+        65
+      ],
+      "elevation": [
+        -35,
+        40
+      ],
       "traverse": 55,
       "elevationRate": 55,
       "powered": true,
-      "crew": [6.9, 0, 0],
+      "crew": [
+        6.8,
+        0.0,
+        0.14
+      ],
       "occlusion": [],
-      "source": "Consolidated A-6 nose installation: EW.126 §2 and GA p. ix; simulated forward sector."
+      "source": "Consolidated A-6 nose installation: EW.126 \u00a72 and GA p. ix; simulated forward sector."
     },
     {
       "name": "top",
-      "pivot": [1.91, 0, -1.60],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        2.02,
+        0.0,
+        -1.42
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 200,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 2,
-      "azimuth": [-180, 180],
-      "elevation": [5, 85],
+      "barrelLengthM": 0.66,
+      "barrelLateralOffsetsM": [
+        -0.31,
+        0.31
+      ],
+      "azimuth": [
+        -180,
+        180
+      ],
+      "elevation": [
+        5,
+        85
+      ],
       "traverse": 70,
       "elevationRate": 65,
       "powered": true,
-      "crew": [1.91, 0, -0.8],
-      "occlusion": [{ "direction": [-1, 0, 0], "halfAngle": 12 }],
-      "source": "Martin upper installation: EW.126 §2 and GA p. ix; simulated upper hemisphere."
+      "crew": [
+        2.02,
+        0.0,
+        -0.95
+      ],
+      "occlusion": [
+        {
+          "direction": [
+            -1,
+            0,
+            0
+          ],
+          "halfAngle": 12
+        }
+      ],
+      "source": "Martin upper installation: EW.126 \u00a72 and GA p. ix; simulated upper hemisphere."
     },
     {
       "name": "ball",
-      "pivot": [-4.50, 0, 1.81],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        -4.5,
+        0.0,
+        1.42
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 200,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 2,
-      "azimuth": [-180, 180],
-      "elevation": [-89, -5],
+      "barrelLengthM": 0.68,
+      "barrelLateralOffsetsM": [
+        -0.24,
+        0.24
+      ],
+      "retractNode": "BallTurretLift",
+      "azimuth": [
+        -180,
+        180
+      ],
+      "elevation": [
+        -89,
+        -5
+      ],
       "traverse": 55,
       "elevationRate": 55,
       "powered": true,
-      "crew": [-4.50, 0, 1.55],
+      "crew": [
+        -4.5,
+        0.0,
+        1.42
+      ],
       "occlusion": [],
-      "source": "Sperry ventral installation: EW.126 §2 and GA p. ix; simulated lower hemisphere."
+      "source": "Sperry ventral installation: EW.126 \u00a72 and GA p. ix; simulated lower hemisphere."
     },
     {
       "name": "waist_l",
-      "pivot": [-6.25, -1.08, 0.08],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        -6.66,
+        -1.18,
+        -0.29
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 200,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 1,
-      "azimuth": [-128, -55],
-      "elevation": [-30, 30],
+      "barrelLengthM": 0.65,
+      "azimuth": [
+        -128,
+        -55
+      ],
+      "elevation": [
+        -30,
+        30
+      ],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [-6.25, -0.65, 0.16],
+      "crew": [
+        -6.66,
+        -0.75,
+        -0.29
+      ],
       "occlusion": [],
       "source": "GA p. ix, port beam window; simulated beam sector."
     },
     {
       "name": "waist_r",
-      "pivot": [-6.25, 1.08, 0.08],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        -6.26,
+        1.18,
+        -0.29
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 200,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 1,
-      "azimuth": [55, 128],
-      "elevation": [-30, 30],
+      "barrelLengthM": 0.65,
+      "azimuth": [
+        55,
+        128
+      ],
+      "elevation": [
+        -30,
+        30
+      ],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [-6.25, 0.65, 0.16],
+      "crew": [
+        -6.26,
+        0.75,
+        -0.29
+      ],
       "occlusion": [],
       "source": "GA p. ix, starboard beam window; simulated beam sector."
     },
     {
       "name": "tail",
-      "pivot": [-11.90, 0, -0.29],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        -11.98,
+        0.0,
+        0.13
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 200,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 2,
-      "azimuth": [115, 245],
-      "elevation": [-35, 45],
+      "barrelLengthM": 0.65,
+      "barrelLateralOffsetsM": [
+        -0.318,
+        0.318
+      ],
+      "azimuth": [
+        115,
+        245
+      ],
+      "elevation": [
+        -35,
+        45
+      ],
       "traverse": 55,
       "elevationRate": 55,
       "powered": true,
-      "crew": [-11.8, 0, -0.1],
+      "crew": [
+        -11.5,
+        0.0,
+        0.13
+      ],
       "occlusion": [],
-      "source": "Consolidated tail installation: EW.126 §2 and GA p. ix; simulated aft sector."
+      "source": "Consolidated tail installation: EW.126 \u00a72 and GA p. ix; simulated aft sector."
     }
   ]
 }

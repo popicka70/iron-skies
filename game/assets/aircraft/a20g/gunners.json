@@ -1,0 +1,59 @@
+{
+  "notes": "Douglas A-20G-35-DO Havoc defensive gun mounts (Spec 0091 / ADR-0045 Pillar A). Body frame +X forward, +Y right, +Z down, origin at CoG. Coordinates measured directly from game/assets/aircraft/a20g/model/a20g_lod0.glb (Martin 250CE dorsal twin-.50 turret and ventral .50 tunnel gun).",
+  "mounts": [
+    {
+      "name": "dorsal",
+      "pivot": [-2.29, 0.0, -1.25],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 400,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
+      "count": 2,
+      "barrelLengthM": 0.84,
+      "barrelLateralOffsetsM": [-0.102, 0.102],
+      "azimuth": [-180, 180],
+      "elevation": [0, 85],
+      "traverse": 60,
+      "elevationRate": 50,
+      "powered": true,
+      "crew": [-2.29, 0.0, -0.75],
+      "occlusion": [
+        { "direction": [0, 0, 1], "halfAngle": 55 },
+        { "direction": [-1, 0, -0.15], "halfAngle": 14 }
+      ],
+      "source": "Martin 250CE dorsal powered turret (2 x .50 M2, 400 rpg); measured from a20g_lod0.glb dome (-2.29, 0, -1.25) and barrel tips (-3.131, +-0.102, -1.236)."
+    },
+    {
+      "name": "ventral",
+      "pivot": [-0.95, 0.0, 0.77],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 350,
+        "damage": 4,
+        "dispersion": 0.0035,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
+      "count": 1,
+      "barrelLengthM": 0.89,
+      "azimuth": [145, 215],
+      "elevation": [-50, 0],
+      "traverse": 45,
+      "elevationRate": 45,
+      "powered": false,
+      "crew": [-0.95, 0.0, 0.35],
+      "occlusion": [
+        { "direction": [0, 0, -1], "halfAngle": 55 }
+      ],
+      "source": "Ventral tunnel flexible .50 M2 (350 rounds); measured from a20g_lod0.glb breech (-0.95, 0, +0.77) and tip (-1.841, 0, +0.806)."
+    }
+  ]
+}

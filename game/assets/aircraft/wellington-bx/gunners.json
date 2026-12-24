@@ -3,57 +3,163 @@
   "mounts": [
     {
       "name": "nose",
-      "pivot": [8.65, 0.0, -0.35],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 600, "damage": 2, "dispersion": 0.005, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
+      "pivot": [
+        8.5,
+        0.0,
+        0.22
+      ],
+      "gun": {
+        "name": ".303 Browning",
+        "muzzleVelocity": 744,
+        "rpm": 1150,
+        "ammo": 600,
+        "damage": 2,
+        "dispersion": 0.005,
+        "projectileMass": 0.0113,
+        "beltId": "raf-303-4to1"
+      },
       "count": 2,
-      "azimuth": [-75, 75],
-      "elevation": [-40, 45],
+      "barrelLengthM": 1.05,
+      "barrelLateralOffsetsM": [
+        -0.13,
+        0.13
+      ],
+      "azimuth": [
+        -75,
+        75
+      ],
+      "elevation": [
+        -40,
+        45
+      ],
       "traverse": 48,
       "elevationRate": 45,
       "powered": true,
-      "crew": [8.20, 0.0, -0.25],
+      "crew": [
+        8.2,
+        0.0,
+        0.22
+      ],
       "occlusion": [],
       "source": "Nash & Thompson FN.5 twin .303 powered nose turret."
     },
     {
       "name": "tail",
-      "pivot": [-8.65, 0.0, -0.15],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 1000, "damage": 2, "dispersion": 0.0045, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
+      "pivot": [
+        -8.65,
+        0.0,
+        -0.15
+      ],
+      "gun": {
+        "name": ".303 Browning",
+        "muzzleVelocity": 744,
+        "rpm": 1150,
+        "ammo": 1000,
+        "damage": 2,
+        "dispersion": 0.0045,
+        "projectileMass": 0.0113,
+        "beltId": "raf-303-4to1"
+      },
       "count": 4,
-      "azimuth": [105, 255],
-      "elevation": [-40, 50],
+      "barrelLengthM": 0.66,
+      "barrelLateralOffsetsM": [
+        -0.3,
+        -0.18,
+        0.18,
+        0.3
+      ],
+      "azimuth": [
+        105,
+        255
+      ],
+      "elevation": [
+        -40,
+        50
+      ],
       "traverse": 48,
       "elevationRate": 43,
       "powered": true,
-      "crew": [-8.30, 0.0, -0.10],
+      "crew": [
+        -8.3,
+        0.0,
+        -0.1
+      ],
       "occlusion": [],
       "source": "Nash & Thompson FN.20 quad .303 powered tail turret."
     },
     {
       "name": "beam_left",
-      "pivot": [-2.10, -0.82, -0.45],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 500, "damage": 2, "dispersion": 0.007, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
+      "pivot": [
+        -2.1,
+        -0.82,
+        -0.45
+      ],
+      "gun": {
+        "name": ".303 Browning",
+        "muzzleVelocity": 744,
+        "rpm": 1150,
+        "ammo": 500,
+        "damage": 2,
+        "dispersion": 0.007,
+        "projectileMass": 0.0113,
+        "beltId": "raf-303-4to1"
+      },
       "count": 1,
-      "azimuth": [-135, -45],
-      "elevation": [-25, 35],
+      "barrelLengthM": 0.55,
+      "azimuth": [
+        -135,
+        -45
+      ],
+      "elevation": [
+        -25,
+        35
+      ],
       "traverse": 60,
       "elevationRate": 55,
       "powered": false,
-      "crew": [-2.10, -0.55, -0.35],
+      "crew": [
+        -2.1,
+        -0.55,
+        -0.35
+      ],
       "occlusion": [],
       "source": "Port waist beam flexible .303 Browning."
     },
     {
       "name": "beam_right",
-      "pivot": [-2.10, 0.82, -0.45],
-      "gun": { "name": ".303 Browning", "muzzleVelocity": 744, "rpm": 1150, "ammo": 500, "damage": 2, "dispersion": 0.007, "projectileMass": 0.0113, "beltId": "raf-303-4to1" },
+      "pivot": [
+        -2.1,
+        0.82,
+        -0.45
+      ],
+      "gun": {
+        "name": ".303 Browning",
+        "muzzleVelocity": 744,
+        "rpm": 1150,
+        "ammo": 500,
+        "damage": 2,
+        "dispersion": 0.007,
+        "projectileMass": 0.0113,
+        "beltId": "raf-303-4to1"
+      },
       "count": 1,
-      "azimuth": [45, 135],
-      "elevation": [-25, 35],
+      "barrelLengthM": 0.55,
+      "azimuth": [
+        45,
+        135
+      ],
+      "elevation": [
+        -25,
+        35
+      ],
       "traverse": 60,
       "elevationRate": 55,
       "powered": false,
-      "crew": [-2.10, 0.55, -0.35],
+      "crew": [
+        -2.1,
+        0.55,
+        -0.35
+      ],
       "occlusion": [],
       "source": "Starboard waist beam flexible .303 Browning."
     }

@@ -3,7 +3,11 @@
   "mounts": [
     {
       "name": "dorsal",
-      "pivot": [-1.10, 0.0, -1.75],
+      "pivot": [
+        -1.38,
+        0.0,
+        -1.92
+      ],
       "gun": {
         "name": "MG 15",
         "muzzleVelocity": 760,
@@ -15,14 +19,40 @@
         "beltId": "lw-mg81-def"
       },
       "count": 1,
-      "azimuth": [-180, 180],
-      "elevation": [0, 85],
+      "barrelLengthM": 0.79,
+      "azimuth": [
+        -180,
+        180
+      ],
+      "elevation": [
+        0,
+        85
+      ],
       "traverse": 60,
       "elevationRate": 60,
       "powered": false,
-      "crew": [-1.10, 0.0, -1.75],
+      "crew": [
+        -1.38,
+        0.0,
+        -1.55
+      ],
       "occlusion": [
-        { "direction": [0, 0, 1], "halfAngle": 55 }
+        {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "halfAngle": 55
+        },
+        {
+          "direction": [
+            1,
+            0,
+            0
+          ],
+          "halfAngle": 25
+        }
       ],
       "source": "g4e dorsal MG 15 (1 x 7.92 mm, 1,125 rounds); hand-held open position at the drawn cabin-roof dome, s 6.10 m. Fit from the g3e/g4e summary (IL-2 Sturmovik museum g4e, Wikipedia Ju 52); arc estimated, no g4e gunner's manual found."
     }
