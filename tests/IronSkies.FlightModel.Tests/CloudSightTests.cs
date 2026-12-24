@@ -70,7 +70,8 @@ public sealed class CloudSightTests
                 var observer = new Vec3(-200_000.0 + i * 3_500.0, 30_000.0 - i * 150.0, 100.0);
                 var line = new Vec3(2_000.0, -1_000.0, 7_000.0);
                 Vec3 from = observer + new Vec3(Origin.Easting, Origin.Northing, 0.0);
-                bool expected = field.OpticalDepth(from, from + line, 600.0) < WeatherCloudLineOfSight.HiddenOpticalDepth;
+                bool expected = field.OpticalDepth(from, from + line, 600.0)
+                    + field.RainOpticalDepth(from, from + line, front, 600.0, 10.0) < WeatherCloudLineOfSight.HiddenOpticalDepth;
                 Assert.Equal(expected, asked.IsClear(observer, line));
                 _ = expected ? clear++ : hidden++;
             }
@@ -135,6 +136,25 @@ public sealed class CloudSightTests
         Assert.False(Spots(sight));
     }
 
+    [Theory]
+    [InlineData(3_000.0, 1_000.0, 25_000.0)] // rain
+    [InlineData(0.0, 500.0, 8_000.0)] // snow hides much sooner
+    public void WeatherCloudSight_RainAndSnowBelowTheCloudHideFarTargets(double freezingLevelM, double seenM, double hiddenM)
+    {
+        WeatherPreset Sky(double precipitation) => new(
+            "rain-test", 3.0, 250.0, 0.143, 500.0, 0.2, 200.0, 0.02, freezingLevelMslM: freezingLevelM,
+            precipitationIntensity: precipitation,
+            cloudLayers: [new CloudLayerSpec(1_500.0, 4_500.0, 1.0, detail: new CloudLayerDetail(CloudType.Nimbostratus))]);
+
+        WeatherCloudLineOfSight sight = NewSight();
+        var eye = new Vec3(0.0, 0.0, 600.0);
+        sight.SetWeather(Sky(0.5), 60.0);
+        Assert.True(sight.IsClear(eye, new Vec3(seenM, 0.0, 0.0)));
+        Assert.False(sight.IsClear(eye, new Vec3(hiddenM, 0.0, 0.0)));
+        sight.SetWeather(Sky(0.0), 60.0);
+        Assert.True(sight.IsClear(eye, new Vec3(hiddenM, 0.0, 0.0)));
+    }
+
     [Fact]
     public void WeatherCloudSight_DoesNotAllocate()
     {
@@ -151,9 +171,7 @@ public sealed class CloudSightTests
         }
 
         Ask();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        Ask();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(0, AllocationProbe.MinAllocatedBytes(Ask));
     }
 
     [Fact]

@@ -151,6 +151,12 @@ internal sealed partial class WeatherVisualController
             ? WeatherVisualParams.SmoothStep(50.0, 650.0, sample.AltitudeMslM - sample.HighestCloudTopMslM)
             : 1.0;
         cloudCover = sample.TotalCloudCoverage * (1.0 - above);
+
+        // Haze freezes to crystals in hard frost. Estimate: from -4 °C at the ground, all of it at -7 °C,
+        // which is near the coldest weather that the generator makes.
+        double groundC = 15.0 + sample.SurfaceTemperatureOffsetC;
+        PhysicalAtmosphere.IceHaze = (float)(WeatherVisualParams.SmoothStep(4.0, 7.0, -groundC)
+            * (1.0 - WeatherVisualParams.SmoothStep(20.0, 45.0, sample.VisibilityKm ?? RegionalWeatherMap.DefaultClearVisibilityKm)));
         var medium = new AtmosphereMedium(
             sample.VisibilityKm ?? RegionalWeatherMap.DefaultClearVisibilityKm,
             Math.Clamp(hazeTopM, 50.0, 9_000.0),
@@ -220,8 +226,14 @@ internal sealed partial class WeatherVisualController
 
         WeatherSample sample = WeatherPresetDiscovery.SampleAtObserver(
             preset, sim, ground, origin, simTimeSec, globe);
-        _latestSample = sample;
         double groundM = sample.AltitudeMslM - sample.AltitudeAglM;
+        if (preset.Regions.Count == 0 && sample.FogTopMslM is { } fogTopM)
+        {
+            // Haze fills the valley; it does not climb over the ridge below the aircraft (spec 0086).
+            sample = sample with { FogTopMslM = fogTopM - groundM + ValleyFloorM(sim, origin, camera, groundM) };
+        }
+
+        _latestSample = sample;
         NearSurface = preset.Varies
             ? preset.SampleAt(
                 sample.LatitudeDeg, sample.LongitudeDeg, groundM + WeatherPreset.ReferenceHeightM, simTimeSec, groundM)
@@ -582,22 +594,16 @@ internal sealed partial class WeatherVisualController
         ApplySunlight(in atmo, in visual, in sample);
 
         WorldSurfaceWeatherState surfaceWx = WorldSurfaceWeatherModel.Compute(
-            _latestVisual.RainIntensity, // the ground is wet or white in the whole region
+            _latestVisual.RainIntensity,
             _latestVisual.SnowIntensity,
             atmo.OvercastFactor,
             atmo.SunElevationDegrees,
             simTimeSec);
+        surfaceWx = UpdateGround(preset, sessionSeed, in surfaceWx, in sample, sim, origin, camera, simTimeSec);
         _latestSurfaceWeather = surfaceWx;
-        float wxWet = (float)surfaceWx.Wetness;
-        float wxPud = (float)surfaceWx.PuddleFill;
-        float wxSnow = (float)surfaceWx.SnowCover;
-        float wxTime = (float)surfaceWx.FlowTimeSec;
         float wxSss = (float)surfaceWx.FoliageSssScale;
-        _terrain.SetSurfaceWeather(wxWet, wxPud, wxSnow, wxTime, force: force);
-        _terrain.SetSnowLine((float)WorldSurfaceWeatherModel.SnowLineMslM(sample.FreezingLevelMslM));
-        _structures?.SetSurfaceWeather(wxWet, wxPud, wxSnow, wxTime, force: force);
-        _forests?.SetSurfaceWeather(wxWet, wxSnow, wxSss, force: force);
-        _clutter?.SetSurfaceWeather(wxWet, wxSnow, wxSss, force: force);
+        _forests?.SetSssScale(wxSss, force);
+        _clutter?.SetSssScale(wxSss, force);
 
         Vector3 camPos = camera.GlobalPosition;
         Vector3 camVel = Vector3.Zero;

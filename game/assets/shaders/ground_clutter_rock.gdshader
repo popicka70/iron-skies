@@ -4,13 +4,12 @@ shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
 #include "direct_sun.gdshaderinc"
+#include "ground_weather.gdshaderinc"
 
 uniform float agl_fade = 1.0;
 uniform float fade_start = 175.0;
 uniform float fade_end = 245.0;
 uniform float night_gain = 1.0;
-uniform float weather_wetness = 0.0;
-uniform float weather_snow = 0.0;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_nrm;
@@ -44,6 +43,8 @@ void fragment() {
 	float rough = mix(0.82, 0.94, m);
 	float spec = 0.18;
 
+	vec4 on_ground = ground_weather(v_world_pos, 0.0);
+	float weather_wetness = on_ground.x, weather_snow = on_ground.z;
 	if (weather_wetness > 0.001) {
 		col *= mix(1.0, 0.62, weather_wetness);
 		rough = mix(rough, 0.28, weather_wetness * 0.72);

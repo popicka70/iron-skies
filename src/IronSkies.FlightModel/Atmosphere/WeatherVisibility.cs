@@ -36,6 +36,28 @@ public static class WeatherVisibility
     public const double DefaultHazeScaleHeightM = 1_500.0;
 
     /// <summary>
+    /// Air that is worse than this visibility holds murk below an inversion: fog, smoke, moist haze. It ends
+    /// within a few hundred metres, and above it the view is wide (spec 0086). An estimate.
+    /// </summary>
+    public const double BackgroundVisibilityKm = 25.0;
+
+    /// <summary>The murk thins by e over this height above the haze top (estimate).</summary>
+    public const double MurkScaleHeightM = 180.0;
+
+    /// <summary>Extinction at a height above the haze top as a share of the value below it.</summary>
+    public static double ShareAboveHaze(double visibilityKm, double aboveTopM, double scaleHeightM)
+    {
+        if (aboveTopM <= 0.0)
+        {
+            return 1.0;
+        }
+
+        double background = DeterministicMath.Min(1.0, visibilityKm / BackgroundVisibilityKm);
+        return background * DeterministicMath.Exp(-aboveTopM / scaleHeightM)
+            + (1.0 - background) * DeterministicMath.Exp(-aboveTopM / MurkScaleHeightM);
+    }
+
+    /// <summary>
     /// Koschmieder extinction coefficient (per metre) for a visibility in kilometres:
     /// <c>σ = 3.912 / (V·1000)</c>.
     /// </summary>
@@ -60,7 +82,7 @@ public static class WeatherVisibility
             return sigma0;
         }
 
-        return sigma0 * DeterministicMath.Exp(-(agl - hazeTopM.Value) / scaleHeightM);
+        return sigma0 * ShareAboveHaze(visibilityKm, agl - hazeTopM.Value, scaleHeightM);
     }
 
     /// <summary>

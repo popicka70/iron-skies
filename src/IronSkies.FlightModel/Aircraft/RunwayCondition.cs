@@ -17,10 +17,13 @@ public readonly record struct RunwayCondition(double Braking, double AddedRollin
     private const double FullFrom = 0.2; // precipitation intensity that covers the ground
 
     /// <summary>From rain and snow (0 … 1) and the temperature at the ground.</summary>
-    public static RunwayCondition From(double rain, double snow, double temperatureC)
+    public static RunwayCondition From(double rain, double snow, double temperatureC) => OnGround(
+        DeterministicMath.Clamp(rain / FullFrom, 0.0, 1.0), DeterministicMath.Clamp(snow / FullFrom, 0.0, 1.0),
+        temperatureC);
+
+    /// <summary>From the shares of the ground that are wet and white (spec 0086).</summary>
+    public static RunwayCondition OnGround(double wet, double white, double temperatureC)
     {
-        double wet = DeterministicMath.Clamp(rain / FullFrom, 0.0, 1.0);
-        double white = DeterministicMath.Clamp(snow / FullFrom, 0.0, 1.0);
         double frozen = wet * DeterministicMath.Clamp(-temperatureC, 0.0, 1.0); // rain on frozen ground
         double grip = DeterministicMath.Lerp(DeterministicMath.Lerp(1.0, Wet, wet), Ice, frozen);
         return new RunwayCondition(

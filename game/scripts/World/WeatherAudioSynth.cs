@@ -30,6 +30,13 @@ public sealed class WeatherAudioSynth
     private double _dropLpL, _dropLpR;
     private double _dropRatePerSample;
     private double _hits = 1.0;
+    private double _wet = 1.0; // 1 rain, less for sleet, which falls softer
+
+    // Hailstones: short knocks that let the skin of the aircraft ring.
+    private double _hailLevel;
+    private double _hailRatePerSample;
+    private double _hailPosL, _hailVelL, _hailPosR, _hailVelR;
+    private double _hailTone = 0.2;
 
     // Snowstorm muffled wind DSP filters.
     private double _snowLpL, _snowLpR;
@@ -48,6 +55,7 @@ public sealed class WeatherAudioSynth
     public bool IsActive =>
         _rainLevel > 1e-4
         || _snowLevel > 1e-4
+        || _hailLevel > 1e-4
         || _thunderEnv > 1e-4
         || _thunderTarget > 1e-4;
 
@@ -63,12 +71,16 @@ public sealed class WeatherAudioSynth
 
         double targetRain = Math.Clamp(visual.RainIntensity, 0.0, 1.0);
         double targetSnow = Math.Clamp(visual.SnowIntensity, 0.0, 1.0);
+        double targetHail = Math.Clamp(visual.HailIntensity, 0.0, 1.0);
+        double targetWet = targetRain > 1e-3 ? targetRain / (targetRain + targetSnow) : 1.0;
         double targetWind = Math.Clamp(visual.WindSpeedMs / 25.0, 0.0, 1.0);
         double open = Math.Clamp(canopyOpenFraction, 0.0, 1.0);
         double targetCockpit = cockpitView ? (1.0 - 0.72 * open) : 0.0;
 
         _rainLevel += (targetRain - _rainLevel) * smooth;
         _snowLevel += (targetSnow - _snowLevel) * smooth;
+        _hailLevel += (targetHail - _hailLevel) * smooth;
+        _wet += (targetWet - _wet) * smooth;
         _windNorm += (targetWind - _windNorm) * smooth;
         _cockpitMix += (targetCockpit - _cockpitMix) * smooth;
 
@@ -77,6 +89,7 @@ public sealed class WeatherAudioSynth
         double targetHits = 1.0 + 1.5 * Math.Clamp(airspeedMs / 140.0, 0.0, 1.0);
         _hits += (targetHits - _hits) * smooth;
         _dropRatePerSample = _rainLevel * 0.0045 * _hits;
+        _hailRatePerSample = _hailLevel * 0.0012 * _hits; // about 50 to 130 stones per second
     }
 
     /// <summary>
@@ -135,7 +148,7 @@ public sealed class WeatherAudioSynth
             _dropEnvL *= 0.988;
             _dropEnvR *= 0.988;
 
-            double dropFilter = 0.22 - 0.12 * _cockpitMix;
+            double dropFilter = (0.22 - 0.12 * _cockpitMix) * (0.4 + 0.6 * _wet);
             _dropLpL += dropFilter * (nL * _dropEnvL - _dropLpL);
             _dropLpR += dropFilter * (nR * _dropEnvR - _dropLpR);
 
@@ -162,7 +175,17 @@ public sealed class WeatherAudioSynth
             outR += _snowLpR * snowGain;
         }
 
-        // 3. Distant thunder rumble
+        // 3. Hail on metal and glass
+        if (_hailLevel > 1e-4)
+        {
+            Knock(ref _rngL, ref _hailPosL, ref _hailVelL);
+            Knock(ref _rngR, ref _hailPosR, ref _hailVelR);
+            double hailGain = 0.34 - 0.10 * _cockpitMix;
+            outL += _hailPosL * hailGain;
+            outR += _hailPosR * hailGain;
+        }
+
+        // 4. Distant thunder rumble
         if (_thunderEnv > 1e-4 || _thunderTarget > 1e-4)
         {
             if (_thunderTarget > _thunderEnv)
@@ -195,6 +218,20 @@ public sealed class WeatherAudioSynth
 
         left = (float)Math.Clamp(outL, -0.85, 0.85);
         right = (float)Math.Clamp(outR, -0.85, 0.85);
+    }
+
+    // A stone strikes a damped spring of 700 to 2,200 Hz.
+    private void Knock(ref uint seed, ref double position, ref double velocity)
+    {
+        if (NextUnit(ref seed) < _hailRatePerSample)
+        {
+            double size = NextUnit(ref seed);
+            velocity += (0.15 + 0.85 * size * size) * (NextUnit(ref seed) < 0.5 ? -1.0 : 1.0) * _hailTone;
+            _hailTone = 0.10 + 0.21 * NextUnit(ref seed);
+        }
+
+        velocity = (velocity - _hailTone * _hailTone * position) * 0.991;
+        position += velocity;
     }
 
     private static uint NextUInt(ref uint seed)

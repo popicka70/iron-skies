@@ -31,16 +31,13 @@ public sealed partial class ForestStreamer
     private readonly List<Instance> _roadBroadleafMidList = new(2048);
     private readonly List<Instance> _shadowRoadBroadleafList = new(512);
 
-    private float _surfaceWetness;
-    private float _surfaceSnow;
     private float _surfaceSssScale = 1.0f;
 
-    public void SetSurfaceWeather(float wetness, float snow, float sssScale, bool force = false)
+    /// <summary>Share of the light through leaves that the clouds leave.</summary>
+    public void SetSssScale(float sssScale, bool force = false)
     {
-        _surfaceWetness = wetness;
-        _surfaceSnow = snow;
         _surfaceSssScale = sssScale;
-        _assets?.SetSurfaceWeather(wetness, snow, sssScale, force);
+        _assets?.SetSssScale(sssScale, force);
     }
 
     private void InitBocageLayers()
@@ -80,7 +77,7 @@ public sealed partial class ForestStreamer
                 _uploadBufferPool, aabbHalfExtent: 950.0f, useCustomData: false);
         }
 
-        _assets.SetSurfaceWeather(_surfaceWetness, _surfaceSnow, _surfaceSssScale, force: true);
+        _assets.SetSssScale(_surfaceSssScale, force: true);
     }
 
     private void ClearBocageRoadsideLists()

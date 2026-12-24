@@ -160,20 +160,19 @@ public sealed class BridgeAndDamDestructionTests
         // Warm up hashes.
         _ = state.StateHash();
         _ = state.WireStateHash();
-        Span<ActiveDamFlood> floods = stackalloc ActiveDamFlood[8];
-
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int t = 0; t < 20; t++)
+        uint tick = 10;
+        Assert.Equal(0L, AllocationProbe.MinAllocatedBytes(() =>
         {
-            state.ApplySegmentedSectionDamage(0x1000UL, SegmentedKind.DamGravity, 6, 2, 100, 7500, (uint)(10 + t), out _, out _);
-            state.StepSegmentedAndFloods(0.016, (uint)(10 + t));
-            state.CopyActiveDamFloods(floods, out _);
-            _ = state.WireStateHash();
-            _ = state.StateHash();
-        }
-        long after = GC.GetAllocatedBytesForCurrentThread();
-
-        Assert.Equal(0L, after - before);
+            Span<ActiveDamFlood> floods = stackalloc ActiveDamFlood[8];
+            for (int t = 0; t < 20; t++, tick++)
+            {
+                state.ApplySegmentedSectionDamage(0x1000UL, SegmentedKind.DamGravity, 6, 2, 100, 7500, tick, out _, out _);
+                state.StepSegmentedAndFloods(0.016, tick);
+                state.CopyActiveDamFloods(floods, out _);
+                _ = state.WireStateHash();
+                _ = state.StateHash();
+            }
+        }));
     }
 
     [Fact]

@@ -5,8 +5,8 @@ namespace IronSkies.FlightModel.Ai;
 
 /// <summary>
 /// Cloud line of sight for every AI observer: fighters, defensive gunners and optically aimed flak
-/// (spec 0082). It asks the shared <see cref="CloudFieldModel"/>, so the answer is the cloud that the
-/// player sees, does not depend on the graphics settings and is the same in single-player and on the
+/// (spec 0082). It asks the shared <see cref="CloudFieldModel"/>, so the answer is the cloud, rain and snow
+/// that the player sees, does not depend on the graphics settings and is the same in single-player and on the
 /// server. Positions are theatre-local grid metres.
 /// <para>
 /// Observers ask 240 times a second. Both ends are therefore rounded to 50 m and time to half a second,
@@ -83,7 +83,11 @@ public sealed class WeatherCloudLineOfSight : ILineOfSightQuery
             Vec3 a = new Vec3(q.Ax, q.Ay, q.Az) * CellM + _origin;
             Vec3 b = new Vec3(q.Bx, q.By, q.Bz) * CellM + _origin;
             entry.Question = q;
-            entry.Clear = field.OpticalDepth(a, b, _time * TimeStepSec, HiddenOpticalDepth) < HiddenOpticalDepth;
+            double depth = field.OpticalDepth(a, b, _time * TimeStepSec, HiddenOpticalDepth);
+            depth += depth < HiddenOpticalDepth
+                ? field.RainOpticalDepth(a, b, _preset!, _time * TimeStepSec, HiddenOpticalDepth - depth)
+                : 0.0;
+            entry.Clear = depth < HiddenOpticalDepth;
             entry.Valid = true;
         }
 

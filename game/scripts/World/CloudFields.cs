@@ -14,14 +14,19 @@ namespace IronSkies.Game.World;
 internal static class CloudFields
 {
     private const string CatalogPath = "res://assets/weather/catalog/cloud-types.json";
+    private const string FloorsPath = "res://assets/weather/catalog/valley-floors.gz";
     private static CloudTypeCatalog? _catalog;
+    private static ValleyFloorMap? _floors;
 
     public static CloudTypeCatalog Catalog => _catalog ??= CloudTypeCatalog.Parse(
         Godot.FileAccess.GetFileAsString(CatalogPath));
 
+    public static ValleyFloorMap Floors => _floors ??= ValleyFloorMap.Parse(
+        Godot.FileAccess.GetFileAsBytes(FloorsPath));
+
     /// <summary>One instance per thread: a model keeps caches.</summary>
     public static CloudFieldModel Create(WeatherPreset preset, ulong sessionSeed) =>
-        new(preset, Catalog, sessionSeed, ToGeodetic);
+        new(preset, Catalog, sessionSeed, ToGeodetic, Floors);
 
     /// <summary>
     /// Cloud sight for the AI of one process. <paramref name="sessionSeed"/> is read at every weather change.

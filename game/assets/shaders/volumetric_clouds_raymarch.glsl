@@ -89,6 +89,23 @@ CloudWeatherSample map_at(vec2 pos_en) {
     return vc_sample_weather_field(tex_weather0, tex_weather1, tex_weather2, pos_en, CLOUD_MAP_CENTERS);
 }
 
+// Cloud around the eye is never even: it is mixed with drier air in lumps of about 85 m, and patches of
+// 400 m are thicker above than others. Without that a pilot in cloud would see one grey that never moves.
+// Inside a thick layer one sees 50 m far, so only the small lumps show in one picture; the large ones
+// make it lighter and darker on the way. Seen from outside the same light would look like dirt on the
+// cloud, so it needs an eye in cloud (0 to 1). The mean stays what the shared model says; amounts are estimates.
+const float STIR_FAR_M = 900.0;
+
+void stir(inout CloudMatter m, vec3 at, float t, float eye_in_cloud) {
+    float near = 1.0 - smoothstep(0.4 * STIR_FAR_M, STIR_FAR_M, t);
+    float lumps = textureLod(tex_detail_noise, at / VC_DETAIL_FINE_M, 0.0).a - 0.5;
+    float patches = textureLod(tex_detail_noise, at.yzx / (2.0 * VC_DETAIL_MED_M), 0.0).a - 0.5;
+    m.ext *= clamp(1.0 + near * (mix(2.6, 4.0, eye_in_cloud) * lumps + mix(1.2, 2.4, eye_in_cloud) * patches), 0.12, 2.4);
+    float above = near * eye_in_cloud * (7.0 * lumps + 4.0 * patches);
+    m.above_m *= clamp(1.0 + above, 0.08, 2.5);
+    m.below_m *= clamp(1.0 - 0.7 * above, 0.08, 2.5);
+}
+
 CloudMatter matter_at(vec2 pos_en, float alt, CloudWeatherSample wf, float detail, float footprint_m) {
     return vc_sample_matter(
         pos_en, alt, wf, u.adv_low_mid.xy, u.adv_low_mid.zw, u.glow_time_and_air.z, detail, footprint_m,
@@ -207,7 +224,7 @@ vec3 sunbeams(
     // Under a closed deck there are no beams, and the light of the haze comes from everywhere.
     float strength = u.beam_slope.w * smoothstep(0.02, 0.20, mean);
     float reach = min(transmittance > 0.3 ? scene_m : cloud_m, BEAM_REACH_M);
-    if (strength <= 0.0 || reach < 200.0) {
+    if (strength <= 0.0 || reach < 60.0) {
         return vec3(0.0);
     }
     float lit = 0.0;
@@ -229,8 +246,9 @@ vec3 sunbeams(
     vec4 haze = mix(haze_light(rd, min(cloud_m, BEAM_REACH_M)), haze_light(rd, min(scene_m, BEAM_REACH_M)), transmittance);
     float b = 1.3844 - 1.24 * cos_theta;
     float phase = 0.387267 * (1.0 + cos_theta * cos_theta) / (b * sqrt(b));
-    // Haze in shadow is not black: sky, ground and cloud light it from all sides.
-    vec3 around = 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb) * (haze.a * max(-change, 0.0));
+    // Haze in shadow is not black: sky, ground and cloud light it from all sides. Below a nearly closed
+    // deck the table already holds that light.
+    vec3 around = 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb) * (haze.a * max(-change, 0.0) * smoothstep(0.05, 0.45, mean));
     return (haze.rgb * (phase * change) + around) * strength;
 }
 
@@ -252,6 +270,17 @@ vec3 flash_light(vec3 pos, float height) {
 }
 
 #include "volumetric_clouds_rain.glslinc"
+
+// Flat crystals mirror a low sun into a pillar; the same as in sky_physical.gdshader.
+float sun_pillar(vec3 dir, vec3 sun) {
+    float low = smoothstep(0.14, 0.05, sun.y);
+    if (low <= 0.0 || dot(dir.xz, sun.xz) <= 0.0) {
+        return 0.0;
+    }
+    float across = (dir.x * sun.z - dir.z * sun.x) / (length(dir.xz) * length(sun.xz)) * 57.3 / 0.55;
+    float along = abs(asin(dir.y) - asin(sun.y)) * 57.3;
+    return low * exp(-across * across - along / 3.5);
+}
 
 // High ice cloud, drawn as one thin layer.
 void evaluate_high_cirrus(
@@ -304,7 +333,10 @@ void evaluate_high_cirrus(
     float angle = degrees(acos(clamp(cos_theta, -1.0, 1.0)));
     vec3 past = angle - vec3(21.7, 22.0, 22.4);
     vec3 halo = 0.80 * smoothstep(vec3(-0.35), vec3(0.25), past) * exp(-max(past, vec3(0.0)) / 1.3);
-    halo *= smoothstep(0.55, 0.85, wf.high_type) * exp(-0.5 * depth);
+    halo *= exp(-0.5 * depth);
+    // The pillar stays visible through a long flat way: crystals on all of it mirror the sun alike.
+    halo += 16.0 * exp(-0.5 * cover * wf.high_depth) * sun_pillar(rd, light_dir);
+    halo *= smoothstep(0.55, 0.85, wf.high_type);
     vec3 light = u.light_and_flash.rgb * ((phase + halo) * exp(-0.3 * sun_depth) * smoothstep(-0.02, 0.02, light_dir.y + 0.05))
         + 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb);
 
@@ -446,6 +478,12 @@ void main() {
         float last_ext = 0.0;
         vec3 last_radiance = vec3(0.0);
 
+        float eye_in_cloud = 0.0;
+        if (inside_deck) {
+            vec2 eye_en = vec2(ro.x, -ro.z);
+            eye_in_cloud = smoothstep(0.0, 0.015, matter_at(eye_en, cam_alt, map_at(eye_en), 0.0, 100.0).ext);
+        }
+
         for (int i = 0; i < 156; i++) {
             if (i >= max_iters || t >= t_stop || transmittance < CLOSED) {
                 break;
@@ -489,6 +527,9 @@ void main() {
             float footprint_m = t * cone_angle;
             float detail_w = in_cloud ? (1.0 - smoothstep(28000.0, 95000.0, t) * 0.72) : -1.0;
             CloudMatter m = matter_at(pos_en, alt, wf, detail_w, footprint_m);
+            if (inside_deck && t < STIR_FAR_M && m.ext > 1.0e-6) {
+                stir(m, vec3(pos_en + u.adv_low_mid.xy, alt), t, eye_in_cloud);
+            }
             float ext = m.ext;
 
             if (ext <= 1.0e-6) {

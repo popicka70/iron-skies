@@ -134,4 +134,50 @@ public class RainTests(ITestOutputHelper output)
             Assert.True(wet > 0, preset.Name);
         }
     }
+
+    [Fact]
+    public void HailFallsInTheCoreOfStrongStormsOnly()
+    {
+        CloudFieldModel storms = Field(Situation("severe-storms", 7)), layer = Field(Situation("steady-rain", 10));
+        int rain = 0, hail = 0, melted = 0;
+        double heaviest = 0.0;
+        for (int i = 0; i < 40_000; i++)
+        {
+            double east = East0 + i % 200 * 1_000.0, north = North0 + i / 200 * 1_000.0;
+            Assert.Equal(0.0, layer.PrecipitationAt(new Vec3(east, north, 100.0), 2_000.0, 600.0).Hail);
+            Precipitation p = storms.PrecipitationAt(new Vec3(east, north, 100.0), 3_000.0, 600.0);
+            rain += p.RateMmH > 1.0 ? 1 : 0;
+            heaviest = System.Math.Max(heaviest, p.RateMmH);
+            hail += p.Hail > 0.5 ? 1 : 0;
+            melted += storms.PrecipitationAt(new Vec3(east, north, 100.0), 5_000.0, 600.0).Hail > 0.0 ? 1 : 0;
+            Assert.True(p.Hail == 0.0 || p.RateMmH > 6.0);
+        }
+
+        output.WriteLine($"rain {rain}, hail {hail} of 40000, heaviest {heaviest:F0} mm/h");
+        Assert.InRange(hail, 20, rain / 4);
+        Assert.Equal(0, melted);
+    }
+
+    [Fact]
+    public void LayersRainEvenlyAndShowersDoNot()
+    {
+        Assert.True(MeanSteady("steady-rain", 10) > 0.9);
+        Assert.True(MeanSteady("showers", 4) < 0.1);
+
+        double MeanSteady(string id, int month)
+        {
+            CloudFieldModel field = Field(Situation(id, month));
+            double sum = 0.0, count = 0.0;
+            for (int i = 0; i < 2_500; i++)
+            {
+                if (field.TryRain(East0 + i % 50 * 900.0, North0 + i / 50 * 900.0, 0.0, out RainFall fall))
+                {
+                    sum += fall.Steady;
+                    count++;
+                }
+            }
+
+            return sum / count;
+        }
+    }
 }

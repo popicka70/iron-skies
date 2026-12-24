@@ -160,6 +160,16 @@ public sealed class WeatherTimeline
             t < 0.5 ? a.Profile : b.Profile);
     }
 
+    /// <summary>
+    /// Share of a layer while one state of the sky changes to the next. Between two closed layers the new
+    /// one grows below the old one before that goes; if both were half there, the sky would open.
+    /// </summary>
+    internal static double FadeShare(double cover, double share)
+    {
+        double closed = DeterministicMath.Clamp((cover - 0.7) / 0.2, 0.0, 1.0);
+        return share + (DeterministicMath.Min(1.0, 2.0 * share) - share) * closed;
+    }
+
     // Layers of the same type become one; the others appear or fade with their own cover.
     private static CloudLayerSpec[] MixLayers(IReadOnlyList<CloudLayerSpec> from, IReadOnlyList<CloudLayerSpec> to, double t)
     {
@@ -175,7 +185,7 @@ public sealed class WeatherTimeline
 
             if (match < 0)
             {
-                result.Add(WithCover(in a, a.Coverage * (1.0 - t)));
+                result.Add(WithCover(in a, a.Coverage * FadeShare(a.Coverage, 1.0 - t)));
                 continue;
             }
 
@@ -183,7 +193,9 @@ public sealed class WeatherTimeline
             CloudLayerSpec b = to[match];
             result.Add(new CloudLayerSpec(
                 a.BaseMslM + (b.BaseMslM - a.BaseMslM) * t, a.TopMslM + (b.TopMslM - a.TopMslM) * t,
-                a.Coverage + (b.Coverage - a.Coverage) * t, a.IsStormCell, t < 0.5 ? a.Detail : b.Detail));
+                DeterministicMath.Min(
+                    DeterministicMath.Max(a.Coverage, b.Coverage),
+                    a.Coverage * FadeShare(a.Coverage, 1.0 - t) + b.Coverage * FadeShare(b.Coverage, t)), a.IsStormCell, t < 0.5 ? a.Detail : b.Detail));
         }
 
         for (int i = 0; i < to.Count; i++)
@@ -191,7 +203,7 @@ public sealed class WeatherTimeline
             if (!used[i])
             {
                 CloudLayerSpec added = to[i];
-                result.Add(WithCover(in added, added.Coverage * t));
+                result.Add(WithCover(in added, added.Coverage * FadeShare(added.Coverage, t)));
             }
         }
 

@@ -48,8 +48,7 @@ internal sealed class AircraftWeather(Func<ulong> sessionSeed, TerrainOrigin ori
             sim.TurbulenceIntensity = DeterministicMath.Max(sim.TurbulenceIntensity, air.Turbulence);
             if (sample.AltitudeMslM - groundM < GroundContactAglM)
             {
-                sim.Runway = RunwayCondition.From(
-                    sample.RainIntensity, sample.SnowIntensity, sample.TemperatureK - 273.15);
+                sim.Runway = _air.RunwayAt(preset, sim.State.Position, groundM, in sample, timeSec);
             }
         }
 

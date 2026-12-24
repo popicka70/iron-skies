@@ -51,12 +51,30 @@ internal static class PhysicalAtmosphere
     /// <summary>Increases with every new frame on screen.</summary>
     public static int Revision { get; private set; }
 
+    /// <summary>1 when the haze at the ground is ice crystals, which mirror a low sun into a pillar (spec 0086).</summary>
+    public static float IceHaze { get; set; }
+
     /// <summary>True while the sun, not the moon, is the light that casts shadows.</summary>
     public static bool SunIsMainLight => s_shown.Sun.Luminance >= s_shown.Moon.Luminance
         && s_shown.Sun.Luminance > 0.002;
 
     /// <summary>Radiance of the underside of the clouds, and in W the share of the sky they cover.</summary>
     public static Vector4 Ceiling { get; private set; }
+
+    /// <summary>
+    /// How bright a flake of snow looks: half of its light comes from above and half from the ground, so it is
+    /// dark against the sky and bright against the land. <paramref name="whiteGround"/> is the share of
+    /// snow on the ground.
+    /// </summary>
+    public static Color Flake(float whiteGround)
+    {
+        LinearRgb level = s_shown.Ground * (1.0 / AtmosphereModel.GroundAlbedo);
+        double ground = AtmosphereModel.GroundAlbedo + (SnowAlbedo - AtmosphereModel.GroundAlbedo) * whiteGround;
+        return SkyAtmosphereApplier.ToColor(ToSrgb(level * (0.45 * (1.0 + ground))));
+    }
+
+    /// <summary>Fresh snow on open country with some trees and houses (estimate).</summary>
+    public const double SnowAlbedo = 0.6;
 
     public static double CorrectionStops => s_stops;
 

@@ -23,8 +23,6 @@ public sealed partial class GroundClutterRing : Node3D
     private static readonly StringName ParamAglFade = "agl_fade";
     private static readonly StringName ParamNightGain = "night_gain";
     private static readonly StringName ParamSunSss = "sun_sss_strength";
-    private static readonly StringName ParamWeatherWetness = "weather_wetness";
-    private static readonly StringName ParamWeatherSnow = "weather_snow";
 
     private ITerrainSource _map = null!;
     private GlobeRender? _globe;
@@ -49,8 +47,6 @@ public sealed partial class GroundClutterRing : Node3D
     private int _lastCellY;
     private float _lastAglFade = -1.0f;
     private double _windTime;
-    private float _lastWetness = float.NaN;
-    private float _lastSnow = float.NaN;
     private float _lastSss = float.NaN;
     private float _lastNightGain = float.NaN;
     private Vector2 _lastWindDir;
@@ -198,7 +194,8 @@ public sealed partial class GroundClutterRing : Node3D
         _grassMaterial?.SetShaderParameter(ParamWindTime, (float)_windTime);
     }
 
-    public void SetSurfaceWeather(float wetness, float snow, float sssScale, bool force = false)
+    /// <summary>Share of the light through leaves that the clouds leave.</summary>
+    public void SetSssScale(float sssScale, bool force = false)
     {
         if (!_enabled)
         {
@@ -206,21 +203,13 @@ public sealed partial class GroundClutterRing : Node3D
         }
 
         if (!force
-            && MathF.Abs(wetness - _lastWetness) < 1e-4f
-            && MathF.Abs(snow - _lastSnow) < 1e-4f
             && MathF.Abs(sssScale - _lastSss) < 1e-4f)
         {
             return;
         }
 
-        _lastWetness = wetness;
-        _lastSnow = snow;
         _lastSss = sssScale;
-        _grassMaterial?.SetShaderParameter(ParamWeatherWetness, wetness);
-        _grassMaterial?.SetShaderParameter(ParamWeatherSnow, snow);
         _grassMaterial?.SetShaderParameter(ParamSunSss, 0.30f * sssScale);
-        _rockMaterial?.SetShaderParameter(ParamWeatherWetness, wetness);
-        _rockMaterial?.SetShaderParameter(ParamWeatherSnow, snow);
     }
 
     public void UpdateFocus(double east, double north, double altitudeMslM)

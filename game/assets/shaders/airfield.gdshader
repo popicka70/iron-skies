@@ -21,6 +21,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
 #include "direct_sun.gdshaderinc"
+#include "ground_weather.gdshaderinc"
 
 uniform int surface_type = 3;
 uniform float runway_length = 1200.0;
@@ -37,13 +38,9 @@ uniform sampler2DArray ground_detail_albedo_arr : filter_linear_mipmap_anisotrop
 uniform sampler2DArray ground_detail_normal_arr : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float ground_detail_enabled = 0.0;
 
-// Weather-reactive wet surface, puddles, ripples & snow dusting (0 = dry baseline invariant).
-uniform float weather_wetness = 0.0;
-uniform float weather_puddles = 0.0;
-uniform float weather_ripples = 0.0;
-uniform float weather_snow = 0.0;
+// How strongly this surface shows wetness, puddles, rings of drops and snow.
+uniform vec4 weather_response = vec4(1.0);
 uniform float weather_flash = 0.0;
-uniform float weather_time = 0.0;
 uniform float weather_night = 0.0;
 uniform vec3 weather_sun_dir = vec3(-0.426, 0.669, 0.609);
 uniform vec3 weather_sky_horizon : source_color = vec3(0.68, 0.76, 0.84);
@@ -671,6 +668,10 @@ void fragment() {
     // ---- WEATHER-REACTIVE WETNESS, PUDDLES, RIPPLES & WINTER SNOW DUSTING ----
     // Strictly bypassed when weather_wetness <= 0.001 && weather_snow <= 0.001 so calm/clear/desert
     // runs stay 100% bit-identical to the dry baseline.
+    vec4 on_ground = ground_weather(world_pos, 0.0);
+    float weather_wetness = on_ground.x * weather_response.x, weather_puddles = on_ground.y * weather_response.y;
+    float weather_ripples = on_ground.w * weather_response.z, weather_snow = on_ground.z * weather_response.w;
+    float weather_time = ground_weather_levels.z;
     if (weather_wetness > 0.001 || weather_snow > 0.001) {
         vec3 base_up_w = normalize(v_world_nrm);
         vec3 ref_axis = abs(base_up_w.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);

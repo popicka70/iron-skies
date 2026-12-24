@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "atmosphere.gdshaderinc"
 #include "direct_sun.gdshaderinc"
+#include "ground_weather.gdshaderinc"
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec2 wind_dir = vec2(1.0, 0.0);
@@ -15,8 +16,6 @@ uniform float fade_end = 240.0;
 uniform float alpha_scissor = 0.40;
 uniform float night_gain = 1.0;
 uniform float sun_sss_strength = 0.30;
-uniform float weather_wetness = 0.0;
-uniform float weather_snow = 0.0;
 
 varying vec3 v_world_pos;
 varying float v_cam_dist;
@@ -75,7 +74,9 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_pos = wp;
 	v_cam_dist = length(wp - CAMERA_POSITION_WORLD);
-	if (agl_fade <= 0.005 || v_cam_dist > fade_end + 8.0 || length(world_origin - CAMERA_POSITION_WORLD) > fade_end + 12.0) {
+	// Snow buries the tufts, one after the other.
+	float buried = 1.05 * ground_weather(world_origin, 0.0).z;
+	if (buried > 0.1 + 0.9 * fract(v_phase * 7.31) || agl_fade <= 0.005 || v_cam_dist > fade_end + 8.0 || length(world_origin - CAMERA_POSITION_WORLD) > fade_end + 12.0) {
 		VERTEX = vec3(0.0);
 	}
 }
@@ -110,6 +111,8 @@ void fragment() {
 	float spec = 0.16;
 	float sss = sun_sss_strength * v_tip * night_gain;
 
+	vec4 on_ground = ground_weather(v_world_pos, 0.0);
+	float weather_wetness = on_ground.x, weather_snow = on_ground.z;
 	if (weather_wetness > 0.001) {
 		col *= mix(1.0, 0.80, weather_wetness);
 		rough = mix(rough, 0.68, weather_wetness * 0.55);

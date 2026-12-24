@@ -66,12 +66,8 @@ public sealed partial class Airfield : Node3D
     private static readonly StringName ParamDistanceScaleGain = "distance_scale_gain";
     private static readonly StringName ParamMaxDistanceBoostM = "max_distance_boost_m";
     private static readonly StringName ParamDistanceAttenuation = "distance_attenuation";
-    private static readonly StringName ParamWeatherWetness = "weather_wetness";
-    private static readonly StringName ParamWeatherPuddles = "weather_puddles";
-    private static readonly StringName ParamWeatherRipples = "weather_ripples";
-    private static readonly StringName ParamWeatherSnow = "weather_snow";
+    private static readonly StringName ParamWeatherResponse = "weather_response";
     private static readonly StringName ParamWeatherFlash = "weather_flash";
-    private static readonly StringName ParamWeatherTime = "weather_time";
     private static readonly StringName ParamWeatherNight = "weather_night";
     private static readonly StringName ParamWeatherSunDir = "weather_sun_dir";
     private static readonly StringName ParamWeatherSkyHorizon = "weather_sky_horizon";
@@ -137,6 +133,7 @@ public sealed partial class Airfield : Node3D
     private double _nightTime;
     private float _lastNightFactor = -1.0f;
     private bool _weatherWasDry = true;
+    private float _lastWeatherFlash;
     private int _lastWeatherAtmoRevision = -1;
 
     // West-side dispersal apron bays (exact multiples of the 10 m runway longitudinal grid
@@ -381,28 +378,11 @@ public sealed partial class Airfield : Node3D
             return;
         }
 
-        PrecipitationController.PrecipitationSnapshot precip = PrecipitationController.Current;
-        if (!precip.Active
-            || (precip.RainIntensity <= AirfieldWeatherSurfaceModel.PrecipitationActiveThreshold
-                && precip.SnowIntensity <= AirfieldWeatherSurfaceModel.PrecipitationActiveThreshold))
+        // The ground map says where it is wet or white (ground_weather.gdshaderinc); a material only needs
+        // to know how its surface responds to that.
+        if (!GroundWeather.Active)
         {
-            if (_weatherWasDry)
-            {
-                return;
-            }
-
             _weatherWasDry = true;
-            for (int i = 0; i < count; i++)
-            {
-                ShaderMaterial mat = _surfaceMaterials[i].Material;
-                mat.SetShaderParameter(ParamWeatherWetness, 0.0f);
-                mat.SetShaderParameter(ParamWeatherPuddles, 0.0f);
-                mat.SetShaderParameter(ParamWeatherRipples, 0.0f);
-                mat.SetShaderParameter(ParamWeatherSnow, 0.0f);
-                mat.SetShaderParameter(ParamWeatherFlash, 0.0f);
-                mat.SetShaderParameter(ParamWeatherTime, 0.0f);
-            }
-
             return;
         }
 
@@ -438,29 +418,24 @@ public sealed partial class Airfield : Node3D
             sunColor = new Color(atm.DirectionalLightColor.R, atm.DirectionalLightColor.G, atm.DirectionalLightColor.B);
         }
 
-        bool anyActive = false;
+        float flash = PrecipitationController.Current.LightningFlash;
+        if (!syncAtmo && flash == _lastWeatherFlash)
+        {
+            return;
+        }
+
+        _lastWeatherFlash = flash;
         for (int i = 0; i < count; i++)
         {
-            SurfaceMaterialBinding binding = _surfaceMaterials[i];
-            AirfieldWeatherSurfaceModel.AirfieldWeatherSample sample = AirfieldWeatherSurfaceModel.Compute(
-                precip.RainIntensity,
-                precip.SnowIntensity,
-                precip.LightningFlash,
-                binding.SurfaceType,
-                atm.SunElevationDegrees,
-                precip.ElapsedTimeSec);
-
-            anyActive |= sample.AnyActive;
-            ShaderMaterial mat = binding.Material;
-            mat.SetShaderParameter(ParamWeatherWetness, sample.Wetness);
-            mat.SetShaderParameter(ParamWeatherPuddles, sample.PuddleFill);
-            mat.SetShaderParameter(ParamWeatherRipples, sample.RippleStrength);
-            mat.SetShaderParameter(ParamWeatherSnow, sample.SnowCover);
-            mat.SetShaderParameter(ParamWeatherFlash, sample.LightningGlint);
-            mat.SetShaderParameter(ParamWeatherTime, sample.FlowTimeSec);
-
+            ShaderMaterial mat = _surfaceMaterials[i].Material;
+            mat.SetShaderParameter(ParamWeatherFlash, flash);
             if (syncAtmo)
             {
+                AirfieldSurfaceType type = _surfaceMaterials[i].SurfaceType;
+                var rain = AirfieldWeatherSurfaceModel.Compute(1.0f, 0.0f, 0.0f, type, atm.SunElevationDegrees, 0.0);
+                var snow = AirfieldWeatherSurfaceModel.Compute(0.0f, 1.0f, 0.0f, type, atm.SunElevationDegrees, 0.0);
+                mat.SetShaderParameter(
+                    ParamWeatherResponse, new Vector4(rain.Wetness, rain.PuddleFill, rain.RippleStrength, snow.SnowCover));
                 mat.SetShaderParameter(ParamWeatherNight, nightFactor);
                 mat.SetShaderParameter(ParamWeatherSunDir, lightDir);
                 mat.SetShaderParameter(ParamWeatherSkyHorizon, skyHorizon);
@@ -469,7 +444,7 @@ public sealed partial class Airfield : Node3D
             }
         }
 
-        _weatherWasDry = !anyActive;
+        _weatherWasDry = false;
     }
 
     private void UpdateWindsocks(double delta)

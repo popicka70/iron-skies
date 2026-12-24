@@ -618,12 +618,6 @@ public readonly record struct WeatherSample(
         double? hazeTopAgl = FogTopMslM is null
             ? null
             : FogTopMslM.Value - (AltitudeMslM - AltitudeAglM);
-        if (hazeTopAgl is not null && hazeTopAgl.Value <= 0.0)
-        {
-            // Above a surface-hugging fog layer: thin exponentially from ground level.
-            hazeTopAgl = 0.0;
-        }
-
         return WeatherVisibility.EffectiveVisibilityKm(
             VisibilityKm.Value,
             hazeTopAgl,

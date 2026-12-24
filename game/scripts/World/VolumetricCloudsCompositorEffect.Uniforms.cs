@@ -79,7 +79,7 @@ public sealed partial class VolumetricCloudsCompositorEffect
             ground = ToLinearRgb(state.Atmosphere.GroundHorizonColor) * 0.3;
         }
 
-        ground *= 1.0 + 1.5 * state.SnowBias; // snow on the ground lights the clouds from below
+        ground *= 1.0 + (PhysicalAtmosphere.SnowAlbedo / AtmosphereModel.GroundAlbedo - 1.0) * state.WhiteGround; // snow on the ground lights the clouds from below
 
         static void Write(ReadOnlySpan<float> values, Span<float> to, ref int at)
         {

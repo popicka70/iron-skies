@@ -207,6 +207,34 @@ public static class CanopyWeatherFxModel
         return WrapFlowPhase(safePhase + dt * rate);
     }
 
+    /// <summary>Seconds in which the glass gets as wet as the rain makes it.</summary>
+    public const double WettingSec = 1.5;
+
+    /// <summary>Seconds in which drops on the glass of a parked aircraft dry (estimate).</summary>
+    public const double DryingSec = 120.0;
+
+    /// <summary>Seconds in which the air flow at full stretch blows the water off the glass (estimate).</summary>
+    public const double BlowOffSec = 5.0;
+
+    /// <summary>
+    /// Water on the glass, [0, 1]: it follows the rain within seconds. After the rain the air flow drives it
+    /// back, quickly in flight and hardly at all at a stand, so drops outlast a shower on the ground.
+    /// </summary>
+    public static float AdvanceWater(float water, double deltaSec, float rainStrength, double indicatedAirspeedMs)
+    {
+        double from = float.IsFinite(water) ? Math.Clamp(water, 0.0f, 1.0f) : 0.0;
+        double to = float.IsFinite(rainStrength) ? Math.Clamp(rainStrength, 0.0f, 1.0f) : 0.0;
+        if (!double.IsFinite(deltaSec) || deltaSec <= 0.0)
+        {
+            return (float)from;
+        }
+
+        double stretch = ComputeSlipstreamStretch(indicatedAirspeedMs);
+        double seconds = to > from ? WettingSec : 1.0 / (1.0 / DryingSec + stretch / BlowOffSec);
+        double next = to + (from - to) * Math.Exp(-Math.Min(deltaSec, 0.1) / seconds);
+        return to <= 0.0 && next < 0.01 ? 0.0f : (float)next;
+    }
+
     private static double ComputeFlowRate(float slipstreamStretch)
     {
         // Gentle gravity bead motion at standstill (~0.35), rising smoothly to brisk

@@ -139,6 +139,26 @@ public sealed class CanopyWeatherFxTests
         Assert.InRange(alt14000Blizzard.FrostRimeStrength, 0.50f, CanopyWeatherFxModel.MaxFrostRimeStrength);
     }
 
+    [Theory]
+    [InlineData(0.0, 60.0, 0.4, 0.9)]
+    [InlineData(135.0, 15.0, 0.0, 0.05)]
+    public void WaterOutlastsTheRainAtAStandAndIsBlownOffInFlight(double iasMs, double seconds, double least, double most)
+    {
+        float water = 0.0f;
+        for (int i = 0; i < 600; i++)
+        {
+            water = CanopyWeatherFxModel.AdvanceWater(water, 1.0 / 60.0, 0.9f, iasMs);
+        }
+
+        Assert.InRange(water, 0.88f, 0.9f);
+        for (int i = 0; i < (int)(seconds * 60.0); i++)
+        {
+            water = CanopyWeatherFxModel.AdvanceWater(water, 1.0 / 60.0, 0.0f, iasMs);
+        }
+
+        Assert.InRange(water, (float)least, (float)most);
+    }
+
     [Fact]
     public void AdvanceFlowPhase_IsContinuousAndBoundedAcrossAirspeedRamp()
     {
@@ -207,15 +227,14 @@ public sealed class CanopyWeatherFxTests
             sink += s.RainStrength + CanopyWeatherFxModel.AdvanceFlowPhase(sink, 0.016, 85.0, s.RainStrength);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10_000; i++)
+        Assert.Equal(0L, AllocationProbe.MinAllocatedBytes(() =>
         {
-            var s = CanopyWeatherFxModel.Compute(0.88f, 0.10f, 0.3f, 110.0, 7_200.0, i * 0.016);
-            sink += s.FrostRimeStrength + CanopyWeatherFxModel.AdvanceFlowPhase(s.FlowTime, 0.016, 110.0, s.RainStrength);
-        }
-        long after = GC.GetAllocatedBytesForCurrentThread();
-
-        Assert.Equal(0L, after - before);
+            for (int i = 0; i < 10_000; i++)
+            {
+                var s = CanopyWeatherFxModel.Compute(0.88f, 0.10f, 0.3f, 110.0, 7_200.0, i * 0.016);
+                sink += s.FrostRimeStrength + CanopyWeatherFxModel.AdvanceFlowPhase(s.FlowTime, 0.016, 110.0, s.RainStrength);
+            }
+        }));
         Assert.True(float.IsFinite(sink));
     }
 }
