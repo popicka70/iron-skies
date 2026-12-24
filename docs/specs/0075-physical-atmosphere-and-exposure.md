@@ -62,7 +62,7 @@ height and visibility gives a believable picture without hand-picked colours.
 7. [x] `ExposureModel`. Brightness of the view comes from the calculated sky in nine directions instead
    of a GPU readback. Values on `F11`.
 8. [x] `AgX` white 10 and contrast 1.70 on all presets (before: 2 and 1.18), compared with photographs
-   in three views and five settings.
+   in three views and five settings. Contrast is 1.55 since spec 0076.
 9. [x] Effects checked, not retuned one by one: their own light keeps its strength because exposure is
    applied to natural light, not to the picture. Smoke, dust and rain read the new sun values.
 10. [x] Spotting: the ADR-0024 model and its tests are unchanged; silhouettes take the new haze colour.

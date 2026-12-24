@@ -8,7 +8,7 @@
   - [`0021-round-earth-world.md`](../specs/0021-round-earth-world.md)
   - [`0015-view-range.md`](../specs/0015-view-range.md)
   - [`Cloudscape.cs`](../../game/scripts/World/Cloudscape.cs) · [`cloud_billboard.gdshader`](../../game/assets/shaders/cloud_billboard.gdshader)
-  - [`SkyAtmosphereModel.cs`](../../game/scripts/World/SkyAtmosphereModel.cs) · [`WeatherVisualParams.cs`](../../src/IronSkies.FlightModel/Atmosphere/WeatherVisualParams.cs) · [`CloudShadowModel.cs`](../../game/scripts/World/CloudShadowModel.cs) · [`ViewRangeController.cs`](../../game/scripts/World/ViewRangeController.cs)
+  - [`SkyAtmosphereModel.cs`](../../game/scripts/World/SkyAtmosphereModel.cs) · [`WeatherVisualParams.cs`](../../src/IronSkies.FlightModel/Atmosphere/WeatherVisualParams.cs) · [`ViewRangeController.cs`](../../game/scripts/World/ViewRangeController.cs)
 
 ---
 
