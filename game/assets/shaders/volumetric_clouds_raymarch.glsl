@@ -150,7 +150,7 @@ vec3 bows_of_drops(float cos_theta) {
     vec3 first = (angle - 2.4 * size) / 0.45;
     vec3 second = (angle - 4.4 * size) / 0.65;
     float bow = (angle - 39.0) / 2.6;
-    return 0.26 * exp(-first * first) + 0.10 * exp(-second * second) + 0.05 * exp(-angle * angle / 1.2)
+    return 0.42 * exp(-first * first) + 0.17 * exp(-second * second) + 0.05 * exp(-angle * angle / 1.2)
         + vec3(0.035 * exp(-bow * bow));
 }
 
