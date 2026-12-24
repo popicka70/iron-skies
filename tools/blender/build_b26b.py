@@ -678,6 +678,17 @@ def build_fuselage_and_cockpit(exterior, mats):
     bm_sd = bmesh.new()
     bm_sd.from_mesh(sill_deck.data)
     bmesh.ops.recalc_face_normals(bm_sd, faces=bm_sd.faces)
+    bm_sd.normal_update()
+    cockpit_ctr = Vector((0.0, 2.05, 0.45))
+    outward_score = sum(
+        f.calc_area() * f.normal.dot((f.calc_center_median() - cockpit_ctr).normalized())
+        for f in bm_sd.faces
+        if (f.calc_center_median() - cockpit_ctr).length > 1e-4
+    )
+    if outward_score < 0.0:
+        for f in bm_sd.faces:
+            f.normal_flip()
+        bm_sd.normal_update()
     bm_sd.to_mesh(sill_deck.data)
     bm_sd.free()
     set_part_tag(sill_deck, 0)
@@ -1199,13 +1210,24 @@ def build_engines(exterior, mats):
 
         # Rolled brushed-aluminum NACA intake lip + deep dark baffle plate
         lip_rings = [
-            ellipse_y(x, _y(front - 0.02), NACELLE_Z, r_cowl * 0.90, r_cowl * 0.85, 32),
             ellipse_y(x, _y(front + 0.02), NACELLE_Z, r_cowl * 0.965, r_cowl * 0.91, 32),
-            ellipse_y(x, _y(front + 0.10), NACELLE_Z, r_cowl * 0.76, r_cowl * 0.72, 32),
+            ellipse_y(x, _y(front - 0.02), NACELLE_Z, r_cowl * 0.90, r_cowl * 0.85, 32),
+            ellipse_y(x, _y(front + 0.04), NACELLE_Z, r_cowl * 0.76, r_cowl * 0.72, 32),
             ellipse_y(x, _y(front + 0.24), NACELLE_Z, r_cowl * 0.70, r_cowl * 0.67, 32),
         ]
-        loft(f"CowlLip{suffix}", lip_rings, exterior, mats["metal_hub"],
-             cap_start=False, cap_end=False, split_angle_deg=48.0)
+        cowl_lip = loft(f"CowlLip{suffix}", lip_rings, exterior, mats["metal_hub"],
+                        cap_start=False, cap_end=False, split_angle_deg=48.0)
+        bm_lip = bmesh.new()
+        bm_lip.from_mesh(cowl_lip.data)
+        bm_lip.normal_update()
+        front_y = _y(front + 0.02)
+        front_ny = sum(f.normal.y for f in bm_lip.faces if f.calc_center_median().y > front_y)
+        if front_ny < 0.0:
+            for f in bm_lip.faces:
+                f.normal_flip()
+        bm_lip.normal_update()
+        bm_lip.to_mesh(cowl_lip.data)
+        bm_lip.free()
         cylinder(f"CowlBaffle{suffix}", (x, _y(front + 0.62), NACELLE_Z), r_cowl * 0.69, 0.05,
                  exterior, mats["exhaust_bore"], axis=(0, 1, 0), vertices=24)
 
@@ -2135,8 +2157,15 @@ def consolidate(exterior, mats):
         ]
         if len(parts) == 1:
             parts[0].name = group_name
+            joined = parts[0]
         elif len(parts) > 1:
-            join_meshes(group_name, parts, exterior)
+            joined = join_meshes(group_name, parts, exterior)
+        else:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        joined.select_set(True)
+        bpy.context.view_layer.objects.active = joined
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
 def assign_fast_uvs(objects) -> None:
