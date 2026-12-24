@@ -9,6 +9,8 @@ covers:
   - "game/scripts/Ordnance*.cs"
   - "game/scripts/StoreVisual*.cs"
   - "game/scripts/BombBayVisual*.cs"
+  - "game/scripts/Gallery*.cs"
+  - "tests/python/test_aircraft_model_integrity.py"
   - "docs/aircraft-playbook.md"
 related_adrs:
   - "0009"
@@ -50,6 +52,10 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
   - **Equilibrium & static-part checks:** Include `cdRadiator` when matching drag polar equilibrium tests, and inspect gallery snapshots to confirm static radial engine cylinders are not swept into spinning `PropBlades*` and static bomb-bay door panels are stripped where `BombBayVisual` animates doors.
   - **New `aero.csv.import` must use `importer="keep"`:** Fresh `godot --import` defaults `aero.csv` to `importer="csv_translation"`, which breaks raw reads in exported builds and fails `test_export_presets.py`. Copy the 7-line `importer="keep"` stub from `p47b/aero.csv.import`.
 - **Single-source fleet gun & turret placement (`tools/check_gun_placement.py`, ADR-0045 / Spec 0091):** Author all fixed muzzles (`muzzle`, optional `visualMuzzles`, `chute`, `synchronized`) in `aircraft.json` and defensive mounts (`pivot`, `barrelLengthM`, `barrelLateralOffsetsM`, `retractNode`) in `gunners.json` directly from measured `*_lod0.glb` geometry (`body = (-g.Z, g.X, -g.Y)`, `+Z` DOWN); never add hardcoded C# muzzle tables, keep unsynchronized wing guns outboard of `R_prop + 0.05 m`, and run `python3 tools/check_gun_placement.py` (wired into `run_gates.sh` `python` tier). When shifting `ExteriorHardware` gun ports on already-baked aircraft (`p51d-25`, `spitfire-mk14`), use `--shift-gun-ports-from-blend` to preserve shipped 4K UV atlases before rebuilding LOD1/LOD2.
+- **Fleet 33-aircraft 3D audit invariants (2026-12-24):**
+  - **Stale Godot extracted sidecar PNG trap (`gltf/embedded_image_handling=1`):** Rebuilding `*_lod0.glb` without deleting and re-extracting `model/<id>_lod0_*.png{,.import}` via `godot --headless --path game --import` leaves stale sidecars that scramble UVs/markings in-game (`tests/python/test_aircraft_model_integrity.py` guards 33/33 `REQUIRED_NODES` and sidecar-vs-GLB byte sync). Always guard `atlas_unwrap()` under `AIRCRAFT_FAST=1` so fast passes never overwrite baked UVs.
+  - **Builder geometry traps:** Apply transforms (`transform_apply`) in `consolidate()` across LOD0–2 to prevent Gallery rotated-AABB float; pass `loft(..., closed=False)` for open-arch glazing (`he111-h16`); rotate radial cowl flaps/gills around Blender Y `(0, ±ang, 0)`, never Z; enforce outward per-island winding (`signed_vol > 0`) on closed/donor shells; and telescope upper gear oleo pistons strictly inside wing dampers when adjusting static squat so struts never poke through upper wing skins.
+  - **Gallery & fixed-gear runtime invariants:** `Gallery.Bounds.cs` computes visible-LOD0 vertex bounds (excluding hidden subtrees, LOD1/2, `PropDisc_*`, `CockpitInterior`, helpers) seated flush on `PadTopElevationMeters = +0.12 m`; `AircraftVisual` respects per-leg `retractable: false` from `aircraft.json` (`ju52-3m` mains/tail, `c47` tailwheel) across gear retraction and wheel spin, and `AircraftVisual.BombBay.cs` cuts split-fuselage `FuselageCenter`/`FuselageRear` skins (`wellington-bx`).
 
 ## Key Entry Points
 
@@ -62,4 +68,5 @@ Compact L2 guide for aircraft lofting, paint schemes, LODs, and gallery snapshot
 
 - `python3 tools/blueprint_score.py <aircraft_id>` (`IoU >= 0.93`)
 - `godot --headless --path game --import && ./tools/capture_aircraft_snapshots.sh`
+- `python3 -m unittest tests/python/test_aircraft_model_integrity.py`
 - `python3 tools/check_licenses.py` and `./tools/run_gates.sh --quick`.
