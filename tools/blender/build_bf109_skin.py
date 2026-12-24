@@ -588,12 +588,12 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     marking_mask = np.maximum(marking_mask, n7_blk)
     del n7_blk_port, n7_yel_port, n7_blk_stbd, n7_yel_stbd, n7_blk, n7_yel
 
-    # Werknummer "412358" on vertical fin (Y = -4.43..-4.08, Z = +1.15, zero swastikas!)
+    # Werknummer "412358" centered cleanly inside vertical fin chord (Y in [-4.58, -4.30], Z = +1.09, zero swastikas!)
     fin_side = ((tag == 7) | ((tag == 0) & (Y < -4.00) & (Z > 0.70))) & (np.abs(Nx) > 0.45)
-    wn_ys_port = [-4.08, -4.15, -4.22, -4.29, -4.36, -4.43]
-    wn_ys_stbd = [-4.43, -4.36, -4.29, -4.22, -4.15, -4.08]
-    wn_port_img = rasterize_lw_string("412358", wn_ys_port, 1.15, 0.082, 0.042, 0.011, side_u, side_v, ppm=280, mirror_u=True)
-    wn_stbd_img = rasterize_lw_string("412358", wn_ys_stbd, 1.15, 0.082, 0.042, 0.011, side_u, side_v, ppm=280, mirror_u=False)
+    wn_ys_port = [-4.300, -4.356, -4.412, -4.468, -4.524, -4.580]
+    wn_ys_stbd = list(reversed(wn_ys_port))
+    wn_port_img = rasterize_lw_string("412358", wn_ys_port, 1.09, 0.072, 0.036, 0.010, side_u, side_v, ppm=320, mirror_u=True)
+    wn_stbd_img = rasterize_lw_string("412358", wn_ys_stbd, 1.09, 0.072, 0.036, 0.010, side_u, side_v, ppm=320, mirror_u=False)
     wn_w = np.where(fin_side & (X < 0.0), sample_2d(wn_port_img, Y, Z, side_u, side_v),
                     np.where(fin_side & (X >= 0.0), sample_2d(wn_stbd_img, Y, Z, side_u, side_v), 0.0))
     albedo = albedo * (1.0 - 0.90 * wn_w[:, :, None]) + COL_LW_BLACK * (0.90 * wn_w[:, :, None])
