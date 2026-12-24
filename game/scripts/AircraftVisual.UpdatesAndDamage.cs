@@ -589,11 +589,15 @@ public sealed partial class AircraftVisual : Node3D
             }
         }
 
-        bool gearDown = gearPosition > 0.04;
         bool gearLDet = IsDamagePartDetached(AirframePartId.GearMainL);
         bool gearRDet = IsDamagePartDetached(AirframePartId.GearMainR);
         bool gearTDet = IsDamagePartDetached(AirframePartId.GearTailOrNose);
-        float gearScale = (float)Math.Max(0.05, gearPosition);
+        FleetExteriorKinematicsModel.GearLegVisualState legL =
+            FleetExteriorKinematicsModel.ResolveGearLegVisualState(gearPosition, gearLDet, _gearRetractable.MainLeft);
+        FleetExteriorKinematicsModel.GearLegVisualState legR =
+            FleetExteriorKinematicsModel.ResolveGearLegVisualState(gearPosition, gearRDet, _gearRetractable.MainRight);
+        FleetExteriorKinematicsModel.GearLegVisualState legT =
+            FleetExteriorKinematicsModel.ResolveGearLegVisualState(gearPosition, gearTDet, _gearRetractable.Third);
         if (_aircraftId == "b24j")
         {
             foreach (var (left, right, nose, ball, ballRestY) in _liberatorMechanisms)
@@ -601,14 +605,14 @@ public sealed partial class AircraftVisual : Node3D
                 if (left is not null)
                 {
                     left.Visible = !gearLDet;
-                    if (!gearLDet) SetLiberatorMainGear(left, gearPosition, -1.0f);
+                    if (!gearLDet) SetLiberatorMainGear(left, legL.Extension, -1.0f);
                 }
                 if (right is not null)
                 {
                     right.Visible = !gearRDet;
-                    if (!gearRDet) SetLiberatorMainGear(right, gearPosition, 1.0f);
+                    if (!gearRDet) SetLiberatorMainGear(right, legR.Extension, 1.0f);
                 }
-                SetGearLeg(nose, gearDown && !gearTDet, gearScale);
+                SetGearLeg(nose, legT);
                 if (ball is not null)
                 {
                     // Stow for landing; there is no separate player-operated turret lift.
@@ -621,34 +625,34 @@ public sealed partial class AircraftVisual : Node3D
         {
             foreach (var (left, right, nose) in _me262Gear)
             {
-                SetMe262MainGear(left, gearDown && !gearLDet, gearPosition, 1.0f);
-                SetMe262MainGear(right, gearDown && !gearRDet, gearPosition, -1.0f);
-                SetGearLeg(nose, gearDown && !gearTDet, gearScale);
+                SetMe262MainGear(left, legL.Visible, legL.Extension, 1.0f);
+                SetMe262MainGear(right, legR.Visible, legR.Extension, -1.0f);
+                SetGearLeg(nose, legT);
             }
         }
         else if (_aftFoldingGear.Count > 0)
         {
             foreach (var (left, right, tail) in _aftFoldingGear)
             {
-                SetAftFoldingMainGear(left, gearDown && !gearLDet, gearPosition);
-                SetAftFoldingMainGear(right, gearDown && !gearRDet, gearPosition);
-                SetGearLeg(tail, gearDown && !gearTDet, gearScale);
+                SetAftFoldingMainGear(left, legL.Visible, legL.Extension);
+                SetAftFoldingMainGear(right, legR.Visible, legR.Extension);
+                SetGearLeg(tail, legT);
             }
         }
         else if (_genericGearLods.Count > 0)
         {
             foreach (var (left, right, tail) in _genericGearLods)
             {
-                SetGearLeg(left, gearDown && !gearLDet, gearScale);
-                SetGearLeg(right, gearDown && !gearRDet, gearScale);
-                SetGearLeg(tail, gearDown && !gearTDet, gearScale);
+                SetGearLeg(left, legL);
+                SetGearLeg(right, legR);
+                SetGearLeg(tail, legT);
             }
         }
         else
         {
-            SetGearLeg(_gearMainLeft, gearDown && !gearLDet, gearScale);
-            SetGearLeg(_gearMainRight, gearDown && !gearRDet, gearScale);
-            SetGearLeg(_gearTail, gearDown && !gearTDet, gearScale);
+            SetGearLeg(_gearMainLeft, legL);
+            SetGearLeg(_gearMainRight, legR);
+            SetGearLeg(_gearTail, legT);
         }
     }
 

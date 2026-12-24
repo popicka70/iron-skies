@@ -411,13 +411,13 @@ public sealed partial class AircraftVisual : Node3D
 
         float spinLeftRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
             _fleetKinematics.MainWheelLeft, ref _wheelLeftSpin, delta, forwardSpeedMs,
-            gearLeftLoadN > 100.0, brake, gearPosition);
+            gearLeftLoadN > 100.0, brake, _gearRetractable.MainLeft ? gearPosition : 1.0);
         float spinRightRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
             _fleetKinematics.MainWheelRight, ref _wheelRightSpin, delta, forwardSpeedMs,
-            gearRightLoadN > 100.0, brake, gearPosition);
+            gearRightLoadN > 100.0, brake, _gearRetractable.MainRight ? gearPosition : 1.0);
         float spinThirdRad = FleetExteriorKinematicsModel.StepWheelSpinRad(
             _fleetKinematics.ThirdWheel, ref _wheelTailSpin, delta, forwardSpeedMs,
-            gearThirdLoadN > 50.0, 0.0, gearPosition);
+            gearThirdLoadN > 50.0, 0.0, _gearRetractable.Third ? gearPosition : 1.0);
 
         Basis aileronLRot = new(ToGodotVec(_fleetKinematics.AileronLeft.Axis), Mathf.DegToRad(cs.AileronLeftDeg));
         Basis aileronRRot = new(ToGodotVec(_fleetKinematics.AileronRight.Axis), Mathf.DegToRad(cs.AileronRightDeg));
@@ -631,15 +631,15 @@ public sealed partial class AircraftVisual : Node3D
         leg.Scale = new Vector3(1.0f, 1.0f - 0.24f * folding, 1.0f);
     }
 
-    private static void SetGearLeg(Node3D? leg, bool down, float scale)
+    private static void SetGearLeg(Node3D? leg, FleetExteriorKinematicsModel.GearLegVisualState state)
     {
         if (leg is null)
         {
             return;
         }
 
-        leg.Visible = down;
-        leg.Scale = new Vector3(1.0f, scale, 1.0f);
+        leg.Visible = state.Visible;
+        leg.Scale = new Vector3(1.0f, state.ScaleY, 1.0f);
     }
 
 }
