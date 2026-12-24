@@ -606,20 +606,21 @@ def prepare_k4_fuselage(
     if drop_bay:
         bmesh.ops.delete(bm, geom=drop_bay, context="FACES")
 
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0002)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(fuse_raw.data)
     bm.free()
     fuse_raw.data.update()
 
-    # Cap the clipped dorsal tailcone spine cleanly with a narrow ridge strip
+    # Cap the clipped dorsal tailcone spine cleanly with a narrow upward-facing ridge strip
+    # blended flush into the tall K-4 fin root (no protruding horizontal shelf or flipped winding!)
     spine_rings = []
-    for i in range(9):
-        t = i / 8.0
+    for i in range(11):
+        t = i / 10.0
         yv = -3.72 - t * (4.705 - 3.72)
         zc = _spine_cut_z(yv)
-        hw = 0.125 * (1.0 - 0.85 * t)
-        spine_rings.append([(-hw, yv, zc - 0.015), (0.0, yv, zc + 0.004), (hw, yv, zc - 0.015)])
-    # Bridge the top spine faces
+        hw = 0.112 * (1.0 - 0.84 * (t ** 1.15))
+        spine_rings.append([(-hw, yv, zc - 0.018), (0.0, yv, zc + 0.002), (hw, yv, zc - 0.018)])
     cap_verts = [v for r in spine_rings for v in r]
     cap_faces = []
     for i in range(len(spine_rings) - 1):
@@ -627,8 +628,35 @@ def prepare_k4_fuselage(
         b1 = (i + 1) * 3
         cap_faces.append((b0, b1, b1 + 1, b0 + 1))
         cap_faces.append((b0 + 1, b1 + 1, b1 + 2, b0 + 2))
-    spine_cap = mesh_object("TailSpineCap", cap_verts, cap_faces, exterior, mats["airframe"], smooth=True)
-    return join_meshes("FuselageIntact", [fuse_raw, spine_cap], exterior)
+    spine_cap = mesh_object("TailSpineCap", cap_verts, cap_faces, exterior, mats["airframe"], smooth=True, split_angle_deg=180.0)
+    spine_cap.modifiers.clear()
+    bm_sc = bmesh.new()
+    bm_sc.from_mesh(spine_cap.data)
+    bmesh.ops.recalc_face_normals(bm_sc, faces=bm_sc.faces)
+    if sum(f.normal.z for f in bm_sc.faces) < 0.0:
+        bmesh.ops.reverse_faces(bm_sc, faces=bm_sc.faces)
+    bm_sc.to_mesh(spine_cap.data)
+    bm_sc.free()
+    spine_cap.data.update()
+
+    joined = join_meshes("FuselageIntact", [fuse_raw, spine_cap], exterior)
+    # Normalize winding cleanly across joined FuselageIntact (eliminates inconsistent shared edges in FuselageRear!)
+    bm_j = bmesh.new()
+    bm_j.from_mesh(joined.data)
+    bmesh.ops.remove_doubles(bm_j, verts=bm_j.verts, dist=0.0005)
+    bmesh.ops.recalc_face_normals(bm_j, faces=bm_j.faces)
+    # Verify outer fuselage flank normals point radially outward
+    flank_dot = sum(
+        f.normal.x * (1.0 if f.calc_center_median().x >= 0.0 else -1.0)
+        for f in bm_j.faces
+        if abs(f.calc_center_median().x) > 0.15 and abs(f.normal.x) > 0.5
+    )
+    if flank_dot < 0.0:
+        bmesh.ops.reverse_faces(bm_j, faces=bm_j.faces)
+    bm_j.to_mesh(joined.data)
+    bm_j.free()
+    joined.data.update()
+    return joined
 
 
 def slice_fuselage(
@@ -757,9 +785,10 @@ def build_k4_fin_and_rudder(
     hinge_y = -4.705
     z_bot_fin = 0.44
     z_top = 1.71
-    # Profile stations (z, le_y, chord_rudder_te_y) anchored cleanly to tailcone & 9.02 m envelope
+    # Profile stations (z, le_y, chord_rudder_te_y) anchored deeply & smoothly into dorsal tailcone spine
     fin_stations = [
-        (0.44, -3.76, -5.424),
+        (0.36, -3.66, -5.424),
+        (0.46, -3.72, -5.424),
         (0.58, -3.80, -5.424),
         (0.74, -3.88, -5.415),
         (0.92, -3.99, -5.390),
@@ -776,7 +805,9 @@ def build_k4_fin_and_rudder(
     rudder_rings = []
     for z, le_y, te_y in fin_stations:
         chord_fin = max(0.06, le_y - hinge_y)
-        thickness_fin = 0.115 if z < 1.1 else 0.115 - 0.045 * (z - 1.1) / (z_top - 1.1)
+        # Gentle root fillet thickening below Z=0.68 so tall wooden fin blends smoothly into tailcone spine
+        root_flare = 0.022 * max(0.0, (0.68 - z) / 0.32) ** 1.4
+        thickness_fin = (0.115 if z < 1.1 else 0.115 - 0.045 * (z - 1.1) / (z_top - 1.1)) + root_flare
         # Symmetric airfoil for Fin from le_y back to hinge_y
         n_f = 12
         fin_xs = [0.5 * (1.0 - math.cos(math.pi * i / (n_f - 1))) for i in range(n_f)]
@@ -1455,10 +1486,48 @@ def build_landing_gear(
         cylinder_between("GearTailForkL", (-0.050, -3.99, -0.12), (-0.050, -4.00, -0.22), 0.012, exterior, mats["metal_strut"], vertices=8),
         cylinder_between("GearTailForkR", (0.050, -3.99, -0.12), (0.050, -4.00, -0.22), 0.012, exterior, mats["metal_strut"], vertices=8),
         cylinder_between("GearTailAxle", (-0.054, -4.00, -0.22), (0.054, -4.00, -0.22), 0.014, exterior, mats["metal_strut"], vertices=8),
-        # Open clamshell tailwheel bay fairing doors flanking the high-set strut
-        box("TailWheelDoorL", (-0.070, -3.98, 0.01), (0.010, 0.34, 0.14), exterior, mats["airframe"], rotation=(0.0, math.radians(-14.0), 0.0)),
-        box("TailWheelDoorR", (0.070, -3.98, 0.01), (0.010, 0.34, 0.14), exterior, mats["airframe"], rotation=(0.0, math.radians(14.0), 0.0)),
+        # Slender, tapered, fuselage-contoured curved clamshell tailwheel doors following the
+        # sloping ventral tailcone profile (replaces oversized flat rectangular box() slabs!)
     ]
+    tw_door_stations = [
+        # (y, hinge_x_abs, hinge_z, depth, thick)
+        (-3.76, 0.068, 0.068, 0.048, 0.007),
+        (-3.84, 0.066, 0.088, 0.082, 0.009),
+        (-3.98, 0.062, 0.118, 0.092, 0.009),
+        (-4.10, 0.055, 0.140, 0.078, 0.009),
+        (-4.19, 0.048, 0.155, 0.044, 0.007),
+    ]
+    n_tw_arc = 5
+    for ds, dlbl in ((-1.0, "L"), (1.0, "R")):
+        tw_rings = []
+        for yd, hx_abs, hz, depth, thick in tw_door_stations:
+            hx = ds * hx_abs
+            ring = []
+            # Outer convex ventral-contoured face (hinge -> lower lip)
+            for j in range(n_tw_arc):
+                u = j / (n_tw_arc - 1)
+                camber = 0.011 * math.sin(math.pi * u)
+                px = hx + ds * (0.016 * u + camber + thick * 0.5)
+                pz = hz - depth * u
+                ring.append((px, yd, pz))
+            # Inner concave face (lower lip -> hinge)
+            for j in range(n_tw_arc - 1, -1, -1):
+                u = j / (n_tw_arc - 1)
+                camber = 0.011 * math.sin(math.pi * u)
+                px = hx + ds * (0.016 * u + camber - thick * 0.5)
+                pz = hz - depth * u
+                ring.append((px, yd, pz))
+            tw_rings.append(ring)
+        tw_door = loft(
+            f"TailWheelDoor{dlbl}",
+            tw_rings,
+            exterior,
+            mats["airframe"],
+            cap_start=True,
+            cap_end=True,
+            split_angle_deg=44.0,
+        )
+        tail_upper_parts.append(tw_door)
     tail_assembly = join_meshes("GearAssemblyTail", tail_upper_parts, exterior)
     stamp_skin_tag(tail_assembly, 6)
     repivot_and_parent(tail_assembly, tail_pivot, tail_empty)
