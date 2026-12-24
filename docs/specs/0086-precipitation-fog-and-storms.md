@@ -1,7 +1,7 @@
 # 0086 — Rain, snow, fog, storms and optical effects
 
-**Status:** proposed
-**Updated:** 2026-12-23
+**Status:** partly implemented (2026-12-24)
+**Updated:** 2026-12-24
 **Area:** rendering, weather, audio, terrain, aircraft
 
 > **Related:** [ADR-0041](../adr/0041-living-weather-and-cloud-light.md) step W5,
@@ -51,16 +51,16 @@ left. Fog lies in valleys, lightning belongs to a cloud, and the ground remember
 
 ## Plan
 
-1. [ ] Find the extra 6 ms in the storm with `gpu_attribution.sh profile` and reduce it first.
-2. [ ] Rain and snow shafts, virga and melting level, visible from 60 km.
-3. [ ] Particles from the local rain rate, correct streaks, sleet and hail.
+1. [x] Find the extra 6 ms in the storm with `gpu_attribution.sh profile` and reduce it first.
+2. [x] Rain and snow shafts, virga and melting level, visible from 60 km.
+3. [ ] Particles from the local rain rate (done), correct streaks, sleet and hail.
 4. [ ] In-cloud view with uneven density; remove the average-layer mist.
 5. [ ] Canopy drops and run-back for both cockpit glass shaders.
 6. [ ] Terrain-following fog and its interaction with airfield lights and smoke.
-7. [ ] Lightning with position, cloud light and thunder delay; flash limit option.
-8. [ ] Ground memory map; snow line on mountains from freezing level and past snowfall.
-9. [ ] Rainbow, halo, glory and sun pillar.
-10. [ ] Rain, hail and wind sound by rate, speed and canopy position.
+7. [x] Lightning with position, cloud light and thunder delay; flash limit option.
+8. [ ] Snow line on mountains from the freezing level (done); ground memory map of rain and snowfall.
+9. [ ] Rainbow, halo and glory (done); sun pillar.
+10. [ ] Rain sound by rate, speed and canopy position (done); hail.
 
 ## Acceptance and verification
 
@@ -80,8 +80,34 @@ left. Fog lies in valleys, lightning belongs to a cloud, and the ground remember
 
 ## Remaining work
 
-Everything; not started.
+- **Step 6, valley fog:** fog is still a flat layer at one height above the sea. In the Alps it lies inside the
+  mountains (Innsbruck, `valley-fog`). `CloudFieldModel` needs a coarse ground height that server, AI and
+  picture share; without it the AI would see through fog that the player sees.
+- **Step 8, memory:** wet ground is one value for the region, so the ground is also wet beside the path of a
+  shower. The snow line is an estimate (800 m below the freezing level, not below 600 m); roofs, trees and
+  airfields above it stay without old snow.
+- **Step 4:** the view inside a thick layer is an even grey without anything that shows the speed.
+- **Step 5:** both glass shaders have drops and streaks that now start with the local rain; the run-back with
+  the air flow was not changed.
+- Sleet and hail as own looks and sounds, sun pillar.
+- AI sight ignores rain and snow outside clouds.
+- Holes in the layers of `steady-snowfall` and `steady-rain` look too bright and too sharp.
+- Blind votes of the owner on the review views.
 
 ## Changelog
 
+- 2026-12-24 — Steps 1, 2 and 7 done, 3, 8, 9 and 10 in part.
+  - `CloudFieldModel.Rain.cs`: rain rate per cloud, evaporation, melting level and extinction (ITU-R P.1814).
+    Visibility in 2 mm/h rain 9.9 km, 15 mm/h 2.6 km, in 1 mm/h snow 4.5 km. The local rain uses the same lean
+    of the shaft as the picture.
+  - `CloudFieldModel.Lightning.cs`, `LightningWatch.cs`: flashes follow from storm cells and time, 25 % reach the
+    ground, thunder comes at distance / 340 m/s. Server and two clients agree on 52 flashes in four minutes of
+    `severe-storms` (`net_smoke_test.sh`). `--reduce-flashes` and a launcher option make one soft pulse.
+  - Shafts, light of flashes in clouds, rainbow, halo of 22° and glory in the ray march; bolt as a mesh.
+  - Snow line in the terrain shader.
+  - Two older faults of the clouds repaired: patterns of noise in storms, and **all low clouds vanished** when
+    the camera was up to about 30 m below the cloud shell and some kilometres away from the render origin.
+  - 3608×2030 over London, GPU median: clear `High` 6.88 ms, clear `Ultra` 14.35, storm `High` 7.78, storm `Ultra`
+    16.02 (15.85 to 15.92 with a still camera). The rain costs 0.15 ms. The extra 6 ms of the storm are 1.6 ms now,
+    1.2 to 1.4 of them clouds; the largest single item is the city (3.8 ms).
 - 2026-12-23 — Proposed.

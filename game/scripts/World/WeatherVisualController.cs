@@ -613,7 +613,7 @@ internal sealed partial class WeatherVisualController
         _hasPrevCamPos = true;
 
         _precipitation?.UpdateFrom(in visual, in atmo, camPos, camVel, delta, cockpitView, aircraftCloudImmersion);
-        _precipAudio?.UpdateFrom(in visual, cockpitView, canopyOpenFraction, delta, _lightning.ThunderDistanceM);
+        _precipAudio?.UpdateFrom(in visual, cockpitView, canopyOpenFraction, delta, _lightning.ThunderDistanceM, camVel.Length());
 
         _hasAppliedOnce = true;
         _wasClearBaseline = visual.IsClearCalmBaseline;

@@ -29,6 +29,7 @@ public sealed class WeatherAudioSynth
     private double _dropEnvL, _dropEnvR;
     private double _dropLpL, _dropLpR;
     private double _dropRatePerSample;
+    private double _hits = 1.0;
 
     // Snowstorm muffled wind DSP filters.
     private double _snowLpL, _snowLpR;
@@ -54,7 +55,8 @@ public sealed class WeatherAudioSynth
         in WeatherVisualParams visual,
         bool cockpitView,
         double canopyOpenFraction,
-        double deltaSeconds)
+        double deltaSeconds,
+        double airspeedMs = 0.0)
     {
         double dt = Math.Clamp(deltaSeconds, 0.0, 0.25);
         double smooth = 1.0 - Math.Exp(-6.0 * dt);
@@ -70,8 +72,11 @@ public sealed class WeatherAudioSynth
         _windNorm += (targetWind - _windNorm) * smooth;
         _cockpitMix += (targetCockpit - _cockpitMix) * smooth;
 
-        _dropRatePerSample = _rainLevel * 0.0045;
-
+        // A moving aircraft runs into more drops, and they hit harder. Drops fall at about 7 m/s; the ear
+        // hears far less than the 20 times more water at 140 m/s, so this share is an estimate.
+        double targetHits = 1.0 + 1.5 * Math.Clamp(airspeedMs / 140.0, 0.0, 1.0);
+        _hits += (targetHits - _hits) * smooth;
+        _dropRatePerSample = _rainLevel * 0.0045 * _hits;
     }
 
     /// <summary>
@@ -134,8 +139,8 @@ public sealed class WeatherAudioSynth
             _dropLpL += dropFilter * (nL * _dropEnvL - _dropLpL);
             _dropLpR += dropFilter * (nR * _dropEnvR - _dropLpR);
 
-            double rainGain = (0.11 - 0.035 * _cockpitMix) * _rainLevel;
-            double patterGain = (0.14 + 0.06 * _cockpitMix) * _rainLevel;
+            double rainGain = (0.11 - 0.035 * _cockpitMix) * _rainLevel * _hits;
+            double patterGain = (0.14 + 0.06 * _cockpitMix) * _rainLevel * _hits;
             outL += washL * rainGain + _dropLpL * patterGain;
             outR += washR * rainGain + _dropLpR * patterGain;
         }

@@ -274,6 +274,32 @@ public sealed class WeatherVisualParamsTests
     }
 
     [Fact]
+    public void RainIsLouderAtHighSpeed()
+    {
+        WeatherVisualParams rain = default;
+        rain = rain with { RainIntensity = 0.6 };
+        double Loudness(double airspeedMs)
+        {
+            var synth = new WeatherAudioSynth();
+            for (int i = 0; i < 60; i++)
+            {
+                synth.SetState(in rain, cockpitView: true, canopyOpenFraction: 0.0, 0.05, airspeedMs);
+            }
+
+            double sum = 0.0;
+            for (int i = 0; i < WeatherAudioSynth.Rate; i++)
+            {
+                synth.Next(out float left, out _);
+                sum += left * left;
+            }
+
+            return System.Math.Sqrt(sum / WeatherAudioSynth.Rate);
+        }
+
+        Assert.InRange(Loudness(140.0) / Loudness(0.0), 1.8, 4.5);
+    }
+
+    [Fact]
     public void WeatherAudioSynth_IsSilentInCalmAndProducesDistinctRainSnowThunder()
     {
         WeatherLibrary library = LoadPresets();

@@ -161,4 +161,4 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 
-echo "multiplayer smoke test passed (2 clients, live in-game menu, 30 Hz snapshots, OSM streaming, same weather field $server_field)"
+echo "multiplayer smoke test passed (2 clients, live in-game menu, 30 Hz snapshots, OSM streaming, same weather field $server_field, $(grep -Eo "flashes=[0-9]+" "$server_log" | tail -1))"

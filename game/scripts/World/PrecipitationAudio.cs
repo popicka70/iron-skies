@@ -49,7 +49,8 @@ public sealed partial class PrecipitationAudio : AudioStreamPlayer
         bool cockpitView,
         double canopyOpenFraction,
         double delta,
-        double thunderDistanceM)
+        double thunderDistanceM,
+        double airspeedMs)
     {
         if (!_built || _headlessSilent)
         {
@@ -61,7 +62,7 @@ public sealed partial class PrecipitationAudio : AudioStreamPlayer
             _synth.Thunder(thunderDistanceM);
         }
 
-        _synth.SetState(in visual, cockpitView, canopyOpenFraction, delta);
+        _synth.SetState(in visual, cockpitView, canopyOpenFraction, delta, airspeedMs);
         if (!_synth.IsActive)
         {
             if (Playing)
