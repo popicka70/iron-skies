@@ -10,7 +10,7 @@ namespace IronSkies.FlightModel.Net;
 public readonly record struct NetControlFrame(uint Sequence, uint AckTick, Controls Controls);
 
 /// <summary>Wire state for one aircraft.</summary>
-public sealed class NetPlayerState
+public sealed partial class NetPlayerState
 {
     public byte PlayerId;
 
@@ -148,7 +148,7 @@ public sealed class NetWeather
 /// constant, the <see cref="NetProtocol.TypeInputStores"/> precedent). Full doubles keep the
 /// muzzle/direction bit-identical to the server's.
 /// </summary>
-public sealed class NetGunnerFire
+public sealed partial class NetGunnerFire
 {
     public byte ShooterId;
     public byte MountIndex;
@@ -161,7 +161,7 @@ public sealed class NetGunnerFire
 /// unreliable; the welcome is reliable. All values are float32 on the wire and widened
 /// back to double in the simulation.
 /// </summary>
-public static class NetProtocol
+public static partial class NetProtocol
 {
     public const byte TypeInput = 1;
     public const byte TypeWelcome = 2;
@@ -608,44 +608,11 @@ public static class NetProtocol
         return true;
     }
 
-    /// <summary>Encodes one defensive-gun fire event (spec 0011 S2b goal 4), full doubles.</summary>
-    public static byte[] EncodeGunnerFire(in NetGunnerFire fire)
-    {
-        byte[] data = new byte[GunnerFireSize];
-        Span<byte> span = data;
-        span[0] = TypeGunnerFire;
-        span[1] = fire.ShooterId;
-        span[2] = fire.MountIndex;
-        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(3), fire.MuzzlePosition.X);
-        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(11), fire.MuzzlePosition.Y);
-        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(19), fire.MuzzlePosition.Z);
-        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(27), fire.Direction.X);
-        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(35), fire.Direction.Y);
-        BinaryPrimitives.WriteDoubleLittleEndian(span.Slice(43), fire.Direction.Z);
-        return data;
-    }
+    /// <summary>Encodes one defensive-gun fire event (spec 0011 S2b goal 4 / spec 0093 step 4).</summary>
+    public static byte[] EncodeGunnerFire(in NetGunnerFire fire) => EncodeGunnerFireBody(in fire);
 
-    public static bool TryDecodeGunnerFire(byte[] data, out NetGunnerFire fire)
-    {
-        fire = new NetGunnerFire();
-        if (data.Length != GunnerFireSize || data[0] != TypeGunnerFire)
-        {
-            return false;
-        }
-
-        Span<byte> span = data;
-        fire.ShooterId = span[1];
-        fire.MountIndex = span[2];
-        fire.MuzzlePosition = new Vec3(
-            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(3)),
-            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(11)),
-            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(19)));
-        fire.Direction = new Vec3(
-            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(27)),
-            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(35)),
-            BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(43)));
-        return true;
-    }
+    public static bool TryDecodeGunnerFire(byte[] data, out NetGunnerFire fire) =>
+        TryDecodeGunnerFireBody(data, out fire);
 
     public static byte[] EncodeAuthRequest(byte[] salt)
     {
@@ -990,7 +957,7 @@ public static class NetProtocol
                 }
             }
 
-            span[offset++] = player.PlayerId;
+            span[offset++] = PackPlayerIdWithFiring(player.PlayerId, player.WeaponsFiring);
             span[offset++] = mask;
             if (!previous.ContainsKey(player.PlayerId))
             {
@@ -1095,7 +1062,7 @@ public static class NetProtocol
                 return false;
             }
 
-            byte playerId = span[offset++];
+            UnpackPlayerIdAndFiring(span[offset++], out byte playerId, out bool weaponsFiring);
             byte mask = span[offset++];
             previous.TryGetValue(playerId, out NetPlayerState? old);
             if (old is null && mask == 0)
@@ -1122,6 +1089,7 @@ public static class NetProtocol
             var state = new NetPlayerState
             {
                 PlayerId = playerId,
+                WeaponsFiring = weaponsFiring,
                 AircraftType = aircraftType,
                 EngineDamage = span[offset++],
                 ControlDamage = span[offset++],
@@ -1355,7 +1323,7 @@ public static class NetProtocol
     private static void WriteCompactPlayer(
         Span<byte> span, ref int offset, NetPlayerState state, Vec3 anchor)
     {
-        span[offset++] = state.PlayerId;
+        span[offset++] = PackPlayerIdWithFiring(state.PlayerId, state.WeaponsFiring);
         span[offset++] = state.AircraftType;
         WriteUShort(span, ref offset, state.Health);
         span[offset++] = state.EngineDamage;
@@ -1380,7 +1348,7 @@ public static class NetProtocol
             return false;
         }
 
-        state.PlayerId = span[offset++];
+        UnpackPlayerIdAndFiring(span[offset++], out state.PlayerId, out state.WeaponsFiring);
         state.AircraftType = span[offset++];
         state.Health = ReadUShort(span, ref offset);
         state.EngineDamage = span[offset++];
@@ -1602,7 +1570,7 @@ public static class NetProtocol
 
     private static void WritePlayerState(Span<byte> span, ref int offset, NetPlayerState state)
     {
-        span[offset++] = state.PlayerId;
+        span[offset++] = PackPlayerIdWithFiring(state.PlayerId, state.WeaponsFiring);
         span[offset++] = state.AircraftType;
         Write(span, ref offset, state.Health);
         span[offset++] = state.EngineDamage;
@@ -1634,7 +1602,7 @@ public static class NetProtocol
             return false;
         }
 
-        state.PlayerId = span[offset++];
+        UnpackPlayerIdAndFiring(span[offset++], out state.PlayerId, out state.WeaponsFiring);
         state.AircraftType = span[offset++];
         state.Health = Read(span, ref offset);
         state.EngineDamage = span[offset++];

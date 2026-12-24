@@ -630,58 +630,8 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
         }
     }
 
-    /// <summary>
-    /// Broadcasts one fire event per mount whose ammunition dropped this step (spec 0011 S2b
-    /// goal 4), so every client can draw the tracer and muzzle flash for a bomber it does not
-    /// simulate. The first step only seeds the per-mount ammo (no false fire). A player with
-    /// no gunner never calls this.
-    /// </summary>
-    private void SendGunnerFire(ServerPlayer player, GunnerSystem gunner)
-    {
-        if (player.LastAmmo.Length != gunner.MountCount)
-        {
-            player.LastAmmo = new int[gunner.MountCount];
-            for (int m = 0; m < gunner.MountCount; m++)
-            {
-                player.LastAmmo[m] = gunner.MountAmmo(m);
-            }
-
-            return;
-        }
-
-        for (int m = 0; m < gunner.MountCount; m++)
-        {
-            int ammo = gunner.MountAmmo(m);
-            if (ammo >= player.LastAmmo[m])
-            {
-                continue;
-            }
-
-            player.PendingPriorityEvent = true;
-
-            Vec3 pivot = gunner.MountPivotBody(m);
-            Vec3 muzzle = player.Sim.State.Position
-                + player.Sim.State.Orientation.Rotate(pivot);
-            Vec3 direction = player.Sim.State.Orientation.Rotate(gunner.MountAimDirBody(m));
-            byte[] data = NetProtocol.EncodeGunnerFire(new NetGunnerFire
-            {
-                ShooterId = player.Id,
-                MountIndex = (byte)m,
-                MuzzlePosition = muzzle,
-                Direction = direction,
-            });
-            foreach (long peerId in _players.Keys)
-            {
-                _multiplayer.SendBytes(
-                    data, (int)peerId, MultiplayerPeer.TransferModeEnum.Reliable, 0);
-            }
-        }
-
-        for (int m = 0; m < gunner.MountCount; m++)
-        {
-            player.LastAmmo[m] = gunner.MountAmmo(m);
-        }
-    }
+    private void SendGunnerFire(ServerPlayer player, GunnerSystem gunner) =>
+        SendGunnerFireWithBallistics(player, gunner);
 
     private void AddPlayer(
         long peerId, byte requestedType, string callsign = "", string remoteIp = "")
@@ -1459,6 +1409,7 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
     private static NetPlayerState PlayerState(ServerPlayer player)
     {
         NetPlayerState state = NetPlayerState.FromSimulator(player.Id, player.Sim, player.AircraftType);
+        PopulateCombatSyncState(player, state);
         if (player.Globe is { } flight)
         {
             state.Position = GlobeNetProtocol.QuantizePosition(flight.PositionEcef);
@@ -1477,24 +1428,14 @@ public sealed partial class NetworkServer : Node, IServerAdminHost
                 && (position - anchor).LengthSquared <= RelevanceMeters * RelevanceMeters)
                 entities.Add(new(kind, player.Id, position, velocity));
         }
-        // Prioritize long-lived released stores, then sample tracers from each pool.
+        // Replicate long-lived released stores only; fixed-gun firing travels at 0 B/s via
+        // NetPlayerState.WeaponsFiring and defensive turret fire uses TypeGunnerFire (Spec 0093).
         foreach (ServerPlayer player in _players.Values)
         {
             StoreSystem stores = player.Sim.Stores;
             int count = stores.FallingCount;
             for (int i = 0; i < count; i++)
                 Add(player, NetGlobeEntityKind.Store, stores.FallingPositionAt(i), stores.FallingVelocityAt(i));
-        }
-        foreach (ServerPlayer player in _players.Values)
-        {
-            var rounds = player.Sim.Weapons.Projectiles;
-            for (int i = rounds.Count - 1; i >= 0; i -= 5)
-                Add(player, NetGlobeEntityKind.Round, rounds[i].Position, rounds[i].Velocity);
-            if (player.Gunner is { } gunner)
-                for (int slot = 0; slot < gunner.ProjectileCapacity; slot++)
-                    if (gunner.TryGetProjectile(slot, out int id, out Vec3 position, out Vec3 velocity)
-                        && id % 5 == 0)
-                        Add(player, NetGlobeEntityKind.Round, position, velocity);
         }
         return entities.ToArray();
     }

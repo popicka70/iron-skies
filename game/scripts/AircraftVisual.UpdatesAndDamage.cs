@@ -188,6 +188,32 @@ public sealed partial class AircraftVisual : Node3D
         }
     }
 
+    /// <summary>
+    /// Drives airflow-sheared muzzle flashes, aft-swept cordite smoke puffs, night bounce
+    /// light, and deterministic remote round callbacks for multiplayer remote aircraft
+    /// (Spec 0093 Step 4).
+    /// </summary>
+    public void UpdateRemoteCombatFx(
+        AircraftDefinition definition,
+        bool weaponsFiring,
+        Vector3 velocityWorld,
+        double delta,
+        Action<int, int, Vector3, Vector3>? onRemoteRoundFired = null)
+    {
+        if (_spitfireCombatFx is null || delta <= 0.0 || !double.IsFinite(delta))
+        {
+            return;
+        }
+
+        _spitfireCombatFx.UpdateRemoteWeapons(
+            definition,
+            weaponsFiring,
+            GlobalTransform,
+            velocityWorld,
+            (float)Math.Min(delta, 0.1),
+            onRemoteRoundFired);
+    }
+
     private void SyncAirframeDamage(
         AirframeDamageState damage,
         Vec3 positionEnu,
