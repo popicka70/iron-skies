@@ -15,7 +15,8 @@ public readonly record struct CloudColumnLayer(
 
 /// <summary>Average of one layer around a place, whether there is a cloud right there or not.</summary>
 public readonly record struct CloudSurroundings(
-    int Slot, CloudType Type, double Cover, double BaseM, double TopM, double WindEastMs, double WindNorthMs);
+    int Slot, CloudType Type, double Cover, double BaseM, double TopM, double WindEastMs, double WindNorthMs,
+    double ExtinctionPerM, double CellM);
 
 /// <summary>
 /// Shape of one layer at a place, for the picture. <see cref="Inside"/> is the distance from the rim in
@@ -267,7 +268,7 @@ public sealed partial class CloudFieldModel
         int count = 0;
         for (int slot = 0; slot < Slots; slot++)
         {
-            double cover = 0.0, bas = 0.0, top = 0.0, windE = 0.0, windN = 0.0, most = 0.0;
+            double cover = 0.0, bas = 0.0, top = 0.0, windE = 0.0, windN = 0.0, most = 0.0, ext = 0.0;
             int pattern = 0;
             for (int i = 0; i < 8; i++)
             {
@@ -279,6 +280,7 @@ public sealed partial class CloudFieldModel
                 top += w * c.TopM;
                 windE += w * c.WindE;
                 windN += w * c.WindN;
+                ext += w * c.Extinction;
                 if (w > most)
                 {
                     (most, pattern) = (w, c.Pattern);
@@ -289,7 +291,8 @@ public sealed partial class CloudFieldModel
             {
                 double inv = 1.0 / cover;
                 result[count++] = new CloudSurroundings(
-                    slot, _patterns[pattern].Spec.Type, cover, bas * inv, top * inv, windE * inv, windN * inv);
+                    slot, _patterns[pattern].Spec.Type, cover, bas * inv, top * inv, windE * inv, windN * inv,
+                    ext * inv, _patterns[pattern].CellM);
             }
         }
 

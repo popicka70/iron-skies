@@ -1,0 +1,43 @@
+// Light inside clouds (spec 0084). Water droplets absorb almost nothing, so a cloud only passes light on:
+// what does not come from the sun comes from the sky or from the ground. The numbers were fitted to a
+// Monte Carlo calculation of round clouds and flat layers of optical depth 3 to 160 with the sun between
+// 5 and 60 degrees (tools/clouds/light_reference). Protected project-original shader (ADR-0015).
+
+const float VC_PI = 3.14159265359;
+// Share of the light that a droplet does not simply throw forward (1 - 0.85).
+const float VC_TURN = 0.15;
+
+float vc_hg(float cos_theta, float g) {
+    float d = max(1.0 + g * g - 2.0 * g * cos_theta, 1e-4);
+    return (1.0 - g * g) / (4.0 * VC_PI * d * sqrt(d));
+}
+
+// Share of the diffuse light at a point that came in from one side, from the optical depth to that side
+// and to the opposite one. The two shares of a point add up to 1.
+float vc_side_share(float depth_to, float depth_away, float q) {
+    return (VC_TURN * depth_away + q) / (VC_TURN * (depth_to + depth_away) + 2.0 * q);
+}
+
+// Phase functions of one view direction, for vc_sun_light: single, twice and many times scattered light.
+vec3 vc_sun_phases(float cos_theta) {
+    return VC_PI * vec3(
+        min(vc_hg(cos_theta, 0.85), 4.0),
+        0.486 * vc_hg(cos_theta, 0.741),
+        0.750 * vc_hg(cos_theta, 0.406));
+}
+
+// Light of the sun that a point inside a cloud sends to the eye, for a light of 1 on a facing white
+// surface. depth_to and depth_away: optical depth towards the sun and away from it. sheet: 1 for a flat
+// layer, where a low sun is spread over a larger area; 0 for a cloud as high as it is wide.
+float vc_sun_light(vec3 phases, float depth_to, float depth_away, float sun_sin, float sheet) {
+    float orders = dot(phases, exp(-depth_to * vec3(1.0, 0.300, 0.082)));
+    float turned = VC_TURN * (depth_to + depth_away);
+    float diffuse = 0.749 * vc_side_share(depth_to, depth_away, 1.57) * turned / (turned + 3.14);
+    return orders * mix(1.0, 0.27 + 1.38 * sun_sin, sheet)
+        + diffuse * mix(0.69, sun_sin * (0.71 + 0.99 * sun_sin), sheet);
+}
+
+// Share of the light from the sky; the rest comes from below.
+float vc_sky_share(float depth_up, float depth_down, float sheet) {
+    return vc_side_share(depth_up, depth_down, mix(4.2, 1.43, sheet));
+}

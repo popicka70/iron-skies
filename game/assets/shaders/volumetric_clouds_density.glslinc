@@ -20,14 +20,14 @@ const float VC_BASE_TILE_M = 5120.0;
 const float VC_DETAIL_MED_M = 1280.0;
 const float VC_DETAIL_FINE_M = 512.0;
 const float VC_CIRRUS_TILE_M = 40960.0;
+// The same numbers as in CloudFieldModel.Storms.cs and the catalogue.
+const float VC_STORM_EXTINCTION = 0.177;
+const float VC_ANVIL_EXTINCTION = 0.004;
 
 // Windows of the two cloud maps; the same numbers stand in CloudMapCache.cs.
 const float VC_NEAR_EXTENT_M = 128000.0;
 const float VC_FAR_EXTENT_M = 512000.0;
 const float VC_NEAR_BLEND_M = 8000.0;
-
-// Map centres relative to the render origin: near xy, far zw. For shaders with the CloudParams block.
-#define CLOUD_MAP_CENTERS vec4(u.shell_bounds.z, u.adv_delta_and_cone.w, u.adv_high_and_wf_center.zw)
 
 // What the shared cloud model has at a place. The *_rim values are distances from the rim of the
 // nearest cloud in units of its pattern: 0 at the rim, 1 where it reaches its full height, negative in
@@ -45,6 +45,11 @@ struct CloudWeatherSample {
     float mid_type;
     float high_type;
     float flow_angle_rad;
+    // From the catalogue: extinction of the densest part (1/m), and the optical depth of the high deck.
+    float low_ext;
+    float mid_ext;
+    float high_depth;
+    float low_cell_m;
 };
 
 float vc_remap(float v, float lo0, float hi0, float lo1, float hi1) {
@@ -108,6 +113,13 @@ CloudWeatherSample vc_sample_weather_field(
     s.mid_type = clamp(t2.g, 0.0, 1.0);
     s.high_type = clamp(t2.b, 0.0, 1.0);
     s.flow_angle_rad = t2.a;
+    vec4 t3 = textureLod(map_tex2, vec3(far_uv, 1.0), 0.0);
+    // Storm cells are not in the coarse map: a tower has the weight 1, its anvil about 0.2.
+    float storm = smoothstep(0.4, 0.8, s.storm_weight);
+    s.low_ext = mix(t3.r, VC_STORM_EXTINCTION, storm);
+    s.mid_ext = mix(mix(t3.g, VC_ANVIL_EXTINCTION, smoothstep(0.05, 0.15, s.storm_weight)), VC_STORM_EXTINCTION, storm);
+    s.high_depth = t3.b;
+    s.low_cell_m = max(t3.a, 200.0);
     return s;
 }
 
@@ -129,10 +141,10 @@ float vc_dome_inset(float h, float rim_share) {
     return 1.0 - sqrt(1.0 - y);
 }
 
-// Density of the low deck (St / Ns / Sc / Cu / Cb towers) and the middle deck (As / Ac / anvil). The
+// Extinction (1/m) of the low deck (St / Ns / Sc / Cu / Cb towers) and the middle deck (As / Ac / anvil). The
 // cloud map decides where a cloud stands and how high it is, so what is drawn is what hides an aircraft
 // from an AI pilot; noise only shapes the surface around that rim. Detail finer than the pixel
-// footprint is left out, against shimmer.
+// footprint is left out, against shimmer. out_sheet: 1 in flat layers, 0 in clouds as high as wide.
 float vc_sample_cloud_density(
     vec2 pos_en_m,
     float alt_msl_m,
@@ -145,12 +157,10 @@ float vc_sample_cloud_density(
     sampler3D base_noise_tex,
     sampler3D detail_noise_tex,
     sampler2D curl_tex,
-    out float out_height_frac,
-    out float out_storm_local)
+    out float out_sheet)
 {
-    float total_density = 0.0;
-    out_height_frac = 0.5;
-    out_storm_local = wf.storm_weight;
+    float extinction = 0.0;
+    out_sheet = 0.0;
 
     bool has_low = vc_has_low(wf);
     bool has_mid = vc_has_mid(wf);
@@ -229,11 +239,8 @@ float vc_sample_cloud_density(
             }
 
             if (d > 0.002) {
-                float dense = mix(0.85, 1.25, smoothstep(0.0, 0.40, h)) * mix(1.0, 0.70, w_stratus) * mix(1.0, 1.25, tower);
-                total_density = d * dense;
-                out_height_frac = h;
-                // Thick cloud is dark below, not only a thunderstorm.
-                out_storm_local = max(wf.storm_weight, 0.75 * smoothstep(1100.0, 3200.0, thickness));
+                extinction = d * mix(0.6, 1.0, smoothstep(0.0, 0.40, h)) * wf.low_ext;
+                out_sheet = w_stratus + w_sc;
             }
         }
     }
@@ -267,16 +274,15 @@ float vc_sample_cloud_density(
             }
             d *= smoothstep(0.0, 0.16, h) * (1.0 - smoothstep(0.80, 1.0, h));
 
-            float mid_d = d * 0.60 * mid_w;
-            if (mid_d > total_density) {
-                out_height_frac = h;
-                out_storm_local = max(wf.storm_weight, 0.45 * smoothstep(1100.0, 3200.0, thickness));
+            float mid_ext = d * wf.mid_ext * mid_w;
+            if (mid_ext > extinction) {
+                extinction = mid_ext;
+                out_sheet = 1.0;
             }
-            total_density = max(total_density, mid_d);
         }
     }
 
-    return total_density;
+    return extinction;
 }
 
 // Cover of the high ice cloud, 0 in the gaps and 1 well inside.
@@ -284,61 +290,27 @@ float vc_high_cover(CloudWeatherSample wf) {
     return smoothstep(-0.8, 1.0, wf.high_rim);
 }
 
-// Density without any noise, with a soft rim. For looks so far apart that noise would only be sampled at
-// random: they would find either cloud or none and paint flat patches.
+// Extinction without any noise, with a soft rim. For looks so far apart that noise would only be sampled
+// at random: they would find either cloud or none and paint flat patches.
 float vc_smooth_density(CloudWeatherSample wf, float alt_msl_m) {
-    float d = 0.0;
+    float e = 0.0;
     if (vc_has_low(wf) && alt_msl_m > wf.low_base_m && alt_msl_m < wf.low_top_m) {
         float h = (alt_msl_m - wf.low_base_m) / (wf.low_top_m - wf.low_base_m);
-        d = smoothstep(-0.30, 0.55, wf.low_rim - vc_dome_inset(h, 0.4)) * smoothstep(0.0, 0.1, h);
+        e = wf.low_ext * smoothstep(-0.30, 0.55, wf.low_rim - vc_dome_inset(h, 0.4)) * smoothstep(0.0, 0.1, h);
     }
     if (vc_has_mid(wf) && alt_msl_m > wf.mid_base_m && alt_msl_m < wf.mid_top_m) {
         float h = (alt_msl_m - wf.mid_base_m) / (wf.mid_top_m - wf.mid_base_m);
-        float tower = smoothstep(0.22, 0.58, wf.storm_weight);
-        d = max(d, smoothstep(-0.30, 0.55, wf.mid_rim - vc_dome_inset(h, 0.6)) * mix(0.6, 1.0, tower));
+        e = max(e, wf.mid_ext * smoothstep(-0.30, 0.55, wf.mid_rim - vc_dome_inset(h, 0.6)));
     }
-    return d;
+    return e;
 }
 
-// Share of the sky light that reaches a height inside a cloud from above.
-float vc_sky_opening(CloudWeatherSample wf, float alt_msl_m) {
-    bool in_low = vc_has_low(wf) && (alt_msl_m <= wf.low_top_m || !vc_has_mid(wf));
-    float inside = clamp(in_low ? wf.low_rim : wf.mid_rim, 0.0, 1.0);
-    float base_m = in_low ? wf.low_base_m : wf.mid_base_m;
-    float top_m = in_low ? wf.low_top_m : wf.mid_top_m;
+// How much cloud the low or the middle deck has above and below a height, as optical depth.
+vec2 vc_deck_depths(float rim, float base_m, float top_m, float ext, float alt_msl_m) {
+    float inside = clamp(rim, 0.0, 1.0);
     float local_top_m = base_m + (top_m - base_m) * mix(0.3, 1.0, inside * (2.0 - inside));
-    return 0.20 + 0.80 * exp(-max(local_top_m - alt_msl_m, 0.0) / 420.0);
-}
-
-// Compatibility overload (footprint_m defaults to 0.0 -> full distance-controlled detail).
-float vc_sample_cloud_density(
-    vec2 pos_en_m,
-    float alt_msl_m,
-    CloudWeatherSample wf,
-    vec2 low_adv_en_m,
-    vec2 mid_adv_en_m,
-    float time_sec,
-    float detail_weight,
-    sampler3D base_noise_tex,
-    sampler3D detail_noise_tex,
-    sampler2D curl_tex,
-    out float out_height_frac,
-    out float out_storm_local)
-{
-    return vc_sample_cloud_density(
-        pos_en_m,
-        alt_msl_m,
-        wf,
-        low_adv_en_m,
-        mid_adv_en_m,
-        time_sec,
-        detail_weight,
-        0.0,
-        base_noise_tex,
-        detail_noise_tex,
-        curl_tex,
-        out_height_frac,
-        out_storm_local);
+    float at_m = clamp(alt_msl_m, base_m, local_top_m);
+    return vec2(local_top_m - at_m, at_m - base_m) * ext * 0.75 * smoothstep(-0.30, 0.30, rim);
 }
 
 #endif

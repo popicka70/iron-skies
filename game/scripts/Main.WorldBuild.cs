@@ -803,7 +803,11 @@ public partial class Main : Node3D
             return;
         }
 
-        if (ReadUserOption("--weather") is null && _replayData?.Weather is { } recorded
+        if (CloudTypeScene.FromOption(ReadUserOption("--cloud-type")) is { } cloudType)
+        {
+            _weatherPreset = cloudType;
+        }
+        else if (ReadUserOption("--weather") is null && _replayData?.Weather is { } recorded
             && WeatherNetProtocol.TryDecode(recorded, out NetWeatherMap recordedWeather))
         {
             _weatherPreset = recordedWeather.Preset;

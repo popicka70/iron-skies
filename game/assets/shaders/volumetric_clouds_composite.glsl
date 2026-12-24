@@ -24,41 +24,15 @@ void main() {
 layout(location = 0) in vec2 v_uv;
 layout(location = 0) out vec4 frag_color;
 
-layout(std140, set = 0, binding = 0) uniform CloudParams {
-    mat4 inv_proj;
-    mat4 cam_to_world;
-    mat4 prev_vp_in_cur_space;
-
-    vec4 cam_pos_and_alt;
-    vec4 sun_dir_and_energy;
-    vec4 sun_color_and_elev;
-    vec4 sky_top_and_lowsun;
-    vec4 sky_horizon_and_night;
-    vec4 sky_solar_and_overcast;
-    vec4 sky_antisolar_and_flash;
-    vec4 fog_color_and_outer;
-    vec4 ground_color_and_snow;
-    vec4 moon_dir_and_silver;
-    vec4 aurora_and_lightning;
-
-    vec4 adv_low_mid;
-    vec4 adv_high_and_wf_center;
-    vec4 shell_bounds;
-    vec4 screen_and_fog;
-    vec4 fog_params;
-    ivec4 frame_and_quality;
-    ivec4 flags_and_bayer;
-    vec4 shadow_params;
-    vec4 adv_delta_and_cone;
-} u;
+#include "volumetric_clouds_params.glslinc"
 
 layout(set = 0, binding = 1) uniform sampler2D tex_cloud_history;
 layout(set = 0, binding = 2) uniform sampler2D tex_cloud_meta;
 layout(set = 0, binding = 3) uniform sampler2D tex_scene_depth;
 
 void main() {
-    ivec2 full_size = ivec2(u.screen_and_fog.xy);
-    ivec2 low_size = ivec2(u.screen_and_fog.zw);
+    ivec2 full_size = ivec2(u.screen.xy);
+    ivec2 low_size = ivec2(u.screen.zw);
 
     // 4-tap depth-aware bilateral upsample: silky bilinear in open sky/clouds,
     // strict depth rejection around cockpit struts, aircraft wings, and mountain ridges.

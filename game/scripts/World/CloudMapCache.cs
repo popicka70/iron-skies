@@ -42,6 +42,8 @@ internal readonly record struct CloudMapSlice(
 /// deck.</description></item>
 /// <item><description>Regional (<see cref="RegionalSize"/>²): type of the low, middle and high deck, wind
 /// direction in radians without a jump at north.</description></item>
+/// <item><description>RegionalMatter: greatest extinction (1/m) of the low and middle deck, optical depth
+/// of the high deck, cell size of the low deck in metres.</description></item>
 /// </list>
 /// Free of engine types. The caller must hold one lock for all members except the fill itself.
 /// </summary>
@@ -87,6 +89,7 @@ internal sealed class CloudMap
     public byte[] Texels0 { get; } = new byte[Size * Size * BytesPerTexel];
     public byte[] Texels1 { get; } = new byte[Size * Size * BytesPerTexel];
     public byte[] Regional { get; } = new byte[RegionalSize * RegionalSize * BytesPerTexel];
+    public byte[] RegionalMatter { get; } = new byte[RegionalSize * RegionalSize * BytesPerTexel];
 
     public CloudMapSlice From { get; private set; }
     public CloudMapSlice To { get; private set; }
@@ -184,7 +187,9 @@ internal sealed class CloudMap
 
     // --- Texels ---
 
-    private const int RegionValues = 9; // low base and top, middle base and top, three types, two filled flags
+    // Low base and top, middle base and top, three types, two filled flags, extinction low and middle,
+    // optical depth high, cell size low.
+    private const int RegionValues = 13;
 
     private void Fill(ref CloudMapSlice slice)
     {
@@ -299,6 +304,7 @@ internal sealed class CloudMap
                 Span<float> r = _regions.AsSpan(node * RegionValues, RegionValues);
                 r.Clear();
                 (r[0], r[1], r[2], r[3], r[4], r[5]) = (1_000.0f, 1_400.0f, 3_000.0f, 3_500.0f, 0.38f, 0.5f);
+                (r[9], r[10], r[11], r[12]) = (0.04f, 0.02f, 0.3f, 1_500.0f);
                 CloudSurroundings low = default, mid = default;
                 double windE = 0.0, windN = 0.0;
                 foreach (CloudSurroundings layer in layers[..count])
@@ -308,6 +314,7 @@ internal sealed class CloudMap
                     if (layer.Slot == HighSlot)
                     {
                         r[6] = Genus(layer.Type);
+                        r[11] = (float)(layer.ExtinctionPerM * (layer.TopM - layer.BaseM));
                     }
                     else if (layer.Slot >= FirstMidSlot)
                     {
@@ -322,11 +329,13 @@ internal sealed class CloudMap
                 if (low.Cover > 0.0)
                 {
                     (r[0], r[1], r[4], r[7]) = ((float)low.BaseM, (float)low.TopM, Genus(low.Type), 1.0f);
+                    (r[9], r[12]) = ((float)low.ExtinctionPerM, (float)low.CellM);
                 }
 
                 if (mid.Cover > 0.0)
                 {
                     (r[2], r[3], r[5], r[8]) = ((float)mid.BaseM, (float)mid.TopM, Genus(mid.Type), 1.0f);
+                    r[10] = (float)mid.ExtinctionPerM;
                 }
 
                 // Direction the wind comes from, as in weather reports. Each node continues from its
@@ -340,16 +349,21 @@ internal sealed class CloudMap
             }
         }
 
-        Spread(flag: 7, first: 0, type: 4);
-        Spread(flag: 8, first: 2, type: 5);
+        Spread(flag: 7, [0, 1, 4, 9, 12]);
+        Spread(flag: 8, [2, 3, 5, 10]);
+        Span<Half> matter = MemoryMarshal.Cast<byte, Half>(RegionalMatter.AsSpan());
         for (int node = 0; node < RegionalSize * RegionalSize; node++)
         {
             ReadOnlySpan<float> r = _regions.AsSpan(node * RegionValues, RegionValues);
             (texels[node * 4], texels[node * 4 + 1], texels[node * 4 + 2]) = ((Half)r[4], (Half)r[5], (Half)r[6]);
+            for (int i = 0; i < 4; i++)
+            {
+                matter[node * 4 + i] = (Half)r[9 + i];
+            }
         }
     }
 
-    private void Spread(int flag, int first, int type)
+    private void Spread(int flag, ReadOnlySpan<int> values)
     {
         _queue.Clear();
         for (int node = 0; node < RegionalSize * RegionalSize; node++)
@@ -363,31 +377,24 @@ internal sealed class CloudMap
         while (_queue.TryDequeue(out int node))
         {
             int x = node % RegionalSize, y = node / RegionalSize;
-            Visit(x - 1, y, node);
-            Visit(x + 1, y, node);
-            Visit(x, y - 1, node);
-            Visit(x, y + 1, node);
-        }
-
-        void Visit(int x, int y, int from)
-        {
-            if (x < 0 || y < 0 || x >= RegionalSize || y >= RegionalSize)
+            for (int side = 0; side < 4; side++)
             {
-                return;
-            }
+                int nx = x + (side == 0 ? -1 : side == 1 ? 1 : 0);
+                int ny = y + (side == 2 ? -1 : side == 3 ? 1 : 0);
+                int to = (ny * RegionalSize + nx) * RegionValues;
+                if (nx < 0 || ny < 0 || nx >= RegionalSize || ny >= RegionalSize || _regions[to + flag] > 0.0f)
+                {
+                    continue;
+                }
 
-            int to = (y * RegionalSize + x) * RegionValues;
-            if (_regions[to + flag] > 0.0f)
-            {
-                return;
-            }
+                foreach (int value in values)
+                {
+                    _regions[to + value] = _regions[node * RegionValues + value];
+                }
 
-            from *= RegionValues;
-            _regions[to + first] = _regions[from + first];
-            _regions[to + first + 1] = _regions[from + first + 1];
-            _regions[to + type] = _regions[from + type];
-            _regions[to + flag] = 1.0f;
-            _queue.Enqueue(to / RegionValues);
+                _regions[to + flag] = 1.0f;
+                _queue.Enqueue(to / RegionValues);
+            }
         }
     }
 

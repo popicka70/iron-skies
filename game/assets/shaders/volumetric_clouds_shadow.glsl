@@ -7,37 +7,11 @@
 // sun elevation/azimuth, and wind advection across flat and --globe modes.
 // Protected project-original shader (ADR-0015).
 
+#include "volumetric_clouds_params.glslinc"
 #include "volumetric_clouds_density.glslinc"
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
-layout(std140, set = 0, binding = 0) uniform CloudParams {
-    mat4 inv_proj;
-    mat4 cam_to_world;
-    mat4 prev_vp_in_cur_space;
-
-    vec4 cam_pos_and_alt;
-    vec4 sun_dir_and_energy;
-    vec4 sun_color_and_elev;
-    vec4 sky_top_and_lowsun;
-    vec4 sky_horizon_and_night;
-    vec4 sky_solar_and_overcast;
-    vec4 sky_antisolar_and_flash;
-    vec4 fog_color_and_outer;
-    vec4 ground_color_and_snow;
-    vec4 moon_dir_and_silver;
-    vec4 aurora_and_lightning;
-
-    vec4 adv_low_mid;
-    vec4 adv_high_and_wf_center;
-    vec4 shell_bounds;
-    vec4 screen_and_fog;
-    vec4 fog_params;
-    ivec4 frame_and_quality;
-    ivec4 flags_and_bayer;
-    vec4 shadow_params;
-    vec4 adv_delta_and_cone;
-} u;
 
 layout(set = 0, binding = 1) uniform sampler3D tex_base_noise;
 layout(set = 0, binding = 2) uniform sampler3D tex_detail_noise;
@@ -58,31 +32,23 @@ CloudWeatherSample map_towards_sun(vec2 ground_en, vec2 sun_en_dir, float cot_el
         ground_en + sun_en_dir * min(alt_m * cot_elev, 12000.0), CLOUD_MAP_CENTERS);
 }
 
-// Density times thickness of one deck along the way to the sun.
-float deck_density(vec2 ground_en, vec2 sun_en_dir, float cot_elev, vec2 range_m) {
+// Optical depth of one deck, straight down, along the way to the light.
+float deck_depth(vec2 ground_en, vec2 sun_en_dir, float cot_elev, vec2 range_m) {
     float z_min = max(range_m.x - 80.0, 40.0);
     float z_max = max(range_m.y + 80.0, z_min + 260.0);
-    float weighted_d = 0.0;
+    float mean_ext = 0.0;
     for (int i = 0; i < 5; i++) {
         float alt_m = mix(z_min, z_max, STEP_FRACS[i]);
         vec2 sample_en = ground_en + sun_en_dir * min(alt_m * cot_elev, 12000.0);
         CloudWeatherSample wf = map_towards_sun(ground_en, sun_en_dir, cot_elev, alt_m);
-        float h_unused;
-        float storm_loc;
-        float d = vc_sample_cloud_density(
+        float unused;
+        mean_ext += STEP_WEIGHTS[i] * vc_sample_cloud_density(
             sample_en, alt_m, wf,
             u.adv_low_mid.xy, u.adv_low_mid.zw,
-            u.aurora_and_lightning.z, 0.0, 500.0,
-            tex_base_noise, tex_detail_noise, tex_curl_noise,
-            h_unused, storm_loc);
-        if (d > 0.002) {
-            // Match raymarcher's wispy-fringe ramp so delicate wisps cast soft penumbras
-            // while dense cumulus cores and storm towers cast crisp deep umbras.
-            float eff_d = d * (0.48 + 0.52 * smoothstep(0.0, 0.26, d));
-            weighted_d += eff_d * mix(1.0, 1.38, storm_loc) * STEP_WEIGHTS[i];
-        }
+            u.glow_time_and_air.z, 0.0, 500.0,
+            tex_base_noise, tex_detail_noise, tex_curl_noise, unused);
     }
-    return weighted_d * (z_max - z_min);
+    return mean_ext * (z_max - z_min);
 }
 
 void main() {
@@ -99,14 +65,14 @@ void main() {
     float rad = length(rel) / max(half_ext, 1.0);
 
     // Strictly clear outside the smooth circular outer border so square edges never appear.
-    float sun_elev = u.sun_color_and_elev.w;
+    float sun_elev = u.light_dir_and_elev.w;
     if (rad >= 0.985 || sun_elev <= 2.0) {
         imageStore(out_shadow_map, px, vec4(1.0, 0.0, 0.0, 0.0));
         return;
     }
 
     vec2 ground_en = u.shadow_params.xy + rel;
-    vec3 sun_dir = normalize(u.sun_dir_and_energy.xyz);
+    vec3 sun_dir = u.light_dir_and_elev.xyz;
     vec2 sun_en = vec2(sun_dir.x, -sun_dir.z);
     float horiz_len = length(sun_en);
     vec2 sun_en_dir = horiz_len > 1e-4 ? (sun_en / horiz_len) : vec2(0.0);
@@ -144,25 +110,24 @@ void main() {
     float cirrus_alt = u.shell_bounds.w;
     CloudWeatherSample wf_hi = map_towards_sun(ground_en, sun_en_dir, cot_elev, cirrus_alt);
 
-    float weighted = 0.0;
+    float depth = 0.0;
     if (low_range.y > low_range.x) {
-        weighted += deck_density(ground_en, sun_en_dir, cot_elev, low_range);
+        depth += deck_depth(ground_en, sun_en_dir, cot_elev, low_range);
     }
     if (mid_range.y > mid_range.x && mid_range.y > low_range.y) {
         mid_range.x = max(mid_range.x, low_range.y);
-        weighted += deck_density(ground_en, sun_en_dir, cot_elev, mid_range);
+        depth += deck_depth(ground_en, sun_en_dir, cot_elev, mid_range);
     }
 
-    // Gentle slant optical-path boost at lower sun angles without crushing dawn shadows black.
-    float slant = clamp(1.0 / max(sin_elev, 0.24), 1.0, 2.2);
-    float tau = weighted * 0.0032 * (0.76 + 0.24 * slant);
+    // A low light crosses a deck at an angle, but a cloud is not endlessly wide.
+    float tau = depth / max(sin_elev, 0.3);
 
     // Subtle high-altitude cirrus veil modulation (same pattern & wind advection as raymarcher).
     {
         vec2 cirrus_en = ground_en + sun_en_dir * min(cirrus_alt * cot_elev, 12000.0);
         float high_cover = vc_high_cover(wf_hi);
         if (high_cover > 0.02) {
-            vec2 adv_hi = cirrus_en + u.adv_high_and_wf_center.xy;
+            vec2 adv_hi = cirrus_en + u.adv_high_and_far_center.xy;
             vec2 curl = textureLod(tex_curl_noise, adv_hi / (VC_CURL_TILE_M * 1.5), 0.0).rg * 2.0 - 1.0;
             vec2 c_uv1 = (adv_hi * vec2(0.75, 1.45)) / VC_CIRRUS_TILE_M + curl * 0.14;
             vec2 c_uv2 = (adv_hi * vec2(1.60, 0.85)) / (VC_CIRRUS_TILE_M * 0.5) - curl * 0.10;
@@ -171,7 +136,7 @@ void main() {
             float wisp = n1 * 0.65 + n2 * 0.35;
             float thresh = mix(0.74, 0.28, high_cover);
             float cd = vc_remap_clamped(wisp, thresh, 0.96, 0.0, 1.0);
-            tau += cd * high_cover * 0.18;
+            tau += cd * high_cover * 2.0 * wf_hi.high_depth / max(sin_elev, 0.15);
         }
     }
 
