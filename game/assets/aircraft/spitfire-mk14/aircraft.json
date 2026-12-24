@@ -254,6 +254,7 @@
     }
   ],
   "structuralHealth": 1000.0,
+  "convergenceDistanceM": 275.0,
   "propellerGearRatio": 0.51,
   "pFactorStrength": 0.15,
   "slipstreamSwirlFactor": 1.0,

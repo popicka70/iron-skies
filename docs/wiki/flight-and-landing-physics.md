@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-22
+updated: 2026-12-24
 covers:
   - "src/IronSkies.FlightModel/Dynamics/**"
   - "src/IronSkies.FlightModel/Aero/**"
@@ -28,6 +28,7 @@ related_adrs:
   - "0021"
   - "0030"
   - "0038"
+  - "0045"
 related_specs:
   - "0012"
   - "0019"
@@ -40,6 +41,7 @@ related_specs:
   - "0069"
   - "0070"
   - "0071"
+  - "0092"
 ---
 
 # Flight & Landing Physics
@@ -66,8 +68,8 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
   - **A parked aircraft stays parked:** `StepTyreGrip` is a spring limited by friction. A purely viscous wheel creeps on any grade or headwind.
 - **A closed throttle brakes (spec 0070, owner 2026-12-22):** `EngineModel.IdlingPropellerDragN` adds windmilling drag to a running engine. It is zero once the engine makes 13 % power, so full-throttle goldens never move. Tests that measure airframe drag power-off must feather the propeller first.
 - **Player aids (`FlightAssist.cs`, spec 0069):** `F6` level autopilot, `Shift+F6` rudder assistance. They only move `Controls`, run once per fixed step on the assisted input that is also recorded and sent to the server, and always yield to the pilot. Scripted flights bypass them. `--flight-assist-test [--globe]` checks both in the real world.
-- **Combat ballistics, friendly fire & 32-part structural failure (`ADR-0017` §2, `ADR-0019`–`0021`, `ADR-0038`, `Specs 0034, 0071`):**
-  - `ammunition.json` (`28` cartridges, `12` belts, wired across `117` fixed weapons in `23` `aircraft.json` and `45` turret barrels in `11` `gunners.json`) drives quadratic projectile drag (`DeterministicMath`), convergence harmonization, and caliber-scaled AP/HE/*Minengeschoss*/*Zerleger* terminal ballistics (`BallisticHitResolver`: `7.62/7.7 mm << 12.7/13 mm << 15/20 mm << 30 mm`). Once fired, bullets, turret rounds, flak bursts, and bombs **never** discriminate friend or foe; AI pilots, gunners (`SelectTarget`/`FriendInLine`), and AAA (`AaaBatteryModel.Step`) still avoid aiming at or through friendlies.
+- **Combat ballistics, friendly fire & 32-part structural failure (`ADR-0017` §2, `ADR-0019`–`0021`, `ADR-0038`, `ADR-0045`, `Specs 0034, 0071, 0092`):**
+  - `ammunition.json` (`35` cartridges, `14` belts, wired across `117` fixed weapons in `23` `aircraft.json` and `45` turret mounts in `11` `gunners.json`) drives quadratic ISA-density drag (`DeterministicMath`), wind drift, fixed-step drag-compensated convergence (`250–400 m` across all `23` armed aircraft, `<= 2 cm` SL datum error), normalized `±1 σ` dispersion, and caliber-scaled AP/Incendiary/HE/*Minengeschoss*/*Zerleger* terminal ballistics (`BallisticHitResolver`: `7.62/7.7 mm << 12.7/13 mm << 15/20 mm << 30 mm`). `GunnerSystem.Ballistics.cs` shares bit-identical ISA drag, wind, *Zerleger* `Airburst`, drag-aware `ComputeLead`, and payload-typed `ProjectileImpactEvent` ring buffers (`RoundKind`, `Incendiary`, `ExplosiveMassKg`, `BlastRadiusM`, `Explosive = ExplosiveMassKg > 0`) with `WeaponSystem`, and replay `AircraftSimulator` passes `AmmoCatalog.Catalogue`. Once fired, bullets, turret rounds, flak bursts, and bombs **never** discriminate friend or foe; AI pilots, gunners (`SelectTarget`/`FriendInLine`), and AAA (`AaaBatteryModel.Step`) still avoid aiming at or through friendlies.
   - `AirframeDamageState` tracks 32 hierarchical parts, `EquipmentFailureFlags` (`ushort`, bits `0..10`), `BurningMask` (`0..2` zone fires, `3..6` engine fires, `8..10` active tank leaks), fire-heat exposure failures, finite single-drain per-tank fuel leaks (no double-leak; empty tanks stop leaks and starve fuel-fed zone fires), and `44 B` `NetAirframeDamage` (`<= 45 B` ADR-0020 cap). `IEngineModel` (`ThermalWear`, `OilPressurePsi`, `FuelStarved`) models delayed coolant/oil overheat, sputtering (`> 0.35` wear), derating, and permanent seizure (throttling back slows heating/wear), with dry piston RPM → `0` and dry jet windmill drag only (no ghost thrust).
   - `!AirframeDamage.IsIntact` gates per-surface jam/free-float/detach aero, asymmetric wing/flap lift loss, earlier stall/wing drop, induced & exposed-hinge drag, reduced damping, detached-propeller zeroing (thrust/torque/gyro/windmill drag), equipment couplings, and `WeaponSystem.DisabledSlotMask` (`AircraftSimulator.Damage.cs`); `IsIntact` short-circuits intact aircraft and legacy `Health`-only damage so normal flight and all 33 takeoff goldens remain bit-identical.
   - **`Destroyed` is not `Crashed` (owner 2026-12-22):** a mid-air kill (tail, centre fuselage or both wings lost, pilot killed) only sets `Health = 0`; the wreck keeps its momentum and falls under the normal damaged aero. Only an impact may call `MarkCrashed`, which stops the aircraft. After a `Structure`/`ForestCanopy` impact `SettleCrashedWreck` drops it to the ground, so nothing hangs at treetop height. Detached chunks (`AirframeDebrisModel`) live until they reach the ground (`AircraftVisual.SetDebrisWorld`) and stay visible after the wreck is hidden. Guard: `WreckFallTests`.
@@ -79,7 +81,7 @@ Deterministic 6-DOF flight model invariants, stability/trim tuning, and ADR-0018
 ## Key Entry Points
 
 - Simulation step & structural limits: `src/IronSkies.FlightModel/Dynamics/{AircraftSimulator,AircraftSimulator.Damage,AircraftSimulator.PropellerDrag}.cs`, `AirframeDamageState.cs`, `AirframePartId.cs`, `AirframeMassProperties.cs`, `game/scripts/AirframeDamageVisualModel.cs`
-- Ballistics, belts, bombing solver & stores: `src/IronSkies.FlightModel/Combat/{WeaponSystem,StoreSystem,StoreSystem.Bombing,BombsightModel,BombingAutopilot,BombBayState,DiveBrakeState,BombingSpec,BombingSpecLoader,BallisticHitResolver}.cs`, `Dynamics/AircraftSimulator.Bombing.cs`, `game/assets/weapons/ammunition.json`, `game/assets/stores/stores.json` (`39` stores), `game/assets/aircraft/*/bombing.json` (`27` files)
+- Ballistics, belts, bombing solver & stores: `src/IronSkies.FlightModel/Combat/{WeaponSystem,GunnerSystem,GunnerSystem.Ballistics,StoreSystem,StoreSystem.Bombing,BombsightModel,BombingAutopilot,BombBayState,DiveBrakeState,BombingSpec,BombingSpecLoader,BallisticHitResolver}.cs`, `Dynamics/AircraftSimulator.Bombing.cs`, `game/assets/weapons/ammunition.json` (`35` cartridges, `14` belts), `game/assets/stores/stores.json` (`39` stores), `game/assets/aircraft/*/bombing.json` (`27` files)
 - Aerodynamics & cruise stability: `src/IronSkies.FlightModel/Aero/AeroModel.cs`
 - Graded runway surface & landing tests: `RunwayGradeProfile.cs`, `LandingPhysicsTests.cs`, `InFlightStructuralFailureTests.cs`
 - AI senses & training: `Ai/PilotPerception.cs`, `Ai/PerceptionProfile.cs`, `Ai/WeatherCloudLineOfSight.cs`, `Ai/PilotGPhysiology.cs`; throughput & RL bridge: `tools/sim_bench`, `tools/ai_training/`

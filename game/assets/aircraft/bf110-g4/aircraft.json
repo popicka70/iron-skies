@@ -330,7 +330,7 @@
       "rpm": 700,
       "ammo": 200,
       "damage": 10,
-      "dispersion": 0.012,
+      "dispersion": 0.0035,
       "projectileMassKg": 0.092,
       "recoilGasFactor": 1.41,
       "muzzle": [
@@ -346,7 +346,7 @@
       "rpm": 700,
       "ammo": 200,
       "damage": 10,
-      "dispersion": 0.012,
+      "dispersion": 0.0035,
       "projectileMassKg": 0.092,
       "recoilGasFactor": 1.41,
       "muzzle": [
@@ -362,7 +362,7 @@
       "rpm": 650,
       "ammo": 135,
       "damage": 18,
-      "dispersion": 0.014,
+      "dispersion": 0.0055,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.9,
       "muzzle": [
@@ -370,7 +370,7 @@
         -0.13,
         0.02
       ],
-      "beltId": "lw-mk108-bomber"
+      "beltId": "lw-mk108-night-glimmspur"
     },
     {
       "name": "MK 108 (R)",
@@ -378,7 +378,7 @@
       "rpm": 650,
       "ammo": 135,
       "damage": 18,
-      "dispersion": 0.014,
+      "dispersion": 0.0055,
       "projectileMassKg": 0.33,
       "recoilGasFactor": 1.9,
       "muzzle": [
@@ -386,10 +386,11 @@
         0.13,
         0.02
       ],
-      "beltId": "lw-mk108-bomber"
+      "beltId": "lw-mk108-night-glimmspur"
     }
   ],
   "structuralHealth": 2600.0,
+  "convergenceDistanceM": 300.0,
   "propellerGearRatio": 0.593,
   "pFactorStrength": 0.45,
   "slipstreamTorqueRecovery": 0.55,

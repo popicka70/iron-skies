@@ -108,13 +108,13 @@ public sealed class WeaponSystem
         Vec3 aimBody = Vec3.UnitX;
         if (convM > 1.0)
         {
-            double tFlight = convM / DeterministicMath.Max(weapon.MuzzleVelocityMs, 50.0);
-            double dropZ = 0.5 * Isa.Gravity * tFlight * tFlight;
             double aimY = DeterministicMath.Abs(weapon.MuzzleOffsetBody.Y) > 0.45
                 ? -weapon.MuzzleOffsetBody.Y
                 : 0.0;
-            // Body +Z is down; aiming slightly up (-Z) compensates ballistic drop at convergence.
-            aimBody = new Vec3(convM, aimY, -dropZ).NormalizedOrZero();
+            double dragFactor = weapon.DragFactorM2PerKg > 0.0
+                ? weapon.DragFactorM2PerKg
+                : ComputeBeltMeanDrag(belt);
+            aimBody = SolveHarmonizedAimBody(convM, aimY, weapon.MuzzleVelocityMs, dragFactor);
         }
 
         _slots.Add(new Slot
@@ -307,7 +307,7 @@ public sealed class WeaponSystem
                 RecordImpact(
                     projectile.Position,
                     projectile.Velocity,
-                    projectile.SlotIndex,
+                    projectile,
                     ProjectileImpactKind.Airburst);
                 RetireProjectile(i, projectile);
                 continue;
@@ -346,14 +346,14 @@ public sealed class WeaponSystem
                 if (projectile.Position.Z <= groundZ)
                 {
                     Vec3 surfacePos = InterpolateGroundImpact(previous, projectile.Position, groundZ);
-                    RecordImpact(surfacePos, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Ground);
+                    RecordImpact(surfacePos, projectile.Velocity, projectile, ProjectileImpactKind.Ground);
                     RetireProjectile(i, projectile);
                     continue;
                 }
             }
             else if (frame.TryGroundContact(projectile.Position, out Vec3 contact))
             {
-                RecordImpact(contact, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Ground);
+                RecordImpact(contact, projectile.Velocity, projectile, ProjectileImpactKind.Ground);
                 RetireProjectile(i, projectile);
                 continue;
             }
@@ -390,7 +390,7 @@ public sealed class WeaponSystem
                         ? 0.0
                         : target.MaxHealth * airframe.DerivedHealthFraction();
                     SyncTargetAggregatesFromAirframe(target, airframe);
-                    RecordImpact(impactWorld, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Target);
+                    RecordImpact(impactWorld, projectile.Velocity, projectile, ProjectileImpactKind.Target);
                     hit = true;
                     break;
                 }
@@ -409,7 +409,7 @@ public sealed class WeaponSystem
                         target.Health = 0.0;
                     }
 
-                    RecordImpact(impact, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Target);
+                    RecordImpact(impact, projectile.Velocity, projectile, ProjectileImpactKind.Target);
                     hit = true;
                     break;
                 }
@@ -435,10 +435,11 @@ public sealed class WeaponSystem
         Vec3 muzzle = position + orientation.Rotate(weapon.MuzzleOffsetBody);
         double spread = weapon.DispersionRad;
         Vec3 aim = slot.AimDirectionBody;
+        // DispersionRad is consistent ±1 sigma half-angle matching GunnerSystem.ApplyNoise.
         Vec3 direction = new Vec3(
             aim.X,
-            aim.Y + (_random.NextDouble() - 0.5) * spread,
-            aim.Z + (_random.NextDouble() - 0.5) * spread);
+            aim.Y + (_random.NextDouble() * 2.0 - 1.0) * spread,
+            aim.Z + (_random.NextDouble() * 2.0 - 1.0) * spread);
         Vec3 bodyDirection = direction.NormalizedOrZero();
         Vec3 worldDirection = orientation.Rotate(bodyDirection);
 
@@ -602,17 +603,17 @@ public sealed class WeaponSystem
             }
         }
 
-        if (local.X > 1.2 && System.Math.Abs(local.Y) < 3.0)
+        if (local.X > 1.2 && DeterministicMath.Abs(local.Y) < 3.0)
         {
             target.EngineDamage = DeterministicMath.Clamp(
                 target.EngineDamage + amount, 0.0, 1.0);
         }
-        else if (System.Math.Abs(local.Y) > 3.0)
+        else if (DeterministicMath.Abs(local.Y) > 3.0)
         {
             target.ControlDamage = DeterministicMath.Clamp(
                 target.ControlDamage + amount, 0.0, 1.0);
         }
-        else if (local.X < -1.0 && System.Math.Abs(local.Y) < 3.0)
+        else if (local.X < -1.0 && DeterministicMath.Abs(local.Y) < 3.0)
         {
             target.FuelDamage = DeterministicMath.Clamp(
                 target.FuelDamage + amount * 1.4, 0.0, 1.0);
@@ -637,19 +638,20 @@ public sealed class WeaponSystem
         return best;
     }
 
-    private void RecordImpact(Vec3 position, Vec3 velocity, int slotIndex, ProjectileImpactKind kind)
+    private void RecordImpact(Vec3 position, Vec3 velocity, Projectile projectile, ProjectileImpactKind kind)
     {
-        double caliberMm = 7.7;
-        bool explosive = false;
-        if ((uint)slotIndex < (uint)_slots.Count)
-        {
-            Slot slot = _slots[slotIndex];
-            caliberMm = slot.CaliberMm;
-            explosive = slot.Explosive;
-        }
-
+        bool explosive = projectile.ExplosiveMassKg > 0.0;
+        bool incendiary = projectile.Incendiary || projectile.Kind == AmmunitionKind.Incendiary;
         _impacts[(int)(_impactTotal % MaxImpactEvents)] = new ProjectileImpactEvent(
-            position, velocity, caliberMm, explosive, kind);
+            position,
+            velocity,
+            projectile.CaliberMm,
+            explosive,
+            kind,
+            projectile.Kind,
+            incendiary,
+            projectile.ExplosiveMassKg,
+            projectile.BlastRadiusM);
         _impactTotal++;
         if (_impactCount < MaxImpactEvents)
         {
@@ -670,6 +672,94 @@ public sealed class WeaponSystem
         }
 
         return new Vec3(current.X, current.Y, groundZ);
+    }
+
+    internal static double ComputeBeltMeanDrag(BeltDefinition? belt)
+    {
+        if (belt is not { Rounds.Length: > 0 })
+        {
+            return 0.0;
+        }
+
+        double sum = 0.0;
+        for (int i = 0; i < belt.Rounds.Length; i++)
+        {
+            sum += belt.Rounds[i].DragFactorM2PerKg;
+        }
+
+        return sum / belt.Rounds.Length;
+    }
+
+    /// <summary>
+    /// Solves the harmonized body-frame launch direction so a projectile with
+    /// <paramref name="muzzleVelocityMs"/> and <paramref name="dragFactorM2PerKg"/> crosses
+    /// the sight datum (<c>z_drop = 0</c>) at <paramref name="convergenceDistanceM"/> under
+    /// ISA sea-level density. Executed once per gun slot at construction (0 B in <see cref="Step"/>).
+    /// </summary>
+    internal static Vec3 SolveHarmonizedAimBody(
+        double convergenceDistanceM, double aimY, double muzzleVelocityMs, double dragFactorM2PerKg)
+    {
+        double v0 = DeterministicMath.Max(muzzleVelocityMs, 50.0);
+        double tVacuum = convergenceDistanceM / v0;
+        // Body +Z is down; negative Z aims slightly up to compensate ballistic drop.
+        double aimZ = -0.5 * Isa.Gravity * tVacuum * tVacuum;
+        if (dragFactorM2PerKg <= 0.0)
+        {
+            return new Vec3(convergenceDistanceM, aimY, aimZ).NormalizedOrZero();
+        }
+
+        const double dt = 1.0 / 240.0;
+        double rho = Isa.Sample(0.0).DensityKgM3;
+        for (int iter = 0; iter < 5; iter++)
+        {
+            Vec3 dir = new Vec3(convergenceDistanceM, aimY, aimZ).NormalizedOrZero();
+            double px = 0.0;
+            double pz = 0.0;
+            double vx = dir.X * v0;
+            double vy = dir.Y * v0;
+            double vz = dir.Z * v0;
+
+            bool reached = false;
+            for (int step = 0; step < 1200; step++)
+            {
+                double speed = DeterministicMath.Sqrt(vx * vx + vy * vy + vz * vz);
+                if (speed > 0.1)
+                {
+                    double drag = 0.5 * rho * dragFactorM2PerKg * speed;
+                    vx -= vx * drag * dt;
+                    vy -= vy * drag * dt;
+                    vz -= vz * drag * dt;
+                }
+
+                vz += Isa.Gravity * dt;
+                double prevX = px;
+                double prevZ = pz;
+                px += vx * dt;
+                pz += vz * dt;
+                if (px >= convergenceDistanceM)
+                {
+                    double dx = px - prevX;
+                    double frac = dx > 1e-9
+                        ? DeterministicMath.Clamp((convergenceDistanceM - prevX) / dx, 0.0, 1.0)
+                        : 1.0;
+                    double zAtConv = prevZ + (pz - prevZ) * frac;
+                    aimZ -= zAtConv;
+                    reached = true;
+                    if (DeterministicMath.Abs(zAtConv) < 1e-4)
+                    {
+                        return new Vec3(convergenceDistanceM, aimY, aimZ).NormalizedOrZero();
+                    }
+                    break;
+                }
+            }
+
+            if (!reached)
+            {
+                break;
+            }
+        }
+
+        return new Vec3(convergenceDistanceM, aimY, aimZ).NormalizedOrZero();
     }
 
     internal static double InferCaliberMm(WeaponDefinition weapon)
@@ -746,8 +836,9 @@ public enum ProjectileImpactKind : byte
 }
 
 /// <summary>
-/// Immutable observational record of a projectile impact on terrain or a damageable target.
-/// Stored in a fixed-size ring buffer on <see cref="WeaponSystem"/> for presentation FX only;
+/// Immutable observational record of a projectile impact on terrain, a damageable target,
+/// or a mid-air Zerleger self-destruct. Stored in fixed-size ring buffers on
+/// <see cref="WeaponSystem"/> and <see cref="GunnerSystem"/> for presentation FX only;
 /// never affects projectile flight, hit resolution, or damage.
 /// </summary>
 public readonly record struct ProjectileImpactEvent(
@@ -755,4 +846,8 @@ public readonly record struct ProjectileImpactEvent(
     Vec3 Velocity,
     double CaliberMm,
     bool Explosive,
-    ProjectileImpactKind Kind);
+    ProjectileImpactKind Kind,
+    AmmunitionKind RoundKind = AmmunitionKind.Ball,
+    bool Incendiary = false,
+    double ExplosiveMassKg = 0.0,
+    double BlastRadiusM = 0.0);

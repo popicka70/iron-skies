@@ -352,6 +352,7 @@
     }
   ],
   "structuralHealth": 2800.0,
+  "convergenceDistanceM": 350.0,
   "enginePowerHp": [
     [
       0,
