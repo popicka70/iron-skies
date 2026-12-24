@@ -5,7 +5,7 @@
     "min": [
       -10.05,
       -10.366,
-      -1.5628
+      -1.65
     ],
     "max": [
       10.05,
@@ -15,14 +15,14 @@
     "size": [
       20.1,
       14.3886,
-      4.7228
+      4.81
     ]
   },
   "expected_span_m": 20.1,
   "expected_length_m": 14.36,
-  "triangles": 47036,
-  "objects": 67,
-  "meshes": 60,
+  "triangles": 49028,
+  "objects": 71,
+  "meshes": 64,
   "materials": [
     "airframe",
     "chrome",
@@ -71,18 +71,22 @@
     "ExtCrewJacket",
     "ExtCrewSkin",
     "ExtCrewVest",
+    "ExteriorAftFrame",
+    "ExteriorAftGlass",
     "ExteriorChrome",
     "ExteriorDark",
     "ExteriorExhaust",
     "ExteriorExhaustBore",
+    "ExteriorFrame",
+    "ExteriorGlass",
     "ExteriorGunMetal",
     "ExteriorHotSteel",
     "ExteriorMetalHub",
     "ExteriorMetalStrut",
     "ExteriorPortLens",
     "ExteriorRadiatorCore",
+    "ExteriorSkin",
     "ExteriorStarboardLens",
-    "ExteriorStatic",
     "ExteriorTailLens",
     "FlapL",
     "FlapR",
