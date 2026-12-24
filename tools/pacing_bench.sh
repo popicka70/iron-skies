@@ -31,7 +31,7 @@ HT_PORT="${PACING_HT_PORT:-5242}"
 RUN_TIMEOUT="${PACING_RUN_TIMEOUT:-300}"
 
 ALL_SCENARIOS=(spit-side-london-clear spit-side-london-storm spit-side-sofia-clear
-  spit-fwd-london-clear spit-chase-london-clear p47-side-london-clear
+  spit-fwd-london-clear spit-fwd-kent-low spit-chase-london-clear p47-side-london-clear
   spit-side-london-clear-nomirror spit-headtrack-london-clear)
 TURN_FIGHT_SCENARIOS=(turn-fight-london turn-fight-brussels)
 VSYNC_ON_SCENARIOS=(spit-side-london-clear spit-side-london-storm spit-side-sofia-clear
@@ -51,6 +51,7 @@ scenario_flags() {  # <name> -> game flags (after the scene)
     spit-side-sofia-clear) echo "${spit[*]} --start-location landmark-alexander-nevsky-sofia --altitude 1106 ${side[*]}" ;;
     spit-fwd-london-clear) echo "${spit[*]} ${london[*]} --camera cockpit --lock-cockpit-look" ;;
     spit-chase-london-clear) echo "${spit[*]} ${london[*]} --camera chase --lock-cockpit-look" ;;
+    spit-fwd-kent-low) echo "${spit[*]} --spawn-lat 51.2 --spawn-lon 0.60 --altitude-agl 120 --heading 60 --weather review-clear --camera cockpit --lock-cockpit-look" ;;
     p47-side-london-clear) echo "--aircraft p47d-25 ${london[*]} ${side[*]}" ;;
     spit-side-london-clear-nomirror) echo "${spit[*]} ${london[*]} ${side[*]} --no-cockpit-mirror" ;;
     spit-headtrack-london-clear) echo "${spit[*]} ${london[*]} --camera cockpit --head-tracking --opentrack-port $HT_PORT" ;;

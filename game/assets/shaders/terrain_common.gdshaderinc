@@ -449,8 +449,41 @@ void fragment() {
 
     vec2 dx = dFdx(source_pos);
     vec2 dy = dFdy(source_pos);
+
+    // The ground plan (spec 0077) comes first: where it covers the ground, no photograph is read.
+    vec3 plan = vec3(0.0);
+    float plan_w = 0.0;
+    if (ground_plan_side > 0) {
+        vec2 plan_pos = (source_pos + ground_mask_origin) * vec2(1.0, -1.0) / ground_mask_cell_size;
+        vec2 plan_page = floor(plan_pos);
+        vec2 plan_off = plan_page - ground_plan_first_cell;
+        vec3 plan_eye = world_pos - CAMERA_POSITION_WORLD;
+        // The window reaches at least side/2 cells from the camera.
+        float reach = float(ground_plan_side / 2) * ground_mask_cell_size;
+        float plan_dist2 = dot(plan_eye, plan_eye);
+        if (plan_dist2 < reach * reach && all(greaterThanEqual(plan_off, vec2(0.0)))
+                && all(lessThan(plan_off, vec2(float(ground_plan_side))))) {
+            ivec2 slot = ivec2(mod(plan_page, vec2(float(ground_plan_side))));
+            float ready = texelFetch(ground_plan_lookup, slot, 0).r;
+            if (ready > 0.0) {
+                vec3 at = vec3(fract(plan_pos), float(slot.x + slot.y * ground_plan_side));
+                vec2 plan_dx = dx * vec2(1.0, -1.0) / ground_mask_cell_size;
+                vec2 plan_dy = dy * vec2(1.0, -1.0) / ground_mask_cell_size;
+                plan_w = textureGrad(ground_plan_cover, at, plan_dx, plan_dy).r * ready
+                    * (1.0 - smoothstep(reach * 0.78, reach, sqrt(plan_dist2)));
+                if (plan_w > 0.004)
+                    plan = textureGrad(ground_plan_pages, at, plan_dx, plan_dy).rgb * 0.62;
+            }
+        }
+    }
+
     vec3 albedo = vec3(0.0);
-    if (geo_photo) {
+    if (plan_w > 0.996) {
+        albedo = plan;
+        mid_weight = 0.0;
+        detail_weight = 0.0;
+        local_weight = 0.0;
+    } else if (geo_photo) {
         vec2 gdx = dFdx(geographic_pos);
         vec2 gdy = dFdy(geographic_pos);
         vec2 wide_uv = (geographic_pos - geo_wide_rect.xy) / geo_wide_rect.zw;
@@ -757,8 +790,7 @@ void fragment() {
     // B = road/rail verge, A = industrial/railyard subtype.
     vec4 gm = vec4(0.0);
     float gm_fade = 0.0;
-    vec3 plan = vec3(0.0);
-    float plan_w = 0.0;
+    plan_w *= 1.0 - smoothstep(0.05, 0.60, water);
     float town = 0.0; // share of built-up ground in about 120 m around this place
     if (ground_mask_enabled > 0.5) {
         vec2 gm_pos = (source_pos + ground_mask_origin) * vec2(1.0, -1.0) / max(ground_mask_cell_size, 1.0);
@@ -768,22 +800,6 @@ void fragment() {
         float gm_dist2 = dot(gm_to_cam, gm_to_cam);
         if (gm_dist2 < 51840000.0 && water < 0.90) {
             vec2 gm_page = floor(gm_pos);
-            vec2 plan_off = gm_page - ground_plan_first_cell;
-            if (ground_plan_side > 0 && all(greaterThanEqual(plan_off, vec2(0.0)))
-                    && all(lessThan(plan_off, vec2(float(ground_plan_side))))) {
-                ivec2 slot = ivec2(mod(gm_page, vec2(float(ground_plan_side))));
-                float ready = texelFetch(ground_plan_lookup, slot, 0).r;
-                if (ready > 0.0) {
-                    // The window reaches at least side/2 cells from the camera.
-                    float reach = float(ground_plan_side / 2) * ground_mask_cell_size;
-                    vec3 at = vec3(fract(gm_pos), float(slot.x + slot.y * ground_plan_side));
-                    plan_w = textureGrad(ground_plan_cover, at, gm_dx, gm_dy).r * ready
-                        * (1.0 - smoothstep(reach * 0.78, reach, sqrt(gm_dist2)))
-                        * (1.0 - smoothstep(0.05, 0.60, water));
-                    if (plan_w > 0.004)
-                        plan = textureGrad(ground_plan_pages, at, gm_dx, gm_dy).rgb * 0.62;
-                }
-            }
             vec2 gm_off = gm_page - ground_mask_first_cell;
             if (all(greaterThanEqual(gm_off, vec2(0.0))) && all(lessThan(gm_off, vec2(7.0)))) {
                 ivec2 gm_slot = ivec2(mod(gm_page, vec2(7.0)));
@@ -791,7 +807,8 @@ void fragment() {
                     vec2 gm_uv = clamp(fract(gm_pos), vec2(0.5 / 512.0), vec2(511.5 / 512.0));
                     gm = textureGrad(ground_mask_pages, vec3(gm_uv, float(gm_slot.x + gm_slot.y * 7)),
                         gm_dx, gm_dy);
-                    town = textureLod(ground_mask_pages, vec3(gm_uv, float(gm_slot.x + gm_slot.y * 7)), 5.0).g;
+                    if (plan_w < 0.5)
+                        town = textureLod(ground_mask_pages, vec3(gm_uv, float(gm_slot.x + gm_slot.y * 7)), 5.0).g;
                     float gm_dist = sqrt(gm_dist2);
                     gm_fade = (1.0 - smoothstep(4200.0, 7200.0, gm_dist))
                         * (1.0 - smoothstep(0.05, 0.85, water))
@@ -847,9 +864,10 @@ void fragment() {
             float near_w = (1.0 - smoothstep(0.18, 3.6, gd_fp2))
                 * (1.0 - smoothstep(900.0, 2200.0, gd_cam_dist));
             float mid_w = (1.0 - smoothstep(6.0, 64.0, gd_fp2))
-                * (1.0 - smoothstep(2600.0, 5500.0, gd_cam_dist));
+                * (plan_w > 0.5 ? 1.0 - smoothstep(900.0, 1800.0, gd_cam_dist)
+                    : 1.0 - smoothstep(2600.0, 5500.0, gd_cam_dist));
             float oct_fade = max(near_w, mid_w);
-            float macro_w = smoothstep(450.0, 1400.0, gd_cam_dist)
+            float macro_w = plan_w > 0.5 ? 0.0 : smoothstep(450.0, 1400.0, gd_cam_dist)
                 * (1.0 - smoothstep(8500.0, 14000.0, gd_cam_dist))
                 * (1.0 - smoothstep(25.0, 480.0, gd_fp2));
             if (max(oct_fade, macro_w) > 0.005) {
@@ -1045,7 +1063,7 @@ void fragment() {
                     vec2 dx_m0 = (GD_ROT_MID * dx_use) * GD_S_MID;
                     vec2 dy_m0 = (GD_ROT_MID * dy_use) * GD_S_MID;
 
-                    bool gd_normals = gd_cam_dist < 3200.0;
+                    bool gd_normals = gd_cam_dist < (plan_w > 0.5 ? 600.0 : 3200.0);
                     vec4 det_val;
                     vec2 pert_xz;
                     sample_ground_detail_slice(idx0, uv_n0, dx_n0, dy_n0, uv_m0, dx_m0, dy_m0,
