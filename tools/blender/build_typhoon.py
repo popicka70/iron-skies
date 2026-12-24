@@ -1764,9 +1764,6 @@ def build_typhoon_canopy(
         idx = 0 if s > 0 else -1
         pts = [r[idx] for r in hood_rings]
         hf_parts.append(clean_tube(f"HoodSlideRail_{s:+.0f}", pts, 0.013, exterior, mats["airframe"], resolution=1))
-    # Pilot armour plate & headrest tucked cleanly inside sleek bubble hood
-    hf_parts.append(box("HeadArmourPlate", (0.0, -0.57, 0.48), (0.30, 0.022, 0.48), exterior, mats["airframe"]))
-    hf_parts.append(box("HeadrestPad", (0.0, -0.52, 0.66), (0.15, 0.070, 0.095), exterior, mats["airframe"]))
 
     hood_frame = join_meshes("CanopyHoodFrame", hf_parts, exterior)
     set_part_tag(hood_frame, 4)
@@ -1787,6 +1784,7 @@ def build_exterior_cockpit_legacy(mats: dict[str, bpy.types.Material], exterior:
         box("ExtPanel", (0.0, 0.32, 0.38), (0.48, 0.04, 0.36), exterior, mats["cockpit_dark"], rotation=(math.radians(-8.0), 0.0, 0.0)),
         box("ExtSeatPan", (0.0, -0.42, -0.10), (0.36, 0.32, 0.06), exterior, mats["interior"]),
         box("ExtSeatBack", (0.0, -0.59, 0.14), (0.34, 0.05, 0.44), exterior, mats["interior"], rotation=(math.radians(8.0), 0.0, 0.0)),
+        box("ExtHeadArmour", (0.0, -0.63, 0.44), (0.30, 0.022, 0.44), exterior, mats["cockpit_dark"]),
         box("ExtHeadPad", (0.0, -0.60, 0.64), (0.15, 0.065, 0.095), exterior, mats["leather"]),
         box("ExtGyroBase", (0.026, 0.27, 0.58), (0.11, 0.10, 0.06), exterior, mats["cockpit_dark"]),
         box("ExtGyroGlass", (0.026, 0.23, 0.65), (0.13, 0.008, 0.075), exterior, mats["glass"], rotation=(math.radians(24.0), 0.0, 0.0)),
@@ -1858,12 +1856,38 @@ def build_fallback_cockpit(cockpit: bpy.types.Collection, mats: dict[str, bpy.ty
 
 def build_landing_gear(
     shapes: dict[str, list[dict]],
+    f_rear: bpy.types.Object,
     mats: dict[str, bpy.types.Material],
     exterior: bpy.types.Collection,
 ) -> None:
-    """Build Typhoon Mk Ib wide-track (4.14 m) Dowty levered main gear + doors + retractable tailwheel."""
+    """Build Typhoon Mk Ib wide-track (4.14 m) Dowty levered main gear + contoured doors + retractable tailwheel."""
+    bvh_rear = make_bvh([f_rear])
     tyre_srcs = [shapes["Torus06"][0], shapes["Torus07"][0]]
     tyre_srcs.sort(key=lambda d: sum(v.x for v in d["verts"]) / len(d["verts"]))
+
+    def build_cambered_door(
+        name: str,
+        side_s: float,
+        stations: list[tuple[float, float, float, float, float]],
+        camber: float = 0.018,
+        thickness: float = 0.014,
+    ) -> bpy.types.Object:
+        """Loft a beveled, smoothly cambered aerodynamic gear fairing door."""
+        rings = []
+        n_c = 6
+        for cx, yf, ya, cz, b_scale in stations:
+            pts_out = []
+            pts_in = []
+            for k in range(n_c):
+                u = k / (n_c - 1)
+                yk = yf + (ya - yf) * u
+                arch = math.sin(math.pi * u) * camber * b_scale
+                t_edge = thickness * (0.45 + 0.55 * math.sin(math.pi * u))
+                pts_out.append((cx + side_s * (arch + 0.5 * t_edge), yk, cz))
+                pts_in.append((cx + side_s * (arch - 0.5 * t_edge), yk, cz))
+            ring = pts_out + list(reversed(pts_in))
+            rings.append(ring if side_s > 0 else list(reversed(ring)))
+        return loft(name, rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=36.0)
 
     for idx, (side, suffix) in enumerate(((-1.0, "L"), (1.0, "R"))):
         pivot = Vector((side * 1.98, 2.08, -0.62))
@@ -1889,38 +1913,25 @@ def build_landing_gear(
         repivot_and_parent(assembly, pivot, gear_empty)
 
         leg_vec = knuckle - pivot
-        door_top = pivot + leg_vec * 0.08 + Vector((side * 0.055, 0.0, 0.0))
-        door_bot = knuckle - leg_vec * 0.04 + Vector((side * 0.055, 0.0, 0.0))
-        od_verts = [
-            (door_top.x - side * 0.008, door_top.y + 0.15, door_top.z),
-            (door_top.x - side * 0.008, door_top.y - 0.16, door_top.z),
-            (door_bot.x - side * 0.008, door_bot.y - 0.10, door_bot.z),
-            (door_bot.x - side * 0.008, door_bot.y + 0.11, door_bot.z),
-            (door_top.x + side * 0.008, door_top.y + 0.15, door_top.z),
-            (door_top.x + side * 0.008, door_top.y - 0.16, door_top.z),
-            (door_bot.x + side * 0.008, door_bot.y - 0.10, door_bot.z),
-            (door_bot.x + side * 0.008, door_bot.y + 0.11, door_bot.z),
-        ]
-        od_faces = [
-            (0, 1, 2, 3), (7, 6, 5, 4),
-            (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0),
-        ]
-        outer_door = build_mesh_obj(f"GearOuterDoor_{suffix}", od_verts, od_faces, exterior, mats["airframe"], smooth=False)
+        od_stations = []
+        for frac, y_fwd_off, y_aft_off, bulge in (
+            (0.06, 0.155, -0.165, 0.65),
+            (0.30, 0.145, -0.150, 1.00),
+            (0.60, 0.128, -0.128, 1.05),
+            (0.84, 0.112, -0.105, 0.90),
+            (0.96, 0.090, -0.085, 0.55),
+        ):
+            pt = pivot + leg_vec * frac + Vector((side * 0.055, 0.0, 0.0))
+            od_stations.append((pt.x, pt.y + y_fwd_off, pt.y + y_aft_off, pt.z, bulge))
+        outer_door = build_cambered_door(f"GearOuterDoor_{suffix}", side, od_stations, camber=0.020, thickness=0.014)
 
-        id_top_y0, id_top_y1 = 1.84, 2.32
-        id_hinge_x, id_hinge_z = side * 0.72, -0.76
-        id_tip_x, id_tip_z = side * 0.75, -0.99
-        id_verts = [
-            (id_hinge_x - side * 0.009, id_top_y1, id_hinge_z),
-            (id_hinge_x - side * 0.009, id_top_y0, id_hinge_z),
-            (id_tip_x - side * 0.009, id_top_y0 + 0.06, id_tip_z),
-            (id_tip_x - side * 0.009, id_top_y1 - 0.05, id_tip_z),
-            (id_hinge_x + side * 0.009, id_top_y1, id_hinge_z),
-            (id_hinge_x + side * 0.009, id_top_y0, id_hinge_z),
-            (id_tip_x + side * 0.009, id_top_y0 + 0.06, id_tip_z),
-            (id_tip_x + side * 0.009, id_top_y1 - 0.05, id_tip_z),
+        id_stations = [
+            (side * 0.720, 2.32, 1.84, -0.74, 0.50),
+            (side * 0.735, 2.30, 1.87, -0.84, 1.00),
+            (side * 0.745, 2.27, 1.90, -0.92, 0.95),
+            (side * 0.750, 2.24, 1.92, -0.99, 0.55),
         ]
-        inner_door = build_mesh_obj(f"GearInnerDoor_{suffix}", id_verts, od_faces, exterior, mats["airframe"], smooth=False)
+        inner_door = build_cambered_door(f"GearInnerDoor_{suffix}", side, id_stations, camber=0.016, thickness=0.014)
         doors_joined = join_meshes(f"GearDoors{suffix}", [outer_door, inner_door], exterior)
         set_part_tag(doors_joined, 6)
         repivot_and_parent(doors_joined, pivot, gear_empty)
@@ -1967,7 +1978,11 @@ def build_landing_gear(
         repivot_and_parent(wheel_mesh, wheel_center, wheel_empty)
 
     # Tail Landing Gear (`GearTail` -> `GearAssemblyTail` + `GearWheelTail`) at Z_bottom = -1.20 m
-    tail_pivot = Vector((0.0, -4.42, -0.44))
+    def rear_belly_z(xq: float, yq: float) -> float:
+        hit, _, _, _ = bvh_rear.ray_cast(Vector((xq, yq, -2.0)), Vector((0.0, 0.0, 1.0)), 3.0)
+        return hit.z if hit is not None else -0.44
+
+    tail_pivot = Vector((0.0, -4.42, rear_belly_z(0.0, -4.42) + 0.05))
     tail_empty = empty("GearTail", tail_pivot, exterior)
     tail_wheel_center = Vector(TAIL_WHEEL_POS)
     tail_fork_top = Vector((0.0, -4.47, -0.84))
@@ -1979,8 +1994,25 @@ def build_landing_gear(
         cylinder_between("GearTailForkR", (0.060, -4.47, -0.86), (0.060, -4.50, -1.04), 0.013, exterior, mats["metal_strut"], vertices=8),
         cylinder_between("GearTailAxle", (-0.064, -4.50, -1.04), (0.064, -4.50, -1.04), 0.015, exterior, mats["metal_strut"], vertices=8),
     ]
+    # BVH-flush twin clamshell tailwheel bay doors hugging the curved aft fuselage belly (zero gap!)
     for side in (-1.0, 1.0):
-        tail_parts.append(box(f"GearTailDoor_{side:+.0f}", (side * 0.050, -4.42, -0.52), (0.012, 0.28, 0.08), exterior, mats["airframe"], rotation=(0.0, side * math.radians(28.0), 0.0)))
+        td_rings = []
+        for yk in (-4.56, -4.47, -4.37, -4.27):
+            zb = rear_belly_z(side * 0.045, yk)
+            z_hinge = zb + 0.025
+            z_lip = zb - 0.115
+            x_h = side * 0.042
+            x_l = side * 0.088
+            ring = [
+                (x_h - side * 0.006, yk, z_hinge),
+                (x_h + side * 0.006, yk, z_hinge),
+                (x_l + side * 0.006, yk, z_lip),
+                (x_l - side * 0.006, yk, z_lip),
+            ]
+            td_rings.append(ring if side > 0 else list(reversed(ring)))
+        td_obj = loft(f"GearTailDoor_{side:+.0f}", td_rings, exterior, mats["airframe"], cap_start=True, cap_end=True, split_angle_deg=35.0)
+        set_part_tag(td_obj, 6)
+        tail_parts.append(td_obj)
 
     tail_assembly = join_meshes("GearAssemblyTail", tail_parts, exterior)
     repivot_and_parent(tail_assembly, tail_pivot, tail_empty)
@@ -2168,7 +2200,7 @@ def main() -> None:
     mats = create_materials(str(texture_dir))
 
     # --- Fuselage (`FuselageFront`, `FuselageCenter`, `FuselageRear`) ---
-    build_and_slice_fuselage(shapes["fuz_L_L02"][0], mats, exterior)
+    _f_front, _f_center, f_rear = build_and_slice_fuselage(shapes["fuz_L_L02"][0], mats, exterior)
 
     # --- Thick NACA 2219 Typhoon Wings, Fillets, Flaps, Ailerons & Wheel Wells ---
     wing_l, wing_r, wing_fillets = build_typhoon_wings_and_fillets(mats, exterior)
@@ -2303,7 +2335,7 @@ def main() -> None:
     build_fallback_cockpit(cockpit, mats)
 
     # --- Articulated Wide-Track Dowty Landing Gear ---
-    build_landing_gear(shapes, mats, exterior)
+    build_landing_gear(shapes, f_rear, mats, exterior)
 
     # --- Contract Empties ---
     empty("DamageSmokeAnchor", (0.0, 2.80, THRUST_Z + 0.05), exterior)
