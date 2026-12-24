@@ -109,6 +109,7 @@ uniform vec2 ground_detail_origin_wrap = vec2(0.0);
 uniform float weather_wetness = 0.0;
 uniform float weather_puddles = 0.0;
 uniform float weather_snow = 0.0;
+uniform float weather_snow_line_m = 1000000.0;
 uniform float weather_flow_time = 0.0;
 // Sliding 7x7 structure/road/urban ground surface mask (Spec 0045 Milestone B2).
 uniform sampler2DArray ground_mask_pages : filter_linear_mipmap, repeat_disable;
@@ -1660,7 +1661,15 @@ void fragment() {
 #ifdef TERRAIN_ROCK_SURFACE
     ROUGHNESS = mix(ROUGHNESS, rock_roughness, rock_rough_w);
 #endif
-    if (weather_wetness > 0.001 || weather_snow > 0.001) {
+    float ground_snow = weather_snow;
+#ifdef TERRAIN_ROCK_SURFACE
+    // Old snow above the snow line; its lower edge is ragged.
+    if (elev_m > weather_snow_line_m - 250.0) {
+        float edge = (value_noise(source_pos * 0.0016) - 0.5) * 420.0;
+        ground_snow = max(ground_snow, 0.95 * smoothstep(-100.0, 400.0, elev_m + edge - weather_snow_line_m));
+    }
+#endif
+    if (weather_wetness > 0.001 || ground_snow > 0.001) {
         vec3 wx_nw = normalize(world_normal);
         float wx_dist = length(world_pos - CAMERA_POSITION_WORLD);
         float land_mask = (1.0 - smoothstep(0.15, 0.85, water)) * (1.0 - smoothstep(0.35, 0.90, canopy_edge));
@@ -1692,12 +1701,12 @@ void fragment() {
                 SPECULAR = mix(SPECULAR, mix(0.32, 0.44, impermeable), puddle);
             }
         }
-        if (weather_snow > 0.001 && water < 0.85) {
+        if (ground_snow > 0.001 && water < 0.85) {
             float s_n = value_noise((source_pos + ground_detail_origin_wrap) * 0.025) * 0.65
                 + value_noise((source_pos + ground_detail_origin_wrap) * 0.11) * 0.35;
             float slope_hold = smoothstep(0.56, 0.90, wx_nw.y);
             float snow_w = clamp(
-                weather_snow * slope_hold * smoothstep(0.16, 0.72, s_n + weather_snow * 0.55)
+                ground_snow * slope_hold * smoothstep(0.16, 0.72, s_n + ground_snow * 0.55)
                 * (1.0 - smoothstep(0.35, 0.85, water))
                 * (1.0 - smoothstep(0.45, 0.95, canopy_edge) * 0.55),
                 0.0, 1.0);

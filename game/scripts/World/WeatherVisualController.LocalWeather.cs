@@ -51,7 +51,8 @@ internal sealed partial class WeatherVisualController
         }
 
         Vec3 observer = ObserverOnGrid(sim, origin, camera, sample.AltitudeMslM);
-        Precipitation falls = field.PrecipitationAt(observer, sample.FreezingLevelMslM, timeSec);
+        Vector2 lean = _volumetricClouds is { Enabled: true } ? _volumetricClouds.RainLean : Vector2.Zero;
+        Precipitation falls = field.PrecipitationAt(observer, sample.FreezingLevelMslM, timeSec, lean.X, lean.Y);
         _lightning.Calm = GameSettings.ReduceFlashes;
         _lightning.Update(field, observer, timeSec);
         foreach (LightningStrike strike in _lightning.Started)

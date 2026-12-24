@@ -594,6 +594,7 @@ internal sealed partial class WeatherVisualController
         float wxTime = (float)surfaceWx.FlowTimeSec;
         float wxSss = (float)surfaceWx.FoliageSssScale;
         _terrain.SetSurfaceWeather(wxWet, wxPud, wxSnow, wxTime, force: force);
+        _terrain.SetSnowLine((float)WorldSurfaceWeatherModel.SnowLineMslM(sample.FreezingLevelMslM));
         _structures?.SetSurfaceWeather(wxWet, wxPud, wxSnow, wxTime, force: force);
         _forests?.SetSurfaceWeather(wxWet, wxSnow, wxSss, force: force);
         _clutter?.SetSurfaceWeather(wxWet, wxSnow, wxSss, force: force);

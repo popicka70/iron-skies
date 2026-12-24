@@ -82,11 +82,14 @@ RainShaft rain_shafts(
         vec2 en = vec2(p.x, -p.z);
         vec2 rain = rain_at(en);
         float fall = rain.y - height;
-        if (rain.x <= 0.01 || fall <= -200.0) {
+        if (fall <= -200.0) {
             continue;
         }
         vec2 behind = u.rain.zw * max(fall, 0.0);
         rain = rain_at(en + behind);
+        if (rain.x <= 0.01) {
+            continue;
+        }
         // Curtains: heavier and lighter streaks that hang down from the cloud.
         vec2 q = en + behind + u.adv_low_mid.xy;
         float footprint = t * cone;

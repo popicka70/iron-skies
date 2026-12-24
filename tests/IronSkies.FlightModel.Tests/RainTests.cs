@@ -81,6 +81,28 @@ public class RainTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void RainThatLeansIsFoundBehindItsCloud()
+    {
+        CloudFieldModel field = Field(Situation("showers", 4));
+        int wet = 0;
+        for (int i = 0; i < 10_000; i++)
+        {
+            double east = East0 + i % 100 * 700.0, north = North0 + i / 100 * 700.0;
+            if (!field.TryRain(east, north, 0.0, out double rate, out double baseM) || rate < 0.5)
+            {
+                continue;
+            }
+
+            wet++;
+            double fall = baseM - 200.0;
+            Precipitation p = field.PrecipitationAt(new Vec3(east - 0.3 * fall, north, 200.0), 3_000.0, 0.0, 0.3);
+            Assert.InRange(p.RateMmH, 0.5 * (rate - fall * CloudFieldModel.EvaporationPerM), 1.5 * rate);
+        }
+
+        Assert.True(wet > 100);
+    }
+
+    [Fact]
     public void RainAndSnowHideThingsAsMeasured()
     {
         double Visibility(double rate, double snow) =>

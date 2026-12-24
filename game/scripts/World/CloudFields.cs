@@ -33,10 +33,32 @@ internal static class CloudFields
     public static string Describe(WeatherPreset preset, ulong sessionSeed, TerrainOrigin origin, double timeSec) =>
         FormattableString.Invariant(
             $"[weather-net] version={WeatherNetProtocol.Version} seed=0x{sessionSeed:X16} time={timeSec:F1} ")
+        + FormattableString.Invariant($"flashes={CountFlashes(Create(preset, sessionSeed), origin, static (in LightningStrike _) => { })} ")
         + FormattableString.Invariant($"field={Fingerprint(preset, sessionSeed, origin):X16}");
 
+    private delegate void OnFlash(in LightningStrike strike);
+
+    // The lightning of the first four minutes within 60 km.
+    private static int CountFlashes(CloudFieldModel field, TerrainOrigin origin, OnFlash onFlash)
+    {
+        Span<LightningStrike> strikes = stackalloc LightningStrike[24];
+        int total = 0;
+        for (long slot = 0; slot < 60; slot++)
+        {
+            int count = field.LightningIn(slot, new Vec3(origin.Easting, origin.Northing, 1_000.0), 60_000.0, strikes);
+            foreach (ref readonly LightningStrike strike in strikes[..count])
+            {
+                onFlash(in strike);
+            }
+
+            total += count;
+        }
+
+        return total;
+    }
+
     /// <summary>
-    /// Hash of clouds, wind and temperature at 100 places. The server and its clients log it, and the
+    /// Hash of clouds, rain, wind and temperature at 100 places and of the lightning. The server and its clients log it, and the
     /// network smoke test compares the two.
     /// </summary>
     public static ulong Fingerprint(WeatherPreset preset, ulong sessionSeed, TerrainOrigin origin)
@@ -66,7 +88,17 @@ internal static class CloudFields
             Add(sample.WindVelocityEnu.X);
             Add(sample.WindVelocityEnu.Y);
             Add(sample.TemperatureK);
+            Precipitation falls = field.PrecipitationAt(new Vec3(east, north, 300.0), sample.FreezingLevelMslM, timeSec);
+            Add(falls.RateMmH);
+            Add(falls.SnowShare);
         }
+
+        CountFlashes(field, origin, (in LightningStrike strike) =>
+        {
+            Add(strike.TimeSec);
+            Add(strike.EastM);
+            Add(strike.NorthM);
+        });
 
         return hash;
     }

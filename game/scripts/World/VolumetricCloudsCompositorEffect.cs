@@ -62,6 +62,10 @@ internal struct VolumetricCloudFrameState
 public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
 {
     private const int UboSizeBytes = 576;
+
+    /// <summary>How far the drawn rain stays behind its cloud, east and north per metre of fall.</summary>
+    public Vector2 RainLean { get; private set; }
+
     private const int BaseNoiseDim = 128;
     private const int DetailNoiseDim = 128;
     private const int CurlNoiseDim = 128;
@@ -278,6 +282,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 ? DeterministicMath.Clamp(sample.SnowIntensity, 0.0, 1.0)
                 : 0.0;
 
+            RainLean = new Vector2(_maps.RainLean.East, _maps.RainLean.North);
             _pendingState = new VolumetricCloudFrameState
             {
                 Enabled = true,
@@ -293,7 +298,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 MeltingLevelM = (float)sample.FreezingLevelMslM,
                 FlashA = Flash(lightning.First, lightning.FirstLight),
                 FlashB = Flash(lightning.Second, lightning.SecondLight),
-                RainLean = new Vector2(_maps.RainLean.East, _maps.RainLean.North),
+                RainLean = RainLean,
                 OuterRangeMeters = outerRangeMeters,
                 SunAtClouds = PhysicalAtmosphere.Shown.SunAtClouds,
                 RenderOriginEastM = renderOrigin.East,

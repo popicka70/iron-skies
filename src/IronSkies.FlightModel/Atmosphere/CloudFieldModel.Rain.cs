@@ -90,14 +90,24 @@ public sealed partial class CloudFieldModel
     }
 
     /// <summary>What falls at a point: less further below the cloud, snow above the melting level.</summary>
-    public Precipitation PrecipitationAt(Vec3 gridPoint, double freezingLevelM, double timeSec)
+    /// <param name="leanEast">How far the cloud is ahead of its rain per metre of fall, as in the picture.</param>
+    public Precipitation PrecipitationAt(
+        Vec3 gridPoint, double freezingLevelM, double timeSec, double leanEast = 0.0, double leanNorth = 0.0)
     {
-        if (!TryRain(gridPoint.X, gridPoint.Y, timeSec, out double rate, out double baseM))
+        if (!TryRain(gridPoint.X, gridPoint.Y, timeSec, out double rate, out double baseM)
+            && (leanEast == 0.0 && leanNorth == 0.0
+                || !TrySurroundingBase(gridPoint, timeSec, out baseM)))
         {
             return default;
         }
 
         double below = baseM - gridPoint.Z;
+        if (below > 0.0 && (leanEast != 0.0 || leanNorth != 0.0)
+            && !TryRain(gridPoint.X + leanEast * below, gridPoint.Y + leanNorth * below, timeSec, out rate, out _))
+        {
+            return default;
+        }
+
         rate = below >= 0.0
             ? rate - EvaporationPerM * below
             : rate * DeterministicMath.Max(0.0, 1.0 + below / RainDepthInCloudM); // it forms in the lower part
@@ -106,6 +116,30 @@ public sealed partial class CloudFieldModel
             : new Precipitation(
                 rate,
                 DeterministicMath.Clamp((gridPoint.Z - freezingLevelM + MeltingDepthM) / MeltingDepthM, 0.0, 1.0), baseM);
+    }
+
+    // Height of the lowest cloud that can rain near a place without rain.
+    private bool TrySurroundingBase(Vec3 gridPoint, double timeSec, out double baseM)
+    {
+        baseM = 0.0;
+        if (!TryLocate(gridPoint.X, gridPoint.Y, timeSec, out Tile tile, out _))
+        {
+            return false;
+        }
+
+        double lowest = double.MaxValue;
+        for (int slot = 0; slot < Slots; slot++)
+        {
+            lowest = tile.RainMmH[slot] > 0.0 ? DeterministicMath.Min(lowest, tile.LowestM[slot]) : lowest;
+        }
+
+        for (int i = 0; i < tile.StormCount; i++)
+        {
+            lowest = DeterministicMath.Min(lowest, tile.Storms[i].BaseM);
+        }
+
+        baseM = lowest;
+        return lowest < double.MaxValue;
     }
 
     private const double RainDepthInCloudM = 1_500.0;
