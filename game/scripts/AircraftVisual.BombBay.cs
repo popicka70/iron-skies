@@ -104,7 +104,7 @@ public sealed partial class AircraftVisual : Node3D
             return;
         }
 
-        foreach (string nodeName in new[] { "ExteriorSkin", "ExteriorStatic", "ExteriorFrame" })
+        foreach (string nodeName in new[] { "ExteriorSkin", "ExteriorStatic", "ExteriorFrame", "FuselageCenter", "FuselageRear" })
         {
             if (_model.FindChild(nodeName, true, false) is MeshInstance3D meshNode
                 && meshNode.Mesh is Mesh extMesh)
@@ -233,10 +233,31 @@ public sealed partial class AircraftVisual : Node3D
         return true;
     }
 
+    private static readonly string[] BombBayHullNodes =
+    {
+        "ExteriorSkin",
+        "FuselageCenter",
+        "FuselageRear",
+        "ExteriorStatic",
+    };
+
+    private static Transform3D GetTransformRelativeTo(Node3D ancestor, Node3D descendant)
+    {
+        Transform3D xform = descendant.Transform;
+        Node? parent = descendant.GetParent();
+        while (parent is Node3D p3d && p3d != ancestor)
+        {
+            xform = p3d.Transform * xform;
+            parent = p3d.GetParent();
+        }
+        return xform;
+    }
+
     /// <summary>
     /// Grounds bay door heights against the actual GLB hull vertices when a data-authored
     /// <c>bottomY</c> diverges from the exterior skin by more than 0.15 m, preventing floating
-    /// doors on bombers whose GLB origin sits differently from body CoG.
+    /// doors on bombers whose GLB origin sits differently from body CoG (including split-fuselage
+    /// hulls such as Wellington where belly skin lives in <c>FuselageCenter</c>/<c>FuselageRear</c>).
     /// </summary>
     private BombBaySpec ResolveGroundedBaySpec(BombBaySpec raw)
     {
@@ -244,29 +265,36 @@ public sealed partial class AircraftVisual : Node3D
         {
             return raw;
         }
-        MeshInstance3D? hull = _model.FindChild("ExteriorSkin", true, false) as MeshInstance3D
-            ?? _model.FindChild("ExteriorStatic", true, false) as MeshInstance3D;
-        if (hull?.Mesh is not Mesh mesh)
-        {
-            return raw;
-        }
 
-        Transform3D xform = hull.Transform;
         float minY = float.PositiveInfinity;
         float maxY = float.NegativeInfinity;
         int hits = 0;
-        for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+        for (int n = 0; n < BombBayHullNodes.Length; n++)
         {
-            var arrays = mesh.SurfaceGetArrays(s);
-            var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
-            for (int i = 0; i < verts.Length; i++)
+            if (_model.FindChild(BombBayHullNodes[n], true, false) is not MeshInstance3D hull
+                || hull.Mesh is not Mesh mesh)
             {
-                Vector3 p = xform * verts[i];
-                if (p.Z >= raw.ZMin && p.Z <= raw.ZMax && MathF.Abs(p.X) <= raw.HalfWidth)
+                continue;
+            }
+
+            Transform3D xform = GetTransformRelativeTo(_model, hull);
+            for (int s = 0; s < mesh.GetSurfaceCount(); s++)
+            {
+                var arrays = mesh.SurfaceGetArrays(s);
+                if (arrays.Count <= (int)Mesh.ArrayType.Vertex)
                 {
-                    if (p.Y < minY) minY = p.Y;
-                    if (p.Y > maxY) maxY = p.Y;
-                    hits++;
+                    continue;
+                }
+                var verts = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    Vector3 p = xform * verts[i];
+                    if (p.Z >= raw.ZMin && p.Z <= raw.ZMax && MathF.Abs(p.X) <= raw.HalfWidth)
+                    {
+                        if (p.Y < minY) minY = p.Y;
+                        if (p.Y > maxY) maxY = p.Y;
+                        hits++;
+                    }
                 }
             }
         }
@@ -412,7 +440,9 @@ public sealed partial class AircraftVisual : Node3D
             if (active && entry.BayCutaway is null)
             {
                 string nodeName = entry.Node.Name;
-                Transform3D xform = entry.Node.Transform;
+                Transform3D xform = _model is not null
+                    ? GetTransformRelativeTo(_model, entry.Node)
+                    : entry.Node.Transform;
                 Mesh source = entry.Exterior;
                 var cutaway = new ArrayMesh();
                 for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
@@ -434,7 +464,8 @@ public sealed partial class AircraftVisual : Node3D
                             && maxAbsX <= _bombBaySpec.HalfWidth + 0.24f;
                         bool drop = nodeName switch
                         {
-                            "ExteriorSkin" or "ExteriorStatic" => (inZ && inY && inX) || IsInsideWingCellCutaway(mid, wingCells),
+                            "ExteriorSkin" or "ExteriorStatic" or "FuselageCenter" or "FuselageRear" =>
+                                (inZ && inY && inX) || IsInsideWingCellCutaway(mid, wingCells),
                             "ExteriorFrame" => inZ && mid.Y <= _bombBaySpec.BottomY + 0.12f
                                 && Mathf.Abs(mid.X) <= _bombBaySpec.HalfWidth + 0.10f,
                             _ => false,
