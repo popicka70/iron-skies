@@ -15,8 +15,7 @@ public enum BallisticImpactSurface : byte
 }
 
 /// <summary>
-/// Visual impact family encoded into <c>ballistic_impact_fx.gdshader</c> via
-/// <c>INSTANCE_CUSTOM.g</c>.
+/// Visual impact family routed into <c>ballistic_impact_fx.gdshader</c> (ADR-0045 Pillar C / Spec 0093).
 /// </summary>
 public enum BallisticImpactVisualKind : byte
 {
@@ -24,6 +23,18 @@ public enum BallisticImpactVisualKind : byte
     GroundHeBurst = 1,
     WaterColumn = 2,
     ArmorSparks = 3,
+
+    /// <summary>Incendiary (I / API / API-T: De Wilde / M23 / B-Patrone): bright white-blue/amber flash + crisp white tuft.</summary>
+    IncendiaryFlash = 4,
+
+    /// <summary>13/15/20 mm HE / HEI / SAPI airframe detonation: orange-yellow flash core + dark explosive smoke burst.</summary>
+    ArmorHeBurst = 5,
+
+    /// <summary>20/30 mm Minengeschoss airframe detonation: high-energy orange-white flash + 2.8–4.0 m dark blast cloud.</summary>
+    MinengeschossBlast = 6,
+
+    /// <summary>Zerleger mid-air self-destruct: spherical grey-white cottony smoke puff (1.2–2.2 m) + millisecond flash.</summary>
+    AirburstPuff = 7,
 }
 
 /// <summary>
@@ -84,8 +95,9 @@ public readonly record struct DemoStrafeImpactSpec(
 
 /// <summary>
 /// Pure, engine-free, deterministic, zero-allocation visual model for fixed cannon/MG and
-/// defensive gunner ballistic impacts across soil/ground, ocean/river water, and target
-/// armor/airframes.
+/// defensive gunner ballistic impacts across soil/ground, ocean/river water, target armor,
+/// incendiary hits, HE/Minengeschoss airframe blasts, and mid-air Zerleger airbursts
+/// (ADR-0045 Pillars C &amp; D, Spec 0093).
 ///
 /// <para>Visual-only: never alters projectile flight, hit detection, or damage.</para>
 /// </summary>
@@ -144,9 +156,8 @@ public static class BallisticImpactFxModel
     }
 
     /// <summary>
-    /// Classifies an observational simulation impact into one of the four visual impact
-    /// families: MG ground dirt kick-up, HE cannon ground burst, water-column splash,
-    /// or target/armor spark burst.
+    /// Legacy 4-argument classifier kept for existing callers/tests, with <see cref="ProjectileImpactKind.Airburst"/>
+    /// fixed to route to <see cref="BallisticImpactVisualKind.AirburstPuff"/> (never ground dirt!).
     /// </summary>
     public static BallisticImpactVisualKind ClassifyImpact(
         ProjectileImpactKind hitKind,
@@ -156,7 +167,7 @@ public static class BallisticImpactFxModel
     {
         if (hitKind == ProjectileImpactKind.Airburst)
         {
-            return BallisticImpactVisualKind.GroundHeBurst;
+            return BallisticImpactVisualKind.AirburstPuff;
         }
 
         BallisticImpactSurface surface = ClassifySurface(hitKind, isWaterSurface);
@@ -164,7 +175,7 @@ public static class BallisticImpactFxModel
     }
 
     /// <summary>
-    /// Classifies a surface + caliber + HE flag into a visual impact family.
+    /// Classifies a surface + caliber + HE flag into a legacy visual impact family.
     /// </summary>
     public static BallisticImpactVisualKind ClassifyImpact(
         BallisticImpactSurface surface,
@@ -185,6 +196,101 @@ public static class BallisticImpactFxModel
         return (explosive || cal >= HeCannonCaliberThresholdMm)
             ? BallisticImpactVisualKind.GroundHeBurst
             : BallisticImpactVisualKind.GroundDirt;
+    }
+
+    /// <summary>
+    /// Classifies a Spec 0092 payload-typed <see cref="ProjectileImpactEvent"/> into the five
+    /// distinct payload visual modes (AP/Ball, Incendiary, HE/HEI/SAPI, Minengeschoss, Zerleger Airburst)
+    /// across airframe, ground, and water impacts (Spec 0093 Step 3).
+    /// </summary>
+    public static BallisticImpactVisualKind ClassifyImpact(
+        in ProjectileImpactEvent evt,
+        bool isWaterSurface) =>
+        ClassifyPayloadImpact(
+            evt.Kind,
+            isWaterSurface,
+            evt.CaliberMm,
+            evt.Explosive,
+            evt.RoundKind,
+            evt.Incendiary,
+            evt.ExplosiveMassKg);
+
+    /// <summary>
+    /// Pure payload-typed impact classifier:
+    /// <list type="bullet">
+    ///   <item><see cref="ProjectileImpactKind.Airburst"/> always routes to <see cref="BallisticImpactVisualKind.AirburstPuff"/>.</item>
+    ///   <item>Water hits route to <see cref="BallisticImpactVisualKind.WaterColumn"/>.</item>
+    ///   <item>Airframe/Target hits separate AP/Ball (<see cref="BallisticImpactVisualKind.ArmorSparks"/>),
+    ///     Incendiary/API (<see cref="BallisticImpactVisualKind.IncendiaryFlash"/>),
+    ///     HE/HEI/SAPI (<see cref="BallisticImpactVisualKind.ArmorHeBurst"/>), and
+    ///     Minengeschoss (<see cref="BallisticImpactVisualKind.MinengeschossBlast"/>).</item>
+    ///   <item>Ground hits separate non-explosive AP/Ball/APCR (<see cref="BallisticImpactVisualKind.GroundDirt"/> — even
+    ///     for 20 mm AP-T and 30 mm APCR!), Incendiary (<see cref="BallisticImpactVisualKind.IncendiaryFlash"/> for pure I
+    ///     or <see cref="BallisticImpactVisualKind.GroundDirt"/> with incendiary accent), and explosive HE/HEI/SAPI/Minengeschoss
+    ///     (<see cref="BallisticImpactVisualKind.GroundHeBurst"/> — including 13/15 mm HEI-T!).</item>
+    /// </list>
+    /// </summary>
+    public static BallisticImpactVisualKind ClassifyPayloadImpact(
+        ProjectileImpactKind hitKind,
+        bool isWaterSurface,
+        double caliberMm,
+        bool explosive,
+        AmmunitionKind ammoKind,
+        bool incendiary,
+        double explosiveMassKg)
+    {
+        if (hitKind == ProjectileImpactKind.Airburst)
+        {
+            return BallisticImpactVisualKind.AirburstPuff;
+        }
+
+        float cal = SanitizeCaliberMm(caliberMm);
+        bool hasExplosiveFiller = explosive
+            || (double.IsFinite(explosiveMassKg) && explosiveMassKg > 1e-4)
+            || ammoKind == AmmunitionKind.HighExplosive
+            || ammoKind == AmmunitionKind.HighExplosiveIncendiary
+            || ammoKind == AmmunitionKind.Minengeschoss
+            || ammoKind == AmmunitionKind.SemiArmorPiercingIncendiary;
+
+        bool isMinengeschoss = ammoKind == AmmunitionKind.Minengeschoss
+            || (hasExplosiveFiller && cal >= 28.0f && explosiveMassKg >= 0.040);
+
+        bool isIncendiaryPayload = incendiary
+            || ammoKind == AmmunitionKind.Incendiary
+            || ammoKind == AmmunitionKind.ArmorPiercingIncendiary;
+
+        if (hitKind == ProjectileImpactKind.Target)
+        {
+            if (isMinengeschoss)
+            {
+                return BallisticImpactVisualKind.MinengeschossBlast;
+            }
+
+            if (hasExplosiveFiller)
+            {
+                return BallisticImpactVisualKind.ArmorHeBurst;
+            }
+
+            if (isIncendiaryPayload)
+            {
+                return BallisticImpactVisualKind.IncendiaryFlash;
+            }
+
+            return BallisticImpactVisualKind.ArmorSparks;
+        }
+
+        if (isWaterSurface)
+        {
+            return BallisticImpactVisualKind.WaterColumn;
+        }
+
+        // Ground impact: payload-driven (20 mm AP-T / 30 mm APCR stay GroundDirt; 13/15 mm HEI-T become GroundHeBurst).
+        if (hasExplosiveFiller)
+        {
+            return BallisticImpactVisualKind.GroundHeBurst;
+        }
+
+        return BallisticImpactVisualKind.GroundDirt;
     }
 
     /// <summary>
@@ -212,7 +318,15 @@ public static class BallisticImpactFxModel
             BallisticImpactVisualKind.WaterColumn =>
                 Math.Clamp(2.10f + 1.15f * calT + heBonus * 0.9f + jitter * 1.3f, 1.75f, 3.90f),
             BallisticImpactVisualKind.ArmorSparks =>
-                Math.Clamp(0.62f + 0.34f * calT + heBonus * 0.65f + jitter * 0.45f, 0.48f, 1.35f),
+                Math.Clamp(0.54f + 0.28f * calT + jitter * 0.35f, 0.40f, 1.10f),
+            BallisticImpactVisualKind.IncendiaryFlash =>
+                Math.Clamp(0.42f + 0.26f * calT + jitter * 0.25f, 0.34f, 0.85f),
+            BallisticImpactVisualKind.ArmorHeBurst =>
+                Math.Clamp(1.15f + 0.55f * calT + heBonus * 0.6f + jitter * 0.55f, 0.90f, 2.15f),
+            BallisticImpactVisualKind.MinengeschossBlast =>
+                Math.Clamp(1.85f + 0.85f * calT + jitter * 0.70f, 1.50f, 3.10f),
+            BallisticImpactVisualKind.AirburstPuff =>
+                Math.Clamp(1.75f + 0.80f * calT + jitter * 0.75f, 1.35f, 2.95f),
             _ => 1.40f,
         };
     }
@@ -235,7 +349,11 @@ public static class BallisticImpactFxModel
         return kind switch
         {
             BallisticImpactVisualKind.ArmorSparks => 1.0f + 0.85f * night,
+            BallisticImpactVisualKind.IncendiaryFlash => 1.0f + 0.95f * night,
+            BallisticImpactVisualKind.ArmorHeBurst => 1.0f + 0.75f * night,
+            BallisticImpactVisualKind.MinengeschossBlast => 1.0f + 0.80f * night,
             BallisticImpactVisualKind.GroundHeBurst => 1.0f + 0.55f * night,
+            BallisticImpactVisualKind.AirburstPuff => 1.0f + 0.65f * night,
             _ => 1.0f,
         };
     }
@@ -337,6 +455,7 @@ public static class BallisticImpactFxModel
 
         float u = Math.Clamp(ageSeconds / duration, 0.0f, 1.0f);
         float calScale = ComputeCaliberScale(cal, explosive);
+        float calT = Math.Clamp((cal - DefaultCaliberMm) / (30.0f - DefaultCaliberMm), 0.0f, 1.0f);
         float nightBoost = ComputeNightVisibilityBoost(kind, sunElev);
         float sizeVar = 0.88f + 0.24f * s;
 
@@ -452,28 +571,25 @@ public static class BallisticImpactFxModel
 
             case BallisticImpactVisualKind.ArmorSparks:
             {
-                float sparkDur = 0.28f + 0.085f * calScale;
+                // AP / Ball / APCR: crisp metallic white-yellow sparks + tiny metallic dust; zero HE fireball.
+                float sparkDur = 0.24f + 0.08f * calScale;
                 float sparkIntensity = 0.0f;
                 float sparkRadius = 0.0f;
-                float flashIntensity = 0.0f;
-                float flashRadius = 0.0f;
                 if (ageSeconds < sparkDur)
                 {
                     float st = Math.Clamp(ageSeconds / sparkDur, 0.0f, 1.0f);
                     float sparkRise = SmoothStep(0.0f, 0.010f, ageSeconds + 0.008f);
                     float sparkDecay = 1.0f - SmoothStep(0.10f, 1.0f, st);
                     sparkIntensity = Math.Clamp(sparkRise * sparkDecay, 0.0f, 1.0f);
-                    sparkRadius = (1.05f + 0.68f * calScale) * sizeVar * (0.42f + 0.72f * MathF.Pow(st, 0.44f));
-                    flashIntensity = Math.Clamp(sparkIntensity * (explosive ? 0.96f : 0.68f), 0.0f, 1.0f);
-                    flashRadius = (0.65f + 0.48f * calScale) * sizeVar * (0.58f + 0.42f * (1.0f - st));
+                    sparkRadius = (0.70f + 0.55f * calScale) * sizeVar * (0.42f + 0.72f * MathF.Pow(st, 0.44f));
                 }
 
-                float smokeDiam = (1.10f + 0.82f * calScale) * sizeVar * (0.48f + 0.92f * MathF.Pow(u, 0.52f));
-                float smokeRise = (0.45f + 0.35f * calScale) * u;
+                float smokeDiam = (0.75f + 0.50f * calScale) * sizeVar * (0.45f + 0.85f * MathF.Pow(u, 0.52f));
+                float smokeRise = (0.28f + 0.22f * calScale) * u;
                 float smokeOpacity = Math.Clamp(
-                    SmoothStep(0.0f, 0.055f, u) * (1.0f - SmoothStep(0.30f, 1.0f, u)) * (explosive ? 0.86f : 0.70f),
+                    SmoothStep(0.0f, 0.055f, u) * (1.0f - SmoothStep(0.28f, 1.0f, u)) * 0.56f,
                     0.0f,
-                    0.88f);
+                    0.68f);
 
                 return new BallisticImpactSample(
                     Kind: kind,
@@ -484,12 +600,191 @@ public static class BallisticImpactFxModel
                     PlumeHeightMeters: smokeDiam,
                     PlumeRiseMeters: smokeRise,
                     PlumeOpacity: smokeOpacity,
+                    FlashIntensity: 0.0f,
+                    FlashRadiusMeters: 0.0f,
+                    RingRadiusMeters: 0.0f,
+                    RingOpacity: 0.0f,
+                    SparkIntensity: sparkIntensity,
+                    SparkRadiusMeters: sparkRadius,
+                    NightVisibilityBoost: nightBoost,
+                    Active: true);
+            }
+
+            case BallisticImpactVisualKind.IncendiaryFlash:
+            {
+                // Incendiary (De Wilde / M23 / B-Patrone / API): bright white-blue/amber hit flash
+                // (0.40-0.90 m diameter, 40-80 ms) + crisp tiny white smoke tuft.
+                float flashDur = Lerp(0.045f, 0.080f, calT);
+                float flashIntensity = 0.0f;
+                float flashRadius = 0.0f;
+                if (ageSeconds < flashDur)
+                {
+                    float ft = Math.Clamp(ageSeconds / flashDur, 0.0f, 1.0f);
+                    float decay = (1.0f - ft) * (1.0f - ft);
+                    flashIntensity = Math.Clamp(decay * 1.15f, 0.0f, 1.0f);
+                    // Radius = 0.20..0.45 m -> diameter 0.40..0.90 m.
+                    flashRadius = Lerp(0.22f, 0.45f, calT) * sizeVar * (0.65f + 0.35f * MathF.Sqrt(ft));
+                }
+
+                float sparkDur = 0.14f + 0.05f * calT;
+                float sparkIntensity = ageSeconds < sparkDur
+                    ? Math.Clamp(1.0f - ageSeconds / sparkDur, 0.0f, 1.0f) * 0.72f
+                    : 0.0f;
+                float sparkRadius = Lerp(0.35f, 0.72f, calT) * sizeVar;
+
+                // Crisp tiny white smoke tuft lingering 0.35-0.80 s.
+                float tuftDiam = Lerp(0.55f, 1.15f, calT) * sizeVar * (0.45f + 0.75f * MathF.Pow(u, 0.55f));
+                float tuftOpacity = Math.Clamp(
+                    SmoothStep(0.0f, 0.06f, u) * (1.0f - SmoothStep(0.30f, 1.0f, u)) * 0.78f,
+                    0.0f,
+                    0.84f);
+
+                return new BallisticImpactSample(
+                    Kind: kind,
+                    AgeSeconds: ageSeconds,
+                    DurationSeconds: duration,
+                    NormalizedAge: u,
+                    PlumeWidthMeters: tuftDiam,
+                    PlumeHeightMeters: tuftDiam,
+                    PlumeRiseMeters: 0.25f * u,
+                    PlumeOpacity: tuftOpacity,
                     FlashIntensity: flashIntensity,
                     FlashRadiusMeters: flashRadius,
                     RingRadiusMeters: 0.0f,
                     RingOpacity: 0.0f,
                     SparkIntensity: sparkIntensity,
                     SparkRadiusMeters: sparkRadius,
+                    NightVisibilityBoost: nightBoost,
+                    Active: true);
+            }
+
+            case BallisticImpactVisualKind.ArmorHeBurst:
+            {
+                // 13/15/20 mm HE / HEI / SAPI airframe hit: orange-yellow detonation flash (0.9-1.6 m)
+                // + dense dark grey-black explosive smoke burst + fragment sparks.
+                float flashDur = Lerp(0.075f, 0.145f, calT);
+                float flashIntensity = 0.0f;
+                float flashRadius = 0.0f;
+                if (ageSeconds < flashDur)
+                {
+                    float ft = Math.Clamp(ageSeconds / flashDur, 0.0f, 1.0f);
+                    float flashDecay = 1.0f - SmoothStep(0.06f, 1.0f, ft);
+                    flashIntensity = Math.Clamp(flashDecay, 0.0f, 1.0f);
+                    flashRadius = Lerp(0.45f, 0.85f, calT) * sizeVar * (0.58f + 0.52f * MathF.Sqrt(ft));
+                }
+
+                float sparkDur = 0.24f + 0.08f * calT;
+                float sparkIntensity = ageSeconds < sparkDur
+                    ? Math.Clamp((1.0f - ageSeconds / sparkDur) * 0.90f, 0.0f, 1.0f)
+                    : 0.0f;
+                float sparkRadius = Lerp(0.85f, 1.65f, calT) * sizeVar * (0.50f + 0.55f * u);
+
+                float burstDiam = Lerp(1.10f, 2.05f, calT) * sizeVar * (0.45f + 0.78f * MathF.Pow(u, 0.48f));
+                float burstOpacity = Math.Clamp(
+                    SmoothStep(0.0f, 0.04f, u) * (1.0f - SmoothStep(0.32f, 1.0f, u)) * 0.90f,
+                    0.0f,
+                    0.92f);
+
+                return new BallisticImpactSample(
+                    Kind: kind,
+                    AgeSeconds: ageSeconds,
+                    DurationSeconds: duration,
+                    NormalizedAge: u,
+                    PlumeWidthMeters: burstDiam,
+                    PlumeHeightMeters: burstDiam,
+                    PlumeRiseMeters: (0.40f + 0.35f * calT) * u,
+                    PlumeOpacity: burstOpacity,
+                    FlashIntensity: flashIntensity,
+                    FlashRadiusMeters: flashRadius,
+                    RingRadiusMeters: 0.0f,
+                    RingOpacity: 0.0f,
+                    SparkIntensity: sparkIntensity,
+                    SparkRadiusMeters: sparkRadius,
+                    NightVisibilityBoost: nightBoost,
+                    Active: true);
+            }
+
+            case BallisticImpactVisualKind.MinengeschossBlast:
+            {
+                // 20/30 mm Minengeschoss: violent orange-white flash + huge 2.8-4.0 m dark blast cloud + debris.
+                float flashDur = Lerp(0.12f, 0.20f, calT);
+                float flashIntensity = 0.0f;
+                float flashRadius = 0.0f;
+                if (ageSeconds < flashDur)
+                {
+                    float ft = Math.Clamp(ageSeconds / flashDur, 0.0f, 1.0f);
+                    float flashDecay = 1.0f - SmoothStep(0.08f, 1.0f, ft);
+                    flashIntensity = Math.Clamp(flashDecay, 0.0f, 1.0f);
+                    flashRadius = Lerp(0.95f, 1.75f, calT) * sizeVar * (0.55f + 0.58f * MathF.Sqrt(ft));
+                }
+
+                float sparkDur = 0.34f + 0.10f * calT;
+                float sparkIntensity = ageSeconds < sparkDur
+                    ? Math.Clamp((1.0f - ageSeconds / sparkDur) * 0.95f, 0.0f, 1.0f)
+                    : 0.0f;
+                float sparkRadius = Lerp(1.50f, 2.75f, calT) * sizeVar * (0.45f + 0.65f * MathF.Pow(u, 0.5f));
+
+                // 20 mm M-Geschoss ~1.8-2.4 m; 30 mm MK 108/103 ~2.8-4.0 m spherical dark blast cloud.
+                float cloudDiam = Lerp(2.00f, 3.65f, calT) * sizeVar * (0.42f + 0.72f * MathF.Pow(u, 0.45f));
+                float cloudOpacity = Math.Clamp(
+                    SmoothStep(0.0f, 0.03f, u) * (1.0f - SmoothStep(0.36f, 1.0f, u)) * 0.94f,
+                    0.0f,
+                    0.96f);
+
+                return new BallisticImpactSample(
+                    Kind: kind,
+                    AgeSeconds: ageSeconds,
+                    DurationSeconds: duration,
+                    NormalizedAge: u,
+                    PlumeWidthMeters: cloudDiam,
+                    PlumeHeightMeters: cloudDiam,
+                    PlumeRiseMeters: (0.65f + 0.55f * calT) * u,
+                    PlumeOpacity: cloudOpacity,
+                    FlashIntensity: flashIntensity,
+                    FlashRadiusMeters: flashRadius,
+                    RingRadiusMeters: 0.0f,
+                    RingOpacity: 0.0f,
+                    SparkIntensity: sparkIntensity,
+                    SparkRadiusMeters: sparkRadius,
+                    NightVisibilityBoost: nightBoost,
+                    Active: true);
+            }
+
+            case BallisticImpactVisualKind.AirburstPuff:
+            {
+                // Zerleger mid-air self-destruct: compact spherical grey-white cottony puff (1.2-2.2 m)
+                // + brief millisecond flash; PlumeWidthMeters == PlumeHeightMeters (never upright dirt column!).
+                float flashDur = 0.040f + 0.020f * calT;
+                float flashIntensity = 0.0f;
+                float flashRadius = 0.0f;
+                if (ageSeconds < flashDur)
+                {
+                    float ft = Math.Clamp(ageSeconds / flashDur, 0.0f, 1.0f);
+                    flashIntensity = Math.Clamp((1.0f - ft) * (1.0f - ft), 0.0f, 1.0f);
+                    flashRadius = Lerp(0.38f, 0.72f, calT) * sizeVar * (0.60f + 0.45f * ft);
+                }
+
+                float puffDiam = Lerp(1.25f, 2.15f, calT) * sizeVar * (0.50f + 0.62f * MathF.Pow(u, 0.46f));
+                float puffOpacity = Math.Clamp(
+                    SmoothStep(0.0f, 0.045f, u) * (1.0f - SmoothStep(0.32f, 1.0f, u)) * 0.84f,
+                    0.0f,
+                    0.88f);
+
+                return new BallisticImpactSample(
+                    Kind: kind,
+                    AgeSeconds: ageSeconds,
+                    DurationSeconds: duration,
+                    NormalizedAge: u,
+                    PlumeWidthMeters: puffDiam,
+                    PlumeHeightMeters: puffDiam,
+                    PlumeRiseMeters: 0.18f * u,
+                    PlumeOpacity: puffOpacity,
+                    FlashIntensity: flashIntensity,
+                    FlashRadiusMeters: flashRadius,
+                    RingRadiusMeters: 0.0f,
+                    RingOpacity: 0.0f,
+                    SparkIntensity: 0.0f,
+                    SparkRadiusMeters: 0.0f,
                     NightVisibilityBoost: nightBoost,
                     Active: true);
             }
@@ -514,7 +809,6 @@ public static class BallisticImpactFxModel
         if (string.Equals(mode, "ground", StringComparison.OrdinalIgnoreCase))
         {
             int n = Math.Min(destination.Length, 14);
-            // Walking strafing salvo: brisk MG dirt kick-ups interleaved with 20 mm HE flash & earth plumes.
             ReadOnlySpan<DemoStrafeImpactSpec> pattern =
             [
                 new(46f,  -6.5f, 0f, 0.032f, 20.0f, true,  BallisticImpactVisualKind.GroundHeBurst, 0.17f),
@@ -539,7 +833,6 @@ public static class BallisticImpactFxModel
         if (string.Equals(mode, "water", StringComparison.OrdinalIgnoreCase))
         {
             int n = Math.Min(destination.Length, 12);
-            // Channel strafing salvo: tall crisp white ballistic water columns + concentric foam splash rings.
             ReadOnlySpan<DemoStrafeImpactSpec> pattern =
             [
                 new(64f,  -7.5f, 0f, 0.16f, 12.7f, false, BallisticImpactVisualKind.WaterColumn, 0.19f),
@@ -562,16 +855,30 @@ public static class BallisticImpactFxModel
         if (string.Equals(mode, "armor", StringComparison.OrdinalIgnoreCase))
         {
             int n = Math.Min(destination.Length, 6);
-            // Tight cannon & MG armor hits clustered across a target airframe/vehicle hull:
-            // fresh incandescent white-amber spark bursts paired with brief metallic smoke puffs.
             ReadOnlySpan<DemoStrafeImpactSpec> pattern =
             [
-                new( 2.1f, -0.45f,  0.10f, 0.024f, 20.0f, true,  BallisticImpactVisualKind.ArmorSparks, 0.18f),
-                new( 0.4f,  2.35f,  0.08f, 0.045f, 20.0f, true,  BallisticImpactVisualKind.ArmorSparks, 0.62f),
-                new(-0.3f, -2.55f,  0.05f, 0.078f, 12.7f, false, BallisticImpactVisualKind.ArmorSparks, 0.39f),
-                new(-1.5f,  0.35f,  0.28f, 0.210f, 20.0f, true,  BallisticImpactVisualKind.ArmorSparks, 0.51f),
-                new( 0.1f,  3.50f, -0.05f, 0.310f, 12.7f, false, BallisticImpactVisualKind.ArmorSparks, 0.27f),
-                new(-2.8f, -0.20f,  0.30f, 0.420f, 20.0f, true,  BallisticImpactVisualKind.ArmorSparks, 0.76f),
+                new( 2.1f, -0.45f,  0.10f, 0.024f, 30.0f, true,  BallisticImpactVisualKind.MinengeschossBlast, 0.18f),
+                new( 0.4f,  2.35f,  0.08f, 0.045f, 20.0f, true,  BallisticImpactVisualKind.ArmorHeBurst,       0.62f),
+                new(-0.3f, -2.55f,  0.05f, 0.028f, 12.7f, false, BallisticImpactVisualKind.IncendiaryFlash,    0.39f),
+                new(-1.5f,  0.35f,  0.28f, 0.075f, 12.7f, false, BallisticImpactVisualKind.ArmorSparks,        0.51f),
+                new( 0.1f,  3.50f, -0.05f, 0.310f, 20.0f, true,  BallisticImpactVisualKind.AirburstPuff,       0.27f),
+                new(-2.8f, -0.20f,  0.30f, 0.420f, 20.0f, true,  BallisticImpactVisualKind.ArmorHeBurst,       0.76f),
+            ];
+            pattern.Slice(0, n).CopyTo(destination);
+            return n;
+        }
+
+        if (string.Equals(mode, "airburst", StringComparison.OrdinalIgnoreCase))
+        {
+            int n = Math.Min(destination.Length, 6);
+            ReadOnlySpan<DemoStrafeImpactSpec> pattern =
+            [
+                new(65f,  -8.0f, 6.0f, 0.018f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.14f),
+                new(82f,   4.5f, 9.0f, 0.140f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.47f),
+                new(98f,  -3.2f, 4.0f, 0.320f, 30.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.72f),
+                new(115f,  7.0f, 11.0f, 0.560f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.29f),
+                new(132f, -6.5f, 8.0f, 0.850f, 30.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.84f),
+                new(150f,  1.5f, 5.0f, 1.150f, 20.0f, true, BallisticImpactVisualKind.AirburstPuff, 0.58f),
             ];
             pattern.Slice(0, n).CopyTo(destination);
             return n;

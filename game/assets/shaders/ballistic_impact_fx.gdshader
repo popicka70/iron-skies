@@ -5,11 +5,14 @@
 //   - Kind 3: Target/armor incandescent white-amber spark burst + metallic smoke puff
 //   - Kind 4: Expanding concentric white water surface foam splash ring (surface-tangent quad)
 //   - Kind 5: Dedicated blazing HE detonation starburst flash core
-// Protected project-original shader (ADR-0015). Works identically in flat and --globe modes.
+//   - Kind 6: Incendiary (De Wilde / M23 / B-Patrone) bright white-blue/amber flash + crisp white smoke tuft
+//   - Kind 7: Zerleger mid-air self-destruct spherical grey-white cottony smoke puff + millisecond flash
+//   - Kind 8: Airframe HE / 30 mm Minengeschoss dark grey-black explosive blast cloud sphere
+// Protected project-original shader (ADR-0015 / ADR-0045 / Spec 0093). Works identically in flat and --globe modes.
 //
 // Per-instance MultiMesh attributes:
 //   INSTANCE_CUSTOM.r = normalized age [0..1]
-//   INSTANCE_CUSTOM.g = visual kind code (0..5)
+//   INSTANCE_CUSTOM.g = visual kind code (0..8)
 //   INSTANCE_CUSTOM.b = deterministic per-impact seed [0..1]
 //   INSTANCE_CUSTOM.a = opacity scale [0..1]
 //   COLOR.r           = flash / spark intensity [0..1]
@@ -312,6 +315,144 @@ void fragment() {
 				}
 			}
 			depth_fade_span = 0.50;
+		}
+	} else if (kind > 7.5) {
+		// ── Kind 8: Airframe HE / 30 mm Minengeschoss dense dark grey-black explosive blast cloud ──
+		vec2 p = (UV - vec2(0.5)) * 2.0;
+		float r_unwarped = length(p);
+		if (r_unwarped >= 0.98) {
+			discard;
+		}
+		float border = 1.0 - smoothstep(0.68, 0.97, r_unwarped);
+		vec2 nuv = v_rot_uv * 3.1 + vec2(seed * 33.7 + age * 0.42, seed * 19.3 - age * 0.35);
+		float n1 = vnoise(nuv);
+		float n2 = vnoise(nuv * 2.35 + vec2(n1 * 1.05 - 0.50, age * 0.48));
+		float n3 = vnoise(nuv * 4.8 + vec2(-n2 * 0.72, n1 * 0.68));
+		float fbm = n1 * 0.50 + n2 * 0.34 + n3 * 0.16;
+
+		float r_cloud = length(p + (vec2(n1, n2) - 0.5) * 0.58);
+		if (r_cloud >= 1.04) {
+			discard;
+		}
+		float radial = (1.0 - smoothstep(0.08, 0.96, r_cloud)) * border;
+		float erode_lo = mix(0.10, 0.54, age);
+		float wisp = smoothstep(erode_lo, erode_lo + 0.30, fbm * 0.78 + radial * 0.48);
+		alpha = clamp(radial * wisp * op_scale * mix(1.0, 0.62, night), 0.0, 0.94);
+
+		float n_sun = vnoise(nuv + v_sun_2d * 0.34);
+		float lobe_lit = clamp((n1 - n_sun) * 3.0 + 0.48, 0.0, 1.0);
+		float sunlit = smoothstep(0.16, 0.86, v_sun_shade * 0.46 + lobe_lit * 0.38 + v_top_shade * 0.16);
+
+		// Deep charcoal-black explosive smoke lifting slightly to dark slate as it disperses.
+		float age_lift = smoothstep(0.25, 0.95, age);
+		vec3 blast_shadow = mix(vec3(0.018, 0.018, 0.020), vec3(0.060, 0.062, 0.068), age_lift);
+		vec3 blast_lit = mix(vec3(0.11, 0.105, 0.10), vec3(0.21, 0.21, 0.22), age_lift);
+		vec3 sh = blast_shadow * (0.40 * night_dim + 0.60 * sky_amb * 1.45);
+		vec3 lt = blast_lit * (sun_light * 0.82 + sky_amb * 0.42);
+		col = mix(sh, lt, sunlit);
+
+		// Fiery orange-white interior blast bounce lighting the cloud core during detonation.
+		if (flash_or_spark > 0.006) {
+			float core_glow = (1.0 - smoothstep(0.04, 0.74, r_unwarped)) * (0.48 + 0.52 * fbm);
+			col += vec3(2.85, 1.10, 0.22) * (core_glow * flash_or_spark * night_boost * 1.10);
+			alpha = max(alpha, clamp(core_glow * flash_or_spark * 0.85 * border, 0.0, 0.96));
+		}
+		depth_fade_span = 0.26;
+	} else if (kind > 6.5) {
+		// ── Kind 7: Zerleger mid-air self-destruct cottony grey-white smoke puff & millisecond flash ──
+		vec2 p = (UV - vec2(0.5)) * 2.0;
+		float r_unwarped = length(p);
+		if (r_unwarped >= 0.98) {
+			discard;
+		}
+		float border = 1.0 - smoothstep(0.68, 0.97, r_unwarped);
+		if (sub_layer < 0.5) {
+			// Sub-layer 0: Millisecond crisp airburst ignition flash.
+			float core = (1.0 - smoothstep(0.0, 0.42, r_unwarped)) * border;
+			float halo = (1.0 - smoothstep(0.08, 0.92, r_unwarped)) * border;
+			vec3 core_col = vec3(3.40, 2.75, 1.75);
+			vec3 halo_col = vec3(2.10, 0.95, 0.25);
+			col = (core_col * core + halo_col * halo * 0.65) * night_boost;
+			alpha = clamp((core * 1.15 + halo * 0.55) * flash_or_spark * op_scale, 0.0, 0.96);
+			depth_fade_span = 0.14;
+		} else {
+			// Sub-layer 1: Spherical mid-air grey-white cottony smoke puff (1.2-2.2 m).
+			vec2 nuv = v_rot_uv * 3.4 + vec2(seed * 41.3 + age * 0.25, seed * 23.9 - age * 0.20);
+			float n1 = vnoise(nuv);
+			float n2 = vnoise(nuv * 2.25 + vec2(n1 * 0.95 - 0.45, age * 0.35));
+			float fbm = n1 * 0.60 + n2 * 0.40;
+
+			float r_puff = length(p + (vec2(n1, n2) - 0.5) * 0.52);
+			if (r_puff >= 1.04) {
+				discard;
+			}
+			float radial = (1.0 - smoothstep(0.08, 0.95, r_puff)) * border;
+			float erode_lo = mix(0.14, 0.58, age);
+			float cotton = smoothstep(erode_lo, erode_lo + 0.32, fbm * 0.72 + radial * 0.52);
+			alpha = clamp(radial * cotton * op_scale * mix(1.0, 0.24, night), 0.0, 0.86);
+
+			float n_sun = vnoise(nuv + v_sun_2d * 0.32);
+			float lobe_lit = clamp((n1 - n_sun) * 2.6 + 0.52, 0.0, 1.0);
+			float sunlit = smoothstep(0.14, 0.86, v_sun_shade * 0.48 + lobe_lit * 0.34 + v_top_shade * 0.18);
+
+			vec3 puff_shadow = vec3(0.32, 0.34, 0.37) * (0.42 * night_dim + 0.58 * sky_amb * 1.45);
+			vec3 puff_lit = vec3(0.84, 0.85, 0.86) * (sun_light * 0.85 + sky_amb * 0.50);
+			col = mix(puff_shadow, puff_lit, sunlit);
+			if (flash_or_spark > 0.01) {
+				col += vec3(2.20, 1.15, 0.35) * (flash_or_spark * (1.0 - smoothstep(0.0, 0.62, r_unwarped)) * night_boost * 0.85);
+			}
+			depth_fade_span = 0.20;
+		}
+	} else if (kind > 5.5) {
+		// ── Kind 6: Incendiary (De Wilde / M23 / B-Patrone) bright white-blue/amber flash + white tuft ──
+		vec2 p = (UV - vec2(0.5)) * 2.0;
+		float r_unwarped = length(p);
+		if (r_unwarped >= 0.98) {
+			discard;
+		}
+		float border = 1.0 - smoothstep(0.68, 0.97, r_unwarped);
+		if (sub_layer < 0.5) {
+			// Sub-layer 0: Brilliant magnesium/barium-nitrate white-blue / white-amber hit flash.
+			float ang = atan(p.y, p.x);
+			vec2 ang_dir = vec2(cos(ang), sin(ang));
+			float rays = vnoise(ang_dir * 6.5 + vec2(seed * 23.1, seed * 11.7)) * 0.42;
+			float r_star = r_unwarped - (rays - 0.20) * 0.55;
+			float core = (1.0 - smoothstep(0.0, 0.38, r_star)) * border;
+			float corona = (1.0 - smoothstep(0.06, 0.88, r_star)) * border;
+
+			// Subtle alternation between white-blue (De Wilde / Mg) and white-amber (M23 / API) by caliber/seed.
+			float blue_mix = smoothstep(0.25, 0.75, fract(seed * 7.13));
+			vec3 white_blue = vec3(3.60, 4.05, 4.45);
+			vec3 white_amber = vec3(4.25, 3.65, 2.35);
+			vec3 core_col = mix(white_amber, white_blue, blue_mix);
+			vec3 halo_col = mix(vec3(2.40, 1.55, 0.55), vec3(1.65, 2.35, 3.20), blue_mix);
+
+			col = (core_col * core + halo_col * corona * 0.78) * night_boost;
+			alpha = clamp((core * 1.20 + corona * 0.76) * flash_or_spark * op_scale, 0.0, 0.98);
+			depth_fade_span = 0.12;
+		} else {
+			// Sub-layer 1: Crisp tiny white magnesium/phosphorus incendiary smoke tuft.
+			vec2 nuv = v_rot_uv * 3.6 + vec2(seed * 17.3 + age * 0.35, seed * 29.7 - age * 0.28);
+			float n1 = vnoise(nuv);
+			float n2 = vnoise(nuv * 2.3 + vec2(n1 * 0.90 - 0.45, age * 0.4));
+			float fbm = n1 * 0.58 + n2 * 0.42;
+
+			float r_tuft = length(p + (vec2(n1, n2) - 0.5) * 0.48);
+			if (r_tuft >= 1.02) {
+				discard;
+			}
+			float radial = (1.0 - smoothstep(0.06, 0.94, r_tuft)) * border;
+			float erode_lo = mix(0.12, 0.56, age);
+			float wisp = smoothstep(erode_lo, erode_lo + 0.28, fbm * 0.74 + radial * 0.48);
+			alpha = clamp(radial * wisp * op_scale * mix(1.0, 0.32, night), 0.0, 0.86);
+
+			vec3 tuft_shadow = vec3(0.55, 0.58, 0.62) * (0.45 * night_dim + 0.55 * sky_amb * 1.45);
+			vec3 tuft_lit = vec3(0.95, 0.96, 0.98) * (sun_light * 0.88 + sky_amb * 0.52);
+			col = mix(tuft_shadow, tuft_lit, smoothstep(0.16, 0.84, v_sun_shade * 0.55 + v_top_shade * 0.25 + n1 * 0.20));
+			if (flash_or_spark > 0.01) {
+				col += vec3(2.80, 2.95, 3.20) * (flash_or_spark * (1.0 - smoothstep(0.0, 0.58, r_unwarped)) * night_boost * 0.65);
+			}
+			depth_fade_span = 0.16;
 		}
 	} else if (kind > 4.5) {
 		// ── Kind 5: Dedicated blazing 20/30 mm HE detonation flash core (centered spherical billboard) ──

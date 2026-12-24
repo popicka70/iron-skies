@@ -102,10 +102,10 @@ public sealed class TracerAndDebrisVisualTests
     }
 
     [Fact]
-    public void BallisticImpactFxModel_RoutesZerlegerAirburst_ToHeBurst()
+    public void BallisticImpactFxModel_RoutesZerlegerAirburst_ToAirburstPuff()
     {
         BallisticImpactVisualKind kind = BallisticImpactFxModel.ClassifyImpact(
             ProjectileImpactKind.Airburst, isWaterSurface: false, caliberMm: 20.0, explosive: true);
-        Assert.Equal(BallisticImpactVisualKind.GroundHeBurst, kind);
+        Assert.Equal(BallisticImpactVisualKind.AirburstPuff, kind);
     }
 }
