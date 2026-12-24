@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "squall-line",
+  "displayName": "Squall line",
+  "group": "cold",
+  "clock": "front",
+  "months": [0.5, 0.5, 1, 1.5, 2, 2, 2, 2, 2, 1.5, 1, 0.5],
+  "windFromDeg": [180, 230],
+  "windFactor": [1, 1.6],
+  "jetMs": [22, 42],
+  "passageMin": [25, 80],
+  "frontSpeedKmh": [45, 65],
+  "freezingLevelM": [1800, 9000],
+  "steps": [
+    {
+      "at": -100, "visibilityKm": [15, 35], "turbulence": [0.1, 0.2],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.15, 0.3], "baseM": [900, 1200], "depthM": [700, 1200]},
+        {"type": "cirrus", "cover": [0.2, 0.45], "baseM": [8500, 9500], "depthM": [800, 1800]}
+      ]
+    },
+    {
+      "at": -25, "visibilityKm": [10, 25], "storm": [0.3, 0.5], "rain": [0.05, 0.2], "turbulence": [0.25, 0.4], "windFactor": 1.3,
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.4, 0.6], "baseM": [700, 1000], "depthM": [3000, 4500]},
+        {"type": "cirrostratus", "cover": [0.5, 0.8], "baseM": [8000, 8800], "depthM": [1000, 2000]}
+      ]
+    },
+    {
+      "at": 5, "visibilityKm": [3, 8], "storm": [0.65, 0.95], "rain": [0.65, 1], "turbulence": [0.5, 0.75], "windFactor": 2, "veerDeg": 40,
+      "layers": [
+        {"type": "cumulonimbus", "cover": [0.7, 0.9], "baseM": [500, 800], "depthM": [7000, 9500]},
+        {"type": "stratus-fractus", "cover": [0.3, 0.5], "baseM": [250, 400], "depthM": [120, 250]},
+        {"type": "cirrostratus", "cover": [0.5, 0.8], "baseM": [8000, 8800], "depthM": [1000, 2000]}
+      ]
+    },
+    {
+      "at": 45, "visibilityKm": [10, 22], "storm": [0.1, 0.25], "rain": [0.1, 0.25], "turbulence": [0.2, 0.35], "windFactor": 1.4, "veerDeg": 70, "temperatureC": -3,
+      "layers": [
+        {"type": "nimbostratus", "cover": [0.5, 0.75], "baseM": [1200, 1600], "depthM": [2000, 3000]},
+        {"type": "stratocumulus", "cover": [0.3, 0.5], "baseM": [700, 1000], "depthM": [300, 450]}
+      ]
+    },
+    {
+      "at": 130, "visibilityKm": [30, 60], "turbulence": [0.15, 0.25], "windFactor": 1.3, "veerDeg": 80, "temperatureC": -5,
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.2, 0.4], "baseM": [900, 1200], "depthM": [700, 1300]}
+      ]
+    }
+  ]
+}

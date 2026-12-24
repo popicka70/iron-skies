@@ -61,7 +61,7 @@ public partial class Main : Node3D
         else
         {
             if (cliTimeOfDay.HasValue) _timeOfDayUtcHours = cliTimeOfDay;
-            if (cliMonthDay.HasValue) _monthDay = cliMonthDay.Value;
+            _monthDay = cliMonthDay ?? WeatherSituations.DayFor(_weatherPreset) ?? _monthDay;
         }
 
         Vector3 sunDir;
@@ -807,7 +807,8 @@ public partial class Main : Node3D
         {
             _weatherPreset = cloudType;
         }
-        else if (ReadUserOption("--weather") is null && _replayData?.Weather is { } recorded
+        else if (ReadUserOption("--weather") is null && ReadUserOption("--weather-situation") is null
+            && _replayData?.Weather is { } recorded
             && WeatherNetProtocol.TryDecode(recorded, out NetWeatherMap recordedWeather))
         {
             _weatherPreset = recordedWeather.Preset;
@@ -815,7 +816,14 @@ public partial class Main : Node3D
         }
         else if (_sessionPersistence is not null)
         {
-            _sessionPersistence.ResolveWeather(_weatherLibrary, ReadUserOption, out _weatherPreset, out _weatherSessionSeed);
+            _sessionPersistence.ResolveWeather(
+                _weatherLibrary, ReadUserOption, WeatherSituations.StartPlace(ReadUserOption), out _weatherPreset, out _weatherSessionSeed);
+        }
+        else if (WeatherSituations.TryMake(
+            ReadUserOption, WeatherSituations.StartPlace(ReadUserOption), out WeatherPreset made, out ulong cloudSeed))
+        {
+            _weatherPreset = WeatherPresetDiscovery.ApplyCliOverrides(made, ReadUserOption);
+            _weatherSessionSeed = cloudSeed;
         }
         else
         {

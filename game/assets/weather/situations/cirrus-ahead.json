@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "cirrus-ahead",
+  "displayName": "High cloud ahead of a front",
+  "group": "warm",
+  "clock": "front",
+  "months": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  "windFromDeg": [170, 240],
+  "jetMs": [20, 40],
+  "passageMin": [30, 110],
+  "frontSpeedKmh": [30, 45],
+  "steps": [
+    {
+      "at": -150, "visibilityKm": [25, 50], "turbulence": [0.06, 0.12],
+      "layers": [
+        {"type": "cirrus", "cover": [0.08, 0.2], "baseM": [8500, 10000], "depthM": [800, 1800]},
+        {"type": "cumulus-humilis", "cover": [0.05, 0.2], "baseM": [900, 1300], "depthM": [200, 400]}
+      ]
+    },
+    {
+      "at": -60, "visibilityKm": [25, 50],
+      "layers": [
+        {"type": "cirrus", "cover": [0.35, 0.6], "baseM": [8300, 9500], "depthM": [1000, 2200]},
+        {"type": "cirrocumulus", "cover": [0.05, 0.2], "baseM": [7000, 7800], "depthM": [120, 250]}
+      ]
+    },
+    {
+      "at": 30, "visibilityKm": [20, 45],
+      "layers": [
+        {"type": "cirrostratus", "cover": [0.55, 0.8], "baseM": [7600, 8400], "depthM": [900, 1800]},
+        {"type": "cirrus", "cover": [0.3, 0.5], "baseM": [9500, 10500], "depthM": [500, 1200]}
+      ]
+    },
+    {
+      "at": 150, "visibilityKm": [15, 35],
+      "layers": [
+        {"type": "cirrostratus", "cover": [0.85, 1], "baseM": [7200, 8000], "depthM": [1200, 2200]},
+        {"type": "altostratus", "cover": [0.25, 0.5], "baseM": [4500, 5200], "depthM": [1000, 1500]}
+      ]
+    }
+  ]
+}

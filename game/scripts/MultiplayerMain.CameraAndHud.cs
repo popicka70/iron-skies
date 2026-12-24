@@ -62,7 +62,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
     }
 
-    private void ShowHeadTrackStatus(string text)
+    private void ShowHeadTrackStatus(string text, double seconds = 2.0)
     {
         if (_headTrackStatusLabel is null)
         {
@@ -70,7 +70,7 @@ public sealed partial class MultiplayerMain : Node3D
         }
 
         _headTrackStatusLabel.Text = text;
-        _headTrackStatusRemaining = 2.0;
+        _headTrackStatusRemaining = seconds;
         _headTrackStatusLabel.Visible = _hudVisible;
     }
 

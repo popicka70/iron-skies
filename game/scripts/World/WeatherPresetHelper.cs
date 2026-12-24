@@ -307,6 +307,12 @@ public static class WeatherPresetHelper
             return preset;
         }
 
+        return WeatherNetProtocol.Canonical(Overridden(preset, windSpeedMs, windDirectionDeg, turbulence, visibilityKm));
+    }
+
+    private static WeatherPreset Overridden(
+        WeatherPreset preset, double? windSpeedMs, double? windDirectionDeg, double? turbulence, double? visibilityKm)
+    {
         double surfaceTurbulence = turbulence ?? preset.SurfaceTurbulence;
         double floor = DeterministicMath.Min(preset.TurbulenceFloor, surfaceTurbulence);
 
@@ -326,7 +332,22 @@ public static class WeatherPresetHelper
             : preset.Profile?.WithWind(h => WeatherRegion.EvaluateWindAt(
                 windSpeed, windDirection, preset.ShearExponent, preset.GradientHeightM, h));
 
-        return WeatherNetProtocol.Canonical(new WeatherPreset(
+        // A value given by the user holds during the whole flight.
+        WeatherTimeline? timeline = null;
+        if (preset.Timeline is { } changing)
+        {
+            var keys = new WeatherKey[changing.Keys.Count];
+            for (int i = 0; i < keys.Length; i++)
+            {
+                WeatherKey key = changing.Keys[i];
+                keys[i] = key with { State = Overridden(key.State, windSpeedMs, windDirectionDeg, turbulence, visibilityKm) };
+            }
+
+            timeline = new WeatherTimeline(
+                keys, changing.FrontSpeedMs, changing.FrontTowardDeg, changing.RefLatDeg, changing.RefLonDeg);
+        }
+
+        return new WeatherPreset(
             preset.Name,
             windSpeed,
             windDirection,
@@ -349,7 +370,8 @@ public static class WeatherPresetHelper
             regions,
             preset.Month,
             preset.Scope,
-            profile));
+            profile,
+            timeline);
     }
 
     public static void AppendExternalDirectories(

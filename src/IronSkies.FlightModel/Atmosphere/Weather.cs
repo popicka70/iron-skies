@@ -82,7 +82,8 @@ public sealed class WeatherPreset
         WeatherRegion[]? regions = null,
         int? month = null,
         WeatherPresetScope scope = WeatherPresetScope.Any,
-        WeatherProfile? profile = null)
+        WeatherProfile? profile = null,
+        WeatherTimeline? timeline = null)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -111,6 +112,11 @@ public sealed class WeatherPreset
             precipitationIntensity,
             thunderstormActivity);
 
+        if (timeline is not null && regions is { Length: > 0 })
+        {
+            throw new ArgumentException("A weather preset has regions or a timeline, not both.", nameof(timeline));
+        }
+
         string trimmedName = name.Trim();
         Name = trimmedName;
         DisplayName = string.IsNullOrWhiteSpace(displayName) ? trimmedName : displayName.Trim();
@@ -128,6 +134,7 @@ public sealed class WeatherPreset
         Month = month;
         Scope = scope;
         Profile = profile;
+        Timeline = timeline;
         SurfaceTemperatureOffsetC = surfaceTemperatureOffsetC;
         FreezingLevelMslM = freezingLevelMslM;
         ExplicitPrecipitationKind = precipitationKind;
@@ -245,10 +252,25 @@ public sealed class WeatherPreset
     public IReadOnlyList<SynopticSystem> SynopticSystems => RegionalMap.SynopticSystems;
 
     public double SamplePressureHpa(double latDeg, double lonDeg, double simTimeSec = 0.0) =>
-        RegionalMap.SamplePressureHpa(latDeg, lonDeg, simTimeSec);
+        Timeline is null
+            ? RegionalMap.SamplePressureHpa(latDeg, lonDeg, simTimeSec)
+            : SynopticFieldModel.EstimateLegacyPressureHpa(
+                SampleAt(latDeg, lonDeg, WeatherMapPreviewModel.PreviewSampleAltM, simTimeSec));
 
     /// <summary>True when the preset carries one or more spatial <see cref="WeatherRegion"/> cells.</summary>
     public bool HasRegions => RegionalMap.Regions.Count > 0;
+
+    /// <summary>
+    /// Change over time (spec 0085), or <see langword="null"/>. The other values of the preset then
+    /// describe the start; only <see cref="SampleAt"/> follows the change.
+    /// </summary>
+    public WeatherTimeline? Timeline { get; }
+
+    /// <summary>
+    /// True when the weather depends on place or time, so that only <see cref="SampleAt"/> gives the
+    /// right answer and not the fixed values of the preset.
+    /// </summary>
+    public bool Varies => HasRegions || Timeline is not null;
 
     public RegionalWeatherMap RegionalMap { get; }
 
@@ -294,7 +316,9 @@ public sealed class WeatherPreset
         double altM,
         double simTimeSec,
         double groundHeightM = 0.0) =>
-        RegionalMap.SampleAt(latDeg, lonDeg, altM, simTimeSec, groundHeightM);
+        Timeline is { } timeline
+            ? timeline.SampleAt(latDeg, lonDeg, altM, simTimeSec, groundHeightM)
+            : RegionalMap.SampleAt(latDeg, lonDeg, altM, simTimeSec, groundHeightM);
 }
 
 /// <summary>

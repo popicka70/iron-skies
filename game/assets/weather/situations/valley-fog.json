@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "valley-fog",
+  "displayName": "Morning valley fog",
+  "group": "high",
+  "clock": "day",
+  "months": [2, 2, 2, 1, 1, 0.5, 0.5, 1, 3, 5, 4, 3],
+  "windFactor": [0.15, 0.6],
+  "temperatureC": [-2, 1],
+  "hazeTopM": [250, 500],
+  "inversionM": [250, 500],
+  "inversionC": [3, 7],
+  "jetMs": [4, 12],
+  "steps": [
+    {
+      "at": -0.4, "visibilityKm": [3, 8],
+      "layers": [
+        {"type": "fog", "cover": [0.6, 0.85], "baseM": [0, 0], "depthM": [70, 140]}
+      ]
+    },
+    {
+      "at": 0.05, "visibilityKm": [2, 6],
+      "layers": [
+        {"type": "fog", "cover": [0.75, 0.97], "baseM": [0, 0], "depthM": [90, 200]}
+      ]
+    },
+    {
+      "at": 0.25, "visibilityKm": [4, 10],
+      "layers": [
+        {"type": "fog", "cover": [0.35, 0.6], "baseM": [0, 0], "depthM": [80, 170]},
+        {"type": "stratus-fractus", "cover": [0.1, 0.25], "baseM": [150, 250], "depthM": [80, 150]}
+      ]
+    },
+    {
+      "at": 0.45, "visibilityKm": [12, 25], "turbulence": [0.05, 0.1],
+      "layers": [
+        {"type": "cumulus-humilis", "cover": [0.05, 0.2], "baseM": [700, 1000], "depthM": [150, 350]}
+      ]
+    },
+    {
+      "at": 1.0, "visibilityKm": [10, 20],
+      "layers": [
+        {"type": "cirrus", "cover": [0, 0.15], "baseM": [8000, 9500], "depthM": [500, 1500]}
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-24
 covers:
   - "src/IronSkies.FlightModel/Atmosphere/**"
   - "game/scripts/World/VolumetricCloud*.cs"
@@ -33,7 +33,7 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 ## Non-Negotiable Invariants
 
 - **External drop-in presets without rebuild:** Weather JSON files under `game/assets/weather/presets/` (standard + `monthly/`) load dynamically; content creators can add presets without recompiling. Absent optional keys (`visibilityKm`, `hazeTopM`, regions) keep the baseline output bit-identical.
-- **Authoritative multiplayer weather sync:** In online sorties, the server sends preset, seed and its weather time with `WeatherNetProtocol` (type 25, version 3, at most 24 KiB), and clients use it rather than their local launcher preset. Raise `WeatherNetProtocol.Version` when the layout changes **or** when the same message gives another sky or wind; the client refuses other versions. Online code uses `WeatherTimeSec`, never its own tick count.
+- **Authoritative multiplayer weather sync:** In online sorties, the server sends preset, seed and its weather time with `WeatherNetProtocol` (type 25, version 4, at most 24 KiB), and clients use it rather than their local launcher preset. Raise `WeatherNetProtocol.Version` when the layout changes **or** when the same message gives another sky or wind; the client refuses other versions. Online code uses `WeatherTimeSec`, never its own tick count.
 - **Cloud light is calculated, never tinted (spec 0084):** extinction from the catalogue, light of sun, sky and ground from `AtmosphereFrame`, scattering fitted to `tools/cloud_light_reference`. No storm colour, powder or exposure constant in `volumetric_clouds_*.glsl*`; a wrong picture is a wrong depth or a wrong shape.
 - **Cloud shadows know the height (spec 0084):** two maps (`VolumetricCloudModel.ShadowWindow`: 24.6 km, 164 km) store what a ray to the sun meets, by its foot at sea level. World shaders read them only through `cloud_shadow_map.gdshaderinc` / `direct_sun.gdshaderinc`. Clouds block only the direct sun.
 - **Transparent ground shader cloud occlusion (spec 0058):** Every transparent ground-plane shader drawn after `PreTransparent` (`water_plane.gdshader`, `river.gdshader` with `fog_disabled`, `flood_water.gdshader`, `aircraft_ground_shadow.gdshader`, `detonation_crater.gdshader`) must `#include "volumetric_cloud_overlay.gdshaderinc"` and premultiply `C_src * vc_t + vc.rgb` (scaling `SPECULAR *= vc_t` for `specular_schlick_ggx`) so rivers, craters, and shadows never bleed darkly onto white clouds.
@@ -58,6 +58,8 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 
 - **Files directly in `game/assets/weather/` are read as presets.** Other weather data goes into a subfolder such as `catalog/`, which must also be listed in `tools/gen_export_presets.py`.
 - **Loaded presets are already in network numbers.** The loader and `ApplyOverrides` return `WeatherNetProtocol.Canonical` presets, so server and client calculate with the same bits. A preset built in code must go through it too before it is used online. Keep the numbers of `CloudType` fixed.
+- **Generated weather is a text (spec 0085):** `situation:<id|typical>:seed=N[:month=M][:constant]` is input and preset name; same text, place and start time give the same weather. A change in the generator or in a shipped situation changes old codes, so it needs a higher `WeatherNetProtocol.Version`. The weather **changes** by default (owner): ask `preset.SampleAt(…, timeSec)`, never keep values of the start. The launcher starts with "typical", the command line with `calm`.
+- **Spikes, stalks or fins at clouds:** two layers of one deck in neighbouring texels, whose heights the GPU mixes. `CloudMap.Separate` puts a gap there; it must reach as far as the noise (`RimReach` = `VC_RIM_REACH`). In a timeline a cloud family must keep its slot.
 - **Profile:** above `gradientHeightM` it rules wind and temperature; at the ground the surface wind does. `--wind` replaces the wind of the baseline profile and keeps its temperature; regions keep their own weather.
 - **Catalogue values name their source.** Use `estimate` when there is none; never attach a source that does not contain the number.
 
@@ -65,6 +67,7 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 
 - Weather data, synoptic model & sampler: `src/IronSkies.FlightModel/Atmosphere/RegionalWeatherMap.cs`, `SynopticFieldModel.cs`, `game/assets/weather/presets/`, `data/weather/` (`era5_synoptic_patterns.json`, `europe_coastlines_ne110m.json`)
 - Cloud types: `game/assets/weather/catalog/cloud-types.json`, `CloudTypes.cs` (ids, mapping of old layers), `CloudTypeCatalog.cs`, `CloudLayerDetail.cs`, `WeatherProfile.cs`, `WeatherPresetLoader.Layers.cs`, [`cloud-type-properties.md`](../research/cloud-type-properties.md)
+- Situations: `Atmosphere/WeatherSituation.cs`, `WeatherGenerator.cs`, `WeatherTimeline.cs`, `WeatherClimate.cs`, `WeatherOutlook.cs`; `game/scripts/World/WeatherSituations.cs`, `game/assets/weather/situations/`, `climate/stations.json` (`tools/build_weather_climate.py`)
 - AI cloud sight: `src/IronSkies.FlightModel/Ai/WeatherCloudLineOfSight.cs`; shared cloud model: `Atmosphere/CloudFieldModel.cs` (`.Storms.cs`), `CloudPattern.cs`
 - Volumetric clouds & shadows: `src/IronSkies.FlightModel/Atmosphere/VolumetricCloudModel.cs`, `game/scripts/World/CloudFields.cs`, `CloudMapCache.cs`, `CloudMapTextures.cs`, `VolumetricCloudsCompositorEffect.cs` (`.Uniforms.cs`, `.Shadows.cs`), `game/assets/shaders/volumetric_cloud_overlay.gdshaderinc`, `volumetric_clouds_*.glsl*`
 - Weather forecast map UI: `src/IronSkies.FlightModel/Atmosphere/WeatherMapPreviewModel.cs`, `WeatherMapForecastGeometry.cs`, `EuropeanCoastlinesData.cs`, `game/scripts/UI/WeatherMapPreview.cs` (`.ForecastOverlays.cs`), [`docs/weather-presets.md`](../weather-presets.md)
@@ -72,6 +75,7 @@ Schema, runtime architecture, and visual invariants for drop-in European weather
 
 ## Verification
 
+- A situation as a picture: `--weather situation:squall-line:seed=3:month=7 --weather-elapsed 3600`.
 - One type in the whole sky: `--cloud-type <id>[:cover]` (`CloudTypeScene.cs`).
 - `dotnet test --filter "FullyQualifiedName~Weather|FullyQualifiedName~Cloud|FullyQualifiedName~Synoptic"`
 - `python3 tools/fetch_weather_patterns.py --self-test`

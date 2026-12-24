@@ -191,12 +191,13 @@ public sealed partial class Launcher : Control
                 return;
             }
 
-            _selectedWeather = _singleWeatherOption.GetItemMetadata((int)index).AsString();
+            _selectedWeather = WithSeed(_singleWeatherOption.GetItemMetadata((int)index).AsString());
             LaunchConfig.Weather = _selectedWeather;
             RefreshSingleWeatherSummary();
             RefreshSinglePlayerSummary();
         };
         weatherBox.AddChild(_singleWeatherOption);
+        BuildSituationControls(weatherBox);
 
         var timeBox = new VBoxContainer { CustomMinimumSize = new Vector2(252.0f, 0.0f) };
         timeBox.AddThemeConstantOverride("separation", 2);
@@ -227,6 +228,7 @@ public sealed partial class Launcher : Control
                 _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(hours);
                 LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
                 SyncSingleTimePicker();
+                RefreshSingleWeatherSummary();
                 RefreshSinglePlayerSummary();
             }
         };
@@ -251,6 +253,7 @@ public sealed partial class Launcher : Control
             _selectedTimeOfDayHours = TimeOfDayModel.ClampUtcHours(value);
             LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
             SyncSingleTimePicker();
+            RefreshSingleWeatherSummary();
             RefreshSinglePlayerSummary();
         };
         timeControlsRow.AddChild(_singleTimeSpin);
@@ -492,6 +495,7 @@ public sealed partial class Launcher : Control
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         weatherMapPane.AddChild(_singleWeatherMapPreview);
+        weatherMapPane.AddChild(_weatherLayers = new WeatherLayerDiagram());
     }
 
     private void BuildSinglePlayerActionButtons(VBoxContainer content)
@@ -628,6 +632,7 @@ public sealed partial class Launcher : Control
         LaunchConfig.Mission = scenario.LaunchMission;
         LaunchConfig.StartLocation = location.Id;
         LaunchConfig.Weather = _selectedWeather;
+        LaunchConfig.WeatherChosen = true;
         LaunchConfig.TimeOfDayUtcHours = _selectedTimeOfDayHours;
         LaunchConfig.MissionDate = _selectedMissionDate;
         LaunchConfig.Globe = location.GlobeOnly;

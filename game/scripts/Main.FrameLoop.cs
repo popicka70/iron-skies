@@ -43,7 +43,7 @@ public partial class Main : Node3D
         double relHumidity;
         double? ambientTempK = null;
         double tempOffsetC = _weatherPreset?.SurfaceTemperatureOffsetC ?? 0.0;
-        if (_weatherPreset is not null && _weatherPreset.HasRegions)
+        if (_weatherPreset is not null && _weatherPreset.Varies)
         {
             WeatherSample wxSample = WeatherPresetDiscovery.SampleAtObserver(
                 _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _tick * PhysicsDt, _globeFlight);

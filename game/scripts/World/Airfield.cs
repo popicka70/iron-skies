@@ -481,16 +481,15 @@ public sealed partial class Airfield : Node3D
 
         _windsockTime += delta;
         WeatherPreset? preset = _weatherProvider?.Invoke();
-        Vec3 wind = preset is not null
-            ? preset.WindAt(AirfieldWindsockModel.MastHeightMeters)
-            : Vec3.Zero;
+        WeatherSample? near = preset is { Varies: true } ? WeatherVisualController.NearSurface : null;
+        Vec3 wind = near?.WindVelocityEnu
+            ?? preset?.WindAt(AirfieldWindsockModel.MastHeightMeters) ?? Vec3.Zero;
         if (_globeConvergenceRad != 0.0)
         {
             wind = GlobeWindMapping.TrueEnuToGridEnu(wind, _globeConvergenceRad);
         }
-        double turbulence = preset is not null
-            ? preset.TurbulenceAt(AirfieldWindsockModel.MastHeightMeters)
-            : 0.0;
+        double turbulence = near?.TurbulenceIntensity
+            ?? preset?.TurbulenceAt(AirfieldWindsockModel.MastHeightMeters) ?? 0.0;
 
         float lastFill = 0.0f;
         float lastSpeed = 0.0f;

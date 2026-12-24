@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "building-cumulus",
+  "displayName": "Building cumulus",
+  "group": "convection",
+  "clock": "day",
+  "months": [0, 0, 0.5, 2, 3, 3, 3, 3, 2, 0.5, 0, 0],
+  "windFactor": [0.5, 1.1],
+  "temperatureC": [0, 4],
+  "freezingLevelM": [1500, 9000],
+  "steps": [
+    {
+      "at": 0.05, "visibilityKm": [20, 40],
+      "layers": [
+        {"type": "altocumulus", "cover": [0, 0.15], "baseM": [3600, 4300], "depthM": [150, 350]}
+      ]
+    },
+    {
+      "at": 0.25, "visibilityKm": [25, 45], "turbulence": [0.08, 0.15],
+      "layers": [
+        {"type": "cumulus-humilis", "cover": [0.15, 0.3], "baseM": [700, 1000], "depthM": [250, 500]}
+      ]
+    },
+    {
+      "at": 0.45, "visibilityKm": [25, 50], "turbulence": [0.18, 0.28],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.25, 0.4], "baseM": [950, 1300], "depthM": [1000, 1900]}
+      ]
+    },
+    {
+      "at": 0.7, "visibilityKm": [20, 45], "storm": [0.05, 0.15], "rain": [0, 0.08], "turbulence": [0.25, 0.38],
+      "layers": [
+        {"type": "cumulus-congestus", "cover": [0.3, 0.5], "baseM": [1050, 1450], "depthM": [2500, 4200]},
+        {"type": "cirrus", "cover": [0.05, 0.2], "baseM": [8300, 9500], "depthM": [500, 1500]}
+      ]
+    },
+    {
+      "at": 1.0, "visibilityKm": [25, 45], "turbulence": [0.1, 0.18],
+      "layers": [
+        {"type": "cumulus-mediocris", "cover": [0.1, 0.25], "baseM": [1200, 1600], "depthM": [600, 1200]},
+        {"type": "altocumulus", "cover": [0.1, 0.3], "baseM": [3600, 4300], "depthM": [200, 400]},
+        {"type": "cirrus", "cover": [0.1, 0.3], "baseM": [8300, 9500], "depthM": [500, 1500]}
+      ]
+    }
+  ]
+}

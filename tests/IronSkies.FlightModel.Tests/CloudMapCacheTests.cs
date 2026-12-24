@@ -53,7 +53,7 @@ public sealed class CloudMapCacheTests
         Assert.True(cache.Update(preset, Seed, East0, North0, 1_234.0));
         CloudFieldModel field = Field(preset, Seed);
         Span<CloudColumnLayer> column = stackalloc CloudColumnLayer[CloudFieldModel.MaxColumnLayers];
-        int cloudy = 0, clear = 0;
+        int cloudy = 0, clear = 0, gaps = 0;
         foreach (CloudMap map in new[] { cache.Near!, cache.Far! })
         {
             ReadOnlySpan<Half> t0 = MemoryMarshal.Cast<byte, Half>(map.Texels0);
@@ -75,7 +75,12 @@ public sealed class CloudMapCacheTests
                 }
 
                 // A rim at exactly this place may round to either side.
-                if (System.Math.Abs(drawn) > 0.002)
+                // Where two layers of one deck touch, the map has a small gap on purpose.
+                if (drawn < -0.002 && depth > 0.0)
+                {
+                    gaps++;
+                }
+                else if (System.Math.Abs(drawn) > 0.002)
                 {
                     Assert.True(depth > 0.0 == drawn > 0.0, $"{drawn} drawn, optical depth {depth} in the field");
                 }
@@ -86,8 +91,37 @@ public sealed class CloudMapCacheTests
         }
 
         Assert.True(cloudy > 200 && clear > 200, $"cloudy {cloudy}, clear {clear}");
+        Assert.True(gaps <= cloudy / 40, $"{gaps} gaps in {cloudy} cloudy places");
         (float lowest, float highest) = cache.Bounds();
         Assert.True(cache.HasClouds && lowest >= 0.0f && highest > lowest + 100.0f);
+    }
+
+    [Fact]
+    public void Two_layers_of_one_deck_leave_no_cone_between_their_heights()
+    {
+        var preset = new WeatherPreset(
+            "two", 6.0, 250.0, 1.0 / 7.0, 300.0, 0.0, 150.0, 0.0, 40.0, null, cloudLayers:
+            [new CloudLayerSpec(300.0, 500.0, 0.45), new CloudLayerSpec(1_500.0, 2_300.0, 0.45)]);
+        CloudMapCache cache = NewCache();
+        Assert.True(cache.Update(preset, Seed, East0, North0, 0.0));
+        ReadOnlySpan<Half> t0 = MemoryMarshal.Cast<byte, Half>(cache.Near!.Texels0);
+        int clouds = 0;
+        for (int y = 0; y < CloudMap.Size; y++)
+        {
+            for (int x = 1; x < CloudMap.Size; x++)
+            {
+                int o = (y * CloudMap.Size + x) * 4;
+                double inside = (double)t0[o], left = (double)t0[o - 4];
+                clouds += inside > 0.0 ? 1 : 0;
+                // Noise in the shader may still draw cloud a little outside of the rim.
+                if (inside > -CloudMap.RimReach && left > -CloudMap.RimReach)
+                {
+                    Assert.True(System.Math.Abs((double)t0[o + 1] - (double)t0[o - 3]) < 400.0, $"jump at {x},{y}");
+                }
+            }
+        }
+
+        Assert.InRange(clouds, 20_000, CloudMap.Size * CloudMap.Size - 20_000);
     }
 
     [Fact]
@@ -242,6 +276,7 @@ public sealed class CloudMapCacheTests
         Assert.Equal(CloudMapCache.NearExtentM, Constant(Density, "VC_NEAR_EXTENT_M"));
         Assert.Equal(CloudMapCache.FarExtentM, Constant(Density, "VC_FAR_EXTENT_M"));
         Assert.Equal(CloudFieldModel.HeapReach, Constant(Density, "VC_HEAP_REACH"));
+        Assert.Equal(CloudMap.RimReach, Constant(Density, "VC_RIM_REACH"));
         Assert.Equal(VolumetricCloudModel.ShadowNearExtentM, Constant(Density, "VC_SHADOW_NEAR_M"));
         Assert.Equal(VolumetricCloudModel.ShadowFarExtentM, Constant(Density, "VC_SHADOW_FAR_M"));
         Assert.Equal(VolumetricCloudModel.ShadowNearExtentM, Constant("cloud_shadow_map.gdshaderinc", "CLOUD_SHADOW_NEAR_M"));

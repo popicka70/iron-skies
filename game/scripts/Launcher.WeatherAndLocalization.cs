@@ -70,20 +70,16 @@ public sealed partial class Launcher : Control
             activeTheatre,
             activeMonth);
 
-        WeatherPreset resolvedSingle = WeatherPresetHelper.ResolveValidForTheatre(
-            library.Presets,
-            activeTheatre,
-            activeMonth,
-            _selectedWeather);
-        _selectedWeather = resolvedSingle.Name;
+        _selectedWeather = WeatherCode.IsCode(_selectedWeather)
+            ? ValidSituation(_selectedWeather)
+            : WeatherPresetHelper.ResolveValidForTheatre(
+                library.Presets, activeTheatre, activeMonth, _selectedWeather).Name;
         LaunchConfig.Weather = _selectedWeather;
 
-        WeatherPreset resolvedHost = WeatherPresetHelper.ResolveValidForTheatre(
-            library.Presets,
-            activeTheatre,
-            activeMonth,
-            _selectedHostWeather);
-        _selectedHostWeather = resolvedHost.Name;
+        _selectedHostWeather = WeatherCode.IsCode(_selectedHostWeather)
+            ? ValidSituation(_selectedHostWeather)
+            : WeatherPresetHelper.ResolveValidForTheatre(
+                library.Presets, activeTheatre, activeMonth, _selectedHostWeather).Name;
 
         _syncingWeatherPickers = true;
         try
@@ -136,7 +132,7 @@ public sealed partial class Launcher : Control
             : WeatherPresetHelper.MonthEnglishName(month);
     }
 
-    private static void PopulateWeatherOption(
+    private void PopulateWeatherOption(
         OptionButton? option,
         IReadOnlyList<WeatherPreset> presets,
         WeatherLoadResult loadResult,
@@ -148,10 +144,11 @@ public sealed partial class Launcher : Control
         }
 
         option.Clear();
-        int selectedIndex = 0;
-        for (int i = 0; i < presets.Count; i++)
+        int first = AddSituations(option, selectedName, out int selectedIndex);
+        for (int k = 0; k < presets.Count; k++)
         {
-            WeatherPreset preset = presets[i];
+            WeatherPreset preset = presets[k];
+            int i = first + k;
             option.AddItem(LocalizedWeatherDisplayName(preset));
             option.SetItemMetadata(i, preset.Name);
             loadResult.PresetSources.TryGetValue(preset.Name, out string? sourcePath);
@@ -175,13 +172,12 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        if (!_weatherLoadResult.Library.TryResolve(_selectedWeather, out WeatherPreset preset))
-        {
-            preset = _weatherLoadResult.Library.Default;
-        }
-
-        _singleWeatherSummary.Text = FormatLocalizedWeatherSummary(preset);
-        UpdateWeatherOptionTooltip(_singleWeatherOption, preset.Name);
+        WeatherPreset preset = ResolveLauncherWeather(_selectedWeather);
+        _singleWeatherSummary.Text = WeatherCode.IsCode(preset.Name)
+            ? FormatWeatherOutlook(preset)
+            : FormatLocalizedWeatherSummary(preset);
+        UpdateWeatherOptionTooltip(_singleWeatherOption, _selectedWeather);
+        RefreshSituationControls(preset);
         if (_singleWeatherMapPreview is not null)
         {
             _singleWeatherMapPreview.SetPreset(preset);
@@ -195,12 +191,7 @@ public sealed partial class Launcher : Control
             return;
         }
 
-        if (!_weatherLoadResult.Library.TryResolve(_selectedHostWeather, out WeatherPreset preset))
-        {
-            preset = _weatherLoadResult.Library.Default;
-        }
-
-        _hostWeatherMapPreview.SetPreset(preset);
+        _hostWeatherMapPreview.SetPreset(ResolveLauncherWeather(_selectedHostWeather));
     }
 
     private void ApplyWeatherMapCliReviewOptions()
@@ -240,6 +231,13 @@ public sealed partial class Launcher : Control
     {
         if (option is null || _weatherLoadResult is null)
         {
+            return;
+        }
+
+        if (WeatherCode.IsCode(presetName))
+        {
+            WeatherPreset made = ResolveLauncherWeather(presetName);
+            option.TooltipText = $"{LocalizedSituationName(made)}\n{FormatWeatherOutlook(made)}\n{made.Name}";
             return;
         }
 
@@ -286,6 +284,11 @@ public sealed partial class Launcher : Control
 
     private string LocalizedWeatherDisplayNameById(string weatherName)
     {
+        if (WeatherCode.TryParse(weatherName, out WeatherCode code))
+        {
+            return LocalizedSituationName(code.Situation, code.Situation);
+        }
+
         if (_weatherLoadResult is not null
             && _weatherLoadResult.Library.TryResolve(weatherName, out WeatherPreset preset))
         {

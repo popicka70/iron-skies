@@ -1,5 +1,7 @@
 using System;
 using Godot;
+using System.Globalization;
+using IronSkies.FlightModel.Atmosphere;
 using IronSkies.FlightModel.Control;
 
 namespace IronSkies.Game;
@@ -62,6 +64,21 @@ public static class RadioCommsService
         Feed.Push(in entry);
         MessageReceived?.Invoke(entry);
         return entry;
+    }
+
+    /// <summary>Weather report with wind (direction/m/s), visibility and cloud base. Returns the text.</summary>
+    public static string EmitWeather(double simTimeSeconds, in WeatherSample near)
+    {
+        double direction = Math.Round(near.WindDirectionDeg / 10.0) * 10.0;
+        string wind = string.Create(CultureInfo.InvariantCulture, $"{(direction < 5.0 ? 360.0 : direction):000}/{near.WindSpeedMs:0}");
+        double visibilityKm = near.VisibilityKm ?? RegionalWeatherMap.DefaultClearVisibilityKm;
+        CloudLayerSpec lowest = near.LowCloud.Coverage >= 0.2 ? near.LowCloud : near.MidCloud;
+        string cloudBase = lowest.Coverage >= 0.2
+            ? (Math.Round(lowest.BaseMslM / 50.0) * 50.0).ToString("0", CultureInfo.InvariantCulture)
+            : ">6000";
+        return Emit(
+            simTimeSeconds, RadioMessageId.ApproachWeatherAdvisory, wind,
+            visibilityKm.ToString(visibilityKm < 10.0 ? "0.#" : "0", CultureInfo.InvariantCulture), cloudBase).FormattedText;
     }
 
     public static string FormatPreview(RadioMessageId messageId, params object?[] args)

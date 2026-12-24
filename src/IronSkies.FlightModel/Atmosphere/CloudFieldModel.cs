@@ -65,6 +65,7 @@ public sealed partial class CloudFieldModel
     private const double SteeringHeightM = 3_000.0;
     private const double EdgeGain = 4.0;      // full density a quarter of a standard deviation inside
     private const double PatchPerElement = 20.0;
+    private const double MaxCellChange = 2.0; // larger clouds need another pattern
 
     /// <summary>Heaps reach their full height this far from the rim, so that small ones stay low.</summary>
     public const double HeapReach = 1.8;
@@ -86,6 +87,7 @@ public sealed partial class CloudFieldModel
         public CloudOrganisation Organisation;
         public double CellM, CosA, SinA, MinFill, Reach;
         public ulong Seed;
+        public int Field; // patterns with the same number have their clouds at the same places
     }
 
     // One slot of a region, of the baseline outside all regions, or of a node. At a node, heights and
@@ -113,7 +115,10 @@ public sealed partial class CloudFieldModel
     private readonly WeatherRegion[] _regions;
     private readonly SynopticSystem[] _systems;
     private readonly double[] _unitX, _unitY, _unitZ, _cosOuter;
-    private readonly SlotLayer[] _sources; // [source * Slots + slot]; the last source is the baseline
+    private readonly WeatherTimeline? _timeline;
+
+    // [source * Slots + slot]: the regions and then the baseline, or the keys of the timeline.
+    private readonly SlotLayer[] _sources;
     private readonly StormSource[] _stormSources;
     private readonly Pattern[] _patterns;
     private readonly int _frontPattern;
@@ -137,7 +142,8 @@ public sealed partial class CloudFieldModel
         _shearExponent = preset.ShearExponent;
         _gradientHeightM = preset.GradientHeightM;
 
-        int n = preset.Regions.Count;
+        _timeline = preset.Timeline;
+        int n = _timeline?.Keys.Count - 1 ?? preset.Regions.Count;
         _regions = [.. preset.Regions];
         _systems = [.. preset.SynopticSystems];
         (_unitX, _unitY, _unitZ, _cosOuter) = (new double[n], new double[n], new double[n], new double[n]);
@@ -145,7 +151,7 @@ public sealed partial class CloudFieldModel
         _stormSources = new StormSource[n + 1];
         _frontPattern = (n + 1) * Slots;
         _patterns = new Pattern[_frontPattern + Slots];
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < _regions.Length; i++)
         {
             WeatherRegion r = _regions[i];
             ToUnit(r.LatDeg, r.LonDeg, out _unitX[i], out _unitY[i], out _unitZ[i]);
@@ -154,16 +160,30 @@ public sealed partial class CloudFieldModel
                 h => r.WindAt(h, h));
         }
 
-        CloudLayerSpec[] baseline = [.. preset.CloudLayers];
-        if (n == 0 && !baseline.Any(l => l.Coverage > VolumetricCloudModel.MinActiveCoverage)
-            && VolumetricCloudModel.TryGetFallbackUniformClouds(
-                preset.Name, out CloudLayerSpec low, out CloudLayerSpec mid, out CloudLayerSpec high))
+        if (_timeline is not null)
         {
-            baseline = [low, mid, high];
+            for (int i = 0; i <= n; i++)
+            {
+                WeatherPreset state = _timeline.Keys[i].State;
+                AddSource(i, [.. state.CloudLayers], state.PrecipitationIntensity, state.ThunderstormActivity,
+                    h => state.WindAt(h, h));
+                ShareFields(i);
+            }
+        }
+        else
+        {
+            CloudLayerSpec[] baseline = [.. preset.CloudLayers];
+            if (n == 0 && !baseline.Any(l => l.Coverage > VolumetricCloudModel.MinActiveCoverage)
+                && VolumetricCloudModel.TryGetFallbackUniformClouds(
+                    preset.Name, out CloudLayerSpec low, out CloudLayerSpec mid, out CloudLayerSpec high))
+            {
+                baseline = [low, mid, high];
+            }
+
+            AddSource(n, baseline, preset.PrecipitationIntensity, preset.ThunderstormActivity,
+                h => preset.WindAt(h, h));
         }
 
-        AddSource(n, baseline, preset.PrecipitationIntensity, preset.ThunderstormActivity,
-            h => preset.WindAt(h, h));
         foreach ((int slot, CloudType type, double baseM, double topM) in FrontLayers)
         {
             _patterns[_frontPattern + slot] = CreatePattern(
@@ -502,7 +522,7 @@ public sealed partial class CloudFieldModel
         ref readonly Pattern a = ref _patterns[first];
         ref readonly Pattern b = ref _patterns[second];
         double value = PatternValue(in a, in at, windE, windN);
-        if (secondShare > 0.0)
+        if (secondShare > 0.0 && b.Field != a.Field)
         {
             double firstShare = 1.0 - secondShare;
             value = (firstShare * value + secondShare * PatternValue(in b, in at, windE, windN))
@@ -515,16 +535,28 @@ public sealed partial class CloudFieldModel
             return false;
         }
 
-        double wavelength = 1.0 / (2.0 * DeterministicMath.Lerp(a.CellM, b.CellM, secondShare));
-        double u = at.EastM * wavelength, v = at.NorthM * wavelength;
+        // The size of the noise must not be blended: far from the origin that would tear it apart.
         ulong seed = _seed + (ulong)slot;
-        double baseM = bas * inv + baseVar * inv * Unit(CloudPattern.Noise(u, v, seed + 501UL));
-        double bumpM = topVar * inv * Unit(CloudPattern.Noise(u, v, seed + 601UL));
+        double baseNoise = VariationNoise(in a, in at, seed + 501UL), topNoise = VariationNoise(in a, in at, seed + 601UL);
+        if (secondShare > 0.0 && b.CellM != a.CellM)
+        {
+            baseNoise = DeterministicMath.Lerp(baseNoise, VariationNoise(in b, in at, seed + 501UL), secondShare);
+            topNoise = DeterministicMath.Lerp(topNoise, VariationNoise(in b, in at, seed + 601UL), secondShare);
+        }
+
+        double baseM = bas * inv + baseVar * inv * Unit(baseNoise);
+        double bumpM = topVar * inv * Unit(topNoise);
         shape = new LayerShape(
             a.Spec.Type, b.Spec.Type, secondShare, inside, DeterministicMath.Lerp(a.MinFill, b.MinFill, secondShare),
             DeterministicMath.Lerp(a.Reach, b.Reach, secondShare),
             baseM, baseM + (top - bas) * inv + bumpM, bumpM, ext * inv);
         return true;
+    }
+
+    private static double VariationNoise(in Pattern p, in Place at, ulong seed)
+    {
+        double wavelength = 1.0 / (2.0 * p.CellM);
+        return CloudPattern.Noise(at.EastM * wavelength, at.NorthM * wavelength, seed);
     }
 
     private static double Unit(double noise) => DeterministicMath.Clamp(1.6 * noise, -1.0, 1.0);
@@ -623,6 +655,12 @@ public sealed partial class CloudFieldModel
         // Rounded, so a last-digit difference between platforms in the map projection cannot reach a result.
         lat = DeterministicMath.Floor(lat * 1e7 + 0.5) * 1e-7;
         lon = DeterministicMath.Floor(lon * 1e7 + 0.5) * 1e-7;
+        if (_timeline is not null)
+        {
+            BuildTimelineNode(lat, lon, timeSec, layers, out storm);
+            return;
+        }
+
         ToUnit(lat, lon, out double x, out double y, out double z);
 
         Span<int> active = stackalloc int[RegionalWeatherMap.MaxRegions];
@@ -665,6 +703,33 @@ public sealed partial class CloudFieldModel
         }
 
         AddToNode(_regions.Length, outside, layers, strongest, ref storm, ref steering);
+        FinishNode(layers);
+        storm.Finish();
+        if (_systems.Length > 0)
+        {
+            ApplyPressureSystems(lat, lon, timeSec, layers, strongest, ref storm, ref steering);
+        }
+
+        storm.SetWind(steering);
+    }
+
+    private void BuildTimelineNode(double lat, double lon, double timeSec, Span<SlotLayer> layers, out StormNode storm)
+    {
+        layers.Clear();
+        storm = default;
+        Span<double> strongest = stackalloc double[Slots];
+        strongest.Clear();
+        Vec3 steering = Vec3.Zero;
+        _timeline!.Locate(lat, lon, timeSec, out int first, out int second, out double share);
+        AddToNode(first, 1.0 - share, layers, strongest, ref storm, ref steering);
+        AddToNode(second, share, layers, strongest, ref storm, ref steering);
+        FinishNode(layers);
+        storm.Finish();
+        storm.SetWind(steering);
+    }
+
+    private static void FinishNode(Span<SlotLayer> layers)
+    {
         for (int slot = 0; slot < Slots; slot++)
         {
             ref SlotLayer layer = ref layers[slot];
@@ -682,14 +747,6 @@ public sealed partial class CloudFieldModel
             layer.BaseVariationM *= inv;
             layer.TopVariationM *= inv;
         }
-
-        storm.Finish();
-        if (_systems.Length > 0)
-        {
-            ApplyPressureSystems(lat, lon, timeSec, layers, strongest, ref storm, ref steering);
-        }
-
-        storm.SetWind(steering);
     }
 
     private void AddToNode(
@@ -820,8 +877,22 @@ public sealed partial class CloudFieldModel
         CloudTypeClassifier.Classify(layers, precipitation, thunder, types);
         _stormSources[source] = CreateStormSource(layers, types, thunder, windAt(SteeringHeightM));
 
-        Span<int> slots = stackalloc int[Slots];
-        AssignSlots(layers, slots);
+        // In a timeline a kind of cloud keeps its slot, so that it rises and grows instead of a second
+        // cloud appearing above it. Families start at 1; 0 is a slot without cloud.
+        Span<int> slots = stackalloc int[Slots], kinds = stackalloc int[Slots], before = stackalloc int[Slots];
+        before.Clear();
+        for (int i = 0; i < layers.Length; i++)
+        {
+            kinds[i] = 1 + (int)_catalog[types[i]].Family;
+        }
+
+        for (int slot = 0; slot < Slots && _timeline is not null && source > 0; slot++)
+        {
+            int last = (source - 1) * Slots + slot;
+            before[slot] = _sources[last].Cover > 0.0 ? 1 + (int)_patterns[last].Spec.Family : 0;
+        }
+
+        AssignSlots(layers, slots, kinds, before);
         int stormPattern = -1;
         for (int i = 0; i < layers.Length; i++)
         {
@@ -882,7 +953,24 @@ public sealed partial class CloudFieldModel
             },
             Reach = spec.Family == CloudFamily.Heaps && !CloudTypes.IsStorm(layer.Type) ? HeapReach : 1.0,
             Seed = unchecked(_seed + (ulong)(id + 1) * 7_919UL),
+            Field = id,
         };
+    }
+
+    // A cloud that grows from one key of the timeline to the next stays where it is.
+    private void ShareFields(int key)
+    {
+        for (int slot = 0; slot < Slots && key > 0; slot++)
+        {
+            ref Pattern now = ref _patterns[key * Slots + slot];
+            Pattern before = _patterns[(key - 1) * Slots + slot];
+            if (now.CellM > 0.0 && before.CellM > 0.0 && now.Organisation == before.Organisation
+                && now.CellM < before.CellM * MaxCellChange && now.CellM * MaxCellChange > before.CellM)
+            {
+                (now.CellM, now.CosA, now.SinA) = (before.CellM, before.CosA, before.SinA);
+                (now.Seed, now.Field) = (before.Seed, before.Field);
+            }
+        }
     }
 
     // Lowest base first. More than six layers: the ones with the most cloud stay.
@@ -899,7 +987,8 @@ public sealed partial class CloudFieldModel
     /// Gives each layer of one region a slot by height, keeping their order. Because the slot does not
     /// depend on the place, layers of different regions meet by height and never by list position.
     /// </summary>
-    private static void AssignSlots(ReadOnlySpan<CloudLayerSpec> layers, Span<int> slots)
+    private static void AssignSlots(
+        ReadOnlySpan<CloudLayerSpec> layers, Span<int> slots, ReadOnlySpan<int> kinds, ReadOnlySpan<int> before)
     {
         Span<int> trial = stackalloc int[Slots];
         double best = double.MaxValue;
@@ -916,6 +1005,7 @@ public sealed partial class CloudFieldModel
                 if ((mask >> slot & 1) != 0)
                 {
                     trial[i] = slot;
+                    cost -= kinds[i] == before[slot] ? 4.0 : 0.0;
                     double baseM = layers[i++].BaseMslM;
                     cost += DeterministicMath.Abs(baseM - SlotBaseM[slot]) / (baseM + 500.0);
                     cost += Band(baseM) == Band(SlotBaseM[slot]) ? 0.0 : 10.0;

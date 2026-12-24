@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "steady-snowfall",
+  "displayName": "Steady snowfall",
+  "group": "winter",
+  "clock": "front",
+  "months": [3, 3, 1.5, 0.5, 0, 0, 0, 0, 0, 0.2, 1.5, 3],
+  "windFromDeg": [60, 200],
+  "windFactor": [0.8, 1.6],
+  "temperatureC": [-8, 0],
+  "jetMs": [15, 32],
+  "passageMin": [10, 60],
+  "frontSpeedKmh": [25, 38],
+  "freezingLevelM": [0, 350],
+  "steps": [
+    {
+      "at": -90, "visibilityKm": [10, 20],
+      "layers": [
+        {"type": "altostratus", "cover": [0.9, 1], "baseM": [2700, 3300], "depthM": [1800, 2800]},
+        {"type": "stratocumulus", "cover": [0.15, 0.35], "baseM": [700, 1000], "depthM": [250, 400]}
+      ]
+    },
+    {
+      "at": 0, "visibilityKm": [1.5, 4], "rain": [0.35, 0.65], "turbulence": [0.08, 0.16],
+      "layers": [
+        {"type": "nimbostratus", "cover": [0.95, 1], "baseM": [500, 800], "depthM": [3000, 4200]},
+        {"type": "stratus-fractus", "cover": [0.15, 0.35], "baseM": [200, 350], "depthM": [100, 200]}
+      ]
+    },
+    {
+      "at": 170, "visibilityKm": [1.2, 3.5], "rain": [0.4, 0.7], "turbulence": [0.08, 0.18],
+      "layers": [
+        {"type": "nimbostratus", "cover": [0.95, 1], "baseM": [400, 700], "depthM": [3200, 4400]}
+      ]
+    },
+    {
+      "at": 280, "visibilityKm": [6, 14], "rain": [0.02, 0.1], "veerDeg": 40,
+      "layers": [
+        {"type": "stratocumulus", "cover": [0.7, 0.95], "baseM": [600, 900], "depthM": [300, 480]}
+      ]
+    }
+  ]
+}
