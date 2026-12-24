@@ -69,6 +69,7 @@ public sealed partial class DamageDecals : Node3D
             "fw190-d9" => Fw190D9Anchors(),
             "p47b" => P47bAnchors(),
             "p47d-25" => P47Anchors(),
+            "p51d-25" => P51dAnchors(),
             "typhoon-1b" => TyphoonAnchors(),
             "tempest-v" => TempestAnchors(),
             "spitfire-mk14" => SpitfireMk14Anchors(),
@@ -397,6 +398,21 @@ public sealed partial class DamageDecals : Node3D
         new Anchor(new Vector3(2.10f, 0.05f, -1.30f), Vector3.Up, 0.20f),
         new Anchor(new Vector3(-1.00f, 0.10f, -1.10f), Vector3.Up, 0.17f),
         new Anchor(new Vector3(1.00f, 0.10f, -1.10f), Vector3.Up, 0.17f),
+    };
+
+    private static Anchor[] P51dAnchors() => new[]
+    {
+        // Measured in Godot local coords (+X right, +Y up, -Z forward) on p51d-25_lod0.glb.
+        new Anchor(new Vector3(-0.423f, 0.10f, -2.70f), Vector3.Left, 0.16f),
+        new Anchor(new Vector3(0.423f, 0.10f, -2.70f), Vector3.Right, 0.16f),
+        new Anchor(new Vector3(-0.445f, -0.05f, -0.40f), Vector3.Left, 0.18f),
+        new Anchor(new Vector3(0.445f, -0.05f, -0.40f), Vector3.Right, 0.18f),
+        new Anchor(new Vector3(-0.267f, 0.00f, 2.20f), Vector3.Left, 0.15f),
+        new Anchor(new Vector3(0.267f, 0.00f, 2.20f), Vector3.Right, 0.15f),
+        new Anchor(new Vector3(-2.60f, -0.352f, -1.00f), new Vector3(0.069f, 0.998f, 0.0f), 0.19f),
+        new Anchor(new Vector3(2.60f, -0.352f, -1.00f), new Vector3(-0.069f, 0.998f, 0.0f), 0.19f),
+        new Anchor(new Vector3(-1.60f, -0.433f, -1.10f), new Vector3(0.069f, 0.998f, 0.0f), 0.16f),
+        new Anchor(new Vector3(1.60f, -0.433f, -1.10f), new Vector3(-0.069f, 0.998f, 0.0f), 0.16f),
     };
 
     private static Anchor[] TyphoonAnchors() => new[]
