@@ -75,28 +75,9 @@ public sealed partial class CombatVisual : Node3D
 
     /// <summary>
     /// Defensive-gun mounts (spec 0011 S2b): their projectiles are drawn with the same
-    /// tracer line as the fixed guns. The server owns the AI in multiplayer; here the
-    /// list is the local player's and every AI bomber's <see cref="GunnerSystem"/>.
+    /// calibrated tracer pipeline as fixed guns (Spec 0093 Step 2).
     /// </summary>
     private readonly List<GunnerSystem> _gunners = new();
-
-    /// <summary>
-    /// Pooled transient tracer streaks for remote gunner fire (spec 0011 S2b goal 4):
-    /// preallocated struct array with O(1) swap-remove so steady-state firing causes 0 B
-    /// heap allocations.
-    /// </summary>
-    private const int MaxTransientTracers = 512;
-    private readonly TransientTracer[] _transients = new TransientTracer[MaxTransientTracers];
-    private int _transientCount;
-    private int _transientCursor;
-
-    private struct TransientTracer
-    {
-        public Vector3 Head;
-        public Vector3 Tail;
-        public double Timer;
-        public float Phase;
-    }
 
     private static readonly StringName NightBoostParam = "night_boost";
     private static readonly StringName SunDirParam = "sun_dir";
@@ -345,6 +326,7 @@ public sealed partial class CombatVisual : Node3D
             AddChild(_spitfireTracersNode);
         }
 
+        ArrayMesh singleRibbonMesh = BuildSingleRibbonTracerMesh();
         Shader? calibratedTracerShader = ResourceLoader.Load<Shader>("res://assets/shaders/tracer_streak.gdshader");
         if (calibratedTracerShader is not null)
         {
@@ -360,7 +342,7 @@ public sealed partial class CombatVisual : Node3D
                 UseCustomData = true,
                 InstanceCount = MaxTracers,
                 VisibleInstanceCount = 0,
-                Mesh = tracerMesh,
+                Mesh = singleRibbonMesh,
             };
             _calibratedTracersNode = new MultiMeshInstance3D
             {
@@ -388,7 +370,7 @@ public sealed partial class CombatVisual : Node3D
                 UseCustomData = true,
                 InstanceCount = MaxTracers,
                 VisibleInstanceCount = 0,
-                Mesh = tracerMesh,
+                Mesh = singleRibbonMesh,
             };
             _tracerSmokeNode = new MultiMeshInstance3D
             {
@@ -561,34 +543,6 @@ public sealed partial class CombatVisual : Node3D
         }
     }
 
-    /// <summary>
-    /// Spawns a short-lived tracer streak for a remote gunner fire event (spec 0011 S2b
-    /// goal 4). <paramref name="head"/>/<paramref name="tail"/> are render-space (Godot)
-    /// points; the streak fades over a few frames. The server owns the AI; this is the
-    /// client's only view of a bomber it does not simulate.
-    /// </summary>
-    public void SpawnGunnerTracer(Vector3 head, Vector3 tail)
-    {
-        int slot;
-        if (_transientCount < MaxTransientTracers)
-        {
-            slot = _transientCount++;
-        }
-        else
-        {
-            slot = _transientCursor;
-            _transientCursor = (_transientCursor + 1) % MaxTransientTracers;
-        }
-
-        _transients[slot] = new TransientTracer
-        {
-            Head = head,
-            Tail = tail,
-            Timer = 0.12,
-            Phase = ((slot + _transientCursor) * 0.37f) % 1.0f,
-        };
-    }
-
     public override void _Process(double delta)
     {
         UpdateTracers(delta);
@@ -596,298 +550,7 @@ public sealed partial class CombatVisual : Node3D
         UpdateTargets();
     }
 
-    private void UpdateTracers(double delta)
-    {
-        // Age the pooled remote-fire streaks (spec 0011 S2b goal 4) with O(1) swap-remove (0 B allocs).
-        for (int t = _transientCount - 1; t >= 0; t--)
-        {
-            _transients[t].Timer -= delta;
-            if (_transients[t].Timer <= 0.0)
-            {
-                _transientCount--;
-                if (t < _transientCount)
-                {
-                    _transients[t] = _transients[_transientCount];
-                }
-            }
-        }
-
-        float sunElev = SkyAtmosphereModel.Current.SunElevationDegrees;
-        float nightBoost = CombatLightingModel.ComputeNightTracerBoost(sunElev);
-        if (System.MathF.Abs(nightBoost - _lastNightBoost) > 1e-4f)
-        {
-            _lastNightBoost = nightBoost;
-            _spitfireTracersMat?.SetShaderParameter(NightBoostParam, nightBoost);
-            _tracersMat?.SetShaderParameter(NightBoostParam, nightBoost);
-            _calibratedTracersMat?.SetShaderParameter(NightBoostParam, nightBoost);
-        }
-
-        float thicknessBoost = 1.0f + (nightBoost - 1.0f) * 0.35f;
-
-        int count = 0;
-        int spitfireCount = 0;
-        int calibratedCount = 0;
-        int smokeCount = 0;
-
-        // Fixed-gun rounds: belt-configured ammunition uses pyrotechnic TracerVisualModel
-        // (ignition delay, velocity-proportional shutter streak, spectral glow/Glimmspur, and
-        // trailing smoke ribbon). Non-belt guns keep FleetCombatFxModel classification with
-        // daylight presentation thickness and smoke ribbons.
-        for (int s = 0; s < _sims.Count; s++)
-        {
-            AircraftSimulator sim = _sims[s];
-            bool showcaseFx = _spitfireTracers is not null
-                && AircraftVisual.UsesShowcaseCombatFx(sim.Definition.Id);
-            double renderOffset = RenderTimeOffsetSeconds;
-            for (int p = 0; p < sim.Weapons.Projectiles.Count; p++)
-            {
-                Projectile projectile = sim.Weapons.Projectiles[p];
-                Vec3 projectilePosition = projectile.Position;
-                double projectileAge = projectile.Age;
-                if (renderOffset != 0.0)
-                {
-                    projectileAge += renderOffset;
-                    if (projectileAge < 0.0)
-                    {
-                        continue;
-                    }
-
-                    projectilePosition += projectile.Velocity * renderOffset;
-                }
-
-                if (sim.Weapons.SlotHasBelt(projectile.SlotIndex))
-                {
-                    if (projectile.TracerColor == TracerColorKind.None)
-                    {
-                        continue;
-                    }
-
-                    TracerVisualSample sample = TracerVisualModel.Evaluate(
-                        projectile.TracerColor,
-                        projectileAge,
-                        projectile.TracerIgnitionDelaySeconds,
-                        projectile.TracerBurnSeconds,
-                        projectile.Velocity.Length,
-                        nightBoost,
-                        projectile.CaliberMm);
-                    if (!sample.Visible)
-                    {
-                        continue;
-                    }
-
-                    Vector3 cHead = CombatPosition(projectilePosition);
-                    double speedMs = System.Math.Max(1.0, projectile.Velocity.Length);
-                    double distTraveled = speedMs * projectileAge;
-                    float visLen = (float)System.Math.Min(distTraveled, sample.TailLengthMeters);
-                    if (visLen < 0.10f)
-                    {
-                        continue;
-                    }
-
-                    Vector3 dirNorm = CombatPosition(projectilePosition - projectile.Velocity * (visLen / speedMs));
-                    if (_calibratedTracers is not null)
-                    {
-                        AddCalibratedTracer(
-                            cHead,
-                            dirNorm,
-                            sample.ThicknessMeters * thicknessBoost,
-                            new Color(sample.R, sample.G, sample.B, sample.Intensity),
-                            (projectile.RoundIndex * 0.37f) % 1.0f,
-                            (float)projectileAge,
-                            ref calibratedCount);
-                    }
-                    else
-                    {
-                        AddTracer(cHead, dirNorm, ref count, (projectile.RoundIndex * 0.37f) % 1.0f, (float)projectileAge, sample.Intensity, thicknessBoost);
-                    }
-
-                    if (_tracerSmoke is not null && sample.SmokeOpacity > 0.04f && projectileAge > 0.035)
-                    {
-                        Vector3 smokeTail = CombatPosition(projectilePosition - projectile.Velocity * System.Math.Min(projectileAge, 0.18));
-                        AddTracerSmoke(
-                            dirNorm,
-                            smokeTail,
-                            sample.ThicknessMeters * 2.2f,
-                            (projectile.RoundIndex * 0.53f) % 1.0f,
-                            sample.SmokeOpacity,
-                            ref smokeCount);
-                    }
-                    continue;
-                }
-
-                if (showcaseFx)
-                {
-                    double projMassKg = projectile.SlotIndex >= 0 && projectile.SlotIndex < sim.Weapons.SlotCount
-                        ? sim.Weapons.SlotDefinition(projectile.SlotIndex).ProjectileMassKg
-                        : 0.046;
-                    var style = FleetCombatFxModel.ClassifyTracer(
-                        sim.Definition.Id, projectile.SlotIndex, projectile.RoundIndex, projMassKg);
-                    if (style.Kind == SpitfireCombatFxModel.TracerKind.None)
-                    {
-                        continue;
-                    }
-
-                    Vector3 head = CombatPosition(projectilePosition);
-                    // Never extend a brand-new tracer streak backward behind the gun muzzle.
-                    double tailSec = System.Math.Min(projectileAge, style.TailSeconds * 1.45);
-                    if (tailSec < 0.002)
-                    {
-                        continue;
-                    }
-                    Vector3 tail = CombatPosition(
-                        projectilePosition - projectile.Velocity * tailSec);
-                    float visThickness = style.ThicknessM * 2.4f * thicknessBoost;
-                    AddSpitfireTracer(
-                        head,
-                        tail,
-                        visThickness,
-                        style.Kind == SpitfireCombatFxModel.TracerKind.BrowningMg ? 1.0f : 0.0f,
-                        (float)projectileAge,
-                        ref spitfireCount);
-                    if (_tracerSmoke is not null && projectileAge > 0.035 && projectileAge < 2.2)
-                    {
-                        Vector3 smokeTail = CombatPosition(projectilePosition - projectile.Velocity * System.Math.Min(projectileAge, 0.18));
-                        AddTracerSmoke(
-                            tail,
-                            smokeTail,
-                            visThickness * 1.9f,
-                            (projectile.RoundIndex * 0.53f) % 1.0f,
-                            0.36f,
-                            ref smokeCount);
-                    }
-                    continue;
-                }
-
-                Vector3 gHead = CombatPosition(projectilePosition);
-                double gTailSec = System.Math.Min(projectileAge, 0.02);
-                if (gTailSec < 0.002)
-                {
-                    continue;
-                }
-                Vector3 gTail = CombatPosition(
-                    projectilePosition - projectile.Velocity * gTailSec);
-                float phase = (projectile.RoundIndex * 0.37f) % 1.0f;
-                AddTracer(gHead, gTail, ref count, phase, (float)projectileAge, 1.0f, thicknessBoost);
-            }
-        }
-
-        // Defensive-gun rounds (spec 0011 S2b): every Nth round is drawn as a tracer, per
-        // the period belt practice (USAAF .50 1 in 5, RAF .303 1 in 4-5). Routed through
-        // the tapered incandescent spitfire_tracer.gdshader MultiMesh (fallback to _tracers).
-        // The projectile pool is authoritative and walked in O(capacity) with zero allocations.
-        for (int g = 0; g < _gunners.Count; g++)
-        {
-            GunnerSystem gunner = _gunners[g];
-            int capacity = gunner.ProjectileCapacity;
-            for (int slot = 0; slot < capacity; slot++)
-            {
-                if (!gunner.TryGetProjectile(slot, out int id, out Vec3 position, out Vec3 velocity))
-                {
-                    continue;
-                }
-
-                if (id % TracerEveryNth != 0)
-                {
-                    continue;
-                }
-
-                if (RenderTimeOffsetSeconds != 0.0)
-                {
-                    position += velocity * RenderTimeOffsetSeconds;
-                }
-
-                Vector3 head = CombatPosition(position);
-                Vector3 tail = CombatPosition(position - velocity * 0.028);
-                float phase = ((id / TracerEveryNth) * 0.37f) % 1.0f;
-                if (_spitfireTracers is not null)
-                {
-                    AddSpitfireTracer(
-                        head,
-                        tail,
-                        0.32f * thicknessBoost,
-                        isMg: 0.35f,
-                        age: 0.0f,
-                        ref spitfireCount,
-                        phase: phase,
-                        opacity: 1.0f);
-                }
-                else
-                {
-                    AddTracer(head, tail, ref count, phase, 0.0f, 1.0f, thicknessBoost);
-                }
-            }
-        }
-
-        // Remote gunner fire (spec 0011 S2b goal 4): the server owns the AI and broadcasts
-        // each shot; the client draws the tapered incandescent streak from the pooled event.
-        for (int t = 0; t < _transientCount; t++)
-        {
-            float fade = Mathf.Clamp((float)(_transients[t].Timer / 0.12), 0.0f, 1.0f);
-            float phase = _transients[t].Phase;
-            if (_spitfireTracers is not null)
-            {
-                AddSpitfireTracer(
-                    _transients[t].Head,
-                    _transients[t].Tail,
-                    0.32f * thicknessBoost,
-                    isMg: 0.35f,
-                    age: 0.0f,
-                    ref spitfireCount,
-                    phase: phase,
-                    opacity: fade);
-            }
-            else
-            {
-                AddTracer(_transients[t].Head, _transients[t].Tail, ref count, phase, 0.0f, fade, thicknessBoost);
-            }
-        }
-
-        if (Globe is { } globe && _netStores is { } stores)
-        {
-            _netAge += delta;
-            int activeStores = 0;
-            if (_netAge < 0.25)
-            {
-                foreach (NetGlobeEntity entity in _netEntities)
-                {
-                    Vec3 position = entity.Position + entity.Velocity * System.Math.Min(_netAge, 1 / 30.0);
-                    Vector3 head = globe.EcefPosition(position);
-                    if (entity.Kind == NetGlobeEntityKind.Round)
-                    {
-                        float phase = (count * 0.37f) % 1.0f;
-                        AddTracer(head, globe.EcefPosition(position - entity.Velocity * 0.02), ref count, phase, (float)_netAge, 1.0f);
-                    }
-                    else if (entity.Kind == NetGlobeEntityKind.Store && entity.Owner != _netLocalPlayer)
-                    {
-                        Vector3 y = globe.EcefVector(entity.Velocity).Normalized();
-                        if (y == Vector3.Zero) y = Vector3.Down;
-                        Vector3 x = y.Cross(Mathf.Abs(y.Y) > 0.9f ? Vector3.Right : Vector3.Up).Normalized();
-                        stores.SetInstanceTransform(activeStores++,
-                            new Transform3D(new Basis(x, y, x.Cross(y)), head));
-                    }
-                }
-            }
-            stores.VisibleInstanceCount = activeStores;
-        }
-        _tracers.VisibleInstanceCount = count;
-        _tracersNode.Visible = count > 0;
-        if (_spitfireTracers is not null && _spitfireTracersNode is not null)
-        {
-            _spitfireTracers.VisibleInstanceCount = spitfireCount;
-            _spitfireTracersNode.Visible = spitfireCount > 0;
-        }
-        if (_calibratedTracers is not null && _calibratedTracersNode is not null)
-        {
-            _calibratedTracers.VisibleInstanceCount = calibratedCount;
-            _calibratedTracersNode.Visible = calibratedCount > 0;
-        }
-        if (_tracerSmoke is not null && _tracerSmokeNode is not null)
-        {
-            _tracerSmoke.VisibleInstanceCount = smokeCount;
-            _tracerSmokeNode.Visible = smokeCount > 0;
-        }
-        _tracerCount = count + spitfireCount + calibratedCount;
-    }
+    // Unified calibrated tracer & smoke pipeline lives in CombatVisual.Tracers.cs.
 
     private static ArrayMesh BuildBaseAnchoredQuadMesh()
     {
@@ -1395,83 +1058,6 @@ public sealed partial class CombatVisual : Node3D
             Vector3.Right);
 
         return st.Commit();
-    }
-
-    private void AddSpitfireTracer(
-        Vector3 head, Vector3 tail, float thickness, float isMg, float age, ref int count,
-        float phase = 0.0f, float opacity = 1.0f)
-    {
-        if (_spitfireTracers is null || count >= _spitfireTracers.InstanceCount)
-        {
-            return;
-        }
-
-        Vector3 d = tail - head;
-        float len = d.Length();
-        if (len < 0.05f)
-        {
-            return;
-        }
-
-        Vector3 z = d / len;
-        Vector3 helper = Mathf.Abs(z.Y) < 0.9f ? Vector3.Up : Vector3.Right;
-        Vector3 x = z.Cross(helper).Normalized();
-        Vector3 y = z.Cross(x);
-        var basis = new Basis(x * thickness, y * thickness, z * len);
-        _spitfireTracers.SetInstanceTransform(count, new Transform3D(basis, (head + tail) * 0.5f));
-        _spitfireTracers.SetInstanceCustomData(count, new Color(isMg, age, phase, opacity));
-        count++;
-    }
-
-    private void AddCalibratedTracer(
-        Vector3 head, Vector3 tail, float thickness, Color colorAndIntensity, float phase, float age, ref int count)
-    {
-        if (_calibratedTracers is null || count >= MaxTracers)
-        {
-            return;
-        }
-
-        Vector3 d = tail - head;
-        float len = d.Length();
-        if (len < 0.05f)
-        {
-            return;
-        }
-
-        Vector3 z = d / len;
-        Vector3 helper = Mathf.Abs(z.Y) < 0.9f ? Vector3.Up : Vector3.Right;
-        Vector3 x = z.Cross(helper).Normalized();
-        Vector3 y = z.Cross(x);
-        var basis = new Basis(x * thickness, y * thickness, z * len);
-        _calibratedTracers.SetInstanceTransform(count, new Transform3D(basis, (head + tail) * 0.5f));
-        _calibratedTracers.SetInstanceColor(count, colorAndIntensity);
-        _calibratedTracers.SetInstanceCustomData(count, new Color(0.0f, age, phase, 1.0f));
-        count++;
-    }
-
-    private void AddTracerSmoke(
-        Vector3 head, Vector3 tail, float thickness, float phase, float opacity, ref int count)
-    {
-        if (_tracerSmoke is null || count >= MaxTracers)
-        {
-            return;
-        }
-
-        Vector3 d = tail - head;
-        float len = d.Length();
-        if (len < 0.25f)
-        {
-            return;
-        }
-
-        Vector3 z = d / len;
-        Vector3 helper = Mathf.Abs(z.Y) < 0.9f ? Vector3.Up : Vector3.Right;
-        Vector3 x = z.Cross(helper).Normalized();
-        Vector3 y = z.Cross(x);
-        var basis = new Basis(x * thickness, y * thickness, z * len);
-        _tracerSmoke.SetInstanceTransform(count, new Transform3D(basis, (head + tail) * 0.5f));
-        _tracerSmoke.SetInstanceCustomData(count, new Color(0.0f, 0.0f, phase, opacity));
-        count++;
     }
 
     /// <summary>

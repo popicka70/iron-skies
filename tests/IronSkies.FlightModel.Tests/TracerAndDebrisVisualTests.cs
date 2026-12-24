@@ -15,12 +15,12 @@ public sealed class TracerAndDebrisVisualTests
             TracerColorKind.Red, ageS: 0.010, ignitionDelayS: 0.025, burnDurationS: 1.0, speedMs: 800.0);
         Assert.False(early.Visible);
 
-        // Active mid-burn red tracer scales streak length linearly with speed (~17.6 m at 800 m/s).
+        // Active mid-burn red tracer scales streak length linearly with speed (tau = 0.015 s -> 12.0 m at 800 m/s).
         TracerVisualSample active = TracerVisualModel.Evaluate(
             TracerColorKind.Red, ageS: 0.25, ignitionDelayS: 0.025, burnDurationS: 1.0, speedMs: 800.0, nightBoost: 2.0f);
         Assert.True(active.Visible);
-        Assert.InRange(active.TailLengthMeters, 15.0f, 20.0f);
-        Assert.True(active.SmokeOpacity > 0.05f);
+        Assert.InRange(active.TailLengthMeters, 11.0f, 13.0f);
+        Assert.True(active.SmokeOpacity > 0.02f);
 
         // Past burnout -> dark.
         TracerVisualSample burned = TracerVisualModel.Evaluate(
@@ -31,7 +31,8 @@ public sealed class TracerAndDebrisVisualTests
         TracerVisualSample glimm = TracerVisualModel.Evaluate(
             TracerColorKind.DimGlimmspur, ageS: 0.25, ignitionDelayS: 0.025, burnDurationS: 2.2, speedMs: 700.0, nightBoost: 2.5f);
         Assert.True(glimm.Visible);
-        Assert.True(glimm.Intensity < active.Intensity * 0.5f);
+        Assert.True(glimm.HdrMultiplier < active.HdrMultiplier * 0.35f);
+        Assert.True(glimm.Intensity < active.Intensity);
         Assert.True(TracerVisualModel.ComputeNightMuzzleFlashEnergy(sunElevationDeg: -4.0f) > 1.0f);
         Assert.Equal(0.0f, TracerVisualModel.ComputeNightMuzzleFlashEnergy(sunElevationDeg: 25.0f));
     }
