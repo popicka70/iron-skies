@@ -1,7 +1,7 @@
 # 0087 — Weather effects on flight and combat
 
-**Status:** proposed
-**Updated:** 2026-12-23
+**Status:** partly implemented (steps 1–4, 7, 10, 11)
+**Updated:** 2026-12-24
 **Area:** flight-model, AI, combat, net, UI
 
 > **Related:** [ADR-0041](../adr/0041-living-weather-and-cloud-light.md) step W6,
@@ -15,7 +15,7 @@
 Cloud is something a pilot plans with: cover from fighters and flak, rough air under a cumulus, danger
 in a thunderstorm and ice above the freezing level. Player, AI and flak follow the same rules.
 
-## Current state
+## State before this spec
 
 - `DrydenTurbulence` uses one strength value from height above ground. It ignores cloud.
 - Vertical air motion does not exist. There is no icing in the code.
@@ -51,21 +51,32 @@ in a thunderstorm and ice above the freezing level. Player, AI and flak follow t
 
 ## Plan
 
-1. [ ] Research note `docs/research/weather-flight-effects.md`: vertical speeds, turbulence and icing
-   numbers with sources and limits.
-2. [ ] Local turbulence from the cloud field; validation of strength per type.
-3. [ ] Vertical air for cumulus, storm cells and waves; glide and climb tests.
-4. [ ] Icing state per aircraft: growth, loss and aerodynamic effect, first on Spitfire Mk IX and
-   B-17G.
-5. [ ] De-icing data for the whole fleet with sources; cockpit controls and AI use of them.
+1. [x] Research note [`weather-flight-effects.md`](../research/weather-flight-effects.md): vertical
+   speeds, icing and runway numbers with sources and limits.
+2. [x] Local turbulence from the cloud field.
+3. [x] Vertical air for cumulus, storm cells and waves.
+4. [x] Icing state per aircraft: growth, loss and aerodynamic effect; B-17G with boots, Spitfire Mk IX without.
+5. [ ] De-icing data for the whole fleet with sources; cockpit controls and AI use of them. Today only the
+   B-17G has protection, and it always works.
 6. [ ] Frozen airspeed probe, windscreen ice (visual part with spec 0086), carburettor ice.
-7. [ ] AI sight including wingmen, search after losing sight, and flak from the shared field; server and single-player
-   the same.
+7. [x] AI sight from the shared field for everyone. Wingmen now take the nearest enemy in sight, follow a
+   lost one on its last course for 20 s and then return to the formation.
 8. [ ] Bomber and fighter AI avoid storm cells and use cloud cover when damaged; formations open up in
    cloud.
 9. [ ] Learned pilots: measure behaviour with cloud first; retrain only if they fail.
-10. [ ] Runway friction by surface water, snow and ice.
-11. [ ] Replay version 7, session save, server options and launcher realism page.
+10. [x] Runway friction by rain, snow and freezing rain.
+11. [x] Replay version 8, weather message version 5, `--no-icing`, switch in the settings, warning on the HUD.
+
+## How it works
+
+- `CloudFieldModel.LocalAirAt` gives vertical wind, roughness and liquid water at a point.
+  `AircraftWeather` (game) adds them to every aircraft in every step through `ApplyWeatherToSim`; server,
+  client and solo game share this one path.
+- The server decides (`WeatherEffects`) and sends its choice with the weather. A client uses the choice of
+  the server, not its own setting. Without cloud and rain nothing is asked, so `calm` stays bit-identical.
+- `IcingModel` holds three thicknesses: clear ice, rime and ice on the propeller. Stall angle, lift, drag and
+  thrust follow from them. Skin heating by speed counts.
+- A replay without recorded effects flies without them.
 
 ## Acceptance and verification
 
@@ -83,10 +94,29 @@ in a thunderstorm and ice above the freezing level. Player, AI and flak follow t
 - Vertical air changes AI energy fights. Compare win rates before and after on 200 seeded duels.
 - Better cover in cloud lowers flak and AI hits. Tune by detection rules, not by hidden bonuses.
 
+## Results
+
+| Check | Result |
+| --- | --- |
+| Cost of all weather effects per aircraft and step | 0.4–3.0 µs, no allocation (budget 5 µs) |
+| 24 situations at 1,500 m | up to 19.7 m/s up and 11.8 m/s down, in severe storms only; fair cumulus ±2 m/s |
+| Ordinary cumulus at cruise speed, 33 aircraft types | none breaks up, −0.32 to 2.50 g |
+| Icing against three NASA flights | drag +60 / +39 / +18 %, measured +62 / +45 / +15 % |
+| Spitfire Mk IX in cloud at −8 °C | 117 to 108 m/s in 10 minutes, back to 117 in warm air |
+| Stop from 40 m/s, Me 262 | dry 318, wet 376, snow 372, ice 1,170 m |
+
 ## Remaining work
 
-Everything; not started.
+- Steps 5, 6, 8 and 9 above.
+- Win rates of 200 seeded duels before and after vertical air are not compared.
+- The weight of ice is left out (1–2 % of the aircraft). Updraughts below a blue sky do not exist.
+- A client sees the server's icing choice when it joins, not in the server list.
+- The predicted aircraft of a client grows its ice itself; the snapshot does not carry it.
+- A flat replay does not store the state of the engine. It ends about 1 m from the recording after 8 s;
+  a globe replay is exact.
+- The session file stores no aircraft, so there is no ice to save.
 
 ## Changelog
 
+- 2026-12-24 — Vertical air, turbulence, icing, runway grip, wingmen, replay 8 and weather message 5.
 - 2026-12-23 — Proposed.

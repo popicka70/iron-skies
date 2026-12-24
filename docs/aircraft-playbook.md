@@ -416,7 +416,8 @@ single). Keep the loader keys identical to the shipped types. Typical fields:
 mass, wing area/span/mean chord, `cl0`/`clAlphaPerRad`/…/`cnR`, inertia,
 `maxStaticThrustN`, `fuelBurnKgPerSecondAtFullThrottle`,
 `propellerEfficiency`, RPM/manifold/thermal limits, gear legs, weapons, trim
-authorities, travel times, `structuralHealth`.
+authorities, travel times, `structuralHealth`. With de-icing equipment and a source for it:
+`"iceProtection": { "wingBoots": true, "propellerFluid": true }` (spec 0087).
 
 Model-frame mapping for weapons/gear:
 

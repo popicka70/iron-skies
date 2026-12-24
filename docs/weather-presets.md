@@ -192,6 +192,7 @@ fronts travel over the map.
   | `--weather-situation <id>` | Situation, or `typical`. |
   | `--weather-seed <number>` | Seed; without it every start is different. |
   | `--weather-constant` | Keep the weather of the start. |
+  | `--no-icing` | No ice on aircraft, solo or on this server. |
   | `--weather situation:<id>:seed=<n>[:month=<1-12>][:constant]` | All in one text, as in the log and in missions. |
   | `--weather-elapsed <seconds>` | For pictures: the weather as it is after this time, frozen. |
 
