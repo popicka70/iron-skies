@@ -32,7 +32,7 @@ public sealed partial class SpitfireCombatFx : Node3D
     // ResourceLoader.Load<Shader> already caches shaders internally inside Godot.
 
     // Fixed-capacity pools (pre-allocated once in Build; zero per-frame heap allocations).
-    private const int MaxMuzzleNodes = 8; // Supports up to 8-gun aircraft (P-47D, Mosquito FB VI) + Spitfire 6-port C-wing
+    // Fixed-gun muzzle pool & update live in SpitfireCombatFx.Muzzles.cs (MaxMuzzleNodes = 16).
     private const int MaxEngines = 4;
     private const int MaxCases = 180;
     private const int MaxPlumes = 96; // Near-source cordite wisps & engine cowling fire
@@ -116,19 +116,6 @@ public sealed partial class SpitfireCombatFx : Node3D
     private readonly Vector3[] _contrailOrigins = new Vector3[MaxEngines];
     private readonly float[] _propVapourPhases = new float[MaxEngines];
 
-    // Muzzle flash local state (attached to aircraft).
-    private bool _hasForwardWeapons = true;
-    private int _muzzleNodeCount = 6;
-    private readonly Vector3[] _muzzlePositions = new Vector3[MaxMuzzleNodes];
-    private readonly Vector3[] _chutePositions = new Vector3[MaxMuzzleNodes];
-    private readonly bool[] _muzzleIsCannon = new bool[MaxMuzzleNodes];
-    private readonly bool[] _muzzleIsHeavyCannon = new bool[MaxMuzzleNodes];
-    private readonly float[] _muzzleCalibreMm = new float[MaxMuzzleNodes];
-    private readonly float[] _muzzleTimer = new float[MaxMuzzleNodes];
-    private readonly float[] _muzzleDuration = new float[MaxMuzzleNodes];
-    private readonly float[] _muzzlePhase = new float[MaxMuzzleNodes];
-    private readonly int[] _lastSlotFired = new int[MaxMuzzleNodes];
-    private bool _weaponTrackingInit;
     private int _lastHitTotal;
 
     // Pooled non-shadow-casting dynamic OmniLight3D for muzzle flash & aircraft fire illumination.
@@ -148,9 +135,6 @@ public sealed partial class SpitfireCombatFx : Node3D
     private Vector3 _prevRenderOriginPos;
 
     // Pooled MultiMesh visuals (1 draw call each, hidden when 0 visible instances).
-    private MultiMeshInstance3D _muzzleNode = null!;
-    private MultiMesh _muzzleMm = null!;
-
     private MultiMeshInstance3D _casesNode = null!;
     private MultiMesh _casesMm = null!;
     private readonly CaseParticle[] _cases = new CaseParticle[MaxCases];
@@ -232,16 +216,6 @@ public sealed partial class SpitfireCombatFx : Node3D
     public bool CombatLightVisible => _combatLightVisible;
     public float CombatLightEnergy => _combatLightVisible && _combatLight is not null ? _combatLight.LightEnergy : 0.0f;
 
-    private static readonly Vector3[] SpitfireMuzzlePositions =
-    {
-        ToVec3(SpitfireCombatFxModel.CannonMuzzleLeft),
-        ToVec3(SpitfireCombatFxModel.CannonMuzzleRight),
-        ToVec3(SpitfireCombatFxModel.MgInnerPortLeft),
-        ToVec3(SpitfireCombatFxModel.MgOuterPortLeft),
-        ToVec3(SpitfireCombatFxModel.MgInnerPortRight),
-        ToVec3(SpitfireCombatFxModel.MgOuterPortRight),
-    };
-
     private static Vector3 ToVec3(SpitfireCombatFxModel.Vec3F v) => new(v.X, v.Y, v.Z);
     private static SpitfireCombatFxModel.Vec3F ToVec3F(Vector3 v) => new(v.X, v.Y, v.Z);
 
@@ -284,14 +258,6 @@ public sealed partial class SpitfireCombatFx : Node3D
             _engineCowlSmokeOrigin = ToVec3(SpitfireCombatFxModel.EngineCowlSmokeOrigin);
             _engineFirePortOrigin = ToVec3(SpitfireCombatFxModel.EngineFirePortOrigin);
             _engineFireStbdOrigin = ToVec3(SpitfireCombatFxModel.EngineFireStbdOrigin);
-            _muzzleNodeCount = SpitfireMuzzlePositions.Length;
-            for (int i = 0; i < _muzzleNodeCount; i++)
-            {
-                _muzzlePositions[i] = SpitfireMuzzlePositions[i];
-                _muzzleIsCannon[i] = i < 2;
-                _muzzleIsHeavyCannon[i] = false;
-                _muzzleCalibreMm[i] = i < 2 ? 20.0f : 12.7f;
-            }
             _vortexWidthScale = 1.0f;
             _contrailWidthScale = 1.0f;
             _damageWidthScale = 1.0f;
@@ -488,63 +454,16 @@ public sealed partial class SpitfireCombatFx : Node3D
                 ? (float)def.MeanChordM
                 : 2.4f;
             ApplyAnchorsFromBounds(meanChord);
+        }
 
-            // Configure forward pilot-fired weapons dynamically from AircraftDefinition.Weapons.
-            int slotCount = Math.Min(sim.Weapons.SlotCount, MaxMuzzleNodes);
-            _hasForwardWeapons = slotCount > 0;
-            _muzzleNodeCount = slotCount;
-            for (int s = 0; s < slotCount; s++)
-            {
-                WeaponDefinition w = sim.Weapons.SlotDefinition(s);
-                Vec3 m = w.MuzzleOffsetBody;
-                Vector3 muzzleGodot = new((float)m.Y, (float)-m.Z, (float)-m.X);
-                _muzzlePositions[s] = muzzleGodot;
-                _chutePositions[s] = ToVec3(FleetCombatFxModel.ComputeEjectionChuteGodot(ToVec3F(muzzleGodot)));
-                _muzzleIsCannon[s] = double.IsFinite(w.ProjectileMassKg)
-                    && w.ProjectileMassKg >= FleetCombatFxModel.CannonProjectileMassThresholdKg;
-                _muzzleIsHeavyCannon[s] = double.IsFinite(w.ProjectileMassKg)
-                    && w.ProjectileMassKg >= FleetCombatFxModel.HeavyCannonProjectileMassThresholdKg;
-                _muzzleCalibreMm[s] = CombatLightingModel.InferCalibreMm(w.ProjectileMassKg);
-            }
-        }
-        else
-        {
-            _hasForwardWeapons = sim.Weapons.SlotCount > 0;
-        }
+        // Configure forward pilot-fired weapons from canonical AircraftDefinition.Weapons data.
+        InitMuzzlesFromWeapons(sim.Weapons);
         InitDamageAnchors(sim);
     }
 
     // -----------------------------------------------------------------------
     // Pool builders
     // -----------------------------------------------------------------------
-
-    private void BuildMuzzleFlashes()
-    {
-        Shader? shader = ResourceLoader.Load<Shader>("res://assets/shaders/spitfire_muzzle_flash.gdshader");
-        var mat = new ShaderMaterial
-        {
-            Shader = shader,
-            RenderPriority = 3,
-        };
-        _muzzleMm = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseCustomData = true,
-            InstanceCount = MaxMuzzleNodes,
-            VisibleInstanceCount = 0,
-            Mesh = BuildMuzzleFlashUnitMesh(),
-        };
-        _muzzleNode = new MultiMeshInstance3D
-        {
-            Name = "SpitfireMuzzleFlashes",
-            Multimesh = _muzzleMm,
-            MaterialOverride = mat,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            CustomAabb = new Aabb(new Vector3(-12f, -4f, -10f), new Vector3(24f, 8f, 20f)),
-            Visible = false,
-        };
-        AddChild(_muzzleNode);
-    }
 
     private void BuildCombatLight()
     {
@@ -559,35 +478,6 @@ public sealed partial class SpitfireCombatFx : Node3D
             Visible = false,
         };
         AddChild(_combatLight);
-    }
-
-    private static ArrayMesh BuildMuzzleFlashUnitMesh()
-    {
-        var st = new SurfaceTool();
-        st.Begin(Mesh.PrimitiveType.Triangles);
-
-        Color plumeCol = new(0.0f, 0.0f, 0.0f, 1.0f);
-        for (int p = 0; p < 2; p++)
-        {
-            float ang = p == 0 ? 0.35f : 0.35f + Mathf.Pi * 0.5f;
-            Vector3 w = new(Mathf.Cos(ang) * 0.38f, Mathf.Sin(ang) * 0.38f, 0.0f);
-            Vector3 n = new(-Mathf.Sin(ang), Mathf.Cos(ang), 0.0f);
-            EmitQuad(st, -w, w, new Vector3(w.X, w.Y, -1.0f), new Vector3(-w.X, -w.Y, -1.0f), n, plumeCol);
-        }
-
-        Color starCol = new(1.0f, 0.0f, 0.0f, 1.0f);
-        const float sr = 0.44f;
-        const float sz = -0.10f;
-        EmitQuad(
-            st,
-            new Vector3(-sr, -sr, sz),
-            new Vector3(sr, -sr, sz),
-            new Vector3(sr, sr, sz),
-            new Vector3(-sr, sr, sz),
-            Vector3.Forward,
-            starCol);
-
-        return st.Commit();
     }
 
     private void BuildSpentCases()
@@ -967,189 +857,7 @@ public sealed partial class SpitfireCombatFx : Node3D
         }
     }
 
-    // -----------------------------------------------------------------------
-    // 1. Guns: muzzle flashes, spent brass cases & steel links, cordite gun smoke
-    // -----------------------------------------------------------------------
-
-    private void UpdateWeapons(
-        WeaponSystem weapons,
-        Transform3D aircraftXform,
-        Vector3 aircraftVelWorld,
-        float dt)
-    {
-        int slots = Math.Min(weapons.SlotCount, _isSpitfireMk9 ? 4 : MaxMuzzleNodes);
-        if (slots == 0)
-        {
-            return;
-        }
-
-        if (!_weaponTrackingInit)
-        {
-            for (int s = 0; s < slots; s++)
-            {
-                _lastSlotFired[s] = weapons.SlotFiredCount(s);
-            }
-            _weaponTrackingInit = true;
-        }
-
-        Basis airBasis = aircraftXform.Basis;
-
-        for (int s = 0; s < slots; s++)
-        {
-            int firedNow = weapons.SlotFiredCount(s);
-            int deltaShots = firedNow - _lastSlotFired[s];
-            if (deltaShots < 0)
-            {
-                _lastSlotFired[s] = firedNow;
-                continue;
-            }
-            if (deltaShots == 0)
-            {
-                continue;
-            }
-
-            _lastSlotFired[s] = firedNow;
-            int visualIdx;
-            bool isCannon;
-            bool isHeavy;
-            Vector3 chuteLocal;
-            float sideSign;
-
-            if (_isSpitfireMk9)
-            {
-                isCannon = s == 0 || s == 1;
-                isHeavy = false;
-                visualIdx = s switch
-                {
-                    0 => 0,
-                    1 => 1,
-                    2 => (firedNow & 1) == 0 ? 2 : 3,
-                    _ => (firedNow & 1) == 0 ? 4 : 5,
-                };
-                chuteLocal = ToVec3(SpitfireCombatFxModel.GetEjectionChuteGodot(s));
-                sideSign = (s == 0 || s == 2) ? -1.0f : 1.0f;
-            }
-            else
-            {
-                visualIdx = s;
-                isCannon = _muzzleIsCannon[s];
-                isHeavy = _muzzleIsHeavyCannon[s];
-                chuteLocal = _chutePositions[s];
-                sideSign = _muzzlePositions[s].X < 0.0f ? -1.0f : 1.0f;
-            }
-
-            // Trigger muzzle flash on the fired barrel (slightly longer decay for daylight visibility).
-            float dur = isHeavy ? 0.078f : isCannon ? 0.068f : 0.050f;
-            _muzzleTimer[visualIdx] = dur;
-            _muzzleDuration[visualIdx] = dur;
-            _muzzlePhase[visualIdx] = NextFloat();
-
-            // Subtle pale cordite gun-muzzle smoke wisp.
-            Vector3 muzzleWorld = aircraftXform * _muzzlePositions[visualIdx];
-            Vector3 smokeVel = aircraftVelWorld * 0.84f
-                + airBasis * new Vector3((NextFloat() - 0.5f) * 1.2f, (NextFloat() - 0.5f) * 0.8f, 2.5f);
-            SpawnPlume(
-                muzzleWorld,
-                smokeVel,
-                lifetime: isHeavy ? 0.48f : isCannon ? 0.42f : 0.28f,
-                startScale: isHeavy ? 0.36f : isCannon ? 0.28f : 0.16f,
-                endScale: isHeavy ? 1.25f : isCannon ? 0.95f : 0.52f,
-                kind: 2.0f,
-                opacity: isCannon ? 0.65f : 0.40f);
-
-            // Spent brass cartridge cases & disintegrating steel belt links from ejection chutes.
-            Vector3 chuteWorld = aircraftXform * chuteLocal;
-            int spawnCount = Math.Min(deltaShots, 2);
-            for (int c = 0; c < spawnCount; c++)
-            {
-                Vector3 ejectLocal = new(
-                    sideSign * (0.3f + NextFloat() * 0.9f),
-                    -(3.2f + NextFloat() * 2.2f),
-                    1.2f + NextFloat() * 1.8f);
-                Vector3 caseScale = isCannon
-                    ? new Vector3(0.030f, 0.155f, 0.030f)
-                    : new Vector3(0.020f, 0.105f, 0.020f);
-                SpawnCase(
-                    chuteWorld,
-                    aircraftVelWorld * 0.95f + airBasis * ejectLocal,
-                    caseScale,
-                    new Color(0.96f, 0.76f, 0.28f),
-                    lifetime: 1.25f);
-
-                if (isCannon || ((firedNow + c) & 1) == 0)
-                {
-                    Vector3 linkLocal = new(
-                        sideSign * (0.2f + NextFloat() * 1.1f),
-                        -(2.8f + NextFloat() * 1.9f),
-                        2.0f + NextFloat() * 2.2f);
-                    Vector3 linkScale = isCannon
-                        ? new Vector3(0.036f, 0.052f, 0.022f)
-                        : new Vector3(0.024f, 0.036f, 0.016f);
-                    SpawnCase(
-                        chuteWorld,
-                        aircraftVelWorld * 0.92f + airBasis * linkLocal,
-                        linkScale,
-                        new Color(0.22f, 0.23f, 0.26f),
-                        lifetime: 1.05f);
-                }
-            }
-        }
-
-        int activeFlashes = 0;
-        float peakFlash = 0.0f;
-        float peakCalibre = 7.7f;
-        float weightSum = 0.0f;
-        Vector3 centroidAccum = Vector3.Zero;
-        for (int i = 0; i < _muzzleNodeCount; i++)
-        {
-            if (_muzzleTimer[i] <= 0.0f) continue;
-            _muzzleTimer[i] = MathF.Max(0.0f, _muzzleTimer[i] - dt);
-            if (_muzzleTimer[i] <= 0.0f) continue;
-
-            bool isCannon = _muzzleIsCannon[i];
-            bool isHeavy = _muzzleIsHeavyCannon[i];
-            float norm = _muzzleTimer[i] / MathF.Max(0.01f, _muzzleDuration[i]);
-            float intensity = MathF.Pow(norm, 0.45f);
-            float heavyMul = isHeavy ? 1.22f : 1.0f;
-            float len = (isCannon ? (1.15f + 0.42f * norm) : (0.68f + 0.25f * norm)) * heavyMul;
-            float rad = (isCannon ? (0.95f + 0.30f * norm) : (0.56f + 0.18f * norm)) * heavyMul;
-
-            Basis rot = Basis.FromEuler(new Vector3(0.0f, 0.0f, _muzzlePhase[i] * Mathf.Tau));
-            Basis scale = Basis.FromScale(new Vector3(rad, rad, len));
-            _muzzleMm.SetInstanceTransform(activeFlashes, new Transform3D(rot * scale, _muzzlePositions[i]));
-            _muzzleMm.SetInstanceCustomData(activeFlashes, new Color(intensity, isCannon ? 0.0f : 1.0f, _muzzlePhase[i], 1.0f));
-            activeFlashes++;
-
-            float calibreMm = _muzzleCalibreMm[i] > 0.0f
-                ? _muzzleCalibreMm[i]
-                : (isHeavy ? 30.0f : isCannon ? 20.0f : 12.7f);
-            float weight = intensity * (calibreMm * 0.05f);
-            centroidAccum += _muzzlePositions[i] * weight;
-            weightSum += weight;
-            if (intensity > peakFlash) peakFlash = intensity;
-            if (calibreMm > peakCalibre) peakCalibre = calibreMm;
-        }
-
-        if (activeFlashes > 0 && weightSum > 1e-4f)
-        {
-            _lastMuzzleFlashIntensity = MathF.Min(1.0f, peakFlash + 0.08f * (activeFlashes - 1));
-            _lastMuzzlePeakCalibreMm = peakCalibre;
-            Vector3 c = centroidAccum / weightSum;
-            float liftY = MathF.Max(c.Y + 0.55f, 0.52f);
-            _lastMuzzleCentroidLocal = new Vector3(c.X * 0.65f, liftY, c.Z + 0.35f);
-        }
-        else
-        {
-            _lastMuzzleFlashIntensity = 0.0f;
-        }
-
-        ActiveMuzzleFlashes = activeFlashes;
-        if (activeFlashes > 0 || _muzzleNode.Visible)
-        {
-            _muzzleMm.VisibleInstanceCount = activeFlashes;
-            _muzzleNode.Visible = activeFlashes > 0;
-        }
-    }
+    // Fixed-gun muzzle flashes, cordite wisps, and spent cases live in SpitfireCombatFx.Muzzles.cs.
 
     // -----------------------------------------------------------------------
     // 2. Hit sparks & continuous volumetric damage ribbons (glycol, oil) + fire
