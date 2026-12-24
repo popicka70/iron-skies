@@ -710,14 +710,15 @@ def synthesize(cache_dir: str, texture_dir: str) -> None:
     fin_u_range = (-7.95, -6.78)
     fin_v_range = (0.72, 1.38)
 
-    wnr_ys_stbd = [-7.60, -7.505, -7.41, -7.315, -7.22, -7.125]
+    # Centered strictly inside fixed fin chord [-7.626, -6.869] at Z=0.96 with >9 cm margin both ends
+    wnr_ys_stbd = [-7.50, -7.415, -7.33, -7.245, -7.16, -7.075]
     wnr_ys_port = list(reversed(wnr_ys_stbd))
     wnr_s, _ = rasterize_luftwaffe_string(
-        "730301", wnr_ys_stbd, 0.96, 0.125, 0.072, 0.020,
+        "730301", wnr_ys_stbd, 0.96, 0.118, 0.064, 0.018,
         fin_u_range, fin_v_range, ppm=340, mirror_u=False, outline_m=0.0,
     )
     wnr_p, _ = rasterize_luftwaffe_string(
-        "730301", wnr_ys_port, 0.96, 0.125, 0.072, 0.020,
+        "730301", wnr_ys_port, 0.96, 0.118, 0.064, 0.018,
         fin_u_range, fin_v_range, ppm=340, mirror_u=True, outline_m=0.0,
     )
     fin_wnr_black = np.maximum(
