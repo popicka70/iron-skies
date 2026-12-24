@@ -307,7 +307,7 @@ public sealed class WeaponSystem
                 RecordImpact(
                     projectile.Position,
                     projectile.Velocity,
-                    projectile.SlotIndex,
+                    projectile,
                     ProjectileImpactKind.Airburst);
                 RetireProjectile(i, projectile);
                 continue;
@@ -346,14 +346,14 @@ public sealed class WeaponSystem
                 if (projectile.Position.Z <= groundZ)
                 {
                     Vec3 surfacePos = InterpolateGroundImpact(previous, projectile.Position, groundZ);
-                    RecordImpact(surfacePos, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Ground);
+                    RecordImpact(surfacePos, projectile.Velocity, projectile, ProjectileImpactKind.Ground);
                     RetireProjectile(i, projectile);
                     continue;
                 }
             }
             else if (frame.TryGroundContact(projectile.Position, out Vec3 contact))
             {
-                RecordImpact(contact, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Ground);
+                RecordImpact(contact, projectile.Velocity, projectile, ProjectileImpactKind.Ground);
                 RetireProjectile(i, projectile);
                 continue;
             }
@@ -390,7 +390,7 @@ public sealed class WeaponSystem
                         ? 0.0
                         : target.MaxHealth * airframe.DerivedHealthFraction();
                     SyncTargetAggregatesFromAirframe(target, airframe);
-                    RecordImpact(impactWorld, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Target);
+                    RecordImpact(impactWorld, projectile.Velocity, projectile, ProjectileImpactKind.Target);
                     hit = true;
                     break;
                 }
@@ -409,7 +409,7 @@ public sealed class WeaponSystem
                         target.Health = 0.0;
                     }
 
-                    RecordImpact(impact, projectile.Velocity, projectile.SlotIndex, ProjectileImpactKind.Target);
+                    RecordImpact(impact, projectile.Velocity, projectile, ProjectileImpactKind.Target);
                     hit = true;
                     break;
                 }
@@ -638,19 +638,20 @@ public sealed class WeaponSystem
         return best;
     }
 
-    private void RecordImpact(Vec3 position, Vec3 velocity, int slotIndex, ProjectileImpactKind kind)
+    private void RecordImpact(Vec3 position, Vec3 velocity, Projectile projectile, ProjectileImpactKind kind)
     {
-        double caliberMm = 7.7;
-        bool explosive = false;
-        if ((uint)slotIndex < (uint)_slots.Count)
-        {
-            Slot slot = _slots[slotIndex];
-            caliberMm = slot.CaliberMm;
-            explosive = slot.Explosive;
-        }
-
+        bool explosive = projectile.ExplosiveMassKg > 0.0;
+        bool incendiary = projectile.Incendiary || projectile.Kind == AmmunitionKind.Incendiary;
         _impacts[(int)(_impactTotal % MaxImpactEvents)] = new ProjectileImpactEvent(
-            position, velocity, caliberMm, explosive, kind);
+            position,
+            velocity,
+            projectile.CaliberMm,
+            explosive,
+            kind,
+            projectile.Kind,
+            incendiary,
+            projectile.ExplosiveMassKg,
+            projectile.BlastRadiusM);
         _impactTotal++;
         if (_impactCount < MaxImpactEvents)
         {
@@ -835,8 +836,9 @@ public enum ProjectileImpactKind : byte
 }
 
 /// <summary>
-/// Immutable observational record of a projectile impact on terrain or a damageable target.
-/// Stored in a fixed-size ring buffer on <see cref="WeaponSystem"/> for presentation FX only;
+/// Immutable observational record of a projectile impact on terrain, a damageable target,
+/// or a mid-air Zerleger self-destruct. Stored in fixed-size ring buffers on
+/// <see cref="WeaponSystem"/> and <see cref="GunnerSystem"/> for presentation FX only;
 /// never affects projectile flight, hit resolution, or damage.
 /// </summary>
 public readonly record struct ProjectileImpactEvent(
@@ -844,4 +846,8 @@ public readonly record struct ProjectileImpactEvent(
     Vec3 Velocity,
     double CaliberMm,
     bool Explosive,
-    ProjectileImpactKind Kind);
+    ProjectileImpactKind Kind,
+    AmmunitionKind RoundKind = AmmunitionKind.Ball,
+    bool Incendiary = false,
+    double ExplosiveMassKg = 0.0,
+    double BlastRadiusM = 0.0);

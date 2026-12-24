@@ -228,12 +228,17 @@ public sealed partial class GunnerSystem
         Vec3 position, Vec3 velocity, ProjectileSlot slot, ProjectileImpactKind kind)
     {
         bool explosive = slot.ExplosiveMassKg > 0.0;
+        bool incendiary = slot.Incendiary || slot.Kind == AmmunitionKind.Incendiary;
         _impacts[(int)(_impactTotal % MaxImpactEvents)] = new ProjectileImpactEvent(
             position,
             velocity,
             slot.CaliberMm,
             explosive,
-            kind);
+            kind,
+            slot.Kind,
+            incendiary,
+            slot.ExplosiveMassKg,
+            slot.BlastRadiusM);
         _impactTotal++;
         if (_impactCount < MaxImpactEvents)
         {
