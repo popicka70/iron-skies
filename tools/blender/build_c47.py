@@ -539,8 +539,18 @@ def build_fuselage_and_cockpit(exterior, mats):
 
     # Guarantee every fuselage face normal points strictly OUTWARD
     bm.normal_update()
+    y_nose_cap = _y(0.004)
+    y_tail_cap = _y(FUSELAGE_END_S)
     for f in bm.faces:
         c = f.calc_center_median()
+        if abs(f.normal.y) > 0.90 and c.y >= y_nose_cap - 0.01:
+            if f.normal.y < 0.0:
+                f.normal_flip()
+            continue
+        if abs(f.normal.y) > 0.90 and c.y <= y_tail_cap + 0.01:
+            if f.normal.y > 0.0:
+                f.normal_flip()
+            continue
         s_c = max(0.004, min(FUSELAGE_END_S, SPINNER_TIP_Y - c.y))
         _, z_top, z_bot, _ = fuselage_station_at(_y(s_c))
         radial = Vector((c.x, 0.0, c.z - 0.5 * (z_top + z_bot)))
@@ -1152,13 +1162,24 @@ def build_engines(exterior, mats):
 
         # Rolled brushed-aluminum NACA cowling intake lip + deep dark baffle backing plate
         lip_rings = [
-            ellipse_y(x, _y(front - 0.02), NACELLE_Z, r_cowl * 0.85, r_cowl * 0.82, 32),
             ellipse_y(x, _y(front + 0.03), NACELLE_Z, r_cowl * 0.905, r_cowl * 0.87, 32),
-            ellipse_y(x, _y(front + 0.10), NACELLE_Z, r_cowl * 0.74, r_cowl * 0.72, 32),
+            ellipse_y(x, _y(front - 0.02), NACELLE_Z, r_cowl * 0.85, r_cowl * 0.82, 32),
+            ellipse_y(x, _y(front + 0.04), NACELLE_Z, r_cowl * 0.74, r_cowl * 0.72, 32),
             ellipse_y(x, _y(front + 0.22), NACELLE_Z, r_cowl * 0.69, r_cowl * 0.67, 32),
         ]
-        loft(f"CowlLip{suffix}", lip_rings, exterior, mats["metal_hub"],
-             cap_start=False, cap_end=False, split_angle_deg=48.0)
+        cowl_lip = loft(f"CowlLip{suffix}", lip_rings, exterior, mats["metal_hub"],
+                        cap_start=False, cap_end=False, split_angle_deg=48.0)
+        bm_lip = bmesh.new()
+        bm_lip.from_mesh(cowl_lip.data)
+        bm_lip.normal_update()
+        front_y = _y(front + 0.02)
+        front_ny = sum(f.normal.y for f in bm_lip.faces if f.calc_center_median().y > front_y)
+        if front_ny < 0.0:
+            for f in bm_lip.faces:
+                f.normal_flip()
+        bm_lip.normal_update()
+        bm_lip.to_mesh(cowl_lip.data)
+        bm_lip.free()
         cylinder(f"CowlBaffle{suffix}", (x, _y(front + 0.56), NACELLE_Z), r_cowl * 0.68, 0.05,
                  exterior, mats["exhaust_bore"], axis=(0, 1, 0), vertices=24)
 
@@ -1501,44 +1522,76 @@ def build_gear(exterior, mats):
         tyre = contoured_tyre(f"GearWheel{suffix}", (x, wy, axle_z), radius, width,
                               exterior, mats["tyre"], radial_seg=28, diamond_tread=True)
 
-        parent_keep(maybe_join(f"GearStruts{tag}", strut_parts, exterior), node)
-        parent_keep(maybe_join(f"GearChrome{tag}", chrome_parts, exterior), node)
-        parent_keep(maybe_join(f"GearHubs{tag}", hub_parts, exterior), node)
-        parent_keep(maybe_join(f"GearDetail{tag}", dark_parts, exterior), node)
+        for grp_obj in (
+            maybe_join(f"GearStruts{tag}", strut_parts, exterior),
+            maybe_join(f"GearChrome{tag}", chrome_parts, exterior),
+            maybe_join(f"GearHubs{tag}", hub_parts, exterior),
+            maybe_join(f"GearDetail{tag}", dark_parts, exterior),
+        ):
+            bpy.ops.object.select_all(action="DESELECT")
+            grp_obj.select_set(True)
+            bpy.context.view_layer.objects.active = grp_obj
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            parent_keep(grp_obj, node)
         parent_keep(tyre, node)
 
-    # --- Fixed Castoring Tailwheel (Static airframe + GearTail contract empty) ---
-    # Real C-47 tailwheel is fixed (non-retractable) and part of the NASA in-flight
-    # silhouette; keeping static meshes (without "Gear" prefix) + GearTail empty matches
-    # both historical reality and the blueprint silhouette!
+    # --- Fixed Castoring Tailwheel (Populated under GearTail / GearTailWheel) ---
+    # Real C-47 tailwheel is fixed (non-retractable); runtime respects retractable=false
+    # while populating GearTail/GearTailWheel enables WheelContactShadows, WheelGroundFx,
+    # rolling spin, and DamageFracture.
     ty = _y(TAIL_WHEEL_S)  # -9.450 m
     t_top = -0.34
     t_rad = TAIL_WHEEL_RADIUS  # 0.30 m -> bottom EXACT -0.960 m!
     t_wid = 0.17
     t_axle = TAIL_AXLE_Z  # -0.660 m
-    empty("GearTail", (0.0, ty, t_axle), exterior)
+    tail_node = empty("GearTail", (0.0, ty, t_axle), exterior)
 
-    cylinder_between("TailOleoStrut", (0.0, ty + 0.12, t_top), (0.0, ty + 0.04, -0.48),
-                     0.044, exterior, mats["metal_strut"], vertices=12)
-    cylinder("TailOleoCollar", (0.0, ty + 0.04, -0.48), 0.056, 0.045,
-             exterior, mats["metal_hub"], axis=(0, 0, 1), vertices=10)
-    cylinder_between("TailOleoPiston", (0.0, ty + 0.04, -0.48), (0.0, ty + 0.01, -0.56),
-                     0.032, exterior, mats["chrome"], vertices=10)
-    box("TailForkCrown", (0.0, ty + 0.01, -0.56), (0.23, 0.08, 0.044),
-        exterior, mats["metal_strut"])
+    t_strut_parts = [
+        cylinder_between("TailOleoStrut", (0.0, ty + 0.12, t_top), (0.0, ty + 0.04, -0.48),
+                         0.044, exterior, mats["metal_strut"], vertices=12),
+        box("TailForkCrown", (0.0, ty + 0.01, -0.56), (0.23, 0.08, 0.044),
+            exterior, mats["metal_strut"]),
+        cylinder_between("TailDragBrace", (0.0, ty + 0.42, t_top + 0.04),
+                         (0.0, ty + 0.06, -0.44), 0.024, exterior, mats["metal_strut"], vertices=8),
+        cylinder("TailWheelHubCap", (0.0, ty, t_axle), t_rad * 0.22, t_wid * 1.10,
+                 exterior, mats["metal_strut"], axis=(1, 0, 0), vertices=10),
+    ]
     for fx in (-0.11, 0.11):
-        cylinder_between(f"TailForkArm_{fx:+.2f}", (fx, ty + 0.01, -0.56),
-                         (fx, ty, t_axle), 0.020, exterior, mats["metal_strut"], vertices=8)
-    cylinder_between("TailDragBrace", (0.0, ty + 0.42, t_top + 0.04),
-                     (0.0, ty + 0.06, -0.44), 0.024, exterior, mats["metal_strut"], vertices=8)
-    cylinder("TailWheelAxle", (0.0, ty, t_axle), 0.026, 0.25,
-             exterior, mats["metal_hub"], axis=(1, 0, 0), vertices=10)
-    cylinder("TailWheelHub", (0.0, ty, t_axle), t_rad * 0.46, t_wid * 0.96,
-             exterior, mats["metal_hub"], axis=(1, 0, 0), vertices=16)
-    cylinder("TailWheelHubCap", (0.0, ty, t_axle), t_rad * 0.22, t_wid * 1.10,
-             exterior, mats["metal_strut"], axis=(1, 0, 0), vertices=10)
-    contoured_tyre("TailWheelTyre", (0.0, ty, t_axle), t_rad, t_wid,
-                   exterior, mats["tyre"], radial_seg=24, diamond_tread=True)
+        t_strut_parts.append(cylinder_between(
+            f"TailForkArm_{fx:+.2f}", (fx, ty + 0.01, -0.56),
+            (fx, ty, t_axle), 0.020, exterior, mats["metal_strut"], vertices=8,
+        ))
+    t_hub_parts = [
+        cylinder("TailOleoCollar", (0.0, ty + 0.04, -0.48), 0.056, 0.045,
+                 exterior, mats["metal_hub"], axis=(0, 0, 1), vertices=10),
+        cylinder("TailWheelAxle", (0.0, ty, t_axle), 0.026, 0.25,
+                 exterior, mats["metal_hub"], axis=(1, 0, 0), vertices=10),
+        cylinder("TailWheelHub", (0.0, ty, t_axle), t_rad * 0.46, t_wid * 0.96,
+                 exterior, mats["metal_hub"], axis=(1, 0, 0), vertices=16),
+    ]
+    t_chrome = cylinder_between("GearTailChrome", (0.0, ty + 0.04, -0.48), (0.0, ty + 0.01, -0.56),
+                                0.032, exterior, mats["chrome"], vertices=10)
+
+    for grp_obj in (
+        maybe_join("GearTailStruts", t_strut_parts, exterior),
+        maybe_join("GearTailHubs", t_hub_parts, exterior),
+        t_chrome,
+    ):
+        bpy.ops.object.select_all(action="DESELECT")
+        grp_obj.select_set(True)
+        bpy.context.view_layer.objects.active = grp_obj
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        parent_keep(grp_obj, tail_node)
+
+    # Re-pivot GearTailWheel directly at the axle (0, ty, t_axle) so local center is (0, 0, 0)
+    tail_tyre = contoured_tyre("GearTailWheel", (0.0, ty, t_axle), t_rad, t_wid,
+                               exterior, mats["tyre"], radial_seg=24, diamond_tread=True)
+    tail_pivot = Vector((0.0, ty, t_axle))
+    for v in tail_tyre.data.vertices:
+        v.co -= tail_pivot
+    tail_tyre.data.update()
+    tail_tyre.location = tail_pivot
+    parent_keep(tail_tyre, tail_node)
 
 
 # ---------------------------------------------------------------------------
@@ -1865,8 +1918,15 @@ def consolidate(exterior, mats):
         ]
         if len(parts) == 1:
             parts[0].name = group_name
+            joined = parts[0]
         elif len(parts) > 1:
-            join_meshes(group_name, parts, exterior)
+            joined = join_meshes(group_name, parts, exterior)
+        else:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        joined.select_set(True)
+        bpy.context.view_layer.objects.active = joined
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
 def assign_fast_uvs(objects) -> None:
