@@ -63,10 +63,11 @@ internal sealed partial class WeatherVisualController
         }
 
         Vec3 observer = ObserverOnGrid(sim, origin, camera, sample.AltitudeMslM);
+        double groundM = sample.AltitudeMslM - sample.AltitudeAglM;
         _ground.Update(
             preset, sessionSeed, observer, origin.Easting + _renderOrigin.East, origin.Northing + _renderOrigin.North,
-            sample.FreezingLevelMslM, in region, timeSec);
-        return _ground.At(observer, sample.AltitudeMslM - sample.AltitudeAglM, in region);
+            groundM, sample.FreezingLevelMslM, in region, timeSec);
+        return _ground.At(observer, groundM, in region);
     }
 
     /// <summary>The visual parameters with the rain, snow and flashes at the observer.</summary>
@@ -116,6 +117,7 @@ internal sealed partial class WeatherVisualController
             PrecipitationIntensity = falls.Intensity,
             RainIntensity = falls.Intensity * (1.0 - falls.SnowShare),
             SnowIntensity = falls.Intensity * falls.SnowShare,
+            HailIntensity = falls.Hail,
             LightningFlash = _lightning.LightAtObserver,
         };
     }

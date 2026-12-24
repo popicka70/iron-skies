@@ -74,7 +74,9 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_pos = wp;
 	v_cam_dist = length(wp - CAMERA_POSITION_WORLD);
-	if (agl_fade <= 0.005 || v_cam_dist > fade_end + 8.0 || length(world_origin - CAMERA_POSITION_WORLD) > fade_end + 12.0) {
+	// Snow buries the tufts, one after the other.
+	float buried = 1.05 * ground_weather(world_origin, 0.0).z;
+	if (buried > 0.1 + 0.9 * fract(v_phase * 7.31) || agl_fade <= 0.005 || v_cam_dist > fade_end + 8.0 || length(world_origin - CAMERA_POSITION_WORLD) > fade_end + 12.0) {
 		VERTEX = vec3(0.0);
 	}
 }

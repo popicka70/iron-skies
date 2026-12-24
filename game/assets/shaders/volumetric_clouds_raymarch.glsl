@@ -220,7 +220,7 @@ vec3 sunbeams(
     // Under a closed deck there are no beams, and the light of the haze comes from everywhere.
     float strength = u.beam_slope.w * smoothstep(0.02, 0.20, mean);
     float reach = min(transmittance > 0.3 ? scene_m : cloud_m, BEAM_REACH_M);
-    if (strength <= 0.0 || reach < 200.0) {
+    if (strength <= 0.0 || reach < 60.0) {
         return vec3(0.0);
     }
     float lit = 0.0;
@@ -242,8 +242,9 @@ vec3 sunbeams(
     vec4 haze = mix(haze_light(rd, min(cloud_m, BEAM_REACH_M)), haze_light(rd, min(scene_m, BEAM_REACH_M)), transmittance);
     float b = 1.3844 - 1.24 * cos_theta;
     float phase = 0.387267 * (1.0 + cos_theta * cos_theta) / (b * sqrt(b));
-    // Haze in shadow is not black: sky, ground and cloud light it from all sides.
-    vec3 around = 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb) * (haze.a * max(-change, 0.0));
+    // Haze in shadow is not black: sky, ground and cloud light it from all sides. Below a nearly closed
+    // deck the table already holds that light.
+    vec3 around = 0.5 * (u.sky_light_and_night.rgb + u.ground_light_and_outer.rgb) * (haze.a * max(-change, 0.0) * smoothstep(0.05, 0.45, mean));
     return (haze.rgb * (phase * change) + around) * strength;
 }
 

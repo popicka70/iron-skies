@@ -300,6 +300,36 @@ public sealed class WeatherVisualParamsTests
     }
 
     [Fact]
+    public void HailKnocksAndEndsWithTheHail()
+    {
+        WeatherVisualParams rain = default;
+        rain = rain with { RainIntensity = 0.7 };
+        WeatherVisualParams hail = rain with { HailIntensity = 1.0 };
+        (double Peak, double Loud) Hear(WeatherVisualParams weather)
+        {
+            var synth = new WeatherAudioSynth();
+            for (int i = 0; i < 60; i++)
+            {
+                synth.SetState(in weather, cockpitView: true, canopyOpenFraction: 0.0, 0.05, 80.0);
+            }
+
+            double peak = 0.0, sum = 0.0;
+            for (int i = 0; i < 2 * WeatherAudioSynth.Rate; i++)
+            {
+                synth.Next(out float left, out _);
+                peak = System.Math.Max(peak, System.Math.Abs(left));
+                sum += left * left;
+            }
+
+            return (peak, System.Math.Sqrt(sum / (2 * WeatherAudioSynth.Rate)));
+        }
+
+        (double Peak, double Loud) with = Hear(hail), without = Hear(rain);
+        Assert.True(with.Peak > 2.0 * without.Peak && with.Peak < 0.85, $"{with} {without}");
+        Assert.InRange(with.Loud / without.Loud, 1.3, 8.0);
+    }
+
+    [Fact]
     public void WeatherAudioSynth_IsSilentInCalmAndProducesDistinctRainSnowThunder()
     {
         WeatherLibrary library = LoadPresets();

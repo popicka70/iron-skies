@@ -6,7 +6,8 @@ namespace IronSkies.FlightModel.Atmosphere;
 /// <param name="RateMmH">Amount of water in millimetres per hour.</param>
 /// <param name="SnowShare">1 above the melting level, 0 a little below it.</param>
 /// <param name="BaseM">Height above the sea of the cloud that it falls from.</param>
-public readonly record struct Precipitation(double RateMmH, double SnowShare, double BaseM)
+/// <param name="Hail">1 in the hail shaft of a storm, 0 outside.</param>
+public readonly record struct Precipitation(double RateMmH, double SnowShare, double BaseM, double Hail = 0.0)
 {
     /// <summary>Strength from 0 to 1 as in weather files: 0.5 is steady rain of 2 mm per hour.</summary>
     public double Intensity => RateMmH <= 0.01
@@ -35,6 +36,13 @@ public readonly record struct Precipitation(double RateMmH, double SnowShare, do
     private const double DecibelPerNeper = 4.342944819;
 }
 
+/// <summary>What leaves the clouds above a place.</summary>
+/// <param name="RateMmH">Millimetres of water per hour at the cloud base.</param>
+/// <param name="BaseM">Height of that base above the sea.</param>
+/// <param name="Steady">1 below a layer, where rain falls evenly; 0 below heaps and storms.</param>
+/// <param name="Hail">1 in the core of a strong storm, before the stones melt.</param>
+public readonly record struct RainFall(double RateMmH, double BaseM, double Steady, double Hail);
+
 /// <summary>
 /// Rain and snow below the clouds of the shared model (spec 0086), so that a shower stands where the
 /// picture shows its cloud. How much a cloud type rains comes from the catalogue, how strong the weather
@@ -52,13 +60,25 @@ public sealed partial class CloudFieldModel
     /// <summary>Snow melts over this height below the freezing level.</summary>
     public const double MeltingDepthM = 300.0;
 
+    // Estimates: hail falls in the middle of storms with heavy rain, and small stones melt when they fall
+    // through 3 to 4.5 km of warm air.
+    private const double HailFromMmH = 8.0, HailFullMmH = 13.0, HailMeltsFromM = 3_000.0, HailMeltedM = 4_500.0;
+
     private const double RainCloudBaseM = 3_500.0;
     private const double RainTypeMmH = 2.0; // a type that can reach this rate is a rain cloud
 
     /// <summary>Rain at the base of the clouds above a place. False when nothing falls there.</summary>
     public bool TryRain(double eastM, double northM, double timeSec, out double rateMmH, out double baseM)
     {
-        (rateMmH, baseM) = (0.0, 0.0);
+        bool falls = TryRain(eastM, northM, timeSec, out RainFall rain);
+        (rateMmH, baseM) = (rain.RateMmH, rain.BaseM);
+        return falls;
+    }
+
+    /// <summary>The same with the kind of rain.</summary>
+    public bool TryRain(double eastM, double northM, double timeSec, out RainFall rain)
+    {
+        rain = default;
         if (!TryLocate(eastM, northM, timeSec, out Tile tile, out Place at))
         {
             return false;
@@ -75,7 +95,7 @@ public sealed partial class CloudFieldModel
             // A sheet rains nearly everywhere, a heap only when it has grown.
             double inside = s.Inside / s.Reach;
             double rate = s.RainMmH * (s.Reach > 1.0 ? SmoothStep(0.25, 0.65, inside) : SmoothStep(0.0, 0.35, inside));
-            (rateMmH, baseM) = rate > rateMmH ? (rate, s.BaseM) : (rateMmH, baseM);
+            rain = rate > rain.RateMmH ? new RainFall(rate, s.BaseM, s.Reach > 1.0 ? 0.0 : 1.0, 0.0) : rain;
         }
 
         for (int i = 0; i < tile.StormCount; i++)
@@ -83,10 +103,11 @@ public sealed partial class CloudFieldModel
             StormCell cell = At(in tile.Storms[i], at.TimeSec);
             double inside = 1.0 - DistanceSquared(in at, cell.RainEastM, cell.RainNorthM) / (cell.RainRadiusM * cell.RainRadiusM);
             double rate = inside > 0.0 ? cell.RainRateMmH * cell.Strength * SmoothStep(0.0, 0.8, inside) : 0.0;
-            (rateMmH, baseM) = rate > rateMmH ? (rate, cell.BaseM) : (rateMmH, baseM);
+            double hail = SmoothStep(0.55, 0.8, inside) * SmoothStep(HailFromMmH, HailFullMmH, rate);
+            rain = rate > rain.RateMmH ? new RainFall(rate, cell.BaseM, 0.0, hail) : rain;
         }
 
-        return rateMmH > 0.0;
+        return rain.RateMmH > 0.0;
     }
 
     /// <summary>What falls at a point: less further below the cloud, snow above the melting level.</summary>
@@ -94,7 +115,9 @@ public sealed partial class CloudFieldModel
     public Precipitation PrecipitationAt(
         Vec3 gridPoint, double freezingLevelM, double timeSec, double leanEast = 0.0, double leanNorth = 0.0)
     {
-        if (!TryRain(gridPoint.X, gridPoint.Y, timeSec, out double rate, out double baseM)
+        bool above = TryRain(gridPoint.X, gridPoint.Y, timeSec, out RainFall rain);
+        double baseM = rain.BaseM;
+        if (!above
             && (leanEast == 0.0 && leanNorth == 0.0
                 || !TrySurroundingBase(gridPoint, timeSec, out baseM)))
         {
@@ -103,11 +126,12 @@ public sealed partial class CloudFieldModel
 
         double below = baseM - gridPoint.Z;
         if (below > 0.0 && (leanEast != 0.0 || leanNorth != 0.0)
-            && !TryRain(gridPoint.X + leanEast * below, gridPoint.Y + leanNorth * below, timeSec, out rate, out _))
+            && !TryRain(gridPoint.X + leanEast * below, gridPoint.Y + leanNorth * below, timeSec, out rain))
         {
             return default;
         }
 
+        double rate = rain.RateMmH;
         rate = below >= 0.0
             ? rate - EvaporationPerM * below
             : rate * DeterministicMath.Max(0.0, 1.0 + below / RainDepthInCloudM); // it forms in the lower part
@@ -115,7 +139,8 @@ public sealed partial class CloudFieldModel
             ? default
             : new Precipitation(
                 rate,
-                DeterministicMath.Clamp((gridPoint.Z - freezingLevelM + MeltingDepthM) / MeltingDepthM, 0.0, 1.0), baseM);
+                DeterministicMath.Clamp((gridPoint.Z - freezingLevelM + MeltingDepthM) / MeltingDepthM, 0.0, 1.0), baseM,
+                rain.Hail * (1.0 - SmoothStep(HailMeltsFromM, HailMeltedM, freezingLevelM - gridPoint.Z)));
     }
 
     // Height of the lowest cloud that can rain near a place without rain.

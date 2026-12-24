@@ -28,6 +28,7 @@ internal sealed class GroundWeather(Func<WeatherPreset, ulong, CloudFieldModel> 
         public readonly byte[] Texels = new byte[Size * Size * 4];
         public double EastM, NorthM, TimeSec;
         public bool Any;
+        public double White;
     }
 
     private readonly GroundWater[] _water = new GroundWater[Size * Size]; // one worker at a time
@@ -44,14 +45,19 @@ internal sealed class GroundWeather(Func<WeatherPreset, ulong, CloudFieldModel> 
     /// <summary>True while some ground around the camera is wet or freshly white.</summary>
     public static bool Active { get; private set; }
 
+    /// <summary>Share of the land around the observer that is white; it follows slowly.</summary>
+    public static float WhiteShare { get; private set; }
+
+
     /// <summary>
     /// Follows weather, observer (absolute grid metres) and simulation time. <paramref name="region"/> is
     /// used for weather that rains without clouds.
     /// </summary>
     public void Update(
         WeatherPreset preset, ulong seed, Vec3 observer, double renderEastM, double renderNorthM,
-        double freezingLevelM, in WorldSurfaceWeatherState region, double timeSec)
+        double groundM, double freezingLevelM, in WorldSurfaceWeatherState region, double timeSec)
     {
+        bool lost = !_valid;
         if (!ReferenceEquals(preset, _preset) || seed != _seed)
         {
             _work?.Wait();
@@ -79,6 +85,10 @@ internal sealed class GroundWeather(Func<WeatherPreset, ulong, CloudFieldModel> 
         double coldM = clouds || region.SnowCover <= 0.0 ? freezingLevelM - GroundWater.SnowBelowFreezingM : -10_000.0;
         var levels = new Vector4(
             (float)coldM, (float)WorldSurfaceWeatherModel.SnowLineMslM(freezingLevelM), (float)time, 0.0f);
+        double cold = Math.Clamp((groundM - levels.X) / 300.0, 0.0, 1.0);
+        double white = Math.Max(
+            (clouds ? _shown.White : region.SnowCover) * cold, Math.Clamp((groundM - levels.Y + 100.0) / 500.0, 0.0, 0.95));
+        WhiteShare = lost ? (float)white : WhiteShare + (float)((white - WhiteShare) * 0.02);
         if (area != _area)
         {
             _area = area;
@@ -118,6 +128,7 @@ internal sealed class GroundWeather(Func<WeatherPreset, ulong, CloudFieldModel> 
     public void Reset()
     {
         Active = false;
+        WhiteShare = 0.0f;
         _area.X = _levels.X = float.NaN;
         RenderingServer.GlobalShaderParameterSet(ParamArea, Vector4.Zero);
         RenderingServer.GlobalShaderParameterSet(ParamLevels, new Vector4(1e6f, 1e6f, 0.0f, 0.0f));
@@ -179,13 +190,18 @@ internal sealed class GroundWeather(Func<WeatherPreset, ulong, CloudFieldModel> 
         }
 
         _next.Any = false;
+        double snow = 0.0;
         for (int i = 0; i < _water.Length; i++)
         {
             GroundWater water = _water[i];
             Span<byte> texel = _next.Texels.AsSpan(4 * i, 4);
             Write(texel, water.Wetness, water.PuddleFill, water.SnowCover, new Precipitation(water.RainNowMmH, 0.0, 0.0).Intensity);
             _next.Any |= texel[0] > 1 || texel[2] > 1;
+            bool middle = Math.Abs(i % Size - Size / 2) < 8 && Math.Abs(i / Size - Size / 2) < 8;
+            snow += middle ? water.SnowCover / 225.0 : 0.0;
         }
+
+        _next.White = snow;
     }
 
     private void Show()

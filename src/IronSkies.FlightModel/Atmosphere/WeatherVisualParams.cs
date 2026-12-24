@@ -30,7 +30,8 @@ public readonly record struct WeatherVisualParams(
     double WindDirectionDeg,
     Vec3 WindVelocityEnu,
     double FreezingLevelMslM,
-    double TemperatureK)
+    double TemperatureK,
+    double HailIntensity = 0.0)
 {
     public const double LightningWindowSeconds = 4.5;
 

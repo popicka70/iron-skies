@@ -22,7 +22,7 @@ internal struct VolumetricCloudFrameState
     public double SimTimeSec;
     public CloudDrift Drift;
     public float HighAltitudeM;
-    public double SnowBias;
+    public double WhiteGround;
     public double OuterRangeMeters;
     public LinearRgb SunAtClouds;
 
@@ -278,10 +278,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
             preset, sessionSeed, terrainOrigin.Easting + camAbsEast, terrainOrigin.Northing + camAbsNorth, simTimeSec);
         lock (_stateLock)
         {
-            double snowBias = sample.SnowIntensity > sample.RainIntensity
-                ? DeterministicMath.Clamp(sample.SnowIntensity, 0.0, 1.0)
-                : 0.0;
-
+    
             RainLean = new Vector2(_maps.RainLean.East, _maps.RainLean.North);
             _pendingState = new VolumetricCloudFrameState
             {
@@ -293,7 +290,7 @@ public sealed partial class VolumetricCloudsCompositorEffect : CompositorEffect
                 SimTimeSec = simTimeSec,
                 Drift = _maps.Drift,
                 HighAltitudeM = _maps.HighAltitudeM,
-                SnowBias = snowBias,
+                WhiteGround = GroundWeather.WhiteShare,
                 SunBelowClouds = CloudSunlight.MeanShare,
                 MeltingLevelM = (float)sample.FreezingLevelMslM,
                 FlashA = Flash(lightning.First, lightning.FirstLight),

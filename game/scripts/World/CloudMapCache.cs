@@ -44,7 +44,8 @@ internal readonly record struct CloudMapSlice(
 /// direction in radians without a jump at north.</description></item>
 /// <item><description>RegionalMatter: greatest extinction (1/m) of the low and middle deck, optical depth
 /// of the high deck, cell size of the low deck in metres.</description></item>
-/// <item><description>Rain (<see cref="RainSize"/>²): mm per hour at the cloud base, height of that base.</description></item>
+/// <item><description>Rain (<see cref="RainSize"/>²): mm per hour at the cloud base, height of that base, the part of the
+/// rate that falls evenly from a layer.</description></item>
 /// </list>
 /// Free of engine types. The caller must hold one lock for all members except the fill itself.
 /// </summary>
@@ -300,7 +301,8 @@ internal sealed class CloudMap
             for (int x = 0; x < RainSize; x++)
             {
                 bool wet = _field.TryRain(
-                    west + (x + 0.5) * texel, south + (y + 0.5) * texel, slice.TimeSec, out double rate, out double baseM);
+                    west + (x + 0.5) * texel, south + (y + 0.5) * texel, slice.TimeSec, out RainFall rain);
+                (double rate, double baseM) = (rain.RateMmH, rain.BaseM);
                 if (!wet)
                 {
                     // The height counts also beside the rain, because the graphics card mixes texels.
@@ -309,7 +311,7 @@ internal sealed class CloudMap
                 }
 
                 int o = (y * RainSize + x) * 4;
-                (texels[o], texels[o + 1]) = ((Half)rate, (Half)baseM);
+                (texels[o], texels[o + 1], texels[o + 2]) = ((Half)rate, (Half)baseM, (Half)(rate * rain.Steady));
                 top = rate > 0.02 ? Math.Max(top, baseM) : top;
             }
         }

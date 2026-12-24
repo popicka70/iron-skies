@@ -6,7 +6,7 @@ namespace IronSkies.Game.World;
 
 /// <summary>
 /// Camera-local single-draw-call precipitation volume (<c>precipitation.gdshader</c>)
-/// rendering slanted wind-driven rain streaks, swirling snowflakes, and lightning
+/// rendering slanted wind-driven rain streaks, swirling snowflakes, sleet, hail and lightning
 /// illumination around the camera/cockpit. Stays hidden (<c>Visible = false</c>,
 /// zero GPU cost) whenever <see cref="WeatherVisualParams.PrecipitationIntensity"/> is
 /// zero (including <c>calm</c> baseline).
@@ -28,13 +28,19 @@ public sealed partial class PrecipitationController : Node3D
     public static PrecipitationSnapshot Current { get; private set; }
 
     private const int ParticleCount = 2_000;
-    private static readonly Vector3 BoxSize = new(40.0f, 25.0f, 40.0f);
+    private static readonly Vector3 BoxSize = new(24.0f, 16.0f, 24.0f);
 
     private static readonly StringName ParamBoxSize = new("box_size");
     private static readonly StringName ParamPrecipScroll = new("precip_scroll");
     private static readonly StringName ParamApparentVel = new("apparent_vel");
     private static readonly StringName ParamRainIntensity = new("rain_intensity");
     private static readonly StringName ParamSnowIntensity = new("snow_intensity");
+    private static readonly StringName ParamHailIntensity = new("hail_intensity");
+    private static readonly StringName ParamMelt = new("melt");
+    private static readonly StringName ParamSnowScroll = new("snow_scroll");
+    private static readonly StringName ParamHailScroll = new("hail_scroll");
+    private static readonly StringName ParamSnowVel = new("snow_vel");
+    private static readonly StringName ParamHailVel = new("hail_vel");
     private static readonly StringName ParamTimeSec = new("time_sec");
     private static readonly StringName ParamNearFadeStart = new("near_fade_start");
     private static readonly StringName ParamNearFadeEnd = new("near_fade_end");
@@ -44,7 +50,7 @@ public sealed partial class PrecipitationController : Node3D
 
     private MultiMeshInstance3D? _meshInstance;
     private ShaderMaterial? _material;
-    private Vector3 _scroll;
+    private Vector3 _scroll, _snowScroll, _hailScroll;
     private double _elapsedTime;
     private bool _built;
 
@@ -165,20 +171,17 @@ public sealed partial class PrecipitationController : Node3D
         double dt = Math.Clamp(delta, 0.0, 0.1);
         _elapsedTime += dt;
 
-        // Wind velocity in Godot world space (X east, Y up, -Z north) + rain fall speed (-14 m/s Y).
+        // Speeds in Godot world space (X east, Y up, -Z north). Estimates: drops of 2 to 3 mm fall at 7 to
+        // 8 m/s, dry flakes at 1.2 m/s, half melted ones at 4 m/s, hailstones of 1 to 2 cm at 16 m/s.
         Vector3 windGodot = SimBridge.ToGodot(visual.WindVelocityEnu);
-        Vector3 precipWorldVel = new(windGodot.X, -14.0f, windGodot.Z);
-        Vector3 snowWorldVel = new(windGodot.X, -2.3f, windGodot.Z);
-
         float total = (float)Math.Clamp(visual.RainIntensity + visual.SnowIntensity, 1e-4, 1.0);
-        float snowFrac = (float)(visual.SnowIntensity / total);
-        Vector3 effectivePrecipVel = precipWorldVel.Lerp(snowWorldVel, snowFrac);
-        Vector3 rawApparent = effectivePrecipVel - cameraVelocityWorld;
-        Vector3 apparentVel = rawApparent.Lerp(effectivePrecipVel, 0.42f);
-
-        _scroll.X = WrapMod(_scroll.X + precipWorldVel.X * (float)dt, BoxSize.X);
-        _scroll.Y = WrapMod(_scroll.Y + precipWorldVel.Y * (float)dt, BoxSize.Y);
-        _scroll.Z = WrapMod(_scroll.Z + precipWorldVel.Z * (float)dt, BoxSize.Z);
+        float melt = Math.Clamp((float)(visual.RainIntensity / total), 0.0f, 1.0f);
+        var rainVel = new Vector3(windGodot.X, -7.5f, windGodot.Z);
+        var snowVel = new Vector3(windGodot.X, -Mathf.Lerp(1.2f, 4.0f, melt), windGodot.Z);
+        var hailVel = new Vector3(windGodot.X, -16.0f, windGodot.Z);
+        _scroll = Moved(_scroll, rainVel, dt);
+        _snowScroll = Moved(_snowScroll, snowVel, dt);
+        _hailScroll = Moved(_hailScroll, hailVel, dt);
 
         float skyGain = Math.Clamp(atmosphere.DirectionalLightEnergy / 1.40f, 0.28f, 1.0f);
         Color rainCol = new(
@@ -191,7 +194,20 @@ public sealed partial class PrecipitationController : Node3D
             (0.98f + 0.02f * atmosphere.SkyHorizonColor.B) * (0.72f + 0.28f * skyGain));
 
         _material.SetShaderParameter(ParamPrecipScroll, _scroll);
-        _material.SetShaderParameter(ParamApparentVel, apparentVel);
+        if (atmosphere.Physical)
+        {
+            // A drop shows the bright and the dark half of the world turned round, a little more of the sky.
+            snowCol = PhysicalAtmosphere.Flake(GroundWeather.WhiteShare);
+            rainCol = snowCol.Lightened(0.08f);
+        }
+
+        _material.SetShaderParameter(ParamSnowScroll, _snowScroll);
+        _material.SetShaderParameter(ParamHailScroll, _hailScroll);
+        _material.SetShaderParameter(ParamApparentVel, rainVel - cameraVelocityWorld);
+        _material.SetShaderParameter(ParamSnowVel, snowVel - cameraVelocityWorld);
+        _material.SetShaderParameter(ParamHailVel, hailVel - cameraVelocityWorld);
+        _material.SetShaderParameter(ParamHailIntensity, (float)visual.HailIntensity);
+        _material.SetShaderParameter(ParamMelt, melt);
         _material.SetShaderParameter(ParamRainIntensity, (float)visual.RainIntensity);
         _material.SetShaderParameter(ParamSnowIntensity, (float)visual.SnowIntensity);
         _material.SetShaderParameter(ParamTimeSec, (float)_elapsedTime);
@@ -220,6 +236,11 @@ public sealed partial class PrecipitationController : Node3D
             Visible = show;
         }
     }
+
+    private static Vector3 Moved(Vector3 scroll, Vector3 velocity, double dt) => new(
+        WrapMod(scroll.X + velocity.X * (float)dt, BoxSize.X),
+        WrapMod(scroll.Y + velocity.Y * (float)dt, BoxSize.Y),
+        WrapMod(scroll.Z + velocity.Z * (float)dt, BoxSize.Z));
 
     private static float WrapMod(float value, float period)
     {
