@@ -211,11 +211,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.79,
-        -2.55,
-        0.79
-      ],
+      "muzzle": [2.239, -2.737, 0.998],
       "beltId": "usaaf-50-late"
     },
     {
@@ -227,11 +223,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.72,
-        -2.9,
-        0.76
-      ],
+      "muzzle": [2.109, -2.911, 0.981],
       "beltId": "usaaf-50-late"
     },
     {
@@ -243,11 +235,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.65,
-        -3.25,
-        0.73
-      ],
+      "muzzle": [1.968, -3.057, 0.967],
       "beltId": "usaaf-50-late"
     },
     {
@@ -259,11 +247,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.57,
-        -3.6,
-        0.7
-      ],
+      "muzzle": [1.797, -3.203, 0.95],
       "beltId": "usaaf-50-late"
     },
     {
@@ -275,11 +259,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.79,
-        2.55,
-        0.79
-      ],
+      "muzzle": [2.239, 2.737, 0.998],
       "beltId": "usaaf-50-late"
     },
     {
@@ -291,11 +271,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.72,
-        2.9,
-        0.76
-      ],
+      "muzzle": [2.109, 2.911, 0.981],
       "beltId": "usaaf-50-late"
     },
     {
@@ -307,11 +283,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.65,
-        3.25,
-        0.73
-      ],
+      "muzzle": [1.968, 3.057, 0.967],
       "beltId": "usaaf-50-late"
     },
     {
@@ -323,11 +295,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.57,
-        3.6,
-        0.7
-      ],
+      "muzzle": [1.797, 3.203, 0.95],
       "beltId": "usaaf-50-late"
     }
   ],

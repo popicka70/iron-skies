@@ -196,11 +196,8 @@
       "recoilGasFactor": 1.37,
       "damage": 8,
       "dispersion": 0.0025,
-      "muzzle": [
-        2.38,
-        -0.26,
-        0.56
-      ],
+      "muzzle": [1.995, -0.296, 0.612],
+      "chute": [0.91, -0.296, 0.775],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -212,11 +209,8 @@
       "recoilGasFactor": 1.37,
       "damage": 8,
       "dispersion": 0.0025,
-      "muzzle": [
-        2.38,
-        -0.12,
-        0.615
-      ],
+      "muzzle": [2.105, -0.128, 0.612],
+      "chute": [0.91, -0.128, 0.775],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -228,11 +222,8 @@
       "recoilGasFactor": 1.37,
       "damage": 8,
       "dispersion": 0.0025,
-      "muzzle": [
-        2.38,
-        0.12,
-        0.615
-      ],
+      "muzzle": [2.105, 0.128, 0.612],
+      "chute": [0.91, 0.128, 0.775],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -244,11 +235,8 @@
       "recoilGasFactor": 1.37,
       "damage": 8,
       "dispersion": 0.0025,
-      "muzzle": [
-        2.38,
-        0.26,
-        0.56
-      ],
+      "muzzle": [1.995, 0.296, 0.612],
+      "chute": [0.91, 0.296, 0.775],
       "beltId": "raf-hispano-1944"
     },
     {
@@ -260,11 +248,7 @@
       "recoilGasFactor": 1.28,
       "damage": 1.4,
       "dispersion": 0.0035,
-      "muzzle": [
-        3.275,
-        -0.21,
-        -0.035
-      ],
+      "muzzle": [3.428, -0.222, 0.158],
       "beltId": "raf-303-4to1"
     },
     {
@@ -276,11 +260,7 @@
       "recoilGasFactor": 1.28,
       "damage": 1.4,
       "dispersion": 0.0035,
-      "muzzle": [
-        3.36,
-        -0.09,
-        -0.085
-      ],
+      "muzzle": [3.528, -0.082, 0.158],
       "beltId": "raf-303-4to1"
     },
     {
@@ -292,11 +272,7 @@
       "recoilGasFactor": 1.28,
       "damage": 1.4,
       "dispersion": 0.0035,
-      "muzzle": [
-        3.36,
-        0.09,
-        -0.085
-      ],
+      "muzzle": [3.528, 0.082, 0.158],
       "beltId": "raf-303-4to1"
     },
     {
@@ -308,11 +284,7 @@
       "recoilGasFactor": 1.28,
       "damage": 1.4,
       "dispersion": 0.0035,
-      "muzzle": [
-        3.275,
-        0.21,
-        -0.035
-      ],
+      "muzzle": [3.428, 0.222, 0.158],
       "beltId": "raf-303-4to1"
     }
   ],

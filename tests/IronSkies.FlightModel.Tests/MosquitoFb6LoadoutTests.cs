@@ -11,8 +11,8 @@ public sealed class MosquitoFb6LoadoutTests
         string directory = Path.Combine(AppContext.BaseDirectory, "aircraft", "mosquito-fb6");
         var guns = AircraftLoader.LoadFromDirectory(directory).Weapons;
         Assert.Equal(8, guns.Length);
-        Assert.Equal(4, guns.Count(gun => gun.Ammo == 150 && gun.MuzzleOffsetBody.Z > 0));
-        Assert.Equal(4, guns.Count(gun => gun.Ammo == 750 && gun.MuzzleOffsetBody.Z < 0));
+        Assert.Equal(4, guns.Count(gun => gun.Ammo == 150 && gun.MuzzleOffsetBody.Z > 0.5));
+        Assert.Equal(4, guns.Count(gun => gun.Ammo == 750 && gun.MuzzleOffsetBody.X > 3.0 && gun.MuzzleOffsetBody.Z < 0.3));
 
         var loadouts = LoadoutLoader.LoadFromDirectory(directory);
         var stores = StoreLoader.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "stores"));

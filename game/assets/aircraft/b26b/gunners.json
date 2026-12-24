@@ -3,72 +3,209 @@
   "mounts": [
     {
       "name": "top",
-      "pivot": [-0.4, 0.0, -1.1],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 400, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        -5.26,
+        0.0,
+        -1.1
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 400,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 2,
-      "azimuth": [-180, 180],
-      "elevation": [0, 89],
+      "barrelLengthM": 1.05,
+      "barrelLateralOffsetsM": [
+        -0.11,
+        0.11
+      ],
+      "azimuth": [
+        -180,
+        180
+      ],
+      "elevation": [
+        0,
+        89
+      ],
       "traverse": 90,
       "elevationRate": 90,
       "powered": true,
       "computingSight": true,
-      "crew": [-0.4, 0.0, -1.1],
-      "occlusion": [{ "direction": [0, 0, 1], "halfAngle": 55 }],
+      "crew": [
+        -5.26,
+        0.0,
+        -0.7
+      ],
+      "occlusion": [
+        {
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "halfAngle": 55
+        }
+      ],
       "source": "Martin dorsal turret (2 x .50, powered); 360 deg azimuth, cannot fire down through the fuselage (down cone); station/arc estimated."
     },
     {
       "name": "tail",
-      "pivot": [-9.4, 0.0, 0.0],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 400, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        -10.35,
+        0.0,
+        -0.12
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 400,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 2,
-      "azimuth": [150, 210],
-      "elevation": [-30, 30],
+      "barrelLengthM": 0.66,
+      "barrelLateralOffsetsM": [
+        -0.09,
+        0.09
+      ],
+      "azimuth": [
+        150,
+        210
+      ],
+      "elevation": [
+        -30,
+        30
+      ],
       "traverse": 60,
       "elevationRate": 60,
       "powered": false,
-      "crew": [-9.4, 0.0, 0.0],
+      "crew": [
+        -9.9,
+        0.0,
+        -0.12
+      ],
       "occlusion": [],
       "source": "Bell tail turret (2 x .50); rear hemisphere arc (150..210 wraps through 180) estimated."
     },
     {
       "name": "waist_l",
-      "pivot": [-5.4, -1.2, 0.2],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        -5.87,
+        -1.08,
+        -0.18
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 200,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 1,
-      "azimuth": [-120, -60],
-      "elevation": [-30, 30],
+      "barrelLengthM": 0.75,
+      "azimuth": [
+        -120,
+        -60
+      ],
+      "elevation": [
+        -30,
+        30
+      ],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [-5.4, -1.2, 0.2],
+      "crew": [
+        -5.87,
+        -0.68,
+        -0.18
+      ],
       "occlusion": [],
       "source": "port waist window (1 x .50, hand-held); left hemisphere arc estimated. The ventral tunnel gun is represented by the waist mounts."
     },
     {
       "name": "waist_r",
-      "pivot": [-5.4, 1.2, 0.2],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        -5.87,
+        1.08,
+        -0.18
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 200,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 1,
-      "azimuth": [60, 120],
-      "elevation": [-30, 30],
+      "barrelLengthM": 0.75,
+      "azimuth": [
+        60,
+        120
+      ],
+      "elevation": [
+        -30,
+        30
+      ],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [-5.4, 1.2, 0.2],
+      "crew": [
+        -5.87,
+        0.68,
+        -0.18
+      ],
       "occlusion": [],
       "source": "starboard waist window (1 x .50, hand-held); right hemisphere arc estimated."
     },
     {
       "name": "nose",
-      "pivot": [6.1, 0.0, 0.0],
-      "gun": { "name": ".50 M2", "muzzleVelocity": 870, "rpm": 800, "ammo": 200, "damage": 4, "dispersion": 0.003, "projectileMass": 0.046, "beltId": "usaaf-50-bomber-m21" },
+      "pivot": [
+        5.94,
+        0.0,
+        0.11
+      ],
+      "gun": {
+        "name": ".50 M2",
+        "muzzleVelocity": 870,
+        "rpm": 800,
+        "ammo": 200,
+        "damage": 4,
+        "dispersion": 0.003,
+        "projectileMass": 0.046,
+        "beltId": "usaaf-50-bomber-m21"
+      },
       "count": 1,
-      "azimuth": [-50, 50],
-      "elevation": [-30, 30],
+      "barrelLengthM": 0.74,
+      "azimuth": [
+        -50,
+        50
+      ],
+      "elevation": [
+        -30,
+        30
+      ],
       "traverse": 45,
       "elevationRate": 45,
       "powered": false,
-      "crew": [6.1, 0.0, 0.0],
+      "crew": [
+        5.5,
+        0.0,
+        0.11
+      ],
       "occlusion": [],
       "source": "hand-held nose gun (1 x .50, flexible) in the bombardier glazing; forward arc estimated."
     }

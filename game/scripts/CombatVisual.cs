@@ -638,7 +638,6 @@ public sealed partial class CombatVisual : Node3D
             AircraftSimulator sim = _sims[s];
             bool showcaseFx = _spitfireTracers is not null
                 && AircraftVisual.UsesShowcaseCombatFx(sim.Definition.Id);
-            bool isSpitfireMk9 = string.Equals(sim.Definition.Id, "spitfire-mk9", System.StringComparison.Ordinal);
             double renderOffset = RenderTimeOffsetSeconds;
             for (int p = 0; p < sim.Weapons.Projectiles.Count; p++)
             {
@@ -737,22 +736,6 @@ public sealed partial class CombatVisual : Node3D
                     }
                     Vector3 tail = CombatPosition(
                         projectilePosition - projectile.Velocity * tailSec);
-                    if (isSpitfireMk9)
-                    {
-                        float blend = SpitfireCombatFxModel.ComputeMuzzleBlendWeight(projectileAge);
-                        if (blend > 0.001f && projectile.SlotIndex >= 0 && projectile.SlotIndex < sim.Weapons.SlotCount)
-                        {
-                            // Smoothly blend visual origin from C-wing barrel tip to authoritative ballistic path.
-                            var visMuzzle = SpitfireCombatFxModel.GetVisualMuzzleGodot(projectile.SlotIndex, projectile.RoundIndex);
-                            Vec3 visBody = new(-visMuzzle.Z, visMuzzle.X, -visMuzzle.Y);
-                            Vec3 simBody = sim.Weapons.SlotDefinition(projectile.SlotIndex).MuzzleOffsetBody;
-                            Vec3 deltaWorld = sim.State.Orientation.Rotate(visBody - simBody);
-                            Vector3 shift = (CombatPosition(sim.State.Position + deltaWorld)
-                                - CombatPosition(sim.State.Position)) * blend;
-                            head += shift;
-                            tail += shift;
-                        }
-                    }
                     float visThickness = style.ThicknessM * 2.4f * thicknessBoost;
                     AddSpitfireTracer(
                         head,

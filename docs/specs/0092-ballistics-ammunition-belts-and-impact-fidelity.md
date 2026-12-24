@@ -1,6 +1,6 @@
 # 0092 — Ballistics, Historical Ammunition Belts, Convergence and Payload-Typed Impacts
 
-**Status:** done (pending merge)
+**Status:** done
 **Updated:** 2026-12-24
 **Area:** flight-model, combat, aircraft data, tools
 

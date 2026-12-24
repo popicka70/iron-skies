@@ -67,6 +67,21 @@ public sealed class GunMountDefinition
     /// <summary>Number of guns in this mount (1 for a hand-held, 2 for a twin turret).</summary>
     public int GunCount { get; init; } = 1;
 
+    /// <summary>Barrel length from pivot to muzzle tip along the aim direction (m).</summary>
+    public double BarrelLengthM { get; init; }
+
+    /// <summary>
+    /// Optional explicit per-barrel lateral offsets (m, perpendicular to aim direction in the
+    /// turret's horizontal right axis). When omitted, barrels space symmetrically around 0.
+    /// </summary>
+    public double[]? BarrelLateralOffsetsM { get; init; }
+
+    /// <summary>Optional Godot node name for retractable turrets (e.g. <c>BallTurretLift</c>).</summary>
+    public string? RetractNode { get; init; }
+
+    /// <summary>Optional ADR-0045 muzzle-flash mount archetype override (e.g. <c>F</c>).</summary>
+    public string? MuzzleArchetype { get; init; }
+
     /// <summary>Azimuth limits (deg, body frame, from +X, +right). Min &gt; max wraps through ±180°.</summary>
     public double AzimuthMinDeg { get; init; } = -180.0;
     public double AzimuthMaxDeg { get; init; } = 180.0;
@@ -114,6 +129,30 @@ public sealed class GunMountDefinition
         if (GunCount < 1)
         {
             throw new InvalidOperationException($"{aircraftId}: mount '{Name}' gunCount must be >= 1.");
+        }
+
+        if (!double.IsFinite(BarrelLengthM) || BarrelLengthM < 0.0 || BarrelLengthM > 5.0)
+        {
+            throw new InvalidOperationException(
+                $"{aircraftId}: mount '{Name}' barrelLengthM must be in [0, 5].");
+        }
+
+        if (BarrelLateralOffsetsM is { } offsets)
+        {
+            if (offsets.Length != GunCount)
+            {
+                throw new InvalidOperationException(
+                    $"{aircraftId}: mount '{Name}' barrelLateralOffsetsM length ({offsets.Length}) must match gunCount ({GunCount}).");
+            }
+
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                if (!double.IsFinite(offsets[i]) || DeterministicMath.Abs(offsets[i]) > 5.0)
+                {
+                    throw new InvalidOperationException(
+                        $"{aircraftId}: mount '{Name}' barrelLateralOffsetsM[{i}] must be finite and within ±5 m.");
+                }
+            }
         }
 
         if (AzimuthMinDeg < -360.0 || AzimuthMaxDeg > 360.0

@@ -672,9 +672,8 @@ public sealed partial class GunnerSystem
             AmmunitionDefinition? round = m.Belt is { Rounds.Length: > 0 } belt
                 ? belt.Rounds[roundIndex % belt.Rounds.Length]
                 : null;
-            double lateral = (g - (count - 1) * 0.5) * GunLateralSpacingM;
-            Vec3 gunOffset = new Vec3(0.0, lateral, 0.0);
-            Vec3 muzzle = position + orientation.Rotate(m.Def.PivotBody + gunOffset);
+            Vec3 muzzleBody = ComputeBarrelMuzzleBody(m.Def, curDirBody, g);
+            Vec3 muzzle = position + orientation.Rotate(muzzleBody);
             Vec3 dir = OffsetDir(worldDir, offAz, offEl);
             dir = ApplyNoise(dir, dispersion, ref m.Random);
             Vec3 vel = velocity + dir * m.Def.Gun.MuzzleVelocityMs;

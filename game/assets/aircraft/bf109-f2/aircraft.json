@@ -143,7 +143,8 @@
       "dispersion": 0.003,
       "projectileMassKg": 0.057,
       "recoilGasFactor": 1.38,
-      "muzzle": [2.2, 0.0, -0.1],
+      "muzzle": [3.586, 0, -0.06],
+      "synchronized": true,
       "beltId": "lw-mg151-15"
     },
     {
@@ -155,7 +156,8 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.0115,
       "recoilGasFactor": 1.35,
-      "muzzle": [2.0, -0.32, -0.18],
+      "muzzle": [2.22, -0.1, -0.52],
+      "synchronized": true,
       "beltId": "lw-mg17-fighter"
     },
     {
@@ -167,7 +169,8 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.0115,
       "recoilGasFactor": 1.35,
-      "muzzle": [2.0, 0.32, -0.18],
+      "muzzle": [2.22, 0.1, -0.52],
+      "synchronized": true,
       "beltId": "lw-mg17-fighter"
     }
   ],

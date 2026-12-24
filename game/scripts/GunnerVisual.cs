@@ -30,6 +30,9 @@ public sealed partial class GunnerVisual : Node3D
         public required Node3D Shooter { get; init; }
         public int[] LastAmmo = System.Array.Empty<int>();
         public double[] Timers = System.Array.Empty<double>();
+        public int[] BarrelStart = System.Array.Empty<int>();
+        public int[] BarrelCount = System.Array.Empty<int>();
+        public Node3D?[] RetractNodes = System.Array.Empty<Node3D?>();
         public int BaseIndex;
     }
 
@@ -41,7 +44,7 @@ public sealed partial class GunnerVisual : Node3D
     /// <summary>Flashes lit on the last frame (the <c>[perf]</c> log).</summary>
     public int ActiveFlashCount => _activeFlashes;
 
-    /// <summary>Flash billboard size (m) — small, a few frames at the pivot.</summary>
+    /// <summary>Flash billboard size (m) — small, a few frames at the barrel tip.</summary>
     private const float FlashSize = 1.2f;
 
     /// <summary>Flash lifetime (s) — a few frames at 60 Hz.</summary>
@@ -86,7 +89,7 @@ public sealed partial class GunnerVisual : Node3D
 
     /// <summary>
     /// Binds the gunner systems to their shooter nodes (the AI bombers and, when the
-    /// player flies a bomber, the player's own aircraft). Rebuilds the per-mount flash
+    /// player flies a bomber, the player's own aircraft). Rebuilds the per-barrel flash
     /// pool. An empty list is the pre-S2b behaviour (no flashes).
     /// </summary>
     public void Bind(IReadOnlyList<(GunnerSystem Gunner, Node3D Shooter)> shooters)
@@ -96,20 +99,35 @@ public sealed partial class GunnerVisual : Node3D
         for (int s = 0; s < shooters.Count; s++)
         {
             (GunnerSystem gunner, Node3D shooter) = shooters[s];
+            int mountCount = gunner.MountCount;
             var binding = new Binding
             {
                 Gunner = gunner,
                 Shooter = shooter,
-                LastAmmo = new int[gunner.MountCount],
-                Timers = new double[gunner.MountCount],
+                LastAmmo = new int[mountCount],
+                Timers = new double[mountCount],
+                BarrelStart = new int[mountCount],
+                BarrelCount = new int[mountCount],
+                RetractNodes = new Node3D?[mountCount],
                 BaseIndex = _flashCount,
             };
-            for (int m = 0; m < gunner.MountCount; m++)
+            int mountOffset = 0;
+            for (int m = 0; m < mountCount; m++)
             {
                 binding.LastAmmo[m] = gunner.MountAmmo(m);
+                int barrels = System.Math.Max(1, gunner.MountGunCount(m));
+                binding.BarrelStart[m] = mountOffset;
+                binding.BarrelCount[m] = barrels;
+                mountOffset += barrels;
+
+                string? retractName = gunner.MountRetractNode(m);
+                if (!string.IsNullOrWhiteSpace(retractName) && IsInstanceValid(shooter))
+                {
+                    binding.RetractNodes[m] = shooter.FindChild(retractName, true, false) as Node3D;
+                }
             }
 
-            _flashCount += gunner.MountCount;
+            _flashCount += mountOffset;
             _bindings.Add(binding);
         }
 
@@ -136,7 +154,7 @@ public sealed partial class GunnerVisual : Node3D
                 int ammo = binding.Gunner.MountAmmo(m);
                 if (ammo < binding.LastAmmo[m])
                 {
-                    // The mount fired this frame: light the flash at the pivot.
+                    // The mount fired this frame: light the flashes at every barrel tip.
                     binding.Timers[m] = FlashSeconds;
                 }
                 else if (binding.Timers[m] > 0.0)
@@ -146,21 +164,39 @@ public sealed partial class GunnerVisual : Node3D
 
                 binding.LastAmmo[m] = ammo;
 
-                int index = binding.BaseIndex + m;
+                int barrelStart = binding.BaseIndex + binding.BarrelStart[m];
+                int barrelCount = binding.BarrelCount[m];
                 if (binding.Timers[m] > 0.0)
                 {
-                    Vec3 pivot = binding.Gunner.MountPivotBody(m);
-                    Vector3 local = new((float)pivot.Y, (float)-pivot.Z, (float)-pivot.X);
-                    Vector3 world = shooter * local;
-                    _flashes.SetInstanceTransform(index, new Transform3D(
-                        Basis.FromScale(Vector3.One * FlashSize), world));
-                    _activeFlashes++;
+                    float retractDeltaY = 0.0f;
+                    Node3D? retractNode = binding.RetractNodes[m];
+                    if (retractNode is not null && IsInstanceValid(retractNode))
+                    {
+                        Vec3 pivot = binding.Gunner.MountPivotBody(m);
+                        retractDeltaY = retractNode.Position.Y - (float)(-pivot.Z);
+                    }
+
+                    for (int g = 0; g < barrelCount; g++)
+                    {
+                        Vec3 muzzle = binding.Gunner.MountBarrelMuzzleBody(m, g);
+                        Vector3 local = new(
+                            (float)muzzle.Y,
+                            (float)-muzzle.Z + retractDeltaY,
+                            (float)-muzzle.X);
+                        Vector3 world = shooter * local;
+                        _flashes.SetInstanceTransform(barrelStart + g, new Transform3D(
+                            Basis.FromScale(Vector3.One * FlashSize), world));
+                        _activeFlashes++;
+                    }
                 }
                 else
                 {
                     // Hidden: a zero-scale instance draws nothing (no per-frame node).
-                    _flashes.SetInstanceTransform(index, new Transform3D(
-                        Basis.FromScale(Vector3.Zero), shooter.Origin));
+                    var hidden = new Transform3D(Basis.FromScale(Vector3.Zero), shooter.Origin);
+                    for (int g = 0; g < barrelCount; g++)
+                    {
+                        _flashes.SetInstanceTransform(barrelStart + g, hidden);
+                    }
                 }
             }
         }

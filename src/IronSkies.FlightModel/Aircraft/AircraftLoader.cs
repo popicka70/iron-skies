@@ -116,6 +116,34 @@ public static class AircraftLoader
                 Vec3 muzzle = weapon.Muzzle is { Length: 3 }
                     ? new Vec3(weapon.Muzzle[0], weapon.Muzzle[1], weapon.Muzzle[2])
                     : new Vec3(1.4, 2.0, -0.05);
+                Vec3? chute = null;
+                if (weapon.Chute is not null)
+                {
+                    if (weapon.Chute.Length != 3)
+                    {
+                        throw new InvalidDataException($"weapons[{i}].chute must be [x, y, z] in metres");
+                    }
+
+                    chute = new Vec3(weapon.Chute[0], weapon.Chute[1], weapon.Chute[2]);
+                }
+
+                Vec3[]? visualMuzzles = null;
+                if (weapon.VisualMuzzles is { Length: > 0 })
+                {
+                    visualMuzzles = new Vec3[weapon.VisualMuzzles.Length];
+                    for (int v = 0; v < weapon.VisualMuzzles.Length; v++)
+                    {
+                        double[]? row = weapon.VisualMuzzles[v];
+                        if (row is not { Length: 3 })
+                        {
+                            throw new InvalidDataException(
+                                $"weapons[{i}].visualMuzzles[{v}] must be [x, y, z] in metres");
+                        }
+
+                        visualMuzzles[v] = new Vec3(row[0], row[1], row[2]);
+                    }
+                }
+
                 weapons[i] = new WeaponDefinition
                 {
                     Name = weapon.Name,
@@ -127,6 +155,12 @@ public static class AircraftLoader
                     ProjectileMassKg = weapon.ProjectileMassKg,
                     RecoilGasFactor = weapon.RecoilGasFactor ?? 1.0,
                     MuzzleOffsetBody = muzzle,
+                    Synchronized = weapon.Synchronized,
+                    ChuteOffsetBody = chute,
+                    VisualMuzzlesBody = visualMuzzles,
+                    MuzzleArchetype = string.IsNullOrWhiteSpace(weapon.MuzzleArchetype)
+                        ? null
+                        : weapon.MuzzleArchetype.Trim(),
                     BeltId = weapon.BeltId,
                     DragFactorM2PerKg = weapon.DragFactorM2PerKg,
                     ConvergenceDistanceM = weapon.ConvergenceDistanceM,
@@ -832,6 +866,10 @@ internal sealed class WeaponDto
     public double ProjectileMassKg { get; init; }
     public double? RecoilGasFactor { get; init; }
     public double[]? Muzzle { get; init; }
+    public bool Synchronized { get; init; }
+    public double[]? Chute { get; init; }
+    public double[][]? VisualMuzzles { get; init; }
+    public string? MuzzleArchetype { get; init; }
     public string? BeltId { get; init; }
     public double DragFactorM2PerKg { get; init; }
     public double ConvergenceDistanceM { get; init; }

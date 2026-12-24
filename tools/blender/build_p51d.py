@@ -781,20 +781,21 @@ def build_p51d_exterior_details(
     parts.append(box("ChinScoopHousing", (0.0, 3.74, -0.605), (0.19, 0.40, 0.065), exterior, mats["airframe"]))
     parts.append(box("ChinScoopMouth", (0.0, 3.93, -0.605), (0.16, 0.04, 0.046), exterior, mats["exhaust_bore"]))
 
-    # 3. 6x .50 cal Browning M2 wing gun ports & barrels (3 per wing, staggered slightly)
+    # 3. 6x .50 cal Browning M2 wing gun ports & barrels (3 per wing, staggered slightly,
+    #    all outboard of the 1.70 m propeller disc radius — Spec 0091 / ADR-0045 Pillar A)
     for sign, sfx in ((-1.0, "L"), (1.0, "R")):
-        for idx, (gx, prog) in enumerate(((1.25, 0.068), (1.70, 0.052), (2.15, 0.042))):
+        for idx, (gx, prog) in enumerate(((1.88, 0.068), (2.12, 0.052), (2.35, 0.042))):
             px = sign * gx
             # Raycast backward from ahead of LE to find exact leading-edge nose point
             hits = []
-            for z_try in (-0.64, -0.60, -0.56, -0.52, -0.48):
+            for z_try in (-0.64, -0.60, -0.56, -0.52, -0.48, -0.44, -0.40):
                 h, _, _, _ = bvh_w.ray_cast(Vector((px, 3.0, z_try)), Vector((0.0, -1.0, 0.0)), 2.5)
                 if h is not None:
                     hits.append(h)
             if hits:
                 le_pt = max(hits, key=lambda p: p.y)
             else:
-                le_pt = Vector((px, 1.93, -0.57))
+                le_pt = Vector((px, 1.88, -0.54))
             p_in = Vector((px, le_pt.y - 0.10, le_pt.z))
             p_out = Vector((px, le_pt.y + prog, le_pt.z))
             parts.append(cylinder_between(f"GunShroud_{sfx}_{idx}", p_in, Vector((px, le_pt.y + 0.014, le_pt.z)), 0.029, exterior, mats["exhaust_bore"], vertices=12))
@@ -1542,11 +1543,90 @@ def fix_canopy_from_blend() -> None:
     _update_saved_blend(_apply)
 
 
+def shift_gun_ports_from_blend() -> None:
+    """Shift the 6 .50 M2 wing barrels/shrouds in `ExteriorHardware` outboard of R_prop (1.70 m)."""
+    def _apply() -> None:
+        es = bpy.data.objects["ExteriorStatic"]
+        es.data.calc_loop_triangles()
+        verts = [es.matrix_world @ v.co for v in es.data.vertices]
+        tris = [tuple(t.vertices) for t in es.data.loop_triangles]
+        bvh_w = BVHTree.FromPolygons(verts, tris, all_triangles=True)
+
+        hw = bpy.data.objects["ExteriorHardware"]
+        bm = bmesh.new()
+        bm.from_mesh(hw.data)
+        bm.verts.ensure_lookup_table()
+        seen: set[bmesh.types.BMVert] = set()
+        # Map old stations (1.25, 1.70, 2.15) -> new outboard stations (1.88, 2.12, 2.35).
+        station_map = (
+            (1.25, 1.88, 0.068),
+            (1.70, 2.12, 0.052),
+            (2.15, 2.35, 0.042),
+        )
+        moved = 0
+        for v in bm.verts:
+            if v in seen:
+                continue
+            stack = [v]
+            seen.add(v)
+            comp: list[bmesh.types.BMVert] = []
+            while stack:
+                cur = stack.pop()
+                comp.append(cur)
+                for e in cur.link_edges:
+                    other = e.other_vert(cur)
+                    if other not in seen:
+                        seen.add(other)
+                        stack.append(other)
+            if len(comp) != 24:
+                continue
+            xs = [p.co.x for p in comp]
+            ys = [p.co.y for p in comp]
+            zs = [p.co.z for p in comp]
+            cx = 0.5 * (min(xs) + max(xs))
+            cy_min, cy_max = min(ys), max(ys)
+            cz = 0.5 * (min(zs) + max(zs))
+            if not (1.70 < cy_max < 2.20 and -0.68 < cz < -0.45):
+                continue
+            sign = -1.0 if cx < 0.0 else 1.0
+            for old_gx, new_gx, prog in station_map:
+                if abs(abs(cx) - old_gx) < 0.05:
+                    px = sign * new_gx
+                    hits = []
+                    for z_i in range(-70, -35, 2):
+                        h, _, _, _ = bvh_w.ray_cast(Vector((px, 3.5, z_i / 100.0)), Vector((0.0, -1.0, 0.0)), 3.0)
+                        if h is not None:
+                            hits.append(h)
+                    le_pt = max(hits, key=lambda p: p.y)
+                    # Determine whether this island is a barrel (longer) or shroud (wider/shorter).
+                    is_shroud = (max(xs) - min(xs)) > 0.045
+                    target_y_max = le_pt.y + (0.014 if is_shroud else prog)
+                    delta = Vector((px - cx, target_y_max - cy_max, le_pt.z - cz))
+                    for p in comp:
+                        p.co += delta
+                    moved += 1
+                    if not is_shroud:
+                        print(
+                            f"[p51d] barrel {('L' if sign < 0 else 'R')} |X|={new_gx:.2f} -> "
+                            f"tip Body=({target_y_max:.3f}, {px:.3f}, {-le_pt.z:.3f})"
+                        )
+                    break
+
+        assert moved == 12, f"Expected 12 gun barrel/shroud islands, moved {moved}"
+        bm.to_mesh(hw.data)
+        bm.free()
+        hw.data.update()
+
+    _update_saved_blend(_apply)
+
+
 if __name__ == "__main__":
     cli_args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--trim-hood-skirt-from-blend" in cli_args:
         trim_hood_skirt_from_blend()
     elif "--fix-canopy-from-blend" in cli_args:
         fix_canopy_from_blend()
+    elif "--shift-gun-ports-from-blend" in cli_args:
+        shift_gun_ports_from_blend()
     else:
         main()

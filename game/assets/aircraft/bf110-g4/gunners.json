@@ -3,7 +3,11 @@
   "mounts": [
     {
       "name": "rear",
-      "pivot": [-0.80, 0.0, -0.82],
+      "pivot": [
+        -0.56,
+        0.0,
+        -0.9
+      ],
       "gun": {
         "name": "MG 81Z",
         "muzzleVelocity": 760,
@@ -15,14 +19,36 @@
         "beltId": "lw-mg81-def"
       },
       "count": 2,
-      "azimuth": [130, 230],
-      "elevation": [-35, 75],
+      "barrelLengthM": 0.66,
+      "barrelLateralOffsetsM": [
+        -0.055,
+        0.055
+      ],
+      "azimuth": [
+        130,
+        230
+      ],
+      "elevation": [
+        -35,
+        75
+      ],
       "traverse": 90,
       "elevationRate": 60,
       "powered": false,
-      "crew": [-0.80, 0.0, -0.82],
+      "crew": [
+        -0.56,
+        0.0,
+        -0.65
+      ],
       "occlusion": [
-        { "direction": [1, 0, 0], "halfAngle": 32 }
+        {
+          "direction": [
+            1,
+            0,
+            0
+          ],
+          "halfAngle": 32
+        }
       ],
       "source": "Bf 110 G-4 rear cockpit MG 81Z (twin 7.92 mm, hand-held), 1,700 rounds; arc estimated aft 130-230 deg, cannot fire forward through the cockpit (forward cone)."
     }

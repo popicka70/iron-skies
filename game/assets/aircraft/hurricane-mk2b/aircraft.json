@@ -9,19 +9,31 @@
   "fuelTanks": [
     {
       "name": "PortWing",
-      "arm": [-0.15, -1.05, 0.20],
+      "arm": [
+        -0.15,
+        -1.05,
+        0.2
+      ],
       "capacityKg": 112.0,
       "drainGroup": 0
     },
     {
       "name": "StarboardWing",
-      "arm": [-0.15, 1.05, 0.20],
+      "arm": [
+        -0.15,
+        1.05,
+        0.2
+      ],
       "capacityKg": 112.0,
       "drainGroup": 0
     },
     {
       "name": "Gravity",
-      "arm": [0.45, 0.0, -0.35],
+      "arm": [
+        0.45,
+        0.0,
+        -0.35
+      ],
       "capacityKg": 93.0,
       "drainGroup": 1
     }
@@ -63,7 +75,7 @@
   "cnAileronPerRad": -0.012,
   "clRudderPerRad": 0.011,
   "groundEffectStrength": 1.0,
-  "propwashLiftFactor": 0.30,
+  "propwashLiftFactor": 0.3,
   "propwashTailFactor": 0.25,
   "criticalMach": 0.67,
   "machTuckFactor": 0.22,
@@ -75,7 +87,20 @@
     "layout": "v12",
     "cylinders": 12,
     "displacementL": 27.0,
-    "firingOrder": [1, 12, 4, 9, 2, 11, 6, 7, 3, 10, 5, 8],
+    "firingOrder": [
+      1,
+      12,
+      4,
+      9,
+      2,
+      11,
+      6,
+      7,
+      3,
+      10,
+      5,
+      8
+    ],
     "exhaust": "stubs",
     "outletCount": 12,
     "outletDiameterM": 0.036,
@@ -84,7 +109,10 @@
     "blades": 3,
     "boostDrive": "gear",
     "boostStages": 1,
-    "boostRatios": [8.15, 9.49],
+    "boostRatios": [
+      8.15,
+      9.49
+    ],
     "boostVanes": 14,
     "shiftM": 4300
   },
@@ -107,7 +135,11 @@
   "gearTravelSeconds": 10.5,
   "gear": [
     {
-      "contact": [1.24, -1.22, 1.88],
+      "contact": [
+        1.24,
+        -1.22,
+        1.88
+      ],
       "spring": 110000,
       "damping": 26500,
       "maxCompression": 0.42,
@@ -117,7 +149,11 @@
       "reboundDampingMultiplier": 2.6
     },
     {
-      "contact": [1.24, 1.22, 1.88],
+      "contact": [
+        1.24,
+        1.22,
+        1.88
+      ],
       "spring": 110000,
       "damping": 26500,
       "maxCompression": 0.42,
@@ -127,7 +163,11 @@
       "reboundDampingMultiplier": 2.6
     },
     {
-      "contact": [-4.60, 0.0, 0.81],
+      "contact": [
+        -4.6,
+        0.0,
+        0.81
+      ],
       "spring": 55000,
       "damping": 9000,
       "maxCompression": 0.45,
@@ -139,27 +179,228 @@
     }
   ],
   "enginePowerHp": [
-    [0, 1280],
-    [3730, 1260],
-    [6400, 1185],
-    [7600, 960],
-    [9000, 720],
-    [10500, 480],
-    [11500, 290]
+    [
+      0,
+      1280
+    ],
+    [
+      3730,
+      1260
+    ],
+    [
+      6400,
+      1185
+    ],
+    [
+      7600,
+      960
+    ],
+    [
+      9000,
+      720
+    ],
+    [
+      10500,
+      480
+    ],
+    [
+      11500,
+      290
+    ]
   ],
   "weapons": [
-    { "name": ".303 Browning (L1)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -1.80, -0.05], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (L2)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.02, -0.05], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (L3)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.24, -0.05], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (L4)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.46, -0.04], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (L5)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -2.85, -0.03], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (L6)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, -3.10, -0.02], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (R1)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 1.80, -0.05], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (R2)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.02, -0.05], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (R3)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.24, -0.05], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (R4)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.46, -0.04], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (R5)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 2.85, -0.03], "beltId": "raf-303-4to1" },
-    { "name": ".303 Browning (R6)", "muzzleVelocity": 745, "rpm": 1260, "ammo": 330, "damage": 2.2, "dispersion": 0.0042, "projectileMassKg": 0.0113, "recoilGasFactor": 1.32, "muzzle": [1.3, 3.10, -0.02], "beltId": "raf-303-4to1" }
+    {
+      "name": ".303 Browning (L1)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.597,
+        -1.76,
+        0.342
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (L2)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.579,
+        -1.96,
+        0.33
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (L3)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.562,
+        -2.16,
+        0.317
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (L4)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.544,
+        -2.36,
+        0.297
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (L5)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.507,
+        -2.74,
+        0.281
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (L6)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.483,
+        -2.98,
+        0.257
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (R1)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.597,
+        1.76,
+        0.342
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (R2)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.579,
+        1.96,
+        0.33
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (R3)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.562,
+        2.16,
+        0.317
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (R4)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.544,
+        2.36,
+        0.297
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (R5)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.507,
+        2.74,
+        0.281
+      ],
+      "beltId": "raf-303-4to1"
+    },
+    {
+      "name": ".303 Browning (R6)",
+      "muzzleVelocity": 745,
+      "rpm": 1260,
+      "ammo": 330,
+      "damage": 2.2,
+      "dispersion": 0.0042,
+      "projectileMassKg": 0.0113,
+      "recoilGasFactor": 1.32,
+      "muzzle": [
+        1.483,
+        2.98,
+        0.257
+      ],
+      "beltId": "raf-303-4to1"
+    }
   ],
   "structuralHealth": 1150.0,
   "convergenceDistanceM": 250.0,
@@ -176,7 +417,7 @@
   "finOffsetDeg": 1.6925,
   "wingWashInDiffDeg": 0.1196,
   "fixedElevatorTabBias": -0.01182,
-  "cyR": 0.30,
+  "cyR": 0.3,
   "cyP": -0.02,
   "cyRudderPerRad": 0.12,
   "clR": 0.04,
@@ -197,17 +438,38 @@
     {
       "ratedPowerHp": 1185,
       "fullThrottleHeightM": 6400.0,
-      "decayExponent": 1.20
+      "decayExponent": 1.2
     }
   ],
   "propellerEfficiencySchedule": [
-    [0.0, 0.01],
-    [0.14, 0.55],
-    [0.26, 0.73],
-    [0.36, 0.79],
-    [0.46, 0.825],
-    [0.56, 0.84],
-    [2.2, 0.84]
+    [
+      0.0,
+      0.01
+    ],
+    [
+      0.14,
+      0.55
+    ],
+    [
+      0.26,
+      0.73
+    ],
+    [
+      0.36,
+      0.79
+    ],
+    [
+      0.46,
+      0.825
+    ],
+    [
+      0.56,
+      0.84
+    ],
+    [
+      2.2,
+      0.84
+    ]
   ],
   "buffetOnsetMarginDeg": 2.6,
   "wingDropBias": 0.16,

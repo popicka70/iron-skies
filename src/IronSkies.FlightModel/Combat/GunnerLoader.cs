@@ -71,6 +71,10 @@ public static class GunnerLoader
                 PivotBody = new Vec3(pivot[0], pivot[1], pivot[2]),
                 Gun = gun,
                 GunCount = row.Count <= 0 ? 1 : row.Count,
+                BarrelLengthM = row.BarrelLengthM,
+                BarrelLateralOffsetsM = row.BarrelLateralOffsetsM is { Length: > 0 } ? row.BarrelLateralOffsetsM : null,
+                RetractNode = string.IsNullOrWhiteSpace(row.RetractNode) ? null : row.RetractNode.Trim(),
+                MuzzleArchetype = string.IsNullOrWhiteSpace(row.MuzzleArchetype) ? null : row.MuzzleArchetype.Trim(),
                 AzimuthMinDeg = row.Azimuth is { Length: 2 } azMin ? azMin[0] : -180.0,
                 AzimuthMaxDeg = row.Azimuth is { Length: 2 } azMax ? azMax[1] : 180.0,
                 ElevationMinDeg = row.Elevation is { Length: 2 } elMin ? elMin[0] : -89.0,
@@ -152,6 +156,10 @@ internal sealed class MountDto
     public double[]? Pivot { get; init; }
     public GunDto? Gun { get; init; }
     public int Count { get; init; } = 1;
+    public double BarrelLengthM { get; init; }
+    public double[]? BarrelLateralOffsetsM { get; init; }
+    public string? RetractNode { get; init; }
+    public string? MuzzleArchetype { get; init; }
     public double[]? Azimuth { get; init; }
     public double[]? Elevation { get; init; }
     public double Traverse { get; init; }

@@ -254,11 +254,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.45,
-        -1.02,
-        -0.45
-      ],
+      "muzzle": [2.08, -1.098, -0.509],
       "beltId": "usaaf-50-late"
     },
     {
@@ -270,11 +266,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.55,
-        -1.07,
-        -0.1
-      ],
+      "muzzle": [2.08, -1.175, -0.169],
       "beltId": "usaaf-50-late"
     },
     {
@@ -286,11 +278,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.45,
-        1.02,
-        -0.45
-      ],
+      "muzzle": [2.08, 1.098, -0.509],
       "beltId": "usaaf-50-late"
     },
     {
@@ -302,11 +290,7 @@
       "dispersion": 0.0035,
       "projectileMassKg": 0.046,
       "recoilGasFactor": 1.16,
-      "muzzle": [
-        1.55,
-        1.07,
-        -0.1
-      ],
+      "muzzle": [2.08, 1.175, -0.169],
       "beltId": "usaaf-50-late"
     }
   ],

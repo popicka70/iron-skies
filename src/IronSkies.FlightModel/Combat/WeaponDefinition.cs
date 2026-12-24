@@ -35,6 +35,21 @@ public sealed class WeaponDefinition
     /// <summary>Muzzle position in body coordinates (origin at the CoG).</summary>
     public Vec3 MuzzleOffsetBody { get; init; } = new Vec3(1.4, 2.0, -0.05);
 
+    /// <summary>True when the gun fires through the propeller disc via an interrupter gear or prop hub.</summary>
+    public bool Synchronized { get; init; }
+
+    /// <summary>Optional spent-case ejection chute position in body coordinates (m).</summary>
+    public Vec3? ChuteOffsetBody { get; init; }
+
+    /// <summary>
+    /// Optional visual muzzle ports in body coordinates (m) when one combat weapon slot
+    /// alternates visually across multiple physical airframe ports (e.g. Spitfire C-wing).
+    /// </summary>
+    public Vec3[]? VisualMuzzlesBody { get; init; }
+
+    /// <summary>Optional ADR-0045 muzzle-flash mount archetype override (e.g. "A".."G").</summary>
+    public string? MuzzleArchetype { get; init; }
+
     /// <summary>Optional ammunition belt id in <c>ammunition.json</c> (ADR-0019).</summary>
     public string? BeltId { get; init; }
 
@@ -52,6 +67,28 @@ public sealed class WeaponDefinition
         if (Ammo < 0 || RoundsPerMinute <= 0.0 || MuzzleVelocityMs <= 0.0 || Damage < 0.0)
         {
             throw new InvalidOperationException($"{aircraftId}: weapon {index} has invalid data.");
+        }
+
+        if (!MuzzleOffsetBody.IsFinite)
+        {
+            throw new InvalidOperationException($"{aircraftId}: weapon {index} muzzle offset must be finite.");
+        }
+
+        if (ChuteOffsetBody is { } chute && !chute.IsFinite)
+        {
+            throw new InvalidOperationException($"{aircraftId}: weapon {index} chute offset must be finite.");
+        }
+
+        if (VisualMuzzlesBody is { } visualMuzzles)
+        {
+            for (int i = 0; i < visualMuzzles.Length; i++)
+            {
+                if (!visualMuzzles[i].IsFinite)
+                {
+                    throw new InvalidOperationException(
+                        $"{aircraftId}: weapon {index} visualMuzzles[{i}] must be finite.");
+                }
+            }
         }
 
         if (ProjectileMassKg < 0.0 || ProjectileMassKg > 5.0)
