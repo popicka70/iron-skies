@@ -197,7 +197,7 @@ public partial class Main : Node3D
 
         _weatherVisual?.Update(
             _weatherPreset, _sim, _ground, _heightmap.Meta.Origin, _globeFlight,
-            _weatherSessionSeed, _tick * PhysicsDt, delta, _camera,
+            _weatherSessionSeed, _tick * PhysicsDt * _weatherShowRate, delta, _camera,
             _cameraMode == CameraMode.Cockpit && _audioFlybyCamEnu is null,
             _aircraft.CanopyOpenFraction);
         long visFxAllocStart = _allocProbeRecording ? GC.GetAllocatedBytesForCurrentThread() : 0L;
