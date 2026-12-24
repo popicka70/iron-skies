@@ -95,6 +95,10 @@ left. Fog lies in valleys, lightning belongs to a cloud, and the ground remember
     hangs from it. Sight, rough air and picture use the same outline. `WeatherNetProtocol.Version` is 7.
   - The **halo** was drowned by the glow of the sun: ice cloud now throws its light into a narrower peak. The
     **glory** is 1.6 times brighter.
+  - **Plain walls on some storms** (seen in the lightning clip) had two causes. The distance from the rim rose up to three
+    times as fast as the shader assumed, which left no room for slope and heads: 16 % of the side of all towers, now 3 %.
+    And altocumulus beside a tower cut its heads off along the map texels: 5,929 of 7,463 places around the towers of a
+    test sky, now none. A test covers each. Weather messages: version 8. Frame times unchanged within the scatter.
   - 3608×2030 over London, median frame time of two runs each, `main` → branch: `severe-storms` `Ultra` 17.3 / 16.8 →
     16.3 / 17.0 ms, `evening-anvils` `Ultra` 17.8 / 17.7 → 17.7 / 15.0. Runs of the same build differ by up to 2.7 ms, so
     this shows no slowdown, but it does not prove the 16 ms target either.

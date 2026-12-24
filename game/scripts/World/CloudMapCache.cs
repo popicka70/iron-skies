@@ -60,7 +60,8 @@ internal sealed class CloudMap
     private const double MinBlendSec = 1.0;
     private const float StormLowShare = 0.35f;     // part of a tower that belongs to the low deck
     private const float AnvilStormWeight = 0.2f;   // below the value where the shader joins the decks
-    private const float YoungStormWeight = 0.8f;   // a tower without an anvil; with one it has the weight 1
+    private const float AnvilTowerWeight = 0.8f;   // a tower below its anvil
+    private const float YoungStormWeight = 1.0f;   // a tower without an anvil
 
     private enum Loading
     {
@@ -260,10 +261,13 @@ internal sealed class CloudMap
                 float midTop = mid.TopM > 0.0 ? (float)mid.TopM : around[3];
                 double lowInside = low.Inside, midInside = mid.Inside;
                 float storm = mid.Slot == CloudFieldModel.AnvilSlot && midInside > 0.0 ? AnvilStormWeight : 0.0f;
-                if (tower.Inside > 0.0 || (tower.TopM > 0.0 && tower.Inside > Math.Max(lowInside, midInside)))
+                // Its heads bulge outwards over the rim, so a tower also keeps the ground right beside it.
+                // Small clouds there would cut them off along the edges of the texels.
+                if (tower.Inside > 0.0 || (tower.TopM > 0.0 && tower.Inside > lowInside
+                    && (tower.Inside > -RimReach || tower.Inside > midInside)))
                 {
                     lowInside = midInside = tower.Inside;
-                    storm = anvil.TopM > 0.0 ? 1.0f : YoungStormWeight;
+                    storm = anvil.TopM > 0.0 ? AnvilTowerWeight : YoungStormWeight;
                     (lowBase, midTop) = ((float)tower.BaseM, (float)tower.TopM);
                     lowTop = midBase = lowBase + StormLowShare * (midTop - lowBase);
                     low = mid = Tower;

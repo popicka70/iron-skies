@@ -372,6 +372,51 @@ public sealed class CloudFieldModelTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void The_side_of_a_storm_tower_leaves_room_for_its_slope()
+    {
+        // The picture leans the tower inwards by this value, in units of 1,400 m. Where it rises much
+        // faster, the slope and the heads shrink to nothing and a plain wall is left.
+        CloudFieldModel field = Field(Uniform(thunder: 1.0));
+        var storms = new StormCell[256];
+        int count = field.StormCellsNear(new Vec3(East0, North0, 0.0), 100_000.0, 3_000.0, storms);
+        const double Step = 50.0;
+        int places = 0, steep = 0;
+        foreach (StormCell s in storms.AsSpan(0, count))
+        {
+            for (int i = 0; i < 1_600 && s.Strength >= 1.0; i++)
+            {
+                double east = s.EastM + (i % 40 - 19.5) * 0.07 * s.RadiusM, north = s.NorthM + (i / 40 - 19.5) * 0.07 * s.RadiusM;
+                double here = Tower(east, north), toEast = Tower(east + Step, north), toNorth = Tower(east, north + Step);
+                if (here is > 0.1 and < 1.0 && toEast > 0.0 && toNorth > 0.0)
+                {
+                    double slope = System.Math.Sqrt((toEast - here) * (toEast - here) + (toNorth - here) * (toNorth - here)) / Step;
+                    places++;
+                    steep += slope * CloudFieldModel.TowerUnitM > 1.75 ? 1 : 0;
+                }
+            }
+        }
+
+        output.WriteLine($"{steep} of {places} places too steep");
+        Assert.True(places > 1_000);
+        Assert.InRange(steep, 0, places / 20); // was 1 in 6 when every storm had plain walls
+
+        double Tower(double east, double north)
+        {
+            Span<CloudShape> shapes = stackalloc CloudShape[CloudFieldModel.MaxColumnLayers];
+            int n = field.SampleShapes(east, north, 3_000.0, shapes);
+            foreach (CloudShape shape in shapes[..n])
+            {
+                if (shape.Slot == CloudFieldModel.StormSlot)
+                {
+                    return shape.Inside;
+                }
+            }
+
+            return -1.0;
+        }
+    }
+
+    [Fact]
     public void Storm_cells_live_drift_and_match_the_column()
     {
         WeatherPreset preset = Uniform(thunder: 1.0);
@@ -484,23 +529,23 @@ public sealed class CloudFieldModelTests(ITestOutputHelper output)
         hash = unchecked((hash ^ (ulong)BitConverter.DoubleToInt64Bits(value)) * 1_099_511_628_211UL);
 
     private const string ExpectedHashes = """
-        fog 120afd51a229668d
-        stratus f4ce9a9cf0d77908
-        stratus-fractus abf32be180c3c298
-        stratocumulus 1f331bc6705c598d
-        stratocumulus-rolls 5d91e6b67ef1665a
-        cumulus-humilis fc3b48327c0f7c5f
-        cumulus-streets 4e32418b0ae3811b
-        cumulus-mediocris e50411d6cdce7cac
-        cumulus-congestus 103008064aaf53a1
-        cumulonimbus 3d2e7dd796c894dc
-        cumulonimbus-incus ec634b45ae0d0011
-        nimbostratus bc5e6b3abdd91e7a
-        altostratus add765b8a376478c
-        altocumulus 415dd47339228866
-        altocumulus-lenticularis 97d8b67a80d3327c
-        cirrus 6161400dc9715052
-        cirrocumulus 7e906caea2e7c6b5
-        cirrostratus 45c6cef85adb7e0d
+        fog bd132e1b59abec5f
+        stratus 291aa08235b7258c
+        stratus-fractus ba239c0f4161d422
+        stratocumulus fd0aa04cc8e12305
+        stratocumulus-rolls 6aef254d0d458126
+        cumulus-humilis b0251eb6c2d71b77
+        cumulus-streets a12f372937ac4e99
+        cumulus-mediocris 9e420bac9d2f605a
+        cumulus-congestus 1db485d0bc701ce5
+        cumulonimbus 8898ab8d4c364258
+        cumulonimbus-incus be69d520606e6a46
+        nimbostratus 84998acd415dc3bc
+        altostratus 04dcef940cafed6e
+        altocumulus 17fd88e7625b5e4e
+        altocumulus-lenticularis cfa9de47c1efbe88
+        cirrus 3aeea66bfeec3746
+        cirrocumulus 4c4d066ce8bd827b
+        cirrostratus 10a48e7e77496635
         """;
 }
